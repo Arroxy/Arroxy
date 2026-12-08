@@ -1106,9 +1106,6 @@ type Outcome =
       readonly again?: TaskPatch;
     };
 
-// What a write did, for the front to report: the tasks changed, unchanged
-// and skipped (by code, and by path for a choice not made), the paths it
-// changed, the layer choices landed in, and its notices and actions.
 export interface Skipped {
   readonly code: string;
   readonly ids: ReadonlyArray<string>;
@@ -1116,7 +1113,13 @@ export interface Skipped {
   readonly params?: Obj;
   readonly about?: Obj; // the record it is about besides those skipped, such as the task in Downloads
 }
+type WriteOutcome = "changed" | "unchanged" | "refused";
+// What a write did, for the front to report: its outcome (`refsOutcome`,
+// `withSkippedParts`), the tasks changed, unchanged and skipped (by code,
+// and by path for a choice not made), the paths it changed, the layer
+// choices landed in, and its notices and actions.
 export interface WriteResult {
+  readonly outcome: WriteOutcome;
   readonly changed: ReadonlyArray<string>;
   readonly unchanged: ReadonlyArray<string>;
   readonly skipped: ReadonlyArray<Skipped>;
@@ -1128,10 +1131,31 @@ export interface WriteResult {
   readonly playback?: PlaybackPaths;
 }
 
-// An add's write: as a task's, with the add's outcome.
-export interface AddWritten extends WriteResult {
-  readonly outcome: "changed" | "unchanged" | "refused";
-}
+// How a write that reached its refs came out (calls.ts, `RefReport`),
+// before its skipped parts (`withSkippedParts`): `changed` once it changed
+// any; `refused` when it skipped whole each one it reached, so no client
+// reads a write that did none of what it asked as done; else `unchanged`:
+// what it asked already holds, or a set matched nothing.  A ref refused
+// whole before the write, such as an add not found, is refused where it is.
+export const refsOutcome = (refs: {
+  readonly changed: number;
+  readonly unchanged: number;
+  readonly skipped: number;
+}): WriteOutcome =>
+  refs.changed > 0 ? "changed" : refs.skipped > 0 && refs.unchanged === 0 ? "refused" : "unchanged";
+// A write that changed nothing is refused when it skipped a part of what it
+// asked with a code that refuses (codes.ts, `skips`): it asked for what this
+// core can't do, such as a choice not built.  A part whose code doesn't,
+// such as a Remember skipped because its profile was removed, leaves it
+// unchanged.  Every write of an add or of tasks applies it, and so do the
+// front's own skipped parts, so one rule decides the outcome clients read.
+export const withSkippedParts = (
+  outcome: WriteOutcome,
+  parts: ReadonlyArray<{ readonly code: string }>,
+): WriteOutcome =>
+  outcome === "unchanged" && parts.some((x) => skipRefusesWrite(x.code)) ? "refused" : outcome;
+const skipRefusesWrite = (code: string) =>
+  (skips[code as keyof typeof skips] as { readonly refuses?: true } | undefined)?.refuses === true;
 
 // A preview request, as the front decoded it: links, an add draft, or the
 // items of an edit draft, each with the choices the front found invalid
@@ -8758,9 +8782,9 @@ export const makeTasks = (
     expected: string | undefined,
     session: Session,
     dry: boolean,
-  ): Effect.Effect<AddWritten, unknown> =>
+  ): Effect.Effect<WriteResult, unknown> =>
     Effect.gen(function* () {
-      const refused = (code: string, path?: Path, revision?: number): AddWritten => ({
+      const refused = (code: string, path?: Path, revision?: number): WriteResult => ({
         outcome: "refused",
         ...(revision === undefined ? {} : { revision: String(revision) }),
         changed: [],
@@ -8787,7 +8811,7 @@ export const makeTasks = (
               skipped: [],
               paths: [[path]],
               actions: acts,
-            }) satisfies AddWritten as AddWritten;
+            }) satisfies WriteResult as WriteResult;
           if (p.restore === true) {
             if (a.shelved_until === null || a.shelved_until <= (yield* now))
               return refused("undo_expired", ["patch", "restore"], a.revision);
@@ -8813,7 +8837,7 @@ export const makeTasks = (
               changed: [],
               unchanged: ids,
               skipped: [],
-            } satisfies AddWritten as AddWritten;
+            } satisfies WriteResult as WriteResult;
           const changed = yield* changedPaste(key);
           if (dry)
             return done(ids, "clear", changed ? [restoreAction(key, (yield* now) + UNDO_FOR)] : []);
@@ -10489,7 +10513,7 @@ export const makeTasks = (
   const removeAdd = (key: string, expected: string | undefined, session: Session, dry: boolean) =>
     Effect.gen(function* () {
       const a = yield* addRow(key);
-      const refused = (code: string, revision?: number): AddWritten => ({
+      const refused = (code: string, revision?: number): WriteResult => ({
         outcome: "refused",
         ...(revision === undefined ? {} : { revision: String(revision) }),
         changed: [],
@@ -10515,7 +10539,7 @@ export const makeTasks = (
         unchanged: [],
         skipped: [],
         paths: [],
-      } satisfies AddWritten as AddWritten;
+      } satisfies WriteResult as WriteResult;
     });
 
   // The choices an edit changed that a task can't take now: fixed by a
@@ -12089,10 +12113,13 @@ export const makeTasks = (
     const reworks: Array<string> = [];
     const refused: Array<string> = [];
     let playback: PlaybackPaths | undefined;
+    let skippedWhole = 0;
+    const partCodes: Array<{ readonly code: string }> = [];
     for (const [id, o] of w.outcomes) {
       if (o._tag === "skipped" && o.code === "rework_refused" && id !== "") refused.push(id);
       if (o._tag !== "skipped" && o.rework === true) reworks.push(id);
       if (o._tag === "skipped") {
+        skippedWhole += 1;
         const k = `${o.code} ${canon(o.params ?? {})} ${canon(o.path ?? [])} ${canon(o.about ?? {})}`;
         const g = by.get(k) ?? {
           code: o.code,
@@ -12119,6 +12146,7 @@ export const makeTasks = (
       if (o.startedFixed === true) fixedMoved.push(id);
       if (o.kept === true) kept.add(id);
       for (const x of o.partSkips ?? []) {
+        partCodes.push(x);
         const k = `${x.code} ${canon(x.params ?? {})} ${canon(x.path)} ${canon(x.about ?? {})}`;
         const g = by.get(k) ?? {
           code: x.code,
@@ -12134,22 +12162,30 @@ export const makeTasks = (
       playback ??= o.playback;
     }
     const nm = reportNotMade(notMade, at);
+    const parts: ReadonlyArray<Skipped> = [
+      ...nm.skipped,
+      ...w.notBuilt.map((k) => ({
+        code: "not_built",
+        ids: [],
+        path: ["patch", "choices", k] as Path,
+      })),
+      // Use current: tasks it moved where a choice it changes had started.
+      ...(fixedMoved.length === 0
+        ? []
+        : [{ code: "started", ids: fixedMoved, path: ["patch", "versions"] as Path }]),
+    ];
     return {
+      outcome: withSkippedParts(
+        refsOutcome({
+          changed: changed.length,
+          unchanged: unchanged.length,
+          skipped: skippedWhole,
+        }),
+        [...partCodes, ...parts],
+      ),
       changed,
       unchanged,
-      skipped: [
-        ...by.values(),
-        ...nm.skipped,
-        ...w.notBuilt.map((k) => ({
-          code: "not_built",
-          ids: [],
-          path: ["patch", "choices", k] as Path,
-        })),
-        // Use current: tasks it moved where a choice it changes had started.
-        ...(fixedMoved.length === 0
-          ? []
-          : [{ code: "started", ids: fixedMoved, path: ["patch", "versions"] as Path }]),
-      ],
+      skipped: [...by.values(), ...parts],
       paths: [...paths.values()],
       ...(layer === undefined ? {} : { layer }),
       ...(playback === undefined ? {} : { playback }),
@@ -12277,7 +12313,7 @@ export const makeTasks = (
     session: Session,
     dry: boolean,
     as?: ReadonlyMap<string, Obj>,
-  ): Effect.Effect<AddWritten, unknown> =>
+  ): Effect.Effect<WriteResult, unknown> =>
     p.clear === true || p.restore === true
       ? pasteWrite(key, p, expected, session, dry)
       : Effect.flatMap(tasksOfAdd(key), (ts) =>
@@ -12303,12 +12339,12 @@ export const makeTasks = (
     session: Session,
     dry: boolean,
     as?: ReadonlyMap<string, Obj>,
-  ): Effect.Effect<AddWritten, unknown> =>
+  ): Effect.Effect<WriteResult, unknown> =>
     Effect.gen(function* () {
       let p0 = patch;
       const at = yield* now;
       const a = yield* addRow(key);
-      const refused = (code: string, path?: Path, revision?: number): AddWritten => ({
+      const refused = (code: string, path?: Path, revision?: number): WriteResult => ({
         outcome: "refused",
         ...(revision === undefined ? {} : { revision: String(revision) }),
         changed: [],
@@ -12794,24 +12830,8 @@ export const makeTasks = (
       }
       const now_ = (yield* addRow(key)) ?? a;
       return {
-        // A write that changed nothing because it skipped what it asked for
-        // is refused, so no client reads it as done; a Remember whose picks
-        // were all removed changes nothing and is no refusal.
-        outcome:
-          paths.length > 0
-            ? ("changed" as const)
-            : skipped.some(
-                  (s) =>
-                    s.code === "not_found" ||
-                    s.code === "inputs_fixed" ||
-                    s.code === "path_too_long" ||
-                    s.code === "no_question" ||
-                    s.code === "not_built" ||
-                    s.code === "live_download_later" ||
-                    s.code === "in_downloads",
-                )
-              ? ("refused" as const)
-              : ("unchanged" as const),
+        // Each skip here is a part of the add, the one ref it reached.
+        outcome: withSkippedParts(paths.length > 0 ? "changed" : "unchanged", skipped),
         revision: String(now_.revision),
         changed: [...reach],
         unchanged: [],

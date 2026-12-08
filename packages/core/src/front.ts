@@ -117,6 +117,7 @@ import {
   type AddSet,
   addSetFields,
   type Session,
+  withSkippedParts,
   splitChoices,
   type TaskPatch,
   type TaskRef,
@@ -128,7 +129,6 @@ import {
   isTaskSort,
   isTaskGroupKey,
   type TaskGroupKey,
-  type AddWritten,
 } from "./tasks.ts";
 import { holdView } from "./hold-view.ts";
 import type { Channel, Feed, Refresh } from "./feed.ts";
@@ -3203,23 +3203,20 @@ export const makeFront = (deps: {
       return s;
     };
 
+  // A report's outcome once `skips`, its parts skipped, are added to it.
+  const skippedParts = (outcome: string, skips: ReadonlyArray<Obj>) =>
+    outcome === "unchanged"
+      ? withSkippedParts(
+          outcome,
+          skips.map((s) => ({ code: String(s["code"]) })),
+        )
+      : outcome;
+
   // Tasks' write, as the contract's report for one item.
-  const reportOf = (item: Item, r: WriteResult, outcome?: string) => ({
+  const reportOf = (item: Item, r: WriteResult, outcome: string = r.outcome) => ({
     ref: item.ref,
     ...(r.revision === undefined ? {} : { revision: r.revision }),
-    // A set that matched nothing is unchanged; refused when all it reached
-    // was skipped, or when it changed nothing and asked for a choice this
-    // core doesn't build (ARCHITECTURE.md, Contract and handshake, "`edit`
-    // takes a batch").
-    outcome:
-      outcome ??
-      (r.changed.length > 0
-        ? "changed"
-        : r.skipped.some((s) => s.code === "not_built")
-          ? "refused"
-          : r.unchanged.length > 0 || r.skipped.length === 0
-            ? "unchanged"
-            : "refused"),
+    outcome,
     changed: r.paths ?? [],
     ...(r.layer === undefined ? {} : { layer: r.layer }),
     skipped: r.skipped
@@ -3627,7 +3624,7 @@ export const makeFront = (deps: {
           // add item's Download judges what it copies by; and each add item
           // whose Download that leaves out as already in Downloads.
           const written = new Map<string, Obj>();
-          const inDownloads = new Map<number, AddWritten>();
+          const inDownloads = new Map<number, WriteResult>();
           if (s.items.length > 0) {
             const w = yield* settingsWrite(true, true);
             if (w._tag === "stale") changed.push(...w.changed);
@@ -4073,7 +4070,7 @@ export const makeFront = (deps: {
           }
           if (x._tag === "add") {
             const r = yield* tasks.writeAdd(x.key, x.patch, x.item.revision, session, dryRun);
-            results.push(reportOf(x.item, r, r.outcome));
+            results.push(reportOf(x.item, r));
             // Remember for its sites moves other pastes' waiting links of
             // those sites (tasks.ts, `followProfiles`), once the write's
             // task locks are let go.
@@ -4124,7 +4121,7 @@ export const makeFront = (deps: {
           if (x.skips.length === 0) continue;
           const r = results[n] as { outcome: string; skipped: ReadonlyArray<Obj> };
           r.skipped = [...r.skipped, ...x.skips];
-          if (r.outcome === "unchanged") r.outcome = "refused";
+          r.outcome = skippedParts(r.outcome, x.skips);
         }
         // A removal reports `removed` for what it removed.
         if (removing)

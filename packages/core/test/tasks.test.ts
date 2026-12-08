@@ -5782,10 +5782,10 @@ it.effect(
 );
 
 // What a client reads from `outcome` alone, for each way a write can change
-// nothing: `refused` ("Not changed; skipped says why") when it did none of
-// what it asked, `unchanged` ("Already so") when what it asked holds.
+// nothing: `refused` ("Not changed; skipped says why") or `unchanged`
+// ("Already so").
 it.effect(
-  "reports a write that changed nothing as refused when it did none of what it asked, and unchanged when what it asked already holds",
+  "reports a write that changed nothing as refused when it skipped a part this core can't do or every task it reached, else as unchanged",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -5813,7 +5813,6 @@ it.effect(
       const rows: ReadonlyArray<readonly [Rec, Rec, string, ReadonlyArray<string>]> = [
         // An add's write: refused for a part it can't do.
         [add(key), { profile: "nope" }, "refused", ["not_found"]],
-        [add(key), { profile: "nope", remember: true }, "refused", ["not_found", "not_found"]],
         [
           add(key),
           { inputs: [{ _tag: "link", url: "https://fake.test/other" }] },

@@ -2349,11 +2349,18 @@ export const ownComputerOnly: ReadonlySet<keyof typeof actions> = new Set([
 
 const IgnoredReason = reasonOf("IgnoredReason", [ignored]);
 
+// A skip whose part of a write, with nothing else changed, refuses the
+// write: it asked for what this core can't do, not for what already holds
+// (core tasks.ts, `withSkippedParts`).  A code left unwrapped leaves such a
+// write unchanged, so a new code decides by wrapping it or not.  Not
+// served: a client reads the outcome.
+const refusing = <E extends Entry>(entry: E) => ({ ...entry, refuses: true as const });
+
 // Why one ref of a write wasn't changed (calls.ts, RefReport and AddReport).
 export const skips = {
   // `nearest` lists the keys closest to it; `key`, when a field of the
   // patch named it by a key the user typed, such as a profile's place.
-  not_found: e("No such record", { key: Schema.optionalKey(OwnText) }),
+  not_found: refusing(e("No such record", { key: Schema.optionalKey(OwnText) })),
   // A feedback send that didn't reach the maintainers, whatever the
   // cause: no connection, a route that is down, the address refusing or
   // limiting it.  Each leads the person to do the same, wait and send
@@ -2392,8 +2399,8 @@ export const skips = {
   group_name_taken: e("Another group is named {name}", { name: OwnText }),
   // A starting group always exists; only a user's own group is removed.
   starting_group_kept: e("Arroxy's own groups stay; only groups you made can be removed"),
-  path_too_long: e("The names can't fit in the folder", { path: OwnText }),
-  not_built: e("Not built in this core yet"),
+  path_too_long: refusing(e("The names can't fit in the folder", { path: OwnText })),
+  not_built: refusing(e("Not built in this core yet")),
   already_subscribed: e("Already subscribed as {key}", { key: OwnText }),
   one_input: e("A repeating schedule takes one input"),
   not_a_list: e("A subscription's input must name a list"),
@@ -2408,11 +2415,11 @@ export const skips = {
   // makes (`InputPlan.verdict`'s `in_downloads`): left out, or not written,
   // unless the call says `again` (for a write, duplicates set to download
   // again); the skip's `copy` is that task.
-  in_downloads: e("Already in Downloads"),
+  in_downloads: refusing(e("Already in Downloads")),
   // A value equal to the stored one is unchanged, never refused: writing
   // back what was read draws neither of these.
   start_fixed: e("A subscription's start never moves"),
-  inputs_fixed: e("An add's inputs never change"),
+  inputs_fixed: refusing(e("An add's inputs never change")),
   // A change to a remake's choices outside packaging (a cut, audio only, a
   // conversion, the folder, quality…): the sort of a remake was fixed when it
   // was added, so it stays a remake and another action makes the other.
@@ -2427,10 +2434,12 @@ export const skips = {
   question_pending: e("The question is still being looked up"),
   // The `list` intent on a task with no which-entries question open, or
   // an add's Download with no task left to answer.
-  no_question: e("No question is open"),
+  no_question: refusing(e("No question is open")),
   // An add's Download of a live stream, which only a watch look-up plays:
   // recording one comes in a later release, so nothing starts.
-  live_download_later: e("Downloading a live stream comes in a later version of Arroxy"),
+  live_download_later: refusing(
+    e("Downloading a live stream comes in a later version of Arroxy"),
+  ),
   // `play` of a task the session asked to play a moment ago.
   play_too_soon: e("Asked to play this video a moment ago; try again in a moment"),
   // `play` of a task that is no watch look-up this session holds.
