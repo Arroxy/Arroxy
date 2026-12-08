@@ -1135,8 +1135,9 @@ export interface WriteResult {
 // before its skipped parts (`withSkippedParts`): `changed` once it changed
 // any; `refused` when it skipped whole each one it reached, so no client
 // reads a write that did none of what it asked as done; else `unchanged`:
-// what it asked already holds, or a set matched nothing.  A ref refused
-// whole before the write, such as an add not found, is refused where it is.
+// what it asked already holds on each ref it didn't skip, or a set matched
+// nothing.  A ref refused whole before the write, such as an add not found,
+// is refused where it is.
 export const refsOutcome = (refs: {
   readonly changed: number;
   readonly unchanged: number;
@@ -1147,8 +1148,9 @@ export const refsOutcome = (refs: {
 // asked with a code that refuses (codes.ts, `skips`): it asked for what this
 // core can't do, such as a choice not built.  A part whose code doesn't,
 // such as a Remember skipped because its profile was removed, leaves it
-// unchanged.  Every write of an add or of tasks applies it, and so do the
-// front's own skipped parts, so one rule decides the outcome clients read.
+// unchanged.  Every write of an add or of tasks applies it, and so does the
+// front to the parts it skips itself, a profile's choices not built among
+// them, so one rule decides the outcome clients read.
 export const withSkippedParts = (
   outcome: WriteOutcome,
   parts: ReadonlyArray<{ readonly code: string }>,

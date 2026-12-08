@@ -3794,15 +3794,14 @@ export const makeFront = (deps: {
           for (const [i, x] of s.items.entries()) {
             const r = results[i];
             if (r === undefined) continue;
+            // Named by the result's ref: a profile it made has its key.
+            const notBuilt = x.notBuilt.map((k) =>
+              skipEntry("not_built", {}, ["patch", "choices", k], 1, r.ref),
+            );
             settingsResults.set(x.n, {
               ...r,
-              skipped: [
-                ...r.skipped,
-                // Named by the result's ref: a profile it made has its key.
-                ...x.notBuilt.map((k) =>
-                  skipEntry("not_built", {}, ["patch", "choices", k], 1, r.ref),
-                ),
-              ],
+              outcome: skippedParts(r.outcome, notBuilt),
+              skipped: [...r.skipped, ...notBuilt],
             });
           }
         }

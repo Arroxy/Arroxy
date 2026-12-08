@@ -5700,7 +5700,7 @@ it.effect(
 );
 
 it.effect(
-  "skips a choice this core doesn't act on, and writes the rest; a write of only such a choice is refused, to an add, a task or a set, and a set's names it whatever tasks it reached",
+  "skips a choice this core doesn't act on, and writes the rest; a write of only such a choice is refused, to an add, a task, a set, a profile or the defaults, and a set's names it whatever tasks it reached",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -5774,9 +5774,23 @@ it.effect(
         }))["results"][0];
         reports.push([r["outcome"], r["skipped"].map((x: Rec) => x["code"])]);
       }
+      yield* h.settingsWrite([
+        { ref: { _tag: "profile" }, patch: { new: true, name: "Mine", choices: {} } } as never,
+      ]);
+      const mine = (yield* h.call("find", { of: { _tag: "profile", where: { text: "Mine" } } }))[
+        "records"
+      ][0]["ref"];
+      for (const ref of [mine, { _tag: "defaults" }]) {
+        const r = (yield* h.call("edit", {
+          batch: [{ ref, patch: { choices: { "extras.transcript": true } } }],
+        }))["results"][0];
+        reports.push([r["outcome"], r["skipped"].map((x: Rec) => x["code"])]);
+      }
       expect(reports).toEqual([
         ["refused", ["not_built"]],
         ["refused", ["ended", "not_built"]],
+        ["refused", ["not_built"]],
+        ["refused", ["not_built"]],
       ]);
     }),
 );

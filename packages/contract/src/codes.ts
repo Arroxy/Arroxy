@@ -2349,10 +2349,10 @@ export const ownComputerOnly: ReadonlySet<keyof typeof actions> = new Set([
 
 const IgnoredReason = reasonOf("IgnoredReason", [ignored]);
 
-// A skip whose part of a write, with nothing else changed, refuses the
-// write: it asked for what this core can't do, not for what already holds
-// (core tasks.ts, `withSkippedParts`).  A code left unwrapped leaves such a
-// write unchanged, so a new code decides by wrapping it or not.  Not
+// A skip that refuses a write of an add or of tasks it left otherwise
+// unchanged: it asked for what this core can't do, not for what already
+// holds (core tasks.ts, `withSkippedParts`).  A code left unwrapped leaves
+// such a write unchanged, so a new code decides by wrapping it or not.  Not
 // served: a client reads the outcome.
 const refusing = <E extends Entry>(entry: E) => ({ ...entry, refuses: true as const });
 
