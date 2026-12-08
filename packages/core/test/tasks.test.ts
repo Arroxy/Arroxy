@@ -5761,6 +5761,62 @@ it.effect(
     }),
 );
 
+// What a client reads from `outcome` alone, for each way a write can change
+// nothing: `refused` ("Not changed; skipped says why") when it did none of
+// what it asked, `unchanged` ("Already so") when what it asked holds.
+it.effect(
+  "reports a write that changed nothing as refused when it did none of what it asked, and unchanged when what it asked already holds",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { key } = yield* h.add();
+      const cancelled = (yield* h.add({
+        inputs: [{ _tag: "link", url: "https://fake.test/two" }],
+      })).id;
+      const paused = (yield* h.add({ inputs: [{ _tag: "link", url: "https://fake.test/three" }] }))
+        .id;
+      yield* h.write(cancelled, { want: "cancelled" });
+      yield* h.write(paused, { want: "paused" });
+      yield* h.settingsWrite([
+        { ref: { _tag: "profile" }, patch: { new: true, name: "Gone", choices: {} } } as never,
+      ]);
+      const gone = (yield* h.call("find", { of: { _tag: "profile", where: { text: "Gone" } } }))[
+        "records"
+      ][0]["ref"]["key"] as string;
+      const underGone = (yield* h.add({
+        inputs: [{ _tag: "link", url: "https://fake.test/four" }],
+        profile: gone,
+      })).key;
+      yield* h.call("remove", { batch: [{ ref: { _tag: "profile", key: gone } }] });
+      const add = (k: string) => ({ _tag: "add", key: k });
+      const set = (...ids: ReadonlyArray<string>) => ({ _tag: "task", where: { ids } });
+      const rows: ReadonlyArray<readonly [Rec, Rec, string, ReadonlyArray<string>]> = [
+        // An add's write: refused for a part it can't do.
+        [add(key), { profile: "nope" }, "refused", ["not_found"]],
+        [add(key), { profile: "nope", remember: true }, "refused", ["not_found", "not_found"]],
+        [
+          add(key),
+          { inputs: [{ _tag: "link", url: "https://fake.test/other" }] },
+          "refused",
+          ["inputs_fixed"],
+        ],
+        [add(key), { accept: {} }, "refused", ["no_question"]],
+        // A Remember that keeps no removed profile for a site keeps what the sites have.
+        [add(underGone), { remember: true }, "unchanged", ["profile_removed"]],
+        // A set's: refused only when it skipped every task it reached.
+        [set(cancelled, paused), { want: "paused" }, "unchanged", ["ended"]],
+        [set(cancelled), { want: "paused" }, "refused", ["ended"]],
+        [set(), { want: "paused" }, "unchanged", []],
+      ];
+      const seen = [];
+      for (const [ref, patch] of rows) {
+        const r = (yield* h.call("edit", { batch: [{ ref, patch }] }))["results"][0];
+        seen.push([ref, patch, r["outcome"], r["skipped"].map((x: Rec) => x["code"])]);
+      }
+      expect(seen).toEqual(rows);
+    }),
+);
+
 // ---- The library type.
 
 // Bug: `begin` took the stored type over the resolved one, and the stored
