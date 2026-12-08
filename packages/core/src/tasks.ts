@@ -1091,7 +1091,6 @@ type Outcome =
         readonly path: Path;
         readonly about?: Obj; // as a skipped ref's
       }>;
-      readonly notBuilt?: ReadonlyArray<string>; // choices skipped, this core not acting on them
       readonly notices?: ReadonlyArray<Obj>; // the ref's own, such as `filter_edited`
     }
   | {
@@ -11297,7 +11296,8 @@ export const makeTasks = (
 
   // One item of a write: a task, or a set's tasks.  `expected` is the
   // revision the item was read at, for a single task.  Nothing changes when
-  // `dry`; the outcomes say what would.
+  // `dry`; the outcomes say what would.  `notBuilt`: the patch's choices
+  // this core doesn't act on, skipped once for the item whatever it reached.
   const writeItem = (
     ref: TaskRef,
     p: TaskPatch,
@@ -11310,6 +11310,7 @@ export const makeTasks = (
       let members: ReadonlyArray<Member>;
       let verb: Verb | undefined;
       const outcomes = new Map<string, Outcome>();
+      const notBuilt = p.choices == null ? [] : splitChoices(p.choices).notBuilt;
       if ("id" in ref) {
         members = [
           { id: ref.id, ...(expected === undefined ? {} : { revision: Number(expected) }) },
@@ -11319,6 +11320,7 @@ export const makeTasks = (
         if (reach === undefined)
           return {
             outcomes: new Map([["", { _tag: "skipped", code: "expired" } as Outcome]]),
+            notBuilt,
             misfit: false,
           };
         verb = verbOf(reach.verb);
@@ -11326,7 +11328,7 @@ export const makeTasks = (
       } else members = (yield* select(ref.where)).rows.map((r) => ({ id: r.t.id }));
 
       // A reach's call writes its own verb, and only that.
-      if (verb !== undefined && !fits(verb, p)) return { outcomes, misfit: true };
+      if (verb !== undefined && !fits(verb, p)) return { outcomes, notBuilt, misfit: true };
 
       const asWritten = p;
       const body = (m: Member, p: TaskPatch): Effect.Effect<Outcome, unknown> =>
@@ -11586,11 +11588,10 @@ export const makeTasks = (
               about: { _tag: "task", id: making },
               ...(asWritten.choices === null ? {} : { again: asWritten }),
             } as const;
-          const notBuilt = p.choices === undefined ? [] : splitChoices(p.choices).notBuilt;
           if (verdict === "unchanged") {
             // The want's stamp, unchanged or not ("Wants are written", above).
             if (p.want !== undefined && !dry) yield* writeWant(m.id, p.want, session);
-            return { _tag: "unchanged", notBuilt } as const;
+            return { _tag: "unchanged" } as const;
           }
           if (p.remove === true) {
             if (!dry) yield* t.quiet === 1 ? removeWithAdd(t, session) : removeTask(m.id, session);
@@ -11920,7 +11921,6 @@ export const makeTasks = (
                 ? Effect.map(missingFor(String(s.path[1])), (m) => ({ ...s, ...m }))
                 : Effect.succeed(s),
             ),
-            notBuilt,
             ...(refiltered.length === 0 ? {} : { notices: refiltered }),
           } as const;
         });
@@ -11930,7 +11930,7 @@ export const makeTasks = (
           for (const m of members) outcomes.set(m.id, yield* one(m));
         }),
       );
-      return { outcomes, misfit: false };
+      return { outcomes, notBuilt, misfit: false };
     });
 
   const fits = (v: Verb, p: TaskPatch): boolean => {
@@ -12066,7 +12066,13 @@ export const makeTasks = (
     return { skipped, notices: out, actions: acts };
   };
 
-  const summarize = (outcomes: ReadonlyMap<string, Outcome>, at: Micros = 0): WriteResult => {
+  const summarize = (
+    w: {
+      readonly outcomes: ReadonlyMap<string, Outcome>;
+      readonly notBuilt: ReadonlyArray<string>;
+    },
+    at: Micros = 0,
+  ): WriteResult => {
     const by = new Map<
       string,
       { code: string; params?: Obj; path?: Path; about?: Obj; ids: Array<string> }
@@ -12079,12 +12085,11 @@ export const makeTasks = (
     const notMade: Array<readonly [string, ReadonlyArray<NotMade>]> = [];
     const fixedMoved: Array<string> = [];
     const kept = new Set<string>();
-    const notBuilt = new Set<string>();
     const own: Array<Obj> = [];
     const reworks: Array<string> = [];
     const refused: Array<string> = [];
     let playback: PlaybackPaths | undefined;
-    for (const [id, o] of outcomes) {
+    for (const [id, o] of w.outcomes) {
       if (o._tag === "skipped" && o.code === "rework_refused" && id !== "") refused.push(id);
       if (o._tag !== "skipped" && o.rework === true) reworks.push(id);
       if (o._tag === "skipped") {
@@ -12125,7 +12130,6 @@ export const makeTasks = (
         g.ids.push(id);
         by.set(k, g);
       }
-      for (const k of o.notBuilt ?? []) notBuilt.add(k);
       own.push(...(o.notices ?? []));
       playback ??= o.playback;
     }
@@ -12136,7 +12140,7 @@ export const makeTasks = (
       skipped: [
         ...by.values(),
         ...nm.skipped,
-        ...[...notBuilt].map((k) => ({
+        ...w.notBuilt.map((k) => ({
           code: "not_built",
           ids: [],
           path: ["patch", "choices", k] as Path,

@@ -3646,7 +3646,7 @@ export const makeFront = (deps: {
               if ("id" in x.ref && choices !== undefined && choices !== null)
                 written.set(x.ref.id, { ...written.get(x.ref.id), ...choices });
               const r = tasks.summarize(
-                (yield* tasks.writeItem(x.ref, x.patch, x.item.revision, session, true)).outcomes,
+                yield* tasks.writeItem(x.ref, x.patch, x.item.revision, session, true),
               );
               for (const sk of r.skipped)
                 if (
@@ -4108,7 +4108,7 @@ export const makeFront = (deps: {
             continue;
           }
           const out = yield* tasks.writeItem(x.ref, x.patch, x.item.revision, session, dryRun);
-          const summary = tasks.summarize(out.outcomes, at);
+          const summary = tasks.summarize(out, at);
           const revision =
             "id" in x.ref && !removing ? yield* tasks.revisionOf(x.ref.id) : undefined;
           results.push(

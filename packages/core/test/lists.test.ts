@@ -528,7 +528,7 @@ const setup = Effect.gen(function* () {
   const write = (id: string, patch: TaskPatch) =>
     Effect.gen(function* () {
       const out = yield* tasks.writeItem({ _tag: "task", id }, patch, undefined, session, false);
-      return tasks.summarize(out.outcomes, 1);
+      return tasks.summarize(out, 1);
     });
   // A task's record, checked against the contract's strict codec.
   const record = (id: string) =>
@@ -2985,7 +2985,7 @@ const answering = (q: Rec, pick: Obj, choices: Obj = {}) => {
 };
 const send = (h: Effect.Success<typeof setup>, a: ReturnType<typeof answering>) =>
   Effect.map(h.tasks().writeItem(a.ref, a.patch, a.revision, h.session, false), (out) =>
-    h.tasks().summarize(out.outcomes, 1),
+    h.tasks().summarize(out, 1),
   );
 // An action's call's one item, as `send` sends it.
 const itemOf = (a: Rec) => {
@@ -4701,7 +4701,7 @@ it.effect(
       const played = yield* h
         .tasks()
         .writeItem({ _tag: "task", id: watch.id }, { play: true }, undefined, session, false);
-      expect(h.tasks().summarize(played.outcomes, 1).playback).toBeDefined();
+      expect(h.tasks().summarize(played, 1).playback).toBeDefined();
     }),
 );
 
@@ -4733,7 +4733,7 @@ it.effect(
       const play = (patch: TaskPatch, as: typeof session | typeof h.session, dry = false) =>
         Effect.map(
           h.tasks().writeItem({ _tag: "task", id: watch.id }, patch, undefined, as, dry),
-          (out) => h.tasks().summarize(out.outcomes, 1),
+          (out) => h.tasks().summarize(out, 1),
         );
       const ok = yield* play({ play: true }, session);
       expect(ok.playback).toMatchObject({ manifest: "/play/x/manifest.mpd" });
@@ -4763,7 +4763,7 @@ it.effect(
       const skipped = (id: string, as: typeof session, dry: boolean) =>
         Effect.map(
           h.tasks().writeItem({ _tag: "task", id }, { play: true }, undefined, as, dry),
-          (out) => h.tasks().summarize(out.outcomes, 1).skipped,
+          (out) => h.tasks().summarize(out, 1).skipped,
         );
       const code = (id: string, c: string) => [{ code: c, path: ["play"], ids: [id] }];
       // The playback's own refusals, as it gives them.

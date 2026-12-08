@@ -1503,7 +1503,7 @@ const setup = Effect.gen(function* () {
   const write = (id: string, patch: TaskPatch, dry = false) =>
     Effect.gen(function* () {
       const out = yield* tasks.writeItem({ _tag: "task", id }, patch, undefined, session, dry);
-      return tasks.summarize(out.outcomes, 1);
+      return tasks.summarize(out, 1);
     });
   const probed = (c: Call<SiteEnded<Probed>>, offer: Offer, site = "fake", id = "one") =>
     c.end({
@@ -5700,7 +5700,7 @@ it.effect(
 );
 
 it.effect(
-  "skips a choice this core doesn't act on, and writes the rest; a write of only such a choice is refused, to an add, a task or a set",
+  "skips a choice this core doesn't act on, and writes the rest; a write of only such a choice is refused, to an add, a task or a set, and a set's names it whatever tasks it reached",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -5758,6 +5758,26 @@ it.effect(
         ]);
         yield* edit({ "quality.height": 480 });
       }
+      // A set that reached no task, or skipped every one, still names it.
+      yield* h.call("edit", {
+        batch: [{ ref: { _tag: "task", id }, patch: { want: "cancelled" } }],
+      });
+      const reports = [];
+      for (const ids of [[], [id]]) {
+        const r = (yield* h.call("edit", {
+          batch: [
+            {
+              ref: { _tag: "task", where: { ids } },
+              patch: { want: "paused", choices: { "extras.transcript": true } },
+            },
+          ],
+        }))["results"][0];
+        reports.push([r["outcome"], r["skipped"].map((x: Rec) => x["code"])]);
+      }
+      expect(reports).toEqual([
+        ["refused", ["not_built"]],
+        ["refused", ["ended", "not_built"]],
+      ]);
     }),
 );
 
