@@ -86,14 +86,17 @@ export const valueText = (x: ValueWords, key: Key, v: unknown): string => {
   if (typeof v === "string" && key === "folder") {
     // A place by its words, true on every OS, with the folder the core has
     // for it as served (never joined with the folders under it here: the
-    // core decides that), and the folders under it as typed.  The
-    // folder reads left to right inside a right-to-left line, isolated by
-    // U+2066 and U+2069.
+    // core decides that), and the folders under it as typed.  With the
+    // core's folder in it, the whole line reads left to right inside a
+    // right-to-left line, as a path does, isolated by U+2066 and U+2069:
+    // else, wrapped, the line's direction reorders the path's pieces and
+    // the parentheses.
     const place = parsePlace(v);
     const word = place && x.t(`code.choice.place.${place.place}`, { defaultValue: "" });
     if (!place || !word) return v;
     const at = x.name?.placeFolder(place.place);
-    return [at === undefined ? word : `${word} (\u2066${at}\u2069)`, ...place.under].join(" / ");
+    if (at === undefined) return [word, ...place.under].join(" / ");
+    return `\u2066${[`${word} (${at})`, ...place.under].join(" / ")}\u2069`;
   }
   if (typeof v === "string" && isNamesKey(key)) return templateText(x, v);
   if (key === "seedLimit" && v !== null && typeof v === "object") {

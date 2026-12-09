@@ -188,10 +188,10 @@ describe("how a choice's value reads", () => {
       name: { placeFolder: (p: string) => (p === "videos" ? "/Users/ann/Movies" : undefined) },
     };
     expect(valueText(served, "folder", "videos")).toBe(
-      "Videos folder (\u2066/Users/ann/Movies\u2069)",
+      "\u2066Videos folder (/Users/ann/Movies)\u2069",
     );
     expect(valueText(served, "folder", "videos/Channels/Talks")).toBe(
-      "Videos folder (\u2066/Users/ann/Movies\u2069) / Channels / Talks",
+      "\u2066Videos folder (/Users/ann/Movies) / Channels / Talks\u2069",
     );
     // A place this core serves none for reads as its words, and a path as written.
     expect(valueText(served, "folder", "music")).toBe("Music folder");

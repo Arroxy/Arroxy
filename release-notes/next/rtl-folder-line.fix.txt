@@ -1,0 +1,1 @@
+In Arabic, a folder shown with its full path reads in the right order.
