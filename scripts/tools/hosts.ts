@@ -39,6 +39,26 @@ export const holds = (held: Held | undefined, bytes: Uint8Array): boolean => {
 const hex = (algorithm: string, bytes: Uint8Array | string) =>
   crypto.createHash(algorithm).update(bytes).digest("hex");
 
+/**
+ * `fetch`, sent once more when the first went unanswered because its
+ * connection was gone: one a network forgot while the process sat idle
+ * (a NAT drops a connection idle for minutes without telling either end) and
+ * the pool handed out again.  Only an error that comes before any status
+ * read is retried, and the second send starts the body from its first byte;
+ * a host may still have acted on the first, so every request sent through
+ * here must be safe to repeat: a store put is checked by size and SHA-256, a
+ * remove succeeds whether the file is there or not, and a GitHub upload that
+ * landed makes the repeat fail as `already_exists`, which a publish run again
+ * repairs.
+ */
+const send = (url: string | URL, init?: RequestInit): Promise<Response> =>
+  fetch(url, init).catch((e: unknown) => {
+    const code = (e instanceof Error && (e.cause as { code?: unknown } | undefined)?.code) || "";
+    if (!["ECONNRESET", "EPIPE", "UND_ERR_SOCKET", "UND_ERR_CLOSED"].includes(String(code)))
+      throw e;
+    return fetch(url, init);
+  });
+
 const failed = async (what: string, res: Response) =>
   new Error(`${what}: HTTP ${res.status} ${(await res.text()).slice(0, 300)}`);
 
@@ -47,7 +67,7 @@ const failed = async (what: string, res: Response) =>
 // may compress what a client accepts, and refuses a compressed answer: a
 // check of what is served must see the file's own bytes.
 const fetchServed = async (url: string, name: string) => {
-  const res = await fetch(`${url}/${name.split("/").map(encodeURIComponent).join("/")}`, {
+  const res = await send(`${url}/${name.split("/").map(encodeURIComponent).join("/")}`, {
     redirect: "follow",
     headers: { "cache-control": "no-cache", "accept-encoding": "identity" },
   });
@@ -90,7 +110,7 @@ export const httpRun = (o: { readonly url: string; readonly token: string }): St
     const what = `${at.origin}/.store/ ${request.split(" ").slice(0, 2).join(" ")}`;
     // A server that refuses a put mid-body closes the connection, which
     // fetch reports without the request; this names it.
-    const res = await fetch(at, {
+    const res = await send(at, {
       method: "POST",
       redirect: "error",
       headers: { authorization: `Bearer ${o.token}`, "store-request": request },
@@ -181,7 +201,7 @@ export const githubRelease = (o: {
   let release: Promise<number> | undefined;
   const releaseId = () =>
     (release ??= (async () => {
-      const res = await fetch(`${api}/releases/tags/${encodeURIComponent(o.tag)}`, { headers });
+      const res = await send(`${api}/releases/tags/${encodeURIComponent(o.tag)}`, { headers });
       if (!res.ok) throw await failed(`${o.repo} release ${o.tag}`, res);
       return ((await res.json()) as { readonly id: number }).id;
     })());
@@ -189,7 +209,7 @@ export const githubRelease = (o: {
     const id = await releaseId();
     const all: Array<{ id: number; name: string; size: number; digest?: string | null }> = [];
     for (let page = 1; ; page++) {
-      const res = await fetch(`${api}/releases/${id}/assets?per_page=100&page=${page}`, {
+      const res = await send(`${api}/releases/${id}/assets?per_page=100&page=${page}`, {
         headers,
       });
       if (!res.ok) throw await failed(`${o.repo} assets`, res);
@@ -200,7 +220,7 @@ export const githubRelease = (o: {
   };
   const remove = async (name: string) => {
     for (const a of (await assets()).filter((a) => a.name === name)) {
-      const res = await fetch(`${api}/releases/assets/${a.id}`, { method: "DELETE", headers });
+      const res = await send(`${api}/releases/assets/${a.id}`, { method: "DELETE", headers });
       if (!res.ok && res.status !== 404) throw await failed(`${o.repo}/${name}: delete`, res);
     }
   };
@@ -221,7 +241,7 @@ export const githubRelease = (o: {
     put: async (name, bytes) => {
       await remove(name);
       const upload = async (as: string, body: Uint8Array<ArrayBuffer>) =>
-        fetch(
+        send(
           `${at.uploads}/repos/${o.repo}/releases/${await releaseId()}/assets?name=${encodeURIComponent(as)}`,
           {
             method: "POST",

@@ -31,7 +31,7 @@
 // file: the next publish builds it anew, and `--pull` leaves out the older
 // version no host serves.
 
-import { execFileSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -328,28 +328,42 @@ if (import.meta.main) {
       })(),
       work,
       log: (line) => console.error(line),
-      build: async (b) => {
-        execFileSync(
-          process.execPath,
-          [
-            path.join(import.meta.dirname, "build.ts"),
-            "--out",
-            b.out,
-            "--base-url",
-            b.baseUrl,
-            "--hosts",
-            b.hosts.join(","),
-            ...(b.previous === undefined ? [] : ["--previous", b.previous]),
-            ...(b.takenDown.length === 0 ? [] : ["--taken-down", b.takenDown.join(",")]),
-            ...(args.pull === undefined ? [] : ["--pull", args.pull]),
-            ...(args.mirror === undefined ? [] : ["--mirror", args.mirror]),
-          ],
-          {
-            stdio: "inherit",
-            env: Object.fromEntries(Object.entries(process.env).filter(([k]) => BUILD_ENV.test(k))),
-          },
-        );
-      },
+      // Run without blocking: the build takes about an hour, and while this
+      // process waits its connections to the hosts sit in fetch's pool, which
+      // retires idle ones on a timer only a running event loop fires; a
+      // blocked loop hands them out after the build, long after the network
+      // forgot them.
+      build: (b) =>
+        new Promise<void>((resolve, reject) => {
+          const build = spawn(
+            process.execPath,
+            [
+              path.join(import.meta.dirname, "build.ts"),
+              "--out",
+              b.out,
+              "--base-url",
+              b.baseUrl,
+              "--hosts",
+              b.hosts.join(","),
+              ...(b.previous === undefined ? [] : ["--previous", b.previous]),
+              ...(b.takenDown.length === 0 ? [] : ["--taken-down", b.takenDown.join(",")]),
+              ...(args.pull === undefined ? [] : ["--pull", args.pull]),
+              ...(args.mirror === undefined ? [] : ["--mirror", args.mirror]),
+            ],
+            {
+              stdio: "inherit",
+              env: Object.fromEntries(
+                Object.entries(process.env).filter(([k]) => BUILD_ENV.test(k)),
+              ),
+            },
+          );
+          build.on("error", reject);
+          build.on("exit", (code, signal) =>
+            code === 0
+              ? resolve()
+              : reject(new Error(`build.ts failed: ${signal ?? `exit ${code}`}`)),
+          );
+        }),
     });
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
