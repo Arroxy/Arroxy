@@ -219,12 +219,26 @@ const submodulesOf = (repo: string, commit: string, url: string) => {
   });
 };
 
+// Runs `attempt` and returns what it returns; one that throws is tried
+// twice more, a while apart, as servers and networks fail now and then
+// (BtbN's builds retry too), and the third failure is thrown.
+const inRounds = <T>(failed: string, log: (l: string) => void, attempt: () => T): T => {
+  for (let round = 1; ; round++) {
+    try {
+      return attempt();
+    } catch (e) {
+      if (round === 3) throw e;
+      log(`  ${failed}; trying again`);
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 15_000 * round);
+    }
+  }
+};
+
 /**
  * Fetches `commit` from `url` into a new repository in `work` and returns
  * its folder: by its id alone, as most servers allow, else everything the
- * server has.  A round of both that fails is tried twice more, a while
- * apart, as servers and networks fail now and then (BtbN's builds retry
- * too).  Throws when the server has no such commit.
+ * server has, in rounds (`inRounds`).  Throws when the server has no such
+ * commit.
  */
 export const fetchCommit = (
   work: string,
@@ -235,21 +249,14 @@ export const fetchCommit = (
   if (!isCommit(commit)) throw new Error(`${url}: ${commit} isn't a full commit`);
   const repo = fs.mkdtempSync(path.join(work, "git-"));
   git(repo, ["init", "-q"]);
-  for (let round = 1; ; round++) {
+  inRounds(`${url}: fetch failed`, log, () => {
     try {
       git(repo, ["fetch", "-q", "--depth", "1", "--no-tags", url, commit], true);
-      break;
-    } catch {}
-    try {
+    } catch {
       log(`  ${url} didn't send ${commit} alone; fetching all of it`);
       git(repo, ["fetch", "-q", "--no-tags", url, "+refs/*:refs/fetched/*"]);
-      break;
-    } catch (e) {
-      if (round === 3) throw e;
-      log(`  ${url}: fetch failed; trying again`);
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 15_000 * round);
     }
-  }
+  });
   if (git(repo, ["cat-file", "-t", commit]).trim() !== "commit")
     throw new Error(`${url}: ${commit} isn't a commit`);
   return repo;
@@ -297,6 +304,36 @@ export const archiveCommit = (
     ...(only.length === 0 ? [] : ["--", ...only]),
   ]);
 };
+
+// Runs svn once on a public repository and returns what it prints.  Some
+// public servers ask every client for a login and take `anonymous` with no
+// password (svn.xvid.org): svn sends that login only to a server that asks
+// for one, and keeps none.  The call fails when an http(s) server sends
+// nothing for a minute, and is killed past ten minutes, so a stalled server
+// can't hold the job; keywords ($Date$) are filled in alike on any machine.
+const svn = (args: ReadonlyArray<string>) =>
+  execFileSync(
+    "svn",
+    [
+      "--non-interactive",
+      "--username",
+      "anonymous",
+      "--password",
+      "",
+      "--no-auth-cache",
+      "--config-option",
+      "servers:global:http-timeout=60",
+      ...args,
+    ],
+    {
+      encoding: "utf8",
+      maxBuffer: 1 << 28,
+      timeout: 10 * 60_000,
+      killSignal: "SIGKILL",
+      stdio: ["ignore", "pipe", "inherit"],
+      env: { ...process.env, TZ: "UTC", LC_ALL: "C" },
+    },
+  );
 
 interface Packed {
   readonly file: string;
@@ -471,22 +508,20 @@ export const packSource = async (o: {
       log(`${o.tool} source: ${item.svn} r${item.rev}`);
       const at = `${item.svn}@${item.rev}`;
       // An external is fetched at its own HEAD, not at the revision pinned.
-      const externals = execFileSync(
-        "svn",
-        ["propget", "--non-interactive", "-R", "svn:externals", "-r", item.rev, at],
-        { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
+      const externals = inRounds(`${at}: svn propget failed`, log, () =>
+        svn(["propget", "-R", "svn:externals", "-r", item.rev, at]),
       );
       if (externals.trim() !== "")
         throw new Error(
           `${item.svn} at revision ${item.rev} has svn:externals, which no revision pins`,
         );
       const tree = path.join(o.work, `svn-${base}`);
-      // Keywords ($Date$) and line endings filled in alike on any machine.
-      execFileSync(
-        "svn",
-        [
+      // Line endings alike on any machine; a failed round's partial tree
+      // goes before the next, as svn exports into no folder that exists.
+      inRounds(`${at}: svn export failed`, log, () => {
+        fs.rmSync(tree, { recursive: true, force: true });
+        svn([
           "export",
-          "--non-interactive",
           "--quiet",
           "--ignore-externals",
           "--native-eol",
@@ -495,9 +530,8 @@ export const packSource = async (o: {
           item.rev,
           at,
           tree,
-        ],
-        { stdio: "inherit", env: { ...process.env, TZ: "UTC", LC_ALL: "C" } },
-      );
+        ]);
+      });
       const file = `${base}.tar`;
       add({
         file,

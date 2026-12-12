@@ -1,5 +1,6 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import * as crypto from "node:crypto";
+import { once } from "node:events";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -346,6 +347,87 @@ it("packs only the paths a repository part names, and says so", async () => {
   expect(fs.readdirSync(path.join(into, "lib"))).toEqual([".gitmodules"]);
   expect(fs.readFileSync(path.join(into, "SOURCES.txt"), "utf8")).toContain(", only .gitmodules\n");
 });
+
+// Listens on 127.0.0.1 and runs `svnserve -i <args>` for each connection,
+// as inetd would, printing its port.  It runs in a process of its own: the
+// packing waits on svn synchronously, which would stall a server in the
+// test's own process.
+const inetd = `
+const net = require("node:net"), { spawn } = require("node:child_process");
+const server = net.createServer((client) => {
+  const serve = spawn("svnserve", ["-i", ...process.argv.slice(1)]);
+  client.pipe(serve.stdin);
+  serve.stdout.pipe(client);
+  client.on("error", () => serve.kill());
+  serve.on("exit", () => client.end());
+});
+server.listen(0, "127.0.0.1", () => console.log(server.address().port));
+`;
+
+// A Subversion repository whose trunk holds lib.c, pinned at revision 1,
+// which revision 2 changes, served on 127.0.0.1 (`inetd`) as svn.xvid.org
+// serves xvidcore: every client must log in, and `anonymous` with no
+// password may read.
+const svnServer = async () => {
+  const dir = tempFolder("svn");
+  const repo = path.join(dir, "repo");
+  const tree = path.join(dir, "tree");
+  execFileSync("svnadmin", ["create", repo]);
+  fs.mkdirSync(path.join(tree, "trunk"), { recursive: true });
+  fs.writeFileSync(path.join(tree, "trunk", "lib.c"), "lib at its pin\n");
+  execFileSync("svn", ["import", "-q", "-m", "pin", tree, pathToFileURL(repo).href]);
+  const work = path.join(dir, "work");
+  execFileSync("svn", ["checkout", "-q", `${pathToFileURL(repo).href}/trunk`, work]);
+  fs.writeFileSync(path.join(work, "lib.c"), "lib after its pin\n");
+  execFileSync("svn", ["commit", "-q", "-m", "after", work]);
+  fs.writeFileSync(path.join(dir, "passwd"), "[users]\nanonymous = \n");
+  fs.writeFileSync(
+    path.join(dir, "svnserve.conf"),
+    `[general]\nanon-access = none\nauth-access = read\npassword-db = ${path.join(dir, "passwd")}\n`,
+  );
+  const server = spawn(
+    process.execPath,
+    ["-e", inetd, "--", "-r", repo, "--config-file", path.join(dir, "svnserve.conf")],
+    { stdio: ["ignore", "pipe", "inherit"] },
+  );
+  // A child that dies before it listens fails the test now, not at its limit.
+  const exited = once(server, "exit").then(() => {
+    throw new Error("the svn server's process ended");
+  });
+  const [port] = (await Promise.race([once(server.stdout, "data"), exited])) as [Buffer];
+  return {
+    dir,
+    url: `svn://127.0.0.1:${port.toString().trim()}/trunk`,
+    close: async () => {
+      server.kill();
+      await exited.catch(() => {});
+    },
+  };
+};
+
+// Subversion parts are packed only where build.ts runs, on Linux, whose CI
+// runners install svn (scripts/ci-prepare.sh).
+it.skipIf(process.platform !== "linux")(
+  "packs a Subversion part at its pinned revision from a server that asks every client for a login",
+  async () => {
+    const server = await svnServer();
+    try {
+      const out = tempFolder("out");
+      const into = unpack(
+        path.join(
+          out,
+          (await pack(server.dir, only({ svn: server.url, rev: "1", path: "lib" }), out)).name,
+        ),
+      );
+      expect(fs.readFileSync(path.join(into, "lib", "lib.c"), "utf8")).toBe("lib at its pin\n");
+      expect(partOf(fs.readFileSync(path.join(into, "SOURCES.txt"), "utf8"), "lib.tar")).toContain(
+        `Subversion ${server.url}, revision 1`,
+      );
+    } finally {
+      await server.close();
+    }
+  },
+);
 
 // A source file is published once under its name, so the machine that
 // packs it, its git config included, mustn't change a byte.

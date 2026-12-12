@@ -30,7 +30,9 @@ jobs:
   publish:
     runs-on: ubuntu-24.04
     environment: tools
-    timeout-minutes: 60
+    # The builds alone took 46 minutes on the first publish, before any
+    # source was packed.
+    timeout-minutes: 120
     defaults:
       run:
         shell: bash

@@ -26,6 +26,9 @@ if [ "$(uname -s)" = Linux ]; then
   command -v zsh >/dev/null || missing="$missing zsh"
   # A virtual display, for the packaged app (scripts/ci-package.sh).
   command -v xvfb-run >/dev/null || missing="$missing xvfb xauth"
+  # Subversion and its server, for the packing of a Subversion source part
+  # (scripts/tools/sources.test.ts).
+  command -v svnserve >/dev/null || missing="$missing subversion"
   [ -z "$missing" ] ||
     { apt-get update -qq && apt-get install -y -qq --no-install-recommends $missing >/dev/null; }
 fi

@@ -1535,10 +1535,12 @@
         "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
       },
       {
-        "svn": "https://svn.xvid.org/trunk/xvidcore",
-        "rev": "2204",
+        "git": "https://github.com/thientnct/xvid.git",
+        "commit": "3bf87a6fc7ee60476d10617b9812524b8f21eb11",
+        "paths": ["xvidcore"],
         "path": "xvid",
-        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"],
+        "note": "Subversion https://svn.xvid.org/trunk/xvidcore at revision 2204 (last changed in revision 2203), which the build checks out, as the git-svn mirror records it (git-svn-id https://svn.xvid.org/trunk@2203), with svn's keywords unexpanded: svn.xvid.org is too slow to export from on every publish."
       },
       {
         "git": "https://github.com/jellyfin/jellyfin-ffmpeg.git",
