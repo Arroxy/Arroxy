@@ -1,0 +1,822 @@
+// The daemon: one per data folder, which owns its lock, says where it
+// listens in the discovery file, serves the handshake in every state and,
+// once its database is open, the contract.  It never exits by itself:
+// `stop`, SIGTERM or SIGINT drain it (ARCHITECTURE.md, Daemon, "Lifetime").
+
+import * as os from "node:os";
+import * as path from "node:path";
+import * as net from "node:net";
+import type { Duplex } from "node:stream";
+import { NodeSocket } from "@effect/platform-node";
+import {
+  Cause,
+  Deferred,
+  Effect,
+  Exit,
+  Fiber,
+  Latch,
+  Option,
+  Schedule,
+  type Schema,
+  Scope,
+  Stream,
+} from "effect";
+import { NetAddress } from "effect/net";
+import { RpcSerialization, RpcServer } from "effect/rpc";
+import { SocketServer } from "effect/socket";
+import { CONTRACT_VERSION, Contract } from "@arroxy/contract/calls";
+import { APP_VERSION, DAEMON_EXIT, startSeconds } from "@arroxy/contract/handshake";
+import { encodeFrame, randomToken } from "@arroxy/contract/proof";
+import { failureOf, type Failure, reasonOf } from "./boot.ts";
+import { dataFolderFiles as files } from "./files.ts";
+import { openDatabase } from "./db.ts";
+import { makeDispatcher } from "./dispatcher.ts";
+import { isRefusal, makeFront, type Front } from "./front.ts";
+import { type DaemonState, handshake } from "./handshake.ts";
+import {
+  homes,
+  type HostMachine,
+  type HostOptions,
+  makeHost,
+  mountsKey,
+  placesOffered,
+  onShare,
+} from "./host.ts";
+import { makeHub } from "./hub.ts";
+import { findOldArroxy, oldArroxyQuestion } from "./old-arroxy.ts";
+import { goBackSteps } from "./go-back.ts";
+import type { NotesData } from "./release-notes.ts";
+import { makeLibrary } from "./library.ts";
+import { listenLoopback, type Loopback } from "./loopback.ts";
+import { endpointFor, removeDiscovery, removeEndpoint, writeDiscovery } from "./process.ts";
+import { checkout, isUserDataFolder } from "@arroxy/os/dataFolder";
+import { type Install, loginUnsupported, thisInstall } from "@arroxy/os/installKind";
+import { thisFlatpak } from "@arroxy/os/flatpak";
+import { runsTranslated } from "@arroxy/os/translated";
+import { inertOpener } from "@arroxy/os/opening";
+import { takeLock } from "@arroxy/os/lock";
+import { readOsRegion } from "@arroxy/os/region";
+import { makeSettings } from "./settings.ts";
+import { readBuiltIn } from "./tools.ts";
+import { makeMedia, type Media } from "./media.ts";
+import { makeSignIns } from "./signins.ts";
+import {
+  browserLook,
+  browserReader,
+  makeSites,
+  siteKeysOf,
+  siteOfWord,
+  siteRules,
+  type Sites,
+} from "./sites.ts";
+import { makeStampClock } from "./clock.ts";
+import { machineEnv, makeTasks, type Session } from "./tasks.ts";
+import { now, rfc3339 } from "./time.ts";
+import { cachedComputerProxy } from "./computerProxy.ts";
+import { inAccountHome, readSystemProxy } from "@arroxy/os/systemProxy";
+import { installChannel } from "./reports.ts";
+import { installUpdateFile, makeUpdateCheck } from "./update.ts";
+import type { Dispatcher } from "./dispatcher.ts";
+
+// One JSON line per lifecycle event, for whatever runs the daemon.  A reader
+// that went away never takes the daemon with it.
+process.stdout.on("error", () => {});
+const log = (event: string, fields: object = {}) =>
+  Effect.sync(() => process.stdout.write(`${JSON.stringify({ event, ...fields })}\n`));
+
+// How many such connections the daemon holds at once; one more is closed.
+const MAX_PROVING = 16;
+
+// How long a stop waits for its sessions to be told.
+const TELL = "1 second";
+
+// What the hello reports and the session gate reads (handshake.ts): only
+// a ready daemon holds a core to serve sessions with.
+type State =
+  | Exclude<DaemonState, { readonly code: "ready" }>
+  | { readonly code: "ready"; readonly front: Front; readonly device: string };
+
+// One connection's rpc server, on the socket the handshake handed over.
+// Its packing of replies is part of the contract version (rpc.test.ts pins
+// its bytes).
+export type RpcFront = Pick<Front, "call" | "watch">;
+// effect/rpc sends a stream's next message only once the client acked the
+// last, so a watch is fed through a queue of this many events: each message
+// carries all the watch made while the last one waited, however the front's
+// stream chunks them, and a burst of N events costs ceil(N / WATCH_BATCH)
+// round trips rather than N.  It also bounds what a stalled client holds in
+// the daemon, and the size of one message.
+const WATCH_BATCH = 256;
+
+/**
+ * The watches open on every session, for a stop to wait on.  A watch
+ * whose stream ended is open until its client acked the last message it was
+ * sent, since effect/rpc ends it only at the ack it waits on after each one.
+ */
+export const makeWatches = () => {
+  let open = 0;
+  const none = Latch.makeUnsafe(true);
+  return {
+    // Marks a watch open for the scope it is served in.
+    serving: Effect.acquireRelease(
+      Effect.sync(() => {
+        if (open++ === 0) none.closeUnsafe();
+      }),
+      () =>
+        Effect.sync(() => {
+          if (--open === 0) none.openUnsafe();
+        }),
+    ),
+    // Waits until no watch is open.
+    ended: none.await,
+  };
+};
+export type Watches = ReturnType<typeof makeWatches>;
+
+export const serveRpc = (conn: Duplex, front: RpcFront, session: Session, watches: Watches) => {
+  const socketServer = SocketServer.SocketServer.of({
+    address: NetAddress.unixPathAddress("session"),
+    run: (handler) =>
+      Effect.gen(function* () {
+        const socket = yield* NodeSocket.fromDuplex(Effect.succeed(conn));
+        yield* handler(socket);
+        return yield* Effect.never;
+      }).pipe(Effect.scoped) as never,
+  });
+  type Answer = Schema.Json;
+  type Refused = { readonly [k: string]: Schema.Json };
+  // A failure that names no refusal is the core's bug, such as a database
+  // read that fails: it can't cross the wire as the call's error, which only
+  // JSON crosses, so the daemon logs it whole and the call ends in a defect
+  // that says why in a line (no stack, which holds the daemon's paths), which
+  // the server answers to that call alone.
+  const unmapped = (what: string, cause: Cause.Cause<unknown>) => {
+    const e = Cause.squash(cause);
+    const why = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
+    return Effect.andThen(
+      log("call_failed", { what, error: Cause.pretty(cause) }),
+      Effect.die(new Error(why)),
+    );
+  };
+  const named = (cause: Cause.Cause<unknown>) => {
+    const error = Cause.findErrorOption(cause);
+    return (error._tag === "Some" && isRefusal(error.value)) || Cause.hasInterruptsOnly(cause);
+  };
+  const handlers = Contract.toLayer({
+    call: ({ method, payload }) =>
+      (front.call(method, payload, session) as Effect.Effect<Answer, Refused>).pipe(
+        Effect.catchCause((cause) =>
+          named(cause) ? Effect.failCause(cause) : unmapped(method, cause),
+        ),
+      ),
+    watch: ({ payload }) =>
+      Effect.andThen(
+        watches.serving,
+        Stream.toQueue(
+          (front.watch(payload, session) as Stream.Stream<Answer, Refused>).pipe(
+            Stream.catchCause((cause) =>
+              named(cause) ? Stream.failCause(cause) : Stream.fromEffect(unmapped("watch", cause)),
+            ),
+          ),
+          { capacity: WATCH_BATCH },
+        ),
+      ),
+  });
+  return RpcServer.make(Contract, { disableFatalDefects: true }).pipe(
+    Effect.provide(handlers),
+    Effect.provide(RpcServer.layerProtocolSocketServer),
+    Effect.provide(RpcSerialization.layerNdjson),
+    Effect.provideService(SocketServer.SocketServer, socketServer),
+  );
+};
+
+// Where the manifest this build ships comes from: a folder holding
+// `manifest.json`, its detached signature `manifest.json.sig` and the public key
+// `manifest.pub` (PEM); the list names the hosts newer lists come from.
+// A release build carries its own; the dev config and tests pass
+// theirs.  Without one the daemon has no tools, and only Arroxy's own
+// downloaders run.
+export interface ToolsSource {
+  readonly folder: string;
+}
+
+// `machine`: a mount table, or folders where drives mount beside the
+// OS's own, that a test sets in place of what the OS says, the install's
+// `app-update.yml` (update.ts) in place of the one beside the runtime, and
+// which package the install is in place of this process's, where usage
+// reports go, which the daemon's flags name, and old Arroxy's folders,
+// where a database this start creates imports its settings from, and
+// `script`, the file the daemon runs from, which it checks is still there
+// when a client meets it; none checks nothing.
+export const runDaemon = (
+  dataFolder: string,
+  toolsSource?: ToolsSource,
+  machine: Pick<HostOptions, "mounts" | "mountParents" | "reports" | "feedback" | "region"> & {
+    readonly appUpdate?: string;
+    readonly install?: Install;
+    // Whether that install's Mac bundle carries a Developer ID signature, in
+    // place of `codesign`'s answer, as `--install` says for a dev core.
+    readonly signed?: boolean;
+    // For a test's daemon: `false` looks for none of the user's own
+    // tools, a search looks only where it says (Host's `search`).
+    readonly toolSearch?: HostMachine["search"];
+    // A dev or test core: Arroxy's fixture site is one of its sites
+    // (`siteRules`), as the black-box suite and the dev scenarios run it.
+    readonly fixtureSite?: boolean;
+    readonly oldArroxy?: ReadonlyArray<string>;
+    // A test core on which Start at login applies, as it does for a user's
+    // packaged app on their own data folder, which a checkout's core and a
+    // test's data folder never are.
+    readonly loginApplies?: boolean;
+    // A test core's release notes in place of the ones the build ships.
+    readonly notes?: NotesData;
+    readonly script?: string;
+  } = {},
+) =>
+  Effect.gen(function* () {
+    // A start that fails before it listens says why and exits.
+    const failed = (f: Failure, cause?: unknown) =>
+      Effect.as(
+        log("failed", {
+          reason: reasonOf(f),
+          ...(cause === undefined ? {} : { error: String(cause) }),
+        }),
+        DAEMON_EXIT.bootFailed,
+      );
+    // Every step before listening works in the data folder.
+    const refused = (cause: unknown, database = path.join(dataFolder, "arroxy.db")) =>
+      failed(failureOf([cause], dataFolder, database, true), cause);
+    // Before the folder is made or the lock taken, whose file locks a share
+    // may not keep.
+    const {
+      appUpdate,
+      install: given,
+      signed,
+      toolSearch,
+      fixtureSite,
+      oldArroxy,
+      loginApplies,
+      script,
+      ...osMounts
+    } = machine;
+    // Which package the install is, which says how it updates and,
+    // unless the daemon's flags say, how it came, for usage reports.
+    const install = given ?? thisInstall();
+    // Why the app beside this core can't apply Start at login, as the app
+    // works it out itself; none for a built core no package holds,
+    // such as a server's, which can't tell whether an app runs beside it.
+    const packaged = checkout === undefined;
+    const unsupported =
+      loginApplies === true || (packaged && install.kind === "none")
+        ? undefined
+        : loginUnsupported({ packaged, ownDataFolder: isUserDataFolder(dataFolder), install });
+    const login = unsupported === undefined ? {} : { loginUnsupported: unsupported };
+    // Inside the Flatpak, what its sandbox shares, which a browser read
+    // needs.
+    const flatpak = install.kind === "flatpak" ? thisFlatpak(process.env, os.homedir()) : undefined;
+    const channel = installChannel(osMounts.reports?.channel, install);
+    const reports =
+      osMounts.reports === undefined
+        ? undefined
+        : { ...osMounts.reports, ...(channel === undefined ? {} : { channel }) };
+    if (yield* onShare(dataFolder, osMounts.mounts))
+      return yield* failed({ code: "network_filesystem", params: { path: dataFolder } });
+    // Only this user may read the data folder: it holds the token and the sign-ins.
+    const made = yield* Effect.result(
+      Effect.gen(function* () {
+        yield* files.mkdir(dataFolder, 0o700);
+        if (process.platform === "win32") return true;
+        const st = yield* files.stat(dataFolder);
+        if (st === undefined) return yield* Effect.fail(new Error(`${dataFolder} isn't there`));
+        if (st.uid !== process.getuid?.()) return false;
+        if ((st.mode & 0o077) !== 0) yield* files.chmod(dataFolder, 0o700);
+        return true;
+      }),
+    );
+    if (made._tag === "Failure") return yield* refused(made.failure);
+    if (!made.success)
+      return yield* failed(
+        { code: "data_folder_unwritable", params: { path: dataFolder } },
+        "it belongs to another user",
+      );
+    const lock = takeLock(dataFolder);
+    if (lock._tag === "taken") {
+      yield* log("lock_held", { dataFolder });
+      return DAEMON_EXIT.lockHeld;
+    }
+    if (lock._tag === "failed") return yield* refused(lock.cause, path.join(dataFolder, "lock.db"));
+    // The build's own manifest, once the lock says this daemon is the one
+    // to start: a broken install fails before the daemon listens, which the
+    // app shows, and never hides a daemon already running.
+    const read =
+      toolsSource === undefined ? undefined : yield* Effect.result(readBuiltIn(toolsSource.folder));
+    if (read?._tag === "Failure")
+      return yield* failed(
+        { code: "install_broken", params: { path: toolsSource!.folder } },
+        read.failure,
+      );
+    const builtIn = read?.success;
+    // How this install updates, known before the first hello (update.ts).
+    const update = yield* makeUpdateCheck({
+      file: appUpdate ?? installUpdateFile(),
+      install,
+      ...(signed === undefined ? {} : { signed: () => Effect.succeed(signed) }),
+      version: APP_VERSION,
+      folder: path.join(dataFolder, "update"),
+    });
+    const startId = randomToken()
+      .replace(/[^A-Za-z0-9]/g, "")
+      .slice(0, 24);
+    const token = randomToken();
+    const startedAt = yield* now;
+    // The discovery file's start time (discovery.ts, `pidStartedAt`).
+    const pidStartedAt = String(Math.floor(performance.timeOrigin));
+    const placed = yield* Effect.result(Effect.tap(endpointFor(startId), (e) => removeEndpoint(e)));
+    if (placed._tag === "Failure") return yield* refused(placed.failure);
+    const endpoint = placed.success;
+
+    // Starting, then migrating, then ready or failed, and stopping, which
+    // no state leaves, once a stop comes in any of them.
+    let state: State = { code: "starting" };
+    const become = (next: State) => {
+      if (state.code !== "stopping") state = next;
+    };
+    const stop = yield* Deferred.make<void>();
+    // Set once a look finds this daemon's own files gone, after which every
+    // client finds it stopping (ARCHITECTURE.md, Daemon, "A daemon whose
+    // own files are gone is stale too").
+    let orphaned = false;
+    // One look at a time, shared by every connection meanwhile.  A file it
+    // can't read, or can't read within a second, as on a drive that stopped
+    // answering, is no proof it is gone.
+    let looking: Promise<void> | undefined;
+    const lookAtScript = () =>
+      script === undefined || orphaned
+        ? Promise.resolve()
+        : (looking ??= runPromise(
+            Effect.timeoutOption(
+              Effect.orElseSucceed(files.exists(script), () => true),
+              "1 second",
+            ),
+          ).then((here) => {
+            looking = undefined;
+            if (Option.getOrElse(here, () => true) || orphaned) return;
+            orphaned = true;
+            runFork(Deferred.succeed(stop, undefined));
+          }));
+    const seen = (): State => (orphaned ? { code: "stopping" } : state);
+    const context = yield* Effect.context<never>();
+    const runFork = Effect.runForkWith(context);
+    const runPromise = Effect.runPromiseWith(context);
+    for (const signal of ["SIGTERM", "SIGINT"] as const)
+      process.once(signal, () => runFork(Deferred.succeed(stop, undefined)));
+    const sessions = new Set<Fiber.Fiber<unknown, unknown>>();
+    const watches = makeWatches();
+    // Connections still proving themselves, which hold what they sent.
+    let proving = 0;
+    // Read before the first connection, which no start of the OS's should wait on.
+    const handshakeMs = startSeconds(runsTranslated()) * 1000;
+
+    // One connection, from either listener: the handshake, then a session
+    // or a stop.
+    const serve = (conn: Duplex) => {
+      // A client that hangs up mid-write is that connection's end, never the daemon's.
+      conn.on("error", () => conn.destroy());
+      if (proving >= MAX_PROVING) return void conn.destroy();
+      proving++;
+      // So no client holds a connection open without proving itself.
+      const timer = setTimeout(() => conn.destroy(), handshakeMs);
+      void lookAtScript()
+        .then(() =>
+          handshake(conn, {
+            versions: { app: APP_VERSION, contract: CONTRACT_VERSION },
+            daemon: { startId, pid: process.pid, startedAt: rfc3339(startedAt) },
+            token,
+            state: seen,
+            update: update.current,
+            updateAnswer: update.answer,
+            ...(loopback === undefined ? {} : { loopback: loopback.port }),
+          }),
+        )
+        .finally(() => proving--)
+        .then(
+          (o) => {
+            clearTimeout(timer);
+            if (o._tag === "stop") runFork(Deferred.succeed(stop, undefined));
+            if (o._tag !== "session") return;
+            // The state the handshake read may have moved on to stopping since.
+            const current = seen();
+            if (current.code !== "ready")
+              return void conn.end(
+                encodeFrame({
+                  _tag: "refused",
+                  code: "not_ready",
+                  message: `Not ready: ${current.code}`,
+                  params: { state: current.code },
+                }),
+              );
+            conn.write(encodeFrame({ _tag: "session", device: current.device }));
+            const session = { device: current.device, client: o.client };
+            runFork(current.front.sessionOpened(session, o.language));
+            const fiber = runFork(serveRpc(conn, current.front, session, watches));
+            sessions.add(fiber);
+            // Either way the client is gone: a WebSocket's stream closes only
+            // once both its sides finished.
+            const gone = () => {
+              if (!sessions.delete(fiber)) return;
+              runFork(Fiber.interrupt(fiber));
+            };
+            conn.once("end", gone);
+            conn.once("close", gone);
+          },
+          () => conn.destroy(),
+        );
+    };
+    const server = net.createServer(serve);
+    // The loopback WebSocket a browser reaches the daemon on (loopback.ts).
+    let loopback: Loopback | undefined;
+    const closeListeners = () => {
+      server.close();
+      loopback?.close();
+    };
+    const listened = yield* Effect.exit(
+      Effect.callback<void, unknown>((resume) => {
+        server.once("error", (e) => resume(Effect.fail(e)));
+        server.listen(endpoint, () => resume(Effect.void));
+      }).pipe(
+        Effect.andThen(
+          Effect.tap(
+            listenLoopback(serve, (e) => runFork(log("loopback_error", { error: String(e) }))),
+            (l) => Effect.sync(() => void (loopback = l)),
+          ),
+        ),
+        Effect.andThen(process.platform === "win32" ? Effect.void : files.chmod(endpoint, 0o600)),
+        // Only once it listens, so a client that reads the file can
+        // connect (see docs/adr/0003-frozen-handshake-one-contract-number.md).
+        Effect.andThen(
+          writeDiscovery(dataFolder, {
+            format: 1,
+            endpoint,
+            pid: process.pid,
+            pidStartedAt,
+            startId,
+            token,
+          }),
+        ),
+      ),
+    );
+    if (Exit.isFailure(listened)) {
+      closeListeners();
+      yield* Effect.orDie(removeDiscovery(dataFolder, startId));
+      return yield* refused(Cause.squash(listened.cause));
+    }
+    yield* log("listening", { endpoint, loopback: loopback?.port, startId });
+
+    // The core, in a scope the drain closes: every running step stops with it.
+    const core = yield* Scope.make();
+    // Stops what the core's steps run, once tasks may have started any.
+    let drain: Effect.Effect<void> = Effect.void;
+    const start = Effect.gen(function* () {
+      const hub = yield* makeHub;
+      const opened = yield* openDatabase(
+        dataFolder,
+        startedAt,
+        (from, to) => Effect.sync(() => become({ code: "migrating", params: { from, to } })),
+        {
+          ...(oldArroxy === undefined
+            ? {}
+            : {
+                onCreate: findOldArroxy({
+                  places: oldArroxy,
+                  platform: process.platform,
+                  homes: homes(process.platform),
+                  files,
+                  at: startedAt,
+                }),
+              }),
+          // The record says whether the database is held; in memory.
+          heldChanged: hub.publish({ type: "queue", key: "" }),
+        },
+      ).pipe(Scope.provide(core));
+      if (opened._tag === "failed") return opened.failure;
+      const sql = opened.sql;
+      let dispatcher: Dispatcher | undefined;
+      let sites: Sites | undefined;
+      let media: Media | undefined;
+      const stamp = makeStampClock(sql);
+      // The route changed without a write of its setting, as when this
+      // computer's proxy does: Host's own downloads, Tasks and Sites go on
+      // it.  Set once they are made, below; nothing is held on a route
+      // before then.
+      let routeChanged: Effect.Effect<void> = Effect.void;
+      // A tool's own file is checked by Host, made just below; Sign-ins,
+      // made after Tasks, offers the browser profiles, and no setting's
+      // record is read before then.
+      const settings = makeSettings(sql, hub, {
+        // A dev or test core, under a home of its own, follows no proxy of
+        // the computer's.
+        ...(inAccountHome()
+          ? { computerProxy: (changed) => cachedComputerProxy(readSystemProxy, now, changed) }
+          : {}),
+        routeChanged: Effect.suspend(() => routeChanged),
+        ownToolCheck: (tool, file) => host.ownToolProblem(tool, file),
+        offered: (key, revision) => Effect.suspend(() => signIns.offered(key, revision)),
+        ...login,
+        usageReportsOnByDefault: () => host.reportsOnByDefault(),
+        // Host is made below; read only once a device's record or write asks.
+        firstStartFacts: () => Effect.suspend(() => host.firstStartFacts),
+        firstStartDone: () => Effect.suspend(() => host.firstStartDone),
+        // Sites is made below; a key set before it exists ends no allowance.
+        siteKeyChanged: (site) =>
+          Effect.suspend(() => (sites === undefined ? Effect.void : sites.siteKeyChanged(site))),
+        // Made below; read only once a write or a record names a site.
+        sites: {
+          of: (word) => siteOfWord(rules, word),
+          hostsOf: (site) => rules.hostsOf(site),
+        },
+      });
+      const wake = (key: string) => (dispatcher === undefined ? Effect.void : dispatcher.wake(key));
+      const host = makeHost(
+        wake,
+        {
+          sql,
+          // A build that ships no tools list has no tools, and still updates.
+          ...(toolsSource === undefined || builtIn === undefined
+            ? {}
+            : {
+                tools: { folder: path.join(dataFolder, "tools"), ...builtIn },
+              }),
+          route: settings.route,
+          update,
+          wanted: (tool) => Effect.sync(() => dispatcher?.waitsOn(`tool:${tool}`) === true),
+          stamp,
+          heldSince: opened.heldSince,
+          ...(toolSearch === undefined ? {} : { search: toolSearch }),
+          onChange: hub.publish({ type: "queue", key: "" }),
+          // Each step held on the tool shows its setup's progress.  Before
+          // the dispatcher exists (made after Tasks), no step is held, and
+          // no task is watched.
+          onProgress: (tool) =>
+            Effect.suspend(() =>
+              dispatcher === undefined
+                ? Effect.void
+                : Effect.forEach(dispatcher.heldOn(`tool:${tool}`), tasks.onProgress, {
+                    discard: true,
+                  }),
+            ),
+          onFound: Effect.suspend(() =>
+            dispatcher === undefined ? Effect.void : tasks.foundChanged,
+          ),
+          // Before Sites exists, there is nothing running to stop.
+          onRefused: Effect.suspend(() =>
+            sites === undefined ? Effect.void : sites.refusalsChanged,
+          ),
+          // The setting's record shows what it ships as.
+          onReportsDefault: hub.publish({ type: "setting", key: "usage_reports" }),
+        },
+        {
+          sql,
+          settings: yield* settings.host,
+          ...osMounts,
+          // A dev or test core starts no program on the computer that runs it:
+          // Open there is judged by the same rules and starts nothing.
+          ...(fixtureSite === true ? { opener: inertOpener } : {}),
+          ...(reports === undefined ? {} : { reports }),
+          // Where the OS says the computer is, which decides whether usage
+          // reports ask first; a test names its own.
+          region: osMounts.region ?? (() => readOsRegion()),
+          waiting: Effect.sync(() => dispatcher?.waitsOn(mountsKey) === true),
+          // Old Arroxy's folder, found as the database was built, is in
+          // Host's record, so the question needs no flag of its own.
+          oldArroxy: oldArroxyQuestion({
+            sql,
+            settings,
+            platform: process.platform,
+            homes: homes(process.platform),
+            files,
+          }),
+        },
+      );
+      // Slots and the speed limit, now and on every change of a setting.
+      const hostSettings = Effect.flatMap(settings.host.pipe(Effect.orDie), host.useSettings);
+      const reaped = yield* host.start.pipe(Scope.provide(core));
+      const watching = yield* Effect.forkIn(host.watch, core);
+      yield* log("reaped", { leftovers: reaped.killed, forgotten: reaped.forgotten });
+      const rules = siteRules({ fixture: fixtureSite === true });
+      const library = makeLibrary(
+        sql,
+        host,
+        (key) => (dispatcher === undefined ? Effect.void : dispatcher.wake(key)),
+        (c) => Effect.asVoid(hub.publish(c)),
+        (words) => siteKeysOf(rules, words),
+      );
+      // Host downloads what no step waits for only while the queue goes.
+      const queueWant = (want: "go" | "paused") => host.allowUnasked(want === "go");
+      const tasks = makeTasks(
+        sql,
+        stamp,
+        hub,
+        library,
+        settings,
+        () => sites!,
+        () => media!,
+        () => dispatcher!,
+        { ...(yield* machineEnv(host, opened.snapshot)), queueWant, itemDone: host.itemDone },
+        // Sign-ins is made after Tasks; nothing asks before then.
+        {
+          signedIn: (site) => Effect.suspend(() => signIns.signedIn(site)),
+          isOff: (site) => Effect.suspend(() => signIns.isOff(site)),
+          fixSourceOf: (site) => Effect.suspend(() => signIns.fixSourceOf(site)),
+        },
+      );
+      dispatcher = yield* makeDispatcher(tasks.offer, tasks.held).pipe(Scope.provide(core));
+      const signIns = yield* makeSignIns({
+        sql,
+        hub,
+        settings: settings.signIns,
+        hostsOf: rules.hostsOf,
+        keyOf: rules.keyOf,
+        pageOf: rules.signInPageOf,
+        otherAccountOf: rules.otherAccountOf,
+        sessionOf: rules.sessionCookiesOf,
+        takesSignIn: rules.takesSignIn,
+        sites: rules.signInSites,
+        onKey: wake,
+        onMode: tasks.signInModeChanged,
+        readBrowser: browserReader(host, dataFolder, flatpak),
+        browsers: browserLook,
+        files: host.files,
+      }).pipe(Scope.provide(core));
+      sites = yield* makeSites({
+        host,
+        settings,
+        onProgress: tasks.onProgress,
+        onNotice: tasks.onNotice,
+        onKey: wake,
+        dataFolder,
+        sql,
+        stamp,
+        signIns,
+        rules,
+      }).pipe(Scope.provide(core));
+      media = yield* makeMedia(host, {
+        onProgress: tasks.onProgress,
+        onKey: wake,
+        stamp,
+        settings: settings.media,
+        trials: path.join(dataFolder, "encoder-trials.json"),
+        onChange: hub.publish({ type: "queue", key: "" }),
+      }).pipe(Scope.provide(core));
+      // The tools any download may run, set up before a step asks.
+      yield* host.setUpAhead([...sites.tools, ...media.tools]);
+      // The graphics cards' encoders tested once FFmpeg is ready, unless
+      // this computer kept their results.
+      yield* media.warm.pipe(
+        Effect.repeat({
+          until: (done) => done !== undefined,
+          schedule: Schedule.spaced("1 minute"),
+        }),
+        Effect.forkIn(core),
+      );
+      drain = Effect.all(
+        [Fiber.interrupt(watching), sites.drain, media.drain, tasks.drainDeliveries],
+        { discard: true },
+      );
+      const device = yield* settings.thisDevice;
+      routeChanged = Effect.andThen(
+        Effect.andThen(host.routeChanged, tasks.routeChanged),
+        Effect.suspend(() => sites!.routeChanged),
+      );
+      const front = makeFront({
+        tasks,
+        settings,
+        signIns,
+        hub,
+        startId,
+        app: APP_VERSION,
+        contract: CONTRACT_VERSION,
+        homes: yield* host.homes,
+        places: placesOffered(flatpak?.info),
+        home: os.homedir(),
+        sites: rules.names,
+        popular: rules.popular,
+        tools: () => host.tools(),
+        retryTool: (tool) => host.retryTool(tool as never),
+        open: host.open,
+        encoders: () => media.encoderRows(),
+        // Forked, so no write waits on a card's trial.
+        testEncoder: (encoder) => Effect.forkIn(media.testEncoder(encoder), core),
+        encoderNumbers: Effect.map(settings.media, (m) => m.numbers),
+        found: () => host.found(),
+        installs: () => host.installs(),
+        notices: host.notices,
+        releaseNotes: host.releaseNotes,
+        notes: host.notes,
+        dismiss: host.dismiss,
+        goBack: Effect.gen(function* () {
+          const from = yield* host.upgradedFrom;
+          if (from === undefined) return undefined;
+          const startsAtLogin =
+            (yield* settings.read("start_at_login").pipe(Effect.orDie)).value === true;
+          return {
+            steps: goBackSteps({
+              install,
+              arch: process.arch,
+              data: dataFolder,
+              ...from,
+              startsAtLogin,
+            }),
+            startsAtLogin,
+          };
+        }),
+        upgradeImport: {
+          state: host.importState,
+          question: host.importQuestion,
+          answer: host.answerImport,
+        },
+        diagnostics: host.diagnostics,
+        ...(host.feedback === undefined ? {} : { feedback: host.feedback }),
+        redact: host.redact,
+        update: update.current,
+        updateState: update.state,
+        installUpdate: update.install,
+        cancelUpdate: update.cancel,
+        routeChanged,
+        settingsChanged: Effect.all(
+          [hostSettings, signIns.settingsChanged, tasks.settingsChanged],
+          {
+            discard: true,
+          },
+        ),
+        signInSourceChanged: Effect.suspend(() => tasks.signInModeChanged(undefined)),
+        thumbnail: (item) => Effect.suspend(() => sites!.thumbnail(item)),
+        results: library,
+        snapshot: opened.snapshot,
+      });
+      // Moves a crash cut short for tasks that no longer make anything are
+      // settled before any task resumes, which settles its rework's replace,
+      // and both before any client can reach a task.
+      yield* library.settleOrphans;
+      yield* Effect.forkIn(library.followVolumes, core);
+      yield* Effect.forkIn(tasks.followLibrary, core);
+      yield* Effect.forkIn(tasks.removeFinished, core);
+      yield* tasks.resumeAll.pipe(
+        Effect.catchCause((c) => log("resume_failed", { cause: String(c) })),
+      );
+      // Beside the tasks, never before them: a share's playlist can take
+      // seconds.
+      yield* Effect.forkIn(library.writeDuePlaylists, core);
+      become({ code: "ready", front, device });
+      yield* log("ready");
+    });
+    // A failed start stays up to say why (ARCHITECTURE.md, Daemon, "Startup
+    // state"), by the bootFailures code of what failed (`failureOf`).
+    const booting = yield* Effect.forkChild(
+      Effect.gen(function* () {
+        const exit = yield* Effect.exit(start);
+        if (Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)) return;
+        const failure: Failure | undefined = Exit.isSuccess(exit)
+          ? exit.value
+          : failureOf(
+              exit.cause.reasons.flatMap((r) =>
+                r._tag === "Fail" ? [r.error] : r._tag === "Die" ? [r.defect] : [],
+              ),
+              dataFolder,
+              path.join(dataFolder, "arroxy.db"),
+            );
+        if (failure === undefined) return;
+        become({ code: "failed", params: { reason: reasonOf(failure) } });
+        yield* log("failed", {
+          reason: reasonOf(failure),
+          ...(Exit.isFailure(exit) ? { error: String(exit.cause) } : {}),
+        });
+      }),
+    );
+
+    yield* Deferred.await(stop);
+    // Drain, at whatever point the start has reached: open no session, stop
+    // the start, stop every running step (a killed download resumes), then
+    // let go of the endpoint and the discovery file.  The listeners stay
+    // open until then, so every client reads the whole drain as `stopping`
+    // with this start's id, never as a daemon that holds the folder and
+    // doesn't answer (ARCHITECTURE.md, Daemon, "Startup state").
+    const was = state as State;
+    state = { code: "stopping" };
+    yield* log("stopping");
+    // Each open session's watches send the queue's record saying so, then
+    // end, so a client tells a clean stop from a crash; a client
+    // that doesn't ack its last message holds the stop no longer than this.
+    if (was.code === "ready") {
+      yield* was.front.stopping;
+      yield* Effect.timeoutOption(watches.ended, TELL);
+    }
+    yield* Fiber.interrupt(booting);
+    for (const f of sessions) yield* Fiber.interrupt(f);
+    yield* drain;
+    yield* Scope.close(core, Exit.void);
+    closeListeners();
+    yield* Effect.orDie(removeEndpoint(endpoint));
+    yield* Effect.orDie(removeDiscovery(dataFolder, startId));
+    yield* log("stopped");
+    return 0;
+  });

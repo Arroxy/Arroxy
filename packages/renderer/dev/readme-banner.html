@@ -1,0 +1,108 @@
+<!doctype html>
+<!-- The share card, 1200×630: the README's banner, GitHub's social preview and the
+     site's. readme.ts fills the {{…}} slots: the mark and the name, the slogan, and
+     two of the app's windows overlapping. -->
+<html class="dark" lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="{{CSS}}" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #070a12;
+      }
+      .frame {
+        width: 1200px;
+        height: 630px;
+        position: relative;
+        overflow: hidden;
+        font-family: "Inter Variable", sans-serif;
+        color: #f1f1f9;
+      }
+      .aurora {
+        position: absolute;
+        inset: 0;
+        background:
+          radial-gradient(60% 80% at 0% 100%, #0f6f7a66 0%, transparent 60%),
+          radial-gradient(55% 75% at 100% 30%, #6d28d966 0%, transparent 60%),
+          radial-gradient(40% 50% at 55% 0%, #1f69ff33 0%, transparent 70%), #070a12;
+      }
+      .stars {
+        position: absolute;
+        inset: 0;
+        background-image:
+          radial-gradient(1px 1px at 12% 18%, #fff8, transparent),
+          radial-gradient(1px 1px at 38% 72%, #fff6, transparent),
+          radial-gradient(1px 1px at 64% 12%, #fff7, transparent),
+          radial-gradient(1px 1px at 82% 58%, #fff5, transparent),
+          radial-gradient(1px 1px at 91% 22%, #fff7, transparent),
+          radial-gradient(1px 1px at 24% 46%, #fff5, transparent);
+      }
+      .copy {
+        position: absolute;
+        left: 66px;
+        top: 0;
+        bottom: 0;
+        width: 470px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 13px;
+        margin-bottom: 32px;
+      }
+      .brand img {
+        height: 60px;
+      }
+      .brand span {
+        font-size: 32px;
+        font-weight: 700;
+        letter-spacing: -0.03em;
+      }
+      .head {
+        font-size: 52px;
+        line-height: 1.12;
+        font-weight: 600;
+        letter-spacing: -0.025em;
+        white-space: nowrap;
+      }
+      .head em {
+        font-style: normal;
+        color: var(--primary);
+      }
+      .win {
+        position: absolute;
+        border-radius: 19px;
+        overflow: hidden;
+        box-shadow:
+          0 0 0 1px #ffffff1f,
+          0 28px 75px #000a,
+          0 0 112px #1f69ff40;
+      }
+      .win img {
+        display: block;
+        width: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="frame">
+      <div class="aurora"></div>
+      <div class="stars"></div>
+      <div class="copy">
+        <div class="brand"><img src="{{MASCOT}}" alt="" /><span>Arroxy</span></div>
+        <div class="head">{{HEAD}}</div>
+      </div>
+      <div class="win" style="left: 500px; top: 44px; width: 500px">
+        <img src="{{BROWSE}}" alt="" />
+      </div>
+      <div class="win" style="left: 742px; top: 112px; width: 440px">
+        <img src="{{PASTE}}" alt="" />
+      </div>
+    </div>
+  </body>
+</html>

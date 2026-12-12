@@ -1,0 +1,46 @@
+{
+  "Downloads": {
+    "label": "renderer:nav.queue",
+    "everyday": true,
+    "names": ["renderer:queue.label", "renderer:done.goDownloads"]
+  },
+  "Done": {
+    "label": "renderer:nav.done",
+    "everyday": true,
+    "names": ["renderer:done.label", "renderer:done.find", "renderer:done.findLabel"]
+  },
+  "Profiles": {
+    "label": "renderer:nav.profiles",
+    "everyday": true,
+    "names": ["renderer:profiles.title"]
+  },
+  "Sites": {
+    "label": "renderer:nav.signIns",
+    "everyday": true,
+    "names": ["renderer:signIns.title"]
+  },
+  "Explore": {
+    "label": "renderer:nav.explore"
+  },
+  "Coming": {
+    "label": "renderer:nav.coming",
+    "everyday": true
+  },
+  "Settings": {
+    "label": "renderer:nav.settings",
+    "everyday": true,
+    "names": [
+      "renderer:settings.title",
+      "renderer:settings.sections",
+      "renderer:explore.openSettings",
+      "renderer:coming.vote.openSettings",
+      "client:shell.menu.settings",
+      "client:action.show_setting"
+    ]
+  },
+  "Feedback": {
+    "label": "renderer:nav.feedback",
+    "everyday": true,
+    "names": ["client:shell.menu.feedback"]
+  }
+}

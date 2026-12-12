@@ -1,0 +1,33 @@
+{
+  "name": "@arroxy/shell",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "main": "src/main.ts",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "node ../../scripts/heavy.ts run --label typecheck -- tsc -p ."
+  },
+  "dependencies": {
+    "@arroxy/cli": "workspace:*",
+    "@arroxy/client": "workspace:*",
+    "@arroxy/contract": "workspace:*",
+    "@arroxy/core": "workspace:*",
+    "@arroxy/os": "workspace:*",
+    "@ghostery/adblocker-electron": "catalog:",
+    "effect": "catalog:",
+    "electron-context-menu": "catalog:",
+    "electron-updater": "catalog:"
+  },
+  "devDependencies": {
+    "@arroxy/dev": "workspace:*",
+    "@arroxy/fixture-site": "workspace:*",
+    "@effect/vitest": "catalog:",
+    "electron": "catalog:",
+    "electron-builder": "catalog:",
+    "playwright": "catalog:",
+    "vite": "catalog:"
+  }
+}

@@ -1,0 +1,398 @@
+// How a task reads as one status line: taken from the record's state, wait,
+// steps and section as the core sent them, and worded from the catalog's
+// `status` words with the sizes, speeds and times in the client's language,
+// so the window and the command line say a task the one way.
+import type { Read } from "@arroxy/contract/codec";
+import type { QueueRecord, TaskRecord } from "@arroxy/contract/records";
+import { codecWords } from "./formats.ts";
+import type { Coded, CodeKind, Translate } from "./text.ts";
+import en from "./locales/en.json" with { type: "json" };
+
+/** A task as the core sends it. */
+export type Task = Read<typeof TaskRecord>;
+
+export type Tone =
+  | "running"
+  | "lookingUp"
+  | "person"
+  | "waiting"
+  | "lookedUp"
+  | "done"
+  | "failed"
+  | "paused"
+  | "cancelled";
+
+type Unended = Extract<Task["state"], { _tag: "queued" | "active" }>;
+const unended = (t: Task): Unended | undefined =>
+  t.state._tag === "queued" || t.state._tag === "active" ? (t.state as Unended) : undefined;
+export const questionOf = (t: Task) => unended(t)?.question;
+export const waitOf = (t: Task) => unended(t)?.wait;
+
+/** A status line: a catalog key and its values, a tone and a progress ratio. */
+export type Status = {
+  tone: Tone;
+  key: string;
+  values?: Record<string, unknown>;
+  ratio?: number;
+  coded?: { kind: CodeKind; code: string; message: string; params?: unknown };
+};
+
+const passOps = new Set([
+  "merge",
+  "extract",
+  "convert",
+  "convert_picture",
+  "embed",
+  "cut",
+  "split",
+  "inspect",
+]);
+const fetchProgress = (t: Task) =>
+  t.steps.find((s) => s.kind === "fetch" && s.progress?.total)?.progress;
+
+// A finished download's line: in its pane it names the delivered file's
+// height, codec and size, and SDR when HDR was made SDR (a notice of the task).
+const doneOf = (t: Task, ended: string, where: "row" | "pane"): Status => {
+  const m = where === "pane" ? t.result?.media : undefined;
+  if (m === undefined) return { tone: "done", key: "status.done", values: { ended } };
+  if (m.height === undefined || m.codec === undefined)
+    return { tone: "done", key: "status.doneSized", values: { ended, size: m.size } };
+  return {
+    tone: "done",
+    key: t.notices.some(
+      (n) =>
+        n.code === "made_sdr" ||
+        n.code === "picture_made_8bit_sdr" ||
+        n.code === "picture_made_8bit_retagged",
+    )
+      ? "status.doneMadeSdr"
+      : "status.doneMade",
+    values: { ended, height: m.height, to: m.codec, size: m.size },
+  };
+};
+
+/**
+ * The task's status line: `row` for its row in a list, `pane` for the top of
+ * its pane, which also names what a conversion makes.
+ */
+export const statusOf = (t: Task, where: "row" | "pane" = "row"): Status => {
+  const s = t.state;
+  if (s._tag === "done") return doneOf(t, s.ended, where);
+  if (s._tag === "cancelled")
+    return { tone: "cancelled", key: "status.cancelled", values: { ended: s.ended } };
+  if (s._tag === "failed")
+    return {
+      tone: "failed",
+      // A failed conversion's pane says so plainly; its step and failure say why.
+      key:
+        where === "pane" && s.failure.code === "conversion_failed"
+          ? "status.conversionFailed"
+          : "status.failed",
+      coded: { kind: "failure", ...s.failure },
+    };
+  const w = waitOf(t);
+  const p = fetchProgress(t);
+  const sized = p?.total
+    ? { done: p.done ?? 0, total: p.total, ...(p.estimate ? { estimate: true } : {}) }
+    : undefined;
+  const ratio = sized ? sized.done / sized.total : undefined;
+  if (w?._tag === "question") {
+    const prompt = questionOf(t)?.prompts[0];
+    const key =
+      prompt?._tag === "entries"
+        ? prompt.howMany
+          ? "status.ask.howMany"
+          : "status.ask.entries"
+        : prompt?._tag === "choice"
+          ? `status.ask.${prompt.choice}`
+          : "status.ask.other";
+    return { tone: "person", key, values: { message: w.message } };
+  }
+  // A pasted link looked up, waiting for its paste's Download; one
+  // naming a video and its list waits for which, before anything more is looked up.
+  if (w?._tag === "looked_up") {
+    const prompt = questionOf(t)?.prompts[0];
+    const which = prompt?._tag === "choice" && prompt.choice === "itemOrList";
+    return { tone: "lookedUp", key: which ? "status.ask.itemOrList" : "status.lookedUp" };
+  }
+  if (w?._tag === "paused")
+    return {
+      tone: "paused",
+      key:
+        w.by === "queue"
+          ? "status.pausedAll"
+          : w.by === "add"
+            ? "status.pausedAdd"
+            : sized
+              ? "status.pausedAt"
+              : "status.paused",
+      ...(sized ? { values: sized } : {}),
+      ...(ratio !== undefined ? { ratio } : {}),
+    };
+  // Waiting for the processor's or the graphics card's slot: in line behind
+  // the conversions the core counts ahead.
+  if (w?._tag === "held" && w.ahead !== undefined)
+    return {
+      tone: "waiting",
+      key: "status.inLineAfter",
+      values: { count: w.ahead },
+      ...(ratio !== undefined ? { ratio } : {}),
+    };
+  if (w?._tag === "held") {
+    // A tool or model being set up reports its setup's progress, which the bar shows.
+    const setup = w.hold.progress?.total ? w.hold.progress : undefined;
+    const bar = setup ? (setup.done ?? 0) / setup.total! : ratio;
+    // A hold whose own words name its time (`at`), as a premiere or a used-up
+    // limit, says no second time after them.
+    const until =
+      w.hold.until !== undefined &&
+      typeof (w.hold.params as { at?: unknown } | undefined)?.at !== "string"
+        ? w.hold.until
+        : undefined;
+    return {
+      tone: w.hold.movedBy === "person" ? "person" : "waiting",
+      key: until ? "status.heldUntil" : "status.held",
+      values: until ? { until } : {},
+      coded: { kind: "hold", ...w.hold },
+      ...(bar !== undefined ? { ratio: bar } : {}),
+    };
+  }
+  if (w?._tag === "turn")
+    return w.position
+      ? { tone: "waiting", key: "status.inLineAt", values: { position: w.position } }
+      : { tone: "waiting", key: "status.inLine" };
+  const run = t.steps.find((x) => x.state === "running");
+  if (run?.kind === "fetch") {
+    const r = run.progress;
+    // A stalled download says no speed rather than "0 bytes/s".
+    const rate = r?.rate ? { rate: r.rate } : undefined;
+    if (r?.total)
+      return {
+        tone: "running",
+        key: !rate ? "status.fetchingNoRate" : r.eta ? "status.fetchingEta" : "status.fetching",
+        values: {
+          done: r.done ?? 0,
+          total: r.total,
+          ...(r.estimate ? { estimate: true } : {}),
+          ...rate,
+          eta: r.eta ?? "",
+        },
+        ratio: (r.done ?? 0) / r.total,
+      };
+    // A size the site doesn't say: how much so far.
+    return r?.done
+      ? {
+          tone: "running",
+          key: rate ? "status.fetchingSoFar" : "status.fetchingSoFarNoRate",
+          values: { done: r.done, ...rate },
+        }
+      : { tone: "running", key: "status.downloading" };
+  }
+  if (run?.kind === "pass") {
+    const op = run.op && passOps.has(run.op) ? run.op : "other";
+    const what =
+      where === "pane" && op === "convert_picture" && run.to
+        ? { what: "status.convertingTo", to: run.to }
+        : { what: `status.pass.${op}` };
+    const r = run.progress;
+    if (!r?.total) return { tone: "running", key: what.what, values: what };
+    const ratio = Math.min(1, (r.done ?? 0) / r.total);
+    return {
+      tone: "running",
+      key: r.eta ? "status.passingLeft" : "status.passing",
+      values: { ...what, percent: ratio, ...(r.eta ? { left: r.eta } : {}) },
+      ratio,
+    };
+  }
+  if (run?.kind === "deliver") return { tone: "running", key: "status.delivering" };
+  if (run?.kind === "seed") return { tone: "running", key: "status.seeding" };
+  if (run?.kind === "segments") return { tone: "running", key: "status.segments" };
+  // In line with no wait of its own and nothing running: waiting there, as
+  // its section says. One looking up its link may sit in In line too, and
+  // reads as looking up; a paste's look-up has no section.
+  if (t.section === "inLine" && run === undefined) return { tone: "waiting", key: "status.inLine" };
+  // Reading what a link or a list holds: it moves, but nothing downloads yet.
+  // A step a newer core added reads as working on it.
+  const looking =
+    run === undefined ||
+    run.kind === "probe" ||
+    run.kind === "entry_probe" ||
+    run.kind === "screen";
+  return looking
+    ? { tone: "lookingUp", key: "status.lookingUp" }
+    : { tone: "running", key: "status.pass.other" };
+};
+
+/**
+ * A trouble's line (GLOSSARY.md, trouble), as a row that stands for all
+ * `count` of its tasks says it: where the catalog words the trouble for
+ * many (`trouble.<code>`, as "One download is trying example.com; the
+ * other 79 follow if it gets through"), those words, with `count`; else the
+ * status of `one` of them, with `until`, when the soonest of the trouble's
+ * holds lifts, for the time its own line names; and no progress, which is
+ * each task's own.
+ */
+export const troubleStatus = (one: Task, until: string | undefined, count: number): Status => {
+  const { ratio: _, ...s } = statusOf(one);
+  const many = s.coded !== undefined && s.coded.code in en.trouble;
+  if (many)
+    return {
+      tone: s.tone,
+      key: "status.held",
+      coded: {
+        kind: "trouble",
+        code: s.coded!.code,
+        message: s.coded!.message,
+        params: { ...(s.coded!.params as object | undefined), count },
+      },
+    };
+  return s.key === "status.heldUntil" && until !== undefined
+    ? { ...s, values: { ...s.values, until } }
+    : s;
+};
+
+/**
+ * A status line with when it tries again (`status.heldUntil`'s `until`)
+ * taken out, for a row that says that time apart from its words, as a
+ * trouble's row does beside its count, so the words keep still while the
+ * time counts down: the line without it, and that time, if it has one.
+ */
+export const untilApart = (s: Status): { readonly status: Status; readonly until?: string } => {
+  const until = s.values?.["until"];
+  if (s.key !== "status.heldUntil" || typeof until !== "string") return { status: s };
+  const { until: _, ...values } = s.values!;
+  return { status: { ...s, key: "status.held", values }, until };
+};
+
+/**
+ * A trouble's fixes among the actions on its set: what the details of
+ * `one` of its tasks lead with, the fix that lifts the trouble first.
+ * First the codes it offers on its failure or its hold, in their order,
+ * since each changes what caused it, such as Pick a folder or a setting;
+ * then the ways to try the same again, which lift it only once its cause
+ * has gone: of a failed one, its first own action that deletes nothing
+ * (Retry, or Check again for one removed at its site), and Try now.
+ * What a row standing for the trouble leads with, in this order, whatever
+ * order the set lists them in; the set's other actions, such as Pause,
+ * are any selection's.
+ */
+export const troubleFixes = <A extends { readonly code: string }>(
+  one: Task,
+  actions: ReadonlyArray<A>,
+): ReadonlyArray<A> => {
+  const w = waitOf(one);
+  const failed = one.state._tag === "failed";
+  const leads = [
+    ...(one.state._tag === "failed" ? one.state.failure.actions : []),
+    ...(w?._tag === "held" ? w.hold.actions : []),
+    ...(failed ? one.actions.filter((a) => !a.deletes).slice(0, 1) : []),
+    { code: "try_now" },
+  ].map((a) => a.code);
+  return [...new Set(leads)].flatMap((code) => actions.filter((a) => a.code === code));
+};
+
+/** The queue as the core sends it. */
+export type Queue = Read<typeof QueueRecord>;
+
+/**
+ * How many things need the person, as the core counts them: its
+ * tasks and its own notices that need the person; from an older core with
+ * no such total, its task count.
+ */
+export const needsYouCount = (q: Pick<Queue, "needsYou" | "needsPerson">) =>
+  q.needsYou ?? q.needsPerson.count;
+
+/**
+ * How many download, as the core counts Downloads' Downloading section,
+ * the tray's figure too.
+ */
+export const downloadingCount = (q: Pick<Queue, "sections">) =>
+  q.sections.find((g) => g.key.section === "downloading")?.count ?? 0;
+
+/**
+ * The queue in one line, as the tray's menu shows it: all paused, or how
+ * many download, and how many need the person, as the core counts them.
+ * `fallback`: the core's message, for a queue this catalog can't word.
+ */
+export const queueLineText = (
+  t: Translate,
+  q: Pick<Queue, "want" | "needsYou" | "needsPerson" | "sections">,
+  fallback = "",
+): string => {
+  const need = needsYouCount(q);
+  const first =
+    q.want === "paused"
+      ? t("code.status.queue.allPaused", { defaultValue: "" })
+      : t("code.status.queue.downloading", { count: downloadingCount(q), defaultValue: "" });
+  const second = need ? t("code.status.queue.needYou", { count: need, defaultValue: "" }) : null;
+  return first === "" || second === "" ? fallback : [first, second].filter(Boolean).join(" · ");
+};
+
+/** The window's formatters a status line or a step's line words its values with (`useText`). */
+export type Words = {
+  readonly t: Translate;
+  /** Whether the catalog has words at `key` that `values` can fill. */
+  readonly has: (key: string, values: Readonly<Record<string, unknown>>) => boolean;
+  readonly bytes: (n: number) => string;
+  readonly relative: (iso: string) => string;
+  /** When something is due, such as "in 5 minutes", and "now" once it has come, never as past (`formatDue`). */
+  readonly due: (iso: string) => string;
+  readonly left: (iso: string) => string | undefined;
+  readonly percent: (ratio: number) => string;
+  readonly timeOfDay: (iso: string) => string;
+  /** A day and time, such as "Nov 14, 2026, 3:14 PM", for a time under no heading that names its day. */
+  readonly dateTime: (iso: string) => string;
+  readonly code: (kind: CodeKind, c: Coded) => string;
+};
+
+/** A size in words, marked "about" when it is an estimate, never shown as exact. */
+export const bytesText = (x: Pick<Words, "t" | "bytes">, n: number, estimate: boolean) =>
+  estimate
+    ? x.t("code.format.aboutSize", { size: x.bytes(n), defaultValue: `~${x.bytes(n)}` })
+    : x.bytes(n);
+
+/**
+ * The status's sentence, its sizes, speeds and times formatted for the
+ * window's language. `ended`: how it says when a download ended, relative
+ * or, under a heading that names the day, the time of day, or, where no heading names
+ * it, its day and time. `fallback`: its
+ * words for a line this catalog has none for, as a newer core's.
+ */
+export const statusText = (
+  x: Words,
+  s: Status,
+  ended: "relative" | "timeOfDay" | "dateTime" = "relative",
+  fallback = "",
+): string => {
+  const v = s.values ?? {};
+  const f: Record<string, unknown> = { ...v };
+  if (typeof v["done"] === "number") f["done"] = x.bytes(v["done"]);
+  if (typeof v["total"] === "number") f["total"] = bytesText(x, v["total"], v["estimate"] === true);
+  if (typeof v["rate"] === "number") f["rate"] = x.bytes(v["rate"]);
+  // When it ends or tries again is ahead, even once that time has come.
+  for (const k of ["eta", "until"]) if (typeof v[k] === "string" && v[k]) f[k] = x.due(v[k]);
+  if (typeof v["ended"] === "string" && v["ended"])
+    f["ended"] =
+      ended === "relative"
+        ? x.relative(v["ended"])
+        : ended === "timeOfDay"
+          ? x.timeOfDay(v["ended"])
+          : x.dateTime(v["ended"]);
+  // A time left that has passed, as of a conversion that stalled, is no longer said.
+  const left = typeof v["left"] === "string" ? x.left(v["left"]) : undefined;
+  if (left !== undefined) f["left"] = left;
+  if (typeof v["percent"] === "number") f["percent"] = x.percent(v["percent"]);
+  if (typeof v["to"] === "string") f["to"] = codecWords(x.t, "video", v["to"]);
+  if (typeof v["size"] === "number") f["size"] = x.bytes(v["size"]);
+  // What a pass does, which its line with progress leads with.
+  if (typeof v["what"] === "string" && v["what"] !== s.key)
+    f["what"] = x.t(`code.${v["what"]}`, { to: f["to"], defaultValue: "" });
+  if (s.coded) f["reason"] = x.code(s.coded.kind, s.coded);
+  // A question about a choice this catalog has no line for reads as a general one.
+  const key = s.key === "status.passingLeft" && left === undefined ? "status.passing" : s.key;
+  const words = `code.${key}`;
+  return x.t(x.has(words, f) || !key.startsWith("status.ask.") ? words : "code.status.ask.other", {
+    ...f,
+    defaultValue: fallback,
+  });
+};

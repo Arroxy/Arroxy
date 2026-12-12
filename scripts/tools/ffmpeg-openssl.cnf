@@ -1,0 +1,15 @@
+# Makes every TLS connection of an OpenSSL that reads it check the server's
+# certificate.  FFmpeg 8.1 and older (macOS's build) check none unless told to,
+# and tell it only for the first URL they open: the playlists, keys and segments
+# an HLS or DASH stream names are opened without the option.  Pinned beside the
+# build as `OPENSSL_CONF`; `system_default` is what `SSL_CTX_new` applies.
+openssl_conf = init
+
+[init]
+ssl_conf = ssl
+
+[ssl]
+system_default = sys
+
+[sys]
+VerifyMode = Peer

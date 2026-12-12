@@ -1,0 +1,150 @@
+// The pieces every view of a task shares: its thumbnail, status line and bar.
+import { useEffect, useState } from "react";
+import {
+  CheckCircle2,
+  CircleAlert,
+  CircleX,
+  Clock,
+  Download,
+  Hand,
+  Image as ImageIcon,
+  ListVideo,
+  Music,
+  Pause,
+  Search,
+  SearchCheck,
+} from "lucide-react";
+import { type Task, useStore } from "@/store";
+import { useText } from "@/i18n";
+import { cn } from "@/lib/utils";
+import { type Status, statusText, type Tone } from "@/view/task";
+
+const toneIcon: Record<Tone, typeof Download> = {
+  running: Download,
+  lookingUp: Search,
+  person: Hand,
+  waiting: Clock,
+  lookedUp: SearchCheck,
+  done: CheckCircle2,
+  failed: CircleAlert,
+  paused: Pause,
+  cancelled: CircleX,
+};
+const toneColor: Record<Tone, string> = {
+  running: "text-primary",
+  lookingUp: "text-primary",
+  person: "text-warning",
+  waiting: "text-muted-foreground",
+  lookedUp: "text-muted-foreground",
+  done: "text-muted-foreground",
+  failed: "text-destructive",
+  paused: "text-muted-foreground",
+  cancelled: "text-muted-foreground",
+};
+
+export function ToneIcon({ tone, className }: { tone: Tone; className?: string }) {
+  const Icon = toneIcon[tone];
+  return <Icon className={cn("size-4 shrink-0", toneColor[tone], className)} aria-hidden />;
+}
+
+/** The status's sentence in the window's language (`statusText`). */
+export function useStatusText() {
+  const x = useText();
+  return (s: Status, ended: "relative" | "timeOfDay" | "dateTime" = "relative") =>
+    statusText(x, s, ended);
+}
+
+/**
+ * The item's picture the core serves (see docs/adr/0011-every-request-on-the-users-route.md), once it has one. While it has
+ * none, such as before the probe or while its site is held, the task's next
+ * change asks again; a picture once shown is kept for the window's life.
+ */
+function useThumbnail(t: Task): string | undefined {
+  const s = useStore();
+  const [url, setUrl] = useState<{ of: string; url: string }>();
+  const item = t.item;
+  const key = item ? `${item.site} ${item.id}` : "";
+  const shown = url?.of === key ? url.url : undefined;
+  const wait = (t.state as { wait?: { _tag?: string } }).wait?._tag;
+  const cue = shown ? "" : `${t.state._tag} ${wait} ${t.steps.length}`;
+  useEffect(() => {
+    if (!item || shown) return;
+    let live = true;
+    void s.thumbnail(item).then((u) => {
+      if (live && u) setUrl({ of: key, url: u });
+    });
+    return () => {
+      live = false;
+    };
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `item`, `cue` for the task's changes
+  }, [key, cue, s.thumbnail]);
+  return shown;
+}
+
+// The item's picture, over a tint from its id with the kind's icon while
+// the core has none, and a list's count of entries.
+export function Thumb({ t, className }: { t: Task; className?: string }) {
+  const x = useText();
+  const picture = useThumbnail(t);
+  const id = t.item?.id ?? t.ref.id;
+  const hue = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+  const list = t.summary?.list !== undefined;
+  const kind = t.resolved.kind?.value;
+  const Icon = list ? ListVideo : kind === "audio" ? Music : kind === "images" ? ImageIcon : null;
+  return (
+    <div
+      className={cn(
+        "relative grid shrink-0 place-items-center overflow-hidden rounded-md",
+        className,
+      )}
+      style={{
+        background: `linear-gradient(135deg, oklch(0.62 0.11 ${hue}), oklch(0.4 0.08 ${hue + 40}))`,
+      }}
+      aria-hidden
+    >
+      {Icon ? <Icon className="size-4 text-white/85" /> : null}
+      {picture ? (
+        <img src={picture} alt="" className="absolute inset-0 size-full object-cover" />
+      ) : null}
+      {list && t.summary?.list?.total ? (
+        <span className="absolute end-0.5 bottom-0.5 rounded-sm bg-black/70 px-1 text-[11px] leading-4 text-white tabular-nums">
+          {x.number(t.summary.list.total)}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * How far a task's status says it has come, as every view of the task draws
+ * it under its status: nothing when the status says nothing of it.
+ */
+export function StatusBar({ s, className }: { s: Status; className?: string }) {
+  const x = useText();
+  return s.ratio === undefined ? null : (
+    <span className={cn("block", className)}>
+      <Bar ratio={s.ratio} tone={s.tone} label={x.t("task.progress")} />
+    </span>
+  );
+}
+
+export function Bar({ ratio, tone, label }: { ratio: number; tone: Tone; label: string }) {
+  return (
+    <div
+      className="h-1 w-full overflow-hidden rounded-full bg-muted"
+      role="progressbar"
+      aria-label={label}
+      aria-valuenow={Math.round(ratio * 100)}
+      aria-valuemin={0}
+      aria-valuemax={100}
+    >
+      <div
+        className={cn(
+          "h-full rounded-full",
+          tone === "running" ? "bg-primary" : "bg-muted-foreground/50",
+        )}
+        style={{ inlineSize: `${Math.max(2, ratio * 100)}%` }}
+      />
+    </div>
+  );
+}

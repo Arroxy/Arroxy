@@ -1,0 +1,650 @@
+// The live store: what a window holds of the core, kept current over
+// `watch`, for any UI (the renderer, the phone web app).  It hides the
+// protocol: the connection and its startup states, reconnecting, and each
+// watch's events (ARCHITECTURE.md, Contract and handshake, "`watch` is
+// `find` kept live").  A screen reads what it holds and sends contract
+// calls; it never sees a cursor, a reset or a session.
+//
+// - A watch's `reset` starts a snapshot that is held back until its `live`,
+//   so a screen never shows half of one; events after `live` apply at once.
+// - `left` for a record the store doesn't hold is ignored: after a resume
+//   the core may name one it can't tell the client never had.
+// - `actions` and `counts` replace what the set held before.
+// - On reconnect each watch resumes from its last cursor; the core resets
+//   the ones it can't resume.
+// - Each session asks the core for its sites' and tools' names before the
+//   window reads as ready, so no screen paints keys first, and a reconnect
+//   to an updated core names what it learned; a refusal, from a core too
+//   old to serve them, leaves keys.  An ask fails otherwise only as its
+//   session closes, keeping the names the last session had until the next
+//   session asks.
+// - Records and events are read leniently through the contract's `read`, so
+//   a value a newer core sends stays unknown in place and never fails the
+//   event around it.
+// - A paged watch (`follow` with `paging`) also holds the pages of `find`
+//   read so far, in its sort, as the core's snapshot never holds what has
+//   ended: each change its watch sends applies over them, a record that
+//   leaves goes from them too, and a reset reads them again from the first.
+//
+// Browser-safe: it reaches the daemon only through a `Reach`.
+
+import { Cause, Effect, Exit, Fiber, Option, type Scope, Stream } from "effect";
+import { FindPage, WatchEvent } from "@arroxy/contract/calls";
+import type { Read } from "@arroxy/contract/codec";
+import { read } from "@arroxy/contract/decode";
+import { type Names, names, namesQuery, noNames } from "./names.ts";
+import { ConnectError, hello, open, type Prover, Refused, type Session } from "./session.ts";
+import { type Endpoint, webSocketChannel } from "./websocket.ts";
+
+/** A coded thing as the wire carries it, with its English message for a code a client lacks. */
+export type Coded = {
+  readonly code: string;
+  readonly message: string;
+  readonly params?: unknown;
+};
+
+/**
+ * Whether the window reaches a core, and if not why, as the handshake
+ * reports it (ARCHITECTURE.md, Daemon, "Startup state"): starting,
+ * updating its database, failed (a boot failure's code) or stopping;
+ * one that takes the connection and never proves itself (`hung`), which
+ * only Force stop ends; one this window had a session with that went
+ * away and doesn't answer (`lost`); or one that ended its watches, as a
+ * core does only when it stops, and then no longer answers, until another
+ * does (`stopped`).
+ */
+export type Connection =
+  | {
+      readonly _tag: "ready" | "starting" | "stopping" | "hung" | "lost" | "stopped" | "unreadable";
+    }
+  | { readonly _tag: "migrating"; readonly from: number; readonly to: number }
+  | { readonly _tag: "failed"; readonly reason: Coded };
+
+/** How a window reaches its daemon: asked again before each connect, as a daemon's port changes per start. */
+export type Reach = {
+  /** The daemon's WebSocket URL now, as `Endpoint` says. */
+  readonly endpoint: () => Promise<Endpoint>;
+  readonly prover: Prover;
+  /**
+   * Whether the app this window belongs to runs translated, as `runsTranslated`
+   * says, so the window waits for a core as long as the app does (`startSeconds`,
+   * `handshake.ts`); a browser's window, which isn't, leaves it out.
+   */
+  readonly translated?: () => Promise<boolean>;
+  /** The client's name in the hello, such as `renderer`. */
+  readonly client: string;
+};
+
+/** A record as the store holds it: read leniently, keyed by its ref. */
+export type Held =
+  Read<typeof WatchEvent> extends infer E
+    ? E extends { readonly _tag: "record"; readonly record: infer R }
+      ? R
+      : never
+    : never;
+type Event = Read<typeof WatchEvent>;
+type ActionsEvent = Extract<Event, { readonly _tag: "actions" }>;
+type CountsEvent = Extract<Event, { readonly _tag: "counts" }>;
+
+/**
+ * What one watch holds: its records, and on a set its actions and counts.
+ * `refused`: the core refused the watch, such as an older core that doesn't
+ * serve it; tried again with the next session.
+ */
+export type Watched = {
+  readonly records: ReadonlyMap<string, Held>;
+  readonly refused?: { readonly code: string; readonly message: string };
+  readonly actions?: ActionsEvent["actions"];
+  readonly total?: ActionsEvent["total"];
+  readonly groups?: CountsEvent["groups"];
+  /** On a paged watch: whether `find` has another page, which `more` reads. */
+  readonly more?: boolean;
+};
+/** How a paged watch reads `find`: its sort, and how many records a page holds. */
+export type Paging = { readonly sort: string; readonly limit: number };
+
+export type LiveState = {
+  readonly connection: Connection;
+  /** This session's device, once a session is open. */
+  readonly device?: string;
+  /** Each followed watch's records by name, once its first snapshot is live. */
+  readonly sets: Readonly<Record<string, Watched>>;
+  /** The core's names for its sites and tools; none until it answers. */
+  readonly names: Names;
+};
+
+/** A call the core refused, with its refusal as the wire carried it. */
+export class CallRefused extends Error {
+  readonly refusal: { readonly [k: string]: unknown };
+  constructor(refusal: { readonly [k: string]: unknown }) {
+    super(String(refusal["message"] ?? refusal["_tag"] ?? "refused"));
+    this.refusal = refusal;
+  }
+}
+
+export interface Live {
+  readonly get: () => LiveState;
+  /** Calls `listener` after each change; answers its removal. */
+  readonly subscribe: (listener: () => void) => () => void;
+  /**
+   * Keeps a watch of `of` under `name` across reconnects until every
+   * follower has called the answer; `of` is a contract ref, as `watch`
+   * takes it.  Following a name again with the same ref shares its watch;
+   * with another ref, replaces it.  With `paging`, its records are also
+   * the pages of `find` in that sort read so far, the first read once the
+   * watch is live: for a set whose records the watch's snapshot leaves out
+   * once ended, such as history.  Its set appears once the first page is
+   * in, or with `refused` when the core refuses to read it.
+   */
+  readonly follow: (name: string, of: object, paging?: Paging) => () => void;
+  /** Reads a paged watch's next page, if it has one and isn't reading one. */
+  readonly more: (name: string) => void;
+  /** A contract call; rejects `CallRefused` when the core refuses it, an `Error` with the core's reason when it fails, `ConnectError` with no session. */
+  readonly call: (method: string, payload: unknown) => Promise<unknown>;
+  readonly close: () => void;
+}
+
+/** A ref as one string: the same record always gives the same key, whatever its fields' order. */
+export const refKey = (ref: unknown): string =>
+  JSON.stringify(ref, (_k, v: unknown) =>
+    v !== null && typeof v === "object" && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : v,
+  );
+
+// Waits between attempts to reach a daemon: quick at first, as a start
+// takes a moment, then no faster than this.
+const RETRY_MS = [100, 200, 400, 800, 1600];
+
+type Follow = {
+  of: object;
+  followers: number;
+  // Where a resumed watch picks up: the last event's, or, during a
+  // snapshot, the cursor before it, as a snapshot cut off is no place to resume.
+  cursor: string | undefined;
+  held: Map<string, Held>;
+  // The snapshot a `reset` started, until its `live`.
+  pending: Map<string, Held> | undefined;
+  set: Watched | undefined;
+  fiber: Fiber.Fiber<void, never> | undefined;
+  paged: Paged | undefined;
+};
+type Refusal = { readonly code: string; readonly message: string };
+const refusalOf = (e: Refused): Refusal => ({
+  code: String(e.refusal["_tag"] ?? "refused"),
+  message: String(e.refusal["message"] ?? ""),
+});
+// A paged watch's own state: the records `find`'s pages gave, less those
+// its watch said left; the next page's token, undefined until the first
+// page is in and null after the last; the page being read, with what left
+// meanwhile, which its answer may still hold (a newer read replaces it,
+// and its answer is dropped; one whose session ended is read again with
+// the next); and why the core refused the last read.
+type Paged = {
+  readonly paging: Paging;
+  pages: Map<string, Held>;
+  next: string | null | undefined;
+  reading: { readonly first: boolean; readonly gone: Set<string> } | undefined;
+  refused: Refusal | undefined;
+};
+
+/**
+ * What one try to reach the daemon found, open for its scope: nothing that
+ * answers, one that never proves itself, one not ready yet, or a session.
+ */
+export type Dialed =
+  | { readonly _tag: "unreachable" | "hung" }
+  | { readonly _tag: "not_ready"; readonly connection: Connection }
+  | { readonly _tag: "session"; readonly session: Session };
+
+/** The daemon's state as the handshake names it, as the window shows it. */
+export const connectionOf = (h: {
+  readonly code: string;
+  readonly params?: { readonly [k: string]: unknown };
+}): Connection => {
+  const p = h.params ?? {};
+  switch (h.code) {
+    case "ready":
+    case "starting":
+    case "stopping":
+      return { _tag: h.code };
+    case "migrating":
+      return { _tag: "migrating", from: Number(p["from"]), to: Number(p["to"]) };
+    case "failed": {
+      const r = (p["reason"] ?? {}) as Partial<Coded>;
+      return {
+        _tag: "failed",
+        reason: {
+          code: String(r.code ?? h.code),
+          message: String(r.message ?? ""),
+          ...(r.params === undefined ? {} : { params: r.params }),
+        },
+      };
+    }
+    default:
+      // A state a newer daemon has: not ready, so wait as for a start.
+      return { _tag: "starting" };
+  }
+};
+
+/** One try at the daemon `reach` names: its hello, then, from a ready one, a session. */
+export const dial = (reach: Reach): Effect.Effect<Dialed, never, Scope.Scope> =>
+  Effect.gen(function* () {
+    const url = yield* Effect.promise(() => reach.endpoint().catch(() => undefined));
+    if (url === undefined) return { _tag: "unreachable" } as const;
+    if (typeof url !== "string") return { _tag: "hung" } as const;
+    const translated = yield* Effect.promise(() =>
+      (reach.translated?.() ?? Promise.resolve(false)).catch(() => false),
+    );
+    const channel = webSocketChannel(url);
+    const h = yield* Effect.exit(hello(channel, reach.prover, reach.client, translated));
+    if (Exit.isFailure(h)) {
+      const e = Option.getOrUndefined(Cause.findErrorOption(h.cause));
+      return { _tag: e?.code === "not_answering" ? "hung" : "unreachable" } as const;
+    }
+    const connection = connectionOf(h.value.state);
+    if (connection._tag !== "ready") return { _tag: "not_ready", connection } as const;
+    const s = yield* Effect.exit(open(channel, reach.prover, reach.client, translated));
+    // Gone between the hello and the session: tried again like any other.
+    return Exit.isSuccess(s)
+      ? ({ _tag: "session", session: s.value } as const)
+      : ({ _tag: "unreachable" } as const);
+  });
+
+/** Opens the live store on `reach`; it connects at once and keeps trying until closed. */
+export const live = (reach: Reach): Live => liveOn(dial(reach));
+
+/**
+ * The live store over `dial`, which each try to reach the daemon runs;
+ * `retryMs`, the waits between tries, the last repeating.
+ */
+export const liveOn = (
+  dial: Effect.Effect<Dialed, never, Scope.Scope>,
+  retryMs: ReadonlyArray<number> = RETRY_MS,
+): Live => {
+  let state: LiveState = { connection: { _tag: "starting" }, sets: {}, names: noNames };
+  const listeners = new Set<() => void>();
+  const follows = new Map<string, Follow>();
+  // The newest copy of each record this session has been sent, by the view it
+  // was read at (the contract's `View`), from any watch: a copy a watch sends
+  // that is older than this one is not kept, and a newer one replaces the
+  // older in every set its watch holds the record in, whatever that watch is
+  // doing, so no two sets of watches show different copies of one record. A page
+  // of `find` carries no view, so it is no copy to keep or to replace: its record
+  // stays as read until its own watch sends it.
+  const newest = new Map<string, { readonly view: number; readonly record: Held }>();
+  // Records no set holds any more are dropped from `newest` once it has doubled since
+  // the last time, so its cost follows what the sets hold, not what they ever held.
+  let pruneAt = 1024;
+  const holds = (g: Follow, k: string) => g.held.has(k) || g.pending?.has(k) === true;
+  const prune = (except: string) => {
+    if (newest.size < pruneAt) return;
+    for (const k of newest.keys())
+      if (k !== except && ![...follows.values()].some((g) => holds(g, k))) newest.delete(k);
+    pruneAt = Math.max(1024, newest.size * 2);
+  };
+  const newestOf = (k: string, record: Held, view: number): Held => {
+    const was = newest.get(k);
+    if (was !== undefined && was.view > view) return was.record;
+    prune(k);
+    newest.set(k, { view, record });
+    for (const [name, g] of follows) {
+      const had = g.held.has(k);
+      if (had) g.held.set(k, record);
+      if (g.pending?.has(k)) g.pending.set(k, record);
+      if (had && g.set?.refused === undefined) publish(name, g);
+    }
+    return record;
+  };
+  let session: Session | undefined;
+  // Whether a watch ended since the last session opened, which says its
+  // core is stopping.
+  let stopping = false;
+
+  // Change notices are coalesced: one per batch of events in one task.
+  let scheduled = false;
+  const changed = () => {
+    if (scheduled) return;
+    scheduled = true;
+    queueMicrotask(() => {
+      scheduled = false;
+      flush();
+      for (const l of listeners) l();
+    });
+  };
+  // The sets whose events aren't in `state` yet.  Each is copied into it
+  // once per batch, when the batch's notice goes out or `get` reads it
+  // first, since a copy per event costs n²/2 over a set of n records.
+  const dirty = new Map<string, Follow>();
+  const flush = () => {
+    if (dirty.size === 0) return;
+    const sets = { ...state.sets };
+    for (const [name, f] of dirty) {
+      const p = f.paged;
+      // A watch that sends again is no longer refused; a paged one, while its last read was.
+      const { refused: _answered, ...was } = f.set ?? {};
+      f.set = {
+        ...was,
+        records: new Map(p === undefined ? f.held : [...p.pages, ...f.held]),
+        ...(p === undefined ? {} : { more: typeof p.next === "string" }),
+        ...(p?.refused === undefined ? {} : { refused: p.refused }),
+      };
+      sets[name] = f.set;
+    }
+    dirty.clear();
+    state = { ...state, sets };
+  };
+  const setState = (next: Partial<LiveState>) => {
+    state = { ...state, ...next };
+    changed();
+  };
+  const publish = (name: string, f: Follow) => {
+    const p = f.paged;
+    // A paged watch's set appears once its first page is in, or refused.
+    if (p !== undefined && p.next === undefined && p.refused === undefined) return;
+    dirty.set(name, f);
+    changed();
+  };
+  // Sets one set, or with none takes it away, after the batch so far.
+  const setSet = (name: string, set: Watched | undefined) => {
+    flush();
+    const { [name]: _was, ...rest } = state.sets;
+    setState({ sets: set === undefined ? rest : { ...rest, [name]: set } });
+  };
+
+  const apply = (name: string, f: Follow, e: Event) => {
+    if (e._tag === "unknown") return; // an event this client doesn't know: nothing it shows
+    if (e._tag === "reset") {
+      f.pending = new Map();
+      return;
+    }
+    if (f.pending === undefined || e._tag === "live") f.cursor = e.cursor;
+    switch (e._tag) {
+      case "record": {
+        // A record this client can't read as any type it knows: nothing a screen can show.
+        if (e.record._tag === "unknown") return;
+        const k = refKey(e.record.ref);
+        (f.pending ?? f.held).set(k, newestOf(k, e.record, e.view));
+        break;
+      }
+      case "left": {
+        const k = refKey(e.ref);
+        f.paged?.reading?.gone.add(k);
+        const had = (f.pending ?? f.held).delete(k);
+        if (!(f.paged?.pages.delete(k) ?? false) && !had) return;
+        break;
+      }
+      case "live":
+        if (f.pending !== undefined) {
+          f.held = f.pending;
+          f.pending = undefined;
+        }
+        // A start over may have missed what left: the pages are read again.
+        if (f.paged !== undefined) readPage(name, f, true);
+        break;
+      case "actions":
+        f.set = { ...f.set, records: f.held, actions: e.actions, total: e.total };
+        break;
+      case "counts":
+        f.set = { ...f.set, records: f.held, groups: e.groups };
+        break;
+      default:
+        // A projected record or an event this client doesn't know: nothing it shows.
+        return;
+    }
+    if (f.pending === undefined) publish(name, f);
+  };
+
+  const once = (s: Session, name: string, f: Follow) =>
+    Stream.runForEach(
+      s.watch({ of: f.of, ...(f.cursor === undefined ? {} : { cursor: f.cursor }) }),
+      (raw) =>
+        Effect.sync(() => {
+          let e: Event;
+          try {
+            e = read(WatchEvent, raw);
+          } catch {
+            return; // an event the contract can't read at all: skipped, the watch goes on
+          }
+          apply(name, f, e);
+        }),
+    );
+  // Whether a session ended on a frame this client can't read
+  // (`Session.broken`): a core and a client that don't agree, which no new
+  // session mends, so none is tried.
+  let unreadable = false;
+  // A watch ends only when its core stops, which it then says; one
+  // that fails while its session lasts starts again from its cursor, and
+  // one whose session closed with the next session.  One the core refuses
+  // says so on its set and waits for the next session, as asking again
+  // would get the same answer.
+  const watchOn = (s: Session, name: string, f: Follow) =>
+    Effect.gen(function* () {
+      for (let tries = 0; ; tries++) {
+        const r = yield* Effect.exit(once(s, name, f));
+        if (Exit.isSuccess(r)) {
+          stopping = true;
+          return;
+        }
+        const e = Option.getOrUndefined(Cause.findErrorOption(r.cause));
+        if (e instanceof ConnectError) return;
+        if (e instanceof Refused) {
+          flush();
+          f.set = { ...f.set, records: f.held, refused: refusalOf(e) };
+          setSet(name, f.set);
+          return;
+        }
+        f.pending = undefined;
+        yield* Effect.sleep(retryMs[Math.min(tries, retryMs.length - 1)]!);
+      }
+    });
+
+  const start = (name: string, f: Follow) => {
+    if (session === undefined) return;
+    f.fiber = Effect.runFork(watchOn(session, name, f));
+    // A watch that resumes sends no `live`: a page whose read ended with the
+    // last session, or a first page never read, is read now.
+    const p = f.paged;
+    if (
+      p !== undefined &&
+      (p.reading !== undefined || (f.cursor !== undefined && p.next === undefined))
+    ) {
+      const first = p.reading?.first ?? true;
+      p.reading = undefined;
+      readPage(name, f, first);
+    }
+  };
+
+  // Reads a paged watch's first page, as deep as it had read, replacing
+  // every page read, or its next.
+  function readPage(name: string, f: Follow, first: boolean) {
+    const s = session;
+    const p = f.paged;
+    const after = first ? undefined : p?.next;
+    if (p === undefined || (!first && typeof after !== "string")) return;
+    if (!first && p.reading !== undefined) return;
+    // Asked for with no session: the next session's `start` reads it.
+    if (s === undefined) {
+      p.reading = { first, gone: new Set() };
+      return;
+    }
+    const reading = { first, gone: new Set<string>() };
+    p.reading = reading;
+    const limit = first ? Math.max(p.paging.limit, p.pages.size) : p.paging.limit;
+    const page = { limit, ...(after === undefined ? {} : { after }) };
+    Effect.runFork(
+      Effect.flatMap(Effect.exit(s.call("find", { of: f.of, sort: p.paging.sort, page })), (r) =>
+        Effect.sync(() => {
+          if (p.reading !== reading || follows.get(name) !== f) return;
+          if (Exit.isFailure(r)) {
+            const e = Option.getOrUndefined(Cause.findErrorOption(r.cause));
+            if (!(e instanceof Refused)) return; // its session ended: the next reads it again
+            p.reading = undefined;
+            p.refused = refusalOf(e);
+          } else {
+            p.reading = undefined;
+            let got: Read<typeof FindPage>;
+            try {
+              got = read(FindPage, r.value);
+            } catch {
+              return;
+            }
+            const pages = new Map(first ? [] : p.pages);
+            if (got._tag === "records")
+              for (const rec of got.records) {
+                if (rec._tag === "unknown") continue; // nothing a screen can show
+                const k = refKey(rec.ref);
+                if (!reading.gone.has(k)) pages.set(k, rec as Held);
+              }
+            p.pages = pages;
+            p.next = "next" in got && typeof got.next === "string" ? got.next : null;
+            p.refused = undefined;
+          }
+          if (f.pending === undefined) publish(name, f);
+        }),
+      ),
+    );
+  }
+
+  // The names `s`'s core gives, none from one that refuses, or nothing
+  // new from a session that closed first.
+  const askNames = (s: Session) =>
+    Effect.map(Effect.exit(s.call("find", namesQuery)), (r): { names?: Names } =>
+      Exit.isSuccess(r)
+        ? { names: names(r.value) }
+        : Option.getOrUndefined(Cause.findErrorOption(r.cause)) instanceof Refused
+          ? { names: noNames }
+          : {},
+    );
+
+  // One attempt: from a ready daemon, a session held until it closes.
+  const attempt = Effect.scoped(
+    Effect.gen(function* () {
+      const d = yield* dial;
+      if (d._tag !== "session") {
+        if (d._tag === "not_ready") setState({ connection: d.connection });
+        return d._tag;
+      }
+      session = d.session;
+      // Views count from each start of the daemon: those of another session don't compare.
+      newest.clear();
+      stopping = false;
+      const named = yield* askNames(d.session);
+      setState({ connection: { _tag: "ready" }, device: d.session.device, ...named });
+      for (const [name, f] of follows) start(name, f);
+      yield* d.session.closed;
+      // What each watch received before the close counts: each ends, as its
+      // core stops or with the session.
+      for (const f of follows.values()) if (f.fiber !== undefined) yield* Fiber.await(f.fiber);
+      if (d.session.broken?.() !== undefined) unreadable = true;
+      session = undefined;
+      for (const f of follows.values()) {
+        f.fiber = undefined;
+        f.pending = undefined;
+      }
+      return "ended" as const;
+    }),
+  );
+
+  // Tries until closed: reconnects after a session ends, slower while nothing
+  // answers, and not at all after one ended on a frame it can't read.
+  const loop = Effect.runFork(
+    Effect.gen(function* () {
+      let tries = 0;
+      let had = false;
+      for (;;) {
+        const r = yield* attempt;
+        // A core that said it was stopping is stopping while it drains,
+        // then stopped, never lost, until another answers.
+        if (r === "ended" && unreadable) {
+          setState({ connection: { _tag: "unreadable" } });
+          return;
+        }
+        if (r === "ended") {
+          had = true;
+          tries = 0;
+          setState({ connection: { _tag: stopping ? "stopping" : "starting" } });
+        } else if (r === "hung") setState({ connection: { _tag: "hung" } });
+        else if (r === "unreachable")
+          setState({ connection: { _tag: stopping ? "stopped" : had ? "lost" : "starting" } });
+        yield* Effect.sleep(retryMs[Math.min(tries++, retryMs.length - 1)]!);
+      }
+    }),
+  );
+
+  return {
+    get: () => {
+      flush();
+      return state;
+    },
+    subscribe: (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    follow: (name, of, paging) => {
+      const old = follows.get(name);
+      const f: Follow =
+        old !== undefined && refKey([old.of, old.paged?.paging]) === refKey([of, paging])
+          ? old
+          : {
+              of,
+              followers: 0,
+              cursor: undefined,
+              held: new Map(),
+              pending: undefined,
+              set: undefined,
+              fiber: undefined,
+              paged:
+                paging === undefined
+                  ? undefined
+                  : {
+                      paging,
+                      pages: new Map(),
+                      next: undefined,
+                      reading: undefined,
+                      refused: undefined,
+                    },
+            };
+      f.followers++;
+      if (f !== old) {
+        if (old?.fiber !== undefined) Effect.runFork(Fiber.interrupt(old.fiber));
+        follows.set(name, f);
+        start(name, f);
+      }
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        if (--f.followers > 0 || follows.get(name) !== f) return;
+        follows.delete(name);
+        if (f.fiber !== undefined) Effect.runFork(Fiber.interrupt(f.fiber));
+        setSet(name, undefined);
+      };
+    },
+    more: (name) => {
+      const f = follows.get(name);
+      if (f !== undefined) readPage(name, f, false);
+    },
+    call: async (method, payload) => {
+      const s = session;
+      if (s === undefined)
+        throw new ConnectError({ code: "closed", message: "Not connected to the core" });
+      const exit = await Effect.runPromiseExit(s.call(method, payload));
+      if (Exit.isSuccess(exit)) return exit.value;
+      const e = Option.getOrUndefined(Cause.findErrorOption(exit.cause));
+      if (e instanceof Refused) throw new CallRefused(e.refusal);
+      // A failure in the core that no refusal names arrives as a defect saying why.
+      if (e === undefined && Cause.hasDies(exit.cause)) {
+        const d = Cause.squash(exit.cause);
+        throw d instanceof Error ? d : new Error(String(d));
+      }
+      throw e ?? new ConnectError({ code: "closed", message: "The call was interrupted" });
+    },
+    close: () => {
+      Effect.runFork(Fiber.interrupt(loop));
+      for (const f of follows.values())
+        if (f.fiber !== undefined) Effect.runFork(Fiber.interrupt(f.fiber));
+      listeners.clear();
+    },
+  };
+};

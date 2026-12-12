@@ -1,0 +1,68 @@
+{
+  "tool": "gallery-dl",
+  "version": "1.32.21",
+  "captured": "2026-11-29",
+  "via": "gallery-dl from PyPI, run on the Ubuntu test VM with a copy of the dev cookie store's Reddit throwaway whose `reddit_session` and `token_v2` values were overwritten with junk, as a session Reddit doesn't know: its stdout. The engine runs a link once as JSON lines, which prints nothing for an error, and once as one array, which holds it; only the array was kept. The command is shortened: the engine also passes its cache file and each site's profile listing.",
+  "runs": [
+    {
+      "command": [
+        "gallery-dl",
+        "--ignore-config",
+        "--no-colors",
+        "--retries",
+        "0",
+        "--http-timeout",
+        "30",
+        "--sleep-request",
+        "3",
+        "--cookies",
+        "cookies.txt",
+        "-o",
+        "extractor.reddit.browser=chrome",
+        "-j",
+        "-o",
+        "output.jsonl=true",
+        "--range",
+        "1-2",
+        "https://www.reddit.com/r/aww/top/"
+      ],
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "command": [
+        "gallery-dl",
+        "--ignore-config",
+        "--no-colors",
+        "--retries",
+        "0",
+        "--http-timeout",
+        "30",
+        "--sleep-request",
+        "3",
+        "--cookies",
+        "cookies.txt",
+        "-o",
+        "extractor.reddit.browser=chrome",
+        "-j",
+        "--range",
+        "1-2",
+        "https://www.reddit.com/r/aww/top/"
+      ],
+      "exit": 0,
+      "stdout": [
+        "[",
+        "  [",
+        "    -1,",
+        "    {",
+        "      \"error\": \"AbortExtraction\",",
+        "      \"message\": \"Blocked body { font: small verdana, arial, helvetica, sans-serif; width: 600px; margin: 0 auto; } h1 { height: 40px; background: transparent url(//www.redditstatic.com/reddit.com.header.png) no-repeat scroll top right; } whoa there, pardner! Your request has been blocked due to a network policy. Try logging in or creating an account here to get back to browsing. If you're running a script or application, please register or sign in with your developer credentials here . Additionally make sure your User-Agent is not empty and is something unique and descriptive and try again. if you're supplying an alternate User-Agent string, try changing back to default as that can sometimes result in a block. You can read Reddit's Terms of Service here . If you think that we've incorrectly blocked you or you would like to discuss easier ways to get the data you want, please file a ticket here . When contacting us, please include your Reddit account along with the following code: 01a22874-6d6e-7683-aeda-46bcca97ebdc\"",
+        "    }",
+        "  ]",
+        "]"
+      ],
+      "stderr": []
+    }
+  ]
+}

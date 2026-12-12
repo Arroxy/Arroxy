@@ -1,0 +1,23 @@
+{
+  "notes": {
+    "v1_0_0": {
+      "command-line_lead": "Arroxy dalla riga di comando",
+      "command-line": "Aggiungi link, seguili, mettili in pausa e riprendili da un terminale con il comando arroxy, così anche i tuoi script e il tuo agente IA possono usare Arroxy.",
+      "import": "Se usavi la versione precedente di Arroxy, al primo avvio ti propone di importare le impostazioni, i profili e le fonti dei tuoi accessi, mostrandoti prima un'anteprima. La coda, la cronologia e gli accessi di Esplora non vengono importati, quindi un link che hai già scaricato verrà scaricato di nuovo se lo incolli ancora.",
+      "known-reddit-lists": "Problema noto: gli elenchi Nuovi, Hot e In ascesa di un subreddit non si scaricano, perché Reddit li rifiuta. Gli elenchi Top e Migliori, i singoli post e i video funzionano se hai effettuato l'accesso a Reddit, e Arroxy te lo segnala quando succede.",
+      "known-tumblr-limit": "Problema noto: i download da Tumblr condividono un'unica quota giornaliera con tutti quelli che usano lo stesso strumento di download. Quando si esaurisce, i tuoi download da Tumblr attendono finché non si rinnova, oppure puoi aggiungere una tua chiave Tumblr in Impostazioni.",
+      "library-types_lead": "File con nomi adatti a ciò che stai creando",
+      "library-types": "Indica se si tratta di musica, serie, film, podcast, manga, immagini o altro, oppure lascia che Arroxy lo deduca dal link, e Arroxy darà ai file nomi e numeri adatti al tipo di contenuto.",
+      "site-profile_lead": "Un profilo per ogni sito",
+      "site-profile": "Seleziona «Ricorda» accanto al profilo nella barra di aggiunta e ogni link di quel sito lo userà, finché non lo cambi nella schermata Siti. Un profilo scelto senza selezionare «Ricorda» vale solo per quel download.",
+      "sites_lead": "Foto, gallerie e manga, non solo video",
+      "sites": "Scarica da Instagram, X, Bluesky, Tumblr, Imgur, DeviantArt e MangaDex, e dai link diretti alle immagini.",
+      "mcp-adapter_lead": "Il tuo agente IA può usare Arroxy",
+      "mcp-adapter": "Aggiungi Arroxy con un clic dalla nuova schermata Agenti a un'app per agenti compatibile con MCP, come Claude Desktop, Grok Build, VS Code, LM Studio o Kiro, oppure dai al tuo agente di programmazione, come Claude Code o Codex, il prompt mostrato in Agenti. Il tuo agente potrà quindi scaricare link e playlist, seguirli fino ai loro file, scoprire perché qualcosa è bloccato e metterlo in pausa o riprovare, e la tua app per agenti ti chiederà conferma prima di eliminare qualcosa o di rifare un file che hai già.",
+      "mcp-questions": "Quando un download fa una domanda, ad esempio che tipo creare o quali elementi di una playlist prendere, un'app per agenti IA che mostra moduli te la pone lì se si adatta a un modulo, e rifiutarla equivale a Non scaricare in Arroxy; altrimenti l'agente riceve la domanda per rispondere o per chiederla a te.",
+      "mcp-site-text-marked": "Il testo che proviene da un sito web, come il titolo di un video o il nome di chi lo ha caricato, arriva al tuo agente IA tramite MCP contrassegnato come proprio del sito, così una pagina non può far passare le sue parole per tue istruzioni.",
+      "queue-troubles_lead": "Una riga e una soluzione per molti download",
+      "queue-troubles": "Quando molti download restano in attesa o finiscono in errore per lo stesso motivo, la schermata Download li mostra in un'unica riga che indica perché e quanti sono, e la soluzione proposta, come “Riprova ora” o “Scegli una cartella”, vale per tutti. Un pulsante sull'intestazione “Da gestire” riprova i tuoi download con errore in un'unica azione, indicando quanti sono e, se ne esclude qualcuno, perché, e i download in attesa di un accesso riprendono da soli appena accedi."
+    }
+  }
+}

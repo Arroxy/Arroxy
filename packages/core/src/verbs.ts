@@ -1,0 +1,220 @@
+// What pauses a task, and which verbs apply to it: the one copy of both
+// rules, which a task's own actions, a set's actions and every write that
+// reaches a task through a set all read (ARCHITECTURE.md, Contract and
+// handshake, "An action is a code and one call").  Pure: it sees a task's
+// facts, never the database.
+//
+// Which verb applies: Cancel takes the tasks that haven't ended, less a
+// look-up's tasks still waiting quietly; Retry the failed and cancelled
+// ones, and Check again those removed at their site; Remove every ended
+// task (done, failed or cancelled) and a look-up's task still waiting
+// quietly, so the History view's Remove clears the history and a paste
+// row's Remove clears its row.  Tick and Untick take a look-up's tasks
+// still waiting quietly, by whether their paste's Download leaves them out.
+
+import { deletingParts, type WriteCall } from "./deletes.ts";
+
+export type TaskState = "queued" | "active" | "done" | "failed" | "cancelled";
+export type TaskWant = "go" | "now" | "paused" | "cancelled";
+export type PausedBy = "task" | "add" | "queue";
+
+// A want as stored: its value and the stamp it was written at, `null` for a
+// record nothing has written (ARCHITECTURE.md, Tasks, "Wants are stored"),
+// older than any pause.
+export interface Want {
+  readonly want: string | null;
+  readonly at: number | null;
+}
+
+// One pause rule.  A task is paused by its own want when that is paused;
+// by its add's when the add is paused, unless the task's own want is a now
+// newer than that pause; and by the queue's in the same way, the first of
+// the three naming it.  It covers every step; what pausing does to them is
+// Tasks' (tasks.ts, `pausedOf`).  `queue` absent: a step in the question
+// lane (ARCHITECTURE.md, Questions, "A question holds back only the step
+// that uses its answer").
+// Why: a paused night or a paused add holds links added later, Resume or
+// Retry on one task of a paused add doesn't slip past the add, and Start
+// now, which runs beside the turns, is the one way past either.
+export const pausedBy = (task: Want, add: Want, queue?: Want): PausedBy | undefined => {
+  if (task.want === "paused") return "task";
+  const passes = (pause: Want) => task.want === "now" && (task.at ?? -1) > (pause.at ?? 0);
+  if (add.want === "paused" && !passes(add)) return "add";
+  if (queue?.want === "paused" && !passes(queue)) return "queue";
+  return undefined;
+};
+
+// What a verb needs to know of a task.
+export interface Facts {
+  readonly state: TaskState;
+  readonly want: TaskWant; // its own, `go` when none was written
+  readonly pausedBy: PausedBy | undefined;
+  readonly failure: string | undefined; // the failure's code, when it failed
+  // It reads an older profile or defaults version that would change a
+  // choice still editable on it; worked out only where a verb needs it.
+  readonly older?: boolean;
+  // The hold its waiting step meets is one Try now passes (a backoff or a
+  // cooldown on an anonymous step); worked out only where a verb needs it.
+  readonly tryable?: boolean;
+  // A list's task, which makes no output of its own to make again.
+  readonly list?: boolean;
+  // A look-up's task still waiting quietly for Download:
+  // Remove clears it from its paste before it ends.
+  readonly quiet?: boolean;
+  // Unticked in its paste, which only a quiet one is.
+  readonly unticked?: boolean;
+  // It reads a profile of its own in place of its add's.
+  readonly ownProfile?: boolean;
+}
+
+export const isEnded = (s: TaskState) => s === "done" || s === "failed" || s === "cancelled";
+
+// What a verb writes: a want, the `retry` intent, the move to the current
+// versions (`versions: {to}`, up to the pin the reader was shown), Try now
+// (`tryAt: now`), `retry` with the duplicates choice set to download again
+// (`again`), the `inheritProfile` intent, a quiet look-up's tick
+// (`ticked`), or the task's removal.
+export type Write =
+  | { readonly _tag: "want"; readonly want: TaskWant }
+  | { readonly _tag: "retry" }
+  | { readonly _tag: "versions" }
+  | { readonly _tag: "tryAt" }
+  | { readonly _tag: "again" }
+  | { readonly _tag: "inheritProfile" }
+  | { readonly _tag: "ticked"; readonly ticked: boolean }
+  | { readonly _tag: "remove" };
+
+export interface Verb {
+  readonly code: VerbCode;
+  readonly write: Write;
+  // Deletes something, as the one judgment of which writes delete says
+  // (deletes.ts): its actions say so (`deletes`), and the core marks one
+  // that reaches more than one task `confirm`.
+  readonly deletes: boolean;
+  // Moves a waiting task on: what a hold waiting on that task offers.
+  readonly moves?: true;
+  readonly applies: (f: Facts) => boolean;
+}
+
+// Cancelled while its files move: it ends cancelled once they have, and
+// no verb or write changes that.
+export const isCancelling = (f: Pick<Facts, "state" | "want">) =>
+  !isEnded(f.state) && f.want === "cancelled";
+// A task whose end isn't decided yet: what every verb and write for an
+// unended task needs.
+export const live = (f: Pick<Facts, "state" | "want">) => !isEnded(f.state) && !isCancelling(f);
+const want = (w: TaskWant): Write => ({ _tag: "want", want: w });
+
+// Each verb once, in the order a client lists them.  Seed again joins with
+// torrents.
+const defs = [
+  {
+    code: "pause",
+    write: want("paused"),
+    applies: (f) => live(f) && (f.want === "go" || f.want === "now"),
+  },
+  {
+    code: "resume",
+    write: want("go"),
+    moves: true,
+    applies: (f) => live(f) && f.want === "paused",
+  },
+  {
+    code: "start_now",
+    write: want("now"),
+    moves: true,
+    applies: (f) => live(f) && (f.want !== "now" || f.pausedBy === "add" || f.pausedBy === "queue"),
+  },
+  {
+    code: "back_in_line",
+    write: want("go"),
+    applies: (f) => live(f) && f.want === "now",
+  },
+  {
+    code: "try_now",
+    write: { _tag: "tryAt" },
+    moves: true,
+    applies: (f) => live(f) && f.tryable === true,
+  },
+  // A task still looked up is never cancelled: it would stay quiet, in no
+  // section, and its Remove already clears it from its paste.
+  {
+    code: "cancel",
+    write: want("cancelled"),
+    applies: (f) => live(f) && f.quiet !== true,
+  },
+  {
+    code: "retry",
+    write: { _tag: "retry" },
+    applies: (f) => (f.state === "failed" && f.failure !== "gone") || f.state === "cancelled",
+  },
+  {
+    code: "check_again",
+    write: { _tag: "retry" },
+    applies: (f) => f.state === "failed" && f.failure === "gone",
+  },
+  // What a done task made is fixed as delivered; this makes it again.
+  {
+    code: "download_again",
+    write: { _tag: "again" },
+    applies: (f) => f.state === "done" && f.list !== true,
+  },
+  {
+    code: "current_versions",
+    write: { _tag: "versions" },
+    applies: (f) => live(f) && f.older === true,
+  },
+  // A profile of its own, which a list's answer or an edit gave a task, goes
+  // back to its list's, else its add's.
+  {
+    code: "inherit_profile",
+    write: { _tag: "inheritProfile" },
+    applies: (f) => f.ownProfile === true,
+  },
+  {
+    code: "tick",
+    write: { _tag: "ticked", ticked: true },
+    applies: (f) => f.quiet === true && f.unticked === true,
+  },
+  {
+    code: "untick",
+    write: { _tag: "ticked", ticked: false },
+    applies: (f) => f.quiet === true && f.unticked !== true,
+  },
+  {
+    code: "remove",
+    write: { _tag: "remove" },
+    applies: (f) => isEnded(f.state) || f.quiet === true,
+  },
+] as const satisfies ReadonlyArray<{
+  readonly code: string;
+  readonly write: Write;
+  readonly moves?: true;
+  readonly applies: (f: Facts) => boolean;
+}>;
+type Defs = typeof defs;
+
+// A verb's write as the call that sends it, so the one judgment of which
+// writes delete (deletes.ts) reads it as it reads any other.  It must mirror
+// what `patchOf` in tasks.ts sends (only `want` and `remove` reach the
+// judgment today), which the check over real task records in tasks.test.ts
+// guards.
+const callOf = (w: Write): WriteCall => {
+  const ref = { _tag: "task", id: "" };
+  switch (w._tag) {
+    case "remove":
+      return { method: "remove", payload: { batch: [{ ref }] } };
+    case "want":
+      return { method: "edit", payload: { batch: [{ ref, patch: { want: w.want } }] } };
+    default:
+      return { method: "edit", payload: { batch: [{ ref, patch: {} }] } };
+  }
+};
+export const verbs: ReadonlyArray<Verb> = defs.map((d) => ({
+  ...d,
+  deletes: deletingParts(callOf(d.write)).length > 0,
+}));
+export type VerbCode = Defs[number]["code"];
+
+export const verbsFor = (f: Facts): ReadonlyArray<Verb> => verbs.filter((v) => v.applies(f));
+export const verbOf = (code: string): Verb | undefined => verbs.find((v) => v.code === code);

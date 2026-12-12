@@ -1,0 +1,23 @@
+{
+  "notes": {
+    "v1_0_0": {
+      "command-line_lead": "Komut satırında Arroxy",
+      "command-line": "Bağlantı ekleyin, takip edin, duraklatın ve devam ettirin: hepsini bir terminalden arroxy komutuyla yapın. Böylece betikleriniz ve kendi yapay zekâ ajanınız da Arroxy'yi kullanabilir.",
+      "import": "Arroxy'nin önceki sürümünü kullandıysanız ilk açılışta ayarlarınızı, profillerinizi ve oturumlarınızın nereden geldiğini aktarmayı önerir ve önce bir önizleme gösterir. Kuyruğunuz, geçmişiniz ve Keşfet oturumlarınız geride kalır; bu yüzden daha önce indirdiğiniz bir bağlantıyı yeniden yapıştırırsanız yeniden indirilir.",
+      "known-reddit-lists": "Bilinen sorun: Reddit izin vermediği için bir subreddit'in New, Hot ve Rising listeleri indirilmez. Top ve Best listeleri, tek gönderiler ve videolar Reddit'te oturum açtığınızda çalışır; bu durum yaşandığında Arroxy bunu belirtir.",
+      "known-tumblr-limit": "Bilinen sorun: Tumblr indirmeleri, aynı indirme aracını kullanan herkesle tek bir günlük kotayı paylaşır. Kota tükendiğinde Tumblr indirmeleriniz kota sıfırlanana kadar bekler ya da Ayarlar ekranından kendi Tumblr anahtarınızı ekleyebilirsiniz.",
+      "library-types_lead": "Oluşturduğunuz kitaplığa göre adlandırılan dosyalar",
+      "library-types": "Müzik, dizi, film, podcast, manga, görüntü ya da başka bir şey olduğunu belirtin veya Arroxy'nin bağlantıya bakarak karar vermesine izin verin; Arroxy dosyaları buna uygun şekilde adlandırır ve numaralandırır.",
+      "site-profile_lead": "Her site için bir profil",
+      "site-profile": "Ekleme çubuğundaki profilin yanındaki “… için hatırla” kutusunu işaretleyin; Siteler ekranında değiştirene kadar o siteden gelen her bağlantı bu profili kullanır. İşaretlemeden seçilen bir profil yalnızca o indirme için geçerlidir.",
+      "sites_lead": "Yalnızca videolar değil; fotoğraflar, galeriler ve manga",
+      "sites": "Instagram, X, Bluesky, Tumblr, Imgur, DeviantArt ve MangaDex'ten, ayrıca doğrudan görsel bağlantılarından indirin.",
+      "mcp-adapter_lead": "Yapay zeka ajanınız Arroxy'yi kullanabilir",
+      "mcp-adapter": "Arroxy'yi yeni \"Ajanlar\" ekranından tek tıklamayla MCP destekleyen bir ajan uygulamasına (Claude Desktop, Grok Build, VS Code, LM Studio veya Kiro gibi) ekleyin ya da Claude Code veya Codex gibi kodlama ajanınıza \"Ajanlar\" ekranının gösterdiği istemi verin. Ajanınız bundan sonra bağlantıları ve oynatma listelerini indirebilir, dosyalarına kadar takip edebilir, bir şeyin neden takıldığını öğrenip onu duraklatabilir veya yeniden deneyebilir; ajan uygulamanız da bir şeyi silmeden ya da zaten sahip olduğunuz bir dosyayı yeniden oluşturmadan önce size sorar.",
+      "mcp-questions": "Bir indirme, hangi türün oluşturulacağı veya bir oynatma listesinin hangi girdilerinin alınacağı gibi bir soru sorduğunda, form gösterebilen bir yapay zeka ajan uygulaması, soru bir forma uyuyorsa onu size orada sorar; reddetmeniz Arroxy'deki \"İndirmekten vazgeç\" ile aynıdır. Aksi hâlde soru, yanıtlaması ya da size sorması için ajana gider.",
+      "mcp-site-text-marked": "Bir web sitesinden gelen metin, örneğin bir videonun başlığı veya yükleyenin adı, yapay zeka ajanınıza MCP üzerinden sitenin kendi metni olarak işaretlenmiş şekilde ulaşır; böylece bir sayfa kendi sözlerini sizin talimatlarınız gibi gösteremez.",
+      "queue-troubles_lead": "Birçok indirme için tek satır ve tek çözüm",
+      "queue-troubles": "Birçok indirme aynı nedenle beklediğinde ya da başarısız olduğunda İndirmeler ekranı bunları nedenini ve sayısını belirten tek bir satırda gösterir ve “Şimdi dene” ya da “Klasör seç” gibi sunduğu çözüm hepsine uygulanır. “Sizi bekleyenler” başlığındaki bir düğme başarısız indirmelerinizi tek işlemle yeniden dener, kaç tane olduğunu ve dışarıda bıraktığı varsa nedenini belirtir; oturum açılmasını bekleyen indirmeler ise siz oturum açtığınızda kendiliğinden devam eder."
+    }
+  }
+}

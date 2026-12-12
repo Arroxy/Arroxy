@@ -1,0 +1,959 @@
+// A task's details in the side pane: its status, its open question's
+// pickers, then its files, choices and steps, with what to do about it in the
+// pane's footer. Every button is one of the record's actions, labelled by its code.
+import { codeKey, triedOf } from "@arroxy/client/text";
+import { isPlace } from "@arroxy/contract/base";
+import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  CircleAlert,
+  Clock,
+  ExternalLink,
+  FileX,
+  FolderOpen,
+  Play,
+  X,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Hinted } from "@/components/hint";
+import { type More, Pane, type PaneFoot, SplitButton } from "@/components/pane";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Bar, StatusBar, ToneIcon, useStatusText } from "@/components/task-bits";
+import type { Task } from "@/store";
+import { pasteFigures, pasteLinkOf } from "@/view/paste";
+import { usePastePane } from "@/screens/queue/pastePane";
+import { type Action, useNamedTasks, usePaste, useStore } from "@/store";
+import { useTaskDetail } from "@/view/detail";
+import { useText } from "@/i18n";
+import { cn } from "@/lib/utils";
+import {
+  ChoiceEditor,
+  SetMark,
+  type Draft,
+  useLayerName,
+  useValueText,
+} from "@/screens/choices/ChoiceEditor";
+import { beneathFrom, choiceGroups, type Key, layerPatch, withoutAccepted } from "@/view/choices";
+import { usePlanWait } from "@/view/plan";
+import {
+  byOf,
+  filesGone,
+  holdAsks,
+  outputStateText,
+  outputText,
+  questionOf,
+  statusOf,
+  stepLine,
+  stepText,
+  titleOf,
+  waitOf,
+} from "@/view/task";
+import { useAct, useActionText, useReveal } from "@/view/action";
+import { siteLinkOf } from "@/view/link";
+import { NoticeLine } from "@/components/notice";
+import { CodedText, PathEnd, PathText, PlaceText, TaskTitle } from "@/components/coded";
+import { QuestionView } from "./QuestionView";
+import { entriesOf, listKindOf } from "./paneName";
+import { useFormatsText } from "./FormatGrid";
+import { exactText } from "@/view/value";
+import { profileNameOf } from "@/view/profile";
+import type { Exact } from "@/view/formats";
+import { WhyPick } from "./WhyPick";
+import { SaveOffer } from "@/screens/choices/SaveOffer";
+import { useMakeDefault } from "@/view/makeDefault";
+
+/**
+ * Where the pane stands among a paste's questions: the `n`th of
+ * `count`, with ‹ › to the one `before` or `after` where there is one.
+ */
+export type Step = {
+  readonly n: number;
+  readonly count: number;
+  readonly before?: (() => void) | undefined;
+  readonly after?: (() => void) | undefined;
+};
+
+/**
+ * How the pane was reached among a paste's questions: by Choose… or an
+ * answer, focus on the title; by an arrow, focus keeps its place there.
+ */
+export type Came = "choose" | "before" | "after";
+
+/**
+ * A task's details. `onAnswered`: opened from a paste's questions, what an
+ * answer leads to, such as the next that still asks; focus comes to the pane
+ * as it opens, and closing it is Answer later. Without it, an answer closes
+ * the pane.
+ */
+export function TaskDetails({
+  t: watched,
+  onClose,
+  step,
+  onAnswered,
+  came,
+}: {
+  t: Task;
+  onClose: () => void;
+  step?: Step | undefined;
+  onAnswered?: (() => void) | undefined;
+  came?: Came | undefined;
+}) {
+  const t = useTaskDetail(watched);
+  const x = useText();
+  const paste = usePaste();
+  const label = useActionText();
+  const statusText = useStatusText();
+  const st = statusOf(t, "pane");
+  const q = questionOf(t);
+  const by = byOf(t);
+  const run = useAct();
+  const act = (a: Action) => {
+    // Where the fix sits, which words what follows a sign-in fix done elsewhere.
+    const w = waitOf(t);
+    const on =
+      t.state._tag === "failed" && t.state.failure.actions.some((f) => f.code === a.code)
+        ? "failure"
+        : w?._tag === "held" && w.hold.actions.some((f) => f.code === a.code)
+          ? "hold"
+          : undefined;
+    void run(a, [], on);
+    // What deletes leaves nothing here to look at.
+    if (a.deletes) onClose();
+  };
+  // The task whose choices the pane edits in place of its details.
+  const [editing, setEditing] = useState<string>();
+  const [tab, setTab] = useState("files");
+  // Back from the editor, focus returns to the button that opened it.
+  const [back, setBack] = useState(false);
+  const doneEditing = () => {
+    setEditing(undefined);
+    setBack(true);
+  };
+  const origin = t.origin.at(-1);
+  // The record's own actions, less those its failure already offers and the
+  // Choices tab's profile row, which holds the way back to its list's, else its add's profile.
+  const own = t.actions.filter(
+    (a) =>
+      !isFollow(a) &&
+      (t.state._tag !== "failed" || !t.state.failure.actions.some((f) => f.code === a.code)),
+  );
+  // The list it came from, ended or not.
+  const list = useNamedTasks({ ids: origin ? [origin.task] : [] }).tasks[0];
+  const link = siteLinkOf(t);
+  // The footer's actions lead with what the pane is about: a failure's fixes,
+  // or what gets past a hold (its own actions, then Try now); then the
+  // record's others in the core's order, and last, after a gap, what ends or
+  // deletes it. Each code once.
+  const w = waitOf(t);
+  // A hold only the person can lift says what to do and what follows, and so
+  // does a wait Arroxy moves where it has words for what follows, such as a
+  // spent allowance: in a card whose fixes sit with that message in the body,
+  // not in the footer where the pane's Download would be.
+  const asking = holdAsks(t);
+  const held = w?._tag === "held" ? w.hold : undefined;
+  const hold = held && (asking || x.holdHelp(held) !== undefined) ? held : undefined;
+  const holdActions = hold?.actions ?? [];
+  const past = own.find((a) => a.code === "resume_add" || a.code === "resume_downloads");
+  const lead = [
+    ...(t.state._tag === "failed" ? t.state.failure.actions : []),
+    ...(held && !hold ? held.actions : []),
+    ...own.filter((a) => a.code === "try_now"),
+    // A download its add or the queue pauses: the way past that pause leads, as the row's button
+    // does, since its own Pause would change nothing the person sees.
+    ...(past ? [past, ...own.filter((a) => a.code === "start_now")] : []),
+  ];
+  // The reason a wait or a failure gives, with what Arroxy tried, in a card
+  // that holds the actions the reason leads to: a wait for a sign-in Arroxy
+  // only guessed at lets Try now pass it (Try without a sign-in).
+  const failure = t.state._tag === "failed" ? t.state.failure : undefined;
+  const reasonOf = hold ?? failure;
+  const tried = x.tried(
+    String((reasonOf?.params as { readonly site?: unknown } | undefined)?.site ?? ""),
+    triedOf(reasonOf?.params),
+  );
+  const failureHelp = failure ? x.failureHelp(failure) : undefined;
+  const failureCard = failure !== undefined && (failureHelp !== undefined || tried.length > 0);
+  const tryOwn =
+    asking && hold?.code === "sign_in" && hold.passes?.tryNow === true
+      ? own.find((a) => a.code === "try_now")
+      : undefined;
+  const retryOwn = failureCard ? own.find((a) => a.code === "retry") : undefined;
+  const cardFixes = failureCard
+    ? [...(failure?.actions ?? []), ...(retryOwn ? [retryOwn] : [])]
+    : [];
+  const ordered = [...lead, ...own.filter((a) => !a.deletes), ...own.filter((a) => a.deletes)]
+    .filter((a, i, all) => all.findIndex((b) => b.code === a.code) === i)
+    .filter((a) => !holdActions.some((h) => h.code === a.code))
+    .filter((a) => a.code !== tryOwn?.code && !cardFixes.some((f) => f.code === a.code));
+  const [fix, ...otherFixes] = holdActions;
+  const [cardFix, ...otherCardFixes] = cardFixes;
+  const [main, ...rest] = ordered;
+  const help = hold ? x.holdHelp(hold) : undefined;
+  const triedList =
+    tried.length === 0 ? null : (
+      <div className="flex flex-col gap-1 border-t pt-3">
+        <p className="text-xs text-muted-foreground">{x.t("details.triedHeading")}</p>
+        <ul className="flex flex-col gap-1">
+          {tried.map((line, i) => (
+            <li key={i} className="flex gap-2">
+              <span className="text-muted-foreground" aria-hidden>
+                —
+              </span>
+              <bdi className="[overflow-wrap:anywhere]">{line}</bdi>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  const named = (a: Action) => (
+    <>
+      {a.code === "show_folder" ? <FolderOpen aria-hidden /> : null}
+      {a.code === "open_file" ? <Play aria-hidden /> : null}
+      {a.reach && a.code === "resume_add"
+        ? x.t("queue.resumeReaches", { label: label(a), count: a.reach.count })
+        : label(a)}
+    </>
+  );
+  const more = (as: ReadonlyArray<Action>): More[] =>
+    as.map((a) => ({ key: a.code, label: named(a), onClick: () => act(a), ends: !!a.deletes }));
+  const ownFoot: PaneFoot | undefined = main
+    ? {
+        actions: (
+          <SplitButton
+            label={named(main)}
+            onClick={() => act(main)}
+            quiet={!!main.deletes || fix !== undefined}
+            moreLabel={x.t("pane.more")}
+            more={more(rest)}
+          />
+        ),
+      }
+    : undefined;
+  // Opened on a paste's question, focus comes to the pane: to the arrows
+  // when they opened it, else the title, unless it is in the pane already.
+  const paneRef = useRef<HTMLElement>(null);
+  const beforeRef = useRef<HTMLButtonElement>(null);
+  const afterRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!came) return;
+    // The arrow that opened it, else the other, once it has reached an end.
+    const [by, other] = came === "before" ? [beforeRef, afterRef] : [afterRef, beforeRef];
+    const arrow = [by.current, other.current].find((b) => b && !b.disabled);
+    if (came !== "choose" && arrow) return arrow.focus();
+    const now = document.activeElement;
+    if (!paneRef.current?.closest("[data-pane]")?.contains(now)) paneRef.current?.focus();
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- once, as the pane opens on a question
+  }, []);
+  // A question that closes takes the pane's controls with it: focus they
+  // had, left on nothing, goes to the title.
+  const asked = q !== undefined;
+  const wasAsked = useRef(asked);
+  useEffect(() => {
+    const now = document.activeElement;
+    if (wasAsked.current && !asked && (now === null || now === document.body))
+      paneRef.current?.focus();
+    wasAsked.current = asked;
+  }, [asked]);
+  // A hold that lifts takes the card's button with it: focus it had, left on
+  // nothing, goes to the pane's title.
+  const carded = hold !== undefined;
+  const wasCarded = useRef(carded);
+  useEffect(() => {
+    const now = document.activeElement;
+    if (wasCarded.current && !carded && (now === null || now === document.body))
+      paneRef.current?.focus();
+    wasCarded.current = carded;
+  }, [carded]);
+  const stepper = step ? (
+    <span className="flex shrink-0 items-center text-sm text-foreground tabular-nums">
+      <Button
+        ref={beforeRef}
+        size="icon-xs"
+        variant="ghost"
+        aria-label={x.t("details.stepBefore")}
+        title={x.t("details.stepBefore")}
+        disabled={!step.before}
+        onClick={step.before}
+      >
+        <ChevronLeft className="rtl:rotate-180" aria-hidden />
+      </Button>
+      {x.t("details.stepOf", { n: step.n, count: step.count })}
+      <Button
+        ref={afterRef}
+        size="icon-xs"
+        variant="ghost"
+        aria-label={x.t("details.stepAfter")}
+        title={x.t("details.stepAfter")}
+        disabled={!step.after}
+        onClick={step.after}
+      >
+        <ChevronRight className="rtl:rotate-180" aria-hidden />
+      </Button>
+    </span>
+  ) : null;
+  // The pane is about what its offer is: a video looked up alone out of a list its row reads as
+  // the list of is still named for the video.
+  const entries = entriesOf(t);
+  const isList =
+    entries !== undefined || t.summary?.list !== undefined || t.choicesReach === "entries";
+  const looking = q?.pending === true && isList;
+  const total = t.summary?.list?.total ?? entries?.total;
+  const word = entries?.list.entryWord ?? t.summary?.list?.entryWord ?? "items";
+  const heading = looking
+    ? x.t("chooser.lookingUpList", { kind: listKindOf(t) })
+    : (t.offer?.catalog.title ?? titleOf(t));
+  // One line under it: a list says what it is, who made it and how many it holds; else who made it.
+  const facts =
+    q === undefined || !isList
+      ? by
+      : looking
+        ? x.t("chooser.countingList", { entryWord: word })
+        : x.t(entries?.list.changes ? "chooser.mixFacts" : "chooser.facts", {
+            kind: t.summary?.list?.kind ?? "playlist",
+            tab: entries?.list.tab ?? "none",
+            hasBy: by ? "yes" : "no",
+            by: by ?? "",
+            hasTotal: total === undefined ? "no" : "yes",
+            total: total ?? 0,
+            entryWord: word,
+          });
+  // A list of a paste of several links says which of its links it is.
+  const pastedAs = pasteLinkOf(paste, t);
+  const context =
+    facts && isList && pastedAs !== undefined
+      ? `${facts} · ${x.t("pastePane.linkOf", { n: pastedAs })}`
+      : facts;
+  // A question of the paste, opened from its pane, goes back to it; its close button leaves the
+  // pane for good, the picks kept. Back shows the paste's own title, as the paste's pane does.
+  const side = usePastePane();
+  const toPaste =
+    q !== undefined && pastedAs !== undefined
+      ? {
+          label: x.t("pastePane.title", {
+            count:
+              pasteFigures(paste)?.links ?? paste.reduce((n, a) => n + a.spec.inputs.length, 0),
+          }),
+          onClick: () => side.show("paste"),
+        }
+      : undefined;
+  // One pane, its body and footer given by the question when one is open.
+  const frame = (body: React.ReactNode, foot = ownFoot) => (
+    <Pane
+      title={
+        <span title={heading}>
+          <TaskTitle t={t} title={heading} />
+        </span>
+      }
+      context={context ? <bdi>{context}</bdi> : undefined}
+      extra={
+        <>
+          {stepper}
+          {link ? (
+            // The whole address in its hint, on hover and on focus.
+            <Hinted
+              hint={`${x.t("task.openAtSite")}: ${link}`}
+              render={
+                <a
+                  className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                  href={link}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={x.t("task.openAtSite")}
+                />
+              }
+            >
+              <ExternalLink className="size-4" aria-hidden />
+            </Hinted>
+          ) : null}
+        </>
+      }
+      closeLabel={x.t(q ? "details.closeQuestion" : "details.close")}
+      onClose={onClose}
+      {...(toPaste ? { backTo: toPaste } : {})}
+      focusRef={paneRef}
+      {...(editing === t.ref.id
+        ? {
+            onEscape: doneEditing,
+            backLabel: x.t("pane.backTo", { screen: x.t("details.label") }),
+          }
+        : {})}
+      note={foot?.note}
+      actions={foot?.actions}
+    >
+      {/* Not drawn when it says nothing, so the body meets the header. */}
+      <div className="flex flex-col gap-3 p-3 empty:hidden">
+        {t.state._tag === "failed" && failureCard ? (
+          <div className="flex flex-col gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm">
+            <p className="flex items-center gap-2 font-medium" role="alert">
+              <CircleAlert className="size-4 shrink-0 text-destructive" aria-hidden />
+              <bdi className="min-w-0 [overflow-wrap:anywhere]">
+                <CodedText kind="failure" c={t.state.failure} />
+              </bdi>
+            </p>
+            {failureHelp ? <p className="text-muted-foreground">{failureHelp}</p> : null}
+            {triedList}
+            {cardFix ? (
+              <div>
+                <SplitButton
+                  label={named(cardFix)}
+                  onClick={() => act(cardFix)}
+                  moreLabel={x.t("pane.more")}
+                  more={more(otherCardFixes)}
+                />
+              </div>
+            ) : null}
+          </div>
+        ) : t.state._tag === "failed" ? (
+          <p
+            className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm font-medium"
+            role="alert"
+          >
+            <CircleAlert className="size-4 shrink-0 text-destructive" aria-hidden />
+            <bdi className="min-w-0 [overflow-wrap:anywhere]">
+              <CodedText kind="failure" c={t.state.failure} />
+            </bdi>
+          </p>
+        ) : hold ? (
+          <div className="flex flex-col gap-2 rounded-lg border p-3 text-sm">
+            <p className="flex items-center gap-2">
+              <ToneIcon tone={st.tone} />
+              <bdi className="font-medium">{statusText(st)}</bdi>
+            </p>
+            <StatusBar s={st} />
+            {help ? <p className="text-muted-foreground">{help}</p> : null}
+            {triedList}
+            {fix ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <SplitButton
+                  label={named(fix)}
+                  onClick={() => act(fix)}
+                  moreLabel={x.t("pane.more")}
+                  more={more(otherFixes)}
+                />
+                {tryOwn ? (
+                  <Button variant="outline" onClick={() => act(tryOwn)}>
+                    {x.t("details.tryWithoutSignIn")}
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        ) : st.tone === "lookedUp" || q ? null : (
+          // A pasted link's look-up is said on its row in the paste, beside the pane;
+          // an open question is the pane itself, and its footer says when it was asked.
+          <>
+            <p className="flex items-center gap-2 text-sm">
+              <ToneIcon tone={st.tone} />
+              <bdi className="font-medium">{statusText(st)}</bdi>
+            </p>
+            <StatusBar s={st} />
+          </>
+        )}
+        {origin ? (
+          <p className="text-xs text-muted-foreground">
+            {x.t("details.fromList", {
+              place: origin.numbers.place,
+              list: list ? titleOf(list) : x.t("queue.aList"),
+            })}
+          </p>
+        ) : null}
+        {t.notices.map((n) => (
+          <NoticeLine key={n.id} n={n} className="rounded-lg bg-muted p-3">
+            {n.code === "no_h264" ? (
+              <span className="text-xs text-muted-foreground">{x.t("details.convertItFoot")}</span>
+            ) : null}
+          </NoticeLine>
+        ))}
+      </div>
+      {body}
+    </Pane>
+  );
+  // An open question's answer leads the footer, the task's own actions on its arrow.
+  if (q)
+    return (
+      <QuestionView
+        key={q.opened}
+        q={q}
+        keep={t.ref.id}
+        onDone={onAnswered ?? onClose}
+        {...(toPaste ? { onBack: toPaste.onClick } : {})}
+        frame={frame}
+        others={more(ordered)}
+      />
+    );
+  if (editing === t.ref.id) return <ChoicesEditor t={t} frame={frame} onDone={doneEditing} />;
+  return frame(
+    <Tabs
+      value={tab}
+      onValueChange={(v) => {
+        setTab(String(v));
+        setBack(false);
+      }}
+      className="px-4 pb-4"
+    >
+      <TabsList>
+        <TabsTrigger value="files">{x.t("details.tab.files")}</TabsTrigger>
+        <TabsTrigger value="choices">{x.t("details.tab.choices")}</TabsTrigger>
+        <TabsTrigger value="steps">{x.t("details.tab.steps")}</TabsTrigger>
+      </TabsList>
+      <TabsContent value="files" className="pt-2">
+        <Files t={t} />
+      </TabsContent>
+      <TabsContent value="choices" className="pt-2">
+        <Choices t={t} onChange={() => setEditing(t.ref.id)} back={back} />
+      </TabsContent>
+      <TabsContent value="steps" className="pt-2">
+        <Steps t={t} />
+      </TabsContent>
+    </Tabs>,
+  );
+}
+
+function Files({ t }: { t: Task }) {
+  const x = useText();
+  const reveal = useReveal();
+  if (t.summary?.list)
+    return <p className="text-xs text-muted-foreground">{x.t("details.listFiles")}</p>;
+  if (!t.outputs.length)
+    return <p className="text-xs text-muted-foreground">{x.t("details.noFiles")}</p>;
+  const names = new Intl.DisplayNames([x.lang], { type: "language" });
+  // Where the core no longer finds the main output's files, its row says so,
+  // with its whole path and nothing to show in a folder. The state is the
+  // result's, which its main output decides, so extras keep theirs.
+  const gone = filesGone(t);
+  return (
+    <ul className="flex flex-col gap-1 text-sm">
+      {t.outputs.map((o) => {
+        const lost = o.state === "delivered" && o.required && gone !== undefined;
+        return (
+          <li
+            key={`${o.output}-${o.part ?? ""}-${o.language ?? ""}`}
+            className="flex items-start gap-2 rounded-md px-2 py-1.5 hover:bg-muted/60"
+          >
+            {lost ? (
+              <FileX aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+            ) : (
+              <ToneIcon
+                tone={
+                  o.state === "delivered" ? "done" : o.state === "not_made" ? "failed" : "waiting"
+                }
+                className="mt-0.5"
+              />
+            )}
+            <span className="min-w-0 flex-1">
+              <span>
+                {outputText(x.t, o.output, o.language ? (names.of(o.language) ?? o.language) : "")}
+              </span>
+              {!o.required ? (
+                <span className="ms-1.5 text-xs text-muted-foreground">{x.t("details.extra")}</span>
+              ) : null}
+              {lost ? (
+                <span className="ms-1.5 text-xs text-muted-foreground">
+                  {x.t(`done.result.${gone}`, { defaultValue: gone })}
+                </span>
+              ) : null}
+              {o.files.length ? (
+                o.files.map((f) =>
+                  lost ? (
+                    <bdi
+                      key={f}
+                      className="block break-all font-mono text-xs text-muted-foreground"
+                      dir="ltr"
+                    >
+                      {f}
+                    </bdi>
+                  ) : (
+                    <PathEnd key={f} path={f} className="block text-xs text-muted-foreground" />
+                  ),
+                )
+              ) : (
+                <span className="block text-xs text-muted-foreground">
+                  {outputStateText(x.t, o.state)}
+                </span>
+              )}
+            </span>
+            {o.state === "delivered" && !lost && o.files[0] ? (
+              <Button
+                size="icon-xs"
+                variant="ghost"
+                aria-label={x.t("action.reveal")}
+                title={x.t("action.reveal")}
+                onClick={() => void reveal(o.files[0]!)}
+              >
+                <FolderOpen aria-hidden />
+              </Button>
+            ) : null}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+const editorKeys: ReadonlyArray<Key> = choiceGroups.flatMap((g) => g.rows.map((r) => r.key));
+
+type Resolved = {
+  value?: unknown;
+  layer: string;
+  source: string;
+  own?: { later?: unknown };
+  editable?: { code: string; message: string; params?: unknown };
+  inactive?: { code: string; message: string; params?: unknown };
+};
+const resolvedOf = (t: Task, k: Key) =>
+  t.resolved[k as keyof Task["resolved"]] as Resolved | undefined;
+
+// Follow, which names the profile it goes back to following: its list's, else its add's.
+const isFollow = (a: Action) => a.code === "inherit_profile" || a.code === "follow_profile";
+
+// What the task resolved, choice by choice, with where each value comes
+// from; the download's own values say so and clear.
+function Choices({ t, onChange, back }: { t: Task; onChange: () => void; back: boolean }) {
+  const x = useText();
+  const s = useStore();
+  const value = useValueText();
+  const run = useAct();
+  const label = useActionText();
+  const inheritProfile = t.actions.find(isFollow);
+  // Exact formats in the words the format grid gives the offer's; exact
+  // subtitle tracks each by its language and who made it, as the offer has it.
+  const track = (id: string) => {
+    const part = t.offer?.parts.find((q) => q.id === id);
+    return part === undefined
+      ? id
+      : x.name.track({
+          ...(part.language === undefined ? {} : { language: part.language }),
+          automatic: part.automatic === true,
+        });
+  };
+  const show = (k: Key, v: unknown) =>
+    k === "quality.formats"
+      ? exactText(x, v as Exact, t.offer?.formats)
+      : k === "subtitles.tracks" && Array.isArray(v)
+        ? x.name.list(v.map((id) => track(String(id))))
+        : value(k, v);
+  // A value as its row shows it: a folder's path as a path, the whole of it
+  // in its hint; a place in its words, the folder it is in its hint.
+  const shown = (k: Key, v: unknown) =>
+    k === "folder" && typeof v === "string" ? (
+      isPlace(v) ? (
+        <PlaceText place={v} />
+      ) : (
+        <PathText path={v} />
+      )
+    ) : (
+      <bdi className="min-w-0 truncate">{show(k, v)}</bdi>
+    );
+  // A choice that doesn't act on what the download makes isn't one of its choices. The part to
+  // download, which no profile holds, stands just before how it is cut; the exact subtitle
+  // tracks, which take the language rule's place, just after it.
+  const rows = editorKeys
+    .flatMap((k) =>
+      k === "cut"
+        ? ["section.range" as Key, k]
+        : k === "subtitles.languages"
+          ? [k, "subtitles.tracks" as Key]
+          : [k],
+    )
+    .flatMap((k) => {
+      const r = resolvedOf(t, k);
+      return r && r.value !== undefined && r.inactive === undefined ? [[k, r] as const] : [];
+    });
+  const name = (k: Key) => x.t(codeKey("value", `ChoiceKey.${k}`), { defaultValue: k });
+  // Clear takes its own button away: focus goes on to Change.
+  const changeRef = useRef<HTMLButtonElement>(null);
+  const clear = (k: Key) =>
+    void s
+      .edit([{ ref: t.ref, patch: { choices: { [k]: null } }, revision: t.revision } as never])
+      .then(() => changeRef.current?.focus());
+  return (
+    <div className="flex flex-col gap-2">
+      <SaveOffer
+        actions={t.profileActions ?? []}
+        downloads={t.choicesReach === "entries" ? "list" : undefined}
+      />
+      <dl className="divide-y text-sm">
+        {/* A profile of its own, from a list's answer or an edit, with the way back to its list's, else its add's. */}
+        {t.spec.profile === undefined ? null : (
+          <div className="flex items-baseline gap-3 py-1.5">
+            <dt className="w-36 shrink-0 text-muted-foreground">{x.t("details.profile")}</dt>
+            <dd className="min-w-0 flex-1">
+              <span className="flex">{profileNameOf(x.t, s.profiles, t.spec.profile)}</span>
+              <span className="block text-xs text-muted-foreground">
+                {x.t("details.profileOwn")}
+              </span>
+              {inheritProfile ? (
+                <Button
+                  variant="link"
+                  size="xs"
+                  className="px-0"
+                  onClick={() => void run(inheritProfile, [])}
+                >
+                  {label(inheritProfile)}
+                </Button>
+              ) : null}
+            </dd>
+          </div>
+        )}
+        {/* Exact formats set for this download are its picks: one row says them. */}
+        {rows.some(([k]) => k === "quality.formats") ? null : <Formats t={t} />}
+        {rows.map(([k, r]) => {
+          const later = r.own && "later" in r.own && r.editable ? r.own : undefined;
+          const clearer =
+            r.own && r.editable?.code !== "fixed" ? (
+              <Hinted
+                hint={[
+                  x.t("details.clear", { choice: name(k) }),
+                  ...(r.editable ? [x.code("editable", r.editable)] : []),
+                ].join(" · ")}
+                render={
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    className="ms-auto shrink-0"
+                    aria-label={x.t("details.clear", { choice: name(k) })}
+                    onClick={() => clear(k)}
+                  />
+                }
+              >
+                <X aria-hidden />
+              </Hinted>
+            ) : null;
+          return (
+            <div key={k} className="flex items-baseline gap-3 py-1.5">
+              <dt className="w-36 shrink-0 text-muted-foreground">{name(k)}</dt>
+              <dd className="min-w-0 flex-1">
+                {later && r.editable ? (
+                  // A value a started step read stays until its step runs
+                  // again; the download's own waits beneath it, with its Clear.
+                  <>
+                    <span className="flex">{shown(k, r.value)}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {x.t(`source.${r.source}`)}
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <Clock aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+                      {shown(k, later.later)}
+                      <SetMark />
+                      {clearer}
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      {x.t("details.ownLater", {
+                        reach: t.choicesReach,
+                        when: x.code("editable", r.editable),
+                      })}
+                    </span>
+                  </>
+                ) : (
+                  <div className="flex items-center gap-3">
+                    <div className="min-w-0 flex-1">
+                      <span className="flex items-center">
+                        {shown(k, r.value)}
+                        {r.own ? <SetMark /> : null}
+                      </span>
+                      <span className="block text-xs text-muted-foreground">
+                        {r.own
+                          ? x.t("details.own", { reach: t.choicesReach })
+                          : x.t(`source.${r.source}`)}
+                      </span>
+                    </div>
+                    {clearer}
+                  </div>
+                )}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+      {rows.some(([, r]) => r.editable !== undefined && r.editable.code !== "fixed") ? (
+        <Button
+          ref={changeRef}
+          size="sm"
+          variant="outline"
+          className="self-start"
+          autoFocus={back}
+          onClick={onChange}
+        >
+          {x.t("details.change")}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+// "Change for this download…" in the pane: the download's own layer
+// as a draft over what lies beneath it, each change's cost from `plan`, and
+// Apply sending the difference as one edit.
+function ChoicesEditor({
+  t,
+  frame,
+  onDone,
+}: {
+  t: Task;
+  frame: (body: ReactNode, foot?: PaneFoot) => ReactNode;
+  onDone: () => void;
+}) {
+  const x = useText();
+  const s = useStore();
+  const layerName = useLayerName(s.profiles.find((r) => r.ref.key === t.readsProfile));
+  const makeDefault = useMakeDefault(t.profileActions);
+  // The download's own values as the editor opened, so a change made
+  // elsewhere meanwhile goes out only where the person changed the same
+  // choice here; a key its profile took over isn't its own.
+  const [base] = useState(
+    () =>
+      Object.fromEntries(
+        Object.entries(withoutAccepted(t.spec.choices ?? {})).filter(
+          ([k]) => resolvedOf(t, k as Key)?.own,
+        ),
+      ) as Draft,
+  );
+  const [draft, setDraft] = useState<Draft>(base);
+  const patch = layerPatch(base, draft);
+  const changeCount = Object.keys(patch).length;
+  const change = { ref: t.ref, patch: { choices: patch }, revision: t.revision };
+  const answer = usePlanWait(
+    { of: { _tag: "edit", batch: [change] } } as never,
+    t.revision,
+    t.ref.id,
+  );
+  const resolved = answer.plan?.planned[0]?.choices as
+    | Readonly<Record<string, Resolved>>
+    | undefined;
+  // What can't change for this download any more isn't offered; a list's
+  // entries not yet started still take it.
+  const fixed = new Set(
+    t.choicesReach === "entries"
+      ? []
+      : editorKeys.filter((k) => resolvedOf(t, k)?.editable?.code === "fixed"),
+  );
+  // Opened in place of the details, focus starts at its title, as a page's does.
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => title.current?.focus(), []);
+  const costs = [
+    ...new Set(
+      Object.keys(patch).flatMap((k) => {
+        const e = resolved?.[k]?.editable;
+        return e ? [x.code("editable", e)] : [];
+      }),
+    ),
+  ];
+  return frame(
+    <div className="flex flex-col gap-3 px-4 pb-4">
+      <div>
+        <h3 ref={title} tabIndex={-1} className="text-base font-semibold outline-none">
+          {x.t("details.changeTitle")}
+        </h3>
+        <p className="text-xs text-muted-foreground">{x.t("details.profileStays")}</p>
+      </div>
+      <ChoiceEditor
+        values={draft}
+        onChange={setDraft}
+        beneath={beneathFrom(answer, resolved, null, layerName)}
+        downloads={t.choicesReach === "entries" ? "list" : undefined}
+        perInput
+        profileKey={t.readsProfile}
+        skip={fixed}
+        applied={base}
+        level={4}
+        makeDefault={makeDefault}
+        site={[...new Set((t.offer?.parts ?? []).flatMap((p) => (p.language ? [p.language] : [])))]}
+      />
+    </div>,
+    {
+      // The scope stays in sight while the editor scrolls.
+      note: [
+        ...(changeCount ? [x.t("details.changes", { count: changeCount })] : []),
+        x.t(codeKey("value", `ChoicesReach.${t.choicesReach}`)),
+        ...costs,
+      ].join(" · "),
+      actions: (
+        <>
+          <Button variant="outline" onClick={onDone}>
+            {x.t("common.cancel")}
+          </Button>
+          <Button
+            disabled={changeCount === 0}
+            onClick={() => void s.edit([change as never]).then(onDone)}
+          >
+            {x.t("common.apply")}
+          </Button>
+        </>
+      ),
+    },
+  );
+}
+
+// The formats the core picked for each part, once it looked the link up, and why.
+function Formats({ t }: { t: Task }) {
+  const x = useText();
+  const s = useStore();
+  const list = useFormatsText();
+  const formats = t.offer?.formats ?? [];
+  const picked = (t.picks ?? []).flatMap((p) => {
+    const f = !p.thumbnail && formats.find((g) => g.id === p.format);
+    return f ? [f] : [];
+  });
+  if (!picked.length) return null;
+  return (
+    <div className="flex items-baseline gap-3 py-1.5">
+      <dt className="w-36 shrink-0 text-muted-foreground">{x.t("details.formats")}</dt>
+      <dd className="min-w-0 flex-1">
+        <bdi className="block">{list(picked)}</bdi>
+        <WhyPick
+          picks={t.picks ?? []}
+          formats={formats}
+          choices={t.resolved}
+          profile={s.profiles.find((r) => r.ref.key === t.readsProfile)}
+        />
+      </dd>
+    </div>
+  );
+}
+
+const stepColor: Record<string, string> = {
+  done: "border-muted-foreground/50",
+  running: "border-primary",
+  failed: "border-destructive",
+};
+
+function Steps({ t }: { t: Task }) {
+  const x = useText();
+  return (
+    <ol className="flex flex-col">
+      {t.steps.map((s) => (
+        <li key={s.id} className={cn("border-s-2 py-1.5 ps-3 text-sm", stepColor[s.state])}>
+          <p className={cn(s.state === "planned" && "text-muted-foreground")}>{stepText(x.t, s)}</p>
+          <p className="text-xs text-muted-foreground">
+            {stepLine(x, s, t.state._tag === "failed" ? t.state.failure : undefined).map(
+              (piece, i) => (
+                <Fragment key={i}>
+                  {i > 0 ? " · " : null}
+                  <bdi>{piece}</bdi>
+                </Fragment>
+              ),
+            )}
+          </p>
+          {s.state === "running" && s.kind === "pass" && s.progress?.total ? (
+            <Bar
+              ratio={Math.min(1, (s.progress.done ?? 0) / s.progress.total)}
+              tone="running"
+              label={stepText(x.t, s)}
+            />
+          ) : null}
+          {s.attempt ? (
+            <p className="text-xs text-muted-foreground">
+              {x.t("details.attempt", {
+                n: s.attempt.n,
+                engine: x.name.engine(s.attempt.engine),
+                signedIn: s.attempt.identity === "signed_in" ? "yes" : "no",
+                route: s.attempt.route,
+              })}
+            </p>
+          ) : null}
+        </li>
+      ))}
+    </ol>
+  );
+}

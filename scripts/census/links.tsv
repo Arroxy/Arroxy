@@ -1,0 +1,116 @@
+# The census's sample (packages/core/test/census/census.ts): one public
+# link a line, <id> <link> <what it is>, tab-separated.  Each site with an
+# order of downloaders (scripts/tools/orders.json) has an item and a list
+# link as people name them (where its rule reads a list's link as an item,
+# its row says so), its video shape coming from a post's hand-off; a
+# private, age-restricted or members' link where the site has one; and one
+# that reads as removed (an id no post has).  Most are the downloaders' own
+# test links (yt-dlp's _TESTS, gallery-dl's test/results), so each is also
+# asked for the other's.  Never a link that needs a sign-in to exist, or one
+# of a person's own account: a signed-in run reads them as the throwaway
+# accounts.  Never a site that doesn't answer from the census's exit, which would
+# measure the exit, not the downloaders.
+yt-01	https://www.youtube.com/watch?v=aqz-KE-bpKQ	Blender's Big Buck Bunny 4K60
+yt-02	https://youtube.com/watch?v=HtVdAasjOgU	yt-dlp test: age-gated, embed allowed
+yt-03	https://youtube.com/watch?v=Cr381pDsSsA	yt-dlp test: non-bypassable age gate
+ig-01	https://www.instagram.com/p/DgPp9LYDPXF/	the post of the report; 20 pictures
+ig-02	https://www.instagram.com/p/BqvsDleB3lV/	gallery-dl test: one image
+ig-03	https://www.instagram.com/p/BoHk1haB5tM/	gallery-dl test: 5 files
+ig-04	https://www.instagram.com/p/Bqxp0VSBgJg/	gallery-dl test: video
+ig-05	https://www.instagram.com/p/BtOvDOfhvRr/	gallery-dl test: sidecar with 2 videos
+ig-06	https://www.instagram.com/reel/Chunk8-jurw/	yt-dlp test: reel
+ig-07	https://www.instagram.com/instagram/	official account
+ig-08	https://www.instagram.com/stories/instagram/	stories: served signed in only
+ig-09	https://www.instagram.com/stories/highlights/18042509488170095/	gallery-dl test
+x-01	https://twitter.com/perrypumas/status/894001459754180609	gallery-dl test: 4 images
+x-02	https://twitter.com/perrypumas/status/1065692031626829824	gallery-dl test: video
+x-03	https://x.com/GrimboGrim/status/1839019491835129889	gallery-dl test: animated GIF
+x-04	https://x.com/carrotsprout_/status/1577924293023133696	gallery-dl test: image and video
+x-05	https://twitter.com/mightbecursed/status/1492954264909479936	gallery-dl test: expects AuthorizationError signed out
+x-06	https://x.com/supernaturepics/media	gallery-dl test account
+x-07	https://twitter.com/supernaturepics/status/604341487988576256	gallery-dl test: one image
+rd-01	https://www.reddit.com/r/lavaporn/comments/8cqhub/	gallery-dl test
+rd-02	https://www.reddit.com/gallery/hrrh23	gallery-dl test: 3 images
+rd-03	https://www.reddit.com/r/aww/comments/90bu6w/	both tools' test: v.redd.it video
+rd-04	https://www.reddit.com/user/creepyt0es/comments/nip71r/i_plan_to_make_more_stickers_and_prints_check/	yt-dlp test: age_limit 18
+rd-05	https://www.reddit.com/r/araragi/comments/ib32hm	gallery-dl test: 2 animated items
+rd-06	https://www.reddit.com/r/lavaporn/	gallery-dl test
+tt-01	https://www.tiktok.com/@memezar/video/7449708266168274208	gallery-dl test
+tt-02	https://www.tiktok.com/@chillezy/photo/7240568259186019630	gallery-dl test: many photos
+tt-03	https://www.tiktok.com/@pokemonlife22/video/7059698374567611694	yt-dlp test
+tt-04	https://www.tiktok.com/@chillezy	gallery-dl test: 11 posts
+bs-01	https://bsky.app/profile/bsky.app/post/3kh5rarr3gn2n	gallery-dl test
+bs-02	https://bsky.app/profile/mikf.bsky.social/post/3l46q5glfex27	gallery-dl test
+bs-03	https://bsky.app/profile/blu3blue.bsky.social/post/3l4omssdl632g	yt-dlp test
+bs-04	https://bsky.app/profile/bsky.app	official account
+tb-01	https://mikf123.tumblr.com/post/172687798174/photo-post	gallery-dl test: 4 files
+tb-02	https://mikf123.tumblr.com/post/167633596145/video-post	gallery-dl test
+tb-03	https://mikf123.tumblr.com/post/167770026604/audio-post	gallery-dl test
+tb-04	https://staff.tumblr.com/post/828009069026721792	the post of the quota report
+tb-05	https://maskofthedragon.tumblr.com/post/626907179849564160/mona-talking-in-english	yt-dlp test
+tb-06	https://demo.tumblr.com/	gallery-dl test
+px-01	https://www.pixiv.net/artworks/966412	gallery-dl test
+px-02	https://www.pixiv.net/en/artworks/108469527	gallery-dl test: 30 frames
+px-03	https://www.pixiv.net/en/artworks/109487939	gallery-dl test: R-18, limit image signed out
+da-01	https://www.deviantart.com/shimoda7/art/For-the-sake-10073852	gallery-dl test
+da-02	https://www.deviantart.com/justatest235723/art/video-1103119114	gallery-dl test
+da-03	https://www.deviantart.com/justatest235723/art/archive-1103129101	gallery-dl test: archive and preview
+da-04	https://www.deviantart.com/citizenfresh/art/Hverarond-789295466	gallery-dl test
+da-05	https://www.deviantart.com/shimoda7/gallery/	gallery-dl test
+im-01	https://imgur.com/21yMxCS	gallery-dl test
+im-02	https://imgur.com/0gybAXR	gallery-dl test: mp4
+im-03	https://imgur.com/a/TcBmP	gallery-dl test
+im-04	https://imgur.com/A61SaA1	yt-dlp test
+md-01	https://mangadex.org/chapter/f946ac53-0b71-4b5d-aeb2-7931b13c4aaa	gallery-dl test: 5 pages
+fl-01	https://www.flickr.com/photos/departingyyz/16089302239	gallery-dl test
+fl-02	https://www.flickr.com/photos/eliasroviello/52713899383/	gallery-dl test
+pi-01	https://www.pinterest.com/pin/858146903966145189/	gallery-dl test
+pi-02	https://www.pinterest.com/pin/664281013778109217/	yt-dlp test
+pi-03	https://www.pinterest.com/pin/63824519713049795/	gallery-dl test
+fb-01	https://www.facebook.com/radiokicksfm/videos/3676516585958356/	yt-dlp test
+fb-02	https://www.facebook.com/cnn/videos/10155529876156509/	yt-dlp test
+fb-03	https://www.facebook.com/video.php?v=637842556329505	yt-dlp test, skipped as Requires logging in
+fb-04	https://www.facebook.com/facebook/photos	gallery-dl test
+fb-05	https://www.facebook.com/attn/posts/pfbid0j1Czf2gGDVqeQ8KiMLFm3pWN8GxsQmeRrVhimWDzMuKQoR8r4b1knNsejELmUgyhl	yt-dlp test
+th-01	https://www.threads.net/@zuck	neither tool has a Threads reader at the pins
+pt-01	https://www.patreon.com/posts/precious-metal-23563293	gallery-dl test: 4 files
+pt-02	https://www.patreon.com/posts/m3u8-94714289	gallery-dl test
+pt-03	http://www.patreon.com/creation?hid=754133	yt-dlp test, skipped as Patron-only
+bl-01	https://www.bilibili.com/video/BV13x41117TL	yt-dlp test
+bl-02	https://www.bilibili.com/opus/988425412565532689	gallery-dl test
+tw-01	https://www.twitch.tv/videos/635475444	yt-dlp test
+tw-02	https://clips.twitch.tv/FaintLightGullWholeWheat	yt-dlp test
+vm-01	https://vimeo.com/76979871	Vimeo's own player demo
+sc-01	https://soundcloud.com/ethmusic/lostin-powers-she-so-heavy	yt-dlp test
+sc-02	https://soundcloud.com/the-concept-band/sets/the-royal-concept-ep	yt-dlp test
+bc-01	https://benprunty.bandcamp.com/track/lanius-battle	yt-dlp test
+dm-01	https://www.dailymotion.com/video/x5kesuj	yt-dlp test
+tg-01	https://t.me/europa_press/613	yt-dlp test
+wb-01	https://weibo.com/7827771738/N4xlMvjhI	yt-dlp test
+ng-01	https://9gag.com/gag/ae5Ag7B	yt-dlp test
+ar-01	https://archive.org/details/XD300-23_68HighlightsAResearchCntAugHumanIntellect	yt-dlp test
+dl-01	https://upload.wikimedia.org/wikipedia/commons/4/47/PNG_transparency_demonstration_1.png	a plain image link
+dl-02	https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4	a plain video link
+vm-02	https://vimeo.com/22439234	a second public video, to check the first
+x-08	https://x.com/supernaturepics	gallery-dl test account
+px-04	https://www.pixiv.net/en/users/173530	gallery-dl test: a user's works
+px-05	https://www.pixiv.net/en/artworks/1	an id no artwork has, as a removed one reads
+da-06	https://www.deviantart.com/shimoda7/art/removed-1	an id no deviation has, as a removed one reads
+im-05	https://imgur.com/user/Miguenzo	gallery-dl test: a user's posts
+im-06	https://imgur.com/zzzzzzz	an id no image has, as a removed one reads
+md-02	https://mangadex.org/title/7c1e2742-a086-4fd3-a3be-701fd6cf0be9	gallery-dl test: a manga's chapters
+md-03	https://mangadex.org/chapter/00000000-0000-4000-8000-000000000000	an id no chapter has, as a removed one reads
+fl-03	https://www.flickr.com/photos/shona_s/albums/72157633471741607	gallery-dl test: an album
+fl-04	https://www.flickr.com/photos/departingyyz/1	an id no photo has, as a removed one reads
+pi-04	https://www.pinterest.com/g1952849/test-/	gallery-dl test: a board
+pi-05	https://www.pinterest.com/pin/1/	an id no pin has, as a removed one reads
+sr-01	https://scrolller.com/cabin-in-northern-finland-7nagf1929p	gallery-dl test: a post
+sr-02	https://scrolller.com/r/AmateurPhotography	gallery-dl test: a subreddit
+x-09	https://x.com/perrypumas/status/1	an id no post has, as a removed one reads
+rd-07	https://www.reddit.com/r/lavaporn/comments/zzzzzz/	an id no post has, as a removed one reads
+tt-06	https://www.tiktok.com/@chillezy/video/7672903987334597919	a photo post by the /video/ link a profile's listing by yt-dlp gives
+tt-05	https://www.tiktok.com/@memezar/video/1	an id no post has, as a removed one reads
+bs-05	https://bsky.app/profile/bsky.app/post/2222222222222	an id no post has, as a removed one reads
+tb-07	https://mikf123-hidden.tumblr.com/	gallery-dl test: a blog its owner hides from the signed out
+tb-08	https://mikf123.tumblr.com/post/1	an id no post has, as a removed one reads
+ig-10	https://www.instagram.com/p/AAAAAAAAAAA/	an id no post has, as a removed one reads

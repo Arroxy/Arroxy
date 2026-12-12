@@ -1,0 +1,343 @@
+// What the CLI prints for what the core names by code (a notice, a hold, a
+// failure, an action, …), for an enum's values the catalog names (a tool's
+// state, a choice) and for the core's sites and tools: the client
+// catalog's English, as every client words it, so a rewording or a
+// translation there reaches the CLI too; the core's own message only for a
+// code the catalog lacks, as a newer core sends (ARCHITECTURE.md,
+// Contract and handshake, "Everything the core names is a code with parameters").
+//
+// One exception: an action command's `--help` keeps the schema's own words
+// for the action (tree.ts, `helpOf`), since the catalog's are a button's
+// label, which may only repeat the command's verb ("Remove"), and its
+// `select`s need params no help has.
+
+import { Context } from "effect";
+import type { Field } from "@arroxy/client/schema";
+import type { Names, Namer } from "@arroxy/client/names";
+import { namer, noNames, profileName } from "@arroxy/client/names";
+import type { Imported } from "@arroxy/contract/codes";
+import {
+  type Coded,
+  type CodeKind,
+  type Translate,
+  choiceValueText,
+  codeKey,
+  importedText,
+  takesText,
+  text,
+  waitText,
+  holdHelpText,
+  failureHelpText,
+  triedText,
+  triedOf,
+  skipText,
+  noticeReason,
+} from "@arroxy/client/text";
+import { formatBytes } from "@arroxy/client/bytes";
+import {
+  formatDateTime,
+  formatLeft,
+  formatPercent,
+  formatDue,
+  formatRelative,
+  formatTime,
+  timeParams,
+} from "@arroxy/client/format";
+import {
+  bytesText,
+  queueLineText,
+  type Status,
+  statusOf,
+  statusText,
+  troubleStatus,
+} from "@arroxy/client/status";
+import { codecWords, fileTypeWords, leadOf, leadWords } from "@arroxy/client/formats";
+import { flagHint } from "./flags.ts";
+import { language, say, wordsFor } from "./say.ts";
+import { lengthText } from "@arroxy/client/length";
+
+type Obj = { readonly [k: string]: unknown };
+
+export type Wording = {
+  /** A coded thing's words, naming a `site`, `tool` or `engine` param as `name` does. */
+  readonly code: (kind: CodeKind, c: Coded) => string;
+  /** Why a write or an add skipped something (`skipText`): an input left out says its reason. */
+  readonly skip: (s: {
+    readonly code: string;
+    readonly message?: string;
+    readonly params?: unknown;
+  }) => string;
+  /** What a field takes, as alternatives (`takesText`); none when the core named none. */
+  readonly takes: (expected: ReadonlyArray<Coded> | undefined) => string | undefined;
+  /** One value of an enum the catalog names (`value.<enumId>.<value>`), else `fallback`, else the value. */
+  readonly value: (enumId: string, value: string, fallback?: string) => string;
+  /**
+   * A task's one status line as the window says it, from its state, steps and
+   * wait; none for a record this catalog can't read, as a newer core's.
+   */
+  readonly status: (task: Obj) => string | undefined;
+  /**
+   * A trouble's line (`troubleStatus`) over `count` tasks, in the words of
+   * `one` of them, with when the soonest lifts.
+   */
+  readonly trouble: (one: Obj, until: string | undefined, count: number) => string | undefined;
+  /**
+   * The queue's one line as the window's tray says it, from its want and
+   * counts; `fallback`, the core's message, for a record this catalog can't
+   * read.
+   */
+  readonly queue: (queue: Obj, fallback: string) => string;
+  /**
+   * The queue's one figure from its record's `progress`, as the window's
+   * sidebar says it: the downloads' sizes, how far the work is (its `share`,
+   * else the sizes' ratio) and when it ends; or that the sizes aren't known yet.
+   */
+  readonly figure: (progress: Obj) => string;
+  /** A setting by the name every client gives it, else `fallback`, the core's message. */
+  readonly setting: (key: string, fallback: string) => string;
+  /** One value a choice offers, in the catalog's words, else the core's `message` (`choiceValueText`). */
+  readonly option: (choice: string, value: unknown, message: string) => string;
+  /**
+   * A format the formats prompt offers in a few words, from what its option's
+   * `detail` says of it: a picture's height, frame rate and codec or a
+   * sound's codec and bitrate, else its file type, else `message`.
+   */
+  readonly format: (detail: Obj, message: string) => string;
+  /**
+   * A choice's value whose numbers are places in the media (the contract's
+   * `Offset`), each as a time such as 1:30, its parts by name
+   * (`from 1:30; to 2:00`), as its flags take them; undefined for any other.
+   */
+  readonly lengths: (choice: string, value: unknown) => string | undefined;
+  /** The core's sites and tools, catalog first. */
+  readonly name: Namer;
+  /** The import from old Arroxy's report, one line each (`importedText`). */
+  readonly imported: (report: typeof Imported.strict.Type) => ReadonlyArray<string>;
+  /** How a person types a choice: its flag, or its parts' flags. */
+  readonly flag: (choice: string) => string;
+  /** Why a task isn't moving, from its state's `wait` (`waitText`). */
+  readonly wait: (wait: TaskWait) => string;
+  /** What the person can do about a hold, and what follows (`holdHelpText`). */
+  readonly waitHelp: (wait: TaskWait) => string | undefined;
+  /** What a failure says under its sentence, where it has such words (`failureHelpText`). */
+  readonly failureHelp: (failure: Coded) => string | undefined;
+  /** What Arroxy tried, a line for each downloader's turn a hold's or failure's params carry (`triedText`). */
+  readonly tried: (reason: Coded) => ReadonlyArray<string>;
+};
+
+/** A task state's `wait`, as the CLI reads it off the wire. */
+export type TaskWait = Obj & {
+  readonly _tag: string;
+  readonly message: string;
+  readonly hold?: Coded;
+};
+
+/** The wording of one core, whose schema served `names` and `choices`. */
+export const wordingOf = (names: Names, choices: ReadonlyArray<Field> = []): Wording => {
+  // Looked up at each use, so what `inEnglish` asks for reaches every word.
+  const en: Translate = (key, values) => wordsFor()(key, values);
+  const name = namer(en, names);
+  // A status as the window words it, in this terminal's language; none for
+  // a record shaped as no client here knows.
+  const line = (status: () => Status) => {
+    const lang = language();
+    const now = Date.now();
+    try {
+      const words = statusText(
+        {
+          t: en,
+          has: (key, values) => en(key, { ...values, defaultValue: "" }) !== "",
+          bytes: (n) => formatBytes(lang, n),
+          relative: (iso) => formatRelative(lang, iso, now),
+          due: (iso) => formatDue(lang, iso, now),
+          left: (iso) => formatLeft(lang, iso, now),
+          percent: (ratio) => formatPercent(lang, ratio),
+          timeOfDay: (iso) => formatTime(lang, iso, Date.parse(iso)),
+          dateTime: (iso) => formatDateTime(lang, iso),
+          code: (kind, c) => text(en, kind, c, timeParams(language(), Date.now(), c.params), name),
+        },
+        status(),
+        "relative",
+      );
+      return words === "" ? undefined : words;
+    } catch {
+      return undefined;
+    }
+  };
+  return {
+    code: (kind, c) => text(en, kind, c, timeParams(language(), Date.now(), c.params), name),
+    skip: (s) => skipText(en, s, name),
+    takes: (expected) => takesText(en, expected, name),
+    value: (enumId, value, fallback) =>
+      en(codeKey("value", `${enumId}.${value}`), { defaultValue: fallback ?? value }),
+    setting: (key, fallback) => en(codeKey("setting", key), { defaultValue: fallback }),
+    queue: (queue, fallback) => {
+      try {
+        return queueLineText(en, queue as Parameters<typeof queueLineText>[1], fallback);
+      } catch {
+        // A record shaped as no client here knows.
+        return fallback;
+      }
+    },
+    figure: (p) => {
+      const lang = language();
+      const { done, total, share, eta } = p;
+      if (typeof done !== "number" || typeof total !== "number" || total <= 0)
+        return say("tree.figureUnknown");
+      // Floored, as the tray's percent is: a merge still running is never read as finished.
+      const ratio =
+        Math.floor(
+          100 * Math.min(1, Math.max(0, typeof share === "number" ? share : done / total)),
+        ) / 100;
+      return [
+        en("code.status.fetchingNoRate", {
+          done: formatBytes(lang, done),
+          total: bytesText(
+            { t: en, bytes: (n) => formatBytes(lang, n) },
+            total,
+            p["estimate"] === true,
+          ),
+          defaultValue: "",
+        }),
+        formatPercent(lang, ratio),
+        typeof eta === "string"
+          ? say("tree.figureEta", { eta: formatDue(lang, eta, Date.now()) })
+          : "",
+      ]
+        .filter((part) => part !== "")
+        .join(" · ");
+    },
+    status: (task) => line(() => statusOf(task as Parameters<typeof statusOf>[0])),
+    trouble: (one, until, count) =>
+      line(() => troubleStatus(one as Parameters<typeof statusOf>[0], until, count)),
+    option: (choice, value, message) => choiceValueText(en, choice, value, message),
+    format: (detail, message) => {
+      const container = fileTypeWords(
+        typeof detail["container"] === "string" ? detail["container"] : undefined,
+      );
+      const fps = typeof detail["frameRate"] === "number" ? detail["frameRate"] : 0;
+      const lead = leadWords(
+        en,
+        leadOf(detail as Parameters<typeof leadOf>[0]),
+        container ?? message,
+      );
+      // As the window's card says it: a picture's frame rate above 30, a
+      // muxed format's sound codec, and the file type after the rest.
+      const muxed =
+        typeof detail["videoCodec"] === "string" && typeof detail["audioCodec"] === "string"
+          ? codecWords(en, "audio", detail["audioCodec"])
+          : undefined;
+      return [
+        lead,
+        fps > 30
+          ? choiceValueText(en, "quality.frameRate", Math.round(fps), `${Math.round(fps)} fps`)
+          : undefined,
+        muxed,
+        lead === container ? undefined : container,
+      ]
+        .filter((x) => x !== undefined)
+        .join(" ");
+    },
+    lengths: (choice, value) => {
+      const f = choices.find((c) => c.key === choice);
+      if (f === undefined) return undefined;
+      if (f.length === true) return typeof value === "number" ? lengthText(value) : undefined;
+      if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+      const entries = Object.entries(value as Obj);
+      const timed = (k: string, v: unknown) =>
+        typeof v === "number" && f.parts?.some((p) => p.key === k && p.length === true) === true;
+      return entries.length > 0 && entries.every(([k, v]) => timed(k, v))
+        ? entries.map(([k, v]) => `${k} ${lengthText(v as number)}`).join("; ")
+        : undefined;
+    },
+    name,
+    imported: (report) => importedText(en, language(), report),
+    flag: (choice) => flagHint(choices, choice),
+    wait: (wait) => waitText(en, wait, name),
+    waitHelp: (wait) => (wait.hold === undefined ? undefined : holdHelpText(en, wait.hold, name)),
+    failureHelp: (failure) => failureHelpText(en, failure, name),
+    tried: (reason) =>
+      triedText(
+        en,
+        String((reason.params as { readonly site?: unknown } | undefined)?.site ?? ""),
+        triedOf(reason.params),
+        name,
+      ),
+  };
+};
+
+/** The wording before any schema is read: a site or tool reads as its key. */
+export const plainWording: Wording = wordingOf(noNames);
+
+/** The name the core gives a task, which every client shows for it; none when the record carries none or an empty one. */
+const taskTitle = (t: Obj): string | undefined =>
+  typeof t["name"] === "string" && t["name"] !== "" ? t["name"] : undefined;
+
+/**
+ * A record's name as every client words it: a profile or a starting
+ * group by the name its user gave it, else by the catalog's words for the
+ * one Arroxy ships, else by the core's message, which is its English name;
+ * any other record by the core's message.
+ */
+export const recordName = (r: Obj, w: Wording = plainWording): string => {
+  if (r["_tag"] === "task") {
+    // The core's message names the task itself; a status worded here doesn't.
+    const status = w.status(r);
+    if (status === undefined) return String(r["message"]);
+    const title = taskTitle(r);
+    return title === undefined ? status : `${title}: ${status}`;
+  }
+  if (r["_tag"] === "queue") return w.queue(r, String(r["message"]));
+  if (r["_tag"] === "setting") {
+    const key = (r["ref"] as Obj | undefined)?.["key"];
+    return typeof key === "string" ? w.setting(key, String(r["message"])) : String(r["message"]);
+  }
+  if (r["_tag"] === "profile") return profileName(r, (key, values) => wordsFor()(key, values));
+  const spec = r["spec"] as Obj | undefined;
+  if (typeof spec?.["name"] === "string" && spec["name"] !== "") return spec["name"];
+  const shipped =
+    r["_tag"] === "profile_group" && typeof r["starting"] === "string"
+      ? w.value("StartingGroupCode", r["starting"], String(r["message"]))
+      : undefined;
+  return shipped ?? String(r["message"]);
+};
+
+/**
+ * The wording a command prints with: its core's, which `main.ts` provides
+ * once it has read the schema; else, as for `daemon` commands, which run
+ * before any schema, `plainWording`.
+ */
+export const Wording = Context.Reference<Wording>("arroxy/cli/Wording", {
+  defaultValue: () => plainWording,
+});
+
+/**
+ * The command that sends an action a record offers, as `show` writes it,
+ * which `main.ts` provides from the core's schema beside `Wording`; none
+ * before any schema is read, as for `daemon` commands.
+ */
+export const Offered = Context.Reference<((record: Obj, action: Obj) => string) | undefined>(
+  "arroxy/cli/Offered",
+  { defaultValue: () => undefined },
+);
+
+/**
+ * A notice as its lines: its words, marked when only a person gets past it
+ * then why it happened, which its message doesn't say, under it:
+ * its `reason` param, in the words of the tool that read it, or a coded
+ * reason (a failure or hold that stopped it) in the catalog's.
+ */
+export const noticeLines = (w: Wording, notice: Obj): ReadonlyArray<string> => {
+  const text = say("words.notice", {
+    words: w.code("notice", notice as Coded),
+    needsPerson: notice["needsPerson"] === true,
+  });
+  const why = reasonWords(w, notice);
+  return why === undefined ? [text] : [text, `  ${say("words.why", { reason: why })}`];
+};
+const reasonWords = (w: Wording, notice: Obj): string | undefined => {
+  const reason = (notice["params"] as Obj | undefined)?.["reason"];
+  if (typeof reason === "string") return reason;
+  const coded = noticeReason(notice);
+  return coded === undefined ? undefined : w.code(coded.kind, coded.reason);
+};

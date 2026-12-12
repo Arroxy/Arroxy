@@ -1,0 +1,113 @@
+// The add bar's profile, as the core planned the paste's links: which
+// profile each link gets and where it came from (the download's own pick,
+// its site's, or yours), and what the Remember box beside the picker says.
+// The core decides every link's profile (ARCHITECTURE.md, Adds and
+// subscriptions, "Which profile a link gets"); this only groups what its
+// plan says for the bar.
+import type { Plan, Site } from "@/store";
+
+type Planned = Plan["planned"][number];
+export type ProfileFrom = NonNullable<Planned["profileFrom"]>;
+
+/**
+ * One site of the paste, in the order its links first name it: its key,
+ * the host a person knows it by, the profile it remembers, and the profile
+ * its links get, with where that came from.
+ */
+export type PasteSite = {
+  readonly key: string;
+  readonly host: string;
+  readonly remembered?: string;
+  readonly profile: string;
+  readonly from: ProfileFrom;
+};
+
+/**
+ * What the bar's profile line shows. `one`: every link gets `profile`,
+ * from `from`. `perSite`: the links' sites give them different profiles,
+ * or only some of them remember theirs, so the picker says Per site and
+ * each site's is in `sites`. `box`: the Remember box, `on` when every
+ * link's profile is its site's, `off` when none is, `some` for a mix,
+ * which only the picker's popover changes; none with no link.
+ */
+export type ProfileLine =
+  | {
+      readonly kind: "one";
+      readonly profile: string | undefined;
+      readonly from: ProfileFrom;
+      readonly sites: ReadonlyArray<PasteSite>;
+      readonly box: "on" | "off" | undefined;
+    }
+  | {
+      readonly kind: "perSite";
+      readonly sites: ReadonlyArray<PasteSite>;
+      readonly box: "on" | "off" | "some";
+    };
+
+/** The host a link names, as a person reads it: no `www.`. */
+const hostOf = (link: string | undefined) => {
+  try {
+    return link === undefined ? undefined : new URL(link).hostname.replace(/^www\./, "");
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * The bar's profile line from `plans`, the plan of the paste's links, or
+ * of the bar's draft alone before any link, and `remembered`, the sites
+ * that remember a profile.
+ */
+export function profileLine(
+  plans: ReadonlyArray<Planned>,
+  remembered: ReadonlyArray<Site>,
+): ProfileLine {
+  const linked = plans.filter(
+    (p) => p.input !== undefined && p.profile !== null && p.profileFrom !== undefined,
+  );
+  if (linked.length === 0) {
+    const first = plans[0];
+    return {
+      kind: "one",
+      profile: first?.profile?.key,
+      from: first?.profileFrom ?? "yours",
+      sites: [],
+      box: undefined,
+    };
+  }
+  const sites = new Map<string, PasteSite>();
+  for (const p of linked) {
+    const key = p.input?.site;
+    if (key === undefined || sites.has(key)) continue;
+    const kept = remembered.find((r) => r.ref.site === key);
+    sites.set(key, {
+      key,
+      host: kept?.hosts[0] ?? hostOf(p.input?.cleaned) ?? key,
+      ...(kept?.spec.profile === undefined ? {} : { remembered: kept.spec.profile }),
+      profile: p.profile!.key,
+      from: p.profileFrom!,
+    });
+  }
+  const bySite = linked.filter((p) => p.profileFrom === "site").length;
+  const box = bySite === linked.length ? "on" : bySite === 0 ? "off" : "some";
+  const profiles = new Set(linked.map((p) => p.profile!.key));
+  const froms = new Set(linked.map((p) => p.profileFrom!));
+  if (profiles.size > 1 || box === "some")
+    return { kind: "perSite", sites: [...sites.values()], box };
+  return {
+    kind: "one",
+    profile: [...profiles][0],
+    from: froms.size === 1 ? [...froms][0]! : "download",
+    sites: [...sites.values()],
+    box,
+  };
+}
+
+/**
+ * The profile the bar's actions name (Download's hint, Back to ‹profile›,
+ * Update ‹profile›): the one every planned link gets, else the first
+ * link's; none before the core planned.
+ */
+export const shownProfileOf = (plans: ReadonlyArray<Planned> | undefined) =>
+  plans?.find((p) => p.input !== undefined && p.profile !== null)?.profile?.key ??
+  plans?.[0]?.profile?.key;

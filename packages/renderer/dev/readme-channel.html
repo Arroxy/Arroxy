@@ -1,0 +1,161 @@
+<!doctype html>
+<!-- The page the share card's Explore shows (readme.ts): an invented channel's
+     videos, as a video site lists them, with plain titles and drawn landscapes
+     for thumbnails ({{art:<seed>:<sky>}}, @arroxy/dev/artwork). It names no one
+     and shows no real media. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      @media (prefers-color-scheme: light) {
+        body {
+          background: #fff !important;
+          color: #0f0f0f !important;
+        }
+        .sub,
+        nav,
+        .meta {
+          color: #606060 !important;
+        }
+        nav {
+          border-color: #0000001a !important;
+        }
+        nav .on {
+          color: #0f0f0f !important;
+          border-color: #0f0f0f !important;
+        }
+        .thumb b {
+          color: #fff;
+        }
+      }
+      body {
+        margin: 0;
+        background: #0f0f0f;
+        color: #f1f1f1;
+        font:
+          14px/1.35 system-ui,
+          sans-serif;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 20px 24px 12px;
+      }
+      .avatar {
+        width: 64px;
+        height: 64px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #f59e0b, #dc2626);
+      }
+      h1 {
+        margin: 0;
+        font-size: 22px;
+      }
+      .sub {
+        color: #aaa;
+        font-size: 13px;
+      }
+      nav {
+        display: flex;
+        gap: 20px;
+        padding: 0 24px;
+        border-bottom: 1px solid #ffffff1a;
+        color: #aaa;
+        font-weight: 600;
+      }
+      nav span {
+        padding: 10px 0;
+      }
+      nav .on {
+        color: #fff;
+        border-bottom: 2px solid #fff;
+      }
+      main {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 18px 14px;
+        padding: 18px 24px;
+      }
+      .thumb {
+        position: relative;
+        aspect-ratio: 16 / 9;
+        border-radius: 10px;
+      }
+      .thumb b {
+        position: absolute;
+        right: 6px;
+        bottom: 6px;
+        padding: 1px 4px;
+        border-radius: 4px;
+        background: #000c;
+        font-size: 11px;
+      }
+      .title {
+        margin-top: 8px;
+        font-weight: 600;
+      }
+      .meta {
+        color: #aaa;
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="avatar"></div>
+      <div>
+        <h1>Slow Sky Films</h1>
+        <div class="sub">@slowskyfilms · 48 videos</div>
+      </div>
+    </header>
+    <nav><span>Home</span><span class="on">Videos</span><span>Playlists</span></nav>
+    <main>
+      <div>
+        <div class="thumb" style="background: center / cover url({{art:cherry:dusk}})">
+          <b>12:04</b>
+        </div>
+        <div class="title">Cherry blossom walk</div>
+        <div class="meta">2 days ago</div>
+      </div>
+      <div>
+        <div class="thumb" style="background: center / cover url({{art:prairie:storm}})">
+          <b>8:47</b>
+        </div>
+        <div class="title">Thunderstorm over the prairie</div>
+        <div class="meta">1 week ago</div>
+      </div>
+      <div>
+        <div class="thumb" style="background: center / cover url({{art:steppe:dawn}})">
+          <b>21:30</b>
+        </div>
+        <div class="title">Wild horses of the steppe</div>
+        <div class="meta">2 weeks ago</div>
+      </div>
+      <div>
+        <div class="thumb" style="background: center / cover url({{art:forest:sunset}})">
+          <b>1:02:15</b>
+        </div>
+        <div class="title">Autumn forest, an hour of quiet</div>
+        <div class="meta">3 weeks ago</div>
+      </div>
+      <div>
+        <div class="thumb" style="background: center / cover url({{art:harbour:morning}})">
+          <b>15:52</b>
+        </div>
+        <div class="title">Harbour at sunrise</div>
+        <div class="meta">1 month ago</div>
+      </div>
+      <div>
+        <div class="thumb" style="background: center / cover url({{art:lighthouse:night}})">
+          <b>9:18</b>
+        </div>
+        <div class="title">Lighthouse coast at night</div>
+        <div class="meta">1 month ago</div>
+      </div>
+    </main>
+  </body>
+</html>

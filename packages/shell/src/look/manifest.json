@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Explore look",
+  "version": "1",
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "match_about_blank": true,
+      "match_origin_as_fallback": true,
+      "all_frames": true,
+      "run_at": "document_start",
+      "world": "MAIN",
+      "js": ["look.js"]
+    }
+  ]
+}

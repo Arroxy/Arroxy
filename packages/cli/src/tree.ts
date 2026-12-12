@@ -1,0 +1,2125 @@
+// The commands built from the core's schema (main.ts): per
+// record type `list`, `show` and `set` where they apply, and one subcommand
+// per action the type offers.  A verb only fills the action's slots and
+// picks which action by code and params.
+
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { Effect, Option, Stream } from "effect";
+import { Argument, Command, Flag, type GlobalFlag } from "effect/cli";
+import { formatBytes } from "@arroxy/client/bytes";
+import { type Fill, fillSlots, type SlotValues } from "@arroxy/client/slots";
+import type { ActionInfo, Field, SchemaView, TypeInfo } from "@arroxy/client/schema";
+import { troubleFixes } from "@arroxy/client/status";
+import type { Coded } from "@arroxy/client/text";
+import { FindPage } from "@arroxy/contract/calls";
+import { placeNames, recordedStates } from "@arroxy/contract/base";
+import { noInstallReasons } from "@arroxy/contract/outcomes";
+import { toolStates } from "@arroxy/contract/records";
+import { forward, read } from "@arroxy/contract/decode";
+import { PlanAnswer } from "@arroxy/contract/plan";
+import { commandLine, shellWord } from "@arroxy/os/commandLine";
+import { type FieldFlags, fieldFlags, flagName, keyOf, overFlags } from "./flags.ts";
+import { decidedLegend, picksText } from "./why.ts";
+import { coreStopped, dataFolder } from "./core.ts";
+import { Core, refused } from "./fixed.ts";
+import { feedbackSend, feedbackText, noAddress } from "./feedback.ts";
+import { importBring, importText, noQuestion } from "./import.ts";
+import { goBackText, noWayBack } from "./go-back.ts";
+import { notesText } from "./notes.ts";
+import { exitOf, reportAdded, settle, timeoutFlag } from "./follow.ts";
+import { confirmed, emit, exact, Exit, exitCodes, Json, secret, stdout } from "./out.ts";
+import {
+  actionHelp,
+  appOnly,
+  callCommand,
+  entryFlagTable,
+  shownInTerminal,
+  named,
+  nounHelp,
+  nounOf,
+  wordsOf,
+  refText,
+  refWords,
+  absentText,
+  reportWrite,
+  sizeText,
+  updateLines,
+} from "./report.ts";
+import { language, say } from "./say.ts";
+import { setPairs, stateOf, usage, usageSay } from "./values.ts";
+import { noticeLines, plainWording, recordName, type TaskWait, Wording } from "./words.ts";
+
+type Obj = { readonly [k: string]: unknown };
+type Needs =
+  | GlobalFlag.Setting.Identifier<"json">
+  | GlobalFlag.Setting.Identifier<"no-input">
+  | Core;
+// A command built at run time: its name and input are the schema's.
+type Built = Command.Command<any, any, any, any, Needs>;
+type Mutable = { [k: string]: unknown };
+
+const kebab = (code: string) => code.replaceAll("_", "-");
+
+// The values a command's flags gave, with `--set`'s over them.
+const withSet = (given: Mutable, input: Obj) =>
+  Effect.map(setPairs(input["set"] as ReadonlyArray<string>), (pairs) => {
+    for (const [k, v] of pairs) given[k] = overFlags(given[k], v);
+    return given;
+  });
+
+// A ref from its short form: one field takes the word, `<site>/<id>` two.
+const refFields = (t: TypeInfo) => {
+  const seen = new Map<string, Field>();
+  for (const v of t.variants) for (const f of v.ref) if (!seen.has(f.key)) seen.set(f.key, f);
+  return [...seen.values()];
+};
+// Whether the type's ref names the language its words come in.
+const takesLanguage = (t: TypeInfo) =>
+  t.variants.some((v) => v.ref.some((f) => f.key === "language"));
+// A type named by the type alone: the queue, or the global defaults beside
+// each library type's.
+const byType = (t: TypeInfo) => t.variants.some((v) => v.ref.every((f) => !f.required));
+const isLink = (word: string) => /^[a-z][a-z0-9+.-]*:\/\//i.test(word);
+
+// An item's key, `<site>/<id>` or a link, which the core resolves as
+// `plan` does, asking no site: what it names, its list first for `list`.
+const itemKeyOf = (word: string, want: "item" | "list") =>
+  Effect.gen(function* () {
+    if (!isLink(word)) {
+      const i = word.indexOf("/");
+      if (i > 0) return { site: word.slice(0, i), id: word.slice(i + 1) } as Obj;
+      return yield* usageSay(want === "list" ? "tree.nameListAs" : "tree.nameItemAs", {
+        form: "<site>/<id>",
+      });
+    }
+    const answer = yield* send({
+      _tag: "plan",
+      of: { _tag: "add", inputs: [{ _tag: "link", url: word }] },
+    });
+    const input = read(PlanAnswer, answer).planned[0]?.input;
+    const sent = read(PlanAnswer, exact(answer)).planned[0]?.input;
+    const item = sent?.item?.key as Obj | undefined;
+    const list = sent?.list?.key as Obj | undefined;
+    // A list is an item too, never the other way round.
+    const key = want === "list" ? list : (item ?? list);
+    if (key !== undefined) return key;
+    const ignored = input?.ignored;
+    const why = ignored === undefined ? undefined : (yield* Wording).code("ignored", ignored);
+    yield* emit(
+      "error",
+      {
+        code: "names_none",
+        want,
+        link: word,
+        input: ((answer["planned"] as ReadonlyArray<Obj> | undefined)?.[0] ?? {})["input"],
+      },
+      () => say("tree.coreNamesNo", { want, word, why: why === undefined ? "none" : String(why) }),
+    );
+    return yield* new Exit({ code: exitCodes.failed });
+  });
+
+const entryFlags = Object.fromEntries(
+  Object.entries(entryFlagTable).map(([k, { name, what }]) => [
+    k,
+    Flag.String(name).pipe(Flag.withDescription(what), Flag.optional),
+  ]),
+) as { readonly [K in keyof typeof entryFlagTable]: Flag.Flag<Option.Option<string>> };
+const entryFlagNames = Object.values(entryFlagTable).map(({ name }) => name);
+// An entry flag given with no list to find the entry in, which would
+// otherwise be dropped, reaching every entry.
+const strayEntryFlags = (t: TypeInfo, input: Obj) =>
+  t.type === "entry" &&
+  Object.keys(entryFlagTable).some((k) => {
+    const v = input[k];
+    return Option.isOption(v) && Option.isSome(v);
+  })
+    ? usageSay("tree.entryFlagsNeedList", { flags: `--${entryFlagNames.join(", --")}` })
+    : Effect.void;
+
+// An entry's ref from its list and its flags, as `refText` writes it.
+const entryRef = (list: string, input: Obj) =>
+  Effect.gen(function* () {
+    const opt = (k: string) => Option.getOrUndefined(input[k] as Option.Option<string>);
+    const given = (["refAt", "refId", "refItem"] as const).filter((k) => opt(k) !== undefined);
+    if (given.length !== 1) return yield* usageSay("tree.entryOneOf");
+    const k = given[0]!;
+    const value = opt(k)!;
+    const request = opt("refRequest");
+    return {
+      _tag: "entry",
+      list: yield* itemKeyOf(list, "list"),
+      at: { [entryFlagTable[k].at]: k === "refItem" ? yield* itemKeyOf(value, "item") : value },
+      ...(request === undefined ? {} : { [entryFlagTable.refRequest.field]: request }),
+    } as Obj;
+  });
+
+const refOf = (t: TypeInfo, word: string | undefined, json: string | undefined, input: Obj) => {
+  if (json !== undefined)
+    return Effect.try({ try: () => JSON.parse(json) as Obj, catch: () => json }).pipe(
+      Effect.catch(() => usageSay("tree.refJson")),
+    );
+  const fields = refFields(t);
+  if (word === undefined)
+    return byType(t)
+      ? // A type whose ref takes a language is asked in the one this terminal shows, as the window
+        // asks in its own; `--json` stays in English, as the CLI's own words do.
+        Effect.map(takesLanguage(t) ? Json : Effect.succeed(true), (asJson) => {
+          return (
+            asJson || !takesLanguage(t) ? { _tag: t.type } : { _tag: t.type, language: language() }
+          ) as Obj;
+        })
+      : ownSubcommands(t).has("list")
+        ? usageSay("tree.nameFromList", { words: wordsOf(nounOf(t.type)), noun: nounOf(t.type) })
+        : usageSay("tree.nameIt", { words: wordsOf(nounOf(t.type)) });
+  if (t.type === "entry") return entryRef(word, input);
+  // A ref made of an item's key (`site` and `id`), such as an item's own:
+  // `<site>/<id>`, or a link the core resolves.
+  if (fields.length === 2 && fields[0]!.key === "site" && fields[1]!.key === "id")
+    return Effect.map(itemKeyOf(word, "item"), (key) => ({ _tag: t.type, ...key }) as Obj);
+  // A ref holding an item's key, such as its thumbnail's.
+  if (fields.length === 1 && fields[0]!.key === "item")
+    return Effect.map(itemKeyOf(word, "item"), (item) => ({ _tag: t.type, item }) as Obj);
+  if (fields.length === 1) return Effect.succeed({ _tag: t.type, [fields[0]!.key]: word } as Obj);
+  const i = word.indexOf("/");
+  if (fields.length === 2 && i > 0)
+    return Effect.succeed({
+      _tag: t.type,
+      [fields[0]!.key]: word.slice(0, i),
+      [fields[1]!.key]: word.slice(i + 1),
+    } as Obj);
+  return usageSay("tree.namedWithRef", { words: wordsOf(nounOf(t.type)) });
+};
+
+const send = (call: Obj) =>
+  Effect.gen(function* () {
+    const core = yield* Core;
+    const { _tag, ...payload } = call;
+    return (yield* core.call(String(_tag), payload)) as Obj;
+  });
+
+// An action with where it sits on its record: `from` as `--from` takes it,
+// absent for the record's own.
+interface Placed {
+  readonly from?: string;
+  readonly action: Obj;
+}
+const own = (o: unknown) => ((o as Obj | undefined)?.["actions"] as ReadonlyArray<Obj>) ?? [];
+const placed = (from: string | undefined, acts: ReadonlyArray<Obj>): ReadonlyArray<Placed> =>
+  acts.map((action) => (from === undefined ? { action } : { from, action }));
+// Every action a record carries, its own and those on its failure, hold,
+// question and notices.
+const placesOf = (record: Obj): ReadonlyArray<Placed> => [
+  ...placed(undefined, own(record)),
+  // Save as new, Update and Back: the record's own, with no `--from`.
+  ...placed(undefined, (record["profileActions"] as ReadonlyArray<Obj> | undefined) ?? []),
+  ...placed("failure", own(stateOf(record).fields["failure"])),
+  ...placed("hold", own((stateOf(record).fields["wait"] as Obj | undefined)?.["hold"])),
+  ...placed("question", own(stateOf(record).fields["question"])),
+  ...((record["notices"] as ReadonlyArray<Obj> | undefined) ?? []).flatMap((n) =>
+    placed(`notice:${String(n["id"] ?? n["code"])}`, own(n)),
+  ),
+];
+// The actions at the place `--from` names.
+const placedAt = (all: ReadonlyArray<Placed>, from: string) =>
+  all.filter((p) => (from === "own" ? p.from === undefined : p.from === from));
+// The actions where `from` says, or every one the record carries.
+const actionsAt = (record: Obj, from: string | undefined): ReadonlyArray<Placed> | undefined => {
+  const all = placesOf(record);
+  if (from === undefined) return all;
+  const there = placedAt(all, from);
+  const known = ["own", "failure", "hold", "question"].includes(from) || from.startsWith("notice:");
+  return there.length > 0 || known ? there : undefined;
+};
+
+// What an action's slots take from the flags: `--folder` and `--file`,
+// resolved against the working directory while the core is local, except a
+// folder the core takes as typed, such as a place; `--name`;
+// and `--omit` and `--include`, which move rows of a change list in or out
+// of the choices the call leaves out (the rows marked `leftOut`, plus
+// `--omit`, less `--include`).  The slot walk is `client`'s (`fillSlots`);
+// this words what it found in the flags' terms.  `missing`: the first slot
+// this CLI has nothing for, such as a kind a newer core added; `bad`: what a
+// flag's value got wrong.
+interface Fills extends Omit<SlotValues, "omit" | "include"> {
+  readonly omit?: ReadonlyArray<string>;
+  readonly include?: ReadonlyArray<string>;
+}
+const fillsFor = (
+  action: Obj,
+  o: Fills,
+):
+  | { readonly fills: ReadonlyArray<Fill> }
+  | { readonly missing: string }
+  | { readonly bad: string } => {
+  const f = fillSlots(
+    exact(action),
+    {
+      ...o,
+      ...(o.omit === undefined ? {} : { omit: o.omit.map(keyOf) }),
+      ...(o.include === undefined ? {} : { include: o.include.map(keyOf) }),
+    },
+    (p) => path.resolve(p),
+  );
+  if (!("bad" in f)) return f;
+  const b = f.bad;
+  return {
+    bad:
+      b.kind === "position"
+        ? `--to takes a position, not ${b.given}`
+        : b.kind === "row"
+          ? `${flagName(b.row)} is not one of the rows: ${b.rows.map(flagName).join(", ")}`
+          : b.need === "name"
+            ? "takes no --name"
+            : b.need === "to"
+              ? "takes no --to"
+              : "takes no --omit or --include",
+  };
+};
+
+// The flags every action command has; its params' and the filters' come
+// after them.
+const actionFixed = (t: TypeInfo) => [
+  "ref",
+  "set",
+  "from",
+  "yes",
+  "to",
+  "folder",
+  "file",
+  "name",
+  "omit",
+  "include",
+  ...(t.type === "entry" ? entryFlagNames : []),
+];
+
+// The flags every `list` command has; the filters' come after them.
+const listFixed = ["set", "sort", "limit", "after", "count-by"];
+
+// What a type's noun has, for printing commands a user can run: its own
+// subcommands, which an action code with one of their names gives way to
+// (sent with `call`), and the filters' flags each action's command takes,
+// past its params'.
+interface NounCommands {
+  readonly own: ReadonlySet<string>;
+  readonly filterFlagsOf: (code: string) => FieldFlags;
+  readonly paramFlagsOf: (code: string) => FieldFlags;
+  /** An action's params' keys, in the catalog's order. */
+  readonly paramKeysOf: (code: string) => ReadonlyArray<string>;
+  /** The subcommand an action's code is, as `verbOf` names it. */
+  readonly verb: (code: string) => string;
+}
+// An action's command's flags: its params', then the filters'.
+const actionFlags = (t: TypeInfo, params: ReadonlyArray<Field>) => {
+  const own = fieldFlags(params, actionFixed(t));
+  return { own, filters: fieldFlags(t.filters ?? [], [...actionFixed(t), ...own.names]) };
+};
+const nounCommands = (t: TypeInfo): NounCommands => ({
+  own: ownSubcommands(t),
+  filterFlagsOf: (code) =>
+    actionFlags(t, t.actions.find((a) => a.code === code)?.params ?? []).filters,
+  paramFlagsOf: (code) => actionFlags(t, t.actions.find((a) => a.code === code)?.params ?? []).own,
+  paramKeysOf: (code) => (t.actions.find((a) => a.code === code)?.params ?? []).map((f) => f.key),
+  verb: (code) => verbOf(t, code),
+});
+// An action's subcommand: its code in kebab case, less a last word that
+// repeats the noun it sits under (`profile duplicate`, not
+// `profile duplicate-profile`), unless that shorter name is taken.
+const verbOf = (t: TypeInfo, code: string) => {
+  const special = specialVerbs[t.type]?.[code];
+  if (special !== undefined) return special;
+  const suffix = `_${t.type}`;
+  if (!code.endsWith(suffix)) return kebab(code);
+  const short = kebab(code.slice(0, -suffix.length));
+  const taken =
+    ownSubcommands(t).has(short) ||
+    Object.values(specialVerbs[t.type] ?? {}).includes(short) ||
+    t.actions.some((a) => a.code !== code && kebab(a.code) === short);
+  return taken ? kebab(code) : short;
+};
+// The actions whose command this CLI builds itself, by noun: a profile's
+// place in the list, which no record offers, is `move` (`moveCommand`).
+const specialVerbs: { readonly [type: string]: { readonly [code: string]: string } } = {
+  profile: { place_profile: "move" },
+};
+const ownSubcommands = (t: TypeInfo): ReadonlySet<string> =>
+  new Set([
+    "show",
+    ...(t.filters !== undefined && t.type !== "queue" ? ["list"] : []),
+    ...(t.filters !== undefined ? ["watch"] : []),
+    ...(t.variants.some((v) => v.spec.length > 0) ? ["set"] : []),
+    ...(t.type === "task" ? ["wait"] : []),
+  ]);
+
+// What follows an action's code to reach the same records again: a
+// record's short ref, or a set's filter as the flags of the action's
+// command that give it.
+const targetWords = (ref: Obj, flags: FieldFlags): ReadonlyArray<string> => {
+  const where = ref["where"] as Obj | undefined;
+  return where === undefined ? refWords(ref) : flags.words(where).flat();
+};
+
+const sourceWords: Obj = { set: "yours", built_in: "built-in", automatic: "Automatic" };
+// A value in the words its flags take: a word, number or switch as itself,
+// a list's items joined, and a tagged value its tag then each field by its
+// flag's name (`custom; factor 2.5`), as an object is without a tag.  What
+// those words would leave unclear prints as JSON: a value nested deeper, an
+// empty one, or a piece holding the separator that joins it.
+const valueText = (v: unknown, nested = false): string => {
+  if (typeof v === "string") return v;
+  if (typeof v !== "object" || v === null) return String(v);
+  const joined = (pieces: ReadonlyArray<string>, by: string) =>
+    pieces.length === 0 || pieces.some((p) => p.includes(by.trim()))
+      ? JSON.stringify(v)
+      : pieces.join(by);
+  if (Array.isArray(v))
+    return v.every((x) => typeof x !== "object" || x === null)
+      ? joined(
+          v.map((x) => valueText(x)),
+          ", ",
+        )
+      : JSON.stringify(v);
+  const { _tag, ...fields } = v as Obj;
+  if (nested || (_tag !== undefined && typeof _tag !== "string")) return JSON.stringify(v);
+  return joined(
+    [
+      ...(_tag === undefined ? [] : [String(_tag)]),
+      ...Object.entries(fields).map(([k, x]) => `${flagName(k)} ${valueText(x, true)}`),
+    ],
+    "; ",
+  );
+};
+// A profile action's change list, a row to a line: the choice, what
+// the profile gives (and whose), this download's value, if the row waits
+// for `--include`, and, on Make this your default, why the download keeps its
+// own value.
+const staysWords: Readonly<Record<string, string>> = {
+  type_defaults: "a library type's defaults set another value",
+};
+const changeLines = (action: Obj) =>
+  ((action["changes"] as ReadonlyArray<Obj> | undefined) ?? []).map((r) => {
+    const before = r["before"] as Obj;
+    const was =
+      before["value"] === undefined
+        ? "nothing set"
+        : `${valueText(before["value"])} (${String(sourceWords[String(before["source"])] ?? before["source"])})`;
+    const left = r["leftOut"] === true ? "  left out: --include to write it" : "";
+    const stays =
+      r["stays"] === undefined
+        ? ""
+        : `  stays as it is for this download: ${staysWords[String(r["stays"])] ?? r["stays"]}`;
+    return `      ${flagName(String(r["choice"]))}: ${was} -> ${valueText(r["after"])}${left}${stays}`;
+  });
+
+// One action the record carries in two places, such as What's new on the
+// record and on its notice, is one choice: the record's own, if it has it.
+const once = (acts: ReadonlyArray<Placed>) => {
+  const seen = new Set<string>();
+  return [...acts]
+    .sort((x, y) => Number(x.from !== undefined) - Number(y.from !== undefined))
+    .filter(({ action: a }) => {
+      const same = JSON.stringify([a["code"], a["params"] ?? {}, a["call"] ?? null]);
+      if (seen.has(same)) return false;
+      seen.add(same);
+      return true;
+    });
+};
+
+const paramsOf = (a: Obj) => (a["params"] as Obj | undefined) ?? {};
+
+// What a command with this code and these params may send among `acts`, as
+// `run` reads it: each action with the code whose params hold every one
+// given, an action carried in two places counted once.
+const picked = (acts: ReadonlyArray<Placed>, code: string, params: Obj) => {
+  const held = once(acts).filter(
+    ({ action: a }) =>
+      a["code"] === code &&
+      Object.entries(params).every(
+        ([k, v]) => JSON.stringify(paramsOf(a)[k]) === JSON.stringify(v),
+      ),
+  );
+  // Where several fit, a command that names none of an action's extra params
+  // means the action that has none: Make this your default for every choice
+  // of a profile, beside its one for each choice (`--choice`).
+  const bare = held.filter(({ action: a }) => Object.keys(paramsOf(a)).every((k) => k in params));
+  return held.length > 1 && bare.length > 0 ? bare : held;
+};
+
+// The params, of `keys`, that tell apart the actions sharing a code: each
+// that splits what the ones before it left alike, so a label that differs
+// only where the profile does adds nothing to the profile.
+const tellingParams = (acts: ReadonlyArray<Obj>, keys: ReadonlyArray<string>) => {
+  const kinds = (told: ReadonlyArray<string>) =>
+    new Set(acts.map((a) => JSON.stringify(told.map((k) => paramsOf(a)[k] ?? null)))).size;
+  return keys.reduce<ReadonlyArray<string>>(
+    (told, k) => (kinds([...told, k]) > kinds(told) ? [...told, k] : told),
+    [],
+  );
+};
+
+// The command that sends one offered action and no other of `all`, every
+// action its record carries: its verb, the records, the params that tell it
+// from the others with its code, then any more of its params that narrow
+// what the line picks, and where it sits, `--from own` too where nothing
+// else tells it from one elsewhere. A param it lacks can't be given, so an
+// action whose params another's hold, in the same place, is sent by its
+// call (`arroxy call`).
+const commandText = (
+  noun: string,
+  ref: Obj,
+  n: NounCommands,
+  p: Placed,
+  all: ReadonlyArray<Placed>,
+) => {
+  const code = String(p.action["code"]);
+  const its = paramsOf(p.action);
+  const peers = once(all).filter((q) => q.action["code"] === code);
+  const declared = n.paramKeysOf(code);
+  const given = (keys: ReadonlyArray<string>) => Object.fromEntries(keys.map((k) => [k, its[k]]));
+  const at = (from: string | undefined) => (from === undefined ? all : placedAt(all, from));
+  const sends = (keys: ReadonlyArray<string>, from = p.from) =>
+    picked(at(from), code, given(keys)).length;
+  const keys = declared
+    .filter((k) => its[k] !== undefined)
+    .reduce<ReadonlyArray<string>>(
+      (told, k) =>
+        told.includes(k) || sends(told) === 1 || sends([...told, k]) === sends(told)
+          ? told
+          : [...told, k],
+      tellingParams(
+        peers.map((q) => q.action),
+        declared,
+      ).filter((k) => its[k] !== undefined),
+    );
+  const from = p.from ?? (sends(keys) === 1 ? undefined : "own");
+  if (sends(keys, from) > 1 && p.action["call"] !== undefined)
+    return callCommand(p.action["call"] as Obj);
+  return commandLine([
+    "arroxy",
+    noun,
+    n.verb(code),
+    ...targetWords(ref, n.filterFlagsOf(code)),
+    ...n.paramFlagsOf(code).words(given(keys)).flat(),
+    ...(from === undefined ? [] : ["--from", from]),
+  ]);
+};
+
+/**
+ * The command that sends `action`, one of the actions `record` offers, as
+ * `show` writes it; its call where `view` has no type for the record.
+ */
+export const offeredCommand = (view: SchemaView, record: Obj, action: Obj): string => {
+  const t = view.types.find((x) => x.type === record["_tag"]);
+  const all = placesOf(record);
+  const p = all.find((q) => q.action === action);
+  return t === undefined || p === undefined
+    ? callCommand(action["call"] as Obj)
+    : commandText(nounOf(t.type), record["ref"] as Obj, nounCommands(t), p, all);
+};
+
+// How many records an offered action reaches, as its label's tail, and for
+// the queue's Resume downloads, which lifts only the queue's own pause, how
+// many of the `paused` downloads stay paused after it (ARCHITECTURE.md,
+// Waits, "The queue's pause has one way back").
+const reachText = (a: Obj, paused: number | undefined) => {
+  const reach = a["reach"] as Obj | undefined;
+  const count = reach?.["count"];
+  if (typeof count !== "number") return "";
+  const stay =
+    a["code"] === "resume_downloads" && paused !== undefined ? Math.max(0, paused - count) : 0;
+  return ` ${say("tree.reach", { count, stay })}`;
+};
+
+// One offered action's line: the command that sends it, then its words and
+// `tail`; or its words and where it is done when only the app does it.
+const actionLine = (
+  noun: string,
+  ref: Obj,
+  n: NounCommands,
+  w: Wording,
+  p: Placed,
+  all: ReadonlyArray<Placed>,
+  tail = "",
+) => {
+  const a = p.action;
+  const label = w.code("action", a as Coded);
+  if (appOnly(a)) return `${label}: in the Arroxy app`;
+  const command =
+    n.own.has(n.verb(String(a["code"]))) && a["call"] !== undefined
+      ? callCommand(a["call"] as Obj)
+      : commandText(noun, ref, n, p, all);
+  return `${command}  ${label}${tail}`;
+};
+
+const offeredText = (
+  noun: string,
+  ref: Obj,
+  acts: ReadonlyArray<Placed>,
+  n: NounCommands,
+  w: Wording,
+  all: ReadonlyArray<Placed> = acts,
+  paused?: number,
+) => {
+  const words = wordsOf(noun);
+  if (acts.length === 0) return `This ${words} offers no actions now`;
+  const offered = once(acts);
+  return [
+    `This ${"where" in ref ? `set of ${words} records` : words} offers:`,
+    // What deletes something comes last.
+    ...offered
+      .toSorted(
+        (x, y) => Number(x.action["deletes"] === true) - Number(y.action["deletes"] === true),
+      )
+      .flatMap((p) => [
+        `  ${actionLine(noun, ref, n, w, p, all, reachText(p.action, paused))}`,
+        ...changeLines(p.action),
+      ]),
+  ].join("\n");
+};
+
+// Sends the one action that matches the code and the params given.
+const run = (
+  noun: string,
+  n: NounCommands,
+  ref: Obj,
+  acts: ReadonlyArray<Placed>,
+  code: string,
+  params: Obj,
+  o: {
+    readonly yes: boolean;
+    readonly at?: { readonly from: string; readonly all: ReadonlyArray<Placed> } | undefined;
+  } & Fills,
+) =>
+  Effect.gen(function* () {
+    const w = yield* Wording;
+    // One action the record carries in two places, such as a tool's Set up
+    // again on the record and on its notice, is one choice: the record's own.
+    const matchingPlaced = picked(acts, code, params);
+    const matching = matchingPlaced.map((p) => p.action);
+    if (matching.length === 0) {
+      const verb = n.verb(code);
+      // `--from` looked at one place: the verb may sit at another, and what
+      // the record offers is told whole, each with its own place.
+      const elsewhere = o.at?.all.filter((p) => p.action["code"] === code) ?? [];
+      const shown = o.at === undefined ? acts : elsewhere.length > 0 ? elsewhere : o.at.all;
+      const why = acts.some((p) => p.action["code"] === code)
+        ? say("tree.takesNoValues", { verb })
+        : elsewhere.length > 0
+          ? say("tree.notOfferedFrom", { verb, from: o.at!.from })
+          : "where" in ref
+            ? say("tree.doesntApplySet", { verb })
+            : say("tree.doesntApply", { verb, what: wordsOf(noun) });
+      yield* emit(
+        "error",
+        {
+          code: "not_offered",
+          offered: shown.map((p) =>
+            p.from === undefined ? p.action : { ...p.action, from: p.from },
+          ),
+        },
+        () => `${why}\n${offeredText(noun, ref, shown, n, w, o.at?.all ?? acts)}`,
+      );
+      return yield* new Exit({ code: exitCodes.failed });
+    }
+    if (matching.length > 1) {
+      const text = () =>
+        [
+          say("tree.severalActions", { verb: n.verb(code) }),
+          ...matchingPlaced.map(
+            (p) =>
+              `  ${commandText(noun, ref, n, p, o.at?.all ?? acts)}  ${w.code("action", p.action as Coded)}`,
+          ),
+        ].join("\n");
+      return yield* usage(text);
+    }
+    const action = matching[0]!;
+    const label = () => w.code("action", action as Coded);
+    const from = matchingPlaced[0]!.from;
+    const shown = shownInTerminal(
+      action,
+      (x) => w.code("action", x as Coded),
+      from === "hold" || from === "failure" ? from : undefined,
+    );
+    if (shown !== undefined) {
+      yield* emit("status", { code: shown.code, params: shown.params }, () => shown.text);
+      return;
+    }
+    if (appOnly(action)) {
+      const why = say("tree.needsApp", { label: label() });
+      yield* emit("error", { code: "needs_app", action }, () => why);
+      return yield* new Exit({ code: exitCodes.failed });
+    }
+    if (action["confirm"] !== undefined && !(yield* confirmed(label(), o.yes)))
+      return yield* usageSay("tree.needsYes", () => ({ label: label() }));
+    // When its size asks (contract `Size`), a list's answer or Download
+    // the rest needs the person's yes (contract `SizeOk`): the size it
+    // showed, or `true` with `--yes`.
+    const size = action["size"] as Obj | undefined;
+    const sizeOk = o.yes
+      ? (true as const)
+      : size?.["ask"] === true &&
+          (yield* confirmed(say("tree.startsAsk", { label: label(), size: sizeText(size) }), false))
+        ? size
+        : undefined;
+    if (size?.["ask"] === true && sizeOk === undefined)
+      return yield* usageSay("tree.startsYes", () => ({ label: label(), size: sizeText(size) }));
+    const f = fillsFor(action, { ...o, ...(sizeOk === undefined ? {} : { sizeOk }) });
+    if ("bad" in f) return yield* usage(() => `${label()}: ${f.bad}`);
+    if ("missing" in f && (f.missing === "folder" || f.missing === "file"))
+      return yield* usageSay("tree.needsFlag", () => ({ label: label(), flag: f.missing }));
+    if ("missing" in f) {
+      const why = say("tree.cantSupply", { label: label(), missing: f.missing });
+      yield* emit("error", { code: "cant_fill", need: f.missing, action }, () => why);
+      return yield* new Exit({ code: exitCodes.failed });
+    }
+    const core = yield* Core;
+    const { method, payload } = forward(exact(action)["call"] as never, f.fills as never);
+    // An offered add, such as a notice's fix, answers as `add` does, not as a
+    // write, and as every verb returns once it is sent: its tasks are
+    // followed with `arroxy task wait`.
+    const answer = yield* core.call(method, payload);
+    yield* method === "add"
+      ? reportAdded(answer, { noWait: true, timeout: undefined })
+      : reportWrite(answer);
+    // Try now on a set says what it let go: the one trial and those that follow.
+    if (code === "try_now" && "where" in ref && !(yield* Json)) yield* triedNow(answer as Obj, w);
+  });
+
+// A page of a set: as the core sent it, and as this CLI reads it, where a
+// record of a shape it doesn't know stays as unknown.
+const findPage = (type: string, where: Obj, extra: Obj = {}) =>
+  Effect.map(send({ _tag: "find", of: { _tag: type, where }, ...extra }), (json) => ({
+    json,
+    page: read(FindPage, json),
+  }));
+
+/** A trouble in words, and its fixes as lines, each the command that sends it (`actionLine`). */
+type TroubleText = { readonly words: string; readonly fixes: ReadonlyArray<string> };
+// Each of `groups`' troubles as the window's trouble row says it, in their
+// order: one of its tasks' status (`Wording.trouble`), else that task's own
+// message, and the fixes on its set (`troubleFixes`) where `view` is
+// given, read with one `find` of the group's ref each; none for a group
+// with no trouble, or none of whose tasks is left, as when they moved on
+// since the count: such a group is no longer the tasks' trouble, and its
+// code is never a line's title (`shownTrouble`).
+const troubleWords = (groups: ReadonlyArray<Obj>, w: Wording, view?: SchemaView) =>
+  Effect.forEach(groups, (g) =>
+    (g["key"] as Obj | undefined)?.["trouble"] === undefined
+      ? Effect.succeed(undefined)
+      : Effect.map(
+          send({ _tag: "find", of: g["of"], page: { limit: 1 } }),
+          (json): TroubleText | undefined => {
+            const one = (json["records"] as ReadonlyArray<Obj> | undefined)?.[0];
+            if (one === undefined) return undefined;
+            const until = typeof g["until"] === "string" ? g["until"] : undefined;
+            const of = g["of"] as Obj;
+            const t = view?.types.find((x) => x.type === of["_tag"]);
+            const all = placed(
+              undefined,
+              (json["actions"] as ReadonlyArray<Obj> | undefined) ?? [],
+            );
+            const fixes =
+              t === undefined
+                ? []
+                : troubleFixes(
+                    one as Parameters<typeof troubleFixes>[0],
+                    all.map((p) => p.action as { readonly code: string }),
+                  ).map((a) =>
+                    actionLine(
+                      nounOf(t.type),
+                      of,
+                      nounCommands(t),
+                      w,
+                      all.find((p) => p.action === a)!,
+                      all,
+                    ),
+                  );
+            return {
+              words: w.trouble(one, until, Number(g["count"])) ?? String(one["message"]),
+              fixes,
+            };
+          },
+        ),
+  );
+
+// What follows "No task matches" for a set its --trouble or --site named:
+// the command that lists the troubles or the sites its type's records have
+// now, each with the value its flag takes, as a typo, a site's other name
+// or a trouble without its colon finds none.
+const unmatched = (noun: string, where: Obj) => [
+  ...(where["trouble"] === undefined
+    ? []
+    : [say("tree.noTroubleMatch", { command: `arroxy ${noun} list --count-by trouble` })]),
+  ...(where["site"] === undefined
+    ? []
+    : [say("tree.noSiteMatch", { command: `arroxy ${noun} list --count-by site` })]),
+];
+
+// Whether the line for group `i` of a count shows: one with no trouble in
+// its key, or one whose trouble `troubleWords` worded; a group none of
+// whose tasks is left has no words, and shows no line.
+const shownTrouble = (g: Obj, text: TroubleText | undefined) =>
+  (g["key"] as Obj | undefined)?.["trouble"] === undefined || text !== undefined;
+
+// A set's tasks counted by trouble, each worded (`troubleWords`): counted
+// again while a group's tasks all moved on before one was read, as the
+// ones a Try now let go do when its trial is held again at once, so the
+// lines say where the tasks are now; at most three times, then without the
+// groups that are gone.
+const troublesNow = (of: unknown, w: Wording) =>
+  Effect.gen(function* () {
+    for (let tries = 1; ; tries++) {
+      const json = yield* send({ _tag: "find", of, groupBy: ["trouble"] });
+      const groups = (json["groups"] as ReadonlyArray<Obj> | undefined) ?? [];
+      const words = yield* troubleWords(groups, w);
+      const kept = groups.flatMap((g, i) =>
+        words[i] === undefined ? [] : [{ g, words: words[i].words }],
+      );
+      if (kept.length === groups.length || tries === 3) return kept;
+    }
+  });
+
+// What the downloads a Try now on a set let go wait on now, by trouble: the
+// one trial and those that follow it if it gets through (`after_trial`),
+// or what holds them again, read from each write's reach as soon as it
+// answers.
+const triedNow = (answer: Obj, w: Wording) =>
+  Effect.gen(function* () {
+    for (const r of (answer["results"] as ReadonlyArray<Obj> | undefined) ?? []) {
+      const tasks = (r["reach"] as Obj | undefined)?.["tasks"] as Obj | undefined;
+      if (tasks === undefined || tasks["count"] === 0) continue;
+      const kept = yield* troublesNow(tasks["of"], w);
+      yield* emit("status", { code: "tried_now", groups: kept.map((k) => k.g) }, () =>
+        kept.map((k) => `${k.words}: ${String(k.g["count"])}`).join("\n"),
+      );
+    }
+  });
+
+const commandsFor = (view: SchemaView, t: TypeInfo) => {
+  const noun = nounOf(t.type);
+  const words = wordsOf(noun);
+  const filters = t.filters ?? [];
+  const settable = t.variants.some((v) => v.spec.length > 0);
+  const hasChoices = t.variants.some((v) => v.spec.some((f) => f.key === "choices"));
+  const n = nounCommands(t);
+  const refArg = Argument.String(noun).pipe(
+    Argument.withDescription(
+      takesLanguage(t)
+        ? `The language to read the ${words} in, a tag such as de or pt-BR (the one this terminal shows by default)`
+        : n.own.has("list")
+          ? `Which ${words}, as arroxy ${noun} list shows it`
+          : `Which ${words}`,
+    ),
+    Argument.optional,
+  );
+  const refFlag = Flag.String("ref").pipe(
+    Flag.withDescription(`Which ${words}, as --json prints its "ref", for scripts`),
+    Flag.optional,
+  );
+  const setFlag = Flag.String("set").pipe(
+    Flag.withDescription("key=<JSON>, for a value no flag types"),
+    Flag.atLeast(0),
+  );
+  const pick = (input: Obj) =>
+    refOf(
+      t,
+      Option.getOrUndefined(input["ref"] as Option.Option<string>),
+      Option.getOrUndefined(input["refJson"] as Option.Option<string>),
+      input,
+    );
+  // An entry is named in its list, by flags beside the list.
+  const refFlags = t.type === "entry" ? entryFlags : {};
+  const refNames = t.type === "entry" ? entryFlagNames : [];
+  const get = (ref: Obj) => send({ _tag: "get", ref });
+
+  // A picture's record carries its bytes, which a file holds, not a terminal.
+  const outFlag =
+    t.type === "thumbnail"
+      ? {
+          out: Flag.String("out").pipe(
+            Flag.withDescription("Save the picture to this file"),
+            Flag.optional,
+          ),
+        }
+      : {};
+  const show = Command.make(
+    "show",
+    { ref: refArg, refJson: refFlag, ...refFlags, ...outFlag },
+    (input) =>
+      Effect.gen(function* () {
+        const record = yield* get(yield* pick(input as Obj));
+        if (record["_tag"] === "thumbnail") {
+          const out = Option.getOrUndefined((input as Obj)["out"] as Option.Option<string>);
+          const bytes = Buffer.from(String(record["bytes"]), "base64");
+          if (out !== undefined) {
+            const failed = yield* Effect.try(() => fs.writeFileSync(out, bytes)).pipe(
+              Effect.as(undefined),
+              Effect.catch((e) => Effect.succeed(String((e as { cause?: unknown }).cause ?? e))),
+            );
+            if (failed !== undefined) {
+              yield* emit(
+                "error",
+                { code: "not_saved", out, error: failed },
+                () => `Can't save the picture to ${out}: ${failed}`,
+              );
+              return yield* new Exit({ code: exitCodes.failed });
+            }
+          }
+          return yield* emit("record", record, () =>
+            out === undefined
+              ? `A ${String(record["type"])} picture of ${bytes.length} bytes: save it with --out <file>`
+              : `Saved the ${String(record["type"])} picture to ${out}`,
+          );
+        }
+        const w = yield* Wording;
+        // A task names the profile it reads by the name the window shows.
+        const reads = record["_tag"] === "task" ? record["readsProfile"] : undefined;
+        const profile =
+          typeof reads === "string" ? yield* get({ _tag: "profile", key: reads }) : undefined;
+        const profileName =
+          profile !== undefined &&
+          profile["_tag"] === "profile" &&
+          typeof profile["message"] === "string"
+            ? recordName(profile, w)
+            : undefined;
+        // The settings of converting video show this computer's encoders,
+        // which the queue's record lists, as the window does.
+        const key = record["_tag"] === "setting" ? (record["ref"] as Obj)["key"] : undefined;
+        const queue =
+          (key === "encoder" || key === "encoders") && !(yield* Json)
+            ? yield* get({ _tag: "queue" })
+            : undefined;
+        const valueLines =
+          queue === undefined ? undefined : encoderLines(String(key), record, queue, view, w);
+        // The queue's troubles, each in one of its tasks' words.
+        const troubles =
+          record["_tag"] === "queue" && !(yield* Json)
+            ? yield* troubleWords(
+                (record["troubles"] as ReadonlyArray<Obj> | undefined) ?? [],
+                w,
+                view,
+              )
+            : undefined;
+        yield* emit("record", record, () =>
+          recordText(noun, n, record, w, listOf(view), profileName, valueLines, troubles),
+        );
+        if (record["_tag"] === "absent") return yield* new Exit({ code: exitCodes.failed });
+      }).pipe(Effect.catchTag("Refused", refused)),
+  ).pipe(Command.withDescription(byType(t) ? "Show it" : "Show one"));
+
+  const commands: Array<Built> = [show];
+
+  if (t.filters !== undefined && t.type !== "queue") {
+    const flags = fieldFlags(filters, listFixed);
+    commands.push(
+      Command.make(
+        "list",
+        {
+          ...flags.flags,
+          set: setFlag,
+          sort: Flag.String("sort").pipe(
+            Flag.withDescription(
+              t.sorts.length === 0 ? "The order" : `The order (${t.sorts.join(", ")})`,
+            ),
+            Flag.optional,
+          ),
+          limit: Flag.Int("limit").pipe(Flag.withDescription("At most this many"), Flag.optional),
+          after: Flag.String("after").pipe(
+            Flag.withDescription("The next page, as the More: line gives it"),
+            Flag.optional,
+          ),
+          countBy: Flag.String("count-by").pipe(
+            Flag.withDescription("Count them by this, such as state, instead of listing them"),
+            Flag.atLeast(0),
+          ),
+        },
+        (input) =>
+          Effect.gen(function* () {
+            const i = input as Obj;
+            const w = yield* Wording;
+            const where = yield* withSet(flags.values(i), i);
+            const sort = Option.getOrUndefined(i["sort"] as Option.Option<string>);
+            const limit = Option.getOrUndefined(i["limit"] as Option.Option<number>);
+            const after = Option.getOrUndefined(i["after"] as Option.Option<string>);
+            const countBy = i["countBy"] as ReadonlyArray<string>;
+            const { json, page } = yield* findPage(t.type, where, {
+              ...(sort === undefined ? {} : { sort }),
+              ...(countBy.length === 0 ? {} : { groupBy: countBy }),
+              ...(limit === undefined && after === undefined
+                ? {}
+                : {
+                    page: {
+                      ...(limit === undefined ? {} : { limit }),
+                      ...(after === undefined ? {} : { after }),
+                    },
+                  }),
+            });
+            const next = page._tag === "unknown" || page._tag === "groups" ? undefined : page.next;
+            // A profile's line names the group it is in, by the name that group shows.
+            const groups =
+              t.type === "profile" && json["_tag"] === "records"
+                ? yield* Effect.map(
+                    send({ _tag: "find", of: { _tag: "profile_group", where: {} } }),
+                    (g) =>
+                      new Map(
+                        ((g["records"] as ReadonlyArray<Obj> | undefined) ?? []).map((r) => [
+                          String((r["ref"] as Obj)["key"]),
+                          recordName(r, w),
+                        ]),
+                      ),
+                  )
+                : undefined;
+            // Counts by trouble say each in one of its tasks' words.
+            const troubles =
+              json["_tag"] === "groups" && countBy.includes("trouble") && !(yield* Json)
+                ? yield* troubleWords(json["groups"] as ReadonlyArray<Obj>, w, view)
+                : undefined;
+            const none =
+              ((json["records"] ?? json["groups"]) as ReadonlyArray<unknown> | undefined)
+                ?.length === 0;
+            yield* emit("page", json, () =>
+              [
+                pageText(noun, json, next, listOf(view), w, groups, troubles),
+                ...(none ? unmatched(noun, where) : []),
+              ].join("\n"),
+            );
+          }).pipe(Effect.catchTag("Refused", (r) => refused(r, { groupBy: "countBy" }))),
+      ).pipe(Command.withDescription("List them; the flags below narrow the list")),
+    );
+  }
+
+  if (t.filters !== undefined) {
+    const flags = fieldFlags(filters, ["ref", "set", ...refNames]);
+    commands.push(
+      Command.make(
+        "watch",
+        { ref: refArg, refJson: refFlag, ...refFlags, ...flags.flags, set: setFlag },
+        (input) =>
+          Effect.gen(function* () {
+            const i = input as Obj;
+            const word = Option.getOrUndefined(i["ref"] as Option.Option<string>);
+            const json = Option.getOrUndefined(i["refJson"] as Option.Option<string>);
+            const w = yield* Wording;
+            const where = yield* withSet(flags.values(i), i);
+            const singleton = byType(t);
+            if (word === undefined && json === undefined) yield* strayEntryFlags(t, i);
+            const of =
+              word === undefined && json === undefined && !singleton
+                ? { _tag: t.type, where }
+                : yield* pick(i);
+            const core = yield* Core;
+            yield* core
+              .watch({ of })
+              .pipe(Stream.runForEach((e) => emit("event", e, () => eventText(noun, e as Obj, w))));
+            // A watch ends only when its core stops.
+            return yield* coreStopped(dataFolder());
+          }).pipe(Effect.catchTag("Refused", refused)),
+      ).pipe(Command.withDescription("Follow them as they change, until Ctrl-C")),
+    );
+  }
+
+  if (settable) {
+    // One flag per spec field of any variant, typed by the variant the ref
+    // names.  A type whose value differs by its key gets a command per key
+    // instead (`keyed` below).
+    const specFields = [
+      ...new Map(t.variants.flatMap((v) => v.spec).map((f) => [f.key, f])).values(),
+    ].map((f) => {
+      const all = t.variants.flatMap((v) => v.spec.filter((x) => x.key === f.key));
+      const typed = all.filter((x) => !x.takes.includes("json"));
+      // One flag stands for the field of every variant, so a description
+      // only one variant gives is wrong for the rest.
+      const description = all.every((x) => x.description === f.description)
+        ? {}
+        : { description: `Its ${flagName(f.key)}; what it takes depends on the key` };
+      return typed.length === 0
+        ? { ...f, ...description }
+        : {
+            ...f,
+            ...description,
+            takes: [...new Set(typed.flatMap((x) => x.takes))],
+            words: [...new Set(typed.flatMap((x) => x.words))],
+          };
+    });
+    const variantOf = (ref: Obj) =>
+      t.variants.find((v) =>
+        v.ref.every((f) => f.words.length === 0 || f.words.includes(String(ref[f.key]))),
+      ) ?? t.variants[0]!;
+    const choiceFields = hasChoices ? view.choices : [];
+    // The flags of a command that writes a patch, past `fixed`: the spec
+    // fields', each typed by the variant `ref` names, then the choices'.
+    const patchFlags = (
+      fixed: ReadonlyArray<string>,
+      ref?: Obj,
+      fields: ReadonlyArray<Field> = ref === undefined
+        ? specFields
+        : specFields.map((f) => variantOf(ref).spec.find((x) => x.key === f.key) ?? f),
+    ) => {
+      const spec = fieldFlags(fields, fixed);
+      const choices = fieldFlags(choiceFields, [...fixed, ...spec.names], { ask: true });
+      return { spec, choices, flags: { ...spec.flags, ...choices.flags } };
+    };
+    type PatchFlags = ReturnType<typeof patchFlags>;
+    // The patch the command's flags and `--set` give.
+    const patchOf = (i: Obj, flags: PatchFlags) =>
+      Effect.gen(function* () {
+        const patch: Mutable = flags.spec.values(i);
+        const choices: Mutable = flags.choices.values(i);
+        // A key no spec field has is a choice where the type takes
+        // choices, else a field of the patch, which the core judges.
+        for (const [k, v] of yield* setPairs(i["set"] as ReadonlyArray<string>)) {
+          if (hasChoices && !specFields.some((f) => f.key === k))
+            choices[k] = overFlags(choices[k], v);
+          else patch[k] = overFlags(patch[k], v);
+        }
+        if (Object.keys(choices).length > 0)
+          patch["choices"] = { ...(patch["choices"] as Obj), ...choices };
+        return patch;
+      });
+    const setTo = (i: Obj, ref: Obj, flags: PatchFlags) =>
+      Effect.gen(function* () {
+        const record = yield* get(ref);
+        if (record["_tag"] === "absent")
+          return yield* emit("record", record, () =>
+            absentText(noun, record, n.own.has("list")),
+          ).pipe(Effect.andThen(Effect.fail(new Exit({ code: exitCodes.failed }))));
+        const patch = yield* patchOf(i, flags);
+        if (Object.keys(patch).length === 0) return yield* usageSay("tree.nothingToSet");
+        const revision = record["revision"];
+        yield* reportWrite(
+          yield* send({
+            _tag: "edit",
+            batch: [{ ref, patch, ...(revision === undefined ? {} : { revision }) }],
+          }),
+        );
+        // A setting the app can't apply here says why after its change, as
+        // `show` does; a script reads it on the record.
+        const why = record["unsupported"];
+        if (typeof why === "string" && !(yield* Json)) {
+          const w = yield* Wording;
+          yield* stdout(`  can't apply here: ${w.value("SettingUnsupported", why)}`);
+        }
+      }).pipe(Effect.catchTag("Refused", refused));
+    // A type whose value differs by its key, as a setting's does, gets one
+    // `set <key>` per key, so each key's help shows the flags its own value
+    // takes, an object's parts included, rather than every key's at once.
+    const keyed =
+      t.variants.length > 1 &&
+      t.variants.every((v) => v.ref.length === 1 && v.ref[0]!.words.length === 1);
+    commands.push(
+      keyed
+        ? (Command.make("set").pipe(
+            Command.withDescription("Change one; null unsets a value"),
+            Command.withSubcommands(
+              t.variants.map((v) => {
+                const key = v.ref[0]!.words[0]!;
+                const ref: Obj = { _tag: t.type, [v.ref[0]!.key]: key };
+                // The served schema puts the key's own message on its value,
+                // which describes the command; its flags say what they type:
+                // the value, or each part of it.
+                const message = v.spec.find((f) => f.description !== undefined)?.description;
+                const flags = patchFlags(
+                  ["set"],
+                  ref,
+                  v.spec.map((f): Field => {
+                    if (f.parts === undefined) return { ...f, description: "The new value" };
+                    const { description, ...parts } = f;
+                    return description === undefined ? f : parts;
+                  }),
+                );
+                // A site's own key is a secret, so it is typed at a prompt or
+                // piped with --stdin, never on the command line, where shell
+                // history and process lists keep it: no flag of its own takes
+                // it, and `--set value=…` is refused.
+                if (key.startsWith("site_key.")) {
+                  const own = patchFlags(["set"], ref, []);
+                  return Command.make(
+                    key,
+                    {
+                      ...own.flags,
+                      set: setFlag,
+                      stdin: Flag.Boolean("stdin").pipe(
+                        Flag.withDescription(say("tree.keyFromStdin")),
+                        Flag.withDefault(false),
+                      ),
+                    },
+                    (input) =>
+                      Effect.gen(function* () {
+                        // By the pair's name alone, before its value is read
+                        // as JSON, so an unquoted key is refused alike.
+                        const pairs = ((input as Obj)["set"] as ReadonlyArray<string>) ?? [];
+                        if (
+                          pairs.some(
+                            (p) => keyOf(p.slice(0, Math.max(0, p.indexOf("=")))) === "value",
+                          )
+                        )
+                          return yield* usageSay("tree.keyOnCommandLine", {
+                            command: `arroxy setting set ${key} --stdin`,
+                          });
+                        const typed = (input as Obj)["stdin"] === true;
+                        const given = yield* secret(say("tree.keyPrompt", { key }), typed);
+                        if (given === "") return yield* usageSay("tree.keyNone");
+                        return yield* setTo(
+                          {
+                            ...(input as Obj),
+                            set: [
+                              ...(((input as Obj)["set"] as ReadonlyArray<string>) ?? []),
+                              `value=${JSON.stringify(given)}`,
+                            ],
+                          },
+                          ref,
+                          own,
+                        );
+                      }),
+                  ).pipe(Command.withDescription(message ?? `Change ${key}`));
+                }
+                return Command.make(key, { ...flags.flags, set: setFlag }, (input) =>
+                  setTo(input as Obj, ref, flags),
+                ).pipe(Command.withDescription(message ?? `Change ${key}`));
+              }),
+            ),
+          ) as Built)
+        : Command.make(
+            "set",
+            {
+              ref: refArg,
+              refJson: refFlag,
+              ...refFlags,
+              ...patchFlags(["ref", "set", ...refNames]).flags,
+              set: setFlag,
+            },
+            (input) =>
+              Effect.flatMap(pick(input as Obj), (ref) =>
+                // Read back typed by the variant the ref names.
+                setTo(input as Obj, ref, patchFlags(["ref", "set", ...refNames], ref)),
+              ),
+          ).pipe(
+            Command.withDescription(
+              `${byType(t) ? "Change it" : "Change one"}; null unsets a value`,
+            ),
+          ),
+    );
+    // A record made from scratch, under the key given or one the core
+    // makes up.  Not an add: the `add` verb already makes one, from inputs
+    // `new` has no flags for.
+    const keyField = t.variants[0]?.ref.find((f) => f.required)?.key;
+    if (t.creates && t.type !== "add")
+      commands.push(
+        Command.make(
+          "new",
+          {
+            key: Argument.String("key").pipe(
+              Argument.withDescription("Its key; without one, Arroxy makes one up"),
+              Argument.optional,
+            ),
+            ...patchFlags(["key", "set"]).flags,
+            set: setFlag,
+          },
+          (input) =>
+            Effect.gen(function* () {
+              const i = input as Obj;
+              const key = Option.getOrUndefined(i["key"] as Option.Option<string>);
+              if (key !== undefined && keyField === undefined)
+                return yield* usageSay("tree.noKey", { words });
+              const ref: Obj =
+                key === undefined || keyField === undefined
+                  ? { _tag: t.type }
+                  : { _tag: t.type, [keyField]: key };
+              const patch = yield* patchOf(i, patchFlags(["key", "set"], ref));
+              yield* reportWrite(
+                yield* send({ _tag: "edit", batch: [{ ref, patch: { ...patch, new: true } }] }),
+              );
+            }).pipe(Effect.catchTag("Refused", refused)),
+        ).pipe(Command.withDescription(`Create a ${words}`)),
+      );
+  }
+
+  // `task wait`: one task, or the tasks a filter names, followed to the end.
+  const waitFlags = fieldFlags(filters, ["ref", "set", "timeout"]);
+  if (t.type === "task")
+    commands.push(
+      Command.make(
+        "wait",
+        {
+          ref: refArg,
+          refJson: refFlag,
+          ...waitFlags.flags,
+          set: setFlag,
+          timeout: timeoutFlag,
+        },
+        (input) =>
+          Effect.gen(function* () {
+            const i = input as Obj;
+            const word = Option.getOrUndefined(i["ref"] as Option.Option<string>);
+            const json = Option.getOrUndefined(i["refJson"] as Option.Option<string>);
+            const where = yield* withSet(waitFlags.values(i), i);
+            const ref =
+              word === undefined && json === undefined ? { _tag: "task", where } : yield* pick(i);
+            const wait = yield* settle(
+              ref,
+              Option.getOrUndefined(i["timeout"] as Option.Option<number>),
+            );
+            const code = exitOf(wait);
+            if (code !== 0) return yield* new Exit({ code });
+          }).pipe(Effect.catchTag("Refused", refused)),
+      ).pipe(Command.withDescription("Wait until the tasks have ended or wait on a person")),
+    );
+  // `answer` is its own command, which fills the question's prompts.  A
+  // saved answer (`save_answer`) is a paste's, held for its Download, and
+  // only a person's window makes a paste; the CLI answers a question in
+  // turn instead, so it offers no command for it.
+  // An action code one of the noun's own subcommands already names is sent
+  // with `call`, as `show` prints it, which the noun's help says.
+  // A profile's place in the list is a write of its own, which no record
+  // offers as an action: `move` writes it, as the app's drag does.
+  if (t.type === "feedback") commands.push(feedbackSend);
+  // The import's answer names groups and profiles, which `bring` takes.
+  if (t.type === "import") commands.push(importBring);
+  const own = ownSubcommands(t);
+  const clashing: Array<string> = [];
+  for (const a of t.actions) {
+    if (a.code === "answer" || a.code === "save_answer") continue;
+    if (t.type === "profile" && a.code === "place_profile") {
+      commands.push(moveCommand(a, refArg, refFlag, pick, get));
+      continue;
+    }
+    if (own.has(n.verb(a.code))) clashing.push(n.verb(a.code));
+    else commands.push(actionCommand(t, n, a, noun, refArg, refFlag, setFlag, pick, refFlags));
+  }
+  const also =
+    clashing.length === 0
+      ? ""
+      : ` (${clashing.join(", ")}: an action, not this command's own; send it with arroxy call, from what show prints)`;
+  return Command.make(noun).pipe(
+    Command.withDescription(`${nounHelp[t.type] ?? t.description ?? noun}${also}`),
+    Command.withSubcommands(commands),
+  ) as Built;
+};
+
+const actionCommand = (
+  t: TypeInfo,
+  n: NounCommands,
+  a: ActionInfo,
+  noun: string,
+  refArg: Argument.Argument<Option.Option<string>>,
+  refFlag: Flag.Flag<Option.Option<string>>,
+  setFlag: Flag.Flag<ReadonlyArray<string>>,
+  pick: (input: Obj) => ReturnType<typeof refOf>,
+  refFlags: typeof entryFlags | {},
+) => {
+  const flags = actionFlags(t, a.params);
+  return Command.make(
+    n.verb(a.code),
+    {
+      ref: refArg,
+      refJson: refFlag,
+      ...refFlags,
+      ...flags.own.flags,
+      ...flags.filters.flags,
+      set: setFlag,
+      from: Flag.String("from").pipe(
+        Flag.withDescription("Where the action sits: notice:<id>, failure, hold or question"),
+        Flag.optional,
+      ),
+      yes: Flag.Boolean("yes").pipe(Flag.withDescription("Confirm it"), Flag.withDefault(false)),
+      folder: Flag.String("folder").pipe(
+        Flag.withDescription(
+          `A folder on the core's machine, for an action that asks for one: a path, or one of its usual folders, in any case, ${placeNames.slice(0, -1).join(", ")} or ${placeNames.at(-1)} (videos is Movies on a Mac), optionally with folders under it like videos/Talks or Videos\\Talks. ./videos is a folder in the one you run this from`,
+        ),
+        Flag.optional,
+      ),
+      file: Flag.String("file").pipe(
+        Flag.withDescription("A file on the core's machine, for an action that asks for one"),
+        Flag.optional,
+      ),
+      to: Flag.String("to").pipe(
+        Flag.withDescription("List more: the position in the list to list to"),
+        Flag.optional,
+      ),
+      name: Flag.String("name").pipe(
+        Flag.withDescription("The new profile's name, when the action makes one"),
+        Flag.optional,
+      ),
+      omit: Flag.String("omit").pipe(
+        Flag.withDescription("A choice of the change list to leave out; repeat for more"),
+        Flag.atLeast(0),
+      ),
+      include: Flag.String("include").pipe(
+        Flag.withDescription("A choice the change list leaves out by default, to write"),
+        Flag.atLeast(0),
+      ),
+    },
+    (input) =>
+      Effect.gen(function* () {
+        const i = input as Obj;
+        const params = flags.own.values(i);
+        const where: Mutable = flags.filters.values(i);
+        for (const [k, v] of yield* setPairs(i["set"] as ReadonlyArray<string>)) {
+          if (a.params.some((p) => p.key === k)) params[k] = overFlags(params[k], v);
+          else where[k] = overFlags(where[k], v);
+        }
+        const o = {
+          yes: i["yes"] as boolean,
+          ...optionalField("to", i),
+          ...optionalField("folder", i),
+          ...optionalField("file", i),
+          ...optionalField("name", i),
+          ...listField("omit", i),
+          ...listField("include", i),
+        };
+        const word = Option.getOrUndefined(i["ref"] as Option.Option<string>);
+        const json = Option.getOrUndefined(i["refJson"] as Option.Option<string>);
+        const from = Option.getOrUndefined(i["from"] as Option.Option<string>);
+        const singleton = byType(t);
+        // A set: the tasks or records a filter names, and its own action.
+        if (word === undefined && json === undefined && !singleton) {
+          yield* strayEntryFlags(t, i);
+          if (Object.keys(where).length === 0)
+            return yield* usageSay("tree.nameOrFilter", { words: wordsOf(noun) });
+          const { json, page } = yield* findPage(t.type, where);
+          // A set page's total and actions; a page of a kind this CLI
+          // doesn't know has neither, and offers nothing it can send.
+          const set = page._tag === "records" || page._tag === "projected" ? page : undefined;
+          if (set?.total === 0)
+            return yield* emit("page", json, () =>
+              [say("tree.noMatch", { words: wordsOf(noun) }), ...unmatched(noun, where)].join("\n"),
+            );
+          return yield* run(
+            noun,
+            n,
+            { _tag: t.type, where },
+            placed(undefined, (set?.actions ?? []) as ReadonlyArray<Obj>),
+            a.code,
+            params,
+            o,
+          );
+        }
+        const ref = yield* pick(i);
+        const record = yield* send({ _tag: "get", ref });
+        if (record["_tag"] === "absent") {
+          yield* emit("record", record, () => absentText(noun, record, n.own.has("list")));
+          return yield* new Exit({ code: exitCodes.failed });
+        }
+        const acts = actionsAt(record, from);
+        if (acts === undefined) return yield* usageSay("tree.fromNothing", { from });
+        yield* run(noun, n, ref, acts, a.code, params, {
+          ...o,
+          at: from === undefined ? undefined : { from, all: placesOf(record) },
+        });
+      }).pipe(Effect.catchTag("Refused", refused)),
+  ).pipe(Command.withDescription(actionHelp[t.type]?.[a.code] ?? helpOf(a.message)));
+};
+
+// An action's catalog message names each param as `{param}`, which the
+// record's own action fills and its command takes as a flag: in help, with
+// no record, the flag's words, after "the" unless a word such as "your"
+// already says whose ("Make the output", "Use your tool at the path").
+const helpOf = (message: string) => {
+  const help = message.replace(
+    /(\S*\s)?\{([\w.]+)\}/g,
+    (_, before: string | undefined, key: string) => {
+      const words = flagName(key).replaceAll(/[-.]/g, " ");
+      const owned = before !== undefined && /^(own|your|its|their|the|a|an)\s$|'s\s$/i.test(before);
+      return `${before ?? ""}${owned ? "" : "the "}${words}`;
+    },
+  );
+  return help.charAt(0).toUpperCase() + help.slice(1);
+};
+
+// `profile move`: the profile's `place` in the one list, beside another
+// profile or at an end, written at the revision it was read at.
+const moveCommand = (
+  a: ActionInfo,
+  refArg: Argument.Argument<Option.Option<string>>,
+  refFlag: Flag.Flag<Option.Option<string>>,
+  pick: (input: Obj) => ReturnType<typeof refOf>,
+  get: (ref: Obj) => ReturnType<typeof send>,
+) =>
+  Command.make(
+    "move",
+    {
+      ref: refArg,
+      refJson: refFlag,
+      first: Flag.Boolean("first").pipe(
+        Flag.withDescription("To the top of the list"),
+        Flag.withDefault(false),
+      ),
+      last: Flag.Boolean("last").pipe(
+        Flag.withDescription("To the bottom of the list"),
+        Flag.withDefault(false),
+      ),
+      before: Flag.String("before").pipe(
+        Flag.withDescription("Just above this profile"),
+        Flag.optional,
+      ),
+      after: Flag.String("after").pipe(
+        Flag.withDescription("Just below this profile"),
+        Flag.optional,
+      ),
+    },
+    (input) =>
+      Effect.gen(function* () {
+        const i = input as Obj;
+        const before = Option.getOrUndefined(i["before"] as Option.Option<string>);
+        const after = Option.getOrUndefined(i["after"] as Option.Option<string>);
+        const places = [
+          ...(i["first"] === true ? ["first" as const] : []),
+          ...(i["last"] === true ? ["last" as const] : []),
+          ...(before === undefined ? [] : [{ before }]),
+          ...(after === undefined ? [] : [{ after }]),
+        ];
+        if (places.length !== 1) return yield* usageSay("tree.sayWhere");
+        const ref = yield* pick(i);
+        const record = yield* get(ref);
+        if (record["_tag"] === "absent") {
+          yield* emit("record", record, () => absentText("profile", record, true));
+          return yield* new Exit({ code: exitCodes.failed });
+        }
+        const revision = record["revision"];
+        yield* reportWrite(
+          yield* send({
+            _tag: "edit",
+            batch: [
+              { ref, patch: { place: places[0] }, ...(revision === undefined ? {} : { revision }) },
+            ],
+          }),
+        );
+      }).pipe(Effect.catchTag("Refused", refused)),
+  ).pipe(Command.withDescription(helpOf(a.message)));
+
+const optionalField = (key: string, i: Obj) => {
+  const v = Option.getOrUndefined(i[key] as Option.Option<string>);
+  return v === undefined ? {} : { [key]: v };
+};
+
+const listField = (key: string, i: Obj) => {
+  const v = i[key] as ReadonlyArray<string>;
+  return v.length === 0 ? {} : { [key]: v };
+};
+
+// The command that lists a set a record counts, such as a queue section's
+// tasks: its type's `list` with the filters' flags.
+const listOf = (view: SchemaView) => (of: Obj) => {
+  const type = view.types.find((x) => x.type === of["_tag"]);
+  return commandLine([
+    "arroxy",
+    nounOf(String(of["_tag"])),
+    "list",
+    ...targetWords(of, fieldFlags(type?.filters ?? [], listFixed)),
+  ]);
+};
+
+// What a setting or a device's preference with no value in its spec is:
+// one the user set whose value the core never sends, as a site's own key;
+// else what the core says leaving it unset means (`unset`, beside what
+// Arroxy ships where both are given, as usage reports not yet answered)
+// or what Arroxy ships; from a core that says neither, that it is unset.
+const unsetValue = (r: Obj, w: Wording) => {
+  if (r["userSet"] === true) return "set (yours, not shown)";
+  const means =
+    typeof r["unset"] === "string" ? w.value("UnsetMeaning", r["unset"], r["unset"]) : undefined;
+  if (r["shipped"] === undefined) return means ?? "not set";
+  return `${valueText(r["shipped"])} (${means ?? "what Arroxy ships"})`;
+};
+
+// A recorded result's or file's state in the contract's words.
+const stateWords = (state: string): string | undefined =>
+  (recordedStates as { readonly [k: string]: string })[state];
+
+const recordText = (
+  noun: string,
+  n: NounCommands,
+  r: Obj,
+  w: Wording,
+  list: (of: Obj) => string,
+  profileName?: string,
+  // What a setting's value line gives way to, as `encoderLines` words it.
+  valueLines?: ReadonlyArray<string>,
+  // The queue's troubles in words, in `troubles`' order (`troubleWords`).
+  troubleLines?: ReadonlyArray<TroubleText | undefined>,
+) => {
+  // A tool as people know it, with the key a command takes when it differs.
+  const tool = (key: string) => {
+    const name = w.name.tool(key);
+    return name === key ? key : `${name} (${key})`;
+  };
+  // An attempt's engine: a tool as above, else by the core's name for it,
+  // as SponsorBlock's or Arroxy's own work.
+  const engine = (key: string) => (w.name.tool(key) !== key ? tool(key) : w.name.engine(key));
+  if (r["_tag"] === "absent")
+    return noun === "feedback"
+      ? noAddress
+      : noun === "import"
+        ? noQuestion
+        : noun === "rollback"
+          ? noWayBack
+          : absentText(noun, r, n.own.has("list"));
+  if (r["_tag"] === "feedback") return feedbackText(r);
+  if (r["_tag"] === "import") return importText(r);
+  if (r["_tag"] === "rollback") return goBackText(r);
+  if (r["_tag"] === "notes") return notesText(r);
+  const acts = placesOf(r);
+  const lines = [`${named(noun, r["ref"] as Obj)}: ${recordName(r, w)}`];
+  const state = stateOf(r);
+  if (state.name !== undefined) lines.push(`  state: ${state.name}`);
+  if (typeof r["want"] === "string") lines.push(`  want: ${r["want"]}`);
+  // What it offers isn't known yet, so its actions below may change.
+  if (r["pending"] === true)
+    lines.push("  still looking for what it offers: the actions below may change");
+  // An entry's numbers, fixed when Arroxy first listed it: the site's own
+  // one is what `--at` takes.
+  const numbers = r["numbers"] as Obj | undefined;
+  if (typeof numbers?.["site"] === "string")
+    lines.push(`  site's number: ${numbers["site"]} (--at ${shellWord(numbers["site"])})`);
+  const date = numbers?.["date"] as Obj | undefined;
+  if (date !== undefined)
+    lines.push(
+      `  date: ${String(date["day"])}${typeof date["count"] === "number" ? `, number ${date["count"]} that day` : ""}`,
+    );
+  if (typeof numbers?.["place"] === "number")
+    lines.push(`  place in the list: ${numbers["place"]}, when Arroxy first listed it`);
+  // A page's media embedded from another site, which follows the page's site.
+  const embedded = (r["summary"] as Obj | undefined)?.["embeddedFrom"] as Obj | undefined;
+  if (typeof embedded?.["host"] === "string" && typeof embedded["page"] === "string")
+    lines.push(`  ${say("tree.embeddedFrom", { host: embedded["host"], page: embedded["page"] })}`);
+  // Why it ended or isn't moving, which its fixes below act on.
+  const failure = state.fields["failure"] as Coded | null | undefined;
+  if (failure) {
+    lines.push(`  failure: ${w.code("failure", failure)}`);
+    const why = w.failureHelp(failure);
+    if (why !== undefined) lines.push(`  why: ${why}`);
+    lines.push(...triedLines(w.tried(failure)));
+  }
+  const wait = state.fields["wait"] as TaskWait | null | undefined;
+  if (wait) {
+    lines.push(
+      `  wait: ${w.wait(wait)}${percentOf((wait["hold"] as Obj | undefined)?.["progress"])}`,
+    );
+    const help = w.waitHelp(wait);
+    if (help !== undefined) lines.push(`  to do: ${help}`);
+    const hold = wait["hold"] as Coded | undefined;
+    if (hold !== undefined) lines.push(...triedLines(w.tried(hold)));
+    // A wait Arroxy only guessed at lets Try now pass it, by trying without a sign-in.
+    const heldHold = wait["hold"] as Obj | undefined;
+    // A shared key's spent allowance ends at once with a key of the person's
+    // own, where the core offers one, which is typed or piped, never written
+    // in the command.
+    const ownKey = ((heldHold?.["actions"] as ReadonlyArray<Obj> | undefined) ?? []).find(
+      (a) => a["code"] === "use_own_key",
+    );
+    if (ownKey !== undefined)
+      lines.push(
+        `  ${say("tree.ownKey", {
+          command: commandLine([
+            "arroxy",
+            "setting",
+            "set",
+            `site_key.${String((ownKey["params"] as Obj)["site"])}`,
+            "--stdin",
+          ]),
+        })}`,
+      );
+    const trying =
+      heldHold?.["code"] === "sign_in" &&
+      (heldHold["passes"] as Obj | undefined)?.["tryNow"] === true
+        ? acts
+        : [];
+    const tryNow = trying.find((p) => p.action["code"] === "try_now");
+    if (tryNow !== undefined)
+      lines.push(
+        `  or try without a sign-in: ${commandText(noun, r["ref"] as Obj, n, tryNow, acts)}`,
+      );
+  }
+  // An ended task's result, whether its files are still there, and what the
+  // download got.
+  const result = r["_tag"] === "task" ? (r["result"] as Obj | undefined) : undefined;
+  if (result !== undefined) {
+    const state = String(result["state"]);
+    const words = stateWords(state);
+    const images = typeof result["images"] === "number" ? `, ${result["images"]} images` : "";
+    // Beside an image count, the images' own bytes, as Done says them.
+    const bytes = typeof result["imagesSize"] === "number" ? result["imagesSize"] : result["size"];
+    const size = typeof bytes === "number" ? `, ${formatBytes("en-US", bytes)}` : "";
+    lines.push(
+      `  result: ${refText(result["ref"] as Obj)}, ${w.value("RecordedState", state, words)}${images}${size}`,
+    );
+  }
+  // A result's files where they are, since its task may be gone, each by
+  // its kind as `plan` names it; one not there says why.
+  if (r["_tag"] === "result")
+    for (const f of (r["files"] as ReadonlyArray<Obj> | undefined) ?? []) {
+      const output = String(f["output"]);
+      const at = String(f["state"]);
+      const gone = at === "present" ? "" : ` (${w.value("RecordedState", at, stateWords(at))})`;
+      lines.push(
+        `  ${say("follow.output", { output, fallback: output.replaceAll("_", " "), path: String(f["path"]) })}${gone}`,
+      );
+    }
+  // Each field and choice by its flag's name, which sets it, and its value
+  // in the words that flag takes.
+  // A choice handed to another layer (Make this your default, Update) stays
+  // stored in the record's own, but the core says it is that layer's now, as
+  // the window shows it; `waits` marks a task still reading its own.
+  const handed = (r["handed"] as ReadonlyArray<Obj> | undefined) ?? [];
+  const layerWords = (to: unknown) =>
+    to === "defaults" ? "your defaults" : `profile ${String(to).replace(/^profile:/, "")}`;
+  for (const [k, v] of Object.entries((r["spec"] as Obj | undefined) ?? {}))
+    if (k === "choices" && typeof v === "object" && v !== null && !Array.isArray(v)) {
+      const of = (c: string) => handed.find((h) => h["choice"] === c);
+      const own = Object.entries(v).filter(([c]) => of(c) === undefined);
+      if (own.length > 0 || handed.length === 0) lines.push("  choices:");
+      for (const [c, x] of own)
+        lines.push(`    ${flagName(c)}: ${w.lengths(c, x) ?? valueText(x)}`);
+      for (const to of new Set(handed.map((h) => h["to"]))) {
+        lines.push(`  from ${layerWords(to)}:`);
+        for (const [c, x] of Object.entries(v)) {
+          const h = of(c);
+          if (h === undefined || h["to"] !== to) continue;
+          const waits =
+            h["waits"] === true ? "  (this download reads its own until Use current versions)" : "";
+          lines.push(`    ${flagName(c)}: ${w.lengths(c, x) ?? valueText(x)}${waits}`);
+        }
+      }
+    } else if (k !== "value" || valueLines === undefined)
+      lines.push(`  ${flagName(k)}: ${valueText(v)}`);
+  // A setting with no value in its spec, and each preference a device's
+  // leaves unset, by what `unsetValue` says of it.
+  if (
+    r["_tag"] === "setting" &&
+    valueLines === undefined &&
+    (r["spec"] as Obj | undefined)?.["value"] === undefined
+  )
+    lines.push(`  value: ${unsetValue(r, w)}`);
+  if (r["_tag"] === "device")
+    for (const [k, v] of Object.entries((r["shipped"] as Obj | undefined) ?? {}))
+      if ((r["spec"] as Obj | undefined)?.[k] === undefined)
+        lines.push(`  ${flagName(k)}: ${unsetValue({ shipped: v }, w)}`);
+  if (valueLines !== undefined) lines.push(...valueLines.map((l) => `  ${l}`));
+  // The profile a task reads (always one), and the rows it gives it that
+  // nothing of the task's own or handed to another layer replaces.
+  const reads = typeof r["readsProfile"] === "string" ? r["readsProfile"] : undefined;
+  if (reads !== undefined) {
+    const named =
+      profileName === undefined || profileName === reads ? reads : `${profileName} (${reads})`;
+    lines.push(`  profile: ${named}`);
+    const resolved = (r["resolved"] as Obj | undefined) ?? {};
+    const fromIt = Object.entries(resolved).filter(
+      ([c, x]) =>
+        (x as Obj | undefined)?.["layer"] === "profile" && handed.every((h) => h["choice"] !== c),
+    );
+    if (fromIt.length > 0) {
+      lines.push(`  ${profileName ?? `its profile ${reads}`} sets:`);
+      // A value the download doesn't use, as a height under audio only,
+      // says why, so it never reads as one in force.
+      for (const [c, x] of fromIt) {
+        const off = (x as Obj)["inactive"] as Coded | undefined;
+        lines.push(
+          `    ${flagName(c)}: ${w.lengths(c, (x as Obj)["value"]) ?? valueText((x as Obj)["value"])}${off === undefined ? "" : `  (${w.code("inactive", off)})`}`,
+        );
+      }
+    }
+  }
+  // The notices that say an update is out, or that it didn't download: each names its version.
+  const updateNotices: ReadonlySet<string> = new Set(["update_available", "update_not_downloaded"]);
+  // The queue's Needs you, every client's one figure: its tasks that
+  // need a person and its own notices below that do; then its tasks by
+  // section of Downloads, in its order, or from an older core by
+  // state, each counted with the command that lists it, and under each,
+  // its held and failed tasks by trouble, counted the same way.
+  if (r["_tag"] === "queue") {
+    const troubles = (r["troubles"] as ReadonlyArray<Obj> | undefined) ?? [];
+    const troublesIn = (section: string, indent: string) =>
+      troubles.flatMap((g, i) => {
+        const key = (g["key"] as Obj | undefined) ?? {};
+        const text = troubleLines?.[i];
+        if (key["section"] !== section || text === undefined) return [];
+        const fix = text.fixes[0];
+        return [
+          `${indent}${text.words}: ${String(g["count"])}  ${list(g["of"] as Obj)}`,
+          ...(fix === undefined ? [] : [`${indent}  ${fix}`]),
+        ];
+      });
+    const figure = r["progress"] as Obj | undefined;
+    if (figure !== undefined) lines.push(`  progress: ${w.figure(figure)}`);
+    const tally = r["needsPerson"] as Obj | undefined;
+    const tasks = Number(tally?.["count"] ?? 0);
+    const all = typeof r["needsYou"] === "number" ? r["needsYou"] : tasks;
+    const notices = all - tasks;
+    const split = notices > 0 ? say("tree.needsSplit", { tasks, notices }) : "";
+    if (tally !== undefined) {
+      lines.push(`  needs you: ${all}${split}  ${list(tally["of"] as Obj)}`);
+      lines.push(...troublesIn("needsYou", "    "));
+    }
+    const groups = (r["sections"] ?? r["tasks"]) as ReadonlyArray<Obj> | undefined;
+    if (groups !== undefined && groups.length > 0) {
+      lines.push("  tasks:");
+      for (const g of groups) {
+        const key = String(Object.values((g["key"] as Obj | undefined) ?? {})[0]);
+        if (key === "needsYou") continue;
+        const words = key.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`);
+        lines.push(`    ${words}: ${String(g["count"])}  ${list(g["of"] as Obj)}`);
+        lines.push(...troublesIn(key, "      "));
+      }
+    }
+  }
+  // The queue's: the update the core offers, and how to take it.  Its
+  // notice, where it still stands, says it is out, and the way to take it
+  // goes under that notice, so the update is never said twice.
+  const update = r["update"] as Obj | undefined;
+  const noticed = ((r["notices"] as ReadonlyArray<Obj> | undefined) ?? []).some((notice) =>
+    updateNotices.has(String(notice["code"])),
+  );
+  if (update !== undefined && !noticed) {
+    const [first, ...rest] = updateLines(update, "update_how", w);
+    lines.push(`  update: ${first}`, ...rest.map((l) => `  ${l}`));
+  }
+  // A setting the app can't apply on this computer, and why.
+  if (typeof r["unsupported"] === "string")
+    lines.push(`  can't apply here: ${w.value("SettingUnsupported", r["unsupported"])}`);
+  // How this computer goes out now, which the route's `system` value follows.
+  const computer = r["computer"] as Obj | undefined;
+  if (computer !== undefined) lines.push(`  this computer: ${computerWords(computer)}`);
+  // Whom `set` reaches on a task's own choices.
+  const reach = r["choicesReach"];
+  if (typeof reach === "string") lines.push(`  set reaches: ${w.value("ChoicesReach", reach)}`);
+  // Notices about a tool go under it.
+  const notices = (r["notices"] as ReadonlyArray<Obj> | undefined) ?? [];
+  const toolOf = (notice: Obj) => (typeof notice["tool"] === "string" ? notice["tool"] : undefined);
+  for (const notice of notices)
+    if (toolOf(notice) === undefined) {
+      lines.push(...noticeLines(w, notice).map((l) => `  ${l}`));
+      if (updateNotices.has(String(notice["code"])) && update !== undefined)
+        lines.push(...updateLines(update, "update_how", w, false).map((l) => `    ${l}`));
+      // What the upgrade from old Arroxy brought over, under its notice.
+      const imported = (notice["params"] as Obj | undefined)?.["imported"];
+      if (typeof imported === "object" && imported !== null)
+        lines.push(
+          ...w.imported(imported as Parameters<Wording["imported"]>[0]).map((l) => `    ${l}`),
+        );
+    }
+  // The queue's: each tool Arroxy runs, with the version that runs, its
+  // state and the newest listed when that isn't it, or the user's own
+  // file, with the version it says it is; then any other a
+  // notice is about, such as one with no build for this computer.
+  const rows = (r["tools"] as ReadonlyArray<Obj> | undefined) ?? [];
+  const toolNames = [
+    ...new Set([
+      ...rows.map((t) => String(t["tool"])),
+      ...notices.flatMap((notice) => toolOf(notice) ?? []),
+    ]),
+  ];
+  for (const name of toolNames) {
+    const t = rows.find((row) => row["tool"] === name);
+    if (t === undefined) lines.push(`  tool ${tool(name)}`);
+    else {
+      const state = String(t["state"]);
+      const own = typeof t["path"] === "string" ? t["path"] : undefined;
+      const stateText =
+        own !== undefined
+          ? state === "ready"
+            ? `your own, ${own}`
+            : `your own file isn't at ${own}`
+          : w.value("ToolState", state, (toolStates as { readonly [k: string]: string })[state]);
+      const version = typeof t["version"] === "string" ? ` ${t["version"]}` : "";
+      const newest = typeof t["newest"] === "string" ? ` (newest ${t["newest"]})` : "";
+      lines.push(
+        `  tool ${tool(name)}${version}: ${stateText}${newest}${percentOf(t["progress"])}`,
+      );
+    }
+    for (const notice of notices.filter((x) => toolOf(x) === name)) {
+      lines.push(...noticeLines(w, notice).map((l) => `    ${l}`));
+      // Why no command installs the user's own while Arroxy's can't run.
+      const why = notice["noInstall"];
+      if (typeof why === "string")
+        lines.push(
+          `    ${w.value("NoInstall", why, (noInstallReasons as { readonly [k: string]: string })[why])}`,
+        );
+    }
+  }
+  // The diagnostics record's: this machine, the core's notices in words,
+  // Host's recent tool setups, each with the error its downloads last met,
+  // and clients' recent crashes.
+  const platform = r["platform"] as Obj | undefined;
+  if (platform !== undefined)
+    lines.push(
+      `  contract: ${String(r["contract"])}`,
+      `  platform: ${String(platform["os"])} ${String(platform["release"])} ${String(platform["arch"])}, ${String(platform["runtime"])}`,
+    );
+  for (const t of (r["told"] as ReadonlyArray<Obj> | undefined) ?? [])
+    lines.push(`  notice: ${plainWording.code("notice", t as Coded)} (since ${String(t["at"])})`);
+  // The upgrade from old Arroxy's report, as codes and counts.
+  const imported = r["imported"] as Obj | undefined;
+  if (imported !== undefined)
+    lines.push(
+      `  import: ${String(imported["settings"])} settings, ${String(imported["profiles"])} profiles, sign-in source ${imported["signInSource"] === true ? "yes" : "no"}, folder ${imported["folder"] === true ? "yes" : "no"}${typeof imported["failed"] === "string" ? `; failed: ${imported["failed"]}` : ""}`,
+      `  import left: ${((imported["left"] as ReadonlyArray<string> | undefined) ?? []).join(", ") || "nothing"}`,
+    );
+  for (const l of (r["setups"] as ReadonlyArray<Obj> | undefined) ?? [])
+    lines.push(
+      `  ${say("tree.setupLine", {
+        at: String(l["at"]),
+        tool: tool(String(l["tool"])),
+        version: String(l["version"]),
+        kind: String(l["kind"]),
+        outcome: String(l["outcome"]),
+        tries: Number(l["tries"]),
+        seconds: String(l["seconds"]),
+        error: typeof l["error"] === "string" ? l["error"] : "none",
+      })}`,
+    );
+  // Clients' recent crashes, each with its stacks as they were kept.
+  for (const c of (r["crashes"] as ReadonlyArray<Obj> | undefined) ?? []) {
+    const part = typeof c["part"] === "string" ? ` ${c["part"]}` : "";
+    lines.push(
+      `  crash: ${String(c["client"])}${part}, times ${String(c["times"])}, last ${String(c["at"])}: ${String(c["message"])}`,
+    );
+    for (const stack of [c["stack"], c["componentStack"]])
+      if (typeof stack === "string")
+        lines.push(
+          ...stack
+            .split("\n")
+            .filter((l) => l.trim() !== "")
+            .map((l) => `    ${l.trim()}`),
+        );
+  }
+  for (const step of (r["steps"] as ReadonlyArray<Obj> | undefined) ?? []) {
+    const a = step["attempt"] as Obj | undefined;
+    if (step["kind"] === "pass") lines.push(`  ${passText(step, w)}`);
+    else if (a !== undefined) lines.push(`  ${String(step["kind"])}: ${attemptText(a, engine)}`);
+  }
+  // A task's picks and why, on `show` only.
+  const picks = r["picks"] as ReadonlyArray<Obj> | undefined;
+  lines.push(...picksText(picks, w), ...decidedLegend(picks));
+  // What the queue's Paused section holds, for what its Resume downloads leaves there.
+  const paused = (
+    (r["_tag"] === "queue" ? r["sections"] : undefined) as ReadonlyArray<Obj> | undefined
+  )?.find((g) => (g["key"] as Obj | undefined)?.["section"] === "paused")?.["count"];
+  if (acts.length > 0)
+    lines.push(
+      offeredText(
+        noun,
+        r["ref"] as Obj,
+        acts,
+        n,
+        w,
+        acts,
+        typeof paused === "number" ? paused : undefined,
+      ),
+    );
+  return lines.join("\n");
+};
+
+// ", 40%" for progress with a known total, else nothing.
+const percentOf = (p: unknown) => {
+  const { done, total } = (p ?? {}) as Obj;
+  return typeof done === "number" && typeof total === "number" && total > 0
+    ? `, ${Math.floor((done * 100) / total)}%`
+    : "";
+};
+// Each scale's words, in the order Settings shows them.
+const scaleWords = {
+  quality: ["higher", "auto", "smaller"],
+  speed: ["faster", "auto", "slower"],
+} as const;
+// The settings of converting video, from the rows of this computer's
+// encoders the queue's record lists (undefined from a core that lists
+// none): under `encoder`, its value and each graphics card's test; under
+// `encoders`, in place of its value, each encoder by its name for people,
+// with its card's test, which way its quality scale runs, Arroxy's number
+// or preset for each word and the user's over it, its row's Test again and
+// Restore as the queue offers them, then the command that writes the table.
+const encoderLines = (
+  key: string,
+  setting: Obj,
+  queue: Obj,
+  view: SchemaView,
+  w: Wording,
+): ReadonlyArray<string> | undefined => {
+  const rows = queue["encoders"] as ReadonlyArray<Obj> | undefined;
+  if (rows === undefined) return undefined;
+  const value = (setting["spec"] as Obj | undefined)?.["value"];
+  const name = (row: Obj) => w.value("EncoderId", String(row["encoder"]));
+  const tested = (row: Obj) =>
+    row["on"] === "gpu"
+      ? `${name(row)}: ${w.value("EncoderTest", String(row["test"]))}`
+      : name(row);
+  if (key === "encoder") {
+    const cards = rows.filter((row) => row["on"] === "gpu");
+    return [
+      `value: ${value === undefined ? unsetValue(setting, w) : valueText(value)}`,
+      ...(cards.length === 0
+        ? ["graphics cards: none Arroxy can convert on was found, so the processor converts"]
+        : ["graphics cards:", ...cards.map((row) => `  ${tested(row)}`)]),
+      `each encoder's numbers: ${commandLine(["arroxy", "setting", "show", "encoders"])}`,
+    ];
+  }
+  const own = Array.isArray(value) ? (value as ReadonlyArray<Obj>) : [];
+  const queueType = view.types.find((t) => t.type === "queue");
+  const acts = placesOf(queue);
+  const command = (p: Placed) =>
+    queueType === undefined
+      ? callCommand(p.action["call"] as Obj)
+      : commandText("queue", queue["ref"] as Obj, nounCommands(queueType), p, acts);
+  const lines: Array<string> = [];
+  for (const row of rows) {
+    const mine = own.find((o) => o["encoder"] === row["encoder"]);
+    const scale = (s: keyof typeof scaleWords, label: string) => {
+      const arroxy = row[s] as Obj | undefined;
+      if (arroxy === undefined) return [];
+      const yours = mine?.[s] as Obj | undefined;
+      const words = scaleWords[s].map((word) =>
+        yours?.[word] === undefined
+          ? `${word} ${String(arroxy[word])}`
+          : `${word} ${String(yours[word])} (yours; Arroxy's ${String(arroxy[word])})`,
+      );
+      return [`  ${label}: ${words.join(", ")}`];
+    };
+    lines.push(
+      tested(row),
+      `  a ${row["higherIsBetter"] === true ? "higher" : "lower"} number is a better picture and a larger file`,
+      ...scale("quality", "conversion quality"),
+      ...scale("speed", "conversion speed"),
+      ...acts
+        .filter((p) => paramsOf(p.action)["encoder"] === row["encoder"])
+        .map((p) => `  ${w.code("action", p.action as Coded)}: ${command(p)}`),
+    );
+  }
+  const first = rows[0];
+  const example =
+    first === undefined
+      ? []
+      : [{ encoder: first["encoder"], quality: { auto: (first["quality"] as Obj)["auto"] } }];
+  lines.push(
+    say("tree.changeNumber", {
+      command: commandLine([
+        "arroxy",
+        "setting",
+        "set",
+        "encoders",
+        "--set",
+        `value=${JSON.stringify(own.length > 0 ? own : example)}`,
+      ]),
+    }),
+    `  ${say(own.length > 0 ? "tree.encodersOwn" : "tree.encodersExample")}`,
+    `  ${say("tree.encodersOrder", { encoders: rows.map((row) => String(row["encoder"])).join(", ") })}`,
+  );
+  return lines;
+};
+// A length of time to go, rounded as a person reads it: 31 s, 4 min, 1 h 5 min.
+const timeLeft = (seconds: number) => {
+  const s = Math.round(seconds);
+  if (s < 60) return `${s} s`;
+  const m = Math.round(s / 60);
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 === 0 ? "" : ` ${m % 60} min`}`;
+};
+// A pass, as the window's details list it: what it does, its state, where
+// a conversion runs and with which encoder, and while it runs how far it
+// is and, at a known rate, the time left.  A pass Media hasn't read yet,
+// or an op this CLI doesn't know, works on the files.
+const passText = (step: Obj, w: Wording) => {
+  const op = typeof step["op"] === "string" ? step["op"] : undefined;
+  const what = op === undefined ? "Work on the files" : w.value("PassOp", op, "Work on the files");
+  const encoder = step["encoder"] as Obj | undefined;
+  const p = (step["progress"] ?? {}) as Obj;
+  const { done, total, rate } = p;
+  const left =
+    step["state"] === "running" &&
+    typeof done === "number" &&
+    typeof total === "number" &&
+    typeof rate === "number" &&
+    rate > 0 &&
+    total > done
+      ? `, about ${timeLeft((total - done) / rate)} left`
+      : "";
+  return [
+    `${what}: ${w.value("StepState", String(step["state"]))}`,
+    ...(encoder === undefined
+      ? []
+      : [`, on ${w.value("EncoderPlace", String(encoder["on"]))} (${String(encoder["name"])})`]),
+    step["state"] === "running" ? percentOf(p) : "",
+    left,
+  ].join("");
+};
+// How the route record's `computer` says this computer goes out.
+const computerWords = (c: Obj) =>
+  c["_tag"] === "proxy"
+    ? say("tree.computerProxy", { address: String(c["url"]) })
+    : c["_tag"] === "script"
+      ? say("tree.computerScript", { command: "arroxy setting set route --value-url <address>" })
+      : say("tree.computerDirect");
+// What Arroxy tried, a line for each turn, the first labelled.
+const triedLines = (turns: ReadonlyArray<string>) =>
+  turns.map((t, i) => (i === 0 ? `  tried: ${t}` : `         ${t}`));
+// A step's attempt, running or last ended: who it went out as, where, and
+// whether it carried its site's proof.
+const attemptText = (a: Obj, engine: (key: string) => string) =>
+  [
+    `attempt ${String(a["n"])} with ${engine(String(a["engine"]))}`,
+    a["identity"] === "signed_in" ? "signed in" : "not signed in",
+    a["route"] === "proxy" ? "through a proxy" : "direct",
+    ...(typeof a["strategy"] === "string" ? [a["strategy"]] : []),
+    ...(a["siteProof"] === "sent" ? ["site proof sent"] : []),
+    ...(a["siteProof"] === "none" ? ["no site proof"] : []),
+  ].join(", ");
+
+// One line per change while following; what has no line of its own, such
+// as the end of the first batch, prints nothing.
+const eventText = (noun: string, e: Obj, w: Wording) => {
+  if (e["_tag"] === "record") {
+    const r = e["record"] as Obj;
+    const name = stateOf(r).name;
+    const state = name === undefined ? "" : ` [${name}]`;
+    return `${named(noun, r["ref"] as Obj)}${state}: ${recordName(r, w)}`;
+  }
+  if (e["_tag"] === "left") return `${named(noun, e["ref"] as Obj)}: gone`;
+  if (e["_tag"] === "reset") return "(starting over)";
+  return "";
+};
+
+// A page's records as the core sent them, whatever their type, and the
+// token of the next page; or its counts, each by its values with their
+// flags' names and the command that lists what it counts.
+// `groupNames`: the name each profile group shows, by its key, which a
+// profile's line gives after its own.
+const pageText = (
+  noun: string,
+  json: Obj,
+  next: string | undefined,
+  list: (of: Obj) => string,
+  w: Wording,
+  groupNames?: ReadonlyMap<string, string>,
+  // Counts by trouble: each group's trouble in words and its fixes, in their order.
+  troubles?: ReadonlyArray<TroubleText | undefined>,
+) => {
+  if (json["_tag"] === "groups") {
+    const groups = json["groups"] as ReadonlyArray<Obj>;
+    if (groups.length === 0) return `No ${wordsOf(noun)} matches`;
+    return groups
+      .flatMap((g, i) => {
+        if (!shownTrouble(g, troubles?.[i])) return [];
+        const key = Object.entries(g["key"] as Obj)
+          .map(([k, v]) =>
+            k === "trouble" ? troubles![i]!.words : `${flagName(k)} ${valueText(v)}`,
+          )
+          .join(", ");
+        return [
+          `${key}: ${String(g["count"])}  (${list(g["of"] as Obj)})`,
+          ...(troubles?.[i]?.fixes ?? []).map((f) => `  ${f}`),
+        ];
+      })
+      .join("\n");
+  }
+  const records = (json["records"] as ReadonlyArray<Obj> | undefined) ?? [];
+  const lines = records.map((r) => {
+    const group =
+      typeof r["group"] === "string" ? (groupNames?.get(r["group"]) ?? r["group"]) : undefined;
+    return `${refText(r["ref"] as Obj)}  ${recordName(r, w)}${group === undefined ? "" : `  (in ${group})`}`;
+  });
+  if (records.length === 0) lines.push(`No ${wordsOf(noun)} matches`);
+  if (next !== undefined) lines.push(`More: --after ${next}`);
+  return lines.join("\n");
+};
+
+// One command per record type the core serves.
+export const fromSchema = (view: SchemaView): ReadonlyArray<Built> =>
+  view.types.map((t) => commandsFor(view, t));

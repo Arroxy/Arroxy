@@ -1,0 +1,2430 @@
+// Media: how a file is built and read, with no network request.
+// The main output's one pass (`pass`), folded
+// from what the fetched files hold, the container the choices call for and
+// what is embedded and cut: merge picture and sound, extract or convert
+// sound, embed subtitles, chapters, tags and a cover, mark or cut
+// SponsorBlock's segments, cut a section.  Its split into chapters
+// (`split`), a step after it that copies each chapter of its file into a
+// file of its own.  And the files of their own
+// (`files`): subtitles as SRT, WebVTT or ASS, the thumbnail as JPEG, the
+// description and an NFO.  It hides FFmpeg (and, once built, `vibe-server`,
+// taggers and `.cbz`), container quirks and the container table's use,
+// folding work into few passes, tags, how subtitles are read and written,
+// and when a pass needs a CPU slot.
+//
+// A pass writes temp files in the work folder and renames its output on
+// success, so a stopped or failed pass leaves nothing; it runs again from
+// its inputs.
+
+import * as os from "node:os";
+import * as path from "node:path";
+import { NodeFileSystem } from "@effect/platform-node";
+import { Cause, Effect, type Fiber, FiberMap, Layer, Option, Scope } from "effect";
+import type {
+  Chapter,
+  Container,
+  Encode,
+  HardwareEncoder,
+  Inspected,
+  Kept,
+  Make,
+  Processor,
+  ProcessorInstance,
+  ProcessorRun,
+  Stream,
+  SubtitleCodec,
+  Tags,
+} from "@arroxy/engine/processor";
+import type {
+  AudioCodec,
+  Catalog,
+  ProcessorError,
+  SpawnError,
+  VideoCodec,
+} from "@arroxy/engine/values";
+import { ffmpeg } from "@arroxy/engine-ffmpeg/ffmpeg";
+import {
+  containerFor,
+  extensionOf,
+  fits,
+  holdsChapters,
+  holdsCover,
+  mp4First,
+  soundCodecFor,
+  type SubtitleKind,
+  subtitleAs,
+  subtitleFit,
+} from "./containers.ts";
+import { isOffline } from "./files.ts";
+import { folderOffline, type Host, type Lease } from "./host.ts";
+import { randomId } from "./ids.ts";
+import {
+  chapterFiles,
+  type Cut,
+  filledChapters,
+  mapSpan,
+  keptLength,
+  keptOf,
+  markSegments,
+  type Segment,
+  shiftChapters,
+  type SiteChapter,
+  keyframeAtOrBefore,
+  nearestAfter,
+  snapKept,
+} from "./media-cuts.ts";
+import {
+  convertSubtitles,
+  decodeText,
+  type Served,
+  servedOf,
+  type SubtitleFormat,
+} from "./media-subtitles.ts";
+import { descriptionText, nfo, type NfoInput, showNfo, type ShowNfoInput } from "./media-text.ts";
+import {
+  type Ended,
+  type Failed,
+  type Hold,
+  type Progress,
+  type StepRef,
+  stepId,
+} from "./model.ts";
+import type { Convert } from "./planner.ts";
+import { type Micros, now, rfc3339 } from "./time.ts";
+import { SpawnScope } from "./spawner.ts";
+
+// A fetched subtitle track's file, to embed or to convert.
+export interface SubtitleFile {
+  readonly path: string;
+  readonly language: string; // BCP 47
+  readonly automatic: boolean; // machine-made
+  readonly title?: string;
+}
+
+// What tags are made from: the item's catalog fields, its description and
+// its own link.
+export interface TagSource {
+  readonly catalog: Catalog;
+  readonly description?: string;
+  readonly link?: string;
+}
+
+// Whether Media makes a main output of kind `made` through a pass: timed
+// media, whose parts it merges, converts, cuts, embeds into and tags.
+// Images, documents and subtitles go out as they were fetched.
+export const passes = (made: string | undefined): made is PassInput["made"] =>
+  made === "video" || made === "audio" || made === "picture";
+
+// What a pass reads: the files a fetch left, each with the parts it holds,
+// or a result's own file for a rework.  `starts`: the fetch took only a
+// stretch of the item into it, and the item's time at its time 0 is this, in
+// ms (before the item's own 0 when negative).
+export interface PassInput {
+  readonly files: ReadonlyArray<{
+    readonly path: string;
+    readonly parts: ReadonlyArray<string>;
+    readonly starts?: number;
+  }>;
+  // The bytes the output takes, as Tasks reckons the room a pass needs:
+  // what a disk the tool filled is asked to have again.
+  readonly room: number;
+  readonly made: "video" | "audio" | "picture";
+  // The order of the parts in the output: the picture, then each sound track.
+  readonly parts: ReadonlyArray<string>;
+  readonly languages: { readonly [part: string]: string }; // BCP 47, per sound part
+  // `auto` or unset may be replaced for embedding; a concrete value stays.
+  readonly container: { readonly video?: string; readonly audio?: string };
+  readonly bitrate: number; // bits/s a sound conversion makes
+  // The sound codec the plan requires, converting what isn't it: AAC for
+  // H.264 with Convert (the planner's `soundCodec`).
+  readonly soundCodec?: "aac";
+  // The picture Convert asks for (the planner's `convert`): re-encoded
+  // when it isn't that codec, or for H.264 isn't one every app plays.
+  readonly convert?: Convert;
+  // Even loudness (the planner's `loudness`): each sound track's
+  // ReplayGain tags, or its sound adjusted to the target where the pass
+  // converts it, tags where it is copied.
+  readonly loudness?: "tags" | "adjust";
+  readonly work: string; // the work folder
+  // What is embedded, each on when present.  Subtitles embed only into a
+  // video or a picture, the input's own tracks in other languages kept;
+  // a cover with no path is the input's own.  Off, the input's own tracks,
+  // cover, chapters and tags are left out.
+  readonly embed?: {
+    readonly subtitles?: ReadonlyArray<SubtitleFile>;
+    readonly chapters?: ReadonlyArray<SiteChapter>; // the site's
+    readonly tags?: TagSource;
+    // The thumbnail, any image format; `square`: cropped square to its middle.
+    readonly cover?: { readonly path?: string; readonly square?: true };
+  };
+  // Marked as chapters whatever `embed.chapters` says, or cut out with the
+  // chapters shifted, as `cut` says, as a section's is cut.
+  readonly sponsorBlock?: {
+    readonly mode: "mark" | "cut";
+    readonly segments: ReadonlyArray<Segment>;
+    readonly cut?: "keyframes" | "exact";
+  };
+  // One stretch kept, with no SponsorBlock; the chapters it covers are
+  // embedded, trimmed and shifted to where its file starts.  A file that
+  // starts part way into the item is cut as a whole one is, the stretch
+  // shifted.
+  readonly section?: {
+    readonly from?: number; // ms
+    readonly to?: number;
+    readonly cut: "keyframes" | "exact";
+  };
+}
+
+// The quality a file holds, in the contract's `Arrived` terms.
+export interface Arrived {
+  readonly width?: number;
+  readonly height?: number;
+  readonly frameRate?: number;
+  readonly hdr?: boolean;
+  readonly videoCodec?: string;
+  readonly audioCodec?: string;
+  readonly bitrate?: number;
+  readonly audioBitrate?: number;
+  readonly channels?: number;
+  readonly languages?: ReadonlyArray<string>;
+  readonly duration?: number;
+}
+
+// What Media tells its user about a pass or a file of its own: the
+// contract's notice codes, and `styles_dropped`, an ASS track embedded or
+// written as plain text.
+export type MediaNotice =
+  | {
+      readonly code: "container_forced";
+      readonly params: { readonly container: string; readonly kind: SubtitleKind };
+    }
+  | {
+      readonly code: "track_dropped";
+      readonly params: {
+        readonly kind: SubtitleKind;
+        readonly container: string;
+        readonly language?: string;
+      };
+    }
+  | {
+      readonly code: "styles_dropped";
+      readonly params: { readonly container: string; readonly language: string };
+    }
+  | {
+      readonly code: "picture_converted";
+      readonly params: { readonly from: VideoCodec; readonly to: Encode["codec"] };
+    }
+  | { readonly code: "picture_made_playable"; readonly params: Record<string, never> }
+  | { readonly code: "encoder_fallback"; readonly params: { readonly encoder: string } }
+  | { readonly code: "made_sdr"; readonly params: Record<string, never> }
+  | { readonly code: "picture_made_8bit"; readonly params: Record<string, never> }
+  | { readonly code: "picture_made_8bit_sdr"; readonly params: Record<string, never> }
+  | { readonly code: "picture_made_8bit_retagged"; readonly params: Record<string, never> }
+  | { readonly code: "loudness_not_tagged"; readonly params: { readonly container: string } }
+  | { readonly code: "not_split"; readonly params: Record<string, never> }
+  | {
+      readonly code: "converted_larger" | "converted_smaller";
+      readonly params: {
+        readonly to: Encode["codec"];
+        readonly before: number;
+        readonly after: number;
+      };
+    };
+
+// What a pass embedded and cut, for Library to record.
+export interface Embedded {
+  readonly subtitles: ReadonlyArray<{ readonly language: string; readonly automatic: boolean }>;
+  readonly chapters: boolean; // the site's, SponsorBlock's marks, or both
+  readonly tags: boolean;
+  readonly cover: boolean;
+  // Asked for even loudness: whether the pass wrote its ReplayGain tags, for
+  // each sound track it measured.  It writes none where it adjusted the
+  // sound, nor with `loudness_not_tagged`.
+  readonly loudness?: boolean;
+}
+// `kept`: for any cut, the stretches of the item the media kept, in ms of
+// the item's own time, after the picture's keyframes moved them for a cut
+// on keyframes; the subtitle files beside it are cut by them.
+export interface CutDone {
+  readonly section?: { readonly from: number; readonly to?: number; readonly exact: boolean };
+  readonly segments?: ReadonlyArray<Segment>; // cut out, as asked
+  readonly marked?: ReadonlyArray<Segment>; // marked as chapters
+  readonly kept?: ReadonlyArray<Kept>;
+}
+
+export interface Passed {
+  readonly path: string; // the main output, in the work folder
+  readonly container: Container;
+  readonly arrived: Arrived;
+  // A set container the picture couldn't go into without re-encoding.
+  readonly replaced?: { readonly asked: string; readonly used: Container };
+  readonly embedded: Embedded;
+  readonly cut: CutDone;
+  readonly notices: ReadonlyArray<MediaNotice>;
+  // A pass that converted the picture: the bytes of the files it read and of
+  // the file it made.
+  readonly converted?: { readonly before: number; readonly after: number };
+  // Nothing was made: `path` is the input as it was, wherever it is.
+  readonly unchanged?: true;
+}
+
+// What a split into chapters reads (the planner's `split`): the whole
+// file the pass made, or the fetched file it left as it was, and what the
+// pass cut and marked, in the item's own time.  Its tags are the whole
+// file's, each file's chapter title and, as `tracks`, its number in an
+// album, over them.
+export interface SplitInput {
+  readonly path: string;
+  readonly container: Container;
+  readonly work: string;
+  readonly room: number; // the bytes the chapter files take
+  readonly chapters: ReadonlyArray<SiteChapter>; // the offer's
+  readonly duration?: number; // the item's, ms
+  readonly kept?: ReadonlyArray<Kept>; // the pass's `cut.kept`
+  readonly marked?: ReadonlyArray<Segment>; // SponsorBlock's segments it marked
+  readonly cut: "keyframes" | "exact";
+  // The tracks the pass embedded from files, written again for each file.
+  readonly subtitles?: ReadonlyArray<SubtitleFile>;
+  readonly tracks?: { readonly album?: string; readonly artist?: string };
+  readonly loudness?: true; // even loudness's tags, each file measured on its own
+}
+// The files a split made in the work folder, in order; none when what the
+// pass kept holds fewer than two chapters, with the notice `not_split`.
+export interface Split {
+  readonly files: ReadonlyArray<{
+    readonly path: string;
+    readonly number: number;
+    readonly title: string;
+    readonly arrived: Arrived;
+  }>;
+  readonly notices: ReadonlyArray<MediaNotice>;
+}
+
+// How a step stops short of done.
+type Stopped = Exclude<PassEnded, { readonly _tag: "done" }>;
+
+// How a pass ends beyond a hold or a failure the user sees: an input the
+// tool found corrupt, which Tasks deletes and fetches again once; or files
+// that hold fewer parts than the offer said, as a direct link with unknown
+// codecs may, with what they do hold.
+export type PassEnded =
+  | Ended<Passed>
+  | { readonly _tag: "corrupt"; readonly path: string }
+  | {
+      readonly _tag: "lacks";
+      readonly has: ReadonlyArray<string>; // the parts the files hold
+      readonly path: string; // the one input, delivered as it is
+      readonly arrived: Arrived;
+    };
+
+// A file of its own to make in the work folder.  Subtitles are cut as the
+// media was: `kept` is its pass's `cut.kept`.
+export type FilesInput =
+  | {
+      readonly output: "subtitles";
+      readonly tracks: ReadonlyArray<SubtitleFile>;
+      readonly format: SubtitleFormat;
+      readonly kept?: ReadonlyArray<Kept>;
+      readonly work: string;
+    }
+  | { readonly output: "thumbnail"; readonly path: string; readonly work: string }
+  | { readonly output: "description"; readonly text: string; readonly work: string }
+  | { readonly output: "metadata"; readonly nfo: NfoInput; readonly work: string }
+  // A list's own NFO, a show's `tvshow.nfo`.
+  | { readonly output: "list_nfo"; readonly nfo: ShowNfoInput; readonly work: string };
+export type FilesOutput = FilesInput["output"];
+
+// The files made, each subtitle file with its track.  A bitmap track,
+// which no text format carries, is kept as served.
+export interface Made {
+  readonly files: ReadonlyArray<{
+    readonly path: string;
+    readonly language?: string;
+    readonly automatic?: boolean;
+  }>;
+  readonly notices: ReadonlyArray<MediaNotice>;
+}
+
+export const arrivedOf = (i: Inspected): Arrived => {
+  const pic = i.streams.find((s) => s.kind === "picture");
+  const sounds = i.streams.filter((s) => s.kind === "sound");
+  const first = sounds[0];
+  const langs = sounds.flatMap((s) => (s.language === undefined ? [] : [s.language]));
+  return {
+    ...(pic?.width === undefined ? {} : { width: pic.width }),
+    ...(pic?.height === undefined ? {} : { height: pic.height }),
+    ...(pic?.frameRate === undefined ? {} : { frameRate: pic.frameRate }),
+    ...(pic?.hdr === undefined ? {} : { hdr: pic.hdr }),
+    ...(pic?.codec === undefined ? {} : { videoCodec: pic.codec }),
+    ...(first?.codec === undefined ? {} : { audioCodec: first.codec }),
+    ...(i.bitrate === undefined ? {} : { bitrate: i.bitrate }),
+    ...(first?.bitrate === undefined ? {} : { audioBitrate: first.bitrate }),
+    ...(first?.channels === undefined ? {} : { channels: first.channels }),
+    ...(langs.length === 0 ? {} : { languages: langs }),
+    ...(i.duration === undefined ? {} : { duration: i.duration }),
+  };
+};
+
+// The tags a catalog gives, in the processor's terms: the uploader stands
+// in for an artist, the year for a date.
+export const tagsOf = (t: TagSource): Tags => {
+  const c = t.catalog;
+  const date = c.date ?? (c.year === undefined ? undefined : String(c.year));
+  const artist = c.artist ?? c.uploader;
+  return Object.fromEntries(
+    Object.entries({
+      title: c.title,
+      artist,
+      albumArtist: c.album === undefined ? undefined : artist,
+      album: c.album,
+      track: c.track,
+      show: c.show,
+      season: c.season,
+      episode: c.episode,
+      date,
+      genre: c.category,
+      description: t.description?.trim(),
+      link: t.link,
+    }).filter(([, v]) => v !== undefined && v !== ""),
+  ) as Tags;
+};
+
+// The format a subtitle track is written in to be embedded in `container`,
+// which `fit` says it can hold; a bitmap track goes in as served.
+const embedFormat = (
+  container: Container,
+  kind: SubtitleKind,
+  fit: "keep" | "plain",
+): SubtitleFormat | "as_served" =>
+  kind === "bitmap"
+    ? "as_served"
+    : container === "webm"
+      ? "vtt"
+      : kind === "styled" && fit === "keep"
+        ? "ass"
+        : "srt";
+
+const subtitleKind = (served: Served): SubtitleKind =>
+  served === "bitmap" ? "bitmap" : served === "ass" ? "styled" : "text";
+const streamKind = (s: Stream): SubtitleKind =>
+  s.codec === "bitmap" ? "bitmap" : s.codec === "ass" ? "styled" : "text";
+
+// What a pass reads besides the inspected media: each subtitle file's
+// served format, and whether the cover is a JPEG already.
+export interface Facts {
+  readonly served?: ReadonlyArray<Served>; // per `embed.subtitles`, in order
+  readonly coverIsJpeg?: boolean;
+  // The picture's keyframes near a copied cut's ends, as `snap` asked.
+  readonly keyframes?: ReadonlyArray<number>;
+}
+
+// One subtitle file the pass writes, cut, in the format its container
+// takes, before it runs; a bitmap track goes in as served.
+export interface SubtitleWrite {
+  readonly from: SubtitleFile;
+  readonly served: Served;
+  readonly format: SubtitleFormat | "as_served";
+  readonly to: string;
+}
+
+export interface Decided {
+  readonly _tag: "make";
+  readonly make: Omit<Make, "output">;
+  readonly convert: boolean;
+  readonly replaced?: Passed["replaced"];
+  readonly writes: ReadonlyArray<SubtitleWrite>;
+  // The cover to make a JPEG of first, at `make.cover`: an image file, or
+  // an input's cover stream.  Absent when `make.cover` is the thumbnail.
+  readonly cover?: { readonly from: string; readonly stream?: number; readonly square?: true };
+  readonly embedded: Embedded;
+  readonly cut: CutDone;
+  readonly notices: ReadonlyArray<MediaNotice>;
+  // The sound streams whose loudness the pass measures before it makes the
+  // file, for even loudness, in the order the output's sound tracks come
+  // out, and whether the make adjusts them.  Each is measured over the
+  // stretches of its file the cut keeps, when it cuts.
+  readonly measure?: {
+    readonly tracks: ReadonlyArray<{
+      readonly path: string;
+      readonly stream: number;
+      readonly keep?: ReadonlyArray<Kept>;
+    }>;
+    readonly adjust?: true;
+  };
+  // The keyframes to read before deciding again: a cut of a copied
+  // picture lands on them.
+  readonly snap?: {
+    readonly path: string;
+    readonly index: number;
+    readonly near: ReadonlyArray<number>;
+  };
+}
+
+// Every encoder Convert may run, by FFmpeg's name, with Arroxy's numbers
+// for each Conversion quality word (the encoder's own quality scale) and
+// speed word (its preset), its codec, where it runs, and its name for
+// people.  The processor's (x264, x265 and SVT-AV1 CRF) come first;
+// VideoToolbox's scale runs the other way, a higher number a better
+// picture, and it has no preset.  Settings' `encoders` replaces any number
+// on this computer.
+export interface EncoderSpec {
+  readonly codec: Encode["codec"];
+  readonly on: "cpu" | "gpu";
+  readonly name: string;
+  readonly quality: Readonly<Record<Convert["quality"], number>>;
+  readonly speed?: Readonly<Record<Convert["speed"], string>>;
+  readonly higherIsBetter?: true;
+}
+const presets = { faster: "fast", auto: "medium", slower: "slow" } as const;
+const gpu = (codec: Encode["codec"], name: string, more: Partial<EncoderSpec>): EncoderSpec => ({
+  codec,
+  on: "gpu",
+  name,
+  quality: { higher: 20, auto: 24, smaller: 29 },
+  ...more,
+});
+const nvenc = { speed: { faster: "p2", auto: "p4", slower: "p6" } } as const;
+const qsv = {
+  quality: { higher: 20, auto: 24, smaller: 28 },
+  speed: { faster: "veryfast", auto: "medium", slower: "veryslow" },
+} as const;
+const amf = {
+  quality: { higher: 18, auto: 22, smaller: 26 },
+  speed: { faster: "speed", auto: "balanced", slower: "quality" },
+} as const;
+const videotoolbox = {
+  quality: { higher: 70, auto: 62, smaller: 50 },
+  higherIsBetter: true as const,
+};
+export const encoderSpecs: Readonly<Record<string, EncoderSpec>> = {
+  libx264: {
+    codec: "h264",
+    on: "cpu",
+    name: "x264",
+    quality: { higher: 18, auto: 22, smaller: 26 },
+    speed: presets,
+  },
+  libx265: {
+    codec: "hevc",
+    on: "cpu",
+    name: "x265",
+    quality: { higher: 20, auto: 24, smaller: 28 },
+    speed: presets,
+  },
+  libsvtav1: {
+    codec: "av1",
+    on: "cpu",
+    name: "SVT-AV1",
+    quality: { higher: 28, auto: 32, smaller: 38 },
+    speed: { faster: "10", auto: "8", slower: "5" },
+  },
+  h264_videotoolbox: gpu("h264", "Apple VideoToolbox", videotoolbox),
+  hevc_videotoolbox: gpu("hevc", "Apple VideoToolbox", videotoolbox),
+  h264_nvenc: gpu("h264", "NVIDIA NVENC", nvenc),
+  hevc_nvenc: gpu("hevc", "NVIDIA NVENC", nvenc),
+  av1_nvenc: gpu("av1", "NVIDIA NVENC", nvenc),
+  h264_qsv: gpu("h264", "Intel Quick Sync", qsv),
+  hevc_qsv: gpu("hevc", "Intel Quick Sync", qsv),
+  av1_qsv: gpu("av1", "Intel Quick Sync", qsv),
+  h264_amf: gpu("h264", "AMD AMF", amf),
+  hevc_amf: gpu("hevc", "AMD AMF", amf),
+  av1_amf: gpu("av1", "AMD AMF", amf),
+};
+// The processor's encoder for each codec.
+export const softwareEncoder: Readonly<Record<Encode["codec"], string>> = {
+  h264: "libx264",
+  hevc: "libx265",
+  av1: "libsvtav1",
+};
+
+// A user's numbers for some encoders (Settings' `encoders`), over Arroxy's.
+export type EncoderNumbers = ReadonlyArray<{
+  readonly encoder: string;
+  readonly quality?: Partial<Readonly<Record<Convert["quality"], number>>>;
+  readonly speed?: Partial<Readonly<Record<Convert["speed"], string>>>;
+}>;
+// An encode on `encoder`, in its numbers for Convert's words: the user's
+// where they set one, else Arroxy's.
+export const onEncoder = (
+  e: Encode,
+  encoder: string,
+  c: Convert,
+  numbers: EncoderNumbers = [],
+): Encode => {
+  const spec = encoderSpecs[encoder]!;
+  const own = numbers.find((n) => n.encoder === encoder);
+  const speed = own?.speed?.[c.speed] ?? spec.speed?.[c.speed];
+  const { speed: _speed, encoder: _encoder, ...rest } = e;
+  return {
+    ...rest,
+    ...(spec.on === "gpu" ? { encoder } : {}),
+    quality: own?.quality?.[c.quality] ?? spec.quality[c.quality],
+    ...(speed === undefined ? {} : { speed }),
+  };
+};
+
+// The frame rates editors and players expect; a picture's average within
+// 3 % of one takes the nearest.
+const standardRates = [24000 / 1001, 24, 25, 30000 / 1001, 30, 48, 50, 60000 / 1001, 60];
+const steadyRate = (avg: number): number => {
+  const off = (r: number) => Math.abs(avg - r) / r;
+  const near = standardRates.reduce((a, b) => (off(b) < off(a) ? b : a));
+  return off(near) <= 0.03 ? near : Math.round(avg);
+};
+
+// The encode Convert makes of `s`, the picture taken, and why; none when
+// it already is what Convert asks.  H.264 is a file every app plays: 8-bit
+// 4:2:0, SDR, at a constant frame rate; H.265 and AV1 keep a picture's HDR
+// and depth at 10 bits.  A fact the file doesn't say never converts.
+export const encodeOf = (
+  c: Convert,
+  s: Stream,
+): { readonly encode: Encode; readonly notices: ReadonlyArray<MediaNotice> } | undefined => {
+  const spec = encoderSpecs[softwareEncoder[c.to]]!;
+  const base = { codec: c.to, quality: spec.quality[c.quality], speed: spec.speed![c.speed] };
+  const from = (s.codec ?? "other") as VideoCodec;
+  if (c.to !== "h264") {
+    if (s.codec === c.to) return undefined;
+    const deep = s.hdr === true || (s.bitDepth ?? 8) > 8;
+    return {
+      encode: { ...base, depth: deep ? 10 : 8 },
+      notices: [{ code: "picture_converted", params: { from, to: c.to } }],
+    };
+  }
+  const unplayable =
+    s.hdr === true ||
+    (s.bitDepth !== undefined && s.bitDepth !== 8) ||
+    (s.chroma !== undefined && s.chroma !== "420") ||
+    s.variableFrameRate === true;
+  if (s.codec === "h264" && !unplayable) return undefined;
+  const sdr = s.hdr === true;
+  return {
+    encode: {
+      ...base,
+      depth: 8,
+      ...(sdr ? { sdr: true as const } : {}),
+      ...(s.frameRate === undefined ? {} : { frameRate: steadyRate(s.frameRate) }),
+    },
+    notices: [
+      s.codec === "h264"
+        ? { code: "picture_made_playable", params: {} }
+        : { code: "picture_converted", params: { from, to: "h264" } },
+      ...(sdr ? [{ code: "made_sdr", params: {} } as const] : []),
+    ],
+  };
+};
+
+// The longest a picture may start after its file, in ms, to count as the
+// file's own shift: one LC-AAC frame, 1024 samples at 44.1 kHz and 23 ms.
+const AAC_FRAME_MS = 24;
+
+// Where a whole file's time 0 lies in the item's time, in ms, when the file's
+// picture starts a little after the file does: a muxer's shift of the file's
+// whole timeline (FFmpeg 8.1's Matroska moves everything later by the
+// sound's priming, one AAC frame) shows as that and nothing else says it, so
+// the picture's first frame within a frame, or within an AAC frame, of the
+// file's start is the item's 0.  The file starts that much before the item.
+const shiftOf = (i: Inspected | undefined): number | undefined => {
+  const after = i?.pictureStart;
+  const rate = i?.streams.find((t) => t.kind === "picture")?.frameRate;
+  return after !== undefined && after < Math.max(AAC_FRAME_MS, rate === undefined ? 0 : 1000 / rate)
+    ? -after
+    : undefined;
+};
+
+// What the pass makes from the inspected inputs: the streams it takes from
+// each, the container, whether sound is copied or converted, and what it
+// embeds and cuts.  `none` when one input already is the output: one file
+// holding exactly the streams taken, in the container the choices call
+// for, with nothing to embed or cut.  Pure.
+export const decide = (
+  input: PassInput,
+  inspected: ReadonlyArray<Inspected>,
+  facts: Facts = {},
+):
+  | {
+      readonly _tag: "none";
+      readonly container: Container;
+      readonly replaced?: Passed["replaced"];
+      readonly embedded: Embedded;
+      readonly cut: CutDone;
+      readonly notices: ReadonlyArray<MediaNotice>;
+    }
+  | Decided
+  | { readonly _tag: "lacks"; readonly has: ReadonlyArray<string> } => {
+  const takes: Array<{ file: number; stream: Stream; part: string }> = [];
+  const used = new Map<number, Set<number>>();
+  const primary = (l: string) => l.toLowerCase().split("-")[0];
+  let lacking = false;
+  for (const part of input.parts) {
+    const file = input.files.findIndex((f) => f.parts.includes(part));
+    const streams = inspected[file]?.streams ?? [];
+    const kind = part === "picture" ? "picture" : "sound";
+    const free = streams.filter((s) => s.kind === kind && !used.get(file)?.has(s.index));
+    const lang = input.languages[part];
+    const stream =
+      free.find(
+        (s) =>
+          lang !== undefined && s.language !== undefined && primary(s.language) === primary(lang),
+      ) ?? free[0];
+    if (stream === undefined) {
+      lacking = true;
+      continue;
+    }
+    used.set(file, new Set([...(used.get(file) ?? []), stream.index]));
+    takes.push({ file, stream, part });
+  }
+  if (lacking) return { _tag: "lacks", has: takes.map((t) => t.part) };
+
+  const embed = input.embed ?? {};
+  const visual = input.made !== "audio";
+  const supplied = visual ? (embed.subtitles ?? []) : [];
+  const served = supplied.map((f, i) => facts.served?.[i] ?? servedOf(f.path));
+  // The inputs' own subtitle tracks, kept while subtitles are embedded and
+  // no file of their language replaces them.
+  const suppliedLanguages = new Set(supplied.map((f) => f.language.toLowerCase()));
+  const own =
+    visual && embed.subtitles !== undefined
+      ? input.files.flatMap((_, file) =>
+          (inspected[file]?.streams ?? [])
+            .filter(
+              (s) =>
+                s.kind === "subtitle" &&
+                !suppliedLanguages.has((s.language ?? "und").toLowerCase()),
+            )
+            .map((stream) => ({ file, stream })),
+        )
+      : [];
+
+  const picStream = takes.find((t) => t.part === "picture")?.stream;
+  const conversion =
+    picStream === undefined || input.convert === undefined
+      ? undefined
+      : encodeOf(input.convert, picStream);
+  const encode = conversion?.encode;
+  const pic = encode?.codec ?? picStream?.codec;
+  const sounds = takes.filter((t) => t.part !== "picture");
+  const firstSound = sounds[0]?.stream.codec as AudioCodec | undefined;
+  const c = containerFor(
+    input.made,
+    input.convert?.to === "h264" ? mp4First(input.container) : input.container,
+    pic as Parameters<typeof containerFor>[2],
+    firstSound,
+    [...served.map(subtitleKind), ...own.map((o) => streamKind(o.stream))],
+  );
+  const container = c.container;
+  const notices: Array<MediaNotice> = [...(conversion?.notices ?? [])];
+  if (c.forced !== undefined) notices.push({ code: "container_forced", params: c.forced });
+  // A required codec the container holds is what every track becomes.
+  const required =
+    input.soundCodec !== undefined && fits(container, undefined, input.soundCodec) === "copy"
+      ? input.soundCodec
+      : undefined;
+  const convert = sounds.some((t) => {
+    const fit = fits(container, undefined, t.stream.codec as AudioCodec | undefined);
+    return (
+      fit === "convert_sound" ||
+      fit === "no" ||
+      (required !== undefined && t.stream.codec !== required)
+    );
+  });
+  const replaced = c.replaced === undefined ? {} : { replaced: c.replaced };
+
+  // ---- the cut: a section's one stretch, or SponsorBlock's segments out,
+  // in the item's time, which a ranged file's length doesn't tell
+
+  // A ranged file's `starts` is its first keyframe's place in the item,
+  // counted from the file's own start, as the keyframes are, so it has a
+  // muxer's shift in it already.
+  const startOf = (file: number) => input.files[file]?.starts ?? shiftOf(inspected[file]);
+  const lengthOf = (files: ReadonlyArray<Inspected>) => {
+    const longest = Math.max(0, ...files.map((i) => (i.duration ?? 0) * 1000));
+    return longest > 0 ? longest : undefined;
+  };
+  const durationMs = lengthOf(
+    inspected.filter((_, file) => input.files[file]?.starts === undefined),
+  );
+  const section = input.section;
+  const sb = section === undefined ? input.sponsorBlock : undefined;
+  const cutBy: Cut =
+    section !== undefined
+      ? {
+          section: {
+            ...(section.from === undefined ? {} : { from: section.from }),
+            ...(section.to === undefined ? {} : { to: section.to }),
+          },
+        }
+      : sb?.mode === "cut"
+        ? { segments: sb.segments }
+        : {};
+  const asked = keptOf(cutBy, durationMs);
+  const picture = takes.find((t) => t.part === "picture");
+  // A copied picture is cut on its keyframes (ARCHITECTURE.md, Engines, "An
+  // engine is a downloader"): SponsorBlock's stretches move inward onto
+  // them, and a section's start onto the keyframe the copy begins on, at or
+  // before it, and its end onto the one nearest it past its start, so no
+  // copy runs on past the end or stops mid-way, and the stretch kept is the
+  // one the file holds.
+  // Keyframes are read in the picture file's own time, which for a file
+  // that starts part way into the item is shifted by where it starts.
+  const sectionEnd = asked?.[0]?.to;
+  const onKeyframes =
+    picture !== undefined &&
+    asked !== undefined &&
+    ((sb?.mode === "cut" && sb.cut !== "exact") || section?.cut === "keyframes");
+  const offset = (picture === undefined ? undefined : startOf(picture.file)) ?? 0;
+  const end =
+    section !== undefined &&
+    onKeyframes &&
+    facts.keyframes !== undefined &&
+    sectionEnd !== undefined
+      ? nearestAfter(facts.keyframes, sectionEnd - offset, asked![0]!.from - offset)
+      : undefined;
+  const start =
+    section !== undefined && onKeyframes && facts.keyframes !== undefined
+      ? keyframeAtOrBefore(facts.keyframes, asked![0]!.from - offset)
+      : undefined;
+  const snapped =
+    !onKeyframes || facts.keyframes === undefined
+      ? asked
+      : section === undefined
+        ? snapKept(
+            asked!,
+            facts.keyframes.map((k) => k + offset),
+            durationMs,
+          )
+        : [
+            {
+              from: start === undefined ? asked![0]!.from : start + offset,
+              ...(end === undefined
+                ? sectionEnd === undefined
+                  ? {}
+                  : { to: sectionEnd }
+                : { to: end + offset }),
+            },
+          ];
+  const kept = snapped === undefined || snapped.length === 0 ? undefined : snapped;
+  // Each file's stretches in its own time: one that starts part way into the
+  // item is cut as a whole one is, the stretches shifted by where it starts
+  // (the keyframe it starts on is at or before the section's start, as a
+  // whole file's copy would be).
+  const keepOf = (file: number): ReadonlyArray<Kept> | undefined => {
+    const starts = startOf(file);
+    if (kept === undefined || starts === undefined) return kept;
+    return kept.map((k) => ({
+      from: Math.max(0, k.from - starts),
+      ...(k.to === undefined ? {} : { to: k.to - starts }),
+    }));
+  };
+  const cutsMedia = takes.some((t) => keepOf(t.file) !== undefined);
+  const snap =
+    onKeyframes && facts.keyframes === undefined
+      ? {
+          path: input.files[picture.file]!.path,
+          index: picture.stream.index,
+          near:
+            section === undefined
+              ? asked.flatMap((k) => [
+                  k.from - offset,
+                  ...(k.to === undefined ? [] : [k.to - offset]),
+                ])
+              : [
+                  asked[0]!.from - offset,
+                  ...(sectionEnd === undefined ? [] : [sectionEnd - offset]),
+                ],
+        }
+      : undefined;
+  const exact =
+    (section?.cut === "exact" || (sb?.mode === "cut" && sb.cut === "exact")) && cutsMedia;
+  const first = kept?.[0];
+  const cut: CutDone =
+    section !== undefined
+      ? first === undefined
+        ? {}
+        : {
+            section: {
+              from: first.from,
+              ...(first.to === undefined ? {} : { to: first.to }),
+              exact: section.cut === "exact",
+            },
+            kept: [first],
+          }
+      : sb === undefined || (kept === undefined && sb.mode === "cut")
+        ? {}
+        : sb.mode === "cut"
+          ? { segments: sb.segments, ...(kept === undefined ? {} : { kept }) }
+          : sb.segments.length === 0
+            ? {}
+            : { marked: sb.segments };
+
+  // ---- chapters: the site's, marked, or shifted and trimmed to the stretch
+  // kept, a section's included, from where its file really starts
+  let chapters: ReadonlyArray<Chapter> = [];
+  if (holdsChapters(container)) {
+    const site = embed.chapters === undefined ? [] : filledChapters(embed.chapters, durationMs);
+    chapters =
+      sb?.mode === "mark" ? markSegments(site, sb.segments, durationMs) : shiftChapters(site, kept);
+  }
+
+  // ---- subtitles: each file written in the format its container takes
+  const writes: Array<SubtitleWrite> = [];
+  const subInputs: Array<Make["inputs"][number]> = [];
+  const embeddedSubs: Array<{ language: string; automatic: boolean }> = [];
+  supplied.forEach((f, i) => {
+    const kind = subtitleKind(served[i]!);
+    const fit = subtitleFit(container, kind);
+    // A bitmap track can't be cut apart from its media, so a cut drops it.
+    if (fit === "no" || (kind === "bitmap" && kept !== undefined)) {
+      notices.push({
+        code: "track_dropped",
+        params: { kind, container, language: f.language },
+      });
+      return;
+    }
+    if (fit === "plain")
+      notices.push({ code: "styles_dropped", params: { container, language: f.language } });
+    const format = embedFormat(container, kind, fit);
+    const to =
+      format === "as_served" ? f.path : path.join(input.work, `embed.${i}.${f.language}.${format}`);
+    writes.push({ from: f, served: served[i]!, format, to });
+    const codec = format === "as_served" ? undefined : subtitleAs(container, format);
+    subInputs.push({
+      path: to,
+      streams: [
+        {
+          index: 0,
+          kind: "subtitle",
+          ...(codec === undefined ? {} : { codec }),
+          language: f.language,
+          ...(f.automatic
+            ? { title: "Auto-generated" }
+            : f.title === undefined
+              ? {}
+              : { title: f.title }),
+        },
+      ],
+    });
+    embeddedSubs.push({ language: f.language, automatic: f.automatic });
+  });
+  const ownTaken = own.filter((o) => {
+    const kind = streamKind(o.stream);
+    const fit = subtitleFit(container, kind);
+    if (fit === "no") {
+      notices.push({
+        code: "track_dropped",
+        params: {
+          kind,
+          container,
+          ...(o.stream.language === undefined ? {} : { language: o.stream.language }),
+        },
+      });
+      return false;
+    }
+    if (fit === "plain")
+      notices.push({
+        code: "styles_dropped",
+        params: { container, language: o.stream.language ?? "und" },
+      });
+    embeddedSubs.push({ language: o.stream.language ?? "und", automatic: false });
+    return true;
+  });
+
+  // ---- the cover: the thumbnail, or the input's own; none where the
+  // container holds none
+  const ownCover = input.files
+    .flatMap((f, file) =>
+      (inspected[file]?.streams ?? [])
+        .filter((s) => s.kind === "cover")
+        .map((s) => ({ from: f.path, stream: s.index })),
+    )
+    .at(0);
+  const coverFrom: { readonly from: string; readonly stream?: number } | undefined =
+    embed.cover === undefined || !holdsCover(container)
+      ? undefined
+      : embed.cover.path !== undefined
+        ? { from: embed.cover.path }
+        : ownCover;
+  const square = embed.cover?.square === true;
+  const coverPath =
+    coverFrom === undefined
+      ? undefined
+      : coverFrom.stream === undefined && facts.coverIsJpeg === true && !square
+        ? coverFrom.from
+        : path.join(input.work, "cover.jpg");
+
+  const tags = embed.tags === undefined ? undefined : tagsOf(embed.tags);
+  const embedded: Embedded = {
+    subtitles: embeddedSubs,
+    chapters: chapters.length > 0,
+    tags: tags !== undefined,
+    cover: coverPath !== undefined,
+  };
+
+  const only = input.files.length === 1 ? input.files[0] : undefined;
+  // A track whose language the offer knows but its file doesn't say, as a
+  // DASH stream's (the manifest says it), gets a pass that tags it.
+  const untagged = sounds.some((t) => {
+    const known = input.languages[t.part];
+    return known !== undefined && known !== "und" && (t.stream.language ?? "und") === "und";
+  });
+  const nothingToEmbed =
+    input.loudness === undefined &&
+    tags === undefined &&
+    chapters.length === 0 &&
+    coverPath === undefined &&
+    subInputs.length === 0 &&
+    !cutsMedia &&
+    // Embedding off leaves out the input's own tracks and cover.
+    (inspected[0]?.streams ?? []).every(
+      (s) =>
+        s.kind === "picture" ||
+        s.kind === "sound" ||
+        s.kind === "other" ||
+        (s.kind === "subtitle" &&
+          ownTaken.some(
+            (o) =>
+              o.stream.index === s.index &&
+              subtitleAs(container, o.stream.codec as SubtitleCodec | undefined) === undefined,
+          )),
+    );
+  if (
+    only !== undefined &&
+    !convert &&
+    encode === undefined &&
+    !untagged &&
+    nothingToEmbed &&
+    path.extname(only.path).slice(1).toLowerCase() === extensionOf(container) &&
+    (inspected[0]?.streams.filter((s) => s.kind === "picture" || s.kind === "sound").length ??
+      0) === takes.length
+  )
+    return { _tag: "none", container, ...replaced, embedded, cut, notices };
+
+  const inputs = input.files
+    .map((f, i) => ({
+      path: f.path,
+      ...(takes.some((t) => t.file === i) && keepOf(i) !== undefined ? { keep: keepOf(i)! } : {}),
+      streams: [
+        ...takes
+          .filter((t) => t.file === i)
+          .map((t) => {
+            const lang = t.part === "picture" ? undefined : input.languages[t.part];
+            return {
+              index: t.stream.index,
+              kind: t.stream.kind,
+              ...(lang === undefined || lang === "und" ? {} : { language: lang }),
+            };
+          }),
+        ...ownTaken
+          .filter((o) => o.file === i)
+          .map((o) => {
+            const codec = subtitleAs(container, o.stream.codec as SubtitleCodec | undefined);
+            return {
+              index: o.stream.index,
+              kind: "subtitle" as const,
+              ...(codec === undefined ? {} : { codec }),
+            };
+          }),
+      ],
+    }))
+    .filter((x) => x.streams.length > 0);
+  const length =
+    (kept === undefined ? durationMs : keptLength(kept, durationMs)) ?? lengthOf(inspected);
+  return {
+    _tag: "make",
+    make: {
+      inputs: [...inputs, ...subInputs],
+      container,
+      sound: convert
+        ? {
+            codec: (required ?? soundCodecFor(container)) as Exclude<AudioCodec, "other">,
+            bitrate: input.bitrate,
+          }
+        : "copy",
+      ...(exact ? { exact: true } : {}),
+      ...(encode === undefined ? {} : { picture: encode }),
+      // Embedding tags off leaves none, not the input's own.
+      tags: tags ?? "none",
+      ...(chapters.length === 0 ? {} : { chapters }),
+      ...(coverPath === undefined ? {} : { cover: coverPath }),
+      ...(length === undefined ? {} : { duration: length / 1000 }),
+    },
+    convert,
+    ...replaced,
+    writes,
+    ...(coverFrom === undefined || coverPath === coverFrom.from
+      ? {}
+      : { cover: square ? { ...coverFrom, square: true as const } : coverFrom }),
+    embedded,
+    cut,
+    notices,
+    ...(input.loudness === undefined || sounds.length === 0
+      ? {}
+      : {
+          measure: {
+            // The order the make lists them in: by file, then as taken.
+            tracks: input.files.flatMap((f, file) =>
+              sounds
+                .filter((t) => t.file === file)
+                .map((t) => ({
+                  path: f.path,
+                  stream: t.stream.index,
+                  ...(keepOf(file) === undefined ? {} : { keep: keepOf(file)! }),
+                })),
+            ),
+            ...(input.loudness === "adjust" && convert ? { adjust: true as const } : {}),
+          },
+        }),
+    ...(snap === undefined ? {} : { snap }),
+  };
+};
+
+// Whether a file's first bytes are a JPEG's.
+const jpegHead = (b: Uint8Array | undefined): boolean =>
+  b !== undefined && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+
+// Why a pass's work stopped short, inside Media.
+type PassError =
+  | ProcessorError
+  | SpawnError
+  | { readonly _tag: "corrupt"; readonly path: string }
+  | {
+      readonly _tag: "lacks";
+      readonly has: ReadonlyArray<string>;
+      readonly path: string;
+      readonly arrived: Arrived;
+    }
+  | { readonly _tag: "slot"; readonly hold: Hold }
+  // The picture's conversion failed, `at` seconds in, as far as known.
+  | { readonly _tag: "converting"; readonly at?: number }
+  // A file Media writes itself couldn't be made, such as a subtitle file
+  // that can't be read.
+  | { readonly _tag: "unmade"; readonly output: string }
+  // A call of Host's file service failed: on a drive that doesn't answer,
+  // the folder's offline hold.
+  | { readonly _tag: "file"; readonly error: unknown };
+
+export interface MediaDeps {
+  readonly onProgress: (step: StepRef) => Effect.Effect<void>;
+  // Wakes the steps held on a key, as a processor's backoff ending.
+  readonly onKey: (key: string) => Effect.Effect<void>;
+  // The core's stamp time (Tasks' `stamp`), which Try now's `tryAt` is read on.
+  readonly stamp: Effect.Effect<Micros, unknown>;
+  // Convert's settings on this computer: whether the graphics card may
+  // convert, and the user's numbers per encoder; absent, Automatic and
+  // Arroxy's numbers.
+  readonly settings?: Effect.Effect<{
+    readonly encoder: "auto" | "cpu";
+    readonly numbers: EncoderNumbers;
+  }>;
+  // Where the graphics cards' trial results are kept on this computer, so
+  // each encoder is tested once; absent, they last while the daemon runs.
+  readonly trials?: string;
+  // The encoders' rows on the queue's record changed.
+  readonly onChange?: Effect.Effect<void>;
+}
+
+// What a trial's result holds for: FFmpeg's version, and the computer and
+// its OS release, which bring its graphics drivers.
+const trialKey = (version: string | undefined) =>
+  `${version ?? "?"}|${process.platform}-${process.arch}|${os.release()}`;
+// One of Convert's encoders on this computer, as the queue's record lists it.
+export interface EncoderRow {
+  readonly encoder: string;
+  readonly spec: EncoderSpec;
+  readonly test: "passed" | "failed" | "untested";
+}
+// The order a codec's graphics cards are tried in, the first that passed
+// converting.
+const familyOrder = ["videotoolbox", "nvenc", "qsv", "amf"];
+const familyRank = (encoder: string) => familyOrder.findIndex((f) => encoder.endsWith(`_${f}`));
+
+// The waits of a processor's backoff, one longer for each failure in a row.
+const BACKOFFS = [5, 30, 120, 600].map((s) => s * 1_000_000);
+
+// How a run of the processor passed its backoff: the backoff's
+// `version` then, and its own number when it is Try now's trial.
+interface Gated {
+  readonly version: number;
+  readonly trial?: number;
+}
+
+// The notice for each way a picture came out 8-bit.
+const eightBitNotice = {
+  hdr: "picture_made_8bit_sdr",
+  retagged: "picture_made_8bit_retagged",
+  sdr: "picture_made_8bit",
+} as const;
+
+// `processor` is FFmpeg's unless a test passes its own.
+export const makeMedia = Effect.fn(function* (
+  host: Host,
+  deps: MediaDeps,
+  processor: Processor = ffmpeg,
+) {
+  const { onProgress } = deps;
+  // Each step's fiber, by key, and the fibers that have begun reporting
+  // their step's end.  A step runs while its fiber is in `fibers` and not
+  // `reported`: from its start until just before its owner's `onEnd`, its
+  // folder's check included.  A fiber leaves `fibers` only once `onEnd`
+  // returns, so its owner would otherwise see the step running there.
+  const fibers = yield* FiberMap.make<string>();
+  const reported = new WeakSet<Fiber.Fiber<unknown, unknown>>();
+  const progress = new Map<string, Progress>();
+  // A call of Host's file service in a step's work: its failure ends the
+  // step as its folder's (`failedEnd`).
+  const disk = <A>(call: Effect.Effect<A, unknown>): Effect.Effect<A, PassError> =>
+    Effect.mapError(call, (error) => ({ _tag: "file", error }) as const);
+  const files = host.files;
+  const rename = (from: string, to: string) => disk(files.rename(from, to));
+  // A file's first bytes, none when it can't be read; fails only `Offline`.
+  const headOf = (file: string) =>
+    files.read(file, 3).pipe(
+      Effect.catchIf(
+        (e) => !isOffline(e),
+        () => Effect.succeed(undefined),
+      ),
+    );
+  const ops = new Map<
+    string,
+    "merge" | "extract" | "convert" | "convert_picture" | "embed" | "cut" | "split" | "inspect"
+  >();
+  // The container a pass makes its file in, by its key, as it decided it
+  // (Matroska for a styled subtitle an Automatic choice would put in MP4),
+  // kept while the daemon runs, as `ops` is.
+  const containers = new Map<string, Container>();
+  // The encoder converting a pass's picture, by its key: the one that ran
+  // last, kept while the daemon runs, as a step's attempt is.
+  const encoders = new Map<string, { readonly on: "cpu" | "gpu"; readonly name: string }>();
+  // A graphics card's encoder a pass's conversion fell back from, until
+  // that pass delivers its notice.
+  const fellBack = new Map<string, string>();
+  // The graphics cards' encoders FFmpeg has, once listed, and each one's
+  // trial result for the key it was tested under (`trialKey`).
+  let found:
+    | { readonly version: string | undefined; readonly cards: ReadonlyArray<HardwareEncoder> }
+    | undefined;
+  let results: { key: string; passed: Record<string, boolean> } | undefined;
+  const resultsFor = (key: string) =>
+    Effect.gen(function* () {
+      if (results?.key === key) return results;
+      const text =
+        deps.trials === undefined
+          ? undefined
+          : yield* files.read(deps.trials).pipe(Effect.orElseSucceed(() => undefined));
+      let kept: { key?: unknown; passed?: unknown } = {};
+      try {
+        kept = text === undefined ? {} : (JSON.parse(text.toString("utf8")) as typeof kept);
+      } catch {
+        kept = {};
+      }
+      results = {
+        key,
+        passed:
+          kept.key === key && typeof kept.passed === "object" && kept.passed !== null
+            ? Object.fromEntries(
+                Object.entries(kept.passed).filter(([, v]) => typeof v === "boolean"),
+              )
+            : {},
+      };
+      return results;
+    });
+  const keep = (r: { key: string; passed: Record<string, boolean> }) =>
+    Effect.gen(function* () {
+      if (deps.trials !== undefined) {
+        const json = JSON.stringify(r);
+        // A name of its own, so two writes at once never cross.
+        const part = `${deps.trials}.${randomId("trials")}.part`;
+        yield* files
+          .write(part, json)
+          .pipe(Effect.andThen(files.rename(part, deps.trials)), Effect.ignore);
+      }
+      if (deps.onChange !== undefined) yield* deps.onChange;
+    });
+  const listed = (inst: ProcessorInstance, run: ProcessorRun) =>
+    Effect.gen(function* () {
+      // Kept for the FFmpeg that listed them, so another version, or the
+      // user's own file, lists again; a listing that failed is `undefined`,
+      // read again next time.
+      const version = run.tools.ffmpeg?.version;
+      if (found !== undefined && found.version === version) return found.cards;
+      const listing = yield* inst.encoders({ run }).pipe(Effect.option);
+      if (Option.isNone(listing)) return undefined;
+      const cards = listing.value.filter((e) => encoderSpecs[e.encoder] !== undefined);
+      found = { version, cards };
+      return cards;
+    });
+  // Whether `e` works here: its kept result, else a trial, kept.
+  const works = (inst: ProcessorInstance, run: ProcessorRun, e: HardwareEncoder) =>
+    Effect.gen(function* () {
+      const r = yield* resultsFor(trialKey(run.tools.ffmpeg?.version));
+      const kept = r.passed[e.encoder];
+      if (kept !== undefined) return kept;
+      // A driver that hangs fails the trial rather than holding it.
+      const ok = yield* inst.trial({ encoder: e, run }).pipe(
+        Effect.timeout("30 seconds"),
+        Effect.as(true),
+        Effect.orElseSucceed(() => false),
+      );
+      r.passed[e.encoder] = ok;
+      yield* keep(r);
+      return ok;
+    });
+  // A card that failed one picture is tested again before the next
+  // conversion, rather than kept as passed: one picture's failure may be
+  // that picture's, such as a size the card can't make.
+  const retest = (run: ProcessorRun, encoder: string) =>
+    Effect.gen(function* () {
+      const r = yield* resultsFor(trialKey(run.tools.ffmpeg?.version));
+      delete r.passed[encoder];
+      yield* keep(r);
+    });
+  const settingsNow = deps.settings ?? Effect.succeed({ encoder: "auto" as const, numbers: [] });
+  // The encoder a conversion to `codec` runs on: the first graphics card's
+  // that passed its trial, under Automatic, else the processor's.  A card
+  // not known to have failed is tried in the GPU slot `gpu` leases, which
+  // the conversion then holds (`lease`), so no trial runs beside the
+  // card's work; with no card left, that slot goes back.
+  const chooseEncoder = <E>(
+    inst: ProcessorInstance,
+    run: ProcessorRun,
+    codec: Encode["codec"],
+    gpu: Effect.Effect<Lease, E, Scope.Scope>,
+  ): Effect.Effect<
+    { readonly encoder: string; readonly numbers: EncoderNumbers; readonly lease?: Lease },
+    E,
+    Scope.Scope
+  > =>
+    Effect.gen(function* () {
+      const set = yield* settingsNow;
+      const processor = { encoder: softwareEncoder[codec], numbers: set.numbers };
+      if (set.encoder === "cpu") return processor;
+      const r = yield* resultsFor(trialKey(run.tools.ffmpeg?.version));
+      const cards = ((yield* listed(inst, run)) ?? [])
+        .filter((e) => e.codec === codec && r.passed[e.encoder] !== false)
+        .toSorted((a, b) => familyRank(a.encoder) - familyRank(b.encoder));
+      if (cards.length === 0) return processor;
+      const lease = yield* gpu;
+      for (const e of cards)
+        if (yield* works(inst, run, e)) return { encoder: e.encoder, numbers: set.numbers, lease };
+      yield* lease.release;
+      return processor;
+    });
+  // Runs `work` on a processor of its own, in a GPU slot, outside any
+  // step; `undefined` while FFmpeg isn't ready or no GPU slot is free.
+  const onCards = <A>(
+    work: (inst: ProcessorInstance, run: ProcessorRun) => Effect.Effect<A, unknown, Scope.Scope>,
+  ) =>
+    onProcessor((inst, run) =>
+      Effect.gen(function* () {
+        const l = yield* host.lease("gpu", yield* now);
+        if ("code" in l) return undefined;
+        yield* Scope.addFinalizer(yield* Effect.scope, l.release);
+        return yield* work(inst, run);
+      }),
+    );
+  // Runs `work` on a processor of its own, outside any step, once FFmpeg
+  // is set up: it never starts FFmpeg's setup, which Host's setup ahead
+  // owns, so a paused queue downloads nothing for it.
+  const onProcessor = <A>(
+    work: (inst: ProcessorInstance, run: ProcessorRun) => Effect.Effect<A, unknown, Scope.Scope>,
+  ) =>
+    Effect.gen(function* () {
+      const ffmpeg = yield* host.readyTool("ffmpeg", yield* now);
+      if (ffmpeg === undefined) return undefined;
+      const run: ProcessorRun = { tools: { ffmpeg } };
+      return yield* Effect.scoped(Effect.flatMap(processor.open(), (inst) => work(inst, run))).pipe(
+        Effect.provide(layer),
+        Effect.provideService(SpawnScope, "media:encoders"),
+      );
+    }).pipe(Effect.orElseSucceed(() => undefined));
+  // What a pass held for a CPU slot read of its inputs, by its key, for its
+  // next wake: taken then, and used while the inputs are the same files,
+  // by path, size and change time.
+  const looked = new Map<
+    string,
+    {
+      readonly stamp: string;
+      readonly inspected: ReadonlyArray<Inspected>;
+      readonly keyframes?: ReadonlyArray<number>;
+    }
+  >();
+  const stampOf = (inputs: ReadonlyArray<{ readonly path: string }>) =>
+    Effect.map(
+      Effect.forEach(inputs, (f) =>
+        Effect.map(disk(files.stat(f.path)), (st) => `${f.path}\0${st?.size}\0${st?.mtime}`),
+      ),
+      (parts) => parts.join("\0"),
+    );
+  let draining = false;
+  // The processor's passing failure, which holds every step that would run
+  // it until `until`: `since` and `until` on the core's clock,
+  // `stamp` the core's stamp time as it began, which a Try now's `tryAt`
+  // must be newer than to pass; `trial`: the number of the run Try now let
+  // through, alone until it ends.  `version` counts its changes: a run
+  // carries the version it passed (`Gated`), and only a run that passed
+  // the backoff as it is now says whether the processor came back, so runs
+  // that started together count as one failure, and one started before the
+  // backoff began, or before it ran out, never ends or restarts it.
+  let backoff:
+    | {
+        readonly since: Micros;
+        readonly until: Micros;
+        readonly stamp: Micros;
+        readonly tries: number;
+        trial?: number;
+      }
+    | undefined;
+  let version = 0;
+  let trials = 0;
+  const backoffKey = `processor:${processor.id}`;
+  const backoffHold = (b: NonNullable<typeof backoff>): Hold => ({
+    code: "processor_backoff",
+    params: { tool: processor.id },
+    since: b.since,
+    until: b.until,
+    keys: [backoffKey],
+    startNow: false,
+    tryNow: true,
+  });
+  // Before a run of the processor: the backoff's hold, unless it ran out or
+  // the run's Try now passes it, the only one then.  A backoff begun while
+  // the clock ran ahead begins now instead, for as long as it was to last
+  // (ARCHITECTURE.md, Waits, "A held step is offered again").
+  const rebase = (at: Micros) => {
+    if (backoff !== undefined && backoff.since > at)
+      backoff = { ...backoff, since: at, until: at + (backoff.until - backoff.since) };
+    return backoff;
+  };
+  const backedOff = (tryAt: Micros | undefined) =>
+    Effect.gen(function* () {
+      const at = yield* now;
+      const b = rebase(at);
+      if (b === undefined || at >= b.until) return { _tag: "passed", passed: { version } } as const;
+      if (b.trial !== undefined || tryAt === undefined || tryAt <= b.stamp)
+        return { _tag: "hold", hold: backoffHold(b) } as const;
+      b.trial = ++trials;
+      return { _tag: "passed", passed: { version, trial: b.trial } } as const;
+    });
+  // A run failed in a way that passes by itself: the backoff starts again,
+  // longer than the last or as long as the processor says, unless the run
+  // passed an older one, which leaves it as it is now: that run waits it
+  // out, or, with none left since a success, is offered again at once.  A
+  // backoff that ends sooner than the one it replaces wakes the steps held
+  // on that one.
+  const backOff = (p: Gated, after: number | undefined) =>
+    Effect.gen(function* () {
+      const at = yield* now;
+      const was = rebase(at);
+      if (p.version !== version)
+        return backoffHold(was ?? { since: at, until: at, stamp: at, tries: 0 });
+      const tries = (was?.tries ?? 0) + 1;
+      const delay =
+        after === undefined ? BACKOFFS[Math.min(tries, BACKOFFS.length) - 1]! : after * 1000;
+      version++;
+      backoff = {
+        since: at,
+        until: at + delay,
+        stamp: yield* deps.stamp.pipe(Effect.orDie),
+        tries,
+      };
+      if (was !== undefined && backoff.until < was.until) yield* deps.onKey(backoffKey);
+      return backoffHold(backoff);
+    });
+  // A run succeeded: one that passed the backoff as it is now ends it for
+  // every step on it.
+  const succeeded = (p: Gated) =>
+    Effect.suspend(() => {
+      if (backoff === undefined || p.version !== version) return Effect.void;
+      backoff = undefined;
+      version++;
+      return deps.onKey(backoffKey);
+    });
+  // A run ended, however: a trial still the backoff's lets the next one
+  // through.
+  const released = (p: Gated) =>
+    Effect.suspend(() => {
+      if (p.trial === undefined || backoff?.trial !== p.trial) return Effect.void;
+      delete backoff.trial;
+      return deps.onKey(backoffKey);
+    });
+  const layer = Layer.merge(host.spawner, NodeFileSystem.layer);
+  // A file of its own runs beside its task's pass, under a key of its own.
+  const keyOf = (step: StepRef, output?: FilesOutput) =>
+    output === undefined ? stepId(step) : `${stepId(step)}:${output}`;
+  const keysOf = (step: StepRef, output?: FilesOutput): ReadonlyArray<string> =>
+    output !== undefined
+      ? [keyOf(step, output)]
+      : [...fibers]
+          .map(([k]) => k)
+          .filter((k) => k === stepId(step) || k.startsWith(`${stepId(step)}:`));
+
+  // A pass's progress, with when it should end at its rate, which clients
+  // show as its time left.
+  const report = (step: StepRef, key: string) => ({
+    progress: (p: Progress) =>
+      Effect.flatMap(now, (at) => {
+        const left = p.total === undefined || p.done === undefined ? 0 : p.total - p.done;
+        progress.set(
+          key,
+          p.rate !== undefined && p.rate > 0 && left > 0
+            ? { ...p, eta: rfc3339(at + Math.round((left / p.rate) * 1e6)) }
+            : p,
+        );
+        return onProgress(step);
+      }),
+    notice: () => Effect.void,
+  });
+
+  const failed = (
+    output: string,
+    container?: string,
+  ): { readonly _tag: "failed"; readonly failure: Failed } => ({
+    _tag: "failed",
+    failure: {
+      code: "pass_failed",
+      params: { tool: processor.id, output, ...(container === undefined ? {} : { container }) },
+    },
+  });
+
+  // An error met while the folder is offline or full ends as that hold; in
+  // a folder this machine can't use, with its own fix (ARCHITECTURE.md,
+  // Failures).  Undefined while the folder is ready with `room` bytes.
+  const folderEnd = (work: string, room: number): Effect.Effect<Stopped | undefined> =>
+    Effect.gen(function* () {
+      const state = yield* host.folderState(work, yield* now, room);
+      if (state._tag === "hold") return { _tag: "hold", hold: state.hold } as const;
+      if (state._tag === "failed")
+        return {
+          _tag: "failed",
+          failure: { code: state.code, params: { path: state.path } },
+        } as const;
+      return undefined;
+    });
+
+  // A processor's error, as a step ends with it.  Only the media's pass
+  // sends a corrupt input back to be fetched again.  `need`: the bytes the
+  // step's output takes, about its inputs' size.
+  const endOf = (
+    e: ProcessorError | SpawnError,
+    passed: Gated | undefined,
+    work: string,
+    output: string,
+    need: number,
+  ): Effect.Effect<Stopped> =>
+    Effect.gen(function* () {
+      // The tool's own "no space" asks for room for the whole output, since
+      // its half-written one is deleted by now.
+      const room = e._tag === "engine_error" && e.code === "no_space" ? Math.max(need, 1) : 1;
+      const held = yield* folderEnd(work, room);
+      if (held !== undefined) return held;
+      // A tool whose file went missing, as antivirus quarantine does: the
+      // next attempt's `ensureTool` checks it again and sets it up again.
+      if (e._tag === "spawn_error")
+        return e.reason.startsWith("missing") && passed !== undefined
+          ? ({ _tag: "hold", hold: yield* backOff(passed, undefined) } as const)
+          : failed(output);
+      // Only a run of the processor, which passed its backoff, meets one.
+      if (e.class._tag === "backoff" && passed !== undefined)
+        return { _tag: "hold", hold: yield* backOff(passed, e.class.after) } as const;
+      if (output === "media" && (e.code === "corrupt_input" || e.code === "unreadable"))
+        return { _tag: "corrupt", path: String(e.params?.["path"] ?? "") } as const;
+      if (e.code === "container")
+        return failed(
+          output,
+          typeof e.params?.["container"] === "string" ? e.params["container"] : undefined,
+        );
+      if (e.code === "unreadable") return failed(output);
+      return {
+        _tag: "failed",
+        failure: {
+          code: "engine_error",
+          params: { engine: processor.id, output: e.raw ?? e.code },
+        },
+      } as const;
+    });
+
+  // Runs `work` as a step's fiber under `key`, ending it through `onEnd`.
+  // `need`: the bytes its output takes, which a full disk is asked for;
+  // `passed`: how a run of the processor passed its backoff.
+  const start = <A>(
+    step: StepRef,
+    key: string,
+    output: string,
+    folder: string,
+    work: Effect.Effect<A, PassError, Scope.Scope | Layer.Success<typeof layer>>,
+    onEnd: (e: Ended<A> | Stopped) => Effect.Effect<void>,
+    need = 1,
+    passed?: Gated,
+  ) =>
+    Effect.gen(function* () {
+      // What it did stays, for its step's name once it ends.
+      const cleanup = Effect.sync(() => progress.delete(key));
+      // Every end the step's fiber reports goes through here.
+      const ended = (e: Ended<A> | Stopped) =>
+        Effect.withFiber((f) => {
+          reported.add(f);
+          return onEnd(e);
+        });
+      // How a failed run ends, or nothing for one stopped.
+      const failedEnd = (cause: Cause.Cause<PassError>): Effect.Effect<Stopped | undefined> => {
+        if (Cause.hasInterruptsOnly(cause)) return Effect.succeed(undefined);
+        const fail = cause.reasons.find((r) => r._tag === "Fail");
+        const e = fail?.error as PassError | undefined;
+        if (e?._tag === "file")
+          return isOffline(e.error)
+            ? Effect.map(now, (at) => ({ _tag: "hold", hold: folderOffline(folder, at) }))
+            : Effect.map(folderEnd(folder, 1), (s) => s ?? failed(output));
+        if (e === undefined)
+          return Effect.succeed({
+            _tag: "failed",
+            failure: {
+              code: "engine_error",
+              params: { engine: processor.id, output: Cause.pretty(cause) },
+            },
+          });
+        if (e._tag === "corrupt" || e._tag === "lacks") return Effect.succeed(e);
+        if (e._tag === "slot") return Effect.succeed({ _tag: "hold", hold: e.hold });
+        if (e._tag === "converting")
+          return Effect.map(folderEnd(folder, need), (held) =>
+            held !== undefined
+              ? held
+              : ({
+                  _tag: "failed",
+                  failure: {
+                    code: "conversion_failed",
+                    params: {
+                      tool: processor.id,
+                      ...(e.at === undefined ? {} : { at: Math.floor(e.at) }),
+                    },
+                  },
+                } as const),
+          );
+        if (e._tag === "unmade")
+          return Effect.succeed({
+            _tag: "failed",
+            failure: { code: "pass_failed", params: { tool: "arroxy", output: e.output } },
+          });
+        return endOf(e, passed, folder, output, need);
+      };
+      yield* FiberMap.run(
+        fibers,
+        key,
+        Effect.scoped(work).pipe(
+          Effect.provide(layer),
+          Effect.provideService(SpawnScope, `media:${key}`),
+          Effect.ensuring(cleanup),
+          Effect.matchCauseEffect({
+            onSuccess: (value) =>
+              Effect.andThen(
+                passed === undefined ? Effect.void : succeeded(passed),
+                ended({ _tag: "done", value }),
+              ),
+            onFailure: (cause) =>
+              Effect.flatMap(failedEnd(cause), (e) => (e === undefined ? Effect.void : ended(e))),
+          }),
+          // However the run ended, stopped included, its trial lets the
+          // next one through.
+          Effect.ensuring(passed === undefined ? Effect.void : released(passed)),
+        ),
+      );
+      return { _tag: "started" } as const;
+    });
+
+  // FFmpeg readied, with how the run passed the processor's backoff, or
+  // the hold or failure that keeps it from starting: FFmpeg being set up,
+  // or the backoff.
+  const toolFor = (
+    tryAt: Micros | undefined,
+    onEnd: (e: { readonly _tag: "failed"; readonly failure: Failed }) => Effect.Effect<void>,
+  ) =>
+    Effect.gen(function* () {
+      const tool = yield* host.ensureTool("ffmpeg", yield* now, tryAt);
+      if (tool._tag === "hold") return { _tag: "hold", hold: tool.hold } as const;
+      if (tool._tag === "failed") {
+        yield* onEnd(tool);
+        return { _tag: "ended" } as const;
+      }
+      const gate = yield* backedOff(tryAt);
+      if (gate._tag === "hold") return gate;
+      const run: ProcessorRun = { tools: { ffmpeg: tool.ref } };
+      return { _tag: "ready", run, passed: gate.passed } as const;
+    });
+
+  // Deletes each of `temps` when the scope closes, once the tool's process
+  // is stopped; one Windows never lets go goes with the work folder.
+  const removeAtEnd = (temps: Array<string>) =>
+    Effect.flatMap(Effect.scope, (scope) =>
+      Scope.addFinalizer(
+        scope,
+        Effect.forEach(temps, (t) => Effect.ignore(files.remove(t)), { discard: true }),
+      ),
+    );
+
+  // Writes `text` into the work folder under `name`, whole or not at all.
+  const writeWhole = (work: string, name: string, text: string) =>
+    Effect.gen(function* () {
+      const to = path.join(work, name);
+      yield* disk(files.write(`${to}.part`, text));
+      yield* rename(`${to}.part`, to);
+      return to;
+    });
+
+  return {
+    // The tools its processor runs, which Host sets up ahead:
+    // FFmpeg, which the pass of every video, audio or picture download runs.
+    tools: processor.tools,
+    // Convert's encoders on this computer, as the queue's record lists
+    // them: the processor's for each codec, then each graphics card's FFmpeg
+    // has, with its trial's result under the key it was last tested.
+    encoderRows: (): ReadonlyArray<EncoderRow> =>
+      [...Object.values(softwareEncoder), ...(found?.cards ?? []).map((e) => e.encoder)].map(
+        (encoder) => {
+          const spec = encoderSpecs[encoder]!;
+          const kept = results?.passed[encoder];
+          return {
+            encoder,
+            spec,
+            test:
+              spec.on === "cpu"
+                ? "passed"
+                : kept === undefined
+                  ? "untested"
+                  : kept
+                    ? "passed"
+                    : "failed",
+          };
+        },
+      ),
+    // Lists the graphics cards' encoders FFmpeg has, so the queue's record
+    // shows them, and tests each one not yet tested under this computer's
+    // key: at the daemon's start, once FFmpeg is ready.  A kept result costs
+    // nothing; under Never, nothing is tested.  `true` once done,
+    // `undefined` while FFmpeg isn't ready or its listing failed.
+    warm: onCards((inst, run) =>
+      Effect.gen(function* () {
+        const cards = yield* listed(inst, run);
+        if (cards === undefined) return undefined;
+        // The kept results, which the rows show under Never too.
+        yield* resultsFor(trialKey(run.tools.ffmpeg?.version));
+        if ((yield* settingsNow).encoder !== "cpu")
+          for (const e of cards) yield* works(inst, run, e);
+        if (deps.onChange !== undefined) yield* deps.onChange;
+        return true;
+      }),
+    ),
+    // Test again: a graphics card's encoder tested now, whatever it kept.
+    testEncoder: (encoder: string) =>
+      onCards((inst, run) =>
+        Effect.gen(function* () {
+          const e = ((yield* listed(inst, run)) ?? []).find((x) => x.encoder === encoder);
+          if (e === undefined) return;
+          const r = yield* resultsFor(trialKey(run.tools.ffmpeg?.version));
+          delete r.passed[encoder];
+          yield* works(inst, run, e);
+        }),
+      ),
+    // Runs the main output's pass, or answers the hold that keeps it from
+    // starting: FFmpeg being set up, or a CPU slot for a conversion or an
+    // exact cut.  Ends `done` with the output, what it holds and what was
+    // embedded and cut; a pass that needs no work ends at once with its
+    // input as the output.  `tryAt`: the task's Try now stamp, which lets
+    // one attempt through FFmpeg's setup backoff or the processor's.
+    pass: (
+      step: StepRef,
+      input: PassInput,
+      onEnd: (e: PassEnded) => Effect.Effect<void>,
+      tryAt?: Micros,
+    ) =>
+      Effect.gen(function* () {
+        if (draining) return { _tag: "ended" } as const;
+        const id = keyOf(step);
+        const t = yield* toolFor(tryAt, onEnd);
+        if (t._tag !== "ready") return t;
+        const run = t.run;
+        // Inspecting is quick and copies nothing, so it needs no slot; the
+        // CPU slot is leased once a conversion is decided, before anything
+        // is written, and a pass held for it keeps what it read.
+        const work = Effect.gen(function* () {
+          // Added first, so it runs last: a pass that fails or is stopped
+          // leaves no temp file.
+          const temps: Array<string> = [];
+          yield* removeAtEnd(temps);
+          const inst = yield* processor.open();
+          const stamp = yield* stampOf(input.files);
+          const kept = looked.get(id);
+          looked.delete(id);
+          const known = kept?.stamp === stamp ? kept : undefined;
+          ops.set(id, "inspect");
+          const inspected: Array<Inspected> = [...(known?.inspected ?? [])];
+          for (const f of known === undefined ? input.files : []) {
+            const i = yield* inst
+              .inspect({ path: f.path, run })
+              .pipe(
+                Effect.mapError((e): PassError =>
+                  e._tag === "engine_error" && e.class._tag !== "backoff"
+                    ? { _tag: "corrupt", path: f.path }
+                    : e,
+                ),
+              );
+            inspected.push(i);
+          }
+          const subtitles = input.embed?.subtitles ?? [];
+          const texts = yield* Effect.forEach(subtitles, (f) =>
+            Effect.map(disk(files.read(f.path)), (b) =>
+              b === undefined ? undefined : decodeText(b),
+            ),
+          );
+          const cover = input.embed?.cover?.path;
+          const facts: Facts = {
+            served: subtitles.map((f, i) => servedOf(f.path, texts[i])),
+            ...(cover === undefined ? {} : { coverIsJpeg: jpegHead(yield* disk(headOf(cover))) }),
+          };
+          let d = decide(input, inspected, facts);
+          let keyframes = known?.keyframes;
+          if (d._tag === "make" && d.snap !== undefined) {
+            keyframes ??= yield* inst.keyframes({ ...d.snap, run });
+            d = decide(input, inspected, { ...facts, keyframes });
+          }
+          if (d._tag === "lacks")
+            return yield* Effect.fail({
+              _tag: "lacks" as const,
+              has: d.has,
+              path: input.files[0]?.path ?? "",
+              arrived: arrivedOf(inspected[0] ?? { streams: [] }),
+            });
+          const replaced = d.replaced === undefined ? {} : { replaced: d.replaced };
+          const told = { embedded: d.embedded, cut: d.cut, notices: d.notices };
+          if (d._tag === "none")
+            return {
+              path: input.files[0]!.path,
+              container: d.container,
+              arrived: arrivedOf(inspected[0]!),
+              unchanged: true,
+              ...replaced,
+              ...told,
+            } satisfies Passed;
+          // A slot it holds until it ends, or `undefined` with the hold it
+          // waits on, keeping what it read for its next wake.  Start now runs
+          // only into the next free CPU or GPU slot (ARCHITECTURE.md, Waits,
+          // "Start now jumps the queue").
+          const slot = (resource: "cpu" | "gpu") =>
+            Effect.gen(function* () {
+              const l = yield* host.lease(resource, yield* now);
+              if ("code" in l) {
+                looked.set(id, {
+                  stamp,
+                  inspected,
+                  ...(keyframes === undefined ? {} : { keyframes }),
+                });
+                return yield* Effect.fail({ _tag: "slot" as const, hold: l });
+              }
+              yield* Scope.addFinalizer(yield* Effect.scope, l.release);
+              return l;
+            });
+          // The picture's conversion on the encoder this computer gives it.
+          const words = input.convert;
+          const chosen =
+            d.make.picture === undefined || words === undefined
+              ? undefined
+              : yield* chooseEncoder(inst, run, d.make.picture.codec, slot("gpu"));
+          const encode =
+            d.make.picture === undefined || chosen === undefined
+              ? d.make.picture
+              : onEncoder(d.make.picture, chosen.encoder, words!, chosen.numbers);
+          const onCard = chosen !== undefined && encoderSpecs[chosen.encoder]?.on === "gpu";
+          const held: Lease | undefined =
+            chosen?.lease !== undefined
+              ? chosen.lease
+              : d.convert || d.make.exact === true || encode !== undefined
+                ? yield* slot("cpu")
+                : undefined;
+          // The subtitle files in the format the container takes, cut.
+          for (const w of d.writes) {
+            if (w.format === "as_served") continue;
+            const text = texts[subtitles.indexOf(w.from)];
+            const made =
+              text === undefined
+                ? undefined
+                : convertSubtitles(w.served, text, w.format, {
+                    automatic: w.from.automatic,
+                    kept: d.cut.kept,
+                  });
+            if (made === undefined)
+              return yield* Effect.fail({ _tag: "unmade" as const, output: "media" });
+            temps.push(w.to);
+            yield* disk(files.write(w.to, made.text));
+          }
+          if (d.cover !== undefined && d.make.cover !== undefined) {
+            temps.push(d.make.cover);
+            yield* inst.still({
+              still: {
+                input: d.cover.from,
+                ...(d.cover.stream === undefined ? {} : { stream: d.cover.stream }),
+                ...(d.cover.square ? { square: true as const } : {}),
+                output: d.make.cover,
+              },
+              run,
+            });
+          }
+          if (chosen !== undefined) {
+            const spec = encoderSpecs[chosen.encoder]!;
+            encoders.set(id, { on: spec.on, name: spec.name });
+          }
+          containers.set(id, d.make.container);
+          ops.set(
+            id,
+            encode !== undefined
+              ? "convert_picture"
+              : d.make.inputs.some((i) => i.keep !== undefined)
+                ? "cut"
+                : d.convert
+                  ? "convert"
+                  : input.files.length > 1
+                    ? "merge"
+                    : d.make.inputs.length > 1 ||
+                        d.make.cover !== undefined ||
+                        d.make.chapters !== undefined ||
+                        d.embedded.tags
+                      ? "embed"
+                      : "extract",
+          );
+          const ext = extensionOf(d.make.container);
+          const final = path.join(input.work, `media.${ext}`);
+          const temp = path.join(input.work, `media.pass.${ext}`);
+          temps.push(temp);
+          yield* disk(files.remove(temp));
+          // A sound too quiet to measure gets no tags and isn't adjusted; one
+          // FFmpeg can't measure, such as a codec it copies but can't
+          // decode, gets neither, with a notice: even loudness is an extra.
+          let unmeasured = false;
+          const measured =
+            d.measure === undefined
+              ? undefined
+              : yield* Effect.forEach(d.measure.tracks, (t) =>
+                  inst
+                    .loudness({
+                      path: t.path,
+                      stream: t.stream,
+                      ...(t.keep === undefined ? {} : { keep: t.keep }),
+                      run,
+                    })
+                    .pipe(
+                      Effect.catch(() =>
+                        Effect.sync(() => {
+                          unmeasured = true;
+                          return undefined;
+                        }),
+                      ),
+                    ),
+                );
+          const loudness =
+            measured === undefined || measured.every((m) => m === undefined)
+              ? {}
+              : { loudness: { measured, ...(d.measure?.adjust ? { adjust: true as const } : {}) } };
+          const make = (picture: Encode | undefined) =>
+            inst.make({
+              make: {
+                ...d.make,
+                ...loudness,
+                ...(picture === undefined ? {} : { picture }),
+                output: temp,
+              },
+              run,
+              report: report(step, id),
+            });
+          const done = yield* make(encode)
+            .pipe(
+              // A graphics card that passed its trial but fails this picture
+              // is marked failed, and the processor converts it in a CPU
+              // slot, with a notice.
+              Effect.catchIf(
+                (e) => onCard && e._tag === "engine_error" && e.code === "ffmpeg",
+                () =>
+                  Effect.gen(function* () {
+                    yield* retest(run, chosen!.encoder);
+                    fellBack.set(id, chosen!.encoder);
+                    if (held !== undefined) yield* held.release;
+                    yield* slot("cpu");
+                    const software = softwareEncoder[encode!.codec];
+                    encoders.set(id, { on: "cpu", name: encoderSpecs[software]!.name });
+                    yield* disk(files.remove(temp));
+                    return yield* make(onEncoder(encode!, software, words!, chosen!.numbers));
+                  }),
+              ),
+            )
+            .pipe(
+              // A conversion that stops for any reason but a broken input or
+              // the disk is the conversion's failure, which keeps the input.
+              Effect.mapError((e): PassError =>
+                encode !== undefined && e._tag === "engine_error" && e.code === "ffmpeg"
+                  ? {
+                      _tag: "converting",
+                      ...(progress.get(id)?.unit === "seconds" &&
+                      progress.get(id)?.done !== undefined
+                        ? { at: progress.get(id)!.done! }
+                        : {}),
+                    }
+                  : e,
+              ),
+            );
+          yield* rename(temp, final);
+          const out = yield* inst.inspect({ path: final, run });
+          const untagged: ReadonlyArray<MediaNotice> =
+            unmeasured || done.untagged === true
+              ? [{ code: "loudness_not_tagged", params: { container: d.make.container } }]
+              : [];
+          const tagged =
+            "loudness" in loudness && d.measure?.adjust !== true && untagged.length === 0;
+          // An exact cut's picture the tool's encoder could only make 8-bit says
+          // so, and says when HDR became SDR, converted or not.
+          const shallow: ReadonlyArray<MediaNotice> =
+            done.eightBit === undefined
+              ? []
+              : [{ code: eightBitNotice[done.eightBit], params: {} }];
+          // A converted file larger than the files it came from says so.
+          const sizes =
+            encode === undefined
+              ? []
+              : yield* Effect.forEach([...input.files.map((f) => f.path), final], (f) =>
+                  Effect.map(disk(files.stat(f)), (st) => st?.size ?? 0),
+                );
+          const after = sizes.at(-1) ?? 0;
+          const before = sizes.slice(0, -1).reduce((a, b) => a + b, 0);
+          const fell = fellBack.get(id);
+          fellBack.delete(id);
+          const sized: ReadonlyArray<MediaNotice> =
+            encode !== undefined && before > 0 && after !== before
+              ? [
+                  {
+                    code: after > before ? "converted_larger" : "converted_smaller",
+                    params: { to: encode.codec, before, after },
+                  },
+                ]
+              : [];
+          return {
+            path: final,
+            container: d.make.container,
+            arrived: arrivedOf(out),
+            ...(encode !== undefined && before > 0 ? { converted: { before, after } } : {}),
+            ...replaced,
+            ...told,
+            ...(d.measure === undefined
+              ? {}
+              : { embedded: { ...told.embedded, loudness: tagged } }),
+            notices: [
+              ...told.notices,
+              ...sized,
+              ...shallow,
+              ...untagged,
+              ...(fell === undefined
+                ? []
+                : [{ code: "encoder_fallback", params: { encoder: fell } } as const]),
+            ],
+          } satisfies Passed;
+        });
+        return yield* start(step, id, "media", input.work, work, onEnd, input.room, t.passed);
+      }),
+
+    // Makes a file of its own in the work folder: subtitle files, the
+    // thumbnail as JPEG, the description or the NFO.  Only a thumbnail
+    // that isn't a JPEG runs a tool, and none takes a slot.  It runs
+    // beside its task's pass, under its output's own key.
+    files: (
+      step: StepRef,
+      input: FilesInput,
+      onEnd: (e: Ended<Made>) => Effect.Effect<void>,
+      tryAt?: Micros,
+    ) =>
+      Effect.gen(function* () {
+        if (draining) return { _tag: "ended" } as const;
+        const id = keyOf(step, input.output);
+        const ended = (e: Ended<Made> | Stopped): Effect.Effect<void> =>
+          e._tag === "corrupt" || e._tag === "lacks" ? onEnd(failed(input.output)) : onEnd(e);
+        const made = (p: string): Made => ({ files: [{ path: p }], notices: [] });
+        switch (input.output) {
+          case "description":
+            return yield* start(
+              step,
+              id,
+              input.output,
+              input.work,
+              Effect.map(
+                writeWhole(input.work, "description.txt", descriptionText(input.text)),
+                made,
+              ),
+              ended,
+            );
+          case "metadata":
+            return yield* start(
+              step,
+              id,
+              input.output,
+              input.work,
+              Effect.map(writeWhole(input.work, "item.nfo", nfo(input.nfo)), made),
+              ended,
+            );
+          case "list_nfo":
+            return yield* start(
+              step,
+              id,
+              input.output,
+              input.work,
+              Effect.map(writeWhole(input.work, "tvshow.nfo", showNfo(input.nfo)), made),
+              ended,
+            );
+          case "subtitles": {
+            const { format, kept, work: folder } = input;
+            const work = Effect.gen(function* () {
+              const out: Array<Made["files"][number]> = [];
+              const notices: Array<MediaNotice> = [];
+              for (const [i, track] of input.tracks.entries()) {
+                const bytes = yield* disk(files.read(track.path));
+                if (bytes === undefined)
+                  return yield* Effect.fail({ _tag: "unmade" as const, output: "subtitles" });
+                const text = decodeText(bytes);
+                const served = servedOf(track.path, text);
+                const base = `subtitle.${i}.${track.language}`;
+                const converted = convertSubtitles(served, text, format, {
+                  automatic: track.automatic,
+                  kept,
+                });
+                let to: string;
+                if (converted === undefined) {
+                  // A bitmap track, as served.
+                  to = path.join(folder, `${base}${path.extname(track.path)}`);
+                  yield* disk(files.copy(track.path, to));
+                } else {
+                  if (converted.stylesDropped)
+                    notices.push({
+                      code: "styles_dropped",
+                      params: { container: format, language: track.language },
+                    });
+                  to = yield* writeWhole(folder, `${base}.${format}`, converted.text);
+                }
+                out.push({ path: to, language: track.language, automatic: track.automatic });
+              }
+              return { files: out, notices } satisfies Made;
+            });
+            return yield* start(step, id, input.output, folder, work, ended);
+          }
+          case "thumbnail": {
+            const { path: from, work: folder } = input;
+            const to = path.join(folder, "thumbnail.jpg");
+            const head = yield* Effect.result(headOf(from));
+            if (head._tag === "Failure")
+              return { _tag: "hold", hold: folderOffline(folder, yield* now) } as const;
+            if (jpegHead(head.success))
+              return yield* start(
+                step,
+                id,
+                input.output,
+                folder,
+                Effect.gen(function* () {
+                  yield* disk(files.copy(from, `${to}.part`));
+                  yield* rename(`${to}.part`, to);
+                  return made(to);
+                }),
+                ended,
+              );
+            const t = yield* toolFor(tryAt, onEnd);
+            if (t._tag !== "ready") return t;
+            const work = Effect.gen(function* () {
+              const temp = path.join(folder, "thumbnail.pass.jpg");
+              yield* removeAtEnd([temp]);
+              const inst = yield* processor.open();
+              yield* inst.still({ still: { input: from, output: temp }, run: t.run });
+              yield* rename(temp, to);
+              return made(to);
+            });
+            return yield* start(step, id, input.output, folder, work, ended, 1, t.passed);
+          }
+        }
+      }),
+
+    // Without `output`: the step's pass, or every file of its own.
+    // Splits the pass's file into one file per chapter (the planner's
+    // `split`): each a make of one stretch of it, copied and cut on its
+    // keyframes or cut exactly as `cut` says, its tracks written again for
+    // its stretch, tagged with its chapter's title, and measured on its own
+    // for even loudness.  Only an exact cut takes a CPU slot.  It runs again
+    // whole from the pass's file, which it never changes.
+    split: (
+      step: StepRef,
+      input: SplitInput,
+      onEnd: (e: Ended<Split> | Stopped) => Effect.Effect<void>,
+      tryAt?: Micros,
+    ) =>
+      Effect.gen(function* () {
+        if (draining) return { _tag: "ended" } as const;
+        const id = keyOf(step);
+        const t = yield* toolFor(tryAt, onEnd);
+        if (t._tag !== "ready") return t;
+        const run = t.run;
+        const work = Effect.gen(function* () {
+          const temps: Array<string> = [];
+          yield* removeAtEnd(temps);
+          const inst = yield* processor.open();
+          ops.set(id, "inspect");
+          const whole = yield* inst.inspect({ path: input.path, run });
+          const length = whole.duration === undefined ? undefined : whole.duration * 1000;
+          const filled = filledChapters(input.chapters, input.duration ?? length);
+          const shifted = input.kept === undefined ? filled : shiftChapters(filled, input.kept);
+          const pic = whole.streams.find((x) => x.kind === "picture");
+          const exact = input.cut === "exact" && pic !== undefined;
+          // The file's time against the item's, as a pass takes it.
+          const starts = shiftOf(whole) ?? 0;
+          const keyframes =
+            pic === undefined || exact || shifted.length < 2
+              ? undefined
+              : (yield* inst.keyframes({
+                  path: input.path,
+                  index: pic.index,
+                  near: shifted.slice(1).map((c) => c.start - starts),
+                  run,
+                })).map((k) => k + starts);
+          const planned = chapterFiles(shifted, length, keyframes);
+          if (planned.length === 0)
+            return {
+              files: [],
+              notices: [{ code: "not_split", params: {} }],
+            } satisfies Split;
+          if (exact) {
+            const l = yield* host.lease("cpu", yield* now);
+            if ("code" in l) return yield* Effect.fail({ _tag: "slot" as const, hold: l });
+            yield* Scope.addFinalizer(yield* Effect.scope, l.release);
+          }
+          const notices: Array<MediaNotice> = [];
+          // The whole file's own subtitle streams aren't cut apart from its
+          // media: each file takes the tracks written again for it, and
+          // any other goes.
+          const container = input.container;
+          const sources = yield* Effect.forEach(input.subtitles ?? [], (f) =>
+            Effect.map(disk(files.read(f.path)), (b) => {
+              const text = b === undefined ? undefined : decodeText(b);
+              return { f, text, served: servedOf(f.path, text) };
+            }),
+          );
+          const texts = sources.flatMap((x) => {
+            const kind = subtitleKind(x.served);
+            const fit = subtitleFit(container, kind);
+            const format = fit === "no" ? "as_served" : embedFormat(container, kind, fit);
+            if (format === "as_served" || x.text === undefined) return [];
+            const cut = convertSubtitles(x.served, x.text, format, {
+              automatic: x.f.automatic,
+              kept: input.kept,
+            });
+            return cut === undefined ? [] : [{ ...x, format, text: cut.text }];
+          });
+          for (const st of whole.streams.filter((x) => x.kind === "subtitle").slice(texts.length))
+            notices.push({
+              code: "track_dropped",
+              params: {
+                kind: streamKind(st),
+                container,
+                ...(st.language === undefined ? {} : { language: st.language }),
+              },
+            });
+          // SponsorBlock's marks in the whole file's time.
+          const marks = (input.marked ?? []).flatMap((m) => {
+            const at = mapSpan(input.kept, m.start, m.end);
+            return at === undefined ? [] : [{ ...m, ...at }];
+          });
+          // A stream copied as it is, with its language and title.
+          const taken = (x: Stream) => ({
+            index: x.index,
+            kind: x.kind,
+            ...(x.language === undefined ? {} : { language: x.language }),
+            ...(x.title === undefined ? {} : { title: x.title }),
+          });
+          const streams = whole.streams
+            .filter((x) => x.kind === "picture" || x.kind === "sound" || x.kind === "cover")
+            .map(taken);
+          const quiet = { progress: () => Effect.void, notice: () => Effect.void };
+          const ext = extensionOf(container);
+          ops.set(id, "split");
+          const made: Array<Split["files"][number]> = [];
+          let untagged = false;
+          for (const c of planned) {
+            progress.set(id, { done: made.length, total: planned.length, unit: "entries" });
+            yield* onProgress(step);
+            const end = c.to ?? length;
+            const span = end === undefined ? undefined : end - c.from;
+            const subs = yield* Effect.forEach(texts, (x, i) =>
+              Effect.gen(function* () {
+                const to = path.join(input.work, `split.${c.number}.${i}.${x.format}`);
+                const text = convertSubtitles(x.format, x.text, x.format, {
+                  automatic: false,
+                  kept: [c.to === undefined ? { from: c.from } : { from: c.from, to: c.to }],
+                });
+                if (text === undefined)
+                  return yield* Effect.fail({ _tag: "unmade" as const, output: "media" });
+                temps.push(to);
+                yield* disk(files.write(to, text.text));
+                const codec = subtitleAs(container, x.format);
+                return {
+                  path: to,
+                  streams: [
+                    {
+                      index: 0,
+                      kind: "subtitle" as const,
+                      ...(codec === undefined ? {} : { codec }),
+                      language: x.f.language,
+                      ...(x.f.automatic
+                        ? { title: "Auto-generated" }
+                        : x.f.title === undefined
+                          ? {}
+                          : { title: x.f.title }),
+                    },
+                  ],
+                };
+              }),
+            );
+            const inside = marks.flatMap((m) => {
+              const from = Math.max(m.start, c.from) - c.from;
+              const to = Math.min(m.end, end ?? m.end) - c.from;
+              return to > from ? [{ ...m, start: from, end: to }] : [];
+            });
+            const chapters =
+              inside.length === 0 || span === undefined || !holdsChapters(container)
+                ? undefined
+                : markSegments([{ start: 0, end: span, title: c.title }], inside, span);
+            const tags: Tags = {
+              ...(c.title === "" ? {} : { title: c.title }),
+              ...(input.tracks === undefined
+                ? {}
+                : {
+                    track: c.number,
+                    ...(input.tracks.album === undefined ? {} : { album: input.tracks.album }),
+                    ...(input.tracks.artist === undefined
+                      ? {}
+                      : { albumArtist: input.tracks.artist }),
+                  }),
+            };
+            const final = path.join(input.work, `chapter.${c.number}.${ext}`);
+            const temp = path.join(input.work, `chapter.${c.number}.pass.${ext}`);
+            temps.push(temp);
+            yield* disk(files.remove(temp));
+            yield* inst.make({
+              make: {
+                inputs: [
+                  {
+                    path: input.path,
+                    keep: [
+                      c.to === undefined
+                        ? { from: Math.max(0, c.from - starts) }
+                        : { from: Math.max(0, c.from - starts), to: c.to - starts },
+                    ],
+                    streams,
+                  },
+                  ...subs,
+                ],
+                container,
+                sound: "copy",
+                ...(exact ? { exact: true } : {}),
+                tags,
+                // The whole file's own loudness tags don't hold for a chapter.
+                ...(input.loudness === true ? { loudness: "left_out" as const } : {}),
+                ...(chapters === undefined ? {} : { chapters }),
+                output: temp,
+                ...(span === undefined ? {} : { duration: span / 1000 }),
+              },
+              run,
+              report: quiet,
+            });
+            // Even loudness: each sound track measured, then tagged in a copy
+            // of the file; a chapter none can be measured of stays untagged.
+            const own =
+              input.loudness === true ? yield* inst.inspect({ path: temp, run }) : undefined;
+            const measured =
+              own === undefined
+                ? undefined
+                : yield* Effect.forEach(
+                    own.streams.filter((x) => x.kind === "sound"),
+                    (x) =>
+                      inst
+                        .loudness({ path: temp, stream: x.index, run })
+                        .pipe(Effect.catch(() => Effect.succeed(undefined))),
+                  );
+            if (measured === undefined || measured.every((m) => m === undefined)) {
+              if (measured !== undefined && measured.length > 0) untagged = true;
+              yield* rename(temp, final);
+            } else {
+              const tagged = path.join(input.work, `chapter.${c.number}.tags.${ext}`);
+              temps.push(tagged);
+              yield* disk(files.remove(tagged));
+              const done = yield* inst.make({
+                make: {
+                  inputs: [
+                    {
+                      path: temp,
+                      streams: own!.streams.map(taken),
+                    },
+                  ],
+                  container,
+                  sound: "copy",
+                  loudness: { measured },
+                  ...(chapters === undefined ? {} : { chapters }),
+                  output: tagged,
+                },
+                run,
+                report: quiet,
+              });
+              if (done.untagged === true) untagged = true;
+              yield* rename(tagged, final);
+            }
+            const out = yield* inst.inspect({ path: final, run });
+            made.push({ path: final, number: c.number, title: c.title, arrived: arrivedOf(out) });
+          }
+          if (untagged) notices.push({ code: "loudness_not_tagged", params: { container } });
+          return { files: made, notices } satisfies Split;
+        });
+        return yield* start(step, id, "media", input.work, work, onEnd, input.room, t.passed);
+      }),
+
+    stop: (step: StepRef, output?: FilesOutput) =>
+      Effect.forEach(
+        keysOf(step, output),
+        (k) =>
+          Effect.andThen(
+            Effect.sync(() => looked.delete(k)),
+            FiberMap.remove(fibers, k),
+          ),
+        { discard: true },
+      ),
+    // From its start until its end is reported (see `fibers`); without
+    // `output`, whether its pass or any file of its own runs.
+    running: (step: StepRef, output?: FilesOutput) =>
+      keysOf(step, output).some((k) =>
+        Option.match(FiberMap.getUnsafe(fibers, k), {
+          onNone: () => false,
+          onSome: (f) => !reported.has(f),
+        }),
+      ),
+    progressOf: (step: StepRef, output?: FilesOutput) => progress.get(keyOf(step, output)),
+    // How many passes converting the picture run now on the processor or the
+    // graphics card, which a step waiting for that slot counts ahead of it.
+    convertingOn: (on: "cpu" | "gpu"): number =>
+      [...encoders].filter(
+        ([k, e]) =>
+          e.on === on &&
+          ops.get(k) === "convert_picture" &&
+          Option.match(FiberMap.getUnsafe(fibers, k), {
+            onNone: () => false,
+            onSome: (f) => !reported.has(f),
+          }),
+      ).length,
+    // What a pass is doing, or last did, for the step's name: merging,
+    // converting, …; kept while the daemon runs, as its encoder is.
+    opOf: (step: StepRef) => ops.get(keyOf(step)),
+    // The container a running pass makes its file in, for the step's name.
+    containerOf: (step: StepRef) => containers.get(keyOf(step)),
+    // What converts a running pass's picture: the processor or the
+    // graphics card, and the encoder's name for people.
+    encoderOf: (step: StepRef) => encoders.get(keyOf(step)),
+    drain: Effect.suspend(() => {
+      draining = true;
+      return FiberMap.clear(fibers);
+    }),
+  };
+});
+export type Media = Effect.Success<ReturnType<typeof makeMedia>>;

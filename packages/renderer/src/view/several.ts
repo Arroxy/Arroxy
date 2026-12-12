@@ -1,0 +1,153 @@
+// Several links before Look up: the window's own draft of typed text and
+// opened files, the links found in it, and those links grouped by the site
+// that claims each, as the core's light plan says. The links no known site
+// claims are one group that starts unticked, since most such pages hold
+// nothing to download; every other link starts ticked, and the person turns
+// a group or a single link from there. Pure, so a test drives it without a
+// screen.
+import { linksFoundIn } from "@arroxy/client/links";
+import type { Plan } from "@/store";
+
+type InputPlan = NonNullable<Plan["inputs"]>[number];
+
+/** A file of links the person opened or dropped, by its name and the links found in it. */
+export type SeveralFile = { readonly name: string; readonly links: ReadonlyArray<string> };
+
+/** The composer's draft, the window's own until Look up. */
+export type SeveralDraft = {
+  readonly text: string;
+  readonly files: ReadonlyArray<SeveralFile>;
+  /** The ticks the person turned, by link; any other link starts as its group does. */
+  readonly turned: Readonly<Record<string, boolean>>;
+};
+
+export const emptyDraft: SeveralDraft = { text: "", files: [], turned: {} };
+
+/** Each file's links, as `linksFoundIn` reads a text file, a CSV, a page or a bookmarks export. */
+export const readFiles = (files: ReadonlyArray<File>): Promise<ReadonlyArray<SeveralFile>> =>
+  Promise.all(files.map(async (f) => ({ name: f.name, links: linksFoundIn(await f.text()) })));
+
+/** The draft with these files opened; a file opened again under its name takes its place. */
+export const withFiles = (d: SeveralDraft, read: ReadonlyArray<SeveralFile>): SeveralDraft => {
+  const names = new Set(read.map((f) => f.name));
+  return { ...d, files: [...d.files.filter((f) => !names.has(f.name)), ...read] };
+};
+
+/** What the draft holds: every link once, typed first, then each file's in order. */
+export type Found = {
+  readonly links: ReadonlyArray<string>;
+  /** Of them, how many the box's text holds. */
+  readonly typed: number;
+  /** The box's lines that hold something but no link. */
+  readonly noLink: number;
+};
+
+export const foundIn = (d: SeveralDraft): Found => {
+  const typed = linksFoundIn(d.text);
+  const links = [...new Set([...typed, ...d.files.flatMap((f) => f.links)])];
+  const noLink = d.text
+    .split(/\r?\n/)
+    .filter((line) => line.trim() !== "" && linksFoundIn(line).length === 0).length;
+  return { links, typed: typed.length, noLink };
+};
+
+/** The key of the group of links no known site claims, which no site key is. */
+export const otherSites = " other";
+
+/** Found links by the site that claims them, or all those no known site claims together. */
+export type SiteGroup = {
+  /** The site's key, or `otherSites`. */
+  readonly key: string;
+  readonly links: ReadonlyArray<string>;
+  /** For the other sites' group, how many sites (hosts) its links are on; else 1. */
+  readonly sites: number;
+  /** How many of its links are ticked. */
+  readonly ticked: number;
+};
+
+// A link no known site claims, which the light plan gives the generic site
+// of its host, or one that names no site at all.
+const isOther = (ip: InputPlan) => ip.site === undefined || ip.unclaimed === true;
+
+const hostOf = (link: string, ip: InputPlan) => {
+  if (ip.site !== undefined) return ip.site;
+  try {
+    return new URL(link).host;
+  } catch {
+    return link;
+  }
+};
+
+/** Whether a found link is ticked: as the person turned it, else ticked unless no known site claims it. */
+export const tickedOf = (d: SeveralDraft, link: string, ip: InputPlan) =>
+  d.turned[link] ?? !isOther(ip);
+
+/** The light plan's answer for each link it has planned, by the link as sent. */
+export type SitePlans = ReadonlyMap<string, InputPlan>;
+
+/**
+ * The found links grouped by site: each known site's group, most links
+ * first, then the other sites' group last. A link the light plan hasn't
+ * answered for yet is in no group (`unsorted`).
+ */
+export const groupsOf = (
+  d: SeveralDraft,
+  links: ReadonlyArray<string>,
+  plans: SitePlans,
+): ReadonlyArray<SiteGroup> => {
+  const by = new Map<string, { links: Array<string>; hosts: Set<string>; ticked: number }>();
+  for (const link of links) {
+    const ip = plans.get(link);
+    if (ip === undefined) continue;
+    const key = isOther(ip) ? otherSites : ip.site!;
+    const g = by.get(key) ?? { links: [], hosts: new Set(), ticked: 0 };
+    g.links.push(link);
+    g.hosts.add(hostOf(link, ip));
+    if (tickedOf(d, link, ip)) g.ticked++;
+    by.set(key, g);
+  }
+  return [...by]
+    .map(([key, g]) => ({
+      key,
+      links: g.links,
+      sites: key === otherSites ? g.hosts.size : 1,
+      ticked: g.ticked,
+    }))
+    .sort((a, b) =>
+      a.key === otherSites
+        ? 1
+        : b.key === otherSites
+          ? -1
+          : b.links.length - a.links.length || a.key.localeCompare(b.key),
+    );
+};
+
+/** How many of the found links the light plan hasn't answered for yet. */
+export const unsorted = (links: ReadonlyArray<string>, plans: SitePlans) =>
+  links.filter((l) => !plans.has(l)).length;
+
+/** The links Look up sends: the ticked ones, in the order found. */
+export const tickedLinks = (
+  d: SeveralDraft,
+  links: ReadonlyArray<string>,
+  plans: SitePlans,
+): ReadonlyArray<string> =>
+  links.filter((link) => {
+    const ip = plans.get(link);
+    return ip !== undefined && tickedOf(d, link, ip);
+  });
+
+/** The draft with every one of `links` turned to `on`. */
+export const turn = (d: SeveralDraft, links: ReadonlyArray<string>, on: boolean): SeveralDraft => ({
+  ...d,
+  turned: { ...d.turned, ...Object.fromEntries(links.map((l) => [l, on])) },
+});
+
+/**
+ * Whether a pasted text goes to Several links rather than straight to its
+ * look-up: it holds several links and some of them no known site claims, so
+ * the person sees them unticked before anything is looked up. One link
+ * pasted is looked up whatever its site.
+ */
+export const wantsSeveral = (inputs: ReadonlyArray<InputPlan>) =>
+  inputs.length > 1 && inputs.some((ip) => ip.unclaimed === true);

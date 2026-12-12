@@ -1,0 +1,17 @@
+ [32m✓[39m [30m[45m in process [49m[39m packages/contract/test/contract.test.ts [2m([22m[2m186 tests[22m[2m)[22m[32m 31[2mms[22m[39m
+ [32m✓[39m [30m[45m in process [49m[39m packages/core/test/tools.test.ts [2m([22m[2m44 tests[22m[2m)[22m[33m 3394[2mms[22m[39m
+   [33m[2m✓[22m[39m while no version of Arroxy's yt-dlp build is ready, its failure stays on the core's record beside the user's own yt-dlp's notice, with its Retry and needing no person, and once an older version with the site-proof provider is, only the user's own's[33m 382[2mms[22m[39m
+ [32m✓[39m [30m[45m in process [49m[39m packages/core/test/host.test.ts [2m([22m[2m69 tests[22m[2m | [22m[33m25 skipped[39m[2m)[22m[33m 3039[2mms[22m[39m
+   [32m✓[39m Windows drives [2m(4)[22m
+     [33m[2m✓[22m[39m reads what Windows' own tools print in the console's code page[33m 1800[2mms[22m[39m
+ [32m✓[39m [30m[45m in process [49m[39m packages/core/test/sites.test.ts [2m([22m[2m273 tests[22m[2m)[22m[33m 18738[2mms[22m[39m
+   [33m[2m✓[22m[39m a restart escapes no cooldown or backoff, nor resets a step's ladder[33m 310[2mms[22m[39m
+   [33m[2m✓[22m[39m a site's rule sends its posts and galleries to its lister and its other links to its video downloader; elsewhere the claims do[33m 494[2mms[22m[39m
+   [33m[2m✓[22m[39m a gone own probe's signed-in retry waits as pacing when the account's hourly allowance is used up[33m 4175[2mms[22m[39m
+   [33m[2m✓[22m[39m signed in, the account's spacing and hourly budget hold its requests, past Start now, Try now and a restart[33m 961[2mms[22m[39m
+ [32m✓[39m [30m[45m processes [49m[39m scripts/land-queue.test.ts [2m([22m[2m25 tests[22m[2m)[22m[33m 188401[2mms[22m[39m
+   [32m✓[39m pnpm land: the queue [2m(5)[22m
+     [33m[2m✓[22m[39m branches that join while a stack's run is going are tested together in the next stack, with one run, and land together[33m 12748[2mms[22m[39m
+     [33m[2m✓[22m[39m a red stack of 3 is searched: the branch that breaks it is ejected with 8, its failures and the search said, and the rest land as a stack of their own[33m 16963[2mms[22m[39m
+     [33m[2m✓[22m[39m two branches that break only together: the later one is ejected without a run of its own, and the earlier lands[33m 12337[2mms[22m[39m
+     [33m[2m✓[22m[39m a branch that conflicts with one ahead of it waits for that one to land, then is ejected with 4[33m 7404[2mms[22m[39m

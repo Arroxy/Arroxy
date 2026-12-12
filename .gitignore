@@ -1,0 +1,9 @@
+node_modules/
+/.stryker-tmp/
+/reports/
+/.dev/
+/.vitest/
+/out/
+packages/*/dist/
+/packages/shell/native/target/
+/packages/shell/native/session.node

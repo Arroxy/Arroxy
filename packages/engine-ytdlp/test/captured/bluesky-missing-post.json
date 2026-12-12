@@ -1,0 +1,24 @@
+{
+  "tool": "yt-dlp",
+  "version": "2026.11.23",
+  "captured": "2026-12-02T07:03:04.364Z",
+  "command": [
+    "yt-dlp",
+    "--ignore-config",
+    "--no-plugin-dirs",
+    "--no-update",
+    "--no-remote-components",
+    "--no-js-runtimes",
+    "--js-runtimes",
+    "node:node",
+    "--no-playlist",
+    "-J",
+    "--",
+    "https://bsky.app/profile/bsky.app/post/2222222222222"
+  ],
+  "exit": 1,
+  "stdout": ["null"],
+  "stderr": [
+    "ERROR: [Bluesky] 2222222222222: Unable to download JSON metadata: HTTP Error 400: Bad Request (caused by <HTTPError 400: Bad Request>)"
+  ]
+}

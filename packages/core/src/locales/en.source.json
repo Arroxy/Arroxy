@@ -1,0 +1,74 @@
+{
+  "notes": {
+    "v1_0_0": {
+      "command-line_lead": {
+        "text": "Arroxy on the command line",
+        "note": "The lead-in of a highlight in Arroxy 1.0.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."
+      },
+      "command-line": {
+        "text": "Add links, follow them, pause and resume from a terminal with the arroxy command, so your scripts and your own AI agent can use Arroxy too.",
+        "note": "A highlight in Arroxy 1.0.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      },
+      "import": {
+        "text": "If you used the earlier Arroxy, it offers on first start to bring over your settings, your profiles and where your sign-ins come from, with a preview first. Your queue, your history and your Explore sign-ins stay behind, so a link you downloaded before downloads again if you paste it again.",
+        "note": "News about the whole of Arroxy 1.0.0, a paragraph above its changes in What's new."
+      },
+      "known-reddit-lists": {
+        "text": "Known issue: a subreddit's New, Hot and Rising lists don't download, because Reddit refuses them. Top and Best lists, single posts and videos work when you are signed in to Reddit, and Arroxy says so when it happens.",
+        "note": "A thing worth knowing in Arroxy 1.0.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      },
+      "known-tumblr-limit": {
+        "text": "Known issue: Tumblr downloads share one daily allowance with everyone who uses the same download tool. When it runs out, your Tumblr downloads wait until it resets, or you can add a Tumblr key of your own in Settings.",
+        "note": "A thing worth knowing in Arroxy 1.0.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      },
+      "library-types_lead": {
+        "text": "Files named for what you are building",
+        "note": "The lead-in of a highlight in Arroxy 1.0.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."
+      },
+      "library-types": {
+        "text": "Say whether it is music, shows, films, podcasts, manga, pictures or something else, or let Arroxy decide from the link, and Arroxy names and numbers the files to match.",
+        "note": "A highlight in Arroxy 1.0.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      },
+      "site-profile_lead": {
+        "text": "A profile for each site",
+        "note": "The lead-in of a highlight in Arroxy 1.0.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."
+      },
+      "site-profile": {
+        "text": "Tick Remember beside the add bar's profile and every link from that site gets it, until you change it on the Sites screen. A profile picked without ticking is for that download only.",
+        "note": "A highlight in Arroxy 1.0.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      },
+      "sites_lead": {
+        "text": "Photos, galleries and manga, not only videos",
+        "note": "The lead-in of a highlight in Arroxy 1.0.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."
+      },
+      "sites": {
+        "text": "Download from Instagram, X, Bluesky, Tumblr, Imgur, DeviantArt and MangaDex, and from direct image links.",
+        "note": "A highlight in Arroxy 1.0.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      },
+      "mcp-adapter_lead": {
+        "text": "Your AI agent can use Arroxy",
+        "note": "The lead-in of a highlight in Arroxy 1.0.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."
+      },
+      "mcp-adapter": {
+        "text": "Add Arroxy to an agent app that speaks MCP, such as Claude Desktop, Grok Build, VS Code, LM Studio or Kiro, in one click from the new Agents screen, or give your coding agent, such as Claude Code or Codex, the prompt Agents shows. Your agent can then download links and playlists, follow them to their files, find out why something is stuck and pause or retry it, and your agent app asks you before it deletes anything or remakes a file you already have.",
+        "note": "A highlight in Arroxy 1.0.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences. Agents is a screen's name: write it as the app's sidebar labels that screen. MCP and the apps' names stay as they are."
+      },
+      "mcp-questions": {
+        "text": "When a download asks a question, such as which kind to make or which entries of a playlist to take, an AI agent app that shows forms puts it to you there when it fits one, and declining it is the same as Don't download in Arroxy; otherwise the agent gets the question to answer or to ask you.",
+        "note": "A thing worth knowing in Arroxy 1.0.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences. Don't download is a menu item's label: write it as the app labels that item."
+      },
+      "mcp-site-text-marked": {
+        "text": "Text that comes from a website, such as a video's title or its uploader's name, reaches your AI agent through MCP marked as the site's own, so a page can't pass its words off as your instructions.",
+        "note": "A thing worth knowing in Arroxy 1.0.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      },
+      "queue-troubles_lead": {
+        "text": "One row and one fix for many downloads",
+        "note": "The lead-in of a highlight in Arroxy 1.0.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."
+      },
+      "queue-troubles": {
+        "text": "When many downloads wait or fail for the same reason, Downloads shows them as one row that says why and how many, and the fix it offers, such as Try now or Pick a folder, reaches every one of them. A button on the Needs you heading retries your failed downloads in one action, saying how many and why it leaves any out, and downloads waiting for a sign-in go on by themselves once you sign in.",
+        "note": "A highlight in Arroxy 1.0.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences. Downloads is a screen's name and Needs you a heading's: write them as the app labels them. Try now and Pick a folder are buttons' labels: write them as the app labels those buttons."
+      }
+    }
+  }
+}

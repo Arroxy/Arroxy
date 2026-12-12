@@ -1,0 +1,329 @@
+// The manifest: which versions of each tool Arroxy runs, where each
+// platform's build is, and the sites Arroxy refuses
+// (packages/core/src/tools.ts, "Host's tools: one signed manifest";
+// ARCHITECTURE.md, Engines, "The core refuses the sites its manifest
+// names").  This module owns its
+// schema; Host, the tests and the publish script read and write it only
+// through here.
+//
+// Decoding is lenient, so an older core reads a manifest made for a newer
+// one: an unknown tool, platform or field is skipped, and so is a build
+// that lacks what a download needs, a name that isn't one folder name, a
+// refused pattern `refuses` can't read, a consent region that isn't a
+// two-letter code, or a version's source or a tool's licence that doesn't
+// read, never failing the manifest.  Only the
+// envelope (format, sequence, expiry) is required.
+
+export type Platform = "darwin-arm64" | "darwin-x64" | "win32-x64" | "linux-x64" | "linux-arm64";
+export const platforms: ReadonlyArray<Platform> = [
+  "darwin-arm64",
+  "darwin-x64",
+  "win32-x64",
+  "linux-x64",
+  "linux-arm64",
+];
+
+// One platform's build of one version: a `.tar.br` holding exactly the
+// files the tool runs.
+export interface Build {
+  readonly url: string;
+  readonly sha256: string; // lowercase hex, of the archive
+  readonly size: number; // bytes, of the archive
+  // Each file the tool runs, by name, as a path relative to the unpacked folder.
+  readonly files: { readonly [name: string]: string };
+  // Added to every process run with the tool; "${dir}" stands for the
+  // folder it is unpacked in, as for a library path only its processes see.
+  readonly env?: { readonly [k: string]: string };
+}
+// The exact Corresponding Source of a version's builds, for a tool whose
+// licence asks for it: one uncompressed tar of the source of each build,
+// with a SOURCES.txt saying what each part is and where it came from.
+// Served beside the builds; cores never fetch it.
+export interface Source {
+  readonly url: string;
+  readonly sha256: string; // lowercase hex, of the tar
+  readonly size: number; // bytes
+}
+export interface Version {
+  readonly version: string;
+  readonly platforms: { readonly [P in Platform]?: Build };
+  readonly source?: Source;
+}
+// A list names an upstream release only after the gate suite passes on
+// it, and names each tool's newest two versions, the older carried from
+// the last list (`build.ts --previous`), so a version pulled from the list
+// stops and the one before it runs, and a computer that can't set the
+// newest up keeps the older one it has.
+export interface Tool {
+  readonly versions: ReadonlyArray<Version>; // newest first
+  // The builds' licence, as an SPDX expression, for people reading the list.
+  readonly licence?: string;
+}
+export interface Manifest {
+  readonly format: 1;
+  readonly sequence: number; // a newer list has a higher one
+  readonly expires: string; // RFC 3339
+  // Where the next list and every build are served, each an
+  // http(s) folder of files, tried in turn (`listSources`, `buildSources`):
+  // hosts are untrusted, since every file is checked against a signed list.
+  // A host holds `manifest.json`, its `manifest.json.sig`, and each build
+  // the list names under its url's file name.
+  readonly hosts: ReadonlyArray<string>;
+  readonly tools: { readonly [tool: string]: Tool };
+  // The sites Arroxy refuses, as patterns `refuses` reads.  No reason is
+  // kept: the list is public, and a refusal says only that Arroxy doesn't
+  // download from the site, so a site refused for a new reason needs no
+  // new code or release
+  // (docs/adr/0014-remote-site-refusals.md).
+  readonly refused: ReadonlyArray<string>;
+  // Which downloaders have a turn at a site's links, in order, by site, what
+  // the link names and who it goes out as (`scripts/tools/orders.json`;
+  // ARCHITECTURE.md, Engines, "The resolver inside Sites").  Kept as the
+  // list gave it, an object or empty: the core reads it entry by entry and
+  // skips what it doesn't know (`readOrders`), so a newer list's site, shape
+  // or downloader never fails the list.  A core from before the ladder
+  // ignores the field whole.
+  readonly orders: { readonly [site: string]: unknown };
+  // The places, ISO 3166-1 alpha-2 codes, where the core asks before it
+  // sends a usage report, beyond the ones it is built with.  A list only
+  // ever adds a place to the one before it (`droppedPlaces`), so a newer list
+  // can only make a core ask where it didn't, never send where it asked.
+  readonly consentRegions: ReadonlyArray<string>;
+}
+
+export const DIR = "${dir}";
+
+export const thisPlatform = (): Platform | undefined => {
+  const p = `${process.platform}-${process.arch}`;
+  return platforms.find((x) => x === p);
+};
+
+const isObject = (v: unknown): v is { readonly [k: string]: unknown } =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+// A path inside the unpacked folder: relative, with no `..` step.
+export const isInsidePath = (p: string): boolean =>
+  p !== "" &&
+  !p.startsWith("/") &&
+  !p.startsWith("\\") &&
+  !/^[A-Za-z]:/.test(p) &&
+  !p.split(/[/\\]/).some((s) => s === ".." || s === "");
+
+// A tool's or version's name, which names a folder of its own.
+export const isFolderName = (s: string): boolean =>
+  /^[A-Za-z0-9._-]+$/.test(s) && s !== "." && s !== "..";
+
+const strings = (v: unknown, ok: (s: string) => boolean) => {
+  if (!isObject(v)) return undefined;
+  const out: Record<string, string> = {};
+  for (const [k, s] of Object.entries(v)) {
+    if (typeof s !== "string" || !ok(s)) return undefined;
+    out[k] = s;
+  }
+  return out;
+};
+
+// A file the list names: where it is, its hash and its size.
+const file = (v: unknown): Source | undefined => {
+  if (!isObject(v)) return undefined;
+  const { url, sha256, size } = v;
+  if (typeof url !== "string" || !/^https?:\/\//.test(url)) return undefined;
+  if (typeof sha256 !== "string" || !/^[0-9a-f]{64}$/.test(sha256)) return undefined;
+  if (typeof size !== "number" || !Number.isSafeInteger(size) || size <= 0) return undefined;
+  return { url, sha256, size };
+};
+
+const build = (v: unknown): Build | undefined => {
+  if (!isObject(v)) return undefined;
+  const at = file(v);
+  if (at === undefined) return undefined;
+  const files = strings(v["files"], isInsidePath);
+  if (files === undefined || Object.keys(files).length === 0) return undefined;
+  const env = v["env"] === undefined ? {} : strings(v["env"], () => true);
+  if (env === undefined) return undefined;
+  return { ...at, files, ...(Object.keys(env).length > 0 ? { env } : {}) };
+};
+
+const version = (v: unknown): Version | undefined => {
+  if (
+    !isObject(v) ||
+    typeof v["version"] !== "string" ||
+    !isFolderName(v["version"]) ||
+    !isObject(v["platforms"])
+  )
+    return undefined;
+  const builds: { [P in Platform]?: Build } = {};
+  for (const p of platforms) {
+    const b = build(v["platforms"][p]);
+    if (b !== undefined) builds[p] = b;
+  }
+  const source = file(v["source"]);
+  return {
+    version: v["version"],
+    platforms: builds,
+    ...(source === undefined ? {} : { source }),
+  };
+};
+
+// An SPDX expression: identifiers, `+`, `AND`/`OR`/`WITH` and parentheses.
+const isLicence = (v: unknown): v is string =>
+  typeof v === "string" && /^[A-Za-z0-9.+:() -]{1,200}$/.test(v) && v.trim() === v;
+
+// A refused pattern as `refuses` reads it.
+const anchored = (pattern: string) => new RegExp(`^https?://(?:www\\.)?(?:${pattern})`);
+// A pattern `refuses` can read, never the empty one, which would refuse
+// every link.
+const readable = (pattern: string) => {
+  if (pattern === "") return false;
+  try {
+    anchored(pattern);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+// Whether a link is at a site `refused` names: a pattern matches the whole
+// link from its scheme, after an optional `www.`, as yt-dlp matches its own
+// refused sites, whose patterns these are (`https?://(?:www\.)?(?:<pattern>)`),
+// so a pattern may name a path, and a subdomain only where it names one.
+// Each pattern is its own expression, so none changes how another reads.
+export const refuses = (refused: ReadonlyArray<string>): ((link: string) => boolean) => {
+  const res = refused.map(anchored);
+  return (link) => res.some((re) => re.test(link));
+};
+
+export type Decoded =
+  | { readonly _tag: "ok"; readonly list: Manifest }
+  | { readonly _tag: "bad"; readonly why: string };
+
+export const decodeList = (bytes: Uint8Array): Decoded => {
+  let v: unknown;
+  try {
+    v = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  } catch {
+    return { _tag: "bad", why: "not JSON" };
+  }
+  if (!isObject(v) || v["format"] !== 1) return { _tag: "bad", why: "not format 1" };
+  const { sequence, expires } = v;
+  if (typeof sequence !== "number" || !Number.isSafeInteger(sequence) || sequence < 0)
+    return { _tag: "bad", why: "no sequence" };
+  if (typeof expires !== "string" || Number.isNaN(Date.parse(expires)))
+    return { _tag: "bad", why: "no expiry" };
+  const tools: Record<string, Tool> = {};
+  if (isObject(v["tools"]))
+    for (const [name, t] of Object.entries(v["tools"])) {
+      if (!isFolderName(name) || !isObject(t) || !Array.isArray(t["versions"])) continue;
+      const versions = t["versions"].flatMap((x: unknown) => version(x) ?? []);
+      if (versions.length > 0)
+        tools[name] = { versions, ...(isLicence(t["licence"]) ? { licence: t["licence"] } : {}) };
+    }
+  const refused = Array.isArray(v["refused"])
+    ? v["refused"].filter((p: unknown): p is string => typeof p === "string" && readable(p))
+    : [];
+  const orders = isObject(v["orders"]) ? v["orders"] : {};
+  const hosts = Array.isArray(v["hosts"])
+    ? v["hosts"].filter((h: unknown): h is string => typeof h === "string" && isHost(h))
+    : [];
+  const consentRegions = Array.isArray(v["consentRegions"])
+    ? [...new Set(v["consentRegions"].filter(isRegion))]
+    : [];
+  return {
+    _tag: "ok",
+    list: { format: 1, sequence, expires, hosts, tools, refused, orders, consentRegions },
+  };
+};
+
+/** A consent region as a list names it: two capital letters. */
+export const isRegion = (r: unknown): r is string => typeof r === "string" && /^[A-Z]{2}$/.test(r);
+
+/** The places `previous` names that `next` leaves out: none, for a list that only adds. */
+export const droppedPlaces = (
+  previous: ReadonlyArray<string>,
+  next: ReadonlyArray<string>,
+): ReadonlyArray<string> => previous.filter((r) => !next.includes(r));
+
+/** A host: an http(s) folder, named without a trailing slash, query or fragment. */
+export const isHost = (h: string) => {
+  try {
+    const u = new URL(h);
+    return /^https?:$/.test(u.protocol) && u.search === "" && u.hash === "" && !h.endsWith("/");
+  } catch {
+    return false;
+  }
+};
+
+/** A build's file name on a host: its url's last part. */
+export const fileOf = (url: string) => new URL(url).pathname.split("/").pop() ?? "";
+
+/** Where the list after `list` is fetched from: its file on each of its hosts, in turn. */
+export const listSources = (list: Manifest): ReadonlyArray<string> =>
+  list.hosts.map((h) => `${h}/manifest.json`);
+
+/**
+ * Where `build` is fetched from, in turn: its own `url`, which an older
+ * core knows alone, then its file on each host of `list`.
+ */
+export const buildSources = (list: Manifest, build: Build): ReadonlyArray<string> => [
+  ...new Set([build.url, ...list.hosts.map((h) => `${h}/${fileOf(build.url)}`)]),
+];
+
+// Stable bytes for signing: what the publish script writes.
+export const encodeList = (list: Manifest): Uint8Array =>
+  new TextEncoder().encode(`${JSON.stringify(list, null, 2)}\n`);
+
+export const isExpired = (list: Manifest, nowMs: number): boolean =>
+  Date.parse(list.expires) <= nowMs;
+
+// Whether `candidate` may replace `current`.  Only a higher sequence is
+// newer, and a newer one past its expiry is refused, so a replayed old list
+// never rolls tools back.  The list in use is never dropped for expiring.
+export type Verdict = "newer" | "same" | "older" | "expired";
+export const isNewer = (candidate: Manifest, current: Manifest, nowMs: number): Verdict =>
+  candidate.sequence < current.sequence
+    ? "older"
+    : candidate.sequence === current.sequence
+      ? "same"
+      : isExpired(candidate, nowMs)
+        ? "expired"
+        : "newer";
+
+/**
+ * The tools a new list names: each tool `built` names, its new
+ * version first, then the version `previous` listed after it, or, when
+ * `previous` didn't list it, the newest `previous` listed, so a computer
+ * that can't set the new one up keeps running the one it has.  A build
+ * back to a version `previous` listed pulls every version listed above
+ * it; one back to a version it didn't list needs the newer ones taken out
+ * of `previous` first.  A tool `built` leaves out is dropped; each keeps
+ * `built`'s licence.
+ */
+export const newestTwo = (
+  built: Manifest["tools"],
+  previous: Manifest["tools"],
+): Manifest["tools"] =>
+  Object.fromEntries(
+    Object.entries(built).map(([tool, t]) => {
+      const newest = t.versions[0];
+      const listed = previous[tool]?.versions ?? [];
+      const before = listed[listed.findIndex((v) => v.version === newest?.version) + 1];
+      return [
+        tool,
+        {
+          ...t,
+          versions: newest === undefined ? [] : before === undefined ? [newest] : [newest, before],
+        },
+      ];
+    }),
+  );
+
+// The versions of `tool` built for `platform`, newest first.
+export const buildsFor = (
+  list: Manifest,
+  tool: string,
+  platform: Platform,
+): ReadonlyArray<{ readonly version: string; readonly build: Build }> =>
+  (list.tools[tool]?.versions ?? []).flatMap((v) => {
+    const b = v.platforms[platform];
+    return b === undefined ? [] : [{ version: v.version, build: b }];
+  });

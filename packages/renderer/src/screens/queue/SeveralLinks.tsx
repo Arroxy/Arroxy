@@ -1,0 +1,390 @@
+// Several links: the button that opens it, and its composer in the side
+// pane, where a person pastes or types any text, or opens or drops files of
+// links, sees the links found grouped by the site that claims each, ticks
+// what to look up, and looks the ticked ones up as one paste. The links no
+// known site claims start unticked, as the core marks them. Nothing is
+// looked up before Look up; until then the draft is the window's own.
+import { type DragEvent, useEffect, useId, useRef, useState } from "react";
+import { ChevronRight, ClipboardList, FileUp, Search, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
+import { Textarea } from "@/components/ui/textarea";
+import { Hinted } from "@/components/hint";
+import { Shortcut } from "@/components/shortcut";
+import { Pane } from "@/components/pane";
+import { type Plan, type PlanPayload, useStore } from "@/store";
+import { useText } from "@/i18n";
+import { cn } from "@/lib/utils";
+import {
+  foundIn,
+  groupsOf,
+  readFiles,
+  otherSites,
+  type SeveralDraft,
+  type SitePlans,
+  tickedLinks,
+  tickedOf,
+  turn,
+  unsorted,
+  withFiles,
+} from "@/view/several";
+
+type InputPlan = NonNullable<Plan["inputs"]>[number];
+
+/**
+ * The bar's Several links, pressed while its composer is open. One small
+ * component, so the bar can give it another place without the composer
+ * changing.
+ */
+export function SeveralLinksButton({
+  pressed,
+  disabled,
+  onClick,
+}: {
+  pressed: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  const x = useText();
+  return (
+    <Hinted
+      hint={x.t("several.buttonHint")}
+      render={
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-pressed={pressed}
+          className={cn(pressed && "bg-muted")}
+          disabled={disabled}
+          onClick={onClick}
+        />
+      }
+    >
+      <ClipboardList aria-hidden />
+      <span className="@max-xl/paste:sr-only">{x.t("several.button")}</span>
+    </Hinted>
+  );
+}
+
+// What the light plan said of each link this window asked about, kept for
+// the window's life: a link's site is the same whichever text it came in,
+// so a draft growing a link at a time asks only about the new ones.
+const known = new Map<string, InputPlan>();
+
+/**
+ * The light plan's answer for each of `links`, asking the core only about
+ * those it hasn't answered for, and whether the last ask failed, with a way
+ * to ask again.
+ */
+function useSitePlans(links: ReadonlyArray<string>): {
+  plans: SitePlans;
+  failed: boolean;
+  retry: () => void;
+} {
+  const s = useStore();
+  const [, setAnswered] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const [tries, setTries] = useState(0);
+  const asked = useRef(new Set<string>());
+  const missing = links.filter((l) => !known.has(l) && !asked.current.has(l));
+  const key = missing.join("\n");
+  useEffect(() => {
+    if (!missing.length) return;
+    for (const l of missing) asked.current.add(l);
+    s.plan({
+      of: { _tag: "links", inputs: missing.map((url) => ({ _tag: "link" as const, url })) },
+      light: true,
+    } as PlanPayload).then(
+      (a) => {
+        for (const ip of a.inputs ?? []) if (ip.input._tag === "link") known.set(ip.input.url, ip);
+        for (const l of missing) asked.current.delete(l);
+        setFailed(false);
+        setAnswered((n) => n + 1);
+      },
+      () => {
+        for (const l of missing) asked.current.delete(l);
+        setFailed(true);
+      },
+    );
+    // `s` changes with every record; the ask depends on the links alone.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, tries]);
+  return {
+    plans: known,
+    failed,
+    retry: () => {
+      setFailed(false);
+      setTries((n) => n + 1);
+    },
+  };
+}
+
+/**
+ * The composer, drawn into the side pane. `waiting`: how many links the
+ * paste waiting in the bar holds, which Look up replaces. `onLookUp` looks
+ * the ticked links up as one paste, and owns the draft and the pane from
+ * then on (PasteBar's `lookUpTicked`). `looking`: a look-up is on its way,
+ * this composer's or an earlier one's, so Look up waits.
+ */
+export function SeveralLinksPane({
+  draft,
+  setDraft,
+  waiting,
+  looking,
+  onLookUp,
+  onClose,
+}: {
+  draft: SeveralDraft;
+  setDraft: (d: SeveralDraft) => void;
+  waiting: number;
+  looking: boolean;
+  onLookUp: (links: ReadonlyArray<string>) => Promise<void>;
+  onClose: () => void;
+}) {
+  const x = useText();
+  const found = foundIn(draft);
+  const { plans, failed, retry } = useSitePlans(found.links);
+  const groups = groupsOf(draft, found.links, plans);
+  const sorting = unsorted(found.links, plans);
+  const ticked = tickedLinks(draft, found.links, plans);
+  const left = found.links.length - sorting - ticked.length;
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const box = useRef<HTMLTextAreaElement>(null);
+  const keys = useId();
+  const file = useRef<HTMLInputElement>(null);
+  useEffect(() => box.current?.focus(), []);
+  const draftNow = useRef(draft);
+  draftNow.current = draft;
+  // The draft as it is once a file has been read, whatever was typed meanwhile.
+  const addFiles = async (files: ReadonlyArray<File>) => {
+    const read = await readFiles(files);
+    setDraft(withFiles(draftNow.current, read));
+  };
+  const onDrop = (e: DragEvent) => {
+    if (!e.dataTransfer.files.length) return;
+    e.preventDefault();
+    void addFiles([...e.dataTransfer.files]);
+  };
+  const lookUp = () => onLookUp(ticked);
+  const canLookUp = ticked.length > 0 && sorting === 0 && !looking;
+  const fromFiles = found.links.length - found.typed;
+  const summary = [
+    x.t("several.found", { count: found.links.length }),
+    ...(draft.files.length
+      ? [
+          x.t("several.from", {
+            typed: found.typed,
+            files: fromFiles,
+            fileCount: draft.files.length,
+          }),
+        ]
+      : []),
+    ...(found.noLink ? [x.t("several.noLink", { count: found.noLink })] : []),
+  ].join(" · ");
+  const note = !found.links.length
+    ? x.t("several.empty")
+    : [
+        ...(left > 0 ? [x.t("several.left", { count: left })] : []),
+        ...(waiting > 0 ? [x.t("several.replaces", { count: waiting })] : []),
+      ].join(" · ") || undefined;
+  return (
+    <Pane
+      title={x.t("several.title")}
+      context={x.t("several.context")}
+      closeLabel={x.t("several.close")}
+      onClose={onClose}
+      note={note}
+      actions={
+        <Button size="sm" disabled={!canLookUp} onClick={() => void lookUp()}>
+          {looking ? <Spinner aria-hidden /> : <Search aria-hidden />}
+          {x.t("several.lookUp", { count: ticked.length })}
+        </Button>
+      }
+    >
+      <div
+        className="flex min-h-full flex-col gap-3 p-3 text-sm"
+        onDragOver={(e) => {
+          if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+        }}
+        onDrop={onDrop}
+      >
+        <Textarea
+          ref={box}
+          value={draft.text}
+          onChange={(e) => setDraft({ ...draft, text: e.target.value })}
+          rows={6}
+          placeholder={x.t("several.placeholder")}
+          aria-label={x.t("several.box")}
+          aria-describedby={keys}
+          // Enter looks the links up, as the bar's box does; Shift+Enter starts a line.
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
+            if (e.nativeEvent.isComposing) return;
+            e.preventDefault();
+            if (canLookUp) void lookUp();
+          }}
+          dir="auto"
+          className="max-h-64 resize-y"
+        />
+        <p id={keys} className="-mt-1.5 text-xs text-muted-foreground">
+          {x
+            .t("several.keysHint", { enter: "<enter>", shiftEnter: "<shiftEnter>" })
+            .split(/(<enter>|<shiftEnter>)/)
+            .map((part, i) =>
+              part === "<enter>" ? (
+                <Shortcut key={i} keys="Enter" />
+              ) : part === "<shiftEnter>" ? (
+                <Shortcut key={i} keys="Shift+Enter" />
+              ) : (
+                part
+              ),
+            )}
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="outline" onClick={() => file.current?.click()}>
+            <FileUp aria-hidden />
+            {x.t("several.openFile")}
+          </Button>
+          {draft.files.length ? (
+            draft.files.map((f) => (
+              <span
+                key={f.name}
+                className="flex items-center gap-1 rounded-md border bg-muted/50 py-0.5 ps-2 pe-0.5 text-xs"
+              >
+                <bdi className="max-w-48 truncate">
+                  {x.t("several.file", { name: f.name, count: f.links.length })}
+                </bdi>
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  aria-label={x.t("several.dropFile", { name: f.name })}
+                  onClick={() =>
+                    setDraft({ ...draft, files: draft.files.filter((g) => g.name !== f.name) })
+                  }
+                >
+                  <X aria-hidden />
+                </Button>
+              </span>
+            ))
+          ) : (
+            <span className="text-xs text-muted-foreground">{x.t("several.fileTypes")}</span>
+          )}
+          <Input
+            ref={file}
+            type="file"
+            multiple
+            accept=".txt,.csv,.html,.htm,text/plain,text/csv,text/html"
+            hidden
+            onChange={(e) => {
+              const files = [...(e.target.files ?? [])];
+              e.target.value = "";
+              if (files.length) void addFiles(files);
+            }}
+          />
+        </div>
+        {found.links.length ? (
+          <p role="status" className="text-xs text-muted-foreground">
+            {summary}
+          </p>
+        ) : draft.text.trim() ? (
+          <p role="status" className="text-xs text-muted-foreground">
+            {x.t("add.noLinks")}
+          </p>
+        ) : null}
+        {failed ? (
+          <p role="alert" className="flex items-center gap-2 text-xs text-destructive">
+            {x.t("several.failed")}
+            <Button size="xs" variant="outline" onClick={retry}>
+              {x.t("choices.askAgain")}
+            </Button>
+          </p>
+        ) : sorting > 0 ? (
+          <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Spinner aria-hidden />
+            {x.t("several.sorting")}
+          </p>
+        ) : null}
+        {groups.length ? (
+          <ul
+            aria-label={x.t("several.groups")}
+            className="flex flex-col divide-y rounded-lg border bg-background"
+          >
+            {groups.map((g) => {
+              const name =
+                g.key === otherSites
+                  ? x.t("several.otherSites", { count: g.sites })
+                  : x.name.site(g.key);
+              const open = opened.has(g.key);
+              const all = g.ticked === g.links.length;
+              return (
+                <li key={g.key} className="flex flex-col">
+                  <div className="flex items-center gap-2 px-3 py-2">
+                    <Checkbox
+                      checked={all}
+                      indeterminate={g.ticked > 0 && !all}
+                      onCheckedChange={(on) => setDraft(turn(draft, g.links, on))}
+                      aria-label={name}
+                    />
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-expanded={open}
+                      className="h-auto min-w-0 flex-1 justify-start gap-1 px-1 py-0.5 text-start font-normal"
+                      onClick={() => {
+                        const next = new Set(opened);
+                        if (open) next.delete(g.key);
+                        else next.add(g.key);
+                        setOpened(next);
+                      }}
+                    >
+                      <span className="min-w-0 truncate font-medium">{name}</span>
+                      <ChevronRight
+                        className={cn(
+                          "size-3.5 shrink-0 text-muted-foreground transition-transform",
+                          open ? "rotate-90" : "rtl:-scale-x-100",
+                        )}
+                        aria-hidden
+                      />
+                      <span className="ms-auto shrink-0 text-xs text-muted-foreground tabular-nums">
+                        {all || g.ticked === 0
+                          ? x.number(g.links.length)
+                          : x.t("several.someTicked", {
+                              ticked: g.ticked,
+                              count: g.links.length,
+                            })}
+                      </span>
+                    </Button>
+                  </div>
+                  {g.key === otherSites ? (
+                    <p className="ps-9 pe-3 pb-2 text-xs text-muted-foreground">
+                      {x.t("several.otherNote")}
+                    </p>
+                  ) : null}
+                  {open ? (
+                    <ul aria-label={name} className="flex flex-col pb-1">
+                      {g.links.map((link) => (
+                        <li key={link} className="flex items-center gap-2 ps-9 pe-3 py-0.5">
+                          <Checkbox
+                            checked={tickedOf(draft, link, plans.get(link)!)}
+                            onCheckedChange={(on) => setDraft(turn(draft, [link], on))}
+                            aria-label={link}
+                          />
+                          <bdi dir="ltr" className="min-w-0 truncate font-mono text-xs">
+                            {link}
+                          </bdi>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
+        <p className="text-xs text-muted-foreground">{x.t("several.nothingYet")}</p>
+      </div>
+    </Pane>
+  );
+}

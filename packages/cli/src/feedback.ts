@@ -1,0 +1,173 @@
+// `arroxy feedback send`: a report to Arroxy's maintainers from a
+// terminal or an agent, through the same one write the app's form sends:
+// the person's words and, unless `--no-diagnostics`, the redacted
+// diagnostics text the core shows in `arroxy feedback show`, and the contact
+// the last report carried unless `--contact` says another.  The command reads
+// that record first, so what it names is the text it was shown.
+// `--attach` adds up to the record's limit of screenshots, each a WebP file:
+// the core strips and checks them, the command only sees that a file is one,
+// since the core would refuse anything else with words that name no tool.
+
+import * as fs from "node:fs";
+import { Effect, Option } from "effect";
+import { Argument, Command, Flag } from "effect/cli";
+import { APP_LINKS } from "@arroxy/client/appLinks";
+import { read } from "@arroxy/contract/decode";
+import { WriteReport } from "@arroxy/contract/calls";
+import { Core, refused } from "./fixed.ts";
+import { emit, exitCodes, Exit } from "./out.ts";
+import { noticesText, reportWrite } from "./report.ts";
+import { say } from "./say.ts";
+import { usageSay } from "./values.ts";
+import { Wording } from "./words.ts";
+
+type Obj = { readonly [k: string]: unknown };
+
+// The core's text reaches a terminal with its line breaks made spaces (a
+// text it prints is printable, `main.ts`), which JSON reads the same; laid
+// out again as the core writes it.
+const laidOut = (text: string) => {
+  try {
+    return JSON.stringify(JSON.parse(text), null, 2);
+  } catch {
+    return text;
+  }
+};
+
+/** The `show` text of the feedback record: what a report carries beside the words. */
+export const feedbackText = (r: Obj, withContact = true) => {
+  const p = (r["platform"] ?? {}) as Obj;
+  return [
+    say("feedback.showHeading"),
+    `  ${say("feedback.showPlatform", {
+      app: String(r["app"]),
+      os: String(p["os"]),
+      release: String(p["release"]),
+      arch: String(p["arch"]),
+      language: String(r["language"]),
+    })}`,
+    ...(r["contact"] === undefined || !withContact
+      ? []
+      : [`  ${say("feedback.showContact", { contact: String(r["contact"]) })}`]),
+    `  ${say("feedback.showDiagnostics")}`,
+    ...laidOut(String(r["diagnostics"]))
+      .split("\n")
+      .map((l) => `    ${l}`),
+  ].join("\n");
+};
+
+export const noAddress = say("feedback.noAddress", { link: APP_LINKS.feedback });
+
+// A WebP file's first bytes: `RIFF`, four of size, `WEBP`.
+const isWebp = (b: Buffer) =>
+  b.length >= 12 && b.toString("latin1", 0, 4) === "RIFF" && b.toString("latin1", 8, 12) === "WEBP";
+
+const HELP = "arroxy feedback send --help";
+
+export const feedbackSend = Command.make(
+  "send",
+  {
+    message: Argument.String("message").pipe(
+      Argument.withDescription("What you want to tell the maintainers, or - to read it from stdin"),
+    ),
+    contact: Flag.String("contact").pipe(
+      Flag.withDescription(
+        "An email or a handle, only if you want an answer; the last one you sent is used again, and an empty one sends none",
+      ),
+      Flag.optional,
+    ),
+    noDiagnostics: Flag.Boolean("no-diagnostics").pipe(
+      Flag.withDescription(
+        "Leave out the diagnostics, which go as arroxy feedback show prints them, without your links or sign-ins",
+      ),
+      Flag.withDefault(false),
+    ),
+    attach: Flag.String("attach").pipe(
+      Flag.withDescription(
+        "A screenshot, a plain WebP file (cwebp -metadata none in.png -o out.webp); repeat it for up to 3",
+      ),
+      Flag.atLeast(0),
+    ),
+    dryRun: Flag.Boolean("dry-run").pipe(
+      Flag.withDescription("Show what would be sent and send nothing"),
+      Flag.withDefault(false),
+    ),
+  },
+  (input) =>
+    Effect.gen(function* () {
+      const core = yield* Core;
+      const message = input.message === "-" ? fs.readFileSync(0, "utf8") : input.message;
+      if (message.trim() === "") return yield* usageSay("feedback.writeSomething");
+      const record = (yield* core.call("get", { ref: { _tag: "feedback" } })) as Obj;
+      if (record["_tag"] === "absent") {
+        yield* emit("error", { code: "no_feedback" }, () => noAddress);
+        return yield* new Exit({ code: exitCodes.failed });
+      }
+      const contact = Option.isSome(input.contact)
+        ? input.contact.value.trim()
+        : (record["contact"] as string | undefined);
+      // What a report may carry, as the core says; read only for screenshots.
+      const limits = record["images"] as {
+        readonly count: number;
+        readonly bytes: number;
+      };
+      if (input.attach.length > 0 && input.attach.length > limits.count)
+        return yield* usageSay("feedback.tooManyScreenshots", {
+          max: limits.count,
+          given: input.attach.length,
+          help: HELP,
+        });
+      const images: Array<string> = [];
+      for (const file of input.attach) {
+        const unreadable = () => usageSay("feedback.cantRead", { file, help: HELP });
+        // The size first, so a huge file is never read into memory.
+        const size = yield* Effect.try(() => fs.statSync(file).size).pipe(Effect.catch(unreadable));
+        if (size > limits.bytes)
+          return yield* usageSay("feedback.tooBig", { file, bytes: limits.bytes, help: HELP });
+        const bytes = yield* Effect.try(() => fs.readFileSync(file)).pipe(Effect.catch(unreadable));
+        if (!isWebp(bytes)) return yield* usageSay("feedback.notWebp", { file, help: HELP });
+        images.push(bytes.toString("base64"));
+      }
+      const patch = {
+        message,
+        ...(contact === undefined || contact === "" ? {} : { contact }),
+        diagnostics: input.noDiagnostics ? false : record["revision"],
+        ...(images.length === 0 ? {} : { images }),
+      };
+      const answer = yield* core.call("edit", {
+        batch: [
+          {
+            ref: { _tag: "feedback" },
+            revision: input.noDiagnostics ? record["lineRevision"] : record["revision"],
+            patch,
+          },
+        ],
+        ...(input.dryRun ? { dryRun: true } : {}),
+      });
+      const { results } = read(WriteReport, answer);
+      if (results.some((r) => r.outcome === "refused")) return yield* reportWrite(answer);
+      const w = yield* Wording;
+      yield* emit("write", answer, () =>
+        input.dryRun
+          ? [
+              say("feedback.dryRun"),
+              `  ${say("feedback.dryMessage", { message: message.trim() })}`,
+              ...(patch.contact === undefined
+                ? []
+                : [`  ${say("feedback.dryContact", { contact: patch.contact })}`]),
+              ...(images.length === 0
+                ? []
+                : [`  ${say("feedback.dryScreenshots", { count: images.length })}`]),
+              feedbackText(record, false)
+                .split("\n")
+                .slice(1, input.noDiagnostics ? 2 : undefined)
+                .join("\n"),
+            ].join("\n")
+          : results.flatMap((r) => noticesText(w, r.notices as ReadonlyArray<Obj>, "")).join("\n"),
+      );
+    }).pipe(Effect.catchTag("Refused", refused)),
+).pipe(
+  Command.withDescription(
+    "Send feedback to Arroxy's maintainers, with no account; this computer keeps only the contact you gave",
+  ),
+);

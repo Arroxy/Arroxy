@@ -1,0 +1,76 @@
+#!/bin/sh
+# Runs tests in the Linux dev sandbox, where the real tools may run: they
+# never run on a Mac.  The worktree's files go to a
+# folder of its own in the sandbox, so worktrees never share one; only
+# changed files are copied, `pnpm install` runs only when the lockfile
+# changed, and the tools cache is built once per pins.json, shared by every
+# worktree.  CI stays the gate; this is the quick loop.
+#
+#   scripts/sbx-test.sh [vitest args]       e.g.
+#   scripts/sbx-test.sh packages/blackbox/test/media.tools.test.ts -t 'pauses a DASH'
+#   scripts/sbx-test.sh -- pnpm check       any command, after --
+#
+# Run it from the worktree; paths are from its root.  ARROXY_SBX names the sandbox (default
+# `arroxy`); it needs ~/dev-tools/dev.pem, a key that signs only this cache.
+set -eu
+sbx=${ARROXY_SBX:-arroxy}
+wt=$(git rev-parse --show-toplevel)
+name=$(basename "$wt")-$(printf %s "$wt" | shasum | cut -c1-8)
+cd "$wt"
+
+git ls-files -co --exclude-standard -z |
+  COPYFILE_DISABLE=1 /usr/bin/tar --no-xattrs --no-mac-metadata --null -T - -czf - |
+  sbx exec -i "$sbx" bash -lc '
+    set -eu
+    d=~/work/$1; s=$(mktemp -d)
+    trap "rm -rf \"\$s\"" EXIT
+    mkdir -p "$d"
+    tar -xzf - -C "$s"
+    # Unchanged files keep their times, so caches keyed on them stay warm.
+    rsync -a --delete --exclude node_modules "$s"/ "$d"/
+  ' _ "$name" >&2
+
+if [ "${1:-}" = "--" ]; then shift; else set -- npx vitest run "$@"; fi
+exec sbx exec "$sbx" bash -lc '
+  set -eu
+  name=$1; shift
+  cd ~/work/"$name"
+  stamp=~/work/."$name".lock
+  lock=$(sha256sum pnpm-lock.yaml | cut -c1-64)
+  if [ "$(cat "$stamp" 2>/dev/null)" != "$lock" ]; then
+    pnpm install --frozen-lockfile >/dev/null
+    echo "$lock" >"$stamp"
+  fi
+  case $(uname -m) in aarch64 | arm64) platform=linux-arm64 ;; *) platform=linux-x64 ;; esac
+  # Everything the cache is built from: the pins, the build, the lockfile
+  # and the folders of this repository the pins put in tools (each pin
+  # `workspace` and `add`, such as the bgutils minter and the yt-dlp plugin).
+  own=$(node -e "
+    const folders = new Set();
+    const walk = (o) => {
+      for (const [k, v] of Object.entries(o ?? {}))
+        if (k === \"workspace\") folders.add(v);
+        else if (k === \"add\") Object.values(v).forEach((f) => folders.add(f));
+        else if (typeof v === \"object\") walk(v);
+    };
+    walk(require(\"./scripts/tools/pins.json\"));
+    console.log([...folders].join(\" \"));
+  ")
+  pins=$({
+    cat scripts/tools/pins.json scripts/tools/build.ts packages/manifest/src/*.ts pnpm-lock.yaml
+    if [ -n "$own" ]; then
+      find $own -type f -not -path "*/node_modules/*" | LC_ALL=C sort | xargs -r cat
+    fi
+  } | sha256sum | cut -c1-16)
+  cache=~/dev-tools/cache-$pins-$platform
+  if [ ! -f "$cache/manifest.json" ]; then
+    tmp=$(mktemp -d ~/dev-tools/.build-XXXXXX)
+    trap "rm -rf \"\$tmp\"" EXIT
+    node scripts/tools/build.ts --key ~/dev-tools/dev.pem --out "$tmp" \
+      --platforms "$platform" --base-url http://fixture.test/tools --quick >&2
+    openssl pkey -in ~/dev-tools/dev.pem -pubout -out "$tmp/manifest.pub"
+    mv -T "$tmp" "$cache" 2>/dev/null || rm -rf "$tmp"
+  fi
+  export ARROXY_DEV_TOOLS="$cache"
+  exec "$@"
+' _ "$name" "$@"

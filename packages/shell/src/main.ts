@@ -1,0 +1,775 @@
+// The desktop app's main process: makes sure the right daemon runs, holds
+// one session with it for the app's life, and offers the window and the
+// tray (ARCHITECTURE.md, Daemon, "Lifetime").  No product logic: what the
+// app shows comes from the core.
+//
+//   electron packages/shell [--data <folder>] [--hidden]
+//
+// `--hidden` starts in the tray, as a client that opens the app asks.
+
+import * as os from "node:os";
+import * as path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import {
+  app,
+  BrowserWindow,
+  clipboard,
+  dialog,
+  Menu,
+  type MessageBoxOptions,
+  powerMonitor,
+  shell,
+} from "electron";
+import electronUpdater from "electron-updater";
+import { WriteReport } from "@arroxy/contract/calls";
+import type { Read } from "@arroxy/contract/codec";
+import { QueueRecord } from "@arroxy/contract/records";
+import { read } from "@arroxy/contract/decode";
+import { Cause, Effect, Exit, Schema, Stream } from "effect";
+import {
+  connect,
+  ended as daemonEnded,
+  ensure,
+  forceStop,
+  loopbackEndpoint,
+  stop,
+} from "@arroxy/client/node/connect";
+import { ExplorePlace, ExploreVerb } from "@arroxy/client/explore";
+import { checkout, defaultDataFolder, isUserDataFolder } from "@arroxy/os/dataFolder";
+import { withDevTools } from "@arroxy/os/devTools";
+import { thisInstall } from "@arroxy/os/installKind";
+import { lockHeld } from "@arroxy/os/lock";
+import { runsTranslated } from "@arroxy/os/translated";
+import { APP_ID, PRODUCT_NAME } from "./identity.ts";
+import { appFolder, serveCommand } from "./command.ts";
+import { holdQuitDuringStart } from "./startQuit.ts";
+import { captureWindow } from "./capture.ts";
+import { chromiumLook } from "./chromiumLook.ts";
+import { daemonLog, startDaemon } from "./daemon.ts";
+import { installOnceDrained } from "./drain.ts";
+import { askedMemory } from "./hotkey.ts";
+import { openNotificationSettings } from "./notifications.ts";
+import { sweepLeftovers } from "./leftovers.ts";
+import { live, type Started } from "./life.ts";
+import { answerDialogs } from "./dialogs.ts";
+import { installCommandOf, openInstallTerminal, thisComputer } from "./installTerminal.ts";
+import { configHome, linuxAutostart, loginItem } from "./loginItem.ts";
+import { oldArroxyArgs } from "./oldArroxy.ts";
+import { builtReporting, reportingArgs } from "./reporting.ts";
+import { type Explore, explore, windowMenus } from "./explore.ts";
+import { windowGone } from "./windowGone.ts";
+import { clipboardWatch } from "./clipboard.ts";
+import { appMenu, takesFeedback } from "./menu.ts";
+import { say, speak } from "./say.ts";
+import { webPage } from "./opening.ts";
+import { devicePrefs, type NeedsSeen, useNames } from "./status.ts";
+import { names, namesQuery } from "@arroxy/client/names";
+import type { AgentApp } from "@arroxy/client/bridge";
+import { hostApps } from "@arroxy/os/hostCommand";
+import { addTo, type AppsHost } from "./agentApps.ts";
+import { linuxShowsTray, type Presence, presence } from "./tray.ts";
+import { xwaylandAt } from "./xserver.ts";
+import { explained, questions } from "./question.ts";
+import { type Holdable, sessionEnd } from "./sessionEnd.ts";
+import { SESSION_MODULE, shutdownBlocker } from "./sessionBlock.ts";
+import { quitLosses } from "./stopLosses.ts";
+import { commandArgs, runCommand } from "./appImageCommand.ts";
+import { clearUpdaterCache, makeUpdater, type Updater } from "./updater.ts";
+import {
+  answerMembers,
+  answerRenderer,
+  registerScheme,
+  rendererWindow,
+  serveRenderer,
+  tellRenderer,
+} from "./window.ts";
+
+const flag = (name: string) => {
+  const i = process.argv.indexOf(name);
+  return i >= 0 ? process.argv[i + 1] : undefined;
+};
+// A package holds the bundles (`package/bundle.ts`): the daemon's and the
+// CLI's entries beside this file, the renderer's build and the assets above it.
+const here = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
+const entryOf = (bundled: string, source: string) =>
+  checkout === undefined ? here(`./${bundled}.js`) : fileURLToPath(import.meta.resolve(source));
+// Started as old Arroxy's `arroxy` link to the AppImage, it is the CLI,
+// which runs before anything of the app's.
+const asCommand = commandArgs(process.env, process.argv, process.execPath);
+if (asCommand !== undefined)
+  process.exit(
+    runCommand({
+      runtime: process.execPath,
+      entry: entryOf("cli", "@arroxy/cli/main"),
+      args: asCommand,
+      env: process.env,
+    }),
+  );
+const rendererFolder =
+  checkout === undefined
+    ? here("../renderer")
+    : path.join(checkout, "packages", "renderer", "dist");
+// `--data`, else the folder every client reaches by default: ARROXY_DATA,
+// else this checkout's dev data folder, else this user's.
+const dataFolder = path.resolve(flag("--data") ?? defaultDataFolder(checkout));
+const start = startDaemon({
+  runtime: process.execPath,
+  translated: runsTranslated(),
+  entry: entryOf("core", "@arroxy/core/main"),
+  // Run from a checkout, the daemon's Automatic folders stay beside its
+  // data folder, as the dev daemon's do (scripts/dev.ts).  Whether this is
+  // a checkout's app or a user's is `checkout`, which the package's build
+  // sets; `app.isPackaged` only says how Electron runs it.
+  home: checkout === undefined ? os.homedir() : path.join(path.dirname(dataFolder), "home"),
+  // A dev app's core has the fixture site, and the tools list a dev tools
+  // cache holds when ARROXY_DEV_TOOLS names one; a user's has the
+  // tools list its package carries (scripts/tools/shipped.ts).
+  // A test's app passes `--no-tool-search` on, so its core finds none of
+  // the computer's own tools.  A user's app on the user's own data folder
+  // asks its core to import old Arroxy's settings.  A release's app
+  // names Arroxy's report and feedback addresses; no other
+  // build's core has any.
+  args: [
+    ...oldArroxyArgs({ checkout, ownDataFolder: isUserDataFolder(dataFolder) }),
+    ...reportingArgs(builtReporting),
+    ...(checkout === undefined
+      ? ["--tools", path.join(process.resourcesPath, "tools")]
+      : withDevTools([
+          "--fixture-site",
+          ...(process.argv.includes("--no-tool-search") ? ["--no-tool-search"] : []),
+        ])),
+  ],
+});
+// Where the OS shows no tray, closing the window is Quit and a hidden
+// start shows the window.  A Linux desktop is asked at start and again at
+// each close (`linuxShowsTray`), since its tray host may come later, such
+// as an extension that loads after the login started the app; its tray is
+// made either way.
+let hasTray = process.platform !== "linux";
+const showsTray = async () =>
+  process.platform === "linux" ? (hasTray = await linuxShowsTray()) : hasTray;
+
+// The app's profile lives with the data folder it runs on, never in
+// Electron's default (`<appData>/arroxy-app`, the staged name), so a
+// checkout's app and the user's keep theirs apart: nothing above this line,
+// and no import's top level, may touch the profile.
+app.setPath("userData", appFolder(dataFolder));
+// What people read in the menus, dialogs and notifications Electron titles
+// itself.  Electron also names the store of its sign-ins' key after it, as
+// it starts the network service after this line: "Arroxy Safe Storage" in
+// macOS's Keychain and Linux's secret store, both of which tell it apart
+// from old Arroxy's "arroxy Safe Storage" (see docs/adr/0013-own-name-and-data-folder.md).
+app.setName(PRODUCT_NAME);
+// Windows shows notifications under the installer's app id.
+if (process.platform === "win32") app.setAppUserModelId(APP_ID);
+registerScheme();
+const look = chromiumLook(app);
+
+let window: BrowserWindow | undefined;
+// What the window does when its page process ends (windowGone.ts).
+let gone: ReturnType<typeof windowGone> | undefined;
+// A checkout's app's dev menu (devMenu.ts), loaded once the app starts.
+let devMenu: typeof import("./devMenu.ts") | undefined;
+let shown: Presence | undefined;
+let browser: Explore | undefined;
+let quitting = false;
+// A Quit that ends in the installer: the app stays up until it runs.
+let installing = false;
+// The device's Close to tray, as its record says.
+let closeToTray = true;
+// The clipboard watch, on while the device's record has it on.
+const watch = clipboardWatch({
+  read: () => clipboard.readText(),
+  focused: () => window?.isFocused() === true,
+  offer: (links) => tellRenderer(window, "arroxy:clipboard", links),
+});
+
+const show = () => {
+  if (window === undefined) {
+    window = rendererWindow(appIcon);
+    windowMenus(window, app.isPackaged);
+    devMenu?.scenarioWindow(window, dataFolder);
+    shown?.window(window);
+    // A reload, or a renderer that died, closed Settings' recorder.
+    const reloaded = () => {
+      shown?.pauseHotkey(false);
+      shown?.tryHotkey(false);
+    };
+    window.webContents.on("did-navigate", reloaded);
+    window.webContents.on("render-process-gone", reloaded);
+    // The page process's own end, which nothing in the page sees.
+    gone = windowGone({
+      report: (crash) =>
+        coreCall?.("edit", { batch: [{ ref: { _tag: "diagnostics" }, patch: { crash } }] }),
+      reload: () => {
+        if (window !== undefined && !window.isDestroyed()) window.webContents.reload();
+      },
+      now: Date.now,
+      quitting: () => quitting,
+      visible: () => window?.isVisible() === true,
+    });
+    window.webContents.on("render-process-gone", (_e, d) => gone?.gone(d));
+    window.on("focus", () => void watch.focus());
+    window.webContents.on("did-navigate", () => void watch.load());
+    window.on("close", (e) => {
+      if (quitting) return;
+      e.preventDefault();
+      if (devMenu?.quitsOnClose(dataFolder) === true) return void quit();
+      // A try of the shortcut ends with the window, hidden or not.
+      shown?.tryHotkey(false);
+      void showsTray().then((tray) => (tray && closeToTray ? window?.hide() : quit()));
+    });
+  }
+  window.show();
+  window.focus();
+  gone?.shown();
+};
+
+// Quit drains the daemon, whose session then closes and ends the app.
+// The OS ending the session asks nothing: `ask` is false.
+let asking = false;
+// `install`: the Quit of a downloaded update, which relaunches the app.
+const quit = async (ask = true, install = false) => {
+  if (quitting || (ask && asking)) return;
+  if (ask) {
+    asking = true;
+    const go = await quitAnyway(install).finally(() => (asking = false));
+    if (!go || quitting) return;
+  }
+  quitting = true;
+  // Explore's last cookies reach the core before it drains.
+  await browser?.flush();
+  installing = install;
+  const stopped = await Effect.runPromiseExit(stop(dataFolder, "shell"));
+  if (Exit.isFailure(stopped) || !install) return Exit.isFailure(stopped) ? app.exit(0) : undefined;
+  // `stop` answers once the drain has begun: the installer waits for the
+  // daemon to let go of the data folder, so nothing runs on the binary it replaces.
+  const ran = await Effect.runPromise(
+    installOnceDrained(
+      () => lockHeld(dataFolder),
+      () => updater?.quitAndInstall(),
+    ),
+  ).catch((e: unknown) => {
+    console.error("Installing the update:", e);
+    return undefined;
+  });
+  if (ran !== true) {
+    if (ran === false)
+      console.error("The update wasn't installed: the daemon didn't let go of the data folder");
+    return app.exit(0);
+  }
+  // A started installer has the updater quit the app within a tick; if the
+  // app still runs after this long, none started and the daemon is gone.
+  setTimeout(() => {
+    console.error("The update's installer didn't start");
+    app.exit(0);
+  }, 30_000).unref();
+};
+
+// What stopping now cuts short, from the queue's record, shown before Quit
+// drains; whether the user quits anyway.  A core that serves no session has
+// nothing a drain would lose.
+const quitAnyway = async (forUpdate: boolean) => {
+  const lost = await Effect.runPromise(
+    quitLosses(
+      Effect.scoped(
+        Effect.flatMap(connect(dataFolder, "shell"), (s) =>
+          s.call("get", { ref: { _tag: "queue" } }),
+        ),
+      ).pipe(Effect.map((q) => read(QueueRecord, q))),
+      forUpdate,
+    ),
+  );
+  if (lost.length === 0) return true;
+  const { response } = await dialog.showMessageBox({
+    type: "question",
+    message: say("dialog.quitTitle"),
+    detail: lost.join("\n"),
+    buttons: [say("dialog.quit"), say("dialog.cancel")],
+    defaultId: 0,
+    cancelId: 1,
+  });
+  return response === 0;
+};
+
+// The OS ending the session is Quit, so the daemon drains and its end
+// never reads as a crash, whose dialog would hold the shutdown.  macOS and
+// Linux wait for it (sessionEnd.ts); Windows tells only top-level windows,
+// never the tray: a window that is never shown, and loads nothing, hears
+// it.  Windows waits too where the shell's native module is there to give
+// it the reason (sessionBlock.ts); without it the app exits on the OS's
+// word without waiting.
+let giveReason = () => {};
+const sessionEnding = sessionEnd({
+  drain: () => void quit(false),
+  exit: () => app.exit(0),
+  later: (ms, f) => void setTimeout(f, ms).unref(),
+  block: () => giveReason(),
+});
+
+const quitOnSessionEnd = () => {
+  // macOS and Linux: held until the app exits (sessionEnd.ts).
+  // Electron's typings leave out the event its docs say `shutdown` carries.
+  powerMonitor.on("shutdown", ((e: Holdable) => sessionEnding.hold(e)) as () => void);
+  if (process.platform !== "win32") return;
+  const listener = new BrowserWindow({
+    show: false,
+    skipTaskbar: true,
+    webPreferences: { sandbox: true },
+  });
+  const block = shutdownBlocker(
+    checkout === undefined
+      ? path.join(process.resourcesPath, SESSION_MODULE)
+      : path.join(checkout, "packages", "shell", "native", SESSION_MODULE),
+  );
+  // Only `session-end`: a session's end that another app vetoes leaves
+  // the downloads running.
+  if (block === undefined) return void listener.on("session-end", () => void quit(false));
+  // The query, refused with a reason, holds the session's end, which then
+  // waits for the app; a veto then would still have started the drain.
+  giveReason = () => {
+    try {
+      // What Windows' "preventing shutdown" screen says while the drain runs.
+      block(listener.getNativeWindowHandle(), say("quit.shutdownReason"));
+    } catch (e) {
+      process.stderr.write(`Windows wasn't given the shutdown's reason: ${String(e)}\n`);
+    }
+  };
+  listener.on("query-session-end", (e) => sessionEnding.hold(e));
+  listener.on("session-end", (e) => sessionEnding.hold(e));
+};
+
+// Arroxy's logo, as the website shows it (arroxy-site's `icon-512.png`):
+// the window's icon, and in the tray at 18 points.
+const assets = fileURLToPath(new URL("../assets/", import.meta.url));
+const appIcon = path.join(assets, "icon.png");
+
+// Start at login as the core's setting says, wherever a login can start
+// this app again (loginItem.ts).
+const applyStartAtLogin = (on: boolean) => {
+  const item = loginItem({
+    packaged: app.isPackaged,
+    execPath: process.execPath,
+    env: process.env,
+    platform: process.platform,
+    ownDataFolder: isUserDataFolder(dataFolder),
+  });
+  if (item._tag === "autostart")
+    linuxAutostart(configHome(process.env, os.homedir()), on ? item.exec : undefined);
+  else if (item._tag === "item")
+    app.setLoginItemSettings({
+      openAtLogin: on,
+      ...(item.path === undefined ? {} : { path: item.path }),
+      args: [...item.args],
+    });
+};
+
+// Each record a watch of `of` sends, for the session's life.
+const follow = (
+  s: { readonly watch: (payload: unknown) => Stream.Stream<unknown, unknown> },
+  of: object,
+  f: (record: Record<string, unknown>) => void,
+) =>
+  Effect.forkScoped(
+    Stream.runForEach(s.watch({ of }), (e) =>
+      Effect.sync(() => {
+        const ev = e as { readonly _tag: string; readonly record?: Record<string, unknown> };
+        if (ev._tag !== "record" || ev.record === undefined) return;
+        // A record the shell can't apply never ends the watch.
+        try {
+          f(ev.record);
+        } catch (err) {
+          console.error("Applying a record:", err);
+        }
+      }),
+    ).pipe(Effect.ignore),
+  );
+
+// The `arroxy` command on the PATH: put there or pointed at this app
+// at each start, and Settings' state, Install and Remove.
+const answerCommand = () => {
+  const command = serveCommand({
+    packaged: app.isPackaged,
+    runtime: process.execPath,
+    entry: entryOf("cli", "@arroxy/cli/main"),
+    // Packaging builds it there (launcher/build.ts).
+    launcher: path.join(process.resourcesPath, "arroxy.exe"),
+    dataFolder,
+    folder: app.getPath("userData"),
+    env: process.env,
+    home: os.homedir(),
+    platform: process.platform,
+  });
+  const apps: AppsHost = {
+    folder: app.getPath("userData"),
+    platform: process.platform,
+    version: app.getVersion(),
+    icon: appIcon,
+    open: {
+      link: (url) =>
+        shell.openExternal(url).then(
+          () => true,
+          () => false,
+        ),
+      file: async (file) => (await shell.openPath(file)) === "",
+    },
+  };
+  answerMembers("arroxy:command", {
+    state: () => command.state(),
+    install: () => command.install(),
+    remove: () => command.remove(),
+    host: () => command.host(),
+    // Only an app this computer offers: the shell opens what it made itself.
+    addTo: async (to) => {
+      if (!hostApps(process.platform).includes(to as AgentApp))
+        throw new Error(`No agent app ${String(to)} here`);
+      return addTo(await command.entry(), to as AgentApp, apps);
+    },
+  });
+  void command.atStart().catch((e: unknown) => console.error("The arroxy command:", e));
+};
+
+// The app's update (updater.ts): Install has the core download it on
+// the user's route, installs the core's copy, then the app quits through
+// the drain and relaunches.  The core's record says whether this install
+// updates from the app, and offers Install only then.
+// The queue's record as last seen is `queue`, below.
+const queueWatchers = new Set<(q: Read<typeof QueueRecord>) => void>();
+let coreCall: ((method: string, payload: unknown) => Promise<unknown>) | undefined;
+// The record as the updater reads it, decoded once per record; one that
+// can't be read reaches no watcher, and the window and tray still get it.
+let typedQueue: Read<typeof QueueRecord> | undefined;
+const seeQueue = (q: Record<string, unknown> | undefined) => {
+  try {
+    typedQueue = q === undefined ? undefined : read(QueueRecord, q);
+  } catch (e) {
+    typedQueue = undefined;
+    return console.error("The queue's record couldn't be read", e);
+  }
+  if (typedQueue !== undefined) for (const f of queueWatchers) f(typedQueue);
+};
+// Removing electron-updater's cache at start, which an Install waits out.
+let cacheCleared: Promise<void> = Promise.resolve();
+// electron-updater's updater is made at the first Install, never at the
+// app's start: nothing about updates can keep the app from starting.
+let updater: Updater | undefined;
+const updaterNow = () =>
+  (updater ??= makeUpdater(electronUpdater.autoUpdater, {
+    latest: () => typedQueue,
+    onRecord: (f) => (queueWatchers.add(f), () => void queueWatchers.delete(f)),
+    read: async () => {
+      if (coreCall === undefined) throw new Error(say("update.coreNotRunning"));
+      return read(QueueRecord, await coreCall("get", { ref: { _tag: "queue" } }));
+    },
+    send: async ({ _tag, ...payload }) => {
+      if (coreCall === undefined) throw new Error(say("update.coreNotRunning"));
+      return read(WriteReport, await coreCall(String(_tag), payload));
+    },
+  }));
+// Install, from the window or the tray's Restart to update: the core's
+// copy goes to the updater, then Quit installs it.  Declined at Quit's
+// question, the update stays downloaded for the next Install.
+const installUpdate = async () => {
+  await cacheCleared;
+  const u = updaterNow();
+  await u.install();
+  void quit(true, true);
+};
+const answerUpdate = () => {
+  answerRenderer("arroxy:update", () => installUpdate());
+};
+
+// Install for a tool Arroxy's own build can't be set up for: a
+// visible terminal runs the command the queue record offers for it on its
+// notice about it, the latest one this session saw; false when no terminal
+// program could be started.
+let queue: Record<string, unknown> | undefined;
+const answerInstallTool = () =>
+  answerRenderer("arroxy:install-tool", async (tool) => {
+    const command = installCommandOf(queue, tool);
+    if (command === undefined) throw new Error(say("update.noToolInstall", { tool: String(tool) }));
+    return openInstallTerminal(command, thisComputer());
+  });
+
+// Takes Electron's single-instance lock.  An older app whose daemon was
+// just stopped, by this app or another client, ends on its own a moment
+// later, so the lock gets that long once this app started a daemon, or
+// after a start that failed midway.
+const singleInstance = async (patient: boolean) => {
+  for (let tries = patient ? 50 : 1; tries > 0; tries--) {
+    // A retry tells the app holding the lock it is no new launch to show.
+    if (app.requestSingleInstanceLock(tries === (patient ? 50 : 1) ? {} : { retry: true }))
+      return true;
+    if (tries > 1) await new Promise((r) => setTimeout(r, 200));
+  }
+  return false;
+};
+
+// Whether this session's core takes feedback, read once per session; none
+// until it answers, as the window's sidebar.
+let feedbackTaken = false;
+// One session for as long as the daemon keeps it, answering the start of
+// the daemon it was with once it ends.
+const session = Effect.scoped(
+  Effect.gen(function* () {
+    const s = yield* connect(dataFolder, "shell", (h) =>
+      shown?.starting(h.state.code === "migrating" ? "migrating" : "starting"),
+    );
+    const core = { call: (m: string, p: unknown) => Effect.runPromise(s.call(m, p)) };
+    coreCall = core.call;
+    question.opened();
+    // The sites and tools the core names, for the words of what the shell tells.
+    const served = yield* Effect.exit(s.call("find", namesQuery));
+    useNames(Exit.isSuccess(served) ? names(served.value) : undefined);
+    shown?.connect(core);
+    browser?.connect(core);
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => {
+        question.closed();
+        shown?.connect(undefined);
+        browser?.connect(undefined);
+        coreCall = undefined;
+        useNames(undefined);
+        feedbackTaken = false;
+        setMenu();
+      }),
+    );
+    yield* Effect.addFinalizer(() => Effect.sync(() => ((queue = undefined), seeQueue(undefined))));
+    yield* follow(s, { _tag: "queue" }, (q) => {
+      queue = q;
+      shown?.queue(q);
+      seeQueue(q);
+    });
+    yield* follow(s, { _tag: "device", id: s.device }, (d) => {
+      const prefs = devicePrefs(d);
+      if (speak(prefs.language, app.getPreferredSystemLanguages())) spoke();
+      closeToTray = prefs.closeToTray;
+      void watch.use(prefs.clipboardWatch);
+      shown?.device(d);
+    });
+    yield* follow(s, { _tag: "task", where: { needsPerson: true } }, (t) =>
+      shown?.needs(t as unknown as NeedsSeen),
+    );
+    for (const w of browser?.watches ?? []) yield* follow(s, w.of, w.f);
+    yield* follow(s, { _tag: "setting", key: "start_at_login" }, (r) => {
+      const v = (r["spec"] as { readonly value?: unknown } | undefined)?.value ?? r["shipped"];
+      applyStartAtLogin(v === true);
+    });
+    // After the follows, which the window waits on: building the record
+    // gathers the diagnostics.
+    const feedback = yield* Effect.exit(s.call("get", { ref: { _tag: "feedback" } }));
+    feedbackTaken = Exit.isSuccess(feedback) && takesFeedback(feedback.value);
+    setMenu();
+    yield* s.closed;
+    // A session that ended on a frame it can't read is no core to open another with.
+    const broken = s.broken?.();
+    if (broken !== undefined) return yield* Effect.fail(broken);
+    return s.hello.daemon.startId;
+  }),
+);
+
+// Makes sure the right daemon runs; why not, when it doesn't.  `restart`
+// is the user's Restart, which also replaces a daemon whose boot failed.
+const ensured = async (restart = false) => {
+  const exit = await Effect.runPromiseExit(
+    ensure(dataFolder, "shell", start, { replaceFailed: restart }),
+  );
+  return Exit.isSuccess(exit)
+    ? { started: exit.value.started, replaced: exit.value.replaced }
+    : { failure: Cause.squash(exit.cause) };
+};
+
+// The question about the core that the native dialog and the window both
+// answer (question.ts).  On macOS a box on no window blocks the app until
+// answered, and only a box on a window, its sheet, closes through `signal`:
+// there the question shows the window and asks on it, the sheet covering
+// the window's own buttons.
+const question = questions<Omit<MessageBoxOptions, "buttons" | "signal">>({
+  show: async (box, buttons, cancel, signal) => {
+    const options = { ...box, buttons: [...buttons], cancelId: cancel, signal };
+    if (process.platform !== "darwin") return (await dialog.showMessageBox(options)).response;
+    show();
+    return (await dialog.showMessageBox(window!, options)).response;
+  },
+  explain: explained,
+  forceStop: () => Effect.runPromise(forceStop(dataFolder)),
+  changed: (q) => {
+    tellRenderer(window, "arroxy:app-question", q);
+  },
+});
+
+// Quit from a failure's dialog, with no session: a daemon another launch
+// or client started meanwhile is stopped, never left without an app.
+const giveUp = async () => {
+  await Effect.runPromiseExit(stop(dataFolder, "shell"));
+  app.exit(1);
+};
+
+// The app's question and the window's Restart, Force stop and Quit
+// (preload.cjs `app`): Quit with no question open is the app's Quit.
+const answerApp = () => {
+  const id = (of: unknown) => (typeof of === "number" ? of : undefined);
+  answerMembers("arroxy:app", {
+    question: () => question.open(),
+    restart: (of) => question.restart(id(of)),
+    forceStop: (of) => question.forceStop(id(of)),
+    quit: async () => {
+      if (!question.quit()) await quit();
+    },
+  });
+};
+
+const setMenu = () =>
+  Menu.setApplicationMenu(
+    appMenu(
+      app.getName(),
+      {
+        go: (to) => {
+          show();
+          tellRenderer(window, "arroxy:menu", to);
+        },
+        quit: () => void quit(),
+        open: (url) => void (webPage(url) && shell.openExternal(url)),
+        feedback: feedbackTaken,
+      },
+      devMenu?.scenariosMenu(dataFolder),
+    ),
+  );
+
+// The shell speaks another language now: what it built in the old one is built again.
+const spoke = () => {
+  if (app.isReady()) setMenu();
+  shown?.spoke();
+};
+
+const main = async () => {
+  // The portable's earlier starts' copies of the app, beside this one's.
+  if (process.platform === "win32") await sweepLeftovers(process.execPath);
+  // Before the single-instance lock, so a newer app stops an older one.
+  // A drain at launch, such as a Quit moments ago, is waited out; any later
+  // one is a client's stop.  A Quit meanwhile waits for it (startQuit.ts).
+  const held = holdQuitDuringStart(app);
+  const state: Started = await ensured();
+  // Losing it means another app holds it, whose session Quits the daemon;
+  // never stop it here, since two apps started together share one.  Its
+  // retries, while an older app ends, are part of the start too.
+  if (!(await singleInstance("failure" in state || state.started))) return app.exit(0);
+  const quitAsked = held.settled();
+  // Quit during the start: its core, if any, stops, as a failure's Quit does.
+  if (quitAsked) {
+    await Effect.runPromiseExit(stop(dataFolder, "shell"));
+    return app.exit(0);
+  }
+  if (app.isPackaged)
+    cacheCleared = clearUpdaterCache(path.join(process.resourcesPath, "app-update.yml"));
+  app.on("second-instance", (_e, argv, _cwd, data) => {
+    const retry = (data as { readonly retry?: boolean } | null)?.retry === true;
+    if (!quitting && !retry && !argv.includes("--hidden")) show();
+  });
+  app.on("before-quit", (e) => {
+    // A quit that follows the OS's word the session ends, as Linux's
+    // SIGTERM does, waits for the drain; the app exits when its session
+    // closes.  macOS's own quit never reaches here: Electron drops it once
+    // `shutdown` was prevented.
+    if (sessionEnding.holdsQuit(installing)) return e.preventDefault();
+    if (quitting) return;
+    e.preventDefault();
+    void quit();
+  });
+  app.on("window-all-closed", () => {});
+  app.on("activate", show);
+  await app.whenReady();
+  // Asked while the rest starts; on X11 only, since another platform draws on no X server.
+  const xwayland =
+    process.platform === "linux" && app.commandLine.getSwitchValue("ozone-platform") === "x11"
+      ? xwaylandAt(
+          process.env["DISPLAY"],
+          process.env["XAUTHORITY"] ?? path.join(os.homedir(), ".Xauthority"),
+        )
+      : Promise.resolve(undefined);
+  speak(undefined, app.getPreferredSystemLanguages());
+  await showsTray();
+  app.dock?.setIcon(appIcon);
+  serveRenderer(rendererFolder, dataFolder, () =>
+    Effect.runPromise(loopbackEndpoint(dataFolder, "shell")),
+  );
+  const tray = presence({
+    xwayland: await xwayland,
+    icon: path.join(assets, "tray.png"),
+    show,
+    quit: () => void quit(),
+    restartToUpdate: installUpdate,
+    hotkeyChanged: (state) => {
+      tellRenderer(window, "arroxy:hotkey-state", state);
+    },
+    hotkeyCaught: () => tellRenderer(window, "arroxy:hotkey-caught", undefined),
+    hotkeyMemory: askedMemory(path.join(app.getPath("userData"), "shortcut-granted")),
+    balloons: ["portable", "scoop"].includes(thisInstall().kind),
+  });
+  shown = tray;
+  const b = explore({
+    window: () => window,
+    folder: app.getPath("userData"),
+    packaged: app.isPackaged,
+    add: (call) => shown?.add(call) ?? Promise.resolve(),
+    look,
+  });
+  browser = b;
+  answerMembers("arroxy:explore", {
+    state: () => b.state(),
+    place: (where) => b.place(Schema.decodeUnknownSync(ExplorePlace)(where)),
+    shot: () => b.shot(),
+    cookies: () => b.cookies(),
+    do: (verb) => b.do(Schema.decodeUnknownSync(ExploreVerb)(verb)),
+  });
+  // From the checkout by its path, so no package holds it.
+  if (checkout !== undefined)
+    devMenu = (await import(
+      pathToFileURL(path.join(checkout, "packages", "shell", "src", "devMenu.ts")).href
+    )) as typeof import("./devMenu.ts");
+  devMenu?.install();
+  setMenu();
+  quitOnSessionEnd();
+  answerCommand();
+  answerUpdate();
+  answerApp();
+  answerDialogs(() => window);
+  answerInstallTool();
+  answerRenderer("arroxy:tray", showsTray);
+  answerRenderer("arroxy:capture", () => captureWindow(window));
+  answerRenderer("arroxy:hotkey", tray.hotkey);
+  answerRenderer("arroxy:hotkey-pause", (paused) => tray.pauseHotkey(paused === true));
+  answerRenderer("arroxy:hotkey-ask", tray.askHotkey);
+  answerRenderer("arroxy:hotkey-try", (trying) => tray.tryHotkey(trying === true));
+  answerRenderer("arroxy:notifications-test", tray.testNotification);
+  answerRenderer("arroxy:notifications-settings", () =>
+    openNotificationSettings(process.platform, (url) => shell.openExternal(url)),
+  );
+  answerRenderer("arroxy:clipboard-listen", watch.listen);
+  answerRenderer("arroxy:versions", () => ({
+    electron: process.versions.electron,
+    chrome: process.versions.chrome,
+    node: process.versions.node,
+  }));
+  // A login item on macOS takes no arguments: one the OS opened at login
+  // starts hidden too.
+  const hidden =
+    process.argv.includes("--hidden") ||
+    (process.platform === "darwin" && app.getLoginItemSettings().wasOpenedAtLogin);
+  if (!hidden || !hasTray) show();
+  const end = await live(state, {
+    restart: () => ensured(true),
+    session,
+    ended: (startId) => daemonEnded(dataFolder, startId),
+    ask: (box, answers) => question.ask(box, answers),
+    errorBox: (title, text) => dialog.showErrorBox(title, text),
+    quitting: () => quitting,
+    log: daemonLog(dataFolder),
+  });
+  if (end === "gave_up") return giveUp();
+  // A Quit that installs an update keeps the app up until its installer runs (`quit`).
+  if (end === "quitting" && installing) return;
+  app.exit(0);
+};
+
+void main();

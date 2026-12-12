@@ -1,0 +1,1007 @@
+// What a client can write: specs, patches, edit items and the payloads of
+// the three write calls.
+//
+// Every record a user can write is a `writable`: rows, each giving its spec
+// field and its patch field, plus intents.  The spec is what the record
+// declares, which `find` returns and an export carries.  The patch is every
+// row made optional (`null` unsetting where the spec's field is optional)
+// plus the intents, the one-time wishes that travel beside the spec (a want,
+// `tryAt`, a question's answer as a `pick`, `new`, `adopt`, `push`, …).  So
+// a writable record's spec is exactly its patch less its intents by
+// construction, an export can't carry a want, and a client that writes back
+// what it read never restarts a task.
+
+import { Schema } from "effect";
+import { takesNote } from "./takes.ts";
+import {
+  AddKey,
+  Count,
+  Duration,
+  EntryId,
+  FEEDBACK_IMAGE_BYTES,
+  FEEDBACK_IMAGES_COUNT,
+  GroupWant,
+  Instant,
+  NoticeId,
+  Now,
+  Owner,
+  Pin,
+  ProfileGroupId,
+  ProfileKey,
+  Revision,
+  Tallied,
+  TaskId,
+  TaskWant,
+} from "./base.ts";
+import {
+  DefaultsLayer,
+  DefaultsLayerPatch,
+  Layer,
+  LayerPatch,
+  ProfileLayer,
+  ProfileLayerPatch,
+  TypeLayer,
+  TypeLayerPatch,
+} from "./choices.ts";
+import {
+  annotate,
+  anyOf,
+  arr,
+  checked,
+  enumOf,
+  type Field,
+  type Fields,
+  OwnJson,
+  OwnJsonObject,
+  literal,
+  reqDescribed,
+  nullOr,
+  oneOf,
+  opt,
+  optDescribed,
+  struct,
+  tagged,
+  vstruct,
+  vtagged,
+  Yes,
+  OwnText,
+  SiteText,
+} from "./codec.ts";
+import {
+  AddMany,
+  AddOne,
+  DefaultsMany,
+  DeviceOne,
+  DiagnosticsOne,
+  FeedbackOne,
+  ImportOne,
+  ProfileGroupMany,
+  ProfileGroupOne,
+  ProfileMany,
+  ProfileOne,
+  QueueOne,
+  RemovableRef,
+  SignInMany,
+  SignInOne,
+  SiteOne,
+  TaskMany,
+  TaskOne,
+} from "./refs.ts";
+import { ImportGroup } from "./codes.ts";
+import {
+  ChoiceKey,
+  type HotkeyRefusal,
+  HowMany,
+  IconCode,
+  Input,
+  LibraryType,
+  OutputCode,
+  SignInMode,
+  SignInUse,
+  settingFields,
+  settingKeyMessages,
+  EncoderId,
+  Kind,
+} from "./values.ts";
+
+// ---- Rows and writables.
+
+interface Row {
+  readonly spec: Field;
+  readonly patch: Field;
+}
+type Rows = { readonly [k: string]: Row };
+// Each row may carry the description a client shows beside its field.
+// Required in the spec; a patch may leave it out but never unset it.
+const req = <F extends Field>(f: F, d?: string) => ({
+  spec: reqDescribed(f, d),
+  patch: optDescribed(f, d),
+});
+// Optional in the spec; `null` in a patch unsets it.
+const unsettable = <F extends Field>(f: F, d?: string) => ({
+  spec: optDescribed(f, d),
+  patch: optDescribed(nullOr(f), d),
+});
+// Set once: a patch that changes it is refused for that ref; one equal to
+// the stored value is unchanged, so writing back what was read is never refused.
+const fixed = <F extends Field>(f: F, d?: string) => ({
+  spec: optDescribed(f, d),
+  patch: optDescribed(f, d),
+});
+// A layer of choices: `null` clears the whole layer, `null` inside unsets one choice.
+const layer = <L extends Field, P extends Field>(l: L, p: P) => ({
+  spec: opt(l),
+  patch: opt(nullOr(p)),
+});
+
+type Specs<R extends Rows> = { readonly [K in keyof R]: R[K]["spec"] };
+type Patches<R extends Rows> = { readonly [K in keyof R]: R[K]["patch"] };
+type Opts<I extends Fields> = { readonly [K in keyof I]: ReturnType<typeof opt<I[K]>> };
+
+const writable = <const R extends Rows, const I extends Fields>(rows: R, intents: I) => {
+  const rowsOf = (k: "spec" | "patch") =>
+    Object.fromEntries(Object.entries(rows).map(([n, r]) => [n, r[k]]));
+  const opts = Object.fromEntries(Object.entries(intents).map(([n, f]) => [n, opt(f)])) as Opts<I>;
+  const specFields = rowsOf("spec") as Specs<R>;
+  const patchFields = { ...(rowsOf("patch") as Patches<R>), ...opts };
+  // Both keep, on the read side, what a newer core added, so an older
+  // client's write-back (decode.ts, `writeBack`) loses nothing.
+  return {
+    spec: vstruct(specFields),
+    patch: vstruct(patchFields),
+    specFields,
+    patchFields,
+    intents: Object.keys(intents) as Array<keyof I & string>,
+  };
+};
+
+// Use current versions: the unended tasks reached read every layer at the
+// current versions, up to `to`, the pin the caller was shown, so a version
+// made since it looked is never read without being seen.  Nothing lowers a pin.
+const UseCurrent = struct({ to: Pin });
+// Clears notices this record carries, such as the import's; the queue's also
+// takes `star_ask:starred`, Star on GitHub's own id, which ends star asks for good.
+const dismiss = { dismiss: arr(NoticeId) };
+// ARCHITECTURE.md, Choices, profiles and settings, "Configuration as code".
+const created = { new: Yes, adopt: Yes };
+
+// `once`, or a subscription: `every` fixes the interval, absent adapts it.
+export const Schedule = oneOf([vtagged("once", {}), vtagged("repeat", { every: opt(Duration) })]);
+
+// How many entries a write that takes a list keeps, as the core can tell
+// before it runs (ARCHITECTURE.md, Contract and handshake, "A write that
+// takes a list past what the person saw"): `count`, at most that many,
+// each list it keeps counting its entries, had ones included, since each
+// kept entry gets its task; absent when nothing bounds it.  `skipped`: how
+// many of the entries already listed and counted the add's duplicates
+// choice skips, since Library has them under that choice, of the kind and
+// parts their tasks would make, so each ends as a duplicate; absent when
+// none, as under download again, so the downloads are `count` less
+// `skipped`.  `known`: the count is exact, every entry it counts already
+// listed, none counted from a site's total, a list's recorded total or a
+// how many.  `ask`: the write needs the person's yes in its `sizeOk` slot
+// (`SizeOk`).
+export const Size = annotate(
+  struct({ count: opt(Tallied), skipped: opt(Tallied), known: Schema.Boolean, ask: opt(Yes) }),
+  { identifier: "Size" },
+);
+
+// The person's yes to a write's size, in its `sizeOk` slot: the `Size` the
+// person was shown, echoed, which covers a count at most the one seen, and
+// any count when the size seen had none, since that yes was to an unknown
+// number; or `true`, a yes to any size, for a client that asks without
+// showing one.
+export const SizeOk = anyOf([Yes, Size]);
+
+// Entries a list's answer names: by id, or by a range of positions in the
+// walk's listing, `from` and `to` inclusive, which the core resolves over
+// the entries its question shows.  A range is refused past the listing
+// and on a list whose positions change at each listing, such as a Mix or
+// a channel (`pick_refused`).
+export const PickEntries = arr(anyOf([EntryId, struct({ from: Count, to: Count })]));
+
+// An answer about which entries and how many.  Which entries are recorded
+// as entry decisions, never as a choice a restart would carry; how many
+// sets the `howMany` choice, which every list of the walk reads.  `keep`:
+// absent, the preselection, every shown entry, and the list keeps what its
+// how many resolves to; `{allBut}`, every entry but those named, entries
+// listed later included, the list open past the page; a list of entries,
+// only those, the list closed; `none`, none of them.  The entries it
+// doesn't keep are "not picked".  `again`: kept entries to download again
+// though the library has them, whose tasks take `duplicates: again` in
+// their own layer; naming one the answer doesn't keep is refused.
+// `howMany` answers a question that asks how many, the count left as
+// prefilled where absent.  `profile` is the profile every entry the answer
+// keeps reads, one for all of them: those entries, the ones listed later
+// under `{allBut}` too, have tasks that read it in place of their add's,
+// whichever list the add's other tasks belong to, and are screened by it;
+// absent changes nothing.
+// `profiles` gives shown entries another profile than that, the unticked
+// ones too: a row wins over
+// `profile`, and `plan` over a draft judges each shown entry by its row's,
+// else by `profile` (`screened`).  `missing` is the profile the shown entries
+// that the list's kind leaves none of read (the question's `missing` prompt,
+// on a list); a `profiles` row wins over it, and absent or `null`, which
+// takes back one a saved answer held, they are turned away.
+// `sizeOk`: the person's yes
+// to the answer's size, which it needs when that size asks (`SizeOk`,
+// `size_unconfirmed`).  Seeing
+// more of the list is the `list` intent's, never the answer's.
+export const Pick = struct({
+  keep: opt(
+    anyOf([
+      PickEntries,
+      struct({ allBut: PickEntries }),
+      enumOf("PickKeep", { none: "None of them" }),
+    ]),
+  ),
+  again: opt(PickEntries),
+  howMany: opt(HowMany),
+  profile: opt(ProfileKey),
+  profiles: opt(arr(struct({ entries: PickEntries, profile: ProfileKey }))),
+  missing: opt(Schema.NullOr(ProfileKey)),
+  sizeOk: opt(SizeOk),
+});
+
+// Facts the adding client states.  The session adds its device and client kind.
+export const AddFacts = vstruct({
+  page: opt(SiteText), // the page the extension added from
+  // Add it again: the entry it came from, whose list's folder and library
+  // type pick its task takes.
+  entry: opt(EntryId),
+  // A look-up: a pasted link looked up at once to show what it holds
+  // before any choice, an interactive add whose tasks wait quietly until
+  // their question's first answer (ARCHITECTURE.md, Adds and
+  // subscriptions, "A look-up is an add marked so").
+  lookUp: opt(Yes),
+});
+
+// The add's Download, on a look-up add (ARCHITECTURE.md, Adds and
+// subscriptions, "A paste is one look-up add"): every top-level task of it
+// that no answer beyond item or list decided gets its question's Accept,
+// keeping what it preselects.  Add without starting is the same with the
+// add's `want: paused` beside it; choices, a profile, versions or Back
+// beside it are refused `conflict`, since it covers what the tasks ask as
+// they stand.  `sizeOk`: the person's yes to the size the add's action
+// showed (`SizeOk`), which stands in for the yes each list's Accept needs
+// when it opens (ARCHITECTURE.md, Contract and handshake, "A write that
+// takes a list past what the person saw").  An Accept refused, now or when
+// its question opens, leaves that task's question to the person, in Needs
+// you: now, the task's skip in the report.  With no such task, it is
+// skipped `no_question`, and a write that changes nothing else is refused.
+const AddAccept = struct({ sizeOk: opt(SizeOk) });
+
+// Back to ‹profile›: unsets, in the layer this record's edits
+// write, the choices of the action's change list, less those in `omit`.
+const Back = struct({ omit: opt(arr(ChoiceKey)) });
+
+// ---- The writable records.
+
+const taskProfile = "The profile it reads in place of its list's, else its add's";
+const addProfile = "The profile its tasks read";
+
+export const TaskW = writable(
+  // `choices`: the layer the task's answers, actions and edits write: its
+  // add's on an add's only task (core, tasks.ts, "An add of one input"),
+  // else its own.  Its record reads that same layer back.
+  // `profile`: the profile the task reads in place of its list's, else its
+  // add's, at the task's pin, as a list's answer gives an entry; absent,
+  // the profile of the nearest list task above it that has one, else the
+  // add's.  It is always the task's own: an add's
+  // only task takes the add's, and setting one there is `not_settable`.
+  {
+    choices: layer(Layer, LayerPatch),
+    profile: {
+      spec: optDescribed(ProfileKey, taskProfile),
+      patch: optDescribed(ProfileKey, taskProfile),
+    },
+  },
+  {
+    want: TaskWant,
+    // Retry: restarts an ended task, a cancelled one included, in a new
+    // attempt epoch that makes only what is missing, and writes go.  Only
+    // this restarts: go on an ended task changes nothing, so Resume over a
+    // view or an agent's own write to a set never restarts what ended, and
+    // every action that makes an ended task go again, Check again and
+    // Download again included, sends `retry`.  A paused task keeps its
+    // epoch.  A task that hasn't ended is skipped as `not_ended`, except
+    // beside a new folder (`choices.folder`), which carries it on there:
+    // it takes the folder now while the folder still changes, and starts
+    // over there, discarding its downloaded part, only where the write
+    // also sends `startOver`, so a `noDelete` call never loses a part.
+    retry: Yes,
+    // Get it signed in, with `retry` or `startOver`: the task's item is made
+    // again going out signed in, once, which the task waits for a sign-in
+    // to the site for where it has none; alone, it is skipped `not_settable`.
+    signedIn: Yes,
+    // Start over: on a task holding files, stops it, discards its files and
+    // restarts it in a new epoch, in the folder its choices now give.
+    startOver: Yes,
+    // Inherit its profile: the task reads its list's profile again, else its
+    // add's, in place of the profile of its own it was given (`profile`),
+    // so a later change to either reaches it.  No
+    // change for a task with no profile of its own.  Beside `profile` in one
+    // item the call is refused, as `conflict`.
+    inheritProfile: Yes,
+    // Take its skipped entries again, on an ended list task whose walks
+    // turned entries away `wrong_kind`: those entries, as the kind given,
+    // in a new add of the same list, which lands them in the list's folder
+    // with its numbering.  Entries the walks kept aren't touched, so none
+    // is fetched again.  A press takes only the entries no add an earlier
+    // press made, while it exists, takes: `unchanged` when there are none,
+    // and after a Retry that skipped new entries, those alone.
+    // If the list changed meanwhile, an entry it no longer lists simply
+    // isn't kept, and its new entries aren't taken.  On any other task,
+    // `not_settable`.
+    again: struct({ kind: Kind }),
+    // Rework, with `retry` on a done task: a new epoch that makes the named
+    // outputs again (ARCHITECTURE.md, Library, "Rework remakes").  Its
+    // plan is what the result recorded it embeds and cuts, plus what the
+    // task's container, embedding and SponsorBlock choices now change.
+    rework: arr(OutputCode),
+    tryAt: Now, // Try now
+    // Open: a done task's main file in its app, on the computer the core runs
+    // on alone: the daemon starts the computer's own opener for a kind an app
+    // only shows or plays, else reveals the file in its folder (ARCHITECTURE.md,
+    // Subprocesses and files, "Open starts the computer's own opener on a
+    // done task's file, for a client on the core's own computer only"); a
+    // client elsewhere, or a file that can't be opened, gets `not_opened` and
+    // its reason.  Beside another intent, or in an atomic call, it is refused.
+    open: Yes,
+    // Stop seeding, End recording: stamped on the task's current epoch, so a
+    // Retry (Seed again) seeds afresh; the limit and end stay as set.
+    stop: enumOf("Stop", {
+      seeding: "Stop seeding now",
+      recording: "End the recording now, delivering what it recorded",
+    }),
+    pick: Pick, // with `choices`, a question's answer
+    // Save: a question's answer, its `choices` and `pick`, kept as the
+    // question's saved answer (`Question.savedAnswer`) in place of what was
+    // saved before, on a quiet look-up's task only (ARCHITECTURE.md, Adds
+    // and subscriptions, "A paste is one look-up add").  Nothing is decided:
+    // the add's Download sends it as the answer, judged then, so it reads no
+    // revision and changes none.  Beside another intent, `not_settable`.
+    savedAnswer: struct({ choices: opt(LayerPatch), pick: opt(Pick) }),
+    // A quiet look-up's tick in its paste: false leaves it out of its add's
+    // Download, which removes it as Clear does.  On any other task,
+    // `not_settable`.
+    ticked: Schema.Boolean,
+    // Download the rest, on a list's task: lifts one list's budget and
+    // walks it on past the entries its add decided, within the current walk
+    // while the task hasn't ended, with `retry` once it has.  `entry` names
+    // a nested list; absent, the task's own list.  `sizeOk`, as on a
+    // list's answer: the yes it needs when its size asks.
+    rest: struct({ entry: opt(EntryId), sizeOk: opt(SizeOk) }),
+    // How far an open which-entries question lists its list, a look that
+    // decides nothing and changes no revision: to a position (List more),
+    // to its end (List all), or no further than it has (Stop listing).
+    // List more and List all list again after a page failed, and Stop
+    // listing clears it.  While the first page lists, skipped as
+    // `question_pending`; beside an answer, Retry or Start over, as
+    // `not_settable`.  With no such question
+    // open, skipped as `no_question`.
+    list: anyOf([
+      struct({ to: Count }),
+      enumOf("ListTo", { all: "List to the list's end", stop: "List no further" }),
+    ]),
+    // A question's Discard, which the core decides when it runs: before any
+    // answer and before any output started, it removes the task, and its
+    // add once no task of it is left; after either, it is the answer that
+    // leaves every prompt as preselected, turns the asked extras off and,
+    // on a list, keeps none of the page.
+    discard: Yes,
+    versions: UseCurrent,
+    back: Back,
+    ...dismiss,
+  },
+);
+
+export const AddW = writable(
+  {
+    inputs: req(arr(Input)), // never changed once created
+    // The profile the add resolved when it was made; `add` without one
+    // gives each link its site's profile, else the session device's
+    // (ARCHITECTURE.md, Adds and subscriptions, "Which profile a link
+    // gets").  Writing it covers every link, a site's profile included,
+    // and moves its tasks' pins to current, as `versions` does.
+    profile: {
+      spec: reqDescribed(ProfileKey, addProfile),
+      patch: optDescribed(ProfileKey, addProfile),
+    },
+    choices: layer(Layer, LayerPatch),
+    schedule: unsettable(Schedule), // absent or null: once
+    // Absent: when it became a subscription.
+    start: fixed(Instant, "A subscription's start: entries from before it are left out"),
+  },
+  {
+    want: GroupWant,
+    versions: UseCurrent,
+    back: Back,
+    accept: AddAccept,
+    // Remember for its sites: the add's profile, the one this patch names
+    // or else the one it has, becomes the profile of each site its links
+    // are at, in this same write, so the add and its sites never disagree
+    // halfway (settings.ts, "A site's record").
+    remember: Yes,
+    // On a paste: removes its links still looked up, its started
+    // downloads kept, the add going with its last task; a paste the person
+    // changed (a link unticked, an answer saved) is set aside instead, and
+    // the report offers its Undo (`restore_paste`) until a time the core
+    // sets (ARCHITECTURE.md, Adds and subscriptions, "A paste is one
+    // look-up add").  Beside another intent, `conflict`.
+    clear: Yes,
+    // Undo, on a paste set aside: brings it back as it was, and removes the
+    // links of the device's paste waiting now, as Clear would.  Once its
+    // time ran out, skipped `undo_expired`.  Beside another intent,
+    // `conflict`.
+    restore: Yes,
+    ...created,
+    ...dismiss,
+  },
+);
+
+// `retryTool` clears a tool's repeated failures and sets it up again, which
+// releases every step waiting on it (codes.ts, action `retry_tool`).
+// `update`: a version downloads that offered update for the app to install
+// (action `update`), null stops its download (`cancel_update`).
+export const QueueW = writable(
+  {},
+  {
+    want: GroupWant,
+    retryTool: OwnText,
+    // Tests a graphics card's encoder again (action `test_encoder`).
+    testEncoder: EncoderId,
+    // Drops an encoder's row from the `encoders` setting as it is when the
+    // write arrives, giving back Arroxy's numbers (action `restore_encoder`).
+    restoreEncoder: EncoderId,
+    update: nullOr(OwnText),
+    ...dismiss,
+  },
+);
+
+type SK = keyof typeof settingFields;
+const settingW = <K extends SK>(k: K) =>
+  writable(
+    { value: unsettable(settingFields[k], settingKeyMessages[k]) },
+    { adopt: Yes, ...dismiss },
+  );
+export const SettingW = Object.fromEntries(
+  (Object.keys(settingFields) as Array<SK>).map((k) => [k, settingW(k)]),
+) as { readonly [K in SK]: ReturnType<typeof settingW<K>> };
+
+export const Cookie = struct({
+  name: OwnText,
+  value: OwnText,
+  domain: OwnText,
+  path: OwnText,
+  expires: opt(Instant),
+  secure: opt(Schema.Boolean),
+  httpOnly: opt(Schema.Boolean),
+});
+// The sources that push their cookies to the core.
+export const PushSource = enumOf("PushSource", {
+  explore: "Explore, in the desktop app",
+});
+// Which source a site's sign-in comes from; the sources themselves (the
+// cookies.txt file, the Browser and its profile) are global settings.
+export const SignInW = writable(
+  {
+    // Absent: the sign_in_mode setting.
+    mode: unsettable(SignInMode, "Where its cookies come from"),
+    // When downloads from the site go out signed in; absent: the
+    // sign_in_use setting.
+    use: unsettable(SignInUse, "When downloads from this site use the sign-in"),
+  },
+  {
+    // Write-only: values go in here and out only to a run's copy; no read
+    // returns them.  A push replaces its source's cookies for the hosts of
+    // the sign-ins its ref names: one site's, a set's `ids`, or with no
+    // `ids` every host, as Explore hands over its whole jar; each site's
+    // sign-in reads the cookies for its hosts.  A site whose sign-in was
+    // removed or turned Off since keeps none of Explore's, and the report
+    // skips it `cleared_here` until Explore pushes none for it.
+    push: struct({
+      source: PushSource,
+      cookies: arr(Cookie),
+      userAgent: opt(OwnText),
+    }),
+    adopt: Yes,
+    ...dismiss,
+  },
+);
+
+// A global keyboard shortcut, the same on every OS: `primary` is Cmd on
+// macOS and Ctrl elsewhere, `alt` is Option on macOS.  The key is a letter,
+// a digit, F1 to F24 or one of the named keys.
+const namedKeys = [
+  "Space",
+  "Tab",
+  "Enter",
+  "Backspace",
+  "Delete",
+  "Insert",
+  "Home",
+  "End",
+  "PageUp",
+  "PageDown",
+  "Up",
+  "Down",
+  "Left",
+  "Right",
+];
+export const HotkeyKey = OwnText.check(
+  Schema.makeFilter(
+    (k: string) => /^([A-Z0-9]|F([1-9]|1[0-9]|2[0-4]))$/.test(k) || namedKeys.includes(k),
+    takesNote("hotkey_key", { keys: namedKeys.join(", ") }),
+  ),
+);
+// Keys the system or other apps already use with primary and shift alone,
+// which the other rules in `hotkeyRefusal` let through: Cmd on macOS, Ctrl
+// elsewhere.
+// `os`: only on that OS.
+const otherAppsKeys: Readonly<Record<string, { why: HotkeyRefusal; os?: HotkeyOs }>> = {
+  Z: { why: "redo" },
+  "3": { why: "screenshot", os: "mac" },
+  "4": { why: "screenshot", os: "mac" },
+  "5": { why: "screenshot", os: "mac" },
+  T: { why: "reopenTab" },
+  V: { why: "plainPaste" },
+};
+/** The OS a global shortcut is for, where it decides what the shortcut may take. */
+export type HotkeyOs = "mac" | "windows" | "other";
+/**
+ * What may join primary in a global shortcut on `os`: Shift, and Alt or
+ * Option except on Windows, where Ctrl with Alt types as AltGr.
+ */
+export const hotkeyCompanions = (os?: HotkeyOs): ReadonlyArray<"shift" | "alt"> =>
+  os === "windows" ? ["shift"] : ["shift", "alt"];
+/**
+ * Why a global shortcut would take keys other apps need, since it takes
+ * its keys from every app: `typing`, a key with Shift or
+ * nothing; `primaryAlone`, Cmd or Ctrl alone with a key, as other apps'
+ * own commands are, such as copy and paste; `altAlone`, Alt or Option
+ * without Cmd or Ctrl, which types characters on macOS and opens menus
+ * elsewhere; `redo`, `reopenTab` and `plainPaste`, Cmd or Ctrl and Shift
+ * with Z, T and V; on macOS, `screenshot`, Cmd, Shift and 3 to 5; on
+ * Windows, `altGr`, Ctrl and Alt together. Undefined for keys it may
+ * take: F1 to F24 with anything or nothing, any other key with primary
+ * and its `hotkeyCompanions` but those. With no `os`, only the rules every
+ * OS shares.
+ */
+export const hotkeyRefusal = (
+  h: { readonly key: string; readonly modifiers: ReadonlyArray<string> },
+  os?: HotkeyOs,
+): HotkeyRefusal | undefined => {
+  if (/^F\d+$/.test(h.key)) return undefined;
+  const primary = h.modifiers.includes("primary");
+  const alt = h.modifiers.includes("alt");
+  const shift = h.modifiers.includes("shift");
+  if (!primary) return alt ? "altAlone" : "typing";
+  if (!shift && !alt) return "primaryAlone";
+  if (alt) return hotkeyCompanions(os).includes("alt") ? undefined : "altGr";
+  const taken = otherAppsKeys[h.key];
+  return taken !== undefined && (taken.os === undefined || taken.os === os) ? taken.why : undefined;
+};
+export const Hotkey = annotate(
+  checked(
+    struct({
+      key: HotkeyKey,
+      modifiers: arr(
+        enumOf("HotkeyModifier", {
+          primary: "Cmd on macOS, Ctrl elsewhere",
+          shift: "Shift",
+          alt: "Alt, Option on macOS",
+        }),
+      ),
+    }),
+    Schema.makeFilter(
+      (h: { readonly key: string; readonly modifiers: ReadonlyArray<string> }) =>
+        hotkeyRefusal(h) === undefined,
+      takesNote("hotkey"),
+    ) as never,
+  ),
+  { identifier: "Hotkey" },
+);
+
+const Theme = enumOf("Theme", { system: "As the system", light: "Light", dark: "Dark" });
+// The search engine Explore sends a typed search to; the addresses
+// are the window's.
+const SearchEngine = enumOf("SearchEngine", {
+  duckduckgo: "DuckDuckGo",
+  brave: "Brave Search",
+  google: "Google",
+  bing: "Bing",
+  youtube: "YouTube",
+});
+const Zoom = Schema.Int.check(
+  Schema.isBetween({ minimum: 50, maximum: 300 }, takesNote("zoom_percent", { min: 50, max: 300 })),
+);
+// What a device's preferences are when unset, as Arroxy ships them.
+export const DeviceShipped = struct({
+  theme: opt(Theme),
+  clipboardWatch: opt(Schema.Boolean),
+  closeToTray: opt(Schema.Boolean),
+  hotkeyOn: opt(Schema.Boolean),
+  hotkey: opt(Hotkey),
+  zoom: opt(Zoom),
+  notifications: opt(Schema.Boolean),
+  searchEngine: opt(SearchEngine),
+});
+
+// A device's own preferences; settings are only the core's.  Unset, each
+// is the value Arroxy ships, which the device's record shows.
+export const DeviceW = writable(
+  {
+    name: req(OwnText, "Its name"),
+    // Never a removed profile: making one active is refused per ref.  A
+    // device always has one, so it is set, never unset.
+    activeProfile: req(ProfileKey, "Its profile, which new downloads use"),
+    theme: unsettable(Theme, "Light, dark or as the system"),
+    // BCP 47; the user's own pick.
+    language: unsettable(OwnText, "Its language, such as en or uk"),
+    // The OS locale the device's own app reports at session start, which an
+    // add resolves when no language is set; the CLI and MCP send none.
+    locale: unsettable(OwnText, "The locale its app reports, such as en-US"),
+    clipboardWatch: unsettable(Schema.Boolean, "Watch the clipboard for links"),
+    closeToTray: unsettable(Schema.Boolean, "Closing the window keeps the app in the tray"),
+    hotkeyOn: unsettable(Schema.Boolean, "Its global keyboard shortcut adds the copied link"),
+    hotkey: unsettable(Hotkey, "Its global keyboard shortcut"),
+    zoom: unsettable(Zoom, "The window's zoom, in percent"),
+    notifications: unsettable(Schema.Boolean, "Notify when downloads need a person"),
+    searchEngine: unsettable(SearchEngine, "Explore's search engine"),
+  },
+  { ...dismiss },
+);
+
+// A site's own settings, apart from its sign-in, so signing out never
+// forgets them and forgetting them never signs out.  `profile`: the profile
+// its links get when an add names none, above the device's own profile;
+// `null` forgets it.  A removed profile is refused per ref; removing a
+// profile forgets it on every site that named it (settings.ts, "Removing a
+// profile").
+export const SiteW = writable(
+  {
+    profile: unsettable(ProfileKey, "The profile its links get when an add names none"),
+  },
+  {},
+);
+
+// ---- Payloads of the write calls.
+
+// The add's spec, as AddW declares it, plus what only `add` takes.  Each
+// input becomes a task at once; a subscription's `start` defaults to this
+// call's time; `profile` absent gives each link its site's profile, else
+// the session device's active one.
+const { profile: _profile, ...addSpec } = AddW.specFields;
+export const addPayload = {
+  key: opt(AddKey), // absent: generated
+  ...addSpec,
+  profile: opt(ProfileKey),
+  want: opt(GroupWant), // the add's own
+  taskWant: opt(Now), // written on each task it creates: Download now in one call
+  facts: opt(AddFacts),
+  // Remember for its sites, as the add's edit takes it: the add's profile
+  // becomes each of its links' sites' own, in the same call.
+  remember: opt(Yes),
+  // The pin `plan` showed, so the add reads what the card showed; at most
+  // current.  Absent: current.
+  pin: opt(Pin),
+  // For an action's add (Add it again, Add the earlier entries): the
+  // revision of the record it was read from, so a stale button is refused.
+  revision: opt(Revision),
+} as const;
+// `page`: a client that can't take every task of a big add asks for its
+// first `limit` (the MCP adapter, whose result is kept small), in `find`'s
+// words.  The answer's `made` then counts them all and gives the ref that
+// lists them.  Without `page` the answer holds every task, since the CLI,
+// the tray and Paste follow each one of them, and nothing changes for them.
+export const AddPayload = struct({ ...addPayload, page: opt(struct({ limit: Count })) });
+export const AddCall = tagged("add", addPayload);
+
+// ---- Profiles and the defaults: written after the add, since a profile
+// can be made from one.
+
+// Where a record goes in an order the core keeps, beside another of its
+// type, by `key`, or at an end; the core keeps the order as a key no
+// client computes.  Profiles share one global order, and so do groups.
+const PlaceEnd = enumOf("PlaceEnd", { first: "First", last: "Last" });
+const placeAmong = <K extends Field>(key: K) =>
+  anyOf([struct({ before: key }), struct({ after: key }), PlaceEnd]);
+export const Place = placeAmong(ProfileKey);
+export const GroupPlace = placeAmong(ProfileGroupId);
+// Save as new profile (`new`) or Update (an existing one), from a task or
+// a draft add: the rows of the action's change list, less those in `omit`.
+// `draft`: over a task, the choices its question's answer or an
+// edit would write to the layer its edits write, so a question's planned
+// view offers the save too.  Save as new copies the rows over the profile
+// as the download used it; Update writes them onto the profile's current
+// version.  Duplicate (`profile`): a copy of that profile's current
+// version, a built-in's own values and its asks included.
+const downloadCopy = [
+  struct({ task: TaskId, draft: opt(LayerPatch), omit: opt(arr(ChoiceKey)) }),
+  struct({ add: AddCall, omit: opt(arr(ChoiceKey)) }),
+] as const;
+export const CopyOf = anyOf([...downloadCopy, struct({ profile: ProfileKey })]);
+// Make this your default: the rows of a download's change list,
+// less those in `omit`, written onto the user's defaults, the download's own
+// value handed over to them where nothing between reads another.  On a
+// profile (`profile`): the values its current version gives that your
+// defaults don't hold, less those in `omit`, judged when the core writes:
+// your defaults take them, and the profile gives up each that no library
+// type's defaults read another value for.
+export const DefaultsCopyOf = anyOf([
+  ...downloadCopy,
+  struct({ profile: ProfileKey, omit: opt(arr(ChoiceKey)) }),
+]);
+
+// A name: some text, never only spaces.
+const NameWithText = OwnText.check(Schema.isPattern(/\S/, takesNote("name_with_text")));
+
+// A profile's name may be unset on a built-in, showing its code's name; a
+// user's may not, and a `new` with none is named by the core ("New
+// profile", then "New profile 2").
+export const ProfileW = writable(
+  {
+    name: unsettable(NameWithText, "Its name"),
+    icon: unsettable(IconCode, "Its icon"),
+    choices: layer(ProfileLayer, ProfileLayerPatch),
+    // Unset: the group it starts in, the record's `group` saying which.  A
+    // write naming that group stores it unset, so a release that moves a
+    // built-in to another starting group moves it.  Where it sorts, not
+    // what it makes: Reset leaves it, and Duplicate copies it.
+    group: unsettable(ProfileGroupId, "Its group"),
+  },
+  {
+    copyOf: CopyOf,
+    place: Place,
+    // Clears the choices, name and icon a user set, never the removed
+    // state; a built-in's only.
+    reset: Yes,
+    restore: Yes, // undo a removal, a built-in's included; it goes last
+    ...created,
+    ...dismiss,
+  },
+);
+
+// A group's name: some text, which no other group's name matches, case
+// and the spaces around it aside (the core refuses one taken,
+// `group_name_taken`).
+const GroupName = NameWithText;
+// A named group of profiles in the order the core keeps.  A starting
+// group's name may be unset, showing its code's name; a user's may not, and
+// a `new` with none is named by the core ("New group", then "New group 2").
+export const ProfileGroupW = writable(
+  { name: unsettable(GroupName, "Its name") },
+  { place: GroupPlace, ...created },
+);
+
+// The global defaults take what a profile takes, less `inherit`; a library
+// type's can't set the library type.
+export const DefaultsW = writable(
+  { choices: layer(DefaultsLayer, DefaultsLayerPatch) },
+  { adopt: Yes, copyOf: DefaultsCopyOf, ...dismiss },
+);
+export const TypeDefaultsW = writable(
+  { choices: layer(TypeLayer, TypeLayerPatch) },
+  { adopt: Yes, ...dismiss },
+);
+
+// ---- Edit items: `{ref, patch, revision}`, the ref's type deciding the patch.
+
+// `revision` is the one the record was read at, or a dry run's for the item
+// (ARCHITECTURE.md, Contract and handshake, "`edit` takes a batch").  A
+// set's item leaves it out: a set by `where.reach` already skips what
+// changed since its read.
+// The layer a download's own value was handed over to:
+// `profile:<key>` or `defaults`, the user's defaults.
+export const SavedLayer = OwnText.check(
+  Schema.makeFilter(
+    (s) => s === "defaults" || (s.startsWith("profile:") && s.length > 8),
+    takesNote("saved_layer"),
+  ),
+);
+// A profile action's rows as the person reviewed them: such a call
+// carries `review` in place of a revision, and the core refuses it as
+// `changed_since` only when those rows' changes differ now, never for
+// another row or a lifecycle write.  The core writes it; no client does.
+// On a `choices` patch without Back, such as each choice Update's Undo
+// restates, `before` is each key's stored value when the core built
+// the item, and `saved` the marker the Update or Make this your default left
+// beside it: the item is
+// skipped `changed_since` at `["review"]` once a key holds another value,
+// or its layer no longer holds that marker, gone to a later write or a
+// later Update.
+export const Reviewed = struct({
+  choice: ChoiceKey,
+  before: opt(OwnJson),
+  after: OwnJson,
+  saved: opt(struct({ layer: SavedLayer, version: Pin })),
+});
+const item = <R extends Field, P extends Field>(ref: R, patch: P) =>
+  struct({ ref, patch, revision: opt(Revision), review: opt(arr(Reviewed)) });
+
+// The send of a report to Arroxy's maintainers: not a patch of a
+// stored record but one act, so `message` is required.  `diagnostics` is the
+// revision of the feedback record the person was shown, which sends its
+// redacted diagnostics beside the message, or `false`, which sends none, or
+// `true`, which sends the current ones; absent, the current diagnostics go,
+// as a report carries them unless the person says no.  The app, the machine
+// and the language leave with every report, so a client that showed them
+// names the revision it showed as the item's `revision`: the record's
+// `revision` for a send that includes the diagnostics (which may name it as
+// `diagnostics` instead), the record's `lineRevision` for one without them.  A revision
+// that is no longer current skips the send as `changed_since`, so text the
+// person was shown is never sent changed, and `dryRun` checks the same.  `contact` is kept as the next form's contact;
+// a send with none clears it, unless `keepContact` is true, which leaves the
+// kept contact as it is whatever `contact` says (a report that must carry
+// nothing of the person, such as a vote, sends none and keeps theirs).  A send is
+// never `atomic`: a call that marks it so is refused whole, since its check
+// would run twice.  `images`: up to FEEDBACK_IMAGES_COUNT screenshots, each a
+// base64 WebP of at most FEEDBACK_IMAGE_BYTES decoded, which the core checks
+// and strips of metadata before it sends them ahead of the report; one it
+// can't take refuses the send, naming its place in the list.  Three at the
+// most keep the call under the loopback socket's 8 MiB message: 3 x 2 000 000
+// bytes is 8 000 004 characters of base64, a sum a core test holds.
+const FeedbackImage = OwnText.check(
+  Schema.isPattern(
+    /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/,
+    takesNote("base64_picture"),
+  ),
+  Schema.makeFilter(
+    (s: string) =>
+      Math.floor((s.length * 3) / 4) - (s.endsWith("==") ? 2 : s.endsWith("=") ? 1 : 0) <=
+      FEEDBACK_IMAGE_BYTES,
+    takesNote("picture_at_most_bytes", { max: FEEDBACK_IMAGE_BYTES }),
+  ),
+);
+export const FeedbackSend = vstruct({
+  message: OwnText.check(
+    Schema.isPattern(/\S/, takesNote("message_with_text")),
+    Schema.isMaxCodePoints(5000, takesNote("message_at_most_characters", { max: 5000 })),
+  ),
+  contact: opt(
+    OwnText.check(
+      Schema.isMaxCodePoints(200, takesNote("contact_at_most_characters", { max: 200 })),
+    ),
+  ),
+  keepContact: opt(Schema.Boolean),
+  diagnostics: opt(Schema.Union([Revision, Schema.Boolean])),
+  images: opt(
+    Schema.Array(FeedbackImage).check(
+      Schema.isMaxLength(
+        FEEDBACK_IMAGES_COUNT,
+        takesNote("at_most_screenshots", { max: FEEDBACK_IMAGES_COUNT }),
+      ),
+    ),
+  ),
+});
+
+// A client's crash, which the core keeps among the diagnostics' recent
+// crashes (DiagnosticsRecord, `crashes`) for a person to send with
+// feedback: what a client couldn't draw or run, as it was thrown.  `part`
+// names what failed as a code of the client's, such as a screen's name,
+// never text a person wrote.  Never refused for its length: the core keeps
+// the head of each field, where an error's top frames are, and cuts the
+// rest (core, crashes.ts).
+export const CrashReport = vstruct({
+  message: OwnText,
+  stack: opt(OwnText),
+  componentStack: opt(OwnText),
+  part: opt(OwnText),
+});
+// The diagnostics take one intent: `crash` records a client's crash.  Its
+// report's revision is the diagnostics' after it.
+export const DiagnosticsW = writable({}, { crash: CrashReport });
+
+// The answer to the import's question (ImportRecord): the groups and the
+// old profiles, by their old ids, to bring over; neither starts fresh.  Not
+// a patch of a stored record but one act, read against old Arroxy's file
+// as it is when it comes, so a group or profile the file no longer has
+// brings nothing.
+export const ImportAnswer = vstruct({ groups: arr(ImportGroup), profiles: arr(OwnText) });
+
+// Creating under a generated key: a profile, a profile group, or pairing a device.
+export const ProfileNew = tagged("profile", {});
+export const ProfileGroupNew = tagged("profile_group", {});
+export const DeviceNew = tagged("device", {});
+// The defaults' two ref forms, each taking its own layer.
+export const DefaultsGlobal = tagged("defaults", {});
+export const DefaultsTyped = tagged("defaults", { libraryType: LibraryType });
+
+// One member per setting key, so the schema checks each value's type.
+const settingItem = <K extends SK>(k: K) =>
+  item(
+    tagged("setting", { key: literal("SettingKey", k, settingKeyMessages[k]) }),
+    SettingW[k].patch,
+  );
+const settingItems = (Object.keys(settingFields) as Array<SK>).map(settingItem) as Array<
+  { [K in SK]: ReturnType<typeof settingItem<K>> }[SK]
+>;
+
+export const EditItem = annotate(
+  anyOf([
+    item(TaskOne, TaskW.patch),
+    item(TaskMany, TaskW.patch),
+    item(AddOne, AddW.patch),
+    item(AddMany, AddW.patch),
+    item(QueueOne, QueueW.patch),
+    item(ProfileOne, ProfileW.patch),
+    item(ProfileNew, ProfileW.patch),
+    item(ProfileMany, ProfileW.patch),
+    item(ProfileGroupOne, ProfileGroupW.patch),
+    item(ProfileGroupNew, ProfileGroupW.patch),
+    item(ProfileGroupMany, ProfileGroupW.patch),
+    item(DefaultsGlobal, DefaultsW.patch),
+    item(DefaultsTyped, TypeDefaultsW.patch),
+    item(DefaultsMany, TypeDefaultsW.patch),
+    ...settingItems,
+    item(SignInOne, SignInW.patch),
+    item(SignInMany, SignInW.patch),
+    item(SiteOne, SiteW.patch),
+    item(DeviceOne, DeviceW.patch),
+    item(DeviceNew, DeviceW.patch),
+    item(DiagnosticsOne, DiagnosticsW.patch),
+    item(FeedbackOne, FeedbackSend),
+    item(ImportOne, ImportAnswer),
+  ]),
+  { identifier: "EditItem" },
+);
+
+export const editPayload = {
+  batch: arr(EditItem),
+  // Changes nothing and asks no site; each item's report carries the revision to send.
+  dryRun: opt(Schema.Boolean),
+  // Configuration as code: creates what it names, changes only what it
+  // names, never writes wants, and reports what it owns but no longer names.
+  managedBy: opt(Owner),
+  // All or nothing (ARCHITECTURE.md, Contract and handshake, "`edit` takes
+  // a batch"): an item that would be skipped as changed since it was read
+  // refuses the whole call `stale`.  Without it each such item is skipped
+  // and the rest apply.
+  atomic: opt(Yes),
+  // Refused whole, as `would_delete`, when any part of the call deletes
+  // something that can't come back (a cancel, a start over, a clear, a
+  // removal): for a client that must not delete through this call, such as an
+  // agent's tool the host has not asked the person about.  It is no
+  // confirmation and tells a person from nobody (ARCHITECTURE.md, Contract
+  // and handshake, "An action is a code and one call").
+  noDelete: opt(Yes),
+} as const;
+export const EditPayload = struct(editPayload);
+
+export const removePayload = {
+  batch: arr(struct({ ref: RemovableRef, revision: opt(Revision) })),
+  dryRun: opt(Schema.Boolean),
+  atomic: opt(Yes), // as `edit`'s
+  noDelete: opt(Yes), // as `edit`'s: every removal deletes, so it refuses them all
+} as const;
+export const RemovePayload = struct(removePayload);
+
+// A write, as data: what an action carries and a plan's draft is.  The
+// client forwards an action's call unread (decode.ts, `forward`): `_tag`
+// names the method, the rest is its payload as the core wrote it.
+export const EditCall = tagged("edit", editPayload);
+export const RemoveCall = tagged("remove", removePayload);
+export const Call = annotate(oneOf([AddCall, EditCall, RemoveCall]), { identifier: "Call" });
+
+// `plan`'s drafts: an add, or an edit of a task, an add, a profile or the
+// defaults, as `add` and `edit` take them except that `choices` is any
+// object, which the core checks key by key, answering `not_built` and
+// `invalid` per choice, so one bad value never refuses the call.
+const draftChoices = { choices: opt(nullOr(OwnJsonObject)) };
+const draft = <F extends Fields>(w: { readonly patchFields: F }) =>
+  vstruct({ ...w.patchFields, ...draftChoices });
+export const AddDraft = tagged("add", { ...addPayload, choices: opt(OwnJsonObject) });
+export const EditDraft = tagged("edit", {
+  ...editPayload,
+  batch: arr(
+    anyOf([
+      item(TaskOne, draft(TaskW)),
+      item(AddOne, draft(AddW)),
+      item(ProfileOne, draft(ProfileW)),
+      item(ProfileNew, draft(ProfileW)),
+      item(DefaultsGlobal, draft(DefaultsW)),
+      item(DefaultsTyped, draft(TypeDefaultsW)),
+    ]),
+  ),
+});

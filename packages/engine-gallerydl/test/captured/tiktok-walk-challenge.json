@@ -1,0 +1,92 @@
+{
+  "tool": "gallery-dl",
+  "version": "2026.10.31",
+  "captured": "2026-12-02",
+  "via": "pnpm census's tools in a Linux VM from a residential exit (the pinned build: gallery-dl at 8b3f5ee361, which calls itself 1.33.0-dev), anonymous, recorded over SSH by a script: its stdout, stderr and exit as the engine runs a walk, the link once as JSON lines and once as one array for its first post, at TikTok's spacing as Arroxy passed it by default before TikTok's own 4 s (Balanced: 18 s). TikTok's JavaScript challenge expires in the wait, so the page comes back without its data: the JSON lines run prints nothing, and the array run prints gallery-dl's JSONDecodeError. The account is that of gallery-dl's own test post. The command is shortened: the engine also passes its cache file and each site's profile listing, which don't change this answer.",
+  "runs": [
+    {
+      "command": [
+        "gallery-dl",
+        "--ignore-config",
+        "--no-colors",
+        "--retries",
+        "0",
+        "--http-timeout",
+        "30",
+        "-o",
+        "downloader.ytdl.enabled=false",
+        "-o",
+        "extractor.sleep-request=18",
+        "-v",
+        "-j",
+        "-o",
+        "output.jsonl=true",
+        "https://www.tiktok.com/@memezar/posts"
+      ],
+      "exit": 0,
+      "stdout": [],
+      "stderr": [
+        "[gallery-dl][debug] Version 1.33.0-dev",
+        "[gallery-dl][debug] Python 3.13.18 - Linux-7.0.0-44-generic-aarch64-with-glibc2.43",
+        "[gallery-dl][debug] requests 2.34.2 - urllib3 2.8.0 - certifi 2026.10.23",
+        "[gallery-dl][debug] Configuration Files []",
+        "[gallery-dl][debug] Starting DataJob for 'https://www.tiktok.com/@memezar/posts'",
+        "[tiktok][debug] Using TiktokPostsExtractor for 'https://www.tiktok.com/@memezar/posts'",
+        "[urllib3.connectionpool][debug] Starting new HTTPS connection (1): www.tiktok.com:443",
+        "[urllib3.connectionpool][debug] https://www.tiktok.com:443 \"GET /@memezar HTTP/1.1\" 200 713",
+        "[tiktok][info] Solving JavaScript challenge",
+        "[tiktok][debug] Sleeping 18.00 seconds (request)",
+        "[urllib3.connectionpool][debug] https://www.tiktok.com:443 \"GET /@memezar HTTP/1.1\" 200 717",
+        "[tiktok][warning] @memezar: Failed to retrieve rehydration data (1/0)"
+      ]
+    },
+    {
+      "command": [
+        "gallery-dl",
+        "--ignore-config",
+        "--no-colors",
+        "--retries",
+        "0",
+        "--http-timeout",
+        "30",
+        "-o",
+        "downloader.ytdl.enabled=false",
+        "-o",
+        "extractor.sleep-request=18",
+        "-v",
+        "-j",
+        "--post-range",
+        "1-1",
+        "--child-range",
+        "1-1",
+        "https://www.tiktok.com/@memezar/posts"
+      ],
+      "exit": 0,
+      "stdout": [
+        "[",
+        "  [",
+        "    -1,",
+        "    {",
+        "      \"error\": \"JSONDecodeError\",",
+        "      \"message\": \"Expecting value: line 1 column 1 (char 0)\"",
+        "    }",
+        "  ]",
+        "]"
+      ],
+      "stderr": [
+        "[gallery-dl][debug] Version 1.33.0-dev",
+        "[gallery-dl][debug] Python 3.13.18 - Linux-7.0.0-44-generic-aarch64-with-glibc2.43",
+        "[gallery-dl][debug] requests 2.34.2 - urllib3 2.8.0 - certifi 2026.10.23",
+        "[gallery-dl][debug] Configuration Files []",
+        "[gallery-dl][debug] Starting DataJob for 'https://www.tiktok.com/@memezar/posts'",
+        "[tiktok][debug] Using TiktokPostsExtractor for 'https://www.tiktok.com/@memezar/posts'",
+        "[urllib3.connectionpool][debug] Starting new HTTPS connection (1): www.tiktok.com:443",
+        "[urllib3.connectionpool][debug] https://www.tiktok.com:443 \"GET /@memezar HTTP/1.1\" 200 716",
+        "[tiktok][info] Solving JavaScript challenge",
+        "[tiktok][debug] Sleeping 18.00 seconds (request)",
+        "[urllib3.connectionpool][debug] https://www.tiktok.com:443 \"GET /@memezar HTTP/1.1\" 200 717",
+        "[tiktok][warning] @memezar: Failed to retrieve rehydration data (1/0)"
+      ]
+    }
+  ]
+}

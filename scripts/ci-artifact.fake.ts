@@ -1,0 +1,90 @@
+// A fake Forgejo's artifact service for one run, which ci-artifact.ts and
+// ci-evidence.ts's tests share.  Hand-written, modeled on Forgejo 15's v4
+// artifact handlers (routers/api/actions/artifactsv4.go): it takes only
+// the job's own run, appends each upload in order, refuses a finalize whose
+// SHA-256 doesn't match what it received, and serves a finalized artifact
+// from a signed address.
+
+import { createHash } from "node:crypto";
+import * as http from "node:http";
+import type { AddressInfo } from "node:net";
+import { afterEach } from "vitest";
+
+const servers: Array<http.Server> = [];
+afterEach(() => {
+  for (const s of servers.splice(0)) s.close();
+});
+
+// The run's artifacts, by name, as the server finalized them, and how many
+// it was asked to create.
+export const forgejo = async (run: string) => {
+  const artifacts = new Map<string, Buffer>();
+  const state = { url: "", artifacts, created: 0 };
+  const pending = new Map<string, Array<Buffer>>();
+  const server = http.createServer((req, res) => {
+    const chunks: Array<Buffer> = [];
+    req.on("data", (c: Buffer) => chunks.push(c));
+    req.on("end", () => {
+      const url = new URL(req.url ?? "", "http://x");
+      const method = url.pathname.split("/").at(-1);
+      const fail = (status: number) => res.writeHead(status).end();
+      if (method === "UploadArtifact") {
+        const parts = pending.get(url.searchParams.get("artifactName") ?? "");
+        if (parts === undefined || url.searchParams.get("comp") !== "appendBlock") return fail(404);
+        parts.push(Buffer.concat(chunks));
+        return res.writeHead(201).end('"appended"');
+      }
+      if (method === "DownloadArtifact") {
+        const bytes = artifacts.get(url.searchParams.get("artifactName") ?? "");
+        if (bytes === undefined || url.searchParams.get("sig") !== "s") return fail(404);
+        return res.end(bytes);
+      }
+      if (req.headers.authorization !== `Bearer ${token(run)}`) return fail(401);
+      const body = JSON.parse(Buffer.concat(chunks).toString()) as {
+        readonly workflowRunBackendId: string;
+        readonly name: string;
+        readonly hash?: string;
+        readonly size?: string;
+      };
+      if (body.workflowRunBackendId !== run) return fail(400);
+      if (method === "CreateArtifact") {
+        state.created++;
+        pending.set(body.name, []);
+        const address = server.address() as AddressInfo;
+        return res.end(
+          JSON.stringify({
+            ok: true,
+            signedUploadUrl: `http://127.0.0.1:${address.port}/twirp/x/UploadArtifact?sig=s&artifactName=${encodeURIComponent(body.name)}`,
+          }),
+        );
+      }
+      if (method === "FinalizeArtifact") {
+        const bytes = Buffer.concat(pending.get(body.name) ?? []);
+        const sha = `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
+        if (body.hash !== sha || body.size !== String(bytes.length)) return fail(500);
+        artifacts.set(body.name, bytes);
+        return res.end(JSON.stringify({ ok: true, artifactId: "1" }));
+      }
+      if (method === "GetSignedArtifactURL") {
+        if (!artifacts.has(body.name)) return fail(404);
+        const address = server.address() as AddressInfo;
+        return res.end(
+          JSON.stringify({
+            signedUrl: `http://127.0.0.1:${address.port}/twirp/x/DownloadArtifact?sig=s&artifactName=${encodeURIComponent(body.name)}`,
+          }),
+        );
+      }
+      fail(404);
+    });
+  });
+  servers.push(server);
+  await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+  state.url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  return state;
+};
+
+// A runtime token whose scope names run `run`, job 49, as Forgejo signs one.
+export const token = (run: string) =>
+  ["{}", JSON.stringify({ scp: `Actions.Results:${run}:49` }), "sig"]
+    .map((p) => Buffer.from(p).toString("base64url"))
+    .join(".");

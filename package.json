@@ -1,0 +1,48 @@
+{
+  "name": "arroxy",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "arroxy": "node packages/cli/src/main.ts",
+    "dev": "node scripts/dev.ts",
+    "typecheck": "node scripts/heavy.ts run --label typecheck -- pnpm typecheck:all",
+    "typecheck:all": "pnpm -r typecheck && tsc -p .",
+    "test": "vitest run",
+    "lint": "oxlint --deny-warnings",
+    "format": "oxfmt packages scripts",
+    "check": "pnpm check:static && pnpm test",
+    "check:local": "pnpm check:static && pnpm test:local",
+    "check:static": "pnpm typecheck && pnpm lint && oxfmt --check packages scripts && pnpm i18n check && pnpm contract-check && pnpm launch-check && pnpm refs-check && pnpm lines-check && pnpm release-notes-check",
+    "test:local": "vitest run --exclude '**/*.tools.test.ts' --exclude '**/*.package.test.ts' --exclude '**/*.journey.test.ts' --exclude '**/node_modules/**'",
+    "i18n": "node scripts/i18n.ts",
+    "contract-check": "node scripts/contract-check.ts",
+    "launch-check": "node scripts/launch-check.ts",
+    "refs-check": "node scripts/refs-check.ts",
+    "lines-check": "node scripts/lines-check.ts",
+    "release-notes-check": "node scripts/release-notes.ts check",
+    "red": "node scripts/red.ts",
+    "tests-removed": "node scripts/tests-removed.ts",
+    "ci-wait": "node scripts/ci-wait.ts",
+    "land": "node scripts/land.ts",
+    "gate": "node scripts/gate/gate.ts",
+    "mutants": "stryker run",
+    "real-site": "vitest run --config vitest.real-site.config.ts",
+    "probe": "node scripts/probe.ts",
+    "census": "node packages/core/test/census/census.ts"
+  },
+  "devDependencies": {
+    "@google/design.md": "catalog:",
+    "@stryker-mutator/core": "catalog:",
+    "@stryker-mutator/vitest-runner": "catalog:",
+    "@types/node": "catalog:",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "engines": {
+    "node": ">=24.15 <25"
+  },
+  "packageManager": "pnpm@12.16.1"
+}

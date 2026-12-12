@@ -1,0 +1,801 @@
+// Explore, the built-in browser where a user browses sites, signs in to
+// them and finds things to download: one page in the window, over the area
+// the renderer's Explore screen leaves for it, with no preload, in a
+// session of its own kept in the data folder (`<data>/shell/Partitions/
+// explore`).  It hands its whole cookie jar to Sign-ins and clears a site
+// the core says was signed out (ARCHITECTURE.md, Sign-ins, "Explore hands
+// over its whole jar"), lets the user see and clear its data
+// (ARCHITECTURE.md, Sign-ins, "Explore's data is the user's"), goes out
+// only on the core's route, blocks ads when asked (off as shipped) and
+// offers the core's adds on a link, and hands the core each download a
+// page starts.  The renderer drives it through the
+// preload's `explore` verbs and hears its state on `arroxy:explore-state`.
+
+import * as fs from "node:fs";
+import * as path from "node:path";
+import {
+  BrowserWindow,
+  clipboard,
+  Menu,
+  type MenuItemConstructorOptions,
+  nativeTheme,
+  systemPreferences,
+  net,
+  screen,
+  session,
+  type Session,
+  WebContentsView,
+  type WebContents,
+} from "electron";
+import { adsAndTrackingLists, ElectronBlocker } from "@ghostery/adblocker-electron";
+import contextMenu from "electron-context-menu";
+import { WriteReport } from "@arroxy/contract/calls";
+import { read } from "@arroxy/contract/decode";
+import { PlanAnswer } from "@arroxy/contract/plan";
+import { SignInRecord } from "@arroxy/contract/records";
+import type {
+  Bounds,
+  ExplorePlace,
+  ExploreProblem,
+  ExploreState,
+  ExploreVerb,
+} from "@arroxy/client/explore";
+import {
+  cookiesToClear,
+  linkMenu,
+  listedCookies,
+  loadProblem,
+  pageDownload,
+  proxyOf,
+  pushCall,
+  pushedCookies,
+  removals,
+  removalsForHosts,
+  signedInHere,
+  spaced,
+  waitsForExplore,
+  withoutPartitioned,
+} from "./exploreRules.ts";
+import type { Look, Surroundings } from "./chromiumLook.ts";
+import { partitionedIn } from "./partitionedCookies.ts";
+import { say } from "./say.ts";
+import { tellRenderer } from "./window.ts";
+
+/** The core while a session is open. */
+export interface ExploreCore {
+  readonly call: (method: string, payload: unknown) => Promise<unknown>;
+}
+
+const zooms = [50, 67, 80, 90, 100, 110, 125, 150, 175, 200];
+const web = (url: string) => /^https?:\/\//i.test(url);
+// A push waits 2 s after the first change and starts at least a minute
+// after the last one, or at once for the first five minutes of a sign-in.
+const settle = 2_000;
+const gap = 60_000;
+const signInGapless = 5 * 60_000;
+// The ad blocker's lists are fetched again a week after the last fetch,
+// and a failed fetch is tried again five minutes on.
+const listsFor = 7 * 24 * 3600_000;
+const listsRetry = 5 * 60_000;
+// A proxy no connection reaches: a route Explore can't take loads nothing
+// rather than going out direct.
+const nowhere = "http://0.0.0.0:0";
+
+// The longest an answer from the core is waited for: a link menu waited
+// for longer reads as broken; Quit never hangs on a core that doesn't answer.
+const within = <A>(ms: number, p: Promise<A>) =>
+  new Promise<A | undefined>((resolve) => {
+    const t = setTimeout(() => resolve(undefined), ms);
+    p.then(
+      (a) => (clearTimeout(t), resolve(a)),
+      () => (clearTimeout(t), resolve(undefined)),
+    );
+  });
+
+// What the shell keeps of Explore across starts, a convenience of this
+// computer's app: where it was, its toolbar's settings, and the route last
+// heard, so a page opened before the core answers never goes out direct.
+interface Kept {
+  readonly url?: string;
+  readonly adBlock?: boolean;
+  readonly pageZoom?: number;
+  readonly route?: unknown;
+  // The route record's `computer`, which the `system` route reads.
+  readonly computer?: unknown;
+}
+
+/**
+ * Explore, made once the app is ready.  `window` is the renderer's window
+ * once it exists; `folder` is the shell's own (`<data>/shell`); `add`
+ * sends an action's `add` call and tells the user what was added.
+ */
+export const explore = (opts: {
+  readonly window: () => BrowserWindow | undefined;
+  readonly folder: string;
+  readonly packaged: boolean;
+  readonly add: (call: unknown) => Promise<void>;
+  /** Gives the session stock Chromium's look (`chromiumLook.ts`). */
+  readonly look: (ses: Session, around: Surroundings) => Look;
+}) => {
+  const partition = "persist:explore";
+  const ses = session.fromPartition(partition);
+  // The page area's size in CSS pixels and its pixel ratio, for the hints
+  // that tell a site its window.
+  const viewport = () => {
+    if (placed === undefined) return undefined;
+    const zoom = pageZoom / 100;
+    return {
+      width: Math.round(placed.width / zoom),
+      height: Math.round(placed.height / zoom),
+    };
+  };
+  // What each site asked for, which Chromium keeps until the site's data is
+  // cleared: one file in the shell's folder, written one at a time.
+  const hintsFile = path.join(opts.folder, "client-hints.json");
+  const ratio = () =>
+    placed === undefined
+      ? screen.getPrimaryDisplay().scaleFactor
+      : screen.getDisplayMatching(placed).scaleFactor * (pageZoom / 100);
+  let hintsWrite = Promise.resolve();
+  let latest = "";
+  let written = "";
+  const keepHints = (now: Record<string, ReadonlyArray<string>>) => {
+    latest = JSON.stringify(now);
+    // Through a file of its own moved into place, so a crash leaves the whole
+    // of one write or the whole of the one before.
+    hintsWrite = hintsWrite
+      .then(async () => {
+        const text = latest;
+        if (text === written) return;
+        await fs.promises.writeFile(`${hintsFile}.tmp`, text);
+        await fs.promises.rename(`${hintsFile}.tmp`, hintsFile);
+        written = text;
+      })
+      .catch(() => {});
+  };
+  let probe: WebContentsView | undefined;
+  const look = opts.look(ses, {
+    viewport,
+    dark: () => nativeTheme.shouldUseDarkColors,
+    ratio,
+    reducedMotion: () => systemPreferences.getAnimationSettings().prefersReducedMotion,
+    reducedTransparency: () => nativeTheme.prefersReducedTransparency,
+    kept: {
+      was: (() => {
+        try {
+          return JSON.parse(fs.readFileSync(hintsFile, "utf8")) as unknown;
+        } catch {
+          return undefined;
+        }
+      })(),
+      changed: keepHints,
+    },
+    probe: () => {
+      // Held while it works: a view nothing holds is collected, and its page
+      // with it.
+      const view = new WebContentsView({ webPreferences: { session: ses, sandbox: true } });
+      probe = view;
+      view.webContents.once("destroyed", () => {
+        if (probe === view) probe = undefined;
+      });
+      return view.webContents;
+    },
+  });
+  // Without the look a page still opens, as Electron shows it.
+  const looking = look.ready.catch((e: unknown) => console.error("Explore's look:", e));
+  // A page asks for nothing beyond showing itself: no camera, location,
+  // notifications or devices.
+  const allowed = new Set(["fullscreen", "clipboard-sanitized-write"]);
+  ses.setPermissionRequestHandler((_wc, p, answer) => answer(allowed.has(p)));
+  ses.setPermissionCheckHandler((_wc, p) => allowed.has(p));
+
+  const keptFile = path.join(opts.folder, "explore.json");
+  let kept: Kept = {};
+  try {
+    kept = JSON.parse(fs.readFileSync(keptFile, "utf8")) as Kept;
+  } catch {
+    // First start, or a file it can't read: the shipped values.
+  }
+  // One write at a time, the latest last.
+  let writing = Promise.resolve();
+  const keep = (k: Kept) => {
+    kept = { ...kept, ...k };
+    const text = JSON.stringify(kept);
+    writing = writing.then(() => fs.promises.writeFile(keptFile, text)).catch(() => {});
+  };
+
+  let core: ExploreCore | undefined;
+  let view: WebContentsView | undefined;
+  let attached: BrowserWindow | undefined;
+  let placed: Bounds | undefined;
+  let signingIn: { readonly site: string; readonly since: number } | undefined;
+  let adBlock = kept.adBlock === true;
+  let pageZoom = zooms.includes(kept.pageZoom ?? 0) ? kept.pageZoom! : 100;
+  let fullscreen = false;
+  let proxyAuth: { readonly username?: string; readonly password?: string } = {};
+  let routeProblem: ExploreProblem | undefined;
+  let pageProblem: ExploreProblem | undefined;
+  let adProblem: ExploreProblem | undefined;
+
+  const state = (): ExploreState => {
+    const wc = view?.webContents;
+    const problem = routeProblem ?? pageProblem ?? (adBlock ? adProblem : undefined);
+    return {
+      url: wc?.getURL() || kept.url || "",
+      canBack: wc?.navigationHistory.canGoBack() ?? false,
+      canForward: wc?.navigationHistory.canGoForward() ?? false,
+      loading: wc?.isLoading() ?? false,
+      adBlock,
+      pageZoom,
+      ...(signingIn === undefined ? {} : { signingIn: signingIn.site }),
+      ...(problem === undefined ? {} : { problem }),
+    };
+  };
+  const tell = () => tellRenderer(opts.window(), "arroxy:explore-state", state());
+
+  // ---- Its cookies, to Sign-ins.
+  // Its jar as Electron lists it, less the cookies Chromium keeps for one
+  // top-level site (read from its cookie database, which holds no cookie
+  // that ends with the session); where that can't be read the jar goes whole.
+  const sharedJar = async () => {
+    const jar = await ses.cookies.get({});
+    try {
+      await ses.cookies.flushStore();
+      // Where the session's database is: its own folder, or a `Network` one in it.
+      const folder = ses.storagePath;
+      const file =
+        folder === null
+          ? undefined
+          : ["Cookies", path.join("Network", "Cookies")]
+              .map((f) => path.join(folder, f))
+              .find((f) => fs.existsSync(f));
+      // None yet: no cookie was kept, so none is partitioned.
+      return file === undefined ? jar : withoutPartitioned(jar, partitionedIn(file));
+    } catch (e) {
+      console.error("Explore's partitioned cookies:", e);
+      return jar;
+    }
+  };
+  const pushJar = async (c: ExploreCore) =>
+    read(
+      WriteReport,
+      await c.call(
+        "edit",
+        pushCall(pushedCookies(await sharedJar(), Date.now()), ses.getUserAgent()),
+      ),
+    );
+  const push = async () => {
+    const c = core;
+    if (c === undefined) return;
+    const clear = cookiesToClear(await pushJar(c));
+    if (clear.length === 0) return;
+    for (const k of clear) await ses.cookies.remove(k.url, k.name);
+    await ses.cookies.flushStore();
+    await pushJar(c);
+  };
+  const pushes = spaced(() => push().catch((e: unknown) => console.error("Explore's push:", e)), {
+    settle,
+    gap: () => (signingIn !== undefined && Date.now() - signingIn.since < signInGapless ? 0 : gap),
+    clock: Date.now,
+    after: (ms, f) => {
+      const t = setTimeout(f, ms);
+      return () => clearTimeout(t);
+    },
+  });
+  ses.cookies.on("changed", () => pushes.change());
+
+  // ---- Ads: requests only, since hiding a page's elements needs a preload
+  // in it.
+  let blocker: Promise<ElectronBlocker> | undefined;
+  let failedAt = -Infinity;
+  const listsFile = path.join(opts.folder, "adblock.bin");
+  const cached = async (age: number) => {
+    const at = await fs.promises.stat(listsFile).catch(() => undefined);
+    if (at === undefined || Date.now() - at.mtimeMs > age) return undefined;
+    return ElectronBlocker.deserialize(await fs.promises.readFile(listsFile));
+  };
+  // A list's request on Explore's session, answering a proxy that asks for
+  // an account with the route's, as the page's own requests are answered:
+  // `ses.fetch` reaches no `login` handler, so such a proxy refused it.
+  const listFetch = (url: string) =>
+    new Promise<Response>((resolve, reject) => {
+      const req = net.request({ url, session: ses, useSessionCookies: false });
+      req.on("login", (auth, answer) =>
+        auth.isProxy && proxyAuth.username !== undefined
+          ? answer(proxyAuth.username, proxyAuth.password ?? "")
+          : answer(),
+      );
+      req.on("response", (res) => {
+        const chunks: Array<Buffer> = [];
+        res.on("data", (c) => chunks.push(c));
+        res.on("end", () =>
+          resolve(new Response(Buffer.concat(chunks), { status: res.statusCode })),
+        );
+        res.on("error", reject);
+      });
+      req.on("error", reject);
+      req.end();
+    });
+  const lists = async () => {
+    const fresh = await cached(listsFor).catch(() => undefined);
+    if (fresh !== undefined) return fresh;
+    // Fetched only on the core's route, and a refusal, such as a proxy's
+    // 407 or a portal's page, is never taken for a list.
+    await routeReady;
+    try {
+      const b = await ElectronBlocker.fromLists(
+        async (url: string) => {
+          const r = await listFetch(url);
+          if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
+          return r;
+        },
+        adsAndTrackingLists,
+        { loadCosmeticFilters: false, loadNetworkFilters: true },
+      );
+      await fs.promises.writeFile(listsFile, b.serialize()).catch(() => {});
+      return b;
+    } catch (e) {
+      // Older lists block most of what new ones would.
+      const old = await cached(Infinity).catch(() => undefined);
+      if (old !== undefined) return old;
+      throw e;
+    }
+  };
+  // The look owns the session's request hooks, and runs the blocker's.
+  const blockAds = async () => {
+    if (!adBlock) {
+      look.ads(undefined);
+      return;
+    }
+    if (blocker === undefined && Date.now() - failedAt < listsRetry) return;
+    blocker ??= lists();
+    const had = adProblem;
+    try {
+      const b = await blocker;
+      adProblem = undefined;
+      if (adBlock) look.ads(b);
+    } catch (e) {
+      console.error("Explore's ad lists:", e);
+      blocker = undefined;
+      failedAt = Date.now();
+      adProblem = { code: "ad_lists_failed" };
+      setTimeout(() => void (adBlock && blockAds()), listsRetry + 1_000);
+    }
+    if (adProblem?.code !== had?.code) tell();
+  };
+  if (adBlock) void blockAds();
+
+  // ---- The route.
+  // Known once the kept route or the core's is in place: no page and no
+  // list fetch goes out before.
+  let known: () => void = () => {};
+  const routeReady = new Promise<void>((r) => (known = r));
+  let applied: string | undefined;
+  const takeRoute = async (route: unknown, computer?: unknown) => {
+    const p = proxyOf(route, computer);
+    const key = JSON.stringify(p);
+    if (key === applied) return;
+    const changing = applied !== undefined;
+    applied = key;
+    proxyAuth = p.mode === "fixed_servers" ? p : {};
+    routeProblem = p.mode === "blocked" ? { code: p.reason, fix: "proxy_settings" } : undefined;
+    await ses.setProxy(
+      p.mode === "direct" || p.mode === "system"
+        ? { mode: p.mode }
+        : { mode: "fixed_servers", proxyRules: p.mode === "blocked" ? nowhere : p.proxyRules },
+    );
+    // Connections already open would keep the old route.
+    if (changing) await ses.closeAllConnections();
+    known();
+    tell();
+  };
+  if ("route" in kept) void takeRoute(kept.route, kept.computer);
+
+  // ---- The page.
+  const zoomTo = (z: number) => {
+    pageZoom = z;
+    keep({ pageZoom: z });
+    view?.webContents.setZoomFactor(z / 100);
+    tell();
+  };
+  const step = (d: -1 | 1) => {
+    const i = zooms.indexOf(pageZoom);
+    const z = zooms[Math.min(zooms.length - 1, Math.max(0, i + d))];
+    if (z !== undefined && z !== pageZoom) zoomTo(z);
+  };
+
+  // ---- Downloads.
+  // The images Save Image As asked for, until their download starts.
+  const savingAs = new Set<string>();
+  const imageItems = (wc: WebContents, image: string): Array<MenuItemConstructorOptions> => [
+    {
+      label: say("explore.saveImage"),
+      click: () => {
+        savingAs.add(image);
+        wc.downloadURL(image);
+      },
+    },
+    { label: say("explore.copyImageAddress"), click: () => clipboard.writeText(image) },
+  ];
+  // The sign-in just made reaches the core before the add.
+  const addAfterPush = (call: unknown) =>
+    void within(5_000, pushes.now()).then(() => opts.add(call));
+  ses.on("will-download", (e, item) => {
+    const url = item.getURL();
+    const d = pageDownload(url, savingAs.delete(url));
+    if (d._tag === "save") return;
+    e.preventDefault();
+    addAfterPush(d.call);
+  });
+
+  // What the core says a link leads to, as its menu offers it.
+  const linkMenuFor = async (wc: WebContents, url: string, image: string | undefined) => {
+    const c = core;
+    const answer =
+      c === undefined
+        ? undefined
+        : await within(
+            1_500,
+            c.call("plan", { of: { _tag: "links", inputs: [{ _tag: "link", url }] } }),
+          );
+    const seen = answer === undefined ? undefined : read(PlanAnswer, answer).planned[0]?.input;
+    const items: Array<MenuItemConstructorOptions> = linkMenu(seen).map((e) =>
+      e._tag === "separator"
+        ? { type: "separator" }
+        : e._tag === "cannot"
+          ? { label: e.label, enabled: false }
+          : e._tag === "copy"
+            ? { label: e.label, click: () => clipboard.writeText(url) }
+            : { label: e.label, click: () => addAfterPush(e.call) },
+    );
+    if (image !== undefined && web(image))
+      items.push({ type: "separator" }, ...imageItems(wc, image));
+    const host = BrowserWindow.fromWebContents(wc) ?? opts.window();
+    Menu.buildFromTemplate(items).popup(host === undefined ? {} : { window: host });
+  };
+
+  // What every page of Explore's, its own or a popup, may and may not do.
+  const guard = (wc: WebContents) => {
+    look.watch(wc);
+    // WebRTC's UDP would go around the proxy and show the user's address.
+    wc.setWebRTCIPHandlingPolicy("disable_non_proxied_udp");
+    wc.on("will-navigate", (e, url) => {
+      if (!web(url)) e.preventDefault();
+    });
+    // A page never keeps the user on it by asking whether to leave.
+    wc.on("will-prevent-unload", (e) => e.preventDefault());
+    wc.setWindowOpenHandler(({ url, disposition }) => {
+      if (!web(url) || disposition === "background-tab") return { action: "deny" };
+      // A tab opens in Explore itself; a popup, such as a site's "sign in
+      // with" window, opens as one, so it can answer the page that opened it.
+      if (disposition !== "new-window") {
+        void wc.loadURL(url);
+        return { action: "deny" };
+      }
+      return {
+        action: "allow",
+        overrideBrowserWindowOptions: {
+          autoHideMenuBar: true,
+          webPreferences: {
+            partition,
+            sandbox: true,
+            contextIsolation: true,
+            nodeIntegration: false,
+          },
+        },
+      };
+    });
+    wc.on("did-create-window", (popup) => guard(popup.webContents));
+    wc.on("login", (e, _details, auth, answer) => {
+      if (!auth.isProxy || proxyAuth.username === undefined) return;
+      e.preventDefault();
+      answer(proxyAuth.username, proxyAuth.password ?? "");
+    });
+    // Cut, Copy, Paste and the image entries, as in the window; a link's
+    // own menu offers the core's adds.  Save Image As is Explore's own, so
+    // its download is told from a page's.
+    contextMenu({
+      window: wc,
+      showSearchWithGoogle: false,
+      showSaveImageAs: false,
+      showCopyImageAddress: false,
+      showInspectElement: !opts.packaged,
+      shouldShowMenu: (_e, p) => !web(p.linkURL),
+      append: (_d, p) =>
+        p.mediaType === "image" && web(p.srcURL)
+          ? [{ type: "separator" }, ...imageItems(wc, p.srcURL)]
+          : [],
+    });
+    wc.on("context-menu", (_e, p) => {
+      if (web(p.linkURL))
+        void linkMenuFor(wc, p.linkURL, p.mediaType === "image" ? p.srcURL : undefined);
+    });
+  };
+
+  const make = () => {
+    const v = new WebContentsView({
+      webPreferences: {
+        session: ses,
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+      },
+    });
+    const wc = v.webContents;
+    guard(wc);
+    wc.on("did-start-navigation", (d) => {
+      if (d.isMainFrame && !d.isSameDocument && pageProblem !== undefined) {
+        pageProblem = undefined;
+        tell();
+      }
+    });
+    wc.on("did-navigate-in-page", tell);
+    wc.on("did-start-loading", tell);
+    wc.on("did-stop-loading", tell);
+    wc.on("did-navigate", () => {
+      // Chromium keeps zoom per host: each host Explore reaches gets its zoom.
+      wc.setZoomFactor(pageZoom / 100);
+      if (web(wc.getURL())) keep({ url: wc.getURL() });
+      tell();
+    });
+    wc.on("did-fail-load", (_e, code, description, url, mainFrame) => {
+      // -3: the load was cut short by another, which is no failure.
+      if (!mainFrame || code === -3) return;
+      console.error(`Explore didn't open ${url}: ${description}`);
+      pageProblem = loadProblem(code);
+      tell();
+    });
+    wc.on("render-process-gone", (_e, d) => {
+      if (d.reason === "clean-exit") return;
+      console.error(`Explore's page stopped: ${d.reason}`);
+      pageProblem = { code: "crashed", fix: "reload" };
+      tell();
+    });
+    // A page's fullscreen fills the window, as the window grows into the
+    // screen; `place` waits until it ends.
+    const fill = () => {
+      const w = opts.window();
+      if (fullscreen && w !== undefined) v.setBounds({ x: 0, y: 0, ...sizeOf(w) });
+    };
+    wc.on("enter-html-full-screen", () => {
+      fullscreen = true;
+      fill();
+      opts.window()?.on("resize", fill);
+    });
+    wc.on("leave-html-full-screen", () => {
+      fullscreen = false;
+      opts.window()?.off("resize", fill);
+      if (placed !== undefined) v.setBounds(rounded(placed));
+    });
+    wc.on("zoom-changed", (_e, d) => step(d === "in" ? 1 : -1));
+    wc.on("before-input-event", (e, input) => {
+      if (input.type !== "keyDown") return;
+      const mac = process.platform === "darwin";
+      const primary = mac ? input.meta : input.control;
+      const k = input.key;
+      const done = () => e.preventDefault();
+      if (primary && (k === "=" || k === "+")) return (done(), step(1));
+      if (primary && k === "-") return (done(), step(-1));
+      if (primary && k === "0") return (done(), zoomTo(100));
+      if ((primary && k.toLowerCase() === "r") || k === "F5") return (done(), reload());
+      // Option and an arrow move the caret by a word on a Mac.
+      const back = mac ? primary && k === "[" : input.alt && k === "ArrowLeft";
+      const forward = mac ? primary && k === "]" : input.alt && k === "ArrowRight";
+      if (back) return (done(), wc.navigationHistory.goBack());
+      if (forward) return (done(), wc.navigationHistory.goForward());
+    });
+    return v;
+  };
+
+  // No page goes out before the route is known and the session has its
+  // look; of the pages asked for until then, the last opens.
+  let opening: string | undefined;
+  const load = (v: WebContentsView, url: string) => {
+    const first = opening === undefined;
+    opening = url;
+    if (first)
+      void Promise.all([routeReady, looking]).then(() => {
+        const u = opening!;
+        opening = undefined;
+        void v.webContents.loadURL(u);
+      });
+  };
+  // The page, made on first use and opened at `first`.
+  const viewNow = (first: string) => {
+    if (view !== undefined) return view;
+    view = make();
+    load(view, first);
+    return view;
+  };
+  const go = (url: string) => {
+    if (!web(url)) return;
+    if (view === undefined) viewNow(url);
+    else load(view, url);
+  };
+  // Hidden and muted while the Explore screen isn't shown.
+  const leave = () => {
+    placed = undefined;
+    view?.setVisible(false);
+    view?.webContents.setAudioMuted(true);
+  };
+  // A renderer that reloads or crashes leaves the Explore screen without
+  // saying so.
+  const follow = (w: BrowserWindow) => {
+    // A navigation the window cancels, such as a link dropped on it, never
+    // commits, so only a committed one counts.
+    w.webContents.on("did-navigate", leave);
+    w.webContents.on("render-process-gone", leave);
+  };
+  const reload = () => {
+    const wc = view?.webContents;
+    if (wc === undefined) return;
+    if (pageProblem?.code === "crashed") void wc.loadURL(wc.getURL() || kept.url || "");
+    else wc.reload();
+  };
+
+  return {
+    /** The records Explore follows while a session is open. */
+    watches: [
+      {
+        of: { _tag: "signin", where: {} },
+        // One Explore must clear is cleared now; a sign-in Explore was
+        // opened for ends once Explore signed the site in.
+        f: (r: Record<string, unknown>) => {
+          const s = read(SignInRecord, r);
+          if (waitsForExplore(s)) void pushes.now();
+          if (
+            signingIn !== undefined &&
+            s.ref.site === signingIn.site &&
+            signedInHere(s, signingIn.since)
+          ) {
+            signingIn = undefined;
+            tell();
+          }
+        },
+      },
+      {
+        of: { _tag: "setting", key: "route" },
+        f: (r: Record<string, unknown>) => {
+          const route =
+            (r["spec"] as { readonly value?: unknown } | undefined)?.value ?? r["shipped"];
+          keep({ route, computer: r["computer"] });
+          void takeRoute(route, r["computer"]);
+        },
+      },
+    ],
+    /** The core while a session is open: Explore pushes its jar at once. */
+    connect: (c: ExploreCore | undefined) => {
+      core = c;
+      if (c !== undefined) void pushes.now();
+    },
+    state,
+    /**
+     * Where the page is (`ExplorePlace`): shown and playing, hidden under
+     * something the window draws with its sound playing on, or hidden and
+     * muted while the Explore screen isn't shown.
+     */
+    place: (p: ExplorePlace) => {
+      const w = opts.window();
+      if (p._tag === "leave" || w === undefined) return leave();
+      if (p._tag === "cover") {
+        placed = undefined;
+        return view?.setVisible(false);
+      }
+      const v = viewNow(kept.url ?? p.home);
+      if (attached !== w) {
+        w.contentView.addChildView(v);
+        attached = w;
+        follow(w);
+      }
+      // The renderer measures in its CSS pixels, which the window's zoom
+      // scales into the content's.
+      placed = scaled(p.bounds, w.webContents.getZoomFactor());
+      if (!fullscreen) v.setBounds(rounded(placed));
+      v.setVisible(true);
+      v.webContents.setAudioMuted(false);
+      if (adBlock) void blockAds();
+    },
+    /** A picture of the page as it shows, for the window to show while it covers it. */
+    shot: async () => {
+      if (view === undefined || !view.getVisible()) return undefined;
+      const image = await view.webContents.capturePage();
+      return image.isEmpty()
+        ? undefined
+        : `data:image/jpeg;base64,${image.toJPEG(85).toString("base64")}`;
+    },
+    do: async (verb: ExploreVerb) => {
+      const wc = view?.webContents;
+      switch (verb._tag) {
+        case "go":
+          return go(verb.url);
+        case "signIn":
+          if (!web(verb.page)) return;
+          // As another account: what the core named is removed first, the
+          // push that follows leaving the core's copy of Explore's cookies
+          // without them, so the page finds no account signed in.
+          if (verb.clear !== undefined && verb.clear.length > 0) {
+            for (const r of removalsForHosts(await ses.cookies.get({}), verb.clear))
+              await ses.cookies.remove(r.url, r.name);
+            look.forgetHints(verb.clear);
+            await ses.cookies.flushStore();
+            await within(5_000, pushes.now());
+          }
+          signingIn = { site: verb.site, since: Date.now() };
+          go(verb.page);
+          return tell();
+        case "endSignIn":
+          signingIn = undefined;
+          return tell();
+        case "back":
+          return wc?.navigationHistory.goBack();
+        case "forward":
+          return wc?.navigationHistory.goForward();
+        case "reload":
+          return reload();
+        case "adBlock":
+          adBlock = verb.on;
+          keep({ adBlock });
+          tell();
+          return blockAds();
+        case "pageZoom":
+          if (zooms.includes(verb.pageZoom)) zoomTo(verb.pageZoom);
+          return;
+        case "push":
+          return void (await within(5_000, pushes.now()));
+        case "clearData":
+          // Everything the session holds; the cookies' removal reaches the
+          // core by the push, which then holds none.
+          await ses.clearStorageData();
+          look.forgetHints();
+          await ses.clearCache();
+          await ses.clearAuthCache();
+          await ses.cookies.flushStore();
+          return void (await within(5_000, pushes.now()));
+        case "removeCookies": {
+          const gone = removals(await ses.cookies.get({}), verb.cookies);
+          for (const r of gone) await ses.cookies.remove(r.url, r.name);
+          look.forgetHints(gone.map((r) => new URL(r.url).hostname));
+          await ses.cookies.flushStore();
+          return void (await within(5_000, pushes.now()));
+        }
+      }
+    },
+    /** Explore's cookies as the list shows them, without their values. */
+    cookies: async () => listedCookies(await ses.cookies.get({})),
+    /** Pushes once more before the app quits, never waiting long. */
+    flush: async () => {
+      pushes.stop();
+      await within(2_000, push());
+      await ses.cookies.flushStore().catch(() => {});
+    },
+  };
+};
+
+export type Explore = ReturnType<typeof explore>;
+
+const scaled = (b: Bounds, z: number) => ({
+  x: b.x * z,
+  y: b.y * z,
+  width: b.width * z,
+  height: b.height * z,
+});
+const rounded = (b: Bounds) => ({
+  x: Math.round(b.x),
+  y: Math.round(b.y),
+  width: Math.round(b.width),
+  height: Math.round(b.height),
+});
+const sizeOf = (w: BrowserWindow) => {
+  const [width = 0, height = 0] = w.getContentSize();
+  return { width, height };
+};
+
+/** The window's own right-click menus. */
+export const windowMenus = (window: BrowserWindow, packaged: boolean) =>
+  contextMenu({
+    window,
+    showSearchWithGoogle: false,
+    showSaveImageAs: true,
+    showCopyImageAddress: true,
+    showInspectElement: !packaged,
+  });

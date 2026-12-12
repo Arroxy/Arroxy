@@ -1,0 +1,3427 @@
+// Host: what the machine has and can take: each resource's slots and the
+// speed limit's shares, folders and the volumes they sit on, the OS's home
+// folders, the tools (tools.ts) and the spawner that runs them
+// (spawner.ts), the file service (files.ts), whether routes answer
+// (routes.ts) and Arroxy's own update (update.ts).
+//
+// Its callers use `lease(resource, now)` and the lease's `release`;
+// `folderState` (read-only) and `ensureFolder`, which only Library's
+// `begin` calls; `ensureTool` and `tools()`; `refuses(link)`, whether the
+// manifest in force refuses a link, which Sites reads; and `routeGate`
+// and `routeDownAfter`, whether a route answers.  It hides slots, which
+// routes are down, _now_'s headroom and the speed limit's shares, volume
+// records and disk room, the manifest, installing tools and models,
+// Arroxy's own update, the anonymous usage reports it sends on its route
+// (reports.ts), process trees and OS differences.
+
+import { thisFlatpak, writableXdgPlaces } from "@arroxy/os/flatpak";
+import { inertOpener, type Opened, type Opener, openFile, systemOpener } from "@arroxy/os/opening";
+import { type Place, placeNames } from "@arroxy/contract/base";
+import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import * as os from "node:os";
+import * as path from "node:path";
+import { Duration, Effect, Layer, Option, Schema, type Scope, Semaphore, Stream } from "effect";
+import type { SqlClient } from "effect/sql";
+import { Spawner, type ToolName, type ToolRef } from "@arroxy/engine/values";
+import type { Hold, Progress } from "./model.ts";
+import { currentRoute, makeRoutes } from "./routes.ts";
+import { type OwnToolCheck, type Route, shippedSettings } from "./settings.ts";
+import type { Homes } from "./shipped.ts";
+import { makeAgents } from "./http.ts";
+import { type AskNotice, type Audience, makeAsks } from "./asks.ts";
+import { type Feedback, type FeedbackConfig, makeFeedback } from "./feedback.ts";
+import { machineNames, redactSecrets } from "./redaction.ts";
+import { type Answer, makeReports, type ReportsConfig, systemOf, utcDay } from "./reports.ts";
+import { makeConsent, noRegion } from "./consent.ts";
+import type { OsRegion } from "@arroxy/os/region";
+import { type FoundTool, makeFoundTools, type NoInstall, toolFolders } from "./found-tools.ts";
+import { type InstallCommand, managerPlaces } from "./install-commands.ts";
+import { type Reap, reapLeftovers, SpawnScope, spawnerLayer } from "./spawner.ts";
+import { type Micros, now } from "./time.ts";
+import { afterRead } from "./db.ts";
+import { APP_VERSION } from "@arroxy/contract/handshake";
+import { Imported as ImportedSchema } from "@arroxy/contract/codes";
+import { ImportRecord as ImportRecordSchema } from "@arroxy/contract/records";
+import {
+  isOwnTool,
+  jsRuntime,
+  lookOwn,
+  makeTools,
+  type OwnToolName,
+  type OwnTools,
+  type Readied,
+  type SetupReport,
+  type ToolRow,
+  type ToolsConfig,
+  type ToolsNotice,
+  toolKey,
+} from "./tools.ts";
+import { languageOf, type NotesData, notesSince, shippedNotes, worded } from "./release-notes.ts";
+import { releaseNotesPage, type UpdateCheck } from "./update.ts";
+import {
+  type Files,
+  type FileStat,
+  dataFolderFiles as plainFiles,
+  type Guard,
+  isOffline,
+  makeFiles,
+  Offline,
+  orOffline,
+  resolvePath,
+  watchDir,
+  type WatchDir,
+} from "./files.ts";
+
+export type { Readied, ToolFailure } from "./tools.ts";
+
+// ---- Slots and the speed limit
+
+// `network` is downloads' slots; `probe` is link lookups'.
+export type Resource = "network" | "probe" | "cpu" | "gpu" | "upload";
+export const resources: ReadonlyArray<Resource> = ["network", "probe", "cpu", "gpu", "upload"];
+
+// What each resource takes when its setting is unset: an automatic count
+// (3 for downloads, 2 for the CPU, 1 for the GPU, 3 for uploads), but
+// probes', which ship with 2 (Settings' shipped values); each slot setting
+// is at least 1 (`slots`).  Why: converting never stalls a weak NAS.
+const automaticSlots: Readonly<Partial<Record<Resource, number>>> = {
+  network: 3,
+  cpu: 2,
+  gpu: 1,
+  upload: 3,
+};
+const unsetSlots = (r: Resource): number => {
+  const shipped = shippedSettings[`slots.${r}`];
+  return typeof shipped === "number" ? shipped : (automaticSlots[r] ?? 1);
+};
+// The resources Start now may run past (ARCHITECTURE.md, Waits, "Start now
+// jumps the queue").
+const pastable: ReadonlySet<Resource> = new Set(["network", "probe"]);
+
+export const slotKey = (r: Resource) => `slot:${r}`;
+
+// The settings Host acts on, as Settings holds them: each resource's slot
+// count (`slots.<resource>`, unset meaning automatic) and the speed limit
+// (`speed_limit`, bytes per second, unset meaning none), and whether usage
+// reports go out (`usage_reports`, reports.ts: the user's answer, left out
+// while there is none, consent.ts), and the user's own tools
+// (`tools.<tool>`).
+export interface HostSettings {
+  readonly slots?: Partial<Record<Resource, number>>;
+  readonly speedLimit?: number;
+  readonly usageReports?: boolean;
+  readonly ownTools?: OwnTools;
+  // When each own tool's setting was last written, as its notice says.
+  readonly ownToolsSince?: { readonly [T in OwnToolName]?: Micros };
+}
+
+// A slot taken.  `rate`, on a network lease while a speed limit is set, is
+// the step's share of it in bytes per second, fixed for the attempt.
+export interface Lease {
+  readonly release: Effect.Effect<void>;
+  readonly rate?: number;
+}
+
+// ---- Folders and volumes
+//
+// Host knows a drive by a key of its own, never the OS's device number for
+// a mount, which changes across remounts; every path the core records on
+// a user's drive is that key and a path within it (ARCHITECTURE.md,
+// Subprocesses and files, "Host knows a drive by a key of its own").  The
+// whole mount table is matched to the keys at once each time it changes
+// (`matchMounts`).  Host keeps every folder a volume was seen mounted at,
+// with the volume last seen there, which a folder under it follows
+// (`follow`).
+//
+// While the core runs, Host looks every 2 s at what is mounted with a look
+// that spawns nothing (`MountLook`) and reads the whole table only when
+// that look changes, and once a minute for what it can't see.  So it
+// starts a process (macOS's `mount`, Windows' `mountvol` and `net use`)
+// once a minute while nothing changes, and once more for each folder made,
+// and each file call that finds nothing or fails, on a drive that can
+// leave (never one on the root volume; on macOS Media's pre-pass remove
+// pays it once per pass), not every 2 s.
+
+// One line of the OS's mount table.  `root`: the folder of the
+// filesystem that is mounted at `point`, where the OS says (Linux).
+// `instance`: the OS's number for this one mounting, where it has one
+// (Linux), which a disk mounted again in its place doesn't keep.
+export interface Mount {
+  readonly point: string;
+  readonly type: string;
+  readonly source: string;
+  readonly root?: string;
+  readonly instance?: string;
+}
+
+// A volume as Host records it, under a key of its own (`v_<n>`),
+// which Library stores with its files.  `nameLimit`: the bytes a file name
+// may take on it, once a failure taught Host it is lower than the usual 255.
+export interface Volume {
+  readonly key: string;
+  readonly mount: string; // where it is mounted now, or was last seen
+  readonly nameLimit?: number;
+}
+
+// The key Host emits when the mount table changed or a volume that gave no
+// answer answers again, which every folder's offline hold waits on: the
+// step looks again, and its folder's rule decides.
+export const mountsKey = "mounts";
+
+// `ready` carries the volume's key, which Library records with its files,
+// and the volume's learned name limit.  A hold is the step's whole answer,
+// which callers pass up unchanged; `state` names it, or a failure, as
+// `plan` shows it.  A folder on a volume never seen mounted, or one this OS
+// can't use, is a failure whose fix is picking a folder, never a hold.
+// Why: a profile written for another machine fails once instead of
+// waiting forever.
+export type FolderState =
+  | {
+      readonly _tag: "ready";
+      readonly volume: string;
+      readonly free: number;
+      readonly nameLimit?: number;
+    }
+  | {
+      readonly _tag: "hold";
+      readonly hold: Hold;
+      readonly state: "offline" | "full";
+      readonly free?: number;
+    }
+  | {
+      readonly _tag: "failed";
+      readonly code: "pick_folder";
+      readonly path: string;
+      readonly state: "never_seen" | "invalid";
+    };
+
+// Where removable volumes mount: a missing folder right under one of these
+// is on a drive that isn't plugged in.
+const osMountParents = [
+  "/Volumes",
+  "/media",
+  `/media/${os.userInfo().username}`,
+  "/mnt",
+  `/run/media/${os.userInfo().username}`,
+];
+const RECHECK = 30 * 1_000_000;
+// How long one read of the mount table answers lookups, and how often Host
+// looks again while anything waits on a volume: with the OS's cheap look
+// (`MountLook`) that saw no change, the table answers up to `MOUNTS_SWEEP`
+// after its read.
+const MOUNTS_FRESH = 2 * 1_000_000;
+const MOUNTS_SWEEP = 60 * 1_000_000;
+// How long a call on a file or folder may go with no answer before its
+// volume counts as offline: no answer, not its whole time, so a
+// long hash that keeps reading never runs out.  It bounds a drive that
+// stopped answering, which would otherwise hang the core.
+const NO_ANSWER_MS = 5_000;
+
+// The file of Arroxy's listed build each own tool runs with, when it has one:
+// an own yt-dlp borrows that build's site-proof provider and, with it, the
+// certificate authorities that build trusts (`ca-certificates`).
+const borrowed: { readonly [T in OwnToolName]?: string } = { "yt-dlp": "site-proof" };
+
+// Every filesystem call Host makes, or makes for the core's file service,
+// runs through `call`, off the event loop; a test replaces it with one that
+// never answers, as a hung share doesn't.  `timer` waits for an answer on
+// the real clock, never the core's, so a test that moves its clock never
+// reads a drive at work as stuck; a test replaces it to fire by hand.
+export const pathOps = {
+  call: <A>(f: () => Promise<A>): Promise<A> => f(),
+  timer: (ms: number, fire: () => void): (() => void) => {
+    const t = setTimeout(fire, ms);
+    t.unref();
+    return () => clearTimeout(t);
+  },
+};
+
+/**
+ * `parts` under `base`, a path recorded on any OS, joined as that OS joins
+ * them: a data folder moved from another OS keeps that OS's paths, and the
+ * contract takes `/…`, `C:\…` and `\\…` on every OS.
+ */
+export const joinRecorded = (base: string, ...parts: ReadonlyArray<string>): string =>
+  windowsStyle(base)
+    ? path.win32.join(base, ...parts)
+    : base.startsWith("/")
+      ? path.posix.join(base, ...parts)
+      : path.join(base, ...parts);
+const windowsStyle = (p: string) => /^[A-Za-z]:[\\/]|^\\\\/.test(p);
+// Whether `p` names a place on this OS at all, not on another's.
+const thisStyle = (p: string, platform: NodeJS.Platform) =>
+  platform === "win32" ? windowsStyle(p) : p.startsWith("/");
+
+// The hold of a step whose folder is offline or full, looked at again
+// after a while: a full folder waits for a person to make room, an
+// offline one for its drive, which the mount table's change or a volume
+// answering again lets go of at once, and Pick a folder gets past, for a
+// drive gone for good.  Library's own answer that a volume
+// isn't mounted holds a step with it too.  `tool`: the folder holds the
+// user's own tool, so a reset of its setting wakes the step too.
+export const folderOffline = (folder: string, at: Micros, tool?: string): Hold => ({
+  code: "folder_offline",
+  params: tool === undefined ? { path: folder } : { path: folder, tool },
+  since: at,
+  until: at + RECHECK,
+  keys: tool === undefined ? [mountsKey] : [mountsKey, toolKey(tool)],
+  startNow: false,
+  tryNow: false,
+});
+
+// `need`: the bytes the step needs free there.
+export const folderFull = (folder: string, at: Micros, need: number): Hold => ({
+  code: "folder_full",
+  params: { path: folder, need },
+  since: at,
+  until: at + RECHECK,
+  keys: [],
+  startNow: false,
+  tryNow: false,
+});
+
+// A folder's state while it is held offline or full.
+const heldOffline = (folder: string, at: Micros): FolderState => ({
+  _tag: "hold",
+  state: "offline",
+  hold: folderOffline(folder, at),
+});
+const heldFull = (folder: string, at: Micros, need: number, free: number): FolderState => ({
+  _tag: "hold",
+  state: "full",
+  free,
+  hold: folderFull(folder, at, need),
+});
+
+// ---- Host
+
+// What Host needs to run processes, look at Arroxy's update feed and,
+// with `tools`, set tools up and run them.  Without it, as in tests of
+// slots and folders, or without `tools`, as in a run from a checkout with
+// no dev tools list, Host has no tools of Arroxy's own: every tool
+// but the runtime is `no_tool_for_platform`, which the core's record tells
+// nothing of, and with a machine the user's own are still looked for and
+// offered.  Without it every spawn fails too.
+export interface HostMachine {
+  readonly sql: SqlClient.SqlClient; // for `host_processes`
+  readonly tools?: ToolsConfig;
+  // The route set for every site, which Host's own downloads go out on.
+  readonly route: Effect.Effect<Route, unknown>;
+  // Whether a ready step is held on `tool:<tool>` (the Dispatcher's count).
+  readonly wanted: (tool: ToolName) => Effect.Effect<boolean>;
+  // The core's stamp time (clock.ts), which Try now's `tryAt` is read on.
+  readonly stamp: Effect.Effect<Micros, unknown>;
+  // When another program began holding the database past db.ts's wait
+  // limit, while it does; read from memory, never the database.
+  readonly heldSince?: () => Micros | undefined;
+  // Arroxy's own update check (update.ts), which Host keeps looking at
+  // the install's feed on its route.
+  readonly update?: UpdateCheck;
+  // The queue record's tools or update, or the core record's notices, changed.
+  readonly onChange?: Effect.Effect<void>;
+  // A newer manifest changed the sites `refuses` names.
+  readonly onRefused?: Effect.Effect<void>;
+  // What usage reports ship as here (`reportsOnByDefault`) may have
+  // changed: a newer manifest changed the places where they ask first.
+  readonly onReportsDefault?: Effect.Effect<void>;
+  // A tool's setup moved on: the steps held on `tool:<tool>` show it.
+  readonly onProgress?: (tool: ToolName) => Effect.Effect<void>;
+  // The tools found on the computer changed, which a task failed for want
+  // of one offers.
+  readonly onFound?: Effect.Effect<void>;
+  // Where the user's own tools are looked for (found-tools.ts): the
+  // daemon's environment, OS and home folder by default.
+  // Off (`false`) for a test's daemon, so what it finds never depends on
+  // the machine.  `root`: where the fixed folders, such as Homebrew's, sit.
+  readonly search?:
+    | false
+    | {
+        readonly env: { readonly [k: string]: string | undefined };
+        readonly platform: NodeJS.Platform;
+        readonly home: string;
+        readonly root?: string;
+      };
+  readonly grace?: Duration.Input; // between SIGINT and SIGKILL on scope close; POSIX only
+}
+
+export interface HostOptions {
+  // The core's database, which keeps the volumes Host has seen and what it
+  // learned about them; without it Host keeps them for this start only.
+  readonly sql?: SqlClient.SqlClient;
+  readonly settings?: HostSettings; // until `useSettings`
+  // The certificate authorities this OS keeps in a file, which an own yt-dlp's
+  // FFmpeg checks a stream against when Arroxy's build lends none: macOS's
+  // `/etc/ssl/cert.pem` by default, none on another OS, whose FFmpeg finds its
+  // own.  A file that isn't there is none.
+  readonly systemRoots?: string | undefined;
+  // This machine's mount table, read from the OS by default.
+  // A read that fails keeps the table read before it.
+  readonly mounts?: Effect.Effect<ReadonlyArray<Mount>, unknown>;
+  // The cheap look that says when to read it: the OS's by default, none
+  // with `mounts` set, so every look reads.
+  readonly look?: MountLook;
+  // A local mount's filesystem ID, read from the OS by default; undefined
+  // where none can be read.
+  readonly fsId?: (m: Mount) => Effect.Effect<string | undefined>;
+  // Whether a step is held on `mountsKey` (the Dispatcher's count): Host
+  // looks at the mount table every 2 s while one is, or while a fiber waits on
+  // `untilMountsChange`.
+  readonly waiting?: Effect.Effect<boolean>;
+  // More folders where drives mount, beside the OS's own, as a test marks one.
+  readonly mountParents?: ReadonlyArray<string>;
+  // The home folder whose trash `trash` uses; the core user's by default.
+  readonly home?: string;
+  // The account's name and the machine's that diagnostics leave out, as the
+  // OS says by default; a test names its own.
+  readonly names?: { readonly user?: string; readonly host?: string };
+  // Sends a file to Windows' Recycle Bin, `recycleBin` by default; a test
+  // sets its own; only the test of `recycleBin` itself touches the real one.
+  readonly recycle?: (file: string, volume?: string) => Promise<"trashed" | "no_trash">;
+  // Whether a site's host answers on a route: a HEAD through it by default
+  // (routes.ts); a test gives its own, so no check reaches the network.
+  readonly hostAnswers?: (route: Route, origin: string) => Effect.Effect<boolean>;
+  // What `open` starts the computer's own opener with; `systemOpener` by
+  // default, a test sets its own so no program starts.
+  readonly opener?: Opener;
+  // Where usage reports go (the daemon's `--reports-url`), with a
+  // machine; without, none are sent.
+  readonly reports?: ReportsConfig;
+  // Where feedback goes (the daemon's `--feedback-url`); without, or without
+  // a machine, the core offers no feedback.
+  readonly feedback?: FeedbackConfig;
+  // The version that runs, `APP_VERSION` by default.
+  readonly version?: string;
+  // The release notes the build ships, by default those of
+  // `release-notes.json`, worded by the core's catalog.
+  readonly notes?: NotesData;
+  // Where the OS says this computer is (`readOsRegion`), which decides
+  // whether usage reports ask first; the daemon passes it.  Without, reports
+  // always ask.
+  readonly region?: () => Promise<OsRegion>;
+  // The import's question after old Arroxy (old-arroxy.ts,
+  // `oldArroxyQuestion`), which reads old Arroxy's folder `place`: what
+  // would come over, and the answer, read now and written by the effect it
+  // gives, which Host runs in its own transaction.  Without, Host asks
+  // nothing and answers no question.
+  readonly oldArroxy?: OldArroxyQuestion;
+}
+
+// What the import's question shows, in the contract's terms.
+export type ImportQuestion = Omit<
+  typeof ImportRecordSchema.strict.Type,
+  "_tag" | "ref" | "revision" | "message" | "notices" | "actions"
+>;
+// What an answer wrote: the import's report, the browser whose sign-ins
+// came over, and the folders old Arroxy downloaded to.
+export interface ImportAnswered {
+  readonly report: Imported;
+  readonly browser?: string;
+  readonly folders: ReadonlyArray<string>;
+  // The question's groups of settings the answer left unticked.
+  readonly unticked?: ReadonlyArray<string>;
+}
+export interface OldArroxyQuestion {
+  readonly preview: (place: string) => Effect.Effect<ImportQuestion>;
+  readonly answer: (
+    place: string,
+    ticked: { readonly groups: ReadonlyArray<string>; readonly profiles: ReadonlyArray<string> },
+    at: Micros,
+  ) => Effect.Effect<Effect.Effect<ImportAnswered, unknown>>;
+}
+
+// The core record's notices Host keeps: the tools' (tools.ts), and
+// `updated`, this version's What's new until a client dismisses it,
+// and each own tool's.  `releaseNotes`: it offers the
+// running version's release notes (`Host.releaseNotes`); `dismiss`: a
+// client may dismiss it; `reset`: the tool whose own file a client may
+// unset, so Arroxy's runs again; `noInstall`: on a stuck tool's notice,
+// why no command installs the user's own.
+export type HostNotice = Omit<ToolsNotice, "code"> & {
+  readonly code:
+    | ToolsNotice["code"]
+    | "updated"
+    | "updated_asks"
+    | "update_available"
+    | "own_tool"
+    | "own_tool_missing"
+    | "database_held"
+    | "usage_reports_unanswered"
+    | "usage_reports_on"
+    | AskNotice["code"];
+  // The usage reports notice's actions: `ask`, Allow and Don't
+  // allow; `notice`, Keep them on and Turn off.  Each writes the setting, which is
+  // the answer.
+  readonly usageReports?: "ask" | "notice";
+  // The asks' actions (asks.ts).
+  readonly feedbackAsk?: AskNotice["feedbackAsk"];
+  readonly starAsk?: AskNotice["starAsk"];
+  readonly releaseNotes?: true;
+  // The offered update's actions: Install, Stop or Restart to update.
+  readonly offersUpdate?: true;
+  readonly dismiss?: true;
+  // The import's question, in place of Dismiss while it is open.
+  readonly importAsk?: true;
+  readonly reset?: string;
+  readonly noInstall?: NoInstall;
+  // Choose sites: the browser no site reads yet.
+  readonly chooseSites?: { readonly browser: string };
+};
+
+export type Imported = typeof ImportedSchema.strict.Type;
+// The `upgrade` column: what the upgrade from old Arroxy left Host.
+// Written while the database is built with old Arroxy's folder, `place`,
+// which says the import's question is open; once the user answers, at
+// most once, with the import's report, which the `updated` notice
+// carries, the browser whose sign-ins came over but no site reads yet, and
+// the folders old Arroxy downloaded to, kept for the library.  A record
+// with no `place` was written by a core that imported as it built the
+// database, so it holds its answer.  Host knows nothing of old Arroxy: the
+// question and the report come finished, in the contract's terms.
+// `brought`: the answer took something over; `unticked`: the groups of
+// settings it left behind, which first start asks again (first-start.ts).
+const UpgradeRecord = Schema.Struct({
+  place: Schema.optionalKey(Schema.String),
+  report: Schema.optionalKey(ImportedSchema.strict),
+  browser: Schema.optionalKey(Schema.String),
+  folders: Schema.Array(Schema.String),
+  brought: Schema.optionalKey(Schema.Boolean),
+  unticked: Schema.optionalKey(Schema.Array(Schema.String)),
+});
+// The question is open: old Arroxy was found and no answer is written.
+const asking = (u: UpgradeRecord | undefined): u is UpgradeRecord & { readonly place: string } =>
+  u?.place !== undefined && u.report === undefined;
+export type UpgradeRecord = typeof UpgradeRecord.Type;
+const UpgradeJson = Schema.fromJsonString(UpgradeRecord);
+const decodeUpgrade = Schema.decodeUnknownOption(UpgradeJson);
+const encodeUpgrade = Schema.encodeSync(UpgradeJson);
+// An upgrade's record and the install's heartbeat days (UTC `YYYY-MM-DD`).
+export type Upgrade = UpgradeRecord & {
+  readonly days: { readonly first?: string; readonly last?: string };
+};
+// `told_version` after an upgrade from a predecessor, which ran no release
+// of this line: it differs from every version, so What's new is due, and
+// only while it stands does the `updated` notice ask the import's question,
+// then carry its report and, where a browser's sign-ins came over, Choose
+// sites.
+export const PREDECESSOR = "predecessor";
+
+// Writes what an upgrade leaves Host into a database being built, before
+// Host is made; each call replaces the last.  With no day known the last
+// day is the one before `at`, so the install reads as of unknown age
+// (`existing`), never new.
+export const seedUpgrade = (sql: SqlClient.SqlClient, upgrade: Upgrade, at: Micros) => {
+  const { days, ...stored } = upgrade;
+  const last = days.last ?? utcDay(at - 86_400_000_000);
+  return sql`UPDATE host_heartbeat SET first_day = ${days.first ?? null},
+    last_day = ${last}, told_version = ${PREDECESSOR},
+    upgrade = ${encodeUpgrade(stored)}`.pipe(Effect.asVoid);
+};
+
+// One of Host's recent tool setups, as it started or ended.  Host keeps
+// the last `SETUP_LINES` in memory, so a restart starts them afresh.
+export type SetupLine = SetupReport & { readonly at: Micros };
+const SETUP_LINES = 50;
+
+// The account's name, empty for a user with no passwd entry.
+const accountName = (): string => {
+  try {
+    return os.userInfo().username;
+  } catch {
+    return "";
+  }
+};
+
+// What a person sends to get help leaves out who they are and the secrets
+// a tool's output carries: the home folder reads `~`, however a path
+// writes it, a link's user and password `…`, the account's name as another
+// folder and the machine's name `<user>` and `<host>`, and `redaction.ts`'s
+// secrets and email addresses are replaced, in every string of `v`.  The
+// home folder is matched whole, with either separator on Windows, and in
+// any case on macOS and Windows, as paths there come.
+export const redact = <T>(
+  v: T,
+  home: string,
+  platform: string = process.platform,
+  who: { readonly user?: string; readonly host?: string } = {},
+): T => {
+  const win = platform === "win32";
+  // macOS's and Windows' disks ignore case by default, so paths come in any.
+  const anyCase = win || platform === "darwin";
+  const parts = home.split(win ? /[\\/]+/ : /\/+/).filter((p) => p !== "");
+  const escaped = parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const lead = home.startsWith("/") || (win && /^[\\/]/.test(home)) ? "[\\\\/]+" : "";
+  const homeAt =
+    parts.length === 0
+      ? undefined
+      : new RegExp(
+          `${lead}${escaped.join("[\\\\/]+")}(?=[\\\\/]|$|[^\\w.-])`,
+          anyCase ? "gi" : "g",
+        );
+  const named = machineNames(who);
+  const text = (t: string) =>
+    redactSecrets(
+      named(
+        (homeAt === undefined ? t : t.replace(homeAt, "~")).replace(
+          /(?<![a-z0-9+.-])([a-z][a-z0-9+.-]*:\/\/)[^\s/]*@/gi,
+          "$1…@",
+        ),
+      ),
+    );
+  const walk = (x: unknown): unknown =>
+    typeof x === "string"
+      ? text(x)
+      : Array.isArray(x)
+        ? x.map(walk)
+        : typeof x === "object" && x !== null
+          ? Object.fromEntries(Object.entries(x).map(([k, y]) => [k, walk(y)]))
+          : x;
+  return walk(v) as T;
+};
+
+// Sends a file to Windows' Recycle Bin, through PowerShell, which reaches it
+// with no native binary of Arroxy's built or shipped; the path goes in an
+// environment variable, never into the command.  Wherever the call would
+// delete the file for good, it touches nothing and answers `no_trash`: a
+// drive that isn't fixed, as a network share or a removable drive, has no
+// Recycle Bin, and on `volume` (its `{GUID}`, from the mount table, else
+// asked of `mountvol`; a volume neither names has none) the user may have
+// set theirs to delete at once, or too small to take the file.  Fails when PowerShell does, and `Offline`
+// when it gives no answer in a while, as on a drive that stopped answering;
+// PowerShell is stopped then.
+const RECYCLE_MS = 60_000;
+const NO_RECYCLE_BIN = 3;
+// The shell's own `SHFileOperation`: FO_DELETE (3) with FOF_ALLOWUNDO |
+// FOF_NO_UI (0x654); an aborted operation answers ERROR_CANCELLED (1223).
+// Visual Basic's `FileSystem.DeleteFile` would be one line, but it ignores
+// its `SendToRecycleBin` in a process that isn't user-interactive, as a
+// service's or one started over SSH, and deletes the file for good there.
+// The flags' NO_UI includes NOCONFIRMATION, so the shell too deletes for
+// good what its bin can't take, unasked: hence the checks before it, and the
+// full path, without which it ignores ALLOWUNDO.  The struct's layout is a
+// 64-bit process's (x64, ARM64), the only Windows Arroxy ships for.
+const SEND_TO_BIN =
+  "using System; using System.Runtime.InteropServices; public static class ArroxyRecycle { " +
+  "[StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct Op { public IntPtr hwnd; " +
+  "public uint func; public string from; public string to; public ushort flags; public bool aborted; " +
+  "public IntPtr names; public string title; } " +
+  '[DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern int SHFileOperation(ref Op op); ' +
+  "public static int Send(string path) { var op = new Op(); op.func = 3; " +
+  'op.from = path + "\\0\\0"; op.flags = 0x654; int r = SHFileOperation(ref op); ' +
+  "return r != 0 ? r : op.aborted ? 1223 : 0; } }";
+// A bin whose size the user never set holds 10% of its drive's first 40 GB
+// and 5% of the rest (Windows Vista on): 5% of the drive is never more.
+export const recycleBin = (file: string, volume?: string): Promise<"trashed" | "no_trash"> =>
+  new Promise((resolve, reject) =>
+    execFile(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        "$f = [System.IO.Path]::GetFullPath($env:ARROXY_RECYCLE); " +
+          "$root = [System.IO.Path]::GetPathRoot($f); " +
+          "try { $d = [System.IO.DriveInfo]::new($root) } catch { $d = $null }; " +
+          `if ($null -eq $d -or $d.DriveType -ne 'Fixed') { exit ${NO_RECYCLE_BIN} }; ` +
+          "$v = $env:ARROXY_VOLUME; " +
+          "if (-not $v -and \"$(mountvol $root /L)\" -match '\\{[0-9a-fA-F-]+\\}') { $v = $Matches[0] }; " +
+          `if (-not $v) { exit ${NO_RECYCLE_BIN} }; ` +
+          "$k = if ($v) { Get-ItemProperty -LiteralPath " +
+          "('HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\BitBucket\\Volume\\' + $v) " +
+          "-ErrorAction SilentlyContinue }; " +
+          "$cap = if ($null -ne $k.MaxCapacity) { [int64]$k.MaxCapacity * 1MB } else { [int64]($d.TotalSize / 20) }; " +
+          `if ($k.NukeOnDelete -eq 1 -or [System.IO.FileInfo]::new($f).Length -gt $cap) { exit ${NO_RECYCLE_BIN} }; ` +
+          "Add-Type -TypeDefinition $env:ARROXY_RECYCLE_CS; " +
+          "$r = [ArroxyRecycle]::Send($f); if ($r -ne 0) { throw ('SHFileOperation: ' + $r) }",
+      ],
+      {
+        env: {
+          ...process.env,
+          ARROXY_RECYCLE: file,
+          ARROXY_VOLUME: volume ?? "",
+          ARROXY_RECYCLE_CS: SEND_TO_BIN,
+        },
+        windowsHide: true,
+        timeout: RECYCLE_MS,
+      },
+      (error) =>
+        error === null
+          ? resolve("trashed")
+          : error.code === NO_RECYCLE_BIN
+            ? resolve("no_trash")
+            : reject(error.killed ? new Offline({ path: file }) : error),
+    ),
+  );
+
+// Moves a file to the OS's trash, where a user can take it back: the
+// Finder's on macOS, Windows' Recycle Bin (`recycle`), and the
+// freedesktop.org one on Linux and the BSDs, with the note its file managers
+// read to restore it.  A file on another volume than the home goes to that
+// volume's own trash, where the OS's file manager puts it (`volumeTrash`),
+// never copied into the home's (library.ts, "Removes a result").
+// `no_trash`, the file left
+// where it was, when its volume has no trash (only Windows tells).  Fails
+// when the trash refuses it, the file left where it was.  Every call on the file goes through
+// `files`, Host's guarded service, so a drive that doesn't answer fails
+// `Offline`, before PowerShell runs too.
+export const trashFile = (
+  file: string,
+  platform: NodeJS.Platform,
+  home: string,
+  files: Files,
+  dataHome = path.join(home, ".local", "share"), // XDG_DATA_HOME
+  recycle: (file: string) => Promise<"trashed" | "no_trash"> = recycleBin,
+  uid: number = process.getuid?.() ?? 0,
+): Effect.Effect<"trashed" | "no_trash", unknown> =>
+  Effect.gen(function* () {
+    const st = yield* files.stat(file);
+    if (st === undefined) return "trashed";
+    if (platform === "win32") {
+      const r = yield* Effect.tryPromise({ try: () => recycle(file), catch: (e) => e });
+      if (r === "trashed" && (yield* files.exists(file)))
+        return yield* Effect.fail(new Error(`${file} is still there`));
+      return r;
+    }
+    const mac = platform === "darwin";
+    // The volume's top is found from where the file really is, so a linked
+    // folder isn't taken for it.
+    const real = path.join(yield* files.realpath(path.dirname(file)), path.basename(file));
+    // On the home trash's own drive: the home's on macOS, $XDG_DATA_HOME's
+    // elsewhere, which may be another drive than the home.
+    const top =
+      st.dev === (yield* devOf(mac ? home : dataHome, files))
+        ? undefined
+        : yield* topOf(real, st.dev, files);
+    const root =
+      top !== undefined
+        ? yield* volumeTrash(top, mac, uid, files)
+        : mac
+          ? path.join(home, ".Trash")
+          : path.join(dataHome, "Trash");
+    const into = mac ? root : path.join(root, "files");
+    yield* files.mkdir(into);
+    const ext = path.extname(file);
+    const base = path.basename(file, ext);
+    let name = path.basename(file);
+    for (let n = 2; yield* files.exists(path.join(into, name)); n++) name = `${base} ${n}${ext}`;
+    // The note goes first, claiming the name, as the spec has it, and goes
+    // again when the move fails, so no file manager lists what isn't there.
+    const note = mac ? undefined : path.join(root, "info", `${name}.trashinfo`);
+    if (note !== undefined) {
+      yield* files.mkdir(path.join(root, "info"));
+      const at = new Date().toISOString().slice(0, 19);
+      // A volume's trash names the file from the volume's top folder, so
+      // the note holds wherever the volume mounts next.
+      const was = top === undefined ? file : path.relative(top, real);
+      yield* files.write(note, `[Trash Info]\nPath=${encodeURI(was)}\nDeletionDate=${at}\n`);
+    }
+    yield* files
+      .rename(file, path.join(into, name))
+      .pipe(
+        Effect.tapError(() =>
+          note === undefined ? Effect.void : Effect.ignore(files.remove(note)),
+        ),
+      );
+    return "trashed";
+  });
+
+// The device of `p`, or of the nearest folder above it, as a home not
+// made yet will be on.
+const devOf = (p: string, files: Files): Effect.Effect<number | undefined, unknown> =>
+  Effect.gen(function* () {
+    for (let at = p; ; at = path.dirname(at)) {
+      const st = yield* files.stat(at);
+      if (st !== undefined) return st.dev;
+      if (path.dirname(at) === at) return undefined;
+    }
+  });
+
+// The top folder of the volume `file` is on: the highest folder above it
+// on its device `dev`.
+const topOf = (file: string, dev: number, files: Files): Effect.Effect<string, unknown> =>
+  Effect.gen(function* () {
+    let dir = path.dirname(file);
+    for (;;) {
+      const up = path.dirname(dir);
+      if (up === dir || (yield* files.stat(up))?.dev !== dev) return dir;
+      dir = up;
+    }
+  });
+
+// A volume's own trash for user `uid`, made when missing: on macOS the
+// Finder's `.Trashes/<uid>`; elsewhere the freedesktop.org trash spec's
+// `.Trash/<uid>` when an administrator made `.Trash` (a folder, not a
+// link, with the sticky bit), else `.Trash-<uid>`.  As the spec asks, a
+// trash folder is used only when it is a real folder, not a link, that
+// `uid` owns, so another user can't read or swap what goes in it (its
+// mode isn't checked: a FAT or exFAT drive reports every folder open to
+// all); the Finder's shared `.Trashes` must be a real folder that is
+// sticky or `uid`'s.  Fails when the volume takes neither, as a
+// read-only one does.
+const volumeTrash = (
+  top: string,
+  mac: boolean,
+  uid: number,
+  files: Files,
+): Effect.Effect<string, unknown> =>
+  Effect.gen(function* () {
+    const sticky = (st: FileStat) => (st.mode & 0o1000) !== 0;
+    // The user's own trash folder, made when missing, or a failure.
+    const ownFolder = (own: string) =>
+      Effect.gen(function* () {
+        yield* files.mkdir(own, 0o700);
+        const st = yield* files.lstat(own);
+        if (st === undefined || !st.dir || st.link || st.uid !== uid)
+          return yield* Effect.fail(new Error(`${own} isn't a trash folder of this user's own`));
+        return own;
+      });
+    if (mac) {
+      const trashes = path.join(top, ".Trashes");
+      if (!(yield* files.exists(trashes))) {
+        yield* files.mkdir(trashes);
+        // As the Finder makes it: each user may add their own folder.
+        yield* Effect.ignore(files.chmod(trashes, 0o1333));
+      }
+      const shared = yield* files.lstat(trashes);
+      if (
+        shared === undefined ||
+        !shared.dir ||
+        shared.link ||
+        (!sticky(shared) && shared.uid !== uid)
+      )
+        return yield* Effect.fail(new Error(`${trashes} isn't a trash folder`));
+      return yield* ownFolder(path.join(trashes, String(uid)));
+    }
+    const shared = yield* files.lstat(path.join(top, ".Trash"));
+    if (shared !== undefined && shared.dir && !shared.link && sticky(shared)) {
+      const own = yield* Effect.result(ownFolder(path.join(top, ".Trash", String(uid))));
+      if (own._tag === "Success") return own.success;
+    }
+    return yield* ownFolder(path.join(top, `.Trash-${uid}`));
+  });
+
+const MARK_MS = 10_000;
+// Marks a delivered file as downloaded from the internet, as browsers do,
+// so the OS warns before running a program or opening a document
+// with macros from it, wherever the user opens it: on Windows the
+// `Zone.Identifier` stream (the Internet zone, with `link` as where it came
+// from, with any user name and password left out, as Chrome does), on
+// macOS the `com.apple.quarantine` attribute, as Chrome writes it, through
+// the OS's own `xattr`, since Node has no call for it.  Linux has no
+// system-wide mark, so nothing is written there.  Never fails, and gives up
+// on a drive that doesn't answer: a volume that holds no such mark, as FAT,
+// leaves the file unmarked.
+export const markDownloaded = (
+  file: string,
+  link: string,
+  platform: NodeJS.Platform,
+  files: Files,
+  at: Date = new Date(),
+): Effect.Effect<void> => {
+  if (platform === "win32") {
+    const from = URL.parse(link);
+    if (from !== null) from.username = from.password = "";
+    // Only onto a file that is there: writing a stream makes its file.
+    return Effect.ignore(
+      Effect.flatMap(files.exists(file), (there) =>
+        !there
+          ? Effect.void
+          : files.write(
+              `${file}:Zone.Identifier`,
+              `[ZoneTransfer]\r\nZoneId=3\r\n${from === null ? "" : `HostUrl=${from.href}\r\n`}`,
+            ),
+      ),
+    );
+  }
+  if (platform !== "darwin") return Effect.void;
+  const secs = Math.floor(at.getTime() / 1000).toString(16);
+  return Effect.ignore(
+    Effect.callback<void, unknown>((resume) => {
+      execFile(
+        "/usr/bin/xattr",
+        ["-w", "com.apple.quarantine", `0081;${secs};Arroxy;`, file],
+        { timeout: MARK_MS },
+        (error) => resume(error === null ? Effect.void : Effect.fail(error)),
+      );
+    }).pipe(Effect.timeout(MARK_MS)),
+  );
+};
+
+export const makeHost = (
+  onKey: (key: string) => Effect.Effect<void>,
+  machine?: HostMachine,
+  options: HostOptions = {},
+) => {
+  let settings: HostSettings = options.settings ?? {};
+  let homesRead: Homes | undefined;
+  const slots = (r: Resource) => Math.max(1, Math.floor(settings.slots?.[r] ?? unsetSlots(r)));
+  // A download's share of the speed limit: the limit divided by the
+  // network's slots, which its lease carries (`Lease`).  Probes take none,
+  // and Start now's extra downloads take the same share, so while they run
+  // the total can pass the limit by up to 3 shares.
+  const share = () =>
+    settings.speedLimit === undefined
+      ? undefined
+      : Math.max(1, Math.floor(settings.speedLimit / slots("network")));
+  // Host's own tool downloads together take one share.
+  const limit = pacer(share);
+
+  // Whether each route answers, for Sites' attempts and Host's own
+  // downloads alike.
+  const routes = makeRoutes(onKey, options.hostAnswers);
+  const route = machine === undefined ? undefined : currentRoute(routes, machine.route);
+  const setups: Array<SetupLine> = [];
+  // Whether reports ask first here (consent.ts).  Without a region to
+  // read, as in tests, it asks, so nothing goes out unanswered.
+  const consent = makeConsent({
+    region: options.region ?? (() => Promise.resolve(noRegion)),
+    listed: () => tools?.consentRegions() ?? [],
+  });
+  const reports =
+    machine === undefined || route === undefined || options.reports === undefined
+      ? undefined
+      : makeReports(options.reports, {
+          sql: machine.sql,
+          route,
+          permit: () => consent.permit(settings.usageReports),
+          region: consent.region,
+        });
+  // The queue record's notice about usage reports, while the user hasn't
+  // answered: the question where reports wait for it, the notice where they
+  // go out from the first start.  None where nothing reports.
+  // While the import's question is open it is the one first-start question
+  // (the import carries old Arroxy's reports choice, so its answer may
+  // settle this one), so the reports question waits; nothing is sent
+  // meanwhile, as unanswered means.  The notice where reports already go out
+  // stays: they are sent, and the user is told.
+  const reportsNotice = Effect.gen(function* () {
+    const which = reports === undefined ? undefined : consent.notice(settings.usageReports);
+    if (which === undefined) return [];
+    const t = yield* toldNow;
+    if (
+      which === "ask" &&
+      options.oldArroxy !== undefined &&
+      asking(Option.getOrUndefined(t.upgrade))
+    )
+      return [];
+    const id = which === "ask" ? "usage_reports_unanswered" : "usage_reports_on";
+    const n: HostNotice = { id, code: id, params: {}, at: t.at, usageReports: which };
+    return [n];
+  });
+  const tools =
+    machine?.tools === undefined || route === undefined
+      ? undefined
+      : makeTools(machine.tools, {
+          route,
+          wanted: machine.wanted,
+          stamp: machine.stamp,
+          onKey,
+          limit,
+          ...(machine.onChange === undefined ? {} : { onChange: machine.onChange }),
+          ...(machine.onRefused === undefined ? {} : { onRefused: machine.onRefused }),
+          ...(machine.onReportsDefault === undefined
+            ? {}
+            : { onConsentPlaces: machine.onReportsDefault }),
+          ...(machine.onProgress === undefined ? {} : { onProgress: machine.onProgress }),
+          onSetup: (r) =>
+            Effect.andThen(
+              Effect.flatMap(now, (at) =>
+                Effect.sync(() => {
+                  setups.push({ ...r, at });
+                  if (setups.length > SETUP_LINES) setups.shift();
+                }),
+              ),
+              reports?.onSetup(r) ?? Effect.void,
+            ),
+        });
+  // What's new, a line on the core's record once per version for every
+  // client: while the version whose `updated` notice a client last
+  // dismissed (`told_version` on the heartbeat row) isn't the running one,
+  // the queue's record carries the notice with its release notes' page,
+  // and any client's Dismiss writes the running version.  Kept here: the
+  // version told, read once, and since when this start has shown it.  A
+  // database no version has read yet takes the running one: a new install
+  // tells nothing.  That first read writes, so `start` makes it before any
+  // client can read a record, whose read can't write.  Why: a dialog only
+  // the desktop shows tells a CLI or phone user nothing, and a file beside
+  // the database would be lost with no backup and tell again.
+  const version = options.version ?? APP_VERSION;
+  const updatedId = `updated:${version}`;
+  const updateAvailableId = (offered: string) => `update_available:${offered}`;
+  const sql = machine?.sql ?? options.sql;
+  let seen:
+    | {
+        readonly version: string;
+        readonly at: Micros;
+        readonly upgrade: Option.Option<UpgradeRecord>;
+      }
+    | undefined;
+  const toldNow = Effect.gen(function* () {
+    if (seen !== undefined) return seen;
+    let told = version;
+    let upgrade: Option.Option<UpgradeRecord> = Option.none();
+    if (sql !== undefined) {
+      const [row] = yield* sql<{
+        told_version: string | null;
+        upgrade: string | null;
+      }>`SELECT told_version, upgrade FROM host_heartbeat`;
+      if (row?.told_version == null)
+        yield* sql`UPDATE host_heartbeat SET told_version = ${version}
+          WHERE told_version IS NULL`;
+      else told = row.told_version;
+      if (row?.upgrade != null) upgrade = decodeUpgrade(row.upgrade);
+    }
+    return (seen ??= { version: told, at: yield* now, upgrade });
+  }).pipe(Effect.orDie);
+  // The offered update's notice for every client, until one dismisses it:
+  // `update_dismissed` on the heartbeat row holds the version dismissed, read
+  // once, so a newer one is offered again.  Why a notice and not a client's
+  // own flag: a dismissal on the desktop reaches the phone and the CLI too.
+  let updateDismissed: string | null | undefined;
+  const dismissedUpdate = Effect.gen(function* () {
+    if (updateDismissed !== undefined) return updateDismissed;
+    if (sql === undefined) return (updateDismissed = null);
+    const [row] = yield* sql<{
+      update_dismissed: string | null;
+    }>`SELECT update_dismissed FROM host_heartbeat`;
+    return (updateDismissed = row?.update_dismissed ?? null);
+  }).pipe(Effect.orDie);
+  const updateNotice = Effect.gen(function* () {
+    const u = machine?.update?.current();
+    if (u === undefined || (yield* dismissedUpdate) === u.version) return [];
+    const t = yield* toldNow;
+    const n: HostNotice = {
+      id: updateAvailableId(u.version),
+      code: "update_available",
+      params: { version: u.version, current: version },
+      at: t.at,
+      offersUpdate: true,
+      dismiss: true,
+    };
+    return [n];
+  });
+  // The asks for feedback and for a star (asks.ts), where the core has an
+  // address for feedback.
+  const asks = makeAsks({
+    sql,
+    enabled: machine !== undefined && route !== undefined && options.feedback !== undefined,
+    onChange: machine?.onChange,
+  });
+  const feedback: Feedback | undefined =
+    machine === undefined || route === undefined || options.feedback === undefined
+      ? undefined
+      : makeFeedback(options.feedback, { route, onSent: asks.feedbackSent, sql: machine.sql });
+  const whatsNew = Effect.map(toldNow, (t): ReadonlyArray<HostNotice> => {
+    if (t.version === version) return [];
+    const upgrade = t.version === PREDECESSOR ? Option.getOrUndefined(t.upgrade) : undefined;
+    if (asking(upgrade))
+      return options.oldArroxy === undefined
+        ? []
+        : [
+            {
+              id: updatedId,
+              code: "updated_asks",
+              params: { version },
+              at: t.at,
+              releaseNotes: true,
+              importAsk: true,
+            },
+          ];
+    return [
+      {
+        id: updatedId,
+        code: "updated",
+        params: {
+          version,
+          ...(upgrade?.report === undefined ? {} : { imported: upgrade.report }),
+        },
+        at: t.at,
+        releaseNotes: true,
+        dismiss: true,
+        ...(upgrade?.browser === undefined
+          ? {}
+          : {
+              chooseSites: { browser: upgrade.browser },
+            }),
+      },
+    ];
+  });
+  const used: Record<Resource, number> = { network: 0, probe: 0, cpu: 0, gpu: 0, upload: 0 };
+  const platform = process.platform;
+  const volumes = volumeStore(options.sql);
+  const readTable = options.mounts ?? readMounts(platform);
+  const mountParents = [...osMountParents, ...(options.mountParents ?? [])];
+
+  // Each change Host sees: the mount table changed, or a volume that gave
+  // no answer answers again.  `changes` counts them; `next` settles at
+  // the next one; `told`, the last one `watching` emitted `mountsKey` for.
+  let changes = 0;
+  let told = 0;
+  let next = Promise.withResolvers<void>();
+  const signal = () => {
+    changes++;
+    next.resolve();
+    next = Promise.withResolvers();
+    wake(false);
+  };
+  // What `watching` waits on besides its 2 s: a change Host saw, or one the
+  // OS told of (`toldSince`, since `watching` last took it).  `woken`
+  // counts both and `waited` those `watching` has taken, so one that comes
+  // while it reads or emits still ends its next wait at once.
+  const wakers = new Set<() => void>();
+  let woken = 0;
+  let waited = 0;
+  let toldSince = false;
+  const wake = (told: boolean) => {
+    woken++;
+    toldSince ||= told;
+    for (const w of wakers) w();
+  };
+  // The fibers waiting on a change (`untilMountsChange`), which keep Host
+  // reading the mount table.
+  let waiters = 0;
+
+  // The mount table, looked at again once it is a while old on the core's
+  // clock, or read at once when `fresh`, one look at a time.  The look
+  // (`MountLook`) is taken first, so a change during a read moves it
+  // again; while it hasn't moved since the last read, a minute ago at
+  // most, that read still answers (`at` is when it last did, `read` when
+  // it was read).  A read that differs from the one before is a change;
+  // one that doesn't keeps the table that was matched; one that fails
+  // keeps the table read before it, and the next look reads again.
+  let table:
+    | {
+        readonly at: Micros;
+        readonly read: Micros;
+        readonly stamp: string | undefined;
+        readonly mounts: ReadonlyArray<Mount>;
+      }
+    | undefined;
+  const mountLook =
+    options.look ??
+    (options.mounts === undefined ? mountLookOf(platform, () => table?.mounts ?? []) : undefined);
+  mountLook?.onChange?.(() => wake(true));
+  const reading = Semaphore.makeUnsafe(1);
+  const lookAgain = (fresh: boolean) =>
+    Effect.gen(function* () {
+      const at = yield* now;
+      if (!fresh && table !== undefined && at >= table.at && at - table.at < MOUNTS_FRESH)
+        return table.mounts;
+      // Before the first read there are no mapped drives to look past.
+      const stamp =
+        mountLook === undefined || table === undefined ? undefined : yield* mountLook.stamp;
+      if (
+        !fresh &&
+        table !== undefined &&
+        stamp !== undefined &&
+        stamp === table.stamp &&
+        at >= table.read &&
+        at - table.read < MOUNTS_SWEEP
+      ) {
+        table = { ...table, at };
+        return table.mounts;
+      }
+      const before = table?.mounts;
+      const got = yield* Effect.result(readTable);
+      if (got._tag === "Failure" && before === undefined) return [];
+      const read = got._tag === "Success" ? got.success : before!;
+      // Unlooked at a while, or with a change the look saw, a disk may
+      // have been swapped for another at the same point and device, which
+      // macOS's table can't tell apart: what was read of removable disks
+      // is read again.
+      if (
+        unnumbered &&
+        table !== undefined &&
+        (at - table.at > 2 * MOUNTS_FRESH || (table.stamp !== undefined && stamp !== table.stamp))
+      ) {
+        for (const [k, at_] of ids)
+          if (mountParents.some((p) => isUnder(at_.point, p, platform))) ids.delete(k);
+        matched = undefined;
+      }
+      const mounts = before !== undefined && sameMounts(before, read) ? before : read;
+      if (before !== undefined && mounts !== before) {
+        signal();
+        // What a read no longer lists was unplugged: a disk mounted there
+        // next is read again.
+        const listed = new Set(visibleMounts(mounts).map(idKey));
+        for (const k of ids.keys()) if (!listed.has(k)) ids.delete(k);
+      }
+      table = { at, read: at, stamp: got._tag === "Success" ? stamp : undefined, mounts };
+      return mounts;
+    }).pipe(reading.withPermits(1));
+  // A table read just now answers without waiting on a look in progress,
+  // which may wait on a drive letter for a while.
+  const mountTable = (fresh = false) =>
+    Effect.flatMap(now, (at) =>
+      !fresh && table !== undefined && at >= table.at && at - table.at < MOUNTS_FRESH
+        ? Effect.succeed(table.mounts)
+        : lookAgain(fresh),
+    );
+  // Whether the OS gives no number of its own to each mounting, which a
+  // disk mounted again in another's place would not keep (macOS, the BSDs;
+  // Windows names each volume, Linux numbers each mount).
+  const unnumbered = platform !== "linux" && platform !== "win32";
+
+  // The guard on every file call (files.ts, "A call that gives no answer
+  // for 5 s").  The call itself can't be stopped; whatever it does when
+  // it answers, the journal settles.  A volume is the mounted filesystem a
+  // call reaches, by its mount point.
+  const stuck = new Map<string, number>();
+  // The real path of each folder `locate` resolved, so a call under a link
+  // to another volume is keyed by the volume it reaches.
+  const reals = new Map<string, string>();
+  const realOf = (abs: string) => {
+    let best: string | undefined;
+    for (const k of reals.keys())
+      if (isUnder(abs, k, platform) && (best === undefined || k.length > best.length)) best = k;
+    return best === undefined ? abs : path.join(reals.get(best)!, abs.slice(best.length));
+  };
+  const guard: Guard = <A>(p: string, f: (alive: () => void) => Promise<A>) =>
+    Effect.gen(function* () {
+      // The last table read: a file call never waits on a read of it.
+      const mounts = table?.mounts ?? (yield* mountTable());
+      const key = mountAt(realOf(path.resolve(p)), mounts, platform).point;
+      if (stuck.has(key)) return yield* Effect.fail(new Offline({ path: p }));
+      return yield* Effect.callback<A, unknown>((resume) => {
+        let over = false;
+        // Heard from since the timer was set: a long read still answering.
+        let heard = false;
+        let cancel: (() => void) | undefined;
+        // It answers again: whatever waits on it looks again.
+        const unstick = () => {
+          const n = (stuck.get(key) ?? 1) - 1;
+          if (n > 0) return void stuck.set(key, n);
+          stuck.delete(key);
+          signal();
+        };
+        const arm = () => {
+          cancel = pathOps.timer(NO_ANSWER_MS, () => {
+            if (over) return;
+            if (heard) {
+              heard = false;
+              return arm();
+            }
+            over = true;
+            stuck.set(key, (stuck.get(key) ?? 0) + 1);
+            void call.then(unstick, unstick);
+            resume(Effect.fail(new Offline({ path: p })));
+          });
+        };
+        const call = (async () => pathOps.call(() => f(() => void (heard = true))))();
+        arm();
+        call.then(
+          (a) => {
+            if (over) return;
+            over = true;
+            cancel?.();
+            resume(Effect.succeed(a));
+          },
+          (e: unknown) => {
+            if (over) return;
+            over = true;
+            cancel?.();
+            resume(Effect.fail(e));
+          },
+        );
+        return Effect.sync(() => {
+          over = true;
+          cancel?.();
+        });
+      });
+    });
+  const raw = makeFiles(guard, platform);
+
+  // Each local mount's filesystem ID once read, by its source and point,
+  // for as long as the table lists it; a read that found none is tried
+  // again at the next match.
+  const ids = new Map<string, { readonly id: string; readonly point: string }>();
+  const idKey = (m: Mount) => `${m.source}\0${m.point}\0${m.instance ?? ""}`;
+  const readId = options.fsId ?? ((m: Mount) => readFsId(m, platform, raw));
+  // What Host matches a mounted filesystem by: a network mount's
+  // share, else its filesystem ID; the root, and a drive Windows lists with
+  // nothing to say, by where they are mounted.
+  const identify = (m: Mount): Effect.Effect<Seen> =>
+    Effect.gen(function* () {
+      const share = shareKeyOf(m);
+      if (share !== undefined) return { point: m.point, share };
+      if (m.source === "" || (platform !== "win32" && m.point === "/")) return { point: m.point };
+      const k = idKey(m);
+      let id = ids.get(k)?.id;
+      if (id === undefined) {
+        id = yield* readId(m);
+        if (id !== undefined) ids.set(k, { id, point: m.point });
+      }
+      return id === undefined ? { point: m.point } : { point: m.point, id };
+    });
+
+  // The volumes Host recorded that are mounted now, by mount point: the
+  // whole table matched at once, once per change of it, so no two mounts
+  // ever take one volume; one match, or record, at a time, so no two
+  // lookups ever record one drive twice.
+  let matched:
+    | { readonly mounts: ReadonlyArray<Mount>; readonly keys: Map<string, string> }
+    | undefined;
+  const matching = Semaphore.makeUnsafe(1);
+  const keysOf = (fresh = false) =>
+    Effect.gen(function* () {
+      const mounts = yield* mountTable(fresh);
+      if (matched?.mounts === mounts) return matched.keys;
+      const shown = visibleMounts(mounts);
+      // A mount's ID is read only when a volume Host recorded could be it:
+      // while none has an ID, only one last mounted at its point.
+      const rows = [...(yield* volumes.all).values()];
+      const anyId = rows.some((v) => v.id !== undefined);
+      const points = new Set(rows.map((v) => v.mount));
+      const seen = yield* Effect.forEach(
+        shown,
+        (m) =>
+          anyId || points.has(m.point) || shareKeyOf(m) !== undefined
+            ? identify(m)
+            : Effect.succeed({ point: m.point }),
+        { concurrency: "unbounded" },
+      );
+      const keys = yield* volumes.match(seen, yield* now);
+      matched = { mounts, keys };
+      return keys;
+    });
+  // Holding the lock, Host never waits on the database, which a caller in
+  // a transaction may hold while it waits on the lock: the store is read
+  // before, and written after.
+  const locked = <A>(f: Effect.Effect<A>) =>
+    volumes.all.pipe(Effect.andThen(matching.withPermits(1)(f)), Effect.tap(volumes.flush));
+  const keysNow = (fresh = false) => locked(keysOf(fresh));
+  // The volume Host recorded at a mount, the table's or one `mountAt` made:
+  // a share by its share, and one the table doesn't list, such as a
+  // Windows drive letter `mountvol` leaves out, as the root is, by where
+  // it is.
+  const recordedAtNow = (m: Mount) =>
+    Effect.gen(function* () {
+      const keys = yield* keysOf();
+      const all = [...(yield* volumes.all).values()];
+      const share = shareKeyOf(m);
+      if (share !== undefined) return all.find((v) => v.share === share);
+      const key = keys.get(m.point);
+      if (key !== undefined) return all.find((v) => v.key === key);
+      if (m.source !== "") return undefined;
+      return all.find((v) => v.mount === m.point && v.id === undefined && v.share === undefined);
+    });
+  const recordedAt = (m: Mount) => locked(recordedAtNow(m));
+  // The volume at a mount, recorded now if Host never saw it.
+  const record = (m: Mount, at: Micros) =>
+    locked(
+      Effect.gen(function* () {
+        const known = yield* recordedAtNow(m);
+        if (known !== undefined) return known;
+        const v = yield* volumes.create(yield* identify(m), at);
+        matched?.keys.set(m.point, v.key);
+        return v;
+      }),
+    );
+
+  // Where a path is: the nearest folder of it that exists, the path with
+  // that folder's links resolved, the mount it is on now and whether the
+  // OS lists that mount; `hung` when its volume didn't answer.
+  const locate = (p: string) =>
+    Effect.gen(function* () {
+      const mounts = yield* mountTable();
+      const abs = path.resolve(p);
+      const found = yield* quietly(raw.resolve(abs));
+      const { existing, real } = Option.isSome(found)
+        ? found.value
+        : { existing: undefined, real: abs };
+      if (existing !== undefined && Option.isSome(found)) reals.set(existing, found.value.resolved);
+      const here = mountAt(real, mounts, platform);
+      return {
+        abs,
+        hung: Option.isNone(found),
+        existing,
+        real,
+        here,
+        listed: mounts.includes(here),
+      };
+    });
+
+  // The volume Host last answered at each mount point, to a caller that
+  // asked where a volume is, which one a path is on or a folder's state
+  // (`mountOf`, `at`, `volumeOf`, `look`): what lets a file call tell
+  // another disk at that point, as Windows gives a drive letter again, from
+  // a missing file.  Empty at every start; a caller reaches a recorded file
+  // through `mountOf` or `at` first, which fill it.
+  const answered = new Map<string, string>();
+  const mountOf = (key: string, fresh = false) =>
+    Effect.gen(function* () {
+      const point = yield* mountOfNow(key, fresh);
+      if (point !== undefined) answered.set(point, key);
+      return point;
+    });
+  const mountOfNow = (key: string, fresh: boolean) =>
+    Effect.gen(function* () {
+      const v = (yield* volumes.all).get(key);
+      if (v === undefined) return undefined;
+      // The root is always there, whatever the mount table says.
+      if (platform !== "win32" && v.mount === "/") return "/";
+      // A volume that can't leave has nothing new for a fresh table to say;
+      // on Windows a read is two programs run, so a delivery asking for one
+      // each time it looked at its volume waited on a dozen of them.
+      const keys = yield* keysNow(fresh && canLeave(v.mount));
+      let point = [...keys].find(([, k]) => k === key)?.[0];
+      if (point !== undefined || platform !== "win32") return point;
+      // A share reached by its UNC path alone, or a drive letter the table
+      // doesn't list, is where it was, unless the table lists another there.
+      // Never a point another OS recorded, such as a Mac's `/`, which on
+      // Windows would answer as the current drive's root.
+      const unlisted = !visibleMounts(table?.mounts ?? []).some((m) => m.point === v.mount);
+      if (
+        unlisted &&
+        thisStyle(v.mount, platform) &&
+        (v.share !== undefined ? v.mount.startsWith("\\\\") : v.id === undefined)
+      )
+        point = v.mount;
+      if (point === undefined) return undefined;
+      // Windows lists a drive letter with nothing behind it too: a mapped
+      // drive whose share doesn't answer, a card reader with no card.
+      const at = point;
+      const there = yield* quietly(raw.access(at));
+      return Option.isSome(there) && there.value ? at : undefined;
+    });
+
+  // Whether the volume of a located folder isn't there.  It gave no answer.
+  // Or the folder is under a point a volume was seen mounted at, which
+  // nothing holds now: that volume is away, wherever `follow` says it is.
+  // Or it is a drive's root that isn't there (Windows) while the OS lists
+  // the drive or a volume was seen there.
+  const goneAt = (l: {
+    readonly hung: boolean;
+    readonly existing: string | undefined;
+    readonly real: string;
+    readonly here: Mount;
+    readonly listed: boolean;
+  }) =>
+    Effect.gen(function* () {
+      if (l.hung) return true;
+      const points = yield* volumes.points;
+      if (vacated(l.real, l.here, points.keys(), platform) !== undefined) return true;
+      return l.existing === undefined && (l.listed || points.has(l.here.point));
+    });
+
+  // A folder's state.  Reads only.
+  const look = (folder: string, at: Micros, need: number) =>
+    Effect.gen(function* () {
+      // A Windows path on macOS or Linux, which the contract takes on
+      // every OS, names no folder here: it would be made in the daemon's
+      // working folder under that name.
+      if (platform !== "win32" && path.win32.isAbsolute(folder) && !path.posix.isAbsolute(folder))
+        return failed(folder);
+      const located = yield* locate(folder);
+      const { abs, existing, here } = located;
+      if (yield* goneAt(located)) return heldOffline(folder, at);
+      if (existing === undefined) return failed(folder, "never_seen");
+      if (existing !== abs && mountParents.includes(existing)) return failed(folder, "never_seen");
+      const room = yield* quietly(raw.room(existing));
+      if (Option.isNone(room)) return heldOffline(folder, at);
+      if (room.value === undefined) return failed(folder);
+      const free = room.value;
+      const v = yield* record(here, at);
+      answered.set(here.point, v.key);
+      if (need > 0 && free < need) return heldFull(folder, at, need, free);
+      return {
+        _tag: "ready",
+        volume: v.key,
+        free,
+        ...(v.nameLimit === undefined ? {} : { nameLimit: v.nameLimit }),
+      } satisfies FolderState;
+    });
+
+  // The volume a path is on now, with what Host learned about it.
+  // `within`: the path from the volume's mount point, which holds
+  // wherever the volume is mounted next: as given when it is under that
+  // point, else with its links resolved, as for a link into another volume.
+  // Under a point a volume was seen mounted at and has left, the path is on
+  // that volume, not on the disk beneath: its key, `within` from that
+  // point, and `mount` that point, where the volume was last seen, not
+  // where it is.
+  const volumeOf = (file: string): Effect.Effect<Volume & { readonly within: string }> =>
+    Effect.gen(function* () {
+      const { abs, existing, real, here } = yield* locate(file);
+      const points = yield* volumes.points;
+      const left = vacated(real, here, points.keys(), platform);
+      if (left !== undefined) {
+        const key = points.get(left)!;
+        const v = (yield* volumes.all).get(key);
+        return {
+          key,
+          mount: left,
+          ...(v?.nameLimit === undefined ? {} : { nameLimit: v.nameLimit }),
+          within: path.relative(left, isUnder(abs, left, platform) ? abs : real),
+        };
+      }
+      const v = existing === undefined ? yield* recordedAt(here) : yield* record(here, yield* now);
+      const from = isUnder(abs, here.point, platform) ? abs : real;
+      if (v !== undefined) answered.set(here.point, v.key);
+      return {
+        // A volume Host never saw has no key yet: none is mounted as "".
+        key: v?.key ?? "",
+        mount: here.point,
+        ...(v?.nameLimit === undefined ? {} : { nameLimit: v.nameLimit }),
+        within: path.relative(here.point, from),
+      };
+    });
+
+  // The mount table read again, never answered by a read that began before
+  // the caller asked: a read in progress or finished is not one, and every
+  // caller that arrives while one waits is served by the next that begins.
+  // A read that fails keeps the table read before it.
+  const freshReading = Semaphore.makeUnsafe(1);
+  let readsBegun = 0;
+  let lastFresh: { readonly began: number } | undefined;
+  const freshTable = Effect.gen(function* () {
+    const arrived = readsBegun;
+    yield* freshReading.withPermits(1)(
+      Effect.gen(function* () {
+        if (lastFresh !== undefined && lastFresh.began > arrived) return;
+        const began = ++readsBegun;
+        yield* mountTable(true);
+        lastFresh = { began };
+      }),
+    );
+  });
+
+  // Whether a drive's volume can leave: the root volume and, on Windows,
+  // the system drive can't, so a file call on them never reads the table again.
+  const canLeave = (point: string) =>
+    platform === "win32"
+      ? point.replace(/[\\/]+$/, "").toUpperCase() !==
+        (process.env["SystemDrive"] ?? "C:").toUpperCase()
+      : point !== "/";
+
+  // The hook of every file call (files.ts, `Gone`): whether the drive a path
+  // is on has left.  A path under a point a drive left, or a drive that
+  // gave no answer, is answered from the table as it is; on a drive that can
+  // leave, a fresh mount table says the rest, and so does the volume last
+  // answered at the point: another disk there is the drive having left.  The
+  // table is read once for every call that waits on one (`freshTable`).
+  // Known limits: an I/O error read before the OS drops the mount passes
+  // as the error, and another disk at a point is told apart only once Host
+  // has answered there since the core started (`answered`; every recorded
+  // file's path is formed that way).
+  const goneAfter = (p: string): Effect.Effect<boolean> =>
+    Effect.gen(function* () {
+      const first = yield* locate(p);
+      if (yield* goneAt(first)) return true;
+      if (!canLeave(first.here.point)) return false;
+      yield* freshTable;
+      const located = yield* locate(p);
+      if (yield* goneAt(located)) return true;
+      const known = answered.get(located.here.point);
+      return known !== undefined && (yield* recordedAt(located.here))?.key !== known;
+    });
+  const { mkdirFirst, ...others } = makeFiles(guard, platform, goneAfter);
+
+  // `mkdir`, the one every folder the core makes is made by (a tool's own
+  // output folders, yt-dlp's `-o` and gallery-dl's `-D`, are not), checked
+  // against a drive that goes between the look that said
+  // its volume is there and the make.  A folder made on a volume
+  // that is gone is made at its old mount point, on the disk beneath it,
+  // or refused there, and either reads as the volume being offline: the
+  // make is checked against a fresh mount table, and what it made is taken
+  // back while it holds nothing.  A stray folder exists between the make
+  // and the check.  One make at a time per volume, so no other make on it
+  // lands between them.  The root volume can't leave, so a make on it is
+  // never checked.  A make that fails partway can't say which folders it
+  // made, so it takes back none: a known limit.
+  const makers = new Map<string, Semaphore.Semaphore>();
+  const checkedMkdir = (dir: string, mode?: number): Effect.Effect<"made" | "too_long", unknown> =>
+    Effect.gen(function* () {
+      const v = yield* volumeOf(dir);
+      if (!canLeave(v.mount)) return yield* raw.mkdir(dir, mode);
+      let lock = makers.get(v.key);
+      if (lock === undefined) makers.set(v.key, (lock = Semaphore.makeUnsafe(1)));
+      return yield* lock.withPermits(1)(
+        Effect.gen(function* () {
+          const r = yield* Effect.result(mkdirFirst(dir, mode));
+          if (r._tag === "Failure" && isOffline(r.failure)) return yield* Effect.fail(r.failure);
+          // The folder the make made first: none when every folder was there.
+          const first =
+            r._tag === "Success" && r.success !== "too_long" ? r.success.first : undefined;
+          if (r._tag === "Success" && r.success !== "too_long" && first === undefined)
+            return "made" as const;
+          yield* freshTable;
+          const located = yield* locate(dir);
+          if (yield* goneAt(located)) {
+            if (first !== undefined)
+              for (let at = located.abs; isUnder(at, path.resolve(first), platform);) {
+                yield* raw.removeFolderIfEmpty(at);
+                const up = path.dirname(at);
+                if (up === at) break;
+                at = up;
+              }
+            return yield* Effect.fail(new Offline({ path: dir }));
+          }
+          if (r._tag === "Failure") return yield* Effect.fail(r.failure);
+          return r.success === "too_long" ? ("too_long" as const) : ("made" as const);
+        }),
+      );
+    });
+  // What Host hands out: every call on a user's files and folders, each
+  // checked against a drive that left.
+  const files: Files = { ...others, mkdir: checkedMkdir };
+
+  const watching: Effect.Effect<never> = Effect.forever(
+    Effect.gen(function* () {
+      if (told === changes && woken === waited)
+        yield* Effect.raceFirst(
+          Effect.sleep(Duration.millis(MOUNTS_FRESH / 1000)),
+          Effect.callback<void>((resume) => {
+            if (woken !== waited) return resume(Effect.void);
+            // A callback's cleanup runs only when it is interrupted.
+            const w = () => {
+              wakers.delete(w);
+              resume(Effect.void);
+            };
+            wakers.add(w);
+            return Effect.sync(() => void wakers.delete(w));
+          }),
+        );
+      waited = woken;
+      const seen = toldSince;
+      toldSince = false;
+      // A change the OS told of is read at once, whatever waits, and never
+      // from a table read just before it.
+      if (
+        told === changes &&
+        (seen || waiters > 0 || (options.waiting !== undefined && (yield* options.waiting)))
+      )
+        yield* mountTable(seen);
+      if (told === changes) return;
+      told = changes;
+      yield* onKey(mountsKey);
+    }),
+  );
+
+  // ---- A user's own tools: the `tools.<tool>` settings' files, run
+  // instead of the listed versions (ARCHITECTURE.md, Subprocesses and
+  // files, "A user may run their own yt-dlp"), which stay set up ahead
+  // beside them, so Use Arroxy's own runs at once, offline too.  Each
+  // attempt looks at the file and runs it under a version keyed on its
+  // real path, size and time (`lookOwn`), so a warm tool and a fetch's kept
+  // data take the user's update as a new version.  `ownSeen`: whether each
+  // one's last look found it runnable, which the tools view and the
+  // notices read, looked at as the core starts and as the setting or a
+  // step looks again.
+  const ownSeen = new Map<string, boolean>();
+  const own = (): OwnTools => settings.ownTools ?? {};
+  const seeOwn = (tool: string, ok: boolean) =>
+    Effect.suspend(() => {
+      if (ownSeen.get(tool) === ok) return Effect.void;
+      ownSeen.set(tool, ok);
+      return machine?.onChange ?? Effect.void;
+    });
+  // The tools a package manager or the PATH put on this computer, and the
+  // real version of each and of each own file, looked at while the
+  // core runs (`watch`).  A version run that hasn't answered in a minute,
+  // as a first run an antivirus scans may take, tells none.
+  const spawner =
+    machine === undefined
+      ? noSpawner
+      : spawnerLayer(machine.sql, machine.grace === undefined ? {} : { grace: machine.grace });
+  const search = machine?.search === false ? undefined : machine?.search;
+  const env = search?.env ?? process.env;
+  const searchPlatform = search?.platform ?? platform;
+  const home = search?.home ?? os.homedir();
+  // A Flatpak has this file at its root and a Snap runs from /snap, neither
+  // seeing the host's tools; an image-based system's package manager can't
+  // install on it.  A test's search is never either.
+  const sandbox = Effect.gen(function* () {
+    if (search !== undefined) return { sandboxed: false, atomic: false };
+    const at = (file: string) =>
+      Effect.map(
+        Effect.orElseSucceed(files.stat(file), () => undefined),
+        (s) => s !== undefined,
+      );
+    return {
+      sandboxed:
+        (yield* at("/.flatpak-info")) ||
+        process.execPath.startsWith("/snap/") ||
+        env["FLATPAK_ID"] !== undefined ||
+        env["SNAP"] !== undefined,
+      atomic: yield* at("/run/ostree-booted"),
+    };
+  });
+  const found =
+    machine === undefined || machine.search === false
+      ? undefined
+      : makeFoundTools({
+          files,
+          platform: searchPlatform,
+          folders: Effect.map(sandbox, (sb) =>
+            toolFolders(env, searchPlatform, home, {
+              sandboxed: sb.sandboxed,
+              ...(search?.root === undefined ? {} : { root: search.root }),
+            }),
+          ),
+          managers: Effect.map(sandbox, (sb) =>
+            sb.sandboxed
+              ? ("sandboxed" as const)
+              : managerPlaces(env, searchPlatform, home, {
+                  atomic: sb.atomic,
+                  ...(search?.root === undefined ? {} : { root: search.root }),
+                }),
+          ),
+          ...(machine.tools === undefined ? {} : { toolsFolder: machine.tools.folder }),
+          stuck: (tool) => tools?.stuck(tool) === true,
+          own,
+          run: (ref) =>
+            Effect.scoped(
+              Effect.gen(function* () {
+                const running = yield* (yield* Spawner).spawn({
+                  tool: ref,
+                  file: ref.tool,
+                  args: [ref.tool === "ffmpeg" ? "-version" : "--version"],
+                  cwd: ref.dir,
+                });
+                return yield* Stream.runHead(Stream.filter(running.stdout, (l) => l.trim() !== ""));
+              }),
+            ).pipe(
+              // Answered with no line: no version, and no need to ask again.
+              Effect.map((line) => Option.getOrElse(line, () => "")),
+              Effect.timeout("1 minute"),
+              Effect.orElseSucceed(() => undefined),
+              Effect.provide(spawner),
+              Effect.provideService(SpawnScope, "host:version"),
+            ),
+          onChange: Effect.andThen(machine.onChange ?? Effect.void, machine.onFound ?? Effect.void),
+        });
+  const finding: Effect.Effect<void> = found?.watch ?? Effect.void;
+  // A step's tool, from the user's own file: held `folder_offline` while
+  // its drive doesn't answer or isn't mounted, naming the tool, whose fix
+  // is Arroxy's own rather than another folder; failed `own_tool_missing`
+  // while the file is gone or no longer runs, whose fix unsets the setting
+  // and retries.  An own yt-dlp borrows the site-proof provider, and the
+  // certificate authorities its FFmpeg verifies TLS with, of the
+  // newest listed yt-dlp ready on disk, looked at on each attempt (while
+  // a newer version sets up, an older one's, `borrowable`), starting its
+  // setup when none is set up or its files are gone and running without
+  // the provider until it is ready, with the OS's file of authorities where
+  // it keeps one (`systemRoots`).
+  const ownTool = (tool: OwnToolName, file: string, at: Micros): Effect.Effect<Readied> =>
+    Effect.gen(function* () {
+      const dir = path.dirname(file);
+      // Woken by its drive, or by a reset of the setting.
+      const offline = { _tag: "hold", hold: folderOffline(dir, at, tool) } as const;
+      const found = yield* orOffline(lookOwn(files, tool, file), "offline" as const);
+      if (found === "offline") return offline;
+      if (found._tag === "bad" && found.why === "missing") {
+        // Looked at only when the file is gone: a folder the user can't
+        // write, such as /usr/bin, is no folder to pick.
+        const folder = yield* look(dir, at, 0);
+        if (folder._tag === "hold") return offline;
+      }
+      yield* seeOwn(tool, found._tag === "ready");
+      if (found._tag !== "ready")
+        return {
+          _tag: "failed",
+          failure: { code: "own_tool_missing", params: { tool, path: file } },
+        } as const;
+      let proof: string | undefined;
+      let roots: string | undefined;
+      const borrows = borrowed[tool];
+      if (borrows !== undefined && tools !== undefined) {
+        const lent = (yield* tools.borrowable(tool, at))?.files;
+        proof = lent?.[borrows];
+        // Also the certificate authorities that build trusts, for the FFmpeg
+        // the own yt-dlp starts.  Until that build is ready, or for a version
+        // listed before it carried them, the OS's file stands in (below).
+        roots = lent?.["ca-certificates"];
+      }
+      // Not the build's, then the OS's, where it keeps them in a file: the
+      // FFmpeg of a download checks every connection, and with none to check
+      // against it refuses them all.
+      if (roots === undefined && tool === "yt-dlp") {
+        const system = Object.hasOwn(options, "systemRoots")
+          ? options.systemRoots
+          : platform === "darwin"
+            ? "/etc/ssl/cert.pem"
+            : undefined;
+        if (system !== undefined) {
+          const there = yield* orOffline(files.stat(system), "offline" as const);
+          if (there !== "offline" && there?.file === true) roots = system;
+        }
+      }
+      const lent = {
+        ...(proof === undefined ? {} : { "site-proof": proof }),
+        ...(roots === undefined ? {} : { "ca-certificates": roots }),
+      };
+      return {
+        _tag: "ready",
+        ref:
+          Object.keys(lent).length === 0
+            ? found.ref
+            : { ...found.ref, files: { ...found.ref.files, ...lent } },
+      } as const;
+    });
+  // The database another program holds: no params, no action.
+  const heldNotice = (): ReadonlyArray<HostNotice> => {
+    const at = machine?.heldSince?.();
+    return at === undefined ? [] : [{ id: "database_held", code: "database_held", params: {}, at }];
+  };
+  const ownNotices = (): ReadonlyArray<HostNotice> =>
+    Object.entries(own()).flatMap(([tool, file]): ReadonlyArray<HostNotice> => {
+      if (file === undefined) return [];
+      const ok = ownSeen.get(tool) !== false;
+      const code = ok ? "own_tool" : "own_tool_missing";
+      return [
+        {
+          id: `${code}:${tool}`,
+          code,
+          params: { tool, path: file },
+          tool,
+          at: settings.ownToolsSince?.[tool as OwnToolName] ?? 0,
+          ...(ok ? {} : { needsPerson: true as const }),
+          reset: tool,
+        },
+      ];
+    });
+
+  // The notices `audience` reads (asks.ts shows the asks to a person only).
+  const noticesFor = (audience: Audience) =>
+    Effect.map(
+      Effect.all([
+        tools?.notices ?? Effect.succeed([]),
+        whatsNew,
+        reportsNotice,
+        asks.notices(audience),
+        updateNotice,
+      ]),
+      ([t, w, r, f, up]): ReadonlyArray<HostNotice> => [
+        ...heldNotice(),
+        ...r,
+        ...f,
+        ...up,
+        ...t.flatMap((n) => {
+          if (n.tool !== undefined && isOwnTool(n.tool) && own()[n.tool] !== undefined) {
+            const borrows = borrowed[n.tool];
+            if (
+              borrows === undefined ||
+              n.code === "no_tool_for_platform" ||
+              tools?.installedRef(n.tool)?.files[borrows] !== undefined
+            )
+              return [];
+            const { needsPerson: _, ...without } = n;
+            return [without];
+          }
+          const why =
+            n.tool !== undefined && isOwnTool(n.tool) ? found?.noInstall(n.tool) : undefined;
+          return [why === undefined ? n : { ...n, noInstall: why }];
+        }),
+        ...ownNotices(),
+        ...w,
+      ],
+    );
+
+  return {
+    // A slot, or the hold that waits for one.  `extra`: how many past its
+    // slots Start now may run, on a resource it may run past (`pastable`).
+    // Releasing it emits the resource's slot key, which wakes the steps
+    // held on it.
+    lease: (resource: Resource, at: Micros, extra = 0): Effect.Effect<Lease | Hold> =>
+      Effect.sync(() => {
+        const past = pastable.has(resource);
+        if (used[resource] >= slots(resource) + (past ? extra : 0))
+          return {
+            code: "slot",
+            params: { resource },
+            since: at,
+            keys: [slotKey(resource)],
+            startNow: past,
+            tryNow: false,
+          } satisfies Hold;
+        used[resource]++;
+        const rate = resource === "network" ? share() : undefined;
+        let released = false;
+        return {
+          release: Effect.suspend(() => {
+            if (released) return Effect.void;
+            released = true;
+            used[resource]--;
+            return onKey(slotKey(resource));
+          }),
+          ...(rate === undefined ? {} : { rate }),
+        } satisfies Lease;
+      }),
+
+    // Call at start and whenever one of these settings changes, with all of
+    // them.  A resource whose slots rose emits its slot key; one whose slots
+    // fell lets its running steps finish while new ones wait.  A new speed
+    // limit applies from each step's next attempt.  Usage reports turned
+    // off drop the setup reports waiting to be sent.
+    // An own tool set, changed or unset looks at its file and emits the
+    // tool's key, so a step held or failed on it takes the new one.
+    useSettings: (next: HostSettings): Effect.Effect<void> =>
+      Effect.gen(function* () {
+        const before = resources.map(slots);
+        const ownBefore = own();
+        const answerBefore = settings.usageReports;
+        settings = next;
+        // An answer, or its change, takes the question's notice off, or
+        // changes it, for every client.
+        if (answerBefore !== next.usageReports && machine?.onChange !== undefined)
+          yield* machine.onChange;
+        yield* Effect.forEach(
+          resources.filter((r, i) => slots(r) > before[i]!),
+          (r) => onKey(slotKey(r)),
+          { discard: true },
+        );
+        const ownNow = own();
+        const moved = [...new Set([...Object.keys(ownBefore), ...Object.keys(ownNow)])].filter(
+          (t) => ownBefore[t as OwnToolName] !== ownNow[t as OwnToolName],
+        ) as ReadonlyArray<OwnToolName>;
+        if (moved.length > 0) {
+          const at = yield* now;
+          for (const tool of moved) {
+            ownSeen.delete(tool);
+            const file = ownNow[tool];
+            if (file !== undefined) yield* ownTool(tool, file, at);
+            yield* onKey(toolKey(tool));
+          }
+          // The file now set is no longer offered, and shows its version.
+          yield* found?.lookSoon ?? Effect.void;
+          if (machine?.onChange !== undefined) yield* machine.onChange;
+        }
+        yield* reports?.settingChanged ?? Effect.void;
+      }),
+
+    // Whether `file` can run as the user's own `tool`, which a
+    // write of its setting checks first: the reason it can't, or none.
+    ownToolProblem: ownToolProblem(files),
+
+    // A folder's state on this machine, and whether it has room for `need`
+    // bytes.  Never makes anything.  A missing folder is ready when the
+    // volume it would be on is there; it is held offline when a volume
+    // seen mounted closer to it isn't mounted now, which is looked at again
+    // after a while, and fails as never seen when the nearest folder that
+    // exists is where volumes mount, or a drive's root is missing.
+    folderState: (folder: string, at: Micros, need = 0): Effect.Effect<FolderState> =>
+      look(folder, at, need),
+
+    // Where a folder choice is now: under a point a drive was last
+    // seen mounted at, which nothing holds now, the same folder under where
+    // that drive is mounted now; otherwise, or while it isn't mounted, the
+    // folder as given.  `folderState` and every file call take a path as
+    // given, so a path recorded under the old point reads offline rather
+    // than reaching the disk under it.  Reads only.
+    follow: (folder: string): Effect.Effect<string> =>
+      Effect.gen(function* () {
+        const { abs, hung, real, here, listed } = yield* locate(folder);
+        if (hung) return folder;
+        const points = yield* volumes.points;
+        const point = followedFrom(real, here, listed, points.keys(), platform);
+        if (point === undefined) return folder;
+        const to = yield* mountOf(points.get(point)!);
+        if (to === undefined || to === point) return folder;
+        return path.join(to, path.relative(point, isUnder(abs, point, platform) ? abs : real));
+      }),
+
+    // `folderState`, making the folder when it is ready.  Only Library's
+    // `begin` calls it, with the folder where it is now (`follow`).
+    ensureFolder: (folder: string, at: Micros, need = 0): Effect.Effect<FolderState> =>
+      Effect.gen(function* () {
+        const state = yield* look(folder, at, need);
+        if (state._tag !== "ready") return state;
+        // Made (checked, so a volume that went meanwhile reads offline),
+        // too long, or the code the OS refused it with.
+        const made = yield* quietly(
+          files.mkdir(folder).pipe(
+            Effect.catchIf(
+              (e) => !isOffline(e),
+              (e) => Effect.succeed((e as NodeJS.ErrnoException).code ?? "EIO"),
+            ),
+          ),
+        );
+        if (Option.isNone(made)) return heldOffline(folder, at);
+        if (made.value === "made") return state;
+        return made.value === "ENOSPC" ? heldFull(folder, at, need, 0) : failed(folder);
+      }),
+
+    volumeOf,
+
+    // The dual of `volumeOf`: the path `within` a recorded volume,
+    // where the volume is mounted now, or the offline hold of that path under
+    // the volume's last mount point while it isn't; the offline answer carries
+    // that path too, for a read that wants the file's name while the volume is
+    // away.  Reads the mount table again unless `fresh` is false, so a drive
+    // unplugged a moment ago isn't taken for one there; a caller that only
+    // reads may skip it.
+    at: (
+      volume: string,
+      within: string,
+      at: Micros,
+      fresh = true,
+    ): Effect.Effect<
+      | { readonly _tag: "mounted"; readonly path: string }
+      | { readonly _tag: "offline"; readonly path: string; readonly hold: Hold }
+    > =>
+      Effect.gen(function* () {
+        const mount = yield* mountOf(volume, fresh);
+        if (mount !== undefined)
+          return { _tag: "mounted", path: path.join(mount, within) } as const;
+        const last = (yield* volumes.all).get(volume)?.mount ?? "";
+        const where = joinRecorded(last, within);
+        return { _tag: "offline", path: where, hold: folderOffline(where, at) } as const;
+      }),
+
+    // Takes back what a tool made at a volume's last mount point while the
+    // volume is away: the folder `within` there, on the disk beneath, with
+    // all it holds.  A tool makes its own output folders, past the checked
+    // `mkdir`, so a drive gone as its step ran leaves them there.  Under the
+    // volume's maker lock and against a fresh mount table, so a volume
+    // mounted again meanwhile keeps its own folder.  Nothing on a volume
+    // that can't leave.
+    takeBack: (volume: string, within: string): Effect.Effect<void> =>
+      Effect.gen(function* () {
+        let lock = makers.get(volume);
+        if (lock === undefined) makers.set(volume, (lock = Semaphore.makeUnsafe(1)));
+        yield* lock.withPermits(1)(
+          Effect.gen(function* () {
+            if ((yield* mountOf(volume, true)) !== undefined) return;
+            const last = (yield* volumes.all).get(volume)?.mount;
+            if (last === undefined || !thisStyle(last, platform) || !canLeave(last)) return;
+            yield* Effect.ignore(raw.remove(path.join(last, within)));
+          }),
+        );
+      }),
+
+    // Whether a volume Host recorded is mounted now.
+    mounted: (key: string): Effect.Effect<boolean> =>
+      Effect.map(mountOf(key), (m) => m !== undefined),
+
+    // Where a volume Host recorded is mounted now, or undefined while it
+    // isn't; `fresh` reads the mount table again first, for a caller that
+    // must not take a volume unplugged a moment ago for one still there.
+    mountOf: (key: string, fresh = false): Effect.Effect<string | undefined> => mountOf(key, fresh),
+
+    // Whether a file is there: on a share that doesn't answer in time,
+    // offline.
+    present: (file: string): Effect.Effect<"present" | "absent" | "offline"> =>
+      Effect.gen(function* () {
+        const r = yield* quietly(files.access(file));
+        return Option.isNone(r) ? "offline" : r.value ? "present" : "absent";
+      }),
+
+    // Records that a name of `bytes` failed as too long on a volume; its
+    // limit only goes down.
+    lowerNameLimit: (key: string, bytes: number): Effect.Effect<void> =>
+      volumes.lower(key, Math.max(1, Math.floor(bytes))),
+
+    // Opens a file in its app, or reveals it in its folder (`openFile`, which
+    // holds the policy); the answer says which, or why neither.  A dry run
+    // starts nothing and answers by the same policy.
+    open: (file: string, dryRun: boolean): Effect.Effect<Opened> =>
+      Effect.promise(() => openFile(file, dryRun ? inertOpener : (options.opener ?? systemOpener))),
+
+    // Moves a file to the OS's trash (`trashFile`); fails when it refuses.
+    // On Windows, only a volume mounted at a drive letter, not a network
+    // one, has a Recycle Bin: anywhere else sending a file there deletes it
+    // for good, so it answers `no_trash`.
+    trash: (file: string): Effect.Effect<"trashed" | "no_trash", unknown> =>
+      Effect.gen(function* () {
+        let recycle = options.recycle ?? recycleBin;
+        if (platform === "win32") {
+          const m = mountAt(file, yield* mountTable(), platform);
+          if (!/^[a-z]:\\$/i.test(m.point) || networkTypes.has(m.type)) return "no_trash";
+          const bin = recycle;
+          const volume = /\{[0-9a-f-]+\}/i.exec(m.source)?.[0];
+          recycle = (f) => bin(f, volume);
+        }
+        return yield* options.home !== undefined
+          ? trashFile(file, platform, options.home, files, undefined, recycle)
+          : trashFile(
+              file,
+              platform,
+              os.homedir(),
+              files,
+              process.env["XDG_DATA_HOME"] || undefined,
+              recycle,
+            );
+      }),
+    // Marks a delivered file as downloaded from `link` (`markDownloaded`).
+    markDownloaded: (file: string, link: string): Effect.Effect<void> =>
+      markDownloaded(file, link, platform, files),
+    // Every call the core makes on a user's files and folders (files.ts).
+    files,
+
+    // The OS's folders by role, which the shipped folders sit in, read once
+    // so the planner and the places the schema serves never disagree.
+    homes: Effect.suspend(() =>
+      homesRead === undefined
+        ? Effect.tap(homes(platform), (h) =>
+            Effect.sync(() => {
+              homesRead = h;
+            }),
+          )
+        : Effect.succeed(homesRead),
+    ),
+
+    // The newest listed version of a tool, ready, or the hold or failure
+    // that answers the step (tools.ts).  `tryAt`: the task's Try now stamp,
+    // which lets one attempt through a `tool_retry` backoff; `outsideSteps`:
+    // a caller no step stands behind keeps the setup going to its end.
+    ensureTool: (
+      tool: ToolName,
+      at: Micros,
+      tryAt?: Micros,
+      opts?: { readonly outsideSteps?: true },
+    ): Effect.Effect<Readied> => {
+      const file = isOwnTool(tool) ? own()[tool] : undefined;
+      if (file !== undefined) return ownTool(tool as OwnToolName, file, at);
+      if (tools !== undefined) return tools.ensureTool(tool, at, tryAt, opts);
+      return Effect.succeed(
+        tool === "js-runtime"
+          ? { _tag: "ready", ref: jsRuntime() }
+          : { _tag: "failed", failure: { code: "no_tool_for_platform", params: { tool } } },
+      );
+    },
+    // The version of `tool` to run now, for a caller no step stands behind
+    // that only uses a tool once it is set up, as the encoders' warm-up:
+    // of Arroxy's, the newest listed version once it is ready, starting no
+    // setup, since Host's setup ahead owns it (tools.ts, `ready`); the
+    // user's own as a step's ask finds it, which for an own yt-dlp may
+    // start the setup of the listed one it borrows from.
+    readyTool: (tool: ToolName, at: Micros): Effect.Effect<ToolRef | undefined> => {
+      const file = isOwnTool(tool) ? own()[tool] : undefined;
+      if (file !== undefined)
+        return Effect.map(ownTool(tool as OwnToolName, file, at), (r) =>
+          r._tag === "ready" ? r.ref : undefined,
+        );
+      if (tool === "js-runtime") return Effect.succeed(jsRuntime());
+      return tools?.ready(tool) ?? Effect.succeed(undefined);
+    },
+    // Before a request on a route: its `route_down` hold while it is down
+    // (routes.ts).
+    routeGate: routes.gate,
+    // After a request on a route failed as one that may pass: its hold if
+    // the route is down.
+    routeDownAfter: routes.downAfter,
+    // Host liveness, a route's per host (routes.ts): a step's wait while
+    // its host is quiet, and how its request to the host ended.
+    hostGate: routes.hostGate,
+    hostEnded: routes.hostEnded,
+    // An own tool's row names its file, ready as its last look found it.
+    tools: (): ReadonlyArray<ToolRow> => {
+      const rows = tools?.tools() ?? [];
+      const mine = own();
+      const ownRow = (tool: string, file: string): ToolRow => {
+        const version = found?.ownVersion(tool as OwnToolName);
+        return {
+          tool,
+          state: ownSeen.get(tool) === false ? "missing" : "ready",
+          path: file,
+          ...(version === undefined ? {} : { version }),
+        };
+      };
+      return [
+        ...rows.map((r) => {
+          const file = mine[r.tool as OwnToolName];
+          return file === undefined ? r : ownRow(r.tool, file);
+        }),
+        ...Object.entries(mine)
+          .filter(([t, f]) => f !== undefined && !rows.some((r) => r.tool === t))
+          .map(([t, f]) => ownRow(t, f!)),
+      ];
+    },
+    // Whether the manifest in force refuses `link`: a site Arroxy doesn't
+    // download from (docs/adr/0014-remote-site-refusals.md).  Without a
+    // manifest, as in tests that run no tools, none.
+    refuses: (link: string): boolean => tools?.refuses(link) ?? false,
+    // The downloaders' order at each site the manifest in force gives
+    // (`orders.ts`); without a manifest, as in tests that run no tools, none.
+    orders: (): { readonly [site: string]: unknown } => tools?.orders() ?? {},
+    // Counts a downloader's answer to one turn for the day's usage report
+    // (reports.ts); nothing where reports are off or the core has no collector.
+    answered: (a: Answer): Effect.Effect<void> => reports?.onAnswer(a) ?? Effect.void,
+    // Whether usage reports are on as the core ships them, which the
+    // setting's record shows as its shipped value: on, unless this computer's
+    // place asks first.  A core with no collector sends none, so it ships on.
+    reportsOnByDefault: (): boolean =>
+      reports === undefined || consent.permit(undefined) !== undefined,
+    // The running version's release notes, which What's new opens, also
+    // once its line is dismissed.
+    releaseNotes: { version, page: releaseNotesPage(version) },
+    // The running version's notes and, while What's new stands, those of
+    // each release since the version told, in the best language the build
+    // has them in for `language`, else English.
+    notes: (language?: string) =>
+      Effect.map(toldNow, (t) => {
+        const data = options.notes ?? shippedNotes;
+        return {
+          language: languageOf(data, language),
+          releases: worded(data, notesSince(data.structure, version, t.version), language),
+        };
+      }),
+    // The core record's notices Host keeps: the manifest's and the tools',
+    // a stuck one's with why no command installs the user's own, then
+    // What's new.  While the user's own file of a tool is set, the downloads
+    // run it, so its own notice stands in for those about Arroxy's build,
+    // but for one whose file it borrows (`borrowed`): while no listed
+    // version that has it is ready, that build's notice stays, with its fix
+    // but not `needsPerson`, as the user's own still downloads, only without
+    // that file; with no build for this computer there is never one to borrow.
+    // Tasks tells Asks of each finished download.
+    itemDone: asks.itemDone,
+    notices: noticesFor,
+    // A client dismissed these notices: What's new goes for every client and
+    // every later start of this version, the offered update's goes for that
+    // version, and Asks answers its own.  Answers whether one went, or in a
+    // dry run whether it would.
+    dismiss: (ids: ReadonlyArray<string>, dryRun = false): Effect.Effect<boolean> =>
+      Effect.gen(function* () {
+        const t = yield* toldNow;
+        // While the import's question is open, only its answer ends it.
+        const tells =
+          t.version !== version &&
+          ids.includes(updatedId) &&
+          !(t.version === PREDECESSOR && asking(Option.getOrUndefined(t.upgrade)));
+        const offered = machine?.update?.current()?.version;
+        const updateTold =
+          offered !== undefined &&
+          ids.includes(updateAvailableId(offered)) &&
+          (yield* dismissedUpdate) !== offered;
+        const answered = yield* asks.dismiss(ids, dryRun);
+        if (!tells && !updateTold) return answered;
+        if (dryRun) return true;
+        if (tells) {
+          if (sql !== undefined)
+            yield* sql`UPDATE host_heartbeat SET told_version = ${version}`.pipe(Effect.orDie);
+          seen = { ...t, version };
+        }
+        if (updateTold) {
+          if (sql !== undefined)
+            yield* sql`UPDATE host_heartbeat SET update_dismissed = ${offered}`.pipe(Effect.orDie);
+          updateDismissed = offered;
+        }
+        if (machine?.onChange !== undefined) yield* machine.onChange;
+        return true;
+      }),
+    // Whether this core's database was built beside old Arroxy's folder,
+    // and that folder where the record kept it: what going back to old
+    // Arroxy is offered on.
+    upgradedFrom: Effect.map(toldNow, (t) => {
+      const u = Option.getOrUndefined(t.upgrade);
+      return u === undefined ? undefined : u.place === undefined ? {} : { old: u.place };
+    }),
+    // Whether the import's question is open, answered, or never asked.
+    importState: Effect.map(toldNow, (t): "not_asked" | "asking" | "answered" => {
+      const u = Option.getOrUndefined(t.upgrade);
+      return options.oldArroxy === undefined || u?.place === undefined
+        ? "not_asked"
+        : asking(u)
+          ? "asking"
+          : "answered";
+    }),
+    // What a device's first-start steps depend on that only Host knows
+    // (first-start.ts): the import's state and answer, and whether the
+    // usage reports question waits to be answered.
+    firstStartFacts: Effect.gen(function* () {
+      const t = yield* toldNow;
+      const u = Option.getOrUndefined(t.upgrade);
+      const state =
+        options.oldArroxy === undefined || u?.place === undefined
+          ? ("not_asked" as const)
+          : asking(u)
+            ? ("asking" as const)
+            : ("answered" as const);
+      return {
+        importState: state,
+        brought: u?.brought === true,
+        unticked: u?.unticked ?? [],
+        reportsAsk:
+          state !== "asking" &&
+          reports !== undefined &&
+          consent.notice(settings.usageReports) === "ask",
+      };
+    }),
+    // A device finished first start: What's new, which Done already
+    // showed, goes unless it still offers something beyond Dismiss.
+    firstStartDone: Effect.gen(function* () {
+      const t = yield* toldNow;
+      const u = Option.getOrUndefined(t.upgrade);
+      if (t.version === version || asking(u) || u?.browser !== undefined) return;
+      if (sql !== undefined)
+        yield* sql`UPDATE host_heartbeat SET told_version = ${version}`.pipe(Effect.orDie);
+      seen = { ...t, version };
+      if (machine?.onChange !== undefined) yield* machine.onChange;
+    }),
+    // The import's question while it is open: what old Arroxy's file would
+    // bring now; undefined once answered, or with no old Arroxy.
+    importQuestion: Effect.gen(function* () {
+      const u = Option.getOrUndefined((yield* toldNow).upgrade);
+      return asking(u) && options.oldArroxy !== undefined
+        ? yield* options.oldArroxy.preview(u.place)
+        : undefined;
+    }),
+    // Answers the import's question, once: the file is read first, then
+    // what is ticked is written beside the record of the answer in one
+    // transaction, which finds the record still open or writes nothing, so
+    // two clients answering at once write it once.  `not_asked` with no
+    // open question, `answered` when one was answered first.
+    answerImport: (ticked: {
+      readonly groups: ReadonlyArray<string>;
+      readonly profiles: ReadonlyArray<string>;
+    }): Effect.Effect<"not_asked" | "answered" | "done"> =>
+      Effect.gen(function* () {
+        const t = yield* toldNow;
+        const u = Option.getOrUndefined(t.upgrade);
+        if (sql === undefined || options.oldArroxy === undefined || u?.place === undefined)
+          return "not_asked" as const;
+        if (!asking(u)) return "answered" as const;
+        const write = yield* options.oldArroxy.answer(u.place, ticked, yield* now);
+        const record = yield* sql
+          .withTransaction(
+            Effect.gen(function* () {
+              const [row] = yield* sql<{
+                upgrade: string | null;
+              }>`SELECT upgrade FROM host_heartbeat`;
+              const stored =
+                row?.upgrade == null
+                  ? undefined
+                  : Option.getOrUndefined(decodeUpgrade(row.upgrade));
+              if (!asking(stored)) return undefined;
+              const done = yield* write;
+              const answered: UpgradeRecord = {
+                place: stored.place,
+                report: done.report,
+                ...(done.browser === undefined ? {} : { browser: done.browser }),
+                folders: done.folders,
+                brought:
+                  done.report.failed === undefined &&
+                  (ticked.groups.length > 0 || ticked.profiles.length > 0),
+                unticked: done.unticked ?? [],
+              };
+              yield* sql`UPDATE host_heartbeat SET upgrade = ${encodeUpgrade(answered)}`;
+              return answered;
+            }),
+          )
+          .pipe(Effect.orDie);
+        if (record === undefined) return "answered" as const;
+        seen = { ...(yield* toldNow), upgrade: Option.some(record) };
+        if (machine?.onChange !== undefined) yield* machine.onChange;
+        return "done" as const;
+      }),
+    // What a person sends to get help, beside what the front adds:
+    // this machine, Host's recent tool setups, oldest first, and what the
+    // upgrade from old Arroxy brought, as codes and counts, after What's
+    // new is dismissed too.
+    diagnostics: Effect.map(Effect.all([systemOf(consent.region), toldNow]), ([system, t]) => {
+      const report = Option.getOrUndefined(t.upgrade)?.report;
+      return {
+        platform: {
+          os: system.platform,
+          release: system.release,
+          arch: system.arch,
+          runtime:
+            process.versions["electron"] === undefined
+              ? `Node ${process.versions.node}`
+              : `Electron ${process.versions["electron"]}, Node ${process.versions.node}`,
+        },
+        setups: [...setups] as ReadonlyArray<SetupLine>,
+        ...(report === undefined
+          ? {}
+          : {
+              imported: {
+                settings: report.came.settings,
+                profiles: report.came.profiles,
+                signInSource: report.came.signInSource,
+                folder: report.came.folder !== undefined,
+                left: report.left.map((l) => l.code),
+                ...(report.failed === undefined ? {} : { failed: report.failed }),
+              },
+            }),
+      };
+    }),
+    // Sends feedback; absent where the core has no address for it.
+    feedback,
+    // `redact` for this machine's home folder, its user and its name; a
+    // test that sets its own home folder names neither, unless it names them.
+    redact: <T>(v: T): T =>
+      redact(
+        v,
+        options.home ?? os.homedir(),
+        process.platform,
+        options.names ??
+          (options.home === undefined ? { user: accountName(), host: os.hostname() } : {}),
+      ),
+    retryTool: (tool: ToolName): Effect.Effect<void> => tools?.retryTool(tool) ?? Effect.void,
+    // The tools the core's downloads may run, which Host sets up before a
+    // step asks, while it may download unasked.
+    setUpAhead: (names: ReadonlyArray<ToolName>): Effect.Effect<void> =>
+      tools?.setUpAhead(names) ?? Effect.void,
+    // How far one of Host's holds has come, where it shows any: a tool
+    // being set up.
+    holdProgress: (hold: Hold): Progress | undefined =>
+      hold.code === "tool_setup" && typeof hold.params["tool"] === "string"
+        ? tools?.progress(hold.params["tool"])
+        : undefined,
+    // Call when the route setting changes.
+    routeChanged: Effect.andThen(
+      tools?.routeChanged ?? Effect.void,
+      machine?.update?.routeChanged ?? Effect.void,
+    ),
+    // Whether Host may download what no step waits for: until
+    // called, it may not.  The daemon calls it once Tasks exists, and at each
+    // change of the queue's want, forbidding it while the queue is paused.
+    allowUnasked: (allowed: boolean): Effect.Effect<void> =>
+      tools?.allowUnasked(allowed) ?? Effect.void,
+    spawner,
+    // Run for as long as the core runs, in a fiber of its own: while
+    // anything waits on a volume, looks at the mount table every 2 s, and on a
+    // change, or a volume that answers again, emits `mountsKey`; and looks
+    // for the user's own tools every 5 s.
+    watch: Effect.andThen(
+      Effect.all([watching, finding], { concurrency: 2, discard: true }),
+      Effect.never,
+    ),
+    // The tools found on this computer (found-tools.ts), the one each
+    // `tools.<tool>` setting names left out.
+    found: (): ReadonlyArray<FoundTool> => found?.found() ?? [],
+    // Those of the tools the user has set no file of their own for, which a
+    // task that failed for want of one offers.
+    foundUnset: (): ReadonlyArray<FoundTool> =>
+      (found?.found() ?? []).filter((f) => own()[f.tool] === undefined),
+    // The command that installs each tool Arroxy can't set up.
+    installs: (): ReadonlyArray<InstallCommand> => found?.installs() ?? [],
+
+    // How many changes Host has seen, which `untilMountsChange` waits past.
+    // Read it before looking at a volume, so a change that lands between
+    // the look and the wait still ends the wait.
+    mountsSeen: (): number => changes,
+
+    // Waits until Host has seen more than `since` changes, looking at the mount
+    // table every 2 s meanwhile (with `watch` running); at once when it has.
+    untilMountsChange: (since: number): Effect.Effect<void> =>
+      Effect.suspend(() =>
+        changes > since
+          ? Effect.void
+          : Effect.acquireUseRelease(
+              Effect.sync(() => void waiters++),
+              () =>
+                Effect.callback<void>((resume) => {
+                  let over = false;
+                  const wake = (): void => {
+                    if (over) return;
+                    if (changes > since) return resume(Effect.void);
+                    void next.promise.then(wake);
+                  };
+                  wake();
+                  return Effect.sync(() => void (over = true));
+                }),
+              () => Effect.sync(() => void waiters--),
+            ),
+      ),
+    // At start, before any task resumes: reads which What's new was told,
+    // kills what a crashed daemon left
+    // running, deletes tool versions nothing will run, and fetches the tools
+    // list, and Arroxy's update feed, now and daily while the scope is open,
+    // as usage reports go out.  Answers what it killed, with the step each
+    // had run for, and what it forgot unkilled and why (`Reap`).
+    start: Effect.gen(function* () {
+      // Which What's new this database has told, read before any client
+      // asks: a database's first start takes the running version.
+      yield* toldNow;
+      // Where this computer is, before any report or the notice about them;
+      // a core that reports nowhere never needs it, and reading it costs
+      // each start a registry query on Windows.
+      if (reports !== undefined) yield* consent.load;
+      // Each own tool as it is now, which may have changed while Arroxy
+      // was off; after the tools' own start, since an own yt-dlp may set
+      // up the listed one.
+      const lookOwnTools = Effect.gen(function* () {
+        const at = yield* now;
+        for (const [tool, file] of Object.entries(own()))
+          if (file !== undefined) yield* ownTool(tool as OwnToolName, file, at);
+      });
+      if (machine === undefined || route === undefined) {
+        yield* lookOwnTools;
+        return { killed: [], forgotten: [] } satisfies Reap;
+      }
+      const reaped = yield* reapLeftovers(machine.sql, machine.tools?.folder);
+      if (tools !== undefined) yield* tools.start;
+      // After the tools' start, which puts the stored list in force: it may
+      // add the place this computer is in, and no report may go out before
+      // the verdict reads it.
+      if (reports !== undefined) yield* Effect.forkScoped(reports.start);
+      yield* lookOwnTools;
+      // A build that ships no tools still updates: the feed goes out on
+      // agents of Host's own, which the tools share when there are some.
+      const agents =
+        tools?.agents ?? (yield* Effect.acquireRelease(Effect.sync(makeAgents), (a) => a.close));
+      if (machine.update !== undefined)
+        yield* Effect.forkScoped(
+          machine.update.watch({
+            route,
+            agents,
+            onChange: machine.onChange ?? Effect.void,
+            // Its download shares the tools' share of the speed limit.
+            limit,
+          }),
+        );
+      return reaped;
+    }) as Effect.Effect<Reap, unknown, Scope.Scope>,
+  };
+};
+export type Host = ReturnType<typeof makeHost>;
+
+// Paces bytes to `rate()` bytes per second, read as each chunk comes, or
+// lets them through while it answers none: called with each chunk's size
+// before it is written, it waits until the chunks before it would have
+// been sent at that rate.
+export const pacer = (rate: () => number | undefined) => {
+  let paced: Micros = 0;
+  return (bytes: number): Effect.Effect<void> =>
+    Effect.gen(function* () {
+      const r = rate();
+      if (r === undefined) return;
+      const t = yield* now;
+      const start = Math.max(t, paced);
+      paced = start + Math.ceil((bytes * 1_000_000) / r);
+      if (start > t) yield* Effect.sleep(Duration.millis((start - t) / 1000));
+    });
+};
+
+const noSpawner = Layer.succeed(Spawner, {
+  spawn: (c) =>
+    Effect.fail({
+      _tag: "spawn_error" as const,
+      tool: c.tool.tool,
+      reason: "no tools in this host",
+    }),
+});
+
+const failed = (folder: string, state: "never_seen" | "invalid" = "invalid"): FolderState => ({
+  _tag: "failed",
+  code: "pick_folder",
+  path: folder,
+  state,
+});
+
+// Host's own calls: none when the volume doesn't answer; any other
+// failure is a defect.
+const quietly = <A>(call: Effect.Effect<A, unknown>): Effect.Effect<Option.Option<A>> =>
+  orOffline(Effect.map(call, Option.some), Option.none<A>());
+
+// ---- The mount table, read from the OS's own tools or files
+
+// What an OS tool printed; it fails when the tool failed or took over 5 s.
+// Windows' own tools print in the console's OEM code page, such as 437,
+// which Node can't decode: output with any byte past ASCII is read again
+// through PowerShell, which decodes it and writes UTF-8, once per distinct
+// output, since a mount table rarely changes.
+export const toolOutput = (
+  file: string,
+  args: ReadonlyArray<string>,
+): Effect.Effect<string, unknown> =>
+  Effect.flatMap(run(file, args, {}), (out) => {
+    if (process.platform !== "win32" || out.every((b) => b < 0x80))
+      return Effect.succeed(out.toString("utf8"));
+    const key = out.toString("latin1");
+    const known = decoded.get(key);
+    if (known !== undefined) return Effect.succeed(known);
+    return Effect.map(
+      run(
+        system32("WindowsPowerShell\\v1.0\\powershell.exe"),
+        [
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          '$a = @(); if ($env:ARROXY_ARGS) { $a = $env:ARROXY_ARGS -split "`n" }; ' +
+            "$o = & $env:ARROXY_TOOL @a | Out-String; " +
+            "[Console]::OutputEncoding = [Text.Encoding]::UTF8; [Console]::Out.Write($o)",
+        ],
+        { ARROXY_TOOL: file, ARROXY_ARGS: args.join("\n") },
+      ),
+      (utf8) => {
+        const text = utf8.toString("utf8");
+        if (decoded.size >= 16) decoded.clear();
+        decoded.set(key, text);
+        return text;
+      },
+    );
+  });
+const decoded = new Map<string, string>();
+const run = (
+  file: string,
+  args: ReadonlyArray<string>,
+  env: { readonly [k: string]: string },
+): Effect.Effect<Buffer, unknown> =>
+  Effect.callback<Buffer, unknown>((resume) => {
+    execFile(
+      file,
+      args,
+      {
+        encoding: "buffer",
+        timeout: 5_000,
+        windowsHide: true,
+        ...(Object.keys(env).length === 0 ? {} : { env: { ...process.env, ...env } }),
+      },
+      (error, out) => resume(error === null ? Effect.succeed(out) : Effect.fail(error)),
+    );
+  });
+
+const system32 = (exe: string) =>
+  path.win32.join(process.env["SystemRoot"] ?? "C:\\Windows", "System32", exe);
+
+// This machine's mount table, as the OS tells it; fails when the OS
+// doesn't answer.
+export const readMounts = (
+  platform: NodeJS.Platform,
+): Effect.Effect<ReadonlyArray<Mount>, unknown> => {
+  // Windows: its volumes' letters and folders, then its mapped drives,
+  // none when `net use` can't tell: a mapped drive still resolves to its
+  // UNC share.
+  if (platform === "win32")
+    return Effect.map(
+      Effect.all([
+        toolOutput(system32("mountvol.exe"), []),
+        Effect.orElseSucceed(toolOutput(system32("net.exe"), ["use"]), () => ""),
+      ]),
+      ([vols, mapped]) => [...parseMountvol(vols), ...parseNetUse(mapped)],
+    );
+  if (platform === "linux")
+    return Effect.flatMap(plainFiles.read("/proc/self/mountinfo"), (b) =>
+      b === undefined
+        ? Effect.fail(new Error("no /proc/self/mountinfo"))
+        : Effect.succeed(parseMountInfo(b.toString("utf8"))),
+    );
+  // macOS and the BSDs: `mount` with no arguments lists what is mounted,
+  // without waiting on a network mount.
+  return Effect.map(toolOutput("/sbin/mount", []), parseMountOutput);
+};
+
+// A cheap look at what is mounted, so Host reads the whole mount table only
+// when it may have changed, not on every look: `stamp` moves whenever it
+// may have, and is undefined while the look can't tell; `onChange` hears
+// of each change the OS tells of.  What a look can't see, such as Windows'
+// folder mounts and mapped drives or a macOS mount outside /Volumes, the
+// minute's full read still finds.
+export interface MountLook {
+  readonly stamp: Effect.Effect<string | undefined>;
+  readonly onChange?: (heard: () => void) => void;
+}
+
+// This machine's look, given the mount table last read: macOS counts the
+// OS's events on /Volumes; Windows asks which drive letters' roots answer,
+// past the mapped drives the table lists, which would try to reconnect a
+// lost share.  Linux and the BSDs have none: Linux's table is a file read,
+// and the BSDs have no folder every drive mounts in.
+export const mountLookOf = (
+  platform: NodeJS.Platform,
+  last: () => ReadonlyArray<Mount>,
+): MountLook | undefined => {
+  if (platform === "darwin") return folderLook("/Volumes");
+  if (platform !== "win32") return undefined;
+  return lettersLook(() => {
+    const mapped = new Set<string>();
+    for (const m of last())
+      if (networkTypes.has(m.type) && /^[a-z]:\\$/i.test(m.point))
+        mapped.add(m.point[0]!.toUpperCase());
+    return mapped;
+  });
+};
+
+// How long after an event in /Volumes the look can't tell: macOS makes a
+// drive's folder before it mounts the drive there, and a share's before it
+// signs in to it.
+const SETTLE_MS = 10_000;
+
+// Counts the OS's events on `folder`, where each drive gets a folder as it
+// mounts and loses it as it goes, and can't tell for `SETTLE_MS` after
+// each, so every look then reads.  Watches from its first look on; a watch
+// that can't start or fails can't tell from then on.
+export const folderLook = (folder: string, watch: WatchDir = watchDir): MountLook => {
+  let events = 0;
+  let broken = false;
+  let watching = false;
+  let settling: (() => void) | undefined;
+  const heard: Array<() => void> = [];
+  const moved = () => {
+    events++;
+    settling?.();
+    settling = pathOps.timer(SETTLE_MS, () => void (settling = undefined));
+    for (const f of heard) f();
+  };
+  const start = () => {
+    if (watching || broken) return;
+    try {
+      const w = watch(folder, moved, () => {
+        broken = true;
+        w.close();
+      });
+      watching = true;
+    } catch {
+      broken = true;
+    }
+  };
+  return {
+    stamp: Effect.sync(() => {
+      start();
+      return broken || settling !== undefined ? undefined : String(events);
+    }),
+    onChange: (f) => void heard.push(f),
+  };
+};
+
+// The drive letters whose roots answer, A: to Z:, past those `skip` names:
+// a mapped drive that lost its share would try to reconnect.  A letter
+// whose look gives no answer for a while counts as there, and isn't looked
+// at again until that look answers, so a stuck drive never takes another
+// of libuv's threads.
+export const lettersLook = (
+  skip: () => ReadonlySet<string>,
+  there: (root: string) => Promise<boolean> = (root) =>
+    Effect.runPromise(
+      Effect.orElseSucceed(
+        Effect.map(plainFiles.stat(root), (s) => s !== undefined),
+        () => false,
+      ),
+    ),
+): MountLook => {
+  const stuck = new Set<string>();
+  const one = (letter: string) =>
+    new Promise<boolean>((resolve) => {
+      if (stuck.has(letter)) return resolve(true);
+      const cancel = pathOps.timer(NO_ANSWER_MS, () => {
+        stuck.add(letter);
+        resolve(true);
+      });
+      const done = (there: boolean) => {
+        stuck.delete(letter);
+        cancel();
+        resolve(there);
+      };
+      pathOps.call(() => there(`${letter}:\\`)).then(done, () => done(false));
+    });
+  return {
+    stamp: Effect.promise(async () => {
+      const skipped = skip();
+      const letters = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].filter((l) => !skipped.has(l));
+      const answers = await Promise.all(letters.map(one));
+      return letters.filter((_, i) => answers[i]).join("");
+    }),
+  };
+};
+
+// macOS's and the BSDs' `mount` output: `<source> on <point> (<type>, <options>)`.
+// The point isn't escaped, so it may hold spaces and parentheses.
+export const parseMountOutput = (text: string): ReadonlyArray<Mount> =>
+  text.split("\n").flatMap((line) => {
+    const m = /^(.+?) on (.+) \(([^()]*)\)$/.exec(line.trimEnd());
+    if (m === null) return [];
+    return [{ source: m[1]!, point: m[2]!, type: m[3]!.split(",")[0]!.trim() }];
+  });
+
+// Linux's `/proc/self/mountinfo`: `<id> <parent> <dev> <root> <point>
+// <options> [optional fields] - <type> <source> <super options>`, with
+// spaces, tabs, newlines and backslashes octal-escaped.  `root` is the
+// folder of the filesystem mounted there: a bind mount or a btrfs
+// subvolume shares its filesystem's ID with the rest of it.
+export const parseMountInfo = (text: string): ReadonlyArray<Mount> =>
+  text.split("\n").flatMap((line) => {
+    const f = line.trim().split(" ");
+    const dash = f.indexOf("-");
+    if (dash < 6 || f[dash + 2] === undefined) return [];
+    const unescape = (s: string) =>
+      s.replace(/\\([0-7]{3})/g, (_, o: string) => String.fromCharCode(Number.parseInt(o, 8)));
+    return [
+      {
+        point: unescape(f[4]!),
+        type: f[dash + 1]!,
+        source: unescape(f[dash + 2]!),
+        root: unescape(f[3]!),
+        instance: f[0]!,
+      },
+    ];
+  });
+
+// Windows' `mountvol` with no arguments: each volume's name
+// (`\\?\Volume{…}\`) on a line of its own, then each folder it is mounted
+// at, a drive letter's root or a folder on another volume, indented below
+// it.  Read by its shape alone, as its words are in the OS's language.
+export const parseMountvol = (text: string): ReadonlyArray<Mount> => {
+  let volume: string | undefined;
+  return text.split(/\r?\n/).flatMap((line) => {
+    const l = line.trim();
+    if (/^\\\\\?\\Volume\{[^}]+\}\\$/i.test(l)) {
+      volume = l;
+      return [];
+    }
+    if (volume === undefined || !/^[a-z]:\\/i.test(l)) return [];
+    const point = /^[a-z]:\\$/i.test(l) ? l.toUpperCase() : l.replace(/\\+$/, "");
+    return [{ point, type: "local", source: volume }];
+  });
+};
+
+// Windows' `net use`: a row per mapped drive, `<status> <letter>: <remote>
+// <network>`, the remote ending two or more spaces before the network or
+// at the line's end, as a long one wraps the network over, whatever the status
+// (an unavailable drive stays mapped).  Read by its shape alone, as its
+// words are in the OS's language.  A connection with no letter maps none.
+export const parseNetUse = (text: string): ReadonlyArray<Mount> =>
+  text.split(/\r?\n/).flatMap((line) => {
+    const m = /(?:^|\s)([a-z]:)\s+(\\\\[^\\\s]+\\.+?)(?:\s{2,}|$)/i.exec(line.trimEnd());
+    return m === null ? [] : [{ point: `${m[1]!.toUpperCase()}\\`, type: "smb", source: m[2]! }];
+  });
+
+const networkTypes = new Set([
+  "smb", // a Windows mapped drive (`parseNetUse`)
+  "smbfs",
+  "cifs",
+  "smb3",
+  "afpfs",
+  "nfs",
+  "nfs4",
+  "webdav",
+  "davfs",
+  "fuse.sshfs",
+  "sshfs",
+]);
+// Share names on SMB and AFP servers ignore case.
+const caseless = new Set(["smb", "smbfs", "cifs", "smb3", "afpfs"]);
+
+const decode = (s: string) => {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+};
+
+// A network mount's server and share from its source: `//user@server/share`
+// (SMB, AFP), `scheme://server/path` (WebDAV), `server:/path` (NFS, SSHFS).
+export const shareOf = (
+  source: string,
+  type: string,
+): { readonly server: string; readonly path: string } | undefined => {
+  const s = source.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "//");
+  let host: string;
+  let rest: string;
+  if (s.startsWith("//")) {
+    const slash = s.indexOf("/", 2);
+    host = slash < 0 ? s.slice(2) : s.slice(2, slash);
+    rest = slash < 0 ? "" : s.slice(slash);
+  } else {
+    const m = /^([^:/]+):(.*)$/.exec(s);
+    if (m === null) return undefined;
+    host = m[1]!;
+    rest = m[2]!;
+  }
+  const server = decode(host.replace(/^.*@/, "")).toLowerCase().replace(/\.$/, "");
+  if (server === "") return undefined;
+  const share = `/${decode(rest).replace(/^\/+|\/+$/g, "")}`;
+  return { server, path: caseless.has(type) ? share.toLowerCase() : share };
+};
+
+// A network mount's share as Host matches it, `<server><path>`.  Windows
+// writes a share's path with backslashes.
+const shareKeyOf = (m: Mount): string | undefined => {
+  if (!networkTypes.has(m.type)) return undefined;
+  const s = shareOf(m.source.startsWith("\\\\") ? m.source.replace(/\\/g, "/") : m.source, m.type);
+  return s === undefined ? undefined : `${s.server}${s.path}`;
+};
+
+// A local mount's filesystem ID as the OS keeps it, or undefined
+// where Host can't read one: macOS's VolumeUUID, Linux's UUID with the
+// folder of it mounted there unless that is its root, Windows' volume
+// serial, read through Host's guarded `files`.
+const readFsId = (
+  m: Mount,
+  platform: NodeJS.Platform,
+  files: Files,
+): Effect.Effect<string | undefined> => {
+  if (platform === "darwin")
+    return Effect.map(
+      Effect.orElseSucceed(toolOutput("/usr/sbin/diskutil", ["info", "-plist", m.point]), () => ""),
+      (out) => /<key>VolumeUUID<\/key>\s*<string>([^<]+)<\/string>/.exec(out)?.[1],
+    );
+  if (platform === "linux") return linuxFsId(m);
+  if (platform === "win32")
+    return Effect.map(
+      quietly(
+        files.stat(m.point).pipe(
+          Effect.catchIf(
+            (e) => !isOffline(e),
+            () => Effect.succeed(undefined),
+          ),
+        ),
+      ),
+      (s) =>
+        Option.isSome(s) && (s.value?.dev ?? 0) !== 0 ? s.value!.dev.toString(16) : undefined,
+    );
+  return Effect.succeed(undefined);
+};
+
+// A Linux mount's UUID, from udev's links to each filesystem's device, which
+// a container or a drive just plugged in may not have yet.
+const linuxFsId = (m: Mount): Effect.Effect<string | undefined> =>
+  Effect.gen(function* () {
+    const dir = "/dev/disk/by-uuid";
+    const device = yield* plainFiles.realpath(m.source);
+    for (const uuid of yield* plainFiles.readdir(dir)) {
+      const link = path.join(dir, uuid);
+      if ((yield* Effect.orElseSucceed(plainFiles.realpath(link), () => link)) === device)
+        return m.root === undefined || m.root === "/" ? uuid : `${uuid}:${m.root}`;
+    }
+    return undefined;
+  }).pipe(Effect.orElseSucceed(() => undefined)); // no device, or no links
+
+// Whether `folder` is on a network share: under a mount of a network type,
+// which on Windows a UNC path is, as a mapped drive's resolves to.  The
+// links of its nearest folder that exists are resolved first, unless they
+// can't be or give no answer for a while, when its own path counts: a
+// share that stopped answering never hangs this look.  Makes nothing.
+export const onShare = (
+  folder: string,
+  mounts: Effect.Effect<ReadonlyArray<Mount>, unknown> = readMounts(process.platform),
+) =>
+  Effect.gen(function* () {
+    const abs = path.resolve(folder);
+    const real = yield* Effect.promise(
+      () =>
+        new Promise<string>((resolve) => {
+          const cancel = pathOps.timer(NO_ANSWER_MS, () => resolve(abs));
+          const done = (p: string) => {
+            cancel();
+            resolve(p);
+          };
+          pathOps.call(async () => (await resolvePath(abs)).real).then(done, () => done(abs));
+        }),
+    );
+    const table = yield* Effect.orElseSucceed(mounts, () => []);
+    return networkTypes.has(mountAt(real, table, process.platform).type);
+  });
+
+// The deepest point a volume was seen mounted at that holds `real`, a
+// path with its links resolved, closer to it than `here`, the mount it is
+// on now: nothing is mounted there now.  Undefined when there is none.
+export const vacated = (
+  real: string,
+  here: Mount,
+  points: Iterable<string>,
+  platform: string,
+): string | undefined => {
+  let point: string | undefined;
+  for (const p of points)
+    if (
+      p.length > here.point.length &&
+      isUnder(real, p, platform) &&
+      (point === undefined || p.length > point.length)
+    )
+      point = p;
+  return point;
+};
+// The point `follow` looks a drive up by, which it may have left for another:
+// `vacated`'s, or on Windows the drive letter itself while the table
+// doesn't list it, as a drive's letter that is gone.
+export const followedFrom = (
+  real: string,
+  here: Mount,
+  listed: boolean,
+  points: Iterable<string>,
+  platform: string,
+): string | undefined => {
+  const all = [...points];
+  return (
+    vacated(real, here, all, platform) ??
+    (platform === "win32" && !listed
+      ? all.find((p) => p.toLowerCase() === here.point.toLowerCase())
+      : undefined)
+  );
+};
+
+const isUnder = (p: string, dir: string, platform: string): boolean => {
+  if (platform === "win32") {
+    const a = p.toLowerCase().replace(/\//g, "\\");
+    const d = dir.toLowerCase().replace(/[\\/]+$/, "");
+    return a === d || a.startsWith(`${d}\\`);
+  }
+  return dir === "/" || p === dir || p.startsWith(`${dir}/`);
+};
+
+// The mount an absolute path, its links resolved, is on: the table's entry
+// whose point holds it most closely, the later of two at one point, which
+// is mounted over the earlier.  An automounter's entry only mounts the
+// share it names when a path is opened, so it is never the mount: until
+// the share is mounted over it, the path is on the mount below.  A path
+// no entry holds is on the root, or on Windows on its UNC share or drive
+// letter, as an entry with no source.
+export const mountAt = (p: string, mounts: ReadonlyArray<Mount>, platform: string): Mount => {
+  let best: Mount | undefined;
+  for (const m of mounts)
+    if (
+      m.type !== "autofs" &&
+      isUnder(p, m.point, platform) &&
+      (best === undefined || m.point.length >= best.point.length)
+    )
+      best = m;
+  if (best !== undefined) return best;
+  if (platform !== "win32") return { point: "/", type: "", source: "" };
+  const w = p.replace(/^\\\\\?\\UNC\\/i, "\\\\").replace(/^\\\\\?\\/, "");
+  const unc = /^[\\/]{2}([^\\/]+)[\\/]+([^\\/]+)/.exec(w);
+  if (unc !== null) {
+    const point = `\\\\${unc[1]!}\\${unc[2]!}`;
+    return { point, type: "smb", source: point };
+  }
+  const drive = /^([a-z]):/i.exec(w);
+  return { point: drive === null ? w : `${drive[1]!.toUpperCase()}:\\`, type: "", source: "" };
+};
+
+// The table's entries a path can be on (`mountAt`): no automounter's, and
+// of two at one point only the later.
+const visibleMounts = (mounts: ReadonlyArray<Mount>): ReadonlyArray<Mount> =>
+  mounts.filter(
+    (m, i) =>
+      m.type !== "autofs" &&
+      !mounts.slice(i + 1).some((n) => n.type !== "autofs" && n.point === m.point),
+  );
+
+const sameMounts = (a: ReadonlyArray<Mount>, b: ReadonlyArray<Mount>) =>
+  a.length === b.length &&
+  a.every(
+    (m, i) =>
+      m.point === b[i]!.point &&
+      m.type === b[i]!.type &&
+      m.source === b[i]!.source &&
+      m.root === b[i]!.root &&
+      m.instance === b[i]!.instance,
+  );
+
+// What Host tells of a mounted filesystem: where it is mounted, and
+// a network mount's share or a local one's filesystem ID, where it has one.
+export interface Seen {
+  readonly point: string;
+  readonly share?: string;
+  readonly id?: string;
+}
+// A volume as Host keeps it: what it matches a mounted filesystem by.
+export interface VolumeRow extends Volume, Omit<Seen, "point"> {
+  readonly seenAt: Micros;
+}
+
+// Which volume each mounted filesystem of one read of the table is:
+// a share's by its share; else the one with its filesystem ID last mounted
+// at its point, then the one with its ID seen most lately; else, by its
+// point, the one last mounted there with no share, which, having no ID
+// yet, takes this one's.  A volume is taken by at most one local mount of
+// the read, so of two disks with one ID (a clone) the one at the volume's
+// last point keeps it, and another disk at an old point never takes the
+// key of the disk that is gone.  Answers each matched point's key, and the
+// ID a volume takes.
+export const matchMounts = (
+  seen: ReadonlyArray<Seen>,
+  rows: Iterable<VolumeRow>,
+): Map<string, { readonly key: string; readonly id?: string }> => {
+  const all = [...rows].sort((a, b) => b.seenAt - a.seenAt);
+  const out = new Map<string, { readonly key: string; readonly id?: string }>();
+  const taken = new Set<string>();
+  const take = (s: Seen, r: VolumeRow | undefined) => {
+    if (r === undefined || out.has(s.point)) return;
+    if (r.share === undefined) taken.add(r.key);
+    out.set(
+      s.point,
+      s.id !== undefined && r.id === undefined ? { key: r.key, id: s.id } : { key: r.key },
+    );
+  };
+  const free = (r: VolumeRow) => !taken.has(r.key) && r.share === undefined;
+  for (const s of seen)
+    if (s.share !== undefined)
+      take(
+        s,
+        all.find((r) => r.share === s.share),
+      );
+  for (const s of seen)
+    if (s.id !== undefined)
+      take(
+        s,
+        all.find((r) => free(r) && r.id === s.id && r.mount === s.point),
+      );
+  for (const s of seen)
+    if (s.id !== undefined)
+      take(
+        s,
+        all.find((r) => free(r) && r.id === s.id),
+      );
+  for (const s of seen)
+    if (s.share === undefined)
+      take(
+        s,
+        all.find(
+          (r) => free(r) && r.mount === s.point && (s.id === undefined || r.id === undefined),
+        ),
+      );
+  return out;
+};
+
+// The volumes Host has seen mounted, by key, and every point one was seen
+// mounted at, kept in the core's database when it has one.
+const volumeStore = (sql?: SqlClient.SqlClient) => {
+  // `points`: every point a volume was seen mounted at, and the volume
+  // last seen there, which a folder under it follows: a folder
+  // chosen while another disk sat there follows the later one.
+  type Store = { readonly rows: Map<string, VolumeRow>; readonly points: Map<string, string> };
+  let store: Store | undefined;
+  const load: Effect.Effect<Store> = Effect.suspend(() => {
+    if (store !== undefined || sql === undefined)
+      return Effect.succeed((store ??= { rows: new Map(), points: new Map() }));
+    return Effect.gen(function* () {
+      const rows = yield* sql<{
+        key: string;
+        fs_id: string | null;
+        share: string | null;
+        mount: string;
+        name_limit: number | null;
+        seen_at: number;
+      }>`SELECT key, fs_id, share, mount, name_limit, seen_at FROM host_volumes`;
+      const points = yield* sql<{
+        point: string;
+        volume: string;
+      }>`SELECT point, volume FROM host_mount_points`;
+      return (store ??= {
+        rows: new Map(
+          rows.map((r) => [
+            r.key,
+            {
+              key: r.key,
+              mount: r.mount,
+              seenAt: r.seen_at,
+              ...(r.fs_id === null ? {} : { id: r.fs_id }),
+              ...(r.share === null ? {} : { share: r.share }),
+              ...(r.name_limit === null ? {} : { nameLimit: r.name_limit }),
+            },
+          ]),
+        ),
+        points: new Map(points.map((p) => [p.point, p.volume])),
+      });
+    }).pipe(Effect.orDie);
+  });
+  // Changes wait for `flush`, which writes each volume as it is then, so
+  // nothing that holds Host's matching lock ever waits on the database.  A
+  // record's read that comes across a volume writes it once the read has
+  // answered (`afterRead`), in a write transaction of its own.
+  const unsaved = {
+    keys: new Set<string>(),
+    points: new Map<string, { readonly key: string; readonly at: Micros }>(),
+  };
+  const put = (s: Store, v: VolumeRow) => {
+    s.rows.set(v.key, v);
+    unsaved.keys.add(v.key);
+    if (s.points.get(v.mount) !== v.key) unsaved.points.set(v.mount, { key: v.key, at: v.seenAt });
+    s.points.set(v.mount, v.key);
+  };
+  // Writes the volumes not yet saved, in the caller's transaction or, with
+  // none, one of its own, so what names a volume commits with its row.  It
+  // copies them inside that transaction, once it holds the writer, never
+  // before: a flush that waited for the writer would otherwise write a row
+  // older than one a write committed meanwhile.  A volume leaves `unsaved`
+  // only when the transaction commits and no newer put replaced what was
+  // written; after a rollback, a rolled-back savepoint or a failed commit it
+  // stays, and the next flush writes it, so its key is never minted again
+  // for another volume.
+  const flushTo = (sql: SqlClient.SqlClient): Effect.Effect<void> =>
+    sql
+      .withTransaction(
+        Effect.gen(function* () {
+          const s = yield* load;
+          const keys = [...unsaved.keys].map((key) => [key, s.rows.get(key)!] as const);
+          const points = [...unsaved.points];
+          for (const [, v] of keys) {
+            yield* sql`INSERT INTO host_volumes (key, fs_id, share, mount, name_limit, seen_at)
+        VALUES (${v.key}, ${v.id ?? null}, ${v.share ?? null}, ${v.mount}, ${v.nameLimit ?? null},
+          ${v.seenAt})
+        ON CONFLICT (key) DO UPDATE SET fs_id = excluded.fs_id, mount = excluded.mount,
+          name_limit = excluded.name_limit, seen_at = excluded.seen_at`.pipe(Effect.orDie);
+          }
+          for (const [point, { key, at }] of points)
+            yield* sql`INSERT INTO host_mount_points (point, volume, seen_at)
+        VALUES (${point}, ${key}, ${at})
+        ON CONFLICT (point) DO UPDATE SET volume = excluded.volume, seen_at = excluded.seen_at`.pipe(
+              Effect.orDie,
+            );
+          yield* sql.afterCommit(
+            Effect.sync(() => {
+              for (const [key, v] of keys) if (s.rows.get(key) === v) unsaved.keys.delete(key);
+              for (const [point, entry] of points)
+                if (unsaved.points.get(point) === entry) unsaved.points.delete(point);
+            }),
+          );
+        }),
+      )
+      .pipe(Effect.orDie);
+  const flush: Effect.Effect<void> = afterRead(
+    sql === undefined
+      ? Effect.sync(() => {
+          unsaved.keys.clear();
+          unsaved.points.clear();
+        })
+      : // Nothing to write never waits on the database.  A put after
+        // this look belongs to a caller whose own flush writes it.
+        Effect.suspend(() =>
+          unsaved.keys.size === 0 && unsaved.points.size === 0 ? Effect.void : flushTo(sql),
+        ),
+  );
+  return {
+    all: Effect.map(load, (s) => s.rows as ReadonlyMap<string, VolumeRow>),
+    flush,
+    points: Effect.map(load, (s) => s.points as ReadonlyMap<string, string>),
+    // The volumes of one read of the table (`matchMounts`), each recorded as
+    // mounted where it is now; by point, their keys.
+    match: (seen: ReadonlyArray<Seen>, at: Micros): Effect.Effect<Map<string, string>> =>
+      Effect.gen(function* () {
+        const s = yield* load;
+        const found = matchMounts(seen, s.rows.values());
+        const keys = new Map<string, string>();
+        for (const [point, m] of found) {
+          keys.set(point, m.key);
+          const v = s.rows.get(m.key)!;
+          if (v.mount !== point || m.id !== undefined)
+            put(s, {
+              ...v,
+              mount: point,
+              seenAt: at,
+              ...(m.id === undefined ? {} : { id: m.id }),
+            });
+        }
+        return keys;
+      }),
+    // Records a volume Host never saw, under a key of its own.
+    create: (seen: Seen, at: Micros): Effect.Effect<VolumeRow> =>
+      Effect.gen(function* () {
+        const s = yield* load;
+        let n = 1;
+        for (const k of s.rows.keys()) n = Math.max(n, Number(k.slice(2)) + 1);
+        const v: VolumeRow = {
+          key: `v_${n}`,
+          mount: seen.point,
+          seenAt: at,
+          ...(seen.id === undefined ? {} : { id: seen.id }),
+          ...(seen.share === undefined ? {} : { share: seen.share }),
+        };
+        put(s, v);
+        return v;
+      }),
+    // A volume's name limit becomes at most `bytes`.
+    lower: (key: string, bytes: number): Effect.Effect<void> =>
+      Effect.gen(function* () {
+        const s = yield* load;
+        const known = s.rows.get(key);
+        if (known === undefined || (known.nameLimit !== undefined && known.nameLimit <= bytes))
+          return;
+        put(s, { ...known, nameLimit: bytes });
+        yield* flush;
+      }),
+  };
+};
+
+// ---- Home folders
+
+// The OS's folders by role under a home folder.  On Linux, the XDG user
+// folders file's text (`user-dirs.dirs`), when there is one, names them; a
+// role it leaves out, or sets to the home folder itself (turned off), takes
+// the usual folder.  On Windows, the text `reg query` prints for the user's
+// shell folders key (`windowsFoldersKey`) names the known folders a user
+// moved (a OneDrive backup, a folder's Location tab); `env` expands the
+// variables they hold, and a role it doesn't resolve takes the usual folder.
+export const homesOf = (
+  platform: string,
+  home: string,
+  userDirs?: string,
+  env: { readonly [name: string]: string | undefined } = {},
+): Homes => {
+  const join = platform === "win32" ? path.win32.join : path.posix.join;
+  const usual: Homes = {
+    downloads: join(home, "Downloads"),
+    music: join(home, "Music"),
+    videos: join(home, platform === "darwin" ? "Movies" : "Videos"),
+    pictures: join(home, "Pictures"),
+    documents: join(home, "Documents"),
+    desktop: join(home, "Desktop"),
+  };
+  if (userDirs === undefined) return usual;
+  if (platform === "win32") return windowsFolders(home, userDirs, env, usual);
+  if (platform !== "linux") return usual;
+  const set = new Map<string, string>();
+  for (const line of userDirs.split("\n")) {
+    const m = /^\s*(XDG_[A-Z]+_DIR)\s*=\s*"((?:[^"\\]|\\.)*)"\s*$/.exec(line);
+    if (m === null) continue;
+    const value = m[2]!.replace(/\\(.)/g, "$1");
+    const p = path.posix.normalize(
+      value === "$HOME" || value.startsWith("$HOME/") ? home + value.slice(5) : value,
+    );
+    if (path.posix.isAbsolute(p) && p.replace(/\/$/, "") !== home) set.set(m[1]!, p);
+  }
+  const xdg = (role: keyof Homes, name: string) => set.get(`XDG_${name}_DIR`) ?? usual[role];
+  return {
+    downloads: xdg("downloads", "DOWNLOAD"),
+    music: xdg("music", "MUSIC"),
+    videos: xdg("videos", "VIDEOS"),
+    pictures: xdg("pictures", "PICTURES"),
+    documents: xdg("documents", "DOCUMENTS"),
+    desktop: xdg("desktop", "DESKTOP"),
+  };
+};
+
+/** Where Windows keeps each user's shell folders (`readRegistryText`). */
+export const windowsFoldersKey =
+  "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders";
+
+// The values of that key by role: Windows names Downloads by its known
+// folder's id.
+const windowsNames: { readonly [K in keyof Homes]: string } = {
+  downloads: "{374DE290-123F-4565-9164-39C4925E467B}",
+  music: "My Music",
+  videos: "My Video",
+  pictures: "My Pictures",
+  documents: "Personal",
+  desktop: "Desktop",
+};
+
+const windowsFolders = (
+  home: string,
+  text: string,
+  env: { readonly [name: string]: string | undefined },
+  usual: Homes,
+): Homes => {
+  const vars = new Map<string, string>();
+  for (const [k, v] of Object.entries(env)) if (v !== undefined) vars.set(k.toLowerCase(), v);
+  vars.set("userprofile", home);
+  const found = (name: string): string | undefined => {
+    const m = new RegExp(
+      `^\\s*${name.replace(/[{}]/g, "\\$&")}\\s+REG_(?:EXPAND_)?SZ\\s+(.*?)\\s*$`,
+      "mi",
+    ).exec(text);
+    if (m === null) return undefined;
+    let unresolved = false;
+    const value = m[1]!.replace(/%([^%]+)%/g, (_, v: string) => {
+      const x = vars.get(v.toLowerCase());
+      if (x === undefined) unresolved = true;
+      return x ?? "";
+    });
+    // Text in a code page this decode can't read has U+FFFD in it: no folder.
+    if (unresolved || value.includes("\uFFFD")) return undefined;
+    const p = path.win32.normalize(value);
+    return /^[A-Za-z]:[\\/]/.test(p) || /^\\\\[^\\]/.test(p) ? p : undefined;
+  };
+  const role = (r: keyof Homes) => found(windowsNames[r]) ?? usual[r];
+  return {
+    downloads: role("downloads"),
+    music: role("music"),
+    videos: role("videos"),
+    pictures: role("pictures"),
+    documents: role("documents"),
+    desktop: role("desktop"),
+  };
+};
+
+/**
+ * A Windows registry key's text values, REG_SZ and REG_EXPAND_SZ (left
+ * unexpanded), in the lines `reg query` prints
+ * (`    <name>    REG_SZ|REG_EXPAND_SZ    <value>`), or undefined when it
+ * can't be read.  Read through `reg export`, whose file is UTF-16 and loses
+ * no letter: `reg query` prints in the console's OEM code page, which turns
+ * a letter that page lacks into `?` (any Cyrillic under 437, the Ukrainian
+ * `і` under 866), and PowerShell, which reads the registry whole, adds
+ * about a second to every start.
+ */
+export const readRegistryText = (key: string): Effect.Effect<string | undefined> => {
+  const file = path.join(os.tmpdir(), `arroxy-registry-${randomUUID()}.reg`);
+  return run(system32("reg.exe"), ["export", key, file, "/y"], {}).pipe(
+    Effect.flatMap(() => plainFiles.read(file)),
+    Effect.map((b) => (b === undefined ? undefined : registryLines(b.toString("utf16le")))),
+    Effect.ensuring(Effect.ignore(plainFiles.remove(file))),
+    Effect.orElseSucceed(() => undefined),
+  );
+};
+
+/**
+ * The text values of the first key in a `reg export` file's text, in the
+ * lines `reg query` prints.  REG_SZ is quoted with `\\` and `\"` escaped, or
+ * `hex(1):` when its data has no single string; REG_EXPAND_SZ is `hex(2):`;
+ * both hex forms are UTF-16LE bytes ending in NULs, wrapped over lines that
+ * end in `\`.  Values of other types are left out.
+ */
+export const registryLines = (text: string): string => {
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const out: Array<string> = [];
+  let keys = 0;
+  for (let i = 0; i < lines.length; i++) {
+    let line = lines[i]!;
+    if (line.startsWith("[")) {
+      if (++keys > 1) break;
+      continue;
+    }
+    while (line.endsWith("\\") && i + 1 < lines.length)
+      line = line.slice(0, -1) + lines[++i]!.trim();
+    const m = /^"((?:[^"\\]|\\.)*)"=(.*)$/.exec(line);
+    if (m === null) continue;
+    const name = m[1]!.replace(/\\(.)/g, "$1");
+    const raw = m[2]!;
+    const sz = /^"((?:[^"\\]|\\.)*)"$/.exec(raw);
+    if (sz !== null) out.push(`    ${name}    REG_SZ    ${sz[1]!.replace(/\\(.)/g, "$1")}`);
+    else if (raw.startsWith("hex(1):") || raw.startsWith("hex(2):")) {
+      const bytes = Buffer.from(
+        raw
+          .slice(7)
+          .split(",")
+          .filter((x) => x !== "")
+          .map((x) => parseInt(x, 16)),
+      );
+      const type = raw.startsWith("hex(1):") ? "REG_SZ" : "REG_EXPAND_SZ";
+      out.push(`    ${name}    ${type}    ${bytes.toString("utf16le").replace(/\0+$/, "")}`);
+    }
+  }
+  return out.join("\r\n");
+};
+
+const readUserDirs = (platform: string): Effect.Effect<string | undefined> => {
+  if (platform === "win32") return readRegistryText(windowsFoldersKey);
+  if (platform !== "linux") return Effect.succeed(undefined);
+  // The XDG spec ignores a relative one.
+  const xdg = process.env["XDG_CONFIG_HOME"];
+  const config =
+    xdg !== undefined && path.isAbsolute(xdg) ? xdg : path.join(os.homedir(), ".config");
+  return plainFiles.read(path.join(config, "user-dirs.dirs")).pipe(
+    Effect.map((b) => b?.toString("utf8")),
+    Effect.orElseSucceed(() => undefined),
+  );
+};
+
+// The usual folders a client may offer as places: all six, but in
+// the Flatpak the ones its sandbox can write, which its `/.flatpak-info`
+// lists (`info`), Downloads always.  A place it doesn't offer, which a
+// library type or a profile may still name, is the Downloads folder.
+export const placesOffered = (info: string | undefined): ReadonlyArray<Place> => {
+  if (info === undefined) return placeNames;
+  const writable = writableXdgPlaces(info);
+  return placeNames.filter((p) => p === "downloads" || writable.has(p));
+};
+export const placesIn = (homes: Homes, info: string | undefined): Homes => {
+  const offered = placesOffered(info);
+  return Object.fromEntries(
+    placeNames.map((p) => [p, offered.includes(p) ? homes[p] : homes.downloads]),
+  ) as unknown as Homes;
+};
+// This process's Flatpak `/.flatpak-info`, undefined outside one.
+export const flatpakInfo = (env: NodeJS.ProcessEnv): string | undefined =>
+  env["FLATPAK_ID"] === undefined ? undefined : thisFlatpak(env, os.homedir())?.info;
+
+// The OS's folders by role on this computer, which the shipped folders sit
+// in: Host's, and old Arroxy's import's, which reads them before Host is made.
+export const homes = (platform: string): Effect.Effect<Homes> =>
+  Effect.map(readUserDirs(platform), (dirs) =>
+    placesIn(homesOf(platform, os.homedir(), dirs, process.env), flatpakInfo(process.env)),
+  );
+
+// Whether `file` can run as the user's own `tool`, which a write of
+// its setting checks first: the reason it can't, or none.
+const ownToolProblem =
+  (on: Pick<Files, "stat" | "realpath">): OwnToolCheck =>
+  (tool, file) =>
+    Effect.map(orOffline(lookOwn(on, tool, file), { _tag: "bad", why: "missing" } as const), (r) =>
+      r._tag === "bad" ? r.why : undefined,
+    );

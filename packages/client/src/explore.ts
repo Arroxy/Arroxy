@@ -1,0 +1,137 @@
+// Explore, the desktop app's built-in browser, as the shell's preload hands
+// it to the renderer's window (`arroxyShell.explore`, packages/shell/src/
+// preload.cjs, answered by packages/shell/src/explore.ts). This is the
+// bridge between the shell and its own window, never the contract: nothing
+// here reaches the core. No Electron in it, so the renderer can import it.
+// What the page sends the shell (`place`, `do`) is a schema, so the shell
+// decodes it before acting, as it does anything from a page.
+import { Schema } from "effect";
+
+/**
+ * Why Explore shows no page, or not the page asked for, and what fixes it:
+ * `proxy_settings` opens the proxy's setting, `reload` loads the page again.
+ */
+export type ExploreProblem =
+  // The route setting names a proxy Explore can't read.
+  | { readonly code: "proxy_unreadable"; readonly fix: "proxy_settings" }
+  // A SOCKS proxy with an account, which Explore can't sign in to.
+  | { readonly code: "proxy_socks_account"; readonly fix: "proxy_settings" }
+  // The page didn't load: no internet, or another reason.
+  | { readonly code: "offline" | "load_failed"; readonly fix: "reload" }
+  // The page didn't load, and loading it again won't help: no site has
+  // its address, or the browser refused its certificate.
+  | { readonly code: "no_site" | "certificate" }
+  // The page's process ended.
+  | { readonly code: "crashed"; readonly fix: "reload" }
+  // The ad blocker's lists couldn't be fetched, so nothing is blocked; the
+  // shell tries again by itself.
+  | { readonly code: "ad_lists_failed" };
+
+/** Explore's page, as the toolbar shows it. */
+export type ExploreState = {
+  /** "" until the page has opened somewhere. */
+  readonly url: string;
+  readonly canBack: boolean;
+  readonly canForward: boolean;
+  readonly loading: boolean;
+  readonly adBlock: boolean;
+  /** Page zoom, in percent. */
+  readonly pageZoom: number;
+  /** The site a sign-in action opened Explore for, until it signs in. */
+  readonly signingIn?: string | undefined;
+  readonly problem?: ExploreProblem | undefined;
+};
+
+/** A cookie by what names it in a jar. */
+export const ExploreCookieId = Schema.Struct({
+  name: Schema.String,
+  domain: Schema.String,
+  path: Schema.String,
+});
+export type ExploreCookieId = typeof ExploreCookieId.Type;
+
+/**
+ * A cookie in Explore's session as the list shows it: never its value.
+ * `domain` is as the jar holds it, a leading dot meaning every subdomain;
+ * `expires` is an ISO time, absent for a session cookie.
+ */
+export type ExploreCookie = ExploreCookieId & {
+  readonly secure: boolean;
+  readonly httpOnly: boolean;
+  readonly expires?: string | undefined;
+};
+
+export const ExploreVerb = Schema.Union([
+  Schema.TaggedStruct("go", { url: Schema.String }),
+  Schema.TaggedStruct("back", {}),
+  Schema.TaggedStruct("forward", {}),
+  Schema.TaggedStruct("reload", {}),
+  /** The person is done signing in, or gave up; the page stays. */
+  Schema.TaggedStruct("endSignIn", {}),
+  Schema.TaggedStruct("adBlock", { on: Schema.Boolean }),
+  /** In percent. */
+  Schema.TaggedStruct("pageZoom", { pageZoom: Schema.Finite }),
+  /**
+   * A sign-in action's page (`sign_in`, `sign_in_other_account`,
+   * `get_access`, `confirm_at_site`): its `params.page`, for its
+   * `params.site`.  `clear`: the action's `params.clear`, the hosts whose
+   * cookies Explore removes first, so it can sign in as another account.
+   */
+  Schema.TaggedStruct("signIn", {
+    page: Schema.String,
+    site: Schema.String,
+    clear: Schema.optionalKey(Schema.Array(Schema.String)),
+  }),
+  /**
+   * Hands Explore's cookies to the core now, settling once they are there,
+   * so an add sent right after goes out with a sign-in just made.
+   */
+  Schema.TaggedStruct("push", {}),
+  /**
+   * Removes everything Explore's session holds, the cookies, storage and
+   * cache; the push that follows empties the core's copy of its cookies.
+   */
+  Schema.TaggedStruct("clearData", {}),
+  /** Removes these cookies from Explore's session, the core's copy following by the push. */
+  Schema.TaggedStruct("removeCookies", { cookies: Schema.Array(ExploreCookieId) }),
+]);
+export type ExploreVerb = typeof ExploreVerb.Type;
+
+/** A rectangle of the window, in its CSS pixels (as the page's layout measures them). */
+export const Bounds = Schema.Struct({
+  x: Schema.Finite,
+  y: Schema.Finite,
+  width: Schema.Finite,
+  height: Schema.Finite,
+});
+export type Bounds = typeof Bounds.Type;
+
+/**
+ * Where Explore's page is.
+ * - `show`: over `bounds`, playing. The first time, the page opens where
+ *   it was asked to go, else where it last was, else at `home`.
+ * - `cover`: something the window draws is over the page, which a native
+ *   page would hide: the page hides, its sound playing on, while the
+ *   window shows `shot`'s picture of it in its place.
+ * - `leave`: the Explore screen isn't shown: the page hides and is muted.
+ */
+export const ExplorePlace = Schema.Union([
+  Schema.TaggedStruct("show", { bounds: Bounds, home: Schema.String }),
+  Schema.TaggedStruct("cover", {}),
+  Schema.TaggedStruct("leave", {}),
+]);
+export type ExplorePlace = typeof ExplorePlace.Type;
+
+/** The preload's `arroxyShell.explore`. */
+export type ExploreBridge = {
+  readonly state: () => Promise<ExploreState>;
+  readonly place: (p: ExplorePlace) => Promise<void>;
+  /** A picture of the page as it shows now, as a data URL; undefined with no page. */
+  readonly shot: () => Promise<string | undefined>;
+  /** Settles once the shell has done it. */
+  readonly do: (v: ExploreVerb) => Promise<void>;
+  /** The cookies in Explore's session, without their values. */
+  readonly cookies: () => Promise<ReadonlyArray<ExploreCookie>>;
+  /** Calls `f` with each new state; answers a function that stops it. */
+  readonly on: (f: (s: ExploreState) => void) => () => void;
+};

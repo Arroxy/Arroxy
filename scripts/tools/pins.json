@@ -1,0 +1,378 @@
+{
+  "yt-dlp": {
+    "version": "2026.11.23",
+    "licence": "GPL-3.0-or-later",
+    "note": "Upstream's onedir zips; each SHA-256 is the asset's line in the release's SHA2-256SUMS. macOS's is one universal2 build for both arches. Each carries Arroxy's site-proof provider (packages/engine-ytdlp/plugin), added by the build, and certifi's certificate authorities, which the FFmpeg yt-dlp starts is given to trust the same sites.",
+    "platforms": {
+      "darwin-arm64": {
+        "assets": [
+          {
+            "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_macos.zip",
+            "sha256": "43fc87fc581f64b48c366ce20b9cacb9c2949cc1ac4b9eca56fe25ac52dbb63b"
+          }
+        ],
+        "keep": ["."],
+        "files": {
+          "yt-dlp": "yt-dlp_macos",
+          "site-proof": "plugins/arroxy/yt_dlp_plugins/extractor/arroxy_site_proof.py",
+          "ca-certificates": "_internal/certifi/cacert.pem"
+        },
+        "add": {
+          "plugins/arroxy": "packages/engine-ytdlp/plugin"
+        }
+      },
+      "darwin-x64": {
+        "assets": [
+          {
+            "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_macos.zip",
+            "sha256": "43fc87fc581f64b48c366ce20b9cacb9c2949cc1ac4b9eca56fe25ac52dbb63b"
+          }
+        ],
+        "keep": ["."],
+        "files": {
+          "yt-dlp": "yt-dlp_macos",
+          "site-proof": "plugins/arroxy/yt_dlp_plugins/extractor/arroxy_site_proof.py",
+          "ca-certificates": "_internal/certifi/cacert.pem"
+        },
+        "add": {
+          "plugins/arroxy": "packages/engine-ytdlp/plugin"
+        }
+      },
+      "win32-x64": {
+        "assets": [
+          {
+            "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_win.zip",
+            "sha256": "824860984b96ca01de09f98f7bfd74ed7bbdce72a3340b51af8b9dc5ee037a5f"
+          }
+        ],
+        "keep": ["."],
+        "files": {
+          "yt-dlp": "yt-dlp.exe",
+          "site-proof": "plugins/arroxy/yt_dlp_plugins/extractor/arroxy_site_proof.py",
+          "ca-certificates": "_internal/certifi/cacert.pem"
+        },
+        "add": {
+          "plugins/arroxy": "packages/engine-ytdlp/plugin"
+        }
+      },
+      "linux-x64": {
+        "assets": [
+          {
+            "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_linux.zip",
+            "sha256": "cc4a3aa98fb438a1dac04a6fb006fe57acbeed00fc12db9ec84e3036dbbe6ccb"
+          }
+        ],
+        "keep": ["."],
+        "files": {
+          "yt-dlp": "yt-dlp_linux",
+          "site-proof": "plugins/arroxy/yt_dlp_plugins/extractor/arroxy_site_proof.py",
+          "ca-certificates": "_internal/certifi/cacert.pem"
+        },
+        "add": {
+          "plugins/arroxy": "packages/engine-ytdlp/plugin"
+        }
+      },
+      "linux-arm64": {
+        "assets": [
+          {
+            "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_linux_aarch64.zip",
+            "sha256": "e80b05e7e7ae5e2b7ff480937b51699c733563bfa5c185a19dfceadc4e6191bf"
+          }
+        ],
+        "keep": ["."],
+        "files": {
+          "yt-dlp": "yt-dlp_linux_aarch64",
+          "site-proof": "plugins/arroxy/yt_dlp_plugins/extractor/arroxy_site_proof.py",
+          "ca-certificates": "_internal/certifi/cacert.pem"
+        },
+        "add": {
+          "plugins/arroxy": "packages/engine-ytdlp/plugin"
+        }
+      }
+    }
+  },
+  "ffmpeg": {
+    "version": "9.0.2-39-g7adfbe40dc-jf8.1.3-2",
+    "licence": "GPL-3.0-or-later",
+    "note": "Windows and Linux: BtbN gpl-shared from the latest release branch (its programs find their libraries by RPATH $ORIGIN/../lib, so no environment), pinned to a month's last autobuild-YYYY-MM-DD-HH-MM tag, which BtbN keeps 2 years (other daily tags only 14), asset ffmpeg-n<X.Y>-<n>-g<hash>-<target>-gpl-shared-<X.Y>.(zip|tar.xz), its SHA-256 from the release's checksums.sha256; the version's first part is its git describe. macOS: the Jellyfin project's portable builds (jellyfin-ffmpeg 8.1.3-2, FFmpeg 8.1.x with Jellyfin's patches; the version's last part), one tar.xz of ffmpeg and ffprobe per architecture, from the release's assets, each SHA-256 as GitHub lists it for the asset. They replace Martin Riedl's static builds, whose libvpx has no high bit depth, so an exact cut of a 10-bit VP9 came out 8-bit; Jellyfin's libvpx is built with --enable-vp9-highbitdepth. Their FFmpeg 8.1 checks no certificate unless told to, and the option reaches only the first URL it opens, so each macOS archive also carries openssl-verify.cnf (scripts/tools/ffmpeg-openssl.cnf) and names it in its env as OPENSSL_CONF, which makes every connection check.",
+    "platforms": {
+      "win32-x64": {
+        "assets": [
+          {
+            "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-10-31-12-59/ffmpeg-n9.0.2-39-g7adfbe40dc-win64-gpl-shared-9.0.zip",
+            "sha256": "1d9823c35c7a7e2f54d1438cf61030d6efabe3278de01c191309d1e828bb74df"
+          }
+        ],
+        "strip": 1,
+        "keep": ["bin/ffmpeg.exe", "bin/ffprobe.exe", "bin/*.dll", "LICENSE.txt"],
+        "files": {
+          "ffmpeg": "bin/ffmpeg.exe",
+          "ffprobe": "bin/ffprobe.exe"
+        }
+      },
+      "linux-x64": {
+        "assets": [
+          {
+            "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-10-31-12-59/ffmpeg-n9.0.2-39-g7adfbe40dc-linux64-gpl-shared-9.0.tar.xz",
+            "sha256": "90a42a7d9689c031beacc3d03b139fd8243351d616988e8a74188df949fe5d08"
+          }
+        ],
+        "strip": 1,
+        "keep": ["bin/ffmpeg", "bin/ffprobe", "lib/*.so*", "LICENSE.txt"],
+        "files": {
+          "ffmpeg": "bin/ffmpeg",
+          "ffprobe": "bin/ffprobe"
+        }
+      },
+      "linux-arm64": {
+        "assets": [
+          {
+            "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-10-31-12-59/ffmpeg-n9.0.2-39-g7adfbe40dc-linuxarm64-gpl-shared-9.0.tar.xz",
+            "sha256": "d0a01c8a3c2e31f8613b42c2f7190869e2b87bb3044748702ec4fef71c0bd1b9"
+          }
+        ],
+        "strip": 1,
+        "keep": ["bin/ffmpeg", "bin/ffprobe", "lib/*.so*", "LICENSE.txt"],
+        "files": {
+          "ffmpeg": "bin/ffmpeg",
+          "ffprobe": "bin/ffprobe"
+        }
+      },
+      "darwin-arm64": {
+        "assets": [
+          {
+            "url": "https://github.com/jellyfin/jellyfin-ffmpeg/releases/download/v8.1.3-2/jellyfin-ffmpeg_8.1.3-2_portable_macarm64-gpl.tar.xz",
+            "sha256": "d898cc819e7c4e9219d6410ddbdaada0838f14bec6ff89e283639915394cb43f"
+          }
+        ],
+        "keep": ["ffmpeg", "ffprobe"],
+        "files": {
+          "ffmpeg": "ffmpeg",
+          "ffprobe": "ffprobe",
+          "openssl-conf": "openssl-verify.cnf"
+        },
+        "env": {
+          "OPENSSL_CONF": "${dir}/openssl-verify.cnf"
+        },
+        "add": {
+          "openssl-verify.cnf": "scripts/tools/ffmpeg-openssl.cnf"
+        }
+      },
+      "darwin-x64": {
+        "assets": [
+          {
+            "url": "https://github.com/jellyfin/jellyfin-ffmpeg/releases/download/v8.1.3-2/jellyfin-ffmpeg_8.1.3-2_portable_mac64-gpl.tar.xz",
+            "sha256": "d394180f1155f84857544a48a99869f5741ccc50c5a1f73d2797429a2b326448"
+          }
+        ],
+        "keep": ["ffmpeg", "ffprobe"],
+        "files": {
+          "ffmpeg": "ffmpeg",
+          "ffprobe": "ffprobe",
+          "openssl-conf": "openssl-verify.cnf"
+        },
+        "env": {
+          "OPENSSL_CONF": "${dir}/openssl-verify.cnf"
+        },
+        "add": {
+          "openssl-verify.cnf": "scripts/tools/ffmpeg-openssl.cnf"
+        }
+      }
+    }
+  },
+  "gallery-dl": {
+    "version": "2026.10.31",
+    "licence": "GPL-2.0-only",
+    "note": "darwin-arm64, win32-x64 and linux-x64: gdl-org/builds' nightly standalone executables (upstream's stable releases moved to Codeberg and carry no files on GitHub, and only the nightlies have a macOS build), pinned to a build at least a week old; each SHA-256 is GitHub's asset digest. No one builds one for an Intel Mac or Linux on arm64, so Arroxy packs those itself, running nothing it fetches: python-build-standalone's CPython 3.13.18 (its 20261110 install_only_stripped runtime; each SHA-256 is GitHub's asset digest), gallery_dl from the commit the nightly was built from, so every platform runs the same gallery-dl, and the packages the nightly's requirements pin that gallery-dl needs, at those versions: requests and its dependencies, and PySocks for a SOCKS proxy route. The engine runs these two as `python -m gallery_dl`.",
+    "platforms": {
+      "darwin-arm64": {
+        "assets": [
+          {
+            "url": "https://github.com/gdl-org/builds/releases/download/2026.10.31/gallery-dl_macos",
+            "sha256": "feadbaa0a6275653f1d25df5a9850510710488bb1ad2446fc241e09de314de16"
+          }
+        ],
+        "keep": ["."],
+        "files": {
+          "gallery-dl": "gallery-dl_macos"
+        }
+      },
+      "darwin-x64": {
+        "assets": [
+          {
+            "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.13.18%2B20261110-x86_64-apple-darwin-install_only_stripped.tar.gz",
+            "sha256": "d27d59a722db9f69926eb6d9564071247221f45a04da920ea7f3001c97e32f9b"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl",
+            "sha256": "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0",
+            "into": "python/lib/python3.13/site-packages"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/92/9d/c4e665119135114480843e7ab388fa94d8480650450e6f8e26b70d323a4c/urllib3-2.8.0-py3-none-any.whl",
+            "sha256": "0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3",
+            "into": "python/lib/python3.13/site-packages"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/58/a2/bb081bab032533a855d44de1d56f8e8426114ff1ba5d1f07a438a0a654f8/idna-3.20-py3-none-any.whl",
+            "sha256": "ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c",
+            "into": "python/lib/python3.13/site-packages"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/fc/ad/d07d7862a62ffa6d79d68074d14823243dd235a77c45262acbf6adeb28bf/charset_normalizer-3.5.2-py3-none-any.whl",
+            "sha256": "b6b751274acb69d77b3323d6b7dbaa3c7fdfc1eb829b7eb61d262f32e1af9685",
+            "into": "python/lib/python3.13/site-packages"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/32/d1/a3652fe2c19134d0d15922177821d863cbd7e842d53a21bbe7e8e3a1b5ac/certifi-2026.10.23-py3-none-any.whl",
+            "sha256": "e9b54de76e530bb6cf0ccd036787103acb58fd42ba930ea8bf948ddbaa2f61d1",
+            "into": "python/lib/python3.13/site-packages"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/8d/59/b4572118e098ac8e46e399a1dd0f2d85403ce8bbaad9ec79373ed6badaf9/PySocks-1.7.1-py3-none-any.whl",
+            "sha256": "2725bd0a9925919b9b51739eea5f9e2bae91e83288108a9ad338b2e3a4435ee5",
+            "into": "python/lib/python3.13/site-packages"
+          },
+          {
+            "git": "https://github.com/mikf/gallery-dl.git",
+            "commit": "8b3f5ee361ee44187b71e310282837be4b1a0a2e",
+            "paths": ["gallery_dl"],
+            "into": "python/lib/python3.13/site-packages"
+          },
+          {
+            "git": "https://github.com/mikf/gallery-dl.git",
+            "commit": "8b3f5ee361ee44187b71e310282837be4b1a0a2e",
+            "paths": ["LICENSE"],
+            "into": "licenses/gallery-dl"
+          },
+          {
+            "git": "https://github.com/astral-sh/python-build-standalone.git",
+            "commit": "9244801782b78e4c4afc5c82a4524aa2101d3298",
+            "paths": ["LICENSE*"],
+            "into": "licenses/python-build-standalone"
+          }
+        ],
+        "keep": ["python/bin/python3.13", "python/lib/python3.13", "licenses"],
+        "drop": [
+          "python/lib/python3.13/idlelib",
+          "python/lib/python3.13/tkinter",
+          "python/lib/python3.13/turtledemo",
+          "python/lib/python3.13/turtle.py",
+          "python/lib/python3.13/ensurepip",
+          "python/lib/python3.13/config-3.13-*",
+          "python/lib/python3.13/lib-dynload/_tkinter.*",
+          "python/lib/python3.13/site-packages/pip",
+          "python/lib/python3.13/site-packages/pip-*.dist-info"
+        ],
+        "files": {
+          "python": "python/bin/python3.13"
+        }
+      },
+      "win32-x64": {
+        "assets": [
+          {
+            "url": "https://github.com/gdl-org/builds/releases/download/2026.10.31/gallery-dl_windows.exe",
+            "sha256": "86d17d76e999a08d0256b32552de7ad7e9ef62cf1769782d1de78fc9d52fd1d7"
+          }
+        ],
+        "keep": ["."],
+        "files": {
+          "gallery-dl": "gallery-dl_windows.exe"
+        }
+      },
+      "linux-x64": {
+        "assets": [
+          {
+            "url": "https://github.com/gdl-org/builds/releases/download/2026.10.31/gallery-dl_linux",
+            "sha256": "33ed8093403a84bca009415da5db1f942a4f1ecfce4a46d5ca4f7fa618051eda"
+          }
+        ],
+        "keep": ["."],
+        "files": {
+          "gallery-dl": "gallery-dl_linux"
+        }
+      },
+      "linux-arm64": {
+        "assets": [
+          {
+            "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.13.18%2B20261110-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz",
+            "sha256": "55c00325f7c1fddf325dfc621aabdfbbac4dc54adda224af88ec411dc12db239"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl",
+            "sha256": "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0",
+            "into": "python/lib/python3.13/site-packages"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/92/9d/c4e665119135114480843e7ab388fa94d8480650450e6f8e26b70d323a4c/urllib3-2.8.0-py3-none-any.whl",
+            "sha256": "0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3",
+            "into": "python/lib/python3.13/site-packages"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/58/a2/bb081bab032533a855d44de1d56f8e8426114ff1ba5d1f07a438a0a654f8/idna-3.20-py3-none-any.whl",
+            "sha256": "ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c",
+            "into": "python/lib/python3.13/site-packages"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/fc/ad/d07d7862a62ffa6d79d68074d14823243dd235a77c45262acbf6adeb28bf/charset_normalizer-3.5.2-py3-none-any.whl",
+            "sha256": "b6b751274acb69d77b3323d6b7dbaa3c7fdfc1eb829b7eb61d262f32e1af9685",
+            "into": "python/lib/python3.13/site-packages"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/32/d1/a3652fe2c19134d0d15922177821d863cbd7e842d53a21bbe7e8e3a1b5ac/certifi-2026.10.23-py3-none-any.whl",
+            "sha256": "e9b54de76e530bb6cf0ccd036787103acb58fd42ba930ea8bf948ddbaa2f61d1",
+            "into": "python/lib/python3.13/site-packages"
+          },
+          {
+            "url": "https://files.pythonhosted.org/packages/8d/59/b4572118e098ac8e46e399a1dd0f2d85403ce8bbaad9ec79373ed6badaf9/PySocks-1.7.1-py3-none-any.whl",
+            "sha256": "2725bd0a9925919b9b51739eea5f9e2bae91e83288108a9ad338b2e3a4435ee5",
+            "into": "python/lib/python3.13/site-packages"
+          },
+          {
+            "git": "https://github.com/mikf/gallery-dl.git",
+            "commit": "8b3f5ee361ee44187b71e310282837be4b1a0a2e",
+            "paths": ["gallery_dl"],
+            "into": "python/lib/python3.13/site-packages"
+          },
+          {
+            "git": "https://github.com/mikf/gallery-dl.git",
+            "commit": "8b3f5ee361ee44187b71e310282837be4b1a0a2e",
+            "paths": ["LICENSE"],
+            "into": "licenses/gallery-dl"
+          },
+          {
+            "git": "https://github.com/astral-sh/python-build-standalone.git",
+            "commit": "9244801782b78e4c4afc5c82a4524aa2101d3298",
+            "paths": ["LICENSE*"],
+            "into": "licenses/python-build-standalone"
+          }
+        ],
+        "keep": ["python/bin/python3.13", "python/lib/python3.13", "licenses"],
+        "drop": [
+          "python/lib/python3.13/idlelib",
+          "python/lib/python3.13/tkinter",
+          "python/lib/python3.13/turtledemo",
+          "python/lib/python3.13/turtle.py",
+          "python/lib/python3.13/ensurepip",
+          "python/lib/python3.13/config-3.13-*",
+          "python/lib/python3.13/lib-dynload/_tkinter.*",
+          "python/lib/python3.13/site-packages/pip",
+          "python/lib/python3.13/site-packages/pip-*.dist-info"
+        ],
+        "files": {
+          "python": "python/bin/python3.13"
+        }
+      }
+    }
+  },
+  "bgutils": {
+    "version": "4.0.3-1",
+    "licence": "AGPL-3.0-or-later",
+    "note": "Arroxy's site-proof minter (packages/bgutils), on bgutils-js and jsdom as its lockfile pins them; the version is bgutils-js's, then the minter's own revision.",
+    "workspace": "packages/bgutils",
+    "entry": "minter",
+    "files": {
+      "minter": "minter.mjs"
+    }
+  }
+}

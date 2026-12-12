@@ -1,0 +1,325 @@
+# Glossary
+
+Arroxy's words, one meaning each, for code, docs and messages. A plain word is the idea; a word in backticks is an exact name as it appears in code, the contract, a file or a command. What these things do, and the rules they follow, is in the code's interface comments, `ARCHITECTURE.md` and `docs/adr/`.
+
+## People
+
+**maintainer**:
+The person who owns the repo and makes the decisions `CONTRIBUTING.md` reserves.
+
+**user**:
+A person using Arroxy to download things.
+
+**agent**:
+A user's agent driving Arroxy through the CLI or MCP.
+
+**agent host**:
+The app an agent runs in, such as Claude Desktop, Codex or Grok Build, which starts `arroxy mcp` once the user adds Arroxy to its MCP servers.
+
+**old Arroxy**:
+The app released before release 1.
+
+## Processes and clients
+
+**core**:
+The one component that owns all product state, the queue and the engines.
+
+**module**:
+One of the core's nine parts, each owning its tables and its knowledge: Sites, Sign-ins, Media, Planner, Library, Tasks, Dispatcher, Settings and Host. Capitalized, such a word names the module: Library is the module, the library what it records.
+
+**front**:
+The core's thin layer that implements the contract, routing each ref to the module that owns it and building the views that span modules.
+
+**daemon**:
+The process the core runs in. "Core" names the role and "daemon" the process; at runtime they are the same thing.
+
+**data folder**:
+The per-user folder that holds the daemon's database, its lock, the discovery file, the sign-ins and the shell's Electron profile.
+
+**dev daemon**:
+A per-checkout daemon with its own data folder and socket path.
+
+**shell**:
+The desktop app's native part (Electron): windows, tray, hotkey, clipboard watch, Explore, native dialogs and the updater.
+
+**Explore**:
+The shell's built-in browser, where a user browses sites and signs in to them.
+
+**tray**:
+The app's icon in the Windows notification area, the macOS menu bar or a Linux status area.
+
+**renderer**:
+The desktop UI, a web client of the core, run in the shell's webview or in a browser on a computer.
+
+**phone web app**:
+The phone's UI, an installable web app with its own layout, built on the same `client` package as the renderer.
+
+**Coming**:
+The sidebar's group of features Arroxy plans but has not built, each opening a preview page, in stages that say how near it is: Soon (the release after this one), Planned (a later release) and Later (decided, no date).
+
+**vote**:
+A user's thumb or "I want this" on a coming feature: one report to the maintainers sent as feedback, naming the feature, only after the user's yes, which they may give once for all votes.
+
+**app**:
+The desktop app as shipped: shell, renderer and the daemon, which it starts or adopts.
+
+**client**:
+Anything that talks to the core: renderer, shell, CLI, MCP adapter, phone web app, browser extension.
+
+## The contract
+
+**contract**:
+What clients and the core exchange: the frozen handshake, then the Effect Schema definitions served with `effect/rpc`.
+
+**transport**:
+How a client reaches the core: local socket or named pipe, a loopback WebSocket, remote HTTPS, SSH tunnel, native messaging.
+
+**session**:
+A client's connection to the core, opened after the handshake.
+
+**ref**:
+What a contract call names: one record by its key, or a set of one record type by `where`.
+
+**intent**:
+A one-time request an `edit` carries beside a record's spec, such as a want, `tryAt`, an answer or `retry`, which acts once and is never part of the spec.
+
+**action**:
+A code and one contract call, with the `revision` of the record it was read from: a view's button, or a notice's or failure's fix.
+
+**event**:
+A sequenced change the core emits on `watch`.
+
+## Sites and what they serve
+
+**site**:
+A service Arroxy downloads from, such as YouTube or Bandcamp, with all its hosts; a link no known site claims belongs to the generic site for its host. Arroxy's own sites are the fixture site, the fake one tests and dev cores use; the local site, for files on disk that come from no known site; and BitTorrent.
+
+**sign-in**:
+A site's account cookies and tokens as the core keeps them.
+
+**identity**:
+Who a downloader's attempt goes out as: anonymous, or with its site's sign-in.
+
+**route**:
+The network path requests take: directly, through a proxy the user typed, or like this computer, through whatever proxy the computer's own settings name at each request (as a VPN app's system-proxy mode sets it), and directly where they name none. Like this computer is what Arroxy ships.
+
+**site proof**:
+A token a site demands of every client, such as YouTube's PO token.
+_Avoid_: token, which names the handshake's and pairing's
+
+**embed**:
+A web page's video or track served by another site, as a blog's YouTube video; the page's site is the link's, whose profile applies, and the task says which site the media comes from.
+
+**item**:
+One thing a site serves under one id of its own, such as a video, a track, a post with several images or videos, or a torrent, known by its site and that id. It has parts, entries or both.
+
+**part**:
+One piece of an item: a media part, such as a video's picture or sound, one of a post's images or a book's file, or a subtitle track.
+
+**image**:
+A still picture: a photo or graphic a site serves, such as one of a post's images, or a screenshot a person attaches. A video's own picture is its picture, never an image.
+
+**list**:
+An item with entries, such as a playlist, a channel or one of its tabs, an album or search results.
+
+**entry**:
+One place in a list, leading to an item or to another list; one item can be several entries.
+
+**format**:
+One encoding a site offers for one or more of an item's parts, such as a 1080p VP9 picture stream, an Opus sound stream, or a 360p stream that carries both.
+
+**offer**:
+What an input turns out to hold, as its probe reports it in Arroxy's terms: the item's id and own link at its site, its title and catalog fields, whether a sign-in is needed, its parts with their formats, its entries, and the outputs that can be made.
+
+**catalog fields**:
+What an item or a list is, such as an album's artist and track or a show's season and episode.
+
+## Engines and tools
+
+**tool**:
+A program the core sets up, updates apart from Arroxy's releases and runs, such as yt-dlp, FFmpeg or BgUtils. An MCP tool is always called that, never a tool alone.
+
+**engine**:
+The code that does a step's work behind one of the two engine interfaces, a downloader or a processor, usually by running a tool.
+
+**downloader**:
+An engine that gets files from the internet, such as yt-dlp, gallery-dl or aria2.
+
+**order**:
+The downloaders that have a turn at a site's links, best first, by what a link names and the identity it goes out as, measured and kept as data beside the tools' pins.
+
+**turn**:
+One downloader's attempt at a probe in its site's order, and what it answered when it didn't read the link; the turns before a probe's last attempt are kept with it.
+
+**processor**:
+An engine that makes outputs from what a task already has, its files or its catalog fields, such as FFmpeg, `vibe-server` or an NFO writer.
+
+**attempt**:
+One try at a step with one engine, ending in success or an error; a downloader's attempt also has an identity and a route. Strategies the engine tries inside it, such as yt-dlp's player clients, are not attempts.
+
+**attempt epoch**:
+A task's attempts from its add or a restart (a Retry, a subscription's check, Start over) until the next restart.
+
+**resource**:
+What a step uses up while it runs: the network, link lookups (probes), the CPU, the GPU or upload.
+
+**slot**:
+The place a running step takes in its resource; a resource's slots limit how many of its steps run at once.
+
+**pacing**:
+The limits Arroxy puts on its requests to a site: how many run at once and how far apart they start.
+
+## Adds and tasks
+
+**add**:
+One stored request that gives the core one or more inputs, each of which becomes a task, with a profile, the choices it sets, its client's facts, a want and a schedule (once, unless it is a subscription).
+
+**look-up**:
+An add, marked so in its facts, that a client makes to show a pasted link before any choice.
+
+**paste**:
+One look-up add of the links a user pasted together.
+
+**interactive add**:
+An add that sets `"*": "ask"`, or a look-up.
+
+**subscription**:
+An add whose schedule repeats, with one input that names a list, such as a channel, and a start, the date before which it takes no entry.
+
+**check**:
+One repeat of a subscription, which restarts its add's list task. Alone, the word never names a CI step or a test.
+
+**task**:
+One input (a link, or a file on disk) turned into the result its choices describe, from add to done, failed or cancelled.
+_Avoid_: job, which means a CI job or a Windows Job Object
+
+**origin**:
+The list a task came from: the list's task, the list's site and id, and the entry's numbers in it, one level per list when lists nest.
+
+**entry decision**:
+What one add decided about one entry: kept, with its task, or turned away and why.
+
+**walk**:
+One pass of a list's task over its list and the lists it keeps in it, in one attempt epoch.
+
+**step**:
+One stage of a task, with its own status, progress and resource: the probe, which finds out what the input offers; for a list, its entry probes and the screen of its entries; the fetch; Media's passes, which make or change files; the delivery, which moves finished files into their folder; and seeding. An engine's own phases inside a step, such as a downloader's fixups of a stream the site served broken, are not steps.
+
+**work folder**:
+A task's own folder, where its steps make its files before the delivery.
+
+**output**:
+One thing a task makes, such as an item's media, a subtitle track, a thumbnail or an `.nfo`, or a list's own file, such as an album's cover. The main output is the one the task is for, made of its kind's parts; the others are extras.
+
+**result**:
+The files that hold one copy of an item, such as a video with its subtitles, as the library records them.
+
+**library**:
+What Arroxy records beyond the task history: each item's results, every list a task found, and what it learned about each, such as an item's catalog fields or that it was removed at its site.
+
+**duplicate**:
+A task whose item already has a result of the kind it wants, in a state its duplicates choice or its subscription's rule skips.
+
+## Choices
+
+**choice**:
+Something a task's result depends on, such as the library type, the kind, the quality, the folder or which entries, which each layer leaves unset or sets; `ask` is a value, which makes it a question. A choice is user-set when the user set it in any layer, built-in when only a picked built-in profile's own value gives it, and Automatic otherwise, which is no value of its own.
+
+**layer**:
+One of the six places a choice can be set: Arroxy's shipped values, the user's defaults, their defaults for a library type, the profile, the add and the task.
+
+**setting**:
+Something the core or a device keeps between tasks, such as the download speed limit; never a task's.
+
+**profile**:
+A saved, named set of typed choices describing the result the user wants, in Arroxy's terms rather than any engine's, holding only the choices it sets, kept as versions.
+
+**site's profile**:
+The profile a site's links get when an add names none, kept by the site apart from its sign-in, above the device's own profile. Set by Remember for this site beside the add bar's picker, or in Sites.
+
+**profile group**:
+A named group the profiles are sorted in, such as Video or For TVs, the same on every client. Each profile is in one: the one the user put it in, else the one it starts in. Arroxy's own groups, the starting groups, always exist, and the user may rename and move them; the user makes, names, moves and removes groups of their own. Never "group" alone where a set's `groupBy` group could be meant.
+
+**pin**:
+The version a task reads its profile's and the user's defaults' layers at.
+
+**kind**:
+The choice of what a task's main output is and the parts it is made from: video, audio only, picture only (video without sound), images, documents, subtitles, a transcript, or everything, which is `as_served` (every media part the item has).
+
+**library type**:
+What a user is building from their downloads, such as music, shows, manga or pictures, the way a media server types its libraries; General is the fallback.
+
+**question**:
+What a task asks a user, or their agent, about a choice set to `ask`: whether a link means its item or its list, how many of a list's entries, which entries, which files, which formats.
+
+**answer**:
+A reply to a question.
+
+## Waiting and ending
+
+**want**:
+What the user wants of a task (go, paused, now or cancelled), of an add or of the queue (go or paused).
+
+**wait**:
+Why a task isn't moving, one reason at a time: an open question, its want (paused by itself, its add or the queue), its step's hold, or its turn.
+
+**hold**:
+What the module running a step answers when the step can't start or go on, such as a cooldown, a missing sign-in, a folder offline or full, or no free slot: a code, when it lifts, and what gets past it.
+
+**trouble**:
+What holds a waiting task, or what a failed one failed with, about the one site, tool, folder, route or resource it names: tasks with the same trouble wait on the same thing and take the same fix, so Downloads says it once.
+_Avoid_: reason, which names why an entry was turned away; group, which names a profile group
+
+**lane**:
+One of the Dispatcher's three ways to a ready step's offer: now, question or turn.
+
+**Needs you**:
+The section of Downloads holding the tasks that need a person to act.
+
+**paused**:
+Stopped by the user, whether or not it had started, to go on later.
+
+**Pause downloads**, **Resume downloads**:
+The queue's own pause, which also holds links added later, and its way back, which lifts no other pause.
+
+**Resume all**:
+Lifting every pause an add or a task holds, offered while the queue goes.
+
+**cancelled**:
+How a task ends when the user cancels it, rather than pausing it or letting it finish.
+
+**start now**:
+Running a task beside the queue rather than in its turn.
+
+**Retry**:
+The `retry` intent on an ended task, which restarts it in a new attempt epoch.
+
+**Try now**:
+Letting a step's next attempt through a backoff or a cooldown now.
+
+**trial**:
+The one step Try now lets through a cooldown at a time, whose end decides for every step the cooldown holds: it succeeding ends the cooldown, it failing starts it again, longer.
+
+**error**:
+A code with parameters for something that didn't succeed: an attempt, or a call the core refuses.
+
+**failure**:
+How a step ends when no attempt or hold is left, so a person must act: a code with parameters and the actions that fix it.
+
+**first start**:
+The steps a new device's window walks a user through once, and the core's own first-start questions (the import from old Arroxy, the download folder, starting at login, usage reports), which are asked only while no device has finished its first start.
+The core lists a device's steps in its `welcome` notice; finishing or skipping dismisses it.
+
+**notice**:
+Something a user should know that didn't stop anything, such as a choice the result couldn't honor, an extra that wasn't made, a fallback that was used or a duplicate: a code with parameters and the actions that apply.
+
+**release notes**:
+What changed in a release, written for the people who use Arroxy: one plain-text note per change in `release-notes/next/`, assembled at a release into the structure and the catalog the core ships, and shown by What's new, the `notes` record, for the running version and each release a person missed.
+
+## Working on Arroxy
+
+**architectural**:
+Hard to undo once other code or stored data depends on it, such as changing the contract, the database schema or the engine interface, moving work between core, shell, clients and engines, or how processes start and stop; or a design that would rule out a feature the maintainer plans.
+
+**deny proxy**:
+The proxy deterministic tests run behind, which fails every request to the real network.

@@ -1,0 +1,70 @@
+// Times and shares through `Intl`, in a client's language, never by string
+// building, so every language reads them its own way.
+
+/** A point in time, such as "14:30", with its day unless it is `now`'s. */
+export const formatTime = (lang: string, iso: string, now: number) => {
+  const at = new Date(iso);
+  const sameDay = at.toDateString() === new Date(now).toDateString();
+  return new Intl.DateTimeFormat(lang, {
+    ...(sameDay ? {} : { dateStyle: "medium" }),
+    timeStyle: "short",
+  }).format(at);
+};
+
+/**
+ * A coded thing's times (`at`, `until`) as `formatTime` says them, for
+ * `text`'s `shown`, which words its other params.
+ */
+export const timeParams = (lang: string, now: number, params: unknown): Record<string, unknown> => {
+  const ps = (params ?? {}) as Record<string, unknown>;
+  const words: Record<string, unknown> = {};
+  for (const k of ["at", "until"])
+    if (typeof ps[k] === "string") words[k] = formatTime(lang, ps[k], now);
+  return words;
+};
+
+/** A day and time, such as "Nov 14, 2026, 3:14 PM", whichever day it is. */
+export const formatDateTime = (lang: string, iso: string) =>
+  new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
+
+const relative = (lang: string, diff: number) => {
+  const rtf = new Intl.RelativeTimeFormat(lang, { numeric: "auto" });
+  // Each unit as long as its rounded count stays under the next unit's
+  // size: 59.6 minutes reads "in 1 hour", never "in 60 minutes".
+  const abs = Math.abs(diff);
+  if (Math.round(abs) < 60) return rtf.format(Math.round(diff), "second");
+  if (Math.round(abs / 60) < 60) return rtf.format(Math.round(diff / 60), "minute");
+  if (Math.round(abs / 3600) < 24) return rtf.format(Math.round(diff / 3600), "hour");
+  return rtf.format(Math.round(diff / 86400), "day");
+};
+
+/** A time relative to `now`, such as "in 3 minutes" or "2 hours ago". */
+export const formatRelative = (lang: string, iso: string, now: number) =>
+  relative(lang, (Date.parse(iso) - now) / 1000);
+
+/**
+ * When something is due, as `formatRelative` says it, such as "in 3
+ * minutes"; "now" once that time has come or passed: a retry or an end
+ * reckoned for then is still ahead, so it never reads as past.
+ */
+export const formatDue = (lang: string, iso: string, now: number) =>
+  relative(lang, Math.max(0, (Date.parse(iso) - now) / 1000));
+
+/**
+ * How long until `iso`, in one unit rounded as `formatRelative` rounds,
+ * such as "2 min" or "45 sec", at least a second, for a time left; none
+ * once `iso` has passed, when the work it was reckoned for has run past it.
+ */
+export const formatLeft = (lang: string, iso: string, now: number): string | undefined => {
+  if (Date.parse(iso) <= now) return undefined;
+  const s = Math.max(1, Math.round((Date.parse(iso) - now) / 1000));
+  const unit = (n: number, u: "second" | "minute" | "hour" | "day") =>
+    new Intl.NumberFormat(lang, { style: "unit", unit: u, unitDisplay: "short" }).format(n);
+  if (s < 60) return unit(s, "second");
+  if (Math.round(s / 60) < 60) return unit(Math.round(s / 60), "minute");
+  if (Math.round(s / 3600) < 24) return unit(Math.round(s / 3600), "hour");
+  return unit(Math.round(s / 86400), "day");
+};
+
+export const formatPercent = (lang: string, ratio: number) =>
+  new Intl.NumberFormat(lang, { style: "percent" }).format(ratio);

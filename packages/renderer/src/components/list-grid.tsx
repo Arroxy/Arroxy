@@ -1,0 +1,297 @@
+// A list's rows under DESIGN.md's list rules, from the keyboard: one Tab
+// stop; the arrow, Home, End and Page keys move focus; Shift extends the
+// selection; Space adds or removes a row, Shift+Space as a Shift-click;
+// Enter opens it; the right and left arrows move through a row's buttons;
+// Cmd/Ctrl+A selects all; Escape clears a bulk selection; where rows have
+// text to find them by, typing its first letters moves to the next row it
+// starts, a space while typing being part of it. A grid when its rows hold buttons, else a listbox. Each
+// row takes its props from `useListRow`; what a pick does is the screen's
+// (view/selection.ts). A list beside what it shows, such as Profiles', picks
+// one row at a time, and its pick follows focus while what it shows is
+// beside it (`ListPage`). A list in sections, such as Profiles' groups, is
+// a group of them, each a `ListSection` under a header of the screen's own,
+// which may hold buttons no listbox may; its rows are still one Tab stop,
+// and the keys move across the sections.
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import type { How, Row } from "@/view/selection";
+import { isRendered } from "@/lib/rendered";
+import { useArea, useCommand } from "@/commands/dispatch";
+
+/** The list row an element is in, by its key, for finding it again once it is redrawn. */
+export const rowKeyOf = (el: Element): string | undefined =>
+  el.closest<HTMLElement>("[data-key]")?.dataset["key"];
+/** The row with this key under `root`, wherever it is drawn now. */
+export const rowOf = (root: ParentNode | null | undefined, key: string) =>
+  root?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`) ?? null;
+/** The picked row under `root`, of a list that picks one. */
+export const selectedRowOf = (root: ParentNode | null | undefined) =>
+  root?.querySelector<HTMLElement>("[aria-selected=true]") ?? null;
+
+/** How a click picks: Shift extends, Cmd/Ctrl adds or removes, else it replaces. */
+export const howOf = (e: React.MouseEvent | React.KeyboardEvent): How =>
+  e.shiftKey ? "range" : e.metaKey || e.ctrlKey ? "toggle" : "plain";
+
+type Ctx = {
+  readonly focus: string | undefined;
+  readonly kind: "grid" | "listbox";
+  readonly single: boolean;
+};
+const ListCtx = createContext<Ctx>({ focus: undefined, kind: "grid", single: false });
+
+/** A row's own props: its role, key, place in the Tab order, and no text selected by Shift+click. */
+export function useListRow(key: string, selected: boolean) {
+  const { focus, kind } = useContext(ListCtx);
+  return {
+    role: kind === "grid" ? "row" : "option",
+    "data-key": key,
+    "aria-selected": selected,
+    tabIndex: focus === key ? 0 : -1,
+    onMouseDown: (e: React.MouseEvent) => {
+      if (e.shiftKey) e.preventDefault();
+    },
+  } as const;
+}
+
+/** One section of a list in sections (`ListGrid`'s `sections`): its rows, as a listbox or grid of their own. */
+export function ListSection({ label, children }: { label: string; children: React.ReactNode }) {
+  const { kind, single } = useContext(ListCtx);
+  return (
+    <div role={kind} aria-multiselectable={!single} aria-label={label} className="flex flex-col">
+      {children}
+    </div>
+  );
+}
+
+/** How long after a key the next one typed still adds to what was typed, in ms. */
+const typeGap = 700;
+
+export function ListGrid({
+  kind = "grid",
+  pick = "many",
+  start,
+  label,
+  rows,
+  onPick,
+  onOpen,
+  onAll,
+  onClear,
+  onFocusRow,
+  reveal,
+  rowCount,
+  textOf,
+  elementRef,
+  className,
+  style,
+  sections = false,
+  children,
+}: {
+  /** A grid when rows hold buttons, a listbox when they don't. */
+  kind?: "grid" | "listbox";
+  /**
+   * How rows are picked: several at once (`many`); one at a time, where a
+   * move only moves focus and Enter or a click picks (`one`); or one that
+   * follows focus, each move picking (`follows`).
+   */
+  pick?: "many" | "one" | "follows";
+  /** The row that holds the Tab stop until focus comes in, such as the one shown; else the first. */
+  start?: string;
+  label: string;
+  rows: ReadonlyArray<Row>;
+  /** A pick on `key`; for a range from the keyboard, `from` is the row focus left. */
+  onPick: (key: string, how: How, from?: string) => void;
+  /** Enter on a row. */
+  onOpen: (key: string) => void;
+  onAll?: () => void;
+  onClear?: (() => void) | undefined;
+  /** The row that holds the Tab stop, for a virtualized list to keep it drawn. */
+  onFocusRow?: (key: string | undefined) => void;
+  /** Brings a row not drawn yet into view, for a virtualized list. */
+  reveal?: (key: string) => void;
+  /**
+   * How many rows it has, drawn or not, for a virtualized list, whose rows
+   * then each say their place (`aria-rowindex`).
+   */
+  rowCount?: number;
+  /** A row's text that typing its first letters finds, such as a title; none turns typing off. */
+  textOf?: (key: string) => string | undefined;
+  /** Whether its rows sit in `ListSection`s, the list then a group of them. */
+  sections?: boolean;
+  /** The list's element, which scrolls its rows. */
+  elementRef?: React.RefObject<HTMLDivElement | null>;
+  className?: string;
+  style?: React.CSSProperties;
+  children: React.ReactNode;
+}) {
+  const single = pick !== "many";
+  const ref = useRef<HTMLDivElement | null>(null);
+  const inside = useRef(false);
+  const [focus, setFocus] = useState<string>();
+  // What was typed to find a row, and when its last key came.
+  const typed = useRef({ text: "", at: -Infinity });
+  // The row the last move went to: a row shown a frame later takes focus only
+  // if no move has gone elsewhere since.
+  const going = useRef<string>(undefined);
+  const current = rows.some((r) => r.key === focus)
+    ? focus
+    : rows.some((r) => r.key === start)
+      ? start
+      : rows[0]?.key;
+  useEffect(() => onFocusRow?.(current), [current, onFocusRow]);
+  const rowEl = (key: string | undefined) =>
+    key === undefined
+      ? null
+      : ref.current?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`);
+  // A focused row redrawn elsewhere (it moved section) takes focus back, but
+  // only from nowhere: never from a field the user went to, and never moving
+  // the page under the pointer: a button pressed lower in a scrolled pane
+  // would be missed by its own click.
+  useEffect(() => {
+    const at = document.activeElement;
+    if (inside.current && (!at || at === document.body))
+      rowEl(current)?.focus({ preventScroll: true });
+    // `go` scrolls the row it goes to into view.
+    else if (at === ref.current) rowEl(current)?.focus({ preventScroll: true });
+  });
+  const go = (key: string | undefined) => {
+    if (key === undefined) return;
+    setFocus(key);
+    going.current = key;
+    const show = () => {
+      if (going.current !== key) return;
+      const el = rowEl(key);
+      el?.focus();
+      el?.scrollIntoView({ block: "nearest" });
+    };
+    if (rowEl(key) || !reveal) show();
+    else {
+      // The row focus leaves may be drawn only while it has focus, and go when
+      // the list redraws for the one revealed: the list itself holds focus
+      // meanwhile, so keys typed in between act on the row it goes to rather
+      // than fall to the page.
+      // It is focusable only then, so a click between rows still leaves the list.
+      const list = ref.current;
+      if (inside.current && list) {
+        list.tabIndex = -1;
+        list.focus({ preventScroll: true });
+      }
+      reveal(key);
+      // A row just revealed is drawn on the next frame.
+      requestAnimationFrame(show);
+    }
+  };
+  // Select all is the command table's, on any keyboard layout.
+  const list = useArea("list", ref);
+  useCommand("list.all", () => onAll?.(), { area: list, enabled: () => onAll !== undefined });
+  return (
+    <div
+      ref={(el) => {
+        ref.current = el;
+        if (elementRef) elementRef.current = el;
+      }}
+      data-commands={list["data-commands"]}
+      role={sections ? "group" : kind}
+      aria-multiselectable={sections ? undefined : !single}
+      aria-rowcount={rowCount}
+      aria-label={label}
+      style={style}
+      className={className === undefined ? "outline-none" : `outline-none ${className}`}
+      // Marks a scrolled list, so a screen can draw the edge its rows go under.
+      onScroll={(e) =>
+        e.currentTarget.toggleAttribute("data-scrolled", e.currentTarget.scrollTop > 0)
+      }
+      onFocus={(e) => {
+        inside.current = true;
+        const k = (e.target as HTMLElement).closest<HTMLElement>("[data-key]")?.dataset["key"];
+        if (k) setFocus(k);
+      }}
+      onBlur={(e) => {
+        if (e.target === ref.current) ref.current.removeAttribute("tabindex");
+        const to = e.relatedTarget as Node | null;
+        if (to) inside.current = !!ref.current?.contains(to);
+        // Focus going nowhere: a click outside, unless its row was just redrawn elsewhere.
+        else queueMicrotask(() => (e.target as Node).isConnected && (inside.current = false));
+      }}
+      onKeyDown={(e) => {
+        // On the list itself, a key acts on the row it is going to.
+        const onList = e.target === ref.current;
+        const row = onList
+          ? rowEl(current)
+          : (e.target as HTMLElement).closest<HTMLElement>("[data-key]");
+        const key = onList ? current : row?.dataset["key"];
+        if ((!row && !onList) || key === undefined) return;
+        const i = rows.findIndex((r) => r.key === key);
+        const onRow = onList || e.target === row;
+        const tall = (row ?? ref.current?.querySelector<HTMLElement>("[data-key]"))?.offsetHeight;
+        const page = tall
+          ? Math.max(1, Math.floor((ref.current?.clientHeight ?? 0) / tall) - 1)
+          : 1;
+        const move = (n: number) => {
+          e.preventDefault();
+          const to = rows[Math.min(rows.length - 1, Math.max(0, n))]?.key;
+          if (to !== undefined && pick === "follows") onPick(to, "plain");
+          else if (to !== undefined && !single && e.shiftKey) onPick(to, "range", key);
+          go(to);
+        };
+        // Typing finds a row: the letters typed within a moment of each other
+        // make one prefix; a first key moves past the focused row, so typing
+        // it again steps through the rows it starts.
+        // Shift+Space and any other key end the typing.
+        const typing = e.timeStamp - typed.current.at < typeGap && typed.current.text !== "";
+        if (
+          textOf &&
+          onRow &&
+          e.key.length === 1 &&
+          !e.metaKey &&
+          !e.ctrlKey &&
+          !e.altKey &&
+          // Typing starts on a letter or a digit.
+          (typing ? !(e.key === " " && e.shiftKey) : /[\p{L}\p{N}]/u.test(e.key))
+        ) {
+          e.preventDefault();
+          const text = (typing ? typed.current.text : "") + e.key.toLocaleLowerCase();
+          typed.current = { text, at: e.timeStamp };
+          const from = Math.max(0, i) + (text.length === 1 ? 1 : 0);
+          const hit = [...rows.slice(from), ...rows.slice(0, from)].find((r) =>
+            textOf(r.key)?.toLocaleLowerCase().startsWith(text),
+          );
+          if (hit) go(hit.key);
+          return;
+        }
+        typed.current = { text: "", at: -Infinity };
+        if (e.key === "ArrowDown") move(i + 1);
+        else if (e.key === "ArrowUp") move(i - 1);
+        else if (e.key === "Home") move(0);
+        else if (e.key === "End") move(rows.length - 1);
+        else if (e.key === "PageDown") move(i + page);
+        else if (e.key === "PageUp") move(i - page);
+        else if (e.key === " " && onRow) {
+          e.preventDefault();
+          onPick(key, single ? "plain" : e.shiftKey ? "range" : "toggle");
+        } else if (e.key === "Enter" && onRow && !e.metaKey && !e.ctrlKey) {
+          // With Cmd or Ctrl it is a command's key (Download), not Open.
+          e.preventDefault();
+          onOpen(key);
+        } else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+          if (!row) return;
+          // Only those shown: a button a narrow window hides takes no focus.
+          const stops = [
+            row,
+            ...[...row.querySelectorAll<HTMLElement>("button:not(:disabled)")].filter(isRendered),
+          ];
+          const at = stops.indexOf(e.target as HTMLElement);
+          const rtl = getComputedStyle(row).direction === "rtl";
+          const next = stops[at + ((e.key === "ArrowRight") !== rtl ? 1 : -1)];
+          if (at < 0 || !next) return;
+          e.preventDefault();
+          next.focus();
+        } else if (e.key === "Escape" && onClear) {
+          // Steps back one level: the selection first, the details after.
+          e.preventDefault();
+          onClear();
+        }
+      }}
+    >
+      <ListCtx.Provider value={{ focus: current, kind, single }}>{children}</ListCtx.Provider>
+    </div>
+  );
+}

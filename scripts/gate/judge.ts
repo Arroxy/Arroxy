@@ -1,0 +1,190 @@
+// What each CI run on a release candidate's commit counts for in the
+// release gate (gate.ts; the record's rules are record.ts's).
+// `check.yml` runs and `release.yml` runs (the release build) are sorted by
+// where they ran:
+//
+// - a run on `queue` (pushed by the landing queue, or dispatched there when
+//   a push showed no run) is judged by the landing queue's own rule
+//   (`stackVerdict`): a run cancelled with no failure, or skipped, tested
+//   nothing and is passed over;
+// - a push to `next` or to a work branch is ignored: `next`'s run of a
+//   commit that passed on `queue` skips every row, and a work branch's
+//   run, Windows only where its files ask for it, is judged again by the
+//   queue's;
+// - every other run (a dispatch anywhere but `queue`: the gate's own, at the
+//   commit, and anyone else's) gets the strict rule: only `success` is
+//   green.
+//
+// A `screens.yml` run (every screens test, which a queue run may run only
+// some of) gets the strict rule too, and covers the systems whose verdict
+// its own jobs posted on the commit (screens-run.ts), each linked to its
+// run: its matrix keeps a row to skip when there is nothing to run, so its
+// jobs' names don't say what ran.  Forgejo keeps only the latest status per
+// context, so a later run's verdict hides an earlier run's: the earlier one
+// then covers only what is still its own, and is red when it ended other
+// than `success` whatever its verdicts say.  A run that posted none tested
+// nothing and is passed over.
+//
+// Under either rule a job past its first attempt makes the run red, whether
+// it was re-run before or after the gate first read it: Forgejo's Re-run
+// keeps the run and changes its result, so a rerun to green would otherwise
+// read as a pass.  Forgejo's API has no attempt field; it keeps one task per
+// attempt of a job, all listed by `actions/tasks` under the run's number and
+// the job's name (Forgejo 15, `PrepareNextAttempt`).
+
+import type { Job, Run, Status } from "../ci-wait.ts";
+import { QUEUE, stackVerdict, WORKFLOW } from "../queue/forgejo.ts";
+import { LINUX, verdictContext, WINDOWS } from "../screens-run.ts";
+
+/** The release build's workflow (`.forgejo/workflows/release.yml`). */
+export const RELEASE_WORKFLOW = "release.yml";
+
+/** The full screens run's workflow (`.forgejo/workflows/screens.yml`). */
+export const SCREENS_WORKFLOW = "screens.yml";
+
+/** The system each job of the full screens run covers. */
+const SCREENS_JOBS: ReadonlyArray<readonly [string, System]> = [
+  [LINUX.job, "linux"],
+  [WINDOWS.job, "windows"],
+];
+
+/**
+ * The system each runner label in `check.yml`'s and `release.yml`'s
+ * matrices runs, which Forgejo puts among the values in a job's name, as in
+ * `check (2, linux suite, checks and suite, queue, 20)` or `build (docker)`.
+ */
+export const SYSTEM_OF_RUNNER: Readonly<Record<string, System>> = {
+  docker: "linux",
+  queue: "linux",
+  windows: "windows",
+  "windows-suite": "windows",
+  macos: "macos",
+};
+
+export type System = "linux" | "windows" | "macos";
+
+/** How a run counts: by the landing queue's rule, or by the strict one. */
+export type Rule = "queue" | "strict";
+
+/** One counted run of the commit, judged. */
+export interface Judged<R extends Run = Run> {
+  readonly run: R;
+  readonly rule: Rule;
+  /** The systems its jobs ran on, in `SYSTEM_OF_RUNNER`'s order. */
+  readonly systems: ReadonlyArray<System>;
+  /**
+   * `going` until it ends; `passed_over` for a `queue` run that tested
+   * nothing; then `green` or `red`.  `why` is the row's note.
+   */
+  readonly verdict: "going" | "passed_over" | "green" | "red";
+  readonly why: string;
+}
+
+const ruleOf = (run: Run): Rule | undefined =>
+  run.prettyref === QUEUE ? "queue" : run.trigger_event === "push" ? undefined : "strict";
+
+const systemOf = (jobName: string): System | undefined => {
+  const values = /\((.*)\)\s*$/.exec(jobName)?.[1]?.split(",") ?? [];
+  for (const v of values) {
+    const system = SYSTEM_OF_RUNNER[v.trim()];
+    if (system !== undefined) return system;
+  }
+  return undefined;
+};
+
+const GOING: ReadonlySet<string> = new Set(["waiting", "running", "blocked"]);
+
+/** Whether a run in Forgejo's `status` may still end otherwise; any other status has ended. */
+export const isGoing = (status: string): boolean => GOING.has(status);
+
+const verdictOf = (
+  run: Run,
+  rule: Rule,
+  attempts: number,
+  statuses: ReadonlyArray<Status>,
+): Pick<Judged, "verdict" | "why"> => {
+  if (attempts > 1) return { verdict: "red", why: `a job ran ${attempts} times (re-run)` };
+  if (rule === "queue")
+    switch (stackVerdict(run, statuses)) {
+      case "none":
+      case "going":
+        return { verdict: "going", why: run.status };
+      case "cancelled":
+        return { verdict: "passed_over", why: `${run.status} with nothing tested` };
+      case "red":
+        return { verdict: "red", why: run.status };
+      case "passed":
+        return { verdict: "green", why: run.status };
+    }
+  if (run.status === "success") return { verdict: "green", why: run.status };
+  return { verdict: isGoing(run.status) ? "going" : "red", why: run.status };
+};
+
+/**
+ * A `screens.yml` run judged by the verdicts its jobs posted on the commit,
+ * each linked to its run: green when every one it posted passed and the run
+ * ended `success`, passed over when it posted none.
+ */
+const screensJudged = <R extends Run>(
+  run: R,
+  attempts: number,
+  statuses: ReadonlyArray<Status>,
+): Judged<R> => {
+  const own = SCREENS_JOBS.flatMap(([job, system]) => {
+    const s = statuses.find(
+      (x) =>
+        x.context === verdictContext(job) && x.target_url.endsWith(`/runs/${run.index_in_repo}`),
+    );
+    return s === undefined ? [] : [{ system, state: s.status }];
+  });
+  const systems = [...new Set(Object.values(SYSTEM_OF_RUNNER))].filter((sys) =>
+    own.some((o) => o.system === sys),
+  );
+  const base = { run, rule: "strict" as const, systems };
+  if (attempts > 1) return { ...base, verdict: "red", why: `a job ran ${attempts} times (re-run)` };
+  // A run that ended with a verdict still `pending` (cancelled, timed out, its runner lost) gave none: red.
+  if (isGoing(run.status)) return { ...base, verdict: "going", why: run.status };
+  if (own.length === 0 && run.status === "success")
+    return { ...base, verdict: "passed_over", why: "it posted no verdict: nothing to run" };
+  return run.status === "success" && own.every((o) => o.state === "success")
+    ? { ...base, verdict: "green", why: run.status }
+    : {
+        ...base,
+        verdict: "red",
+        why: `${run.status}${own.length === 0 ? "" : `: ${own.map((o) => `${o.system} ${o.state}`).join(", ")}`}`,
+      };
+};
+
+/**
+ * Every `check.yml`, `release.yml` and `screens.yml` run of one commit that counts, oldest
+ * first, each judged.  `runs` are the commit's runs, `tasks` every task of
+ * them (all attempts; more tasks do no harm), `statuses` the commit's
+ * statuses, where a cancelled `queue` run's jobs record their failures.
+ */
+export const judgeCommit = <R extends Run>(
+  runs: ReadonlyArray<R>,
+  tasks: ReadonlyArray<Job>,
+  statuses: ReadonlyArray<Status>,
+): ReadonlyArray<Judged<R>> =>
+  runs
+    .filter(
+      (r) =>
+        r.workflow_id === WORKFLOW ||
+        r.workflow_id === RELEASE_WORKFLOW ||
+        r.workflow_id === SCREENS_WORKFLOW,
+    )
+    .slice()
+    .sort((a, b) => a.id - b.id)
+    .flatMap((run) => {
+      const rule = ruleOf(run);
+      if (rule === undefined) return [];
+      const perJob = new Map<string, number>();
+      for (const t of tasks)
+        if (t.run_number === run.index_in_repo) perJob.set(t.name, (perJob.get(t.name) ?? 0) + 1);
+      const ran = new Set([...perJob.keys()].map(systemOf));
+      const systems = [...new Set(Object.values(SYSTEM_OF_RUNNER))].filter((s) => ran.has(s));
+      const attempts = Math.max(0, ...perJob.values());
+      if (run.workflow_id === SCREENS_WORKFLOW) return [screensJudged(run, attempts, statuses)];
+      const judged: Judged<R> = { run, rule, systems, ...verdictOf(run, rule, attempts, statuses) };
+      return [judged];
+    });

@@ -1,0 +1,470 @@
+// What the tray, the taskbar and the dock show of the queue's record, the
+// shortcut as Electron takes it, the Pause the menu applies, and the words
+// that answer Download the copied link.
+
+import type { Read } from "@arroxy/contract/codec";
+import type { QueueRecord } from "@arroxy/contract/records";
+import { names } from "@arroxy/client/names";
+import { expect, expectTypeOf, it } from "vitest";
+import {
+  accelerator,
+  devicePrefs,
+  type Hotkey,
+  keysText,
+  addedText,
+  type NeedsSeen,
+  needsYou,
+  type QueueSeen,
+  reviewed,
+  skippedText,
+  trayStatus,
+  useNames,
+} from "../src/status.ts";
+
+const pause = {
+  code: "pause_downloads",
+  message: "the core's words for pause",
+  call: { _tag: "edit", batch: [{ ref: { _tag: "queue" }, patch: { want: "paused" } }] },
+};
+const resume = {
+  code: "resume_downloads",
+  message: "the core's words for resume",
+  call: { _tag: "edit", batch: [{ ref: { _tag: "queue" }, patch: { want: "go" } }] },
+};
+
+it.each([
+  {
+    name: "nothing while idle",
+    q: {},
+    is: { progress: undefined, line: "Nothing downloading", paused: false },
+  },
+  {
+    name: "a fraction of the batch's bytes",
+    q: {
+      sections: [{ key: { section: "downloading" }, count: 2 }],
+      progress: { done: 25, total: 100 },
+    },
+    is: { progress: 0.25, line: "2 downloading · 25%", paused: false },
+  },
+  {
+    name: "how far the work is where the core says it, its merges counted, not the bytes' fraction",
+    q: {
+      sections: [{ key: { section: "downloading" }, count: 1 }],
+      progress: { done: 20, total: 20, share: 0.625 },
+    },
+    is: { progress: 0.625, line: "1 downloading · 62%", paused: false },
+  },
+  {
+    name: "a fraction marked as about, while the batch's size is an estimate",
+    q: {
+      sections: [{ key: { section: "downloading" }, count: 1 }],
+      progress: { done: 25, total: 100, estimate: true as const },
+    },
+    is: { progress: 0.25, line: "1 downloading · about 25%", paused: false },
+  },
+  {
+    name: "a full bar when more is done than the batch's size",
+    q: {
+      sections: [{ key: { section: "downloading" }, count: 1 }],
+      progress: { done: 120, total: 100 },
+    },
+    is: { progress: 1, line: "1 downloading · 100%", paused: false },
+  },
+  {
+    name: "the core's Downloading section, not every started task",
+    q: {
+      sections: [
+        { key: { section: "needsYou" }, count: 1 },
+        { key: { section: "downloading" }, count: 2 },
+        { key: { section: "inLine" }, count: 4 },
+      ],
+      needsYou: 1,
+    },
+    is: { line: "2 downloading · 1 needs you" },
+  },
+  {
+    name: "nothing downloading while its only started task asks a question",
+    q: {
+      sections: [
+        { key: { section: "needsYou" }, count: 1 },
+        { key: { section: "downloading" }, count: 0 },
+      ],
+      needsYou: 1,
+    },
+    is: { line: "Nothing downloading · 1 needs you" },
+  },
+  {
+    name: "indeterminate while a task in the batch has no size yet",
+    q: { sections: [{ key: { section: "downloading" }, count: 1 }], progress: {} },
+    is: { progress: "indeterminate", line: "1 downloading", paused: false },
+  },
+  {
+    name: "Needs you as the core counts it, its own notices with the tasks",
+    q: {
+      sections: [{ key: { section: "downloading" }, count: 1 }],
+      progress: { done: 1, total: 4 },
+      needsPerson: { count: 2 },
+      needsYou: 3,
+    },
+    is: { progress: 0.25, line: "1 downloading · 25% · 3 need you", paused: false },
+  },
+  {
+    name: "one task that needs you, from an older core with no Needs you total",
+    q: { needsPerson: { count: 1 } },
+    is: { progress: undefined, line: "Nothing downloading · 1 needs you", paused: false },
+  },
+  {
+    name: "the queue's pause",
+    q: { want: "paused", progress: { done: 10, total: 40 } },
+    is: { progress: 0.25, line: "Downloads paused", paused: true },
+  },
+])("the tray shows $name", ({ q, is }) => {
+  expect(trayStatus(q)).toMatchObject(is);
+});
+
+// The shell takes the record undecoded, so only typecheck ties what the
+// tray reads to what the contract sends: a field renamed or retyped there,
+// such as Needs you's total, fails here rather than falling back silently.
+// (`actions` stays out: the contract's call isn't typed as one with a `_tag`.)
+type Fields = Exclude<keyof QueueSeen, "actions">;
+type Contract = Read<typeof QueueRecord>;
+expectTypeOf<Fields>().toExtend<keyof Contract>();
+expectTypeOf<Pick<Contract, Fields>>().toExtend<Pick<QueueSeen, Fields>>();
+
+it.each([
+  { name: "Pause downloads", a: pause },
+  { name: "Resume downloads", a: resume },
+])(
+  "the menu offers the queue's own $name, as the core offers it and the catalog words it",
+  ({ name, a }) => {
+    const seen = trayStatus({
+      actions: [{ code: "retry_tool", message: "x", call: { _tag: "edit" } }, a],
+    });
+    expect({ toggle: seen.toggle, label: seen.toggleLabel }).toEqual({ toggle: a, label: name });
+  },
+);
+
+it("what an applied write skipped is said in the catalog's words", () => {
+  expect(
+    skippedText({
+      results: [
+        {
+          skipped: [{ code: "ignored_input", message: "the core's words" }],
+          notices: [],
+        },
+      ],
+      notices: [],
+    }),
+  ).toEqual(["Not a link Arroxy downloads"]);
+});
+
+// Hand-written, modeled on the app update's actions as the core's record offers them.
+it("the menu offers Restart to update once the core offers it, and not while the update is only offered", () => {
+  const update = {
+    code: "update",
+    message: "the core's words for the update",
+    call: { _tag: "edit", batch: [{ ref: { _tag: "queue" }, patch: { update: "1.2.0" } }] },
+  };
+  const restart = {
+    code: "restart_to_update",
+    params: { version: "1.2.0", file: "/data/update/1.2.0/a.AppImage", size: 10, sha512: "x" },
+    message: "the core's words for restart",
+  };
+  expect({
+    offered: trayStatus({ actions: [update] }).restart,
+    ready: trayStatus({ actions: [restart] as never }).restart,
+  }).toEqual({ offered: undefined, ready: "Restart to update" });
+});
+
+it("Pause asks what its dry run says it costs, then applies all or nothing at the dry run's revision", () => {
+  expect(
+    reviewed(pause, {
+      results: [
+        {
+          revision: 41,
+          skipped: [],
+          notices: [{ code: "live_gap_ahead", message: "the core's words", params: { count: 1 } }],
+        },
+      ],
+      notices: [],
+    }),
+  ).toEqual({
+    costs: ["Pausing leaves a gap in 1 live recording"],
+    method: "edit",
+    payload: {
+      batch: [{ ref: { _tag: "queue" }, patch: { want: "paused" }, revision: 41 }],
+      atomic: true,
+    },
+  });
+});
+
+it.each([
+  { hotkey: { key: "D", modifiers: ["primary", "shift"] }, is: "CommandOrControl+Shift+D" },
+  { hotkey: { key: "PageUp", modifiers: ["alt"] }, is: "Alt+PageUp" },
+  { hotkey: { key: "F9", modifiers: [] }, is: "F9" },
+])("the shortcut $is is Electron's accelerator for it", ({ hotkey, is }) => {
+  expect(accelerator(hotkey as Hotkey)).toBe(is);
+});
+
+it.each([
+  { hotkey: { key: "D", modifiers: ["primary", "shift"] }, mac: "⇧⌘D", others: "Ctrl+Shift+D" },
+  { hotkey: { key: "Up", modifiers: ["alt", "primary"] }, mac: "⌥⌘↑", others: "Ctrl+Alt+↑" },
+  { hotkey: { key: "F9", modifiers: [] }, mac: "F9", others: "F9" },
+  {
+    hotkey: { key: "K", modifiers: ["alt", "primary", "shift"] },
+    mac: "⌥⇧⌘K",
+    others: "Ctrl+Alt+Shift+K",
+  },
+])("the shortcut reads $mac on macOS and $others elsewhere", ({ hotkey, mac, others }) => {
+  expect(keysText(hotkey as Hotkey, "darwin")).toBe(mac);
+  expect(keysText(hotkey as Hotkey, "win32")).toBe(others);
+  expect(keysText(hotkey as Hotkey, "linux")).toBe(others);
+});
+
+const link = "https://a.example/watch?v=1";
+it.each([
+  {
+    name: "how many it added, and the link",
+    r: { outcome: "created", tasks: [{ state: {} }], skipped: [], notices: [] },
+    is: { title: "Added 1 download", body: link },
+  },
+  {
+    name: "how many it added, when it is several",
+    links: ["https://a.example/a", "https://a.example/b"],
+    r: {
+      outcome: "created",
+      tasks: [{ state: {} }, { state: {} }],
+      skipped: [],
+      notices: [],
+    },
+    is: { title: "Added 2 downloads", body: "" },
+  },
+  {
+    name: "a question the add waits on",
+    r: {
+      outcome: "created",
+      tasks: [{ state: { wait: { _tag: "question", message: "the core's words" } } }],
+      skipped: [],
+      notices: [],
+    },
+    is: { title: "Added 1 download", body: `${link}\nWaiting for an answer` },
+  },
+  {
+    name: "what it added in part, and why not the rest",
+    links: [link, "https://a.example/about"],
+    r: {
+      outcome: "partial",
+      tasks: [{ state: {} }],
+      skipped: [
+        {
+          code: "ignored_input",
+          message: "the core's words",
+          params: {
+            reason: { code: "unsupported_scheme", message: "x", params: { scheme: "ftp" } },
+          },
+        },
+      ],
+      notices: [],
+    },
+    is: { title: "Added 1 download", body: "Arroxy doesn't open ftp links" },
+  },
+  {
+    name: "why it refused",
+    r: {
+      outcome: "refused",
+      tasks: [],
+      skipped: [{ code: "ignored_input", message: "the core's words" }],
+      notices: [],
+    },
+    is: { title: "Nothing added", body: "Not a link Arroxy downloads" },
+  },
+  {
+    name: "the subscription the link already has",
+    r: {
+      outcome: "existing",
+      tasks: [],
+      skipped: [],
+      notices: [
+        { code: "subscription_exists", message: "the core's words", params: { choices: "other" } },
+      ],
+    },
+    is: {
+      title: "Already subscribed",
+      body: `${link}\nAlready subscribed to this list and kind`,
+    },
+  },
+] as ReadonlyArray<{
+  name: string;
+  links?: ReadonlyArray<string>;
+  r: Parameters<typeof addedText>[1];
+  is: object;
+}>)("the copied link's add says $name", ({ links, r, is }) => {
+  expect(addedText(links ?? [link], r)).toEqual(is);
+});
+
+// The notifications `needsYou` sends, each burst told when the test says
+// the moment has come.
+const teller = () => {
+  const sent: Array<{ title: string; body: string }> = [];
+  const due: Array<() => void> = [];
+  const n = needsYou(
+    (title, body) => sent.push({ title, body }),
+    (f) => void due.push(f),
+  );
+  const burst = (...tasks: ReadonlyArray<NeedsSeen>) => {
+    for (const t of tasks) n.task(t);
+    for (const f of due.splice(0)) f();
+    return sent.splice(0);
+  };
+  return { n, burst };
+};
+const input = { _tag: "link", url: "https://a.example/watch?v=1" };
+const failed = (id: string, epoch = 1): NeedsSeen => ({
+  ref: { _tag: "task", id },
+  epoch,
+  input,
+  state: { failure: { code: "gone", message: "the core's words", params: { site: "example" } } },
+});
+const asks = (id: string): NeedsSeen => ({
+  ref: { _tag: "task", id },
+  epoch: 1,
+  input,
+  state: { wait: { _tag: "question", message: "the core's words" } },
+});
+const one = (why: string) => [
+  { title: "A download needs you", body: `${why}\nhttps://a.example/watch?v=1` },
+];
+
+const held = (code: string, message: string): NeedsSeen => ({
+  ref: { _tag: "task", id: "t9" },
+  epoch: 1,
+  input,
+  state: {
+    wait: {
+      _tag: "held",
+      step: "fetch",
+      hold: {
+        code,
+        message,
+        params:
+          code === "sign_in"
+            ? { site: "example", why: "unknown", tried: [] }
+            : code === "folder_full"
+              ? { path: "/Volumes/Media", need: 1_000_000 }
+              : { site: "example" },
+      },
+      message,
+    },
+  },
+});
+
+it("a download that comes to need you is told once per attempt and reason, with why", () => {
+  useNames(names({ sites: [{ site: "example", name: "Example Site" }] }));
+  const { burst } = teller();
+  expect({
+    signIn: burst(held("sign_in", "the core's words")),
+    folderFullAfterSigningIn: burst(held("folder_full", "the core's words")),
+    asks: burst(asks("t1")),
+    // Paused, then resumed: the same task, attempt and reason.
+    resumed: burst(asks("t1")),
+    failsAfterTheAnswer: burst(failed("t1")),
+    retriedAndFailedAgain: burst(failed("t1", 2)),
+  }).toEqual({
+    signIn: one("Waiting for a sign-in to Example Site"),
+    folderFullAfterSigningIn: one("No room in /Volumes/Media"),
+    asks: one("Waiting for an answer"),
+    resumed: [],
+    failsAfterTheAnswer: one("Removed at Example Site"),
+    retriedAndFailedAgain: one("Removed at Example Site"),
+  });
+  useNames(undefined);
+});
+
+it("downloads that come to need you at once are one notification, counting only the new ones", () => {
+  const { burst } = teller();
+  burst(failed("t1"));
+  expect({
+    oneNewBesideATold: burst(failed("t1"), failed("t2")),
+    twice: burst(failed("t3"), failed("t3")),
+    several: burst(failed("t4"), asks("t5")),
+  }).toEqual({
+    oneNewBesideATold: one("Removed at example"),
+    twice: one("Removed at example"),
+    several: [{ title: "2 downloads need you", body: "Open Arroxy to see them." }],
+  });
+});
+
+// A tool that can't be set up is told at once, even with nothing queued.
+it("core notices that need you are told once as they come, together in one notification, and never one that doesn't or while notifications are off", () => {
+  const { n, burst } = teller();
+  // Hand-written, modeled on the queue record's notices (outcomes.ts, Notice).
+  const damaged = {
+    id: "tool_check_failed:yt-dlp",
+    at: "2026-11-12T10:00:00.000000Z",
+    code: "tool_check_failed",
+    params: { tool: "yt-dlp" },
+    message: "the core's words",
+    needsPerson: true,
+  };
+  const stale = {
+    id: "manifest_stale",
+    at: "2026-11-12T10:00:00.000000Z",
+    code: "manifest_stale",
+    message: "the core's words",
+  };
+  const noBuild = {
+    id: "no_tool_for_platform:gallery-dl",
+    at: "2026-11-12T10:00:00.000000Z",
+    code: "no_tool_for_platform",
+    params: { tool: "gallery-dl" },
+    message: "the core's words",
+    needsPerson: true,
+  };
+  n.notices([damaged, stale, noBuild]);
+  const first = burst();
+  n.notices([damaged, stale]);
+  const again = burst();
+  // Failed again later, after a Set up again.
+  n.notices([{ ...damaged, at: "2026-11-12T11:00:00.000000Z" }]);
+  const later = burst();
+  // Off, it is marked told, so turning them on tells none of it.
+  n.notifications(false);
+  n.notices([{ ...damaged, at: "2026-11-12T12:00:00.000000Z" }]);
+  n.notifications(true);
+  n.notices([{ ...damaged, at: "2026-11-12T12:00:00.000000Z" }]);
+  expect({ first, again, later, whileOff: burst() }).toEqual({
+    // Those that come at once are one notification.
+    first: [
+      {
+        title: "Arroxy needs you",
+        body: "yt-dlp keeps arriving damaged\ngallery-dl has no build for this computer",
+      },
+    ],
+    again: [],
+    later: [{ title: "Arroxy needs you", body: "yt-dlp keeps arriving damaged" }],
+    whileOff: [],
+  });
+});
+
+it("with notifications off nothing is told, and turning them on tells none of what came meanwhile", () => {
+  const { n, burst } = teller();
+  n.notifications(false);
+  const off = burst(failed("t1"));
+  n.notifications(true);
+  expect({ off, on: burst(failed("t1")), next: burst(failed("t2")) }).toEqual({
+    off: [],
+    on: [],
+    next: one("Removed at example"),
+  });
+});
+
+it.each([
+  { name: "what it ships with", d: { shipped: { clipboardWatch: true } }, on: true },
+  {
+    name: "the device's own choice over what it ships with",
+    d: { spec: { clipboardWatch: false }, shipped: { clipboardWatch: true } },
+    on: false,
+  },
+])("the clipboard watch follows $name", ({ d, on }) => {
+  expect(devicePrefs(d).clipboardWatch).toBe(on);
+});

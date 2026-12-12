@@ -1,0 +1,24 @@
+{
+  "name": "@arroxy/cli",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "node ../../scripts/heavy.ts run --label typecheck -- tsc -p ."
+  },
+  "dependencies": {
+    "@arroxy/client": "workspace:*",
+    "@arroxy/contract": "workspace:*",
+    "@arroxy/mcp": "workspace:*",
+    "@arroxy/os": "workspace:*",
+    "@effect/platform-node": "catalog:",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@arroxy/core": "workspace:*",
+    "@effect/vitest": "catalog:"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "notes": {
+    "v1_0_0": {
+      "command-line_lead": "Arroxy op de opdrachtregel",
+      "command-line": "Voeg links toe, volg ze, pauzeer en hervat ze vanuit een terminal met de opdracht arroxy, zodat je scripts en je eigen AI-agent Arroxy ook kunnen gebruiken.",
+      "import": "Als je de vorige versie van Arroxy gebruikte, biedt Arroxy bij de eerste start aan om je instellingen, je profielen en de herkomst van je aanmeldingen over te zetten; je ziet eerst wat er wordt overgezet. Je wachtrij, je geschiedenis en je aanmeldingen in Verkennen blijven achter, dus een link die je eerder hebt gedownload, wordt opnieuw gedownload als je hem opnieuw plakt.",
+      "known-reddit-lists": "Bekend probleem: de lijsten New, Hot en Rising van een subreddit worden niet gedownload, omdat Reddit ze weigert. Top- en Best-lijsten, losse posts en video's werken als je bij Reddit bent aangemeld, en Arroxy laat het weten als dat gebeurt.",
+      "known-tumblr-limit": "Bekend probleem: Tumblr-downloads delen één dagelijks quotum met iedereen die hetzelfde hulpprogramma voor downloaden gebruikt. Als het op is, wachten je Tumblr-downloads tot het quotum wordt vernieuwd, of je kunt ook een eigen Tumblr-sleutel toevoegen in Instellingen.",
+      "library-types_lead": "Bestandsnamen die passen bij wat je verzamelt",
+      "library-types": "Geef aan of het muziek, series, films, podcasts, manga, afbeeldingen of iets anders is, of laat Arroxy het aan de hand van de link bepalen. Arroxy geeft de bestanden dan passende namen en nummers.",
+      "site-profile_lead": "Een profiel per site",
+      "site-profile": "Vink Onthouden aan naast het profiel in de toevoegbalk en elke link van die site krijgt dat profiel, tot je het wijzigt op het scherm Sites. Een profiel dat je kiest zonder Onthouden aan te vinken, geldt alleen voor die download.",
+      "sites_lead": "Foto's, galerijen en manga, niet alleen video's",
+      "sites": "Download van Instagram, X, Bluesky, Tumblr, Imgur, DeviantArt en MangaDex, en via directe afbeeldingslinks.",
+      "mcp-adapter_lead": "Je AI-agent kan Arroxy gebruiken",
+      "mcp-adapter": "Voeg Arroxy met één klik vanuit het nieuwe scherm Agents toe aan een agent-app die MCP spreekt, zoals Claude Desktop, Grok Build, VS Code, LM Studio of Kiro, of geef je codeeragent, zoals Claude Code of Codex, de prompt die Agents toont. Je agent kan dan links en afspeellijsten downloaden, ze tot aan hun bestanden volgen, uitzoeken waarom iets vastzit en het pauzeren of opnieuw proberen, en je agent-app vraagt het je voordat de agent iets verwijdert of een bestand opnieuw maakt dat je al hebt.",
+      "mcp-questions": "Als een download een vraag stelt, zoals welk soort er gemaakt moet worden of welke lijstitems van een afspeellijst je wilt, legt een AI-agent-app die formulieren toont de vraag daar aan je voor als die in een formulier past; weigeren staat dan gelijk aan Niet downloaden in Arroxy. Anders krijgt de agent de vraag om die te beantwoorden of aan jou te stellen.",
+      "mcp-site-text-marked": "Tekst die van een website komt, zoals de titel van een video of de naam van de uploader, komt via MCP bij je AI-agent aan, gemarkeerd als tekst van de site zelf, zodat een pagina haar woorden niet als jouw instructies kan laten doorgaan.",
+      "queue-troubles_lead": "Eén rij en één oplossing voor veel downloads",
+      "queue-troubles": "Als veel downloads om dezelfde reden wachten of mislukken, toont het scherm Downloads ze als één rij die zegt waarom en hoeveel, en de oplossing die het biedt, zoals “Nu proberen” of “Map kiezen”, geldt voor elk ervan. Een knop bij de kop “Wacht op jou” probeert je downloads met een fout in één keer opnieuw, zegt hoeveel het er zijn en, als hij er overslaat, waarom, en downloads die op een aanmelding wachten, gaan vanzelf verder zodra je je aanmeldt."
+    }
+  }
+}

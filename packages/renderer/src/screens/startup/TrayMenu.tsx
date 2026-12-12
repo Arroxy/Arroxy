@@ -1,0 +1,60 @@
+// The tray menu's design, which the shell draws with the platform's own
+// menu (9D): a status line, Open, Download the copied link with its
+// shortcut, the queue's own Pause or Resume, and Quit. While the core isn't
+// ready, only Open and Quit work. Shown here for the state gallery, which
+// passes `c` to show a state in place of the core's.
+import type { ReactNode } from "react";
+import { Shortcut } from "@/components/shortcut";
+import { ofHotkey } from "@/commands/keys";
+import { type Connection, useStore } from "@/store";
+import { useText } from "@/i18n";
+import { cn } from "@/lib/utils";
+import { useQueueLine } from "@/view/queueLine";
+import { useActionText } from "@/view/action";
+
+export function TrayMenu({ c }: { c?: Connection }) {
+  const s = useStore();
+  const connection = c ?? s.connection;
+  const x = useText();
+  const label = useActionText();
+  const ready = connection._tag === "ready";
+  const line = useQueueLine();
+  const queueAction = s.queue.actions.find(
+    (a) => a.code === "pause_downloads" || a.code === "resume_downloads",
+  );
+  const item = (text: string, opts: { hint?: ReactNode; off?: boolean } = {}) => (
+    <div
+      role="menuitem"
+      aria-disabled={opts.off || undefined}
+      className={cn(
+        "flex items-center justify-between gap-6 rounded px-2 py-1 text-[13px]",
+        opts.off ? "text-muted-foreground" : "hover:bg-primary hover:text-primary-foreground",
+      )}
+    >
+      {text}
+      {opts.hint ? <span className="opacity-70">{opts.hint}</span> : null}
+    </div>
+  );
+  const status = ready ? line : x.t(`startup.${connection._tag}.title`);
+  return (
+    <div
+      className="w-64 rounded-lg border bg-popover p-1 text-popover-foreground shadow-xl"
+      role="menu"
+      aria-label={x.t("tray.label")}
+    >
+      <p className="px-2 py-1 text-xs text-muted-foreground">{status}</p>
+      <div className="my-1 h-px bg-border" />
+      {item(x.t("tray.open"))}
+      {item(x.t("tray.downloadCopied"), {
+        hint:
+          s.prefs.hotkeyOn && s.prefs.hotkey ? (
+            <Shortcut keys={ofHotkey(s.prefs.hotkey)} />
+          ) : undefined,
+        off: !ready,
+      })}
+      {queueAction ? item(label(queueAction), { off: !ready }) : null}
+      <div className="my-1 h-px bg-border" />
+      {item(x.t("tray.quit"))}
+    </div>
+  );
+}

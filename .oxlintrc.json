@@ -1,0 +1,359 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "overrides": [
+    {
+      "files": ["packages/engine/src/**", "packages/engine-*/src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "node:child_process",
+                "message": "Engines spawn only through the Spawner (ARCHITECTURE.md, Subprocesses and files)."
+              },
+              {
+                "name": "child_process",
+                "message": "Engines spawn only through the Spawner (ARCHITECTURE.md, Subprocesses and files)."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@arroxy/**", "!@arroxy/engine", "!@arroxy/engine/*"],
+                "message": "An engine imports `engine` and no other package of Arroxy's (ARCHITECTURE.md, Engines)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/core/src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "electron",
+                  "electron/*",
+                  "@arroxy/shell",
+                  "@arroxy/shell/*",
+                  "@arroxy/client",
+                  "@arroxy/client/*",
+                  "@arroxy/renderer",
+                  "@arroxy/renderer/*"
+                ],
+                "message": "The daemon's code never depends on a shell or a client (CONTRIBUTING.md, How it's built)."
+              }
+            ],
+            "paths": [
+              {
+                "name": "node:fs",
+                "message": "The core touches files only through Host's file service, files.ts (ARCHITECTURE.md, Subprocesses and files)."
+              },
+              {
+                "name": "fs",
+                "message": "The core touches files only through Host's file service, files.ts (ARCHITECTURE.md, Subprocesses and files)."
+              },
+              {
+                "name": "node:fs/promises",
+                "message": "The core touches files only through Host's file service, files.ts (ARCHITECTURE.md, Subprocesses and files)."
+              },
+              {
+                "name": "fs/promises",
+                "message": "The core touches files only through Host's file service, files.ts (ARCHITECTURE.md, Subprocesses and files)."
+              },
+              {
+                "name": "node:child_process",
+                "importNames": ["spawn"],
+                "message": "Spawn through @arroxy/os/spawn: Node's own throws for a program the OS refuses to run, which that one reports as `error`."
+              },
+              {
+                "name": "child_process",
+                "importNames": ["spawn"],
+                "message": "Spawn through @arroxy/os/spawn: Node's own throws for a program the OS refuses to run, which that one reports as `error`."
+              },
+              {
+                "name": "@arroxy/contract/codes",
+                "importNames": ["fill"],
+                "message": "The core words its messages with english.ts, which names sites and tools."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/core/src/english.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "electron",
+                  "electron/*",
+                  "@arroxy/shell",
+                  "@arroxy/shell/*",
+                  "@arroxy/client",
+                  "@arroxy/client/*",
+                  "@arroxy/renderer",
+                  "@arroxy/renderer/*"
+                ],
+                "message": "The daemon's code never depends on a shell or a client (CONTRIBUTING.md, How it's built)."
+              }
+            ],
+            "paths": [
+              {
+                "name": "node:fs",
+                "message": "The core touches files only through Host's file service, files.ts (ARCHITECTURE.md, Subprocesses and files)."
+              },
+              {
+                "name": "fs",
+                "message": "The core touches files only through Host's file service, files.ts (ARCHITECTURE.md, Subprocesses and files)."
+              },
+              {
+                "name": "node:fs/promises",
+                "message": "The core touches files only through Host's file service, files.ts (ARCHITECTURE.md, Subprocesses and files)."
+              },
+              {
+                "name": "fs/promises",
+                "message": "The core touches files only through Host's file service, files.ts (ARCHITECTURE.md, Subprocesses and files)."
+              },
+              {
+                "name": "node:child_process",
+                "importNames": ["spawn"],
+                "message": "Spawn through @arroxy/os/spawn: Node's own throws for a program the OS refuses to run, which that one reports as `error`."
+              },
+              {
+                "name": "child_process",
+                "importNames": ["spawn"],
+                "message": "Spawn through @arroxy/os/spawn: Node's own throws for a program the OS refuses to run, which that one reports as `error`."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/core/src/files.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "electron",
+                  "electron/*",
+                  "@arroxy/shell",
+                  "@arroxy/shell/*",
+                  "@arroxy/client",
+                  "@arroxy/client/*",
+                  "@arroxy/renderer",
+                  "@arroxy/renderer/*"
+                ],
+                "message": "The daemon's code never depends on a shell or a client (CONTRIBUTING.md, How it's built)."
+              }
+            ],
+            "paths": [
+              {
+                "name": "node:child_process",
+                "importNames": ["spawn"],
+                "message": "Spawn through @arroxy/os/spawn: Node's own throws for a program the OS refuses to run, which that one reports as `error`."
+              },
+              {
+                "name": "child_process",
+                "importNames": ["spawn"],
+                "message": "Spawn through @arroxy/os/spawn: Node's own throws for a program the OS refuses to run, which that one reports as `error`."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/contract/src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@arroxy/**"],
+                "message": "The contract runs in a browser and depends on no package of Arroxy's."
+              }
+            ]
+          }
+        ],
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "process",
+            "message": "The contract runs in a browser."
+          },
+          {
+            "name": "Buffer",
+            "message": "The contract runs in a browser: use Uint8Array."
+          }
+        ],
+        "import/no-nodejs-modules": "error"
+      },
+      "plugins": ["import"]
+    },
+    {
+      "files": ["packages/client/src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@arroxy/os",
+                  "@arroxy/os/*",
+                  "@effect/platform-node",
+                  "@effect/platform-node/*",
+                  "./node/*",
+                  "../node/*"
+                ],
+                "message": "The client's root runs in a browser: what reads the data folder or handles processes goes in its node part, src/node."
+              }
+            ]
+          }
+        ],
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "process",
+            "message": "The client's root runs in a browser: what reads the data folder or handles processes goes in its node part, src/node."
+          },
+          {
+            "name": "Buffer",
+            "message": "The client's root runs in a browser: use Uint8Array."
+          }
+        ],
+        "import/no-nodejs-modules": "error"
+      },
+      "plugins": ["import"]
+    },
+    {
+      "files": ["packages/client/src/node/**"],
+      "rules": {
+        "import/no-nodejs-modules": "off",
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "node:child_process",
+                "importNames": ["spawn"],
+                "message": "Spawn through @arroxy/os/spawn: Node's own throws for a program the OS refuses to run, which that one reports as `error`."
+              },
+              {
+                "name": "child_process",
+                "importNames": ["spawn"],
+                "message": "Spawn through @arroxy/os/spawn: Node's own throws for a program the OS refuses to run, which that one reports as `error`."
+              }
+            ]
+          }
+        ],
+        "no-restricted-globals": "off"
+      },
+      "plugins": ["import"]
+    },
+    {
+      "files": ["packages/shell/src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "node:child_process",
+                "importNames": ["spawn"],
+                "message": "Spawn through @arroxy/os/spawn: Node's own throws for a program the OS refuses to run, which that one reports as `error`."
+              },
+              {
+                "name": "child_process",
+                "importNames": ["spawn"],
+                "message": "Spawn through @arroxy/os/spawn: Node's own throws for a program the OS refuses to run, which that one reports as `error`."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/*/test/**"],
+      "plugins": ["vitest"],
+      "rules": {
+        "vitest/expect-expect": [
+          "error",
+          {
+            "assertFunctionNames": ["expect", "expect.*", "expectFocus", "check"],
+            "additionalTestBlockFunctions": [
+              "it.effect",
+              "it.live",
+              "it.effect.each",
+              "it.live.each",
+              "it.scoped",
+              "it.scopedLive"
+            ]
+          }
+        ],
+        "vitest/no-disabled-tests": "error",
+        "vitest/no-focused-tests": "error",
+        "vitest/no-conditional-expect": "error",
+        "vitest/no-standalone-expect": [
+          "error",
+          {
+            "additionalTestBlockFunctions": [
+              "it.effect",
+              "it.live",
+              "it.effect.each",
+              "it.live.each",
+              "it.scoped",
+              "it.scopedLive"
+            ]
+          }
+        ],
+        "vitest/valid-expect": [
+          "error",
+          {
+            "maxArgs": 2
+          }
+        ],
+        "vitest/no-identical-title": "error",
+        "vitest/valid-title": "error",
+        "vitest/no-commented-out-tests": "error"
+      }
+    },
+    {
+      "files": ["packages/renderer/test/screens/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "playwright/test",
+                "importNames": ["expect"],
+                "message": "Screen checks take `expect` from ./window.ts, whose waits fit a screen test's limit."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/renderer/test/screens/window.ts"],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
+    }
+  ]
+}

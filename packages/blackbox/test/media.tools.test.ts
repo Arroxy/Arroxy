@@ -1,0 +1,158 @@
+// The journeys that run the real tools: yt-dlp fetching real media from the
+// fixture site through the deny proxy, and FFmpeg merging and converting
+// it, with both set up by the daemon itself from a signed manifest the
+// fixture site serves.  Only the arroxy dev sandbox and CI's runners run
+// them, never a developer's own computer, since the tools are downloaded
+// binaries: `ARROXY_DEV_TOOLS` names the dev tools cache that
+// `scripts/tools/build.ts` made there, holding the list, its signature, the
+// public key `manifest.pub` and the packages.  Without it the suite fails,
+// never skips.
+
+import * as path from "node:path";
+import { describe, expect, it } from "@effect/vitest";
+import { Effect } from "effect";
+import * as fixture from "@arroxy/fixture-site/site";
+import {
+  download,
+  site,
+  split,
+  streams,
+  until,
+  useRealTools,
+  type Obj,
+} from "./media.tools.shared.ts";
+
+useRealTools();
+
+describe("real tools", () => {
+  it.live("sets up yt-dlp and FFmpeg itself, then delivers a direct video as it is", () =>
+    Effect.gen(function* () {
+      const { record, files } = yield* download(fixture.mediaLink("clip.mp4"), {});
+      expect(record["state"]["_tag"]).toBe("done");
+      expect(record["steps"].map((s: Obj) => [s["kind"], s["state"]])).toEqual([
+        ["probe", "done"],
+        ["fetch", "done"],
+        ["pass", "done"],
+        ["deliver", "done"],
+      ]);
+      expect(files).toHaveLength(1);
+      // General's names, `{title} [{id}]`: a direct file's id, its link's
+      // path, shows as the path's last segment.
+      expect(path.basename(files[0]!)).toBe("clip [clip].mp4");
+      expect(streams(files[0]!)).toEqual([
+        { type: "video", codec: "h264", language: "und" },
+        { type: "audio", codec: "aac", language: "und" },
+      ]);
+      // Every tool a download may run is set up with no step asking,
+      // the site proof's minter and gallery-dl included.
+      const queue = yield* until({ _tag: "queue" }, (q) =>
+        (q["tools"] as ReadonlyArray<Obj>).every((t) => t["state"] === "ready"),
+      );
+      expect((queue["tools"] as ReadonlyArray<Obj>).map((t) => t["tool"]).sort()).toEqual([
+        "bgutils",
+        "ffmpeg",
+        "gallery-dl",
+        "yt-dlp",
+      ]);
+      expect(site.denied).toEqual([]);
+    }),
+  );
+
+  it.live("merges a DASH picture with the original sound track", () =>
+    Effect.gen(function* () {
+      const { record, files } = yield* download(fixture.mediaLink("dash/manifest.mpd"), {
+        kind: "video",
+      });
+      expect(record["state"]["_tag"]).toBe("done");
+      expect(path.extname(files[0]!)).toBe(".mp4");
+      const s = streams(files[0]!);
+      expect(s.map((x) => x.type)).toEqual(["video", "audio"]);
+    }),
+  );
+
+  // gallery-dl says "Unsupported URL" of a manifest before any request, and
+  // the probe goes on to yt-dlp, whose attempt the step's details show.
+  it.live("a link gallery-dl can't read goes on to yt-dlp, which the probe's details name", () =>
+    Effect.gen(function* () {
+      // On a host no site rule names, which the fixture site also answers to.
+      const { record } = yield* download(fixture.openMediaLink("dash/manifest.mpd"), {
+        kind: "video",
+      });
+      expect(record["state"]["_tag"]).toBe("done");
+      const probe = record["steps"].find((s: Obj) => s["kind"] === "probe") as Obj;
+      expect(probe["attempt"]).toMatchObject({ engine: "yt-dlp", n: 2 });
+    }),
+  );
+
+  it.live("takes the selected sound track from a DASH manifest", () =>
+    Effect.gen(function* () {
+      const { record, files } = yield* download(fixture.mediaLink("dash/manifest.mpd"), {
+        kind: "audio",
+        soundTracks: { _tag: "selected", languages: ["de"] },
+      });
+      expect(record["state"]["_tag"]).toBe("done");
+      expect(streams(files[0]!)).toEqual([{ type: "audio", codec: "aac", language: "deu" }]);
+    }),
+  );
+
+  it.live("takes the sound out of a muxed file for audio only", () =>
+    Effect.gen(function* () {
+      const { record, files } = yield* download(fixture.mediaLink("clip.mp4"), { kind: "audio" });
+      expect(record["state"]["_tag"]).toBe("done");
+      expect(path.extname(files[0]!)).toBe(".m4a");
+      expect(streams(files[0]!).map((x) => [x.type, x.codec])).toEqual([["audio", "aac"]]);
+    }),
+  );
+
+  it.live("converts to MP3 at the chosen bitrate", () =>
+    Effect.gen(function* () {
+      const { record, files } = yield* download(fixture.mediaLink("talk.mp4"), {
+        kind: "audio",
+        "container.audio": "mp3",
+        audioBitrate: "320",
+      });
+      expect(record["state"]["failure"]).toBeUndefined();
+      expect(record["state"]["_tag"]).toBe("done");
+      expect(path.extname(files[0]!)).toBe(".mp3");
+      expect(streams(files[0]!).map((x) => [x.type, x.codec])).toEqual([["audio", "mp3"]]);
+    }),
+  );
+
+  it.live(
+    "converts a VP9 video the site serves to H.264 and AAC in MP4 under Convert, naming what it was",
+    () =>
+      Effect.gen(function* () {
+        const { record, files } = yield* download(fixture.mediaLink("clip.webm"), {
+          "quality.codec": "h264",
+          "convert.missing": true,
+        });
+        expect(record["state"]["failure"]).toBeUndefined();
+        expect(record["state"]["_tag"]).toBe("done");
+        expect(path.extname(files[0]!)).toBe(".mp4");
+        expect(streams(files[0]!).map((x) => [x.type, x.codec])).toEqual([
+          ["video", "h264"],
+          ["audio", "aac"],
+        ]);
+        expect(record["notices"]).toContainEqual(
+          expect.objectContaining({
+            code: "picture_converted",
+            params: { from: "vp9", to: "h264" },
+          }),
+        );
+      }),
+  );
+
+  it.live("ends as a duplicate when the video it would make is had", () =>
+    Effect.gen(function* () {
+      const { manifest } = split("again");
+      const first = yield* download(manifest, { kind: "video" });
+      expect(first.record["state"]["_tag"]).toBe("done");
+      expect(first.record["notices"].map((n: Obj) => n["code"])).not.toContain("duplicate");
+      const again = yield* download(manifest, {
+        folder: first.out,
+      });
+      expect(again.record["state"]["_tag"]).toBe("done");
+      expect(again.record["notices"].map((n: Obj) => n["code"])).toContain("duplicate");
+    }),
+  );
+});

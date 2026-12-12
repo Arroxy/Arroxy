@@ -1,0 +1,63 @@
+// A core with a newer Arroxy offered: its `app-update.yml` names the
+// fixture site's feed (@arroxy/fixture-site, `updateFeed`), which the core
+// reads as it starts, through the site, and it takes its install for a
+// package (`--install`, `@arroxy/os/installKind`).  How that install takes
+// the update is the core's to say.
+
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { Effect, Option, Stream } from "effect";
+import { UPDATE_VERSION, updateFeed } from "@arroxy/fixture-site/site";
+import type { Obj, Scenario } from "../build.ts";
+
+const offering = (about: string, install: string): Scenario => ({
+  about: `a core with nothing added that offers Arroxy ${UPDATE_VERSION}, ${about}`,
+  shows: { settings: "Updates and tools" },
+  daemon: (folder) => {
+    // Hand-written, modeled on the one electron-builder writes for a generic feed.
+    const file = path.join(folder, "app-update.yml");
+    fs.writeFileSync(file, `provider: generic\nurl: ${updateFeed}\n`);
+    return ["--app-update", file, "--install", install];
+  },
+  looksOut: {},
+  build: (ctx) =>
+    Effect.gen(function* () {
+      // The core looks at the feed as it starts, through the route the
+      // scenario's first start set; a look that never shows fails the
+      // build with the queue as last seen, well inside a test's limit.
+      let last: Obj | undefined;
+      const offered = yield* ctx.watch({ of: { _tag: "queue" } }).pipe(
+        Stream.filter((e) => e["_tag"] === "record"),
+        Stream.map((e) => e["record"] as Obj),
+        Stream.tap((q) => Effect.sync(() => void (last = q))),
+        Stream.filter((q) => q["update"]?.["version"] === UPDATE_VERSION),
+        Stream.runHead,
+        Effect.timeoutOption("20 seconds"),
+      );
+      if (Option.isNone(offered) || Option.isNone(offered.value))
+        return yield* Effect.fail(
+          new Error(
+            `the core never offered Arroxy ${UPDATE_VERSION}; the queue last read ${JSON.stringify(
+              last?.["update"] ?? null,
+            )}`,
+          ),
+        );
+      return { refs: [] };
+    }),
+});
+
+/**
+ * The package that updates from the app on this OS: the installer, or a
+ * moved Mac bundle, which a dev core's, unsigned, updates by hand.
+ */
+export const updateOffer = offering(
+  "from the app where the install takes updates from it",
+  process.platform === "darwin" ? "mac_app" : "installer",
+);
+/** A Mac bundle still on its disk image: move it into Applications first. */
+export const updateMove = offering(
+  "that a Mac app still on its disk image takes once moved into Applications",
+  "mac_not_moved",
+);
+/** Scoop's install: the command that updates it. */
+export const updateCommand = offering("that Scoop's install takes by Scoop's command", "scoop");

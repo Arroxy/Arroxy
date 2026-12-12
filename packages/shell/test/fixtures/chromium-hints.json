@@ -1,0 +1,1426 @@
+{
+  "captured": {
+    "tool": "Chrome for Testing 156.0.8078.80, mac-arm64, macOS 27.0",
+    "date": "2026-11-30",
+    "command": "Chrome for Testing --headless=new --user-data-dir=<fresh> --no-first-run --use-mock-keychain --password-store=basic <hintSite(scenario).start>, one fresh profile per scenario",
+    "what": "each request a scenario's server received, with the client hints it carried (names only, sorted)",
+    "navigator": "what navigator.userAgentData.getHighEntropyValues and the window said in the same browser, which `headers` carry as sent on a navigation after the page asked for every hint",
+    "restarted": "`restarted`: the hints Chrome for Testing sent on the first page of a new run of the same profile, which kept what the `more` scenario asked in the run before: the `more` scenario, the browser killed with SIGTERM once it was done, then the same command on the same --user-data-dir with hintSite(\"more\").start moved to /more/after; the header values of the `more` rows (`headers`) are those of its /more/fetch, and `navigator.viewportHeight` is that row's Sec-CH-Viewport-Height as sent (the page area of a headless window), not read from the page",
+    "restartedCritical": "`restartedCritical`: as `restarted`, with the first page of the new run at /more/crit, whose response also says `Critical-CH: Sec-CH-Viewport-Height`; Chrome for Testing sent no repeat, and the window-size hints on the page's own request only",
+    "restartedRedirect": "`restartedRedirect` and `restartedRepeat`: as `restarted`, with the first page of the new run at /more/redir (a 302 to /more/after) and at /more/crit2 (whose response asks Sec-CH-UA-Arch as critical, so Chrome for Testing sent the request again); run headless, as the rest"
+  },
+  "scenarios": {
+    "asks": [
+      {
+        "host": "127.0.0.1",
+        "path": "/asks",
+        "dest": "document",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/asks/img",
+        "dest": "image",
+        "hints": [
+          "sec-ch-device-memory",
+          "sec-ch-dpr",
+          "sec-ch-prefers-color-scheme",
+          "sec-ch-ua",
+          "sec-ch-ua-arch",
+          "sec-ch-ua-bitness",
+          "sec-ch-ua-form-factors",
+          "sec-ch-ua-full-version",
+          "sec-ch-ua-full-version-list",
+          "sec-ch-ua-mobile",
+          "sec-ch-ua-model",
+          "sec-ch-ua-platform",
+          "sec-ch-ua-platform-version",
+          "sec-ch-ua-wow64",
+          "sec-ch-viewport-width"
+        ]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/asks/script.js",
+        "dest": "script",
+        "hints": [
+          "sec-ch-device-memory",
+          "sec-ch-dpr",
+          "sec-ch-prefers-color-scheme",
+          "sec-ch-ua",
+          "sec-ch-ua-arch",
+          "sec-ch-ua-bitness",
+          "sec-ch-ua-form-factors",
+          "sec-ch-ua-full-version",
+          "sec-ch-ua-full-version-list",
+          "sec-ch-ua-mobile",
+          "sec-ch-ua-model",
+          "sec-ch-ua-platform",
+          "sec-ch-ua-platform-version",
+          "sec-ch-ua-wow64",
+          "sec-ch-viewport-width"
+        ]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/asks/fetch",
+        "dest": "empty",
+        "hints": [
+          "sec-ch-device-memory",
+          "sec-ch-dpr",
+          "sec-ch-prefers-color-scheme",
+          "sec-ch-ua",
+          "sec-ch-ua-arch",
+          "sec-ch-ua-bitness",
+          "sec-ch-ua-form-factors",
+          "sec-ch-ua-full-version",
+          "sec-ch-ua-full-version-list",
+          "sec-ch-ua-mobile",
+          "sec-ch-ua-model",
+          "sec-ch-ua-platform",
+          "sec-ch-ua-platform-version",
+          "sec-ch-ua-wow64",
+          "sec-ch-viewport-width"
+        ]
+      },
+      {
+        "host": "localhost",
+        "path": "/asks/xfetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/asks/worker.js",
+        "dest": "worker",
+        "hints": []
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/asks/workerfetch",
+        "dest": "empty",
+        "hints": []
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/asks/frame",
+        "dest": "iframe",
+        "hints": [
+          "sec-ch-device-memory",
+          "sec-ch-dpr",
+          "sec-ch-prefers-color-scheme",
+          "sec-ch-ua",
+          "sec-ch-ua-arch",
+          "sec-ch-ua-bitness",
+          "sec-ch-ua-form-factors",
+          "sec-ch-ua-full-version",
+          "sec-ch-ua-full-version-list",
+          "sec-ch-ua-mobile",
+          "sec-ch-ua-model",
+          "sec-ch-ua-platform",
+          "sec-ch-ua-platform-version",
+          "sec-ch-ua-wow64",
+          "sec-ch-viewport-width"
+        ]
+      },
+      {
+        "host": "localhost",
+        "path": "/asks/xframe",
+        "dest": "iframe",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/asks/second",
+        "dest": "document",
+        "hints": [
+          "sec-ch-device-memory",
+          "sec-ch-dpr",
+          "sec-ch-prefers-color-scheme",
+          "sec-ch-ua",
+          "sec-ch-ua-arch",
+          "sec-ch-ua-bitness",
+          "sec-ch-ua-form-factors",
+          "sec-ch-ua-full-version",
+          "sec-ch-ua-full-version-list",
+          "sec-ch-ua-mobile",
+          "sec-ch-ua-model",
+          "sec-ch-ua-platform",
+          "sec-ch-ua-platform-version",
+          "sec-ch-ua-wow64",
+          "sec-ch-viewport-width"
+        ]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/asks/fetch2",
+        "dest": "empty",
+        "hints": [
+          "sec-ch-device-memory",
+          "sec-ch-dpr",
+          "sec-ch-prefers-color-scheme",
+          "sec-ch-ua",
+          "sec-ch-ua-arch",
+          "sec-ch-ua-bitness",
+          "sec-ch-ua-form-factors",
+          "sec-ch-ua-full-version",
+          "sec-ch-ua-full-version-list",
+          "sec-ch-ua-mobile",
+          "sec-ch-ua-model",
+          "sec-ch-ua-platform",
+          "sec-ch-ua-platform-version",
+          "sec-ch-ua-wow64",
+          "sec-ch-viewport-width"
+        ]
+      },
+      {
+        "host": "localhost",
+        "path": "/asks/other",
+        "dest": "document",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "localhost",
+        "path": "/asks/otherframe",
+        "dest": "iframe",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "localhost",
+        "path": "/asks/oframefetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "localhost",
+        "path": "/asks/ofetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      }
+    ],
+    "critical": [
+      {
+        "host": "127.0.0.2",
+        "path": "/critical",
+        "dest": "document",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.2",
+        "path": "/critical",
+        "dest": "document",
+        "hints": [
+          "sec-ch-device-memory",
+          "sec-ch-dpr",
+          "sec-ch-prefers-color-scheme",
+          "sec-ch-ua",
+          "sec-ch-ua-arch",
+          "sec-ch-ua-bitness",
+          "sec-ch-ua-form-factors",
+          "sec-ch-ua-full-version",
+          "sec-ch-ua-full-version-list",
+          "sec-ch-ua-mobile",
+          "sec-ch-ua-model",
+          "sec-ch-ua-platform",
+          "sec-ch-ua-platform-version",
+          "sec-ch-ua-wow64",
+          "sec-ch-viewport-width"
+        ]
+      },
+      {
+        "host": "127.0.0.2",
+        "path": "/critical/fetch",
+        "dest": "empty",
+        "hints": [
+          "sec-ch-device-memory",
+          "sec-ch-dpr",
+          "sec-ch-prefers-color-scheme",
+          "sec-ch-ua",
+          "sec-ch-ua-arch",
+          "sec-ch-ua-bitness",
+          "sec-ch-ua-form-factors",
+          "sec-ch-ua-full-version",
+          "sec-ch-ua-full-version-list",
+          "sec-ch-ua-mobile",
+          "sec-ch-ua-model",
+          "sec-ch-ua-platform",
+          "sec-ch-ua-platform-version",
+          "sec-ch-ua-wow64",
+          "sec-ch-viewport-width"
+        ]
+      },
+      {
+        "host": "127.0.0.2",
+        "path": "/critical/again",
+        "dest": "document",
+        "hints": [
+          "sec-ch-device-memory",
+          "sec-ch-dpr",
+          "sec-ch-prefers-color-scheme",
+          "sec-ch-ua",
+          "sec-ch-ua-arch",
+          "sec-ch-ua-bitness",
+          "sec-ch-ua-form-factors",
+          "sec-ch-ua-full-version",
+          "sec-ch-ua-full-version-list",
+          "sec-ch-ua-mobile",
+          "sec-ch-ua-model",
+          "sec-ch-ua-platform",
+          "sec-ch-ua-platform-version",
+          "sec-ch-ua-wow64",
+          "sec-ch-viewport-width"
+        ]
+      },
+      {
+        "host": "127.0.0.2",
+        "path": "/critical/fetch2",
+        "dest": "empty",
+        "hints": [
+          "sec-ch-device-memory",
+          "sec-ch-dpr",
+          "sec-ch-prefers-color-scheme",
+          "sec-ch-ua",
+          "sec-ch-ua-arch",
+          "sec-ch-ua-bitness",
+          "sec-ch-ua-form-factors",
+          "sec-ch-ua-full-version",
+          "sec-ch-ua-full-version-list",
+          "sec-ch-ua-mobile",
+          "sec-ch-ua-model",
+          "sec-ch-ua-platform",
+          "sec-ch-ua-platform-version",
+          "sec-ch-ua-wow64",
+          "sec-ch-viewport-width"
+        ]
+      },
+      {
+        "host": "127.0.0.3",
+        "path": "/critical/model",
+        "dest": "document",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.3",
+        "path": "/critical/model",
+        "dest": "document",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-model", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.3",
+        "path": "/critical/mfetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-model", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "localhost",
+        "path": "/critical/unlisted",
+        "dest": "document",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "localhost",
+        "path": "/critical/ufetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-arch", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/critical/framed",
+        "dest": "document",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "localhost",
+        "path": "/critical/subframe",
+        "dest": "iframe",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      }
+    ],
+    "delegated": [
+      {
+        "host": "127.0.0.1",
+        "path": "/delegated",
+        "dest": "document",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "localhost",
+        "path": "/delegated/frame",
+        "dest": "iframe",
+        "hints": [
+          "sec-ch-ua",
+          "sec-ch-ua-arch",
+          "sec-ch-ua-full-version-list",
+          "sec-ch-ua-mobile",
+          "sec-ch-ua-platform"
+        ]
+      },
+      {
+        "host": "localhost",
+        "path": "/delegated/framefetch",
+        "dest": "empty",
+        "hints": [
+          "sec-ch-ua",
+          "sec-ch-ua-arch",
+          "sec-ch-ua-full-version-list",
+          "sec-ch-ua-mobile",
+          "sec-ch-ua-platform"
+        ]
+      },
+      {
+        "host": "127.0.0.2",
+        "path": "/delegated/frame",
+        "dest": "iframe",
+        "hints": [
+          "sec-ch-ua",
+          "sec-ch-ua-arch",
+          "sec-ch-ua-mobile",
+          "sec-ch-ua-model",
+          "sec-ch-ua-platform"
+        ]
+      },
+      {
+        "host": "127.0.0.2",
+        "path": "/delegated/grandchild",
+        "dest": "iframe",
+        "hints": [
+          "sec-ch-ua",
+          "sec-ch-ua-arch",
+          "sec-ch-ua-mobile",
+          "sec-ch-ua-model",
+          "sec-ch-ua-platform"
+        ]
+      },
+      {
+        "host": "127.0.0.2",
+        "path": "/delegated/framefetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-arch", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.3",
+        "path": "/delegated/frame",
+        "dest": "iframe",
+        "hints": ["sec-ch-ua", "sec-ch-ua-arch", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.3",
+        "path": "/delegated/framefetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-arch", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/delegated/frame",
+        "dest": "iframe",
+        "hints": [
+          "sec-ch-device-memory",
+          "sec-ch-dpr",
+          "sec-ch-prefers-color-scheme",
+          "sec-ch-ua",
+          "sec-ch-ua-arch",
+          "sec-ch-ua-bitness",
+          "sec-ch-ua-form-factors",
+          "sec-ch-ua-full-version",
+          "sec-ch-ua-full-version-list",
+          "sec-ch-ua-mobile",
+          "sec-ch-ua-platform",
+          "sec-ch-ua-wow64",
+          "sec-ch-viewport-width"
+        ]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/delegated/framefetch",
+        "dest": "empty",
+        "hints": [
+          "sec-ch-device-memory",
+          "sec-ch-dpr",
+          "sec-ch-prefers-color-scheme",
+          "sec-ch-ua",
+          "sec-ch-ua-arch",
+          "sec-ch-ua-bitness",
+          "sec-ch-ua-form-factors",
+          "sec-ch-ua-full-version",
+          "sec-ch-ua-full-version-list",
+          "sec-ch-ua-mobile",
+          "sec-ch-ua-platform",
+          "sec-ch-ua-wow64",
+          "sec-ch-viewport-width"
+        ]
+      },
+      {
+        "host": "localhost",
+        "path": "/delegated/xfetch",
+        "dest": "empty",
+        "hints": [
+          "sec-ch-ua",
+          "sec-ch-ua-arch",
+          "sec-ch-ua-full-version-list",
+          "sec-ch-ua-mobile",
+          "sec-ch-ua-platform"
+        ]
+      },
+      {
+        "host": "127.0.0.2",
+        "path": "/delegated/xfetch",
+        "dest": "empty",
+        "hints": [
+          "sec-ch-ua",
+          "sec-ch-ua-arch",
+          "sec-ch-ua-mobile",
+          "sec-ch-ua-model",
+          "sec-ch-ua-platform"
+        ]
+      },
+      {
+        "host": "127.0.0.3",
+        "path": "/delegated/xfetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-arch", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/delegated/fetch",
+        "dest": "empty",
+        "hints": [
+          "sec-ch-device-memory",
+          "sec-ch-dpr",
+          "sec-ch-prefers-color-scheme",
+          "sec-ch-ua",
+          "sec-ch-ua-arch",
+          "sec-ch-ua-bitness",
+          "sec-ch-ua-form-factors",
+          "sec-ch-ua-full-version",
+          "sec-ch-ua-full-version-list",
+          "sec-ch-ua-mobile",
+          "sec-ch-ua-platform",
+          "sec-ch-ua-wow64",
+          "sec-ch-viewport-width"
+        ]
+      }
+    ],
+    "kept": [
+      {
+        "host": "127.0.0.1",
+        "path": "/kept",
+        "dest": "document",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/kept/landing",
+        "dest": "document",
+        "hints": [
+          "sec-ch-device-memory",
+          "sec-ch-dpr",
+          "sec-ch-prefers-color-scheme",
+          "sec-ch-ua",
+          "sec-ch-ua-arch",
+          "sec-ch-ua-bitness",
+          "sec-ch-ua-form-factors",
+          "sec-ch-ua-full-version",
+          "sec-ch-ua-full-version-list",
+          "sec-ch-ua-mobile",
+          "sec-ch-ua-model",
+          "sec-ch-ua-platform",
+          "sec-ch-ua-platform-version",
+          "sec-ch-ua-wow64",
+          "sec-ch-viewport-width"
+        ]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/kept/next",
+        "dest": "document",
+        "hints": [
+          "sec-ch-device-memory",
+          "sec-ch-dpr",
+          "sec-ch-prefers-color-scheme",
+          "sec-ch-ua",
+          "sec-ch-ua-arch",
+          "sec-ch-ua-bitness",
+          "sec-ch-ua-form-factors",
+          "sec-ch-ua-full-version",
+          "sec-ch-ua-full-version-list",
+          "sec-ch-ua-mobile",
+          "sec-ch-ua-model",
+          "sec-ch-ua-platform",
+          "sec-ch-ua-platform-version",
+          "sec-ch-ua-wow64",
+          "sec-ch-viewport-width"
+        ]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/kept/nfetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-arch", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/kept/third",
+        "dest": "document",
+        "hints": ["sec-ch-ua", "sec-ch-ua-arch", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/kept/tfetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-arch", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/kept/fourth",
+        "dest": "document",
+        "hints": ["sec-ch-ua", "sec-ch-ua-arch", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/kept/ffetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/kept/fifth",
+        "dest": "document",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/kept/fifetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      }
+    ],
+    "blocked": [
+      {
+        "host": "127.0.0.1",
+        "path": "/blocked",
+        "dest": "document",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/blocked",
+        "dest": "document",
+        "hints": ["sec-ch-ua", "sec-ch-ua-arch", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/blocked/fetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.2",
+        "path": "/blocked/others",
+        "dest": "document",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.2",
+        "path": "/blocked/others",
+        "dest": "document",
+        "hints": ["sec-ch-ua", "sec-ch-ua-arch", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.2",
+        "path": "/blocked/ofetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      }
+    ],
+    "nested": [
+      {
+        "host": "127.0.0.1",
+        "path": "/nested",
+        "dest": "document",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "localhost",
+        "path": "/nested/frame",
+        "dest": "iframe",
+        "hints": [
+          "sec-ch-ua",
+          "sec-ch-ua-arch",
+          "sec-ch-ua-mobile",
+          "sec-ch-ua-model",
+          "sec-ch-ua-platform"
+        ]
+      },
+      {
+        "host": "127.0.0.2",
+        "path": "/nested/cfetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-arch", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/nested/afetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-arch", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "localhost",
+        "path": "/nested/bfetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-arch", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      }
+    ],
+    "allowing": [
+      {
+        "host": "127.0.0.1",
+        "path": "/allowing",
+        "dest": "document",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "localhost",
+        "path": "/allowing/none",
+        "dest": "iframe",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "localhost",
+        "path": "/allowing/none/fetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/allowing/none/xfetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "localhost",
+        "path": "/allowing/star",
+        "dest": "iframe",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-model", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "localhost",
+        "path": "/allowing/star/fetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-model", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/allowing/star/xfetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.2",
+        "path": "/allowing/src",
+        "dest": "iframe",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-model", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.2",
+        "path": "/allowing/src/fetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-model", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/allowing/src/xfetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.3",
+        "path": "/allowing/self",
+        "dest": "iframe",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.3",
+        "path": "/allowing/self/fetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/allowing/self/xfetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "localhost",
+        "path": "/allowing/named",
+        "dest": "iframe",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "localhost",
+        "path": "/allowing/named/fetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/allowing/named/xfetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.2",
+        "path": "/allowing/two",
+        "dest": "iframe",
+        "hints": ["sec-ch-ua", "sec-ch-ua-arch", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.2",
+        "path": "/allowing/two/fetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-arch", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/allowing/two/xfetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/allowing/same",
+        "dest": "iframe",
+        "hints": ["sec-ch-ua", "sec-ch-ua-arch", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/allowing/same/fetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-arch", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "localhost",
+        "path": "/allowing/same/xfetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.3",
+        "path": "/allowing/upper",
+        "dest": "iframe",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.3",
+        "path": "/allowing/upper/fetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/allowing/upper/xfetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.3",
+        "path": "/allowing/parent",
+        "dest": "iframe",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-model", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.3",
+        "path": "/allowing/parent/fetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-model", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/allowing/parent/xfetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "localhost",
+        "path": "/allowing/grandchild",
+        "dest": "iframe",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-model", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "localhost",
+        "path": "/allowing/grandchild/fetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-model", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/allowing/grandchild/xfetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.2",
+        "path": "/allowing/mid",
+        "dest": "iframe",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.2",
+        "path": "/allowing/mid/fetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/allowing/mid/xfetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "localhost",
+        "path": "/allowing/midchild",
+        "dest": "iframe",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-model", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "localhost",
+        "path": "/allowing/midchild/fetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/allowing/midchild/xfetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "localhost",
+        "path": "/allowing/outer",
+        "dest": "iframe",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-model", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "localhost",
+        "path": "/allowing/outer/fetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-model", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/allowing/outer/xfetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.2",
+        "path": "/allowing/outerchild",
+        "dest": "iframe",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.2",
+        "path": "/allowing/outerchild/fetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/allowing/outerchild/xfetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/allowing/closed",
+        "dest": "document",
+        "hints": [
+          "sec-ch-ua",
+          "sec-ch-ua-arch",
+          "sec-ch-ua-mobile",
+          "sec-ch-ua-model",
+          "sec-ch-ua-platform"
+        ]
+      },
+      {
+        "host": "localhost",
+        "path": "/allowing/closedstar",
+        "dest": "iframe",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-model", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "localhost",
+        "path": "/allowing/closedstar/fetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/allowing/closedstar/xfetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/allowing/named-policy",
+        "dest": "document",
+        "hints": [
+          "sec-ch-ua",
+          "sec-ch-ua-arch",
+          "sec-ch-ua-mobile",
+          "sec-ch-ua-model",
+          "sec-ch-ua-platform"
+        ]
+      },
+      {
+        "host": "localhost",
+        "path": "/allowing/namednone",
+        "dest": "iframe",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-model", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "localhost",
+        "path": "/allowing/namednone/fetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-model", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/allowing/namednone/xfetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "localhost",
+        "path": "/allowing/namedstar",
+        "dest": "iframe",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-model", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "localhost",
+        "path": "/allowing/namedstar/fetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-model", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/allowing/namedstar/xfetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.3",
+        "path": "/allowing/unnamedstar",
+        "dest": "iframe",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-model", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.3",
+        "path": "/allowing/unnamedstar/fetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/allowing/unnamedstar/xfetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.2",
+        "path": "/allowing/unnamedsrc",
+        "dest": "iframe",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-model", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.2",
+        "path": "/allowing/unnamedsrc/fetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/allowing/unnamedsrc/xfetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/allowing/namedself",
+        "dest": "iframe",
+        "hints": [
+          "sec-ch-ua",
+          "sec-ch-ua-arch",
+          "sec-ch-ua-mobile",
+          "sec-ch-ua-model",
+          "sec-ch-ua-platform"
+        ]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/allowing/namedself/fetch",
+        "dest": "empty",
+        "hints": [
+          "sec-ch-ua",
+          "sec-ch-ua-arch",
+          "sec-ch-ua-mobile",
+          "sec-ch-ua-model",
+          "sec-ch-ua-platform"
+        ]
+      },
+      {
+        "host": "localhost",
+        "path": "/allowing/namedself/xfetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/allowing/open-policy",
+        "dest": "document",
+        "hints": [
+          "sec-ch-ua",
+          "sec-ch-ua-arch",
+          "sec-ch-ua-mobile",
+          "sec-ch-ua-model",
+          "sec-ch-ua-platform"
+        ]
+      },
+      {
+        "host": "localhost",
+        "path": "/allowing/openframe",
+        "dest": "iframe",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-model", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "localhost",
+        "path": "/allowing/openframe/fetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-model", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/allowing/openframe/xfetch",
+        "dest": "empty",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      }
+    ],
+    "more": [
+      {
+        "host": "127.0.0.1",
+        "path": "/more",
+        "dest": "document",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/more/img",
+        "dest": "image",
+        "hints": [
+          "device-memory",
+          "downlink",
+          "dpr",
+          "ect",
+          "rtt",
+          "sec-ch-prefers-reduced-motion",
+          "sec-ch-prefers-reduced-transparency",
+          "sec-ch-ua",
+          "sec-ch-ua-mobile",
+          "sec-ch-ua-platform",
+          "sec-ch-viewport-height",
+          "viewport-width"
+        ]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/more/fetch",
+        "dest": "empty",
+        "hints": [
+          "device-memory",
+          "downlink",
+          "dpr",
+          "ect",
+          "rtt",
+          "sec-ch-prefers-reduced-motion",
+          "sec-ch-prefers-reduced-transparency",
+          "sec-ch-ua",
+          "sec-ch-ua-mobile",
+          "sec-ch-ua-platform",
+          "sec-ch-viewport-height",
+          "viewport-width"
+        ]
+      },
+      {
+        "host": "localhost",
+        "path": "/more/frame",
+        "dest": "iframe",
+        "hints": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform"]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/more/second",
+        "dest": "document",
+        "hints": [
+          "device-memory",
+          "downlink",
+          "dpr",
+          "ect",
+          "rtt",
+          "sec-ch-prefers-reduced-motion",
+          "sec-ch-prefers-reduced-transparency",
+          "sec-ch-ua",
+          "sec-ch-ua-mobile",
+          "sec-ch-ua-platform",
+          "sec-ch-viewport-height",
+          "viewport-width"
+        ]
+      },
+      {
+        "host": "127.0.0.1",
+        "path": "/more/fetch2",
+        "dest": "empty",
+        "hints": [
+          "device-memory",
+          "downlink",
+          "dpr",
+          "ect",
+          "rtt",
+          "sec-ch-prefers-reduced-motion",
+          "sec-ch-prefers-reduced-transparency",
+          "sec-ch-ua",
+          "sec-ch-ua-mobile",
+          "sec-ch-ua-platform",
+          "sec-ch-viewport-height",
+          "viewport-width"
+        ]
+      }
+    ]
+  },
+  "headers": {
+    "sec-ch-device-memory": "8",
+    "sec-ch-dpr": "1",
+    "sec-ch-viewport-width": "756",
+    "sec-ch-ua": "\"Not:A-Brand\";v=\"8\", \"Chromium\";v=\"156\"",
+    "sec-ch-ua-mobile": "?0",
+    "sec-ch-ua-full-version": "\"156.0.8078.80\"",
+    "sec-ch-ua-arch": "\"arm\"",
+    "sec-ch-ua-platform": "\"macOS\"",
+    "sec-ch-ua-platform-version": "\"27.0.0\"",
+    "sec-ch-ua-model": "\"\"",
+    "sec-ch-ua-bitness": "\"64\"",
+    "sec-ch-ua-wow64": "?0",
+    "sec-ch-ua-full-version-list": "\"Not:A-Brand\";v=\"8.0.0.0\", \"Chromium\";v=\"156.0.8078.80\"",
+    "sec-ch-ua-form-factors": "\"Desktop\"",
+    "sec-ch-prefers-color-scheme": "light",
+    "viewport-width": "756",
+    "ect": "4g",
+    "device-memory": "8",
+    "sec-ch-prefers-reduced-motion": "no-preference",
+    "sec-ch-prefers-reduced-transparency": "no-preference",
+    "dpr": "1",
+    "sec-ch-viewport-height": "413",
+    "rtt": "100",
+    "downlink": "1.4"
+  },
+  "navigator": {
+    "ua": {
+      "architecture": "arm",
+      "bitness": "64",
+      "formFactors": ["Desktop"],
+      "fullVersionList": [
+        {
+          "brand": "Not:A-Brand",
+          "version": "8.0.0.0"
+        },
+        {
+          "brand": "Chromium",
+          "version": "156.0.8078.80"
+        }
+      ],
+      "model": "",
+      "platformVersion": "27.0.0",
+      "uaFullVersion": "156.0.8078.80",
+      "wow64": false
+    },
+    "deviceMemory": 8,
+    "viewportWidth": 756,
+    "pixelRatio": 1,
+    "dark": false,
+    "reducedMotion": false,
+    "reducedTransparency": false,
+    "connection": {
+      "effectiveType": "4g",
+      "rtt": 100,
+      "downlink": 1.4
+    },
+    "viewportHeight": 413
+  },
+  "restarted": {
+    "path": "/more/after",
+    "hints": [
+      "device-memory",
+      "downlink",
+      "dpr",
+      "ect",
+      "rtt",
+      "sec-ch-prefers-reduced-motion",
+      "sec-ch-prefers-reduced-transparency",
+      "sec-ch-ua",
+      "sec-ch-ua-mobile",
+      "sec-ch-ua-platform"
+    ]
+  },
+  "restartedCritical": [
+    {
+      "host": "127.0.0.1",
+      "path": "/more/crit",
+      "dest": "document",
+      "hints": [
+        "device-memory",
+        "downlink",
+        "dpr",
+        "ect",
+        "rtt",
+        "sec-ch-prefers-reduced-motion",
+        "sec-ch-prefers-reduced-transparency",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "sec-ch-ua-platform"
+      ]
+    },
+    {
+      "host": "127.0.0.1",
+      "path": "/more/cfetch",
+      "dest": "empty",
+      "hints": [
+        "device-memory",
+        "downlink",
+        "dpr",
+        "ect",
+        "rtt",
+        "sec-ch-prefers-reduced-motion",
+        "sec-ch-prefers-reduced-transparency",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "sec-ch-ua-platform",
+        "sec-ch-viewport-height",
+        "viewport-width"
+      ]
+    }
+  ],
+  "restartedRedirect": [
+    {
+      "host": "127.0.0.1",
+      "path": "/more/redir",
+      "dest": "document",
+      "hints": [
+        "device-memory",
+        "downlink",
+        "dpr",
+        "ect",
+        "rtt",
+        "sec-ch-prefers-reduced-motion",
+        "sec-ch-prefers-reduced-transparency",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "sec-ch-ua-platform"
+      ]
+    },
+    {
+      "host": "127.0.0.1",
+      "path": "/more/after",
+      "dest": "document",
+      "hints": [
+        "device-memory",
+        "downlink",
+        "dpr",
+        "ect",
+        "rtt",
+        "sec-ch-prefers-reduced-motion",
+        "sec-ch-prefers-reduced-transparency",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "sec-ch-ua-platform",
+        "sec-ch-viewport-height",
+        "viewport-width"
+      ]
+    },
+    {
+      "host": "127.0.0.1",
+      "path": "/more/afetch",
+      "dest": "empty",
+      "hints": [
+        "device-memory",
+        "downlink",
+        "dpr",
+        "ect",
+        "rtt",
+        "sec-ch-prefers-reduced-motion",
+        "sec-ch-prefers-reduced-transparency",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "sec-ch-ua-platform",
+        "sec-ch-viewport-height",
+        "viewport-width"
+      ]
+    }
+  ],
+  "restartedRepeat": [
+    {
+      "host": "127.0.0.1",
+      "path": "/more/crit2",
+      "dest": "document",
+      "hints": [
+        "device-memory",
+        "downlink",
+        "dpr",
+        "ect",
+        "rtt",
+        "sec-ch-prefers-reduced-motion",
+        "sec-ch-prefers-reduced-transparency",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "sec-ch-ua-platform"
+      ]
+    },
+    {
+      "host": "127.0.0.1",
+      "path": "/more/crit2",
+      "dest": "document",
+      "hints": [
+        "device-memory",
+        "downlink",
+        "dpr",
+        "ect",
+        "rtt",
+        "sec-ch-prefers-reduced-motion",
+        "sec-ch-prefers-reduced-transparency",
+        "sec-ch-ua",
+        "sec-ch-ua-arch",
+        "sec-ch-ua-mobile",
+        "sec-ch-ua-platform",
+        "sec-ch-viewport-height",
+        "viewport-width"
+      ]
+    },
+    {
+      "host": "127.0.0.1",
+      "path": "/more/c2fetch",
+      "dest": "empty",
+      "hints": [
+        "device-memory",
+        "downlink",
+        "dpr",
+        "ect",
+        "rtt",
+        "sec-ch-prefers-reduced-motion",
+        "sec-ch-prefers-reduced-transparency",
+        "sec-ch-ua",
+        "sec-ch-ua-arch",
+        "sec-ch-ua-mobile",
+        "sec-ch-ua-platform",
+        "sec-ch-viewport-height",
+        "viewport-width"
+      ]
+    }
+  ]
+}

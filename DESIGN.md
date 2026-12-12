@@ -1,0 +1,737 @@
+---
+version: alpha
+name: Arroxy
+description: >-
+  A dense, quiet desktop tool for downloading: neutral chrome, colour spent on
+  what a download is doing and what needs the user.
+  Light values use the plain
+  names; dark values end in -dark. packages/renderer/src/index.css holds the
+  same values, and a test keeps the two equal.
+colors:
+  background: "oklch(1 0 0)"
+  foreground: "oklch(0.145 0 0)"
+  card: "oklch(1 0 0)"
+  card-foreground: "oklch(0.145 0 0)"
+  popover: "oklch(1 0 0)"
+  popover-foreground: "oklch(0.145 0 0)"
+  primary: "oklch(0.52 0.17 262)"
+  primary-hover: "oklch(0.46 0.17 262)"
+  primary-foreground: "oklch(0.985 0 0)"
+  success: "oklch(0.55 0.14 155)"
+  warning: "oklch(0.55 0.14 60)"
+  warning-foreground: "oklch(0.985 0 0)"
+  layer-defaults: "oklch(0.5 0.09 190)"
+  layer-profile: "oklch(0.5 0.22 293)"
+  layer-builtin: "oklch(0.5 0.22 325)"
+  site: "oklch(0.5 0.22 293)"
+  secondary: "oklch(0.97 0 0)"
+  secondary-foreground: "oklch(0.205 0 0)"
+  muted: "oklch(0.97 0 0)"
+  muted-foreground: "oklch(0.5 0 0)"
+  accent: "oklch(0.97 0 0)"
+  accent-foreground: "oklch(0.205 0 0)"
+  destructive: "oklch(0.52 0.215 27.325)"
+  border: "oklch(0.922 0 0)"
+  input: "oklch(0.922 0 0)"
+  field: "oklch(0.65 0 0)"
+  ring: "oklch(0.52 0.17 262)"
+  sidebar: "oklch(0.985 0 0)"
+  sidebar-foreground: "oklch(0.145 0 0)"
+  sidebar-primary: "oklch(0.52 0.17 262)"
+  sidebar-primary-foreground: "oklch(0.985 0 0)"
+  sidebar-accent: "oklch(0.97 0 0)"
+  sidebar-accent-foreground: "oklch(0.205 0 0)"
+  sidebar-border: "oklch(0.922 0 0)"
+  sidebar-ring: "oklch(0.52 0.17 262)"
+  background-dark: "oklch(0.145 0 0)"
+  foreground-dark: "oklch(0.985 0 0)"
+  card-dark: "oklch(0.205 0 0)"
+  card-foreground-dark: "oklch(0.985 0 0)"
+  popover-dark: "oklch(0.205 0 0)"
+  popover-foreground-dark: "oklch(0.985 0 0)"
+  primary-dark: "oklch(0.68 0.15 262)"
+  primary-hover-dark: "oklch(0.74 0.13 262)"
+  primary-foreground-dark: "oklch(0.16 0.02 262)"
+  success-dark: "oklch(0.72 0.15 155)"
+  warning-dark: "oklch(0.78 0.14 75)"
+  warning-foreground-dark: "oklch(0.2 0.03 65)"
+  layer-defaults-dark: "oklch(0.78 0.13 185)"
+  layer-profile-dark: "oklch(0.74 0.15 293)"
+  layer-builtin-dark: "oklch(0.76 0.19 325)"
+  site-dark: "oklch(0.74 0.15 293)"
+  secondary-dark: "oklch(0.269 0 0)"
+  secondary-foreground-dark: "oklch(0.985 0 0)"
+  muted-dark: "oklch(0.269 0 0)"
+  muted-foreground-dark: "oklch(0.708 0 0)"
+  accent-dark: "oklch(0.269 0 0)"
+  accent-foreground-dark: "oklch(0.985 0 0)"
+  destructive-dark: "oklch(0.704 0.191 22.216)"
+  border-dark: "oklch(1 0 0 / 10%)"
+  input-dark: "oklch(1 0 0 / 15%)"
+  field-dark: "oklch(0.5 0 0)"
+  ring-dark: "oklch(0.68 0.15 262)"
+  sidebar-dark: "oklch(0.205 0 0)"
+  sidebar-foreground-dark: "oklch(0.985 0 0)"
+  sidebar-primary-dark: "oklch(0.68 0.15 262)"
+  sidebar-primary-foreground-dark: "oklch(0.16 0.02 262)"
+  sidebar-accent-dark: "oklch(0.269 0 0)"
+  sidebar-accent-foreground-dark: "oklch(0.985 0 0)"
+  sidebar-border-dark: "oklch(1 0 0 / 10%)"
+  sidebar-ring-dark: "oklch(0.68 0.15 262)"
+typography:
+  title-lg:
+    fontFamily: Inter Variable
+    fontSize: 18px
+    fontWeight: 600
+    lineHeight: 28px
+  title-md:
+    fontFamily: Inter Variable
+    fontSize: 16px
+    fontWeight: 600
+    lineHeight: 24px
+  body-md:
+    fontFamily: Inter Variable
+    fontSize: 14px
+    fontWeight: 400
+    lineHeight: 20px
+  label-md:
+    fontFamily: Inter Variable
+    fontSize: 14px
+    fontWeight: 500
+    lineHeight: 20px
+  body-sm:
+    fontFamily: Inter Variable
+    fontSize: 12px
+    fontWeight: 400
+    lineHeight: 16px
+  label-sm:
+    fontFamily: Inter Variable
+    fontSize: 11px
+    fontWeight: 500
+    lineHeight: 16px
+  data:
+    fontFamily: Inter Variable
+    fontSize: 12px
+    fontWeight: 400
+    lineHeight: 16px
+    fontFeature: '"tnum"'
+  code:
+    fontFamily: ui-monospace
+    fontSize: 12px
+    fontWeight: 400
+    lineHeight: 16px
+rounded:
+  sm: 6px
+  md: 8px
+  lg: 10px
+  xl: 14px
+  full: 9999px
+spacing:
+  unit: 4px
+  xs: 4px
+  sm: 8px
+  md: 12px
+  lg: 16px
+  xl: 24px
+  gutter: 16px
+  control: 32px
+  control-sm: 28px
+  control-xs: 24px
+  row: 48px
+  row-compact: 36px
+components:
+  button-primary:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.primary-foreground}"
+    typography: "{typography.label-md}"
+    rounded: "{rounded.full}"
+    height: 32px
+  button-primary-hover:
+    backgroundColor: "{colors.primary-hover}"
+    textColor: "{colors.primary-foreground}"
+  badge-needs-you:
+    backgroundColor: "{colors.warning}"
+    textColor: "{colors.warning-foreground}"
+    typography: "{typography.label-sm}"
+    rounded: "{rounded.full}"
+  badge-finished:
+    backgroundColor: "{colors.muted}"
+    textColor: "{colors.foreground}"
+    typography: "{typography.label-sm}"
+    rounded: "{rounded.full}"
+  progress-bar:
+    backgroundColor: "{colors.primary}"
+    rounded: "{rounded.full}"
+    height: 4px
+  page:
+    backgroundColor: "{colors.background}"
+    textColor: "{colors.foreground}"
+  page-secondary-text:
+    backgroundColor: "{colors.background}"
+    textColor: "{colors.muted-foreground}"
+  page-link:
+    backgroundColor: "{colors.background}"
+    textColor: "{colors.primary}"
+  page-done:
+    backgroundColor: "{colors.background}"
+    textColor: "{colors.success}"
+  page-needs-you:
+    backgroundColor: "{colors.background}"
+    textColor: "{colors.warning}"
+  page-layer-defaults:
+    backgroundColor: "{colors.background}"
+    textColor: "{colors.layer-defaults}"
+  page-layer-profile:
+    backgroundColor: "{colors.background}"
+    textColor: "{colors.layer-profile}"
+  page-layer-builtin:
+    backgroundColor: "{colors.background}"
+    textColor: "{colors.layer-builtin}"
+  page-site:
+    backgroundColor: "{colors.background}"
+    textColor: "{colors.site}"
+  page-error:
+    backgroundColor: "{colors.background}"
+    textColor: "{colors.destructive}"
+  card:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.card-foreground}"
+  card-secondary-text:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.muted-foreground}"
+  popover:
+    backgroundColor: "{colors.popover}"
+    textColor: "{colors.popover-foreground}"
+  popover-secondary-text:
+    backgroundColor: "{colors.popover}"
+    textColor: "{colors.muted-foreground}"
+  button-secondary:
+    backgroundColor: "{colors.secondary}"
+    textColor: "{colors.secondary-foreground}"
+  row-hover:
+    backgroundColor: "{colors.accent}"
+    textColor: "{colors.accent-foreground}"
+  muted-fill:
+    backgroundColor: "{colors.muted}"
+    textColor: "{colors.muted-foreground}"
+  sidebar:
+    backgroundColor: "{colors.sidebar}"
+    textColor: "{colors.sidebar-foreground}"
+  sidebar-secondary-text:
+    backgroundColor: "{colors.sidebar}"
+    textColor: "{colors.muted-foreground}"
+  sidebar-mark:
+    backgroundColor: "{colors.sidebar}"
+    textColor: "{colors.sidebar-primary}"
+  sidebar-primary-fill:
+    backgroundColor: "{colors.sidebar-primary}"
+    textColor: "{colors.sidebar-primary-foreground}"
+  sidebar-item-active:
+    backgroundColor: "{colors.sidebar-accent}"
+    textColor: "{colors.sidebar-accent-foreground}"
+  page-dark:
+    backgroundColor: "{colors.background-dark}"
+    textColor: "{colors.foreground-dark}"
+  page-secondary-text-dark:
+    backgroundColor: "{colors.background-dark}"
+    textColor: "{colors.muted-foreground-dark}"
+  page-link-dark:
+    backgroundColor: "{colors.background-dark}"
+    textColor: "{colors.primary-dark}"
+  page-done-dark:
+    backgroundColor: "{colors.background-dark}"
+    textColor: "{colors.success-dark}"
+  page-needs-you-dark:
+    backgroundColor: "{colors.background-dark}"
+    textColor: "{colors.warning-dark}"
+  page-layer-defaults-dark:
+    backgroundColor: "{colors.background-dark}"
+    textColor: "{colors.layer-defaults-dark}"
+  page-layer-profile-dark:
+    backgroundColor: "{colors.background-dark}"
+    textColor: "{colors.layer-profile-dark}"
+  page-layer-builtin-dark:
+    backgroundColor: "{colors.background-dark}"
+    textColor: "{colors.layer-builtin-dark}"
+  page-site-dark:
+    backgroundColor: "{colors.background-dark}"
+    textColor: "{colors.site-dark}"
+  page-error-dark:
+    backgroundColor: "{colors.background-dark}"
+    textColor: "{colors.destructive-dark}"
+  card-dark:
+    backgroundColor: "{colors.card-dark}"
+    textColor: "{colors.card-foreground-dark}"
+  card-secondary-text-dark:
+    backgroundColor: "{colors.card-dark}"
+    textColor: "{colors.muted-foreground-dark}"
+  popover-dark:
+    backgroundColor: "{colors.popover-dark}"
+    textColor: "{colors.popover-foreground-dark}"
+  popover-secondary-text-dark:
+    backgroundColor: "{colors.popover-dark}"
+    textColor: "{colors.muted-foreground-dark}"
+  button-secondary-dark:
+    backgroundColor: "{colors.secondary-dark}"
+    textColor: "{colors.secondary-foreground-dark}"
+  row-hover-dark:
+    backgroundColor: "{colors.accent-dark}"
+    textColor: "{colors.accent-foreground-dark}"
+  muted-fill-dark:
+    backgroundColor: "{colors.muted-dark}"
+    textColor: "{colors.muted-foreground-dark}"
+  sidebar-dark:
+    backgroundColor: "{colors.sidebar-dark}"
+    textColor: "{colors.sidebar-foreground-dark}"
+  sidebar-secondary-text-dark:
+    backgroundColor: "{colors.sidebar-dark}"
+    textColor: "{colors.muted-foreground-dark}"
+  sidebar-mark-dark:
+    backgroundColor: "{colors.sidebar-dark}"
+    textColor: "{colors.sidebar-primary-dark}"
+  sidebar-primary-fill-dark:
+    backgroundColor: "{colors.sidebar-primary-dark}"
+    textColor: "{colors.sidebar-primary-foreground-dark}"
+  sidebar-item-active-dark:
+    backgroundColor: "{colors.sidebar-accent-dark}"
+    textColor: "{colors.sidebar-accent-foreground-dark}"
+  button-primary-dark:
+    backgroundColor: "{colors.primary-dark}"
+    textColor: "{colors.primary-foreground-dark}"
+  button-primary-hover-dark:
+    backgroundColor: "{colors.primary-hover-dark}"
+    textColor: "{colors.primary-foreground-dark}"
+  badge-needs-you-dark:
+    backgroundColor: "{colors.warning-dark}"
+    textColor: "{colors.warning-foreground-dark}"
+  badge-finished-dark:
+    backgroundColor: "{colors.muted-dark}"
+    textColor: "{colors.foreground-dark}"
+  task-row:
+    typography: "{typography.body-md}"
+    rounded: "{rounded.md}"
+    height: 48px
+---
+
+# Arroxy's design
+
+How Arroxy's screens look and why, for anyone changing the renderer or the phone web app.
+The values above are the tokens; `packages/renderer/src/index.css` holds the same values, and a test fails when their colours or corner radius differ, so a token changes here first, with its reason.
+This file says how a screen should look.
+
+## Overview
+
+**Arroxy is a tool, used daily.**
+People open it to get a job done: paste links, watch them arrive, answer what it asks, find the files.
+So a screen is first a working product of its kind: someone who has used a download manager or a mail app should know where everything is.
+Familiar beats clever.
+Controls are the standard ones (shadcn on Base UI, from `src/components/ui`), never invented for flavour.
+
+**Dense, not cramped.**
+Many rows, small type, little decoration:
+
+- a task row is 48 px tall (a 36 px thumbnail with 6 px above and below); a plain list row is 36 px; a settings row is its name with a line or two under it saying what it does, 12 px above and below;
+- at the default window (1100×760) with the add panel closed, the queue shows at least 10 task rows; with the add panel open after one pasted link, at least 6;
+- a control is no taller than its neighbours in the same row.
+
+**Simple by default, complete one click away.**
+Everyday controls show on the screen; the rest is one click away, in a popover, a "…" menu or an Options panel, never two clicks.
+
+**It follows the computer.**
+Light or dark follows the system setting.
+What the browser draws itself (scrollbars, native selects, date and colour pickers, autofill) stays native and follows the theme through `color-scheme`: `light` on `:root`, `dark` under `.dark`.
+
+## Colors
+
+**A quiet neutral shell, with colour spent on state and data.**
+The sidebar, toolbars, borders and text are greys; colour appears only where it means something: the action to take, what is selected, and what each download is doing.
+No colour carries meaning alone: each state also has its icon and its words.
+
+**Neutrals.**
+White (light) or near-black (dark) for the page; a second, slightly different grey for the sidebar, so the navigation reads as its own layer; muted grey for secondary text, hints and resting states.
+
+**Primary blue** marks what to do, what is chosen and what is running now: the main button in an area, the selected item in the sidebar or a list, checked boxes, links, the focus ring, a resize line about to be grabbed, and a running download's arrow and progress bar.
+It is never decoration.
+One blue is enough because each use has its own shape: a filled button, a tinted row, a small arrow with a bar.
+A hovered filled button goes darker in light and lighter in dark (`primary-hover`), away from the page: shadcn's fade to 80% let the page show through and dropped its words to 3.6:1, under the 4.5:1 its label needs.
+
+- The sidebar's selected item uses the same blue: one meaning, one colour.
+- The focus ring is primary blue in both themes, so a focused control is easy to find in dark too, as on macOS, where focus takes the accent colour.
+  It stays at 3:1 or more against the page in both themes.
+
+**Download states.**
+Each state of a task has one colour and one icon, the same in every view that draws a task (its queue row, its details).
+A progress bar is blue while its task runs and grey in every other state.
+(The tray icon is drawn in one colour by the OS, so it shows state by shape alone.)
+
+| State                                                     | Colour              | Icon                                | Why                                                                                                       |
+| --------------------------------------------------------- | ------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Needs you: a question, or a hold only the user can lift   | amber (`warning`)   | a raised hand                       | asks for attention without alarm; red is kept for failures, and blue would read as a button               |
+| Failed                                                    | red (`destructive`) | a circle with "!"                   | it also sits under Needs you; red says it is broken, not just waiting for an answer                       |
+| Downloading, or any running step                          | blue (`primary`)    | a down arrow, plus the progress bar | the one state that changes by the second; the accent blue, as macOS and Chrome draw progress              |
+| Looking up: Arroxy asks the site what a link holds        | blue (`primary`)    | a magnifier                         | it moves, so it is blue, but nothing downloads yet, which a down arrow would say                          |
+| Waiting: in line, held, cooling down                      | grey                | a clock                             | nothing to do; its line says when it moves                                                                |
+| Looked up: a pasted link waiting for its paste's Download | grey                | a magnifier with a check            | found and ready, shown with its paste; nothing moves until the user downloads it, so it stays calm        |
+| Paused                                                    | grey                | pause bars                          | the user stopped it; the icon says so                                                                     |
+| Finished (the done state; Done names only its screen)     | grey                | a check in a circle                 | nothing to do; a list of finished downloads stays calm instead of becoming the loudest part of the screen |
+| Cancelled                                                 | grey                | a cross in a circle                 | ended by the user; never the pause mark, which would say it can go on                                     |
+
+A finished list's notice that it kept nothing (`nothing_kept`, `entries_wrong_kind`) shows on its row on a line under the state, as its words with the Info mark in the same grey as the state line, cut at the row's width; it changes neither the state's colour nor its icon.
+Its fix is in the details.
+
+There is no separate "info" colour: a second blue can't be told from the primary on a 16 px icon.
+
+**Green (`success`)** confirms something the user just did or checked: a sign-in that works, a test that passed.
+Finished things at rest, a task or a step in its details, are grey with a check.
+
+**Red text.**
+Light red is dark enough (lightness 0.52) for a failed download's words to reach 4.5:1 on the selected row's blue tint (4.9:1), and 6:1 on white; shadcn's lighter red (0.577) fell to 3.8:1 on that tint.
+Its chroma (0.215) is the most sRGB holds at that lightness.
+A destructive button's red words sit on their own red tint, at most 15% in light and 20% in dark, hovered, where they still reach 4.6:1.
+
+**No amber ground.**
+Amber marks the state (the raised hand, the Needs you heading and count, a banner's icon) and never tints a pane, a question or a banner behind them: they sit on the screen's own ground.
+
+**Amber text and badges.**
+Light amber is dark enough (lightness 0.55) for amber words, such as the Needs you heading, to reach 4.5:1 on white.
+`warning-foreground` is the text on an amber fill, such as the Needs you count: white on light amber (4.8:1), near-black on the dark theme's bright amber (8.9:1).
+Done's count of downloads finished since it was last shown asks nothing of the user, so it is neutral: plain text on an opaque grey fill, never a colour; opaque so the collapsed sidebar's icon doesn't show through it, and ringed there in `muted-foreground`, since its fill alone is hardly told from the sidebar's.
+
+**Where a choice's value comes from.**
+A choice row names its source in words and marks it with a colour per layer, so a person can tell at a glance which layer set a value: Automatic (grey, `muted-foreground`), your defaults (teal, `layer-defaults`), a built-in profile's own value (fuchsia, `layer-builtin`), your changes to a profile (violet, `layer-profile`), and this download or the layer being edited (the primary blue).
+Three new hues because none of the download states' colours may stand for a layer, and a built-in's value and your changes to it must differ ("I don't like using the same colour"): teal, violet and fuchsia are the hues no download state uses, and green is kept for confirmations.
+The words always come with the colour, never the colour alone.
+Each layer colour reaches 4.5:1 as text on the page in both themes, so the same token colours the source words and the 1 px stripe at a row's start.
+
+**A site's profile is violet.**
+Where the profile shown is a site's, the add bar's picker, its chip naming the site, the Per site button and the Sites screen's picker of a site that remembers one wear `site`, a violet ring and words.
+Violet is the hue of your changes to a profile: both are a profile you chose to keep, while the primary blue marks this download and the actions, and a pick for this download only stays grey.
+It is a token of its own holding `layer-profile`'s values, so the two can part without a search through every violet.
+The words always come with it: the chip names the site, and the box beside says Remembered.
+
+**Asked rows are amber.**
+A queued download's question puts each choice it asks in the one choices editor, as a row filled with the core's suggestion.
+That row's stripe, its source line ("Asked · suggested: …") and its legend item ("Asked: your answer") take `warning`, the Needs you amber, not a layer colour: an asked row holds no layer's value but the answer to the question that put the download in Needs you, and it waits for Download where every other row changes the download at once, so it must read as part of that question.
+A group folded over asked rows says how many in amber.
+Amber stays a mark here too, never a row's ground.
+
+**A choice that doesn't act reads dimmed.**
+Where the core says a choice doesn't act on what the download makes (a height for audio only), its row's name and source line turn `muted-foreground` and the core's reason ("Not used for audio only") follows under them; its stripe and control keep the value, which acts again once the download makes something it acts on.
+Grey words rather than lowered opacity, so the row still reaches 4.5:1.
+
+**Fields** (a text field, a select) sit on the page's own background inside a `field` border, never on a grey fill: a grey field reads as disabled.
+The border is 3:1 against the page in both themes (lightness 0.65 on white, 0.5 on the dark page), the floor for control borders; the lighter `input` grey is never the only thing that shows a control.
+An unchecked checkbox or switch, and a slider's track, is filled `field` too: the fill is the whole control, and `input` grey on white (1.2:1) made it read as disabled.
+An unchecked radio is an empty ring instead: a 2 px `field` border with no fill, as visible as the fill was, which reads as a choice not yet made, where a filled grey dot read as a choice already made; a checked radio fills `primary` with its dot.
+
+**Secondary text.**
+Light muted grey is dark enough (lightness 0.5) to reach 4.5:1 on a muted bar and on the open row's blue tint, the strongest ground it sits on.
+
+**No chart colours yet.**
+Arroxy draws no charts.
+The first chart adds its series colours here with reasons, and never reuses a state colour for a series.
+
+**Contrast floor.**
+Text 4.5:1, large text, icons, control borders and the focus ring 3:1, in both themes.
+Thumbnails' placeholder tints are content, not chrome.
+The frontmatter's `components` name every text-on-background pair the screens draw, light and dark, and the gate runs the design.md lint over them: a pair under 4.5:1 or a broken token reference fails it.
+A screen that draws text in a new pair adds it there; the lint checks the file, and axe the screens, in the states the screen journeys reach.
+
+## Typography
+
+**One family for the interface: Inter**, the variable font, bundled with the window (`@fontsource-variable/inter`, under the SIL Open Font Licence 1.1).
+It covers Latin, Cyrillic, Greek and Vietnamese, so ten of release 1's fourteen languages look the same on every OS, for a few hundred KB.
+The phone web app is the same renderer and gets the same font.
+**Chinese, Japanese, Korean and Arabic use the system's own fonts**, through one stack per language on `:lang()` (`index.css`): Inter first for any Latin in the text, then that OS's named fonts for the script, before `system-ui`.
+A language's own stack keeps Japanese glyph shapes Japanese, where one shared stack would draw them in Chinese shapes.
+A mixed row, such as a Japanese title in a Latin list, shows two families, and that is accepted.
+Every target OS ships fonts for those scripts; Noto for every script would cost 20 to 40 MB a download.
+A language added later whose script Inter lacks adds its own `:lang()` stack in `index.css`, and a Traditional Chinese one its own stack apart from Simplified's.
+
+**Numbers that change use tabular figures**, digits that all take the same width (`data`, `font-variant-numeric: tabular-nums`): sizes, speeds, times left, counts and percentages keep their width as they tick, so a column of speeds doesn't jitter.
+Inter has tabular figures, and Latin digits are Inter's in every language.
+
+**Monospace (`code`) only for text the user copies or compares character by character**: links, ids, file paths and format codes in a task's details, and commands.
+Sizes and speeds stay in the interface font, which is narrower and quieter in a dense row.
+It is the system's own monospace, with each OS's named one before the generic (`index.css`): Chromium doesn't know `ui-monospace`, and its generic monospace on macOS is Courier, a serif.
+
+**A path shown on one line never loses its end**: when it doesn't fit, its start gives way and the whole path is its hint (`PathEnd`); a path that can wrap wraps.
+Why: a path's end names what it is, the folder or the file, while its start is the part most paths share, so a path cut at its end ("/Users/someone/co…") hides the one part that tells it apart.
+Where only the file or last folder matters, as in a coded line, the folders give way first and its last name stays (`PathText`).
+A field the user types a path in shows its end as it opens.
+
+**A small fixed scale**: 11, 12, 14, 16 and 18 px, each step about 1.1 to 1.2 times the last, never fluid.
+
+- 14 px is the default for rows, controls and body text (`body-md`, `label-md` for controls);
+- 12 px for a row's second line, hints and data (`body-sm`, `data`);
+- 11 px only for counts in badges and on thumbnails (`label-sm`); nothing is smaller;
+- 16 and 18 px for headings (`title-md` for a section or screen, `title-lg` for a task's or profile's name at the top of its view).
+
+Weights: 400 for text, 500 for controls and labels, 600 for headings.
+No all-caps labels, no letter-spacing tricks.
+
+## Layout
+
+**A 4 px grid.**
+Spaces are 4, 8, 12, 16 or 24 px: 8 inside a row, 12 to 16 between groups, 16 at a screen's edges.
+A task row's 6 px padding is the one exception, so a 36 px thumbnail fits 48 px.
+
+**Controls** are 32 px tall (28 px small, 24 px extra small inside a dense row, or for a support action under a screen's own, such as a failed start's Copy details); a target smaller than 24 px is spaced so a 24 px circle centred on it touches no other target (WCAG 2.5.8).
+
+**Each fact once per screen**, where it is acted on, plus the sidebar's badge that carries it to other screens.
+A heading never repeats the item already highlighted in the sidebar or the list beside it; such a screen keeps its title as a heading only screen readers announce.
+
+**The field a bar exists for gets the width.**
+In a toolbar, the address or the search field grows; the rest shrinks to icons with hints or moves into a menu.
+
+**Coming is quiet, and never disabled.**
+Below the screens the sidebar lists the features Arroxy plans, as one group labelled Coming that folds as a whole, starts open and is remembered, with its count at the end.
+Bare stage labels (Soon, Planned, Later) divide its entries, which are smaller and dimmer than the screens but ordinary buttons: a disabled item can't take focus and reads as broken.
+The selected entry is the usual blue on the usual grey row; collapsed to icons, the group is one icon that opens a menu of the same entries.
+An entry opens a page: the mascot, a muted line for the stage, a heading that says what the feature will do (never its name, which the sidebar already shows), muted text, one outline button, "I want this", and links to the stage's other entries.
+A thumbs-up at the end of each entry, shown on hover and on keyboard focus (and beside each entry in the collapsed menu), votes for it: a voted entry keeps a small filled thumb.
+A first vote asks, in a popover by the entry or on the page, and says what a vote carries; it sends only on the user's yes, and "Don't ask again" in it makes later votes one click.
+A vote sent says "Noted" for a few seconds in a chip beside its entry (in the collapsed menu, which stays open for it, in the entry's row), never a toast and with no count; a vote that fails does say so in a toast. A vote is sent once: while it is on its way its thumb is disabled wherever the entry shows. The page says where asking is turned back on: Settings, Privacy, "Ask before sending a vote".
+Where the core can send no feedback there are no thumbs and no button.
+Why: products that promise nothing look dead, and the group is shown to excite users, so it stays below what works and never competes with it.
+
+**Responsive by structure, not by shrinking type.**
+The sidebar collapses to icons from a visible button (and Cmd+B, named in its hint), remembers that, and still shows where the user is and the Needs you count, as a dot or a small badge.
+The smallest window to design for is 800×600.
+
+**A look or a decision opens in the side pane**, beside what it is about, never in a sheet or a dialog: a task's details, its question (which videos, the quality), why it failed, a playlist's chooser, editing a profile or your defaults.
+Editing a profile or your defaults takes the side pane from whatever it shows, Done gives that back, and for a profile Open in Profiles is on Done's arrow.
+Why: a user who wants to change one choice while adding a download shouldn't travel to Profiles or Settings and back, and the pane opens beside the screen without covering it.
+**First start is the one step-through flow: it covers the whole window once per device, and for a user from old Arroxy the import's question is its first step.**
+Its steps come from the core's `welcome` notice, each with the mascot, a heading, a body in a centred column that scrolls, and a footer pinned to the bottom with the step's count, Skip the rest, Back and Next, one primary button.
+Every choice writes as it changes and every row starts at the value it has; nothing waits for an answer, and the import's step alone has neither Skip the rest nor Back.
+Why: a new user's first download goes as they want with no trip to Settings, and a question asked in the side pane beside an empty queue was missed.
+
+Every pane is built the same, so it is learned once:
+
+- a header that names what it is about: its title, one line of context, and close, at the height of the screen's own bar, so the two borders meet in one line;
+- one body that scrolls;
+- a footer pinned to the bottom: the main action at its end, the pane's other actions on that button's arrow, and at its start only what the pane says nowhere else, such as when a question was asked.
+
+A hold only the user can lift, such as a download waiting for a sign-in, shows in the pane's body as a bordered block on the pane's own ground: its status line with the raised hand, what to do and what follows where the catalog has words for it, its progress where it has some, and the hold's fixes as outlined buttons under it.
+Why: a fix in the footer sits where a task's Download does and in its colour, so a person looking for it found nothing to do; the footer then carries the task's own actions, all outlined while the card is up.
+
+**One width for every pane**: 576 px where there is room, never under 320 px, while the main area keeps 400 px beside it, decided by the room the area has, not the window's width.
+The queue gives up its usual room so the pane's content, a playlist's list above all, gets it.
+Its border drags, moves with the arrow keys when focused, and resets on a double-click; the width is remembered.
+What the pane holds fits its width: a grid shrinks its cells before it scrolls.
+
+**In less room a pane is a page with Back**, over the main area, as a split view collapses into a navigation stack on a phone: Back sits before the title where close was, and Back or Escape leads one level up and returns focus to the row the page opened from.
+The main area waits beneath it as it was, its scroll, filters and selection, and a pane moving between beside and page keeps what it holds and where focus was in it.
+A list beside what it shows (Profiles, Settings' sections) does the same: where the list and a 320 px page don't both fit, the list shows alone and a row opens its page with Back.
+Why: a sheet over a dimmed list hid the list anyway, and one level at a time works as the phone web app will.
+
+**A toast shows at the bottom of the main area's start**, beside the sidebar, over the list, and it rises above a footer at the main area's foot, such as a page's or the Profiles list's.
+Why: a pane's footer and a settings row put their action at the end, so a toast in the window's end corner covered Apply, Retry, More and Install until it went.
+
+**Settings take T3 Code's settings layout**, a layout people already know:
+the sections, each with its icon, in groups down a column with Settings' search at its top and its key shown;
+over the page, a header saying where it is (`Settings / General`, the section's name alone in a narrow header) with Restore this device's settings at its end;
+the page a centred column of titled groups, each a rounded card of rows divided by lines, a row its name, what it does under it and its control at the end.
+A row the user set, where Arroxy ships a value, has a reset mark beside its name.
+The header repeats the picked section on purpose: it is the page's place, and in less room the only one shown.
+
+**A resize line shows where to grab it.**
+A line that drags, such as the side pane's border, is a 1 px border at rest and a 3 px primary-blue bar under the pointer, while dragged and on keyboard focus, where the bar is its focus ring.
+The sidebar's edge, which shows or hides the sidebar on a click, shows the same bar under the pointer.
+
+**Right to left.**
+Arroxy runs in right-to-left languages, so layout uses start and end, never left and right (`ms-`, `ps-`, `start-`, `text-start`, not `ml-`, `pl-`, `left-`, `text-left`).
+
+## Elevation & Depth
+
+Flat.
+Areas inside the page are separated by a 1 px border or by the second grey, never by a shadow.
+A shadow means "this floats above the page and will close": popovers, menus, dialogs, toasts and tooltips only.
+No cards inside cards, no card per row (a list stays a list), no coloured glow, and no coloured side stripe thicker than 1 px.
+
+## Shapes
+
+- Buttons, tabs and badges are fully rounded, as the shadcn style the renderer was set up with (`base-rhea`) draws them.
+- Panels, the add box, popovers and dialogs: 10 px corners.
+  Rows and thumbnails: 6 to 8 px.
+  Progress bars: 4 px tall, fully rounded.
+- Icons come from one set, Lucide's outlines: 16 px in rows and buttons, 12 px in extra-small buttons.
+- Each section of the choices has its icon, the same wherever it shows: a choice group's heading in a profile, a list or a download's own choices, and the same section's heading in a download's question (part to download, subtitles, picture, sound, picture and sound together).
+- The one exception is a service's or app's own mark, where a row or a button is about that service or app (About's GitHub and Discord, the browser tab of first start's demonstration, drawn as a browser draws one, and Agents' Add to an app buttons and its list of coding agents):
+  Lucide has no glyph for a brand, so it is the single-colour mark, 16 px, in the text's colour: muted in a row, the label's on a button.
+
+## Components
+
+**Every control has all its states**: default, hover, keyboard focus, pressed, disabled, loading and error.
+One shipped with half of them is unfinished.
+
+**A control's look says its weight.**
+One primary (filled) button per area.
+Secondary actions share one style, the outlined button.
+No bare-text button beside outlined ones.
+A list's filters are one joined group of toggles, so they read as a choice of what shows rather than as actions.
+Rare actions (duplicate, reorder, hide) go into one "…" menu, as on a queue row.
+A status never looks like a button, and an editable field never looks disabled.
+
+**Compact state markers are an icon with a hint**, not a text pill: the hint opens on hover and on keyboard focus, and the icon's accessible name carries the meaning.
+On a phone, where nothing hovers, a marker that matters shows its words.
+Inside a control the user picks, such as a format's card in the quality grid, a marker is short words instead, since no hint can open inside a control the keyboard is on.
+Where words don't fit, the marker stays: in a list row, such as a profile's, the row's own hint names it; in a grid, such as the quality grid's dot, a line above the grid says what it marks.
+
+**Labels say what happens.**
+Delete on what the user made, Hide on what Arroxy ships.
+A deleted profile is kept rather than erased, marked Deleted, so the downloads and subscriptions that use it keep working and it can be restored; the label still says Delete, because that is what the user means.
+
+**Everything works from the keyboard alone**, as fast as with the mouse for the everyday jobs: add a link, answer a question, pick entries and formats, select several downloads and act on them, pause and resume, find a file, change a profile or a setting.
+Escape always steps back one level: it closes the open menu, then clears a selection, then closes a pane or goes Back from a page.
+Nothing is reachable only by hover or drag: a row's actions take focus, a border that drags also moves with the arrow keys.
+
+**Lists** (the queue, a list question's entries, and every later list of rows) follow one set of rules, as Finder, Mail and Explorer do:
+
+- _Selecting._
+  A click selects the row and shows its details where the screen has them.
+  Cmd+click (Ctrl elsewhere) adds or removes one row.
+  Shift+click selects from the anchor, the last row clicked without Shift, to this row, replacing the range it made before.
+  Each works anywhere on the row, and a row never selects its text.
+  Cmd/Ctrl+A selects every row shown; Escape clears the selection.
+  In a checklist, where the selection is the answer (a list question's entries), a click, Space or Enter adds or removes the row, as its checkbox does, so one stray click never drops the rest; it is a listbox while its rows hold no buttons, and a grid once they do, as the playlist chooser's profile menus and List buttons.
+- _What stays selected._
+  A selection follows the item, not its place, through live updates, moves between sections, filters and find.
+  A range never takes a row that isn't shown; a selection a filter hides says so ("3 selected, 1 hidden").
+  A row that stands for several items, such as a list's entries in one section, selects them all; picked alone, it stays picked whole as its items change, until another pick.
+- _Keys._
+  The list is one Tab stop.
+  The arrow keys, Home, End, Page Up and Page Down move focus;
+  Shift with them extends the selection;
+  Space adds or removes the focused row, and Shift+Space every row from the last one turned to it;
+  a list of titles, such as the chooser's, moves to the first row whose title starts with what is typed;
+  Enter opens it, as a click does (a list's row opens its list's details;
+  its entries show from its chevron, reached with the right arrow).
+  In a row, the right arrow moves into its buttons and the left arrow back.
+  Focus shows, and stays on its row when the list changes.
+- _Screen readers._
+  A list whose rows hold buttons is a grid of rows with `aria-multiselectable` and each row's `aria-selected`; one without is a listbox.
+  The number selected is announced, and the bulk bar is a labelled toolbar.
+- _Checkboxes and the bulk bar._
+  Checkboxes show on hover, on every row once several are selected, and always where nothing hovers.
+  While several are selected, except while a list's row is picked alone, which shows its list's details, the bulk bar takes the filters' place on their one line, and the rows hide their own buttons: ✕ (Deselect, with Escape in its hint) and the count, the two actions that apply to the most rows, the rest under More, and those that delete last, after a gap.
+  In less room the two go under More one by one, and then those that delete, last in it after a separator, so no action is ever cut off.
+  An action that applies to fewer rows than are selected says how many ("Pause 8"), and its hint names them.
+- _Long lists_ select their rows not drawn yet, in ranges and select-all alike.
+- _A list beside what it shows_ (Profiles, Settings' sections) picks one row at a time, and the pick follows focus: the arrow keys show each row's page as they move, and there are no ranges or Cmd/Ctrl picks.
+  It is still one Tab stop, a listbox.
+
+**Keyboard shortcuts are named in tooltips**, not as key chips inside buttons, and no shortcut is the only way to do something: every hidden capability has a visible way in.
+
+**Every shortcut is a row of the one command table** (`src/commands/table.ts`): its keys, its label and where it works, the whole window or while focus is inside one area.
+Hints and the app's menu are drawn from it, one listener runs it, and a test over the whole table refuses two commands on one key, a command on a text field's editing keys (Cmd/Ctrl with A, C, V, X, Z or Y) where text is typed, and the global hotkey Arroxy ships.
+Keys are matched behind one module over TanStack Hotkeys' pure functions, so letters work on every layout (Ukrainian included) and typing in a text field never fires a key without Cmd, Ctrl or Alt.
+Keys a widget handles inside itself, such as a grid's arrows, stay the widget's.
+
+**A screen with more rows than fit has a search.**
+Settings' search matches every row's label and hint in the user's language.
+
+**Menus, popovers and tooltips render outside their container** (a portal), so a scrolling list never clips them.
+
+**A tooltip is dark in both themes**: the foreground colour as its fill in the light theme, the popover colour with a thin border in the dark one, and the arrow matches.
+
+**A dialog is the last resort**: only for something that must stop everything else or destroys data.
+Everything else keeps the rule: inline, a popover or a panel comes first.
+
+**A wait shows by how long it lasts**, so a quick look-up never flashes a spinner and a slow one never sits silent:
+
+- under 0.1 s, nothing;
+- up to 1 s, a small cue on what started it (a button's pressed look, a field's busy mark);
+- up to 10 s, a spinner, or, for a list still loading, placeholder rows where its rows will be, never a spinner in the middle of the content;
+- up to a minute, a progress bar with what is left;
+- longer, the work goes on in the background (a download's queue row) and a notice says when it is done.
+  A wait whose length isn't known starts at nothing and moves up the ladder as time passes.
+
+**An empty screen says what to do next**, such as how to add the first link.
+
+**Focus** is a 1 px border in the ring colour plus a soft 3 px halo, except on a resize line, whose focus is its 3 px bar (Layout), and on a list's row, whose focus is an outline inside its edge (2 px in the queue), so a marked row's ring and a neighbour or the list's clip never cut it.
+Under Windows' contrast themes, which drop shadows, a solid outline in the system's highlight colour shows instead (`index.css`).
+
+**Scrollbars and other native parts stay native**, in the theme's `color-scheme`; they are never restyled.
+
+## Motion
+
+Motion only shows that something changed: a popover opening, a row arriving, a bar filling.
+Nothing moves for decoration, nothing plays on load, and nothing bounces.
+The one exception is first start's demonstration of the everyday job, which plays by itself in a 10 s loop of opacity, transform, size, colour and filter, only while its screen shows and not at all under the system's reduced motion, where its finished frame stands still.
+Why: the screen's job is to show how a link becomes a download, which a still picture says worse, and it asks nothing of the user.
+
+- State changes take 150 to 200 ms, easing out.
+  Screen code lists the properties it animates (`transition-colors`, `transition-opacity`), never `transition-all`, which also animates the first paint and a theme switch; `src/components/ui` keeps shadcn's own.
+- A pulse or spinner appears only on something that is running right now.
+- With the system's reduce-motion setting on, nothing animates (`index.css` turns animations and transitions off); progress still shows through the bar's length and its words.
+
+## Where this differs from Impeccable
+
+The rules for tool surfaces above adapt Impeccable's Operate guidance (see Attribution).
+Nothing from Impeccable is part of Arroxy (no code, binary or CI job): its checker's rules become Arroxy's own checks instead: source lint, locale-string lint and DOM checks, so no unreviewed binary of its runs on Arroxy's code.
+Where its other guidance conflicts with how Arroxy is used (simple by default, complete one click away, a dense queue), Arroxy decides:
+
+- **"Grey with one accent is the category default; give the shell a coloured rail or a tinted ground."**
+  No: the shell stays neutral and colour goes to state and data.
+  Impeccable's own Operate rules make restraint the floor.
+- **Fewer features, accordions, step-through flows, one primary action per screen, more white space** (its distill and quieter guidance).
+  No, where they would hide everyday controls or thin the queue: Arroxy keeps everything one click away, and density is the target.
+  One primary action per _area_ stays.
+  The one step-through flow is first start, which covers the window once per device and hides nothing afterwards: every choice in it is in Settings.
+- **Theme the browser's own surfaces, scrollbars included.**
+  No: scrollbars stay native (overlay on macOS) and follow the theme through `color-scheme`.
+  Selection colour and the caret may follow the palette.
+- **A system font is a sign of an unfinished design.**
+  No: Inter is bundled for the scripts it covers; Chinese, Japanese, Korean and Arabic use the system's fonts on purpose (every target OS has them, and a bundled one would cost tens of MB).
+- **Blur, backdrop filters and clip-path in motion.**
+  No: motion here only shows state, within 200 ms.
+- **Light or dark chosen by the scene.**
+  No: the system setting decides.
+
+## Do's and Don'ts
+
+- Do give each download state its colour and its icon together, everywhere it shows.
+- Do keep chrome grey and spend colour only on actions, selection, state and data.
+- Do use tabular figures for every number that changes.
+- Do put the everyday controls on the screen and the rest one click away.
+- Do name a shortcut in its control's hint.
+- Do show a wait by how long it has lasted: nothing, a cue, a spinner, a bar, then the background.
+- Do show each fact once per screen.
+- Do use start and end, never left and right.
+- Don't use amber or green for a button, red for any button but one that deletes or ends something, or primary blue for any state but running.
+- Don't colour finished, paused or waiting tasks.
+- Don't draw text under 11 px.
+- Don't show the mascot beside an error or a failure: every pose is cheerful.
+- Don't put a card inside a card, or a shadow on something that doesn't float.
+- Don't restyle scrollbars or native pickers.
+- Don't animate on load, bounce, or use `transition-all` in screen code.
+- Don't open a dialog where a popover or inline control will do.
+- Don't add a token without its reason here.
+
+## Reviewing a screen
+
+What a review of a screen covers here, beyond the rules above.
+Use it cold (`CONTRIBUTING.md`) comes first; the base to compare with is the screen on `next`.
+
+- **Sizes:** 640×600 (the narrowest the shell allows), the default 1100×760 and a large one; the phone web app at a phone's width; light and dark.
+- **States:** reach each with a dev scenario, in the app with `pnpm dev app --scenario <name>` or the dev app's Scenarios menu, or for a browser or the CLI with `pnpm dev start --scenario <name>`; the list is in `packages/dev/src/scenarios.ts`.
+  A state no scenario reaches gets a new scenario in the change.
+  A full queue is a thousand rows.
+- **Components:** shadcn on Base UI, from `src/components/ui`.
+  Add a missing one with `pnpm exec shadcn add <name>` in `packages/renderer`, never `shadcn@latest`, which skips the lockfile and the install delay.
+  Its controls draw the focus ring as a `box-shadow`.
+  Base UI's Tooltip opens only on `:focus-visible`, and its content is found by `[data-slot=tooltip-content]`, not the `tooltip` role.
+- **What the maintainer's critiques most often catch:** each fact once per screen, a control's look saying its weight, compact state markers as icons with hints, and a visible way into every hidden capability.
+
+## Attribution
+
+The tool-surface rules in this file (one family on a small fixed scale;
+accent only for actions, selection and state;
+every control in all its states;
+overlays that escape their container;
+quick motion that only shows state;
+a dialog last) are adapted from the Operate and craft-floor references in [Impeccable](https://github.com/pbakaus/impeccable) by Paul Bakaus, at commit `c1e0e54`, licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).
+Changes: rewritten for Arroxy, with the rules listed under "Where this differs from Impeccable" reversed or dropped.
+The format follows Google's [DESIGN.md](https://github.com/google-labs-code/design.md) specification.

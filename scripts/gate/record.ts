@@ -1,0 +1,569 @@
+// A release candidate's record: one note per candidate in the
+// maintainer's notes, `<version> candidate <n>.md` or `<version> dry run
+// <n>.md`, to which the gate runner only ever appends rows.  This module is
+// the note's format and every rule about its rows, with no IO; `vault.ts`
+// reads and appends the note.
+//
+// The note is a frontmatter header (version, commit, parent, number, dry
+// run, the runner's own commit, when it opened) and one table of rows, each
+// `key | phase | where | run | start | end | verdict | note`.  A row is
+// keyed by what it judges:
+//
+//   dispatch/<label>             a run the gate started, named so it
+//                                attaches to that run, never another's
+//   ci/<workflow>-<run number>   a CI run on the candidate (check.yml's,
+//                                screens.yml's, the release build), or the
+//                                gate's release build of its parent, judged by
+//                                `judge.ts`, or `github.ts` for a release's
+//                                build, whose number is GitHub's run id;
+//                                `where` names its systems;
+//                                `…/rerun` if it is judged red after a
+//                                row said otherwise (a job re-run later)
+//   build/candidate, build/parent  the release build's files downloaded
+//                                and checked against its sums
+//   build/mac                    `skipped`: a dry run built without the
+//                                Mac's packages (`--without-mac`)
+//   2/<file>, 8/<file>, uninstall/<file>   a package on a clean machine:
+//                                its journey, using it cold, its uninstall
+//   3/<file>/from-parent, 3/<file>/from-0.7.4, 4/<file>   updates, import
+//   5/none-older, 6/<label>, 6/<label>/call, 7/mutants
+//   publish/draft                a release's draft checked by `publish-check`
+//                                against what the gate tested, by `close`
+//                                before its final row
+//   final                        the candidate's verdict; nothing follows
+//
+// A journey's row (steps 2, 3, 4, 6) is `started` before it runs and
+// `ended` with its verdict after; one that never ends (the runner crashed
+// or was stopped) is red, unless its runner still runs.  A row `skipped`
+// is red in its step.  A key takes each phase once, so nothing is ever
+// rerun to green.  Rows after the first red or skipped one are
+// information: they can't turn the candidate green.
+
+import { isReleaseVersion } from "../release-build.ts";
+import type { GateRun } from "./forgejo.ts";
+import type { Judged } from "./judge.ts";
+
+export type Phase = "started" | "ended" | "final";
+
+/**
+ * A row's verdict: `green` or `red`; `passed_over` for a `queue` run that
+ * tested nothing; `read` for Stryker's report, never gated; `none_older`
+ * where nothing older exists to test; `known_issue` for a real-site failure
+ * the maintainer ships with; `not_provable` for what a dry run can't test
+ * and release day does (the Flatpak's update, since a keyless dry run's
+ * bundle names no origin repository, and a Mac bundle's update from the app,
+ * since a keyless dry run's is unsigned); `dispatched` for a run the gate started,
+ * judged in its own `ci/` row; `skipped` for what a dry run left out, which
+ * never passes.  A started row has none (`-`).
+ */
+export type Verdict =
+  | "green"
+  | "red"
+  | "passed_over"
+  | "read"
+  | "none_older"
+  | "known_issue"
+  | "dispatched"
+  | "not_provable"
+  | "skipped";
+
+export interface Row {
+  readonly key: string;
+  readonly phase: Phase;
+  /** Where it ran: a machine, a system, or the CI systems a run covered. */
+  readonly where: string;
+  /** The CI run number or the journey's log, `-` when none. */
+  readonly run: string;
+  readonly start: string;
+  readonly end: string;
+  readonly verdict: Verdict | "-";
+  readonly note: string;
+}
+
+/**
+ * The public cut a release's candidate is: GitHub's one parentless commit
+ * made from the candidate, which the tag names and `release.yml` builds.
+ * `tree` is both commits' tree hash; `leavesOut` is the folder the cut
+ * lacks, when the maintainer left it out (`proveCut`).
+ */
+export interface Cut {
+  readonly commit: string;
+  readonly tree: string;
+  readonly leavesOut?: string;
+}
+
+export interface Header {
+  readonly version: string;
+  /** The candidate: the commit of Forgejo's `next` every Forgejo run and journey judges. */
+  readonly commit: string;
+  /** The commit whose build the update step starts from; GitHub builds it on a release's record. */
+  readonly parent: string;
+  /** A release's cut; none on a dry run, which builds on Forgejo. */
+  readonly cut?: Cut;
+  /** The tree of a release's parent cut, proved the cut's way against the candidate's parent. */
+  readonly parentTree?: string;
+  readonly number: number;
+  readonly dryRun: boolean;
+  /** The gate runner's own commit, so the rules that judged it are known. */
+  readonly runner: string;
+  readonly opened: string;
+}
+
+export interface Record {
+  readonly header: Header;
+  readonly rows: ReadonlyArray<Row>;
+}
+
+const COLUMNS = ["key", "phase", "where", "run", "start", "end", "verdict", "note"] as const;
+const PHASES: ReadonlySet<string> = new Set(["started", "ended", "final"]);
+const VERDICTS: ReadonlySet<string> = new Set([
+  "green",
+  "red",
+  "passed_over",
+  "read",
+  "none_older",
+  "known_issue",
+  "not_provable",
+  "dispatched",
+  "skipped",
+  "-",
+]);
+
+/** The note's file name, without its folder. */
+export const fileName = (h: Pick<Header, "version" | "number" | "dryRun">) =>
+  `${h.version} ${h.dryRun ? "dry run" : "candidate"} ${h.number}.md`;
+
+/** The record's name: its file's, less `.md`. */
+export const title = (h: Pick<Header, "version" | "number" | "dryRun">) =>
+  fileName(h).slice(0, -".md".length);
+
+/** The commit the release builds run on: the cut of a release's record, else the candidate. */
+export const builtAt = (h: Pick<Header, "commit" | "cut">): string => h.cut?.commit ?? h.commit;
+
+/**
+ * Why `cut` isn't the candidate's tree, or undefined when it is: the trees
+ * are equal, or `leavesOut` is a folder (`.forgejo/`) and `changes`, the
+ * candidate's diff against the cut as `git diff --name-status` lists it,
+ * are deletions inside it alone, and `kept`, the cut's files under it, is
+ * empty: leaving a folder out means all of it.  Naming a folder the cut
+ * doesn't leave out (equal trees) is refused too, since the record would say
+ * otherwise.  `name` is what the message calls the cut (the parent's too)
+ * and `base` the commit it is proved against.
+ */
+export const proveCut = (
+  trees: { readonly candidate: string; readonly cut: string },
+  changes: ReadonlyArray<{ readonly status: string; readonly path: string }>,
+  leavesOut?: string,
+  kept: ReadonlyArray<string> = [],
+  name = "cut",
+  base = "candidate",
+): string | undefined => {
+  if (leavesOut !== undefined && kept.length > 0)
+    return `the ${name} still holds ${kept.length} file${kept.length === 1 ? "" : "s"} of ${leavesOut} (${kept.slice(0, 3).join(", ")}): leaving a folder out means the whole folder`;
+  // Equal trees leave nothing out, so a folder said to be left out must be one the cut lacks.
+  if (trees.candidate === trees.cut)
+    return leavesOut === undefined
+      ? undefined
+      : `the ${name}'s tree is the ${base}'s, so it still holds ${leavesOut}: don't say it leaves it out`;
+  const outside =
+    leavesOut === undefined
+      ? changes
+      : changes.filter((x) => !(x.status === "D" && x.path.startsWith(leavesOut)));
+  if (leavesOut !== undefined && changes.length > 0 && outside.length === 0) return undefined;
+  const named = (outside.length > 0 ? outside : changes)
+    .slice(0, 5)
+    .map((x) => x.path)
+    .join(", ");
+  return `the ${name}'s tree ${trees.cut} isn't the ${base}'s ${trees.candidate}${leavesOut === undefined ? "" : ` less ${leavesOut}`}${named === "" ? "" : `: they differ at ${named}`}`;
+};
+
+/** The new note's whole text: header, title and the table's head. */
+export const newRecord = (h: Header): string =>
+  [
+    "---",
+    "type: release-candidate",
+    `version: ${h.version}`,
+    `commit: ${h.commit}`,
+    `parent: ${h.parent}`,
+    ...(h.cut === undefined
+      ? []
+      : [
+          `cut: ${h.cut.commit}`,
+          `tree: ${h.cut.tree}`,
+          ...(h.cut.leavesOut === undefined ? [] : [`cut_leaves_out: ${h.cut.leavesOut}`]),
+          ...(h.parentTree === undefined ? [] : [`parent_tree: ${h.parentTree}`]),
+        ]),
+    `number: ${h.number}`,
+    `dry_run: ${h.dryRun}`,
+    `runner: ${h.runner}`,
+    `opened: ${h.opened}`,
+    "---",
+    "",
+    `# ${title(h)}`,
+    "",
+    `| ${COLUMNS.join(" | ")} |`,
+    `|${COLUMNS.map(() => "---").join("|")}|`,
+    "",
+  ].join("\n");
+
+const cell = (s: string) => s.replace(/[|\n\r]/g, " ").trim() || "-";
+
+/** A row as the table's line. */
+const rowLine = (r: Row): string =>
+  `| ${[r.key, r.phase, r.where, r.run, r.start, r.end, r.verdict, r.note].map(cell).join(" | ")} |`;
+
+/** The note's text as a record; throws, naming the line, on any text the runner didn't write. */
+export const parseRecord = (text: string): Record => {
+  const lines = text.split("\n");
+  const fail = (n: number, why: string): never => {
+    throw new Error(`the record's line ${n + 1} ${why}: ${lines[n] ?? ""}`);
+  };
+  if (lines[0] !== "---") fail(0, "isn't the header's start");
+  const fields = new Map<string, string>();
+  let i = 1;
+  for (; i < lines.length && lines[i] !== "---"; i++) {
+    const m = /^([a-z_]+): (.*)$/.exec(lines[i] ?? "");
+    if (m === null) fail(i, "isn't a header field");
+    fields.set(m?.[1] ?? "", m?.[2] ?? "");
+  }
+  const field = (name: string): string => {
+    const v = fields.get(name);
+    if (v === undefined) throw new Error(`the record's header has no ${name}`);
+    return v;
+  };
+  const header: Header = {
+    version: field("version"),
+    commit: field("commit"),
+    parent: field("parent"),
+    ...(fields.has("cut")
+      ? {
+          cut: {
+            commit: field("cut"),
+            tree: field("tree"),
+            ...(fields.has("cut_leaves_out") ? { leavesOut: field("cut_leaves_out") } : {}),
+          },
+        }
+      : {}),
+    ...(fields.has("parent_tree") ? { parentTree: field("parent_tree") } : {}),
+    number: Number(field("number")),
+    dryRun: field("dry_run") === "true",
+    runner: field("runner"),
+    opened: field("opened"),
+  };
+  const head = newRecord(header).split("\n");
+  for (let h = 0; h < head.length - 1; h++)
+    if (lines[h] !== head[h]) fail(h, `differs from the header the runner writes (${head[h]})`);
+  const rows: Array<Row> = [];
+  for (let n = head.length - 1; n < lines.length; n++) {
+    const line = lines[n] ?? "";
+    if (line === "" && n === lines.length - 1) break;
+    const cells = /^\| (.*) \|$/.exec(line)?.[1]?.split(" | ");
+    if (cells?.length !== COLUMNS.length) fail(n, "isn't a row");
+    const [key, phase, where, run, start, end, verdict, note] = cells as Array<string>;
+    if (!PHASES.has(phase ?? "")) fail(n, "has no phase the runner writes");
+    if (!VERDICTS.has(verdict ?? "")) fail(n, "has no verdict the runner writes");
+    const row = {
+      key: key ?? "",
+      phase: phase as Phase,
+      where: where ?? "",
+      run: run ?? "",
+      start: start ?? "",
+      end: end ?? "",
+      verdict: verdict as Verdict | "-",
+      note: note ?? "",
+    };
+    if (rowLine(row) !== line) fail(n, "isn't as the runner writes rows");
+    rows.push(row);
+  }
+  return { header, rows };
+};
+
+/** Keys of journeys, which are `started` before they run. */
+const journey = (key: string) => /^(2|3|4|6)\//.test(key) && !key.endsWith("/call");
+
+/**
+ * The line that appends `row` to `record`, or why it can't: the record has
+ * its final row; the key has that phase already; a journey's `ended` row
+ * with no `started` one, or a `started` row for anything else; a final row
+ * keyed other than `final`.
+ */
+export const append = (
+  record: Record,
+  row: Row,
+): { readonly line: string } | { readonly refused: string } => {
+  if (record.rows.some((r) => r.phase === "final"))
+    return { refused: "the record has its final verdict" };
+  if (record.rows.some((r) => r.key === row.key && r.phase === row.phase))
+    return { refused: `${row.key} has a ${row.phase} row already` };
+  if ((row.phase === "final") !== (row.key === "final"))
+    return { refused: "only the key final takes the final phase" };
+  if (row.phase === "started" && !journey(row.key))
+    return { refused: `${row.key} isn't a journey, so it has no started row` };
+  if (
+    row.phase === "ended" &&
+    journey(row.key) &&
+    !record.rows.some((r) => r.key === row.key && r.phase === "started")
+  )
+    return { refused: `${row.key} ended with no started row` };
+  if ((row.phase === "started") !== (row.verdict === "-"))
+    return {
+      refused: `${row.key} ${row.phase} ${row.phase === "started" ? "with" : "with no"} verdict`,
+    };
+  return { line: rowLine(row) };
+};
+
+const VERSION_0_7_4 = [0, 7, 4];
+/** Whether `version` is new Arroxy's: above old Arroxy's last, 0.7.4. */
+export const isNewArroxy = (version: string) => above(version, VERSION_0_7_4);
+const parts = (v: string) => v.split(".").map(Number);
+const above = (a: string, b: ReadonlyArray<number>) => {
+  const x = parts(a);
+  for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (b[i] ?? 0)) return (x[i] ?? 0) > (b[i] ?? 0);
+  return false;
+};
+
+/**
+ * Whether `commit` may open a record at `version`, and its number: a
+ * release version above 0.7.4 and every release in `released`; no record
+ * names the commit, dry runs included; no record is still open.  Numbers
+ * count per version, candidates and dry runs apart.
+ */
+export const admit = (
+  commit: string,
+  version: string,
+  dryRun: boolean,
+  records: ReadonlyArray<Record>,
+  released: ReadonlyArray<string>,
+): { readonly number: number } | { readonly refused: string } => {
+  if (!isReleaseVersion(version)) return { refused: `${version} isn't a release version (x.y.z)` };
+  const last = [...released].filter(isReleaseVersion).find((r) => !above(version, parts(r)));
+  if (!above(version, VERSION_0_7_4) || last !== undefined)
+    return { refused: `${version} isn't above ${last ?? "0.7.4"}, the last release` };
+  const named = records.find((r) => r.header.commit === commit);
+  if (named !== undefined) return { refused: `${commit} was already ${title(named.header)}` };
+  const open = records.find((r) => !r.rows.some((row) => row.phase === "final"));
+  if (open !== undefined) return { refused: `${title(open.header)} is still open: close it first` };
+  const same = records.filter((r) => r.header.version === version && r.header.dryRun === dryRun);
+  return { number: 1 + Math.max(0, ...same.map((r) => r.header.number)) };
+};
+
+/** The key of CI run `number` of `workflow` (`check.yml`, `release.yml`). */
+export const ciKey = (workflow: string, number: number) =>
+  `ci/${workflow.replace(/\.yml$/, "")}-${number}`;
+
+/** The key of the gate's own dispatch `label`, whose row names the run it started. */
+export const dispatchKey = (label: string) => `dispatch/${label}`;
+const PARENT = "parent: ";
+
+/**
+ * The rows a sweep of the candidate's runs appends, and the keys of the
+ * runs still going.  `judged` are the counted runs of the candidate and the
+ * gate's release builds of its parent (`judge.ts`); each run that ended
+ * gets one row, and one more, `…/rerun`, when it is judged red after its
+ * row said otherwise: a job re-run after the gate read it.
+ */
+export const sweepRows = (
+  record: Record,
+  judged: ReadonlyArray<Judged<GateRun>>,
+  now: string,
+): { readonly rows: ReadonlyArray<Row>; readonly going: ReadonlyArray<string> } => {
+  const has = new Map(record.rows.map((r) => [r.key, r]));
+  const rows: Array<Row> = [];
+  const going: Array<string> = [];
+  for (const j of judged) {
+    const key = ciKey(j.run.workflow_id, j.run.index_in_repo);
+    const was = has.get(key);
+    if (j.verdict === "going") {
+      if (was === undefined) going.push(key);
+      continue;
+    }
+    const verdict: Verdict = j.verdict;
+    const row = (k: string): Row => ({
+      key: k,
+      phase: "ended",
+      where: `${j.run.commit_sha === record.header.parent ? PARENT : ""}${j.systems.join(", ") || "-"}`,
+      run: String(j.run.index_in_repo),
+      start: j.run.created,
+      end: now,
+      verdict,
+      note: `${j.rule} rule: ${j.why}`,
+    });
+    if (was === undefined) rows.push(row(key));
+    else if (was.verdict !== "red" && verdict === "red" && !has.has(`${key}/rerun`))
+      rows.push(row(`${key}/rerun`));
+  }
+  return { rows, going };
+};
+
+/** What the record needs of a package, as the candidate's own `packages.json` lists it. */
+export interface PackageRow {
+  readonly name: string;
+  readonly file: string;
+  readonly os: string;
+  readonly install: { readonly by: string };
+}
+
+/** Packages old Arroxy 0.7.4 updates from its own updater, so step 3 updates them from it. */
+export const FROM_0_7_4: ReadonlySet<string> = new Set(["installer", "appimage", "flatpak"]);
+
+/** The CI systems step 1 covers. */
+export const SYSTEMS = ["linux", "windows", "macos"] as const;
+
+/**
+ * The systems step 1 needs every screens test run on too: a queue run may
+ * run only some of them, so the candidate needs a green `screens.yml` run
+ * of its own on each (`pnpm gate step1` starts one).
+ */
+export const SCREENS_SYSTEMS = ["linux", "windows"] as const;
+
+export type State = "green" | "red" | "pending" | "going";
+
+/** One thing a step needs, and where it stands. */
+export interface Item {
+  readonly key: string;
+  readonly state: State;
+}
+
+export interface Standing {
+  readonly steps: ReadonlyArray<{ readonly step: string; readonly items: ReadonlyArray<Item> }>;
+  /** Green only when every item is; red once any row is. */
+  readonly verdict: "green" | "red" | "pending";
+  /** Keys whose rows ended after the first red row: they can't turn the candidate green. */
+  readonly information: ReadonlySet<string>;
+}
+
+const PASSING: ReadonlySet<string> = new Set([
+  "green",
+  "none_older",
+  "read",
+  "known_issue",
+  "not_provable",
+]);
+
+/**
+ * Where `record` stands: each step's items, from the candidate's
+ * `packages` (every package a user installs; the updater's own file is
+ * none; `undefined` until the build brings the candidate's table, when
+ * steps 2, 3, 4 and 8 each wait on it), with `running` the keys whose
+ * journey's runner still runs and of CI runs still going (`sweepRows`).
+ */
+export const standing = (
+  record: Record,
+  packages: ReadonlyArray<PackageRow> | undefined,
+  running: ReadonlySet<string>,
+): Standing => {
+  const ended = new Map<string, Row>();
+  const started = new Set<string>();
+  for (const r of record.rows)
+    if (r.phase === "ended") ended.set(r.key, r);
+    else if (r.phase === "started") started.add(r.key);
+  const stateOf = (key: string): State => {
+    const r = ended.get(key);
+    if (r !== undefined) return PASSING.has(r.verdict) ? "green" : "red";
+    if (started.has(key)) return running.has(key) ? "going" : "red";
+    return "pending";
+  };
+  const item = (key: string): Item => ({ key, state: stateOf(key) });
+  const ci = (workflow: string) => record.rows.filter((r) => r.key.startsWith(`ci/${workflow}-`));
+  const redRuns = (workflow: string): ReadonlyArray<Item> =>
+    ci(workflow)
+      .filter((r) => r.verdict === "red")
+      .map((r) => ({ key: r.key, state: "red" }));
+  const goingRuns = (workflow: string): ReadonlyArray<Item> =>
+    [...running]
+      .filter((k) => k.startsWith(`ci/${workflow}-`) && !ended.has(k))
+      .map((key) => ({ key, state: "going" }));
+  const installed = (packages ?? []).filter((p) => p.install.by !== "updater");
+  const perPackage = (step: string, items: (p: PackageRow) => ReadonlyArray<Item>) =>
+    packages === undefined || installed.length === 0
+      ? [{ key: `${step}/the build's packages`, state: "pending" as const }]
+      : installed.flatMap(items);
+  const real = (label: string): Item => {
+    const run = item(`6/${label}`);
+    if (run.state !== "red" || !ended.has(run.key)) return run;
+    return { key: run.key, state: stateOf(`6/${label}/call`) };
+  };
+  const listed = [
+    {
+      step: "1",
+      items: [
+        ...SYSTEMS.map((s): Item => ({
+          key: `1/${s}`,
+          state: ci("check").some((r) => r.verdict === "green" && r.where.split(", ").includes(s))
+            ? "green"
+            : "pending",
+        })),
+        ...SCREENS_SYSTEMS.map((sys): Item => ({
+          key: `1/screens ${sys}`,
+          state: ci("screens").some(
+            (r) => r.verdict === "green" && r.where.split(", ").includes(sys),
+          )
+            ? "green"
+            : "pending",
+        })),
+        ...redRuns("check"),
+        ...goingRuns("check"),
+        ...redRuns("screens"),
+        ...goingRuns("screens"),
+      ],
+    },
+    {
+      step: "build",
+      items: [
+        item("build/candidate"),
+        item("build/parent"),
+        ...redRuns("release"),
+        ...goingRuns("release"),
+      ],
+    },
+    {
+      step: "2",
+      items: perPackage("2", (p) => [item(`2/${p.file}`), item(`uninstall/${p.file}`)]),
+    },
+    {
+      step: "3",
+      items: perPackage("3", (p) => [
+        item(`3/${p.file}/from-parent`),
+        ...(FROM_0_7_4.has(p.name) ? [item(`3/${p.file}/from-0.7.4`)] : []),
+      ]),
+    },
+    { step: "4", items: perPackage("4", (p) => [item(`4/${p.file}`)]) },
+    { step: "5", items: [item("5/none-older")] },
+    { step: "6", items: [real("signed-in"), real("anonymous")] },
+    { step: "7", items: [item("7/mutants")] },
+    { step: "8", items: perPackage("8", (p) => [item(`8/${p.file}`)]) },
+  ];
+  // What a dry run left out is red in its step, so nothing it skipped passes.
+  const steps = listed.map((s) => ({
+    ...s,
+    items: [
+      ...s.items,
+      ...[...ended.values()]
+        .filter((r) => r.verdict === "skipped" && r.key.startsWith(`${s.step}/`))
+        .map((r): Item => ({ key: r.key, state: "red" })),
+    ],
+  }));
+  // A real-site failure the maintainer ships as a known issue isn't red.
+  const shipped = (r: Row) => stateOf(`${r.key}/call`) === "green";
+  const firstRed = record.rows.findIndex(
+    (r) =>
+      (r.verdict === "red" && !shipped(r)) ||
+      r.verdict === "skipped" ||
+      (r.phase === "started" && !ended.has(r.key) && stateOf(r.key) === "red"),
+  );
+  const information = new Set(
+    firstRed < 0
+      ? []
+      : record.rows
+          .slice(firstRed + 1)
+          .filter((r) => r.phase === "ended")
+          .map((r) => r.key),
+  );
+  const all = steps.flatMap((s) => s.items);
+  const verdict = all.some((i) => i.state === "red")
+    ? "red"
+    : all.every((i) => i.state === "green")
+      ? "green"
+      : "pending";
+  return { steps, verdict, information };
+};

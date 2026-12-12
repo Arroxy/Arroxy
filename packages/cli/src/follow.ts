@@ -1,0 +1,1268 @@
+// `add` and `task wait`: an add goes in, and the CLI follows its tasks
+// until they settle, deciding the exit code from `wait`'s answer and the
+// add's report.
+
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { Effect, Exit as EffectExit, Fiber, Option, Stream } from "effect";
+import { Argument, Command, Flag } from "effect/cli";
+import { formatBytes } from "@arroxy/client/bytes";
+import { soundTilesOf, unusualSound } from "@arroxy/client/formats";
+import { lengthText, lengthTyped } from "@arroxy/client/length";
+import { linksFoundIn } from "@arroxy/client/links";
+import { actsUnder } from "@arroxy/client/question";
+import type { SchemaView } from "@arroxy/client/schema";
+import { answerSlot, type Fill, listedEntries, slotNeeding } from "@arroxy/client/slots";
+import type { Coded } from "@arroxy/client/text";
+import { commandLine } from "@arroxy/os/commandLine";
+import { coreStopped, dataFolder } from "./core.ts";
+import { Core, refused } from "./fixed.ts";
+import { AddReport, WaitAnswer } from "@arroxy/contract/calls";
+import type { Read } from "@arroxy/contract/codec";
+import { failures, fill, skips } from "@arroxy/contract/codes";
+import { forward, read } from "@arroxy/contract/decode";
+import { PlanAnswer } from "@arroxy/contract/plan";
+import { decidedLegend, picksText } from "./why.ts";
+import { ask, canAsk, confirmed, emit, exact, Exit, exitCodes, stdout } from "./out.ts";
+import { type FieldFlags, fieldFlags, overFlags } from "./flags.ts";
+import { actionText, noticesText, reportWrite, sizeSkip, sizeText } from "./report.ts";
+import { language, say } from "./say.ts";
+import { howManyValue, keepValue, lengthOf, setPairs, stateOf, usage, usageSay } from "./values.ts";
+import { noticeLines, Offered, recordName, type TaskWait, Wording } from "./words.ts";
+
+type Obj = { readonly [k: string]: unknown };
+
+// Short labels side by side, as the language lists them.
+const labels = (items: ReadonlyArray<string>) =>
+  new Intl.ListFormat(language(), { type: "unit" }).format(items);
+
+// `parts` joined pairwise by the catalog's `key` (`first`, `second`).
+const joined = (key: string, parts: ReadonlyArray<string>) =>
+  parts.length === 0 ? "" : parts.reduce((first, second) => say(key, { first, second }));
+
+// The exit code an add and its wait end with: the first that applies of
+// failed (1), timed out (5), waiting on a person (3) and done (0).
+export type Wait = Read<typeof WaitAnswer>;
+
+// `outcome`: the add's, when the wait follows one.
+export const exitOf = (
+  wait: Wait | undefined,
+  outcome?: Read<typeof AddReport>["outcome"],
+): number => {
+  if (outcome === "refused" || outcome === "partial") return exitCodes.failed;
+  if (wait === undefined) return exitCodes.done;
+  const key = (g: Wait["groups"][number]) => g.key as Obj;
+  if (wait.groups.some((g) => key(g)["state"] === "failed" && g.count > 0)) return exitCodes.failed;
+  if (!wait.settled) return exitCodes.timedOut;
+  if (wait.onPerson.count > 0) return exitCodes.onPerson;
+  return exitCodes.done;
+};
+
+// How many tasks are in each state, then each task that needs someone
+// with what it waits on; the codes a group is keyed by are for agents,
+// who read the JSON.
+export const waitText = (wait: Wait, w: Wording) => {
+  const counts = new Map<string, number>();
+  for (const g of wait.groups) {
+    const state = String((g.key as Obj)["state"]);
+    counts.set(state, (counts.get(state) ?? 0) + g.count);
+  }
+  const lines = [...counts].map(([state, n]) => say("follow.stateCount", { count: n, state }));
+  // Each by its id and title, with what it waits for in its wait's words, or, with no wait, as
+  // a failed task has, its failure's, worded as everywhere in this CLI.
+  for (const t of wait.onPerson.tasks) {
+    const waiting = (t.state as Obj)["wait"] as TaskWait | undefined;
+    const failure = (t.state as Obj)["failure"] as Coded | undefined;
+    const why =
+      waiting !== undefined
+        ? w.wait(waiting)
+        : failure !== undefined
+          ? w.code("failure", failure)
+          : t.message;
+    lines.push(
+      say("follow.taskNeedsYou", {
+        id: t.ref.id,
+        titled: t.title !== "",
+        title: t.title,
+        waiting: why !== "",
+        why,
+      }),
+    );
+  }
+  if (!wait.settled) lines.push(say("follow.stillGoing"));
+  return lines.join("\n");
+};
+
+// The notices of a settled list task that say why it made nothing or left
+// entries out, or offer a fix, of which only the list task's own record
+// tells: each list task of the wait's groups with one, by its id and title,
+// the notice in the catalog's words and, under it, the command of each fix it
+// offers.
+const sayingWhy = ["entries_wrong_kind", "nothing_kept"];
+// A notice is said when it says why or offers a fix.
+const worthSaying = (n: Obj) =>
+  sayingWhy.includes(String(n["code"])) ||
+  ((n["actions"] as ReadonlyArray<Obj> | undefined) ?? []).length > 0;
+const settledNotices = (wait: Wait, w: Wording) =>
+  Effect.gen(function* () {
+    const core = yield* Core;
+    const offered = yield* Offered;
+    const lines: Array<string> = [];
+    const seen = new Set<string>();
+    for (const g of wait.groups) {
+      const of = g.of as Obj;
+      if (of["_tag"] !== "task") continue;
+      const where = (of["where"] as Obj | undefined) ?? {};
+      const page = (yield* core.call("find", {
+        of: { ...of, where: { ...where, listTask: true } },
+      })) as Obj;
+      for (const t of (page["records"] as ReadonlyArray<Obj> | undefined) ?? []) {
+        const id = String((t["ref"] as Obj).id);
+        if (seen.has(id)) continue;
+        seen.add(id);
+        const title = String((t["summary"] as Obj | undefined)?.["title"] ?? "");
+        for (const n of (t["notices"] as ReadonlyArray<Obj> | undefined) ?? []) {
+          if (!worthSaying(n)) continue;
+          lines.push(
+            say("follow.taskNotice", {
+              id,
+              titled: title !== "",
+              title,
+              words: w.code("notice", n as Coded),
+            }),
+            // The command that sends each fix it offers.
+            ...((n["actions"] as ReadonlyArray<Obj> | undefined) ?? []).map(
+              (a) =>
+                `  ${
+                  offered === undefined
+                    ? actionText(w, a)
+                    : say("report.actionRun", {
+                        action: w.code("action", a as Coded),
+                        command: offered(t, a),
+                      })
+                }`,
+            ),
+          );
+        }
+      }
+    }
+    return lines;
+  });
+
+// A wait's answer: as the core sent it, and as this CLI reads it.
+const waitOn = (ref: Obj, timeout: number | undefined) =>
+  Effect.gen(function* () {
+    const core = yield* Core;
+    const json = yield* core.call("wait", { ref, ...(timeout === undefined ? {} : { timeout }) });
+    return { json, wait: read(WaitAnswer, json) };
+  });
+
+// The question's actions that list more of a list, deciding nothing.
+const looks = new Set(["list_more", "list_all", "stop_listing", "list_again"]);
+const entriesPrompts = (task: Obj) =>
+  (
+    ((stateOf(task).fields["question"] as Obj | undefined)?.["prompts"] as
+      | ReadonlyArray<Obj>
+      | undefined) ?? []
+  ).filter((p) => p["_tag"] === "entries");
+// How many of those intents the core has taken on each list the task's
+// question lists (contract `looked`), to tell when it took one sent.
+const lookedOf = (task: Obj) => JSON.stringify(entriesPrompts(task).map((p) => p["looked"]));
+// Whether the core has taken a list intent sent when the task was `sent`,
+// and listed what it asked for: a `looked` changed and nothing lists now.
+const listedSince = (sent: Obj) => (task: Obj) =>
+  lookedOf(task) !== lookedOf(sent) && !entriesPrompts(task).some((p) => p["listing"] === true);
+
+// The entries a task's which-entries question lists, every page of the
+// records its prompt names, in listing order; none when it lists none.
+export const listedOf = (task: Obj) =>
+  Effect.gen(function* () {
+    const core = yield* Core;
+    return yield* listedEntries(stateOf(task).fields["question"] as Obj | undefined, (m, p) =>
+      core.call(m, p),
+    );
+  });
+
+// The name of the profile a task reads, as the window shows it, for where
+// a suggestion comes from; none when the core can't say.
+export const readsProfileName = (task: Obj) =>
+  Effect.gen(function* () {
+    const key = task["readsProfile"];
+    if (typeof key !== "string") return undefined;
+    const core = yield* Core;
+    const got = (yield* core.call("get", { ref: { _tag: "profile", key } })) as Obj;
+    return typeof got["message"] === "string" ? recordName(got) : undefined;
+  }).pipe(Effect.orElseSucceed(() => undefined));
+
+// A task's question: in JSON its record, then each entry it lists as a
+// record of its own; as text, the question with its listed entries.
+export const emitQuestion = (task: Obj) =>
+  Effect.gen(function* () {
+    const w = yield* Wording;
+    const listed = yield* listedOf(task);
+    const profile = yield* readsProfileName(task);
+    yield* emit("record", task, () => questionText(task, w, listed, profile));
+    for (const e of listed) yield* emit("record", e, () => "");
+  });
+
+// Why the filters, as they stand, would leave a listed entry out.
+const leftOut = (out: Obj, w: Wording) => {
+  const params = (out["params"] as Obj | undefined) ?? {};
+  const why = w.code("turned_away", out as Coded);
+  return params["sameItemAs"] === undefined
+    ? why
+    : say("follow.sameItemAs", { why, entry: String(params["sameItemAs"]) });
+};
+
+// One option of a choice prompt in the catalog's words: a subtitle track by
+// its language and whether it is automatic, a format as its row says it,
+// any other by its value.
+const optionText = (choice: string, o: Obj, w: Wording) => {
+  const detail = o["detail"] as Obj | undefined;
+  if (choice === "quality.formats" && detail !== undefined)
+    return w.format(detail, String(o["message"]));
+  return choice === "subtitles.tracks" && detail !== undefined && "part" in detail
+    ? w.name.track({
+        ...(typeof detail["language"] === "string" ? { language: detail["language"] } : {}),
+        automatic: detail["automatic"] === true,
+      })
+    : w.option(choice, o["value"], String(o["message"]));
+};
+
+// What a prompt asks about: a choice by its name, as Choices shows it;
+// which entries or how many in the catalog's words, the core's only for a
+// prompt a newer core adds.
+const promptName = (p: Obj, w: Wording) =>
+  p["_tag"] === "choice"
+    ? w.value("ChoiceKey", String(p["choice"]), String(p["message"]))
+    : p["_tag"] === "entries"
+      ? p["howMany"] === true
+        ? say("follow.howManyEntries")
+        : say("follow.whichEntries", {
+            entryWord: String((p["list"] as Obj | undefined)?.["entryWord"] ?? "items"),
+          })
+      : String(p["message"]);
+
+// When a choice prompt acts, from its `actsWhile`, in the names its
+// question shows: "only while Download is Video or Picture".
+const actsWhileText = (p: Obj, prompts: ReadonlyArray<Obj>, w: Wording) => {
+  const terms = p["actsWhile"] as ReadonlyArray<ReadonlyArray<Obj>> | undefined;
+  if (terms === undefined) return undefined;
+  const condition = (c: Obj) => {
+    const key = String(c["choice"]);
+    const asked = prompts.find((x) => x["_tag"] === "choice" && x["choice"] === key);
+    const name = asked === undefined ? w.value("ChoiceKey", key) : promptName(asked, w);
+    const values = c["values"] as ReadonlyArray<unknown> | undefined;
+    if (values === undefined) return say("follow.isSet", { name });
+    const options = (asked?.["options"] as ReadonlyArray<Obj> | undefined) ?? [];
+    const named = values.map((v) => {
+      const o = options.find((x) => JSON.stringify(x["value"]) === JSON.stringify(v));
+      return o !== undefined
+        ? optionText(key, o, w)
+        : v === null
+          ? say("follow.notSet")
+          : JSON.stringify(v);
+    });
+    return say("follow.isValue", { name, values: joined("follow.either", named) });
+  };
+  return say("follow.onlyWhile", {
+    condition: joined(
+      "follow.orWhile",
+      terms.map((t) => joined("follow.both", t.map(condition))),
+    ),
+  });
+};
+
+// What a choice prompt suggests, its preselection, and where that comes
+// from, as the task resolves the choice: "suggested: 1080p, built into
+// 1080p video". `profile`: the name of the profile the task reads.
+const suggestionText = (p: Obj, task: Obj, w: Wording, profile: string | undefined) => {
+  if (!("preselected" in p) || p["preselected"] === undefined) return undefined;
+  const value = p["preselected"];
+  const option = ((p["options"] as ReadonlyArray<Obj> | undefined) ?? []).find(
+    (o) => JSON.stringify(o["value"]) === JSON.stringify(value),
+  );
+  const shown =
+    option !== undefined
+      ? optionText(String(p["choice"]), option, w)
+      : typeof value === "string"
+        ? value
+        : JSON.stringify(value);
+  const r = (task["resolved"] as Obj | undefined)?.[String(p["choice"])] as Obj | undefined;
+  const reason = r?.["reason"] as Coded | undefined;
+  const from =
+    r === undefined
+      ? undefined
+      : r["source"] === "built_in"
+        ? profile === undefined
+          ? say("follow.builtInOwn")
+          : say("follow.builtIn", { profile })
+        : r["source"] === "automatic"
+          ? reason === undefined
+            ? say("follow.automatic")
+            : w.code("reason", reason)
+          : r["layer"] === "defaults" || r["layer"] === "type_defaults"
+            ? say("follow.fromDefaults")
+            : r["layer"] === "profile"
+              ? profile === undefined
+                ? say("follow.fromOwn")
+                : say("follow.fromProfile", { profile })
+              : undefined;
+  return from === undefined
+    ? say("follow.suggested", { shown })
+    : say("follow.suggestedFrom", { shown, from });
+};
+
+// The channel's tabs the catalog names, for the question that asks over one.
+const tabs: ReadonlySet<string> = new Set([
+  "videos",
+  "shorts",
+  "streams",
+  "podcasts",
+  "releases",
+  "playlists",
+]);
+
+// A question as text: each prompt with its options, numbered where a
+// number picks one (`numbered`), else bulleted, the one it suggests
+// marked, what it suggests and where that comes from, and the answers it
+// acts under; its listed entries (`listedOf`), the command that answers it
+// as it stands, and those that list more.
+// `profile`: the name of the profile the task reads.
+export const questionText = (
+  task: Obj,
+  w: Wording,
+  listed: ReadonlyArray<Obj> = [],
+  profile?: string,
+) => {
+  const id = String((task["ref"] as Obj)["id"]);
+  const q = stateOf(task).fields["question"] as Obj | undefined;
+  if (q === undefined) return say("follow.asksNothing", { id });
+  if (q["pending"] === true) return say("follow.lookingUp", { id });
+  const lines = [say("follow.asks", { id })];
+  const prompts = (q["prompts"] as ReadonlyArray<Obj>) ?? [];
+  for (const p of prompts) {
+    if (p["_tag"] === "choice") {
+      lines.push(`  ${promptName(p, w)}  (${w.flag(String(p["choice"]))})`);
+      const suggested = JSON.stringify(p["preselected"]);
+      if (p["choice"] === "quality.formats" && p["options"] !== undefined)
+        lines.push(...formatsLines(p, q, w));
+      else {
+        const options = (p["options"] as ReadonlyArray<Obj> | undefined) ?? [];
+        const mark = marksOf(options);
+        options.forEach((o, i) =>
+          lines.push(
+            `    ${mark(i)} ${optionText(String(p["choice"]), o, w)}  ${JSON.stringify(o["value"])}${JSON.stringify(o["value"]) === suggested ? `  ${say("follow.suggestedMark")}` : ""}`,
+          ),
+        );
+      }
+      const suggestion = suggestionText(p, task, w, profile);
+      if (suggestion !== undefined) lines.push(`    (${suggestion})`);
+      const acts = actsWhileText(p, prompts, w);
+      if (acts !== undefined) lines.push(`    (${acts})`);
+      if (p["choice"] === "section.range") lines.push(...partLines(q["offer"] as Obj | undefined));
+    } else if (p["_tag"] === "missing") {
+      lines.push(
+        `  ${
+          typeof p["entries"] === "number"
+            ? say("follow.missingEntriesTitle", {
+                count: p["entries"],
+                kind: say("follow.missingKind", { kind: String(p["kind"]) }),
+              })
+            : w.code("reason", p["why"] as Coded)
+        }  (--instead <value>)`,
+      );
+      const has = ((p["has"] as ReadonlyArray<string>) ?? []).map((k) =>
+        say("follow.missingKind", { kind: k }),
+      );
+      lines.push(
+        `    ${say("follow.missingHas", { has: new Intl.ListFormat(language()).format(has) })}`,
+      );
+      if (typeof p["entries"] === "number") lines.push(`    ${say("follow.missingEntriesSkip")}`);
+      const suggested = p["preselected"];
+      const options = (p["options"] as ReadonlyArray<Obj> | undefined) ?? [];
+      const mark = marksOf(options);
+      options.forEach((o, i) =>
+        lines.push(
+          `    ${mark(i)} ${String(o["message"])}  ${JSON.stringify(o["value"])}${o["value"] === suggested ? `  ${say("follow.suggestedMark")}` : ""}`,
+        ),
+      );
+    } else {
+      lines.push(
+        `  ${promptName(p, w)}  (${p["howMany"] === true ? "--how-many N, --profile-for-all <profile>" : "--keep <ids>|none, --all-but <ids>, --again <ids>, --profile-for-all <profile>, --profile <ids>=<profile>, --paused, --yes"})`,
+      );
+      const tab = ((p["list"] as Obj | undefined)?.["tab"] as string | undefined) ?? "";
+      if (tabs.has(tab)) lines.push(`    ${say("follow.overTab", { tab })}`);
+      // How many it holds in the site's word for them, and how many of
+      // those the library has.
+      const entryWord = String((p["list"] as Obj | undefined)?.["entryWord"] ?? "items");
+      const total = p["total"] as number | undefined;
+      const had = (p["had"] as number | undefined) ?? 0;
+      const hadRest = (p["hadRest"] as number | undefined) ?? 0;
+      const listedCount = (p["listed"] as Obj | undefined)?.["count"] as number | undefined;
+      const held = total ?? listedCount;
+      if (held !== undefined && (total !== undefined || held > 0))
+        lines.push(
+          `    ${say("follow.entryCount", { held, entryWord, partial: total === undefined, had, hadRest })}`,
+        );
+      if (p["listing"] === true) lines.push(`    ${say("follow.listingMore")}`);
+      const failed = p["failed"] as Obj | undefined;
+      if (failed !== undefined) {
+        // A walk's reason carries no message of its own, so the contract's
+        // English, filled, stands in where the catalog can't word it: a
+        // param value this CLI's contract doesn't know.
+        const code = String(failed["code"]);
+        const params = failed["params"] as Obj | undefined;
+        const message = fill(failures[code as keyof typeof failures]?.message ?? code, params);
+        lines.push(
+          `    ${say("follow.listingStopped", { why: w.code("failure", { code, message, params }) })}`,
+        );
+      }
+      // Each entry with its position, "have it" for one the library has,
+      // and why the filters would leave one out.
+      for (const e of listed) {
+        const out = e["out"] as Obj | undefined;
+        lines.push(
+          `    ${String(e["position"] ?? "").padStart(4)}  ${String((e["ref"] as Obj)["entry"])}  ${String(e["title"] ?? "")}${e["had"] === true ? `  ${say("follow.haveIt")}` : ""}${out === undefined ? "" : `  (${leftOut(out, w)})`}`,
+        );
+      }
+    }
+  }
+  // How many the answer as it stands starts, and whether it needs a yes,
+  // then the command that answers it so.
+  const answer = q["answer"] as Obj | undefined;
+  const size = answer?.["size"] as Obj | undefined;
+  if (size !== undefined)
+    lines.push(say("follow.answeringStarts", { size: sizeText(size), ask: size["ask"] === true }));
+  if (answer !== undefined)
+    lines.push(
+      say("report.actionRun", {
+        action: w.code("action", answer as Coded),
+        command: commandLine(["arroxy", "answer", id, ...answerWords(prompts, answer)]),
+      }),
+    );
+  // Seeing more of the list decides nothing: a command of its own.
+  for (const a of (q["actions"] as ReadonlyArray<Obj> | undefined) ?? [])
+    if (looks.has(String(a["code"])))
+      lines.push(
+        say("report.actionRun", {
+          action: w.code("action", a as Coded),
+          command: `arroxy task ${String(a["code"]).replaceAll("_", "-")} ${id}${a["code"] === "list_more" ? " [--to <position>]" : ""}`,
+        }),
+      );
+  return lines.join("\n");
+};
+
+// What a format's card in the window says beside its main words: HDR, a
+// sound's channels and sample rate where unusual, a levelled copy that is
+// a tile of its own, what the site marks on it, and its size.
+const formatWords = (d: Obj): ReadonlyArray<string> => {
+  const size = d["size"] as number | undefined;
+  const approx = d["sizeApprox"] as number | undefined;
+  const sound = unusualSound(d as { channels?: number; sampleRate?: number });
+  return [
+    d["hdr"] === true ? "HDR" : undefined,
+    sound.channels === "mono"
+      ? "mono"
+      : sound.channels === "surround"
+        ? "5.1"
+        : sound.channels !== undefined
+          ? say("follow.channels", { count: sound.channels })
+          : undefined,
+    sound.kHz === undefined ? undefined : say("follow.kHz", { kHz: sound.kHz }),
+    d["drc"] === true ? say("follow.stableVolume") : undefined,
+    d["segmented"] === true ? say("follow.streamed") : undefined,
+    typeof d["noPart"] === "string" ? say("follow.wholeOnly") : undefined,
+    d["enhancedBitrate"] === true ? say("follow.enhancedBitrate") : undefined,
+    typeof d["flaw"] === "string" ? d["flaw"] : undefined,
+    d["spatialAudio"] === true ? say("follow.spatialAudio") : undefined,
+    d["aiUpscaled"] === true ? say("follow.aiUpscaled") : undefined,
+    size !== undefined
+      ? formatBytes(language(), size)
+      : approx !== undefined
+        ? say("follow.aboutSize", { size: formatBytes(language(), approx) })
+        : undefined,
+  ].filter((x) => x !== undefined);
+};
+
+// The formats prompt's options as the window's picker groups them, each
+// numbered as `answer` takes it: the picture's, each sound track's tiles,
+// the original track first, those that carry picture and sound together,
+// any others, then the subtitle tracks, one line each.  A sound tile is one
+// option however many copies it stands for, its Stable volume twin named
+// on its line: no number takes a twin, which only `--set` names (contract
+// `Prompt`, the formats prompt's `detail`).  The window's dot, the exact
+// formats preselected or else the plan's picks of the picture and the
+// sound, shows as "suggested".  Each line ends with the format's id, and
+// each group with its part, which `--set` names.
+const formatsLines = (p: Obj, q: Obj, w: Wording): ReadonlyArray<string> => {
+  const parts = ((q["offer"] as Obj | undefined)?.["parts"] as ReadonlyArray<Obj>) ?? [];
+  const partOf = (id: string | undefined) => parts.find((x) => x["id"] === id);
+  const preselected = Array.isArray(p["preselected"])
+    ? (p["preselected"] as ReadonlyArray<Obj>)
+    : [];
+  const planned = (
+    (((q["plan"] as Obj | undefined)?.["planned"] as ReadonlyArray<Obj> | undefined)?.[0]?.[
+      "picks"
+    ] as ReadonlyArray<Obj> | undefined) ?? []
+  ).filter((k) => k["kind"] === "picture" || k["kind"] === "sound");
+  const dots = new Set(
+    (preselected.length > 0 ? preselected : planned).map((x) => String(x["format"])),
+  );
+  type Row = {
+    readonly n: number;
+    readonly message: string;
+    readonly detail: Obj;
+    readonly id: string;
+    readonly parts: ReadonlyArray<string>;
+  };
+  const rows: ReadonlyArray<Row> = ((p["options"] as ReadonlyArray<Obj>) ?? []).map((o, i) => {
+    const value = (Array.isArray(o["value"]) ? o["value"] : []) as ReadonlyArray<Obj>;
+    const detail = (o["detail"] as Obj | undefined) ?? {};
+    const tile = typeof detail["part"] === "string" ? [detail["part"]] : undefined;
+    return {
+      n: i + 1,
+      message: w.format(detail, String(o["message"])),
+      detail,
+      id: String(value[0]?.["format"] ?? ""),
+      parts: tile ?? value.flatMap((v) => (v["parts"] as ReadonlyArray<string> | undefined) ?? []),
+    };
+  });
+  const kinds = (r: Row) => new Set(r.parts.map((id) => partOf(id)?.["kind"]));
+  // Each group's place: picture, sound, both, others, subtitles.
+  const rank = (r: Row) => {
+    const k = kinds(r);
+    if (k.size === 1 && k.has("subtitle")) return 4;
+    if (k.has("picture") && k.has("sound")) return 2;
+    if (k.size === 1 && k.has("picture")) return 0;
+    if (k.size === 1 && k.has("sound")) return partOf(r.parts[0])?.["original"] === true ? 1 : 1.5;
+    return 3;
+  };
+  const groups = new Map<string, Array<Row>>();
+  for (const r of rows) {
+    const key = r.parts.join(", ");
+    groups.set(key, [...(groups.get(key) ?? []), r]);
+  }
+  const ordered = [...groups.entries()].toSorted((a, b) => rank(a[1][0]!) - rank(b[1][0]!));
+  const tiles = soundTilesOf(p["options"] as Parameters<typeof soundTilesOf>[0]);
+  const tileOf = (r: Row) => tiles.find((t) => t.part === r.parts[0] && t.format === r.id);
+  // Whether its number takes what is suggested; a suggested twin no number takes.
+  const suggested = (r: Row) => (tileOf(r)?.copies ?? [r.id]).some((c) => dots.has(c));
+  const twinSuggested = (r: Row) => {
+    const twin = tileOf(r)?.twin;
+    return twin !== undefined && dots.has(twin);
+  };
+  const line = (r: Row) => {
+    const twin = tileOf(r)?.twin;
+    const words = labels([r.message, ...formatWords(r.detail)]);
+    return `      ${r.n}. ${words}  ${r.id}${twin === undefined ? "" : `  ${say("follow.twinCopy", { twin })}`}${suggested(r) ? `  ${say("follow.suggestedMark")}` : twinSuggested(r) ? `  ${say("follow.twinSuggested")}` : ""}`;
+  };
+  const heading = (key: string, first: Row) => {
+    const k = kinds(first);
+    if (k.has("picture") && k.has("sound")) return `    ${say("follow.pictureAndSound")}  (${key})`;
+    if (k.size === 1 && k.has("picture")) return `    ${say("follow.picture")}  (${key})`;
+    const part = partOf(first.parts[0]);
+    if (k.size === 1 && k.has("sound")) {
+      const tags = [
+        part?.["original"] === true ? say("follow.original") : undefined,
+        part?.["aiDubbed"] === true ? say("follow.aiDubbed") : undefined,
+        part?.["audioDescription"] === true ? say("follow.audioDescription") : undefined,
+      ].filter((t) => t !== undefined);
+      const sound =
+        typeof part?.["language"] === "string"
+          ? say("follow.soundIn", { language: part["language"] })
+          : say("follow.sound");
+      return `    ${labels([sound, ...tags])}  (${key})`;
+    }
+    return `    ${say("follow.other")}  (${key})`;
+  };
+  const subtitle = (key: string, of: ReadonlyArray<Row>) => {
+    const part = partOf(of[0]!.parts[0]);
+    const name = labels(
+      [
+        typeof part?.["language"] === "string" ? part["language"] : key,
+        part?.["automatic"] === true ? say("follow.madeAutomatically") : undefined,
+      ].filter((x) => x !== undefined),
+    );
+    return `      ${name}  (${key})  ${of.map((r) => `${r.n}. ${r.message} ${r.id}`).join("  ")}`;
+  };
+  // The example takes only numbers that give what they show: never one
+  // whose twin is what is suggested.
+  const shown = ordered.flatMap(([, of]) => of).filter((r) => !twinSuggested(r));
+  const dotted = shown.filter(suggested);
+  const example = (
+    dotted.length > 0
+      ? dotted
+      : ordered.flatMap(([, of]) => of.filter((r) => !twinSuggested(r)).slice(0, 1)).slice(0, 2)
+  ).map((r) => r.n);
+  const out = [
+    `    ${say("follow.formatsHint", { example: example.join(" "), shape: '[{"format":"<id>","parts":["<part>"]}, …]' })}`,
+  ];
+  let subtitles = false;
+  for (const [key, of] of ordered) {
+    if (rank(of[0]!) === 4) {
+      if (!subtitles) out.push(`    ${say("follow.subtitles")}`);
+      subtitles = true;
+      out.push(subtitle(key, of));
+      continue;
+    }
+    out.push(heading(key, of[0]!), ...of.map(line));
+  }
+  return out;
+};
+
+// What the part to download is picked from, as the offer says: the item's
+// length and where its link starts, each chapter by its title and times
+// with the part that takes it whole, as the part's flags take it; or that
+// the part can only be typed as times, with no length to check it by.
+export const partLines = (offer: Obj | undefined): ReadonlyArray<string> => {
+  const duration = offer?.["duration"] as number | undefined;
+  const start = offer?.["start"] as number | undefined;
+  const chapters =
+    (offer?.["chapters"] as
+      | ReadonlyArray<{ readonly title?: string; readonly start: number; readonly end: number }>
+      | undefined) ?? [];
+  const range = (from: number, to?: number) =>
+    [
+      from > 0 ? `--section.range-from ${lengthText(from)}` : undefined,
+      to === undefined ? undefined : `--section.range-to ${lengthText(to)}`,
+    ]
+      .filter((x) => x !== undefined)
+      .join(" ");
+  const startLine =
+    start === undefined
+      ? []
+      : [`    ${say("follow.linkStarts", { time: lengthText(start), command: range(start) })}`];
+  if (duration === undefined) return [`    ${say("follow.lengthUnknown")}`, ...startLine];
+  return [
+    `    ${say("follow.runs", { length: lengthText(duration), chapters: chapters.length })}`,
+    ...startLine,
+    ...chapters.map(
+      (c, i) =>
+        `    - ${c.title ?? say("follow.chapter", { n: i + 1 })}  ${say("follow.span", { from: lengthText(c.start), to: lengthText(c.end) })}  ${range(c.start, c.end === duration ? undefined : c.end)}`,
+    ),
+  ];
+};
+
+// A prompt's options are numbered, and a number typed picks the option it
+// numbers, only where no option's value reads as a number: there a typed
+// number is a value, so the options are bulleted instead.
+const numbered = (options: ReadonlyArray<Obj>) =>
+  options.every((o) => {
+    const v = o["value"];
+    return typeof v !== "number" && !(typeof v === "string" && /^\d+$/.test(v));
+  });
+const marksOf = (options: ReadonlyArray<Obj>) => {
+  const n = numbered(options);
+  return (i: number) => (n ? `${i + 1}.` : "-");
+};
+const numberedAt = (options: ReadonlyArray<Obj>, text: string) => {
+  const n = /^\d+$/.test(text) ? Number(text) : 0;
+  return numbered(options) && n >= 1 && n <= options.length ? options[n - 1] : undefined;
+};
+
+// The option of a missing prompt that typed text names: its number as
+// shown, its key, or the name the question gives it, in that order, so a
+// number is a place even where a name is that number.  None, for text that
+// names none of them.
+export const insteadOf = (p: Obj, text: string): Obj | undefined => {
+  const options = (p["options"] as ReadonlyArray<Obj> | undefined) ?? [];
+  return (
+    numberedAt(options, text) ??
+    options.find((o) => o["value"] === text) ??
+    options.find((o) => String(o["message"]).toLowerCase() === text.toLowerCase())
+  );
+};
+
+// The words after `arroxy answer <id>` that answer as it stands: the
+// suggested option of a link's missing prompt, which no Accept takes for
+// the person, by `--instead` (a list's, left alone, skips its entries, so
+// it gets none); else `--yes`, which sends the answer the core composed,
+// every choice left `accepted` so it keeps its source.  No other flag
+// sends it, so `--yes` also says yes to the answer's size; the line that
+// says how many it starts comes first.
+const answerWords = (prompts: ReadonlyArray<Obj>, answer: Obj) => {
+  const slots = (answer["slots"] as ReadonlyArray<Obj> | undefined) ?? [];
+  // `--instead` fills the first missing prompt, as `answer` reads it.
+  const index = prompts.findIndex((p) => p["_tag"] === "missing");
+  const p = prompts[index];
+  if (
+    p !== undefined &&
+    p["skip"] !== true &&
+    typeof p["preselected"] === "string" &&
+    slots.some((s) => s["need"] === "answer" && s["prompt"] === index)
+  )
+    return ["--instead", p["preselected"]];
+  return ["--yes"];
+};
+
+// What a typed answer to a choice prompt sends: an option by its number
+// (where `numbered`) or by its value (JSON, or the text itself), or the
+// text when the prompt lists no options, such as a folder.  Where each
+// option is a list, as a format or a subtitle track is, several numbers,
+// comma- or space-separated, take them together.
+export const pickOption = (p: Obj, text: string): unknown => {
+  const options = (p["options"] as ReadonlyArray<Obj> | undefined) ?? [];
+  const at = numberedAt(options, text);
+  if (at !== undefined) return exact(at)["value"];
+  const numbers = text.split(/[\s,]+/).filter((x) => x !== "");
+  if (
+    numbered(options) &&
+    numbers.length > 1 &&
+    numbers.every((x) => /^\d+$/.test(x) && Number(x) >= 1 && Number(x) <= options.length)
+  ) {
+    const values = numbers.map((x) => exact(options[Number(x) - 1]!)["value"]);
+    if (values.every(Array.isArray)) return values.flat();
+  }
+  let parsed: unknown = text;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    // the text itself
+  }
+  const same = options.find(
+    (o) => JSON.stringify(o["value"]) === JSON.stringify(parsed) || o["value"] === text,
+  );
+  return same === undefined ? parsed : exact(same)["value"];
+};
+
+// Asks for a time in the words the renderer takes (`90`, `1:30`, `1:02:05`),
+// again while the answer isn't one; empty is none, which `end` says the
+// start or the end of the part.
+const askTime = (name: string, end: "from" | "to") =>
+  Effect.gen(function* () {
+    let again: string | undefined;
+    for (;;) {
+      const typed = yield* ask(
+        again === undefined
+          ? say("follow.askTime", { name, end })
+          : say("follow.askTimeAgain", { name, end, typed: again }),
+      );
+      const read = lengthTyped(typed);
+      if (read.ok) return read.value;
+      again = typed.trim();
+    }
+  });
+
+// Sends the answer the core composed, `fills` in its slots, and answers the
+// core's report.  When its size asks (contract `Size`), the answer
+// needs the person's yes in its `sizeOk` slot (contract `SizeOk`): `yes`
+// gives `true` ahead, else the CLI asks once the core says how many, where
+// it may ask, and sends the size it showed.
+export const sendAnswer = (action: Obj, fills: ReadonlyArray<Fill>, yes: boolean) =>
+  Effect.gen(function* () {
+    const core = yield* Core;
+    const slot = slotNeeding(action, "sizeOk");
+    const send = (sizeOk: true | Obj | undefined) => {
+      const { method, payload } = forward(
+        exact(action)["call"] as never,
+        [
+          ...fills,
+          ...(sizeOk !== undefined && slot !== undefined
+            ? [{ at: slot["at"] as ReadonlyArray<string | number>, value: sizeOk }]
+            : []),
+        ] as never,
+      );
+      return core.call(method, payload);
+    };
+    const report = yield* send(yes ? true : undefined);
+    const asked = yes || slot === undefined ? undefined : sizeSkip(report);
+    if (asked === undefined) return report;
+    const size = (asked.params ?? {}) as Obj;
+    return (yield* confirmed(say("follow.answerStarts", { size: sizeText(size) }), false))
+      ? yield* send(size)
+      : report;
+  });
+
+// Asks one task's question in the terminal, prompt by prompt (an empty line
+// keeps what is preselected), skipping one the picks before it leave acting
+// on nothing, and sends the answer the core composed.
+const askInTerminal = (task: Obj) =>
+  Effect.gen(function* () {
+    const w = yield* Wording;
+    const core = yield* Core;
+    const q = stateOf(task).fields["question"] as Obj | undefined;
+    const action = q?.["answer"] as Obj | undefined;
+    if (q === undefined || action === undefined) return;
+    yield* stdout(questionText(task, w, yield* listedOf(task), yield* readsProfileName(task)));
+    // Listing more first asks again over what it lists.
+    const more = ((q["actions"] as ReadonlyArray<Obj> | undefined) ?? []).find(
+      (a) => a["code"] === "list_more",
+    );
+    if (more !== undefined && /^y(es)?$/i.test((yield* ask(say("follow.listMoreFirst"))).trim())) {
+      const { method, payload } = forward(exact(more)["call"] as never, [] as never);
+      yield* reportWrite(yield* core.call(method, payload));
+      // Asked again once what it lists is listed, not at a record from
+      // before the core took it, or followed on once the task is gone.
+      yield* core.watch({ of: task["ref"] }).pipe(
+        Stream.map((e) => e as Obj),
+        Stream.filter(
+          (e) =>
+            e["_tag"] === "left" ||
+            (e["_tag"] === "record" && listedSince(task)(e["record"] as Obj)),
+        ),
+        Stream.runHead,
+      );
+      return;
+    }
+    const fills: Array<Fill> = [];
+    const prompts = (q["prompts"] as ReadonlyArray<Obj>) ?? [];
+    const picked = new Map<string, unknown>();
+    const pickOf = (choice: string) =>
+      picked.has(choice) ? { value: picked.get(choice) } : undefined;
+    for (const [index, p] of prompts.entries()) {
+      const slot = answerSlot(action, index);
+      if (slot === undefined || !actsUnder(p, prompts, pickOf)) continue;
+      const at = slot["at"] as ReadonlyArray<string | number>;
+      if (p["_tag"] === "choice" && p["choice"] === "section.range") {
+        // A part is two times a person can say; both empty is the whole.
+        const from = yield* askTime(promptName(p, w), "from");
+        const to = yield* askTime(promptName(p, w), "to");
+        if (from !== undefined || to !== undefined) {
+          const value = {
+            ...(from === undefined ? {} : { from }),
+            ...(to === undefined ? {} : { to }),
+          };
+          picked.set("section.range", value);
+          fills.push({ at, value });
+        }
+        continue;
+      }
+      const typed = (yield* ask(`${promptName(p, w)}: `)).trim();
+      if (typed === "") continue;
+      if (p["_tag"] === "choice") {
+        const value = pickOption(p, typed);
+        picked.set(String(p["choice"]), value);
+        fills.push({ at, value });
+      } else if (p["_tag"] === "missing")
+        fills.push({ at, value: insteadOf(p, typed)?.["value"] ?? typed });
+      else if (p["howMany"] === true) fills.push({ at, value: howManyValue(typed) });
+      else fills.push({ at, value: keepValue(typed) });
+    }
+    yield* reportWrite(yield* sendAnswer(action, fills, false));
+  });
+
+// Whether the core said it was stopping, by ending a watch of its queue,
+// as it does only then: read once the session closed, after the
+// watch ended, so its end counts if the core sent it before it hung up.
+const toldStopping = Effect.gen(function* () {
+  const core = yield* Core;
+  const watching = yield* core
+    .watch({ of: { _tag: "queue" } })
+    .pipe(Stream.runDrain, Effect.exit, Effect.forkScoped);
+  return Effect.map(Fiber.join(watching), EffectExit.isSuccess);
+});
+
+// Follows a wait to its end.  Each question a task waits on is asked then
+// and there when the CLI may ask, and the wait goes on; otherwise it is
+// printed with its options, so a script or an agent can answer it.  A core
+// that said it was stopping before it closed the session was stopped, and
+// the CLI says so with how to start one; any other close is no core.
+export const settle = (ref: Obj, timeout: number | undefined) =>
+  Effect.gen(function* () {
+    const told = yield* toldStopping;
+    return yield* following(ref, timeout).pipe(
+      Effect.catchTag("ConnectError", (e) =>
+        Effect.gen(function* () {
+          if (e.code === "closed" && (yield* told)) return yield* coreStopped(dataFolder());
+          return yield* e;
+        }),
+      ),
+    );
+  }).pipe(Effect.scoped);
+
+const following = (ref: Obj, timeout: number | undefined) =>
+  Effect.gen(function* () {
+    const w = yield* Wording;
+    const core = yield* Core;
+    for (;;) {
+      const { json, wait } = yield* waitOn(ref, timeout);
+      const asked: Array<Obj> = [];
+      for (const t of wait.onPerson.tasks)
+        if (
+          (t.state._tag === "queued" || t.state._tag === "active") &&
+          (t.state.wait?._tag === "question" || t.state.wait?._tag === "looked_up")
+        )
+          asked.push((yield* core.call("get", { ref: t.ref })) as Obj);
+      if (asked.length === 0 || !(yield* canAsk)) {
+        // The wait's answer stands without them: a core that can't find them
+        // leaves them out.
+        const why =
+          wait.settled && asked.length === 0
+            ? yield* settledNotices(wait, w).pipe(Effect.orElseSucceed(() => []))
+            : [];
+        yield* emit("wait", json, () => [waitText(wait, w), ...why].join("\n"));
+        for (const task of asked) yield* emitQuestion(task);
+        return wait;
+      }
+      for (const task of asked) yield* askInTerminal(task);
+    }
+  });
+
+// An argument is a file when one is there, else a link; the core says what
+// either leads to.
+const inputOf = (arg: string) =>
+  fs.existsSync(arg) ? { _tag: "file", path: path.resolve(arg) } : { _tag: "link", url: arg };
+
+// The links in `--from`'s file, or in what is piped in for `-`, as the
+// core plans them: those it would take, less, unless `all`, the ones on
+// other sites (`InputPlan.unclaimed`), which most often hold nothing to
+// download, as in a bookmarks export, counted by host so the person sees
+// what was left; and how many it skips outright, as links Arroxy can't
+// download or that repeat one before them, which an add would skip too.
+const linksFrom = (from: string, all: boolean) =>
+  Effect.gen(function* () {
+    if (from === "-" && process.stdin.isTTY === true) return yield* usageSay("follow.pipeLinks");
+    const text = yield* Effect.try(() => fs.readFileSync(from === "-" ? 0 : from, "utf8")).pipe(
+      Effect.catch(() => usageSay("follow.cantReadFile", { from })),
+    );
+    const found = linksFoundIn(text);
+    const links: Array<string> = [];
+    const other = new Map<string, number>();
+    let skipped = 0;
+    if (found.length === 0) return { links, other, skipped };
+    const plan = read(
+      PlanAnswer,
+      yield* (yield* Core).call("plan", {
+        of: { _tag: "links", inputs: found.map((url) => ({ _tag: "link", url })) },
+        light: true,
+      }),
+    );
+    found.forEach((url, i) => {
+      const ip = plan.inputs?.[i];
+      if (ip === undefined || ip.ignored !== undefined || ip.repeatOf !== undefined) skipped++;
+      else if (ip.unclaimed === true && !all) {
+        const host = (ip.site ?? url).replace(/\.$/, "");
+        other.set(host, (other.get(host) ?? 0) + 1);
+      } else links.push(url);
+    });
+    return { links, other, skipped };
+  });
+// The hosts left out, most links first, a few of them by name.
+const hostsText = (other: ReadonlyMap<string, number>) => {
+  const by = [...other].sort((a, b) => b[1] - a[1]);
+  const named = labels(by.slice(0, 5).map(([h, n]) => `${h} ${n}`));
+  return by.length > 5 ? say("follow.hostsMore", { hosts: named, count: by.length - 5 }) : named;
+};
+
+// The choices the flags and `--set` give.
+const chosen = (flags: FieldFlags, input: Obj) =>
+  Effect.gen(function* () {
+    const out = flags.values(input);
+    for (const [k, v] of yield* setPairs(input["set"] as ReadonlyArray<string>))
+      out[k] = overFlags(out[k], v);
+    return out;
+  });
+
+// How long `add`, `answer` and `task wait` wait before they say the tasks
+// are still going.  Where the CLI asks a question a task waits on, the
+// wait after the answer gets the whole length again.
+export const timeoutFlag = Flag.String("timeout").pipe(
+  Flag.withDescription("How long to wait, such as 30s, 10m or 1h30m; a bare number is seconds"),
+  Flag.filterMap(lengthOf, () => say("follow.timeoutExpected")),
+  Flag.optional,
+);
+
+// An add's report as `arroxy add` prints it, then, unless `noWait`, the wait
+// for its tasks: the one reading of what an `add` call answers, for the `add`
+// command and for an offered action whose call is an add.  Ends with the exit
+// code of the add and its wait.
+export const reportAdded = (
+  json: unknown,
+  o: { readonly noWait: boolean; readonly timeout: number | undefined },
+) =>
+  Effect.gen(function* () {
+    const w = yield* Wording;
+    const report = read(AddReport, json);
+    const tasks = report.tasks;
+    yield* emit("add", json, () =>
+      [
+        say("follow.added", {
+          outcome: w.value("AddOutcome", report.outcome),
+          count: tasks.length,
+        }),
+        ...tasks.map((t) => `  ${say("follow.taskRef", { id: t.ref.id })}`),
+        ...report.skipped.map((s) => `  ${say("report.skipped", { why: w.skip(s) })}`),
+        ...noticesText(w, report.notices as ReadonlyArray<Obj>, "  "),
+      ].join("\n"),
+    );
+    const add = report.add as Obj | undefined;
+    if (o.noWait || add === undefined) {
+      const code = exitOf(undefined, report.outcome);
+      if (code !== 0) return yield* new Exit({ code });
+      return;
+    }
+    const wait = yield* settle(add, o.timeout);
+    const code = exitOf(wait, report.outcome);
+    if (code !== 0) return yield* new Exit({ code });
+  });
+
+export const addCommand = (view: SchemaView) => {
+  const flags = fieldFlags(
+    view.choices,
+    ["profile", "remember", "ask", "no-wait", "timeout", "set"],
+    {
+      ask: true,
+    },
+  );
+  return Command.make(
+    "add",
+    {
+      inputs: Argument.String("link").pipe(Argument.withDescription("A link"), Argument.atLeast(0)),
+      from: Flag.String("from").pipe(
+        Flag.withDescription(
+          "Also add the links in this file of links (notes, a CSV, a page, bookmarks), or - for stdin",
+        ),
+        Flag.optional,
+      ),
+      allSites: Flag.Boolean("all-sites").pipe(
+        Flag.withDescription(
+          "With --from, also send links no site Arroxy knows claims, which it leaves out otherwise",
+        ),
+        Flag.withDefault(false),
+      ),
+      profile: Flag.String("profile").pipe(
+        Flag.withDescription("The profile to start from, as arroxy profile list shows it"),
+        Flag.optional,
+      ),
+      remember: Flag.Boolean("remember").pipe(
+        Flag.withDescription(
+          "Also keep the profile each link gets as its site's, for that site's later links",
+        ),
+        Flag.withDefault(false),
+      ),
+      ask: Flag.Boolean("ask").pipe(
+        Flag.withDescription("Ask about every choice the add leaves open"),
+        Flag.withDefault(false),
+      ),
+      noWait: Flag.Boolean("no-wait").pipe(
+        Flag.withDescription("Return once added, without following"),
+        Flag.withDefault(false),
+      ),
+      timeout: timeoutFlag,
+      set: Flag.String("set").pipe(
+        Flag.withDescription("key=<JSON>, for a choice no flag types"),
+        Flag.atLeast(0),
+      ),
+      ...flags.flags,
+    },
+    (input) =>
+      Effect.gen(function* () {
+        const i = input as unknown as Obj;
+        const core = yield* Core;
+        const choices = yield* chosen(flags, i);
+        if (i["ask"] === true) choices["*"] = "ask";
+        const profile = Option.getOrUndefined(i["profile"] as Option.Option<string>);
+        const named = i["inputs"] as ReadonlyArray<string>;
+        const from = Option.getOrUndefined(i["from"] as Option.Option<string>);
+        if (from === undefined && i["allSites"] === true)
+          return yield* usageSay("follow.allSitesNeedsFrom");
+        if (from === undefined && named.length === 0) return yield* usageSay("follow.nameToAdd");
+        const found =
+          from === undefined
+            ? { links: [] as ReadonlyArray<string>, other: new Map<string, number>(), skipped: 0 }
+            : yield* linksFrom(from, i["allSites"] === true);
+        const others = [...found.other.values()].reduce((a, b) => a + b, 0);
+        if (from !== undefined && found.links.length === 0 && named.length === 0)
+          return yield* usage(() =>
+            others > 0
+              ? say("follow.everyLinkElsewhere", {
+                  from,
+                  hosts: hostsText(found.other),
+                  count: others,
+                })
+              : found.skipped > 0
+                ? say("follow.noneDownloadable", { from })
+                : say("follow.noLinks", { from }),
+          );
+        if (others > 0)
+          yield* emit(
+            "status",
+            { code: "left_out", params: { count: others, hosts: Object.fromEntries(found.other) } },
+            () => say("follow.leftOut", { count: others, hosts: hostsText(found.other) }),
+          );
+        if (found.skipped > 0)
+          yield* emit("status", { code: "skipped", params: { count: found.skipped } }, () =>
+            say("follow.skippedLinks", { count: found.skipped }),
+          );
+        const json = yield* core
+          .call("add", {
+            inputs: [...named.map(inputOf), ...found.links.map((url) => ({ _tag: "link", url }))],
+            ...(profile === undefined ? {} : { profile }),
+            ...(i["remember"] === true ? { remember: true } : {}),
+            ...(Object.keys(choices).length === 0 ? {} : { choices }),
+          })
+          .pipe(
+            Effect.catchTag("Refused", (r) =>
+              refused(r, { inputs: "link" }, [...named, ...found.links]),
+            ),
+          );
+        yield* reportAdded(json, {
+          noWait: i["noWait"] === true,
+          timeout: Option.getOrUndefined(i["timeout"] as Option.Option<number>),
+        });
+      }).pipe(Effect.catchTag("Refused", (r) => refused(r, { inputs: "link" }))),
+  ).pipe(
+    Command.withDescription("Add links, and follow their tasks to the end"),
+    Command.withExamples([
+      {
+        command: "arroxy add <link>",
+        description: "Download it with its site's profile, else the one this computer uses",
+      },
+      {
+        command: "arroxy add --profile builtin.audio --remember <link>",
+        description: "Only the sound, and the same for this site's later links",
+      },
+      { command: "arroxy add <link> <link>", description: "Several links in one add" },
+      {
+        command: "arroxy add --from bookmarks.html",
+        description: "Every link in a file that a site Arroxy knows claims",
+      },
+      { command: "arroxy add --kind audio <link>", description: "Only the sound" },
+      { command: "arroxy add --quality.height 1080 <link>", description: "At most 1080p" },
+      { command: "arroxy add --ask <link>", description: "Choose what the profile leaves open" },
+      { command: "arroxy add --no-wait <link>", description: "Add it and return at once" },
+    ]),
+  );
+};
+
+// What each `<field>` of the names stands for: known once the link is
+// looked up, or a field the site doesn't give.
+const unreadLines = (names: Read<typeof PlanAnswer>["planned"][number]["names"]) => {
+  const fields = (state: string) => [
+    ...new Set(
+      names.flatMap((n) =>
+        n.segments
+          .filter((x) => x.field !== undefined && x.state === state)
+          .map((x) => `<${String(x.field)}>`),
+      ),
+    ),
+  ];
+  const unknown = fields("unknown");
+  const missing = fields("missing");
+  return [
+    ...(unknown.length === 0
+      ? []
+      : [`  ${say("follow.unreadUnknown", { fields: labels(unknown) })}`]),
+    ...(missing.length === 0
+      ? []
+      : [`  ${say("follow.unreadMissing", { fields: labels(missing) })}`]),
+  ];
+};
+
+// `plan`: what an add of these would make, without adding it.
+export const planCommand = (view: SchemaView) => {
+  const flags = fieldFlags(view.choices, ["profile", "set"], { ask: true });
+  return Command.make(
+    "plan",
+    {
+      inputs: Argument.String("link").pipe(Argument.withDescription("A link"), Argument.atLeast(1)),
+      profile: Flag.String("profile").pipe(
+        Flag.withDescription("The profile to start from, as arroxy profile list shows it"),
+        Flag.optional,
+      ),
+      set: Flag.String("set").pipe(
+        Flag.withDescription("key=<JSON>, for a choice no flag types"),
+        Flag.atLeast(0),
+      ),
+      ...flags.flags,
+    },
+    (input) =>
+      Effect.gen(function* () {
+        const i = input as unknown as Obj;
+        const core = yield* Core;
+        const w = yield* Wording;
+        const choices = yield* chosen(flags, i);
+        const profile = Option.getOrUndefined(i["profile"] as Option.Option<string>);
+        const named = i["inputs"] as ReadonlyArray<string>;
+        const json = yield* core
+          .call("plan", {
+            of: {
+              _tag: "add",
+              inputs: named.map(inputOf),
+              ...(profile === undefined ? {} : { profile }),
+              ...(Object.keys(choices).length === 0 ? {} : { choices }),
+            },
+          })
+          .pipe(Effect.catchTag("Refused", (r) => refused(r, { inputs: "link" }, named)));
+        const answer = read(PlanAnswer, json);
+        // An input the core leaves out, or takes as an earlier one's repeat, makes nothing of its
+        // own: why, in the catalog's words, in place of a plan (the reason the core gave it).
+        const leftOut = (p: (typeof answer.planned)[number]) =>
+          p.input?.ignored !== undefined
+            ? w.code("ignored", p.input.ignored)
+            : p.input?.repeatOf !== undefined
+              ? w.code("skip", {
+                  code: "repeat",
+                  message: skips.repeat.message,
+                  params: { of: p.input.repeatOf },
+                })
+              : undefined;
+        // Each profile's name and each site's host, as the window shows them.
+        const names = new Map<string, string>();
+        for (const p of answer.planned) {
+          if (leftOut(p) !== undefined) continue;
+          const ask = (ref: Obj, key: string) =>
+            names.has(key)
+              ? Effect.void
+              : Effect.map(core.call("get", { ref }), (r) => {
+                  const got = r as Obj;
+                  names.set(
+                    key,
+                    got["_tag"] === "profile"
+                      ? recordName(got, w)
+                      : String((got["hosts"] as ReadonlyArray<string> | undefined)?.[0] ?? ""),
+                  );
+                });
+          if (p.profile !== null)
+            yield* ask({ _tag: "profile", key: p.profile.key }, p.profile.key);
+          const site = (p.input as Obj | undefined)?.["site"];
+          if (p.profileFrom === "site" && typeof site === "string")
+            yield* ask({ _tag: "site", site }, `site:${site}`);
+        }
+        yield* emit("plan", json, () =>
+          answer.planned
+            .map((p) =>
+              leftOut(p) !== undefined
+                ? [
+                    String((p.input!.input as Obj)["url"] ?? (p.input!.input as Obj)["path"] ?? ""),
+                    `  ${say("report.skipped", { why: leftOut(p)! })}`,
+                  ].join("\n")
+                : [
+                    ...(p.profile === null || p.profileFrom === undefined
+                      ? []
+                      : [
+                          say("follow.profile", {
+                            profile: names.get(p.profile.key) ?? p.profile.key,
+                            from: p.profileFrom,
+                            site:
+                              names.get(`site:${String((p.input as Obj | undefined)?.["site"])}`) ||
+                              String((p.input as Obj | undefined)?.["site"] ?? ""),
+                          }),
+                        ]),
+                    ...p.names.map((n) => {
+                      // A field the probe hasn't read yet shows as `<field>`.
+                      const segment = (x: Obj) =>
+                        x["field"] !== undefined && x["state"] !== "present"
+                          ? `<${String(x["field"])}>`
+                          : String(x["text"]);
+                      return say("follow.output", {
+                        output: n.output,
+                        fallback: n.output.replaceAll("_", " "),
+                        path: String(n.path ?? n.segments.map((x) => segment(x as Obj)).join("")),
+                      });
+                    }),
+                    ...unreadLines(p.names),
+                    ...p.needs.map((x) => `  ${say("follow.needs", { what: w.code("need", x) })}`),
+                    ...p.notices.flatMap((x) =>
+                      noticeLines(w, x as unknown as Obj).map((l) => `  ${l}`),
+                    ),
+                    ...picksText(p.picks as ReadonlyArray<Obj> | undefined, w),
+                    ...decidedLegend(p.picks as ReadonlyArray<Obj> | undefined),
+                  ].join("\n"),
+            )
+            .join("\n"),
+        );
+      }).pipe(Effect.catchTag("Refused", (r) => refused(r, { inputs: "link" }))),
+  ).pipe(Command.withDescription("Show what adding these would make, without adding them"));
+};

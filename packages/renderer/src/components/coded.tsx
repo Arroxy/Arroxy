@@ -1,0 +1,221 @@
+// What the core sent by code, in the window's words, with each path it names
+// shown as a path: on one line in the code font, cut in the middle so its
+// file or last folder stays in view, the whole of it in its hint on hover and
+// on keyboard focus, cut in the middle there too past a few lines (`Hinted`),
+// and a button beside it copies it whole.
+// A path wrapped in full fills a pane; clipped at its end, it hides the part
+// that tells it apart. A path a screen shows on a line of its own keeps its
+// end the same way, its start giving way (`PathEnd`).
+import type { ComponentProps } from "react";
+import { Copy } from "lucide-react";
+import { Hinted } from "@/components/hint";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { type Task, useStore } from "@/store";
+import { type Status, statusText, titleOf } from "@/view/task";
+import { bareWords, valueText } from "@/view/value";
+import { type Coded, type CodeKind, useText } from "@/i18n";
+
+/** The params the contract gives a path in, on the core's machine. */
+const pathParams = ["path", "file"] as const;
+// Marks where a path goes in the catalog's words: U+E000, a private-use
+// character no catalog holds.
+const mark = "\uE000";
+
+/** A coded line's words, its paths as `PathText`. */
+export function CodedText({ kind, c }: { kind: CodeKind; c: Coded }) {
+  const x = useText();
+  const params = (c.params ?? {}) as Record<string, unknown>;
+  const paths = pathParams.filter((k) => typeof params[k] === "string");
+  if (!paths.length) return x.code(kind, c);
+  const words = x.code(kind, c, Object.fromEntries(paths.map((k) => [k, `${mark}${k}${mark}`])));
+  // Odd pieces are the names of the params that stood there.
+  return words
+    .split(new RegExp(`${mark}(\\w+)${mark}`))
+    .map((piece, i) => (i % 2 ? <PathText key={i} path={params[piece] as string} /> : piece));
+}
+
+/**
+ * A folder choice naming a place, on one line: its words and the folders
+ * under it as typed, cut at the end; the folder the core has for the place
+ * (`valueText`) is in its hint on hover and on keyboard focus, where the
+ * row has no room for it.
+ */
+export function PlaceText({ place }: { place: string }) {
+  const x = useText();
+  const short = valueText(bareWords(x), "folder", place);
+  const full = valueText(x, "folder", place);
+  return (
+    <Hinted
+      hint={full}
+      render={
+        <bdi
+          tabIndex={0}
+          className="min-w-0 truncate rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        />
+      }
+    >
+      {short}
+    </Hinted>
+  );
+}
+
+/**
+ * A status line on one line, in `statusText`'s words, each path its reason
+ * names cut in its middle: its folders give way first, so the words before
+ * it and its last name stay in view; then its last name, down to its first
+ * few letters; then the words. It has no hint or copy of its own: its
+ * row's hint holds the line whole.
+ */
+export function StatusLine({
+  s,
+  ended = "relative",
+  className,
+  ...rest
+}: { s: Status; ended?: "relative" | "timeOfDay" | "dateTime" } & Omit<
+  ComponentProps<"span">,
+  "children"
+>) {
+  const x = useText();
+  const params = (s.coded?.params ?? {}) as Record<string, unknown>;
+  const paths = pathParams.filter((k) => typeof params[k] === "string");
+  const marks = Object.fromEntries(paths.map((k) => [k, `${mark}${k}${mark}`]));
+  const words = statusText(
+    paths.length ? { ...x, code: (kind: CodeKind, c: Coded) => x.code(kind, c, marks) } : x,
+    s,
+    ended,
+  );
+  // Odd pieces are the names of the params that stood there.
+  const pieces = words.split(new RegExp(`${mark}(\\w+)${mark}`));
+  return (
+    <span className={cn("flex min-w-0 items-baseline overflow-hidden", className)} {...rest}>
+      {pieces.flatMap((piece, i) => {
+        if (i % 2 === 0)
+          return piece
+            ? [
+                <span key={i} className="min-w-0 overflow-hidden text-ellipsis whitespace-pre">
+                  {piece}
+                </span>,
+              ]
+            : [];
+        const { folders, name } = pathCut(params[piece] as string);
+        const parts = [
+          folders ? (
+            <span
+              key={`${i}:folders`}
+              dir="ltr"
+              // From nothing up to its whole width, it takes the room the
+              // rest leaves: a shrink weighted against a long path's width
+              // still cut the words beside it.
+              className="max-w-max min-w-[calc(3ch+1px)] grow basis-0 truncate font-mono text-xs"
+            >
+              {folders}
+            </span>
+          ) : null,
+          // Then its last name gives way, down to its first few letters,
+          // before the words that say what went wrong do.
+          <span
+            key={`${i}:name`}
+            dir="ltr"
+            className="min-w-[calc-size(max-content,min(size,8ch))] shrink-[100] truncate font-mono text-xs"
+          >
+            {name}
+          </span>,
+        ];
+        // The line lays its parts out in the language's direction; a path reads left to right.
+        return x.dir === "rtl" ? parts.reverse() : parts;
+      })}
+    </span>
+  );
+}
+
+/**
+ * A path split where `PathText` cuts it: its folders, which give way
+ * first, and its last name; a path ending in a separator keeps its last
+ * folder as its name.
+ */
+const pathCut = (path: string) => {
+  const body = path.replace(/[\\/]+$/, "");
+  const at = body ? Math.max(body.lastIndexOf("/"), body.lastIndexOf("\\")) + 1 : 0;
+  return { folders: path.slice(0, at), name: path.slice(at) };
+};
+
+/** One path, as `CodedText` shows it; `copy: false` where the screen offers no copy of it. */
+export function PathText({ path, copy: copyable = true }: { path: string; copy?: boolean }) {
+  const { folders, name } = pathCut(path);
+  const x = useText();
+  const s = useStore();
+  const copy = () =>
+    void (navigator.clipboard?.writeText(path) ?? Promise.reject(new Error("No clipboard")))
+      .then(
+        () => true,
+        () => false,
+      )
+      .then((copied) => s.toast({ key: copied ? "task.pathCopied" : "task.pathNotCopied" }));
+  return (
+    <span className="inline-flex max-w-full min-w-0 items-center gap-0.5 align-bottom">
+      <Hinted
+        hint={path}
+        render={
+          <code
+            tabIndex={0}
+            dir="ltr"
+            className="inline-flex max-w-full min-w-0 rounded-sm align-bottom font-mono text-xs leading-5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          />
+        }
+      >
+        {/* The folders give way first, then the last name. */}
+        {folders ? (
+          <span className="min-w-[calc(3ch+1px)] shrink-[1000] truncate">{folders}</span>
+        ) : null}
+        <span className="truncate">{name}</span>
+      </Hinted>
+      {copyable ? (
+        <Hinted
+          hint={x.t("task.copyPath")}
+          render={
+            <Button
+              size="icon-xs"
+              variant="ghost"
+              aria-label={x.t("task.copyPath")}
+              onClick={copy}
+            />
+          }
+        >
+          <Copy aria-hidden />
+        </Hinted>
+      ) : null}
+    </span>
+  );
+}
+
+/**
+ * A path on one line that never loses its end: too long, its start gives way
+ * ("…/home/Music"), and the whole path is its hint on hover. For every path a
+ * screen shows on a line it can't wrap (DESIGN.md, Typography).
+ */
+export function PathEnd({ path, className }: { path: string; className?: string }) {
+  return (
+    // The outer span lays out in the page's direction, so `ms-auto` and the
+    // start it aligns to mean what they say; the inner one cuts the start,
+    // right to left, and aligns as the outer does (`match-parent`).
+    <span title={path} className={cn("min-w-0 text-start font-mono", className)}>
+      <span dir="rtl" className="block truncate [text-align:match-parent]">
+        <bdi dir="ltr">{path}</bdi>
+      </span>
+    </span>
+  );
+}
+
+/**
+ * A task's title on one line, as `titleOf` gives it unless `title` says
+ * otherwise: until the probe names it, a file's title is its path, which
+ * keeps its end, whole in its hint (`PathEnd`).
+ */
+export function TaskTitle({ t, title = titleOf(t) }: { t: Task; title?: string }) {
+  return t.input._tag === "file" && title === t.input.path ? (
+    <PathEnd path={title} className="block" />
+  ) : (
+    <bdi>{title}</bdi>
+  );
+}

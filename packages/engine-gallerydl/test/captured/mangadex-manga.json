@@ -1,0 +1,30 @@
+{
+  "tool": "gallery-dl",
+  "version": "1.32.21",
+  "captured": "2026-11-28",
+  "via": "pnpm probe run (PyPI's build, anonymous): its released stdout, each message trimmed by hand (strings cut at 160 characters, lists to 4 items, nesting to 3), the file links kept whole",
+  "command": [
+    "gallery-dl",
+    "--ignore-config",
+    "--no-colors",
+    "--retries",
+    "0",
+    "--http-timeout",
+    "30",
+    "-j",
+    "-o",
+    "output.jsonl=true",
+    "--post-range",
+    "1-3",
+    "--child-range",
+    "1-3",
+    "https://mangadex.org/title/a96676e5-8ae2-425e-b549-7f15dd34a6d8"
+  ],
+  "exit": 0,
+  "stdout": [
+    "[6,\"https://mangadex.org/chapter/c43f95dd-3a88-4828-8208-c842016bfe2d\",{\"manga\":\"Komi-san wa Komyushou Desu.\",\"manga_id\":\"a96676e5-8ae2-425e-b549-7f15dd34a6d8\",\"manga_titles\":[\"Comi-san ha Comyusho Desu.\",\"Komi Can't Communicate\",\"Komi-san Can't Communicate.\",\"Komi-san Has a Communication Disorder.\"],\"manga_date\":\"2018-11-22 23:31:37\",\"description\":\"Komi-san is a beautiful and admirable girl that no one can take their eyes off of. Almost the whole school sees her as the cold beauty that's out of their leagu\",\"demographic\":\"shounen\",\"origin\":\"ja\",\"status\":\"completed\",\"year\":2016,\"rating\":\"safe\",\"links\":{\"al\":\"97852\",\"ap\":\"komi-cant-communicate\",\"bw\":\"series/129153\",\"kt\":\"37855\",\"mu\":\"z350eqh\",\"amz\":\"https://www.amazon.co.jp/gp/product/B07CBD8DKM\",\"cdj\":\"http://www.cdjapan.co.jp/product/NEOBK-1985640\",\"ebj\":\"https://ebookjapan.yahoo.co.jp/books/382444/\",\"mal\":\"99007\",\"raw\":\"https://websunday.net/rensai/komisan/\",\"engtl\":\"https://www.viz.com/komi-can-t-communicate\"},\"tags\":[\"Award Winning\",\"Romance\",\"Comedy\",\"School Life\"],\"artist\":[\"Oda Tomohito\"],\"author\":[\"Oda Tomohito\"],\"title\":\"Komi-san wa Komyushou Desu\",\"volume\":1,\"chapter\":1,\"chapter_minor\":\"\",\"chapter_id\":\"c43f95dd-3a88-4828-8208-c842016bfe2d\",\"date\":\"2025-06-22 18:26:22\",\"group\":[\"yuri_enjoyers\"],\"user\":[\"Youseffff\"],\"lang\":\"ar\",\"count\":8,\"category\":\"mangadex\",\"subcategory\":\"manga\"}]",
+    "[6,\"https://mangadex.org/chapter/7597975d-1ed2-4f55-af31-e8be02c83ac6\",{\"manga\":\"Komi-san wa Komyushou Desu.\",\"manga_id\":\"a96676e5-8ae2-425e-b549-7f15dd34a6d8\",\"manga_titles\":[\"Comi-san ha Comyusho Desu.\",\"Komi Can't Communicate\",\"Komi-san Can't Communicate.\",\"Komi-san Has a Communication Disorder.\"],\"manga_date\":\"2018-11-22 23:31:37\",\"description\":\"Komi-san is a beautiful and admirable girl that no one can take their eyes off of. Almost the whole school sees her as the cold beauty that's out of their leagu\",\"demographic\":\"shounen\",\"origin\":\"ja\",\"status\":\"completed\",\"year\":2016,\"rating\":\"safe\",\"links\":{\"al\":\"97852\",\"ap\":\"komi-cant-communicate\",\"bw\":\"series/129153\",\"kt\":\"37855\",\"mu\":\"z350eqh\",\"amz\":\"https://www.amazon.co.jp/gp/product/B07CBD8DKM\",\"cdj\":\"http://www.cdjapan.co.jp/product/NEOBK-1985640\",\"ebj\":\"https://ebookjapan.yahoo.co.jp/books/382444/\",\"mal\":\"99007\",\"raw\":\"https://websunday.net/rensai/komisan/\",\"engtl\":\"https://www.viz.com/komi-can-t-communicate\"},\"tags\":[\"Award Winning\",\"Romance\",\"Comedy\",\"School Life\"],\"artist\":[\"Oda Tomohito\"],\"author\":[\"Oda Tomohito\"],\"title\":\"Komi-san wa Komyushou Desu\",\"volume\":1,\"chapter\":2,\"chapter_minor\":\"\",\"chapter_id\":\"7597975d-1ed2-4f55-af31-e8be02c83ac6\",\"date\":\"2025-06-24 02:17:45\",\"group\":[\"yuri_enjoyers\"],\"user\":[\"Youseffff\"],\"lang\":\"ar\",\"count\":6,\"category\":\"mangadex\",\"subcategory\":\"manga\"}]",
+    "[6,\"https://mangadex.org/chapter/b1d49ad0-573e-456b-b504-fceef5cbc003\",{\"manga\":\"Komi-san wa Komyushou Desu.\",\"manga_id\":\"a96676e5-8ae2-425e-b549-7f15dd34a6d8\",\"manga_titles\":[\"Comi-san ha Comyusho Desu.\",\"Komi Can't Communicate\",\"Komi-san Can't Communicate.\",\"Komi-san Has a Communication Disorder.\"],\"manga_date\":\"2018-11-22 23:31:37\",\"description\":\"Komi-san is a beautiful and admirable girl that no one can take their eyes off of. Almost the whole school sees her as the cold beauty that's out of their leagu\",\"demographic\":\"shounen\",\"origin\":\"ja\",\"status\":\"completed\",\"year\":2016,\"rating\":\"safe\",\"links\":{\"al\":\"97852\",\"ap\":\"komi-cant-communicate\",\"bw\":\"series/129153\",\"kt\":\"37855\",\"mu\":\"z350eqh\",\"amz\":\"https://www.amazon.co.jp/gp/product/B07CBD8DKM\",\"cdj\":\"http://www.cdjapan.co.jp/product/NEOBK-1985640\",\"ebj\":\"https://ebookjapan.yahoo.co.jp/books/382444/\",\"mal\":\"99007\",\"raw\":\"https://websunday.net/rensai/komisan/\",\"engtl\":\"https://www.viz.com/komi-can-t-communicate\"},\"tags\":[\"Award Winning\",\"Romance\",\"Comedy\",\"School Life\"],\"artist\":[\"Oda Tomohito\"],\"author\":[\"Oda Tomohito\"],\"title\":\"Komi-san wa Komyushou Desu\",\"volume\":1,\"chapter\":3,\"chapter_minor\":\"\",\"chapter_id\":\"b1d49ad0-573e-456b-b504-fceef5cbc003\",\"date\":\"2025-06-24 02:18:52\",\"group\":[\"yuri_enjoyers\"],\"user\":[\"Youseffff\"],\"lang\":\"ar\",\"count\":3,\"category\":\"mangadex\",\"subcategory\":\"manga\"}]"
+  ],
+  "stderr": []
+}

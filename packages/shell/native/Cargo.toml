@@ -1,0 +1,30 @@
+# The shell's one native module, Windows only: it holds a shutdown or
+# logout for the daemon's drain, which Electron can't.  Built with cargo
+# alone into a DLL the shell loads as `session.node` (build.ts).
+[package]
+name = "arroxy-session"
+version = "0.0.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+# Exact versions, each published at least two weeks before it was taken.
+[dependencies]
+# Its default `dyn-symbols` finds N-API in the process that loads the DLL,
+# Electron, so the DLL links nothing of Node's.
+napi = { version = "=3.16.1" }
+napi-derive = { version = "=3.7.0", default-features = false }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "=0.62.2", features = ["Win32_Foundation", "Win32_System_Shutdown"] }
+
+[build-dependencies]
+napi-build = "=2.6.0"
+
+[profile.release]
+lto = true
+strip = true

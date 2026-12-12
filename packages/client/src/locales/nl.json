@@ -1,0 +1,1776 @@
+{
+  "shell": {
+    "menu": {
+      "about": "Over {name}",
+      "settings": "Instellingen…",
+      "quit": "{name} afsluiten",
+      "edit": "Wijzig",
+      "feedback": "Feedback",
+      "whatsNew": "Wat is er nieuw"
+    },
+    "tray": {
+      "line": "{mode, select, paused {Downloads gepauzeerd} idle {Niets aan het downloaden} other {{count, number} aan het downloaden{progress, select, none {} estimate { · ongeveer {percent, number}%} other { · {percent, number}%}}}}{need, plural, =0 {} one { · # heeft je nodig} other { · # hebben je nodig}}",
+      "starting": "Bezig met starten…",
+      "updatingDatabase": "Database wordt bijgewerkt…",
+      "open": "Arroxy openen",
+      "downloadCopied": "Gekopieerde link downloaden",
+      "quit": "Arroxy afsluiten",
+      "couldNot": "Mislukt: {label}",
+      "confirm": "{action}?",
+      "shortcutTakenTitle": "De sneltoets van Arroxy is al in gebruik",
+      "shortcutTaken": "{keys} is niet vrij: een andere app gebruikt deze mogelijk. Kies andere toetsen in Instellingen.",
+      "testNotificationTitle": "Meldingen staan aan",
+      "testNotificationBody": "Arroxy laat je hier weten wanneer een download je nodig heeft."
+    },
+    "notice": {
+      "nothingAdded": "Niets toegevoegd",
+      "stillStarting": "Arroxy wordt nog gestart. Probeer het zo opnieuw.",
+      "noLinkTitle": "Geen link om te downloaden",
+      "noLinkBody": "Kopieer een link en probeer het opnieuw.",
+      "alreadySubscribed": "Al geabonneerd",
+      "added": "{count, plural, one {# download toegevoegd} other {# downloads toegevoegd}}",
+      "manyNeedYou": "{count, plural, one {# download heeft je nodig} other {# downloads hebben je nodig}}",
+      "openToSee": "Open Arroxy om ze te bekijken.",
+      "oneNeedsYou": "Een download heeft je nodig",
+      "appNeedsYou": "Arroxy heeft je nodig"
+    },
+    "dialog": {
+      "cancel": "Annuleren",
+      "quitTitle": "Arroxy afsluiten?",
+      "quit": "Afsluiten"
+    },
+    "question": {
+      "restart": "Opnieuw starten",
+      "forceStop": "Geforceerd stoppen",
+      "quit": "Afsluiten"
+    },
+    "core": {
+      "stoppedUnexpectedly": "De kern van Arroxy is onverwacht gestopt.",
+      "log": "Het logbestand is {file}.",
+      "couldNotStart": "Arroxy kon niet starten.",
+      "newerRunning": "Er draait een nieuwere versie van Arroxy. Gebruik die.",
+      "newerFailed": "Een nieuwere versie van Arroxy heeft de kern van Arroxy gestart, maar die kon niet opstarten. Start de kern opnieuw vanuit die versie.",
+      "notAnswering": "De kern van Arroxy reageert niet."
+    },
+    "update": {
+      "notOffered": "Die update wordt niet meer aangeboden",
+      "stopped": "Het downloaden van de update is gestopt",
+      "nothingToInstall": "Geen update die deze app kan installeren",
+      "noNewer": "Er staat geen nieuwere versie vermeld",
+      "damaged": "De gedownloade update is beschadigd. Sluit Arroxy af en open het opnieuw; Installeren downloadt de update dan opnieuw.",
+      "coreNotRunning": "De kern van Arroxy is niet actief",
+      "noToolInstall": "Arroxy biedt nu geen installatie van {tool} aan"
+    },
+    "explore": {
+      "saveImage": "Afbeelding opslaan als…",
+      "copyImageAddress": "Afbeeldingsadres kopiëren",
+      "copyLink": "Link kopiëren",
+      "cannotDownload": "Arroxy kan via deze link niets downloaden"
+    },
+    "quit": {
+      "shutdownReason": "Arroxy pauzeert de downloads, zodat ze de volgende keer verdergaan.",
+      "mayStop": "Downloads kunnen stoppen en bij de volgende start verdergaan"
+    },
+    "command": {
+      "gone": "Arroxy staat niet meer op {runtime}. Open Arroxy één keer om de opdracht arroxy er weer naar te laten verwijzen, of verwijder {file} om de opdracht te verwijderen.",
+      "goneFolder": "Arroxy staat niet meer op {runtime}. Open Arroxy één keer om de opdracht arroxy er weer naar te laten verwijzen, of verwijder de map {folder} om de opdracht te verwijderen."
+    }
+  },
+  "notice": {
+    "browser_unreadable": "Arroxy kan de cookies van {browser} niet lezen",
+    "browser_locked": "Arroxy kan de aanmeldingen van {browser} niet lezen op Windows",
+    "browser_not_shared": "De Flatpak van Arroxy kan de aanmeldingen van {browser} niet lezen. Voeg in Flatseal {files} toe aan Other files van Arroxy en start Arroxy opnieuw, of voer dit uit en start Arroxy opnieuw: {command}",
+    "browser_keyring_not_shared": "De Flatpak van Arroxy kan de aanmeldingen van {browser} niet lezen. Als je de sleutelbos deelt, kan Arroxy bij elk geheim dat erin is opgeslagen, niet alleen bij de geheimen van {browser}. Voeg in Flatseal {files} toe aan Other files van Arroxy en org.freedesktop.secrets aan Talks onder de sessiebus, en start Arroxy opnieuw, of voer dit uit en start Arroxy daarna opnieuw: {command}",
+    "duplicate": "Al aanwezig: geëindigd als duplicaat",
+    "paste_downloading": "{known, select, true {Bezig met downloaden: {count, number}} other {Bezig met downloaden}}{leftOut, plural, =0 {} one { · # link weggelaten} other { · # links weggelaten}}",
+    "kept_first": "{count, plural, one {De eerste {entryWord, select, videos {video} tracks {nummer} posts {post} items {item} other {item}} behouden} other {De eerste # {entryWord, select, videos {video's} tracks {nummers} posts {posts} items {items} other {items}} behouden}}",
+    "list_not_walked": "Een lijst hierin is niet doorlopen",
+    "sites_refused": "{count, plural, one {# {entryWord, select, videos {video} tracks {nummer} posts {post} items {item} other {item}} staat op een site waar Arroxy niets vandaan downloadt} other {# {entryWord, select, videos {video's} tracks {nummers} posts {posts} items {items} other {items}} staan op sites waar Arroxy niets vandaan downloadt}}",
+    "entries_unrecognized": "{count, plural, one {# {entryWord, select, videos {video} tracks {nummer} posts {post} items {item} other {item}} leidt naar een pagina die Arroxy niet downloadt} other {# {entryWord, select, videos {video's} tracks {nummers} posts {posts} items {items} other {items}} leiden naar pagina's die Arroxy niet downloadt}}",
+    "nothing_kept": "{count, plural, one {Niets over om te downloaden: # {entryWord, select, videos {video} tracks {nummer} posts {post} items {item} other {item}} afgewezen door {filters}} other {Niets over om te downloaden: # {entryWord, select, videos {video's} tracks {nummers} posts {posts} items {items} other {items}} afgewezen door {filters}}}",
+    "entries_wrong_kind": "{count, plural, one {# {entryWord, select, videos {video} tracks {nummer} posts {post} items {item} other {item}} heeft geen onderdeel met {kind, select, as_served {media} video {video} audio {audio} picture {beeld} images {afbeelding} documents {document} subtitles {ondertiteling} transcript {audio} other {{kind}}} en is daarom niet gedownload} other {# {entryWord, select, videos {video's} tracks {nummers} posts {posts} items {items} other {items}} hebben geen onderdeel met {kind, select, as_served {media} video {video} audio {audio} picture {beeld} images {afbeelding} documents {document} subtitles {ondertiteling} transcript {audio} other {{kind}}} en zijn daarom niet gedownload}}",
+    "better_signed_in": "{what, select, quality {Wie bij {site} is aangemeld, krijgt hiervan een hogere kwaliteit} original {Wie bij {site} is aangemeld, krijgt hiervan het originele bestand} files {Wie bij {site} is aangemeld, krijgt meer bestanden van deze post} formats {Wie bij {site} is aangemeld, krijgt hiervan meer formaten} other {Wie bij {site} is aangemeld, krijgt hiervan meer}}",
+    "site_proof_missing": "Doorgegaan zonder het sitebewijs van {site}; sommige formaten of ondertiteling ontbreken mogelijk",
+    "formats_streamed_only": "{site} heeft sommige formaten aangeleverd in een vorm die de downloader nog niet kan lezen, dus ze kunnen ontbreken. Probeer het later opnieuw",
+    "files_skipped": "{count, plural, one {# bestand van deze post is weggelaten, omdat Arroxy het niet kan downloaden: {names}} other {# bestanden van deze post zijn weggelaten, omdat Arroxy ze niet kan downloaden, zoals {names}}}",
+    "took_item": "De link wijst ook naar een lijst; alleen het item is gedownload",
+    "not_honored": "Geen downloader past “{choice}” toe voor dit item",
+    "container_forced": "Gemaakt in het formaat {container} om {kind, select, text {tekstondertiteling} styled {opgemaakte ondertiteling} bitmap {op beeld gebaseerde ondertiteling} other {{kind}-ondertiteling}} in te sluiten",
+    "taken_as_served": "Het item heeft geen onderdeel met {kind, select, as_served {media} video {video} audio {audio} picture {beeld} images {afbeeldingen} documents {documenten} subtitles {ondertiteling} transcript {audio} other {{kind}}}, dus Arroxy heeft genomen wat er is",
+    "wrong_kind": "Het eigen item van de lijst heeft geen onderdeel met {kind, select, as_served {media} video {video} audio {audio} picture {beeld} images {afbeeldingen} documents {documenten} subtitles {ondertiteling} transcript {audio} other {{kind}}}",
+    "extra_not_made": "{output, select, media {De download kon niet worden aangemaakt} subtitles {De ondertiteling kon niet worden aangemaakt} thumbnail {De miniatuur kon niet worden aangemaakt} description {De beschrijving kon niet worden aangemaakt} metadata {Het infobestand kon niet worden aangemaakt} transcript {Het transcript kon niet worden aangemaakt} list_files {De eigen bestanden van de lijst konden niet worden aangemaakt} playlist {Het afspeellijstbestand kon niet worden aangemaakt} other {{output}}}",
+    "name_taken": "Opgeslagen als {name}: de naam was al in gebruik",
+    "output_missing": "{output, select, media {De download werd niet gevonden en is opnieuw aangemaakt} subtitles {De ondertiteling werd niet gevonden en is opnieuw aangemaakt} thumbnail {De miniatuur werd niet gevonden en is opnieuw aangemaakt} description {De beschrijving werd niet gevonden en is opnieuw aangemaakt} metadata {Het infobestand werd niet gevonden en is opnieuw aangemaakt} transcript {Het transcript werd niet gevonden en is opnieuw aangemaakt} list_files {De eigen bestanden van de lijst werden niet gevonden en zijn opnieuw aangemaakt} playlist {Het afspeellijstbestand werd niet gevonden en is opnieuw aangemaakt} other {{output}}}",
+    "rework_not_made": "{output, select, media {De download kon niet opnieuw worden aangemaakt} subtitles {De ondertiteling kon niet opnieuw worden aangemaakt} thumbnail {De miniatuur kon niet opnieuw worden aangemaakt} description {De beschrijving kon niet opnieuw worden aangemaakt} metadata {Het infobestand kon niet opnieuw worden aangemaakt} transcript {Het transcript kon niet opnieuw worden aangemaakt} list_files {De eigen bestanden van de lijst konden niet opnieuw worden aangemaakt} playlist {Het afspeellijstbestand kon niet opnieuw worden aangemaakt} other {{output}}}",
+    "old_file_kept": "Het oude bestand blijft op {path} staan: het kon niet naar de prullenbak worden verplaatst",
+    "result_not_found": "De bestanden van het eerdere resultaat zijn niet gevonden; Arroxy downloadt opnieuw",
+    "older_versions": "Een oudere versie van een profiel of de standaardinstellingen gelezen",
+    "path_too_long": "{count, plural, one {# taak heeft de oude naam behouden, want die past} other {# taken hebben hun oude namen behouden, want die passen}}",
+    "name_shortened": "De naam is ingekort zodat hij past: {name}",
+    "segments_missing": "Ongeknipt geleverd: geen SponsorBlock-segmenten",
+    "subtitles_missing": "Geen ondertiteling in {languages}",
+    "subtitles_not_embedded": "De ondertiteling is niet ingesloten",
+    "track_dropped": "Een {kind, select, text {tekstondertitelspoor} styled {opgemaakt ondertitelspoor} bitmap {op beeld gebaseerd ondertitelspoor} other {{kind}-ondertitelspoor}} is weggelaten: {container} kan het niet bevatten",
+    "styles_dropped": "De ondertiteling in het {language} is in {container} de opmaak kwijtgeraakt",
+    "rename_suggested": "De naam zegt niet meer wat {profile} instelt",
+    "live_gap": "De opname mist het stuk van {from} tot {to}",
+    "live_gap_ahead": "{count, plural, one {Pauzeren laat een gat achter in # live-opname} other {Pauzeren laat een gat achter in # live-opnames}}",
+    "part_gone": "Eén onderdeel is op de site verwijderd",
+    "quality_below": "Binnengekomen in {arrived}, lager dan de gekozen {picked}",
+    "picture_converted": "Het beeld is geconverteerd naar {to, select, h264 {H.264, zodat het overal kan worden afgespeeld} hevc {H.265} av1 {AV1} other {{to}}}: de site biedt deze video alleen aan als {from}",
+    "encoder_fallback": "De videokaart kon deze video niet converteren, dus de processor deed het; dat duurde langer",
+    "picture_made_playable": "Het beeld is geconverteerd naar een constante framerate en 8-bits kleur, zodat elke app het afspeelt",
+    "made_sdr": "HDR geconverteerd naar SDR: H.264-spelers tonen geen HDR. De kleuren lijken sterk op het origineel, maar zijn niet gelijk",
+    "picture_made_8bit": "Beeld omgezet naar 8-bit: de encoder van deze FFmpeg kan geen 10 bits behouden",
+    "picture_made_8bit_sdr": "HDR omgezet naar 8-bit SDR: de encoder van deze FFmpeg kan geen 10 bits behouden. De kleuren lijken op het origineel, maar zijn niet hetzelfde",
+    "picture_made_8bit_retagged": "HDR omgezet naar 8-bit SDR zonder de kleuren te converteren: deze FFmpeg kan geen 10 bits behouden en geen kleuren converteren, dus ze zien er flets uit",
+    "converted_larger": "Het beeld is geconverteerd naar {to, select, h264 {H.264} hevc {H.265} av1 {AV1} other {{to}}}: {after}, groter dan de download van {before}, die de site al goed had gecomprimeerd",
+    "converted_smaller": "Het beeld is geconverteerd naar {to, select, h264 {H.264} hevc {H.265} av1 {AV1} other {{to}}}: {after} in plaats van {before}",
+    "no_h264": "De site biedt voor deze video geen H.264-beeld, dus de video wordt mogelijk niet afgespeeld op sommige tv's",
+    "container_may_not_play": "Opgeslagen als {container}, dat niet elke app kan afspelen; MP4 werkt overal",
+    "loudness_not_tagged": "Kon de luidheidstags niet aan dit {container}-bestand toevoegen; het wordt afgespeeld op het oorspronkelijke volume",
+    "not_split": "Niet in hoofdstukken gesplitst: het bewaarde onderdeel bevat er minder dan twee",
+    "container_replaced": "Opgeslagen als {used}: het beeld past niet in {asked} zonder het opnieuw te coderen",
+    "manifest_stale": "Arroxy kon niet controleren op nieuwere hulpprogramma's",
+    "database_held": "Een ander programma heeft de database van Arroxy vergrendeld; downloads gaan verder zodra het die vrijgeeft",
+    "tool_blocked": "Iets op deze computer verwijdert {tool} uit {path}",
+    "tool_changed": "Iets op deze computer wijzigt steeds {tool} in {path}",
+    "tool_check_failed": "{tool} komt steeds beschadigd binnen",
+    "no_tool_for_platform": "{tool} heeft geen versie voor deze computer",
+    "manifest_rejected": "Arroxy heeft een update van de hulpprogramma's geweigerd: {why, select, signature {de handtekening klopt niet} older {die is ouder dan de huidige} expired {die is verlopen} other {{why}}}",
+    "seeding": "Seeden: {problem, select, port_closed {mensen die het downloaden, kunnen deze computer niet bereiken} tracker_error {de tracker gaf een foutmelding} no_peers {nog niemand heeft er gegevens van opgevraagd} disk_error {de bestanden kunnen niet worden gelezen} other {{problem}}}",
+    "seeding_stopped": "Het verwijderen van het resultaat heeft het seeden gestopt",
+    "change_not_made": "“{choice}” is niet gewijzigd voor {output, select, media {de download} subtitles {de ondertiteling} thumbnail {de miniatuur} description {de beschrijving} metadata {het infobestand} transcript {het transcript} list_files {de eigen bestanden van de lijst} playlist {het afspeellijstbestand} other {{output}}}, want die uitvoer is al geleverd",
+    "unmanaged": "Hoort bij {owner}, maar zit niet meer in de batch",
+    "subscription_exists": "Je hebt al een abonnement op deze lijst voor dit soort inhoud",
+    "start_at_login_on": "Arroxy start nu bij het inloggen, zodat Arroxy de controles kan uitvoeren",
+    "start_at_login_left_on": "Er is geen abonnement meer; Arroxy start nog steeds bij het inloggen",
+    "usage_reports_unanswered": "Anonieme gebruiksrapporten toestaan? Eén keer per dag stuurt Arroxy zijn versie, je systeem en taal, hoe het instellen van de hulpprogramma's ging en, per site, of elke downloader werkte, nooit je links, bestanden of aanmeldingen. Er wordt niets verstuurd totdat je antwoordt",
+    "feedback_ask": "Bevalt Arroxy je? Je hebt {milestone} downloads voltooid. Laat ons weten wat werkt en wat niet.",
+    "star_ask": "Bevalt Arroxy je? Een ster op GitHub helpt anderen het te vinden.",
+    "usage_reports_on": "Arroxy stuurt anonieme gebruiksrapporten: één keer per dag zijn versie, je systeem en taal, hoe het instellen van de hulpprogramma's ging en, per site, of elke downloader werkte, nooit je links, bestanden of aanmeldingen",
+    "profile_removed_active": "{count, plural, one {# apparaat gebruikte dit profiel en gebruikt nu {profile}} other {# apparaten gebruikten dit profiel en gebruiken nu {profile}}}",
+    "profile_removed_sites": "{count, plural, one {# site onthield dit profiel en is het vergeten} other {# sites onthielden dit profiel en zijn het vergeten}}",
+    "device_profile_removed": "Het profiel {profile} is verwijderd, dus het apparaat gebruikt nu {now}",
+    "earlier_entries": "De wijziging geldt vanaf vandaag; eerdere items kunnen eenmalig worden toegevoegd",
+    "filter_edited": "Items die al zijn geaccepteerd of geweigerd, blijven dat; de lijst kan opnieuw worden toegevoegd",
+    "choice_retired": "“{choice}” wordt niet meer toegepast",
+    "entry_removed": "De taak is verwijderd zonder resultaat",
+    "left_out_of_export": "Weggelaten uit een export voor een andere computer: het profiel heeft {path} nodig",
+    "updated": "Arroxy {version} is geïnstalleerd",
+    "welcome": "Dit apparaat heeft de eerste start nog niet afgerond",
+    "updated_asks": "Arroxy {version} is geïnstalleerd. Je instellingen en profielen uit je eerdere versie van Arroxy zijn nog niet overgezet: kies wat je wilt overzetten of begin met een schone lei",
+    "feedback_sent": "Bedankt. Je rapportnummer is {report}",
+    "feedback_sent_without_images": "Rapport verzonden zonder {count} van de schermafbeeldingen: de feedbackservice heeft ze niet opgeslagen",
+    "update_available": "Arroxy {version} is beschikbaar; je hebt {current}",
+    "update_not_downloaded": "Arroxy {version} is niet gedownload: {why, select, fetch_failed {het kon niet worden opgehaald} corrupt {het bestand kwam niet overeen met de release} not_saved {het kon niet op deze computer worden opgeslagen} other {{why}}}",
+    "own_tool": "Arroxy gebruikt je eigen {tool}. Arroxy heeft je versie niet getest en werkt die niet bij: door een wijziging op een site kunnen downloads mislukken totdat je {tool} bijwerkt",
+    "own_tool_missing": "Je eigen {tool} staat niet op {path}",
+    "tool_unreachable": "{tool} kan niet worden geïnstalleerd: Arroxy kan het niet downloaden en blijft het proberen. Als je online bent, is misschien een VPN of proxy nodig: zet de systeemproxy of TUN-modus van de VPN aan, of stel een proxy in via Instellingen in Arroxy.",
+    "subtitle_tracks_gone": "Sommige ondertitelsporen die je hebt gekozen, bestaan niet meer op de site: {tracks}",
+    "only_dubbed_sound": "Elk audiospoor is door AI nagesynchroniseerd of beschrijft het beeld, dus Arroxy heeft het eerste genomen"
+  },
+  "hold": {
+    "slot": "Wachten op een vrije plek ({resource, select, network {download} probe {opzoeken} cpu {CPU} gpu {GPU} upload {upload} other {{resource}}})",
+    "tool_setup": "Voorbereiden",
+    "tool_retry": "Voorbereiding mislukt; wordt zo opnieuw geprobeerd",
+    "no_connection": "Wachten op een internetverbinding",
+    "folder_offline": "De map is offline",
+    "folder_full": "Geen ruimte in {path}",
+    "same_parts": "Een andere taak werkt al aan hetzelfde resultaat",
+    "earlier_delivery": "Wachten tot de eerdere bestanden zijn verplaatst",
+    "replace_unfinished": "Wachten tot een eerdere kopie van dit bestand is opgeruimd",
+    "day_open": "Wachten tot alle items van {day} bekend zijn",
+    "route_down": "De route werkt niet",
+    "system_proxy_down": "De proxy van deze computer reageert niet",
+    "sign_in": "{why, select, sign_in {Wachten op aanmelding bij {site}} age {Wachten op aanmelding bij {site}} members {Wachten op aanmelding bij {site}} private {Wachten op aanmelding bij {site}} unknown {Wachten op aanmelding bij {site}} connection {Wachten op aanmelding bij {site}} expired {Wachten op nieuwe aanmelding bij {site}} chosen {Wachten op aanmelding bij {site}} own_list {Wachten op aanmelding bij {site}} refused {Wachten op een andere aanmelding bij {site}} no_access {Wachten op een ander account bij {site}} account_age {Wachten op een ander account bij {site}} account_members {Wachten op een ander account bij {site}} user_agent {Wachten op aanmelding bij {site} via een herkende browser} other {Wachten op aanmelding bij {site}}}",
+    "account_check": "{site} wil dat je bevestigt dat jij het bent",
+    "not_yet": "Niet beschikbaar tot {at}",
+    "not_yet_untimed": "Nog niet uitgebracht; {site} heeft niet gezegd wanneer",
+    "cooldown": "{site} heeft Arroxy gevraagd minder verzoeken te sturen",
+    "quota": "Het quotum van {site} hiervoor is op tot {at}",
+    "pacing": "Verzoeken aan {site} worden gespreid",
+    "after_trial": "Wachten terwijl één download {site} probeert; deze volgt als die erdoor komt",
+    "looking_up": "Wachten tot een andere taak hetzelfde item op {site} heeft opgezocht",
+    "backoff": "Zo opnieuw proberen bij {site}",
+    "no_answer": "Geen antwoord van {site}",
+    "processor_backoff": "Zo opnieuw proberen met {tool}",
+    "allowance": "{own, select, true {Het quotum van je {site}-sleutel is op tot {at}} other {Het quotum van {engine} bij {site} is op tot {at}}}"
+  },
+  "trouble": {
+    "after_trial": "{count, plural, one {Eén download probeert {site}; de andere volgt als die erdoor komt} other {Eén download probeert {site}; de andere # volgen als die erdoor komt}}"
+  },
+  "failure": {
+    "wrong_kind": "Het item heeft geen onderdeel met {kind, select, as_served {media} video {video} audio {audio} picture {beeld} images {afbeeldingen} documents {documenten} subtitles {ondertiteling} transcript {audio} other {{kind}}}",
+    "filtered_out": "De filters lieten geen van de onderdelen over",
+    "gone": "Verwijderd op {site}",
+    "unsupported_link": "Geen enkele downloader heeft iets gevonden via deze link",
+    "not_read": "Geen enkele downloader kon deze pagina op {site} lezen",
+    "already_subscribed": "Een ander abonnement dekt deze lijst en dit soort inhoud al",
+    "pick_folder": "Deze computer kan de map niet gebruiken",
+    "no_downloader_on_route": "Geen enkele downloader kan via {route} het internet op",
+    "no_access": "Het aangemelde account kan dit niet zien",
+    "sign_in_failed": "{site} heeft de aanmelding geweigerd",
+    "needs_user_agent": "{site} wil een aanmelding uit een bron die weet met welke browser de aanmelding is gemaakt",
+    "sign_in_off": "{site} vereist een aanmelding, maar je hebt aanmelden voor deze site uitgeschakeld",
+    "age_restricted": "{site} toont dit alleen aan accounts die oud genoeg zijn",
+    "members_only": "{site} toont dit alleen aan leden van het kanaal",
+    "tool_blocked": "Iets op deze computer verwijdert {tool} uit {path}",
+    "tool_changed": "Iets op deze computer wijzigt steeds {tool} in {path}",
+    "tool_check_failed": "{tool} komt steeds beschadigd aan",
+    "no_tool_for_platform": "{tool} heeft geen versie voor deze computer",
+    "live_not_supported_yet": "Dit is een livestream, en die kan Arroxy nog niet opnemen",
+    "geo_restricted": "{site} toont dit niet in het land van waaruit deze computer verbinding maakt",
+    "blocked_in_country": "Een rechthebbende heeft dit op {site} geblokkeerd in het land van waaruit deze computer verbinding maakt",
+    "drm": "{site} biedt dit alleen met kopieerbeveiliging aan, dus Arroxy kan het niet downloaden",
+    "streamed_only": "{site} heeft dit item alleen in een vorm aangeleverd die de downloader nog niet kan lezen. Probeer het later opnieuw",
+    "token_sign_in_not_supported_yet": "Aanmelden bij {site} wordt in deze versie niet ondersteund: de site accepteert de cookies niet waarmee Arroxy zich aanmeldt",
+    "reddit_list_refused": "Reddit toont deze lijst niet, ook niet als je bent aangemeld. De lijsten Top en Best werken wel",
+    "share_not_followed": "Deze deellink leidt niet naar een post of profiel",
+    "no_files": "Via deze link valt niets te downloaden",
+    "files_unsupported": "{count, plural, one {Arroxy kan het bestand van deze post niet downloaden: {names}} other {Arroxy kan de bestanden van deze post niet downloaden, zoals {names}}}",
+    "site_refused": "Arroxy downloadt niet van {site}",
+    "pass_failed": "{tool} kon het bestand niet maken",
+    "conversion_failed": "Kan het beeld niet converteren: {tool} is gestopt. Het gedownloade bestand blijft bewaard",
+    "path_too_long": "De bestandsnamen passen niet in {path}",
+    "subtitles_missing": "Geen ondertiteling in de gevraagde talen",
+    "section_past_end": "Het gedeelte begint na het einde van het item",
+    "engine_error": "Fout in {engine}",
+    "own_tool_missing": "Je eigen {tool} staat niet op {path}",
+    "subtitle_tracks_gone": "De ondertitelsporen die je hebt gekozen, bestaan niet meer op de site: {tracks}"
+  },
+  "extra_end": {
+    "dropped": "Je hebt het uitgezet voordat het klaar was",
+    "had": "Het hoofdbestand was al gedownload",
+    "deleted": "Het hoofdbestand is verwijderd"
+  },
+  "turned_away": {
+    "filter": "Weggefilterd door “{filter}”",
+    "before_start": "Gedateerd vóór de start van het abonnement",
+    "wrong_kind": "Heeft geen onderdeel met {kind, select, as_served {media} video {video} audio {audio} picture {beeld} images {afbeeldingen} documents {documenten} subtitles {ondertiteling} transcript {audio} other {{kind}}}",
+    "not_picked": "Niet gekozen",
+    "pasted_as": "Wordt al gedownload via een andere link in de geplakte tekst"
+  },
+  "draft_turned_away": {
+    "filter": "Weggefilterd door “{filter}”",
+    "before_start": "Gedateerd vóór de start van het abonnement",
+    "wrong_kind": "Heeft geen onderdeel met {kind, select, as_served {media} video {video} audio {audio} picture {beeld} images {afbeeldingen} documents {documenten} subtitles {ondertiteling} transcript {audio} other {{kind}}}",
+    "not_picked": "Niet gekozen",
+    "pasted_as": "Een andere link in de geplakte tekst downloadt dit item",
+    "not_shown": "Hoort niet bij de items die de vraag toont"
+  },
+  "wait": {
+    "question": "Wacht op een antwoord",
+    "looked_up": "Opgezocht, niet gestart",
+    "paused": "{by, select, task {Gepauzeerd} add {Gepauzeerd met de tegelijk toegevoegde links} queue {Gepauzeerd met alle downloads} other {{by}}}",
+    "held": "In de wacht",
+    "turn": "Wacht op zijn beurt"
+  },
+  "action": {
+    "pause": "Pauzeren",
+    "resume": "Hervatten",
+    "resume_add": "Samen toegevoegde links hervatten",
+    "start_now": "Nu starten",
+    "back_in_line": "Terug in de rij zetten",
+    "try_now": "Nu proberen",
+    "cancel": "Annuleren",
+    "retry": "Opnieuw proberen",
+    "check_again": "Opnieuw controleren",
+    "pause_downloads": "Downloads pauzeren",
+    "resume_downloads": "Downloads hervatten",
+    "resume_all": "Alles hervatten",
+    "check_now": "Nu controleren",
+    "download_again": "Opnieuw downloaden",
+    "seed_again": "Opnieuw seeden",
+    "stop_seeding": "Stoppen met seeden",
+    "end_recording": "De opname nu beëindigen",
+    "drop_extra": "{output, select, media {Download} subtitles {Ondertiteling} thumbnail {Miniatuur} description {Beschrijving} metadata {Infobestand} transcript {Transcript} list_files {Eigen bestanden van de lijst} playlist {Afspeellijstbestand} other {{output}}} overslaan",
+    "discard": "Verwijderen",
+    "accept": "De voorgestelde keuze gebruiken",
+    "answer": "Kiezen",
+    "answer_paused": "Toevoegen zonder te starten",
+    "look_up": "Opzoeken",
+    "clear": "Wissen",
+    "restore_paste": "Ongedaan maken",
+    "save_answer": "Opslaan",
+    "tick": "Aanvinken",
+    "untick": "Uitvinken",
+    "list_more": "Meer ophalen",
+    "list_all": "Alles ophalen",
+    "stop_listing": "Stoppen met laden",
+    "list_again": "Opnieuw ophalen",
+    "get_it_signed_in": "Aangemeld downloaden",
+    "always_for_site": "Altijd voor {site}",
+    "take_list": "De lijst downloaden",
+    "take_rest": "De rest downloaden",
+    "walk_again": "Opnieuw doorlopen",
+    "take_kind": "{kind, select, as_served {Alles downloaden} video {De video downloaden} audio {Alleen de audio downloaden} picture {De video zonder audio downloaden} images {De afbeeldingen downloaden} documents {De documenten downloaden} subtitles {Alleen de ondertiteling downloaden} transcript {Een transcript maken} other {{kind}}}",
+    "unset_filters": "Zonder die filters downloaden",
+    "take_languages": "De ondertiteling in {languages} downloaden",
+    "retry_tool": "{tool} opnieuw installeren",
+    "show_folder": "{path} weergeven",
+    "open_file": "Openen",
+    "convert_it": "Converteren",
+    "show_setting": "Instellingen",
+    "set_up_again": "{tool} opnieuw klaarzetten en opnieuw proberen",
+    "use_container": "Opslaan als {container}",
+    "make_extra": "{output, select, media {De download maken} subtitles {De ondertiteling maken} thumbnail {De miniatuur maken} description {De beschrijving maken} metadata {Het infobestand maken} transcript {Het transcript maken} list_files {De eigen bestanden van de lijst maken} playlist {Het afspeellijstbestand maken} other {{output} maken}}",
+    "current_versions": "Huidige versies gebruiken",
+    "inherit_profile": "Profiel van de lijst, de site of de samen toegevoegde links volgen",
+    "follow_profile": "{profile} volgen",
+    "start_over": "Opnieuw beginnen",
+    "rework": "{output, select, media {De download opnieuw maken} subtitles {De ondertiteling opnieuw maken} thumbnail {De miniatuur opnieuw maken} description {De beschrijving opnieuw maken} metadata {Het infobestand opnieuw maken} transcript {Het transcript opnieuw maken} list_files {De eigen bestanden van de lijst opnieuw maken} playlist {Het afspeellijstbestand opnieuw maken} other {{output} opnieuw maken}}",
+    "undo": "Ongedaan maken",
+    "apply_choices": "De nieuwe keuzes toepassen",
+    "save_as_profile": "Opslaan als nieuw profiel",
+    "update_profile": "{profile} bijwerken",
+    "make_default": "Dit je standaard maken",
+    "back_to_profile": "Terug naar {profile}",
+    "duplicate_profile": "Dupliceren",
+    "use_for_new_downloads": "Gebruiken voor nieuwe downloads",
+    "place_profile": "Verplaatsen in de profiellijst",
+    "restore_profile": "Het verwijderde profiel herstellen",
+    "reset_profile": "Terugzetten naar de eigen waarden van Arroxy",
+    "move_up": "Omhoog verplaatsen",
+    "move_down": "Omlaag verplaatsen",
+    "remove": "Verwijderen",
+    "unset": "Wissen: terug naar de standaard van Arroxy",
+    "add_item_again": "Opnieuw toevoegen",
+    "add_list_again": "De lijst opnieuw toevoegen met het nieuwe filter",
+    "add_channel_videos": "De video's van het kanaal toevoegen",
+    "add_earlier_entries": "De eerdere items toevoegen",
+    "turn_off_start_at_login": "Niet starten bij het inloggen",
+    "allow_usage_reports": "Gebruiksrapporten toestaan",
+    "keep_usage_reports": "Aan laten",
+    "decline_usage_reports": "Niet toestaan",
+    "turn_off_usage_reports": "Gebruiksrapporten uitzetten",
+    "dismiss": "Sluiten",
+    "send_feedback": "Feedback sturen",
+    "not_now": "Niet nu",
+    "star_on_github": "Ster geven op GitHub",
+    "pick_folder": "Map kiezen",
+    "sign_in": "Aanmelden",
+    "sign_in_other_account": "Aanmelden met een ander account",
+    "get_access": "Toegang krijgen voor het aangemelde account",
+    "confirm_at_site": "Bevestigen dat jij het bent",
+    "turn_on_sign_in": "Aanmelding bij {site} inschakelen en opnieuw proberen",
+    "keep_unconverted": "Origineel formaat behouden",
+    "test_encoder": "Opnieuw testen",
+    "restore_encoder": "De waarden van Arroxy herstellen",
+    "update": "De update downloaden",
+    "cancel_update": "Downloaden van de update stoppen",
+    "restart_to_update": "Herstarten om bij te werken",
+    "download": "Downloaden",
+    "download_item": "Dit item downloaden",
+    "download_item_paused": "Dit item toevoegen zonder te starten",
+    "choose_item": "Eerst opties kiezen…",
+    "keep_list": "De lijst behouden",
+    "download_list": "{kind, select, playlist {De afspeellijst} album {Het album} mix {De mix} uploads {Het kanaal} liked {De gelikete video's} watch_later {De lijst met video's om later te bekijken} channel {Het kanaal} tab {Het kanaal} search {De zoekresultaten} show {De show} feed {De feed} gallery {De galerij} post {De post} other {{kind}}} downloaden",
+    "download_list_paused": "{kind, select, playlist {De afspeellijst} album {Het album} mix {De mix} uploads {Het kanaal} liked {De gelikete video's} watch_later {De lijst met video's om later te bekijken} channel {Het kanaal} tab {Het kanaal} search {De zoekresultaten} show {De show} feed {De feed} gallery {De galerij} post {De post} other {{kind}}} toevoegen zonder te starten",
+    "choose_list": "{kind, select, playlist {De afspeellijst} album {Het album} mix {De mix} uploads {Het kanaal} liked {De gelikete video's} watch_later {De lijst met video's om later te bekijken} channel {Het kanaal} tab {Het kanaal} search {De zoekresultaten} show {De show} feed {De feed} gallery {De galerij} post {De post} other {{kind}}} openen",
+    "download_ask": "Kiezen, dan downloaden",
+    "download_paused": "Gepauzeerd toevoegen",
+    "release_notes": "Bekijken wat er nieuw is",
+    "preview_import": "Kiezen wat er meekomt…",
+    "start_fresh": "Met een schone lei beginnen",
+    "choose_sites": "Sites kiezen die de aanmeldingen van {browser} lezen",
+    "use_browser": "Aanmeldingen van {browser} gebruiken",
+    "use_browser_profile": "Aanmeldingen van {browser} uit {label} gebruiken",
+    "pick_cookies_file": "Een cookies.txt-bestand gebruiken",
+    "use_cookies_file": "Jouw cookies.txt-bestand gebruiken",
+    "reset_tool": "De eigen {tool} van Arroxy gebruiken",
+    "use_found_tool": "Je eigen {tool} gebruiken ({path})",
+    "install_tool": "{tool} installeren met {manager, select, homebrew {Homebrew} winget {WinGet} pipx {pipx} apt {APT} dnf {DNF} pacman {pacman} other {{manager}}}",
+    "reset_tool_and_retry": "De eigen {tool} van Arroxy gebruiken en opnieuw proberen",
+    "use_found_tool_and_retry": "Je eigen {tool} gebruiken ({path}) en opnieuw proberen",
+    "pick_tracks_again": "Ondertiteling opnieuw kiezen",
+    "use_track_languages": "In plaats daarvan de ondertiteling in {languages} gebruiken",
+    "use_own_key": "Je eigen sleutel voor {site} gebruiken"
+  },
+  "action_on": {
+    "task": {
+      "remove": "Uit lijst verwijderen"
+    },
+    "profile": {
+      "remove": "Verbergen",
+      "restore_profile": "Weer tonen"
+    },
+    "own_profile": {
+      "remove": "Verwijderen",
+      "restore_profile": "Herstellen"
+    },
+    "profile_group": {
+      "remove": "Groep opheffen"
+    },
+    "result": {
+      "remove": "Naar prullenbak verplaatsen"
+    },
+    "signin": {
+      "remove": "Afmelden"
+    }
+  },
+  "skip": {
+    "not_found": "Dit record bestaat niet",
+    "owned": "Eigendom van {owner}",
+    "user_made": "Door de gebruiker gemaakt",
+    "generated_key": "Een managedBy-batch maakt alleen iets aan onder een sleutel die deze zelf noemt",
+    "key_taken": "De sleutel {key} is al in gebruik",
+    "exists": "Er bestaat al een record met deze sleutel",
+    "profile_removed": "Het profiel {key} is verwijderd",
+    "last_profile": "Het is het enige profiel dat nog wordt getoond, en een apparaat heeft er altijd één",
+    "group_name_taken": "Een andere groep heet al {name}",
+    "starting_group_kept": "De eigen groepen van Arroxy blijven; alleen groepen die je zelf hebt gemaakt kunnen worden verwijderd",
+    "path_too_long": "De namen passen niet in de map",
+    "not_built": "Nog niet ingebouwd in deze kern",
+    "already_subscribed": "Er bestaat al een abonnement: {key}",
+    "one_input": "Een herhalend schema heeft precies één invoer",
+    "not_a_list": "De invoer van een abonnement moet naar een lijst verwijzen",
+    "ignored_input": "Geen link die Arroxy downloadt",
+    "repeat": "Dezelfde download als een eerdere link",
+    "start_fixed": "Het beginpunt van een abonnement verandert nooit",
+    "inputs_fixed": "De invoer van een toevoeging verandert nooit",
+    "ended": "Al afgelopen",
+    "not_ended": "Nog niet afgelopen",
+    "question_pending": "De gegevens voor de vraag worden nog opgezocht",
+    "no_question": "Er staat geen vraag open",
+    "undo_expired": "Te laat om ongedaan te maken: de geplakte links die apart waren gezet, zijn weg",
+    "changed_since": "Gewijzigd sinds het werd gelezen",
+    "import_answered": "De vraag wat je uit je vorige versie van Arroxy wilt overzetten, is al beantwoord",
+    "feedback_not_sent": "De feedback is niet verzonden en er is niets bewaard. {minutes, plural, =0 {Controleer de verbinding en probeer het opnieuw} one {Wacht ongeveer # minuut voordat je het opnieuw probeert} other {Wacht ongeveer # minuten voordat je het opnieuw probeert}}",
+    "not_trashed": "{path} kon niet naar de prullenbak: {why, select, offline {het staat op een schijf die niet is verbonden} refused {de prullenbak weigerde het} changed {het is gewijzigd sinds Arroxy het maakte en deze schijf heeft geen prullenbak} other {{why}}}",
+    "no_longer_applies": "Niet meer van toepassing",
+    "expired": "Laad opnieuw: Arroxy is intussen opnieuw gestart en heeft die set niet meer",
+    "started": "De stap waar het om gaat, is al begonnen",
+    "pick_refused": "Het antwoord kan die items niet aangeven: {why, select, past_listing {een bereik gaat verder dan wat er in de lijst staat, dus laat eerst meer zien} range_reversed {een bereik telt terug, zoals 3-1, dus schrijf het als 1-3} positions_change {de posities in deze lijst veranderen bij elke weergave, dus geef items aan met hun id} not_shown {het geeft een item aan dat de vraag niet toont} again_not_kept {\"Opnieuw downloaden\" geeft een item aan dat het antwoord niet behoudt} again_list {\"Opnieuw downloaden\" geeft een lijst aan, dus geef de items ervan aan} other {{why}}}",
+    "size_unconfirmed": "{known, select, true {Dit start {count, number} downloads} other {Dit start veel downloads, of een onbekend aantal}}: bevestig het eerst",
+    "rework_refused": "Kan het niet opnieuw maken uit het afgeleverde bestand: {why, select, not_found {het bestand staat niet waar Arroxy het heeft neergezet} deleted {het resultaat ervan is verwijderd} changed {het bestand is sindsdien gewijzigd} cut {het bestand is al ingekort} nothing {er is niets om opnieuw te maken} other_task {een andere download heeft dat bestand gemaakt} split {het is in hoofdstukken gesplitst} other {{why}}}",
+    "not_settable": "Hier niet in te stellen",
+    "want_in_batch": "Een managedBy-batch schrijft nooit wensen",
+    "with_add_only": "Alleen samen met de toevoeging te verwijderen",
+    "cleared_here": "Afgemeld bij {site} in Arroxy: Verkennen wist de cookies ervan",
+    "token_sign_in_not_supported_yet": "Aanmelding bij {site} wordt in deze versie niet ondersteund: de site accepteert de cookies niet waarmee Arroxy zich aanmeldt",
+    "not_opened": "Niet geopend: {why, select, not_here {alleen een client op de computer waarop Arroxy draait kan een bestand openen} not_done {de download is niet voltooid} no_file {het bestand is er niet} refused {deze computer opent dat pad niet} shown {in plaats daarvan is de map getoond} failed {het programma van de computer om bestanden te openen kon niet worden gestart} other {{why}}}",
+    "this_device_only": "Alleen in te stellen op de computer waarop Arroxy draait: voer daar {command} uit",
+    "not_a_tool_file": "{path} is geen bestand dat Arroxy kan uitvoeren: {why, select, missing {er staat niets} not_a_file {het is geen bestand} not_executable {het kan niet worden uitgevoerd} relative {het is geen volledig pad} no_ffprobe {er staat geen ffprobe naast} other {{why}}}",
+    "part_past_end": "Het onderdeel loopt door tot voorbij het einde van de video",
+    "no_part_format": "Van geen enkel formaat van deze video kan een deel worden opgehaald: {reason, select, no_index {het bestand heeft geen index om de plek van een tijdstip in het bestand te vinden} unsupported {het protocol of de downloader ervan kan geen deel ophalen} other {{reason}}}",
+    "no_sound_track": "Een download met audio heeft minstens één audiotaal nodig"
+  },
+  "problem": {
+    "unsupported": "Geen naam die deze kern kent",
+    "invalid": "Geen waarde die deze kern accepteert",
+    "missing": "Vereist",
+    "conflict": "Kunnen niet samen worden opgegeven",
+    "not_built": "Bekend bij deze kern, maar nog niet ingebouwd",
+    "file_not_built": "Arroxy kan nog geen bestand van schijf gebruiken; geef een link op",
+    "hotkey_os_keys": "Deze toetsen zijn niet beschikbaar voor de sneltoets van deze computer: {why, select, typing {typen gebruikt toetsen met Shift of zonder extra toets} primaryAlone {andere apps gebruiken Cmd of Ctrl met één toets voor hun eigen opdrachten} altAlone {Alt of Option zonder Cmd of Ctrl typt tekens of opent menu's} redo {andere apps gebruiken Cmd of Ctrl, Shift en Z om opnieuw uit te voeren} screenshot {macOS maakt schermafbeeldingen met Cmd, Shift en 3, 4 of 5} reopenTab {browsers openen een gesloten tabblad opnieuw met Cmd of Ctrl, Shift en T} plainPaste {andere apps plakken als tekst zonder opmaak met Cmd of Ctrl, Shift en V} altGr {Ctrl en Alt samen typen tekens op Windows, als AltGr} other {{why}}}",
+    "route_address": "Geen proxyadres dat Arroxy kan gebruiken ({why, select, socks4 {SOCKS4 wordt niet ondersteund} kind {geen soort proxy die Arroxy gebruikt} unreadable {geen adres} other {{why}}}); voer er een in zoals http://host:8080, socks5://host:1080 of host:8080",
+    "not_a_still_webp": "Geen stilstaande WebP zonder animatie of extra chunks, met maximaal {side} pixels aan de lange zijde",
+    "not_the_verb_counted": "Niet het werkwoord dat voor dit bereik is geteld",
+    "feedback_never_atomic": "Een feedbackverzending is nooit atomair",
+    "import_never_atomic": "Een antwoord op de importvraag is nooit atomisch",
+    "open_never_atomic": "Een openactie is nooit atomair",
+    "would_delete": "Verwijdert iets wat niet terug kan komen: gebruik het hulpprogramma delete",
+    "named_twice": "Twee keer genoemd",
+    "not_with_own_profile": "Een taak gaat terug naar het profiel van de toevoeging of krijgt een eigen profiel, niet beide",
+    "counts_take_no_sort_or_page": "Tellingen accepteren geen sortering of pagina",
+    "not_a_page_given": "Geen pagina die deze set heeft uitgegeven",
+    "built_in_group_key": "Sleutels die met {prefix} beginnen, zijn de startgroepen van Arroxy",
+    "built_in_profile_key": "Sleutels die met {prefix} beginnen, zijn de ingebouwde profielen van Arroxy",
+    "inherit_needs_built_in_value": "inherit wijkt alleen voor een waarde die het ingebouwde profiel instelt",
+    "template_unmatched_close": "Een '}' zonder tegenhanger",
+    "template_unmatched_open": "Een '{' zonder tegenhanger",
+    "template_illegal_character": "{character}, dat in geen enkele bestandsnaam kan staan",
+    "template_padding": "{part}: opvulling schrijf je als :02",
+    "template_no_field": "{part}: geen veld {field}",
+    "template_empty_folder": "Een lege map, of een die alleen uit punten bestaat",
+    "template_no_title_or_id": "De bestandsnaam bevat '{title}' noch '{id}'"
+  },
+  "ignored": {
+    "not_media": "Arroxy kan van deze pagina niets downloaden",
+    "unsupported_scheme": "Arroxy opent geen {scheme}-links",
+    "local_unreachable": "De kern kan dit bestand niet bereiken",
+    "site_refused": "Arroxy downloadt niet van {site}",
+    "not_taken": "Geen enkele downloader van Arroxy accepteert deze link"
+  },
+  "rollback": {
+    "kept": "De instellingen, profielen, wachtrij, geschiedenis en aanmeldingen van je eerdere versie van Arroxy in {folder} zijn nog zoals vóór de installatie van deze versie: die heeft ze alleen gelezen",
+    "kept_somewhere": "De instellingen, profielen, wachtrij, geschiedenis en aanmeldingen van je eerdere versie van Arroxy zijn nog zoals vóór de installatie van deze versie: die heeft ze alleen gelezen",
+    "own_data": "De eigen instellingen van deze versie van Arroxy blijven in {folder}; je vorige versie leest die map nooit",
+    "turn_off_start_at_login": "Zet hier eerst “Arroxy openen wanneer je inlogt” uit, zodat inloggen na het teruggaan deze versie van Arroxy niet start, en ook je eerdere versie niet in de plaats daarvan",
+    "remove_command": "Verwijder hier eerst de opdracht arroxy. Anders voert die na het teruggaan naar je vorige versie deze Arroxy of het programma van die versie uit",
+    "quit_this": "Sluit deze versie van Arroxy af via het pictogram in de menubalk of het systeemvak, zodat deze niet naast je eerdere versie blijft draaien",
+    "run_installer": "Download {file} en voer het uit: het installeert je eerdere Arroxy over deze heen en bewaart beide mappen met instellingen",
+    "winget_pin": "Voer daarna {command} uit, anders zet WinGet deze versie bij een upgrade terug",
+    "scoop_uninstall": "Voer {command} uit, zodat Scoop deze versie niet terugbrengt wanneer het Arroxy bijwerkt",
+    "download_portable": "Download {file} en voer het uit in plaats van deze",
+    "brew_uninstall": "Voer eerst {command} uit, anders brengt Homebrew deze versie terug wanneer het Arroxy bijwerkt",
+    "replace_app": "Download {file}, open het en sleep Arroxy naar Apps om deze te vervangen",
+    "replace_appimage": "Download {file} en gebruik het in plaats van het bestand van deze versie",
+    "unpack_tarball": "Download {file}, verwijder de map van deze Arroxy en pak het bestand uit waar die stond",
+    "flatpak_uninstall": "Voer {command} uit: dit verwijdert de Flatpak van deze Arroxy en bewaart alles wat hij heeft opgeslagen",
+    "flatpak_install": "Download {file} naar je map Downloads en voer daarna {command} uit",
+    "flatpak_mask": "Voer daarna {command} uit, anders brengt flatpak update deze terug",
+    "download": "Download je eerdere Arroxy voor deze computer via {link}",
+    "banner": "Je eerdere Arroxy biedt bij elke start de nieuwe versie aan: sluit de banner en druk niet op Installeren, want dan komt deze terug",
+    "remove_this": "Zodra je vorige versie van Arroxy werkt, kun je {folder} verwijderen, de map met de instellingen van deze versie. Je downloads blijven behouden"
+  },
+  "reason": {
+    "layer": "uit {layer}",
+    "library_type": "wat dit type bibliotheek standaard heeft",
+    "kind_missing": "Deze link bevat geen {kind, select, as_served {media} video {video} audio {audio} picture {beeld} images {afbeeldingen} documents {bestanden} subtitles {ondertiteling} transcript {audio} other {{kind}}}",
+    "planner_pick": "Arroxy's keuze voor dit item",
+    "built_in": "wat het ingebouwde profiel standaard heeft",
+    "offer_lacks": "het item biedt het niet aan",
+    "not_honored": "geen downloader kan dit voor dit item toepassen",
+    "not_built": "nog niet gebouwd"
+  },
+  "inactive": {
+    "not_for_kind": "Wordt niet gebruikt voor {kind, select, as_served {alles} video {video} audio {alleen audio} picture {alleen beeld} images {afbeeldingen} documents {documenten} subtitles {alleen ondertiteling} transcript {een transcript} other {{kind}}}",
+    "needs_choice": "Alleen gebruikt als “{choice}” is ingeschakeld",
+    "replaced": "Vervangen door “{choice}”",
+    "subtitles_off": "Alleen gebruikt als de ondertiteling in de video zit of als bestanden wordt opgeslagen",
+    "no_subtitles": "De video heeft geen ondertiteling",
+    "no_chapters": "De video heeft geen hoofdstukken",
+    "not_covered": "SponsorBlock heeft geen gegevens voor deze site",
+    "on_a_part": "Niet gebruikt als je maar een deel van de video downloadt",
+    "no_cut": "Alleen gebruikt om een deel of de SponsorBlock-segmenten uit de video te knippen",
+    "no_convert_codec": "Alleen gebruikt met AV1, H.264 of H.265 als videocodec"
+  },
+  "editable": {
+    "changes_now": "Geldt meteen",
+    "stops_step": "Geldt meteen en stopt de {step, select, probe {opzoekstap} entry_probe {opzoekstap voor het item} screen {screeningsstap} fetch {downloadstap} segments {opzoekstap voor sponsorsegmenten} pass {verwerkingsstap} deliver {afleverstap} seed {seedstap} other {stap {step}}}",
+    "at_retry": "Geldt bij Opnieuw proberen",
+    "at_retry_discarding": "Geldt bij Opnieuw proberen en verwijdert het gedownloade deel",
+    "rework": "Maakt het afgeleverde bestand opnieuw",
+    "fixed": "Niet meer te wijzigen: {why, select, started {de download is gestart} downloaded_part {een deel is al gedownload} delivered {de bestanden zijn al afgeleverd} other {{why}}}"
+  },
+  "kind": {
+    "as_served": {
+      "name": "Alles",
+      "makes": "Video, audio, afbeeldingen of een bestand, zoals de link ze aanbiedt"
+    },
+    "video": {
+      "name": "Video",
+      "makes": "Beeld en audio"
+    },
+    "audio": {
+      "name": "Alleen audio",
+      "makes": "De audio, als audiobestand"
+    },
+    "picture": {
+      "name": "Video zonder audio",
+      "makes": "Alleen het beeld"
+    },
+    "images": {
+      "name": "Afbeeldingen",
+      "makes": "De afbeeldingen van een post"
+    },
+    "documents": {
+      "name": "Documenten",
+      "makes": "De bestanden van een boek of een post"
+    },
+    "subtitles": {
+      "name": "Alleen ondertiteling",
+      "makes": "De ondertiteling, zonder video"
+    },
+    "transcript": {
+      "name": "Een transcript",
+      "makes": "Tekst op basis van de spraak in de audio"
+    }
+  },
+  "need": {
+    "probe": "Controle van wat de link bevat",
+    "answer": "Een antwoord op “{choice}”",
+    "sign_in": "Een aanmelding bij {site}",
+    "folder": "Een map die deze computer kan gebruiken",
+    "tool": "{tool}, dat Arroxy zelf installeert"
+  },
+  "folder_state": {
+    "ready": "Gereed",
+    "offline": "Offline",
+    "full": "Onvoldoende ruimte",
+    "never_seen": "Op een volume dat deze kern nooit gekoppeld heeft gezien",
+    "invalid": "Een pad dat op het besturingssysteem van deze computer niet geldig is"
+  },
+  "if_stopped": {
+    "checks_stop": "{count, plural, one {# abonnement wordt niet meer gecontroleerd tot Arroxy weer draait} other {# abonnementen worden niet meer gecontroleerd tot Arroxy weer draait}}",
+    "live_gap": "{count, plural, one {# live-opname mist een deel van de stream} other {# live-opnamen missen een deel van de stream}}",
+    "running": "{count, plural, one {# download stopt en wordt bij de volgende start hervat} other {# downloads stoppen en worden bij de volgende start hervat}}"
+  },
+  "update_how": {
+    "through_core": "Arroxy werkt zichzelf bij",
+    "from_app": "Bijwerken vanuit de app",
+    "steps": "Handmatig bijwerken"
+  },
+  "rank_reason": {
+    "not_demoted": "Geen formaat dat de site als minder goed markeert",
+    "compatible": "AAC-audio werkt op elk apparaat samen met H.264",
+    "not_ai_upscaled": "Niet door AI opgeschaald",
+    "sdr_avoiding_hdr": "SDR, omdat HDR wordt vermeden",
+    "height_cap": "Op of onder de hoogtelimiet",
+    "height": "De hoogste resolutie, of de resolutie die het dichtst bij de limiet ligt",
+    "hdr": "HDR, omdat dat de voorkeur heeft",
+    "sdr": "SDR vóór HDR bij dezelfde hoogte",
+    "frame_rate_cap": "Op of onder de framerate-limiet",
+    "frame_rate": "De hoogste framerate, of het dichtst bij de limiet",
+    "codec": "De voorkeurscodec",
+    "container_fit": "Past zonder converteren in het bestandsformaat",
+    "no_drc": "Zonder compressie van het dynamisch bereik",
+    "channels": "De voorkeurskanalen",
+    "lossless": "Verliesvrije audio",
+    "sound_bitrate": "De hoogste audiobitrate",
+    "sound_smallest": "Het kleinste audiobestand",
+    "shared": "Al opgehaald voor een ander onderdeel",
+    "fewer_parts": "Bevat niets wat niet nodig is",
+    "sound_track": "Een audiospoor waar de keuze voor audiosporen om vraagt",
+    "subtitle_language": "In een gevraagde ondertitelingstaal",
+    "subtitle_source": "Van de voorkeursbron voor ondertiteling",
+    "largest": "De grootste",
+    "site_best": "De optie die de site het hoogst rangschikt",
+    "converts_best": "Het aangeboden formaat dat Arroxy het best kan converteren"
+  },
+  "suggestion": {
+    "profile_edited": "{profile} (bewerkt)",
+    "profile_copy": "{profile} (kopie)",
+    "new_group": "Nieuwe groep",
+    "new_group_n": "Nieuwe groep {n}",
+    "new_profile": "Nieuw profiel",
+    "new_profile_n": "Nieuw profiel {n}"
+  },
+  "daemon_state": {
+    "starting": "Wordt gestart",
+    "migrating": "Database wordt bijgewerkt",
+    "ready": "Gereed",
+    "failed": "Starten mislukt",
+    "stopping": "Wordt gestopt"
+  },
+  "boot_failure": {
+    "database_newer": "De database is van een nieuwere versie van Arroxy (databaseversie {schema})",
+    "migration_failed": "Bijwerken van de database mislukt bij versie {schema}",
+    "network_filesystem": "De gegevensmap staat op een netwerkschijf",
+    "data_folder_unwritable": "Kan niet schrijven naar de gegevensmap",
+    "database_corrupt": "De database is beschadigd",
+    "database_in_use": "Een ander programma gebruikt de database",
+    "install_broken": "Deze installatie van Arroxy is beschadigd",
+    "start_failed": "Onverwachte fout: {cause}"
+  },
+  "handshake_refusal": {
+    "contract_mismatch": "Contract {daemon} hier, {client} in de client",
+    "not_ready": "Niet gereed: {state}",
+    "proof_failed": "Het bewijs kwam niet overeen"
+  },
+  "handshake_update": {
+    "installing": "{version} wordt geïnstalleerd",
+    "from_app": "Bijwerken vanuit de app",
+    "steps": "Handmatig bijwerken",
+    "up_to_date": "Up-to-date",
+    "failed": "De update is mislukt"
+  },
+  "handshake_update_how": {
+    "through_core": "Arroxy werkt zichzelf bij",
+    "from_app": "Bijwerken vanuit de app",
+    "steps": "Handmatig bijwerken"
+  },
+  "not_killed": {
+    "lock_unreadable": "Geforceerd stoppen kon niet bepalen welk programma de gegevensmap van Arroxy gebruikt en heeft dus niets beëindigd. Start je computer opnieuw op en open daarna Arroxy.",
+    "no_discovery": "Een programma gebruikt de gegevensmap van Arroxy, maar bij geforceerd stoppen kon niet worden bepaald welk programma dat is. Daarom is er niets beëindigd. Start je computer opnieuw op en open daarna Arroxy.",
+    "not_daemon": "Proces {pid} is niet langer Arroxy, dus geforceerd stoppen heeft het met rust gelaten, maar iets gebruikt de gegevensmap van Arroxy nog. Start je computer opnieuw op en open daarna Arroxy.",
+    "kill_refused": "Je computer stond niet toe dat Arroxy (proces {pid}) geforceerd werd gestopt. Beëindig dat proces zelf in het taakbeheer van je systeem en kies daarna opnieuw “Geforceerd stoppen”.",
+    "still_held": "Arroxy (proces {pid}) is beëindigd, maar houdt de gegevensmap nog bezet. Kies zo meteen opnieuw voor geforceerd stoppen; is de map dan nog bezet, start je computer dan opnieuw op."
+  },
+  "imported": {
+    "new": "Dit is de nieuwe Arroxy, helemaal opnieuw gebouwd, dus sommige dingen werken anders.",
+    "failed": "Je instellingen konden niet worden overgenomen uit je vorige versie van Arroxy: {reason}",
+    "came": "Overgenomen uit je vorige versie van Arroxy: {parts}",
+    "settings": "je instellingen",
+    "profiles": "{count, plural, one {# profiel} other {# profielen}}",
+    "sign_in_source": "waar je aanmeldingen vandaan komen",
+    "folder": "Downloads gaan nog steeds naar {folder}",
+    "own_folders": "Elk soort download heeft nu een eigen map",
+    "no_subfolder": "Profielen maken niet langer een submap aan met een naam als “Balanced 720p”",
+    "no_subfolder_named": "Profielen voegen geen submap meer toe: {profiles} {count, plural, one {slaat} other {slaan}} nu rechtstreeks op in de downloadmap",
+    "left": "Niet overgenomen: {what}",
+    "about": "{what} ({about})",
+    "profile": "profiel “{profile}”",
+    "kept_yours_setting": "{name} (hier al gewijzigd, blijft zoals je het hebt ingesteld)",
+    "kept_yours_profile": "profiel “{profile}” (hier al gewijzigd, blijft zoals je het hebt ingesteld)"
+  },
+  "subtitle_track": {
+    "people": "{language}, door mensen gemaakt",
+    "automatic": "{language}, automatisch gemaakt",
+    "unknown": "een taal die de site niet noemt"
+  },
+  "source": {
+    "explore": "Verkennen",
+    "browser_profile": "{browser} ({profile})",
+    "browser_none": "de browser die je kiest in Instellingen",
+    "file": "je cookiebestand"
+  },
+  "action_removed": {
+    "back_to_profile": "Terug naar {profile} (verwijderd)",
+    "follow_profile": "{profile} volgen (verwijderd)"
+  },
+  "action_clears": {
+    "sign_in_other_account": "Aanmelden met een ander account (meldt {account} hier eerst af)"
+  },
+  "action_from": {
+    "browser": {
+      "sign_in": "Aanmelden bij {site} in {source}",
+      "sign_in_other_account": "Aanmelden bij {site} met een ander account in {source}",
+      "get_access": "Toegang krijgen tot {site} in {source}",
+      "confirm_at_site": "In {source} op {site} bevestigen dat jij het bent"
+    },
+    "file": {
+      "sign_in": "Meld je in een browser aan bij {site} en exporteer daarna je cookiebestand opnieuw",
+      "sign_in_other_account": "Meld je in een browser aan bij {site} met een ander account en exporteer daarna je cookiebestand opnieuw",
+      "get_access": "Zorg in een browser voor toegang tot {site} en exporteer daarna je cookiebestand opnieuw",
+      "confirm_at_site": "Bevestig in een browser bij {site} dat jij het bent en exporteer daarna je cookiebestand opnieuw"
+    }
+  },
+  "hold_help": {
+    "sign_in": {
+      "sign_in": "{site} toont dit alleen aan mensen die zijn aangemeld. Meld je aan bij {site}, dan gaat de download vanzelf verder.",
+      "age": "{site} toont dit alleen aan accounts die oud genoeg zijn om het te zien. Meld je bij {site} aan met zo'n account, dan gaat de download vanzelf verder.",
+      "members": "{site} toont dit alleen aan accounts die de eigenaar toelaat. Meld je bij {site} aan met zo'n account, dan gaat de download vanzelf verder.",
+      "private": "{site} toont dit alleen aan accounts die de eigenaar toelaat. Meld je bij {site} aan met zo'n account, dan gaat de download vanzelf verder.",
+      "unknown": "Arroxy kon dit zonder aanmelding niet ophalen van {site}. Mogelijk toont {site} het alleen aan mensen die zijn aangemeld. Meld je aan bij {site}, dan gaat de download vanzelf verder.",
+      "connection": "{site} weigert de verbinding van deze computer zolang die niet is aangemeld. Meld je aan bij {site}, dan gaat de download vanzelf verder.",
+      "expired": "Je aanmelding bij {site} is verlopen. Meld je opnieuw aan, dan gaat de download vanzelf verder.",
+      "chosen": "Je hebt gekozen om van {site} aangemeld te downloaden, maar Arroxy heeft geen aanmelding voor {site}. Meld je aan, of laat deze download het zonder aanmelding proberen.",
+      "own_list": "Dit is je eigen lijst op {site}, die {site} alleen aan jou toont. Meld je aan bij {site}, dan gaat de download vanzelf verder.",
+      "refused": "{site} heeft je aanmelding geweigerd. Meld je opnieuw aan en de download gaat vanzelf verder.",
+      "no_access": "Het account waarmee je bij {site} bent aangemeld, kan dit niet zien. Meld je aan met een ander account en de download gaat vanzelf verder.",
+      "account_age": "{site} toont dit alleen aan accounts die oud genoeg zijn, en dat van jou is dat niet. Meld je aan met een account dat het wel is en de download gaat vanzelf verder.",
+      "account_members": "{site} toont dit alleen aan leden van het kanaal, en jouw account is geen lid. Meld je aan met een account dat wel lid is en de download gaat vanzelf verder.",
+      "user_agent": "{site} wil een aanmelding vanuit een browser die het herkent. Meld je aan via Verkennen en de download gaat vanzelf verder."
+    },
+    "allowance": {
+      "shared": "{engine} leest {site} met een sleutel die alle gebruikers van {engine} delen. De download gaat vanzelf verder zodra het quotum wordt gereset. Met een eigen sleutel voor {site} gaat hij nu verder.",
+      "unkeyed": "{engine} leest {site} met een sleutel die alle gebruikers van {engine} delen. De download gaat vanzelf verder zodra het quotum wordt gereset.",
+      "own": "De download gaat vanzelf verder zodra het quotum wordt gereset."
+    },
+    "no_connection": "Geen antwoord van de downloadserver van {tool}. Als je online bent, is misschien een VPN of proxy nodig: zet de systeemproxy of TUN-modus van de VPN aan, of stel een proxy in via Instellingen in Arroxy.",
+    "no_answer": "Als je online bent, is misschien een VPN of proxy nodig om {site} te bereiken: zet de systeemproxy of TUN-modus van de VPN aan, of stel een proxy in via Instellingen in Arroxy."
+  },
+  "failure_help": {
+    "not_read": "De pagina is misschien gewijzigd. Arroxy krijgt nieuwere downloaders zodra ze verschijnen.",
+    "no_access": "{site} weigerde het, zowel zonder als met aanmelding.",
+    "sign_in_off": {
+      "sign_in": "{site} toont dit alleen aan mensen die zijn aangemeld.",
+      "age": "{site} toont dit alleen aan accounts die oud genoeg zijn om het te zien.",
+      "members": "{site} toont dit alleen aan accounts die de eigenaar toelaat.",
+      "private": "{site} toont dit alleen aan accounts die de eigenaar toelaat.",
+      "unknown": "Arroxy kon dit zonder aanmelding niet ophalen van {site}. Mogelijk toont {site} het alleen aan mensen die zijn aangemeld.",
+      "connection": "{site} weigert de verbinding van deze computer zolang die niet is aangemeld.",
+      "own_list": "Dit is je eigen lijst op {site}, die {site} alleen aan jou toont."
+    }
+  },
+  "tried": {
+    "refused": "{identity, select, signed_in {Aangemeld: {engine} werd geweigerd.} other {Niet aangemeld: {engine} werd geweigerd.}}",
+    "bot_check": "{identity, select, signed_in {Aangemeld: {engine} werd als bot geweigerd.} other {Niet aangemeld: {engine} werd als bot geweigerd.}}",
+    "turned_away": "{identity, select, signed_in {Aangemeld: {engine} werd geweigerd door {site}.} other {Niet aangemeld: {engine} werd geweigerd door {site}.}}",
+    "nothing": "{identity, select, signed_in {Aangemeld: {engine} vond niets om te downloaden.} other {Niet aangemeld: {engine} vond niets om te downloaden.}}",
+    "unreadable": "{identity, select, signed_in {Aangemeld: {engine} kon de pagina van {site} niet lezen.} other {Niet aangemeld: {engine} kon de pagina van {site} niet lezen.}}",
+    "allowance": "{identity, select, signed_in {Aangemeld: {engine} heeft zijn eigen quotum bij {site} opgebruikt.} other {Niet aangemeld: {engine} heeft zijn eigen quotum bij {site} opgebruikt.}}",
+    "no_reader": "{identity, select, signed_in {Aangemeld: {engine} leest dit soort link niet.} other {Niet aangemeld: {engine} leest dit soort link niet.}}",
+    "too_many": "{identity, select, signed_in {Aangemeld: {engine} werd gestopt na te veel verzoeken.} other {Niet aangemeld: {engine} werd gestopt na te veel verzoeken.}}",
+    "too_slow": "{identity, select, signed_in {Aangemeld: {engine} gaf niet op tijd antwoord.} other {Niet aangemeld: {engine} gaf niet op tijd antwoord.}}",
+    "gone": "{identity, select, signed_in {Met aanmelding vond {engine} niets via deze link.} other {Zonder aanmelding vond {engine} niets via deze link.}}",
+    "sign_in": "{identity, select, signed_in {Aangemeld: {site} vroeg {engine} om zich aan te melden.} other {Niet aangemeld: {site} vroeg {engine} om zich aan te melden.}}",
+    "age": "{identity, select, signed_in {Aangemeld: {site} meldde {engine} dat dit een leeftijdsgrens heeft.} other {Niet aangemeld: {site} meldde {engine} dat dit een leeftijdsgrens heeft.}}",
+    "members": "{identity, select, signed_in {Aangemeld: {site} meldde {engine} dat dit voor accounts is die de eigenaar toelaat.} other {Niet aangemeld: {site} meldde {engine} dat dit voor accounts is die de eigenaar toelaat.}}",
+    "private": "{identity, select, signed_in {Aangemeld: {site} meldde {engine} dat dit voor accounts is die de eigenaar toelaat.} other {Niet aangemeld: {site} meldde {engine} dat dit voor accounts is die de eigenaar toelaat.}}"
+  },
+  "fix_after": {
+    "hold": "Arroxy controleert het vanzelf opnieuw",
+    "failure": "Probeer de download daarna opnieuw"
+  },
+  "place": {
+    "downloads": "Downloads",
+    "music": "Muziek",
+    "videos": "Video's",
+    "movies": "Films",
+    "desktop": "Bureaublad",
+    "documents": "Documenten",
+    "pictures": "Afbeeldingen",
+    "home": "Persoonlijke map"
+  },
+  "tool": {
+    "yt-dlp": {
+      "about": "Downloadt video en audio van YouTube en veel andere sites"
+    },
+    "gallery-dl": {
+      "about": "Downloadt beelden en posts van galerijen en sociale media"
+    },
+    "ffmpeg": {
+      "about": "Combineert, converteert en knipt video en audio"
+    },
+    "aria2": {
+      "about": "Downloadt torrents en grote bestanden via meerdere verbindingen"
+    },
+    "bgutils": {
+      "about": "Maakt de sitebewijzen waar YouTube om vraagt"
+    },
+    "js-runtime": {
+      "name": "JavaScript-runtime",
+      "about": "Voert de scripts uit die de speler en de sitebewijzen van YouTube nodig hebben"
+    },
+    "vibe-server": {
+      "about": "Maakt transcripten van spraak"
+    }
+  },
+  "value": {
+    "BuiltInCode": {
+      "best": "Beste kwaliteit",
+      "2160p": "4K-video",
+      "1440p": "1440p-video",
+      "1080p": "1080p-video",
+      "720p": "720p-video",
+      "480p": "480p-video",
+      "tv_1080p": "1080p voor tv's",
+      "tv_720p": "720p voor tv's",
+      "tv_480p": "480p voor tv's",
+      "share": "Om te delen",
+      "audio": "Alleen audio",
+      "subtitles": "Alleen ondertiteling",
+      "everything": "Alles",
+      "images": "Afbeeldingen",
+      "documents": "Documenten",
+      "no_sound": "Video zonder audio",
+      "240p": "240p-video",
+      "144p": "144p-video"
+    },
+    "StartingGroupCode": {
+      "video": "Video",
+      "tvs": "Voor tv's",
+      "other": "Overig",
+      "yours": "Jouw profielen"
+    },
+    "LayerCode": {
+      "defaults": "je standaardinstellingen",
+      "profile": "het profiel",
+      "add": "deze download",
+      "task": "deze download",
+      "started": "de keuzes bij de start van deze download",
+      "list": "de lijst",
+      "type_defaults": "je standaardinstellingen voor dit bibliotheektype"
+    },
+    "ChoicesReach": {
+      "task": "Alleen deze download",
+      "entries": "Deze lijst en elke download die de lijst toevoegt",
+      "unknown": "Deze download en elke download die eruit voortkomt als de link een lijst blijkt te zijn"
+    },
+    "ChoiceKey": {
+      "kind": "Wat je downloadt",
+      "quality": {
+        "height": "Hoogste kwaliteit",
+        "formats": "Formaten",
+        "codec": "Videocodec",
+        "frameRate": "Hoogste framesnelheid",
+        "sound": "Audiokwaliteit",
+        "aiUpscaled": "Met AI vergrote beelden",
+        "channels": "Audiokanalen"
+      },
+      "convert": {
+        "missing": "Converteren als de site het niet heeft",
+        "quality": "Conversiekwaliteit",
+        "speed": "Conversiesnelheid"
+      },
+      "soundTracks": "Audiosporen",
+      "itemOrList": "Een video die in een lijst staat",
+      "subtitles": {
+        "languages": "Ondertitelingstalen",
+        "sources": "Wie de ondertiteling maakte",
+        "format": "Ondertitelingsformaat",
+        "place": "Waar ondertitelingsbestanden komen",
+        "tracks": "Ondertitelsporen"
+      },
+      "embed": {
+        "subtitles": "Ondertiteling in het videobestand",
+        "chapters": "Hoofdstukken in het bestand",
+        "tags": "Tags in het bestand",
+        "cover": "Cover in het bestand"
+      },
+      "cover": {
+        "shape": "Covervorm"
+      },
+      "loudness": "Gelijke luidheid",
+      "split": {
+        "chapters": "Splitsen in hoofdstukken",
+        "keepWhole": "Ook het hele bestand bewaren"
+      },
+      "extras": {
+        "subtitles": "Ondertiteling als aparte bestanden",
+        "thumbnail": "Miniatuur als bestand",
+        "description": "Beschrijving als bestand",
+        "nfo": "Infobestand voor mediaservers (.nfo)",
+        "playlist": "Afspeellijstbestand (.m3u)",
+        "transcript": "Transcript op basis van de audio",
+        "listFiles": "De eigen bestanden van de lijst"
+      },
+      "folder": "Map",
+      "names": {
+        "item": "Bestandsnaam",
+        "list": "Lijstmap",
+        "channel": "Kanaalmap",
+        "album": "Albummap",
+        "show": "Seriemap",
+        "season": "Seizoensmap",
+        "course": "Cursusmap",
+        "series": "Reeksmap",
+        "uploader": "Uploadermap"
+      },
+      "entries": "Welke items",
+      "howMany": "Hoeveel",
+      "order": "Volgorde",
+      "duplicates": "Al gedownload",
+      "filter": {
+        "title": "Titel bevat",
+        "live": "Livestreams",
+        "duration": "Lengte",
+        "date": "Datum",
+        "views": "Weergaven",
+        "media": "Te bewaren onderdelen",
+        "size": "Grootte",
+        "language": "Talen",
+        "position": "Plaats in de lijst",
+        "tab": "Kanaaltabbladen"
+      },
+      "container": {
+        "video": "Videobestandstype",
+        "audio": "Audiobestandstype",
+        "images": "Bestandstype voor afbeeldingen",
+        "documents": "Documentbestandstype"
+      },
+      "audioBitrate": "Bitrate bij het converteren",
+      "sponsorBlock": {
+        "mode": "Sponsorsegmenten",
+        "categories": "Soorten sponsorsegmenten"
+      },
+      "libraryType": "Soort bibliotheek",
+      "files": "Welke bestanden",
+      "section": {
+        "range": "Te downloaden onderdeel"
+      },
+      "cut": "Manier van knippen",
+      "liveEnd": "Wanneer de live-opname stopt",
+      "seedLimit": "Hoelang delen"
+    },
+    "ToolState": {
+      "ready": "Klaar",
+      "update_held": "Wordt bijgewerkt als downloads worden hervat",
+      "setup_held": "Wordt ingesteld als downloads worden hervat",
+      "setting_up": "Wordt ingesteld",
+      "updating": "Wordt bijgewerkt",
+      "offline": "Wachten op een internetverbinding",
+      "missing": "Niet geïnstalleerd",
+      "failed": "Instellen mislukt"
+    },
+    "NoInstall": {
+      "no_manager": "Op de computer waarop Arroxy draait, staat geen pakketbeheerder die Arroxy kan gebruiken om het te installeren",
+      "not_shipped": "Geen enkele pakketbeheerder op de computer waarop Arroxy draait, levert er een actuele versie van; Homebrew of pipx zou dat wel doen",
+      "sandboxed": "Arroxy draait in een sandbox en kan daardoor de pakketbeheerders van de computer niet gebruiken om het te installeren",
+      "site_proofs": "Arroxy voert alleen zijn eigen BgUtils uit; zonder die hulp kunnen sites zoals YouTube downloads weigeren"
+    },
+    "ImportLeft": {
+      "queue": "je wachtrij",
+      "history": "je downloadgeschiedenis",
+      "explore_sign_ins": "aanmeldingen in Verkennen",
+      "browser_sites": "welke sites de aanmeldingen van je browser gebruiken",
+      "custom_pacing": "je eigen wachttijden tussen verzoeken aan sites",
+      "socks4_proxy": "een SOCKS4-proxy",
+      "proxy_unfit": "een proxyadres dat Arroxy niet kan gebruiken",
+      "retry_count": "het aantal keren opnieuw proberen, omdat Arroxy dit nu automatisch doet",
+      "ffprobe_only": "je eigen ffprobe zonder je eigen FFmpeg",
+      "hotkey_unfit": "een downloadsneltoets die Arroxy niet kan gebruiken",
+      "template_unfit": "een sjabloon voor bestandsnamen dat Arroxy niet kan gebruiken",
+      "profile_subfolder": "de submap van een profiel",
+      "icon_unfit": "het pictogram van een profiel",
+      "inside_old_folder": "een bestand in de map van je vorige versie van Arroxy",
+      "refused": "een instelling die Arroxy heeft geweigerd",
+      "kept_yours": "een instelling die je hier al had gewijzigd en die blijft zoals je die hebt ingesteld"
+    },
+    "ImportGroup": {
+      "downloads": "Downloadmap, bestandsnamen en downloadvoorkeuren",
+      "network": "Proxy, snelheidslimiet, tempo en verbindingen",
+      "preferences": "Uiterlijk, taal, sneltoets, gekopieerde links, het venster sluiten en voltooide downloads",
+      "sign_in": "Waar aanmeldingen vandaan komen",
+      "tools": "Je eigen yt-dlp en FFmpeg"
+    },
+    "ImportFailed": {
+      "permission": "Arroxy mag ze niet lezen",
+      "io": "ze konden niet worden gelezen",
+      "not_a_file": "het instellingenbestand is geen gewoon bestand",
+      "timed_out": "het lezen ervan duurde te lang",
+      "too_large": "het instellingenbestand is te groot",
+      "unparsable": "het instellingenbestand is beschadigd",
+      "interrupted": "Arroxy stopte voordat het klaar was",
+      "error": "Arroxy liep tegen een fout aan",
+      "gone": "ze zijn er niet meer"
+    },
+    "UnsetMeaning": {
+      "no_limit": "Geen limiet",
+      "automatic": "Automatisch",
+      "arroxys": "Die van Arroxy",
+      "shared": "Gedeelde sleutel",
+      "none": "Geen",
+      "unanswered": "Nog niet beantwoord"
+    },
+    "SettingUnsupported": {
+      "checkout": "Arroxy draait hier vanuit de broncode, en zo kan Arroxy niet bij het inloggen starten",
+      "not_moved": "Verplaats Arroxy naar de map Apps en open het van daaruit, zodat het bij het inloggen kan starten",
+      "sandboxed": "In een Flatpak of Snap kan Arroxy zichzelf niet toevoegen aan de lijst met apps die bij het inloggen starten",
+      "data_folder": "Deze versie van Arroxy bewaart zijn gegevens in een andere map, die bij het inloggen niet wordt geopend: open Arroxy met de gebruikelijke gegevensmap om het bij het inloggen te starten"
+    },
+    "VideoCodec": {
+      "other": "een andere codec"
+    },
+    "AudioCodec": {
+      "other": "een andere codec"
+    },
+    "PassOp": {
+      "merge": "Beeld en audio samenvoegen",
+      "extract": "Audio of beeld eruit halen",
+      "convert": "Audio converteren",
+      "convert_picture": "Beeld converteren",
+      "embed": "Ondertiteling, hoofdstukken en tags toevoegen",
+      "cut": "Knippen",
+      "split": "Opsplitsen in hoofdstukken",
+      "inspect": "Bestanden controleren"
+    },
+    "StepState": {
+      "planned": "later",
+      "waiting": "wacht",
+      "running": "nu bezig",
+      "done": "voltooid",
+      "failed": "mislukt",
+      "skipped": "niet nodig"
+    },
+    "EncoderPlace": {
+      "cpu": "de processor",
+      "gpu": "de videokaart"
+    },
+    "EncoderTest": {
+      "passed": "heeft de test van Arroxy doorstaan",
+      "failed": "heeft de test van Arroxy niet doorstaan, dus de processor converteert",
+      "untested": "nog niet getest"
+    },
+    "EncoderId": {
+      "libx264": "Processor, H.264 (x264)",
+      "libx265": "Processor, H.265 (x265)",
+      "libsvtav1": "Processor, AV1 (SVT-AV1)",
+      "h264_videotoolbox": "Apple-videokaart, H.264",
+      "hevc_videotoolbox": "Apple-videokaart, H.265",
+      "h264_nvenc": "NVIDIA-videokaart, H.264",
+      "hevc_nvenc": "NVIDIA-videokaart, H.265",
+      "av1_nvenc": "NVIDIA-videokaart, AV1",
+      "h264_qsv": "Intel-videokaart, H.264",
+      "hevc_qsv": "Intel-videokaart, H.265",
+      "av1_qsv": "Intel-videokaart, AV1",
+      "h264_amf": "AMD-videokaart, H.264",
+      "hevc_amf": "AMD-videokaart, H.265",
+      "av1_amf": "AMD-videokaart, AV1"
+    },
+    "AddOutcome": {
+      "created": "aangemaakt",
+      "partial": "gedeeltelijk",
+      "existing": "bestaand",
+      "refused": "geweigerd"
+    },
+    "NoteKind": {
+      "highlight": "Hoogtepunten",
+      "fix": "Opgeloste problemen",
+      "note": "Goed om te weten"
+    },
+    "DevicePref": {
+      "theme": "Thema",
+      "zoom": "Grootte van tekst en bedieningselementen",
+      "language": "Taal",
+      "searchEngine": "Zoekmachine",
+      "notifications": "Laat het me weten als Arroxy me nodig heeft",
+      "clipboardWatch": "Links die ik kopieer invullen",
+      "hotkeyOn": "Downloadsneltoets",
+      "closeToTray": "Blijven downloaden na het sluiten van het venster",
+      "activeProfile": "Profiel voor nieuwe downloads"
+    }
+  },
+  "choice": {
+    "section": {
+      "whole": "Het geheel",
+      "from": "Vanaf {from}",
+      "to": "Tot {to}",
+      "both": "{from} tot {to}"
+    },
+    "soundTracks": {
+      "auto": "Jouw taal, anders het origineel",
+      "single": "Alleen het origineel",
+      "selected": "De talen die je kiest",
+      "all": "Allemaal"
+    },
+    "seedLimit": {
+      "ratio": "{ratio, plural, one {Tot de gedeelde hoeveelheid gelijk is aan de downloadgrootte} other {Tot de gedeelde hoeveelheid {ratio, number} keer de downloadgrootte is}}",
+      "seeded": "Gedurende {hours, plural, one {# uur} other {# uur}}",
+      "days": "Gedurende {days, plural, one {# dag} other {# dagen}}"
+    },
+    "ask": "Elke keer vragen",
+    "on": "Aan",
+    "off": "Uit",
+    "any": "Geen limiet",
+    "all": "Allemaal",
+    "height": "{n}p",
+    "fps": "{n} fps",
+    "itemOrList": {
+      "item": "Alleen die video",
+      "list": "De hele lijst"
+    },
+    "subtitles": {
+      "languages": {
+        "auto": "De taal van de download"
+      },
+      "sources": {
+        "uploaded_first": "Door mensen, anders automatisch",
+        "both": "Door mensen en automatisch",
+        "uploaded": "Alleen door mensen",
+        "automatic": "Alleen automatisch"
+      }
+    },
+    "order": {
+      "list": "Zoals in de lijst",
+      "reversed": "Omgekeerd"
+    },
+    "duplicates": {
+      "skip_present": "Overslaan als ik het heb",
+      "skip_ever_had": "Overslaan als ik het ooit heb gehad",
+      "again": "Opnieuw downloaden"
+    },
+    "filter": {
+      "live": {
+        "include": "Meenemen",
+        "exclude": "Weglaten",
+        "only": "Alleen livestreams"
+      },
+      "media": {
+        "video": "Video's",
+        "audio": "Audio",
+        "image": "Afbeeldingen",
+        "document": "Documenten"
+      },
+      "tab": {
+        "videos": "Video's",
+        "streams": "Eerdere livestreams",
+        "podcasts": "Podcasts",
+        "playlists": "Afspeellijsten",
+        "releases": "Releases",
+        "channels": "Kanalen"
+      }
+    },
+    "container": {
+      "video": {
+        "auto": "Best passend"
+      },
+      "audio": {
+        "auto": "Zoals de site het levert"
+      }
+    },
+    "audioBitrate": {
+      "128": "128 kbit/s",
+      "192": "192 kbit/s",
+      "256": "256 kbit/s",
+      "320": "320 kbit/s"
+    },
+    "quality": {
+      "codec": {
+        "any": "Beste voor de gekozen kwaliteit",
+        "av1": "AV1, de kleinste",
+        "h264": "H.264, overal af te spelen",
+        "compatible": "Voor smart-tv's (H.264 en AAC)"
+      },
+      "hdr": {
+        "auto": "SDR indien aangeboden",
+        "prefer": "Bij voorkeur HDR",
+        "avoid": "HDR vermijden"
+      },
+      "sound": {
+        "best": "Beste",
+        "smallest": "Kleinste bestand",
+        "lossless": "Verliesvrij"
+      }
+    },
+    "cover": {
+      "shape": {
+        "served": "Zoals aangeleverd",
+        "square": "Vierkant, bijgesneden rond het midden"
+      }
+    },
+    "loudness": {
+      "off": "Uit",
+      "tags": "Alleen tags: spelers trekken de luidheid gelijk",
+      "adjust": "Audio aanpassen bij het converteren"
+    },
+    "convert": {
+      "quality": {
+        "auto": "Ziet er hetzelfde uit als de download",
+        "higher": "Hoger: een groter bestand",
+        "smaller": "Kleinere bestanden: wat zichtbaar verlies"
+      },
+      "speed": {
+        "auto": "Gebalanceerd",
+        "faster": "Sneller: een groter bestand",
+        "slower": "Langzamer: een kleiner bestand"
+      }
+    },
+    "sponsorBlock": {
+      "mode": {
+        "off": "Laten staan",
+        "mark": "Als hoofdstukken markeren",
+        "cut": "Wegknippen"
+      },
+      "categories": {
+        "sponsor": "Sponsors",
+        "intro": "Intro's",
+        "outro": "Outro's",
+        "selfpromo": "Zelfpromotie",
+        "music_offtopic": "Niet-muzikale delen",
+        "preview": "Vooruitblikken",
+        "filler": "Opvulling"
+      }
+    },
+    "libraryType": {
+      "general": "Algemeen",
+      "channels": "Kanalen",
+      "music": "Muziek",
+      "podcasts": "Podcasts",
+      "shows": "Series",
+      "films": "Films",
+      "courses": "Cursussen",
+      "manga": "Manga en strips",
+      "books": "Boeken en luisterboeken",
+      "pictures": "Afbeeldingen"
+    },
+    "entries": {
+      "all": "Alle"
+    },
+    "none": "Geen",
+    "gentle": {
+      "off": "Uit",
+      "balanced": "Rustig",
+      "careful": "Heel rustig"
+    },
+    "inherit": "Zoals de onderliggende lagen het bepalen",
+    "place": {
+      "downloads": "Map Downloads",
+      "music": "Map Muziek",
+      "videos": "Map Video's",
+      "pictures": "Map Afbeeldingen",
+      "documents": "Map Documenten",
+      "desktop": "Map Bureaublad"
+    },
+    "encoder": {
+      "auto": "Automatisch",
+      "cpu": "Nooit: alleen de processor"
+    },
+    "range": {
+      "any": {
+        "min": "Minstens {min}",
+        "max": "Hoogstens {max}",
+        "both": "{min} tot {max}"
+      },
+      "day": {
+        "min": "Vanaf {min}",
+        "max": "Tot en met {max}",
+        "both": "{min} tot {max}"
+      },
+      "place": {
+        "min": "Vanaf plaats {min}",
+        "max": "Tot en met plaats {max}",
+        "both": "Plaatsen {min} tot {max}"
+      }
+    }
+  },
+  "format": {
+    "kbps": "{n} kbit/s",
+    "aboutSize": "ongeveer {size}"
+  },
+  "status": {
+    "done": "Voltooid {ended}",
+    "conversionFailed": "Converteren van het beeld mislukt",
+    "doneMade": "Voltooid {ended} · {height}p {to}, {size}",
+    "doneMadeSdr": "Voltooid {ended} · {height}p {to} SDR, {size}",
+    "doneSized": "Voltooid {ended} · {size}",
+    "cancelled": "Geannuleerd {ended}",
+    "failed": "Mislukt: {reason}",
+    "paused": "Gepauzeerd",
+    "pausedAt": "Gepauzeerd bij {done} van {total}",
+    "pausedAdd": "Gepauzeerd samen met de rest van wat je toevoegde",
+    "pausedAll": "Samen met alle andere downloads gepauzeerd",
+    "heldUntil": "{reason} (probeert het {until} opnieuw)",
+    "inLine": "In de rij",
+    "fetching": "{done} van {total} · {rate}/s",
+    "fetchingEta": "{done} van {total} · {rate}/s · nog {eta}",
+    "fetchingNoRate": "{done} van {total}",
+    "fetchingSoFar": "{done} tot nu toe · {rate}/s",
+    "fetchingSoFarNoRate": "{done} tot nu toe",
+    "downloading": "Bezig met downloaden",
+    "pass": {
+      "merge": "Beeld en audio worden samengevoegd",
+      "extract": "Audio wordt eruit gehaald",
+      "convert": "Audio wordt geconverteerd",
+      "convert_picture": "Het beeld converteren",
+      "embed": "Ondertiteling en tags toevoegen",
+      "cut": "Knippen",
+      "split": "Opsplitsen in hoofdstukken",
+      "inspect": "De bestanden controleren",
+      "other": "Bezig met de bestanden"
+    },
+    "convertingTo": "Het beeld converteren naar {to}",
+    "passingLeft": "{what} · {percent} · nog ongeveer {left}",
+    "delivering": "Naar de map verplaatsen",
+    "seeding": "Delen met anderen",
+    "segments": "De sponsorsegmenten zoeken",
+    "lookingUp": "De link opzoeken",
+    "lookedUp": "Opgezocht, klaar om te downloaden",
+    "ask": {
+      "entries": "Kies welke items je wilt downloaden",
+      "howMany": "Geef aan hoeveel je wilt downloaden",
+      "quality": {
+        "formats": "Kies de kwaliteit"
+      },
+      "itemOrList": "Kies de video of de hele lijst",
+      "files": "Kies welke bestanden",
+      "section": {
+        "range": "Kies welk deel je wilt downloaden"
+      },
+      "other": "Wacht op jouw keuzes"
+    },
+    "inLineAfter": "In de rij · na {count, plural, one {# conversie} other {# conversies}}",
+    "inLineAt": "In de rij, nummer {position, number}",
+    "queue": {
+      "allPaused": "Alle downloads gepauzeerd",
+      "downloading": "{count, plural, =0 {Geen downloads bezig} one {# download bezig} other {# downloads bezig}}",
+      "needYou": "{count, plural, one {# wacht op jou} other {# wachten op jou}}"
+    }
+  },
+  "setting": {
+    "load_limit": "Aantal lijstitems dat per keer wordt opgezocht",
+    "load_limitHint": "Hoeveel video's van een afspeellijst er per keer worden getoond in een vraag of verwerkt bij het doorlopen van een lijst.",
+    "speed_limit": "Snelheidslimiet",
+    "speed_limitHint": "Voor alle downloads samen.",
+    "route": "Verbinden",
+    "gentle": "Sites ontzien",
+    "gentleHint": "Wacht langer tussen verzoeken, zodat sites je minder snel blokkeren.",
+    "sign_in_mode": "Waar aanmeldingen vandaan komen",
+    "sign_in_use": "Je aanmelding gebruiken",
+    "cookies_file": "cookies.txt-bestand",
+    "browser": "Browserprofiel",
+    "slots": {
+      "network": "Downloads tegelijk",
+      "probe": "Aantal links dat tegelijk wordt opgezocht",
+      "cpu": "Conversies tegelijk",
+      "gpu": "Aantal gelijktijdige conversies op de videokaart",
+      "upload": "Aantal torrents dat tegelijk wordt gedeeld",
+      "cpuHint": "Converteren op de processor; elke conversie gebruikt er het grootste deel van."
+    },
+    "connections": "Verbindingen per bestand",
+    "start_at_login": "Arroxy openen wanneer je inlogt",
+    "start_at_loginHint": "Arroxy wacht in de menubalk of het systeemvak, zodat de downloadsneltoets meteen werkt.",
+    "remove_done": "Voltooide downloads verwijderen",
+    "remove_doneHint": "Een voltooide download wordt 5 seconden na afloop uit ‘Voltooid’ verwijderd, en de bestanden blijven waar ze zijn. Mislukte en geannuleerde downloads blijven staan, net als downloads met een melding, zoals een duplicaat, en downloads die nog worden gedeeld.",
+    "usage_reports": "Anonieme gebruiksrapporten versturen",
+    "usage_reportsHint": "Eenmaal per dag: de versie van Arroxy, je systeem en taal, hoe het instellen van de hulpprogramma's ging en, per site, of elke downloader werkte. Nooit je links, bestanden of aanmeldingen.",
+    "usage_reportsUnanswered": "Nog niet beantwoord, dus er wordt niets verzonden. Eenmaal per dag: de versie van Arroxy, je systeem en taal, hoe het instellen van de hulpprogramma's ging en, per site, of elke downloader werkte. Nooit je links, bestanden of aanmeldingen.",
+    "incoming_port": "Inkomende poort",
+    "cookies_fileHint": "Geëxporteerd uit een browser, voor de sites die dit bestand gebruiken.",
+    "browserHint": "Een ander browserprofiel dan het profiel dat je dagelijks gebruikt, voor de sites waarvoor je het instelt.",
+    "encoder": "Video converteren op de videokaart",
+    "encoderHint": "Veel sneller en de computer blijft koel. Met “Automatisch” wordt de videokaart gebruikt als die de test van Arroxy heeft doorstaan en anders de processor.",
+    "tools": {
+      "yt-dlp": "Je eigen yt-dlp, uitgevoerd in plaats van die van Arroxy",
+      "gallery-dl": "Je eigen gallery-dl, uitgevoerd in plaats van die van Arroxy",
+      "ffmpeg": "Je eigen FFmpeg, uitgevoerd in plaats van die van Arroxy"
+    },
+    "encoders": "Wat elk woord voor conversiekwaliteit en -snelheid betekent bij de encoders van deze computer",
+    "site_key": {
+      "tumblr": "Je eigen Tumblr-sleutel",
+      "tumblrHint": "gallery-dl deelt één Tumblr-sleutel met iedereen die het gebruikt, en Tumblr reageert daar de meeste dagen niet meer op. Met een eigen sleutel hoeven Tumblr-downloads daar niet op te wachten. Vraag er een aan op tumblr.com/oauth/apps."
+    }
+  },
+  "cli": {
+    "tree": {
+      "computerDirect": "direct, zonder proxy",
+      "computerProxy": "via zijn proxy {address}",
+      "computerScript": "direct: zijn proxy wordt ingesteld door een script dat Arroxy niet kan volgen; voer {command} uit om die te gebruiken",
+      "embeddedFrom": "ingesloten video van {host}; volgt de site van de pagina, {page}",
+      "entryFlagsNeedList": "{flags} wijzen een lijstitem aan: geef eerst de lijst op",
+      "entryOneOf": "Geef het lijstitem op met één van --at, --id of --item",
+      "refJson": "--ref verwacht de ref van het contract als JSON",
+      "nameFromList": "Geef de {words} op, zoals arroxy {noun} list die toont",
+      "nameIt": "Geef de {words} op",
+      "namedWithRef": "Een {words} geef je op met --ref",
+      "severalActions": "Er zijn meerdere {verb}-acties van toepassing; kies er één:",
+      "needsYes": "{label} moet worden bevestigd: voeg --yes toe",
+      "startsAsk": "{label} start {size}. Starten?",
+      "startsYes": "{label} start {size}: voeg --yes toe",
+      "needsFlag": "{label} heeft --{flag} nodig",
+      "cantSupply": "{label} heeft een waarde nodig die deze CLI niet kan leveren ({missing}): update de CLI",
+      "nothingToSet": "Niets in te stellen",
+      "noKey": "Voor een {words} geef je geen sleutel op: Arroxy maakt er zelf een aan",
+      "nameOrFilter": "Geef de {words} op, of geef filters voor een set",
+      "noMatch": "Geen {words} gevonden",
+      "noTroubleMatch": "Om de huidige problemen van downloads te zien: {command}",
+      "noSiteMatch": "Om de sites van downloads te zien: {command}",
+      "fromNothing": "--from {from}: daar staat niets",
+      "sayWhere": "Geef de plek aan met één van --first, --last, --before of --after",
+      "needsSplit": " ({tasks, plural, one {# download} other {# downloads}}, {notices, plural, one {# melding} other {# meldingen}} hieronder)",
+      "figureEta": "klaar {eta}",
+      "figureUnknown": "Groottes bepalen…",
+      "setupLine": "{at} {tool} {version} ({kind}): {outcome}, {tries, plural, one {# download} other {# downloads}}, {seconds} s{error, select, none {} other {; laatste fout: {error}}}",
+      "reach": "(geldt voor {count, plural, one {# download} other {# downloads}}{stay, plural, =0 {} one {; # blijft gepauzeerd} other {; # blijven gepauzeerd}})",
+      "takesNoValues": "{verb} accepteert die waarden hier niet.",
+      "notOfferedFrom": "{verb} wordt niet aangeboden bij --from {from}.",
+      "doesntApply": "{verb} is nu niet van toepassing op deze {what}.",
+      "changeNumber": "een getal wijzigen: {command}",
+      "encodersOwn": "je huidige getallen: wijzig er een of voeg er meer toe; een encoder of woord dat je weglaat, krijgt die van Arroxy",
+      "encodersExample": "een voorbeeld: je getallen vervangen alles wat je eerder hebt ingesteld; een encoder of woord dat je weglaat, krijgt die van Arroxy",
+      "encodersOrder": "encoders zoals --set ze noemt, in de volgorde hierboven: {encoders}",
+      "nameItemAs": "Geef het item op als {form}, of via de link",
+      "nameListAs": "Geef de lijst op als {form}, of via de link",
+      "coreNamesNo": "De kern leverde geen {want} op voor {word}{why, select, none {} other {: {why}}}",
+      "needsApp": "{label} vereist de Arroxy-app: alleen een persoon kan dat daar doen",
+      "doesntApplySet": "{verb} is nu niet van toepassing op deze set.",
+      "keyPrompt": "Je sleutel voor {key} (er wordt niets getoond terwijl je typt): ",
+      "keyFromStdin": "De sleutel van stdin lezen in plaats van ernaar te vragen",
+      "keyNone": "Er is geen sleutel opgegeven: typ hem bij de prompt of geef hem via een pipe door met --stdin",
+      "keyOnCommandLine": "Een sleutel hoort nooit op de opdrachtregel, waar de shellgeschiedenis en proceslijsten hem bewaren: geef hem door via een pipe, of typ hem bij de prompt: {command}",
+      "ownKey": "of gebruik een eigen sleutel: {command}"
+    },
+    "core": {
+      "startDevDaemon": "Start de dev-daemon van deze checkout: {command}",
+      "opening": "Arroxy wordt geopend om de kern te starten. De eerste keer kan dit een minuut duren.",
+      "starting": "Wachten tot de kern van Arroxy is gestart. Dit kan een minuut duren.",
+      "openApp": "Open de Arroxy-app en probeer het opnieuw.",
+      "startCoreForFolder": "Start de Arroxy-kern die zijn gegevens bewaart in {folder}.",
+      "fixThenStart": "Los dat op en start hem dan opnieuw. {hint}",
+      "newerStarted": "Een nieuwere versie van Arroxy heeft hem gestart: los dat op en start hem dan opnieuw vanuit die versie.",
+      "fixThenRestartDev": "Los dat op en herstart dan de dev-daemon van deze checkout: {stop}, daarna {start}",
+      "fixThenRestartApp": "Los dat op en kies dan “Opnieuw starten” of “Opnieuw proberen” in de Arroxy-app, of voer arroxy daemon stop uit en open Arroxy opnieuw.",
+      "fixThenRestartOther": "Los dat op, voer dan arroxy daemon stop uit en start de Arroxy-kern die zijn gegevens bewaart in {folder} opnieuw.",
+      "couldntStart": "De Arroxy-kern kon niet starten: {cause}",
+      "notStarted": "Arroxy kon zijn kern niet starten: {message}.",
+      "noDisplay": "Arroxy kon hier niet worden geopend: er is geen bureaubladsessie gevonden om het in te tonen.",
+      "openToSee": "Open Arroxy om te zien waarom.",
+      "noneRunning": "Er draait geen Arroxy-kern.",
+      "stopping": "De Arroxy-kern wordt gestopt.",
+      "onceStopped": "Zodra hij is gestopt: {hint}",
+      "notAnswering": "De Arroxy-kern reageert niet: {message}.",
+      "forceStopHint": "Als dat zo blijft, beëindigt arroxy daemon force-stop hem.",
+      "closed": "De Arroxy-kern heeft de verbinding verbroken: {message}",
+      "unexpectedFrame": "Iets dat geen werkende Arroxy-kern is, heeft geantwoord: {message}.",
+      "unreadableFrame": "De kern van Arroxy stuurde iets dat deze opdracht niet kan lezen, dus de twee komen niet overeen. Werk Arroxy bij zodat beide dezelfde versie hebben.",
+      "noSession": "De Arroxy-kern heeft geen sessie geopend: {reason}",
+      "whatWorks": "Wat zonder kern werkt: {command}",
+      "stopped": "Arroxy is gestopt.",
+      "needCore": "De meeste opdrachten komen van de kern, dus ze ontbreken hieronder.",
+      "withData": "met ARROXY_DATA={data}, {command}"
+    },
+    "fixed": {
+      "keyOnCommandLine": "De sleutel van een site hoort nooit op de opdrachtregel, waar de shellgeschiedenis en proceslijsten hem bewaren: stuur de JSON van de aanroep in plaats daarvan via stdin: {command}",
+      "notJson": "Dat is geen geldige JSON: het gaat mis op regel {line}, kolom {column}",
+      "notJsonNested": "Dat is geen geldige JSON, en het is te diep genest om te zeggen waar het misgaat",
+      "emptyJson": "Er is geen JSON om te verzenden: de payload is leeg",
+      "problemOf": "{field}: {problem}",
+      "takesOneOf": "(een van {allowed})",
+      "takesOneOfOr": "(een van {allowed}, of {expected})",
+      "takesType": "(verwacht {expected})",
+      "addFlag": "(voeg --{flag} toe)",
+      "stateWithCode": "{state} ({code})",
+      "statusLine": "Arroxy {app}, contract {contract}, pid {pid}, sinds {since}",
+      "coreOlder": "De kern is ouder dan deze CLI (contract {theirs}, hier {ours}): werk de kern bij",
+      "cliOlder": "Deze CLI is ouder dan de kern (contract {ours}, daar {theirs}): werk de CLI bij",
+      "stoppingNow": "Als je nu stopt, wordt dit afgebroken:",
+      "stopAnyway": "Toch stoppen?",
+      "notStopped": "Niet gestopt: voeg --yes toe",
+      "stoppingStatus": "Wordt gestopt",
+      "noCoreRunning": "Er draait geen kern",
+      "killed": "Pid {pid} beëindigd",
+      "notKilledNotDaemon": "Niet beëindigd: het proces met pid {pid} is niet meer de kern die het detectiebestand aanwijst; beëindig het proces handmatig",
+      "notKilledRefused": "Niet beëindigd: het besturingssysteem weigerde pid {pid} te beëindigen; beëindig het proces handmatig",
+      "notKilledStillHeld": "Niet beëindigd: pid {pid} is afgesloten maar houdt de gegevensmap nog bezet; beëindig het proces handmatig",
+      "notKilledLockUnreadable": "Niet beëindigd: de vergrendeling van de gegevensmap is niet leesbaar; beëindig het proces handmatig",
+      "notKilledNoDiscovery": "Niet beëindigd: een proces heeft de gegevensmap vergrendeld maar schreef geen detectiebestand; beëindig het proces handmatig"
+    },
+    "questions": {
+      "noQuestionLeft": "verzoek {key} heeft geen vraag meer om te beantwoorden",
+      "downloadOrRequest": "geef een download of --request '<'sleutel'>' op, niet beide",
+      "requestPreselected": "--request antwoordt met de vooraf geselecteerde keuzes: het accepteert alleen --paused en --yes",
+      "nameDownload": "geef de download op waarvan je de vraag wilt beantwoorden, of een verzoek met --request '<'key'>'",
+      "cantAddWithoutStarting": "de vraag van taak {id} biedt geen antwoord dat de download toevoegt zonder te starten",
+      "doesntAskFlag": "taak {id} vraagt niet om {flag}",
+      "doesntAskInstead": "taak {id} vraagt niet wat er in plaats daarvan gemaakt moet worden",
+      "insteadUnknown": "taak {id} biedt {given} niet aan; de keuzes bij de vraag zijn: {offered}",
+      "keepOrAllBut": "--keep en --all-but zijn twee antwoorden: geef er één",
+      "doesntAskEntries": "taak {id} vraagt niet welke lijstitems",
+      "asksHowMany": "taak {id} vraagt hoeveel lijstitems: gebruik --how-many",
+      "asksWhichEntries": "taak {id} vraagt welke lijstitems: gebruik --keep of --all-but",
+      "noSlotEntries": "taak {id} vraagt niet welke lijstitems: geen --{flag}",
+      "noSlotEntriesOrCount": "taak {id} vraagt niet welke of hoeveel lijstitems: geen --{flag}",
+      "profileTakes": "--profile verwacht '<'lijstitems'>'='<'profiel'>', niet {given}"
+    },
+    "feedback": {
+      "showHeading": "feedback: wat een rapport naast jouw woorden bevat",
+      "showPlatform": "Arroxy {app}, {os} {release} {arch}, taal {language}",
+      "showDiagnostics": "diagnostische gegevens, meegestuurd tenzij je arroxy feedback send --no-diagnostics gebruikt:",
+      "noAddress": "Deze Arroxy kan zelf geen feedback versturen. Meld het in plaats daarvan op GitHub (je hebt een account nodig): {link}",
+      "writeSomething": "Schrijf wat je ons wilt vertellen",
+      "tooManyScreenshots": "Een rapport kan maximaal {max, plural, one {# schermafbeelding} other {# schermafbeeldingen}} bevatten, niet {given}. Zie {help}",
+      "cantRead": "Kan {file} niet lezen. Zie {help}",
+      "tooBig": "{file} is groter dan {bytes} bytes. Maak een kleinere met: cwebp -q 70 -resize 1600 0 in.png -o out.webp. Zie {help}",
+      "notWebp": "{file} is geen WebP-afbeelding. Maak er een met: cwebp -metadata none in.png -o out.webp. Zie {help}",
+      "dryRun": "Niet verzonden (--dry-run). Een rapport zou dit bevatten:",
+      "dryMessage": "bericht: {message}",
+      "dryContact": "contact: {contact}",
+      "dryScreenshots": "schermafbeeldingen: {count}",
+      "showContact": "contactgegevens van het laatste rapport, opnieuw meegestuurd tenzij je met --contact andere opgeeft: {contact}"
+    },
+    "main": {
+      "noCommand": "{command} heeft geen opdracht \"{name}\".",
+      "noFlag": "{command} heeft geen optie {flag}.",
+      "didYouMean": "Bedoelde je {names}?",
+      "everythingItTakes": "Alles wat het accepteert: {command}",
+      "schemaUnreadable": "{message}, hoewel de contractversie gelijk is aan die van deze CLI: een fout in de kern, dus er kan geen opdracht van worden gemaakt"
+    },
+    "mcp": {
+      "about": "Arroxy via MCP aanbieden aan een AI-agent; een agenthost start dit",
+      "help": "{command} biedt Arroxy via MCP aan een AI-agent aan, via de standaardinvoer en -uitvoer. Een agenthost start het zodra Arroxy bij de MCP-servers van de host staat. De instellingen van de meeste hosts accepteren deze vermelding:\n\n{config}",
+      "line": "Een host die om een opdrachtregel vraagt, krijgt: {line}",
+      "lineWith": "Een host die om een opdrachtregel vraagt, krijgt {line}, met {env} ingesteld.",
+      "permissions": "Met rechten per hulpprogramma kan een host write zonder vragen laten uitvoeren en bij delete elke keer blijven vragen.",
+      "unsupported": {
+        "portable": "De draagbare versie pakt zichzelf bij elke start uit in een nieuwe map, dus geen enkele agenthost kan er een opdracht voor bewaren. Installeer Arroxy om het aan een host toe te voegen.",
+        "not_moved": "Arroxy draait nog vanaf de schijfkopie, op een plek die verdwijnt zodra Arroxy stopt. Verplaats Arroxy naar Apps en open het daar om het aan een agenthost toe te voegen."
+      },
+      "noArguments": "{command} accepteert geen argumenten, maar kreeg {argument}.",
+      "terminal": "{command} is bedoeld om door een agenthost te worden gestart, niet in een terminal."
+    },
+    "why": {
+      "met": "voldaan",
+      "lostTo": "verloren van \"{reason}\"",
+      "notOffered": "geen enkel formaat voldoet hieraan",
+      "unknown": "het formaat vermeldt het niet",
+      "thumbnail": "miniatuur",
+      "pickedNoFormat": "{what}: gekozen op basis van het volgende, in deze volgorde:",
+      "pickedFormatByYou": "{what}: formaat {format}, het formaat dat je hebt gekozen",
+      "pickedFormatMatched": "{what}: formaat {format}, komt aan de hand van wat je te zien kreeg overeen met het formaat dat je koos",
+      "pickedFormatByRules": "{what}: formaat {format}, gekozen op basis van het volgende, in deze volgorde:",
+      "withFlag": "{reason} ({flag})",
+      "withVerdict": "{reason}: {verdict}",
+      "decided": "bepaalde de keuze"
+    },
+    "flags": {
+      "timeExpected": "een tijd zoals 90, 1:30 of 1:02:05",
+      "troubleExpected": "de code van een probleem, zoals sign_in, cooldown of folder_full, dan een dubbele punt en de site, het hulpprogramma of de map waar het om gaat; arroxy task list --count-by trouble toont ze allemaal"
+    },
+    "goBack": {
+      "noWayBack": "Deze Arroxy is niet over een eerdere Arroxy heen geïnstalleerd, dus er is niets om naar terug te gaan.",
+      "intro": "rollback: zo ga je terug naar je eerdere Arroxy. Arroxy doet hier niets van voor je.",
+      "removeCommand": "In het venster van Arroxy: Instellingen, Deze computer, dan Verwijderen naast de opdracht arroxy"
+    },
+    "notes": {
+      "title": "Nieuw in {version}",
+      "otherLanguage": "Arroxy heeft geen releaseopmerkingen in {asked}, dus ze worden in {shown} getoond.",
+      "none": "Deze Arroxy-versie bevat zelf geen releaseopmerkingen voor {version}.",
+      "page": "De pagina van de hele release: {page}"
+    },
+    "import": {
+      "noQuestion": "Er is geen vraag over je eerdere Arroxy: die is al beantwoord, of deze Arroxy heeft geen eerdere installatie gevonden.",
+      "question": "import: overnemen wat je in je eerdere Arroxy had?",
+      "howToAnswer": "Er komt niets over totdat je antwoordt: arroxy import bring --all neemt alles hieronder over,\n--group en --profile nemen alleen over wat ze noemen, en arroxy import start-fresh neemt niets over.",
+      "cantRead": "De instellingen van je eerdere Arroxy kunnen nu niet worden gelezen: {reason}.",
+      "groupsHeading": "instellingen, per groep (--group):",
+      "profilesHeading": "profielen (--profile, per id):",
+      "staysBehind": "blijft achter: {what}",
+      "staysBehindAlways": "blijft achter, wat je ook overneemt: {what}",
+      "wayBack": "De instellingen van je eerdere Arroxy blijven zoals je ze hebt achtergelaten. Voer arroxy rollback show uit om ernaar terug te gaan.",
+      "profile": "{id}: {name}, {made, select, true {een nieuw profiel, {profile}} other {{changes, select, true {wijzigt het ingebouwde profiel {profile}} other {het ingebouwde profiel {profile}}}}}{hidden, select, true {, verborgen} other {}}{shown, select, true {, zichtbaar} other {}}{active, select, true {, het profiel waarmee je downloadde, dat het profiel van deze computer wordt} other {}}",
+      "nameWhat": "Geef met --group of --profile aan wat je wilt overnemen, of neem alles over met --all; arroxy import start-fresh neemt niets over",
+      "listsNo": "De vraag noemt geen {what}; arroxy import show toont wat erin staat",
+      "answered": "Beantwoord. arroxy queue show laat zien wat er is overgekomen.",
+      "languageUnsupported": "Arroxy is nog niet in het {language} vertaald, dus toont het de systeemtaal, of Engels als die ook nog niet vertaald is."
+    },
+    "words": {
+      "notice": "melding: {words}{needsPerson, select, true { (je moet iets doen)} other {}}",
+      "why": "waarom: {reason}"
+    },
+    "report": {
+      "notFoundBeside": "geen {noun} {key} om het naast te plaatsen",
+      "notFoundBesideUnnamed": "geen {noun} om het naast te plaatsen",
+      "notFoundNames": "Arroxy heeft geen {kind} voor wat in het veld {field} staat",
+      "notFoundKind": "zo'n {kind} bestaat niet",
+      "notFoundRecord": "{record} bestaat niet",
+      "notFoundNone": "zo'n record bestaat niet",
+      "didYouMean": "Bedoelde je een van deze?",
+      "absent": "Bestaat niet: {record}",
+      "seeThem": "Bekijk ze: {command}",
+      "sizeUnknown": "een onbekend aantal downloads",
+      "size": "{known, select, true {} other {tot }}{count, plural, one {# download} other {# downloads}}{skipped, plural, =0 {} one { (# al in de bibliotheek, weggelaten)} other { (# al in de bibliotheek, weggelaten)}}",
+      "outcome": "{what}: {outcome, select, refused {niet gewijzigd} other {{outcome}}}",
+      "set": "{count, plural, one {# download} other {# downloads}}",
+      "setOther": "ieder {noun} waarop de selectie past",
+      "skipped": "overgeslagen: {why}",
+      "readAgain": "lees het opnieuw: {command}",
+      "startAnyway": "om ze toch te starten, voer het opnieuw uit met --yes",
+      "actionRun": "{action}: {command}",
+      "actionInApp": "{action}: in de Arroxy-app",
+      "runInTerminal": "Voer dit uit in een terminal op de computer waarop Arroxy draait:\n  {command}",
+      "readBrowserSignIns": "Om een site de aanmeldingen van {browser} te laten lezen, voer je dit uit met de sleutel van die site in plaats van youtube (`arroxy signin list` toont de sleutel van elke site):\n  {command}",
+      "previewImport": "Bekijk wat er zou worden overgenomen en antwoord daarna:\n  {command}",
+      "showSetting": "Bekijk de instelling:\n  {command}",
+      "releaseNotes": "Lees wat er nieuw is:\n  {command}",
+      "signInSource": "{label}.",
+      "signInSourceThen": "{label}. {after}.",
+      "updateQuitRun": "{intro, select, no {} other {Versie {version} is uit. }}Om bij te werken sluit je Arroxy en voer je dan dit uit in een terminal op de computer waarop Arroxy draait:",
+      "updateRun": "{intro, select, no {} other {Versie {version} is uit. }}Om bij te werken voer je dit uit in een terminal op de computer waarop Arroxy draait:",
+      "updateMove": "{intro, select, no {} other {Versie {version} is uit. }}Om bij te werken verplaats je Arroxy naar de map Apps op de computer waarop Arroxy draait en open je het daarvandaan.",
+      "updateDownload": "{intro, select, no {} other {Versie {version} is uit. }}Om bij te werken download je het via {link}",
+      "updateOther": "{intro, select, no {} other {Versie {version} is uit. }}{how}"
+    },
+    "follow": {
+      "taskNeedsYou": "taak {id}{titled, select, true { \"{title}\"} other {}} heeft jou nodig{waiting, select, true {: {why}} other {}}",
+      "taskNotice": "taak {id}{titled, select, true { \"{title}\"} other {}}: {words}",
+      "stillGoing": "Nog bezig: wachttijd verstreken",
+      "taskRef": "taak {id}",
+      "sameItemAs": "{why}, net als lijstitem {entry}",
+      "notSet": "niet ingesteld",
+      "isSet": "{name} is ingesteld",
+      "isValue": "{name} is {values}",
+      "either": "{first} of {second}",
+      "both": "{first} en {second}",
+      "orWhile": "{first}, of zolang {second}",
+      "onlyWhile": "alleen zolang {condition}",
+      "builtIn": "ingebouwd in {profile}",
+      "builtInOwn": "ingebouwd in het bijbehorende profiel",
+      "automatic": "Automatisch",
+      "fromDefaults": "uit je standaardkeuzes",
+      "fromProfile": "uit {profile}",
+      "fromOwn": "uit het bijbehorende profiel",
+      "suggested": "voorgesteld: {shown}",
+      "suggestedFrom": "voorgesteld: {shown}, {from}",
+      "suggestedMark": "(voorgesteld)",
+      "missingHas": "De link bevat {has}.",
+      "missingEntriesTitle": "{count, plural, one {# hiervan heeft} other {# hiervan hebben}} geen {kind}",
+      "missingEntriesSkip": "Zonder actie worden ze overgeslagen; met --instead worden ze gedownload met het genoemde profiel.",
+      "missingKind": "{kind, select, audio {audio} images {afbeeldingen} documents {bestanden} subtitles {ondertiteling} picture {beeld} video {video} transcript {een transcript} as_served {alles} other {{kind}}}",
+      "overTab": "(over {tab, select, videos {het tabblad Video's} shorts {het tabblad Shorts} streams {de eerdere livestreams} podcasts {het tabblad Podcasts} releases {het tabblad Releases} playlists {het tabblad Afspeellijsten} other {}} van het kanaal)",
+      "entryCount": "({held, plural, one {# {entryWord, select, videos {video} tracks {nummer} posts {post} other {item}}} other {# {entryWord, select, videos {video's} tracks {nummers} posts {posts} other {items}}}}{partial, select, true { tot nu toe gelezen} other {}}{had, plural, =0 {} one {, je hebt er #} other {, je hebt er #}}{hadRest, plural, =0 {} one {{had, plural, =0 {, je hebt er} one { en} other { en}} # die nog niet gelezen is} other {{had, plural, =0 {, je hebt er} one { en} other { en}} # die nog niet gelezen zijn}})",
+      "listingMore": "(lijst wordt verder gelezen)",
+      "listingStopped": "(lezen van de lijst gestopt: {why})",
+      "haveIt": "(heb je al)",
+      "answeringStarts": "Met dit antwoord start je {size}{ask, select, true {: voeg --yes toe} other {}}",
+      "asks": "taak {id} vraagt:",
+      "asksNothing": "taak {id} vraagt niets",
+      "lookingUp": "taak {id}: Arroxy zoekt de link nog op voordat de vraag kan verschijnen",
+      "whichEntries": "Welke {entryWord, select, videos {video's} tracks {nummers} posts {posts} other {items}} downloaden",
+      "howManyEntries": "Hoeveel downloaden",
+      "channels": "{count, plural, one {# kanaal} other {# kanalen}}",
+      "kHz": "{kHz, number} kHz",
+      "stableVolume": "Stabiel volume",
+      "streamed": "gestreamd",
+      "wholeOnly": "alleen in zijn geheel",
+      "enhancedBitrate": "verbeterde bitrate",
+      "spatialAudio": "ruimtelijke audio",
+      "aiUpscaled": "AI-opgeschaald",
+      "aboutSize": "ongeveer {size}",
+      "twinCopy": "(Kopie met stabiel volume {twin}: alleen via --set)",
+      "twinSuggested": "(de bijbehorende kopie met stabiel volume wordt aangeraden)",
+      "pictureAndSound": "Beeld en audio",
+      "picture": "Beeld",
+      "sound": "Audio",
+      "soundIn": "Audio {language}",
+      "original": "origineel",
+      "aiDubbed": "AI-nagesynchroniseerd",
+      "audioDescription": "audiodescriptie",
+      "other": "Overig",
+      "subtitles": "Ondertiteling",
+      "madeAutomatically": "automatisch gemaakt",
+      "formatsHint": "(typ in een terminal de nummers die je wilt, zoals {example}; met --set een lijst: {shape})",
+      "linkStarts": "(de link begint bij {time}: {command} laat het onderdeel daar beginnen)",
+      "lengthUnknown": "(de lengte is onbekend: typ de tijden; voor een deel tot het einde laat je `to` weg)",
+      "runs": "(de video duurt {length}{chapters, plural, =0 { en heeft geen hoofdstukken} one { en heeft # hoofdstuk} other { en heeft # hoofdstukken}})",
+      "chapter": "Hoofdstuk {n}",
+      "span": "{from} tot {to}",
+      "askTime": "{name}, {end, select, from {van} other {tot}} (een tijd zoals 90, 1:30 of 1:02:05; leeg: {end, select, from {het begin} other {het einde}}): ",
+      "askTimeAgain": "{name}, {end, select, from {van} other {tot}} (“{typed}” is geen tijd; een tijd zoals 90, 1:30 of 1:02:05; leeg: {end, select, from {het begin} other {het einde}}): ",
+      "answerStarts": "Het antwoord start {size}. Wil je ze starten?",
+      "listMoreFirst": "Eerst meer lijstitems ophalen? [y/N] ",
+      "pipeLinks": "--from - leest links die via een pipe worden aangeleverd, zoals: cat links.txt | arroxy add --from -",
+      "cantReadFile": "Kan {from} niet lezen: geef een bestand met links op, of - voor links via een pipe",
+      "hostsMore": "{hosts}, {count, plural, one {nog # site} other {nog # sites}}",
+      "timeoutExpected": "een tijdsduur, zoals 30s, 10m of 1h30m",
+      "allSitesNeedsFrom": "--all-sites hoort bij --from, dat een bestand met links opgeeft",
+      "nameToAdd": "Geef een link op om toe te voegen, of --from een bestand met links",
+      "everyLinkElsewhere": "Elke link in {from} verwijst naar een andere site ({hosts}): voeg --all-sites toe om {count, plural, one {de link} other {ze}} toch te versturen",
+      "noneDownloadable": "Arroxy kan geen enkele link in {from} downloaden",
+      "noLinks": "Geen links in {from}",
+      "leftOut": "Weggelaten: {count, plural, one {# link} other {# links}} naar andere sites ({hosts}), waar op de meeste pagina's niets te downloaden valt; --all-sites verstuurt deze ook",
+      "skippedLinks": "Overgeslagen: {count, plural, one {# link die Arroxy niet kan downloaden of die eerder in de lijst staat} other {# links die Arroxy niet kan downloaden of die eerder in de lijst staan}}",
+      "added": "{outcome}: {count, plural, one {# taak} other {# taken}}",
+      "profile": "profiel: {profile} ({from, select, download {gekozen voor deze download} site {profiel van {site}} other {je profiel}})",
+      "output": "{output, select, media {download} metadata {infobestand} list_files {eigen bestanden van de lijst} playlist {afspeellijstbestand} other {{fallback}}}: {path}",
+      "unreadUnknown": "{fields}: bekend zodra Arroxy de link opzoekt",
+      "unreadMissing": "{fields}: de site levert hiervoor geen waarde",
+      "needs": "nodig: {what}"
+    },
+    "values": {
+      "setTakes": "--set verwacht {form}, niet {given}",
+      "setNotJson": "--set {key}: geen JSON"
+    }
+  },
+  "refusal": {
+    "unsupported": "Deze kern kent sommige namen niet: de kern is ouder, of een naam is verkeerd gespeld",
+    "invalid": "Sommige waarden worden door deze kern niet geaccepteerd",
+    "not_built": "Deze kern ondersteunt dit nog niet",
+    "stale": "Gewijzigd sinds het werd gelezen"
+  },
+  "takes": {
+    "number": "een getal",
+    "text": "tekst",
+    "true_or_false": "true of false",
+    "null": "null",
+    "object": "een object",
+    "list": "een lijst",
+    "value": "een waarde",
+    "ordered": "{low} hoogstens {high}",
+    "rfc3339_time": "een RFC 3339-tijd",
+    "rfc3339_date": "een RFC 3339-datum",
+    "positive_milliseconds": "een positief aantal milliseconden",
+    "milliseconds": "milliseconden, niet negatief",
+    "bytes": "bytes, niet negatief",
+    "count_one_or_more": "een aantal van één of meer",
+    "count": "een aantal, niet negatief",
+    "sequence_number": "een versievolgnummer, niet negatief",
+    "number_above_zero": "een getal boven 0",
+    "number_one_or_more": "een getal van 1 of meer",
+    "list_not_empty": "een lijst met ten minste één lijstitem",
+    "port": "een poort, 1 tot 65535",
+    "path": "een absoluut pad, of een pad onder ~/",
+    "folder": "een van de gebruikelijke mappen downloads, music, videos, pictures, documents of desktop, alleen of met mappen eronder zoals videos/Channels; of een pad, absoluut of onder ~/",
+    "name_template": "een naamsjabloon van letterlijke tekst, / tussen mappen, en velden: '{field}', '{field:02}', '{a|b}'; de velden: {fields}",
+    "item_name_template": "een naamsjabloon opgebouwd uit letterlijke tekst, / tussen mappen en velden: '{field}', '{field:02}', '{a|b}', waarvan de bestandsnaam '{title}' of '{id}' bevat; de velden: {fields}",
+    "part_end_after_start": "een onderdeel waarvan het einde na het begin komt",
+    "profile_folder": "de mapnaam van een profiel, of een absoluut pad naar een map",
+    "cause_of_code": "de oorzaak van de code die het meldt",
+    "hotkey_key": "A–Z, 0–9, F1–F24 of een van {keys}",
+    "hotkey": "een letter, cijfer of benoemde toets met de primaire modificatietoets en Shift of Alt, maar geen toetsen die andere apps gebruiken, zoals Opnieuw uitvoeren; F1–F24 mogen ook los worden gebruikt; op zijn eigen besturingssysteem weigert de kern er nog meer",
+    "zoom_percent": "een zoompercentage van {min} tot {max}",
+    "name_with_text": "een naam met wat tekst erin",
+    "saved_layer": "profile:'<key>' of defaults",
+    "base64_picture": "een base64-afbeelding",
+    "picture_at_most_bytes": "een afbeelding van maximaal {max} bytes",
+    "message_with_text": "een bericht met wat tekst erin",
+    "message_at_most_characters": "een bericht van hoogstens {max} tekens",
+    "contact_at_most_characters": "contactgegevens van maximaal {max} tekens",
+    "at_most_screenshots": "hoogstens {max} schermafbeeldingen",
+    "at_most_one_of": "hoogstens één van {names}",
+    "field_or_part": "een van {fields}, of een deel daarvan via een pad met punten, zoals {example}"
+  }
+}

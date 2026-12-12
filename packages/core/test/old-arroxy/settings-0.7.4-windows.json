@@ -1,0 +1,83 @@
+{
+  "common": {
+    "defaultOutputDir": "c:\\users\\ann\\downloads\\",
+    "rememberLastOutputDir": true,
+    "networkPacingPreset": "balanced",
+    "clipboardWatchEnabled": true,
+    "hotkeyEnabled": true,
+    "hotkeyAccelerator": "Ctrl+Alt+V",
+    "analyticsEnabled": true,
+    "filenameTemplate": "{title} [{id}]",
+    "uiStyle": "aurora",
+    "nativeAudioPreference": "compatible",
+    "hdrPreference": "auto",
+    "builtinProfileNamesMigrated": true,
+    "cookiesMode": "file",
+    "cookiesPath": "C:\\Users\\Ann\\AppData\\Roaming\\Arroxy\\cookies.txt",
+    "binaryOverrides": {
+      "ytDlp": "D:\\Tools\\yt-dlp.exe",
+      "ffprobe": "D:\\Other\\ffprobe.exe"
+    },
+    "firstRunCompleted": true,
+    "launchCount": 40
+  },
+  "playlist": {},
+  "profiles": {
+    "active": {
+      "kind": "builtin",
+      "id": "hd-1080"
+    },
+    "custom": [
+      {
+        "id": "d4e5f6a7-0b1c-4d2e-9f3a-5b6c7d8e9f01",
+        "name": "Archive",
+        "icon": "archive",
+        "enabled": true,
+        "media": {
+          "kind": "video-audio",
+          "goal": "best-picture",
+          "tier": "best",
+          "fileType": "auto",
+          "audio": {
+            "native": {
+              "kind": "default"
+            }
+          }
+        },
+        "subtitles": {
+          "enabled": false,
+          "languages": [],
+          "source": "manual-first",
+          "mode": "sidecar",
+          "format": "srt"
+        },
+        "output": {
+          "kind": "fixed",
+          "dir": "E:\\Media\\Archive"
+        },
+        "filename": {
+          "kind": "default"
+        },
+        "subfolder": {
+          "enabled": false,
+          "name": ""
+        },
+        "sponsorBlock": {
+          "mode": "off",
+          "categories": []
+        },
+        "embed": {
+          "chapters": true,
+          "metadata": true,
+          "thumbnail": false,
+          "description": false,
+          "thumbnailSidecar": false
+        },
+        "createdAt": "2026-08-11T10:00:00.000Z",
+        "updatedAt": "2026-08-11T10:00:00.000Z"
+      }
+    ],
+    "overrides": [],
+    "enabledOverrides": {}
+  }
+}

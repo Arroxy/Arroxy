@@ -1,0 +1,54 @@
+// What the suites that run the real tools share: a tool unpacked from the
+// dev tools cache (@arroxy/dev/tools) and a plain spawner.  Without the
+// cache a suite fails, never skips.
+
+import { spawn } from "node:child_process";
+import * as readline from "node:readline";
+import type { Readable } from "node:stream";
+import { Effect, Layer, Sink, Stream } from "effect";
+import { Spawner, type ToolName, type ToolRef } from "@arroxy/engine/values";
+import { tempFolder } from "@arroxy/dev/temp";
+import { unpackDevTool } from "@arroxy/dev/tools";
+
+export { tempFolder };
+
+// The cache's newest version of `name` for this machine, unpacked into a
+// folder of its own.
+export const unpackTool = (name: ToolName): Promise<ToolRef> =>
+  unpackDevTool(name, tempFolder(name));
+
+const linesOf = (r: Readable) =>
+  Stream.fromAsyncIterable(readline.createInterface({ input: r, crlfDelay: Infinity }), () => {
+    throw new Error("unreadable output");
+  });
+// A plain spawner for the test: each process lives as long as its scope.
+export const spawner = Layer.succeed(Spawner, {
+  spawn: (c) =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        const file = c.tool.files[c.file ?? Object.keys(c.tool.files)[0]!]!;
+        const p = spawn(file, [...c.args], {
+          cwd: c.cwd,
+          env: { ...process.env, ...c.env },
+          windowsHide: true,
+          stdio: ["pipe", "pipe", "pipe"],
+        });
+        p.on("error", () => {});
+        return p;
+      }),
+      (p) =>
+        Effect.sync(() => {
+          if (p.exitCode === null) p.kill();
+        }),
+    ).pipe(
+      Effect.map((p) => ({
+        stdin: Sink.drain,
+        stdout: linesOf(p.stdout),
+        stderr: linesOf(p.stderr),
+        exit: Effect.callback<number>((resume) => {
+          if (p.exitCode !== null) resume(Effect.succeed(p.exitCode));
+          else p.once("close", (code) => resume(Effect.succeed(code ?? 1)));
+        }),
+      })),
+    ),
+});

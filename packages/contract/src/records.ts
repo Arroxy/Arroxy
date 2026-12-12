@@ -1,0 +1,1432 @@
+// Records: what `get` returns for one ref, what `find` pages and what
+// `watch` keeps live.  One union for all three, so a client renders a record
+// the same way whichever call brought it.
+//
+// Every record has the same envelope: its ref, its revision (ARCHITECTURE.md,
+// Contract and handshake, "A revision counts changes to what a user can
+// write"), the core's one-line English message, the notices it carries and
+// the actions that apply now.  A writable record adds its `spec`
+// (writes.ts) and, where it has one, its own want.  The rest is read-only
+// status, worked out when asked where the notes say so (completeness, a
+// subscription's state).
+//
+// `get` of a ref that names nothing answers `absent`, never an error: one
+// place for "not found", with the nearest keys.
+
+import { Schema } from "effect";
+import {
+  AddKey,
+  ClientKind,
+  LayerCode,
+  LiveKind,
+  Resource,
+  TaskSection,
+  StepKind,
+  Bytes,
+  Count,
+  DaemonState,
+  DeviceId,
+  EntryId,
+  GroupWant,
+  Instant,
+  ItemKey,
+  Duration,
+  Offset,
+  Owner,
+  PartId,
+  Path,
+  Pin,
+  PlaceName,
+  ProfileGroupId,
+  ProfileKey,
+  ProfileState,
+  Progress,
+  RecordedState,
+  ResultState,
+  Revision,
+  SignInState,
+  SiteKey,
+  Stamp,
+  StepId,
+  StepState,
+  SubscriptionState,
+  Tallied,
+  TaskId,
+  TaskWant,
+  ProfileFrom,
+  SitePath,
+} from "./base.ts";
+import { DefaultsLayer, ProfileResolved, ResolvedChoices } from "./choices.ts";
+import {
+  annotate,
+  arr,
+  enumOf,
+  type Field,
+  type Fields,
+  OwnJson,
+  literal,
+  nullOr,
+  oneOf,
+  opt,
+  struct,
+  tagged,
+  Yes,
+  OwnText,
+  SiteText,
+  SiteJsonObject,
+} from "./codec.ts";
+import {
+  CatalogKind,
+  coded,
+  ifStopped,
+  turnedAway,
+  TurnedAwayCode,
+  IfStoppedCode,
+  updateHow,
+  UpdateHowCode,
+  actionOn,
+  goBack,
+  GoBackCode,
+  ImportFailed,
+  ImportGroup,
+  ImportLeft,
+  ImportLeftLine,
+  Tried,
+} from "./codes.ts";
+import { Action, Failure, Hold, Notice, Wait } from "./outcomes.ts";
+import { EntryNumbers, Format, Offer, PartPick } from "./plan.ts";
+import { Question } from "./questions.ts";
+import {
+  AddOne,
+  CoreRef,
+  DeviceOne,
+  EntryOne,
+  Group,
+  ItemOne,
+  ListedOne,
+  ProfileGroupOne,
+  ProfileOne,
+  QueueOne,
+  Ref,
+  ResultOne,
+  SchemaOne,
+  ThumbnailOne,
+  DiagnosticsOne,
+  FeedbackOne,
+  ImportOne,
+  GoBackOne,
+  NotesOne,
+  SignInOne,
+  SiteOne,
+  Tally,
+  TaskOne,
+  Trouble,
+  WalkKey,
+} from "./refs.ts";
+import {
+  BuiltInCode,
+  Catalog,
+  ChoiceKey,
+  ComputerProxy,
+  FilterKey,
+  IconCode,
+  Input,
+  Kind,
+  LibraryType,
+  EntryWord,
+  ListKind,
+  OutputCode,
+  SettingKey,
+  SignInMode,
+  StartingGroupCode,
+  settingFields,
+  settingKeyMessages,
+  AudioCodec,
+  ConvertTarget,
+  EncoderId,
+  VideoCodec,
+} from "./values.ts";
+import {
+  AddFacts,
+  AddW,
+  DefaultsGlobal,
+  DefaultsTyped,
+  DefaultsW,
+  DeviceShipped,
+  DeviceW,
+  ProfileGroupW,
+  ProfileW,
+  PushSource,
+  SettingW,
+  SignInW,
+  SiteW,
+  TaskW,
+  TypeDefaultsW,
+  SavedLayer,
+  Size,
+} from "./writes.ts";
+
+const envelope = {
+  revision: Revision,
+  message: SiteText,
+  notices: arr(Notice),
+  actions: arr(Action),
+};
+// Every action code a record carries, its own or on a notice, failure, hold
+// or question of its (a question's composed answer too), with the record
+// type it sits on; a nested record's actions are its own, an entry's
+// decision's `taskState` carries its task's (a failure's fixes call the
+// task), and an action outside any record (a report's Undo) is left out.
+const carried = (
+  tag: string | undefined,
+  v: unknown,
+  out: Array<readonly [string, string]>,
+): Array<readonly [string, string]> => {
+  if (Array.isArray(v)) {
+    for (const x of v) carried(tag, x, out);
+    return out;
+  }
+  if (typeof v !== "object" || v === null) return out;
+  const o = v as { readonly [k: string]: unknown };
+  const here = typeof o["_tag"] === "string" && "ref" in o && "actions" in o ? o["_tag"] : tag;
+  for (const [k, x] of Object.entries(o))
+    if ((k === "actions" || k === "profileActions") && Array.isArray(x)) {
+      for (const a of x as ReadonlyArray<{ readonly code?: unknown }>)
+        if (here !== undefined && typeof a?.code === "string") out.push([a.code, here]);
+    } else if (k === "answer" && "prompts" in o) {
+      const code = (x as { readonly code?: unknown } | undefined)?.code;
+      if (here !== undefined && typeof code === "string") out.push([code, here]);
+    } else carried(k === "taskState" ? "task" : here, x, out);
+  return out;
+};
+
+// Where an update's download stands: the core downloads it on Install, and
+// once it is ready the app installs from that copy (see docs/adr/0011-every-request-on-the-users-route.md).
+export const updateStates = {
+  offered: "Not downloaded",
+  downloading: "Downloading",
+  ready: "Downloaded",
+} as const;
+
+// What each tool state means, which a client shows beside the tool.
+export const toolStates = {
+  ready: "Ready",
+  // The version that runs is ready; a newer one waits for Resume.
+  update_held: "Updates when downloads resume",
+  // None is ready, and its setup waits for Resume.
+  setup_held: "Set up when downloads resume",
+  setting_up: "Being set up",
+  // An older version runs while the newest is set up.
+  updating: "Updating",
+  // Its download got no answer; tried again shortly.
+  offline: "Waiting for an internet connection",
+  missing: "Not installed",
+  failed: "Setting up failed",
+} as const;
+
+// The actions in any answer that sit on a record whose type their
+// code's `on` doesn't list.  The core's bug, which the front refuses to
+// serve; a client never judges it, so an older client still reads a newer
+// core.  A plain function, not a schema check: a check on every record makes
+// building the served JSON Schema take seconds.
+export const strayActions = (answer: unknown) =>
+  carried(undefined, answer, []).filter(
+    ([code, on]) =>
+      !((actionOn as { readonly [c: string]: ReadonlyArray<string> })[code] ?? [on]).includes(on),
+  );
+
+/**
+ * `answer` without the actions whose codes `drop` holds, wherever an action
+ * stands: in a record's, notice's, failure's or hold's `actions`, in
+ * `profileActions`, or as a question's composed answer.  Nothing else is
+ * touched, so a code that only names an action (a schema's catalog) stays.
+ * Returns `answer` itself when it held none of them.
+ */
+export const withoutActions = (answer: unknown, drop: ReadonlySet<string>): unknown => {
+  if (Array.isArray(answer)) {
+    const out = answer.map((x) => withoutActions(x, drop));
+    return out.some((y, i) => y !== answer[i]) ? out : answer;
+  }
+  if (typeof answer !== "object" || answer === null) return answer;
+  const o = answer as { readonly [k: string]: unknown };
+  const dropped = (a: unknown) =>
+    drop.has((a as { readonly code?: unknown } | null)?.code as string);
+  let changed = false;
+  const out: { [k: string]: unknown } = {};
+  for (const [k, x] of Object.entries(o)) {
+    let y = x;
+    if ((k === "actions" || k === "profileActions") && Array.isArray(x)) {
+      if (x.some(dropped)) y = x.filter((a) => !dropped(a));
+    } else if (k === "answer" && "prompts" in o) {
+      if (dropped(x)) {
+        changed = true;
+        continue;
+      }
+    } else y = withoutActions(x, drop);
+    if (y !== x) changed = true;
+    out[k] = y;
+  }
+  return changed ? out : answer;
+};
+
+const record = <const T extends string, R extends Field, const F extends Fields>(
+  tag: T,
+  ref: R,
+  fields: F,
+) => tagged(tag, { ref, ...envelope, ...fields });
+
+const Identity = enumOf("Identity", {
+  anonymous: "Anonymous",
+  signed_in: "With the site's sign-in",
+});
+
+// ---- Tasks.
+
+const EncoderPlace = enumOf("EncoderPlace", { cpu: "The processor", gpu: "The graphics card" });
+const PassFile = enumOf("PassFile", { mp4: "MP4", mkv: "Matroska", webm: "WebM" });
+
+export const Step = struct({
+  id: StepId,
+  kind: StepKind,
+  state: StepState,
+  outputs: arr(OutputCode),
+  resource: opt(Resource),
+  // What a pass does, once Media has read its inputs, and once it has
+  // ended, what it did; kept while the daemon runs, as `encoder` is.
+  op: opt(
+    enumOf("PassOp", {
+      merge: "Merging picture and sound",
+      extract: "Taking out the sound or picture",
+      convert: "Converting the sound",
+      convert_picture: "Converting the picture",
+      embed: "Embedding subtitles, chapters, tags or a cover",
+      cut: "Cutting out a section or SponsorBlock's segments",
+      split: "Splitting into chapters",
+      inspect: "Reading the files",
+    }),
+  ),
+  progress: opt(Progress),
+  // What converts the picture, once a pass running `convert_picture` has
+  // chosen: the processor or the graphics card, and the encoder by its
+  // name for people, such as x264 or Apple VideoToolbox.  The one that
+  // ran, after any fallback, kept while the daemon runs, as `attempt` is.
+  encoder: opt(struct({ on: EncoderPlace, name: OwnText })),
+  // A pass that converted the picture, once it has ended, kept after a
+  // restart: how long it ran in milliseconds, the bytes of the files it read
+  // and of the file it made, whether it made HDR into SDR, and whether the
+  // processor converted because the graphics card failed.
+  converted: opt(
+    struct({
+      took: opt(Duration),
+      before: Bytes,
+      after: Bytes,
+      sdr: opt(Yes),
+      fellBack: opt(Yes),
+    }),
+  ),
+  // A pass converting the picture: the codec it makes the picture in, and
+  // for a video, the file format it puts the picture and the sound into.
+  to: opt(ConvertTarget),
+  into: opt(PassFile),
+  // The attempt running or last ended: whether it went out signed in, on
+  // which route, with which engine and the engine's own strategy, and
+  // whether the site proof it asked for went with it (absent: it asked for
+  // none).  Kept while the daemon runs: after a restart a step shows none
+  // until it runs again.
+  attempt: opt(
+    struct({
+      n: Schema.Int,
+      engine: OwnText,
+      identity: Identity,
+      route: enumOf("RouteKind", { direct: "Direct", proxy: "Through a proxy" }),
+      strategy: opt(OwnText),
+      siteProof: opt(
+        enumOf("SiteProof", {
+          sent: "Sent the site's proof",
+          none: "Went without the site's proof",
+        }),
+      ),
+    }),
+  ),
+  // The downloaders' turns before the attempt shown, at a probe's ladder,
+  // each with what it answered; kept while the daemon runs, as `attempt` is.
+  tried: opt(arr(Tried)),
+  hold: opt(Hold),
+});
+
+export const Output = struct({
+  output: OutputCode,
+  // Which part, when an output has several, such as one subtitle track of three.
+  part: opt(PartId),
+  language: opt(SiteText),
+  required: Schema.Boolean,
+  state: enumOf("OutputState", {
+    pending: "Not delivered yet",
+    delivered: "Delivered",
+    not_made: "Ended without it, as a notice",
+  }),
+  files: arr(SitePath),
+});
+
+export const OriginLevel = struct({
+  list: ItemKey,
+  task: TaskId,
+  entry: EntryId,
+  numbers: EntryNumbers,
+});
+
+// A task's state with exactly its own fields: while it hasn't ended,
+// what of why it isn't moving and its open question the view carries; once
+// ended, when, a failed task's failure, and what a view adds to a done one.
+const stateForms = <const U extends Fields, const D extends Fields>(unended: U, done: D) =>
+  oneOf([
+    tagged("queued", unended),
+    tagged("active", unended),
+    tagged("done", { ended: Instant, ...done }),
+    tagged("failed", { ended: Instant, failure: Failure }),
+    tagged("cancelled", { ended: Instant }),
+  ]);
+// On the task's record: its wait and its question.
+export const TaskStateForm = annotate(
+  stateForms({ wait: opt(Wait), question: opt(Question) }, {}),
+  { identifier: "TaskStateForm" },
+);
+// In an answer that lists tasks (`add`'s, `wait`'s): the wait alone, which
+// says a question is open.
+export const ListedTaskState = annotate(stateForms({ wait: opt(Wait) }, {}), {
+  identifier: "ListedTaskState",
+});
+
+// What one add decided about one entry, final for that add, naming the walk
+// or check that made it.
+const decided = { walk: WalkKey, check: Schema.Boolean, at: Instant };
+export const Decision = annotate(
+  oneOf([
+    tagged("kept", {
+      ...decided,
+      // Its task, or that it was removed and whether it left a result.
+      task: oneOf([TaskOne, tagged("removed", { withResult: Schema.Boolean })]),
+      // On an entry's record, while its task exists: the task's state, as
+      // the task's own record shows it but for its wait and question, and on
+      // a done one its duplicate notice when it ended as one, so "why isn't
+      // this here?" is one read.
+      taskState: opt(
+        annotate(stateForms({}, { duplicate: opt(Notice) }), { identifier: "EntryTaskState" }),
+      ),
+      // The kind it was kept under: its list task's resolved kind choice,
+      // which a list's completeness groups by.
+      kind: Kind,
+      // Once its task passed `begin`: the concrete kind it made and its
+      // plan's parts, which having compares.
+      made: opt(Kind),
+      parts: opt(arr(PartId)),
+      // The item's result for the kind made (else the kind kept under) and
+      // those parts, so a find grouped by catalog field answers
+      // completeness for any slice.
+      result: ResultState,
+      // Whether it counts as had for its add's completeness, as the core
+      // works it out: a result of its kind and decided parts present or
+      // offline, deleted too for a subscription or "ever had", or its item
+      // gone at its site.  No client applies that rule itself.
+      counts: Schema.Boolean,
+    }),
+    tagged("turned_away", {
+      ...decided,
+      reason: coded("TurnedAwayCode", turnedAway, TurnedAwayCode),
+    }),
+  ]),
+  { identifier: "Decision" },
+);
+
+// A layer the task reads at an older version than current, where reading
+// it at current would change a choice still editable on the task.
+const OlderLayer = struct({
+  layer: LayerCode,
+  profile: opt(ProfileKey),
+  libraryType: opt(LibraryType), // a type's defaults
+  choices: arr(ChoiceKey),
+});
+
+// What a task's row shows of its offer, once probed, on every read, which
+// the offer itself is not: its link at its site, its title and who made it
+// when the site says (the artist, else the uploader unless it only repeats
+// the title, as a channel's does), and `list` when it is a list, with how many entries
+// the site says it has when it says, its `kind` as Library recorded it from
+// its listing, which a link doesn't always show, what its site calls its
+// entries (`entryWord`) and, once any are listed, how many of the listed
+// ones the library already has (`had`, as the add's duplicates choice counts
+// them), so a row says "you have M" without an open question. The item's key and whether it is live
+// stay the record's own fields, which a task has whether or not a row
+// shows them. `named`: on a list's row whose link also names an item in it
+// (a video in a playlist), that item's title once a listing has named it.
+// `embeddedFrom`: where the media's own link is at another site than the
+// link pasted, as a page's embedded video is, that site, its host as a
+// person reads it and what it calls its media, and the pasted page's own
+// host (`page`); the page's site stays the link's, whose profile applies.
+export const TaskSummary = annotate(
+  struct({
+    link: SiteText,
+    title: opt(SiteText),
+    by: opt(SiteText),
+    list: opt(
+      struct({
+        total: opt(Schema.Int),
+        kind: opt(ListKind),
+        entryWord: EntryWord,
+        had: opt(Schema.Int),
+      }),
+    ),
+    named: opt(struct({ title: SiteText })),
+    embeddedFrom: opt(
+      struct({ site: SiteKey, host: SiteText, entryWord: EntryWord, page: SiteText }),
+    ),
+  }),
+  { identifier: "TaskSummary" },
+);
+
+// Whom a change to a download's own choices (its `spec.choices`) reaches.
+export const ChoicesReach = enumOf("ChoicesReach", {
+  task: "Only this download",
+  entries: "This download and every download its list adds",
+  unknown: "Not known until its link is looked up: every download it adds too, if it is a list",
+});
+
+// A choice of a record's own layer handed over to `to`.  `waits`: the task
+// still reads its own value, as it is pinned before the hand-over, until it
+// takes the current versions or a Retry; its row is its own until then.
+export const Handed = struct({ choice: ChoiceKey, to: SavedLayer, waits: opt(Yes) });
+
+export const TaskRecord = record("task", TaskOne, {
+  // `choices`: the layer this task's own answers, actions and edits write,
+  // as stored, which is its add's when it is its add's only task
+  // (writes.ts, TaskW).  Composing an edit from it round-trips.
+  spec: TaskW.spec,
+  choicesReach: ChoicesReach, // whom a change to `spec.choices` reaches
+  // The profile it reads its choices under: its own (`spec.profile`), else its
+  // list's, else its add's (never none).  A client names it by this, never
+  // by guessing it from the add.
+  readsProfile: ProfileKey,
+  // The `spec.choices` keys that Update or Make this your default handed to
+  // another layer, and that layer: their values stay stored, and
+  // the layer reads them as unset, so an editor shows those rows as `to`'s.
+  handed: opt(arr(Handed)),
+  want: TaskWant,
+  wantStamp: opt(Stamp),
+  input: Input,
+  // Its input's index in its add's `spec.inputs`, for each of an add's own
+  // tasks; absent on one a list added.  The input is stored cleaned,
+  // so a client matches a pasted link to its task by this, never by text.
+  inputIndex: opt(Schema.Int),
+  add: AddKey,
+  item: opt(ItemKey),
+  origin: arr(OriginLevel), // outermost list first; empty when added directly
+  live: opt(LiveKind), // a live recording or premiere, as its offer marks it
+  decision: opt(Decision), // its entry decision, for a task a list added
+  state: TaskStateForm,
+  // Whether a person must act on it (ARCHITECTURE.md, Waits, "A task needs
+  // a person").
+  needsPerson: Schema.Boolean,
+  // Its section of Downloads (ARCHITECTURE.md, Waits, "The core puts each
+  // task in one section"); absent where no section shows it, and
+  // `quietLookUp` tells which of the two cases that is.
+  section: opt(TaskSection),
+  // Its trouble (GLOSSARY.md, trouble): on a held task, the hold it waits
+  // on, and on a failed one, the failure it ended with, each with the one
+  // thing it is about, as `TaskWhere.trouble` matches it and the queue's
+  // `troubles` counts it (keyed with its `section`, where it has one);
+  // absent on any other task.  A client folds tasks by it and never compares hold or failure
+  // params itself.
+  trouble: opt(Trouble),
+  // A quiet look-up's task: a pasted link's, set until its
+  // add's Download covers it, an answer beyond item or list decides it, or
+  // it is removed, failed or held included, so never `needsPerson`.  A
+  // client shows it with its paste, not among downloads.
+  quietLookUp: opt(Yes),
+  // A quiet look-up unticked in its paste (`ticked`), which its add's
+  // Download leaves out and removes.
+  unticked: opt(Yes),
+  added: Stamp,
+  epoch: Schema.Int,
+  steps: arr(Step),
+  outputs: arr(Output),
+  // The newest result it made, once it has ended, with that result's state,
+  // which may change after it ended; absent for a task that made none, such
+  // as one that ended as a duplicate.  `size`: the bytes of the result's
+  // files as Library records them, extras included (a later task's too),
+  // kept after the files are deleted or removed; absent from an older core.
+  // `images`: how many of its main output's files are each one image, as
+  // a post's are, its attached files and videos aside, which a client says
+  // with `imagesSize`, their bytes, not `size`'s; absent below two, where
+  // the size alone says it, and from an older core.
+  result: opt(
+    struct({
+      ref: ResultOne,
+      state: RecordedState,
+      size: opt(Bytes),
+      images: opt(Count),
+      imagesSize: opt(Bytes),
+      // The one media file the result holds, as it arrived, read from the
+      // file itself: its bytes, its picture's height and its codec; absent
+      // for a result of several files, such as a post's images or a split's
+      // chapters, and from an older core.
+      media: opt(struct({ size: Bytes, height: opt(Schema.Int), codec: opt(VideoCodec) })),
+    }),
+  ),
+  // Every choice resolved, the library type the planner picked included.
+  resolved: ResolvedChoices,
+  // The pin it reads every layer at, and the layers newer versions would
+  // change it in (Use current versions); worked out on `get`.
+  versions: opt(struct({ pin: Pin, older: arr(OlderLayer) })),
+  // What every client shows for the download: its title once probed, else
+  // the link or file path it was added from.
+  name: SiteText,
+  // Once probed; while a restart or a reprobe probes again, from what the
+  // library knows of its item, if it knows it.
+  summary: opt(TaskSummary),
+  offer: opt(Offer), // on `get` only
+  picks: opt(arr(PartPick)), // on `get` only, once probed
+  // Save as new, Update ‹profile› and Back to ‹profile›, each with its
+  // change list; on `get` only.
+  profileActions: opt(arr(Action)),
+});
+
+// ---- Adds and subscriptions.
+
+// Each count with the ref of its entries.
+export const Completeness = annotate(
+  struct({
+    complete: Schema.Boolean,
+    kept: Tally,
+    have: Tally,
+    gone: Tally, // counted apart
+    removedWithoutResult: Tally, // counted apart
+    missing: Tally, // kept without a result, to list and ask why
+    undecided: Tally, // listed by the walk, no decision yet: not in `kept`; the add isn't complete
+    listing: Schema.Boolean, // its walk has a list with more to list: the add isn't complete
+    notWalked: Tally, // the entries leading to a nested list its walk failed to list: the add isn't complete
+  }),
+  { identifier: "Completeness" },
+);
+
+// One check: the entries it found that its add hadn't decided, how many it
+// kept, turned away by reason and left undecided, and how many of its kept
+// entries' tasks ended as duplicates, each count with the ref of its entries.
+export const Check = struct({
+  walk: WalkKey,
+  at: Instant,
+  ended: opt(Instant),
+  found: Tally,
+  kept: Tally,
+  turnedAway: arr(Group), // key {reason}
+  undecided: Tally,
+  duplicates: Tally,
+});
+
+export const SubscriptionStatus = struct({
+  state: SubscriptionState,
+  failure: opt(Failure), // when stopped
+  start: Instant,
+  every: Duration, // the effective interval
+  adaptive: Schema.Boolean,
+  nextCheck: opt(Instant),
+  checks: arr(Check), // newest first
+  // Each earlier value of an entry filter, stamped, as profiles keep versions.
+  filterHistory: arr(
+    struct({ at: Instant, layer: LayerCode, choice: FilterKey, value: nullOr(OwnJson) }),
+  ),
+});
+
+// A paste's figures, on a look-up add: every count its pane, its bar row
+// and its toasts show, so no client sums its rows (ARCHITECTURE.md, Adds
+// and subscriptions, "A paste is one look-up add").  `links`: every link
+// pasted, those not added included; `ticked`, `lookingUp`, `signIn`: of
+// its links still looked up, those ticked, those whose look-up hasn't
+// ended (one waiting for a sign-in left out) and those waiting for a
+// sign-in; `notAdded`: the links the add
+// left out (a repeat, a link Arroxy doesn't download).  `downloads`: what
+// its Download starts, as that action's size says; `biggest`, the list that
+// gives the most of them; `word`, what they are, for "videos and tracks".
+// `lists`: per link that is a list, what Download takes of it (`takes`) of
+// how many it has (`of`, when known), for its row's "20 of 24" or "All 312".
+export const PasteFigures = struct({
+  links: Tallied,
+  ticked: Tallied,
+  lookingUp: Tallied,
+  signIn: Tallied,
+  notAdded: Tallied,
+  downloads: Size,
+  biggest: opt(struct({ task: TaskId, count: Tallied })),
+  word: enumOf("PasteWord", {
+    videos: "Videos",
+    tracks: "Tracks",
+    videos_and_tracks: "Videos and tracks",
+    downloads: "Downloads of any other kind",
+  }),
+  lists: arr(struct({ task: TaskId, takes: Size, of: opt(Tallied) })),
+});
+
+export const AddRecord = record("add", AddOne, {
+  spec: AddW.spec,
+  // The `spec.choices` keys handed to another layer, as a task's `handed`.
+  handed: opt(arr(Handed)),
+  list: opt(ItemKey), // the list its one input names, once probed
+  want: GroupWant,
+  managedBy: opt(Owner),
+  added: Stamp,
+  facts: AddFacts,
+  // Where its profile came from: `download`, picked for it by the add or an
+  // edit of it, unless the add named what each link would get anyway, or
+  // every one of its links' sites remembers it; else `site` when its one
+  // link's site gave it, else `yours`.  A link of several whose site gave it a profile of its own
+  // is its task's.
+  profileFrom: ProfileFrom,
+  // The add, or an edit of it, named its profile, which then stays whatever
+  // its sites' and the device's profiles do; a client planning the add's
+  // links sends `spec.profile` only then.
+  profileNamed: opt(Yes),
+  // The language it resolved (ARCHITECTURE.md, Adds and subscriptions, "An
+  // add is one stored request"): what `soundTracks: auto` and subtitles'
+  // `auto` take.
+  language: opt(OwnText),
+  // Each input whose download another task makes (ARCHITECTURE.md, Adds
+  // and subscriptions, "An add is one stored request"), known from the
+  // links as the add is made or from their probes once answered, by its
+  // index in `spec.inputs`: `task` makes it, and `of` is that task's
+  // input's index when the task is this add's.  `of` is missing
+  // only from a repeat of another add's task, which a paste joining the one
+  // still waiting recorded before a new paste replaced it.
+  repeats: arr(struct({ input: Schema.Int, of: opt(Schema.Int), task: TaskId })),
+  tasks: arr(Group), // by state
+  listTask: opt(TaskOne),
+  completeness: opt(Completeness), // on `get`
+  // Back to ‹profile› for the choices this add's own layer sets, while a
+  // task reading it can still change; on `get` only.
+  profileActions: opt(arr(Action)),
+  subscription: opt(SubscriptionStatus),
+  paste: opt(PasteFigures), // on a look-up add with a link still looked up
+});
+
+// ---- The queue, which also carries the core's own record.
+
+// A tool Arroxy runs, with its state, the version that runs now (absent
+// while none does) and the newest listed when that isn't it, such as the one an
+// update held for Resume waits to install.  For the user's own
+// file, `version` is the one it says it is, absent when it told none, and
+// there is no `newest`.
+// One encoder Convert may run on this computer: the processor's for each
+// codec, and each graphics card's FFmpeg has, with its trial's result
+// (kept until FFmpeg or the computer changes, Test again or a failed
+// conversion), which way its quality scale runs, and Arroxy's numbers for
+// each word, which a row of the `encoders` setting replaces.
+const EncoderRow = struct({
+  encoder: EncoderId,
+  codec: ConvertTarget,
+  on: EncoderPlace,
+  test: enumOf("EncoderTest", {
+    passed: "Passed Arroxy's test",
+    failed: "Failed Arroxy's test, so the processor converts",
+    untested: "Not tested yet",
+  }),
+  higherIsBetter: opt(Yes), // a higher number is a better picture, as VideoToolbox's
+  quality: struct({ higher: Schema.Finite, auto: Schema.Finite, smaller: Schema.Finite }),
+  speed: opt(struct({ faster: OwnText, auto: OwnText, slower: OwnText })),
+});
+
+const ToolRow = struct({
+  tool: OwnText,
+  version: opt(OwnText),
+  newest: opt(OwnText),
+  state: enumOf("ToolState", toolStates),
+  progress: opt(Progress),
+  // The user's own file, run instead of the version Arroxy lists.
+  path: opt(OwnText),
+});
+
+// The queue and the core's own state.  Its `revision` is the queue's: it
+// moves with the queue's want and what its tasks' writes change, never
+// with the core's own notices, which stand and lift as a hold does; a
+// client reads those from each record a watch sends, not by revision.
+export const QueueRecord = record("queue", QueueOne, {
+  want: GroupWant,
+  daemon: struct({
+    app: OwnText,
+    contract: Schema.Int,
+    startId: OwnText,
+    state: DaemonState,
+  }),
+  thisDevice: DeviceId,
+  tasks: arr(Group), // by state: counts, never one event per step
+  // The tasks that need a person (each one's `needsPerson`), with the ref
+  // that lists them.  The core's own notices that need a person are this
+  // record's `notices` with `needsPerson`.
+  needsPerson: Tally,
+  // Each section's tasks counted, every section in Downloads' display
+  // order (`TaskSection`'s), keyed `{section}`, with the ref that lists it
+  // (ARCHITECTURE.md, Waits, "The core puts each task in one section").
+  // Its Needs you is `needsPerson.count`, tasks only, never `needsYou`.
+  sections: arr(Group),
+  // Needs you: the tasks that need a person plus the core's own notices
+  // that do (ARCHITECTURE.md, Waits, "A task needs a person").
+  needsYou: opt(Tallied),
+  // The tray's and the taskbar's one figure: bytes downloaded over every
+  // task added since the queue was last idle, finished ones counting as
+  // done.  Its `share` and, while a download runs, its `eta` also count
+  // the passes still to run, such as merges and conversions.
+  // Absent while idle; `done` and `total` absent while it is unknown, which
+  // a client shows as indeterminate.
+  progress: opt(Progress),
+  // Each section's held and failed tasks counted by trouble, keyed
+  // `{section, trouble}`, with when the soonest lifts and the ref that
+  // lists them, so hundreds held by one site's cooldown read as one line:
+  // sections in `sections`' order, the larger count first within one.
+  troubles: arr(Group),
+  tools: arr(ToolRow),
+  // Convert's encoders on this computer, the processor's first; each row's
+  // Test again and Restore are this record's actions naming its encoder.
+  encoders: opt(arr(EncoderRow)),
+  update: opt(
+    struct({
+      version: OwnText,
+      how: coded("UpdateHowCode", updateHow, UpdateHowCode),
+      // Where Install's download stands (see docs/adr/0011-every-request-on-the-users-route.md): its progress while it
+      // runs, and its hold while the route is down.
+      state: enumOf("UpdateState", updateStates),
+      progress: opt(Progress),
+      hold: opt(Hold),
+    }),
+  ),
+  // What a `stop` would cost now, which Quit shows first: checks that stop
+  // until Arroxy runs again, live recordings that get a gap, ….
+  ifStopped: arr(coded("IfStoppedCode", ifStopped, IfStoppedCode, { onUpdate: Schema.Boolean })),
+});
+
+// ---- The library.
+
+export const EntryRecord = record("entry", EntryOne, {
+  list: ItemKey,
+  numbers: EntryNumbers,
+  leadsTo: ItemKey,
+  isList: Schema.Boolean,
+  catalog: opt(Catalog),
+  reached: Schema.Boolean,
+  decisions: arr(struct({ add: AddKey, decision: Decision })),
+  gone: Schema.Boolean,
+  // An entry no check has recorded: the filters the add's downloader applied
+  // at the site, which may have left it unlisted, and when the next check runs.
+  notReached: opt(struct({ filtersAtSite: arr(FilterKey), nextCheck: opt(Instant) })),
+});
+
+// One entry as its walk listed it for a which-entries question (ARCHITECTURE.md,
+// Questions), while the question lists it: `position`, its place in the
+// listing, which changes as the list does; what its listing or its entry
+// probe told of it; `result`, what the library holds of its item for the
+// kind the task makes, absent on a list entry; `had`, that result is one
+// the add's duplicates choice skips, a prediction until its task begins;
+// `out`, why the add's filters, as they stand now, would leave it out, so
+// a client shows it unticked with why: an answer that keeps it anyway
+// screens it under the choices it gives it (its own profile, else the
+// add's), where the filters win over the pick; `preselected`,
+// the answer's preselection keeps it, within the list's how many, so a
+// client ticks it until the person picks (once the draft gives entries
+// profiles, `Screened.preselected` says it instead).  Its revision is its
+// task's, which stays put while a probe fills the entry in: `watch` sends
+// each change.  Its thumbnail is `get` on the `thumbnail` ref of `leadsTo`.
+export const ListedRecord = record("listed", ListedOne, {
+  list: ItemKey,
+  numbers: EntryNumbers,
+  position: Count,
+  leadsTo: ItemKey,
+  isList: Schema.Boolean,
+  title: opt(SiteText),
+  catalog: opt(Catalog),
+  duration: opt(Offset), // milliseconds
+  probing: Schema.Boolean, // its entry probe is filling it in
+  result: opt(ResultState),
+  had: opt(Yes),
+  out: opt(coded("TurnedAwayCode", turnedAway, TurnedAwayCode)),
+  preselected: opt(Yes),
+  // In a paste, another ticked link of it, `input` (its index), that leads
+  // to this entry's item alone: the entry isn't preselected, so the item
+  // is made once, and goes back to being preselected once that link is
+  // unticked.  Kept anyway by an answer (named, or left in by an all-but
+  // on the page), the duplicates choice decides.
+  pastedAs: opt(struct({ input: Schema.Int })),
+});
+
+export const ItemRecord = record("item", ItemOne, {
+  link: SiteText,
+  catalog: Catalog,
+  gone: Schema.Boolean,
+  results: arr(struct({ kind: Kind, state: ResultState, results: arr(ResultOne) })),
+  tasks: arr(TaskOne), // unended
+  list: opt(
+    struct({
+      entries: Tally,
+      nested: arr(ItemKey),
+      newestFirst: Schema.Boolean,
+      libraryType: opt(LibraryType), // first delivered under
+      // Per kind its adds kept; one without a kind for a list that has
+      // undecided entries, more to list or a nested list not walked and has kept none yet.
+      completeness: arr(struct({ kind: opt(Kind), of: CoreRef, completeness: Completeness })),
+      // The list's own folder, where its own files and its entries go, one
+      // per library type and folder choice it was placed under, oldest
+      // first: as Library keeps it, its names rendered once and kept.
+      folders: arr(struct({ libraryType: LibraryType, folder: Path })),
+    }),
+  ),
+});
+
+// The quality a delivered file holds, read from the file itself, never
+// from what the fetch asked for.
+export const Arrived = struct({
+  width: opt(Schema.Int),
+  height: opt(Schema.Int),
+  frameRate: opt(Schema.Finite),
+  hdr: opt(Schema.Boolean),
+  videoCodec: opt(VideoCodec),
+  audioCodec: opt(AudioCodec),
+  bitrate: opt(Schema.Int),
+  audioBitrate: opt(Schema.Int),
+  channels: opt(Schema.Int),
+  languages: opt(arr(SiteText)),
+  duration: opt(Schema.Finite),
+});
+
+export const ResultRecord = record("result", ResultOne, {
+  item: ItemKey,
+  kind: opt(Kind), // absent until it holds a main output
+  parts: arr(PartId),
+  partCopy: Schema.Boolean, // a section or some files: never had
+  libraryType: LibraryType,
+  state: ResultState,
+  gone: Schema.Boolean,
+  files: arr(
+    struct({
+      output: OutputCode,
+      path: SitePath,
+      volume: OwnText,
+      size: Bytes,
+      hash: OwnText,
+      state: ResultState,
+      arrived: opt(Arrived), // read from the file once delivered
+    }),
+  ),
+  formats: arr(struct({ output: OutputCode, formats: arr(Format) })), // each with its properties
+  fetched: opt(struct({ engine: OwnText, identity: Identity })), // absent: a file on disk needing no pass
+  leftOut: arr(PartId),
+  made: Instant,
+  task: opt(TaskOne),
+});
+
+// ---- What the user keeps between tasks.
+
+// A layer's latest version: its place in the one sequence, and when it was made.
+export const Version = annotate(struct({ seq: Pin, at: Instant }), { identifier: "Version" });
+
+export const ProfileRecord = record("profile", ProfileOne, {
+  spec: ProfileW.spec,
+  managedBy: opt(Owner),
+  state: ProfileState,
+  builtIn: opt(BuiltInCode), // absent: the user's own
+  modified: Schema.Boolean, // a built-in the user changed, which Reset undoes
+  // The icon it shows: the user's (`spec.icon`), else its built-in's own.
+  // Read-only, so configuration as code never exports a built-in's icon as
+  // the user's.
+  icon: opt(IconCode),
+  layer: ProfileResolved, // what it sets or gives way (`inherit`), each with its source
+  // Its place in the one global order: a key the core keeps, compared as a
+  // string; a `place` intent moves it.
+  order: OwnText,
+  // The group it is in now: `spec.group` where it names one, else the
+  // group it starts in.
+  group: ProfileGroupId,
+  version: Version,
+  followers: struct({ adds: Tally, devices: Tally }), // devices whose active profile it is
+});
+
+// A named group of profiles (settings.ts, "Profile groups"); which
+// profiles it holds is theirs to say (`ProfileWhere.group`).  A group has
+// a revision and no version: nothing a task reads lives in it.
+export const ProfileGroupRecord = record("profile_group", ProfileGroupOne, {
+  spec: ProfileGroupW.spec,
+  managedBy: opt(Owner),
+  starting: opt(StartingGroupCode), // absent: the user's own
+  // Its place in the groups' one order: a key the core keeps, compared as
+  // a string; a `place` intent moves it.
+  order: OwnText,
+});
+
+export const DefaultsRecord = record("defaults", DefaultsGlobal, {
+  spec: DefaultsW.spec,
+  managedBy: opt(Owner),
+  version: Version,
+  // The rows of `spec.choices` that the profile of the session's device sets
+  // too, so its downloads never read your defaults' value for them;
+  // `value` is the profile's.  Absent where none is.
+  overridden: opt(arr(struct({ choice: ChoiceKey, profile: ProfileKey, value: OwnJson }))),
+});
+export const TypeDefaultsRecord = record("defaults", DefaultsTyped, {
+  spec: TypeDefaultsW.spec,
+  managedBy: opt(Owner),
+  version: Version,
+});
+
+// Why the app can't apply a setting on this computer, which the core
+// works out as the app does: Start at login's, today.
+const SettingUnsupported = enumOf("SettingUnsupported", {
+  checkout: "Arroxy runs from its source code here, which no login can start",
+  not_moved: "Move Arroxy to Applications and open it from there, so a login can start it",
+  sandboxed: "In a Flatpak or a Snap, Arroxy can't add itself to what starts at login",
+  data_folder:
+    "This Arroxy keeps its data in another folder, which a login doesn't open: open Arroxy with its usual data folder to start it at login",
+});
+
+// What a setting left unset means where no shipped value says it, as the
+// core acts on it, so every client words it alike.
+const UnsetMeaning = enumOf("UnsetMeaning", {
+  no_limit: "No limit",
+  automatic: "Automatic",
+  arroxys: "Arroxy's own",
+  shared: "Shared key",
+  none: "None",
+  unanswered: "Not answered yet",
+});
+
+type SK = keyof typeof settingFields;
+const settingRecord = <K extends SK>(k: K) =>
+  record("setting", tagged("setting", { key: literal("SettingKey", k, settingKeyMessages[k]) }), {
+    spec: SettingW[k].spec,
+    managedBy: opt(Owner),
+    shipped: opt(settingFields[k]), // absent: ships unset, such as no speed limit
+    // What leaving it unset means where `shipped` doesn't say it, or not
+    // all of it: present on each setting Arroxy ships unset, whatever the
+    // user set, and on usage reports that ship off until the user answers
+    // (`unanswered`, gone once they do).  A setting this core doesn't act
+    // on (`notBuilt`) has neither.
+    unset: opt(UnsetMeaning),
+    userSet: Schema.Boolean,
+    notBuilt: opt(Yes), // this core knows the setting but doesn't act on it yet
+    // Why the app can't apply it on this computer.
+    unsupported: opt(SettingUnsupported),
+    // The route's: the proxy this computer is set to use now, which the
+    // `system` route follows.
+    computer: opt(ComputerProxy),
+    // What the record offers isn't known yet; its actions may change when it
+    // is, as the browser profiles before the core's first look ends.
+    pending: opt(Yes),
+    // What it may be set to, in the order a client lists them, where the
+    // core offers a closed list a newer core may grow: sign_in_mode's
+    // sources, as a site record's `modes` are its own.
+    values: opt(arr(settingFields[k])),
+  });
+export const SettingRecords = (Object.keys(settingFields) as Array<SK>).map(settingRecord) as Array<
+  { [K in SK]: ReturnType<typeof settingRecord<K>> }[SK]
+>;
+
+// A site's own settings (writes.ts, `SiteW`), with the hosts its rule
+// gives, the first the one a person knows it by.  Any site's record
+// answers by its key, with no profile when it has none.
+export const SiteRecord = record("site", SiteOne, {
+  spec: SiteW.spec,
+  hosts: arr(OwnText),
+});
+
+// Never the sign-in's values.
+export const SignInRecord = record("signin", SignInOne, {
+  spec: SignInW.spec,
+  hosts: arr(OwnText), // the site's hosts, whose cookies a push carries
+  managedBy: opt(Owner),
+  state: SignInState,
+  source: opt(SignInMode), // the source in use
+  // What this site's mode may be set to, in the order a client lists them.
+  modes: arr(SignInMode),
+  // When the state, its source or the site's session cookies last changed:
+  // a fresh sign-in, another account's included, moves it.
+  changed: opt(Instant),
+  // The pushed sources asked to clear the site's cookies, after its
+  // sign-in was removed or turned Off, whose pushes keep none for it until
+  // one carries none (skip `cleared_here`).
+  clearing: opt(arr(PushSource)),
+});
+
+export const DeviceRecord = record("device", DeviceOne, {
+  spec: DeviceW.spec,
+  // What each preference the spec leaves unset is: Arroxy's shipped value.
+  shipped: DeviceShipped,
+  activeProfileStamp: opt(Stamp), // who last changed its active profile, and when
+  thisSession: Schema.Boolean,
+  paired: Schema.Boolean,
+  lastSeen: opt(Instant),
+});
+
+// One code of the catalog (codes.ts) as served.
+export const CodeInfo = struct({
+  code: OwnText,
+  kind: CatalogKind,
+  cause: opt(OwnText), // a Cause, or `of_reason`
+  enum: opt(OwnText), // a value's: the enum it belongs to
+  carries: opt(
+    enumOf("Carries", {
+      call: "Carries a call",
+      input: "Carries a call with slots to fill",
+      none: "Only a person can do it",
+    }),
+  ), // actions only
+  on: opt(arr(OwnText)), // actions only: the record types that offer it
+  message: OwnText,
+  params: OwnJson, // the parameters' JSON Schema
+});
+
+// The whole contract as this core serves it (served.ts; ARCHITECTURE.md,
+// Contract and handshake, "Everything the core names is a code with
+// parameters"): every method's payload and answer as JSON Schema, closed on
+// input, with every code, its parameters and message, and the choices with
+// the shipped values per library type; beside it, this core's sites',
+// tools' and own engines' names for people.  The record is built once per core, so those
+// names stay fixed per build.
+export const SchemaRecord = record("schema", SchemaOne, {
+  contract: Schema.Int,
+  jsonSchema: OwnJson,
+  codes: arr(CodeInfo),
+  shipped: arr(struct({ libraryType: LibraryType, choices: DefaultsLayer })),
+  // What this core knows but doesn't act on yet, which it answers `not_built`.
+  notBuilt: struct({ choices: arr(ChoiceKey), settings: arr(SettingKey) }),
+  // The choices that can act on what each explicit kind makes, by the kind
+  // alone, which a profile's editor narrows to: a choice not listed for a
+  // kind never acts on its output. One entry per kind a profile can name
+  // that makes one kind of output; Everything, an unset kind and Ask have
+  // none, since they show every choice. Absent from a core older than the
+  // field, which shows every choice.
+  uses: opt(arr(struct({ kind: Kind, choices: arr(ChoiceKey) }))),
+  // The sites with a rule of their own; the generic site's key is its
+  // host, already its name, and its home that host's root.  `home`: the
+  // page a client opens to visit the site, absent for a key no person
+  // visits, as SponsorBlock's API.
+  sites: arr(struct({ site: SiteKey, name: OwnText, home: opt(OwnText) })),
+  // The sites Explore's Home offers past the ones a person downloads from,
+  // in order, each keyed as a link at its host is; a site without a rule
+  // of its own is among them with its name for people.  Absent from a core
+  // older than the field, which refuses a `find` that asks for it.
+  popular: opt(arr(struct({ site: SiteKey, name: OwnText, home: OwnText }))),
+  // `about`: what the tool does for the user.
+  tools: arr(struct({ tool: OwnText, name: OwnText, about: OwnText })),
+  // The engines that are no tool and no site, the work Arroxy does itself,
+  // such as following a share link, which an `engine` param may name.
+  engines: arr(struct({ engine: OwnText, name: OwnText })),
+  // The places a folder choice names, each with its folder on the
+  // core's computer, which a client's Save to offers before Custom….
+  places: arr(struct({ place: PlaceName, path: Path })),
+  // The core user's home, which `~` in a folder choice names, as the core's
+  // computer writes it.
+  home: Path,
+  // The values of the enums a client lists on their own, in the order a
+  // client lists them, each with its English message, which a client shows
+  // for a value its own catalog has no words for (served.ts, `listedEnums`).
+  enums: arr(
+    struct({
+      enum: OwnText,
+      values: arr(struct({ value: OwnText, message: OwnText })),
+    }),
+  ),
+});
+
+// An item's thumbnail as served (see docs/adr/0011-every-request-on-the-users-route.md): its bytes, base64, and their
+// content type.  Its revision is the bytes' SHA-256, so two answers with
+// the same revision hold the same picture.
+export const ThumbnailRecord = record("thumbnail", ThumbnailOne, {
+  type: enumOf("ThumbnailType", {
+    "image/jpeg": "A JPEG image",
+    "image/png": "A PNG image",
+    "image/webp": "A WebP image",
+    "image/gif": "A GIF image",
+    "image/avif": "An AVIF image",
+  }),
+  bytes: OwnText,
+});
+
+// What a person sends to get help (ARCHITECTURE.md, Daemon, "The
+// diagnostics record"), redacted: the home folder reads `~` and a link's
+// password is left out.  `told`: the core record's notices, in words.
+// `setups`: Host's recent tool setups, oldest first, each as it started and
+// as it ended, with the last error its downloads met; kept in memory, so a
+// restart starts them afresh.
+export const DiagnosticsRecord = record("diagnostics", DiagnosticsOne, {
+  app: OwnText,
+  contract: Schema.Int,
+  // `release`: the OS's version, macOS's product version and Linux's kernel.
+  platform: struct({
+    os: OwnText,
+    release: OwnText,
+    arch: OwnText,
+    runtime: OwnText,
+  }),
+  tools: arr(ToolRow),
+  told: arr(struct({ code: OwnText, message: OwnText, at: Instant })),
+  setups: arr(
+    struct({
+      at: Instant,
+      tool: OwnText,
+      version: OwnText,
+      kind: enumOf("SetupKind", {
+        first: "Its first version on this machine",
+        update: "A newer version beside an older one",
+      }),
+      outcome: enumOf("SetupOutcome", {
+        started: "Its first download began",
+        ok: "Set up",
+        failed: "Failed until a person acts",
+        stopped: "Stopped: nothing wanted it, or a newer version replaced it",
+        quit: "The core stopped first",
+      }),
+      tries: Schema.Int, // its downloads so far
+      seconds: Schema.Finite, // since its first download began
+      error: opt(SiteText),
+    }),
+  ),
+  // Clients' recent crashes, the oldest first, from this run of the core:
+  // `at` is the last time, `times` how often that client threw the same.
+  crashes: opt(
+    arr(
+      struct({
+        at: Instant,
+        client: ClientKind,
+        part: opt(OwnText),
+        message: OwnText,
+        stack: opt(OwnText),
+        componentStack: opt(OwnText),
+        times: Schema.Int,
+      }),
+    ),
+  ),
+  // What the upgrade from old Arroxy brought over and left behind,
+  // as codes and counts: no profile's name and no path.
+  imported: opt(
+    struct({
+      settings: Schema.Int,
+      profiles: Schema.Int,
+      signInSource: Schema.Boolean,
+      folder: Schema.Boolean,
+      left: arr(ImportLeft),
+      failed: opt(ImportFailed),
+    }),
+  ),
+});
+
+// What a report to Arroxy's maintainers carries beside the person's own
+// words: the app and the machine, the language of the device that
+// asks, and, when sent with the diagnostics, `diagnostics`, the redacted
+// diagnostics record as the exact text that leaves.  Its revision is the
+// hash of those, which a send carries back as the item's `revision`, or as
+// `diagnostics` when it includes them.  `lineRevision` is the hash of the
+// app, the machine and the language alone, which leave with every report: a
+// send without the diagnostics names it, so the diagnostics moving doesn't
+// refuse a send that doesn't carry them.
+// `images`: what a send's screenshots may be: `count` of them at most, each
+// `bytes` at the most and `side` pixels on its long side at the most.
+// `contact`: the contact the last report carried, which a form opens with;
+// absent when that report had none or none was sent.  Neither it nor `images`
+// is part of the revision.
+export const FeedbackRecord = record("feedback", FeedbackOne, {
+  app: OwnText,
+  platform: struct({ os: OwnText, release: OwnText, arch: OwnText }),
+  language: OwnText,
+  diagnostics: OwnText,
+  lineRevision: Revision,
+  contact: opt(OwnText),
+  images: struct({ count: Schema.Int, bytes: Schema.Int, side: Schema.Int }),
+});
+
+// What old Arroxy's settings and profiles become here, read from its file
+// as it is when asked (ARCHITECTURE.md, Updates, "The import from old
+// Arroxy waits for the user's answer").  `groups`: the settings by group,
+// each change as where it lands (`on`), its key there and its value, with
+// what of that group stays behind.  `profiles`: each old profile with
+// something to bring, by its old id, as the user knew it (`name`): the
+// profile it changes or makes (`made`), whether it ends hidden, and
+// whether old Arroxy downloaded with it (`active`), which makes it this
+// device's only if it comes over; with its own lines left behind.  `left`:
+// what stays behind whatever is ticked.  `failed`: why old Arroxy's file
+// can't be read now, with nothing to tick; Start fresh still answers.
+export const ImportRecord = record("import", ImportOne, {
+  groups: arr(
+    struct({
+      group: ImportGroup,
+      changes: arr(
+        struct({
+          on: enumOf("ImportOn", {
+            setting: "A setting",
+            defaults: "Your defaults",
+            general: "General's defaults, which other library types don't read",
+            device: "This device's preferences",
+          }),
+          key: OwnText,
+          value: OwnJson,
+        }),
+      ),
+      left: arr(ImportLeftLine),
+    }),
+  ),
+  profiles: arr(
+    struct({
+      id: OwnText,
+      name: OwnText,
+      profile: ProfileKey,
+      made: Schema.Boolean,
+      // A built-in it changes the choices, name or icon of; one old Arroxy
+      // only hid (`hidden`) or showed again (`shown`) under the name it
+      // shipped with changes nothing of Arroxy's own.
+      changes: Schema.Boolean,
+      hidden: Schema.Boolean,
+      shown: Schema.Boolean,
+      active: Schema.Boolean,
+      left: arr(ImportLeftLine),
+    }),
+  ),
+  left: arr(ImportLeftLine),
+  failed: opt(ImportFailed),
+});
+
+// How to go back to old Arroxy from this install: its steps in order, as
+// codes a client words (codes.ts, `goBack`), with what each names.  None
+// is done for the person; the record's actions are the controls of this
+// core that the steps name, such as Don't start at login.
+export const GoBackRecord = record("rollback", GoBackOne, {
+  steps: arr(coded("RollbackCode", goBack, GoBackCode)),
+});
+
+// What changed in the running version and in every release since the one
+// the person last saw, as the core ships it: plain text, newest release
+// first, the running version's own first.  Once What's new is dismissed
+// only the running version's stay, the way back to them.  `page`: the
+// running version's release page.  A client words each kind and shows the
+// text as it is.
+export const NoteKind = enumOf("NoteKind", {
+  highlight: "Highlights",
+  fix: "Fixes",
+  note: "Good to know",
+});
+export const NotesRelease = struct({
+  version: OwnText,
+  intro: arr(OwnText),
+  sections: arr(
+    struct({
+      kind: NoteKind,
+      entries: arr(struct({ lead: opt(OwnText), text: OwnText })),
+    }),
+  ),
+});
+export const NotesRecord = record("notes", NotesOne, {
+  version: OwnText,
+  // The language whose catalog the notes are worded from: the best the build has for the one asked, else English. A note that catalog lacks is English's.
+  language: OwnText,
+  page: OwnText,
+  releases: arr(NotesRelease),
+});
+
+export const Absent = tagged("absent", {
+  ref: oneOf([Ref, ThumbnailOne]),
+  message: OwnText,
+  nearest: arr(CoreRef),
+});
+
+const known = [
+  TaskRecord,
+  AddRecord,
+  QueueRecord,
+  EntryRecord,
+  ListedRecord,
+  ItemRecord,
+  ResultRecord,
+  ProfileRecord,
+  ProfileGroupRecord,
+  // A library type's defaults before the global ones: both are tagged
+  // `defaults`, and the global ref, its `libraryType` dropped as an excess
+  // field, would match a library type's record and lose which type it is.
+  TypeDefaultsRecord,
+  DefaultsRecord,
+  ...SettingRecords,
+  SignInRecord,
+  SiteRecord,
+  DeviceRecord,
+  SchemaRecord,
+  ThumbnailRecord,
+  DiagnosticsRecord,
+  FeedbackRecord,
+  ImportRecord,
+  GoBackRecord,
+  NotesRecord,
+] as const;
+export const AnyRecord = annotate(oneOf([...known, Absent]), { identifier: "AnyRecord" });
+
+// The fields `find` may name, one list per record type, closed on input;
+// a projected record always carries its type, ref and revision.
+const fieldsOf = (
+  name: string,
+  ...rs: ReadonlyArray<{ readonly strict: { readonly fields: object } }>
+) => {
+  const names = [...new Set(rs.flatMap((r) => Object.keys(r.strict.fields)))].filter(
+    (k) => !["_tag", "ref", "revision"].includes(k),
+  );
+  return enumOf(
+    name,
+    Object.fromEntries(names.map((n) => [n, `Its ${n} field`])) as { readonly [k: string]: string },
+  );
+};
+export const TaskField = fieldsOf("TaskField", TaskRecord);
+export const AddField = fieldsOf("AddField", AddRecord);
+export const QueueField = fieldsOf("QueueField", QueueRecord);
+export const EntryField = fieldsOf("EntryField", EntryRecord);
+export const ItemField = fieldsOf("ItemField", ItemRecord);
+export const ResultField = fieldsOf("ResultField", ResultRecord);
+export const ProfileField = fieldsOf("ProfileField", ProfileRecord);
+export const ProfileGroupField = fieldsOf("ProfileGroupField", ProfileGroupRecord);
+export const DefaultsField = fieldsOf("DefaultsField", DefaultsRecord, TypeDefaultsRecord);
+export const SettingField = fieldsOf("SettingField", ...SettingRecords);
+export const SignInField = fieldsOf("SignInField", SignInRecord);
+export const SiteField = fieldsOf("SiteField", SiteRecord);
+export const DeviceField = fieldsOf("DeviceField", DeviceRecord);
+export const SchemaField = fieldsOf("SchemaField", SchemaRecord);
+
+export const recordTypes = {
+  task: [TaskRecord],
+  add: [AddRecord],
+  queue: [QueueRecord],
+  entry: [EntryRecord],
+  listed: [ListedRecord],
+  item: [ItemRecord],
+  result: [ResultRecord],
+  profile: [ProfileRecord],
+  profile_group: [ProfileGroupRecord],
+  defaults: [TypeDefaultsRecord, DefaultsRecord], // in this order, as in `known`
+  setting: SettingRecords,
+  signin: [SignInRecord],
+  site: [SiteRecord],
+  device: [DeviceRecord],
+  schema: [SchemaRecord],
+} as const;
+export const RecordType = enumOf("RecordType", {
+  task: "A task",
+  add: "An add",
+  queue: "The queue",
+  entry: "An entry",
+  listed: "An entry a question lists",
+  item: "An item",
+  result: "A result",
+  profile: "A profile",
+  profile_group: "A group of profiles",
+  defaults: "The user's defaults",
+  setting: "A setting",
+  signin: "A sign-in",
+  site: "A site's own settings",
+  device: "A device",
+  schema: "The served contract",
+} satisfies { readonly [K in keyof typeof recordTypes]: string });
+
+// A record cut to the fields a `find` named, beside its type and envelope;
+// `readProjected` (decode.ts) reads each value with its record type's codec.
+export const Projected = struct({
+  type: RecordType,
+  ref: Ref,
+  revision: Revision,
+  fields: SiteJsonObject,
+});

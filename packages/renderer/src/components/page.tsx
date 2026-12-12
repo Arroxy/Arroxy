@@ -1,0 +1,204 @@
+// A screen's frame: its bar with the sidebar's button and the screen's own
+// controls, and a body that scrolls; and the titled groups of labelled rows
+// settings-like screens are made of.
+import { type ReactNode, useState } from "react";
+import { RotateCcw } from "lucide-react";
+import { FindScope, hideWhenEmpty, useFind, useHidden } from "@/components/find";
+import { Button } from "@/components/ui/button";
+import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Shortcut } from "@/components/shortcut";
+import { useText } from "@/i18n";
+import { cn } from "@/lib/utils";
+import { keysOf } from "@/commands/dispatch";
+
+// Whether a focus came from the sidebar as a sheet, which hands it back as
+// it closes, rather than from the person moving it.
+const fromSheet = (e: Event) =>
+  e instanceof FocusEvent &&
+  (e.relatedTarget === null ||
+    (e.relatedTarget instanceof Element &&
+      e.relatedTarget.closest("[data-sidebar=sidebar][data-mobile=true]") !== null));
+
+/**
+ * Hides or shows the sidebar; its hint names the shortcut. The hint stays
+ * closed when the closing sheet gives this button the focus, as after a
+ * pick, where it would cover the picked screen's first row.
+ */
+export function SidebarToggle() {
+  const x = useText();
+  const { state, isMobile, openMobile } = useSidebar();
+  const [hint, setHint] = useState(false);
+  const shown = isMobile ? openMobile : state !== "collapsed";
+  const label = x.t(shown ? "nav.hideSidebar" : "nav.showSidebar");
+  return (
+    <Tooltip
+      open={hint}
+      onOpenChange={(next, d) =>
+        setHint(next && !(d.reason === "trigger-focus" && fromSheet(d.event)))
+      }
+    >
+      <TooltipTrigger render={<SidebarTrigger aria-label={label} />} />
+      <TooltipContent className="flex items-center gap-2">
+        {label}
+        <Shortcut keys={keysOf("sidebar.toggle")} />
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+/**
+ * The bar across the top of a screen the sidebar lists. Its title is the
+ * highlighted sidebar item's, so it shows only while the sidebar is
+ * collapsed to icons or, in a narrow window, out of sight; screen readers
+ * always hear it.
+ */
+export function ScreenBar({
+  title,
+  children,
+  className,
+}: {
+  title: string;
+  children?: ReactNode;
+  className?: string;
+}) {
+  const { state, isMobile } = useSidebar();
+  return (
+    // The `bar` container a screen's Find (components/find-box.tsx) sizes by
+    // and opens over; the title gives way to the bar's controls.
+    <header
+      className={cn(
+        "@container/bar relative flex min-h-12 items-center gap-2 border-b px-2 py-1.5",
+        className,
+      )}
+    >
+      <SidebarToggle />
+      <h1
+        className={cn(
+          "min-w-0 truncate text-base font-semibold",
+          !isMobile && state !== "collapsed" && "sr-only",
+        )}
+      >
+        {title}
+      </h1>
+      {children}
+    </header>
+  );
+}
+
+export function Page({
+  title,
+  actions,
+  children,
+}: {
+  title: string;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <ScreenBar title={title}>
+        <div className="ms-auto flex flex-wrap gap-2 pe-2">{actions}</div>
+      </ScreenBar>
+      <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+    </div>
+  );
+}
+
+export function Group({
+  title,
+  hint,
+  children,
+}: {
+  title: string;
+  hint?: ReactNode;
+  children: ReactNode;
+}) {
+  const finding = useFind() !== "";
+  return (
+    <section className={cn(finding && hideWhenEmpty)}>
+      <h2 className="px-1 text-base font-semibold">{title}</h2>
+      {hint ? <p className="px-1 text-xs text-muted-foreground">{hint}</p> : null}
+      <div className="mt-3 divide-y rounded-lg border">
+        <FindScope title={title}>{children}</FindScope>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * One setting: its name, a line or two saying what it does, and its control
+ * at the end. `reset`, for a row the user set, shows a
+ * reset mark beside the name, whose accessible name is `reset.label`.
+ * `icon`, for a row that is about a thing with a mark, goes before them.
+ */
+export function Row({
+  label,
+  hint,
+  icon,
+  reset,
+  children,
+}: {
+  label: ReactNode;
+  hint?: ReactNode;
+  icon?: ReactNode;
+  reset?: { readonly label: string; readonly onReset: () => void } | undefined;
+  children?: ReactNode;
+}) {
+  const hidden = useHidden(label, hint);
+  return (
+    <div
+      data-found={typeof label === "string" ? label : ""}
+      hidden={hidden}
+      className="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 transition-colors"
+    >
+      <div className="flex min-w-0 flex-1 basis-56 items-center gap-3">
+        {icon ? (
+          <span className="flex size-5 shrink-0 items-center justify-center text-muted-foreground [&>*]:size-4">
+            {icon}
+          </span>
+        ) : null}
+        <div className="min-w-0 flex-1">
+          <div className="flex min-h-6 items-center gap-1 text-sm font-medium">
+            {label}
+            {reset ? (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      size="icon-xs"
+                      variant="ghost"
+                      className="text-muted-foreground"
+                      aria-label={reset.label}
+                      onClick={reset.onReset}
+                    />
+                  }
+                >
+                  <RotateCcw aria-hidden />
+                </TooltipTrigger>
+                <TooltipContent>{reset.label}</TooltipContent>
+              </Tooltip>
+            ) : null}
+          </div>
+          {hint ? <div className="mt-0.5 text-xs text-muted-foreground">{hint}</div> : null}
+        </div>
+      </div>
+      {children === undefined ? null : (
+        <div data-control className="contents">
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const focusable =
+  ":is(button:not(:disabled), input:not(:disabled), textarea, [role=switch], [role=combobox], [tabindex='0'])";
+
+/**
+ * The first focusable part of a found row's control: a `Row`'s, never its
+ * reset mark; else, for a row of another kind, its first focusable part.
+ */
+export const rowControl = (row: HTMLElement) =>
+  row.querySelector<HTMLElement>(`[data-control] ${focusable}`) ??
+  row.querySelector<HTMLElement>(focusable);

@@ -1,0 +1,485 @@
+{
+  "instagram": {
+    "item": {
+      "anonymous": ["yt-dlp"],
+      "signed_in": ["gallery-dl", "yt-dlp"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "Signed out, gallery-dl was refused 401 on every post in two measurements, and its source has no signed-out path, while yt-dlp reads a public post's pictures and videos. Signed in, gallery-dl lists every file of a post."
+    },
+    "list": {
+      "anonymous": ["gallery-dl", "yt-dlp"],
+      "signed_in": ["gallery-dl"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "Neither reads a profile or stories signed out, so each one's refusal is the evidence for the sign-in; signed in, gallery-dl reads them."
+    },
+    "video": {
+      "anonymous": ["yt-dlp"],
+      "signed_in": ["yt-dlp", "gallery-dl"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "yt-dlp gives a post's videos in the formats it lists; signed in, gallery-dl reads them too, one file each, so it comes second. Signed out no post is handed off, since yt-dlp reads it."
+    }
+  },
+  "x": {
+    "item": {
+      "anonymous": ["gallery-dl", "yt-dlp"],
+      "signed_in": ["gallery-dl"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "Signed out, gallery-dl reads every post (images, GIFs, videos), yt-dlp only those with a video, so it comes second. Signed in is not measured: no throwaway account."
+    },
+    "list": {
+      "anonymous": ["gallery-dl"],
+      "signed_in": ["gallery-dl"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "A profile's media: gallery-dl is refused signed out, which is the evidence for the sign-in; yt-dlp has no reader for profiles. Signed in is not measured: no throwaway account."
+    },
+    "video": {
+      "anonymous": ["yt-dlp", "gallery-dl"],
+      "signed_in": ["yt-dlp"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "Both read a post's video; yt-dlp lists its formats. Signed in is not measured: no throwaway account."
+    }
+  },
+  "reddit": {
+    "item": {
+      "anonymous": ["gallery-dl", "yt-dlp"],
+      "signed_in": ["gallery-dl"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "Signed out, both are turned away from the census's exit (gallery-dl: blocked by network security; yt-dlp: refused), each refusal the evidence. Signed in, gallery-dl reads every post; yt-dlp reads video posts but walks a gallery post round in a loop until the request ceiling stops it, and answers a removed post with a network error Arroxy backs off from without end, so it has no turn."
+    },
+    "list": {
+      "anonymous": ["gallery-dl"],
+      "signed_in": ["gallery-dl"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "Only gallery-dl reads a subreddit; signed out it is turned away, signed in it lists it."
+    },
+    "video": {
+      "anonymous": ["yt-dlp"],
+      "signed_in": ["yt-dlp", "gallery-dl"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "Signed in, yt-dlp gives a video post's 1080p formats, gallery-dl one file. Signed out no post is read, so nothing is handed off."
+    }
+  },
+  "tiktok": {
+    "item": {
+      "anonymous": ["yt-dlp", "gallery-dl"],
+      "signed_in": ["yt-dlp", "gallery-dl"],
+      "measured": {
+        "date": "2026-12-03",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "yt-dlp first: a video post reads at 1920 pixels where gallery-dl gives 1024, and TikTok's JavaScript challenge expires between gallery-dl's requests (a spacing of 4 seconds or less reads, 6 or more doesn't, measured 2026-12-02), so it comes second. A photo post's link goes past yt-dlp, which has no reader for it, to gallery-dl, which reads its pictures and the sound. Signed in, measured on 2026-12-03 from a home connection with a test account, both read the video posts and gallery-dl the photo post, as they did signed out, so signing in changes no order; from a datacenter address gallery-dl alone gave four tries and then a backoff."
+    },
+    "list": {
+      "anonymous": ["yt-dlp", "gallery-dl"],
+      "signed_in": ["yt-dlp", "gallery-dl"],
+      "measured": {
+        "date": "2026-12-03",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "yt-dlp lists a profile at about a request for six posts (9 requests, 50 posts), photo posts included as /video/ links, which the item order then reads; gallery-dl reads every post's page as it lists, about 16 requests a post. Signed in, measured on 2026-12-03 from a home connection with a test account, yt-dlp lists a profile's first five posts as it does signed out."
+    },
+    "video": {
+      "anonymous": ["yt-dlp", "gallery-dl"],
+      "signed_in": ["yt-dlp", "gallery-dl"],
+      "measured": {
+        "date": "2026-12-03",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "A video post's video: yt-dlp 1920 pixels high where gallery-dl gives 1024. Signed in, measured on 2026-12-03 from a home connection with a test account, yt-dlp gives 1920 pixels high and gallery-dl 1024, as signed out."
+    }
+  },
+  "bluesky": {
+    "item": {
+      "anonymous": ["gallery-dl"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "gallery-dl reads every post. yt-dlp reads only those with a video, and answers a removed post with a network error Arroxy backs off from without end, so it has no turn."
+    },
+    "list": {
+      "anonymous": ["gallery-dl"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "Only gallery-dl reads a profile."
+    },
+    "video": {
+      "anonymous": ["yt-dlp", "gallery-dl"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "Both read a post's video at the same height; yt-dlp lists its formats."
+    }
+  },
+  "tumblr": {
+    "item": {
+      "anonymous": ["gallery-dl", "yt-dlp"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "gallery-dl reads every post; yt-dlp reads video and audio posts, not photo posts, and comes second so a video or audio post still arrives while gallery-dl's shared key is spent."
+    },
+    "list": {
+      "anonymous": ["gallery-dl"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "Only gallery-dl reads a blog."
+    },
+    "video": {
+      "anonymous": ["gallery-dl", "yt-dlp"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      }
+    }
+  },
+  "pixiv": {
+    "item": {
+      "anonymous": ["gallery-dl"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "Only gallery-dl reads pixiv, and only with a refresh token it can't take from a sign-in yet, so signed out every link ends there."
+    },
+    "list": {
+      "anonymous": ["gallery-dl"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "As an item."
+    },
+    "video": {
+      "anonymous": ["gallery-dl"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      }
+    }
+  },
+  "deviantart": {
+    "item": {
+      "anonymous": ["gallery-dl"],
+      "signed_in": ["gallery-dl"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "Only gallery-dl reads DeviantArt. Signed in is not measured: no throwaway account."
+    },
+    "list": {
+      "anonymous": ["gallery-dl"],
+      "signed_in": ["gallery-dl"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "Only gallery-dl reads DeviantArt. Signed in is not measured: no throwaway account."
+    },
+    "video": {
+      "anonymous": ["gallery-dl"],
+      "signed_in": ["gallery-dl"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "Signed in is not measured: no throwaway account."
+    }
+  },
+  "imgur": {
+    "item": {
+      "anonymous": ["gallery-dl", "yt-dlp"],
+      "signed_in": ["gallery-dl"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "gallery-dl reads every image, album and video; yt-dlp reads only videos, so it comes second. Signed in is not measured: no throwaway account."
+    },
+    "list": {
+      "anonymous": ["gallery-dl"],
+      "signed_in": ["gallery-dl"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "Only gallery-dl reads a user's posts. Signed in is not measured: no throwaway account."
+    },
+    "video": {
+      "anonymous": ["gallery-dl", "yt-dlp"],
+      "signed_in": ["gallery-dl"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "Signed in is not measured: no throwaway account."
+    }
+  },
+  "mangadex": {
+    "item": {
+      "anonymous": ["gallery-dl"],
+      "signed_in": ["gallery-dl"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "Only gallery-dl reads MangaDex. Signed in is not measured: no throwaway account."
+    },
+    "list": {
+      "anonymous": ["gallery-dl"],
+      "signed_in": ["gallery-dl"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "Signed in is not measured: no throwaway account."
+    },
+    "video": {
+      "anonymous": ["gallery-dl"],
+      "signed_in": ["gallery-dl"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "Signed in is not measured: no throwaway account."
+    }
+  },
+  "flickr": {
+    "item": {
+      "anonymous": ["gallery-dl", "yt-dlp"],
+      "signed_in": ["gallery-dl"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "Every Flickr link reads as an item. gallery-dl reads photos, videos and albums; yt-dlp only videos, so it comes second. Signed in is not measured: no throwaway account."
+    },
+    "list": {
+      "anonymous": ["gallery-dl"],
+      "signed_in": ["gallery-dl"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "Signed in is not measured: no throwaway account."
+    },
+    "video": {
+      "anonymous": ["gallery-dl"],
+      "signed_in": ["gallery-dl"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "Signed in is not measured: no throwaway account."
+    }
+  },
+  "pinterest": {
+    "item": {
+      "anonymous": ["gallery-dl"],
+      "signed_in": ["gallery-dl"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "Every Pinterest link reads as an item. gallery-dl reads image pins; it ends a video pin as files it can't use, a final answer, while yt-dlp reads video pins at up to 1920 pixels but answers a removed pin with a network error Arroxy backs off from without end, so yt-dlp has no turn until either is fixed. Signed in is not measured: no throwaway account."
+    },
+    "list": {
+      "anonymous": ["gallery-dl"],
+      "signed_in": ["gallery-dl"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "Signed in is not measured: no throwaway account."
+    },
+    "video": {
+      "anonymous": ["gallery-dl"],
+      "signed_in": ["gallery-dl"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "Signed in is not measured: no throwaway account."
+    }
+  },
+  "scrolller": {
+    "item": {
+      "anonymous": ["gallery-dl"],
+      "signed_in": ["gallery-dl"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "Only gallery-dl reads Scrolller; a subreddit's page reads as an item, and gallery-dl found nothing on it in 71 requests. Signed in is not measured: no throwaway account."
+    },
+    "list": {
+      "anonymous": ["gallery-dl"],
+      "signed_in": ["gallery-dl"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "Signed in is not measured: no throwaway account."
+    },
+    "video": {
+      "anonymous": ["gallery-dl"],
+      "signed_in": ["gallery-dl"],
+      "measured": {
+        "date": "2026-12-01",
+        "tools": {
+          "yt-dlp": "2026.11.23",
+          "gallery-dl": "2026.10.31"
+        }
+      },
+      "why": "Signed in is not measured: no throwaway account."
+    }
+  }
+}

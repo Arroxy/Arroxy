@@ -1,0 +1,1776 @@
+{
+  "shell": {
+    "menu": {
+      "about": "Sobre o {name}",
+      "settings": "Configurações…",
+      "quit": "Encerrar {name}",
+      "edit": "Editar",
+      "feedback": "Feedback",
+      "whatsNew": "Novidades"
+    },
+    "tray": {
+      "line": "{mode, select, paused {Downloads pausados} idle {Nada sendo baixado} other {{count, number} baixando{progress, select, none {} estimate { · cerca de {percent, number}%} other { · {percent, number}%}}}}{need, plural, =0 {} one { · # precisa de você} many { · # precisam de você} other { · # precisam de você}}",
+      "starting": "Iniciando…",
+      "updatingDatabase": "Atualizando o banco de dados…",
+      "open": "Abrir Arroxy",
+      "downloadCopied": "Baixar o link copiado",
+      "quit": "Encerrar Arroxy",
+      "couldNot": "Não foi possível {label}",
+      "confirm": "{action}?",
+      "shortcutTakenTitle": "O atalho de teclado do Arroxy está em uso",
+      "shortcutTaken": "{keys} não está livre: outro aplicativo pode estar usando essas teclas. Escolha outras em Configurações.",
+      "testNotificationTitle": "As notificações estão ativadas",
+      "testNotificationBody": "O Arroxy vai avisar aqui quando um download precisar de você."
+    },
+    "notice": {
+      "nothingAdded": "Nada adicionado",
+      "stillStarting": "O Arroxy ainda está iniciando. Tente novamente em instantes.",
+      "noLinkTitle": "Nenhum link para baixar",
+      "noLinkBody": "Copie um link e tente novamente.",
+      "alreadySubscribed": "Inscrição já feita",
+      "added": "{count, plural, =1 {# download adicionado} one {# downloads adicionados} many {# de downloads adicionados} other {# downloads adicionados}}",
+      "manyNeedYou": "{count, plural, =1 {# download precisa de você} one {# downloads precisam de você} many {# de downloads precisam de você} other {# downloads precisam de você}}",
+      "openToSee": "Abra o Arroxy para vê-los.",
+      "oneNeedsYou": "Um download precisa de você",
+      "appNeedsYou": "O Arroxy precisa de você"
+    },
+    "dialog": {
+      "cancel": "Cancelar",
+      "quitTitle": "Encerrar o Arroxy?",
+      "quit": "Encerrar"
+    },
+    "question": {
+      "restart": "Reiniciar",
+      "forceStop": "Forçar encerramento",
+      "quit": "Encerrar"
+    },
+    "core": {
+      "stoppedUnexpectedly": "O núcleo do Arroxy parou inesperadamente.",
+      "log": "O log dele está em {file}.",
+      "couldNotStart": "Não foi possível iniciar o Arroxy.",
+      "newerRunning": "Uma versão mais recente do Arroxy está em execução. Use essa.",
+      "newerFailed": "Uma versão mais recente do Arroxy tentou iniciar o núcleo do Arroxy, mas ele falhou. Reinicie-o a partir dessa versão.",
+      "notAnswering": "O núcleo do Arroxy não está respondendo."
+    },
+    "update": {
+      "notOffered": "Essa atualização não é mais oferecida",
+      "stopped": "O download da atualização foi interrompido",
+      "nothingToInstall": "Nenhuma atualização que este aplicativo possa instalar",
+      "noNewer": "Nenhuma versão mais recente listada",
+      "damaged": "A atualização baixada está danificada. Encerre e reabra o Arroxy; depois, “Instalar” vai baixá-la de novo.",
+      "coreNotRunning": "O núcleo do Arroxy não está em execução",
+      "noToolInstall": "O Arroxy não oferece instalação de {tool} no momento"
+    },
+    "explore": {
+      "saveImage": "Salvar imagem como…",
+      "copyImageAddress": "Copiar endereço da imagem",
+      "copyLink": "Copiar link",
+      "cannotDownload": "O Arroxy não consegue baixar deste link"
+    },
+    "quit": {
+      "shutdownReason": "O Arroxy está pausando os downloads para que continuem na próxima vez.",
+      "mayStop": "Os downloads podem parar e ser retomados na próxima inicialização"
+    },
+    "command": {
+      "gone": "O Arroxy não está mais em {runtime}. Abra o Arroxy uma vez para apontar o comando arroxy para ele de novo, ou exclua {file} para remover o comando.",
+      "goneFolder": "O Arroxy não está mais em {runtime}. Abra o Arroxy uma vez para apontar o comando arroxy para ele de novo, ou exclua a pasta {folder} para remover o comando."
+    }
+  },
+  "notice": {
+    "browser_unreadable": "O Arroxy não consegue ler os cookies do {browser}",
+    "browser_locked": "O Arroxy não consegue ler os logins do {browser} no Windows",
+    "browser_not_shared": "O Flatpak do Arroxy não consegue ler os logins do {browser}. No Flatseal, adicione {files} em “Other files” do Arroxy e reinicie o Arroxy, ou execute isto e reinicie-o: {command}",
+    "browser_keyring_not_shared": "O Flatpak do Arroxy não consegue ler os logins do {browser}. Compartilhar o chaveiro permite que o Arroxy acesse todos os segredos salvos nele, não só os do {browser}. No Flatseal, adicione {files} em “Other files” do Arroxy e org.freedesktop.secrets em “Talks” do barramento de sessão dele e reinicie o Arroxy, ou execute isto e reinicie-o: {command}",
+    "duplicate": "Arquivo já existente: tarefa encerrada como duplicada",
+    "paste_downloading": "{known, select, true {Baixando {count, number}} other {Baixando}}{leftOut, plural, =0 {} one { · # link deixado de fora} many { · # de links deixados de fora} other { · # links deixados de fora}}",
+    "kept_first": "{entryWord, select, videos {{count, plural, =1 {Mantido o primeiro vídeo} one {Mantidos os primeiros # vídeos} many {Mantidos os primeiros # de vídeos} other {Mantidos os primeiros # vídeos}}} tracks {{count, plural, =1 {Mantida a primeira faixa} one {Mantidas as primeiras # faixas} many {Mantidas as primeiras # de faixas} other {Mantidas as primeiras # faixas}}} posts {{count, plural, =1 {Mantida a primeira publicação} one {Mantidas as primeiras # publicações} many {Mantidas as primeiras # de publicações} other {Mantidas as primeiras # publicações}}} items {{count, plural, =1 {Mantido o primeiro item} one {Mantidos os primeiros # itens} many {Mantidos os primeiros # de itens} other {Mantidos os primeiros # itens}}} other {{count, plural, =1 {Mantido o primeiro item} one {Mantidos os primeiros # itens} many {Mantidos os primeiros # de itens} other {Mantidos os primeiros # itens}}}}",
+    "list_not_walked": "Uma lista dentro dela não foi percorrida",
+    "sites_refused": "{count, plural, =1 {# {entryWord, select, videos {vídeo} tracks {faixa} posts {publicação} items {item} other {item}} está em um site de onde o Arroxy não faz download} one {# {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}} estão em sites de onde o Arroxy não faz download} many {# de {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}} estão em sites de onde o Arroxy não faz download} other {# {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}} estão em sites de onde o Arroxy não faz download}}",
+    "entries_unrecognized": "{count, plural, =1 {# {entryWord, select, videos {vídeo} tracks {faixa} posts {publicação} items {item} other {item}} leva a uma página da qual o Arroxy não faz download} one {# {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}} levam a páginas das quais o Arroxy não faz download} many {# de {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}} levam a páginas das quais o Arroxy não faz download} other {# {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}} levam a páginas das quais o Arroxy não faz download}}",
+    "nothing_kept": "{count, plural, =1 {Nada foi mantido para download: os filtros ({filters}) recusaram # {entryWord, select, videos {vídeo} tracks {faixa} posts {publicação} items {item} other {item}}} one {Nada foi mantido para download: os filtros ({filters}) recusaram # {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}}} many {Nada foi mantido para download: os filtros ({filters}) recusaram # de {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}}} other {Nada foi mantido para download: os filtros ({filters}) recusaram # {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}}}}",
+    "entries_wrong_kind": "{count, plural, one {# {entryWord, select, videos {vídeo} tracks {faixa} posts {publicação} items {item} other {item}} não tem {kind, select, as_served {mídia} video {vídeo} audio {áudio} picture {imagem} images {imagem} documents {documento} subtitles {legenda} transcript {áudio} other {{kind}}}, por isso ficou fora do download} many {# de {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}} não têm {kind, select, as_served {mídia} video {vídeo} audio {áudio} picture {imagem} images {imagem} documents {documento} subtitles {legenda} transcript {áudio} other {{kind}}}, por isso ficaram fora do download} other {# {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}} não têm {kind, select, as_served {mídia} video {vídeo} audio {áudio} picture {imagem} images {imagem} documents {documento} subtitles {legenda} transcript {áudio} other {{kind}}}, por isso ficaram fora do download}}",
+    "better_signed_in": "{what, select, quality {{site} oferece a quem fez login uma versão de maior qualidade deste conteúdo} original {{site} oferece a quem fez login o arquivo original deste conteúdo} files {{site} oferece a quem fez login mais arquivos desta publicação} formats {{site} oferece a quem fez login mais formatos deste conteúdo} other {{site} oferece a quem fez login mais deste conteúdo}}",
+    "site_proof_missing": "O download seguiu sem a prova do site do {site}; alguns formatos ou legendas podem estar faltando",
+    "formats_streamed_only": "{site} enviou alguns formatos de um jeito que o programa de download ainda não consegue ler, então eles podem não estar disponíveis; tente novamente mais tarde",
+    "files_skipped": "{count, plural, =1 {# arquivo desta publicação ficou de fora, pois o Arroxy não consegue fazer download dele: {names}} one {# arquivos desta publicação ficaram de fora, pois o Arroxy não consegue fazer download deles, como {names}} many {# de arquivos desta publicação ficaram de fora, pois o Arroxy não consegue fazer download deles, como {names}} other {# arquivos desta publicação ficaram de fora, pois o Arroxy não consegue fazer download deles, como {names}}}",
+    "took_item": "O link também aponta para uma lista; foi feito o download só do item",
+    "not_honored": "Nenhum programa de download consegue aplicar “{choice}” a este item",
+    "container_forced": "Gerado no formato {container} para incorporar {kind, select, text {legendas de texto} styled {legendas formatadas} bitmap {legendas em imagem} other {legendas {kind}}}",
+    "taken_as_served": "O item não tem nenhuma parte do tipo {kind, select, as_served {mídia} video {vídeo} audio {áudio} picture {imagem} images {imagem} documents {documento} subtitles {legenda} transcript {áudio} other {{kind}}}, então o Arroxy fez o download do que estava disponível",
+    "wrong_kind": "O item da própria lista não tem nenhuma parte do tipo {kind, select, as_served {mídia} video {vídeo} audio {áudio} picture {imagem} images {imagem} documents {documento} subtitles {legenda} transcript {áudio} other {{kind}}}",
+    "extra_not_made": "{output, select, media {O download não foi gerado} subtitles {As legendas não foram geradas} thumbnail {A miniatura não foi gerada} description {A descrição não foi gerada} metadata {O arquivo de informações não foi gerado} transcript {A transcrição não foi gerada} list_files {Os arquivos próprios da lista não foram gerados} playlist {O arquivo da playlist não foi gerado} other {{output}}}",
+    "name_taken": "Salvo como {name}: o nome já estava em uso",
+    "output_missing": "{output, select, media {O download não foi encontrado e foi gerado de novo} subtitles {As legendas não foram encontradas e foram geradas de novo} thumbnail {A miniatura não foi encontrada e foi gerada de novo} description {A descrição não foi encontrada e foi gerada de novo} metadata {O arquivo de informações não foi encontrado e foi gerado de novo} transcript {A transcrição não foi encontrada e foi gerada de novo} list_files {Os arquivos próprios da lista não foram encontrados e foram gerados de novo} playlist {O arquivo da playlist não foi encontrado e foi gerado de novo} other {{output}}}",
+    "rework_not_made": "{output, select, media {O download não foi gerado de novo} subtitles {As legendas não foram geradas de novo} thumbnail {A miniatura não foi gerada de novo} description {A descrição não foi gerada de novo} metadata {O arquivo de informações não foi gerado de novo} transcript {A transcrição não foi gerada de novo} list_files {Os arquivos próprios da lista não foram gerados de novo} playlist {O arquivo da playlist não foi gerado de novo} other {{output}}}",
+    "old_file_kept": "O arquivo antigo continua em {path}: não foi possível movê-lo para a lixeira",
+    "result_not_found": "Os arquivos do resultado anterior não foram encontrados; baixando",
+    "older_versions": "Foi lida uma versão mais antiga de um perfil ou dos padrões",
+    "path_too_long": "{count, plural, =1 {# tarefa manteve o nome antigo, que cabe no limite} one {# tarefas mantiveram os nomes antigos, que cabem no limite} many {# de tarefas mantiveram os nomes antigos, que cabem no limite} other {# tarefas mantiveram os nomes antigos, que cabem no limite}}",
+    "name_shortened": "O nome foi encurtado para caber: {name}",
+    "segments_missing": "Entregue sem cortes: não há segmentos do SponsorBlock",
+    "subtitles_missing": "Sem legendas em {languages}",
+    "subtitles_not_embedded": "As legendas não foram incorporadas",
+    "track_dropped": "Uma faixa de legenda {kind, select, text {de texto} styled {formatada} bitmap {em imagem} other {{kind}}} foi deixada de fora: o formato {container} não comporta essa faixa",
+    "styles_dropped": "As legendas em {language} perderam os estilos em {container}",
+    "rename_suggested": "O nome já não descreve o que {profile} define",
+    "live_gap": "A gravação perdeu o trecho de {from} a {to}",
+    "live_gap_ahead": "{count, plural, =1 {Pausar deixa uma lacuna em # gravação ao vivo} one {Pausar deixa uma lacuna em # gravações ao vivo} many {Pausar deixa uma lacuna em # de gravações ao vivo} other {Pausar deixa uma lacuna em # gravações ao vivo}}",
+    "part_gone": "Uma parte foi removida no site",
+    "quality_below": "Veio em {arrived}, abaixo da qualidade escolhida ({picked})",
+    "picture_converted": "A imagem foi convertida para {to, select, h264 {H.264 para ser reproduzida em qualquer lugar} hevc {H.265} av1 {AV1} other {{to}}}: o site só oferece este vídeo em {from}",
+    "encoder_fallback": "A placa de vídeo não conseguiu converter este vídeo, então o processador converteu; demorou mais",
+    "picture_made_playable": "A imagem foi convertida para taxa de quadros constante e cor de 8 bits, para que qualquer aplicativo a reproduza",
+    "made_sdr": "HDR convertido em SDR: players de H.264 não exibem HDR. As cores ficam parecidas, mas não iguais",
+    "picture_made_8bit": "A imagem foi gerada em 8 bits: o codificador deste FFmpeg não consegue manter 10 bits",
+    "picture_made_8bit_sdr": "O HDR foi convertido em SDR de 8 bits: o codificador deste FFmpeg não consegue manter 10 bits. As cores ficam parecidas, mas não iguais",
+    "picture_made_8bit_retagged": "O HDR foi transformado em SDR de 8 bits sem converter as cores: este FFmpeg não consegue manter 10 bits nem converter cores, então elas ficam desbotadas",
+    "converted_larger": "A imagem foi convertida para {to, select, h264 {H.264} hevc {H.265} av1 {AV1} other {{to}}}: {after}, maior que o download de {before}, que o site já havia comprimido bem",
+    "converted_smaller": "A imagem foi convertida para {to, select, h264 {H.264} hevc {H.265} av1 {AV1} other {{to}}}: {after} em vez de {before}",
+    "no_h264": "O site não oferece imagem em H.264 para este vídeo, então ele pode não ser reproduzido em algumas TVs",
+    "container_may_not_play": "Gerado como {container}, que nem todo aplicativo reproduz; o MP4 é reproduzido em qualquer lugar",
+    "loudness_not_tagged": "Não foi possível adicionar as tags de volume a este arquivo {container}; ele toca com o próprio volume",
+    "not_split": "Não dividido em capítulos: a parte mantida tem menos de dois",
+    "container_replaced": "Gerado como {used}: a imagem não cabe em {asked} sem recodificar",
+    "manifest_stale": "O Arroxy não conseguiu verificar se há ferramentas mais novas",
+    "database_held": "Outro programa está bloqueando o banco de dados do Arroxy; os downloads continuam quando ele o liberar",
+    "tool_blocked": "Algo neste computador remove {tool} de {path}",
+    "tool_changed": "Algo neste computador continua alterando {tool} em {path}",
+    "tool_check_failed": "{tool} continua chegando danificado",
+    "no_tool_for_platform": "{tool} não tem versão para este computador",
+    "manifest_rejected": "O Arroxy recusou uma atualização das ferramentas: {why, select, signature {a assinatura não confere} older {é mais antiga que a em uso} expired {ela expirou} other {{why}}}",
+    "seeding": "Compartilhando: {problem, select, port_closed {quem está fazendo o download não consegue se conectar a este computador} tracker_error {o tracker respondeu com um erro} no_peers {ninguém pediu nenhuma parte ainda} disk_error {os arquivos não podem ser lidos} other {{problem}}}",
+    "seeding_stopped": "Remover o resultado interrompeu a semeadura",
+    "change_not_made": "“{choice}” não foi alterado para {output, select, media {o download, já entregue} subtitles {as legendas, já entregues} thumbnail {a miniatura, já entregue} description {a descrição, já entregue} metadata {o arquivo de informações, já entregue} transcript {a transcrição, já entregue} list_files {os arquivos da própria lista, já entregues} playlist {o arquivo da playlist, já entregue} other {{output}, já entregue}}",
+    "unmanaged": "Pertence a {owner}, mas não faz mais parte do lote",
+    "subscription_exists": "Já existe uma inscrição nesta lista para este tipo de conteúdo",
+    "start_at_login_on": "O Arroxy agora abre ao fazer login, para que as verificações sejam feitas",
+    "start_at_login_left_on": "Não resta nenhuma inscrição; o Arroxy continua abrindo ao fazer login",
+    "usage_reports_unanswered": "Permitir relatórios de uso anônimos? Uma vez por dia, o Arroxy envia a própria versão, seu sistema e idioma, como foi a configuração das próprias ferramentas e, para cada site, se cada programa de download funcionou, nunca seus links, arquivos ou logins. Nada é enviado até você responder",
+    "feedback_ask": "Está gostando do Arroxy? Você já concluiu {milestone} downloads. Conte para nós o que funciona e o que não funciona.",
+    "star_ask": "Está gostando do Arroxy? Uma estrela no GitHub ajuda outras pessoas a encontrá-lo.",
+    "usage_reports_on": "O Arroxy envia relatórios de uso anônimos: uma vez por dia, a própria versão, seu sistema e idioma, como foi a configuração das próprias ferramentas e, para cada site, se cada programa de download funcionou, nunca seus links, arquivos ou logins",
+    "profile_removed_active": "{count, plural, =1 {# dispositivo usava este perfil e agora usa {profile}} one {# dispositivos usavam este perfil e agora usam {profile}} many {# de dispositivos usavam este perfil e agora usam {profile}} other {# dispositivos usavam este perfil e agora usam {profile}}}",
+    "profile_removed_sites": "{count, plural, =1 {# site guardava este perfil e agora o esqueceu} one {# sites guardavam este perfil e agora o esqueceram} many {# de sites guardavam este perfil e agora o esqueceram} other {# sites guardavam este perfil e agora o esqueceram}}",
+    "device_profile_removed": "O perfil {profile} deste dispositivo foi removido, então ele agora usa {now}",
+    "earlier_entries": "A edição vale a partir de hoje; itens anteriores podem ser adicionados uma vez",
+    "filter_edited": "Os itens já aceitos ou recusados continuam assim; a lista pode ser adicionada de novo",
+    "choice_retired": "“{choice}” não é mais aplicado",
+    "entry_removed": "Sua tarefa foi removida sem gerar resultado",
+    "left_out_of_export": "Deixado de fora de uma exportação portátil: não pode existir sem {path}",
+    "updated": "O Arroxy {version} está instalado",
+    "welcome": "Este dispositivo não concluiu a primeira inicialização",
+    "updated_asks": "O Arroxy {version} está instalado. Suas configurações e perfis do Arroxy anterior não foram trazidos: escolha o que trazer ou comece do zero",
+    "feedback_sent": "Obrigado. O número do seu relatório é {report}",
+    "feedback_sent_without_images": "Relatório enviado sem {count} das capturas de tela: o serviço de feedback não as armazenou",
+    "update_available": "O Arroxy {version} está disponível; você tem a {current}",
+    "update_not_downloaded": "O Arroxy {version} não foi baixado: {why, select, fetch_failed {não foi possível obtê-lo} corrupt {o arquivo não correspondia à versão publicada} not_saved {não foi possível salvá-lo neste computador} other {{why}}}",
+    "own_tool": "O Arroxy usa a sua própria cópia do {tool}, que ele não testou e não atualiza: uma mudança em um site pode fazer os downloads pararem de funcionar até você atualizá-la",
+    "own_tool_missing": "Seu próprio {tool} não está em {path}",
+    "tool_unreachable": "Não é possível instalar {tool}: o Arroxy não consegue baixá-lo e continua tentando. Se você estiver on-line, talvez seja preciso uma VPN ou um proxy: ative o proxy do sistema ou o modo TUN da VPN, ou defina um proxy em Configurações do Arroxy.",
+    "subtitle_tracks_gone": "Algumas faixas de legenda que você escolheu não existem mais no site: {tracks}",
+    "only_dubbed_sound": "Todas as faixas de áudio são dubladas por IA ou descrevem a imagem, então o Arroxy pegou a primeira"
+  },
+  "hold": {
+    "slot": "Aguardando uma vaga livre de {resource, select, network {download} probe {consulta} cpu {CPU} gpu {GPU} upload {upload} other {{resource}}}",
+    "tool_setup": "Preparando",
+    "tool_retry": "Falha ao preparar; tentando novamente em breve",
+    "no_connection": "Aguardando conexão com a internet",
+    "folder_offline": "A pasta está offline",
+    "folder_full": "Sem espaço em {path}",
+    "same_parts": "Outra tarefa está gerando o mesmo resultado",
+    "earlier_delivery": "Aguardando os arquivos anteriores terminarem de ser movidos",
+    "replace_unfinished": "Aguardando a conclusão da limpeza de uma cópia anterior deste arquivo",
+    "day_open": "Aguardando até que todos os itens de {day} sejam listados",
+    "route_down": "A rota de rede não está funcionando",
+    "system_proxy_down": "O proxy deste computador não está respondendo",
+    "sign_in": "{why, select, sign_in {Aguardando login em {site}} age {Aguardando login em {site}} members {Aguardando login em {site}} private {Aguardando login em {site}} unknown {Aguardando login em {site}} connection {Aguardando login em {site}} expired {Aguardando novo login em {site}} chosen {Aguardando login em {site}} own_list {Aguardando login em {site}} refused {Aguardando outro login em {site}} no_access {Aguardando outra conta em {site}} account_age {Aguardando outra conta em {site}} account_members {Aguardando outra conta em {site}} user_agent {Aguardando login em {site} por um navegador reconhecido} other {Aguardando login em {site}}}",
+    "account_check": "{site} quer que você confirme sua identidade",
+    "not_yet": "Indisponível até {at}",
+    "not_yet_untimed": "Ainda não lançado; {site} não informou quando",
+    "cooldown": "{site} pediu ao Arroxy para ir mais devagar",
+    "quota": "A cota de {site} para isso está esgotada até {at}",
+    "pacing": "Espaçando as solicitações a {site}",
+    "after_trial": "Aguardando enquanto um download testa {site}; este segue se ele passar",
+    "looking_up": "Aguardando a consulta já em andamento do mesmo item em {site}",
+    "backoff": "{site}: nova tentativa em instantes",
+    "no_answer": "Sem resposta de {site}",
+    "processor_backoff": "{tool}: nova tentativa em instantes",
+    "allowance": "{own, select, true {A cota da sua chave de {site} está esgotada até {at}} other {A cota de {engine} em {site} está esgotada até {at}}}"
+  },
+  "trouble": {
+    "after_trial": "{count, plural, =1 {Um download está testando {site}; o outro segue se ele passar} one {Um download está testando {site}; os outros # seguem se ele passar} many {Um download está testando {site}; os outros # seguem se ele passar} other {Um download está testando {site}; os outros # seguem se ele passar}}"
+  },
+  "failure": {
+    "wrong_kind": "O item não tem nenhuma parte do tipo {kind, select, as_served {mídia} video {vídeo} audio {áudio} picture {imagem} images {imagem} documents {documento} subtitles {legenda} transcript {áudio} other {{kind}}}",
+    "filtered_out": "Os filtros excluíram todas as partes do item",
+    "gone": "Removido de {site}",
+    "unsupported_link": "Nenhum programa de download encontrou nada neste link",
+    "not_read": "Nenhum programa de download conseguiu ler esta página em {site}",
+    "already_subscribed": "Outra inscrição já tem esta lista e este tipo",
+    "pick_folder": "Este computador não pode usar a pasta",
+    "no_downloader_on_route": "Nenhum programa de download consegue se conectar por {route}",
+    "no_access": "A conta conectada não pode ver isto",
+    "sign_in_failed": "{site} recusou o login",
+    "needs_user_agent": "{site} só aceita login de um programa que se identifique como o mesmo navegador",
+    "sign_in_off": "{site} exige login, e o login neste site está desativado",
+    "age_restricted": "{site} só mostra isto para contas com idade suficiente",
+    "members_only": "{site} só mostra isto para membros do canal",
+    "tool_blocked": "Algo neste computador remove {tool} de {path}",
+    "tool_changed": "Algo neste computador continua alterando {tool} em {path}",
+    "tool_check_failed": "{tool} continua chegando corrompido",
+    "no_tool_for_platform": "{tool} não tem versão para este computador",
+    "live_not_supported_yet": "Esta é uma transmissão ao vivo, que o Arroxy ainda não consegue gravar",
+    "geo_restricted": "{site} não mostra isto no país de onde este computador se conecta",
+    "blocked_in_country": "Um detentor de direitos bloqueou isto em {site} no país de onde este computador se conecta",
+    "drm": "{site} só oferece isto com proteção contra cópia, e o Arroxy não consegue fazer download de conteúdo protegido",
+    "streamed_only": "{site} enviou este item apenas de um jeito que o programa de download ainda não consegue ler; tente novamente mais tarde",
+    "token_sign_in_not_supported_yet": "O login em {site} não é suportado nesta versão: o site não aceita os cookies que o Arroxy usa para fazer login",
+    "reddit_list_refused": "O Reddit não mostra esta lista, nem com login. As listas Top e Best funcionam",
+    "share_not_followed": "Este link de compartilhamento não leva a uma publicação nem a um perfil",
+    "no_files": "Não há nada para download neste link",
+    "files_unsupported": "{count, plural, =1 {O Arroxy não consegue baixar o arquivo desta publicação: {names}} one {O Arroxy não consegue baixar os arquivos desta publicação, como {names}} many {O Arroxy não consegue baixar os arquivos desta publicação, como {names}} other {O Arroxy não consegue baixar os arquivos desta publicação, como {names}}}",
+    "site_refused": "O Arroxy não faz download do site {site}",
+    "pass_failed": "{tool} não conseguiu gerar o arquivo",
+    "conversion_failed": "Não foi possível converter a imagem: {tool} parou. O arquivo baixado foi mantido",
+    "path_too_long": "Os nomes dos arquivos não cabem em {path}",
+    "subtitles_missing": "Nenhuma legenda nos idiomas pedidos",
+    "section_past_end": "A parte começa depois que o item termina",
+    "engine_error": "{engine} falhou",
+    "own_tool_missing": "Seu próprio {tool} não está em {path}",
+    "subtitle_tracks_gone": "As faixas de legenda que você escolheu não existem mais no site: {tracks}"
+  },
+  "extra_end": {
+    "dropped": "Você desativou isso antes de ficar pronto",
+    "had": "O arquivo principal já tinha sido baixado",
+    "deleted": "O arquivo principal foi excluído"
+  },
+  "turned_away": {
+    "filter": "Excluído pelo filtro “{filter}”",
+    "before_start": "Com data anterior ao início da inscrição",
+    "wrong_kind": "Não tem nenhuma parte do tipo {kind, select, as_served {mídia} video {vídeo} audio {áudio} picture {imagem} images {imagem} documents {documento} subtitles {legenda} transcript {áudio} other {{kind}}}",
+    "not_picked": "Não escolhido",
+    "pasted_as": "Outro link colado junto já faz o download deste item"
+  },
+  "draft_turned_away": {
+    "filter": "Excluído pelo filtro “{filter}”",
+    "before_start": "Com data anterior ao início da inscrição",
+    "wrong_kind": "Não tem nenhuma parte do tipo {kind, select, as_served {mídia} video {vídeo} audio {áudio} picture {imagem} images {imagem} documents {documento} subtitles {legenda} transcript {áudio} other {{kind}}}",
+    "not_picked": "Não escolhido",
+    "pasted_as": "Outro link colado junto já faz o download deste item",
+    "not_shown": "Não está entre os itens que a pergunta mostra"
+  },
+  "wait": {
+    "question": "Aguardando uma resposta",
+    "looked_up": "Consultado, não iniciado",
+    "paused": "{by, select, task {Pausado} add {Pausado com o resto do lote} queue {Pausado com todos os downloads} other {{by}}}",
+    "held": "Em espera",
+    "turn": "Aguardando a vez"
+  },
+  "action": {
+    "pause": "Pausar",
+    "resume": "Retomar",
+    "resume_add": "Retomar o lote",
+    "start_now": "Iniciar agora",
+    "back_in_line": "Voltar ao lugar na fila",
+    "try_now": "Tentar agora",
+    "cancel": "Cancelar",
+    "retry": "Tentar novamente",
+    "check_again": "Verificar de novo",
+    "pause_downloads": "Pausar downloads",
+    "resume_downloads": "Retomar downloads",
+    "resume_all": "Retomar tudo",
+    "check_now": "Verificar agora",
+    "download_again": "Baixar de novo",
+    "seed_again": "Voltar a semear",
+    "stop_seeding": "Parar de semear",
+    "end_recording": "Encerrar a gravação agora",
+    "drop_extra": "Não gerar {output, select, media {o download} subtitles {as legendas} thumbnail {a miniatura} description {a descrição} metadata {o arquivo de informações} transcript {a transcrição} list_files {os arquivos da própria lista} playlist {o arquivo da playlist} other {{output}}}",
+    "discard": "Remover",
+    "accept": "Usar a opção sugerida",
+    "answer": "Escolher",
+    "answer_paused": "Adicionar sem iniciar",
+    "look_up": "Consultar",
+    "clear": "Limpar",
+    "restore_paste": "Desfazer",
+    "save_answer": "Salvar",
+    "tick": "Marcar",
+    "untick": "Desmarcar",
+    "list_more": "Listar mais",
+    "list_all": "Listar tudo",
+    "stop_listing": "Parar de listar",
+    "list_again": "Listar de novo",
+    "get_it_signed_in": "Baixar com login",
+    "always_for_site": "Sempre para {site}",
+    "take_list": "Baixar a lista",
+    "take_rest": "Baixar o restante",
+    "walk_again": "Percorrer de novo",
+    "take_kind": "{kind, select, as_served {Baixar tudo} video {Baixar o vídeo} audio {Baixar só o áudio} picture {Baixar o vídeo sem áudio} images {Baixar as imagens} documents {Baixar os documentos} subtitles {Baixar só as legendas} transcript {Gerar uma transcrição} other {{kind}}}",
+    "unset_filters": "Baixar sem esses filtros",
+    "take_languages": "Baixar as legendas em {languages}",
+    "retry_tool": "Preparar {tool} novamente",
+    "show_folder": "Mostrar {path}",
+    "open_file": "Abrir",
+    "convert_it": "Converter",
+    "show_setting": "Configurações",
+    "set_up_again": "Preparar {tool} de novo e tentar novamente",
+    "use_container": "Gerar como {container}",
+    "make_extra": "Gerar {output, select, media {o download} subtitles {as legendas} thumbnail {a miniatura} description {a descrição} metadata {o arquivo de informações} transcript {a transcrição} list_files {os arquivos da própria lista} playlist {o arquivo da playlist} other {{output}}}",
+    "current_versions": "Usar as versões atuais",
+    "inherit_profile": "Seguir o perfil da lista, do site ou do lote adicionado",
+    "follow_profile": "Seguir {profile}",
+    "start_over": "Recomeçar",
+    "rework": "Gerar {output, select, media {o download} subtitles {as legendas} thumbnail {a miniatura} description {a descrição} metadata {o arquivo de informações} transcript {a transcrição} list_files {os arquivos da própria lista} playlist {o arquivo da playlist} other {{output}}} novamente",
+    "undo": "Desfazer",
+    "apply_choices": "Aplicar as novas opções",
+    "save_as_profile": "Salvar como novo perfil",
+    "update_profile": "Atualizar {profile}",
+    "make_default": "Usar como padrão",
+    "back_to_profile": "Voltar para {profile}",
+    "duplicate_profile": "Duplicar",
+    "use_for_new_downloads": "Usar em novos downloads",
+    "place_profile": "Mover na lista de perfis",
+    "restore_profile": "Restaurar o perfil removido",
+    "reset_profile": "Redefinir para os valores do Arroxy",
+    "move_up": "Mover para cima",
+    "move_down": "Mover para baixo",
+    "remove": "Remover",
+    "unset": "Redefinir: voltar ao padrão do Arroxy",
+    "add_item_again": "Adicionar de novo",
+    "add_list_again": "Adicionar a lista de novo com o novo filtro",
+    "add_channel_videos": "Adicionar os vídeos do canal",
+    "add_earlier_entries": "Adicionar os itens anteriores",
+    "turn_off_start_at_login": "Não abrir ao fazer login",
+    "allow_usage_reports": "Permitir relatórios de uso",
+    "keep_usage_reports": "Manter ativados",
+    "decline_usage_reports": "Não permitir",
+    "turn_off_usage_reports": "Desativar relatórios de uso",
+    "dismiss": "Dispensar",
+    "send_feedback": "Enviar feedback",
+    "not_now": "Agora não",
+    "star_on_github": "Dar uma estrela no GitHub",
+    "pick_folder": "Escolher uma pasta",
+    "sign_in": "Fazer login",
+    "sign_in_other_account": "Fazer login com outra conta",
+    "get_access": "Obter acesso para a conta conectada",
+    "confirm_at_site": "Confirmar que é você",
+    "turn_on_sign_in": "Ativar o login para {site} e tentar novamente",
+    "keep_unconverted": "Manter sem converter",
+    "test_encoder": "Testar de novo",
+    "restore_encoder": "Restaurar os valores padrão do Arroxy",
+    "update": "Baixar a atualização",
+    "cancel_update": "Parar de baixar a atualização",
+    "restart_to_update": "Reiniciar para atualizar",
+    "download": "Baixar",
+    "download_item": "Baixar este item",
+    "download_item_paused": "Adicionar este item sem iniciar",
+    "choose_item": "Escolher antes de baixar…",
+    "keep_list": "Manter a lista",
+    "download_list": "Baixar {kind, select, playlist {a playlist} album {o álbum} mix {o mix} uploads {o canal} liked {os vídeos curtidos} watch_later {a lista de vídeos para assistir mais tarde} channel {o canal} tab {o canal} search {os resultados da pesquisa} show {o programa} feed {o feed} gallery {a galeria} post {a publicação} other {{kind}}}",
+    "download_list_paused": "Adicionar {kind, select, playlist {a playlist} album {o álbum} mix {o mix} uploads {o canal} liked {os vídeos curtidos} watch_later {a lista de vídeos para assistir mais tarde} channel {o canal} tab {o canal} search {os resultados da pesquisa} show {o programa} feed {o feed} gallery {a galeria} post {a publicação} other {{kind}}} sem iniciar",
+    "choose_list": "Abrir {kind, select, playlist {a playlist} album {o álbum} mix {o mix} uploads {o canal} liked {os vídeos curtidos} watch_later {a lista de vídeos para assistir mais tarde} channel {o canal} tab {o canal} search {os resultados da pesquisa} show {o programa} feed {o feed} gallery {a galeria} post {a publicação} other {{kind}}}",
+    "download_ask": "Escolher e depois baixar",
+    "download_paused": "Adicionar pausado",
+    "release_notes": "Ver novidades",
+    "preview_import": "Escolher o que trazer…",
+    "start_fresh": "Começar do zero",
+    "choose_sites": "Escolher os sites que usam os logins do {browser}",
+    "use_browser": "Usar os logins do {browser}",
+    "use_browser_profile": "Usar os logins do perfil {label} do {browser}",
+    "pick_cookies_file": "Usar um arquivo cookies.txt",
+    "use_cookies_file": "Usar seu arquivo cookies.txt",
+    "reset_tool": "Usar o {tool} do próprio Arroxy",
+    "use_found_tool": "Usar seu {tool} em {path}",
+    "install_tool": "Instalar {tool} com {manager, select, homebrew {Homebrew} winget {WinGet} pipx {pipx} apt {APT} dnf {DNF} pacman {pacman} other {{manager}}}",
+    "reset_tool_and_retry": "Usar o {tool} do próprio Arroxy e tentar novamente",
+    "use_found_tool_and_retry": "Usar seu {tool} em {path} e tentar novamente",
+    "pick_tracks_again": "Escolher as legendas novamente",
+    "use_track_languages": "Usar as legendas em {languages} no lugar",
+    "use_own_key": "Usar sua própria chave para {site}"
+  },
+  "action_on": {
+    "task": {
+      "remove": "Remover da lista"
+    },
+    "profile": {
+      "remove": "Ocultar",
+      "restore_profile": "Mostrar novamente"
+    },
+    "own_profile": {
+      "remove": "Excluir",
+      "restore_profile": "Restaurar"
+    },
+    "profile_group": {
+      "remove": "Desagrupar"
+    },
+    "result": {
+      "remove": "Mover para a lixeira"
+    },
+    "signin": {
+      "remove": "Sair"
+    }
+  },
+  "skip": {
+    "not_found": "Registro inexistente",
+    "owned": "Pertence a {owner}",
+    "user_made": "Criado pelo usuário",
+    "generated_key": "Um lote managedBy só cria registros sob uma chave que ele mesmo informou",
+    "key_taken": "A chave {key} já está em uso",
+    "exists": "Já existe um registro com esta chave",
+    "profile_removed": "O perfil {key} foi removido",
+    "last_profile": "É o último perfil exibido, e um dispositivo sempre tem um",
+    "group_name_taken": "Outro grupo se chama {name}",
+    "starting_group_kept": "Os grupos do próprio Arroxy permanecem; só os grupos que você criou podem ser removidos",
+    "path_too_long": "Os nomes não cabem na pasta",
+    "not_built": "Ainda não implementado neste núcleo",
+    "already_subscribed": "Já existe uma inscrição: {key}",
+    "one_input": "Um agendamento recorrente aceita um único link",
+    "not_a_list": "O link de uma inscrição deve indicar uma lista",
+    "ignored_input": "Não é um tipo de link que o Arroxy aceita para download",
+    "repeat": "O mesmo download de um link anterior",
+    "start_fixed": "O início de uma inscrição nunca muda",
+    "inputs_fixed": "Os links de uma adição nunca mudam",
+    "ended": "Já terminou",
+    "not_ended": "Ainda não terminou",
+    "question_pending": "Os detalhes para fazer a pergunta ainda estão sendo buscados",
+    "no_question": "Nenhuma pergunta em aberto",
+    "undo_expired": "Tarde demais para desfazer: os links colados e deixados de lado foram descartados",
+    "changed_since": "Mudou desde que foi lido",
+    "import_answered": "A pergunta sobre a importação do seu Arroxy anterior já foi respondida",
+    "feedback_not_sent": "O feedback não foi enviado e nada foi guardado. {minutes, plural, =0 {Verifique a conexão e tente novamente} one {Aguarde cerca de # minuto antes de tentar novamente} many {Aguarde cerca de # de minutos antes de tentar novamente} other {Aguarde cerca de # minutos antes de tentar novamente}}",
+    "not_trashed": "{path} não pôde ir para a lixeira: {why, select, offline {está em uma unidade que não está conectada} refused {a lixeira o recusou} changed {mudou desde que o Arroxy o criou, e esta unidade não tem lixeira} other {{why}}}",
+    "no_longer_applies": "Não se aplica mais",
+    "expired": "Recarregue: o Arroxy foi reiniciado desde então e não mantém mais esse conjunto",
+    "started": "A etapa já começou",
+    "pick_refused": "A resposta não pode indicar esses itens: {why, select, past_listing {um intervalo vai além do que está listado, então liste mais primeiro} range_reversed {um intervalo está invertido, como 3-1, então escreva 1-3} positions_change {as posições desta lista mudam a cada listagem, então indique os itens pelo id} not_shown {ela indica um item que a pergunta não mostra} again_not_kept {\"Baixar novamente\" indica um item que a resposta não mantém} again_list {\"Baixar novamente\" indica uma lista, então indique os itens dela} other {{why}}}",
+    "size_unconfirmed": "{known, select, true {Isso inicia {count, number} downloads} other {Isso inicia muitos downloads, ou um número desconhecido}}: confirme primeiro",
+    "rework_refused": "Não é possível refazer a partir do arquivo entregue: {why, select, not_found {o arquivo não está onde o Arroxy o colocou} deleted {o resultado foi removido} changed {o arquivo mudou desde então} cut {o arquivo já está cortado} nothing {não há nada para refazer} other_task {outro download criou esse arquivo} split {foi dividido em capítulos} other {{why}}}",
+    "not_settable": "Não pode ser definido aqui",
+    "want_in_batch": "Um lote managedBy nunca grava desejos",
+    "with_add_only": "Removido apenas junto com sua adição",
+    "cleared_here": "Login em {site} encerrado no Arroxy: o Explorar apaga os cookies do site",
+    "token_sign_in_not_supported_yet": "O login em {site} não é compatível com esta versão: o site não aceita os cookies com que o Arroxy faz login",
+    "not_opened": "Não aberto: {why, select, not_here {só um cliente no computador em que o Arroxy roda pode abrir um arquivo} not_done {o download não terminou} no_file {o arquivo não está lá} refused {este computador não abre esse caminho} shown {a pasta dele foi mostrada no lugar} failed {não foi possível iniciar o programa que abre arquivos no computador} other {{why}}}",
+    "this_device_only": "Definido só no computador em que o Arroxy roda: lá, execute {command}",
+    "not_a_tool_file": "{path} não é um arquivo que o Arroxy pode executar: {why, select, missing {não há nada lá} not_a_file {não é um arquivo} not_executable {não pode ser executado} relative {não é um caminho completo} no_ffprobe {não há ffprobe ao lado dele} other {{why}}}",
+    "part_past_end": "A parte vai além do fim do vídeo",
+    "no_part_format": "Nenhum formato deste vídeo permite baixar só uma parte: {reason, select, no_index {o arquivo não tem um índice para localizar os bytes de um ponto da reprodução} unsupported {o protocolo ou o programa de download dele não permite baixar só uma parte} other {{reason}}}",
+    "no_sound_track": "Um download com áudio precisa de pelo menos um idioma de áudio"
+  },
+  "problem": {
+    "unsupported": "Não é um nome que este núcleo conhece",
+    "invalid": "Não é um valor que este núcleo aceita",
+    "missing": "Obrigatório",
+    "conflict": "Não podem ser usados juntos",
+    "not_built": "Conhecido por este núcleo, mas ainda não implementado",
+    "file_not_built": "O Arroxy ainda não aceita arquivos do disco; informe um link",
+    "hotkey_os_keys": "Estas não são teclas que o atalho deste computador pode usar: {why, select, typing {a digitação usa teclas sozinhas ou com Shift} primaryAlone {outros aplicativos usam Cmd ou Ctrl com uma tecla para os próprios comandos} altAlone {Alt ou Option sem Cmd ou Ctrl digita caracteres ou abre menus} redo {outros aplicativos refazem com Cmd ou Ctrl, Shift e Z} screenshot {o macOS faz capturas de tela com Cmd, Shift e 3, 4 ou 5} reopenTab {os navegadores reabrem uma aba fechada com Cmd ou Ctrl, Shift e T} plainPaste {outros aplicativos colam como texto simples com Cmd ou Ctrl, Shift e V} altGr {Ctrl e Alt juntos digitam caracteres no Windows, como AltGr} other {{why}}}",
+    "route_address": "Não é um endereço de proxy que o Arroxy possa usar ({why, select, socks4 {não há suporte a SOCKS4} kind {não é um tipo de proxy que o Arroxy usa} unreadable {não é um endereço} other {{why}}}); informe um endereço como http://host:8080, socks5://host:1080 ou host:8080",
+    "not_a_still_webp": "Não é um WebP estático sem animação nem blocos extras, com no máximo {side} pixels no lado maior",
+    "not_the_verb_counted": "Não é o verbo que este alcance contou",
+    "feedback_never_atomic": "Um envio de feedback nunca é atômico",
+    "import_never_atomic": "Uma resposta à pergunta de importação nunca é atômica",
+    "open_never_atomic": "Uma abertura nunca é atômica",
+    "would_delete": "Exclui algo que não pode ser recuperado: use a ferramenta delete",
+    "named_twice": "Nomeado duas vezes",
+    "not_with_own_profile": "Uma tarefa volta ao perfil do seu lote ou tem um perfil próprio, não as duas coisas",
+    "counts_take_no_sort_or_page": "Contagens não aceitam ordenação nem página",
+    "not_a_page_given": "Não é uma página que este conjunto forneceu",
+    "built_in_group_key": "Chaves que começam com {prefix} são os grupos iniciais do Arroxy",
+    "built_in_profile_key": "Chaves que começam com {prefix} são os perfis integrados do Arroxy",
+    "inherit_needs_built_in_value": "inherit só é aceito onde o perfil embutido define um valor",
+    "template_unmatched_close": "Um '}' sem par",
+    "template_unmatched_open": "Um '{' sem par",
+    "template_illegal_character": "{character}, que nenhum nome de arquivo aceita",
+    "template_padding": "{part}: para preencher com zeros, use :02",
+    "template_no_field": "{part}: não existe o campo {field}",
+    "template_empty_folder": "Uma pasta vazia, ou feita só de pontos",
+    "template_no_title_or_id": "O nome do arquivo não contém '{title}' nem '{id}'"
+  },
+  "ignored": {
+    "not_media": "Não é uma página de onde o Arroxy faça download",
+    "unsupported_scheme": "O Arroxy não abre links {scheme}",
+    "local_unreachable": "O núcleo não consegue acessar este arquivo",
+    "site_refused": "O Arroxy não faz download do site {site}",
+    "not_taken": "Nenhum programa de download do Arroxy aceita este link"
+  },
+  "rollback": {
+    "kept": "As configurações, os perfis, a fila, o histórico e os logins do seu Arroxy anterior em {folder} estão como estavam antes da chegada deste Arroxy: ele só os leu",
+    "kept_somewhere": "As configurações, os perfis, a fila, o histórico e os logins do seu Arroxy anterior estão como estavam antes da chegada deste Arroxy: ele só os leu",
+    "own_data": "As configurações próprias deste Arroxy ficam em {folder}, que o seu Arroxy anterior nunca lê",
+    "turn_off_start_at_login": "Primeiro, desative “Abrir o Arroxy ao iniciar a sessão” aqui, para que nenhum login abra este Arroxy, nem a sua versão anterior no lugar dele, depois que você voltar",
+    "remove_command": "Primeiro remova aqui o comando arroxy, para que ele não execute nem este Arroxy nem o programa do seu Arroxy anterior depois que você voltar",
+    "quit_this": "Saia deste Arroxy pelo ícone dele na barra de menus ou na área de notificação, para que ele não continue rodando junto com o anterior",
+    "run_installer": "Baixe {file} e execute-o: ele instala o seu Arroxy anterior por cima deste e mantém as duas pastas de configurações",
+    "winget_pin": "Depois execute {command}, ou as atualizações do WinGet trarão este de volta",
+    "scoop_uninstall": "Execute {command}, para que as atualizações do Scoop não tragam este de volta",
+    "download_portable": "Baixe {file} e execute-o no lugar deste",
+    "brew_uninstall": "Execute {command} primeiro, ou as atualizações do Homebrew trarão este de volta",
+    "replace_app": "Baixe {file}, abra-o e arraste o Arroxy para Aplicativos, substituindo este",
+    "replace_appimage": "Faça o download de {file} e use-o no lugar do arquivo desta versão",
+    "unpack_tarball": "Baixe {file}, apague a pasta deste Arroxy e descompacte o arquivo onde ela estava",
+    "flatpak_uninstall": "Execute {command}: ele remove o Flatpak deste Arroxy e mantém tudo o que ele salvou",
+    "flatpak_install": "Baixe {file} para a sua pasta Downloads e depois execute {command}",
+    "flatpak_mask": "Depois execute {command}, ou o flatpak update trará este de volta",
+    "download": "Baixe o seu Arroxy anterior para este computador em {link}",
+    "banner": "O seu Arroxy anterior oferece a nova versão sempre que inicia: feche o banner dele e não pressione Instalar, o que traria este de volta",
+    "remove_this": "Quando o seu Arroxy anterior estiver funcionando, você pode apagar {folder}, onde este Arroxy guardava as próprias configurações; os arquivos dos seus downloads permanecem"
+  },
+  "reason": {
+    "layer": "de {layer}",
+    "library_type": "o que este tipo de biblioteca traz",
+    "kind_missing": "Este link não tem {kind, select, as_served {mídia} video {vídeo} audio {áudio} picture {imagem} images {imagens} documents {arquivos} subtitles {legendas} transcript {áudio} other {{kind}}}",
+    "planner_pick": "a escolha do Arroxy para este item",
+    "built_in": "o que o perfil integrado traz",
+    "offer_lacks": "o item não oferece isso",
+    "not_honored": "nenhum programa de download consegue aplicá-la a este item",
+    "not_built": "ainda não implementado"
+  },
+  "inactive": {
+    "not_for_kind": "Não é usado ao baixar {kind, select, as_served {tudo} video {vídeo} audio {só o áudio} picture {só a imagem} images {imagens} documents {documentos} subtitles {só as legendas} transcript {uma transcrição} other {{kind}}}",
+    "needs_choice": "Usado só com a opção “{choice}” ativada",
+    "replaced": "Substituído por “{choice}”",
+    "subtitles_off": "Usado só quando as legendas estão dentro do vídeo ou salvas como arquivos",
+    "no_subtitles": "O vídeo não tem legendas",
+    "no_chapters": "O vídeo não tem capítulos",
+    "not_covered": "O SponsorBlock não cobre este site",
+    "on_a_part": "Não usado para uma parte do vídeo",
+    "no_cut": "Usado só para cortar uma parte ou os segmentos do SponsorBlock",
+    "no_convert_codec": "Usado só com AV1, H.264 ou H.265 como codec de vídeo"
+  },
+  "editable": {
+    "changes_now": "Muda agora",
+    "stops_step": "Muda agora e interrompe a etapa de {step, select, probe {consulta} entry_probe {consulta do item} screen {triagem} fetch {download} segments {consulta de segmentos patrocinados} pass {processamento} deliver {entrega} seed {compartilhamento} other {{step}}}",
+    "at_retry": "Aplica-se ao tentar novamente",
+    "at_retry_discarding": "Aplica-se ao tentar novamente, descartando a parte baixada",
+    "rework": "Refaz o arquivo entregue",
+    "fixed": "Fixo: {why, select, started {já começou} downloaded_part {parte dele já foi baixada} delivered {já foi entregue} other {{why}}}"
+  },
+  "kind": {
+    "as_served": {
+      "name": "Tudo",
+      "makes": "Vídeo, áudio, imagens ou um arquivo, como o link os oferece"
+    },
+    "video": {
+      "name": "Vídeo",
+      "makes": "Imagem e áudio"
+    },
+    "audio": {
+      "name": "Só áudio",
+      "makes": "O áudio, como arquivo de áudio"
+    },
+    "picture": {
+      "name": "Vídeo sem áudio",
+      "makes": "Só a imagem"
+    },
+    "images": {
+      "name": "Imagens",
+      "makes": "Imagens de uma publicação"
+    },
+    "documents": {
+      "name": "Documentos",
+      "makes": "Arquivos de um livro ou de uma publicação"
+    },
+    "subtitles": {
+      "name": "Só legendas",
+      "makes": "As legendas, sem vídeo"
+    },
+    "transcript": {
+      "name": "Uma transcrição",
+      "makes": "Texto feito a partir do áudio"
+    }
+  },
+  "need": {
+    "probe": "Uma consulta ao link",
+    "answer": "Uma resposta a “{choice}”",
+    "sign_in": "Um login em {site}",
+    "folder": "Uma pasta que este computador possa usar",
+    "tool": "{tool}, que o Arroxy instala sozinho"
+  },
+  "folder_state": {
+    "ready": "Pronta",
+    "offline": "Offline",
+    "full": "Sem espaço suficiente",
+    "never_seen": "Em um volume que este núcleo nunca viu montado",
+    "invalid": "Um caminho que o sistema operacional deste computador não aceita"
+  },
+  "if_stopped": {
+    "checks_stop": "{count, plural, =1 {# inscrição deixa de ser verificada até o Arroxy ser executado novamente} one {# inscrições deixam de ser verificadas até o Arroxy ser executado novamente} many {# de inscrições deixam de ser verificadas até o Arroxy ser executado novamente} other {# inscrições deixam de ser verificadas até o Arroxy ser executado novamente}}",
+    "live_gap": "{count, plural, =1 {# gravação ao vivo ficará com uma lacuna} one {# gravações ao vivo ficarão com uma lacuna} many {# de gravações ao vivo ficarão com uma lacuna} other {# gravações ao vivo ficarão com uma lacuna}}",
+    "running": "{count, plural, =1 {# download para e é retomado na próxima inicialização} one {# downloads param e são retomados na próxima inicialização} many {# de downloads param e são retomados na próxima inicialização} other {# downloads param e são retomados na próxima inicialização}}"
+  },
+  "update_how": {
+    "through_core": "O Arroxy se atualiza sozinho",
+    "from_app": "Atualize pelo aplicativo",
+    "steps": "Atualize manualmente"
+  },
+  "rank_reason": {
+    "not_demoted": "Não é um formato que o site marca como inferior",
+    "compatible": "Áudio AAC, compatível com H.264 em qualquer dispositivo",
+    "not_ai_upscaled": "Sem ampliação por IA",
+    "sdr_avoiding_hdr": "SDR, pois o HDR é evitado",
+    "height_cap": "Na altura limite ou abaixo dela",
+    "height": "A imagem de maior altura, ou a mais próxima do limite",
+    "hdr": "HDR, pois é o preferido",
+    "sdr": "SDR antes de HDR na mesma altura",
+    "frame_rate_cap": "Taxa de quadros igual ou abaixo do limite",
+    "frame_rate": "A maior taxa de quadros, ou a mais próxima do limite",
+    "codec": "O codec preferido",
+    "container_fit": "Cabe no formato do arquivo sem conversão",
+    "no_drc": "Sem compressão de faixa dinâmica",
+    "channels": "Os canais preferidos",
+    "lossless": "Áudio sem perdas",
+    "sound_bitrate": "A maior taxa de bits de áudio",
+    "sound_smallest": "O áudio de menor tamanho de arquivo",
+    "shared": "Já baixado para outra parte",
+    "fewer_parts": "Não traz nada além do necessário",
+    "sound_track": "Uma faixa de áudio que corresponde à opção de faixas de áudio",
+    "subtitle_language": "Em um dos idiomas de legenda pedidos",
+    "subtitle_source": "Da origem de legendas preferida",
+    "largest": "O maior",
+    "site_best": "O que o site classifica como melhor",
+    "converts_best": "Dos formatos oferecidos, o que o Arroxy converte melhor"
+  },
+  "suggestion": {
+    "profile_edited": "{profile} (editado)",
+    "profile_copy": "{profile} (cópia)",
+    "new_group": "Novo grupo",
+    "new_group_n": "Novo grupo {n}",
+    "new_profile": "Novo perfil",
+    "new_profile_n": "Novo perfil {n}"
+  },
+  "daemon_state": {
+    "starting": "Iniciando",
+    "migrating": "Atualizando o banco de dados",
+    "ready": "Pronto",
+    "failed": "Falha ao iniciar",
+    "stopping": "Encerrando"
+  },
+  "boot_failure": {
+    "database_newer": "O banco de dados é de uma versão mais recente do Arroxy (versão do banco de dados {schema})",
+    "migration_failed": "A atualização do banco de dados falhou na versão {schema}",
+    "network_filesystem": "A pasta de dados está em uma unidade de rede",
+    "data_folder_unwritable": "Não é possível gravar na pasta de dados",
+    "database_corrupt": "O banco de dados está danificado",
+    "database_in_use": "Outro programa está usando o banco de dados",
+    "install_broken": "Esta instalação do Arroxy está danificada",
+    "start_failed": "Erro inesperado: {cause}"
+  },
+  "handshake_refusal": {
+    "contract_mismatch": "Contrato {daemon} aqui, {client} no cliente",
+    "not_ready": "Não está pronto: {state}",
+    "proof_failed": "A prova não confere"
+  },
+  "handshake_update": {
+    "installing": "Instalando {version}",
+    "from_app": "Atualize pelo aplicativo",
+    "steps": "Atualize manualmente",
+    "up_to_date": "Atualizado",
+    "failed": "A atualização falhou"
+  },
+  "handshake_update_how": {
+    "through_core": "O Arroxy se atualiza sozinho",
+    "from_app": "Atualize pelo aplicativo",
+    "steps": "Atualize manualmente"
+  },
+  "not_killed": {
+    "lock_unreadable": "Não foi possível identificar qual programa está usando a pasta de dados do Arroxy, então “Forçar encerramento” não encerrou nada. Reinicie o computador e depois abra o Arroxy.",
+    "no_discovery": "Um programa está usando a pasta de dados do Arroxy, mas “Forçar encerramento” não consegue identificar qual, então não encerrou nada. Reinicie o computador e depois abra o Arroxy.",
+    "not_daemon": "O processo {pid} não é mais o Arroxy, então “Forçar encerramento” não mexeu nele, mas algo ainda está usando a pasta de dados do Arroxy. Reinicie o computador e depois abra o Arroxy.",
+    "kill_refused": "Seu computador não permitiu que “Forçar encerramento” encerrasse o Arroxy, processo {pid}. Encerre esse processo você mesmo no gerenciador de tarefas do sistema e depois escolha “Forçar encerramento” de novo.",
+    "still_held": "O Arroxy (processo {pid}) foi encerrado, mas a pasta de dados dele continua bloqueada. Escolha Forçar encerramento novamente daqui a pouco; se ela continuar bloqueada, reinicie o computador."
+  },
+  "imported": {
+    "new": "Este é o novo Arroxy, reconstruído do zero, então algumas coisas funcionam de outro jeito.",
+    "failed": "Não foi possível trazer suas configurações do Arroxy anterior: {reason}",
+    "came": "Trazido do seu Arroxy anterior: {parts}",
+    "settings": "suas configurações",
+    "profiles": "{count, plural, =1 {# perfil} one {# perfis} many {# de perfis} other {# perfis}}",
+    "sign_in_source": "de onde vêm seus logins",
+    "folder": "Os downloads continuam indo para {folder}",
+    "own_folders": "Cada tipo de download agora tem sua própria pasta",
+    "no_subfolder": "Os perfis não adicionam mais uma subpasta como “Balanced 720p”",
+    "no_subfolder_named": "Os perfis não adicionam mais uma subpasta: {profiles} agora {count, plural, one {salva} many {salvam} other {salvam}} direto na pasta de download",
+    "left": "Não transferido: {what}",
+    "about": "{what} ({about})",
+    "profile": "perfil “{profile}”",
+    "kept_yours_setting": "{name} (você já mudou aqui, fica como definiu)",
+    "kept_yours_profile": "perfil “{profile}” (você já mudou aqui, fica como definiu)"
+  },
+  "subtitle_track": {
+    "people": "Legenda em {language} feita por pessoas",
+    "automatic": "Legenda em {language} gerada automaticamente",
+    "unknown": "um idioma que o site não informa"
+  },
+  "source": {
+    "explore": "Explorar",
+    "browser_profile": "{browser} ({profile})",
+    "browser_none": "o navegador que você escolher em Configurações",
+    "file": "seu arquivo de cookies"
+  },
+  "action_removed": {
+    "back_to_profile": "Voltar para {profile} (removido)",
+    "follow_profile": "Seguir {profile} (removido)"
+  },
+  "action_clears": {
+    "sign_in_other_account": "Fazer login com outra conta (antes, desconecta você de {account} aqui)"
+  },
+  "action_from": {
+    "browser": {
+      "sign_in": "Fazer login em {site} usando {source}",
+      "sign_in_other_account": "Fazer login em {site} com outra conta usando {source}",
+      "get_access": "Obter acesso a {site} usando {source}",
+      "confirm_at_site": "Confirmar sua identidade em {site} usando {source}"
+    },
+    "file": {
+      "sign_in": "Faça login em {site} em um navegador e exporte seu arquivo de cookies de novo",
+      "sign_in_other_account": "Faça login em {site} com outra conta em um navegador e exporte seu arquivo de cookies de novo",
+      "get_access": "Obtenha acesso a {site} em um navegador e exporte seu arquivo de cookies de novo",
+      "confirm_at_site": "Confirme sua identidade em {site} em um navegador e exporte seu arquivo de cookies de novo"
+    }
+  },
+  "hold_help": {
+    "sign_in": {
+      "sign_in": "{site} mostra isso só para quem fez login. Faça login em {site} e o download continua sozinho.",
+      "age": "{site} só mostra este conteúdo para contas de quem tem idade para vê-lo. Faça login em {site} com uma conta assim e o download continua sozinho.",
+      "members": "{site} só mostra este conteúdo para contas autorizadas pelo dono. Faça login em {site} com uma delas e o download continua sozinho.",
+      "private": "{site} só mostra este conteúdo para contas autorizadas pelo dono. Faça login em {site} com uma delas e o download continua sozinho.",
+      "unknown": "O Arroxy não conseguiu obter isso de {site} sem login. Talvez {site} mostre isso só para quem fez login. Faça login em {site} e o download continua sozinho.",
+      "connection": "{site} está recusando a conexão deste computador enquanto não houver login. Faça login em {site} e o download continua sozinho.",
+      "expired": "Seu login em {site} expirou. Faça login de novo e o download continua sozinho.",
+      "chosen": "Você escolheu baixar de {site} com login, e o Arroxy não tem login em {site}. Faça login ou tente este download sem login.",
+      "own_list": "Esta é sua própria lista em {site}, que {site} mostra só para você. Faça login em {site} e o download continua sozinho.",
+      "refused": "{site} recusou seu login. Faça login de novo e o download continua sozinho.",
+      "no_access": "A conta com que você fez login em {site} não pode ver isto. Faça login com outra conta e o download continua sozinho.",
+      "account_age": "{site} só mostra isto a contas com idade suficiente, e a sua não tem. Faça login com uma que tenha e o download continua sozinho.",
+      "account_members": "{site} só mostra isto aos membros do canal, e sua conta não é de membro. Faça login com uma que seja e o download continua sozinho.",
+      "user_agent": "{site} exige um login feito em um navegador que ele reconhece. Faça login pela tela Explorar e o download continua sozinho."
+    },
+    "allowance": {
+      "shared": "{engine} lê {site} com uma chave compartilhada por todos que o usam. O download continua sozinho quando o limite for renovado. Com uma chave própria de {site}, ele continua agora.",
+      "unkeyed": "{engine} lê {site} com uma chave compartilhada por todos que o usam. O download continua sozinho quando o limite for renovado.",
+      "own": "O download continua sozinho quando o limite for renovado."
+    },
+    "no_connection": "Sem resposta do servidor de download de {tool}. Se você estiver on-line, talvez seja preciso uma VPN ou um proxy: ative o proxy do sistema ou o modo TUN da VPN, ou defina um proxy em Configurações do Arroxy.",
+    "no_answer": "Se você estiver on-line, talvez seja preciso uma VPN ou um proxy para acessar {site}: ative o proxy do sistema ou o modo TUN da VPN, ou defina um proxy em Configurações do Arroxy."
+  },
+  "failure_help": {
+    "not_read": "A página pode ter mudado. O Arroxy recebe programas de download mais novos à medida que são lançados.",
+    "no_access": "{site} recusou com e sem login.",
+    "sign_in_off": {
+      "sign_in": "{site} mostra isso só para quem fez login.",
+      "age": "{site} só mostra este conteúdo para contas de quem tem idade para vê-lo.",
+      "members": "{site} só mostra este conteúdo para contas autorizadas pelo dono.",
+      "private": "{site} só mostra este conteúdo para contas autorizadas pelo dono.",
+      "unknown": "O Arroxy não conseguiu obter isso de {site} sem login. Talvez {site} mostre isso só para quem fez login.",
+      "connection": "{site} está recusando a conexão deste computador enquanto não houver login.",
+      "own_list": "Esta é sua própria lista em {site}, que {site} mostra só para você."
+    }
+  },
+  "tried": {
+    "refused": "{identity, select, signed_in {Com login, {engine} foi recusado.} other {Sem login, {engine} foi recusado.}}",
+    "bot_check": "{identity, select, signed_in {Com login, {engine} foi barrado como robô.} other {Sem login, {engine} foi barrado como robô.}}",
+    "turned_away": "{identity, select, signed_in {Com login, {engine} foi barrado por {site}.} other {Sem login, {engine} foi barrado por {site}.}}",
+    "nothing": "{identity, select, signed_in {Com login, {engine} não encontrou nada para baixar.} other {Sem login, {engine} não encontrou nada para baixar.}}",
+    "unreadable": "{identity, select, signed_in {Com login, {engine} não conseguiu ler a página de {site}.} other {Sem login, {engine} não conseguiu ler a página de {site}.}}",
+    "allowance": "{identity, select, signed_in {Com login, o {engine} esgotou a própria cota em {site}.} other {Sem login, o {engine} esgotou a própria cota em {site}.}}",
+    "no_reader": "{identity, select, signed_in {Com login, {engine} não lê este tipo de link.} other {Sem login, {engine} não lê este tipo de link.}}",
+    "too_many": "{identity, select, signed_in {Com login, {engine} foi bloqueado após muitas solicitações.} other {Sem login, {engine} foi bloqueado após muitas solicitações.}}",
+    "too_slow": "{identity, select, signed_in {Com login, {engine} não respondeu a tempo.} other {Sem login, {engine} não respondeu a tempo.}}",
+    "gone": "{identity, select, signed_in {Com login, {engine} não encontrou nada neste link.} other {Sem login, {engine} não encontrou nada neste link.}}",
+    "sign_in": "{identity, select, signed_in {Com login, {engine} foi avisado por {site} de que é preciso fazer login.} other {Sem login, {engine} foi avisado por {site} de que é preciso fazer login.}}",
+    "age": "{identity, select, signed_in {Com login, {engine} foi avisado por {site} de que isto tem restrição de idade.} other {Sem login, {engine} foi avisado por {site} de que isto tem restrição de idade.}}",
+    "members": "{identity, select, signed_in {Com login, {site} disse ao {engine} que este conteúdo é só para contas autorizadas pelo dono.} other {Sem login, {site} disse ao {engine} que este conteúdo é só para contas autorizadas pelo dono.}}",
+    "private": "{identity, select, signed_in {Com login, {site} disse ao {engine} que este conteúdo é só para contas autorizadas pelo dono.} other {Sem login, {site} disse ao {engine} que este conteúdo é só para contas autorizadas pelo dono.}}"
+  },
+  "fix_after": {
+    "hold": "O Arroxy verifica de novo sozinho",
+    "failure": "Depois, tente o download novamente"
+  },
+  "place": {
+    "downloads": "Downloads",
+    "music": "Música",
+    "videos": "Vídeos",
+    "movies": "Filmes",
+    "desktop": "Mesa",
+    "documents": "Documentos",
+    "pictures": "Imagens",
+    "home": "Pasta pessoal"
+  },
+  "tool": {
+    "yt-dlp": {
+      "about": "Baixa vídeo e áudio do YouTube e de muitos outros sites"
+    },
+    "gallery-dl": {
+      "about": "Baixa imagens e publicações de galerias e redes sociais"
+    },
+    "ffmpeg": {
+      "about": "Mescla, converte e corta vídeo e áudio"
+    },
+    "aria2": {
+      "about": "Baixa torrents e arquivos grandes usando várias conexões"
+    },
+    "bgutils": {
+      "about": "Gera as provas do site que o YouTube pede"
+    },
+    "js-runtime": {
+      "name": "Ambiente de execução de JavaScript",
+      "about": "Executa os scripts de que o player e as provas do site do YouTube precisam"
+    },
+    "vibe-server": {
+      "about": "Gera transcrições a partir da fala"
+    }
+  },
+  "value": {
+    "BuiltInCode": {
+      "best": "Melhor qualidade",
+      "2160p": "Vídeo 4K",
+      "1440p": "Vídeo 1440p",
+      "1080p": "Vídeo 1080p",
+      "720p": "Vídeo 720p",
+      "480p": "Vídeo 480p",
+      "tv_1080p": "1080p para TVs",
+      "tv_720p": "720p para TVs",
+      "tv_480p": "480p para TVs",
+      "share": "Para compartilhar",
+      "audio": "Só áudio",
+      "subtitles": "Só legendas",
+      "everything": "Tudo",
+      "images": "Imagens",
+      "documents": "Documentos",
+      "no_sound": "Vídeo sem áudio",
+      "240p": "Vídeo 240p",
+      "144p": "Vídeo 144p"
+    },
+    "StartingGroupCode": {
+      "video": "Vídeo",
+      "tvs": "Para TVs",
+      "other": "Outros",
+      "yours": "Seus perfis"
+    },
+    "LayerCode": {
+      "defaults": "seus padrões",
+      "profile": "o perfil",
+      "add": "este download",
+      "task": "este download",
+      "started": "as opções com que este download começou",
+      "list": "a lista",
+      "type_defaults": "seus padrões para este tipo de biblioteca"
+    },
+    "ChoicesReach": {
+      "task": "Só este download",
+      "entries": "Esta lista e cada download que ela adicionar",
+      "unknown": "Este download e, se o link for uma lista, cada download que ela adicionar"
+    },
+    "ChoiceKey": {
+      "kind": "O que baixar",
+      "quality": {
+        "height": "Qualidade máxima",
+        "formats": "Formatos",
+        "codec": "Codec de vídeo",
+        "frameRate": "Taxa de quadros máxima",
+        "sound": "Qualidade do áudio",
+        "aiUpscaled": "Imagens ampliadas por IA",
+        "channels": "Canais de áudio"
+      },
+      "convert": {
+        "missing": "Converter quando o site não tiver",
+        "quality": "Qualidade da conversão",
+        "speed": "Velocidade da conversão"
+      },
+      "soundTracks": "Faixas de áudio",
+      "itemOrList": "Vídeo que está em uma lista",
+      "subtitles": {
+        "languages": "Idiomas das legendas",
+        "sources": "Quem fez as legendas",
+        "format": "Formato das legendas",
+        "place": "Onde salvar os arquivos de legenda",
+        "tracks": "Faixas de legenda"
+      },
+      "embed": {
+        "subtitles": "Legendas dentro do arquivo de vídeo",
+        "chapters": "Capítulos no arquivo",
+        "tags": "Tags no arquivo",
+        "cover": "Capa no arquivo"
+      },
+      "cover": {
+        "shape": "Formato da capa"
+      },
+      "loudness": "Volume uniforme",
+      "split": {
+        "chapters": "Dividir em capítulos",
+        "keepWhole": "Manter também o arquivo inteiro"
+      },
+      "extras": {
+        "subtitles": "Legendas em arquivos separados",
+        "thumbnail": "Miniatura como arquivo",
+        "description": "Descrição como arquivo",
+        "nfo": "Arquivo de informações para servidores de mídia (.nfo)",
+        "playlist": "Arquivo de playlist (.m3u)",
+        "transcript": "Transcrição feita a partir do áudio",
+        "listFiles": "Arquivos da própria lista"
+      },
+      "folder": "Pasta",
+      "names": {
+        "item": "Nome do arquivo",
+        "list": "Pasta da lista",
+        "channel": "Pasta do canal",
+        "album": "Pasta do álbum",
+        "show": "Pasta da série de TV",
+        "season": "Pasta da temporada",
+        "course": "Pasta do curso",
+        "series": "Pasta da série",
+        "uploader": "Pasta de quem enviou"
+      },
+      "entries": "Quais itens",
+      "howMany": "Quantos",
+      "order": "Ordem",
+      "duplicates": "Já baixados",
+      "filter": {
+        "title": "Título contém",
+        "live": "Transmissões ao vivo",
+        "duration": "Duração",
+        "date": "Data",
+        "views": "Visualizações",
+        "media": "Partes a manter",
+        "size": "Tamanho",
+        "language": "Idiomas",
+        "position": "Posição na lista",
+        "tab": "Abas do canal"
+      },
+      "container": {
+        "video": "Tipo de arquivo de vídeo",
+        "audio": "Tipo de arquivo de áudio",
+        "images": "Tipo de arquivo de imagem",
+        "documents": "Tipo de arquivo de documento"
+      },
+      "audioBitrate": "Taxa de bits ao converter",
+      "sponsorBlock": {
+        "mode": "Segmentos de patrocínio",
+        "categories": "Tipos de segmento de patrocínio"
+      },
+      "libraryType": "Tipo de biblioteca",
+      "files": "Quais arquivos",
+      "section": {
+        "range": "Parte a baixar"
+      },
+      "cut": "Como cortar",
+      "liveEnd": "Quando a gravação ao vivo termina",
+      "seedLimit": "Por quanto tempo compartilhar"
+    },
+    "ToolState": {
+      "ready": "Pronta",
+      "update_held": "Será atualizado quando os downloads forem retomados",
+      "setup_held": "Será configurado quando os downloads forem retomados",
+      "setting_up": "Sendo configurada",
+      "updating": "Atualizando",
+      "offline": "Aguardando conexão com a internet",
+      "missing": "Não instalada",
+      "failed": "A configuração falhou"
+    },
+    "NoInstall": {
+      "no_manager": "O computador em que o Arroxy roda não tem nenhum gerenciador de pacotes que o Arroxy possa usar para instalá-la",
+      "not_shipped": "Nenhum gerenciador de pacotes no computador em que o Arroxy roda oferece uma versão atual dela; o Homebrew ou o pipx ofereceriam",
+      "sandboxed": "O Arroxy roda em uma sandbox, então não pode usar os gerenciadores de pacotes do computador para instalá-la",
+      "site_proofs": "O Arroxy roda apenas o próprio BgUtils; sem ele, sites como o YouTube podem recusar downloads"
+    },
+    "ImportLeft": {
+      "queue": "sua fila",
+      "history": "seu histórico de downloads",
+      "explore_sign_ins": "logins feitos em Explorar",
+      "browser_sites": "quais sites leem os logins do seu navegador",
+      "custom_pacing": "seus próprios intervalos entre solicitações",
+      "socks4_proxy": "um proxy SOCKS4",
+      "proxy_unfit": "um endereço de proxy que o Arroxy não consegue usar",
+      "retry_count": "o número de novas tentativas, já que o Arroxy agora tenta novamente sozinho",
+      "ffprobe_only": "seu próprio ffprobe sem seu próprio FFmpeg",
+      "hotkey_unfit": "um atalho de download que o Arroxy não pode usar",
+      "template_unfit": "um padrão de nome do arquivo que o Arroxy não consegue usar",
+      "profile_subfolder": "a subpasta de um perfil",
+      "icon_unfit": "o ícone de um perfil",
+      "inside_old_folder": "um arquivo dentro da pasta do seu Arroxy anterior",
+      "refused": "uma configuração que o Arroxy recusou",
+      "kept_yours": "uma que você já tinha alterado aqui, que continua como você definiu"
+    },
+    "ImportGroup": {
+      "downloads": "Pasta de download, nomes dos arquivos e preferências de download",
+      "network": "Proxy, limite de velocidade, ritmo e conexões",
+      "preferences": "Aparência, idioma, atalho de teclado, links copiados, fechar a janela e downloads concluídos",
+      "sign_in": "De onde vêm os logins",
+      "tools": "Seu próprio yt-dlp e FFmpeg"
+    },
+    "ImportFailed": {
+      "permission": "o Arroxy não tem permissão para lê-las",
+      "io": "não foi possível lê-las",
+      "not_a_file": "o arquivo de configurações não é um arquivo comum",
+      "timed_out": "a leitura demorou demais",
+      "too_large": "o arquivo delas é grande demais",
+      "unparsable": "o arquivo delas está danificado",
+      "interrupted": "o Arroxy parou antes de terminar",
+      "error": "o Arroxy encontrou um erro",
+      "gone": "elas não estão mais lá"
+    },
+    "UnsetMeaning": {
+      "no_limit": "Sem limite",
+      "automatic": "Automático",
+      "arroxys": "Do próprio Arroxy",
+      "shared": "Chave compartilhada",
+      "none": "Nenhum",
+      "unanswered": "Ainda não respondido"
+    },
+    "SettingUnsupported": {
+      "checkout": "Aqui o Arroxy roda a partir do código-fonte, que nenhum login consegue abrir",
+      "not_moved": "Mova o Arroxy para Aplicativos e abra-o de lá, para que um login possa abri-lo",
+      "sandboxed": "Em um Flatpak ou Snap, o Arroxy não consegue se incluir no que abre ao fazer login",
+      "data_folder": "Este Arroxy guarda os dados em outra pasta, que um login não abre: abra o Arroxy com a pasta de dados habitual para que ele abra ao fazer login"
+    },
+    "VideoCodec": {
+      "other": "outro codec"
+    },
+    "AudioCodec": {
+      "other": "outro codec"
+    },
+    "PassOp": {
+      "merge": "Juntar imagem e áudio",
+      "extract": "Extrair o áudio ou a imagem",
+      "convert": "Converter o áudio",
+      "convert_picture": "Converter a imagem",
+      "embed": "Adicionar legendas, capítulos e tags",
+      "cut": "Cortar",
+      "split": "Dividir em capítulos",
+      "inspect": "Verificar os arquivos"
+    },
+    "StepState": {
+      "planned": "depois",
+      "waiting": "aguardando",
+      "running": "em andamento",
+      "done": "concluída",
+      "failed": "falhou",
+      "skipped": "não necessária"
+    },
+    "EncoderPlace": {
+      "cpu": "o processador",
+      "gpu": "a placa de vídeo"
+    },
+    "EncoderTest": {
+      "passed": "passou no teste do Arroxy",
+      "failed": "falhou no teste do Arroxy, então o processador converte",
+      "untested": "ainda não testado"
+    },
+    "EncoderId": {
+      "libx264": "Processador, H.264 (x264)",
+      "libx265": "Processador, H.265 (x265)",
+      "libsvtav1": "Processador, AV1 (SVT-AV1)",
+      "h264_videotoolbox": "Placa de vídeo Apple, H.264",
+      "hevc_videotoolbox": "Placa de vídeo Apple, H.265",
+      "h264_nvenc": "Placa de vídeo NVIDIA, H.264",
+      "hevc_nvenc": "Placa de vídeo NVIDIA, H.265",
+      "av1_nvenc": "Placa de vídeo NVIDIA, AV1",
+      "h264_qsv": "Placa de vídeo Intel, H.264",
+      "hevc_qsv": "Placa de vídeo Intel, H.265",
+      "av1_qsv": "Placa de vídeo Intel, AV1",
+      "h264_amf": "Placa de vídeo AMD, H.264",
+      "hevc_amf": "Placa de vídeo AMD, H.265",
+      "av1_amf": "Placa de vídeo AMD, AV1"
+    },
+    "AddOutcome": {
+      "created": "criado",
+      "partial": "parcial",
+      "existing": "existente",
+      "refused": "recusado"
+    },
+    "NoteKind": {
+      "highlight": "Destaques",
+      "fix": "Correções",
+      "note": "Bom saber"
+    },
+    "DevicePref": {
+      "theme": "Tema",
+      "zoom": "Tamanho do texto e dos controles",
+      "language": "Idioma",
+      "searchEngine": "Mecanismo de busca",
+      "notifications": "Avisar quando o Arroxy precisar de mim",
+      "clipboardWatch": "Preencher automaticamente com os links que eu copiar",
+      "hotkeyOn": "Atalho de download",
+      "closeToTray": "Continuar baixando depois de fechar a janela",
+      "activeProfile": "Perfil para novos downloads"
+    }
+  },
+  "choice": {
+    "section": {
+      "whole": "O vídeo inteiro",
+      "from": "A partir de {from}",
+      "to": "Até {to}",
+      "both": "{from} a {to}"
+    },
+    "soundTracks": {
+      "auto": "Seu idioma, senão o original",
+      "single": "Só o original",
+      "selected": "Os idiomas que você escolher",
+      "all": "Todas"
+    },
+    "seedLimit": {
+      "ratio": "{ratio, plural, =1 {Até compartilhar o equivalente ao seu tamanho} one {Até compartilhar {ratio, number} vezes o seu tamanho} many {Até compartilhar {ratio, number} vezes o seu tamanho} other {Até compartilhar {ratio, number} vezes o seu tamanho}}",
+      "seeded": "Por {hours, plural, =1 {# hora} one {# horas} many {# de horas} other {# horas}}",
+      "days": "Por {days, plural, =1 {# dia} one {# dias} many {# de dias} other {# dias}}"
+    },
+    "ask": "Perguntar sempre",
+    "on": "Ativado",
+    "off": "Desativado",
+    "any": "Sem limite",
+    "all": "Todos",
+    "height": "{n}p",
+    "fps": "{n} fps",
+    "itemOrList": {
+      "item": "Só esse vídeo",
+      "list": "A lista inteira"
+    },
+    "subtitles": {
+      "languages": {
+        "auto": "O idioma do download"
+      },
+      "sources": {
+        "uploaded_first": "De pessoas, senão automáticas",
+        "both": "De pessoas e automáticas",
+        "uploaded": "Só de pessoas",
+        "automatic": "Só automáticas"
+      }
+    },
+    "order": {
+      "list": "Na ordem da lista",
+      "reversed": "Ordem inversa"
+    },
+    "duplicates": {
+      "skip_present": "Pular se eu já tiver",
+      "skip_ever_had": "Pular se já tiver baixado antes",
+      "again": "Baixar de novo"
+    },
+    "filter": {
+      "live": {
+        "include": "Incluir",
+        "exclude": "Deixar de fora",
+        "only": "Só transmissões ao vivo"
+      },
+      "media": {
+        "video": "Vídeos",
+        "audio": "Áudio",
+        "image": "Imagens",
+        "document": "Documentos"
+      },
+      "tab": {
+        "videos": "Vídeos",
+        "streams": "Transmissões ao vivo encerradas",
+        "podcasts": "Podcasts",
+        "playlists": "Playlists",
+        "releases": "Lançamentos",
+        "channels": "Canais"
+      }
+    },
+    "container": {
+      "video": {
+        "auto": "O mais adequado"
+      },
+      "audio": {
+        "auto": "Como o site fornece"
+      }
+    },
+    "audioBitrate": {
+      "128": "128 kbit/s",
+      "192": "192 kbit/s",
+      "256": "256 kbit/s",
+      "320": "320 kbit/s"
+    },
+    "quality": {
+      "codec": {
+        "any": "O melhor para a qualidade",
+        "av1": "AV1, o menor",
+        "h264": "H.264, funciona em qualquer dispositivo",
+        "compatible": "Para smart TVs (H.264 e AAC)"
+      },
+      "hdr": {
+        "auto": "SDR quando houver",
+        "prefer": "Preferir HDR",
+        "avoid": "Evitar HDR"
+      },
+      "sound": {
+        "best": "Melhor",
+        "smallest": "Menor arquivo",
+        "lossless": "Sem perdas"
+      }
+    },
+    "cover": {
+      "shape": {
+        "served": "Como o site fornece",
+        "square": "Quadrada, recortada em torno do centro"
+      }
+    },
+    "loudness": {
+      "off": "Desativado",
+      "tags": "Só tags: os players nivelam o volume",
+      "adjust": "Ajustar o áudio ao convertê-lo"
+    },
+    "convert": {
+      "quality": {
+        "auto": "Visualmente igual ao download",
+        "higher": "Mais alta: um arquivo maior",
+        "smaller": "Arquivos menores: alguma perda visível"
+      },
+      "speed": {
+        "auto": "Equilibrado",
+        "faster": "Mais rápido: um arquivo maior",
+        "slower": "Mais lento: um arquivo menor"
+      }
+    },
+    "sponsorBlock": {
+      "mode": {
+        "off": "Manter",
+        "mark": "Marcar como capítulos",
+        "cut": "Cortar"
+      },
+      "categories": {
+        "sponsor": "Patrocínios",
+        "intro": "Introduções",
+        "outro": "Encerramentos",
+        "selfpromo": "Autopromoção",
+        "music_offtopic": "Trechos sem música",
+        "preview": "Prévias",
+        "filler": "Enrolação"
+      }
+    },
+    "libraryType": {
+      "general": "Geral",
+      "channels": "Canais",
+      "music": "Música",
+      "podcasts": "Podcasts",
+      "shows": "Séries e programas",
+      "films": "Filmes",
+      "courses": "Cursos",
+      "manga": "Mangás e quadrinhos",
+      "books": "Livros e audiolivros",
+      "pictures": "Imagens"
+    },
+    "entries": {
+      "all": "Todas"
+    },
+    "none": "Nenhum",
+    "gentle": {
+      "off": "Desligado",
+      "balanced": "Com cuidado",
+      "careful": "Com muito cuidado"
+    },
+    "inherit": "Como as camadas abaixo definem",
+    "place": {
+      "downloads": "Pasta Downloads",
+      "music": "Pasta Música",
+      "videos": "Pasta Vídeos",
+      "pictures": "Pasta Imagens",
+      "documents": "Pasta Documentos",
+      "desktop": "Pasta Área de Trabalho"
+    },
+    "encoder": {
+      "auto": "Automático",
+      "cpu": "Nunca: só o processador"
+    },
+    "range": {
+      "any": {
+        "min": "No mínimo {min}",
+        "max": "No máximo {max}",
+        "both": "{min} a {max}"
+      },
+      "day": {
+        "min": "A partir de {min}",
+        "max": "Até {max}",
+        "both": "{min} a {max}"
+      },
+      "place": {
+        "min": "A partir da posição {min}",
+        "max": "Até a posição {max}",
+        "both": "Posições {min} a {max}"
+      }
+    }
+  },
+  "format": {
+    "kbps": "{n} kbit/s",
+    "aboutSize": "cerca de {size}"
+  },
+  "status": {
+    "done": "Concluído {ended}",
+    "conversionFailed": "Falha ao converter a imagem",
+    "doneMade": "Concluído {ended} · {height}p {to}, {size}",
+    "doneMadeSdr": "Concluído {ended} · {height}p {to} SDR, {size}",
+    "doneSized": "Concluído {ended} · {size}",
+    "cancelled": "Cancelado {ended}",
+    "failed": "Falhou: {reason}",
+    "paused": "Pausado",
+    "pausedAt": "Pausado em {done} de {total}",
+    "pausedAdd": "Pausado com os demais links adicionados junto",
+    "pausedAll": "Pausado com todos os downloads",
+    "heldUntil": "{reason} (tenta novamente {until})",
+    "inLine": "Na fila",
+    "fetching": "{done} de {total} · {rate}/s",
+    "fetchingEta": "{done} de {total} · {rate}/s · conclusão em {eta}",
+    "fetchingNoRate": "{done} de {total}",
+    "fetchingSoFar": "{done} até agora · {rate}/s",
+    "fetchingSoFarNoRate": "{done} até agora",
+    "downloading": "Baixando",
+    "pass": {
+      "merge": "Juntando imagem e áudio",
+      "extract": "Extraindo o áudio",
+      "convert": "Convertendo o áudio",
+      "convert_picture": "Convertendo a imagem",
+      "embed": "Adicionando legendas e tags",
+      "cut": "Cortando",
+      "split": "Dividindo em capítulos",
+      "inspect": "Verificando os arquivos",
+      "other": "Processando os arquivos"
+    },
+    "convertingTo": "Convertendo a imagem para {to}",
+    "passingLeft": "{what} · {percent} · faltam cerca de {left}",
+    "delivering": "Movendo para a pasta",
+    "seeding": "Compartilhando com outras pessoas",
+    "segments": "Procurando os segmentos de patrocínio",
+    "lookingUp": "Consultando o link",
+    "lookedUp": "Consultado, pronto para baixar",
+    "ask": {
+      "entries": "Escolha quais itens baixar",
+      "howMany": "Diga quantos baixar",
+      "quality": {
+        "formats": "Escolha a qualidade"
+      },
+      "itemOrList": "Escolha o vídeo ou a lista inteira",
+      "files": "Escolha quais arquivos",
+      "section": {
+        "range": "Escolha a parte a baixar"
+      },
+      "other": "Aguardando você escolher"
+    },
+    "inLineAfter": "Na fila · depois de {count, plural, =1 {# conversão} one {# conversões} many {# de conversões} other {# conversões}}",
+    "inLineAt": "Na fila, número {position, number}",
+    "queue": {
+      "allPaused": "Todos os downloads pausados",
+      "downloading": "{count, plural, =0 {Nada sendo baixado} one {# baixando} many {# baixando} other {# baixando}}",
+      "needYou": "{count, plural, =1 {# precisa de você} one {# precisam de você} many {# precisam de você} other {# precisam de você}}"
+    }
+  },
+  "setting": {
+    "load_limit": "Itens de lista consultados por vez",
+    "load_limitHint": "Quantos vídeos de uma playlist são mostrados em uma pergunta, ou lidos de uma lista, de cada vez.",
+    "speed_limit": "Limite de velocidade",
+    "speed_limitHint": "Para todos os downloads juntos.",
+    "route": "Conectar",
+    "gentle": "Pegar leve com os sites",
+    "gentleHint": "Espera mais entre as solicitações, para que os sites tenham menos chance de bloquear você.",
+    "sign_in_mode": "De onde vêm os logins",
+    "sign_in_use": "Usar seu login",
+    "cookies_file": "Arquivo cookies.txt",
+    "browser": "Perfil do navegador",
+    "slots": {
+      "network": "Downloads simultâneos",
+      "probe": "Links consultados simultaneamente",
+      "cpu": "Conversões simultâneas",
+      "gpu": "Trabalhos simultâneos na placa de vídeo",
+      "upload": "Torrents compartilhados simultaneamente",
+      "cpuHint": "Conversão no processador; cada uma usa a maior parte dele."
+    },
+    "connections": "Conexões por arquivo",
+    "start_at_login": "Abrir o Arroxy ao iniciar a sessão",
+    "start_at_loginHint": "O Arroxy aguarda na barra de menus ou na área de notificação, para que o atalho de download funcione desde o início.",
+    "remove_done": "Remover downloads concluídos",
+    "remove_doneHint": "Um download concluído é removido de Concluídos 5 segundos depois de terminar, e seus arquivos ficam onde estão. Os que falharam ou foram cancelados ficam, assim como os downloads com aviso, como um duplicado, e os que ainda estão compartilhando.",
+    "usage_reports": "Enviar relatórios de uso anônimos",
+    "usage_reportsHint": "Uma vez por dia, a versão do Arroxy, seu sistema e idioma, como foi a configuração das ferramentas dele e, para cada site, se cada programa de download funcionou. Nunca seus links, arquivos ou logins.",
+    "usage_reportsUnanswered": "Ainda sem resposta, então nada é enviado. Uma vez por dia, a versão do Arroxy, seu sistema e idioma, como foi a configuração das ferramentas dele e, para cada site, se cada programa de download funcionou. Nunca seus links, arquivos ou logins.",
+    "incoming_port": "Porta de entrada",
+    "cookies_fileHint": "Exportado de um navegador, para os sites configurados para usá-lo.",
+    "browserHint": "Um perfil de navegador que não seja o do seu dia a dia, para os sites que você configurar para usá-lo.",
+    "encoder": "Converter vídeo na placa de vídeo",
+    "encoderHint": "Muito mais rápido, e o computador não esquenta. Automático usa a placa de vídeo se ela passar no teste do Arroxy, e o processador se ela não passar.",
+    "tools": {
+      "yt-dlp": "Seu próprio yt-dlp, usado em vez da cópia do Arroxy",
+      "gallery-dl": "Seu próprio gallery-dl, usado em vez da cópia do Arroxy",
+      "ffmpeg": "Seu próprio FFmpeg, usado em vez da cópia do Arroxy"
+    },
+    "encoders": "O que significa, nos codificadores deste computador, cada termo das opções de qualidade e velocidade da conversão",
+    "site_key": {
+      "tumblr": "Sua própria chave do Tumblr",
+      "tumblrHint": "O gallery-dl compartilha uma única chave do Tumblr entre todos que o usam, e na maioria dos dias o Tumblr para de responder a ela. Com uma chave sua, os downloads do Tumblr não ficam esperando a chave compartilhada. Obtenha uma em tumblr.com/oauth/apps."
+    }
+  },
+  "cli": {
+    "tree": {
+      "computerDirect": "diretamente, sem proxy",
+      "computerProxy": "pelo proxy dele {address}",
+      "computerScript": "diretamente: o proxy dele é definido por um script que o Arroxy não consegue seguir; para usá-lo, execute {command}",
+      "embeddedFrom": "incorporado de: {host}; segue o site da página, {page}",
+      "entryFlagsNeedList": "{flags} indicam uma entrada da lista: indique a lista primeiro",
+      "entryOneOf": "Indique a entrada usando somente uma destas opções: --at, --id ou --item",
+      "refJson": "--ref recebe a ref do contrato como JSON",
+      "nameFromList": "Indique {words} como aparece em arroxy {noun} list",
+      "nameIt": "Indique {words}",
+      "namedWithRef": "Um item do tipo {words} é indicado com --ref",
+      "severalActions": "Várias ações {verb} se aplicam; escolha uma:",
+      "needsYes": "{label} precisa de confirmação: adicione --yes",
+      "startsAsk": "{label} inicia {size}. Iniciar?",
+      "startsYes": "{label} inicia {size}: adicione --yes",
+      "needsFlag": "{label} precisa de --{flag}",
+      "cantSupply": "{label} precisa de um valor que esta CLI não consegue fornecer ({missing}): atualize a CLI",
+      "nothingToSet": "Nada para definir",
+      "noKey": "Um item do tipo {words} não recebe chave: o Arroxy cria uma",
+      "nameOrFilter": "Indique {words} ou informe filtros para um conjunto",
+      "noMatch": "Nenhum resultado entre {words}",
+      "noTroubleMatch": "Para ver os problemas atuais dos downloads: {command}",
+      "noSiteMatch": "Para ver os sites dos downloads: {command}",
+      "fromNothing": "--from {from}: não há nada lá",
+      "sayWhere": "Indique onde usando somente uma destas opções: --first, --last, --before ou --after",
+      "needsSplit": " ({tasks, plural, =1 {# download} one {# downloads} many {# de downloads} other {# downloads}}, {notices, plural, =1 {# aviso} one {# avisos} many {# de avisos} other {# avisos}} abaixo)",
+      "figureEta": "termina {eta}",
+      "figureUnknown": "Consultando os tamanhos…",
+      "setupLine": "{at} {tool} {version} ({kind}): {outcome}, {tries, plural, =1 {# tentativa de download} one {# tentativas de download} many {# de tentativas de download} other {# tentativas de download}}, {seconds} s{error, select, none {} other {; último erro: {error}}}",
+      "reach": "(alcança {count, plural, =1 {# download} one {# downloads} many {# de downloads} other {# downloads}}{stay, plural, =0 {} one {; # continua pausado} many {; # continuam pausados} other {; # continuam pausados}})",
+      "takesNoValues": "{verb} não aceita esses valores aqui.",
+      "notOfferedFrom": "{verb} não está disponível em --from {from}.",
+      "doesntApply": "{verb} não se aplica agora a este {what}.",
+      "changeNumber": "alterar um número: {command}",
+      "encodersOwn": "seus números atuais: altere um ou adicione mais; o codificador ou termo que ficar de fora usa o valor do Arroxy",
+      "encodersExample": "um exemplo: seus números substituem tudo o que você definiu antes; o codificador ou termo que ficar de fora usa o valor do Arroxy",
+      "encodersOrder": "codificadores com os nomes aceitos por --set, na ordem acima: {encoders}",
+      "nameItemAs": "Indique o item como {form} ou pelo link dele",
+      "nameListAs": "Indique a lista como {form} ou pelo link dela",
+      "coreNamesNo": "O núcleo não identifica nenhum {want} para {word}{why, select, none {} other {: {why}}}",
+      "needsApp": "{label} precisa do aplicativo Arroxy: só uma pessoa pode fazer isso lá",
+      "doesntApplySet": "{verb} não se aplica a este conjunto agora.",
+      "keyPrompt": "Sua chave para {key} (nada aparece enquanto você digita): ",
+      "keyFromStdin": "Ler a chave do stdin em vez de perguntar",
+      "keyNone": "Nenhuma chave foi informada: digite-a no prompt ou envie-a por pipe com --stdin",
+      "keyOnCommandLine": "Uma chave nunca vai na linha de comando, onde o histórico do shell e as listas de processos a guardam: envie-a por pipe ou digite-a no prompt: {command}",
+      "ownKey": "ou use uma chave própria: {command}"
+    },
+    "core": {
+      "startDevDaemon": "Inicie o daemon de desenvolvimento deste checkout: {command}",
+      "opening": "Abrindo o Arroxy para iniciar o núcleo, o que pode levar um minuto na primeira vez.",
+      "starting": "Aguardando o núcleo do Arroxy iniciar, o que pode levar um minuto.",
+      "openApp": "Abra o aplicativo Arroxy e tente novamente.",
+      "startCoreForFolder": "Inicie o núcleo do Arroxy que guarda os dados em {folder}.",
+      "fixThenStart": "Corrija isso e inicie-o novamente. {hint}",
+      "newerStarted": "Uma versão mais recente do Arroxy o iniciou: corrija isso e reinicie-o a partir dessa versão.",
+      "fixThenRestartDev": "Corrija isso e reinicie o daemon de desenvolvimento deste checkout: {stop} e depois {start}",
+      "fixThenRestartApp": "Corrija isso e escolha Reiniciar ou Tentar novamente no aplicativo Arroxy, ou execute arroxy daemon stop e abra o Arroxy novamente.",
+      "fixThenRestartOther": "Corrija isso, execute arroxy daemon stop e inicie novamente o núcleo do Arroxy que guarda os dados em {folder}.",
+      "couldntStart": "O núcleo do Arroxy não conseguiu iniciar: {cause}",
+      "notStarted": "O Arroxy não conseguiu iniciar o núcleo: {message}.",
+      "noDisplay": "Não foi possível abrir o Arroxy aqui: nenhuma sessão gráfica foi encontrada para exibi-lo.",
+      "openToSee": "Abra o Arroxy para ver o motivo.",
+      "noneRunning": "Nenhum núcleo do Arroxy está em execução.",
+      "stopping": "O núcleo do Arroxy está parando.",
+      "onceStopped": "Quando ele tiver parado: {hint}",
+      "notAnswering": "O núcleo do Arroxy não responde: {message}.",
+      "forceStopHint": "Se continuar assim, arroxy daemon force-stop o encerra.",
+      "closed": "O núcleo do Arroxy encerrou a conexão: {message}",
+      "unexpectedFrame": "A resposta não veio de um núcleo do Arroxy em funcionamento: {message}.",
+      "unreadableFrame": "O núcleo do Arroxy enviou algo que este comando não consegue ler, então os dois não se entendem. Atualize o Arroxy para que ambos sejam da mesma versão.",
+      "noSession": "O núcleo do Arroxy não abriu uma sessão: {reason}",
+      "whatWorks": "O que funciona sem ele: {command}",
+      "stopped": "O Arroxy foi encerrado.",
+      "needCore": "A maioria dos comandos vem do núcleo, por isso eles não aparecem abaixo.",
+      "withData": "com ARROXY_DATA={data}, {command}"
+    },
+    "fixed": {
+      "keyOnCommandLine": "A chave de um site nunca vai na linha de comando, onde o histórico do shell e as listas de processos a guardam: envie o JSON da chamada pelo stdin: {command}",
+      "notJson": "Isso não é um JSON válido: ele quebra na linha {line}, coluna {column}",
+      "notJsonNested": "Isso não é um JSON válido, e o aninhamento é profundo demais para dizer onde ele quebra",
+      "emptyJson": "Não há JSON para enviar: o payload está vazio",
+      "problemOf": "{field}: {problem}",
+      "takesOneOf": "(um destes: {allowed})",
+      "takesOneOfOr": "(um entre {allowed}, ou então {expected})",
+      "takesType": "(aceita {expected})",
+      "addFlag": "(adicione --{flag})",
+      "stateWithCode": "{state} ({code})",
+      "statusLine": "Arroxy {app}, contrato {contract}, pid {pid}, desde {since}",
+      "coreOlder": "O núcleo é mais antigo que esta CLI (contrato {theirs}, aqui {ours}): atualize-o",
+      "cliOlder": "Esta CLI é mais antiga que o núcleo (contrato {ours}, lá {theirs}): atualize a CLI",
+      "stoppingNow": "Parar agora interromperia:",
+      "stopAnyway": "Parar mesmo assim?",
+      "notStopped": "Não foi encerrado: adicione --yes",
+      "stoppingStatus": "Parando",
+      "noCoreRunning": "Nenhum núcleo está em execução",
+      "killed": "pid {pid} encerrado",
+      "notKilledNotDaemon": "Não encerrado: o pid {pid} não é mais o núcleo indicado pelo arquivo de descoberta; encerre-o manualmente",
+      "notKilledRefused": "Não encerrado: o sistema operacional se recusou a encerrar o pid {pid}; encerre-o manualmente",
+      "notKilledStillHeld": "Falha ao encerrar: o pid {pid} foi encerrado, mas ainda bloqueia a pasta de dados; encerre-o manualmente",
+      "notKilledLockUnreadable": "Não encerrado: não é possível ler o bloqueio da pasta de dados; encerre-o manualmente",
+      "notKilledNoDiscovery": "Não encerrado: um processo detém o bloqueio da pasta de dados, mas não gravou um arquivo de descoberta; encerre-o manualmente"
+    },
+    "questions": {
+      "noQuestionLeft": "a solicitação {key} não tem mais nenhuma pergunta a responder",
+      "downloadOrRequest": "informe um download ou --request '<'chave'>', não ambos",
+      "requestPreselected": "--request responde com as opções pré-selecionadas: aceita apenas --paused e --yes",
+      "nameDownload": "informe o download cuja pergunta você quer responder, ou uma solicitação com --request '<'chave'>'",
+      "cantAddWithoutStarting": "a pergunta da tarefa {id} não permite adicionar sem iniciar",
+      "doesntAskFlag": "a pergunta da tarefa {id} não inclui a opção {flag}",
+      "doesntAskInstead": "a tarefa {id} não pergunta o que fazer em vez disso",
+      "insteadUnknown": "a tarefa {id} não oferece {given}; a pergunta dela oferece {offered}",
+      "keepOrAllBut": "--keep e --all-but são duas respostas: informe uma",
+      "doesntAskEntries": "a tarefa {id} não pergunta quais entradas",
+      "asksHowMany": "a tarefa {id} pergunta quantas entradas: use --how-many",
+      "asksWhichEntries": "a tarefa {id} pergunta quais entradas: use --keep ou --all-but",
+      "noSlotEntries": "a tarefa {id} não pergunta quais entradas: sem --{flag}",
+      "noSlotEntriesOrCount": "a tarefa {id} não pergunta quais entradas nem quantas: sem --{flag}",
+      "profileTakes": "--profile recebe '<'entries'>'='<'profile'>', não {given}"
+    },
+    "feedback": {
+      "showHeading": "feedback: o que um relatório inclui além das suas palavras",
+      "showPlatform": "Arroxy {app}, {os} {release} {arch}, idioma {language}",
+      "showDiagnostics": "dados de diagnóstico, enviados a menos que você use arroxy feedback send --no-diagnostics:",
+      "noAddress": "Este Arroxy não consegue enviar feedback por conta própria. Relate no GitHub (é preciso ter uma conta): {link}",
+      "writeSomething": "Escreva o que você quer nos dizer",
+      "tooManyScreenshots": "Um relatório aceita no máximo {max, plural, =1 {# captura de tela} one {# capturas de tela} many {# de capturas de tela} other {# capturas de tela}}, não {given}. Veja {help}",
+      "cantRead": "Não foi possível ler {file}. Veja {help}",
+      "tooBig": "{file} tem mais de {bytes} bytes. Gere um arquivo menor com: cwebp -q 70 -resize 1600 0 in.png -o out.webp. Veja {help}",
+      "notWebp": "{file} não é uma imagem WebP. Para criar uma, use: cwebp -metadata none in.png -o out.webp. Veja {help}",
+      "dryRun": "Não enviado (--dry-run). Um relatório incluiria:",
+      "dryMessage": "mensagem: {message}",
+      "dryContact": "contato: {contact}",
+      "dryScreenshots": "capturas de tela: {count}",
+      "showContact": "contato do último relatório, enviado de novo a menos que --contact indique outro: {contact}"
+    },
+    "main": {
+      "noCommand": "{command} não tem o comando \"{name}\".",
+      "noFlag": "{command} não tem a opção {flag}.",
+      "didYouMean": "Você quis dizer {names}?",
+      "everythingItTakes": "Tudo o que ele aceita: {command}",
+      "schemaUnreadable": "{message}, embora a versão do contrato seja a desta CLI: é um bug do núcleo, então não dá para montar nenhum comando a partir disso"
+    },
+    "mcp": {
+      "about": "Disponibiliza o Arroxy a um agente de IA via MCP; um host de agentes o inicia",
+      "help": "{command} disponibiliza o Arroxy a um agente de IA via MCP, pela entrada e saída padrão. Um host de agentes o inicia quando o Arroxy está entre os servidores MCP do host. As configurações da maioria dos hosts aceitam esta entrada:\n\n{config}",
+      "line": "Um host que pede uma linha de comando aceita: {line}",
+      "lineWith": "Um host que pede uma linha de comando aceita {line}, com {env} no ambiente dela.",
+      "permissions": "As permissões por ferramenta de um host podem deixar write ser executada sem perguntar e manter delete perguntando todas as vezes.",
+      "unsupported": {
+        "portable": "A versão portátil se descompacta em uma pasta nova cada vez que é iniciada, então nenhum host de agentes consegue guardar um comando para ela. Instale o Arroxy para adicioná-lo a um host.",
+        "not_moved": "O Arroxy ainda está sendo executado da imagem de disco, de um local que desaparece quando ele é fechado. Mova-o para Aplicativos e abra-o de lá para adicioná-lo a um host de agentes."
+      },
+      "noArguments": "{command} não aceita argumentos, mas recebeu {argument}.",
+      "terminal": "{command} deve ser iniciado por um host de agentes, não em um terminal."
+    },
+    "why": {
+      "met": "atendida",
+      "lostTo": "perdeu para \"{reason}\"",
+      "notOffered": "nenhum formato oferece isso",
+      "unknown": "o formato não informa",
+      "thumbnail": "miniatura",
+      "pickedNoFormat": "{what}: critérios da escolha, em ordem:",
+      "pickedFormatByYou": "{what}: formato {format}, o formato que você escolheu",
+      "pickedFormatMatched": "{what}: formato {format}, correspondente ao formato que você escolheu a partir do que foi mostrado a você",
+      "pickedFormatByRules": "{what}: formato {format}, escolhido pelos critérios abaixo, em ordem:",
+      "withFlag": "{reason} ({flag})",
+      "withVerdict": "{reason}: {verdict}",
+      "decided": "decidiu a escolha"
+    },
+    "flags": {
+      "timeExpected": "um tempo como 90, 1:30 ou 1:02:05",
+      "troubleExpected": "o código de um problema, como sign_in, cooldown ou folder_full, depois dois-pontos e o site, a ferramenta ou a pasta a que se refere; arroxy task list --count-by trouble mostra cada um"
+    },
+    "goBack": {
+      "noWayBack": "Este Arroxy não foi instalado sobre um anterior, então não há para onde voltar.",
+      "intro": "rollback: como voltar ao seu Arroxy anterior. O Arroxy não faz nada disso por você.",
+      "removeCommand": "Na janela do Arroxy: Configurações, Este computador e então Remover ao lado do comando arroxy"
+    },
+    "notes": {
+      "title": "Novidades da {version}",
+      "otherLanguage": "O Arroxy não tem notas em {asked}, então elas são mostradas em {shown}.",
+      "none": "Este Arroxy não tem notas próprias para a {version}.",
+      "page": "A página completa da versão: {page}"
+    },
+    "import": {
+      "noQuestion": "Não há pergunta sobre seu Arroxy anterior: ela já foi respondida, ou este Arroxy não encontrou nenhum.",
+      "question": "import: trazer o que você tinha no seu Arroxy anterior?",
+      "howToAnswer": "Nada é trazido até você responder: arroxy import bring --all traz tudo abaixo,\n--group e --profile trazem só o que nomeiam, e arroxy import start-fresh não traz nada.",
+      "cantRead": "As configurações do seu Arroxy anterior não podem ser lidas agora: {reason}.",
+      "groupsHeading": "configurações, por grupo (--group):",
+      "profilesHeading": "perfis (--profile, por id):",
+      "staysBehind": "fica de fora: {what}",
+      "staysBehindAlways": "fica de fora, seja o que for que você trouxer: {what}",
+      "wayBack": "As configurações do seu Arroxy anterior continuam como você as deixou. Para voltar a ele, execute arroxy rollback show.",
+      "profile": "{id}: {name}, {made, select, true {um novo perfil, {profile}} other {{changes, select, true {altera o perfil embutido {profile}} other {o perfil embutido {profile}}}}}{hidden, select, true {, oculto} other {}}{shown, select, true {, exibido} other {}}{active, select, true {, o perfil com que você baixava, que passa a ser o deste computador} other {}}",
+      "nameWhat": "Diga o que trazer com --group ou --profile, ou traga tudo com --all; arroxy import start-fresh não traz nada",
+      "listsNo": "A pergunta não lista {what}; arroxy import show lista o que ela tem",
+      "answered": "Respondido. arroxy queue show mostra o que foi trazido.",
+      "languageUnsupported": "O Arroxy ainda não tem tradução para {language}, então mostra o idioma do sistema, ou o inglês se também não tiver tradução para ele."
+    },
+    "words": {
+      "notice": "aviso: {words}{needsPerson, select, true { (precisa de você)} other {}}",
+      "why": "motivo: {reason}"
+    },
+    "report": {
+      "notFoundBeside": "não existe {noun} {key} que sirva de referência para posicionar o item ao lado",
+      "notFoundBesideUnnamed": "não existe {noun} que sirva de referência para posicionar o item ao lado",
+      "notFoundNames": "o campo {field} aponta para um {kind} que o Arroxy não tem",
+      "notFoundKind": "{kind} inexistente",
+      "notFoundRecord": "não existe {record}",
+      "notFoundNone": "registro inexistente",
+      "didYouMean": "Você quis dizer um destes?",
+      "absent": "Não existe {record}",
+      "seeThem": "Veja quais existem: {command}",
+      "sizeUnknown": "um número desconhecido de downloads",
+      "size": "{known, select, true {} other {até }}{count, plural, =1 {# download} one {# downloads} many {# de downloads} other {# downloads}}{skipped, plural, =0 {} one { (# já estava na biblioteca, deixado de fora)} many { (# já estavam na biblioteca, deixados de fora)} other { (# já estavam na biblioteca, deixados de fora)}}",
+      "outcome": "{what}: {outcome, select, refused {sem alteração} other {{outcome}}}",
+      "set": "{count, plural, =1 {# download} one {# downloads} many {# de downloads} other {# downloads}}",
+      "setOther": "cada {noun} correspondente",
+      "skipped": "ignorado: {why}",
+      "readAgain": "leia de novo: {command}",
+      "startAnyway": "para iniciá-los mesmo assim, execute de novo com --yes",
+      "actionRun": "{action}: {command}",
+      "actionInApp": "{action}: no aplicativo Arroxy",
+      "runInTerminal": "Execute isto em um terminal no computador onde o Arroxy roda:\n  {command}",
+      "readBrowserSignIns": "Para que um site leia os logins do navegador {browser}, execute isto com a chave do site no lugar de youtube (`arroxy signin list` mostra a chave de cada site):\n  {command}",
+      "previewImport": "Veja o que seria trazido e então responda:\n  {command}",
+      "showSetting": "Veja a configuração:\n  {command}",
+      "releaseNotes": "Veja as novidades:\n  {command}",
+      "signInSource": "{label}.",
+      "signInSourceThen": "{label}. {after}.",
+      "updateQuitRun": "{intro, select, no {} other {A versão {version} foi lançada. }}Para atualizar, feche o Arroxy e execute isto em um terminal no computador onde o Arroxy roda:",
+      "updateRun": "{intro, select, no {} other {A versão {version} foi lançada. }}Para atualizar, execute isto em um terminal no computador onde o Arroxy roda:",
+      "updateMove": "{intro, select, no {} other {A versão {version} foi lançada. }}Para atualizar, mova o Arroxy para a pasta Aplicativos no computador onde o Arroxy roda e abra-o de lá.",
+      "updateDownload": "{intro, select, no {} other {A versão {version} foi lançada. }}Para atualizar, baixe-a em {link}",
+      "updateOther": "{intro, select, no {} other {A versão {version} foi lançada. }}{how}"
+    },
+    "follow": {
+      "taskNeedsYou": "a tarefa {id}{titled, select, true { \"{title}\"} other {}} precisa de você{waiting, select, true {: {why}} other {}}",
+      "taskNotice": "tarefa {id}{titled, select, true { \"{title}\"} other {}}: {words}",
+      "stillGoing": "Ainda em andamento: o tempo de espera acabou",
+      "taskRef": "tarefa {id}",
+      "sameItemAs": "{why}, como a entrada {entry}",
+      "notSet": "vazio",
+      "isSet": "há um valor definido para {name}",
+      "isValue": "o valor de {name} é {values}",
+      "either": "{first} ou {second}",
+      "both": "{first} e {second}",
+      "orWhile": "{first}, ou enquanto {second}",
+      "onlyWhile": "somente enquanto {condition}",
+      "builtIn": "do perfil integrado {profile}",
+      "builtInOwn": "embutida no perfil da tarefa",
+      "automatic": "Automático",
+      "fromDefaults": "dos seus padrões",
+      "fromProfile": "de {profile}",
+      "fromOwn": "do próprio perfil",
+      "suggested": "sugerido: {shown}",
+      "suggestedFrom": "sugerido: {shown}, {from}",
+      "suggestedMark": "(sugerido)",
+      "missingHas": "O link tem {has}.",
+      "missingEntriesTitle": "{count, plural, =1 {# destas entradas não tem} one {# destas entradas não têm} many {# destas entradas não têm} other {# destas entradas não têm}} {kind}",
+      "missingEntriesSkip": "Sem mudar nada, elas são ignoradas; com --instead, são baixadas com o perfil indicado.",
+      "missingKind": "{kind, select, audio {áudio} images {imagens} documents {arquivos} subtitles {legendas} picture {uma imagem} video {vídeo} transcript {uma transcrição} as_served {tudo} other {{kind}}}",
+      "overTab": "({tab, select, videos {na aba Vídeos} shorts {na aba Shorts} streams {nas transmissões ao vivo encerradas} podcasts {na aba Podcasts} releases {na aba Lançamentos} playlists {na aba Playlists} other {}} do canal)",
+      "entryCount": "({held, plural, one {# {entryWord, select, videos {vídeo} tracks {faixa} posts {publicação} other {item}}} many {# de {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} other {itens}}} other {# {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} other {itens}}}}{partial, select, true { na lista até agora} other {}}{had, plural, =0 {} one {, você já tem #} many {, você já tem #} other {, você já tem #}}{hadRest, plural, =0 {} one {{had, plural, =0 {, você já tem} one { e} many { e} other { e}} # que ainda não está na lista} many {{had, plural, =0 {, você já tem} one { e} many { e} other { e}} # que ainda não estão na lista} other {{had, plural, =0 {, você já tem} one { e} many { e} other { e}} # que ainda não estão na lista}})",
+      "listingMore": "(lendo mais da lista)",
+      "listingStopped": "(a leitura da lista parou: {why})",
+      "haveIt": "(já tem)",
+      "answeringStarts": "Responder como está inicia {size}{ask, select, true {: adicione --yes} other {}}",
+      "asks": "tarefa {id} pergunta:",
+      "asksNothing": "tarefa {id} não pergunta nada",
+      "lookingUp": "tarefa {id}: consultando o link antes de poder perguntar",
+      "whichEntries": "Quais {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} other {itens}} baixar",
+      "howManyEntries": "Quantos baixar",
+      "channels": "{count, plural, =1 {# canal} one {# canais} many {# de canais} other {# canais}}",
+      "kHz": "{kHz, number} kHz",
+      "stableVolume": "Volume estável",
+      "streamed": "em fragmentos",
+      "wholeOnly": "somente por inteiro",
+      "enhancedBitrate": "taxa de bits aprimorada",
+      "spatialAudio": "áudio espacial",
+      "aiUpscaled": "ampliado por IA",
+      "aboutSize": "cerca de {size}",
+      "twinCopy": "(Cópia com Volume estável {twin}: só com --set)",
+      "twinSuggested": "(sugerida a sua cópia com Volume estável)",
+      "pictureAndSound": "Imagem e áudio",
+      "picture": "Imagem",
+      "sound": "Áudio",
+      "soundIn": "Áudio {language}",
+      "original": "original",
+      "aiDubbed": "dublado por IA",
+      "audioDescription": "audiodescrição",
+      "other": "Outros",
+      "subtitles": "Legendas",
+      "madeAutomatically": "gerada automaticamente",
+      "formatsHint": "(no terminal, digite os números das opções que quiser, como {example}; com --set, uma lista: {shape})",
+      "linkStarts": "(o link começa em {time}: {command} inicia a parte ali)",
+      "lengthUnknown": "(a duração não é conhecida: digite os tempos; para uma parte até o fim, deixe `to` vazio)",
+      "runs": "(dura {length}{chapters, plural, =0 {, sem capítulos} =1 {, em # capítulo} one {, em # capítulos} many {, em # de capítulos} other {, em # capítulos}})",
+      "chapter": "Capítulo {n}",
+      "span": "{from} a {to}",
+      "askTime": "{name}, {end, select, from {início} other {fim}} (uma minutagem como 90, 1:30 ou 1:02:05; vazio: {end, select, from {o começo} other {o final}}): ",
+      "askTimeAgain": "{name}, {end, select, from {início} other {fim}} (“{typed}” não é uma minutagem válida; use algo como 90, 1:30 ou 1:02:05; vazio: {end, select, from {o começo} other {o final}}): ",
+      "answerStarts": "A resposta inicia {size}. Iniciar?",
+      "listMoreFirst": "Listar mais entradas primeiro? [y/N] ",
+      "pipeLinks": "--from - lê links recebidos por pipe, como: cat links.txt | arroxy add --from -",
+      "cantReadFile": "Não foi possível ler {from}: indique um arquivo de links, ou - para links recebidos por pipe",
+      "hostsMore": "{hosts} e mais {count, plural, =1 {# site} one {# sites} many {# de sites} other {# sites}}",
+      "timeoutExpected": "uma duração, como 30s, 10m ou 1h30m",
+      "allSitesNeedsFrom": "--all-sites vai junto com --from, que indica um arquivo de links",
+      "nameToAdd": "Informe um link para adicionar ou use --from com um arquivo de links",
+      "everyLinkElsewhere": "Todos os links em {from} estão em outros sites ({hosts}): adicione --all-sites para enviá-{count, plural, =1 {lo} one {los} many {los} other {los}}",
+      "noneDownloadable": "Nenhum dos links em {from} pode ser baixado pelo Arroxy",
+      "noLinks": "Nenhum link em {from}",
+      "leftOut": "Arroxy deixou de fora {count, plural, =1 {# link} one {# links} many {# de links} other {# links}} de outros sites ({hosts}), onde a maioria das páginas não tem nada para baixar: --all-sites também envia esse tipo de link",
+      "skippedLinks": "Arroxy ignorou {count, plural, =1 {# link que não consegue baixar ou que repete um link anterior} one {# links que não consegue baixar ou que repetem um link anterior} many {# de links que não consegue baixar ou que repetem um link anterior} other {# links que não consegue baixar ou que repetem um link anterior}}",
+      "added": "{outcome}: {count, plural, =1 {# tarefa} one {# tarefas} many {# de tarefas} other {# tarefas}}",
+      "profile": "perfil: {profile} ({from, select, download {escolhido para este download} site {perfil de {site}} other {seu perfil}})",
+      "output": "{output, select, media {download} metadata {arquivo de informações} list_files {arquivos da própria lista} playlist {arquivo de playlist} other {{fallback}}}: {path}",
+      "unreadUnknown": "{fields}: conhecidos quando o Arroxy consultar o link",
+      "unreadMissing": "{fields}: o site não informa",
+      "needs": "falta: {what}"
+    },
+    "values": {
+      "setTakes": "--set aceita {form}, não {given}",
+      "setNotJson": "--set {key}: não é JSON"
+    }
+  },
+  "refusal": {
+    "unsupported": "Este núcleo não conhece alguns nomes: ele é mais antigo ou um nome está escrito errado",
+    "invalid": "Alguns valores não são aceitos por este núcleo",
+    "not_built": "Este núcleo ainda não oferece isso",
+    "stale": "Alterado desde a leitura"
+  },
+  "takes": {
+    "number": "um número",
+    "text": "texto",
+    "true_or_false": "true ou false",
+    "null": "null",
+    "object": "um objeto",
+    "list": "uma lista",
+    "value": "um valor",
+    "ordered": "{low} menor ou igual a {high}",
+    "rfc3339_time": "um horário RFC 3339",
+    "rfc3339_date": "uma data RFC 3339",
+    "positive_milliseconds": "um número positivo de milissegundos",
+    "milliseconds": "milissegundos, sem valor negativo",
+    "bytes": "bytes, sem valor negativo",
+    "count_one_or_more": "uma contagem de um ou mais",
+    "count": "uma contagem, sem valor negativo",
+    "sequence_number": "um número de sequência de versão, sem valor negativo",
+    "number_above_zero": "um número acima de 0",
+    "number_one_or_more": "um número maior ou igual a 1",
+    "list_not_empty": "uma lista com pelo menos uma entrada",
+    "port": "uma porta, de 1 a 65535",
+    "path": "um caminho absoluto ou dentro de ~/",
+    "folder": "uma das pastas comuns downloads, music, videos, pictures, documents ou desktop, sozinha ou com pastas dentro dela, como videos/Channels; ou um caminho, absoluto ou dentro de ~/",
+    "name_template": "um modelo de nome com texto literal, / entre pastas e campos: '{field}', '{field:02}', '{a|b}'; os campos: {fields}",
+    "item_name_template": "um modelo de nome cujo nome do arquivo contém '{title}' ou '{id}', com texto literal, / entre pastas e campos: '{field}', '{field:02}', '{a|b}'; os campos: {fields}",
+    "part_end_after_start": "uma parte cujo fim vem depois do início",
+    "profile_folder": "o nome da pasta de um perfil ou o caminho absoluto de uma pasta",
+    "cause_of_code": "a causa do código que ele informa",
+    "hotkey_key": "A–Z, 0–9, F1–F24 ou uma destas teclas: {keys}",
+    "hotkey": "uma letra, um dígito ou uma tecla com nome, com o modificador principal e Shift ou Alt, mas não atalhos que outros aplicativos usam, como refazer; F1–F24 podem ser usadas sozinhas; o núcleo recusa outras combinações no sistema operacional em que ele roda",
+    "zoom_percent": "um zoom em porcentagem, de {min} a {max}",
+    "name_with_text": "um nome com algum texto",
+    "saved_layer": "profile:'<key>' ou defaults",
+    "base64_picture": "uma imagem em base64",
+    "picture_at_most_bytes": "uma imagem de no máximo {max} bytes",
+    "message_with_text": "uma mensagem com algum texto",
+    "message_at_most_characters": "uma mensagem de no máximo {max} caracteres",
+    "contact_at_most_characters": "um contato de no máximo {max} caracteres",
+    "at_most_screenshots": "no máximo {max} capturas de tela",
+    "at_most_one_of": "no máximo um destes: {names}",
+    "field_or_part": "um de {fields}, ou uma parte de um deles por um caminho com pontos, como {example}"
+  }
+}

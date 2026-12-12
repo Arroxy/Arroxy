@@ -1,0 +1,214 @@
+{
+  "common": {
+    "defaultOutputDir": "/Users/admin/Movies/Arroxy",
+    "rememberLastOutputDir": true,
+    "installId": "876e6211-06da-4f59-8e22-394a04594690",
+    "uiTheme": "light",
+    "backdropRenderMode": "css-only",
+    "cookiesMode": "browser",
+    "cookiesBrowser": "firefox",
+    "proxyUrl": "127.0.0.1:8080",
+    "nativeAudioPreference": "surround",
+    "limitRate": "500K",
+    "networkPacingPreset": "balanced",
+    "concurrentDownloads": 3,
+    "clipboardWatchEnabled": true,
+    "hotkeyEnabled": true,
+    "hotkeyAccelerator": "Alt+Super+K",
+    "filenameTemplate": "{date} - {title}",
+    "analyticsEnabled": false,
+    "firstRunCompleted": true,
+    "launchCount": 1
+  },
+  "single": {},
+  "playlist": {},
+  "profiles": {
+    "active": {
+      "kind": "custom",
+      "id": "e0d28bde-3d5f-43a4-8a3f-80add7b8256c"
+    },
+    "custom": [
+      {
+        "id": "e0d28bde-3d5f-43a4-8a3f-80add7b8256c",
+        "name": "Lectures",
+        "icon": "captions",
+        "enabled": true,
+        "media": {
+          "kind": "video-audio",
+          "codec": "best",
+          "tiers": ["1080"],
+          "audio": {
+            "format": "best"
+          }
+        },
+        "subtitles": {
+          "enabled": true,
+          "languages": ["en", "de"],
+          "source": "manual-first",
+          "mode": "embed",
+          "format": "srt"
+        },
+        "output": {
+          "kind": "default"
+        },
+        "filename": {
+          "kind": "custom",
+          "template": "{playlist_title}/{playlist_index} - {title}"
+        },
+        "subfolder": {
+          "enabled": true,
+          "name": "Lectures"
+        },
+        "sponsorBlock": {
+          "mode": "remove",
+          "categories": ["sponsor", "selfpromo"]
+        },
+        "embed": {
+          "chapters": true,
+          "metadata": true,
+          "thumbnail": false,
+          "description": true,
+          "thumbnailSidecar": false
+        },
+        "createdAt": "2026-11-17T00:17:33.942Z",
+        "updatedAt": "2026-11-17T00:17:33.942Z"
+      },
+      {
+        "id": "aa9287ec-a455-48d7-9ab5-adea6e041008",
+        "name": "TV 720",
+        "icon": "captions",
+        "enabled": true,
+        "media": {
+          "kind": "video-audio",
+          "codec": "mp4",
+          "tiers": ["720"],
+          "audio": {
+            "format": "m4a"
+          }
+        },
+        "subtitles": {
+          "enabled": false,
+          "languages": [],
+          "source": "manual-first",
+          "mode": "sidecar",
+          "format": "srt"
+        },
+        "output": {
+          "kind": "default"
+        },
+        "filename": {
+          "kind": "default"
+        },
+        "subfolder": {
+          "enabled": true,
+          "name": "TV 720"
+        },
+        "sponsorBlock": {
+          "mode": "off",
+          "categories": []
+        },
+        "embed": {
+          "chapters": true,
+          "metadata": true,
+          "thumbnail": false,
+          "description": true,
+          "thumbnailSidecar": true
+        },
+        "createdAt": "2026-11-17T00:17:45.042Z",
+        "updatedAt": "2026-11-17T00:17:45.042Z"
+      },
+      {
+        "id": "e4903d4f-a221-456e-b116-f1961c600850",
+        "name": "Podcasts",
+        "icon": "captions",
+        "enabled": true,
+        "media": {
+          "kind": "audio-only",
+          "audio": {
+            "format": "mp3",
+            "bitrateKbps": 192
+          }
+        },
+        "subtitles": {
+          "enabled": false,
+          "languages": [],
+          "source": "manual-first",
+          "mode": "sidecar",
+          "format": "srt"
+        },
+        "output": {
+          "kind": "default"
+        },
+        "filename": {
+          "kind": "default"
+        },
+        "subfolder": {
+          "enabled": true,
+          "name": "Podcasts"
+        },
+        "sponsorBlock": {
+          "mode": "off",
+          "categories": []
+        },
+        "embed": {
+          "chapters": false,
+          "metadata": true,
+          "thumbnail": false,
+          "description": true,
+          "thumbnailSidecar": true
+        },
+        "createdAt": "2026-11-17T00:17:57.208Z",
+        "updatedAt": "2026-11-17T00:17:57.208Z"
+      }
+    ],
+    "overrides": [
+      {
+        "id": "small-file",
+        "name": "Small file 480p",
+        "icon": "clip",
+        "enabled": true,
+        "media": {
+          "kind": "video-audio",
+          "codec": "best",
+          "tiers": ["360"],
+          "audio": {
+            "format": "best"
+          }
+        },
+        "subtitles": {
+          "enabled": false,
+          "languages": [],
+          "source": "manual-first",
+          "mode": "sidecar",
+          "format": "srt"
+        },
+        "output": {
+          "kind": "default"
+        },
+        "filename": {
+          "kind": "default"
+        },
+        "subfolder": {
+          "enabled": true,
+          "name": "Small file 480p"
+        },
+        "sponsorBlock": {
+          "mode": "off",
+          "categories": []
+        },
+        "embed": {
+          "chapters": true,
+          "metadata": true,
+          "thumbnail": false,
+          "description": false,
+          "thumbnailSidecar": false
+        },
+        "createdAt": "2026-06-07T00:00:00.000Z",
+        "updatedAt": "2026-11-17T00:17:59.608Z"
+      }
+    ],
+    "enabledOverrides": {
+      "mp4-480": false
+    }
+  }
+}

@@ -1,0 +1,4197 @@
+// The yt-dlp downloader: the catch-all for every http(s) link, and the
+// video and sound downloader the site rules route known sites to.  Each call
+// runs one yt-dlp process: the probe dumps the item's info (`-J`), which is
+// kept, cookies stripped, as the offer's data; the fetch feeds that info
+// back (`--load-info-json`) and downloads each picked format to its own
+// file, never merging, since merging is Media's pass, with a run of its own
+// for the subtitle tracks and one for the thumbnail.  yt-dlp resumes on its
+// own from the `.part` and `.ytdl` files a stopped run left in the folder;
+// the adapter keeps beside them only `sizes.json`, each unfinished whole
+// file's size as the site first served it, or that it sent none, which
+// every later transfer of it must report, so a file whose size changed at
+// its site between runs is never stitched to its old bytes; a `.part` left
+// before its size was noted, by a run stopped before its first progress
+// line, can't be checked and starts over.  One that changed and kept its
+// size, or came with no length, is stitched: yt-dlp sends no `If-Range` and
+// shows no validator to compare.
+//
+// Facts this module depends on, checked against yt-dlp 2026.11.23:
+// - `-J` prints the info as one JSON line on stdout, with `_version` set;
+//   everything else, ERROR lines included, goes to stderr.
+// - On Windows it writes stdout and stderr in the ANSI code page and drops
+//   a letter that page lacks, unless `--encoding utf-8` says otherwise; the
+//   frozen Windows build ignores PYTHONUTF8 and PYTHONIOENCODING (Windows
+//   11 x64, console OEM 437, 2026-12-09).
+// - A whole file's download resumes from its `.part` with a bare `Range`,
+//   no `If-Range`, and appends whatever the site serves from there; while
+//   it transfers (`downloading`), it reports `total_bytes` as the whole
+//   size the site gave this request.  A fixup, such as for a DASH `.m4a`,
+//   then rewrites the file, so its size on disk differs.
+// - `-O` implies `--quiet`, so `--progress` brings the progress template
+//   back; it prints on stdout, one line per update with `--newline`.
+// - A bare `-f mp4` means "the best mp4", not the format whose id is `mp4`,
+//   and the generic extractor names a direct link's format by its MIME
+//   subtype; so formats are selected by an exact `format_id` filter.
+// - `--download-sections` hands every format FFmpeg can download to FFmpeg,
+//   whatever `--downloader` says, which ignores the speed limit, reports no
+//   progress, and leaves an `https://` or SOCKS proxy: a part is never
+//   fetched that way.  yt-dlp's own HLS downloader takes a playlist from an
+//   info format's `hls_media_playlist_data`, byte ranges (`#EXT-X-BYTERANGE`)
+//   included, which is how a part's pieces are fetched (`fetchPart`).
+// - yt-dlp hands a stream its own HLS downloader can't take to FFmpeg, on the
+//   stream's own URL, unless FFmpeg can't be found: `--ffmpeg-location` at a
+//   path that is no file makes it fail, and stops yt-dlp looking on the PATH.
+// - YouTube lists, under `automatic_captions`, its speech recognition's
+//   track twice (as `<lang>-orig` and `<lang>`) and a machine translation
+//   into every language, each translation's URL carrying `tlang`; a
+//   translation of an uploaded track is keyed `<to>-<from>`.
+// - A subtitle that fails is an ERROR (`Unable to download video subtitles
+//   for '<lang>': …`); a thumbnail that fails is only a WARNING, or nothing
+//   for a 404, and yt-dlp tries the next best thumbnail.  Both are written
+//   with `--skip-download`, named from the output template with the
+//   template's extension replaced: `<stem>.<lang>.<ext>` and
+//   `<stem>.<ext>`.
+
+import { createHash } from "node:crypto";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+
+import { Deferred, Duration, Effect, Exit, FileSystem, Option, type Scope, Stream } from "effect";
+import {
+  type Downloader,
+  type DownloaderReport,
+  type Instance,
+  type ProbeReport,
+  type RequestCount,
+  requestCount,
+  subtitlePartId,
+} from "@arroxy/engine/downloader";
+import { instantOf, staleAtOfUrls } from "@arroxy/engine/expiry";
+import { audioCodec, languageTag, partId, videoCodec } from "@arroxy/engine/media";
+import {
+  HEAD_BYTES,
+  finalUrl,
+  hlsPlan,
+  hopOf,
+  mp4Index,
+  nominalCover,
+  nominalStarts,
+  parseMedia,
+  rangesPlan,
+  fragmentsPlan,
+  webmIndex,
+  type Fragment,
+  type Hop,
+  type Media,
+  type NoIndex,
+  type None,
+  type Plan,
+} from "./pieces.ts";
+import { elapsed, firstDecodeTime, firstTimestamp, locate, since, timescalesOf } from "./clock.ts";
+import {
+  type Catalog,
+  type Chapter,
+  type Command,
+  type DownloaderClass,
+  type DownloaderError,
+  type Entry,
+  type Fetched,
+  type Format,
+  type Json,
+  type ListHeader,
+  type ListKind,
+  type Offer,
+  type OutputKind,
+  type Part,
+  type Pick,
+  type Probed,
+  type Range,
+  type Route,
+  type Run,
+  type SignedInGives,
+  type Running,
+  type SpawnError,
+  Spawner,
+  type Tab,
+  type Thumbnail,
+  type ToolRef,
+  type Walk,
+} from "@arroxy/engine/values";
+
+type Obj = { readonly [k: string]: Json };
+
+// ---- Errors.
+
+// One row of the error table: an ERROR line yt-dlp printed, and who spoke
+// (`DownloaderClass`).  `gone` is the item removed at its site; every other
+// outcome is the class of an engine error with the row's code.  A row is
+// the site's word (`wall`, `final`) only where yt-dlp relays the site's own
+// answer, such as YouTube's playability reason; yt-dlp's own "log in" is
+// often a guess from a status or a page it couldn't parse, so `refused`.
+export interface ErrorRule {
+  readonly match: RegExp;
+  readonly code: string;
+  readonly outcome: "gone" | DownloaderClass;
+  // The matched ERROR line is the error's `raw`, where the code alone loses
+  // what the site said, such as which status.
+  readonly keepsLine?: true;
+}
+
+const final = { _tag: "final" } as const;
+const refused = { _tag: "downloader", why: "refused" } as const;
+const botCheck = { _tag: "downloader", why: "bot_check" } as const;
+const turnedAway = { _tag: "downloader", why: "turned_away" } as const;
+const nothing = { _tag: "downloader", why: "nothing" } as const;
+const notReadable = { _tag: "downloader", why: "unreadable" } as const;
+const backoff = { _tag: "backoff" } as const;
+const noAnswer = { _tag: "backoff", noAnswer: true } as const;
+const reprobe = { _tag: "reprobe" } as const;
+const cooldown = { _tag: "cooldown", on: "site" } as const;
+
+// Read top to bottom; the first row matching any ERROR line wins, so a
+// specific message sits above the general one it also matches ("Sign in
+// to confirm your age" is an age gate, not a bot check; a 429 while
+// downloading a webpage is a rate limit, not a network error).
+export const errorTable: ReadonlyArray<ErrorRule> = [
+  // Python's words for ENOSPC on POSIX and ERROR_DISK_FULL on Windows.
+  // Sites holds the step on its folder while the disk is still full, so
+  // what reaches the class is a disk that had room again by then.
+  {
+    match: /No space left on device|Errno 28\b|WinError 112\b|not enough space on the disk/i,
+    code: "no_space",
+    outcome: backoff,
+  },
+  { match: /DRM protected/i, code: "drm", outcome: final },
+  // YouTube's own message says how long it lasts.
+  {
+    match: /rate-limited by YouTube for up to an hour/i,
+    code: "rate_limited",
+    outcome: { ...cooldown, after: 3_600_000 },
+  },
+  {
+    match: /HTTP Error 429|rate-limited|Too Many Requests/i,
+    code: "rate_limited",
+    outcome: cooldown,
+  },
+  { match: /captcha/i, code: "captcha", outcome: cooldown },
+  {
+    match:
+      /not (?:made this video )?available (?:from|in) your (?:location|country)|geo[- ]?restrict/i,
+    code: "geo_restricted",
+    outcome: final,
+  },
+  // YouTube's country block on a rights holder's claim, which says
+  // "copyright" but leaves the video up elsewhere.
+  { match: /blocked it in your country/i, code: "blocked_in_country", outcome: final },
+  {
+    match: /Premieres? (?:in|will begin)|live event will begin/i,
+    code: "upcoming",
+    outcome: { _tag: "not_yet" },
+  },
+  {
+    match: /confirm your age|age[- ]restricted/i,
+    code: "age_restricted",
+    outcome: { _tag: "wall", reason: "age" },
+  },
+  // Cloudflare's anti-bot challenge, which its generic extractor names: it
+  // refuses the client, which a run as a browser didn't pass either, so
+  // only a sign-in with its user agent may.
+  {
+    match: /caused by Cloudflare anti-bot challenge/i,
+    code: "challenge",
+    outcome: botCheck,
+  },
+  // Bandcamp's own challenge page, met after its extractor already went
+  // out as a browser (bandcamp.py's `_download_webpage`), refuses the client
+  // as Cloudflare's does.
+  {
+    match: /Got client challenge webpage response/i,
+    code: "challenge",
+    outcome: botCheck,
+  },
+  {
+    match: /members[- ]only|Join this channel/i,
+    code: "members_only",
+    outcome: { _tag: "wall", reason: "members" },
+  },
+  // YouTube's refusal of the connection, which a sign-in passes whatever
+  // user agent it came with, so not `bot_check`.
+  {
+    match: /Sign in to confirm you.?re not a bot/i,
+    code: "bot_check",
+    outcome: turnedAway,
+  },
+  // Reddit's, for the page that answers its API with a block, which an
+  // anonymous visitor meets from any address (2026-11-29); a signed-in
+  // session passes.  And "You need to log in", as Instagram's stories say
+  // signed out (2026-12-01): its extractors' guess from a status or a page.
+  // And Vimeo's web client, which answers every vimeo.com page signed out
+  // with "only works when logged-in" (2026-12-02).
+  {
+    match:
+      /Sign in to confirm|only available for registered users|login required|Account authentication is required|You need to log in|only works when logged-in/i,
+    code: "sign_in",
+    outcome: refused,
+  },
+  {
+    match: /Unsupported URL/i,
+    code: "unsupported_url",
+    outcome: { _tag: "downloader", why: "no_reader" },
+  },
+  { match: /Private video|This video is private/i, code: "private", outcome: "gone" },
+  {
+    match: /has been terminated|closed their (?:YouTube )?account/i,
+    code: "account_closed",
+    outcome: "gone",
+  },
+  { match: /copyright/i, code: "copyright", outcome: "gone" },
+  { match: /has been removed|been taken down/i, code: "removed", outcome: "gone" },
+  {
+    match:
+      /Video unavailable|is unavailable|no longer available|does not exist|Unable to download webpage: HTTP Error (?:404|410)/i,
+    code: "unavailable",
+    outcome: "gone",
+  },
+  // A probe's warning that YouTube served a client's formats only by SABR,
+  // read where the item came with no media (`reasonOf`): a download never
+  // decides by it, since it warns of what yt-dlp then works around.
+  {
+    match: /formats have been skipped as they are missing a URL/i,
+    code: "streamed_only",
+    outcome: final,
+  },
+  { match: /Requested format is not available/i, code: "format_unavailable", outcome: reprobe },
+  // A subtitle URL that expired with the rest of the info.
+  {
+    match: /Unable to download video subtitles[^:]*: HTTP Error (?:403|404|410)/i,
+    code: "subtitle_url_refused",
+    outcome: reprobe,
+  },
+  {
+    // The first is a whole-file download, the second a fragment that
+    // `--abort-on-unavailable-fragments` gave up on.
+    match:
+      /unable to download video data: HTTP Error (?:403|404|410)|Got error: HTTP Error (?:403|404|410)/i,
+    code: "media_url_refused",
+    outcome: reprobe,
+  },
+  // The site refusing its own page or API, as a bot wall does.
+  {
+    match: /Unable to download (?!video data)[^:]*: HTTP Error 403/i,
+    code: "page_refused",
+    outcome: cooldown,
+  },
+  // A 401 on a page or an API with no reason: the site wants credentials,
+  // which a sign-in may give.
+  {
+    match: /Unable to download (?![^:]*(?:video data|manifest))[^:]*: HTTP Error 401/i,
+    code: "http_status",
+    outcome: refused,
+    keepsLine: true,
+  },
+  // Any other refusal of yt-dlp's request for a page or an API's data, a
+  // 404 included: this downloader couldn't, which says nothing sure about
+  // the item, since yt-dlp's call for a real post can 404 too (Scrolller's
+  // API, an Imgur user page read as an image id, 2026-12-02) and Bluesky
+  // answers a missing post 400; the next downloader has its turn.  The
+  // page's own 404 is gone above; a manifest's, as f4m's "Unable to download
+  // f4m manifest", is its media's link, and a 408 is a request that timed
+  // out: both stay the network's below.
+  {
+    match: /Unable to download (?![^:]*(?:video data|manifest))[^:]*: HTTP Error (?!408)4\d\d/i,
+    code: "http_status",
+    outcome: notReadable,
+    keepsLine: true,
+  },
+  // The site answered that it can't now: no VPN helps.
+  { match: /HTTP Error 5\d\d/i, code: "unavailable", outcome: backoff },
+  // Any other status a download got, as a 408 or a manifest's 404.
+  { match: /Unable to download[^:]*: HTTP Error \d{3}/i, code: "network", outcome: backoff },
+  // A request that got no answer: no name, no listener, no connection, or
+  // one cut short, as a network that blocks the site does.
+  {
+    match:
+      /timed out|Connection (?:reset|refused|aborted)|Remote end closed|IncompleteRead|name resolution|Name or service not known|nodename nor servname|getaddrinfo failed|Network is unreachable|EOF occurred|<urlopen error/i,
+    code: "network",
+    outcome: noAnswer,
+  },
+  // Any other trouble getting the data, which may follow the site's own
+  // answers, as fragments a CDN answered 503 to.
+  {
+    match: /Unable to download|Giving up after|fragment \d+ not found|Did not get any data blocks/i,
+    code: "network",
+    outcome: backoff,
+  },
+];
+
+const engineError = (
+  code: string,
+  cls: DownloaderClass,
+  extra: { readonly params?: Obj; readonly raw?: string } = {},
+): DownloaderError => ({ _tag: "engine_error", code, class: cls, ...extra });
+
+// yt-dlp's ERROR lines, whole.  A download error starts with a carriage
+// return (`ERROR: \r[download] Got error: …`), which a line splitter may
+// have taken for a line end, leaving `ERROR: ` alone on its line.
+const errorLines = (stderr: ReadonlyArray<string>): ReadonlyArray<string> => {
+  const lines = stderr.map((l) => l.replace(/\r/g, ""));
+  return lines.flatMap((l, i) =>
+    !l.startsWith("ERROR:") ? [] : l.trim() === "ERROR:" ? [`ERROR: ${lines[i + 1] ?? ""}`] : [l],
+  );
+};
+
+// What a failed run means, from its stderr's ERROR lines; warnings never
+// decide it, since yt-dlp warns about what it then works around (the probe
+// reads one warning as an error: why an item has no media, see `probe`).
+// An error the table doesn't know, or a run that died without one, is
+// `unreadable` with the tool's last lines as `raw`: its warnings left out, but the
+// lines of a program it runs, such as FFmpeg's reason for stopping, which
+// come before its own `ERROR:` and never start with one, kept.
+const RAW_LINES = 8;
+// A line is cut to this, since FFmpeg prints a whole signed media URL on its
+// "Error opening input file" line, which must not push the reason out.
+const RAW_LINE_CHARS = 300;
+// yt-dlp ends a sign-in error with advice about its own command-line flags
+// and wiki, which is no Arroxy command: `raw` is what it said without it.
+const FLAG_ADVICE =
+  /\s*Use --cookies-from-browser or --cookies for the authentication\.\s*See\s+\S+\s+for how to manually pass cookies\.?(?:\s*Also see\s+\S+\s+for tips on effectively exporting YouTube cookies)?/g;
+export const classify = (stderr: ReadonlyArray<string>): DownloaderError => {
+  const errors = errorLines(stderr);
+  const rule = errorTable.find((r) => errors.some((l) => r.match.test(l)));
+  if (rule === undefined) {
+    // FFmpeg ends each progress update with a bare `\r`, so one of its
+    // lines can hold hundreds; an `ERROR:` line holds its own, which a
+    // download error starts with one (`errorLines`).
+    const lines = stderr
+      .flatMap((l) => (l.startsWith("ERROR:") ? [l.replace(/\r/g, "")] : l.split("\r")))
+      .filter((l) => l.trim() !== "" && l.trim() !== "ERROR:");
+    // A bare `ERROR:` is the first half of a line `errorLines` joined.
+    // A run that said only warnings before it died shows them.
+    const said = lines.filter((l) => !l.startsWith("WARNING:"));
+    const kept = said.length > 0 ? said : lines;
+    return engineError("yt_dlp_error", notReadable, {
+      raw: kept
+        .slice(-RAW_LINES)
+        .map((l) => l.replace(FLAG_ADVICE, ""))
+        .map((l) => (l.length > RAW_LINE_CHARS ? `${l.slice(0, RAW_LINE_CHARS)}…` : l))
+        .join("\n"),
+    });
+  }
+  if (rule.outcome === "gone") return { _tag: "gone" };
+  const line = rule.keepsLine ? errors.find((l) => rule.match.test(l)) : undefined;
+  return engineError(rule.code, rule.outcome, line === undefined ? {} : { raw: line });
+};
+
+// ---- Running yt-dlp.
+
+// FFmpeg tunnels only through a proxy whose URL starts with a lowercase
+// `http://` (libavformat/http.c): on any other, SOCKS, `https://` or
+// `HTTP://`, it connects straight to the site and warns of nothing, outside
+// the route.
+const beyondFfmpeg = (route: Route) => route._tag === "proxy" && !route.url.startsWith("http://");
+
+interface Tools {
+  readonly ytdlp: ToolRef;
+  readonly js: ToolRef;
+  readonly node: string; // the JS runtime's executable
+  readonly ffmpeg?: ToolRef;
+}
+
+const missingTool = (tool: string): SpawnError => ({
+  _tag: "spawn_error",
+  tool,
+  reason: "not readied for this call",
+});
+
+const toolsOf = (run: Run, ffmpeg: boolean): Effect.Effect<Tools, SpawnError> => {
+  const { "yt-dlp": ytdlp, "js-runtime": js, ffmpeg: ff } = run.tools;
+  if (ytdlp === undefined) return Effect.fail(missingTool("yt-dlp"));
+  if (js === undefined) return Effect.fail(missingTool("js-runtime"));
+  const node = js.files["node"];
+  if (node === undefined) return Effect.fail(missingTool("js-runtime"));
+  if (ffmpeg && ff === undefined) return Effect.fail(missingTool("ffmpeg"));
+  return Effect.succeed(ff === undefined ? { ytdlp, js, node } : { ytdlp, js, node, ffmpeg: ff });
+};
+
+/**
+ * What keeps a run to the yt-dlp the manifest names: no config, plugin or
+ * update of the user's, and no code from the internet.  A `--plugin-dirs`
+ * after it loads only the folder it names.
+ */
+export const ISOLATION: ReadonlyArray<string> = [
+  "--ignore-config",
+  "--no-plugin-dirs",
+  "--no-update",
+  "--no-remote-components",
+];
+// Output in UTF-8 on Windows too (the facts above).
+const UTF8_OUTPUT: ReadonlyArray<string> = ["--encoding", "utf-8"];
+// The input options of the FFmpeg yt-dlp starts for a stream it hands over
+// (`ffmpeg_i`, before its `-i`): the closed proxy where the route needs one,
+// and, for a call that downloads, certificate checks.  FFmpeg 8.1 and older
+// check none unless told to (9.0 does), and the build macOS ships is 8.1, so
+// the option is given whatever the build, with the certificate authorities
+// yt-dlp trusts where its tool carries them (an own yt-dlp's, the build's or the
+// OS's), as FFmpeg finds none of its own
+// on macOS.  The value is split like a shell line, so a path is quoted.
+const ffmpegInput = (a: {
+  readonly route: Route;
+  readonly tools: Tools;
+  readonly downloads?: boolean;
+}): ReadonlyArray<string> => {
+  const roots = a.tools.ytdlp.files["ca-certificates"];
+  const quoted = (v: string) => (/^[\w@%+=:,./-]+$/.test(v) ? v : `'${v.replace(/'/g, `'"'"'`)}'`);
+  const options = [
+    ...(beyondFfmpeg(a.route) ? ["-http_proxy", "http://127.0.0.1:9"] : []),
+    ...(a.downloads === true && a.tools.ffmpeg !== undefined
+      ? ["-tls_verify", "1", ...(roots === undefined ? [] : ["-ca_file", quoted(roots)])]
+      : []),
+  ];
+  return options.length === 0 ? [] : ["--downloader-args", `ffmpeg_i:${options.join(" ")}`];
+};
+
+// The arguments every call starts with.  They shut out everything on the
+// machine that could change what yt-dlp does (config files, plugins,
+// self-update, components fetched at run time, other JS runtimes) and make
+// its output plain lines.  Every call but a listing takes a link that also
+// names a list as its item alone (`--no-playlist`).
+const baseArgs = (a: {
+  readonly route: Route;
+  readonly run: Run;
+  readonly tools: Tools;
+  readonly spacing: number | undefined;
+  readonly listing?: boolean;
+  /** The call downloads, so the FFmpeg yt-dlp starts for a stream gets TLS checks (`ffmpegInput`). */
+  readonly downloads?: boolean;
+}): ReadonlyArray<string> => [
+  ...ISOLATION,
+  ...UTF8_OUTPUT,
+  ...pluginArgs(a.run, a.tools.ytdlp),
+  ...(a.listing === true ? [] : ["--no-playlist"]),
+  "--proxy",
+  a.route._tag === "proxy" ? a.route.url : "",
+  // yt-dlp hands some streams to FFmpeg, which can't use the route's proxy
+  // (`beyondFfmpeg`); forced native, it keeps HLS and DASH to itself.  A
+  // stream it hands over anyway, such as a manifest its own downloader
+  // refuses, must fail rather than go out directly: FFmpeg's own proxy
+  // option takes precedence over the environment variable yt-dlp sets, and
+  // names loopback, never the site.
+  ...(beyondFfmpeg(a.route) ? ["--downloader", "native"] : []),
+  ...ffmpegInput(a),
+  "--cache-dir",
+  a.run.cacheDir,
+  "--no-js-runtimes",
+  "--js-runtimes",
+  `node:${a.tools.node}`,
+  ...(a.tools.ffmpeg === undefined
+    ? []
+    : ["--ffmpeg-location", a.tools.ffmpeg.files["ffmpeg"] ?? a.tools.ffmpeg.dir]),
+  ...(a.run.cookies === undefined ? [] : ["--cookies", a.run.cookies.file]),
+  ...(a.run.cookies?.userAgent === undefined ? [] : ["--user-agent", a.run.cookies.userAgent]),
+  ...(a.spacing === undefined ? [] : ["--sleep-requests", String(a.spacing / 1000)]),
+  "--color",
+  "never",
+  "--newline",
+];
+
+/**
+ * The folder `--plugin-dirs` takes for Arroxy's site-proof provider
+ * (`plugin/`), if `ytdlp` carries one: the tool carries it as its
+ * `site-proof` file, in yt-dlp's plugin layout
+ * (`<dir>/<package>/yt_dlp_plugins/extractor/<module>.py`).
+ */
+export const siteProofPlugins = (ytdlp: ToolRef): string | undefined => {
+  const plugin = ytdlp.files["site-proof"];
+  return plugin === undefined ? undefined : path.resolve(plugin, "../../../..");
+};
+// The provider, loaded only for a run that can answer it, since it waits
+// on stdin for each answer.
+const pluginArgs = (run: Run, ytdlp: ToolRef): ReadonlyArray<string> => {
+  const plugins = siteProofPlugins(ytdlp);
+  return run.siteProof === undefined || plugins === undefined ? [] : ["--plugin-dirs", plugins];
+};
+/**
+ * What starts each line the provider asks on stderr, followed by its ask
+ * as JSON (`{id, binding}`); the answer, `{id, proof?}`, goes to its stdin
+ * as one line.
+ */
+export const SITE_PROOF = "[arroxy:site-proof] ";
+const answerProof = (run: Run | undefined, running: Running, line: string) =>
+  Effect.gen(function* () {
+    let ask: { readonly id?: unknown; readonly binding?: unknown } = {};
+    try {
+      ask = JSON.parse(line.slice(SITE_PROOF.length)) as typeof ask;
+    } catch {
+      // Answered none all the same, so the provider never waits forever.
+    }
+    const proof =
+      run?.siteProof === undefined || typeof ask.binding !== "string"
+        ? Option.none()
+        : yield* run.siteProof(ask.binding);
+    const answer = Option.match(proof, {
+      onNone: () => ({ id: ask.id }),
+      onSome: (p) => ({ id: ask.id, proof: p }),
+    });
+    yield* Stream.run(Stream.make(JSON.stringify(answer)), running.stdin);
+  });
+
+// yt-dlp by name: its tool also carries the site-proof provider, and the
+// certificate authorities it trusts (`ca-certificates`, certifi's file) when
+// the build has them.  The FFmpeg yt-dlp starts for a part of a video, or an
+// HLS stream it can't download itself, inherits its environment, and a
+// download gives it `-tls_verify 1` and the same file (`ffmpegInput`): the
+// shipped build finds no certificate authorities on macOS, nor on a Linux
+// without `ca-certificates`, so given the file in `SSL_CERT_FILE` as well it
+// trusts what yt-dlp does, as does any OpenSSL FFmpeg of a user's own.
+// Those options reach only the first URL FFmpeg opens: the playlists, keys
+// and segments an HLS or DASH stream names are opened with a short list of
+// copied options, TLS's not among them.  A build that checks nothing by
+// default (FFmpeg 8.1, macOS's) carries an OpenSSL configuration in its
+// pin's environment (`OPENSSL_CONF`) that makes every connection check, and
+// it is passed on, and no more of that environment.
+const commandOf = (tools: Tools, args: ReadonlyArray<string>, cwd: string): Command => {
+  const roots = tools.ytdlp.files["ca-certificates"];
+  const checks = tools.ffmpeg?.env?.["OPENSSL_CONF"];
+  return {
+    tool: tools.ytdlp,
+    file: "yt-dlp",
+    args,
+    cwd,
+    env: {
+      ...(roots === undefined ? {} : { SSL_CERT_FILE: roots }),
+      ...(checks === undefined ? {} : { OPENSSL_CONF: checks }),
+      ...tools.js.env,
+      ...tools.ytdlp.env,
+    },
+  };
+};
+
+// What `--print-traffic` prints: not what a run has printed of its own.
+const TRAFFIC = /^(?:send|reply|header): /;
+// The note a probe's verbose run prints as its extractor asks the site for
+// something (`[generic] hrrh23: Downloading webpage`), but yt-dlp's own
+// `[info]` and `[download]` lines.  Not every request prints one, so their
+// count is a lower bound, which is enough to catch a loop.
+const REQUEST_NOTE = /^\[(?!info\]|download\])[^\]]+\] [^:]+: Downloading /;
+// What a probe's run passes: verbose, so its request notes print; one
+// retry at most of a request its HTTP downloader makes (`--retries`), which
+// a probe seldom does, and of a page its extractor couldn't read
+// (`--extractor-retries`), since Sites backs off itself; and 30 s, a little
+// looser than yt-dlp's default 20 s, before it gives up on a connection
+// that sends nothing, well inside Sites' silence ceiling.  yt-dlp sleeps
+// inside a probe only for `--sleep-requests`, the spacing Sites allows for,
+// and briefly between retries: it waits out no rate limit.
+const PROBING = ["-v", "--retries", "1", "--extractor-retries", "1", "--socket-timeout", "30"];
+
+// `requests`: the probe's, raised by each request note.
+const runOnce = <E>(
+  spawner: Spawner["Service"],
+  command: Command,
+  onLine: (line: string) => Effect.Effect<void, E>,
+  run?: Run,
+  requests?: RequestCount,
+) =>
+  Effect.gen(function* () {
+    const p = yield* spawner.spawn(command);
+    const stderr: Array<string> = [];
+    let printed = false;
+    // Inside a Python traceback, which verbose output (`-v`) prints after an
+    // `ERROR:` line.
+    let trace = false;
+    // What verbose output holds that is no one's error: the tool's own account
+    // of the run, with its command line and proxy, and the traceback of each
+    // error, which would push the error out of a failure's last lines.
+    // The link a verbose run names as each extractor starts, which may
+    // carry a key the site gave its owner, is left out too.
+    const own = (l: string) => {
+      if (l.startsWith("[debug] ")) return true;
+      if (/^\[[^\]]+\] Extracting URL: /.test(l)) return true;
+      if (l.startsWith("Traceback (most recent call last):")) return (trace = true);
+      if (/^(?:During handling of the above exception|The above exception was)/.test(l))
+        return true;
+      if (!trace) return false;
+      if (l !== "" && !/^\s/.test(l)) trace = false;
+      return true;
+    };
+    const [, , exit] = yield* Effect.all(
+      [
+        Stream.runForEach(p.stdout, (l) =>
+          Effect.suspend(() => {
+            if (!TRAFFIC.test(l)) printed = true;
+            return onLine(l);
+          }),
+        ),
+        Stream.runForEach(p.stderr, (l) =>
+          l.startsWith(SITE_PROOF)
+            ? answerProof(run, p, l)
+            : own(l)
+              ? Effect.void
+              : Effect.andThen(
+                  requests !== undefined && REQUEST_NOTE.test(l) ? requests.one : Effect.void,
+                  Effect.sync(() => void stderr.push(l)),
+                ),
+        ),
+        p.exit,
+      ],
+      { concurrency: "unbounded" },
+    );
+    return { exit, stderr, printed };
+  });
+const CHALLENGE = /caused by Cloudflare anti-bot challenge/i;
+// How the generic extractor goes out as a browser: its TLS fingerprint and
+// headers, through the curl_cffi every pinned build bundles.
+const IMPERSONATE = ["--extractor-args", "generic:impersonate"];
+// Reddit's own extractor impersonates only its session request; the whole
+// probe of a Reddit link goes out as a browser, through the curl_cffi every
+// pinned build bundles, since gallery-dl's and yt-dlp's maintainers report
+// Reddit blocking a client without a browser's TLS fingerprint (a signed-in
+// probe of one video passed without it on 2026-11-29).
+const REDDIT_HOST = /(?:^|\.)(?:reddit\.com|redd\.it)$/i;
+// As the browser the sign-in came from, Firefox's or else Chrome's, so the
+// fingerprint and the user agent it sends agree.
+const impersonationFor = (link: string, run: Run): ReadonlyArray<string> => {
+  try {
+    if (!REDDIT_HOST.test(new URL(link).hostname)) return [];
+  } catch {
+    return [];
+  }
+  return ["--impersonate", /Firefox\//.test(run.cookies?.userAgent ?? "") ? "firefox" : "chrome"];
+};
+
+// Runs yt-dlp to its exit, handing each stdout line to `onLine`, and
+// answers its exit code and stderr.  Given its attempt's `run`, one that
+// goes out anonymous and meets an anti-bot challenge before it printed
+// anything runs once more as a browser, after the run's spacing; a
+// challenge met again, which then reads as a plain 403, is reported as the
+// first, the client's.  A signed-in run never does: its sign-in's clearance
+// is bound to the user agent it came with.
+const runYtdlp = <E>(
+  spawner: Spawner["Service"],
+  command: Command,
+  onLine: (line: string) => Effect.Effect<void, E>,
+  run?: Run,
+  requests?: RequestCount,
+) =>
+  Effect.gen(function* () {
+    const first = yield* runOnce(spawner, command, onLine, run, requests);
+    if (
+      run === undefined ||
+      run.cookies !== undefined ||
+      first.exit === 0 ||
+      first.printed ||
+      !errorLines(first.stderr).some((l) => CHALLENGE.test(l))
+    )
+      return first;
+    const spacing = yield* run.spacing.get;
+    if (spacing !== undefined) yield* Effect.sleep(Duration.millis(spacing));
+    const again = yield* runOnce(
+      spawner,
+      // The impersonating client prints its traffic in another form, with
+      // the cookies among it: the redirect is then not learned.
+      {
+        ...command,
+        args: [...IMPERSONATE, ...command.args.filter((a) => a !== "--print-traffic")],
+      },
+      onLine,
+      run,
+      requests,
+    );
+    return again.exit !== 0 && errorLines(again.stderr).some((l) => /HTTP Error 403/.test(l))
+      ? first
+      : again;
+  });
+
+// ---- The offer.
+
+const isObj = (j: Json | undefined): j is Obj =>
+  typeof j === "object" && j !== null && !Array.isArray(j);
+const str = (o: Obj, k: string): string | undefined => {
+  const v = o[k];
+  return typeof v === "string" && v !== "" ? v : undefined;
+};
+const num = (o: Obj, k: string): number | undefined => {
+  const v = o[k];
+  return typeof v === "number" && Number.isFinite(v) ? v : undefined;
+};
+const int = (o: Obj, k: string): number | undefined => {
+  const v = o[k];
+  return typeof v === "number" && Number.isSafeInteger(v) ? v : undefined;
+};
+const objs = (o: Obj, k: string): ReadonlyArray<Obj> => {
+  const v = o[k];
+  return Array.isArray(v) ? v.filter(isObj) : [];
+};
+
+// Drops the keys whose value is undefined, as exact optional properties want.
+const compact = <T extends object>(o: { [K in keyof T]: T[K] | undefined }): T =>
+  Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
+
+const kbits = (v: number | undefined) => (v === undefined ? undefined : Math.round(v * 1000));
+const whole = (v: number | undefined) => (v === undefined ? undefined : Math.round(v));
+// A format's approximate size, only where yt-dlp gives no exact one: its
+// estimate, else, as for YouTube's HLS streams, its bitrate (kbit/s) over
+// the item's length (s).  An HLS bitrate is often the manifest's peak, so
+// that may run high.
+const approxOf = (f: Obj, seconds: number | undefined) => {
+  if (num(f, "filesize") !== undefined) return undefined;
+  const tbr = num(f, "tbr");
+  return (
+    num(f, "filesize_approx") ??
+    (tbr === undefined || seconds === undefined ? undefined : (tbr * 1000 * seconds) / 8)
+  );
+};
+const flag = (b: boolean) => (b ? true : undefined);
+
+// yt-dlp's `YYYYMMDD` as an RFC 3339 full-date.
+const dateOf = (d: string | undefined) => {
+  const m = d === undefined ? null : /^(\d{4})(\d{2})(\d{2})$/.exec(d);
+  return m === null ? undefined : `${m[1]}-${m[2]}-${m[3]}`;
+};
+const yearOf = (d: string | undefined) => {
+  const m = d === undefined ? null : /^(\d{4})\d{4}$/.exec(d);
+  return m === null ? undefined : Number(m[1]);
+};
+
+// YouTube's preference for the track it marks original, and for the
+// default one (yt-dlp's youtube/_video.py).
+const ORIGINAL_PREFERENCE = 10;
+const DEFAULT_PREFERENCE = 5;
+
+// The protocols yt-dlp fetches over HTTP itself (or, for `m3u8` on an
+// `http://` proxy, through FFmpeg, which honors that proxy).  Any other, such as
+// RTMP, RTSP or MMS, goes to rtmpdump or FFmpeg outside the proxy.
+const OVER_HTTP = new Set([
+  "http",
+  "https",
+  "m3u8",
+  "m3u8_native",
+  "http_dash_segments",
+  "http_dash_segments_generator",
+  "ism",
+  "f4m",
+]);
+// What the site holds against a format: the flaw its note names, and its
+// demotion from yt-dlp's `preference`, which extractors set below zero for
+// a worse copy (YouTube −10 for damaged, −2 for the 3GP stream 17; TikTok
+// −2 watermarked against −1).
+const flawOf = (
+  f: Obj,
+  note: string,
+): { readonly flaw?: Format["flaw"]; readonly demoted?: number } => {
+  const preference = num(f, "preference") ?? 0;
+  return compact<{ readonly flaw?: Format["flaw"]; readonly demoted?: number }>({
+    flaw: /\bDAMAGED\b/.test(note)
+      ? ("damaged" as const)
+      : /watermark/i.test(note)
+        ? ("watermarked" as const)
+        : undefined,
+    demoted: preference < 0 ? -preference : undefined,
+  });
+};
+
+// The protocols that fetch a format in pieces rather than as one file.
+const SEGMENTED = new Set([
+  "m3u8",
+  "m3u8_native",
+  "http_dash_segments",
+  "http_dash_segments_generator",
+  "ism",
+  "f4m",
+]);
+const protocolOf = (f: Obj) =>
+  str(f, "protocol") ?? /^([a-z][\w+.-]*):/i.exec(str(f, "url") ?? "")?.[1]?.toLowerCase();
+
+// Whether the attempt fetches a format yt-dlp lists: not a storyboard, not
+// one the site serves only with DRM, and, on a proxy route, not one whose
+// protocol would leave the proxy.
+const fetchable = (route: Route) => (f: Obj) =>
+  f["has_drm"] !== true &&
+  !/storyboard/i.test(str(f, "format_note") ?? "") &&
+  !(f["vcodec"] === "none" && f["acodec"] === "none") &&
+  (route._tag === "direct" || OVER_HTTP.has(protocolOf(f) ?? ""));
+
+// The catalog from yt-dlp's own fields: `track` is the track's title, so
+// the number is `track_number`; a show is yt-dlp's `series`; the year is
+// the release's, never the upload's.
+const catalogOf = (info: Obj): Catalog => {
+  const artists = info["artists"];
+  const category = Array.isArray(info["categories"]) ? info["categories"][0] : undefined;
+  return compact<Catalog>({
+    title: str(info, "title"),
+    uploader: str(info, "uploader"),
+    date: dateOf(str(info, "upload_date")),
+    artist:
+      str(info, "artist") ??
+      (Array.isArray(artists) && artists.length > 0 ? artists.join(", ") : undefined),
+    album: str(info, "album"),
+    track: int(info, "track_number"),
+    show: str(info, "series"),
+    season: int(info, "season_number"),
+    episode: int(info, "episode_number"),
+    year: int(info, "release_year") ?? yearOf(str(info, "release_date")),
+    category: typeof category === "string" && category !== "" ? category : undefined,
+  });
+};
+
+// yt-dlp's `determine_ext`: the URL path's last dot-suffix when it is
+// alphanumeric, which is what yt-dlp names a thumbnail's file by.
+const extOf = (url: string | undefined, fallback: string): string => {
+  const guess = (url ?? "").split("?")[0]!.split(".").pop() ?? "";
+  return /^[A-Za-z0-9]+$/.test(guess) ? guess : fallback;
+};
+
+// A subtitle key as yt-dlp lists it: a BCP 47 language (its primary,
+// script and region subtags) and the site's own name for a further track
+// of it after them, such as YouTube's `en-nP7-2PuUl7o`; some extractors
+// join the subtags with `_` (`en_US`).  `-orig` marks YouTube's speech
+// recognition in the spoken language.
+const SUBTITLE_KEY = /^([a-z]{2,3})((?:-[a-z]{4})?)((?:-(?:[a-z]{2}|\d{3}))?)(?:-(.+))?$/i;
+interface SubtitleTrack {
+  readonly key: string; // yt-dlp's
+  readonly automatic: boolean;
+  readonly part: Part;
+  readonly entries: ReadonlyArray<Obj>; // its files, one per type
+}
+const subtitleOf = (key: string, automatic: boolean): Part | undefined => {
+  const m = SUBTITLE_KEY.exec(key.replace(/_/g, "-").replace(/-orig$/, ""));
+  if (m === null) return undefined; // not a language: `live_chat`, `danmaku`
+  const language = `${m[1]}${m[2]}${m[3]}`.toLowerCase();
+  return {
+    id: subtitlePartId({ language, automatic, ...(m[4] === undefined ? {} : { variant: m[4] }) }),
+    kind: "subtitle",
+    language,
+    automatic,
+  };
+};
+
+// The item's subtitle tracks: every uploaded one, and of the automatic
+// ones only those in the spoken language, never a machine translation
+// (any whose URL asks for one with `tlang`).  On a proxy route, only files
+// fetched over HTTP.  Two keys naming one track keep the first: YouTube's
+// `-orig` one over its plain alias.
+const subtitlesOf = (info: Obj, route: Route): ReadonlyArray<SubtitleTrack> => {
+  const tracks = new Map<string, SubtitleTrack>();
+  const add = (from: string, automatic: boolean) => {
+    const byKey = info[from];
+    if (!isObj(byKey)) return;
+    const keys = Object.keys(byKey);
+    const ordered = automatic
+      ? [...keys.filter((k) => k.endsWith("-orig")), ...keys.filter((k) => !k.endsWith("-orig"))]
+      : keys;
+    for (const key of ordered) {
+      const list = byKey[key];
+      const entries = (Array.isArray(list) ? list.filter(isObj) : []).filter(
+        (e) =>
+          str(e, "ext") !== undefined &&
+          (route._tag === "direct" || OVER_HTTP.has(protocolOf(e) ?? "")),
+      );
+      if (entries.length === 0 || entries.some((e) => /[?&]tlang=/.test(str(e, "url") ?? "")))
+        continue;
+      const part = subtitleOf(key, automatic);
+      if (part === undefined || tracks.has(part.id)) continue;
+      const name = entries.map((e) => str(e, "name")).find((n) => n !== undefined);
+      tracks.set(part.id, {
+        key,
+        automatic,
+        part: name === undefined ? part : { ...part, title: name },
+        entries,
+      });
+    }
+  };
+  add("subtitles", false);
+  add("automatic_captions", true);
+  return [...tracks.values()];
+};
+const subtitleFormatId = (t: SubtitleTrack, ext: string) =>
+  `${t.automatic ? "auto" : "sub"}:${t.key}:${ext}`;
+
+const ms = (seconds: number | undefined) =>
+  seconds === undefined ? undefined : Math.round(seconds * 1000);
+
+const chaptersOf = (info: Obj): ReadonlyArray<Chapter> | undefined => {
+  const list = objs(info, "chapters").flatMap((c) => {
+    const start = ms(num(c, "start_time"));
+    return start === undefined
+      ? []
+      : [compact<Chapter>({ start, end: ms(num(c, "end_time")), title: str(c, "title") ?? "" })];
+  });
+  return list.length === 0 ? undefined : list;
+};
+
+// The thumbnails in yt-dlp's order, the best last, each with an id: one
+// yt-dlp gave, else its place, as yt-dlp numbers them.
+const thumbnailsOf = (info: Obj): ReadonlyArray<Obj & { readonly id: string }> =>
+  objs(info, "thumbnails")
+    .map((t, i) => ({ ...t, id: str(t, "id") ?? String(i) }))
+    .filter((t) => str(t, "url") !== undefined);
+const thumbnailExt = (t: Obj) => str(t, "ext") ?? extOf(str(t, "url"), "jpg");
+// The thumbnails an offer lists, an item's or a list's.
+const offeredThumbnails = (info: Obj): ReadonlyArray<Thumbnail> =>
+  thumbnailsOf(info).map((t) =>
+    compact<Thumbnail>({
+      id: t.id,
+      ext: thumbnailExt(t),
+      width: whole(num(t, "width")),
+      height: whole(num(t, "height")),
+      url: str(t, "url"),
+    }),
+  );
+
+// An Instagram post's pictures, as yt-dlp's extractor reads the post signed
+// out: it makes a format of a video alone, so a picture is an entry with no
+// format and no duration (a video that came with no format has one), whose
+// `thumbnails` hold its sizes, the last the original, as yt-dlp's own
+// `thumbnail` is: it sorts them by their links, and the original's link,
+// with no size in it, sorts last.  A post
+// of pictures is one item whose parts are its images, as gallery-dl offers
+// it signed in; a post that holds videos too is a list of kind `post`, its
+// images the list's own parts and its videos its entries
+// (ARCHITECTURE.md, Engines, "A post's video hosted at the post's own site").
+const INSTAGRAM_POST =
+  /^https?:\/\/(?:[^/]+\.)?instagram\.com\/(?:[^/]+\/)?(?:p|reels?|tv)\/[^/?#]+/i;
+interface Still {
+  // Its place among the post's entries from 1, as gallery-dl numbers a
+  // file, which its format's id is.
+  readonly index: number;
+  readonly id: string;
+  readonly thumbnail: Obj & { readonly id: string };
+}
+const stillsOf = (info: Obj): ReadonlyArray<Still> =>
+  (str(info, "_type") === "playlist" ? objs(info, "entries") : [info]).flatMap((row, at) => {
+    const thumbnail =
+      str(row, "extractor_key") === "Instagram" &&
+      objs(row, "formats").length === 0 &&
+      num(row, "duration") === undefined
+        ? thumbnailsOf(row).at(-1)
+        : undefined;
+    return thumbnail === undefined
+      ? []
+      : [{ index: int(row, "playlist_index") ?? at + 1, id: str(row, "id") ?? "", thumbnail }];
+  });
+// What an item of pictures keeps, which a fetch loads: each picture's id and
+// its original size, under the post's own fields.
+const stillsData = (info: Obj, stills: ReadonlyArray<Still>, version: string): Obj => {
+  const first = objs(info, "entries")[0] ?? info;
+  const post = compact<Obj>({
+    _type: "playlist",
+    extractor_key: "Instagram",
+    id: str(info, "id") ?? str(first, "id"),
+    webpage_url: str(info, "webpage_url"),
+    title: str(info, "title"),
+    uploader: str(first, "uploader"),
+    uploader_id: str(first, "uploader_id"),
+    channel: str(first, "channel"),
+    description: str(first, "description"),
+    timestamp: num(first, "timestamp"),
+    upload_date: str(first, "upload_date"),
+    entries: stills.map((s) => ({
+      id: s.id,
+      extractor_key: "Instagram",
+      // Its place among the post's entries, which `stillsOf` reads back.
+      playlist_index: s.index,
+      thumbnails: [s.thumbnail],
+    })),
+  });
+  return keptData(post, version);
+};
+const stillsOffer = (info: Obj, link: string, stills: ReadonlyArray<Still>): Offer => {
+  const first = objs(info, "entries")[0] ?? info;
+  const description = str(first, "description");
+  const ids = stills.map((_, i) => partId("image", { n: i + 1 }));
+  return compact<Offer>({
+    link: str(info, "webpage_url") ?? link,
+    catalog: catalogOf({ ...first, ...info }),
+    parts: ids.map((id) => ({ id, kind: "image" as const })),
+    formats: stills.map((s, i) =>
+      compact<Format>({
+        id: String(s.index),
+        carries: [ids[i]!],
+        container: thumbnailExt(s.thumbnail),
+        width: whole(num(s.thumbnail, "width")),
+        height: whole(num(s.thumbnail, "height")),
+      }),
+    ),
+    outputs: description === undefined ? ["media"] : ["media", "description"],
+    description,
+  });
+};
+
+// The offer of an info dict that names one item.  A codec yt-dlp leaves
+// unset is unknown, not absent, as its own format selection reads it, so a
+// direct link's one format carries a picture and a sound part until
+// Media's inspect says what the file holds.  The formats keep yt-dlp's
+// order, its default sort with the extractor's own fields, best last, which
+// is the site's order the planner reads: a probe never passes `-S`.
+// One sound track as its formats mark it, each mark from any of them.
+interface SoundTrack {
+  readonly language: string;
+  readonly original: boolean;
+  readonly isDefault: boolean;
+  readonly aiDubbed: boolean;
+  readonly audioDescription: boolean;
+}
+// YouTube lists its streamed sound 233 and 234 with no codec or bitrate.
+// A capture (yt-dlp 2026.10.26, 2026-11-18, ffprobe of the downloads)
+// found them the direct 139's HE-AAC and 140's AAC-LC, each at a bitrate
+// just below its direct twin's.  So each takes its codec from that capture
+// and its bitrate from the twin it lists, never more: the planner keeps the
+// direct file first, as an equal rate falls to the site's order, which
+// lists the twin after.  With no twin listed, the bitrate stays unknown.
+const YOUTUBE_HLS_SOUND = new Map([
+  ["233", { twin: "139", acodec: "mp4a.40.5" }],
+  ["234", { twin: "140", acodec: "mp4a.40.2" }],
+]);
+const itagOf = (f: Obj) => (str(f, "format_id") ?? "").split("-");
+const filledSound = (info: Obj): ((f: Obj) => Obj) => {
+  if (str(info, "extractor_key") !== "Youtube") return (f) => f;
+  const all = objs(info, "formats");
+  return (f) => {
+    const fill = YOUTUBE_HLS_SOUND.get(itagOf(f)[0] ?? "");
+    if (fill === undefined || str(f, "acodec") !== undefined || !SEGMENTED.has(protocolOf(f) ?? ""))
+      return f;
+    // The twin is the same track's copy, by its language: yt-dlp numbers a
+    // repeated id (`233-0`, `139-0`) after its own sort, so one number can
+    // name another language in each itag.  Never a DRC or upscaled copy.
+    const rates = all
+      .filter((t) => {
+        const [itag, ...rest] = itagOf(t);
+        return (
+          itag === fill.twin &&
+          !rest.some((r) => r === "drc" || r === "sr") &&
+          str(t, "language") === str(f, "language")
+        );
+      })
+      .flatMap((t) => num(t, "abr") ?? []);
+    const rate = rates.length === 0 ? undefined : Math.min(...rates);
+    return { ...f, acodec: fill.acodec, ...(rate === undefined ? {} : { abr: rate, tbr: rate }) };
+  };
+};
+
+const offerOf = (info: Obj, link: string, route: Route): Offer => {
+  const formats: Array<Format> = [];
+  const sounds = new Map<string, SoundTrack>();
+  let picture = false;
+  let vr = false;
+  for (const f of objs(info, "formats").filter(fetchable(route)).map(filledSound(info))) {
+    const id = str(f, "format_id");
+    if (id === undefined) continue;
+    const note = str(f, "format_note") ?? "";
+    const hasPicture = f["vcodec"] !== "none";
+    const hasSound = f["acodec"] !== "none";
+    const carries: Array<string> = [];
+    if (hasPicture) {
+      picture = true;
+      carries.push(partId("picture"));
+      // YouTube's note names a 360° picture's projection (`equi…`, `mesh`).
+      vr ||= /\b(?:equi|mesh)/i.test(note);
+    }
+    if (hasSound) {
+      const language = languageTag(str(f, "language"));
+      const sound = partId("sound", { language });
+      const preference = num(f, "language_preference") ?? 0;
+      const seen: SoundTrack = sounds.get(sound) ?? {
+        language,
+        original: false,
+        isDefault: false,
+        aiDubbed: false,
+        audioDescription: false,
+      };
+      // A track's labels from any of its formats: YouTube notes an AI dub
+      // only on its streamed copies, and yt-dlp names a described track's
+      // language `<code>-desc`.
+      sounds.set(sound, {
+        language,
+        original: seen.original || preference >= ORIGINAL_PREFERENCE || /\boriginal\b/i.test(note),
+        isDefault: seen.isDefault || preference === DEFAULT_PREFERENCE || /\(default\)/i.test(note),
+        aiDubbed: seen.aiDubbed || /dubbed-auto/i.test(note),
+        audioDescription: seen.audioDescription || language.endsWith("-desc"),
+      });
+      carries.push(sound);
+    }
+    const range = str(f, "dynamic_range");
+    formats.push(
+      compact<Format>({
+        id,
+        carries,
+        container: str(f, "ext"),
+        size: whole(num(f, "filesize")),
+        sizeApprox: whole(approxOf(f, num(info, "duration"))),
+        width: hasPicture ? num(f, "width") : undefined,
+        height: hasPicture ? num(f, "height") : undefined,
+        frameRate: hasPicture ? num(f, "fps") : undefined,
+        hdr: hasPicture && range !== undefined ? range !== "SDR" : undefined,
+        videoCodec: hasPicture ? videoCodec(str(f, "vcodec")) : undefined,
+        audioCodec: hasSound ? audioCodec(str(f, "acodec")) : undefined,
+        bitrate: kbits(num(f, "tbr")),
+        audioBitrate: hasSound ? kbits(num(f, "abr")) : undefined,
+        channels: hasSound ? num(f, "audio_channels") : undefined,
+        sampleRate: hasSound ? whole(num(f, "asr")) : undefined,
+        drc: flag(/(?:^|-)drc(?:-|$)/.test(id) || /\bDRC\b/.test(note)),
+        aiUpscaled: flag(/(?:^|-)sr(?:-|$)/.test(id) || /AI-upscaled/i.test(note)),
+        segmented: flag(SEGMENTED.has(protocolOf(f) ?? "")),
+        noPart: noPartOf(f),
+        enhancedBitrate: flag(/\bPremium\b/.test(note)),
+        ...flawOf(f, note),
+        spatialAudio: flag(hasSound && /ambisonic|spatial/i.test(note)),
+      }),
+    );
+  }
+
+  // The track the site marks original, and the one it plays first.
+  const soundParts: Array<Part> = [...sounds.entries()]
+    .map(([id, s]) =>
+      compact<Part>({
+        id,
+        kind: "sound",
+        // yt-dlp tags a described track `<language>-desc`: its id keeps the
+        // tag, its language is the spoken one.
+        language: s.language === "und" ? undefined : s.language.replace(/-desc$/, ""),
+        original: flag(s.original),
+        siteDefault: flag(s.isDefault && !s.original),
+        aiDubbed: flag(s.aiDubbed),
+        audioDescription: flag(s.audioDescription),
+      }),
+    )
+    .sort(
+      (a, b) =>
+        Number(b.original ?? false) - Number(a.original ?? false) ||
+        Number(b.siteDefault ?? false) - Number(a.siteDefault ?? false) ||
+        a.id.localeCompare(b.id),
+    );
+  const subtitles = subtitlesOf(info, route);
+  for (const t of subtitles)
+    for (const e of t.entries) {
+      const ext = str(e, "ext")!;
+      formats.push({ id: subtitleFormatId(t, ext), carries: [t.part.id], container: ext });
+    }
+  const parts: Array<Part> = [
+    ...(picture ? [{ id: partId("picture"), kind: "picture" as const }] : []),
+    ...soundParts,
+    ...subtitles.map((t) => t.part),
+  ];
+  const thumbnails = offeredThumbnails(info);
+  const description = str(info, "description");
+  const outputs: ReadonlyArray<OutputKind> = [
+    ...(picture || soundParts.length > 0 ? (["media"] as const) : []),
+    ...(subtitles.length > 0 ? (["subtitles"] as const) : []),
+    ...(thumbnails.length > 0 ? (["thumbnail"] as const) : []),
+    ...(description === undefined ? [] : (["description"] as const)),
+  ];
+
+  return compact<Offer>({
+    link: str(info, "webpage_url") ?? link,
+    siteId: siteIdOf(info),
+    catalog: catalogOf(info),
+    parts,
+    formats,
+    outputs,
+    description,
+    duration: ms(num(info, "duration")),
+    chapters: chaptersOf(info),
+    thumbnails: thumbnails.length === 0 ? undefined : thumbnails,
+    vr: flag(vr),
+  });
+};
+
+// A request header that carries a credential: a cookie, an authorization,
+// or a token or key by its name.
+const credential =
+  /^(?:cookie|authorization|proxy-authorization)$|(?:^|-)(?:auth|token|api-?key|secret|csrf|xsrf)/i;
+
+// The info with every cookie the site set and every credential the requests
+// send removed, so kept data never holds a sign-in, and with the yt-dlp version that wrote
+// it, which `--load-info-json` reads to know the info is its own.
+export const keptData = (info: Obj, version: string): Obj => {
+  const strip = (j: Json, key: string | undefined): Json => {
+    if (Array.isArray(j)) return j.map((v) => strip(v, undefined));
+    if (!isObj(j)) return j;
+    const out: { [k: string]: Json } = {};
+    for (const [k, v] of Object.entries(j)) {
+      if (k === "cookies") continue;
+      if (key === "http_headers" && credential.test(k)) continue;
+      out[k] = strip(v, k);
+    }
+    return out;
+  };
+  const kept = strip(info, undefined) as Obj;
+  return "_version" in kept ? kept : { ...kept, _version: { version } };
+};
+
+// The player client that served YouTube's format `id`, by the short name
+// yt-dlp ends the format's note with under `-v` (extractor/youtube/_video.py:
+// `TV-S`, `VISI`, ...), where the info holds one.
+const playerClientOf = (info: Obj, id: string): string | undefined => {
+  if (str(info, "extractor_key") !== "Youtube") return undefined;
+  const note = str(
+    objs(info, "formats").find((f) => str(f, "format_id") === id) ?? {},
+    "format_note",
+  );
+  const last = note?.split(", ").at(-1);
+  // `DRC` and `DAMAGED` are notes of their own kind, which an info read without `-v` ends with.
+  return last !== undefined &&
+    !["DRC", "DAMAGED", "BROKEN"].includes(last) &&
+    /^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*$/.test(last)
+    ? last
+    : undefined;
+};
+
+// What yt-dlp's own words, on stderr, say a signed-in account would get
+// beyond the item it read, and the offer lacks:
+// - YouTube, age-restricted: "some formats may be missing without
+//   authentication";
+// - SoundCloud's original file, "only available for registered users";
+// - Bilibili's higher qualities, which "are missing".
+// Read from yt-dlp 2026.11.23's extractors (youtube/_video.py,
+// soundcloud.py, bilibili.py).
+export const signedInGivesOf = (stderr: ReadonlyArray<string>): ReadonlyArray<SignedInGives> => {
+  const gives = new Set<SignedInGives>();
+  for (const raw of stderr) {
+    const l = raw.replace(/\r/g, "");
+    if (/This video is age-restricted; some formats may be missing without authentication/.test(l))
+      gives.add("formats");
+    if (/Original download format is only available for registered users/.test(l))
+      gives.add("original");
+    if (/Format\(s\) .+ are missing; you have to become a premium member/.test(l))
+      gives.add("quality");
+  }
+  return [...gives];
+};
+
+// Whether a player client served a picture format of `proto` (yt-dlp's
+// words for a skipped client's formats: https, hls or dash).
+const servedPictureOver = (info: Obj, proto: string): boolean => {
+  const protocols: { readonly [p: string]: string } = { https: "https", hls: "m3u8", dash: "dash" };
+  return objs(info, "formats").some(
+    (f) => str(f, "vcodec") !== "none" && str(f, "protocol")?.includes(protocols[proto]!) === true,
+  );
+};
+
+// What YouTube's player clients' skipped formats and caption tracks, for
+// want of a site proof (a PO token) yt-dlp had none for, leave out of the
+// offer: formats only where no other client served a format of that
+// protocol, caption tracks only where the item has none at all.  No
+// sign-in changes it.
+export const lostOf = (
+  stderr: ReadonlyArray<string>,
+  info: Obj,
+  route: Route,
+): ReadonlyArray<"formats" | "captions"> => {
+  const lost = new Set<"formats" | "captions">();
+  for (const raw of stderr) {
+    const l = raw.replace(/\r/g, "");
+    const po = /client (https|hls|dash) formats require a GVS PO Token which was not provided/.exec(
+      l,
+    );
+    if (po !== null && !servedPictureOver(info, po[1]!)) lost.add("formats");
+    if (
+      /client subtitles require a PO Token which was not provided/.test(l) &&
+      subtitlesOf(info, route).length === 0
+    )
+      lost.add("captions");
+  }
+  return [...lost];
+};
+
+// Whether YouTube served a client's https formats only by SABR, its own
+// streaming protocol, which yt-dlp skips for want of a URL (it says so only
+// of https formats), and no other player client served an https format:
+// then the offer may be missing formats, which a later session may get
+// (yt-dlp issue 12482).
+export const streamedOnlyOf = (stderr: ReadonlyArray<string>, info: Obj): boolean =>
+  stderr.some((l) => /client https formats have been skipped as they are missing a URL/.test(l)) &&
+  !servedPictureOver(info, "https");
+
+// When the info's media URLs stop working: the earliest expiry among the
+// fetchable formats' and subtitle tracks' URLs.
+const staleAtOf = (info: Obj, route: Route): string | undefined => {
+  const files = [
+    ...objs(info, "formats").filter(fetchable(route)),
+    ...subtitlesOf(info, route).flatMap((t) => t.entries),
+  ];
+  return staleAtOfUrls(
+    files.flatMap((f) => ["url", "manifest_url", "fragment_base_url"].map((k) => str(f, k))),
+  );
+};
+
+// The one item a probe asked for by its id: a list's entry of that id, or
+// `gone` naming the ids it held, so an id the two tools disagree on can be
+// told from a removed item; an item, whatever its id, since a link to one
+// video may id it otherwise, as Reddit's video post by its `v.redd.it` id
+// (RedditIE in yt-dlp 2026.10.26).
+const askedItemOf = (info: Obj, own: string): Effect.Effect<Obj, DownloaderError> => {
+  const type = str(info, "_type");
+  if (type !== "playlist" && type !== "multi_video") return Effect.succeed(info);
+  const entries = Array.isArray(info["entries"]) ? info["entries"].filter(isObj) : [];
+  const found = entries.find((e) => str(e, "id") === own);
+  if (found !== undefined) return Effect.succeed(found);
+  const ids = entries.map((e) => str(e, "id") ?? "?").join(", ");
+  return Effect.fail({ _tag: "gone", raw: `no entry ${own}; the list held: ${ids || "none"}` });
+};
+
+// What one -J dump means: an item's offer, a list's own offer with nothing
+// listed, or an error for what this release doesn't download yet.
+const probedOf = (
+  info: Obj,
+  link: string,
+  version: string,
+  route: Route,
+): Effect.Effect<Probed, DownloaderError> => {
+  const type = str(info, "_type");
+  if (type === "playlist" || type === "multi_video")
+    return Effect.succeed(listOffer(unlistedHeaderOf(info, link), [], info).probed);
+  const live = str(info, "live_status");
+  if (live === "is_live") return Effect.fail(engineError("live_not_supported_yet", final));
+  if (live === "is_upcoming") {
+    const at = num(info, "release_timestamp");
+    return Effect.fail(
+      engineError(
+        "upcoming",
+        at === undefined ? { _tag: "not_yet" } : { _tag: "not_yet", at: instantOf(at) },
+      ),
+    );
+  }
+  const staleAt = staleAtOf(info, route);
+  return Effect.succeed(
+    compact<Probed>({ offer: offerOf(info, link, route), data: keptData(info, version), staleAt }),
+  );
+};
+
+// ---- The fetch's own output lines.
+
+const jsonString = String.raw`"(?:[^"\\]|\\.)*"`;
+const fileLine = new RegExp(String.raw`^ARXFILE (${jsonString}) (${jsonString})$`);
+const progressLine = new RegExp(String.raw`^ARXPROG (\{.*\}) (${jsonString})$`);
+
+const FILE_PRINT = "after_move:ARXFILE %(format_id)j %(filepath)j";
+const PROGRESS_TEMPLATE =
+  "download:ARXPROG %(progress.{status,downloaded_bytes,total_bytes,speed,eta,fragment_index,fragment_count})j %(info.format_id)j";
+
+// An exact-id selector for each format, so an id that is also a selector
+// word (`mp4`, `best`) still means that format.
+const selector = (ids: ReadonlyArray<string>) =>
+  ids.map((id) => `b*[format_id="${id.replace(/["\\]/g, (c) => `\\${c}`)}"]`).join(",");
+
+type Sized = { total: number; estimated: boolean };
+
+// What the offer says each format weighs, exact or approximate.
+const offeredSizes = (data: Obj): ReadonlyMap<string, Sized> => {
+  const known = new Map<string, Sized>();
+  for (const f of objs(data, "formats").map(filledSound(data))) {
+    const id = str(f, "format_id");
+    const exact = num(f, "filesize");
+    const size = exact ?? approxOf(f, num(data, "duration"));
+    if (id !== undefined && size !== undefined)
+      known.set(id, { total: size, estimated: exact === undefined });
+  }
+  return known;
+};
+
+// The whole fetch's progress, summed over its formats, which yt-dlp
+// downloads one after another.  A format not started yet counts its size
+// from `sizes`, so the total is known from the first line when every format
+// has one: the offer's for a whole format, the pieces' for a part, whose
+// formats' whole sizes weigh nothing of it.  yt-dlp's own count of a
+// fragmented download moves at every fragment and is never taken, so the total
+// holds still: a format whose size is neither the offer's, the pieces' nor
+// yt-dlp's exact one leaves the total unknown.
+// The total is `estimated` while any format's size is an estimate, a bitrate's
+// or an approximate size, and never below what is downloaded.
+const progressTracker = (
+  ids: ReadonlyArray<string>,
+  report: DownloaderReport,
+  sizes: ReadonlyMap<string, Sized>,
+) => {
+  const state = new Map(
+    ids.map((id) => [
+      id,
+      {
+        done: 0,
+        total: sizes.get(id)?.total,
+        estimated: sizes.get(id)?.estimated ?? false,
+      },
+    ]),
+  );
+  return (p: Obj, id: string) => {
+    const entry = state.get(id);
+    if (entry === undefined) return Effect.void;
+    const exact = num(p, "total_bytes");
+    const sized =
+      exact !== undefined
+        ? { total: exact, estimated: false }
+        : { total: entry.total, estimated: entry.estimated };
+    const done = num(p, "downloaded_bytes") ?? entry.done;
+    state.set(id, {
+      done,
+      estimated: sized.estimated,
+      total:
+        sized.estimated && sized.total !== undefined ? Math.max(sized.total, done) : sized.total,
+    });
+    const all = [...state.values()];
+    const sum = all.every((e) => e.total !== undefined)
+      ? all.reduce((s, e) => s + (e.total ?? 0), 0)
+      : undefined;
+    const speed = str(p, "status") === "downloading" ? num(p, "speed") : undefined;
+    return report.progress(
+      compact({
+        done: all.reduce((s, e) => s + e.done, 0),
+        total: sum,
+        unit: "bytes" as const,
+        rate: speed,
+        estimated: sum !== undefined && all.some((e) => e.estimated) ? (true as const) : undefined,
+      }),
+    );
+  };
+};
+
+// ---- The fetch's runs.
+
+// What every run of one fetch shares.
+interface Call {
+  readonly spawner: Spawner["Service"];
+  readonly fs: FileSystem.FileSystem;
+  readonly route: Route;
+  readonly tools: Tools;
+  readonly data: Obj;
+  readonly folder: string;
+  readonly run: Run;
+  readonly report: DownloaderReport;
+}
+
+// Writes the info a run loads into the folder, as `info.json` or
+// `info.<name>.json`.
+const writeInfo = (c: Call, info: Obj, name?: string) => {
+  const file = `${c.folder}/info${name === undefined ? "" : `.${name}`}.json`;
+  return c.fs.writeFileString(file, JSON.stringify(info)).pipe(
+    Effect.as(file),
+    Effect.mapError((e) => engineError("write", notReadable, { raw: String(e) })),
+  );
+};
+
+// The arguments every run of a fetch starts with, loading `infoFile`.
+const fetchArgs = (c: Call, infoFile: string, spacing: number | undefined) => [
+  ...baseArgs({ route: c.route, run: c.run, tools: c.tools, spacing, downloads: true }),
+  "--load-info-json",
+  infoFile,
+];
+
+// What `sizes.json` notes for a file whose site sent no length.
+const NO_LENGTH = -1;
+
+// The picked media formats, each whole, one file each, `<format_id>.<ext>`.
+const fetchFormats = (c: Call, picks: ReadonlyArray<Pick>) =>
+  Effect.gen(function* () {
+    const parts = new Map<string, Set<string>>();
+    for (const p of picks) {
+      const set = parts.get(p.format) ?? new Set<string>();
+      for (const id of p.parts) set.add(id);
+      parts.set(p.format, set);
+    }
+    const ids = [...parts.keys()];
+
+    const infoFile = yield* writeInfo(c, c.data);
+    const rate = yield* c.run.rate.get;
+    const spacing = yield* c.run.spacing.get;
+    const args = [
+      ...fetchArgs(c, infoFile, spacing),
+      "-f",
+      selector(ids),
+      // A fragment that stays unavailable fails the run rather than
+      // leaving a hole in a file recorded complete.
+      "--abort-on-unavailable-fragments",
+      "--no-mtime",
+      "-o",
+      `${c.folder.replace(/%/g, "%%")}/${"%(format_id)s"}.%(ext)s`,
+      ...(rate === undefined ? [] : ["--limit-rate", String(Math.max(1, Math.floor(rate)))]),
+      ...(c.run.connections === undefined
+        ? []
+        : ["--concurrent-fragments", String(Math.max(1, Math.floor(c.run.connections)))]),
+      // `-O` makes yt-dlp quiet, and it starts FFmpeg with `-loglevel quiet`;
+      // FFmpeg's arguments given after win, so its reason for stopping,
+      // such as a certificate it can't verify, reaches stderr.
+      "--downloader-args",
+      "ffmpeg:-loglevel error -nostats",
+      "-O",
+      FILE_PRINT,
+      "--progress",
+      "--progress-template",
+      PROGRESS_TEMPLATE,
+    ];
+
+    // The formats yt-dlp downloads whole over plain HTTP, whose size it
+    // reports and the finished file has: not a fragmented one.
+    const whole = new Set(
+      ids.filter((id) => {
+        const f = objs(c.data, "formats").find((x) => str(x, "format_id") === id);
+        return f !== undefined && /^https?$/.test(protocolOf(f) ?? "");
+      }),
+    );
+    const sizesFile = `${c.folder}/sizes.json`;
+    const sizes = yield* c.fs.readFileString(sizesFile).pipe(
+      Effect.map((t): Record<string, number> => {
+        try {
+          const j = JSON.parse(t) as Json;
+          return isObj(j)
+            ? Object.fromEntries(
+                Object.entries(j).flatMap(([k, v]) => (typeof v === "number" ? [[k, v]] : [])),
+              )
+            : {};
+        } catch {
+          return {};
+        }
+      }),
+      Effect.orElseSucceed((): Record<string, number> => ({})),
+    );
+    // Written beside it and renamed over it, so a crash mid-write never
+    // loses a size noted before.  A refused rename, as Windows refuses one
+    // while antivirus holds the file just written
+    // (packages/core/src/files.ts), writes it in place instead.  Best
+    // effort: a size not kept only goes unchecked.
+    const keepSizes = Effect.suspend(() => {
+      const text = JSON.stringify(sizes);
+      return c.fs.writeFileString(`${sizesFile}.new`, text).pipe(
+        Effect.andThen(c.fs.rename(`${sizesFile}.new`, sizesFile)),
+        Effect.catch(() => c.fs.writeFileString(sizesFile, text)),
+        Effect.ignore,
+      );
+    });
+
+    // A whole file's `.part` with no size noted can't be checked: it goes.
+    for (const id of whole) {
+      const ext = str(objs(c.data, "formats").find((x) => str(x, "format_id") === id) ?? {}, "ext");
+      if (sizes[id] === undefined && ext !== undefined)
+        yield* c.fs.remove(`${c.folder}/${id}.${ext}.part`, { force: true }).pipe(Effect.ignore);
+    }
+
+    // A file transferred as another size than its download started at was
+    // stitched from two versions of it: it goes, and one more run fetches
+    // it whole.
+    for (let run = 0; ; run++) {
+      const progress = progressTracker(ids, c.report, offeredSizes(c.data));
+      const files = new Map<string, string>();
+      const served = new Map<string, number>();
+      const onLine = (l: string): Effect.Effect<void> => {
+        const file = fileLine.exec(l);
+        if (file !== null) {
+          files.set(JSON.parse(file[1]!) as string, JSON.parse(file[2]!) as string);
+          return Effect.void;
+        }
+        const prog = progressLine.exec(l);
+        if (prog === null) return Effect.void;
+        const p = JSON.parse(prog[1]!) as Json;
+        if (!isObj(p)) return Effect.void;
+        const id = JSON.parse(prog[2]!) as string;
+        if (!whole.has(id) || str(p, "status") !== "downloading") return progress(p, id);
+        // A run that sends no length can't be checked, and a length first
+        // sent for a resume's range, as some sites send, is the one noted.
+        const total = num(p, "total_bytes") ?? NO_LENGTH;
+        served.set(id, total);
+        const noted = sizes[id];
+        const note = noted === undefined || (noted === NO_LENGTH && total !== NO_LENGTH);
+        if (note) sizes[id] = total;
+        return Effect.andThen(note ? keepSizes : Effect.void, progress(p, id));
+      };
+      const ran = yield* Effect.scoped(
+        runYtdlp(c.spawner, commandOf(c.tools, args, c.folder), onLine, c.run),
+      );
+      if (ran.exit !== 0) return yield* Effect.fail(classify(ran.stderr));
+
+      const missing = ids.filter((id) => !files.has(id));
+      if (missing.length > 0)
+        return yield* Effect.fail(
+          engineError("files_missing", notReadable, {
+            params: { formats: missing },
+            raw: ran.stderr.slice(-5).join("\n"),
+          }),
+        );
+      const stitched = ids.filter((id) => {
+        const size = served.get(id);
+        return size !== undefined && size !== NO_LENGTH && size !== sizes[id];
+      });
+      if (stitched.length === 0) {
+        for (const id of ids) delete sizes[id];
+        yield* Object.keys(sizes).length === 0
+          ? c.fs.remove(sizesFile, { force: true }).pipe(Effect.ignore)
+          : keepSizes;
+        return ids.map((id): Fetched => ({
+          format: id,
+          parts: [...(parts.get(id) ?? [])],
+          path: files.get(id)!,
+        }));
+      }
+      for (const id of stitched) {
+        yield* c.fs.remove(files.get(id)!, { force: true }).pipe(Effect.ignore);
+        delete sizes[id];
+      }
+      yield* keepSizes;
+      // Changed again while it was fetched whole: try later.
+      if (run > 0)
+        return yield* Effect.fail(
+          engineError("changed_at_site", backoff, { params: { formats: stitched } }),
+        );
+    }
+  });
+
+// ---- A part of an item.
+
+// How a format's pieces are found: a single file from the index at its start
+// (MP4 and M4A's `sidx`, WebM's Cues), a segment list from its playlist
+// (HLS) or its fragment list (DASH).  Any other format has no index.
+type Source = "file" | "hls" | "dash";
+const INDEXED_FILES = new Set(["mp4", "m4a", "webm", "weba"]);
+const sourceOf = (f: Obj): Source | NoIndex => {
+  const protocol = protocolOf(f) ?? "";
+  if (protocol === "m3u8" || protocol === "m3u8_native") return "hls";
+  if (protocol === "http_dash_segments")
+    return Array.isArray(f["fragments"]) ? "dash" : "unsupported";
+  if (/^https?$/.test(protocol))
+    return INDEXED_FILES.has(str(f, "ext") ?? "") ? "file" : "no_index";
+  return "unsupported";
+};
+
+// Why a part of a format can't be fetched, from what the probe says of it,
+// or undefined when it can be expected to be.  A segment list always has its
+// index.  A single file has one where the site serves it fragmented, which
+// the probe knows only of DASH's own (`*_dash`: YouTube's), so any other is
+// taken to have none; the fetch still reads it as it finds it.
+const noPartOf = (f: Obj): "no_index" | "unsupported" | undefined => {
+  const source = sourceOf(f);
+  if (source === "hls" || source === "dash") return undefined;
+  if (source === "file")
+    return (str(f, "container") ?? "").endsWith("_dash") ? undefined : "no_index";
+  return source === "no_index" ? "no_index" : "unsupported";
+};
+
+// What yt-dlp's own HLS and DASH downloaders take for a part: the info fields
+// that put the pieces in place of the whole, and what the pieces add up to.
+interface PartPlan {
+  readonly patch: Obj;
+  readonly startsAt: number; // seconds into the item
+  readonly seconds: number;
+  readonly bytes?: number;
+}
+
+// A format as yt-dlp reads it for its index, as a plain file: the first
+// `bytes` of it, or all of it (a playlist).  What would make yt-dlp pick
+// another downloader or chunk the request is dropped.
+const readableAs = (
+  f: Obj,
+  id: string,
+  bytes: number | undefined,
+  at: { readonly url: string; readonly offset: number } | undefined,
+): Obj => {
+  const { downloader_options: _o, fragments: _f, hls_aes: _a, ...rest } = f;
+  const headers = isObj(rest["http_headers"]) ? rest["http_headers"] : {};
+  const offset = at?.offset ?? 0;
+  return {
+    ...rest,
+    ...(at === undefined ? {} : { url: at.url }),
+    format_id: id,
+    protocol: "https",
+    ext: "bin",
+    http_headers:
+      bytes === undefined
+        ? headers
+        : { ...headers, Range: `bytes=${offset}-${offset + bytes - 1}` },
+  };
+};
+
+// What each of `files` printed, by format.
+const printedTo =
+  <E>(files: Map<string, string>, rest: (line: string) => Effect.Effect<void, E>) =>
+  (line: string): Effect.Effect<void, E> => {
+    const file = fileLine.exec(line);
+    if (file === null) return rest(line);
+    files.set(JSON.parse(file[1]!) as string, JSON.parse(file[2]!) as string);
+    return Effect.void;
+  };
+
+// How far past what a format's pieces add up to yt-dlp may download before
+// the run stops: a server that ignores `Range` sends the whole file, in a
+// response with no length that yt-dlp's own `--max-filesize` can't judge.
+const OVERRUN = 1024 * 1024;
+// How much of an MPEG-TS segment is read for its first timestamp: far enough
+// in to hold a PES start of the picture and of the sound.
+const CLOCK_BYTES = 128 * 1024;
+const overrun =
+  (allowed: ReadonlyMap<string, number>, format: (id: string) => string) =>
+  (line: string): Effect.Effect<void, DownloaderError> => {
+    const prog = progressLine.exec(line);
+    if (prog === null) return Effect.void;
+    const id = JSON.parse(prog[2]!) as string;
+    const p = JSON.parse(prog[1]!) as Json;
+    const max = allowed.get(id);
+    const done = isObj(p) ? num(p, "downloaded_bytes") : undefined;
+    return max !== undefined && done !== undefined && done > max + OVERRUN
+      ? Effect.fail(
+          engineError("section_range_ignored", notReadable, { params: { format: format(id) } }),
+        )
+      : Effect.void;
+  };
+
+// The picked media formats for one stretch of the item, each fetched as only
+// the pieces that cover it, by yt-dlp's own downloader, so the limit, the
+// route, the site's proofs and the progress hold as for any download; then
+// FFmpeg cuts each local file (it makes no request), every file from the
+// same keyframe, the picture's at or before the start, so the files stay in
+// step; each says where it starts (`Fetched.starts`), and Media cuts the rest.
+// A format with no index fails (`section_no_index`): the whole is never
+// downloaded to cut a part from it.  Files are named
+// `<format_id>.<from>-<to>.<starts>.<ext>`, in ms, `to` `end` when open; the
+// pieces, before the cut, `<format_id>.<from>-<to>.<hash>.pieces.<ext>`.
+const fetchPart = (c: Call, picks: ReadonlyArray<Pick>, range: Range) =>
+  Effect.gen(function* () {
+    const parts = new Map<string, Set<string>>();
+    for (const p of picks) {
+      const set = parts.get(p.format) ?? new Set<string>();
+      for (const id of p.parts) set.add(id);
+      parts.set(p.format, set);
+    }
+    const ids = [...parts.keys()];
+    const ffmpeg = c.tools.ffmpeg;
+    if (ffmpeg === undefined) return yield* Effect.fail(missingTool("ffmpeg"));
+    const from = (range.from ?? 0) / 1000;
+    const to = range.to === undefined ? undefined : range.to / 1000;
+    const stem = (id: string) => `${id}.${range.from ?? 0}-${range.to ?? "end"}`;
+    const formats = new Map<string, Obj>();
+    for (const id of ids) {
+      const f = objs(c.data, "formats").find((x) => str(x, "format_id") === id);
+      if (f === undefined)
+        return yield* Effect.fail(engineError("bad_pick", notReadable, { params: { format: id } }));
+      formats.set(id, f);
+    }
+    const format = (id: string) => formats.get(id)!;
+    const ext = (id: string) => str(format(id), "ext") ?? "mp4";
+    const finalOf = (id: string, starts: number) => `${c.folder}/${stem(id)}.${starts}.${ext(id)}`;
+    const noIndex = (id: string, reason: NoIndex) =>
+      Effect.fail(engineError("section_no_index", notReadable, { params: { format: id, reason } }));
+
+    // A format whose cut an earlier attempt finished needs nothing, unless
+    // another is yet to be cut: every file starts at the picture's keyframe,
+    // which a finished file's name doesn't give.
+    const names = yield* c.fs.readDirectory(c.folder).pipe(Effect.orElseSucceed(() => []));
+    const finished = new Map<string, number>();
+    for (const id of ids) {
+      const head = `${stem(id)}.`;
+      const tail = `.${ext(id)}`;
+      for (const n of names) {
+        const middle =
+          n.startsWith(head) && n.endsWith(tail) ? n.slice(head.length, -tail.length) : "";
+        if (/^-?\d+$/.test(middle)) finished.set(id, Number(middle));
+      }
+    }
+    const hasPicture = (id: string) => parts.get(id)?.has("picture") === true;
+    const left: Array<string> = ids.filter((id) => !finished.has(id));
+    if (left.length > 0)
+      for (const [id, starts] of finished) {
+        yield* c.fs.remove(finalOf(id, starts), { force: true }).pipe(Effect.ignore);
+        finished.delete(id);
+        left.push(id);
+      }
+    const sources = new Map(left.map((id) => [id, sourceOf(format(id))] as const));
+    for (const [id, source] of sources)
+      if (source !== "file" && source !== "hls" && source !== "dash")
+        return yield* noIndex(id, source);
+
+    const rate = yield* c.run.rate.get;
+    const spacing = yield* c.run.spacing.get;
+    // yt-dlp may not start FFmpeg itself: a stream its own downloader can't
+    // take is handed to it, and it connects outside the route, with no limit.
+    // Left with no location it looks for one on the PATH, so it is given one
+    // that is no file: it goes without FFmpeg, and that stream fails.
+    const { ffmpeg: _ffmpeg, ...bare } = c.tools;
+    const base = (infoFile: string) => [
+      ...baseArgs({ route: c.route, run: c.run, tools: bare, spacing }),
+      "--ffmpeg-location",
+      `${c.folder}/no-ffmpeg`,
+      "--fixup",
+      "never",
+      "--load-info-json",
+      infoFile,
+      "--no-mtime",
+    ];
+
+    // Where each playlist read ended up, after its redirects.
+    const finals = new Map<string, string>();
+    // What a read that failed left in the folder.
+    const dropRead = (name: string) =>
+      c.fs.readDirectory(c.folder).pipe(
+        Effect.flatMap((names) =>
+          Effect.forEach(
+            names.filter((n) => n.startsWith(`${name}.r`) && n.endsWith(".bin")),
+            (n) => c.fs.remove(`${c.folder}/${n}`, { force: true }),
+          ),
+        ),
+        Effect.ignore,
+      );
+    // Each wanted format's first `bytes` (or its playlist, with none) as yt-dlp
+    // downloads them, read from the folder.  A wanted file is a format's own,
+    // or (with `at`) a piece of it at its own address, such as one segment;
+    // `key` tells several of a format apart.
+    const read = (
+      wanted: ReadonlyArray<{
+        readonly id: string;
+        readonly bytes: number | undefined;
+        readonly key?: string;
+        readonly at?: { readonly url: string; readonly offset: number };
+      }>,
+      name: string,
+    ) =>
+      Effect.gen(function* () {
+        const out = new Map<string, Uint8Array>();
+        if (wanted.length === 0) return out;
+        const named = wanted.map((w, i) => ({ ...w, name: `r${i}` }));
+        const infoFile = yield* writeInfo(
+          c,
+          {
+            ...c.data,
+            formats: named.map((w) => readableAs(format(w.id), w.name, w.bytes, w.at)),
+          },
+          name,
+        );
+        const printed = new Map<string, string>();
+        const hops: Array<Hop> = [];
+        const playlists = named.some((w) => w.bytes === undefined);
+        const ofName = new Map(named.map((w) => [w.name, w.id]));
+        const guard = overrun(
+          new Map(named.flatMap((w) => (w.bytes === undefined ? [] : [[w.name, w.bytes]]))),
+          (n) => ofName.get(n) ?? n,
+        );
+        const ran = yield* Effect.scoped(
+          runYtdlp(
+            c.spawner,
+            commandOf(
+              c.tools,
+              [
+                ...base(infoFile),
+                "-f",
+                selector(named.map((w) => w.name)),
+                "--no-part",
+                "--force-overwrites",
+                // A playlist's names are relative to where its request ends
+                // up, which only the traffic shows.
+                ...(playlists ? ["--print-traffic"] : []),
+                // A server that ignores `Range` sends the whole file, which
+                // yt-dlp refuses from its length before it reads any of it
+                // when it has one (`overrun` stops the rest).
+                ...(named.every((w) => w.bytes !== undefined)
+                  ? ["--max-filesize", String(Math.max(...named.map((w) => w.bytes!)))]
+                  : []),
+                "-o",
+                `${c.folder.replace(/%/g, "%%")}/${name}.%(format_id)s.%(ext)s`,
+                "-O",
+                FILE_PRINT,
+                "--progress",
+                "--progress-template",
+                PROGRESS_TEMPLATE,
+              ],
+              c.folder,
+            ),
+            printedTo(printed, (l) => {
+              const hop = playlists ? hopOf(l) : undefined;
+              if (hop !== undefined) hops.push(hop);
+              return guard(l);
+            }),
+            c.run,
+          ),
+        );
+        if (ran.exit !== 0) return yield* Effect.fail(classify(ran.stderr));
+        for (const w of named)
+          if (w.bytes === undefined)
+            finals.set(w.id, finalUrl(hops, str(format(w.id), "url") ?? ""));
+        for (const w of named) {
+          const file = printed.get(w.name);
+          const bytes =
+            file === undefined
+              ? undefined
+              : yield* c.fs.readFile(file).pipe(Effect.orElseSucceed(() => undefined));
+          if (file !== undefined) yield* c.fs.remove(file, { force: true }).pipe(Effect.ignore);
+          // No file, or more than asked for: the site ignored the range.
+          if (bytes === undefined || (w.bytes !== undefined && bytes.length > w.bytes))
+            return yield* Effect.fail(
+              engineError("section_range_ignored", notReadable, { params: { format: w.id } }),
+            );
+          out.set(w.key ?? w.id, bytes);
+        }
+        return out;
+      }).pipe(Effect.ensuring(dropRead(name)));
+
+    // What each format's index says to download.
+    // Reading what each format's pieces are comes first and is the same
+    // whatever the start; what to download of them is then planned from a
+    // start (below), which the sound's and the picture's differ in.
+    const plans = new Map<string, PartPlan>();
+    const planners = new Map<
+      string,
+      (start: number) => Effect.Effect<Plan | None | undefined, DownloaderError>
+    >();
+    const ofSource = (source: Source) => left.filter((id) => sources.get(id) === source);
+
+    // A playlist the site's extractor already gave (with an advertisement
+    // left out, say) is the one to trim; any other is read.
+    const given = (id: string) => str(format(id), "hls_media_playlist_data");
+    const playlists = new Map<string, Media | None>();
+    for (const id of ofSource("hls")) {
+      const text = given(id);
+      if (text !== undefined) playlists.set(id, parseMedia(text, str(format(id), "url") ?? ""));
+    }
+    for (const [id, text] of yield* read(
+      ofSource("hls")
+        .filter((id) => given(id) === undefined)
+        .map((id) => ({ id, bytes: undefined })),
+      "playlist",
+    ))
+      playlists.set(
+        id,
+        parseMedia(new TextDecoder().decode(text), finals.get(id) ?? str(format(id), "url") ?? ""),
+      );
+
+    // The item's time at each segment of a playlist of MPEG-TS or fMP4 segments
+    // is how far its first timestamp is past the earliest of the streams being
+    // fetched (`clock.ts`); a playlist that has none, or whose first bytes
+    // carry none, goes by its own lengths.  A read of first bytes that fails
+    // for any reason leaves the playlist to its lengths too: the pieces' own
+    // run fails for a reason that matters, and says it.
+    const unreadable = Effect.catch(() => Effect.succeed(new Map<string, Uint8Array>()));
+    // The first bytes of a segment, asked as yt-dlp's own downloader asks for
+    // the whole: the site's extra query on every segment's URL included.
+    const withExtra = (id: string, address: string) => {
+      const extra = str(format(id), "extra_param_to_segment_url");
+      if (extra === undefined) return address;
+      try {
+        const u = new URL(address);
+        for (const [k, v] of new URLSearchParams(extra)) u.searchParams.set(k, v);
+        return u.href;
+      } catch {
+        // an address that is no URL is the pieces' run to refuse
+        return address;
+      }
+    };
+    const headOf = (id: string, media: Media, i: number) => {
+      const seg = media.segments[i]!;
+      return {
+        bytes: Math.min(CLOCK_BYTES, seg.range?.size ?? CLOCK_BYTES),
+        at: { url: withExtra(id, seg.uri), offset: seg.range?.start ?? 0 },
+      };
+    };
+    // How each clocked playlist's segment bytes say where they start: a
+    // fragmented MP4's by the timescales of its init, read first.
+    const clocked = [...playlists].flatMap(([id, m]) =>
+      m._tag === "media" && m.clock !== undefined ? [id] : [],
+    );
+    const stampOf = new Map<string, (bytes: Uint8Array) => number | undefined>();
+    for (const id of clocked) {
+      const m = playlists.get(id) as Media;
+      if (m.clock === "ts") stampOf.set(id, firstTimestamp);
+    }
+    const inits = clocked.filter((id) => (playlists.get(id) as Media).clock === "fmp4");
+    for (const [id, bytes] of yield* read(
+      inits.map((id) => {
+        const init = (playlists.get(id) as Media).init!;
+        return {
+          id,
+          bytes: Math.min(CLOCK_BYTES, init.range?.size ?? CLOCK_BYTES),
+          at: { url: withExtra(id, init.uri), offset: init.range?.start ?? 0 },
+        };
+      }),
+      "clockinit",
+    ).pipe(unreadable)) {
+      const scales = timescalesOf(bytes);
+      if (scales !== undefined) stampOf.set(id, (b) => firstDecodeTime(b, scales));
+    }
+    const firsts = new Map<string, number>();
+    const readable = clocked.filter((id) => stampOf.has(id));
+    for (const [id, bytes] of yield* read(
+      readable.map((id) => ({ id, ...headOf(id, playlists.get(id) as Media, 0) })),
+      "clock",
+    ).pipe(unreadable)) {
+      const t = stampOf.get(id)!(bytes);
+      if (t !== undefined) firsts.set(id, t);
+    }
+    // Every playlist's zero is the same instant, so a picture and a sound in
+    // playlists of their own keep the offset their streams have.
+    let zero: number | undefined;
+    for (const t of firsts.values()) zero = zero === undefined || elapsed(zero, t) < 0 ? t : zero;
+
+    const trimmed = (id: string, start: number) =>
+      Effect.gen(function* () {
+        const media = playlists.get(id)!;
+        if (media._tag === "none") return media;
+        const clock = zero;
+        const found =
+          clock === undefined || !firsts.has(id)
+            ? nominalCover(media, start, to)
+            : ((yield* locate(
+                nominalStarts(media),
+                (indices) =>
+                  Effect.map(
+                    read(
+                      indices.map((i) => ({ id, key: String(i), ...headOf(id, media, i) })),
+                      "clock",
+                    ).pipe(unreadable),
+                    (heads) => {
+                      const times = new Map<number, number>();
+                      for (const [key, bytes] of heads) {
+                        const t = stampOf.get(id)!(bytes);
+                        if (t !== undefined)
+                          times.set(Number(key), since(clock, t, media.clock === "ts"));
+                      }
+                      return times;
+                    },
+                  ),
+                start,
+                to,
+              )) ?? nominalCover(media, start, to));
+        return found === undefined || found === "past"
+          ? undefined
+          : hlsPlan(media, found.first, found.last, found.startsAt);
+      });
+    for (const id of ofSource("hls")) planners.set(id, (start) => trimmed(id, start));
+
+    // A single file's index may run past the bytes first read: once more,
+    // with as many as it needs.
+    let want = ofSource("file").map((id) => ({ id, bytes: HEAD_BYTES as number | undefined }));
+    for (let round = 0; want.length > 0; round++) {
+      const again: typeof want = [];
+      for (const [id, head] of yield* read(want, `index${round}`)) {
+        const f = format(id);
+        const index = ["webm", "weba"].includes(ext(id))
+          ? webmIndex(head, num(f, "filesize"), num(c.data, "duration"))
+          : mp4Index(head);
+        if (index._tag === "none") return yield* noIndex(id, index.reason);
+        if (index._tag === "more") {
+          if (round > 0) return yield* noIndex(id, "unsupported");
+          again.push({ id, bytes: index.bytes });
+        } else
+          planners.set(id, (start) =>
+            Effect.succeed(rangesPlan(str(f, "url") ?? "", index, start, to)),
+          );
+      }
+      want = again;
+    }
+
+    for (const id of ofSource("dash")) {
+      const f = format(id);
+      planners.set(id, (start) =>
+        Effect.succeed(
+          fragmentsPlan(
+            objs(f, "fragments") as ReadonlyArray<Fragment>,
+            str(f, "fragment_base_url") ?? str(f, "url") ?? "",
+            start,
+            to,
+          ),
+        ),
+      );
+    }
+
+    // The picture is planned first. Its cut starts at a keyframe at or after
+    // where its first piece starts, which is before the range's start, and
+    // every other file starts at that keyframe too, so the others' pieces
+    // reach back to where the picture's do.
+    const plan = (id: string, start: number) =>
+      Effect.gen(function* () {
+        const p = yield* planners.get(id)!(start);
+        if (p === undefined) return yield* noIndex(id, "uncovered");
+        if (p._tag === "none") return yield* noIndex(id, p.reason);
+        plans.set(id, {
+          patch: { protocol: "m3u8_native", hls_media_playlist_data: p.playlist },
+          startsAt: p.startsAt,
+          seconds: p.seconds,
+          ...(p.bytes === undefined ? {} : { bytes: p.bytes }),
+        });
+      });
+    const lead = left.find(hasPicture);
+    if (lead !== undefined) yield* plan(lead, from);
+    for (const id of left)
+      if (id !== lead)
+        yield* plan(id, lead === undefined ? from : Math.min(from, plans.get(lead)!.startsAt));
+
+    if (left.length > 0) {
+      // A joined file is named by what it joins, so a run that resumes a
+      // `.part` never continues one built from another list of pieces (the
+      // file changed at its site, or the signed URLs did): the list without
+      // its URLs' queries, which expire.
+      const joined = new Map(
+        left.map((id) => {
+          const list = JSON.stringify(plans.get(id)!.patch).replace(/\?[^\s"\\]*/g, "");
+          return [
+            id,
+            `${stem(id)}.${createHash("sha256").update(list).digest("hex").slice(0, 10)}`,
+          ] as const;
+        }),
+      );
+      const names = yield* c.fs.readDirectory(c.folder).pipe(Effect.orElseSucceed(() => []));
+      for (const id of left)
+        for (const name of names)
+          if (
+            name.startsWith(`${stem(id)}.`) &&
+            name.includes(".pieces.") &&
+            !name.startsWith(`${joined.get(id)}.pieces.`)
+          )
+            yield* c.fs.remove(`${c.folder}/${name}`, { force: true }).pipe(Effect.ignore);
+      // The pieces, in one run.
+      const infoFile = yield* writeInfo(
+        c,
+        {
+          ...c.data,
+          formats: left.map((id) => {
+            const {
+              downloader_options: _o,
+              filesize: _s,
+              filesize_approx: _p,
+              ...rest
+            } = format(id);
+            return { ...rest, ...plans.get(id)!.patch, arx_stem: joined.get(id)! };
+          }),
+        },
+        "pieces",
+      );
+      // The total each format's pieces add up to, which yt-dlp's own count of
+      // a fragmented download only guesses: exact for byte ranges, the
+      // bitrate's for segments.
+      const totals = new Map<string, Sized>();
+      for (const id of left) {
+        const plan = plans.get(id)!;
+        const tbr = num(format(id), "tbr");
+        if (plan.bytes !== undefined) totals.set(id, { total: plan.bytes, estimated: false });
+        else if (tbr !== undefined)
+          totals.set(id, {
+            total: Math.round((tbr * 1000 * plan.seconds) / 8),
+            estimated: true,
+          });
+      }
+      const progress = progressTracker(left, c.report, totals);
+      const printed = new Map<string, string>();
+      const guard = overrun(
+        new Map(
+          left.flatMap((id) =>
+            plans.get(id)!.bytes === undefined ? [] : [[id, plans.get(id)!.bytes!]],
+          ),
+        ),
+        (n) => n,
+      );
+      const onLine = printedTo(printed, (l) => {
+        const prog = progressLine.exec(l);
+        if (prog === null) return Effect.void;
+        const p = JSON.parse(prog[1]!) as Json;
+        return Effect.andThen(
+          guard(l),
+          isObj(p) ? progress(p, JSON.parse(prog[2]!) as string) : Effect.void,
+        );
+      });
+      const ran = yield* Effect.scoped(
+        runYtdlp(
+          c.spawner,
+          commandOf(
+            c.tools,
+            [
+              ...base(infoFile),
+              "-f",
+              selector(left),
+              // A fragment that stays unavailable fails the run rather than
+              // leaving a hole in the file.
+              "--abort-on-unavailable-fragments",
+              // A server that ignores a byte range sends the file whole:
+              // `guard` stops a format that downloads more than its pieces.
+              "-o",
+              `${c.folder.replace(/%/g, "%%")}/%(arx_stem)s.pieces.%(ext)s`,
+              ...(rate === undefined
+                ? []
+                : ["--limit-rate", String(Math.max(1, Math.floor(rate)))]),
+              ...(c.run.connections === undefined
+                ? []
+                : ["--concurrent-fragments", String(Math.max(1, Math.floor(c.run.connections)))]),
+              "-O",
+              FILE_PRINT,
+              "--progress",
+              "--progress-template",
+              PROGRESS_TEMPLATE,
+            ],
+            c.folder,
+          ),
+          onLine,
+          c.run,
+        ),
+      );
+      if (ran.exit !== 0) return yield* Effect.fail(classify(ran.stderr));
+      const missing = left.filter((id) => !printed.has(id));
+      if (missing.length > 0)
+        return yield* Effect.fail(
+          engineError("files_missing", notReadable, {
+            params: { formats: missing },
+            raw: ran.stderr.slice(-5).join("\n"),
+          }),
+        );
+
+      // The cut: FFmpeg reads the local files, never the site.  Every file
+      // starts at the keyframe of the picture at or before the range's start,
+      // which the picture's own packets say, so the files stay in step; with
+      // no picture, at the start.
+      const run = (tool: ToolRef, file: string, args: ReadonlyArray<string>) => {
+        const out: Array<string> = [];
+        return Effect.map(
+          Effect.scoped(
+            runOnce(
+              c.spawner,
+              {
+                tool,
+                file,
+                args,
+                cwd: c.folder,
+                ...(tool.env === undefined ? {} : { env: tool.env }),
+              },
+              (l) => Effect.sync(() => void out.push(l)),
+            ),
+          ),
+          (r) => ({ ...r, out }),
+        );
+      };
+      const startedAt = new Map(left.map((id) => [id, plans.get(id)!.startsAt] as const));
+      // The times of a file's picture keyframes, from the file's own start
+      // when `relative` (as Media reads them), else the packets' own.
+      const keyframesOf = (file: string, stream: "v:0" | "a:0", window: number, relative = false) =>
+        Effect.gen(function* () {
+          const probed = yield* run(ffmpeg, "ffprobe", [
+            "-v",
+            "error",
+            "-select_streams",
+            stream,
+            // Only the file's first `window` seconds: a long part holds
+            // far more packets than the start needs.
+            "-read_intervals",
+            `%+${window.toFixed(3)}`,
+            "-show_entries",
+            "format=start_time:packet=pts_time,flags",
+            "-of",
+            "json",
+            file,
+          ]);
+          const j = (() => {
+            try {
+              return JSON.parse(probed.out.join("\n")) as Json;
+            } catch {
+              return undefined;
+            }
+          })();
+          const first = Number(isObj(j) && isObj(j["format"]) ? j["format"]["start_time"] : NaN);
+          const keys = (isObj(j) && Array.isArray(j["packets"]) ? j["packets"] : [])
+            .filter(isObj)
+            .filter((p) => str(p, "flags")?.startsWith("K") === true)
+            .map((p) => Number(p["pts_time"]) - (relative && Number.isFinite(first) ? first : 0))
+            .filter(Number.isFinite)
+            .sort((x, y) => x - y);
+          if (probed.exit !== 0)
+            return yield* Effect.fail(
+              engineError("ffmpeg_error", notReadable, { raw: probed.stderr.slice(-5).join("\n") }),
+            );
+          return keys;
+        });
+      const streamOf = (id: string) => (hasPicture(id) ? "v:0" : "a:0");
+      let at = from;
+      if (lead !== undefined) {
+        // No keyframe packet: no picture in it, so it starts at the start.
+        const keys = yield* keyframesOf(
+          printed.get(lead)!,
+          "v:0",
+          Math.max(0, from - startedAt.get(lead)!) + 1,
+          true,
+        );
+        const wanted = Math.max(0, from - startedAt.get(lead)!);
+        if (keys.length > 0)
+          at = startedAt.get(lead)! + Math.max(0, ...keys.filter((k) => k <= wanted + 0.001));
+      }
+      // Each file's cut starts at its own packet at or before `at` (a sound's
+      // packets are a few dozen milliseconds long), and the file's 0 is not
+      // that packet's time but where the cut put it: a picture's first keyframe
+      // is a frame or two on, where its B-frames' delay puts it. `starts` is
+      // the item's time at the file's 0, so each file says it for itself.
+      const cuts: Array<readonly [string, string, number]> = [];
+      for (const id of lead === undefined ? left : [lead, ...left.filter((x) => x !== lead)]) {
+        const pieces = printed.get(id)!;
+        const cutFile = `${c.folder}/${stem(id)}.cut.${ext(id)}`;
+        const keys =
+          id === lead
+            ? []
+            : yield* keyframesOf(
+                pieces,
+                streamOf(id),
+                Math.max(0, at - startedAt.get(id)!) + 1,
+                true,
+              );
+        const wanted = Math.max(0, at - startedAt.get(id)!);
+        const landed =
+          id === lead
+            ? at
+            : startedAt.get(id)! + Math.max(0, ...keys.filter((k) => k <= wanted + 0.001));
+        const cut = yield* run(ffmpeg, "ffmpeg", [
+          "-nostdin",
+          "-hide_banner",
+          "-loglevel",
+          "error",
+          "-y",
+          // A millisecond past the keyframe: the seek lands on it, never on the one before.
+          "-ss",
+          (Math.max(0, at - startedAt.get(id)!) + 0.001).toFixed(3),
+          ...(to === undefined ? [] : ["-t", Math.max(0, to - at).toFixed(3)]),
+          "-i",
+          pieces,
+          "-c",
+          "copy",
+          // No negative time to hide in an edit list: the file starts at its 0
+          // as a whole one does, its first keyframe a frame or two on.
+          "-avoid_negative_ts",
+          "make_zero",
+          cutFile,
+        ]);
+        if (cut.exit !== 0)
+          return yield* Effect.fail(
+            engineError("ffmpeg_error", notReadable, { raw: cut.stderr.slice(-5).join("\n") }),
+          );
+        // In the file's own time, as Media reads it: a picture without sound
+        // starts at its first keyframe, which is then this file's 0.
+        const first = (yield* keyframesOf(cutFile, streamOf(id), 2, true)).at(0) ?? 0;
+        yield* c.fs.remove(pieces, { force: true }).pipe(Effect.ignore);
+        // Rounded up: a cut from the item's time then lands at or after a
+        // frame that starts on the very millisecond, never a frame early.
+        cuts.push([id, cutFile, Math.ceil((landed - first) * 1000 - 1e-6) + 0]);
+      }
+      for (const [id, cutFile, starts] of cuts) {
+        yield* c.fs
+          .rename(cutFile, finalOf(id, starts))
+          .pipe(Effect.mapError((e) => engineError("write", notReadable, { raw: String(e) })));
+        finished.set(id, starts);
+      }
+    }
+    return ids.map((id): Fetched => ({
+      format: id,
+      parts: [...(parts.get(id) ?? [])],
+      path: finalOf(id, finished.get(id)!),
+      starts: finished.get(id)!,
+    }));
+  });
+
+const SUBTITLE_FORMAT = /^(?:sub|auto):.+:[^:]+$/;
+
+// The picked subtitle tracks, in one run.  The info it loads holds only
+// them, each under its part's tag (`en-x-auto`), so yt-dlp names each
+// `subtitle.<tag>.<ext>`, which is `<part>.<ext>`.  A track is whole
+// whatever the range.  YouTube limits subtitles apart from the rest
+// (sites.ts, "What an attempt's error becomes outside Sites"), so its rate
+// limit there holds only them.
+const fetchSubtitles = (c: Call, picks: ReadonlyArray<Pick>) =>
+  Effect.gen(function* () {
+    // Only a track the offer offers: never a machine translation.
+    const offered = new Map(
+      subtitlesOf(c.data, c.route).flatMap((t) =>
+        t.entries.map((e) => [subtitleFormatId(t, str(e, "ext")!), { part: t.part.id, entry: e }]),
+      ),
+    );
+    const chosen = new Map<string, { readonly format: string; readonly entry: Obj }>();
+    for (const p of picks) {
+      const track = offered.get(p.format);
+      if (track === undefined)
+        return yield* Effect.fail(
+          engineError("bad_pick", notReadable, { params: { format: p.format } }),
+        );
+      if (!chosen.has(track.part)) chosen.set(track.part, { format: p.format, entry: track.entry });
+    }
+    const tagOf = (part: string) => part.slice("subtitle:".length);
+    const info: Obj = {
+      ...c.data,
+      subtitles: Object.fromEntries([...chosen].map(([part, s]) => [tagOf(part), [s.entry]])),
+      automatic_captions: {},
+    };
+    const infoFile = yield* writeInfo(c, info, "subtitles");
+    const spacing = yield* c.run.spacing.get;
+    const args = [
+      ...fetchArgs(c, infoFile, spacing),
+      "--skip-download",
+      "--ignore-no-formats-error",
+      "--write-subs",
+      "--sub-langs",
+      "all",
+      "-o",
+      `${c.folder.replace(/%/g, "%%")}/subtitle.%(ext)s`,
+    ];
+    const ran = yield* runYtdlp(
+      c.spawner,
+      commandOf(c.tools, args, c.folder),
+      () => Effect.void,
+      c.run,
+    );
+    if (ran.exit !== 0) {
+      const error = classify(ran.stderr);
+      return yield* Effect.fail(
+        error._tag === "engine_error" &&
+          error.class._tag === "cooldown" &&
+          error.class.on === "site" &&
+          str(c.data, "extractor_key") === "Youtube"
+          ? { ...error, class: { ...error.class, on: { request: "subtitles" } } }
+          : error,
+      );
+    }
+    const fetched: Array<Fetched> = [];
+    for (const [part, s] of chosen) {
+      const path = `${c.folder}/subtitle.${tagOf(part)}.${str(s.entry, "ext")}`;
+      if (!(yield* c.fs.exists(path).pipe(Effect.orElseSucceed(() => false))))
+        return yield* Effect.fail(
+          engineError("files_missing", notReadable, {
+            params: { formats: [s.format] },
+            raw: ran.stderr.slice(-5).join("\n"),
+          }),
+        );
+      fetched.push({
+        format: s.format,
+        parts: [part],
+        path,
+      });
+    }
+    return fetched;
+  });
+
+// The picked thumbnail, in a run of its own.  The info it loads lists it
+// and the worse ones before it, so when the site no longer serves it yt-dlp
+// takes the next best, as it does on its own, dropping each it couldn't
+// get from the list; so the list's last is the one saved, which the run
+// prints and the fetch reports.  The file is `thumbnail.<ext>`.  A
+// thumbnail yt-dlp couldn't get is only a warning, read here as the error
+// it is: the site refusing it or having lost it is a missing thumbnail,
+// and a limit holds only thumbnails, which a CDN serves apart from the
+// site's media.
+const THUMB_PRINT = "after_video:ARXTHUMB %(thumbnails.-1.id)j";
+const thumbLine = new RegExp(String.raw`^ARXTHUMB (${jsonString})$`);
+// The thumbnail `id` of `info` saved as `<stem>.<ext>`: `thumbnail` for a
+// thumbnail output, the format's id for a picture that is the item's media.
+// `alone`: no other thumbnail is tried when this one fails, since a smaller
+// one would pass for the picture.
+const saveThumbnail = (c: Call, info: Obj, id: string, stem: string, alone: boolean) =>
+  Effect.gen(function* () {
+    const all = thumbnailsOf(info);
+    const at = all.findIndex((t) => t.id === id);
+    if (at < 0)
+      return yield* Effect.fail(
+        engineError("bad_pick", notReadable, { params: { thumbnail: id } }),
+      );
+    const tried = alone ? [all[at]!] : all.slice(0, at + 1);
+    // A file an earlier attempt left would pass for this one's.
+    const left = yield* c.fs.readDirectory(c.folder).pipe(Effect.orElseSucceed(() => []));
+    for (const name of left)
+      if (name.startsWith(`${stem}.`) && /^[^.]+\.[^.]+$/.test(name))
+        yield* c.fs.remove(`${c.folder}/${name}`).pipe(Effect.ignore);
+    // A list's pictures are loaded as a video's with no formats, which
+    // `--ignore-no-formats-error` takes: a playlist's info would list its
+    // entries again.
+    const own = str(info, "_type") === "playlist" ? { _type: "video", formats: [] } : {};
+    const infoFile = yield* writeInfo(c, { ...info, ...own, thumbnails: tried }, "thumbnail");
+    const spacing = yield* c.run.spacing.get;
+    const args = [
+      ...fetchArgs(c, infoFile, spacing),
+      "--skip-download",
+      "--ignore-no-formats-error",
+      "--write-thumbnail",
+      "-o",
+      `${c.folder.replace(/%/g, "%%")}/${stem}.%(ext)s`,
+      "-O",
+      THUMB_PRINT,
+    ];
+    let saved: string | undefined;
+    const ran = yield* runYtdlp(
+      c.spawner,
+      commandOf(c.tools, args, c.folder),
+      (l) =>
+        Effect.sync(() => {
+          const m = thumbLine.exec(l);
+          if (m !== null) saved = JSON.parse(m[1]!) as string;
+        }),
+      c.run,
+    );
+    const narrowed = (error: DownloaderError): DownloaderError =>
+      error._tag === "engine_error" && error.class._tag === "cooldown" && error.class.on === "site"
+        ? { ...error, class: { ...error.class, on: { request: "thumbnail" } } }
+        : error;
+    if (ran.exit !== 0) return yield* Effect.fail(narrowed(classify(ran.stderr)));
+    const got = tried.find((t) => t.id === saved);
+    if (got !== undefined) {
+      const path = `${c.folder}/${stem}.${thumbnailExt(got)}`;
+      if (yield* c.fs.exists(path).pipe(Effect.orElseSucceed(() => false)))
+        return { id: got.id, path };
+    }
+    const warned = ran.stderr
+      .filter((l) => /^WARNING: Unable to download .*thumbnail/i.test(l))
+      .map((l) => l.replace(/^WARNING:/, "ERROR:"));
+    // A picture that is the item's media, whose link the site no longer
+    // serves, is probed again, as a video's is.
+    if (alone && warned.some((l) => /HTTP Error (?:403|404|410)\b/.test(l)))
+      return yield* Effect.fail(engineError("media_url_refused", reprobe));
+    const others = warned.filter((l) => !/HTTP Error (?:403|404|410)\b/.test(l));
+    const error = others.length === 0 ? undefined : classify(others);
+    return yield* Effect.fail(
+      error === undefined ||
+        (error._tag === "engine_error" &&
+          (error.code === "yt_dlp_error" || error.code === "http_status"))
+        ? engineError("thumbnail_missing", notReadable, {
+            params: { thumbnail: id },
+            raw: ran.stderr.slice(-5).join("\n"),
+          })
+        : narrowed(error),
+    );
+  });
+
+const fetchThumbnail = (c: Call, id: string) =>
+  Effect.map(saveThumbnail(c, c.data, id, "thumbnail", false), (saved): Fetched => ({
+    format: saved.id,
+    parts: [],
+    path: saved.path,
+  }));
+// One of an Instagram post's pictures (`stillsOf`), the image its format's
+// number names, saved as `<number>.<ext>` from the original size alone: the
+// post is not extracted again.
+const fetchStill = (c: Call, pick: Pick) =>
+  Effect.gen(function* () {
+    const still = stillsOf(c.data).find((s) => String(s.index) === pick.format);
+    if (still === undefined)
+      return yield* Effect.fail(
+        engineError("bad_pick", notReadable, { params: { format: pick.format } }),
+      );
+    const { entries: _entries, ...post } = c.data;
+    const saved = yield* saveThumbnail(
+      c,
+      { ...post, id: still.id, thumbnails: [still.thumbnail] },
+      still.thumbnail.id,
+      pick.format,
+      true,
+    );
+    return { format: pick.format, parts: pick.parts, path: saved.path } satisfies Fetched;
+  });
+
+// ---- Listing.
+//
+// A probe given a walk lists the link with `--flat-playlist
+// --lazy-playlist -j`: yt-dlp prints one JSON line per row as each page of
+// the list arrives, without probing any entry, each with the list's own
+// fields (`playlist_id`, `playlist_title`, `playlist_webpage_url`,
+// `playlist_count`, …) and its position in the whole list
+// (`playlist_index`), counted from the top even under `--playlist-items`
+// (YoutubeDL.py's `__process_playlist` and `_playlist_infodict`).  A row
+// is what the extractor's listing held: on YouTube, a `url` result with
+// the title, length, view count and live status, and no date; in a feed,
+// a `url_transparent` result with its date and length.  A link that turns
+// out to be an item prints its whole info instead, with no
+// `playlist_index`.  The list's own fields print once more at its end
+// (`-O playlist:`), which gives the header of a list with no rows.
+//
+// Facts this section depends on, read from yt-dlp 2026.11.23's source:
+// - YouTube's tab extractor lists a channel's root as one playlist per tab,
+//   each listed whole before the next, so the adapter lists a root as its
+//   tabs itself, each a list entry with its own link (`<root>/<tab>`), and
+//   asks yt-dlp only for the channel's name (`-J -I 0`, which lists no
+//   entry).  A tab the channel lacks fails `This channel does not have a
+//   <tab> tab`: an empty list.
+// - `--playlist-items N:` still pages through the rows before N on YouTube,
+//   whose continuation pages can't be skipped, but probes none of them.
+// - A feed's row carries its GUID smuggled in its URL's fragment
+//   (`#__youtubedl_smuggle=`), which is yt-dlp's own hint; the entry's link
+//   is the enclosure's.
+
+// Rows reported to the core at a time.
+const BATCH = 50;
+
+// What a YouTube list is from the id a `list=` or a `/browse/` link carries
+// (a `/browse/VL<id>`'s without its `VL`): an album (`OLAK5uy_`, or
+// YouTube Music's album page, `MPRE`), a Mix (`RD`, but for YouTube Music's
+// curated playlists, `RDCLAK5uy_`), a channel's uploads (`UU`, and `PU`, its popular uploads), liked
+// videos (`LL`, YouTube Music's `LM`), Watch later (`WL`), a channel (`UC`,
+// as YouTube Music's `/browse/UC…` names one), or a playlist.  The one rule
+// for both this adapter's listing and Sites' names, so the two never call
+// one list different kinds.
+export const youtubeListKind = (id: string): ListKind =>
+  id.startsWith("OLAK5uy_") || id.startsWith("MPRE")
+    ? "album"
+    : id.startsWith("RD") && !id.startsWith("RDCLAK5uy_")
+      ? "mix"
+      : id.startsWith("UU") || id.startsWith("PU")
+        ? "uploads"
+        : id === "LL" || id === "LM"
+          ? "liked"
+          : id === "WL"
+            ? "watch_later"
+            : id.startsWith("UC")
+              ? "channel"
+              : "playlist";
+const YOUTUBE_HOST = /^(?:www\.|m\.|music\.)?youtube\.com$/i;
+// A channel tab's path segment, as YouTube names it.
+const TABS: { readonly [segment: string]: Tab } = {
+  videos: "videos",
+  shorts: "shorts",
+  streams: "streams",
+  podcasts: "podcasts",
+  releases: "releases",
+  playlists: "playlists",
+};
+// The tabs a channel's root lists, in the order YouTube shows them.
+const ROOT_TABS: ReadonlyArray<Tab> = [
+  "videos",
+  "shorts",
+  "streams",
+  "releases",
+  "podcasts",
+  "playlists",
+];
+
+// What a YouTube link's list is, from the link alone: a list id (`list=`,
+// which a Mix's `watch?v=…&list=RD…` link carries too), a channel's root,
+// one of its tabs or a search of its own (`/@handle`, `/channel/UC…`,
+// `/c/…`, `/user/…`), a search, or a YouTube Music browse or show page.  A
+// channel's `/live` is the video it streams, no list.  `root` is a
+// channel's link without its tab; `channel` its id, where the link gives
+// it; `under` the tab's own part of the link, its query included, which a
+// tab's link by the channel's id ends with.
+interface YoutubeList {
+  readonly kind: ListKind;
+  readonly tab?: Tab;
+  readonly root?: string;
+  readonly channel?: string;
+  readonly under?: string;
+}
+const youtubeListOf = (link: string): YoutubeList | undefined => {
+  let u: URL;
+  try {
+    u = new URL(link);
+  } catch {
+    return undefined;
+  }
+  if (!YOUTUBE_HOST.test(u.hostname)) return undefined;
+  const list = u.searchParams.get("list");
+  if (list !== null && list !== "") return { kind: youtubeListKind(list) };
+  const parts = u.pathname.split("/").filter((p) => p !== "");
+  const base =
+    parts[0]?.startsWith("@") === true
+      ? 1
+      : ["channel", "c", "user"].includes(parts[0] ?? "") && parts[1] !== undefined
+        ? 2
+        : 0;
+  if (base > 0) {
+    const root = `https://www.youtube.com/${parts.slice(0, base).join("/")}`;
+    const channel =
+      parts[0] === "channel" && parts[1]?.startsWith("UC") ? { channel: parts[1] } : {};
+    const segment = parts[base]?.toLowerCase();
+    if (segment === undefined) return { kind: "channel", root, ...channel };
+    if (segment === "live") return undefined;
+    if (segment === "search") {
+      const query = new URLSearchParams({ query: u.searchParams.get("query") ?? "" });
+      return { kind: "search", root, under: `search?${query.toString()}`, ...channel };
+    }
+    const tab = TABS[segment];
+    return { kind: "tab", root, under: segment, ...(tab === undefined ? {} : { tab }), ...channel };
+  }
+  if (parts[0] === "results" || parts[0] === "search") return { kind: "search" };
+  if (parts[0] === "show") return { kind: "show" };
+  if (parts[0] === "browse" && parts[1] !== undefined) {
+    const id = parts[1].replace(/^VL/, "");
+    const kind = youtubeListKind(id);
+    // YouTube Music's page of a channel: the channel's root, as its
+    // `/channel/` link is.
+    if (kind === "channel")
+      return { kind, root: `https://www.youtube.com/channel/${id}`, channel: id };
+    return { kind };
+  }
+  return undefined;
+};
+const newestFirstOf = (kind: ListKind) =>
+  kind === "tab" || kind === "uploads" || kind === "feed" || kind === "liked";
+
+// What a row of another site's list leads to, when yt-dlp hands it to a
+// list extractor of that site (`ie_key`), such as Bandcamp's albums.
+const LIST_EXTRACTOR = /(?:Tab|Playlist|Album|Channel|User|Show|Season|Series|Feed|Collection)$/;
+const kindOfExtractor = (ie: string): ListKind =>
+  ie.endsWith("Album")
+    ? "album"
+    : /(?:Channel|User|Tab)$/.test(ie)
+      ? "channel"
+      : /(?:Show|Season|Series)$/.test(ie)
+        ? "show"
+        : ie.endsWith("Feed")
+          ? "feed"
+          : "playlist";
+
+// The generic extractor lists a feed's items as results with no extractor
+// of their own, so a row with no `ie_key` whose list the generic extractor
+// made is a feed's.
+const feedRow = (row: Obj) =>
+  str(row, "ie_key") === undefined && str(row, "extractor_key") === "Generic";
+// The site's own id for an item whose link names it by a name the site
+// lets change (`Offer.siteId`), on the sites whose rules key it so (core's
+// sites.ts: SoundCloud's, Bandcamp's and the host-only rules), by the
+// extractor that reports it: its `id`, in the form its site gives every
+// item, so an id yt-dlp made up for a row that gave none, or another
+// site's id a page embeds, is none.  Nebula's arrives as
+// `video_episode:<uuid>` through a list and as the uuid alone directly.  A
+// flat row names its item's extractor in `ie_key` where its list's
+// extractor says it, and carries it as `extractor_key` too; one that names
+// none, as a Bandcamp artist's page's rows, carries its list's.
+const SITE_IDS: ReadonlyMap<string, RegExp> = new Map([
+  ["Soundcloud", /^\d+$/],
+  ["Bandcamp", /^\d+$/],
+  ["Niconico", /^[a-z]{2}\d+$/],
+  ["Nebula", /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/],
+  ["LBRY", /^[0-9a-f]{40}$/],
+]);
+// An Odysee livestream reports its channel's claim id (lbry.py), which is
+// no id of the stream's.
+const siteIdOf = (o: Obj): string | undefined => {
+  const form = SITE_IDS.get(str(o, "ie_key") ?? str(o, "extractor_key") ?? "");
+  const id = (str(o, "id") ?? int(o, "id")?.toString())?.replace(/^video_episode:/, "");
+  if (id !== undefined && id === str(o, "channel_id")) return undefined;
+  return form !== undefined && id !== undefined && form.test(id) ? id : undefined;
+};
+// The list's own id as the account Sites keys its list by
+// (`ListHeader.account`) where its link names it by a name its owner may
+// change (core's sites.ts, each site's `forAccount` lists): SoundCloud's
+// users and sets, Patreon's creators, VK's users and communities and
+// Odysee's channels, whose every row carries the list's id as
+// `playlist_id`.  By the list's own link, since a row's extractor may be
+// its item's.
+const ACCOUNT_SITES =
+  /^(?:[\w-]+\.)*(?:soundcloud\.com|patreon\.com|vk\.com|vk\.ru|vkvideo\.ru|odysee\.com|lbry\.tv)$/i;
+const accountOfList = (row: Obj, link: string): string | undefined => {
+  let host = "";
+  try {
+    host = new URL(link).hostname;
+  } catch {}
+  return ACCOUNT_SITES.test(host) ? str(row, "playlist_id") : undefined;
+};
+// What a flat row with no extractor of its own leads to, by its link, on
+// the sites whose listings name none for their lists' rows (bandcamp.py's
+// `BandcampUserIE`, soundcloud.py's user pages): a Bandcamp album, a
+// SoundCloud set.
+const listKindOfLink = (link: string, list: string | undefined): ListKind | undefined => {
+  if (list !== "BandcampUser" && list?.startsWith("Soundcloud") !== true) return undefined;
+  if (/^https?:\/\/[^/]+\.bandcamp\.com\/album\/[^/?#]+\/?(?:[?#]|$)/i.test(link)) return "album";
+  if (/^https?:\/\/(?:www\.|m\.)?soundcloud\.com\/[^/]+\/sets\/[^/?#]+/i.test(link))
+    return "playlist";
+  return undefined;
+};
+// The header from a row's list fields.
+const headerOf = (row: Obj, link: string): ListHeader => {
+  const own = str(row, "playlist_webpage_url") ?? link;
+  const yt = youtubeListOf(own) ?? youtubeListOf(link);
+  const kind = yt?.kind ?? (feedRow(row) ? "feed" : "playlist");
+  const title = str(row, "playlist_title");
+  const uploader = str(row, "playlist_uploader") ?? str(row, "playlist_channel");
+  const catalog = compact<Catalog>({ title, uploader });
+  return compact<ListHeader>({
+    link: own,
+    kind,
+    newestFirst: newestFirstOf(kind),
+    changes: kind === "mix" ? true : undefined,
+    total: int(row, "playlist_count"),
+    title,
+    catalog: Object.keys(catalog).length === 0 ? undefined : catalog,
+    tab: yt?.tab,
+    account: accountOfList(row, own),
+  });
+};
+// A YouTube channel's own link, by its id, where its fields give one.
+const channelLinkOf = (info: Obj): string | undefined => {
+  const id = channelIdOf(info);
+  return id === undefined ? undefined : `https://www.youtube.com/channel/${id}`;
+};
+// A channel's id from a row's or a dump's fields: the list's own channel
+// first, as a row's own `channel_id` is its video's uploader.
+const channelIdOf = (o: Obj): string | undefined => {
+  const uc = (id: string | undefined) => (id?.startsWith("UC") === true ? id : undefined);
+  return uc(str(o, "playlist_channel_id")) ?? uc(str(o, "channel_id"));
+};
+// A channel's tab or search as its header: what the link asked for, linked
+// by the channel's id where known, whatever list yt-dlp listed in its
+// place, so a handle's link and the id's name one list.
+const tabHeaderOf = (h: ListHeader, yt: YoutubeList, channel: string | undefined): ListHeader =>
+  compact<ListHeader>({
+    ...h,
+    link:
+      channel === undefined || yt.under === undefined
+        ? h.link
+        : `https://www.youtube.com/channel/${channel}/${yt.under}`,
+    kind: yt.kind,
+    newestFirst: newestFirstOf(yt.kind),
+    changes: undefined,
+    tab: yt.tab,
+  });
+// The header of a list probed with no walk, from its -J dump: a channel's
+// root is linked by its id, as a walk of it links it (see `listChannel`).
+const unlistedHeaderOf = (info: Obj, link: string): ListHeader => {
+  const header = closingHeaderOf(info, link);
+  const channel = header.kind === "channel" ? channelLinkOf(info) : undefined;
+  return channel === undefined ? header : { ...header, link: channel };
+};
+// The header from the list's own fields, printed at its end.
+const closingHeaderOf = (info: Obj, link: string): ListHeader =>
+  headerOf(
+    compact<Obj>({
+      playlist_webpage_url: str(info, "webpage_url"),
+      playlist_title: str(info, "title"),
+      playlist_uploader: str(info, "uploader") ?? str(info, "channel"),
+      playlist_count: int(info, "playlist_count"),
+      playlist_id: str(info, "id"),
+      extractor_key: str(info, "extractor_key"),
+    }),
+    link,
+  );
+
+const LIVE: { readonly [status: string]: Entry["live"] } = {
+  is_live: "live",
+  is_upcoming: "upcoming",
+  was_live: "was_live",
+  post_live: "was_live",
+};
+const SMUGGLED = /#__youtubedl_smuggle=.*$/;
+// The id yt-dlp smuggled in a row's link for the item's own extractor
+// (`force_videoid`), as the generic extractor does a feed item's GUID
+// (utils' `smuggle_url`: the JSON, form-encoded in the fragment).
+const smuggledId = (raw: string): string | undefined => {
+  const at = raw.indexOf("#");
+  if (at < 0) return undefined;
+  try {
+    const data = JSON.parse(
+      new URLSearchParams(raw.slice(at + 1)).get("__youtubedl_smuggle") ?? "",
+    );
+    return isObj(data) && typeof data["force_videoid"] === "string" && data["force_videoid"] !== ""
+      ? data["force_videoid"]
+      : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+// A row as an entry.  A row the extractor resolved whole (a `video`, with
+// its formats) carries its offer, so its entry probe needs no request.
+const entryOf = (row: Obj, position: number, version: string, route: Route): Entry | undefined => {
+  const type = str(row, "_type") ?? "video";
+  const flat = type === "url" || type === "url_transparent";
+  const raw = flat
+    ? (str(row, "url") ?? str(row, "webpage_url"))
+    : (str(row, "webpage_url") ?? str(row, "url"));
+  if (raw === undefined) return undefined;
+  const id = str(row, "id");
+  // A file of an archive.org item, whose row carries the item's link
+  // (archiveorg.py gives its files none of their own), by the file's own
+  // link, as a link to it names it.
+  const archived =
+    !flat && str(row, "extractor_key") === "ArchiveOrg" && id?.includes("/") === true
+      ? `https://archive.org/details/${id.split("/").map(encodeURIComponent).join("/")}`
+      : undefined;
+  const link = archived ?? raw.replace(SMUGGLED, "");
+  // The list's own id for the row: a feed's item's GUID, which no link of
+  // it carries, or the id of a row that carries its list's own link, as a
+  // post's attachments do, so each is an entry of its own.
+  const own = feedRow(row)
+    ? smuggledId(raw)
+    : !flat && archived === undefined && link === str(row, "playlist_webpage_url")
+      ? id
+      : undefined;
+  const yt = youtubeListOf(link);
+  const ie = str(row, "ie_key");
+  const listKind = !flat
+    ? undefined
+    : (yt?.kind ??
+      (ie !== undefined
+        ? LIST_EXTRACTOR.test(ie)
+          ? kindOfExtractor(ie)
+          : undefined
+        : listKindOfLink(link, str(row, "extractor_key"))));
+  const number = int(row, "episode_number") ?? int(row, "track_number");
+  const catalog = catalogOf(row);
+  const live = str(row, "live_status");
+  const probed =
+    !flat && objs(row, "formats").length > 0 && live !== "is_live" && live !== "is_upcoming"
+      ? compact<Probed>({
+          offer: offerOf(row, link, route),
+          data: keptData(row, version),
+          staleAt: staleAtOf(row, route),
+        })
+      : undefined;
+  const thumbnails = offeredThumbnails(row);
+  return compact<Entry>({
+    link,
+    id: own,
+    siteId: listKind === undefined ? siteIdOf(row) : undefined,
+    isList: listKind !== undefined,
+    position,
+    listKind,
+    tab: yt?.tab,
+    siteNumber: number === undefined ? undefined : String(number),
+    date: catalog.date,
+    title: str(row, "title"),
+    catalog: Object.keys(catalog).length === 0 ? undefined : catalog,
+    duration: ms(num(row, "duration")),
+    views: int(row, "view_count"),
+    live: live === undefined ? undefined : LIVE[live],
+    thumbnails: thumbnails.length === 0 ? undefined : thumbnails,
+    probed,
+  });
+};
+
+// Where a batch's last row is: its position and its id at the site (its
+// link where yt-dlp gives none, as for a feed's item).
+interface Cursor {
+  readonly position: number;
+  readonly id: string;
+}
+const cursorOf = (j: Json | undefined): Cursor | undefined =>
+  isObj(j) && typeof j["position"] === "number" && typeof j["id"] === "string"
+    ? { position: j["position"], id: j["id"] }
+    : undefined;
+
+// The position range the walk's filters keep, which `--playlist-items`
+// applies at the site, and the filters that made it.
+const positionRange = (walk: Walk) => {
+  let from = 1;
+  let to = Infinity;
+  const applied: Array<number> = [];
+  walk.filters.forEach((f, i) => {
+    if (f.field !== "position" || typeof f.value !== "number" || !Number.isSafeInteger(f.value))
+      return;
+    if (f.op === "at_least") from = Math.max(from, f.value);
+    else if (f.op === "at_most") to = Math.min(to, f.value);
+    else if (f.op === "is") {
+      from = Math.max(from, f.value);
+      to = Math.min(to, f.value);
+    } else return;
+    applied.push(i);
+  });
+  return { from, to, applied };
+};
+
+// The list's own fields, printed once at its end (also by test/capture.ts,
+// which records real output the listing tests replay).
+export const LIST_PRINT =
+  "playlist:ARXLIST %(.{_type,id,title,webpage_url,playlist_count,uploader,channel,channel_id,extractor_key,thumbnails})j";
+const MISSING_TAB = /This channel does not have an? .+ tab/i;
+
+// Why a run ended before yt-dlp did: the core answered `enough`, or the
+// cursor's row wasn't where the cursor said.
+interface Stop {
+  readonly _tag: "stop";
+  readonly reason: "enough" | "moved";
+}
+const stop = (reason: Stop["reason"]): Stop => ({ _tag: "stop", reason });
+
+interface Listing {
+  readonly spawner: Spawner["Service"];
+  readonly route: Route;
+  readonly run: Run;
+  readonly tools: Tools;
+  readonly link: string;
+  readonly walk: Walk;
+  readonly report: ProbeReport;
+  readonly requests: RequestCount;
+}
+
+// A list's offer.  `info`: the list's own fields, as the closing print or
+// a -J dump gives them, whose thumbnails (a playlist's or a channel's
+// pictures) its thumbnail fetch gets (`fetchThumbnail`).
+const listOffer = (header: ListHeader, applied: ReadonlyArray<number>, info?: Obj) => {
+  const thumbnails = info === undefined ? [] : offeredThumbnails(info);
+  return {
+    _tag: "probed" as const,
+    probed: {
+      offer: compact<Offer>({
+        link: header.link,
+        catalog: header.catalog ?? {},
+        parts: [],
+        formats: [],
+        outputs: [],
+        thumbnails: thumbnails.length === 0 ? undefined : thumbnails,
+        list: header,
+      }),
+      data: compact<Obj>({
+        _type: "playlist",
+        webpage_url: header.link,
+        id: info === undefined ? undefined : str(info, "id"),
+        title: info === undefined ? undefined : str(info, "title"),
+        thumbnails: thumbnails.length === 0 ? undefined : thumbnailsOf(info!),
+      }),
+    },
+    appliedAtSite: applied,
+  };
+};
+
+// A channel's own page, with no entry listed (`-J -I 0`): its name and id.
+const channelPage = (l: Listing, root: string) =>
+  Effect.gen(function* () {
+    const spacing = yield* l.run.spacing.get;
+    const args = [
+      ...baseArgs({ route: l.route, run: l.run, tools: l.tools, spacing, listing: true }),
+      ...PROBING,
+      "--flat-playlist",
+      "--playlist-items",
+      "0",
+      "-J",
+      "--",
+      root,
+    ];
+    let dump: Obj = {};
+    const ran = yield* runYtdlp(
+      l.spawner,
+      commandOf(l.tools, args, l.run.scratch),
+      (line) =>
+        Effect.sync(() => {
+          try {
+            const parsed = JSON.parse(line) as Json;
+            if (isObj(parsed)) dump = parsed;
+          } catch {}
+        }),
+      l.run,
+      l.requests,
+    );
+    if (ran.exit !== 0) return yield* Effect.fail(classify(ran.stderr));
+    return dump;
+  });
+
+// A channel's root, listed as its tabs.  Resuming goes on after the
+// cursor's tab.
+const listChannel = (l: Listing, root: string) =>
+  Effect.gen(function* () {
+    const info = yield* channelPage(l, l.link);
+    const link = channelLinkOf(info) ?? root;
+    const title = str(info, "channel") ?? str(info, "title");
+    const header = compact<ListHeader>({
+      link,
+      kind: "channel",
+      newestFirst: false,
+      title,
+      catalog: title === undefined ? undefined : { title, uploader: title },
+    });
+    yield* l.report.list(header);
+    const cursor = cursorOf(l.walk.cursor);
+    const after =
+      cursor !== undefined && ROOT_TABS[cursor.position - 1] === cursor.id ? cursor.position : 0;
+    const tabs = ROOT_TABS.map((tab, i) => ({ tab, position: i + 1 })).filter(
+      (t) => t.position > after,
+    );
+    const last = tabs.at(-1);
+    if (last !== undefined)
+      yield* l.report.entries(
+        tabs.map(({ tab, position }) => ({
+          link: `${link}/${tab}`,
+          isList: true,
+          position,
+          listKind: "tab" as const,
+          tab,
+        })),
+        { position: last.position, id: last.tab },
+      );
+    return listOffer(header, [], info);
+  });
+
+// A Bandcamp artist's page lists the tracks it holds outside any album as
+// bare links, with no id (bandcamp.py's `BandcampUserIE` builds its rows
+// with `playlist_from_matches`), and Sites keys a Bandcamp track only by
+// its id (`Entry.siteId`), so such a row would be dropped as unrecognized
+// and an artist's singles lost.  So the listing resolves those rows, and
+// only those, itself: one run of yt-dlp over their links within the same
+// attempt, spaced by yt-dlp's own request sleep as the listing is, each
+// row then carrying its track's whole offer, as its entry probe would.  A
+// row the run can't resolve stays as it was, which Sites counts among the
+// rows it couldn't recognize; a limit or a refusal the site set on any of
+// them (`holding`) fails the listing, which holds it.
+const holding = (c: DownloaderClass): boolean =>
+  c._tag === "backoff" ||
+  c._tag === "cooldown" ||
+  c._tag === "wall" ||
+  c._tag === "account_check" ||
+  (c._tag === "downloader" && (c.why === "refused" || c.why === "bot_check"));
+const BANDCAMP_TRACK = /^https?:\/\/[^/]+\.bandcamp\.com\/track\/[^/?#]+\/?(?:[?#]|$)/i;
+const bareTracksResolved = <R extends { readonly entry: Entry }>(
+  l: Listing,
+  spacing: number | undefined,
+  rows: ReadonlyArray<R>,
+) =>
+  Effect.gen(function* () {
+    const bare = rows.filter(
+      (r) => !r.entry.isList && r.entry.siteId === undefined && BANDCAMP_TRACK.test(r.entry.link),
+    );
+    if (bare.length === 0) return rows;
+    const infos = new Map<string, Obj>();
+    const args = [
+      ...baseArgs({ route: l.route, run: l.run, tools: l.tools, spacing }),
+      ...PROBING,
+      "--ignore-errors",
+      "--ignore-no-formats-error",
+      "-j",
+      "--",
+      ...bare.map((r) => r.entry.link),
+    ];
+    const ran = yield* Effect.scoped(
+      runYtdlp(
+        l.spawner,
+        commandOf(l.tools, args, l.run.scratch),
+        (line) =>
+          Effect.sync(() => {
+            try {
+              const info = JSON.parse(line) as Json;
+              const asked = isObj(info) ? str(info, "original_url") : undefined;
+              if (asked !== undefined) infos.set(asked, info as Obj);
+            } catch {}
+          }),
+        l.run,
+        l.requests,
+      ),
+    );
+    // A limit or a refusal the site set, on any single, holds the listing,
+    // as it would any of its requests, rather than leave the singles after
+    // it bare; a single that is gone, a pre-order with nothing to stream or
+    // any other error leaves its row unresolved, never the artist's
+    // whole page.
+    if (ran.exit !== 0) {
+      const e = classify(ran.stderr);
+      if (e._tag === "engine_error" && holding(e.class)) return yield* Effect.fail(e);
+    }
+    return rows.map((r) => {
+      const info = infos.get(r.entry.link);
+      const entry =
+        info === undefined
+          ? undefined
+          : entryOf(info, r.entry.position, l.tools.ytdlp.version, l.route);
+      return entry === undefined ? r : { ...r, entry };
+    });
+  });
+
+// Lists a link through the report, or probes the item it turns out to be.
+const listProbe = (l: Listing) =>
+  Effect.gen(function* () {
+    const yt = youtubeListOf(l.link);
+    if (yt?.kind === "channel" && yt.root !== undefined) return yield* listChannel(l, yt.root);
+    // A channel's tab or search, whose header is what the link asked for.
+    const tabbed = yt?.root !== undefined && yt.under !== undefined ? yt : undefined;
+    let channel = tabbed?.channel;
+    const range = positionRange(l.walk);
+    const cursor = cursorOf(l.walk.cursor);
+    const spacing = yield* l.run.spacing.get;
+    let header: ListHeader | undefined;
+    let item: Obj | undefined;
+    let closing: Obj | undefined;
+    let missingTab = false;
+
+    // One run of `target` from position `from`; `check`, the row that
+    // must come first, which yt-dlp prints first when it is still there.
+    const once = (target: string, from: number, check: Cursor | undefined) =>
+      Effect.gen(function* () {
+        const items =
+          from > 1 || range.to !== Infinity
+            ? ["--playlist-items", `${from}:${range.to === Infinity ? "" : range.to}`]
+            : [];
+        const args = [
+          ...baseArgs({ route: l.route, run: l.run, tools: l.tools, spacing, listing: true }),
+          ...PROBING,
+          "--flat-playlist",
+          "--lazy-playlist",
+          ...items,
+          "-j",
+          "-O",
+          LIST_PRINT,
+          "--",
+          target,
+        ];
+        const batch: Array<{ readonly entry: Entry; readonly id: string }> = [];
+        let checking = check;
+        // yt-dlp pages through the rows before `from` to reach it.
+        l.requests.reach(from - 1);
+        const flush = Effect.gen(function* () {
+          const rows = yield* bareTracksResolved(l, spacing, batch.splice(0));
+          const last = rows.at(-1);
+          if (last === undefined) return;
+          const answer = yield* l.report.entries(
+            rows.map((r) => r.entry),
+            { position: last.entry.position, id: last.id },
+          );
+          if (answer === "enough") return yield* Effect.fail(stop("enough"));
+        });
+        const onLine = (line: string) =>
+          Effect.gen(function* () {
+            let parsed: Json;
+            try {
+              parsed = JSON.parse(
+                line.startsWith("ARXLIST ") ? line.slice("ARXLIST ".length) : line,
+              ) as Json;
+            } catch {
+              return;
+            }
+            if (!isObj(parsed)) return;
+            if (line.startsWith("ARXLIST ")) {
+              closing = parsed;
+              return;
+            }
+            const position = int(parsed, "playlist_index");
+            if (position === undefined) {
+              item = parsed;
+              return;
+            }
+            l.requests.reach(position);
+            if (header === undefined) {
+              const own = headerOf(parsed, l.link);
+              channel ??= channelIdOf(parsed);
+              header = tabbed === undefined ? own : tabHeaderOf(own, tabbed, channel);
+              yield* l.report.list(header);
+            }
+            const entry = entryOf(parsed, position, l.tools.ytdlp.version, l.route);
+            if (entry === undefined) return;
+            const id = entry.id ?? str(parsed, "id") ?? entry.link;
+            if (checking !== undefined) {
+              const c = checking;
+              checking = undefined;
+              if (header.changes !== true && id === c.id) return;
+              return yield* Effect.fail(stop("moved"));
+            }
+            batch.push({ entry, id });
+            if (batch.length >= BATCH) yield* flush;
+          });
+        const ran = yield* Effect.scoped(
+          runYtdlp(l.spawner, commandOf(l.tools, args, l.run.scratch), onLine, l.run, l.requests),
+        ).pipe(
+          Effect.map((r) => ({ ...r, stopped: undefined })),
+          Effect.catchTag("stop", (s) => Effect.succeed({ stopped: s.reason })),
+        );
+        if (ran.stopped !== undefined) return ran.stopped;
+        if (ran.exit !== 0) {
+          if (!errorLines(ran.stderr).some((e) => MISSING_TAB.test(e)))
+            return yield* Effect.fail(classify(ran.stderr));
+          missingTab = true;
+        }
+        // A cursor whose row didn't come at all: the list ended before it.
+        if (checking !== undefined) return "moved" as const;
+        return yield* flush.pipe(
+          Effect.as("ended" as const),
+          Effect.catchTag("stop", () => Effect.succeed("enough" as const)),
+        );
+      });
+
+    const resumable = cursor !== undefined && yt?.kind !== "mix" && cursor.position >= range.from;
+    // Lists `target` on from the cursor, or from the top once its row moved.
+    const walkOf = (target: string) =>
+      Effect.gen(function* () {
+        const outcome = yield* once(
+          target,
+          resumable ? cursor.position : range.from,
+          resumable ? cursor : undefined,
+        );
+        if (outcome === "moved" && !missingTab) yield* once(target, range.from, undefined);
+      });
+    yield* walkOf(l.link);
+    // A tab the channel lacks: its channel's id from its own page, and for
+    // a Topic channel's Videos tab its uploads in its place, as yt-dlp
+    // itself lists them for a Topic channel's root (youtube/_tab.py's
+    // `_real_extract`).
+    if (header === undefined && item === undefined && missingTab && tabbed?.root !== undefined) {
+      channel ??= channelIdOf(yield* channelPage(l, tabbed.root));
+      if (channel !== undefined && tabbed.tab === "videos") {
+        missingTab = false;
+        yield* walkOf(`https://www.youtube.com/playlist?list=UU${channel.slice(2)}`);
+      }
+    }
+
+    if (header === undefined) {
+      if (item !== undefined) {
+        const probed = yield* probedOf(item, l.link, l.tools.ytdlp.version, l.route);
+        return { _tag: "probed" as const, probed, appliedAtSite: [] };
+      }
+      const empty: ListHeader | undefined =
+        closing !== undefined
+          ? closingHeaderOf(closing, l.link)
+          : missingTab
+            ? compact<ListHeader>({ link: l.link, kind: "tab", newestFirst: true, tab: yt?.tab })
+            : undefined;
+      if (empty === undefined)
+        return yield* Effect.fail(
+          engineError("bad_output", notReadable, { raw: "nothing listed" }),
+        );
+      header = tabbed === undefined ? empty : tabHeaderOf(empty, tabbed, channel);
+      yield* l.report.list(header);
+    }
+    return listOffer(header, range.applied, closing);
+  });
+
+// ---- The downloader.
+
+// The offer of an Instagram post's pictures, or none where it has none
+// (`stillsOf`): what a signed-out probe gives for a post of pictures.
+export const instagramPictures = (info: Obj, link: string): Offer | undefined => {
+  const stills = stillsOf(info);
+  return stills.length === 0 ? undefined : stillsOffer(info, link, stills);
+};
+
+// A signed-out Instagram post, read whole: the one item its pictures make, a
+// list of kind `post` where it holds videos as well, and what `probedOf`
+// makes of anything else, such as a reel.
+const instagramPost = (
+  info: Obj,
+  link: string,
+  version: string,
+  route: Route,
+  // Absent where the probe has no walk: a list's offer, nothing listed.
+  report: ProbeReport | undefined,
+) =>
+  Effect.gen(function* () {
+    const rows = str(info, "_type") === "playlist" ? objs(info, "entries") : [];
+    const stills = stillsOf(info);
+    const videos = rows.filter((r) => objs(r, "formats").length > 0);
+    const probed = (p: Probed) => ({ _tag: "probed" as const, probed: p, appliedAtSite: [] });
+    if (rows.length === 0 && stills.length === 0)
+      return probed(yield* probedOf(info, link, version, route));
+    // An entry that is neither a picture nor a video with a format, such as
+    // a video the extractor found no format for, would be left out of the
+    // post without a word, so the post is not read signed out.
+    if (rows.length > stills.length + videos.length)
+      return yield* Effect.fail(
+        engineError("post_unreadable", nothing, {
+          raw: `${rows.length - stills.length - videos.length} of ${rows.length} entries have no picture or format`,
+        }),
+      );
+    if (stills.length === 0 && videos.length === 1)
+      return probed(yield* probedOf(videos[0]!, link, version, route));
+    const staleAt = staleAtOfUrls(stills.map((s) => str(s.thumbnail, "url")));
+    const item = stills.length === 0 ? undefined : stillsOffer(info, link, stills);
+    const data = stillsData(info, stills, version);
+    if (videos.length === 0 && item !== undefined)
+      return probed(compact<Probed>({ offer: item, data, staleAt }));
+    const own = str(info, "webpage_url") ?? link;
+    const title = str(info, "title");
+    const header = compact<ListHeader>({ link: own, kind: "post", newestFirst: false, title });
+    const entries = videos.flatMap((row, i) => {
+      const entry = entryOf(row, i + 1, version, route);
+      const id = str(row, "id");
+      return entry === undefined || id === undefined ? [] : [{ ...entry, link: own, id }];
+    });
+    if (report !== undefined) {
+      yield* report.list(header);
+      if (entries.length > 0)
+        yield* report.entries(entries, {
+          position: entries.length,
+          id: entries.at(-1)?.id ?? own,
+        });
+    }
+    return item === undefined
+      ? listOffer(header, [], info)
+      : probed(compact<Probed>({ offer: { ...item, list: header }, data, staleAt }));
+  });
+
+const instance = (
+  spawner: Spawner["Service"],
+  fs: FileSystem.FileSystem,
+  route: Route,
+): Instance => ({
+  // The probe writes nothing; it runs in the call's scratch folder.  Given
+  // a walk, it lists the link (see Listing).
+  probe: ({ link, walk, own, run, report }) =>
+    Effect.gen(function* () {
+      const tools = yield* toolsOf(run, false);
+      if (walk !== undefined && !INSTAGRAM_POST.test(link))
+        return yield* listProbe({
+          spawner,
+          route,
+          run,
+          tools,
+          link,
+          walk,
+          report,
+          requests: requestCount(report),
+        });
+      const spacing = yield* run.spacing.get;
+      const requests = requestCount(report);
+      // One -J dump of the link with `more` arguments, and the run's stderr.
+      // What the run's stderr says a sign-in would give beyond the offer.
+      const told: Array<string> = [];
+      const withGives = (p: Probed, info: Obj): Probed => {
+        const gives = signedInGivesOf(told);
+        const lost = lostOf(told, info, route);
+        const streamedOnly = streamedOnlyOf(told, info);
+        return gives.length === 0 && lost.length === 0 && !streamedOnly
+          ? p
+          : {
+              ...p,
+              offer: {
+                ...p.offer,
+                ...(gives.length === 0 ? {} : { signedInGives: gives }),
+                ...(lost.length === 0 ? {} : { lost }),
+                ...(streamedOnly ? { streamedOnly: true as const } : {}),
+              },
+            };
+      };
+      const ranDump = (more: ReadonlyArray<string>) =>
+        Effect.gen(function* () {
+          // Verbose also so YouTube's format notes name the player client
+          // that served each format (`playerClientOf`).
+          const args = [
+            ...baseArgs({ route, run, tools, spacing }),
+            ...impersonationFor(link, run),
+            ...more,
+            ...PROBING,
+            "-J",
+            "--",
+            link,
+          ];
+          let dump: string | undefined;
+          const ran = yield* runYtdlp(
+            spawner,
+            commandOf(tools, args, run.scratch),
+            (l) =>
+              Effect.sync(() => {
+                if (l.startsWith("{")) dump = l;
+              }),
+            run,
+            requests,
+          );
+          if (ran.exit !== 0) return yield* Effect.fail(classify(ran.stderr));
+          told.push(...ran.stderr);
+          let info: Json | undefined;
+          try {
+            info = dump === undefined ? undefined : (JSON.parse(dump) as Json);
+          } catch {
+            info = undefined;
+          }
+          if (!isObj(info))
+            return yield* Effect.fail(
+              engineError("bad_output", notReadable, {
+                raw: (dump ?? ran.stderr.slice(-5).join("\n")).slice(0, 2000),
+              }),
+            );
+          return { info, stderr: ran.stderr };
+        });
+      const dumpOf = (more: ReadonlyArray<string>) => Effect.map(ranDump(more), (d) => d.info);
+      // An Instagram post is read whole: its pictures are entries with no
+      // format, which only `--ignore-no-formats-error` lets a run take.
+      if (own === undefined && INSTAGRAM_POST.test(link))
+        return yield* instagramPost(
+          yield* dumpOf(["--ignore-no-formats-error"]),
+          link,
+          tools.ytdlp.version,
+          route,
+          walk === undefined ? undefined : report,
+        );
+      // A list's link gives the list's own fields alone: flat, so no entry
+      // is probed, and with no entry requested, so none is listed.
+      if (own === undefined) {
+        const info = yield* dumpOf(["--flat-playlist", "--playlist-items", "0"]);
+        const probed = yield* probedOf(info, link, tools.ytdlp.version, route);
+        return { _tag: "probed" as const, probed, appliedAtSite: [] };
+      }
+      // Given `own`, a flat pass finds which entry it is, and only that
+      // entry is extracted whole, where the flat pass didn't give it whole
+      // already, as a post's videos come; a link that answers one item
+      // answers it in that pass.  An entry its place no longer holds, as in
+      // a feed that changed between the passes, is looked for in the whole
+      // list before it counts as gone.
+      //
+      // The flat pass takes `--ignore-no-formats-error`, since a post's
+      // images are entries of the list that holds its videos and would
+      // fail the pass (Instagram's carousels).  The flag also turns the
+      // reason a site gives for serving no media (a bot check, a members'
+      // video, a premiere) into the extractor's last warning, `[<extractor>]
+      // <id>: <reason>`, warned after every player client it tried, whose
+      // own failures it warns and works around first.  So an item left
+      // with no media (a storyboard is none, as yt-dlp's own "only images"
+      // test says) fails with that last warning where the error table knows
+      // it, and is otherwise extracted again without the flag: whole if the
+      // flag only spared it an error, else failing with yt-dlp's own.  An
+      // entry's reason is the last warning naming its id, so a sign-in or
+      // a country block, warned with no id, sends it to the second run.  A
+      // request's status that says only that it failed (`http_status`) is
+      // never the reason: an extractor warns one it can do without
+      // (Instagram's graphql call, `fatal=False`) and goes on.  A rate limit
+      // or a refused page still is.  A premiere goes to `probedOf`, which
+      // reads when it starts.
+      const whole = (e: Obj) =>
+        objs(e, "formats").some((f) => !(f["vcodec"] === "none" && f["acodec"] === "none"));
+      const reasonOf = (stderr: ReadonlyArray<string>, id?: string) => {
+        const error = stderr
+          .filter((l) => l.startsWith("WARNING: [") && (id === undefined || l.includes(` ${id}: `)))
+          .map((l) => classify([`ERROR:${l.slice(8)}`]))
+          .findLast((e) => !(e._tag === "engine_error" && e.code === "http_status"));
+        return error?._tag === "engine_error" && error.code === "yt_dlp_error" ? undefined : error;
+      };
+      const { info: flat, stderr } = yield* ranDump([
+        "--flat-playlist",
+        "--ignore-no-formats-error",
+      ]);
+      if (!Array.isArray(flat["entries"])) {
+        const ready = whole(flat) || str(flat, "live_status") === "is_upcoming";
+        const reason = ready ? undefined : reasonOf(stderr);
+        if (reason !== undefined) return yield* Effect.fail(reason);
+        const item = ready ? flat : yield* dumpOf([]);
+        const probed = withGives(yield* probedOf(item, link, tools.ytdlp.version, route), item);
+        return { _tag: "probed" as const, probed, appliedAtSite: [] };
+      }
+      const entries = flat["entries"].filter(isObj);
+      const at = entries.findIndex((e) => str(e, "id") === own);
+      const reason = at < 0 || whole(entries[at]!) ? undefined : reasonOf(stderr, own);
+      if (reason !== undefined) return yield* Effect.fail(reason);
+      const one =
+        at < 0 || whole(entries[at]!)
+          ? yield* askedItemOf(flat, own)
+          : yield* Effect.flatMap(
+              dumpOf(["--playlist-items", String(int(entries[at]!, "playlist_index") ?? at + 1)]),
+              (placed) => askedItemOf(placed, own),
+            ).pipe(
+              Effect.catchIf(
+                (e) => e._tag === "gone",
+                () => Effect.flatMap(dumpOf([]), (all) => askedItemOf(all, own)),
+              ),
+            );
+      const probed = withGives(yield* probedOf(one, link, tools.ytdlp.version, route), one);
+      return { _tag: "probed" as const, probed, appliedAtSite: [] };
+    }),
+
+  // The media formats, the subtitle tracks and the thumbnail each come in
+  // a run of their own, in that order.
+  fetch: ({ data, picks, folder, range, run, report }) =>
+    Effect.gen(function* () {
+      const tools = yield* toolsOf(run, true);
+      if (!isObj(data)) return yield* Effect.fail(engineError("bad_data", notReadable));
+      const media: Array<Pick> = [];
+      const subtitles: Array<Pick> = [];
+      const thumbnails = new Set<string>();
+      for (const p of picks)
+        if ("thumbnail" in p) thumbnails.add(p.thumbnail);
+        else (SUBTITLE_FORMAT.test(p.format) ? subtitles : media).push(p);
+      if (thumbnails.size > 1)
+        return yield* Effect.fail(
+          engineError("bad_pick", notReadable, { params: { thumbnails: [...thumbnails] } }),
+        );
+      const c: Call = { spawner, fs, route, tools, data, folder, run, report };
+      // Which player clients served the formats to fetch.
+      const clients = [...new Set(media.flatMap((p) => playerClientOf(data, p.format) ?? []))];
+      if (clients.length > 0) yield* report.strategy(clients.join(", "));
+      const fetched: Array<Fetched> = [];
+      if (media.length > 0 && stillsOf(data).length > 0)
+        for (const p of media) fetched.push(yield* fetchStill(c, p));
+      else if (media.length > 0)
+        fetched.push(
+          ...(yield* range === undefined ? fetchFormats(c, media) : fetchPart(c, media, range)),
+        );
+      if (subtitles.length > 0) fetched.push(...(yield* fetchSubtitles(c, subtitles)));
+      for (const id of thumbnails) fetched.push(yield* fetchThumbnail(c, id));
+      return fetched;
+    }),
+});
+
+export const ytdlp: Downloader = {
+  id: "yt-dlp",
+  claims: (link) => (/^https?:\/\//i.test(link) && URL.canParse(link) ? "catch_all" : "no"),
+  routes: ["direct", "http_proxy", "socks_proxy"],
+  tools: { probe: ["yt-dlp", "js-runtime"], fetch: ["yt-dlp", "js-runtime", "ffmpeg"] },
+  siteProofs: true,
+  live: { rate: false, spacing: false },
+  seeds: false,
+  filtersAtSite: ["position"],
+  open: ({ route }) =>
+    Effect.gen(function* () {
+      return instance(yield* Spawner, yield* FileSystem.FileSystem, route);
+    }),
+};
+
+// A read of the local browser's whole cookie store, as the cookies.txt
+// text it was exported to, with `undecrypted` saying why cookies it holds
+// were left out, or why it couldn't be read.  `unreadable` carries
+// yt-dlp's own words; `locked`, that it is a Chrome-family browser on
+// Windows that yt-dlp can't read at all, its cookies under app-bound
+// encryption (Chrome 127 and later) or its store held open while it runs,
+// and `firefox`, the Firefox profiles yt-dlp would find on this
+// computer (`browserProfiles`), which could be read in its place;
+// `notFound`, that yt-dlp found no cookies database where it looked
+// (cookies.py: "could not find <browser> cookies database"), as where the
+// Flatpak's sandbox hides the folder that holds it.
+export type BrowserRead =
+  | { readonly _tag: "read"; readonly text: string; readonly undecrypted?: string }
+  | {
+      readonly _tag: "unreadable";
+      readonly reason: string;
+      readonly locked?: { readonly firefox: ReadonlyArray<BrowserProfile> };
+      readonly notFound?: true;
+    };
+
+// The local browser's whole cookie store, read through yt-dlp
+// (`--cookies-from-browser`), which writes it to a cookies.txt file in
+// `scratch` as it exits.  The call names no link, so it makes no
+// request: yt-dlp refuses the missing link and exports the store as it
+// closes, which a file left behind tells.  `configHome`: the folder yt-dlp
+// takes as XDG_CONFIG_HOME, under which it looks for a Chrome-family
+// browser and a newer Firefox on Linux, where it isn't the daemon's own,
+// as inside the Flatpak.
+export const readBrowserCookies = (
+  spawner: Spawner["Service"],
+  tool: ToolRef,
+  browser: { readonly name: string; readonly profile?: string },
+  scratch: string,
+  configHome?: string,
+): Effect.Effect<BrowserRead, never, Scope.Scope | FileSystem.FileSystem> =>
+  Effect.gen(function* () {
+    const out = path.join(scratch, "browser-cookies.txt");
+    const spec =
+      browser.profile === undefined ? browser.name : `${browser.name}:${browser.profile}`;
+    const printed: Array<string> = [];
+    const ran = yield* Effect.exit(
+      runYtdlp(
+        spawner,
+        {
+          tool,
+          file: "yt-dlp",
+          args: [
+            "--ignore-config",
+            "--no-plugin-dirs",
+            ...UTF8_OUTPUT,
+            "--cookies-from-browser",
+            spec,
+            "--cookies",
+            out,
+          ],
+          cwd: scratch,
+          env: {
+            ...tool.env,
+            ...(configHome === undefined ? {} : { XDG_CONFIG_HOME: configHome }),
+          },
+        },
+        (l) => Effect.sync(() => void printed.push(l)),
+      ),
+    );
+    const text = (() => {
+      try {
+        return fs.readFileSync(out, "utf8");
+      } catch {
+        return undefined;
+      }
+    })();
+    const said = ran._tag === "Success" ? ran.value.stderr : [];
+    if (text !== undefined) {
+      const why = undecrypted(printed, said);
+      return { _tag: "read", text, ...(why === undefined ? {} : { undecrypted: why }) } as const;
+    }
+    const reason =
+      said
+        .findLast((l) => l.startsWith("ERROR:"))
+        ?.slice("ERROR:".length)
+        .trim() ??
+      (ran._tag === "Success" ? `yt-dlp exited ${String(ran.value.exit)}` : "yt-dlp didn't start");
+    if (NOT_FOUND.test(reason)) return { _tag: "unreadable", reason, notFound: true } as const;
+    if (!LOCKED.test(reason)) return { _tag: "unreadable", reason } as const;
+    const firefox = yield* profilesIn({
+      firefox: firefoxRoots(process.platform, process.env, os.homedir()),
+    });
+    return { _tag: "unreadable", reason, locked: { firefox } } as const;
+  });
+// Why an export left out cookies yt-dlp couldn't decrypt (cookies.py:
+// "Extracted N cookies from chrome (M could not be decrypted)"): the
+// system keyring gave no key, which yt-dlp's "no key found" tells (on
+// Linux, a core outside the desktop session; on macOS, a Keychain that
+// refused), or none could be decrypted.  Undefined when it left out none,
+// or a few stray ones beside a key that works.  A keyring that fails
+// outright stops yt-dlp before it writes the file.  Sign-ins names the
+// notice it raises by these words, so they hold no count, which changes
+// from read to read while the cause stays.
+const undecrypted = (stdout: ReadonlyArray<string>, stderr: ReadonlyArray<string>) => {
+  const counts = stdout
+    .map((l) => EXTRACTED.exec(l))
+    .findLast((m): m is RegExpExecArray => m !== null);
+  if (counts === undefined) return undefined;
+  const warnings = stderr
+    .filter((l) => l.startsWith("WARNING:"))
+    .map((l) => l.slice("WARNING:".length).trim());
+  const noKey = warnings.find((w) => w.endsWith(": no key found"));
+  if (noKey !== undefined)
+    return `some of its cookies could not be decrypted: the system's keyring gave no key for them (${noKey})`;
+  if (counts[1] !== "0") return undefined;
+  const why = warnings.find((w) => w.startsWith("failed to decrypt cookie"));
+  return `none of its cookies could be decrypted${why === undefined ? "" : ` (${why})`}`;
+};
+const EXTRACTED = /^Extracted (\d+) cookies from \S+ \(\d+ could not be decrypted\)$/;
+// yt-dlp's two errors for a Chrome-family browser it can't read on Windows
+// (cookies.py): app-bound encryption, and the store held open.
+const LOCKED = /^(Failed to decrypt with DPAPI|Could not copy Chrome cookie database)\b/;
+const NOT_FOUND = /^could not find \S+ cookies database\b/;
+
+/**
+ * The folders yt-dlp looks for Firefox's profiles in on `platform`
+ * (cookies.py, `_firefox_browser_dirs`), as a tool of this daemon would
+ * see them: by the user folders the spawner passes it, APPDATA and
+ * LOCALAPPDATA on Windows, and `home` and XDG_CONFIG_HOME elsewhere.  A
+ * Windows variable that isn't set names no folder, as yt-dlp's
+ * `%APPDATA%` then finds none; an unset XDG_CONFIG_HOME is `~/.config`.
+ * These must match the variables the core's spawner passes a tool
+ * (`fixedEnv`).
+ */
+export const firefoxRoots = (
+  platform: NodeJS.Platform,
+  env: {
+    readonly APPDATA?: string | undefined;
+    readonly LOCALAPPDATA?: string | undefined;
+    readonly XDG_CONFIG_HOME?: string | undefined;
+  },
+  home: string,
+): ReadonlyArray<string> => {
+  if (platform === "win32") {
+    const p = path.win32;
+    return [
+      ...(env.APPDATA === undefined ? [] : [p.join(env.APPDATA, "Mozilla", "Firefox", "Profiles")]),
+      ...(env.LOCALAPPDATA === undefined
+        ? []
+        : [
+            p.join(
+              env.LOCALAPPDATA,
+              "Packages",
+              "Mozilla.Firefox_n80bbvh6b1yt2",
+              "LocalCache",
+              "Roaming",
+              "Mozilla",
+              "Firefox",
+              "Profiles",
+            ),
+          ]),
+    ];
+  }
+  const p = path.posix;
+  if (platform === "darwin")
+    return [p.join(home, "Library", "Application Support", "Firefox", "Profiles")];
+  const config = env.XDG_CONFIG_HOME ?? p.join(home, ".config");
+  return FIREFOX_LINUX.map((f) => p.join(f.under === "home" ? home : config, f.path));
+};
+
+/**
+ * A folder as yt-dlp finds it on Linux: `path` under the home, under the
+ * config folder (XDG_CONFIG_HOME, else `~/.config`), or, under `root`, an
+ * absolute path.
+ */
+export interface LinuxFolder {
+  readonly under: "home" | "config" | "root";
+  readonly path: string;
+}
+
+// Where yt-dlp looks for Firefox's profiles on Linux (cookies.py,
+// `_firefox_browser_dirs`), in its order: Firefox 147 and later's, the
+// older one, the Flatpak Firefox's two and the snap's.
+const FIREFOX_LINUX: ReadonlyArray<LinuxFolder> = [
+  { under: "config", path: "mozilla/firefox" },
+  { under: "home", path: ".mozilla/firefox" },
+  { under: "home", path: ".var/app/org.mozilla.firefox/config/mozilla/firefox" },
+  { under: "home", path: ".var/app/org.mozilla.firefox/.mozilla/firefox" },
+  { under: "home", path: "snap/firefox/common/.mozilla/firefox" },
+];
+// Each Chrome-family browser's folder under the config folder on Linux
+// (cookies.py, `_get_chromium_based_browser_settings`).
+const CHROME_FAMILY_LINUX: { readonly [browser: string]: string } = {
+  brave: "BraveSoftware/Brave-Browser",
+  chrome: "google-chrome",
+  chromium: "chromium",
+  edge: "microsoft-edge",
+  opera: "opera",
+  vivaldi: "vivaldi",
+  whale: "naver-whale",
+};
+
+/**
+ * What yt-dlp reads a browser's sign-ins through on Linux, for the
+ * `browser` setting's name (yt-dlp's `BROWSER[+KEYRING]`) and profile: the
+ * folders it looks in, any one of which serves (a profile given as a path
+ * is the one folder), and whether it takes a Chrome-family browser's key
+ * from the Secret Service keyring over D-Bus.  `desktop` is the
+ * environment a tool of this daemon gets, whose desktop session yt-dlp
+ * picks the keyring by (cookies.py, `_choose_linux_keyring`): KWallet on
+ * KDE 4 to 6, none (its built-in key) on KDE 3, LXQt or an unknown
+ * desktop, the Secret Service elsewhere.  Undefined for a browser yt-dlp
+ * doesn't read on Linux, or one whose key it takes from KWallet, which it
+ * reads by running `kwallet-query`, not through a folder or a bus name.
+ */
+export const linuxBrowserNeeds = (
+  browser: { readonly name: string; readonly profile?: string },
+  desktop: { readonly [k: string]: string | undefined },
+): { readonly folders: ReadonlyArray<LinuxFolder>; readonly keyring: boolean } | undefined => {
+  const [name = "", given] = browser.name.split("+");
+  const chrome = CHROME_FAMILY_LINUX[name];
+  if (name !== "firefox" && chrome === undefined) return undefined;
+  const keyring = chrome === undefined ? "none" : (given?.toLowerCase() ?? linuxKeyring(desktop));
+  if (keyring.startsWith("kwallet")) return undefined;
+  const own = browser.profile === undefined ? undefined : profileFolder(browser.profile);
+  if (own === null) return undefined;
+  return {
+    folders:
+      own !== undefined
+        ? [own]
+        : chrome === undefined
+          ? FIREFOX_LINUX
+          : [{ under: "config", path: chrome }],
+    keyring: keyring === "gnomekeyring",
+  };
+};
+// A profile given as a folder, as yt-dlp expands it (`expand_path`: `~`,
+// then variables) and takes it for a path once it holds a `/`; undefined
+// for a profile named, which yt-dlp looks for in the browser's own folders;
+// null for one no folder can be named for: a relative path, which yt-dlp
+// reads against its working folder, the read's empty scratch folder, where
+// no share lets it find a profile; or a variable other than the home and
+// the config folder, the only ones a tool of this daemon is given that name
+// a user's folder.
+const profileFolder = (profile: string): LinuxFolder | undefined | null => {
+  const m = /^(?:~|\$HOME|\$\{HOME\}|(\$XDG_CONFIG_HOME|\$\{XDG_CONFIG_HOME\}))(?:\/(.*))?$/.exec(
+    profile,
+  );
+  if (m !== null)
+    return m[2]?.includes("$") === true
+      ? null
+      : { under: m[1] === undefined ? "home" : "config", path: m[2] ?? "" };
+  if (!profile.includes("/")) return profile.includes("$") ? null : undefined;
+  return profile.startsWith("/") && !profile.includes("$")
+    ? { under: "root", path: profile }
+    : null;
+};
+// The keyring yt-dlp picks by the desktop session (cookies.py,
+// `_get_linux_desktop_environment`), in its names.
+const linuxKeyring = (env: { readonly [k: string]: string | undefined }) => {
+  const session = env["DESKTOP_SESSION"] ?? "";
+  const current = env["XDG_CURRENT_DESKTOP"];
+  if (current !== undefined)
+    for (const part of current.split(":").map((s) => s.trim())) {
+      if (["Unity", "Deepin", "GNOME", "X-Cinnamon", "Pantheon", "XFCE", "UKUI"].includes(part))
+        return "gnomekeyring";
+      if (part === "KDE") return "kwallet";
+      if (part === "LXQt") return "basictext";
+    }
+  if (["deepin", "mate", "gnome", "ukui", "xubuntu"].includes(session) || session.includes("xfce"))
+    return "gnomekeyring";
+  if (session === "kde4" || session === "kde-plasma") return "kwallet";
+  if (session === "kde") return env["KDE_SESSION_VERSION"] === undefined ? "basictext" : "kwallet";
+  if (env["GNOME_DESKTOP_SESSION_ID"] !== undefined) return "gnomekeyring";
+  if (env["KDE_FULL_SESSION"] !== undefined)
+    return env["KDE_SESSION_VERSION"] === undefined ? "basictext" : "kwallet";
+  return "basictext";
+};
+
+/**
+ * One browser profile yt-dlp could read on this computer, as the `browser`
+ * setting names it: `browser`, yt-dlp's id for it; `profile`, what
+ * `--cookies-from-browser <browser>:<profile>` takes, a folder name yt-dlp
+ * joins to the folders it looks in, or a folder; `label`, the browser's own
+ * name for the profile, else its folder's name.  A browser without profiles
+ * (Opera, Safari) has neither.
+ */
+export interface BrowserProfile {
+  readonly browser: string;
+  readonly profile?: string;
+  readonly label?: string;
+}
+
+/**
+ * Where yt-dlp looks for each browser's cookies (cookies.py): Firefox's
+ * profiles under each of `firefox` (`firefoxRoots`), each Chrome-family
+ * browser's under its user data folder (`_get_chromium_based_browser_settings`),
+ * and Safari's in one of its two files, on macOS alone.
+ */
+export interface BrowserFolders {
+  readonly firefox: ReadonlyArray<string>;
+  readonly chromium: ReadonlyArray<{ readonly browser: string; readonly folder: string }>;
+  readonly safari: ReadonlyArray<string>;
+}
+
+/**
+ * The folders yt-dlp looks in on `platform` for every browser it reads
+ * (`BrowserFolders`), under the same user folders as `firefoxRoots`:
+ * LOCALAPPDATA, and Opera's APPDATA, on Windows, where a variable that
+ * isn't set names no folder; Application Support on macOS; XDG_CONFIG_HOME,
+ * else `~/.config`, elsewhere.
+ */
+export const browserFolders = (
+  platform: NodeJS.Platform,
+  env: {
+    readonly APPDATA?: string | undefined;
+    readonly LOCALAPPDATA?: string | undefined;
+    readonly XDG_CONFIG_HOME?: string | undefined;
+  },
+  home: string,
+): BrowserFolders => {
+  const p = platform === "win32" ? path.win32 : path.posix;
+  const under = (root: string | undefined, folders: { readonly [browser: string]: string }) =>
+    root === undefined
+      ? []
+      : Object.entries(folders).map(([browser, f]) => ({ browser, folder: p.join(root, f) }));
+  const chromium =
+    platform === "win32"
+      ? [
+          ...under(env.LOCALAPPDATA, {
+            brave: "BraveSoftware\\Brave-Browser\\User Data",
+            chrome: "Google\\Chrome\\User Data",
+            chromium: "Chromium\\User Data",
+            edge: "Microsoft\\Edge\\User Data",
+            vivaldi: "Vivaldi\\User Data",
+            whale: "Naver\\Naver Whale\\User Data",
+          }),
+          ...under(env.APPDATA, { opera: "Opera Software\\Opera Stable" }),
+        ]
+      : platform === "darwin"
+        ? under(p.join(home, "Library", "Application Support"), {
+            brave: "BraveSoftware/Brave-Browser",
+            chrome: "Google/Chrome",
+            chromium: "Chromium",
+            edge: "Microsoft Edge",
+            opera: "com.operasoftware.Opera",
+            vivaldi: "Vivaldi",
+            whale: "Naver/Whale",
+          })
+        : under(env.XDG_CONFIG_HOME ?? p.join(home, ".config"), {
+            brave: "BraveSoftware/Brave-Browser",
+            chrome: "google-chrome",
+            chromium: "chromium",
+            edge: "microsoft-edge",
+            opera: "opera",
+            vivaldi: "vivaldi",
+            whale: "naver-whale",
+          });
+  return {
+    firefox: firefoxRoots(platform, env, home),
+    chromium,
+    safari:
+      platform === "darwin"
+        ? [
+            p.join(home, "Library", "Cookies", "Cookies.binarycookies"),
+            p.join(
+              home,
+              "Library",
+              "Containers",
+              "com.apple.Safari",
+              "Data",
+              "Library",
+              "Cookies",
+              "Cookies.binarycookies",
+            ),
+          ]
+        : [],
+  };
+};
+
+/**
+ * Every browser profile on this computer yt-dlp would find a cookies
+ * database for (`BrowserProfile`), by browser, as the daemon's own
+ * environment places them (`browserFolders`).  It reads folders and two
+ * files alone, never a cookie, and runs no tool.
+ */
+export const browserProfiles = (
+  platform: NodeJS.Platform,
+  env: {
+    readonly APPDATA?: string | undefined;
+    readonly LOCALAPPDATA?: string | undefined;
+    readonly XDG_CONFIG_HOME?: string | undefined;
+  },
+  home: string,
+): Effect.Effect<ReadonlyArray<BrowserProfile>, never, FileSystem.FileSystem> =>
+  profilesIn(browserFolders(platform, env, home));
+
+/**
+ * The profiles in `folders` yt-dlp would find a cookies database for, by
+ * browser id, each browser's in its folders' order:
+ * - Firefox's: a `cookies.sqlite` in a root, a folder of it or a folder of
+ *   its `Profiles` (`_firefox_cookie_dbs`, whose glob skips names starting
+ *   with a dot); the profile is the folder's name when it is a root's own
+ *   folder, the first root's where two roots hold one of that name, as
+ *   yt-dlp joins a name to each root, else the folder itself.  Its label is
+ *   the `Name=` that a `profiles.ini`, in a root or the folder above one,
+ *   gives the profile's `Path=`.
+ * - A Chrome-family browser's: a folder of its user data folder holding
+ *   `Cookies` or `Network/Cookies`, where Chromium keeps it, among those
+ *   its `Local State` lists (`profile.info_cache`), every one where it
+ *   lists none, labelled by that list's `name` alone, which the browser
+ *   shows as the profile's name; its other fields name the account.
+ *   Opera, which has no profiles, is listed once where its folder or a
+ *   folder of it holds one.
+ * - Safari's, once, where one of its files is.
+ * Two of a browser's profiles that would share a label each add their
+ * profile to it, such as "Person 1 (Profile 2)", so a pick tells them apart.
+ * A folder or file that can't be read holds none, and a root that doesn't
+ * answer within `ROOT_WAIT`, such as a redirected folder on a share that is
+ * offline, is passed over: the search goes on past either.  A root whose
+ * search is still in flight, even one an earlier search passed over, is not
+ * searched again: a search of it waits on that one's answer, from the file
+ * system of the search that began it.
+ */
+export const profilesIn = (
+  folders: Partial<BrowserFolders>,
+): Effect.Effect<ReadonlyArray<BrowserProfile>, never, FileSystem.FileSystem> =>
+  Effect.gen(function* () {
+    const files = yield* FileSystem.FileSystem;
+    const exists = (p: string) => Effect.orElseSucceed(files.exists(p), () => false);
+    const text = (p: string) =>
+      Effect.orElseSucceed(files.readFileString(p), (): string | undefined => undefined);
+    const byName = (a: string, b: string) => a.localeCompare(b, "en", { numeric: true });
+    const folderNames = (dir: string) =>
+      files.readDirectory(dir).pipe(
+        Effect.map((names) => names.filter((n) => !n.startsWith(".")).toSorted(byName)),
+        Effect.orElseSucceed((): ReadonlyArray<string> => []),
+      );
+
+    // A Firefox root's profiles, each with its folder, labelled once every
+    // root's `profiles.ini` is read (`firefoxNames`).
+    const firefoxIn = (root: string) =>
+      Effect.gen(function* () {
+        const found: Array<{ readonly profile: string; readonly folder: string }> = [];
+        if (yield* exists(path.join(root, "cookies.sqlite")))
+          found.push({ profile: root, folder: root });
+        for (const n of yield* folderNames(root))
+          if (yield* exists(path.join(root, n, "cookies.sqlite")))
+            found.push({ profile: n, folder: path.join(root, n) });
+        const profiles = path.join(root, "Profiles");
+        for (const n of yield* folderNames(profiles)) {
+          const dir = path.join(profiles, n);
+          if (yield* exists(path.join(dir, "cookies.sqlite")))
+            found.push({ profile: dir, folder: dir });
+        }
+        return { found, named: yield* firefoxNames(root) };
+      });
+    // Each profile's name in a `profiles.ini` in `root` or above it, by its
+    // folder, compared whatever the case.
+    const firefoxNames = (root: string) =>
+      Effect.gen(function* () {
+        const named = new Map<string, string>();
+        for (const dir of [root, path.dirname(root)]) {
+          const ini = yield* text(path.join(dir, "profiles.ini"));
+          if (ini === undefined) continue;
+          for (const section of ini.split(/^\s*\[/m)) {
+            const field = (k: string) =>
+              new RegExp(`^\\s*${k}\\s*=(.*)$`, "m").exec(section)?.[1]?.trim();
+            const name = field("Name");
+            const at = field("Path");
+            if (name === undefined || name === "" || at === undefined || at === "") continue;
+            const folder = field("IsRelative") === "0" ? at : path.join(dir, at);
+            named.set(path.resolve(folder).toLowerCase(), name);
+          }
+        }
+        return named;
+      });
+    const holdsChromium = (dir: string) =>
+      Effect.gen(function* () {
+        return (
+          (yield* exists(path.join(dir, "Cookies"))) ||
+          (yield* exists(path.join(dir, "Network", "Cookies")))
+        );
+      });
+    // A Chrome-family browser's profiles in its user data folder.
+    const chromiumIn = (browser: string, folder: string) =>
+      Effect.gen(function* () {
+        const names = yield* folderNames(folder);
+        if (browser === "opera") {
+          let holds = yield* holdsChromium(folder);
+          for (const n of names) if (!holds) holds = yield* holdsChromium(path.join(folder, n));
+          return holds ? [{ browser }] : [];
+        }
+        const listed = profileNames(yield* text(path.join(folder, "Local State")));
+        const found: Array<BrowserProfile> = [];
+        for (const n of names)
+          if (
+            (listed === undefined || listed.has(n)) &&
+            (yield* holdsChromium(path.join(folder, n)))
+          )
+            found.push({ browser, profile: n, label: listed?.get(n) || n });
+        return found;
+      });
+    const safariIn = (file: string) =>
+      Effect.map(exists(file), (has): ReadonlyArray<BrowserProfile> =>
+        has ? [{ browser: "safari" }] : [],
+      );
+
+    const all: Array<BrowserProfile> = [];
+    const named = new Map<string, string>();
+    const firefox: Array<{ readonly profile: string; readonly folder: string }> = [];
+    for (const root of folders.firefox ?? []) {
+      const r = yield* answered(`firefox\0${root}`, firefoxIn(root), {
+        found: [],
+        named: new Map<string, string>(),
+      });
+      firefox.push(...r.found);
+      for (const [k, v] of r.named) if (!named.has(k)) named.set(k, v);
+    }
+    for (const { profile, folder } of firefox)
+      all.push({
+        browser: "firefox",
+        profile,
+        label: named.get(path.resolve(folder).toLowerCase()) ?? path.basename(folder),
+      });
+    for (const { browser, folder } of folders.chromium ?? [])
+      all.push(...(yield* answered(`${browser}\0${folder}`, chromiumIn(browser, folder), [])));
+    for (const file of folders.safari ?? [])
+      all.push(...(yield* answered(`safari\0${file}`, safariIn(file), [])));
+    // One of each: a Firefox folder name two roots hold, or Safari's two files.
+    const seen = new Set<string>();
+    const each = all.filter((p) => {
+      const key = `${p.browser}\0${p.profile ?? ""}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    // A label two of a browser's profiles share names its folder too.
+    const labels = new Map<string, number>();
+    for (const p of each) {
+      const key = `${p.browser}\0${p.label ?? ""}`;
+      labels.set(key, (labels.get(key) ?? 0) + 1);
+    }
+    return each
+      .map((p) =>
+        p.label !== undefined && labels.get(`${p.browser}\0${p.label}`)! > 1
+          ? { ...p, label: `${p.label} (${p.profile ?? ""})` }
+          : p,
+      )
+      .toSorted((a, b) => (a.browser < b.browser ? -1 : a.browser > b.browser ? 1 : 0));
+  });
+
+// A Chrome-family browser's profiles by folder, with the name it shows for
+// each, from its `Local State` (`profile.info_cache`); undefined where it
+// lists none.  Only `name` is read: `user_name` and `gaia_name` are the
+// signed-in account's.
+const profileNames = (localState: string | undefined) => {
+  if (localState === undefined) return undefined;
+  try {
+    const cache = (JSON.parse(localState) as { profile?: { info_cache?: unknown } }).profile
+      ?.info_cache;
+    if (typeof cache !== "object" || cache === null) return undefined;
+    const names = new Map<string, string>();
+    for (const [folder, info] of Object.entries(cache)) {
+      const name = (info as { name?: unknown } | null)?.name;
+      names.set(folder, typeof name === "string" ? name : "");
+    }
+    return names.size === 0 ? undefined : names;
+  } catch {
+    return undefined;
+  }
+};
+
+// One root's search, by `key`: run once at a time, and passed over, as
+// finding `none`, once it takes longer than `ROOT_WAIT` or dies.
+const answered = <A>(
+  key: string,
+  search: Effect.Effect<A, never, FileSystem.FileSystem>,
+  none: A,
+): Effect.Effect<A, never, FileSystem.FileSystem> =>
+  Effect.gen(function* () {
+    let answer = searching.get(key) as Deferred.Deferred<A> | undefined;
+    if (answer === undefined) {
+      const own = Deferred.makeUnsafe<A>();
+      searching.set(key, own as Deferred.Deferred<unknown>);
+      answer = own;
+      yield* search.pipe(
+        Effect.exit,
+        // Forgotten before it answers, so a search its answer wakes searches
+        // afresh.
+        Effect.ensuring(
+          Effect.sync(() => {
+            if (searching.get(key) === own) searching.delete(key);
+          }),
+        ),
+        // A search that dies holds none, as a folder that can't be read.
+        Effect.flatMap((e) => Deferred.succeed(own, Exit.isSuccess(e) ? e.value : none)),
+        Effect.forkDetach,
+      );
+    }
+    const found = yield* Effect.timeoutOption(Deferred.await(answer), ROOT_WAIT);
+    return found._tag === "Some" ? found.value : none;
+  });
+// How long one root may take to answer.
+const ROOT_WAIT = Duration.seconds(5);
+// Each root's search still in flight, which a search of it started meanwhile
+// waits on rather than search it again: a file call under a root that doesn't
+// answer goes on after the search passes it over, holding one of libuv's few
+// threads (4 by default, shared with `dns.lookup` and the other file calls)
+// until the root answers, so a second search would hold another.
+const searching = new Map<string, Deferred.Deferred<unknown>>();

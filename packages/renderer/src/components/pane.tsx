@@ -1,0 +1,337 @@
+// One look or decision in the side pane (DESIGN.md "A look or a
+// decision opens in the side pane"): a header naming what it is about, one
+// body that scrolls, and a footer pinned to the bottom with the main action
+// at its end and the rest on that button's arrow. `Split` says whether the
+// pane is beside the main area or a page over it; as a page, Back
+// stands where close was.
+import { createContext, type ReactNode, type Ref, useContext, useId } from "react";
+import { ChevronDown, ChevronLeft, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ButtonGroup } from "@/components/ui/button-group";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useText } from "@/i18n";
+import { type Area, keysOf, useArea, useCommand } from "@/commands/dispatch";
+import type { CommandId } from "@/commands/table";
+import { Hinted } from "@/components/hint";
+import type { Keys } from "@/commands/keys";
+import { cn } from "@/lib/utils";
+
+/** Where `Split` shows the pane now: as a page, with `back` naming where Back leads. */
+export const PaneForm = createContext<{ page: boolean; back: string }>({ page: false, back: "" });
+
+/** The pane's area, for a command that works anywhere in it, such as Find's `/`; none outside one. */
+export const PaneArea = createContext<Area | undefined>(undefined);
+
+/** Binds a pane-scoped command to what it does, from inside the pane it works in (put it among the pane's children). */
+export function PaneCommand({
+  id,
+  run,
+  enabled,
+}: {
+  id: CommandId;
+  run: () => void;
+  enabled: () => boolean;
+}) {
+  const area = useContext(PaneArea);
+  useCommand(id, run, { ...(area ? { area } : {}), enabled });
+  return null;
+}
+
+/**
+ * Whether Escape is free to step back a level: no menu, open list or dialog
+ * takes it first. One that is closing stays in the page while it animates
+ * away, marked `data-closed`, and takes no keys; a menu or dialog counts
+ * unless so marked, since not every one is Base UI's (the tray's menu). A text field's Escape is the
+ * command table's own rule.
+ */
+export const escapeIsFree = () =>
+  !document.querySelector(
+    "[role=menu]:not([data-closed]), [role=listbox][data-open], [role=dialog]:not([data-closed])",
+  );
+
+/** A pane's footer: its start says only what the pane says nowhere else; its end, the main action. */
+export type PaneFoot = { note?: ReactNode; actions?: ReactNode };
+
+/** The footer's row, pinned by `Pane` or sticky under a question outside one. */
+export function PaneFooter({ note, actions, className }: PaneFoot & { className?: string }) {
+  return (
+    <footer
+      className={cn(
+        "flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-t px-3 py-2",
+        className,
+      )}
+    >
+      {/* Where a note and the actions don't both fit, the note takes a line of its own over
+          them rather than a column of a few words a line beside them; the actions stay at the end. */}
+      {note ? (
+        <span className="min-w-0 flex-[1_1_14rem] text-xs text-muted-foreground">{note}</span>
+      ) : null}
+      {actions ? <div className="ms-auto flex items-center gap-2">{actions}</div> : null}
+    </footer>
+  );
+}
+
+/** One look or decision; Escape and Back close it, or step back out of it (`onEscape`). */
+export function Pane({
+  title,
+  context,
+  extra,
+  note,
+  actions,
+  closeLabel,
+  onClose,
+  onEscape = onClose,
+  backLabel,
+  backTo,
+  focusRef,
+  readable,
+  children,
+}: PaneFoot & {
+  title: ReactNode;
+  /** One line under the title, such as who made it or its link. */
+  context?: ReactNode;
+  /** Controls beside close, such as a link to the site. */
+  extra?: ReactNode;
+  /** Close's accessible name, such as "Close details". */
+  closeLabel: string;
+  onClose: () => void;
+  /** Escape's and Back's step where it isn't close, such as an editor's Cancel. */
+  onEscape?: () => void;
+  /** Where Back leads when it isn't where the page form says, as `onEscape` steps. */
+  backLabel?: string;
+  /**
+   * The level this pane was opened from, named, which a control at the header's start returns
+   * to (Back on a page), where the close button leaves for good, as a playlist's chooser
+   * opened from a paste returns to the paste.
+   */
+  backTo?: { label: string; onClick: () => void };
+  /** Where focus goes when it has nothing better in the pane: Back on a page, else the title, made focusable. */
+  focusRef?: Ref<HTMLElement>;
+  /** A body with nothing to press, such as a list of notes: the keyboard can focus it, to scroll it. */
+  readable?: boolean;
+  children: ReactNode;
+}) {
+  const { page, back } = useContext(PaneForm);
+  const x = useText();
+  const heading = useId();
+  useCommand("pane.close", onEscape, { enabled: escapeIsFree });
+  const area = useArea<HTMLDivElement>("pane");
+  return (
+    <div {...area} data-pane="" className="flex min-h-0 min-w-0 flex-1 flex-col">
+      {/* The screen bar's height, so the two borders meet in one line. */}
+      <header className="flex min-h-12 shrink-0 items-center gap-2 border-b px-3 py-1.5">
+        {page ? (
+          backTo ? (
+            <BackButton
+              label={x.t("pane.backTo", { screen: backTo.label })}
+              onClick={backTo.onClick}
+              buttonRef={focusRef}
+              keyless
+            />
+          ) : (
+            <BackButton label={backLabel ?? back} onClick={onEscape} buttonRef={focusRef} />
+          )
+        ) : backTo ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="max-w-[45%] shrink-0"
+            onClick={backTo.onClick}
+          >
+            <ChevronLeft className="rtl:-scale-x-100" aria-hidden />
+            <span className="truncate">{backTo.label}</span>
+          </Button>
+        ) : null}
+        <div className="min-w-0 flex-1">
+          <h2
+            id={heading}
+            ref={page ? undefined : (focusRef as Ref<HTMLHeadingElement> | undefined)}
+            tabIndex={focusRef && !page ? -1 : undefined}
+            className="truncate rounded-sm text-sm leading-tight font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            {title}
+          </h2>
+          {context ? (
+            <p className="truncate text-xs leading-tight text-muted-foreground">{context}</p>
+          ) : null}
+        </div>
+        {extra}
+        {page ? null : (
+          // Escape's key only where Escape closes too, not where it steps back.
+          <Hinted
+            hint={closeLabel}
+            {...(onEscape === onClose ? { keys: keysOf("pane.close") } : {})}
+            render={
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={onClose}
+                aria-label={closeLabel}
+                data-slot="pane-close"
+              />
+            }
+          >
+            <X aria-hidden />
+          </Hinted>
+        )}
+      </header>
+      <div
+        className={cn(
+          "min-h-0 flex-1 overflow-y-auto",
+          readable &&
+            "outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
+        )}
+        {...(readable ? { role: "region", tabIndex: 0, "aria-labelledby": heading } : {})}
+      >
+        <PaneArea.Provider value={area}>{children}</PaneArea.Provider>
+      </div>
+      {note || actions ? <PaneFooter note={note} actions={actions} /> : null}
+    </div>
+  );
+}
+
+/** Back on a page, which Escape presses too; `label` says where it leads. */
+export function BackButton({
+  label,
+  onClick,
+  buttonRef,
+  keyless,
+}: {
+  label: string;
+  onClick: () => void;
+  buttonRef?: Ref<HTMLElement> | undefined;
+  /** Escape does something else than this Back, so its key isn't shown. */
+  keyless?: boolean;
+}) {
+  const x = useText();
+  return (
+    <Hinted
+      hint={label}
+      {...(keyless ? {} : { keys: keysOf("pane.close") })}
+      render={
+        <Button
+          ref={buttonRef as Ref<HTMLButtonElement> | undefined}
+          size="sm"
+          variant="outline"
+          onClick={onClick}
+          aria-label={label}
+        />
+      }
+    >
+      <ChevronLeft className="rtl:-scale-x-100" aria-hidden />
+      {x.t("pane.back")}
+    </Hinted>
+  );
+}
+
+/** One of a split button's other actions, on its arrow. */
+export type More = {
+  key: string;
+  label: ReactNode;
+  hint?: ReactNode;
+  /** Drawn before the label. */
+  icon?: ReactNode;
+  onClick: () => void;
+  /** Ends or deletes what the pane shows: listed last, after a gap. */
+  ends?: boolean;
+  /** Shown but not offered now, such as while the main action is on its way. */
+  disabled?: boolean;
+};
+
+/**
+ * A pane's main action, filled, with its other actions on the arrow beside
+ * it; `quiet` draws it outlined, for a main action that only ends things.
+ */
+export function SplitButton({
+  label,
+  onClick,
+  disabled,
+  busy = false,
+  quiet,
+  more,
+  moreLabel,
+  hint,
+}: {
+  label: ReactNode;
+  onClick: () => void;
+  /** What the main button does, and its shortcut, shown in its tooltip. */
+  hint?: { readonly text: string; readonly keys: Keys };
+  disabled?: boolean;
+  /** The main action is on its way: off, keeping focus, and marked busy. */
+  busy?: boolean;
+  quiet?: boolean;
+  more: ReadonlyArray<More>;
+  /** The arrow's accessible name. */
+  moreLabel: string;
+}) {
+  const variant = quiet ? "outline" : "default";
+  const kept = more.filter((m) => !m.ends);
+  const ends = more.filter((m) => m.ends);
+  const item = (m: More) => (
+    <DropdownMenuItem key={m.key} disabled={m.disabled ?? false} onClick={m.onClick}>
+      {m.icon}
+      <span className="flex flex-col">
+        {m.label}
+        {m.hint ? <span className="text-xs text-muted-foreground">{m.hint}</span> : null}
+      </span>
+    </DropdownMenuItem>
+  );
+  const main = (
+    <Button
+      size="sm"
+      variant={variant}
+      disabled={(disabled ?? false) || busy}
+      focusableWhenDisabled={busy}
+      aria-busy={busy || undefined}
+      aria-keyshortcuts={hint?.keys}
+      onClick={onClick}
+    />
+  );
+  return (
+    <ButtonGroup>
+      {hint ? (
+        <Hinted hint={hint.text} keys={hint.keys} render={main}>
+          {label}
+        </Hinted>
+      ) : (
+        <Button
+          size="sm"
+          variant={variant}
+          disabled={(disabled ?? false) || busy}
+          focusableWhenDisabled={busy}
+          aria-busy={busy || undefined}
+          onClick={onClick}
+        >
+          {label}
+        </Button>
+      )}
+      {more.length ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                size="icon-sm"
+                variant={variant}
+                aria-label={moreLabel}
+                className={quiet ? undefined : "border-s! border-primary-foreground/20"}
+              />
+            }
+          >
+            <ChevronDown aria-hidden />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="min-w-56">
+            {kept.map(item)}
+            {kept.length && ends.length ? <DropdownMenuSeparator /> : null}
+            {ends.map(item)}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
+    </ButtonGroup>
+  );
+}

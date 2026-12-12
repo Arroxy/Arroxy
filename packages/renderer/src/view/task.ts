@@ -1,0 +1,195 @@
+// How a task reads in a row: one status line, taken from the record's
+// state, wait, steps and section as the core sent them.
+import { TaskSection } from "@arroxy/contract/base";
+import type { TFunction } from "i18next";
+import type { Task } from "../store";
+import { codecWords } from "./formats.ts";
+import { bytesText, statusOf, type Words as StatusWords, waitOf } from "@arroxy/client/status";
+
+/** The window's formatters a status line or a step's line words its values with (`useText`). */
+export type Words = Omit<StatusWords, "t"> & { readonly t: TFunction };
+export {
+  bytesText,
+  questionOf,
+  type Status,
+  statusOf,
+  statusText,
+  troubleFixes,
+  troubleStatus,
+  type Tone,
+  untilApart,
+  waitOf,
+} from "@arroxy/client/status";
+
+/**
+ * Whether the task waits on a hold only the person can lift, which offers fixes: the details
+ * say what to do in a card of their own, where Arroxy's own holds leave the pane to the work
+ * they wait on.
+ */
+export const holdAsks = (t: Task): boolean => {
+  const w = waitOf(t);
+  return w?._tag === "held" && statusOf(t, "pane").tone === "person" && w.hold.actions.length > 0;
+};
+
+/** A section of Downloads, which the core gives each task it shows. */
+export type Section = typeof TaskSection.strict.Type;
+/**
+ * Downloads' sections in their display order, the contract's, but Done,
+ * whose downloads leave Downloads for the Done screen.
+ */
+export const sections: ReadonlyArray<Section> = TaskSection.strict.literals.filter(
+  (g) => g !== "done",
+);
+/**
+ * The state of an ended download's files when the core finds them not where
+ * it recorded them, such as `not_found`, `offline` or `deleted`; none while
+ * they are there.
+ */
+export const filesGone = (t: Task): string | undefined =>
+  t.result && t.result.state !== "present" ? t.result.state : undefined;
+// The notices of a list that kept nothing, which a row says beside its state:
+// a finished list that downloaded nothing would otherwise read as a plain
+// Finished.  Other notices stay in the details, since many repeat on every
+// download of a profile or only matter while it runs.
+const rowNotices: ReadonlySet<string> = new Set(["nothing_kept", "entries_wrong_kind"]);
+/** The notice a finished task's row says under its state, if it has one. */
+export const rowNoticeOf = (t: Task) =>
+  t.state._tag === "done" ? t.notices.find((n) => rowNotices.has(n.code)) : undefined;
+/** An input as it reads: a link, a file's path, or a newer core's own message for a kind this client doesn't know. */
+export const inputText = (i: Task["input"]): string =>
+  i._tag === "link" ? i.url : i._tag === "file" ? i.path : (i.message ?? i.tag);
+/** The title a row shows: the core's name for the download. */
+export const titleOf = (t: Task) => t.name;
+export const hasTitle = (t: Task) => t.summary?.title !== undefined;
+/** Who made it, as the site names them. */
+export const byOf = (t: Task) => t.summary?.by;
+
+// A step's kind, a pass, a step's state, an output or an output's state a
+// newer core adds, which this client's catalog has no words for, reads as
+// one of its kind in general, never as its key.
+
+/**
+ * A step's words: its kind's, or for a pass, what it does, and for one
+ * converting the picture, the codec it makes and the file it puts the
+ * picture and sound into, as the core names them.
+ */
+export const stepText = (
+  t: TFunction,
+  s: {
+    readonly kind: string;
+    readonly op?: string | undefined;
+    readonly to?: string | undefined;
+    readonly into?: string | undefined;
+  },
+) => {
+  if (s.kind !== "pass") return t(`step.${s.kind}`, { defaultValue: t("step.unknown") });
+  if (s.op === "convert_picture" && s.to) {
+    const to = codecWords(t, "video", s.to);
+    return s.into
+      ? t("step.convertPictureInto", {
+          to,
+          into: t(`code.choice.container.video.${s.into}`, { defaultValue: s.into }),
+        })
+      : t("step.convertPictureTo", { to });
+  }
+  return t(`step.pass.${s.op ?? "other"}`, { defaultValue: t("step.pass.other") });
+};
+
+/**
+ * How long a conversion ran, short: "45 s", "3 min 10 s", "41 min", "2 h 5 min".
+ * Seconds ride along only under ten minutes.
+ */
+export const tookText = (t: TFunction, ms: number) => {
+  const total = Math.max(0, Math.round(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = total % 60;
+  if (h > 0) return t("details.took.hours", { h, m });
+  if (m === 0) return t("details.took.seconds", { s: sec });
+  return m < 10 && sec > 0
+    ? t("details.took.minutesSeconds", { m, s: sec })
+    : t("details.took.minutes", { m });
+};
+
+/** A point in a picture, in seconds from its start, as a player's clock shows it: 12:04, or 1:02:09. */
+const clockText = (seconds: number) => {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const sec = String(seconds % 60).padStart(2, "0");
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+};
+
+/**
+ * A step's line under its words: how far a running pass is, else its state;
+ * a download's bytes; for a conversion, whether HDR was made SDR, where it
+ * ran and for how long, the sizes before and after, and that the graphics
+ * card failed; where a failed conversion stopped; and a running step's time
+ * left. `failure`: the task's, which says where a failed conversion stopped.
+ */
+export const stepLine = (
+  x: Words,
+  s: Pick<Task["steps"][number], "kind" | "state" | "progress" | "encoder" | "converted">,
+  failure?: { readonly code: string; readonly params?: unknown },
+): ReadonlyArray<string> => {
+  const p = s.progress;
+  const running = s.state === "running";
+  const c = s.converted;
+  const stopped =
+    s.state === "failed" && s.kind === "pass" && failure?.code === "conversion_failed"
+      ? (failure.params as { readonly tool?: string; readonly at?: number } | undefined)
+      : undefined;
+  const where = s.encoder ? encoderText(x.t, s.encoder) : undefined;
+  const took = c?.took === undefined ? undefined : tookText(x.t, c.took);
+  return [
+    running && s.kind === "pass" && p?.total
+      ? x.percent(Math.min(1, (p.done ?? 0) / p.total))
+      : stepStateText(x.t, s.state),
+    ...(p?.total && s.kind === "fetch"
+      ? [
+          x.t("details.bytesOf", {
+            done: x.bytes(p.done ?? 0),
+            total: bytesText(x, p.total, p.estimate === true),
+          }),
+        ]
+      : []),
+    ...(c?.sdr ? [x.t("details.madeSdr")] : []),
+    ...(where === undefined
+      ? took === undefined
+        ? []
+        : [took]
+      : [took === undefined ? where : x.t("details.whereTook", { where, took })]),
+    ...(c !== undefined && c.before !== c.after
+      ? [x.t("details.sizes", { before: x.bytes(c.before), after: x.bytes(c.after) })]
+      : []),
+    ...(c?.fellBack ? [x.t("details.fellBack")] : []),
+    ...(stopped === undefined
+      ? []
+      : [
+          stopped.at === undefined
+            ? x.t("details.conversionStopped", { tool: stopped.tool ?? "" })
+            : x.t("details.conversionStoppedAt", {
+                tool: stopped.tool ?? "",
+                at: clockText(stopped.at),
+              }),
+        ]),
+    ...(running && p?.eta && x.left(p.eta) !== undefined
+      ? [x.t("details.left", { left: x.left(p.eta) })]
+      : []),
+  ];
+};
+
+/** Where a step converting the picture runs, in words: the processor or the graphics card, and its encoder. */
+export const encoderText = (t: TFunction, e: { readonly on: string; readonly name: string }) =>
+  t(`details.encoder.${e.on === "gpu" ? "gpu" : "cpu"}`, { name: e.name });
+
+/** A step's state in words. */
+export const stepStateText = (t: TFunction, state: string) =>
+  t(`stepState.${state}`, { defaultValue: t("stepState.unknown") });
+
+/** An output's words, with the language it is in, named. */
+export const outputText = (t: TFunction, output: string, language: string) =>
+  t(`output.${output}`, { language, defaultValue: t("output.unknown") });
+
+/** An output's state in words. */
+export const outputStateText = (t: TFunction, state: string) =>
+  t(`details.output.${state}`, { defaultValue: t("details.output.unknown") });
