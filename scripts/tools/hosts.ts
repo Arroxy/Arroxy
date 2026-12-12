@@ -156,20 +156,28 @@ export const store = (o: { readonly url: string; readonly run: StoreRun }): Host
 /**
  * One release of a GitHub repository, which must exist, served to cores at
  * its download folder.  An asset can't be overwritten, so a changed one is
- * deleted and uploaded again.
+ * deleted and uploaded again.  An upload GitHub refuses fails with GitHub's
+ * answer.  `endpoints` replaces GitHub's API, upload and download origins,
+ * as a test's fake GitHub does.
  */
 export const githubRelease = (o: {
   readonly repo: string; // owner/name
   readonly tag: string;
   readonly token: string;
+  readonly endpoints?: { readonly api: string; readonly uploads: string; readonly web: string };
 }): Host => {
-  const api = `https://api.github.com/repos/${o.repo}`;
+  const at = o.endpoints ?? {
+    api: "https://api.github.com",
+    uploads: "https://uploads.github.com",
+    web: "https://github.com",
+  };
+  const api = `${at.api}/repos/${o.repo}`;
   const headers = {
     authorization: `Bearer ${o.token}`,
     accept: "application/vnd.github+json",
     "x-github-api-version": "2022-11-28",
   };
-  const url = `https://github.com/${o.repo}/releases/download/${o.tag}`;
+  const url = `${at.web}/${o.repo}/releases/download/${o.tag}`;
   let release: Promise<number> | undefined;
   const releaseId = () =>
     (release ??= (async () => {
@@ -212,19 +220,44 @@ export const githubRelease = (o: {
     served: (name) => fetchServed(url, name),
     put: async (name, bytes) => {
       await remove(name);
-      const res = await fetch(
-        `https://uploads.github.com/repos/${o.repo}/releases/${await releaseId()}/assets?name=${encodeURIComponent(name)}`,
-        {
-          method: "POST",
-          headers: { ...headers, "content-type": "application/octet-stream" },
-          body: bytes,
-        },
-      );
+      const upload = async (as: string, body: Uint8Array<ArrayBuffer>) =>
+        fetch(
+          `${at.uploads}/repos/${o.repo}/releases/${await releaseId()}/assets?name=${encodeURIComponent(as)}`,
+          {
+            method: "POST",
+            headers: { ...headers, "content-type": "application/octet-stream" },
+            body,
+          },
+        );
+      const res = await upload(name, bytes).catch(async (e: unknown) => {
+        // GitHub refuses an upload (a token that can't write, say) before
+        // reading its body and closes the connection, which fetch reports as
+        // a failed write without the answer; a one-byte upload, sent whole
+        // before the answer, gets it.
+        // Whatever the probe meets, the upload's own failure is what's
+        // reported unless GitHub answered the probe with a refusal.
+        const cause = String(e instanceof Error && e.cause !== undefined ? e.cause : e);
+        const lost = new Error(`${o.repo}/${name}: upload: ${cause}`, { cause: e });
+        const asked = await remove(PROBE)
+          .then(() => upload(PROBE, new Uint8Array(1)))
+          .catch(() => undefined);
+        if (asked !== undefined && !asked.ok)
+          throw await failed(`${o.repo}/${name}: upload`, asked);
+        if (asked !== undefined) await remove(PROBE).catch(() => {});
+        throw lost;
+      });
       if (!res.ok) throw await failed(`${o.repo}/${name}: upload`, res);
     },
     remove,
   };
 };
+
+/**
+ * The file a publish puts on each host and removes again before it builds,
+ * so a host it can't write to fails it in seconds with the host's answer.
+ * No list names it.
+ */
+export const PROBE = "publish-probe";
 
 /** The list's file and its detached signature's, on every host and in a package. */
 export const LIST = "manifest.json";

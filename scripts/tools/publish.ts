@@ -44,6 +44,7 @@ import {
   type Host,
   holds,
   LIST,
+  PROBE,
   published,
   SIG,
   httpRun,
@@ -81,10 +82,12 @@ const filesOf = (list: Manifest) =>
  * `publicKey`, the key cores ship; no list served unless `first`; hosts
  * other than the served list's unless `moveHosts`; a takedown with
  * `moveHosts`, which would leave the old hosts' files; a host that doesn't
- * answer; a taken-down tool the served list doesn't name.  Then each
- * taken-down tool's builds leave every host, whatever comes after.  Refused
- * before anything else is written: a new list that doesn't check, isn't
- * newer, names other hosts or no build, names a taken-down tool other than
+ * answer; a taken-down tool the served list doesn't name; a host that
+ * won't take a write, with its answer (`PROBE`, put and removed again), so a
+ * token that can't write fails the publish in seconds, not after the build.
+ * Then each taken-down tool's builds leave every host, whatever comes after.
+ * Refused before anything else is written: a new list that doesn't check,
+ * isn't newer, names other hosts or no build, names a taken-down tool other than
  * as the served list did, names a build `out` lacks, or one of a
  * taken-down tool that `out` has.  Then, across all hosts: the builds; a
  * check that each host's public folder serves what was
@@ -131,6 +134,15 @@ export const publish = async (o: {
   for (const tool of takenDown)
     if (before?.list.tools[tool] === undefined)
       throw new Error(`${tool} is taken down, but no served list names it`);
+  for (const host of o.hosts)
+    try {
+      await host.put(PROBE, new Uint8Array(1));
+      await host.remove(PROBE);
+    } catch (e) {
+      throw new Error(`${host.url} won't take a write: ${e instanceof Error ? e.message : e}`, {
+        cause: e,
+      });
+    }
   const held = new Map<Host, ReadonlyMap<string, Held>>();
   for (const host of o.hosts) held.set(host, await host.files());
   const down = (before === undefined ? [] : [...filesOf(before.list)]).filter(([, b]) =>

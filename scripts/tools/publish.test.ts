@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 import { tempFolder } from "../../packages/dev/src/temp.ts";
 import { decodeList, encodeList, type Manifest } from "../../packages/manifest/src/manifest.ts";
 import { generateKeys, sign } from "../../packages/manifest/src/sign.ts";
-import type { Held, Host } from "./hosts.ts";
+import { type Held, type Host, PROBE } from "./hosts.ts";
 import { withPrevious } from "./previous.ts";
 import { publish, toolHosts } from "./publish.ts";
 
@@ -23,12 +23,16 @@ const groupOf = (write: string) =>
 // A host in memory that records each write, in `writes` and in `all`, the
 // writes to every host in order.  Its listing gives each file's SHA-256, as
 // the store's and GitHub's do.  `elsewhere` makes its public folder serve
-// nothing it holds, as a mistyped address would.
+// nothing it holds, as a mistyped address would; `readOnly` refuses every
+// write, as a host does to a token that can't write.  The write probe
+// (`PROBE`) isn't recorded: the tests below count the publish's own writes.
 const fakeHost = (url: string, all: Array<string> = []) => {
   const files = new Map<string, Uint8Array>();
   const writes: Array<string> = [];
-  const state = { down: false, listingDown: false, elsewhere: false };
+  const state = { down: false, listingDown: false, elsewhere: false, readOnly: false };
   const wrote = (w: string) => {
+    if (state.readOnly) throw new Error(`${url}: HTTP 403 Resource not accessible`);
+    if (w.endsWith(` ${PROBE}`)) return;
     writes.push(w);
     all.push(`${url} ${w}`);
   };
@@ -181,7 +185,25 @@ it("a first publish puts the builds on each host, then the list and its signatur
       "put manifest.json.sig",
     ]);
     expect(versionsOn(h)).toEqual(["1"]);
+    expect(h.files.has(PROBE)).toBe(false);
   }
+});
+
+it("refuses a host that won't take a write before it builds, with the host's answer, and writes nothing", async () => {
+  const [a, b] = both();
+  await run([a, b], "1", { first: true });
+  forget(a, b);
+  b.state.readOnly = true;
+  let built = false;
+  await expect(
+    run([a, b], async (x) => {
+      built = true;
+      await buildAt("2")(x);
+    }),
+  ).rejects.toThrow(`${GH} won't take a write: ${GH}: HTTP 403 Resource not accessible`);
+  expect(built).toBe(false);
+  expect([a.writes, b.writes]).toEqual([[], []]);
+  expect(versionsOn(a)).toEqual(["1"]);
 });
 
 it("refuses to start from no list unless told to, and writes nothing", async () => {
