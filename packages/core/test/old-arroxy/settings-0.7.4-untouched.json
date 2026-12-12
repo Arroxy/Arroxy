@@ -1,0 +1,30 @@
+{
+  "common": {
+    "defaultOutputDir": "/Users/ann/Downloads",
+    "rememberLastOutputDir": true,
+    "networkPacingPreset": "balanced",
+    "clipboardWatchEnabled": true,
+    "hotkeyEnabled": true,
+    "hotkeyAccelerator": "CommandOrControl+Shift+D",
+    "analyticsEnabled": true,
+    "filenameTemplate": "{title} [{id}]",
+    "uiStyle": "aurora",
+    "nativeAudioPreference": "compatible",
+    "hdrPreference": "auto",
+    "builtinProfileNamesMigrated": true,
+    "firstRunCompleted": true,
+    "launchCount": 3,
+    "firstHeartbeatDay": "2026-09-14",
+    "lastHeartbeatDay": "2026-11-02"
+  },
+  "playlist": {},
+  "profiles": {
+    "active": {
+      "kind": "builtin",
+      "id": "balanced"
+    },
+    "custom": [],
+    "overrides": [],
+    "enabledOverrides": {}
+  }
+}

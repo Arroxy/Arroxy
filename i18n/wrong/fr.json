@@ -1,0 +1,16 @@
+{
+  "downloader": [
+    "outil de téléchargement"
+  ],
+  "look up": [
+    "rien à rechercher",
+    "recherche en cours",
+    "recherche déjà",
+    "rechercher les liens",
+    "consultation",
+    "consulté le"
+  ],
+  "download": [
+    "fichier média"
+  ]
+}

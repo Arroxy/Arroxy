@@ -1,0 +1,7 @@
+{
+  "_about": "The hits the app's core sends, as its own builders (heartbeatQuery and setupQuery in packages/core/src/reports.ts of the arroxy repo) wrote them for a Windows 11 x64 machine in uk-UA on Arroxy 1.2.3 installed by winget. Written by running those functions, not hand-typed. The core's copy is packages/core/test/fixtures/usage-wire.json; both sides test against this file and pin its SHA-256, so a change to either goes in both (README, Changing the wire).",
+  "heartbeat": "p=%2F1.2.3&h=https%3A%2F%2Fdesktop.arroxy&r=1-7d&sid=arroxy&ht=1&us=winget&um=win32-x64&uc=windows-11&ut=uk&by=answer",
+  "setupOk": "sid=arroxy-warmup&h=https%3A%2F%2Fdesktop.arroxy&p=%2F1.2.3%2Ffirst%2Fa1%2Fok&r=30s-2m&by=answer&um=win32-x64&uc=bundled&ut=yt-dlp%3Anone&uco=2-10mbps&ht=1",
+  "setupFailed": "sid=arroxy-warmup&h=https%3A%2F%2Fdesktop.arroxy&p=%2F1.2.3%2Fupdate%2Fa3-plus%2Ffailed&r=30s-2m&by=default&um=win32-x64&uc=remote&ut=yt-dlp%3Anetwork&uco=unknown&ht=1",
+  "setupStarted": "sid=arroxy-warmup&h=https%3A%2F%2Fdesktop.arroxy&p=%2F1.2.3%2Ffirst%2Fa1%2Fstarted&r=&by=answer&um=win32-x64&uc=last-known-good&ut=yt-dlp%3Anone&uco=&ht=1"
+}

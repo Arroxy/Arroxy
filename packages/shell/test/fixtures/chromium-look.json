@@ -1,0 +1,579 @@
+{
+  "captured": {
+    "tool": "Chrome for Testing 156.0.8078.80, mac-arm64, macOS 27.0",
+    "date": "2026-11-30",
+    "command": "Chrome for Testing --headless=new --remote-debugging-port=<port> on a page of http://127.0.0.1, reading each answer with Runtime.evaluate (userGesture where the entry says)",
+    "note": "shareWithGesture, shareFiles and shareLimits: each share() call ran on a freshly loaded page; \"pending after 2 s\" is a share sheet waiting for the user",
+    "caveat": "headless, on macOS; a headed browser takes some preferences, its languages among them, from the computer"
+  },
+  "languages": {
+    "list": ["en-US"],
+    "acceptLanguage": "en-US,en;q=0.9",
+    "getter": {
+      "name": "get languages",
+      "length": 0,
+      "text": "function get languages() { [native code] }",
+      "e": true,
+      "c": true,
+      "sameArray": true,
+      "frozen": true
+    },
+    "worker": {
+      "list": ["en-US"],
+      "acceptLanguage": "en-US,en;q=0.9"
+    }
+  },
+  "notificationPermission": "default",
+  "permissions": {
+    "geolocation": [
+      {
+        "descriptor": {
+          "name": "geolocation"
+        },
+        "state": "prompt",
+        "name": "geolocation"
+      }
+    ],
+    "notifications": [
+      {
+        "descriptor": {
+          "name": "notifications"
+        },
+        "state": "prompt",
+        "name": "notifications"
+      }
+    ],
+    "push": [
+      {
+        "descriptor": {
+          "name": "push"
+        },
+        "error": "NotSupportedError: Failed to execute 'query' on 'Permissions': Push Permission without userVisibleOnly:true isn't supported yet."
+      },
+      {
+        "descriptor": {
+          "name": "push",
+          "userVisibleOnly": true
+        },
+        "state": "prompt",
+        "name": "notifications"
+      }
+    ],
+    "midi": [
+      {
+        "descriptor": {
+          "name": "midi"
+        },
+        "state": "prompt",
+        "name": "midi"
+      },
+      {
+        "descriptor": {
+          "name": "midi",
+          "sysex": true
+        },
+        "state": "prompt",
+        "name": "midi"
+      }
+    ],
+    "camera": [
+      {
+        "descriptor": {
+          "name": "camera"
+        },
+        "state": "prompt",
+        "name": "video_capture"
+      },
+      {
+        "descriptor": {
+          "name": "camera",
+          "panTiltZoom": true
+        },
+        "state": "prompt",
+        "name": "video_capture"
+      }
+    ],
+    "microphone": [
+      {
+        "descriptor": {
+          "name": "microphone"
+        },
+        "state": "prompt",
+        "name": "audio_capture"
+      }
+    ],
+    "speaker-selection": [
+      {
+        "descriptor": {
+          "name": "speaker-selection"
+        },
+        "error": "TypeError: Failed to execute 'query' on 'Permissions': The Speaker Selection API is not enabled."
+      }
+    ],
+    "device-info": [
+      {
+        "descriptor": {
+          "name": "device-info"
+        },
+        "error": "TypeError: Failed to execute 'query' on 'Permissions': Failed to read the 'name' property from 'PermissionDescriptor': The provided value 'device-info' is not a valid enum value of type PermissionName."
+      }
+    ],
+    "background-fetch": [
+      {
+        "descriptor": {
+          "name": "background-fetch"
+        },
+        "state": "granted",
+        "name": "background_fetch"
+      }
+    ],
+    "background-sync": [
+      {
+        "descriptor": {
+          "name": "background-sync"
+        },
+        "state": "granted",
+        "name": "background_sync"
+      }
+    ],
+    "bluetooth": [
+      {
+        "descriptor": {
+          "name": "bluetooth"
+        },
+        "error": "TypeError: Failed to execute 'query' on 'Permissions': Failed to read the 'name' property from 'PermissionDescriptor': The provided value 'bluetooth' is not a valid enum value of type PermissionName."
+      }
+    ],
+    "persistent-storage": [
+      {
+        "descriptor": {
+          "name": "persistent-storage"
+        },
+        "state": "prompt",
+        "name": "durable_storage"
+      }
+    ],
+    "ambient-light-sensor": [
+      {
+        "descriptor": {
+          "name": "ambient-light-sensor"
+        },
+        "error": "TypeError: Failed to execute 'query' on 'Permissions': GenericSensorExtraClasses flag is not enabled."
+      }
+    ],
+    "accelerometer": [
+      {
+        "descriptor": {
+          "name": "accelerometer"
+        },
+        "state": "granted",
+        "name": "sensors"
+      }
+    ],
+    "gyroscope": [
+      {
+        "descriptor": {
+          "name": "gyroscope"
+        },
+        "state": "granted",
+        "name": "sensors"
+      }
+    ],
+    "magnetometer": [
+      {
+        "descriptor": {
+          "name": "magnetometer"
+        },
+        "state": "granted",
+        "name": "sensors"
+      }
+    ],
+    "clipboard-read": [
+      {
+        "descriptor": {
+          "name": "clipboard-read"
+        },
+        "state": "prompt",
+        "name": "clipboard_read"
+      }
+    ],
+    "clipboard-write": [
+      {
+        "descriptor": {
+          "name": "clipboard-write"
+        },
+        "state": "granted",
+        "name": "clipboard_write"
+      }
+    ],
+    "screen-wake-lock": [
+      {
+        "descriptor": {
+          "name": "screen-wake-lock"
+        },
+        "state": "granted",
+        "name": "screen_wake_lock"
+      }
+    ],
+    "nfc": [
+      {
+        "descriptor": {
+          "name": "nfc"
+        },
+        "error": "TypeError: Failed to execute 'query' on 'Permissions': Web NFC is not enabled."
+      }
+    ],
+    "display-capture": [
+      {
+        "descriptor": {
+          "name": "display-capture"
+        },
+        "state": "prompt",
+        "name": "display_capture"
+      }
+    ],
+    "accessibility-events": [
+      {
+        "descriptor": {
+          "name": "accessibility-events"
+        },
+        "error": "TypeError: Failed to execute 'query' on 'Permissions': Failed to read the 'name' property from 'PermissionDescriptor': The provided value 'accessibility-events' is not a valid enum value of type PermissionName."
+      }
+    ],
+    "payment-handler": [
+      {
+        "descriptor": {
+          "name": "payment-handler"
+        },
+        "state": "granted",
+        "name": "payment_handler"
+      }
+    ],
+    "idle-detection": [
+      {
+        "descriptor": {
+          "name": "idle-detection"
+        },
+        "state": "prompt",
+        "name": "idle_detection"
+      }
+    ],
+    "periodic-background-sync": [
+      {
+        "descriptor": {
+          "name": "periodic-background-sync"
+        },
+        "state": "denied",
+        "name": "periodic_background_sync"
+      }
+    ],
+    "storage-access": [
+      {
+        "descriptor": {
+          "name": "storage-access"
+        },
+        "state": "granted",
+        "name": "storage-access"
+      }
+    ],
+    "window-management": [
+      {
+        "descriptor": {
+          "name": "window-management"
+        },
+        "state": "prompt",
+        "name": "window-management"
+      }
+    ],
+    "top-level-storage-access": [
+      {
+        "descriptor": {
+          "name": "top-level-storage-access"
+        },
+        "error": "TypeError: Failed to execute 'query' on 'Permissions': The requested origin is invalid."
+      }
+    ],
+    "local-fonts": [
+      {
+        "descriptor": {
+          "name": "local-fonts"
+        },
+        "state": "prompt",
+        "name": "local_fonts"
+      }
+    ],
+    "captured-surface-control": [
+      {
+        "descriptor": {
+          "name": "captured-surface-control"
+        },
+        "state": "prompt",
+        "name": "captured-surface-control"
+      }
+    ],
+    "fullscreen": [
+      {
+        "descriptor": {
+          "name": "fullscreen"
+        },
+        "error": "TypeError: Failed to execute 'query' on 'Permissions': Fullscreen Permission only supports allowWithoutGesture:true."
+      }
+    ],
+    "web-share": [
+      {
+        "descriptor": {
+          "name": "web-share"
+        },
+        "error": "TypeError: Failed to execute 'query' on 'Permissions': Failed to read the 'name' property from 'PermissionDescriptor': The provided value 'web-share' is not a valid enum value of type PermissionName."
+      }
+    ],
+    "keyboard-lock": [
+      {
+        "descriptor": {
+          "name": "keyboard-lock"
+        },
+        "state": "granted",
+        "name": "keyboard-lock"
+      }
+    ],
+    "pointer-lock": [
+      {
+        "descriptor": {
+          "name": "pointer-lock"
+        },
+        "state": "granted",
+        "name": "pointer-lock"
+      }
+    ],
+    "foo": [
+      {
+        "descriptor": {
+          "name": "foo"
+        },
+        "error": "TypeError: Failed to execute 'query' on 'Permissions': Failed to read the 'name' property from 'PermissionDescriptor': The provided value 'foo' is not a valid enum value of type PermissionName."
+      }
+    ]
+  },
+  "permissionStatus": {
+    "keys": ["name", "state", "onchange", "constructor", "Symbol(Symbol.toStringTag)"],
+    "text": "function get state() { [native code] }"
+  },
+  "canShare": {
+    "no argument": false,
+    "empty": false,
+    "title": true,
+    "text": true,
+    "empty text": true,
+    "url": true,
+    "relative url": true,
+    "bad url": false,
+    "javascript url": false,
+    "unknown member": false,
+    "null": false,
+    "undefined": false,
+    "number": "throws TypeError: Failed to execute 'canShare' on 'Navigator': The provided value is not of type 'ShareData'.",
+    "empty files": false,
+    "png": true,
+    "jpeg": true,
+    "gif": true,
+    "webp": true,
+    "svg": true,
+    "txt": true,
+    "html": true,
+    "css": true,
+    "csv": true,
+    "pdf": true,
+    "json": true,
+    "zip": true,
+    "mp3": true,
+    "wav": true,
+    "mp4": true,
+    "webm": true,
+    "octet-stream": true,
+    "exe": true,
+    "no type": true,
+    "no extension": true,
+    "uppercase": true,
+    "mismatch": true,
+    "10 files": true,
+    "11 files": true,
+    "50 MB": true,
+    "50 MB + 1": true,
+    "text and file": true,
+    "ftp url": false,
+    "data url": false,
+    "file url": false,
+    "mailto url": false,
+    "about blank": false,
+    "blob url": false,
+    "http no host": false,
+    "protocol relative": true,
+    "empty url": true,
+    "title and bad url": false,
+    "title undefined": false,
+    "title null": true,
+    "files undefined and text": true,
+    "files null": "throws TypeError: Failed to execute 'canShare' on 'Navigator': Failed to read the 'files' property from 'ShareData': The provided value cannot be converted to a sequence.",
+    "files empty and text": true,
+    "string": "throws TypeError: Failed to execute 'canShare' on 'Navigator': The provided value is not of type 'ShareData'.",
+    "boolean": "throws TypeError: Failed to execute 'canShare' on 'Navigator': The provided value is not of type 'ShareData'.",
+    "array": false,
+    "function": false,
+    "two arguments": true,
+    "files iterable": true,
+    "files array-like": "throws TypeError: Failed to execute 'canShare' on 'Navigator': Failed to read the 'files' property from 'ShareData': The object must have a callable @@iterator property.",
+    "blob not file": "throws TypeError: Failed to execute 'canShare' on 'Navigator': Failed to read the 'files' property from 'ShareData': Failed to convert value to 'File'.",
+    "this foreign": "throws TypeError: Illegal invocation",
+    "not a file": "throws TypeError: Failed to execute 'canShare' on 'Navigator': Failed to read the 'files' property from 'ShareData': Failed to convert value to 'File'."
+  },
+  "navigatorMembersAround": [
+    "xr",
+    "storageBuckets",
+    "canShare",
+    "share",
+    "clearAppBadge",
+    "getBattery"
+  ],
+  "members": {
+    "share": {
+      "e": true,
+      "w": true,
+      "c": true,
+      "name": "share",
+      "length": 0,
+      "text": "function share() { [native code] }"
+    },
+    "canShare": {
+      "e": true,
+      "w": true,
+      "c": true,
+      "name": "canShare",
+      "length": 0,
+      "text": "function canShare() { [native code] }"
+    }
+  },
+  "shareWithoutGesture": {
+    "title": "rejects NotAllowedError: Failed to execute 'share' on 'Navigator': Must be handling a user gesture to perform a share request.",
+    "no argument": "rejects NotAllowedError: Failed to execute 'share' on 'Navigator': Must be handling a user gesture to perform a share request.",
+    "empty": "rejects NotAllowedError: Failed to execute 'share' on 'Navigator': Must be handling a user gesture to perform a share request.",
+    "bad url": "rejects NotAllowedError: Failed to execute 'share' on 'Navigator': Must be handling a user gesture to perform a share request.",
+    "file": "rejects NotAllowedError: Failed to execute 'share' on 'Navigator': Must be handling a user gesture to perform a share request.",
+    "files not allowed": "rejects NotAllowedError: Failed to execute 'share' on 'Navigator': Must be handling a user gesture to perform a share request."
+  },
+  "shareWithGesture": {
+    "no argument": "throws/rejects TypeError: Failed to execute 'share' on 'Navigator': No known share data fields supplied. If using only new fields (other than title, text and url), you must feature-detect them first.",
+    "empty": "throws/rejects TypeError: Failed to execute 'share' on 'Navigator': No known share data fields supplied. If using only new fields (other than title, text and url), you must feature-detect them first.",
+    "bad url": "throws/rejects TypeError: Failed to execute 'share' on 'Navigator': Invalid URL",
+    "ftp url": "throws/rejects TypeError: Failed to execute 'share' on 'Navigator': Invalid URL",
+    "number": "throws/rejects TypeError: Failed to execute 'share' on 'Navigator': The provided value is not of type 'ShareData'.",
+    "title": "pending after 2 s",
+    "text and file": "pending after 2 s",
+    "file only": "pending after 2 s",
+    "exe": "throws/rejects NotAllowedError: Permission denied",
+    "11 files": "throws/rejects NotAllowedError: Failed to execute 'share' on 'Navigator': Permission denied",
+    "foreign this": "throws/rejects TypeError: Failed to execute 'share' on 'Navigator': Illegal invocation"
+  },
+  "shareFiles": {
+    "a.png | image/png": "permitted",
+    "a.jpg | image/jpeg": "permitted",
+    "a.gif | image/gif": "permitted",
+    "a.svg | image/svg+xml": "permitted",
+    "a.webp | image/webp": "permitted",
+    "a.bmp | image/bmp": "permitted",
+    "a.txt | text/plain": "permitted",
+    "a.html | text/html": "permitted",
+    "a.css | text/css": "permitted",
+    "a.csv | text/csv": "permitted",
+    "a.js | text/javascript": "denied",
+    "a.md | text/markdown": "denied",
+    "a.pdf | application/pdf": "permitted",
+    "a.json | application/json": "denied",
+    "a.zip | application/zip": "denied",
+    "a.xml | application/xml": "denied",
+    "a.mp3 | audio/mpeg": "permitted",
+    "a.wav | audio/wav": "permitted",
+    "a.ogg | audio/ogg": "permitted",
+    "a.mp4 | video/mp4": "permitted",
+    "a.webm | video/webm": "permitted",
+    "a.mov | video/quicktime": "denied",
+    "a.bin | application/octet-stream": "denied",
+    "a.exe | application/x-msdownload": "denied",
+    "a.sh | application/x-sh": "denied",
+    "a.docx | application/vnd.openxmlformats-officedocument.wordprocessingml.document": "denied",
+    "a.png | ": "denied",
+    "a | image/png": "denied",
+    "A.PNG | image/png": "permitted",
+    "a.txt | image/png": "permitted",
+    "a.exe | image/png": "denied",
+    "a.png | application/x-msdownload": "denied",
+    "a.dmg | application/x-apple-diskimage": "denied",
+    "a.app | application/octet-stream": "denied",
+    "a.bat | text/plain": "denied",
+    "a.js | application/javascript": "denied",
+    "a.ics | text/calendar": "denied",
+    "a.vcf | text/vcard": "denied",
+    "a.rtf | application/rtf": "denied",
+    "a.xlsx | application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "denied",
+    "a.png | audio/flac": "permitted",
+    "a.png | audio/mp3": "permitted",
+    "a.png | audio/webm": "permitted",
+    "a.png | video/mpeg": "permitted",
+    "a.png | video/ogg": "permitted",
+    "a.png | image/x-icon": "permitted",
+    "a.png | image/x-xbitmap": "permitted",
+    "a.png | image/tiff": "permitted",
+    "a.png | image/avif": "permitted",
+    "a.png | image/heic": "denied",
+    "a.png | audio/x-m4a": "permitted",
+    "a.png | audio/aac": "denied",
+    "a.png | video/x-matroska": "denied",
+    "a.png | text/xml": "denied",
+    "a.png | text/calendar": "denied",
+    "a.png | application/xhtml+xml": "denied",
+    "a.png | IMAGE/PNG": "permitted",
+    "a.png | image/png; charset=x": "denied",
+    "a.ico | image/png": "permitted",
+    "a.jfif | image/png": "permitted",
+    "a.m4a | image/png": "permitted",
+    "a.m4v | image/png": "permitted",
+    "a.opus | image/png": "permitted",
+    "a.pjp | image/png": "permitted",
+    "a.shtml | image/png": "permitted",
+    "a.svgz | image/png": "permitted",
+    "a.tif | image/png": "permitted",
+    "a.tiff | image/png": "permitted",
+    "a.weba | image/png": "permitted",
+    "a.xbm | image/png": "permitted",
+    "a.text | image/png": "permitted",
+    "a.htm | image/png": "permitted",
+    "a.jpeg | image/png": "permitted",
+    "a.flac | image/png": "permitted",
+    "a.mpeg | image/png": "permitted",
+    "a.mpg | image/png": "permitted",
+    "a.oga | image/png": "permitted",
+    "a.ogm | image/png": "permitted",
+    "a.ogv | image/png": "permitted",
+    "a.pjpeg | image/png": "permitted",
+    "a.ehtml | image/png": "permitted",
+    "a.avif | image/png": "permitted",
+    "a.heic | image/png": "denied",
+    "a.aac | image/png": "denied",
+    "a.mkv | image/png": "denied",
+    "a.xml | image/png": "denied",
+    "a.json | image/png": "denied",
+    "a.md | image/png": "denied",
+    "a.mov | image/png": "denied",
+    "a.tar.png | image/png": "permitted",
+    "a.png.exe | image/png": "denied",
+    "a. | image/png": "denied",
+    ".png | image/png": "permitted"
+  },
+  "shareLimits": {
+    "50 MB": "pending after 2 s",
+    "50 MB + 1": "throws/rejects NotAllowedError: Failed to execute 'share' on 'Navigator': Permission denied",
+    "10 files": "pending after 2 s",
+    "11 files": "throws/rejects NotAllowedError: Failed to execute 'share' on 'Navigator': Permission denied",
+    "two files one bad": "throws/rejects NotAllowedError: Permission denied",
+    "text and exe": "throws/rejects NotAllowedError: Permission denied"
+  }
+}

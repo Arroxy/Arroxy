@@ -1,0 +1,198 @@
+// What `describe` answers: Arroxy's record types, their filters, fields and
+// actions, the choices and a code's meaning, read from the served schema
+// through `client`'s reader (never a second reader of its layout).  Every
+// answer is compact and fits one result: the index names the types, a
+// type's view lists its fields shallowly, and a path narrows to one field,
+// whose parts then show one level deeper.  The sizes come from the schema,
+// never from a table here, so a field the core adds appears with no change.
+
+import type { Field, SchemaView, TypeInfo } from "@arroxy/client/schema";
+
+type Obj = { readonly [k: string]: unknown };
+
+/** Words listed in a compact field before the rest is left to a path. */
+const WORDS = 12;
+/** Words a narrowed field lists. */
+const MANY = 200;
+
+// A field as it reads in a list: its kind, a few of its words, and the names
+// of the parts a path reaches.
+const brief = (f: Field): Obj => ({
+  key: f.key,
+  takes: f.takes,
+  ...(f.list ? { list: true } : {}),
+  ...(f.required ? { required: true } : {}),
+  ...(f.unsets === true ? { unsets: true } : {}),
+  ...(f.words.length === 0
+    ? {}
+    : f.words.length <= WORDS
+      ? { words: f.words }
+      : { words: f.words.slice(0, WORDS), moreWords: f.words.length - WORDS }),
+  ...(f.description === undefined ? {} : { description: f.description }),
+  ...(f.parts === undefined ? {} : { parts: f.parts.map((p) => p.key) }),
+  ...(f.tagged === undefined ? {} : { tagged: f.tagged.map((t) => t.tag) }),
+});
+
+// A narrowed field: all its words, and its parts and members briefly.
+const full = (f: Field): Obj => ({
+  ...brief(f),
+  moreWords: f.words.length > MANY ? f.words.length - MANY : undefined,
+  ...(f.words.length === 0 ? {} : { words: f.words.slice(0, MANY) }),
+  ...(f.parts === undefined ? {} : { parts: f.parts.map(brief) }),
+  ...(f.tagged === undefined
+    ? {}
+    : {
+        tagged: f.tagged.map((t) => ({
+          tag: t.tag,
+          ...(t.description === undefined ? {} : { description: t.description }),
+          parts: t.parts.map(brief),
+        })),
+      }),
+});
+
+const partOf = (f: Field, key: string): Field | undefined =>
+  f.parts?.find((p) => p.key === key) ??
+  (() => {
+    const t = f.tagged?.find((m) => m.tag === key);
+    return t === undefined
+      ? undefined
+      : ({
+          key: t.tag,
+          takes: ["json"],
+          words: [],
+          list: false,
+          required: false,
+          ...(t.description === undefined ? {} : { description: t.description }),
+          parts: t.parts,
+        } satisfies Field);
+  })();
+
+const typeOf = (view: SchemaView, type: string): TypeInfo | undefined =>
+  view.types.find((t) => t.type === type);
+
+/** The sections of a type's view a path starts with. */
+export const SECTIONS = ["filters", "fields", "actions"] as const;
+
+/** `describe` with nothing: every record type, and where to go next. */
+export const index = (view: SchemaView): Obj => ({
+  contract: view.contract,
+  types: view.types.map((t) => ({
+    type: t.type,
+    ...(t.description === undefined ? {} : { description: t.description }),
+    find: t.filters !== undefined,
+    creates: t.creates,
+    actions: t.actions.length,
+  })),
+  also: ["choices"],
+  next: [
+    { tool: "describe", arguments: { type: "<a type above>" } },
+    { tool: "describe", arguments: { type: "choices" } },
+    { tool: "describe", arguments: { code: "<a code an answer named>" } },
+  ],
+});
+
+/** A type's view: its `find` filters and sorts, its record's fields and its actions. */
+const typeView = (t: TypeInfo): Obj => ({
+  type: t.type,
+  ...(t.description === undefined ? {} : { description: t.description }),
+  find: t.filters === undefined ? false : { filters: t.filters.map(brief), sorts: t.sorts },
+  creates: t.creates,
+  variants: t.variants.map((v) => ({
+    ref: v.ref.map(brief),
+    fields: v.spec.map(brief),
+  })),
+  actions: t.actions.map((a) => ({
+    code: a.code,
+    message: a.message,
+    carries: a.carries,
+    params: a.params.map((p) => p.key),
+  })),
+});
+
+const nothing = (what: string, near: ReadonlyArray<string>): Obj => ({
+  error: `no such ${what}`,
+  ...(near.length === 0 ? {} : { allowed: near }),
+});
+
+/**
+ * `describe {type}`, and with `path` the one field, filter or action it
+ * names: `["filters", key, ...parts]`, `["fields", key, ...parts]` or
+ * `["actions", code, ...params]`.  `type` may also be `choices`.
+ */
+export const describeType = (
+  view: SchemaView,
+  type: string,
+  path: ReadonlyArray<string> | undefined,
+): Obj => {
+  if (type === "choices") {
+    if (path === undefined || path.length === 0) return { type, choices: view.choices.map(brief) };
+    const [key, ...rest] = path;
+    const f = view.choices.find((c) => c.key === key);
+    if (f === undefined)
+      return nothing(
+        "choice",
+        view.choices.map((c) => c.key),
+      );
+    return narrowed(f, rest, `choices ${key}`);
+  }
+  const t = typeOf(view, type);
+  if (t === undefined) return nothing("record type", [...view.types.map((x) => x.type), "choices"]);
+  if (path === undefined || path.length === 0) return typeView(t);
+  const [section, key, ...rest] = path;
+  if (section === "actions") {
+    const a = t.actions.find((x) => x.code === key);
+    if (a === undefined)
+      return nothing(
+        "action",
+        t.actions.map((x) => x.code),
+      );
+    if (rest.length === 0)
+      return { action: a.code, message: a.message, carries: a.carries, params: a.params.map(full) };
+    const p = a.params.find((x) => x.key === rest[0]);
+    if (p === undefined)
+      return nothing(
+        "param",
+        a.params.map((x) => x.key),
+      );
+    return narrowed(p, rest.slice(1), `${a.code} ${p.key}`);
+  }
+  if (section !== "filters" && section !== "fields") return nothing("section", SECTIONS);
+  const fields = section === "filters" ? (t.filters ?? []) : t.variants.flatMap((v) => v.spec);
+  if (key === undefined)
+    return nothing(
+      "field",
+      fields.map((f) => f.key),
+    );
+  const f = fields.find((x) => x.key === key);
+  if (f === undefined)
+    return nothing(
+      section === "filters" ? "filter" : "field",
+      fields.map((x) => x.key),
+    );
+  return narrowed(f, rest, `${section} ${key}`);
+};
+
+const narrowed = (f: Field, rest: ReadonlyArray<string>, at: string): Obj => {
+  let node = f;
+  const walked: Array<string> = [];
+  for (const step of rest) {
+    const next = partOf(node, step);
+    if (next === undefined)
+      return nothing(`part of ${at}${walked.length === 0 ? "" : ` ${walked.join(" ")}`}`, [
+        ...(node.parts?.map((p) => p.key) ?? []),
+        ...(node.tagged?.map((t) => t.tag) ?? []),
+      ]);
+    walked.push(step);
+    node = next;
+  }
+  return full(node);
+};
+
+/** `describe {code}`: the English words of the code, whichever kind of code it is. */
+export const describeCode = (view: SchemaView, code: string, kinds: ReadonlyArray<string>): Obj => {
+  const found = kinds.flatMap((kind) => {
+    const message = view.message(kind, code);
+    return message === undefined ? [] : [{ kind, message }];
+  });
+  return found.length === 0 ? nothing("code", []) : { code, meanings: found };
+};

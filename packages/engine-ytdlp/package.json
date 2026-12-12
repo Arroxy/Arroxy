@@ -1,0 +1,23 @@
+{
+  "name": "@arroxy/engine-ytdlp",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "node ../../scripts/heavy.ts run --label typecheck -- tsc -p ."
+  },
+  "dependencies": {
+    "@arroxy/engine": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@arroxy/dev": "workspace:*",
+    "@arroxy/fixture-site": "workspace:*",
+    "@arroxy/manifest": "workspace:*",
+    "@effect/platform-node": "catalog:",
+    "@effect/vitest": "catalog:"
+  }
+}

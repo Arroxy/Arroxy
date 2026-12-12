@@ -1,0 +1,124 @@
+// What the core's modules pass each other: steps, holds and how a started
+// step ends (ARCHITECTURE.md, Modules; ARCHITECTURE.md, Waits).  Contract types appear only
+// in the front and where a module builds what the front sends; a hold's or a
+// failure's code and params are the contract's, since the front sends them
+// as they are.
+
+import type { failures, holds, reworkEnds } from "@arroxy/contract/codes";
+import type { Schema } from "effect";
+
+import type { Micros } from "./time.ts";
+
+// The probe; the main output's fetch; each extra's own step: its subtitle
+// tracks' fetch, its thumbnail's fetch and SponsorBlock's segments; the
+// main output's pass (Media's, when its files need one), and its split
+// into chapters (the planner's `split`), which clients see as a pass; Media's files of
+// their own (subtitle files, the thumbnail as JPEG, the description, NFO);
+// and the delivery (ARCHITECTURE.md, Tasks, "Steps are worked out").  Each
+// has an id of its own, which Sites, Media and the Dispatcher key by.  A
+// subtitles-only task's main fetch is its `subtitles` step.
+export type StepKind =
+  | "probe"
+  | "fetch"
+  | "subtitles"
+  | "thumbnail"
+  | "segments"
+  | "pass"
+  | "split"
+  | "files"
+  | "deliver";
+export const stepKinds: ReadonlyArray<StepKind> = [
+  "probe",
+  "fetch",
+  "subtitles",
+  "thumbnail",
+  "segments",
+  "pass",
+  "split",
+  "files",
+  "deliver",
+];
+// How the contract names a step: the extras' fetches are fetches, told
+// apart by the output they get; Media's files of their own and the split
+// into chapters are passes.
+export const contractStepOf = (
+  k: StepKind,
+): {
+  readonly kind: "probe" | "fetch" | "segments" | "pass" | "deliver";
+  readonly output?: "subtitles" | "thumbnail";
+} =>
+  k === "subtitles" || k === "thumbnail"
+    ? { kind: "fetch", output: k }
+    : k === "files" || k === "split"
+      ? { kind: "pass" }
+      : { kind: k };
+
+// A step is worked out, never stored: its task, the epoch it belongs to
+// and its kind name it (ARCHITECTURE.md, Tasks, "Steps are worked out").
+// `on`: the entry a list task's probe step is about (a nested list's walk,
+// or an item entry's entry probe); absent, the task's own link.
+export interface StepRef {
+  readonly task: string;
+  readonly epoch: number;
+  readonly kind: StepKind;
+  readonly on?: string;
+}
+// The task's own probe, never a list task's step about one of its entries
+// (nor the probe of a task a list added: its Sites caller says so).
+export const ownProbe = (s: StepRef) => s.kind === "probe" && s.on === undefined;
+export const stepId = (s: StepRef) =>
+  `${s.task}.${s.epoch}.${s.kind}${s.on === undefined ? "" : `.${s.on}`}`;
+
+// A coded thing as the front sends it: one of the contract's codes, with
+// that code's params in their encoded type.  The front puts both on the wire
+// as they are, so a param the contract doesn't take must not type-check here:
+// brands are type-only, and every param is a string, an int or an enum.  A
+// param's filter, such as an `Instant`'s RFC 3339 form or a count's floor,
+// isn't a type: its producer keeps it.
+type Coded<T extends { readonly [code: string]: { readonly params: Schema.Struct.Fields } }> = {
+  readonly [C in keyof T & string]: {
+    readonly code: C;
+    readonly params: Schema.Struct<T[C]["params"]>["Encoded"];
+  };
+}[keyof T & string];
+
+// A hold's code with that code's params.
+export type HoldReason = Coded<typeof holds>;
+
+// What the module running a step answers when the step can't start or go
+// on.  `keys` are event keys only their owner understands; the Dispatcher
+// only compares them.
+export type Hold = HoldReason & {
+  readonly since: Micros;
+  readonly until?: Micros;
+  readonly keys: ReadonlyArray<string>;
+  readonly startNow: boolean;
+  readonly tryNow: boolean;
+};
+
+export type Failed = Coded<typeof failures>;
+
+// Why a rework ended without making its output again, beside any failure.
+export type ReworkRefused = Coded<typeof reworkEnds>;
+
+// How a started step ends.
+export type Ended<A> =
+  | { readonly _tag: "done"; readonly value: A }
+  | { readonly _tag: "hold"; readonly hold: Hold }
+  | { readonly _tag: "gone" }
+  | { readonly _tag: "failed"; readonly failure: Failed };
+
+export interface Progress {
+  readonly done?: number;
+  readonly total?: number;
+  readonly unit?: "bytes" | "entries" | "seconds" | "percent";
+  readonly rate?: number;
+  // When it should end at `rate`, as an RFC 3339 time.
+  readonly eta?: string;
+  // `total` is an estimate, which moves as the work goes on.
+  readonly estimate?: true;
+}
+
+// The failure "removed at its site", naming the site (ARCHITECTURE.md,
+// Library, "`gone` ends the task").
+export const goneAt = (site: string): Failed => ({ code: "gone", params: { site } });

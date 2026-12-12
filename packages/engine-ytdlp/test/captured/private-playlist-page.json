@@ -1,0 +1,27 @@
+{
+  "tool": "yt-dlp",
+  "version": "2026.10.26",
+  "captured": "2026-11-18T16:13:53.058Z",
+  "command": [
+    "yt-dlp",
+    "--ignore-config",
+    "--no-plugin-dirs",
+    "--no-update",
+    "--no-remote-components",
+    "--no-js-runtimes",
+    "--js-runtimes",
+    "node:node",
+    "--flat-playlist",
+    "--playlist-items",
+    "0",
+    "-J",
+    "--",
+    "https://www.youtube.com/playlist?list=PLXOvUjlF51HI"
+  ],
+  "exit": 1,
+  "stdout": ["null"],
+  "stderr": [
+    "WARNING: [youtube:tab] YouTube said: The playlist does not exist.",
+    "ERROR: [youtube:tab] PLXOvUjlF51HI: YouTube said: The playlist does not exist."
+  ]
+}

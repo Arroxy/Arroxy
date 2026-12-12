@@ -1,0 +1,20 @@
+{
+  "name": "@arroxy/bgutils",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "node ../../scripts/heavy.ts run --label typecheck -- tsc -p ."
+  },
+  "dependencies": {
+    "bgutils-js": "catalog:",
+    "jsdom": "catalog:"
+  },
+  "devDependencies": {
+    "@types/jsdom": "catalog:",
+    "@types/node": "catalog:"
+  }
+}

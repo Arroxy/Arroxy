@@ -1,0 +1,253 @@
+# The release build on GitHub, for the release gate: every package a
+# release lists, built and signed from the `commit` input on each OS's
+# runner, its files waiting on a draft release for the gate runner
+# (scripts/release-build.ts says what goes there).  A build naming the
+# shipping feed makes the release's own draft, which becomes tag
+# v<version> only when the maintainer publishes it once the gate passed;
+# every other build's draft is its run's, never published.
+#
+# Run on `main` only: the `release` environment admits no other branch,
+# the draft job skips any other, and every job refuses a commit `main`
+# doesn't hold before running any of its code.  The jobs' token can't
+# publish a release draft: the repository's ruleset keeps `v*` tags to the
+# maintainer.  Only the build
+# jobs enter the environment, so one approval starts all three, and only
+# their build step sees its keys, each OS's own.  No actions and no cache,
+# so nothing outside this repository runs with the keys; each step is a
+# call to the script.
+#
+# The Windows packages carry the shell's native module (a Windows-only
+# addon that holds a shutdown until the daemon drains), which the
+# `session` job cross-builds on Linux with Rust and MinGW and puts on the
+# run's draft, for the Windows build to download with the job's token;
+# `sums` deletes it once every build is done, so it ships on its own
+# nowhere.  A matrix's jobs share their `needs`, so all three builds wait
+# for it and one approval still starts them; a module that doesn't build
+# fails only the Windows build, which can't get it, and the others go on.
+name: release
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "The commit to build, in full (main must hold it)"
+        required: true
+      version:
+        description: "The version the packages are built as, x.y.z"
+        required: true
+      feed:
+        description: "The feed every package names; empty: the shipping one, and the draft is the release's"
+        required: false
+        default: ""
+      test_feed:
+        description: "Also build every package naming this feed, for the gate's update answers (optional)"
+        required: false
+        default: ""
+permissions: {}
+jobs:
+  draft:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      id: ${{ steps.draft.outputs.id }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: checkout
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "commit must be a full SHA" >&2; exit 1; }
+          # main's commits alone, no files, in a folder of their own: main
+          # must hold the commit before any of its code runs.
+          git init -q --bare main.git
+          git -C main.git fetch -q --filter=tree:0 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" main
+          git -C main.git merge-base --is-ancestor "$COMMIT" FETCH_HEAD ||
+            { echo "main doesn't hold $COMMIT" >&2; exit 1; }
+          git init -q src
+          git -C src remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git -C src fetch -q --depth 1 origin "$COMMIT"
+          git -C src checkout -q --detach FETCH_HEAD
+      - name: node
+        working-directory: src
+        run: bash scripts/ci-node.sh
+      - name: install
+        working-directory: src
+        run: bash scripts/ci-install.sh
+      - name: draft
+        id: draft
+        working-directory: src
+        # Through the environment, never pasted into the script: the inputs
+        # are data, whatever they hold.
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          FEED: ${{ inputs.feed }}
+        run: node scripts/release-build.ts draft --version "$VERSION" --feed "$FEED"
+  session:
+    needs: draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: checkout
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "commit must be a full SHA" >&2; exit 1; }
+          # main's commits alone, no files, in a folder of their own: main
+          # must hold the commit before any of its code runs.
+          git init -q --bare main.git
+          git -C main.git fetch -q --filter=tree:0 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" main
+          git -C main.git merge-base --is-ancestor "$COMMIT" FETCH_HEAD ||
+            { echo "main doesn't hold $COMMIT" >&2; exit 1; }
+          git init -q src
+          git -C src remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git -C src fetch -q --depth 1 origin "$COMMIT"
+          git -C src checkout -q --detach FETCH_HEAD
+      - name: node
+        working-directory: src
+        run: bash scripts/ci-node.sh
+      # The image's rustup with a pinned toolchain and Windows' standard
+      # library, so a build of one commit always makes the same module, and
+      # Ubuntu's MinGW; the crates Cargo.lock names are fetched first, since
+      # the build is offline.  A failure here leaves no module on the draft,
+      # which the Windows build's own step then names.
+      - name: build
+        continue-on-error: true
+        working-directory: src
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ needs.draft.outputs.id }}
+          RUSTUP_TOOLCHAIN: "1.99.1"
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target x86_64-pc-windows-gnu
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends gcc-mingw-w64-x86-64
+          (cd packages/shell/native && cargo fetch --locked)
+          mkdir "$RUNNER_TEMP/session"
+          node packages/shell/native/build.ts "$RUNNER_TEMP/session/session.node"
+          node scripts/release-build.ts upload "$RUNNER_TEMP/session"
+  build:
+    needs: [draft, session]
+    environment: release
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, windows-2025, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: checkout
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "commit must be a full SHA" >&2; exit 1; }
+          # main's commits alone, no files, in a folder of their own: main
+          # must hold the commit before any of its code runs.
+          git init -q --bare main.git
+          git -C main.git fetch -q --filter=tree:0 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" main
+          git -C main.git merge-base --is-ancestor "$COMMIT" FETCH_HEAD ||
+            { echo "main doesn't hold $COMMIT" >&2; exit 1; }
+          git init -q src
+          git -C src config core.autocrlf false
+          git -C src remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git -C src fetch -q --depth 1 origin "$COMMIT"
+          git -C src checkout -q --detach FETCH_HEAD
+      - name: node
+        working-directory: src
+        run: bash scripts/ci-node.sh
+      - name: tools
+        working-directory: src
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ needs.draft.outputs.id }}
+        run: node scripts/release-build.ts tools "$RUNNER_TEMP/tools"
+      - name: install
+        working-directory: src
+        run: bash scripts/ci-install.sh
+      # The Flatpak's build needs flatpak and Flathub's runtimes.
+      - name: flatpak
+        if: runner.os == 'Linux'
+        working-directory: src
+        run: bash scripts/ci-flatpak.sh
+      - name: session
+        if: runner.os == 'Windows'
+        working-directory: src
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ needs.draft.outputs.id }}
+        run: |
+          node scripts/release-build.ts session "$RUNNER_TEMP/session.node" || {
+            echo "no native module to package: the session job's build says why" >&2
+            exit 1
+          }
+          echo "SESSION=$RUNNER_TEMP/session.node" >>"$GITHUB_ENV"
+      - name: build
+        working-directory: src
+        env:
+          VERSION: ${{ inputs.version }}
+          FEED: ${{ inputs.feed }}
+          TEST_FEED: ${{ inputs.test_feed }}
+          CSC_LINK: ${{ runner.os == 'macOS' && secrets.CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ runner.os == 'macOS' && secrets.CSC_KEY_PASSWORD || '' }}
+          APPLE_API_KEY: ${{ runner.os == 'macOS' && secrets.APPLE_API_KEY || '' }}
+          APPLE_API_KEY_ID: ${{ runner.os == 'macOS' && secrets.APPLE_API_KEY_ID || '' }}
+          APPLE_API_ISSUER: ${{ runner.os == 'macOS' && secrets.APPLE_API_ISSUER || '' }}
+          FLATPAK_GPG_PRIVATE_KEY: ${{ runner.os == 'Linux' && secrets.FLATPAK_GPG_PRIVATE_KEY || '' }}
+        run: |
+          node scripts/release-build.ts build --release --tools "$RUNNER_TEMP/tools" --version "$VERSION" \
+            ${FEED:+--feed "$FEED"} ${TEST_FEED:+--test-feed "$TEST_FEED"} \
+            ${SESSION:+--session "$SESSION"} --out "$RUNNER_TEMP/release"
+      - name: upload
+        working-directory: src
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ needs.draft.outputs.id }}
+        run: node scripts/release-build.ts upload "$RUNNER_TEMP/release/draft"
+  sums:
+    needs: [draft, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: checkout
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "commit must be a full SHA" >&2; exit 1; }
+          # main's commits alone, no files, in a folder of their own: main
+          # must hold the commit before any of its code runs.
+          git init -q --bare main.git
+          git -C main.git fetch -q --filter=tree:0 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" main
+          git -C main.git merge-base --is-ancestor "$COMMIT" FETCH_HEAD ||
+            { echo "main doesn't hold $COMMIT" >&2; exit 1; }
+          git init -q src
+          git -C src remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git -C src fetch -q --depth 1 origin "$COMMIT"
+          git -C src checkout -q --detach FETCH_HEAD
+      - name: node
+        working-directory: src
+        run: bash scripts/ci-node.sh
+      - name: sums
+        working-directory: src
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ needs.draft.outputs.id }}
+        run: node scripts/release-build.ts sums

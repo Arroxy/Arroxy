@@ -1,0 +1,23 @@
+{
+  "notes": {
+    "v1_0_0": {
+      "command-line_lead": "Arroxy en ligne de commande",
+      "command-line": "Ajoutez des liens, suivez-les, mettez-les en pause et reprenez-les depuis un terminal avec la commande arroxy, pour que vos scripts et votre propre agent IA puissent aussi utiliser Arroxy.",
+      "import": "Si vous utilisiez l'ancien Arroxy, la nouvelle version propose au premier lancement de reprendre vos paramètres, vos profils et les sources de vos connexions, en affichant d'abord un aperçu. Votre file d'attente, votre historique et vos connexions d'Explorer ne sont pas repris : un lien déjà téléchargé sera donc téléchargé à nouveau si vous le collez de nouveau.",
+      "known-reddit-lists": "Problème connu : les listes New, Hot et Rising d'un subreddit ne se téléchargent pas, car Reddit les refuse. Les listes Top et Best, les publications individuelles et les vidéos fonctionnent si vous êtes connecté à Reddit, et Arroxy vous le signale quand cela arrive.",
+      "known-tumblr-limit": "Problème connu : les téléchargements Tumblr partagent un même quota quotidien avec tous ceux qui utilisent le même téléchargeur. Quand il est épuisé, vos téléchargements Tumblr attendent qu'il soit réinitialisé, à moins que vous n'ajoutiez votre propre clé Tumblr dans Paramètres.",
+      "library-types_lead": "Des noms de fichiers adaptés à ce que vous créez",
+      "library-types": "Indiquez s'il s'agit de musique, de séries, de films, de podcasts, de mangas, d'images ou d'autre chose, ou laissez Arroxy le déduire du lien. Arroxy nomme et numérote alors les fichiers en conséquence.",
+      "site-profile_lead": "Un profil pour chaque site",
+      "site-profile": "Cochez « Mémoriser » à côté du profil de la barre d'ajout, et chaque lien de ce site l'utilisera, jusqu'à ce que vous le changiez sur l'écran Sites. Si vous ne cochez pas « Mémoriser », le profil choisi ne vaut que pour ce téléchargement.",
+      "sites_lead": "Photos, galeries et mangas, pas seulement des vidéos",
+      "sites": "Téléchargez depuis Instagram, X, Bluesky, Tumblr, Imgur, DeviantArt et MangaDex, ainsi que depuis des liens directs vers des images.",
+      "mcp-adapter_lead": "Votre agent IA peut utiliser Arroxy",
+      "mcp-adapter": "Ajoutez Arroxy en un clic depuis le nouvel écran Agents à une application d'agent compatible MCP, comme Claude Desktop, Grok Build, VS Code, LM Studio ou Kiro, ou donnez à votre agent de programmation, comme Claude Code ou Codex, le prompt affiché dans Agents. Votre agent peut alors télécharger des liens et des playlists, les suivre jusqu'à leurs fichiers, découvrir pourquoi quelque chose est bloqué et le mettre en pause ou le réessayer, et votre application d'agent vous demande votre accord avant de supprimer quoi que ce soit ou de refaire un fichier que vous avez déjà.",
+      "mcp-questions": "Quand un téléchargement pose une question, comme le type de résultat à créer ou les entrées d'une playlist à prendre, une application d'agent IA qui affiche des formulaires vous la pose dans un formulaire quand elle s'y prête, et la refuser revient à choisir Ne pas télécharger dans Arroxy ; sinon, l'agent reçoit la question pour y répondre ou vous la poser.",
+      "mcp-site-text-marked": "Le texte qui vient d'un site web, comme le titre d'une vidéo ou le nom de la personne qui l'a mise en ligne, parvient à votre agent IA via MCP marqué comme provenant du site, pour qu'une page ne puisse pas faire passer ses mots pour vos instructions.",
+      "queue-troubles_lead": "Une seule ligne et une seule solution pour de nombreux téléchargements",
+      "queue-troubles": "Quand de nombreux téléchargements attendent ou échouent pour la même raison, l'écran Téléchargements les affiche sur une seule ligne qui indique pourquoi et combien, et la solution proposée, comme « Réessayer maintenant » ou « Choisir un dossier », s'applique à chacun d'eux. Un bouton sur l'en-tête « Action requise » réessaie vos téléchargements en échec en une seule action, en indiquant leur nombre et, s'il en laisse de côté, pourquoi, et les téléchargements qui attendent une connexion reprennent d'eux-mêmes dès que vous vous connectez."
+    }
+  }
+}

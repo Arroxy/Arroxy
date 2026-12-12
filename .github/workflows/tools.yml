@@ -1,0 +1,74 @@
+# Started by hand on `main` (Actions > tools > Run workflow): builds a new
+# tools list from main's pins and publishes it to both of its hosts
+# (scripts/tools/publish.ts).  Neither host is trusted: cores check
+# every file against the signed list, which names them.  The hosts' public
+# addresses are the `tools` environment's variables and the keys its
+# secrets, the one place they live; the public key
+# cores ship is `scripts/tools/shipped.json`'s, which the signing key must
+# match: it admits only `main` and waits for the maintainer's approval,
+# and only the publish step sees them.  No actions and no cache.
+name: tools
+on:
+  workflow_dispatch:
+    inputs:
+      pull:
+        description: "Versions the list must not carry, for a build back to an unlisted one: <tool>@<version>,… (a taken-down tool goes in scripts/tools/taken-down.json instead)"
+        required: false
+        default: ""
+      first:
+        description: "Publish from no list, when no host serves one yet"
+        type: boolean
+        default: false
+      # After a publish that moves hosts, scripts/tools/shipped.json's url
+      # must name one of the new ones, or a release build finds no list.
+      move_hosts:
+        description: "Let the new list name other hosts than the one served now"
+        type: boolean
+        default: false
+permissions: {}
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    environment: tools
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: checkout
+        run: |
+          git init -q src
+          git -C src remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git -C src fetch -q --depth 1 origin "$GITHUB_SHA"
+          git -C src checkout -q --detach FETCH_HEAD
+      - name: node
+        working-directory: src
+        run: bash scripts/ci-node.sh
+      - name: install
+        working-directory: src
+        run: bash scripts/ci-install.sh
+      # build.ts fetches a source part pinned to a Subversion revision with svn.
+      - name: subversion
+        run: command -v svn || { sudo apt-get update -q && sudo apt-get install -y -q subversion; }
+      - name: publish
+        working-directory: src
+        # Through the environment, never pasted into the script: the inputs
+        # are data, whatever they hold.
+        env:
+          PULL: ${{ inputs.pull }}
+          FIRST: ${{ inputs.first }}
+          MOVE_HOSTS: ${{ inputs.move_hosts }}
+          STORE_URL: ${{ vars.TOOLS_URL }}
+          TOOLS_REPO: ${{ vars.TOOLS_GITHUB_REPO }}
+          TOOLS_TAG: ${{ vars.TOOLS_GITHUB_TAG }}
+          ARROXY_TOOLS_KEY: ${{ secrets.ARROXY_TOOLS_KEY }}
+          STORE_TOKEN: ${{ secrets.TOOLS_STORE_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.TOOLS_GITHUB_TOKEN }}
+        run: |
+          flags=()
+          [ -n "$PULL" ] && flags+=(--pull "$PULL")
+          [ "$FIRST" = true ] && flags+=(--first)
+          [ "$MOVE_HOSTS" = true ] && flags+=(--move-hosts)
+          node scripts/tools/publish.ts \
+            --store-url "$STORE_URL" \
+            --github-repo "$TOOLS_REPO" --github-tag "$TOOLS_TAG" "${flags[@]}"

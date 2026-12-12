@@ -1,0 +1,13 @@
+{
+  "name": "@arroxy/fixture-site",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "node ../../scripts/heavy.ts run --label typecheck -- tsc -p ."
+  },
+  "testSupport": true
+}

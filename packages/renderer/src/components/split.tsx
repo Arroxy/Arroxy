@@ -1,0 +1,267 @@
+// A screen's main area with a side pane, such as the queue and a task's
+// details. Side by side while the main area keeps its minimum beside the
+// pane, with a border the user drags; in less room, the pane is a page
+// over the main area, with Back where close was. Which one is decided
+// by the room this area has, not the window's width, so a collapsed sidebar
+// gives the pane its room. Neither the main area nor the pane ever remounts
+// when the pane opens, moves between beside and page, or the window resizes,
+// so a half-made answer or an edit in the pane, and the queue's scroll and
+// filters, stay; focus stays where it was in the pane too.
+// When the pane closes, or stops being a page, with focus nowhere,
+// focus goes back to what the main area last had focused, such as the row
+// the pane details; a list row redrawn since (it moved section) is found
+// again by its key.
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { usePanelRef } from "react-resizable-panels";
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
+import { PaneForm } from "@/components/pane";
+import { rowKeyOf, rowOf } from "@/components/list-grid";
+import { useText } from "@/i18n";
+import { cn } from "@/lib/utils";
+
+// Sizes in rem, so they follow the window's zoom: the main area's minimum
+// beside the pane, the pane's minimum, and its usual width (DESIGN.md, One
+// width for every pane).
+const mainMin = 25;
+const sideUsual = 36;
+/** The narrowest a pane or a page beside a list is shown, in rem (DESIGN.md, One width for every pane). */
+export const paneMin = 20;
+
+// The pane's width in rem, one for every pane, a convenience of this window, kept per device.
+const widthKey = "arroxy.split.pane";
+const savedWidth = () => {
+  try {
+    const n = Number(localStorage.getItem(widthKey));
+    return Number.isFinite(n) && n > 0 ? n : undefined;
+  } catch {
+    return undefined;
+  }
+};
+const keepWidth = (rem: number | undefined) => {
+  try {
+    if (rem === undefined) localStorage.removeItem(widthKey);
+    else localStorage.setItem(widthKey, rem.toFixed(2));
+  } catch {
+    // Not kept: the next start opens the pane at its usual width.
+  }
+};
+
+/** The width an element is laid out at, in rem, measured before paint and on every resize. */
+export function useWidth() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    setWidth(el.getBoundingClientRect().width / rem());
+    const o = new ResizeObserver(([e]) => e && setWidth(e.contentRect.width / rem()));
+    o.observe(el);
+    return () => o.disconnect();
+  }, []);
+  return [ref, width] as const;
+}
+
+/** Where a page shows: not open, beside its main area, or as a page over it. */
+export type Form = "closed" | "beside" | "page";
+
+/**
+ * Where a page shows in the room an area has, and where focus goes as it
+ * moves. Put `ref` on the area, which holds both the main area and the page,
+ * and spread `mainProps` on the main area, the part a page covers: covered,
+ * it is laid out as it was but invisible and out of reach.
+ *
+ * The page shows beside the main area while the area's `width` (rem) keeps
+ * `mainMin` beside the page's minimum (`beside`, whether or not it is open);
+ * unmeasured, before the first layout, counts as beside, so nothing covers or
+ * takes focus yet. `form` is where an open page is. As it covers the main
+ * area, focus there or on nothing goes to `page()`, the element that takes it;
+ * as it stops covering, focus on nothing, or left in a page that closed, goes
+ * `home()`, such as the row the page showed, as does focus left in a popup
+ * that is closing as the page does. Focus anywhere else, such as on the
+ * sidebar or a find field that opened the page, stays.
+ */
+export function useCover({
+  mainMin,
+  open,
+  page,
+  home,
+}: {
+  mainMin: number;
+  /** Whether a page is open: beside, or over the main area in less room. */
+  open: boolean;
+  page: () => HTMLElement | null;
+  home: () => void;
+}) {
+  const [ref, width] = useWidth();
+  const main = useRef<HTMLDivElement>(null);
+  const beside = width === 0 || width >= mainMin + paneMin;
+  const form: Form = !open ? "closed" : beside ? "beside" : "page";
+  const was = useRef(form);
+  useLayoutEffect(() => {
+    const from = was.current;
+    was.current = form;
+    if (from === form) return;
+    const at = document.activeElement;
+    const none = !at || at === document.body;
+    const p = page();
+    if (form === "page") {
+      if (none || main.current?.contains(at)) p?.focus();
+    } else if (
+      none ||
+      // Left in a popup that is closing, such as the sidebar sliding away
+      // after the Escape before this one, focus is on nothing that stays.
+      (from === "page" && form === "closed" && (p?.contains(at) || !!at.closest("[data-closed]")))
+    )
+      home();
+  });
+  const covered = form === "page";
+  const mainProps = { ref: main, inert: covered, className: covered ? "invisible" : "" };
+  return { ref, width, beside, form, mainProps };
+}
+
+/**
+ * Puts the pane's one DOM node wherever it is shown. Moving a node drops
+ * the focus inside it, so the control that had it gets it back.
+ */
+function Host({ node, kept }: { node: HTMLElement; kept: { current: HTMLElement | undefined } }) {
+  return (
+    <div
+      className="flex min-h-0 min-w-0 flex-1 flex-col"
+      ref={(el) => {
+        if (!el || node.parentElement === el) return;
+        el.append(node);
+        const at = document.activeElement;
+        if ((!at || at === document.body) && kept.current && node.contains(kept.current))
+          kept.current.focus({ preventScroll: true });
+      }}
+    />
+  );
+}
+
+export function Split({
+  main,
+  side,
+  label,
+  back,
+}: {
+  main: React.ReactNode;
+  /** The pane, or nothing while none is open. */
+  side: React.ReactNode;
+  /** The pane's accessible name. */
+  label: string;
+  /** Where the page's Back leads, as its accessible name ("Back to Downloads"); the pane's own frame closes it. */
+  back: string;
+}) {
+  const x = useText();
+  const pane = usePanelRef();
+  // The pane renders once, into this node, which moves between beside and page.
+  const [node] = useState(() => {
+    const n = document.createElement("div");
+    n.className = "flex min-h-0 min-w-0 flex-1 flex-col outline-none";
+    // A page focuses the pane itself, so focus there is kept like any in it.
+    n.tabIndex = -1;
+    return n;
+  });
+  // The control in the pane that last had focus, given back when the node moves.
+  const kept = useRef<HTMLElement>(undefined);
+  useLayoutEffect(() => {
+    const onIn = (e: FocusEvent) => (kept.current = e.target as HTMLElement);
+    // Focus leaving for somewhere else is the user's: a move leaves it on nothing.
+    const onOut = (e: FocusEvent) => {
+      if (e.relatedTarget && !node.contains(e.relatedTarget as Node)) kept.current = undefined;
+    };
+    node.addEventListener("focusin", onIn);
+    node.addEventListener("focusout", onOut);
+    return () => {
+      node.removeEventListener("focusin", onIn);
+      node.removeEventListener("focusout", onOut);
+    };
+  }, [node]);
+  // The main area's last focus, and its row's key in case the row is redrawn.
+  const home = useRef<{ el: HTMLElement; key: string | undefined }>(undefined);
+  const { ref, width, form, mainProps } = useCover({
+    mainMin,
+    open: !!side,
+    page: () => node,
+    home: () => {
+      const h = home.current;
+      if (!h) return;
+      (h.el.isConnected ? h.el : h.key === undefined ? null : rowOf(ref.current, h.key))?.focus();
+    },
+  });
+  const rem = (n: number) => `${n}rem`;
+  const paneForm = useMemo(() => ({ page: form === "page", back }), [form, back]);
+  // One group always, so the main area keeps its place in the tree.
+  return (
+    <div
+      ref={ref}
+      className="relative flex min-h-0 min-w-0 flex-1"
+      onFocus={(e) => {
+        // Only the main area's own focus: the pane's bubbles here through its portal.
+        if (!mainProps.ref.current?.contains(e.target)) return;
+        home.current = { el: e.target, key: rowKeyOf(e.target) };
+      }}
+    >
+      {createPortal(<PaneForm.Provider value={paneForm}>{side}</PaneForm.Provider>, node)}
+      <ResizablePanelGroup
+        orientation="horizontal"
+        onLayoutChanged={(layout, meta) => {
+          const pct = meta.requestedLayout?.["side"] ?? layout["side"];
+          if (meta.isUserInteraction && pct !== undefined) keepWidth((pct * width) / 100);
+        }}
+      >
+        <ResizablePanel
+          id="main"
+          minSize={form === "beside" ? rem(mainMin) : 0}
+          className="flex min-w-0"
+          inert={mainProps.inert}
+        >
+          {/* Under a page, the main area waits as it was: laid out, scrolled, out of reach. */}
+          <div {...mainProps} className={cn("flex min-w-0 flex-1", mainProps.className)}>
+            {main}
+          </div>
+        </ResizablePanel>
+        {form === "beside" ? (
+          <>
+            <ResizableHandle
+              aria-label={x.t("split.resize")}
+              title={x.t("split.resizeHint")}
+              disableDoubleClick
+              onDoubleClick={() => {
+                keepWidth(undefined);
+                pane.current?.resize(rem(sideUsual));
+              }}
+            />
+            <ResizablePanel
+              id="side"
+              panelRef={pane}
+              defaultSize={rem(savedWidth() ?? sideUsual)}
+              minSize={rem(paneMin)}
+              maxSize={rem(Math.max(paneMin, width - mainMin))}
+              groupResizeBehavior="preserve-pixel-size"
+              className="flex min-w-0"
+            >
+              <aside className="flex min-w-0 flex-1 flex-col bg-background" aria-label={label}>
+                <Host node={node} kept={kept} />
+              </aside>
+            </ResizablePanel>
+          </>
+        ) : null}
+      </ResizablePanelGroup>
+      {form === "page" ? (
+        // Focus lands on the pane inside the page, so the page's name is heard and Tab goes on to Back.
+        <section
+          data-page=""
+          aria-label={label}
+          className="absolute inset-0 flex min-w-0 flex-col bg-background"
+        >
+          {/* The window's page now, the screen's own heading under it out of reach. */}
+          <h1 className="sr-only">{label}</h1>
+          <Host node={node} kept={kept} />
+        </section>
+      ) : null}
+    </div>
+  );
+}

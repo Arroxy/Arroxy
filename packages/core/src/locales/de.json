@@ -1,0 +1,23 @@
+{
+  "notes": {
+    "v1_0_0": {
+      "command-line_lead": "Arroxy in der Befehlszeile",
+      "command-line": "Links hinzufügen, verfolgen, pausieren und fortsetzen – im Terminal mit dem Befehl arroxy, damit auch Ihre Skripte und Ihr eigener KI-Agent Arroxy nutzen können.",
+      "import": "Wenn Sie das frühere Arroxy verwendet haben, bietet Arroxy beim ersten Start an, Ihre Einstellungen, Ihre Profile und die Herkunft Ihrer Anmeldungen zu übernehmen – vorher mit einer Vorschau. Ihre Warteschlange, Ihr Verlauf und Ihre Anmeldungen in „Erkunden“ bleiben zurück, sodass ein Link, den Sie schon heruntergeladen haben, erneut heruntergeladen wird, wenn Sie ihn wieder einfügen.",
+      "known-reddit-lists": "Bekanntes Problem: Die Listen „New“, „Hot“ und „Rising“ eines Subreddits werden nicht heruntergeladen, weil Reddit sie verweigert. Die Listen „Top“ und „Best“, einzelne Beiträge und Videos funktionieren, wenn Sie bei Reddit angemeldet sind, und Arroxy weist darauf hin, wenn das passiert.",
+      "known-tumblr-limit": "Bekanntes Problem: Tumblr-Downloads teilen sich ein tägliches Kontingent mit allen, die dasselbe Download-Tool verwenden. Ist es aufgebraucht, warten Ihre Tumblr-Downloads, bis es zurückgesetzt wird, oder Sie fügen unter „Einstellungen“ einen eigenen Tumblr-Schlüssel hinzu.",
+      "library-types_lead": "Dateinamen passend zu dem, was Sie aufbauen",
+      "library-types": "Geben Sie an, ob es Musik, Serien, Filme, Podcasts, Manga, Bilder oder etwas anderes ist, oder lassen Sie Arroxy anhand des Links entscheiden – Arroxy benennt und nummeriert die Dateien passend dazu.",
+      "site-profile_lead": "Ein Profil für jede Website",
+      "site-profile": "Aktivieren Sie „Merken“ neben dem Profil in der Eingabeleiste, und jeder Link von dieser Website erhält es, bis Sie es auf dem Bildschirm „Websites“ ändern. Ein Profil, das ohne Häkchen gewählt wird, gilt nur für diesen Download.",
+      "sites_lead": "Fotos, Galerien und Manga, nicht nur Videos",
+      "sites": "Laden Sie Inhalte von Instagram, X, Bluesky, Tumblr, Imgur, DeviantArt und MangaDex sowie über direkte Bild-Links herunter.",
+      "mcp-adapter_lead": "Ihr KI-Agent kann Arroxy nutzen",
+      "mcp-adapter": "Fügen Sie Arroxy mit einem Klick auf der neuen Seite „Agenten“ zu einer Agenten-App hinzu, die MCP spricht, etwa Claude Desktop, Grok Build, VS Code, LM Studio oder Kiro, oder geben Sie Ihrem Coding-Agenten, etwa Claude Code oder Codex, den Prompt, den „Agenten“ anzeigt. Ihr Agent kann dann Links und Playlists herunterladen, sie bis zu ihren Dateien verfolgen, herausfinden, warum etwas hängt, und es pausieren oder wiederholen; Ihre Agenten-App fragt Sie, bevor er etwas löscht oder eine Datei neu erstellt, die Sie bereits haben.",
+      "mcp-questions": "Wenn ein Download eine Frage stellt, etwa welche Art erstellt oder welche Einträge einer Playlist übernommen werden sollen, legt eine KI-Agenten-App, die Formulare anzeigt, sie Ihnen dort vor, sofern sie in ein Formular passt; sie abzulehnen entspricht „Nicht herunterladen“ in Arroxy. Andernfalls erhält der Agent die Frage, um sie zu beantworten oder Ihnen zu stellen.",
+      "mcp-site-text-marked": "Text von einer Website, etwa der Titel eines Videos oder der Name seines Uploaders, erreicht Ihren KI-Agenten über MCP als Text der Website gekennzeichnet, sodass eine Seite ihre Worte nicht als Ihre Anweisungen ausgeben kann.",
+      "queue-troubles_lead": "Eine Zeile und eine Lösung für viele Downloads",
+      "queue-troubles": "Wenn viele Downloads aus demselben Grund warten oder fehlschlagen, zeigt „Downloads“ sie in einer einzigen Zeile an, die Grund und Anzahl nennt, und die angebotene Lösung, etwa „Jetzt versuchen“ oder „Ordner auswählen“, gilt für alle davon. Eine Schaltfläche an der Überschrift „Wartet auf Sie“ wiederholt Ihre fehlgeschlagenen Downloads auf einmal und nennt dabei die Anzahl und, falls sie welche auslässt, den Grund, und Downloads, die auf eine Anmeldung warten, laufen von selbst weiter, sobald Sie sich anmelden."
+    }
+  }
+}

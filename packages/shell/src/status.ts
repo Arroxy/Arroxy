@@ -1,0 +1,350 @@
+// What the tray, the taskbar and the dock show of the queue, and the words
+// the shell's own verbs answer with, from the core's records as they come.
+// No product rule: the core weighs the one figure, counts Needs you
+// and each section of Downloads and offers the queue's Pause
+// or Resume; this only presents them.
+// Plain Node, so tests run it without Electron.
+
+import type { TaskSection } from "@arroxy/contract/base";
+import { type Names, namer, noNames } from "@arroxy/client/names";
+import { type Coded, skipText, text, waitText } from "@arroxy/client/text";
+import type { actions } from "@arroxy/contract/codes";
+import type { Hotkey as HotkeyKeys } from "@arroxy/contract/writes";
+import { say, spoken, translate } from "./say.ts";
+
+/** The queue's record, as far as the shell reads it. */
+export interface QueueSeen {
+  readonly want?: string;
+  // Each section of Downloads counted.
+  readonly sections?: ReadonlyArray<{
+    readonly key: { readonly section?: string };
+    readonly count: number;
+  }>;
+  // How many tasks need a person: Needs you from an older core.
+  readonly needsPerson?: { readonly count: number };
+  // Needs you as the core counts it: its tasks and its own notices
+  // that need a person.
+  readonly needsYou?: number;
+  // Absent while idle; `done` and `total` absent while unknown; `estimate`
+  // while the total is one; `share`, how far the work is, where that isn't
+  // `done` over `total`.
+  readonly progress?: {
+    readonly done?: number;
+    readonly total?: number;
+    readonly estimate?: true;
+    readonly share?: number;
+  };
+  readonly actions?: ReadonlyArray<Action>;
+  // The core's record's notices; `needsPerson` ones are notified.
+  readonly notices?: ReadonlyArray<NoticeSeen>;
+}
+
+/** A notice on the core's record, as the shell's notification reads it. */
+export interface NoticeSeen {
+  readonly id: string;
+  readonly at: string;
+  readonly code: string;
+  readonly message: string;
+  readonly params?: unknown;
+  readonly needsPerson?: boolean;
+}
+
+/** An action as the core offers it: a code, its words and the call it sends. */
+export interface Action {
+  readonly code: string;
+  readonly message: string;
+  readonly params?: unknown;
+  readonly call: { readonly _tag: string; readonly [k: string]: unknown };
+}
+
+export interface TrayStatus {
+  // The menu's first line, and the tooltip after the app's name.
+  readonly line: string;
+  // The taskbar's and the dock's bar: a fraction, `indeterminate` while
+  // the core can't size the batch yet, or none while idle.
+  readonly progress: number | "indeterminate" | undefined;
+  readonly paused: boolean;
+  // The queue's own Pause downloads or Resume downloads.
+  readonly toggle: Action | undefined;
+  // The toggle's words, as the catalog has them.
+  readonly toggleLabel: string | undefined;
+  // Restart to update's words, once the core's copy of the app's update is
+  // down (see docs/adr/0011-every-request-on-the-users-route.md); the core offers it only to the app on its own computer.
+  readonly restart: string | undefined;
+}
+
+// The sites and tools the connected core names; keys until it answers.
+let known: Names | undefined;
+const name = () => namer(translate(), known ?? noNames, spoken());
+
+/** Sets the names of the core the shell is connected to; none once it is gone. */
+export const useNames = (n: Names | undefined): void => void (known = n);
+
+/** An action's label, in the catalog's words, which every client shows for its code. */
+export const actionLabel = (a: Coded): string => text(translate(), "action", a, undefined, name());
+
+/** A notice's words, in the catalog's. */
+const noticeText = (n: Coded): string => text(translate(), "notice", n, undefined, name());
+
+/** Why a write or an add skipped something, in the catalog's words. */
+const skipWords = (s: {
+  readonly code: string;
+  readonly message?: string;
+  readonly params?: unknown;
+}) => skipText(translate(), s, name());
+
+const restartToUpdate: keyof typeof actions = "restart_to_update";
+const downloadingSection: typeof TaskSection.strict.Type = "downloading";
+
+/** The queue as the tray shows it. */
+export const trayStatus = (q: QueueSeen): TrayStatus => {
+  const paused = q.want === "paused";
+  const downloading = q.sections?.find((g) => g.key.section === downloadingSection)?.count ?? 0;
+  const p = q.progress;
+  const progress =
+    p === undefined
+      ? undefined
+      : p.done !== undefined && p.total !== undefined && p.total > 0
+        ? Math.min(1, p.share ?? p.done / p.total)
+        : "indeterminate";
+  const need = q.needsYou ?? q.needsPerson?.count ?? 0;
+  const toggle = q.actions?.find(
+    (a) => a.code === "pause_downloads" || a.code === "resume_downloads",
+  );
+  return {
+    line: say("tray.line", {
+      mode: paused ? "paused" : downloading === 0 ? "idle" : "busy",
+      count: downloading,
+      progress: typeof progress !== "number" ? "none" : p?.estimate === true ? "estimate" : "exact",
+      percent: typeof progress === "number" ? Math.floor(progress * 100) : 0,
+      need,
+    }),
+    progress,
+    paused,
+    toggle,
+    toggleLabel: toggle === undefined ? undefined : actionLabel(toggle),
+    restart: (() => {
+      const a = q.actions?.find((x) => x.code === restartToUpdate);
+      return a === undefined ? undefined : actionLabel(a);
+    })(),
+  };
+};
+
+/** What `edit` or `remove` reports, as far as the shell reads it. */
+export interface WriteSeen {
+  readonly results: ReadonlyArray<{
+    readonly revision?: number;
+    readonly skipped: ReadonlyArray<Skipped>;
+    readonly notices: ReadonlyArray<Coded>;
+  }>;
+  readonly notices: ReadonlyArray<Coded>;
+}
+
+/** A skipped item, as the core reports it. */
+interface Skipped {
+  readonly code: string;
+  readonly message?: string;
+  readonly params?: unknown;
+}
+
+/**
+ * An action's call after its dry run: what applying it costs, such as a
+ * gap in a live recording, for the user to confirm, and the call to apply,
+ * `atomic` with each item's revision from the dry run, so it lands only as
+ * the user saw it (ARCHITECTURE.md, Contract and handshake, "`edit` takes a batch").
+ */
+export const reviewed = (a: Action, dry: WriteSeen) => {
+  const { _tag, ...payload } = a.call;
+  const batch = (payload["batch"] as ReadonlyArray<object> | undefined) ?? [];
+  return {
+    costs: [...dry.notices, ...dry.results.flatMap((r) => r.notices)].map(noticeText),
+    method: _tag,
+    payload: {
+      ...payload,
+      batch: batch.map((item, i) => {
+        const revision = dry.results[i]?.revision;
+        return revision === undefined ? item : { ...item, revision };
+      }),
+      atomic: true,
+    },
+  };
+};
+
+/** What an applied write didn't do, in the core's words. */
+export const skippedText = (r: WriteSeen) => r.results.flatMap((x) => x.skipped).map(skipWords);
+
+/** A device's global shortcut, as the contract types it. */
+export type Hotkey = typeof HotkeyKeys.strict.Type;
+
+/**
+ * The shortcut as Electron's accelerator: `primary` is Cmd on macOS and
+ * Ctrl elsewhere, `alt` is Option on macOS; the contract's key names are
+ * Electron's.
+ */
+export const accelerator = (h: Hotkey): string =>
+  [
+    ...(h.modifiers.includes("primary") ? ["CommandOrControl"] : []),
+    ...(h.modifiers.includes("alt") ? ["Alt"] : []),
+    ...(h.modifiers.includes("shift") ? ["Shift"] : []),
+    h.key,
+  ].join("+");
+
+const arrows: Record<string, string> = { Up: "↑", Down: "↓", Left: "←", Right: "→" };
+
+/** The shortcut as a person reads it on `platform`: ⌥⇧⌘D on macOS, Ctrl+Alt+Shift+D elsewhere. */
+export const keysText = (h: Hotkey, platform: NodeJS.Platform): string => {
+  const key = arrows[h.key] ?? h.key;
+  const has = (m: Hotkey["modifiers"][number]) => h.modifiers.includes(m);
+  return platform === "darwin"
+    ? `${has("alt") ? "⌥" : ""}${has("shift") ? "⇧" : ""}${has("primary") ? "⌘" : ""}${key}`
+    : [
+        ...(has("primary") ? ["Ctrl"] : []),
+        ...(has("alt") ? ["Alt"] : []),
+        ...(has("shift") ? ["Shift"] : []),
+        key,
+      ].join("+");
+};
+
+interface DevicePrefs {
+  readonly language?: string;
+  readonly notifications?: boolean;
+  readonly hotkeyOn?: boolean;
+  readonly hotkey?: Hotkey;
+  readonly closeToTray?: boolean;
+  readonly clipboardWatch?: boolean;
+}
+
+/** A device's record, as far as the shell reads it: its own, else shipped. */
+export interface DeviceSeen {
+  readonly spec?: DevicePrefs;
+  readonly shipped?: DevicePrefs;
+}
+
+/** The device's preferences the shell applies: its language, shortcut, Close to tray, notifications and the clipboard watch. */
+export const devicePrefs = (d: DeviceSeen) => {
+  const on = d.spec?.hotkeyOn ?? d.shipped?.hotkeyOn ?? false;
+  const key = d.spec?.hotkey ?? d.shipped?.hotkey;
+  return {
+    language: d.spec?.language ?? d.shipped?.language,
+    hotkey: on ? key : undefined,
+    closeToTray: d.spec?.closeToTray ?? d.shipped?.closeToTray ?? true,
+    notifications: d.spec?.notifications ?? d.shipped?.notifications ?? true,
+    clipboardWatch: d.spec?.clipboardWatch ?? d.shipped?.clipboardWatch ?? false,
+  };
+};
+
+/** A task's wait, as the shell reads it. */
+interface WaitSeen {
+  readonly _tag: string;
+  readonly message: string;
+  readonly step?: string;
+  readonly hold?: Coded;
+}
+
+/** What an `add`'s report says, as far as the shell reads it. */
+export interface AddSeen {
+  readonly outcome: string;
+  readonly tasks: ReadonlyArray<{
+    readonly state?: { readonly wait?: WaitSeen };
+  }>;
+  readonly skipped: ReadonlyArray<Skipped>;
+  readonly notices: ReadonlyArray<Coded>;
+}
+
+/** The notification that answers Download the copied link. */
+export const addedText = (links: ReadonlyArray<string>, r: AddSeen) => {
+  const n = r.tasks.length;
+  const said = [
+    ...r.tasks.flatMap((t) =>
+      t.state?.wait?._tag === "question" ? [waitText(translate(), t.state.wait, name())] : [],
+    ),
+    ...r.skipped.map(skipWords),
+    ...r.notices.map(noticeText),
+  ];
+  const title =
+    r.outcome === "refused"
+      ? say("notice.nothingAdded")
+      : r.outcome === "existing"
+        ? say("notice.alreadySubscribed")
+        : say("notice.added", { count: n });
+  const link = r.outcome !== "refused" && links.length === 1 ? [links[0]!] : [];
+  return { title, body: [...link, ...said].join("\n") };
+};
+
+/** A task that needs a person, as the shell's notification reads it. */
+export interface NeedsSeen {
+  readonly ref: unknown;
+  readonly epoch: number;
+  readonly input?: { readonly url?: string; readonly path?: string };
+  readonly state?: {
+    readonly wait?: WaitSeen;
+    readonly failure?: Coded;
+  };
+}
+
+/**
+ * Tells the user, through `notify`, of tasks that came to need a person
+ * (the core's `needsPerson`), as the watch of them sends each: a task once
+ * per attempt and reason (a failure, or a question or hold of one step
+ * and code), so a pause and Resume, which take it out of the
+ * set and back, tell nothing new, while a Retry that fails again, or a
+ * failure after a question, does.  Records that come within one `later`
+ * are one notification.  The core record's notices that need a person,
+ * such as a tool that can't be set up, are told each once, as they come.
+ * With notifications off, tasks and notices are still marked told, so
+ * turning them on tells none of the old ones.  Remembers for the app's run,
+ * so a start tells once what already needs the user.
+ */
+export const needsYou = (
+  notify: (title: string, body: string) => void,
+  later: (f: () => void) => void = (f) => void setTimeout(f, 500),
+) => {
+  const told = new Set<string>();
+  const waiting: Array<NeedsSeen> = [];
+  let on = true;
+  let pending = false;
+  const tell = () => {
+    pending = false;
+    const fresh = waiting.splice(0).filter((t) => {
+      const w = t.state?.wait;
+      const why =
+        t.state?.failure === undefined ? `${w?._tag}:${w?.step}:${w?.hold?.code}` : "failed";
+      const key = `${JSON.stringify(t.ref)}#${t.epoch}#${why}`;
+      if (told.has(key)) return false;
+      told.add(key);
+      return true;
+    });
+    const [t, ...more] = fresh;
+    if (t === undefined || !on) return;
+    if (more.length > 0)
+      return notify(say("notice.manyNeedYou", { count: fresh.length }), say("notice.openToSee"));
+    const { failure, wait } = t.state ?? {};
+    const why =
+      failure !== undefined
+        ? text(translate(), "failure", failure, undefined, name())
+        : wait === undefined
+          ? undefined
+          : waitText(translate(), wait, name());
+    const what = t.input?.url ?? t.input?.path;
+    notify(say("notice.oneNeedsYou"), [why, what].filter((l) => l !== undefined).join("\n"));
+  };
+  return {
+    notifications: (value: boolean) => void (on = value),
+    notices: (ns: ReadonlyArray<NoticeSeen>) => {
+      const fresh = ns.filter((n) => {
+        const key = `notice#${n.id}#${n.at}`;
+        if (n.needsPerson !== true || told.has(key)) return false;
+        told.add(key);
+        return true;
+      });
+      if (fresh.length > 0 && on)
+        notify(say("notice.appNeedsYou"), fresh.map(noticeText).join("\n"));
+    },
+    task: (t: NeedsSeen) => {
+      waiting.push(t);
+      if (pending) return;
+      pending = true;
+      later(tell);
+    },
+  };
+};

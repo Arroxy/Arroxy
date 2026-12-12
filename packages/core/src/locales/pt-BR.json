@@ -1,0 +1,23 @@
+{
+  "notes": {
+    "v1_0_0": {
+      "command-line_lead": "Arroxy na linha de comando",
+      "command-line": "Adicione links, acompanhe-os, pause e retome downloads no terminal com o comando arroxy, para que seus scripts e seu próprio agente de IA também possam usar o Arroxy.",
+      "import": "Se você usava o Arroxy anterior, ele oferece, na primeira inicialização, importar suas configurações, seus perfis e a origem dos seus logins, mostrando uma prévia antes. Sua fila, seu histórico e seus logins do Explorar ficam para trás, então um link que você já baixou será baixado de novo se você colá-lo novamente.",
+      "known-reddit-lists": "Problema conhecido: as listas New, Hot e Rising de um subreddit não são baixadas, porque o Reddit as recusa. Listas Top e Best, publicações individuais e vídeos funcionam quando você está logado no Reddit, e o Arroxy avisa quando isso acontece.",
+      "known-tumblr-limit": "Problema conhecido: os downloads do Tumblr compartilham uma cota diária com todos que usam a mesma ferramenta de download. Quando ela acaba, seus downloads do Tumblr ficam em espera até que seja renovada, ou você pode adicionar sua própria chave do Tumblr em Configurações.",
+      "library-types_lead": "Arquivos nomeados conforme o que você está montando",
+      "library-types": "Diga se é música, séries, filmes, podcasts, mangá, imagens ou outra coisa, ou deixe o Arroxy decidir pelo link. Ele então nomeia e numera os arquivos de acordo.",
+      "site-profile_lead": "Um perfil para cada site",
+      "site-profile": "Marque Lembrar ao lado do perfil da barra de adicionar e todo link desse site passa a usá-lo, até você alterá-lo na tela Sites. Um perfil escolhido sem marcar Lembrar vale só para aquele download.",
+      "sites_lead": "Fotos, galerias e mangás, não só vídeos",
+      "sites": "Baixe do Instagram, X, Bluesky, Tumblr, Imgur, DeviantArt e MangaDex e também de links diretos de imagens.",
+      "mcp-adapter_lead": "Seu agente de IA pode usar o Arroxy",
+      "mcp-adapter": "Adicione o Arroxy com um clique, pela nova tela Agentes, a um aplicativo de agente compatível com MCP, como Claude Desktop, Grok Build, VS Code, LM Studio ou Kiro, ou dê ao seu agente de programação, como Claude Code ou Codex, o prompt mostrado em Agentes. Assim, seu agente pode baixar links e playlists, acompanhá-los até os arquivos, descobrir por que algo está travado e pausar ou tentar novamente, e seu aplicativo de agente pergunta a você antes de excluir qualquer coisa ou refazer um arquivo que você já tem.",
+      "mcp-questions": "Quando um download faz uma pergunta, como que tipo criar ou quais entradas de uma playlist pegar, um aplicativo de agente de IA que mostra formulários faz a pergunta a você ali quando ela cabe em um, e recusá-la equivale a Não baixar no Arroxy; caso contrário, o agente recebe a pergunta para responder ou para fazer a você.",
+      "mcp-site-text-marked": "Textos que vêm de um site, como o título de um vídeo ou o nome de quem o enviou, chegam ao seu agente de IA via MCP marcados como do próprio site, para que uma página não consiga fazer as palavras dela passarem por instruções suas.",
+      "queue-troubles_lead": "Uma linha e uma solução para muitos downloads",
+      "queue-troubles": "Quando muitos downloads esperam ou falham pelo mesmo motivo, a tela Downloads os mostra em uma única linha que diz por que e quantos são, e a solução oferecida, como “Tentar agora” ou “Escolher uma pasta”, vale para todos eles. Um botão no título “Aguardando você” tenta novamente seus downloads com falha em uma única ação, dizendo quantos são e, se deixar algum de fora, por quê, e os downloads que aguardam um login continuam sozinhos assim que você fizer login."
+    }
+  }
+}

@@ -1,0 +1,813 @@
+// How a computer gets the right daemon (ARCHITECTURE.md, Daemon): the
+// app's private start, run here on plain Node as the app runs it on its own
+// binary, and `connect()`'s computer path around it, against real daemons.
+
+import { type ChildProcess, spawn } from "node:child_process";
+import { EventEmitter } from "node:events";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { fileURLToPath } from "node:url";
+import { Effect, Exit, Fiber } from "effect";
+import { TestClock } from "effect/testing";
+import { afterEach, expect, it, vi } from "vitest";
+import {
+  connect,
+  ended,
+  ensure,
+  hello,
+  type Launch,
+  LOCK_LOOK_MS,
+  LOCK_LOOKS,
+  openApp,
+  released,
+  stop,
+} from "@arroxy/client/node/connect";
+import { DAEMON_EXIT, readLifecycle } from "@arroxy/contract/handshake";
+import { discoveryPath } from "@arroxy/os/discovery";
+import { startDaemon, whyNoSession } from "../src/daemon.ts";
+
+// A test that holds a window of the lock read open: while `read` is set, it
+// answers in place of the real read, everywhere in this file's process.
+const lockRead = vi.hoisted(() => ({
+  read: undefined as ((dataFolder: string) => boolean | undefined) | undefined,
+}));
+vi.mock("@arroxy/os/lock", async (original) => {
+  const real = await original<typeof import("@arroxy/os/lock")>();
+  return {
+    ...real,
+    lockHeld: (dataFolder: string) =>
+      lockRead.read === undefined ? real.lockHeld(dataFolder) : lockRead.read(dataFolder),
+  };
+});
+
+const entry = fileURLToPath(import.meta.resolve("@arroxy/core/main"));
+
+// Each folder's daemon is stopped, and its drain waited out, before the
+// folder goes.  Windows frees a killed daemon's files a moment after its
+// lock, so the removal tries again as Node's own retries do.
+const folders: Array<string> = [];
+afterEach(async () => {
+  lockRead.read = undefined;
+  for (const dir of folders.splice(0)) {
+    const data = path.join(dir, "data");
+    // A folder a test put where the lock is, to make it unreadable: no lock ever reads free with it.
+    const lock = path.join(data, "lock.db");
+    if (fs.statSync(lock, { throwIfNoEntry: false })?.isDirectory())
+      fs.rmSync(lock, { recursive: true });
+    await Effect.runPromiseExit(stop(data, "test"));
+    await Effect.runPromise(released(data));
+    await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10 });
+  }
+});
+const folder = () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-shell-"));
+  folders.push(dir);
+  return { data: path.join(dir, "data"), home: path.join(dir, "home") };
+};
+// Where the app's daemon writes all it prints, which its crash dialog names.
+const daemonLog = (data: string) => path.join(data, "daemon.log");
+// The events of the lifecycle lines in the log of `data`, once one of them
+// is `event`.
+const logged = (data: string, event: string) =>
+  new Promise<ReadonlyArray<string>>((resolve) => {
+    const events = () =>
+      (fs.existsSync(daemonLog(data)) ? fs.readFileSync(daemonLog(data), "utf8") : "")
+        .split("\n")
+        .flatMap((l) => readLifecycle(l)?.event ?? []);
+    const watcher = fs.watch(data, () => {
+      if (!events().includes(event)) return;
+      watcher.close();
+      resolve(events());
+    });
+  });
+// The real core, as the app starts it, but looking for no tool on this
+// computer, which no test here is about.
+const args = ["--no-tool-search"];
+const appStart = (home: string) => startDaemon({ runtime: process.execPath, entry, home, args });
+const startIdOf = async (data: string) =>
+  (await Effect.runPromise(hello(data, "test"))).daemon.startId;
+
+it("the app starts a daemon when none runs, opens a session with it, and sees it close as stopped when the daemon stops", async () => {
+  const f = folder();
+  const started = await Effect.runPromise(ensure(f.data, "test", appStart(f.home)));
+  expect({ started: started.started, replaced: started.replaced }).toEqual({
+    started: true,
+    replaced: false,
+  });
+  const seen = await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const s = yield* connect(f.data, "test");
+        yield* stop(f.data, "test");
+        yield* s.closed;
+        return { ended: yield* ended(f.data, s.hello.daemon.startId) };
+      }),
+    ),
+  );
+  // The session's `hello.state` is the greeting's, and a daemon that was
+  // still starting then may be ready when the session opens, so a session
+  // that opened is the proof of readiness, not that field.
+  expect(seen).toEqual({ ended: "stopped" });
+});
+
+it("once the app's session closes, a daemon still serving reads as running and one that died without draining as crashed, and the app's next connect, which finds its endpoint dead, finds that start crashed", async () => {
+  const f = folder();
+  await Effect.runPromise(ensure(f.data, "test", appStart(f.home)));
+  const after = await Effect.runPromise(
+    Effect.gen(function* () {
+      // The session breaks on the app's side; the daemon keeps serving.
+      const first = yield* Effect.scoped(Effect.map(connect(f.data, "test"), (s) => s.hello));
+      const broke = yield* ended(f.data, first.daemon.startId);
+      const died = yield* Effect.scoped(
+        Effect.gen(function* () {
+          const s = yield* connect(f.data, "test");
+          process.kill(s.hello.daemon.pid, "SIGKILL");
+          yield* s.closed;
+          return {
+            startId: s.hello.daemon.startId,
+            now: yield* ended(f.data, s.hello.daemon.startId),
+          };
+        }),
+      );
+      const next = yield* Effect.flip(Effect.scoped(connect(f.data, "test")));
+      return {
+        broke,
+        died: died.now,
+        // Windows may still take the connection on the dying daemon's pipe
+        // and close it: an endpoint that closes the connection as it opens
+        // names its start as one that doesn't answer does (connect.ts
+        // `local`), and the app asks the same of both.
+        next: {
+          endpointDead: next.code === "unreachable" || next.code === "closed",
+          ofTheKilled: next.startId === died.startId,
+        },
+        why: yield* whyNoSession(next, (startId: string) => ended(f.data, startId)),
+      };
+    }),
+  );
+  // The next connect names the start whose endpoint it found dead.
+  expect(after).toEqual({
+    broke: "running",
+    died: "crashed",
+    next: { endpointDead: true, ofTheKilled: true },
+    why: "crashed",
+  });
+});
+
+// The app: a process that starts the daemon of the folder it is given, as
+// the shell does, says so, then waits to be killed.
+const app = `
+import { Effect } from "effect";
+import { startDaemon } from ${JSON.stringify(new URL("../src/daemon.ts", import.meta.url).href)};
+const [data, home, entry, ...args] = process.argv.slice(1);
+await Effect.runPromise(startDaemon({ runtime: process.execPath, entry, home, args })(data));
+console.log("started");
+setInterval(() => {}, 1e6);
+`;
+
+it("a launch after the app crashed adopts the daemon it left running", async () => {
+  const f = folder();
+  const crashing = spawn(
+    process.execPath,
+    ["--input-type=module", "-e", app, f.data, f.home, entry, ...args],
+    { cwd: import.meta.dirname, detached: true, stdio: ["ignore", "pipe", "inherit"] },
+  );
+  await new Promise((resolve, reject) => {
+    crashing.stdout.once("data", resolve);
+    crashing.once("exit", (code) =>
+      reject(new Error(`The app exited (${code}) before it started`)),
+    );
+  });
+  const first = await startIdOf(f.data);
+  const gone = new Promise((r) => crashing.once("exit", r));
+  // Its whole process group on POSIX, as a crash of the app takes it.
+  if (process.platform === "win32") crashing.kill("SIGKILL");
+  else process.kill(-crashing.pid!, "SIGKILL");
+  await gone;
+  const again = await Effect.runPromise(ensure(f.data, "test", appStart(f.home)));
+  expect(again).toMatchObject({
+    hello: { daemon: { startId: first } },
+    started: false,
+    replaced: false,
+  });
+});
+
+it("a daemon from an older app version is stopped and replaced; a newer one is left alone, and so is a ready one at the user's Restart", async () => {
+  const f = folder();
+  const start = appStart(f.home);
+  await Effect.runPromise(ensure(f.data, "test", start));
+  const first = await startIdOf(f.data);
+  // Clients of the lowest version semantic versioning orders, and of one
+  // above any release: the running daemon is newer than the first and older
+  // than the second.
+  const fromOlderApp = await Effect.runPromise(
+    ensure(f.data, "test", start, { version: "0.0.0-0" }),
+  );
+  expect(fromOlderApp).toMatchObject({ hello: { daemon: { startId: first } }, replaced: false });
+  const fromNewerApp = await Effect.runPromise(
+    ensure(f.data, "test", start, { version: "999999.0.0" }),
+  );
+  expect(fromNewerApp.replaced).toBe(true);
+  expect(fromNewerApp.hello.daemon.startId).not.toBe(first);
+  expect(await startIdOf(f.data)).toBe(fromNewerApp.hello.daemon.startId);
+  const restarted = await Effect.runPromise(ensure(f.data, "test", start, { replaceFailed: true }));
+  // The same daemon: its first hello may still have said starting.
+  expect(restarted).toMatchObject({
+    hello: { daemon: { startId: fromNewerApp.hello.daemon.startId } },
+    started: false,
+    replaced: false,
+  });
+});
+
+// The app starts no other daemon until the user asks, and their
+// Restart is that ask (ARCHITECTURE.md, Daemon, "Startup state").
+it("a daemon whose boot failed is kept by a launch and replaced by the user's Restart, unless a newer app's", async () => {
+  const f = folder();
+  fs.mkdirSync(f.data, { recursive: true });
+  // Hand-written: a file of something else where the database goes, which
+  // SQLite reads as not a database.
+  fs.writeFileSync(path.join(f.data, "arroxy.db"), "not a database");
+  const start = appStart(f.home);
+  const failed = await Effect.runPromise(ensure(f.data, "test", start));
+  expect(failed.hello.state.code).toBe("failed");
+  const launched = await Effect.runPromise(ensure(f.data, "test", start));
+  expect(launched).toMatchObject({ hello: failed.hello, started: false });
+  // A client of the lowest version semantic versioning orders.
+  const fromOlderApp = await Effect.runPromise(
+    ensure(f.data, "test", start, { version: "0.0.0-0", replaceFailed: true }),
+  );
+  expect(fromOlderApp).toMatchObject({ hello: failed.hello, started: false });
+  const restarted = await Effect.runPromise(ensure(f.data, "test", start, { replaceFailed: true }));
+  expect(restarted.started).toBe(true);
+  expect(restarted.hello.daemon.startId).not.toBe(failed.hello.daemon.startId);
+  expect(await startIdOf(f.data)).toBe(restarted.hello.daemon.startId);
+});
+
+it("a start that fails before the daemon listens says why, by the daemon's code", async () => {
+  const f = folder();
+  fs.writeFileSync(f.data, "a file where the data folder goes");
+  const exit = await Effect.runPromiseExit(ensure(f.data, "test", appStart(f.home)));
+  expect(Exit.isFailure(exit) ? exit.cause.reasons : []).toMatchObject([
+    {
+      error: {
+        code: "not_started",
+        failure: {
+          code: "data_folder_unwritable",
+          params: { path: f.data },
+          message: "Can't write the data folder",
+        },
+      },
+    },
+  ]);
+});
+
+it("a runtime the OS refuses to run fails the start not_started, naming it in the user's words", async () => {
+  const f = folder();
+  // A path through a file: on macOS and Linux Node throws for it at once
+  // (ENOTDIR) rather than emitting, as it does for a broken install; on
+  // Windows it is simply missing, which Node emits.  Either way the user
+  // reads the same.
+  fs.mkdirSync(f.home, { recursive: true });
+  const file = path.join(f.home, "a-file");
+  fs.writeFileSync(file, "");
+  const runtime = path.join(file, "electron");
+  const exit = await Effect.runPromiseExit(
+    startDaemon({ runtime, entry, home: f.home, args })(f.data),
+  );
+  // The OS's code for why, such as ENOTDIR, varies by system.
+  const said = (Exit.isFailure(exit) ? exit.cause.reasons : []).map((r) =>
+    r._tag === "Fail"
+      ? {
+          code: (r.error as { code: string }).code,
+          message: (r.error as { message: string }).message.replace(/\([A-Z_]+\)$/, "(<code>)"),
+        }
+      : r,
+  );
+  expect(said).toEqual([
+    { code: "not_started", message: `The daemon didn't start: ${runtime} won't run (<code>)` },
+  ]);
+});
+
+// A daemon whose boot fails before it listens, in a folder that holds its log.
+const bootFails = `
+console.log(JSON.stringify({
+  event: "failed",
+  reason: { code: "database_corrupt", params: { path: "arroxy.db" }, message: "The database is damaged" },
+}));
+process.exit(${DAEMON_EXIT.bootFailed});
+`;
+
+it("a start that fails before the daemon listens says why from its log, by the daemon's code", async () => {
+  const f = folder();
+  fs.mkdirSync(f.data, { recursive: true });
+  const script = path.join(path.dirname(f.data), "boot-fails.mjs");
+  fs.writeFileSync(script, bootFails);
+  const exit = await Effect.runPromiseExit(
+    startDaemon({ runtime: process.execPath, entry: script, home: f.home })(f.data),
+  );
+  expect(Exit.isFailure(exit) ? exit.cause.reasons : []).toMatchObject([
+    {
+      error: {
+        code: "not_started",
+        failure: { code: "database_corrupt", params: { path: "arroxy.db" } },
+      },
+    },
+  ]);
+});
+
+// A start that never says a word, such as one stuck on a dead mount, and
+// takes the data folder's lock first when told to, writing its discovery
+// file as a daemon does then: it says where it runs, then waits forever.
+const stuck = `
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+const data = process.argv[process.argv.indexOf("--data") + 1];
+if (process.argv.includes("--lock")) {
+  globalThis.lock = new DatabaseSync(path.join(data, "lock.db"));
+  globalThis.lock.exec("BEGIN EXCLUSIVE");
+  fs.writeFileSync(
+    path.join(data, "discovery.json"),
+    JSON.stringify({ format: 1, endpoint: "", pid: process.pid, pidStartedAt: "0", startId: "s", token: "t" }),
+  );
+}
+fs.writeFileSync(path.join(data, "pid.tmp"), String(process.pid));
+fs.renameSync(path.join(data, "pid.tmp"), path.join(data, "pid"));
+setInterval(() => {}, 1e6);
+`;
+
+interface StuckRow {
+  readonly name: string;
+  readonly lock: boolean;
+  readonly other?: boolean;
+  readonly unreadable?: boolean;
+  /** What each read of the lock says once the start has been silent for its limit. */
+  readonly reads?: ReadonlyArray<boolean | undefined>;
+  readonly expected: { readonly exit: Exit.Exit<unknown, unknown>; readonly alive: boolean };
+}
+it.each([
+  {
+    name: "a start stuck before it takes the data folder is ended and fails not_started",
+    lock: false,
+    expected: { exit: Exit.fail(expect.objectContaining({ code: "not_started" })), alive: false },
+  },
+  {
+    // Such as a drain's, which the start's caller waits out.
+    name: "a start stuck while another daemon holds the data folder is left running, saying the folder is another's",
+    lock: false,
+    other: true,
+    expected: { exit: Exit.succeed("other"), alive: true },
+  },
+  {
+    // A read that fails once says nothing; the lock's contract has the start read again.
+    name: "a start stuck while one read of the data folder's lock fails is left running as another's, once the lock reads held",
+    lock: false,
+    other: true,
+    reads: [undefined, true],
+    expected: { exit: Exit.succeed("other"), alive: true },
+  },
+  {
+    name: "a start stuck while the data folder's lock stays unreadable is ended and fails not_started, saying so",
+    lock: false,
+    unreadable: true,
+    expected: {
+      exit: Exit.fail(
+        expect.objectContaining({
+          code: "not_started",
+          message: expect.stringContaining("whose lock can't be read"),
+        }),
+      ),
+      alive: false,
+    },
+  },
+  {
+    name: "a start stuck after it took the data folder is left running, as the daemon it ran, for Force stop",
+    lock: true,
+    expected: { exit: Exit.succeed("own"), alive: true },
+  },
+])("$name", async ({ lock, other, unreadable, reads, expected }: StuckRow) => {
+  const f = folder();
+  fs.mkdirSync(f.data, { recursive: true });
+  // A folder where the lock database should be: opening it fails, and not as a busy lock.
+  if (unreadable === true) fs.mkdirSync(path.join(f.data, "lock.db"));
+  const another = other === true ? new DatabaseSync(path.join(f.data, "lock.db")) : undefined;
+  another?.exec("BEGIN EXCLUSIVE");
+  const script = path.join(path.dirname(f.data), "stuck.mjs");
+  fs.writeFileSync(script, stuck);
+  const pidFile = path.join(f.data, "pid");
+  const watcher = fs.watch(f.data);
+  const running = new Promise<number>((resolve) =>
+    watcher.on("change", () => {
+      if (fs.existsSync(pidFile)) resolve(Number(fs.readFileSync(pidFile, "utf8")));
+    }),
+  );
+  const program = { runtime: process.execPath, entry: script, home: f.home };
+  const exit = await Effect.runPromise(
+    Effect.gen(function* () {
+      const fiber = yield* Effect.forkChild(
+        Effect.exit(startDaemon({ ...program, args: lock ? ["--lock"] : [] })(f.data)),
+        { startImmediately: true },
+      );
+      const pid = yield* Effect.promise(() => running);
+      watcher.close();
+      // The silence's limit, then the time the lock's reads may take.
+      if (reads !== undefined) {
+        let looks = 0;
+        lockRead.read = () => reads[Math.min(looks++, reads.length - 1)];
+      }
+      yield* TestClock.adjust(`${10_000 + LOCK_LOOK_MS * LOCK_LOOKS} millis`);
+      return { pid, exit: yield* Fiber.join(fiber) };
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+  const alive = (pid: number) => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const left = alive(exit.pid);
+  if (left) process.kill(exit.pid, "SIGKILL");
+  another?.close();
+  // The folder's cleanup waits for a lock that is free, which an unreadable one never is.
+  if (unreadable === true) fs.rmSync(path.join(f.data, "lock.db"), { recursive: true });
+  expect({ exit: exit.exit, alive: left }).toEqual(expected);
+});
+
+it("a translated start, as an x64 app's under Rosetta, is looked at after a minute of silence, where any other is after 10 seconds", async () => {
+  const f = folder();
+  fs.mkdirSync(f.data, { recursive: true });
+  // Another daemon holds the folder, so the look, once it comes, settles at
+  // once: the start is left running as another's.
+  const another = new DatabaseSync(path.join(f.data, "lock.db"));
+  another.exec("BEGIN EXCLUSIVE");
+  const script = path.join(path.dirname(f.data), "stuck.mjs");
+  fs.writeFileSync(script, stuck);
+  const pidFile = path.join(f.data, "pid");
+  const watcher = fs.watch(f.data);
+  const running = new Promise<number>((resolve) =>
+    watcher.on("change", () => {
+      if (fs.existsSync(pidFile)) resolve(Number(fs.readFileSync(pidFile, "utf8")));
+    }),
+  );
+  const program = { runtime: process.execPath, entry: script, home: f.home, translated: true };
+  const looks = LOCK_LOOK_MS * LOCK_LOOKS;
+  let pid: number | undefined;
+  try {
+    const { early, late } = await Effect.runPromise(
+      Effect.gen(function* () {
+        const fiber = yield* Effect.forkChild(Effect.exit(startDaemon(program)(f.data)), {
+          startImmediately: true,
+        });
+        pid = yield* Effect.promise(() => running);
+        watcher.close();
+        yield* TestClock.adjust(`${10_000 + looks} millis`);
+        const early = fiber.pollUnsafe();
+        yield* TestClock.adjust("50 seconds");
+        return { early, late: fiber.pollUnsafe() };
+      }).pipe(Effect.provide(TestClock.layer())),
+    );
+    expect(early).toBeUndefined();
+    expect(late).toEqual(Exit.succeed(Exit.succeed("other")));
+  } finally {
+    if (pid !== undefined) process.kill(pid, "SIGKILL");
+    another.close();
+  }
+});
+
+// A daemon that writes down the environment it got, then exits.
+const environment = `
+import * as fs from "node:fs";
+import * as path from "node:path";
+const data = process.argv[process.argv.indexOf("--data") + 1];
+fs.writeFileSync(path.join(data, "env.json"), JSON.stringify(process.env));
+`;
+
+it("the daemon runs in Node mode with a fixed environment, never its caller's", async () => {
+  const f = folder();
+  const script = path.join(path.dirname(f.data), "environment.mjs");
+  fs.writeFileSync(script, environment);
+  process.env["ARROXY_CALLERS_OWN"] = "leaks";
+  try {
+    await Effect.runPromiseExit(
+      startDaemon({ runtime: process.execPath, entry: script, home: f.home })(f.data),
+    );
+  } finally {
+    delete process.env["ARROXY_CALLERS_OWN"];
+  }
+  const env = JSON.parse(fs.readFileSync(path.join(f.data, "env.json"), "utf8"));
+  expect({ mode: env.ELECTRON_RUN_AS_NODE, leaked: env.ARROXY_CALLERS_OWN }).toEqual({
+    mode: "1",
+    leaked: undefined,
+  });
+});
+
+// Holds the data folder's lock as a daemon does, says so, and on a line
+// from stdin writes the discovery file it is given as its own.
+const holder = `
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+const [data, discovery] = process.argv.slice(2);
+globalThis.lock = new DatabaseSync(path.join(data, "lock.db"));
+globalThis.lock.exec("BEGIN EXCLUSIVE");
+console.log("holding");
+process.stdin.once("data", () => {
+  fs.copyFileSync(discovery, path.join(data, "discovery.tmp"));
+  fs.renameSync(path.join(data, "discovery.tmp"), path.join(data, "discovery.json"));
+});
+`;
+
+// The holder, written beside the data folder `data`.
+const holderScript = (data: string) => {
+  const script = path.join(path.dirname(data), "holder.mjs");
+  fs.writeFileSync(script, holder);
+  return script;
+};
+
+it("a start that finds the data folder held succeeds, saying the daemon is another's, and the app proves the daemon holding it once that one writes its discovery file", async () => {
+  const f = folder();
+  // A real daemon elsewhere, whose discovery file the holder takes as its own.
+  const other = folder();
+  await Effect.runPromise(ensure(other.data, "test", appStart(other.home)));
+  fs.mkdirSync(f.data, { recursive: true });
+  const holding = spawn(
+    process.execPath,
+    [holderScript(f.data), f.data, discoveryPath(other.data)],
+    {
+      stdio: ["pipe", "pipe", "inherit"],
+    },
+  );
+  const gone = new Promise((r) => holding.once("exit", r));
+  try {
+    await new Promise((resolve) => holding.stdout.once("data", resolve));
+    // The app's own start exits 3 and says the folder is another's; only
+    // then does the holder say where it listens.
+    const whose: Array<string> = [];
+    const start = (data: string) =>
+      Effect.tap(appStart(f.home)(data), (w) =>
+        Effect.sync(() => {
+          whose.push(w);
+          holding.stdin.write("go\n");
+        }),
+      );
+    const proved = await Effect.runPromise(ensure(f.data, "test", start));
+    expect({ proved, whose }).toMatchObject({
+      proved: { hello: { daemon: { startId: await startIdOf(other.data) } }, replaced: false },
+      whose: ["other"],
+    });
+  } finally {
+    holding.kill("SIGKILL");
+    await gone;
+  }
+});
+
+it("the app's daemon leaves its lifecycle lines in its log, those it writes after the app stopped reading included", async () => {
+  const f = folder();
+  await Effect.runPromise(ensure(f.data, "test", appStart(f.home)));
+  const stopped = logged(f.data, "stopped");
+  await Effect.runPromise(stop(f.data, "test"));
+  expect(await stopped).toEqual(expect.arrayContaining(["listening", "stopping", "stopped"]));
+});
+
+it.each([
+  {
+    name: "a start moves a log past a mebibyte aside, as the previous log",
+    size: 1 << 20,
+    held: false,
+    moved: true,
+  },
+  { name: "a start keeps a smaller log and adds to it", size: 1000, held: false, moved: false },
+  {
+    name: "a start that finds the folder held keeps the running daemon's log, however large",
+    size: 1 << 20,
+    held: true,
+    moved: false,
+  },
+  {
+    name: "a start that can't move the log aside adds to it",
+    size: 1 << 20,
+    held: false,
+    moved: false,
+    blocked: true,
+  },
+])("$name", async ({ size, held, moved, blocked }) => {
+  const f = folder();
+  fs.mkdirSync(f.data, { recursive: true });
+  const old = "x".repeat(size) + "\n";
+  fs.writeFileSync(daemonLog(f.data), old);
+  const previous = path.join(f.data, "daemon.previous.log");
+  // A folder that holds a file, where no rename can put the log.
+  if (blocked === true) {
+    fs.mkdirSync(previous);
+    fs.writeFileSync(path.join(previous, "kept"), "");
+  }
+  const holding = held
+    ? spawn(process.execPath, [holderScript(f.data), f.data, ""], {
+        stdio: ["pipe", "pipe", "inherit"],
+      })
+    : undefined;
+  try {
+    if (holding !== undefined) await new Promise((r) => holding.stdout!.once("data", r));
+    await Effect.runPromise(
+      startDaemon({ runtime: process.execPath, entry, home: f.home, args })(f.data),
+    );
+    const now = fs.readFileSync(daemonLog(f.data), "utf8");
+    expect({
+      previous: fs.statSync(previous, { throwIfNoEntry: false })?.isFile()
+        ? fs.readFileSync(previous, "utf8")
+        : undefined,
+      logStartsWithOld: now.startsWith(old),
+      listening: now.includes('"listening"') || held,
+    }).toEqual({ previous: moved ? old : undefined, logStartsWithOld: !moved, listening: true });
+  } finally {
+    holding?.kill("SIGKILL");
+  }
+});
+
+// The app as another client opens it: writes down the arguments it got,
+// makes sure the daemon of the folder they name runs, as the shell does
+// (`ensure` over its `startDaemon`, which starts again once when its first
+// daemon found the folder held and ended), and ends; or, told to fail, ends
+// with code 1 and starts nothing.
+const openedApp = `
+import * as fs from "node:fs";
+import { Effect } from "effect";
+import { ensure } from ${JSON.stringify(import.meta.resolve("@arroxy/client/node/connect"))};
+import { startDaemon } from ${JSON.stringify(new URL("../src/daemon.ts", import.meta.url).href)};
+const [home, entry, fail, ...args] = process.argv.slice(1);
+fs.mkdirSync(home, { recursive: true });
+fs.writeFileSync(home + "/args.json", JSON.stringify(args));
+if (fail === "fail") process.exit(1);
+const data = args[args.indexOf("--data") + 1];
+await Effect.runPromise(
+  ensure(
+    data,
+    "shell",
+    startDaemon({ runtime: process.execPath, entry, home, args: ["--no-tool-search"] }),
+  ),
+);
+`;
+const launching =
+  (home: string, fail: boolean): Launch =>
+  (args) => {
+    // What it prints goes beside its arguments, for a failure to show.
+    fs.mkdirSync(home, { recursive: true });
+    const out = fs.openSync(path.join(home, "app.out"), "w");
+    const app = spawn(
+      process.execPath,
+      ["--input-type=module", "-e", openedApp, home, entry, fail ? "fail" : "", ...args],
+      { cwd: import.meta.dirname, stdio: ["ignore", out, out] },
+    );
+    fs.closeSync(out);
+    return { process: app, release: () => app.unref() };
+  };
+
+// What the app and its daemon printed, for a failure to show: the daemon's
+// log is in the test's data folder, which is deleted after it.
+const printed = (f: { readonly home: string; readonly data: string }) =>
+  ["app.out", "daemon.log"]
+    .map((name) => {
+      const file = name === "app.out" ? path.join(f.home, name) : path.join(f.data, name);
+      return `--- ${name}\n${fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "(none)"}`;
+    })
+    .join("\n");
+
+// A reader's look at the folder's lock, as a client's while it waits for
+// the app: held from before the app's first daemon tries to take the folder
+// until that daemon finds it held and ends, which it says in its log.  The
+// caller ends it, whatever happened, before the folder is removed: on
+// Windows an open database file can't be deleted.
+const lookingAtLock = (data: string) => {
+  fs.mkdirSync(data, { recursive: true });
+  const reader = new DatabaseSync(path.join(data, "lock.db"));
+  reader.exec("BEGIN");
+  reader.prepare("SELECT count(*) FROM sqlite_master").get();
+  const log = path.join(data, "daemon.log");
+  const said = () => {
+    try {
+      return fs.readFileSync(log, "utf8").includes("lock_held");
+    } catch {
+      return false;
+    }
+  };
+  const watcher = fs.watch(data);
+  const end = () => {
+    watcher.close();
+    if (reader.isOpen) reader.close();
+  };
+  watcher.on("change", () => {
+    if (reader.isOpen && said()) end();
+  });
+  watcher.on("error", end);
+  return end;
+};
+
+// The client's open of the app, which ends with the core the app started;
+// with `look`, while the client's look at the lock is held (`lookingAtLock`).
+// What it got and what it should have, with what the app and its daemon
+// printed, for a failure to show.
+const opensHidden = async (look: boolean) => {
+  const f = folder();
+  const end = look ? lookingAtLock(f.data) : () => {};
+  try {
+    const opened = await Effect.runPromise(
+      ensure(f.data, "test", openApp("arroxy", launching(f.home, false))),
+    ).catch((e: unknown) => {
+      throw new Error(printed(f), { cause: e });
+    });
+    return {
+      got: {
+        args: JSON.parse(fs.readFileSync(path.join(f.home, "args.json"), "utf8")),
+        startId: opened.hello.daemon.startId,
+      },
+      want: { args: ["--hidden", "--data", f.data], startId: await startIdOf(f.data) },
+      printed: printed(f),
+    };
+  } finally {
+    end();
+  }
+};
+
+it("a client that finds no core opens the app hidden on its data folder, and gets the core the app starts", async () => {
+  const { got, want, printed } = await opensHidden(false);
+  expect(got, printed).toEqual(want);
+});
+
+it("a client that finds no core gets the core the app starts even when its look at the lock makes the app's first daemon find the folder held", async () => {
+  const { got, want, printed } = await opensHidden(true);
+  expect(got, printed).toEqual(want);
+});
+
+it("a client whose app ends before any core holds the folder fails not_started as the app ends", async () => {
+  const f = folder();
+  const exit = await Effect.runPromiseExit(
+    ensure(f.data, "test", openApp("arroxy", launching(f.home, true))),
+  );
+  expect(Exit.isFailure(exit) ? exit.cause.reasons : []).toMatchObject([
+    { error: { code: "not_started", message: "Arroxy closed before its core started (1)" } },
+  ]);
+});
+
+it("a client whose app file is missing, or one the OS refuses to run, fails not_started: Arroxy didn't open", async () => {
+  const f = folder();
+  // An empty file, as a broken install: Node throws for it at once
+  // (ENOEXEC, or a bad .exe on Windows) rather than emitting.  Linux hands
+  // such a file to /bin/sh, which runs it, so that row has nothing to check
+  // there; a path through a file (ENOTDIR) throws there too.
+  const refused = path.join(f.home, process.platform === "win32" ? "refused.exe" : "refused");
+  fs.mkdirSync(f.home, { recursive: true });
+  fs.writeFileSync(refused, "");
+  fs.chmodSync(refused, 0o755);
+  const absent = path.join(f.home, "absent");
+  const throughFile = path.join(refused, "arroxy");
+  for (const app of process.platform === "linux"
+    ? [absent, throughFile]
+    : [absent, refused, throughFile]) {
+    const exit = await Effect.runPromiseExit(openApp(app)(f.data));
+    // The OS's code for why, such as ENOEXEC, varies by system.
+    const said = (Exit.isFailure(exit) ? exit.cause.reasons : []).map((r) =>
+      r._tag === "Fail"
+        ? {
+            ...(r.error as { code: string; message: string }),
+            message: (r.error as { message: string }).message.replace(/\([A-Z_]+\)$/, "(<code>)"),
+          }
+        : r,
+    );
+    expect(said, app).toMatchObject([
+      { code: "not_started", message: `Arroxy didn't open: ${app} won't run (<code>)` },
+    ]);
+  }
+});
+
+it("a client whose app never starts a core fails not_started after 2 minutes, and lets the app go", async () => {
+  const f = folder();
+  // An app that runs on and never takes the folder.
+  const app = new EventEmitter() as ChildProcess;
+  let released = false;
+  const launch: Launch = () => ({ process: app, release: () => void (released = true) });
+  const exit = await Effect.runPromise(
+    Effect.gen(function* () {
+      const fiber = yield* Effect.forkChild(Effect.exit(openApp("arroxy", launch)(f.data)), {
+        startImmediately: true,
+      });
+      yield* TestClock.adjust("119 seconds");
+      const early = fiber.pollUnsafe();
+      yield* TestClock.adjust("1 second");
+      return { early, exit: yield* Fiber.join(fiber) };
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+  expect({ early: exit.early, exit: exit.exit, released }).toEqual({
+    early: undefined,
+    exit: Exit.fail(
+      expect.objectContaining({
+        code: "not_started",
+        message: "Arroxy didn't start its core within 2 minutes",
+      }),
+    ),
+    released: true,
+  });
+});

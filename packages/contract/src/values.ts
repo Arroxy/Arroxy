@@ -1,0 +1,1106 @@
+// Values in Arroxy's terms: what a choice or a setting can be set to, an
+// input, catalog fields and outputs.  Never an engine's option name
+// (ARCHITECTURE.md, Choices, profiles and settings, "A profile holds typed
+// choices").  Every struct a user writes is a `vstruct` or `vtagged`, so a
+// client keeps and writes back the keys a newer core added (codec.ts).
+
+import { Schema, SchemaIssue } from "effect";
+import { takesNote, type Why, why as whyOf } from "./takes.ts";
+import {
+  Bytes,
+  Count,
+  Day,
+  Duration,
+  FormatId,
+  Instant,
+  isIllegalNameChar,
+  Offset,
+  PartId,
+  Path,
+  Port,
+} from "./base.ts";
+import {
+  annotate,
+  anyOf,
+  arr,
+  checked,
+  enumOf,
+  lit,
+  oneOf,
+  opt,
+  optDescribed,
+  reqDescribed,
+  vstruct,
+  vtagged,
+  Yes,
+  type In,
+  oldValue,
+  OwnText,
+  SiteText,
+} from "./codec.ts";
+
+export const LibraryType = annotate(
+  enumOf("LibraryType", {
+    general: "Anything; the fallback",
+    channels: "A creator's videos, by channel",
+    music: "Artists, albums and tracks",
+    podcasts: "Shows and episodes of audio",
+    shows: "Series, seasons and episodes",
+    films: "One film per folder",
+    courses: "Lessons in order",
+    manga: "Series and chapters of images, packed as .cbz",
+    books: "Books and audiobooks",
+    pictures: "Images, by gallery or creator",
+  }),
+  { identifier: "LibraryType" },
+);
+
+/**
+ * Why a global shortcut can't take keys, since it takes them from every
+ * app; `hotkeyRefusal` (writes.ts) says which keys each one
+ * covers. The schema refuses what every OS refuses; the core refuses
+ * `screenshot` and `altGr` for its own OS, as the `hotkey_os_keys`
+ * problem. The window words each in its own catalog, with the keys as its
+ * OS shows them.
+ */
+export const HotkeyRefusal = enumOf("HotkeyRefusal", {
+  typing: "Typing needs keys with Shift or nothing",
+  primaryAlone: "Other apps use Cmd or Ctrl with one key for their own commands",
+  altAlone: "Alt or Option without Cmd or Ctrl types characters or opens menus",
+  redo: "Other apps redo with Cmd or Ctrl, Shift and Z",
+  screenshot: "macOS takes screenshots with Cmd, Shift and 3, 4 or 5",
+  reopenTab: "Browsers reopen a closed tab with Cmd or Ctrl, Shift and T",
+  plainPaste: "Other apps paste as plain text with Cmd or Ctrl, Shift and V",
+  altGr: "Ctrl and Alt together type characters on Windows, as AltGr",
+});
+export type HotkeyRefusal = In<typeof HotkeyRefusal>;
+
+export const Kind = annotate(
+  enumOf("Kind", {
+    as_served: "Everything: video, sound, images or a file, as the link has them",
+    video: "Video: picture and sound",
+    audio: "Audio only: the sound, as an audio file",
+    picture: "Video without sound: the picture alone",
+    images: "Images: a post's images",
+    documents: "Documents: a book's or a post's files",
+    subtitles: "Subtitles only: the subtitles, no video",
+    transcript: "A transcript: text made from the sound",
+  }),
+  { identifier: "Kind" },
+);
+
+// `min` at most `max`, checked by the core.
+const ordered = (lo: string, hi: string) =>
+  Schema.makeFilter(
+    (r: { readonly [k: string]: unknown }) => {
+      const a = r[lo],
+        b = r[hi];
+      return (
+        typeof a !== typeof b || a === undefined || (a as number | string) <= (b as number | string)
+      );
+    },
+    takesNote("ordered", { low: lo, high: hi }),
+  );
+const Range = <S extends Schema.Top>(s: S) =>
+  checked(
+    vstruct({ min: optDescribed(s, "At least this"), max: optDescribed(s, "At most this") }),
+    ordered("min", "max") as never,
+  );
+
+// ---- One choice per field (ARCHITECTURE.md, Choices, profiles and
+// settings, "Kind is what the main output is"): a layer that sets one field
+// never replaces another layer's value of a different field.
+
+// A cap's absence: the best the offer has.
+// What a question's options say where the core makes them from the offer
+// (core planner, `optionsOf`), and the values they share with the schemas
+// below.  `{height}` and `{frameRate}` are put in.
+export const optionMessages = {
+  height: "{height}p",
+  frameRate: "{frameRate} fps",
+  anyCap: "No cap: the best available",
+  soundAuto: "The add's language when served, else the original",
+  soundSingle: "The original track",
+  soundAll: "Every track",
+  addLanguage: "The add's language",
+  subtitleTrack: "{language}",
+  subtitleTrackAutomatic: "{language}, made automatically",
+} as const;
+const AnyCap = lit("AnyCap", "any", optionMessages.anyCap);
+// The quality rule's fields.  What a rule can't get is met by the closest
+// stream, never a failure.
+export const HeightCap = anyOf([Count, AnyCap]);
+export const FrameRateCap = anyOf([Count, AnyCap]);
+export const Hdr = enumOf("Hdr", {
+  auto: "SDR when an SDR stream of the same height is offered, else HDR",
+  prefer: "HDR when offered",
+  avoid: "SDR, even at a lower height; HDR only when nothing else serves",
+});
+// Which codec to pick from what the site serves, a preference that never
+// converts by itself; `convert.missing` converts the picture to it where
+// the site serves another.  An older core's `compatible` is its own value
+// below (`OldCodecPreference`).
+export const CodecPreference = enumOf("CodecPreference", {
+  any: "Whatever the best format is",
+  av1: "Prefer AV1, the smallest",
+  vp9: "Prefer VP9",
+  h264: "Prefer H.264, which plays everywhere",
+  h265: "Prefer H.265",
+});
+// `compatible`, an older core's codec value: H.264 with Convert on.
+export const OldCodecPreference = oldValue(
+  "OldCodecPreference",
+  "compatible",
+  "H.264 with Convert on: an older name, read as those two choices",
+);
+// The shape of the cover inside an audio file: as the site serves it, or
+// cropped square to the middle, as music and podcast players show a cover.
+export const CoverShape = enumOf("CoverShape", {
+  served: "As served",
+  square: "Square, cropped to the middle",
+});
+// Even loudness: off, ReplayGain track tags players even the sound out by,
+// or the sound itself adjusted to the same level where it is converted anyway.
+export const EvenLoudness = enumOf("EvenLoudness", {
+  off: "Off",
+  tags: "Tags only: players even it out",
+  adjust: "Adjust the sound when converting it",
+});
+// How good a converted picture looks, and how long it may take, in words
+// each encoder maps to its own numbers on the core's computer.
+export const ConvertQuality = enumOf("ConvertQuality", {
+  auto: "Looks the same as the download",
+  higher: "Higher: a larger file",
+  smaller: "Smaller files: some loss you can see",
+});
+export const ConvertSpeed = enumOf("ConvertSpeed", {
+  auto: "Balanced",
+  faster: "Faster: a larger file",
+  slower: "Slower: a smaller file",
+});
+// A format's codecs, as the core names them for every downloader.
+export const VideoCodec = enumOf("VideoCodec", {
+  h264: "H.264 (AVC)",
+  hevc: "H.265 (HEVC)",
+  vp9: "VP9",
+  av1: "AV1",
+  vp8: "VP8",
+  other: "Another codec",
+});
+// The codecs Convert makes a picture in.
+export const ConvertTarget = enumOf("ConvertTarget", {
+  h264: "H.264 (AVC)",
+  hevc: "H.265 (HEVC)",
+  av1: "AV1",
+});
+// An encoder Convert may run, by FFmpeg's name for it: the processor's for
+// each codec, and the graphics cards' it may have.  Its message is its name
+// for people.
+export const EncoderId = enumOf("EncoderId", {
+  libx264: "Processor, H.264 (x264)",
+  libx265: "Processor, H.265 (x265)",
+  libsvtav1: "Processor, AV1 (SVT-AV1)",
+  h264_videotoolbox: "Apple graphics card, H.264",
+  hevc_videotoolbox: "Apple graphics card, H.265",
+  h264_nvenc: "NVIDIA graphics card, H.264",
+  hevc_nvenc: "NVIDIA graphics card, H.265",
+  av1_nvenc: "NVIDIA graphics card, AV1",
+  h264_qsv: "Intel graphics card, H.264",
+  hevc_qsv: "Intel graphics card, H.265",
+  av1_qsv: "Intel graphics card, AV1",
+  h264_amf: "AMD graphics card, H.264",
+  hevc_amf: "AMD graphics card, H.265",
+  av1_amf: "AMD graphics card, AV1",
+});
+// What each Conversion quality and speed word means on one encoder of the
+// core's computer, where the user changed Arroxy's numbers: its quality
+// scale's number per quality word, its preset per speed word.  A word left
+// out, or an encoder with no row, takes Arroxy's.
+const ConvertNumbers = vstruct({
+  higher: opt(Schema.Finite),
+  auto: opt(Schema.Finite),
+  smaller: opt(Schema.Finite),
+});
+const ConvertPresets = vstruct({
+  faster: opt(OwnText),
+  auto: opt(OwnText),
+  slower: opt(OwnText),
+});
+export const EncoderNumbers = arr(
+  vstruct({ encoder: EncoderId, quality: opt(ConvertNumbers), speed: opt(ConvertPresets) }),
+);
+export const AudioCodec = enumOf("AudioCodec", {
+  aac: "AAC",
+  opus: "Opus",
+  mp3: "MP3",
+  flac: "FLAC",
+  vorbis: "Vorbis",
+  alac: "ALAC",
+  ac3: "Dolby Digital (AC-3)",
+  eac3: "Dolby Digital Plus (E-AC-3)",
+  pcm: "PCM",
+  other: "Another codec",
+});
+export const SoundQuality = enumOf("SoundQuality", {
+  best: "The best sound",
+  smallest: "The smallest file",
+  lossless: "Lossless when offered",
+});
+export const Channels = enumOf("Channels", {
+  auto: "Whatever the best sound is",
+  stereo: "Stereo when offered",
+  surround: "Surround when offered",
+});
+export const AiUpscaled = enumOf("AiUpscaled", {
+  avoid: "Never an AI-upscaled stream while another serves",
+  allow: "An AI-upscaled stream may be picked",
+});
+// Labels a client only shows, as the site marks a format: on an
+// offer's format and on what a client was shown of a picked one.  Absent
+// means not marked, or a downloader that can't tell.  They never decide a
+// pick.
+export const FormatLabels = {
+  segmented: opt(Yes), // streamed in pieces (HLS, DASH), not one file
+  // Only the whole of it can be fetched, never a part of it: a part of an
+  // item is made from formats that have an index of their pieces.
+  noPart: opt(
+    enumOf("FormatNoPart", {
+      no_index: "A single file with no index to find the bytes of a time in",
+      unsupported: "Its protocol or downloader doesn't fetch a part",
+    }),
+  ),
+  enhancedBitrate: opt(Yes), // the site's premium copy, such as YouTube Premium's
+  flaw: opt(
+    enumOf("FormatFlaw", {
+      damaged: "The site marks it damaged",
+      watermarked: "Carries the site's watermark",
+    }),
+  ),
+  spatialAudio: opt(Yes),
+} as const;
+// Exact formats, for one item: what an add or a task takes.  Each pick
+// names a format, the parts it is taken for, and what the client was shown
+// of it, so a pick whose id a fresh offer no longer has is matched by the
+// height, frame rate and codec seen, then by the rule it implies; the
+// labels seen only break a tie between copies that match that
+// (ranking.ts, `closest`).  Parts no pick names fall to the rule.  Saving
+// a task's choices as a profile turns exact formats into the rule that
+// picks them.
+export const Seen = vstruct({
+  height: opt(Count),
+  frameRate: opt(Schema.Finite),
+  codec: opt(SiteText),
+  language: opt(SiteText),
+  bitrate: opt(Count),
+  ...FormatLabels,
+});
+export const ExactFormats = annotate(
+  arr(vstruct({ format: FormatId, parts: arr(PartId), seen: opt(Seen) })),
+  { identifier: "ExactFormats" },
+);
+
+// The file format of each kind of main output; one a part can't go into by
+// stream copy is a conversion for sound, and is replaced for a picture,
+// which Arroxy re-encodes only for Convert or an exact cut.  `auto`, like
+// unset, may be replaced for embedding, and is MP4 for H.264 with Convert;
+// a concrete value stays and embedding adapts.
+export const VideoContainer = enumOf("VideoContainer", {
+  auto: "What the streams copy into best",
+  mp4: "MP4",
+  mkv: "Matroska",
+  webm: "WebM",
+});
+export const AudioContainer = enumOf("AudioContainer", {
+  auto: "The sound's own format",
+  m4a: "M4A (AAC)",
+  mp3: "MP3",
+  opus: "Opus",
+  flac: "FLAC",
+  wav: "WAV",
+});
+export const ImagesContainer = enumOf("ImagesContainer", {
+  auto: "As served",
+  cbz: "A comic book archive",
+});
+export const DocumentsContainer = enumOf("DocumentsContainer", {
+  auto: "As served",
+  pdf: "PDF",
+  epub: "EPUB",
+});
+
+// Which sound tracks a video or audio output takes, when an item has several.
+export const SoundTracks = oneOf([
+  vtagged("auto", {}), // the add's language when served, the original otherwise
+  vtagged("single", {}), // the original track
+  vtagged("selected", { languages: arr(OwnText) }),
+  vtagged("all", {}),
+]);
+// What a sound conversion makes, in kbit/s.
+export const AudioBitrate = enumOf("AudioBitrate", {
+  "128": "128 kbit/s",
+  "192": "192 kbit/s",
+  "256": "256 kbit/s",
+  "320": "320 kbit/s",
+});
+
+// Subtitle tracks, as files (`extras.subtitles`), embedded (`embed.subtitles`)
+// or as the main output (`kind: subtitles`).  A base code takes its regional
+// variants; machine-translated tracks are never taken.
+export const SubtitleLanguages = anyOf([
+  arr(OwnText),
+  lit("AddLanguage", "auto", optionMessages.addLanguage),
+]);
+// Applied per language.
+export const SubtitleSources = enumOf("SubtitleSources", {
+  uploaded_first: "Uploaded, else automatic",
+  both: "Uploaded and automatic",
+  uploaded: "Uploaded only",
+  automatic: "Automatic only",
+});
+// For files; embedding converts to what the container holds.
+export const SubtitleFormat = enumOf("SubtitleFormat", { srt: "SRT", vtt: "WebVTT", ass: "ASS" });
+export const SubtitlePlace = enumOf("SubtitlePlace", {
+  beside: "Beside the media",
+  folder: "In a subtitles folder beside it",
+});
+
+// SponsorBlock, on the sites it covers; silent elsewhere.
+export const SponsorBlockMode = enumOf("SponsorBlockMode", {
+  off: "Off",
+  mark: "Mark the segments as chapters",
+  cut: "Cut the segments out",
+});
+export const SponsorBlockCategory = enumOf("SponsorBlockCategory", {
+  sponsor: "Sponsors",
+  intro: "Intros",
+  outro: "Outros",
+  selfpromo: "Self-promotion",
+  music_offtopic: "Off-topic music",
+  preview: "Previews",
+  filler: "Filler",
+});
+
+// How every cut is made, a section's and SponsorBlock's segments':
+// on keyframes, which copies the picture, or exactly, which re-encodes it
+// where it must.
+export const Cut = enumOf("Cut", {
+  keyframes: "On keyframes, near the times asked",
+  exact: "Exactly, re-encoding where it must",
+});
+
+// The fields a template may name.  The list fields read the list an entry
+// lands under (ARCHITECTURE.md, Library types): absent for an item added
+// alone, or one whose lists fill none of its library type's levels.
+const nameFieldMessages = {
+  title: "The title",
+  id: "The site's id",
+  uploader: "The uploader",
+  date: "The date",
+  year: "The year",
+  resolution: "The picture's resolution",
+  site: "The site",
+  category: "The site's category",
+  artist: "The artist",
+  album: "The album",
+  track: "The track number",
+  show: "The show",
+  season: "The season",
+  episode: "The episode",
+  list: "The list's title",
+  list_id: "The list's id at its site",
+  place:
+    "The entry's place in the list, or, where its library type numbers by place, its date number (20260102, 20260102.2 for a day's second) on a list its site lists newest first",
+} as const;
+export const NameField = enumOf("NameField", nameFieldMessages);
+export type NameFieldName = keyof typeof nameFieldMessages;
+const nameFields: ReadonlySet<string> = new Set(Object.keys(nameFieldMessages));
+
+// One piece of a parsed template: literal text, `/` included, or a field
+// group, `{a|b:02}`, which renders the first of its fields present,
+// zero-padded to `pad` digits when it is a number.
+export type TemplatePiece =
+  | { readonly text: string }
+  | { readonly fields: ReadonlyArray<NameFieldName>; readonly pad?: number };
+
+// Parses a name template: `{field}`, `{field:02}`, `{a|b}`, `{{` and `}}`
+// for braces, literal text otherwise, `/` between levels.  Refused, with
+// why: an unknown field, an unmatched brace, a character no file name
+// holds, an empty level or one of dots alone, and, for the item's level
+// (`file`), a file name (the last level) naming neither the title nor the
+// id: a group names one only when it is the group's first field, since
+// `{uploader|title}` renders the uploader whenever there is one.
+export const parseTemplate = (
+  t: string,
+  file = true,
+):
+  | { readonly _tag: "ok"; readonly pieces: ReadonlyArray<TemplatePiece> }
+  | { readonly _tag: "invalid"; readonly why: Why } => {
+  const pieces: Array<TemplatePiece> = [];
+  let text = "";
+  const bad = (why: Why) => ({ _tag: "invalid", why }) as const;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i]!;
+    if ((c === "{" || c === "}") && t[i + 1] === c) {
+      text += c;
+      i++;
+      continue;
+    }
+    if (c === "}") return bad(whyOf("template_unmatched_close"));
+    if (c !== "{") {
+      if (isIllegalNameChar(c))
+        return bad(whyOf("template_illegal_character", { character: JSON.stringify(c) }));
+      text += c;
+      continue;
+    }
+    const end = t.indexOf("}", i);
+    if (end < 0) return bad(whyOf("template_unmatched_open"));
+    const body = t.slice(i + 1, end);
+    const [names = "", spec, ...more] = body.split(":");
+    if (more.length > 0 || (spec !== undefined && !/^0[1-9]$/.test(spec)))
+      return bad(whyOf("template_padding", { part: `{${body}}` }));
+    const fields = names.split("|");
+    for (const f of fields)
+      if (!nameFields.has(f))
+        return bad(whyOf("template_no_field", { part: `{${body}}`, field: f }));
+    if (text !== "") pieces.push({ text });
+    text = "";
+    pieces.push({
+      fields: fields as Array<NameFieldName>,
+      ...(spec === undefined ? {} : { pad: Number(spec) }),
+    });
+    i = end;
+  }
+  if (text !== "") pieces.push({ text });
+  // Levels, split at each literal `/`.
+  const levels: Array<Array<TemplatePiece>> = [[]];
+  for (const p of pieces) {
+    if ("fields" in p) {
+      levels.at(-1)!.push(p);
+      continue;
+    }
+    p.text.split("/").forEach((part, n) => {
+      if (n > 0) levels.push([]);
+      if (part !== "") levels.at(-1)!.push({ text: part });
+    });
+  }
+  for (const l of levels)
+    if (l.every((p) => "text" in p && /^[. ]*$/.test(p.text)))
+      return bad(whyOf("template_empty_folder"));
+  if (
+    file &&
+    !levels.at(-1)!.some((p) => "fields" in p && (p.fields[0] === "title" || p.fields[0] === "id"))
+  )
+    return bad(whyOf("template_no_title_or_id"));
+  return { _tag: "ok", pieces };
+};
+
+// A name template in Arroxy's field vocabulary: `{field}`, `{field:02}`,
+// `{a|b}` (the first present), `{{` and `}}` for braces, `/` for folders.
+// `ItemNameTemplate`, the item's level, must name the title or the id.
+const fieldList = [...nameFields].join(", ");
+// Refused with `parseTemplate`'s reason, a code in the problem (decode.ts, `x-why`).
+const refusedFor = (r: ReturnType<typeof parseTemplate>) =>
+  r._tag === "ok"
+    ? true
+    : new SchemaIssue.InvalidValue({ message: r.why.message, "x-why": r.why } as never);
+export const NameTemplate = OwnText.check(
+  Schema.makeFilter(
+    (t: string) => refusedFor(parseTemplate(t, false)),
+    takesNote("name_template", { fields: fieldList }),
+  ),
+);
+export const ItemNameTemplate = OwnText.check(
+  Schema.makeFilter(
+    (t: string) => refusedFor(parseTemplate(t)),
+    takesNote("item_name_template", { fields: fieldList }),
+  ),
+);
+
+// ---- Entry filters (ARCHITECTURE.md, Lists, "Each entry filter is an
+// ordinary choice").  The key is the choice's name in every layer, patch
+// and question.
+export const filterFields = {
+  // item fields
+  "filter.title": vstruct({ matches: opt(arr(OwnText)), excludes: opt(arr(OwnText)) }),
+  "filter.duration": Range(Offset),
+  "filter.date": checked(
+    vstruct({
+      after: optDescribed(Day, "From this day, included"),
+      before: optDescribed(Day, "Up to this day, included"),
+    }),
+    ordered("after", "before") as never,
+  ),
+  "filter.views": Range(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0, takesNote("count")))),
+  "filter.live": enumOf("LiveFilter", {
+    include: "Keep live entries too",
+    exclude: "Turn live entries away",
+    only: "Keep only live entries",
+  }),
+  // file fields
+  "filter.media": arr(
+    enumOf("MediaFilter", {
+      video: "Videos",
+      audio: "Audio",
+      image: "Images",
+      document: "Documents",
+    }),
+  ),
+  "filter.size": Range(Bytes),
+  "filter.language": arr(OwnText),
+  // An entry's position in the listing as it stands, counted from the
+  // list's top: "51 to 100".  Applied at the site where the downloader can.
+  "filter.position": Range(Count),
+  // list fields: what kind of list a nested list is.  A tab is its own
+  // kind; `releases` also takes the albums of a releases shelf, `playlists`
+  // the playlists a list holds, `channels` the channels it holds, such as a
+  // search's.
+  "filter.tab": arr(
+    enumOf("TabFilter", {
+      videos: "Videos",
+      shorts: "Shorts",
+      streams: "Past live streams",
+      podcasts: "Podcasts",
+      playlists: "Playlists",
+      releases: "Releases",
+      channels: "Channels",
+    }),
+  ),
+} as const;
+
+// One stretch of the media: a part copy, never had.  It has a length: an
+// end comes after its start, which is the beginning when absent.
+export const Section = checked(
+  vstruct({
+    from: optDescribed(Offset, "Where it starts"),
+    to: optDescribed(Offset, "Where it ends"),
+  }),
+  Schema.makeFilter(
+    (r: { readonly from?: number; readonly to?: number }) =>
+      r.to === undefined || r.to > (r.from ?? 0),
+    takesNote("part_end_after_start"),
+  ) as never,
+);
+// A recording's end and a seeding limit are what the user set; End
+// recording and Stop seeding are intents on the task (writes.ts, `stop`),
+// which leave them as they are.
+export const LiveEnd = Instant;
+// Tagged, so a limit a newer core adds reads as unknown, never as no limit.
+export const SeedLimit = oneOf([
+  vtagged("ratio", {
+    ratio: Schema.Finite.check(Schema.isGreaterThan(0, takesNote("number_above_zero"))),
+  }),
+  vtagged("seeded", { seeded: Duration }),
+]);
+export const Duplicates = enumOf("Duplicates", {
+  skip_present: "Skip what is present or offline",
+  skip_ever_had: "Skip what was ever had, deleted included",
+  again: "Download again",
+});
+export const ItemOrList = enumOf("ItemOrList", {
+  item: "The item the link names",
+  list: "The list it is in",
+});
+export const HowMany = anyOf([Count, lit("All", "all", "All of them")]);
+// The order a list's kept entries take their turns in; never their numbers.
+export const Order = enumOf("Order", {
+  list: "List order",
+  reversed: "Reversed: the list's last entries first",
+});
+// What a list is, from its link or its listing, so every client names it
+// alike.  `uploads` is a channel's uploads, `tab` one of a channel's tabs,
+// `feed` a podcast's or a site's feed.
+export const ListKind = annotate(
+  enumOf("ListKind", {
+    playlist: "A playlist",
+    album: "An album",
+    mix: "A Mix: different at each listing",
+    uploads: "A channel's uploads",
+    liked: "Liked videos",
+    watch_later: "Watch later",
+    channel: "A channel",
+    tab: "One of a channel's tabs",
+    search: "Search results",
+    show: "A show, or one of its seasons",
+    feed: "A podcast's or a site's feed",
+    gallery: "A gallery",
+    post: "A post",
+  }),
+  { identifier: "ListKind" },
+);
+// What a list's entries are in the site's own word, which the site's rules
+// set and clients only label: `items` when Arroxy can't tell.
+export const EntryWord = annotate(
+  enumOf("EntryWord", {
+    videos: "Videos, as a YouTube playlist's",
+    tracks: "Tracks, as an album's",
+    posts: "Posts, as a gallery's",
+    items: "Items: the site's word isn't known",
+  }),
+  { identifier: "EntryWord" },
+);
+// Which of a channel's tabs a list of kind `tab` is, as its listing says.
+export const ListTab = annotate(
+  enumOf("ListTab", {
+    videos: "A channel's Videos tab",
+    shorts: "A channel's Shorts tab",
+    streams: "A channel's past live streams",
+    podcasts: "A channel's Podcasts tab",
+    releases: "A channel's Releases tab",
+    playlists: "A channel's Playlists tab",
+  }),
+  { identifier: "ListTab" },
+);
+// Which entries: all, or `ask`.  An answer records entry decisions instead.
+export const WhichEntries = enumOf("WhichEntries", { all: "Every entry the filters keep" });
+
+// A link, or a file on the core's machine.
+export const Input = annotate(
+  oneOf([vtagged("link", { url: SiteText }), vtagged("file", { path: Path })]),
+  {
+    identifier: "Input",
+  },
+);
+
+// What an item or a list is, in Arroxy's terms; grows only by addition.
+// A podcast's show is `show`; `category` is the site's own.
+export const catalogFields = {
+  title: SiteText,
+  artist: SiteText,
+  album: SiteText,
+  track: Schema.Int,
+  show: SiteText,
+  season: Schema.Int,
+  episode: Schema.Int,
+  year: Schema.Int,
+  date: Day,
+  uploader: SiteText,
+  category: SiteText,
+} as const;
+export const Catalog = Schema.Struct({
+  title: Schema.optionalKey(catalogFields.title),
+  artist: Schema.optionalKey(catalogFields.artist),
+  album: Schema.optionalKey(catalogFields.album),
+  track: Schema.optionalKey(catalogFields.track),
+  show: Schema.optionalKey(catalogFields.show),
+  season: Schema.optionalKey(catalogFields.season),
+  episode: Schema.optionalKey(catalogFields.episode),
+  year: Schema.optionalKey(catalogFields.year),
+  date: Schema.optionalKey(catalogFields.date),
+  uploader: Schema.optionalKey(catalogFields.uploader),
+  category: Schema.optionalKey(catalogFields.category),
+}).annotate({ identifier: "Catalog" });
+
+export const OutputCode = annotate(
+  enumOf("OutputCode", {
+    media: "The main output's files",
+    subtitles: "A subtitle track",
+    thumbnail: "The thumbnail",
+    description: "The description",
+    metadata: "An NFO file for media servers",
+    transcript: "A transcript",
+    list_files: "A list's own files, such as tvshow.nfo or an album's cover",
+    playlist: "A list's .m3u",
+  }),
+  { identifier: "OutputCode" },
+);
+export const PartKind = enumOf("PartKind", {
+  picture: "A video's picture",
+  sound: "A sound track",
+  image: "One image",
+  document: "A document",
+  subtitle: "A subtitle track",
+});
+
+// ---- Profiles.
+
+// Arroxy's built-in profiles, each under the key `builtin.<code>`; the
+// message is its name in English, shown while the user sets none.  A
+// built-in sets only what defines it; 240p and 144p ship removed.
+export const BuiltInCode = annotate(
+  enumOf("BuiltInCode", {
+    best: "Best quality",
+    "2160p": "4K video",
+    "1440p": "1440p video",
+    "1080p": "1080p video",
+    "720p": "720p video",
+    "480p": "480p video",
+    tv_1080p: "1080p for TVs",
+    tv_720p: "720p for TVs",
+    tv_480p: "480p for TVs",
+    share: "For sharing",
+    audio: "Audio only",
+    subtitles: "Subtitles only",
+    everything: "Everything",
+    images: "Images",
+    documents: "Documents",
+    no_sound: "Video without sound",
+    "240p": "240p video",
+    "144p": "144p video",
+  }),
+  { identifier: "BuiltInCode" },
+);
+// The groups profiles start in, each under the key `builtin.<code>`, in
+// the order they list before the user's own groups: the built-ins by what
+// they make, the user's profiles in Yours.  The message is its name in
+// English, shown while the user sets none.
+export const StartingGroupCode = annotate(
+  enumOf("StartingGroupCode", {
+    video: "Video",
+    tvs: "For TVs",
+    other: "Other",
+    yours: "Yours",
+  }),
+  { identifier: "StartingGroupCode" },
+);
+export const IconCode = annotate(
+  enumOf("IconCode", {
+    controls: "Controls",
+    download: "Download",
+    video: "Video",
+    captions: "Captions",
+    audio: "Audio",
+    music: "Music",
+    podcast: "Podcast",
+    classes: "Classes",
+    clip: "Clip",
+    archive: "Archive",
+    images: "Images",
+    documents: "Documents",
+  }),
+  { identifier: "IconCode" },
+);
+
+// ---- Settings: the core's, global; a device's own preferences are its
+// record's spec.  One typed value per key, so an edit item names its key
+// and the schema checks its value (writes.ts, EditItem).
+// In the order a client lists them: the best source first, Never last.
+const modes = {
+  auto: "The best source with a working sign-in",
+  explore: "Explore, the desktop app's browser",
+  file: "The cookies.txt file the `cookies_file` setting names, never rewritten",
+  off: "Never signed in",
+};
+// What every site uses: never the local browser, which is read only for
+// the sites the user picks it for.
+export const GlobalSignInMode = enumOf("GlobalSignInMode", modes);
+// What one site's sign-in picks, the local browser included.  A client words
+// a value a newer core adds from the schema record's `enums`, which serves
+// this enum (served.ts, `listedEnums`; the global one shares its messages).
+export const SignInMode = enumOf("SignInMode", {
+  auto: modes.auto,
+  explore: modes.explore,
+  file: modes.file,
+  browser: "The local browser the `browser` setting names",
+  off: modes.off,
+});
+// When a download goes out signed in (ARCHITECTURE.md, Sign-ins): only when
+// the site requires it, also when the site gives signed-in people a better
+// file, or from the start.
+export const SignInUse = enumOf("SignInUse", {
+  needed: "Only when a site requires it",
+  better: "Also for a better file",
+  always: "For every download",
+});
+// What a signed-in account would get beyond what Arroxy got without one.
+export const SignedInGives = enumOf("SignedInGives", {
+  quality: "A higher quality",
+  original: "The original file",
+  files: "More of the post's files",
+  formats: "More formats",
+});
+// How a subtitle track is stored, which decides what a container can hold:
+// plain text, text with styles (ASS), or pictures (a disc's).
+export const SubtitleKind = enumOf("SubtitleKind", {
+  text: "Plain text",
+  styled: "Text with styles",
+  bitmap: "Pictures",
+});
+// The route setting: directly, through the proxy at `url`, the address as
+// the person typed it or as old Arroxy's settings carried it (the core's
+// `readProxyAddress`, core/src/proxyAddress.ts, says what it means), or
+// through whatever proxy this computer is set to use at each request
+// (`system`).
+export const Route = oneOf([
+  vtagged("direct", {}),
+  vtagged("proxy", { url: OwnText }),
+  vtagged("system", {}),
+]);
+/**
+ * How this computer is set to go out, as the core reads it for the `system`
+ * route: directly, through the proxy at `url`, or through one set by a
+ * script (PAC), which Arroxy can't follow and so goes out directly.
+ */
+export const ComputerProxy = oneOf([
+  vtagged("direct", {}),
+  vtagged("proxy", { url: OwnText }),
+  vtagged("script", {}),
+]);
+/**
+ * Why a proxy address can't be used: the core refuses saving one
+ * (`route_address`), and holds every request on one an older core saved.
+ */
+export const RouteAddressRefusal = enumOf("RouteAddressRefusal", {
+  socks4: "SOCKS4 isn't supported",
+  kind: "Not a kind of proxy Arroxy uses",
+  unreadable: "Not an address",
+});
+export type RouteAddressRefusal = In<typeof RouteAddressRefusal>;
+/**
+ * A browser's name as its maker writes it, for a person's words, from the
+ * `browser` setting's `name`, which is yt-dlp's id for it
+ * (`--cookies-from-browser`, cookies.py's SUPPORTED_BROWSERS): the core's
+ * notices name it so, and a client showing the setting does too.  An id
+ * this doesn't know stays as it is.
+ */
+export const browserName = (id: string): string => browserNames[id] ?? id;
+// The ids every code's `browser` param can carry, and the core's English for
+// them; the client's catalogs name each under `browser` (`code.browser.<id>`).
+export const browserNames: Readonly<Record<string, string>> = {
+  brave: "Brave",
+  chrome: "Chrome",
+  chromium: "Chromium",
+  edge: "Microsoft Edge",
+  firefox: "Firefox",
+  opera: "Opera",
+  safari: "Safari",
+  vivaldi: "Vivaldi",
+  whale: "Naver Whale",
+};
+// A browser profile as yt-dlp takes it (`--cookies-from-browser
+// <browser>:<profile>`, cookies.py): a folder name, one with no separator,
+// or, with one, a folder, which must be absolute, as every path is.
+const BrowserProfile = OwnText.check(
+  Schema.makeFilter(
+    (p: string) =>
+      Schema.is(Path)(p) || (/^[^\\/]+$/.test(p) && p !== "." && p !== ".." && p.trim() !== ""),
+    takesNote("profile_folder"),
+  ),
+);
+export const Browser = vstruct({
+  name: reqDescribed(
+    OwnText,
+    `The browser, as yt-dlp names it: ${Object.keys(browserNames).join(", ")}`,
+  ),
+  profile: optDescribed(
+    BrowserProfile,
+    "Its profile: a folder name, which yt-dlp looks for in each folder it keeps the browser's profiles in, or a folder; without one, the profile whose cookies changed last",
+  ),
+});
+// Gentle downloads: a scale over each site rule's spacing between site
+// requests, anonymous ones included (Off is the rule's own floor); never
+// absolute values that override a rule.
+export const Gentle = anyOf([
+  enumOf("GentleLevel", {
+    off: "The site rules' own spacing",
+    balanced: "Three times the site rules' spacing",
+    careful: "Eight times the site rules' spacing",
+  }),
+  vtagged("custom", {
+    factor: Schema.Finite.check(Schema.isGreaterThanOrEqualTo(1, takesNote("number_one_or_more"))),
+  }),
+]);
+// Unset means Arroxy's own value: what the machine can take for a
+// resource's slots, no speed limit, this computer's proxy.
+export const settingFields = {
+  load_limit: Count, // entries a list's walk or question takes at a time
+  // Bytes per second for downloads together, each taking an equal share per
+  // network slot; link lookups don't count.
+  speed_limit: Count,
+  route: Route, // for every site and Host's own downloads
+  gentle: Gentle,
+  sign_in_mode: GlobalSignInMode, // each site's sign-in spec may pick its own
+  // When a site's downloads go out signed in; each site's sign-in spec may
+  // pick its own.
+  sign_in_use: SignInUse,
+  // The sign-in sources themselves, global: a site's mode picks among them,
+  // and old Arroxy's cookies.txt or Browser setting imports here.
+  cookies_file: Path,
+  browser: Browser,
+  "slots.network": Count,
+  "slots.probe": Count,
+  "slots.cpu": Count,
+  "slots.gpu": Count,
+  "slots.upload": Count,
+  // Pieces of one file fetched at once, capped by the site rules.
+  connections: Count,
+  start_at_login: Schema.Boolean,
+  // Remove finished downloads: while on, a done download without a
+  // notice leaves the list 5 s after it ends.
+  remove_done: Schema.Boolean,
+  incoming_port: Port,
+  // The core's daily anonymous heartbeat, its reports of tool setups and
+  // its daily counts of each downloader's answers per site, all by this one
+  // switch.
+  usage_reports: Schema.Boolean,
+  // A tool's own file on the core's computer, run instead of the version
+  // Arroxy lists, untested and never updated, until unset.  Set
+  // only from that computer; FFmpeg's `ffprobe` sits beside it.
+  "tools.yt-dlp": Path,
+  "tools.gallery-dl": Path,
+  "tools.ffmpeg": Path,
+  // The user's own key for a site whose downloader shares one among
+  // everyone who uses it, used instead of the shared one.  A secret: never
+  // served back, only whether it is set (`SettingRecord.userSet`), and never
+  // in a log, a report or a diagnostics record.  Tumblr's is gallery-dl's.
+  "site_key.tumblr": OwnText,
+  // Whether Convert may run on the graphics card: Automatic, when its
+  // encoder passed Arroxy's trial on this computer, else the processor.
+  encoder: enumOf("EncoderUse", {
+    auto: "The graphics card when it passed Arroxy's test, else the processor",
+    cpu: "The processor only",
+  }),
+  encoders: EncoderNumbers, // this computer's encoders' numbers per word
+} as const;
+// The tools a user may run their own file of, each the `tools.<tool>`
+// setting's, by their name for people: the core's tools table names them
+// from here, so the setting's message and every notice name a tool alike.
+export const ownToolWords = {
+  "yt-dlp": "yt-dlp",
+  "gallery-dl": "gallery-dl",
+  ffmpeg: "FFmpeg",
+} as const;
+const ownToolMessage = (tool: keyof typeof ownToolWords) =>
+  `Your own ${ownToolWords[tool]}, run instead of Arroxy's`;
+export const settingKeyMessages = {
+  load_limit: "How many entries a list's walk or question takes at a time",
+  speed_limit: "The download speed limit, in bytes per second",
+  route: "The route every site goes out on",
+  gentle: "Gentle downloads: how much slower than the site rules requests go",
+  sign_in_mode: "Which sign-in source sites use",
+  sign_in_use:
+    "When downloads use the sign-in: only when a site requires it, also for a better file, or always",
+  cookies_file: "The cookies.txt file the File source reads",
+  browser: "The browser and profile the Browser source reads",
+  "slots.network": "How many downloads run at once",
+  "slots.probe": "How many link lookups run at once",
+  "slots.cpu": "How many conversions run at once on the CPU",
+  "slots.gpu": "How many steps run at once on the GPU",
+  "slots.upload": "How many torrents seed at once",
+  connections: "Download connections: pieces of one file fetched at once",
+  start_at_login: "Start Arroxy at login",
+  remove_done: "Remove finished downloads from Done 5 seconds after they finish",
+  incoming_port: "The port torrents listen on",
+  usage_reports: "Send anonymous heartbeat and setup reports",
+  "tools.yt-dlp": ownToolMessage("yt-dlp"),
+  "tools.gallery-dl": ownToolMessage("gallery-dl"),
+  "tools.ffmpeg": ownToolMessage("ffmpeg"),
+  "site_key.tumblr": "Your own Tumblr key, used instead of the one gallery-dl shares",
+  encoder: "Whether pictures convert on the graphics card",
+  encoders: "What each Conversion quality and speed word means on this computer's encoders",
+} as const satisfies { readonly [K in keyof typeof settingFields]: string };
+export const SettingKey = enumOf("SettingKey", settingKeyMessages);
+
+// Every level a library type names (ARCHITECTURE.md, Library types, "Each
+// level a library type names"): the choice `names.<level>`, its value the
+// level's name template.  Adding one is a contract change.
+const levelMessages = {
+  list: "The folder of the list an entry came from, in General; `/` makes folders within it",
+  channel: "The channel's folder, in Channels",
+  album: "The album's folder, in Music; `/` makes folders within it",
+  show: "The show's folder, in Shows and Podcasts",
+  season: "The season's folder, in Shows",
+  course: "The course's folder, in Courses",
+  series: "The series' folder, in Manga and Books",
+  uploader: "The uploader's folder, in Pictures",
+  item: "The item's file name; `/` makes folders under the list's",
+} as const;
+export type NameLevel = keyof typeof levelMessages;
+/** Every level a library type can name, its folders' outermost first, the item's last. */
+export const nameLevels = Object.keys(levelMessages) as ReadonlyArray<NameLevel>;
+/** A level's name template's choice. */
+export type NamesKey = `names.${NameLevel}`;
+const namesMessages = Object.fromEntries(
+  Object.entries(levelMessages).map(([l, m]) => [`names.${l}`, m]),
+) as { readonly [L in NameLevel as `names.${L}`]: (typeof levelMessages)[L] };
+const namesKeys: ReadonlySet<string> = new Set(Object.keys(namesMessages));
+/** Whether a choice is a level's name template: a folder's or the item's file name. */
+export const isNamesKey = (key: string): key is NamesKey => namesKeys.has(key);
+
+// What each choice is, served with the schema (served.ts) so an agent with
+// no docs can write a profile against the core it talks to.  A question
+// asks its prompts in this order, so a switch, such as the kind, a section
+// or SponsorBlock's mode, comes before every setting it switches.
+export const choiceMessages = {
+  libraryType:
+    "What the user is building, such as music or shows; steers names, numbers and grouping",
+  kind: "What the main output is and the parts it is made from",
+  "quality.height": "The height cap, or any",
+  "quality.frameRate": "The frame rate cap, or any",
+  "quality.hdr": "HDR: auto, prefer or avoid",
+  "quality.codec": "Which video codec to pick from what the site serves; never converts by itself",
+  "convert.missing":
+    "Convert the picture to the codec picked when the site doesn't serve it; for H.264 the sound becomes AAC too",
+  "convert.quality": "How good a converted picture looks, in words each encoder maps",
+  "convert.speed": "How long a picture conversion may take for a smaller file",
+  "quality.sound": "The sound: best, smallest or lossless",
+  "quality.channels": "Stereo or surround",
+  "quality.aiUpscaled": "Whether an AI-upscaled stream may be picked",
+  "quality.formats": "Exact formats of one item",
+  files: "Some of one item's parts: makes a part copy, never had",
+  "section.range": "One stretch of the media: makes a part copy, never had",
+  "container.video": "The file format of a video",
+  "container.audio": "The file format of audio",
+  "container.images": "How images are packed",
+  "container.documents": "The file format of documents",
+  soundTracks:
+    "Which sound tracks: auto (the add's language, else the original), single, selected or all",
+  audioBitrate: "The bitrate a sound conversion makes",
+  "embed.subtitles": "Embed subtitles in the media file",
+  "embed.chapters": "Embed the site's chapters in the media file",
+  "embed.tags": "Embed tags in the media file",
+  "embed.cover": "Embed the cover in the media file",
+  "cover.shape": "The shape of the cover inside an audio file: as served, or square",
+  loudness:
+    "Even loudness: off, ReplayGain tags players read, or the sound adjusted where it is converted anyway",
+  "split.chapters":
+    "One file per chapter, named and tagged by its title, in a folder named after the item",
+  "split.keepWhole": "Also keep the whole file, beside the chapters' folder",
+  "extras.subtitles": "Subtitles as files of their own",
+  "extras.thumbnail": "The thumbnail, as JPEG",
+  "extras.description": "The description, as text",
+  "extras.nfo": "An NFO file for media servers",
+  "extras.transcript": "A transcript made from the sound",
+  "extras.listFiles": "A list's own files, such as tvshow.nfo or an album's cover",
+  "extras.playlist": "A list's .m3u",
+  "subtitles.tracks":
+    "Exactly these subtitle tracks of one item, in place of the languages and sources",
+  "subtitles.languages": "Which subtitle languages, or auto: the add's language",
+  "subtitles.sources": "Which subtitle sources, per language",
+  "subtitles.format": "The subtitle files' format",
+  "subtitles.place": "Where subtitle files go",
+  "sponsorBlock.mode": "SponsorBlock: off, mark segments as chapters, or cut them out",
+  "sponsorBlock.categories": "Which SponsorBlock categories",
+  cut: "How a section or SponsorBlock's segments are cut: on keyframes or exactly",
+  ...namesMessages,
+  folder: "Where results go, on the core's machine",
+  itemOrList: "For a link that names both: the item or its list",
+  entries: "Which of a list's entries: all, or ask",
+  howMany: "How many of each list's entries the add keeps: a number, or all",
+  order: "The order a list's kept entries download in: list order or reversed",
+  duplicates: "What to do when the item already has a result of this kind",
+  "filter.title": "Keep entries whose title matches, turn away those it excludes",
+  "filter.duration": "Keep entries within this length",
+  "filter.date": "Keep entries dated within these days",
+  "filter.views": "Keep entries within this view count",
+  "filter.live": "Live streams and recordings: include, exclude or only",
+  "filter.media": "Keep only these kinds of an item's parts",
+  "filter.size": "Keep parts within this size, in bytes",
+  "filter.language": "Keep parts in these languages",
+  "filter.position":
+    "Keep entries whose position in the listing, as it stands now, lies in this range",
+  "filter.tab":
+    "Walk only these kinds of nested list: a channel's tabs, playlists, releases or channels",
+  liveEnd: "When a live recording ends; End recording stops one early and leaves this as set",
+  seedLimit:
+    "When seeding stops: a ratio or a seeded time; Stop seeding stops early and leaves this as set",
+} as const;
+// A choice's key: what a list of choices, or a code's parameter naming one,
+// takes.
+export const ChoiceKey = enumOf("ChoiceKey", choiceMessages);
+// A filter's key: one of the filter choices, described as they are.
+export const FilterKey = enumOf(
+  "FilterKey",
+  Object.fromEntries(
+    Object.keys(filterFields).map((k) => [k, choiceMessages[k as keyof typeof filterFields]]),
+  ) as { readonly [K in keyof typeof filterFields]: string },
+);

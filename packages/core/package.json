@@ -1,0 +1,36 @@
+{
+  "name": "@arroxy/core",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "node ../../scripts/heavy.ts run --label typecheck -- tsc -p ."
+  },
+  "dependencies": {
+    "@arroxy/contract": "workspace:*",
+    "@arroxy/engine": "workspace:*",
+    "@arroxy/engine-ffmpeg": "workspace:*",
+    "@arroxy/engine-fixture": "workspace:*",
+    "@arroxy/engine-gallerydl": "workspace:*",
+    "@arroxy/engine-ytdlp": "workspace:*",
+    "@arroxy/manifest": "workspace:*",
+    "@arroxy/os": "workspace:*",
+    "@effect/platform-node": "catalog:",
+    "@effect/sql-sqlite-node": "catalog:",
+    "@url-sanitize/brave": "catalog:",
+    "@url-sanitize/clearurls": "catalog:",
+    "@url-sanitize/core": "catalog:",
+    "@url-sanitize/firefox": "catalog:",
+    "effect": "catalog:",
+    "tldts": "catalog:"
+  },
+  "devDependencies": {
+    "@arroxy/bgutils": "workspace:*",
+    "@arroxy/dev": "workspace:*",
+    "@arroxy/fixture-site": "workspace:*",
+    "@effect/vitest": "catalog:"
+  }
+}

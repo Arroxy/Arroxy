@@ -1,0 +1,124 @@
+// The sidebar's top and its screens: the mascot and Arroxy's name, each
+// screen with its count, then the Coming group; and Settings, which the
+// sidebar's foot holds.  The window draws them, and so does first start's
+// demonstration, which shows the window as the user will see it.  Both sit
+// inside a SidebarProvider.
+import {
+  Bot,
+  CircleCheck,
+  Compass,
+  Download,
+  KeyRound,
+  Settings,
+  SlidersHorizontal,
+} from "lucide-react";
+import { Mascot } from "@/components/mascot";
+import {
+  SidebarContent,
+  SidebarGroup,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem,
+} from "@/components/ui/sidebar";
+import { useText } from "@/i18n";
+import { cn } from "@/lib/utils";
+import { ComingNav } from "@/screens/coming/ComingNav";
+import type { At, Screen } from "@/view/nav";
+
+/**
+ * The sidebar's header and content: `screen` is the one shown; `needs`,
+ * what needs the user, counts beside Downloads in the warning's colour;
+ * `unseen`, what finished since Done was last seen, beside Done.
+ */
+export function ScreensNav({
+  screen,
+  at,
+  go,
+  needs,
+  unseen,
+}: {
+  screen: Screen;
+  at: At;
+  go: (to: Screen, at?: At) => void;
+  needs: number;
+  unseen: number;
+}) {
+  const x = useText();
+  const nav = [
+    { id: "queue", icon: Download, badge: needs, says: "nav.needYou", warn: true },
+    { id: "done", icon: CircleCheck, badge: unseen, says: "nav.finished", warn: false },
+    { id: "profiles", icon: SlidersHorizontal, badge: 0, says: "", warn: false },
+    { id: "signIns", icon: KeyRound, badge: 0, says: "", warn: false },
+    { id: "explore", icon: Compass, badge: 0, says: "", warn: false },
+    { id: "agents", icon: Bot, badge: 0, says: "", warn: false },
+  ] as const;
+  // An entry's name with what its count counts, so a screen reader hears both.
+  const named = (id: (typeof nav)[number]["id"], badge: number, says: string) =>
+    badge
+      ? x.t("nav.counted", { screen: x.t(`nav.${id}`), count: x.t(says, { count: badge }) })
+      : x.t(`nav.${id}`);
+  return (
+    <>
+      <SidebarHeader className="flex-row items-center gap-2 px-3 py-3">
+        <Mascot pose="main" className="size-7" />
+        <span className="text-sm font-semibold group-data-[collapsible=icon]:hidden">
+          {x.t("app.name")}
+        </span>
+      </SidebarHeader>
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarMenu>
+            {nav.map(({ id, icon: Icon, badge, says, warn }) => (
+              <SidebarMenuItem key={id}>
+                <SidebarMenuButton
+                  isActive={screen === id}
+                  className="data-active:text-sidebar-primary"
+                  onClick={() => go(id)}
+                  tooltip={named(id, badge, says)}
+                  aria-label={badge ? named(id, badge, says) : undefined}
+                >
+                  <Icon aria-hidden />
+                  <span>{x.t(`nav.${id}`)}</span>
+                </SidebarMenuButton>
+                {badge ? (
+                  <SidebarMenuBadge
+                    className={cn(
+                      warn
+                        ? "bg-warning text-warning-foreground peer-data-active/menu-button:text-warning-foreground"
+                        : "bg-muted text-foreground peer-data-active/menu-button:text-foreground group-data-[collapsible=icon]:ring-1 group-data-[collapsible=icon]:ring-muted-foreground",
+                      "group-data-[collapsible=icon]:-top-0.5 group-data-[collapsible=icon]:end-0 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:h-4 group-data-[collapsible=icon]:min-w-4 group-data-[collapsible=icon]:px-0.5 group-data-[collapsible=icon]:text-[11px]",
+                    )}
+                    aria-hidden
+                  >
+                    {x.number(badge)}
+                  </SidebarMenuBadge>
+                ) : null}
+              </SidebarMenuItem>
+            ))}
+          </SidebarMenu>
+        </SidebarGroup>
+        <ComingNav screen={screen} at={at} go={go} />
+      </SidebarContent>
+    </>
+  );
+}
+
+/** Settings' entry, last in the sidebar's foot. */
+export function SettingsEntry({ active, onClick }: { active: boolean; onClick: () => void }) {
+  const x = useText();
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        isActive={active}
+        className="data-active:text-sidebar-primary"
+        onClick={onClick}
+        tooltip={x.t("nav.settings")}
+      >
+        <Settings aria-hidden />
+        <span>{x.t("nav.settings")}</span>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
+}

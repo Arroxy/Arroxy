@@ -1,0 +1,116 @@
+{
+  "common": {
+    "defaultOutputDir": "/home/ann/Downloads",
+    "rememberLastOutputDir": true,
+    "clipboardWatchEnabled": true,
+    "analyticsEnabled": true,
+    "cookiesMode": "browser",
+    "cookiesBrowser": "firefox",
+    "uiTheme": "light",
+    "filenameTemplate": "{title} [{id}]",
+    "hotkeyAccelerator": "Super+Shift+D"
+  },
+  "single": {
+    "lastResolution": "1080"
+  },
+  "playlist": {},
+  "profiles": {
+    "active": {
+      "kind": "custom",
+      "id": "8c2f7e0a-61b4-4a9d-b3e5-1f0d6c9a2b74"
+    },
+    "custom": [
+      {
+        "id": "8c2f7e0a-61b4-4a9d-b3e5-1f0d6c9a2b74",
+        "name": "Living room TV",
+        "icon": "video",
+        "enabled": true,
+        "media": {
+          "kind": "video-audio",
+          "codec": "mp4",
+          "tiers": ["1080", "720"],
+          "audio": {
+            "format": "m4a"
+          }
+        },
+        "subtitles": {
+          "enabled": false,
+          "languages": [],
+          "source": "manual-first",
+          "mode": "sidecar",
+          "format": "srt"
+        },
+        "output": {
+          "kind": "default"
+        },
+        "filename": {
+          "kind": "default"
+        },
+        "sponsorBlock": {
+          "mode": "off",
+          "categories": ["sponsor", "selfpromo"]
+        },
+        "embed": {
+          "chapters": true,
+          "metadata": true,
+          "thumbnail": false,
+          "description": false,
+          "thumbnailSidecar": false
+        },
+        "subfolder": {
+          "enabled": false,
+          "name": ""
+        },
+        "createdAt": "2026-04-02T19:31:12.402Z",
+        "updatedAt": "2026-04-02T19:31:12.402Z"
+      }
+    ],
+    "overrides": [
+      {
+        "id": "small-file",
+        "name": "Small file",
+        "icon": "clip",
+        "enabled": true,
+        "media": {
+          "kind": "video-audio",
+          "codec": "best",
+          "tiers": ["360"],
+          "audio": {
+            "format": "best"
+          }
+        },
+        "subtitles": {
+          "enabled": false,
+          "languages": [],
+          "source": "manual-first",
+          "mode": "sidecar",
+          "format": "srt"
+        },
+        "output": {
+          "kind": "default"
+        },
+        "filename": {
+          "kind": "default"
+        },
+        "sponsorBlock": {
+          "mode": "off",
+          "categories": ["sponsor", "selfpromo"]
+        },
+        "embed": {
+          "chapters": true,
+          "metadata": true,
+          "thumbnail": false,
+          "description": false,
+          "thumbnailSidecar": false
+        },
+        "subfolder": {
+          "enabled": true,
+          "name": "Small file"
+        },
+        "createdAt": "2026-03-01T00:00:00.000Z",
+        "updatedAt": "2026-04-05T08:12:44.910Z"
+      }
+    ],
+    "enabledOverrides": {}
+  }
+}

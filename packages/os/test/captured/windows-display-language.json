@@ -1,0 +1,102 @@
+{
+  "tool": "reg.exe",
+  "version": "Windows 11 Pro 26H2, build 10.0.26300 (test VM win-x64), en-US install",
+  "captured": "2026-11-30",
+  "via": "reg query over ssh on the VM, as `readOsRegion` runs it; `reg` prints a REG_MULTI_SZ's strings joined by a literal \\0, and writes the error for a missing value to stderr with exit code 1, so a value that isn't there is the empty string below. Each field is the output of `reg query <key> /v <name>`: `userPolicy` HKCU\\Software\\Policies\\Microsoft\\Control Panel\\Desktop PreferredUILanguages, `preferred` HKCU\\Control Panel\\Desktop PreferredUILanguages, `pending` the same key's PreferredUILanguagesPending, `resolved` HKCU\\Control Panel\\Desktop\\MuiCached MachinePreferredUILanguages. The Settings app's display-language list shows no controls to UI Automation on the VM, so the user's choice was made with `Install-Language en-GB`, `Set-WinUserLanguageList en-GB` and `Set-WinUILanguageOverride en-GB`, which write what Settings does: PreferredUILanguagesPending at once, PreferredUILanguages after the VM restarted and signed in. The policy was written by `reg add HKCU\\Software\\Policies\\Microsoft\\Control Panel\\Desktop /v PreferredUILanguages /t REG_SZ /d fi-FI`, not by Group Policy; the several-languages value by `reg add HKCU\\Control Panel\\Desktop /v PreferredUILanguages /t REG_MULTI_SZ /d en-GB\\0fi-FI`. The VM's settings were put back as they were. The machine-wide policy, `HKLM\\SOFTWARE\\Policies\\Microsoft\\MUI\\Settings` PreferredUILanguages (REG_SZ), and the installed UI languages, `reg query HKLM\\SYSTEM\\CurrentControlSet\\Control\\MUI\\UILanguages` (one subkey each), were captured the same way: policies written by `reg add`, with en-GB installed by `Install-Language en-GB` (and removed again afterwards) where `installed` lists it. What Windows showed in each case, read as `(Get-UICulture).Name` in a new ssh session, is in `shows`. The five older cases (`no_preference`, `chosen_*`, `several_languages`) were captured before the machine-wide policy and the installed list were; their `machinePolicy` (no such policy then) and `installed` (the list the VM had at that time, en-US alone or with en-GB) were added by hand from the VM's state then. `shows` is read in a new ssh session, a fresh logon, which reads the policies at logon; the chosen-language cases wait for the next sign-in as the first capture shows.",
+  "no_preference": {
+    "preferred": "",
+    "pending": "",
+    "resolved": "\r\nHKEY_CURRENT_USER\\Control Panel\\Desktop\\MuiCached\r\n    MachinePreferredUILanguages    REG_MULTI_SZ    en-US\r\n\r\n",
+    "formats": "\r\nHKEY_CURRENT_USER\\Control Panel\\International\r\n    LocaleName    REG_SZ    fi-FI\r\n\r\n",
+    "userPolicy": "",
+    "machinePolicy": "",
+    "installed": "\r\nHKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\MUI\\UILanguages\\en-US\r\n"
+  },
+  "chosen_before_sign_out": {
+    "preferred": "",
+    "pending": "\r\nHKEY_CURRENT_USER\\Control Panel\\Desktop\r\n    PreferredUILanguagesPending    REG_MULTI_SZ    en-GB\r\n\r\n",
+    "resolved": "\r\nHKEY_CURRENT_USER\\Control Panel\\Desktop\\MuiCached\r\n    MachinePreferredUILanguages    REG_MULTI_SZ    en-US\r\n\r\n",
+    "userPolicy": "",
+    "machinePolicy": "",
+    "installed": "\r\nHKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\MUI\\UILanguages\\en-GB\r\nHKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\MUI\\UILanguages\\en-US\r\n"
+  },
+  "chosen_after_sign_in": {
+    "preferred": "\r\nHKEY_CURRENT_USER\\Control Panel\\Desktop\r\n    PreferredUILanguages    REG_MULTI_SZ    en-GB\r\n\r\n",
+    "pending": "",
+    "resolved": "\r\nHKEY_CURRENT_USER\\Control Panel\\Desktop\\MuiCached\r\n    MachinePreferredUILanguages    REG_MULTI_SZ    en-US\r\n\r\n",
+    "userPolicy": "",
+    "machinePolicy": "",
+    "installed": "\r\nHKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\MUI\\UILanguages\\en-GB\r\nHKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\MUI\\UILanguages\\en-US\r\n"
+  },
+  "several_languages": {
+    "preferred": "\r\nHKEY_CURRENT_USER\\Control Panel\\Desktop\r\n    PreferredUILanguages    REG_MULTI_SZ    en-GB\\0fi-FI\r\n\r\n",
+    "pending": "",
+    "resolved": "\r\nHKEY_CURRENT_USER\\Control Panel\\Desktop\\MuiCached\r\n    MachinePreferredUILanguages    REG_MULTI_SZ    en-US\r\n\r\n",
+    "userPolicy": "",
+    "machinePolicy": "",
+    "installed": "\r\nHKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\MUI\\UILanguages\\en-GB\r\nHKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\MUI\\UILanguages\\en-US\r\n"
+  },
+  "machine_policy_only": {
+    "machinePolicy": "\r\nHKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\MUI\\Settings\r\n    PreferredUILanguages    REG_SZ    en-GB\r\n\r\n",
+    "userPolicy": "",
+    "preferred": "",
+    "pending": "",
+    "resolved": "\r\nHKEY_CURRENT_USER\\Control Panel\\Desktop\\MuiCached\r\n    MachinePreferredUILanguages    REG_MULTI_SZ    en-US\r\n\r\n",
+    "installed": "\r\nHKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\MUI\\UILanguages\\en-GB\r\nHKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\MUI\\UILanguages\\en-US\r\n",
+    "shows": "en-GB"
+  },
+  "machine_policy_en_gb_over_user_policy_en_us": {
+    "machinePolicy": "\r\nHKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\MUI\\Settings\r\n    PreferredUILanguages    REG_SZ    en-GB\r\n\r\n",
+    "userPolicy": "\r\nHKEY_CURRENT_USER\\Software\\Policies\\Microsoft\\Control Panel\\Desktop\r\n    PreferredUILanguages    REG_SZ    en-US\r\n\r\n",
+    "preferred": "",
+    "pending": "",
+    "resolved": "\r\nHKEY_CURRENT_USER\\Control Panel\\Desktop\\MuiCached\r\n    MachinePreferredUILanguages    REG_MULTI_SZ    en-US\r\n\r\n",
+    "installed": "\r\nHKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\MUI\\UILanguages\\en-GB\r\nHKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\MUI\\UILanguages\\en-US\r\n",
+    "shows": "en-GB"
+  },
+  "machine_policy_en_us_over_user_policy_en_gb": {
+    "machinePolicy": "\r\nHKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\MUI\\Settings\r\n    PreferredUILanguages    REG_SZ    en-US\r\n\r\n",
+    "userPolicy": "\r\nHKEY_CURRENT_USER\\Software\\Policies\\Microsoft\\Control Panel\\Desktop\r\n    PreferredUILanguages    REG_SZ    en-GB\r\n\r\n",
+    "preferred": "",
+    "pending": "",
+    "resolved": "\r\nHKEY_CURRENT_USER\\Control Panel\\Desktop\\MuiCached\r\n    MachinePreferredUILanguages    REG_MULTI_SZ    en-US\r\n\r\n",
+    "installed": "\r\nHKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\MUI\\UILanguages\\en-GB\r\nHKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\MUI\\UILanguages\\en-US\r\n",
+    "shows": "en-US"
+  },
+  "user_policy_not_installed": {
+    "machinePolicy": "",
+    "userPolicy": "\r\nHKEY_CURRENT_USER\\Software\\Policies\\Microsoft\\Control Panel\\Desktop\r\n    PreferredUILanguages    REG_SZ    fi-FI\r\n\r\n",
+    "preferred": "",
+    "pending": "",
+    "resolved": "\r\nHKEY_CURRENT_USER\\Control Panel\\Desktop\\MuiCached\r\n    MachinePreferredUILanguages    REG_MULTI_SZ    en-US\r\n\r\n",
+    "installed": "\r\nHKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\MUI\\UILanguages\\en-GB\r\nHKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\MUI\\UILanguages\\en-US\r\n",
+    "shows": "en-US"
+  },
+  "machine_policy_not_installed_user_policy_next": {
+    "machinePolicy": "\r\nHKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\MUI\\Settings\r\n    PreferredUILanguages    REG_SZ    fi-FI\r\n\r\n",
+    "userPolicy": "\r\nHKEY_CURRENT_USER\\Software\\Policies\\Microsoft\\Control Panel\\Desktop\r\n    PreferredUILanguages    REG_SZ    en-GB\r\n\r\n",
+    "preferred": "",
+    "pending": "",
+    "resolved": "\r\nHKEY_CURRENT_USER\\Control Panel\\Desktop\\MuiCached\r\n    MachinePreferredUILanguages    REG_MULTI_SZ    en-US\r\n\r\n",
+    "installed": "\r\nHKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\MUI\\UILanguages\\en-GB\r\nHKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\MUI\\UILanguages\\en-US\r\n",
+    "shows": "en-GB"
+  },
+  "machine_policy_not_installed_user_choice_next": {
+    "machinePolicy": "\r\nHKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\MUI\\Settings\r\n    PreferredUILanguages    REG_SZ    fi-FI\r\n\r\n",
+    "userPolicy": "",
+    "preferred": "\r\nHKEY_CURRENT_USER\\Control Panel\\Desktop\r\n    PreferredUILanguages    REG_MULTI_SZ    en-GB\r\n\r\n",
+    "pending": "",
+    "resolved": "\r\nHKEY_CURRENT_USER\\Control Panel\\Desktop\\MuiCached\r\n    MachinePreferredUILanguages    REG_MULTI_SZ    en-US\r\n\r\n",
+    "installed": "\r\nHKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\MUI\\UILanguages\\en-GB\r\nHKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\MUI\\UILanguages\\en-US\r\n",
+    "shows": "en-GB"
+  },
+  "user_policy_only": {
+    "machinePolicy": "",
+    "userPolicy": "\r\nHKEY_CURRENT_USER\\Software\\Policies\\Microsoft\\Control Panel\\Desktop\r\n    PreferredUILanguages    REG_SZ    en-GB\r\n\r\n",
+    "preferred": "",
+    "pending": "",
+    "resolved": "\r\nHKEY_CURRENT_USER\\Control Panel\\Desktop\\MuiCached\r\n    MachinePreferredUILanguages    REG_MULTI_SZ    en-US\r\n\r\n",
+    "installed": "\r\nHKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\MUI\\UILanguages\\en-GB\r\nHKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\MUI\\UILanguages\\en-US\r\n",
+    "shows": "en-GB"
+  }
+}

@@ -1,0 +1,244 @@
+// Actions as every screen runs them: one label, and one way to carry each
+// out, whatever the action is.
+import { type Action, type Fill, type WriteReport, useStore } from "@/store";
+import { fixAfterText } from "@arroxy/client/text";
+import { useText } from "@/i18n";
+import { useFeedbackPane, useGo, useImportPane, useNotesPane } from "./nav";
+import { usePick } from "./pick";
+import { skipsOf, type Unsaved, unsavedBy, unsavedIn, unsavedToast } from "./refused";
+import { retriedBy } from "./retried";
+import { sizeSkipped } from "./size";
+import { openPicks, slotValue, standingFills, type Suggestion } from "./slots";
+
+/** A name the core suggests, in the window's words. */
+export function useSuggestionText() {
+  const x = useText();
+  return (g: Suggestion) => x.code("suggestion", g);
+}
+
+/** An action's label: its code's catalog entry with the core's parameters, and its reach on a set. */
+export function useActionText() {
+  const x = useText();
+  return (a: Action) => {
+    // The window shows the path itself, so the label says only what happens.
+    const text =
+      a.code === "show_folder"
+        ? x.t("action.reveal")
+        : a.code === "open_file"
+          ? x.t("action.openFile")
+          : x.action(a);
+    // One that asks the person first says so.
+    return a.confirm ? x.t("common.asksFirst", { label: text }) : text;
+  };
+}
+
+/**
+ * Shows a file or folder in the file manager, or says why the window can't:
+ * a window in a browser has no shell, a path that moved isn't there, and a
+ * network path is never looked up.
+ */
+export function useReveal() {
+  const s = useStore();
+  return async (path: string) => {
+    if (!s.reveal) return s.toast({ key: "action.revealHere" });
+    const shown = await s.reveal(path);
+    if (shown === "missing") s.toast({ key: "action.notThere", values: { path } });
+    else if (shown !== "shown") s.toast({ key: "action.cantShow", values: { path } });
+  };
+}
+
+// The actions a person does at the site, which carry no call: the desktop
+// app opens Explore at the page the action names.
+const atSite = new Set(["sign_in", "sign_in_other_account", "get_access", "confirm_at_site"]);
+
+/**
+ * Carries an action out: a sign-in in Explore, a folder in the file
+ * manager, a page in the system browser, an install in a terminal the
+ * desktop app opens or a command copied to run in one, the downloaded
+ * update in the desktop app, any other by sending the call the core
+ * composed, with each name it suggests as the window words it, `fills`
+ * at the slots the person filled, such as the yes to a size, and the
+ * folder or file the person picks (`usePick`) at another such slot. Settles
+ * once the core has answered, with the call's write report, such as the
+ * profile a Duplicate made; undefined for a call that fails. A toast says
+ * why a call failed, and why the core refused a write, whose report is
+ * still returned; `tell` takes that telling over for a call that goes
+ * through `said`, for a caller that sends many and says them together. A
+ * write that retried more than one task says how many (`retriedBy`) in a
+ * toast. Choose sites opens Sites, Send feedback the form in the
+ * side pane, and Star on GitHub its page before its call.
+ */
+export function useAct() {
+  const s = useStore();
+  const go = useGo();
+  const feedback = useFeedbackPane();
+  const importPane = useImportPane();
+  const notesPane = useNotesPane();
+  const word = useSuggestionText();
+  const reveal = useReveal();
+  const pick = usePick();
+  const label = useActionText();
+  const x = useText();
+  // A call that didn't go through: the toast says why, so none is
+  // dropped without a word, whether the core refused the call or its
+  // report says it refused the write, as it does a button the record
+  // changed under. A size the person is asked to confirm is no refusal
+  // to tell: its caller asks.
+  // `tell` says why, a toast by default; a caller that sends many together
+  // gathers them (`unsavedToastAll`). `reports` false where the caller words
+  // a refused report itself, as Open does.
+  const said = async (
+    sent: Promise<WriteReport | undefined>,
+    tell: (u: Unsaved) => void = (u) => s.toast(unsavedToast(u)),
+    reports = true,
+  ) => {
+    try {
+      const r = await sent;
+      const no = reports && sizeSkipped(r) === undefined ? unsavedIn(r) : undefined;
+      if (no) tell(no);
+      return r;
+    } catch (e) {
+      tell(unsavedBy(e));
+      return undefined;
+    }
+  };
+  // A write that retried more than one task says how many, as nothing
+  // else on screen does until each row moves; a refused one's toast says
+  // why instead.
+  const retrying = (a: Action, r: WriteReport | undefined) => {
+    const n = r === undefined || unsavedIn(r) ? 0 : retriedBy(a, r);
+    if (n > 1) s.toast({ key: "toast.retrying", values: { count: n } });
+    return r;
+  };
+  return async (
+    a: Action,
+    fills: ReadonlyArray<Fill> = [],
+    on?: "hold" | "failure",
+    tell?: (u: Unsaved) => void,
+  ): Promise<WriteReport | undefined> => {
+    // The feedback form is the window's own, with no call.
+    if (a.code === "send_feedback") return void feedback.show();
+    // The import's question, which the side pane shows with what to tick.
+    if (a.code === "preview_import") return void importPane.show();
+    // A folder only the person's own computer can show, so it has no call.
+    const path = (a.params as { readonly path?: unknown } | undefined)?.path;
+    if (a.code === "show_folder" && typeof path === "string") return void (await reveal(path));
+    // What's new, which the side pane lists, with the running version's page at its top.
+    if (a.code === "release_notes") return void notesPane.show();
+    // A page: in the system browser.
+    const page = (a.params as { readonly page?: unknown } | undefined)?.page;
+    // The star is given on its page, which opens first; the call then ends the asks.
+    if (a.code === "star_on_github" && typeof page === "string" && /^https:\/\//i.test(page))
+      window.open(page, "_blank", "noopener,noreferrer");
+    // A command the person runs in a terminal on the core's computer:
+    // the desktop app opens one that runs it, else the window copies it.
+    const command = (a.params as { readonly command?: unknown } | undefined)?.command;
+    const tool = (a.params as { readonly tool?: unknown } | undefined)?.tool;
+    if (a.code === "install_tool" && typeof command === "string") {
+      // Where the shell opens no terminal, or refuses as its own read of
+      // the queue lags this window's, the person still gets the command.
+      if (s.installTool && typeof tool === "string") {
+        const opened = await s.installTool(tool).catch(() => false);
+        if (opened)
+          return void s.toast({ key: "action.installing", values: { tool: x.name.tool(tool) } });
+      }
+      const copied = await navigator.clipboard?.writeText(command).then(
+        () => true,
+        () => false,
+      );
+      return void s.toast({
+        key: copied ? "action.commandCopied" : "action.runCommand",
+        values: { command },
+      });
+    }
+    if (atSite.has(a.code)) {
+      // Only an Explore fix names a page: another source's is done where
+      // it comes from, so the window words it, and what follows, and opens
+      // nothing.
+      const named = (a.params as { readonly page?: unknown } | undefined)?.page;
+      if (named === undefined) {
+        const after = fixAfterText(x.t, a.params, on);
+        return void s.toast({
+          key: "action.atSource",
+          values: { action: after === undefined ? x.action(a) : `${x.action(a)}. ${after}` },
+        });
+      }
+      if (!s.explore) return void s.toast({ key: "signIns.desktopOnly" });
+      // The page the core names for it, on its site.
+      const { page, site, clear } = (a.params ?? {}) as {
+        page?: unknown;
+        site?: unknown;
+        clear?: unknown;
+      };
+      if (typeof page !== "string" || !/^https?:\/\//i.test(page) || typeof site !== "string")
+        return void s.toast({ key: "action.cantHere", values: { action: x.action(a) } });
+      // Hosts whose cookies Explore removes first, to sign in as another account.
+      const hosts = Array.isArray(clear)
+        ? clear.filter((h): h is string => typeof h === "string")
+        : [];
+      void s.explore.do({
+        _tag: "signIn",
+        page,
+        site,
+        ...(hosts.length === 0 ? {} : { clear: hosts }),
+      });
+      return void go("explore");
+    }
+    // The setting the notice names: where the encoders' numbers are kept,
+    // or the route a download that got no answer may need a proxy on.
+    const setting = (a.params as { setting?: unknown } | undefined)?.setting;
+    if (a.code === "show_setting" && (setting === "encoders" || setting === "route"))
+      return void go("settings", { settings: setting });
+    // The user's own key for a site, where it is set beside the tools' own files.
+    if (a.code === "use_own_key")
+      return void go("settings", {
+        settings: `site_key.${String((a.params as { site?: unknown } | undefined)?.site)}`,
+      });
+    // Where each site's sign-in mode is set, such as to the browser whose
+    // sign-ins came over from old Arroxy.
+    if (a.code === "choose_sites") return void go("signIns");
+    // The downloaded update, which only the desktop app installs, on the
+    // core's own computer (see docs/adr/0011-every-request-on-the-users-route.md).
+    if (a.code === "restart_to_update") {
+      if (!s.shell) return void s.toast({ key: "action.restartHere" });
+      return void (await s.shell
+        .restartToUpdate()
+        .catch((e: unknown) =>
+          s.toast({ key: "action.notUpdated", values: { reason: (e as Error).message } }),
+        ));
+    }
+    // One only a person can do that this window doesn't know how to carry out.
+    if (a.call === undefined)
+      return void s.toast({ key: "action.cantHere", values: { action: x.action(a) } });
+    const standing = [...standingFills(a, word), ...fills];
+    // Open is the core's: on this computer it starts the file's app, and
+    // anywhere else, or when the file can't be opened, its reason shows.
+    if (a.code === "open_file") {
+      const r = await said(s.send(a, standing), undefined, false);
+      const why = (r?.results ?? []).flatMap((k) => k.skipped);
+      if (why.length > 0) s.toast({ key: "toast.notOpened", lines: skipsOf(why) });
+      return r;
+    }
+    // A folder or a file on the core's computer the person picks, such as
+    // another folder for a download or a cookies.txt file, starting
+    // at what the call holds there. A cancel sends nothing; a typed path
+    // the core refuses its dialog says why, a picked one a toast.
+    const open = openPicks(a, fills);
+    const slot = open[0];
+    if (slot === undefined) return retrying(a, await said(s.send(a, standing), tell));
+    if (open.length > 1)
+      return void s.toast({ key: "action.cantHere", values: { action: x.action(a) } });
+    const now = slotValue(a, slot);
+    const used = await pick(slot.need, label(a), {
+      ...(typeof now === "string" && now !== "" ? { at: now } : {}),
+      use: async (path) => {
+        const r = await s.send(a, [...standing, { at: slot.at, value: path }]);
+        const no = unsavedIn(r);
+        return no ? { unsaved: no } : { done: r };
+      },
+    });
+    if (used === undefined) return;
+    if ("unsaved" in used) return void s.toast(unsavedToast(used.unsaved));
+    return retrying(a, used.done);
+  };
+}

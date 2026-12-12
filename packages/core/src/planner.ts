@@ -1,0 +1,4042 @@
+// Planner: pure, what the user wants met with what is known.  `resolve`
+// reports each choice's value, layer, source and first reader, and what a
+// question asks (ARCHITECTURE.md, Questions): each asked choice with its
+// preselection, options and what declining it writes.  `forEntry` gives
+// the layers an entry's task reads; `changes`, the change list every
+// profile action carries; `strip`, a layer's values with exact formats
+// turned into the rules they give.
+//
+// `resolve` merges the layers per key, the library type first
+// (ARCHITECTURE.md, Choices, profiles and settings, "Each of six layers";
+// ARCHITECTURE.md, Library types), over each type's shipped values
+// (shipped.ts); works out the concrete kind an item's parts make, the
+// parts that kind takes, sound tracks included, and the formats that cover
+// them under the quality rule (ranking.ts); works out the task's outputs
+// and the steps that get their files, the extras' included, and what the
+// pass embeds.  `judge` judges what arrived against the picks.  For lists
+// (ARCHITECTURE.md, Lists) it judges each listed row (`screen`,
+// `stopsWalk`), says which filters a walk asks the site for
+// (`siteFilters`), how many entries of one list an add keeps (`budgetOf`)
+// and a list's library type (`listType`).
+//
+// It hides merging layers, which choices `ask` and `"*": "ask"` ask, the
+// library type's pick, each type's shipped values and sample offer, format
+// ranking, the filter vocabulary and rendering name templates.  No I/O and
+// no OS reads: the home folders, the add's language and what the site
+// rules say come in `known`.
+
+import { choiceOptions } from "@arroxy/contract/choices";
+import type { In } from "@arroxy/contract/codec";
+import {
+  choiceMessages,
+  isNamesKey,
+  Kind,
+  type NameFieldName,
+  nameLevels,
+  optionMessages,
+  parseTemplate,
+} from "@arroxy/contract/values";
+import { subtitleOfPartId } from "@arroxy/engine/downloader";
+import type { Container } from "@arroxy/engine/processor";
+import {
+  bytesOf,
+  type Catalog,
+  type Filter,
+  type Format,
+  type Offer,
+  type Part,
+  type PartKind,
+  type Pick,
+  type Range,
+} from "@arroxy/engine/values";
+import { kindActs, moving, partKindsOf, timed } from "./kindUses.ts";
+import { containerFor, fits, mp4First, soundCodecFor, type VideoContainer } from "./containers.ts";
+import { filledChapters, mapSpan } from "./media-cuts.ts";
+import type { Segment } from "./names.ts";
+import {
+  bestOf,
+  closest,
+  cover,
+  orderOf,
+  type PartWhy,
+  type RankReason,
+  type Rule,
+} from "./ranking.ts";
+import {
+  chapterTracksOf,
+  folderAt,
+  type Homes,
+  isLibraryType,
+  type LibraryType,
+  type Level as NameLevel,
+  levelsOf as typeLevels,
+  listFilesOf,
+  numbersByPlace,
+  shippedFor,
+} from "./shipped.ts";
+
+export type { PartWhy, RankReason, Rule } from "./ranking.ts";
+export type { Homes, LibraryType } from "./shipped.ts";
+export { libraryTypes, sampleItem, sampleOffer } from "./shipped.ts";
+
+type Obj = { readonly [key: string]: unknown };
+type ChoiceKey = keyof typeof choiceMessages;
+type KindValue = In<typeof Kind>;
+type Some<T, K extends keyof T> = { readonly [P in K]?: T[P] };
+
+// The layers one task reads (ARCHITECTURE.md, Choices, profiles and
+// settings, "Each of six layers"), but the shipped values, which are the
+// planner's own.  `types` holds the user's defaults for every library type,
+// of which the planner takes the resolved type's; `list`, for an entry's
+// task, the own layer of each list task above it, outermost first, each
+// named by its task.  `profile.builtIn` names the keys whose value is a
+// built-in profile's own rather than the user's change to it;
+// `profile.builtInValues` holds the built-in's own value under each key the
+// user changed, which is what unsetting that change gives (`beneath`);
+// `started` holds the values a started step read, which stay on top, and
+// `startedSources` the source a started value recorded with it, where the
+// layers it came from no longer give it.  `inherit`, `ask` and `accepted`
+// in a layer set nothing: the layers below give the value.  `ask` and
+// `"*": "ask"` make the choice asked (see `resolve`).
+export interface Layers {
+  readonly profile?: {
+    readonly values: Obj;
+    readonly builtIn: ReadonlySet<string>;
+    readonly builtInValues?: Obj;
+  };
+  readonly defaults?: Obj;
+  readonly types: { readonly [libraryType: string]: Obj };
+  readonly add?: Obj;
+  readonly list?: ReadonlyArray<{ readonly task: string; readonly values: Obj }>;
+  readonly task?: Obj;
+  readonly started?: Obj;
+  readonly startedSources?: { readonly [key: string]: Source };
+}
+
+// What the planner knows beyond the layers and the offer.
+export interface Known {
+  readonly homes: Homes;
+  // The core user's home folder, which `~/` names.
+  readonly home: string;
+  readonly language?: string; // the add's resolved language, BCP 47, for `soundTracks: auto`
+  readonly siteType?: string; // the library type the site rules give the link (`recognize`)
+  // The library type picked before for this top-level task, which Tasks
+  // stores and which beats a fresh pick, so a restart never changes it.
+  readonly picked?: string;
+  // The item's key, which names read as `{site}` and `{id}`, the id as
+  // `named` when its site shows it otherwise (Sites' `namedId`).
+  readonly item?: { readonly site: string; readonly id: string; readonly named?: string };
+  // SponsorBlock covers the item's site (Sites' `sponsorBlockCovers`).
+  // Absent, as for a profile's or the defaults' draft, which reach every
+  // site: it may, so its choices act.
+  readonly sponsorBlock?: boolean;
+  // What `recognize` says the link names.  Item or list acts only on a link
+  // naming both; absent, the planner can't tell and keeps it.
+  readonly names?: "item" | "list" | "both";
+  // An entry's task: the lists on its origin, outermost first, which its
+  // names read (`NamesOf`).  Absent or empty for a task added directly.
+  readonly origin?: ReadonlyArray<OriginList>;
+}
+
+// One list on an entry's origin, as names read it: what Library keeps of
+// the list and the entry's numbers in it.
+export interface OriginList {
+  readonly list: { readonly site: string; readonly id: string };
+  readonly kind: string;
+  readonly newestFirst: boolean;
+  readonly title?: string;
+  readonly catalog?: Catalog;
+  readonly numbers: {
+    readonly place?: number;
+    readonly date?: { readonly day: string; readonly count?: number };
+  };
+}
+
+export type LayerCode =
+  | "shipped"
+  | "defaults"
+  | "type_defaults"
+  | "profile"
+  | "add"
+  | "list"
+  | "task"
+  | "started";
+// Set: a user layer; built_in: a built-in profile's own value; automatic:
+// Arroxy's (ARCHITECTURE.md, Choices, profiles and settings, "Each of six
+// layers").
+export type Source = "set" | "built_in" | "automatic";
+// `listTask`: on the `list` layer, the list's task whose own layer it is.
+export interface Resolved<A> {
+  readonly value: A;
+  readonly layer: LayerCode;
+  readonly listTask?: string;
+  readonly source: Source;
+}
+export type Reason =
+  | { readonly code: "layer"; readonly params: { readonly layer: LayerCode } }
+  | { readonly code: "library_type"; readonly params: { readonly libraryType: string } }
+  | { readonly code: "planner_pick" | "built_in" | "not_built" };
+
+// ---- Which step first reads each choice; Tasks' editability works from it.
+// The probe also reads the kind, but an edit to it while the probe runs
+// changes now, so `begin` is its first reader.  An extra's choices are
+// first read by its own step (`subtitles`, `thumbnail`, `segments`); `own`
+// is an extra Media writes from what the task already has (the
+// description, NFO) or one not built yet.  `screen` is a list task's walk,
+// which reads the entry filters, how many, which entries and the order
+// when it starts, so they hold while it runs and apply at Retry, unless
+// its question asks which entries: then from that question's answer, the
+// open page deciding nothing (tasks.ts, `fixScreen`).  `tabs` is no step
+// of its own: the screen judges a list's tab entries by the tab filter,
+// which the site never sees, but Tasks fixes it at the walk's first probe,
+// whatever its question asks, since a channel's tabs are decided before
+// its question.  On an item's task nothing reads either.  A listing takes
+// the site filters (`siteFilters`) without being their reader: the screen
+// is, and a list is listed again whenever they change (lists.ts, `relist`).
+export type Reader =
+  | "probe"
+  | "begin"
+  | "screen"
+  | "tabs"
+  | "fetch"
+  | "subtitles"
+  | "thumbnail"
+  | "segments"
+  | "own"
+  | "pass"
+  | "deliver"
+  | "seed";
+// The readers whose values a list's walk fixes as its probe runs, the only
+// ones a task records before a step past its probe starts: a task whose
+// started values name no other has started none.
+export const walkReaders: ReadonlySet<Reader> = new Set<Reader>(["screen", "tabs"]);
+// Every level's name is read where the files are delivered.
+const namesReaders = Object.fromEntries(nameLevels.map((l) => [`names.${l}`, "deliver"])) as {
+  readonly [L in (typeof nameLevels)[number] as `names.${L}`]: "deliver";
+};
+export const firstReaders = {
+  itemOrList: "probe",
+  "filter.tab": "tabs",
+  libraryType: "begin",
+  kind: "begin",
+  files: "begin",
+  folder: "begin",
+  duplicates: "begin",
+  "filter.media": "begin",
+  "filter.size": "begin",
+  "filter.language": "begin",
+  entries: "screen",
+  howMany: "screen",
+  order: "screen",
+  "filter.position": "screen",
+  "filter.title": "screen",
+  "filter.duration": "screen",
+  "filter.date": "screen",
+  "filter.views": "screen",
+  "filter.live": "screen",
+  "quality.height": "fetch",
+  "quality.frameRate": "fetch",
+  "quality.hdr": "fetch",
+  "quality.codec": "fetch",
+  // The pass converts, and nothing the fetch picks depends on it, so Keep
+  // it unconverted still changes it after a download.
+  "convert.missing": "pass",
+  "convert.quality": "pass",
+  "convert.speed": "pass",
+  "quality.sound": "fetch",
+  "quality.channels": "fetch",
+  "quality.aiUpscaled": "fetch",
+  "quality.formats": "fetch",
+  "container.video": "fetch",
+  "container.audio": "fetch",
+  "container.images": "fetch",
+  "container.documents": "fetch",
+  soundTracks: "fetch",
+  audioBitrate: "fetch",
+  "section.range": "fetch",
+  cut: "pass",
+  liveEnd: "fetch",
+  "extras.subtitles": "subtitles",
+  "extras.thumbnail": "thumbnail",
+  "extras.description": "own",
+  "extras.nfo": "own",
+  "extras.transcript": "own",
+  "extras.listFiles": "own",
+  "extras.playlist": "own",
+  "subtitles.languages": "subtitles",
+  "subtitles.sources": "subtitles",
+  "subtitles.format": "subtitles",
+  "subtitles.place": "subtitles",
+  "subtitles.tracks": "subtitles",
+  "sponsorBlock.mode": "segments",
+  "sponsorBlock.categories": "segments",
+  "embed.subtitles": "pass",
+  "embed.chapters": "pass",
+  "embed.tags": "pass",
+  "embed.cover": "pass",
+  "cover.shape": "pass",
+  loudness: "pass",
+  "split.chapters": "pass",
+  "split.keepWhole": "pass",
+  ...namesReaders,
+  seedLimit: "seed",
+} as const satisfies { readonly [K in ChoiceKey]: Reader };
+export const readerOf = (key: string): Reader | undefined =>
+  Object.hasOwn(firstReaders, key) ? firstReaders[key as ChoiceKey] : undefined;
+
+// The choices this core acts on, less the values it doesn't act on yet;
+// every other known key or value resolves `not_built` with no value, an
+// edit skips it, and the front refuses it in an add.  Transcripts, some
+// files of an item, `.cbz`, PDF and EPUB and the rest come with later
+// slices.
+export const builtChoices: ReadonlySet<string> = new Set<ChoiceKey>([
+  "libraryType",
+  "kind",
+  "folder",
+  "duplicates",
+  ...nameLevels.map((l) => `names.${l}` as const),
+  "quality.height",
+  "quality.frameRate",
+  "quality.hdr",
+  "quality.codec",
+  "convert.missing",
+  "convert.quality",
+  "convert.speed",
+  "quality.sound",
+  "quality.channels",
+  "quality.aiUpscaled",
+  "quality.formats",
+  "container.video",
+  "container.audio",
+  "container.images",
+  "container.documents",
+  "soundTracks",
+  "audioBitrate",
+  "embed.subtitles",
+  "embed.chapters",
+  "embed.tags",
+  "embed.cover",
+  "cover.shape",
+  "loudness",
+  "split.chapters",
+  "split.keepWhole",
+  "extras.subtitles",
+  "extras.thumbnail",
+  "extras.description",
+  "extras.nfo",
+  "extras.playlist",
+  "extras.listFiles",
+  "subtitles.languages",
+  "subtitles.sources",
+  "subtitles.format",
+  "subtitles.place",
+  "subtitles.tracks",
+  "sponsorBlock.mode",
+  "sponsorBlock.categories",
+  "section.range",
+  "cut",
+  "itemOrList",
+  "entries",
+  "howMany",
+  "order",
+  "filter.title",
+  "filter.duration",
+  "filter.date",
+  "filter.views",
+  "filter.live",
+  "filter.position",
+  "filter.tab",
+  "filter.media",
+  "filter.size",
+  "filter.language",
+]);
+const notBuiltValues: { readonly [key: string]: ReadonlyArray<unknown> } = {
+  kind: ["transcript"],
+  "container.images": ["cbz"],
+  "container.documents": ["pdf", "epub"],
+};
+// `ask` and `accepted` are values of every choice this core acts on.
+export const isBuilt = (choice: string, value?: unknown) =>
+  builtChoices.has(choice) && notBuiltValues[choice]?.includes(value) !== true;
+
+// One resolved choice, as `plan` and `get` report it.  `value` is absent
+// when this core doesn't act on the choice yet (`not_built`).  `beneath` is
+// what the next layer down gives, for a value a layer above the shipped
+// values sets; `pending`, that the value waits on Arroxy looking the link up
+// to pick the library type.
+export interface Choice {
+  readonly value?: unknown;
+  readonly layer: LayerCode;
+  readonly listTask?: string; // on the `list` layer: whose
+  readonly source: Source;
+  readonly reason: Reason;
+  readonly step: Reader;
+  readonly pending?: true;
+  readonly beneath?: Resolved<unknown>;
+  // A question asks it; the value, layer and source above are then its
+  // preselection.  `layer`: the one that set `ask` or `"*": "ask"`; `why`,
+  // its reason, as the prompt says it.
+  readonly asked?: { readonly layer: LayerCode; readonly listTask?: string; readonly why: Reason };
+}
+
+// ---- Questions (ARCHITECTURE.md, Questions).
+
+// What a list's walk reads, which a list's own question asks, never an
+// item's: the entry filters on items and nested lists, the position, how
+// many, which entries and the order.
+export const walkKeys: ReadonlySet<string> = new Set([
+  "filter.title",
+  "filter.duration",
+  "filter.date",
+  "filter.views",
+  "filter.live",
+  "filter.position",
+  "filter.tab",
+  "howMany",
+  "entries",
+  "order",
+]);
+// What `"*": "ask"` leaves unasked: the standing setup (the library type
+// and duplicates), item or list, the entry filters and what a list's walk
+// reads (`walkKeys`).  Each is asked when set to `ask` itself.
+const notInteractive = (key: string) =>
+  key === "libraryType" ||
+  key === "duplicates" ||
+  key === "itemOrList" ||
+  walkKeys.has(key) ||
+  key.startsWith("filter.");
+// Whether an asked choice acts on every item whatever its offer, so its
+// question is certain before the probe: the kind, the folder, the library
+// type, duplicates and the names.
+export const actsOnEveryItem = (key: string) =>
+  key === "kind" ||
+  key === "folder" ||
+  key === "libraryType" ||
+  key === "duplicates" ||
+  isNamesKey(key);
+
+// One value a prompt offers.  `detail`: what a client shows beside it, such
+// as a format's fields.
+export interface PromptOption {
+  readonly value: unknown;
+  readonly message: string;
+  readonly detail?: { readonly [k: string]: unknown };
+}
+// One choice a question asks, once the offer is known: its preselection
+// (what stands if the prompt is left: the layers below the ask), its
+// options when they are few (absent for open values, such as a folder),
+// why it is asked and the step that first reads it.  A choice Interactive
+// asks because the item offers a kind it acts on may be absent from the
+// plan's choices, which keep only what acts under the kind the task makes.
+// `decline`: for a prompt about an extra, its switch or one of its
+// settings, the choices that turn that extra off, which Discard writes once
+// an output started; absent for any other prompt, which Discard leaves as
+// preselected.  `actsWhile`: the answers it acts under, as the contract's
+// prompt carries them; absent when it acts under every answer.
+export interface Prompt {
+  readonly key: string;
+  readonly preselected?: Resolved<unknown>;
+  readonly options?: ReadonlyArray<PromptOption>;
+  readonly why: Reason;
+  readonly step: Reader;
+  readonly decline?: { readonly [key: string]: unknown };
+  readonly actsWhile?: ReadonlyArray<ReadonlyArray<ActsWhen>>;
+}
+// One condition of an `actsWhile` term: an earlier prompt's choice and the
+// answers to it the prompt acts under; `values` absent: any that sets it.
+export interface ActsWhen {
+  readonly choice: string;
+  readonly values?: ReadonlyArray<unknown>;
+}
+
+// ---- The library type's pick (ARCHITECTURE.md, Library types).  The site
+// rules' type wins; then the catalog: no picture with a show and an episode
+// is Podcasts; no picture with an artist, album or track is Music; a picture
+// with an album and a track (a music release, such as a YouTube Topic track)
+// is Music; a picture with a season or an episode is Shows; everything else,
+// an official music video included, is General.  Undefined while neither the
+// site rules nor an offer give one.
+export const pickType = (offer: Offer | undefined, known: Some<Known, "siteType">) => {
+  if (known.siteType !== undefined && isLibraryType(known.siteType)) return known.siteType;
+  if (offer === undefined) return undefined;
+  const c = offer.catalog;
+  const picture = offer.parts.some((p) => p.kind === "picture");
+  if (!picture && c.show !== undefined && c.episode !== undefined) return "podcasts";
+  if (!picture && (c.artist !== undefined || c.album !== undefined || c.track !== undefined))
+    return "music";
+  if (picture && c.album !== undefined && c.track !== undefined) return "music";
+  if (picture && (c.season !== undefined || c.episode !== undefined)) return "shows";
+  return "general";
+};
+
+// ---- The merge.
+
+const sets = (v: unknown) => v !== undefined && v !== "ask" && v !== "inherit" && v !== "accepted";
+// One value's canonical text: object keys sorted, a set as its sorted
+// members, so two clients' encodings of the same value compare equal.
+export const canon = (v: unknown): string =>
+  JSON.stringify(v, (_k, x: unknown) =>
+    x instanceof Set
+      ? [...(x as Set<unknown>)].sort()
+      : x !== null && typeof x === "object" && !Array.isArray(x)
+        ? Object.fromEntries(
+            Object.entries(x as Obj).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+          )
+        : x,
+  );
+export const same = (a: unknown, b: unknown) => canon(a) === canon(b);
+interface Level {
+  readonly layer: LayerCode;
+  readonly listTask?: string;
+  readonly values: Obj | undefined;
+  readonly source: (key: string) => Source;
+  readonly recorded?: (key: string) => Source | undefined; // `started`'s own
+}
+const user = (): Source => "set";
+/**
+ * A layer's values as this core reads them, wherever they were stored or
+ * sent: an older core's `quality.codec: compatible` is H.264 with
+ * `convert.missing` on, unless the same layer sets Convert itself
+ * (OldCodecPreference in the contract).  Every other value as it is.
+ */
+export const readOld = <V extends Obj | undefined>(values: V): V =>
+  values?.["quality.codec"] !== "compatible"
+    ? values
+    : ({
+        ...values,
+        "quality.codec": "h264",
+        ...(values["convert.missing"] === undefined ? { "convert.missing": true } : {}),
+      } as V);
+const levelsOf = (layers: Layers, shipped: Obj, type: string): ReadonlyArray<Level> =>
+  (
+    [
+      {
+        layer: "started",
+        values: layers.started,
+        source: user,
+        recorded: (k) => layers.startedSources?.[k],
+      },
+      { layer: "task", values: layers.task, source: user },
+      ...(layers.list ?? [])
+        .toReversed()
+        .map((l): Level => ({ layer: "list", listTask: l.task, values: l.values, source: user })),
+      { layer: "add", values: layers.add, source: user },
+      {
+        layer: "profile",
+        values: layers.profile?.values,
+        source: (k) => (layers.profile?.builtIn.has(k) === true ? "built_in" : "set"),
+      },
+      { layer: "profile", values: layers.profile?.builtInValues, source: () => "built_in" },
+      { layer: "type_defaults", values: layers.types[type], source: user },
+      { layer: "defaults", values: layers.defaults, source: user },
+      { layer: "shipped", values: shipped, source: () => "automatic" },
+    ] satisfies ReadonlyArray<Level>
+  )
+    .toReversed()
+    .map(readOldAbove())
+    .toReversed();
+// Each level, lowest first, as `readOld` reads it, and a layer above an
+// older core's `compatible` that names another codec without Convert with
+// Convert off: older cores had no Convert, so that codec meant no
+// conversion, never Convert inherited from below.
+// A layer that sets Convert itself ends that reading, and the started
+// layer, which records what this core's steps read, is never read so.
+const readOldAbove = () => {
+  let below = false;
+  return (l: Level): Level => {
+    const v = l.values;
+    const codec = v?.["quality.codec"];
+    const named = gives("quality.codec", codec) && codec !== "compatible";
+    const values =
+      below && named && l.layer !== "started" && v?.["convert.missing"] === undefined
+        ? { ...v, "convert.missing": false }
+        : readOld(v);
+    if (codec === "compatible") below = true;
+    else if (v?.["convert.missing"] !== undefined) below = false;
+    return { ...l, values };
+  };
+};
+/**
+ * Layers' values, lowest first, each as the plan reads it over those below
+ * (`readOldAbove`): what a comparison of a layer with the ones beneath it
+ * compares, so it agrees with what resolving them gives.
+ */
+export const readStack = (
+  lowestFirst: ReadonlyArray<Obj | undefined>,
+): ReadonlyArray<Obj | undefined> => {
+  const read = readOldAbove();
+  return lowestFirst.map((values) => read({ layer: "task", values, source: user }).values);
+};
+// Every value the levels give a key, highest first, less a built
+// choice's values this core doesn't act on yet.  A started value reports
+// the source it recorded, else that of the highest layer below that gives
+// the same value, else `set`: it came from a layer that has changed since.
+// `below` is a giver beneath every level, such as the library type's pick.
+/**
+ * Whether a layer's value gives its choice in the merge: it sets one,
+ * rather than asking, answering or giving way, that this core acts on.
+ */
+export const gives = (key: string, v: unknown) =>
+  sets(v) && (!builtChoices.has(key) || isBuilt(key, v));
+const giversOf = (
+  levels: ReadonlyArray<Level>,
+  key: string,
+  below?: Resolved<unknown>,
+): ReadonlyArray<Resolved<unknown>> => {
+  const given = levels.flatMap((l) => {
+    const v = l.values?.[key];
+    return gives(key, v)
+      ? [
+          {
+            value: v,
+            layer: l.layer,
+            ...(l.listTask === undefined ? {} : { listTask: l.listTask }),
+            source: l.source(key),
+          },
+        ]
+      : [];
+  });
+  const top = given[0];
+  if (top?.layer !== "started") return given;
+  const recorded = levels.find((l) => l.layer === "started")?.recorded?.(key);
+  const from = [...given.slice(1), ...(below === undefined ? [] : [below])].find((g) =>
+    same(g.value, top.value),
+  );
+  return [{ ...top, source: recorded ?? from?.source ?? "set" }, ...given.slice(1)];
+};
+const reasonOf = (g: Resolved<unknown>, type: string): Reason =>
+  g.source === "built_in"
+    ? { code: "built_in" }
+    : g.layer === "shipped"
+      ? { code: "library_type", params: { libraryType: type } }
+      : { code: "layer", params: { layer: g.layer } };
+// At or below the types' defaults, a value waits on the library type's pick.
+const typeBound: ReadonlySet<LayerCode> = new Set(["shipped", "defaults", "type_defaults"]);
+
+// ---- What an item's main output is, once its parts are known.
+export type Made = "video" | "audio" | "picture" | "images" | "documents" | "subtitles";
+
+// Something the plan couldn't honor or had to replace; Tasks attaches it to
+// the task as the notice of its code.  `not_honored` names the choice
+// unmet and, when another choice ranked above it, the one that won (`won`).
+// `subtitles_missing` names the languages asked that no track serves.
+// Convert's picture, as the plan asks Media for it.
+export interface Convert {
+  readonly to: (typeof convertTargets)[keyof typeof convertTargets];
+  readonly quality: "auto" | "higher" | "smaller";
+  readonly speed: "auto" | "faster" | "slower";
+}
+export interface PlanNotice {
+  readonly code:
+    | "not_honored"
+    | "taken_as_served"
+    | "container_replaced"
+    | "container_may_not_play"
+    | "subtitles_missing"
+    | "subtitle_tracks_gone"
+    | "only_dubbed_sound";
+  readonly params: { readonly [k: string]: unknown };
+}
+
+// A subtitle track the person picked that the offer no longer has, by its
+// id and what that id says of it.
+export interface GoneTrack {
+  readonly part: string;
+  readonly language?: string;
+  readonly automatic?: true;
+}
+const goneOf = (id: string): GoneTrack => {
+  const t = subtitleOfPartId(id);
+  return {
+    part: id,
+    ...(t === undefined ? {} : { language: t.language }),
+    ...(t?.automatic === true ? { automatic: true as const } : {}),
+  };
+};
+
+// The bytes a plan's picks come to: the media's and each subtitle track's
+// formats, each once; a section's share of each media format, from its
+// bitrate over the section's length, else its size scaled to the share.
+// `estimate`: a figure is the site's estimate or scaled to a section;
+// `partial`: a picked picture or sound format says no size, so the total
+// is at least this.
+export interface PlanSize {
+  readonly bytes: number;
+  readonly estimate?: true;
+  readonly partial?: true;
+}
+export const planSize = (
+  o: Offer,
+  media: ReadonlyArray<Pick>,
+  subtitles: ReadonlyArray<Pick>,
+  section?: Range,
+): PlanSize => {
+  let bytes = 0;
+  let estimate = false;
+  let partial = false;
+  const length = o.duration !== undefined && o.duration > 0 ? o.duration : undefined;
+  const span =
+    section === undefined || length === undefined
+      ? undefined
+      : Math.max(0, Math.min(section.to ?? length, length) - (section.from ?? 0));
+  const seen = new Set<string>();
+  for (const [p, isMedia] of [
+    ...media.map((p) => [p, true] as const),
+    ...subtitles.map((p) => [p, false] as const),
+  ]) {
+    if (seen.has(p.format)) continue;
+    seen.add(p.format);
+    const f = o.formats.find((x) => x.id === p.format);
+    const whole = bytesOf(f);
+    // A part of an item whose length isn't known: its whole size, at most.
+    if (isMedia && section !== undefined && span === undefined) estimate = true;
+    if (isMedia && span !== undefined && length !== undefined) {
+      const rate = f?.bitrate ?? f?.audioBitrate;
+      if (rate !== undefined) bytes += Math.round(((rate / 8) * span) / 1000);
+      else if (whole !== undefined) bytes += Math.round((whole * span) / length);
+      else partial = true;
+      estimate = true;
+      continue;
+    }
+    if (whole === undefined) {
+      if (isMedia) partial = true;
+      continue;
+    }
+    bytes += whole;
+    if (f?.size === undefined) estimate = true;
+  }
+  return {
+    bytes,
+    ...(estimate ? { estimate: true as const } : {}),
+    ...(partial ? { partial: true as const } : {}),
+  };
+};
+
+export interface Inactive {
+  readonly choice: Choice;
+  readonly why: InactiveWhy;
+}
+
+// One height and range of the file Convert makes: the stream it is made
+// from, whether it converts, and what the picks come to with it.
+export interface ConvertedCard {
+  readonly height?: number;
+  readonly hdr?: true;
+  readonly source: string;
+  readonly parts: ReadonlyArray<string>; // what the source's pick takes
+  readonly converts?: true;
+  readonly size: PlanSize;
+}
+// The picker's file under Convert to `codec`: one card per height the
+// offer's pictures have, highest first, and per range, SDR before HDR;
+// H.264's file is SDR, so it has no HDR cards, an HDR stream standing for a
+// height no SDR stream has.  A card's source is the stream the rule ranks
+// first there among the target's own, else, for H.264, among the SDR ones,
+// else among all; it takes the picture, the picks' other parts ranked again
+// beside it (`around`), and its size is what they come to, as `size`
+// counts them.
+const convertedCards = (
+  o: Offer,
+  picks: ReadonlyArray<Pick>,
+  subtitles: ReadonlyArray<Pick>,
+  section: Range | undefined,
+  codec: (typeof convertTargets)[keyof typeof convertTargets],
+  ranked: (fs: ReadonlyArray<Format>) => Format | undefined,
+  // The picks with `source` taking the picture: the rest ranked again as
+  // the plan would rank them, the source counted as picked.
+  around: (source: Format, picture: ReadonlyArray<string>) => ReadonlyArray<Pick>,
+): ReadonlyArray<ConvertedCard> => {
+  const pictureParts = new Set(o.parts.filter((p) => p.kind === "picture").map((p) => p.id));
+  const pictures = o.formats.filter((f) => f.carries.some((c) => pictureParts.has(c)));
+  const sdrOnly = codec === "h264";
+  const groups = new Map<string, Array<Format>>();
+  for (const f of pictures) {
+    const key = `${f.height ?? -1}|${!sdrOnly && f.hdr === true ? 1 : 0}`;
+    groups.set(key, [...(groups.get(key) ?? []), f]);
+  }
+  const sourceOf = (g: ReadonlyArray<Format>) => {
+    const own = g.filter((f) => f.videoCodec === codec);
+    const sdr = g.filter((f) => f.hdr !== true);
+    return ranked(own.length > 0 ? own : sdrOnly && sdr.length > 0 ? sdr : g) ?? g[0]!;
+  };
+  return [...groups.values()]
+    .map(sourceOf)
+    .sort(
+      (a, b) =>
+        (b.height ?? -1) - (a.height ?? -1) ||
+        Number(!sdrOnly && a.hdr === true) - Number(!sdrOnly && b.hdr === true),
+    )
+    .map((f) => {
+      const withSource = around(
+        f,
+        f.carries.filter((c) => pictureParts.has(c)),
+      );
+      const parts = withSource.find((p) => p.format === f.id)?.parts ?? [];
+      return {
+        ...(f.height === undefined ? {} : { height: f.height }),
+        ...(!sdrOnly && f.hdr === true ? { hdr: true as const } : {}),
+        source: f.id,
+        parts,
+        ...(f.videoCodec === codec ? {} : { converts: true as const }),
+        size: planSize(o, withSource, subtitles, section),
+      };
+    });
+};
+export type InactiveWhy =
+  | { readonly code: "not_for_kind"; readonly params: { readonly kind: Made } }
+  | { readonly code: "needs_choice"; readonly params: { readonly choice: string } }
+  | { readonly code: "replaced"; readonly params: { readonly choice: string } }
+  | {
+      readonly code:
+        | "subtitles_off"
+        | "no_subtitles"
+        | "not_covered"
+        | "on_a_part"
+        | "no_cut"
+        | "no_convert_codec"
+        | "no_chapters";
+    };
+
+export type Refusal =
+  | { readonly code: "part_past_end"; readonly params: { readonly duration: number } }
+  | {
+      readonly code: "no_part_format";
+      readonly params: { readonly reason: "no_index" | "unsupported" };
+    }
+  | { readonly code: "no_sound_track" };
+
+export interface ContainerChoice {
+  readonly video?: "auto" | VideoContainer;
+  readonly audio?: "auto" | "m4a" | "mp3" | "opus" | "flac" | "wav";
+  readonly images?: string;
+  readonly documents?: string;
+}
+export type ExactFormats = ReadonlyArray<{
+  readonly format: string;
+  readonly parts: ReadonlyArray<string>;
+  readonly seen?: {
+    readonly height?: number;
+    readonly frameRate?: number;
+    readonly codec?: string;
+    readonly language?: string;
+    readonly bitrate?: number;
+    readonly segmented?: true;
+    readonly enhancedBitrate?: true;
+    readonly flaw?: "damaged" | "watermarked";
+    readonly spatialAudio?: true;
+  };
+}>;
+export type SoundTracks =
+  | { readonly _tag: "auto" }
+  | { readonly _tag: "single" }
+  | { readonly _tag: "selected"; readonly languages: ReadonlyArray<string> }
+  | { readonly _tag: "all" };
+
+// ---- Outputs and the steps that get their files (ARCHITECTURE.md, Tasks,
+// "Steps are worked out, never stored"; ARCHITECTURE.md, Failures, "A task's
+// main output is required; extras are optional").  After the probe, each step that goes to
+// a site: the main output's, then each extra's own, so an extra's failure
+// or hold is its own.  Media's passes, which make or change files from what
+// these steps got and from the offer, are Media's to work out from the
+// outputs and `embed`.
+
+export type StepName = "fetch" | "subtitles" | "thumbnail" | "segments";
+// A step after the probe.  `main`: it gets the main output's files, so
+// Library's `begin` gates it and its failure fails the task.  `wantedBy`:
+// on an extra's step, the choices that want it, each on; an edit that
+// turns the last of them off stops it (`endsEarly`).  Empty on a main step.
+export type PlannedStep =
+  | {
+      readonly step: "fetch";
+      readonly main: true;
+      readonly wantedBy: ReadonlyArray<string>;
+      readonly picks: ReadonlyArray<Pick>;
+      readonly range?: Range; // a section: the downloader takes only it where it can
+    }
+  | {
+      // The subtitle tracks, as requests of their own; the main step of
+      // `kind: subtitles`.
+      readonly step: "subtitles";
+      readonly main: boolean;
+      readonly wantedBy: ReadonlyArray<string>;
+      readonly picks: ReadonlyArray<Pick>;
+    }
+  | {
+      readonly step: "thumbnail";
+      readonly main: false;
+      readonly wantedBy: ReadonlyArray<string>;
+      readonly thumbnail: string; // the offer's thumbnail id
+    }
+  | {
+      // SponsorBlock's segments, which Sites gets under SponsorBlock's own site key.
+      readonly step: "segments";
+      readonly main: false;
+      readonly wantedBy: ReadonlyArray<string>;
+      readonly categories: ReadonlyArray<string>;
+    };
+
+// One output the task makes.  `media` is the main output, whatever its
+// kind, the subtitle files of `kind: subtitles` included; each extra
+// subtitle track is an output of its own, and so is each of a list's own
+// files (`list_files`, its part `nfo` or `image`).  `from`: the steps whose
+// files it is made from; none for the description and NFOs, which Media
+// writes from the offer.
+export interface PlannedOutput {
+  readonly output: "media" | "subtitles" | "thumbnail" | "description" | "metadata" | "list_files";
+  readonly required: boolean;
+  readonly part?: string;
+  readonly language?: string;
+  readonly from: ReadonlyArray<StepName>;
+}
+
+// One subtitle track the plan takes; never a machine translation.
+export interface SubtitleTrack {
+  readonly part: string;
+  readonly language: string; // the full code the site gives it, which names its file
+  readonly automatic: boolean;
+  readonly format: string; // the format the subtitles step fetches
+  readonly ext?: string; // as served
+}
+export interface Subtitles {
+  readonly tracks: ReadonlyArray<SubtitleTrack>;
+  readonly files: boolean; // delivered as files of their own
+  readonly embed: boolean; // embedded by the pass
+  // The files' format; embedding converts to what the container holds.
+  readonly format: "srt" | "vtt" | "ass";
+  readonly place: "beside" | "folder";
+}
+// What the pass embeds into the media file, each only where there is
+// something to embed: the tracks, the site's chapters (never into a
+// section), the offer's tags, the thumbnail as the cover.  Whether the
+// container may be replaced for it is the container choice's value, `auto`
+// or unset, which Media reads; a concrete one stays and embedding adapts.
+export interface Embed {
+  readonly subtitles: boolean;
+  readonly chapters: boolean;
+  readonly tags: boolean;
+  readonly cover: boolean;
+  // The cover cropped square to the middle (`cover.shape`), only inside an
+  // audio file.
+  readonly square?: true;
+}
+export interface Section extends Range {
+  readonly cut: "keyframes" | "exact";
+}
+
+export interface Plan {
+  // Every choice by its contract key, absent when nothing acts on it for
+  // this item (a height for an audio track, no exact formats).
+  readonly choices: { readonly [key: string]: Choice };
+  // Once the offer is known, each choice with a value that doesn't act under
+  // what the item makes, Arroxy's own values too, with why: its value
+  // stays, so the answer that makes it act again finds it, and it counts as
+  // no change.
+  readonly inactive?: { readonly [key: string]: Inactive };
+  // The layer whose `"*": "ask"` makes the task Interactive.
+  readonly interactive?: LayerCode;
+  // What a question asks, in the choices' order: once the offer is known,
+  // every asked choice that acts on the item; before it, only item or list
+  // on a link `recognize` says names both.
+  readonly prompts?: ReadonlyArray<Prompt>;
+  // Beside a question's prompts, each choice it doesn't ask that acts under
+  // only some answers to them, or under none: when it acts, in a prompt's
+  // `actsWhile` terms, none meaning under no answer.  A choice not named
+  // acts under every answer.
+  readonly unasked?: ReadonlyArray<{
+    readonly choice: string;
+    readonly actsWhile: ReadonlyArray<ReadonlyArray<ActsWhen>>;
+  }>;
+  readonly libraryType: Resolved<string> & { readonly pending?: true };
+  // The type the pick gives, which Tasks stores even when a layer sets the type.
+  readonly picked?: string;
+  readonly kind: Resolved<KindValue>;
+  readonly folder: Resolved<string>;
+  readonly rule: Rule;
+  readonly formats: ExactFormats;
+  readonly container: ContainerChoice;
+  readonly soundTracks: Resolved<SoundTracks>;
+  readonly audioBitrate: Resolved<string>; // kbit/s
+  // Set once the offer is known.
+  readonly made?: Made;
+  readonly picks?: ReadonlyArray<Pick>;
+  // Each picked part's format and why, its reasons judged for the offer.
+  readonly why?: ReadonlyArray<PartWhy>;
+  // The same parts with the rule's order alone, what a plan over a sample
+  // offer shows before Arroxy looks the link up.
+  readonly order?: ReadonlyArray<PartWhy>;
+  readonly parts?: ReadonlyArray<string>; // sorted: what Library compares
+  readonly leftOut?: ReadonlyArray<string>; // the offer's media parts the result won't hold
+  // Even loudness for the output's sound, once the offer is known: its
+  // ReplayGain tags, or its sound adjusted where the pass converts it.
+  readonly loudness?: "tags" | "adjust";
+  // The levels of the type's names rendered into segments: every level for
+  // an item added alone, the levels below its list's for an entry under
+  // one (`under`).  Each field present, missing, or unknown while there is
+  // no offer, or while its entry's place waits on its day's count; Library
+  // fits it (names.ts).
+  readonly name: ReadonlyArray<Segment>;
+  // An entry under a list that fills one of its library type's levels
+  // (ARCHITECTURE.md, Library types): that list, and its levels rendered
+  // from the list's own fields alone, a field it lacks missing, which
+  // Library places as the list's folder the first time an entry of it
+  // passes `begin` under this folder choice.  `name` then holds only the
+  // levels below, which go under the folder Library keeps.
+  readonly under?: {
+    readonly list: { readonly site: string; readonly id: string };
+    readonly name: ReadonlyArray<Segment>;
+  };
+  // A list's task: its own files (ARCHITECTURE.md, Library types, "A
+  // list's own files"), when `extras.listFiles` is on, its library type
+  // makes some and a level of the type's holds the list: the list, its
+  // folder's levels rendered over its own fields, and the names (before
+  // the extension of the file Media makes) of the NFO and of the picture,
+  // from the offer's best thumbnail.
+  readonly listFiles?: {
+    readonly list: { readonly site: string; readonly id: string };
+    readonly under: ReadonlyArray<Segment>;
+    readonly nfo?: "tvshow";
+    readonly image?: { readonly name: "poster" | "cover"; readonly thumbnail: string };
+  };
+  // The list whose `.m3u` this entry's result joins: its innermost, when
+  // `extras.playlist` is on and the kind makes media other than subtitles.
+  readonly playlist?: { readonly list: { readonly site: string; readonly id: string } };
+  // The container the main output is expected in, judged from the offer's
+  // codecs; Media decides it again from the files themselves.
+  readonly expected?: Container;
+  // The sound codec a pass must convert to: AAC for H.264 with Convert
+  // when the picked sound isn't.
+  readonly soundCodec?: "aac";
+  // The picture Convert asks for, on an output with a picture: its codec,
+  // and the quality and speed words each encoder maps; for H.264, a file
+  // every app plays (8-bit 4:2:0, a constant frame rate, MP4 with its
+  // index first when the container is Automatic).  Media converts only a
+  // picture that isn't that already.
+  readonly convert?: Convert;
+  readonly need?: number; // bytes the fetch and its passes write, as far as the offer says
+  // What the picks come to once the offer is known (`planSize`).
+  readonly size?: PlanSize;
+  // Under Convert, once the offer is known: the file each height and range
+  // gives in the codec Convert makes (`convertedCards`), which the picker
+  // shows in place of the site's streams.
+  readonly converted?: {
+    readonly codec: (typeof convertTargets)[keyof typeof convertTargets];
+    readonly cards: ReadonlyArray<ConvertedCard>;
+  };
+  readonly notices?: ReadonlyArray<PlanNotice>;
+  // A binding kind the item has no part of: the task asks what to make of it
+  // when it has parts of other kinds, and fails `wrong_kind` when it has none,
+  // naming the kinds it has (ARCHITECTURE.md, Tasks, "A choice no engine honors").
+  readonly wrongKind?: { readonly kind: KindValue; readonly has: ReadonlyArray<Made> };
+  // The item has the kind's parts, but the filters on parts leave none of
+  // them: the task fails `filtered_out`, naming a minimal set whose unsetting
+  // makes the kind, which its fix unsets before it retries.  Never set
+  // with `wrongKind`.
+  readonly filteredOut?: { readonly filters: ReadonlyArray<ChoiceKey> };
+  // A subtitles-kind task whose item has subtitles but none in its
+  // languages: it fails `subtitles_missing`, naming the languages offered.
+  readonly subtitlesMissing?: { readonly offered: ReadonlyArray<string> };
+  // A subtitles-kind task whose exact tracks the offer no longer has any
+  // of: it fails `subtitle_tracks_gone`, naming them.
+  readonly tracksGone?: { readonly tracks: ReadonlyArray<GoneTrack> };
+  // A section that starts at or past the item's end: the task fails
+  // `section_past_end`, naming the item's length (ms).
+  readonly sectionPastEnd?: { readonly duration: number };
+  // Values the layers give that this item can't take, by choice, which an
+  // edit that sets one is refused with: a part past the item's end, or no
+  // sound track for a kind with sound; before the offer, only the latter,
+  // for a kind that names sound.
+  readonly refused?: { readonly [key: string]: Refusal };
+  // Once the offer is known: what the task makes and the steps after the
+  // probe that get its files, the main output's first.
+  readonly outputs?: ReadonlyArray<PlannedOutput>;
+  readonly steps?: ReadonlyArray<PlannedStep>;
+  readonly subtitles?: Subtitles; // when any track is taken
+  readonly embed?: Embed; // for a main output with a timeline: video, audio, picture
+  readonly thumbnail?: string; // the thumbnail the thumbnail step gets
+  readonly sponsorBlock?: {
+    readonly mode: "mark" | "cut";
+    readonly categories: ReadonlyArray<string>;
+    readonly cut?: Section["cut"]; // how segments are cut out, in mode cut
+  };
+  // A section: a part copy, never had; the fetch's `range` asks the
+  // downloader for it, and Media cuts what it couldn't.
+  readonly section?: Section;
+  // Split into chapters, on an item with two chapters or more: a step
+  // after the pass makes one file per chapter of what it kept, cut as
+  // `cut` says, the whole file delivered too when `keepWhole`; `tracks`:
+  // the chapters numbered as tracks of an album named after the item.
+  readonly split?: {
+    readonly keepWhole: boolean;
+    readonly tracks: boolean;
+    readonly cut: Section["cut"];
+  };
+}
+
+// The part kinds an item has, which decide the kinds it can give: an
+// offer's, or before its probe, those its listing says it holds.
+// Machine-translated subtitle tracks are never taken, nor count as the
+// item having subtitles.
+type Held = ReadonlySet<PartKind>;
+const heldOf = (o: Offer): Held =>
+  new Set(o.parts.filter((p) => p.translated !== true).map((p) => p.kind));
+// The kinds an item can give, from the parts it has.
+const kindsOf = (h: Held): ReadonlyArray<Made> => [
+  ...(h.has("picture") && h.has("sound") ? (["video"] as const) : []),
+  ...(h.has("sound") ? (["audio"] as const) : []),
+  ...(h.has("picture") ? (["picture"] as const) : []),
+  ...(h.has("image") ? (["images"] as const) : []),
+  ...(h.has("document") ? (["documents"] as const) : []),
+  ...(h.has("subtitle") ? (["subtitles"] as const) : []),
+];
+// As served takes every media part: picture and sound make a video.
+const servedAs = (h: Held): Made | undefined =>
+  h.has("picture") && h.has("sound")
+    ? "video"
+    : h.has("sound")
+      ? "audio"
+      : h.has("picture")
+        ? "picture"
+        : h.has("image")
+          ? "images"
+          : h.has("document")
+            ? "documents"
+            : undefined;
+
+const primary = (lang: string | undefined) => (lang ?? "").toLowerCase().split("-")[0] ?? "";
+/**
+ * The languages `subtitles.languages` asks for: Automatic is the device's own
+ * language (none when it is unknown), else the list as given.
+ */
+export const subtitleLanguages = (
+  asked: ReadonlyArray<string> | "auto" | undefined,
+  language: string | undefined,
+): ReadonlyArray<string> => {
+  const mine = primary(language);
+  return asked === "auto" ? (mine === "" ? [] : [mine]) : (asked ?? []);
+};
+
+// The sound tracks a video or audio output takes.  `selected` takes every
+// track of each language it names, regional variants included, and is
+// honored when every language it names is covered.  The track taken by
+// default (auto, single, a selection none of whose languages is served)
+// is never one the site dubbed by AI or one describing the picture unless
+// every track is (`dubbed`): the add's language's, else the original, else
+// the one the site plays first, else the first plain one.
+const plain = (p: Part) => p.aiDubbed !== true && p.audioDescription !== true;
+const tracks = (
+  served: ReadonlyArray<Part>,
+  choice: SoundTracks,
+  known: Some<Known, "language">,
+): { readonly take: ReadonlyArray<Part>; readonly honored: boolean; readonly dubbed?: Part } => {
+  let sounds = served;
+  if (sounds.length === 0) return { take: sounds, honored: true };
+  if (sounds.length === 1)
+    return { take: sounds, honored: true, ...(plain(sounds[0]!) ? {} : { dubbed: sounds[0]! }) };
+  const lead =
+    sounds.find((p) => p.original === true && plain(p)) ??
+    sounds.find((p) => p.siteDefault === true && plain(p)) ??
+    sounds.find(plain);
+  const original = lead ?? sounds[0]!;
+  // Every track is a dub or a description: the first, said in a notice.
+  const dubbed = lead === undefined ? { dubbed: original } : {};
+  // The original track first, so it is the output's first sound stream,
+  // the one players start with.
+  sounds = [original, ...sounds.filter((p) => p !== original)];
+  switch (choice._tag) {
+    case "all":
+      return { take: sounds, honored: true };
+    case "single":
+      return { take: [original], honored: true, ...dubbed };
+    case "auto": {
+      const mine = sounds.find(
+        (p) =>
+          plain(p) && primary(p.language) !== "" && primary(p.language) === primary(known.language),
+      );
+      return mine === undefined
+        ? { take: [original], honored: true, ...dubbed }
+        : { take: [mine], honored: true };
+    }
+    case "selected": {
+      const wanted = new Set(choice.languages.map(primary));
+      const take = sounds.filter((p) => wanted.has(primary(p.language)));
+      const covered = new Set(take.map((p) => primary(p.language)));
+      return take.length > 0
+        ? { take, honored: [...wanted].every((l) => covered.has(l)) }
+        : { take: [original], honored: false, ...dubbed };
+    }
+  }
+};
+
+// Exact formats, matched by id, then by the height, frame rate and codec
+// the client was shown, the labels it was shown only breaking a tie between
+// copies that match; each pick takes only `parts`, those of the
+// kind's part kinds.
+const exact = (
+  o: Offer,
+  q: ExactFormats,
+  parts: ReadonlySet<string>,
+): {
+  readonly picks: ReadonlyArray<Pick>;
+  readonly missed: boolean;
+  readonly seen: ReadonlySet<string>; // formats matched only by what was shown
+} => {
+  let missed = false;
+  const seen = new Set<string>();
+  const picks = q.flatMap((p): ReadonlyArray<Pick> => {
+    const mine = p.parts.filter((id) => parts.has(id));
+    if (mine.length === 0) return [];
+    const byId = o.formats.find((f) => f.id === p.format);
+    if (byId !== undefined) return [{ format: byId.id, parts: mine }];
+    missed = true;
+    const s = p.seen;
+    const like =
+      s === undefined
+        ? undefined
+        : closest(
+            o.formats.filter(
+              (f) =>
+                mine.every((id) => f.carries.includes(id)) &&
+                (s.height === undefined || f.height === s.height) &&
+                (s.frameRate === undefined || f.frameRate === s.frameRate) &&
+                (s.codec === undefined || f.videoCodec === s.codec || f.audioCodec === s.codec),
+            ),
+            s,
+          );
+    if (like === undefined) return [];
+    seen.add(like.id);
+    return [{ format: like.id, parts: mine }];
+  });
+  return { picks, missed, seen };
+};
+
+// `why` with each ranked part's reasons replaced by the rule's order for its
+// kind (`media`), unjudged.
+const subtitleOrder: ReadonlyArray<RankReason> = [
+  { code: "subtitle_language", choice: "subtitles.languages" },
+  { code: "subtitle_source", choice: "subtitles.sources" },
+  { code: "container_fit", choice: "subtitles.format" },
+];
+const orderView = (
+  why: ReadonlyArray<PartWhy>,
+  media: (kind: Part["kind"]) => ReadonlyArray<RankReason>,
+): ReadonlyArray<PartWhy> =>
+  why.map((w) => ({
+    ...w,
+    reasons:
+      w.by !== "ranked"
+        ? w.reasons
+        : w.thumbnail === true
+          ? [{ code: "site_best" }]
+          : w.kind === "subtitle"
+            ? subtitleOrder
+            : media(w.kind),
+  }));
+
+// ---- Subtitle tracks.  Each language asked takes every track of its code,
+// and a base code every regional variant too, each named by its full code;
+// the sources apply per language: uploaded first then automatic, both,
+// uploaded only or automatic only.  Machine translations are never taken.
+// `missing`: the languages asked that took no track; `offered`: every
+// language the item serves a track in from the sources asked, so asking
+// for them takes tracks; `why`: each track's reasons, by part.
+// `exact`, the person's tracks (`subtitles.tracks`), takes exactly those in
+// place of the languages and sources: each by its id, else, as a re-offer
+// may name it anew, the one track of its language and maker the offer
+// serves (`seen`); `gone` names the rest.
+type SubtitleSources = "uploaded_first" | "both" | "uploaded" | "automatic";
+// Text formats a site serves, the ones Media converts best first.
+const subtitleExts = ["vtt", "srt", "ass", "ttml", "srv3", "srv2", "srv1", "json3"];
+const subtitleTracks = (
+  offer: Offer,
+  asked: ReadonlyArray<string>,
+  sources: SubtitleSources,
+  format: string,
+  exact?: ReadonlyArray<string>,
+): {
+  readonly tracks: ReadonlyArray<SubtitleTrack>;
+  readonly missing: ReadonlyArray<string>;
+  readonly gone: ReadonlyArray<string>;
+  readonly seen: ReadonlySet<string>;
+  readonly offered: ReadonlyArray<string>;
+  readonly why: ReadonlyMap<string, ReadonlyArray<RankReason>>;
+} => {
+  const served = offer.parts.flatMap((p) =>
+    p.kind === "subtitle" && p.translated !== true && p.language !== undefined
+      ? [{ part: p, language: p.language }]
+      : [],
+  );
+  const matches = (code: string, language: string) => {
+    const a = code.toLowerCase();
+    return a.includes("-") ? language.toLowerCase() === a : primary(language) === a;
+  };
+  const taken: Array<(typeof served)[number]> = [];
+  const missing: Array<string> = [];
+  // A track's source decided it when its language had a track of another.
+  const sourceDecided = new Set<(typeof served)[number]>();
+  const gone: Array<string> = [];
+  const seen = new Set<string>();
+  // Every id served as picked first, so a track named anew never takes
+  // one another pick names; then each of the rest by its language and
+  // maker, among the tracks no pick names, never for a machine translation.
+  const named = new Set(exact ?? []);
+  const anew = (exact ?? []).filter((id) => !served.some((x) => x.part.id === id));
+  for (const id of exact ?? []) {
+    const s = served.find((x) => x.part.id === id);
+    if (s !== undefined && !taken.includes(s)) taken.push(s);
+  }
+  for (const id of anew) {
+    const was = subtitleOfPartId(id);
+    const alike =
+      was === undefined || was.translated
+        ? []
+        : served.filter(
+            (x) =>
+              x.language.toLowerCase() === was.language.toLowerCase() &&
+              (x.part.automatic === true) === was.automatic &&
+              !named.has(x.part.id) &&
+              !taken.includes(x),
+          );
+    const s = alike.length === 1 ? alike[0] : undefined;
+    if (s === undefined) gone.push(id);
+    else {
+      taken.push(s);
+      seen.add(s.part.id);
+    }
+  }
+  for (const code of exact === undefined ? asked : []) {
+    const mine = served.filter((s) => matches(code, s.language));
+    const uploaded = mine.filter((s) => s.part.automatic !== true);
+    const automatic = mine.filter((s) => s.part.automatic === true);
+    const got =
+      sources === "uploaded"
+        ? uploaded
+        : sources === "automatic"
+          ? automatic
+          : sources === "both" || uploaded.length === 0
+            ? [...uploaded, ...automatic]
+            : uploaded;
+    if (got.length === 0) missing.push(code);
+    for (const s of got) if (!taken.includes(s)) taken.push(s);
+    if (got.length < mine.length) for (const s of got) sourceDecided.add(s);
+  }
+  const otherLanguage = served.some((s) =>
+    exact === undefined ? !asked.some((code) => matches(code, s.language)) : !taken.includes(s),
+  );
+  const rank = (f: Format) => {
+    if (f.container === format) return -1;
+    const i = subtitleExts.indexOf(f.container ?? "");
+    return i < 0 ? subtitleExts.length : i;
+  };
+  const why = new Map<string, ReadonlyArray<RankReason>>();
+  const tracks = taken.flatMap((s): ReadonlyArray<SubtitleTrack> => {
+    const fs = offer.formats.filter((f) => f.carries.includes(s.part.id));
+    const best = fs.toSorted((a, b) => rank(a) - rank(b))[0];
+    if (best === undefined) return [];
+    const ext = best.container;
+    const asFormat = ext === format;
+    why.set(s.part.id, [
+      {
+        code: "subtitle_language",
+        choice: "subtitles.languages",
+        verdict: "met",
+        ...(otherLanguage ? { decided: true as const } : {}),
+      },
+      {
+        code: "subtitle_source",
+        choice: "subtitles.sources",
+        // An automatic track under `uploaded_first`: no uploaded one offered.
+        verdict: sources === "uploaded_first" && s.part.automatic === true ? "not_offered" : "met",
+        ...(sourceDecided.has(s) ? { decided: true as const } : {}),
+      },
+      {
+        code: "container_fit",
+        choice: "subtitles.format",
+        verdict: asFormat ? "met" : "not_offered",
+        ...(asFormat && fs.some((f) => f.container !== format) ? { decided: true as const } : {}),
+      },
+      // Not served as asked: of the others, Arroxy's own order picks.
+      ...(!asFormat && fs.some((f) => rank(f) > rank(best))
+        ? [{ code: "converts_best", verdict: "met", decided: true } as const]
+        : []),
+    ]);
+    return [
+      {
+        part: s.part.id,
+        language: s.language,
+        automatic: s.part.automatic === true,
+        format: best.id,
+        ...(ext === undefined ? {} : { ext }),
+      },
+    ];
+  });
+  const offered = served.filter((s) =>
+    sources === "uploaded"
+      ? s.part.automatic !== true
+      : sources === "automatic"
+        ? s.part.automatic === true
+        : true,
+  );
+  return {
+    tracks,
+    missing,
+    gone,
+    seen,
+    offered: [...new Set(offered.map((s) => s.language))],
+    why,
+  };
+};
+
+// ---- Names: a template rendered into segments over what the item says.
+// The fields a name reads, from the offer's catalog, the item's key and the
+// picked picture; absent when the item lacks one.
+type NameFields = { readonly [F in NameFieldName]?: string | number };
+const nameFieldsOf = (offer: Offer, known: Known, height?: number): NameFields => {
+  const c = offer.catalog;
+  const year = c.year ?? (c.date === undefined ? undefined : Number(c.date.slice(0, 4)));
+  const all: { [F in NameFieldName]?: string | number | undefined } = {
+    title: c.title,
+    id: known.item?.named ?? known.item?.id,
+    site: known.item?.site,
+    uploader: c.uploader,
+    date: c.date,
+    year: Number.isFinite(year) ? year : undefined,
+    resolution: height === undefined ? undefined : `${height}p`,
+    category: c.category,
+    artist: c.artist,
+    album: c.album,
+    track: c.track,
+    show: c.show,
+    season: c.season,
+    episode: c.episode,
+  };
+  return Object.fromEntries(
+    Object.entries(all).filter(([, v]) => v !== undefined && v !== ""),
+  ) as NameFields;
+};
+
+// Renders a template: literal text as it is, each field group as its first
+// present field, zero-padded when it is a number, else missing, or
+// unknown with `unknown` (while there is no offer); every field unknown
+// without `fields`.  A template that doesn't parse renders as `fallback`.
+// `file`: the template is the item's level, whose file name must name the
+// title or the id.
+export const renderName = (
+  template: string,
+  fields: NameFields | undefined,
+  fallback = "{title} [{id}]",
+  opts: { readonly file?: boolean; readonly unknown?: boolean } = {},
+): ReadonlyArray<Segment> => {
+  const own = parseTemplate(template, opts.file ?? true);
+  const parsed = own._tag === "ok" ? own : parseTemplate(fallback, opts.file ?? true);
+  const pieces = parsed._tag === "ok" ? parsed.pieces : [];
+  const unknown = fields === undefined || opts.unknown === true;
+  return pieces.map((p): Segment => {
+    if (!("fields" in p)) return { text: p.text };
+    const field = p.fields.find((f) => fields?.[f] !== undefined) ?? p.fields[0]!;
+    const v = fields?.[field];
+    if (v === undefined) return { text: "", field, state: unknown ? "unknown" : "missing" };
+    const text =
+      typeof v === "number" && p.pad !== undefined ? String(v).padStart(p.pad, "0") : String(v);
+    return { text, field, state: "present" };
+  });
+};
+
+// ---- Names per level (ARCHITECTURE.md, Library types; ARCHITECTURE.md,
+// Lists, "Library keeps every list a task found").  An item added alone
+// renders every level of its type from its own fields.  An entry lands
+// under the folder Library keeps for the nearest list on its origin that
+// fills one of the type's levels: that list's levels render as `under`
+// (the list's own fields alone, a field the list lacks missing), and the
+// levels below as the name, both with the list fields `{list}`,
+// `{list_id}` and `{place}`.  A list that fills no level,
+// such as a playlist under Music, leaves its entries where they would go
+// alone, with no list fields.
+// `open`: the entry's date number waits on its day's count, which Library
+// sets once the day is listed whole.
+const listFields = (
+  o: OriginList,
+  type: string,
+): { readonly fields: NameFields; readonly open?: string } => {
+  const date = o.numbers.date;
+  // A newest-first list has no stable places: a type that numbers by place
+  // numbers its entries by date, a day's second entry and on with a count.
+  const byDate =
+    o.numbers.place === undefined && numbersByPlace(type) && o.newestFirst && date !== undefined;
+  const place =
+    o.numbers.place ??
+    (byDate && date.count !== undefined
+      ? `${date.day.replaceAll("-", "")}${date.count > 1 ? `.${date.count}` : ""}`
+      : undefined);
+  return {
+    fields: {
+      ...(o.title === undefined || o.title === "" ? {} : { list: o.title }),
+      list_id: o.list.id,
+      ...(place === undefined ? {} : { place }),
+    },
+    ...(byDate && date.count === undefined ? { open: date.day } : {}),
+  };
+};
+// What a list's own folder renders from: its catalog's fields about what
+// it is, and its title as the field its level is about.
+const ownFields = (o: OriginList, level: NameLevel): NameFields => {
+  const c = o.catalog ?? {};
+  const own: { [F in NameFieldName]?: string | number | undefined } = {
+    uploader: c.uploader,
+    artist: c.artist,
+    album: c.album,
+    show: c.show,
+    category: c.category,
+    year: c.year,
+  };
+  if (level.titleAs !== undefined) own[level.titleAs] = c[level.titleAs] ?? o.title;
+  return Object.fromEntries(
+    Object.entries(own).filter(([, v]) => v !== undefined && v !== ""),
+  ) as NameFields;
+};
+const listOnly: ReadonlySet<NameFieldName> = new Set(["list", "list_id", "place"]);
+
+// A list's own files (`Plan.listFiles`), in the folder of the level its
+// kind fills, rendered as an entry's `under` is but over the list's fields
+// alone; none when no level holds it or there is nothing to make.
+const listFilesPlan = (
+  type: string,
+  templateOf: (level: NameLevel) => string,
+  offer: Offer | undefined,
+  known: Known,
+  on: boolean,
+): Plan["listFiles"] => {
+  const files = listFilesOf(type);
+  const header = offer?.list;
+  if (!on || files === undefined || header === undefined || known.item === undefined)
+    return undefined;
+  const list = { site: known.item.site, id: known.item.id };
+  const self: OriginList = {
+    list,
+    kind: header.kind,
+    newestFirst: header.newestFirst,
+    ...(header.title === undefined ? {} : { title: header.title }),
+    ...(header.catalog === undefined ? {} : { catalog: header.catalog }),
+    numbers: {},
+  };
+  const under = namesOf(type, templateOf, {}, [self]).under;
+  const thumbnail = offer?.thumbnails?.at(-1)?.id;
+  const image =
+    files.image === undefined || thumbnail === undefined
+      ? undefined
+      : { name: files.image, thumbnail };
+  if (under === undefined || (files.nfo === undefined && image === undefined)) return undefined;
+  return {
+    list,
+    under: under.name,
+    ...(files.nfo === undefined ? {} : { nfo: files.nfo }),
+    ...(image === undefined ? {} : { image }),
+  };
+};
+
+// A plan's `name` and `under`, rendered as the section above says.
+export interface NamesOf {
+  readonly name: ReadonlyArray<Segment>;
+  readonly under?: NonNullable<Plan["under"]>;
+}
+// `templateOf`: the resolved template of a level.  `fields`: the item's,
+// undefined while there is no offer.
+const namesOf = (
+  type: string,
+  templateOf: (level: NameLevel) => string,
+  fields: NameFields | undefined,
+  origin: ReadonlyArray<OriginList>,
+): NamesOf => {
+  const levels = typeLevels(type);
+  const last = levels.length - 1;
+  let fill: { readonly o: OriginList; readonly at: number } | undefined;
+  for (const o of [...origin].reverse()) {
+    const at = levels.findIndex((l, i) => i < last && l.fills?.some((k) => k === o.kind) === true);
+    if (at >= 0) {
+      fill = { o, at };
+      break;
+    }
+  }
+  const render = (from: number, to: number, f: NameFields, unknown = fields === undefined) => {
+    const opts = { unknown };
+    const out: Array<Segment> = [];
+    for (let i = from; i <= to; i++) {
+      const l = levels[i]!;
+      const file = i === last;
+      const segs = renderName(templateOf(l), f, l.names, { ...opts, file });
+      const fieldSegs = segs.filter((g) => g.field !== undefined);
+      // A level of list fields alone, with no list to read: no level at all.
+      if (
+        fill === undefined &&
+        fieldSegs.length > 0 &&
+        fieldSegs.every((g) => listOnly.has(g.field!))
+      )
+        continue;
+      if (out.length > 0) out.push({ text: "/" });
+      out.push(...segs);
+    }
+    return out;
+  };
+  const item = fields ?? {};
+  if (fill === undefined) return { name: render(0, last, item) };
+  const { fields: list, open } = listFields(fill.o, type);
+  const name = render(fill.at + 1, last, { ...item, ...list });
+  // The list's own fields alone: the same list gets the same
+  // folder whichever entry renders it, offer or not.
+  const under = render(0, fill.at, { ...ownFields(fill.o, levels[fill.at]!), ...list }, false);
+  // A place waiting on its day's count is unknown, never rendered as a
+  // first count: Library's delivery waits for the count (`day_open`).
+  const waits = (g: Segment) => open !== undefined && g.field === "place" && g.state !== "present";
+  const known = (segs: ReadonlyArray<Segment>) =>
+    segs.map((g): Segment => (waits(g) ? { text: "", field: "place", state: "unknown" } : g));
+  return { name: known(name), under: { list: fill.o.list, name: known(under) } };
+};
+
+const madeOf = (kind: string): Made | undefined =>
+  kind === "video" ||
+  kind === "audio" ||
+  kind === "picture" ||
+  kind === "images" ||
+  kind === "documents" ||
+  kind === "subtitles"
+    ? kind
+    : undefined;
+
+// The concrete kind an item makes under `kind`: the kind itself when the
+// item has every part it takes; as served, or an Automatic kind the item
+// lacks (`steered`), what the item serves.  A binding kind (set or
+// built-in) the item lacks, or an item with no media part, makes none:
+// the task asks what to make of it, or fails `wrong_kind` with no part of
+// any kind, and a list's walk turns the entry away.
+// `takes`: the part kinds it takes, its kind's, or as served every media
+// part, which beside images means the documents too, as a post's attached
+// files; a timed output never meets either, since a post with any video is
+// a list (see docs/adr/0010-items-keyed-by-site-id.md).
+type Under =
+  | { readonly made: Made; readonly steered: boolean; readonly takes: ReadonlyArray<PartKind> }
+  | { readonly wrongKind: { readonly kind: KindValue; readonly has: ReadonlyArray<Made> } };
+const under = (kind: { readonly value: KindValue; readonly source: Source }, held: Held): Under => {
+  const wrong = { wrongKind: { kind: kind.value, has: kindsOf(held) } };
+  const served = (made: Made, steered: boolean) => ({
+    made,
+    steered,
+    takes:
+      made === "images" || made === "documents"
+        ? (["image", "document"] as const).filter((k) => held.has(k))
+        : partKindsOf[made],
+  });
+  if (kind.value === "as_served") {
+    const made = servedAs(held);
+    return made === undefined ? wrong : served(made, false);
+  }
+  const own = madeOf(kind.value);
+  if (own !== undefined && partKindsOf[own].every((k) => held.has(k)))
+    return { made: own, steered: false, takes: partKindsOf[own] };
+  if (kind.source !== "automatic") return wrong;
+  const made = servedAs(held);
+  return made === undefined ? wrong : served(made, true);
+};
+
+// The filters on parts (ARCHITECTURE.md, Lists, "Each entry filter is an
+// ordinary choice": a file field judges parts): the offer less the parts
+// they turn away.  Its formats stay: a plan picks each for the parts it
+// needs, never for what else it carries.  `filter.media` keeps, for `video`, pictures and, beside
+// a picture, the item's sound; for `audio` sound; for `image` and
+// `document` theirs; it never judges subtitle tracks.  `filter.size`
+// judges a part by the size the offer gives it; `filter.language` a sound
+// or subtitle track by its language, a base code taking its regional
+// variants.  A part the offer says too little of stays, so a guess never
+// drops one.  `by`: the filters that turned a part away, in key order.
+type MediaFilter = "video" | "audio" | "image" | "document";
+// Whether `filter.media` keeps a part of an item that has a picture or
+// not (`picture`), as `narrow` says.
+const keepsMedia =
+  (media: ReadonlyArray<MediaFilter> | undefined, picture: boolean) =>
+  (p: { readonly kind: PartKind }) =>
+    media === undefined ||
+    p.kind === "subtitle" ||
+    (p.kind === "picture" && media.includes("video")) ||
+    (p.kind === "sound" && (media.includes("audio") || (picture && media.includes("video")))) ||
+    (p.kind === "image" && media.includes("image")) ||
+    (p.kind === "document" && media.includes("document"));
+// The filters on parts, and `offer` narrowed by those of them in `on` that
+// `choices` sets.
+const partFilters: ReadonlyArray<ChoiceKey> = ["filter.media", "filter.size", "filter.language"];
+const narrowUnder = (
+  offer: Offer,
+  choices: Plan["choices"],
+  on: ReadonlyArray<ChoiceKey> = partFilters,
+) => {
+  const v = <A>(key: ChoiceKey) =>
+    on.includes(key) ? (choices[key]?.value as A | undefined) : undefined;
+  return narrow(offer, v("filter.media"), v("filter.size"), v("filter.language"));
+};
+const narrow = (
+  offer: Offer,
+  media: ReadonlyArray<MediaFilter> | undefined,
+  size: { readonly min?: number; readonly max?: number } | undefined,
+  languages: ReadonlyArray<string> | undefined,
+): { readonly offer: Offer; readonly by: ReadonlyArray<ChoiceKey> } => {
+  const byMedia = keepsMedia(
+    media,
+    offer.parts.some((p) => p.kind === "picture"),
+  );
+  const bySize = (p: Part) =>
+    size === undefined ||
+    p.size === undefined ||
+    ((size.min === undefined || p.size >= size.min) &&
+      (size.max === undefined || p.size <= size.max));
+  const byLanguage = (p: Part) => {
+    if (languages === undefined || p.language === undefined) return true;
+    if (p.kind !== "sound" && p.kind !== "subtitle") return true;
+    const l = p.language.toLowerCase();
+    return languages.some((c) => {
+      const a = c.toLowerCase();
+      return a.includes("-") ? l === a : primary(l) === a;
+    });
+  };
+  const judges = [
+    ["filter.media", byMedia],
+    ["filter.size", bySize],
+    ["filter.language", byLanguage],
+  ] as const;
+  const by = judges.filter(([, keeps]) => offer.parts.some((p) => !keeps(p))).map(([k]) => k);
+  if (by.length === 0) return { offer, by };
+  return {
+    offer: { ...offer, parts: offer.parts.filter((p) => judges.every(([, k]) => k(p))) },
+    by,
+  };
+};
+
+// The concrete kind a set of parts makes, as Library records a result's.
+export const madeFrom = (parts: ReadonlyArray<string>): Made | undefined => {
+  const k = (p: string) => parts.some((x) => x.startsWith(p));
+  return k("picture") && k("sound")
+    ? "video"
+    : k("sound")
+      ? "audio"
+      : k("picture")
+        ? "picture"
+        : k("image")
+          ? "images"
+          : k("document")
+            ? "documents"
+            : k("subtitle")
+              ? "subtitles"
+              : undefined;
+};
+
+// Whether the item has two chapters or more, which Split splits it into: for
+// a part, those it overlaps, since the file holds no others.  A part not yet
+// given (asked) counts the whole item's.
+const hasChapters = (offer: Offer, range: Range | undefined): boolean => {
+  const chapters = offer.chapters ?? [];
+  if (range === undefined) return chapters.length >= 2;
+  const kept = [{ from: range.from ?? 0, ...(range.to === undefined ? {} : { to: range.to }) }];
+  return (
+    // A last chapter with no end runs to the media's, which is unknown here.
+    filledChapters(chapters, offer.duration ?? Number.POSITIVE_INFINITY).filter(
+      (c) => mapSpan(kept, c.start, c.end) !== undefined,
+    ).length >= 2
+  );
+};
+// What else a choice acting depends on: a section taken, SponsorBlock
+// covering the output, and the switches a setting belongs to (an extra's
+// settings act only while it is on, SponsorBlock's categories only while
+// its mode isn't off), and whether the item has subtitle tracks to embed.
+export interface Acts {
+  readonly section: boolean;
+  readonly sponsorBlock: boolean;
+  readonly sponsorBlockOn: boolean;
+  readonly sponsorBlockCuts: boolean; // its mode is cut
+  readonly subtitleFiles: boolean; // extras.subtitles
+  readonly embedSubtitles: boolean; // embed.subtitles
+  readonly exactTracks: boolean; // subtitles.tracks set: the languages and sources give way
+  readonly subtitles: boolean; // the item has subtitle tracks, machine-translated ones aside
+  readonly convertible: boolean; // quality.codec names a codec Convert makes
+  readonly converting: boolean; // convert.missing is on, or asked
+  readonly embedCover: boolean; // embed.cover is on, or asked
+  readonly chapters: boolean; // the item has two chapters or more, which Split splits it into
+  readonly splitting: boolean; // split.chapters is on, or asked
+  // The part kinds the output takes (`under`): a container choice acts on
+  // the parts it packs, so as served's images beside documents meet both.
+  readonly takes: ReadonlyArray<PartKind>;
+}
+// Whether a choice acts on this item, from the output it makes and `on`;
+// the rest are absent from the plan.
+export const actsOn = (key: string, made: Made, on: Acts): boolean => {
+  // The kind's own rule first (kindUses.ts); what follows is the offer's.
+  if (!kindActs(key, made, on.takes)) return false;
+  // SponsorBlock never acts on a section.
+  if (key === "sponsorBlock.mode") return on.sponsorBlock;
+  if (key.startsWith("sponsorBlock.")) return on.sponsorBlock && on.sponsorBlockOn;
+  // Subtitle files and embedding share the languages and sources; the
+  // format and place are the files'.
+  if ((key === "subtitles.languages" || key === "subtitles.sources") && on.exactTracks)
+    return false;
+  if (key.startsWith("subtitles."))
+    return (
+      made === "subtitles" ||
+      on.subtitleFiles ||
+      (on.embedSubtitles &&
+        (key === "subtitles.languages" ||
+          key === "subtitles.sources" ||
+          key === "subtitles.tracks"))
+    );
+  switch (key) {
+    // Convert makes H.264, H.265 or AV1, never VP9 nor Best; its quality
+    // and speed act only while it does.
+    case "convert.missing":
+      return on.convertible;
+    case "convert.quality":
+    case "convert.speed":
+      return on.convertible && on.converting;
+    // Only an audio file's cover is cropped: a video's and the thumbnail
+    // file stay as served.
+    case "cover.shape":
+      return on.embedCover;
+    case "split.chapters":
+      return on.chapters;
+    case "split.keepWhole":
+      return on.chapters && on.splitting;
+    case "embed.subtitles":
+      return on.subtitles;
+    // Every cut follows it: a section's, SponsorBlock's segments' and the
+    // split into chapters.
+    case "cut":
+      return (
+        on.section || (on.chapters && on.splitting) || (on.sponsorBlock && on.sponsorBlockCuts)
+      );
+    default:
+      return true;
+  }
+};
+
+// Why a choice `actsOn` says doesn't act, doesn't: the first of what it
+// reads that fails, the kind's parts before a switch.
+const inactiveWhy = (key: string, made: Made, on: Acts): InactiveWhy => {
+  const kind = { code: "not_for_kind", params: { kind: made } } as const;
+  if (!kindActs(key, made, on.takes)) return kind;
+  if (key.startsWith("sponsorBlock."))
+    return on.section
+      ? { code: "on_a_part" }
+      : !on.sponsorBlock
+        ? { code: "not_covered" }
+        : { code: "needs_choice", params: { choice: "sponsorBlock.mode" } };
+  if (key.startsWith("subtitles.")) {
+    const subtitlesOn = made === "subtitles" || on.subtitleFiles || on.embedSubtitles;
+    if (
+      (key === "subtitles.languages" || key === "subtitles.sources") &&
+      on.exactTracks &&
+      subtitlesOn
+    )
+      return { code: "replaced", params: { choice: "subtitles.tracks" } };
+    return key === "subtitles.format" || key === "subtitles.place"
+      ? { code: "needs_choice", params: { choice: "extras.subtitles" } }
+      : { code: "subtitles_off" };
+  }
+  if (key.startsWith("convert."))
+    return !on.convertible
+      ? { code: "no_convert_codec" }
+      : { code: "needs_choice", params: { choice: "convert.missing" } };
+  if (key === "cover.shape") return { code: "needs_choice", params: { choice: "embed.cover" } };
+  if (key.startsWith("split."))
+    return !on.chapters
+      ? { code: "no_chapters" }
+      : { code: "needs_choice", params: { choice: "split.chapters" } };
+  switch (key) {
+    case "embed.subtitles":
+      return { code: "no_subtitles" };
+    case "cut":
+      return { code: "no_cut" };
+    default:
+      return kind;
+  }
+};
+
+// The switches: the answers whose value decides whether other choices act,
+// each with what its value sets of what `actsOn` reads (the kind: what is
+// made).  A value unset reads as `null`.  A question asks them over their
+// options, a section over unset or taken (`set`: any value sets it).  Each
+// comes before every setting it switches in `choiceMessages`, the order a
+// question asks in (ARCHITECTURE.md, Questions).
+type Switched = Omit<Acts, "sponsorBlock" | "subtitles" | "chapters" | "takes"> & {
+  readonly kind: string;
+  readonly range: Range | undefined; // the part taken, when it is given
+};
+// The codecs Convert makes, by `quality.codec`'s values.
+export const convertTargets = { h264: "h264", h265: "hevc", av1: "av1" } as const;
+const convertible = (v: unknown) => typeof v === "string" && Object.hasOwn(convertTargets, v);
+/**
+ * The codec Convert makes the picture of an output `made` in, under these
+ * resolved choices; none when it makes no picture or Convert is off.
+ * `begin` judges having by it (ARCHITECTURE.md, Library, "A result has a
+ * kind"), and so does a list's completeness.
+ */
+export const convertCodecOf = (
+  choices: { readonly [key: string]: { readonly value?: unknown } | undefined },
+  made: string | undefined,
+): string | undefined => {
+  const codec = choices["quality.codec"]?.value;
+  return (made === "video" || made === "picture") &&
+    convertible(codec) &&
+    choices["convert.missing"]?.value === true
+    ? convertTargets[codec as keyof typeof convertTargets]
+    : undefined;
+};
+// `affects`: the choices whose acting what it sets can change, which
+// `actsOn` reads it for; a question weighs only those switches for each
+// choice, so a switch adds no answers to try for the choices it can't
+// change.
+const subtitleKeys = (k: string) => k.startsWith("subtitles.");
+const switches: {
+  readonly [key: string]: {
+    readonly sets: (v: unknown) => Partial<Switched>;
+    readonly set?: true;
+    readonly affects: (key: string) => boolean;
+  };
+} = {
+  kind: { sets: (v) => ({ kind: v === null ? "as_served" : String(v) }), affects: () => true },
+  "section.range": {
+    sets: (v) => ({
+      section: v !== null,
+      range: typeof v === "object" && v !== null ? (v as Range) : undefined,
+    }),
+    set: true,
+    affects: (k) =>
+      k === "embed.chapters" ||
+      k === "cut" ||
+      k.startsWith("sponsorBlock.") ||
+      k.startsWith("split."),
+  },
+  "embed.subtitles": { sets: (v) => ({ embedSubtitles: v === true }), affects: subtitleKeys },
+  "extras.subtitles": { sets: (v) => ({ subtitleFiles: v === true }), affects: subtitleKeys },
+  "subtitles.tracks": {
+    sets: (v) => ({ exactTracks: v !== null }),
+    set: true,
+    affects: (k) => k === "subtitles.languages" || k === "subtitles.sources",
+  },
+  "sponsorBlock.mode": {
+    sets: (v) => ({ sponsorBlockOn: v !== null && v !== "off", sponsorBlockCuts: v === "cut" }),
+    affects: (k) => k === "cut" || k.startsWith("sponsorBlock."),
+  },
+  "quality.codec": {
+    sets: (v) => ({ convertible: convertible(v) }),
+    affects: (k) => k.startsWith("convert."),
+  },
+  "convert.missing": {
+    sets: (v) => ({ converting: v === true }),
+    affects: (k) => k === "convert.quality" || k === "convert.speed",
+  },
+  "embed.cover": { sets: (v) => ({ embedCover: v === true }), affects: (k) => k === "cover.shape" },
+  "split.chapters": {
+    sets: (v) => ({ splitting: v === true }),
+    affects: (k) => k === "split.keepWhole" || k === "cut",
+  },
+};
+// What the switches' values set, each read by `value` (`null`: unset).
+const switchedBy = (value: (key: string) => unknown): Switched =>
+  Object.entries(switches).reduce<Switched>((s, [key, w]) => ({ ...s, ...w.sets(value(key)) }), {
+    kind: "as_served",
+    range: undefined,
+    section: false,
+    sponsorBlockOn: false,
+    sponsorBlockCuts: false,
+    subtitleFiles: false,
+    embedSubtitles: false,
+    exactTracks: false,
+    convertible: false,
+    converting: false,
+    embedCover: false,
+    splitting: false,
+  });
+
+// A switch a question asks, with its answers.
+interface AskedSwitch {
+  readonly key: string;
+  readonly values: ReadonlyArray<unknown>;
+}
+// Every way to pick one answer per switch, as indexes into their answers
+// (`within`: only those in each switch's set).
+const answerSets = (
+  ss: ReadonlyArray<AskedSwitch>,
+  within?: ReadonlyArray<ReadonlySet<number>>,
+): Array<Array<number>> =>
+  ss.reduce<Array<Array<number>>>(
+    (acc, s, n) => acc.flatMap((a) => [...(within?.[n] ?? s.values.keys())].map((j) => [...a, j])),
+    [[]],
+  );
+// When `key` acts (`acts`), over the answers to the other switches the
+// question asks: `false` under none, so it isn't asked; `true` under every
+// one; else the terms of its `actsWhile`.  Each term grows from an answer
+// set it acts under to as many of each switch's answers as keep it
+// acting, so a switch it ignores drops out and terms that differ in one
+// switch are one.  The terms name the other asked switches that can
+// switch it (`affects`); that they name only prompts asked before this one
+// rests on `choiceMessages` putting each switch before the settings it
+// switches.
+const actsWhileOf = (
+  key: string,
+  asked: ReadonlyArray<AskedSwitch>,
+  acts: (key: string, answers: ReadonlyMap<string, unknown>) => boolean,
+): boolean | ReadonlyArray<ReadonlyArray<ActsWhen>> => {
+  const others = asked.filter((s) => s.key !== key && switches[s.key]?.affects(key) !== false);
+  const all = answerSets(others);
+  const met = new Set(
+    all
+      .filter((a) => acts(key, new Map(others.map((s, n) => [s.key, s.values[a[n]!]]))))
+      .map((a) => a.join()),
+  );
+  if (met.size === 0) return false;
+  if (met.size === all.length) return true;
+  const terms: Array<Array<Set<number>>> = [];
+  const holds = (t: ReadonlyArray<ReadonlySet<number>>) =>
+    answerSets(others, t).every((a) => met.has(a.join()));
+  for (const a of all) {
+    if (!met.has(a.join()) || terms.some((t) => t.every((s, n) => s.has(a[n]!)))) continue;
+    const t = a.map((j) => new Set([j]));
+    for (const [n, s] of others.entries())
+      for (const j of s.values.keys())
+        if (!t[n]!.has(j) && holds(t.with(n, new Set([j])))) t[n]!.add(j);
+    terms.push(t);
+  }
+  return terms.map((t) =>
+    others.flatMap((s, n): Array<ActsWhen> => {
+      const on = [...t[n]!].sort((x, y) => x - y);
+      if (on.length === s.values.length) return [];
+      const values = on.map((j) => s.values[j]);
+      return switches[s.key]?.set === true && !values.includes(null)
+        ? [{ choice: s.key }]
+        : [{ choice: s.key, values }];
+    }),
+  );
+};
+
+// A prompt's options from the offer: its kinds, its pictures' heights and
+// frame rates, its formats, sound tracks and subtitle languages; else the
+// values of a choice with few (an enum, a switch); none for open values.
+const formatLabel = (f: Format) =>
+  [
+    f.height === undefined ? undefined : `${f.height}p`,
+    f.frameRate !== undefined && f.frameRate > 31 ? `${Math.round(f.frameRate)} fps` : undefined,
+    f.videoCodec,
+    f.audioCodec,
+    f.container,
+  ]
+    .filter((x) => x !== undefined)
+    .join(" ") || f.id;
+// ---- The formats prompt's sound tiles (these decide which exact formats
+// a client sends, so every client reads them here).  Per sound track, among the
+// formats that carry it alone: a streamed copy (one the site serves in
+// pieces, or with no named codec) is left out while the track has another
+// format, unless it is kept (`keep`: the person's pick or the plan's);
+// copies alike in codec, file type, bitrate (to the kbit/s), channels,
+// sample rate, levelled sound and streaming are one tile, shown as a kept
+// copy, else one with a size; a levelled copy (DRC, YouTube's Stable
+// volume) within 3 kbit/s of a plain one of the same codec and file type is
+// that tile's twin (`detail.twin`), else a tile of its own, its `detail.drc`
+// set as every format's is.  Each tile says,
+// for each other track, the format a pick of it gives that track: the
+// same codec at the nearest bitrate, the higher on a tie, else the nearest
+// of any codec (`detail.others`, with the twin where that track has one).
+const kbps = (f: Format) => Math.round((f.audioBitrate ?? f.bitrate ?? 0) / 1000);
+interface SoundTile {
+  readonly shown: Format;
+  readonly twin?: Format;
+  readonly copies: ReadonlyArray<string>;
+}
+const soundTiles = (
+  o: Offer,
+  part: string,
+  keep: ReadonlySet<string>,
+): ReadonlyArray<SoundTile> => {
+  const fs = o.formats.filter((f) => f.carries.length === 1 && f.carries[0] === part);
+  const streamed = (f: Format) => f.segmented === true || f.audioCodec === undefined;
+  const whole = fs.filter((f) => !streamed(f));
+  const shown = whole.length === 0 ? fs : fs.filter((f) => !streamed(f) || keep.has(f.id));
+  const sig = (f: Format) =>
+    [
+      f.audioCodec,
+      f.container,
+      kbps(f),
+      f.channels,
+      f.sampleRate,
+      f.drc === true,
+      streamed(f),
+    ].join();
+  const folded = new Map<string, Array<Format>>();
+  for (const f of shown) folded.set(sig(f), [...(folded.get(sig(f)) ?? []), f]);
+  const tiles = [...folded.values()].map((copies) => ({
+    shown:
+      copies.find((f) => keep.has(f.id)) ??
+      copies.find((f) => bytesOf(f) !== undefined) ??
+      copies[0]!,
+    copies: copies.map((f) => f.id),
+  }));
+  const plain = tiles.filter((t) => t.shown.drc !== true);
+  const twins = new Map<SoundTile["shown"], Format>();
+  const own: Array<SoundTile> = [];
+  for (const t of tiles.filter((x) => x.shown.drc === true)) {
+    const of = plain.find(
+      (p) =>
+        !twins.has(p.shown) &&
+        p.shown.audioCodec === t.shown.audioCodec &&
+        p.shown.container === t.shown.container &&
+        Math.abs(kbps(p.shown) - kbps(t.shown)) <= 3,
+    );
+    if (of === undefined) own.push(t);
+    else twins.set(of.shown, t.shown);
+  }
+  return [
+    ...plain.map((t) => {
+      const twin = twins.get(t.shown);
+      return twin === undefined ? t : { ...t, twin };
+    }),
+    ...own,
+  ];
+};
+const nearestTile = (tiles: ReadonlyArray<SoundTile>, to: Format): SoundTile | undefined => {
+  const same = tiles.filter((t) => t.shown.audioCodec === to.audioCodec);
+  const pool = same.length > 0 ? same : tiles;
+  return pool.reduce<SoundTile | undefined>((a, b) => {
+    if (a === undefined) return b;
+    const da = Math.abs(kbps(a.shown) - kbps(to));
+    const db = Math.abs(kbps(b.shown) - kbps(to));
+    return db < da || (db === da && kbps(b.shown) > kbps(a.shown)) ? b : a;
+  }, undefined);
+};
+const fieldsOf = (f: Format) =>
+  Object.fromEntries(Object.entries(f).filter(([k, v]) => v !== undefined && k !== "demoted"));
+// The formats prompt's options: every format but a machine-translated
+// subtitle track's, which Arroxy never takes, and the sound tiles in place
+// of the formats that carry one sound track alone.
+const formatOptions = (o: Offer, keep: ReadonlySet<string>): ReadonlyArray<PromptOption> => {
+  const sounds = o.parts.filter((p) => p.kind === "sound").map((p) => p.id);
+  const translated = new Set(o.parts.filter((p) => p.translated === true).map((p) => p.id));
+  const tilesOf = new Map(sounds.map((s) => [s, soundTiles(o, s, keep)]));
+  const soundOnly = (f: Format) => f.carries.length === 1 && sounds.includes(f.carries[0]!);
+  return [
+    ...o.formats
+      .filter((f) => !soundOnly(f) && !f.carries.some((c) => translated.has(c)))
+      .map((f) => ({
+        value: [{ format: f.id, parts: f.carries }],
+        message: formatLabel(f),
+        detail: fieldsOf(f),
+      })),
+    ...sounds.flatMap((part) =>
+      tilesOf.get(part)!.map((t) => {
+        const others = Object.fromEntries(
+          sounds.flatMap((q) => {
+            if (q === part) return [];
+            const n = nearestTile(tilesOf.get(q)!, t.shown);
+            return n === undefined
+              ? []
+              : [[q, { format: n.shown.id, ...(n.twin === undefined ? {} : { drc: n.twin.id }) }]];
+          }),
+        );
+        return {
+          value: [{ format: t.shown.id, parts: [part] }],
+          message:
+            kbps(t.shown) > 0
+              ? `${kbps(t.shown)} kbit/s ${formatLabel(t.shown)}`
+              : formatLabel(t.shown),
+          detail: {
+            ...fieldsOf(t.shown),
+            part,
+            ...(t.twin === undefined ? {} : { twin: t.twin.id }),
+            ...(t.copies.length > 1 ? { copies: t.copies } : {}),
+            ...(Object.keys(others).length === 0 ? {} : { others }),
+          },
+        };
+      }),
+    ),
+  ];
+};
+
+const optionsOf = (
+  key: string,
+  offer: Offer,
+  keep: ReadonlySet<string> = new Set(),
+): ReadonlyArray<PromptOption> | undefined => {
+  const values = choiceOptions[key]?.filter((o) => isBuilt(key, o.value));
+  const kindOf = (id: string) => offer.parts.find((p) => p.id === id)?.kind;
+  const languages = (k: PartKind) => [
+    ...new Set(
+      offer.parts.flatMap((p) =>
+        p.kind === k && p.translated !== true && p.language !== undefined ? [p.language] : [],
+      ),
+    ),
+  ];
+  switch (key) {
+    case "kind":
+      return values?.filter(
+        (o) => o.value === "as_served" || kindsOf(heldOf(offer)).includes(o.value as Made),
+      );
+    case "quality.height":
+    case "quality.frameRate": {
+      const height = key === "quality.height";
+      const caps = [
+        ...new Set(
+          offer.formats
+            .filter((f) => f.carries.some((c) => kindOf(c) === "picture"))
+            .flatMap((f) => {
+              const v = height ? f.height : f.frameRate;
+              return v === undefined ? [] : [Math.round(v)];
+            }),
+        ),
+      ].sort((a, b) => b - a);
+      return [
+        ...caps.map((v) => ({
+          value: v,
+          message: height
+            ? optionMessages.height.replace("{height}", String(v))
+            : optionMessages.frameRate.replace("{frameRate}", String(v)),
+        })),
+        { value: "any", message: optionMessages.anyCap },
+      ];
+    }
+    case "quality.formats":
+      return formatOptions(offer, keep);
+    case "soundTracks":
+      return [
+        { value: { _tag: "auto" }, message: optionMessages.soundAuto },
+        { value: { _tag: "single" }, message: optionMessages.soundSingle },
+        ...languages("sound").map((l) => ({
+          value: { _tag: "selected", languages: [l] },
+          message: l,
+        })),
+        { value: { _tag: "all" }, message: optionMessages.soundAll },
+      ];
+    case "subtitles.languages":
+      return [
+        { value: "auto", message: optionMessages.addLanguage },
+        ...languages("subtitle").map((l) => ({ value: [l], message: l })),
+      ];
+    // Each track the item serves, machine translations aside, as one track
+    // to tick: those made by people first, then the automatic ones, each
+    // group in the offer's order.
+    case "subtitles.tracks":
+      return offer.parts
+        .filter((p) => p.kind === "subtitle" && p.translated !== true)
+        .toSorted((a, b) => Number(a.automatic === true) - Number(b.automatic === true))
+        .map((p) => {
+          const language = p.language ?? "";
+          return {
+            value: [p.id],
+            message: (p.automatic === true
+              ? optionMessages.subtitleTrackAutomatic
+              : optionMessages.subtitleTrack
+            ).replace("{language}", language),
+            detail: {
+              part: p.id,
+              ...(p.language === undefined ? {} : { language: p.language }),
+              ...(p.automatic === true ? { automatic: true } : {}),
+            },
+          };
+        });
+    default:
+      return values;
+  }
+};
+
+const capOf = (v: unknown) => (typeof v === "number" ? v : undefined);
+
+// A list's task makes its list's own files, and nothing of the item's
+// own parts, which its task for the item alone plans (ARCHITECTURE.md,
+// Lists): its outputs and steps are the list's own files' alone, an NFO
+// Media writes from the list's offer and a picture from the thumbnail step
+// (ARCHITECTURE.md, Library types, "A list's own files"), which Tasks
+// readies once its walk is complete, as an item's extras are once its
+// media is.  The rest of the plan stays, such as `wrongKind`, which the
+// walk reads for the list's own parts.
+export const resolve = (layers: Layers, offer: Offer | undefined, known: Known): Plan => {
+  const plan = resolveAll(layers, offer, known);
+  if (offer?.list === undefined) return plan;
+  const { outputs: _outputs, steps: _steps, thumbnail: _thumbnail, ...rest } = plan;
+  const lf = plan.listFiles;
+  if (lf === undefined) return rest;
+  const image = lf.image;
+  return {
+    ...rest,
+    outputs: [
+      ...(lf.nfo === undefined
+        ? []
+        : [{ output: "list_files", part: "nfo", required: false, from: [] } as const]),
+      ...(image === undefined
+        ? []
+        : [{ output: "list_files", part: "image", required: false, from: ["thumbnail"] } as const]),
+    ],
+    steps:
+      image === undefined
+        ? []
+        : [
+            {
+              step: "thumbnail",
+              main: false,
+              wantedBy: ["extras.listFiles"],
+              thumbnail: image.thumbnail,
+            },
+          ],
+    ...(image === undefined ? {} : { thumbnail: image.thumbnail }),
+  };
+};
+const resolveAll = (layers: Layers, offer: Offer | undefined, known: Known): Plan => {
+  // The library type first, from every layer but the types' defaults; else
+  // the stored pick, else a fresh one.
+  const picked =
+    known.picked !== undefined && isLibraryType(known.picked)
+      ? known.picked
+      : pickType(offer, known);
+  const pickedAs: Resolved<unknown> | undefined =
+    picked === undefined ? undefined : { value: picked, layer: "shipped", source: "automatic" };
+  // A started type the pick gave stays Automatic.
+  const typeGivers = giversOf(
+    levelsOf(layers, {}, "").filter((l) => l.layer !== "type_defaults" && l.layer !== "shipped"),
+    "libraryType",
+    pickedAs,
+  );
+  const typeOf = typeGivers[0] ?? pickedAs;
+  const pending = typeOf === undefined;
+  const type = typeof typeOf?.value === "string" ? typeOf.value : "general";
+  const shipped = shippedFor(type);
+  const levels = levelsOf(layers, shipped, type);
+
+  // The names of each level the type names; a level another type names
+  // acts on nothing here.
+  const own = new Set(typeLevels(type).map((l) => `names.${l.level}`));
+  const keys = Object.keys(choiceMessages).filter((k) => own.has(k) || !isNamesKey(k));
+  const choices: Record<string, Choice> = {};
+  for (const key of keys) {
+    const step = readerOf(key)!;
+    if (key === "libraryType") {
+      const set = typeOf !== undefined && typeOf !== pickedAs && typeOf.source !== "automatic";
+      const below = typeGivers[1] ?? pickedAs;
+      choices[key] = {
+        value: type,
+        layer: typeOf?.layer ?? "shipped",
+        ...(typeOf?.listTask === undefined ? {} : { listTask: typeOf.listTask }),
+        source: typeOf?.source ?? "automatic",
+        reason: set && typeOf !== undefined ? reasonOf(typeOf, type) : { code: "planner_pick" },
+        step,
+        ...(pending ? { pending: true as const } : {}),
+        ...(set && below !== undefined ? { beneath: below } : {}),
+      };
+      continue;
+    }
+    const given = giversOf(levels, key);
+    const top = given[0];
+    if (!isBuilt(key)) {
+      choices[key] = {
+        layer: top?.layer ?? "shipped",
+        ...(top?.listTask === undefined ? {} : { listTask: top.listTask }),
+        source: top?.source ?? "automatic",
+        reason: { code: "not_built" },
+        step,
+      };
+      continue;
+    }
+    if (top === undefined) continue;
+    // What unsetting the top giver gives, or, past a value a started step
+    // read, which no edit unsets, the next giver: so in a draft of a layer
+    // that sets the key (a download's `own`), what unsetting it there gives.
+    const edited = top.layer === "started" ? 1 : 0;
+    const next = given[edited]?.layer === "shipped" ? undefined : given[edited + 1];
+    choices[key] = {
+      value: top.value,
+      layer: top.layer,
+      ...(top.listTask === undefined ? {} : { listTask: top.listTask }),
+      source: top.source,
+      reason: reasonOf(top, type),
+      step,
+      ...(pending && typeBound.has(top.layer) ? { pending: true as const } : {}),
+      ...(next === undefined ? {} : { beneath: next }),
+    };
+  }
+  // Item or list acts only on a link that names both.
+  const both = known.names === undefined || known.names === "both";
+  if (!both) delete choices["itemOrList"];
+
+  // What a question asks.  A choice is asked when the highest layer that
+  // names it names `ask`.  The task is Interactive when the highest layer
+  // that names `"*"` names `ask`, which its answer's `"*": "accepted"`
+  // ends; then so is every choice Interactive covers, whoever set it,
+  // unless the highest layer names it `accepted`.  What a started step
+  // read is never asked.  Once the offer is known, a choice either names
+  // is asked only when it acts on the item under some answer to the
+  // switches the question asks (ARCHITECTURE.md, Questions), the rest as
+  // the choices give them; before the offer, each is reported asked.
+  // Item or list is asked
+  // before the probe, since its answer decides what the probe gets, so its
+  // prompt comes without an offer; what a list's walk reads is asked in
+  // the list's question, never as an item's prompt.
+  const starAt = levels.find((l) => l.layer !== "started" && l.values?.["*"] !== undefined);
+  const star = starAt?.values?.["*"] === "ask" ? starAt : undefined;
+  const whyOf = (l: Level, key: string): Reason =>
+    l.source(key) === "built_in"
+      ? { code: "built_in" }
+      : { code: "layer", params: { layer: l.layer } };
+  const askedBy = (key: string, covered: boolean): Level | undefined => {
+    const top = levels.find((l) => {
+      const v = l.values?.[key];
+      return v !== undefined && v !== "inherit";
+    });
+    const v = top?.values?.[key];
+    if (top?.layer === "started") return undefined;
+    if (v === "ask") return top;
+    if (v === "accepted" || !covered) return undefined;
+    return star;
+  };
+  // An asked choice no layer below gives a value has no preselection.
+  const mark = (key: string, by: Level) => {
+    const why = whyOf(by, key);
+    const listTask = by.listTask === undefined ? {} : { listTask: by.listTask };
+    const c = choices[key] ?? {
+      layer: by.layer,
+      ...listTask,
+      source: by.source(key),
+      reason: why,
+      step: readerOf(key)!,
+    };
+    choices[key] = { ...c, asked: { layer: by.layer, ...listTask, why } };
+  };
+  const promptOf = (key: string, by: Level, options: ReadonlyArray<PromptOption> | undefined) => {
+    const c = choices[key]!;
+    return {
+      key,
+      ...(c.value === undefined
+        ? {}
+        : {
+            preselected: {
+              value: c.value,
+              layer: c.layer,
+              ...(c.listTask === undefined ? {} : { listTask: c.listTask }),
+              source: c.source,
+            },
+          }),
+      ...(options === undefined ? {} : { options }),
+      why: whyOf(by, key),
+      step: c.step,
+    };
+  };
+  let prompts: Array<Prompt> | undefined;
+  let unasked: Plan["unasked"];
+  if (offer === undefined) {
+    for (const key of keys) {
+      if (key === "itemOrList" && !both) continue;
+      const by = isBuilt(key) ? askedBy(key, false) : undefined;
+      if (by === undefined) continue;
+      mark(key, by);
+      if (key === "itemOrList" && known.names === "both")
+        (prompts ??= []).push(promptOf(key, by, choiceOptions[key]));
+    }
+  } else {
+    const holds = heldOf(offer);
+    const madeFor = (k: string) => {
+      const m = k === "as_served" ? servedAs(holds) : madeOf(k);
+      return m === undefined || !partKindsOf[m].every((x) => holds.has(x)) ? servedAs(holds) : m;
+    };
+    const guess = madeFor(String(choices["kind"]?.value ?? "as_served"));
+    const covers = known.sponsorBlock !== false;
+    const switched = (key: string) => choices[key]?.value === true;
+    // Whether a choice acts under these answers to the switches the
+    // question asks, the rest as the choices give them.  SponsorBlock never
+    // acts on a section.
+    const actsAnswered = (key: string, a: ReadonlyMap<string, unknown>) => {
+      const at = (k: string) => (a.has(k) ? a.get(k) : (choices[k]?.value ?? null));
+      const s = switchedBy(at);
+      // What is made, as the plan decides it: from the parts the filters on parts leave.
+      const filter = <A>(k: string) => (at(k) ?? undefined) as A | undefined;
+      const parts = heldOf(
+        narrow(offer, filter("filter.media"), filter("filter.size"), filter("filter.language"))
+          .offer,
+      );
+      // A kind the parts lack is taken as served, as an automatic one is: a set one the plan
+      // refuses, and the question that follows asks again, so it hides no prompt here.
+      const made = under({ value: s.kind as KindValue, source: "automatic" }, parts);
+      if ("wrongKind" in made) return false;
+      return actsOn(key, made.made, {
+        ...s,
+        sponsorBlock: covers && moving(made.made) && !s.section,
+        subtitles: holds.has("subtitle"),
+        chapters: hasChapters(offer, s.range),
+        takes: made.takes,
+      });
+    };
+    // What declining a prompt about an extra writes: that extra off.
+    const declineOf = (key: string): Prompt["decline"] => {
+      if (key.startsWith("extras.")) return { [key]: false };
+      if (key.startsWith("subtitles.") && guess !== "subtitles") {
+        const off = ["extras.subtitles", "embed.subtitles"].filter(switched);
+        return off.length === 0 ? undefined : Object.fromEntries(off.map((k) => [k, false]));
+      }
+      if (key.startsWith("sponsorBlock.")) return { "sponsorBlock.mode": "off" };
+      return undefined;
+    };
+    const named: Array<{ key: string; by: Level }> = [];
+    for (const key of keys) {
+      // What a walk reads is asked in its list's question (`listPrompts`),
+      // never as an item's prompt; it is marked asked either way.
+      if (walkKeys.has(key) && isBuilt(key)) {
+        const by = askedBy(key, false);
+        if (by !== undefined) mark(key, by);
+        continue;
+      }
+      if (!isBuilt(key) || key === "itemOrList") continue;
+      const by = askedBy(key, star !== undefined && !notInteractive(key));
+      if (by !== undefined) named.push({ key, by });
+    }
+    // A part is asked with how it is cut, so an answer never sets a part
+    // without its cut; the cut stays as the layers give it unless changed.
+    const part = named.find((n) => n.key === "section.range");
+    const cutAt = levels.find(
+      (l) => l.values?.["cut"] !== undefined && l.values["cut"] !== "inherit",
+    );
+    const cutSettled = cutAt?.layer === "started" || cutAt?.values?.["cut"] === "accepted";
+    if (part !== undefined && !cutSettled && !named.some((n) => n.key === "cut")) {
+      const at = named.findIndex((n) => n.key === "section.range");
+      named.splice(at + 1, 0, { key: "cut", by: part.by });
+    }
+    // The switches asked, each over its options and its value as it
+    // stands; one that acts under no answer to the others isn't asked, and
+    // its value stands.
+    let asked: ReadonlyArray<AskedSwitch> = named.flatMap(({ key }) => {
+      if (switches[key] === undefined) return [];
+      if (switches[key].set === true) return [{ key, values: [null, true] }];
+      const values = [...(optionsOf(key, offer)?.map((o) => o.value) ?? [])];
+      const now = choices[key]?.value ?? null;
+      if (!values.some((v) => JSON.stringify(v) === JSON.stringify(now))) values.push(now);
+      return [{ key, values }];
+    });
+    for (;;) {
+      const acting = asked.filter((s) => actsWhileOf(s.key, asked, actsAnswered) !== false);
+      if (acting.length === asked.length) break;
+      asked = acting;
+    }
+    prompts = [];
+    for (const { key, by } of named) {
+      const actsWhile = actsWhileOf(key, asked, actsAnswered);
+      if (actsWhile === false) continue;
+      mark(key, by);
+      const decline = declineOf(key);
+      prompts.push({
+        ...promptOf(key, by, optionsOf(key, offer)),
+        ...(decline === undefined ? {} : { decline }),
+        ...(actsWhile === true ? {} : { actsWhile }),
+      });
+    }
+    if (prompts.length > 0) {
+      const prompted = new Set(prompts.map((p) => p.key));
+      unasked = keys.flatMap((key) => {
+        if (prompted.has(key) || !isBuilt(key) || walkKeys.has(key) || key === "itemOrList")
+          return [];
+        const actsWhile = actsWhileOf(key, asked, actsAnswered);
+        return actsWhile === true ? [] : [{ choice: key, actsWhile: actsWhile || [] }];
+      });
+    }
+  }
+
+  const of = <A>(key: ChoiceKey): Resolved<A> => {
+    const c = choices[key]!;
+    return { value: c.value as A, layer: c.layer, source: c.source };
+  };
+  const value = <A>(key: ChoiceKey) => choices[key]?.value as A;
+  const kind = of<KindValue>("kind");
+  const formats = value<ExactFormats | undefined>("quality.formats") ?? [];
+  const height = capOf(value("quality.height"));
+  const frameRate = capOf(value("quality.frameRate"));
+  // An Automatic cap only steers.
+  const steering = new Set(
+    (["quality.height", "quality.frameRate"] as const).filter(
+      (k) => choices[k]?.source === "automatic",
+    ),
+  );
+  const rule: Rule = {
+    ...(height === undefined ? {} : { height }),
+    ...(frameRate === undefined ? {} : { frameRate }),
+    ...(steering.size === 0 ? {} : { steering }),
+    // H.264 is SDR, so preferring it ranks HDR preferred as Automatic: the
+    // site's H.264 at the height picked, never an HDR picture to tone-map.
+    hdr:
+      value("quality.codec") === "h264" && value("quality.hdr") === "prefer"
+        ? "auto"
+        : value("quality.hdr"),
+    codec: value("quality.codec"),
+    sound: value("quality.sound"),
+    channels: value("quality.channels"),
+    aiUpscaled: value("quality.aiUpscaled"),
+  };
+  const container: ContainerChoice = {
+    video: value("container.video"),
+    audio: value("container.audio"),
+    images: value("container.images"),
+    documents: value("container.documents"),
+  };
+  // The names choice of each level, rendered into segments Library fits.
+  const templateOf = (l: NameLevel) => {
+    const v = choices[`names.${l.level}`]?.value;
+    return typeof v === "string" ? v : l.names;
+  };
+  const origin = known.origin ?? [];
+  const named = (fields: NameFields | undefined) => namesOf(type, templateOf, fields, origin);
+  const blindNames = named(undefined);
+  const listFiles = listFilesPlan(
+    type,
+    templateOf,
+    offer,
+    known,
+    value("extras.listFiles") === true,
+  );
+  // Filled once the offer says what the item makes.
+  const inactive: Record<string, Inactive> = {};
+  const plan = {
+    choices,
+    inactive,
+    ...(star === undefined ? {} : { interactive: star.layer }),
+    ...(prompts === undefined ? {} : { prompts }),
+    ...(unasked === undefined || unasked.length === 0 ? {} : { unasked }),
+    libraryType: { ...of<string>("libraryType"), ...(pending ? { pending: true as const } : {}) },
+    ...(picked === undefined ? {} : { picked }),
+    kind,
+    // A place, as this computer has it.
+    folder: (({ value, ...r }) => ({ ...r, value: folderAt(value, known) }))(of<string>("folder")),
+    rule,
+    formats,
+    container,
+    soundTracks: of<SoundTracks>("soundTracks"),
+    audioBitrate: of<string>("audioBitrate"),
+    ...((r) => (r === undefined ? {} : { refused: r }))(
+      refusalsOf(undefined, undefined, madeOf(String(kind.value)), value("soundTracks")),
+    ),
+    name: blindNames.name,
+    ...(blindNames.under === undefined ? {} : { under: blindNames.under }),
+    ...(listFiles === undefined ? {} : { listFiles }),
+  };
+  if (offer === undefined) return plan;
+  const held = heldOf(offer);
+  // A list with no media part of its own makes nothing itself; its
+  // entries' tasks do.  On an item, nothing reads what a walk reads.
+  if (offer.list !== undefined && servedAs(held) === undefined) return plan;
+  if (offer.list === undefined) for (const k of walkKeys) delete choices[k];
+  // A list's own files are its task's; its playlist an entry's, of any list.
+  if (offer.list === undefined) delete choices["extras.listFiles"];
+  if (offer.list === undefined && origin.length === 0) delete choices["extras.playlist"];
+  const notices: Array<PlanNotice> = [];
+
+  // The filters on parts judge the item's parts, never the entry: what
+  // follows plans from the parts they leave.
+  const narrowedBy = (on: ReadonlyArray<ChoiceKey>) => narrowUnder(offer, choices, on);
+  const narrowed = narrowedBy(partFilters);
+  const judged = narrowed.offer;
+  const concrete = under(kind, heldOf(judged));
+  if ("wrongKind" in concrete) {
+    if (narrowed.by.length === 0 || "wrongKind" in under(kind, held))
+      return { ...plan, wrongKind: concrete.wrongKind };
+    // The filters to unset, as few as make the kind again: each stays
+    // applied when the kind is made without the others named.
+    let blamed = narrowed.by;
+    for (const f of narrowed.by) {
+      const rest = blamed.filter((x) => x !== f);
+      const made = under(
+        kind,
+        heldOf(narrowedBy(partFilters.filter((k) => !rest.includes(k))).offer),
+      );
+      if (!("wrongKind" in made)) blamed = rest;
+    }
+    return { ...plan, filteredOut: { filters: blamed } };
+  }
+  if (concrete.steered) notices.push({ code: "taken_as_served", params: { kind: kind.value } });
+  const output: Made = concrete.made;
+  const takes = concrete.takes;
+  const range = timed(output) ? value<Range | undefined>("section.range") : undefined;
+  // A part is never fetched from a format with no index of its pieces, so a
+  // plan for one takes none: a part of the item that only such formats carry
+  // is left out, and a kind the plan takes with none left can't be planned.
+  const carried = (o: Offer, id: string) => o.formats.some((f) => f.carries.includes(id));
+  const kept: Offer =
+    range === undefined
+      ? judged
+      : (() => {
+          const formats = judged.formats.filter((f) => f.noPart === undefined);
+          return {
+            ...judged,
+            formats,
+            parts: judged.parts.filter(
+              (p) => !carried(judged, p.id) || formats.some((f) => f.carries.includes(p.id)),
+            ),
+          };
+        })();
+  const noPart =
+    range === undefined
+      ? undefined
+      : judged.formats
+          .filter((f) => f.noPart !== undefined)
+          .find((f) =>
+            f.carries.some((id) => {
+              const p = judged.parts.find((x) => x.id === id);
+              return (
+                p !== undefined &&
+                takes.includes(p.kind) &&
+                !kept.parts.some((k) => k.kind === p.kind)
+              );
+            }),
+          )?.noPart;
+  const refused = refusalsOf(range, kept.duration, output, value("soundTracks"), noPart);
+  const { refused: _before, ...unjudged } = plan;
+  const planR = refused === undefined ? unjudged : { ...unjudged, refused };
+  if (
+    range?.from !== undefined &&
+    kept.duration !== undefined &&
+    kept.duration > 0 &&
+    range.from >= kept.duration
+  )
+    return { ...planR, sectionPastEnd: { duration: kept.duration } };
+  const acts: Acts = {
+    section: range !== undefined,
+    sponsorBlock: known.sponsorBlock !== false && moving(output) && range === undefined,
+    sponsorBlockOn: ![undefined, "off"].includes(value<string | undefined>("sponsorBlock.mode")),
+    sponsorBlockCuts: value<string | undefined>("sponsorBlock.mode") === "cut",
+    subtitleFiles: value("extras.subtitles") === true,
+    embedSubtitles: value("embed.subtitles") === true,
+    exactTracks: value("subtitles.tracks") !== undefined,
+    subtitles: held.has("subtitle"),
+    takes,
+    convertible: convertible(value("quality.codec")),
+    // Asked, Convert may turn on, so its quality and speed show with it.
+    converting:
+      value("convert.missing") === true || choices["convert.missing"]?.asked !== undefined,
+    embedCover: value("embed.cover") === true || choices["embed.cover"]?.asked !== undefined,
+    chapters: hasChapters(kept, range),
+    splitting: value("split.chapters") === true || choices["split.chapters"]?.asked !== undefined,
+  };
+  const deactivate = (key: string, why: InactiveWhy) => {
+    const c = choices[key];
+    if (c === undefined) return;
+    if (c.value !== undefined) inactive[key] = { choice: c, why };
+    delete choices[key];
+  };
+  for (const key of Object.keys(choices))
+    if (!actsOn(key, output, acts)) deactivate(key, inactiveWhy(key, output, acts));
+  // Exact tracks take the place of the languages and sources.
+  const exactTracks = value<ReadonlyArray<string> | undefined>("subtitles.tracks");
+  // A choice that doesn't act on this item is off.
+  const on = (key: ChoiceKey) => value(key) === true;
+
+  // The extras, each where the item has what it needs.
+  const asked = value<ReadonlyArray<string> | "auto" | undefined>("subtitles.languages");
+  const languages = subtitleLanguages(asked, known.language);
+  const subtitleFiles = output === "subtitles" || on("extras.subtitles");
+  const subs =
+    subtitleFiles || on("embed.subtitles")
+      ? subtitleTracks(
+          kept,
+          languages,
+          value<SubtitleSources | undefined>("subtitles.sources") ?? "uploaded_first",
+          value<string | undefined>("subtitles.format") ?? "srt",
+          exactTracks,
+        )
+      : undefined;
+  const tracksTaken = subs?.tracks ?? [];
+  const subtitles: Subtitles | undefined =
+    tracksTaken.length === 0
+      ? undefined
+      : {
+          tracks: tracksTaken,
+          files: subtitleFiles,
+          embed: on("embed.subtitles"),
+          format: value<Subtitles["format"] | undefined>("subtitles.format") ?? "srt",
+          place: value<Subtitles["place"] | undefined>("subtitles.place") ?? "beside",
+        };
+  // A subtitles-kind task whose item has subtitles but none in its
+  // languages, or none of its exact tracks, fails.
+  if (output === "subtitles" && subtitles === undefined)
+    return exactTracks === undefined
+      ? { ...planR, subtitlesMissing: { offered: subs?.offered ?? [] } }
+      : { ...planR, tracksGone: { tracks: (subs?.gone ?? exactTracks).map(goneOf) } };
+  if (subs !== undefined && subs.missing.length > 0)
+    notices.push({ code: "subtitles_missing", params: { languages: subs.missing } });
+  if (subs !== undefined && subs.gone.length > 0)
+    notices.push({ code: "subtitle_tracks_gone", params: { tracks: subs.gone.map(goneOf) } });
+  const subtitlePicks = tracksTaken.map((t): Pick => ({ format: t.format, parts: [t.part] }));
+  const thumbnail = kept.thumbnails?.at(-1)?.id;
+  // Why each subtitle track and the thumbnail: the thumbnail is the
+  // one the site lists last, its best.
+  // Exact tracks are the person's pick, matched by their id or, anew,
+  // by their language and maker.
+  const subtitleWhy = tracksTaken.map((t): PartWhy =>
+    exactTracks === undefined
+      ? {
+          part: t.part,
+          kind: "subtitle",
+          format: t.format,
+          by: "ranked",
+          reasons: subs?.why.get(t.part) ?? [],
+        }
+      : {
+          part: t.part,
+          kind: "subtitle",
+          format: t.format,
+          by: subs?.seen.has(t.part) === true ? "seen" : "id",
+          reasons: [],
+        },
+  );
+  const thumbnailWhy = (on: boolean): ReadonlyArray<PartWhy> =>
+    thumbnail === undefined || !on
+      ? []
+      : [
+          {
+            part: thumbnail,
+            kind: "image",
+            thumbnail: true,
+            format: thumbnail,
+            by: "ranked",
+            reasons: [
+              {
+                code: "site_best",
+                verdict: "met",
+                ...((kept.thumbnails?.length ?? 0) > 1 ? { decided: true as const } : {}),
+              },
+            ],
+          },
+        ];
+  const thumbnailFile = thumbnail !== undefined && on("extras.thumbnail");
+  const coverOn = thumbnail !== undefined && on("embed.cover");
+  const mode = value<"off" | "mark" | "cut" | undefined>("sponsorBlock.mode");
+  const categories = value<ReadonlyArray<string> | undefined>("sponsorBlock.categories") ?? [];
+  const sponsorBlock =
+    mode !== undefined && mode !== "off" && categories.length > 0
+      ? {
+          mode,
+          categories,
+          ...(mode === "cut"
+            ? { cut: value<Section["cut"] | undefined>("cut") ?? "keyframes" }
+            : {}),
+        }
+      : undefined;
+  const description = on("extras.description") && (kept.description ?? "") !== "";
+  // A subtitles-only task makes no playlist (library.ts, "A list's
+  // folder, its own files and its `.m3u`"); Library writes it for the
+  // innermost list.
+  const inner = origin.at(-1);
+  const playlist =
+    on("extras.playlist") && inner !== undefined ? { playlist: { list: inner.list } } : {};
+
+  // The steps after the probe, the main output's first, and the outputs.
+  const extraSteps = (main: PlannedStep): ReadonlyArray<PlannedStep> => [
+    main,
+    ...(main.step === "subtitles" || subtitlePicks.length === 0
+      ? []
+      : [
+          {
+            step: "subtitles" as const,
+            main: false,
+            wantedBy: [
+              ...(on("extras.subtitles") ? ["extras.subtitles"] : []),
+              ...(on("embed.subtitles") ? ["embed.subtitles"] : []),
+            ],
+            picks: subtitlePicks,
+          },
+        ]),
+    ...(thumbnail === undefined || !(thumbnailFile || coverOn)
+      ? []
+      : [
+          {
+            step: "thumbnail" as const,
+            main: false as const,
+            wantedBy: [
+              ...(thumbnailFile ? ["extras.thumbnail"] : []),
+              ...(coverOn ? ["embed.cover"] : []),
+            ],
+            thumbnail,
+          },
+        ]),
+    ...(sponsorBlock === undefined
+      ? []
+      : [
+          {
+            step: "segments" as const,
+            main: false as const,
+            wantedBy: ["sponsorBlock.mode"],
+            categories: sponsorBlock.categories,
+          },
+        ]),
+  ];
+  const outputsOf = (from: StepName): ReadonlyArray<PlannedOutput> => [
+    { output: "media", required: true, from: [from] },
+    ...(output !== "subtitles" && on("extras.subtitles")
+      ? tracksTaken.map((t): PlannedOutput => ({
+          output: "subtitles",
+          required: false,
+          part: t.part,
+          language: t.language,
+          from: ["subtitles"],
+        }))
+      : []),
+    ...(thumbnailFile
+      ? [{ output: "thumbnail", required: false, from: ["thumbnail"] } as const]
+      : []),
+    ...(description ? [{ output: "description", required: false, from: [] } as const] : []),
+    ...(on("extras.nfo") ? [{ output: "metadata", required: false, from: [] } as const] : []),
+  ];
+  const extras = {
+    ...(subtitles === undefined ? {} : { subtitles }),
+    ...(thumbnailFile || coverOn ? { thumbnail } : {}),
+  };
+
+  if (output === "subtitles") {
+    const parts = [...new Set(subtitlePicks.flatMap((p) => p.parts))].sort();
+    return {
+      ...planR,
+      ...extras,
+      made: output,
+      picks: subtitlePicks,
+      why: [...subtitleWhy, ...thumbnailWhy(thumbnailFile)],
+      order: orderView([...subtitleWhy, ...thumbnailWhy(thumbnailFile)], () => []),
+      parts,
+      leftOut: offer.parts
+        .filter((p) => p.kind !== "subtitle")
+        .map((p) => p.id)
+        .filter((id) => !parts.includes(id)),
+      ...named(nameFieldsOf(kept, known)),
+      outputs: outputsOf("subtitles"),
+      steps: extraSteps({ step: "subtitles", main: true, wantedBy: [], picks: subtitlePicks }),
+      size: planSize(kept, [], subtitlePicks),
+      notices,
+    };
+  }
+
+  const media = offer.parts.filter((p) => p.kind !== "subtitle");
+  const sounds = kept.parts.filter((p) => p.kind === "sound");
+  const ofKind = new Set(kept.parts.filter((p) => takes.includes(p.kind)).map((p) => p.id));
+  // Sound formats picked by hand decide the sound tracks: the task takes
+  // the tracks they name, a pick whose format is gone included, and the
+  // sound tracks choice takes none of its own beside them.
+  const pickedSounds = sounds.filter(
+    (p) => ofKind.has(p.id) && formats.some((f) => f.parts.includes(p.id)),
+  );
+  const t =
+    pickedSounds.length > 0
+      ? { take: pickedSounds, honored: true }
+      : tracks(sounds, plan.soundTracks.value, known);
+  if (!t.honored) notices.push({ code: "not_honored", params: { choice: "soundTracks" } });
+  if (t.dubbed !== undefined && takes.includes("sound"))
+    notices.push({
+      code: "only_dubbed_sound",
+      params: t.dubbed.language === undefined ? {} : { language: t.dubbed.language },
+    });
+  // A post's images and files in its own order.
+  const needed = takes.includes("sound")
+    ? takes.flatMap((k) => (k === "sound" ? t.take : kept.parts.filter((p) => p.kind === k)))
+    : kept.parts.filter((p) => takes.includes(p.kind));
+
+  // Rank by the container the choice names; Automatic follows the streams,
+  // except that H.264 ranks for MP4, which every app plays.  Convert is the
+  // pass's, so nothing the fetch picks depends on it: turning it off after
+  // a download delivers the same files (Keep it unconverted).
+  const video = output === "video" || output === "picture";
+  const set = video ? container.video : output === "audio" ? container.audio : undefined;
+  const converting = video && convertible(rule.codec) && value("convert.missing") === true;
+  const h264 = video && rule.codec === "h264";
+  const target: Container | undefined =
+    set !== undefined && set !== "auto" ? (set as Container) : h264 ? "mp4" : undefined;
+  let picks: ReadonlyArray<Pick> = [];
+  let rest = needed;
+  // A part the person picked a format for is explained as their pick.
+  let handPicked: ReadonlyArray<PartWhy> = [];
+  if (formats.length > 0) {
+    const e = exact(kept, formats, ofKind);
+    if (e.missed) notices.push({ code: "not_honored", params: { choice: "quality.formats" } });
+    const named = new Set(e.picks.flatMap((p) => p.parts));
+    picks = e.picks;
+    rest = needed.filter((p) => !named.has(p.id));
+    handPicked = e.picks.flatMap((pk) =>
+      pk.parts.flatMap((id): ReadonlyArray<PartWhy> => {
+        const part = kept.parts.find((x) => x.id === id);
+        return part === undefined
+          ? []
+          : [
+              {
+                part: id,
+                kind: part.kind,
+                format: pk.format,
+                by: e.seen.has(pk.format) ? "seen" : "id",
+                reasons: [],
+              },
+            ];
+      }),
+    );
+  }
+  const ranked = cover(kept, rest, rule, target, output === "video");
+  picks = [...picks, ...ranked.picks];
+  for (const u of ranked.unmet) notices.push({ code: "not_honored", params: { ...u } });
+  // A sound part was taken by the sound tracks choice before ranking,
+  // unless picked formats took the tracks.
+  const track: RankReason | undefined =
+    pickedSounds.length > 0
+      ? undefined
+      : {
+          code: "sound_track",
+          choice: "soundTracks",
+          verdict: t.honored ? "met" : "not_offered",
+          ...(sounds.length > t.take.length ? { decided: true as const } : {}),
+        };
+  const why: ReadonlyArray<PartWhy> = [
+    ...[...handPicked, ...ranked.why].map((w) =>
+      track !== undefined && w.kind === "sound" && w.by === "ranked"
+        ? { ...w, reasons: [track, ...w.reasons] }
+        : w,
+    ),
+    ...subtitleWhy,
+    ...thumbnailWhy(thumbnailFile || coverOn),
+  ];
+  const order = orderView(why, (kind) => [
+    ...(kind === "sound" ? [{ code: "sound_track", choice: "soundTracks" } as const] : []),
+    ...orderOf(kind, rule, target, output === "video"),
+  ]);
+
+  const parts = [...new Set(picks.flatMap((p) => p.parts))].sort();
+  const formatOf = (prefix: string) =>
+    kept.formats.find(
+      (f) => f.id === picks.find((p) => p.parts.some((x) => x.startsWith(prefix)))?.format,
+    );
+  const picture = formatOf("picture");
+  let sound = formatOf("sound")?.audioCodec;
+  // H.264 with Convert takes AAC, converting every sound track when a pick
+  // isn't, or doesn't say, as a direct file's may not (Media converts each
+  // track the required codec doesn't match).
+  const toAac =
+    output === "video" &&
+    h264 &&
+    converting &&
+    picks.some(
+      (p) =>
+        p.parts.some((x) => x.startsWith("sound")) &&
+        kept.formats.find((f) => f.id === p.format)?.audioCodec !== "aac",
+    );
+  if (toAac) sound = "aac";
+  // The picture as the file holds it: the codec Convert makes, else the
+  // stream's own.
+  const convertTo =
+    converting && rule.codec !== "any" && rule.codec !== "vp9"
+      ? convertTargets[rule.codec]
+      : undefined;
+  const ex =
+    output === "video" || output === "audio" || output === "picture"
+      ? containerFor(
+          output,
+          h264 && converting ? mp4First(container) : container,
+          convertTo ?? picture?.videoCodec,
+          sound,
+        )
+      : undefined;
+  if (h264 && set !== undefined && set !== "auto" && set !== "mp4" && ex?.replaced === undefined)
+    notices.push({ code: "container_may_not_play", params: { container: set } });
+  if (ex?.replaced !== undefined)
+    notices.push({ code: "container_replaced", params: { ...ex.replaced } });
+  // A container whose sound conversion can't make AAC defeats H.264's.
+  if (toAac && ex !== undefined && fits(ex.container, undefined, "aac") !== "copy")
+    notices.push({ code: "not_honored", params: { choice: "convert.missing" } });
+  const sizeOf = (id: string) => {
+    const f = kept.formats.find((x) => x.id === id);
+    return bytesOf(f) ?? 0;
+  };
+  const fetched = picks.reduce((sum, p) => sum + sizeOf(p.format), 0);
+  // A section clamped to the item's length, where the offer says it.
+  const to =
+    range?.to === undefined
+      ? undefined
+      : kept.duration === undefined
+        ? range.to
+        : Math.min(range.to, kept.duration);
+  const span: Range = {
+    ...(range?.from === undefined ? {} : { from: range.from }),
+    ...(to === undefined ? {} : { to }),
+  };
+  const section: Section | undefined =
+    range === undefined
+      ? undefined
+      : { ...span, cut: value<Section["cut"] | undefined>("cut") ?? "keyframes" };
+  const embed: Embed | undefined = timed(output)
+    ? {
+        subtitles: subtitles?.embed === true,
+        chapters: on("embed.chapters") && (kept.chapters?.length ?? 0) > 0,
+        tags: on("embed.tags"),
+        cover: coverOn,
+        ...(coverOn && output === "audio" && value("cover.shape") === "square"
+          ? { square: true as const }
+          : {}),
+      }
+    : undefined;
+  const loudness = value<string | undefined>("loudness");
+  // Split into chapters, where it acts: after the pass's cuts, on the
+  // cut choice, numbering the chapters as tracks where the type does.
+  const split: Plan["split"] =
+    timed(output) && acts.chapters && on("split.chapters")
+      ? {
+          keepWhole: on("split.keepWhole"),
+          tracks: chapterTracksOf(type),
+          cut: value<Section["cut"] | undefined>("cut") ?? "keyframes",
+        }
+      : undefined;
+  return {
+    ...planR,
+    ...(split === undefined ? {} : { split }),
+    ...extras,
+    ...((loudness === "tags" || loudness === "adjust") && (output === "video" || output === "audio")
+      ? { loudness }
+      : {}),
+    made: output,
+    picks,
+    parts,
+    outputs: outputsOf("fetch"),
+    steps: extraSteps({
+      step: "fetch",
+      main: true,
+      wantedBy: [],
+      picks,
+      // A part is fetched as the pieces that cover it, each file cut on the
+      // same keyframe, so the files stay in step whatever their containers.
+      ...(section !== undefined ? { range: span } : {}),
+    }),
+    ...(embed === undefined ? {} : { embed }),
+    ...(sponsorBlock === undefined ? {} : { sponsorBlock }),
+    ...(section === undefined ? {} : { section }),
+    ...playlist,
+    leftOut: media.map((p) => p.id).filter((id) => !parts.includes(id)),
+    // A part of a video carries its range in its name, so it never takes
+    // the whole video's (ARCHITECTURE.md, Library, "A result has a kind").
+    ...(() => {
+      const n = named(nameFieldsOf(kept, known, video ? picture?.height : undefined));
+      return {
+        name: [
+          ...n.name,
+          ...(section === undefined ? [] : [{ text: ` [${rangeLabel(section)}]` }]),
+        ],
+        ...(n.under === undefined ? {} : { under: n.under }),
+      };
+    })(),
+    ...(ex === undefined ? {} : { expected: ex.container }),
+    ...(toAac ? { soundCodec: "aac" as const } : {}),
+    ...(convertTo === undefined
+      ? {}
+      : {
+          convert: {
+            to: convertTo,
+            quality: value<Convert["quality"]>("convert.quality") ?? "auto",
+            speed: value<Convert["speed"]>("convert.speed") ?? "auto",
+          },
+        }),
+    // A pass writes a copy of what it reads before its inputs go, and a
+    // split one more.
+    need: fetched * (split === undefined ? 2 : 3),
+    // The formats prompt keeps on show what the person and the plan pick.
+    ...(prompts === undefined
+      ? {}
+      : {
+          prompts: prompts.map((p) =>
+            p.key === "quality.formats"
+              ? {
+                  ...p,
+                  options: formatOptions(
+                    offer,
+                    new Set([...formats.map((x) => x.format), ...picks.map((x) => x.format)]),
+                  ),
+                }
+              : p,
+          ),
+        }),
+    size: planSize(kept, picks, subtitlePicks, section),
+    ...(convertTo === undefined
+      ? {}
+      : {
+          converted: {
+            codec: convertTo,
+            cards: convertedCards(
+              kept,
+              picks,
+              subtitlePicks,
+              section,
+              convertTo,
+              (fs) => bestOf(fs, "picture", rule, target, output === "video"),
+              (source, picture) => {
+                // A format named by hand stays for the parts it takes.
+                const named = new Set(formats.map((x) => x.format));
+                const fixed = picks.flatMap((p) => {
+                  const rest = p.parts.filter((c) => !picture.includes(c));
+                  return named.has(p.format) && rest.length > 0
+                    ? [{ format: p.format, parts: rest }]
+                    : [];
+                });
+                const held = new Set([...picture, ...fixed.flatMap((p) => p.parts)]);
+                const taken = new Set(picks.flatMap((p) => p.parts));
+                const rest = kept.parts.filter((p) => taken.has(p.id) && !held.has(p.id));
+                // One pick per format, the source's taking its named parts too.
+                const by = new Map<string, Array<string>>();
+                for (const p of [
+                  ...cover(kept, rest, rule, target, output === "video", {
+                    format: source.id,
+                    parts: picture,
+                  }).picks,
+                  ...fixed,
+                ])
+                  by.set(p.format, [...(by.get(p.format) ?? []), ...p.parts]);
+                return [...by].map(([format, parts]) => ({ format, parts }));
+              },
+            ),
+          },
+        }),
+    why,
+    order,
+    notices,
+  };
+};
+
+// What an item can't take of the values its layers give (`Plan.refused`):
+// a part that runs past the item's end where the offer gives its length
+// (an end at the length is the whole rest; a length of 0 says nothing),
+// and, for a kind with sound, sound tracks that name no language: no sound
+// is the picture-only kind.  `output` undefined: not known yet.
+const refusalsOf = (
+  range: Range | undefined,
+  duration: number | undefined,
+  output: Made | undefined,
+  sound: SoundTracks | undefined,
+  noPart?: "no_index" | "unsupported",
+): Plan["refused"] => {
+  const out: Record<string, Refusal> = {};
+  if (range !== undefined && noPart !== undefined)
+    out["section.range"] = { code: "no_part_format", params: { reason: noPart } };
+  else if (
+    range !== undefined &&
+    duration !== undefined &&
+    duration > 0 &&
+    ((range.from ?? 0) >= duration || (range.to ?? 0) > duration)
+  )
+    out["section.range"] = { code: "part_past_end", params: { duration } };
+  if (
+    (output === "video" || output === "audio") &&
+    sound?._tag === "selected" &&
+    sound.languages.length === 0
+  )
+    out["soundTracks"] = { code: "no_sound_track" };
+  return Object.keys(out).length === 0 ? undefined : out;
+};
+
+// A section's range as a name shows it, safe on every OS: `1m05s-2m00s`,
+// `0m00s-` to the end.
+const clockLabel = (ms: number) => {
+  const s = Math.floor(ms / 1000);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor(s / 60) % 60;
+  const sec = String(s % 60).padStart(2, "0");
+  return h > 0 ? `${h}h${String(m).padStart(2, "0")}m${sec}s` : `${m}m${sec}s`;
+};
+export const rangeLabel = (r: Range) =>
+  `${clockLabel(r.from ?? 0)}-${r.to === undefined ? "" : clockLabel(r.to)}`;
+
+// ---- Ending early (tasks.ts, "Ending early always applies").
+// What turning `key` off does to the steps running now, for Tasks'
+// editability: it stops an extra's step that only it wants
+// (`stops_step`), and changes now while another choice still wants that
+// step, which goes on and drops only this one's delivery; what a running
+// pass makes, embedding or SponsorBlock's marks and cuts, is refused as
+// started (`fixed`).  Undefined where no running step is concerned, so the
+// first-reader rule applies.
+export type EndsEarly =
+  | { readonly code: "stops_step"; readonly step: Exclude<StepName, "fetch"> }
+  | { readonly code: "changes_now" }
+  | { readonly code: "fixed" };
+export const endsEarly = (
+  plan: Plan,
+  key: string,
+  running: (step: StepName | "pass") => boolean,
+): EndsEarly | undefined => {
+  if (
+    plan.choices[key] !== undefined &&
+    (key.startsWith("embed.") || key.startsWith("sponsorBlock.")) &&
+    running("pass")
+  )
+    return { code: "fixed" };
+  for (const s of plan.steps ?? []) {
+    if (s.step === "fetch" || s.main || !s.wantedBy.includes(key) || !running(s.step)) continue;
+    return s.wantedBy.length === 1 ? { code: "stops_step", step: s.step } : { code: "changes_now" };
+  }
+  return undefined;
+};
+
+// What a sound conversion into `container` makes, at the plan's bitrate.
+export const soundFor = (plan: Plan, container: Container) => ({
+  codec: soundCodecFor(container),
+  bitrate: Number(plan.audioBitrate.value) * 1000,
+});
+
+// ---- Save as new: the layer a profile gets from a task's or a draft's own
+// layers (ARCHITECTURE.md, Choices, profiles and settings, "A profile is a
+// stable key").  What the profile, the add, an entry's lists and the task
+// set, the highest winning, less what is the download's own
+// (`downloadOnly`), every `ask` and `inherit`, and the keys in `omit`,
+// which drops only the download's own values, never the profile's, with
+// exact formats turned into the rule that picks them from `offer`.  Never
+// the user's defaults or Arroxy's values.
+const oneInput: ReadonlySet<string> = new Set([
+  "files",
+  "section.range",
+  "liveEnd",
+  "quality.formats",
+  "subtitles.tracks",
+]);
+// What a profile never takes from a download: Interactive (`"*"`), where
+// its link leads (item or list) and the choices about one input.
+const downloadOnly = (k: string) => k === "*" || k === "itemOrList" || oneInput.has(k);
+export const strip = (
+  layers: Some<Layers, "profile" | "add" | "list" | "task">,
+  offer?: Offer,
+  omit: ReadonlySet<string> = new Set(),
+): Obj => {
+  const out: Record<string, unknown> = {};
+  const own = [layers.add, ...(layers.list ?? []).map((l) => l.values), layers.task];
+  // Each layer read as the plan reads it, an older core's `compatible`
+  // included, before they merge.
+  const given = readStack([layers.profile?.values, ...own]);
+  for (const [i, l] of given.entries())
+    for (const [k, v] of Object.entries(l ?? {}))
+      if (sets(v) && !downloadOnly(k) && (i === 0 || !omit.has(k))) out[k] = v;
+  const ownOf = (k: string) =>
+    [...own]
+      .reverse()
+      .map((l) => l?.[k])
+      .find((v) => sets(v));
+  const formats = ownOf("quality.formats") as ExactFormats | undefined;
+  const put = (k: string, v: unknown) => {
+    if (v !== undefined && !omit.has(k)) out[k] = v;
+  };
+  const tracks = ownOf("subtitles.tracks") as ReadonlyArray<string> | undefined;
+  if (tracks !== undefined && !omit.has("subtitles.tracks"))
+    for (const [k, v] of Object.entries(tracksRule(tracks, offer))) put(k, v);
+  if (formats === undefined || offer === undefined || omit.has("quality.formats")) return out;
+  for (const p of formats) {
+    if (!p.parts.some((id) => offer.parts.some((x) => x.id === id && x.kind === "picture")))
+      continue;
+    const f = offer.formats.find((x) => x.id === p.format);
+    const codec = f?.videoCodec ?? p.seen?.codec;
+    const rate = f?.frameRate ?? p.seen?.frameRate;
+    put("quality.height", f?.height ?? p.seen?.height);
+    put("quality.frameRate", rate === undefined ? undefined : Math.round(rate));
+    // Under Convert the file is the codec the layers name, whatever the
+    // stream it was made from.
+    if (out["convert.missing"] !== true)
+      put(
+        "quality.codec",
+        codec === "hevc"
+          ? "h265"
+          : codec === "h264" || codec === "vp9" || codec === "av1"
+            ? codec
+            : undefined,
+      );
+    put("quality.hdr", f === undefined ? undefined : f.hdr === true ? "prefer" : "auto");
+  }
+  put("soundTracks", soundTracksOf(formats, offer));
+  return out;
+};
+
+/**
+ * The sound tracks exact formats take, as the `soundTracks` value that
+ * names them: their languages, as the offer has them; none when they take
+ * no sound track with a language.  A write that sets the formats records it
+ * beside them, so a download's choices say which tracks it takes.
+ */
+export const soundTracksOf = (formats: ExactFormats, offer: Offer): SoundTracks | undefined => {
+  const languages = formats
+    .flatMap((p) => p.parts)
+    .flatMap((id) => offer.parts.filter((x) => x.id === id && x.kind === "sound"))
+    .flatMap((x) => (x.language === undefined ? [] : [x.language]));
+  return languages.length === 0
+    ? undefined
+    : { _tag: "selected", languages: [...new Set(languages)] };
+};
+
+// Exact subtitle tracks as the rule that names them: their languages, and
+// who made them, as `subtitles.sources` says it: automatic when every one
+// is, uploaded when none is, both when they mix.  Each track is read from
+// the offer, else from its id, so tracks a re-offer lost still count.
+export const tracksRule = (
+  tracks: ReadonlyArray<string>,
+  offer: Offer | undefined,
+): {
+  readonly "subtitles.languages"?: ReadonlyArray<string>;
+  readonly "subtitles.sources"?: SubtitleSources;
+} => {
+  // One spelling per language, BCP 47's, whether the offer or an id says it.
+  const canonical = (l: string) => {
+    try {
+      return Intl.getCanonicalLocales(l)[0] ?? l;
+    } catch {
+      return l;
+    }
+  };
+  const ts = tracks.flatMap((id) => {
+    const p = offer?.parts.find((x) => x.id === id && x.kind === "subtitle");
+    if (p?.language !== undefined)
+      return [{ language: p.language, automatic: p.automatic === true }];
+    const t = subtitleOfPartId(id);
+    return t === undefined ? [] : [t];
+  });
+  if (ts.length === 0) return {};
+  const auto = ts.filter((t) => t.automatic).length;
+  return {
+    "subtitles.languages": [...new Set(ts.map((t) => canonical(t.language)))],
+    "subtitles.sources": auto === ts.length ? "automatic" : auto === 0 ? "uploaded" : "both",
+  };
+};
+
+// ---- A download's change list (ARCHITECTURE.md, Choices, profiles and
+// settings, "A profile is a stable key"): each choice its own layers (the
+// add's, an entry's lists', the task's, the highest winning) set apart from
+// what `baseline`, a profile and the user's defaults with no own layers,
+// gives on `offer`.  A value that only matches Automatic is a change, since
+// saving it makes it binding; one equal to a user-set or built-in value
+// isn't.  Exact formats count through the rule `strip` turns them into,
+// each attribute only where it differs from what the format the baseline
+// alone picks on `offer` would give.  The folder and duplicates are left
+// out until ticked; every `ask`, where the link leads and the choices about
+// one input are never rows (`downloadOnly`), so no save, Update or Back
+// carries them.
+export interface Change {
+  readonly choice: string;
+  readonly before: { readonly value?: unknown; readonly source: Source };
+  readonly after: unknown;
+  readonly leftOut?: true;
+  // The own key and layer that give `after` (`quality.formats` for an
+  // attribute of exact formats): what Back to ‹profile› unsets.
+  readonly from: string;
+  readonly layer: "add" | "list" | "task";
+  readonly listTask?: string;
+}
+const leftOutKeys: ReadonlySet<string> = new Set(["folder", "duplicates"]);
+export const changes = (
+  own: Some<Layers, "add" | "list" | "task">,
+  baseline: Layers,
+  offer: Offer | undefined,
+  known: Known,
+): ReadonlyArray<Change> => {
+  const bp = resolve(baseline, offer, known);
+  interface Given {
+    readonly value: unknown;
+    readonly from: string;
+    readonly layer: Change["layer"];
+    readonly listTask?: string;
+  }
+  const given = new Map<string, Given>();
+  // A choice that doesn't act under what the download makes, its own
+  // layers included, is no change: saving it would change nothing.
+  const full = resolve({ ...baseline, ...own }, offer, known);
+  // Each own layer as the plan reads it over the baseline (`levelsOf`), an
+  // older core's `compatible` included; a value the reading gives that the
+  // layer doesn't store comes from the codec it stores.
+  const read = levelsOf({ ...baseline, ...own }, {}, full.libraryType.value);
+  const levels = [
+    { layer: "add" as const, values: own.add },
+    ...(own.list ?? []).map((l) => ({
+      layer: "list" as const,
+      listTask: l.task,
+      values: l.values,
+    })),
+    { layer: "task" as const, values: own.task },
+  ];
+  for (const l of levels) {
+    const values = read.find(
+      (r) => r.layer === l.layer && r.listTask === ("listTask" in l ? l.listTask : undefined),
+    )?.values;
+    for (const [k, v] of Object.entries(values ?? {}))
+      if (sets(v) && isBuilt(k, v))
+        given.set(k, {
+          value: v,
+          from: l.values?.[k] === undefined ? "quality.codec" : k,
+          layer: l.layer,
+          ...("listTask" in l ? { listTask: l.listTask } : {}),
+        });
+  }
+  const out: Array<Change> = [];
+  const push = (k: string, g: Given, after: unknown) => {
+    const off = full.inactive?.[k]?.why.code;
+    if (full.inactive?.[g.from] !== undefined || (off !== undefined && off !== "replaced")) return;
+    const b = bp.choices[k] ?? bp.inactive?.[k]?.choice;
+    out.push({
+      choice: k,
+      before: {
+        ...(b?.value === undefined ? {} : { value: b.value }),
+        source: b?.source ?? "automatic",
+      },
+      after,
+      ...(leftOutKeys.has(k) ? { leftOut: true as const } : {}),
+      from: g.from,
+      layer: g.layer,
+      ...(g.listTask === undefined ? {} : { listTask: g.listTask }),
+    });
+  };
+  const formats = given.get("quality.formats");
+  const tracks = given.get("subtitles.tracks");
+  const exact = {
+    ...(formats === undefined ? {} : { "quality.formats": formats.value }),
+    ...(tracks === undefined ? {} : { "subtitles.tracks": tracks.value }),
+  };
+  const derived: Obj = offer === undefined ? {} : strip({ task: exact }, offer);
+  for (const [k, g] of given) {
+    if (downloadOnly(k) || k in derived) continue;
+    const b = bp.choices[k] ?? bp.inactive?.[k]?.choice;
+    if (b === undefined || b.source === "automatic" || !same(g.value, b.value)) push(k, g, g.value);
+  }
+  if (Object.keys(derived).length === 0) return out;
+  // What the baseline alone picks on this offer, as the same rules: its
+  // formats, and its subtitle tracks when exact ones are given.
+  const baseTracks = (bp.subtitles?.tracks ?? []).map((t) => t.part);
+  const picked = strip(
+    {
+      task: {
+        ...(formats === undefined ? {} : { "quality.formats": bp.picks ?? [] }),
+        ...(tracks === undefined ? {} : { "subtitles.tracks": baseTracks }),
+      },
+    },
+    offer,
+  );
+  for (const [k, v] of Object.entries(derived)) {
+    // Equal to the profile's own rule, though this offer's pick differs:
+    // saving it changes nothing.
+    const b = bp.choices[k];
+    const ruleOwn = b !== undefined && b.source !== "automatic" && same(v, b.value);
+    const by = k.startsWith("subtitles.") ? tracks : formats;
+    if (by !== undefined && !same(v, picked[k]) && !ruleOwn) push(k, { ...by, value: v }, v);
+  }
+  return out;
+};
+
+// ---- Lists (ARCHITECTURE.md, Lists).
+
+// The layers an entry's task reads (ARCHITECTURE.md, Lists, "An entry's
+// task reads its list's task's layers"): `"*"` is read as unset too, the
+// list's question's preselection being what the layers below give, and
+// its started values are left behind.  The list's task's own layer
+// becomes the innermost `list` layer, named by `list`, the list's task; an
+// add's only task has none, its answers being in the add's layer.  Built-in
+// profile values keep their source.
+export const forEntry = (layers: Layers, list: string): Layers => {
+  const clean = (values: Obj | undefined): Obj | undefined => {
+    if (values === undefined) return undefined;
+    return Object.fromEntries(
+      Object.entries(values).filter(([k, v]) => k !== "*" && v !== "ask" && !oneInput.has(k)),
+    );
+  };
+  const own = clean(layers.task);
+  const profile = layers.profile;
+  const builtInValues = clean(profile?.builtInValues);
+  const defaults = clean(layers.defaults);
+  const add = clean(layers.add);
+  const lists = [
+    ...(layers.list ?? []).map((l) => ({ task: l.task, values: clean(l.values) ?? {} })),
+    ...(own === undefined ? [] : [{ task: list, values: own }]),
+  ];
+  return {
+    ...(profile === undefined
+      ? {}
+      : {
+          profile: {
+            values: clean(profile.values) ?? {},
+            builtIn: profile.builtIn,
+            ...(builtInValues === undefined ? {} : { builtInValues }),
+          },
+        }),
+    ...(defaults === undefined ? {} : { defaults }),
+    types: Object.fromEntries(Object.entries(layers.types).map(([t, v]) => [t, clean(v) ?? {}])),
+    ...(add === undefined ? {} : { add }),
+    ...(lists.length === 0 ? {} : { list: lists }),
+  };
+};
+
+// Whether an entry's task would read a choice from the layer it is set in,
+// were it set there: `from` is the add's layer, or a list task's own, with
+// `inner` the list tasks between that one and the entry.  `layers` are the
+// entry's, as `layersOf` in Tasks gives them; `list`: the entry's task is a
+// list's, which reads what a walk and a list's own files read, where an
+// item's reads neither.  False for a choice about one input, which
+// `forEntry` leaves out of every list layer, and for one a layer above it
+// sets.
+export const readsFrom = (
+  layers: Layers,
+  from: { readonly layer: "add" } | { readonly layer: "list"; readonly inner: ReadonlySet<string> },
+  list: boolean,
+) => {
+  const levels = levelsOf(layers, {}, "").filter((l) => l.layer !== "started");
+  const above =
+    from.layer === "add"
+      ? levels.slice(
+          0,
+          levels.findIndex((l) => l.layer === "add"),
+        )
+      : levels.filter(
+          (l) =>
+            l.layer === "task" ||
+            (l.layer === "list" && l.listTask !== undefined && from.inner.has(l.listTask)),
+        );
+  return (key: string) =>
+    !oneInput.has(key) &&
+    (list || !listTaskChoice(key)) &&
+    !above.some((l) => gives(key, l.values?.[key]));
+};
+
+// The choices a list's own files, such as its `tvshow.nfo`, are named and
+// placed by, and the one that turns them on (`listFilesPlan`, and where
+// Tasks delivers them); a test pins them to the plan.
+export const listFileChoice = (key: string) =>
+  key === "folder" || key === "libraryType" || key === "extras.listFiles" || isNamesKey(key);
+// The choices only a list's task reads: its walk's, and the one that turns
+// its own files on.  An item's task reads none.
+export const listTaskChoice = (key: string) => walkChoice(key) || key === "extras.listFiles";
+// Whether a list task's walk is the first reader of a choice.
+export const walkChoice = (key: string) => {
+  const r = readerOf(key);
+  return r === "probe" || r === "screen" || r === "tabs";
+};
+
+// One listed row as the walk screens it: what the listing said of it, and
+// the offer once an entry probe gave one, which says more.  `position`
+// counts from the list's top as it stands now.
+export interface ScreenRow {
+  readonly isList: boolean;
+  readonly position: number;
+  readonly listKind?: string; // a list entry's kind (the engine's `ListKind`)
+  readonly tab?: string; // a tab entry's tab
+  // The kind and the tab of the list this row is listed in, as that
+  // list's header names them; `inTab` absent outside a tab.
+  readonly inList?: string;
+  readonly inTab?: string;
+  readonly title?: string;
+  readonly date?: string; // RFC 3339 full-date
+  readonly duration?: number; // ms
+  readonly views?: number;
+  readonly live?: string; // `live`, `upcoming` or `was_live`; absent: not shown
+  readonly offer?: Offer;
+  // The part kinds its listing says its item holds, which judge the kind
+  // where no offer came yet.
+  readonly holds?: ReadonlyArray<PartKind>;
+}
+// What a screen needs and the row lacks.
+export type ScreenField = "title" | "date" | "duration" | "live" | "kind";
+// `about`: whether a turn-away is about the item, which another entry of
+// the add leading to that item shares (`sameItemAs`), or about this entry
+// alone: its position, or a nested list's kind, which depends on where it
+// sits.
+export type Screened =
+  | { readonly _tag: "kept" }
+  | {
+      readonly _tag: "turned_away";
+      readonly code: "filter" | "wrong_kind";
+      readonly params: { readonly [k: string]: unknown };
+      readonly about: "item" | "entry";
+    }
+  | { readonly _tag: "probe"; readonly fields: ReadonlyArray<ScreenField> };
+
+// A nested list's kind as `filter.tab` names it: a tab by its tab; a
+// playlist or album inside a Podcasts or Releases tab as that tab, since
+// yt-dlp lists their podcasts and albums as playlists; the albums of a
+// releases shelf as releases, a channel's uploads as its videos, the
+// channels a list holds as channels, and every other list a list holds as
+// playlists.  A tab whose tab the listing doesn't say is none of them.
+const tabOf = (row: ScreenRow): string | undefined => {
+  if (row.tab !== undefined) return row.tab;
+  if ((row.inTab === "podcasts" || row.inTab === "releases") && row.listKind === "playlist")
+    return row.inTab;
+  switch (row.listKind) {
+    case "tab":
+      return undefined;
+    case "album":
+      return "releases";
+    case "uploads":
+      return "videos";
+    case "channel":
+      return "channels";
+    default:
+      return "playlists";
+  }
+};
+
+const fold = (s: string) => s.normalize("NFKC").toLowerCase();
+type Verdict = "ok" | "fail" | Exclude<ScreenField, "kind">;
+interface Bounds {
+  readonly min?: number;
+  readonly max?: number;
+}
+const within = (v: number, b: Bounds) =>
+  (b.min === undefined || v >= b.min) && (b.max === undefined || v <= b.max);
+
+// The choices `screen` judges a list entry by: the tab filter alone.
+// Keep it to what its list-entry branch reads.
+export const listEntryKeys: ReadonlyArray<string> = ["filter.tab"];
+
+// The one judge of a listed row (ARCHITECTURE.md, Lists, "Each entry
+// filter is an ordinary choice"), under the list task's resolved choices.
+// A nested list is judged by `filter.tab` alone, and by Arroxy's own value
+// only in a channel or a search (shipped.ts, "Automatic, the tab
+// filter").  An item entry by each item filter, its position and the
+// binding kind: turned away by the first that fails, in that order of
+// cost (position, title, length, date, views, live, kind), even while
+// another lacks what it needs; otherwise sent to an entry probe for every
+// field a filter needs and neither the listing nor an offer gave; otherwise
+// kept.  Titles match as text, case and width folded: kept when they hold
+// any of `matches`, turned away when they hold any of `excludes`.  Bounds
+// are inclusive, days included.  Live is a stream on now or to come (a
+// premiere), never a past stream's recording, from the listing's mark,
+// else the offer's.  A field no source can give never turns an entry away
+// and gets no entry probe: views, which no offer carries, pass whenever
+// the listing doesn't show them, as does whatever an offer still lacks.
+// `atSite`: the fields whose filters the downloader applied at the site,
+// which pass where the row doesn't show them.  An Automatic kind keeps
+// every entry, its task steering (ARCHITECTURE.md, Tasks); a binding kind
+// needs the item's offer.
+export const screen = (
+  row: ScreenRow,
+  choices: Plan["choices"],
+  atSite: ReadonlyArray<Filter["field"]> = [],
+): Screened => {
+  const valueOf = <A>(key: string) => choices[key]?.value as A | undefined;
+  const filter = (key: ChoiceKey): Screened => ({
+    _tag: "turned_away",
+    code: "filter",
+    params: { filter: key },
+    about: key === "filter.position" || key === "filter.tab" ? "entry" : "item",
+  });
+  if (row.isList) {
+    const tabs = valueOf<ReadonlyArray<string>>("filter.tab");
+    if (tabs === undefined) return { _tag: "kept" };
+    const automatic = choices["filter.tab"]?.source === "automatic";
+    if (automatic && row.inList !== "channel" && row.inList !== "search") return { _tag: "kept" };
+    const tab = tabOf(row);
+    return tab !== undefined && tabs.includes(tab) ? { _tag: "kept" } : filter("filter.tab");
+  }
+  const o = row.offer;
+  const probed = o !== undefined;
+  // A field the row lacks: probe for it unless an offer already came, or
+  // the site applied its filter.
+  const lacking = (field: Exclude<ScreenField, "kind">, at?: Filter["field"]): Verdict =>
+    probed || (at !== undefined && atSite.includes(at)) ? "ok" : field;
+  const checks: ReadonlyArray<readonly [ChoiceKey, () => Verdict]> = [
+    [
+      "filter.position",
+      () => {
+        const b = valueOf<Bounds>("filter.position");
+        return b === undefined || within(row.position, b) ? "ok" : "fail";
+      },
+    ],
+    [
+      "filter.title",
+      () => {
+        const t = valueOf<{
+          readonly matches?: ReadonlyArray<string>;
+          readonly excludes?: ReadonlyArray<string>;
+        }>("filter.title");
+        const matches = t?.matches ?? [];
+        const excludes = t?.excludes ?? [];
+        if (matches.length === 0 && excludes.length === 0) return "ok";
+        const title = o?.catalog.title ?? row.title;
+        if (title === undefined) return lacking("title");
+        const has = (words: ReadonlyArray<string>) =>
+          words.some((w) => fold(title).includes(fold(w)));
+        return (matches.length === 0 || has(matches)) && !has(excludes) ? "ok" : "fail";
+      },
+    ],
+    [
+      "filter.duration",
+      () => {
+        const b = valueOf<Bounds>("filter.duration");
+        if (b === undefined) return "ok";
+        const d = o?.duration ?? row.duration;
+        return d === undefined ? lacking("duration", "length") : within(d, b) ? "ok" : "fail";
+      },
+    ],
+    [
+      "filter.date",
+      () => {
+        const b = valueOf<{ readonly after?: string; readonly before?: string }>("filter.date");
+        if (b === undefined) return "ok";
+        const d = o?.catalog.date ?? row.date;
+        if (d === undefined) return lacking("date", "date");
+        return (b.after === undefined || d >= b.after) && (b.before === undefined || d <= b.before)
+          ? "ok"
+          : "fail";
+      },
+    ],
+    [
+      "filter.views",
+      () => {
+        const b = valueOf<Bounds>("filter.views");
+        return b === undefined || row.views === undefined || within(row.views, b) ? "ok" : "fail";
+      },
+    ],
+    [
+      "filter.live",
+      () => {
+        const l = valueOf<"include" | "exclude" | "only">("filter.live");
+        if (l === undefined || l === "include") return "ok";
+        const live =
+          row.live !== undefined
+            ? row.live === "live" || row.live === "upcoming"
+            : probed
+              ? o.live !== undefined
+              : undefined;
+        if (live === undefined) return "live";
+        return live === (l === "only") ? "ok" : "fail";
+      },
+    ],
+  ];
+  const needs: Array<ScreenField> = [];
+  for (const [key, check] of checks) {
+    const v = check();
+    if (v === "fail") return filter(key);
+    if (v !== "ok") needs.push(v);
+  }
+  const k = choices["kind"];
+  // What the kind is judged by: the offer's parts, else the part kinds
+  // the listing says the item holds.
+  const judged: Held | undefined =
+    o !== undefined ? heldOf(o) : row.holds === undefined ? undefined : new Set(row.holds);
+  if (k !== undefined && k.source !== "automatic") {
+    if (judged === undefined) needs.push("kind");
+    else {
+      // Read as `resolveAll` reads it: choices arrive decoded.
+      const u = under({ value: k.value as KindValue, source: k.source }, judged);
+      if ("wrongKind" in u)
+        return { _tag: "turned_away", code: "wrong_kind", params: u.wrongKind, about: "item" };
+    }
+  }
+  return needs.length === 0 ? { _tag: "kept" } : { _tag: "probe", fields: needs };
+};
+
+// The kind a task for an item would make under `kind` and the part
+// filters in `choices`, judged from `holds`, the part kinds a listing says
+// the item holds, before its offer is known: only `filter.media` judges
+// them, since a part the listing says no more of stays under the others.
+// `nothing` when the kind can't be made of them; undefined when the
+// listing doesn't say.  Once the offer is known, its plan says.
+const madeFor = (
+  holds: ReadonlyArray<PartKind> | undefined,
+  kind: { readonly value: KindValue; readonly source: Source },
+  choices: Plan["choices"],
+): Made | "nothing" | undefined => {
+  const media = choices["filter.media"]?.value as ReadonlyArray<MediaFilter> | undefined;
+  const held: Held | undefined =
+    holds === undefined
+      ? undefined
+      : new Set(holds.filter((kind) => keepsMedia(media, holds.includes("picture"))({ kind })));
+  if (held === undefined) return undefined;
+  const u = under(kind, held);
+  return "wrongKind" in u ? "nothing" : u.made;
+};
+
+// What a task for an entry would make, from the layers it reads
+// (`forEntry`), as its plan works it out and `begin` judges its
+// duplicates by: its choices and kind before its item is known, and per
+// item, from the item's offer once known, the kind and parts its plan
+// takes; before, the kind the part kinds its listing holds make
+// (`madeFor`), of any parts.  `nothing` when it would make none;
+// undefined while neither says what the item holds.
+export const entryMaker = (layers: Layers, known: Known) => {
+  const blind = resolve(layers, undefined, known);
+  return {
+    choices: blind.choices,
+    kind: blind.kind,
+    makes: (
+      offer: Offer | undefined,
+      holds: ReadonlyArray<PartKind> | undefined,
+    ): { readonly kind: Made; readonly parts?: ReadonlyArray<string> } | "nothing" | undefined => {
+      if (offer === undefined) {
+        const m = madeFor(holds, blind.kind, blind.choices);
+        return m === undefined || m === "nothing" ? m : { kind: m };
+      }
+      const p = resolve(layers, offer, known);
+      return p.made === undefined ? "nothing" : { kind: p.made, parts: p.parts ?? [] };
+    },
+  };
+};
+export type EntryMaker = ReturnType<typeof entryMaker>;
+
+// Whether a newest-first list's walk stops at the date filter's lower
+// bound once `row`, the next row screened in listing order, joins
+// `trail`, the rows that came before it, as the last call returned them:
+// once five item entries in a row are dated before the bound, every later
+// one is older still.  Five, so a pinned old trailer at the top never
+// stops it; an entry dated on the bound or after it, or one its offer
+// still leaves undated, breaks the run.  A nested list neither counts nor
+// breaks it, nor does an undated entry still waiting on its entry probe,
+// which its caller passes again with its offer once the probe ends.  The
+// trail is the run so far, at most five rows, each kept to its date (and
+// the position every row has); the caller stores it as returned, and an
+// empty one starts a list's walk.
+export const stopsWalk = (
+  trail: ReadonlyArray<ScreenRow>,
+  row: ScreenRow,
+  choices: Plan["choices"],
+  newestFirst: boolean,
+): { readonly trail: ReadonlyArray<ScreenRow>; readonly stop: boolean } => {
+  const after = (choices["filter.date"]?.value as { readonly after?: string } | undefined)?.after;
+  if (!newestFirst || after === undefined) return { trail: [], stop: false };
+  const d = row.offer?.catalog.date ?? row.date;
+  if (row.isList || (d === undefined && row.offer === undefined)) return { trail, stop: false };
+  if (d === undefined || d >= after) return { trail: [], stop: false };
+  const run = [...trail, { isList: false, position: row.position, date: d }].slice(-5);
+  return { trail: run, stop: run.length >= 5 };
+};
+
+// Whether a list task's kept entries take their turns in reverse list
+// order; list order otherwise.
+export const reversed = (choices: Plan["choices"]): boolean =>
+  choices["order"]?.value === "reversed";
+
+// Whether a task takes its link's list (ARCHITECTURE.md, Questions, "Item
+// or list applies only to a link that names both"): a link `recognize`
+// says names a list, or names both with item or list set to `list`, an
+// asked one by its preselection until the answer sets it.  A link naming
+// an item, or one `recognize` can't tell, takes its item, whose probe may
+// still find a list.
+export const takesList = (
+  choices: Plan["choices"],
+  names: "item" | "list" | "both" | undefined,
+): boolean => names === "list" || (names === "both" && choices["itemOrList"]?.value === "list");
+
+// The filters a walk asks the downloader to apply at the site, from the
+// list task's resolved choices: the position, the date, the length and the
+// view count, each bound as `at_least` or `at_most`, inclusive.  The title
+// and live filters stay the screen's, which also judges again whatever the
+// site applied.
+export const siteFilters = (choices: Plan["choices"]): ReadonlyArray<Filter> => {
+  const bounds = (key: string, field: Filter["field"], lo: string, hi: string) => {
+    const b = choices[key]?.value as { readonly [k: string]: unknown } | undefined;
+    return [
+      ...(b?.[lo] === undefined ? [] : [{ field, op: "at_least" as const, value: b[lo] as never }]),
+      ...(b?.[hi] === undefined ? [] : [{ field, op: "at_most" as const, value: b[hi] as never }]),
+    ];
+  };
+  return [
+    ...bounds("filter.position", "position", "min", "max"),
+    ...bounds("filter.date", "date", "after", "before"),
+    ...bounds("filter.duration", "length", "min", "max"),
+    ...bounds("filter.views", "views", "min", "max"),
+  ];
+};
+
+// How many entries of one list an add keeps across its walks
+// (ARCHITECTURE.md, Questions, "Automatic, how many is all"), from the
+// list task's resolved choices and the `load_limit` setting.
+// `asksEntries`: whether the list is taken whole, as one whose question
+// asks which entries or that lies below a list the add answered which
+// entries of is, which only the caller knows.  No library type ships
+// either choice, so a value of one is always a user's or a built-in
+// profile's.
+export const budgetOf = (
+  choices: Plan["choices"],
+  loadLimit: number,
+  asksEntries = choices["entries"]?.asked !== undefined,
+): number | "all" => {
+  const howMany = choices["howMany"];
+  if (howMany?.value !== undefined) return howMany.value as number | "all";
+  if (asksEntries) return "all";
+  if ((choices["filter.position"]?.value as Bounds | undefined)?.max !== undefined) return "all";
+  return loadLimit;
+};
+
+// A choice about one input (exact formats, which files, a section, a live
+// end): a list asks it only for its own parts, on the task for the item
+// alone (ARCHITECTURE.md, Questions).
+export const aboutOneInput = (key: string) => oneInput.has(key);
+export const oneInputKeys: ReadonlyArray<string> = [...oneInput];
+
+// What a list's question asks besides its entries (ARCHITECTURE.md,
+// Questions): every choice the plan asks that acts on
+// its items, as `plan` resolved them against the library type's sample
+// offer so they don't shift as entries fill in, but those about one
+// input, then every choice its walk reads that a layer set to `ask`
+// itself (the entry filters, the order, the tabs, the position), each with
+// its preselection and options; which entries and how many are its entries
+// prompt, never a choice prompt.  `items` resolves over `sample`, `list`
+// over the list's own offer, or none before its probe: the plan that keeps
+// what a walk reads.
+export const listPrompts = (items: Plan, sample: Offer, list: Plan): ReadonlyArray<Prompt> => {
+  // A prompt that acts only once a choice about one input is set, as the
+  // cut of a part, is the item's to ask: the list's question never asks it.
+  const needsOneInput = (p: Prompt) =>
+    p.actsWhile !== undefined &&
+    p.actsWhile.every((t) =>
+      t.some((c) => oneInput.has(c.choice) && (c.values === undefined || !c.values.includes(null))),
+    );
+  const asked = (items.prompts ?? []).filter((p) => !oneInput.has(p.key) && !needsOneInput(p));
+  const walk = [...walkKeys]
+    .filter((k) => k !== "entries" && k !== "howMany")
+    .flatMap((key): ReadonlyArray<Prompt> => {
+      const c = list.choices[key];
+      if (c?.asked === undefined) return [];
+      const options = optionsOf(key, sample);
+      return [
+        {
+          key,
+          ...(c.value === undefined
+            ? {}
+            : {
+                preselected: {
+                  value: c.value,
+                  layer: c.layer,
+                  ...(c.listTask === undefined ? {} : { listTask: c.listTask }),
+                  source: c.source,
+                },
+              }),
+          ...(options === undefined ? {} : { options }),
+          why: c.asked.why,
+          step: c.step,
+        },
+      ];
+    });
+  return [...asked, ...walk];
+};
+
+// A list's library type pick (ARCHITECTURE.md, Library types): the type Library first delivered the list under, when it
+// keeps one; else the site rules'; else from its kind and catalog: a
+// channel, its tabs and uploads are Channels, an album Music, a feed
+// Podcasts, a show or a list whose catalog names a season Shows, any other
+// list General.  Tasks stores the pick as the list task's `picked`.
+export const listType = (
+  list: { readonly kind: string; readonly catalog?: Catalog },
+  known: { readonly delivered?: string; readonly siteType?: string },
+): LibraryType => {
+  if (isLibraryType(known.delivered)) return known.delivered;
+  if (isLibraryType(known.siteType)) return known.siteType;
+  switch (list.kind) {
+    case "channel":
+    case "tab":
+    case "uploads":
+      return "channels";
+    case "album":
+      return "music";
+    case "feed":
+      return "podcasts";
+    case "show":
+      return "shows";
+    default:
+      return list.catalog?.season !== undefined ? "shows" : "general";
+  }
+};
+
+// Judges what arrived against the format the picture was fetched from: a
+// shorter picture, or a slower frame rate, is below it.  A format that
+// doesn't say its height judges nothing.
+export const judge = (
+  offer: Offer,
+  format: string,
+  arrived: { readonly height?: number; readonly frameRate?: number },
+): { readonly picked: string; readonly arrived: string } | undefined => {
+  const f = offer.formats.find((x) => x.id === format);
+  if (f?.height === undefined || arrived.height === undefined) return undefined;
+  const label = (h: number, r?: number) => `${h}p${r !== undefined && r > 31 ? Math.round(r) : ""}`;
+  const below =
+    arrived.height < f.height ||
+    (f.frameRate !== undefined &&
+      arrived.frameRate !== undefined &&
+      arrived.frameRate + 1 < f.frameRate);
+  return below
+    ? { picked: label(f.height, f.frameRate), arrived: label(arrived.height, arrived.frameRate) }
+    : undefined;
+};

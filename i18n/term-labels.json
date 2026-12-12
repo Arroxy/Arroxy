@@ -1,0 +1,10 @@
+{
+  "download shortcut": "client:value.DevicePref.hotkeyOn",
+  "shortcut": "client:value.DevicePref.hotkeyOn",
+  "language": "client:value.DevicePref.language",
+  "command line": "renderer:settings.cli",
+  "connection": "renderer:settings.connection",
+  "file name": "client:value.ChoiceKey.names.item",
+  "details": "renderer:details.label",
+  "icon": "renderer:profiles.icon.change"
+}

@@ -1,0 +1,13 @@
+// The web pages Arroxy points its users to, from About and the app menu.
+// One list, so the window, the menu and a browser's page agree.
+// `github` is the project's page, `donate` its own DONATE.md and `feedback`
+// its issues, all at the one GitHub address; `website` is its site, and
+// Discord's invite is the community's.
+
+export const APP_LINKS = {
+  github: "https://github.com/Arroxy/arroxy",
+  website: "https://arroxy.com",
+  discord: "https://discord.gg/ueGvXwQH8y",
+  donate: "https://github.com/Arroxy/arroxy/blob/main/DONATE.md",
+  feedback: "https://github.com/Arroxy/arroxy/issues",
+} as const;

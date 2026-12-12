@@ -1,0 +1,27 @@
+{
+  "tool": "gallery-dl",
+  "version": "1.32.20",
+  "captured": "2026-11-16",
+  "via": "pnpm probe run (PyPI's build, anonymous): its released stdout, put in this file by hand; the X post's from a run after the probe's scrub kept integers exact",
+  "command": [
+    "gallery-dl",
+    "--ignore-config",
+    "--no-colors",
+    "--retries",
+    "0",
+    "--http-timeout",
+    "30",
+    "-j",
+    "-o",
+    "output.jsonl=true",
+    "-o",
+    "extractor.bluesky.metadata=user",
+    "https://bsky.app/profile/mikf.bsky.social/post/3l46q5glfex27"
+  ],
+  "exit": 0,
+  "stdout": [
+    "[2,{\"uri\":\"at://did:plc:cslxjqkeexku6elp5xowxkq7/app.bsky.feed.post/3l46q5glfex27\",\"cid\":\"bafyreieu3tdt33klfoh5lktihd52hvgj3ai23iqm4r6buvbssup7hyh4s4\",\"author\":{\"did\":\"did:plc:cslxjqkeexku6elp5xowxkq7\",\"handle\":\"mikf.bsky.social\",\"displayName\":\"mikf\",\"avatar\":\"https://cdn.bsky.app/img/avatar/plain/did:plc:cslxjqkeexku6elp5xowxkq7/bafkreic5jqkn5ohqhgsm6zzi7vnapuz54trojv3io4tfkrcyaprl4b2ztm\",\"associated\":{\"activitySubscription\":{\"allowSubscriptions\":\"followers\"}},\"labels\":[],\"createdAt\":\"2024-02-05T00:03:54.087Z\",\"instance\":\"bsky.social\"},\"embed\":{\"$type\":\"app.bsky.embed.video\",\"alt\":\"kirby and reimu dance\",\"aspectRatio\":{\"height\":720,\"width\":1280},\"video\":{\"$type\":\"blob\",\"ref\":{\"$link\":\"bafkreihq2nsfocrnlpx4nykb4szouqszxwmy3ucnk4k46nx5t6hjnxlti4\"},\"mimeType\":\"video/mp4\",\"size\":995736}},\"bookmarkCount\":0,\"replyCount\":2,\"repostCount\":0,\"likeCount\":0,\"quoteCount\":0,\"indexedAt\":\"2024-09-15T10:00:30.226Z\",\"labels\":[],\"$type\":\"app.bsky.feed.post\",\"createdAt\":\"2024-09-15T10:00:30.226Z\",\"langs\":[\"en\"],\"text\":\"video\",\"user\":{\"did\":\"did:plc:cslxjqkeexku6elp5xowxkq7\",\"handle\":\"mikf.bsky.social\",\"displayName\":\"mikf\",\"avatar\":\"https://cdn.bsky.app/img/avatar/plain/did:plc:cslxjqkeexku6elp5xowxkq7/bafkreic5jqkn5ohqhgsm6zzi7vnapuz54trojv3io4tfkrcyaprl4b2ztm\",\"associated\":{\"lists\":1,\"feedgens\":0,\"starterPacks\":0,\"labeler\":false,\"activitySubscription\":{\"allowSubscriptions\":\"followers\"}},\"labels\":[],\"createdAt\":\"2024-02-05T00:03:54.087Z\",\"description\":\"https://github.com/mikf\",\"indexedAt\":\"2025-04-16T14:27:58.076Z\",\"followersCount\":5,\"followsCount\":9,\"postsCount\":21,\"instance\":\"bsky.social\"},\"instance\":\"bsky.app\",\"post_id\":\"3l46q5glfex27\",\"date\":\"2024-09-15 10:00:30\",\"count\":1,\"category\":\"bluesky\",\"subcategory\":\"post\"}]",
+    "[3,\"https://conocybe.us-west.host.bsky.network/xrpc/com.atproto.sync.getBlob?did=did:plc:cslxjqkeexku6elp5xowxkq7&cid=bafkreihq2nsfocrnlpx4nykb4szouqszxwmy3ucnk4k46nx5t6hjnxlti4\",{\"uri\":\"at://did:plc:cslxjqkeexku6elp5xowxkq7/app.bsky.feed.post/3l46q5glfex27\",\"cid\":\"bafyreieu3tdt33klfoh5lktihd52hvgj3ai23iqm4r6buvbssup7hyh4s4\",\"author\":{\"did\":\"did:plc:cslxjqkeexku6elp5xowxkq7\",\"handle\":\"mikf.bsky.social\",\"displayName\":\"mikf\",\"avatar\":\"https://cdn.bsky.app/img/avatar/plain/did:plc:cslxjqkeexku6elp5xowxkq7/bafkreic5jqkn5ohqhgsm6zzi7vnapuz54trojv3io4tfkrcyaprl4b2ztm\",\"associated\":{\"activitySubscription\":{\"allowSubscriptions\":\"followers\"}},\"labels\":[],\"createdAt\":\"2024-02-05T00:03:54.087Z\",\"instance\":\"bsky.social\"},\"embed\":{\"$type\":\"app.bsky.embed.video\",\"alt\":\"kirby and reimu dance\",\"aspectRatio\":{\"height\":720,\"width\":1280},\"video\":{\"$type\":\"blob\",\"ref\":{\"$link\":\"bafkreihq2nsfocrnlpx4nykb4szouqszxwmy3ucnk4k46nx5t6hjnxlti4\"},\"mimeType\":\"video/mp4\",\"size\":995736}},\"bookmarkCount\":0,\"replyCount\":2,\"repostCount\":0,\"likeCount\":0,\"quoteCount\":0,\"indexedAt\":\"2024-09-15T10:00:30.226Z\",\"labels\":[],\"$type\":\"app.bsky.feed.post\",\"createdAt\":\"2024-09-15T10:00:30.226Z\",\"langs\":[\"en\"],\"text\":\"video\",\"user\":{\"did\":\"did:plc:cslxjqkeexku6elp5xowxkq7\",\"handle\":\"mikf.bsky.social\",\"displayName\":\"mikf\",\"avatar\":\"https://cdn.bsky.app/img/avatar/plain/did:plc:cslxjqkeexku6elp5xowxkq7/bafkreic5jqkn5ohqhgsm6zzi7vnapuz54trojv3io4tfkrcyaprl4b2ztm\",\"associated\":{\"lists\":1,\"feedgens\":0,\"starterPacks\":0,\"labeler\":false,\"activitySubscription\":{\"allowSubscriptions\":\"followers\"}},\"labels\":[],\"createdAt\":\"2024-02-05T00:03:54.087Z\",\"description\":\"https://github.com/mikf\",\"indexedAt\":\"2025-04-16T14:27:58.076Z\",\"followersCount\":5,\"followsCount\":9,\"postsCount\":21,\"instance\":\"bsky.social\"},\"instance\":\"bsky.app\",\"post_id\":\"3l46q5glfex27\",\"date\":\"2024-09-15 10:00:30\",\"count\":1,\"category\":\"bluesky\",\"subcategory\":\"post\",\"num\":1,\"description\":\"kirby and reimu dance\",\"width\":1280,\"height\":720,\"filename\":\"bafkreihq2nsfocrnlpx4nykb4szouqszxwmy3ucnk4k46nx5t6hjnxlti4\",\"extension\":\"mp4\"}]"
+  ],
+  "stderr": []
+}

@@ -1,0 +1,42 @@
+# Fills the update feed once the maintainer publishes a release: from the published release itself, which is immutable, checking
+# every file against its SHA256SUMS and GitHub's attestation before any
+# goes up (scripts/release-build.ts feed).  The feed's address and its
+# store's token are the `feed` environment's, which waits for the
+# maintainer's approval and admits the release tags; whoever can write
+# the feed can push code to every unsigned install.  No actions and no
+# cache.
+name: feed
+on:
+  release:
+    types: [published]
+permissions: {}
+jobs:
+  feed:
+    runs-on: ubuntu-24.04
+    environment: feed
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The release's own commit, so its own script fills the feed.
+      - name: checkout
+        run: |
+          git init -q src
+          git -C src remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git -C src fetch -q --depth 1 origin "$GITHUB_SHA"
+          git -C src checkout -q --detach FETCH_HEAD
+      - name: node
+        working-directory: src
+        run: bash scripts/ci-node.sh
+      - name: feed
+        working-directory: src
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+          FEED_URL: ${{ vars.FEED_URL }}
+          FEED_STORE_TOKEN: ${{ secrets.FEED_STORE_TOKEN }}
+        run: node scripts/release-build.ts feed "$TAG"

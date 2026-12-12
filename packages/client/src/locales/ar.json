@@ -1,0 +1,1776 @@
+{
+  "shell": {
+    "menu": {
+      "about": "حول {name}",
+      "settings": "الإعدادات…",
+      "quit": "إنهاء {name}",
+      "edit": "تحرير",
+      "feedback": "الملاحظات",
+      "whatsNew": "ما الجديد"
+    },
+    "tray": {
+      "line": "{mode, select, paused {التنزيلات متوقفة مؤقتًا} idle {لا تنزيلات جارية} other {قيد التنزيل: {count, number}{progress, select, none {} estimate { · نحو {percent, number}%} other { · {percent, number}%}}}}{need, plural, =0 {} zero { · لا مهام بانتظار إجراء منك} one { · مهمة واحدة بانتظار إجراء منك} two { · مهمتان بانتظار إجراء منك} few { · # مهام بانتظار إجراء منك} many { · # مهمة بانتظار إجراء منك} other { · # مهمة بانتظار إجراء منك}}",
+      "starting": "جارٍ البدء…",
+      "updatingDatabase": "جارٍ تحديث قاعدة البيانات…",
+      "open": "فتح Arroxy",
+      "downloadCopied": "تنزيل الرابط المنسوخ",
+      "quit": "إنهاء Arroxy",
+      "couldNot": "تعذّر التنفيذ: {label}",
+      "confirm": "{action}؟",
+      "shortcutTakenTitle": "اختصار Arroxy مستخدَم",
+      "shortcutTaken": "{keys} غير متاح: ربما يستخدمه تطبيق آخر. يمكن اختيار مفاتيح أخرى في الإعدادات.",
+      "testNotificationTitle": "الإشعارات مفعّلة",
+      "testNotificationBody": "سيُعلمك Arroxy هنا عندما يحتاج تنزيل إلى إجراء منك."
+    },
+    "notice": {
+      "nothingAdded": "لم تتم إضافة أي شيء",
+      "stillStarting": "لا يزال Arroxy قيد البدء. يُرجى إعادة المحاولة بعد قليل.",
+      "noLinkTitle": "لا يوجد رابط للتنزيل",
+      "noLinkBody": "يُرجى نسخ رابط، ثم إعادة المحاولة.",
+      "alreadySubscribed": "الاشتراك موجود بالفعل",
+      "added": "{count, plural, zero {لم تتم إضافة أي تنزيل} one {تمت إضافة تنزيل واحد} two {تمت إضافة تنزيلين} few {تمت إضافة # تنزيلات} many {تمت إضافة # تنزيلًا} other {تمت إضافة # تنزيل}}",
+      "manyNeedYou": "{count, plural, zero {لا تنزيلات بانتظار إجراء منك} one {تنزيل واحد بانتظار إجراء منك} two {تنزيلان بانتظار إجراء منك} few {# تنزيلات بانتظار إجراء منك} many {# تنزيلًا بانتظار إجراء منك} other {# تنزيل بانتظار إجراء منك}}",
+      "openToSee": "يُرجى فتح Arroxy لعرضها.",
+      "oneNeedsYou": "تنزيل بانتظار إجراء منك",
+      "appNeedsYou": "Arroxy بانتظار إجراء منك"
+    },
+    "dialog": {
+      "cancel": "إلغاء",
+      "quitTitle": "إنهاء Arroxy؟",
+      "quit": "إنهاء"
+    },
+    "question": {
+      "restart": "إعادة التشغيل",
+      "forceStop": "فرض الإيقاف",
+      "quit": "إنهاء"
+    },
+    "core": {
+      "stoppedUnexpectedly": "توقّف محرّك Arroxy بشكل غير متوقع.",
+      "log": "ملف السجل الخاص به: {file}.",
+      "couldNotStart": "تعذّر بدء Arroxy.",
+      "newerRunning": "يعمل حاليًا إصدار أحدث من Arroxy. يُرجى استخدامه.",
+      "newerFailed": "بدأ إصدار أحدث من Arroxy تشغيل محرّك Arroxy، لكن تعذّر بدؤه. يُرجى إعادة تشغيله من ذلك الإصدار.",
+      "notAnswering": "محرّك Arroxy لا يستجيب."
+    },
+    "update": {
+      "notOffered": "لم يعد هذا التحديث متاحًا",
+      "stopped": "تم إيقاف تنزيل التحديث",
+      "nothingToInstall": "لا يتوفر تحديث يمكن لهذا التطبيق تثبيته",
+      "noNewer": "لا يوجد إصدار أحدث مُدرج",
+      "damaged": "التحديث الذي تم تنزيله تالف. يُرجى إنهاء Arroxy وإعادة فتحه، وسيعيد زر «تثبيت» تنزيله.",
+      "coreNotRunning": "محرّك Arroxy لا يعمل",
+      "noToolInstall": "لا يتيح Arroxy حاليًا تثبيت {tool}"
+    },
+    "explore": {
+      "saveImage": "حفظ الصورة باسم…",
+      "copyImageAddress": "نسخ عنوان الصورة",
+      "copyLink": "نسخ الرابط",
+      "cannotDownload": "يتعذّر على Arroxy التنزيل من هذا الرابط"
+    },
+    "quit": {
+      "shutdownReason": "يوقف Arroxy التنزيلات مؤقتًا لتُستأنف في المرة القادمة.",
+      "mayStop": "قد تتوقف التنزيلات ثم تُستأنف عند التشغيل التالي"
+    },
+    "command": {
+      "gone": "لم يعد Arroxy موجودًا في {runtime}. يُرجى فتح Arroxy مرة واحدة لإعادة توجيه الأمر arroxy إليه، أو حذف {file} لإزالة الأمر.",
+      "goneFolder": "لم يعد Arroxy موجودًا في {runtime}. يُرجى فتح Arroxy مرة واحدة لإعادة توجيه الأمر arroxy إليه، أو حذف المجلد {folder} لإزالة الأمر."
+    }
+  },
+  "notice": {
+    "browser_unreadable": "يتعذّر على Arroxy قراءة ملفات تعريف الارتباط في {browser}",
+    "browser_locked": "يتعذّر على Arroxy قراءة بيانات تسجيل الدخول في {browser} على Windows",
+    "browser_not_shared": "يتعذّر على إصدار Flatpak من Arroxy قراءة بيانات تسجيل الدخول في {browser}. في Flatseal، يُرجى إضافة {files} إلى Other files الخاصة بـ Arroxy وإعادة تشغيل Arroxy، أو تشغيل هذا الأمر ثم إعادة تشغيله: {command}",
+    "browser_keyring_not_shared": "يتعذّر على إصدار Flatpak من Arroxy قراءة بيانات تسجيل الدخول في {browser}. تتيح مشاركة سلسلة المفاتيح لـ Arroxy الوصول إلى كل الأسرار المحفوظة فيها، وليس أسرار {browser} وحدها. في Flatseal، يُرجى إضافة {files} إلى Other files الخاصة بـ Arroxy وإضافة org.freedesktop.secrets إلى Talks ضمن session bus، ثم إعادة تشغيل Arroxy، أو تشغيل هذا الأمر ثم إعادة تشغيله: {command}",
+    "duplicate": "الملف موجود مسبقًا: انتهت المهمة لأنها مكرّرة",
+    "paste_downloading": "{known, select, true {جارٍ تنزيل {count, number}} other {جارٍ التنزيل}}{leftOut, plural, =0 {} zero { · تم استبعاد # رابط} one { · تم استبعاد رابط واحد} two { · تم استبعاد رابطين} few { · تم استبعاد # روابط} many { · تم استبعاد # رابطًا} other { · تم استبعاد # رابط}}",
+    "kept_first": "{count, plural, zero {تم الاحتفاظ بأول # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}}} one {تم الاحتفاظ بأول {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}}} two {تم الاحتفاظ بأول {entryWord, select, videos {فيديوهين} tracks {مقطوعتين} posts {منشورين} items {عنصرين} other {عنصرين}}} few {تم الاحتفاظ بأول # {entryWord, select, videos {فيديوهات} tracks {مقطوعات} posts {منشورات} items {عناصر} other {عناصر}}} many {تم الاحتفاظ بأول # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشورًا} items {عنصرًا} other {عنصرًا}}} other {تم الاحتفاظ بأول # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}}}}",
+    "list_not_walked": "لم يتم فتح قائمة موجودة بداخلها",
+    "sites_refused": "{count, plural, zero {يوجد # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} على مواقع لا يُنزّل منها Arroxy} one {يوجد {entryWord, select, videos {فيديو واحد} tracks {مقطوعة واحدة} posts {منشور واحد} items {عنصر واحد} other {عنصر واحد}} على موقع لا يُنزّل منه Arroxy} two {يوجد {entryWord, select, videos {فيديوهان} tracks {مقطوعتان} posts {منشوران} items {عنصران} other {عنصران}} على مواقع لا يُنزّل منها Arroxy} few {يوجد # {entryWord, select, videos {فيديوهات} tracks {مقطوعات} posts {منشورات} items {عناصر} other {عناصر}} على مواقع لا يُنزّل منها Arroxy} many {يوجد # {entryWord, select, videos {فيديو} tracks {مقطوعةً} posts {منشورًا} items {عنصرًا} other {عنصرًا}} على مواقع لا يُنزّل منها Arroxy} other {يوجد # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} على مواقع لا يُنزّل منها Arroxy}}",
+    "entries_unrecognized": "{count, plural, zero {# {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} تؤدي إلى صفحات لا يُنزّلها Arroxy} one {{entryWord, select, videos {فيديو واحد يؤدي} tracks {مقطوعة واحدة تؤدي} posts {منشور واحد يؤدي} items {عنصر واحد يؤدي} other {عنصر واحد يؤدي}} إلى صفحة لا يُنزّلها Arroxy} two {{entryWord, select, videos {فيديوهان يؤديان} tracks {مقطوعتان تؤديان} posts {منشوران يؤديان} items {عنصران يؤديان} other {عنصران يؤديان}} إلى صفحات لا يُنزّلها Arroxy} few {# {entryWord, select, videos {فيديوهات} tracks {مقطوعات} posts {منشورات} items {عناصر} other {عناصر}} تؤدي إلى صفحات لا يُنزّلها Arroxy} many {# {entryWord, select, videos {فيديو} tracks {مقطوعةً} posts {منشورًا} items {عنصرًا} other {عنصرًا}} تؤدي إلى صفحات لا يُنزّلها Arroxy} other {# {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} تؤدي إلى صفحات لا يُنزّلها Arroxy}}",
+    "nothing_kept": "{count, plural, zero {لم يُحتفظ بأي شيء للتنزيل: تم استبعاد # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} بسبب {filters}} one {لم يُحتفظ بأي شيء للتنزيل: تم استبعاد {entryWord, select, videos {فيديو واحد} tracks {مقطوعة واحدة} posts {منشور واحد} items {عنصر واحد} other {عنصر واحد}} بسبب {filters}} two {لم يُحتفظ بأي شيء للتنزيل: تم استبعاد {entryWord, select, videos {فيديوهين} tracks {مقطوعتين} posts {منشورين} items {عنصرين} other {عنصرين}} بسبب {filters}} few {لم يُحتفظ بأي شيء للتنزيل: تم استبعاد # {entryWord, select, videos {فيديوهات} tracks {مقطوعات} posts {منشورات} items {عناصر} other {عناصر}} بسبب {filters}} many {لم يُحتفظ بأي شيء للتنزيل: تم استبعاد # {entryWord, select, videos {فيديو} tracks {مقطوعةً} posts {منشورًا} items {عنصرًا} other {عنصرًا}} بسبب {filters}} other {لم يُحتفظ بأي شيء للتنزيل: تم استبعاد # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} بسبب {filters}}}",
+    "entries_wrong_kind": "{count, plural, zero {لم يتم تنزيل # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} لعدم وجود جزء {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} subtitles {ترجمة} transcript {صوت} other {{kind}}}} one {لم يتم تنزيل # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} لعدم وجود جزء {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} subtitles {ترجمة} transcript {صوت} other {{kind}}}} two {لم يتم تنزيل # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} لعدم وجود جزء {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} subtitles {ترجمة} transcript {صوت} other {{kind}}}} few {لم يتم تنزيل # {entryWord, select, videos {فيديوهات} tracks {مقطوعات} posts {منشورات} items {عناصر} other {عناصر}} لعدم وجود جزء {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} subtitles {ترجمة} transcript {صوت} other {{kind}}}} many {لم يتم تنزيل # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} لعدم وجود جزء {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} subtitles {ترجمة} transcript {صوت} other {{kind}}}} other {لم يتم تنزيل # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} لعدم وجود جزء {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} subtitles {ترجمة} transcript {صوت} other {{kind}}}}}",
+    "better_signed_in": "{what, select, quality {يقدّم {site} جودة أعلى لهذا المحتوى لمن سجّلوا الدخول} original {يقدّم {site} الملف الأصلي لهذا المحتوى لمن سجّلوا الدخول} files {يقدّم {site} مزيدًا من ملفات هذا المنشور لمن سجّلوا الدخول} formats {يقدّم {site} مزيدًا من تنسيقات هذا المحتوى لمن سجّلوا الدخول} other {يقدّم {site} مزيدًا من هذا المحتوى لمن سجّلوا الدخول}}",
+    "site_proof_missing": "جرى التنزيل دون إثبات الموقع من {site}؛ قد تكون بعض التنسيقات أو الترجمات مفقودة",
+    "formats_streamed_only": "أرسل {site} بعض التنسيقات بشكل لا تستطيع أداة التنزيل قراءته بعد، لذا قد تكون مفقودة؛ يُرجى إعادة المحاولة لاحقًا",
+    "files_skipped": "{count, plural, zero {تم استبعاد # ملف من هذا المنشور لأن Arroxy لا يمكنه تنزيلها، مثل {names}} one {تم استبعاد ملف واحد من هذا المنشور لأن Arroxy لا يمكنه تنزيله: {names}} two {تم استبعاد ملفين من هذا المنشور لأن Arroxy لا يمكنه تنزيلهما: {names}} few {تم استبعاد # ملفات من هذا المنشور لأن Arroxy لا يمكنه تنزيلها، مثل {names}} many {تم استبعاد # ملفًا من هذا المنشور لأن Arroxy لا يمكنه تنزيلها، مثل {names}} other {تم استبعاد # ملف من هذا المنشور لأن Arroxy لا يمكنه تنزيلها، مثل {names}}}",
+    "took_item": "يشير الرابط إلى قائمة أيضًا؛ تم تنزيل العنصر وحده",
+    "not_honored": "لا توجد أداة تنزيل تطبّق «{choice}» على هذا العنصر",
+    "container_forced": "تم الإنشاء بتنسيق {container} لتضمين {kind, select, text {ترجمة نصية} styled {ترجمة منسّقة} bitmap {ترجمة قائمة على الصور} other {ترجمة {kind}}}",
+    "taken_as_served": "لا يتضمن العنصر جزءًا من نوع {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} subtitles {ترجمة} transcript {صوت} other {{kind}}}، لذا نزّل Arroxy المتاح فيه أيًا كان نوعه",
+    "wrong_kind": "لا يتضمن العنصر الخاص بالقائمة نفسها جزءًا من نوع {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} subtitles {ترجمة} transcript {صوت} other {{kind}}}",
+    "extra_not_made": "{output, select, media {تعذّر التنزيل} subtitles {تعذّر إنشاء الترجمة} thumbnail {تعذّر إنشاء الصورة المصغّرة} description {تعذّر إنشاء الوصف} metadata {تعذّر إنشاء ملف المعلومات} transcript {تعذّر إنشاء نص الفيديو} list_files {تعذّر إنشاء ملفات القائمة نفسها} playlist {تعذّر إنشاء ملف قائمة التشغيل} other {{output}}}",
+    "name_taken": "حُفظ باسم {name}: الاسم المطلوب مستخدَم بالفعل",
+    "output_missing": "{output, select, media {لم يُعثر على التنزيل فأُعيد تنزيله} subtitles {لم يُعثر على الترجمة فأُعيد إنشاؤها} thumbnail {لم يُعثر على الصورة المصغّرة فأُعيد إنشاؤها} description {لم يُعثر على الوصف فأُعيد إنشاؤه} metadata {لم يُعثر على ملف المعلومات فأُعيد إنشاؤه} transcript {لم يُعثر على نص الفيديو فأُعيد إنشاؤه} list_files {لم يُعثر على ملفات القائمة نفسها فأُعيد إنشاؤها} playlist {لم يُعثر على ملف قائمة التشغيل فأُعيد إنشاؤه} other {{output}}}",
+    "rework_not_made": "{output, select, media {تعذّرت إعادة التنزيل} subtitles {تعذّرت إعادة إنشاء الترجمة} thumbnail {تعذّرت إعادة إنشاء الصورة المصغّرة} description {تعذّرت إعادة إنشاء الوصف} metadata {تعذّرت إعادة إنشاء ملف المعلومات} transcript {تعذّرت إعادة إنشاء نص الفيديو} list_files {تعذّرت إعادة إنشاء ملفات القائمة نفسها} playlist {تعذّرت إعادة إنشاء ملف قائمة التشغيل} other {{output}}}",
+    "old_file_kept": "بقي الملف القديم في {path}: تعذّر نقله إلى سلة المهملات",
+    "result_not_found": "لم يتم العثور على ملفات النتيجة السابقة؛ جارٍ التنزيل",
+    "older_versions": "تمت قراءة إصدار أقدم من ملف التعريف أو الإعدادات الافتراضية",
+    "path_too_long": "{count, plural, zero {احتفظت # مهمة بأسمائها القديمة لأنها ضمن الحد} one {احتفظت مهمة واحدة باسمها القديم لأنه ضمن الحد} two {احتفظت مهمتان باسميهما القديمين لأنهما ضمن الحد} few {احتفظت # مهام بأسمائها القديمة لأنها ضمن الحد} many {احتفظت # مهمةً بأسمائها القديمة لأنها ضمن الحد} other {احتفظت # مهمة بأسمائها القديمة لأنها ضمن الحد}}",
+    "name_shortened": "تم اختصار الاسم ليناسب الحد: {name}",
+    "segments_missing": "حُفظ دون قص: لا توجد مقاطع محددة في SponsorBlock",
+    "subtitles_missing": "لا تتوفر ترجمة باللغات: {languages}",
+    "subtitles_not_embedded": "لم يتم تضمين الترجمة",
+    "track_dropped": "تم استبعاد مسار ترجمة {kind, select, text {نصي} styled {منسَّق} bitmap {قائم على الصور} other {{kind}}}: لا يمكن تخزينه في {container}",
+    "styles_dropped": "فقدت ترجمة {language} أنماطها في {container}",
+    "rename_suggested": "لم يعد الاسم يصف ما يضبطه {profile}",
+    "live_gap": "لم يُسجَّل الجزء من {from} إلى {to}",
+    "live_gap_ahead": "{count, plural, zero {سيترك الإيقاف المؤقت فجوة في # تسجيل مباشر} one {سيترك الإيقاف المؤقت فجوة في تسجيل مباشر واحد} two {سيترك الإيقاف المؤقت فجوة في تسجيلين مباشرين} few {سيترك الإيقاف المؤقت فجوة في # تسجيلات مباشرة} many {سيترك الإيقاف المؤقت فجوة في # تسجيلًا مباشرًا} other {سيترك الإيقاف المؤقت فجوة في # تسجيل مباشر}}",
+    "part_gone": "تمت إزالة جزء واحد من الموقع",
+    "quality_below": "تم التنزيل بجودة {arrived}، وهي أقل من {picked} المحددة",
+    "picture_converted": "تم تحويل الصورة إلى {to, select, h264 {H.264 لكي يُشغَّل الفيديو في كل مكان} hevc {H.265} av1 {AV1} other {{to}}}، إذ لا يوفّر الموقع هذا الفيديو إلا بترميز {from}",
+    "encoder_fallback": "تعذّر على بطاقة الرسومات تحويل هذا الفيديو، فتولّى المعالج ذلك واستغرق وقتًا أطول",
+    "picture_made_playable": "تم ضبط الصورة على معدل إطارات ثابت وعمق ألوان 8 بت، حتى تتمكن كل التطبيقات من تشغيلها",
+    "made_sdr": "تم تحويل HDR إلى SDR: مشغّلات H.264 لا تعرض HDR. الألوان قريبة لكنها غير مطابقة",
+    "picture_made_8bit": "تم تحويل الصورة إلى 8 بت: برنامج الترميز في FFmpeg هذا لا يمكنه الإبقاء على 10 بت",
+    "picture_made_8bit_sdr": "تم تحويل HDR إلى SDR بدقة 8 بت: برنامج الترميز في FFmpeg هذا لا يمكنه الإبقاء على 10 بت. الألوان قريبة لكنها ليست مطابقة",
+    "picture_made_8bit_retagged": "تم تحويل HDR إلى SDR بدقة 8 بت دون تحويل ألوانه: FFmpeg هذا لا يمكنه الإبقاء على 10 بت ولا تحويل الألوان، لذا تبدو باهتة",
+    "converted_larger": "تم تحويل الصورة إلى {to, select, h264 {H.264} hevc {H.265} av1 {AV1} other {{to}}}: {after}، أي أكبر من التنزيل الأصلي البالغ {before}، إذ كان الموقع قد ضغطه جيدًا",
+    "converted_smaller": "تم تحويل الصورة إلى {to, select, h264 {H.264} hevc {H.265} av1 {AV1} other {{to}}}: {after} بدلاً من {before}",
+    "no_h264": "لا يوفّر الموقع صورة هذا الفيديو بتنسيق H.264، لذا قد لا يعمل على بعض أجهزة التلفزيون",
+    "container_may_not_play": "تم إنشاؤه بتنسيق {container}، ولا تشغّله كل التطبيقات؛ أما MP4 فيعمل في كل مكان",
+    "loudness_not_tagged": "تعذّرت إضافة علامات شدة الصوت إلى ملف {container} هذا؛ سيُشغَّل بشدة صوته الأصلية",
+    "not_split": "لم يُقسَّم إلى فصول: الجزء المحتفَظ به يضم أقل من فصلين",
+    "container_replaced": "تم الإنشاء بتنسيق {used}: لا يمكن وضع الصورة في {asked} دون إعادة ترميز",
+    "manifest_stale": "تعذّر على Arroxy التحقق من وجود إصدارات أحدث من الأدوات",
+    "database_held": "يقفل برنامج آخر قاعدة بيانات Arroxy؛ ستُستأنف التنزيلات عند تحريرها",
+    "tool_blocked": "هناك شيء على هذا الكمبيوتر يزيل {tool} من {path}",
+    "tool_changed": "هناك شيء على هذا الكمبيوتر يغيّر {tool} في {path} باستمرار",
+    "tool_check_failed": "يصل {tool} تالفًا مرارًا",
+    "no_tool_for_platform": "لا يتوفر إصدار من {tool} لهذا الكمبيوتر",
+    "manifest_rejected": "رفض Arroxy تحديثًا لأدواته: {why, select, signature {توقيعه غير مطابق} older {أقدم من الإصدار المستخدم} expired {انتهت صلاحيته} other {{why}}}",
+    "seeding": "البذر: {problem, select, port_closed {لا يستطيع من يُنزّلونه الوصول إلى هذا الكمبيوتر} tracker_error {ردّ المتتبّع بخطأ} no_peers {لم يطلب أحد أي جزء منه بعد} disk_error {تتعذّر قراءة الملفات} other {{problem}}}",
+    "seeding_stopped": "أدّت إزالة ناتج التنزيل إلى إيقاف مشاركته",
+    "change_not_made": "لم يُغيَّر «{choice}» في {output, select, media {التنزيل} subtitles {الترجمة} thumbnail {الصورة المصغّرة} description {الوصف} metadata {ملف المعلومات} transcript {نص الفيديو} list_files {ملفات القائمة نفسها} playlist {ملف قائمة التشغيل} other {{output}}}، لأن التسليم اكتمل بالفعل",
+    "unmanaged": "تابع لـ {owner} لكنه لم يعد ضمن دفعته",
+    "subscription_exists": "يوجد اشتراك بالفعل في هذه القائمة وهذا النوع",
+    "start_at_login_on": "أصبح Arroxy يبدأ عند تسجيل الدخول، لذا ستُجرى عمليات التحقق",
+    "start_at_login_left_on": "لم يتبقَّ أي اشتراك؛ لا يزال Arroxy يبدأ عند تسجيل الدخول",
+    "usage_reports_unanswered": "السماح بإرسال تقارير الاستخدام المجهولة؟ يرسل Arroxy مرة يوميًا إصداره ونظامك ولغتك ونتيجة إعداد أدواته، ولكل موقع ما إذا كانت كل أداة تنزيل قد عملت، ولا يرسل أبدًا روابطك أو ملفاتك أو بيانات تسجيل الدخول. لن يُرسَل أي شيء قبل الإجابة",
+    "feedback_ask": "هل يعجبك Arroxy؟ عدد التنزيلات المكتملة: {milestone}. أخبرنا بما يعمل جيدًا وما لا يعمل.",
+    "star_ask": "هل يعجبك Arroxy؟ تساعد نجمة على GitHub الآخرين في العثور عليه.",
+    "usage_reports_on": "يرسل Arroxy تقارير الاستخدام المجهولة: مرة يوميًا إصداره ونظامك ولغتك ونتيجة إعداد أدواته، ولكل موقع ما إذا كانت كل أداة تنزيل قد عملت، ولا يرسل أبدًا روابطك أو ملفاتك أو بيانات تسجيل الدخول",
+    "profile_removed_active": "{count, plural, zero {لم يكن أي جهاز يستخدم ملف التعريف هذا} one {كان جهاز واحد يستخدم ملف التعريف هذا، وأصبح يستخدم {profile}} two {كان جهازان يستخدمان ملف التعريف هذا، وأصبحا يستخدمان {profile}} few {استخدمت # أجهزة ملف التعريف هذا، وأصبحت تستخدم {profile}} many {استخدم # جهازًا ملف التعريف هذا، وأصبحت تستخدم {profile}} other {استخدم # جهاز ملف التعريف هذا، وأصبحت تستخدم {profile}}}",
+    "profile_removed_sites": "{count, plural, zero {لم يكن أي موقع يحفظ ملف التعريف هذا} one {كان موقع واحد يحفظ ملف التعريف هذا، وقد أُزيل منه} two {كان موقعان يحفظان ملف التعريف هذا، وقد أُزيل منهما} few {كانت # مواقع تحفظ ملف التعريف هذا، وقد أُزيل منها} many {حفظ # موقعًا ملف التعريف هذا، وقد أُزيل منها} other {حفظ # موقع ملف التعريف هذا، وقد أُزيل منها}}",
+    "device_profile_removed": "أُزيل ملف التعريف {profile} الخاص به، لذا يستخدم الآن {now}",
+    "earlier_entries": "يسري التعديل اعتبارًا من اليوم؛ ويمكن إضافة العناصر السابقة مرة واحدة",
+    "filter_edited": "تبقى العناصر التي حُسم أمرها كما هي؛ ويمكن إضافة القائمة مجددًا",
+    "choice_retired": "لم يعد «{choice}» مدعومًا",
+    "entry_removed": "أُزيلت مهمة هذا العنصر دون نتيجة",
+    "left_out_of_export": "استُبعد من التصدير المخصّص للنقل إلى كمبيوتر آخر: لا يمكن أن يعمل دون {path}",
+    "updated": "تم تثبيت Arroxy {version}",
+    "welcome": "لم يُكمل هذا الجهاز خطوات البدء الأولى",
+    "updated_asks": "تم تثبيت Arroxy {version}. لم تُنقل إعداداتك وملفات التعريف من إصدار Arroxy السابق: يمكن اختيار ما يُنقل أو البدء من جديد",
+    "feedback_sent": "شكرًا لك. رقم تقريرك هو {report}",
+    "feedback_sent_without_images": "أُرسل التقرير دون {count} من لقطات الشاشة: لم تحفظها خدمة الملاحظات",
+    "update_available": "يتوفر Arroxy {version}؛ والإصدار المثبّت هو {current}",
+    "update_not_downloaded": "لم يتم تنزيل Arroxy {version}: {why, select, fetch_failed {تعذّر جلبه} corrupt {لم يطابق الملف الإصدار} not_saved {تعذّر حفظه على هذا الكمبيوتر} other {{why}}}",
+    "own_tool": "يشغّل Arroxy نسختك الخاصة من {tool}، وهي نسخة لم يختبرها ولا يحدّثها: قد يؤدي تغيير في أحد المواقع إلى تعطّل التنزيلات إلى حين تحديثك لها",
+    "own_tool_missing": "نسختك الخاصة من {tool} غير موجودة في {path}",
+    "tool_unreachable": "يتعذّر تثبيت {tool}: لا يستطيع Arroxy تنزيلها ويواصل المحاولة. إذا كان الاتصال بالإنترنت متاحًا، فقد يلزم VPN أو خادم وكيل: يُرجى تفعيل الخادم الوكيل للنظام أو وضع TUN في VPN، أو تعيين خادم وكيل في «الإعدادات» في Arroxy.",
+    "subtitle_tracks_gone": "لم تعد بعض مسارات الترجمة المحدَّدة متوفرة على الموقع: {tracks}",
+    "only_dubbed_sound": "كل المسارات الصوتية مدبلجة بالذكاء الاصطناعي أو تصف الصورة، لذا اختار Arroxy أولها"
+  },
+  "hold": {
+    "slot": "في انتظار مكان شاغر {resource, select, network {للتنزيل} probe {للبحث عن المعلومات} cpu {لاستخدام CPU} gpu {لاستخدام GPU} upload {للرفع} other {لـ {resource}}}",
+    "tool_setup": "تجهيز",
+    "tool_retry": "فشل التحضير؛ ستتم إعادة المحاولة قريبًا",
+    "no_connection": "في انتظار الاتصال بالإنترنت",
+    "folder_offline": "المجلد غير متاح",
+    "folder_full": "لا توجد مساحة في {path}",
+    "same_parts": "مهمة أخرى تُنشئ النتيجة نفسها",
+    "earlier_delivery": "في انتظار انتهاء نقل ملفاته السابقة",
+    "replace_unfinished": "في انتظار انتهاء تنظيف نسخة سابقة من هذا الملف",
+    "day_open": "في انتظار إدراج كل عناصر {day}",
+    "route_down": "مسار الشبكة معطّل",
+    "system_proxy_down": "الخادم الوكيل لهذا الكمبيوتر لا يستجيب",
+    "sign_in": "{why, select, sign_in {في انتظار تسجيل الدخول إلى {site}} age {في انتظار تسجيل الدخول إلى {site}} members {في انتظار تسجيل الدخول إلى {site}} private {في انتظار تسجيل الدخول إلى {site}} unknown {في انتظار تسجيل الدخول إلى {site}} connection {في انتظار تسجيل الدخول إلى {site}} expired {في انتظار تسجيل دخول جديد إلى {site}} chosen {في انتظار تسجيل الدخول إلى {site}} own_list {في انتظار تسجيل الدخول إلى {site}} refused {في انتظار تسجيل دخول آخر إلى {site}} no_access {في انتظار حساب آخر على {site}} account_age {في انتظار حساب آخر على {site}} account_members {في انتظار حساب آخر على {site}} user_agent {في انتظار تسجيل الدخول إلى {site} من متصفح يتعرّف عليه} other {في انتظار تسجيل الدخول إلى {site}}}",
+    "account_check": "يطلب {site} تأكيد هويتك",
+    "not_yet": "غير متاح حتى {at}",
+    "not_yet_untimed": "لم يُطرح بعد؛ ولم يحدّد {site} موعده",
+    "cooldown": "طلب {site} من Arroxy خفض معدّل طلباته",
+    "quota": "استُنفدت حصة {site} المخصصة لهذا حتى {at}",
+    "pacing": "جارٍ المباعدة بين الطلبات إلى {site}",
+    "after_trial": "في الانتظار بينما يجرّب تنزيل واحد {site}؛ يتبعه هذا التنزيل إن نجح",
+    "looking_up": "في انتظار بحث آخر عن العنصر نفسه على {site}",
+    "backoff": "ستتم إعادة المحاولة مع {site} قريبًا",
+    "no_answer": "لا يوجد رد من {site}",
+    "processor_backoff": "ستتم إعادة المحاولة مع {tool} قريبًا",
+    "allowance": "{own, select, true {استُنفدت حصة مفتاح {site} الخاص بك حتى {at}} other {استُنفدت حصة {engine} لدى {site} حتى {at}}}"
+  },
+  "trouble": {
+    "after_trial": "{count, plural, zero {يجرّب تنزيل واحد {site}} one {يجرّب تنزيل واحد {site}؛ ويتبعه التنزيل الآخر إن نجح} two {يجرّب تنزيل واحد {site}؛ ويتبعه التنزيلان الآخران إن نجح} few {يجرّب تنزيل واحد {site}؛ وتتبعه # تنزيلات أخرى إن نجح} many {يجرّب تنزيل واحد {site}؛ ويتبعه # تنزيلًا آخر إن نجح} other {يجرّب تنزيل واحد {site}؛ ويتبعه # تنزيل آخر إن نجح}}"
+  },
+  "failure": {
+    "wrong_kind": "لا يتضمن العنصر جزءًا من نوع {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} subtitles {ترجمة} transcript {صوت} other {{kind}}}",
+    "filtered_out": "لم تُبقِ عوامل التصفية أيًا من أجزائه",
+    "gone": "أُزيل من {site}",
+    "unsupported_link": "لم تعثر أي أداة تنزيل على شيء في هذا الرابط",
+    "not_read": "لم تتمكن أي أداة تنزيل من قراءة هذه الصفحة على {site}",
+    "already_subscribed": "يتضمن اشتراك آخر هذه القائمة وهذا النوع",
+    "pick_folder": "لا يمكن لهذا الجهاز استخدام المجلد",
+    "no_downloader_on_route": "لا توجد أداة تنزيل يمكنها الاتصال عبر {route}",
+    "no_access": "لا يمكن للحساب الذي سُجّل الدخول به رؤية هذا المحتوى",
+    "sign_in_failed": "رفض {site} تسجيل الدخول",
+    "needs_user_agent": "لا يقبل {site} تسجيل الدخول إلا من مصدر يعرّف نفسه بالمتصفح نفسه الذي سُجّل الدخول منه",
+    "sign_in_off": "يتطلب {site} تسجيل الدخول، وتسجيل الدخول إليه معطّل",
+    "age_restricted": "لا يعرض {site} هذا المحتوى إلا للحسابات التي بلغ أصحابها السن المطلوبة",
+    "members_only": "لا يعرض {site} هذا إلا لأعضاء القناة",
+    "tool_blocked": "هناك شيء على هذا الكمبيوتر يزيل {tool} من {path}",
+    "tool_changed": "هناك شيء على هذا الكمبيوتر يغيّر {tool} في {path} باستمرار",
+    "tool_check_failed": "يصل {tool} تالفًا في كل مرة",
+    "no_tool_for_platform": "لا يتوفر إصدار من {tool} لهذا الكمبيوتر",
+    "live_not_supported_yet": "هذا بث مباشر، ولا يمكن لـ Arroxy تسجيله بعد",
+    "geo_restricted": "لا يعرض {site} هذا المحتوى في البلد الذي يتصل منه هذا الكمبيوتر",
+    "blocked_in_country": "حظر أحد أصحاب الحقوق هذا المحتوى على {site} في البلد الذي يتصل منه هذا الكمبيوتر",
+    "drm": "لا يقدّم {site} هذا المحتوى إلا محميًا ضد النسخ، ولا يستطيع Arroxy تنزيله",
+    "streamed_only": "أرسل {site} هذا العنصر بشكل لا تستطيع أداة التنزيل قراءته بعد؛ يُرجى إعادة المحاولة لاحقًا",
+    "token_sign_in_not_supported_yet": "تسجيل الدخول إلى {site} غير مدعوم في هذا الإصدار: لا يقبل ملفات تعريف الارتباط التي يسجّل Arroxy الدخول بها",
+    "reddit_list_refused": "لا يعرض Reddit هذه القائمة، حتى مع تسجيل الدخول. قائمتا Top وBest تعملان",
+    "share_not_followed": "رابط المشاركة هذا لا يؤدي إلى منشور أو ملف شخصي",
+    "no_files": "لا يوجد ما يمكن تنزيله في هذا الرابط",
+    "files_unsupported": "{count, plural, zero {لا يمكن لـ Arroxy تنزيل ملفات هذا المنشور، مثل {names}} one {لا يمكن لـ Arroxy تنزيل ملف هذا المنشور: {names}} two {لا يمكن لـ Arroxy تنزيل ملفَّي هذا المنشور: {names}} few {لا يمكن لـ Arroxy تنزيل ملفات هذا المنشور، مثل {names}} many {لا يمكن لـ Arroxy تنزيل ملفات هذا المنشور، مثل {names}} other {لا يمكن لـ Arroxy تنزيل ملفات هذا المنشور، مثل {names}}}",
+    "site_refused": "لا يُنزّل Arroxy من {site}",
+    "pass_failed": "تعذّر على {tool} إنشاء الملف",
+    "conversion_failed": "تعذّر تحويل الصورة: توقّف {tool}. تم الاحتفاظ بالملف المُنزَّل",
+    "path_too_long": "أسماء الملفات أطول من الحد المسموح به في {path}",
+    "subtitles_missing": "لا تتوفر ترجمة باللغات المطلوبة",
+    "section_past_end": "يبدأ الجزء المحدد بعد نهاية العنصر",
+    "engine_error": "فشل {engine}",
+    "own_tool_missing": "لا يوجد {tool} الخاص بك في {path}",
+    "subtitle_tracks_gone": "لم تعد مسارات الترجمة المحدَّدة متوفرة على الموقع: {tracks}"
+  },
+  "extra_end": {
+    "dropped": "أوقفت تشغيله قبل اكتماله",
+    "had": "سبق تنزيل الملف الرئيسي",
+    "deleted": "تم حذف الملف الرئيسي"
+  },
+  "turned_away": {
+    "filter": "استبعده عامل التصفية «{filter}»",
+    "before_start": "تاريخه يسبق بدء الاشتراك",
+    "wrong_kind": "لا يتضمن جزءًا من نوع {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} subtitles {ترجمة} transcript {صوت} other {{kind}}}",
+    "not_picked": "لم يتم اختياره",
+    "pasted_as": "يُنزّله رابط آخر من الروابط الملصقة نفسها"
+  },
+  "draft_turned_away": {
+    "filter": "استبعده عامل التصفية «{filter}»",
+    "before_start": "تاريخه يسبق بدء الاشتراك",
+    "wrong_kind": "لا يتضمن جزءًا من نوع {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صورة} documents {مستند} subtitles {ترجمة} transcript {صوت} other {{kind}}}",
+    "not_picked": "لم يتم اختياره",
+    "pasted_as": "يُنزّله رابط آخر من الروابط الملصقة نفسها",
+    "not_shown": "ليس من العناصر التي يعرضها السؤال"
+  },
+  "wait": {
+    "question": "في انتظار إجابة",
+    "looked_up": "تم التحقق من الرابط، ولم يبدأ التنزيل بعد",
+    "paused": "{by, select, task {متوقف مؤقتًا} add {متوقف مؤقتًا مع بقية تنزيلات الدفعة نفسها} queue {متوقف مؤقتًا مع كل التنزيلات} other {{by}}}",
+    "held": "معلّق",
+    "turn": "في انتظار الدور"
+  },
+  "action": {
+    "pause": "إيقاف مؤقت",
+    "resume": "استئناف",
+    "resume_add": "استئناف الروابط المضافة معه",
+    "start_now": "البدء الآن",
+    "back_in_line": "إعادة إلى مكانه في قائمة الانتظار",
+    "try_now": "المحاولة الآن",
+    "cancel": "إلغاء",
+    "retry": "إعادة المحاولة",
+    "check_again": "التحقق مجددًا",
+    "pause_downloads": "إيقاف التنزيلات مؤقتًا",
+    "resume_downloads": "استئناف التنزيلات",
+    "resume_all": "استئناف الكل",
+    "check_now": "التحقق الآن",
+    "download_again": "التنزيل مجددًا",
+    "seed_again": "المشاركة مجددًا",
+    "stop_seeding": "إيقاف المشاركة",
+    "end_recording": "إنهاء التسجيل الآن",
+    "drop_extra": "عدم إنشاء {output, select, media {التنزيل} subtitles {الترجمة} thumbnail {الصورة المصغّرة} description {الوصف} metadata {ملف المعلومات} transcript {نص الفيديو} list_files {ملفات القائمة نفسها} playlist {ملف قائمة التشغيل} other {{output}}}",
+    "discard": "إزالة",
+    "accept": "استخدام الخيار المقترح",
+    "answer": "اختيار",
+    "answer_paused": "إضافة دون بدء",
+    "look_up": "استعلام",
+    "clear": "محو",
+    "restore_paste": "تراجع",
+    "save_answer": "حفظ",
+    "tick": "تحديد",
+    "untick": "إلغاء التحديد",
+    "list_more": "جلب المزيد",
+    "list_all": "جلب الكل",
+    "stop_listing": "إيقاف الجلب",
+    "list_again": "إعادة الجلب",
+    "get_it_signed_in": "التنزيل مع تسجيل الدخول",
+    "always_for_site": "دائمًا لموقع {site}",
+    "take_list": "تنزيل القائمة",
+    "take_rest": "تنزيل الباقي",
+    "walk_again": "فحص صفحات القائمة مجددًا",
+    "take_kind": "{kind, select, as_served {تنزيل كل شيء} video {تنزيل الفيديو} audio {تنزيل الصوت فقط} picture {تنزيل الفيديو بدون صوت} images {تنزيل الصور} documents {تنزيل المستندات} subtitles {تنزيل الترجمة فقط} transcript {إنشاء نص الفيديو} other {{kind}}}",
+    "unset_filters": "التنزيل بدون عوامل التصفية هذه",
+    "take_languages": "تنزيل الترجمة باللغات: {languages}",
+    "retry_tool": "إعادة إعداد {tool}",
+    "show_folder": "عرض {path}",
+    "open_file": "فتح",
+    "convert_it": "تحويل",
+    "show_setting": "الإعدادات",
+    "set_up_again": "إعادة إعداد {tool} وإعادة المحاولة",
+    "use_container": "الإنشاء بتنسيق {container}",
+    "make_extra": "إنشاء {output, select, media {التنزيل} subtitles {الترجمة} thumbnail {الصورة المصغّرة} description {الوصف} metadata {ملف المعلومات} transcript {نص الفيديو} list_files {ملفات القائمة نفسها} playlist {ملف قائمة التشغيل} other {{output}}}",
+    "current_versions": "استخدام الإصدارات الحالية",
+    "inherit_profile": "اتّباع ملف تعريف القائمة أو الموقع أو عملية الإضافة",
+    "follow_profile": "اتّباع {profile}",
+    "start_over": "البدء من جديد",
+    "rework": "إعادة إنشاء {output, select, media {التنزيل} subtitles {الترجمة} thumbnail {الصورة المصغّرة} description {الوصف} metadata {ملف المعلومات} transcript {نص الفيديو} list_files {ملفات القائمة نفسها} playlist {ملف قائمة التشغيل} other {{output}}}",
+    "undo": "تراجع",
+    "apply_choices": "تطبيق الخيارات الجديدة",
+    "save_as_profile": "حفظ كملف تعريف جديد",
+    "update_profile": "تحديث {profile}",
+    "make_default": "تعيين كافتراضي",
+    "back_to_profile": "الرجوع إلى {profile}",
+    "duplicate_profile": "إنشاء نسخة مكرّرة",
+    "use_for_new_downloads": "استخدامه في التنزيلات الجديدة",
+    "place_profile": "تغيير موضعه في قائمة ملفات التعريف",
+    "restore_profile": "استعادة ملف التعريف المُزال",
+    "reset_profile": "إعادة التعيين إلى قيم Arroxy الأصلية",
+    "move_up": "نقل لأعلى",
+    "move_down": "نقل لأسفل",
+    "remove": "إزالة",
+    "unset": "إعادة هذا الإعداد إلى قيمته الافتراضية في Arroxy",
+    "add_item_again": "إضافة العنصر مجددًا",
+    "add_list_again": "إضافة القائمة مجددًا مع عامل التصفية الجديد",
+    "add_channel_videos": "إضافة فيديوهات القناة",
+    "add_earlier_entries": "إضافة العناصر الأقدم",
+    "turn_off_start_at_login": "عدم البدء عند تسجيل الدخول",
+    "allow_usage_reports": "السماح بتقارير الاستخدام",
+    "keep_usage_reports": "إبقاء التقارير مفعّلة",
+    "decline_usage_reports": "عدم السماح",
+    "turn_off_usage_reports": "إيقاف تقارير الاستخدام",
+    "dismiss": "تجاهل",
+    "send_feedback": "إرسال ملاحظات",
+    "not_now": "ليس الآن",
+    "star_on_github": "منح نجمة على GitHub",
+    "pick_folder": "اختيار مجلد",
+    "sign_in": "تسجيل الدخول",
+    "sign_in_other_account": "تسجيل الدخول بحساب آخر",
+    "get_access": "الحصول على إذن الوصول للحساب المسجّل دخوله",
+    "confirm_at_site": "تأكيد الهوية",
+    "turn_on_sign_in": "تفعيل تسجيل الدخول إلى {site} وإعادة المحاولة",
+    "keep_unconverted": "الاحتفاظ بالملف دون تحويل",
+    "test_encoder": "الاختبار مجددًا",
+    "restore_encoder": "استعادة قيم Arroxy",
+    "update": "تنزيل التحديث",
+    "cancel_update": "إيقاف تنزيل التحديث",
+    "restart_to_update": "إعادة التشغيل للتحديث",
+    "download": "تنزيل",
+    "download_item": "تنزيل هذا العنصر",
+    "download_item_paused": "إضافة هذا العنصر دون بدء التنزيل",
+    "choose_item": "الاختيار قبل التنزيل…",
+    "keep_list": "الاحتفاظ بالقائمة",
+    "download_list": "تنزيل {kind, select, playlist {قائمة التشغيل} album {الألبوم} mix {المزيج} uploads {القناة} liked {الفيديوهات التي أعجبتك} watch_later {قائمة الفيديوهات للمشاهدة لاحقًا} channel {القناة} tab {القناة} search {نتائج البحث} show {البرنامج} feed {الخلاصة} gallery {المعرض} post {المنشور} other {{kind}}}",
+    "download_list_paused": "إضافة {kind, select, playlist {قائمة التشغيل} album {الألبوم} mix {المزيج} uploads {القناة} liked {الفيديوهات التي أعجبتك} watch_later {قائمة الفيديوهات للمشاهدة لاحقًا} channel {القناة} tab {القناة} search {نتائج البحث} show {البرنامج} feed {الخلاصة} gallery {المعرض} post {المنشور} other {{kind}}} دون بدء التنزيل",
+    "choose_list": "فتح {kind, select, playlist {قائمة التشغيل} album {الألبوم} mix {المزيج} uploads {القناة} liked {الفيديوهات التي أعجبتك} watch_later {قائمة الفيديوهات للمشاهدة لاحقًا} channel {القناة} tab {القناة} search {نتائج البحث} show {البرنامج} feed {الخلاصة} gallery {المعرض} post {المنشور} other {{kind}}}",
+    "download_ask": "الاختيار ثم التنزيل",
+    "download_paused": "إضافة كتنزيل متوقف مؤقتًا",
+    "release_notes": "الاطّلاع على الجديد",
+    "preview_import": "اختيار ما يتم نقله…",
+    "start_fresh": "البدء من جديد",
+    "choose_sites": "اختيار المواقع التي تستخدم بيانات تسجيل الدخول المحفوظة في {browser}",
+    "use_browser": "استخدام بيانات تسجيل الدخول المحفوظة في {browser}",
+    "use_browser_profile": "استخدام بيانات تسجيل الدخول المحفوظة في {browser} من {label}",
+    "pick_cookies_file": "استخدام ملف cookies.txt",
+    "use_cookies_file": "استخدام ملف cookies.txt الخاص بك",
+    "reset_tool": "استخدام نسخة {tool} المضمّنة في Arroxy",
+    "use_found_tool": "استخدام نسخة {tool} الموجودة في {path}",
+    "install_tool": "تثبيت {tool} باستخدام {manager, select, homebrew {Homebrew} winget {WinGet} pipx {pipx} apt {APT} dnf {DNF} pacman {pacman} other {{manager}}}",
+    "reset_tool_and_retry": "استخدام نسخة {tool} المضمّنة في Arroxy وإعادة المحاولة",
+    "use_found_tool_and_retry": "استخدام نسخة {tool} الموجودة في {path} وإعادة المحاولة",
+    "pick_tracks_again": "اختيار الترجمة مرة أخرى",
+    "use_track_languages": "استخدام الترجمة بـ{languages} بدلاً من ذلك",
+    "use_own_key": "استخدام مفتاح {site} الخاص بك"
+  },
+  "action_on": {
+    "task": {
+      "remove": "إزالة من القائمة"
+    },
+    "profile": {
+      "remove": "إخفاء",
+      "restore_profile": "إظهار مرة أخرى"
+    },
+    "own_profile": {
+      "remove": "حذف",
+      "restore_profile": "استعادة"
+    },
+    "profile_group": {
+      "remove": "إلغاء التجميع"
+    },
+    "result": {
+      "remove": "نقل إلى سلة المهملات"
+    },
+    "signin": {
+      "remove": "تسجيل الخروج"
+    }
+  },
+  "skip": {
+    "not_found": "السجل غير موجود",
+    "owned": "يملكه {owner}",
+    "user_made": "أنشأه المستخدم",
+    "generated_key": "لا تُنشئ دفعة managedBy إلا تحت مفتاح تحدده بنفسها",
+    "key_taken": "المفتاح {key} مستخدَم",
+    "exists": "يوجد سجل بهذا المفتاح",
+    "profile_removed": "تمت إزالة ملف التعريف {key}",
+    "last_profile": "إنه آخر ملف تعريف معروض، ويجب أن يبقى ملف تعريف واحد على الأقل على الجهاز",
+    "group_name_taken": "توجد مجموعة أخرى باسم {name}",
+    "starting_group_kept": "تبقى مجموعات Arroxy الأصلية؛ ولا يمكن إزالة إلا المجموعات التي أنشأتها",
+    "path_too_long": "الأسماء أطول من الحد المسموح به في المجلد",
+    "not_built": "غير متوفر في هذا المحرّك بعد",
+    "already_subscribed": "الاشتراك موجود بالفعل باسم {key}",
+    "one_input": "يقبل الجدول المتكرر إدخالاً واحدًا فقط",
+    "not_a_list": "يجب أن يشير إدخال الاشتراك إلى قائمة",
+    "ignored_input": "ليس رابطًا يمكن لـ Arroxy التنزيل منه",
+    "repeat": "يؤدي إلى التنزيل نفسه الذي يؤدي إليه رابط سابق",
+    "start_fixed": "لا تتغير بداية الاشتراك أبدًا",
+    "inputs_fixed": "لا تتغيّر مُدخلات أي إضافة أبدًا",
+    "ended": "انتهى بالفعل",
+    "not_ended": "لم ينتهِ بعد",
+    "question_pending": "لا تزال تفاصيل السؤال قيد الجلب",
+    "no_question": "لا يوجد سؤال مفتوح",
+    "undo_expired": "فات وقت التراجع: حُذفت الروابط الملصقة التي حُفظت جانبًا",
+    "changed_since": "تغيّر منذ قراءته",
+    "import_answered": "تمت الإجابة بالفعل عن السؤال الخاص بإصدار Arroxy السابق لديك",
+    "feedback_not_sent": "لم تُرسل الملاحظات ولم يُحفظ أي شيء. {minutes, plural, =0 {يُرجى التحقق من الاتصال وإعادة المحاولة} zero {يُرجى الانتظار نحو # دقيقة قبل إعادة المحاولة} one {يُرجى الانتظار نحو دقيقة واحدة قبل إعادة المحاولة} two {يُرجى الانتظار نحو دقيقتين قبل إعادة المحاولة} few {يُرجى الانتظار نحو # دقائق قبل إعادة المحاولة} many {يُرجى الانتظار نحو # دقيقة قبل إعادة المحاولة} other {يُرجى الانتظار نحو # دقيقة قبل إعادة المحاولة}}",
+    "not_trashed": "تعذّر نقل {path} إلى سلة المهملات: {why, select, offline {يقع على محرك أقراص غير متصل} refused {رفضت سلة المهملات نقله} changed {تغيّر منذ أن أنشأه Arroxy، ولا توجد سلة مهملات على محرك الأقراص هذا} other {{why}}}",
+    "no_longer_applies": "لم يعد الطلب ينطبق على الوضع الحالي",
+    "expired": "يُرجى تحديث العرض: تمت إعادة تشغيل Arroxy ولم تعد هذه المجموعة متاحة",
+    "started": "بدأت الخطوة الخاصة به بالفعل",
+    "pick_refused": "لا يمكن أن تحدّد الإجابة هذه العناصر: {why, select, past_listing {يتجاوز أحد النطاقات العناصر المعروضة، لذا يجب عرض المزيد أولاً} range_reversed {أحد النطاقات معكوس، مثل 3-1، لذا يجب كتابته 1-3} positions_change {تتغيّر مواضع العناصر في هذه القائمة عند كل عرض، لذا يجب تحديد العناصر بالمعرّف} not_shown {تحدّد عنصرًا لا يعرضه السؤال} again_not_kept {يحدّد خيار «التنزيل مجددًا» عنصرًا لا تحتفظ به الإجابة} again_list {يحدّد خيار «التنزيل مجددًا» قائمة، لذا يجب تحديد عناصرها} other {{why}}}",
+    "size_unconfirmed": "{known, select, true {سيبدأ {count, number} من التنزيلات} other {سيبدأ عددًا كبيرًا من التنزيلات أو عددًا غير معروف}}: يجب التأكيد أولاً",
+    "rework_refused": "تتعذّر إعادة إنشاء الملف الناتج من الملف الذي تم تنزيله: {why, select, not_found {الملف ليس في المكان الذي وضعه فيه Arroxy} deleted {تمت إزالة الملف الناتج} changed {تغيّر الملف منذ ذلك الحين} cut {الملف مقصوص بالفعل} nothing {لا يوجد ما يمكن إعادة إنشائه} other_task {أنشأ تنزيل آخر هذا الملف} split {تم تقسيم الملف إلى فصول} other {{why}}}",
+    "not_settable": "لا يمكن ضبطه هنا",
+    "want_in_batch": "لا تكتب دفعة managedBy أبدًا رغبات التنزيل",
+    "with_add_only": "لا يُزال إلا مع الإضافة التابع لها",
+    "cleared_here": "تم تسجيل الخروج من {site} في Arroxy: يمسح «استكشاف» ملفات تعريف الارتباط الخاصة بـ {site}",
+    "token_sign_in_not_supported_yet": "تسجيل الدخول إلى {site} غير مدعوم في هذا الإصدار: لا يقبل ملفات تعريف الارتباط التي يسجّل بها Arroxy الدخول",
+    "not_opened": "لم يُفتح: {why, select, not_here {لا يمكن فتح ملف إلا من عميل على الكمبيوتر الذي يعمل عليه Arroxy} not_done {لم ينتهِ التنزيل} no_file {ملفه غير موجود} refused {يرفض هذا الكمبيوتر فتح هذا المسار} shown {عُرض مجلده بدلًا من ذلك} failed {تعذّر تشغيل أداة الفتح في الكمبيوتر} other {{why}}}",
+    "this_device_only": "يُضبط فقط على الكمبيوتر الذي يعمل عليه Arroxy: يجب تشغيل {command} هناك",
+    "not_a_tool_file": "{path} ليس ملفًا يستطيع Arroxy تشغيله: {why, select, missing {لا يوجد شيء في هذا المسار} not_a_file {ليس ملفًا} not_executable {لا يمكن تشغيله} relative {ليس مسارًا مطلقًا} no_ffprobe {لا يوجد ffprobe بجانبه} other {{why}}}",
+    "part_past_end": "يمتد الجزء إلى ما بعد نهاية الفيديو",
+    "no_part_format": "لا يمكن جلب جزء من أي تنسيق لهذا الفيديو: {reason, select, no_index {لا يحتوي الملف على فهرس لتحديد بايتات وقت معيّن} unsupported {لا يجلب بروتوكوله أو أداة التنزيل الخاصة به جزءًا} other {{reason}}}",
+    "no_sound_track": "يحتاج التنزيل الذي يتضمن الصوت إلى اختيار لغة واحدة على الأقل للصوت"
+  },
+  "problem": {
+    "unsupported": "ليس اسمًا يعرفه هذا المحرّك",
+    "invalid": "ليست قيمة يقبلها هذا المحرّك",
+    "missing": "مطلوب",
+    "conflict": "لا يمكن تحديدهما معًا",
+    "not_built": "يتعرّف عليه المحرّك، لكنه لم يُنفَّذ بعد",
+    "file_not_built": "لا يقبل Arroxy ملفًا من القرص حتى الآن؛ يُرجى إدخال رابط",
+    "hotkey_os_keys": "لا يمكن أن يستخدم اختصار هذا الكمبيوتر هذه المفاتيح: {why, select, typing {الكتابة تستخدم المفاتيح وحدها أو مع Shift} primaryAlone {تستخدم التطبيقات الأخرى Cmd أو Ctrl مع مفتاح واحد لأوامرها الخاصة} altAlone {يكتب Alt أو Option دون Cmd أو Ctrl أحرفًا أو يفتح القوائم} redo {تعيد التطبيقات الأخرى الإجراء باستخدام Cmd أو Ctrl وShift وZ} screenshot {يلتقط macOS لقطات الشاشة باستخدام Cmd وShift و3 أو 4 أو 5} reopenTab {تعيد المتصفحات فتح علامة تبويب مغلقة باستخدام Cmd أو Ctrl وShift وT} plainPaste {تلصق التطبيقات الأخرى نصًا عاديًا باستخدام Cmd أو Ctrl وShift وV} altGr {يكتب Ctrl وAlt معًا أحرفًا على Windows، بوصفهما AltGr} other {{why}}}",
+    "route_address": "ليس عنوان خادم وكيل يمكن لـ Arroxy استخدامه ({why, select, socks4 {SOCKS4 غير مدعوم} kind {ليس من أنواع الخوادم الوكيلة التي يستخدمها Arroxy} unreadable {ليس عنوانًا} other {{why}}})؛ يُرجى إدخال عنوان مثل http://host:8080 أو socks5://host:1080 أو host:8080",
+    "not_a_still_webp": "ليست صورة WebP ثابتة بلا حركة أو أجزاء إضافية يبلغ ضلعها الأطول {side} بكسل كحد أقصى",
+    "not_the_verb_counted": "ليس الفعل الذي احتسبه هذا النطاق",
+    "feedback_never_atomic": "إرسال الملاحظات ليس عملية ذرية أبدًا",
+    "import_never_atomic": "لا تكون إجابة الاستيراد ذرّية أبدًا",
+    "open_never_atomic": "الفتح ليس عملية ذرية أبدًا",
+    "would_delete": "يحذف شيئًا لا يمكن استعادته: يجب استخدام أداة delete",
+    "named_twice": "مذكور مرتين",
+    "not_with_own_profile": "تعود المهمة إلى ملف التعريف الخاص بإضافتها أو تأخذ ملف تعريف خاصًا بها، وليس كليهما",
+    "counts_take_no_sort_or_page": "لا تقبل عمليات العدّ ترتيبًا ولا صفحة",
+    "not_a_page_given": "ليست صفحة أرجعتها هذه المجموعة",
+    "built_in_group_key": "المفاتيح التي تبدأ بـ {prefix} مخصّصة لمجموعات Arroxy الأولية",
+    "built_in_profile_key": "المفاتيح التي تبدأ بـ {prefix} مخصّصة لملفات التعريف المضمّنة في Arroxy",
+    "inherit_needs_built_in_value": "لا تتقدّم على inherit إلا قيمة يعيّنها ملف التعريف المضمّن",
+    "template_unmatched_close": "'}' بلا قوس مطابق",
+    "template_unmatched_open": "'{' بلا قوس مطابق",
+    "template_illegal_character": "{character}، وهو حرف لا يقبله أي اسم ملف",
+    "template_padding": "{part}: تُكتب الأصفار البادئة بالصيغة :02",
+    "template_no_field": "{part}: لا يوجد حقل {field}",
+    "template_empty_folder": "مجلد فارغ أو مكوّن من نقاط فقط",
+    "template_no_title_or_id": "لا يتضمن اسم الملف '{title}' ولا '{id}'"
+  },
+  "ignored": {
+    "not_media": "ليست صفحة يمكن لـ Arroxy التنزيل منها",
+    "unsupported_scheme": "لا يفتح Arroxy روابط {scheme}",
+    "local_unreachable": "يتعذّر على المحرّك الوصول إلى هذا الملف",
+    "site_refused": "لا يدعم Arroxy التنزيل من {site}",
+    "not_taken": "لا تقبل أي أداة تنزيل في Arroxy هذا الرابط"
+  },
+  "rollback": {
+    "kept": "بقيت إعدادات الإصدار السابق من Arroxy وملفات التعريف وقائمة الانتظار والسجلّ وتسجيلات الدخول في {folder} كما كانت قبل وصول هذا الإصدار، فهو قرأها فقط",
+    "kept_somewhere": "بقيت إعدادات الإصدار السابق من Arroxy وملفات التعريف وقائمة الانتظار والسجلّ وتسجيلات الدخول كما كانت قبل وصول هذا الإصدار، فهو قرأها فقط",
+    "own_data": "تبقى إعدادات هذا الإصدار من Arroxy في {folder}، ولا يقرأ الإصدار السابق هذا المجلد أبدًا",
+    "turn_off_start_at_login": "يجب أولًا إيقاف «فتح Arroxy عند تسجيل الدخول» هنا، حتى لا يبدأ Arroxy هذا، ولا الإصدار السابق بدلًا منه، عند أي تسجيل دخول بعد العودة",
+    "remove_command": "أولاً، يجب إزالة الأمر arroxy هنا، حتى لا يشغّل هذا الإصدار من Arroxy ولا برنامج الإصدار السابق بعد الرجوع",
+    "quit_this": "يُرجى إنهاء نسخة Arroxy هذه من رمزها في شريط القوائم أو علبة النظام، حتى لا تبقى قيد التشغيل بجانب نسختك السابقة",
+    "run_installer": "يجب تنزيل {file} وتشغيله، فهو يثبّت إصدار Arroxy السابق ليحلّ محلّ هذا الإصدار، ويُبقي على مجلدَي الإعدادات كليهما",
+    "winget_pin": "بعد ذلك، يجب تشغيل {command}، وإلا ستعيد ترقيات WinGet هذا الإصدار",
+    "scoop_uninstall": "يجب تشغيل {command}، حتى لا تعيد تحديثات Scoop هذا الإصدار",
+    "download_portable": "يجب تنزيل {file} وتشغيله بدلاً من هذا الإصدار",
+    "brew_uninstall": "يجب تشغيل {command} أولاً، وإلا ستعيد ترقيات Homebrew هذا الإصدار",
+    "replace_app": "يجب تنزيل {file} وفتحه، ثم سحب Arroxy إلى مجلد «التطبيقات» ليحلّ محلّ هذا الإصدار",
+    "replace_appimage": "يجب تنزيل {file} واستخدامه بدلاً من ملف هذا الإصدار",
+    "unpack_tarball": "يجب تنزيل {file} وحذف مجلد هذا الإصدار من Arroxy، ثم فك ضغط الملف في المكان نفسه",
+    "flatpak_uninstall": "يجب تشغيل {command}: سيزيل حزمة Flatpak لهذا الإصدار من Arroxy ويحتفظ بكل ما حفظه",
+    "flatpak_install": "يجب تنزيل {file} إلى مجلد التنزيلات، ثم تشغيل {command}",
+    "flatpak_mask": "بعد ذلك، يجب تشغيل {command}، وإلا سيعيد الأمر flatpak update هذا الإصدار",
+    "download": "يُرجى تنزيل إصدار Arroxy السابق لهذا الكمبيوتر من {link}",
+    "banner": "يعرض إصدار Arroxy السابق الإصدار الجديد عند كل تشغيل: يجب إغلاق شريط التحديث وعدم الضغط على «تثبيت»، لأن ذلك يعيد هذا الإصدار",
+    "remove_this": "بمجرد أن يعمل إصدار Arroxy السابق، يمكن حذف {folder} الذي احتفظ فيه هذا الإصدار بإعداداته؛ أما التنزيلات فتبقى كما هي"
+  },
+  "reason": {
+    "layer": "من {layer}",
+    "library_type": "الإعداد الافتراضي لنوع المكتبة هذا",
+    "kind_missing": "لا يحتوي هذا الرابط على {kind, select, as_served {وسائط} video {فيديو} audio {صوت} picture {صورة} images {صور} documents {ملفات} subtitles {ترجمة} transcript {صوت} other {{kind}}}",
+    "planner_pick": "اختيار Arroxy لهذا العنصر",
+    "built_in": "القيمة الافتراضية في ملف التعريف المدمج",
+    "offer_lacks": "العنصر لا يوفّره",
+    "not_honored": "لا تطبّقه أي أداة تنزيل على هذا العنصر",
+    "not_built": "لم يُنفَّذ بعد"
+  },
+  "inactive": {
+    "not_for_kind": "لا يُستخدم مع {kind, select, as_served {كل شيء} video {الفيديو} audio {الصوت فقط} picture {الصورة فقط} images {الصور} documents {المستندات} subtitles {الترجمة فقط} transcript {نص الفيديو} other {{kind}}}",
+    "needs_choice": "يُستخدَم فقط عند تفعيل “{choice}”",
+    "replaced": "يحلّ محله “{choice}”",
+    "subtitles_off": "يُستخدَم فقط عند تضمين الترجمة في الفيديو أو حفظها كملفات",
+    "no_subtitles": "لا يحتوي الفيديو على ترجمة",
+    "no_chapters": "لا يحتوي الفيديو على فصول",
+    "not_covered": "لا يغطي SponsorBlock هذا الموقع",
+    "on_a_part": "غير مستخدَم عند تنزيل جزء من الفيديو",
+    "no_cut": "يُستخدم فقط لقص جزء أو مقاطع SponsorBlock",
+    "no_convert_codec": "يُستخدم فقط مع برنامج ترميز الفيديو AV1 أو H.264 أو H.265"
+  },
+  "editable": {
+    "changes_now": "يسري التغيير فورًا",
+    "stops_step": "يُطبَّق الآن، مع إيقاف خطوة {step, select, probe {الاستعلام} entry_probe {الاستعلام عن العنصر} screen {الفرز} fetch {التنزيل} segments {الاستعلام عن مقاطع الرعاية} pass {المعالجة} deliver {التسليم} seed {مشاركة التورنت} other {{step}}} الحالية",
+    "at_retry": "يُطبَّق عند إعادة المحاولة",
+    "at_retry_discarding": "يُطبَّق عند إعادة المحاولة، مع حذف الجزء الذي تم تنزيله",
+    "rework": "يُعيد إنشاء الملف الذي تم تسليمه",
+    "fixed": "لا يمكن تغييره: {why, select, started {بدأت المهمة} downloaded_part {تم تنزيل جزء منها} delivered {تم تسليمها} other {{why}}}"
+  },
+  "kind": {
+    "as_served": {
+      "name": "كل شيء",
+      "makes": "فيديو أو صوت أو صور أو ملف، كما يوفّرها الرابط"
+    },
+    "video": {
+      "name": "فيديو",
+      "makes": "صورة وصوت"
+    },
+    "audio": {
+      "name": "الصوت فقط",
+      "makes": "الصوت في ملف صوتي"
+    },
+    "picture": {
+      "name": "فيديو بدون صوت",
+      "makes": "الصورة وحدها"
+    },
+    "images": {
+      "name": "صور",
+      "makes": "صور منشور"
+    },
+    "documents": {
+      "name": "مستندات",
+      "makes": "ملفات كتاب أو منشور"
+    },
+    "subtitles": {
+      "name": "ترجمة فقط",
+      "makes": "الترجمة بدون فيديو"
+    },
+    "transcript": {
+      "name": "نص الفيديو",
+      "makes": "نص مُستخرَج من الصوت"
+    }
+  },
+  "need": {
+    "probe": "فحص الرابط",
+    "answer": "إجابة عن «{choice}»",
+    "sign_in": "تسجيل الدخول إلى {site}",
+    "folder": "مجلد يمكن لهذا الجهاز استخدامه",
+    "tool": "{tool}، ويتولى Arroxy إعداده"
+  },
+  "folder_state": {
+    "ready": "جاهز",
+    "offline": "غير متصل",
+    "full": "لا توجد مساحة كافية",
+    "never_seen": "على وحدة تخزين لم يرصد المحرّك تركيبها من قبل",
+    "invalid": "مسار لا يقبله نظام التشغيل على هذا الجهاز"
+  },
+  "if_stopped": {
+    "checks_stop": "{count, plural, zero {يتوقف التحقق من # اشتراك حتى يعمل Arroxy مجددًا} one {يتوقف التحقق من اشتراك واحد حتى يعمل Arroxy مجددًا} two {يتوقف التحقق من اشتراكين حتى يعمل Arroxy مجددًا} few {يتوقف التحقق من # اشتراكات حتى يعمل Arroxy مجددًا} many {يتوقف التحقق من # اشتراكًا حتى يعمل Arroxy مجددًا} other {يتوقف التحقق من # اشتراك حتى يعمل Arroxy مجددًا}}",
+    "live_gap": "{count, plural, zero {ستكون هناك فجوة في # تسجيل مباشر} one {ستكون هناك فجوة في تسجيل مباشر واحد} two {ستكون هناك فجوة في تسجيلين مباشرين} few {ستكون هناك فجوة في # تسجيلات مباشرة} many {ستكون هناك فجوة في # تسجيلًا مباشرًا} other {ستكون هناك فجوة في # تسجيل مباشر}}",
+    "running": "{count, plural, zero {سيتوقف # تنزيل ثم يُستأنف عند التشغيل التالي} one {سيتوقف تنزيل واحد ثم يُستأنف عند التشغيل التالي} two {سيتوقف تنزيلان ثم يُستأنفان عند التشغيل التالي} few {ستتوقف # تنزيلات ثم تُستأنف عند التشغيل التالي} many {سيتوقف # تنزيلًا ثم يُستأنف عند التشغيل التالي} other {سيتوقف # تنزيل ثم يُستأنف عند التشغيل التالي}}"
+  },
+  "update_how": {
+    "through_core": "يحدّث Arroxy نفسه",
+    "from_app": "التحديث من التطبيق",
+    "steps": "التحديث يدويًا"
+  },
+  "rank_reason": {
+    "not_demoted": "ليس تنسيقًا يصنّفه الموقع بأنه أسوأ",
+    "compatible": "صوت AAC، الذي يعمل مع H.264 على كل الأجهزة",
+    "not_ai_upscaled": "غير مكبّر بالذكاء الاصطناعي",
+    "sdr_avoiding_hdr": "SDR، تجنّبًا لـ HDR",
+    "height_cap": "لا يتجاوز حد الارتفاع",
+    "height": "أعلى ارتفاع للصورة، أو الأقرب إلى الحد",
+    "hdr": "HDR، لأنه مفضّل",
+    "sdr": "SDR قبل HDR عند الارتفاع نفسه",
+    "frame_rate_cap": "لا يتجاوز حد معدل الإطارات",
+    "frame_rate": "أعلى معدل إطارات، أو الأقرب إلى الحد",
+    "codec": "برنامج الترميز المفضّل",
+    "container_fit": "يناسب تنسيق الملف دون تحويل",
+    "no_drc": "دون ضغط النطاق الديناميكي",
+    "channels": "القنوات الصوتية المفضّلة",
+    "lossless": "صوت بلا فقدان",
+    "sound_bitrate": "أعلى معدل بت للصوت",
+    "sound_smallest": "الصوت الأصغر حجمًا",
+    "shared": "جُلب مسبقًا لجزء آخر",
+    "fewer_parts": "لا يحمل إلا ما هو مطلوب",
+    "sound_track": "مسار صوتي مطابق لخيار «المسارات الصوتية»",
+    "subtitle_language": "بلغة ترجمة مطلوبة",
+    "subtitle_source": "من مصدر الترجمة المفضّل",
+    "largest": "الأكبر",
+    "site_best": "الذي يصنّفه الموقع في المرتبة الأعلى",
+    "converts_best": "التنسيق الذي يحوّله Arroxy بأفضل نتيجة من بين التنسيقات المتاحة"
+  },
+  "suggestion": {
+    "profile_edited": "{profile} (معدَّل)",
+    "profile_copy": "{profile} (نسخة)",
+    "new_group": "مجموعة جديدة",
+    "new_group_n": "مجموعة جديدة {n}",
+    "new_profile": "ملف تعريف جديد",
+    "new_profile_n": "ملف تعريف جديد {n}"
+  },
+  "daemon_state": {
+    "starting": "جارٍ البدء",
+    "migrating": "جارٍ تحديث قاعدة البيانات",
+    "ready": "جاهزة",
+    "failed": "تعذّر البدء",
+    "stopping": "جارٍ الإيقاف"
+  },
+  "boot_failure": {
+    "database_newer": "قاعدة البيانات من إصدار أحدث من Arroxy (إصدار قاعدة البيانات {schema})",
+    "migration_failed": "فشل تحديث قاعدة البيانات عند الإصدار {schema}",
+    "network_filesystem": "مجلد البيانات على محرك أقراص شبكي",
+    "data_folder_unwritable": "تتعذّر الكتابة في مجلد البيانات",
+    "database_corrupt": "قاعدة البيانات تالفة",
+    "database_in_use": "يستخدم برنامج آخر قاعدة البيانات",
+    "install_broken": "تثبيت Arroxy هذا تالف",
+    "start_failed": "خطأ غير متوقع: {cause}"
+  },
+  "handshake_refusal": {
+    "contract_mismatch": "إصدار العقد {daemon} هنا و{client} في العميل",
+    "not_ready": "غير جاهزة: {state}",
+    "proof_failed": "لم يتطابق الإثبات"
+  },
+  "handshake_update": {
+    "installing": "جارٍ تثبيت {version}",
+    "from_app": "التحديث من التطبيق",
+    "steps": "التحديث يدويًا",
+    "up_to_date": "محدَّث",
+    "failed": "فشل التحديث"
+  },
+  "handshake_update_how": {
+    "through_core": "يحدّث Arroxy نفسه تلقائيًا",
+    "from_app": "التحديث من التطبيق",
+    "steps": "التحديث يدويًا"
+  },
+  "not_killed": {
+    "lock_unreadable": "تعذّر على «فرض الإيقاف» تحديد البرنامج الذي يستخدم مجلد بيانات Arroxy، لذا لم يُنهِ أي شيء. يُرجى إعادة تشغيل الكمبيوتر ثم فتح Arroxy.",
+    "no_discovery": "هناك برنامج يستخدم مجلد بيانات Arroxy، لكن «فرض الإيقاف» لا يستطيع تحديده، لذا لم يُنهِ أي شيء. يُرجى إعادة تشغيل الكمبيوتر ثم فتح Arroxy.",
+    "not_daemon": "لم تعد العملية {pid} تابعة لـ Arroxy، لذا تركها «فرض الإيقاف» وشأنها، لكن لا يزال هناك ما يستخدم مجلد بيانات Arroxy. يُرجى إعادة تشغيل الكمبيوتر ثم فتح Arroxy.",
+    "kill_refused": "لم يسمح الكمبيوتر لـ «فرض الإيقاف» بإنهاء Arroxy، العملية {pid}. يُرجى إنهاء هذه العملية يدويًا من مدير المهام في النظام، ثم اختيار «فرض الإيقاف» مرة أخرى.",
+    "still_held": "تم إنهاء Arroxy، العملية {pid}، لكنه لا يزال يستخدم مجلد بياناته. يُرجى اختيار «فرض الإيقاف» مرة أخرى بعد قليل؛ وإذا ظل يستخدمه، يُرجى إعادة تشغيل الكمبيوتر."
+  },
+  "imported": {
+    "new": "هذا هو Arroxy الجديد، وقد أُعيد بناؤه من الأساس، لذا تعمل بعض الأشياء بشكل مختلف.",
+    "failed": "تعذّر نقل إعداداتك من إصدار Arroxy السابق: {reason}",
+    "came": "ما تم نقله من إصدار Arroxy السابق: {parts}",
+    "settings": "إعداداتك",
+    "profiles": "{count, plural, zero {# ملف تعريف} one {ملف تعريف واحد} two {ملفا تعريف} few {# ملفات تعريف} many {# ملف تعريف} other {# ملف تعريف}}",
+    "sign_in_source": "مصدر بيانات تسجيل الدخول",
+    "folder": "لا تزال التنزيلات تُحفظ في {folder}",
+    "own_folders": "أصبح لكل نوع من التنزيلات مجلده الخاص",
+    "no_subfolder": "لم تعد ملفات التعريف تضيف مجلدًا فرعيًا مثل «Balanced 720p»",
+    "no_subfolder_named": "لم تعد ملفات التعريف تضيف مجلدًا فرعيًا: {profiles} {count, plural, zero {تحفظ} one {يحفظ} two {يحفظان} few {تحفظ} many {تحفظ} other {تحفظ}} الآن مباشرةً في مجلد التنزيل",
+    "left": "لم يُنقل: {what}",
+    "about": "{what} ({about})",
+    "profile": "ملف التعريف «{profile}»",
+    "kept_yours_setting": "{name} (سبق تغييره هنا، ويُحتفظ بإعدادك)",
+    "kept_yours_profile": "ملف التعريف «{profile}» (سبق تغييره هنا، ويُحتفظ بنسختك)"
+  },
+  "subtitle_track": {
+    "people": "{language} من إعداد أشخاص",
+    "automatic": "{language} (مُنشأة تلقائيًا)",
+    "unknown": "لغة لا يحددها الموقع"
+  },
+  "source": {
+    "explore": "استكشاف",
+    "browser_profile": "{browser} ({profile})",
+    "browser_none": "المتصفح الذي تختاره في الإعدادات",
+    "file": "ملف ملفات تعريف الارتباط الخاص بك"
+  },
+  "action_removed": {
+    "back_to_profile": "الرجوع إلى {profile} (محذوف)",
+    "follow_profile": "اتّباع {profile} (محذوف)"
+  },
+  "action_clears": {
+    "sign_in_other_account": "تسجيل الدخول بحساب آخر (يتم أولًا تسجيل الخروج من {account} هنا)"
+  },
+  "action_from": {
+    "browser": {
+      "sign_in": "تسجيل الدخول إلى {site} في {source}",
+      "sign_in_other_account": "تسجيل الدخول إلى {site} بحساب آخر في {source}",
+      "get_access": "الحصول على صلاحية الوصول إلى {site} في {source}",
+      "confirm_at_site": "تأكيد الهوية على {site} في {source}"
+    },
+    "file": {
+      "sign_in": "تسجيل الدخول إلى {site} في متصفح، ثم تصدير ملف ملفات تعريف الارتباط مجددًا",
+      "sign_in_other_account": "تسجيل الدخول إلى {site} بحساب آخر في متصفح، ثم تصدير ملفات تعريف الارتباط إلى ملف مرة أخرى",
+      "get_access": "احصل على صلاحية الوصول إلى {site} في متصفح، ثم صدّر ملفات تعريف الارتباط إلى ملف مرة أخرى",
+      "confirm_at_site": "تأكيد الهوية على {site} في متصفح، ثم تصدير ملف ملفات تعريف الارتباط مجددًا"
+    }
+  },
+  "hold_help": {
+    "sign_in": {
+      "sign_in": "لا يعرض {site} هذا المحتوى إلا للمستخدمين الذين سجّلوا الدخول. بعد تسجيل الدخول إلى {site}، يُستأنف التنزيل تلقائيًا.",
+      "age": "لا يعرض {site} هذا المحتوى إلا للحسابات التي بلغ أصحابها السن المطلوبة. عند تسجيل الدخول إلى {site} بأحدها، يتابع التنزيل تلقائيًا.",
+      "members": "لا يعرض {site} هذا المحتوى إلا للحسابات التي يسمح بها مالكه. عند تسجيل الدخول إلى {site} بأحدها، يتابع التنزيل تلقائيًا.",
+      "private": "لا يعرض {site} هذا المحتوى إلا للحسابات التي يسمح بها مالكه. عند تسجيل الدخول إلى {site} بأحدها، يتابع التنزيل تلقائيًا.",
+      "unknown": "تعذّر على Arroxy الحصول على هذا المحتوى من {site} بدون تسجيل الدخول. ربما لا يعرضه {site} إلا للمستخدمين الذين سجّلوا الدخول. بعد تسجيل الدخول إلى {site}، يُستأنف التنزيل تلقائيًا.",
+      "connection": "يرفض {site} اتصال هذا الكمبيوتر ما دام لم يتم تسجيل الدخول. عند تسجيل الدخول إلى {site}، يتابع التنزيل تلقائيًا.",
+      "expired": "انتهت صلاحية تسجيل الدخول إلى {site}. بعد تسجيل الدخول مجددًا، يُستأنف التنزيل تلقائيًا.",
+      "chosen": "تم ضبط التنزيلات من {site} لتتم مع تسجيل الدخول، لكن لم يُسجَّل الدخول إلى {site} في Arroxy. يمكن تسجيل الدخول، أو السماح لهذا التنزيل بالمحاولة دونه.",
+      "own_list": "هذه قائمتك الخاصة على {site}، ولا يعرضها {site} إلا لك. بعد تسجيل الدخول إلى {site}، يُستأنف التنزيل تلقائيًا.",
+      "refused": "رفض {site} تسجيل الدخول. يُرجى تسجيل الدخول مجددًا، وسيُستأنف التنزيل تلقائيًا.",
+      "no_access": "لا يمكن للحساب المسجَّل به الدخول إلى {site} رؤية هذا المحتوى. يُرجى تسجيل الدخول بحساب آخر، وسيُستأنف التنزيل تلقائيًا.",
+      "account_age": "لا يعرض {site} هذا المحتوى إلا للحسابات التي تستوفي شرط العمر، والحساب الحالي لا يستوفيه. يُرجى تسجيل الدخول بحساب يستوفيه، وسيُستأنف التنزيل تلقائيًا.",
+      "account_members": "لا يعرض {site} هذا المحتوى إلا لأعضاء القناة، والحساب الحالي ليس منهم. يُرجى تسجيل الدخول بحساب عضو، وسيُستأنف التنزيل تلقائيًا.",
+      "user_agent": "يطلب {site} تسجيل الدخول من متصفح يتعرّف عليه. يُرجى تسجيل الدخول عبر «استكشاف»، وسيُستأنف التنزيل تلقائيًا."
+    },
+    "allowance": {
+      "shared": "يقرأ {engine} محتوى {site} باستخدام مفتاح يتشاركه جميع مستخدميه. يُستأنف التنزيل تلقائيًا عند تجدّد حصة هذا المفتاح. ومع مفتاح {site} خاص بك، يُستأنف الآن.",
+      "unkeyed": "يقرأ {engine} محتوى {site} باستخدام مفتاح يتشاركه جميع مستخدميه. يُستأنف التنزيل تلقائيًا عند تجدّد حصة هذا المفتاح.",
+      "own": "يُستأنف التنزيل تلقائيًا عند إعادة ضبط الحد المسموح."
+    },
+    "no_connection": "لا يوجد رد من خادم تنزيل {tool}. إذا كان الاتصال بالإنترنت متاحًا، فقد يلزم VPN أو خادم وكيل: يُرجى تفعيل الخادم الوكيل للنظام أو وضع TUN في VPN، أو تعيين خادم وكيل في «الإعدادات» في Arroxy.",
+    "no_answer": "إذا كان الاتصال بالإنترنت متاحًا، فقد يلزم VPN أو خادم وكيل للوصول إلى {site}: يُرجى تفعيل الخادم الوكيل للنظام أو وضع TUN في VPN، أو تعيين خادم وكيل في «الإعدادات» في Arroxy."
+  },
+  "failure_help": {
+    "not_read": "ربما تغيّرت الصفحة. يحصل Arroxy على أدوات تنزيل أحدث فور صدورها.",
+    "no_access": "رفض {site} الطلب بدون تسجيل الدخول ومع تسجيل الدخول.",
+    "sign_in_off": {
+      "sign_in": "لا يعرض {site} هذا المحتوى إلا للمستخدمين الذين سجّلوا الدخول.",
+      "age": "لا يعرض {site} هذا المحتوى إلا للحسابات التي بلغ أصحابها السن المطلوبة.",
+      "members": "لا يعرض {site} هذا المحتوى إلا للحسابات التي يسمح بها مالكه.",
+      "private": "لا يعرض {site} هذا المحتوى إلا للحسابات التي يسمح بها مالكه.",
+      "unknown": "تعذّر على Arroxy الحصول على هذا المحتوى من {site} بدون تسجيل الدخول. ربما لا يعرضه {site} إلا للمستخدمين الذين سجّلوا الدخول.",
+      "connection": "يرفض {site} اتصال هذا الكمبيوتر ما دام لم يتم تسجيل الدخول.",
+      "own_list": "هذه قائمتك الخاصة على {site}، ولا يعرضها {site} إلا لك."
+    }
+  },
+  "tried": {
+    "refused": "{identity, select, signed_in {مع تسجيل الدخول، رُفضت محاولة {engine}.} other {دون تسجيل الدخول، رُفضت محاولة {engine}.}}",
+    "bot_check": "{identity, select, signed_in {مع تسجيل الدخول، تم رفض {engine} لاعتباره برنامجًا آليًا.} other {دون تسجيل الدخول، تم رفض {engine} لاعتباره برنامجًا آليًا.}}",
+    "turned_away": "{identity, select, signed_in {مع تسجيل الدخول، رفض {site} طلب {engine}.} other {دون تسجيل الدخول، رفض {site} طلب {engine}.}}",
+    "nothing": "{identity, select, signed_in {مع تسجيل الدخول، لم يعثر {engine} على شيء لتنزيله.} other {دون تسجيل الدخول، لم يعثر {engine} على شيء لتنزيله.}}",
+    "unreadable": "{identity, select, signed_in {مع تسجيل الدخول، تعذّر على {engine} قراءة صفحة {site}.} other {دون تسجيل الدخول، تعذّر على {engine} قراءة صفحة {site}.}}",
+    "allowance": "{identity, select, signed_in {مع تسجيل الدخول، استنفد {engine} حصته الخاصة لدى {site}.} other {دون تسجيل الدخول، استنفد {engine} حصته الخاصة لدى {site}.}}",
+    "no_reader": "{identity, select, signed_in {مع تسجيل الدخول، لا يدعم {engine} هذا النوع من الروابط.} other {دون تسجيل الدخول، لا يدعم {engine} هذا النوع من الروابط.}}",
+    "too_many": "{identity, select, signed_in {مع تسجيل الدخول، أُوقف {engine} بعد عدد كبير جدًا من الطلبات.} other {دون تسجيل الدخول، أُوقف {engine} بعد عدد كبير جدًا من الطلبات.}}",
+    "too_slow": "{identity, select, signed_in {مع تسجيل الدخول، لم يستجب {engine} في الوقت المحدد.} other {بدون تسجيل الدخول، لم يستجب {engine} في الوقت المحدد.}}",
+    "gone": "{identity, select, signed_in {مع تسجيل الدخول، لم يعثر {engine} على شيء في هذا الرابط.} other {دون تسجيل الدخول، لم يعثر {engine} على شيء في هذا الرابط.}}",
+    "sign_in": "{identity, select, signed_in {مع تسجيل الدخول، طلب {site} من {engine} تسجيل الدخول.} other {دون تسجيل الدخول، طلب {site} من {engine} تسجيل الدخول.}}",
+    "age": "{identity, select, signed_in {مع تسجيل الدخول، أبلغ {site} أداة {engine} بأن هذا المحتوى مقيّد بالعمر.} other {دون تسجيل الدخول، أبلغ {site} أداة {engine} بأن هذا المحتوى مقيّد بالعمر.}}",
+    "members": "{identity, select, signed_in {مع تسجيل الدخول، أبلغ {site} أداة {engine} بأن هذا المحتوى مخصص للحسابات التي يسمح بها مالكه.} other {دون تسجيل الدخول، أبلغ {site} أداة {engine} بأن هذا المحتوى مخصص للحسابات التي يسمح بها مالكه.}}",
+    "private": "{identity, select, signed_in {مع تسجيل الدخول، أبلغ {site} أداة {engine} بأن هذا المحتوى مخصص للحسابات التي يسمح بها مالكه.} other {دون تسجيل الدخول، أبلغ {site} أداة {engine} بأن هذا المحتوى مخصص للحسابات التي يسمح بها مالكه.}}"
+  },
+  "fix_after": {
+    "hold": "يعيد Arroxy التحقق تلقائيًا",
+    "failure": "ثم أعِد محاولة التنزيل"
+  },
+  "place": {
+    "downloads": "التنزيلات",
+    "music": "الموسيقى",
+    "videos": "مقاطع الفيديو",
+    "movies": "الأفلام",
+    "desktop": "سطح المكتب",
+    "documents": "المستندات",
+    "pictures": "الصور",
+    "home": "المجلد الرئيسي"
+  },
+  "tool": {
+    "yt-dlp": {
+      "about": "تنزيل الفيديو والصوت من YouTube ومواقع أخرى كثيرة"
+    },
+    "gallery-dl": {
+      "about": "تُنزّل الصور والمنشورات من المعارض ومواقع التواصل الاجتماعي"
+    },
+    "ffmpeg": {
+      "about": "تدمج الفيديو والصوت وتحوّلهما وتقصّهما"
+    },
+    "aria2": {
+      "about": "تنزيل ملفات التورنت والملفات الكبيرة عبر عدة اتصالات"
+    },
+    "bgutils": {
+      "about": "تنشئ إثباتات الموقع التي يطلبها YouTube"
+    },
+    "js-runtime": {
+      "name": "بيئة تشغيل JavaScript",
+      "about": "تشغّل النصوص البرمجية التي يحتاج إليها مشغّل YouTube وإثباتات الموقع"
+    },
+    "vibe-server": {
+      "about": "إنشاء نصوص الفيديو من الكلام"
+    }
+  },
+  "value": {
+    "BuiltInCode": {
+      "best": "أفضل جودة",
+      "2160p": "فيديو 4K",
+      "1440p": "فيديو 1440p",
+      "1080p": "فيديو 1080p",
+      "720p": "فيديو 720p",
+      "480p": "فيديو 480p",
+      "tv_1080p": "1080p لأجهزة التلفزيون",
+      "tv_720p": "720p لأجهزة التلفزيون",
+      "tv_480p": "480p لأجهزة التلفزيون",
+      "share": "للمشاركة",
+      "audio": "الصوت فقط",
+      "subtitles": "الترجمة فقط",
+      "everything": "كل شيء",
+      "images": "الصور",
+      "documents": "المستندات",
+      "no_sound": "فيديو بدون صوت",
+      "240p": "فيديو 240p",
+      "144p": "فيديو 144p"
+    },
+    "StartingGroupCode": {
+      "video": "فيديو",
+      "tvs": "لأجهزة التلفزيون",
+      "other": "أخرى",
+      "yours": "ملفات التعريف الخاصة بك"
+    },
+    "LayerCode": {
+      "defaults": "إعداداتك الافتراضية",
+      "profile": "ملف التعريف",
+      "add": "هذا التنزيل",
+      "task": "هذا التنزيل",
+      "started": "ما بدأ به هذا التنزيل",
+      "list": "القائمة",
+      "type_defaults": "إعداداتك الافتراضية لهذا النوع من المكتبات"
+    },
+    "ChoicesReach": {
+      "task": "هذا التنزيل فقط",
+      "entries": "هذه القائمة وكل تنزيل تضيفه",
+      "unknown": "هذا التنزيل، وكل تنزيل يضيفه إذا تبيّن أن رابطه يشير إلى قائمة"
+    },
+    "ChoiceKey": {
+      "kind": "ما يتم تنزيله",
+      "quality": {
+        "height": "أعلى جودة",
+        "formats": "التنسيقات",
+        "codec": "برنامج ترميز الفيديو",
+        "frameRate": "أعلى معدل إطارات",
+        "sound": "جودة الصوت",
+        "aiUpscaled": "صور مكبّرة بالذكاء الاصطناعي",
+        "channels": "قنوات الصوت"
+      },
+      "convert": {
+        "missing": "التحويل عند عدم توفره في الموقع",
+        "quality": "جودة التحويل",
+        "speed": "سرعة التحويل"
+      },
+      "soundTracks": "المسارات الصوتية",
+      "itemOrList": "فيديو ضمن قائمة",
+      "subtitles": {
+        "languages": "لغات الترجمة",
+        "sources": "مصدر الترجمة",
+        "format": "تنسيق الترجمة",
+        "place": "مكان حفظ ملفات الترجمة",
+        "tracks": "مسارات الترجمة"
+      },
+      "embed": {
+        "subtitles": "الترجمة داخل ملف الفيديو",
+        "chapters": "الفصول في الملف",
+        "tags": "العلامات في الملف",
+        "cover": "الغلاف في الملف"
+      },
+      "cover": {
+        "shape": "شكل الغلاف"
+      },
+      "loudness": "شدة صوت متساوية",
+      "split": {
+        "chapters": "التقسيم إلى فصول",
+        "keepWhole": "الاحتفاظ بالملف الكامل أيضًا"
+      },
+      "extras": {
+        "subtitles": "الترجمة كملفات منفصلة",
+        "thumbnail": "الصورة المصغّرة كملف",
+        "description": "الوصف كملف",
+        "nfo": "ملف معلومات لخوادم الوسائط (.nfo)",
+        "playlist": "ملف قائمة تشغيل (.m3u)",
+        "transcript": "نص الفيديو المستخرج من الصوت",
+        "listFiles": "ملفات القائمة نفسها"
+      },
+      "folder": "المجلد",
+      "names": {
+        "item": "اسم الملف",
+        "list": "مجلد القائمة",
+        "channel": "مجلد القناة",
+        "album": "مجلد الألبوم",
+        "show": "مجلد البرنامج",
+        "season": "مجلد الموسم",
+        "course": "مجلد الدورة",
+        "series": "مجلد السلسلة",
+        "uploader": "مجلد القائم بالرفع"
+      },
+      "entries": "العناصر المطلوبة",
+      "howMany": "العدد",
+      "order": "الترتيب",
+      "duplicates": "العناصر التي سبق تنزيلها",
+      "filter": {
+        "title": "العنوان يتضمّن",
+        "live": "البث المباشر",
+        "duration": "المدة",
+        "date": "التاريخ",
+        "views": "المشاهدات",
+        "media": "الأجزاء المطلوب الاحتفاظ بها",
+        "size": "الحجم",
+        "language": "اللغات",
+        "position": "الموضع في القائمة",
+        "tab": "علامات تبويب القناة"
+      },
+      "container": {
+        "video": "نوع ملف الفيديو",
+        "audio": "نوع ملف الصوت",
+        "images": "نوع ملف الصور",
+        "documents": "نوع ملف المستند"
+      },
+      "audioBitrate": "معدل البت عند التحويل",
+      "sponsorBlock": {
+        "mode": "مقاطع الرعاية",
+        "categories": "أنواع مقاطع الرعاية"
+      },
+      "libraryType": "نوع المكتبة",
+      "files": "الملفات المطلوبة",
+      "section": {
+        "range": "الجزء المطلوب تنزيله"
+      },
+      "cut": "طريقة القص",
+      "liveEnd": "وقت انتهاء التسجيل المباشر",
+      "seedLimit": "مدة المشاركة"
+    },
+    "ToolState": {
+      "ready": "جاهزة",
+      "update_held": "سيتم التحديث عند استئناف التنزيلات",
+      "setup_held": "سيتم الإعداد عند استئناف التنزيلات",
+      "setting_up": "جارٍ الإعداد",
+      "updating": "جارٍ التحديث",
+      "offline": "في انتظار الاتصال بالإنترنت",
+      "missing": "غير مثبّتة",
+      "failed": "فشل الإعداد"
+    },
+    "NoInstall": {
+      "no_manager": "لا يوجد على الكمبيوتر الذي يعمل عليه Arroxy مدير حزم يمكن لـ Arroxy استخدامه لتثبيتها",
+      "not_shipped": "لا يوفّر أي مدير حزم على الكمبيوتر الذي يعمل عليه Arroxy إصدارًا حديثًا منها؛ قد يوفّره Homebrew أو pipx",
+      "sandboxed": "يعمل Arroxy في بيئة معزولة، لذا لا يمكنه استخدام مديري الحزم في الكمبيوتر لتثبيتها",
+      "site_proofs": "لا يشغّل Arroxy إلا BgUtils الخاص به؛ ومن دونه قد ترفض مواقع مثل YouTube التنزيلات"
+    },
+    "ImportLeft": {
+      "queue": "قائمة الانتظار",
+      "history": "سجل التنزيلات",
+      "explore_sign_ins": "عمليات تسجيل الدخول التي تمت في استكشاف",
+      "browser_sites": "المواقع التي تقرأ بيانات تسجيل الدخول في المتصفح",
+      "custom_pacing": "الفواصل الزمنية المخصّصة بين الطلبات",
+      "socks4_proxy": "خادم وكيل من نوع SOCKS4",
+      "proxy_unfit": "عنوان خادم وكيل لا يمكن لـ Arroxy استخدامه",
+      "retry_count": "عدد مرات إعادة المحاولة، لأن Arroxy يعيد المحاولة تلقائيًا الآن",
+      "ffprobe_only": "نسختك من ffprobe بدون نسختك من FFmpeg",
+      "hotkey_unfit": "اختصار تنزيل لا يمكن لـ Arroxy استخدامه",
+      "template_unfit": "قالب اسم ملف يتعذّر على Arroxy استخدامه",
+      "profile_subfolder": "المجلد الفرعي لملف تعريف",
+      "icon_unfit": "رمز ملف تعريف",
+      "inside_old_folder": "ملف داخل مجلد إصدار Arroxy السابق",
+      "refused": "إعداد رفضه Arroxy",
+      "kept_yours": "إعداد سبق تغييره هنا، ويبقى على القيمة التي اخترتها"
+    },
+    "ImportGroup": {
+      "downloads": "مجلد التنزيل وأسماء الملفات وتفضيلات التنزيل",
+      "network": "الخادم الوكيل وحد السرعة وتباعد الطلبات والاتصالات",
+      "preferences": "المظهر واللغة والاختصار والروابط المنسوخة وإغلاق النافذة والتنزيلات المكتملة",
+      "sign_in": "مصدر بيانات تسجيل الدخول",
+      "tools": "نُسخك الخاصة من yt-dlp وFFmpeg"
+    },
+    "ImportFailed": {
+      "permission": "لا يملك Arroxy إذنًا بقراءتها",
+      "io": "تعذّرت قراءتها",
+      "not_a_file": "ملفها ليس ملفًا عاديًا",
+      "timed_out": "استغرقت قراءتها وقتًا طويلاً جدًا",
+      "too_large": "ملفها كبير جدًا",
+      "unparsable": "ملفها تالف",
+      "interrupted": "توقف Arroxy قبل الانتهاء",
+      "error": "واجه Arroxy خطأً",
+      "gone": "لم تعد موجودة"
+    },
+    "UnsetMeaning": {
+      "no_limit": "بلا حد",
+      "automatic": "تلقائي",
+      "arroxys": "الخاص بـ Arroxy",
+      "shared": "مفتاح مشترك",
+      "none": "لا شيء",
+      "unanswered": "لم تتم الإجابة بعد"
+    },
+    "SettingUnsupported": {
+      "checkout": "يعمل Arroxy هنا من شفرته المصدرية، ولا يمكن لأي تسجيل دخول تشغيله",
+      "not_moved": "يجب نقل Arroxy إلى مجلد «التطبيقات» وفتحه من هناك، حتى يمكن تشغيله عند تسجيل الدخول",
+      "sandboxed": "في Flatpak أو Snap، لا يمكن لـ Arroxy إضافة نفسه إلى ما يبدأ عند تسجيل الدخول",
+      "data_folder": "يحفظ Arroxy هذا بياناته في مجلد آخر لا يفتحه تسجيل الدخول: يجب فتح Arroxy بمجلد بياناته المعتاد لتشغيله عند تسجيل الدخول"
+    },
+    "VideoCodec": {
+      "other": "برنامج ترميز آخر"
+    },
+    "AudioCodec": {
+      "other": "برنامج ترميز آخر"
+    },
+    "PassOp": {
+      "merge": "دمج الصورة والصوت",
+      "extract": "استخراج الصوت أو الصورة",
+      "convert": "تحويل الصوت",
+      "convert_picture": "تحويل الصورة",
+      "embed": "إضافة الترجمة والفصول والعلامات",
+      "cut": "قص",
+      "split": "التقسيم إلى فصول",
+      "inspect": "فحص الملفات"
+    },
+    "StepState": {
+      "planned": "لاحقًا",
+      "waiting": "في الانتظار",
+      "running": "قيد التشغيل الآن",
+      "done": "مكتمل",
+      "failed": "فشل",
+      "skipped": "غير مطلوب"
+    },
+    "EncoderPlace": {
+      "cpu": "المعالج",
+      "gpu": "بطاقة الرسومات"
+    },
+    "EncoderTest": {
+      "passed": "اجتاز اختبار Arroxy",
+      "failed": "فشل في اختبار Arroxy، لذا يتولى المعالج التحويل",
+      "untested": "لم يُختبر بعد"
+    },
+    "EncoderId": {
+      "libx264": "المعالج، H.264 (x264)",
+      "libx265": "المعالج، H.265 (x265)",
+      "libsvtav1": "المعالج، AV1 (SVT-AV1)",
+      "h264_videotoolbox": "بطاقة رسومات Apple، H.264",
+      "hevc_videotoolbox": "بطاقة رسومات Apple، H.265",
+      "h264_nvenc": "بطاقة رسومات NVIDIA، H.264",
+      "hevc_nvenc": "بطاقة رسومات NVIDIA، H.265",
+      "av1_nvenc": "بطاقة رسومات NVIDIA، AV1",
+      "h264_qsv": "بطاقة رسومات Intel، H.264",
+      "hevc_qsv": "بطاقة رسومات Intel، H.265",
+      "av1_qsv": "بطاقة رسومات Intel، AV1",
+      "h264_amf": "بطاقة رسومات AMD، H.264",
+      "hevc_amf": "بطاقة رسومات AMD، H.265",
+      "av1_amf": "بطاقة رسومات AMD، AV1"
+    },
+    "AddOutcome": {
+      "created": "تمت الإضافة",
+      "partial": "إضافة جزئية",
+      "existing": "موجود",
+      "refused": "مرفوض"
+    },
+    "NoteKind": {
+      "highlight": "أبرز التغييرات",
+      "fix": "الإصلاحات",
+      "note": "معلومات مفيدة"
+    },
+    "DevicePref": {
+      "theme": "السمة",
+      "zoom": "حجم النص وعناصر التحكم",
+      "language": "اللغة",
+      "searchEngine": "محرّك البحث",
+      "notifications": "إعلامي عندما يحتاج Arroxy إليّ",
+      "clipboardWatch": "لصق الروابط المنسوخة تلقائيًا",
+      "hotkeyOn": "اختصار التنزيل",
+      "closeToTray": "متابعة التنزيل بعد إغلاق النافذة",
+      "activeProfile": "ملف التعريف للتنزيلات الجديدة"
+    }
+  },
+  "choice": {
+    "section": {
+      "whole": "الفيديو كاملًا",
+      "from": "من {from}",
+      "to": "حتى {to}",
+      "both": "من {from} إلى {to}"
+    },
+    "soundTracks": {
+      "auto": "لغتك، وإلا فالأصلية",
+      "single": "الأصلية فقط",
+      "selected": "اللغات المحدّدة",
+      "all": "الكل"
+    },
+    "seedLimit": {
+      "ratio": "{ratio, plural, zero {حتى تبلغ البيانات المشارَكة حجمه مضروبًا في {ratio, number}} one {حتى تساوي البيانات المشارَكة حجمه} two {حتى تبلغ البيانات المشارَكة ضعف حجمه} few {حتى تبلغ البيانات المشارَكة حجمه مضروبًا في {ratio, number}} many {حتى تبلغ البيانات المشارَكة حجمه مضروبًا في {ratio, number}} other {حتى تبلغ البيانات المشارَكة حجمه مضروبًا في {ratio, number}}}",
+      "seeded": "لمدة {hours, plural, zero {# ساعة} one {ساعة واحدة} two {ساعتين} few {# ساعات} many {# ساعة} other {# ساعة}}",
+      "days": "لمدة {days, plural, zero {# يوم} one {يوم واحد} two {يومين} few {# أيام} many {# يومًا} other {# يوم}}"
+    },
+    "ask": "السؤال في كل مرة",
+    "on": "مفعّل",
+    "off": "غير مفعّل",
+    "any": "بلا حد",
+    "all": "الكل",
+    "height": "{n}p",
+    "fps": "{n} إطار/ث",
+    "itemOrList": {
+      "item": "هذا الفيديو فقط",
+      "list": "القائمة كاملة"
+    },
+    "subtitles": {
+      "languages": {
+        "auto": "لغة التنزيل"
+      },
+      "sources": {
+        "uploaded_first": "يدوية، وإلا فتلقائية",
+        "both": "ترجمة بشرية وتلقائية",
+        "uploaded": "ترجمة بشرية فقط",
+        "automatic": "ترجمة تلقائية فقط"
+      }
+    },
+    "order": {
+      "list": "حسب ترتيب القائمة",
+      "reversed": "ترتيب معكوس"
+    },
+    "duplicates": {
+      "skip_present": "التخطي إن كان موجودًا",
+      "skip_ever_had": "التخطي إن سبق تنزيله",
+      "again": "التنزيل مرة أخرى"
+    },
+    "filter": {
+      "live": {
+        "include": "تضمين",
+        "exclude": "استبعاد",
+        "only": "البث المباشر فقط"
+      },
+      "media": {
+        "video": "فيديوهات",
+        "audio": "صوت",
+        "image": "صور",
+        "document": "مستندات"
+      },
+      "tab": {
+        "videos": "الفيديوهات",
+        "streams": "البثوث المباشرة السابقة",
+        "podcasts": "البودكاست",
+        "playlists": "قوائم التشغيل",
+        "releases": "الإصدارات",
+        "channels": "القنوات"
+      }
+    },
+    "container": {
+      "video": {
+        "auto": "الأنسب"
+      },
+      "audio": {
+        "auto": "كما يقدّمه الموقع"
+      }
+    },
+    "audioBitrate": {
+      "128": "128 كيلوبت/ثانية",
+      "192": "192 كيلوبت/ثانية",
+      "256": "256 كيلوبت/ثانية",
+      "320": "320 كيلوبت/ثانية"
+    },
+    "quality": {
+      "codec": {
+        "any": "الأفضل للجودة المحدّدة",
+        "av1": "AV1، الأصغر حجمًا",
+        "h264": "H.264، يعمل على كل الأجهزة",
+        "compatible": "لأجهزة التلفزيون الذكية (H.264 وAAC)"
+      },
+      "hdr": {
+        "auto": "SDR عند توفّره",
+        "prefer": "تفضيل HDR",
+        "avoid": "تجنّب HDR"
+      },
+      "sound": {
+        "best": "الأفضل",
+        "smallest": "أصغر ملف",
+        "lossless": "بدون فقدان"
+      }
+    },
+    "cover": {
+      "shape": {
+        "served": "كما يقدّمها الموقع",
+        "square": "مربّع، مع الاقتصاص حول المنتصف"
+      }
+    },
+    "loudness": {
+      "off": "إيقاف",
+      "tags": "الوسوم فقط: المشغّلات توازن مستوى الصوت",
+      "adjust": "ضبط الصوت عند تحويله"
+    },
+    "convert": {
+      "quality": {
+        "auto": "يبدو مطابقًا للملف الذي تم تنزيله",
+        "higher": "أعلى: ملف أكبر",
+        "smaller": "ملفات أصغر: فقدان ملحوظ في الجودة"
+      },
+      "speed": {
+        "auto": "متوازن",
+        "faster": "أسرع: ملف أكبر",
+        "slower": "أبطأ: ملف أصغر"
+      }
+    },
+    "sponsorBlock": {
+      "mode": {
+        "off": "إبقاء",
+        "mark": "تمييز كفصول",
+        "cut": "قصّ"
+      },
+      "categories": {
+        "sponsor": "الرعاة",
+        "intro": "المقدمات",
+        "outro": "الخواتيم",
+        "selfpromo": "الترويج الذاتي",
+        "music_offtopic": "أجزاء غير موسيقية",
+        "preview": "المعاينات",
+        "filler": "الحشو"
+      }
+    },
+    "libraryType": {
+      "general": "عامة",
+      "channels": "القنوات",
+      "music": "الموسيقى",
+      "podcasts": "البودكاست",
+      "shows": "المسلسلات والبرامج",
+      "films": "الأفلام",
+      "courses": "الدورات التدريبية",
+      "manga": "المانغا والقصص المصوّرة",
+      "books": "الكتب والكتب الصوتية",
+      "pictures": "الصور"
+    },
+    "entries": {
+      "all": "الكل"
+    },
+    "none": "لا شيء",
+    "gentle": {
+      "off": "إيقاف",
+      "balanced": "بلطف",
+      "careful": "بلطف شديد"
+    },
+    "inherit": "كما في الإعدادات الأعمّ",
+    "place": {
+      "downloads": "مجلد التنزيلات",
+      "music": "مجلد الموسيقى",
+      "videos": "مجلد الفيديوهات",
+      "pictures": "مجلد الصور",
+      "documents": "مجلد المستندات",
+      "desktop": "مجلد سطح المكتب"
+    },
+    "encoder": {
+      "auto": "تلقائي",
+      "cpu": "لا تُستخدم أبدًا: المعالج فقط"
+    },
+    "range": {
+      "any": {
+        "min": "{min} على الأقل",
+        "max": "{max} على الأكثر",
+        "both": "{min} إلى {max}"
+      },
+      "day": {
+        "min": "من {min}",
+        "max": "حتى {max}",
+        "both": "{min} إلى {max}"
+      },
+      "place": {
+        "min": "من الموضع {min}",
+        "max": "حتى الموضع {max}",
+        "both": "المواضع من {min} إلى {max}"
+      }
+    }
+  },
+  "format": {
+    "kbps": "{n} كيلوبت/ث",
+    "aboutSize": "حوالي {size}"
+  },
+  "status": {
+    "done": "اكتمل {ended}",
+    "conversionFailed": "فشل تحويل الصورة",
+    "doneMade": "اكتمل {ended} · {height}p {to}، {size}",
+    "doneMadeSdr": "اكتمل {ended} · {height}p {to} SDR، {size}",
+    "doneSized": "اكتمل {ended} · {size}",
+    "cancelled": "أُلغي {ended}",
+    "failed": "فشل: {reason}",
+    "paused": "متوقف مؤقتًا",
+    "pausedAt": "متوقف مؤقتًا عند {done} من {total}",
+    "pausedAdd": "متوقف مؤقتًا مع باقي الروابط المضافة معه",
+    "pausedAll": "متوقف مؤقتًا مع كل التنزيلات",
+    "heldUntil": "{reason} (إعادة المحاولة {until})",
+    "inLine": "بانتظار دوره",
+    "fetching": "{done} من {total} · {rate}/ث",
+    "fetchingEta": "{done} من {total} · {rate}/ث · الوقت المتبقي {eta}",
+    "fetchingNoRate": "{done} من {total}",
+    "fetchingSoFar": "{done} حتى الآن · {rate}/ث",
+    "fetchingSoFarNoRate": "{done} حتى الآن",
+    "downloading": "جارٍ التنزيل",
+    "pass": {
+      "merge": "جارٍ دمج الصورة والصوت",
+      "extract": "جارٍ استخراج الصوت",
+      "convert": "جارٍ تحويل الصوت",
+      "convert_picture": "جارٍ تحويل الصورة",
+      "embed": "جارٍ إضافة الترجمة والعلامات",
+      "cut": "جارٍ القص",
+      "split": "جارٍ التقسيم إلى فصول",
+      "inspect": "جارٍ فحص الملفات",
+      "other": "جارٍ معالجة الملفات"
+    },
+    "convertingTo": "جارٍ تحويل الصورة إلى {to}",
+    "passingLeft": "{what} · {percent} · يتبقى {left} تقريبًا",
+    "delivering": "جارٍ النقل إلى المجلد",
+    "seeding": "جارٍ المشاركة مع الآخرين",
+    "segments": "جارٍ البحث عن مقاطع الرعاية",
+    "lookingUp": "جارٍ قراءة الرابط",
+    "lookedUp": "تمت قراءة الرابط، والتنزيل جاهز للبدء",
+    "ask": {
+      "entries": "اختيار العناصر المطلوب تنزيلها",
+      "howMany": "تحديد عدد العناصر المطلوب تنزيلها",
+      "quality": {
+        "formats": "اختيار الجودة"
+      },
+      "itemOrList": "اختيار الفيديو أو القائمة بأكملها",
+      "files": "اختيار الملفات",
+      "section": {
+        "range": "اختيار الجزء المطلوب تنزيله"
+      },
+      "other": "في انتظار خياراتك"
+    },
+    "inLineAfter": "بانتظار دوره · بعد {count, plural, zero {# تحويل} one {تحويل واحد} two {تحويلين} few {# تحويلات} many {# تحويلًا} other {# تحويل}}",
+    "inLineAt": "بانتظار دوره، رقم {position, number}",
+    "queue": {
+      "allPaused": "كل التنزيلات متوقفة مؤقتًا",
+      "downloading": "{count, plural, =0 {لا يوجد تنزيل حاليًا} zero {# قيد التنزيل} one {# قيد التنزيل} two {# قيد التنزيل} few {# قيد التنزيل} many {# قيد التنزيل} other {# قيد التنزيل}}",
+      "needYou": "{count, plural, zero {# بانتظار إجراء منك} one {# بانتظار إجراء منك} two {# بانتظار إجراء منك} few {# بانتظار إجراء منك} many {# بانتظار إجراء منك} other {# بانتظار إجراء منك}}"
+    }
+  },
+  "setting": {
+    "load_limit": "عدد عناصر القائمة التي يتم فحصها في كل مرة",
+    "load_limitHint": "عدد فيديوهات قائمة التشغيل التي يعرضها السؤال، أو التي تُعالَج عند المرور على القائمة، في كل مرة.",
+    "speed_limit": "حد السرعة",
+    "speed_limitHint": "لكل التنزيلات معًا.",
+    "route": "الاتصال",
+    "gentle": "تخفيف الضغط على المواقع",
+    "gentleHint": "يتم الانتظار مدة أطول بين الطلبات، فتقل احتمالية الحظر من المواقع.",
+    "sign_in_mode": "مصدر بيانات تسجيل الدخول",
+    "sign_in_use": "استخدام تسجيل دخولك إلى الموقع",
+    "cookies_file": "ملف cookies.txt",
+    "browser": "ملف تعريف المتصفح",
+    "slots": {
+      "network": "التنزيلات المتزامنة",
+      "probe": "عدد الروابط التي يتم فحصها في الوقت نفسه",
+      "cpu": "عمليات التحويل المتزامنة",
+      "gpu": "عمليات بطاقة الرسومات المتزامنة",
+      "upload": "عدد التورنتات التي تتم مشاركتها في الوقت نفسه",
+      "cpuHint": "التحويل باستخدام المعالج؛ وكل عملية تستهلك معظم طاقته."
+    },
+    "connections": "عدد الاتصالات لكل ملف",
+    "start_at_login": "فتح Arroxy عند تسجيل الدخول",
+    "start_at_loginHint": "يبقى Arroxy متاحًا في شريط القوائم أو علبة النظام، لذا يعمل اختصار التنزيل منذ البداية.",
+    "remove_done": "إزالة التنزيلات المكتملة",
+    "remove_doneHint": "تتم إزالة التنزيل المكتمل من «المنتهية» بعد 5 ثوانٍ من انتهائه، وتبقى ملفاته في مكانها. أما التنزيلات الفاشلة والملغاة فتبقى، وكذلك التنزيلات التي تحمل تنبيهًا، مثل تنزيل مكرّر، والتنزيلات التي لا تزال قيد البذر.",
+    "usage_reports": "إرسال تقارير استخدام مجهولة الهوية",
+    "usage_reportsHint": "مرة يوميًا: إصدار Arroxy، ونظامك ولغتك، ونتيجة إعداد أدواته، ولكل موقع ما إذا كانت كل أداة تنزيل قد نجحت. لا تتضمن أبدًا روابطك أو ملفاتك أو بيانات تسجيل الدخول.",
+    "usage_reportsUnanswered": "لم تتم الإجابة بعد، لذا لا يُرسَل أي شيء. مرة يوميًا: إصدار Arroxy، ونظامك ولغتك، ونتيجة إعداد أدواته، ولكل موقع ما إذا كانت كل أداة تنزيل قد نجحت. لا تتضمن أبدًا روابطك أو ملفاتك أو بيانات تسجيل الدخول.",
+    "incoming_port": "المنفذ الوارد",
+    "cookies_fileHint": "ملف مُصدَّر من متصفح، للمواقع المضبوطة على استخدامه.",
+    "browserHint": "ملف تعريف متصفح غير الذي يُستخدم يوميًا، للمواقع المضبوطة على استخدامه.",
+    "encoder": "تحويل الفيديو على بطاقة الرسومات",
+    "encoderHint": "أسرع بكثير، ولا ترتفع حرارة الكمبيوتر. يستخدم الخيار التلقائي بطاقة الرسومات إذا اجتازت اختبار Arroxy، والمعالج إذا لم تجتزه.",
+    "tools": {
+      "yt-dlp": "نسخة yt-dlp خاصة بك، تُشغَّل بدلًا من نسخة Arroxy",
+      "gallery-dl": "نسخة gallery-dl خاصة بك، تُشغَّل بدلًا من نسخة Arroxy",
+      "ffmpeg": "نسخة FFmpeg خاصة بك، تُشغَّل بدلًا من نسخة Arroxy"
+    },
+    "encoders": "ما تعنيه كل كلمة من كلمات «جودة التحويل وسرعته» في برامج الترميز على هذا الكمبيوتر",
+    "site_key": {
+      "tumblr": "مفتاح Tumblr الخاص بك",
+      "tumblrHint": "يستخدم كل مستخدمي gallery-dl مفتاح Tumblr واحدًا مشتركًا، ويتوقف Tumblr عن الاستجابة له في معظم الأيام. ومع مفتاح خاص بك، لا تنتظر تنزيلات Tumblr ذلك المفتاح المشترك. يمكن الحصول على مفتاح من tumblr.com/oauth/apps."
+    }
+  },
+  "cli": {
+    "tree": {
+      "computerDirect": "مباشرةً، دون خادم وكيل",
+      "computerProxy": "عبر خادمه الوكيل {address}",
+      "computerScript": "مباشرةً: خادمه الوكيل مضبوط بنص برمجي لا يمكن لـ Arroxy اتباعه؛ لاستخدامه، يُرجى تشغيل {command}",
+      "embeddedFrom": "مُضمَّن من: {host}؛ ويتبع موقع الصفحة، {page}",
+      "entryFlagsNeedList": "{flags} تحدد عنصرًا في قائمته: يجب تحديد القائمة أولًا",
+      "entryOneOf": "يجب تحديد العنصر بواحد من --at أو --id أو --item",
+      "refJson": "يقبل --ref مرجع العقد بتنسيق JSON",
+      "nameFromList": "يجب تحديد اسم {words} كما يظهر في arroxy {noun} list",
+      "nameIt": "يجب تحديد اسم {words}",
+      "namedWithRef": "يُحدَّد {words} باستخدام --ref",
+      "severalActions": "تنطبق عدة إجراءات {verb}؛ يجب اختيار واحد منها:",
+      "needsYes": "{label} يتطلب التأكيد: يجب إضافة --yes",
+      "startsAsk": "{label} سيبدأ {size}. هل تريد بدءها؟",
+      "startsYes": "{label} سيبدأ {size}: يجب إضافة --yes",
+      "needsFlag": "{label} يتطلب --{flag}",
+      "cantSupply": "{label} يتطلب قيمة لا يمكن لواجهة CLI هذه توفيرها ({missing}): يجب تحديث CLI",
+      "nothingToSet": "لا توجد قيم لتعيينها",
+      "noKey": "لا يقبل {words} مفتاحًا: يُنشئ Arroxy مفتاحًا بنفسه",
+      "nameOrFilter": "يجب تحديد اسم {words}، أو تحديد عوامل تصفية تختار مجموعة منها",
+      "noMatch": "لا توجد عناصر مطابقة من نوع {words}",
+      "noTroubleMatch": "لعرض المشكلات الحالية للتنزيلات: {command}",
+      "noSiteMatch": "لعرض المواقع التي تنتمي إليها التنزيلات: {command}",
+      "fromNothing": "--from {from}: لا يوجد شيء هناك",
+      "sayWhere": "يجب تحديد الموضع بأحد الخيارات --first أو --last أو --before أو --after",
+      "needsSplit": " ({tasks, plural, zero {# تنزيل} one {تنزيل واحد} two {تنزيلان} few {# تنزيلات} many {# تنزيلًا} other {# تنزيل}}، {notices, plural, zero {# تنبيه} one {تنبيه واحد} two {تنبيهان} few {# تنبيهات} many {# تنبيهًا} other {# تنبيه}} أدناه)",
+      "figureEta": "الانتهاء {eta}",
+      "figureUnknown": "جارٍ تحديد الأحجام…",
+      "setupLine": "{at} {tool} {version} ({kind}): {outcome}، {tries, plural, zero {# محاولة تنزيل} one {محاولة تنزيل واحدة} two {محاولتا تنزيل} few {# محاولات تنزيل} many {# محاولة تنزيل} other {# محاولة تنزيل}}، {seconds} ث{error, select, none {} other {؛ آخر خطأ: {error}}}",
+      "reach": "(يشمل {count, plural, zero {# تنزيل} one {تنزيلًا واحدًا} two {تنزيلَين} few {# تنزيلات} many {# تنزيلًا} other {# تنزيل}}{stay, plural, =0 {} zero {؛ ويبقى # تنزيل متوقفًا مؤقتًا} one {؛ ويبقى تنزيل واحد متوقفًا مؤقتًا} two {؛ ويبقى تنزيلان متوقفَين مؤقتًا} few {؛ وتبقى # تنزيلات متوقفة مؤقتًا} many {؛ ويبقى # تنزيلًا متوقفًا مؤقتًا} other {؛ ويبقى # تنزيل متوقفًا مؤقتًا}})",
+      "takesNoValues": "لا يقبل {verb} هذه القيم هنا.",
+      "notOfferedFrom": "{verb} غير متاح في --from {from}.",
+      "doesntApply": "لا ينطبق {verb} على {what} هذا الآن.",
+      "changeNumber": "لتغيير رقم: {command}",
+      "encodersOwn": "أرقامك الحالية: يمكن تغيير أحدها أو إضافة المزيد؛ وما يُترك من مُرمِّزات أو كلمات يأخذ أرقام Arroxy الافتراضية",
+      "encodersExample": "مثال: تحلّ أرقامك محل كل ما سبق ضبطه؛ ويُستخدم لكل مُرمِّز أو كلمة غير مذكورة ما يحدده Arroxy",
+      "encodersOrder": "أسماء برامج الترميز كما يكتبها --set، بالترتيب الوارد أعلاه: {encoders}",
+      "nameItemAs": "يجب تحديد العنصر بالصيغة {form} أو برابطه",
+      "nameListAs": "يجب تحديد القائمة بالصيغة {form} أو برابطها",
+      "coreNamesNo": "لم يحدّد المحرّك أي {want} لـ {word}{why, select, none {} other {: {why}}}",
+      "needsApp": "يتطلب {label} تطبيق Arroxy: لا يمكن تنفيذه هناك إلا بواسطة شخص",
+      "doesntApplySet": "لا ينطبق {verb} على هذه المجموعة حاليًا.",
+      "keyPrompt": "المفتاح لـ {key} (لن يظهر شيء أثناء الكتابة): ",
+      "keyFromStdin": "قراءة المفتاح من stdin بدلاً من طلبه",
+      "keyNone": "لم يتم إدخال أي مفتاح: يمكن كتابته عند المطالبة، أو تمريره باستخدام --stdin",
+      "keyOnCommandLine": "لا يُكتب المفتاح أبدًا في سطر الأوامر، حيث يحفظه سجل أوامر الصدفة وقوائم العمليات: يجب تمريره عبر أنبوب أو كتابته عند المطالبة: {command}",
+      "ownKey": "أو استخدام مفتاحك الشخصي: {command}"
+    },
+    "core": {
+      "startDevDaemon": "تشغيل الخدمة الخلفية للتطوير الخاصة بنسخة المصدر هذه: {command}",
+      "opening": "جارٍ فتح Arroxy لبدء تشغيل المحرّك، وقد يستغرق ذلك دقيقة في المرة الأولى.",
+      "starting": "جارٍ انتظار بدء تشغيل محرّك Arroxy، وقد يستغرق ذلك دقيقة.",
+      "openApp": "افتح تطبيق Arroxy، ثم حاول مرة أخرى.",
+      "startCoreForFolder": "شغّل محرّك Arroxy الذي يحفظ بياناته في {folder}.",
+      "fixThenStart": "أصلح ذلك، ثم شغّله مرة أخرى. {hint}",
+      "newerStarted": "شغّله إصدار أحدث من Arroxy: أصلح ذلك، ثم أعد تشغيله من ذلك الإصدار.",
+      "fixThenRestartDev": "أصلح ذلك، ثم أعد تشغيل الخدمة الخلفية للتطوير الخاصة بنسخة المصدر هذه: {stop}، ثم {start}",
+      "fixThenRestartApp": "أصلح ذلك، ثم اختر «إعادة التشغيل» أو «إعادة المحاولة» في تطبيق Arroxy، أو نفّذ الأمر arroxy daemon stop وافتح Arroxy مرة أخرى.",
+      "fixThenRestartOther": "أصلح ذلك، ثم شغّل arroxy daemon stop وشغّل مجددًا محرّك Arroxy الذي يحفظ بياناته في {folder}.",
+      "couldntStart": "تعذّر بدء تشغيل محرّك Arroxy: {cause}",
+      "notStarted": "تعذّر على Arroxy بدء تشغيل محرّكه: {message}.",
+      "noDisplay": "تعذّر فتح Arroxy هنا: لم يُعثر على جلسة سطح مكتب لعرضه فيها.",
+      "openToSee": "افتح Arroxy لمعرفة السبب.",
+      "noneRunning": "لا يعمل أي محرّك Arroxy.",
+      "stopping": "جارٍ إيقاف محرّك Arroxy.",
+      "onceStopped": "بعد توقفه: {hint}",
+      "notAnswering": "محرّك Arroxy لا يستجيب: {message}.",
+      "forceStopHint": "إذا استمر ذلك، فيمكن إنهاؤه بالأمر arroxy daemon force-stop.",
+      "closed": "أغلق محرّك Arroxy الاتصال: {message}",
+      "unexpectedFrame": "ردّ طرف ليس محرّكًا عاملًا لـ Arroxy: {message}.",
+      "unreadableFrame": "أرسل محرّك Arroxy شيئًا لا يمكن لهذا الأمر قراءته، أي أنهما غير متوافقين. يجب تحديث Arroxy ليكون كلاهما بالإصدار نفسه.",
+      "noSession": "لم يفتح محرّك Arroxy جلسة: {reason}",
+      "whatWorks": "ما يعمل بدونه: {command}",
+      "stopped": "تم إيقاف Arroxy.",
+      "needCore": "تأتي معظم الأوامر من المحرّك، لذا فهي غير موجودة أدناه.",
+      "withData": "مع ARROXY_DATA={data}، {command}"
+    },
+    "fixed": {
+      "keyOnCommandLine": "لا يُكتب مفتاح الموقع أبدًا في سطر الأوامر، حيث يحفظه سجل أوامر الصدفة وقوائم العمليات: يجب إرسال JSON الخاص بالاستدعاء عبر stdin بدلًا من ذلك: {command}",
+      "notJson": "هذا ليس JSON صالحًا: الخطأ في السطر {line}، العمود {column}",
+      "notJsonNested": "هذا ليس JSON صالحًا، وتداخله أعمق من أن يُحدَّد موضع الخطأ فيه",
+      "emptyJson": "لا يوجد JSON لإرساله: الحمولة فارغة",
+      "problemOf": "{field}: {problem}",
+      "takesOneOf": "(إحدى القيم: {allowed})",
+      "takesOneOfOr": "(إحدى القيم: {allowed}، أو {expected})",
+      "takesType": "(القيمة المقبولة: {expected})",
+      "addFlag": "(أضِف --{flag})",
+      "stateWithCode": "{state} ({code})",
+      "statusLine": "Arroxy {app}، العقد {contract}، معرّف العملية {pid}، منذ {since}",
+      "coreOlder": "المحرّك أقدم من إصدار CLI الحالي (العقد {theirs}، وهنا {ours}): يُرجى تحديث المحرّك",
+      "cliOlder": "إصدار CLI الحالي أقدم من المحرّك (العقد {ours}، وهناك {theirs}): يُرجى تحديث CLI",
+      "stoppingNow": "الإيقاف الآن سيقطع ما يلي:",
+      "stopAnyway": "هل تريد الإيقاف على أي حال؟",
+      "notStopped": "لم يتم الإيقاف: أضِف --yes",
+      "stoppingStatus": "جارٍ الإيقاف",
+      "noCoreRunning": "لا يوجد محرّك قيد التشغيل",
+      "killed": "تم إنهاء العملية {pid}",
+      "notKilledNotDaemon": "لم يتم الإنهاء: لم تعد العملية ذات المعرّف {pid} هي المحرّك الذي يحدده ملف اكتشافه؛ يجب إنهاؤها يدويًا",
+      "notKilledRefused": "لم يتم الإنهاء: رفض نظام التشغيل إنهاء العملية {pid}؛ يجب إنهاؤها يدويًا",
+      "notKilledStillHeld": "لم يكتمل الإنهاء: أُنهيت العملية {pid} لكنها لا تزال تستخدم مجلد بياناتها؛ يجب إنهاؤها يدويًا",
+      "notKilledLockUnreadable": "لم يتم الإنهاء: تتعذّر قراءة قفل مجلد البيانات؛ يجب إنهاء العملية يدويًا",
+      "notKilledNoDiscovery": "لم يتم الإنهاء: هناك عملية تستخدم مجلد البيانات لكنها لم تكتب ملف اكتشاف؛ يجب إنهاؤها يدويًا"
+    },
+    "questions": {
+      "noQuestionLeft": "لم يتبقَّ في الطلب {key} أي سؤال للإجابة عنه",
+      "downloadOrRequest": "يجب تحديد تنزيل أو --request '<'المفتاح'>'، وليس كليهما",
+      "requestPreselected": "يجيب --request بالإجابات المحددة مسبقًا: ولا يقبل سوى --paused و --yes",
+      "nameDownload": "يلزم تحديد التنزيل المراد الإجابة عنه، أو طلب باستخدام --request '<'key'>'",
+      "cantAddWithoutStarting": "سؤال المهمة {id} لا يتيح الإضافة دون البدء",
+      "doesntAskFlag": "لا تسأل المهمة {id} عن {flag}",
+      "doesntAskInstead": "لا تسأل المهمة {id} عمّا يُنشأ بدلًا من ذلك",
+      "insteadUnknown": "لا تعرض المهمة {id} الخيار {given}؛ يعرض سؤالها {offered}",
+      "keepOrAllBut": "الخياران --keep و --all-but إجابتان: يجب استخدام أحدهما فقط",
+      "doesntAskEntries": "المهمة {id} لا تسأل أيّ العناصر يُحتفظ بها",
+      "asksHowMany": "المهمة {id} تسأل عن عدد العناصر: يُرجى استخدام --how-many",
+      "asksWhichEntries": "المهمة {id} تسأل أيّ العناصر يُحتفظ بها: يُرجى استخدام --keep أو --all-but",
+      "noSlotEntries": "المهمة {id} لا تسأل أيّ العناصر يُحتفظ بها: لا يمكن استخدام --{flag}",
+      "noSlotEntriesOrCount": "المهمة {id} لا تسأل أيّ العناصر يُحتفظ بها ولا عن عددها: لا يمكن استخدام --{flag}",
+      "profileTakes": "يجب أن تكون قيمة --profile بالشكل '<'العناصر'>'='<'ملف التعريف'>'، وليس {given}"
+    },
+    "feedback": {
+      "showHeading": "الملاحظات: ما يتضمنه التقرير إلى جانب كلماتك",
+      "showPlatform": "Arroxy {app}، {os} {release} {arch}، اللغة {language}",
+      "showDiagnostics": "بيانات التشخيص، وتُرسَل ما لم يُستخدم arroxy feedback send --no-diagnostics:",
+      "noAddress": "لا يمكن لهذا الإصدار من Arroxy إرسال الملاحظات بنفسه. يمكن الإبلاغ على GitHub بدلاً من ذلك (يتطلب حسابًا): {link}",
+      "writeSomething": "اكتب ما تريد إخبارنا به",
+      "tooManyScreenshots": "يقبل البلاغ {max, plural, zero {# لقطة شاشة} one {لقطة شاشة واحدة} two {لقطتي شاشة} few {# لقطات شاشة} many {# لقطة شاشة} other {# لقطة شاشة}} كحد أقصى، وليس {given}. للمزيد: {help}",
+      "cantRead": "تتعذّر قراءة {file}. للتفاصيل: {help}",
+      "tooBig": "حجم {file} يتجاوز {bytes} بايت. يمكن إنشاء ملف أصغر باستخدام: cwebp -q 70 -resize 1600 0 in.png -o out.webp. للتفاصيل: {help}",
+      "notWebp": "{file} ليس صورة WebP. لإنشاء واحدة: cwebp -metadata none in.png -o out.webp. للمساعدة، {help}",
+      "dryRun": "لم يُرسَل (--dry-run). كان التقرير سيتضمّن:",
+      "dryMessage": "الرسالة: {message}",
+      "dryContact": "وسيلة التواصل: {contact}",
+      "dryScreenshots": "لقطات الشاشة: {count}",
+      "showContact": "وسيلة التواصل في التقرير الأخير، وستُرسل مجددًا ما لم يُحدَّد غيرها عبر --contact: {contact}"
+    },
+    "main": {
+      "noCommand": "لا يحتوي {command} على أمر باسم \"{name}\".",
+      "noFlag": "لا يحتوي {command} على الخيار {flag}.",
+      "didYouMean": "هل تقصد {names}؟",
+      "everythingItTakes": "كل الخيارات والوسيطات: {command}",
+      "schemaUnreadable": "{message}، رغم أن إصدار العقد في قائمة الأوامر يطابق إصدار عقد CLI هذا: هذا خطأ في المحرّك، لذا لا يمكن بناء أي أمر منها"
+    },
+    "mcp": {
+      "about": "تقديم Arroxy لوكيل ذكاء اصطناعي عبر MCP؛ يشغّله مضيف الوكيل",
+      "help": "يقدّم {command} برنامج Arroxy لوكيل ذكاء اصطناعي عبر MCP، على الإدخال والإخراج القياسيين. ويشغّله مضيف الوكيل بعد إضافة Arroxy إلى خوادم MCP لدى المضيف. تقبل إعدادات معظم المضيفين هذا العنصر:\n\n{config}",
+      "line": "المضيف الذي يطلب سطر أوامر يقبل: {line}",
+      "lineWith": "المضيف الذي يطلب سطر أوامر يقبل {line}، مع ضبط {env}.",
+      "permissions": "يمكن لأذونات المضيف الخاصة بكل أداة أن تسمح بتشغيل write دون سؤال، وأن تُبقي delete يطلب الإذن في كل مرة.",
+      "unsupported": {
+        "portable": "يفكّ الإصدار المحمول نفسه في مجلد جديد في كل مرة يبدأ فيها، لذا لا يمكن لأي مضيف وكيل الاحتفاظ بأمر له. يجب تثبيت Arroxy لإضافته إلى مضيف.",
+        "not_moved": "لا يزال Arroxy يعمل من صورة القرص الخاصة به، من مكان يختفي عند إنهائه. يجب نقله إلى مجلد التطبيقات وفتحه من هناك لإضافته إلى مضيف وكيل."
+      },
+      "noArguments": "لا يقبل {command} أي وسيطات، لكنه تلقّى {argument}.",
+      "terminal": "{command} مخصّص ليشغّله مضيف وكيل، لا للتشغيل في نافذة طرفية."
+    },
+    "why": {
+      "met": "مُستوفاة",
+      "lostTo": "تقدّمت عليها قاعدة \"{reason}\"",
+      "notOffered": "لا يوفّرها أي تنسيق",
+      "unknown": "التنسيق لا يوضّح ذلك",
+      "thumbnail": "صورة مصغّرة",
+      "pickedNoFormat": "{what}: تم الاختيار وفق ما يلي بالترتيب:",
+      "pickedFormatByYou": "{what}: التنسيق {format}، وهو من اختيارك",
+      "pickedFormatMatched": "{what}: التنسيق {format}، المطابق للتنسيق المُختار من القائمة المعروضة",
+      "pickedFormatByRules": "{what}: التنسيق {format}، تم اختياره وفق ما يلي بالترتيب:",
+      "withFlag": "{reason} ({flag})",
+      "withVerdict": "{reason}: {verdict}",
+      "decided": "حسم الاختيار"
+    },
+    "flags": {
+      "timeExpected": "وقت مثل 90 أو 1:30 أو 1:02:05",
+      "troubleExpected": "رمز مشكلة، مثل sign_in أو cooldown أو folder_full، ثم نقطتان رأسيتان والموقع أو الأداة أو المجلد الذي تخصّه؛ ويعرض arroxy task list --count-by trouble كلًّا منها"
+    },
+    "goBack": {
+      "noWayBack": "لم يحلّ هذا التثبيت من Arroxy محل إصدار سابق، لذا لا يوجد ما يمكن الرجوع إليه.",
+      "intro": "rollback: طريقة الرجوع إلى Arroxy السابق. لا يقوم Arroxy بأي من ذلك تلقائيًا.",
+      "removeCommand": "في نافذة Arroxy: «الإعدادات»، ثم «هذا الكمبيوتر»، ثم «إزالة» بجانب الأمر arroxy"
+    },
+    "notes": {
+      "title": "الجديد في {version}",
+      "otherLanguage": "لا تتوفر ملاحظات Arroxy باللغة {asked}، لذا تُعرض باللغة {shown}.",
+      "none": "لا يتضمّن Arroxy هذا ملاحظات خاصة بالإصدار {version}.",
+      "page": "صفحة الإصدار كاملة: {page}"
+    },
+    "import": {
+      "noQuestion": "لا يوجد سؤال بشأن Arroxy السابق: إما تمت الإجابة عنه أو لم يعثر Arroxy هذا على إصدار سابق.",
+      "question": "import: نقل ما كان لديك في إصدار Arroxy السابق؟",
+      "howToAnswer": "لن يُنقل أي شيء قبل الإجابة: الأمر arroxy import bring --all ينقل كل ما يلي،\nوالخياران --group و --profile ينقلان ما يحددانه فقط، والأمر arroxy import start-fresh لا ينقل شيئًا.",
+      "cantRead": "تتعذّر الآن قراءة إعدادات Arroxy السابق: {reason}.",
+      "groupsHeading": "الإعدادات، حسب المجموعة (--group):",
+      "profilesHeading": "ملفات التعريف (--profile، حسب المعرّف):",
+      "staysBehind": "لا يُنقل: {what}",
+      "staysBehindAlways": "لا يُنقل أبدًا مهما كان الاختيار: {what}",
+      "wayBack": "تبقى إعدادات Arroxy السابق كما هي دون تغيير. للعودة إليه، يمكن تشغيل الأمر arroxy rollback show.",
+      "profile": "{id}: {name}، {made, select, true {ملف تعريف جديد، {profile}} other {{changes, select, true {يغيّر ملف التعريف المدمج {profile}} other {ملف التعريف المدمج {profile}}}}}{hidden, select, true {، مخفي} other {}}{shown, select, true {، ظاهر} other {}}{active, select, true {، ملف التعريف الذي استُخدم في التنزيل، والذي يصبح ملف تعريف هذا الكمبيوتر} other {}}",
+      "nameWhat": "يجب تحديد ما يُنقل باستخدام --group أو --profile، أو نقل كل شيء باستخدام --all؛ الأمر arroxy import start-fresh لا ينقل شيئًا",
+      "listsNo": "لا يتضمّن السؤال {what}؛ يعرض arroxy import show ما يتضمّنه",
+      "answered": "تمت الإجابة. يعرض arroxy queue show ما تم نقله.",
+      "languageUnsupported": "اللغة {language} غير متوفرة في Arroxy بعد، لذا تظهر الواجهة بلغة النظام، أو بالإنجليزية إن لم تكن لغة النظام متوفرة أيضًا."
+    },
+    "words": {
+      "notice": "تنبيه: {words}{needsPerson, select, true { (يتطلب إجراءً منك)} other {}}",
+      "why": "السبب: {reason}"
+    },
+    "report": {
+      "notFoundBeside": "لا يوجد {noun} {key} لوضعه بجانبه",
+      "notFoundBesideUnnamed": "لا يوجد {noun} لوضعه بجانبه",
+      "notFoundNames": "لا يتضمّن Arroxy {kind} بالاسم الوارد في {field}",
+      "notFoundKind": "لا وجود لـ{kind} بهذا الاسم",
+      "notFoundRecord": "لا يوجد {record}",
+      "notFoundNone": "السجل غير موجود",
+      "didYouMean": "هل المقصود أحد ما يلي؟",
+      "absent": "لا يوجد {record}",
+      "seeThem": "لعرضها: {command}",
+      "sizeUnknown": "عدد غير معروف من التنزيلات",
+      "size": "{known, select, true {} other {ما يصل إلى }}{count, plural, zero {# تنزيل} one {تنزيل واحد} two {تنزيلين} few {# تنزيلات} many {# تنزيلًا} other {# تنزيل}}{skipped, plural, =0 {} zero { (مع استبعاد # عنصر موجود مسبقًا)} one { (مع استبعاد عنصر واحد موجود مسبقًا)} two { (مع استبعاد عنصرين موجودين مسبقًا)} few { (مع استبعاد # عناصر موجودة مسبقًا)} many { (مع استبعاد # عنصرًا موجودًا مسبقًا)} other { (مع استبعاد # عنصر موجود مسبقًا)}}",
+      "outcome": "{what}: {outcome, select, refused {لم يتغيّر} other {{outcome}}}",
+      "set": "{count, plural, zero {# تنزيل} one {تنزيل واحد} two {تنزيلان} few {# تنزيلات} many {# تنزيلًا} other {# تنزيل}}",
+      "setOther": "كل {noun} مطابق",
+      "skipped": "تم التخطي: {why}",
+      "readAgain": "لقراءته مجددًا: {command}",
+      "startAnyway": "لبدء التنزيلات على أي حال، يمكن تشغيل الأمر مجددًا مع --yes",
+      "actionRun": "{action}: {command}",
+      "actionInApp": "{action}: في تطبيق Arroxy",
+      "runInTerminal": "يُرجى تشغيل هذا في وحدة طرفية على الكمبيوتر الذي يعمل عليه Arroxy:\n  {command}",
+      "readBrowserSignIns": "لجعل موقع يستخدم بيانات تسجيل الدخول المحفوظة في {browser}، يمكن تشغيل هذا الأمر مع مفتاح الموقع بدلًا من youtube (يعرض `arroxy signin list` مفتاح كل موقع):\n  {command}",
+      "previewImport": "يمكن معاينة ما سيُنقل أولًا، ثم الإجابة:\n  {command}",
+      "showSetting": "لعرض الإعداد:\n  {command}",
+      "releaseNotes": "لمعرفة الجديد:\n  {command}",
+      "signInSource": "{label}.",
+      "signInSourceThen": "{label}. {after}.",
+      "updateQuitRun": "{intro, select, no {} other {الإصدار {version} متاح الآن. }}للتحديث، يُرجى إنهاء Arroxy، ثم تشغيل هذا في وحدة طرفية على الكمبيوتر الذي يعمل عليه Arroxy:",
+      "updateRun": "{intro, select, no {} other {الإصدار {version} متاح الآن. }}للتحديث، يُرجى تشغيل هذا في وحدة طرفية على الكمبيوتر الذي يعمل عليه Arroxy:",
+      "updateMove": "{intro, select, no {} other {الإصدار {version} متاح الآن. }}للتحديث، يُرجى نقل Arroxy إلى مجلد «التطبيقات» على الكمبيوتر الذي يعمل عليه Arroxy، ثم فتحه من هناك.",
+      "updateDownload": "{intro, select, no {} other {الإصدار {version} متاح. }}للتحديث، يمكن تنزيله من {link}",
+      "updateOther": "{intro, select, no {} other {الإصدار {version} متاح. }}{how}"
+    },
+    "follow": {
+      "taskNeedsYou": "المهمة {id}{titled, select, true { «{title}»} other {}} تتطلب إجراءً منك{waiting, select, true {: {why}} other {}}",
+      "taskNotice": "المهمة {id}{titled, select, true { «{title}»} other {}}: {words}",
+      "stillGoing": "لا تزال قيد التنفيذ: انتهت مهلة الانتظار",
+      "taskRef": "المهمة {id}",
+      "sameItemAs": "{why}، مثل العنصر {entry}",
+      "notSet": "دون تعيين",
+      "isSet": "تم تعيين {name}",
+      "isValue": "قيمة {name} هي {values}",
+      "either": "{first} أو {second}",
+      "both": "{first} و{second}",
+      "orWhile": "{first}، أو عندما {second}",
+      "onlyWhile": "فقط عندما {condition}",
+      "builtIn": "مضمّن في {profile}",
+      "builtInOwn": "مضمّن في ملف التعريف الخاص به",
+      "automatic": "تلقائي",
+      "fromDefaults": "من خياراتك الافتراضية",
+      "fromProfile": "من {profile}",
+      "fromOwn": "من ملف التعريف الخاص به",
+      "suggested": "مقترح: {shown}",
+      "suggestedFrom": "مقترح: {shown}، {from}",
+      "suggestedMark": "(مقترح)",
+      "missingHas": "يحتوي على {has}.",
+      "missingEntriesTitle": "{count, plural, zero {لا شيء منها} one {عنصر واحد منها} two {عنصران منها} few {# عناصر منها} many {# عنصرًا منها} other {# عنصر منها}} بلا {kind}",
+      "missingEntriesSkip": "دون --instead يتم تخطّيها؛ ومع --instead يتم تنزيلها باستخدام ملف التعريف المحدد.",
+      "missingKind": "{kind, select, audio {صوت} images {صور} documents {ملفات} subtitles {ترجمة} picture {صورة} video {فيديو} transcript {نص الفيديو} as_served {كل شيء} other {{kind}}}",
+      "overTab": "({tab, select, videos {علامة تبويب «الفيديوهات»} shorts {علامة تبويب «Shorts»} streams {البث المباشر السابق} podcasts {علامة تبويب «البودكاست»} releases {علامة تبويب «الإصدارات»} playlists {علامة تبويب «قوائم التشغيل»} other {}} في القناة)",
+      "entryCount": "({held, plural, zero {# {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} other {عنصر}}} one {{entryWord, select, videos {فيديو واحد} tracks {مقطوعة واحدة} posts {منشور واحد} other {عنصر واحد}}} two {{entryWord, select, videos {فيديوهان} tracks {مقطوعتان} posts {منشوران} other {عنصران}}} few {# {entryWord, select, videos {فيديوهات} tracks {مقطوعات} posts {منشورات} other {عناصر}}} many {# {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشورًا} other {عنصرًا}}} other {# {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} other {عنصر}}}}{partial, select, true { حتى الآن} other {}}{had, plural, =0 {} zero {} one {، منها # لديك} two {، منها # لديك} few {، منها # لديك} many {، منها # لديك} other {، منها # لديك}}{hadRest, plural, =0 {} zero {{had, plural, =0 {، لديك } zero {، لديك } one {، و} two {، و} few {، و} many {، و} other {، و}}# لم تُدرج بعد} one {{had, plural, =0 {، لديك } zero {، لديك } one {، و} two {، و} few {، و} many {، و} other {، و}}# لم تُدرج بعد} two {{had, plural, =0 {، لديك } zero {، لديك } one {، و} two {، و} few {، و} many {، و} other {، و}}# لم تُدرج بعد} few {{had, plural, =0 {، لديك } zero {، لديك } one {، و} two {، و} few {، و} many {، و} other {، و}}# لم تُدرج بعد} many {{had, plural, =0 {، لديك } zero {، لديك } one {، و} two {، و} few {، و} many {، و} other {، و}}# لم تُدرج بعد} other {{had, plural, =0 {، لديك } zero {، لديك } one {، و} two {، و} few {، و} many {، و} other {، و}}# لم تُدرج بعد}})",
+      "listingMore": "(جارٍ سرد المزيد من القائمة)",
+      "listingStopped": "(توقف سرد القائمة: {why})",
+      "haveIt": "(موجود لديك)",
+      "answeringStarts": "الإجابة بصيغتها الحالية تبدأ {size}{ask, select, true {: يلزم إضافة --yes} other {}}",
+      "asks": "سؤال من المهمة {id}:",
+      "asksNothing": "لا أسئلة من المهمة {id}",
+      "lookingUp": "المهمة {id}: جارٍ جلب معلومات الرابط قبل طرح السؤال",
+      "whichEntries": "{entryWord, select, videos {الفيديوهات} tracks {المقطوعات} posts {المنشورات} other {العناصر}} التي ستُنزَّل",
+      "howManyEntries": "عدد العناصر المراد تنزيلها",
+      "channels": "{count, plural, zero {# قناة} one {قناة واحدة} two {قناتان} few {# قنوات} many {# قناة} other {# قناة}}",
+      "kHz": "{kHz, number} كيلوهرتز",
+      "stableVolume": "مستوى صوت ثابت",
+      "streamed": "مُجزّأ",
+      "wholeOnly": "كامل فقط",
+      "enhancedBitrate": "معدل بت محسَّن",
+      "spatialAudio": "صوت مكاني",
+      "aiUpscaled": "مكبَّر بالذكاء الاصطناعي",
+      "aboutSize": "حوالي {size}",
+      "twinCopy": "(نسخة «مستوى صوت ثابت»: {twin}، عبر --set فقط)",
+      "twinSuggested": "(تُقترح نسخته ذات «مستوى صوت ثابت»)",
+      "pictureAndSound": "صورة وصوت",
+      "picture": "صورة",
+      "sound": "صوت",
+      "soundIn": "صوت {language}",
+      "original": "الأصلي",
+      "aiDubbed": "مدبلج بالذكاء الاصطناعي",
+      "audioDescription": "وصف صوتي",
+      "other": "أخرى",
+      "subtitles": "الترجمة",
+      "madeAutomatically": "مُنشأة تلقائيًا",
+      "formatsHint": "(في الوحدة الطرفية، تُكتب أرقام الخيارات المطلوبة، مثل {example}؛ ومع --set، تُكتب قائمة: {shape})",
+      "linkStarts": "(يبدأ الرابط عند {time}: يبدأ {command} الجزء من هناك)",
+      "lengthUnknown": "(المدة غير معروفة: تُكتب الأوقات، ولجزء حتى النهاية لا يُكتب `to`)",
+      "runs": "(المدة {length}{chapters, plural, =0 {، بلا فصول} zero {، في # فصل} one {، في فصل واحد} two {، في فصلين} few {، في # فصول} many {، في # فصلًا} other {، في # فصل}})",
+      "chapter": "الفصل {n}",
+      "span": "من {from} إلى {to}",
+      "askTime": "{name}، {end, select, from {من} other {إلى}} (وقت مثل 90 أو 1:30 أو 1:02:05؛ فارغ: {end, select, from {البداية} other {النهاية}}): ",
+      "askTimeAgain": "{name}، {end, select, from {من} other {إلى}} («{typed}» ليس وقتًا؛ وقت مثل 90 أو 1:30 أو 1:02:05؛ فارغ: {end, select, from {البداية} other {النهاية}}): ",
+      "answerStarts": "ستؤدي هذه الإجابة إلى بدء {size}. هل تريد بدء هذه التنزيلات؟",
+      "listMoreFirst": "هل تريد عرض المزيد من العناصر أولًا؟ [y/N] ",
+      "pipeLinks": "يقرأ --from - الروابط الممرّرة عبر أنبوب، مثل: cat links.txt | arroxy add --from -",
+      "cantReadFile": "تتعذّر قراءة {from}: يجب تحديد ملف روابط، أو - للروابط الممرّرة عبر أنبوب",
+      "hostsMore": "{hosts}، و{count, plural, zero {# موقع آخر} one {موقع آخر} two {موقعان آخران} few {# مواقع أخرى} many {# موقعًا آخر} other {# موقع آخر}}",
+      "timeoutExpected": "مدة زمنية، مثل 30s أو 10m أو 1h30m",
+      "allSitesNeedsFrom": "يُستخدم --all-sites مع --from الذي يحدد ملف روابط",
+      "nameToAdd": "يجب تحديد رابط للإضافة، أو ملف روابط عبر --from",
+      "everyLinkElsewhere": "كل الروابط في {from} على مواقع أخرى ({hosts}): يمكن إضافة --all-sites لإرسال{count, plural, =1 {ه} zero {ها} one {ها} two {هما} few {ها} many {ها} other {ها}}",
+      "noneDownloadable": "لا يوجد في {from} أي رابط يمكن لـ Arroxy تنزيله",
+      "noLinks": "لا توجد روابط في {from}",
+      "leftOut": "تم استبعاد {count, plural, zero {# رابط} one {رابط واحد (#)} two {رابطين (#)} few {# روابط} many {# رابطًا} other {# رابط}} في مواقع أخرى ({hosts})، ومعظم صفحاتها لا تحتوي على ما يمكن تنزيله: استخدام --all-sites يرسلها أيضًا",
+      "skippedLinks": "{count, plural, zero {تم تخطي # رابط لا يمكن لـ Arroxy تنزيله أو يكرّر رابطًا سابقًا} one {تم تخطي رابط واحد لا يمكن لـ Arroxy تنزيله أو يكرّر رابطًا سابقًا} two {تم تخطي رابطين لا يمكن لـ Arroxy تنزيلهما أو يكرّر كل منهما رابطًا سابقًا} few {تم تخطي # روابط لا يمكن لـ Arroxy تنزيلها أو يكرّر كل منها رابطًا سابقًا} many {تم تخطي # رابطًا لا يمكن لـ Arroxy تنزيلها أو يكرّر كل منها رابطًا سابقًا} other {تم تخطي # رابط لا يمكن لـ Arroxy تنزيلها أو يكرّر كل منها رابطًا سابقًا}}",
+      "added": "{outcome}: {count, plural, zero {# مهمة} one {مهمة واحدة} two {مهمتان} few {# مهام} many {# مهمة} other {# مهمة}}",
+      "profile": "ملف التعريف: {profile} ({from, select, download {تم اختياره لهذا التنزيل} site {ملف التعريف الخاص بـ {site}} other {ملف التعريف الخاص بك}})",
+      "output": "{output, select, media {التنزيل} metadata {ملف المعلومات} list_files {ملفات القائمة نفسها} playlist {ملف قائمة التشغيل} other {{fallback}}}: {path}",
+      "unreadUnknown": "{fields}: تُعرف بعد أن يجلب Arroxy معلومات الرابط",
+      "unreadMissing": "{fields}: لا يوفّرها الموقع",
+      "needs": "مطلوب: {what}"
+    },
+    "values": {
+      "setTakes": "يقبل --set الصيغة {form}، وليس {given}",
+      "setNotJson": "--set {key}: ليس JSON"
+    }
+  },
+  "refusal": {
+    "unsupported": "لا يعرف هذا المحرّك بعض الأسماء: إما أنه أقدم، أو أن أحد الأسماء مكتوب بشكل خاطئ",
+    "invalid": "بعض القيم غير مقبولة في هذا المحرّك",
+    "not_built": "لا يدعم هذا المحرّك ذلك بعد",
+    "stale": "تغيّر منذ قراءته"
+  },
+  "takes": {
+    "number": "رقمًا",
+    "text": "نصًا",
+    "true_or_false": "true أو false",
+    "null": "القيمة null",
+    "object": "كائنًا",
+    "list": "قائمة",
+    "value": "قيمة",
+    "ordered": "{low} لا يتجاوز {high}",
+    "rfc3339_time": "وقتًا بتنسيق RFC 3339",
+    "rfc3339_date": "تاريخًا بتنسيق RFC 3339",
+    "positive_milliseconds": "مدة موجبة بالمللي ثانية",
+    "milliseconds": "مدة بالمللي ثانية، غير سالبة",
+    "bytes": "وحدات بايت، بقيمة غير سالبة",
+    "count_one_or_more": "عددًا يساوي واحدًا أو أكثر",
+    "count": "عددًا غير سالب",
+    "sequence_number": "رقمًا تسلسليًا للإصدار غير سالب",
+    "number_above_zero": "رقمًا أكبر من 0",
+    "number_one_or_more": "رقمًا يساوي 1 أو أكثر",
+    "list_not_empty": "قائمة تحتوي على عنصر واحد على الأقل",
+    "port": "منفذًا من 1 إلى 65535",
+    "path": "مسار مطلق، أو مسار ضمن ~/",
+    "folder": "أحد المجلدات المعتادة downloads أو music أو videos أو pictures أو documents أو desktop، وحده أو مع مجلدات ضمنه مثل videos/Channels؛ أو مسار مطلق أو ضمن ~/",
+    "name_template": "قالب اسم من نص حرفي، مع / بين المجلدات، وحقول: '{field}'، '{field:02}'، '{a|b}'؛ والحقول هي: {fields}",
+    "item_name_template": "قالب اسم يحتوي اسم الملف فيه على '{title}' أو '{id}'، ويتكون من نص حرفي، و / بين المجلدات، وحقول: '{field}'، '{field:02}'، '{a|b}'؛ الحقول: {fields}",
+    "part_end_after_start": "جزءًا تأتي نهايته بعد بدايته",
+    "profile_folder": "اسم مجلد ملف التعريف، أو مسار مطلق لمجلد",
+    "cause_of_code": "سبب الرمز الذي يُبلغ عنه",
+    "hotkey_key": "A–Z أو 0–9 أو F1–F24 أو أحد المفاتيح {keys}",
+    "hotkey": "حرف أو رقم أو مفتاح مسمّى مع المفتاح الأساسي وShift أو Alt، لكن ليس مفاتيح تستخدمها تطبيقات أخرى، مثل الإعادة؛ ويمكن استخدام F1–F24 بمفردها؛ ويرفض المحرّك مفاتيح أخرى حسب نظام تشغيله",
+    "zoom_percent": "نسبة تكبير بالمئة من {min} إلى {max}",
+    "name_with_text": "اسمًا يحتوي على نص",
+    "saved_layer": "profile:'<key>' أو defaults",
+    "base64_picture": "صورة بترميز base64",
+    "picture_at_most_bytes": "صورة لا يتجاوز حجمها {max} بايت",
+    "message_with_text": "رسالة تحتوي على نص",
+    "message_at_most_characters": "رسالة لا يتجاوز طولها {max} من الأحرف",
+    "contact_at_most_characters": "وسيلة تواصل لا يتجاوز عدد أحرفها {max}",
+    "at_most_screenshots": "{max} من لقطات الشاشة كحد أقصى",
+    "at_most_one_of": "واحدًا على الأكثر من {names}",
+    "field_or_part": "أحد الحقول {fields}، أو جزء من أحدها بمسار منقّط، مثل {example}"
+  }
+}

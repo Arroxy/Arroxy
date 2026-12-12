@@ -1,0 +1,261 @@
+// A layer of choices an editor writes as each change is made, a profile's,
+// the user's defaults' or a paste's adds', with no Apply.
+import { useEffect, useRef, useState } from "react";
+import { type EditItem, useStore } from "@/store";
+import { layerPatch } from "./choices";
+import { usePlanWait } from "./plan";
+import { problemsOf, skipsOf, type Unsaved, unsavedBy, unsavedToast } from "./refused";
+
+type Values = { readonly [k: string]: unknown };
+/** A record the layer writes, as last shown. */
+export type Target = { readonly ref: EditItem["ref"]; readonly revision: string };
+/** What one write sets: choices, and for an add its profile, or Remember for its sites. */
+type Patch = {
+  readonly choices?: Values;
+  readonly profile?: string;
+  readonly remember?: true;
+};
+// `targets`: the records as shown when the change was made, written unless
+// the layer still shows the same first record, whose records now are written.
+type Write = {
+  readonly at: string;
+  readonly targets: ReadonlyArray<Target>;
+  readonly patch: Patch;
+};
+
+// The choice a write's path names: a refusal's problems name it in the call
+// (`batch`, `i`, `patch`, `choices`, the choice), a write's skips in its item.
+const choiceOf = (path: ReadonlyArray<unknown> | undefined, inCall: boolean) => {
+  const p = inCall ? path?.slice(2) : path;
+  return p && p.length > 2 && p[0] === "patch" && p[1] === "choices" ? String(p[2]) : undefined;
+};
+const keyOf = (ref: EditItem["ref"]) => JSON.stringify(ref);
+/** The ids a write's reach names, when it names its tasks by id. */
+const reachedIds = (of: unknown): ReadonlyArray<string> => {
+  const ids = (of as { readonly where?: { readonly ids?: unknown } } | undefined)?.where?.ids;
+  return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string") : [];
+};
+
+/**
+ * The layer the records `targets` share, as its editor shows it: the first
+ * one's own values `own` as the core holds them, with each change still on
+ * its way, or refused, laid over them. Each change writes only the choices
+ * it changed to every target, so a refused one never holds back the next,
+ * and one write is on its way at a time, the changes made meanwhile
+ * following it as one, so no keystroke is skipped as changed since the one
+ * before. With `planned`, where the editor's plan says why, a refused value
+ * stays in its field until the person changes it; without, it goes back
+ * with a toast, as a choice the core skipped, or that never reached it,
+ * does. `write` sends any other patch, such as an
+ * add's profile, in the same line. `saving`: a change is on its way, or a
+ * target doesn't show it yet. `settled`: nothing is on its way, every
+ * target shows the last write, and every task a write reached shows a newer
+ * revision than the window held when it was sent, so an action read from
+ * any of them now, such as a pasted list's own Download, isn't refused as
+ * changed since.
+ */
+export function useLayerWrites<V extends Values>(
+  targets: ReadonlyArray<Target>,
+  own: V,
+  o?: { readonly planned?: boolean },
+) {
+  const s = useStore();
+  // The overlay belongs to the record whose values show.
+  const at = targets[0] ? keyOf(targets[0].ref) : "";
+  // Laid over `own`, by choice: a value, or null for one unset.
+  const [over, setOver] = useState<{ at: string; values: Values }>({ at, values: {} });
+  const mine = over.at === at ? over.values : {};
+  // The records as last shown, for a write sent from a callback.
+  const latest = useRef(targets);
+  useEffect(() => {
+    latest.current = targets;
+  });
+  // By record: the newest revision this window's writes answered, and every
+  // revision they sent or answered: while the record shows one of those,
+  // nothing else changed it, and the next write sends the newest.
+  const wrote = useRef(new Map<string, { revision: string; seen: Set<string> }>());
+  // The write on its way, and the one waiting behind it.
+  const line = useRef<{ now?: Write | undefined; next: Write[] }>({ next: [] });
+  // By task id: a task a write reached (an add's change moves its tasks on),
+  // with the revision the window held of it when the write was sent, until
+  // the window shows another.
+  const moved = useRef(new Map<string, string>());
+  // Bumped as each write starts and ends, so `settled` and held values are read again.
+  const [, setTurn] = useState(0);
+  const shown: Record<string, unknown> = { ...own, ...mine };
+  for (const [k, v] of Object.entries(mine)) if (v === null) delete shown[k];
+  // A value the core now holds is its own again, once no write of it is on
+  // its way, which could still change the core's.
+  useEffect(() => {
+    const busy = new Set(
+      [line.current.now, ...line.current.next]
+        .filter((w) => w?.at === at)
+        .flatMap((w) => Object.keys(w!.patch.choices ?? {})),
+    );
+    const held = Object.keys(mine).filter(
+      (k) =>
+        !busy.has(k) &&
+        (mine[k] === null ? !(k in own) : JSON.stringify(own[k]) === JSON.stringify(mine[k])),
+    );
+    if (held.length)
+      setOver((o) =>
+        o.at !== at
+          ? o
+          : {
+              at,
+              values: Object.fromEntries(
+                Object.entries(o.values).filter(([k]) => !held.includes(k)),
+              ),
+            },
+      );
+  });
+  const drop = (w: Write, keys: ReadonlyArray<string>, why: Unsaved) => {
+    if (!keys.length) return;
+    const sent = w.patch.choices ?? {};
+    setOver((o) =>
+      o.at !== w.at
+        ? o
+        : {
+            at: o.at,
+            values: Object.fromEntries(
+              Object.entries(o.values).filter(
+                ([k, v]) => !keys.includes(k) || JSON.stringify(v) !== JSON.stringify(sent[k]),
+              ),
+            ),
+          },
+    );
+    s.toast(unsavedToast(why));
+  };
+  const send = (w: Write) => {
+    const l = line.current;
+    if (l.now) {
+      const last = l.next.at(-1);
+      // Remember keeps what the downloads read once the writes before it
+      // land, so a later write never folds into it, nor it into one.
+      const remember = last?.patch.remember === true || w.patch.remember === true;
+      if (last?.at === w.at && !remember)
+        l.next[l.next.length - 1] = {
+          ...w,
+          patch: {
+            ...last.patch,
+            ...w.patch,
+            ...(last.patch.choices || w.patch.choices
+              ? { choices: { ...last.patch.choices, ...w.patch.choices } }
+              : {}),
+          },
+        };
+      else l.next.push(w);
+      return;
+    }
+    const now =
+      latest.current[0] && keyOf(latest.current[0].ref) === w.at ? latest.current : w.targets;
+    const items = now.map((t) => {
+      const was = wrote.current.get(keyOf(t.ref));
+      return { t, revision: was?.seen.has(t.revision) ? was.revision : t.revision };
+    });
+    if (!items.length) return;
+    // The tasks as the window holds them now, which a change it reaches moves past.
+    const before = new Map<string, string>(s.tasks.map((t) => [t.ref.id, String(t.revision)]));
+    l.now = w;
+    setTurn((n) => n + 1);
+    const keys = Object.keys(w.patch.choices ?? {});
+    void s
+      .edit(items.map(({ t, revision }) => ({ ref: t.ref, patch: w.patch, revision }) as EditItem))
+      .then((r) => {
+        for (const one of r.results)
+          for (const id of reachedIds(one.reach.tasks.of)) {
+            const was = before.get(id);
+            if (was !== undefined) moved.current.set(id, was);
+          }
+        r.results.forEach((one, i) => {
+          const { t, revision } = items[i]!;
+          if (one.revision === undefined) return;
+          const was = wrote.current.get(keyOf(t.ref));
+          wrote.current.set(keyOf(t.ref), {
+            revision: one.revision,
+            seen: new Set([...(was?.seen ?? []), revision, one.revision]),
+          });
+        });
+        const skips = r.results.flatMap((one) => one.skipped);
+        const named = skips.map((k) => choiceOf(k.path, false));
+        const why = { lines: skipsOf(skips) };
+        drop(w, named.includes(undefined) ? keys : keys.filter((k) => named.includes(k)), why);
+        if (!keys.length && skips.length) s.toast(unsavedToast(why));
+      })
+      .catch((e: unknown) => {
+        // A value the core refuses stays where its editor's plan says why,
+        // else goes back; the rest of the write goes again without it,
+        // ahead of later ones.
+        const named = new Set(
+          (problemsOf(e) ?? []).map((p) => choiceOf(p.path, true)).filter((k) => k !== undefined),
+        );
+        const rest = keys.filter((k) => !named.has(k));
+        const why = unsavedBy(e);
+        if (named.size && rest.length)
+          l.next.unshift({
+            ...w,
+            patch: {
+              ...w.patch,
+              choices: Object.fromEntries(rest.map((k) => [k, w.patch.choices![k]])),
+            },
+          });
+        if (named.size) {
+          if (!o?.planned) drop(w, [...named], why);
+        } else if (keys.length) drop(w, keys, why);
+        else s.toast(unsavedToast(why));
+      })
+      .finally(() => {
+        l.now = undefined;
+        setTurn((n) => n + 1);
+        const next = l.next.shift();
+        if (next) send(next);
+      });
+  };
+  for (const [id, was] of moved.current) {
+    const t = s.tasks.find((x) => x.ref.id === id);
+    if (t === undefined || String(t.revision) !== was) moved.current.delete(id);
+  }
+  // A change on its way, or not yet shown by every target.
+  const saving = !(
+    line.current.now === undefined &&
+    line.current.next.length === 0 &&
+    targets.every((t) => {
+      const was = wrote.current.get(keyOf(t.ref));
+      return !was || t.revision === was.revision || !was.seen.has(t.revision);
+    })
+  );
+  const settled = !saving && moved.current.size === 0;
+  const onChange = (next: V) => {
+    const patch = layerPatch(shown, next);
+    if (!Object.keys(patch).length || !targets.length) return;
+    setOver({ at, values: { ...mine, ...patch } });
+    send({ at, targets, patch: { choices: patch } });
+  };
+  return {
+    values: shown as V,
+    onChange,
+    write: (patch: Patch) => send({ at, targets, patch }),
+    saving,
+    settled,
+  };
+}
+
+/**
+ * The layer `ref` as its editor shows it (`useLayerWrites`), with `plan`,
+ * the core's plan of what shows, whose rows say why a value is refused, and
+ * `answer`, how that plan stands (`PlanWait`).
+ */
+export function useLiveLayer<V extends Values>(ref: EditItem["ref"], revision: string, own: V) {
+  const { values, onChange } = useLayerWrites([{ ref, revision }], own, { planned: true });
+  const answer = usePlanWait(
+    {
+      of: {
+        _tag: "edit",
+        batch: [{ ref, patch: { choices: layerPatch(own, values) }, revision }],
+      },
+    } as never,
+    undefined,
+    keyOf(ref),
+  );
+  return { values, onChange, plan: answer.plan?.planned[0], answer };
+}

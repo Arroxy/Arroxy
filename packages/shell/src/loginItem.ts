@@ -1,0 +1,103 @@
+// Start at login: the core's `start_at_login` setting, which the app
+// applies to the OS at each start and on each change (ARCHITECTURE.md,
+// Daemon, "Start at login applies").  macOS and Windows keep it as a login
+// item, which main.ts sets through Electron; Linux as an XDG autostart
+// entry, written here.  Node only, so tests run it with a config folder of
+// their own.
+
+import * as fs from "node:fs";
+import * as path from "node:path";
+import {
+  installKind,
+  type LoginUnsupported,
+  loginUnsupported,
+  thisComputer,
+} from "@arroxy/os/installKind";
+import { APP_ID, PRODUCT_NAME } from "./identity.ts";
+
+/**
+ * How a login starts this app, hidden in the tray: the OS's login item
+ * (`path` already quoted for Windows' Run key, which Electron writes as
+ * given), an XDG autostart entry's Exec line, or none where a login can't
+ * start this app again, with why (`loginUnsupported`).
+ */
+export type LoginItem =
+  | { readonly _tag: "none"; readonly reason: LoginUnsupported }
+  | { readonly _tag: "item"; readonly path?: string; readonly args: ReadonlyArray<string> }
+  | { readonly _tag: "autostart"; readonly exec: string };
+
+export const loginItem = (h: {
+  readonly packaged: boolean;
+  readonly execPath: string;
+  readonly env: NodeJS.ProcessEnv;
+  readonly platform: NodeJS.Platform;
+  readonly ownDataFolder: boolean;
+  // Whether a file exists: the OS's answer unless a test gives one.
+  readonly exists?: (file: string) => boolean;
+  // Whether a folder is on a read-only volume: the OS's answer unless a
+  // test gives one.
+  readonly readOnly?: (folder: string) => boolean;
+}): LoginItem => {
+  const install = installKind({
+    ...thisComputer,
+    ...h,
+    exists: h.exists ?? thisComputer.exists,
+    readOnly: h.readOnly ?? thisComputer.readOnly,
+  });
+  const reason = loginUnsupported({ ...h, install });
+  if (reason !== undefined) return { _tag: "none", reason };
+  // A login item on macOS takes no arguments; main.ts reads
+  // `wasOpenedAtLogin`.
+  if (h.platform === "darwin") return { _tag: "item", args: [] };
+  // A portable build and an AppImage start as the file the user has, never
+  // the copy that runs.
+  const exe = "file" in install ? install.file : h.execPath;
+  if (h.platform === "win32") return { _tag: "item", path: `"${exe}"`, args: ["--hidden"] };
+  return { _tag: "autostart", exec: [exe, "--hidden"].map(execWord).join(" ") };
+};
+
+// A word of a desktop entry's Exec line: quoted, with `"`, `` ` ``, `$` and
+// `\` escaped inside the quotes, then a string value's escape of each
+// backslash, and `%` doubled so no field code reads it.
+const execWord = (w: string) =>
+  `"${w.replace(/["`$\\]/g, "\\$&")}"`.replace(/\\/g, "\\\\").replace(/%/g, "%%");
+
+/**
+ * Windows' login item: the value `RUN_VALUE` of the key `RUN_KEY` under
+ * HKEY_CURRENT_USER, as Electron's `setLoginItemSettings` (main.ts) writes
+ * it, naming it by default for the app's AppUserModelId (Electron's docs,
+ * `app.setLoginItemSettings`, `name`), which main.ts sets to `APP_ID`.
+ */
+export const RUN_KEY = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+export const RUN_VALUE = APP_ID;
+
+/** The XDG autostart entry `linuxAutostart` writes in `configHome`. */
+export const autostartFile = (configHome: string) =>
+  path.join(configHome, "autostart", `${APP_ID}.desktop`);
+
+/**
+ * Writes `exec` as `<APP_ID>.desktop` in `configHome`'s `autostart` folder,
+ * which runs it when the user logs in, or removes the entry.
+ */
+export const linuxAutostart = (configHome: string, exec: string | undefined) => {
+  const file = autostartFile(configHome);
+  if (exec === undefined) return fs.rmSync(file, { force: true });
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(
+    file,
+    [
+      "[Desktop Entry]",
+      "Type=Application",
+      `Name=${PRODUCT_NAME}`,
+      `Exec=${exec}`,
+      "X-GNOME-Autostart-enabled=true",
+      "",
+    ].join("\n"),
+  );
+};
+
+/** The XDG config folder: `XDG_CONFIG_HOME` when absolute, else `~/.config`. */
+export const configHome = (env: NodeJS.ProcessEnv, home: string) => {
+  const xdg = env["XDG_CONFIG_HOME"];
+  return xdg !== undefined && path.isAbsolute(xdg) ? xdg : path.join(home, ".config");
+};

@@ -1,0 +1,324 @@
+{
+  "common": {
+    "defaultOutputDir": "/Users/ann/Movies/Arroxy",
+    "rememberLastOutputDir": true,
+    "lastSubfolderEnabled": false,
+    "lastSubfolder": "",
+    "builtinProfileNamesMigrated": true,
+    "uiZoom": 1.1,
+    "uiTheme": "dark",
+    "uiStyle": "aurora",
+    "language": "pl",
+    "cookiesPath": "/Users/ann/Documents/cookies.txt",
+    "cookiesMode": "file",
+    "cookiesBrowser": "firefox",
+    "proxyUrl": "socks5://127.0.0.1:1080",
+    "exploreNoticeSeen": true,
+    "nativeAudioPreference": "compatible",
+    "hdrPreference": "sdr",
+    "limitRate": "2M",
+    "networkPacingPreset": "careful",
+    "concurrentDownloads": 2,
+    "downloadConnections": 4,
+    "concurrentProbes": 3,
+    "playlistProbeLimit": 250,
+    "binaryOverrides": {
+      "ffmpeg": "/opt/homebrew/bin/ffmpeg"
+    },
+    "clipboardWatchEnabled": true,
+    "hotkeyEnabled": false,
+    "hotkeyAccelerator": "CommandOrControl+Shift+D",
+    "filenameTemplate": "{uploader}/{title} [{id}]",
+    "closeBehavior": "quit",
+    "embedChapters": true,
+    "embedMetadata": true,
+    "embedThumbnail": false,
+    "writeDescription": true,
+    "writeThumbnail": false,
+    "writeM3u": false,
+    "lastSponsorBlockMode": "off",
+    "lastSponsorBlockCategories": ["sponsor", "selfpromo"],
+    "analyticsEnabled": false,
+    "firstRunCompleted": true,
+    "launchCount": 14,
+    "lastReleaseNotesVersionShown": "0.7.4",
+    "successfulDownloadCount": 9,
+    "formatProfileCalloutDismissed": true
+  },
+  "playlist": {
+    "lastPlaylistSelection": {
+      "kind": "video",
+      "tier": "1080",
+      "codec": "best"
+    }
+  },
+  "profiles": {
+    "active": {
+      "kind": "custom",
+      "id": "3f6c2a9e-8b41-4d0e-9a7c-5e2f1b8d4c60"
+    },
+    "custom": [
+      {
+        "id": "3f6c2a9e-8b41-4d0e-9a7c-5e2f1b8d4c60",
+        "name": "Lectures",
+        "icon": "classes",
+        "enabled": true,
+        "media": {
+          "kind": "video-audio",
+          "goal": "best-picture",
+          "tier": "1080",
+          "fileType": "mkv",
+          "hdr": {
+            "kind": "custom",
+            "preference": "sdr"
+          },
+          "videoCodec": "vp9",
+          "audio": {
+            "native": {
+              "kind": "default"
+            }
+          }
+        },
+        "subtitles": {
+          "enabled": true,
+          "languages": ["en", "de"],
+          "source": "manual-and-auto",
+          "mode": "embed",
+          "format": "srt"
+        },
+        "output": {
+          "kind": "default"
+        },
+        "filename": {
+          "kind": "custom",
+          "template": "{playlist_title}/{playlist_index} - {title} [{id}]"
+        },
+        "subfolder": {
+          "enabled": true,
+          "name": "Lectures"
+        },
+        "sponsorBlock": {
+          "mode": "remove",
+          "categories": ["sponsor", "intro", "selfpromo"]
+        },
+        "embed": {
+          "chapters": true,
+          "metadata": true,
+          "thumbnail": true,
+          "description": true,
+          "thumbnailSidecar": false
+        },
+        "createdAt": "2026-10-23T09:14:02.511Z",
+        "updatedAt": "2026-10-24T18:40:57.093Z"
+      },
+      {
+        "id": "a1d07b55-2c3e-4f19-8e6a-0b9c4d7e2f13",
+        "name": "Clips",
+        "icon": "clip",
+        "enabled": true,
+        "media": {
+          "kind": "video-audio",
+          "goal": "best-picture",
+          "tier": "720",
+          "fileType": "auto",
+          "audio": {
+            "native": {
+              "kind": "default"
+            }
+          }
+        },
+        "subtitles": {
+          "enabled": false,
+          "languages": [],
+          "source": "manual-first",
+          "mode": "sidecar",
+          "format": "srt"
+        },
+        "output": {
+          "kind": "default"
+        },
+        "filename": {
+          "kind": "default"
+        },
+        "subfolder": {
+          "enabled": false,
+          "name": ""
+        },
+        "sponsorBlock": {
+          "mode": "off",
+          "categories": []
+        },
+        "embed": {
+          "chapters": true,
+          "metadata": true,
+          "thumbnail": false,
+          "description": false,
+          "thumbnailSidecar": false
+        },
+        "createdAt": "2026-10-26T11:02:40.118Z",
+        "updatedAt": "2026-10-26T11:02:40.118Z"
+      },
+      {
+        "id": "5b9e1c3d-7a2f-4e8b-a6d0-c4f1e2b3a958",
+        "name": "Podcasts MP3",
+        "icon": "podcast",
+        "enabled": true,
+        "media": {
+          "kind": "audio-only",
+          "audio": {
+            "format": "mp3",
+            "bitrateKbps": 320
+          }
+        },
+        "subtitles": {
+          "enabled": false,
+          "languages": [],
+          "source": "manual-first",
+          "mode": "sidecar",
+          "format": "srt"
+        },
+        "output": {
+          "kind": "default"
+        },
+        "filename": {
+          "kind": "default"
+        },
+        "subfolder": {
+          "enabled": false,
+          "name": ""
+        },
+        "sponsorBlock": {
+          "mode": "off",
+          "categories": []
+        },
+        "embed": {
+          "chapters": false,
+          "metadata": true,
+          "thumbnail": true,
+          "description": false,
+          "thumbnailSidecar": false
+        },
+        "createdAt": "2026-11-01T08:00:00.000Z",
+        "updatedAt": "2026-11-01T08:00:00.000Z"
+      }
+    ],
+    "overrides": [
+      {
+        "id": "hd-1080",
+        "name": "Full HD (TV)",
+        "icon": "video",
+        "enabled": true,
+        "media": {
+          "kind": "video-audio",
+          "goal": "best-picture",
+          "tier": "1080",
+          "fileType": "auto",
+          "audio": {
+            "native": {
+              "kind": "custom",
+              "preference": "surround"
+            }
+          }
+        },
+        "subtitles": {
+          "enabled": false,
+          "languages": [],
+          "source": "manual-first",
+          "mode": "sidecar",
+          "format": "srt"
+        },
+        "output": {
+          "kind": "default"
+        },
+        "filename": {
+          "kind": "default"
+        },
+        "sponsorBlock": {
+          "mode": "mark",
+          "categories": ["sponsor", "selfpromo"]
+        },
+        "embed": {
+          "chapters": true,
+          "metadata": true,
+          "thumbnail": false,
+          "description": false,
+          "thumbnailSidecar": false
+        },
+        "createdAt": "2026-06-07T00:00:00.000Z",
+        "subfolder": {
+          "enabled": true,
+          "name": "Full HD 1080p"
+        },
+        "updatedAt": "2026-10-25T07:02:11.870Z"
+      },
+      {
+        "id": "small-file",
+        "icon": "clip",
+        "enabled": true,
+        "media": {
+          "kind": "video-audio",
+          "goal": "best-picture",
+          "tier": "480",
+          "fileType": "auto",
+          "audio": {
+            "native": {
+              "kind": "default"
+            }
+          }
+        },
+        "subtitles": {
+          "enabled": false,
+          "languages": [],
+          "source": "manual-first",
+          "mode": "sidecar",
+          "format": "srt"
+        },
+        "output": {
+          "kind": "default"
+        },
+        "filename": {
+          "kind": "default"
+        },
+        "sponsorBlock": {
+          "mode": "off",
+          "categories": []
+        },
+        "embed": {
+          "chapters": true,
+          "metadata": true,
+          "thumbnail": false,
+          "description": false,
+          "thumbnailSidecar": false
+        },
+        "createdAt": "2026-06-07T00:00:00.000Z",
+        "subfolder": {
+          "enabled": true,
+          "name": "Small file 480p"
+        },
+        "updatedAt": "2026-10-27T15:20:03.004Z"
+      }
+    ],
+    "enabledOverrides": {
+      "mp4-480": false,
+      "low-240": true
+    },
+    "order": [
+      "3f6c2a9e-8b41-4d0e-9a7c-5e2f1b8d4c60",
+      "best-quality",
+      "best-2160",
+      "best-1440",
+      "hd-1080",
+      "balanced",
+      "small-file",
+      "mp4-1080",
+      "mp4-720",
+      "mp4-480",
+      "audio-only",
+      "subtitles-only",
+      "low-240",
+      "low-144",
+      "a1d07b55-2c3e-4f19-8e6a-0b9c4d7e2f13",
+      "5b9e1c3d-7a2f-4e8b-a6d0-c4f1e2b3a958"
+    ]
+  }
+}

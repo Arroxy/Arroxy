@@ -1,0 +1,21 @@
+{
+  "defaultOutputDir": "/home/ann/Videos/Arroxy",
+  "rememberLastOutputDir": true,
+  "clipboardWatchEnabled": false,
+  "analyticsEnabled": true,
+  "lastVideoResolution": "1080",
+  "lastPreset": "best",
+  "uiTheme": "dark",
+  "language": "uk",
+  "cookiesPath": "/home/ann/cookies.txt",
+  "cookiesEnabled": true,
+  "proxyUrl": "127.0.0.1:8080",
+  "closeBehavior": "tray",
+  "embedChapters": true,
+  "embedMetadata": true,
+  "embedThumbnail": true,
+  "writeDescription": true,
+  "writeThumbnail": false,
+  "firstRunCompleted": true,
+  "drawerOpen": false
+}

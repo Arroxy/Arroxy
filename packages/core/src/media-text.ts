@@ -1,0 +1,125 @@
+// The text files Media writes from the catalog with no tool: the
+// description, and an NFO for media servers (Kodi, Jellyfin, Emby).
+// Pure.
+
+import type { Catalog } from "@arroxy/engine/values";
+
+// The description as a text file: the site's text, line breaks made `\n`,
+// trailing space trimmed, ending in one line break.
+export const descriptionText = (description: string): string => {
+  const text = description
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .map((l) => l.trimEnd())
+    .join("\n")
+    .trim();
+  return `${text}\n`;
+};
+
+// What an NFO says about one item.
+export interface NfoInput {
+  readonly libraryType: string; // the contract's library type
+  readonly catalog: Catalog;
+  readonly description?: string;
+  readonly site: string;
+  readonly id: string;
+  readonly duration?: number; // ms
+}
+
+// The NFO's root, as media servers read each kind of library: a show's
+// episode for types built of episodes, a music video for music, a movie
+// otherwise.
+export const nfoRoot = (libraryType: string): "movie" | "episodedetails" | "musicvideo" =>
+  libraryType === "shows" ||
+  libraryType === "channels" ||
+  libraryType === "podcasts" ||
+  libraryType === "courses"
+    ? "episodedetails"
+    : libraryType === "music"
+      ? "musicvideo"
+      : "movie";
+
+// A code point XML 1.0 can hold: tab, line breaks and the rest above the
+// C0 controls, but U+FFFE and U+FFFF.
+const xmlChar = (c: string): boolean => {
+  const n = c.codePointAt(0) ?? 0;
+  return n === 0x9 || n === 0xa || n === 0xd || (n >= 0x20 && n !== 0xfffe && n !== 0xffff);
+};
+
+const xml = (s: string): string =>
+  [...s]
+    .filter(xmlChar)
+    .join("")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
+export const nfo = (n: NfoInput): string => {
+  const root = nfoRoot(n.libraryType);
+  const c = n.catalog;
+  const year = c.year ?? (c.date === undefined ? undefined : Number(c.date.slice(0, 4)));
+  const el = (name: string, v: string | number | undefined): ReadonlyArray<string> =>
+    v === undefined || v === "" ? [] : [`  <${name}>${xml(String(v))}</${name}>`];
+  const episodic = root === "episodedetails";
+  return [
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
+    `<${root}>`,
+    ...el("title", c.title),
+    ...(episodic
+      ? [
+          ...el("showtitle", c.show ?? c.uploader),
+          ...el("season", c.season),
+          ...el("episode", c.episode),
+          ...el("aired", c.date),
+        ]
+      : []),
+    ...(root === "musicvideo"
+      ? [...el("artist", c.artist ?? c.uploader), ...el("album", c.album), ...el("track", c.track)]
+      : []),
+    ...el("plot", n.description?.replace(/\r\n?/g, "\n").trim()),
+    ...el("year", year),
+    ...(episodic ? [] : el("premiered", c.date)),
+    ...el(
+      "runtime",
+      n.duration === undefined ? undefined : Math.max(1, Math.round(n.duration / 60_000)),
+    ),
+    ...el("genre", c.category),
+    ...(root === "movie" ? el("studio", c.uploader) : []),
+    `  <uniqueid type="${xml(n.site)}" default="true">${xml(n.id)}</uniqueid>`,
+    `</${root}>`,
+    "",
+  ].join("\n");
+};
+
+// What a show's NFO says of the show: the list it is.
+export interface ShowNfoInput {
+  readonly title: string;
+  readonly catalog: Catalog;
+  readonly description?: string;
+  readonly site: string;
+  readonly id: string;
+}
+
+// A show's `tvshow.nfo`, in the show's folder, as Kodi and Jellyfin read
+// local show metadata (Kodi's wiki, "NFO files/TV shows"): its title, plot,
+// year, genre, studio and the site's id as its default unique id.
+export const showNfo = (n: ShowNfoInput): string => {
+  const c = n.catalog;
+  const year = c.year ?? (c.date === undefined ? undefined : Number(c.date.slice(0, 4)));
+  const el = (name: string, v: string | number | undefined): ReadonlyArray<string> =>
+    v === undefined || v === "" ? [] : [`  <${name}>${xml(String(v))}</${name}>`];
+  return [
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
+    "<tvshow>",
+    ...el("title", n.title),
+    ...el("plot", n.description?.replace(/\r\n?/g, "\n").trim()),
+    ...el("year", year),
+    ...el("premiered", c.date),
+    ...el("genre", c.category),
+    ...el("studio", c.uploader),
+    `  <uniqueid type="${xml(n.site)}" default="true">${xml(n.id)}</uniqueid>`,
+    "</tvshow>",
+    "",
+  ].join("\n");
+};

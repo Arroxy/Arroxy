@@ -1,0 +1,8842 @@
+// The CLI in process: its commands built from a served schema, run against
+// a core that answers from a table, so a test sees each call the CLI sends.
+
+import * as fs from "node:fs";
+import * as net from "node:net";
+import * as os from "node:os";
+import * as path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { PassThrough } from "node:stream";
+import { NodeServices } from "@effect/platform-node";
+import { Effect, Exit as EffectExit, Fiber, Stream } from "effect";
+import { TestClock } from "effect/testing";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Start } from "@arroxy/client/node/connect";
+import { ConnectError, Refused } from "@arroxy/client/session";
+import { noNames } from "@arroxy/client/names";
+import { readSchema } from "@arroxy/client/schema";
+import { CONTRACT_VERSION } from "@arroxy/contract/calls";
+import { APP_VERSION, HANDSHAKE_SECONDS } from "@arroxy/contract/handshake";
+import { served } from "@arroxy/contract/served";
+import { resolve } from "@arroxy/core/planner";
+import { commandLine, jsonWord, shellWord } from "@arroxy/os/commandLine";
+import { Core } from "../src/fixed.ts";
+import { fakeCore } from "./fakeCore.ts";
+import { fieldFlags } from "../src/flags.ts";
+import { exitOf, waitText } from "../src/follow.ts";
+import { exitCode, online, program } from "../src/main.ts";
+import { doneAsking } from "../src/out.ts";
+import { shownInTerminal, sizeText } from "../src/report.ts";
+import { plainWording } from "../src/words.ts";
+
+// A test that times a daemon's start by the reads of the lock: while `read`
+// is set, it answers in place of the real read.
+const lockRead = vi.hoisted(() => ({
+  read: undefined as ((dataFolder: string) => boolean | undefined) | undefined,
+}));
+vi.mock("@arroxy/os/lock", async (original) => {
+  const real = await original<typeof import("@arroxy/os/lock")>();
+  return {
+    ...real,
+    lockHeld: (dataFolder: string) =>
+      lockRead.read === undefined ? real.lockHeld(dataFolder) : lockRead.read(dataFolder),
+  };
+});
+
+type Obj = { readonly [k: string]: unknown };
+
+// What a test set up outside this process's mocks, undone last first.
+const cleanups: Array<() => unknown> = [];
+afterEach(async () => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  for (const c of cleanups.splice(0).reverse()) await c();
+});
+
+// A newer core: one choice and one action this CLI has never seen, and
+// any further catalog entries given.
+const newer = (...codes: ReadonlyArray<unknown>) => {
+  const record = served() as unknown as {
+    jsonSchema: { $defs: { Layer: { properties: Record<string, unknown> } } };
+    codes: Array<unknown>;
+  };
+  record.jsonSchema.$defs.Layer.properties["quality.future"] = {
+    anyOf: [{ type: "string", enum: ["calm", "loud"] }, { $ref: "#/$defs/AskValue" }],
+  };
+  record.codes.push(
+    {
+      code: "polish",
+      kind: "action",
+      carries: "call",
+      on: ["task"],
+      message: "Polish it",
+      params: { type: "object", properties: {} },
+    },
+    ...codes,
+  );
+  return readSchema(record as never);
+};
+
+// Runs `arroxy <args>` against a core answering `answer(method, payload)`,
+// which refuses the call where the answer is a `Refused`, and fails it
+// where it is a `ConnectError`.  Each watch sends `events`, or those
+// `events(payload)` gives, each one a function makes when the CLI reads that
+// far, failing at a `ConnectError` among them, as a session that closed;
+// one that sends them all ends, as a stopping core's does, unless it
+// reaches `staysOpen`, where it sends nothing more, as a live core's does.
+// `typed`: a terminal on both ends, where a person types each line once
+// the prompt it answers is printed (the text it holds, or the pattern it
+// matches), and ends input after the last, so a prompt no line was meant
+// for takes an empty one rather than waiting.
+const staysOpen = Symbol("stays open");
+const run = async (
+  args: ReadonlyArray<string>,
+  answer: (method: string, payload: Obj) => unknown,
+  events: ReadonlyArray<unknown> | ((payload: Obj) => ReadonlyArray<unknown>) = [],
+  typed?: Array<readonly [prompt: string | RegExp, line: string]>,
+  view = newer(),
+) => {
+  const calls: Array<{ readonly method: string; readonly payload: Obj }> = [];
+  const printed: Array<string> = [];
+  const keyboard = typed === undefined ? undefined : terminal();
+  const print = (s: unknown) => {
+    printed.push(String(s));
+    const next = typed?.[0];
+    const text = String(s);
+    if (
+      next !== undefined &&
+      (typeof next[0] === "string" ? text.includes(next[0]) : next[0].test(text))
+    ) {
+      typed!.shift();
+      const last = typed!.length === 0;
+      queueMicrotask(() => {
+        keyboard!.write(`${next[1]}\n`);
+        if (last) keyboard!.end();
+      });
+    }
+    return true;
+  };
+  vi.spyOn(process.stdout, "write").mockImplementation(print);
+  vi.spyOn(process.stderr, "write").mockImplementation(print);
+  const exit = await Effect.runPromiseExit(
+    online(view, args).pipe(
+      Effect.provideService(Core, {
+        hello: {} as never,
+        device: "d",
+        closed: Effect.never,
+        call: (method, payload) => {
+          calls.push({ method, payload: payload as Obj });
+          const a = answer(method, payload as Obj);
+          return a instanceof Refused || a instanceof ConnectError
+            ? Effect.fail(a)
+            : Effect.succeed(a);
+        },
+        watch: (payload) => {
+          calls.push({ method: "watch", payload: payload as Obj });
+          return Stream.fromIterable(
+            typeof events === "function" ? events(payload as Obj) : events,
+          ).pipe(
+            Stream.mapEffect((e) => {
+              if (e === staysOpen) return Effect.never;
+              const made = typeof e === "function" ? (e as () => unknown)() : e;
+              return made instanceof ConnectError ? Effect.fail(made) : Effect.succeed(made);
+            }),
+          );
+        },
+      }),
+      Effect.provide(NodeServices.layer),
+      Effect.ensuring(keyboard === undefined ? Effect.void : doneAsking),
+    ),
+  );
+  return {
+    code: exitCode(exit as EffectExit.Exit<unknown, unknown>),
+    calls,
+    printed: printed.join(""),
+  };
+};
+
+// Stdin and stdout as a terminal, until the test ends; what the person
+// types goes in through the stream returned.  The CLI reads a terminal
+// through one reader per run, which ends with the run (`doneAsking`).
+const terminal = () => {
+  const keyboard = Object.assign(new PassThrough(), { isTTY: true });
+  vi.spyOn(process, "stdin", "get").mockReturnValue(keyboard as never);
+  const was = Object.getOwnPropertyDescriptor(process.stdout, "isTTY");
+  Object.defineProperty(process.stdout, "isTTY", { value: true, configurable: true });
+  cleanups.push(() =>
+    was === undefined
+      ? delete (process.stdout as { isTTY?: boolean }).isTTY
+      : Object.defineProperty(process.stdout, "isTTY", was),
+  );
+  return keyboard;
+};
+
+// The command that sends an edit of `batch`, quoted for this computer's
+// terminal by the rule commandLine.test.ts checks per shell.
+const editLine = (batch: unknown) => commandLine(["arroxy", "call", "edit", jsonWord({ batch })]);
+
+// Hand-written, modeled on a task record whose action carries an edit call
+// (records.ts, outcomes.ts), and on a WriteReport (calls.ts).
+const polishCall = {
+  _tag: "edit",
+  batch: [{ ref: { _tag: "task", id: "7" }, patch: { polish: true }, revision: "3" }],
+};
+const task7 = {
+  _tag: "task",
+  ref: { _tag: "task", id: "7" },
+  revision: "3",
+  message: "Downloading",
+  notices: [],
+  actions: [{ code: "polish", message: "Polish it", call: polishCall }],
+};
+// One ref's report in a WriteReport (calls.ts, RefReport), every field the
+// core always sends, reaching nothing beyond the record itself.
+const refReport = (ref: Obj, outcome: string, more: Obj = {}) => ({
+  ref,
+  outcome,
+  changed: [],
+  skipped: [],
+  reach: {
+    tasks: { count: 0, of: { _tag: "task", where: {} } },
+    adds: { count: 0, of: { _tag: "add", where: {} } },
+  },
+  notices: [],
+  ...more,
+});
+const changed = {
+  dryRun: false,
+  notices: [],
+  results: [refReport({ _tag: "task", id: "7" }, "changed")],
+};
+
+it("sends a newer core's action, by its code, as the record's call unread", async () => {
+  const r = await run(["task", "polish", "7"], (method) => (method === "get" ? task7 : changed));
+  expect(r.code).toBe(0);
+  expect(r.calls).toEqual([
+    { method: "get", payload: { ref: { _tag: "task", id: "7" } } },
+    { method: "edit", payload: { batch: polishCall.batch } },
+  ]);
+});
+
+it("show-setting prints the command that shows the setting a notice names, such as where the graphics card's numbers are kept, sending nothing", async () => {
+  // Hand-written, modeled on the core's encoder_fallback notice and its
+  // show_setting action (codes.ts), which only a person can act on.
+  const setting = {
+    code: "show_setting",
+    params: { setting: "encoders" },
+    message: "Settings",
+  };
+  const fell = {
+    ...task7,
+    notices: [
+      {
+        id: "encoder_fallback",
+        code: "encoder_fallback",
+        message: "The graphics card couldn't convert this video, so the processor did",
+        actions: [setting],
+      },
+    ],
+    actions: [],
+  };
+  const r = await run(["task", "show-setting", "7"], () => fell);
+  expect({ code: r.code, printed: r.printed.trim() }).toEqual({
+    code: 0,
+    printed: "See the setting:\n  arroxy setting show encoders",
+  });
+  expect(r.calls.map((c) => c.method)).toEqual(["get"]);
+});
+
+it("exits 1 when the core refuses a ref of the write, printing each Undo as the command that sends it and how to read a stale one again", async () => {
+  const undo = {
+    _tag: "edit",
+    batch: [{ ref: task7.ref, patch: { polish: false }, revision: "4" }],
+  };
+  const r = await run(["task", "polish", "7"], (method) =>
+    method === "get"
+      ? task7
+      : {
+          dryRun: false,
+          notices: [],
+          results: [
+            refReport(task7.ref, "changed", {
+              actions: [{ code: "undo", message: "Undo", call: undo }],
+            }),
+            refReport({ _tag: "task", id: "8" }, "refused", {
+              skipped: [
+                {
+                  code: "changed_since",
+                  message: "It changed since it was read",
+                  count: 1,
+                  of: { _tag: "task", id: "8" },
+                },
+              ],
+            }),
+          ],
+        },
+  );
+  expect(r.code).toBe(1);
+  expect(r.printed).toContain(`Undo: ${editLine(undo.batch)}`);
+  expect(r.printed).toContain("task 8: not changed");
+  expect(r.printed).toContain("read it again: arroxy task show 8");
+});
+
+// Bug: a write's action that sets one record's fields printed as a raw
+// `arroxy call edit '{…}'`, which no one types.
+it("prints a write's action that sets one record's fields as that record's set command, and one guarded by a revision as the call", async () => {
+  // Hand-written, modeled on Save as new's write report (settings.ts):
+  // Use for new downloads sets this device's active profile.
+  const use = {
+    _tag: "edit",
+    batch: [{ ref: { _tag: "device", id: "d1" }, patch: { activeProfile: "work-2" } }],
+  };
+  const undo = {
+    _tag: "edit",
+    batch: [{ ref: task7.ref, patch: { polish: false }, revision: "4" }],
+  };
+  const r = await run(["task", "polish", "7"], (method) =>
+    method === "get"
+      ? task7
+      : {
+          dryRun: false,
+          notices: [],
+          results: [
+            refReport(task7.ref, "changed", {
+              actions: [
+                { code: "use_for_new_downloads", message: "Use for new downloads", call: use },
+                { code: "undo", message: "Undo", call: undo },
+              ],
+            }),
+          ],
+        },
+  );
+  expect(r.printed).toContain(
+    "Use for new downloads: arroxy device set d1 --active-profile work-2",
+  );
+  // A set command can't carry the revision that keeps an Undo from
+  // undoing a change made since.
+  expect(r.printed).toContain(`Undo: ${editLine(undo.batch)}`);
+});
+
+it("shows the queue's tasks by section of Downloads, each counted with the command that lists it, Needs you with the notices that need you", async () => {
+  // Hand-written, modeled on the queue record a dev core's full-queue
+  // scenario served (records.ts `sections`), with one notice that
+  // needs a person beside one task that does.
+  const section = (key: string, count: number) => ({
+    key: { section: key },
+    count,
+    of: { _tag: "task", where: { section: [key] } },
+  });
+  const queue = {
+    _tag: "queue",
+    ref: { _tag: "queue" },
+    revision: "0",
+    message: "Downloading; 2 need you",
+    want: "go",
+    notices: [
+      {
+        id: "no_tool_for_platform:bgutils",
+        code: "no_tool_for_platform",
+        params: { tool: "bgutils" },
+        message: "BgUtils has no build for this computer",
+        needsPerson: true,
+        actions: [],
+      },
+    ],
+    actions: [],
+    tasks: [
+      { key: { state: "active" }, count: 2, of: { _tag: "task", where: { state: ["active"] } } },
+    ],
+    needsPerson: { count: 1, of: { _tag: "task", where: { needsPerson: true } } },
+    sections: [
+      section("needsYou", 1),
+      section("downloading", 1),
+      section("inLine", 3),
+      section("paused", 0),
+      section("done", 0),
+    ],
+    needsYou: 2,
+    troubles: [],
+    tools: [],
+  };
+  const r = await run(["queue", "show"], () => queue);
+  expect(r.code).toBe(0);
+  expect(r.printed).toContain(
+    [
+      "  needs you: 2 (1 download, 1 notice below)  arroxy task list --needs-person true",
+      "  tasks:",
+      "    downloading: 1  arroxy task list --section downloading",
+      "    in line: 3  arroxy task list --section inLine",
+      "    paused: 0  arroxy task list --section paused",
+      "    done: 0  arroxy task list --section done",
+    ].join("\n"),
+  );
+  expect(r.printed).toContain("notice: bgutils has no build for this computer (needs you)");
+  // The printed command lists that section.
+  const listed = await run(["task", "list", "--section", "inLine"], () => ({
+    _tag: "records",
+    records: [],
+  }));
+  expect((listed.calls[0]!.payload["of"] as Obj)["where"]).toEqual({ section: ["inLine"] });
+  // An older core has no sections and no Needs you figure: its tasks by
+  // state, and Needs you as its tasks that need a person.
+  const { sections: _, needsYou: __, ...older } = queue;
+  const old = await run(["queue", "show"], () => ({ ...older, message: "Downloading" }));
+  expect(old.printed).toContain(
+    [
+      "  needs you: 1  arroxy task list --needs-person true",
+      "  tasks:",
+      "    active: 2  arroxy task list --state active",
+    ].join("\n"),
+  );
+});
+
+// Hand-written, modeled on the queue's troubles (records.ts `troubles`;
+// refs.ts `Trouble`), a task each holds (records.ts, TaskRecord; codes.ts
+// `folder_full`, `cooldown`, `after_trial`) and the actions the core offers
+// on a trouble's set, its fixes first (core tasks.ts, `setFixes`).
+const troubleOf = (of: string, code: string, about: string) => ({ of, code, about });
+const full = troubleOf("hold", "folder_full", "/Volumes/Media");
+const cooling = troubleOf("hold", "cooldown", "vimeo");
+const troubleSet = (section: string, t: object) => ({
+  _tag: "task",
+  where: { section: [section], trouble: [t] },
+});
+const heldBy = (code: string, params: object, actions: ReadonlyArray<object> = []) => ({
+  _tag: "task",
+  ref: { _tag: "task", id: `t_${code}` },
+  revision: "1",
+  message: "held",
+  notices: [],
+  actions: [],
+  steps: [],
+  state: {
+    _tag: "queued",
+    wait: { _tag: "held", step: "fetch", hold: { code, message: code, params, actions } },
+  },
+});
+const reached = { _tag: "task", where: { reach: "r1" } };
+const pickFolder = {
+  code: "pick_folder",
+  message: "Pick a folder",
+  call: { _tag: "edit", batch: [{ ref: reached, patch: { retry: true } }] },
+};
+const setActions = (fix: object) => [
+  { ...fix, reach: { count: 20, of: reached } },
+  {
+    code: "pause",
+    message: "Pause",
+    reach: { count: 20, of: reached },
+    call: { _tag: "edit", batch: [{ ref: reached, patch: { want: "paused" } }] },
+  },
+];
+const tryNow = {
+  code: "try_now",
+  message: "Try now",
+  reach: { count: 40, of: reached },
+  call: { _tag: "edit", batch: [{ ref: reached, patch: { tryAt: "now" } }] },
+};
+// The core's answer to a `find` of one trouble's set, a page of one.
+const troublePage = (where: Obj) =>
+  JSON.stringify(where["trouble"]).includes("folder_full")
+    ? {
+        _tag: "records",
+        records: [heldBy("folder_full", { path: "/Volumes/Media", need: 1 }, [pickFolder])],
+        actions: setActions(pickFolder),
+      }
+    : {
+        _tag: "records",
+        records: [heldBy("cooldown", { site: "vimeo" })],
+        actions: [tryNow],
+      };
+
+it("queue show and task list --count-by trouble say each trouble as one of its downloads does, with how many, the command that lists them by --trouble, and its fixes as commands, queue show the first; queue retry's help says it retries every failed download", async () => {
+  const queue = {
+    _tag: "queue",
+    ref: { _tag: "queue" },
+    revision: "0",
+    message: "Downloading",
+    want: "go",
+    notices: [],
+    actions: [],
+    tasks: [],
+    needsPerson: { count: 20, of: { _tag: "task", where: { needsPerson: true } } },
+    sections: [
+      {
+        key: { section: "needsYou" },
+        count: 20,
+        of: { _tag: "task", where: { section: ["needsYou"] } },
+      },
+      {
+        key: { section: "inLine" },
+        count: 40,
+        of: { _tag: "task", where: { section: ["inLine"] } },
+      },
+    ],
+    needsYou: 20,
+    troubles: [
+      { key: { section: "needsYou", trouble: full }, count: 20, of: troubleSet("needsYou", full) },
+      {
+        key: { section: "inLine", trouble: cooling },
+        count: 40,
+        of: troubleSet("inLine", cooling),
+      },
+    ],
+    tools: [],
+  };
+  const answer = (method: string, p: Obj) =>
+    method === "get"
+      ? queue
+      : p["groupBy"] !== undefined
+        ? {
+            _tag: "groups",
+            groups: queue.troubles.map(({ key: { trouble }, count, of }) => ({
+              key: { trouble },
+              count,
+              of: { _tag: "task", where: { trouble: of.where.trouble } },
+            })),
+          }
+        : troublePage((p["of"] as Obj)["where"] as Obj);
+  const shown = await run(["queue", "show"], answer);
+  expect(shown.printed).toContain(
+    [
+      "  needs you: 20  arroxy task list --needs-person true",
+      "    No room in /Volumes/Media: 20  arroxy task list --section needsYou --trouble folder_full:/Volumes/Media",
+      "      arroxy task pick-folder --section needsYou --trouble folder_full:/Volumes/Media  Pick a folder",
+      "  tasks:",
+      "    in line: 40  arroxy task list --section inLine",
+      "      vimeo asked Arroxy to slow down: 40  arroxy task list --section inLine --trouble cooldown:vimeo",
+      "        arroxy task try-now --section inLine --trouble cooldown:vimeo  Try now",
+    ].join("\n"),
+  );
+  const counted = await run(["task", "list", "--count-by", "trouble"], answer);
+  expect(counted.printed).toContain(
+    [
+      "No room in /Volumes/Media: 20  (arroxy task list --trouble folder_full:/Volumes/Media)",
+      "  arroxy task pick-folder --trouble folder_full:/Volumes/Media  Pick a folder",
+      "vimeo asked Arroxy to slow down: 40  (arroxy task list --trouble cooldown:vimeo)",
+      "  arroxy task try-now --trouble cooldown:vimeo  Try now",
+    ].join("\n"),
+  );
+  // Its Pause is any selection's, not a fix.
+  expect(counted.printed).not.toContain("Pause");
+  const logged: Array<string> = [];
+  vi.spyOn(console, "log").mockImplementation((s) => void logged.push(String(s)));
+  await run(["queue", "retry", "--help"], answer);
+  expect(logged.join("\n")).toContain(
+    "Retry every download that failed, except those removed at their site",
+  );
+});
+
+it("--trouble takes a trouble as its code, then a colon and what it is about, a hold's or a failure's as its code says, and what follows the first colon whole, as a folder on Windows; a code that names no trouble is refused before any call, saying what it takes and where to see each", async () => {
+  const r = await run(
+    [
+      "task",
+      "list",
+      "--trouble",
+      "sign_in:vimeo",
+      "--trouble",
+      "gone:vimeo",
+      "--trouble",
+      "folder_full:C:\\Media",
+      "--trouble",
+      "slot",
+    ],
+    () => ({ _tag: "records", records: [] }),
+  );
+  expect((r.calls[0]!.payload["of"] as Obj)["where"]).toEqual({
+    trouble: [
+      { of: "hold", code: "sign_in", about: "vimeo" },
+      { of: "failure", code: "gone", about: "vimeo" },
+      { of: "hold", code: "folder_full", about: "C:\\Media" },
+      { of: "hold", code: "slot" },
+    ],
+  });
+  const errors: Array<string> = [];
+  vi.spyOn(console, "error").mockImplementation((e) => void errors.push(String(e)));
+  const typo = await run(["task", "list", "--trouble", "cooldwn:vimeo"], () => ({}));
+  expect(typo.code).toBe(2);
+  expect(typo.calls).toEqual([]);
+  expect(errors.join("\n")).toContain(
+    'Invalid value for flag --trouble: "cooldwn:vimeo". Expected: a trouble\'s code, such as sign_in, cooldown or folder_full, then a colon and the site, tool or folder it is about; arroxy task list --count-by trouble shows each',
+  );
+});
+
+it("a set its --trouble or --site matches none of says so, then ends with the command that lists the troubles or sites the downloads have now, whether listed or acted on", async () => {
+  const none = (total = 0) => ({ _tag: "records", records: [], total, actions: [] });
+  const ends = (printed: string, command: string) =>
+    expect(printed.trimEnd().split("\n").at(-1)).toMatch(new RegExp(`: ${command}$`));
+  const listed = await run(["task", "list", "--trouble", "folder_full"], () => none());
+  expect(listed.code).toBe(0);
+  expect(listed.printed).toContain("No task matches");
+  ends(listed.printed, "arroxy task list --count-by trouble");
+  const paused = await run(["task", "pause", "--trouble", "sign_in:dunmoor"], () => none());
+  expect(paused.code).toBe(0);
+  expect(paused.calls.map((c) => c.method)).toEqual(["find"]);
+  expect(paused.printed).toContain("No task matches");
+  ends(paused.printed, "arroxy task list --count-by trouble");
+  const site = await run(["task", "pause", "--site", "Ember Quy"], () => none());
+  expect(site.printed).toContain("No task matches");
+  ends(site.printed, "arroxy task list --count-by site");
+  // Any other filter that matches none only says so.
+  const state = await run(["task", "list", "--state", "failed"], () => none());
+  expect(state.printed.trim()).toBe("No task matches");
+});
+
+it("Try now on a trouble's set says what the downloads it let go wait on now: one trying the site, the others following if it gets through, or, where they moved on before one was read, where they are now, never a trouble's code", async () => {
+  const ids = { _tag: "task", where: { ids: ["t_1", "t_2"] } };
+  const trial = troubleOf("hold", "after_trial", "vimeo");
+  const tried = {
+    dryRun: false,
+    notices: [],
+    results: [
+      {
+        ...refReport(reached, "changed"),
+        reach: {
+          tasks: { count: 40, of: ids },
+          adds: { count: 0, of: { _tag: "add", where: {} } },
+        },
+      },
+    ],
+  };
+  const r = await run(["task", "try-now", "--trouble", "cooldown:vimeo"], (method, p) =>
+    method === "edit"
+      ? tried
+      : p["groupBy"] !== undefined
+        ? {
+            _tag: "groups",
+            groups: [
+              {
+                key: { trouble: trial },
+                count: 39,
+                of: { _tag: "task", where: { trouble: [trial] } },
+              },
+            ],
+          }
+        : JSON.stringify(p).includes("after_trial")
+          ? { _tag: "records", records: [heldBy("after_trial", { site: "vimeo" })] }
+          : troublePage((p["of"] as Obj)["where"] as Obj),
+  );
+  expect(r.code).toBe(0);
+  expect(
+    r.calls.find((c) => c.method === "find" && c.payload["groupBy"] !== undefined)?.payload,
+  ).toEqual({
+    of: ids,
+    groupBy: ["trouble"],
+  });
+  expect(r.printed).toContain(
+    "One download is trying vimeo; the other 39 follow if it gets through: 39",
+  );
+
+  // The trial held again at once: the 39 waiting on it are back in the
+  // cooldown before one of them is read, so they are counted again.
+  let counts = 0;
+  const raced = await run(["task", "try-now", "--trouble", "cooldown:vimeo"], (method, p) => {
+    if (method === "edit") return tried;
+    if (p["groupBy"] !== undefined) {
+      counts++;
+      const groups =
+        counts === 1
+          ? [
+              { key: { trouble: trial }, count: 39 },
+              { key: { trouble: cooling }, count: 1 },
+            ]
+          : [{ key: { trouble: cooling }, count: 40 }];
+      return {
+        _tag: "groups",
+        groups: groups.map((g) => ({
+          ...g,
+          of: { _tag: "task", where: { trouble: [g.key.trouble] } },
+        })),
+      };
+    }
+    return JSON.stringify(p).includes("after_trial")
+      ? { _tag: "records", records: [] }
+      : troublePage((p["of"] as Obj)["where"] as Obj);
+  });
+  expect(raced.code).toBe(0);
+  expect(raced.printed).not.toMatch(/after_trial|cooldown/);
+  expect(raced.printed).toContain("vimeo asked Arroxy to slow down: 40");
+});
+
+it("words the queue's line as the window's tray does, from its want and the counts it carries, not from the core's message", async () => {
+  // Hand-written, modeled on the queue record (records.ts): `message` is the
+  // core's English line, which the words never read.
+  const count = (key: string, n: number) => ({
+    key: { section: key },
+    count: n,
+    of: { _tag: "task", where: { section: [key] } },
+  });
+  const queue = (want: string, downloading: number, needsYou: number) => ({
+    _tag: "queue",
+    ref: { _tag: "queue" },
+    revision: "0",
+    message: "the core's English line",
+    want,
+    notices: [],
+    actions: [],
+    tasks: [],
+    needsPerson: { count: 0, of: { _tag: "task", where: { needsPerson: true } } },
+    sections: [count("downloading", downloading)],
+    needsYou,
+    troubles: [],
+    tools: [],
+  });
+  const line = async (q: object) => (await run(["queue", "show"], () => q)).printed;
+  expect(await line(queue("go", 3, 2))).toContain("queue: 3 downloading · 2 need you\n");
+  expect(await line(queue("go", 1, 1))).toContain("queue: 1 downloading · 1 needs you\n");
+  expect(await line(queue("go", 0, 0))).toContain("queue: Nothing downloading\n");
+  expect(await line(queue("paused", 2, 1))).toContain(
+    "queue: All downloads paused · 1 needs you\n",
+  );
+});
+
+it("shows the queue's one figure as the window does: the downloads' sizes, how far the work is (its share, else its sizes' ratio) and when it ends, or that the sizes are not known yet", async () => {
+  // Hand-written, modeled on the queue record's `progress` (records.ts, base.ts
+  // `Progress`): absent while idle.
+  const queue = (progress?: object) => ({
+    _tag: "queue",
+    ref: { _tag: "queue" },
+    revision: "0",
+    message: "the core's English line",
+    want: "go",
+    notices: [],
+    actions: [],
+    tasks: [],
+    needsPerson: { count: 0, of: { _tag: "task", where: { needsPerson: true } } },
+    sections: [],
+    troubles: [],
+    tools: [],
+    ...(progress === undefined ? {} : { progress }),
+  });
+  const printed = async (progress?: object) =>
+    (await run(["queue", "show"], () => queue(progress))).printed;
+  const sizes = { done: 12_000_000, total: 40_000_000, unit: "bytes" };
+  const inFiveMinutes = new Date(Date.now() + 5 * 60_000 + 5_000).toISOString();
+  // The share is how far the work is where a merge or conversion counts; the
+  // words stay the downloads' sizes.
+  expect(await printed({ ...sizes, share: 0.625, eta: inFiveMinutes })).toContain(
+    "  progress: 12 MB of 40 MB · 62% · done in 5 minutes\n",
+  );
+  // Without a share, the sizes' ratio; an estimated total says it is one.
+  expect(await printed({ ...sizes, estimate: true })).toContain(
+    "  progress: 12 MB of about 40 MB · 30%\n",
+  );
+  expect(await printed({ done: 40_000_000, total: 40_000_000, share: 1 })).toContain(
+    "  progress: 40 MB of 40 MB · 100%\n",
+  );
+  // Nearly done reads 99%, never 100% while work remains.
+  expect(await printed({ done: 40_000_000, total: 40_000_000, share: 0.996 })).toContain(
+    "  progress: 40 MB of 40 MB · 99%\n",
+  );
+  // A total not known yet.
+  expect(await printed({ done: 12_000_000, unit: "bytes" })).toContain(
+    "  progress: Finding out the sizes…\n",
+  );
+  // Idle: no figure.
+  expect(await printed()).not.toContain("progress:");
+});
+
+it("names a task as its record names it, and words its line from its state and progress, as the window does, and a setting's by its name, the core's message only for a record this catalog can't read", async () => {
+  // Hand-written, modeled on a downloading task's record (records.ts,
+  // TaskRecord): its `message` is the core's English line.
+  const downloading = {
+    ...task7,
+    message: "A talk: the core's English line",
+    name: "A talk",
+    input: { _tag: "link", url: "https://example.com/watch?v=1" },
+    summary: { link: "https://example.com/watch?v=1", title: "A talk" },
+    section: "downloading",
+    state: { _tag: "active" },
+    steps: [
+      {
+        kind: "fetch",
+        state: "running",
+        progress: { done: 12_000_000, total: 40_000_000, rate: 2_000_000 },
+      },
+    ],
+  };
+  const shown = await run(["task", "show", "7"], () => downloading);
+  expect(shown.printed).toContain("task 7: A talk: 12 MB of 40 MB · 2 MB/s");
+  // The name is the core's, whatever the record's summary and input say.
+  expect(
+    (await run(["task", "show", "7"], () => ({ ...downloading, name: "The core's name" }))).printed,
+  ).toContain("task 7: The core's name: 12 MB of 40 MB · 2 MB/s");
+  // Before the site names it, the link it was added by.
+  const paused = {
+    ...downloading,
+    name: "https://example.com/watch?v=1",
+    summary: { link: "https://example.com/watch?v=1" },
+    state: { _tag: "active", wait: { _tag: "paused", by: "task" } },
+  };
+  expect((await run(["task", "show", "7"], () => paused)).printed).toContain(
+    "task 7: https://example.com/watch?v=1: Paused",
+  );
+  // A list tells its downloads apart by name.
+  const listed = await run(["task", "list"], () => ({
+    _tag: "records",
+    records: [
+      downloading,
+      { ...paused, ref: { _tag: "task", id: "8" } },
+      {
+        ...paused,
+        ref: { _tag: "task", id: "9" },
+        name: "/home/u/talk.torrent",
+        input: { _tag: "file", path: "/home/u/talk.torrent" },
+        summary: { title: "" },
+      },
+    ],
+  }));
+  expect(listed.printed).toContain("7  A talk: 12 MB of 40 MB · 2 MB/s\n");
+  expect(listed.printed).toContain("8  https://example.com/watch?v=1: Paused");
+  expect(listed.printed).toContain("9  /home/u/talk.torrent: Paused");
+  // A record this catalog can't read, with no steps, keeps the core's line.
+  const { steps: _, ...bare } = downloading;
+  expect((await run(["task", "show", "7"], () => bare)).printed).toContain(
+    "task 7: A talk: the core's English line\n",
+  );
+  const setting = (key: string) => ({
+    _tag: "setting",
+    ref: { _tag: "setting", key },
+    message: "the core's English name",
+    revision: "1",
+    notices: [],
+    actions: [],
+    spec: {},
+  });
+  expect(
+    (await run(["setting", "show", "speed_limit"], () => setting("speed_limit"))).printed,
+  ).toContain("setting speed_limit: Speed limit");
+  // The settings of a tool's own file and of the encoders' numbers have names too.
+  expect(
+    (await run(["setting", "show", "tools.ffmpeg"], () => setting("tools.ffmpeg"))).printed,
+  ).toContain("setting tools.ffmpeg: Your own FFmpeg, run instead of Arroxy's");
+  expect((await run(["setting", "show", "encoders"], () => setting("encoders"))).printed).toContain(
+    "setting encoders: What each Conversion quality and speed word means on this computer's encoders",
+  );
+  expect((await run(["setting", "show", "next_one"], () => setting("next_one"))).printed).toContain(
+    "setting next_one: the core's English name",
+  );
+});
+
+it("task show lists a choice its own layer handed to your defaults under them, as the window does, and says a task pinned before still reads its own", async () => {
+  // Hand-written, modeled on TaskRecord's `handed` (records.ts) after Make
+  // this your default: the values stay stored in `spec.choices`.
+  const shown = (handed: ReadonlyArray<object>) =>
+    run(["task", "show", "7"], () => ({
+      ...task7,
+      spec: { choices: { "quality.height": 720, howMany: 25 } },
+      handed,
+    }));
+  const given = await shown([{ choice: "howMany", to: "defaults" }]);
+  expect(given.printed).toContain("  choices:\n    quality.height: 720\n");
+  expect(given.printed).toContain("  from your defaults:\n    how-many: 25\n");
+  expect(given.printed).not.toMatch(/choices:\n(    .*\n)*    how-many/);
+  const pinned = await shown([{ choice: "howMany", to: "defaults", waits: true }]);
+  expect(pinned.printed).toContain(
+    "    how-many: 25  (this download reads its own until Use current versions)\n",
+  );
+});
+
+it("task show reads a part to download back as the times its flags take, not milliseconds", async () => {
+  // Hand-written, modeled on TaskRecord: a part typed as 1:30 to 1:02:05.
+  const shown = await run(["task", "show", "7"], () => ({
+    ...task7,
+    spec: { choices: { "section.range": { from: 90_000, to: 3_725_000 } } },
+  }));
+  expect(shown.printed).toContain("  choices:\n    section.range: from 1:30; to 1:02:05\n");
+});
+
+it("prints a notice's reason under it: the reading tool's own words, or a coded reason in the catalog's", async () => {
+  // Hand-written, modeled on browser_unreadable (codes.ts) as a Linux server
+  // core outside a desktop session raises it, and on extra_not_made with the
+  // failure that stopped its pass.
+  const view = {
+    ...newer(),
+    names: {
+      sites: new Map<string, string>(),
+      homes: new Map<string, string>(),
+      tools: new Map([["ffmpeg", { name: "FFmpeg", about: "Merges video and sound" }]]),
+      engines: new Map<string, string>(),
+      places: new Map<string, string>(),
+      profiles: noNames.profiles,
+    },
+  };
+  const noticed = {
+    ...task7,
+    notices: [
+      {
+        code: "browser_unreadable",
+        params: { browser: "chrome", reason: "the system's keyring gave no key" },
+        message: "Arroxy can't read the cookies of chrome",
+      },
+      {
+        code: "extra_not_made",
+        params: {
+          output: "thumbnail",
+          reason: {
+            code: "engine_error",
+            params: { engine: "ffmpeg", output: "thumbnail" },
+            message: "The processor broke",
+          },
+        },
+        message: "thumbnail wasn't made",
+      },
+      // A hold that stopped the pass reads as a hold.
+      {
+        code: "extra_not_made",
+        params: {
+          output: "subtitles",
+          reason: { code: "cooldown", params: { site: "youtube" }, message: "Too fast" },
+        },
+        message: "subtitles weren't made",
+      },
+      // The ends an extra has with no hold or failure in the way read in the catalog's words.
+      ...(["dropped", "had", "deleted"] as const).map((code) => ({
+        code: "extra_not_made",
+        params: { output: "description", reason: { code, message: `The core's ${code}` } },
+        message: "description wasn't made",
+      })),
+      // A notice about a tool goes under the tool, its reason with it.
+      {
+        code: "browser_unreadable",
+        tool: "ffmpeg",
+        params: { browser: "firefox", reason: "its profile is locked" },
+        message: "Arroxy can't read the cookies of firefox",
+      },
+    ],
+  };
+  const shown = await run(["task", "show", "7"], () => noticed, [], undefined, view);
+  expect(shown.printed).toContain(
+    "  notice: Arroxy can't read the cookies of Chrome\n    why: the system's keyring gave no key\n",
+  );
+  expect(shown.printed).toContain("  notice: The thumbnail wasn't made\n    why: FFmpeg failed\n");
+  expect(shown.printed).toContain(
+    "  notice: The subtitles weren't made\n    why: youtube asked Arroxy to slow down\n",
+  );
+  for (const why of [
+    "You turned it off before it finished",
+    "The main file was already downloaded",
+    "The main file was deleted",
+  ])
+    expect(shown.printed).toContain(`  notice: The description wasn't made\n    why: ${why}\n`);
+  expect(shown.printed).toContain(
+    "  tool FFmpeg (ffmpeg)\n    notice: Arroxy can't read the cookies of Firefox\n      why: its profile is locked\n",
+  );
+  // Hand-written, modeled on PlanAnswer (plan.ts): the same notice on a plan.
+  const planned = await run(["plan", "https://x.test/a"], () => ({
+    planned: [
+      {
+        offer: "none",
+        profile: null,
+        pin: 0,
+        choices: {},
+        names: [],
+        needs: [],
+        notices: [
+          {
+            id: "n1",
+            ...noticed.notices[0],
+            cause: "sign_in",
+            at: "2026-11-17T00:00:00Z",
+            actions: [],
+          },
+        ],
+        actions: [],
+      },
+    ],
+  }));
+  expect(planned.printed).toContain(
+    "  notice: Arroxy can't read the cookies of Chrome\n    why: the system's keyring gave no key",
+  );
+});
+
+// A user's own key for a site is a secret: no command takes it on the
+// command line, where shell history and process lists keep it; `setting set`
+// reads it piped with --stdin or typed at a prompt that shows nothing, sends
+// it to the core and prints none of it.
+it("sets a site's own key from stdin, never from the command line, and prints none of it", async () => {
+  const key = "S3CRET-KEY";
+  const piped = new PassThrough();
+  piped.end(`${key}\n`);
+  vi.spyOn(process, "stdin", "get").mockReturnValue(piped as never);
+  const reply = (m: string) =>
+    m === "get"
+      ? {
+          _tag: "setting",
+          ref: { _tag: "setting", key: "site_key.tumblr" },
+          revision: "1",
+          message: "m",
+          notices: [],
+          actions: [],
+          userSet: false,
+        }
+      : {
+          dryRun: false,
+          notices: [],
+          results: [refReport({ _tag: "setting", key: "site_key.tumblr" }, "changed")],
+        };
+  const set = await run(["setting", "set", "site_key.tumblr", "--stdin"], reply);
+  expect(set.code).toBe(0);
+  const sent = set.calls.find((c) => c.method === "edit");
+  expect(JSON.stringify(sent)).toContain(key);
+  expect(set.printed).not.toContain(key);
+  expect(JSON.stringify(set.calls.filter((c) => c.method !== "edit"))).not.toContain(key);
+  // No flag takes it, nor --set, nor a raw call's JSON on the command line:
+  // each sends nothing, says to pipe it, and prints none of it.
+  expect((await run(["setting", "set", "site_key.tumblr", "--value", key], reply)).code).not.toBe(
+    0,
+  );
+  for (const [args, piped] of [
+    [["setting", "set", "site_key.tumblr", "--stdin", "--set", `value="${key}"`], "--stdin"],
+    [["setting", "set", "site_key.tumblr", "--stdin", "--set", `value=${key}`], "--stdin"],
+    [
+      [
+        "call",
+        "edit",
+        JSON.stringify({
+          batch: [{ ref: { _tag: "setting", key: "site_key.tumblr" }, patch: { value: key } }],
+        }),
+      ],
+      "arroxy call edit -",
+    ],
+  ] as const) {
+    const more = new PassThrough();
+    more.end("ANOTHER-KEY\n");
+    vi.spyOn(process, "stdin", "get").mockReturnValue(more as never);
+    const typed = await run(args, reply);
+    expect(typed.code, args[0]).not.toBe(0);
+    expect(
+      typed.calls.filter((c) => c.method === "edit"),
+      args[0],
+    ).toEqual([]);
+    expect(typed.printed, args[0]).toContain(piped);
+    expect(typed.printed, args[0]).not.toContain(key);
+  }
+  // The raw call that the refusal names reads the key from stdin.
+  const json = new PassThrough();
+  json.end(
+    JSON.stringify({
+      batch: [{ ref: { _tag: "setting", key: "site_key.tumblr" }, patch: { value: key } }],
+    }),
+  );
+  vi.spyOn(process, "stdin", "get").mockReturnValue(json as never);
+  const raw = await run(["call", "edit", "-"], reply);
+  expect(raw.code).toBe(0);
+  expect(JSON.stringify(raw.calls.find((c) => c.method === "edit"))).toContain(key);
+  // Piped with its quotes left off, it isn't JSON: the error says where it
+  // broke, at the key's first letter, and quotes none of it.
+  const unquoted = JSON.stringify(
+    { batch: [{ ref: { _tag: "setting", key: "site_key.tumblr" }, patch: { value: key } }] },
+    null,
+    2,
+  ).replace(`"${key}"`, key);
+  for (const args of [
+    ["call", "edit", "-"],
+    ["call", "edit", "-", "--json"],
+  ]) {
+    const bad = new PassThrough();
+    bad.end(unquoted);
+    vi.spyOn(process, "stdin", "get").mockReturnValue(bad as never);
+    const broken = await run(args, reply);
+    expect(broken.code, args.join(" ")).not.toBe(0);
+    expect(broken.calls, args.join(" ")).toEqual([]);
+    expect(broken.printed, args.join(" ")).toContain("line 9, column 18");
+    expect(broken.printed, args.join(" ")).not.toContain("S3CRET");
+  }
+  // An empty pipe sets nothing.
+  const empty = new PassThrough();
+  empty.end();
+  vi.spyOn(process, "stdin", "get").mockReturnValue(empty as never);
+  const none = await run(["setting", "set", "site_key.tumblr", "--stdin"], reply);
+  expect(none.code).not.toBe(0);
+  expect(none.calls.filter((c) => c.method === "edit")).toEqual([]);
+});
+
+it("a raw call's payload saved with a byte order mark is read, and an empty one or one nested too deep to say where it breaks is refused saying so, sending nothing", async () => {
+  const ref = '{"ref":{"_tag":"task","id":"7"}}';
+  const bom = await run(["call", "get", `\uFEFF${ref}`], () => ({ _tag: "task" }));
+  expect(bom.code).toBe(0);
+  expect(bom.calls.find((c) => c.method === "get")?.payload).toEqual(JSON.parse(ref));
+  for (const [payload, said] of [
+    [" \n", "the payload is empty"],
+    ["[".repeat(50_000), "nests too deep to say where it breaks"],
+  ] as const) {
+    const refused = await run(["call", "get", payload], () => ({}));
+    expect(refused.code, said).not.toBe(0);
+    expect(
+      refused.calls.filter((c) => c.method === "get"),
+      said,
+    ).toEqual([]);
+    expect(refused.printed, said).toContain(said);
+  }
+});
+
+it("prints what the core names by code in the client catalog's words, a site or tool by its name, and a code the catalog lacks in the core's own words", async () => {
+  // Hand-written: a core whose English differs from the client catalog's,
+  // as a rewording or a translation there makes it (ARCHITECTURE.md,
+  // Contract and handshake, "Everything the core names is a code with parameters"); each expected line is
+  // `en.json`'s words for its code, and `polish`, which no catalog has, the
+  // core's own.
+  const view = {
+    ...newer(),
+    names: {
+      sites: new Map([["youtube", "YouTube"]]),
+      homes: new Map<string, string>(),
+      tools: new Map([["ffmpeg", { name: "FFmpeg", about: "Merges video and sound" }]]),
+      engines: new Map<string, string>(),
+      places: new Map<string, string>(),
+      profiles: noNames.profiles,
+    },
+  };
+  const failed = {
+    ...task7,
+    notices: [{ code: "duplicate", message: "Seen before" }],
+    actions: [
+      { code: "retry", message: "Go again", call: polishCall },
+      { code: "polish", message: "Polish it", call: polishCall },
+    ],
+    state: {
+      _tag: "failed",
+      ended: "2026-11-09T00:00:00Z",
+      failure: {
+        code: "engine_error",
+        params: { engine: "ffmpeg", output: "media" },
+        message: "The processor broke",
+        actions: [],
+      },
+    },
+  };
+  const shown = await run(["task", "show", "7"], () => failed, [], undefined, view);
+  expect(shown.printed).toContain("failure: FFmpeg failed");
+  expect(shown.printed).toContain("notice: Already had: ended as a duplicate");
+  expect(shown.printed).toContain("arroxy task retry 7  Retry");
+  expect(shown.printed).toContain("arroxy task polish 7  Polish it");
+  // Hand-written, modeled on a task held for a slot and for its site (outcomes.ts).
+  const held = (hold: Obj) => ({
+    ...task7,
+    state: { _tag: "active", wait: { _tag: "held", message: hold["message"], hold } },
+  });
+  const slot = {
+    code: "slot",
+    params: { resource: "network" },
+    message: "No free network slot",
+    actions: [],
+  };
+  expect(
+    (await run(["task", "show", "7"], () => held(slot), [], undefined, view)).printed,
+  ).toContain("wait: Waiting for a free download slot");
+  const paused = {
+    ...task7,
+    state: { _tag: "queued", wait: { _tag: "paused", by: "add", message: "Paused by add" } },
+  };
+  expect((await run(["task", "show", "7"], () => paused, [], undefined, view)).printed).toContain(
+    "wait: Paused with the rest of its add",
+  );
+  const cooldown = {
+    code: "cooldown",
+    params: { site: "youtube" },
+    message: "Slowing down",
+    actions: [],
+  };
+  expect(
+    (await run(["task", "show", "7"], () => held(cooldown), [], undefined, view)).printed,
+  ).toContain("wait: YouTube asked Arroxy to slow down");
+  // A site that gives no answer says a VPN or proxy may be needed, if the
+  // computer is online, and its fix names the setting.
+  const noAnswer = {
+    code: "no_answer",
+    params: { site: "youtube" },
+    message: "No answer from youtube",
+    actions: [{ code: "show_setting", params: { setting: "route" }, message: "Settings" }],
+  };
+  const quiet = (await run(["task", "show", "7"], () => held(noAnswer), [], undefined, view))
+    .printed;
+  expect(quiet).toContain(
+    "wait: No answer from YouTube\n  to do: If you're online, a VPN or proxy may be needed to reach YouTube:",
+  );
+  expect(quiet).toContain("arroxy task show-setting 7 --from hold  Settings");
+  const where = await run(["task", "show-setting", "7", "--from", "hold"], () => held(noAnswer));
+  expect(where.printed.trim()).toBe("See the setting:\n  arroxy setting show route");
+  // A hold only a person lifts says what to do and what follows; one that moves by itself says nothing more.
+  const signInHold = {
+    code: "sign_in",
+    params: { site: "youtube", why: "sign_in", tried: [] },
+    message: "Waiting for a sign-in",
+    actions: [],
+  };
+  const waiting = (await run(["task", "show", "7"], () => held(signInHold), [], undefined, view))
+    .printed;
+  expect(waiting).toContain("wait: Waiting for a sign-in to YouTube");
+  expect(waiting).toContain(
+    "to do: YouTube shows this only to people who are signed in. Sign in to YouTube, and the download goes on by itself.",
+  );
+  // A wait Arroxy only guessed at says what each downloader answered, and Try now is trying without a sign-in.
+  const guessed = {
+    ...signInHold,
+    params: {
+      site: "youtube",
+      why: "unknown",
+      tried: [
+        { engine: "gallery-dl", identity: "anonymous", answer: "refused" },
+        { engine: "yt-dlp", identity: "anonymous", answer: "unreadable" },
+      ],
+    },
+  };
+  const guessedHeld = held(guessed);
+  const tryable = {
+    ...guessedHeld,
+    state: {
+      ...guessedHeld.state,
+      wait: {
+        ...guessedHeld.state.wait,
+        hold: { ...guessedHeld.state.wait.hold, passes: { startNow: false, tryNow: true } },
+      },
+    },
+    actions: [{ code: "try_now", message: "Try now", call: polishCall }],
+  };
+  const reasoned = (await run(["task", "show", "7"], () => tryable, [], undefined, view)).printed;
+  expect(reasoned).toContain("tried: Not signed in, gallery-dl was refused.\n");
+  expect(reasoned).toContain("         Not signed in, yt-dlp couldn't read YouTube's page.\n");
+  expect(reasoned).toContain("or try without a sign-in: arroxy task try-now 7");
+  // A shared key's spent allowance says whose it is and names the command
+  // that sets a key of the person's own, which is piped in, never typed in it.
+  const allowance = (own: boolean, site = "tumblr") => ({
+    code: "allowance",
+    params: { site, engine: "gallery-dl", at: "2026-12-03T00:00:00Z", own },
+    message: "Allowance",
+    actions:
+      own || site !== "tumblr"
+        ? []
+        : [{ code: "use_own_key", message: "Use your own tumblr key", params: { site } }],
+  });
+  const shared = (
+    await run(["task", "show", "7"], () => held(allowance(false)), [], undefined, view)
+  ).printed;
+  expect(shared).toContain(
+    "to do: gallery-dl reads tumblr with a key everyone who uses it shares.",
+  );
+  expect(shared).toContain("or use a key of your own: arroxy setting set site_key.tumblr --stdin");
+  const yours = (await run(["task", "show", "7"], () => held(allowance(true)), [], undefined, view))
+    .printed;
+  expect(yours).toContain("to do: The download goes on by itself when it resets.");
+  expect(yours).not.toContain("a key of your own");
+  // A site where no key of the person's own can be set names no command.
+  const unkeyed = (
+    await run(["task", "show", "7"], () => held(allowance(false, "instagram")), [], undefined, view)
+  ).printed;
+  expect(unkeyed).toContain(
+    "to do: gallery-dl reads instagram with a key everyone who uses it shares. The download goes on by itself when it resets.\n",
+  );
+  expect(unkeyed).not.toContain("site_key");
+  // Try now is the task's when another step's hold passes it: this wait isn't passed by it.
+  const notPassed = { ...tryable, state: { ...guessedHeld.state } };
+  expect(
+    (await run(["task", "show", "7"], () => notPassed, [], undefined, view)).printed,
+  ).not.toContain("try without a sign-in");
+  expect(
+    (await run(["task", "show", "7"], () => held(cooldown), [], undefined, view)).printed,
+  ).not.toContain("to do:");
+  // An add that ends with tasks on a person (exit 3) says what each waits
+  // for, a held one in its hold's words, naming each by its title and never
+  // with the core's English headline; hand-written, modeled on
+  // WaitAnswer (calls.ts).
+  const signIn = {
+    code: "sign_in",
+    params: { site: "youtube", why: "unknown", tried: [] },
+    message: "Needs a sign-in",
+    cause: "sign_in",
+    movedBy: "person",
+    since: "2026-11-09T00:00:00Z",
+    passes: { startNow: false, tryNow: false },
+    actions: [],
+  };
+  const of7 = { _tag: "task", where: { add: ["k"] } };
+  const added = await run(
+    ["add", "https://x.test/a"],
+    (m) =>
+      m === "add"
+        ? {
+            outcome: "created",
+            add: { _tag: "add", key: "k" },
+            tasks: [{ ref: task7.ref, input: 0, state: { _tag: "active" } }],
+            skipped: [],
+            notices: [],
+          }
+        : m === "get"
+          ? { ...task7, ref: { _tag: "task", id: "8" } }
+          : {
+              settled: true,
+              groups: [{ key: { state: "active" }, count: 2, of: of7 }],
+              onPerson: {
+                count: 2,
+                of: of7,
+                tasks: [
+                  {
+                    ref: { _tag: "task", id: "8" },
+                    title: "Another video",
+                    message: "Another video: Asking",
+                    state: {
+                      _tag: "active",
+                      wait: {
+                        _tag: "question",
+                        message: "Asking",
+                        movedBy: "person",
+                        cause: "choice",
+                        step: "8.1.probe",
+                      },
+                    },
+                  },
+                  {
+                    ref: task7.ref,
+                    title: "A video",
+                    message: "A video: Downloading",
+                    state: {
+                      _tag: "active",
+                      wait: {
+                        _tag: "held",
+                        message: "Held",
+                        step: "7.1.fetch",
+                        output: "main",
+                        hold: signIn,
+                      },
+                    },
+                  },
+                ],
+              },
+            },
+    [],
+    undefined,
+    view,
+  );
+  expect(added.code).toBe(3);
+  expect(added.printed).toContain('task 8 "Another video" needs you: Waiting for an answer');
+  expect(added.printed).toContain('task 7 "A video" needs you: Waiting for a sign-in to YouTube');
+  expect(added.printed).not.toContain("Asking");
+  expect(added.printed).not.toContain("Downloading");
+  // A write's report: what a ref skipped, and the actions it offers.
+  const report = await run(
+    ["task", "polish", "7"],
+    (method) =>
+      method === "get"
+        ? task7
+        : {
+            dryRun: false,
+            notices: [],
+            results: [
+              refReport(task7.ref, "refused", {
+                skipped: [{ code: "changed_since", message: "Stale", count: 1, of: task7.ref }],
+                actions: [
+                  { code: "retry", message: "Go again", call: polishCall },
+                  { code: "sign_in", params: { site: "YouTube" }, message: "Sign in to YouTube" },
+                ],
+              }),
+            ],
+          },
+    [],
+    undefined,
+    view,
+  );
+  expect(report.printed).toContain("skipped: Changed since it was read");
+  expect(report.printed).toContain(`  Retry: ${editLine(polishCall.batch)}`);
+  expect(report.printed).toContain("  Sign in: in the Arroxy app");
+});
+
+it("task open-file sends the open edit the core offers, and prints why when the core says the file wasn't opened", async () => {
+  // Hand-written, modeled on a done task's `open_file` action (tasks.ts).
+  const openCall = {
+    _tag: "edit",
+    batch: [{ ref: task7.ref, patch: { open: true } }],
+  };
+  const done = {
+    ...task7,
+    actions: [{ code: "open_file", message: "Open it", call: openCall }],
+  };
+  const view = newer();
+  const shown = await run(["task", "show", "7"], () => done, [], undefined, view);
+  expect(shown.printed).toContain("arroxy task open-file 7  Open it");
+  const opened = await run(
+    ["task", "open-file", "7"],
+    (m) => (m === "get" ? done : changed),
+    [],
+    undefined,
+    view,
+  );
+  expect(opened.calls[1]!.payload).toEqual({ batch: openCall.batch });
+  const not = await run(
+    ["task", "open-file", "7"],
+    (m) =>
+      m === "get"
+        ? done
+        : {
+            dryRun: false,
+            notices: [],
+            results: [
+              refReport(task7.ref, "refused", {
+                skipped: [
+                  {
+                    code: "not_opened",
+                    params: { why: "not_here" },
+                    message:
+                      "Not opened: Only a client on the computer Arroxy runs on can open a file",
+                    path: ["patch", "open"],
+                    count: 1,
+                    of: task7.ref,
+                  },
+                ],
+              }),
+            ],
+          },
+    [],
+    undefined,
+    view,
+  );
+  expect(not.printed).toContain(
+    "skipped: Not opened: only a client on the computer Arroxy runs on can open a file",
+  );
+  expect(not.code).toBe(1);
+});
+
+it("shows each step's attempt: its downloader or engine by name, who and where it went out as, and whether it carried the site's proof, and why each format", async () => {
+  // Hand-written, modeled on a task's steps (records.ts): a probe that ran
+  // signed in through a proxy, a fetch whose attempt went without a proof,
+  // and a step with no attempt yet.
+  const withSteps = {
+    ...task7,
+    steps: [
+      {
+        id: "t_7.1.probe",
+        kind: "probe",
+        state: "done",
+        outputs: [],
+        attempt: {
+          n: 1,
+          engine: "yt-dlp",
+          identity: "signed_in",
+          route: "proxy",
+          siteProof: "sent",
+        },
+      },
+      {
+        id: "t_7.1.fetch",
+        kind: "fetch",
+        state: "running",
+        outputs: ["media"],
+        attempt: {
+          n: 2,
+          engine: "yt-dlp",
+          identity: "anonymous",
+          route: "direct",
+          siteProof: "none",
+        },
+      },
+      {
+        id: "t_7.1.subtitles",
+        kind: "subtitles",
+        state: "done",
+        outputs: ["subtitles"],
+        attempt: { n: 1, engine: "yt-dlp", identity: "anonymous", route: "direct" },
+      },
+      {
+        id: "t_7.1.segments",
+        kind: "segments",
+        state: "done",
+        outputs: [],
+        attempt: { n: 1, engine: "sponsorblock", identity: "anonymous", route: "direct" },
+      },
+      {
+        id: "t_7.1.thumbnail",
+        kind: "thumbnail",
+        state: "done",
+        outputs: ["thumbnail"],
+        attempt: { n: 1, engine: "thumbnails", identity: "anonymous", route: "direct" },
+      },
+      { id: "t_7.1.deliver", kind: "deliver", state: "planned", outputs: ["media"] },
+    ],
+    picks: [
+      {
+        part: "v",
+        kind: "picture",
+        format: "299",
+        by: "ranked",
+        reasons: [{ code: "height", message: "The highest picture", verdict: "met" }],
+      },
+    ],
+  };
+  // The names the core serves (hand-written, modeled on its schema's).
+  const view = {
+    ...newer(),
+    names: {
+      sites: new Map([["sponsorblock", "SponsorBlock"]]),
+      homes: new Map<string, string>(),
+      tools: new Map<string, { name: string; about: string }>(),
+      engines: new Map([["thumbnails", "Arroxy"]]),
+      places: new Map<string, string>(),
+      profiles: noNames.profiles,
+    },
+  };
+  const shown = await run(["task", "show", "7"], () => withSteps, [], undefined, view);
+  expect(shown.printed).toContain(
+    "probe: attempt 1 with yt-dlp, signed in, through a proxy, site proof sent",
+  );
+  // An engine that is no tool reads by the core's name for it.
+  expect(shown.printed).toContain("segments: attempt 1 with SponsorBlock, not signed in, direct\n");
+  expect(shown.printed).toContain("thumbnail: attempt 1 with Arroxy, not signed in, direct\n");
+  expect(shown.printed).toContain(
+    "fetch: attempt 2 with yt-dlp, not signed in, direct, no site proof",
+  );
+  // An attempt that asked for no proof says nothing of one.
+  expect(shown.printed).toContain("subtitles: attempt 1 with yt-dlp, not signed in, direct\n");
+  expect(shown.printed).not.toContain("deliver:");
+  expect(shown.printed).toContain(
+    "picture v: format 299, picked by, in order:\n      The highest picture, or the closest to the limit: met",
+  );
+});
+
+it("shows each pass by what it does and its state, a conversion with where it ran and which encoder, and while it runs how far it is and the time left", async () => {
+  // The steps of a real core's task that converted on the processor after
+  // the graphics card failed (records.ts, Step), with a merge before it.
+  const converting = (convert: Obj) => ({
+    ...task7,
+    steps: [
+      { id: "t_7.1.merge", kind: "pass", state: "done", outputs: ["media"], op: "merge" },
+      { id: "t_7.1.pass", kind: "pass", state: "running", outputs: ["media"], ...convert },
+      { id: "t_7.1.deliver", kind: "deliver", state: "planned", outputs: ["media"] },
+    ],
+  });
+  const shown = async (convert: Obj) =>
+    (await run(["task", "show", "7"], () => converting(convert))).printed;
+  const running = await shown({
+    op: "convert_picture",
+    progress: { done: 123.8, total: 300.0, unit: "seconds", rate: 5.61 },
+    encoder: { on: "cpu", name: "x264" },
+  });
+  expect(running).toContain("  Join picture and sound: finished\n");
+  // 176.2 seconds of the video left at 5.61 a second.
+  expect(running).toContain(
+    "  Convert the picture: running now, on the processor (x264), 41%, about 31 s left\n",
+  );
+  // No rate yet: how far, and no time left; on the graphics card.
+  expect(
+    await shown({
+      op: "convert_picture",
+      progress: { done: 30, total: 300, unit: "seconds" },
+      encoder: { on: "gpu", name: "Apple VideoToolbox" },
+    }),
+  ).toContain(
+    "  Convert the picture: running now, on the graphics card (Apple VideoToolbox), 10%\n",
+  );
+  // Before Media has read its inputs a pass says only that it works on the files.
+  expect(await shown({})).toContain("  Work on the files: running now\n");
+});
+
+it("finds an action on the record's failure without --from, and shows why a task failed or waits, a setup's progress included, with the fix's --from", async () => {
+  // Hand-written: task7 with its fix on its failure, as a failure carries one (records.ts).
+  const failed = {
+    ...task7,
+    actions: [],
+    state: {
+      _tag: "failed",
+      ended: "2026-11-09T00:00:00Z",
+      failure: { code: "engine_error", message: "It broke", actions: task7.actions },
+    },
+  };
+  const sent = await run(["task", "polish", "7"], (m) => (m === "get" ? failed : changed));
+  expect(sent.calls[1]).toEqual({ method: "edit", payload: { batch: polishCall.batch } });
+  const shown = await run(["task", "show", "7"], () => failed);
+  expect(shown.printed).toContain("state: failed");
+  expect(shown.printed).toContain("failure: It broke");
+  expect(shown.printed).toContain("arroxy task polish 7 --from failure");
+  // Hand-written, modeled on a task's wait (outcomes.ts): its turn in the queue.
+  const waiting = {
+    ...task7,
+    state: { _tag: "queued", wait: { _tag: "turn", message: "Waiting for its turn" } },
+  };
+  const held = await run(["task", "show", "7"], () => waiting);
+  expect(held.printed).toContain("wait: Waiting for its turn");
+  // Hand-written, modeled on a task held while its tool is set up (outcomes.ts).
+  const preparing = {
+    ...task7,
+    state: {
+      _tag: "active",
+      wait: {
+        _tag: "held",
+        message: "Preparing",
+        hold: {
+          code: "tool_setup",
+          message: "Preparing",
+          progress: { done: 1, total: 4 },
+          actions: [],
+        },
+      },
+    },
+  };
+  expect((await run(["task", "show", "7"], () => preparing)).printed).toContain(
+    "wait: Preparing, 25%",
+  );
+  // Hand-written, modeled on a held wait (outcomes.ts): its hold carries the fix.
+  const onHold = {
+    ...task7,
+    actions: [],
+    state: {
+      _tag: "active",
+      wait: {
+        _tag: "held",
+        message: "Held",
+        hold: { code: "cooldown", message: "Cooling down", actions: task7.actions },
+      },
+    },
+  };
+  const fromHold = await run(["task", "polish", "7", "--from", "hold"], (m) =>
+    m === "get" ? onHold : changed,
+  );
+  expect(fromHold.calls[1]).toEqual({ method: "edit", payload: { batch: polishCall.batch } });
+});
+
+it("shows the result a done task made, whether its files are still there and what the download got, its images counted where the core counts them", async () => {
+  // Hand-written, modeled on a done task's record (records.ts, TaskRecord's `result`).
+  const done = {
+    ...task7,
+    state: { _tag: "done", ended: "2026-11-09T00:00:00Z" },
+    result: { ref: { _tag: "result", id: "r_1" }, state: "not_found", size: 96_400_000 },
+  };
+  const shown = await run(["task", "show", "7"], () => done);
+  expect(shown.printed).toContain("result: r_1, Missing from a mounted volume, 96 MB");
+  const post = { ...done, result: { ...done.result, state: "present", size: 12_288, images: 3 } };
+  const shownPost = await run(["task", "show", "7"], () => post);
+  expect(shownPost.printed).toContain(
+    "result: r_1, Its files are where Arroxy recorded them, 3 images, 12 kB",
+  );
+  // Beside the count, the images' own bytes, as Done says them, not the post's total.
+  const withAttachments = {
+    ...post,
+    result: { ...post.result, size: 50_000_000, imagesSize: 12_288 },
+  };
+  const shownImages = await run(["task", "show", "7"], () => withAttachments);
+  expect(shownImages.printed).toContain(
+    "result: r_1, Its files are where Arroxy recorded them, 3 images, 12 kB",
+  );
+});
+
+it("shows where each of a result's files is, by its kind as plan names it, and says which one isn't there", async () => {
+  // Hand-written, modeled on a result record (records.ts, ResultRecord) of a post of two images
+  // and a subtitle track.
+  const file = (path: string, state: string, output = "media") => ({
+    output,
+    path,
+    volume: "v_1",
+    size: 4096,
+    hash: "h",
+    state,
+  });
+  const result = {
+    _tag: "result",
+    ref: { _tag: "result", id: "r_1" },
+    revision: "0",
+    message: "Post post",
+    notices: [],
+    actions: [],
+    item: { site: "fixture", id: "post" },
+    parts: ["image:1", "image:2"],
+    partCopy: false,
+    libraryType: "general",
+    state: "present",
+    gone: false,
+    files: [
+      file("/home/u/Downloads/Post post [post].jpg", "present"),
+      file("/home/u/Downloads/Post post [post] 2.jpg", "not_found"),
+      file("/home/u/Downloads/Post post [post].en.srt", "present", "subtitles"),
+    ],
+    formats: [],
+    leftOut: [],
+    made: "2026-11-09T00:00:00Z",
+  };
+  const shown = (await run(["result", "show", "r_1"], () => result)).printed;
+  expect(shown).toContain("  download: /home/u/Downloads/Post post [post].jpg\n");
+  expect(shown).toContain(
+    "  download: /home/u/Downloads/Post post [post] 2.jpg (Missing from a mounted volume)\n",
+  );
+  expect(shown).toContain("  subtitles: /home/u/Downloads/Post post [post].en.srt\n");
+});
+
+// An action with a slot of the kind `need` at its folder (hand-written,
+// modeled on outcomes.ts' `Action`).
+const slotAt = ["batch", 0, "patch", "folder"];
+const withSlot = (need: string) => ({
+  ...task7,
+  actions: [{ ...task7.actions[0], slots: [{ at: slotAt, need }] }],
+});
+const polishWith = (folder: string) => ({
+  batch: [{ ...polishCall.batch[0], patch: { polish: true, folder } }],
+});
+
+it("puts --folder in the action's folder slot, a path resolved against the folder the command runs in", async () => {
+  const sent = await run(["task", "polish", "7", "--folder", "here"], (m) =>
+    m === "get" ? withSlot("folder") : changed,
+  );
+  expect(sent.calls[1]!.payload).toEqual(polishWith(path.resolve("here")));
+});
+
+// A place, and a path under the home the shell left as typed, mean the same
+// on the core's machine.
+it.each(["videos/Talks", "~/Talks"])(
+  "sends --folder %s as typed, as it means the same on the core's machine",
+  async (typed) => {
+    const kept = await run(["task", "polish", "7", "--folder", typed], (m) =>
+      m === "get" ? withSlot("folder") : changed,
+    );
+    expect(kept.calls[1]!.payload).toEqual(polishWith(typed));
+  },
+);
+
+// A place typed as a Windows user types it, with a backslash or a capital
+// as its folder is named there, goes as the core stores it.
+it.each([
+  ["videos\\Talks", "videos/Talks"],
+  ["Videos\\Talks", "videos/Talks"],
+  ["Videos/Talks/2024", "videos/Talks/2024"],
+  ["Music", "music"],
+])("sends --folder %s as the place %s", async (typed, stored) => {
+  const sent = await run(["task", "polish", "7", "--folder", typed], (m) =>
+    m === "get" ? withSlot("folder") : changed,
+  );
+  expect(sent.calls[1]!.payload).toEqual(polishWith(stored));
+});
+
+// The folder choice's flag reads a typed place the same way an action's
+// folder does, trailing separator or not (tab completion writes one).
+it.each([
+  ["Videos\\Talks", "videos/Talks"],
+  ["Videos/", "videos"],
+  ["Downloads/Talks//", "downloads/Talks"],
+  ["~/Videos", "~/Videos"],
+])("sends add --folder %s as %s", async (typed, stored) => {
+  const added = await run(["add", "https://x.test/a", "--folder", typed, "--no-wait"], () => ({
+    outcome: "created",
+    add: { _tag: "add", key: "k" },
+    tasks: [],
+    skipped: [],
+    notices: [],
+  }));
+  expect(added.calls[0]!.payload["choices"]).toEqual({ folder: stored });
+});
+
+// A value that starts as a place but isn't a folder the core takes goes as
+// typed too, so the core refuses it, never the folder the command runs in.
+it.each(["videos/Talks:2024", "music/AUX", "videos/..", "Videos\\Talks:2024"])(
+  "sends --folder %s as typed, a place the core doesn't take, for the core to refuse",
+  async (typed) => {
+    const refused = await run(["task", "polish", "7", "--folder", typed], (m) =>
+      m === "get" ? withSlot("folder") : changed,
+    );
+    expect(refused.calls[1]!.payload).toEqual(polishWith(typed));
+  },
+);
+
+it("puts --file in the action's file slot resolved, even one that reads as a place", async () => {
+  const file = await run(["task", "polish", "7", "--file", "videos/cookies.txt"], (m) =>
+    m === "get" ? withSlot("file") : changed,
+  );
+  expect(file.calls[1]!.payload).toEqual(polishWith(path.resolve("videos/cookies.txt")));
+});
+
+it("exits 2 when the action's folder slot gets no --folder", async () => {
+  const without = await run(["task", "polish", "7"], () => withSlot("folder"));
+  expect(without.code).toBe(2);
+});
+
+it("says to update the CLI for a slot of a kind from a newer core, sending nothing", async () => {
+  const unknown = await run(["task", "polish", "7", "--folder", "here"], () => withSlot("colour"));
+  expect(unknown.code).toBe(1);
+  expect(unknown.printed).toContain("(colour): update the CLI");
+  expect(unknown.calls.map((c) => c.method)).toEqual(["get"]);
+});
+
+it("fills a profile action's name and omit slots from --name, --omit and --include, refuses a row it doesn't list, and prints its change rows", async () => {
+  // Hand-written, modeled on Save as new's action (outcomes.ts, `Action`,
+  // `ChoiceChange`): its rows, the call with the rows marked `leftOut`
+  // pre-written at the omit slot, and the name the core suggests.
+  const call = (omit: ReadonlyArray<string>) => ({
+    _tag: "edit",
+    batch: [{ ref: { _tag: "profile" }, patch: { name: "Work (edited)", omit } }],
+  });
+  const withProfile = {
+    ...task7,
+    profileActions: [
+      {
+        code: "save_as_profile",
+        message: "Save as new profile",
+        call: call(["folder"]),
+        slots: [
+          { at: ["batch", 0, "patch", "name"], need: "name" },
+          { at: ["batch", 0, "patch", "omit"], need: "omit" },
+        ],
+        changes: [
+          { choice: "quality.frameRate", before: { value: "any", source: "automatic" }, after: 60 },
+          { choice: "quality.height", before: { source: "set" }, after: 1080 },
+          {
+            choice: "folder",
+            before: { value: "~/Videos", source: "set" },
+            after: "/x",
+            leftOut: true,
+          },
+        ],
+      },
+      // Make this your default: a row the download keeps its own value for.
+      {
+        code: "make_default",
+        message: "Make this your default",
+        call: call([]),
+        slots: [{ at: ["batch", 0, "patch", "omit"], need: "omit" }],
+        changes: [
+          {
+            choice: "quality.height",
+            before: { value: 720, source: "set" },
+            after: 1080,
+            stays: "type_defaults",
+          },
+        ],
+      },
+    ],
+  };
+  const answer = (m: string) => (m === "get" ? withProfile : changed);
+  const patchOf = (r: Awaited<ReturnType<typeof run>>) =>
+    (r.calls[1]!.payload["batch"] as Array<{ patch: Obj }>)[0]!.patch;
+  const plain = await run(["task", "save-as-profile", "7"], answer);
+  expect(plain.calls[1]!.payload).toEqual({ batch: call(["folder"]).batch });
+  const edited = await run(
+    [
+      "task",
+      "save-as-profile",
+      "7",
+      "--name",
+      "Mine",
+      "--omit",
+      "quality.frame-rate",
+      "--include",
+      "folder",
+    ],
+    answer,
+  );
+  expect(patchOf(edited)).toEqual({ name: "Mine", omit: ["quality.frameRate"] });
+  // A flag the action has no slot for is a usage error, not dropped.
+  const stray = await run(["task", "polish", "7", "--name", "x"], () => task7);
+  expect(stray.code).toBe(2);
+  expect(stray.printed).toContain("takes no --name");
+  // --omit alone adds to the rows the core already leaves out.
+  const added = await run(["task", "save-as-profile", "7", "--omit", "quality.frame-rate"], answer);
+  expect(patchOf(added)).toEqual({ name: "Work (edited)", omit: ["folder", "quality.frameRate"] });
+  const unknown = await run(["task", "save-as-profile", "7", "--omit", "quality.colour"], answer);
+  expect(unknown.code).toBe(2);
+  expect(unknown.printed).toContain(
+    "quality.colour is not one of the rows: quality.frame-rate, quality.height, folder",
+  );
+  expect(unknown.calls.map((c) => c.method)).toEqual(["get"]);
+  const shown = await run(["task", "show", "7"], answer);
+  expect(shown.printed).toContain("quality.frame-rate: any (Automatic) -> 60");
+  expect(shown.printed).toContain("quality.height: nothing set -> 1080");
+  expect(shown.printed).toContain(
+    "folder: ~/Videos (yours) -> /x  left out: --include to write it",
+  );
+  expect(shown.printed).toContain(
+    "quality.height: 720 (yours) -> 1080  stays as it is for this download: a library type's defaults set another value",
+  );
+});
+
+it("sends a filtered set's own action from its first page, and exits 0 saying so when the filter matches nothing", async () => {
+  // Hand-written, modeled on FindPage's first page of a set (calls.ts): its
+  // total and its actions, each with its reach and the call that writes to it.
+  const reach = { _tag: "task", where: { reach: "r1" } };
+  const setCall = { _tag: "edit", batch: [{ ref: reach, patch: { polish: true } }] };
+  const page = (total: number) => ({
+    _tag: "records",
+    records: total === 0 ? [] : [task7],
+    total,
+    actions:
+      total === 0
+        ? []
+        : [{ code: "polish", message: "Polish it", reach: { count: 1, of: reach }, call: setCall }],
+  });
+  const find = { method: "find", payload: { of: { _tag: "task", where: { state: ["failed"] } } } };
+  const sent = await run(["task", "polish", "--state", "failed"], (m) =>
+    m === "find" ? page(1) : changed,
+  );
+  expect(sent.code).toBe(0);
+  expect(sent.calls).toEqual([find, { method: "edit", payload: { batch: setCall.batch } }]);
+  const none = await run(["task", "polish", "--state", "failed"], () => page(0));
+  expect(none.code).toBe(0);
+  expect(none.calls).toEqual([find]);
+  expect(none.printed).toContain("No task matches");
+});
+
+it("reports a write over a set of downloads by how many it changed, in words, never by the set's filter or reach", async () => {
+  // Hand-written, modeled on a task set's RefReport (calls.ts): the ref the
+  // call named, and in `reach` the tasks the write changed.
+  const report = (where: Obj, count: number, outcome = "changed") => ({
+    dryRun: false,
+    notices: [],
+    results: [
+      refReport({ _tag: "task", where }, outcome, {
+        reach: {
+          tasks: { count, of: { _tag: "task", where: { reach: "r2" } } },
+          adds: { count: 0, of: { _tag: "add", where: {} } },
+        },
+      }),
+    ],
+  });
+  const reach = { _tag: "task", where: { reach: "r1" } };
+  const page = {
+    _tag: "records",
+    records: [task7],
+    total: 3,
+    actions: [
+      {
+        code: "polish",
+        message: "Polish it",
+        reach: { count: 3, of: reach },
+        call: { _tag: "edit", batch: [{ ref: reach, patch: { polish: true } }] },
+      },
+    ],
+  };
+  const three = await run(["task", "polish", "--state", "failed"], (m) =>
+    m === "find" ? page : report({ reach: "r1" }, 3),
+  );
+  expect(three.code).toBe(0);
+  expect(three.printed).toContain("3 downloads: changed");
+  expect(three.printed).not.toContain("r1");
+  const one = await run(["task", "polish", "--state", "failed"], (m) =>
+    m === "find" ? page : report({ state: ["queued", "active"], want: ["paused"] }, 1),
+  );
+  expect(one.printed).toContain("1 download: changed");
+  expect(one.printed).not.toContain("queued");
+  const none = await run(["task", "polish", "--state", "failed"], (m) =>
+    m === "find" ? page : report({ reach: "r1" }, 0, "unchanged"),
+  );
+  expect(none.printed).toContain("0 downloads: unchanged");
+});
+
+it("says how many downloads each action a record offers reaches, and how many stay paused after a paused queue's Resume downloads", async () => {
+  // Hand-written, modeled on the queue records a dev core's paused-add
+  // scenario serves (three downloads paused by their add, the queue paused or
+  // going): the actions carry the reach the core counted (tasks.ts, "The queue's pause").
+  const paused = (count: number) => ({
+    key: { section: "paused" },
+    count,
+    of: { _tag: "task", where: { section: ["paused"] } },
+  });
+  const reach = (count: number) => ({ count, of: { _tag: "task", where: { reach: "r1" } } });
+  const queue = (want: string, actions: ReadonlyArray<Obj>) => ({
+    _tag: "queue",
+    ref: { _tag: "queue" },
+    revision: "0",
+    message: "Paused",
+    want,
+    notices: [],
+    actions,
+    tasks: [],
+    needsPerson: { count: 0, of: { _tag: "task", where: { needsPerson: true } } },
+    sections: [paused(3)],
+    needsYou: 0,
+    troubles: [],
+    tools: [],
+  });
+  const act = (code: string, message: string, r: Obj, want: string) => ({
+    code,
+    message,
+    reach: r,
+    call: { _tag: "edit", batch: [{ ref: { _tag: "queue" }, patch: { want } }] },
+  });
+  const none = await run(["queue", "show"], () =>
+    queue("paused", [act("resume_downloads", "Resume downloads", reach(0), "go")]),
+  );
+  expect(none.printed).toContain("Resume downloads (reaches 0 downloads; 3 stay paused)");
+  const some = await run(["queue", "show"], () =>
+    queue("paused", [act("resume_downloads", "Resume downloads", reach(2), "go")]),
+  );
+  expect(some.printed).toContain("Resume downloads (reaches 2 downloads; 1 stays paused)");
+  const all = await run(["queue", "show"], () =>
+    queue("go", [act("resume_all", "Resume all", reach(3), "go")]),
+  );
+  expect(all.printed).toContain("Resume all (reaches 3 downloads)");
+  expect(all.printed).not.toContain("stay");
+});
+
+it("sends an action marked confirm only with --yes when it can't ask", async () => {
+  const confirming = { ...task7, actions: [{ ...task7.actions[0], confirm: true }] };
+  const answer = (method: string) => (method === "get" ? confirming : changed);
+  const unconfirmed = await run(["task", "polish", "7", "--no-input"], answer);
+  expect(unconfirmed.code).toBe(2);
+  expect(unconfirmed.calls.map((c) => c.method)).toEqual(["get"]);
+  const confirmed = await run(["task", "polish", "7", "--yes"], answer);
+  expect(confirmed.code).toBe(0);
+  expect(confirmed.calls.map((c) => c.method)).toEqual(["get", "edit"]);
+  // A set's action marked confirm, as one that deletes over several tasks is
+  // (FindPage's first page, calls.ts).
+  const reach = { _tag: "task", where: { reach: "r1" } };
+  const page = {
+    _tag: "records",
+    records: [task7],
+    total: 2,
+    actions: [
+      {
+        code: "polish",
+        message: "Polish them",
+        reach: { count: 2, of: reach },
+        call: { _tag: "edit", batch: [{ ref: reach, patch: { polish: true } }] },
+        confirm: true,
+      },
+    ],
+  };
+  const unconfirmedSet = await run(["task", "polish", "--state", "failed", "--no-input"], (m) =>
+    m === "find" ? page : changed,
+  );
+  expect(unconfirmedSet.code).toBe(2);
+  expect(unconfirmedSet.calls.map((c) => c.method)).toEqual(["find"]);
+});
+
+it("answers --version without waiting on a core that never answers", async () => {
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-cli-"));
+  const removed = () => fs.rmSync(data, { recursive: true, force: true });
+  const endpoint =
+    process.platform === "win32" ? `\\\\.\\pipe\\${path.basename(data)}` : path.join(data, "s");
+  // A hung core: it takes the connection and never sends its proof.
+  const silent = net.createServer(() => {});
+  await new Promise<void>((r) => silent.listen(endpoint, r));
+  // Hand-written, as the daemon writes it (`writeDiscovery`).
+  const discovery = { format: 1, endpoint, pid: 1, pidStartedAt: "0", startId: "s", token: "t" };
+  fs.writeFileSync(path.join(data, "discovery.json"), JSON.stringify(discovery));
+  vi.stubEnv("ARROXY_DATA", data);
+  const printed: Array<string> = [];
+  vi.spyOn(console, "log").mockImplementation((s) => void printed.push(String(s)));
+  try {
+    const exit = await Effect.runPromiseExit(program(["--version"]));
+    expect(exitCode(exit)).toBe(0);
+    expect(printed.join("")).toContain(`arroxy v${APP_VERSION}`);
+  } finally {
+    silent.close();
+    removed();
+  }
+});
+
+it("says a verb doesn't apply and lists what a record (what deletes last) or a filtered set offers instead, as commands reaching the same records, and exits 1", async () => {
+  // Hand-written: task7 with a Remove the core marks `deletes`, listed first.
+  const removable = {
+    ...task7,
+    actions: [
+      {
+        code: "remove",
+        message: "Remove it",
+        deletes: true,
+        call: { _tag: "remove", batch: [{ ref: task7.ref }] },
+      },
+      ...task7.actions,
+    ],
+  };
+  const r = await run(["task", "cancel", "7"], () => removable);
+  expect(r.code).toBe(1);
+  expect(r.printed).toContain("cancel doesn't apply to this task now.");
+  expect(r.printed).toContain("arroxy task polish 7");
+  expect(r.printed.indexOf("Polish it")).toBeLessThan(r.printed.indexOf("Remove from list"));
+  expect(r.calls.map((c) => c.method)).toEqual(["get"]);
+  // Hand-written, modeled on FindPage's first page of a set (calls.ts): one
+  // action, Polish, over the set's reach.
+  const reach = { _tag: "task", where: { reach: "r1" } };
+  const page = {
+    _tag: "records",
+    records: [task7],
+    total: 1,
+    actions: [
+      {
+        code: "polish",
+        message: "Polish it",
+        reach: { count: 1, of: reach },
+        call: { _tag: "edit", batch: [{ ref: reach, patch: { polish: true } }] },
+      },
+    ],
+  };
+  // A filter with two values, a span given by a flag per end, and one that
+  // takes JSON, which has no flag.
+  const filter = [
+    "--state",
+    "failed",
+    "--state",
+    "paused",
+    "--paused-by",
+    "queue",
+    "--ended-after",
+    "2026-11-01T00:00:00Z",
+    "--set",
+    'origin=["12"]',
+  ];
+  const set = await run(["task", "cancel", ...filter], () => page);
+  expect(set.code).toBe(1);
+  expect(set.printed).toContain("cancel doesn't apply to this set now.");
+  expect(set.printed).toContain(
+    `${commandLine(["arroxy", "task", "polish", ...filter])}  Polish it`,
+  );
+  expect(set.calls.map((c) => c.method)).toEqual(["find"]);
+});
+
+it("queue show lists each tool by its name, with the key a command takes, its state and a setup's progress, and under it the core's notices about it and why none installs the user's own, the core's other notices, each with its fixes and marked when it needs the user, and show-folder prints the folder a notice names", async () => {
+  // Hand-written, modeled on the queue's record (records.ts): its tools and
+  // the core's notices, a tool's naming it with Set up again
+  // (codes.ts).
+  const retry = {
+    code: "retry_tool",
+    params: { tool: "gallery-dl" },
+    message: "Set up gallery-dl again",
+    call: {
+      _tag: "edit",
+      batch: [{ ref: { _tag: "queue" }, patch: { retryTool: "gallery-dl" }, revision: "3" }],
+    },
+  };
+  const queue = {
+    _tag: "queue",
+    ref: { _tag: "queue" },
+    message: "Downloading",
+    notices: [
+      {
+        id: "manifest_stale",
+        code: "manifest_stale",
+        message: "Arroxy couldn't check for newer tools",
+        actions: [],
+      },
+      {
+        id: "tool_check_failed:gallery-dl",
+        code: "tool_check_failed",
+        message: "gallery-dl keeps arriving damaged",
+        tool: "gallery-dl",
+        noInstall: "no_manager",
+        actions: [retry],
+      },
+      {
+        id: "no_tool_for_platform:bgutils",
+        code: "no_tool_for_platform",
+        message: "BgUtils has no build for this computer",
+        tool: "bgutils",
+        needsPerson: true,
+        actions: [],
+      },
+      {
+        id: "tool_blocked:ffmpeg",
+        code: "tool_blocked",
+        message: "Something on this computer removes FFmpeg from /data/tools",
+        tool: "ffmpeg",
+        // Show folder (codes.ts): only the person's own computer shows a
+        // folder, so it has no call.
+        actions: [
+          { ...retry, params: { tool: "ffmpeg" }, message: "Set up FFmpeg again" },
+          { code: "show_folder", params: { path: "/data/tools" }, message: "Show /data/tools" },
+        ],
+      },
+    ],
+    actions: [],
+    tools: [
+      // The version that runs, and the newest when that isn't it.
+      {
+        tool: "yt-dlp",
+        version: "2026.10.20",
+        newest: "2026.11.01",
+        state: "updating",
+        progress: { done: 40, total: 100, unit: "bytes" },
+      },
+      { tool: "ffmpeg", newest: "8.0", state: "offline" },
+      { tool: "gallery-dl", newest: "1.31.2", state: "failed" },
+    ],
+  };
+  // The tools' names on the core's schema (hand-written, modeled
+  // on its `tools`), which the CLI reads with the rest of it.
+  const view = readSchema({
+    ...(served() as object),
+    tools: [
+      { tool: "yt-dlp", name: "yt-dlp", about: "Downloads video" },
+      { tool: "ffmpeg", name: "FFmpeg", about: "Merges video and sound" },
+      { tool: "bgutils", name: "BgUtils", about: "Makes site proofs" },
+    ],
+  } as never);
+  const r = await run(["queue", "show"], () => queue, [], undefined, view);
+  expect(r.printed).toContain(
+    "  notice: Arroxy couldn't check for newer tools\n  tool yt-dlp 2026.10.20: Updating (newest 2026.11.01), 40%",
+  );
+  expect(r.printed).toContain(
+    "  tool FFmpeg (ffmpeg): Waiting for an internet connection (newest 8.0)\n    notice: Something on this computer removes FFmpeg from /data/tools\n",
+  );
+  // Why no command installs the user's own, under the notice that
+  // says why Arroxy's can't run.
+  expect(r.printed).toContain(
+    "  tool gallery-dl: Setting up failed (newest 1.31.2)\n    notice: gallery-dl keeps arriving damaged\n    No package manager Arroxy can use to install it is on the computer Arroxy runs on",
+  );
+  // A tool with no row is listed for its notice; one only the user can get
+  // past is marked, as Needs you counts it.
+  expect(r.printed).toContain(
+    "  tool BgUtils (bgutils)\n    notice: BgUtils has no build for this computer (needs you)",
+  );
+  expect(r.printed).toContain("--from notice:tool_check_failed:gallery-dl");
+  expect(r.printed).toContain(
+    "arroxy queue show-folder --from notice:tool_blocked:ffmpeg  Show /data/tools",
+  );
+  // A terminal can't open a folder: it prints the one an antivirus
+  // exclusion takes, sending nothing.
+  const shown = await run(
+    ["queue", "show-folder", "--from", "notice:tool_blocked:ffmpeg"],
+    () => queue,
+  );
+  expect({ code: shown.code, printed: shown.printed.trim() }).toEqual({
+    code: 0,
+    printed: "/data/tools",
+  });
+  expect(shown.calls.map((c) => c.method)).toEqual(["get"]);
+});
+
+it("queue show names the user's own tool by its file, says when that file isn't there, and reset-tool sends its Use Arroxy's own", async () => {
+  // Hand-written, modeled on the queue's record with own tools (records.ts,
+  // ToolRow's `path`) and the `own_tool` notice's action (codes.ts).
+  const reset = {
+    code: "reset_tool",
+    params: { tool: "yt-dlp" },
+    message: "Use Arroxy's own yt-dlp",
+    call: {
+      _tag: "edit",
+      batch: [{ ref: { _tag: "setting", key: "tools.yt-dlp" }, patch: { value: null } }],
+    },
+  };
+  const queue = {
+    _tag: "queue",
+    ref: { _tag: "queue" },
+    message: "Downloading",
+    notices: [
+      {
+        id: "own_tool:yt-dlp",
+        code: "own_tool",
+        message: "Arroxy runs your own yt-dlp, which it didn't test and doesn't update",
+        actions: [reset],
+      },
+    ],
+    actions: [],
+    tools: [
+      { tool: "yt-dlp", state: "ready", path: "/opt/homebrew/bin/yt-dlp" },
+      { tool: "ffmpeg", state: "missing", path: "/opt/ff/ffmpeg" },
+    ],
+  };
+  const r = await run(["queue", "show"], () => queue);
+  expect(r.printed).toContain("tool yt-dlp: your own, /opt/homebrew/bin/yt-dlp");
+  expect(r.printed).toContain("tool ffmpeg: your own file isn't at /opt/ff/ffmpeg");
+  const back = await run(["queue", "reset-tool"], (method) =>
+    method === "get" ? queue : { results: [{ ref: reset.call.batch[0]!.ref, outcome: "changed" }] },
+  );
+  expect(back.calls.map((c) => c.method)).toEqual(["get", "edit"]);
+  expect(back.calls[1]!.payload).toEqual({ batch: reset.call.batch });
+});
+
+it("queue show tells which Arroxy is installed and lists its release notes once, release-notes says which command reads them, and dismiss sends the notice's Dismiss", async () => {
+  // Hand-written, modeled on the core's queue record with its `updated`
+  // notice (codes.ts): the release notes' page, which a client opens, on the
+  // notice and the record alike, and Dismiss.
+  const page = "https://github.com/antonio-orionus/arroxy/releases/tag/v1.2.0";
+  const whatsNew = {
+    code: "release_notes",
+    params: { version: "1.2.0", page },
+    message: "See what's new in 1.2.0",
+  };
+  const dismiss = {
+    code: "dismiss",
+    message: "Dismiss",
+    call: {
+      _tag: "edit",
+      batch: [{ ref: { _tag: "queue" }, patch: { dismiss: ["updated:1.2.0"] }, revision: "3" }],
+    },
+  };
+  const queue = {
+    _tag: "queue",
+    ref: { _tag: "queue" },
+    message: "Downloading",
+    notices: [
+      {
+        id: "updated:1.2.0",
+        code: "updated",
+        message: "Arroxy 1.2.0 is installed",
+        actions: [whatsNew, dismiss],
+      },
+    ],
+    actions: [whatsNew],
+    tools: [],
+  };
+  const r = await run(["queue", "show"], () => queue);
+  expect(r.printed).toContain("notice: Arroxy 1.2.0 is installed");
+  expect(r.printed.split("\n").filter((l) => l.includes("See what's new"))).toEqual([
+    "  arroxy queue release-notes  See what's new",
+  ]);
+  // A terminal opens no page: it says which command reads the notes, sending nothing.
+  const notes = await run(["queue", "release-notes"], () => queue);
+  expect({ code: notes.code, printed: notes.printed.trim() }).toEqual({
+    code: 0,
+    printed: "Read what's new:\n  arroxy notes show",
+  });
+  expect(notes.calls.map((c) => c.method)).toEqual(["get"]);
+  const gone = await run(["queue", "dismiss"], (method) =>
+    method === "get" ? queue : { results: [{ ref: { _tag: "queue" }, outcome: "changed" }] },
+  );
+  expect(gone.calls.at(-1)).toEqual({
+    method: "edit",
+    payload: { batch: dismiss.call.batch },
+  });
+});
+
+it("install-tool prints the command to run and where to run it, from the notice about the tool, sending nothing", async () => {
+  // Hand-written, modeled on the core's install_tool action (codes.ts), on
+  // the notice about the tool alone.
+  const install = {
+    code: "install_tool",
+    params: { tool: "gallery-dl", manager: "homebrew", command: "brew install gallery-dl" },
+    message: "Install gallery-dl with Homebrew",
+  };
+  const queue = {
+    _tag: "queue",
+    ref: { _tag: "queue" },
+    message: "Downloading",
+    notices: [
+      {
+        id: "tool_check_failed:gallery-dl",
+        code: "tool_check_failed",
+        message: "gallery-dl keeps arriving damaged",
+        tool: "gallery-dl",
+        actions: [install],
+      },
+    ],
+    actions: [],
+    tools: [],
+  };
+  const r = await run(["queue", "install-tool", "--tool", "gallery-dl"], () => queue);
+  expect({ code: r.code, printed: r.printed.trim() }).toEqual({
+    code: 0,
+    printed: "Run this in a terminal on the computer Arroxy runs on:\n  brew install gallery-dl",
+  });
+  expect(r.calls.map((c) => c.method)).toEqual(["get"]);
+});
+
+it("queue show prints that this is the new Arroxy and what came over from the earlier Arroxy and what didn't under What's new, and choose-sites prints how to set a site to read the browser that came over, sending nothing", async () => {
+  // Hand-written, modeled on the core's choose_sites action (codes.ts) on
+  // What's new after old Arroxy's browser sign-ins came over.
+  const choose = {
+    code: "choose_sites",
+    params: { browser: "firefox" },
+    message: "Choose the sites that read Firefox's sign-ins",
+  };
+  const queue = {
+    _tag: "queue",
+    ref: { _tag: "queue" },
+    message: "Downloading",
+    notices: [
+      {
+        id: "updated:1.0.0",
+        code: "updated",
+        message: "Arroxy 1.0.0 is installed",
+        params: {
+          version: "1.0.0",
+          imported: {
+            came: { settings: 2, profiles: 1, signInSource: true },
+            left: [{ code: "queue" }, { code: "profile_subfolder", profile: "Lectures" }],
+          },
+        },
+        actions: [choose],
+      },
+    ],
+    actions: [],
+    tools: [],
+  };
+  const shown = await run(["queue", "show"], () => queue);
+  expect(shown.printed).toContain(
+    [
+      "  notice: Arroxy 1.0.0 is installed",
+      "    This is the new Arroxy, rebuilt from the ground up, so some things work differently.",
+      "    Brought over from your earlier Arroxy: your settings, 1 profile, and where your sign-ins come from",
+      "    Each kind of download now has its own folder",
+      "    Profiles no longer add a subfolder: “Lectures” now saves straight into the download folder",
+      "    Not brought over: your queue",
+    ].join("\n"),
+  );
+  const r = await run(["queue", "choose-sites"], () => queue);
+  expect({ code: r.code, printed: r.printed.trim() }).toEqual({
+    code: 0,
+    printed:
+      "To have a site read Firefox's sign-ins, run this with its key in place of youtube (`arroxy signin list` shows each site's key):\n  arroxy signin set youtube --mode browser",
+  });
+  expect(r.calls.map((c) => c.method)).toEqual(["get"]);
+});
+
+// The import's question after old Arroxy, from a terminal: show prints it
+// with the names bring takes, and bring answers with what it names.
+describe("arroxy import", () => {
+  // Hand-written, modeled on the core's ImportRecord (records.ts) for old
+  // Arroxy 0.7.4's settings with a speed limit and a custom profile.
+  const question = {
+    _tag: "import",
+    ref: { _tag: "import" },
+    revision: "r1",
+    message: "Choose what comes over from old Arroxy",
+    notices: [],
+    actions: [],
+    groups: [
+      {
+        group: "network",
+        changes: [{ on: "setting", key: "speed_limit", value: 2_097_152 }],
+        left: [{ code: "socks4_proxy" }],
+      },
+      { group: "preferences", changes: [{ on: "device", key: "theme", value: "dark" }], left: [] },
+    ],
+    profiles: [
+      {
+        id: "3f6c2a9e",
+        name: "Lectures",
+        profile: "lectures",
+        made: true,
+        changes: false,
+        hidden: false,
+        shown: false,
+        active: true,
+        left: [],
+      },
+    ],
+    left: [{ code: "queue" }, { code: "history" }],
+  };
+  const answered = {
+    dryRun: false,
+    results: [
+      {
+        ref: { _tag: "import" },
+        outcome: "changed",
+        changed: [["groups"], ["profiles"]],
+        skipped: [],
+        reach: {
+          tasks: { count: 0, of: { _tag: "task", where: {} } },
+          adds: { count: 0, of: { _tag: "add", where: {} } },
+        },
+        notices: [],
+      },
+    ],
+    notices: [],
+  };
+  const patchOf = (r: { calls: ReadonlyArray<{ method: string; payload: unknown }> }) =>
+    (
+      ((r.calls.find((c) => c.method === "edit")?.payload ?? {}) as Obj)["batch"] as
+        | Array<Obj>
+        | undefined
+    )?.[0]?.["patch"];
+
+  it("show prints each group with what it becomes and each old profile by the id bring takes, how to answer, and that the earlier Arroxy stays with the command that shows the way back", async () => {
+    const r = await run(["import", "show"], () => question);
+    expect(r.printed).toContain(
+      [
+        "import: bring over what you had in your earlier Arroxy?",
+        "  Nothing comes over until you answer: arroxy import bring --all brings everything below,",
+        "  --group and --profile bring only what they name, and arroxy import start-fresh brings nothing.",
+        "  Your earlier Arroxy's settings stay as you left them. To go back to it, run arroxy rollback show.",
+        "  settings, by group (--group):",
+        "    network: Proxy, speed limit, pacing and connections",
+        "      speed_limit: 2097152",
+        "      stays behind: a SOCKS4 proxy",
+        "    preferences: Look, language, shortcut, copied links, closing the window and finished downloads",
+        '      theme: "dark"',
+        "  profiles (--profile, by id):",
+        "    3f6c2a9e: Lectures, a new profile, lectures, the profile you downloaded with, which becomes this computer's",
+        "  stays behind whatever you bring: your queue and your download history",
+      ].join("\n"),
+    );
+  });
+
+  it("show names an old built-in it only hides or shows as the built-in, not as a change", async () => {
+    const builtIn = (id: string, hidden: boolean) => ({
+      id,
+      name: "HD 1080p",
+      profile: "hd-1080",
+      made: false,
+      changes: false,
+      hidden,
+      shown: !hidden,
+      active: false,
+      left: [],
+    });
+    const r = await run(["import", "show"], () => ({
+      ...question,
+      profiles: [builtIn("a1", true), builtIn("b2", false)],
+    }));
+    expect(r.printed).toContain(
+      "    a1: HD 1080p, the built-in hd-1080, hidden\n    b2: HD 1080p, the built-in hd-1080, shown",
+    );
+  });
+
+  it("show says under a language an earlier Arroxy had, as Settings' Language box does, that Arroxy has no words for it yet, and nothing for English", async () => {
+    const asked = (language: string) => ({
+      ...question,
+      groups: [
+        {
+          group: "preferences",
+          changes: [{ on: "device", key: "language", value: language }],
+          left: [],
+        },
+      ],
+    });
+    const finnish = await run(["import", "show"], () => asked("fi"));
+    expect(finnish.printed).toContain(
+      '      language: "fi"\n      Arroxy has no Finnish words yet, so it shows the system\'s language, or English if it has no words for that either.',
+    );
+    const english = await run(["import", "show"], () => asked("en"));
+    expect(english.printed).toContain('      language: "en"');
+    expect(english.printed).not.toContain("has no");
+  });
+
+  it("bring --all sends every group and profile the question lists, and --group and --profile only what they name", async () => {
+    const all = await run(["import", "bring", "--all"], (m) => (m === "get" ? question : answered));
+    expect([all.code, patchOf(all)]).toEqual([
+      0,
+      { groups: ["network", "preferences"], profiles: ["3f6c2a9e"] },
+    ]);
+    expect(all.printed).toContain("arroxy queue show tells what came over");
+    const some = await run(
+      ["import", "bring", "--group", "network", "--profile", "3f6c2a9e"],
+      (m) => (m === "get" ? question : answered),
+    );
+    expect(patchOf(some)).toEqual({ groups: ["network"], profiles: ["3f6c2a9e"] });
+  });
+
+  it("bring refuses a name the question lacks or no name at all, with how to answer, and with no question open says so, sending nothing", async () => {
+    const typo = await run(["import", "bring", "--group", "netwrok"], () => question);
+    expect([typo.code, typo.printed]).toEqual([2, expect.stringContaining("--group netwrok")]);
+    expect(typo.printed).toContain("arroxy import show");
+    const bare = await run(["import", "bring"], () => question);
+    expect([bare.code, bare.printed]).toEqual([2, expect.stringContaining("--all")]);
+    const none = await run(["import", "bring", "--all"], () => ({
+      _tag: "absent",
+      ref: { _tag: "import" },
+      message: "No such record",
+      nearest: [],
+    }));
+    expect([none.code, none.printed]).toEqual([
+      1,
+      expect.stringContaining("There's no question about your earlier Arroxy"),
+    ]);
+    expect([typo, bare, none].some((r) => r.calls.some((c) => c.method === "edit"))).toBe(false);
+  });
+
+  it("What's new's Choose prints the command that shows the question, sending nothing", () => {
+    expect(
+      shownInTerminal({
+        code: "preview_import",
+        message: "Choose what comes over from old Arroxy",
+      }),
+    ).toEqual({
+      code: "command",
+      params: { command: "arroxy import show" },
+      text: "See what would come over, then answer:\n  arroxy import show",
+    });
+  });
+});
+
+// Going back to old Arroxy, from a terminal: show numbers the steps, each
+// in the catalog's words, a command on its own line ready to copy.
+it("rollback show numbers the steps to the earlier Arroxy, each file's link and command on its own line, Don't start at login's command beside its step, and with none says there's nothing to go back to", async () => {
+  // Hand-written, modeled on the core's rollback record (records.ts) for a
+  // Flatpak that starts at login.
+  const back = {
+    _tag: "rollback",
+    ref: { _tag: "rollback" },
+    revision: "r1",
+    message: "How to go back to old Arroxy",
+    notices: [],
+    actions: [
+      {
+        code: "turn_off_start_at_login",
+        message: "Don't start at login",
+        call: { _tag: "edit", batch: [] },
+      },
+    ],
+    steps: [
+      { code: "kept_somewhere", message: "the core's English" },
+      { code: "turn_off_start_at_login", message: "the core's English" },
+      {
+        code: "flatpak_install",
+        params: {
+          file: "Arroxy-linux-x64.flatpak",
+          link: "https://github.com/Arroxy/Arroxy/releases/download/v0.7.4/Arroxy-linux-x64.flatpak",
+          command: 'flatpak install --user "$(xdg-user-dir DOWNLOAD)/Arroxy-linux-x64.flatpak"',
+        },
+        message: "the core's English",
+      },
+    ],
+  };
+  const r = await run(["rollback", "show"], () => back);
+  expect(r.printed).toContain(
+    [
+      "rollback: how to go back to your earlier Arroxy. Arroxy does none of it for you.",
+      "  1. Your earlier Arroxy's settings, profiles, queue, history and sign-ins are as they were before this Arroxy came: it only read them",
+      "  2. First turn off “Open Arroxy when you log in” here, so no login starts this Arroxy, or your earlier one in its place, once you've gone back",
+      "       arroxy rollback turn-off-start-at-login",
+      '  3. Download Arroxy-linux-x64.flatpak to your Downloads folder, then run flatpak install --user "$(xdg-user-dir DOWNLOAD)/Arroxy-linux-x64.flatpak"',
+      "       https://github.com/Arroxy/Arroxy/releases/download/v0.7.4/Arroxy-linux-x64.flatpak",
+      '       flatpak install --user "$(xdg-user-dir DOWNLOAD)/Arroxy-linux-x64.flatpak"',
+    ].join("\n"),
+  );
+  const none = await run(["rollback", "show"], () => ({
+    _tag: "absent",
+    ref: { _tag: "rollback" },
+    message: "No such record",
+    nearest: [],
+  }));
+  expect(none.printed).toContain("This Arroxy wasn't installed over an earlier one");
+});
+
+// What's new from a terminal: every release the person missed, newest
+// first, each kind under its heading.
+it("notes show lists each release's notes under its version, each kind under its heading with a highlight's lead-in first, and says so where the build ships none", async () => {
+  // Hand-written, modeled on the core's notes record (records.ts).
+  const record = (releases: ReadonlyArray<unknown>) => ({
+    _tag: "notes",
+    ref: { _tag: "notes" },
+    revision: "r1",
+    message: "What's new",
+    notices: [],
+    actions: [],
+    version: "1.2.0",
+    language: "en",
+    page: "https://github.com/Arroxy/arroxy/releases/tag/v1.2.0",
+    releases,
+  });
+  const r = await run(["notes", "show"], () =>
+    record([
+      {
+        version: "1.2.0",
+        intro: ["This release moves Explore."],
+        sections: [
+          {
+            kind: "highlight",
+            entries: [{ lead: "Pick a profile.", text: "Cookies come from it." }],
+          },
+          { kind: "fix", entries: [{ text: "A stalled download fails." }] },
+        ],
+      },
+      {
+        version: "1.1.0",
+        intro: [],
+        sections: [{ kind: "note", entries: [{ text: "Know this." }] }],
+      },
+    ]),
+  );
+  expect(r.printed).toContain(
+    [
+      "What's new in 1.2.0",
+      "",
+      "1.2.0",
+      "  This release moves Explore.",
+      "  Highlights",
+      "    - Pick a profile. Cookies come from it.",
+      "  Fixes",
+      "    - A stalled download fails.",
+      "",
+      "1.1.0",
+      "  Good to know",
+      "    - Know this.",
+      "",
+      "The whole release's page: https://github.com/Arroxy/arroxy/releases/tag/v1.2.0",
+    ].join("\n"),
+  );
+  const none = await run(["notes", "show"], () => record([]));
+  expect(none.printed).toContain(
+    [
+      "What's new in 1.2.0",
+      "",
+      "This Arroxy has no notes of its own for 1.2.0.",
+      "",
+      "The whole release's page: https://github.com/Arroxy/arroxy/releases/tag/v1.2.0",
+    ].join("\n"),
+  );
+});
+
+it("notes show asks for the notes in the language this terminal shows, none under --json, and in the one a word names", async () => {
+  const record = {
+    _tag: "notes",
+    ref: { _tag: "notes" },
+    revision: "r1",
+    message: "What's new",
+    notices: [],
+    actions: [],
+    version: "1.2.0",
+    language: "en",
+    page: "https://github.com/Arroxy/arroxy/releases/tag/v1.2.0",
+    releases: [],
+  };
+  const asked = async (args: ReadonlyArray<string>, env: Record<string, string> = {}) => {
+    const names = ["LC_ALL", "LC_MESSAGES", "LANG"];
+    const was = names.map((k) => [k, process.env[k]] as const);
+    for (const k of names) delete process.env[k];
+    Object.assign(process.env, env);
+    try {
+      return (await run(args, () => record)).calls.find((c) => c.method === "get")?.payload["ref"];
+    } finally {
+      for (const [k, v] of was) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+  };
+  // The language the CLI words itself in: a terminal asking for one Arroxy has no words in shows English.
+  expect(await asked(["notes", "show"], { LANG: "fi_FI.UTF-8" })).toEqual({
+    _tag: "notes",
+    language: "en",
+  });
+  expect(await asked(["--json", "notes", "show"], { LANG: "fi_FI.UTF-8" })).toEqual({
+    _tag: "notes",
+  });
+  expect(await asked(["notes", "show", "pt-BR"])).toEqual({ _tag: "notes", language: "pt-BR" });
+});
+
+it("notes show says when the notes aren't in the language asked for, typed or the terminal's, and which they are in, and says nothing for a region of the language they are in", async () => {
+  const record = (ref: Obj, language: string) => ({
+    _tag: "notes",
+    ref,
+    revision: "r1",
+    message: "What's new",
+    notices: [],
+    actions: [],
+    version: "1.2.0",
+    language,
+    page: "https://github.com/Arroxy/arroxy/releases/tag/v1.2.0",
+    releases: [],
+  });
+  const printed = async (word: string, shown: string) =>
+    (await run(["notes", "show", word], () => record({ _tag: "notes", language: word }, shown)))
+      .printed;
+  expect(await printed("xx", "en")).toContain(
+    "What's new in 1.2.0\n\nArroxy has no notes in xx, so they're shown in English.\n",
+  );
+  expect(await printed("de", "en")).toContain(
+    "Arroxy has no notes in German, so they're shown in English.",
+  );
+  expect(await printed("de-AT", "de")).not.toContain("has no notes in");
+  expect(await printed("en", "en")).not.toContain("has no notes in");
+  // None typed: the language this terminal shows is asked, and said the same way when the notes aren't in it.
+  const plain = await run(["notes", "show"], () => record({ _tag: "notes", language: "en" }, "en"));
+  expect(plain.printed).not.toContain("has no notes in");
+});
+
+it("a sign-in fix for a source Explore doesn't hold is shown in the terminal with where to do it, and Explore's stays the app's", () => {
+  // Hand-written, modeled on the core's confirm_at_site action (codes.ts)
+  // for a sign-in read from a browser profile.
+  // The core's own message is a different text, so the words shown are the
+  // catalog's.
+  const fix = (params: object) => ({
+    code: "confirm_at_site",
+    params: { site: "youtube", ...params },
+    message: "the core's English",
+  });
+  const shown = (a: ReturnType<typeof fix>, on?: "hold" | "failure") =>
+    shownInTerminal(a, (x) => plainWording.code("action", x as never), on);
+  const browser = { _tag: "browser", browser: "firefox", profile: "Work" };
+  expect(shown(fix({ source: browser }), "hold")?.text).toBe(
+    "Confirm it's you at youtube in Firefox (Work). Arroxy checks again by itself.",
+  );
+  expect(shown(fix({ source: { _tag: "file" } }), "failure")).toEqual({
+    code: "sign_in_source",
+    params: { site: "youtube", source: { _tag: "file" } },
+    text: "Confirm it's you at youtube in a browser, then export your cookies file again. Then retry the download.",
+  });
+  expect(shown(fix({ source: { _tag: "explore" }, page: "https://youtube.com/" }))).toBeUndefined();
+});
+
+it("use-cookies-file sends the core's call that points the site at the cookies.txt file", async () => {
+  // Hand-written, modeled on the core's use_cookies_file action on a
+  // Chrome-family browser it can't read on Windows, once the cookies_file
+  // setting is set (codes.ts).
+  const signin = { _tag: "signin", site: "youtube" };
+  const fileMode = { ref: signin, patch: { mode: "file" } };
+  const record = {
+    _tag: "signin",
+    ref: signin,
+    revision: "1",
+    message: "Not signed in to YouTube",
+    notices: [
+      {
+        id: "browser_locked:0",
+        code: "browser_locked",
+        message: "Arroxy can't read Chrome's sign-ins on Windows",
+        actions: [
+          {
+            code: "use_cookies_file",
+            message: "Use your cookies.txt file",
+            call: { _tag: "edit", batch: [fileMode] },
+          },
+        ],
+      },
+    ],
+    actions: [],
+  };
+  const used = await run(["signin", "use-cookies-file", "youtube"], (m) =>
+    m === "get" ? record : changed,
+  );
+  expect(used.calls[1]).toEqual({ method: "edit", payload: { batch: [fileMode] } });
+});
+
+it("diagnostics show prints the versions, the machine, the tools, the core's notices, the recent tool setups, the import from old Arroxy's codes and counts, and clients' recent crashes with their stacks", async () => {
+  // Hand-written, modeled on the diagnostics record (records.ts).
+  const record = {
+    _tag: "diagnostics",
+    ref: { _tag: "diagnostics" },
+    revision: "ab12",
+    message: "Arroxy 1.2.0 on darwin-arm64",
+    notices: [],
+    actions: [],
+    app: "1.2.0",
+    contract: 3,
+    platform: {
+      os: "darwin",
+      release: "26.1",
+      arch: "arm64",
+      runtime: "Electron 39.2.0, Node 22.20.0",
+    },
+    tools: [{ tool: "yt-dlp", newest: "2026.11.01", state: "failed" }],
+    told: [
+      {
+        code: "tool_blocked",
+        message: "Something on this computer removes yt-dlp from ~/Library/Arroxy/tools",
+        at: "2026-11-12T10:00:02.000000Z",
+      },
+    ],
+    setups: [
+      {
+        at: "2026-11-12T10:00:00.000000Z",
+        tool: "yt-dlp",
+        version: "2026.11.01",
+        kind: "first",
+        outcome: "started",
+        tries: 1,
+        seconds: 0,
+      },
+      {
+        at: "2026-11-12T10:00:02.000000Z",
+        tool: "yt-dlp",
+        version: "2026.11.01",
+        kind: "first",
+        outcome: "failed",
+        tries: 2,
+        seconds: 2.5,
+        error: "EPERM: operation not permitted, rename '~/Library/Arroxy/tools/.partial/x'",
+      },
+    ],
+    imported: {
+      settings: 0,
+      profiles: 0,
+      signInSource: false,
+      folder: false,
+      left: ["queue", "history"],
+      failed: "unparsable",
+    },
+    crashes: [
+      {
+        at: "2026-11-12T10:00:05.000000Z",
+        client: "renderer",
+        part: "done",
+        message: "Cannot read properties of undefined (reading <text>)",
+        stack:
+          "TypeError: Cannot read properties of undefined (reading <text>)\n    at dayOf (/assets/index-x.js:2:7)",
+        componentStack:
+          "\n    at DoneRow (/assets/index-x.js:3:4)\n    at DoneScreen (/assets/index-x.js:9:9)",
+        times: 2,
+      },
+    ],
+  };
+  const r = await run(["diagnostics", "show"], () => record);
+  expect(r.code).toBe(0);
+  expect(r.calls).toEqual([{ method: "get", payload: { ref: { _tag: "diagnostics" } } }]);
+  for (const line of [
+    ": Arroxy 1.2.0 on darwin-arm64",
+    "  contract: 3",
+    "  platform: darwin 26.1 arm64, Electron 39.2.0, Node 22.20.0",
+    "  tool yt-dlp: Setting up failed (newest 2026.11.01)",
+    "  notice: Something on this computer removes yt-dlp from ~/Library/Arroxy/tools (since 2026-11-12T10:00:02.000000Z)",
+    "  2026-11-12T10:00:00.000000Z yt-dlp 2026.11.01 (first): started, 1 download, 0 s",
+    "  2026-11-12T10:00:02.000000Z yt-dlp 2026.11.01 (first): failed, 2 downloads, 2.5 s; last error: EPERM: operation not permitted, rename '~/Library/Arroxy/tools/.partial/x'",
+    "  import: 0 settings, 0 profiles, sign-in source no, folder no; failed: unparsable",
+    "  import left: queue, history",
+    "  crash: renderer done, times 2, last 2026-11-12T10:00:05.000000Z: Cannot read properties of undefined (reading <text>)",
+    "    at dayOf (/assets/index-x.js:2:7)",
+    "    at DoneScreen (/assets/index-x.js:9:9)",
+  ])
+    expect(r.printed).toContain(line);
+});
+
+// Once the update is down, the CLI offered Restart to update as a
+// command that could only fail, and didn't say where to do it.
+it("shows an action only a person can do as the app's, and running it says so and exits 1 sending nothing", async () => {
+  // Hand-written, modeled on the queue's record once the update is
+  // downloaded (see docs/adr/0011-every-request-on-the-users-route.md): Restart to update, which the catalog marks
+  // `carries: none`, so it has no call (outcomes.ts, Action).
+  const queue = {
+    _tag: "queue",
+    ref: { _tag: "queue" },
+    message: "Downloading",
+    notices: [],
+    actions: [
+      {
+        code: "restart_to_update",
+        params: { version: "2.0.0", file: "/u/arroxy-2.0.0.dmg", size: 1, sha512: "x" },
+        message: "Restart to update",
+      },
+    ],
+  };
+  const shown = await run(["queue", "show"], () => queue);
+  expect(shown.printed).toContain("  Restart to update: in the Arroxy app");
+  expect(shown.printed).not.toContain("arroxy queue restart-to-update");
+  const r = await run(["queue", "restart-to-update"], () => queue);
+  expect(r.code).toBe(1);
+  expect(r.printed.trim()).toBe(
+    "Restart to update needs the Arroxy app: only a person can do it there",
+  );
+  expect(r.calls.map((c) => c.method)).toEqual(["get"]);
+});
+
+// The CLI said only that an update was out, never how this
+// install takes it.  Hand-written, modeled on the queue's record (records.ts,
+// `update`) for each way the core answers.
+it("queue show says how to take the update the core offers: the command, the move into Applications, the link or the app", async () => {
+  const link = "https://github.com/Arroxy/arroxy/releases";
+  const shown = async (how: Obj) =>
+    (
+      await run(["queue", "show"], () => ({
+        _tag: "queue",
+        ref: { _tag: "queue" },
+        message: "Idle",
+        notices: [],
+        actions: [],
+        update: { version: "2.0.0", how, state: "offered" },
+      }))
+    ).printed;
+  expect(
+    await shown({
+      code: "steps",
+      params: { command: "scoop update arroxy", quit: true },
+      message: "Update by hand",
+    }),
+  ).toContain(
+    "  update: Version 2.0.0 is out. To update, quit Arroxy, then run this in a terminal on the computer Arroxy runs on:\n    scoop update arroxy",
+  );
+  const move = await shown({
+    code: "steps",
+    params: { move: true, link },
+    message: "Update by hand",
+  });
+  expect(move).toContain(
+    "  update: Version 2.0.0 is out. To update, move Arroxy to the Applications folder on the computer Arroxy runs on, then open it from there.",
+  );
+  expect(move).not.toContain(link);
+  expect(await shown({ code: "steps", params: { link }, message: "Update by hand" })).toContain(
+    `  update: Version 2.0.0 is out. To update, download it from ${link}`,
+  );
+  expect(await shown({ code: "from_app", message: "Update from the app" })).toContain(
+    "  update: Version 2.0.0 is out. Update from the app",
+  );
+});
+
+// The offered update is also a notice (its actions are the notice's), so the
+// queue says it once, with how to take it under the notice.  Hand-written,
+// modeled on the queue's record with the notice `update_available`.
+it("queue show says an update the core offers once, as its notice, with how to take it under the notice", async () => {
+  const { printed } = await run(["queue", "show"], () => ({
+    _tag: "queue",
+    ref: { _tag: "queue" },
+    message: "Idle",
+    notices: [
+      {
+        id: "update_available:2.0.0",
+        code: "update_available",
+        message: "Arroxy 2.0.0 is available; you have 1.9.0",
+        params: { version: "2.0.0", current: "1.9.0" },
+        actions: [],
+      },
+    ],
+    actions: [],
+    update: {
+      version: "2.0.0",
+      how: {
+        code: "steps",
+        params: { command: "scoop update arroxy", quit: true },
+        message: "Update by hand",
+      },
+      state: "offered",
+    },
+  }));
+  expect(printed.match(/2\.0\.0/g)).toHaveLength(1);
+  expect(printed).toContain("  notice: Arroxy 2.0.0 is available; you have 1.9.0");
+  expect(printed).toContain(
+    "    To update, quit Arroxy, then run this in a terminal on the computer Arroxy runs on:\n      scoop update arroxy",
+  );
+  expect(printed).not.toContain("update:");
+  // An update that didn't download is said by its own notice, once.
+  const failed = await run(["queue", "show"], () => ({
+    _tag: "queue",
+    ref: { _tag: "queue" },
+    message: "Idle",
+    notices: [
+      {
+        id: "update_not_downloaded:2.0.0",
+        code: "update_not_downloaded",
+        message: "Arroxy 2.0.0 didn't download: fetch_failed",
+        params: { version: "2.0.0", why: "fetch_failed" },
+        actions: [],
+      },
+    ],
+    actions: [],
+    update: {
+      version: "2.0.0",
+      how: { code: "steps", params: { link: "https://example.test/r" }, message: "Update by hand" },
+      state: "offered",
+    },
+  }));
+  expect(failed.printed.match(/2\.0\.0/g)).toHaveLength(1);
+  expect(failed.printed).toContain("To update, download it from https://example.test/r");
+});
+
+it("sends a newer core's choice from its flag, and JSON values through --set", async () => {
+  const r = await run(
+    [
+      "add",
+      "https://x.test/a",
+      "--quality.future",
+      "loud",
+      "--quality.height",
+      "720",
+      "--set",
+      'filter.duration={"max":60}',
+      "--no-wait",
+    ],
+    () => ({
+      outcome: "created",
+      add: { _tag: "add", key: "k" },
+      tasks: [],
+      skipped: [],
+      notices: [],
+    }),
+  );
+  expect(r.code).toBe(0);
+  expect(r.calls[0]).toEqual({
+    method: "add",
+    payload: {
+      inputs: [{ _tag: "link", url: "https://x.test/a" }],
+      choices: { "quality.future": "loud", "quality.height": 720, "filter.duration": { max: 60 } },
+    },
+  });
+});
+
+// An add that leaves an input out is partial, so a script sees it,
+// and says why in the catalog's words.
+it("exits 1 on an add that skipped a repeat, saying why", async () => {
+  // Hand-written, modeled on AddReport (calls.ts) for a link pasted twice.
+  const r = await run(["add", "https://x.test/a", "https://x.test/a#again", "--no-wait"], () => ({
+    outcome: "partial",
+    add: { _tag: "add", key: "k" },
+    tasks: [{ ref: { _tag: "task", id: "7" }, input: 0, state: { _tag: "queued" } }],
+    skipped: [
+      {
+        code: "repeat",
+        params: { of: 0 },
+        message: "The same download as an earlier link",
+        path: ["inputs", 1],
+        count: 1,
+        of: { _tag: "task", id: "7" },
+      },
+    ],
+    notices: [],
+  }));
+  expect(r.code).toBe(1);
+  expect(r.printed).toContain("The same download as an earlier link");
+});
+
+// `--from` reads the links out of a file and sends only those a known site
+// claims, as the core's plan marks them; --all-sites sends every one.
+describe("add --from a file of links", () => {
+  const bookmarks = () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-cli-from-"));
+    const file = path.join(dir, "bookmarks.html");
+    // Hand-written, modeled on a browser's bookmarks export.
+    fs.writeFileSync(
+      file,
+      '<DL><DT><A HREF="https://x.test/a">A</A><DT><A HREF="https://blog.example/post">B</A>' +
+        '<DT><A HREF="https://x.test/gone">C</A></DL>',
+    );
+    return file;
+  };
+  // Hand-written, modeled on a light PlanAnswer (plan.ts): the blog's link
+  // no known site claims, and a link no downloader takes.
+  const answer = (method: string, payload: Obj) =>
+    method === "plan"
+      ? {
+          planned: [],
+          inputs: payload["light"]
+            ? (payload["of"] as { inputs: Array<Obj> }).inputs.map((input) => ({
+                input,
+                actions: [],
+                ...(String(input["url"]).includes("blog.example")
+                  ? { site: "blog.example", taken: true, unclaimed: true }
+                  : String(input["url"]).includes("gone")
+                    ? {
+                        site: "x",
+                        taken: false,
+                        ignored: { code: "not_taken", message: "No downloader takes it" },
+                      }
+                    : { site: "x", taken: true }),
+              }))
+            : undefined,
+        }
+      : {
+          outcome: "created",
+          add: { _tag: "add", key: "k" },
+          tasks: [{ ref: { _tag: "task", id: "7" }, input: 0, state: { _tag: "queued" } }],
+          skipped: [],
+          notices: [],
+        };
+  const sent = (r: { calls: ReadonlyArray<{ method: string; payload: Obj }> }) =>
+    r.calls.find((c) => c.method === "add")?.payload["inputs"];
+
+  it("adds the links a known site claims beside the ones named, which go as they are, and says by host what it left out and how many it skipped", async () => {
+    const r = await run(
+      ["add", "https://blog.example/named", "--from", bookmarks(), "--no-wait"],
+      answer,
+    );
+    expect(sent(r)).toEqual([
+      { _tag: "link", url: "https://blog.example/named" },
+      { _tag: "link", url: "https://x.test/a" },
+    ]);
+    expect(r.printed).toContain("Left out 1 link on other sites (blog.example 1)");
+    expect(r.printed).toContain("--all-sites sends them too");
+    expect(r.printed).toContain("Skipped 1 link Arroxy can't download");
+  });
+
+  it("adds every link with --all-sites", async () => {
+    const r = await run(["add", "--from", bookmarks(), "--all-sites", "--no-wait"], answer);
+    expect(sent(r)).toEqual([
+      { _tag: "link", url: "https://x.test/a" },
+      { _tag: "link", url: "https://blog.example/post" },
+    ]);
+    const alone = await run(["add", "https://x.test/a", "--all-sites", "--no-wait"], answer);
+    expect([alone.code, alone.printed]).toEqual([2, expect.stringContaining("goes with --from")]);
+  });
+
+  it("refuses a file with no link a known site claims, or none at all, saying what to do", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-cli-from-"));
+    const only = path.join(dir, "only.txt");
+    fs.writeFileSync(only, "https://blog.example/post");
+    const none = path.join(dir, "none.txt");
+    fs.writeFileSync(none, "no links here");
+    for (const [file, says] of [
+      [only, "Every link in " + only + " is on another site (blog.example 1): add --all-sites"],
+      [none, "No links in"],
+      [path.join(dir, "missing.txt"), "Can't read"],
+    ] as const) {
+      const r = await run(["add", "--from", file, "--no-wait"], answer);
+      expect([r.code, sent(r), r.printed]).toEqual([2, undefined, expect.stringContaining(says)]);
+    }
+    const bare = await run(["add", "--no-wait"], answer);
+    expect([bare.code, bare.printed]).toEqual([2, expect.stringContaining("--from")]);
+  });
+});
+
+// A send the address asked to wait for says how long, in the
+// catalog's one text.
+it("feedback send says to wait about the minutes the core gives", async () => {
+  // Hand-written, modeled on front.ts `feedbackItem` for a send the intake
+  // answered with a wait of 2 minutes.
+  const r = await run(["feedback", "send", "hello"], (method) =>
+    method === "get"
+      ? { _tag: "feedback", ref: { _tag: "feedback" }, revision: "r1" }
+      : {
+          dryRun: false,
+          results: [
+            {
+              ref: { _tag: "feedback" },
+              outcome: "refused",
+              changed: [],
+              skipped: [
+                {
+                  code: "feedback_not_sent",
+                  message: "The feedback wasn't sent",
+                  params: { minutes: 2 },
+                  count: 1,
+                  of: { _tag: "feedback" },
+                },
+              ],
+              reach: {
+                tasks: { count: 0, of: { _tag: "task", where: {} } },
+                adds: { count: 0, of: { _tag: "add", where: {} } },
+              },
+              notices: [],
+            },
+          ],
+          notices: [],
+        },
+  );
+  expect(r.code).toBe(1);
+  expect(r.printed).toContain("Wait about 2 minutes before you try again");
+});
+
+// A report carries the diagnostics unless `--no-diagnostics` leaves them out,
+// and the contact the core remembers unless `--contact` gives another or none.
+describe("feedback send's defaults", () => {
+  // Hand-written, modeled on the core's feedback record and its answer to a send.
+  const record = {
+    _tag: "feedback",
+    ref: { _tag: "feedback" },
+    revision: "r1",
+    lineRevision: "l1",
+    contact: "me@example.com",
+  };
+  const sent = {
+    dryRun: false,
+    results: [
+      {
+        ref: { _tag: "feedback" },
+        outcome: "sent",
+        changed: [],
+        skipped: [],
+        reach: {
+          tasks: { count: 0, of: { _tag: "task", where: {} } },
+          adds: { count: 0, of: { _tag: "add", where: {} } },
+        },
+        notices: [],
+      },
+    ],
+    notices: [],
+  };
+  const patchOf = async (...flags: Array<string>) => {
+    const r = await run(["feedback", "send", "hello", ...flags], (m) =>
+      m === "get" ? record : sent,
+    );
+    expect(r.code).toBe(0);
+    const edit = r.calls.find((c) => c.method === "edit")?.payload as Obj;
+    return (edit["batch"] as Array<Obj>)[0]?.["patch"] as Obj;
+  };
+
+  it("names the diagnostics it read and the contact the core remembers", async () => {
+    expect(await patchOf()).toEqual({
+      message: "hello",
+      contact: "me@example.com",
+      diagnostics: "r1",
+    });
+  });
+
+  it("names the record it read as the item's revision, and the line's alone with the diagnostics left out", async () => {
+    const itemRevision = async (...flags: Array<string>) => {
+      const r = await run(["feedback", "send", "hello", ...flags], (m) =>
+        m === "get" ? record : sent,
+      );
+      const edit = r.calls.find((c) => c.method === "edit")?.payload as Obj;
+      return (edit["batch"] as Array<Obj>)[0]?.["revision"];
+    };
+    expect(await itemRevision()).toBe("r1");
+    expect(await itemRevision("--no-diagnostics")).toBe("l1");
+  });
+
+  it("leaves the diagnostics out with --no-diagnostics, and takes the contact it is given, or none", async () => {
+    expect(await patchOf("--no-diagnostics", "--contact", " you@example.com ")).toEqual({
+      message: "hello",
+      contact: "you@example.com",
+      diagnostics: false,
+    });
+    expect(await patchOf("--contact", "")).toEqual({ message: "hello", diagnostics: "r1" });
+  });
+});
+
+// `--attach` takes WebP files and says how to make one otherwise.
+describe("feedback send --attach", () => {
+  // Hand-written: the container's first twelve bytes and a body, which is
+  // all the command reads; the core checks and strips the rest.
+  const webp = Buffer.concat([Buffer.from("RIFF"), Buffer.alloc(4), Buffer.from("WEBPVP8L")]);
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-cli-attach-"));
+  const file = (name: string, bytes: Buffer) => {
+    const at = path.join(folder, name);
+    fs.writeFileSync(at, bytes);
+    return at;
+  };
+  const record = {
+    _tag: "feedback",
+    ref: { _tag: "feedback" },
+    revision: "r1",
+    images: { count: 3, bytes: 2_000_000, side: 2560 },
+  };
+  const sentReport = {
+    dryRun: false,
+    results: [
+      {
+        ref: { _tag: "feedback" },
+        outcome: "sent",
+        changed: [],
+        skipped: [],
+        reach: {
+          tasks: { count: 0, of: { _tag: "task", where: {} } },
+          adds: { count: 0, of: { _tag: "add", where: {} } },
+        },
+        notices: [],
+      },
+    ],
+    notices: [],
+  };
+
+  it("sends each file's bytes, in order, as the report's images", async () => {
+    const a = file("a.webp", webp);
+    const b = file("b.webp", Buffer.concat([webp, Buffer.from("x")]));
+    const r = await run(["feedback", "send", "hello", "--attach", a, "--attach", b], (m) =>
+      m === "get" ? record : sentReport,
+    );
+    expect(r.code).toBe(0);
+    const edit = r.calls.find((c) => c.method === "edit")?.payload as Obj;
+    const patch = (edit["batch"] as Array<Obj>)[0]?.["patch"] as Obj;
+    expect(patch["images"]).toEqual([
+      webp.toString("base64"),
+      Buffer.concat([webp, Buffer.from("x")]).toString("base64"),
+    ]);
+  });
+
+  it("refuses a PNG with how to make a WebP, and sends nothing", async () => {
+    const png = file("shot.png", Buffer.from("\x89PNG\r\n\x1a\n0000000000"));
+    const r = await run(["feedback", "send", "hello", "--attach", png], (m) =>
+      m === "get" ? record : sentReport,
+    );
+    expect(r.code).toBe(2);
+    expect(r.printed).toContain("isn't a WebP image");
+    expect(r.printed).toContain("cwebp -metadata none in.png -o out.webp");
+    expect(r.printed).toContain("arroxy feedback send --help");
+    expect(r.calls.some((c) => c.method === "edit")).toBe(false);
+  });
+
+  it("refuses a fourth file, and one the core's limit says is too big", async () => {
+    const a = file("c.webp", webp);
+    const four = await run(
+      ["feedback", "send", "hi", "--attach", a, "--attach", a, "--attach", a, "--attach", a],
+      (m) => (m === "get" ? record : sentReport),
+    );
+    expect(four.code).toBe(2);
+    expect(four.printed).toContain("at most 3 screenshots");
+    const big = await run(["feedback", "send", "hi", "--attach", a], (m) =>
+      m === "get" ? { ...record, images: { count: 3, bytes: 10, side: 2560 } } : sentReport,
+    );
+    expect(big.code).toBe(2);
+    expect(big.printed).toContain("is over 10 bytes");
+  });
+});
+
+it("prints the notices a write's and an add's report carry, each with its actions' commands", async () => {
+  // Hand-written, modeled on settings.ts `ownToolNotice` on the report of
+  // setting a tool's own file, and on codes.ts `unmanaged` on the report's
+  // own notices, for a setting its batch no longer names, with Unset.
+  const reset = {
+    _tag: "edit",
+    batch: [{ ref: { _tag: "setting", key: "tools.yt-dlp" }, patch: { value: null } }],
+  };
+  const unset = {
+    _tag: "edit",
+    batch: [{ ref: { _tag: "setting", key: "start_at_login" }, patch: { value: null } }],
+  };
+  const notice = (code: string, cause: string, params: Obj, actions: ReadonlyArray<Obj>) => ({
+    id: code,
+    code,
+    params,
+    message: "m",
+    cause,
+    at: "2026-11-18T00:00:00Z",
+    actions,
+  });
+  const written = await run(["setting", "set", "tools.yt-dlp", "--value", "/opt/yt-dlp"], (m) =>
+    m === "get"
+      ? {
+          _tag: "setting",
+          ref: { _tag: "setting", key: "tools.yt-dlp" },
+          revision: "1",
+          message: "m",
+          notices: [],
+          actions: [],
+        }
+      : {
+          dryRun: false,
+          notices: [
+            notice(
+              "unmanaged",
+              "config",
+              { owner: "my-sync", of: { _tag: "setting", key: "start_at_login" } },
+              [{ code: "unset", message: "m", call: unset }],
+            ),
+          ],
+          results: [
+            refReport({ _tag: "setting", key: "tools.yt-dlp" }, "changed", {
+              notices: [
+                notice("own_tool", "tool", { tool: "yt-dlp", path: "/opt/yt-dlp" }, [
+                  { code: "reset_tool", params: { tool: "yt-dlp" }, message: "m", call: reset },
+                ]),
+              ],
+            }),
+          ],
+        },
+  );
+  expect(written.code).toBe(0);
+  expect(written.printed).toContain(
+    "  notice: Arroxy runs your own yt-dlp, which it didn't test and doesn't update: a site's change may break downloads until you update it\n" +
+      "    Use Arroxy's own yt-dlp: arroxy setting unset tools.yt-dlp\n",
+  );
+  expect(written.printed).toContain(
+    "notice: Owned by my-sync but no longer in its batch\n" +
+      "  Unset: back to what Arroxy ships: arroxy setting unset start_at_login",
+  );
+  // Hand-written, modeled on AddReport (calls.ts) naming an existing
+  // subscription, with the notice codes.ts gives it and its Apply the new
+  // choices, its call written as an edit of that add.
+  const apply = {
+    _tag: "edit",
+    batch: [{ ref: { _tag: "add", key: "k" }, patch: { choices: { kind: "audio" } } }],
+  };
+  const added = await run(["add", "https://x.test/list", "--no-wait"], () => ({
+    outcome: "existing",
+    add: { _tag: "add", key: "k" },
+    tasks: [],
+    skipped: [],
+    notices: [
+      notice("subscription_exists", "choice", { key: "k" }, [
+        { code: "apply_choices", message: "m", call: apply },
+      ]),
+    ],
+  }));
+  expect(added.code).toBe(0);
+  expect(added.printed).toContain(
+    "  notice: Already subscribed to this list and kind\n" +
+      `    Apply the new choices: ${editLine(apply.batch)}`,
+  );
+});
+
+it("exits 130 when Ctrl-C stops it", () => {
+  expect(exitCode(EffectExit.interrupt(1))).toBe(130);
+});
+
+it("ends with the first exit code that applies: failed, timed out, waiting on a person, done", () => {
+  // Hand-written, modeled on WaitAnswer (calls.ts), whose type checks it.
+  const tasks = { _tag: "task", where: {} } as const;
+  const wait = (o: { failed?: number; settled?: boolean; onPerson?: number }) => ({
+    settled: o.settled ?? true,
+    groups: [
+      { key: { state: "done" }, count: 1, of: tasks },
+      ...(o.failed === undefined
+        ? []
+        : [{ key: { state: "failed", failure: "gone" }, count: o.failed, of: tasks }]),
+    ],
+    onPerson: { count: o.onPerson ?? 0, of: tasks, tasks: [] },
+  });
+  expect(exitOf(wait({ failed: 1, settled: false, onPerson: 2 }))).toBe(1);
+  expect(exitOf(wait({ settled: false, onPerson: 2 }))).toBe(5);
+  expect(exitOf(wait({ onPerson: 2 }))).toBe(3);
+  expect(exitOf(wait({}))).toBe(0);
+  expect(exitOf(wait({}), "partial")).toBe(1);
+  expect(exitOf(undefined, "refused")).toBe(1);
+  expect(exitOf(undefined, "created")).toBe(0);
+});
+
+it("task wait's text counts the tasks in each state on one line, whatever groups the core sent", () => {
+  // Hand-written, modeled on WaitAnswer (calls.ts), whose type checks it.
+  const tasks = { _tag: "task", where: {} } as const;
+  expect(
+    waitText(
+      {
+        settled: true,
+        groups: [
+          { key: { state: "failed", failure: "gone" }, count: 1, of: tasks },
+          { key: { state: "done" }, count: 2, of: tasks },
+          { key: { state: "failed", failure: "pass_failed" }, count: 2, of: tasks },
+        ],
+        onPerson: { count: 0, of: tasks, tasks: [] },
+      },
+      plainWording,
+    ),
+  ).toBe("3 failed\n2 done");
+});
+
+it("task wait's text names each failed task by its title, with its failure in the catalog's words, under the counts", () => {
+  // Hand-written, modeled on WaitAnswer (calls.ts), whose type checks it.
+  const tasks = { _tag: "task", where: {} } as const;
+
+  expect(
+    waitText(
+      {
+        settled: true,
+        groups: [{ key: { state: "failed", failure: "gone" }, count: 1, of: tasks }],
+        onPerson: {
+          count: 1,
+          of: tasks,
+          // The failed state is cut down to what the text reads.
+          tasks: [
+            {
+              ref: { _tag: "task", id: "t_1" },
+              title: "A clip",
+              message: "A clip: failed",
+              state: {
+                _tag: "failed",
+                ended: "2026-11-09T00:00:00Z",
+                failure: {
+                  code: "gone",
+                  message: "Gone at its site",
+                  params: { site: "example" },
+                  actions: [],
+                },
+              },
+            },
+          ] as never,
+        },
+      },
+      plainWording,
+    ),
+  ).toBe('1 failed\ntask t_1 "A clip" needs you: Removed at example');
+});
+
+it("follows a set as it changes, one line per record, the payload naming the filter, until its core stops, which it says, exiting 4", async () => {
+  // Hand-written, modeled on WatchEvent (calls.ts).
+  const r = await run(["task", "watch", "--state", "failed"], () => ({}), [
+    {
+      _tag: "record",
+      cursor: "1",
+      view: 1,
+      record: {
+        ...task7,
+        state: {
+          _tag: "failed",
+          ended: "2026-11-09T00:00:00Z",
+          failure: {
+            code: "gone",
+            message: "Gone at its site",
+            params: { site: "example" },
+            actions: [],
+          },
+        },
+        message: "Gone at its site",
+      },
+    },
+    { _tag: "live", cursor: "2" },
+    { _tag: "left", cursor: "3", ref: { _tag: "task", id: "7" } },
+  ]);
+  expect(r.code).toBe(4);
+  expect(r.calls).toEqual([
+    { method: "watch", payload: { of: { _tag: "task", where: { state: ["failed"] } } } },
+  ]);
+  const printed = r.printed.trim().split("\n");
+  expect(printed).toHaveLength(4);
+  expect(printed[0]).toMatch(/7.*failed.*Removed at example/);
+  expect(printed[1]).toContain("7");
+  // The watch ended, as a stopping core ends it.
+  expect(printed[2]).toBe("Arroxy was stopped.");
+});
+
+// A task record asking its question, as an unended task carries one.
+const asks = <Q>(rec: Obj, question: Q) => ({
+  ...rec,
+  state: { _tag: "active", question },
+});
+// Hand-written, modeled on a task record waiting on its question
+// (questions.ts): one choice prompt, one which-entries prompt with more to
+// list showing one entry the library has, the composed answer with a slot
+// per prompt, the one profile for all kept entries', kept entries' profiles', Download again's, More's and the
+// yes to its size's, and Add without starting, the same answer with the
+// pause beside it.
+// Its listed entries are records of their own, which `find` pages:
+// hand-written, modeled on a FindPage of ListedRecord (records.ts), two
+// pages of one entry each, the first had.
+const listedEntry = (n: number, had: boolean) => ({
+  _tag: "listed",
+  ref: { _tag: "listed", walk: { task: "7", epoch: 1 }, entry: `e${n}` },
+  revision: "3",
+  message: `Entry ${n}`,
+  notices: [],
+  actions: [],
+  list: { site: "fake.test", id: "PL" },
+  numbers: {},
+  position: n,
+  leadsTo: { site: "fake.test", id: `v${n}` },
+  isList: false,
+  title: n === 1 ? "First" : "Second",
+  probing: false,
+  result: had ? "present" : "none",
+  ...(had ? { had: true } : {}),
+  // The second is one the filters would leave out, as the core words it.
+  ...(n === 2
+    ? {
+        out: {
+          code: "filter",
+          params: { filter: "filter.duration" },
+          message: "Filtered out by “filter.duration”",
+        },
+      }
+    : { preselected: true }),
+});
+const listedPages = (payload: Obj) =>
+  (payload["page"] as Obj | undefined)?.["after"] === "1"
+    ? { _tag: "records", records: [listedEntry(2, false)] }
+    : { _tag: "records", records: [listedEntry(1, true)], total: 2, next: "1" };
+const asking = asks(task7, {
+  prompts: [
+    {
+      _tag: "choice",
+      message: "Which kind",
+      choice: "kind",
+      options: [
+        { value: "audio", message: "Audio" },
+        { value: "video", message: "Video" },
+      ],
+    },
+    {
+      _tag: "entries",
+      message: "Which entries",
+      list: { item: { site: "fake.test", id: "PL" }, kind: "playlist" },
+      listed: { count: 1, of: { _tag: "listed", where: { walk: { task: "7", epoch: 1 } } } },
+      had: 1,
+      more: true,
+      looked: 0,
+      howMany: false,
+    },
+  ],
+  answer: {
+    code: "answer",
+    message: "Answer",
+    call: {
+      _tag: "edit",
+      batch: [
+        {
+          ref: task7.ref,
+          patch: { choices: { kind: "accepted" }, pick: {} },
+          revision: "3",
+        },
+      ],
+    },
+    slots: [
+      { at: ["batch", 0, "patch", "choices", "kind"], need: "answer", prompt: 0 },
+      { at: ["batch", 0, "patch", "pick", "keep"], need: "answer", prompt: 1 },
+      { at: ["batch", 0, "patch", "pick", "profile"], need: "profile", prompt: 1 },
+      { at: ["batch", 0, "patch", "pick", "profiles"], need: "profiles", prompt: 1 },
+      { at: ["batch", 0, "patch", "pick", "again"], need: "again", prompt: 1 },
+      { at: ["batch", 0, "patch", "pick", "sizeOk"], need: "sizeOk" },
+    ],
+  },
+  actions: [
+    {
+      code: "answer_paused",
+      message: "Add without starting",
+      call: {
+        _tag: "edit",
+        batch: [
+          {
+            ref: task7.ref,
+            patch: { choices: { kind: "accepted" }, pick: {}, want: "paused" },
+            revision: "3",
+          },
+        ],
+      },
+      slots: [
+        { at: ["batch", 0, "patch", "choices", "kind"], need: "answer", prompt: 0 },
+        { at: ["batch", 0, "patch", "pick", "keep"], need: "answer", prompt: 1 },
+        { at: ["batch", 0, "patch", "pick", "profile"], need: "profile", prompt: 1 },
+        { at: ["batch", 0, "patch", "pick", "profiles"], need: "profiles", prompt: 1 },
+        { at: ["batch", 0, "patch", "pick", "again"], need: "again", prompt: 1 },
+        { at: ["batch", 0, "patch", "pick", "sizeOk"], need: "sizeOk" },
+      ],
+    },
+    {
+      code: "list_more",
+      message: "List more",
+      call: {
+        _tag: "edit",
+        batch: [{ ref: task7.ref, patch: { list: { to: 101 } }, revision: "3" }],
+      },
+      slots: [{ at: ["batch", 0, "patch", "list", "to"], need: "to" }],
+    },
+    {
+      code: "list_all",
+      message: "List all",
+      call: {
+        _tag: "edit",
+        batch: [{ ref: task7.ref, patch: { list: "all" }, revision: "3" }],
+      },
+    },
+  ],
+});
+
+// The words of the command a question's text prints to answer it.
+const printedAnswer = (printed: string) => printed.match(/^Choose: arroxy (.*)$/m)![1]!.split(" ");
+
+it("answers a question by putting each pick in its prompt's slot, and refuses a choice it doesn't ask, naming in its prompt the flags it takes", async () => {
+  const r = await run(["answer", "7", "--kind", "2", "--keep", "v1,v2", "--no-wait"], (m) =>
+    m === "get" ? asking : changed,
+  );
+  expect(r.code).toBe(0);
+  expect(r.calls[1]).toEqual({
+    method: "edit",
+    payload: {
+      batch: [
+        {
+          ref: task7.ref,
+          patch: { choices: { kind: "video" }, pick: { keep: ["v1", "v2"] } },
+          revision: "3",
+        },
+      ],
+    },
+  });
+  // A yes-or-no choice's flag sends its value, false as well as true.
+  const cover = choicesAsked([
+    {
+      _tag: "choice",
+      message: "Cover",
+      choice: "embed.cover",
+      options: [
+        { value: true, message: "Yes" },
+        { value: false, message: "No" },
+      ],
+      preselected: true,
+    },
+  ]);
+  for (const value of [false, true]) {
+    const r = await run(["answer", "7", "--embed.cover", String(value), "--no-wait"], (m) =>
+      m === "get" ? cover : changed,
+    );
+    expect(r.calls[1]?.payload).toMatchObject({
+      batch: [{ patch: { choices: { "embed.cover": value } } }],
+    });
+  }
+  const unasked = await run(["answer", "7", "--quality.height", "720"], () => asking);
+  expect(unasked.code).toBe(2);
+  expect(unasked.calls.map((c) => c.method)).toEqual(["get"]);
+  expect((await run(["answer", "7"], () => asking)).printed).toContain(
+    "--keep <ids>|none, --all-but <ids>, --again <ids>, --profile-for-all <profile>, --profile <ids>=<profile>, --paused, --yes)",
+  );
+});
+
+it("a link with no video under a video profile prints what it has and the numbered options that fit, and the command that answers with the suggested one; --instead, or a line typed in a terminal, answers with one by its number, key or name, refusing a value the question doesn't offer", async () => {
+  const slots = [{ at: ["batch", 0, "patch", "profile"], need: "answer", prompt: 0 }];
+  const noVideo = asks(task7, {
+    prompts: [
+      {
+        _tag: "missing",
+        message: "This link has no video",
+        kind: "video",
+        has: ["audio"],
+        from: "profile",
+        options: [
+          { value: "builtin.everything", message: "Everything" },
+          { value: "builtin.audio", message: "Audio only" },
+        ],
+        preselected: "builtin.audio",
+        why: { code: "kind_missing", params: { kind: "video" } },
+      },
+    ],
+    answer: {
+      code: "answer",
+      message: "Answer",
+      call: {
+        _tag: "edit",
+        batch: [{ ref: task7.ref, patch: { profile: "builtin.audio" }, revision: "3" }],
+      },
+      slots,
+    },
+  });
+  const shown = await run(["answer", "7"], () => noVideo);
+  expect(shown.printed).toContain("This link has no video");
+  expect(shown.printed).toContain("It has sound.");
+  expect(shown.printed).toMatch(/2\. Audio only {2}"builtin\.audio" {2}\(suggested\)/);
+  expect(shown.printed).toContain("Choose: arroxy answer 7 --instead builtin.audio\n");
+  const asPrinted = await run([...printedAnswer(shown.printed), "--no-wait"], (m) =>
+    m === "get" ? noVideo : changed,
+  );
+  expect(asPrinted.calls[1]?.payload).toMatchObject({
+    batch: [{ patch: { profile: "builtin.audio" } }],
+  });
+  const answered = await run(["answer", "7", "--instead", "builtin.everything", "--no-wait"], (m) =>
+    m === "get" ? noVideo : changed,
+  );
+  expect(answered.code).toBe(0);
+  expect(answered.calls[1]).toEqual({
+    method: "edit",
+    payload: {
+      batch: [{ ref: task7.ref, patch: { profile: "builtin.everything" }, revision: "3" }],
+    },
+  });
+  const byName = await run(["answer", "7", "--instead", "audio only", "--no-wait"], (m) =>
+    m === "get" ? noVideo : changed,
+  );
+  expect(byName.calls[1]?.payload).toMatchObject({
+    batch: [{ patch: { profile: "builtin.audio" } }],
+  });
+  const byNumber = await run(["answer", "7", "--instead", "1", "--no-wait"], (m) =>
+    m === "get" ? noVideo : changed,
+  );
+  expect(byNumber.calls[1]?.payload).toMatchObject({
+    batch: [{ patch: { profile: "builtin.everything" } }],
+  });
+  for (const line of ["1", "builtin.everything", "everything"])
+    expect(await answeredInTerminal(noVideo, [["This link has no video: ", line]])).toEqual([
+      { profile: "builtin.everything" },
+    ]);
+  const unknown = await run(["answer", "7", "--instead", "builtin.1080p"], () => noVideo);
+  expect(unknown.code).toBe(2);
+  expect(unknown.calls.map((c) => c.method)).toEqual(["get"]);
+});
+
+it("the command a question prints answers it as it stands and runs as printed: each choice left accepted so it keeps its source, a list's entries with no video left skipped, and a large answer's size said before the command that says yes to it", async () => {
+  // A choice and a list's entries (`asking`), and a yes-or-no choice whose
+  // suggestion is No, none of which a value in the command should fix.
+  const cover = choicesAsked([
+    {
+      _tag: "choice",
+      message: "Cover",
+      choice: "embed.cover",
+      options: [
+        { value: true, message: "Yes" },
+        { value: false, message: "No" },
+      ],
+      preselected: false,
+    },
+  ]);
+  for (const [question, patch] of [
+    [asking, { choices: { kind: "accepted" }, pick: { sizeOk: true } }],
+    [cover, { choices: { "embed.cover": "accepted" } }],
+  ] as const) {
+    const words = printedAnswer((await run(["answer", "7"], () => question)).printed);
+    expect(words).toEqual(["answer", "7", "--yes"]);
+    const answered = await run([...words, "--no-wait"], (m) => (m === "get" ? question : changed));
+    expect(answered.code).toBe(0);
+    expect(answered.calls[1]).toEqual({
+      method: "edit",
+      payload: { batch: [{ ref: task7.ref, patch, revision: "3" }] },
+    });
+  }
+  // Hand-written, modeled on tasks.ts' missing prompt over a list's
+  // entries: its suggestion is never chosen for the person, and left
+  // alone those entries are skipped.
+  const skipped = asks(task7, {
+    prompts: [
+      {
+        _tag: "missing",
+        message: "This link has no video",
+        kind: "video",
+        has: ["documents"],
+        from: "profile",
+        options: [{ value: "builtin.everything", message: "Everything" }],
+        preselected: "builtin.everything",
+        entries: 12,
+        skip: true,
+        why: { code: "kind_missing", params: { kind: "video" } },
+      },
+    ],
+    answer: {
+      code: "answer",
+      message: "Answer",
+      call: { _tag: "edit", batch: [{ ref: task7.ref, patch: { pick: {} }, revision: "3" }] },
+      slots: [{ at: ["batch", 0, "patch", "pick", "missing"], need: "answer", prompt: 0 }],
+    },
+  });
+  const words = printedAnswer((await run(["answer", "7"], () => skipped)).printed);
+  expect(words).toEqual(["answer", "7", "--yes"]);
+  const kept = await run([...words, "--no-wait"], (m) => (m === "get" ? skipped : changed));
+  expect(kept.calls[1]?.payload).toEqual({
+    batch: [{ ref: task7.ref, patch: { pick: {} }, revision: "3" }],
+  });
+  // An answer whose size asks a yes: the count comes first, then the
+  // command, whose --yes is that yes.
+  const question = (asking.state as Obj)["question"] as Obj;
+  const big = asks(task7, {
+    ...question,
+    answer: { ...(question["answer"] as Obj), size: { known: false, ask: true } },
+  });
+  const printed = (await run(["answer", "7"], () => big)).printed;
+  expect(printed).toContain(
+    "Answering as it stands starts an unknown number of downloads: add --yes\nChoose: arroxy answer 7 --yes\n",
+  );
+  const yes = await run([...printedAnswer(printed), "--no-wait"], (m) =>
+    m === "get" ? big : changed,
+  );
+  expect(yes.calls[1]?.payload).toEqual({
+    batch: [
+      {
+        ref: task7.ref,
+        patch: { choices: { kind: "accepted" }, pick: { sizeOk: true } },
+        revision: "3",
+      },
+    ],
+  });
+});
+
+it("a list's question about entries with no video says how many, that left alone they are skipped, and --instead gives them the profile named, at the slot of the question's own prompt", async () => {
+  const noVideoList = asks(task7, {
+    prompts: [
+      {
+        _tag: "missing",
+        message: "This link has no video",
+        kind: "video",
+        has: ["documents"],
+        from: "profile",
+        options: [{ value: "builtin.everything", message: "Everything" }],
+        entries: 12,
+        skip: true,
+        why: { code: "kind_missing", params: { kind: "video" } },
+      },
+    ],
+    answer: {
+      code: "answer",
+      message: "Answer",
+      call: { _tag: "edit", batch: [{ ref: task7.ref, patch: { pick: {} }, revision: "3" }] },
+      slots: [{ at: ["batch", 0, "patch", "pick", "missing"], need: "answer", prompt: 0 }],
+    },
+  });
+  const shown = await run(["answer", "7"], () => noVideoList);
+  expect(shown.printed).toContain("12 of these have no video  (--instead <value>)");
+  expect(shown.printed).toContain("It has files.");
+  expect(shown.printed).toContain("Left alone they are skipped");
+  expect(shown.printed).not.toContain("This link has no video");
+  const answered = await run(["answer", "7", "--instead", "builtin.everything", "--no-wait"], (m) =>
+    m === "get" ? noVideoList : changed,
+  );
+  expect(answered.calls[1]?.payload).toEqual({
+    batch: [{ ref: task7.ref, patch: { pick: { missing: "builtin.everything" } }, revision: "3" }],
+  });
+});
+
+it("a question's text marks each listed entry the library has or the filters would leave out, and a wait that ends on it prints its entries as records of their own", async () => {
+  // Each listed entry of every page with its position, marked when the
+  // library has it or the filters would leave it out, found by the ref the
+  // prompt names, sent as it came.
+  const pages = (m: string, payload: Obj) => (m === "find" ? listedPages(payload) : asking);
+  const listed = await run(["answer", "7"], pages);
+  const of = { _tag: "listed", where: { walk: { task: "7", epoch: 1 } } };
+  expect(listed.printed).toMatch(/1 {2}e1 {2}First {2}\(have it\)/);
+  expect(listed.printed).toMatch(/2 {2}e2 {2}Second {2}\(Filtered out by “Length”\)\n/);
+  expect(listed.calls.slice(1, 3)).toEqual([
+    { method: "find", payload: { of } },
+    { method: "find", payload: { of, page: { after: "1" } } },
+  ]);
+  // A wait that ends on the question prints, in JSON, the wait, the task's
+  // record, then each listed entry as a record of its own.
+  const of7 = { _tag: "task", where: { add: ["k"] } };
+  const json = await run(["add", "https://x.test/a", "--json"], (m, payload) =>
+    m === "add"
+      ? {
+          outcome: "created",
+          add: { _tag: "add", key: "k" },
+          tasks: [{ ref: task7.ref, input: 0, state: { _tag: "active" } }],
+          skipped: [],
+          notices: [],
+        }
+      : m === "wait"
+        ? {
+            settled: true,
+            groups: [{ key: { state: "active" }, count: 1, of: of7 }],
+            onPerson: {
+              count: 1,
+              of: of7,
+              tasks: [
+                {
+                  ref: task7.ref,
+                  title: "A video",
+                  message: "Waiting for an answer",
+                  state: {
+                    _tag: "active",
+                    wait: {
+                      _tag: "question",
+                      message: "Waiting for an answer",
+                      movedBy: "person",
+                      cause: "choice",
+                      step: "7.1.screen",
+                    },
+                  },
+                },
+              ],
+            },
+          }
+        : pages(m, payload),
+  );
+  const lines = json.printed
+    .trim()
+    .split("\n")
+    .map((l) => JSON.parse(l) as Obj);
+  expect(
+    lines.filter((l) => l["type"] === "record").map((l) => (l["value"] as Obj)["ref"]),
+  ).toEqual([task7.ref, listedEntry(1, true).ref, listedEntry(2, false).ref]);
+});
+
+it("a question's text names List more as a command of its own while the question offers it, and not once it doesn't", async () => {
+  // Listing more is a command of its own, named where the question offers it.
+  expect((await run(["answer", "7"], () => asking)).printed).toContain(
+    "List more: arroxy task list-more 7 [--to <position>]",
+  );
+  const ended = asks(asking, {
+    ...asking.state.question,
+    actions: asking.state.question.actions.filter((a) => a.code !== "list_more"),
+  });
+  expect((await run(["answer", "7"], () => ended)).printed).not.toContain("list-more");
+});
+
+it("a question's text says when it lists more, over which tab, or why listing stopped in the catalog's words", async () => {
+  const entries = (more: Obj) =>
+    asks(asking, {
+      ...asking.state.question,
+      prompts: asking.state.question.prompts.map((p: Obj) =>
+        p["_tag"] === "entries" ? { ...p, ...more } : p,
+      ),
+    });
+  expect((await run(["answer", "7"], () => entries({ listing: true }))).printed).toContain(
+    "(listing more of the list)",
+  );
+  // The channel's tab a question asks over, named.
+  expect(
+    (
+      await run(["answer", "7"], () =>
+        entries({
+          list: { item: { site: "fixture", id: "CH-videos" }, kind: "tab", tab: "releases" },
+        }),
+      )
+    ).printed,
+  ).toContain("(over the channel's Releases tab)");
+  // The failure in the catalog's words, never its bare code.
+  const failed = entries({
+    failed: { code: "engine_error", params: { engine: "fake", output: "the page failed" } },
+  });
+  const words = (await run(["answer", "7"], () => failed)).printed;
+  expect(words).toContain("(listing stopped: fake failed)");
+  expect(words).not.toContain("listing stopped: engine_error");
+});
+
+it("a question's text says how many the list holds in the site's word, how many the library has, and how many of those aren't listed yet", async () => {
+  const entries = (more: Obj) =>
+    asks(asking, {
+      ...asking.state.question,
+      prompts: asking.state.question.prompts.map((p: Obj) =>
+        p["_tag"] === "entries" ? { ...p, ...more } : p,
+      ),
+    });
+  // How many it holds in the site's word, and how many the library has.
+  const counted = (more: Obj) =>
+    entries({ list: { item: { site: "fixture", id: "PL" }, entryWord: "tracks" }, ...more });
+  expect((await run(["answer", "7"], () => counted({ total: 12, had: 3 }))).printed).toContain(
+    "(12 tracks, you have 3)",
+  );
+  // The listed ones it has, and those not listed yet, apart.
+  expect(
+    (await run(["answer", "7"], () => counted({ total: 12, had: 3, hadRest: 2 }))).printed,
+  ).toContain("(12 tracks, you have 3, and 2 not listed yet)");
+  expect(
+    (await run(["answer", "7"], () => counted({ total: 12, had: 0, hadRest: 2 }))).printed,
+  ).toContain("(12 tracks, you have 2 not listed yet)");
+  expect((await run(["answer", "7"], () => counted({ total: 1, had: 0 }))).printed).toContain(
+    "(1 track)",
+  );
+  expect(
+    (await run(["answer", "7"], () => counted({ listed: { count: 40, of: {} }, had: 2 }))).printed,
+  ).toContain("(40 tracks listed so far, you have 2)");
+});
+
+it("task list-more sends the question's List more, at the position --to names or the one the core composed; --to is refused where an action has no place for it", async () => {
+  for (const [args, to] of [
+    [[], 101],
+    [["--to", "300"], 300],
+  ] as const) {
+    const r = await run(["task", "list-more", "7", ...args], (m) =>
+      m === "get" ? asking : changed,
+    );
+    expect(r.code).toBe(0);
+    expect(r.calls.at(-1)).toEqual({
+      method: "edit",
+      payload: { batch: [{ ref: task7.ref, patch: { list: { to } }, revision: "3" }] },
+    });
+  }
+  const bad = await run(["task", "list-more", "7", "--to", "x"], () => asking);
+  expect(bad.code).toBe(2);
+  const stray = await run(["task", "list-all", "7", "--to", "5"], () => asking);
+  expect(stray.code).toBe(2);
+  expect(stray.calls.map((c) => c.method)).toEqual(["get"]);
+});
+
+// The yes a list's answer and Download the rest need past 1,000 downloads,
+// or an unknown number (writes.ts, `sizeOk`; codes.ts, `size_unconfirmed`).
+const sizeSlot = (...at: ReadonlyArray<string>) => ({
+  at: ["batch", 0, "patch", ...at, "sizeOk"],
+  need: "sizeOk",
+});
+// The core's answer to an edit: skipped for want of the yes unless the
+// call's `at` holds one.  Hand-written, modeled on a WriteReport with a
+// skip (calls.ts) and `size_unconfirmed` (codes.ts).
+const sized =
+  (record: Obj, at: (patch: Obj) => unknown) =>
+  (m: string, p: Obj): unknown =>
+    m === "get"
+      ? record
+      : m === "find"
+        ? listedPages(p)
+        : at((p["batch"] as ReadonlyArray<Obj>)[0]!["patch"] as Obj) !== undefined
+          ? changed
+          : {
+              dryRun: false,
+              notices: [],
+              results: [
+                refReport({ _tag: "task", id: "7" }, "refused", {
+                  skipped: [
+                    {
+                      code: "size_unconfirmed",
+                      params: { known: false },
+                      message: "It starts many downloads, or an unknown number: confirm it first",
+                      count: 1,
+                      of: { _tag: "task", id: "7" },
+                    },
+                  ],
+                }),
+              ],
+            };
+
+it("a list's answer past 1,000 downloads, or of unknown size, starts only on a yes: --yes gives it ahead, alone answering as it stands, and without it, where it can't ask, it says to add --yes", async () => {
+  // Hand-written: `asking` with the composed answer's size.
+  const question = (asking.state as Obj)["question"] as Obj;
+  const answer = question["answer"] as Obj;
+  const big = asks(task7, {
+    ...question,
+    answer: { ...answer, size: { known: false, ask: true } },
+  });
+  const core = sized(big, (patch) => (patch["pick"] as Obj)["sizeOk"]);
+  const text = await run(["answer", "7"], core);
+  expect(text.printed).toContain(
+    "Answering as it stands starts an unknown number of downloads: add --yes",
+  );
+  const refused = await run(["answer", "7", "--all-but", "v1", "--no-wait", "--no-input"], core);
+  expect([refused.code, refused.calls.map((c) => c.method)]).toEqual([1, ["get", "edit"]]);
+  expect(refused.printed).toContain("to start them anyway, run it again with --yes");
+  const yes = await run(["answer", "7", "--all-but", "v1", "--yes", "--no-wait"], core);
+  expect([yes.code, yes.calls.length]).toEqual([0, 2]);
+  expect(yes.calls[1]?.payload["batch"]).toMatchObject([
+    { patch: { pick: { keep: { allBut: ["v1"] }, sizeOk: true } } },
+  ]);
+  const alone = await run(["answer", "7", "--yes", "--no-wait"], core);
+  expect([alone.code, alone.calls.map((c) => c.method)]).toEqual([0, ["get", "edit"]]);
+  // The preselection, as it stands, with the yes alone.
+  const [sent] = alone.calls[1]!.payload["batch"] as ReadonlyArray<{ patch: Obj }>;
+  expect(sent!.patch["pick"]).toEqual({ sizeOk: true });
+});
+
+it("Download the rest past 1,000 downloads sends its yes with --yes, and without it, where it can't ask, says how many and to add --yes", async () => {
+  // Hand-written, modeled on a list task's `kept_first` notice and its
+  // Download the rest (tasks.ts, `noticeActions`).
+  const take = {
+    code: "take_rest",
+    message: "Download the rest",
+    call: { _tag: "edit", batch: [{ ref: task7.ref, patch: { rest: {} }, revision: "3" }] },
+    slots: [sizeSlot("rest")],
+    size: { count: 4900, known: false, ask: true },
+  };
+  const record = {
+    ...task7,
+    notices: [{ id: "n1", code: "kept_first", message: "Kept the first 100", actions: [take] }],
+  };
+  const core = sized(record, (patch) => (patch["rest"] as Obj)["sizeOk"]);
+  const unconfirmed = await run(["task", "take-rest", "7", "--no-input"], core);
+  expect([unconfirmed.code, unconfirmed.calls.map((c) => c.method)]).toEqual([2, ["get"]]);
+  expect(unconfirmed.printed).toContain(
+    "Download the rest starts up to 4,900 downloads: add --yes",
+  );
+  const yes = await run(["task", "take-rest", "7", "--yes"], core);
+  expect([yes.code, yes.calls[1]?.payload["batch"]]).toEqual([
+    0,
+    [{ ref: task7.ref, patch: { rest: { sizeOk: true } }, revision: "3" }],
+  ]);
+});
+
+it("answers with everything but some entries, Download again, kept entries' own profiles and Add without starting; a bare position is a range of one, and two answers at once or a profile without entries is a usage error", async () => {
+  const r = await run(
+    [
+      "answer",
+      "7",
+      "--all-but",
+      "v3,4-6",
+      "--again",
+      "v1",
+      "--profile",
+      "v2,7-8=small",
+      "--paused",
+      "--no-wait",
+    ],
+    (m) => (m === "get" ? asking : changed),
+  );
+  expect(r.code).toBe(0);
+  expect(r.calls[1]).toEqual({
+    method: "edit",
+    payload: {
+      batch: [
+        {
+          ref: task7.ref,
+          patch: {
+            choices: { kind: "accepted" },
+            pick: {
+              keep: { allBut: ["v3", { from: 4, to: 6 }] },
+              again: ["v1"],
+              profiles: [{ entries: ["v2", { from: 7, to: 8 }], profile: "small" }],
+            },
+            want: "paused",
+          },
+          revision: "3",
+        },
+      ],
+    },
+  });
+  // Two answers at once, or a profile without its entries, is a usage error.
+  // `--paused` alone adds the preselection without starting.
+  const paused = await run(["answer", "7", "--keep", "2", "--paused", "--no-wait"], (m) =>
+    m === "get" ? asking : changed,
+  );
+  expect(paused.calls[1]?.payload).toEqual({
+    batch: [
+      {
+        ref: task7.ref,
+        patch: {
+          choices: { kind: "accepted" },
+          pick: { keep: [{ from: 2, to: 2 }] },
+          want: "paused",
+        },
+        revision: "3",
+      },
+    ],
+  });
+  const both = await run(["answer", "7", "--keep", "v1", "--all-but", "v2"], () => asking);
+  expect(both.code).toBe(2);
+  const bare = await run(["answer", "7", "--profile", "small"], () => asking);
+  expect(bare.code).toBe(2);
+  expect([...both.calls, ...bare.calls].map((c) => c.method)).toEqual(["get", "get"]);
+});
+
+it("answers one profile for all the kept entries with --profile-for-all, which a row's --profile takes too; a question with no such slot is a usage error", async () => {
+  const r = await run(
+    ["answer", "7", "--profile-for-all", "small", "--profile", "v2=big", "--no-wait"],
+    (m) => (m === "get" ? asking : changed),
+  );
+  expect(r.code).toBe(0);
+  expect(r.calls[1]).toEqual({
+    method: "edit",
+    payload: {
+      batch: [
+        {
+          ref: task7.ref,
+          patch: {
+            choices: { kind: "accepted" },
+            pick: { profile: "small", profiles: [{ entries: ["v2"], profile: "big" }] },
+          },
+          revision: "3",
+        },
+      ],
+    },
+  });
+  // A question whose answer has no slot for it refuses the flag.
+  const q = asking.state.question as Obj;
+  const answer = q["answer"] as Obj;
+  const bare = asks(task7, {
+    ...q,
+    answer: {
+      ...answer,
+      slots: (answer["slots"] as ReadonlyArray<Obj>).filter((x) => x["need"] !== "profile"),
+    },
+  });
+  const refused = await run(["answer", "7", "--profile-for-all", "small"], () => bare);
+  expect(refused.code).toBe(2);
+  expect(refused.printed).toContain(
+    "task 7 doesn't ask which entries or how many: no --profile-for-all",
+  );
+  expect(refused.calls.map((c) => c.method)).toEqual(["get"]);
+});
+
+// An add's Download and Add without starting, as the core composes
+// them on the add's record.  Hand-written, modeled on tasks.ts'
+// `acceptActions`, the size unknown, as before a pasted list has listed.
+it("answers a whole request with --request, without starting it with --paused, an unknown size only with --yes; a download beside --request, a pick, no request named, or a request with nothing left to answer is a usage error", async () => {
+  const action = (code: string, patch: Obj) => ({
+    code,
+    message: code === "accept" ? "Accept" : "Add without starting",
+    call: { _tag: "edit", batch: [{ ref: { _tag: "add", key: "k" }, revision: "3", patch }] },
+    slots: [sizeSlot("accept")],
+    size: { known: false, ask: true },
+  });
+  const add = {
+    _tag: "add",
+    ref: { _tag: "add", key: "k" },
+    revision: "3",
+    actions: [
+      action("accept", { accept: {} }),
+      action("answer_paused", { accept: {}, want: "paused" }),
+    ],
+  };
+  const core = sized(add, (patch) => (patch["accept"] as Obj)["sizeOk"]);
+  const yes = await run(["answer", "--request", "k", "--yes"], core);
+  expect([yes.code, yes.calls]).toEqual([
+    0,
+    [
+      { method: "get", payload: { ref: { _tag: "add", key: "k" } } },
+      {
+        method: "edit",
+        payload: {
+          batch: [
+            { ref: { _tag: "add", key: "k" }, revision: "3", patch: { accept: { sizeOk: true } } },
+          ],
+        },
+      },
+    ],
+  ]);
+  const paused = await run(["answer", "--request", "k", "--paused", "--yes"], core);
+  expect(paused.calls[1]?.payload["batch"]).toMatchObject([
+    { patch: { accept: { sizeOk: true }, want: "paused" } },
+  ]);
+  const refused = await run(["answer", "--request", "k", "--no-input"], core);
+  expect([refused.code, refused.calls.map((c) => c.method)]).toEqual([1, ["get", "edit"]]);
+  expect(refused.printed).toContain("to start them anyway, run it again with --yes");
+  const both = await run(["answer", "7", "--request", "k"], core);
+  const pick = await run(["answer", "--request", "k", "--keep", "1"], core);
+  const part = await run(["answer", "--request", "k", "--filter.date-after", "2026-01-01"], core);
+  const neither = await run(["answer"], core);
+  const none = await run(
+    ["answer", "--request", "k"],
+    sized({ ...add, actions: [] }, () => true),
+  );
+  expect([both, pick, part, neither, none].map((r) => [r.code, r.calls.length])).toEqual([
+    [2, 0],
+    [2, 0],
+    [2, 0],
+    [2, 0],
+    [2, 1],
+  ]);
+  expect(none.printed).toContain("request k has no question left to answer");
+});
+
+it("answers how many entries with --how-many, a number or all, and refuses the entries flag a question doesn't ask", async () => {
+  // Hand-written, modeled on a list task's question that asks how many
+  // (questions.ts): one entries prompt, whose slot in the composed answer
+  // holds the count that stands.
+  const asked = asks(task7, {
+    prompts: [
+      {
+        _tag: "entries",
+        message: "How many entries",
+        list: { item: { site: "fake.test", id: "PL" }, kind: "playlist" },
+        listed: { count: 0, of: { _tag: "listed", where: { walk: { task: "7", epoch: 1 } } } },
+        had: 0,
+        more: false,
+        looked: 0,
+        howMany: true,
+      },
+    ],
+    answer: {
+      code: "answer",
+      message: "Answer",
+      call: {
+        _tag: "edit",
+        batch: [{ ref: task7.ref, patch: { pick: { howMany: 50 }, choices: {} }, revision: "3" }],
+      },
+      slots: [{ at: ["batch", 0, "patch", "pick", "howMany"], need: "answer", prompt: 0 }],
+    },
+    actions: [],
+  });
+  for (const [typed, howMany] of [
+    ["20", 20],
+    ["all", "all"],
+  ] as const) {
+    const r = await run(["answer", "7", "--how-many", typed, "--no-wait"], (m) =>
+      m === "get" ? asked : changed,
+    );
+    expect(r.code).toBe(0);
+    expect(r.calls[1]).toEqual({
+      method: "edit",
+      payload: {
+        batch: [{ ref: task7.ref, patch: { pick: { howMany }, choices: {} }, revision: "3" }],
+      },
+    });
+  }
+  // Each entries flag answers one kind of question, and the other is refused.
+  const keep = await run(["answer", "7", "--keep", "shown"], () => asked);
+  expect(keep.code).toBe(2);
+  expect(keep.printed).toContain("use --how-many");
+  expect(keep.calls.map((c) => c.method)).toEqual(["get"]);
+  const howMany = await run(["answer", "7", "--how-many", "5"], () => asking);
+  expect(howMany.code).toBe(2);
+  expect(howMany.printed).toContain("use --keep");
+  expect(howMany.calls.map((c) => c.method)).toEqual(["get"]);
+});
+
+it("sends a --set key a setting has no field for as typed, never as a choice", async () => {
+  // Hand-written, modeled on a setting's record (records.ts).
+  const setting = {
+    _tag: "setting",
+    ref: { _tag: "setting", key: "start_at_login" },
+    revision: "1",
+    message: "m",
+    notices: [],
+    actions: [],
+  };
+  const r = await run(["setting", "set", "start_at_login", "--set", "valu=true"], (m) =>
+    m === "get" ? setting : changed,
+  );
+  expect(r.calls[1]!.payload).toEqual({
+    batch: [{ ref: setting.ref, patch: { valu: true }, revision: "1" }],
+  });
+});
+
+it("names an entry in its list by one of number, id or item, and an item or a list by its link, as the core resolves it", async () => {
+  // Hand-written, modeled on get's answer for a missing record (calls.ts).
+  const absent = { _tag: "absent", message: "No such record", nearest: [] };
+  const byNumber = await run(
+    ["entry", "show", "youtube/PL1", "--at", "3", "--request", "k"],
+    () => absent,
+  );
+  expect(byNumber.calls[0]).toEqual({
+    method: "get",
+    payload: {
+      ref: { _tag: "entry", list: { site: "youtube", id: "PL1" }, at: { number: "3" }, add: "k" },
+    },
+  });
+  // Hand-written, modeled on plan's InputPlan for a link that names an
+  // item in a list (plan.ts).
+  const planned = (url: string) => ({
+    planned: [
+      {
+        input: {
+          input: { _tag: "link", url },
+          taken: true,
+          names: "both",
+          list: { kind: "playlist", entryWord: "videos", key: { site: "youtube", id: "PL1" } },
+          item: { key: { site: "youtube", id: "v1" }, results: [], tasks: [] },
+          actions: [],
+        },
+        offer: "none",
+        profile: null,
+        pin: 0,
+        choices: {},
+        names: [],
+        needs: [],
+        notices: [],
+        actions: [],
+      },
+    ],
+  });
+  const link = "https://www.youtube.com/watch?v=v1&list=PL1";
+  const answer = (m: string, p: Obj) =>
+    m === "plan"
+      ? planned(((p["of"] as Obj)["inputs"] as Array<Obj>)[0]!["url"] as string)
+      : absent;
+  const byItem = await run(["entry", "show", link, "--item", link], answer);
+  expect(byItem.calls.at(-1)).toEqual({
+    method: "get",
+    payload: {
+      ref: {
+        _tag: "entry",
+        list: { site: "youtube", id: "PL1" },
+        at: { item: { site: "youtube", id: "v1" } },
+      },
+    },
+  });
+  const item = await run(["item", "show", link], answer);
+  expect(item.calls.at(-1)).toEqual({
+    method: "get",
+    payload: { ref: { _tag: "item", site: "youtube", id: "v1" } },
+  });
+  const byId = await run(["entry", "show", "youtube/PL1", "--id", "e1"], () => absent);
+  expect((byId.calls[0]!.payload["ref"] as Obj)["at"]).toEqual({ id: "e1" });
+  // An entry action takes the entry the same way.
+  const again = await run(["entry", "add-item-again", "youtube/PL1", "--at", "3"], () => absent);
+  expect(again.calls[0]!.payload["ref"]).toMatchObject({ at: { number: "3" } });
+  // A link the core names no list for: the core's answer, not a usage error.
+  const itemOnly = (url: string) => ({
+    planned: [
+      {
+        ...planned(url).planned[0]!,
+        input: { ...planned(url).planned[0]!.input, list: undefined, names: "item" },
+      },
+    ],
+  });
+  const noList = await run(["entry", "show", link, "--at", "1"], (m, p) =>
+    m === "plan" ? itemOnly(String(((p["of"] as Obj)["inputs"] as Array<Obj>)[0]!["url"])) : absent,
+  );
+  expect(noList.code).toBe(1);
+  expect(noList.calls.map((c) => c.method)).toEqual(["plan"]);
+  // Entry flags with no list would reach every entry: refused.
+  const stray = await run(["entry", "watch", "--item", "youtube/v1"], () => absent);
+  expect(stray.code).toBe(2);
+  expect(stray.calls).toEqual([]);
+  const twice = await run(
+    ["entry", "show", "youtube/PL1", "--at", "3", "--id", "e1"],
+    () => absent,
+  );
+  expect(twice.code).toBe(2);
+  expect(twice.calls).toEqual([]);
+});
+
+it("names each entry it lists or watches as its list and the flag that finds it, words entry show takes back to the same entry", async () => {
+  // Hand-written: the `--id` rows as the core's entry record refs an entry
+  // (entries.ts), the others the contract's other ways to name one in its
+  // list (`EntryAt`, refs.ts); a search's list id is its link's path and
+  // query (sites.ts).
+  const entry = (at: Obj, add?: string, list = { site: "youtube", id: "PL1" }) => ({
+    _tag: "entry",
+    ref: { _tag: "entry", list, at, ...(add === undefined ? {} : { add }) },
+    revision: "0",
+    message: "First video",
+    notices: [],
+    actions: [],
+  });
+  const entries = [
+    [entry({ id: "e1" }), "youtube/PL1 --id e1"],
+    [entry({ id: "e2" }, "k"), "youtube/PL1 --id e2 --request k"],
+    [entry({ number: "3" }), "youtube/PL1 --at 3"],
+    [entry({ item: { site: "youtube", id: "v1" } }), "youtube/PL1 --item youtube/v1"],
+    [
+      entry({ id: "e5" }, undefined, { site: "youtube", id: "search?q=a&b" }),
+      "'youtube/search?q=a&b' --id e5",
+    ],
+  ] as const;
+  const listed = await run(["entry", "list"], () => ({
+    _tag: "records",
+    records: entries.map(([e]) => e),
+  }));
+  expect(listed.code).toBe(0);
+  expect(listed.printed.trim().split("\n")).toEqual(
+    entries.map(([, words]) => `${words}  First video`),
+  );
+  // Hand-written, modeled on WatchEvent (calls.ts).
+  const watched = await run(
+    ["entry", "watch"],
+    () => ({}),
+    entries.map(([e], i) => ({ _tag: "record", cursor: String(i), view: i + 1, record: e })),
+  );
+  for (const [, words] of entries) expect(watched.printed).toContain(`entry ${words}: First video`);
+  for (const [e, words] of entries) {
+    // The words as a shell splits them: plain, or in single quotes.
+    const typed = [...words.matchAll(/(?:'[^']*'|[^\s'])+/g)].map(([w]) => w.replaceAll("'", ""));
+    const back = await run(["entry", "show", ...typed], () => e);
+    expect(back.calls[0]).toEqual({ method: "get", payload: { ref: e.ref } });
+  }
+});
+
+it("shows an entry's numbers as Arroxy first listed it, the site's own as the --at that names the entry", async () => {
+  // Hand-written, modeled on EntryRecord (records.ts) with EntryNumbers (plan.ts).
+  const numbered = {
+    _tag: "entry",
+    ref: { _tag: "entry", list: { site: "youtube", id: "PL1" }, at: { id: "e1" } },
+    revision: "0",
+    message: "First video",
+    notices: [],
+    actions: [],
+    numbers: { site: "12", date: { day: "2026-11-17", count: 2 }, place: 3 },
+  };
+  const r = await run(["entry", "show", "youtube/PL1", "--id", "e1"], () => numbered);
+  expect(r.code).toBe(0);
+  expect(r.printed).toContain("site's number: 12 (--at 12)");
+  expect(r.printed).toContain("date: 2026-11-17, number 2 that day");
+  expect(r.printed).toContain("place in the list: 3, when Arroxy first listed it");
+});
+
+// A page whose video is embedded from another site: the task's details say
+// where the video comes from and that it follows the page's site.
+it("shows where a pasted page's embedded video comes from, following the page's site", async () => {
+  // Hand-written, modeled on TaskRecord (records.ts) with TaskSummary's embeddedFrom.
+  const task = {
+    _tag: "task",
+    ref: { _tag: "task", id: "t1" },
+    revision: "0",
+    message: "Sunset on the harbour: looked up",
+    notices: [],
+    actions: [],
+    item: { site: "youtube", id: "jNQXAC9IVRw" },
+    summary: {
+      link: "https://www.youtube.com/watch?v=jNQXAC9IVRw",
+      title: "Sunset on the harbour",
+      embeddedFrom: {
+        site: "youtube",
+        host: "youtube.com",
+        entryWord: "videos",
+        page: "saltyshots.blog",
+      },
+    },
+  };
+  const r = await run(["task", "show", "t1"], () => task);
+  expect(r.code).toBe(0);
+  expect(r.printed).toContain(
+    "embedded from: youtube.com; it follows the page's site, saltyshots.blog",
+  );
+});
+
+it("names an action under its noun's command without repeating the noun, where that name is free, in help and in what a record offers", async () => {
+  const logged: Array<string> = [];
+  vi.spyOn(console, "log").mockImplementation((s) => void logged.push(String(s)));
+  expect((await run(["profile", "--help"], () => ({}))).code).toBe(0);
+  const profileHelp = logged.splice(0).join("\n");
+  for (const verb of ["duplicate", "restore", "reset"])
+    expect(profileHelp).toMatch(new RegExp(`\\n  ${verb}\\s`));
+  expect(profileHelp).not.toMatch(/-profile\s/);
+  // Under another noun, the noun stays: a device restores a profile.
+  expect((await run(["device", "--help"], () => ({}))).code).toBe(0);
+  expect(logged.splice(0).join("\n")).toMatch(/\n  restore-profile\s+Restore the removed profile/);
+  // Where the short name is the noun's own subcommand, the noun stays.
+  const waiting = newer({
+    code: "wait_task",
+    kind: "action",
+    carries: "call",
+    on: ["task"],
+    message: "Wait it",
+    params: { type: "object", properties: {} },
+  });
+  expect((await run(["task", "--help"], () => ({}), [], undefined, waiting)).code).toBe(0);
+  expect(logged.join("\n")).toMatch(/\n  wait-task\s+Wait it/);
+  // Hand-written, modeled on a built-in profile's record as a dev core
+  // served it: its Remove, which hides it, and Duplicate with its name slot.
+  const profile = {
+    _tag: "profile",
+    ref: { _tag: "profile", key: "builtin.best" },
+    revision: "0",
+    message: "Best available",
+    notices: [],
+    actions: [
+      {
+        code: "remove",
+        message: "Remove",
+        call: {
+          _tag: "remove",
+          batch: [{ ref: { _tag: "profile", key: "builtin.best" }, revision: "0" }],
+        },
+      },
+      {
+        code: "duplicate_profile",
+        message: "Duplicate",
+        slots: [{ at: ["batch", 0, "patch", "name"], need: "name" }],
+        call: { _tag: "edit", batch: [{ ref: { _tag: "profile" }, patch: { name: "Copy" } }] },
+      },
+    ],
+  };
+  const shown = await run(["profile", "show", "builtin.best"], () => profile);
+  expect(shown.printed).toContain("arroxy profile duplicate builtin.best  Duplicate");
+  expect(shown.printed).toContain("arroxy profile remove builtin.best  Hide");
+});
+
+// Hand-written, modeled on a built-in profile's record as a core served it:
+// Make this your default for every choice, and one for a single choice.
+it("prints a profile's Make this your default for every choice as its own command, beside the one for a single choice", async () => {
+  const defaults = { ref: { _tag: "defaults" }, patch: { copyOf: { profile: "builtin.share" } } };
+  const profile = {
+    _tag: "profile",
+    ref: { _tag: "profile", key: "builtin.share" },
+    revision: "2",
+    message: "Share",
+    notices: [],
+    actions: [
+      {
+        code: "make_default",
+        message: "Make this your default",
+        call: { _tag: "edit", batch: [{ ...defaults, revision: "2" }], atomic: true },
+      },
+      {
+        code: "make_default",
+        message: "Make this your default",
+        params: { choice: "quality.codec" },
+        call: {
+          _tag: "edit",
+          batch: [
+            {
+              ...defaults,
+              patch: { copyOf: { profile: "builtin.share", choice: "quality.codec" } },
+            },
+          ],
+        },
+      },
+    ],
+  };
+  const shown = await run(["profile", "show", "builtin.share"], () => profile);
+  expect(shown.printed).toContain(
+    "arroxy profile make-default builtin.share  Make this your default",
+  );
+  expect(shown.printed).toContain(
+    "arroxy profile make-default builtin.share --choice quality.codec  Make this your default",
+  );
+  expect(shown.printed).not.toContain("arroxy call");
+  const sent = await run(["profile", "make-default", "builtin.share"], (m) =>
+    m === "get" ? profile : changed,
+  );
+  expect(sent.code).toBe(0);
+  expect(sent.calls.at(-1)).toEqual({
+    method: "edit",
+    payload: { batch: [{ ...defaults, revision: "2" }], atomic: true },
+  });
+});
+
+it("moves a profile to the place --first, --last, --before or --after names, at the revision it read, and refuses no place or two", async () => {
+  // Hand-written, modeled on a profile's record (records.ts).
+  const profile = {
+    _tag: "profile",
+    ref: { _tag: "profile", key: "music" },
+    revision: "4",
+    message: "Music",
+    notices: [],
+    actions: [],
+  };
+  const answer = (m: string) => (m === "get" ? profile : changed);
+  const places = [
+    [["--first"], "first"],
+    [["--last"], "last"],
+    [["--before", "films"], { before: "films" }],
+    [["--after", "films"], { after: "films" }],
+  ] as const;
+  for (const [flags, place] of places) {
+    const r = await run(["profile", "move", "music", ...flags], answer);
+    expect(r.code).toBe(0);
+    expect(r.calls.at(-1)).toEqual({
+      method: "edit",
+      payload: { batch: [{ ref: profile.ref, patch: { place }, revision: "4" }] },
+    });
+  }
+  for (const flags of [[], ["--first", "--after", "films"]]) {
+    const r = await run(["profile", "move", "music", ...flags], answer);
+    expect(r.code).toBe(2);
+    expect(r.printed).toContain("Say where with one of --first, --last, --before or --after");
+    expect(r.calls).toEqual([]);
+  }
+});
+
+it("when no record is the one a read names, says so first, named as it was looked up, then lists the ones the core finds nearest it, each as the words entry list prints for it, and the command that lists them", async () => {
+  // Hand-written, modeled on get's answer for an item several entries of a
+  // list lead to (entries.ts `resolve`): absent, each as nearest, with the
+  // request the get named.
+  const ref = {
+    _tag: "entry",
+    list: { site: "youtube", id: "PL1" },
+    at: { item: { site: "youtube", id: "v1" } },
+    add: "k",
+  };
+  const nearest = [
+    { _tag: "entry", list: { site: "youtube", id: "PL1" }, at: { id: "e1" }, add: "k" },
+    { _tag: "entry", list: { site: "youtube", id: "PL1" }, at: { id: "e4" }, add: "k" },
+  ];
+  const absent = { _tag: "absent", ref, message: "No such entry", nearest };
+  // A request is named as the request noun names it.
+  // Hand-written, modeled on get's answer for an add it has none of (front.ts, `absent`).
+  const request = await run(["request", "show", "99999"], () => ({
+    _tag: "absent",
+    ref: { _tag: "add", key: "99999" },
+    message: "No such add",
+    nearest: [],
+  }));
+  expect(request.printed.trim().split("\n")).toEqual([
+    "No request 99999",
+    "See them: arroxy request list",
+  ]);
+  // A record type of two words: its command in kebab case, its name in
+  // the glossary's words.  Hand-written, modeled on front.ts's `absent`
+  // for a profile group, with settings.ts's nearest groups.
+  const group = await run(["profile-group", "show", "kidz"], () => ({
+    _tag: "absent",
+    ref: { _tag: "profile_group", key: "kidz" },
+    message: "No such profile group",
+    nearest: [{ _tag: "profile_group", key: "kids" }],
+  }));
+  expect(group.calls[0]).toEqual({
+    method: "get",
+    payload: { ref: { _tag: "profile_group", key: "kidz" } },
+  });
+  expect(group.printed.trim().split("\n")).toEqual([
+    "No profile group kidz",
+    "Did you mean one of these?",
+    "  kids",
+    "See them: arroxy profile-group list",
+  ]);
+  for (const args of [
+    ["entry", "show", "youtube/PL1", "--item", "youtube/v1", "--request", "k"],
+    ["entry", "add-item-again", "youtube/PL1", "--item", "youtube/v1", "--request", "k"],
+  ]) {
+    const r = await run(args, () => absent);
+    expect(r.code).toBe(1);
+    const lines = r.printed.split("\n").map((l) => l.trim());
+    expect(lines[0]).toBe("No entry youtube/PL1 --item youtube/v1 --request k");
+    expect(lines).toContain("youtube/PL1 --id e1 --request k");
+    expect(lines).toContain("youtube/PL1 --id e4 --request k");
+    expect(lines.filter((l) => l !== "").at(-1)).toBe("See them: arroxy entry list youtube/PL1");
+  }
+});
+
+// A write's skip said "No such record", and "refused".
+it("a write that names a record the core has none of says which, by the record or by the field that named it, then the ones nearest it", async () => {
+  // Hand-written, modeled on a write that names a profile the core has
+  // none of (front.ts, an add's `no_profile`): skipped, with the profiles
+  // nearest it.
+  const written = await run(["task", "polish", "7"], (method) =>
+    method === "get"
+      ? task7
+      : {
+          dryRun: false,
+          notices: [],
+          results: [
+            refReport(task7.ref, "refused", {
+              skipped: [
+                {
+                  code: "not_found",
+                  message: "No such record",
+                  count: 1,
+                  of: { _tag: "profile", key: "musik" },
+                  nearest: [{ _tag: "profile", key: "music" }],
+                },
+              ],
+            }),
+          ],
+        },
+  );
+  const lines = written.printed.split("\n").map((l) => l.trim());
+  expect(lines).toContain("task 7: not changed");
+  expect(lines).toContain("skipped: no profile musik");
+  expect(lines.indexOf("music")).toBeGreaterThan(lines.indexOf("skipped: no profile musik"));
+  // Hand-written, modeled on a write over a set whose members vanished
+  // (front.ts `reportOf`, `of: ids(s.ids)`): the records by their keys, not
+  // the set's filter.
+  const set = await run(["task", "polish", "7"], (method) =>
+    method === "get"
+      ? task7
+      : {
+          dryRun: false,
+          notices: [],
+          results: [
+            refReport(task7.ref, "refused", {
+              skipped: [
+                {
+                  code: "not_found",
+                  message: "No such record",
+                  count: 2,
+                  of: { _tag: "task", where: { ids: ["t9", "t10"] } },
+                },
+              ],
+            }),
+          ],
+        },
+  );
+  expect(set.printed.split("\n").map((l) => l.trim())).toContain("skipped: no task t9, t10");
+  // Hand-written, modeled on a device write whose active profile the core
+  // has none of (settings.ts): the skip is about the device, its path the
+  // field, with the profiles nearest the one named.
+  const device = {
+    _tag: "device",
+    ref: { _tag: "device", id: "d1" },
+    revision: "1",
+    message: "This computer",
+    notices: [],
+    actions: [],
+  };
+  const field = await run(["device", "set", "d1", "--active-profile", "musik"], (method) =>
+    method === "get"
+      ? device
+      : {
+          dryRun: false,
+          notices: [],
+          results: [
+            refReport(device.ref, "refused", {
+              skipped: [
+                {
+                  code: "not_found",
+                  message: "No such record",
+                  path: ["patch", "activeProfile"],
+                  count: 1,
+                  of: device.ref,
+                  nearest: [{ _tag: "profile", key: "music" }],
+                },
+              ],
+            }),
+          ],
+        },
+  );
+  expect(field.printed).toContain("skipped: the active profile names no profile Arroxy has");
+  expect(field.printed).toContain("music");
+  // Hand-written, modeled on a request's profile the core has none of
+  // (tasks.ts): no records nearest it.
+  const request = {
+    _tag: "add",
+    ref: { _tag: "add", key: "k" },
+    revision: "1",
+    message: "m",
+    notices: [],
+    actions: [],
+  };
+  const profile = await run(["request", "set", "k", "--set", 'profile="musik"'], (method) =>
+    method === "get"
+      ? request
+      : {
+          dryRun: false,
+          notices: [],
+          results: [
+            refReport(request.ref, "refused", {
+              skipped: [
+                {
+                  code: "not_found",
+                  message: "No such record",
+                  path: ["patch", "profile"],
+                  count: 1,
+                  of: request.ref,
+                },
+              ],
+            }),
+          ],
+        },
+  );
+  expect(profile.printed).toContain("request k: not changed");
+  expect(profile.printed).toContain("skipped: no such profile");
+  // Hand-written, modeled on a profile placed beside one the core has none
+  // of (settings.ts `placeOf`): the path is the patch's place, which names
+  // a record of the written one's own kind, and its key the one typed.
+  const moved = await run(["profile", "move", "music", "--before", "filmz"], (method) =>
+    method === "get"
+      ? { ...request, _tag: "profile", ref: { _tag: "profile", key: "music" } }
+      : {
+          dryRun: false,
+          notices: [],
+          results: [
+            refReport({ _tag: "profile", key: "music" }, "refused", {
+              skipped: [
+                {
+                  code: "not_found",
+                  params: { key: "filmz" },
+                  message: "No such record",
+                  path: ["patch", "place"],
+                  count: 1,
+                  of: { _tag: "profile", key: "music" },
+                  nearest: [{ _tag: "profile", key: "films" }],
+                },
+              ],
+            }),
+          ],
+        },
+  );
+  expect(moved.printed).toContain("skipped: no profile filmz to place it beside");
+});
+
+it("shows an action whose code a fixed subcommand names as the call that sends it", async () => {
+  const listing = { ...task7, actions: [{ code: "list", message: "List it", call: polishCall }] };
+  const r = await run(["task", "show", "7"], () => listing);
+  expect(r.printed).toContain(editLine(polishCall.batch));
+});
+
+it("names in a noun's help each action code its own subcommand takes, to send with arroxy call", async () => {
+  // A core whose catalog puts an action named list on tasks.
+  const view = newer({
+    code: "list",
+    kind: "action",
+    carries: "call",
+    on: ["task"],
+    message: "List it",
+    params: { type: "object", properties: {} },
+  });
+  const logged: Array<string> = [];
+  vi.spyOn(console, "log").mockImplementation((s) => void logged.push(String(s)));
+  const r = await run(["task", "--help"], () => ({}), [], undefined, view);
+  expect(r.code).toBe(0);
+  expect(logged.join("\n").split("\n")).toContainEqual(expect.stringMatching(/list.*arroxy call/));
+});
+
+it("names an action's param in its verb's help in plain words, never as the catalog's raw {placeholder}", async () => {
+  const logged: Array<string> = [];
+  vi.spyOn(console, "log").mockImplementation((s) => void logged.push(String(s)));
+  const r = await run(["task", "--help"], () => ({}));
+  expect(r.code).toBe(0);
+  const help = logged.join("\n");
+  // The served catalog's drop_extra reads "Don't make {output}" (codes.ts).
+  expect(help).toMatch(/drop-extra\s+Don't make the output/);
+  // reset_tool reads "Use Arroxy's own {tool}": no "the" after a possessive.
+  expect(help).toMatch(/reset-tool\s+Use Arroxy's own tool\n/);
+  // use_found_tool reads "Use your {tool} at {path}": "the" only where no
+  // word says whose.
+  expect((await run(["queue", "--help"], () => ({}))).code).toBe(0);
+  expect(logged.join("\n")).toMatch(/use-found-tool\s+Use your tool at the path\n/);
+  expect(help).not.toMatch(/\{\w+\}/);
+});
+
+it("creates a profile from scratch, under the key given or one Arroxy makes up, and prints its key", async () => {
+  const keyed = await run(
+    ["profile", "new", "music", "--name", "Music", "--kind", "audio"],
+    () => ({
+      dryRun: false,
+      notices: [],
+      results: [refReport({ _tag: "profile", key: "music" }, "created")],
+    }),
+  );
+  expect(keyed.code).toBe(0);
+  // A create is an edit with the `new` intent and no revision (writes.ts, ProfileW).
+  expect(keyed.calls).toEqual([
+    {
+      method: "edit",
+      payload: {
+        batch: [
+          {
+            ref: { _tag: "profile", key: "music" },
+            patch: { name: "Music", choices: { kind: "audio" }, new: true },
+          },
+        ],
+      },
+    },
+  ]);
+  // Hand-written, modeled on a RefReport (calls.ts): a create under a
+  // generated key reports the key it got.
+  const made = await run(["profile", "new", "--name", "Talks"], () => ({
+    dryRun: false,
+    notices: [],
+    results: [
+      refReport({ _tag: "profile" }, "created", { created: { _tag: "profile", key: "p_4k2" } }),
+    ],
+  }));
+  expect(made.code).toBe(0);
+  expect(made.calls[0]!.payload).toEqual({
+    batch: [{ ref: { _tag: "profile" }, patch: { name: "Talks", new: true } }],
+  });
+  expect(made.printed).toContain("p_4k2");
+});
+
+it("names the global defaults by type alone, and types a setting's value by its key", async () => {
+  const defaults = await run(["defaults", "show"], () => ({
+    _tag: "defaults",
+    ref: { _tag: "defaults" },
+    message: "Defaults",
+    notices: [],
+    actions: [],
+  }));
+  expect(defaults.code).toBe(0);
+  expect(defaults.calls[0]).toEqual({ method: "get", payload: { ref: { _tag: "defaults" } } });
+  const setting = await run(["setting", "set", "start_at_login", "--value", "true"], (m) =>
+    m === "get"
+      ? {
+          _tag: "setting",
+          ref: { _tag: "setting", key: "start_at_login" },
+          revision: "1",
+          message: "m",
+          notices: [],
+          actions: [],
+        }
+      : changed,
+  );
+  expect(setting.calls[1]).toEqual({
+    method: "edit",
+    payload: {
+      batch: [
+        { ref: { _tag: "setting", key: "start_at_login" }, patch: { value: true }, revision: "1" },
+      ],
+    },
+  });
+});
+
+// A paired device's refusal names these commands, as a shell
+// on the core's computer splits them, for the person to run there.
+it("takes the commands a paired device is told to run on the core's computer: a site's sign-in to the browser, and the browser", async () => {
+  // Hand-written, modeled on get's answer for a sign-in and a setting.
+  const record = (ref: Obj) => ({
+    _tag: ref["_tag"],
+    ref,
+    revision: "1",
+    message: "m",
+    notices: [],
+    actions: [],
+  });
+  const signin = { _tag: "signin", site: "youtube" };
+  const browser = { _tag: "setting", key: "browser" };
+  const mode = await run(["signin", "set", "youtube", "--mode", "browser"], (m) =>
+    m === "get" ? record(signin) : changed,
+  );
+  expect(mode.calls[1]).toEqual({
+    method: "edit",
+    payload: { batch: [{ ref: signin, patch: { mode: "browser" }, revision: "1" }] },
+  });
+  const which = await run(["setting", "set", "browser", "--set", 'value={"name":"firefox"}'], (m) =>
+    m === "get" ? record(browser) : changed,
+  );
+  expect(which.calls[1]).toEqual({
+    method: "edit",
+    payload: { batch: [{ ref: browser, patch: { value: { name: "firefox" } }, revision: "1" }] },
+  });
+});
+
+it("picks by its params the one action of several with the same code; when several still match, exits 2, the error first, writing each as its own command with the flags that tell it apart", async () => {
+  // Hand-written, modeled on a task offering drop_extra once per output (codes.ts).
+  const drop = (output: string) => ({
+    code: "drop_extra",
+    message: `Don't make ${output}`,
+    params: { output },
+    call: { _tag: "edit", batch: [{ ref: task7.ref, patch: { drop: output }, revision: "3" }] },
+  });
+  const record = { ...task7, actions: [drop("thumbnail"), drop("subtitles")] };
+  const one = await run(["task", "drop-extra", "7", "--output", "subtitles"], (m) =>
+    m === "get" ? record : changed,
+  );
+  expect(one.code).toBe(0);
+  expect(one.calls[1]).toEqual({
+    method: "edit",
+    payload: { batch: drop("subtitles").call.batch },
+  });
+  const both = await run(["task", "drop-extra", "7"], () => record);
+  expect(both.code).toBe(2);
+  expect(both.calls.map((c) => c.method)).toEqual(["get"]);
+  expect(both.printed.split("\n")[0]).toBe("Several drop-extra actions apply; pick one:");
+  expect(both.printed).toContain(
+    "  arroxy task drop-extra 7 --output thumbnail  Don't make the thumbnail",
+  );
+  expect(both.printed).toContain(
+    "  arroxy task drop-extra 7 --output subtitles  Don't make the subtitles",
+  );
+  expect(both.printed).toContain("arroxy task drop-extra --help");
+});
+
+it("lists each browser profile's pick, in show and when the bare verb can't choose, as the command that sends it, with its browser and profile and no label", async () => {
+  // Hand-written, modeled on the browser setting's record offering a pick
+  // per browser profile (codes.ts, use_browser_profile): the label differs
+  // wherever the profile does, so it needs no flag of its own.
+  const pick = (browser: string, profile: string, label: string) => ({
+    code: "use_browser_profile",
+    message: `Use ${browser}'s sign-ins from ${label}`,
+    params: { browser, profile, label },
+    call: {
+      _tag: "edit",
+      batch: [
+        {
+          ref: { _tag: "setting", key: "browser" },
+          patch: { value: { name: browser, profile } },
+          revision: "1",
+        },
+      ],
+    },
+  });
+  const browser = {
+    _tag: "setting",
+    ref: { _tag: "setting", key: "browser" },
+    revision: "1",
+    message: "m",
+    notices: [],
+    actions: [
+      pick("chrome", "Default", "Personal"),
+      pick("chrome", "Profile 1", "Work"),
+      pick("firefox", "abc.default-release", "default-release"),
+    ],
+  };
+  const lines = [
+    `  arroxy setting use-browser-profile browser --browser chrome --profile Default  Use Chrome's sign-ins from Personal`,
+    `  arroxy setting use-browser-profile browser --browser chrome --profile 'Profile 1'  Use Chrome's sign-ins from Work`,
+    `  arroxy setting use-browser-profile browser --browser firefox --profile abc.default-release  Use Firefox's sign-ins from default-release`,
+  ];
+  const shown = await run(["setting", "show", "browser"], () => browser);
+  for (const line of lines) expect(shown.printed).toContain(line);
+  const bare = await run(["setting", "use-browser-profile", "browser"], () => browser);
+  expect(bare.code).toBe(2);
+  expect(bare.calls.map((c) => c.method)).toEqual(["get"]);
+  expect(bare.printed.split("\n")[0]).toBe("Several use-browser-profile actions apply; pick one:");
+  for (const line of lines) expect(bare.printed).toContain(line);
+  expect(bare.printed).not.toContain("{");
+  expect(bare.printed).toContain("arroxy setting use-browser-profile --help");
+  // A line copied from the list sends that pick.
+  const work = await run(
+    ["setting", "use-browser-profile", "browser", "--browser", "chrome", "--profile", "Profile 1"],
+    (m) => (m === "get" ? browser : changed),
+  );
+  expect(work.calls[1]).toEqual({
+    method: "edit",
+    payload: { batch: pick("chrome", "Profile 1", "Work").call.batch },
+  });
+});
+
+// Words as a shell splits them: a POSIX shell's, which ends a single-quoted
+// word at the next `'` and keeps the character after a bare `\`, or
+// PowerShell's, which reads a doubled quote, `'` or a curly one, inside a
+// single-quoted word as one.
+const quotedWords = (line: string, posix: boolean) => {
+  const quote = (c: string | undefined) => (posix ? c === "'" : /['‘’‚‛]/.test(c ?? ""));
+  const words: Array<string> = [];
+  let word: string | undefined;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i]!;
+    if (c === " ") {
+      if (word !== undefined) words.push(word);
+      word = undefined;
+    } else if (quote(c)) {
+      word ??= "";
+      for (i++; i < line.length; i++)
+        if (!quote(line[i])) word += line[i];
+        else if (!posix && quote(line[i + 1])) word += line[++i];
+        else break;
+    } else if (posix && c === "\\") word = (word ?? "") + line[++i];
+    else word = (word ?? "") + c;
+  }
+  if (word !== undefined) words.push(word);
+  return words;
+};
+
+// Words as a Windows program splits its command line (CommandLineToArgvW):
+// 2n backslashes before a `"` give n and the quote opens or closes, 2n+1
+// give n and a literal `"`; backslashes before anything else stay.
+const argvWords = (line: string) => {
+  const words: Array<string> = [];
+  let word: string | undefined;
+  let quoted = false;
+  for (let i = 0; i <= line.length; i++) {
+    let slashes = 0;
+    for (; line[i] === "\\"; i++) slashes++;
+    const c = line[i];
+    if (c === '"') {
+      word = (word ?? "") + "\\".repeat(slashes >> 1) + (slashes % 2 === 1 ? '"' : "");
+      if (slashes % 2 === 0) quoted = !quoted;
+      continue;
+    }
+    if (slashes > 0) word = (word ?? "") + "\\".repeat(slashes);
+    if (c === undefined || (c === " " && !quoted)) {
+      if (word !== undefined) words.push(word);
+      word = undefined;
+    } else word = (word ?? "") + c;
+  }
+  return words;
+};
+
+// A printed command's words, as this computer's terminal hands them to the
+// program: PowerShell on Windows, which hands on what follows `--%` as
+// written but for ending the line at a `|` and expanding `%NAME%` where
+// NAME is set (about_Parsing; measured in Windows PowerShell 5.1), and a
+// POSIX shell elsewhere.
+const shellWords = (line: string) => {
+  if (process.platform !== "win32") return quotedWords(line, true);
+  const at = line.indexOf(" --% ");
+  if (at < 0) return quotedWords(line, false);
+  const rest = line
+    .slice(at + 5)
+    .split("|")[0]!
+    .replace(/%([^%\s]+)%/g, (all, name: string) => process.env[name] ?? all);
+  return [...quotedWords(line.slice(0, at), false), ...argvWords(rest)];
+};
+
+it.each([
+  {
+    name: "two found tools that differ by tool and path, each picked by its flags",
+    // Hand-written, modeled on the queue offering use_found_tool for each
+    // tool found on the computer (codes.ts).
+    found: [
+      { tool: "yt-dlp", path: "/opt/homebrew/bin/yt-dlp", version: "2026.10.20" },
+      { tool: "ffmpeg", path: "/usr/local/bin/ffmpeg" },
+    ],
+    flagLines: 2,
+  },
+  {
+    name: "one whose params another's hold",
+    // Hand-written: the same file found twice, once with the version it
+    // says it is, so no flag can leave out the one with a version.
+    found: [
+      { tool: "yt-dlp", path: "/opt/homebrew/bin/yt-dlp" },
+      { tool: "yt-dlp", path: "/opt/homebrew/bin/yt-dlp", version: "2026.10.20" },
+    ],
+    flagLines: 1,
+  },
+  {
+    name: "a path and a version holding what PowerShell expands after --%",
+    // Hand-written: as above, with `%PATH%`, which Windows PowerShell
+    // expands after `--%`, in the path the call line carries and
+    // the version `--set` carries.
+    found: [
+      { tool: "yt-dlp", path: "C:\\Tools\\%PATH%\\yt-dlp.exe" },
+      { tool: "yt-dlp", path: "C:\\Tools\\%PATH%\\yt-dlp.exe", version: "%PATH%" },
+    ],
+    flagLines: 1,
+  },
+])(
+  "each command show prints for several actions with one code, run as is, sends exactly its action: $name",
+  async ({ found, flagLines }) => {
+    const actions = found.map((params, i) => ({
+      code: "use_found_tool",
+      message: `Use your ${params.tool} at ${params.path}`,
+      params,
+      call: {
+        _tag: "edit",
+        batch: [
+          {
+            ref: { _tag: "setting", key: `tools.${params.tool}` },
+            patch: { value: params.path },
+            revision: String(i + 1),
+          },
+        ],
+      },
+    }));
+    const queue = {
+      _tag: "queue",
+      ref: { _tag: "queue" },
+      message: "Downloading",
+      notices: [],
+      actions,
+      tools: [],
+    };
+    const shown = await run(["queue", "show"], () => queue);
+    const lines = shown.printed
+      .split("\n")
+      .filter((l) => l.startsWith("  arroxy "))
+      .map((l) => l.trim().split("  ")[0]!);
+    expect(lines).toHaveLength(actions.length);
+    const words = lines.map(shellWords);
+    expect(
+      words.filter((w) => w.slice(0, 3).join(" ") === "arroxy queue use-found-tool"),
+    ).toHaveLength(flagLines);
+    for (const [i, line] of words.entries()) {
+      const sent = await run(line.slice(1), (m) => (m === "get" ? queue : changed));
+      expect(sent.code).toBe(0);
+      const { _tag, ...payload } = actions[i]!.call;
+      expect(sent.calls.at(-1)).toEqual({ method: _tag, payload });
+    }
+  },
+);
+
+it("an offered action whose call is an add reports as an add does, with the task it made, exit 0 and no wait", async () => {
+  // Hand-written: task7 with a notice whose fix adds a link, as a channel's `add_channel_videos` does.
+  const fix = {
+    _tag: "add",
+    inputs: [{ _tag: "link", url: "https://x.test/c" }],
+    choices: { "filter.tab": ["videos"] },
+  };
+  const record = {
+    ...task7,
+    notices: [
+      {
+        id: "n1",
+        code: "not_honored",
+        message: "Not polished",
+        actions: [{ code: "polish", message: "Polish it", call: fix }],
+      },
+    ],
+  };
+  const of = { _tag: "task", where: { add: ["k"] } };
+  const r = await run(["task", "polish", "7", "--from", "notice:n1"], (m) =>
+    m === "get"
+      ? record
+      : m === "add"
+        ? {
+            outcome: "created",
+            add: { _tag: "add", key: "k" },
+            tasks: [{ ref: { _tag: "task", id: "8" }, input: 0, state: { _tag: "active" } }],
+            skipped: [],
+            notices: [],
+          }
+        : {
+            settled: true,
+            groups: [{ key: { state: "done" }, count: 1, of }],
+            onPerson: { count: 0, of, tasks: [] },
+          },
+  );
+  expect(r.code).toBe(0);
+  expect(r.calls.map((c) => c.method)).toEqual(["get", "add"]);
+  expect(r.printed).toContain("created: 1 task");
+  expect(r.printed).toContain("task 8");
+  expect(r.printed).not.toContain("SchemaError");
+});
+
+it("looks for an action only where --from says it sits", async () => {
+  // Hand-written: task7 with a notice whose fix has the code of its own action (records.ts).
+  const fix = {
+    _tag: "edit",
+    batch: [{ ref: task7.ref, patch: { polish: "again" }, revision: "3" }],
+  };
+  const record = {
+    ...task7,
+    notices: [
+      {
+        id: "n1",
+        code: "not_honored",
+        message: "Not polished",
+        actions: [{ code: "polish", message: "Polish it", call: fix }],
+      },
+    ],
+  };
+  const answer = (m: string) => (m === "get" ? record : changed);
+  const fromNotice = await run(["task", "polish", "7", "--from", "notice:n1"], answer);
+  expect(fromNotice.calls[1]).toEqual({ method: "edit", payload: { batch: fix.batch } });
+  const fromHold = await run(["task", "polish", "7", "--from", "hold"], answer);
+  expect(fromHold.code).toBe(1);
+  expect(fromHold.calls.map((c) => c.method)).toEqual(["get"]);
+  // It says where the verb sits, rather than that it doesn't apply or
+  // that the task offers nothing.
+  expect(fromHold.printed).toContain("polish isn't offered at --from hold");
+  expect(fromHold.printed).toContain("arroxy task polish 7 --from notice:n1");
+  expect(fromHold.printed).not.toContain("offers no actions");
+  // A verb the record offers nowhere still gets the whole record's offer,
+  // each action with its place, in the text and in --json.
+  const nowhere = await run(["task", "retry", "7", "--from", "hold"], answer);
+  expect(nowhere.code).toBe(1);
+  expect(nowhere.printed).toContain("retry doesn't apply");
+  expect(nowhere.printed).toContain("arroxy task polish 7 --from notice:n1");
+  expect(nowhere.printed).not.toContain("offers no actions");
+  const asJson = await run(["task", "polish", "7", "--from", "hold", "--json"], answer);
+  expect(JSON.parse(asJson.printed).value.offered).toEqual(
+    expect.arrayContaining([expect.objectContaining({ code: "polish", from: "notice:n1" })]),
+  );
+  const ownFix = {
+    ...record,
+    notices: [],
+    actions: [{ code: "polish", message: "Polish it", call: fix }],
+  };
+  const ownFromHold = await run(["task", "polish", "7", "--from", "hold"], (m) =>
+    m === "get" ? ownFix : changed,
+  );
+  expect(ownFromHold.code).toBe(1);
+  expect(ownFromHold.calls.map((c) => c.method)).toEqual(["get"]);
+  expect(ownFromHold.printed).toContain("arroxy task polish 7");
+  expect(ownFromHold.printed).not.toContain("--from hold  ");
+  expect(ownFromHold.printed).not.toContain("offers no actions");
+  // Hand-written, modeled on a task's open question carrying its Accept
+  // (questions.ts).
+  const accept = {
+    _tag: "edit",
+    batch: [{ ref: task7.ref, patch: { choices: { kind: "accepted" } }, revision: "3" }],
+  };
+  const asked = asks(record, {
+    prompts: [],
+    actions: [{ code: "accept", message: "Accept", call: accept }],
+  });
+  const fromQuestion = await run(["task", "accept", "7", "--from", "question"], (m) =>
+    m === "get" ? asked : changed,
+  );
+  expect(fromQuestion.calls[1]).toEqual({ method: "edit", payload: { batch: accept.batch } });
+});
+
+it("tells which --from each of several same-code actions sits on, when none can be picked by params", async () => {
+  // Hand-written: task7 carrying `polish` itself and a different one on a
+  // notice (records.ts); the same action in both places would be one.
+  const polish = {
+    code: "polish",
+    message: "Polish it",
+    call: { _tag: "edit", batch: [{ ref: task7.ref, patch: { polish: "again" }, revision: "3" }] },
+  };
+  const noticePolish = {
+    ...polish,
+    call: { _tag: "edit", batch: [{ ref: task7.ref, patch: { polish: "fully" }, revision: "3" }] },
+  };
+  const record = {
+    ...task7,
+    actions: [polish],
+    notices: [{ id: "n1", code: "not_honored", message: "Not polished", actions: [noticePolish] }],
+  };
+  const r = await run(["task", "polish", "7"], () => record);
+  expect(r.code).toBe(2);
+  expect(r.printed).toContain("  arroxy task polish 7 --from notice:n1  Polish it");
+  expect(r.printed).toContain("  arroxy task polish 7 --from own  Polish it");
+  const own = await run(["task", "polish", "7", "--from", "own"], (m) =>
+    m === "get" ? record : changed,
+  );
+  expect(own.code).toBe(0);
+});
+
+it("plans an add without adding it, printing each output's name, what it needs, its notices and why each format, and as one plan line under --json", async () => {
+  // Hand-written, modeled on PlanAnswer (plan.ts): one output named in
+  // full, one waiting on a field the offer doesn't give yet.
+  const answer = {
+    planned: [
+      {
+        offer: "none",
+        profile: null,
+        pin: 4,
+        choices: {},
+        names: [
+          { output: "media", segments: [{ text: "/out/one.mp4" }], path: "/out/one.mp4" },
+          {
+            output: "thumbnail",
+            segments: [
+              { text: "/out/" },
+              { text: "", field: "title", state: "unknown" },
+              { text: "-" },
+              { text: "", field: "artist", state: "missing" },
+            ],
+          },
+          {
+            output: "description",
+            segments: [{ text: "/out/" }, { text: "", field: "title", state: "unknown" }],
+          },
+        ],
+        needs: [{ code: "probe", message: "Look the link up" }],
+        // A newer core's field, which --json passes on as the core sent it.
+        future: { kept: true },
+        notices: [
+          {
+            id: "n1",
+            code: "not_honored",
+            params: { choice: "quality.height" },
+            message: "No 4K here",
+            cause: "choice",
+            at: "2026-11-09T07:00:00Z",
+            actions: [],
+          },
+        ],
+        picks: [
+          {
+            part: "v",
+            kind: "picture",
+            format: "299",
+            by: "ranked",
+            reasons: [
+              {
+                code: "height_cap",
+                message: "Under the cap",
+                choice: "quality.height",
+                verdict: "met",
+                decided: true,
+              },
+              {
+                code: "frame_rate",
+                message: "The highest frame rate",
+                choice: "quality.frameRate",
+                verdict: "outranked",
+                by: "height_cap",
+              },
+              {
+                code: "codec",
+                message: "The preferred codec",
+                choice: "quality.codec",
+                verdict: "not_offered",
+              },
+              {
+                code: "sdr",
+                message: "SDR before HDR at the same height",
+                choice: "quality.hdr",
+                verdict: "unknown",
+              },
+            ],
+          },
+          {
+            part: "a",
+            kind: "sound",
+            format: "251",
+            by: "ranked",
+            reasons: [
+              {
+                code: "sound_track",
+                message: "A sound track the sound tracks choice asks for",
+                choice: "soundTracks",
+                verdict: "not_offered",
+                decided: true,
+              },
+              {
+                code: "fewer_parts",
+                message: "Carries nothing it isn't for",
+                verdict: "met",
+                decided: true,
+              },
+            ],
+          },
+          { part: "s", kind: "subtitle", format: "en.srt", by: "id", reasons: [] },
+          { part: "s2", kind: "subtitle", format: "de.srt", by: "seen", reasons: [] },
+        ],
+        actions: [],
+      },
+    ],
+  };
+  const r = await run(
+    ["plan", "https://x.test/a", "--profile", "music", "--kind", "audio"],
+    () => answer,
+  );
+  expect(r.code).toBe(0);
+  expect(r.calls).toEqual([
+    {
+      method: "plan",
+      payload: {
+        of: {
+          _tag: "add",
+          inputs: [{ _tag: "link", url: "https://x.test/a" }],
+          profile: "music",
+          choices: { kind: "audio" },
+        },
+      },
+    },
+  ]);
+  expect(r.printed).toContain("download: /out/one.mp4");
+  // A field not read yet shows as a value to come, said once what it is.
+  expect(r.printed).toContain("thumbnail: /out/<title>-<artist>");
+  expect(r.printed.split("<title>: known once Arroxy looks the link up")).toHaveLength(2);
+  expect(r.printed).toContain("<artist>: the site doesn't give it");
+  expect(r.printed).toContain("needs: A probe of the link");
+  expect(r.printed).toContain("notice: No downloader honors “Highest quality” for this item");
+  // Why the format: each reason with the flag of its choice, judged, the
+  // deciding one marked.
+  expect(r.printed).toContain("format 299");
+  expect(r.printed).toContain("* At or under the height limit (--quality.height): met");
+  expect(r.printed).toContain(
+    'The highest frame rate, or the closest to the limit (--quality.frame-rate): lost to "At or under the height limit"',
+  );
+  expect(r.printed).toContain("The preferred codec (--quality.codec): no format offers it");
+  expect(r.printed).toContain(
+    "SDR before HDR at the same height (--quality.hdr): the format doesn't say",
+  );
+  expect(r.printed).toContain("sound a: format 251, picked by, in order:");
+  expect(r.printed).toContain(
+    "* A sound track the sound tracks choice asks for (--sound-tracks): no format offers it",
+  );
+  expect(r.printed).toContain("* Carries nothing it isn't for: met");
+  expect(r.printed).toContain("subtitle s: format en.srt, the format you picked");
+  expect(r.printed).toContain(
+    "subtitle s2: format de.srt, matched to the format you picked by what you were shown",
+  );
+  expect(r.printed).toContain("* decided the pick");
+  // Before Arroxy looks the link up: the order alone, no format.
+  const sampled = await run(["plan", "https://x.test/a"], () => ({
+    ...answer,
+    planned: [
+      {
+        ...answer.planned[0],
+        // A sample's part is named by its kind, as a dev core's plan of a
+        // fixture link printed it.
+        picks: [
+          {
+            part: "picture",
+            kind: "picture",
+            by: "ranked",
+            reasons: [
+              {
+                code: "height_cap",
+                message: "At or under the height limit",
+                choice: "quality.height",
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  }));
+  expect(sampled.printed).toContain(
+    "\n  picture: picked by, in order:\n      At or under the height limit (--quality.height)\n",
+  );
+  expect(sampled.printed).not.toContain("decided the pick");
+  const json = await run(["plan", "https://x.test/a", "--json"], () => answer);
+  expect(JSON.parse(json.printed)).toEqual({ type: "plan", value: answer });
+});
+
+it("plan of an input the core leaves out, or takes as an earlier one's repeat, says why in place of a plan, and plans the others", async () => {
+  // Hand-written, modeled on PlanAnswer (plan.ts): `input.ignored` for what the core leaves out.
+  const planned = (url: string, extra: object) => ({
+    offer: "none",
+    profile: null,
+    pin: 0,
+    choices: {},
+    names: [{ output: "media", segments: [{ text: "/out/one.mp4" }], path: "/out/one.mp4" }],
+    needs: [],
+    notices: [],
+    actions: [],
+    input: { input: { _tag: "link", url }, taken: true, actions: [], ...extra },
+  });
+  const r = await run(
+    ["plan", "ftp://x.test/a", "https://x.test/a", "https://x.test/a#again"],
+    () => ({
+      planned: [
+        planned("ftp://x.test/a", {
+          taken: false,
+          ignored: {
+            code: "unsupported_scheme",
+            message: "Arroxy doesn't open ftp links",
+            params: { scheme: "ftp" },
+          },
+        }),
+        planned("https://x.test/a", {}),
+        planned("https://x.test/a#again", { repeatOf: 1 }),
+      ],
+    }),
+  );
+  expect(r.code).toBe(0);
+  expect(r.printed).toBe(
+    "ftp://x.test/a\n  skipped: Arroxy doesn't open ftp links\ndownload: /out/one.mp4\nhttps://x.test/a#again\n  skipped: The same download as an earlier link\n",
+  );
+});
+
+it("add of an input the core leaves out says why, in the reason's words, not the skip's own", async () => {
+  // Hand-written, modeled on AddReport (calls.ts) for a link no downloader takes: the skip
+  // carries the core's reason as its `reason` param.
+  const r = await run(["add", "ftp://x.test/a"], () => ({
+    outcome: "refused",
+    tasks: [],
+    skipped: [
+      {
+        path: ["inputs", 0],
+        code: "ignored_input",
+        message: "Not a link Arroxy downloads",
+        count: 1,
+        of: { _tag: "task", where: {} },
+        params: {
+          reason: {
+            code: "unsupported_scheme",
+            message: "Arroxy doesn't open ftp links",
+            params: { scheme: "ftp" },
+          },
+        },
+      },
+    ],
+    notices: [],
+  }));
+  expect(r.code).toBe(1);
+  expect(r.printed).toContain("skipped: Arroxy doesn't open ftp links");
+  expect(r.printed).not.toContain("Not a link Arroxy downloads");
+});
+
+it("lists one page from --limit and --after, and prints the next page's token", async () => {
+  // Hand-written, modeled on FindPage (calls.ts): a page with more after it.
+  const r = await run(
+    ["task", "list", "--state", "failed", "--limit", "1", "--after", "t1"],
+    () => ({
+      _tag: "records",
+      records: [task7],
+      next: "t2",
+    }),
+  );
+  expect(r.code).toBe(0);
+  expect(r.calls).toEqual([
+    {
+      method: "find",
+      payload: {
+        of: { _tag: "task", where: { state: ["failed"] } },
+        page: { limit: 1, after: "t1" },
+      },
+    },
+  ]);
+  expect(r.printed).toMatch(/7.*Downloading/);
+  expect(r.printed).toMatch(/\bt2\b/);
+});
+
+// The CLI reaches a set's counts as the window's History does.
+it("task list --count-by sends the set's counts query, prints each count with its values by their flags and the command that lists them, and a key the core refuses is named by its --count-by flag, which no other command renames", async () => {
+  // Hand-written, modeled on FindPage's groups (calls.ts).
+  const r = await run(
+    ["task", "list", "--state", "done", "--state", "failed", "--count-by", "state"],
+    () => ({
+      _tag: "groups",
+      groups: [
+        { key: { state: "done" }, count: 4, of: { _tag: "task", where: { state: ["done"] } } },
+        { key: { state: "failed" }, count: 1, of: { _tag: "task", where: { state: ["failed"] } } },
+      ],
+    }),
+  );
+  expect(r.code).toBe(0);
+  expect(r.calls[0]!.payload).toEqual({
+    of: { _tag: "task", where: { state: ["done", "failed"] } },
+    groupBy: ["state"],
+  });
+  expect(r.printed).toContain(
+    "state done: 4  (arroxy task list --state done)\nstate failed: 1  (arroxy task list --state failed)",
+  );
+  const two = await run(["task", "list", "--count-by", "state", "--count-by", "want"], () => ({
+    _tag: "groups",
+    groups: [
+      {
+        key: { state: "done", want: "go" },
+        count: 4,
+        of: { _tag: "task", where: { state: ["done"], want: ["go"] } },
+      },
+    ],
+  }));
+  expect(two.calls[0]!.payload).toMatchObject({ groupBy: ["state", "want"] });
+  expect(two.printed).toContain(
+    "state done, want go: 4  (arroxy task list --state done --want go)",
+  );
+  // No task to count says so, as a plain list does.
+  const empty = await run(["task", "list", "--count-by", "state"], () => ({
+    _tag: "groups",
+    groups: [],
+  }));
+  expect(empty.code).toBe(0);
+  expect(empty.printed).toContain("No task matches");
+  // A key the core can't count by yet is refused by the flag it came in.
+  const refused = await run(
+    ["task", "list", "--count-by", "hold"],
+    () =>
+      new Refused({
+        refusal: {
+          _tag: "not_built",
+          message: "This core doesn't serve this yet",
+          problems: [{ path: ["groupBy", 0], code: "not_built", message: "counts by hold" }],
+        },
+      }),
+  );
+  expect(refused.printed).toMatch(/count-by/);
+  expect(refused.printed).not.toMatch(/group-by/);
+  // The same key sent by a raw call keeps its own name.
+  const raw = await run(
+    ["call", "find", JSON.stringify({ of: { _tag: "task" }, groupBy: ["hold"] })],
+    () =>
+      new Refused({
+        refusal: {
+          _tag: "not_built",
+          message: "This core doesn't serve this yet",
+          problems: [{ path: ["groupBy", 0], code: "not_built", message: "counts by hold" }],
+        },
+      }),
+  );
+  expect(raw.printed).toMatch(/group-by/);
+  expect(raw.printed).not.toMatch(/count-by/);
+});
+
+// A day on this computer; Kyiv's clocks went back on 2026-10-25, so
+// that day starts at +03:00 and the next one at +02:00.
+it("a span's end typed as a date is a day on this computer: --ended-after starts at its midnight, --ended-before includes its day", async () => {
+  const logged: Array<string> = [];
+  vi.spyOn(console, "log").mockImplementation((s) => void logged.push(String(s)));
+  expect((await run(["task", "list", "--help"], () => ({}))).code).toBe(0);
+  const help = logged.join("\n");
+  expect(help).toMatch(/--ended-after\b.*or a date, from the start of that day/);
+  expect(help).toMatch(/--ended-before\b.*or a date, through the end of that day/);
+  const zone = process.env["TZ"];
+  process.env["TZ"] = "Europe/Kyiv";
+  try {
+    const ended = async (...flags: Array<string>) => {
+      const r = await run(["task", "list", ...flags], () => ({
+        _tag: "records",
+        records: [task7],
+      }));
+      expect(r.code).toBe(0);
+      return (r.calls[0]!.payload["of"] as { where: { ended: unknown } }).where.ended;
+    };
+    expect(await ended("--ended-after", "2026-10-25")).toEqual({
+      after: "2026-10-25T00:00:00+03:00",
+    });
+    expect(await ended("--ended-before", "2026-10-25")).toEqual({
+      before: "2026-10-26T00:00:00+02:00",
+    });
+    expect(await ended("--ended-after", "2026-11-01", "--ended-before", "2026-11-07")).toEqual({
+      after: "2026-11-01T00:00:00+02:00",
+      before: "2026-11-08T00:00:00+02:00",
+    });
+    // A full time goes as typed, and so does what is no date, for the core to judge.
+    expect(await ended("--ended-after", "2026-11-01T10:00:00Z")).toEqual({
+      after: "2026-11-01T10:00:00Z",
+    });
+    expect(await ended("--ended-before", "2026-02-30")).toEqual({ before: "2026-02-30" });
+  } finally {
+    if (zone === undefined) delete process.env["TZ"];
+    else process.env["TZ"] = zone;
+  }
+});
+
+// Under the `request` noun, `task list --add` took "adds".
+it("task list narrows to a request with --request, whose help says request, never add", async () => {
+  const logged: Array<string> = [];
+  vi.spyOn(console, "log").mockImplementation((s) => void logged.push(String(s)));
+  expect((await run(["task", "list", "--help"], () => ({}))).code).toBe(0);
+  const flag = logged
+    .join("\n")
+    .split("\n")
+    .find((l) => l.trim().startsWith("--request "));
+  expect(flag).toMatch(/\brequest/);
+  expect(flag).not.toMatch(/\badds?\b/);
+  const r = await run(["task", "list", "--request", "k"], () => ({ _tag: "records", records: [] }));
+  expect(r.calls[0]!.payload).toEqual({ of: { _tag: "task", where: { add: ["k"] } } });
+});
+
+it("a span filter, such as when a task ended, takes a flag per end, which its help names, and sends them as one span", async () => {
+  const logged: Array<string> = [];
+  vi.spyOn(console, "log").mockImplementation((s) => void logged.push(String(s)));
+  expect((await run(["task", "list", "--help"], () => ({}))).code).toBe(0);
+  const help = logged.join("\n");
+  expect(help).toMatch(/--ended-after\b.*Ended in this span.*from this RFC 3339 time, included/);
+  expect(help).toMatch(
+    /--ended-before\b.*Ended in this span.*up to this RFC 3339 time, not included/,
+  );
+  const r = await run(
+    [
+      "task",
+      "list",
+      "--ended-after",
+      "2026-11-01T00:00:00Z",
+      "--ended-before",
+      "2026-11-08T00:00:00Z",
+    ],
+    () => ({ _tag: "records", records: [task7] }),
+  );
+  expect(r.code).toBe(0);
+  expect(r.calls).toEqual([
+    {
+      method: "find",
+      payload: {
+        of: {
+          _tag: "task",
+          where: { ended: { after: "2026-11-01T00:00:00Z", before: "2026-11-08T00:00:00Z" } },
+        },
+      },
+    },
+  ]);
+  // `--set` gives the span over the ends the flags gave, keeping the others.
+  const set = await run(
+    [
+      "task",
+      "list",
+      "--ended-after",
+      "2026-11-01T00:00:00Z",
+      "--set",
+      'ended={"before":"2026-11-08T00:00:00Z"}',
+    ],
+    () => ({ _tag: "records", records: [task7] }),
+  );
+  expect(set.calls[0]!.payload["of"]).toEqual(r.calls[0]!.payload["of"]);
+});
+
+// A bare boolean filter failed for want of a value.
+it("a boolean filter typed bare, such as --needs-person, means true, and still takes true or false", async () => {
+  const where = async (...flags: Array<string>) => {
+    const r = await run(["task", "list", ...flags], () => ({ _tag: "records", records: [task7] }));
+    expect(r.code).toBe(0);
+    return (r.calls[0]!.payload["of"] as { where: unknown }).where;
+  };
+  expect(await where("--needs-person")).toEqual({ needsPerson: true });
+  expect(await where("--needs-person", "true")).toEqual({ needsPerson: true });
+  expect(await where("--needs-person", "false")).toEqual({ needsPerson: false });
+  expect(await where("--needs-person=false")).toEqual({ needsPerson: false });
+  // Bare ones side by side, and before another flag and its value.
+  expect(await where("--live", "--needs-person", "--limit", "5")).toEqual({
+    live: true,
+    needsPerson: true,
+  });
+  expect(await where()).toEqual({});
+});
+
+// Both ends of an entry's numbers are included (library.ts, inRange).
+it("--number-from and --number-to say that their number is included, and that a date's is a day", async () => {
+  const logged: Array<string> = [];
+  vi.spyOn(console, "log").mockImplementation((s) => void logged.push(String(s)));
+  for (const noun of ["task", "entry"]) {
+    logged.length = 0;
+    expect((await run([noun, "list", "--help"], () => ({}))).code).toBe(0);
+    const help = logged.join("\n");
+    expect(help).toMatch(/--number-from\b.*From this number, included.*day/);
+    expect(help).toMatch(/--number-to\b.*Up to this number, included.*day/);
+  }
+});
+
+// A bare boolean flag leaves the next word to the command, so a word
+// that is no boolean after one says what the flag takes, not that it is stray.
+it("a word after a boolean flag that is no true or false is refused as that flag's value, while false and =false stay its value", async () => {
+  const run1 = (...flags: Array<string>) =>
+    run(["task", "list", ...flags], () => ({ _tag: "records", records: [task7] }));
+  const logged: Array<string> = [];
+  vi.spyOn(console, "error").mockImplementation((s) => void logged.push(String(s)));
+  const maybe = await run1("--needs-person", "maybe");
+  expect(maybe.code).toBe(2);
+  expect(logged.join("\n")).toContain(
+    'Invalid value for flag --needs-person: "maybe". Expected: true or false',
+  );
+  expect(logged.join("\n")).not.toContain("Unexpected positional argument");
+  // A word no boolean flag precedes is still a stray one.
+  logged.length = 0;
+  const stray = await run1("--limit", "5", "maybe");
+  expect(stray.code).toBe(2);
+  expect(logged.join("\n")).toContain('Unexpected positional argument: "maybe"');
+  for (const typed of [["--needs-person", "false"], ["--needs-person=false"]]) {
+    const r = await run1(...typed);
+    expect(r.code).toBe(0);
+    expect((r.calls[0]!.payload["of"] as { where: unknown }).where).toEqual({
+      needsPerson: false,
+    });
+  }
+});
+
+// A range names its kind, `by`, which the core requires (`Numbered`).
+it("--number-from and --number-to say they need --number-by, which says what it is, and a refusal for it names the flag to add", async () => {
+  const logged: Array<string> = [];
+  vi.spyOn(console, "log").mockImplementation((s) => void logged.push(String(s)));
+  expect((await run(["entry", "list", "--help"], () => ({}))).code).toBe(0);
+  const help = logged.join("\n");
+  expect(help).toMatch(/--number-by\b.*Which of its numbers the range is of/);
+  expect(help).toMatch(/--number-from\b.*; needs --number-by/);
+  expect(help).toMatch(/--number-to\b.*; needs --number-by/);
+  // Beside it, `--ended-after` needs nothing.
+  const r = await run(
+    ["task", "list", "--number-from", "2"],
+    () =>
+      new Refused({
+        refusal: {
+          _tag: "invalid",
+          message: "Some values aren't ones this core accepts",
+          problems: [
+            { path: ["of", "where", "number", "by"], code: "missing", message: "Required" },
+          ],
+        },
+      }),
+  );
+  expect(r.code).toBe(1);
+  expect(r.printed).toContain("  number-by: Required (add --number-by)");
+});
+
+// A site's text reaches the terminal as text.  The title is hand-
+// written: line breaks of six kinds, a colour and a window title (ESC
+// sequences, as `printf '\e[31m'` and `'\e]0;…\a'` write them), a lone C1
+// byte, a bell, a NUL and a tab.
+it("prints a site's text with each line break as one space and no control character, a refusal's and an event's too, while what it sends back, a raw call's answer and --json stay exact", async () => {
+  const title =
+    "Line one\nLine two\r\n\u001b[31mred\u001b[0m\u001b]0;retitled\u0007\tend\u009b2J\u0007\u0000 next\u0085line\u2028sep\u2029par\rcr";
+  const shown = "Line one Line two red\tend2J next line sep par cr";
+  // Any control but the tab and the CLI's own line ends, and the separators.
+  // oxlint-disable-next-line no-control-regex -- the controls are what it finds
+  const control = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u2028\u2029]/;
+  // A folder the person named holds a line break, and so does a field of
+  // a newer core's call, which the core must get back as it sent them,
+  // beside the slot the CLI fills.
+  const call = {
+    ...polishCall,
+    note: "from\na newer core",
+    batch: [{ ...polishCall.batch[0]!, patch: { folder: "/Users/me/one\ntwo" } }],
+  };
+  const at = ["batch", 0, "patch", "target"];
+  const record = {
+    ...task7,
+    message: `${title}: Downloading`,
+    actions: [{ code: "polish", message: "Polish it", call, slots: [{ at, need: "folder" }] }],
+  };
+  const records = () => ({ _tag: "records", records: [record] });
+  for (const args of [
+    ["task", "list"],
+    ["task", "list", "--json", "false"],
+  ]) {
+    const listed = await run(args, records);
+    expect(listed.code).toBe(0);
+    expect(listed.printed).toContain(`${shown}: Downloading`);
+    expect(listed.printed).not.toMatch(control);
+    expect(listed.printed).not.toContain("retitled");
+  }
+  const refusal = await run(["task", "polish", "7", "--folder", "here"], (method) =>
+    method === "get"
+      ? record
+      : new Refused({ refusal: { code: "stale", message: `\u001b[2J${title}` } }),
+  );
+  expect(refusal.code).toBe(1);
+  expect(refusal.calls[1]).toEqual({
+    method: "edit",
+    payload: {
+      note: call.note,
+      batch: [
+        {
+          ...call.batch[0],
+          patch: { folder: "/Users/me/one\ntwo", target: path.resolve("here") },
+        },
+      ],
+    },
+  });
+  expect(refusal.printed).toContain(shown);
+  expect(refusal.printed).not.toMatch(control);
+  // Hand-written, modeled on WatchEvent (calls.ts).
+  const watched = await run(["task", "watch"], () => ({}), [
+    { _tag: "record", cursor: "1", view: 1, record },
+  ]);
+  expect(watched.printed).toContain(shown);
+  expect(watched.printed).not.toMatch(control);
+  const json = await run(["task", "list", "--json"], records);
+  expect(json.printed).not.toMatch(/[\u007f-\u009f\u2028\u2029]/);
+  expect(JSON.parse(json.printed).value.records[0]).toEqual(record);
+  const raw = await run(["call", "get", '{"ref":{"_tag":"task","id":"7"}}'], () => record);
+  expect(raw.printed).not.toMatch(/[\u007f-\u009f\u2028\u2029]/);
+  expect(JSON.parse(raw.printed)).toEqual(record);
+});
+
+it("asks find for the order --sort names", async () => {
+  // Hand-written, modeled on FindPage (calls.ts); `ended` is one of find's sorts.
+  const r = await run(["task", "list", "--sort", "ended"], () => ({
+    _tag: "records",
+    records: [task7],
+  }));
+  expect(r.code).toBe(0);
+  expect(r.calls).toEqual([
+    { method: "find", payload: { of: { _tag: "task", where: {} }, sort: "ended" } },
+  ]);
+});
+
+// A choice's flag is kebab-case, like the commands, and the CLI
+// maps it to and from the contract's camelCase key: what a user types, by
+// flag or under --set, and what a record shows them.
+it("names a choice by its kebab-case flag in what it takes and shows, and sends the contract's key", async () => {
+  const added = await run(
+    [
+      "add",
+      "https://x.test/a",
+      "--library-type",
+      "music",
+      "--filter.date-after",
+      "2026-01-01",
+      "--set",
+      'item-or-list="item"',
+      "--no-wait",
+    ],
+    () => ({
+      outcome: "created",
+      add: { _tag: "add", key: "k" },
+      tasks: [],
+      skipped: [],
+      notices: [],
+    }),
+  );
+  expect(added.code).toBe(0);
+  // A choice whose value is an object of typeable fields, such as an entry
+  // filter's span, takes a flag per field.
+  expect(added.calls[0]!.payload["choices"]).toEqual({
+    libraryType: "music",
+    "filter.date": { after: "2026-01-01" },
+    itemOrList: "item",
+  });
+  // Hand-written, modeled on a task record's spec (records.ts).
+  const shown = await run(["task", "show", "7"], () => ({
+    ...task7,
+    spec: { choices: { libraryType: "music", "quality.height": 720 } },
+  }));
+  expect(shown.printed).toContain("\n    library-type: music\n");
+  expect(shown.printed).not.toContain("libraryType");
+  // A question names the flags that answer it, which answer it, and
+  // refuses an unasked one by its flag.
+  const [kind, entries] = asking.state.question.prompts;
+  const askingType = asks(asking, {
+    ...asking.state.question,
+    prompts: [{ ...kind, choice: "libraryType" }, entries],
+  });
+  expect((await run(["answer", "7"], () => askingType)).printed).toContain("(--library-type)");
+  const askingDate = asks(asking, {
+    ...asking.state.question,
+    prompts: [{ ...kind, choice: "filter.date" }, entries],
+  });
+  expect((await run(["answer", "7"], () => askingDate)).printed).toContain(
+    "(--filter.date-after, --filter.date-before)",
+  );
+  const date = await run(["answer", "7", "--filter.date-after", "2026-01-01", "--no-wait"], (m) =>
+    m === "get" ? askingDate : changed,
+  );
+  expect(date.code).toBe(0);
+  // The prompt's slot, which the hand-written action puts at `kind`.
+  expect(date.calls[1]!.payload).toMatchObject({
+    batch: [{ patch: { choices: { kind: { after: "2026-01-01" } } } }],
+  });
+  const unasked = await run(["answer", "7", "--item-or-list", "item"], () => askingType);
+  expect(unasked.code).toBe(2);
+  expect(unasked.printed).toContain("doesn't ask --item-or-list");
+});
+
+// Hand-written, modeled on a list task's record (records.ts, `choicesReach`);
+// the words are the client catalog's, which every client shows.
+it("task show says whom a set of its choices reaches", async () => {
+  const shown = await run(["task", "show", "7"], () => ({ ...task7, choicesReach: "entries" }));
+  expect(shown.printed).toContain("set reaches: This list and every download it adds");
+});
+
+// Hand-written, modeled on a task record's `readsProfile` and `resolved` (records.ts).
+it("task show names the profile the task reads by its name and key, and the rows only it sets, not one the task sets itself or handed over, each the download doesn't use saying why", async () => {
+  // Hand-written: a profile's record, whose message is its name (`profile show`).
+  const profile = {
+    _tag: "profile",
+    ref: { _tag: "profile", key: "builtin.1080p" },
+    message: "1080p video",
+  };
+  const shown = await run(["task", "show", "7"], (_, payload) =>
+    (payload["ref"] as Obj | undefined)?.["_tag"] === "profile"
+      ? profile
+      : {
+          ...task7,
+          readsProfile: "builtin.1080p",
+          spec: { choices: { "quality.frameRate": 30 } },
+          handed: [{ choice: "extras.nfo", to: "defaults" }],
+          resolved: {
+            "quality.height": { value: 1080, layer: "profile", source: "built_in" },
+            "quality.frameRate": { value: 30, layer: "task", source: "set" },
+            "extras.nfo": { value: true, layer: "profile", source: "built_in" },
+            kind: { value: "video", layer: "defaults", source: "set" },
+            "container.audio": {
+              value: "mp3",
+              layer: "profile",
+              source: "built_in",
+              inactive: {
+                code: "not_for_kind",
+                message: "Not used for video",
+                params: { kind: "video" },
+              },
+            },
+          },
+        },
+  );
+  expect(shown.printed).toContain("\n  profile: 1080p video (builtin.1080p)\n");
+  expect(shown.printed).toContain("\n  1080p video sets:\n    quality.height: 1080\n");
+  expect(shown.printed).toMatch(/\n    [^\n]*audio[^\n]*: mp3  \(Not used for video\)\n/);
+  expect(shown.printed).not.toMatch(/1080p video sets:[^]*(frame-rate|extras|kind)/);
+});
+
+// Hand-written: the first problem is what the dev core answered
+// `arroxy profile new cold --library-type music` (2026-11-09), the fourth
+// what the contract's decoder says of `"quality.height": "tall"` in a layer
+// (decode.ts, the same day), the fifth what the dev core answered `arroxy
+// profile new cold --filter.date-after nope` (2026-11-16); the others are
+// modeled on Problem's `allowed` and `expected` (calls.ts), and
+// `hotkey_os_keys` on the core's refusal of a shortcut its own OS keeps
+// (settings.ts), with a message of its own so the line shows the catalog's
+// words.
+it("prints each problem of a refused call by the flag-named field it names, with what it takes, then the command that shows the rest, and exits 1", async () => {
+  const r = await run(
+    ["profile", "new", "cold", "--library-type", "music"],
+    () =>
+      new Refused({
+        refusal: {
+          _tag: "invalid",
+          message: "?",
+          problems: [
+            { path: ["batch", 0, "patch", "name"], code: "missing", message: "Required" },
+            {
+              path: ["batch", 0, "patch", "choices", "libraryType"],
+              code: "invalid",
+              message: "Not a value this core accepts",
+              allowed: ["general", "music", "shows"],
+            },
+            {
+              path: ["batch", 0, "patch", "choices", "seedLimit"],
+              code: "invalid",
+              message: "Not a value this core accepts",
+              expected: [{ code: "number", message: "?" }],
+            },
+            {
+              path: ["batch", 0, "patch", "choices", "quality.height"],
+              code: "invalid",
+              message: "Not a value this core accepts",
+              allowed: ["any", "ask", "accepted", null],
+              expected: [{ code: "number", message: "?" }],
+            },
+            {
+              path: ["batch", 0, "patch", "choices", "filter.date", "after"],
+              code: "invalid",
+              message: "Not a value this core accepts",
+              expected: [{ code: "rfc3339_date", message: "?" }],
+            },
+            {
+              path: ["batch", 1, "patch", "hotkey"],
+              code: "hotkey_os_keys",
+              params: { why: "screenshot" },
+              message: "Refused by this core's OS",
+            },
+          ],
+        },
+      }),
+  );
+  expect(r.code).toBe(1);
+  expect(r.printed.startsWith("Some values aren't ones this core accepts\n")).toBe(true);
+  expect(r.printed).toContain("  name: Required");
+  expect(r.printed).toContain("  seed-limit: Not a value this core accepts (takes a number)");
+  // A field that takes a few words or a kind of value says both, never the
+  // contract's own slot values, which no flag's help lists.
+  expect(r.printed).toContain(
+    "  quality.height: Not a value this core accepts (one of any, ask, or a number)",
+  );
+  expect(r.printed).toContain(
+    "  library-type: Not a value this core accepts (one of general, music, shows)",
+  );
+  expect(r.printed).toContain(
+    "  hotkey: Not keys this computer's shortcut may take: macOS takes screenshots with Cmd, Shift and 3, 4 or 5",
+  );
+  // A part of a field is named by the flag that types it.
+  expect(r.printed).toContain(
+    "  filter.date-after: Not a value this core accepts (takes an RFC 3339 date)",
+  );
+  // It ends, as a mistyped flag does, with the command that shows the rest.
+  expect(r.printed.trimEnd().endsWith("Everything it takes: arroxy profile new --help")).toBe(true);
+});
+
+it("unsets a spec field or a choice given as null on set", async () => {
+  const r = await run(
+    [
+      "task",
+      "set",
+      "7",
+      "--profile",
+      "null",
+      "--quality.height",
+      "null",
+      "--set",
+      "filter.duration=null",
+    ],
+    (m) => (m === "get" ? task7 : changed),
+  );
+  expect(r.code).toBe(0);
+  expect(r.calls[1]).toEqual({
+    method: "edit",
+    payload: {
+      batch: [
+        {
+          ref: task7.ref,
+          patch: { profile: null, choices: { "quality.height": null, "filter.duration": null } },
+          revision: "3",
+        },
+      ],
+    },
+  });
+});
+
+it("sets a task's or a request's own profile with --profile", async () => {
+  // Hand-written, modeled on an add's record (tasks.ts).
+  const request = {
+    _tag: "add",
+    ref: { _tag: "add", key: "k" },
+    revision: "1",
+    message: "m",
+    notices: [],
+    actions: [],
+  };
+  const patchOf = (r: { readonly calls: ReadonlyArray<{ readonly payload: Obj }> }) =>
+    ((r.calls[1]!.payload["batch"] as ReadonlyArray<Obj>)[0] as Obj)["patch"];
+  for (const [flag, value] of [["small", "small"]] as const) {
+    const onTask = await run(["task", "set", "7", "--profile", flag], (m) =>
+      m === "get" ? task7 : changed,
+    );
+    expect(onTask.code).toBe(0);
+    expect(patchOf(onTask)).toEqual({ profile: value });
+    const onRequest = await run(["request", "set", "k", "--profile", flag], (m) =>
+      m === "get" ? request : changed,
+    );
+    expect(onRequest.code).toBe(0);
+    expect(patchOf(onRequest)).toEqual({ profile: value });
+  }
+});
+
+it("says in set's help that null unsets a value, with no exception for --profile, which always names a profile", async () => {
+  const logged: Array<string> = [];
+  vi.spyOn(console, "log").mockImplementation((s) => void logged.push(String(s)));
+  for (const noun of ["task", "request"]) {
+    logged.length = 0;
+    expect((await run([noun, "set", "--help"], () => ({}))).code).toBe(0);
+    expect(logged.join("\n")).toContain("Change one; null unsets a value");
+    expect(logged.join("\n")).not.toContain("Your defaults");
+  }
+});
+
+it("lists inherit-profile among a task's commands, in words a newcomer follows", async () => {
+  const logged: Array<string> = [];
+  vi.spyOn(console, "log").mockImplementation((s) => void logged.push(String(s)));
+  expect((await run(["task", "--help"], () => ({}))).code).toBe(0);
+  expect(logged.join("\n")).toMatch(
+    /inherit-profile\s+Follow the profile of its list, its site or its add\n/,
+  );
+});
+
+it("answers a choice prompt by an option's value, a JSON one such as a format through --set", async () => {
+  // Hand-written, modeled on planner.ts' options for a height (numbers and
+  // `any`) and for exact formats (a JSON value each), in the answer
+  // composed with a slot per prompt (questions.ts).
+  const format = (id: string) => [{ format: id, parts: ["audio"] }];
+  const choice = (choice: string, options: ReadonlyArray<unknown>) => ({
+    _tag: "choice",
+    message: choice,
+    choice,
+    options: options.map((value) => ({ value, message: JSON.stringify(value) })),
+  });
+  const prompts = [
+    choice("kind", ["audio", "video"]),
+    choice("quality.height", [1080, 720, "any"]),
+    choice("quality.formats", [format("137"), format("140")]),
+  ];
+  const asked = asks(task7, {
+    prompts,
+    answer: {
+      code: "answer",
+      message: "Answer",
+      call: {
+        _tag: "edit",
+        batch: [
+          {
+            ref: task7.ref,
+            patch: {
+              pick: {},
+              choices: Object.fromEntries(prompts.map((p) => [p.choice, "accepted"])),
+            },
+            revision: "3",
+          },
+        ],
+      },
+      slots: prompts.map((p, prompt) => ({
+        at: ["batch", 0, "patch", "choices", p.choice],
+        need: "answer",
+        prompt,
+      })),
+    },
+    actions: [],
+  });
+  const r = await run(
+    [
+      "answer",
+      "7",
+      "--kind",
+      "video",
+      "--quality.height",
+      "720",
+      "--set",
+      `quality.formats=${JSON.stringify(format("140"))}`,
+      "--no-wait",
+    ],
+    (m) => (m === "get" ? asked : changed),
+  );
+  expect(r.code).toBe(0);
+  expect(r.calls[1]).toEqual({
+    method: "edit",
+    payload: {
+      batch: [
+        {
+          ref: task7.ref,
+          patch: {
+            pick: {},
+            choices: { kind: "video", "quality.height": 720, "quality.formats": format("140") },
+          },
+          revision: "3",
+        },
+      ],
+    },
+  });
+  // Under --set a number is the value, never an option's index.
+  const bySet = await run(["answer", "7", "--set", "quality.height=2", "--no-wait"], (m) =>
+    m === "get" ? asked : changed,
+  );
+  expect(
+    ((bySet.calls[1]!.payload["batch"] as Array<Obj>)[0]!["patch"] as Obj)["choices"],
+  ).toMatchObject({ "quality.height": 2 });
+});
+
+it("waits on a pending question until the probe opens it, then answers it", async () => {
+  // Hand-written, modeled on a task record whose question is pending
+  // (questions.ts): no prompts and no answer yet.
+  const pending = asks(task7, { pending: true, prompts: [], actions: [] });
+  // Hand-written, modeled on WaitAnswer (calls.ts): settled once the
+  // question is open, as the probe has ended.
+  let waited = false;
+  const r = await run(["answer", "7", "--kind", "1", "--no-wait"], (m) => {
+    if (m === "wait") {
+      waited = true;
+      return {
+        settled: true,
+        groups: [],
+        onPerson: { count: 1, of: { _tag: "task", where: {} }, tasks: [] },
+      };
+    }
+    return m === "get" ? (waited ? asking : pending) : changed;
+  });
+  expect(r.code).toBe(0);
+  expect(r.calls.at(-1)).toEqual({
+    method: "edit",
+    payload: {
+      batch: [
+        {
+          ref: task7.ref,
+          patch: { choices: { kind: "audio" }, pick: {} },
+          revision: "3",
+        },
+      ],
+    },
+  });
+});
+
+it("asks a question in a terminal, offering List more first and asking again over what it listed, an empty line keeping what is preselected and a typed one filling its slot, then, once the core skips the answer for want of a yes, the yes to the size the core said", async () => {
+  // Hand-written, modeled on WaitAnswer (calls.ts): the add's task waits on
+  // its question, then has ended once answered.
+  let answered = false;
+  const typed: Array<readonly [string, string]> = [
+    ["List more entries first?", "y"],
+    ["List more entries first?", ""],
+    ["What to download: ", ""],
+    ["Which items to download: ", "v1 v2"],
+    ["The answer starts an unknown number of downloads. Start them?", "y"],
+  ];
+  // The set a wait answers about (calls.ts, WaitAnswer's `of`).
+  const tasks = { _tag: "task", where: { add: ["k"] } };
+  // After List more, the task's watch sends the record from before the
+  // core took it, the one listing more, then the one that listed it
+  // (questions.ts, `looked` and `listing`), each as `watch` sends a record.
+  const question = asking.state.question;
+  const entriesAs = (more: Obj) => ({
+    _tag: "record",
+    record: asks(task7, {
+      ...question,
+      prompts: [question.prompts[0], { ...question.prompts[1], ...more }],
+    }),
+  });
+  const order: Array<string> = [];
+  const events = (p: Obj) =>
+    (p["of"] as Obj)["_tag"] !== "task"
+      ? []
+      : [
+          entriesAs({}),
+          entriesAs({ looked: 1, listing: true }),
+          () => {
+            order.push("listed");
+            return entriesAs({ looked: 1 });
+          },
+        ];
+  const r = await run(
+    ["add", "https://x.test/a"],
+    (m, p) => {
+      if (m === "get") order.push("get");
+      if (m === "add")
+        return {
+          outcome: "created",
+          add: { _tag: "add", key: "k" },
+          tasks: [{ ref: task7.ref, input: 0, state: { _tag: "active" } }],
+          skipped: [],
+          notices: [],
+        };
+      if (m === "wait")
+        return answered
+          ? {
+              settled: true,
+              groups: [{ key: { state: "done" }, count: 1, of: tasks }],
+              onPerson: { count: 0, of: tasks, tasks: [] },
+            }
+          : {
+              settled: true,
+              groups: [{ key: { state: "active" }, count: 1, of: tasks }],
+              onPerson: {
+                count: 1,
+                of: tasks,
+                tasks: [
+                  {
+                    ref: task7.ref,
+                    title: "A video",
+                    message: "Waiting for an answer",
+                    state: {
+                      _tag: "active",
+                      wait: {
+                        _tag: "question",
+                        message: "Waiting for an answer",
+                        movedBy: "person",
+                        cause: "choice",
+                        step: "7.1.probe",
+                      },
+                    },
+                  },
+                ],
+              },
+            };
+      if (m === "get") return asking;
+      if (!JSON.stringify(p).includes('"pick"')) return changed;
+      // The answer without its yes is skipped for its size.
+      return sized(asking, (patch) => {
+        const yes = (patch["pick"] as Obj)["sizeOk"];
+        answered = yes !== undefined;
+        return yes;
+      })(m, p as Obj);
+    },
+    events,
+    typed,
+  );
+  expect(r.code).toBe(0);
+  expect(typed).toEqual([]);
+  // The question is read again to ask it only once the core listed more.
+  expect(order.slice(0, 3)).toEqual(["get", "listed", "get"]);
+  // List more first, then the answer, asked again over what it listed.
+  expect(r.calls.filter((c) => c.method === "edit")).toEqual([
+    {
+      method: "edit",
+      payload: { batch: [{ ref: task7.ref, patch: { list: { to: 101 } }, revision: "3" }] },
+    },
+    {
+      method: "edit",
+      payload: {
+        batch: [
+          {
+            ref: task7.ref,
+            patch: { choices: { kind: "accepted" }, pick: { keep: ["v1", "v2"] } },
+            revision: "3",
+          },
+        ],
+      },
+    },
+    {
+      method: "edit",
+      payload: {
+        batch: [
+          {
+            ref: task7.ref,
+            patch: {
+              choices: { kind: "accepted" },
+              pick: { keep: ["v1", "v2"], sizeOk: { known: false } },
+            },
+            revision: "3",
+          },
+        ],
+      },
+    },
+  ]);
+});
+
+it("stops waiting after List more once another client removes the task, and follows the add on without asking", async () => {
+  // Hand-written, modeled on WaitAnswer (calls.ts): the add's task waits on
+  // its question, then is gone, so nothing waits on the person.
+  const tasks = { _tag: "task", where: { add: ["k"] } };
+  let removed = false;
+  const typed: Array<readonly [string, string]> = [["List more entries first?", "y"]];
+  // The task's watch sends its record from before the core took List more,
+  // then `left`, as `watch` does for a removed record, and stays open.
+  const events = (p: Obj) =>
+    (p["of"] as Obj)["_tag"] !== "task"
+      ? []
+      : [
+          { _tag: "record", view: 1, record: asking },
+          () => {
+            removed = true;
+            return { _tag: "left", ref: task7.ref };
+          },
+          staysOpen,
+        ];
+  const r = await run(
+    ["add", "https://x.test/a"],
+    (m) => {
+      if (m === "add")
+        return {
+          outcome: "created",
+          add: { _tag: "add", key: "k" },
+          tasks: [{ ref: task7.ref, input: 0, state: { _tag: "active" } }],
+          skipped: [],
+          notices: [],
+        };
+      if (m === "wait")
+        return removed
+          ? { settled: true, groups: [], onPerson: { count: 0, of: tasks, tasks: [] } }
+          : {
+              settled: true,
+              groups: [{ key: { state: "active" }, count: 1, of: tasks }],
+              onPerson: {
+                count: 1,
+                of: tasks,
+                tasks: [
+                  {
+                    ref: task7.ref,
+                    title: "A video",
+                    message: "Waiting for an answer",
+                    state: {
+                      _tag: "active",
+                      wait: {
+                        _tag: "question",
+                        message: "Waiting for an answer",
+                        movedBy: "person",
+                        cause: "choice",
+                        step: "7.1.probe",
+                      },
+                    },
+                  },
+                ],
+              },
+            };
+      if (m === "get") return asking;
+      return changed;
+    },
+    events,
+    typed,
+  );
+  expect(r.code).toBe(0);
+  expect(typed).toEqual([]);
+  // List more, its watch, then the add followed on: the question isn't read
+  // or asked again, and no answer is sent.
+  expect(r.calls.map((c) => c.method).slice(-3)).toEqual(["edit", "watch", "wait"]);
+  expect(r.calls.filter((c) => c.method === "edit")).toEqual([
+    {
+      method: "edit",
+      payload: { batch: [{ ref: task7.ref, patch: { list: { to: 101 } }, revision: "3" }] },
+    },
+  ]);
+});
+
+// A task asking `prompts`, each a choice, in the answer composed with a
+// slot per prompt (questions.ts).
+const choicesAsked = (prompts: ReadonlyArray<Obj>) =>
+  asks(task7, {
+    prompts,
+    answer: {
+      code: "answer",
+      message: "Answer",
+      call: {
+        _tag: "edit",
+        batch: [
+          {
+            ref: task7.ref,
+            patch: { choices: Object.fromEntries(prompts.map((p) => [p["choice"], "accepted"])) },
+            revision: "3",
+          },
+        ],
+      },
+      slots: prompts.map((p, prompt) => ({
+        at: ["batch", 0, "patch", "choices", p["choice"]],
+        need: "answer",
+        prompt,
+      })),
+    },
+    actions: [],
+  });
+
+// The patch each answer sends when `arroxy add` asks `question` in a
+// terminal, `typed` typed in it.  Hand-written, modeled on WaitAnswer
+// (calls.ts): the add's task waits on the question, then has ended once
+// answered.
+const answeredInTerminal = async (
+  question: Obj,
+  typed: Array<readonly [string | RegExp, string]>,
+) => {
+  const tasks = { _tag: "task", where: { add: ["k"] } };
+  let answered = false;
+  const r = await run(
+    ["add", "https://x.test/a"],
+    (m) => {
+      if (m === "add")
+        return {
+          outcome: "created",
+          add: { _tag: "add", key: "k" },
+          tasks: [{ ref: task7.ref, input: 0, state: { _tag: "active" } }],
+          skipped: [],
+          notices: [],
+        };
+      if (m === "wait")
+        return {
+          settled: true,
+          groups: [{ key: { state: answered ? "done" : "active" }, count: 1, of: tasks }],
+          onPerson: answered
+            ? { count: 0, of: tasks, tasks: [] }
+            : {
+                count: 1,
+                of: tasks,
+                tasks: [
+                  {
+                    ref: task7.ref,
+                    title: "A video",
+                    message: "Waiting for an answer",
+                    state: {
+                      _tag: "active",
+                      wait: {
+                        _tag: "question",
+                        message: "Waiting for an answer",
+                        movedBy: "person",
+                        cause: "choice",
+                        step: "7.1.fetch",
+                      },
+                    },
+                  },
+                ],
+              },
+        };
+      if (m === "get") return question;
+      answered = true;
+      return changed;
+    },
+    [],
+    typed,
+  );
+  expect(r.code).toBe(0);
+  expect(typed).toEqual([]);
+  return r.calls
+    .filter((c) => c.method === "edit")
+    .map((c) => (c.payload["batch"] as ReadonlyArray<Obj>)[0]!["patch"]);
+};
+
+// Bug: input that ended while a prompt waited left the CLI waiting for a
+// line that never came.
+it("takes a prompt still waiting when input ends as left, keeping what is preselected", async () => {
+  // Hand-written, modeled on planner.ts' prompts for a folder and a height.
+  const question = choicesAsked([
+    { _tag: "choice", message: "Folder", choice: "folder" },
+    {
+      _tag: "choice",
+      message: "Height",
+      choice: "quality.height",
+      options: [{ value: 720, message: "720p" }],
+    },
+  ]);
+  expect(await answeredInTerminal(question, [["Folder: ", "/x"]])).toEqual([
+    { choices: { folder: "/x", "quality.height": "accepted" } },
+  ]);
+});
+
+it("bullets the options of a prompt whose values are numbers, so a number typed there is the value it names, not a place in the list", async () => {
+  // Hand-written, modeled on planner.ts' prompt for a height.
+  const question = choicesAsked([
+    {
+      _tag: "choice",
+      message: "Height",
+      choice: "quality.height",
+      options: [
+        { value: 720, message: "720p" },
+        { value: 1080, message: "1080p" },
+      ],
+      preselected: 1080,
+    },
+  ]);
+  expect((await run(["answer", "7"], () => question)).printed).toContain(
+    "    - 720p  720\n    - 1080p  1080  (suggested)\n",
+  );
+  for (const [line, height] of [
+    ["2", 2],
+    ["720", 720],
+  ] as const)
+    expect(await answeredInTerminal(question, [["Highest quality: ", line]])).toEqual([
+      { choices: { "quality.height": height } },
+    ]);
+  // Keys that read as numbers, as a missing prompt's profile keys may:
+  // `--instead 2` is the key "2", where its place would be "3".
+  const keys = asks(task7, {
+    prompts: [
+      {
+        _tag: "missing",
+        message: "This link has no video",
+        kind: "video",
+        has: ["audio"],
+        from: "profile",
+        options: [
+          { value: "2", message: "Two" },
+          { value: "3", message: "Three" },
+        ],
+        preselected: "3",
+        why: { code: "kind_missing", params: { kind: "video" } },
+      },
+    ],
+    answer: {
+      code: "answer",
+      message: "Answer",
+      call: { _tag: "edit", batch: [{ ref: task7.ref, patch: { profile: "3" }, revision: "3" }] },
+      slots: [{ at: ["batch", 0, "patch", "profile"], need: "answer", prompt: 0 }],
+    },
+  });
+  expect((await run(["answer", "7"], () => keys)).printed).toContain(
+    '    - Two  "2"\n    - Three  "3"  (suggested)\n',
+  );
+  const byKey = await run(["answer", "7", "--instead", "2", "--no-wait"], (m) =>
+    m === "get" ? keys : changed,
+  );
+  expect(byKey.calls[1]?.payload).toMatchObject({ batch: [{ patch: { profile: "2" } }] });
+});
+
+it("shows under each prompt what it suggests and where that comes from, as the window's asked rows say it, and marks the suggested option", async () => {
+  // Hand-written, modeled on a task added with "*": "ask" under built-in
+  // 1080p video (planner.ts' prompts and resolved choices): its height
+  // built into the profile, its kind what the library type ships, and a
+  // folder with no preselection.
+  const question = {
+    ...choicesAsked([
+      {
+        _tag: "choice",
+        message: "Height",
+        choice: "quality.height",
+        options: [
+          { value: 720, message: "720p" },
+          { value: 1080, message: "1080p" },
+        ],
+        preselected: 1080,
+      },
+      {
+        _tag: "choice",
+        message: "Kind",
+        choice: "kind",
+        options: [
+          {
+            value: "as_served",
+            message: "Everything: video, sound, images or a file, as the link has them",
+          },
+          { value: "audio", message: "Audio only: the sound, as an audio file" },
+        ],
+        preselected: "as_served",
+      },
+      { _tag: "choice", message: "Folder", choice: "folder" },
+    ]),
+    readsProfile: "builtin.1080p",
+    resolved: {
+      "quality.height": {
+        value: 1080,
+        layer: "profile",
+        source: "built_in",
+        reason: { code: "set", message: "Set" },
+      },
+      kind: {
+        value: "as_served",
+        layer: "shipped",
+        source: "automatic",
+        reason: { code: "type_default", message: "what this library type ships" },
+      },
+    },
+  };
+  const shown = await run(["answer", "7"], (_, payload) =>
+    (payload["ref"] as Obj | undefined)?.["_tag"] === "profile"
+      ? { _tag: "profile", ref: payload["ref"], message: "1080p video" }
+      : question,
+  );
+  expect(shown.printed).toContain(
+    "    - 720p  720\n    - 1080p  1080  (suggested)\n    (suggested: 1080p, built into 1080p video)\n",
+  );
+  expect(shown.printed).toContain("    (suggested: Everything, what this library type ships)\n");
+  expect(shown.printed).not.toMatch(/Folder[^\n]*\n    \(suggested/);
+});
+
+it("words each option of a choice from the client's catalog, the core's message only for a value a newer core adds, and words the entries and how-many prompts from it", async () => {
+  // Hand-written, modeled on planner.ts' prompts: the core's English for an
+  // option is never what the line says where the catalog has words for it.
+  const shown = await run(["answer", "7"], () =>
+    choicesAsked([
+      {
+        _tag: "choice",
+        message: "Codec",
+        choice: "quality.codec",
+        preselected: "av1",
+        options: [
+          { value: "av1", message: "AV1 in the core's English" },
+          { value: "h266", message: "H.266 from a newer core" },
+        ],
+      },
+      {
+        _tag: "choice",
+        message: "Sound",
+        choice: "soundTracks",
+        options: [
+          { value: { _tag: "auto" }, message: "Auto in the core's English" },
+          { value: { _tag: "selected", languages: ["en"] }, message: "en" },
+          { value: { _tag: "selected", languages: ["de"] }, message: "de" },
+        ],
+      },
+      { _tag: "entries", message: "Which entries", list: { entryWord: "tracks" }, howMany: false },
+      { _tag: "entries", message: "How many", list: { entryWord: "tracks" }, howMany: true },
+    ]),
+  );
+  expect(shown.printed).toContain(
+    '    1. AV1, the smallest  "av1"  (suggested)\n    2. H.266 from a newer core  "h266"\n    (suggested: AV1, the smallest)\n',
+  );
+  // A tagged value is worded by its tag, unless it names languages, which
+  // no catalog word names: those stay the core's.
+  expect(shown.printed).toContain(
+    '    1. Your language, else the original  {"_tag":"auto"}\n    2. en  {"_tag":"selected","languages":["en"]}\n    3. de  ',
+  );
+  expect(shown.printed).toContain("  Which tracks to download  (--keep");
+  expect(shown.printed).toContain("  How many to download  (--how-many N");
+});
+
+it("says a format's row from what its detail gives, its frame rate beside a picture's height and codec only above 30, and a subtitle track as the window names it", async () => {
+  // Hand-written, modeled on planner.ts' `formatOptions`: the core's own
+  // English label is a code's, never what the row says.
+  const picture = (id: string, frameRate: number) => ({
+    value: [{ format: id, parts: ["v"] }],
+    message: `1080p ${frameRate} fps avc1 mp4`,
+    detail: { id, height: 1080, frameRate, videoCodec: "h264", container: "mp4" },
+  });
+  const question = choicesAsked([
+    {
+      _tag: "choice",
+      message: "Format",
+      choice: "quality.formats",
+      options: [picture("f30", 30), picture("f31", 31), picture("f60", 60)],
+      preselected: [{ format: "f31", parts: ["v"] }],
+    },
+    {
+      _tag: "choice",
+      message: "Tracks",
+      choice: "subtitles.tracks",
+      options: [
+        {
+          value: ["en-auto"],
+          message: "en-auto",
+          detail: { part: "s", language: "en", automatic: true },
+        },
+      ],
+    },
+  ]);
+  const asked = question as unknown as { readonly state: { readonly question: Obj } };
+  const withOffer = {
+    ...asked,
+    state: {
+      ...asked.state,
+      question: { ...asked.state.question, offer: { parts: [{ id: "v", kind: "picture" }] } },
+    },
+  };
+  const shown = await run(["answer", "7"], () => withOffer);
+  expect(shown.printed).toContain("1. 1080p H.264 MP4  f30\n");
+  expect(shown.printed).toContain("2. 1080p H.264 31 fps MP4  f31  (suggested)\n");
+  expect(shown.printed).toContain("3. 1080p H.264 60 fps MP4  f60\n");
+  // What it suggests is that row, said as the rows above it say it.
+  expect(shown.printed).toContain("(suggested: 1080p H.264 31 fps MP4)");
+  expect(shown.printed).toContain('1. English made automatically  ["en-auto"]');
+});
+
+it("shows under a prompt the answers it acts under, and in a terminal asks it only once the picks before it make it act", async () => {
+  // Hand-written, modeled on planner.ts' prompts for a section, how cuts
+  // are made, acting only while a section is taken, SponsorBlock's mode and
+  // categories, the categories acting only while the mode marks or cuts,
+  // then a folder, which acts under any answer, in the answer composed
+  // with a slot per prompt (questions.ts).
+  const prompts = [
+    { _tag: "choice", message: "Section", choice: "section.range" },
+    {
+      _tag: "choice",
+      message: "SponsorBlock mode",
+      choice: "sponsorBlock.mode",
+      options: [
+        { value: "off", message: "Off" },
+        { value: "mark", message: "Mark" },
+        { value: "cut", message: "Cut" },
+      ],
+      preselected: "off",
+    },
+    {
+      _tag: "choice",
+      message: "SponsorBlock categories",
+      choice: "sponsorBlock.categories",
+      actsWhile: [[{ choice: "sponsorBlock.mode", values: ["mark", "cut"] }]],
+    },
+    {
+      _tag: "choice",
+      message: "Cut",
+      choice: "cut",
+      options: [
+        { value: "keyframes", message: "On keyframes" },
+        { value: "exact", message: "Exactly" },
+      ],
+      actsWhile: [[{ choice: "section.range" }]],
+    },
+    { _tag: "choice", message: "Folder", choice: "folder" },
+  ];
+  const question = choicesAsked(prompts);
+  const shown = await run(["answer", "7"], () => question);
+  expect(shown.printed).toContain(
+    "  Sponsor segment types  (--set sponsor-block.categories=<JSON>)\n    (only while Sponsor segments is Mark as chapters or Cut out)\n",
+  );
+  expect(shown.printed).toContain(
+    '2. Exactly  "exact"\n    (only while Part to download is set)\n',
+  );
+  // With no section and the mode left off, the next prompt asked after
+  // the mode is the folder: each line goes to whichever prompt comes next,
+  // so one asked out of turn takes the folder's.
+  const next = /: $/;
+  expect(
+    await answeredInTerminal(question, [
+      [next, ""],
+      [next, ""],
+      [next, ""],
+      [next, "/x"],
+    ]),
+  ).toEqual([
+    {
+      choices: {
+        "section.range": "accepted",
+        "sponsorBlock.mode": "accepted",
+        "sponsorBlock.categories": "accepted",
+        cut: "accepted",
+        folder: "/x",
+      },
+    },
+  ]);
+  expect(
+    await answeredInTerminal(question, [
+      [/^Part to download, from \(a time such as 90, 1:30 or 1:02:05; empty: the start\): $/, "1"],
+      [/^Part to download, to \(.*empty: the end\): $/, "soon"],
+      [/^Part to download, to \(“soon” isn't a time; a time such as .*\): $/, "1:30"],
+      ["Sponsor segments: ", "2"],
+      ["Sponsor segment types: ", '["sponsor"]'],
+      ["How to cut: ", "2"],
+      ["Folder: ", ""],
+    ]),
+  ).toEqual([
+    {
+      choices: {
+        "section.range": { from: 1000, to: 90_000 },
+        "sponsorBlock.mode": "mark",
+        "sponsorBlock.categories": ["sponsor"],
+        cut: "exact",
+        folder: "accepted",
+      },
+    },
+  ]);
+});
+
+it("a question that asks the part says how long the item runs, where its link starts and each chapter with the part's flags that take it, or that only times can be typed", async () => {
+  // Hand-written, modeled on an Offer (plan.ts) of a video with a length,
+  // chapters with their ends filled and the link's start, and of one whose
+  // site gives no length.
+  const prompts = [{ _tag: "choice", message: "Section", choice: "section.range" }];
+  const asked = choicesAsked(prompts) as Obj & { state: { question: Obj } };
+  const withOffer = (offer: Obj) => ({
+    ...asked,
+    state: { ...asked.state, question: { ...asked.state.question, offer } },
+  });
+  const shown = await run(["answer", "7"], () =>
+    withOffer({
+      duration: 12_170_000,
+      start: 232_000,
+      chapters: [
+        { title: "Introduction", start: 0, end: 64_000 },
+        { title: "01- Setup", start: 64_000, end: 2_239_000 },
+        { start: 2_239_000, end: 12_170_000 },
+      ],
+    }),
+  );
+  expect(shown.printed).toContain(
+    [
+      "    (it runs 3:22:50, in 3 chapters)",
+      "    (the link starts at 3:52: --section.range-from 3:52 starts the part there)",
+      "    - Introduction  0:00 to 1:04  --section.range-to 1:04",
+      "    - 01- Setup  1:04 to 37:19  --section.range-from 1:04 --section.range-to 37:19",
+      "    - Chapter 3  37:19 to 3:22:50  --section.range-from 37:19",
+    ].join("\n"),
+  );
+  // Those flags, typed, take that chapter.
+  const typed = await run(
+    ["answer", "7", "--section.range-from", "1:04", "--section.range-to", "37:19", "--no-wait"],
+    (m) => (m === "get" ? asked : changed),
+  );
+  expect(((typed.calls[1]!.payload["batch"] as Array<Obj>)[0]!["patch"] as Obj)["choices"]).toEqual(
+    { "section.range": { from: 64_000, to: 2_239_000 } },
+  );
+  const one = await run(["answer", "7"], () =>
+    withOffer({ duration: 60_000, chapters: [{ title: "Only", start: 0, end: 60_000 }] }),
+  );
+  expect(one.printed).toContain("    (it runs 1:00, in 1 chapter)");
+  const unknown = await run(["answer", "7"], () => withOffer({}));
+  expect(unknown.printed).toContain(
+    "    (its length isn't known: type the times, a part to the end with no `to`)",
+  );
+});
+
+// A time typed where a place in the media goes reads as the question's
+// prompt reads it: seconds, m:ss or h:mm:ss, sent as milliseconds.
+it("takes a part's ends and a length filter's bounds as times such as 90, 1:30 or 1:02:05, says so in the help, and refuses other text with that hint", async () => {
+  const logged: Array<string> = [];
+  vi.spyOn(console, "log").mockImplementation((s) => void logged.push(String(s)));
+  expect((await run(["answer", "--help"], () => ({}))).code).toBe(0);
+  expect((await run(["add", "--help"], () => ({}))).code).toBe(0);
+  const help = logged.join("\n");
+  for (const flag of ["section.range-from", "section.range-to", "filter.duration-max"])
+    expect(help).toMatch(
+      new RegExp(`--${flag.replace(".", "\\.")}\\b.*a time such as 90, 1:30 or 1:02:05`),
+    );
+  const asked = choicesAsked([{ _tag: "choice", message: "Section", choice: "section.range" }]);
+  const sent = async (...flags: Array<string>) => {
+    const r = await run(["answer", "7", ...flags, "--no-wait"], (m) =>
+      m === "get" ? asked : changed,
+    );
+    expect(r.code).toBe(0);
+    return ((r.calls[1]!.payload["batch"] as Array<Obj>)[0]!["patch"] as Obj)["choices"];
+  };
+  expect(await sent("--section.range-from", "1:30", "--section.range-to", "1:02:05")).toEqual({
+    "section.range": { from: 90_000, to: 3_725_000 },
+  });
+  // A bare number is seconds, as the window's fields read it.
+  expect(await sent("--section.range-from", "3600")).toEqual({
+    "section.range": { from: 3_600_000 },
+  });
+  // What is no time is refused before anything is sent.
+  const errors: Array<string> = [];
+  vi.spyOn(console, "error").mockImplementation((s) => void errors.push(String(s)));
+  for (const typo of ["1:6o", "0:90"]) {
+    const r = await run(["answer", "7", "--section.range-from", typo, "--no-wait"], (m) =>
+      m === "get" ? asked : changed,
+    );
+    expect(r.code).toBe(2);
+    expect(errors.join("\n")).toContain(
+      `Invalid value for flag --section.range-from: "${typo}". Expected: a time such as 90, 1:30 or 1:02:05`,
+    );
+    expect(r.calls.filter((c) => c.method === "edit")).toEqual([]);
+  }
+  // `null` still unsets.
+  expect(await sent("--section.range-from", "null")).toEqual({
+    "section.range": { from: null },
+  });
+  const added = await run(
+    ["add", "https://x.test/a", "--filter.duration-max", "10:00", "--no-wait"],
+    () => ({
+      outcome: "created",
+      add: { _tag: "add", key: "k" },
+      tasks: [],
+      skipped: [],
+      notices: [],
+    }),
+  );
+  expect(added.calls[0]!.payload["choices"]).toEqual({ "filter.duration": { max: 600_000 } });
+});
+
+// Hand-written, modeled on the fixture site's dubbed video (`dubbedMany`):
+// an AI-dubbed Korean track listed first, English the original and German,
+// each in Opus and AAC with a streamed copy that names no codec, English
+// and German with Stable volume twins, English with a 5.1 AAC and a mono
+// one at 22.05 kHz, spatial, and a Stable volume copy with no plain one;
+// pictures streamed, in HDR, at an enhanced bitrate and AI-upscaled, one
+// format with picture and sound together, a document; English subtitles by
+// people and automatic, and a machine translation into French.  Its formats
+// prompt is the core's own, from the planner; the plan picks a picture and
+// English's Stable volume twin.
+const dubbedQuestion = () => {
+  type Offer = NonNullable<Parameters<typeof resolve>[1]>;
+  const sound = (lang: string, id: string, codec: string, k: number, more: Obj = {}) => ({
+    id,
+    carries: [`sound:${lang}`],
+    container: codec === "opus" ? "webm" : "m4a",
+    audioCodec: codec,
+    audioBitrate: k * 1000,
+    channels: 2,
+    sampleRate: codec === "opus" ? 48_000 : 44_100,
+    size: k * 1000,
+    ...more,
+  });
+  const streamed = (lang: string) => ({
+    id: `234-${lang}`,
+    carries: [`sound:${lang}`],
+    container: "mp4",
+    segmented: true,
+  });
+  const offer = {
+    link: "http://fixture.test/item/dubbed-many",
+    catalog: { title: "Fixture dubbed video" },
+    outputs: ["media"],
+    parts: [
+      { id: "picture", kind: "picture" },
+      { id: "sound:ko", kind: "sound", language: "ko", aiDubbed: true },
+      { id: "sound:en", kind: "sound", language: "en", original: true },
+      { id: "sound:de", kind: "sound", language: "de" },
+      { id: "document", kind: "document" },
+      { id: "subtitle:en", kind: "subtitle", language: "en", automatic: false },
+      { id: "subtitle:en-x-auto", kind: "subtitle", language: "en", automatic: true },
+      {
+        id: "subtitle:fr-x-auto-mt",
+        kind: "subtitle",
+        language: "fr",
+        automatic: true,
+        translated: true,
+      },
+    ],
+    formats: [
+      {
+        id: "720-h264",
+        carries: ["picture"],
+        container: "mp4",
+        height: 720,
+        videoCodec: "h264",
+        noPart: "no_index",
+      },
+      {
+        id: "720-hls",
+        carries: ["picture"],
+        container: "mp4",
+        height: 720,
+        videoCodec: "h264",
+        segmented: true,
+        sizeApprox: 500_000,
+      },
+      { id: "1080-vp9", carries: ["picture"], container: "webm", height: 1080, videoCodec: "vp9" },
+      {
+        id: "1080-vp9-hdr",
+        carries: ["picture"],
+        container: "webm",
+        height: 1080,
+        videoCodec: "vp9",
+        hdr: true,
+        size: 2_000_000,
+      },
+      {
+        id: "1080-h264-premium",
+        carries: ["picture"],
+        container: "mp4",
+        height: 1080,
+        videoCodec: "h264",
+        enhancedBitrate: true,
+        size: 1_500_000,
+      },
+      {
+        id: "2160-sr",
+        carries: ["picture"],
+        container: "mp4",
+        height: 2160,
+        videoCodec: "h264",
+        aiUpscaled: true,
+      },
+      {
+        id: "18",
+        carries: ["picture", "sound:en"],
+        container: "mp4",
+        height: 360,
+        videoCodec: "h264",
+        audioCodec: "aac",
+        size: 3_000_000,
+      },
+      { id: "doc-pdf", carries: ["document"], container: "pdf", size: 80_000 },
+      sound("ko", "251-ko", "opus", 128),
+      sound("ko", "140-ko", "aac", 129),
+      streamed("ko"),
+      sound("en", "251-en", "opus", 130),
+      sound("en", "251-drc-en", "opus", 128, { drc: true }),
+      sound("en", "140-en", "aac", 129),
+      sound("en", "140-drc-en", "aac", 128, { drc: true }),
+      sound("en", "380-en", "aac", 384, { channels: 6, spatialAudio: true }),
+      sound("en", "139-en", "aac", 49, { channels: 1, sampleRate: 22_050 }),
+      sound("en", "200-drc-en", "opus", 100, { drc: true }),
+      streamed("en"),
+      sound("de", "251-de", "opus", 127),
+      sound("de", "251-drc-de", "opus", 125, { drc: true }),
+      sound("de", "140-de", "aac", 129),
+      streamed("de"),
+      { id: "sub-en-vtt", carries: ["subtitle:en"], container: "vtt" },
+      { id: "sub-en-srt", carries: ["subtitle:en"], container: "srt" },
+      { id: "sub-en-asr-vtt", carries: ["subtitle:en-x-auto"], container: "vtt" },
+      { id: "sub-fr-asr-vtt", carries: ["subtitle:fr-x-auto-mt"], container: "vtt" },
+    ],
+  } as unknown as Offer;
+  const homes = { downloads: "/d", music: "/d", videos: "/d", pictures: "/d", documents: "/d" };
+  const planned = resolve({ types: {}, add: { "quality.formats": "ask" } }, offer, {
+    homes: { ...homes, desktop: "/d" },
+    home: "/d",
+  });
+  const p = planned.prompts!.find((x) => x.key === "quality.formats")!;
+  const asked = choicesAsked([
+    { _tag: "choice", message: "Formats", choice: "quality.formats", options: p.options },
+  ]) as Obj & { state: { question: Obj } };
+  return {
+    ...asked,
+    state: {
+      ...asked.state,
+      question: {
+        ...asked.state.question,
+        offer,
+        plan: {
+          planned: [
+            {
+              picks: [
+                { part: "picture", kind: "picture", format: "1080-vp9" },
+                { part: "sound:en", kind: "sound", format: "251-drc-en" },
+              ],
+            },
+          ],
+        },
+      },
+    },
+  };
+};
+
+it("prints a question's formats as the window groups them: per part, the original sound track first, one line per tile with its Stable volume twin, what the window's cards say, the plan's picks marked, and no machine-translated subtitle", async () => {
+  const shown = await run(["answer", "7"], () => dubbedQuestion());
+  const block = shown.printed.slice(
+    shown.printed.indexOf("  Formats"),
+    shown.printed.indexOf("Choose: arroxy answer"),
+  );
+  expect(block).toBe(
+    [
+      "  Formats  (--set quality.formats=<JSON>)",
+      '    (in a terminal, type the numbers to take, such as 3; with --set, a list: [{"format":"<id>","parts":["<part>"]}, …])',
+      "    Picture  (picture)",
+      "      1. 720p H.264 MP4, whole only  720-h264",
+      "      2. 720p H.264 MP4, streamed, about 500 kB  720-hls",
+      "      3. 1080p VP9 WEBM  1080-vp9  (suggested)",
+      "      4. 1080p VP9 WEBM, HDR, 2 MB  1080-vp9-hdr",
+      "      5. 1080p H.264 MP4, enhanced bitrate, 1.5 MB  1080-h264-premium",
+      "      6. 2160p H.264 MP4, AI-upscaled  2160-sr",
+      "    Sound en, original  (sound:en)",
+      "      14. Opus 130 kbit/s WEBM, 130 kB  251-en  (Stable volume copy 251-drc-en: --set only)  (its Stable volume copy suggested)",
+      "      15. AAC 129 kbit/s M4A, 129 kB  140-en  (Stable volume copy 140-drc-en: --set only)",
+      "      16. AAC 384 kbit/s M4A, 5.1, spatial audio, 384 kB  380-en",
+      "      17. AAC 49 kbit/s M4A, mono, 22.05 kHz, 49 kB  139-en",
+      "      18. Opus 100 kbit/s WEBM, Stable volume, 100 kB  200-drc-en",
+      "    Sound ko, AI-dubbed  (sound:ko)",
+      "      12. Opus 128 kbit/s WEBM, 128 kB  251-ko",
+      "      13. AAC 129 kbit/s M4A, 129 kB  140-ko",
+      "    Sound de  (sound:de)",
+      "      19. Opus 127 kbit/s WEBM, 127 kB  251-de  (Stable volume copy 251-drc-de: --set only)",
+      "      20. AAC 129 kbit/s M4A, 129 kB  140-de",
+      "    Picture and sound  (picture, sound:en)",
+      "      7. 360p H.264 AAC MP4, 3 MB  18",
+      "    Other  (document)",
+      "      8. PDF, 80 kB  doc-pdf",
+      "    Subtitles",
+      "      en  (subtitle:en)  9. VTT sub-en-vtt  10. SRT sub-en-srt",
+      "      en, made automatically  (subtitle:en-x-auto)  11. VTT sub-en-asr-vtt",
+      "",
+    ].join("\n"),
+  );
+});
+
+it("in a terminal takes several numbers for a prompt whose options are lists, such as a picture's format and a sound's, and sends them together", async () => {
+  expect(await answeredInTerminal(dubbedQuestion(), [["Formats: ", "3, 15"]])).toEqual([
+    {
+      choices: {
+        "quality.formats": [
+          { format: "1080-vp9", parts: ["picture"] },
+          { format: "140-en", parts: ["sound:en"] },
+        ],
+      },
+    },
+  ]);
+});
+
+// Runs `arroxy <args>` as main does, against the core `ARROXY_DATA` names.
+const runMain = async (args: ReadonlyArray<string>, data: string, start?: Start) => {
+  vi.stubEnv("ARROXY_DATA", data);
+  const printed: Array<string> = [];
+  const standard: Array<string> = [];
+  const keep = (s: unknown) => (printed.push(String(s)), true);
+  const out = vi.spyOn(process.stdout, "write").mockImplementation((s) => {
+    standard.push(String(s));
+    return keep(s);
+  });
+  const err = vi.spyOn(process.stderr, "write").mockImplementation(keep);
+  // effect/cli prints help and the version through console.log, and a
+  // mistyped command's errors through console.error.
+  const log = vi.spyOn(console, "log").mockImplementation((s) => {
+    standard.push(`${s}\n`);
+    return void keep(`${s}\n`);
+  });
+  const error = vi.spyOn(console, "error").mockImplementation((s) => void keep(`${s}\n`));
+  try {
+    const exit = await Effect.runPromiseExit(program(args, start));
+    return { code: exitCode(exit), printed: printed.join(""), standard: standard.join("") };
+  } finally {
+    out.mockRestore();
+    err.mockRestore();
+    log.mockRestore();
+    error.mockRestore();
+  }
+};
+
+// A desktop host starts its servers without a terminal's PATH or
+// variables, so the entry names the command by its path and the data
+// folder this run reached.
+it("arroxy mcp --help shows the host entry that runs the arroxy command this run was started by, by its path, with the data folder ARROXY_DATA set, and that write can run unasked while delete asks", async () => {
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-cli-"));
+  const shim = path.join(data, "arroxy");
+  fs.writeFileSync(shim, "");
+  vi.stubEnv("ARROXY_COMMAND", shim);
+  const r = await runMain(["mcp", "--help"], data);
+  const config = /\{[\s\S]*\n\}/.exec(r.standard)?.[0];
+  expect({
+    code: r.code,
+    config: JSON.parse(config ?? "null"),
+    permissions: r.standard.includes("write run without asking and keep delete asking"),
+  }).toEqual({
+    code: 0,
+    config: {
+      mcpServers: { arroxy: { command: shim, args: ["mcp"], env: { ARROXY_DATA: data } } },
+    },
+    permissions: true,
+  });
+  fs.rmSync(data, { recursive: true, force: true });
+});
+
+// A host starts `arroxy mcp` with its stdin a pipe, where a mistyped flag
+// must not start serving MCP to whatever is on the other end.
+it("arroxy mcp refuses an argument it doesn't take, as a mistyped flag, instead of serving MCP, and ends with the command that shows its help", async () => {
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-cli-"));
+  const r = await runMain(["mcp", "--hlep"], data);
+  expect({
+    code: r.code,
+    says: r.printed.includes("arroxy mcp takes no arguments") && r.printed.includes("--hlep"),
+    ends: r.printed.trimEnd().endsWith("Everything it takes: arroxy mcp --help"),
+  }).toEqual({ code: 2, says: true, ends: true });
+  fs.rmSync(data, { recursive: true, force: true });
+});
+
+it("daemon stop gives up on a core that never answers after one handshake's wait, connecting once, says it doesn't answer and exits 4", async () => {
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-cli-"));
+  const endpoint =
+    process.platform === "win32" ? `\\\\.\\pipe\\${path.basename(data)}` : path.join(data, "s");
+  // A hung core: it takes the connection and never sends its proof.
+  let connections = 0;
+  const silent = net.createServer(() => void connections++);
+  await new Promise<void>((r) => silent.listen(endpoint, r));
+  // Hand-written, as the daemon writes it (`writeDiscovery`).
+  const discovery = { format: 1, endpoint, pid: 1, pidStartedAt: "0", startId: "s", token: "t" };
+  fs.writeFileSync(path.join(data, "discovery.json"), JSON.stringify(discovery));
+  vi.stubEnv("ARROXY_DATA", data);
+  // The shipped wait, whatever the run's environment asks for.
+  vi.stubEnv("ARROXY_TEST_HANDSHAKE_SECONDS", "");
+  const printed: Array<string> = [];
+  vi.spyOn(process.stderr, "write").mockImplementation((s) => (printed.push(String(s)), true));
+  try {
+    const exit = await Effect.runPromise(
+      Effect.gen(function* () {
+        const stopping = yield* Effect.forkChild(Effect.exit(program(["daemon", "stop"])), {
+          startImmediately: true,
+        });
+        yield* TestClock.adjust(`${HANDSHAKE_SECONDS} seconds`);
+        return yield* Fiber.join(stopping);
+      }).pipe(Effect.provide(TestClock.layer())),
+    );
+    expect(exitCode(exit)).toBe(4);
+    expect(connections).toBe(1);
+    expect(printed.join("")).toContain("The Arroxy core doesn't answer");
+  } finally {
+    silent.close();
+    fs.rmSync(data, { recursive: true, force: true });
+  }
+});
+
+it("daemon stop shows what stopping cuts short, and where it can't ask, stops only with --yes", async () => {
+  // Hand-written, modeled on the queue's record (records.ts): one
+  // `ifStopped` entry of codes.ts' catalog.
+  const queue = {
+    _tag: "queue",
+    ref: { _tag: "queue" },
+    message: "Downloading",
+    ifStopped: [
+      {
+        code: "running",
+        params: { count: 2 },
+        message: "Two downloads stop for now",
+        onUpdate: true,
+      },
+    ],
+  };
+  const core = await fakeCore({ answer: () => queue });
+  const asked = await runMain(["daemon", "stop", "--no-input"], core.dir);
+  expect(asked.code).toBe(2);
+  expect(asked.printed).toContain("2 downloads stop and resume at the next start");
+  expect(core.outcomes).not.toContain("stop");
+  const stopped = await runMain(["daemon", "stop", "--yes"], core.dir);
+  expect(stopped.code).toBe(0);
+  expect(core.outcomes).toContain("stop");
+});
+
+it("daemon stop and force-stop with no core running say none runs, and exit 0", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-cli-"));
+  cleanups.push(() => fs.rmSync(dir, { recursive: true, force: true }));
+  for (const verb of ["stop", "force-stop"]) {
+    const r = await runMain(["--json", "daemon", verb], dir);
+    expect(r.code).toBe(0);
+    expect(JSON.parse(r.printed)).toEqual({ type: "status", value: { code: "none_running" } });
+  }
+});
+
+it("a task's actions and notices name the profiles they carry, by the names the core's profiles hold, a built-in by the catalog's words and an unknown key as itself", async () => {
+  // Hand-written, modeled on the find of the profile records the window
+  // watches (`records`, each with its `ref`, `spec` and `message`).
+  const profile = (key: string, rest: Obj) => ({
+    ref: { _tag: "profile", key },
+    spec: {},
+    actions: [],
+    ...rest,
+  });
+  const shown = {
+    ...task7,
+    notices: [
+      {
+        code: "device_profile_removed",
+        message: "Its profile p_gone was removed, so it uses p_mine",
+        params: { profile: "p_gone", now: "builtin.720p" },
+      },
+    ],
+    actions: [
+      {
+        code: "back_to_profile",
+        message: "Back to p_mine",
+        params: { profile: "p_mine" },
+        call: polishCall,
+      },
+      {
+        code: "follow_profile",
+        message: "Follow p_unseen",
+        params: { profile: "p_unseen" },
+        call: polishCall,
+      },
+    ],
+  };
+  const schema = served();
+  const core = await fakeCore({
+    answer: (method, payload) => {
+      const p = payload as Obj;
+      const states = ((p["of"] as Obj | undefined)?.["where"] as Obj | undefined)?.["state"];
+      if (method === "find")
+        return {
+          _tag: "records",
+          records:
+            !Array.isArray(states) || !["active", "removed"].every((v) => states.includes(v))
+              ? []
+              : [
+                  profile("p_mine", { spec: { name: "My videos" }, message: "My videos" }),
+                  profile("p_gone", { state: "removed", spec: { name: "Old" }, message: "Old" }),
+                ],
+        };
+      return (p["ref"] as Obj | undefined)?.["_tag"] === "schema" ? schema : shown;
+    },
+  });
+  const r = await runMain(["task", "show", "7"], core.dir);
+  expect(r.printed).toContain("Its profile Old was removed, so it uses 720p video");
+  expect(r.printed).toContain("Back to My videos");
+  expect(r.printed).toContain("Follow p_unseen");
+});
+
+it("each example in the help is a command whose flags and values the core's commands take", async () => {
+  const schema = served();
+  const core = await fakeCore({ answer: () => schema });
+  // Each command's help is read once, however many examples run it: every
+  // read is a whole run of the CLI, and a dozen of them outlast the test's
+  // limit on a loaded runner.
+  const read = new Map<string, Awaited<ReturnType<typeof runMain>>>();
+  const help = async (path: ReadonlyArray<string>) => {
+    const key = path.join(" ");
+    const r = read.get(key) ?? (await runMain([...path, "--help"], core.dir));
+    read.set(key, r);
+    expect(r.code).toBe(0);
+    return r.printed;
+  };
+  const examples = async (path: ReadonlyArray<string>) =>
+    ((await help(path)).split("EXAMPLES")[1] ?? "")
+      .split("\n")
+      .map((l) => l.trim())
+      .filter((l) => l.startsWith("arroxy "));
+  const shown = [...(await examples([])), ...(await examples(["add"]))];
+  expect(shown.length).toBeGreaterThan(0);
+  const wrong: Array<string> = [];
+  for (const example of shown) {
+    const words = example.split(" ").slice(1);
+    const end = words.findIndex((w) => w.startsWith("-") || w.startsWith("<"));
+    const flags = (await help(words.slice(0, end === -1 ? words.length : end))).split("\n");
+    words.forEach((w, i) => {
+      if (!w.startsWith("--")) return;
+      const line = flags.find((l) => l.trim().startsWith(`${w} `));
+      if (line === undefined) return void wrong.push(`${example}: no ${w}`);
+      // A value from a flag's listed choices must be one of them.
+      const value = words[i + 1];
+      const listed = /\(([^)]*)\)\s*$/.exec(line)?.[1]?.split(", ");
+      if (value !== undefined && !/^[<\d-]/.test(value) && listed?.includes(value) === false)
+        wrong.push(`${example}: ${w} takes no ${value}`);
+    });
+  }
+  expect(wrong).toEqual([]);
+});
+
+// `setting set --help` offered one `--value` for every key, listing
+// the sign-in mode's choices, and no flag took the browser's name.
+it("each setting's set takes its own value: the browser by name and profile, a switch as true or false", async () => {
+  const core = await fakeCore({ answer: () => served() });
+  const flags = async (key: string) => {
+    const r = await runMain(["setting", "set", key, "--help"], core.dir);
+    expect(r.code).toBe(0);
+    return r.printed.split("\n").filter((l) => l.trim().startsWith("--"));
+  };
+  const browser = await flags("browser");
+  expect(browser.some((l) => l.trim().startsWith("--value "))).toBe(false);
+  expect(browser.find((l) => l.includes("--value-name"))).toContain("firefox");
+  expect(browser.some((l) => l.includes("--value-profile"))).toBe(true);
+  expect((await flags("start_at_login")).find((l) => l.includes("--value "))).toMatch(
+    /\(true, false\)\s*$/,
+  );
+  // Each key is its own command, listed with its message; a key there is
+  // none of points to that list.
+  const keys = await runMain(["setting", "set", "--help"], core.dir);
+  expect(keys.printed).toMatch(/browser\s+The browser and profile the Browser source reads/);
+  const unknown = await runMain(["setting", "set", "browsr"], core.dir);
+  expect(unknown.code).toBe(2);
+  expect(unknown.printed).toContain("arroxy setting set --help");
+  // Hand-written, modeled on get's answer for a setting (records.ts).
+  const record = {
+    _tag: "setting",
+    ref: { _tag: "setting", key: "browser" },
+    revision: "1",
+    message: "m",
+    notices: [],
+    actions: [],
+  };
+  const set = await run(
+    ["setting", "set", "browser", "--value-name", "firefox", "--value-profile", "Work"],
+    (m) => (m === "get" ? record : changed),
+  );
+  expect(set.calls[1]).toEqual({
+    method: "edit",
+    payload: {
+      batch: [
+        { ref: record.ref, patch: { value: { name: "firefox", profile: "Work" } }, revision: "1" },
+      ],
+    },
+  });
+});
+
+// Gentle (a level, or `custom` with a factor) and the route
+// (`direct`, or `proxy` with a URL) took only `--set value=<JSON>`.
+it("a setting whose value is a word or a tagged value takes the word, or the tagged value's fields alone: Gentle's level or factor, the route direct, through a proxy or like this computer", async () => {
+  const core = await fakeCore({ answer: () => served() });
+  const flags = async (key: string) => {
+    const r = await runMain(["setting", "set", key, "--help"], core.dir);
+    expect(r.code).toBe(0);
+    return r.printed.split("\n").filter((l) => l.trim().startsWith("--"));
+  };
+  const gentle = await flags("gentle");
+  expect(gentle.find((l) => l.trim().startsWith("--value "))).toMatch(
+    /\(off, balanced, careful, custom\)\s*$/,
+  );
+  expect(gentle.some((l) => l.includes("--value-factor"))).toBe(true);
+  const route = await flags("route");
+  expect(route.find((l) => l.trim().startsWith("--value "))).toMatch(
+    /\(direct, proxy, system\)\s*$/,
+  );
+  expect(route.some((l) => l.includes("--value-url"))).toBe(true);
+  // Hand-written, modeled on get's answer for a setting (records.ts).
+  const sent = async (key: string, ...args: ReadonlyArray<string>) => {
+    const record = {
+      _tag: "setting",
+      ref: { _tag: "setting", key },
+      revision: "1",
+      message: "m",
+      notices: [],
+      actions: [],
+    };
+    const r = await run(["setting", "set", key, ...args], (m) => (m === "get" ? record : changed));
+    expect(r.code).toBe(0);
+    expect(r.calls.map((c) => c.method)).toEqual(["get", "edit"]);
+    return (r.calls[1]!.payload as { batch: [{ patch: unknown }] }).batch[0].patch;
+  };
+  expect(await sent("gentle", "--value", "careful")).toEqual({ value: "careful" });
+  expect(await sent("gentle", "--value-factor", "2.5")).toEqual({
+    value: { _tag: "custom", factor: 2.5 },
+  });
+  expect(await sent("route", "--value", "direct")).toEqual({ value: { _tag: "direct" } });
+  expect(await sent("route", "--value", "system")).toEqual({ value: { _tag: "system" } });
+  expect(await sent("route", "--value-url", "http://127.0.0.1:8080")).toEqual({
+    value: { _tag: "proxy", url: "http://127.0.0.1:8080" },
+  });
+});
+
+// Bug: `setting show` of a setting left unset printed no value: neither
+// the one Arroxy ships nor that it ships none.
+// Hand-written, modeled on get's answer for a setting (records.ts): no
+// value of the user's, `shipped` where Arroxy ships one and `unset` where
+// that doesn't say what unset means (settings.ts: gentle ships a value, the
+// speed limit none, usage reports ship off unanswered).
+const unsetSetting = (key: string, shipped?: unknown, means?: string) => ({
+  _tag: "setting",
+  ref: { _tag: "setting", key },
+  revision: "0",
+  message: "m",
+  notices: [],
+  actions: [],
+  spec: {},
+  ...(shipped === undefined ? {} : { shipped }),
+  ...(means === undefined ? {} : { unset: means }),
+  userSet: false,
+});
+
+it("setting show of a setting left unset says its value: the one Arroxy ships, or what the core says leaving it unset means", async () => {
+  const show = async (key: string, shipped?: unknown, means?: string) =>
+    (await run(["setting", "show", key], () => unsetSetting(key, shipped, means))).printed;
+  expect(await show("gentle", "balanced")).toContain("\n  value: balanced (what Arroxy ships)\n");
+  expect(await show("speed_limit", undefined, "no_limit")).toContain("\n  value: No limit\n");
+  expect(await show("usage_reports", false, "unanswered")).toContain(
+    "\n  value: false (Not answered yet)\n",
+  );
+  // A core that says neither, as an older one may.
+  expect(await show("speed_limit")).toContain("\n  value: not set\n");
+});
+
+it("setting show of the route says how this computer goes out, which its system value follows, and how to use a proxy set by a script", async () => {
+  const show = async (computer: unknown) =>
+    (
+      await run(["setting", "show", "route"], () => ({
+        ...unsetSetting("route", { _tag: "system" }),
+        computer,
+      }))
+    ).printed;
+  expect(await show({ _tag: "proxy", url: "http://127.0.0.1:7890" })).toContain(
+    "\n  this computer: through its proxy http://127.0.0.1:7890\n",
+  );
+  expect(await show({ _tag: "direct" })).toContain("\n  this computer: directly, with no proxy\n");
+  expect(await show({ _tag: "script" })).toContain(
+    "\n  this computer: directly: its proxy is set by a script Arroxy can't follow; to use it, run arroxy setting set route --value-url <address>\n",
+  );
+});
+
+it("setting show of a value the user set shows it alone, a site's own key only as set, and device show a preference left unset as Arroxy ships it", async () => {
+  // A value of the user's that Arroxy also ships, and a falsy one.
+  const ownFalse = await run(["setting", "show", "remove_done"], () => ({
+    ...unsetSetting("remove_done", false),
+    spec: { value: false },
+    userSet: true,
+  }));
+  expect(ownFalse.printed).toContain("\n  value: false\n");
+  expect(ownFalse.printed).not.toContain("Arroxy ships");
+  // A site's own key the user set: the core never sends it (records.ts),
+  // so the record says only that it is set.
+  const key = await run(["setting", "show", "site_key.tumblr"], () => ({
+    ...unsetSetting("site_key.tumblr", undefined, "shared"),
+    userSet: true,
+  }));
+  expect(key.printed).toContain("\n  value: set (yours, not shown)\n");
+  // Hand-written, modeled on get's answer for a device (records.ts,
+  // DeviceRecord): its zoom the user's, the rest Arroxy's shipped values.
+  const device = await run(["device", "show", "d1"], () => ({
+    _tag: "device",
+    ref: { _tag: "device", id: "d1" },
+    revision: "1",
+    message: "This computer",
+    notices: [],
+    actions: [],
+    spec: { name: "This computer", zoom: 125 },
+    shipped: { zoom: 100, notifications: true, clipboardWatch: true },
+    thisSession: true,
+    paired: false,
+  }));
+  expect(device.printed).toContain("\n  zoom: 125\n");
+  expect(device.printed).not.toContain("zoom: 100");
+  expect(device.printed).toContain("\n  notifications: true (what Arroxy ships)\n");
+  expect(device.printed).toContain("\n  clipboard-watch: true (what Arroxy ships)\n");
+});
+
+// `setting show gentle` printed `value: {"_tag":"custom","factor":2.5}`.
+it("shows a word or tagged value in the words its flags take, its tag then each field by its flag's name, in a record's lines and a change list alike", async () => {
+  // Hand-written, modeled on get's answer for a setting (records.ts) and
+  // the contract's values (values.ts: Gentle, Route, SoundTracks, SeedLimit).
+  const setting = (key: string, value: unknown) => ({
+    _tag: "setting",
+    ref: { _tag: "setting", key },
+    revision: "1",
+    message: "m",
+    notices: [],
+    actions: [],
+    spec: { value },
+    userSet: true,
+  });
+  const show = async (key: string, value: unknown) =>
+    (await run(["setting", "show", key], () => setting(key, value))).printed;
+  expect(await show("gentle", { _tag: "custom", factor: 2.5 })).toContain(
+    "\n  value: custom; factor 2.5\n",
+  );
+  expect(await show("gentle", "careful")).toContain("\n  value: careful\n");
+  expect(await show("route", { _tag: "proxy", url: "http://127.0.0.1:8080" })).toContain(
+    "\n  value: proxy; url http://127.0.0.1:8080\n",
+  );
+  expect(await show("route", { _tag: "direct" })).toContain("\n  value: direct\n");
+  // Hand-written, beyond the contract's values: a field named in camelCase
+  // goes by its flag's name; what the words would leave unclear, a value
+  // nested deeper, an empty one or a piece holding the separator, is JSON.
+  for (const [value, line] of [
+    [{ _tag: "proxy", noProxy: ["a.test"] }, "proxy; no-proxy a.test"],
+    [{ _tag: "proxy", auth: { user: "u" } }, 'proxy; auth {"user":"u"}'],
+    [[], "[]"],
+    [{}, "{}"],
+    [["a, b", "c"], '["a, b","c"]'],
+    [{ _tag: "proxy", url: "x; y" }, '{"_tag":"proxy","url":"x; y"}'],
+  ] as const)
+    expect(await show("route", value)).toContain(`\n  value: ${line}\n`);
+  const task = await run(["task", "show", "7"], () => ({
+    ...task7,
+    spec: {
+      choices: {
+        soundTracks: { _tag: "selected", languages: ["en", "de"] },
+        seedLimit: { _tag: "ratio", ratio: 1.5 },
+      },
+    },
+    profileActions: [
+      {
+        code: "save_as_profile",
+        message: "Save as new profile",
+        call: { _tag: "edit", batch: [{ ref: { _tag: "profile" }, patch: { name: "Mine" } }] },
+        changes: [
+          {
+            choice: "seedLimit",
+            before: { value: { _tag: "ratio", ratio: 2 }, source: "set" },
+            after: { _tag: "ratio", ratio: 1.5 },
+          },
+        ],
+      },
+    ],
+  }));
+  expect(task.printed).toContain("\n    sound-tracks: selected; languages en, de\n");
+  expect(task.printed).toContain("\n    seed-limit: ratio; ratio 1.5\n");
+  expect(task.printed).toContain("seed-limit: ratio; ratio 2 (yours) -> ratio; ratio 1.5");
+  expect(task.printed).not.toContain("_tag");
+});
+
+// A command the CLI prints with a tagged choice, as an action's change list
+// does, must send that value when pasted.  The values are the contract's
+// (values.ts, SoundTracks and SeedLimit).
+it("prints a tagged choice as its word and its fields' flags, a list's once per value, which send the same value back", async () => {
+  const values = {
+    soundTracks: { _tag: "selected", languages: ["en", "de"] },
+    seedLimit: { _tag: "ratio", ratio: 1.5 },
+  };
+  const words = fieldFlags(readSchema(served()).choices, []).words(values);
+  expect(words).toEqual([
+    ["--sound-tracks", "selected"],
+    ["--sound-tracks-languages", "en"],
+    ["--sound-tracks-languages", "de"],
+    ["--seed-limit", "ratio"],
+    ["--seed-limit-ratio", "1.5"],
+  ]);
+  // Hand-written, modeled on AddReport (calls.ts).
+  const r = await run(["add", "https://x.test/a", ...words.flat(), "--no-wait"], () => ({
+    outcome: "created",
+    add: { _tag: "add", key: "k" },
+    tasks: [],
+    skipped: [],
+    notices: [],
+  }));
+  expect(r.code).toBe(0);
+  expect(r.calls.map((c) => c.method)).toEqual(["add"]);
+  expect(r.calls[0]!.payload["choices"]).toMatchObject(values);
+});
+
+// While the core doesn't know yet what a setting offers, as the browser
+// profiles before its first look ends, no actions don't mean none.
+it("shows this computer's encoders under the encoders setting, each by name with its card's test, which way its scale runs, Arroxy's numbers and yours, Test again, Restore and how to change one, and the cards' tests under encoder", async () => {
+  // Hand-written, modeled on the queue's record (records.ts, EncoderRow,
+  // as front.ts lists them with media.ts's numbers): the processor's three
+  // and an Apple graphics card that failed Arroxy's test, with the card's
+  // Test again and Restore for the row the user changed.
+  const queue = {
+    _tag: "queue",
+    ref: { _tag: "queue" },
+    revision: "4",
+    message: "Idle",
+    notices: [],
+    tools: [],
+    encoders: [
+      {
+        encoder: "libx264",
+        codec: "h264",
+        on: "cpu",
+        test: "passed",
+        quality: { higher: 18, auto: 22, smaller: 26 },
+        speed: { faster: "fast", auto: "medium", slower: "slow" },
+      },
+      {
+        encoder: "libx265",
+        codec: "hevc",
+        on: "cpu",
+        test: "passed",
+        quality: { higher: 20, auto: 24, smaller: 28 },
+        speed: { faster: "fast", auto: "medium", slower: "slow" },
+      },
+      {
+        encoder: "h264_videotoolbox",
+        codec: "h264",
+        on: "gpu",
+        test: "failed",
+        higherIsBetter: true,
+        quality: { higher: 70, auto: 62, smaller: 50 },
+      },
+    ],
+    actions: [
+      {
+        code: "test_encoder",
+        params: { encoder: "h264_videotoolbox" },
+        message: "Test again",
+        call: {
+          _tag: "edit",
+          batch: [
+            { ref: { _tag: "queue" }, patch: { testEncoder: "h264_videotoolbox" }, revision: "4" },
+          ],
+        },
+      },
+      {
+        code: "restore_encoder",
+        params: { encoder: "libx264" },
+        message: "Restore Arroxy's numbers",
+        call: {
+          _tag: "edit",
+          batch: [{ ref: { _tag: "queue" }, patch: { restoreEncoder: "libx264" } }],
+        },
+      },
+    ],
+  };
+  // Hand-written, modeled on get's answer for a setting (records.ts).
+  const setting = (key: string, value: unknown) => ({
+    _tag: "setting",
+    ref: { _tag: "setting", key },
+    revision: "1",
+    message: "m",
+    notices: [],
+    actions: [],
+    userSet: true,
+    spec: { value },
+  });
+  const own = [{ encoder: "libx264", quality: { higher: 16 }, speed: { faster: "veryfast" } }];
+  const shown = async (key: string, value: unknown) =>
+    (
+      await run(["setting", "show", key], (_, payload) =>
+        (payload["ref"] as Obj)["_tag"] === "queue" ? queue : setting(key, value),
+      )
+    ).printed;
+  const table = await shown("encoders", own);
+  expect(table).toContain(
+    [
+      "  Processor, H.264 (x264)",
+      "    a lower number is a better picture and a larger file",
+      "    conversion quality: higher 16 (yours; Arroxy's 18), auto 22, smaller 26",
+      "    conversion speed: faster veryfast (yours; Arroxy's fast), auto medium, slower slow",
+      "    Restore Arroxy's numbers: arroxy queue restore-encoder",
+      "  Processor, H.265 (x265)",
+      "    a lower number is a better picture and a larger file",
+      "    conversion quality: higher 20, auto 24, smaller 28",
+      "    conversion speed: faster fast, auto medium, slower slow",
+      "  Apple graphics card, H.264: failed Arroxy's test, so the processor converts",
+      "    a higher number is a better picture and a larger file",
+      "    conversion quality: higher 70, auto 62, smaller 50",
+      "    Test again: arroxy queue test-encoder",
+      `  change a number: ${commandLine(["arroxy", "setting", "set", "encoders", "--set", `value=${JSON.stringify(own)}`])}`,
+      "    your numbers as they are now: change one or add more; an encoder or a word left out takes Arroxy's",
+      "    encoders as --set names them, in the order above: libx264, libx265, h264_videotoolbox",
+    ].join("\n"),
+  );
+  expect(table).not.toContain("value:");
+  // With none of the user's own, the change is an example.
+  expect(await shown("encoders", undefined)).toContain(
+    `  change a number: ${commandLine(["arroxy", "setting", "set", "encoders", "--set", 'value=[{"encoder":"libx264","quality":{"auto":22}}]'])}\n    an example: your numbers replace all you set before; an encoder or a word left out takes Arroxy's`,
+  );
+  // The encoder left unset says what Arroxy ships above the cards, as any setting does.
+  const unset = await run(["setting", "show", "encoder"], (_, payload) =>
+    (payload["ref"] as Obj)["_tag"] === "queue"
+      ? queue
+      : { ...setting("encoder", undefined), spec: {}, userSet: false, shipped: "auto" },
+  );
+  expect(unset.printed).toContain("\n  value: auto (what Arroxy ships)\n  graphics cards:\n");
+  expect(await shown("encoder", "auto")).toContain(
+    [
+      "  value: auto",
+      "  graphics cards:",
+      "    Apple graphics card, H.264: failed Arroxy's test, so the processor converts",
+      "  each encoder's numbers: arroxy setting show encoders",
+    ].join("\n"),
+  );
+});
+
+it("a setting whose offer is pending says it is still looking and its actions may change, and one that isn't says nothing of it", async () => {
+  // Hand-written, modeled on get's answer for a setting (records.ts).
+  const record = (key: string, pending: boolean) => ({
+    _tag: "setting",
+    ref: { _tag: "setting", key },
+    revision: "1",
+    message: "m",
+    notices: [],
+    actions: [],
+    userSet: false,
+    ...(pending ? { pending: true } : {}),
+  });
+  const shown = async (key: string, pending: boolean) =>
+    (await run(["setting", "show", key], () => record(key, pending))).printed;
+  expect(await shown("browser", true)).toContain(
+    "still looking for what it offers: the actions below may change",
+  );
+  expect(await shown("browser", false)).not.toContain("still looking");
+});
+
+// Release 1's core builds links alone: add and plan take a link, and a file on disk, which the
+// core refuses at its input, is named as the person typed it, among any links beside it.
+it.each([["add"], ["plan"]])(
+  "%s takes a link, says so in its help, and names the file it can't take",
+  async (command) => {
+    const logged: Array<string> = [];
+    vi.spyOn(console, "log").mockImplementation((s) => void logged.push(String(s)));
+    expect((await run([command, "--help"], () => ({}))).code).toBe(0);
+    const help = logged.join("\n");
+    expect(help).toMatch(/<link\.{0,3}>/);
+    expect(help).not.toMatch(/or a file on the core's machine/);
+    const refusedAt = (index: number) => () =>
+      new Refused({
+        refusal: {
+          _tag: "not_built",
+          message: "This core doesn't serve this yet",
+          problems: [
+            {
+              path: command === "add" ? ["inputs", index] : ["of", "inputs", index],
+              code: "file_not_built",
+              message: "a file on disk as an input",
+            },
+          ],
+        },
+      });
+    const words = "Arroxy can't take a file from disk yet; give it a link";
+    // This very file exists, so it is typed as a file input, which the core refuses.
+    const alone = await run([command, import.meta.filename], refusedAt(0));
+    expect(alone.code).toBe(1);
+    expect(alone.printed).toContain(`${import.meta.filename}: ${words}`);
+    expect(alone.printed).not.toMatch(/inputs:|link:|not built yet/);
+    expect(alone.printed.trim()).toBe(`${import.meta.filename}: ${words}`);
+    // With links around it, the problem names the file by its place among them.
+    const among = await run(
+      [command, "https://example.com/a", import.meta.filename, "https://example.com/b"],
+      refusedAt(1),
+    );
+    expect(among.code).toBe(1);
+    expect(among.printed).toContain(`${import.meta.filename}: ${words}`);
+    expect(among.printed).not.toContain("https://example.com/a:");
+    expect(among.printed).not.toContain("link:");
+    expect(among.printed).not.toContain("doesn't serve this");
+    // Beside a problem that isn't the file's, the refusal's own sentence leads.
+    const beside = await run(
+      [command, import.meta.filename],
+      () =>
+        new Refused({
+          refusal: {
+            _tag: "not_built",
+            message: "This core doesn't serve this yet",
+            problems: [
+              {
+                path: command === "add" ? ["inputs", 0] : ["of", "inputs", 0],
+                code: "file_not_built",
+                message: "a file on disk as an input",
+              },
+              { path: ["start"], code: "not_built", message: "subscriptions" },
+            ],
+          },
+        }),
+    );
+    expect(beside.printed).toContain("This core doesn't serve this yet");
+    expect(beside.printed).toContain(`${import.meta.filename}: ${words}`);
+  },
+);
+
+it.each([
+  // Links or --from: neither is required alone, so the command says so.
+  [
+    ["add"],
+    ["Name a link to add, or --from a file of links", "Everything it takes: arroxy add --help"],
+  ],
+  [
+    ["tsak", "list"],
+    ['arroxy has no command "tsak". Did you mean task?', "Everything it takes: arroxy --help"],
+  ],
+  [
+    ["task", "pauze", "1"],
+    [
+      'arroxy task has no command "pauze". Did you mean pause?',
+      "Everything it takes: arroxy task --help",
+    ],
+  ],
+  [
+    ["ite"],
+    [
+      'arroxy has no command "ite". Did you mean item or site?',
+      "Everything it takes: arroxy --help",
+    ],
+  ],
+  [["xyzzy"], ['arroxy has no command "xyzzy".', "Everything it takes: arroxy --help"]],
+  [
+    ["add", "--quality.heigth", "1080", "https://example.test/v"],
+    [
+      "arroxy add has no flag --quality.heigth. Did you mean --quality.height?",
+      "Everything it takes: arroxy add --help",
+    ],
+  ],
+  [
+    ["add", "--qualty", "1080", "https://example.test/v"],
+    ["arroxy add has no flag --qualty.", "Everything it takes: arroxy add --help"],
+  ],
+  // A flag that is the front of a group of flags, as --quality is of --quality.height and the
+  // others, up to three of them, in the order the help lists them.
+  [
+    ["add", "--quality", "1080", "https://example.test/v"],
+    [
+      "arroxy add has no flag --quality. Did you mean --quality.height, --quality.frame-rate, or --quality.hdr?",
+      "Everything it takes: arroxy add --help",
+    ],
+  ],
+  // Or most of the name of one flag of it, up to the dash before its last word.
+  [
+    ["add", "--quality.frame", "30", "https://example.test/v"],
+    [
+      "arroxy add has no flag --quality.frame. Did you mean --quality.frame-rate?",
+      "Everything it takes: arroxy add --help",
+    ],
+  ],
+  // Typed before the command, where the flags are not add's: no hint of flags the command named doesn't have.
+  [
+    ["--quality", "add", "https://example.test/v"],
+    ["arroxy has no flag --quality.", "Everything it takes: arroxy add --help"],
+  ],
+  // A command that parsed but lacks what names its record.
+  [
+    ["task", "show"],
+    ["Name the task, as arroxy task list shows it", "Everything it takes: arroxy task show --help"],
+  ],
+] as const)(
+  "a mistyped command or flag prints its error on the first line, then only the command that shows the rest, and exits 2: %j",
+  async (args, printed) => {
+    const core = await fakeCore({ answer: () => served() });
+    const r = await runMain(args, core.dir);
+    expect(r.code).toBe(2);
+    expect(r.printed.split("\n").filter((l) => l !== "")).toEqual(printed);
+    expect(r.printed.startsWith("\n")).toBe(false);
+  },
+);
+
+it.each([
+  [["tsak", "list"], 'arroxy has no command "tsak". Did you mean task?'],
+  [
+    ["add", "--quality.heigth", "1080", "https://example.test/v"],
+    "arroxy add has no flag --quality.heigth. Did you mean --quality.height?",
+  ],
+  [["add", "--qualty", "1080", "https://example.test/v"], "arroxy add has no flag --qualty."],
+] as const)(
+  "with --json, a mistyped command or flag prints one usage error object on stdout, nothing on stderr, and exits 2: %j",
+  async (args, message) => {
+    const core = await fakeCore({ answer: () => served() });
+    const r = await runMain([...args, "--json"], core.dir);
+    expect(r.code).toBe(2);
+    expect(r.standard).toBe(
+      `${JSON.stringify({ type: "error", value: { code: "usage", message } })}\n`,
+    );
+    expect(r.printed).toBe(r.standard);
+  },
+);
+
+it("with --json, a mistyped command's error is in English whatever language the terminal asks for", async () => {
+  const core = await fakeCore({ answer: () => served() });
+  vi.stubEnv("LC_ALL", "es_ES.UTF-8");
+  const r = await runMain(["xyzzy", "--json"], core.dir);
+  expect(JSON.parse(r.standard)).toEqual({
+    type: "error",
+    value: { code: "usage", message: 'arroxy has no command "xyzzy".' },
+  });
+  const text = await runMain(["xyzzy"], core.dir);
+  expect(text.printed).toContain('no tiene el comando "xyzzy"');
+});
+
+it("top-level help's first example adds a whole https link a newcomer can paste as it is", async () => {
+  const core = await fakeCore({ answer: () => served() });
+  const r = await runMain(["--help"], core.dir);
+  expect(r.code).toBe(0);
+  const examples = (r.printed.split("EXAMPLES")[1] ?? "").split("\n").map((l) => l.trim());
+  expect(examples.find((l) => l.startsWith("arroxy "))).toBe(
+    "arroxy add https://www.youtube.com/watch?v=jNQXAC9IVRw",
+  );
+});
+
+it("help with no core answering shows daemon, says most commands are missing and why no core answered, and exits 0", async () => {
+  const none = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-cli-"));
+  // A core that drops every connection before its proof.
+  const dropping = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-cli-"));
+  const endpoint =
+    process.platform === "win32"
+      ? `\\\\.\\pipe\\${path.basename(dropping)}`
+      : path.join(dropping, "s");
+  const server = net.createServer((c) => c.destroy());
+  await new Promise<void>((r) => server.listen(endpoint, r));
+  // Hand-written, as the daemon writes it (`writeDiscovery`).
+  const discovery = { format: 1, endpoint, pid: 1, pidStartedAt: "0", startId: "s", token: "t" };
+  fs.writeFileSync(path.join(dropping, "discovery.json"), JSON.stringify(discovery));
+  cleanups.push(() => {
+    server.close();
+    for (const d of [none, dropping]) fs.rmSync(d, { recursive: true, force: true });
+  });
+  // A core that drains, as on Quit, is no core to start another beside.
+  const draining = await fakeCore({ state: () => ({ code: "stopping" }) });
+  // A global flag's value is no command word.
+  for (const [args, dir, why, opens] of [
+    [["--help"], none, `dev.ts start --data ${shellWord(none)}`, false],
+    [["--log-level", "debug", "--help"], none, `dev.ts start --data ${shellWord(none)}`, false],
+    [["--help"], dropping, "closed the connection", false],
+    [["--help"], draining.dir, "The Arroxy core is stopping.", false],
+    // A command's own help comes from the core, so from the app it opens the
+    // app as any command does; if that fails, it gets this one.
+    [["profile", "--help"], none, `dev.ts start --data ${shellWord(none)}`, true],
+  ] as const) {
+    // The top-level help only looks, so with no core it answers at once.
+    const opened: Array<string> = [];
+    const open: Start = (folder) => {
+      opened.push(folder);
+      return Effect.fail(new ConnectError({ code: "none_running", message: "none running" }));
+    };
+    const r = await runMain(args, dir, open);
+    expect(opened).toEqual(opens ? [dir] : []);
+    expect(r.code).toBe(0);
+    expect(r.printed).toMatch(/SUBCOMMANDS\s+daemon\b/);
+    expect(r.printed).toContain("Most commands come from the core, so they are missing below.");
+    expect(r.printed).toContain(why);
+    // The everyday job is still a copyable line, which opens the app when run.
+    expect(r.printed).toContain("arroxy add https://www.youtube.com/watch?v=jNQXAC9IVRw");
+  }
+});
+
+it("a command that has to open the app says so before it waits for the core, in text and not in JSON, so the first start's minute isn't a silent hang", async () => {
+  const none = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-cli-"));
+  cleanups.push(() => fs.rmSync(none, { recursive: true, force: true }));
+  const open: Start = () =>
+    Effect.fail(new ConnectError({ code: "none_running", message: "none running" }));
+  const text = await runMain(["ad"], none, open);
+  expect(text.standard).not.toContain("Opening Arroxy");
+  expect(text.printed.split("\n")[0]).toBe(
+    "Opening Arroxy to start its core, which can take a minute the first time.",
+  );
+  const json = await runMain(["--json", "ad"], none, open);
+  expect(json.printed).not.toContain("Opening Arroxy");
+  // A core that runs already needs no app opened, so nothing is said.
+  const core = await fakeCore({ answer: () => served() });
+  const running = await runMain(["task", "list"], core.dir, () => Effect.succeed("own"));
+  expect(running.printed).not.toContain("Opening Arroxy");
+});
+
+// A core that says starting for its first few handshakes, then ready.
+const startingCore = () => {
+  let handshakes = 0;
+  return fakeCore({
+    state: () => ({ code: handshakes++ < 4 ? "starting" : "ready" }),
+    answer: () => served(),
+  });
+};
+const waitingLine = "Waiting for Arroxy's core to start";
+
+it("a command that finds the core still starting says it is waiting for it before it waits, once, on its error output", async () => {
+  const text = await runMain(["task", "list"], (await startingCore()).dir);
+  expect(text.printed.split(waitingLine).length - 1).toBe(1);
+  expect(text.standard).not.toContain(waitingLine);
+});
+
+it("a command that finds the core still starting says nothing of it in JSON", async () => {
+  const json = await runMain(["--json", "task", "list"], (await startingCore()).dir);
+  expect(json.printed).not.toContain(waitingLine);
+});
+
+it("a command that opens the app, which starts the core, says it opens the app and adds nothing for the wait", async () => {
+  const none = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-cli-"));
+  cleanups.push(() => fs.rmSync(none, { recursive: true, force: true }));
+  const coming = await startingCore();
+  const open: Start = (data) =>
+    Effect.sync(() => {
+      fs.copyFileSync(path.join(coming.dir, "discovery.json"), path.join(data, "discovery.json"));
+      return "own" as const;
+    });
+  const opened = await runMain(["task", "list"], none, open);
+  expect(opened.printed).toContain("Opening Arroxy");
+  expect(opened.printed).not.toContain(waitingLine);
+});
+
+it("a command run with no app, finding a daemon that holds the folder but hasn't listened yet, says it waits for the core, once and not in JSON, and then uses it", async () => {
+  const ready = await fakeCore({ answer: () => served() });
+  const waiting = "Waiting for Arroxy's core to start";
+  const run = async (args: ReadonlyArray<string>) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-cli-"));
+    cleanups.push(() => fs.rmSync(dir, { recursive: true, force: true }));
+    // The daemon listens as the wait begins, which reads the lock a second time.
+    let reads = 0;
+    lockRead.read = (data) => {
+      if (++reads === 2)
+        fs.copyFileSync(path.join(ready.dir, "discovery.json"), path.join(data, "discovery.json"));
+      return true;
+    };
+    try {
+      return await runMain(args, dir);
+    } finally {
+      lockRead.read = undefined;
+    }
+  };
+  expect((await run(["task", "list"])).printed.split(waiting).length - 1).toBe(1);
+  expect((await run(["--json", "task", "list"])).printed).not.toContain(waiting);
+});
+
+it("daemon stop says it waits for a core that is starting, before it reads what stopping cuts short", async () => {
+  let handshakes = 0;
+  const core = await fakeCore({
+    state: () => ({ code: handshakes++ < 3 ? "starting" : "ready" }),
+    answer: () => ({ ifStopped: [] }),
+  });
+  const stopped = await runMain(["daemon", "stop", "--yes"], core.dir);
+  expect(stopped.printed.split("Waiting for Arroxy's core to start").length - 1).toBe(1);
+});
+
+it("the top-level help replaces a core from an older app as every command does, so it never answers from a stale one, and says it opens the app", async () => {
+  const stale = await fakeCore({ app: "0.0.0-alpha", answer: () => served() });
+  const opened: Array<string> = [];
+  const open: Start = (folder) => {
+    opened.push(folder);
+    return Effect.fail(new ConnectError({ code: "none_running", message: "none running" }));
+  };
+  const r = await runMain(["--help"], stale.dir, open);
+  expect(opened).toEqual([stale.dir]);
+  expect(r.printed.split("\n")[0]).toBe(
+    "Opening Arroxy to start its core, which can take a minute the first time.",
+  );
+  expect(r.code).toBe(0);
+});
+
+it("a command whose start finds a drain that began after the first look, and so starts twice, says it opens the app once", async () => {
+  const draining = await fakeCore({ state: () => ({ code: "stopping" }) });
+  const ready = await fakeCore({ answer: () => served() });
+  const none = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-cli-"));
+  cleanups.push(() => fs.rmSync(none, { recursive: true, force: true }));
+  const discover = (from: string) =>
+    fs.copyFileSync(path.join(from, "discovery.json"), path.join(none, "discovery.json"));
+  let starts = 0;
+  // The first start meets the drain of another's start, the second its own core.
+  const open: Start = () =>
+    Effect.sync(() => {
+      starts++;
+      discover(starts === 1 ? draining.dir : ready.dir);
+      return starts === 1 ? ("other" as const) : ("own" as const);
+    });
+  const r = await runMain(["task", "list"], none, open);
+  expect({ starts, said: r.printed.split("Opening Arroxy").length - 1 }).toEqual({
+    starts: 2,
+    said: 1,
+  });
+});
+
+it("completions with no core answering say to start one and exit 4, never a script missing the core's commands", async () => {
+  const none = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-cli-"));
+  cleanups.push(() => fs.rmSync(none, { recursive: true, force: true }));
+  const r = await runMain(["--completions", "zsh"], none);
+  expect(r.code).toBe(4);
+  expect(r.printed).toContain("No Arroxy core is running.");
+  expect(r.printed.trim().split("\n").at(-1)).toMatch(/^What works without it: .* --help$/);
+  expect(r.printed).not.toContain("compdef");
+});
+
+it("a core whose start failed is shown by its reason, with what the message doesn't say and how to restart it once fixed, from a newer Arroxy where that one started it, in text and in JSON", async () => {
+  const failure = {
+    code: "migration_failed",
+    params: { schema: 7, backup: "/data/arroxy.db.backup" },
+    message: "Updating the database failed at version 7",
+  } as const;
+  const failed = () => ({ code: "failed", params: { reason: failure } }) as never;
+  const core = await fakeCore({ state: failed });
+  const newer = await fakeCore({ state: failed, app: "999.0.0" });
+  const text = await runMain(["show", "queue"], core.dir);
+  const json = await runMain(["--json", "show", "queue"], core.dir);
+  const fromNewer = await runMain(["show", "queue"], newer.dir);
+  const [first, second, hint] = text.printed.trim().split("\n");
+  expect({
+    text: [first, second],
+    json: JSON.parse(json.printed).value.failure,
+    newer: fromNewer.printed.trim().split("\n").slice(-2),
+    codes: [text.code, json.code, fromNewer.code],
+  }).toEqual({
+    text: [
+      "The Arroxy core couldn't start: Updating the database failed at version 7",
+      "backup: /data/arroxy.db.backup",
+    ],
+    json: failure,
+    newer: [
+      "A newer version of Arroxy started it: fix that, then restart it from that version.",
+      expect.stringMatching(/^What works without it: .* --help$/),
+    ],
+    codes: [4, 4, 4],
+  });
+  // A checkout's core is its dev daemon of that folder: stopped, then started anew.
+  expect(hint).toMatch(/^Fix that, then restart this checkout's dev daemon: /);
+  expect(hint).toContain(`dev.ts stop --data ${shellWord(core.dir)}`);
+  expect(hint).toContain(`dev.ts start --data ${shellWord(core.dir)}`);
+});
+
+it("a core that is stopping is shown as stopping, with how to start one once it has, and exits 4", async () => {
+  const core = await fakeCore({ state: () => ({ code: "stopping" }) });
+  const r = await runMain(["show", "queue"], core.dir);
+  const [first, next] = r.printed.trim().split("\n");
+  expect({ first, hint: next?.startsWith("Once it has stopped: "), code: r.code }).toEqual({
+    first: "The Arroxy core is stopping.",
+    hint: true,
+    code: 4,
+  });
+});
+
+it("task wait whose core ended its watch before it closed the session says Arroxy was stopped, with how to start one, in text and in JSON, and exits 4; one whose session closed under its watch is not told it was stopped", async () => {
+  const closed = new ConnectError({ code: "closed", message: "The connection closed" });
+  // A stopping core ends each watch before it closes the session.
+  const stopped = await run(["task", "wait", "7"], () => closed, []);
+  const [first, next] = stopped.printed.trim().split("\n");
+  expect({
+    first,
+    hint: next?.startsWith("Start this checkout's dev daemon: "),
+    code: stopped.code,
+  }).toEqual({ first: "Arroxy was stopped.", hint: true, code: 4 });
+  // What an agent reads.
+  const json = await run(["--json", "task", "wait", "7"], () => closed, []);
+  expect(JSON.parse(json.printed)).toMatchObject({ type: "error", value: { code: "stopped" } });
+  const lost = await run(["task", "wait", "7"], () => closed, [closed]);
+  expect(lost.printed).not.toContain("Arroxy was stopped");
+});
+
+// Hand-written, modeled on WaitAnswer (calls.ts): settled, no one asked.
+const settled = {
+  settled: true,
+  groups: [],
+  onPerson: { count: 0, of: { _tag: "task", where: {} }, tasks: [] },
+};
+
+it("an add that settles with a list task that turned its entries away for having none of the kind says so, with its fix's command, under the counts", async () => {
+  // Hand-written, modeled on WaitAnswer, TaskRecord, the notice's contract and its edit (calls.ts, records.ts, codes.ts, writes.ts).
+  const tasks = { _tag: "task", where: { add: ["k"] } };
+  const fix = {
+    _tag: "edit",
+    batch: [{ ref: task7.ref, patch: { again: { kind: "audio" } }, revision: "r1" }],
+  };
+  const r = await run(
+    ["add", "https://x.test/album"],
+    (m) =>
+      m === "add"
+        ? {
+            outcome: "created",
+            add: { _tag: "add", key: "k" },
+            tasks: [{ ref: task7.ref, input: 0, state: { _tag: "active" } }],
+            skipped: [],
+            notices: [],
+          }
+        : m === "wait"
+          ? {
+              settled: true,
+              groups: [{ key: { state: "done" }, count: 1, of: tasks }],
+              onPerson: { count: 0, of: tasks, tasks: [] },
+            }
+          : m === "find"
+            ? {
+                records: [
+                  {
+                    _tag: "task",
+                    ref: task7.ref,
+                    summary: { link: "https://x.test/album", title: "Fixture album" },
+                    notices: [
+                      {
+                        code: "entries_wrong_kind",
+                        params: {
+                          count: 3,
+                          kind: "video",
+                          has: ["audio"],
+                          keptNone: true,
+                          entryWord: "items",
+                        },
+                        message: "3 entries have no video part, so they weren't downloaded",
+                        id: "n1",
+                        cause: "choice",
+                        at: "2026-11-25T00:00:00Z",
+                        actions: [
+                          {
+                            code: "take_kind",
+                            params: { kind: "audio" },
+                            message: "Download as audio",
+                            call: fix,
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                ],
+              }
+            : {},
+    [],
+    undefined,
+    newer({
+      code: "take_kind",
+      kind: "action",
+      carries: "call",
+      on: ["task"],
+      message: "Download the audio only",
+      params: { type: "object", properties: {} },
+    }),
+  );
+  expect(r.calls.find((c) => c.method === "find")?.payload).toEqual({
+    of: {
+      _tag: "task",
+      where: { add: ["k"], listTask: true },
+    },
+  });
+  expect(r.printed).toContain(
+    [
+      "1 done",
+      'task 7 "Fixture album": 3 items have no video part, so they weren\'t downloaded',
+      "  Download the audio only: arroxy task take-kind 7 --from notice:n1",
+      "",
+    ].join("\n"),
+  );
+  expect(r.code).toBe(0);
+});
+
+it("an add that settles with a list task whose notice offers a fix says it, with the command show writes", async () => {
+  // Hand-written, modeled on the add test above and `kept_first`'s offer of the rest (codes.ts): a notice that is no why-nothing-was-made one, offering a fix.
+  const tasks = { _tag: "task", where: { add: ["k"] } };
+  const fix = { _tag: "add", inputs: [{ _tag: "link", url: "https://x.test/c" }] };
+  const r = await run(["add", "https://x.test/c"], (m) =>
+    m === "add"
+      ? {
+          outcome: "created",
+          add: { _tag: "add", key: "k" },
+          tasks: [{ ref: task7.ref, input: 0, state: { _tag: "active" } }],
+          skipped: [],
+          notices: [],
+        }
+      : m === "wait"
+        ? {
+            settled: true,
+            groups: [{ key: { state: "done" }, count: 1, of: tasks }],
+            onPerson: { count: 0, of: tasks, tasks: [] },
+          }
+        : m === "find"
+          ? {
+              records: [
+                {
+                  _tag: "task",
+                  ref: task7.ref,
+                  summary: { link: "https://x.test/c", title: "A channel" },
+                  notices: [
+                    {
+                      code: "kept_first",
+                      params: { count: 3 },
+                      message: "Kept the first 3",
+                      id: "n1",
+                      actions: [{ code: "polish", message: "Polish it", call: fix }],
+                    },
+                  ],
+                },
+              ],
+            }
+          : {},
+  );
+  expect(r.printed).toContain(
+    [
+      'task 7 "A channel": Kept the first 3',
+      "  Polish it: arroxy task polish 7 --from notice:n1",
+      "",
+    ].join("\n"),
+  );
+  expect(r.printed).not.toContain("arroxy call");
+  expect(r.code).toBe(0);
+});
+
+it("--timeout takes a length as a person types it and asks the core to wait that long, on task wait, add and answer", async () => {
+  const timeoutOf = (r: Awaited<ReturnType<typeof run>>) =>
+    r.calls.find((c) => c.method === "wait")?.payload["timeout"];
+  // A bare number is seconds.
+  for (const [typed, ms] of [
+    ["10m", 600_000],
+    ["30s", 30_000],
+    ["1h", 3_600_000],
+    ["1h30m", 5_400_000],
+    ["45", 45_000],
+  ] as const) {
+    const r = await run(["task", "wait", "7", "--timeout", typed], () => settled);
+    expect({ typed, timeout: timeoutOf(r), code: r.code }).toEqual({ typed, timeout: ms, code: 0 });
+  }
+  // Hand-written, modeled on AddReport (calls.ts).
+  const added = await run(["add", "https://x.test/a", "--timeout", "2m"], (m) =>
+    m === "add"
+      ? {
+          outcome: "created",
+          add: { _tag: "add", key: "k" },
+          tasks: [{ ref: task7.ref, input: 0, state: { _tag: "active" } }],
+          skipped: [],
+          notices: [],
+        }
+      : settled,
+  );
+  expect(timeoutOf(added)).toBe(120_000);
+  const answered = await run(["answer", "7", "--keep", "2", "--timeout", "90s"], (m) =>
+    m === "get" ? asking : m === "wait" ? settled : changed,
+  );
+  expect(timeoutOf(answered)).toBe(90_000);
+});
+
+it("--timeout of a length it can't read is a usage error naming the forms, and nothing is sent", async () => {
+  // As the CLI runs, against a core: the error first, then where to see the rest.
+  const waits: Array<unknown> = [];
+  const core = await fakeCore({
+    answer: (m, payload) => (m === "wait" && waits.push(payload), served()),
+  });
+  const asRun = await runMain(["task", "wait", "7", "--timeout", "soon"], core.dir);
+  expect(asRun.code).toBe(2);
+  expect(asRun.printed.trimStart()).toMatch(/^(ERROR\s+)?Invalid value for flag --timeout/);
+  for (const form of ["30s", "10m", "1h30m"]) expect(asRun.printed).toContain(form);
+  expect(waits).toEqual([]);
+  // The other shapes of a length that can't be read, in process.
+  const logged: Array<string> = [];
+  vi.spyOn(console, "error").mockImplementation((s) => void logged.push(String(s)));
+  for (const typed of ["0", "10ms", "1.5h"]) {
+    logged.length = 0;
+    const r = await run(["task", "wait", "7", "--timeout", typed], () => settled);
+    expect({ typed, code: r.code, calls: r.calls }).toEqual({ typed, code: 2, calls: [] });
+    expect(logged.join("\n")).toContain("Invalid value for flag --timeout");
+    for (const form of ["30s", "10m", "1h30m"]) expect(logged.join("\n")).toContain(form);
+  }
+});
+
+// A client that can't open a session still learns how to update.
+it("daemon status says how to take the update the core offers, even without a session", async () => {
+  const core = await fakeCore({
+    contract: CONTRACT_VERSION + 1,
+    update: {
+      version: "2.0.0",
+      how: {
+        code: "steps",
+        params: { command: "flatpak update io.github.antonio_orionus.Arroxy" },
+      },
+    },
+  });
+  const r = await runMain(["daemon", "status"], core.dir);
+  expect(r.printed).toContain(
+    "Version 2.0.0 is out. To update, run this in a terminal on the computer Arroxy runs on:\n  flatpak update io.github.antonio_orionus.Arroxy",
+  );
+});
+
+it("daemon status names the older side of a contract mismatch, and exits 4", async () => {
+  for (const [contract, older] of [
+    [CONTRACT_VERSION - 1, "daemon"],
+    [CONTRACT_VERSION + 1, "client"],
+  ] as const) {
+    const core = await fakeCore({ contract });
+    const r = await runMain(["--json", "daemon", "status"], core.dir);
+    expect(r.code).toBe(4);
+    expect(JSON.parse(r.printed)).toMatchObject({
+      type: "status",
+      value: { versions: { contract }, older },
+    });
+  }
+});
+
+// Bug: before the core's commands existed, `--json` was read by its bare
+// word alone, so `--json=true` printed text and `--json=false` JSON.
+it("builds no command from a core's schema that lacks what it reads it by, and exits 4, saying so as --json is given in any spelling", async () => {
+  const renamed = served() as unknown as { jsonSchema: { $defs: Record<string, unknown> } };
+  renamed.jsonSchema.$defs["FindQueries"] = renamed.jsonSchema.$defs["FindQuery"];
+  delete renamed.jsonSchema.$defs["FindQuery"];
+  const core = await fakeCore({ answer: () => renamed });
+  for (const argv of [
+    ["--json", "task", "list"],
+    ["--json=true", "task", "list"],
+    ["task", "list", "--json", "true"],
+  ]) {
+    const r = await runMain(argv, core.dir);
+    expect(r.code).toBe(4);
+    expect(JSON.parse(r.printed)).toEqual({
+      type: "error",
+      value: expect.objectContaining({ code: "schema_unreadable", missing: ["FindQuery"] }),
+    });
+  }
+  for (const argv of [
+    ["task", "list"],
+    ["--json=false", "task", "list"],
+    ["task", "list", "--json", "false"],
+  ]) {
+    const r = await runMain(argv, core.dir);
+    expect(r.code).toBe(4);
+    expect(r.printed).toMatch(/^[^{].*no command can be built from it/s);
+  }
+});
+
+it("daemon force-stop that kills nothing says why and exits 1", async () => {
+  // A folder whose lock this test holds, with no discovery file naming a daemon.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-cli-"));
+  const lock = new DatabaseSync(path.join(dir, "lock.db"));
+  lock.exec("BEGIN EXCLUSIVE");
+  cleanups.push(() => (lock.close(), fs.rmSync(dir, { recursive: true, force: true })));
+  const r = await runMain(["--json", "daemon", "force-stop"], dir);
+  expect(r.code).toBe(1);
+  expect(JSON.parse(r.printed)).toEqual({
+    type: "error",
+    value: expect.objectContaining({ code: "not_killed", reason: "no_discovery" }),
+  });
+});
+
+it("gets an item's thumbnail by <site>/<id>, saving the picture with --out, and exits 1 while there is none or it can't be saved", async () => {
+  const ref = { _tag: "thumbnail", item: { site: "youtube", id: "vX" } };
+  const picture = {
+    _tag: "thumbnail",
+    ref,
+    revision: "abc",
+    message: "",
+    notices: [],
+    actions: [],
+    type: "image/jpeg",
+    bytes: Buffer.from([0xff, 0xd8, 0xff]).toString("base64"),
+  };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-cli-"));
+  cleanups.push(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const out = path.join(dir, "vX.jpg");
+  const saved = await run(["thumbnail", "show", "youtube/vX", "--out", out], () => picture);
+  expect(saved.code).toBe(0);
+  expect(saved.calls).toEqual([{ method: "get", payload: { ref } }]);
+  expect([...fs.readFileSync(out)]).toEqual([0xff, 0xd8, 0xff]);
+  expect(saved.printed).toContain(`Saved the image/jpeg picture to ${out}`);
+  const nowhere = path.join(dir, "missing", "vX.jpg");
+  const unsaved = await run(["thumbnail", "show", "youtube/vX", "--out", nowhere], () => picture);
+  expect(unsaved.code).toBe(1);
+  expect(unsaved.printed).toContain(`Can't save the picture to ${nowhere}`);
+  const none = await run(["thumbnail", "show", "youtube/vX"], () => ({
+    _tag: "absent",
+    ref,
+    message: "No such thumbnail",
+    nearest: [],
+  }));
+  expect(none.code).toBe(1);
+});
+
+it("a size says how many downloads it starts less the entries the duplicates choice skips, which it names", () => {
+  expect(sizeText({ count: 300, known: true, skipped: 5 })).toBe(
+    "295 downloads (5 already had, left out)",
+  );
+  expect(sizeText({ count: 1200, known: false, skipped: 5 })).toBe(
+    "up to 1,195 downloads (5 already had, left out)",
+  );
+  expect(sizeText({ count: 1, known: true })).toBe("1 download");
+});
+
+// The name of a profile or a group Arroxy ships is the catalog's words, never
+// the core's English message, which a window in another language never shows.
+it("profile list words a shipped profile and group from the catalog, and a name the person gave as it is", async () => {
+  // Hand-written, modeled on settings.ts's records; each `message` is one the catalog doesn't hold.
+  const listed = await run(["profile", "list"], (_method, payload) =>
+    (payload["of"] as Obj)["_tag"] === "profile_group"
+      ? {
+          _tag: "records",
+          records: [
+            {
+              _tag: "profile_group",
+              ref: { _tag: "profile_group", key: "builtin.video" },
+              starting: "video",
+              message: "?",
+            },
+          ],
+        }
+      : {
+          _tag: "records",
+          records: [
+            {
+              _tag: "profile",
+              ref: { _tag: "profile", key: "builtin.best" },
+              builtIn: "best",
+              spec: {},
+              message: "?",
+              group: "builtin.video",
+            },
+            {
+              _tag: "profile",
+              ref: { _tag: "profile", key: "mine" },
+              spec: { name: "My own" },
+              message: "?",
+            },
+          ],
+        },
+  );
+  expect(listed.code).toBe(0);
+  expect(listed.printed.trim().split("\n")).toEqual([
+    "builtin.best  Best quality  (in Video)",
+    "mine  My own",
+  ]);
+});
+
+it("profile list and show name a shipped profile and group a newer core sends by the core's own name, never its code", async () => {
+  // Hand-written, modeled on settings.ts's records, with codes this catalog
+  // doesn't hold, as a newer core sends.
+  const profile = {
+    _tag: "profile",
+    ref: { _tag: "profile", key: "builtin.best_4k" },
+    builtIn: "best_4k",
+    spec: {},
+    message: "Best 4K",
+    group: "builtin.future",
+  };
+  const group = {
+    _tag: "profile_group",
+    ref: { _tag: "profile_group", key: "builtin.future" },
+    starting: "future",
+    message: "Future picks",
+  };
+  const listed = await run(["profile", "list"], (_method, payload) =>
+    (payload["of"] as Obj)["_tag"] === "profile_group"
+      ? { _tag: "records", records: [group] }
+      : { _tag: "records", records: [profile] },
+  );
+  expect(listed.printed.trim().split("\n")).toEqual([
+    "builtin.best_4k  Best 4K  (in Future picks)",
+  ]);
+  const shown = await run(["profile", "show", "builtin.best_4k"], () => profile);
+  expect(shown.printed).toContain("builtin.best_4k: Best 4K");
+});
+
+// Every client shows the same groups (ARCHITECTURE.md, Choices, profiles and
+// settings, "Profile groups"); the CLI's list names each profile's.
+it("profile list names the group each profile is in, by the name that group shows", async () => {
+  // Hand-written, modeled on settings.ts's profile and group records, cut
+  // to what the list prints.
+  const profile = (key: string, message: string, group: string) => ({
+    _tag: "profile",
+    ref: { _tag: "profile", key },
+    message,
+    group,
+  });
+  const listed = await run(["profile", "list"], (_method, payload) =>
+    (payload["of"] as Obj)["_tag"] === "profile_group"
+      ? {
+          _tag: "records",
+          records: [
+            {
+              _tag: "profile_group",
+              ref: { _tag: "profile_group", key: "builtin.video" },
+              message: "Video",
+            },
+            { _tag: "profile_group", ref: { _tag: "profile_group", key: "g1" }, message: "Kids" },
+          ],
+        }
+      : {
+          _tag: "records",
+          records: [
+            profile("builtin.best", "Best quality", "builtin.video"),
+            profile("builtin.480p", "480p video", "g1"),
+          ],
+        },
+  );
+  expect(listed.code).toBe(0);
+  expect(listed.printed.trim().split("\n")).toEqual([
+    "builtin.best  Best quality  (in Video)",
+    "builtin.480p  480p video  (in Kids)",
+  ]);
+});

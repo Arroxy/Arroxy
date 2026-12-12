@@ -1,0 +1,535 @@
+// What the fixture site serves under every dev scenario: one catalog, so
+// on any scenario a person can also paste any other link of it, such as
+// http://fixture.test/item/song.  Hand-written, from the fixture site's own
+// items (@arroxy/fixture-site/site), which model a video site's, a music
+// site's and an image site's.  Its bytes are no real media and no tool is
+// set up, so a download that needs a pass can't finish; a plain file can.
+
+import * as fixture from "@arroxy/fixture-site/site";
+import { artwork, palettes } from "./artwork.ts";
+
+// A small file per id, so hundreds of them stay light: one video part and no
+// sound, so a profile of Audio only turns each away.
+const small = (id: string) => fixture.item(id, 16 * 1024);
+// A video that is one muxed format, picture and sound, as a site serves a short
+// clip: a video profile takes it, and with no tool set up it can't finish, so
+// the lists whose entries are given other video profiles are of these.
+const clip = (id: string, title: string): fixture.Item => {
+  const file = fixture.item(id, 16 * 1024);
+  return Object.assign(file, {
+    title,
+    formats: [
+      {
+        id: "clip",
+        ext: "mp4",
+        type: "video/mp4",
+        get bytes() {
+          return file.bytes;
+        },
+        video: { width: 1280, height: 720, fps: 30, codec: "avc1.64001f" },
+        audio: { codec: "mp4a.40.2", channels: 2, bitrate: 128_000 },
+      },
+    ],
+  });
+};
+const numbered = (prefix: string, n: number) =>
+  Array.from({ length: n }, (_, i) => `${prefix}${String(i + 1).padStart(3, "0")}`);
+const playlist = numbered("p", 5);
+const big = numbered("b", 300);
+const clipBig = numbered("c", 300);
+// More than the thousand past which the core asks the person's yes to a list's size.
+const huge = numbered("h", 1100);
+// A Mix of fifty, which turns at each listing, and an album of eight tracks.
+const mix = numbered("m", 50);
+const dated = numbered("d", 60);
+const album = numbered("t", 8);
+// Members-only videos, and files each listed as bigger than any disk, for
+// the queue at scale (scenarios/queueAtScale.ts).
+const membersOnly = numbered("s", 30);
+const oversize = numbered("o", 20);
+// A file whose listing gives it a size no disk has free, so a download of it
+// waits for room in its folder; its bytes are few, as it is never fetched.
+const tooBig = (id: string): fixture.Item => {
+  const file = small(id);
+  return {
+    ...file,
+    title: `Fixture ${id}, too big for any disk`,
+    formats: file.formats.map((f) => ({ ...f, listedSize: 2 ** 50 })),
+  };
+};
+// What a listing shows of a video past its title: how long it runs and when it went up, in no
+// order, so a date order and a position order differ.
+const shown = (i: number) => ({
+  duration: 45 + ((i * 37) % 600),
+  date: new Date(Date.UTC(2026, 7, 25) - ((i * 13) % 90) * 86_400_000).toISOString().slice(0, 10),
+});
+// Videos to pick a part of: a course of 3:22:50 in 19 chapters, as a video
+// site lists a long one, the first unnumbered and the rest numbered in
+// their titles (modeled on a real course's description); a talk of 42:17
+// with no chapters; and a video whose site gives no length.
+const clock = (t: string) =>
+  t
+    .split(":")
+    .map(Number)
+    .reduce((a, n) => a * 60 + n, 0);
+const courseChapters = [
+  ["Introduction", "0:00"],
+  ["01- Epic Games Launcher, Unreal Engine Installation, Interface & Navigation", "1:04"],
+  ["02- Levels & Sub Levels", "37:19"],
+  ["03- Blocking, Third Person Character, Camera", "48:07"],
+  ["04- Quixel Megascans Library, Material Instances and LODs", "1:02:01"],
+  ["05- Nanite", "1:25:53"],
+  ["06- Modular Design And Engine Optimization", "1:30:54"],
+  [
+    "07- Organizing Your 3D Scene Efficiently, Grouping, Parenting and packed level actor",
+    "1:46:00",
+  ],
+  ["08- Pattern Tools", "1:55:58"],
+  ["09- Landscape", "2:02:01"],
+  ["10- Water", "2:15:13"],
+  ["11- 3D Kitbashing", "2:20:33"],
+  ["12- Adding, Importing, and Scattering Props, Asset Migration Guide", "2:25:29"],
+  ["13- Assets Color Adjustments", "2:32:03"],
+  ["14- Foliage Tools", "2:37:09"],
+  ["15- Decals", "2:53:31"],
+  ["16- Layers", "3:01:15"],
+  ["17- Lighting", "3:03:18"],
+  ["18- Sequencer & Camera Movement", "3:17:09"],
+] as const;
+const courseLength = clock("3:22:50");
+const partItems = (): ReadonlyArray<fixture.Item> => [
+  {
+    ...fixture.video("course"),
+    title: "Unreal Engine 5 for Beginners: full course",
+    duration: courseLength,
+    chapters: courseChapters.map(([title, start], i) => ({
+      title,
+      start: clock(start),
+      end: i + 1 < courseChapters.length ? clock(courseChapters[i + 1]![1]) : courseLength,
+    })),
+  },
+  { ...fixture.video("talk"), title: "A talk with no chapters", duration: clock("42:17") },
+  { ...fixture.video("nolength"), title: "A video whose length its site doesn't say" },
+];
+
+// What the README's screenshots show (scenarios/readme.ts): plain titles and
+// channels, invented for it and naming no one, on the fixture's own bytes
+// and drawn thumbnails (artwork.ts).
+// Small, as a few-minute clip's file: the site makes each file's bytes in
+// memory, and the scenario's test downloads them on a runner shared with
+// the rest of the suite.
+const MB = 1024 * 1024;
+type Sky = keyof typeof palettes;
+type ReadmeFile = {
+  readonly id: string;
+  readonly title: string;
+  readonly by: string;
+  readonly size: number;
+  readonly sky: Sky;
+};
+// A drawn landscape (artwork.ts) in the sky that fits its title, drawn on
+// its first read: drawing them all took half the catalog's build, which
+// every scenario's site waits for, and only the README's scenarios show one.
+const drawn = (id: string, sky: Sky): ReadonlyArray<fixture.Thumbnail> => {
+  let made: Uint8Array | undefined;
+  return [
+    {
+      id: "art",
+      ext: "png",
+      type: "image/png",
+      width: 320,
+      height: 180,
+      get bytes() {
+        return (made ??= artwork(id, palettes[sky]));
+      },
+    },
+  ];
+};
+const readmeFile = (f: ReadmeFile): fixture.Item =>
+  Object.assign(fixture.item(f.id, Math.round(f.size)), {
+    title: f.title,
+    catalog: { uploader: f.by },
+    thumbnails: drawn(f.id, f.sky),
+  } satisfies Partial<fixture.Item>);
+/** The README's plain files, and its playlist and the lessons in it. */
+export const readme = {
+  done: [
+    {
+      id: "r-bread",
+      title: "Making bread at home",
+      by: "Home Baking",
+      size: 2.3 * MB,
+      sky: "sunset",
+    },
+    { id: "r-maps", title: "A short history of maps", by: "Map Room", size: 4.1 * MB, sky: "dawn" },
+    {
+      id: "r-garden",
+      title: "Spring garden tour",
+      by: "Garden Notes",
+      size: 1.7 * MB,
+      sky: "spring",
+    },
+    {
+      id: "r-lake",
+      title: "Morning walk by the lake",
+      by: "Lakeside Walks",
+      size: 3.2 * MB,
+      sky: "morning",
+    },
+  ],
+  running: [
+    {
+      id: "r-train",
+      title: "Night train through the mountains",
+      by: "Rail Journeys",
+      size: 9.6 * MB,
+      sky: "night",
+    },
+    {
+      id: "r-city",
+      title: "City lights at blue hour",
+      by: "Night Walks",
+      size: 7.4 * MB,
+      sky: "neon",
+    },
+    {
+      id: "r-snow",
+      title: "Snowfall in a mountain cabin",
+      by: "Quiet Sounds",
+      size: 6.2 * MB,
+      sky: "morning",
+    },
+  ],
+  waiting: [
+    {
+      id: "r-bicycle",
+      title: "How to fix a bicycle chain",
+      by: "Bike Shed",
+      size: 2.8 * MB,
+      sky: "dusk",
+    },
+    { id: "r-rain", title: "Ten minutes of rain", by: "Quiet Sounds", size: 1.2 * MB, sky: "rain" },
+  ],
+  // The site's name that reads as a real one's, for links shown to people.
+  host: fixture.SHOWN_HOST,
+  list: "Guitar for beginners",
+  listId: "r-guitar",
+  lessons: [
+    "Lesson 1: Holding the guitar",
+    "Lesson 2: Tuning by ear",
+    "Lesson 3: Your first chords",
+    "Lesson 4: Strumming patterns",
+    "Lesson 5: Your first song",
+  ],
+} as const satisfies {
+  readonly done: ReadonlyArray<ReadmeFile>;
+  readonly running: ReadonlyArray<ReadmeFile>;
+  readonly waiting: ReadonlyArray<ReadmeFile>;
+  readonly host: string;
+  readonly list: string;
+  readonly listId: string;
+  readonly lessons: ReadonlyArray<string>;
+};
+const lessonSkies: ReadonlyArray<Sky> = ["sunset", "neon", "dusk", "storm", "dawn"];
+const readmeLessons = () =>
+  readme.lessons.map((title, i) => ({
+    ...clip(`r-lesson${i + 1}`, title),
+    catalog: { uploader: "Guitar Corner" },
+    thumbnails: drawn(`r-lesson${i + 1}`, lessonSkies[i]!),
+  }));
+// The share card's paste: a video in the channel's playlist that its Explore shows.
+const readmeCoast = () =>
+  (
+    [
+      ["Harbour at sunrise", "morning"],
+      ["Lighthouse coast at night", "night"],
+      ["Fog over the cliffs", "rain"],
+      ["Tide pools at noon", "spring"],
+    ] as const
+  ).map(([title, sky], i) => ({
+    ...clip(`r-coast${i + 1}`, title),
+    catalog: { uploader: "Slow Sky Films" },
+    thumbnails: drawn(`r-coast${i + 1}`, sky),
+  }));
+// The README's videos that ask (scenarios/readme.ts, `readmeAsks`): shown
+// and never fetched, so each format lists a video's size while its bytes
+// stay the fixture's few kilobytes.  Scaled from them, so the formats keep
+// their order by size: tens of kilobytes become the tens to hundreds of
+// megabytes of a video some minutes long; one listed as an estimate or as
+// none stays so.
+const shownSizes = (item: fixture.Item): fixture.Item => ({
+  ...item,
+  formats: item.formats.map((f) => ({
+    ...f,
+    listedSize: typeof f.listedSize === "string" ? f.listedSize : f.bytes.length * 2600,
+  })),
+});
+const asked = (item: fixture.Item, title: string, by: string, sky: Sky): fixture.Item =>
+  shownSizes({
+    ...item,
+    title,
+    catalog: { ...item.catalog, uploader: by },
+    thumbnails: drawn(item.id, sky),
+  });
+const drawingChapters = [
+  ["Welcome", "0:00"],
+  ["Holding the pencil", "2:40"],
+  ["Lines and shapes", "9:15"],
+  ["Light and shadow", "21:30"],
+  ["Drawing a still life", "34:05"],
+  ["Faces in proportion", "48:20"],
+  ["Sketching outdoors", "1:01:10"],
+  ["Your first finished drawing", "1:08:45"],
+] as const;
+const drawingLength = clock("1:15:30");
+/** The README's videos that ask, by what each shows. */
+export const readmeAsked = {
+  quality: { id: "r-aurora", title: "Northern lights over the fjord" },
+  sound: { id: "r-oldtown", title: "A walk through the old town" },
+  dolby: { id: "r-concert", title: "Live from the harbour stage" },
+  part: { id: "r-course", title: "Drawing for beginners: full course" },
+} as const;
+const readmeAskedItems = (): ReadonlyArray<fixture.Item> => [
+  asked(fixture.video(readmeAsked.quality.id), readmeAsked.quality.title, "Arctic Skies", "night"),
+  asked(fixture.dubbedMany(readmeAsked.sound.id), readmeAsked.sound.title, "City Walks", "sunset"),
+  asked(
+    fixture.dolbySound(readmeAsked.dolby.id),
+    readmeAsked.dolby.title,
+    "Harbour Sessions",
+    "neon",
+  ),
+  {
+    ...asked(fixture.video(readmeAsked.part.id), readmeAsked.part.title, "Sketchbook", "dawn"),
+    duration: drawingLength,
+    chapters: drawingChapters.map(([title, start], i) => ({
+      title,
+      start: clock(start),
+      end: i + 1 < drawingChapters.length ? clock(drawingChapters[i + 1]![1]) : drawingLength,
+    })),
+  },
+];
+const readmeItems = (
+  lessons: ReadonlyArray<fixture.Item>,
+  coast: ReadonlyArray<fixture.Item>,
+): ReadonlyArray<fixture.Item> => [
+  ...[...readme.done, ...readme.running, ...readme.waiting].map(readmeFile),
+  ...lessons,
+  ...coast,
+  ...readmeAskedItems(),
+];
+
+// Two titles long enough that the side pane at its narrowest cuts them, and at its default doesn't.
+const bigTitle = (id: string) =>
+  id === "b006" || id === "b007" ? `Fixture ${id}, a title that runs longer` : `Fixture ${id}`;
+
+/**
+ * The catalog, built on each call: its items' bytes and drawn thumbnails take
+ * about half a second, which only the fixture site's process needs, not
+ * every `pnpm dev` command that loads the scenarios.
+ */
+export const catalog = (): {
+  readonly items: ReadonlyArray<fixture.Item>;
+  readonly options: fixture.Options;
+} => {
+  const lessons = readmeLessons();
+  const coast = readmeCoast();
+  return {
+    items: [
+      // A video in several heights and codecs, with English sound.
+      fixture.video("video"),
+      // A 360° video with every label a site marks on formats and sound tracks.
+      fixture.labelled(),
+      // A video with Dolby Digital and Dolby Digital Plus 5.1 sound beside stereo.
+      fixture.dolbySound(),
+      fixture.song("song"),
+      fixture.post("post"),
+      ...partItems(),
+      // A video with subtitles, chapters and two thumbnails: a row's picture.
+      fixture.subtitled(),
+      // A video with seven sound languages, Stable volume twins and 13 subtitle tracks.
+      fixture.dubbedMany(),
+      // Plain files, which download whole with no pass.
+      fixture.item("file"),
+      ...numbered("q", 4).map((id) => fixture.item(id)),
+      // A plain file whose lookup gets no answer until `release slow`, as a
+      // slow site's: what a window shows while Arroxy finds out what a link holds.
+      { ...fixture.item("slow"), probeStalls: true },
+      ...playlist.map(small),
+      ...clipBig.map((id, i) => clip(id, bigTitle(big[i]!))),
+      ...big.map((id) => Object.assign(small(id), { title: bigTitle(id) })),
+      ...huge.map(small),
+      ...dated.map(small),
+      ...mix.map(small),
+      ...album.map((id, i) => ({
+        ...fixture.song(id),
+        title: `Fixture track ${i + 1}`,
+        catalog: { ...fixture.song(id).catalog, track: i + 1 },
+      })),
+      // Only a signed-in request sees it, as an age-gated video.
+      { ...fixture.item("members"), signIn: true },
+      // The same behind a wall that names no reason, so a sign-in is only Arroxy's guess.
+      { ...fixture.item("quiet-members"), signIn: true, quietWall: true },
+      ...membersOnly.map((id) => ({
+        ...small(id),
+        title: `Members-only ${id}`,
+        signIn: true as const,
+      })),
+      ...oversize.map(tooBig),
+      ...readmeItems(lessons, coast),
+    ],
+    options: {
+      lists: [
+        {
+          id: "playlist",
+          kind: "playlist",
+          title: "Fixture playlist",
+          counted: true,
+          entries: playlist.map((item) => ({ item, title: `Fixture ${item}` })),
+        },
+        {
+          // The same videos, two to a page, whose pages after the first get
+          // no answer until `release slow-list`: a list whose title and total
+          // are known while Arroxy hasn't listed it all.
+          id: "slow-list",
+          kind: "playlist",
+          title: "Fixture slow playlist",
+          counted: true,
+          laterPagesStall: true,
+          entries: playlist.map((item) => ({ item, title: `Fixture ${item}` })),
+        },
+        {
+          id: "big-list",
+          kind: "playlist",
+          title: "Fixture playlist of 300",
+          counted: true,
+          pageSize: 50,
+          entries: big.map((item) => ({ item, title: bigTitle(item) })),
+        },
+        {
+          // The same as clips, which video profiles take.
+          id: "big-clip-list",
+          kind: "playlist",
+          title: "Fixture playlist of 300",
+          counted: true,
+          pageSize: 50,
+          entries: clipBig.map((item, i) => ({ item, title: bigTitle(big[i]!) })),
+        },
+        {
+          // A playlist whose listing shows each video's length and date, and whose owner it names, as
+          // a video site's does: its entries need no look-up for them.
+          id: "dated-list",
+          kind: "playlist",
+          title: "Fixture dated playlist",
+          catalog: { uploader: "Fixture Channel" },
+          counted: true,
+          pageSize: 50,
+          entries: dated.map((item, i) => ({ item, title: `Fixture ${item}`, ...shown(i) })),
+        },
+        {
+          // A Mix, which a site builds for the viewer and turns at each listing: it counts none, and
+          // its places shift.
+          id: "mix",
+          kind: "mix",
+          title: "Fixture Mix",
+          changes: true,
+          pageSize: 50,
+          entries: mix.map((item) => ({ item, title: `Fixture ${item}` })),
+        },
+        {
+          // A Mix longer than a page and than the load limit, as a real one is: it lists whole at once.
+          id: "mix-long",
+          kind: "mix",
+          title: "Fixture long Mix",
+          changes: true,
+          pageSize: 50,
+          entries: big.slice(0, 150).map((item) => ({ item, title: bigTitle(item) })),
+        },
+        {
+          // An album: its entries are tracks.
+          id: "album",
+          kind: "album",
+          title: "Fixture album",
+          catalog: { artist: "Fixture Artist" },
+          counted: true,
+          entries: album.map((item, i) => ({ item, title: `Fixture track ${i + 1}` })),
+        },
+        {
+          // A list its site counts at more than a thousand: Download all asks the person's yes to its size.
+          id: "huge-list",
+          kind: "playlist",
+          title: "Fixture playlist of 1,100",
+          counted: true,
+          pageSize: 50,
+          entries: huge.map((item) => ({ item, title: `Fixture ${item}` })),
+        },
+        {
+          // A channel's uploads, listed newest first with each one's date, as
+          // a video site lists them: positions shift with each new upload.  The
+          // last two are dated out of listing order, as a premiere's date is.
+          id: "uploads",
+          kind: "uploads",
+          title: "Fixture Channel uploads",
+          newestFirst: true,
+          counted: true,
+          pageSize: 50,
+          entries: big.slice(0, 150).map((item, i) => ({
+            item,
+            title: bigTitle(item),
+            date: new Date(Date.UTC(2026, 9, 31 - (i === 148 ? 149 : i === 149 ? 148 : i)))
+              .toISOString()
+              .slice(0, 10),
+          })),
+        },
+        {
+          // The same entries, listed by a site that doesn't say how many it
+          // holds: Arroxy can't count what an answer to it starts.
+          id: "uncounted",
+          kind: "playlist",
+          title: "Fixture uncounted playlist",
+          pageSize: 50,
+          entries: big.map((item) => ({ item, title: bigTitle(item) })),
+        },
+        {
+          // A second list its site doesn't count: two links that each ask
+          // the person's yes to their size.
+          id: "uncounted-mix",
+          kind: "playlist",
+          title: "Fixture uncounted mix",
+          pageSize: 50,
+          entries: big.map((item) => ({ item, title: bigTitle(item) })),
+        },
+        {
+          id: readme.listId,
+          kind: "playlist",
+          title: readme.list,
+          catalog: { uploader: "Guitar Corner" },
+          thumbnails: drawn("r-guitar", "sunset"),
+          counted: true,
+          entries: lessons.map((l, i) => ({ item: l.id, title: l.title, ...shown(i) })),
+        },
+        {
+          id: "r-coast",
+          kind: "playlist",
+          title: "Along the coast",
+          catalog: { uploader: "Slow Sky Films" },
+          thumbnails: drawn("r-coast", "morning"),
+          counted: true,
+          entries: coast.map((l, i) => ({ item: l.id, title: l.title, ...shown(i) })),
+        },
+        // A channel whose entries are its tabs, each a list: how many to keep
+        // counts per tab.
+        ...fixture
+          .channel(
+            "channel",
+            {
+              videos: playlist.slice(0, 3).map((item) => ({ item, title: `Fixture ${item}` })),
+              shorts: playlist.slice(3).map((item) => ({ item, title: `Fixture ${item}` })),
+            },
+            "Fixture channel",
+          )
+          // Its owner's name differs from its title, as a channel's does, so its row says by whom.
+          .map((l) => (l.id === "channel" ? { ...l, catalog: { uploader: "Fixture Studio" } } : l)),
+      ],
+    },
+  };
+};

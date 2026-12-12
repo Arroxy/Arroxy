@@ -1,0 +1,374 @@
+// What a client builds its commands from, read from the core's `schema`
+// record: per record type its filters, the fields its patch sets and the
+// actions it offers, and the choices.  Read from the served JSON
+// Schema, so a newer core's filter, choice or action reaches every client
+// built on this with no client change (packages/cli/src/main.ts).
+//
+// A field is simple when a person can type its value: a closed set of
+// words, a number, a boolean or a string, or a list of one of those.
+// Anything else is `json`, which a client takes as JSON, or part by part:
+// an object of simple fields, such as a span's ends, or a word or tagged
+// object whose fields are simple, such as Gentle's levels or its
+// `custom{factor}`.
+
+import { type Names, names } from "./names.ts";
+
+type Node = { readonly [k: string]: unknown };
+
+export interface Field {
+  readonly key: string;
+  // The kinds of value it takes; `json` when it isn't simple.
+  readonly takes: ReadonlyArray<"word" | "integer" | "number" | "boolean" | "string" | "json">;
+  // The closed set, when it takes words; for a `tagged` field, its words
+  // and its members' tags.
+  readonly words: ReadonlyArray<string>;
+  readonly list: boolean; // a list of such values, given once per value
+  readonly required: boolean;
+  // Whether `null` is a value of it, which unsets it.
+  readonly unsets?: true;
+  // Whether it is a point in time, an RFC 3339 instant.
+  readonly instant?: true;
+  // Whether it is a place in the media, in milliseconds from its start (the
+  // contract's `Offset`), which a person types as a time.
+  readonly length?: true;
+  // For a list of the contract's troubles (`Trouble`), which a person types
+  // as a code and what it is about: each code's `of`, hold or failure.
+  readonly troubleOf?: { readonly [code: string]: string };
+  readonly description?: string;
+  // A `json` field's own fields, when it takes an object (or a choice's
+  // markers) and each of them is simple: its value is the object of those
+  // a person gives.
+  readonly parts?: ReadonlyArray<Field>;
+  // A `json` field that takes a word or a tagged object, when each object's
+  // fields are simple: each tagged member, by its `_tag`, with its fields
+  // and what the member means.
+  readonly tagged?: ReadonlyArray<{
+    readonly tag: string;
+    readonly parts: ReadonlyArray<Field>;
+    readonly description?: string;
+  }>;
+}
+
+export interface ActionInfo {
+  readonly code: string;
+  readonly message: string;
+  readonly carries: string;
+  readonly params: ReadonlyArray<Field>;
+}
+
+// One shape a type's records take: a setting's value differs by key, so each
+// key is a variant, told apart by the fixed values of its ref.
+export interface Variant {
+  readonly ref: ReadonlyArray<Field>; // the ref's fields, `_tag` left out
+  readonly spec: ReadonlyArray<Field>;
+}
+
+export interface TypeInfo {
+  readonly type: string;
+  readonly description?: string;
+  readonly variants: ReadonlyArray<Variant>;
+  readonly filters: ReadonlyArray<Field> | undefined; // undefined: no `find`
+  readonly sorts: ReadonlyArray<string>;
+  readonly actions: ReadonlyArray<ActionInfo>;
+  readonly creates: boolean; // an edit can create one from scratch
+}
+
+// A served schema without what clients read it by: the core's bug.
+export class SchemaUnreadable extends Error {
+  readonly missing: ReadonlyArray<string>;
+  constructor(missing: ReadonlyArray<string>) {
+    super(`The core's schema has no ${missing.join(", ")}`);
+    this.missing = missing;
+  }
+}
+
+export interface SchemaView {
+  readonly contract: number;
+  readonly types: ReadonlyArray<TypeInfo>;
+  readonly choices: ReadonlyArray<Field>;
+  readonly message: (kind: string, code: string) => string | undefined;
+  /** The core's sites and tools by their names for people. */
+  readonly names: Names;
+}
+
+interface CodeInfo {
+  readonly code: string;
+  readonly kind: string;
+  readonly carries?: string;
+  readonly on?: ReadonlyArray<string>;
+  readonly message: string;
+  readonly params: Node;
+}
+
+// A choice's own markers, which every choice takes beside its values.
+const markers = new Set(["AskValue", "Accepted"]);
+
+const words = (n: Node): ReadonlyArray<string> | undefined =>
+  Array.isArray(n["enum"]) && n["enum"].every((w) => typeof w === "string")
+    ? (n["enum"] as ReadonlyArray<string>)
+    : undefined;
+
+const describe = (n: Node): string | undefined => {
+  if (typeof n["description"] === "string") return n["description"];
+  const all = n["allOf"];
+  if (Array.isArray(all))
+    for (const a of all as ReadonlyArray<Node>)
+      if (typeof a["description"] === "string") return a["description"];
+  return undefined;
+};
+
+export const readSchema = (record: Node): SchemaView => {
+  const doc = record["jsonSchema"] as Node;
+  const defs = doc["$defs"] as { readonly [name: string]: Node };
+  const codes = record["codes"] as ReadonlyArray<CodeInfo>;
+  // A described field whose type is a shared schema comes as
+  // `allOf: [{$ref}, {description}]`: its type is the member that isn't
+  // only a description.
+  const typed = (n: Node): Node => {
+    const all = n["allOf"];
+    if (!Array.isArray(all)) return n;
+    const own = (all as ReadonlyArray<Node>).filter((a) =>
+      Object.keys(a).some((k) => k !== "description"),
+    );
+    return own.length === 1 ? own[0]! : n;
+  };
+  const refName = (n: Node) => {
+    const t = typed(n);
+    return typeof t["$ref"] === "string" ? t["$ref"].replace("#/$defs/", "") : undefined;
+  };
+  // An older core's value, which a choice still takes and never offers: the
+  // contract marks it `x-old` (its `oldValue`), and no list shows it.
+  const old = (n: Node) => resolve(n)["x-old"] === true;
+  const resolve = (n: Node): Node => {
+    const name = refName(n);
+    return name === undefined ? typed(n) : resolve(defs[name] ?? {});
+  };
+  // The simple kinds a node takes, or undefined when it isn't simple.
+  const simple = (
+    n: Node,
+  ):
+    | {
+        takes: Array<Field["takes"][number]>;
+        words: Array<string>;
+        unsets?: true;
+        instant?: true;
+        length?: true;
+      }
+    | undefined => {
+    if (markers.has(refName(n) ?? "")) return { takes: [], words: [] };
+    const r = resolve(n);
+    // `null`, which unsets, adds no kind of its own to a union.
+    if (r["type"] === "null") return { takes: [], words: [], unsets: true };
+    const ws = words(r);
+    if (ws !== undefined) return { takes: ["word"], words: [...ws] };
+    if (r["type"] === "integer")
+      return {
+        takes: ["integer"],
+        words: [],
+        ...(refName(n) === "Offset" ? { length: true as const } : {}),
+      };
+    if (r["type"] === "number") return { takes: ["number"], words: [] };
+    // A boolean only one value of which is valid, such as `true` alone,
+    // names it.
+    if (r["type"] === "boolean")
+      return {
+        takes: ["boolean"],
+        words: Array.isArray(r["enum"]) ? (r["enum"] as Array<unknown>).map(String) : [],
+      };
+    if (r["type"] === "string")
+      return {
+        takes: ["string"],
+        words: [],
+        ...(refName(n) === "Instant" ? { instant: true as const } : {}),
+      };
+    const any = r["anyOf"];
+    if (!Array.isArray(any)) return undefined;
+    const parts = (any as ReadonlyArray<Node>).filter((a) => !old(a)).map(simple);
+    if (parts.some((p) => p === undefined)) return undefined;
+    return {
+      takes: [...new Set(parts.flatMap((p) => p!.takes))],
+      words: [...new Set(parts.flatMap((p) => p!.words))],
+      ...(parts.some((p) => p!.unsets) ? { unsets: true as const } : {}),
+      ...(parts.some((p) => p!.instant) ? { instant: true as const } : {}),
+      ...(parts.some((p) => p!.length) ? { length: true as const } : {}),
+    };
+  };
+  // Each trouble code's `of`, read from the members of the contract's `Trouble`.
+  const troubleOf = (n: Node) =>
+    Object.fromEntries(
+      ((resolve(n)["anyOf"] as ReadonlyArray<Node> | undefined) ?? []).flatMap((m) => {
+        const ps = (resolve(m)["properties"] as Node | undefined) ?? {};
+        const of = words(resolve((ps["of"] as Node) ?? {}))?.[0];
+        return of === undefined
+          ? []
+          : (words(resolve((ps["code"] as Node) ?? {})) ?? []).map((c) => [c, of]);
+      }),
+    );
+  const field = (key: string, n: Node, required: boolean): Field => {
+    const r = resolve(n);
+    const one = r["type"] === "array" ? simple((r["items"] as Node) ?? {}) : undefined;
+    const troubles =
+      r["type"] === "array" && refName((r["items"] as Node) ?? {}) === "Trouble"
+        ? troubleOf(r["items"] as Node)
+        : undefined;
+    const s = one ?? simple(n);
+    // A place in the media's own words, never its type's unit: a client
+    // takes it as a typed time.
+    const description = describe(n) ?? (s?.length === true ? undefined : describe(r));
+    // The object it takes, beside a choice's markers.
+    const values = Array.isArray(r["anyOf"])
+      ? (r["anyOf"] as ReadonlyArray<Node>).filter((a) => !markers.has(refName(a) ?? "") && !old(a))
+      : [r];
+    const object = values.length === 1 ? resolve(values[0]!) : undefined;
+    const parts =
+      s === undefined && object?.["type"] === "object" ? fieldsOf(object, ["_tag"]) : [];
+    const union = s === undefined && values.length > 1 ? membersOf(values) : undefined;
+    return {
+      key,
+      takes: s === undefined || s.takes.length === 0 ? ["json"] : s.takes,
+      words: s?.words ?? union?.words ?? [],
+      list: one !== undefined,
+      required,
+      ...(s?.unsets === true ? { unsets: true as const } : {}),
+      ...(s?.instant === true ? { instant: true as const } : {}),
+      ...(s?.length === true ? { length: true as const } : {}),
+      ...(troubles === undefined ? {} : { list: true, troubleOf: troubles }),
+      ...(description === undefined ? {} : { description }),
+      ...(parts.length > 0 && parts.every((p) => !p.takes.includes("json")) ? { parts } : {}),
+      ...(union === undefined ? {} : { tagged: union.tagged }),
+    };
+  };
+  // A union's words and tagged members, `null` (unset) left out, when every
+  // other member is a set of words or a tagged object of simple fields.
+  const membersOf = (values: ReadonlyArray<Node>) => {
+    const out = {
+      words: [] as Array<string>,
+      tagged: [] as Array<NonNullable<Field["tagged"]>[number]>,
+    };
+    for (const m of values) {
+      const r = resolve(m);
+      if (r["type"] === "null") continue;
+      const ws = words(r);
+      const tag = r["type"] === "object" ? tagOf(r) : undefined;
+      if (ws !== undefined) out.words.push(...ws);
+      else if (tag !== undefined) {
+        const own = fieldsOf(r, ["_tag"]);
+        if (own.some((p) => p.takes.includes("json"))) return undefined;
+        const said = ((r["properties"] as Node)["_tag"] as Node)["x-values"] as Node | undefined;
+        const description = said?.[tag];
+        out.words.push(tag);
+        out.tagged.push({
+          tag,
+          parts: own,
+          ...(typeof description === "string" ? { description } : {}),
+        });
+      } else return undefined;
+    }
+    return out.tagged.length > 0 ? out : undefined;
+  };
+  const fieldsOf = (n: Node | undefined, skip: ReadonlyArray<string> = []): Array<Field> => {
+    if (n === undefined) return [];
+    const r = resolve(n);
+    const req = new Set((r["required"] as ReadonlyArray<string> | undefined) ?? []);
+    return Object.entries((r["properties"] as { readonly [k: string]: Node } | undefined) ?? {})
+      .filter(([k]) => !skip.includes(k))
+      .map(([k, v]) => field(k, v, req.has(k)));
+  };
+
+  // A core whose contract version matches promises these; one without them
+  // has broken its contract unbumped, and a client building from it would
+  // quietly offer less.
+  const missing = [
+    ...(Array.isArray(defs["AnyRecord"]?.["anyOf"]) ? [] : ["AnyRecord"]),
+    ...(Array.isArray(defs["FindQuery"]?.["anyOf"]) ? [] : ["FindQuery"]),
+    ...(typeof (doc["properties"] as Node | undefined)?.["choices"] === "object"
+      ? []
+      : ["choices"]),
+  ];
+  if (missing.length > 0) throw new SchemaUnreadable(missing);
+  const members = (defs["AnyRecord"]?.["anyOf"] as ReadonlyArray<Node> | undefined) ?? [];
+  const tagOf = (m: Node) =>
+    words(((m["properties"] as Node | undefined)?.["_tag"] as Node | undefined) ?? {})?.[0];
+  const queries = (defs["FindQuery"]?.["anyOf"] as ReadonlyArray<Node> | undefined) ?? [];
+  // A type's `find` query, by the `_tag` of its `of`.
+  const queryOf = (type: string) =>
+    queries.find((q) => {
+      const of = resolve(((q["properties"] as Node)?.["of"] as Node) ?? {});
+      const alts = (of["anyOf"] as ReadonlyArray<Node> | undefined) ?? [of];
+      return alts.some((a) => tagOf(a) === type);
+    });
+  const whereOf = (type: string) => {
+    const q = queryOf(type);
+    if (q === undefined) return undefined;
+    const of = resolve(((q["properties"] as Node)["of"] as Node) ?? {});
+    const alts = (of["anyOf"] as ReadonlyArray<Node> | undefined) ?? [of];
+    const alt = alts.find((a) => tagOf(a) === type && "where" in ((a["properties"] as Node) ?? {}));
+    return alt === undefined ? [] : fieldsOf((alt["properties"] as Node)["where"] as Node);
+  };
+  const sortsOf = (type: string) => {
+    const sort = (queryOf(type)?.["properties"] as Node | undefined)?.["sort"] as Node | undefined;
+    if (sort === undefined) return [];
+    const r = resolve(sort);
+    const by = r["type"] === "array" ? resolve((r["items"] as Node) ?? {}) : r;
+    return words(resolve(((by["properties"] as Node | undefined)?.["by"] as Node) ?? by)) ?? [];
+  };
+
+  const order: Array<string> = [];
+  const variants = new Map<string, Array<Variant>>();
+  const descriptions = new Map<string, string>();
+  for (const m of members) {
+    const type = tagOf(m);
+    if (type === undefined || type === "absent" || type === "schema") continue;
+    if (!variants.has(type)) {
+      order.push(type);
+      variants.set(type, []);
+    }
+    const props = m["properties"] as Node;
+    const d = (resolve((props["_tag"] as Node) ?? {})["x-values"] as Node | undefined)?.[type];
+    if (typeof d === "string") descriptions.set(type, d);
+    variants.get(type)!.push({
+      ref: fieldsOf(props["ref"] as Node, ["_tag"]),
+      spec: fieldsOf(props["spec"] as Node | undefined),
+    });
+  }
+  const actionsOn = (type: string) =>
+    codes
+      .filter((c) => c.kind === "action" && (c.on ?? []).includes(type))
+      .map((c) => ({
+        code: c.code,
+        message: c.message,
+        carries: c.carries ?? "call",
+        params: fieldsOf(c.params),
+      }));
+  // The types whose edit takes the `new` intent, which creates a record.
+  const creating = new Set(
+    ((defs["EditItem"]?.["anyOf"] as ReadonlyArray<Node> | undefined) ?? [])
+      .map((m) => m["properties"] as Node | undefined)
+      .filter((p) => "new" in ((resolve((p?.["patch"] as Node) ?? {})["properties"] as Node) ?? {}))
+      .map((p) => tagOf(resolve((p?.["ref"] as Node) ?? {})))
+      .filter((t) => t !== undefined),
+  );
+  const messages = new Map(codes.map((c) => [`${c.kind}/${c.code}`, c.message]));
+  const notBuilt = new Set(
+    ((record["notBuilt"] as { readonly choices?: ReadonlyArray<string> } | undefined)?.choices ??
+      []) as ReadonlyArray<string>,
+  );
+  return {
+    contract: record["contract"] as number,
+    types: order.map((type) => ({
+      type,
+      ...(descriptions.has(type) ? { description: descriptions.get(type)! } : {}),
+      variants: variants.get(type)!,
+      filters: whereOf(type),
+      sorts: sortsOf(type),
+      actions: actionsOn(type),
+      creates: creating.has(type),
+    })),
+    // What this core knows but doesn't act on isn't offered: no client lists it.
+    choices: fieldsOf(((doc["properties"] as Node | undefined)?.["choices"] as Node) ?? {}).filter(
+      (f) => !notBuilt.has(f.key),
+    ),
+    message: (kind, code) => messages.get(`${kind}/${code}`),
+    names: names(record),
+  };
+};

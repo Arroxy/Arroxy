@@ -1,0 +1,2828 @@
+// The release gate's runner: `pnpm gate <command>`.  Each command
+// does one step's runs and appends their rows to the open candidate's
+// record (`record.ts`, `vault.ts`); the record is the only state, so a
+// command that stops leaves nothing but what the record shows.  A command
+// that starts a CI run records it as the gate's (`dispatch/<label>`) and
+// returns; run again, it follows that run, never another's.  `status`
+// judges every run on the candidate and appends a row for each that ended,
+// so it is run again to follow them.  The machines, folders and addresses
+// come from the local config (`config.ts`).
+//
+//   pnpm gate open <commit> --version x.y.z --dry-run [--parent <sha>]
+//   pnpm gate open <commit> --version x.y.z --cut <sha> --parent <sha> [--without-forgejo]
+//       opens the record of a commit `next` held, which has its own run on
+//       `queue`.  A dry run's record says so and never becomes a release's;
+//       its parent is the commit's own, unless named.  A release's candidate
+//       is that Forgejo commit and the tag names the cut, GitHub's one first
+//       commit made from it (on GitHub's `main`, fetched here), which
+//       `release.yml` builds: the record names both and proves their trees
+//       equal, or equal less `.forgejo/` with `--without-forgejo`.  Its
+//       parent, built as the update's source, must be a commit GitHub has.
+//   pnpm gate status      judges the candidate's runs, prints each step
+//   pnpm gate step1       starts check.yml at the commit on macOS, and
+//                         screens.yml there on Linux and Windows: every
+//                         screens test, which the queue's run may have run
+//                         only some of
+//   pnpm gate build [--feed <url>] [--without-mac]
+//                         starts the release build of the commit and of its
+//                         parent; once both ended green, downloads, checks
+//                         and records them, then deletes their drafts.  A
+//                         release's are built on GitHub, the
+//                         candidate naming the shipping feed (no --feed),
+//                         whose draft `v<version>` keeps the files a
+//                         release publishes; a dry run's on Forgejo.
+//                         Neither it nor step7 starts a run while one of
+//                         that workflow that no record names is going.
+//                         `--without-mac`, on a dry run only and before its
+//                         first build, builds no Mac packages while the
+//                         Mac's runner is down, and records the Mac
+//                         skipped, so the record can't pass.  The parent's
+//                         build must take it too: its release.yml must
+//                         have the `without_mac` input.  A dry run's parent
+//                         must have Forgejo's release.yml without a `sums`
+//                         job, which no Forgejo job can run
+//   pnpm gate step2 <file>
+//                         installs package <file> of the candidate on its
+//                         clean machine (`<os>-<arch>` in the config) and
+//                         runs the journey there over SSH: in SSH's
+//                         session 0 on Windows, in the logged-in desktop
+//                         session on Linux.  A dry run's packages carry a
+//                         tools list naming no tool, so its journey runs
+//                         with no link and its download is recorded as
+//                         skipped, never passed.  A real candidate's carry
+//                         the published list (the build fetched it), so
+//                         its journey downloads the config's `link` with
+//                         them, and the row is green only when that
+//                         download passed; a config with no link refuses
+//                         before any row.  Needs the
+//                         candidate's build recorded green, and refuses
+//                         while another package holds that machine (its
+//                         `2/` row has no `uninstall/` row).  Holds the
+//                         machine, or refuses before any row when anyone
+//                         else holds it, and makes it fresh, which may be
+//                         run again, releasing it when that fails; then
+//                         its row starts, the package, the journey and the
+//                         scripts are copied, the copy hashed against
+//                         SHA256SUMS, the package installed by its own
+//                         script and the journey run by its own and its
+//                         report fetched.  The row ends green only when
+//                         the hash matched, the install worked and the
+//                         report passed; a failure at any stage ends it
+//                         red, naming the stage.  The machine stays held
+//                         for step 8.
+//   pnpm gate step8 <file>
+//                         use it cold, on the package step 2 installed and
+//                         still holds: the journey's `--cold` pass of what
+//                         a newcomer does with the `arroxy` command, without
+//                         the core, then the app started and left running,
+//                         then the same pass with the core, which ends by
+//                         stopping it.  Refuses unless 2/<file> ended and
+//                         its machine is still held, and runs once per
+//                         package.  The row ends green only when the three
+//                         passed, its note naming each failed check; the
+//                         window half isn't scripted, and its note says so.
+//   pnpm gate step3 <file>
+//                         update from the commit's parent, the row
+//                         `3/<file>/from-parent`: on a fresh machine,
+//                         installs the parent's package <file>, puts the
+//                         candidate's feed files and package on the machine
+//                         and serves them there on its loopback, at the
+//                         config's `serve` port, which the parent's build
+//                         names (the machine serves it itself, so the gate's
+//                         computer may be anywhere), runs the parent's
+//                         journey to read the update answer, and checks it
+//                         is the one the parent's own table expects for
+//                         that package.  It
+//                         then follows the answer: from the app, the
+//                         candidate's journey opens the parent's app with
+//                         its window and calls its Install (`take.ts`);
+//                         by a link, the candidate's package replaces the
+//                         parent's, as a person downloads it.  Last, the
+//                         candidate's journey runs on the result and the
+//                         app must report the candidate's version; on a
+//                         real candidate it also downloads the config's
+//                         `link` with the tools the package carries, which
+//                         must pass (what the older app had downloaded isn't
+//                         checked after the update yet), and step3old the
+//                         same.  The
+//                         Flatpak's update command is run as its user would,
+//                         on the repo the candidate's build made, unpacked
+//                         on the machine; a keyless dry run's Flatpak names
+//                         no origin repository, so its row ends
+//                         `not_provable`, and release day checks it with a
+//                         signed build.  So is a Mac bundle's update from
+//                         the app: a keyless dry run's is unsigned, so its
+//                         parent offers a link, which is followed, and the
+//                         row ends `not_provable` too.  Once per package; the machine is
+//                         released at the end, whatever came out
+//   pnpm gate step4 <file>
+//                         a copy of old Arroxy's data folder on <file>'s
+//                         clean machine: the journey stages a hand-written
+//                         settings.json as old Arroxy's folder (the
+//                         Windows one's on Windows), answers the import's
+//                         question with everything and checks that the
+//                         folder is unchanged after the quit.  With the
+//                         candidate's build recorded green; refuses once 4/<file> is
+//                         recorded, and while step 2 holds the machine.
+//                         Holds the machine, makes it fresh, installs and
+//                         runs as step 2 does, then releases it, whatever
+//                         the verdict.  The row ends green only when every
+//                         step passed (a dry run's download skipped for
+//                         want of a link, a real candidate's passed, as in
+//                         step 2), its note saying what came
+//                         over and what was left, whether the folder is
+//                         unchanged, and the session
+//   pnpm gate step3old <file>
+//                         update from old Arroxy 0.7.4, the row
+//                         `3/<file>/from-0.7.4`: on a fresh machine,
+//                         installs 0.7.4's <file> (its public release, in
+//                         ~/code/local/arroxy-gate-fixtures/0.7.4, hashed
+//                         against its published sums) with the candidate's
+//                         install script, then has the candidate's journey
+//                         open old Arroxy with its window and call its own
+//                         Install, which reads its feed from a loopback
+//                         server on the machine itself
+//                         (ARROXY_UPDATE_FEED_URL, which 0.7.4 honours for
+//                         loopback only, so no certificate or host entry
+//                         is touched) serving the candidate's feed files
+//                         and package.  Then the candidate's journey on the
+//                         result.  The Flatpak of a dry run is updated by
+//                         flatpak instead: the candidate's repository is
+//                         unpacked and served on the machine, 0.7.4's origin
+//                         points at it with its signature check off, and
+//                         `flatpak update` runs; the row ends
+//                         `not_provable`, since 0.7.4's own repository
+//                         answers with a redirect signed by the release key,
+//                         and the redirect and the signatures 0.7.4 checks
+//                         are not exercised.  A real candidate's Flatpak runs
+//                         that check instead, in a script on the machine
+//                         (flatpakRealCheckScript): the redirect the release
+//                         would publish names the release's repository, its
+//                         summary and the candidate's repository verify
+//                         against the key 0.7.4's own install imported (not
+//                         ours, so a wrong or rotated key fails), and
+//                         `flatpak update`, with the origin at that
+//                         repository, installs the candidate's commit; the
+//                         row is green or red.  The rest as step 3
+//   pnpm gate uninstall <file>
+//                         after step 2 of <file> started, ended or not,
+//                         uninstalls it by its own script, lists what is
+//                         left, even when the uninstall failed, records
+//                         both (what is left is recorded, not failed) and
+//                         releases the machine, even when the uninstall
+//                         fails
+//   pnpm gate step5       records that no older release database exists
+//   pnpm gate step6 signed-in|anonymous
+//                         runs the real-site suite, scripts/real-site.sh
+//                         as the candidate's commit has it, in the Linux
+//                         dev sandbox: signed in with the dev cookie store
+//                         that ARROXY_DEV_COOKIES names (refusing, before
+//                         any row, unless the store has a usable
+//                         youtube.txt), or only its anonymous cases.  Its
+//                         row starts first; it ends with the suite's
+//                         verdict, its failed tests and each site's
+//                         sign-in, its log kept in the store.  Once per
+//                         label once it has ended; a run killed after its
+//                         row started has no verdict and runs again on that
+//                         row, unless its process still runs
+//   pnpm gate call signed-in|anonymous known-issue|fix <why>
+//                         records the maintainer's call on step 6's red
+//                         run: shipped as a known issue, which passes the
+//                         step, or fixed first, which keeps it red
+//   pnpm gate step7 --cite <run> --at <commit>
+//                         records step 7 from Stryker's run `<run>` of the full
+//                         commit `<commit>` instead of starting one: the run
+//                         must be a green mutants.yml run, `<commit>` an
+//                         ancestor of the record's, and the run's report in
+//                         another record's store or in the run's draft; starts nothing, so the
+//                         queue may be busy
+//   pnpm gate step7       starts Stryker's whole scope at the commit, only
+//                         while the landing queue has nothing waiting or
+//                         running: the run holds a Linux runner the queue
+//                         needs for hours.  Once it ends, fetches and
+//                         records its report, read, not gated; a run that
+//                         made no report may be started again.
+//   pnpm gate close [--abandon]
+//                         writes the final verdict once no step is pending
+//                         and no run going; `--abandon` ends it red sooner.
+//                         Either refuses while step 2 holds a machine.  A
+//                         release's ends green only once `publish-check`
+//                         finds its draft holds exactly what the gate
+//                         tested (row `publish/draft`); until then it
+//                         stays open
+//   pnpm gate published   once the newest release that passed the gate is
+//                         published, runs `publish-check` on it again
+//
+// Exit codes: 0 done, 1 refused or failed (the message says why), 2 usage.
+
+import { spawnSync } from "node:child_process";
+import * as crypto from "node:crypto";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { FLATPAK_ID } from "../../packages/os/src/installKind.ts";
+import { git, gitOk } from "../git.ts";
+import { idleQueue } from "../queue/decide.ts";
+import { readState, type State } from "../queue/store.ts";
+import {
+  DRAFT,
+  draftTag,
+  FLATPAK_REDIRECT_TAR,
+  FLATPAK_REPO_TAR,
+  GATE_SUMS,
+  JOURNEY,
+  mergedSums,
+  MUTANTS_DRAFT,
+  parseSums,
+  scriptFile,
+  SUMS,
+  TABLE,
+} from "../release-build.ts";
+import { RELEASE_FEED } from "../../packages/shell/package/config.ts";
+import { repoUrl } from "../../packages/shell/package/flatpak.ts";
+import type { Scripts } from "../../packages/shell/package/install.ts";
+import type { ColdReport } from "../../packages/journey/src/cold.ts";
+import type { Report } from "../../packages/journey/src/journey.ts";
+import type { TakeReport } from "../../packages/journey/src/take.ts";
+import { devSignIn } from "../../packages/dev/src/cookies.ts";
+import { type Config, type MachineConfig, readConfig } from "./config.ts";
+import { openCut, openOptions, openParentCut } from "./cut.ts";
+import { type GateForgejo, gateForgejo, type GateRun } from "./forgejo.ts";
+import { type GateGitHub, gateGitHubOf, gitHubAccess, judgeGitHub } from "./github.ts";
+import { isGoing, type Judged, judgeCommit, RELEASE_WORKFLOW, SCREENS_WORKFLOW } from "./judge.ts";
+import { inWork, type Machine, machineOf, type Started, tail, WORK } from "./machine.ts";
+import {
+  admit,
+  builtAt,
+  ciKey,
+  dispatchKey,
+  type Cut,
+  type Header,
+  FROM_0_7_4,
+  isNewArroxy,
+  type PackageRow,
+  type Record,
+  standing,
+  sweepRows,
+  title,
+} from "./record.ts";
+import {
+  answerProblem,
+  type Expected,
+  flatpakFromOldScript,
+  flatpakRealCheckScript,
+  flatpakUpdateScript,
+  type How,
+} from "./answer.ts";
+import { appendRow, create, openRecord, records } from "./vault.ts";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const CHECK = "check.yml";
+const SCREENS = SCREENS_WORKFLOW;
+const MUTANTS = "mutants.yml";
+/**
+ * The environment variable that names another script to run the real-site
+ * suite with, run by bash with the checkout as its first word and the suite's
+ * arguments after it.  Its `real-site-vm:` lines, such as where it ran from
+ * and each site's sign-in, go into the row's note beside `real-site.sh`'s.
+ */
+const REAL_SITE_SCRIPT = "ARROXY_GATE_REAL_SITE_SCRIPT";
+
+/** Whether a process with this id runs. */
+const alive = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "EPERM";
+  }
+};
+
+/**
+ * The command a real-site run is: the checkout's own `scripts/real-site.sh`
+ * with `args`, or, when `own` names a script (empty counts as none), that
+ * script, as an absolute path since it runs inside the checkout, with the
+ * checkout and `args`.
+ */
+export const realSiteCommand = (
+  tree: string,
+  args: ReadonlyArray<string>,
+  own?: string,
+): ReadonlyArray<string> =>
+  own === undefined || own === ""
+    ? ["sh", path.join(tree, "scripts", "real-site.sh"), ...args]
+    : ["bash", path.resolve(own), tree, ...args];
+
+const now = () => new Date().toISOString().replace(/\.\d+Z$/, "Z");
+
+type Open = Record & { readonly file: string };
+
+class Usage extends Error {}
+
+/** The open record; refuses when none is open. */
+const current = (c: Config): Open => {
+  const r = openRecord(c);
+  if (r === undefined)
+    throw new Error("no candidate is open: pnpm gate open <commit> --version x.y.z");
+  return r;
+};
+
+/** The folder in the store that keeps a record's builds and reports. */
+const storeOf = (c: Config, r: Record) => path.join(c.store, title(r.header));
+
+const packagesOf = (c: Config, r: Record): ReadonlyArray<PackageRow> | undefined => {
+  const file = path.join(storeOf(c, r), "candidate", TABLE);
+  return fs.existsSync(file)
+    ? (JSON.parse(fs.readFileSync(file, "utf8")) as ReadonlyArray<PackageRow>)
+    : undefined;
+};
+
+/** What the commands reach beyond the record and the store. */
+export interface Reach {
+  readonly forgejo: GateForgejo;
+  /** GitHub, where a release's candidate is built (`BuildHost`); reached only when one is. */
+  readonly github: () => GateGitHub;
+  /**
+   * `release-build.ts publish-check <tag> <commit> <folder>` on GitHub:
+   * whether it passed, and what it said.
+   */
+  readonly publishCheck: (
+    tag: string,
+    commit: string,
+    folder: string,
+  ) => { readonly ok: boolean; readonly said: string };
+  /** Whether `commit` is an ancestor of `of`, or `of` itself. */
+  readonly isAncestor: (commit: string, of: string) => boolean;
+  /** Whether the landing queue has work waiting or running. */
+  readonly queueBusy: () => boolean;
+  /** New Arroxy's releases, from the `v*` tags on Forgejo. */
+  readonly releases: () => ReadonlyArray<string>;
+  /** Clean machine `name`, reached through its config. */
+  readonly machine: (name: string, config: MachineConfig) => Machine;
+  /** This Mac's load average over the last minute. */
+  readonly load: () => number;
+  /** Resolves after `ms`. */
+  readonly pause: (ms: number) => Promise<void>;
+  /**
+   * `scripts/real-site.sh <args>` as `commit` has it (or the script
+   * `ARROXY_GATE_REAL_SITE_SCRIPT` names, run as `<script> <checkout> <args>`: `realSiteCommand`), run from a checkout
+   * of that commit made in the folder `checkout` (the same one each run:
+   * the sandbox keeps a work folder for each checkout path and never
+   * deletes one), its stdout and stderr written to `log`; its exit code.
+   */
+  readonly realSite: (
+    commit: string,
+    args: ReadonlyArray<string>,
+    log: string,
+    checkout: string,
+  ) => number;
+}
+
+/** The real ones, from the repo at `ROOT`. */
+const reach = (): Reach => {
+  let github: GateGitHub | undefined;
+  return {
+    forgejo: gateForgejo(ROOT),
+    github: () => (github ??= gateGitHubOf(ROOT)),
+    publishCheck: (tag, commit, folder) => {
+      const { repo, token } = gitHubAccess(ROOT);
+      const out = spawnSync(
+        process.execPath,
+        [path.join(ROOT, "scripts", "release-build.ts"), "publish-check", tag, commit, folder],
+        {
+          cwd: ROOT,
+          encoding: "utf8",
+          env: { ...process.env, GITHUB_REPOSITORY: repo, GITHUB_TOKEN: token },
+        },
+      );
+      return { ok: out.status === 0, said: `${out.stdout ?? ""}${out.stderr ?? ""}`.trim() };
+    },
+    isAncestor: (commit, of) => gitOk(["merge-base", "--is-ancestor", commit, of], ROOT),
+    queueBusy: () => queueBusyIn(readState(ROOT).state),
+    releases: () =>
+      git(["ls-remote", "--tags", "forgejo", "v*"], ROOT)
+        .split("\n")
+        .map((l) => /refs\/tags\/v(\d+\.\d+\.\d+)$/.exec(l)?.[1])
+        .filter((v): v is string => v !== undefined),
+    machine: machineOf,
+    load: () => os.loadavg()[0] ?? 0,
+    pause: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    realSite: (commit, args, log, tree) => {
+      // A run that died leaves its checkout, registered or not.
+      if (fs.existsSync(tree)) {
+        if (!gitOk(["worktree", "remove", "--force", tree], ROOT))
+          fs.rmSync(tree, { recursive: true, force: true });
+      }
+      git(["worktree", "prune"], ROOT);
+      fs.mkdirSync(path.dirname(tree), { recursive: true });
+      git(["worktree", "add", "-q", "--detach", tree, commit], ROOT);
+      const out = fs.openSync(log, "w");
+      try {
+        const [program = "sh", ...words] = realSiteCommand(
+          tree,
+          args,
+          process.env[REAL_SITE_SCRIPT],
+        );
+        const ran = spawnSync(program, words, { cwd: tree, stdio: ["ignore", out, out] });
+        if (ran.error !== undefined) throw ran.error;
+        return ran.status ?? -1;
+      } finally {
+        fs.closeSync(out);
+        git(["worktree", "remove", "--force", tree], ROOT);
+      }
+    },
+  };
+};
+
+/**
+ * Whether the landing queue's `state` has an entry waiting or joining, or is
+ * stopped: the queue's own idleness (`idleQueue`), not its stacks, since the
+ * state keeps the last stack pushed, with the run it saw, after that stack
+ * has landed.
+ */
+export const queueBusyIn = (state: State): boolean => !idleQueue(state);
+
+/** The version the parent is built as: below the candidate's, a plain x.y.z. */
+export const parentVersion = (version: string): string => {
+  const [major = 0, minor = 0, patch = 0] = version.split(".").map(Number);
+  if (patch > 0) return `${major}.${minor}.${patch - 1}`;
+  if (minor > 0) return `${major}.${minor - 1}.999`;
+  return `${major - 1}.999.999`;
+};
+
+/** The run number the gate's dispatch `label` recorded, if it made one. */
+const dispatchedRun = (r: Record, label: string): number | undefined => {
+  const row = r.rows.find((x) => x.key === dispatchKey(label));
+  return row === undefined ? undefined : Number(row.run);
+};
+
+/** Workflows the gate starts and no one else should; `check.yml` is anyone's. */
+const GATE_ONLY: ReadonlySet<string> = new Set([RELEASE_WORKFLOW, MUTANTS]);
+
+/** Where the gate starts a run of one workflow with its inputs: Forgejo's CI or GitHub's. */
+interface Starter {
+  readonly host: "Forgejo" | "GitHub";
+  /** Where its other dispatches are looked for, as the refusal names it. */
+  readonly scope: string;
+  /** Those dispatches of the workflow that haven't ended. */
+  readonly going: () => Promise<
+    ReadonlyArray<{ readonly number: number; readonly status: string; readonly url: string }>
+  >;
+  /** Starts the run, answering the number the record names it by. */
+  readonly start: () => Promise<number>;
+}
+
+const onForgejoCI = (
+  f: GateForgejo,
+  workflow: string,
+  sha: string,
+  inputs: Readonly<globalThis.Record<string, string>>,
+): Starter => ({
+  host: "Forgejo",
+  scope: `at ${sha}`,
+  going: async () =>
+    (await f.runs(sha))
+      .filter(
+        (run) =>
+          run.workflow_id === workflow &&
+          run.trigger_event === "workflow_dispatch" &&
+          isGoing(run.status),
+      )
+      .map((run) => ({ number: run.index_in_repo, status: run.status, url: run.html_url })),
+  start: () => f.dispatch(workflow, sha, inputs),
+});
+
+/** GitHub's `release.yml` at `sha`, run on `main`, which names its commit among its inputs; its id is its number. */
+const onGitHubCI = (
+  g: GateGitHub,
+  sha: string,
+  inputs: Readonly<globalThis.Record<string, string>>,
+): Starter => ({
+  host: "GitHub",
+  scope: "on main",
+  going: async () =>
+    (await g.going()).map((run) => ({ number: run.id, status: run.status, url: run.html_url })),
+  start: () => g.dispatch({ commit: sha, ...inputs }),
+});
+
+/**
+ * The gate's run `label` of `workflow` at `sha`: the one its dispatch row
+ * names, or a new one, recorded before anything else happens.  A gate-only
+ * workflow isn't started while a dispatch of it that no record's row
+ * names still runs: a command that stopped before its row left that run
+ * holding a runner, which no record shows.
+ */
+const ensureRun = async (
+  c: Config,
+  r: Open,
+  label: string,
+  workflow: string,
+  sha: string,
+  inputs: Readonly<globalThis.Record<string, string>>,
+  ci: Starter,
+): Promise<{ readonly number: number; readonly started: boolean }> => {
+  const had = dispatchedRun(r, label);
+  if (had !== undefined) return { number: had, started: false };
+  if (GATE_ONLY.has(workflow)) {
+    const named = new Set(
+      records(c).flatMap((x) =>
+        x.rows.filter((row) => row.key.startsWith(dispatchKey(""))).map((row) => Number(row.run)),
+      ),
+    );
+    const orphan = (await ci.going()).find((run) => !named.has(run.number));
+    if (orphan !== undefined)
+      throw new Error(
+        `${workflow} run ${orphan.number} ${ci.scope} is ${orphan.status}, and no record names it: a gate command that stopped before its row, or one started by hand: check it in ${ci.host} (${orphan.url}) and cancel it before the gate starts another`,
+      );
+  }
+  const number = await ci.start();
+  appendRow(c, r.file, {
+    key: dispatchKey(label),
+    phase: "ended",
+    where: sha,
+    run: String(number),
+    start: now(),
+    end: now(),
+    verdict: "dispatched",
+    note: `${ci.host} ${workflow} ${Object.entries(inputs)
+      .map(([k, v]) => `${k}=${v || "''"}`)
+      .join(" ")}`,
+  });
+  return { number, started: true };
+};
+
+/**
+ * Judges every counted run of the candidate, and the gate's release build
+ * of its parent, appends the rows that ended, and answers the keys of the
+ * runs still going.
+ */
+const sweep = async (c: Config, reach: Reach, r: Open): Promise<ReadonlySet<string>> => {
+  const f = reach.forgejo;
+  const builds = await buildHost(reach, r.header).judge(r);
+  const runs: ReadonlyArray<GateRun> = [...(await f.runs(r.header.commit)), ...builds.runs];
+  const statuses = [...(await f.statuses(r.header.commit)), ...(await f.statuses(r.header.parent))];
+  const judged = [...judgeCommit(runs, await f.tasks(runs), statuses), ...builds.judged];
+  const { rows, going } = sweepRows(r, judged, now());
+  for (const row of rows) appendRow(c, r.file, row);
+  return new Set(going);
+};
+
+const sha256 = (file: string) =>
+  crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+
+/**
+ * What in a downloaded build fails its sums: each file a sums file lists
+ * whose bytes don't match, each of `expected` it doesn't list, and the
+ * sums file itself when missing or empty.
+ */
+export const checkSums = (
+  folder: string,
+  sums: string,
+  expected: ReadonlyArray<string> = [],
+): ReadonlyArray<string> => {
+  const file = path.join(folder, sums);
+  const lines = fs.existsSync(file)
+    ? fs
+        .readFileSync(file, "utf8")
+        .split("\n")
+        .filter((l) => l !== "")
+    : [];
+  if (lines.length === 0) return [sums];
+  const listed = new Set<string>();
+  const bad = lines.flatMap((l) => {
+    const [hash, name = ""] = l.split("  ");
+    listed.add(name);
+    const there = path.join(folder, name);
+    return fs.existsSync(there) && sha256(there) === hash ? [] : [name];
+  });
+  return [...bad, ...expected.filter((name) => !listed.has(name))];
+};
+
+/** Draft `<prefix><run>`, if Forgejo still has it. */
+const draftOf = async (f: GateForgejo, prefix: string, run: number) =>
+  (await f.drafts()).find((d) => d.tag_name === `${prefix}${run}`);
+
+/** Downloads draft `<prefix><run>` into `folder`, unless a download already put it there. */
+const download = async (f: GateForgejo, prefix: string, run: number, folder: string) => {
+  const draft = await draftOf(f, prefix, run);
+  if (draft === undefined) {
+    if (fs.existsSync(folder)) return;
+    throw new Error(`run ${run} left no draft ${prefix}${run}, and nothing of it was downloaded`);
+  }
+  fs.mkdirSync(folder, { recursive: true });
+  for (const a of draft.assets) await f.download(a, path.join(folder, a.name));
+};
+
+/**
+ * Merges each runner's part of the sums in `folder` into the one file, as
+ * release-build's `sums` does on GitHub: a dry run's draft keeps them apart
+ * (.forgejo/workflows/release.yml says why).  Parts that don't merge leave
+ * no sums, so the build is recorded red.
+ */
+const mergeParts = async (folder: string) => {
+  const names = fs.readdirSync(folder);
+  try {
+    const { merged, parts } = await mergedSums(names, (n) =>
+      fs.readFileSync(path.join(folder, n), "utf8"),
+    );
+    if (parts.length > 0)
+      for (const [name, text] of merged) fs.writeFileSync(path.join(folder, name), text);
+  } catch (e) {
+    console.error(`the draft's sums don't merge: ${e instanceof Error ? e.message : String(e)}`);
+  }
+};
+
+/** Deletes draft `<prefix><run>` once its files are recorded. */
+const dropDraft = async (f: GateForgejo, prefix: string, run: number) => {
+  const draft = await draftOf(f, prefix, run);
+  if (draft !== undefined) await f.deleteDraft(draft.id);
+};
+
+/**
+ * Deletes the Forgejo release drafts a closed dry run leaves, and any
+ * older ones: those of its own builds, and those of runs before its first,
+ * which no open record can name since one record is open at a time.  A
+ * dry run's drafts are its builds' packages, gigabytes each, so the ones a
+ * killed or abandoned run left would fill the host's disk.  Newer drafts
+ * and the mutants' are kept.  A build still going when its record is
+ * abandoned leaves its draft after the sweep, for the next dry run's close
+ * to delete as an older one.
+ */
+const sweepDrafts = async (f: GateForgejo, r: Record): Promise<void> => {
+  const own = r.rows
+    .filter((row) => row.key.startsWith(dispatchKey("release-")))
+    .map((row) => Number(row.run))
+    .filter((n) => Number.isInteger(n));
+  if (own.length === 0) return;
+  const first = Math.min(...own);
+  for (const d of await f.drafts()) {
+    const run = Number(new RegExp(`^${DRAFT}(\\d+)$`).exec(d.tag_name)?.[1] ?? NaN);
+    if (Number.isInteger(run) && (own.includes(run) || run < first)) await f.deleteDraft(d.id);
+  }
+};
+
+/** The draft a release build left. */
+interface BuildDraft {
+  /** Puts its files in `folder`, unless it is gone and a download already put them there. */
+  readonly download: (folder: string) => Promise<void>;
+  /**
+   * Once its row is recorded, or its run ended red: deletes it whole,
+   * unless it is a release's and `green`, when only the files for the gate
+   * go, which `folder`'s `SHA256SUMS-gate` lists, so it holds what
+   * `publish-check` passes.  Does nothing when that is done.
+   */
+  readonly drop: (folder: string, green: boolean) => Promise<void>;
+}
+
+type BuildInputs = { readonly version: string; readonly feed: string };
+
+/** The row of a dry run built without the Mac's packages (`build --without-mac`). */
+const WITHOUT_MAC = "build/mac";
+
+/**
+ * Where a record's release builds run, and every way the two hosts
+ * differ.  A release's run on GitHub, where it is built and signed,
+ * and its candidate's draft is the release's, `v<version>`, which the
+ * maintainer publishes once the gate passes.  A dry run's run on Forgejo,
+ * whose keyless builds serve only until the history rewrite puts `next`'s
+ * commits on GitHub's `main`, which `release.yml` builds from.
+ */
+interface BuildHost {
+  /** Starts the build of `sha`. */
+  readonly starter: (sha: string, inputs: Readonly<globalThis.Record<string, string>>) => Starter;
+  /**
+   * The gate's builds of `r` to judge beside the commit's own Forgejo
+   * runs: Forgejo's parent build, among the parent's runs, or GitHub's
+   * builds, judged.
+   */
+  readonly judge: (r: Record) => Promise<{
+    readonly runs: ReadonlyArray<GateRun>;
+    readonly judged: ReadonlyArray<Judged<GateRun>>;
+  }>;
+  /** The draft build `run` left. */
+  readonly draft: (run: number, inputs: BuildInputs) => Promise<BuildDraft>;
+  /** The tag of the release's draft, which `publish-check` checks; none on a dry run. */
+  readonly release: string | undefined;
+  /** Deletes the release's draft whole while it is still a draft: the gate didn't pass it. */
+  readonly discard: () => Promise<void>;
+}
+
+const buildHost = (reach: Reach, header: Header): BuildHost => {
+  const f = reach.forgejo;
+  if (header.dryRun)
+    return {
+      starter: (sha, inputs) => onForgejoCI(f, RELEASE_WORKFLOW, sha, inputs),
+      judge: async (r) => {
+        const parentBuild = dispatchedRun(r, "release-parent");
+        return {
+          runs: (await f.runs(r.header.parent)).filter((run) => run.index_in_repo === parentBuild),
+          judged: [],
+        };
+      },
+      draft: async (run) => ({
+        download: async (folder) => {
+          await download(f, DRAFT, run, folder);
+          await mergeParts(folder);
+        },
+        drop: () => dropDraft(f, DRAFT, run),
+      }),
+      release: undefined,
+      discard: async () => {},
+    };
+  const release = draftTag({ github: true, prefix: DRAFT, run: "", version: header.version }).tag;
+  const draftOn = async (tag: string) => {
+    const found = await reach.github().releases.byTag(tag);
+    return found?.draft === true ? found : undefined;
+  };
+  return {
+    starter: (sha, inputs) => onGitHubCI(reach.github(), sha, inputs),
+    judge: async (r) => ({
+      runs: [],
+      judged: await Promise.all(
+        (["candidate", "parent"] as const).flatMap((label) => {
+          const id = dispatchedRun(r, `release-${label}`);
+          const sha = label === "candidate" ? builtAt(r.header) : r.header.parent;
+          return id === undefined
+            ? []
+            : [
+                reach
+                  .github()
+                  .run(id)
+                  .then((run) => judgeGitHub(run, sha)),
+              ];
+        }),
+      ),
+    }),
+    draft: async (run, inputs) => {
+      const { releases, run: runOf } = reach.github();
+      const { tag, release: isRelease } = draftTag({
+        github: true,
+        prefix: DRAFT,
+        run: String((await runOf(run)).run_number),
+        ...inputs,
+      });
+      const draft = await draftOn(tag);
+      return {
+        download: async (folder) => {
+          if (draft === undefined) {
+            if (fs.existsSync(folder)) return;
+            throw new Error(
+              `GitHub's run ${run} left no draft ${tag}, and nothing of it was downloaded`,
+            );
+          }
+          fs.mkdirSync(folder, { recursive: true });
+          for (const a of await releases.assets(draft.id))
+            fs.writeFileSync(path.join(folder, a.name), await releases.read(draft.id, a));
+        },
+        drop: async (folder, green) => {
+          if (draft === undefined) return;
+          if (!isRelease || !green) return releases.drop(draft.id);
+          const gateOnly = new Set([
+            GATE_SUMS,
+            ...parseSums(fs.readFileSync(path.join(folder, GATE_SUMS), "utf8")).keys(),
+          ]);
+          for (const a of await releases.assets(draft.id))
+            if (gateOnly.has(a.name)) await releases.remove(draft.id, a);
+        },
+      };
+    },
+    release,
+    discard: async () => {
+      const draft = await draftOn(release);
+      if (draft !== undefined) await reach.github().releases.drop(draft.id);
+    },
+  };
+};
+
+/** A Stryker JSON report's count of mutants by status. */
+const mutantCounts = (file: string): string => {
+  const report = JSON.parse(fs.readFileSync(file, "utf8")) as {
+    readonly files: globalThis.Record<
+      string,
+      { readonly mutants: ReadonlyArray<{ readonly status: string }> }
+    >;
+  };
+  const counts = new Map<string, number>();
+  for (const f of Object.values(report.files))
+    for (const m of f.mutants) counts.set(m.status, (counts.get(m.status) ?? 0) + 1);
+  return [...counts].map(([status, n]) => `${n} ${status}`).join(", ");
+};
+
+/**
+ * Each journey step's limit on a clean machine, in seconds: under its own
+ * limits, so a hung step fails in the report rather than leave SSH
+ * waiting, and above CI's 20, since a first start there waits on the
+ * machine's scan of the new files.
+ */
+const STEP_LIMIT = "60";
+/**
+ * A real candidate's step limit: its download sets up the tools first, which
+ * the journey allows 15 minutes (`LIMITS` in journey.ts), and a step's own
+ * limit still holds when this is higher: every step then keeps its own
+ * limit, which is looser than a dry run's 60 seconds for the rest of the
+ * steps too.
+ */
+const DOWNLOAD_STEP_LIMIT = "900";
+
+/**
+ * The words that make a journey download on a real candidate, and its step
+ * limit: its packages carry the published tools list, so the journey
+ * downloads the config's link with them.  A dry run's packages carry none:
+ * no link, and the download is skipped.  Throws when a real candidate's
+ * config names no link, before anything is touched.
+ */
+const downloading = (
+  c: Config,
+  r: Record,
+): { readonly link: ReadonlyArray<string>; readonly limit: string } => {
+  if (r.header.dryRun) return { link: [], limit: STEP_LIMIT };
+  if (c.link === undefined)
+    throw new Error(
+      `${title(r.header)} is a release's: its journey downloads a link with the tools its package carries, and the gate's config names none ("link")`,
+    );
+  return { link: ["--link", c.link], limit: DOWNLOAD_STEP_LIMIT };
+};
+/**
+ * Old Arroxy 0.7.4's published packages and `SHA256SUMS`, downloaded from its
+ * public release and checked against it, kept outside the repo and installed
+ * only on the test machines; `ARROXY_GATE_OLD_ARROXY` names another folder.
+ */
+const oldArroxy = () =>
+  process.env["ARROXY_GATE_OLD_ARROXY"] ??
+  path.join(os.homedir(), "code", "local", "arroxy-gate-fixtures", "0.7.4");
+/** The folder step 2 installs a package in, on its machine. */
+const APP = inWork("app");
+const REPORT = inWork("report.json");
+/**
+ * The packages that install an `arroxy` command: only an app on the user's
+ * own data folder gets one (the shell's `command.ts`, its header), so not the
+ * portable build, an AppImage, a Flatpak or the zip.
+ */
+const WITH_COMMAND: ReadonlySet<string> = new Set(["installer", "tar.gz", "dmg"]);
+/**
+ * Waits until `look` stops throwing: a file the machine's feed server writes
+ * once it listens; a server that has `failed` is not waited for.
+ */
+const listening = async (look: () => unknown, failed: () => string | undefined): Promise<void> => {
+  for (let tries = 0; ; tries++) {
+    const ended = failed();
+    if (ended !== undefined) throw new Error(`the feed's server ${ended}`);
+    try {
+      look();
+      return;
+    } catch (e) {
+      if (tries >= 30) throw new Error(`the feed never listened: ${(e as Error).message}`);
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+  }
+};
+/** The Windows machines' feed server, a script beside this file, put on the machine by name. */
+const FEED_SERVER = "feed-server.ps1";
+const FEED_SERVER_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), FEED_SERVER);
+/** The one manager command step 3 follows: the Flatpak's update of an app by its id. */
+/** What the Flatpak's update script exits with when its app names no repository to update from. */
+const FLATPAK_NO_ORIGIN = 3;
+/** Where 0.7.4's Flatpak keeps its binary in its sandbox, which isn't where the candidate's is. */
+const OLD_FLATPAK_APP = "/app/arroxy.bin";
+/** What a dry run can't test, which release day does. */
+class NotProvable extends Error {}
+const FLATPAK_UPDATE = /^flatpak update [A-Za-z0-9._-]+$/;
+/**
+ * The journey's argument for a package that installs the command: its
+ * start isn't done until a new terminal finds it, which the app puts there
+ * after its core answers, as late as 14 s after a first start on a clean
+ * Windows (PowerShell's first run).  So step 2's run doesn't quit, nor
+ * step 8 look, before a user's terminal would have it.
+ */
+const commandArgs = (packages: ReadonlyArray<PackageRow>, file: string) =>
+  WITH_COMMAND.has(packages.find((p) => p.file === file)?.name ?? "")
+    ? ["--expect-command", "yes"]
+    : [];
+const SKIPPED = "download skipped: a dry run's packages carry no tools";
+/**
+ * What an update step's note says of downloads: a dry run's packages carry
+ * no tools, so none was there to survive; a real candidate's updated app
+ * downloaded the link, but what the older app had downloaded isn't checked.
+ */
+const survival = (link: ReadonlyArray<string>) =>
+  link.length === 0
+    ? `${SKIPPED}, so no download or queued task was there to survive the update`
+    : "the updated app's download passed; the older app's library and queue aren't checked after the update";
+// The Mac's 1-minute load an emulated row waits to fall under, at most
+// how long it waits, and how often it looks (`emulated`).
+const LOAD_LINE = 10;
+const LOAD_WAIT = 60 * 60_000;
+const LOAD_LOOK = 30_000;
+/**
+ * An x64 macOS package runs here under Rosetta on an Apple Silicon Mac,
+ * which a real Intel Mac doesn't: the app's first run is translated (20 s
+ * measured), and a clone whose cores the Mac's load starves runs even the
+ * translated daemon past the shell's 10 s limit for its start (`startSeconds`,
+ * contract/handshake.ts).  So before such a package's journey the gate waits while this
+ * Mac's 1-minute load is `LOAD_LINE` or more, for at most `LOAD_WAIT`,
+ * saying so, then goes on; and given `warm`, which runs the app with its
+ * arguments, on a clone that hasn't run the app, runs it once in Node mode,
+ * untimed, which translates it.  It returns what the row's note says of
+ * both; nothing for any other package, which it leaves as is.
+ */
+const emulated = async (
+  reach: Reach,
+  p: Placed | undefined,
+  warm?: (args: ReadonlyArray<string>) => { readonly code: number },
+): Promise<ReadonlyArray<string>> => {
+  if (p?.os !== "mac" || p.arch !== "x64") return [];
+  let waited = 0;
+  let load = reach.load();
+  if (load >= LOAD_LINE)
+    console.log(
+      `waiting for this Mac's load (${load.toFixed(1)}) to fall under ${LOAD_LINE} before ${p.file}, at most an hour`,
+    );
+  while (load >= LOAD_LINE && waited < LOAD_WAIT) {
+    await reach.pause(LOAD_LOOK);
+    waited += LOAD_LOOK;
+    load = reach.load();
+  }
+  if (waited > 0) console.log(`this Mac's load is ${load.toFixed(1)}: going on`);
+  const said = [
+    `Mac load ${load.toFixed(1)}${waited === 0 ? "" : ` after ${Math.round(waited / 60_000)} min waiting`}${load >= LOAD_LINE ? `, still at or over ${LOAD_LINE}` : ""}`,
+  ];
+  if (warm === undefined) return said;
+  const since = Date.now();
+  const { code } = warm(["--version"]);
+  return [
+    ...said,
+    `Rosetta warm-up ${Math.round((Date.now() - since) / 1000)} s${code === 0 ? "" : `, exited ${code}`}`,
+  ];
+};
+
+/**
+ * A real-site run's note: its exit code, vitest's count of tests, the
+ * failed tests by name (five at most), and real-site.sh's line for each
+ * site saying whether it is signed in, with the `real-site-vm:` lines of
+ * another script the run used.
+ */
+export const realSiteNote = (code: number, output: string): string => {
+  const lines = output
+    // oxlint-disable-next-line no-control-regex -- vitest's colours
+    .replace(/\x1b\[[0-9;]*m/g, "")
+    .split("\n")
+    .map((l) => l.trim());
+  const tests = lines
+    .find((l) => /^Tests\s/.test(l))
+    ?.replace(/^Tests\s+/, "")
+    .replaceAll(/\s*\|\s*/g, ", ");
+  const failed = [
+    ...new Set(lines.filter((l) => l.startsWith("FAIL ")).map((l) => l.slice(5).trim())),
+  ];
+  const sites = lines
+    .filter((l) => l.startsWith("real-site: ") || l.startsWith("real-site-vm: "))
+    .map((l) => l.slice(l.indexOf(": ") + 2));
+  return [
+    `exit ${code}`,
+    tests === undefined ? "vitest counted no tests" : `tests: ${tests}`,
+    ...(failed.length === 0
+      ? []
+      : [
+          `failed: ${failed.slice(0, 5).join(", ")}${failed.length > 5 ? ` and ${failed.length - 5} more` : ""}`,
+        ]),
+    ...sites,
+  ].join("; ");
+};
+
+/** A package of the candidate's table with what places it on a machine. */
+type Placed = PackageRow & { readonly os: string; readonly arch: string };
+
+/**
+ * Package `file` of the candidate a user installs, its machine and that
+ * machine's scripts' names; throws when the candidate's table doesn't list
+ * it or the config names no machine for it.
+ */
+const onMachine = (c: Config, reach: Reach, r: Record, file: string) => {
+  const packages = packagesOf(c, r) as ReadonlyArray<Placed> | undefined;
+  if (packages === undefined)
+    throw new Error("the candidate's build isn't downloaded: pnpm gate build");
+  const installed = packages.filter((p) => p.install.by !== "updater");
+  const p = installed.find((x) => x.file === file);
+  if (p === undefined)
+    throw new Error(
+      `${file} isn't a package of the candidate a user installs: ${installed.map((x) => x.file).join(", ")}`,
+    );
+  const name = `${p.os}-${p.arch}`;
+  const config = c.machines[name];
+  if (config === undefined)
+    throw new Error(`the gate's config names no machine ${name}, which ${file} needs`);
+  const m = reach.machine(name, config);
+  return {
+    name,
+    m,
+    packages: installed,
+    script: (which: keyof Scripts) => scriptFile(file, which, m.shell),
+    // Lowercase words and dashes, which a VM's tag takes, so the machine's own tools show it.
+    mark: `arroxy-gate-${title(r.header).replaceAll(" ", "-")}`,
+    // Where the journey ran the app (install.ts, `Scripts`' node).
+    session:
+      p.os === "win"
+        ? "SSH session 0"
+        : p.os === "linux"
+          ? "the logged-in desktop session"
+          : "an SSH session",
+  };
+};
+
+/** The packages whose step 2 started and whose uninstall isn't recorded: each holds its machine. */
+const holding = (r: Record): ReadonlyArray<string> =>
+  r.rows
+    .filter((row) => row.phase === "started" && row.key.startsWith("2/"))
+    .map((row) => row.key.slice("2/".length))
+    .filter((f) => !r.rows.some((row) => row.key === `uninstall/${f}`));
+
+/** The rows of step 3 or 4 that started and haven't ended, as their step and package: each holds its machine while it runs. */
+const running34 = (r: Record): ReadonlyArray<{ readonly step: string; readonly file: string }> =>
+  r.rows
+    .filter((row) => row.phase === "started" && /^[34]\//.test(row.key))
+    .filter((row) => !r.rows.some((o) => o.key === row.key && o.phase === "ended"))
+    .map((row) => ({
+      step: row.key.slice(0, 1),
+      file: row.key.slice(2).replace(/\/from-.*$/, ""),
+    }));
+
+/** Why machine `name` can't take another step 2, 3 or 4 now, or undefined: a step 2 not yet uninstalled, or a step 3 or 4 still running, holds it. */
+const machineBusy = (
+  r: Record,
+  packages: ReadonlyArray<Placed>,
+  name: string,
+): string | undefined => {
+  const onIt = (f: string) => {
+    const q = packages.find((x) => x.file === f);
+    return q === undefined || `${q.os}-${q.arch}` === name;
+  };
+  const step2 = holding(r).find(onIt);
+  if (step2 !== undefined) return `${name} holds ${step2} until pnpm gate uninstall ${step2}`;
+  const running = running34(r).find((x) => onIt(x.file));
+  if (running !== undefined)
+    return `${name} is running step ${running.step} of ${running.file}, which releases it`;
+  return undefined;
+};
+
+/**
+ * Throws `errors`' first, or, when several, one naming each, so a later
+ * failure never hides an earlier one; returns when there are none.
+ */
+const throwAll = (errors: ReadonlyArray<unknown>): void => {
+  if (errors.length === 1) throw errors[0];
+  if (errors.length > 1)
+    throw new Error(errors.map((e) => (e as Error).message).join("; and then "));
+};
+
+/**
+ * The note of a journey report's row, and whether it passed, as step 2
+ * judges it.  The steps about old Arroxy count only when the run was given
+ * one (`withOld`): a run without it skips them.  A real candidate's run
+ * (`downloaded`) must have passed its download: skipped is failed there.
+ */
+const judged = (report: Report, session: string, withOld = false, downloaded = false) => {
+  const steps = report.steps.filter(
+    (s) =>
+      withOld || !(s.verdict === "skipped" && (s.name === "import" || s.name === "old_folder")),
+  );
+  // With no link, the download is skipped, which the note says rather than passing it.
+  const noLink = (s: Report["steps"][number]) =>
+    s.name === "download" && s.verdict === "skipped" && s.detail["why"] === "no link";
+  // On a dry run, a download skipped for want of a link or of a ready core fails nothing of
+  // its own; on a real candidate's run (`downloaded`) it fails, and so does a report with none.
+  const failed = [
+    ...steps.filter(
+      (s) =>
+        s.verdict !== "passed" &&
+        !(!downloaded && s.name === "download" && s.verdict === "skipped"),
+    ),
+    ...(downloaded && !steps.some((s) => s.name === "download")
+      ? [{ name: "download", verdict: "failed", ms: 0, detail: { code: "missing" } }]
+      : []),
+  ];
+  const green = report.passed && failed.length === 0;
+  const said = green
+    ? `${steps
+        .filter((s) => s.verdict === "passed")
+        .map((s) => s.name)
+        .join(", ")} passed`
+    : `journey failed at ${failed
+        .map((s) => {
+          const code = s.detail["code"];
+          return `${s.name} (${s.verdict}${typeof code === "string" ? ` ${code}` : ""})`;
+        })
+        .join(", ")}`;
+  const body = [said, ...(!downloaded && steps.some(noLink) ? [SKIPPED] : [])];
+  return { green, body, note: [...body, session].join("; ") };
+};
+
+/** What `folder`'s SHA256SUMS lists as `file`'s sha256. */
+const sumOf = (folder: string, file: string): string => {
+  const line = fs
+    .readFileSync(path.join(folder, SUMS), "utf8")
+    .split("\n")
+    .find((l) => l.endsWith(`  ${file}`));
+  if (line === undefined) throw new Error(`${SUMS} lists no ${file}`);
+  return line.slice(0, line.indexOf(" "));
+};
+
+/**
+ * The commands, each as the header says, reaching beyond the record and
+ * the store only through `reach`.  `open` also reads the repo's own git.
+ */
+export const commands: globalThis.Record<
+  string,
+  (c: Config, reach: Reach, args: ReadonlyArray<string>) => Promise<void>
+> = {
+  open: async (c, { forgejo: f, github, releases }, args) => {
+    const given = openOptions(args);
+    if ("usage" in given) throw new Usage(given.usage);
+    const { dryRun: dry, version } = given;
+    git(["fetch", "-q", "forgejo"], ROOT);
+    const commit = git(["rev-parse", "--verify", `${given.commit}^{commit}`], ROOT).trim();
+    if (!gitOk(["merge-base", "--is-ancestor", commit, "forgejo/next"], ROOT))
+      throw new Error(`${commit} isn't on next`);
+    if (
+      !(await f.runs(commit)).some((run) => run.workflow_id === CHECK && run.prettyref === "queue")
+    )
+      throw new Error(
+        `${commit} has no run of its own on queue: a candidate is a commit next held as its tip`,
+      );
+    const ok = admit(commit, version, dry, records(c), releases());
+    if ("refused" in ok) throw new Error(ok.refused);
+    const runner = git(["rev-parse", "HEAD"], ROOT).trim();
+    const clean = git(["status", "--porcelain"], ROOT) === "";
+    const io = {
+      git: (a: ReadonlyArray<string>) => git([...a], ROOT),
+      gitOk: (a: ReadonlyArray<string>) => gitOk([...a], ROOT),
+      onGitHub: (sha: string) => github().has(sha),
+    };
+    const parent = dry
+      ? git(["rev-parse", "--verify", `${given.parent ?? `${commit}^`}^{commit}`], ROOT).trim()
+      : (given.parent ?? "");
+    let cut: Cut | undefined;
+    let parentTree: string | undefined;
+    if (!dry) {
+      cut = openCut(io, commit, given.cut ?? "", given.leavesOut);
+      parentTree = (await openParentCut(io, commit, parent, given.leavesOut)).tree;
+    }
+    const file = create(c, {
+      version,
+      commit,
+      parent,
+      ...(cut === undefined ? {} : { cut }),
+      ...(parentTree === undefined ? {} : { parentTree }),
+      number: ok.number,
+      dryRun: dry,
+      runner: clean ? runner : `${runner} with changes`,
+      opened: now(),
+    });
+    console.log(`opened ${file}`);
+  },
+
+  status: async (c, reach) => {
+    const going = await sweep(c, reach, current(c));
+    const r = current(c);
+    const s = standing(r, packagesOf(c, r), going);
+    console.log(`${title(r.header)} (${r.header.commit}): ${s.verdict}`);
+    for (const step of s.steps) {
+      const left = step.items.filter((i) => i.state !== "green");
+      console.log(
+        `  step ${step.step}: ${left.length === 0 ? "green" : left.map((i) => `${i.key} ${i.state}`).join(", ")}`,
+      );
+    }
+    if (s.information.size > 0) console.log(`  information only: ${[...s.information].join(", ")}`);
+    if (
+      s.steps.some((st) =>
+        st.items.some((i) => i.key.startsWith("1/screens ") && i.state === "pending"),
+      ) &&
+      dispatchedRun(r, "screens-both") === undefined
+    )
+      console.log(
+        "  every screens test needs a green run at the commit on Linux and Windows: pnpm gate step1 starts it",
+      );
+  },
+
+  step1: async (c, { forgejo: f }) => {
+    const r = current(c);
+    const inputs = { system: "macos" };
+    const run = await ensureRun(
+      c,
+      r,
+      "check-macos",
+      CHECK,
+      r.header.commit,
+      inputs,
+      onForgejoCI(f, CHECK, r.header.commit, inputs),
+    );
+    console.log(
+      `check.yml on macOS: run ${run.number}${run.started ? " started" : ""}; pnpm gate status follows it`,
+    );
+    // Every screens test, on Linux and Windows: the queue's run may have run only some.
+    const both = { system: "both" };
+    const screens = await ensureRun(
+      c,
+      r,
+      "screens-both",
+      SCREENS,
+      r.header.commit,
+      both,
+      onForgejoCI(f, SCREENS, r.header.commit, both),
+    );
+    console.log(
+      `screens.yml on Linux and Windows: run ${screens.number}${screens.started ? " started" : ""}; pnpm gate status follows it`,
+    );
+  },
+
+  build: async (c, reach, args) => {
+    const { values } = parseArgs({
+      args: [...args],
+      options: { feed: { type: "string" }, "without-mac": { type: "boolean" } },
+    });
+    // Each machine serves the feed itself, so its address is its own.
+    const lan = `http://127.0.0.1:${c.serve.port}`;
+    const { header } = current(c);
+    const host = buildHost(reach, header);
+    if (host.release !== undefined && header.cut === undefined)
+      throw new Error(
+        `${title(header)} is a release's but names no cut: GitHub builds the cut, so open it with --cut`,
+      );
+    // The packages a release publishes must be the ones the gate tested.
+    if (host.release !== undefined && values.feed !== undefined)
+      throw new Error(
+        `${title(header)} is a release's: its build names the shipping feed, so --feed is only for dry runs`,
+      );
+    if (!header.dryRun && values["without-mac"] === true)
+      throw new Error(
+        `${title(header)} is a release's: it publishes the Mac's packages, so --without-mac is only for dry runs`,
+      );
+    // A dry run built without the Mac, while its runner is down, says so in
+    // a row that never passes, which every later build of it follows.
+    const rows = current(c).rows;
+    const skipped = rows.some((row) => row.key === WITHOUT_MAC);
+    if (values["without-mac"] === true && !skipped) {
+      if (rows.some((row) => row.key.startsWith(dispatchKey("release-"))))
+        throw new Error(
+          `${title(header)}'s builds started with the Mac: --without-mac only applies before the first build; close --abandon and open another dry run`,
+        );
+      appendRow(c, current(c).file, {
+        key: WITHOUT_MAC,
+        phase: "ended",
+        where: "-",
+        run: "-",
+        start: now(),
+        end: now(),
+        verdict: "skipped",
+        note: "built without the Mac's packages: this record can't pass",
+      });
+    }
+    const withoutMac = header.dryRun && (skipped || values["without-mac"] === true);
+    const mac = withoutMac ? { without_mac: "yes" } : {};
+    const builds = [
+      {
+        label: "candidate",
+        sha: builtAt(header),
+        inputs: {
+          version: header.version,
+          feed: values.feed ?? "",
+          test_feed: `${lan}/test-feed/`,
+          ...mac,
+        },
+      },
+      {
+        label: "parent",
+        sha: header.parent,
+        inputs: {
+          version: parentVersion(header.version),
+          feed: `${lan}/feed/`,
+          test_feed: "",
+          ...mac,
+        },
+      },
+    ];
+    for (const b of builds) {
+      const key = `build/${b.label}`;
+      const label = `release-${b.label}`;
+      const folder = path.join(storeOf(c, current(c)), b.label);
+      const done = current(c).rows.find((row) => row.key === key);
+      if (done !== undefined) {
+        // A command that stopped between the row and the drop left the draft.
+        const recorded = dispatchedRun(current(c), label);
+        if (recorded !== undefined)
+          await (await host.draft(recorded, b.inputs)).drop(folder, done.verdict === "green");
+        continue;
+      }
+      const run = await ensureRun(
+        c,
+        current(c),
+        label,
+        RELEASE_WORKFLOW,
+        b.sha,
+        b.inputs,
+        host.starter(b.sha, b.inputs),
+      );
+      if (run.started) {
+        console.log(
+          `${key}: release build ${run.number} started; run pnpm gate build again once it ends`,
+        );
+        continue;
+      }
+      await sweep(c, reach, current(c));
+      const r = current(c);
+      const judged = r.rows.find((row) => row.key === ciKey(RELEASE_WORKFLOW, run.number));
+      if (judged === undefined) {
+        console.log(`${key}: release build ${run.number} is still going`);
+        continue;
+      }
+      const draft = await host.draft(run.number, b.inputs);
+      if (judged.verdict !== "green") {
+        await draft.drop(folder, false);
+        console.log(`${key}: release build ${run.number} is red, and so is the candidate`);
+        continue;
+      }
+      await draft.download(folder);
+      const table = path.join(folder, TABLE);
+      const files = fs.existsSync(table)
+        ? (JSON.parse(fs.readFileSync(table, "utf8")) as ReadonlyArray<PackageRow>)
+            .filter((p) => !(withoutMac && p.os === "mac"))
+            .map((p) => p.file)
+        : [TABLE];
+      const bad = [...checkSums(folder, SUMS, files), ...checkSums(folder, GATE_SUMS)];
+      const also: Array<string> = [];
+      if (b.label === "candidate" && fs.existsSync(path.join(folder, SUMS))) {
+        const sums = path.join(c.records, `${title(r.header)} ${SUMS}.txt`);
+        fs.copyFileSync(path.join(folder, SUMS), sums);
+        also.push(sums);
+      }
+      appendRow(
+        c,
+        r.file,
+        {
+          key,
+          phase: "ended",
+          where: folder,
+          run: String(run.number),
+          start: judged.start,
+          end: now(),
+          verdict: bad.length === 0 ? "green" : "red",
+          note:
+            bad.length === 0
+              ? `${SUMS} sha256 ${sha256(path.join(folder, SUMS))}`
+              : `fails its sums: ${bad.join(", ")}`,
+        },
+        also,
+      );
+      await draft.drop(folder, bad.length === 0);
+      console.log(`${key}: release build ${run.number} recorded from ${folder}`);
+    }
+  },
+
+  step2: async (c, reach, args) => {
+    const [file] = args;
+    if (file === undefined || args.length !== 1) throw new Usage("step2 <file>");
+    const r = current(c);
+    const { link, limit } = downloading(c, r);
+    if (r.rows.find((row) => row.key === "build/candidate")?.verdict !== "green")
+      throw new Error("step 2 needs the candidate's build recorded green: pnpm gate build");
+    const { name, m, packages, script, mark, session } = onMachine(c, reach, r, file);
+    const held = holding(r);
+    if (held.includes(file) || r.rows.some((row) => row.key === `uninstall/${file}`))
+      throw new Error(`step 2 of ${file} has run; it runs once per candidate`);
+    const busy = machineBusy(r, packages as ReadonlyArray<Placed>, name);
+    if (busy !== undefined) throw new Error(busy);
+    const folder = path.join(storeOf(c, r), "candidate");
+    const expected = sumOf(folder, file);
+    const key = `2/${file}`;
+    const start = now();
+    m.hold(mark);
+    // Until the row starts, no uninstall can release the machine, so a
+    // failure here releases it.
+    try {
+      m.fresh();
+      appendRow(c, r.file, {
+        key,
+        phase: "started",
+        where: name,
+        run: "-",
+        start,
+        end: "-",
+        verdict: "-",
+        note: `on ${name}, ${session}`,
+      });
+    } catch (e) {
+      const errors: Array<unknown> = [e];
+      try {
+        m.release(mark);
+      } catch (f) {
+        errors.push(f);
+      }
+      throwAll(errors);
+    }
+    const saved = path.join(storeOf(c, r), "step2", `${file}.report.json`);
+    const appFile = path.join(storeOf(c, r), "step2", `${file}.app`);
+    let stage = "copy";
+    // What the row says of an emulated machine (`emulated`).
+    let extra: ReadonlyArray<string> = [];
+    let verdict: ReturnType<typeof judged>;
+    try {
+      m.put(
+        [file, JOURNEY, ...(["install", "node", "uninstall", "left"] as const).map(script)].map(
+          (n) => path.join(folder, n),
+        ),
+      );
+      stage = "hash";
+      const copied = m.sha256(inWork(file));
+      if (copied !== expected)
+        throw new Error(`the copy's sha256 is ${copied}, where ${SUMS} says ${expected}`);
+      stage = "install";
+      const app = m
+        .run(inWork(script("install")), [inWork(file), APP])
+        .trim()
+        .split("\n")
+        .at(-1);
+      if (app === undefined || app.trim() === "")
+        throw new Error("the install printed no app path");
+      fs.mkdirSync(path.dirname(saved), { recursive: true });
+      fs.writeFileSync(appFile, app.trim());
+      stage = "warm-up";
+      extra = await emulated(
+        reach,
+        (packages as ReadonlyArray<Placed>).find((p) => p.file === file),
+        (more) => m.attempt(inWork(script("node")), [app.trim(), ...more]),
+      );
+      stage = "journey";
+      const { code, output } = m.attempt(inWork(script("node")), [
+        app.trim(),
+        inWork(JOURNEY),
+        "--report",
+        REPORT,
+        ...link,
+        "--step-limit",
+        limit,
+        "--app-log",
+        inWork("app.log"),
+        ...commandArgs(packages, file),
+      ]);
+      const said = tail(output) === "" ? "" : `: ${tail(output)}`;
+      if (code !== 0 && code !== 1) throw new Error(`the journey exited ${code}${said}`);
+      stage = "fetch";
+      let text: string;
+      try {
+        text = m.read(REPORT);
+      } catch (e) {
+        // The journey exits 1 for a failed report, but also when it never ran.
+        if (code !== 1) throw e;
+        stage = "journey";
+        throw new Error(`the journey exited 1 and wrote no report${said}`);
+      }
+      verdict = judged(JSON.parse(text) as Report, session, false, link.length > 0);
+      fs.mkdirSync(path.dirname(saved), { recursive: true });
+      fs.writeFileSync(saved, text);
+    } catch (e) {
+      appendRow(c, r.file, {
+        key,
+        phase: "ended",
+        where: name,
+        run: "-",
+        start,
+        end: now(),
+        verdict: "red",
+        note: [`${stage} failed: ${(e as Error).message}`, ...extra, session].join("; "),
+      });
+      throw e;
+    }
+    appendRow(c, r.file, {
+      key,
+      phase: "ended",
+      where: name,
+      run: saved,
+      start,
+      end: now(),
+      verdict: verdict.green ? "green" : "red",
+      note: [verdict.note, ...extra].join("; "),
+    });
+    console.log(
+      `${key}: ${verdict.green ? "green" : "red"} on ${name}, which stays held for step 8; pnpm gate uninstall ${file} releases it`,
+    );
+  },
+
+  step4: async (c, reach, args) => {
+    const [file] = args;
+    if (file === undefined || args.length !== 1) throw new Usage("step4 <file>");
+    const r = current(c);
+    const { link, limit } = downloading(c, r);
+    if (r.rows.find((row) => row.key === "build/candidate")?.verdict !== "green")
+      throw new Error("step 4 needs the candidate's build recorded green: pnpm gate build");
+    const key = `4/${file}`;
+    if (r.rows.some((row) => row.key === key))
+      throw new Error(`${key} is recorded; it runs once per candidate`);
+    const { name, m, packages, script, mark, session } = onMachine(c, reach, r, file);
+    const busy = machineBusy(r, packages as ReadonlyArray<Placed>, name);
+    if (busy !== undefined) throw new Error(busy);
+    const folder = path.join(storeOf(c, r), "candidate");
+    const expected = sumOf(folder, file);
+    const fixture = path.join(
+      ROOT,
+      "packages",
+      "core",
+      "test",
+      "old-arroxy",
+      name.startsWith("win-") ? "settings-0.7.4-windows.json" : "settings-0.7.4-changed.json",
+    );
+    const start = now();
+    m.hold(mark);
+    // The machine is released whatever happens next, so nothing wedges it.
+    const release = (errors: Array<unknown>) => {
+      try {
+        m.release(mark);
+      } catch (f) {
+        errors.push(f);
+      }
+    };
+    try {
+      m.fresh();
+      appendRow(c, r.file, {
+        key,
+        phase: "started",
+        where: name,
+        run: "-",
+        start,
+        end: "-",
+        verdict: "-",
+        note: `on ${name}, ${session}`,
+      });
+    } catch (e) {
+      const errors: Array<unknown> = [e];
+      release(errors);
+      throwAll(errors);
+    }
+    const saved = path.join(storeOf(c, r), "step4", `${file}.report.json`);
+    let stage = "copy";
+    // What the row says of an emulated machine (`emulated`).
+    let extra: ReadonlyArray<string> = [];
+    let verdict: ReturnType<typeof judged>;
+    let note: string;
+    try {
+      m.put(
+        [file, JOURNEY, ...(["install", "node", "uninstall", "left"] as const).map(script)]
+          .map((n) => path.join(folder, n))
+          .concat(fixture),
+      );
+      stage = "hash";
+      const copied = m.sha256(inWork(file));
+      if (copied !== expected)
+        throw new Error(`the copy's sha256 is ${copied}, where ${SUMS} says ${expected}`);
+      stage = "install";
+      const app = m
+        .run(inWork(script("install")), [inWork(file), APP])
+        .trim()
+        .split("\n")
+        .at(-1);
+      if (app === undefined || app.trim() === "")
+        throw new Error("the install printed no app path");
+      stage = "warm-up";
+      extra = await emulated(
+        reach,
+        (packages as ReadonlyArray<Placed>).find((p) => p.file === file),
+        (more) => m.attempt(inWork(script("node")), [app.trim(), ...more]),
+      );
+      stage = "journey";
+      const { code, output } = m.attempt(inWork(script("node")), [
+        app.trim(),
+        inWork(JOURNEY),
+        "--old-arroxy",
+        inWork(path.basename(fixture)),
+        "--report",
+        REPORT,
+        ...link,
+        "--step-limit",
+        limit,
+        "--app-log",
+        inWork("app.log"),
+      ]);
+      const said = tail(output) === "" ? "" : `: ${tail(output)}`;
+      if (code !== 0 && code !== 1) throw new Error(`the journey exited ${code}${said}`);
+      stage = "fetch";
+      let text: string;
+      try {
+        text = m.read(REPORT);
+      } catch (e) {
+        if (code !== 1) throw e;
+        stage = "journey";
+        throw new Error(`the journey exited 1 and wrote no report${said}`);
+      }
+      const report = JSON.parse(text) as Report;
+      verdict = judged(report, session, true, link.length > 0);
+      fs.mkdirSync(path.dirname(saved), { recursive: true });
+      fs.writeFileSync(saved, text);
+      const step = (n: string) => report.steps.find((x) => x.name === n);
+      const imported = step("import")?.detail ?? {};
+      const came = imported["came"] as
+        | { settings?: number; profiles?: number; signInSource?: boolean }
+        | undefined;
+      const left = imported["left"] as ReadonlyArray<{ code: string }> | undefined;
+      const old = step("old_folder");
+      const changed = old?.detail["changed"] as ReadonlyArray<string> | undefined;
+      note = [
+        ...verdict.body,
+        came === undefined
+          ? "nothing came over recorded"
+          : `came: ${came.settings ?? 0} settings, ${came.profiles ?? 0} profiles${came.signInSource === true ? ", the sign-in source" : ""}`,
+        left === undefined
+          ? "left: none recorded"
+          : `left: ${left.map((l) => l.code).join(", ") || "nothing"}`,
+        old?.verdict === "passed"
+          ? "old Arroxy's folder unchanged"
+          : changed !== undefined
+            ? `old Arroxy's folder changed: ${changed.join(", ")}`
+            : `old Arroxy's folder not checked (${old?.verdict ?? "no step"})`,
+        ...extra,
+        session,
+      ].join("; ");
+    } catch (e) {
+      appendRow(c, r.file, {
+        key,
+        phase: "ended",
+        where: name,
+        run: "-",
+        start,
+        end: now(),
+        verdict: "red",
+        note: [`${stage} failed: ${(e as Error).message}`, ...extra, session].join("; "),
+      });
+      const errors: Array<unknown> = [e];
+      release(errors);
+      throwAll(errors);
+      return;
+    }
+    appendRow(c, r.file, {
+      key,
+      phase: "ended",
+      where: name,
+      run: saved,
+      start,
+      end: now(),
+      verdict: verdict.green ? "green" : "red",
+      note,
+    });
+    const errors: Array<unknown> = [];
+    release(errors);
+    throwAll(errors);
+    console.log(`${key}: ${verdict.green ? "green" : "red"} on ${name}, which is released`);
+  },
+
+  step8: async (c, reach, args) => {
+    const [file] = args;
+    if (file === undefined || args.length !== 1) throw new Usage("step8 <file>");
+    const r = current(c);
+    const key = `8/${file}`;
+    if (r.rows.some((row) => row.key === key && row.phase === "ended"))
+      throw new Error(`${key} is recorded; it runs once per candidate`);
+    if (!r.rows.some((row) => row.key === `2/${file}` && row.phase === "ended"))
+      throw new Error(`step 2 of ${file} hasn't ended: pnpm gate step2 ${file}`);
+    if (!holding(r).includes(file))
+      throw new Error(
+        `${file}'s machine is no longer held for it: step 8 runs before its uninstall`,
+      );
+    const { name, m, packages, script, session } = onMachine(c, reach, r, file);
+    const expectCommand = WITH_COMMAND.has(packages.find((p) => p.file === file)?.name ?? "");
+    const folder = path.join(storeOf(c, r), "step8");
+    // Step 2 ran the app on this clone, so only the load is waited for.
+    const extra = await emulated(
+      reach,
+      (packages as ReadonlyArray<Placed>).find((p) => p.file === file),
+    );
+    const start = now();
+    const work = (n: string) => inWork(n);
+    const phases = [
+      {
+        stage: "cold pass without the core",
+        saved: "without-core",
+        remote: work("cold-without-core.json"),
+        args: ["--cold", "without-core"],
+      },
+      {
+        stage: "start of the app",
+        saved: "start",
+        remote: work("cold-start.json"),
+        args: [
+          "--leave-running",
+          "--step-limit",
+          STEP_LIMIT,
+          "--app-log",
+          work("cold-app.log"),
+          ...commandArgs(packages, file),
+        ],
+      },
+      {
+        stage: "cold pass with the core",
+        saved: "with-core",
+        remote: work("cold-with-core.json"),
+        args: ["--cold", "with-core"],
+      },
+    ];
+    // A package that installs no command has nothing for a running core to
+    // judge, only that a new terminal finds none; and inside the Flatpak's
+    // sandbox `flatpak run` waits while the app it started runs, so a start
+    // left running there would never return.
+    const run = expectCommand ? phases : phases.slice(0, 1);
+    let stage = "app path";
+    const texts: Array<string> = [];
+    // Once a phase ran, an app and its core may still run: from the app, the
+    // cold pass's help and typo open it.
+    let startRan = false;
+    let app = "";
+    // Stops the core through the journey's quit, which an attached run ends with.
+    const stopCore = (errors: Array<unknown>) => {
+      try {
+        const report = "cold-stop.json";
+        const { code, output } = m.attempt(inWork(script("node")), [
+          app,
+          inWork(JOURNEY),
+          "--attach",
+          "--step-limit",
+          STEP_LIMIT,
+          "--report",
+          inWork(report),
+        ]);
+        if (code !== 0 && code !== 1)
+          throw new Error(`it exited ${code}${tail(output) === "" ? "" : `: ${tail(output)}`}`);
+        const quit = (JSON.parse(m.read(inWork(report))) as Report).steps.find(
+          (x) => x.name === "quit",
+        );
+        if (quit?.verdict === "failed") throw new Error(`its quit step failed`);
+      } catch (e) {
+        errors.push(new Error(`stopping the core failed: ${(e as Error).message}`));
+      }
+    };
+    try {
+      app = fs.readFileSync(path.join(storeOf(c, r), "step2", `${file}.app`), "utf8").trim();
+      fs.mkdirSync(folder, { recursive: true });
+      for (const p of run) {
+        stage = p.stage;
+        startRan = true;
+        const { code, output } = m.attempt(inWork(script("node")), [
+          app,
+          inWork(JOURNEY),
+          ...p.args,
+          ...(p.args[0] === "--cold" ? ["--expect-command", expectCommand ? "yes" : "no"] : []),
+          "--report",
+          p.remote,
+        ]);
+        const said = tail(output) === "" ? "" : `: ${tail(output)}`;
+        if (code !== 0 && code !== 1) throw new Error(`it exited ${code}${said}`);
+        let text: string;
+        try {
+          text = m.read(p.remote);
+        } catch (e) {
+          if (code !== 1) throw e;
+          throw new Error(`it exited 1 and wrote no report${said}`);
+        }
+        JSON.parse(text);
+        fs.writeFileSync(path.join(folder, `${file}.${p.saved}.json`), text);
+        texts.push(text);
+      }
+    } catch (e) {
+      appendRow(c, r.file, {
+        key,
+        phase: "ended",
+        where: name,
+        run: folder,
+        start,
+        end: now(),
+        verdict: "red",
+        note: [`${stage} failed: ${(e as Error).message}`, ...extra, session].join("; "),
+      });
+      const errors: Array<unknown> = [e];
+      if (startRan) stopCore(errors);
+      throwAll(errors);
+      return;
+    }
+    const [without, started, withCore] = texts.map((t) => JSON.parse(t)) as [
+      ColdReport,
+      Report | undefined,
+      ColdReport | undefined,
+    ];
+    const colds = withCore === undefined ? [without] : [without, withCore];
+    const failedChecks = colds.flatMap((cold) =>
+      cold.checks
+        .filter((x) => x.verdict === "failed")
+        .map((x) => `${cold.phase} ${x.name}${x.why === undefined ? "" : ` (${x.why})`}`),
+    );
+    const failedSteps = (started?.steps ?? [])
+      .filter((x) => x.verdict === "failed")
+      .map((x) => `start of the app ${x.name}`);
+    const failures = [...failedChecks, ...failedSteps];
+    const green =
+      failures.length === 0 &&
+      without.passed &&
+      (started?.passed ?? true) &&
+      (withCore?.passed ?? true);
+    const skipped = colds.flatMap((cold) =>
+      cold.checks
+        .filter((x) => x.verdict === "skipped")
+        .map((x) => `${cold.phase} ${x.name} skipped: ${x.why ?? "no reason given"}`),
+    );
+    const errors: Array<unknown> = [];
+    // Without a command the pass runs nothing that could open the app.
+    if (
+      withCore !== undefined &&
+      !withCore.checks.some((x) => x.name === "stop" && x.verdict === "passed")
+    )
+      stopCore(errors);
+    appendRow(c, r.file, {
+      key,
+      phase: "ended",
+      where: name,
+      run: folder,
+      start,
+      end: now(),
+      verdict: green ? "green" : "red",
+      note: [
+        ...(withCore === undefined && green
+          ? ["no arroxy command, as this package installs none"]
+          : [
+              green
+                ? skipped.length === 0
+                  ? "every check passed"
+                  : "every other check passed"
+                : `failed: ${failures.join(", ") || "a report didn't pass"}`,
+              ...skipped,
+            ]),
+        "the window half isn't scripted",
+        ...extra,
+        session,
+      ].join("; "),
+    });
+    throwAll(errors);
+    console.log(
+      `${key}: ${green ? "green" : "red"} on ${name}; pnpm gate uninstall ${file} releases it`,
+    );
+  },
+
+  step3: async (c, reach, args) => {
+    const [file] = args;
+    if (file === undefined || args.length !== 1) throw new Usage("step3 <file>");
+    const r = current(c);
+    const { link, limit } = downloading(c, r);
+    for (const built of ["candidate", "parent"])
+      if (r.rows.find((row) => row.key === `build/${built}`)?.verdict !== "green")
+        throw new Error(`step 3 needs the ${built}'s build recorded green: pnpm gate build`);
+    const key = `3/${file}/from-parent`;
+    if (r.rows.some((row) => row.key === key))
+      throw new Error(`${key} is recorded; it runs once per candidate`);
+    const { name, m, packages, script, mark, session } = onMachine(c, reach, r, file);
+    const busy = machineBusy(r, packages as ReadonlyArray<Placed>, name);
+    if (busy !== undefined) throw new Error(busy);
+    const parentFolder = path.join(storeOf(c, r), "parent");
+    const candidateFolder = path.join(storeOf(c, r), "candidate");
+    const parentTable = path.join(parentFolder, TABLE);
+    if (!fs.existsSync(parentTable))
+      throw new Error("the parent's build isn't downloaded: pnpm gate build");
+    const was = (
+      JSON.parse(fs.readFileSync(parentTable, "utf8")) as ReadonlyArray<
+        PackageRow & { readonly update?: Expected }
+      >
+    ).find((p) => p.file === file);
+    if (was?.update === undefined)
+      throw new Error(`the parent's build has no ${file}, or its table says nothing of its update`);
+    const expected: Expected = was.update;
+    // A manager's command is the one the parent's own answer gives, and
+    // only the Flatpak's is followed: an arbitrary command isn't run.
+    if (typeof expected !== "string" && !FLATPAK_UPDATE.test(expected.command))
+      throw new Error(`step 3 of ${file} doesn't follow the command ${expected.command}`);
+    const sums = sumOf(parentFolder, file);
+    // The candidate's journey, under a name the parent's can't take on the machine.
+    const candidateJourney = "candidate-journey.mjs";
+    const take = path.join(storeOf(c, r), "step3", file, candidateJourney);
+    fs.mkdirSync(path.dirname(take), { recursive: true });
+    fs.copyFileSync(path.join(candidateFolder, JOURNEY), take);
+    const scripts = (folder: string) =>
+      (["install", "node", "uninstall", "left"] as const).map((n) => path.join(folder, script(n)));
+    // What the machine serves as the feed the parent names: the candidate's
+    // feed files and package, and for the Flatpak its repo, which the
+    // machine unpacks under `flatpak/` where the parent's bundle looks.
+    const feedFiles = fs
+      .readdirSync(candidateFolder)
+      .filter((f) => /^latest.*\.yml$/.test(f))
+      .map((f) => path.join(candidateFolder, f));
+    const unpack = path.join(storeOf(c, r), "step3", file, "unpack-repo.sh");
+    fs.writeFileSync(
+      unpack,
+      `#!/bin/bash\nset -eu\nmkdir -p ${WORK}/flatpak\ntar -xf ${WORK}/${FLATPAK_REPO_TAR} -C ${WORK}/flatpak\n`,
+    );
+    const start = now();
+    m.hold(mark);
+    const release = (errors: Array<unknown>) => {
+      try {
+        m.release(mark);
+      } catch (f) {
+        errors.push(f);
+      }
+    };
+    try {
+      m.fresh();
+      appendRow(c, r.file, {
+        key,
+        phase: "started",
+        where: name,
+        run: "-",
+        start,
+        end: "-",
+        verdict: "-",
+        note: `on ${name}, ${session}`,
+      });
+    } catch (e) {
+      const errors: Array<unknown> = [e];
+      release(errors);
+      throwAll(errors);
+    }
+    const saved = path.join(storeOf(c, r), "step3", file);
+    let stage = "copy";
+    let note: string;
+    let verdict: "green" | "red" | "not_provable" = "red";
+    let server: Started | undefined;
+    let extra: ReadonlyArray<string> = [];
+    try {
+      m.put([
+        path.join(parentFolder, file),
+        path.join(parentFolder, JOURNEY),
+        ...scripts(parentFolder),
+        take,
+      ]);
+      stage = "hash";
+      const copied = m.sha256(inWork(file));
+      if (copied !== sums)
+        throw new Error(`the copy's sha256 is ${copied}, where the parent's ${SUMS} says ${sums}`);
+      stage = "install";
+      const app = m
+        .run(inWork(script("install")), [inWork(file), APP])
+        .trim()
+        .split("\n")
+        .at(-1)
+        ?.trim();
+      if (app === undefined || app === "") throw new Error("the install printed no app path");
+      stage = "warm-up";
+      extra = await emulated(
+        reach,
+        (packages as ReadonlyArray<Placed>).find((p) => p.file === file),
+        (more) => m.attempt(inWork(script("node")), [app, ...more]),
+      );
+      // A journey's report, or why it made none: it exits 1 for a failed
+      // report but also when it never ran.
+      const journey = (words: ReadonlyArray<string>, from: string, report: string): unknown => {
+        const { code, output } = m.attempt(inWork(script("node")), [app, inWork(from), ...words]);
+        const said = tail(output) === "" ? "" : `: ${tail(output)}`;
+        if (code !== 0 && code !== 1) throw new Error(`the journey exited ${code}${said}`);
+        try {
+          return JSON.parse(m.read(report));
+        } catch (e) {
+          if (code !== 1) throw e;
+          throw new Error(`the journey exited 1 and wrote no report${said}`);
+        }
+      };
+      // Each journey writes a report of its own, so one that never ran
+      // can't be read as the report of the one before.
+      const CANDIDATE_REPORT = inWork("candidate-report.json");
+      const plain = (report: string, words: ReadonlyArray<string> = [], cap = STEP_LIMIT) => [
+        "--report",
+        report,
+        ...words,
+        "--step-limit",
+        cap,
+        "--app-log",
+        inWork("app.log"),
+      ];
+      // The feed the parent reads is served on the machine's own loopback,
+      // wherever the gate's computer is; it ends with the machine.
+      stage = "feed";
+      m.put([
+        ...(m.shell === "powershell" ? [FEED_SERVER_FILE] : []),
+        ...feedFiles,
+        ...(typeof expected === "object"
+          ? [path.join(candidateFolder, FLATPAK_REPO_TAR), unpack]
+          : [path.join(candidateFolder, file)]),
+      ]);
+      if (typeof expected === "object") m.run(inWork("unpack-repo.sh"), []);
+      // Windows serves it with a script: the installer of the update ends
+      // every Arroxy.exe, which a server run on the app's binary is.
+      server =
+        m.shell === "powershell"
+          ? m.start(inWork(FEED_SERVER), [WORK, String(c.serve.port)])
+          : m.start(inWork(script("node")), [
+              app,
+              inWork(candidateJourney),
+              "--serve-feed",
+              ".",
+              "--port",
+              String(c.serve.port),
+            ]);
+      // The core asks once at its start and, if it fails, not for an hour.
+      await listening(
+        () => m.read(inWork("feed.ready")),
+        () => server?.failed(),
+      );
+      stage = "parent journey";
+      const parentReport = journey(["--wait-update", ...plain(REPORT)], JOURNEY, REPORT) as Report;
+      fs.writeFileSync(`${saved}.parent.json`, JSON.stringify(parentReport));
+      const parentVerdict = judged(parentReport, session);
+      if (!parentVerdict.green) throw new Error(`the parent's ${parentVerdict.note}`);
+      stage = "answer";
+      const how = parentReport.update?.how as How | undefined;
+      const problem = answerProblem(expected, how);
+      // A Mac bundle updates from the app only when it is Developer ID-signed, which a
+      // keyless dry run's isn't: its parent offers the link, which is followed, and
+      // the update from the app is left to release day's signed build.
+      const unsigned =
+        r.header.dryRun &&
+        problem !== undefined &&
+        expected === "from_app" &&
+        was.os === "mac" &&
+        answerProblem("link", how) === undefined;
+      if (problem !== undefined && !unsigned) throw new Error(problem);
+      const route = unsigned ? "link" : expected;
+      stage = "update";
+      // The candidate's own scripts, which finish the update and then run its journey.
+      m.put(
+        route === "link"
+          ? [path.join(candidateFolder, file), ...scripts(candidateFolder)]
+          : scripts(candidateFolder),
+      );
+      if (typeof route === "object") {
+        // The command the user is shown, run as they would, with its questions answered.
+        const update = path.join(storeOf(c, r), "step3", file, "update.sh");
+        fs.writeFileSync(update, flatpakUpdateScript(route.command));
+        m.put([update]);
+        // What the manager said is kept, whether the app then is the candidate or not.
+        const ran = m.attempt(inWork("update.sh"), []);
+        fs.writeFileSync(`${saved}.update.log`, ran.output);
+        if (ran.code === FLATPAK_NO_ORIGIN) throw new NotProvable(tail(ran.output));
+        if (ran.code !== 0) throw new Error(`update.sh exited ${ran.code}: ${tail(ran.output)}`);
+      } else if (route === "from_app") {
+        const taken = journey(
+          ["--take-update", "--report", inWork("take.json"), "--app-log", inWork("app.log")],
+          candidateJourney,
+          inWork("take.json"),
+        ) as TakeReport;
+        fs.writeFileSync(`${saved}.take.json`, JSON.stringify(taken));
+        if (!taken.passed)
+          throw new Error(
+            taken.steps
+              .filter((s) => s.verdict !== "passed")
+              .map(
+                (s) =>
+                  `${s.name} ${s.verdict}: ${String(s.detail["message"] ?? s.detail["why"] ?? "")}`,
+              )
+              .join("; "),
+          );
+      } else m.run(inWork(script("install")), [inWork(file), APP]);
+      stage = "candidate journey";
+      const after = journey(
+        plain(CANDIDATE_REPORT, link, limit),
+        candidateJourney,
+        CANDIDATE_REPORT,
+      ) as Report;
+      fs.writeFileSync(`${saved}.candidate.json`, JSON.stringify(after));
+      const afterVerdict = judged(after, session, false, link.length > 0);
+      if (!afterVerdict.green) throw new Error(`the candidate's ${afterVerdict.note}`);
+      if (after.version !== r.header.version)
+        throw new Error(
+          `the app reports ${after.version ?? "no version"}, where the candidate is ${r.header.version}`,
+        );
+      verdict = unsigned ? "not_provable" : "green";
+      note = `from ${parentReport.version ?? "the parent"} to ${after.version}: the answer was ${
+        unsigned
+          ? "a link, since a keyless dry run's Mac build is unsigned, followed by replacing the app; release day checks the update from the app with a signed build"
+          : route === "from_app"
+            ? "from_app, and the window's Install took it"
+            : route === "link"
+              ? "a link, followed by replacing the file"
+              : `${route.command}, run as its user would`
+      }; ${survival(link)}; ${[...extra, session].join("; ")}`;
+    } catch (e) {
+      // A journey's own note already ends with the session it ran in.
+      const why = (e as Error).message;
+      // Only a dry run's keyless Flatpak can't be proven; a release's is signed, so no origin is a failure.
+      if (e instanceof NotProvable && r.header.dryRun) {
+        verdict = "not_provable";
+        note = `not provable on a dry run, so release day checks it with a signed build: ${[why, ...extra, session].join("; ")}`;
+      } else {
+        // A journey's own note already ends with the session it ran in.
+        const body = why.endsWith(`; ${session}`) ? why.slice(0, -`; ${session}`.length) : why;
+        note = `${stage} failed: ${[body, ...extra, session].join("; ")}`;
+      }
+      // What the app printed, kept for whoever reads why the row is red.
+      for (const log of ["app.log", "app.log.err"])
+        try {
+          fs.writeFileSync(`${saved}.${log}`, m.read(inWork(log)));
+        } catch {
+          // No such log on the machine: the app never started.
+        }
+    }
+    const errors: Array<unknown> = [];
+    try {
+      appendRow(c, r.file, {
+        key,
+        phase: "ended",
+        where: name,
+        run: saved,
+        start,
+        end: now(),
+        verdict,
+        note,
+      });
+    } catch (e) {
+      errors.push(e);
+    }
+    server?.stop();
+    release(errors);
+    throwAll(errors);
+    console.log(`${key}: ${verdict} on ${name}: ${note}`);
+  },
+
+  step3old: async (c, reach, args) => {
+    const [file] = args;
+    if (file === undefined || args.length !== 1) throw new Usage("step3old <file>");
+    const r = current(c);
+    const { link, limit } = downloading(c, r);
+    if (r.rows.find((row) => row.key === "build/candidate")?.verdict !== "green")
+      throw new Error("step 3 needs the candidate's build recorded green: pnpm gate build");
+    const key = `3/${file}/from-0.7.4`;
+    if (r.rows.some((row) => row.key === key))
+      throw new Error(`${key} is recorded; it runs once per candidate`);
+    const { name, m, packages, script, mark, session } = onMachine(c, reach, r, file);
+    const kind = packages.find((p) => p.file === file)!;
+    if (!FROM_0_7_4.has(kind.name))
+      throw new Error(
+        `old Arroxy 0.7.4 updates only ${[...FROM_0_7_4].join(", ")}, not ${kind.name}`,
+      );
+    // Old Arroxy's Flatpak updates from its own repository, which answers with a
+    // redirect signed by the release key.  A dry run can't make that redirect, so it
+    // points the origin at the candidate's repository.  A real candidate's redirect
+    // and repository are checked against the key 0.7.4's install imported.
+    const flatpak = kind.name === "flatpak";
+    const checked = flatpak && !r.header.dryRun;
+    const busy = machineBusy(r, packages as ReadonlyArray<Placed>, name);
+    if (busy !== undefined) throw new Error(busy);
+    const old = oldArroxy();
+    const sums = path.join(old, SUMS);
+    if (!fs.existsSync(path.join(old, file)) || !fs.existsSync(sums))
+      throw new Error(`old Arroxy 0.7.4's ${file} and its ${SUMS} aren't in ${old}`);
+    const expected = sumOf(old, file);
+    const candidateFolder = path.join(storeOf(c, r), "candidate");
+    // The candidate's journey, under a name the machine's own can't take.
+    const candidateJourney = "candidate-journey.mjs";
+    const take = path.join(storeOf(c, r), "step3", file, candidateJourney);
+    fs.mkdirSync(path.dirname(take), { recursive: true });
+    fs.copyFileSync(path.join(candidateFolder, JOURNEY), take);
+    const scripts = (["install", "node", "uninstall", "left"] as const).map((n) =>
+      path.join(candidateFolder, script(n)),
+    );
+    // Old Arroxy's binary isn't called `arroxy-app`: its Node-mode binary is `arroxy.bin`.
+    const node = path.join(storeOf(c, r), "step3", file, "old", script("node"));
+    fs.mkdirSync(path.dirname(node), { recursive: true });
+    fs.writeFileSync(
+      node,
+      fs
+        .readFileSync(path.join(candidateFolder, script("node")), "utf8")
+        .replaceAll("/arroxy-app", "/arroxy.bin"),
+    );
+    const unpack = path.join(storeOf(c, r), "step3", file, "unpack-repo.sh");
+    const oldUpdate = path.join(storeOf(c, r), "step3", file, "update-old.sh");
+    if (flatpak) {
+      fs.writeFileSync(
+        unpack,
+        [
+          "#!/bin/bash",
+          "set -eu",
+          `mkdir -p ${WORK}/flatpak`,
+          `tar -xf ${WORK}/${FLATPAK_REPO_TAR} -C ${WORK}/flatpak`,
+          ...(checked
+            ? [
+                `mkdir -p ${WORK}/redirect`,
+                `tar -xf ${WORK}/${FLATPAK_REDIRECT_TAR} -C ${WORK}/redirect`,
+              ]
+            : []),
+          "",
+        ].join("\n"),
+      );
+      const feed = `http://127.0.0.1:${c.serve.port}/feed/`;
+      fs.writeFileSync(
+        oldUpdate,
+        checked
+          ? flatpakRealCheckScript(
+              feed,
+              FLATPAK_ID,
+              repoUrl(RELEASE_FEED),
+              `${WORK}/redirect/repo`,
+              `${WORK}/flatpak/repo`,
+            )
+          : flatpakFromOldScript(feed, FLATPAK_ID),
+      );
+    }
+    // What old Arroxy's updater reads from the machine's own loopback: the
+    // candidate's feed files and the package they name.
+    const feedFiles = fs
+      .readdirSync(candidateFolder)
+      .filter((f) => /^latest.*\.yml$/.test(f))
+      .map((f) => path.join(candidateFolder, f));
+    const start = now();
+    m.hold(mark);
+    const release = (errors: Array<unknown>) => {
+      try {
+        m.release(mark);
+      } catch (f) {
+        errors.push(f);
+      }
+    };
+    try {
+      m.fresh();
+      appendRow(c, r.file, {
+        key,
+        phase: "started",
+        where: name,
+        run: "-",
+        start,
+        end: "-",
+        verdict: "-",
+        note: `on ${name}, ${session}`,
+      });
+    } catch (e) {
+      const errors: Array<unknown> = [e];
+      release(errors);
+      throwAll(errors);
+    }
+    const saved = path.join(storeOf(c, r), "step3", `${file}.from-0.7.4`);
+    let stage = "copy";
+    let note: string;
+    let verdict: "green" | "red" | "not_provable" = "red";
+    let server: Started | undefined;
+    try {
+      m.put([path.join(old, file), ...scripts, take, node]);
+      stage = "hash";
+      const copied = m.sha256(inWork(file));
+      if (copied !== expected)
+        throw new Error(
+          `the copy's sha256 is ${copied}, where old Arroxy's ${SUMS} says ${expected}`,
+        );
+      stage = "install";
+      const app = m
+        .run(inWork(script("install")), [inWork(file), APP])
+        .trim()
+        .split("\n")
+        .at(-1)
+        ?.trim();
+      if (app === undefined || app === "") throw new Error("the install printed no app path");
+      const journey = (words: ReadonlyArray<string>, report: string): unknown => {
+        const { code, output } = m.attempt(inWork(script("node")), [
+          app,
+          inWork(candidateJourney),
+          ...words,
+        ]);
+        const said = tail(output) === "" ? "" : `: ${tail(output)}`;
+        if (code !== 0 && code !== 1) throw new Error(`the journey exited ${code}${said}`);
+        try {
+          return JSON.parse(m.read(report));
+        } catch (e) {
+          if (code !== 1) throw e;
+          throw new Error(`the journey exited 1 and wrote no report${said}`);
+        }
+      };
+      if (flatpak) {
+        stage = "feed";
+        // The candidate's repository, served from the machine by 0.7.4's own binary in its sandbox.
+        if (checked && !fs.existsSync(path.join(candidateFolder, FLATPAK_REDIRECT_TAR)))
+          throw new Error(`the candidate's build has no ${FLATPAK_REDIRECT_TAR}`);
+        m.put([
+          path.join(candidateFolder, FLATPAK_REPO_TAR),
+          ...(checked ? [path.join(candidateFolder, FLATPAK_REDIRECT_TAR)] : []),
+          unpack,
+          oldUpdate,
+        ]);
+        m.run(inWork("unpack-repo.sh"), []);
+        server = m.start(inWork(script("node")), [
+          OLD_FLATPAK_APP,
+          inWork(candidateJourney),
+          "--serve-feed",
+          ".",
+          "--port",
+          String(c.serve.port),
+        ]);
+        await listening(
+          () => m.read(inWork("feed.ready")),
+          () => server?.failed(),
+        );
+        stage = "update";
+        const ran = m.attempt(inWork("update-old.sh"), []);
+        fs.writeFileSync(`${saved}.update.log`, ran.output);
+        if (ran.code !== 0)
+          throw new Error(`update-old.sh exited ${ran.code}: ${tail(ran.output)}`);
+        // The old app is not left running while the candidate starts.
+        server.stop();
+        server = undefined;
+      } else {
+        stage = "update";
+        // The package it installed is replaced by the candidate's, which is what the feed names.
+        m.put([path.join(candidateFolder, file), ...feedFiles]);
+        const taken = journey(
+          [
+            "--take-update",
+            "--update-of",
+            "old",
+            "--feed",
+            ".",
+            "--report",
+            inWork("take.json"),
+            "--app-log",
+            inWork("app.log"),
+          ],
+          inWork("take.json"),
+        ) as TakeReport;
+        fs.writeFileSync(`${saved}.take.json`, JSON.stringify(taken));
+        if (!taken.passed)
+          throw new Error(
+            taken.steps
+              .filter((s) => s.verdict !== "passed")
+              .map(
+                (s) =>
+                  `${s.name} ${s.verdict}: ${String(s.detail["message"] ?? s.detail["why"] ?? "")}`,
+              )
+              .join("; "),
+          );
+      }
+      stage = "candidate journey";
+      // The candidate's own script again, for the candidate's binary.
+      m.put([path.join(candidateFolder, script("node"))]);
+      const after = journey(
+        [
+          "--report",
+          inWork("candidate-report.json"),
+          ...link,
+          "--step-limit",
+          limit,
+          "--app-log",
+          inWork("app.log"),
+        ],
+        inWork("candidate-report.json"),
+      ) as Report;
+      fs.writeFileSync(`${saved}.candidate.json`, JSON.stringify(after));
+      const afterVerdict = judged(after, session, false, link.length > 0);
+      if (!afterVerdict.green) throw new Error(`the candidate's ${afterVerdict.note}`);
+      if (after.version !== r.header.version)
+        throw new Error(
+          `the app reports ${after.version ?? "no version"}, where the candidate is ${r.header.version}`,
+        );
+      verdict = flatpak && !checked ? "not_provable" : "green";
+      note = checked
+        ? `from 0.7.4 to ${after.version}: the redirect sends old Arroxy's installs to ${repoUrl(RELEASE_FEED)}, and its summary verifies against the key 0.7.4 imported, and flatpak update took the candidate under that key; ${survival(link)}; ${session}`
+        : flatpak
+          ? `from 0.7.4 to ${after.version}: flatpak update took the candidate from its unsigned repository served on the machine's loopback, in place of old Arroxy's; the redirect old Arroxy's repository answers with and the signatures 0.7.4 checks are not exercised, since a keyless dry run can't make them; ${survival(link)}; ${session}`
+          : `from 0.7.4 to ${after.version}: old Arroxy's own Install took the candidate from a feed on the machine's loopback (ARROXY_UPDATE_FEED_URL, not GitHub's); ${survival(link)}; ${session}`;
+    } catch (e) {
+      const why = (e as Error).message;
+      note = `${stage} failed: ${why.endsWith(`; ${session}`) ? why : `${why}; ${session}`}`;
+      for (const log of ["app.log", "app.log.err"])
+        try {
+          fs.writeFileSync(`${saved}.${log}`, m.read(inWork(log)));
+        } catch {
+          // No such log on the machine: the app never started.
+        }
+    }
+    const errors: Array<unknown> = [];
+    try {
+      appendRow(c, r.file, {
+        key,
+        phase: "ended",
+        where: name,
+        run: saved,
+        start,
+        end: now(),
+        verdict,
+        note,
+      });
+    } catch (e) {
+      errors.push(e);
+    }
+    server?.stop();
+    release(errors);
+    throwAll(errors);
+    console.log(`${key}: ${verdict} on ${name}: ${note}`);
+  },
+
+  uninstall: async (c, reach, args) => {
+    const [file] = args;
+    if (file === undefined || args.length !== 1) throw new Usage("uninstall <file>");
+    const r = current(c);
+    if (!r.rows.some((row) => row.key === `2/${file}` && row.phase === "started"))
+      throw new Error(`step 2 of ${file} hasn't started, so nothing is installed`);
+    const key = `uninstall/${file}`;
+    if (r.rows.some((row) => row.key === key)) throw new Error(`${key} is recorded`);
+    const { name, m, script, mark, session } = onMachine(c, reach, r, file);
+    m.hold(mark);
+    const start = now();
+    // What is left is listed even when the uninstall failed, which may have
+    // removed part of it.
+    const errors: Array<unknown> = [];
+    const notes: Array<string> = [];
+    try {
+      m.run(inWork(script("uninstall")), [APP]);
+    } catch (e) {
+      errors.push(e);
+      notes.push(`uninstall failed: ${(e as Error).message}`);
+    }
+    try {
+      const left = m
+        .run(inWork(script("left")), [APP])
+        .split("\n")
+        .map((l) => l.trim())
+        .filter((l) => l !== "");
+      notes.push(left.length === 0 ? "nothing left" : `left: ${left.join(", ")}`);
+    } catch (e) {
+      errors.push(e);
+      notes.push(`left failed: ${(e as Error).message}`);
+    }
+    const note = notes.join("; ");
+    const failed = errors.length > 0;
+    try {
+      appendRow(c, r.file, {
+        key,
+        phase: "ended",
+        where: name,
+        run: "-",
+        start,
+        end: now(),
+        verdict: failed ? "red" : "green",
+        note: `${note}; ${session}`,
+      });
+    } catch (e) {
+      errors.push(e);
+    }
+    try {
+      m.release(mark);
+    } catch (e) {
+      errors.push(e);
+    }
+    throwAll(errors);
+    console.log(`${key}: ${note}; ${name} released`);
+  },
+
+  step5: async (c, { releases }) => {
+    const r = current(c);
+    const newer = releases().filter(isNewArroxy);
+    if (newer.length > 0)
+      throw new Error(
+        `${newer.join(", ")} released: step 5 upgrades their saved databases, not built yet`,
+      );
+    appendRow(c, r.file, {
+      key: "5/none-older",
+      phase: "ended",
+      where: "-",
+      run: "-",
+      start: now(),
+      end: now(),
+      verdict: "none_older",
+      note: "no release of new Arroxy has a database yet",
+    });
+  },
+
+  step6: async (c, { realSite }, args) => {
+    const [label, ...rest] = args;
+    if ((label !== "signed-in" && label !== "anonymous") || rest.length > 0)
+      throw new Usage("step6 signed-in|anonymous");
+    const r = current(c);
+    const key = `6/${label}`;
+    // A run killed between its rows has no verdict, so it runs again on its own started row.
+    if (r.rows.some((row) => row.key === key && row.phase === "ended"))
+      throw new Error(`${key} has run; it runs once per candidate`);
+    const begun = r.rows.find((row) => row.key === key);
+    // The YouTube cases fail without the store's account (the other sites' skip),
+    // which a wrong path would record as a red the candidate didn't earn.
+    const youtube = label === "signed-in" ? devSignIn("youtube") : undefined;
+    if (youtube?._tag === "none")
+      throw new Error(
+        `a signed-in run needs the dev cookie store's YouTube account: ${youtube.reason}`,
+      );
+    const log = path.join(storeOf(c, r), "step6", `${label}.log`);
+    fs.mkdirSync(path.dirname(log), { recursive: true });
+    // A run still going holds its label: a second one would remove the first's
+    // checkout and overwrite its log.  One that was killed holds nothing.
+    const lock = path.join(path.dirname(log), `${label}.lock`);
+    const holder = Number(fs.existsSync(lock) ? fs.readFileSync(lock, "utf8") : NaN);
+    if (Number.isInteger(holder) && alive(holder))
+      throw new Error(
+        `${key} is running, as process ${holder}: wait for it to end (or, if that process is not a gate run, remove ${lock})`,
+      );
+    fs.writeFileSync(lock, String(process.pid));
+    if (begun !== undefined && fs.existsSync(log))
+      fs.renameSync(log, path.join(path.dirname(log), `${label}.interrupted.log`));
+    try {
+      const realArgs = label === "anonymous" ? ["--tags-filter", "anonymous"] : [];
+      const start = begun?.start ?? now();
+      if (begun === undefined)
+        appendRow(c, r.file, {
+          key,
+          phase: "started",
+          where: "the Linux dev sandbox",
+          run: "-",
+          start,
+          end: "-",
+          verdict: "-",
+          note: `scripts/real-site.sh${realArgs.map((a) => ` ${a}`).join("")} at the candidate`,
+        });
+      let code: number;
+      try {
+        code = realSite(
+          r.header.commit,
+          realArgs,
+          log,
+          // One per label, so the two may run at once.
+          path.join(storeOf(c, r), `real-site-checkout-${label}`),
+        );
+      } catch (e) {
+        appendRow(c, r.file, {
+          key,
+          phase: "ended",
+          where: "the Linux dev sandbox",
+          run: log,
+          start,
+          end: now(),
+          verdict: "red",
+          note: `real-site.sh didn't run: ${(e as Error).message}`,
+        });
+        throw e;
+      }
+      const note = realSiteNote(code, fs.readFileSync(log, "utf8"));
+      appendRow(c, r.file, {
+        key,
+        phase: "ended",
+        where: "the Linux dev sandbox",
+        run: log,
+        start,
+        end: now(),
+        verdict: code === 0 ? "green" : "red",
+        note,
+      });
+      console.log(
+        `${key}: ${code === 0 ? "green" : "red"}; ${note}${code === 0 ? "" : `\nthe maintainer judges it: pnpm gate call ${label} known-issue|fix <why>`}`,
+      );
+    } finally {
+      fs.rmSync(lock, { force: true });
+    }
+  },
+
+  call: async (c, _reach, args) => {
+    const [label, call, ...why] = args;
+    if (
+      (label !== "signed-in" && label !== "anonymous") ||
+      (call !== "known-issue" && call !== "fix") ||
+      why.join(" ").trim() === ""
+    )
+      throw new Usage("call signed-in|anonymous known-issue|fix <why>");
+    const r = current(c);
+    const run = r.rows.find((row) => row.key === `6/${label}` && row.phase === "ended");
+    if (run?.verdict !== "red")
+      throw new Error(`6/${label} hasn't ended red, so there is no failure to call`);
+    if (call === "known-issue" && !/(^|; )failed: /.test(run.note))
+      throw new Error(
+        `6/${label} names no failed test (${run.note}): a run that ran no tests is the gate's own failure, not a known issue`,
+      );
+    appendRow(c, r.file, {
+      key: `6/${label}/call`,
+      phase: "ended",
+      where: "-",
+      run: "-",
+      start: now(),
+      end: now(),
+      verdict: call === "known-issue" ? "known_issue" : "red",
+      note: `the maintainer's call: ${call === "known-issue" ? "ship it as a known issue" : "fix it first"}; ${why.join(" ")}`,
+    });
+  },
+
+  step7: async (c, { forgejo: f, queueBusy, isAncestor }, args) => {
+    const { values } = parseArgs({
+      args: [...args],
+      options: { cite: { type: "string" }, at: { type: "string" } },
+    });
+    const r = current(c);
+    if (r.rows.some((row) => row.key === "7/mutants")) throw new Error("step 7 is recorded");
+    if (values.cite !== undefined || values.at !== undefined) {
+      const cited = Number(values.cite);
+      const at = values.at ?? "";
+      if (!Number.isInteger(cited) || !/^[0-9a-f]{40}$/.test(at))
+        throw new Usage("step7 --cite <run> --at <full commit sha>");
+      const run = (await f.runs(at)).find((x) => x.index_in_repo === cited);
+      if (run === undefined) throw new Error(`run ${cited} isn't among the runs of ${at}`);
+      if (run.workflow_id !== MUTANTS)
+        throw new Error(`run ${cited} is a run of ${run.workflow_id}, not of ${MUTANTS}`);
+      if (run.status !== "success")
+        throw new Error(`run ${cited} is ${run.status}: only a green run can be cited`);
+      if (!isAncestor(at, r.header.commit))
+        throw new Error(`${at} isn't an ancestor of the candidate ${r.header.commit}`);
+      const folder = path.join(storeOf(c, r), "mutants");
+      const from = records(c)
+        .filter((o) => o.file !== r.file)
+        .flatMap((o) => o.rows)
+        .find(
+          (row) =>
+            row.key === "7/mutants" &&
+            row.run === String(cited) &&
+            fs.existsSync(path.join(row.where, "mutants.json")),
+        )?.where;
+      if (from !== undefined) fs.cpSync(from, folder, { recursive: true });
+      else await download(f, MUTANTS_DRAFT, cited, folder);
+      if (!fs.existsSync(path.join(folder, "mutants.json")))
+        throw new Error(
+          `run ${cited} left no mutants.json: no record keeps it and its draft lacks it`,
+        );
+      appendRow(c, r.file, {
+        key: "7/mutants",
+        phase: "ended",
+        where: folder,
+        run: String(cited),
+        start: run.created,
+        end: now(),
+        verdict: "read",
+        note: `cited: run ${cited} at ${at}; ${mutantCounts(path.join(folder, "mutants.json"))}; new survivors in changed modules become open items`,
+      });
+      if (from === undefined) await dropDraft(f, MUTANTS_DRAFT, cited);
+      console.log(`Stryker's report of run ${cited} is in ${folder}`);
+      return;
+    }
+    const tries = r.rows.filter((row) => row.key.startsWith(dispatchKey("mutants-"))).length;
+    const last = dispatchedRun(r, `mutants-${tries}`);
+    const run =
+      last === undefined
+        ? undefined
+        : (await f.runs(r.header.commit)).find((x) => x.index_in_repo === last);
+    if (last !== undefined && run === undefined)
+      throw new Error(
+        `Stryker's run ${last} isn't among the commit's runs: check it in Forgejo before starting another`,
+      );
+    if (run !== undefined && isGoing(run.status)) {
+      console.log(`Stryker's run ${last} is ${run.status}`);
+      return;
+    }
+    if (run?.status === "success") {
+      const folder = path.join(storeOf(c, r), "mutants");
+      await download(f, MUTANTS_DRAFT, run.index_in_repo, folder);
+      appendRow(c, r.file, {
+        key: "7/mutants",
+        phase: "ended",
+        where: folder,
+        run: String(run.index_in_repo),
+        start: run.created,
+        end: now(),
+        verdict: "read",
+        note: `${mutantCounts(path.join(folder, "mutants.json"))}; new survivors in changed modules become open items`,
+      });
+      await dropDraft(f, MUTANTS_DRAFT, run.index_in_repo);
+      console.log(`Stryker's report is in ${folder}`);
+      return;
+    }
+    if (queueBusy())
+      throw new Error(
+        "the landing queue has work waiting or running, and Stryker's run would hold a Linux runner it needs for hours: try again once pnpm land --status shows none",
+      );
+    if (run !== undefined) console.log(`Stryker's run ${last} ended ${run.status}, with no report`);
+    const started = await ensureRun(
+      c,
+      r,
+      `mutants-${tries + 1}`,
+      MUTANTS,
+      r.header.commit,
+      {},
+      onForgejoCI(f, MUTANTS, r.header.commit, {}),
+    );
+    console.log(`Stryker's run ${started.number} started; run pnpm gate step7 again once it ends`);
+  },
+
+  close: async (c, reach, args) => {
+    const { values } = parseArgs({ args: [...args], options: { abandon: { type: "boolean" } } });
+    const held = holding(current(c));
+    if (held.length > 0)
+      throw new Error(
+        `step 2 holds a machine for ${held.join(", ")}: ${held.map((h) => `pnpm gate uninstall ${h}`).join(", ")} releases it`,
+      );
+    const going = await sweep(c, reach, current(c));
+    const r = current(c);
+    const s = standing(r, packagesOf(c, r), going);
+    if (s.verdict === "pending" && values.abandon !== true)
+      throw new Error(
+        "steps are pending or runs going: pnpm gate status lists them; --abandon ends it red",
+      );
+    let verdict: "green" | "red" = s.verdict === "green" ? "green" : "red";
+    const skips = r.rows.filter((row) => row.verdict === "skipped").map((row) => row.key);
+    let note =
+      skips.length > 0
+        ? `skipped: ${skips.join(", ")}`
+        : s.verdict === "pending"
+          ? "abandoned with steps pending"
+          : `every step ${s.verdict}`;
+    const host = buildHost(reach, r.header);
+    // A release's draft is checked against what the gate tested before
+    // anyone publishes it: a file changed or added since makes it red.
+    // A check already recorded stands, so a close that stopped before
+    // its final row finishes.
+    if (verdict === "green" && host.release !== undefined) {
+      const tag = host.release;
+      const had = r.rows.find((row) => row.key === "publish/draft");
+      let ok = had?.verdict === "green";
+      if (had === undefined) {
+        const check = reach.publishCheck(
+          tag,
+          builtAt(r.header),
+          path.join(storeOf(c, r), "candidate"),
+        );
+        if (!check.ok && values.abandon !== true)
+          throw new Error(
+            `draft ${tag} isn't what the gate tested, so the candidate stays open: pnpm gate build removes the gate's own files from it; anything else, fix on the draft and close again, or --abandon ends it red\n${check.said}`,
+          );
+        appendRow(c, r.file, {
+          key: "publish/draft",
+          phase: "ended",
+          where: tag,
+          run: "-",
+          start: now(),
+          end: now(),
+          verdict: check.ok ? "green" : "red",
+          note: check.ok ? `${tag} holds exactly the files the gate tested` : check.said,
+        });
+        ok = check.ok;
+      }
+      if (!ok) {
+        verdict = "red";
+        note = `abandoned: draft ${tag} isn't what the gate tested`;
+      }
+    }
+    // A release's draft the gate didn't pass goes, so no one publishes it
+    // and the version can be built again.
+    if (verdict === "red") await host.discard();
+    appendRow(c, r.file, {
+      key: "final",
+      phase: "final",
+      where: "-",
+      run: "-",
+      start: r.header.opened,
+      end: now(),
+      verdict,
+      note,
+    });
+    if (host.release === undefined)
+      try {
+        await sweepDrafts(reach.forgejo, r);
+      } catch (e) {
+        // The verdict is recorded; what is left is for the next close to sweep.
+        console.error(
+          `release drafts of ${title(r.header)} may be left on Forgejo: ${(e as Error).message}`,
+        );
+      }
+    console.log(
+      `${title(r.header)}: ${verdict}${verdict === "green" && host.release !== undefined ? `; publish ${host.release}, then pnpm gate published` : ""}`,
+    );
+  },
+
+  published: async (c, reach) => {
+    const passed = records(c)
+      .filter(
+        (r) =>
+          buildHost(reach, r.header).release !== undefined &&
+          r.rows.some((row) => row.key === "final" && row.verdict === "green"),
+      )
+      .sort((a, b) => a.header.opened.localeCompare(b.header.opened))
+      .at(-1);
+    if (passed === undefined) throw new Error("no release's candidate has passed the gate");
+    const tag = buildHost(reach, passed.header).release ?? "";
+    const check = reach.publishCheck(
+      tag,
+      builtAt(passed.header),
+      path.join(storeOf(c, passed), "candidate"),
+    );
+    if (!check.ok)
+      throw new Error(`${tag} isn't what ${title(passed.header)} tested:\n${check.said}`);
+    console.log(check.said);
+  },
+};
+
+if (
+  process.argv[1] !== undefined &&
+  fileURLToPath(import.meta.url) === path.resolve(process.argv[1])
+) {
+  const [name, ...args] = process.argv.slice(2);
+  const command = commands[name ?? ""];
+  if (command === undefined) {
+    process.stderr.write(`usage: pnpm gate ${Object.keys(commands).join(" | ")}\n`);
+    process.exit(2);
+  }
+  try {
+    await command(readConfig(), reach(), args);
+  } catch (e) {
+    if (e instanceof Usage) {
+      process.stderr.write(`usage: pnpm gate ${e.message}\n`);
+      process.exit(2);
+    }
+    process.stderr.write(`gate: ${(e as Error).message}\n`);
+    process.exit(1);
+  }
+}

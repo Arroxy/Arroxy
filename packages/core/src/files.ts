@@ -1,0 +1,695 @@
+// Host's file service (ARCHITECTURE.md, Subprocesses and files, "The core
+// touches files only through Host's file service"): the calls the core
+// makes on files and folders.  What a caller must tell apart comes back
+// as a value: a name taken, a name too long, a drive that can't hard-link.
+// A call that gives no answer for 5 s, not counting a long read that keeps
+// reading, makes its volume offline: it fails `Offline`, and so does every
+// later call on that volume, at once, until the stuck one answers, so
+// calls on a quiet volume don't pile up on libuv's few threads; calls
+// already out when it went quiet still hold theirs (Host's guard, host.ts).
+// Every volume is watched, a local disk too, and a call is keyed by the
+// volume it reaches through links.  Anything else fails with the error
+// Node gave, unless the drive it was on has left (below).  Two OS calls
+// stay outside the guard, each made only once a guarded call on the same
+// path answered: setting up a watch (`watchDir`), as of a sign-ins file,
+// and Windows' Recycle Bin (host.ts, `recycleBin`).
+//
+// Windows refuses to rename a file, or over one, that another program has
+// open, and antivirus and the search indexer open files just written or
+// read for a moment; so there a refused rename is tried again for about a
+// second, waiting on the real clock, before it counts.  Why: a plain
+// rename fails now and then on a user's computer and never in a test on
+// POSIX, and one waited out by blocking froze every client and download.
+
+import { createHash } from "node:crypto";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { pipeline } from "node:stream/promises";
+import { Data, Effect } from "effect";
+
+type Errno = NodeJS.ErrnoException;
+const codeOf = (e: unknown) => (e as Errno | undefined)?.code ?? "";
+
+// A volume that gave no answer in time: what was asked may still happen,
+// so a caller decides nothing from it but that the folder is offline for
+// now.
+export class Offline extends Data.TaggedError("Offline")<{ readonly path: string }> {}
+export const isOffline = (e: unknown): e is Offline => e instanceof Offline;
+// A call that answers `whenOffline` on a volume that doesn't answer; any
+// other failure is a defect.
+export const orOffline = <A, B>(
+  call: Effect.Effect<A, unknown>,
+  whenOffline: B,
+): Effect.Effect<A | B> =>
+  call.pipe(
+    Effect.catchIf(isOffline, () => Effect.succeed(whenOffline)),
+    Effect.orDie,
+  );
+
+// The calls a test replaces to cut a move short, count hashes, play a
+// drive that refuses something or end a wait by hand.  Each may answer at
+// once or later.
+// `alive`, called as each piece of a long read is done, tells the guard
+// the drive still answers.
+// Whether `x` and `y`, two spellings of a name in folder `dir`, are one
+// folder on the drive `dir` is on (`fileOps.foldsCase`).
+const foldsIn = async (
+  fl: path.PlatformPath,
+  dir: string,
+  x: string,
+  y: string,
+): Promise<boolean | undefined> => {
+  const look = (p: string) =>
+    fs.promises.stat(p).then(
+      (st) => ({ st }),
+      (e: unknown) => (absent.has(codeOf(e)) ? { st: undefined } : { failed: true as const }),
+    );
+  const [one, other] = [await look(fl.join(dir, x)), await look(fl.join(dir, y))];
+  if ("failed" in one || "failed" in other) return false;
+  if (one.st !== undefined && other.st !== undefined)
+    return one.st.ino !== 0 && one.st.ino === other.st.ino && one.st.dev === other.st.dev;
+  if (one.st !== undefined || other.st !== undefined) return false;
+  // Neither is made: the nearest folder above that is, which is on their
+  // drive, tells by one of its names in the other case.
+  let at = dir;
+  let st = await look(at);
+  while ("st" in st && st.st === undefined && fl.dirname(at) !== at) {
+    at = fl.dirname(at);
+    st = await look(at);
+  }
+  if ("failed" in st || st.st === undefined) return undefined;
+  const names = await fs.promises.readdir(at).catch(() => undefined);
+  if (names === undefined) return false;
+  for (const name of names) {
+    const flipped = flipCase(name);
+    if (flipped === name) continue;
+    const [there, flippedThere] = [await look(fl.join(at, name)), await look(fl.join(at, flipped))];
+    if ("failed" in there || "failed" in flippedThere || there.st === undefined) continue;
+    return (
+      flippedThere.st !== undefined &&
+      flippedThere.st.ino !== 0 &&
+      flippedThere.st.ino === there.st.ino
+    );
+  }
+  // Nothing in it to ask through: its own name in its parent, which says
+  // only when the parent is the same drive.
+  const parent = fl.dirname(at);
+  const own = flipCase(fl.basename(at));
+  if (parent === at || own === fl.basename(at)) return undefined;
+  const up = await look(parent);
+  if ("failed" in up || up.st === undefined || up.st.dev !== st.st.dev) return undefined;
+  const flippedOwn = await look(fl.join(parent, own));
+  if ("failed" in flippedOwn) return false;
+  return flippedOwn.st !== undefined && flippedOwn.st.ino !== 0 && flippedOwn.st.ino === st.st.ino;
+};
+// A name with each letter in the other case, where it has one.
+const flipCase = (name: string) =>
+  [...name]
+    .map((c) => {
+      const o = c === c.toLowerCase() ? c.toUpperCase() : c.toLowerCase();
+      return [...o].length === 1 ? o : c;
+    })
+    .join("");
+
+export const fileOps = {
+  link: (from: string, dest: string): unknown => fs.promises.link(from, dest),
+  rename: (from: string, dest: string): unknown => fs.promises.rename(from, dest),
+  // The wait before a refused rename's next try.  It runs on the real
+  // clock, as Host's guard times its calls (`pathOps.timer` in host.ts),
+  // because another program lets go of a file in real time; on the core's
+  // clock, a test that holds that clock still would never see the rename end.
+  pause: (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms)),
+  // A file holding `text`, made only where no file is.
+  createNew: (p: string, text = ""): unknown => fs.promises.writeFile(p, text, { flag: "wx" }),
+  // Answers once the read has let go of the file, never at its end alone:
+  // Windows refuses a rename over a file still open.
+  hash: (file: string, alive?: () => void, digest: Digest = "sha256"): string | Promise<string> =>
+    new Promise<string>((resolve, reject) => {
+      const h = createHash(digest);
+      fs.createReadStream(file)
+        .on("data", (c) => {
+          h.update(c);
+          alive?.();
+        })
+        .on("error", reject)
+        .on("close", () => resolve(h.digest(digest === "sha512" ? "base64" : "hex")));
+    }),
+  // Flushes the file's data to its drive, as a downloader does on finishing
+  // a file, so a power cut after the delivery leaves no short file where the
+  // library says one is.  A drive that can't flush (some shares) is let be.
+  sync: async (file: string): Promise<void> => {
+    let handle: fs.promises.FileHandle | undefined;
+    try {
+      handle = await fs.promises.open(file, "r+");
+      await handle.sync();
+    } catch (e) {
+      if (!unsyncable.has(codeOf(e))) throw e;
+    } finally {
+      await handle?.close();
+    }
+  },
+  // Whether two folder paths that differ only in case are one folder, found
+  // by asking the drive each folder they differ in is on: both spellings
+  // there say so by being the same file; with neither made yet, a name
+  // already in the nearest folder above that exists is asked for in the
+  // other case, and, in an empty one, that folder's own name in its parent
+  // when the parent is on its drive.  They are one folder only when every
+  // folder they differ in is: a link may cross drives, one that ignores case
+  // and one that doesn't.  A drive letter's case never matters on Windows.
+  // `undefined` when no folder says; false when one says they are two, or
+  // can't be looked at.
+  // `fl`: the path flavor the paths are in, Windows' where the platform is.
+  foldsCase: async (
+    a: string,
+    b: string,
+    fl: path.PlatformPath = path,
+  ): Promise<boolean | undefined> => {
+    const ca = fl.resolve(a).split(fl.sep);
+    const cb = fl.resolve(b).split(fl.sep);
+    if (ca.length !== cb.length) return false;
+    const windows = fl.sep === "\\";
+    // The parts whose case never matters on Windows: a drive letter, or a
+    // network path's server and share.
+    const names = windows && ca[0] === "" && ca[1] === "" ? 4 : 1;
+    let verdict: boolean | undefined = ca.some((c, i) => c !== cb[i]);
+    for (let i = 0; i < ca.length; i++) {
+      if (ca[i] === cb[i]) continue;
+      if (i < names) {
+        if (windows) continue;
+        return false;
+      }
+      const dir = i === 1 ? ca[0] + fl.sep : ca.slice(0, i).join(fl.sep);
+      const here = await foldsIn(fl, dir, ca[i]!, cb[i]!);
+      if (here === false) return false;
+      if (here === undefined) verdict = undefined;
+    }
+    return verdict;
+  },
+  copy: (from: string, dest: string, alive?: () => void): unknown =>
+    pipeline(
+      fs.createReadStream(from).on("data", () => alive?.()),
+      fs.createWriteStream(dest),
+    ),
+  // Whether the drive refuses `name` in `dir` as too long: a look at a
+  // name that isn't there.
+  refuses: (dir: string, name: string): boolean | Promise<boolean> =>
+    fs.promises.lstat(path.join(dir, name)).then(
+      () => false,
+      (e: unknown) => codeOf(e) === "ENAMETOOLONG",
+    ),
+};
+
+// What a drive answers a hard link it can't make (FAT, exFAT, many network
+// shares).
+const noLinks = new Set(["EXDEV", "EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS", "EMLINK"]);
+// What a drive or file answers a flush it can't do.
+const unsyncable = new Set([
+  "EINVAL",
+  "ENOTSUP",
+  "EOPNOTSUPP",
+  "ENOSYS",
+  "EPERM",
+  "EACCES",
+  "EROFS",
+]);
+// What Windows answers a rename of, or over, a file another program holds.
+const held = new Set(["EPERM", "EACCES", "EBUSY"]);
+// What a look at a path answers when nothing is there.
+const absent = new Set(["ENOENT", "ENOTDIR"]);
+
+// A file as the core reads it: `mtime` in whole milliseconds; `link`, a
+// symbolic link, only from `lstat`; `mode`, `uid`, `ino` and `dev` as the OS
+// gives them.
+export interface FileStat {
+  readonly size: number;
+  readonly mtime: number;
+  readonly dir: boolean;
+  readonly file: boolean;
+  readonly link: boolean;
+  readonly mode: number;
+  readonly uid: number;
+  readonly ino: number;
+  readonly dev: number;
+}
+const statOf = (s: fs.Stats): FileStat => ({
+  size: s.size,
+  mtime: Math.trunc(s.mtimeMs),
+  dir: s.isDirectory(),
+  file: s.isFile(),
+  link: s.isSymbolicLink(),
+  mode: s.mode,
+  uid: s.uid,
+  ino: s.ino,
+  dev: s.dev,
+});
+
+// One name in a folder, and what it is.
+export interface Entry {
+  readonly name: string;
+  readonly dir: boolean;
+  readonly file: boolean;
+  readonly link: boolean;
+}
+
+// A file written a piece at a time, from its start or after what it holds.
+/** A file hash: SHA-256, given in hex, or SHA-512, given in base64. */
+export type Digest = "sha256" | "sha512";
+
+export interface Writer {
+  readonly write: (chunk: Uint8Array) => Effect.Effect<void, unknown>;
+  readonly close: Effect.Effect<void>;
+}
+
+// A path as Windows' extended-length spelling gives it, `\\?\C:\dir` or
+// `\\?\UNC\host\share\dir`, which Node's recursive `mkdir` names the first
+// folder it made by, in the plain spelling every other path here has.
+export const plainPath = (p: string): string =>
+  p.startsWith("\\\\?\\UNC\\") ? `\\\\${p.slice(8)}` : p.startsWith("\\\\?\\") ? p.slice(4) : p;
+
+// The nearest folder of `abs`, itself included, that exists, `resolved`,
+// that folder with its links resolved, and `real`, `abs` under it;
+// `existing` undefined when nothing up to the root is there.  A link whose
+// target is gone, as one into a drive that left with its mount point, is
+// followed by what it names, so the path reads as under that drive; links
+// that can't be read are kept.  Unguarded: for Host's guard and its own
+// timed look (`onShare`), never a caller's own path.
+export const resolvePath = async (
+  abs: string,
+  links = 0,
+): Promise<{
+  readonly existing: string | undefined;
+  readonly resolved: string;
+  readonly real: string;
+}> => {
+  let existing = abs;
+  while (!(await reachable(existing))) {
+    // As many links as the OS follows in one path (Linux's MAXSYMLINKS).
+    const target =
+      links < 40 ? await fs.promises.readlink(existing).catch(() => undefined) : undefined;
+    if (target !== undefined)
+      return resolvePath(
+        path.join(path.resolve(path.dirname(existing), target), abs.slice(existing.length)),
+        links + 1,
+      );
+    const up = path.dirname(existing);
+    if (up === existing) return { existing: undefined, resolved: abs, real: abs };
+    existing = up;
+  }
+  const resolved = await fs.promises.realpath(existing).catch(() => existing);
+  return { existing, resolved, real: path.join(resolved, abs.slice(existing.length)) };
+};
+const reachable = (p: string) =>
+  fs.promises.access(p).then(
+    () => true,
+    () => false,
+  );
+
+// Calls `changed` with the name of each entry that changes in `dir`
+// (`null` when the OS doesn't say), and with `null` once the watch fails,
+// as on Windows when `dir` itself goes, after which it reports nothing;
+// `failed`, when given, hears of that failure alone.  It throws when `dir`
+// doesn't exist.  Setting it up opens `dir` and may wait on its drive,
+// outside the guard: call it only once a guarded call there has answered.
+export const watchDir = (
+  dir: string,
+  changed: (name: string | null) => void,
+  failed?: () => void,
+): { close(): void } =>
+  fs
+    .watch(dir, { persistent: false }, (_e, name) => changed(name))
+    .on("error", () => {
+      failed?.();
+      changed(null);
+    });
+export type WatchDir = typeof watchDir;
+
+// Runs a call on `p`, as Host guards it; the call may say it is still
+// answering, as a long read does, through `alive`.
+export type Guard = <A>(
+  p: string,
+  call: (alive: () => void) => Promise<A>,
+) => Effect.Effect<A, unknown>;
+const unguarded: Guard = (_p, f) => Effect.tryPromise({ try: () => f(() => {}), catch: (e) => e });
+
+// Whether the drive a path is on has left, for the calls below to ask at
+// their two exits.  Host's reads a fresh mount table (host.ts, `goneAfter`).
+export type Gone = (p: string) => Effect.Effect<boolean>;
+
+export const makeFiles = (
+  guard: Guard = unguarded,
+  platform: NodeJS.Platform = process.platform,
+  gone?: Gone,
+) => {
+  const on = <A>(p: string, f: (alive: () => void) => A | Promise<A>) =>
+    guard(p, async (alive) => f(alive));
+  // A call whose errors with these codes come back as values.
+  const answering = <A, B>(
+    p: string,
+    f: () => unknown,
+    done: A,
+    as: ReadonlyArray<readonly [(code: string) => boolean, B]>,
+  ): Effect.Effect<A | B, unknown> =>
+    on(p, async () => {
+      try {
+        await f();
+        return done;
+      } catch (e) {
+        const hit = as.find(([is]) => is(codeOf(e)));
+        if (hit !== undefined) return hit[1];
+        throw e;
+      }
+    });
+  const taken = (c: string) => c === "EEXIST";
+  const tooLong = (c: string) => c === "ENAMETOOLONG";
+
+  // Undefined when nothing is there.
+  const orAbsent = <A>(e: unknown): A | undefined => {
+    if (absent.has(codeOf(e))) return undefined;
+    throw e;
+  };
+  // A call whose answer says nothing was there, or that failed other than
+  // `Offline`, asks `gone` about each path it touched: a drive that left
+  // answers every such call as a missing file or a disk error, never
+  // `Offline`, and one that is there leaves the answer as it was.  A
+  // file absent while its drive is away is offline, never gone, said once
+  // here for every caller.
+  const checked = <A>(
+    paths: ReadonlyArray<string>,
+    nothing: (a: A) => boolean,
+    call: Effect.Effect<A, unknown>,
+  ): Effect.Effect<A, unknown> =>
+    gone === undefined
+      ? call
+      : Effect.gen(function* () {
+          const r = yield* Effect.result(call);
+          const again = r._tag === "Failure" ? Effect.fail(r.failure) : Effect.succeed(r.success);
+          if (r._tag === "Failure" ? isOffline(r.failure) : !nothing(r.success))
+            return yield* again;
+          for (const p of paths)
+            if (yield* gone(p)) return yield* Effect.fail(new Offline({ path: p }));
+          return yield* again;
+        });
+  // For a call whose answer never says nothing was there: only a failure asks.
+  const noEmptyAnswer = () => false;
+  const stat = (p: string): Effect.Effect<FileStat | undefined, unknown> =>
+    checked(
+      [p],
+      (s) => s === undefined,
+      on(p, () => fs.promises.stat(p).then(statOf, orAbsent<FileStat>)),
+    );
+
+  const mkdirFirst = (
+    dir: string,
+    mode?: number,
+  ): Effect.Effect<{ readonly first: string | undefined } | "too_long", unknown> =>
+    on(dir, async () => {
+      try {
+        const first = await fs.promises.mkdir(
+          dir,
+          mode === undefined ? { recursive: true } : { recursive: true, mode },
+        );
+        return { first: first === undefined || platform !== "win32" ? first : plainPath(first) };
+      } catch (e) {
+        if (tooLong(codeOf(e))) return "too_long" as const;
+        throw e;
+      }
+    });
+
+  return {
+    // A file or folder, or undefined when nothing is there.
+    stat,
+    // The same, without following a link at `p`.
+    lstat: (p: string): Effect.Effect<FileStat | undefined, unknown> =>
+      checked(
+        [p],
+        (s) => s === undefined,
+        on(p, () => fs.promises.lstat(p).then(statOf, orAbsent<FileStat>)),
+      ),
+    exists: (p: string): Effect.Effect<boolean, unknown> =>
+      Effect.map(stat(p), (s) => s !== undefined),
+    // Whether the OS lets this user reach `p`, or write it: false for any
+    // refusal, nothing there included.
+    access: (p: string, writable = false): Effect.Effect<boolean, unknown> =>
+      checked(
+        [p],
+        (ok) => !ok,
+        on(p, () =>
+          fs.promises.access(p, writable ? fs.constants.W_OK : fs.constants.F_OK).then(
+            () => true,
+            () => false,
+          ),
+        ),
+      ),
+    // The bytes free to this user in a folder it may write; undefined when
+    // `dir` isn't one.  Unchecked: Host's own look at a folder.
+    room: (dir: string): Effect.Effect<number | undefined, unknown> =>
+      on(dir, async () => {
+        try {
+          if (!(await fs.promises.stat(dir)).isDirectory()) return undefined;
+          await fs.promises.access(dir, fs.constants.W_OK);
+          const s = await fs.promises.statfs(dir);
+          return s.bavail * s.bsize;
+        } catch {
+          return undefined;
+        }
+      }),
+    // `resolvePath`, guarded on the path as given.  Unchecked.
+    resolve: (abs: string) => on(abs, () => resolvePath(abs)),
+    // `p` with its links resolved, as the OS spells it.
+    realpath: (p: string): Effect.Effect<string, unknown> =>
+      checked(
+        [p],
+        noEmptyAnswer,
+        on(p, () => fs.promises.realpath(p)),
+      ),
+    readlink: (p: string): Effect.Effect<string, unknown> =>
+      checked(
+        [p],
+        noEmptyAnswer,
+        on(p, () => fs.promises.readlink(p)),
+      ),
+    // The names in a folder; none when it isn't there.
+    readdir: (dir: string): Effect.Effect<ReadonlyArray<string>, unknown> =>
+      checked(
+        [dir],
+        (names) => names.length === 0,
+        on(dir, () =>
+          fs.promises.readdir(dir).catch((e: unknown) => {
+            if (absent.has(codeOf(e))) return [];
+            throw e;
+          }),
+        ),
+      ),
+    // The names in a folder, with what each is; none when nothing is
+    // there.  A file in its place fails, as something in the way.
+    entries: (dir: string): Effect.Effect<ReadonlyArray<Entry>, unknown> =>
+      checked(
+        [dir],
+        (es) => es.length === 0,
+        on(dir, () =>
+          fs.promises.readdir(dir, { withFileTypes: true }).then(
+            (es) =>
+              es.map((e) => ({
+                name: e.name,
+                dir: e.isDirectory(),
+                file: e.isFile(),
+                link: e.isSymbolicLink(),
+              })),
+            (e: unknown) => {
+              if (codeOf(e) === "ENOENT") return [];
+              throw e;
+            },
+          ),
+        ),
+      ),
+    // A file's bytes, or its first `bytes` of them; undefined when nothing
+    // is there.
+    read: (p: string, bytes?: number): Effect.Effect<Buffer | undefined, unknown> =>
+      checked(
+        [p],
+        (b) => b === undefined,
+        on(p, async () => {
+          try {
+            if (bytes === undefined) return await fs.promises.readFile(p);
+            const h = await fs.promises.open(p, "r");
+            try {
+              const b = Buffer.alloc(bytes);
+              const { bytesRead } = await h.read(b, 0, bytes, 0);
+              return b.subarray(0, bytesRead);
+            } finally {
+              await h.close();
+            }
+          } catch (e) {
+            return orAbsent<Buffer>(e);
+          }
+        }),
+      ),
+    // A folder and the folders above it; `mode`, those it makes.  Host's
+    // own `mkdir` replaces it, checking what it made.
+    mkdir: (dir: string, mode?: number): Effect.Effect<"made" | "too_long", unknown> =>
+      Effect.map(mkdirFirst(dir, mode), (r) => (r === "too_long" ? r : ("made" as const))),
+    // `mkdir`, answering the first folder it made, the highest of those it
+    // made, undefined when every folder was there.  Only Host's checked
+    // `mkdir` reads it, to take back what a drive that went mid-make left
+    // at its old mount point.
+    mkdirFirst,
+    // A new folder named `prefix` and six characters more.
+    mkdtemp: (prefix: string): Effect.Effect<string, unknown> =>
+      checked(
+        [prefix],
+        noEmptyAnswer,
+        on(prefix, () => fs.promises.mkdtemp(prefix)),
+      ),
+    chmod: (p: string, mode: number): Effect.Effect<void, unknown> =>
+      checked(
+        [p],
+        noEmptyAnswer,
+        on(p, () => fs.promises.chmod(p, mode)),
+      ),
+    // A hard link at `dest`, never replacing a file there.
+    link: (
+      from: string,
+      dest: string,
+    ): Effect.Effect<"linked" | "taken" | "too_long" | "no_links", unknown> =>
+      checked(
+        [from, dest],
+        noEmptyAnswer,
+        answering(dest, () => fileOps.link(from, dest), "linked" as const, [
+          [taken, "taken" as const],
+          [tooLong, "too_long" as const],
+          [(c) => noLinks.has(c), "no_links" as const],
+        ]),
+      ),
+    // A new file holding `text`, never replacing one there.
+    createNew: (p: string, text = ""): Effect.Effect<"made" | "taken" | "too_long", unknown> =>
+      checked(
+        [p],
+        noEmptyAnswer,
+        answering(p, () => fileOps.createNew(p, text), "made" as const, [
+          [taken, "taken" as const],
+          [tooLong, "too_long" as const],
+        ]),
+      ),
+    rename: (from: string, dest: string): Effect.Effect<void, unknown> =>
+      checked(
+        [from, dest],
+        noEmptyAnswer,
+        Effect.gen(function* () {
+          for (let wait = 10; ; wait *= 2) {
+            const r = yield* Effect.result(on(dest, () => fileOps.rename(from, dest)));
+            if (r._tag === "Success") return;
+            if (platform !== "win32" || !held.has(codeOf(r.failure)) || wait > 640)
+              return yield* Effect.fail(r.failure);
+            yield* Effect.promise(() => fileOps.pause(wait));
+          }
+        }),
+      ),
+    // Gone, with whatever it holds; nothing when it wasn't there, unless
+    // the drive it was on has left.  On Windows, a file another program
+    // holds open a moment is tried again a few times.
+    remove: (p: string): Effect.Effect<void, unknown> =>
+      Effect.asVoid(
+        checked(
+          [p],
+          (found) => !found,
+          on(p, async () => {
+            try {
+              await fs.promises.rm(p, {
+                recursive: true,
+                ...(platform === "win32" ? { maxRetries: 3 } : {}),
+              });
+              return true;
+            } catch (e) {
+              if (absent.has(codeOf(e))) return false;
+              throw e;
+            }
+          }),
+        ),
+      ),
+    // A file removed only while it is still empty, as best it can: one the
+    // OS won't remove, such as one another program holds open on Windows,
+    // stays.  Fails only `Offline`.
+    removeIfEmpty: (p: string): Effect.Effect<void, Offline> =>
+      checked(
+        [p],
+        noEmptyAnswer,
+        on(p, async () => {
+          if ((await fs.promises.stat(p)).size === 0) await fs.promises.rm(p, { force: true });
+        }),
+      ).pipe(Effect.catch((e) => (isOffline(e) ? Effect.fail(e) : Effect.void))),
+    // A folder removed only while it holds nothing, as best it can: one
+    // that holds anything, or that the OS won't remove, stays.  Unchecked:
+    // Host's `mkdir` takes back what it made with it.
+    removeFolderIfEmpty: (p: string): Effect.Effect<void> =>
+      Effect.ignore(on(p, () => fs.promises.rmdir(p))),
+    // A file holding `text`, replacing one there; `mode`, a new file's.
+    write: (p: string, text: string, mode?: number): Effect.Effect<void, unknown> =>
+      checked(
+        [p],
+        noEmptyAnswer,
+        on(p, () => fs.promises.writeFile(p, text, mode === undefined ? {} : { mode })),
+      ),
+    // A file written a piece at a time: from its start, or after what it
+    // holds when `append`.  Each piece is a call of its own.
+    writer: (p: string, append: boolean): Effect.Effect<Writer, unknown> =>
+      Effect.map(
+        checked(
+          [p],
+          noEmptyAnswer,
+          on(p, () => fs.promises.open(p, append ? "a" : "w")),
+        ),
+        (h): Writer => ({
+          write: (chunk) =>
+            Effect.asVoid(
+              checked(
+                [p],
+                noEmptyAnswer,
+                on(p, () => h.write(chunk)),
+              ),
+            ),
+          close: Effect.promise(() => h.close().catch(() => undefined)),
+        }),
+      ),
+    // A copy of a file, guarded on the drive it is read from.
+    copy: (from: string, dest: string): Effect.Effect<void, unknown> =>
+      checked(
+        [from, dest],
+        noEmptyAnswer,
+        on(from, (alive) => fileOps.copy(from, dest, alive)),
+      ),
+    // A file's SHA-256 in hex, or its SHA-512 in base64, as an update feed
+    // lists it.
+    hash: (file: string, digest: Digest = "sha256"): Effect.Effect<string, unknown> =>
+      checked(
+        [file],
+        noEmptyAnswer,
+        on(file, (alive) => fileOps.hash(file, alive, digest)),
+      ),
+    foldsCase: (a: string, b: string): Effect.Effect<boolean | undefined, unknown> =>
+      // Always asks `gone`: a drive that left leaves its mount point to the
+      // folder above, which answers for another drive.
+      checked(
+        [a, b],
+        () => true,
+        on(a, () => fileOps.foldsCase(a, b)),
+      ),
+    sync: (file: string): Effect.Effect<void, unknown> =>
+      checked(
+        [file],
+        noEmptyAnswer,
+        on(file, () => fileOps.sync(file)),
+      ),
+    refuses: (dir: string, name: string): Effect.Effect<boolean, unknown> =>
+      on(dir, () => fileOps.refuses(dir, name)),
+  };
+};
+// The type hides `mkdirFirst`, which stays Host's own: the check of `mkdir`
+// against a drive that goes mid-make belongs to Host's instance
+// (host.ts), and `dataFolderFiles` is raw.
+export type Files = Omit<ReturnType<typeof makeFiles>, "mkdirFirst">;
+
+// The service with no guard, for the core's own data folder, which is
+// never on a network share (ARCHITECTURE.md, Daemon), the app's install
+// and the OS's own files.  Never for a user's folder, a work folder or a
+// file a user picked, which only Host's guarded service reaches.
+export const dataFolderFiles: Files = makeFiles();

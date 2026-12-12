@@ -1,0 +1,27 @@
+{
+  "tool": "yt-dlp",
+  "version": "2026.11.23",
+  "captured": "2026-12-02",
+  "via": "the pinned build (yt-dlp_linux_aarch64), run on a Linux VM from a residential exit, signed in with the dev cookie store's Reddit throwaway (a cookies file): its stdout, trimmed by a script to ids, places, links and formats: the post's account, text, counts, dates and thumbnails are left out, and each format's link is a placeholder named by its format id. It exited 0.",
+  "command": [
+    "yt-dlp",
+    "--ignore-config",
+    "--no-plugin-dirs",
+    "--no-update",
+    "--no-remote-components",
+    "--sleep-requests",
+    "3",
+    "--cookies",
+    "cookies.txt",
+    "--no-playlist",
+    "--flat-playlist",
+    "--ignore-no-formats-error",
+    "-J",
+    "--",
+    "https://www.reddit.com/r/KamenRider/comments/wzqkxp/finale_kamen_rider_revice_episode_50_family_to/"
+  ],
+  "exit": 0,
+  "stdout": [
+    "{\"_type\":\"playlist\",\"id\":\"wzqkxp\",\"title\":\"[Finale] Kamen Rider Revice Episode 50 \\\"Family to the End, Until the ...\",\"webpage_url\":\"https://www.reddit.com/r/KamenRider/comments/wzqkxp/finale_kamen_rider_revice_episode_50_family_to/\",\"extractor\":\"Reddit\",\"entries\":[{\"id\":\"cpvjun0zyhk91\",\"display_id\":\"wzqkxp\",\"title\":\"[Finale] Kamen Rider Revice Episode 50 \\\"Family to the End, Until the ...\",\"webpage_url\":\"https://www.reddit.com/r/KamenRider/comments/wzqkxp/finale_kamen_rider_revice_episode_50_family_to/\",\"extractor\":\"Reddit\",\"formats\":[{\"format_id\":\"hls-0-audio_0\",\"ext\":\"mp4\",\"protocol\":\"m3u8_native\",\"url\":\"<hls-0-audio_0>\"},{\"format_id\":\"hls-1-audio_0\",\"ext\":\"mp4\",\"protocol\":\"m3u8_native\",\"url\":\"<hls-1-audio_0>\"},{\"format_id\":\"dash-audio_0_131823\",\"ext\":\"m4a\",\"protocol\":\"https\",\"url\":\"<dash-audio_0_131823>\"},{\"format_id\":\"dash-video_248092\",\"ext\":\"mp4\",\"protocol\":\"https\",\"url\":\"<dash-video_248092>\"},{\"format_id\":\"hls-350\",\"ext\":\"mp4\",\"protocol\":\"m3u8_native\",\"url\":\"<hls-350>\"},{\"format_id\":\"hls-446\",\"ext\":\"mp4\",\"protocol\":\"m3u8_native\",\"url\":\"<hls-446>\"},{\"format_id\":\"dash-video_596557\",\"ext\":\"mp4\",\"protocol\":\"https\",\"url\":\"<dash-video_596557>\"},{\"format_id\":\"hls-550\",\"ext\":\"mp4\",\"protocol\":\"m3u8_native\",\"url\":\"<hls-550>\"},{\"format_id\":\"hls-646\",\"ext\":\"mp4\",\"protocol\":\"m3u8_native\",\"url\":\"<hls-646>\"},{\"format_id\":\"hls-948\",\"ext\":\"mp4\",\"protocol\":\"m3u8_native\",\"url\":\"<hls-948>\"},{\"format_id\":\"hls-1044\",\"ext\":\"mp4\",\"protocol\":\"m3u8_native\",\"url\":\"<hls-1044>\"},{\"format_id\":\"dash-video_788903\",\"ext\":\"mp4\",\"protocol\":\"https\",\"url\":\"<dash-video_788903>\"},{\"format_id\":\"dash-video_1173995\",\"ext\":\"mp4\",\"protocol\":\"https\",\"url\":\"<dash-video_1173995>\"},{\"format_id\":\"hls-1438\",\"ext\":\"mp4\",\"protocol\":\"m3u8_native\",\"url\":\"<hls-1438>\"},{\"format_id\":\"hls-1534\",\"ext\":\"mp4\",\"protocol\":\"m3u8_native\",\"url\":\"<hls-1534>\"},{\"format_id\":\"hls-1949\",\"ext\":\"mp4\",\"protocol\":\"m3u8_native\",\"url\":\"<hls-1949>\"},{\"format_id\":\"hls-2045\",\"ext\":\"mp4\",\"protocol\":\"m3u8_native\",\"url\":\"<hls-2045>\"},{\"format_id\":\"dash-video_2340917\",\"ext\":\"mp4\",\"protocol\":\"https\",\"url\":\"<dash-video_2340917>\"}]},{\"id\":\"ln81tq2lyhk91\",\"display_id\":\"wzqkxp\",\"title\":\"[Finale] Kamen Rider Revice Episode 50 \\\"Family to the End, Until the ...\",\"webpage_url\":\"https://www.reddit.com/r/KamenRider/comments/wzqkxp/finale_kamen_rider_revice_episode_50_family_to/\",\"extractor\":\"Reddit\",\"formats\":[{\"format_id\":\"hls-0-audio_0\",\"ext\":\"mp4\",\"protocol\":\"m3u8_native\",\"url\":\"<hls-0-audio_0>\"},{\"format_id\":\"hls-1-audio_0\",\"ext\":\"mp4\",\"protocol\":\"m3u8_native\",\"url\":\"<hls-1-audio_0>\"},{\"format_id\":\"dash-audio_0_131795\",\"ext\":\"m4a\",\"protocol\":\"https\",\"url\":\"<dash-audio_0_131795>\"},{\"format_id\":\"dash-video_250604\",\"ext\":\"mp4\",\"protocol\":\"https\",\"url\":\"<dash-video_250604>\"},{\"format_id\":\"hls-352\",\"ext\":\"mp4\",\"protocol\":\"m3u8_native\",\"url\":\"<hls-352>\"},{\"format_id\":\"hls-449\",\"ext\":\"mp4\",\"protocol\":\"m3u8_native\",\"url\":\"<hls-449>\"},{\"format_id\":\"dash-video_591849\",\"ext\":\"mp4\",\"protocol\":\"https\",\"url\":\"<dash-video_591849>\"},{\"format_id\":\"hls-555\",\"ext\":\"mp4\",\"protocol\":\"m3u8_native\",\"url\":\"<hls-555>\"},{\"format_id\":\"hls-652\",\"ext\":\"mp4\",\"protocol\":\"m3u8_native\",\"url\":\"<hls-652>\"},{\"format_id\":\"hls-959\",\"ext\":\"mp4\",\"protocol\":\"m3u8_native\",\"url\":\"<hls-959>\"},{\"format_id\":\"hls-1056\",\"ext\":\"mp4\",\"protocol\":\"m3u8_native\",\"url\":\"<hls-1056>\"},{\"format_id\":\"dash-video_788273\",\"ext\":\"mp4\",\"protocol\":\"https\",\"url\":\"<dash-video_788273>\"},{\"format_id\":\"dash-video_1178887\",\"ext\":\"mp4\",\"protocol\":\"https\",\"url\":\"<dash-video_1178887>\"},{\"format_id\":\"hls-1461\",\"ext\":\"mp4\",\"protocol\":\"m3u8_native\",\"url\":\"<hls-1461>\"},{\"format_id\":\"hls-1558\",\"ext\":\"mp4\",\"protocol\":\"m3u8_native\",\"url\":\"<hls-1558>\"},{\"format_id\":\"hls-1948\",\"ext\":\"mp4\",\"protocol\":\"m3u8_native\",\"url\":\"<hls-1948>\"},{\"format_id\":\"hls-2045\",\"ext\":\"mp4\",\"protocol\":\"m3u8_native\",\"url\":\"<hls-2045>\"},{\"format_id\":\"dash-video_2347986\",\"ext\":\"mp4\",\"protocol\":\"https\",\"url\":\"<dash-video_2347986>\"}]}]}"
+  ]
+}

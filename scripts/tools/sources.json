@@ -1,0 +1,1829 @@
+{
+  "yt-dlp": {
+    "version": "2026.11.23",
+    "note": "yt-dlp's repository at its 2026.11.23 tag: bundle/ and .github/workflows/build.yml are the recipe, and bundle/requirements/ pins each package the builds bundle, by hash. The bundled packages under a copyleft licence, as PyPI serves them at those versions: mutagen (GPL-2.0-or-later) and certifi (MPL-2.0). yt-dlp's README says its PyInstaller builds, as a whole, come under GPL-3.0-or-later.",
+    "items": [
+      {
+        "git": "https://github.com/yt-dlp/yt-dlp.git",
+        "commit": "6f73a8d1664a58cdef8c25f01ffb5ab9cf730408",
+        "path": "yt-dlp"
+      },
+      {
+        "url": "https://files.pythonhosted.org/packages/df/70/1675da133ea92227da41bf5b24e1c66be597ff736a1533ade41da986852f/mutagen-1.48.1.tar.gz",
+        "sha256": "8f95637ab9f6f305cec6bd1294e197debe207998e3e068596563c74f86b0a173",
+        "path": "mutagen-1.48.1.tar.gz"
+      },
+      {
+        "url": "https://files.pythonhosted.org/packages/fd/11/b524cbd9bbdaca58608e4cf4053fd463417549e1959fa8d3aa18319f9555/certifi-2026.10.23.tar.gz",
+        "sha256": "a9895e6e2758b371e0545e321a3a8fd1fcfd9829ada8824a936dfb16aaaf36cd",
+        "path": "certifi-2026.10.23.tar.gz"
+      },
+      {
+        "url": "https://vault.centos.org/7.9.2009/os/Source/SPackages/readline-6.2-11.el7.src.rpm",
+        "sha256": "9678eb2f67b1784e5fba3ed0d59cba3ce6f3a3936936dfae956f7aed44b4cbf0",
+        "path": "readline-6.2-11.el7.src.rpm",
+        "platforms": ["linux-x64", "linux-arm64"],
+        "note": "GNU Readline (GPL-3.0-or-later), which the Linux builds bundle as _internal/libreadline.so.6 for Python's readline module: their build image is manylinux2014 (CentOS 7), and each build's file is byte for byte CentOS 7's readline-6.2-11.el7 for its arch (x86_64 from vault.centos.org/7.9.2009, aarch64 from its altarch tree, whose source package is this same file)."
+      }
+    ]
+  },
+  "ffmpeg": {
+    "version": "9.0.2-39-g7adfbe40dc-jf8.1.3-2",
+    "note": "Windows and Linux: BtbN/FFmpeg-Builds at autobuild-2026-10-31-12-59 (build.sh, variants/ and scripts.d/ are the recipe; it builds with --enable-gpl --enable-version3), FFmpeg's release/9.0 at 7adfbe40dc, and every dependency BtbN's scripts pin, a superset of what the gpl-shared builds link (`node scripts/tools/sources.ts btbn <checkout>` lists the ones pinned to a commit); by hand, the ones pinned to a tag or a Subversion revision, shaderc's third_party from its DEPS, opus's model from its autogen.sh and glib's proxy-libintl from its wrap file; of AMD's AMF, only the headers the build copies. macOS: jellyfin-ffmpeg at its v8.1.3-2 tag (builder/buildmac.sh, builder/variants/ and builder/scripts.d/ are the recipe, builder/images/macos/ the extra static libraries it builds first; it builds with --enable-gpl --enable-version3), which holds Jellyfin's FFmpeg with its patches, and the dependencies its scripts pin, a superset of what a macOS build links (its libxml2 and OpenCL are macOS's own; `node scripts/tools/sources.ts btbn <checkout>/builder --platforms darwin-arm64,darwin-x64` lists the ones pinned to a commit, here without what only Linux or Windows builds or its configure line turns off), each under the `jellyfin-` prefix; by hand, the ones pinned to a tag or a Subversion revision and the images' downloads. BtbN's superset carries fdk-aac's source, but Arroxy's gpl-shared builds don't link it: BtbN builds it only for its nonfree variants.",
+    "items": [
+      {
+        "git": "https://github.com/BtbN/FFmpeg-Builds.git",
+        "commit": "5031c6f1082414e53688d39e521849905071070d",
+        "path": "FFmpeg-Builds",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/FFmpeg/FFmpeg.git",
+        "commit": "7adfbe40dcde598f93a6963d2f7b22cd75202ccc",
+        "path": "ffmpeg",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/meganz/mingw-std-threads.git",
+        "commit": "c931bac289dd431f1dd30fc4a5d1a7be36668073",
+        "path": "mingw-std-threads",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://git.code.sf.net/p/mingw-w64/mingw-w64.git",
+        "commit": "7213d719fe344553aa24fef7cc7dedee4940d594",
+        "path": "mingw",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://gitlab.freedesktop.org/xorg/util/macros.git",
+        "commit": "ea1e15a4909ac8b03b2c5a08ac3810b385985157",
+        "path": "xorg-macros",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "git://git.git.savannah.gnu.org/libiconv.git",
+        "commit": "b5a1735e02bf43ee6e490fcf9395e8abc8d32432",
+        "path": "libiconv",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/coreutils/gnulib.git",
+        "commit": "5df606bbd0ef54a8f150c3303c870b9381a661f0",
+        "path": "libiconv-2",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/madler/zlib.git",
+        "commit": "9d314c341b2ce16e01ae44e27ec3dd2f32aa58fd",
+        "path": "zlib",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/FFTW/fftw3.git",
+        "commit": "a7b679c528330cf6258253d6dcf5ec90552e6c93",
+        "path": "fftw3",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/fribidi/fribidi.git",
+        "commit": "d2f3e1f4946e7cef9789e1c3ebdb4a60d4314c7f",
+        "path": "fribidi",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/BtbN/gmplib.git",
+        "commit": "5c3e9a9d52b697cab7b7d26a53972a3bf922d59a",
+        "path": "gmp",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/xiph/ogg.git",
+        "commit": "06a5e0262cdc28aa4ae6797627a783b5010440f0",
+        "path": "libogg",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/glennrp/libpng.git",
+        "commit": "0b0876829d77db0827a8cc2c4326f63be22b2aa1",
+        "path": "libpng",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/GNOME/libxml2.git",
+        "commit": "c79c9612fcc77b06b0d16f35fd363d938bdbbf5e",
+        "path": "libxml2",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/tukaani-project/xz.git",
+        "commit": "299eb5c3f597f107fd6019bf156885ac8bfaa5ea",
+        "path": "xz",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/google/brotli.git",
+        "commit": "2e2bcf17ae7115d84ef6588d9a3651cc987d73e7",
+        "path": "brotli",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://gitlab.freedesktop.org/freetype/freetype.git",
+        "commit": "4ba7c3d82ab8b3cc80b869337d2c2b1913c5e415",
+        "path": "freetype",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://gitlab.freedesktop.org/fontconfig/fontconfig.git",
+        "commit": "b25ffeabd15b76f86c0c6736f6df2f1b89858010",
+        "path": "fontconfig",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/harfbuzz/harfbuzz.git",
+        "commit": "75d8ac5d2313842550174eaab0cbaf653c8f2f77",
+        "path": "harfbuzz",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/mm2/Little-CMS.git",
+        "commit": "1112313b3784ced9297d8c0ee076aba17499827a",
+        "path": "lcms2",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/libffi/libffi.git",
+        "commit": "bc553867367246d140cd156f060bd0409f57f157",
+        "path": "libffi",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/libsndfile/libsamplerate.git",
+        "commit": "0844c208f683527c08ea8a80acc13b398aa9c8bf",
+        "path": "libsamplerate",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://code.videolan.org/videolan/libudfread.git",
+        "commit": "b0bc6957e7e07d5f35391f210596d9eb71cffdd9",
+        "path": "libudfread",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/adah1972/libunibreak.git",
+        "commit": "f8172fe771ef620112247cadfb876aecaa4f769e",
+        "path": "libunibreak",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/xiph/vorbis.git",
+        "commit": "1b75110b5a2754ba1931d82dd83cb822b266a21d",
+        "path": "libvorbis",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/KhronosGroup/OpenCL-Headers.git",
+        "commit": "82f60316cc142e7b21dc1d8983b26de18858fbd9",
+        "path": "opencl",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/KhronosGroup/OpenCL-ICD-Loader.git",
+        "commit": "5192c84f8059e5f703e5452929b613f9487f6e4c",
+        "path": "opencl-2",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/PCRE2Project/pcre2.git",
+        "commit": "be940c4eaec0bc4117e06e8f14e56bf82089be6b",
+        "path": "pcre2",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://gitlab.freedesktop.org/pixman/pixman.git",
+        "commit": "e7fd44140fe6edef507d54bdbc25c09543ffc936",
+        "path": "pixman",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://gitlab.freedesktop.org/pulseaudio/pulseaudio.git",
+        "commit": "77d25a1e613095bdf87a1d13b65e7c330565077a",
+        "path": "pulseaudio",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/Netflix/vmaf.git",
+        "commit": "f712fa7564fe49b12991d83920b83573af2ae063",
+        "path": "vmaf",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://gitlab.freedesktop.org/xorg/proto/xcbproto.git",
+        "commit": "cf7e2581b613802f2f8ec2a4b50a6a20aad4bf52",
+        "path": "xcbproto",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://gitlab.freedesktop.org/xorg/proto/xorgproto.git",
+        "commit": "6d3907b6d5dc4aa7d7ee6ee5d7d8714e7466630b",
+        "path": "xproto",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://gitlab.freedesktop.org/xorg/lib/libxtrans.git",
+        "commit": "79f6b0bfe2170496e8c37626043d009f4cd3f1e1",
+        "path": "xtrans",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://gitlab.freedesktop.org/xorg/lib/libxau.git",
+        "commit": "be1daeb909f1d678e7859ac1555e90b4e768d5c4",
+        "path": "libxau",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://gitlab.freedesktop.org/xorg/lib/libxcb.git",
+        "commit": "d4e07bab5729c7d7cc3d2b95568cd9a661a53c4f",
+        "path": "libxcb",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://gitlab.freedesktop.org/xorg/lib/libx11.git",
+        "commit": "b8d5a7046a98a244ee8ca3c9c07fd617c800dde2",
+        "path": "libx11",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://gitlab.freedesktop.org/xorg/lib/libxext.git",
+        "commit": "508f8adca2540ff8926ac8456cb1c553a8caae76",
+        "path": "libxext",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://gitlab.freedesktop.org/xorg/lib/libxfixes.git",
+        "commit": "55bb2d1d57d43e0595ce45393f26eb433d75a7cc",
+        "path": "libxfixes",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://gitlab.freedesktop.org/xorg/lib/libxi.git",
+        "commit": "9ea632ab9dce9ad6630ef7db9d1850ea3d0a2419",
+        "path": "libxi",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://gitlab.freedesktop.org/xorg/lib/libxinerama.git",
+        "commit": "d7162b962710bc724b41cabab4e7cea303c4b541",
+        "path": "libxinerama",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://gitlab.freedesktop.org/xorg/lib/libxrender.git",
+        "commit": "f30d654658ebf17d41141ed3ec2abf607d8a512e",
+        "path": "libxrender",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://gitlab.freedesktop.org/xorg/lib/libxscrnsaver.git",
+        "commit": "3f753e7a4050db083474444ae91cc17a849eaa4d",
+        "path": "libxscrnsaver",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://gitlab.freedesktop.org/xorg/lib/libxxf86vm.git",
+        "commit": "c76fde6bffcc87e5dd98d8196bb01a299bdc3236",
+        "path": "libxxf86vm",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://gitlab.freedesktop.org/glvnd/libglvnd.git",
+        "commit": "c046a760d845416e98ac4128757b2b356c47fdaa",
+        "path": "libglvnd",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://gitlab.freedesktop.org/xorg/lib/libxcursor.git",
+        "commit": "15efad7ccd035f5d1ddc8d437e047569d1775fa7",
+        "path": "libxcursor",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://gitlab.freedesktop.org/xorg/lib/libxrandr.git",
+        "commit": "8a4ba1974bcf07057cf891128d86ae1ab5303574",
+        "path": "libxrandr",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://gitlab.freedesktop.org/xorg/lib/libxv.git",
+        "commit": "f315ec50fcad9bdbaed46c3e78dc5e7fe209f933",
+        "path": "libxv",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/Cyan4973/xxHash.git",
+        "commit": "61fd0fece2ebafc5bd9b573050e0c046c4e48d28",
+        "path": "xxhash",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/facebook/zstd.git",
+        "commit": "49cf51799ea051457f57243527aa2058f999f005",
+        "path": "zstd",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/BtbN/Vulkan-Shim-Loader.git",
+        "commit": "65b3936528cd92eb4ea3de485d03f858a3850484",
+        "path": "vulkan-loader",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/google/shaderc.git",
+        "commit": "2737994b552137a85545f956e303d620e6ff232c",
+        "path": "shaderc",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/KhronosGroup/SPIRV-Cross.git",
+        "commit": "300681bbcb8365a8d1eacdacdbdd0249bbf1d6b1",
+        "path": "spirv-cross",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/KhronosGroup/SPIRV-Headers.git",
+        "commit": "fbf86836a9b1966586faf7be7bb8a6440e156d62",
+        "path": "spirv-headers",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/GPUOpen-LibrariesAndSDKs/AMF.git",
+        "commit": "57ee0cfb0e1a08d9041f77435653794c1b012be0",
+        "path": "amf",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"],
+        "paths": ["LICENSE.txt", "amf/public/include"]
+      },
+      {
+        "git": "https://aomedia.googlesource.com/aom",
+        "commit": "9ace39e02a34992b83fc7f7f2bfbbd2e79348c74",
+        "path": "aom",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/AviSynth/AviSynthPlus.git",
+        "commit": "523370a39933e2f9c208a5d74c1d35d43d177a76",
+        "path": "avisynth",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/acoustid/chromaprint.git",
+        "commit": "3b38c100022bdfb49be7797c4828a476f1621d55",
+        "path": "chromaprint",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://code.videolan.org/videolan/dav1d.git",
+        "commit": "b8b2d726b4b78a2fb174cb45baff441b5969672c",
+        "path": "dav1d",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/pkuvcl/davs2.git",
+        "commit": "b41cf117452e2d73d827f02d3e30aa20f1c721ac",
+        "path": "davs2",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://code.videolan.org/videolan/libdvdcss.git",
+        "commit": "811ce97a1d4d1c9d936f4b2707f533a9ef768251",
+        "path": "libdvdcss",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://code.videolan.org/videolan/libdvdread.git",
+        "commit": "0f30df53125b564ef45903714403ce0a1e6c5e9e",
+        "path": "libdvdread",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://code.videolan.org/videolan/libdvdnav.git",
+        "commit": "8147ccd35e5aae4afdd21171cf7b6b4d8f179d28",
+        "path": "libdvdnav",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/mstorsjo/fdk-aac.git",
+        "commit": "c41c3c7516ea8d0d78a53b96b30bed3a29745cc6",
+        "path": "fdk-aac",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/FFmpeg/nv-codec-headers.git",
+        "commit": "f2053071ea93137255b6dcf42e9b4c9e0965a44e",
+        "path": "ffnvcodec",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/FFmpeg/nv-codec-headers.git",
+        "commit": "ced4f8eba3ba5dd431932cba17928f0dffdaeb2b",
+        "path": "ffnvcodec-2",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/FFmpeg/nv-codec-headers.git",
+        "commit": "833faee5f7b8d3f56444347c587f4aed11ee213f",
+        "path": "ffnvcodec-3",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/dyne/frei0r.git",
+        "commit": "618dde79716fab4e428a05e6476325b9e6f5b063",
+        "path": "frei0r",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/libgme/game-music-emu.git",
+        "commit": "f68963b1de0633149b05732113d3c3113c6f63a1",
+        "path": "gme",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/ultravideo/kvazaar.git",
+        "commit": "1f11f9ae33ef0cbe48a7d335b7144af1ecfe8092",
+        "path": "kvazaar",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/v-novaltd/LCEVCdec.git",
+        "commit": "741fb7c869cf61012f7dcebfcd9e56981198c78b",
+        "path": "lcevcdec",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/nkoriyama/aribb24.git",
+        "commit": "5e9be272f96e00f15a2f3c5f8ba7e124862aec38",
+        "path": "libaribb24",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/xqq/libaribcaption.git",
+        "commit": "37dde0f32652c32aa98bf92278944d1cfb2e7354",
+        "path": "libaribcaption",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/libass/libass.git",
+        "commit": "f61db567e6593df3470e91594bcd4ad2d0473aff",
+        "path": "libass",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://code.videolan.org/videolan/libbluray.git",
+        "commit": "f33a738fd7bb8b5e1148b0a5424778db7342450b",
+        "path": "libbluray",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/rockdaboot/libpsl.git",
+        "commit": "620d51d13351e8f3cb724471032246592c9bbd69",
+        "path": "libpsl",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/publicsuffix/list.git",
+        "commit": "8437e5262f13305f94087abe699b4fe2be1d1de8",
+        "path": "libpsl-2",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/nghttp2/nghttp2.git",
+        "commit": "3baf9561e09f7ac8b0dce6e84132ce3909309ef0",
+        "path": "nghttp2",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/ngtcp2/nghttp3.git",
+        "commit": "ac11a456eb9d76e55fd6c1626727111cd29d5459",
+        "path": "nghttp3",
+        "submodules": ["lib/sfparse"],
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/ngtcp2/ngtcp2.git",
+        "commit": "20da63db12a3e7fd2a3ae1a9f15be3cadd3f2695",
+        "path": "ngtcp2",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/curl/curl.git",
+        "commit": "bc677a8f16a51e728136eff130509cfac57aad19",
+        "path": "libcurl",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/libjxl/libjxl.git",
+        "commit": "e47d2a2b5bb418f2947ce07f36cb048861db3820",
+        "path": "libjxl",
+        "submodules": ["third_party/highway"],
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/xiph/opus.git",
+        "commit": "a8b2545eec71e0f53ecead2d583e7b6baa42684d",
+        "path": "libopus",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://code.videolan.org/videolan/libplacebo.git",
+        "commit": "275f7dea27924cdd34ab2e6c20e448b6bc4fab65",
+        "path": "libplacebo",
+        "submodules": true,
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://code.videolan.org/rist/librist.git",
+        "commit": "47ad5513d1aa0adb692d78f635512e7fa123f06e",
+        "path": "librist",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/GNOME/glib.git",
+        "commit": "50b938a3e8f5154a25b5af3dd8b9dd8b2ccba7c3",
+        "path": "glib",
+        "submodules": true,
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://gitlab.freedesktop.org/cairo/cairo.git",
+        "commit": "74755964edef651691d5cd36ff140108298e4e6e",
+        "path": "cairo",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/GNOME/pango.git",
+        "commit": "68e981d243d50e03f3df12fb400f31647ef570d2",
+        "path": "pango",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/GNOME/librsvg.git",
+        "commit": "0c074d0a25adefd65843067306f9bc1fb609f68f",
+        "path": "librsvg",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "crates": [
+          "adler2 2.0.1 320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa",
+          "aes 0.9.3 35f0f96ce78e38c3dc6d8948aa8163d06385be74000f3c7a95bf1eef35d3ea32",
+          "ahash 0.8.12 5a15f179cd60c4584b8a8c596927aadc462e27f2ca70c04e0071964a73ba7a75",
+          "aho-corasick 1.1.5 c982642fa9e8606056828ee9a8505737230110bb1099153c79efe865c59d12ba",
+          "alloca 0.4.0 e5a7d05ea6aea7e9e64d25b9156ba2fee3fdd659e34e41063cd2fc7cd020d7f4",
+          "android_system_properties 0.1.6 ae221649c9976a6f6c56ae1facf410f3ddb33cc661c4b7b61020a912d4237fbc",
+          "anes 0.1.6 4b46cbb362ab8752921c97e041f5e366ee6297bd428a31275b9fcf1e380f7299",
+          "anstream 1.0.0 824a212faf96e9acacdbd09febd34438f8f711fb84e09a8916013cd7815ca28d",
+          "anstyle 1.0.14 940b3a0ca603d1eade50a4846a2afffd5ef57a9feac2c0e2ec2e14f9ead76000",
+          "anstyle-parse 1.0.0 52ce7f38b242319f7cabaa6813055467063ecdc9d355bbb4ce0c68908cd8130e",
+          "anstyle-query 1.1.5 40c48f72fd53cd289104fc64099abca73db4166ad86ea0b4341abe65af83dadc",
+          "anstyle-wincon 3.0.11 291e6a250ff86cd4a820112fb8898808a366d8f9f58ce16d1f538353ad55747d",
+          "approx 0.5.1 cab112f0a86d568ea0e627cc1d6be74a1e9cd55214684db5561995f6dad897c6",
+          "arbitrary 1.5.0 3bc62ac97cc33321f50863d514c3bc38a453947a8f9e781137e47c7401020aed",
+          "assert_cmd 2.2.2 2aa3a22042e45de04255c7bf3626e239f450200fd0493c1e382263544b20aea6",
+          "autocfg 1.5.1 f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53",
+          "av-data 0.4.4 fca67ba5d317924c02180c576157afd54babe48a76ebc66ce6d34bb8ba08308e",
+          "bit-set 0.11.1 56d87354e4229f54a44f7bf2435906a4656dba36026ab6eaca629a2c436a691c",
+          "bit-vec 0.10.1 5727b15fa97d4f4fee0a3b7c3d550ed0269f54329207b86388de918604e31269",
+          "bitflags 1.3.2 bef38d45163c2f1dde094a7dfd33ccf595c92905c8f8f4fdc18d06fb1037718a",
+          "bitflags 2.13.2 3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06",
+          "bitreader 0.3.11 886559b1e163d56c765bc3a985febb4eee8009f625244511d8ee3c432e08c066",
+          "block 0.1.6 0d8c1fef690941d3e7788d328517591fecc684c084084702d6ff1641e993699a",
+          "block-buffer 0.12.1 d2f6c7dbe95a6ed67ad9f18e57daf93a2f034c524b99fd2b76d18fdfeb6660aa",
+          "block-padding 0.4.2 710f1dd022ef4e93f8a438b4ba958de7f64308434fa6a87104481645cc30068b",
+          "borsh 1.8.1 553c5d846a6ba5150c65e3b1b8ec073bcf1abc20f9b7220de384a4443ea4e20a",
+          "borsh-derive 1.8.1 12cdfe656708a01f89b451a7d36466e6fe6c414de0aa18fc54f864f6f9ca9f56",
+          "bstr 1.13.1 6bb31b46c14244e20ee9984b11bf5c992b91fb6939fea616e3512c8baecdbe5f",
+          "bumpalo 3.20.3 72f5acc6cb2ba439de613abc23857ec3d78374d8ed5ac84e9d11336e87da8649",
+          "byte-slice-cast 1.2.3 7575182f7272186991736b70173b0ea045398f984bf5ebbb3804736ce1330c9d",
+          "bytemuck 1.25.2 95832e849adfb21180ccb6826a99da14e5d266ae5c2e668e1602cf234f153797",
+          "byteorder 1.5.0 1fd0f2584146f6f2ef48085050886acf353beff7305ebd1ae69500e27c67f64b",
+          "byteorder-lite 0.1.0 8f1fe948ff07f4bd06c30984e69f5b4899c516a3ef74f34df92a2df2ab535495",
+          "bytes 1.12.1 fc652a48c352aef3ea3aed32080501cf3ef6ed5da78602a020c991775b0aff04",
+          "cairo-rs 0.22.9 df683f1d30b457964673a5541a4603208ef95ab6873d2a55871895cf310f3b56",
+          "cairo-sys-rs 0.22.9 ee548131103ad8f698c6725669647b9c757b3b66992dd6a026037596417bee21",
+          "cast 0.3.0 37b2a672a2cb129a2e41c10b1224bb368f9f37a2b16b612598138befd7b37eb5",
+          "cbc 0.2.1 ce2dc9ee5f88d11e0beb842c88b33c8a5cf0d1329c4b19494af42b07dbfe8896",
+          "cc 1.10.0 86e055fa6e3e40ad6187ba25b6855eeb635d5271f8e0f0e1e9a5826b8d75bea0",
+          "cfg-expr 0.20.10 9ba9e9ec16c447027685b1f897b720e18e9a8afd00bd7332c483537e38086c9f",
+          "cfg-if 1.0.5 4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600",
+          "cfg_aliases 0.2.2 f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527",
+          "chacha20 0.10.2 65c35e4b699c7e15ccbe7ee35c005e4fc0a278d22238a2857e6ce2dadeda1b06",
+          "chrono 0.4.45 1aa79e62e7697b8e29b513a68abacf485adcd1fe8284a4316c5ae868e6633327",
+          "ciborium 0.2.2 42e69ffd6f0917f5c029256a24d0161db17cea3997d185db0d35926308770f0e",
+          "ciborium-io 0.2.2 05afea1e0a06c9be33d539b876f1ce3692f4afea2cb41f740e7743225ed1c757",
+          "ciborium-ll 0.2.2 57663b653d948a338bfb3eeba9bb2fd5fcfaecb9e199e87e1eda4d9e8b240fd9",
+          "cipher 0.5.2 e8cf2a2c93cd704877c0858356ed03480ff301ee950b43f1cbe4573b088bfa6c",
+          "clap 4.6.7 aa8876b300ab35ba921adea3dfd70157a46249b33f95c9084ae5709785478946",
+          "clap_builder 4.6.7 ec0797fb7aeb1406c84efac526901f7ec3ead2124f946b494e72879d4b54704d",
+          "clap_complete 4.6.11 037e2a1a92236d0aff7e845093f64661d6df4c02c9fcc61a60e9e1d736fa392f",
+          "clap_derive 4.6.7 f9c751b79415d4e559e3d1fcf128e09e720eb673a06d26cf6f392d37d75b66e0",
+          "clap_lex 1.1.1 1c133bc6a41be0d194c306b5506d15e6feeea7b1d6604bd3f8310dfb2ca96486",
+          "color_quant 1.1.0 3d7b894f5411737b7867f4827955924d7c254fc9f4d91a6aad6b097804b1018b",
+          "colorchoice 1.0.5 1d07550c9036bf2ae0c684c4297d503f838287c83c53686d05370d0e139ae570",
+          "const-oid 0.10.2 a6ef517f0926dd24a1582492c791b6a4818a4d94e789a334894aa15b0d12f55c",
+          "core-foundation-sys 0.8.7 773648b94d0e5d620f64f280777445740e61fe701025087ec8b57f45c791888b",
+          "core_detect 1.0.0 7f8f80099a98041a3d1622845c271458a2d73e688351bf3cb999266764b81d48",
+          "cpubits 0.1.1 15b85f9c39137c3a891689859392b1bd49812121d0d61c9caf00d46ed5ce06ae",
+          "cpufeatures 0.3.1 5ca28b0ae3115b884660db4118d803791fd6756b6e88f39c0f3f7859060d7566",
+          "crc32fast 1.5.3 0ba106e844045ddc02c20768ac4b0b7cb45f2cc2ecbd833ac9f5dacb183c2055",
+          "criterion 0.8.2 950046b2aa2492f9a536f5f4f9a3de7b9e2476e575e05bd6c333371add4d98f3",
+          "criterion-plot 0.8.2 d8d80a2f4f5b554395e47b5d8305bc3d27813bacb73493eb1001e8f76dae29ea",
+          "crossbeam-deque 0.8.8 622f3fc73690be383c7214310406f28a90e6edeadc3cea882f9d71e495b9711a",
+          "crossbeam-epoch 0.9.21 dc74980687109a3b14c72fd458107bf0baa1da1a1a805e178d15501ba9b86d9d",
+          "crossbeam-utils 0.8.23 a31eee39dddec8330830986fcd7625edb5a24ec90ea038215273bbc3adb08ac6",
+          "crunchy 0.2.4 460fbee9c2c2f33933d720630a6a0bac33ba7053db5344fac858d4b8952d77d5",
+          "crypto-common 0.2.2 ce6e4c961d6cd6c9a86db418387425e8bdeaf05b3c8bc1411e6dca4c252f1453",
+          "cssparser 0.37.0 8c9cdaae01d5ed7882b04d795e7f752f46ff52d2fa3b50a20d28c464510bba98",
+          "cssparser-color 0.5.0 bbaa233e1dcd9c13a5d3e3a8a2c0f5a727bac380398345dbcb31db4597edc86b",
+          "cssparser-macros 0.7.1 d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a",
+          "data-url 0.3.2 be1e0bca6c3637f992fc1cc7cbc52a78c1ef6db076dbf1059c4323d6a2048376",
+          "dav1d 0.11.1 3ee89cb860616069c67520dcd66cacdb900b57c799f634a0eb6d91f6e2a82b61",
+          "dav1d-sys 0.8.3 c3c91aea6668645415331133ed6f8ddf0e7f40160cd97a12d59e68716a58704b",
+          "defmt 1.2.0 e4a0795ac740cb54d7b3775c9c17345f6aaecf884c01733b39d6017738e0e3e1",
+          "defmt-macros 1.2.0 840bb056bd99c495c9188198a258ab787c79f306d864db3e6e8451442d6d8366",
+          "defmt-parser 1.1.0 71958f69fb2de856c5dd51ac9377e986ca1aa5919f931bf5395a807277f889a0",
+          "deranged 0.5.9 9e9de72ce2ad1f90dc62fa25f0f430ef85eb4b0d8fa0be4f30373bc40a21d28e",
+          "derive_more 2.1.1 d751e9e49156b02b44f9c1815bcb94b984cdcc4396ecc32521c739452808b134",
+          "derive_more-impl 2.1.1 799a97264921d8623a957f6c3b9011f3b5492f557bbb7a5a19b7fa6d06ba8dcb",
+          "diff 0.1.13 56254986775e3233ffa9c4d7d3faaf6d36a2c09d30b20687e9f88bc8bafc16c8",
+          "difflib 0.4.0 6184e33543162437515c2e2b48714794e37845ec9851711914eec9d308f6ebe8",
+          "digest 0.11.3 f1dd6dbb5841937940781866fa1281a1ff7bd3bf827091440879f9994983d5c2",
+          "displaydoc 0.2.7 c6232dd377dcc64799954cbd3a9bb882e9cdc1308ccd87b1c098f1fb2eaf82a8",
+          "dlib 0.5.3 ab8ecd87370524b461f8557c119c405552c396ed91fc0a8eec68679eab26f94a",
+          "dtoa 1.0.11 4c3cf4824e2d5f025c7b531afcb2325364084a16806f6d47fbc1f5fbd9960590",
+          "dtoa-short 0.3.5 cd1511a7b6a56299bd043a9c167a6d2bfb37bf84a6dfceaba651168adfb43c87",
+          "ecb 0.2.1 26f2a8b3e564eba0877223dc343703ad0385794e882e6d13f3a4dd5c6b1f41ac",
+          "either 1.19.0 0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be",
+          "encoding_rs 0.8.42 8e985e0451871ad22fb8d2b6b076e2028a502a0d3950998c2c5c0a4f9b5d9679",
+          "equivalent 1.0.3 00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826",
+          "errno 0.3.14 39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb",
+          "fallible_collections 0.4.9 a88c69768c0a15262df21899142bc6df9b9b823546d4b4b9a7bc2d6c448ec6fd",
+          "fastrand 2.5.0 da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223",
+          "fdeflate 0.3.7 1e6853b52649d4ac5c0bd02320cddc5ba956bdb407c4b75a2c6b75bf51500f8c",
+          "find-msvc-tools 0.1.15 1c66915cc5391097de7a2b0b972e8505aa33c0df401fd3a6811dbdb32881ba48",
+          "flate2 1.1.10 6e634e2e0ebac1ee034020da1ca582e17ffe4e0f5e985823721e168928136dcb",
+          "float-cmp 0.10.0 b09cf3155332e944990140d967ff5eceb70df778b34f77d8075db46e4704e6d8",
+          "fnv 1.0.7 3f9eec918d3f24069decb9af1554cad7c880e2da24a9afd88aca000531ab82c1",
+          "form_urlencoded 1.2.2 cb4cb245038516f5f85277875cdaa4f7d2c9a0fa0468de06ed190163b1581fcf",
+          "futures-channel 0.3.34 b1f9e3d69d39e4862ffed03ed071a76f9a13ba1d9109d355b0f0aa6b15e393c4",
+          "futures-core 0.3.34 92d699e522242e69e3003b94ecc1f960f3a5e015aa7c5d7486e65ad01dd94f5e",
+          "futures-executor 0.3.34 031b47cf1a3c6cc8bc2fc76cd437f521619387907d469316e7c0bc278f1f5432",
+          "futures-io 0.3.34 53c0fa8157de1303bfffdaa1cc2a673bfffb60102f76b0ef4441659124373fed",
+          "futures-macro 0.3.34 9fb9654ba8355388abeb8dcb4fc62f511300867002afc858860463bdd9fe0c44",
+          "futures-task 0.3.34 cd417de3d1d015fc3bfd2b1ea46dfc7bab72ef86f1cc7cc9c78e728b34a6d1fd",
+          "futures-util 0.3.34 0d50a92467f8ba5dd6e3ee5d4bd04d73ab2e4e1c44474a0674821dfce14b79bc",
+          "gdk-pixbuf 0.22.0 25f420376dbee041b2db374ce4573892a36222bb3f6c0c43e24f0d67eae9b646",
+          "gdk-pixbuf-sys 0.22.9 9d5209294ba3775f9b650bf78bfadeba4332089f2329b3e2f6ce0a4957a45bff",
+          "getrandom 0.4.3 300e883d756b2e4ec94e02791f39b04b522276138852cfc41d9fb7e904106099",
+          "gif 0.14.2 ee8cfcc411d9adbbaba82fb72661cc1bcca13e8bba98b364e62b2dba8f960159",
+          "gio 0.22.10 4620fbafdf19dba814473e19f18e75290cb3338662f6ae35f0402affd3b2b699",
+          "gio-sys 0.22.9 6c28739f914c15b87a9856000bed9cbd5b3a8afbca5e982d9a299e1601422cb5",
+          "gio-unix 0.22.8 ce8d768735e229742c135afa3d3326604088d2df0679901cdb05e791fe2fbe0a",
+          "gio-unix-sys 0.22.9 7c01dbb58f92f67548d85e2209e073acc7ee04e107c7e04ee69b49e38b4933b4",
+          "gio-win32 0.22.8 9daa423bc3dc24305275d0551882c4c0469c1cf842ab14897cf5ffbb63d95cd4",
+          "gio-win32-sys 0.22.9 81b96f21f242e3ee9076561f3ff04e8ac1fed20a56da23acfa69890c9d922170",
+          "glam 0.30.10 19fc433e8437a212d1b6f1e68c7824af3aed907da60afa994e7f542d18d12aa9",
+          "glam 0.31.1 556f6b2ea90b8d15a74e0e7bb41671c9bdf38cd9f78c284d750b9ce58a2b5be7",
+          "glam 0.32.1 f70749695b063ecbf6b62949ccccde2e733ec3ecbbd71d467dca4e5c6c97cca0",
+          "glam 0.33.12 37bfe73dc8ec21f54d181e5a60554327ec3f1c600c455a75ccbfc65d2106a6c4",
+          "glib 0.22.10 e4cf9e5bd8713f1990a92c422998826e0fb34824277b46bc59757373483c6694",
+          "glib-macros 0.22.9 c9597c68fa7bdf4154a3079642cd21c4dccac0b0bdd2897d82861523bf91e7b9",
+          "glib-sys 0.22.9 99b38907e67e40dec9b60f858bcada952598719cb512a13eb13d6cdcd16f8295",
+          "gobject-sys 0.22.9 07595c9ba696bd9819cb6a8df39f08078f3dd679508fe052dd558492c2053834",
+          "half 2.7.1 6ea2d84b969582b4b1864a92dc5d27cd2b77b622a8d79306834f1be5ba20d84b",
+          "hashbrown 0.13.2 43a3c133739dddd0d2990f9a4bdf8eb4b21ef50e4851ca85ab661199821d510e",
+          "hashbrown 0.17.1 ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a",
+          "heck 0.5.0 2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea",
+          "hybrid-array 0.4.15 27f864f10dfb56725ce5ce5472bc52252c8f93a4ab86327122cebf62c5f59a17",
+          "iana-time-zone 0.1.65 e31bc9ad994ba00e440a8aa5c9ef0ec67d5cb5e5cb0cc7f8b744a35b389cc470",
+          "iana-time-zone-haiku 0.1.2 f31827a206f56af32e590ba56d5d2d085f558508192593743f16b2306495269f",
+          "icu_collections 2.4.0 fe090a42a0d3140fed8c63263ed1fecc02422cb2f4bfe55cd8de2de1b8e105dd",
+          "icu_locale_core 2.4.0 25d29b57c17c6528d0dc4c2141cfa2d08200465acb537a3909c8b9b8a4a984c0",
+          "icu_normalizer 2.4.0 404a3b8c486f205c87fe7f23ab6894d84a4ad76d6e4671ae1981ba7def87c599",
+          "icu_normalizer_data 2.4.0 20f0088bfb7441f7a37fa0c9e20cb1e9cba1cac6b9ce8cd2a6dc44294f8e8cbc",
+          "icu_properties 2.4.0 2ea83d991c56158f7cf898bf86436c1dfe7c07ee82fe88951f2695c9f37a379f",
+          "icu_properties_data 2.4.0 b98f29af82d02b163fe50161388350e743bb3107cc8e8c2f7314cb505faddfcf",
+          "icu_provider 2.4.0 413099315636c588ee8f011190b329b971a09a8fae9d157e01dcae8379468514",
+          "idna 1.1.0 3b0875f23caa03898994f6ddc501886a45c7d3d62d04d2d90788d47be1b1e4de",
+          "idna_adapter 1.2.2 cb68373c0d6620ef8105e855e7745e18b0d00d3bdb07fb532e434244cdb9a714",
+          "image 0.25.10 85ab80394333c02fe689eaf900ab500fbd0c2213da414687ebf995a65d5a6104",
+          "image-webp 0.2.4 525e9ff3e1a4be2fbea1fdf0e98686a6d98b4d8f937e1bf7402245af1909e8c3",
+          "indexmap 2.14.2 cc4e190f5d26ca7051642629da2c52fc03bde85a03197c99408dcd291734c855",
+          "inout 0.2.5 3b5cf4372d022092674a83b8febf5865f7a573cc0c5baec5e49c879b6a20978f",
+          "is_terminal_polyfill 1.70.2 a6cb138bb79a146c1bd460005623e142ef0181e3d0219cb493e02f7d08a35695",
+          "itertools 0.13.0 413ee7dfc52ee1a4949ceeb7dbc8a33f2d6c088194d9f922fb8318faf1f01186",
+          "itertools 0.15.0 8b4baf93f58d4425749ca49a51c50ebab072c5df6994d08fed93541c331481dc",
+          "itoa 1.0.18 8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682",
+          "jiff 0.2.38 b2b005715dcbeb0089a3c0dab99f2ff1cc3b2525323552703d648585d342a383",
+          "jiff-core 0.1.1 5e52fe76043ccecc9005d2305ebaadf7d7fc0cc89ca6baa10a94d6bc68c7128c",
+          "jiff-static 0.2.38 2cc9817253cf7c7ee4684451bd327e88d6f3658014e54a29198625590650695c",
+          "jiff-tzdb 0.1.9 fa8377070c6bae868759445e5a77f66d84f0b72f3a054bfb00e6d038b8282da7",
+          "jiff-tzdb-platform 0.1.3 875a5a69ac2bab1a891711cf5eccbec1ce0341ea805560dcd90b7a2e925132e8",
+          "jobserver 0.1.35 1c00acbd29eabad4a2392fa0e921c874934dbbf4194312ad20f04a0ed67a3cb3",
+          "js-sys 0.3.106 7883d941dae510fb2d978fc3fe018c71c9e2892fd38854de3e8b92c2e5ad9cc5",
+          "language-tags 0.3.2 d4345964bb142484797b161f473a503a434de77149dd8c7427788c6e13379388",
+          "lazy_static 1.5.1 20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb",
+          "libc 0.2.191 65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a",
+          "libfuzzer-sys 0.4.13 a9fd2f41a1cba099f79a0b6b6c35656cf7c03351a7bae8ff0f28f25270f929d2",
+          "libloading 0.8.9 d7c4b02199fee7c5d21a5ae7d8cfa79a6ef5bb2fc834d6e9058e89c825efdc55",
+          "linux-raw-sys 0.12.1 32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53",
+          "litemap 0.8.3 47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae",
+          "locale_config 0.3.0 08d2c35b16f4483f6c26f0e4e9550717a2f6575bcd6f12a53ff0c490a94a6934",
+          "lock_api 0.4.14 224399e74b87b5f3557511d98dff8b14089b3dadafcab6bb93eab67d3aace965",
+          "log 0.4.34 f9f8bd3e56ce4dfc153cf470fffbfa98c7620958b312ca5c3a4b8d5181fd13c6",
+          "lopdf 0.44.0 5e2ec995d822e05cabc3f06d196ee43650af3fe4fe38012cacb35e0c3d113b68",
+          "malloc_buf 0.0.6 62bb907fe88d54d8d9ce32a3cceab4218ed2f6b7d35617cafe9adf84e43919cb",
+          "markup5ever 0.39.0 7122d987ec5f704ee56f6e5b41a7d93722e9aae27ae07cafa4036c4d3f9757de",
+          "matches 0.1.10 2532096657941c2fea9c289d370a250971c689d4f143798ff67113ec042024a5",
+          "matrixmultiply 0.3.11 3f607c237553f086e7043417a51df26b2eb899d3caff94e6a67592ff992fedc7",
+          "md-5 0.11.0 69b6441f590336821bb897fb28fc622898ccceb1d6cea3fde5ea86b090c4de98",
+          "memchr 2.8.3 cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98",
+          "miniz_oxide 0.8.9 1fa76a2c86f704bdb222d66965fb3d63269ce38518b83cb0575fca855ebb6316",
+          "miniz_oxide 0.9.1 b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c",
+          "moxcms 0.8.1 bb85c154ba489f01b25c0d36ae69a87e4a1c73a72631fc6c0eb6dde34a73e44b",
+          "mp4parse 0.17.0 63a35203d3c6ce92d5251c77520acb2e57108c88728695aa883f70023624c570",
+          "multiversion_no_op 1.0.0 743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d",
+          "mutants 0.0.4 add0ac067452ff1aca8c5002111bd6b1c895baee6e45fcbc44e0193aea17be56",
+          "nalgebra 0.35.0 adc43a60c217b0c6ff46e47f26911015ad8d2e5a8be1af668c67e370d99a4346",
+          "nalgebra-macros 0.3.0 973e7178a678cfd059ccec50887658d482ce16b0aa9da3888ddeab5cd5eb4889",
+          "new_debug_unreachable 1.0.6 650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086",
+          "nom 8.0.0 df9761775871bdef83bee530e60050f7e54b1105350d6884eb0fb4f46c2f9405",
+          "normalize-line-endings 0.3.0 61807f77802ff30975e01f4f071c8ba10c022052f98b3294119f3e615d13e5be",
+          "num-bigint 0.4.8 c89e69e7e0f03bea5ef08013795c25018e101932225a656383bd384495ecc367",
+          "num-complex 0.4.6 73f88a1307638156682bada9d7604135552957b7818057dcef22705b4d509495",
+          "num-conv 0.2.2 521739c6d2bac4aa25192232afe6841231376b2b26d4d9fae5ecf8ca5772e441",
+          "num-derive 0.4.2 ed3955f1a9c7c0c15e092f9c887db08b1fc683305fdf6eb6684f22555355e202",
+          "num-integer 0.1.47 7ce2d95d4b3734dc35aa2f45e1aa22cd416814592a4f9d9205e11affd5b8e10b",
+          "num-rational 0.4.2 f83d14da390562dca69fc84082e73e548e1ad308d24accdedd2720017cb37824",
+          "num-traits 0.2.19 071dfc062690e90b734c0b2273ce72ad0ffa95f0c74596bc250dcfd960262841",
+          "objc 0.2.7 915b1b472bc21c53464d6c8461c9d3af805ba1ef837e1cac254428f4a77177b1",
+          "objc-foundation 0.1.1 1add1b659e36c9607c7aab864a76c7a4c2760cd0cd2e120f3fb8b952c7e22bf9",
+          "objc_id 0.1.1 c92d4ddb4bd7b50d730c215ff871754d0da6b2178849f8a2a2ab69712d0c073b",
+          "once_cell 1.21.4 9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50",
+          "once_cell_polyfill 1.70.2 384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe",
+          "oorandom 11.1.5 d6790f58c7ff633d8771f42965289203411a5e5c68388703c06e14f24770b41e",
+          "page_size 0.6.0 30d5b2194ed13191c1999ae0704b7839fb18384fa22e49b57eeaa97d79ce40da",
+          "pango 0.22.9 0b2022dbbd82e1c42bd950a6f1df9b98c796e725dce5ec275e03cbf9772e4efa",
+          "pango-sys 0.22.9 ca02d64761b74d56cdd4b437db6d73dc95e6c0d40f27e1c707952c0f09052948",
+          "pangocairo 0.22.9 bd199a0fef965b3ebda91a929a1ab5e7729538882c68e8de38e1904d2e094757",
+          "pangocairo-sys 0.22.9 a649a616d67ae68539bc85f00fb45d36fba742ed20fc20e6712a15d8ee52bd3f",
+          "parking_lot 0.12.5 93857453250e3077bd71ff98b6a65ea6621a19bb0f559a85248955ac12c45a1a",
+          "parking_lot_core 0.9.12 2621685985a2ebf1c516881c026032ac7deafcda1a2c9b7850dc81e3dfcb64c1",
+          "percent-encoding 2.3.2 9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220",
+          "phf 0.13.1 c1562dc717473dbaa4c1f85a36410e03c047b2e7df7f45ee938fbef64ae7fadf",
+          "phf_codegen 0.13.1 49aa7f9d80421bca176ca8dbfebe668cc7a2684708594ec9f3c0db0805d5d6e1",
+          "phf_generator 0.13.1 135ace3a761e564ec88c03a77317a7c6b80bb7f7135ef2544dbe054243b89737",
+          "phf_macros 0.13.1 812f032b54b1e759ccd5f8b6677695d5268c588701effba24601f6932f8269ef",
+          "phf_shared 0.13.1 e57fef6bc5981e38c2ce2d63bfa546861309f875b8a75f092d1d54ae2d64f266",
+          "phf_shared 0.14.0 c6fd9027e2d9319be6349febd1db4e8d02aa544921200c9b777720ac34a3aa89",
+          "pin-project-lite 0.2.17 a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd",
+          "pkg-config 0.3.34 f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548",
+          "plotters 0.3.7 5aeb6f403d7a4911efb1e33402027fc44f29b5bf6def3effcc22d7bb75f2b747",
+          "plotters-backend 0.3.7 df42e13c12958a16b3f7f4386b9ab1f3e7933914ecea48da7139435263a4172a",
+          "plotters-svg 0.3.7 51bae2ac328883f7acdfea3d66a7c35751187f870bc81f94563733a154d7a670",
+          "png 0.18.1 60769b8b31b2a9f263dae2776c37b1b28ae246943cf719eb6946a1db05128a61",
+          "portable-atomic 1.15.0 05c8b63e8d9609db387f0324918f81d68fe27748f084ef092fb35954d0539a85",
+          "portable-atomic-util 0.2.8 10ab3eb7f3becc3a1cbc4f2c6f20267996cfc1a6467a873763411b136a122715",
+          "potential_utf 0.1.6 d83eb9bc6d8e5cf568e7a1101d60ee05e81ed50ea106026f3d18deeb046d7661",
+          "powerfmt 0.2.1 4a6394b9e965e73d0a289ee54f589087e2c676aedf60885baf52c76b771e4958",
+          "precomputed-hash 0.1.1 925383efa346730478fb4838dbe9137d2a47675ad789c546d150a6e1dd4ab31c",
+          "predicates 3.1.4 ada8f2932f28a27ee7b70dd6c1c39ea0675c55a36879ab92f3a715eaa1e63cfe",
+          "predicates-core 1.0.10 cad38746f3166b4031b1a0d39ad9f954dd291e7854fcc0eed52ee41a0b50d144",
+          "predicates-tree 1.0.13 d0de1b847b39c8131db0467e9df1ff60e6d0562ab8e9a16e568ad0fdb372e2f2",
+          "pretty_assertions 1.4.1 3ae130e2f271fbc2ac3a40fb1d07180839cdbbe443c7a27e1e3c13c5cac0116d",
+          "proc-macro-crate 3.5.0 e67ba7e9b2b56446f1d419b1d807906278ffa1a658a8a5d8a39dcb1f5a78614f",
+          "proc-macro2 1.0.107 985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9",
+          "proptest 1.12.0 b8530004ccb15eae51c7e40009fbe317f341f804db54dc033eec1c50be28cfa0",
+          "pxfm 0.1.30 d55d956fa96f5ec02be2e13af0e20391a5aa83d6a074e3ad368959d0fab299ea",
+          "quick-error 1.2.3 a1d01941d82fa2ab50be1e79e6714289dd7cde78eba4c074bc5a4374f650dfe0",
+          "quick-error 2.0.1 a993555f31e5a609f617c12db6250dedcac1b0a85076912c436e6fc9b2c8e6a3",
+          "quote 1.0.47 1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001",
+          "r-efi 6.0.0 f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf",
+          "rand 0.10.3 65c9fb96cbc91e3478eaae79a69fcd3f1ae4ad052e471fe6732fff548984b4af",
+          "rand_core 0.10.1 63b8176103e19a2643978565ca18b50549f6101881c443590420e4dc998a3c69",
+          "rand_xorshift 0.5.0 60aa6af80be32871323012e02e6e65f8a7cc7890931ae421d217ad8fe0df2ccf",
+          "rangemap 1.8.0 a611d15b50743feb4c76b7d03edcb0e64f399c26961e4efe6975bc398be6aa3d",
+          "rawpointer 0.2.1 60a357793950651c4ed0f3f52338f53b2f809f32d83a07f72909fa13e4c6c1e3",
+          "rayon 1.12.0 fb39b166781f92d482534ef4b4b1b2568f42613b53e5b6c160e24cfbfa30926d",
+          "rayon-core 1.13.0 22e18b0f0062d30d4230b2e85ff77fdfe4326feb054b9783a3460d8435c8ab91",
+          "rctree 0.6.0 e03e7866abec1101869ffa8e2c8355c4c2419d0214ece0cc3e428e5b94dea6e9",
+          "redox_syscall 0.5.18 ed2bf2547551a7053d6fdfafda3f938979645c44812fbfcda098faae3f1a362d",
+          "regex 1.13.1 f020237b6c8eed93db2e2cb53c00c60a8e1bc73da7d073199a1180401450218d",
+          "regex-automata 0.4.18 ad8553b9b26413251cbf30e620595c7a41b3887f03da04579c0e6b0d6a06b4b2",
+          "regex-syntax 0.8.11 d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4",
+          "rgb 0.8.53 47b34b781b31e5d73e9fbc8689c70551fd1ade9a19e3e28cfec8580a79290cc4",
+          "rustc-hash 2.1.3 6b1e7f9a428571be2dc5bc0505c13fb6bf936822b894ec87abf8a08a4e51742d",
+          "rustc_version 0.4.1 cfcb3a22ef46e85b45de6ee7e79d063319ebb6594faafcf1c225ea92ab6e9b92",
+          "rustix 1.1.5 891efababe418670775f199f0d233d84843c227a0949a883ce15b37c78d6629d",
+          "rustversion 1.0.23 cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f",
+          "rusty-fork 0.3.1 cc6bf79ff24e648f6da1f8d1f011e9cac26491b619e6b9280f2b47f1774e6ee2",
+          "safe_arch 1.2.0 42c6efa15875e6ecb39ca61fb0b0c1a40b84fac5a5ffe71eef7d1000c8eb3f5f",
+          "same-file 1.0.6 93fc1dc3aaa9bfed95e02e6eadabb4baf7e3078b0bd1b4d7b6b0b68378900502",
+          "scopeguard 1.2.0 94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49",
+          "selectors 0.40.0 eeee001a77567bb05e71652718d3ff76d8697c151ac523e68e9513194eb2b75a",
+          "semver 1.0.28 8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd",
+          "serde 1.0.229 4148590afebada386688f18773da617792bf2ef03ffc1e4cbd2b1d45b023e0ba",
+          "serde_core 1.0.229 67dca2c9c51e58a4791a4b1ed58308b39c64224d349a935ab5039aa360942a48",
+          "serde_derive 1.0.229 e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348",
+          "serde_json 1.0.154 e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6",
+          "serde_spanned 1.1.2 4e7523beb55eece201a2356bee0bbca0d1ab466c14c07703b2e0ee6d42cb0c2c",
+          "servo_arc 0.4.3 170fb83ab34de17dc69aa7c67482b22218ddb85da56546f9bd6b929e32a05930",
+          "sha2 0.11.1 47d7069beb7d6ac7b9acd1039986e73443f24234f41074da099d6f994ac9ad19",
+          "shell-words 1.1.1 dc6fe69c597f9c37bfeeeeeb33da3530379845f10be461a66d16d03eca2ded77",
+          "shlex 2.0.1 f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba",
+          "simba 0.10.2 f1a7200d82ff1c7b4235efd12f11e2537a402c91cf83a5cb97ce80eef787fde7",
+          "simd-adler32 0.3.10 3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea",
+          "simdutf8 0.1.5 e3a9fe34e3e7a50316060351f37187a3f546bce95496156754b601a5fa71b76e",
+          "siphasher 1.0.4 33f4fe9184a62d842c9ef383018f3306d8ba224fd9d836f56d7288308847c256",
+          "slab 0.4.12 0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5",
+          "smallvec 1.16.4 d0d5d4b1981b8bbbb7aed204cae5726d683d5d6ac7e74ec54122ea28f315e7c8",
+          "stable_deref_trait 1.2.1 6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596",
+          "static_assertions 1.1.0 a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f",
+          "string_cache 0.9.0 a18596f8c785a729f2819c0f6a7eae6ebeebdfffbfe4214ae6b087f690e31901",
+          "string_cache 0.10.0 daf8762eb74d0e3b53126a15f88db5de3c8ee98cd3b5e3b58c1a9e21c6438873",
+          "string_cache_codegen 0.6.1 585635e46db231059f76c5849798146164652513eb9e8ab2685939dd90f29b69",
+          "stringprep 0.1.5 7b4df3d392d81bd458a8a621b8bffbd2302a12ffe288a9d931670948749463b1",
+          "strsim 0.11.1 7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f",
+          "syn 2.0.119 872831b642d1a07999a962a351ed35b955ea2cfc8f3862091e2a240a84f17297",
+          "syn 3.0.9 d78c8dee4c7bf0e14673097256fed6142ce9d3b85a408189d07482442145823b",
+          "synstructure 0.14.0 901704edd0dfe137f1987838ee4f259e4e063c31371bdb423f7ae38ec6f77f02",
+          "system-deps 7.0.8 396a35feb67335377e0251fcbc1092fc85c484bd4e3a7a54319399da127796e7",
+          "system-deps 9.0.1 db551ad38aac61d5e0343e0eeeb0163be3115c4e23b6a025959570ee0c03c67d",
+          "target-lexicon 0.13.5 adb6935a6f5c20170eeceb1a3835a49e12e19d792f6dd344ccc76a985ca5a6ca",
+          "tempfile 3.27.0 32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd",
+          "tendril 0.5.1 5fed54709c5b3a53d09bb1c113ea4f5ceafd1e772ddcb0030a82e1d56c087b08",
+          "termtree 0.5.1 8f50febec83f5ee1df3015341d8bd429f2d1cc62bcba7ea2076759d315084683",
+          "thiserror 2.0.21 09e52cb86a36cede5cb101bf8908837b3e4c6e5e59fe7fd85c23fb56200d189e",
+          "thiserror-impl 2.0.21 fe5197923287db20a58125f0bc85c062f7f2c892de97b18c356f9efb14b28524",
+          "time 0.3.55 cdb87b95ec50ddfa440816d227a17b2ccbdda963a316a727fda0fc4334f7d134",
+          "time-core 0.1.9 9e1c906769ad99c88eaa54e728060edef082f8e358ff32030cb7c7d315e81109",
+          "time-macros 0.2.32 7e689342a48d2ea927c87ea50cabf8594854bf940e9310208848d680d668ed85",
+          "tinystr 0.8.5 abc840c238154d58f9e86b2792261edfde565a17696e1cda1a449de27979801a",
+          "tinytemplate 1.2.1 be4d6b5f19ff7664e8c98d03e2139cb510db9b0a60b55f8e8709b689d939b6bc",
+          "tinyvec 1.13.3 fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee",
+          "toml 1.1.8+spec-1.1.0 20489e00e4d8741d6be680764cc12e270655e375a20d1011e844a9c3379e678d",
+          "toml_datetime 1.1.2+spec-1.1.0 2b86d767906c6c42421dcba507eb9d203e779497710a47782a224bb871653053",
+          "toml_edit 0.25.17+spec-1.1.0 e3641d5bbb5349a79e1020a242d251efbc546ad8048d133958323ce9c40a9c9c",
+          "toml_parser 1.1.5+spec-1.1.0 baa693a8032d7e1cada7d0041e96126df243179ff061456783ac7f12bda4744c",
+          "toml_writer 1.1.3+spec-1.1.0 06bdbd8cfc056b8d2e2e85f29b56a3bdbecb527cef81eb39e3e7b98af4652770",
+          "typenum 1.20.1 b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20",
+          "unarray 0.1.4 eaea85b334db583fe3274d12b4cd1880032beab409c0d774be044d4480ab9a94",
+          "unicode-bidi 0.3.18 5c1cb5db39152898a79168971543b1cb5020dff7fe43c8dc468b0885f5e29df5",
+          "unicode-ident 1.0.27 a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563",
+          "unicode-normalization 0.1.26 75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d",
+          "unicode-properties 0.1.4 7df058c713841ad818f1dc5d3fd88063241cc61f49f5fbea4b951e8cf5a8d71d",
+          "url 2.5.8 ff67a8a4397373c3ef660812acab3268222035010ab8680ec4215f38ba3d0eed",
+          "utf8_iter 1.0.4 b6c140620e7ffbb22c2dee59cafe6084a59b5ffc27a8859a5f0d494b5d52b6be",
+          "utf8parse 0.2.2 06abde3611657adf66d383f00b093d7faecc7fa57071cce2578660c9f1010821",
+          "version-compare 0.2.1 03c2856837ef78f57382f06b2b8563a2f512f7185d732608fd9176cb3b8edf0e",
+          "version_check 0.9.5 0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a",
+          "wait-timeout 0.2.1 09ac3b126d3914f9849036f826e054cbabdc8519970b8998ddaf3b5bd3c65f11",
+          "walkdir 2.5.0 29790946404f91d9c5d06f9874efddea1dc06c5efe94541a7d6863108e3a5e4b",
+          "wasm-bindgen 0.2.129 9bb54f33acc68fd454578d9820b0bde1a1a3d17aa17bb7b6595806d02886d409",
+          "wasm-bindgen-macro 0.2.129 2e29d0c35b16e224a7eeb5cd2d25e3e1968fbd65604117b44d3b789d00ee8535",
+          "wasm-bindgen-macro-support 0.2.129 6f501a8bc3719dba86ef8ae4728879c08001bea749eb1333ac5b91e040e2a6b7",
+          "wasm-bindgen-shared 0.2.129 23f0c9c52aa7cd7d77769a4cfe2a9adb1b331f489a41d912ce14513d5ab995c6",
+          "web-sys 0.3.106 88261b9deccee56594c11a3460c462c41f58d148598fe70ad77070126a68aba4",
+          "web_atoms 0.2.6 ba8b815c1b593dc0baf78dd0f4fc8fdb2de53198fb1163738093e9a311c33fb3",
+          "weezl 0.1.12 a28ac98ddc8b9274cb41bb4d9d4d5c425b6020c50c46f25559911905610b4a88",
+          "weezl 0.2.1 d4ca08e5ef825b65b056d9efbd95c8750683f0a6d0466d02e96dc2e4e360f3d2",
+          "wide 1.7.1 d920ac99c3c8edce110cb8d07dbb324d6d026011dce85b1e9355b70f0adacc4f",
+          "winapi 0.3.9 5c839a674fcd7a98952e593242ea400abe93992746761e38641405d28b00f419",
+          "winapi-i686-pc-windows-gnu 0.4.0 ac3b87c63620426dd9b991e5ce0329eff545bccbbb34f3be09ff6fb6ab51b7b6",
+          "winapi-util 0.1.11 c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22",
+          "winapi-x86_64-pc-windows-gnu 0.4.0 712e227841d057c1ee1cd2fb22fa7e5a5461ae8e48fa2ca79ec42cfc1931183f",
+          "windows-core 0.62.2 b8e83a14d34d0623b51dce9581199302a221863196a1dde71a7663a4c2be9deb",
+          "windows-implement 0.60.2 053e2e040ab57b9dc951b72c264860db7eb3b0200ba345b4e4c3b14f67855ddf",
+          "windows-interface 0.59.3 3f316c4a2570ba26bbec722032c4099d8c8bc095efccdc15688708623367e358",
+          "windows-link 0.2.1 f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5",
+          "windows-result 0.4.1 7781fa89eaf60850ac3d2da7af8e5242a5ea78d1a11c49bf2910bb5a73853eb5",
+          "windows-strings 0.5.1 7837d08f69c77cf6b07689544538e017c1bfcf57e34b4c0ff58e6c2cd3b37091",
+          "windows-sys 0.61.2 ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc",
+          "winnow 1.0.4 23b97319f7b8343df12cc98938e5c3eb436064524c8d2b4e30a1d3a36eecdf81",
+          "writeable 0.6.4 3ad82d2a33cdc9674dc7465672f271e096168fcdbe0f799d9e6db8c5892679dc",
+          "xml5ever 0.39.0 5ab627f34ff61b80d756180d556f9c68801d836d271b3b8c094504ceca69d221",
+          "yansi 1.0.1 cfe53a6657fd280eaa890a3bc59152892ffa3e30101319d168b781ed6529b049",
+          "yeslogic-fontconfig-sys 6.0.1 1d8b8abf912b9a29ff112e1671c97c33636903d13a69712037190e6805af4f76",
+          "yoke 0.8.4 417ef3fcf6c300b7dbd25c85531a746931c02ad536f3cf4786ed1e88223340b3",
+          "yoke-derive 0.8.4 ec8ebde2db3681e8c9980cc27822030e68752690ddfa9473e739aeb4dbde6d71",
+          "zerocopy 0.8.63 e5fe1f8f1b06191a00962174c61aa5005e0bb391a6d80d07e24d115c01a92ed8",
+          "zerocopy-derive 0.8.63 863ad3ac83293fb4d740aedbfdc9240dd8d1a50c1099acd76ce80ce7c7230c7f",
+          "zerofrom 0.1.8 0ec05a11813ea801ff6d75110ad09cd0824ddba17dfe17128ea0d5f68e6c5272",
+          "zerofrom-derive 0.1.8 f75b4683f6c7f45248d4d64056a24298c6281e0993356d7d1b4a1a962ef10d4a",
+          "zerotrie 0.2.5 4ea269c3bd32f0a32c321907a2ae912ba6f4649bb0fc764a15627e99a7095a3f",
+          "zerovec 0.11.9 f58a2799cfe9a1670c7ea8edbd52ef8edb93cb37a7f83bf31ba9e35d9dae6a40",
+          "zerovec-derive 0.11.7 c3743ddbf47738d929cd1ae2e199d40d0162979dfe31aef8ae646d2bf00bf97a",
+          "zlib-rs 0.6.8 b268e58e7c693d7c271f93ffc4ba3b380412554231c85bf61ca7af91042a4112",
+          "zmij 1.0.23 29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b",
+          "zune-core 0.5.3 d56377fd46368984a170bc5aac5567e52ca5da874caa60bea39fcbca78fb658b",
+          "zune-jpeg 0.5.15 27bc9d5b815bc103f142aa054f561d9187d191692ec7c2d1e2b4737f8dbd7296"
+        ],
+        "path": "librsvg-crates",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"],
+        "note": "The crates librsvg's Cargo.lock at that commit pins, which BtbN's script fetches with cargo vendor before it builds offline."
+      },
+      {
+        "git": "https://gitlab.com/libssh/libssh-mirror.git",
+        "commit": "9de02f3d01ba16d06f46c0c4d27aa08d8deeecee",
+        "path": "libssh",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/xiph/theora.git",
+        "commit": "28fd5ec77f0ad0e07a371cef1047828116f6bd8a",
+        "path": "libtheora",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://chromium.googlesource.com/webm/libvpx",
+        "commit": "900b2a52b69e9d4ab72eb855c365da1100c50eb1",
+        "path": "libvpx",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://chromium.googlesource.com/webm/libwebp",
+        "commit": "1844042d1ca751e62e61df7617dba19c98588339",
+        "path": "libwebp",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/zeromq/libzmq.git",
+        "commit": "46493370217ac135246617fa2f6ac819d8b61bfc",
+        "path": "libzmq",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/lv2/lv2.git",
+        "commit": "3c57dae600a5ad8d05acd53ee3490f7d91cb7be6",
+        "path": "lv2",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/drobilla/serd.git",
+        "commit": "b621b0bc790d1e8102d3138ead16b974ddda8432",
+        "path": "serd",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/drobilla/zix.git",
+        "commit": "17d632393f5addb6fa24dda2927b96515407cca7",
+        "path": "zix",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/drobilla/sord.git",
+        "commit": "4b5232bb91e7f2f1b84df384494d073fabbcd312",
+        "path": "sord",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/lv2/sratom.git",
+        "commit": "9e8ee84eed502e6030ce8bb49694fd28542b08fc",
+        "path": "sratom",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/lv2/lilv.git",
+        "commit": "4b8f30055fa5cb4134a2eb45fc1555bc04289314",
+        "path": "lilv",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/intel/libvpl.git",
+        "commit": "674d015bcb294bc39fa276e99a652ea045423e82",
+        "path": "onevpl",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/kcat/openal-soft.git",
+        "commit": "4a52288b772d1722713675f71bb30f321e78fd80",
+        "path": "openal",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/AcademySoftwareFoundation/openapv.git",
+        "commit": "b4ff69856b4c3e8849df431ee3db54fd535f9bf3",
+        "path": "openapv",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://git.code.sf.net/p/opencore-amr/code",
+        "commit": "7dba8c32238418ce0b316a852b2224df586ca896",
+        "path": "opencore-amr",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/cisco/openh264.git",
+        "commit": "1bca62311e447fd9c39fc93de2c4b96cd5ce971c",
+        "path": "openh264",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/uclouvain/openjpeg.git",
+        "commit": "8314119b067c0fc77834731168daaebd379fdb12",
+        "path": "openjpeg",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/OpenMPT/openmpt.git",
+        "commit": "3ee3c8000b45886703816fd027369ab6ad6fc6cb",
+        "path": "openmpt",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/xiph/rav1e.git",
+        "commit": "31435de9d76fddd38f6dcc31d4014574cebb2092",
+        "path": "rav1e",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "crates": [
+          "addr2line 0.24.2 dfbe277e56a376000877090da837660b4427aad530e3028d44e0bffe4f89a1c1",
+          "adler2 2.0.1 320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa",
+          "aho-corasick 1.1.3 8e60d3430d3a69478ad0993f19238d2df97c507009a52b3c10addcd7f6bcb916",
+          "aligned 0.4.2 377e4c0ba83e4431b10df45c1d4666f178ea9c552cac93e60c3a88bf32785923",
+          "aligned-vec 0.6.4 dc890384c8602f339876ded803c97ad529f3842aba97f6392b3dba0dd171769b",
+          "anes 0.1.6 4b46cbb362ab8752921c97e041f5e366ee6297bd428a31275b9fcf1e380f7299",
+          "anstream 0.6.19 301af1932e46185686725e0fad2f8f2aa7da69dd70bf6ecc44d6b703844a3933",
+          "anstyle 1.0.11 862ed96ca487e809f1c8e5a8447f6ee2cf102f846893800b20cebdf541fc6bbd",
+          "anstyle-parse 0.2.7 4e7644824f0aa2c7b9384579234ef10eb7efb6a0deb83f9630a49594dd9c15c2",
+          "anstyle-query 1.1.3 6c8bdeb6047d8983be085bab0ba1472e6dc604e7041dbf6fcd5e71523014fae9",
+          "anstyle-wincon 3.0.9 403f75924867bb1033c59fbf0797484329750cfbe3c4325cd33127941fabc882",
+          "anyhow 1.0.98 e16d2d3311acee920a9eb8d33b8cbc1787ce4a264e85f964c2404b969bdcd487",
+          "aom-sys 0.3.3 623675d7dbe1d65db81582231b0971384277a4dd2006763021ba2436e86f812d",
+          "arbitrary 1.4.1 dde20b3d026af13f561bdd0f15edf01fc734f0dafcedbaf42bba506a9517f223",
+          "arg_enum_proc_macro 0.3.4 0ae92a5119aa49cdbcf6b9f893fe4e1d98b04ccbf82ee0584ad948a44a734dea",
+          "arrayvec 0.7.6 7c02d123df017efcdfbd739ef81735b36c5ba83ec3c59c80a9d7ecc718f92e50",
+          "as-slice 0.2.1 516b6b4f0e40d50dcda9365d53964ec74560ad4284da2e7fc97122cd83174516",
+          "assert_cmd 2.0.17 2bd389a4b2970a01282ee455294913c0a43724daedcd1a24c3eb0ec1c1320b66",
+          "autocfg 1.4.0 ace50bade8e6234aa140d9a2f552bbee1db4d353f69b8217bc503490fc1a9f26",
+          "av-metrics 0.9.1 996ce95bbdb0203e5b91d4a0c9b81c0d67d11c80f884482a0c1ea19e732e3530",
+          "av-scenechange 0.14.1 0f321d77c20e19b92c39e7471cf986812cbb46659d2af674adc4331ef3f18394",
+          "av1-grain 0.2.4 4f3efb2ca85bc610acfa917b5aaa36f3fcbebed5b3182d7f877b02531c4b80c8",
+          "backtrace 0.3.75 6806a6321ec58106fea15becdad98371e28d92ccbc7c8f1b3b6dd724fe8f1002",
+          "bindgen 0.69.5 271383c67ccabffb7381723dea0672a673f292304fcb45c01cc648c7a8d58088",
+          "bitflags 1.3.2 bef38d45163c2f1dde094a7dfd33ccf595c92905c8f8f4fdc18d06fb1037718a",
+          "bitflags 2.9.1 1b8e56985ec62d17e9c1001dc89c88ecd7dc08e47eba5ec7c29c7b5eeecde967",
+          "bitstream-io 4.2.0 6afa0fc725d5ac9efc66f47b4c533ee850eb34aa6105681b5349c27157346ffa",
+          "block-buffer 0.12.1 d2f6c7dbe95a6ed67ad9f18e57daf93a2f034c524b99fd2b76d18fdfeb6660aa",
+          "bstr 1.12.0 234113d19d0d7d613b40e86fb654acf958910802bcceab913a4f9e7cda03b1a4",
+          "built 0.8.0 f4ad8f11f288f48ca24471bbd51ac257aaeaaa07adae295591266b792902ae64",
+          "bumpalo 3.18.1 793db76d6187cd04dff33004d8e6c9cc4e05cd330500379d2394209271b4aeee",
+          "bytemuck 1.23.1 5c76a5792e44e4abe34d3abf15636779261d45a7450612059293d1d2cfc63422",
+          "byteorder 1.5.0 1fd0f2584146f6f2ef48085050886acf353beff7305ebd1ae69500e27c67f64b",
+          "byteorder-lite 0.1.0 8f1fe948ff07f4bd06c30984e69f5b4899c516a3ef74f34df92a2df2ab535495",
+          "cast 0.3.0 37b2a672a2cb129a2e41c10b1224bb368f9f37a2b16b612598138befd7b37eb5",
+          "cexpr 0.6.0 6fac387a98bb7c37292057cffc56d62ecb629900026402633ae9160df93a8766",
+          "cfg-expr 0.15.8 d067ad48b8650848b989a59a86c6c36a995d02d2bf778d45c3c5d57bc2718f02",
+          "cfg-if 1.0.1 9555578bc9e57714c812a1f84e4fc5b4d21fcb063490c624de019f7464c91268",
+          "chacha20 0.10.2 65c35e4b699c7e15ccbe7ee35c005e4fc0a278d22238a2857e6ce2dadeda1b06",
+          "ciborium 0.2.2 42e69ffd6f0917f5c029256a24d0161db17cea3997d185db0d35926308770f0e",
+          "ciborium-io 0.2.2 05afea1e0a06c9be33d539b876f1ce3692f4afea2cb41f740e7743225ed1c757",
+          "ciborium-ll 0.2.2 57663b653d948a338bfb3eeba9bb2fd5fcfaecb9e199e87e1eda4d9e8b240fd9",
+          "cipher 0.5.2 e8cf2a2c93cd704877c0858356ed03480ff301ee950b43f1cbe4573b088bfa6c",
+          "clang-sys 1.8.1 0b023947811758c97c59bf9d1c188fd619ad4718dcaa767947df1cadb14f39f4",
+          "clap 4.5.40 40b6887a1d8685cebccf115538db5c0efe625ccac9696ad45c409d96566e910f",
+          "clap_builder 4.5.40 e0c66c08ce9f0c698cbce5c0279d0bb6ac936d8674174fe48f736533b964f59e",
+          "clap_complete 4.5.54 aad5b1b4de04fead402672b48897030eec1f3bfe1550776322f59f6d6e6a5677",
+          "clap_derive 4.5.40 d2c7947ae4cc3d851207c1adb5b5e260ff0cca11446b1d6d1423788e442257ce",
+          "clap_lex 0.7.5 b94f61472cee1439c0b966b47e3aca9ae07e45d070759512cd390ea2bebc6675",
+          "colorchoice 1.0.4 b05b61dc5112cbb17e4b6cd61790d9845d13888356391624cbe7e41efeac1e75",
+          "console 0.15.11 054ccb5b10f9f2cbf51eb355ca1d05c2d279ce1804688d0db74b4733a5aeafd8",
+          "core2 0.4.0 b49ba7ef1ad6107f8824dbe97de947cbaac53c44e7f9756a1fba0d37c1eec505",
+          "cpufeatures 0.3.1 5ca28b0ae3115b884660db4118d803791fd6756b6e88f39c0f3f7859060d7566",
+          "crc32fast 1.4.2 a97769d94ddab943e4510d138150169a2758b5ef3eb191a9ee688de3e23ef7b3",
+          "criterion 0.6.0 3bf7af66b0989381bd0be551bd7cc91912a655a58c6918420c9527b1fd8b4679",
+          "criterion-plot 0.5.0 6b50826342786a51a89e2da3a28f1c32b06e387201bc2d19791f622c673706b1",
+          "crossbeam 0.8.4 1137cd7e7fc0fb5d3c5a8678be38ec56e819125d8d7907411fe24ccb943faca8",
+          "crossbeam-channel 0.5.15 82b8f8f868b36967f9606790d1903570de9ceaf870a7bf9fbbd3016d636a2cb2",
+          "crossbeam-deque 0.8.6 9dd111b7b7f7d55b72c0a6ae361660ee5853c9af73f70c3c2ef6858b950e2e51",
+          "crossbeam-epoch 0.9.18 5b82ac4a3c2ca9c3460964f020e1402edd5753411d7737aa39c3714ad1b5420e",
+          "crossbeam-queue 0.3.12 0f58bbc28f91df819d0aa2a2c00cd19754769c2fad90579b3592b1c9ba7a3115",
+          "crossbeam-utils 0.8.21 d0a5c400df2834b80a4c3327b3aad3a4c4cd4de0629063962b03235697506a28",
+          "crunchy 0.2.3 43da5946c66ffcc7745f48db692ffbb10a83bfe0afd96235c5c2a4fb23994929",
+          "crypto-common 0.2.2 ce6e4c961d6cd6c9a86db418387425e8bdeaf05b3c8bc1411e6dca4c252f1453",
+          "diff 0.1.13 56254986775e3233ffa9c4d7d3faaf6d36a2c09d30b20687e9f88bc8bafc16c8",
+          "difflib 0.4.0 6184e33543162437515c2e2b48714794e37845ec9851711914eec9d308f6ebe8",
+          "displaydoc 0.2.5 97369cbbc041bc366949bc74d34658d6cda5621039731c6310521892a3a20ae0",
+          "doc-comment 0.3.3 fea41bba32d969b513997752735605054bc0dfa92b4c56bf1189f2e174be7a10",
+          "either 1.15.0 48c757948c5ede0e46177b7add2e67155f70e33c07fea8284df6576da70b3719",
+          "encode_unicode 1.0.0 34aa73646ffb006b8f5147f3dc182bd4bcb190227ce861fc4a4844bf8e3cb2c0",
+          "env_filter 2.0.0 900d271a03799a1ee8d1ca9b19893b48ca674a9284fefcfb85f05e74ed314217",
+          "env_logger 0.11.11 de671bd27a75a797dc9ae289ba1e77276e75e2026408aab65185384e2d5cd3f6",
+          "equator 0.4.2 4711b213838dfee0117e3be6ac926007d7f433d7bbe33595975d4190cb07e6fc",
+          "equator-macro 0.4.2 44f23cf4b44bfce11a86ace86f8a73ffdec849c9fd00a386a53d278bd9e81fb3",
+          "equivalent 1.0.2 877a4ace8713b0bcf2a4e7eec82529c029f1d0619886d18145fea96c3ffe5c0f",
+          "errno 0.3.12 cea14ef9355e3beab063703aa9dab15afd25f0667c341310c1e5274bb1d0da18",
+          "fdeflate 0.3.7 1e6853b52649d4ac5c0bd02320cddc5ba956bdb407c4b75a2c6b75bf51500f8c",
+          "fern 0.7.1 4316185f709b23713e41e3195f90edef7fb00c3ed4adc79769cf09cc762a3b29",
+          "flate2 1.1.2 4a3d7db9596fecd151c5f638c0ee5d5bd487b6e0ea232e5dc96d5250f6f94b1d",
+          "form_urlencoded 1.2.1 e13624c2627564efccf4934284bdd98cbaa14e79b0b5a141218e507b3a823456",
+          "getrandom 0.3.3 26145e563e54f2cadc477553f1ec5ee650b00862f0a58bcd12cbdc5f0ea2d2f4",
+          "getrandom 0.4.3 300e883d756b2e4ec94e02791f39b04b522276138852cfc41d9fb7e904106099",
+          "gimli 0.31.1 07e28edb80900c19c28f1072f2e8aeca7fa06b23cd4169cefe1af5aa3260783f",
+          "git2 0.20.2 2deb07a133b1520dc1a5690e9bd08950108873d7ed5de38dcc74d3b5ebffa110",
+          "glob 0.3.2 a8d1add55171497b4705a648c6b583acafb01d58050a51727785f0b2c8e0a2b2",
+          "half 2.6.0 459196ed295495a68f7d7fe1d84f6c4b7ff0e21fe3017b2f283c6fac3ad803c9",
+          "hashbrown 0.15.4 5971ac85611da7067dbfcabef3c70ebb5606018acd9e2a3903a0da507521e0d5",
+          "heck 0.5.0 2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea",
+          "home 0.5.11 589533453244b0995c858700322199b2becb13b627df2851f64a2775d024abcf",
+          "hybrid-array 0.4.14 707114b52a152fa7bdb290cd7cd5912d9467273b6d74e21b8d81aca1f8533f6b",
+          "icu_collections 2.0.0 200072f5d0e3614556f94a9930d5dc3e0662a652823904c3a75dc3b0af7fee47",
+          "icu_locale_core 2.0.0 0cde2700ccaed3872079a65fb1a78f6c0a36c91570f28755dda67bc8f7d9f00a",
+          "icu_normalizer 2.0.0 436880e8e18df4d7bbc06d58432329d6458cc84531f7ac5f024e93deadb37979",
+          "icu_normalizer_data 2.0.0 00210d6893afc98edb752b664b8890f0ef174c8adbb8d0be9710fa66fbbf72d3",
+          "icu_properties 2.0.1 016c619c1eeb94efb86809b015c58f479963de65bdb6253345c1a1276f22e32b",
+          "icu_properties_data 2.0.1 298459143998310acd25ffe6810ed544932242d3f07083eee1084d83a71bd632",
+          "icu_provider 2.0.0 03c80da27b5f4187909049ee2d72f276f0d9f99a42c306bd0131ecfe04d8e5af",
+          "idna 1.0.3 686f825264d630750a544639377bae737628043f20d38bbc029e8f29ea968a7e",
+          "idna_adapter 1.2.1 3acae9609540aa318d1bc588455225fb2085b9ed0c4f6bd0d9d5bcd86f1a0344",
+          "image 0.25.6 db35664ce6b9810857a38a906215e75a9c879f0696556a39f59c62829710251a",
+          "indexmap 2.9.0 cea70ddb795996207ad57735b50c5982d8844f38ba9ee5f1aedcfb708a2aa11e",
+          "inout 0.2.2 4250ce6452e92010fdf7268ccc5d14faa80bb12fc741938534c58f16804e03c7",
+          "interpolate_name 0.2.4 c34819042dc3d3971c46c2190835914dfbe0c3c13f61449b2997f4e9722dfa60",
+          "is_terminal_polyfill 1.70.1 7943c866cc5cd64cbc25b2e01621d07fa8eb2a1a23160ee81ce38704e97b8ecf",
+          "itertools 0.10.5 b0fd2260e829bddf4cb6ea802289de2f86d6a7a690192fbe91b3f46e0f2c8473",
+          "itertools 0.12.1 ba291022dbbd398a455acf126c1e341954079855bc60dfdda641363bd6922569",
+          "itertools 0.13.0 413ee7dfc52ee1a4949ceeb7dbc8a33f2d6c088194d9f922fb8318faf1f01186",
+          "itertools 0.14.0 2b192c782037fadd9cfa75548310488aabdbf3d2da73885b31bd0abd03351285",
+          "itoa 1.0.15 4a5f13b858c8d314ee3e8f639011f7ccefe71f97f96e50151fb991f267928e2c",
+          "jobserver 0.1.33 38f262f097c174adebe41eb73d66ae9c06b2844fb0da69969647bbddd9b0538a",
+          "js-sys 0.3.77 1cfaf33c695fc6e08064efbc1f72ec937429614f25eef83af942d0e227c3a28f",
+          "lab 0.11.0 bf36173d4167ed999940f804952e6b08197cae5ad5d572eb4db150ce8ad5d58f",
+          "lazy_static 1.5.0 bbd2bcb4c963f2ddae06a2efc7e9f3591312473c50c6685e1f298068316e66fe",
+          "lazycell 1.3.0 830d08ce1d1d941e6b30645f1a0eb5643013d835ce3779a5fc208261dbe10f55",
+          "libc 0.2.172 d750af042f7ef4f724306de029d18836c26c1765a54a6a3f094cbd23a7267ffa",
+          "libdav1d-sys 0.7.1+libdav1d.1.4.3 3d875e9669d116a603412a126de599b7bf47789a365b79fcf461fbf9c18d141f",
+          "libfuzzer-sys 0.4.9 cf78f52d400cf2d84a3a973a78a592b4adc535739e0a5597a0da6f0c357adc75",
+          "libgit2-sys 0.18.1+1.9.0 e1dcb20f84ffcdd825c7a311ae347cce604a6f084a767dec4a4929829645290e",
+          "libloading 0.8.8 07033963ba89ebaf1584d767badaa2e8fcec21aedea6b8c0346d487d49c28667",
+          "libz-sys 1.1.22 8b70e7a7df205e92a1a4cd9aaae7898dac0aa555503cc0a649494d0d60e7651d",
+          "linux-raw-sys 0.4.15 d26c52dbd32dccf2d10cac7725f8eae5296885fb5703b261f7d0a0739ec807ab",
+          "linux-raw-sys 0.9.4 cd945864f07fe9f5371a27ad7b52a172b4b499999f1d97574c9fa68373937e12",
+          "litemap 0.8.0 241eaef5fd12c88705a01fc1066c48c4b36e0dd4377dcdc7ec3942cea7a69956",
+          "log 0.4.34 f9f8bd3e56ce4dfc153cf470fffbfa98c7620958b312ca5c3a4b8d5181fd13c6",
+          "maybe-rayon 0.1.1 8ea1f30cedd69f0a2954655f7188c6a834246d2bcf1e315e2ac40c4b24dc9519",
+          "memchr 2.7.5 32a282da65faaf38286cf3be983213fcf1d2e2a58700e808f83f4ea9a4804bc0",
+          "minimal-lexical 0.2.1 68354c5c6bd36d73ff3feceb05efa59b6acb7626617f4962be322a825e61f79a",
+          "miniz_oxide 0.8.9 1fa76a2c86f704bdb222d66965fb3d63269ce38518b83cb0575fca855ebb6316",
+          "nasm-rs 0.3.0 12fcfa1bd49e0342ec1d07ed2be83b59963e7acbeb9310e1bb2c07b69dadd959",
+          "new_debug_unreachable 1.0.6 650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086",
+          "nom 7.1.3 d273983c5a657a70a3e8f2a01329822f3b8c8172b73826411a55751e404a0a4a",
+          "nom 8.0.0 df9761775871bdef83bee530e60050f7e54b1105350d6884eb0fb4f46c2f9405",
+          "noop_proc_macro 0.3.0 0676bb32a98c1a483ce53e500a81ad9c3d5b3f7c920c28c24e9cb0980d0b5bc8",
+          "nu-ansi-term 0.46.0 77a8165726e8236064dbb45459242600304b42a5ea24ee2948e18e023bf7ba84",
+          "num-bigint 0.4.6 a5e44f723f1133c9deac646763579fdb3ac745e418f2a7af9cd0c431da1f20b9",
+          "num-derive 0.4.2 ed3955f1a9c7c0c15e092f9c887db08b1fc683305fdf6eb6684f22555355e202",
+          "num-integer 0.1.46 7969661fd2958a5cb096e56c8e1ad0444ac2bbcd0061bd28660485a44879858f",
+          "num-rational 0.4.2 f83d14da390562dca69fc84082e73e548e1ad308d24accdedd2720017cb37824",
+          "num-traits 0.2.19 071dfc062690e90b734c0b2273ce72ad0ffa95f0c74596bc250dcfd960262841",
+          "object 0.36.7 62948e14d923ea95ea2c7c86c71013138b66525b86bdc08d2dcc262bdb497b87",
+          "once_cell 1.21.3 42f5e15c9953c5e4ccceeb2e7382a716482c34515315f7b03532b8b4e8393d2d",
+          "once_cell_polyfill 1.70.1 a4895175b425cb1f87721b59f0f286c2092bd4af812243672510e1ac53e2e0ad",
+          "oorandom 11.1.5 d6790f58c7ff633d8771f42965289203411a5e5c68388703c06e14f24770b41e",
+          "overload 0.1.1 b15813163c1d831bf4a13c3610c05c0d03b39feb07f7e09fa234dac9b15aaf39",
+          "pastey 0.1.0 b3a8cb46bdc156b1c90460339ae6bfd45ba0394e5effbaa640badb4987fdc261",
+          "percent-encoding 2.3.1 e3148f5046208a5d56bcfc03053e3ca6334e51da8dfb19b6cdc8b306fae3283e",
+          "pin-project-lite 0.2.16 3b3cff922bd51709b605d9ead9aa71031d81447142d828eb4a6eba76fe619f9b",
+          "pkg-config 0.3.32 7edddbd0b52d732b21ad9a5fab5c704c14cd949e5e9a1ec5929a24fded1b904c",
+          "plotters 0.3.7 5aeb6f403d7a4911efb1e33402027fc44f29b5bf6def3effcc22d7bb75f2b747",
+          "plotters-backend 0.3.7 df42e13c12958a16b3f7f4386b9ab1f3e7933914ecea48da7139435263a4172a",
+          "plotters-svg 0.3.7 51bae2ac328883f7acdfea3d66a7c35751187f870bc81f94563733a154d7a670",
+          "png 0.17.16 82151a2fc869e011c153adc57cf2789ccb8d9906ce52c0b39a6b5697749d7526",
+          "potential_utf 0.1.2 e5a7c30837279ca13e7c867e9e40053bc68740f988cb07f7ca6df43cc734b585",
+          "predicates 3.1.3 a5d19ee57562043d37e82899fade9a22ebab7be9cef5026b07fda9cdd4293573",
+          "predicates-core 1.0.9 727e462b119fe9c93fd0eb1429a5f7647394014cf3c04ab2c0350eeb09095ffa",
+          "predicates-tree 1.0.12 72dd2d6d381dfb73a193c7fca536518d7caee39fc8503f74e7dc0be0531b425c",
+          "pretty_assertions 1.4.1 3ae130e2f271fbc2ac3a40fb1d07180839cdbbe443c7a27e1e3c13c5cac0116d",
+          "prettyplease 0.2.33 9dee91521343f4c5c6a63edd65e54f31f5c92fe8978c40a4282f8372194c6a7d",
+          "proc-macro2 1.0.95 02b3e5e68a3a1a02aad3ec490a98007cbc13c37cbe84a3cd7b8e406d76e7f778",
+          "profiling 1.0.16 afbdc74edc00b6f6a218ca6a5364d6226a259d4b8ea1af4a0ea063f27e179f4d",
+          "profiling-procmacros 1.0.16 a65f2e60fbf1063868558d69c6beacf412dc755f9fc020f514b7955fc914fe30",
+          "quickcheck 1.1.0 95c589f335db0f6aaa168a7cd27b1fc6920f5e1470c804f814d9cd6e62a0f70b",
+          "quote 1.0.40 1885c039570dc00dcb4ff087a89e185fd56bae234ddc7f056a945bf36467248d",
+          "r-efi 5.2.0 74765f6d916ee2faa39bc8e68e4f3ed8949b48cccdac59983d287a7cb71ce9c5",
+          "r-efi 6.0.0 f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf",
+          "rand 0.10.2 c7f5fa3a058cd35567ef9bfa5e75732bee0f9e4c55fa90477bef2dfcdbc4be80",
+          "rand_core 0.10.1 63b8176103e19a2643978565ca18b50549f6101881c443590420e4dc998a3c69",
+          "rayon 1.10.0 b418a60154510ca1a002a752ca9714984e21e4241e804d32555251faf8b78ffa",
+          "rayon-core 1.12.1 1465873a3dfdaa8ae7cb14b4383657caab0b3e8a0aa9ae8e04b044854c8dfce2",
+          "regex 1.13.1 f020237b6c8eed93db2e2cb53c00c60a8e1bc73da7d073199a1180401450218d",
+          "regex-automata 0.4.18 ad8553b9b26413251cbf30e620595c7a41b3887f03da04579c0e6b0d6a06b4b2",
+          "regex-syntax 0.8.11 d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4",
+          "rustc-demangle 0.1.25 989e6739f80c4ad5b13e0fd7fe89531180375b18520cc8c82080e4dc4035b84f",
+          "rustc-hash 1.1.0 08d43f7aa6b08d49f382cde6a7982047c3426db949b1424bc4b7ec9ae12c6ce2",
+          "rustix 0.38.44 fdb5bc1ae2baa591800df16c9ca78619bf65c0488b41b96ccec5d11220d8c154",
+          "rustix 1.0.7 c71e83d6afe7ff64890ec6b71d6a69bb8a610ab78ce364b3352876bb4c801266",
+          "rustversion 1.0.21 8a0d197bd2c9dc6e53b84da9556a69ba4cdfab8619eb41a8bd1cc2027a0f6b1d",
+          "ryu 1.0.20 28d3b2b1366ec20994f1fd18c3c594f05c5dd4bc44d8bb0c1c632c8d6829481f",
+          "same-file 1.0.6 93fc1dc3aaa9bfed95e02e6eadabb4baf7e3078b0bd1b4d7b6b0b68378900502",
+          "scan_fmt 0.2.6 0b53b0a5db882a8e2fdaae0a43f7b39e7e9082389e978398bdf223a55b581248",
+          "semver 1.0.26 56e6fa9c48d24d85fb3de5ad847117517440f6beceb7798af16b4a87d616b8d0",
+          "serde 1.0.219 5f0e2c6ed6606019b4e29e69dbaba95b11854410e5347d525002456dbbb786b6",
+          "serde-big-array 0.5.1 11fc7cc2c76d73e0f27ee52abbd64eec84d46f370c88371120433196934e4b7f",
+          "serde_derive 1.0.219 5b0276cf7f2c73365f7157c8123c21cd9a50fbbd844757af28ca1f5925fc2a00",
+          "serde_json 1.0.140 20068b6e96dc6c9bd23e01df8827e6c7e1f2fddd43c21810382803c136b99373",
+          "serde_spanned 0.6.9 bf41e0cfaf7226dca15e8197172c295a782857fcb97fad1808a166870dee75a3",
+          "sharded-slab 0.1.7 f40ca3c46823713e0d4209592e8d6e826aa57e928f09752619fc696c499637f6",
+          "shlex 1.3.0 0fda2ff0d084019ba4d7c6f371c95d8fd75ce3524c3cb8fb653a3023f6323e64",
+          "signal-hook 0.3.18 d881a16cf4426aa584979d30bd82cb33429027e42122b169753d6ef1085ed6e2",
+          "signal-hook-registry 1.4.5 9203b8055f63a2a00e2f593bb0510367fe707d7ff1e5c872de2f537b339e5410",
+          "simd-adler32 0.3.7 d66dc143e6b11c1eddc06d5c423cfc97062865baf299914ab64caa38182078fe",
+          "simd_helpers 0.1.0 95890f873bec569a0362c235787f3aca6e1e887302ba4840839bcc6459c42da6",
+          "smallvec 1.15.1 67b1b7a3b5fe4f1376887184045fcf45c69e92af734b7aaddc05fb777b6fbd03",
+          "stable_deref_trait 1.2.0 a8f112729512f8e442d81f95a8a7ddf2b7c6b8a1a6f509a95864142b30cab2d3",
+          "syn 2.0.102 f6397daf94fa90f058bd0fd88429dd9e5738999cca8d701813c80723add80462",
+          "synstructure 0.13.2 728a70f3dbaf5bab7f0c4b1ac8d7ae5ea60a4b5549c8a5914361c99147a709d2",
+          "system-deps 6.2.2 a3e535eb8dded36d55ec13eddacd30dec501792ff23a0b1682c38601b8cf2349",
+          "target-lexicon 0.12.16 61c41af27dd6d1e27b1b16b489db798443478cef1f06a660c96db617ba5de3b1",
+          "terminal_size 0.4.2 45c6481c4829e4cc63825e62c49186a34538b7b2750b73b266581ffb612fb5ed",
+          "termtree 0.5.1 8f50febec83f5ee1df3015341d8bd429f2d1cc62bcba7ea2076759d315084683",
+          "thiserror 1.0.69 b6aaf5339b578ea85b50e080feb250a3e8ae8cfcdff9a461c9ec2904bc923f52",
+          "thiserror 2.0.12 567b8a2dae586314f7be2a752ec7474332959c6460e02bde30d702a66d488708",
+          "thiserror-impl 1.0.69 4fee6c4efc90059e10f81e6d42c60a18f76588c3d74cb83a0b242a2b6c7504c1",
+          "thiserror-impl 2.0.12 7f7cf42b4507d8ea322120659672cf1b9dbb93f8f2d4ecfd6e51350ff5b17a1d",
+          "thread_local 1.1.8 8b9ef9bad013ada3808854ceac7b46812a6465ba368859a37e2100283d2d719c",
+          "tinystr 0.8.1 5d4f6d1145dcb577acf783d4e601bc1d76a13337bb54e6233add580b07344c8b",
+          "tinytemplate 1.2.1 be4d6b5f19ff7664e8c98d03e2139cb510db9b0a60b55f8e8709b689d939b6bc",
+          "toml 0.8.23 dc1beb996b9d83529a9e75c17a1686767d148d70663143c7854d8b4a09ced362",
+          "toml_datetime 0.6.11 22cddaf88f4fbc13c51aebbf5f8eceb5c7c5a9da2ac40a13519eb5b0a0e8f11c",
+          "toml_edit 0.22.27 41fe8c660ae4257887cf66394862d21dbca4a6ddd26f04a3560410406a2f819a",
+          "toml_write 0.1.2 5d99f8c9a7727884afe522e9bd5edbfc91a3312b36a77b5fb8926e4c31a41801",
+          "tracing 0.1.41 784e0ac535deb450455cbfa28a6f0df145ea1bb7ae51b821cf5e7927fdcfbdd0",
+          "tracing-attributes 0.1.29 1b1ffbcf9c6f6b99d386e7444eb608ba646ae452a36b39737deb9663b610f662",
+          "tracing-chrome 0.7.2 bf0a738ed5d6450a9fb96e86a23ad808de2b727fd1394585da5cdd6788ffe724",
+          "tracing-core 0.1.34 b9d12581f227e93f094d3af2ae690a574abb8a2b9b7a96e7cfe9647b2b617678",
+          "tracing-log 0.2.0 ee855f1f400bd0e5c02d150ae5de3840039a3f54b025156404e34c23c03f47c3",
+          "tracing-subscriber 0.3.19 e8189decb5ac0fa7bc8b96b7cb9b2701d60d48805aca84a238004d665fcc4008",
+          "typenum 1.20.1 b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20",
+          "unicode-ident 1.0.18 5a5f39404a5da50712a4c1eecf25e90dd62b613502b7e925fd4e4d19b5c96512",
+          "unicode-width 0.2.1 4a1a07cc7db3810833284e8d372ccdc6da29741639ecc70c9ec107df0fa6154c",
+          "url 2.5.4 32f8b686cadd1473f4bd0117a5d28d36b1ade384ea9b5069a1c40aefed7fda60",
+          "utf8_iter 1.0.4 b6c140620e7ffbb22c2dee59cafe6084a59b5ffc27a8859a5f0d494b5d52b6be",
+          "utf8parse 0.2.2 06abde3611657adf66d383f00b093d7faecc7fa57071cce2578660c9f1010821",
+          "v_frame 0.3.9 666b7727c8875d6ab5db9533418d7c764233ac9c0cff1d469aec8fa127597be2",
+          "valuable 0.1.1 ba73ea9cf16a25df0c8caa16c51acb937d5712a8429db78a3ee29d5dcacd3a65",
+          "vcpkg 0.2.15 accd4ea62f7bb7a82fe23066fb0957d48ef677f6eeb8215f372f52e48bb32426",
+          "version-compare 0.2.0 852e951cb7832cb45cb1169900d19760cfa39b82bc0ea9c0e5a14ae88411c98b",
+          "wait-timeout 0.2.1 09ac3b126d3914f9849036f826e054cbabdc8519970b8998ddaf3b5bd3c65f11",
+          "walkdir 2.5.0 29790946404f91d9c5d06f9874efddea1dc06c5efe94541a7d6863108e3a5e4b",
+          "wasi 0.14.2+wasi-0.2.4 9683f9a5a998d873c0d21fcbe3c083009670149a8fab228644b8bd36b2c48cb3",
+          "wasm-bindgen 0.2.100 1edc8929d7499fc4e8f0be2262a241556cfc54a0bea223790e71446f2aab1ef5",
+          "wasm-bindgen-backend 0.2.100 2f0a0651a5c2bc21487bde11ee802ccaf4c51935d0d3d42a6101f98161700bc6",
+          "wasm-bindgen-macro 0.2.100 7fe63fc6d09ed3792bd0897b314f53de8e16568c2b3f7982f468c0bf9bd0b407",
+          "wasm-bindgen-macro-support 0.2.100 8ae87ea40c9f689fc23f209965b6fb8a99ad69aeeb0231408be24920604395de",
+          "wasm-bindgen-shared 0.2.100 1a05d73b933a847d6cccdda8f838a22ff101ad9bf93e33684f39c1f5f0eece3d",
+          "web-sys 0.3.77 33b6dd2ef9186f1f2072e409e99cd22a975331a6b3591b12c764e0e55c60d5d2",
+          "which 4.4.2 87ba24419a2078cd2b0f2ede2691b6c66d8e47836da3b6db8265ebad47afbfc7",
+          "winapi 0.3.9 5c839a674fcd7a98952e593242ea400abe93992746761e38641405d28b00f419",
+          "winapi-i686-pc-windows-gnu 0.4.0 ac3b87c63620426dd9b991e5ce0329eff545bccbbb34f3be09ff6fb6ab51b7b6",
+          "winapi-util 0.1.9 cf221c93e13a30d793f7645a0e7762c55d169dbb0a49671918a2319d289b10bb",
+          "winapi-x86_64-pc-windows-gnu 0.4.0 712e227841d057c1ee1cd2fb22fa7e5a5461ae8e48fa2ca79ec42cfc1931183f",
+          "windows-sys 0.59.0 1e38bc4d79ed67fd075bcc251a1c39b32a1776bbe92e5bef1f0bf1f8c531853b",
+          "windows-targets 0.52.6 9b724f72796e036ab90c1021d4780d4d3d648aca59e491e6b98e725b84e99973",
+          "windows-targets 0.53.0 b1e4c7e8ceaaf9cb7d7507c974735728ab453b67ef8f18febdd7c11fe59dca8b",
+          "windows_aarch64_gnullvm 0.52.6 32a4622180e7a0ec044bb555404c800bc9fd9ec262ec147edd5989ccd0c02cd3",
+          "windows_aarch64_gnullvm 0.53.0 86b8d5f90ddd19cb4a147a5fa63ca848db3df085e25fee3cc10b39b6eebae764",
+          "windows_aarch64_msvc 0.52.6 09ec2a7bb152e2252b53fa7803150007879548bc709c039df7627cabbd05d469",
+          "windows_aarch64_msvc 0.53.0 c7651a1f62a11b8cbd5e0d42526e55f2c99886c77e007179efff86c2b137e66c",
+          "windows_i686_gnu 0.52.6 8e9b5ad5ab802e97eb8e295ac6720e509ee4c243f69d781394014ebfe8bbfa0b",
+          "windows_i686_gnu 0.53.0 c1dc67659d35f387f5f6c479dc4e28f1d4bb90ddd1a5d3da2e5d97b42d6272c3",
+          "windows_i686_gnullvm 0.52.6 0eee52d38c090b3caa76c563b86c3a4bd71ef1a819287c19d586d7334ae8ed66",
+          "windows_i686_gnullvm 0.53.0 9ce6ccbdedbf6d6354471319e781c0dfef054c81fbc7cf83f338a4296c0cae11",
+          "windows_i686_msvc 0.52.6 240948bc05c5e7c6dabba28bf89d89ffce3e303022809e73deaefe4f6ec56c66",
+          "windows_i686_msvc 0.53.0 581fee95406bb13382d2f65cd4a908ca7b1e4c2f1917f143ba16efe98a589b5d",
+          "windows_x86_64_gnu 0.52.6 147a5c80aabfbf0c7d901cb5895d1de30ef2907eb21fbbab29ca94c5b08b1a78",
+          "windows_x86_64_gnu 0.53.0 2e55b5ac9ea33f2fc1716d1742db15574fd6fc8dadc51caab1c16a3d3b4190ba",
+          "windows_x86_64_gnullvm 0.52.6 24d5b23dc417412679681396f2b49f3de8c1473deb516bd34410872eff51ed0d",
+          "windows_x86_64_gnullvm 0.53.0 0a6e035dd0599267ce1ee132e51c27dd29437f63325753051e71dd9e42406c57",
+          "windows_x86_64_msvc 0.52.6 589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec",
+          "windows_x86_64_msvc 0.53.0 271414315aff87387382ec3d271b52d7ae78726f5d44ac98b4f4030c91880486",
+          "winnow 0.7.11 74c7b26e3480b707944fc872477815d29a8e429d2f93a1ce000f5fa84a15cbcd",
+          "wit-bindgen-rt 0.39.0 6f42320e61fe2cfd34354ecb597f86f413484a798ba44a8ca1165c58d42da6c1",
+          "writeable 0.6.1 ea2f10b9bb0928dfb1b42b65e1f9e36f7f54dbdf08457afefb38afcdec4fa2bb",
+          "y4m 0.8.0 7a5a4b21e1a62b67a2970e6831bc091d7b87e119e7f9791aef9702e3bef04448",
+          "yansi 1.0.1 cfe53a6657fd280eaa890a3bc59152892ffa3e30101319d168b781ed6529b049",
+          "yoke 0.8.0 5f41bb01b8226ef4bfd589436a297c53d118f65921786300e427be8d487695cc",
+          "yoke-derive 0.8.0 38da3c9736e16c5d3c8c597a9aaa5d1fa565d0532ae05e27c24aa62fb32c0ab6",
+          "zerofrom 0.1.6 50cc42e0333e05660c3587f3bf9d0478688e15d870fab3346451ce7f8c9fbea5",
+          "zerofrom-derive 0.1.6 d71e5d6e06ab090c67b5e44993ec16b72dcbaabc526db883a360057678b48502",
+          "zerotrie 0.2.2 36f0bbd478583f79edad978b407914f61b2972f5af6fa089686016be8f9af595",
+          "zerovec 0.11.2 4a05eb080e015ba39cc9e23bbe5e7fb04d5fb040350f99f34e338d5fdd294428",
+          "zerovec-derive 0.11.1 5b96237efa0c878c64bd89c436f661be4e46b2f3eff1ebb976f7ef2321d2f58f"
+        ],
+        "path": "rav1e-crates",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"],
+        "note": "The crates rav1e's Cargo.lock at that commit pins, which the build fetches (cargo cinstall), but cc: rav1e-cc holds the one the build updated it to."
+      },
+      {
+        "crates": [
+          "cc 1.10.0 86e055fa6e3e40ad6187ba25b6855eeb635d5271f8e0f0e1e9a5826b8d75bea0",
+          "find-msvc-tools 0.1.15 1c66915cc5391097de7a2b0b972e8505aa33c0df401fd3a6811dbdb32881ba48",
+          "shlex 2.0.1 f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
+        ],
+        "path": "rav1e-cc",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"],
+        "note": "cc is a crate rav1e's build runs to compile its C and assembly, not code the builds hold.",
+        "bestMatch": "BtbN's rav1e script runs `cargo update cc` before it builds, which takes the newest cc 1.x crates.io has, with the newest versions of the crates that cc newly needs (find-msvc-tools, shlex 2), and records none of them. Every build of BtbN's after its base image changed on 2026-10-28 (commit 5031c6f) builds rav1e anew, and this release was made on 2026-10-31; cc 1.10.0 (published 2026-10-23), find-msvc-tools 0.1.15 (2026-10-19) and shlex 2.0.1 (2026-05-17) were the newest from before that change until after the release."
+      },
+      {
+        "git": "https://github.com/breakfastquay/rubberband.git",
+        "commit": "e4296ac80b1170018a110bc326fd0d45a0eb27d6",
+        "path": "rubberband",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/libsdl-org/SDL.git",
+        "commit": "8acf7cfc0f88717e5c036f60f0314bfcafe39189",
+        "path": "sdl",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/google/snappy.git",
+        "commit": "946606459314e55d029c85f9a8c46f8809467f0f",
+        "path": "snappy",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://git.code.sf.net/p/soxr/code",
+        "commit": "945b592b70470e29f917f4de89b4281fbbd540c0",
+        "path": "soxr",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/Haivision/srt.git",
+        "commit": "9f2390232a8256ed4c72a5418c2b2777c49ad737",
+        "path": "srt",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://gitlab.com/AOMediaCodec/SVT-AV1.git",
+        "commit": "f2c3fb78611d542b12b11c6d10d3744b31b754a0",
+        "path": "svtav1",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/njh/twolame.git",
+        "commit": "6fced852d4d5cfad58cf9dbe3ea619b08e87d398",
+        "path": "twolame",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/uavs3/uavs3d.git",
+        "commit": "0e20d2c291853f196c68922a264bcd8471d75b68",
+        "path": "uavs3d",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://gitlab.freedesktop.org/xorg/lib/libpciaccess.git",
+        "commit": "38e6f15f839fba2c49982e7ad61cde681fd5d4d6",
+        "path": "libpciaccess",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://gitlab.freedesktop.org/mesa/drm.git",
+        "commit": "b97cbde15c5c3abfe44d78e8f57139e50f612fec",
+        "path": "libdrm",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/intel/libva.git",
+        "commit": "f052e984e0c8bf10784198cc311b23c567b1367f",
+        "path": "libva",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/georgmartius/vid.stab.git",
+        "commit": "e2445c4081658318223762a696eb1c645c2d7168",
+        "path": "vidstab",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/fraunhoferhhi/vvenc.git",
+        "commit": "0e7508b811bbea3cd510956ddb3193f3a4c93684",
+        "path": "vvenc",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/ggml-org/whisper.cpp.git",
+        "commit": "231638a0717b7822784297e5980965ffcec05810",
+        "path": "whisper",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://code.videolan.org/videolan/x264.git",
+        "commit": "0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee",
+        "path": "x264",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/Multicorewareinc/x265.git",
+        "commit": "5143a2a00ad0cc600831654a248b96ec7307eb4a",
+        "path": "x265",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/pkuvcl/xavs2.git",
+        "commit": "eae1e8b9d12468059bdd7dee893508e470fa83d8",
+        "path": "xavs2",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/sekrit-twc/zimg.git",
+        "commit": "67e0603271c080e22c8429856dd4a8a56587e61e",
+        "path": "zimg",
+        "submodules": true,
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/zapping-vbi/zvbi",
+        "commit": "34bb6f660c5c1bacd4a66cc7b22311e4ca3c1ab5",
+        "path": "zvbi",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/openssl/openssl.git",
+        "commit": "c8bd5a57108599ac650bbae77fcabe3109dab2e8",
+        "path": "openssl",
+        "submodules": true,
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/KhronosGroup/Vulkan-Headers.git",
+        "commit": "73814d006638aa00bd553215b054f0f02e457e22",
+        "path": "vulkan-headers",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/ARMmbed/mbedtls.git",
+        "commit": "ece41aa84d7879d7e55c59e955a5884b541f7f3b",
+        "path": "mbedtls",
+        "submodules": true,
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/vapoursynth/vapoursynth.git",
+        "commit": "dd11a9da6f8e2bb24ab4bb084d44bf01fb93612a",
+        "path": "vapoursynth",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/abseil/abseil-cpp.git",
+        "commit": "dbf88f932096c7f7714356e919f04749eb87c3e9",
+        "path": "shaderc/third_party/abseil_cpp",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/google/effcee.git",
+        "commit": "f8e8a164822d4f65e757bff66bc00e1567959aa0",
+        "path": "shaderc/third_party/effcee",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/google/googletest.git",
+        "commit": "52eb8108c5bdec04579160ae17225d66034bd723",
+        "path": "shaderc/third_party/googletest",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/KhronosGroup/glslang.git",
+        "commit": "73b25650df6dc4545966674531e6b7cc8f5d2407",
+        "path": "shaderc/third_party/glslang",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/google/re2.git",
+        "commit": "972a15cedd008d846f1a39b2e88ce48d7f166cbd",
+        "path": "shaderc/third_party/re2",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/KhronosGroup/SPIRV-Headers.git",
+        "commit": "86f980c731e62ae4eaf383d320449d71687936bf",
+        "path": "shaderc/third_party/spirv-headers",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/KhronosGroup/SPIRV-Tools.git",
+        "commit": "71f287f18ed78d496e724fbfb1c3feae3a2af75a",
+        "path": "shaderc/third_party/spirv-tools",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "url": "https://media.xiph.org/opus/models/opus_data-a5177ec6fb7d15058e99e57029746100121f68e4890b1467d4094aa336b6013e.tar.gz",
+        "sha256": "a5177ec6fb7d15058e99e57029746100121f68e4890b1467d4094aa336b6013e",
+        "path": "opus_data-a5177ec6fb7d15058e99e57029746100121f68e4890b1467d4094aa336b6013e.tar.gz",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "url": "https://github.com/frida/proxy-libintl/archive/refs/tags/0.5.tar.gz",
+        "sha256": "f7a1cbd7579baaf575c66f9d99fb6295e9b0684a28b095967cfda17857595303",
+        "path": "proxy-libintl-0.5.tar.gz",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "svn": "https://svn.code.sf.net/p/lame/svn/trunk/lame",
+        "rev": "7113",
+        "path": "libmp3lame",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "svn": "https://svn.xvid.org/trunk/xvidcore",
+        "rev": "2204",
+        "path": "xvid",
+        "platforms": ["win32-x64", "linux-x64", "linux-arm64"]
+      },
+      {
+        "git": "https://github.com/jellyfin/jellyfin-ffmpeg.git",
+        "commit": "7250de8375a4959ac1c25c139ce9789fdac199fb",
+        "path": "jellyfin-ffmpeg",
+        "platforms": ["darwin-arm64", "darwin-x64"]
+      },
+      {
+        "git": "https://github.com/madler/zlib.git",
+        "commit": "f9dd6009be3ed32415edf1e89d1bc38380ecb95d",
+        "path": "jellyfin-zlib",
+        "platforms": ["darwin-arm64", "darwin-x64"]
+      },
+      {
+        "git": "https://github.com/FFTW/fftw3.git",
+        "commit": "4fca9817e68f77c118e4704562d63e45c02d38bf",
+        "path": "jellyfin-fftw3f",
+        "platforms": ["darwin-arm64", "darwin-x64"]
+      },
+      {
+        "git": "https://github.com/freetype/freetype.git",
+        "commit": "1803559c4ee407d0bcbf2a67dbe96690cee869d2",
+        "path": "jellyfin-freetype",
+        "platforms": ["darwin-arm64", "darwin-x64"]
+      },
+      {
+        "git": "https://github.com/fribidi/fribidi.git",
+        "commit": "5c85a174650ab8ef106ce85f13bcf2950d3fc65f",
+        "path": "jellyfin-fribidi",
+        "platforms": ["darwin-arm64", "darwin-x64"]
+      },
+      {
+        "git": "https://github.com/BtbN/gmplib.git",
+        "commit": "9994908f090c694f8a152d660dc6852e0c48557a",
+        "path": "jellyfin-gmp",
+        "platforms": ["darwin-arm64", "darwin-x64"]
+      },
+      {
+        "git": "https://github.com/xiph/ogg.git",
+        "commit": "06a5e0262cdc28aa4ae6797627a783b5010440f0",
+        "path": "jellyfin-libogg",
+        "platforms": ["darwin-arm64", "darwin-x64"]
+      },
+      {
+        "git": "https://github.com/GNOME/libxml2.git",
+        "commit": "a7511af09f99995cdf81994db21f4eba564276b5",
+        "path": "jellyfin-libxml2",
+        "platforms": ["darwin-arm64", "darwin-x64"]
+      },
+      {
+        "git": "https://chromium.googlesource.com/external/fontconfig",
+        "commit": "6d0a98982ec351c165c9224c8b7dbdfca3010e47",
+        "path": "jellyfin-fontconfig",
+        "platforms": ["darwin-arm64", "darwin-x64"]
+      },
+      {
+        "git": "https://github.com/harfbuzz/harfbuzz.git",
+        "commit": "56feae4035bdd48f62ba2b8d8c16232d4d89b3a4",
+        "path": "jellyfin-harfbuzz",
+        "platforms": ["darwin-arm64", "darwin-x64"]
+      },
+      {
+        "git": "https://github.com/gnattu/Ne10.git",
+        "commit": "502bbc4ab65fe83114d618363510fd4ffb7a8c46",
+        "path": "jellyfin-libne10",
+        "platforms": ["darwin-arm64", "darwin-x64"]
+      },
+      {
+        "git": "https://code.videolan.org/videolan/libudfread.git",
+        "commit": "139a2194525f2745b98a98e4d8fa627d07440176",
+        "path": "jellyfin-libudfread",
+        "platforms": ["darwin-arm64", "darwin-x64"]
+      },
+      {
+        "git": "https://github.com/adah1972/libunibreak.git",
+        "commit": "3ce4bfa3129ff3738046a44a6db533d2ce25af2b",
+        "path": "jellyfin-libunibreak",
+        "platforms": ["darwin-arm64", "darwin-x64"]
+      },
+      {
+        "git": "https://github.com/xiph/vorbis.git",
+        "commit": "68a7fc2246e734f1a311b06083fc1249551c4412",
+        "path": "jellyfin-libvorbis",
+        "platforms": ["darwin-arm64", "darwin-x64"]
+      },
+      {
+        "git": "https://github.com/KhronosGroup/OpenCL-Headers.git",
+        "commit": "4c82e9cfaaad18c340f48af3cf5d09ff33e8c1b7",
+        "path": "jellyfin-opencl",
+        "platforms": ["darwin-arm64", "darwin-x64"]
+      },
+      {
+        "git": "https://github.com/KhronosGroup/OpenCL-ICD-Loader.git",
+        "commit": "2cde5d09953a041786d1cfdcb1c08704a82cb904",
+        "path": "jellyfin-opencl-2",
+        "platforms": ["darwin-arm64", "darwin-x64"]
+      },
+      {
+        "git": "https://github.com/acoustid/chromaprint.git",
+        "commit": "6b13ce3a81ae931e7477c4856a86bece99157cd8",
+        "path": "jellyfin-chromaprint",
+        "platforms": ["darwin-arm64", "darwin-x64"]
+      },
+      {
+        "git": "https://code.videolan.org/videolan/dav1d.git",
+        "commit": "54706fc6bc0cdecab7e9593974a4039cc038fca7",
+        "path": "jellyfin-dav1d",
+        "platforms": ["darwin-arm64", "darwin-x64"]
+      },
+      {
+        "git": "https://github.com/libass/libass.git",
+        "commit": "4a05d8127f525943ebf45fdc6497c9e665947f0d",
+        "path": "jellyfin-libass",
+        "platforms": ["darwin-arm64", "darwin-x64"]
+      },
+      {
+        "git": "https://code.videolan.org/videolan/libbluray.git",
+        "commit": "4dfb9b0123b006ce5d66592dc8058f61e5c0cdc8",
+        "path": "jellyfin-libbluray",
+        "platforms": ["darwin-arm64", "darwin-x64"]
+      },
+      {
+        "git": "https://github.com/xiph/opus.git",
+        "commit": "788cc89ce4f2c42025d8c70ec1b4457dc89cd50f",
+        "path": "jellyfin-libopus",
+        "platforms": ["darwin-arm64", "darwin-x64"]
+      },
+      {
+        "git": "https://github.com/xiph/theora.git",
+        "commit": "014bc312d05241ff2d06fd52ee7cbbec3768bfd6",
+        "path": "jellyfin-libtheora",
+        "platforms": ["darwin-arm64", "darwin-x64"]
+      },
+      {
+        "git": "https://chromium.googlesource.com/webm/libvpx",
+        "commit": "1024874c5919305883187e2953de8fcb4c3d7fa6",
+        "path": "jellyfin-libvpx",
+        "platforms": ["darwin-arm64", "darwin-x64"]
+      },
+      {
+        "git": "https://chromium.googlesource.com/webm/libwebp",
+        "commit": "4fa21912338357f89e4fd51cf2368325b59e9bd9",
+        "path": "jellyfin-libwebp",
+        "platforms": ["darwin-arm64", "darwin-x64"]
+      },
+      {
+        "git": "https://github.com/OpenMPT/openmpt.git",
+        "commit": "11363ff11ba021b1cf1533da17d9fdf20c8d883c",
+        "path": "jellyfin-openmpt",
+        "platforms": ["darwin-arm64", "darwin-x64"]
+      },
+      {
+        "git": "https://github.com/Haivision/srt.git",
+        "commit": "b6b4ae990daa8193625a4ddeaeaed03023b23125",
+        "path": "jellyfin-srt",
+        "platforms": ["darwin-arm64", "darwin-x64"]
+      },
+      {
+        "git": "https://gitlab.com/AOMediaCodec/SVT-AV1.git",
+        "commit": "e3d63405f9ba8219913a7276c2c47d10e5d022fe",
+        "path": "jellyfin-svtav1",
+        "platforms": ["darwin-arm64", "darwin-x64"]
+      },
+      {
+        "git": "https://code.videolan.org/videolan/x264.git",
+        "commit": "0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee",
+        "path": "jellyfin-x264",
+        "platforms": ["darwin-arm64", "darwin-x64"]
+      },
+      {
+        "git": "https://github.com/Multicorewareinc/x265.git",
+        "commit": "e9b88125dc21393b3fd8d68e98083bdfb89778a8",
+        "path": "jellyfin-x265",
+        "platforms": ["darwin-arm64", "darwin-x64"]
+      },
+      {
+        "git": "https://github.com/sekrit-twc/zimg.git",
+        "commit": "5e8c32222569edf3a712f83d7cff80ad4dd9ab6e",
+        "path": "jellyfin-zimg",
+        "platforms": ["darwin-arm64", "darwin-x64"]
+      },
+      {
+        "git": "https://github.com/zapping-vbi/zvbi.git",
+        "commit": "41477c97c8edf7a01f1594b2a95b94f0117eed21",
+        "path": "jellyfin-zvbi",
+        "platforms": ["darwin-arm64", "darwin-x64"]
+      },
+      {
+        "git": "https://github.com/openssl/openssl.git",
+        "commit": "aae016bfd52fcad2bc9657c2c782cfdf73b1ed5f",
+        "path": "jellyfin-openssl",
+        "platforms": ["darwin-arm64", "darwin-x64"],
+        "note": "Its script pins the tag openssl-3.6.3; this is the commit the tag names."
+      },
+      {
+        "git": "https://github.com/tukaani-project/xz.git",
+        "commit": "4b73f2ec19a99ef465282fbce633e8deb33691b3",
+        "path": "jellyfin-xz",
+        "platforms": ["darwin-arm64", "darwin-x64"],
+        "note": "Its script pins the tag v5.8.3; this is the commit the tag names."
+      },
+      {
+        "svn": "https://svn.code.sf.net/p/lame/svn/trunk/lame",
+        "rev": "6531",
+        "path": "jellyfin-libmp3lame",
+        "platforms": ["darwin-arm64", "darwin-x64"]
+      },
+      {
+        "url": "https://ftpmirror.gnu.org/gnu/gettext/gettext-1.0.tar.gz",
+        "sha256": "85d99b79c981a404874c02e0342176cf75c7698e2b51fe41031cf6526d974f1a",
+        "path": "gettext-1.0.tar.gz",
+        "platforms": ["darwin-arm64", "darwin-x64"]
+      },
+      {
+        "url": "https://github.com/google/brotli/archive/refs/tags/v1.2.0.tar.gz",
+        "sha256": "816c96e8e8f193b40151dad7e8ff37b1221d019dbcb9c35cd3fadbfe6477dfec",
+        "path": "brotli-1.2.0.tar.gz",
+        "platforms": ["darwin-arm64", "darwin-x64"]
+      },
+      {
+        "git": "https://github.com/glennrp/libpng.git",
+        "commit": "3061454d980de7d53608f594194cfac722721d2a",
+        "path": "libpng-1.6.58",
+        "platforms": ["darwin-arm64", "darwin-x64"],
+        "note": "Its script checks out the tag v1.6.58; this is the commit the tag names."
+      }
+    ]
+  },
+  "gallery-dl": {
+    "version": "2026.10.31",
+    "note": "gallery-dl at 8b3f5ee361, the master commit gdl-org/builds' 2026.10.31 nightly was built from (its release notes name it), from its GitHub mirror, whose .github/workflows/executables.yml is the recipe; gdl-org/builds at that tag, which holds only the releases. The workflow installs the bundled packages unpinned; those under a copyleft licence at the versions PyPI served that night, which gallery-dl's requirements/versions also names: mutagen (GPL-2.0-or-later) and certifi (MPL-2.0). Arroxy's own builds for darwin-x64 and linux-arm64 are put together from gallery-dl at that commit, python-build-standalone's runtime, built from CPython's release tarball by python-build-standalone's repository at its 20261110 tag, and PyPI's wheels of requests (Apache-2.0), urllib3 (MIT), idna (BSD-3-Clause), charset-normalizer (MIT), certifi (MPL-2.0, its source above) and PySocks (BSD-3-Clause).",
+    "items": [
+      {
+        "git": "https://github.com/mikf/gallery-dl.git",
+        "commit": "8b3f5ee361ee44187b71e310282837be4b1a0a2e",
+        "path": "gallery-dl"
+      },
+      {
+        "git": "https://github.com/gdl-org/builds.git",
+        "commit": "490a5ed2cae01d74be458dca7c365c9e06d3653c",
+        "path": "gdl-org-builds"
+      },
+      {
+        "url": "https://files.pythonhosted.org/packages/df/70/1675da133ea92227da41bf5b24e1c66be597ff736a1533ade41da986852f/mutagen-1.48.1.tar.gz",
+        "sha256": "8f95637ab9f6f305cec6bd1294e197debe207998e3e068596563c74f86b0a173",
+        "path": "mutagen-1.48.1.tar.gz"
+      },
+      {
+        "url": "https://files.pythonhosted.org/packages/fd/11/b524cbd9bbdaca58608e4cf4053fd463417549e1959fa8d3aa18319f9555/certifi-2026.10.23.tar.gz",
+        "sha256": "a9895e6e2758b371e0545e321a3a8fd1fcfd9829ada8824a936dfb16aaaf36cd",
+        "path": "certifi-2026.10.23.tar.gz"
+      },
+      {
+        "url": "https://archive.ubuntu.com/ubuntu/pool/main/r/readline/readline_8.2-4build1.dsc",
+        "sha256": "442c688eb851652987a0b1a7f85d236c6fa445757f188bc275ec475d0fabf22f",
+        "path": "readline_8.2-4build1.dsc",
+        "platforms": ["linux-x64"],
+        "note": "GNU Readline (GPL-3.0-or-later), which the Linux build bundles as libreadline.so.8 for Python's readline module: the build ran on GitHub's ubuntu-latest, and its file is byte for byte Ubuntu 24.04's libreadline8t64 8.2-4build1 for amd64, whose source package is this .dsc with the two files it names."
+      },
+      {
+        "url": "https://archive.ubuntu.com/ubuntu/pool/main/r/readline/readline_8.2.orig.tar.gz",
+        "sha256": "3feb7171f16a84ee82ca18a36d7b9be109a52c04f492a053331d7d1095007c35",
+        "path": "readline_8.2.orig.tar.gz",
+        "platforms": ["linux-x64"]
+      },
+      {
+        "url": "https://archive.ubuntu.com/ubuntu/pool/main/r/readline/readline_8.2-4build1.debian.tar.xz",
+        "sha256": "d3b4bfa92d0026f5d3f5d2b21e2bf6d8ae163f9ccdebdcef20afde77901c7b70",
+        "path": "readline_8.2-4build1.debian.tar.xz",
+        "platforms": ["linux-x64"]
+      },
+      {
+        "url": "https://www.python.org/ftp/python/3.13.18/Python-3.13.18.tar.xz",
+        "sha256": "abb0102e6d4ae027509bcb82327d9dd85515b44a3ba8ad538cfc5e9847029f68",
+        "path": "Python-3.13.18.tar.xz",
+        "platforms": ["darwin-x64", "linux-arm64"],
+        "note": "CPython 3.13.18 (PSF-2.0), python.org's release tarball (its SHA-256 as python.org lists it), which python-build-standalone builds the runtime from."
+      },
+      {
+        "git": "https://github.com/astral-sh/python-build-standalone.git",
+        "commit": "9244801782b78e4c4afc5c82a4524aa2101d3298",
+        "path": "python-build-standalone",
+        "platforms": ["darwin-x64", "linux-arm64"],
+        "note": "python-build-standalone (MPL-2.0) at its 20261110 tag: the recipe and patches the runtime is built with, and in pythonbuild/downloads.json the pinned source of every library it links in."
+      }
+    ]
+  }
+}

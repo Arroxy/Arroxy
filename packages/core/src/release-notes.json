@@ -1,0 +1,51 @@
+[
+  {
+    "version": "1.0.0",
+    "notes": [
+      {
+        "slug": "import",
+        "kind": "intro"
+      },
+      {
+        "slug": "mcp-adapter",
+        "kind": "highlight"
+      },
+      {
+        "slug": "queue-troubles",
+        "kind": "highlight"
+      },
+      {
+        "slug": "sites",
+        "kind": "highlight"
+      },
+      {
+        "slug": "library-types",
+        "kind": "highlight"
+      },
+      {
+        "slug": "site-profile",
+        "kind": "highlight"
+      },
+      {
+        "slug": "command-line",
+        "kind": "highlight"
+      },
+      {
+        "slug": "mcp-questions",
+        "kind": "note"
+      },
+      {
+        "slug": "mcp-site-text-marked",
+        "kind": "note"
+      },
+      {
+        "slug": "known-reddit-lists",
+        "kind": "note"
+      },
+      {
+        "slug": "known-tumblr-limit",
+        "kind": "note"
+      }
+    ]
+  }
+]

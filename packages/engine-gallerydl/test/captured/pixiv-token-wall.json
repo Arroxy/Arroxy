@@ -1,0 +1,52 @@
+{
+  "tool": "gallery-dl",
+  "version": "1.32.21",
+  "captured": "2026-11-29",
+  "via": "pnpm probe run (PyPI's build, anonymous): its released stdout and exit, as the engine runs it: the same link once as JSON lines and once as one array, which alone holds the error. The command is shortened: the engine also passes its cache file and each site's profile listing, which don't change this answer. The link's work id is a stand-in.",
+  "runs": [
+    {
+      "command": [
+        "gallery-dl",
+        "--ignore-config",
+        "--no-colors",
+        "--retries",
+        "0",
+        "--http-timeout",
+        "30",
+        "-j",
+        "-o",
+        "output.jsonl=true",
+        "https://www.pixiv.net/en/artworks/100000000"
+      ],
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "command": [
+        "gallery-dl",
+        "--ignore-config",
+        "--no-colors",
+        "--retries",
+        "0",
+        "--http-timeout",
+        "30",
+        "-j",
+        "https://www.pixiv.net/en/artworks/100000000"
+      ],
+      "exit": 0,
+      "stdout": [
+        "[",
+        "  [",
+        "    -1,",
+        "    {",
+        "      \"error\": \"AuthenticationError\",",
+        "      \"message\": \"'refresh-token' required.\\nRun `gallery-dl oauth:pixiv` to get one.\"",
+        "    }",
+        "  ]",
+        "]"
+      ],
+      "stderr": []
+    }
+  ]
+}

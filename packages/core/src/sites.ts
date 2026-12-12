@@ -1,0 +1,7200 @@
+// Sites: how sites serve media and how to ask without getting banned.
+// Its calls: `recognize(link)` (in `rules`),
+// the link cleaned, its site and what it names, or `ignored` with a reason
+// code, with no request; `refuses(link)`, whether the manifest in force
+// refuses it; `probe`, `fetch` and `segments`; and `thumbnail(item)`, an
+// item's picture for a client.  A step's call gets its step's id and
+// attempt epoch, _now_, `tryAt`, the work folder, which holds what a
+// stopped call left (partial files and the downloader's resume notes
+// beside them), and, for a list, its walk (`SitesWalk`): its filters, its
+// listing handler, which decides from each batch whether to go on, and
+// that list's cursor.
+//
+// It hides the site rules; the tracker rules (`withoutTrackers`), which
+// clean a link before anything reads it, so a release whose rules strip
+// more may key a generic site's re-pasted link apart from the item it
+// stored, accepted as rare; the downloaders, one adapter package each, and
+// the resolver that picks one and reads its errors' classes: gallery-dl
+// and yt-dlp, and in a dev or test core the fixture site's (`siteRules`);
+// each attempt on the route setting; the tools each call declares,
+// readied by Host before the call takes a slot; the classes backoff,
+// cooldown, reprobe, not yet and identity; the gate: each site's pacing,
+// the cooldowns that hold every step they cover, which route an attempt
+// takes and, once seeding is built, the incoming port; and the thumbnail
+// cache.  A backoff holds only its own step: a limit that is the site's is
+// a cooldown.  Cooldowns and each step's backoff are kept in Sites' tables
+// until they end (ARCHITECTURE.md, Waits, "A held step is offered again").
+// An extra's subtitles and thumbnail are fetches of their own, which a
+// cooldown may hold apart from the media's; SponsorBlock's segments are a
+// request Sites makes itself, anonymous, under SponsorBlock's own site key
+// (ARCHITECTURE.md, Failures, "A task's main output is required").  It
+// keeps each item's fresh offer, which answers a later probe of the item
+// with no request, and holds a probe whose item's probe already runs (see
+// "Fresh offers" below).
+// A probe given a walk lists the list it finds into the walk's handlers
+// (`SitesWalk`), keying each row by what it leads to.
+
+import { createHash } from "node:crypto";
+import * as dns from "node:dns";
+import * as net from "node:net";
+import * as os from "node:os";
+import * as path from "node:path";
+
+import { failures, type SiteReason } from "@arroxy/contract/codes";
+import { NodeFileSystem, NodeHttpClient } from "@effect/platform-node";
+import {
+  Cause,
+  Deferred,
+  Duration,
+  Effect,
+  Exit,
+  type Fiber,
+  FiberMap,
+  type FileSystem,
+  Layer,
+  Option,
+  Random,
+  Scope,
+  Semaphore,
+  Stream,
+} from "effect";
+import { HttpClient } from "effect/http";
+import type { SqlClient } from "effect/sql";
+import type { Downloader, Instance, Probe, ProbeReport } from "@arroxy/engine/downloader";
+import type {
+  DownloaderError,
+  DownloaderWhy,
+  Entry,
+  Fetched,
+  Filter,
+  Identity,
+  Json,
+  ListHeader,
+  ListKind,
+  Offer,
+  Tab,
+  Pick,
+  Probed as Learned,
+  Range,
+  RouteKind,
+  Run,
+  Thumbnail,
+  ThumbnailPick,
+  ToolName,
+  ToolRef,
+  WallReason,
+} from "@arroxy/engine/values";
+import { type Claim, Spawner } from "@arroxy/engine/values";
+import { fixture, fixtureSites } from "@arroxy/engine-fixture/fixture";
+import { gallerydl } from "@arroxy/engine-gallerydl/gallerydl";
+import {
+  browserProfiles,
+  linuxBrowserNeeds,
+  readBrowserCookies,
+  youtubeListKind,
+  ytdlp,
+} from "@arroxy/engine-ytdlp/ytdlp";
+import { type Flatpak, missingShare } from "@arroxy/os/flatpak";
+import { slotKey, type Host, type ToolFailure } from "./host.ts";
+import { type OrderFor, readOrders, type Shape } from "./orders.ts";
+import { makeMinters, MINTER_TOOLS, type Minters, type MinterTools } from "./minter.ts";
+import type { ItemKey, ListedRow } from "./library.ts";
+import {
+  type Ended,
+  type Failed,
+  type Hold,
+  type Progress,
+  ownProbe,
+  type StepRef,
+  stepId,
+} from "./model.ts";
+import { type Gentle, type Route, shippedSettings } from "./settings.ts";
+import {
+  type BrowserRead,
+  type BrowserSetting,
+  BROWSER_RECHECK,
+  copyFile,
+  type Credential,
+  keyOf as signInKey,
+  parseCookiesTxt,
+  requestsAs,
+  type SignInState,
+} from "./signins.ts";
+import { dataFolderFiles as files } from "./files.ts";
+import {
+  dispatcherFor,
+  type QuietHold,
+  ROUTE_KEY,
+  routeKey,
+  routeKind,
+  toolsRoute,
+} from "./routes.ts";
+import { now, rfc3339, type Micros } from "./time.ts";
+import { type Browser, decodedBody, decodedText, makeBrowser } from "./browsers.ts";
+import { SpawnScope } from "./spawner.ts";
+import { braveCatalog } from "@url-sanitize/brave";
+import { clearurlsCatalog } from "@url-sanitize/clearurls";
+import { compileSanitizer, mergeCatalogs } from "@url-sanitize/core";
+import { firefoxCatalog } from "@url-sanitize/firefox";
+
+// ---- Site rules: which site a link belongs to and what it names, with no
+// request, from the hosts each known site lists.  A link no known site
+// claims belongs to the generic site keyed by its host without `www.`
+// (`genericKey`).  Why: keying by host needs no public suffix list.
+
+// What one link names, as its site's rule reads it: an item's id, a list's
+// id and kind, both, or neither, as a YouTube clip, which names a stretch of
+// a video it doesn't say, or a page that names nothing Arroxy knows.
+// `byName`: a list's id from a name the site lets change, such as a
+// channel's handle, which its listing replaces by the site's own id.
+// `forAccount`: a list of an account's own page, such as a profile or its
+// tab, keyed from the account's own id its listing reports (see docs/adr/0010-items-keyed-by-site-id.md), never
+// from a name its link shows.  `itemByName`: an item whose link names it
+// by a name the site lets change, as a Bluesky post's names its author's
+// handle: keyed only once its probe answers, by its offer's own link, or
+// by the site's own id its downloader reports beside it (`Offer.siteId`).
+// `byPath`: a list no rule names, keyed by its path (`orPath`).  `mine`: the
+// signed-in account's own feed or list, such as its home (see docs/adr/0010-items-keyed-by-site-id.md) or YouTube's
+// Watch Later, which goes out only as the site's sign-in.
+// `share`: a share link, which names what it shares, an item unless it
+// gives a list's kind, only once a probe follows its redirect; its own
+// id is the sharer's, which keys nothing.
+interface Named {
+  readonly item?: string;
+  readonly itemByName?: true;
+  readonly list?: {
+    readonly id: string;
+    readonly kind: ListKind;
+    readonly byName?: true;
+    readonly forAccount?: (account: string) => string;
+    readonly byPath?: true;
+    readonly mine?: true;
+  };
+  readonly share?: { readonly list?: ListKind };
+}
+const namesSomething = (n: Named) =>
+  n.item !== undefined || n.list !== undefined || n.share !== undefined;
+// What a link names, as the order of its site's downloaders is kept by
+// (`orders.ts`): an item, a list (a share link is followed before any
+// downloader reads it), or anything else.
+const shapeOf = (n: Named): Shape =>
+  n.item !== undefined ? "item" : n.list !== undefined || n.share !== undefined ? "list" : "video";
+
+// `names`: what a link on the site names.  `types`: the library type a
+// host's links are, which the planner's type pick takes first
+// (ARCHITECTURE.md, Library types).  `named`: how names show an item's id,
+// when not as it is.  `sponsorBlock`: the base of the SponsorBlock API that
+// covers the site's items, asked by their id.
+interface SiteRule {
+  readonly site: string;
+  // The site's name for people, which the core serves and its English
+  // messages carry; records keep `site`.
+  readonly name: string;
+  readonly hosts: ReadonlyArray<string>;
+  // `false` for a key no person visits, as SponsorBlock's API, which the
+  // core serves no home for; otherwise its home is its first host's root.
+  readonly home?: false;
+  readonly names: (u: URL) => Named;
+  readonly types?: { readonly [host: string]: string };
+  readonly pacing?: Pacing;
+  readonly named?: (id: string) => string;
+  readonly sponsorBlock?: string;
+  // What the site calls what its lists hold, where it has one word for them
+  // (`entryWordOf`); absent, a list's own kind says, else "items".
+  readonly entries?: EntryWord;
+  // How Arroxy uses the site's sign-in, or `false` for a key that has none,
+  // as SponsorBlock's API (ARCHITECTURE.md, Sign-ins).
+  readonly signIn?: SignInRule | false;
+  // On a site that demands a site proof of every client: the page a
+  // minter reads the site's challenge from, and the identities whose
+  // attempts the anonymous minter's proof serves.  Anonymous always, which
+  // the type requires, since Sites' only minter is anonymous; an attempt
+  // of an identity left out is given no way to ask, as yt-dlp alone runs,
+  // and its step never waits for the minter.  No rule serves `signed_in`
+  // today.  No way to ask, rather than an answer of none: yt-dlp runs the
+  // same either way, and an ask answered none would raise a notice of a
+  // loss nobody saw.  Why no signed-in minter: a proof made anonymously,
+  // sent signed in, is known to fail, which would come back as a misleading 403 and have the account
+  // send proofs the site refuses.  Measured on YouTube, signed-in downloads
+  // got the top picture with no proof: in 2026-11 none was asked, and from
+  // yt-dlp 2026.11.23, which asks for its `web_embedded` client, a client
+  // that needs none still served it (2026-12-01).  So a signed-in minter
+  // waits until a signed-in download misses formats, which the real-site
+  // suite's signed-in DASH download reports.
+  readonly siteProof?: {
+    readonly home: string;
+    readonly identities: readonly ["anonymous", ...ReadonlyArray<Identity["_tag"]>];
+  };
+  // Its hosts' subdomains are the site's too, as a Tumblr blog's.
+  readonly subdomains?: true;
+  // Where a link of the site starts playing, as the query parameters it
+  // reads say (YouTube's `t` and `start`); else the W3C media fragment
+  // `#t=` any link to an item may carry, its start before any `,end`.
+  readonly start?: ReadonlyArray<string>;
+  // How its items' thumbnails are fetched for clients (see docs/adr/0011-every-request-on-the-users-route.md).
+  readonly thumbnails?: ThumbnailRule;
+}
+// What a site's lists hold, in the site's word, which clients only label.
+// The list's own kind comes first where it says what the entries are (an
+// album's are tracks, a gallery's posts), then a channel's tab whose entries
+// aren't videos, then the site's one word, else "items", as for a site Arroxy
+// has no rule for.
+export type EntryWord = "videos" | "tracks" | "posts" | "items";
+const entryWordFor = (
+  rule: SiteRule | undefined,
+  kind: ListKind | undefined,
+  tab?: Tab,
+): EntryWord => {
+  if (kind === "album") return "tracks";
+  if (kind === "tab" && (tab === "playlists" || tab === "releases")) return "items";
+  if (rule?.entries !== undefined) return rule.entries;
+  return kind === "gallery" || kind === "post" ? "posts" : "items";
+};
+// The generic site's key for a host no rule claims: the host itself, and
+// for a host of one label, as on a home network, the host with its
+// trailing dot (`nas.`), the same name written in full.  Why: a known
+// site's key is one label with no dot, so a generic key never equals one
+// and a link to `http://youtube/` never gets YouTube's pacing, sign-in or
+// SponsorBlock.  `hostOfKey` reads the host back.
+const genericKey = (host: string): string =>
+  host.includes(".") || host.startsWith("[") ? host : `${host}.`;
+const hostOfKey = (site: string): string => site.replace(/\.$/, "");
+// The rule a host's links go by: one listing it, or one whose hosts it is
+// a subdomain of where the rule says so.
+const ruleOfHost = (rules: ReadonlyArray<SiteRule>, host: string): SiteRule | undefined =>
+  rules.find((r) => r.hosts.includes(host)) ??
+  rules.find((r) => r.subdomains === true && r.hosts.some((h) => host.endsWith(`.${h}`)));
+// `stillSignedIn`: the plain request that asks the site whether a sign-in's
+// cookies still sign in, read from its answer, `undefined` where the answer
+// says neither, as a rate limit or an outage doesn't; absent where the site
+// gives none.  `startSignedIn`: its downloads start signed in when it has a
+// working sign-in, as on a site that serves nothing anonymous.
+interface SignInRule {
+  // The page a person signs in on, which a client opens for Sign in (in the
+  // app, in Explore); absent: the site's home page.
+  readonly page?: string;
+  readonly stillSignedIn?: {
+    readonly url: string;
+    readonly signedIn: (status: number, body: string) => boolean | undefined;
+  };
+  readonly startSignedIn?: true;
+  // A private item reads anonymously like one that never existed (YouTube's
+  // private playlist: "does not exist", Instagram's stories to gallery-dl:
+  // "could not be found"), so a gone in the task's own anonymous probe is one
+  // downloader's answer (`endOf`): the next downloader has its turn, and with
+  // none left the item is tried once more signed in, where the site has a
+  // working sign-in that isn't Off, as an ordinary attempt under the account's
+  // pacing that waits like any other.  The task ends gone only if the item is
+  // still gone signed in, or every downloader that read it found it gone and
+  // the site has no working sign-in; one that another downloader was refused,
+  // couldn't read or found nothing in waits for a sign-in.  A list's entry
+  // probes and the probes of the tasks a list added never retry, so a walk's
+  // private or removed entries don't each spend the account.  A retry that
+  // can't go out signed in (the credential lapses while it waits on pacing, or
+  // the user turns the sign-in Off) waits for a sign-in like any signed-in
+  // attempt, rather than ending gone.
+  readonly privateLooksGone?: true;
+  // The cookies that hold a signed-in session, which a site sets anew on
+  // each sign-in and keeps while it lasts (ARCHITECTURE.md, Sign-ins, "A
+  // source signs a site in only while it holds one"): a new value in one
+  // is a new sign-in, another account's included.  Absent: only the
+  // sign-in's state or source changes it.
+  readonly session?: ReadonlyArray<string>;
+  // An account that spans more hosts than the site's own, as Google's does
+  // for every Google service: its `name` for people, and its `hosts` beside
+  // the site's.  A site that names one lets a person sign in with another
+  // account in Explore: its fix first clears the cookies of the site's
+  // hosts and of these, so the sign-in page starts from no account, and
+  // says so.
+  readonly account?: { readonly name: string; readonly hosts: ReadonlyArray<string> };
+}
+// How hard Arroxy may ask a site (ARCHITECTURE.md, Waits, "Sites paces each
+// site's requests").  The spacing is Gentle's Off, the floor every level
+// scales: each start draws its gap to the next from the range.
+interface Pacing {
+  readonly requests: number; // request cap: the site's requests at once, probes included
+  readonly spacing: readonly [min: number, max: number]; // ms between request starts
+  readonly connections: number; // connections cap: pieces of one file at once
+  // Signed in, on top: the account's own spacing between its requests'
+  // starts and how many may start in an hour, which neither Start now nor
+  // Try now passes.
+  readonly account?: {
+    readonly spacing: readonly [min: number, max: number];
+    readonly hourly: number;
+  };
+}
+// The allowance for a site's thumbnails, which Sites fetches itself for
+// clients to show (see docs/adr/0011-every-request-on-the-users-route.md), apart from the site's pacing, so a picker's
+// pictures never wait behind its downloads: how many at once, and the
+// spacing between their starts, Gentle's Off, which Gentle scales as it
+// does the site's.  `page`: the page the site shows its pictures on, which
+// a thumbnail is asked for from; the home of its first host when unset, as
+// pixiv's image host refuses a picture asked for from nowhere.  `http`: its
+// own hosts may serve them over plain http, which only the fixture site's
+// do.
+interface ThumbnailRule {
+  readonly requests: number;
+  readonly spacing: readonly [min: number, max: number];
+  readonly page?: string;
+  readonly http?: true;
+}
+// A site with no thumbnail allowance of its own: its pictures usually come
+// from a CDN, a few at a time.
+const unruledThumbnails: ThumbnailRule = { requests: 4, spacing: [100, 300] };
+// A site with no rule of its own.
+const unruled: Pacing = {
+  requests: 2,
+  spacing: [1000, 1000],
+  connections: 4,
+  account: { spacing: [3000, 3000], hourly: 120 },
+};
+// An id that is a link's path and query, as the generic site's are, shown
+// as its last path segment without its extension: `clip` for
+// `/media/clip.mp4?x=1`.  Empty when the path has no segment.
+const lastSegment = (id: string) => {
+  if (!id.startsWith("/")) return id;
+  const raw =
+    id
+      .split("?")[0]!
+      .split("/")
+      .findLast((s) => s !== "") ?? "";
+  let seg = raw;
+  try {
+    seg = decodeURIComponent(raw);
+  } catch {}
+  const dot = seg.lastIndexOf(".");
+  return dot > 0 ? seg.slice(0, dot) : seg;
+};
+
+// The fixture site (fixture-site, site.ts): `/item/<id>` an item, which
+// `?list=<id>` puts in a list too; `/list/<id>` a list; `/media/<path>` the
+// real media it serves, known by their path as the generic site's items
+// are; `/share/<id>` a share link, which the site itself doesn't serve,
+// for in-process tests to answer.  A list's id is its path, apart from the
+// items' ids.  Its links don't say a list's kind, so they name a playlist,
+// which the listing corrects.
+const fixtureId = /^[A-Za-z0-9_-]+$/;
+const fixtureNames = (u: URL): Named => {
+  const inList = u.searchParams.get("list") ?? "";
+  const list = (id: string) => ({ id: `/list/${id}`, kind: "playlist" as const });
+  const item = /^\/item\/([A-Za-z0-9_-]+)$/.exec(u.pathname)?.[1];
+  if (item !== undefined) return fixtureId.test(inList) ? { item, list: list(inList) } : { item };
+  const listed = /^\/list\/([A-Za-z0-9_-]+)$/.exec(u.pathname)?.[1];
+  if (listed !== undefined) return { list: list(listed) };
+  if (/^\/share\/[A-Za-z0-9_-]+$/.test(u.pathname)) return { share: {} };
+  const media = /^\/media\/[A-Za-z0-9_./-]+$/.exec(u.pathname)?.[0];
+  return media === undefined ? {} : { item: media };
+};
+
+// YouTube, as its links name things.  A video by its id: `watch?v=`, a
+// short, a youtu.be, `/embed/` or `/live/` link; a `/clip/` names a stretch
+// of a video it doesn't say, and a channel's `/live` the video it streams
+// now.  A list by its id (`list=`, which a video link may carry too, a Mix
+// included; `/playlist`, `/embed/videoseries`, YouTube Music's
+// `/browse/VL<id>` and `/show/VL<id>`): its kind from its id, by the rule
+// the yt-dlp adapter lists it by (`youtubeListKind`).  A channel by its id
+// (`/channel/UC…`, `/browse/UC…`), its handle (`/@…`,
+// which YouTube matches in any case) or its old names (`/c/…`, `/user/…`),
+// with a tab after it naming that tab, whose id is the channel's with the
+// tab's segment, or a search of the channel's, with its query; a channel's
+// listing keys it by the channel's id, which a handle or an old name
+// doesn't say.  A search by its query and filter (`/results`, `/search`;
+// YouTube Music's apart).  YouTube Music's album page (`/browse/MPRE…`) by
+// that page's id, which may not be the id of the playlist it lists.  The
+// yt-dlp adapter reads the same links for what it asks its tool
+// (engine-ytdlp, ytdlp.ts, `youtubeListOf`).
+const youtubeId = /^[A-Za-z0-9_-]{11}$/;
+const youtubeListId = /^[A-Za-z0-9_-]+$/;
+const youtubeNames = (u: URL): Named => {
+  const parts = u.pathname.split("/").filter((p) => p !== "");
+  const video = (id: string | null | undefined) =>
+    id !== null && id !== undefined && youtubeId.test(id) ? id : undefined;
+  // A list by its id, the account's own where it is Watch later or liked
+  // videos.
+  const listOf = (id: string, kind: ListKind = youtubeListKind(id)) => ({
+    id,
+    kind,
+    ...(kind === "watch_later" || kind === "liked" ? { mine: true as const } : {}),
+  });
+  const listParam = u.searchParams.get("list") ?? "";
+  const listed = youtubeListId.test(listParam) ? listOf(listParam) : undefined;
+  const of = (item: string | undefined): Named => ({
+    ...(item === undefined ? {} : { item }),
+    ...(listed === undefined ? {} : { list: listed }),
+  });
+  if (u.hostname === "youtu.be") return parts.length === 1 ? of(video(parts[0])) : {};
+  const [first = "", second] = parts;
+  if (first === "watch" && parts.length === 1) return of(video(u.searchParams.get("v")));
+  if ((first === "shorts" || first === "live" || first === "embed") && parts.length === 2)
+    return second === "videoseries" ? of(undefined) : of(video(second));
+  if (first === "playlist") return of(undefined);
+  if ((first === "results" || first === "search") && parts.length === 1) {
+    const q = u.searchParams.get("search_query") ?? u.searchParams.get("q") ?? "";
+    if (q === "") return {};
+    const sp = u.searchParams.get("sp");
+    const query = new URLSearchParams({ q, ...(sp === null ? {} : { sp }) }).toString();
+    const music = u.hostname === "music.youtube.com" ? "music/" : "";
+    return { list: { id: `${music}search?${query}`, kind: "search" } };
+  }
+  if ((first === "browse" || first === "show") && second !== undefined) {
+    const id = second.startsWith("VL") ? second.slice(2) : second;
+    if (!youtubeListId.test(id)) return {};
+    return { list: first === "show" ? listOf(id, "show") : listOf(id) };
+  }
+  const channel = first.startsWith("@")
+    ? { id: first.toLowerCase(), rest: parts.slice(1) }
+    : ["channel", "c", "user"].includes(first) && second !== undefined
+      ? { id: first === "channel" ? second : `${first}/${second}`, rest: parts.slice(2) }
+      : undefined;
+  if (channel === undefined) return {};
+  const byName = first === "channel" ? {} : { byName: true as const };
+  const tab = channel.rest[0]?.toLowerCase();
+  if (tab === "live") return {};
+  if (tab === "search") {
+    const query = u.searchParams.get("query") ?? "";
+    if (query === "") return {};
+    const q = new URLSearchParams({ query }).toString();
+    return { list: { id: `${channel.id}/search?${q}`, kind: "search", ...byName } };
+  }
+  return tab === undefined
+    ? { list: { id: channel.id, kind: "channel", ...byName } }
+    : { list: { id: `${channel.id}/${tab}`, kind: "tab", ...byName } };
+};
+
+// Vimeo, as its links name things (yt-dlp's vimeo.py, 2026-11).  A video
+// by its numeric id, the site's own: `vimeo.com/<id>`, an unlisted one's
+// `vimeo.com/<id>/<hash>`, `player.vimeo.com/video/<id>` and a video
+// linked in a channel, showcase, album or group, which names that list
+// too; a review page names its video.  `vimeo.com/user<n>/<slug>` names a
+// video by a slug its owner may change, so it is keyed only once its probe
+// answers.  A showcase by its numeric id, an album being a showcase under
+// its old name; a channel, a group and a user by the name their links
+// show, in lower case, since yt-dlp's listings report no id for them, so a
+// renamed one is a new list.  A user's page is their channel; a channel or
+// a group, which gathers many users' videos, a playlist, as a showcase is.
+// A user's likes are a list of their own; Watch Later the signed-in
+// account's own.
+const VIMEO_PAGES = [
+  "channels",
+  "album",
+  "showcase",
+  "groups",
+  "ondemand",
+  "watchlater",
+  "home",
+  "categories",
+  "search",
+  "features",
+  "upload",
+  "settings",
+  "manage",
+  "event",
+];
+const vimeoNames = (u: URL): Named => {
+  const p = segments(u);
+  const id = (s: string | undefined) => (s !== undefined && /^\d+$/.test(s) ? s : undefined);
+  if (u.hostname === "player.vimeo.com")
+    return p[0] === "video" && p.length === 2 && id(p[1]) ? { item: p[1]! } : {};
+  const [a = "", b, c, d] = p;
+  const showcase = (n: string) => ({ id: `showcase/${n}`, kind: "playlist" as const });
+  const named = (kind: string, n: string, listKind: ListKind) => ({
+    id: `${kind}/${n.toLowerCase()}`,
+    kind: listKind,
+  });
+  // A video, alone or with its hash, or by `video/<id>`.
+  if (id(a) && (b === undefined || /^[\da-f]{10}$/.test(b)) && c === undefined) return { item: a };
+  if (id(a)) return {};
+  if ((a === "video" || a === "videos") && id(b) && c === undefined) return { item: b! };
+  if (a === "watchlater" || (a === "home" && b === "watchlater"))
+    return { list: { id: "watchlater", kind: "watch_later", mine: true } };
+  if ((a === "album" || a === "showcase") && id(b)) {
+    if (c === undefined) return { list: showcase(b!) };
+    return c === "video" && id(d) ? { item: d!, list: showcase(b!) } : {};
+  }
+  if (a === "channels" && b !== undefined && /^[\w-]+$/.test(b)) {
+    const list = named("channels", b, "playlist");
+    if (c === undefined) return { list };
+    return id(c) && d === undefined ? { item: c, list } : {};
+  }
+  if (a === "groups" && b !== undefined && /^[\w-]+$/.test(b)) {
+    const list = named("groups", b, "playlist");
+    if (c === undefined || (c === "videos" && d === undefined)) return { list };
+    return c === "videos" && id(d) ? { item: d!, list } : {};
+  }
+  if (a === "" || VIMEO_PAGES.includes(a) || !/^[\w-]+$/.test(a)) return {};
+  // A review page names its video.
+  if (b === "review" && id(c)) return { item: c! };
+  const user = a.toLowerCase();
+  if (b === undefined || (b === "videos" && c === undefined))
+    return { list: { id: user, kind: "channel" } };
+  if (b === "likes" && c === undefined) return { list: { id: `${user}/likes`, kind: "playlist" } };
+  // `user<n>/<slug>`: a video by its slug.
+  if (/^user\d+$/.test(user) && c === undefined && /^[\w-]+$/.test(b))
+    return { item: `${user}/${b}`, itemByName: true };
+  return {};
+};
+
+// SoundCloud, as yt-dlp's soundcloud.py reads its links (2026-11).  A
+// track's link names it by its owner's name and its own slug, both of
+// which the owner may change, so it is keyed only once its probe or entry
+// answers, by the track's numeric id yt-dlp reports (`Offer.siteId`, which
+// the yt-dlp adapter gives for SoundCloud); an API link names that id
+// itself.  A user's page and its tabs, and a set, by the numeric id their
+// listing reports, as an account's page elsewhere is, under `users/` and
+// `sets/`, since users', sets' and tracks' ids are separate sequences that
+// would otherwise meet.  A track's related lists and every other page
+// yt-dlp lists, as a station or a search, by its path (`orPath`).  A short
+// link (`on.soundcloud.com`) is no host of the rule: its probe follows it
+// to what it shares, keyed by the link its offer reports.
+const SOUNDCLOUD_TABS = ["tracks", "albums", "sets", "reposts", "likes", "spotlight", "comments"];
+const SOUNDCLOUD_PAGES = ["discover", "stations", "search", "you", "upload", "charts", "pages"];
+// What follows a track's slug that names a list of its own, never a
+// private track's token (soundcloud.py's `SoundcloudRelatedIE`).
+const SOUNDCLOUD_RELATED = ["albums", "sets", "recommended"];
+const soundcloudNames = (u: URL): Named => {
+  const p = segments(u);
+  const [a = "", b, c, d] = p;
+  const id = (s: string | undefined) => (s !== undefined && /^\d+$/.test(s) ? s : undefined);
+  if (u.hostname === "api.soundcloud.com" || u.hostname === "api-v2.soundcloud.com") {
+    if (a === "tracks" && id(b) && c === undefined) return { item: b! };
+    if (a === "playlists" && id(b) && c === undefined)
+      return { list: { id: `sets/${b}`, kind: "playlist" } };
+    if (a === "users" && id(b) && c === undefined)
+      return { list: { id: `users/${b}/tracks`, kind: "tab" } };
+    return {};
+  }
+  const name = /^[\w-]+$/;
+  if (!name.test(a)) return {};
+  const user = a.toLowerCase();
+  // A set, its private one's token after it.
+  if (b === "sets" && c !== undefined && /^[:\w-]+$/.test(c) && (d === undefined || p.length === 4))
+    return {
+      list: {
+        id: `${user}/sets/${c.toLowerCase()}`,
+        kind: "playlist",
+        byName: true,
+        forAccount: (n) => `sets/${n}`,
+      },
+    };
+  if (SOUNDCLOUD_PAGES.includes(user)) return {};
+  if (b === undefined)
+    return {
+      list: { id: user, kind: "channel", byName: true, forAccount: (n) => `users/${n}` },
+    };
+  if (SOUNDCLOUD_TABS.includes(b) && c === undefined)
+    return {
+      list: {
+        id: `${user}/${b}`,
+        kind: "tab",
+        byName: true,
+        forAccount: (n) => `users/${n}/${b}`,
+      },
+    };
+  // A track, a private one's token after it.
+  if (name.test(b) && (c === undefined || (p.length === 3 && !SOUNDCLOUD_RELATED.includes(c))))
+    return { item: `${user}/${b.toLowerCase()}`, itemByName: true };
+  return {};
+};
+// Bandcamp, as yt-dlp's bandcamp.py reads its links (2026-11): each artist
+// or label on a subdomain of its own (`<artist>.bandcamp.com`), which is
+// the one Bandcamp site.  A track by its numeric id yt-dlp reports
+// (`Offer.siteId`, which the yt-dlp adapter gives for Bandcamp), since its
+// link names it by the artist's subdomain and its slug, which the artist
+// may change.  An album and an artist's discography by the names their
+// links show, since yt-dlp's listings give them no id, so a renamed one is
+// a new list; the discography as `<artist>/music`, which no track's id can
+// be.  Every other page by its path (`orPath`).
+const bandcampNames = (u: URL): Named => {
+  const host = u.hostname.replace(/^www\./, "").toLowerCase();
+  const artist = host === "bandcamp.com" ? undefined : host.split(".")[0];
+  if (artist === undefined || host.split(".").length !== 3) return {};
+  const [a, b, c] = segments(u);
+  const slug = (s: string | undefined) => (s !== undefined && /^[\w-]+$/.test(s) ? s : undefined);
+  if (a === "track" && slug(b) && c === undefined)
+    return { item: `${artist}/track/${b!.toLowerCase()}`, itemByName: true };
+  if (a === "album" && slug(b) && c === undefined)
+    return { list: { id: `${artist}/album/${b!.toLowerCase()}`, kind: "album" } };
+  if (a === undefined || (a === "music" && b === undefined))
+    return { list: { id: `${artist}/music`, kind: "channel" } };
+  return {};
+};
+
+// ---- Host-only rules: sites yt-dlp downloads that users commonly paste,
+// picked by how many yt-dlp issues name each in their title (2026-11).  A
+// rule says the site's hosts, its name and its word for its lists'
+// entries, and keys an item by the site's own id wherever its links carry
+// one (each site's forms from yt-dlp's extractor for it, 2026-11); a link
+// that names an item only by a name its owner may change is keyed by the
+// id yt-dlp reports (`Offer.siteId`, which the yt-dlp adapter gives for
+// the extractors listed there).  Every other link is keyed by its path and
+// query, as the generic site keys every link (`byPathItem`), so a list or
+// a page these rules don't name keys as it did before its site had a rule;
+// but a rule's `NONE` names nothing: a channel's own link where it is its
+// live stream, as YouTube's `/live`, since each broadcast is an item of its
+// own, and a site's sign-in page, which a share link may lead to signed
+// out and which is never what it shares.
+const NONE: Named = Object.freeze({});
+const byPathItem =
+  (names: (u: URL) => Named) =>
+  (u: URL): Named => {
+    const named = names(u);
+    if (named === NONE) return {};
+    return namesSomething(named) ? named : { item: `${u.pathname}${u.search}` };
+  };
+const digits = (s: string | undefined) => (s !== undefined && /^\d+$/.test(s) ? s : undefined);
+// Facebook: a video by its numeric id (`watch?v=`, `video.php?v=`,
+// `<page>/videos/[<x>/]<id>`, `reel/<id>`); a post by the post's id, as
+// `posts/<id>`, whoever's page or group links it, since a post's id isn't
+// its video's.  A share link (`share/…`, `fb.watch`) names what it shares.
+const FB_POST = /^(?:pfbid[A-Za-z0-9]+|\d+)$/;
+const facebookNames = (u: URL): Named => {
+  const p = segments(u);
+  if (u.hostname === "fb.watch" || p[0] === "share") return { share: {} };
+  if (["login", "login.php", "checkpoint", "recover"].includes(p[0] ?? "")) return NONE;
+  const story = u.searchParams.get("story_fbid") ?? "";
+  if ((p[0] === "permalink.php" || p[0] === "story.php") && FB_POST.test(story))
+    return { item: `posts/${story}` };
+  // A group's post may carry a hash before its id (`posts/<hex>/<id>`).
+  const postAt = p.findIndex((s, i) => i > 0 && (s === "posts" || s === "permalink"));
+  const post = p.slice(postAt + 1);
+  const postId = post.length === 2 && /^[0-9a-f]+$/.test(post[0]!) ? post[1] : post[0];
+  if (postAt > 0 && post.length <= 2 && FB_POST.test(postId ?? ""))
+    return { item: `posts/${postId}` };
+  const v = digits(u.searchParams.get("v") ?? undefined);
+  if (
+    (p[0] === "watch" || ["video.php", "video/video.php", "photo.php"].includes(p.join("/"))) &&
+    v
+  )
+    return { item: v };
+  if (p[0] === "reel" && digits(p[1]) && p.length === 2) return { item: p[1]! };
+  if (p[1] === "videos") {
+    const id = p.slice(2).find((s) => digits(s) !== undefined);
+    if (id !== undefined) return { item: id };
+  }
+  return {};
+};
+// Bilibili: a video by its `BV` id, a part of it `?p=<n>` as `<BV>_p<n>`, as
+// yt-dlp ids it (its last `p`, as a number); an `av` link by the `BV` id
+// its number maps to (`bvOf`); an anime episode `ep<n>`, an audio track
+// `au<n>`; a user's videos by the user's number.  A `b23.tv` short link is a share, which names what its redirect
+// leads to.
+// Bilibili's own mapping of an `av` number to its `BV` id (its public
+// base-58 encoding, as the site's player converts them).
+const BV_ALPHABET = "FcwAPNKTMug3GV5Lj7EJnHpWsx4tb8haYeviqBz6rkCy12mUSDQX9RdoZf";
+const bvOf = (av: bigint): string => {
+  const out = [..."BV1000000000"];
+  let n = ((1n << 51n) | av) ^ 23442827791579n;
+  for (let i = out.length - 1; n > 0n; i--, n /= 58n) out[i] = BV_ALPHABET[Number(n % 58n)]!;
+  [out[3], out[9]] = [out[9]!, out[3]!];
+  [out[4], out[7]] = [out[7]!, out[4]!];
+  return out.join("");
+};
+const bilibiliNames = (u: URL): Named => {
+  const p = segments(u);
+  if (u.hostname === "b23.tv") return p.length === 1 ? { share: {} } : {};
+  // A live room is its live stream.
+  if (u.hostname === "live.bilibili.com") return NONE;
+  const ps = digits(u.searchParams.getAll("p").at(-1));
+  const part = ps === undefined ? "" : `_p${Number(ps)}`;
+  if (p[0] === "video" && p[1] !== undefined && p.length === 2) {
+    if (/^BV[0-9A-Za-z]{10}$/.test(p[1])) return { item: `${p[1]}${part}` };
+    const av = /^av(\d{1,15})$/i.exec(p[1])?.[1];
+    if (av !== undefined && BigInt(av) < 1n << 51n) return { item: `${bvOf(BigInt(av))}${part}` };
+  }
+  if (p[0] === "bangumi" && p[1] === "play" && /^ep\d+$/.test(p[2] ?? "")) return { item: p[2]! };
+  if (p[0] === "audio" && /^au\d+$/.test(p[1] ?? "")) return { item: p[1]! };
+  const space = ["", "video", "upload/video"].includes(p.slice(1).join("/"));
+  if (u.hostname === "space.bilibili.com" && digits(p[0]) && space)
+    return { list: { id: `space/${p[0]}`, kind: "channel" } };
+  return {};
+};
+// Twitch: a past broadcast by its number as `v<N>`, as yt-dlp ids it,
+// so a bare number never means one (yt-dlp ids a live broadcast by a bare
+// number); a clip by its slug, which Twitch makes and never changes; a
+// collection by its id.  A channel's own link is its live stream, which
+// names nothing: live downloads, once built, key each broadcast.
+const TWITCH_PAGES = [
+  "directory",
+  "search",
+  "settings",
+  "subscriptions",
+  "inventory",
+  "drops",
+  "wallet",
+  "downloads",
+  "jobs",
+  "p",
+  "turbo",
+];
+const twitchNames = (u: URL): Named => {
+  const p = segments(u);
+  if (u.hostname === "player.twitch.tv") {
+    const v = /^v?(\d+)$/.exec(u.searchParams.get("video") ?? "")?.[1];
+    return v === undefined ? (u.searchParams.has("channel") ? NONE : {}) : { item: `v${v}` };
+  }
+  if (u.hostname === "clips.twitch.tv") {
+    const clip = p[0] === "embed" ? u.searchParams.get("clip") : p.at(-1);
+    return clip ? { item: `clip/${clip}` } : {};
+  }
+  if (p[0] === "videos" && digits(p[1]) && p.length === 2) return { item: `v${p[1]}` };
+  if ((p[1] === "v" || p[1] === "video") && digits(p[2]) && p.length === 3)
+    return { item: `v${p[2]}` };
+  if (p[0] === "clip" && p[1] !== undefined && p.length === 2) return { item: `clip/${p[1]}` };
+  if (p[1] === "clip" && p[2] !== undefined && p.length === 3) return { item: `clip/${p[2]}` };
+  if (p[0] === "collections" && p[1] !== undefined && p.length === 2)
+    return { list: { id: `collections/${p[1]}`, kind: "playlist" } };
+  return p.length === 1 && !TWITCH_PAGES.includes(p[0]!) ? NONE : {};
+};
+// VK: a video or clip by its owner's and its own number,
+// `<owner>_<id>`, however linked; a playlist by its owner's and its number;
+// a user's or a community's videos by what their listing reports.
+const vkNames = (u: URL): Named => {
+  const p = segments(u);
+  const of = (s: string | null | undefined) =>
+    /^(?:video|clip)(-?\d+_\d+)$/.exec(s?.split("/")[0] ?? "")?.[1];
+  const item = of(p[0]) ?? of(u.searchParams.get("z"));
+  if (item !== undefined && (p.length === 1 || u.searchParams.has("z"))) return { item };
+  if (p[0] === "video_ext.php") {
+    const oid = u.searchParams.get("oid");
+    const id = u.searchParams.get("id");
+    return oid && id && /^-?\d+$/.test(oid) && digits(id) ? { item: `${oid}_${id}` } : {};
+  }
+  const playlist =
+    p[0] === "video" && p[1] === "playlist" ? p[2] : p[0] === "playlist" ? p[1] : undefined;
+  const pl = /^(-?\d+)_(-?\d+)$/.exec(playlist ?? "");
+  if (pl) return { list: { id: `${pl[1]}_playlist_${pl[2]}`, kind: "playlist" } };
+  // A user's or a community's videos by the handle the link shows, keyed
+  // by the owner's number and the section yt-dlp's listing reports.
+  // (`vk.com/@<name>` is an article, so only VK Video's own root names one.)
+  const handle = (p[0] === "video" ? p[1] : u.hostname.endsWith("vkvideo.ru") ? p[0] : "") ?? "";
+  const rest = p.slice(p[0] === "video" ? 2 : 1);
+  if (/^@[\w.]+$/.test(handle) && (rest.length === 0 || (rest.length === 1 && rest[0] === "all")))
+    return {
+      list: {
+        id: handle.toLowerCase(),
+        kind: "channel",
+        byName: true,
+        forAccount: (n) => `videos/${n}`,
+      },
+    };
+  return {};
+};
+// Niconico: a video by its prefixed id (`sm…`, `so…`, `nm…`); a bare
+// number names it by its thread, keyed by the id yt-dlp reports; a live
+// broadcast `lv…`; a mylist, a series and a user by their numbers.
+const niconicoNames = (u: URL): Named => {
+  const p = segments(u);
+  if (u.hostname === "nico.ms") {
+    if (/^(?:[a-z]{2}\d+)$/.test(p[0] ?? "") && p.length === 1) return { item: p[0]! };
+    if ((p[0] === "mylist" || p[0] === "series") && digits(p[1]))
+      return { list: { id: `${p[0]}/${p[1]}`, kind: "playlist" } };
+    return {};
+  }
+  if (
+    (p[0] === "watch" || p[0] === "shorts" || p[0] === "gate") &&
+    p[1] !== undefined &&
+    p.length === 2
+  ) {
+    if (/^[a-z]{2}\d+$/.test(p[1])) return { item: p[1] };
+    if (digits(p[1])) return { item: `thread/${p[1]}`, itemByName: true };
+  }
+  const listAt = p.findIndex((s) => s === "mylist" || s === "series");
+  if (listAt >= 0 && digits(p[listAt + 1]))
+    return { list: { id: `${p[listAt]}/${p[listAt + 1]}`, kind: "playlist" } };
+  if (p[0] === "user" && digits(p[1]) && (p.length === 2 || (p.length === 3 && p[2] === "video")))
+    return { list: { id: `user/${p[1]}`, kind: "channel" } };
+  return {};
+};
+// Rumble: a video by the code its page link starts with (`v<code>-<slug>`),
+// the slug its owner's; an embed by its embed code, Rumble's other id for
+// the same video, which no page link shows.
+const rumbleNames = (u: URL): Named => {
+  const p = segments(u);
+  if (p[0] === "embed" && p[1] !== undefined && p.length === 2) {
+    const code = p[1].split(".").at(-1)!;
+    return /^[0-9a-z]+$/.test(code) ? { item: `embed/${code}` } : {};
+  }
+  const page = /^(v[0-9a-z]+)(?:-|\.html$|$)/i.exec(p[0] ?? "")?.[1]?.toLowerCase();
+  return page !== undefined && p.length === 1 && page !== "videos" ? { item: page } : {};
+};
+// Patreon: a post by its number, however its link spells it; a creator's
+// posts by the campaign's number, from the link where it gives it, else
+// from the listing.
+const PATREON_PAGES = [
+  "rss",
+  "home",
+  "login",
+  "signup",
+  "search",
+  "explore",
+  "settings",
+  "messages",
+  "notifications",
+  "creation",
+  "posts",
+  "m",
+  "api",
+  "policy",
+  "about",
+];
+const patreonNames = (u: URL): Named => {
+  const p = segments(u);
+  const hid = digits(u.searchParams.get("hid") ?? undefined);
+  if (p[0] === "creation" && hid) return { item: hid };
+  const at = p.indexOf("posts");
+  const post = at >= 0 && p.length === at + 2 ? /(?:^|-)(\d+)$/.exec(p[at + 1]!)?.[1] : undefined;
+  if (post !== undefined) return { item: post };
+  if (p[0] === "m" && digits(p[1]) && (p.length === 2 || (p.length === 3 && p[2] === "posts")))
+    return { list: { id: `campaigns/${p[1]}`, kind: "channel" } };
+  // A creator by the name the link shows, keyed by the campaign's number
+  // yt-dlp's listing reports.
+  const vanity = p[0] === "c" || p[0] === "cw" ? p[1] : p[0];
+  const rest = p.slice(p[0] === "c" || p[0] === "cw" ? 2 : 1);
+  if (
+    vanity !== undefined &&
+    /^[\w-]+$/.test(vanity) &&
+    !PATREON_PAGES.includes(vanity) &&
+    (rest.length === 0 || (rest.length === 1 && rest[0] === "posts"))
+  )
+    return {
+      list: {
+        id: vanity.toLowerCase(),
+        kind: "channel",
+        byName: true,
+        forAccount: (n) => `campaigns/${n}`,
+      },
+    };
+  return {};
+};
+// Nebula: a video's link names it by its slug, keyed by the id yt-dlp
+// reports.
+const nebulaNames = (u: URL): Named => {
+  const p = segments(u);
+  return p[0] === "videos" && p[1] !== undefined && p.length === 2
+    ? { item: `videos/${p[1]}`, itemByName: true }
+    : {};
+};
+// Odysee: a video by its claim's whole id where its link gives it, else,
+// as its name or a prefix of its id, by the claim id yt-dlp reports.
+const odyseeNames = (u: URL): Named => {
+  const p = segments(u);
+  const claim = (s: string | undefined) => /[:#]([0-9a-f]{40})$/.exec(s ?? "")?.[1];
+  if (p[0] === "$" && (p[1] === "embed" || p[1] === "download") && p.length === 4)
+    return /^[0-9a-f]{40}$/.test(p[3]!) ? { item: p[3]! } : { item: p.join("/"), itemByName: true };
+  if (p[0] === "$") return {};
+  const last = p.at(-1);
+  // A channel by the claim id its listing reports: a name alone, or a
+  // prefix of its id, resolves to whichever claim holds that name now.
+  if (p.length === 1 && last !== undefined && /^@[^:#]+(?:[:#][0-9a-f]{1,40})?$/.test(last))
+    return {
+      list: {
+        id: last.toLowerCase(),
+        kind: "channel",
+        byName: true,
+        forAccount: (n) => `channels/${n}`,
+      },
+    };
+  if (last === undefined || last.startsWith("@") || p.length > 2) return {};
+  return claim(last) !== undefined
+    ? { item: claim(last)! }
+    : { item: p.join("/"), itemByName: true };
+};
+// Dailymotion: a video by its id (`x…`, or a private `k…`), its slug after
+// `_` dropped; a playlist by its id.
+const dailymotionNames = (u: URL): Named => {
+  const p = segments(u);
+  const id = (s: string | null | undefined) => /^([0-9a-zA-Z]+)(?:_|$)/.exec(s ?? "")?.[1];
+  if (u.hostname === "dai.ly") return p.length === 1 && id(p[0]) ? { item: id(p[0])! } : {};
+  const at = p.indexOf("video");
+  if (at >= 0 && at <= 2 && p.length === at + 2 && id(p[at + 1])) return { item: id(p[at + 1])! };
+  if (p[0]?.startsWith("player") === true && id(u.searchParams.get("video")))
+    return { item: id(u.searchParams.get("video"))! };
+  if (p[0] === "playlist" && p.length === 2 && id(p[1]))
+    return { list: { id: `playlist/${id(p[1])}`, kind: "playlist" } };
+  return {};
+};
+// ARTE: a programme by ARTE's id for it, whichever language's page links
+// it; a collection by its `RC-` id.
+const arteNames = (u: URL): Named => {
+  const p = segments(u);
+  if (p[1] !== "videos" || p[2] === undefined) return {};
+  if (/^\d{6}-\d{3}-[AF]$/.test(p[2])) return { item: p[2] };
+  if (/^RC-\d{6}$/.test(p[2])) return { list: { id: p[2], kind: "playlist" } };
+  return {};
+};
+// ZDF: a video by its canonical, the last segment of its `video/` or
+// `play/` link or of an older `.html` one, which ZDF looks videos up by
+// whatever section a link files it under.
+const zdfNames = (u: URL): Named => {
+  const p = segments(u);
+  const last = p.at(-1);
+  if (last === undefined) return {};
+  if ((p[0] === "video" || p[0] === "play") && p.length >= 3) return { item: last };
+  const html = /^(.+)\.html$/.exec(last)?.[1];
+  return html !== undefined && p.length >= 2 ? { item: html } : {};
+};
+// BBC: an episode or a clip by its programme id, the BBC's own (`b0…`,
+// `p0…`, `m0…`, `w…`), whether iPlayer, a programme page or Sounds links
+// it.
+const BBC_PID = /^(?:[pbml][0-9a-z]{7}|w[0-9a-z]{7,14})$/;
+const bbcNames = (u: URL): Named => {
+  const p = segments(u);
+  const pid = (s: string | undefined) => (s !== undefined && BBC_PID.test(s) ? s : undefined);
+  if (p[0] === "iplayer" && p[1] === "episode" && pid(p[2])) return { item: p[2]! };
+  if (p[0] === "programmes" && pid(p[1]) && (p.length === 2 || p[2] === "player"))
+    return { item: p[1]! };
+  if (p[0] === "sounds" && p[1] === "play" && pid(p[2]) && p.length === 3) return { item: p[2]! };
+  if (p[0] === "iplayer" && (p[1] === "episodes" || p[1] === "group") && pid(p[2]))
+    return { list: { id: `${p[1]}/${p[2]}`, kind: "show" } };
+  return {};
+};
+// Internet Archive: an item by its identifier, one of its files by the
+// identifier and the file's name, as yt-dlp ids them.
+const archiveNames = (u: URL): Named => {
+  const p = segments(u);
+  if ((p[0] !== "details" && p[0] !== "embed") || p[1] === undefined) return {};
+  let rest: string;
+  try {
+    rest = decodeURIComponent(p.slice(1).join("/").replace(/\+/g, " "));
+  } catch {
+    return {};
+  }
+  return rest.startsWith("/") || rest.includes("#") ? {} : { item: rest };
+};
+// Kick: a past broadcast by its id, a clip by its id; a channel's own link
+// is its live stream, which names nothing.
+const KICK_PAGES = ["video", "categories", "search", "auth", "following", "browse", "dashboard"];
+const kickNames = (u: URL): Named => {
+  const p = segments(u);
+  if (p[1] === "videos" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(p[2] ?? ""))
+    return { item: p[2]! };
+  const clip = p[1] === "clips" ? p[2] : (u.searchParams.get("clip") ?? undefined);
+  if (clip !== undefined && /^clip_[\w-]+$/.test(clip)) return { item: clip };
+  return p.length === 1 && !KICK_PAGES.includes(p[0]!) ? NONE : {};
+};
+// Douyin: a video by its number.
+const douyinNames = (u: URL): Named => {
+  const p = segments(u);
+  return p[0] === "video" && digits(p[1]) && p.length === 2 ? { item: p[1]! } : {};
+};
+// The host-only rules, each a video host's Channels where its links are
+// a creator's videos (ARCHITECTURE.md, Library types).
+const hostOnly = (
+  site: string,
+  name: string,
+  hosts: ReadonlyArray<string>,
+  names: (u: URL) => Named,
+  more: Partial<SiteRule> = {},
+): SiteRule => ({ site, name, hosts, names: byPathItem(names), ...more });
+const channels = (...hosts: ReadonlyArray<string>) => ({
+  entries: "videos" as const,
+  types: Object.fromEntries(hosts.map((h) => [h, "channels"])),
+});
+const commonSites: ReadonlyArray<SiteRule> = [
+  hostOnly("facebook", "Facebook", ["facebook.com", "fb.watch"], facebookNames, {
+    subdomains: true,
+  }),
+  hostOnly("bilibili", "Bilibili", ["bilibili.com", "b23.tv"], bilibiliNames, {
+    subdomains: true,
+    ...channels("bilibili.com", "space.bilibili.com"),
+  }),
+  hostOnly("twitch", "Twitch", ["twitch.tv"], twitchNames, {
+    subdomains: true,
+    ...channels("twitch.tv", "m.twitch.tv", "clips.twitch.tv", "player.twitch.tv"),
+  }),
+  hostOnly("vk", "VK", ["vk.com", "vk.ru", "vkvideo.ru"], vkNames, { subdomains: true }),
+  hostOnly("niconico", "Niconico", ["nicovideo.jp", "nico.ms"], niconicoNames, {
+    subdomains: true,
+    ...channels("nicovideo.jp", "sp.nicovideo.jp"),
+  }),
+  hostOnly("rumble", "Rumble", ["rumble.com"], rumbleNames, channels("rumble.com")),
+  hostOnly("patreon", "Patreon", ["patreon.com"], patreonNames, { entries: "posts" }),
+  hostOnly("nebula", "Nebula", ["nebula.tv", "nebula.app", "watchnebula.com"], nebulaNames, {
+    subdomains: true,
+    ...channels("nebula.tv", "nebula.app", "watchnebula.com"),
+  }),
+  hostOnly(
+    "odysee",
+    "Odysee",
+    ["odysee.com", "lbry.tv"],
+    odyseeNames,
+    channels("odysee.com", "lbry.tv"),
+  ),
+  hostOnly("dailymotion", "Dailymotion", ["dailymotion.com", "dai.ly"], dailymotionNames, {
+    subdomains: true,
+    ...channels("dailymotion.com", "dai.ly"),
+  }),
+  hostOnly("arte", "ARTE", ["arte.tv"], arteNames, { entries: "videos" }),
+  hostOnly("zdf", "ZDF", ["zdf.de"], zdfNames, { entries: "videos" }),
+  hostOnly("bbc", "BBC", ["bbc.co.uk", "bbc.com"], bbcNames, { subdomains: true }),
+  hostOnly("archive", "Internet Archive", ["archive.org"], archiveNames),
+  hostOnly("kick", "Kick", ["kick.com"], kickNames, channels("kick.com")),
+  hostOnly("douyin", "Douyin", ["douyin.com"], douyinNames, { entries: "videos" }),
+  // Sites both gallery-dl and yt-dlp read (the real-tool check, "a host both
+  // read, no rule settles", finds them), which yt-dlp keeps as it had them
+  // before gallery-dl read every web link: a rule that names no downloader
+  // leaves them to yt-dlp's claim, never a `maybe`.  A link shape gallery-dl
+  // serves better is named here once it is measured, as the gallery sites'
+  // rules do.  Their items are keyed by the rule's site and the page's path.
+  ...[
+    ["boosty", "Boosty", ["boosty.to"]],
+    ["gofile", "Gofile", ["gofile.io"]],
+    ["iwara", "Iwara", ["iwara.tv"]],
+    ["motherless", "Motherless", ["motherless.com", "motherless.xxx"]],
+    ["newgrounds", "Newgrounds", ["newgrounds.com"]],
+    ["nitter", "Nitter", ["nitter.net"]],
+    ["pornhub", "Pornhub", ["pornhub.com"]],
+    ["redgifs", "RedGIFs", ["redgifs.com"]],
+    ["skeb", "Skeb", ["skeb.jp"]],
+    ["slideshare", "SlideShare", ["slideshare.net"]],
+    ["snapchat", "Snapchat", ["snapchat.com"]],
+    ["soundgasm", "Soundgasm", ["soundgasm.net"]],
+    ["steamcommunity", "Steam Community", ["steamcommunity.com"]],
+    ["whyp", "Whyp", ["whyp.it"]],
+    ["xhamster", "xHamster", ["xhamster.com"]],
+  ].map(([site, name, hosts]) =>
+    hostOnly(site as string, name as string, hosts as ReadonlyArray<string>, () => ({}), {
+      subdomains: true,
+    }),
+  ),
+  // Their order gives them to gallery-dl (scripts/tools/orders.json).
+  ...[
+    ["flickr", "Flickr", ["flickr.com", "flic.kr"]],
+    ["pinterest", "Pinterest", ["pinterest.com", "pin.it"]],
+    ["scrolller", "Scrolller", ["scrolller.com"]],
+  ].map(([site, name, hosts]) =>
+    hostOnly(site as string, name as string, hosts as ReadonlyArray<string>, () => ({}), {
+      subdomains: true,
+    }),
+  ),
+];
+
+// The sites gallery-dl serves posts of, each by its own links: a post
+// an item, by the site's own id for it; a profile, a gallery or a manga a
+// list.  On X, Instagram, Bluesky and TikTok, which let an account's name
+// change, a profile and its tabs are keyed by the account's own id its
+// listing reports (`forAccount`), and a Bluesky post by its author's DID;
+// Tumblr, DeviantArt and Imgur, whose listings give no such id, key them by
+// the name as the site's links show it, so an account renamed there is a
+// new list.  Every
+// other page gallery-dl walks there, such as a profile's tab, its likes,
+// its pictures and people, the signed-in account's feeds, a tag, a search
+// or a folder, is a list of its own under its own key, never its owner's
+// (see docs/adr/0010-items-keyed-by-site-id.md), and a share link is what it shares: where the site's video
+// downloader is gallery-dl, a link the rules don't name is one, keyed by
+// its host, path and query (`orPath`); where it is yt-dlp, which takes
+// every link the rules don't name (see docs/adr/0010-items-keyed-by-site-id.md), each listing is named here.
+// Beyond these sites, a link no rule names reaches gallery-dl when its own
+// patterns read it, and goes on to yt-dlp when they don't (`ladderFor`); a
+// site both read, where the result differs, gets a rule of its own.
+// Pacing: the default's, gentler where a site is known to block a busy
+// client (Instagram).
+const segments = (u: URL) => u.pathname.split("/").filter((p) => p !== "");
+const gallery = (id: string): Named => ({ list: { id, kind: "gallery" } });
+// A page of the account a link names by `name`: keyed from the account's
+// own id as `of` builds it, once its listing reports it.
+const ofAccount = (name: string, of: (account: string) => string): Named => ({
+  list: { id: of(name), kind: "gallery", byName: true, forAccount: of },
+});
+// The same, where the link names the account by its own id already.
+const ofAccountId = (id: string, of: (account: string) => string): Named => ({
+  list: { id: of(id), kind: "gallery", forAccount: of },
+});
+const asIs = (account: string) => account;
+const mine = (id: string): Named => ({ list: { id, kind: "gallery", mine: true } });
+const idPart = /^[A-Za-z0-9_-]+$/;
+// A site's names over its links cleaned first by `clean`, which puts each
+// of the site's ways of linking one thing in one form: a user's name in
+// lower case, a language prefix or a slug the site ignores dropped.  A
+// link they name nothing at is a list keyed by its cleaned host, path and
+// query (`www.` and a trailing slash dropped): never a rule's own id, none
+// of which starts with a host.
+const orPath =
+  (clean: (u: URL) => URL, names: (u: URL) => Named) =>
+  (link: URL): Named => {
+    const u = clean(link);
+    const named = names(u);
+    if (namesSomething(named)) return named;
+    const host = u.hostname.replace(/^www\./, "").toLowerCase();
+    const id = `${host}${segments(u)
+      .map((s) => `/${s}`)
+      .join("")}${u.search}`;
+    return { list: { id, kind: "gallery", byPath: true } };
+  };
+// `u` with its path made of `p`.
+const withPath = (u: URL, p: ReadonlyArray<string>) => {
+  const c = new URL(u);
+  c.pathname = `/${p.join("/")}`;
+  return c;
+};
+const lowerAt = (p: ReadonlyArray<string>, i: number) =>
+  p.map((s, j) => (j === i ? s.toLowerCase() : s));
+// A query's own parameters, in a fixed order, as a list's id carries them.
+const queryOf = (u: URL, ...keys: ReadonlyArray<string>) => {
+  const q = new URLSearchParams();
+  for (const k of keys) {
+    const v = u.searchParams.get(k);
+    if (v !== null && v !== "") q.set(k, v);
+  }
+  return q.toString();
+};
+// Instagram's first segments that are its own pages, never a user.
+const INSTAGRAM_PAGES = ["p", "reel", "reels", "tv", "explore", "stories", "accounts", "share"];
+const INSTAGRAM_POSTS = ["p", "reel", "reels", "tv"];
+// A profile's tabs gallery-dl walks, each a list of its own.
+const INSTAGRAM_TABS = ["posts", "reels", "tagged", "highlights"];
+// A post linked under its owner (`<user>/p/<code>`) as the post alone, and
+// a user's name in lower case, where it is the first segment or follows
+// `stories/`; a post's code keeps its case.
+const instagramClean = (u: URL) => {
+  const p = segments(u);
+  if (p[0] === "share") return u;
+  if (INSTAGRAM_POSTS.includes(p[1] ?? "") && p[2] !== undefined) return withPath(u, p.slice(1));
+  if (p[0] === "stories") return withPath(u, lowerAt(p, 1));
+  return INSTAGRAM_PAGES.includes(p[0] ?? "") ? u : withPath(u, lowerAt(p, 0));
+};
+const instagramNames = (u: URL): Named => {
+  const p = segments(u);
+  const [a = "", b] = p;
+  // A share link (`share/[p/|reel/]<id>`), whatever follows `share/`, so
+  // no share's id keys anything.
+  if (a === "share") return { share: {} };
+  if (INSTAGRAM_POSTS.includes(a) && b !== undefined && idPart.test(b)) return { item: b };
+  const user = /^[a-z0-9_.]+$/.test(a) && !INSTAGRAM_PAGES.includes(a);
+  // A profile and its tabs.
+  if (user && b === undefined) return ofAccount(a, asIs);
+  if (user && INSTAGRAM_TABS.includes(b ?? "") && p.length === 2)
+    return ofAccount(a, (id) => `${id}/${b}`);
+  // A user's stories; `stories/me`, the signed-in account's own tray, is
+  // keyed by its path.
+  if (a === "stories" && b !== undefined && b !== "me" && /^[a-z0-9_.]+$/.test(b) && p.length === 2)
+    return ofAccount(b, (id) => `${id}/stories`);
+  return {};
+};
+// TikTok, as gallery-dl's tiktok.py and yt-dlp's tiktok.py read its links
+// (2026-11).  A video or photo post by its numeric id, whoever's name the
+// link shows (`@<user>/video/<id>`, `@<user>/photo/<id>`, `share/video/<id>`,
+// `embed/[v2/]<id>`, the old `m.tiktok.com/v/<id>.html`).  A short link
+// (`vm.`, `vt.`, `tiktok.com/t/<code>`) is a share.  A user's profile, which
+// gallery-dl walks as its posts, and their stories are keyed by the account's
+// own id its listing reports, since a user may rename themself; their likes,
+// reposts and saved posts, which are other users' posts and so report no
+// owner, by the name the link shows (`orPath`).
+const TIKTOK_SHORT = ["vm.tiktok.com", "vt.tiktok.com"];
+const tiktokClean = (u: URL) => {
+  const p = segments(u);
+  return p[0]?.startsWith("@") === true ? withPath(u, lowerAt(p, 0)) : u;
+};
+const tiktokNames = (u: URL): Named => {
+  const p = segments(u);
+  const [a = "", b, c, d] = p;
+  const id = (s: string | undefined) => (s !== undefined && /^\d+$/.test(s) ? s : undefined);
+  if (TIKTOK_SHORT.includes(u.hostname) || (a === "t" && b !== undefined && c === undefined))
+    return { share: {} };
+  if ((a.startsWith("@") || a === "share") && (b === "video" || b === "photo") && id(c))
+    return d === undefined ? { item: c! } : {};
+  if (a === "embed") {
+    const n = b === "v2" ? c : b;
+    return id(n) ? { item: n! } : {};
+  }
+  if (u.hostname === "m.tiktok.com" && a === "v" && b !== undefined && c === undefined) {
+    const n = /^(\d+)\.html$/.exec(b)?.[1];
+    return n === undefined ? {} : { item: n };
+  }
+  if (!/^@[\w.-]+$/.test(a)) return {};
+  const user = a.slice(1);
+  if (b === undefined || (b === "posts" && c === undefined)) return ofAccount(user, asIs);
+  if (b === "stories" && c === undefined) return ofAccount(user, (n) => `${n}/stories`);
+  return {};
+};
+// A profile's tabs, likes, pictures and people, each a list of its own.
+const X_TABS = [
+  "media",
+  "tweets",
+  "timeline",
+  "with_replies",
+  "highlights",
+  "likes",
+  "photo",
+  "header_photo",
+  "followers",
+  "following",
+  "info",
+];
+// The signed-in account's own pages, each a list of its own (see docs/adr/0010-items-keyed-by-site-id.md).
+const X_OWN = [
+  "home",
+  "notifications",
+  "i/bookmarks",
+  "i/history",
+  "i/history/likes",
+  "i/communities",
+];
+const xNames = (u: URL): Named => {
+  const [a = "", b, c, d] = segments(u);
+  // A post, or one of its photos or videos (`/photo/1`), which name the
+  // post (`/i/status/<id>` too); its quotes are a list of their own.
+  if (b === "status" && c !== undefined && /^\d+$/.test(c))
+    return d === "quotes" ? gallery(`quotes/${c}`) : { item: c };
+  if (X_OWN.includes(segments(u).join("/"))) return mine(segments(u).join("/"));
+  // A user by the site's own id for the account.
+  if (a === "i" && b === "user" && c !== undefined && /^\d+$/.test(c) && d === undefined)
+    return ofAccountId(c, asIs);
+  if (a === "i" && (b === "lists" || b === "communities" || b === "events") && c !== undefined)
+    return /^\d+$/.test(c) && (d === undefined || (b === "lists" && d === "members"))
+      ? gallery(segments(u).join("/"))
+      : {};
+  if (a === "hashtag" && b !== undefined && c === undefined)
+    return gallery(`hashtag/${b.toLowerCase()}`);
+  if (a === "search" && b === undefined) {
+    const q = queryOf(u, "q", "f");
+    return q === "" ? {} : gallery(`search?${q}`);
+  }
+  if (
+    !/^\w{1,15}$/.test(a) ||
+    ["home", "explore", "search", "i", "hashtag", "notifications"].includes(a)
+  )
+    return {};
+  const user = a.toLowerCase();
+  if (b === undefined) return ofAccount(user, asIs);
+  return X_TABS.includes(b) && c === undefined ? ofAccount(user, (id) => `${id}/${b}`) : {};
+};
+// A subreddit's sorts and search, and a user's listings (saved, upvoted,
+// comments…), each a list.
+const REDDIT_SORTS = ["hot", "new", "top", "rising", "controversial"];
+const redditNames = (u: URL): Named => {
+  const p = segments(u);
+  if (u.hostname === "redd.it" && p.length === 1 && idPart.test(p[0]!)) return { item: p[0]! };
+  // A direct image, by its file's id, which no post id names: its
+  // extension dropped, as Imgur's, so one image is one item however linked
+  // (its preview host's too, which gallery-dl reads as the image's).
+  if ((u.hostname === "i.redd.it" || u.hostname === "preview.redd.it") && p.length === 1) {
+    const id = /^([A-Za-z0-9]+)\.[a-z0-9]+$/.exec(p[0]!)?.[1];
+    if (id !== undefined) return { item: `i/${id}` };
+  }
+  const comments = p.indexOf("comments");
+  if (comments >= 0 && p[comments + 1] !== undefined && idPart.test(p[comments + 1]!))
+    return { item: p[comments + 1]! };
+  // A gallery post's own link, which names the post as its comments do.
+  if (p.length === 2 && p[0] === "gallery" && idPart.test(p[1]!)) return { item: p[1]! };
+  // The signed-in account's home feed, by each of its sorts (see docs/adr/0010-items-keyed-by-site-id.md).
+  if (
+    /(^|\.)reddit\.com$/.test(u.hostname) &&
+    (p.length === 0 || (p.length === 1 && [...REDDIT_SORTS, "best"].includes(p[0]!)))
+  ) {
+    const q = queryOf(u, "t");
+    return mine(`home${p.length === 0 ? "" : `/${p[0]!}`}${q === "" ? "" : `?${q}`}`);
+  }
+  // A share link (`[r/<sub>/|u/<user>/|user/<user>/]s/<id>`).
+  if (
+    p.at(-2) === "s" &&
+    idPart.test(p.at(-1)!) &&
+    (p.length === 2 || (p.length === 4 && ["r", "u", "user"].includes(p[0]!)))
+  )
+    return { share: {} };
+  const [a, name, listing, ...rest] = p;
+  if (name === undefined || rest.length > 0) return {};
+  if (a === "r") {
+    const sub = `r/${name.toLowerCase()}`;
+    if (listing === undefined) return gallery(sub);
+    if (REDDIT_SORTS.includes(listing)) {
+      const q = queryOf(u, "t");
+      return gallery(`${sub}/${listing}${q === "" ? "" : `?${q}`}`);
+    }
+    if (listing === "search") {
+      const q = queryOf(u, "q", "sort", "t");
+      return u.searchParams.get("q") ? gallery(`${sub}/search?${q}`) : {};
+    }
+    return {};
+  }
+  if (a === "u" || a === "user") {
+    const user = `u/${name.toLowerCase()}`;
+    // A user's own page lists what they submitted, as gallery-dl reads it.
+    if (listing === undefined || listing === "submitted") return gallery(user);
+    return idPart.test(listing) ? gallery(`${user}/${listing.toLowerCase()}`) : {};
+  }
+  return {};
+};
+// A profile's tabs, likes, pictures, people, feeds and lists, each a list
+// of its own.
+const BLUESKY_TABS = [
+  "posts",
+  "media",
+  "replies",
+  "likes",
+  "video",
+  "avatar",
+  "banner",
+  "follows",
+  "info",
+];
+const blueskyNames = (u: URL): Named => {
+  const [a, handle, c, d, e] = segments(u);
+  // The signed-in account's saved posts (see docs/adr/0010-items-keyed-by-site-id.md).
+  if (a === "saved" && handle === undefined) return mine("saved");
+  if (a === "hashtag" && handle !== undefined && c === undefined)
+    return gallery(`hashtag/${handle.toLowerCase()}`);
+  if (a === "search" && handle === undefined) {
+    const q = queryOf(u, "q");
+    return q === "" ? {} : gallery(`search?${q}`);
+  }
+  if (a !== "profile" || handle === undefined || e !== undefined) return {};
+  // An account by its DID, its own id, or by its handle, a name it may
+  // change (see docs/adr/0010-items-keyed-by-site-id.md).
+  const did = handle.startsWith("did:");
+  const h = did ? handle : handle.toLowerCase();
+  const page = (of: (account: string) => string) => (did ? ofAccountId(h, of) : ofAccount(h, of));
+  if (c === "post" && d !== undefined && idPart.test(d))
+    return did ? { item: `${h}/${d}` } : { item: `${h}/${d}`, itemByName: true };
+  if (c === undefined) return page(asIs);
+  if (BLUESKY_TABS.includes(c) && d === undefined) return page((id) => `${id}/${c}`);
+  if ((c === "feed" || c === "lists") && d !== undefined && idPart.test(d))
+    return page((id) => `${id}/${c}/${d}`);
+  return {};
+};
+// Every way Tumblr links a blog's page, `<blog>.tumblr.com/<path>` and
+// `tumblr.com/[blog/[view/]]<blog>/<path>`, as `tumblr.com/<blog>/<path>`,
+// the blog's name in lower case.  A host deeper than a blog's, as
+// `64.media.tumblr.com`, stays as it is.
+const tumblrClean = (u: URL) => {
+  const host = u.hostname.replace(/^www\./, "").toLowerCase();
+  const p = segments(u);
+  if (host !== "tumblr.com") {
+    if (host.split(".").length !== 3) return u;
+    const c = withPath(u, [host.split(".")[0]!, ...p]);
+    c.hostname = "tumblr.com";
+    return c;
+  }
+  const rest = p[0] === "blog" ? (p[1] === "view" ? p.slice(2) : p.slice(1)) : p;
+  const c = withPath(u, lowerAt(rest, 0));
+  c.hostname = "tumblr.com";
+  return c;
+};
+// On the cleaned form: `<blog>/[post/|image/]<id>[/<slug>]` is a post;
+// `<blog>`, its `archive` and its pages (`page/<n>`) the blog's whole list,
+// as gallery-dl walks them.
+const tumblrNames = (u: URL): Named => {
+  if (u.hostname !== "tumblr.com") return {};
+  const [name, a, b, ...rest] = segments(u);
+  if (a !== undefined && /^\d+$/.test(a)) return { item: a };
+  if ((a === "post" || a === "image") && b !== undefined && /^\d+$/.test(b)) return { item: b };
+  const whole =
+    a === undefined ||
+    (a === "archive" && b === undefined) ||
+    (a === "page" && b !== undefined && /^\d+$/.test(b) && rest.length === 0);
+  return name !== undefined && /^[a-z0-9-]+$/.test(name) && whole && name !== "search"
+    ? gallery(name)
+    : {};
+};
+// A language prefix (`/en/`) dropped, on the hosts that have one.
+const pixivClean = (u: URL) => {
+  const p = segments(u);
+  return ["pixiv.net", "pixivision.net"].includes(u.hostname.replace(/^www\./, "")) &&
+    /^[a-z]{2}$/.test(p[0] ?? "")
+    ? withPath(u, p.slice(1))
+    : u;
+};
+const pixivNames = (u: URL): Named => {
+  const p = segments(u);
+  // A short link to a user (`pixiv.me/<name>`), any of them, so no share's
+  // name keys anything.
+  if (u.hostname.replace(/^www\./, "") === "pixiv.me") return { share: { list: "gallery" } };
+  if (u.hostname.replace(/^www\./, "") !== "pixiv.net") return {};
+  if (p[0] === "artworks" && p[1] !== undefined && /^\d+$/.test(p[1]) && p.length === 2)
+    return { item: p[1] };
+  if (p[0] === "users" && p[1] !== undefined && /^\d+$/.test(p[1]) && p.length === 2)
+    return gallery(`users/${p[1]}`);
+  return {};
+};
+// First segments that are DeviantArt's own pages, never a user.
+const DEVIANTART_PAGES = ["search", "tag", "watch", "stash", "daily-deviations", "topic"];
+// A user's name in lower case.  A folder's or collection's title stays:
+// gallery-dl finds the folder by it, so a renamed one is a new list.
+const deviantartClean = (u: URL) => withPath(u, lowerAt(segments(u), 0));
+const deviantartNames = (u: URL): Named => {
+  const p = segments(u);
+  if (p[1] === "art" && p[2] !== undefined) {
+    const id = /-(\d+)$/.exec(p[2])?.[1] ?? (/^\d+$/.test(p[2]) ? p[2] : undefined);
+    return id === undefined ? {} : { item: id };
+  }
+  // A user's whole gallery; a folder of it, its scraps or a search in it
+  // is a list of its own.
+  if (
+    p[0] !== undefined &&
+    /^[A-Za-z0-9-]+$/.test(p[0]) &&
+    !DEVIANTART_PAGES.includes(p[0]) &&
+    (p.length === 1 || (p.length === 2 && p[1] === "gallery")) &&
+    u.search === ""
+  )
+    return gallery(p[0]);
+  return {};
+};
+// A user's name in lower case, and a favorites folder's title dropped,
+// which its id names whatever it is renamed.
+const imgurClean = (u: URL) => {
+  const p = segments(u);
+  if (p[0] !== "user") return u;
+  const q = lowerAt(p, 1);
+  return withPath(
+    u,
+    q[2] === "favorites" && q[3] === "folder" && /^\d+$/.test(q[4] ?? "") ? q.slice(0, 5) : q,
+  );
+};
+const imgurNames = (u: URL): Named => {
+  const p = segments(u);
+  if (u.hostname === "i.imgur.com" && p.length === 1) {
+    const id = /^([A-Za-z0-9]+)\./.exec(p[0]!)?.[1];
+    return id === undefined ? {} : { item: id };
+  }
+  if ((p[0] === "a" || p[0] === "gallery") && p[1] !== undefined) {
+    const id = /([A-Za-z0-9]+)$/.exec(p[1])?.[1];
+    return id === undefined ? {} : { item: `a/${id}` };
+  }
+  if (p[0] === "user" && p[1] !== undefined && p.length === 2 && p[1] !== "me")
+    return gallery(`user/${p[1]}`);
+  if (p.length === 1 && /^[A-Za-z0-9]{5,8}$/.test(p[0]!) && p[0] !== "search")
+    return { item: p[0]! };
+  return {};
+};
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// Its ids in lower case, and the slug after a title's, an author's or a
+// list's id dropped, which the site and gallery-dl ignore.
+const mangadexClean = (u: URL) => {
+  const p = segments(u).map((s) => (uuid.test(s) ? s.toLowerCase() : s));
+  const slugged = ["title", "author", "list"].includes(p[0] ?? "") && uuid.test(p[1] ?? "");
+  return withPath(u, slugged ? p.slice(0, 2) : p);
+};
+const mangadexNames = (u: URL): Named => {
+  const [a, b] = segments(u);
+  if (a === "chapter" && b !== undefined && uuid.test(b)) return { item: b };
+  // A manga's chapters; its other tabs, as its covers, are lists apart.
+  const tab = u.searchParams.get("tab");
+  if (a === "title" && b !== undefined && uuid.test(b) && (tab === null || tab === "chapters"))
+    return gallery(b);
+  // An author's works or a reading list, by its id.
+  if ((a === "author" || a === "list") && b !== undefined && uuid.test(b) && u.search === "")
+    return gallery(`${a}/${b}`);
+  return {};
+};
+// Instagram's.  Its spacing is gallery-dl's own default for Instagram
+// (`request_interval`, 1.32.20): the spacing Sites hands gallery-dl
+// replaces that default, so no Gentle level goes below its floor.  yt-dlp's
+// attempts get the same spacing, and each video it's handed extracts the
+// whole post again (a post with 3 videos is 4 fetches of it).
+const wary: Pacing = {
+  requests: 1,
+  spacing: [6000, 12000],
+  connections: 1,
+  account: { spacing: [8000, 15000], hourly: 100 },
+};
+// The gallery sites, whose posts and lists gallery-dl reads and whose
+// videos, on X, Reddit, Bluesky, Instagram and TikTok, yt-dlp does, as their
+// order says (scripts/tools/orders.json): on a site that mixes images and
+// video only gallery-dl sees every file of a post, and yt-dlp picks a
+// video's formats.
+const gallerySites: ReadonlyArray<SiteRule> = [
+  {
+    site: "instagram",
+    name: "Instagram",
+    hosts: ["instagram.com"],
+    names: orPath(instagramClean, instagramNames),
+    pacing: wary,
+    // Its account settings page: 200 signed in, a 302 to its login page
+    // signed out (anonymous, 2026-11-09; signed in, 2026-11-16).
+    signIn: {
+      page: "https://www.instagram.com/accounts/login/",
+      session: ["sessionid"],
+      // Its stories signed out, which gallery-dl answers "Requested user
+      // could not be found" (gallery-dl 1.33.0-dev, 2026-12-01) and a
+      // signed-in visitor sees.
+      privateLooksGone: true,
+      stillSignedIn: {
+        url: "https://www.instagram.com/accounts/edit/",
+        signedIn: (status) =>
+          status === 200 ? true : status >= 300 && status < 400 ? false : undefined,
+      },
+    },
+  },
+  {
+    site: "x",
+    name: "X",
+    hosts: ["x.com", "twitter.com", "mobile.twitter.com", "mobile.x.com"],
+    names: xNames,
+    signIn: { session: ["auth_token"] },
+  },
+  {
+    site: "reddit",
+    name: "Reddit",
+    hosts: ["reddit.com", "redd.it"],
+    subdomains: true,
+    names: redditNames,
+    // Not measured; yt-dlp's Reddit extractor tells a signed-in session by
+    // this cookie.  Every visitor gets `loid`, `csv` and `token_v2`.
+    signIn: { session: ["reddit_session"] },
+  },
+  {
+    site: "tiktok",
+    name: "TikTok",
+    hosts: ["tiktok.com", "m.tiktok.com", "vm.tiktok.com", "vt.tiktok.com"],
+    names: orPath(tiktokClean, tiktokNames),
+    // Not measured: gentler than a site with no rule, since TikTok blocks
+    // a busy client.
+    pacing: {
+      requests: 1,
+      spacing: [2000, 5000],
+      connections: 2,
+      account: { spacing: [6000, 12000], hourly: 150 },
+    },
+    // Not measured; the cookie both tools send for a signed-in session.
+    signIn: { session: ["sessionid"] },
+  },
+  {
+    site: "bluesky",
+    name: "Bluesky",
+    hosts: ["bsky.app"],
+    names: blueskyNames,
+    // gallery-dl's Bluesky signs in to the API with an app password
+    // (`createSession`), yt-dlp's has no sign-in, and neither reads a cookie
+    // (read from their sources, gallery-dl 1.32.21), so no sign-in is offered.
+    signIn: false,
+  },
+  {
+    site: "tumblr",
+    name: "Tumblr",
+    hosts: ["tumblr.com"],
+    subdomains: true,
+    names: orPath(tumblrClean, tumblrNames),
+    // gallery-dl takes OAuth tokens and reads no cookie (read from its
+    // source, 1.32.21), so no sign-in is offered.  yt-dlp's password login
+    // is carried by cookies, but Arroxy runs gallery-dl for Tumblr's video.
+    signIn: false,
+  },
+  {
+    site: "pixiv",
+    name: "pixiv",
+    // Its sketches and its magazine (see docs/adr/0010-items-keyed-by-site-id.md), and its short links.
+    hosts: ["pixiv.net", "sketch.pixiv.net", "pixivision.net", "pixiv.me"],
+    names: orPath(pixivClean, pixivNames),
+    types: { "pixiv.net": "pictures", "pixiv.me": "pictures" },
+    // Its image host (i.pximg.net) refuses a picture asked for from no page.
+    thumbnails: { requests: 2, spacing: [500, 1000], page: "https://www.pixiv.net/" },
+    // gallery-dl's pixiv signs in with an OAuth refresh token and reads no
+    // cookie, so no sign-in is offered for it.
+    signIn: false,
+  },
+  {
+    site: "deviantart",
+    name: "DeviantArt",
+    hosts: ["deviantart.com"],
+    names: orPath(deviantartClean, deviantartNames),
+    types: { "deviantart.com": "pictures" },
+    // Not measured; gallery-dl's sign-in needs `auth`, `auth_secure` and
+    // `userinfo` together, and `auth_secure` is the one a visit is least
+    // likely to set.
+    signIn: { session: ["auth_secure"] },
+  },
+  {
+    site: "imgur",
+    name: "Imgur",
+    hosts: ["imgur.com", "i.imgur.com"],
+    names: orPath(imgurClean, imgurNames),
+    // Not measured; gallery-dl asks for this cookie to list a person's own
+    // uploads.
+    signIn: { session: ["accesstoken"] },
+  },
+  {
+    site: "mangadex",
+    name: "MangaDex",
+    hosts: ["mangadex.org"],
+    names: orPath(mangadexClean, mangadexNames),
+    types: { "mangadex.org": "manga" },
+    entries: "items",
+    // No session cookie to name: gallery-dl signs in to MangaDex's API with a
+    // password or client for a bearer token, which no cookie holds.  Not
+    // measured.
+  },
+];
+
+const SPONSORBLOCK = "sponsorblock";
+/**
+ * The user agent a site-proof minter's requests go out as, which its page
+ * reports too: a current desktop Chrome's, as YouTube's web player runs on.
+ */
+export const SITE_PROOF_AGENT =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36";
+// The engine code for a site's check that the client isn't a bot, which
+// drops the minter whose proof the attempt carried.
+const BOT_CHECK = "bot_check";
+// A step's attempt as its record shows it (the contract's step `attempt`).
+export interface AttemptView {
+  readonly n: number; // the step's attempts in its epoch since the daemon started
+  readonly engine: string;
+  readonly identity: Identity["_tag"];
+  readonly route: "direct" | "proxy";
+  readonly strategy?: string;
+  readonly siteProof?: "sent" | "none"; // absent: nothing asked for one
+}
+const ATTEMPTS_KEPT = 10_000;
+// The fixture site and its siblings (engine-fixture, `fixtureSites`): one
+// rule each, alike but for their keys, names and hosts, so a dev scenario
+// meets many sites at once.  Only a dev or test core has them.
+const FIXTURES: ReadonlySet<string> = new Set(fixtureSites.map((f) => f.site));
+const fixtureRule = (f: (typeof fixtureSites)[number]): SiteRule => ({
+  site: f.site,
+  name: f.name,
+  // The second is the same site under a name that reads as a real one's,
+  // for the dev scenarios whose windows are shown to people (fixture-site,
+  // `SHOWN_HOST`).
+  hosts: [f.host, f.shown],
+  names: fixtureNames,
+  start: ["t"],
+  entries: "videos",
+  // Out of the journeys' way: no spacing, which only in-process tests
+  // on a clock they set may exercise, and a cap above the default slots.
+  pacing: {
+    requests: 8,
+    spacing: [0, 0],
+    connections: 4,
+    account: { spacing: [0, 0], hourly: 1000 },
+  },
+  named: lastSegment,
+  // Its own account page (fixture-site, site.ts): 200 signed in, 401 not.
+  // The check reads its page as YouTube's rule does, so a page that says
+  // `"signedOut": true` is signed out too.
+  signIn: {
+    page: `http://${f.host}/account`,
+    session: ["fixture_session"],
+    stillSignedIn: {
+      url: `http://${f.host}/account`,
+      signedIn: (status, body) =>
+        status === 200 ? !/"signedOut"\s*:\s*true/.test(body) : status === 401 ? false : undefined,
+    },
+  },
+  // Its own SponsorBlock, so the gate covers segments offline.
+  sponsorBlock: `http://${f.host}/sponsorblock`,
+  thumbnails: { requests: 8, spacing: [0, 0], page: `http://${f.host}/home`, http: true },
+});
+// Every rule this build has (`siteRules`).
+const everyRule: ReadonlyArray<SiteRule> = [
+  ...fixtureSites.map(fixtureRule),
+  {
+    site: "youtube",
+    name: "YouTube",
+    hosts: ["youtube.com", "m.youtube.com", "youtu.be", "music.youtube.com"],
+    names: youtubeNames,
+    start: ["t", "start"],
+    entries: "videos",
+    types: { "music.youtube.com": "music" },
+    // Old Arroxy's Off: 1–3 s before each download starts.  Signed in, well
+    // under the ~2000 videos an hour yt-dlp's wiki says gets an account
+    // limited, spaced as its own advice for accounts (5–10 s).
+    pacing: {
+      requests: 2,
+      spacing: [1000, 3000],
+      connections: 4,
+      account: { spacing: [5000, 10000], hourly: 300 },
+    },
+    sponsorBlock: "https://sponsor.ajay.app/api",
+    // Signed in, YouTube refuses the anonymous minter's proof.
+    siteProof: { home: "https://www.youtube.com/", identities: ["anonymous"] },
+    // Served by its image CDN (i.ytimg.com), apart from its pages.
+    thumbnails: { requests: 6, spacing: [50, 150], page: "https://www.youtube.com/" },
+    // A signed-in page carries `"LOGGED_IN":true` in its config.
+    signIn: {
+      privateLooksGone: true,
+      page: "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2F",
+      // Google's session cookies, which it sets on YouTube's domain too;
+      // their `…PSIDTS`/`…PSIDCC` siblings rotate on their own.
+      session: ["SID", "__Secure-1PSID", "__Secure-3PSID"],
+      // Google's sign-in page and its multi-login live on its own hosts,
+      // where the account's cookies stay.
+      account: { name: "Google", hosts: ["google.com"] },
+      stillSignedIn: {
+        url: "https://www.youtube.com/",
+        signedIn: (status, body) =>
+          status === 200 ? /"LOGGED_IN"\s*:\s*true/.test(body) : undefined,
+      },
+    },
+  },
+  {
+    site: "vimeo",
+    name: "Vimeo",
+    hosts: ["vimeo.com", "player.vimeo.com"],
+    names: vimeoNames,
+    entries: "videos",
+    types: { "vimeo.com": "channels", "player.vimeo.com": "channels" },
+    // Not measured: YouTube's, as for another video host yt-dlp downloads
+    // whole files from.
+    pacing: {
+      requests: 2,
+      spacing: [1000, 3000],
+      connections: 4,
+      account: { spacing: [5000, 10000], hourly: 300 },
+    },
+  },
+  {
+    site: "soundcloud",
+    name: "SoundCloud",
+    hosts: ["soundcloud.com", "m.soundcloud.com", "api.soundcloud.com", "api-v2.soundcloud.com"],
+    names: orPath((u) => u, soundcloudNames),
+    entries: "tracks",
+    types: {
+      "soundcloud.com": "music",
+      "m.soundcloud.com": "music",
+      "api.soundcloud.com": "music",
+      "api-v2.soundcloud.com": "music",
+    },
+    // Not measured: a site with no rule's, which yt-dlp's many API calls
+    // per track stay well within.
+    pacing: unruled,
+  },
+  {
+    site: "bandcamp",
+    name: "Bandcamp",
+    hosts: ["bandcamp.com"],
+    subdomains: true,
+    names: orPath((u) => u, bandcampNames),
+    entries: "tracks",
+    types: { "bandcamp.com": "music" },
+    pacing: unruled,
+  },
+  ...gallerySites,
+  ...commonSites,
+  {
+    // SponsorBlock's API: the key its requests go by, whichever site's
+    // items they ask about.  Light requests, asked once per video.
+    site: SPONSORBLOCK,
+    name: "SponsorBlock",
+    hosts: ["sponsor.ajay.app"],
+    home: false,
+    names: () => ({}),
+    pacing: { requests: 2, spacing: [200, 500], connections: 1 },
+    signIn: false,
+  },
+];
+// Download connections: the setting, capped by the site rule, and one signed
+// in, so no setting can hammer a site or risk an account.
+const connectionsOf = (setting: number, rule: Pacing, identity: Identity) =>
+  identity._tag === "signed_in" ? 1 : Math.max(1, Math.min(setting, rule.connections));
+
+// What a link is, with no request, so a share link's is what its rule says
+// before its probe follows it.  `names`: an item, a list, or both, an
+// item in a list, as YouTube's `watch?v=…&list=…` is.  A link names an item
+// unless its site's rule says otherwise, so a link on a site without one
+// names an item, whose probe may still find a list.  `item` is absent where
+// the link doesn't say which item, as a YouTube clip's, and `list.key`
+// where it doesn't say the list's own id, as a channel's handle doesn't.
+// A probe keys what it finds by the link its downloader reports (see
+// `listKeyOf`), so a list is matched to its input by its probe's header.
+export type Recognized =
+  | {
+      readonly _tag: "link";
+      readonly cleaned: string;
+      readonly site: string;
+      readonly names: "item" | "list" | "both";
+      readonly item?: ItemKey;
+      readonly list?: {
+        readonly key?: ItemKey;
+        readonly kind: ListKind;
+        readonly entryWord: EntryWord;
+      };
+      readonly taken: boolean; // a downloader takes it
+      readonly libraryType?: string; // the type the site rules give its links
+      readonly start?: number; // ms where the link starts playing (`linkStart`)
+      // No known site claims it: it is the generic site's for its host.
+      readonly unclaimed?: true;
+    }
+  | {
+      readonly _tag: "ignored";
+      readonly code: "not_media" | "unsupported_scheme" | "site_refused";
+      readonly params: object;
+    };
+
+// A time a link names, in ms: seconds (`90`, `90.5`, `90s`), a clock
+// (`1:30`, `1:02:05`) or units (`1m30s`, `1h2m3s`); undefined for anything
+// else, or no time past the start.
+export const timeMs = (t: string | null | undefined): number | undefined => {
+  const v = (t ?? "").trim().replace(/^npt:/, "");
+  let s: number | undefined;
+  if (/^\d+(\.\d+)?s?$/.test(v)) s = Number.parseFloat(v);
+  else if (/^\d+(:\d{1,2}){1,2}(\.\d+)?$/.test(v))
+    s = v.split(":").reduce((a, x) => a * 60 + Number.parseFloat(x), 0);
+  else {
+    const m = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/.exec(v);
+    if (m !== null && v !== "")
+      s = (Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0)) * 60 + Number(m[3] ?? 0);
+  }
+  // Past a week is no start any video has, and keeps it a safe integer.
+  const ms = s === undefined ? undefined : Math.round(s * 1000);
+  return ms === undefined || !Number.isSafeInteger(ms) || ms <= 0 || ms > 7 * DAY_MS
+    ? undefined
+    : ms;
+};
+const DAY_MS = 86_400_000;
+// Where a link starts playing by its site's own query parameters.
+const linkStart = (u: URL, params: ReadonlyArray<string> = []): number | undefined => {
+  for (const p of params) {
+    const t = timeMs(u.searchParams.get(p));
+    if (t !== undefined) return t;
+  }
+  return undefined;
+};
+
+// Trackers in links, by ClearURLs', Brave's and Firefox's rules through
+// url-sanitize, never AdGuard's, whose rules are GPL-3.0; its domain
+// blocking stays off, so no link is `blocked`.  Composed here until
+// `@url-sanitize/merged` gives these three alone.
+const trackerRules = compileSanitizer(
+  mergeCatalogs(clearurlsCatalog, braveCatalog, firefoxCatalog),
+);
+// How many redirects one link may nest, a tracker's or a share link's,
+// against a loop.
+const MAX_REDIRECTS = 5;
+// `link` without trackers: each tracker's redirect unwrapped to its target,
+// as a search result's or a feed's out-link, then the target's tracking
+// params stripped.  A link nesting more redirects than MAX_REDIRECTS, which
+// only a crafted one does, is left at the last, as a link of its own.
+const withoutTrackers = (link: string): string => {
+  let url = link;
+  for (let hops = 0; hops < MAX_REDIRECTS; hops++) {
+    const r = trackerRules(url);
+    if (r.kind !== "redirected") return r.kind === "cleaned" ? r.url : url;
+    url = r.url;
+  }
+  return url;
+};
+
+// An item a list knows by an id of its own within it (`Entry.id`), as a
+// feed's episode by its GUID or a post's video by its id at the site, keyed
+// `<list id>#<own id>`; and back, the own id of a key within `outer`.  A
+// post's video rows carry the post's own link, whose item is the post and
+// its list, so a probe of that link for such a key asks the downloader for
+// the own id alone (`Instance.probe`'s `item`).
+const within = (list: ItemKey, own: string): ItemKey => ({
+  site: list.site,
+  id: `${list.id}#${own}`,
+});
+const ownWithin = (key: ItemKey, outer: ItemKey | undefined): string | undefined =>
+  outer !== undefined && key.site === outer.site && key.id.startsWith(`${outer.id}#`)
+    ? key.id.slice(outer.id.length + 1)
+    : undefined;
+
+// What one core reads from its rules: Sites' own lookups and the ones
+// `SiteRules` lets other modules make.
+const readerOf = (o: { readonly fixture: boolean }) => {
+  const rules = o.fixture ? everyRule : everyRule.filter((r) => !FIXTURES.has(r.site));
+  const ruleOf = (site: string) => rules.find((r) => r.site === site);
+  // Whether SponsorBlock covers a site's items: the planner plans a
+  // segments step only there, and is silent elsewhere.
+  const sponsorBlockCovers = (site: string) => ruleOf(site)?.sponsorBlock !== undefined;
+  const pacingOf = (site: string) => ruleOf(site)?.pacing ?? unruled;
+  const thumbnailRuleOf = (site: string) => ruleOf(site)?.thumbnails ?? unruledThumbnails;
+  const accountOf = (site: string) => pacingOf(site).account ?? unruled.account!;
+  const signInRuleOf = (site: string) => {
+    const r = ruleOf(site)?.signIn;
+    return r === false ? undefined : r;
+  };
+  // Whether a site takes a sign-in at all: not SponsorBlock's API, nor pixiv,
+  // whose downloader reads a token and no cookie.
+  const takesSignIn = (site: string) => ruleOf(site)?.signIn !== false;
+  // A site's hosts, whose cookies its sign-in holds: its rule's, or the
+  // generic site's own host.
+  const hostsOf = (site: string): ReadonlyArray<string> => ruleOf(site)?.hosts ?? [hostOfKey(site)];
+  // A site's home: its first host's root.
+  const homeOf = (site: string): string => `https://${hostsOf(site)[0] ?? site}/`;
+  // The page a sign-in's actions open: Get access the site's home,
+  // where the signed-in account finds what it lacks; Sign in and Sign in
+  // with another account the rule's sign-in page, else that home.
+  const signInPageOf = (site: string, access = false): string =>
+    access ? homeOf(site) : (signInRuleOf(site)?.page ?? homeOf(site));
+  // What Explore clears before a person signs in with another account
+  // (`SignInRule.account`): the account's name and the hosts whose cookies
+  // go; nothing for a site whose rule names no such account.
+  const otherAccountOf = (
+    site: string,
+  ): { readonly account: string; readonly clear: ReadonlyArray<string> } | undefined => {
+    const account = signInRuleOf(site)?.account;
+    return account === undefined
+      ? undefined
+      : { account: account.name, clear: [...hostsOf(site), ...account.hosts] };
+  };
+  // The cookies that hold a site's signed-in session (`SignInRule.session`).
+  const sessionCookiesOf = (site: string): ReadonlyArray<string> =>
+    signInRuleOf(site)?.session ?? [];
+  // What a site that demands a site proof says of it (`SiteRule.siteProof`).
+  const siteProofOf = (site: string) => ruleOf(site)?.siteProof;
+  // The base of the SponsorBlock API that covers a site's items.
+  const sponsorBlockOf = (site: string) => ruleOf(site)?.sponsorBlock;
+  // An item's id as its names show it (`{id}`): what the site rule says, or
+  // for the generic site the last segment of the link's path.  Only the
+  // rendered field; the item is still known by its whole id.
+  const namedId = (item: ItemKey) => {
+    const rule = ruleOf(item.site);
+    return rule === undefined ? lastSegment(item.id) : (rule.named?.(item.id) ?? item.id);
+  };
+  // A catch-all extractor, such as yt-dlp's `generic`, is the ladder's last
+  // rung (`ladderFor`): a link reaches it only when no other downloader
+  // reads it; a ladder whose every downloader says it can't read the link
+  // fails `unsupported_link` (`endOf`).  Why: a podcast's feed and a blog's
+  // embedded video still download, and a known site never loses its link
+  // to a catch-all.
+  const downloaders: ReadonlyArray<Downloader> = o.fixture
+    ? [fixture, gallerydl, ytdlp]
+    : [gallerydl, ytdlp];
+  // The site a host belongs to, as for a link on it.
+  const siteOfHost = (host: string) => {
+    const h = host.replace(/^www\./, "");
+    return ruleOfHost(rules, h)?.site ?? genericKey(h);
+  };
+  // The site key a typed key names, or nothing: a rule's site is itself, a
+  // host a rule claims is that rule's site, and any other dotted host or IP
+  // literal is a generic site's key, in the form links store hosts in
+  // (lowercase, punycode, no `www.`), as is a single label written with its
+  // trailing dot (`genericKey`).  A bare single label no rule names is
+  // none.
+  const keyOf = (key: string): string | undefined => {
+    const k = key.trim().toLowerCase();
+    if (ruleOf(k) !== undefined) return k;
+    if (k === "" || /[\s/?#@\\]/.test(k)) return undefined;
+    const v6 = k.startsWith("[") && k.endsWith("]") && net.isIPv6(k.slice(1, -1));
+    if (!v6 && k.includes(":")) return undefined;
+    let host: string;
+    try {
+      host = new URL(`http://${k}`).hostname;
+    } catch {
+      return undefined;
+    }
+    host = host.replace(/^www\./, "");
+    return v6 || host.includes(".") || ruleOfHost(rules, host) !== undefined
+      ? siteOfHost(host)
+      : undefined;
+  };
+  // A link's site and what its rule reads it to name, or why it names
+  // nothing, read from the link without its trackers (`withoutTrackers`), so a
+  // pasted link and the links downloaders report key alike.
+  const readLink = (
+    link: string,
+  ):
+    | {
+        readonly u: URL;
+        readonly host: string;
+        readonly site: string;
+        readonly rule: SiteRule | undefined;
+        readonly named: Named;
+        // The unwrapped link's media fragment `t=`, which keying drops.
+        readonly fragment: string | null;
+      }
+    | Extract<Recognized, { _tag: "ignored" }> => {
+    let u: URL;
+    try {
+      u = new URL(withoutTrackers(link));
+    } catch {
+      return { _tag: "ignored", code: "not_media", params: {} };
+    }
+    if (u.protocol !== "http:" && u.protocol !== "https:")
+      return {
+        _tag: "ignored",
+        code: "unsupported_scheme",
+        params: { scheme: u.protocol.slice(0, -1) },
+      };
+    const fragment = new URLSearchParams(u.hash.replace(/^#/, "")).get("t");
+    u.hash = "";
+    const host = u.hostname.replace(/^www\./, "");
+    const rule = ruleOfHost(rules, host);
+    // A link no known site claims names an item of the generic site for its
+    // host, known by its path and query.
+    const named: Named = rule === undefined ? { item: `${u.pathname}${u.search}` } : rule.names(u);
+    return { u, host, site: rule?.site ?? genericKey(host), rule, named, fragment };
+  };
+  // Whether a link names an account's own list, as Watch Later.
+  const ownList = (link: string) => {
+    const read = readLink(link);
+    return !("_tag" in read) && read.named.list?.mine === true;
+  };
+
+  // Worked out once per link, since it depends on the link alone and the
+  // core asks it of every task's link at each plan; emptied when full, so a
+  // list of many links can't grow it without bound.
+  const recognized = new Map<string, Recognized>();
+  const recognize = (link: string): Recognized => {
+    const known = recognized.get(link);
+    if (known !== undefined) return known;
+    if (recognized.size >= 10_000) recognized.clear();
+    const r = recognizeOnce(link);
+    recognized.set(link, r);
+    return r;
+  };
+  const recognizeOnce = (link: string): Recognized => {
+    const read = readLink(link);
+    if ("_tag" in read) return read;
+    const { u, host, site, rule, named } = read;
+    // A subdomain's links, on a site whose subdomains are its own, are
+    // typed as its rule's host's, as a Bandcamp artist's are.
+    const libraryType =
+      rule?.types?.[host] ??
+      (rule?.subdomains === true
+        ? rule.types?.[rule.hosts.find((h) => host.endsWith(`.${h}`)) ?? ""]
+        : undefined);
+    const shared = named.share?.list;
+    const list: Extract<Recognized, { _tag: "link" }>["list"] =
+      named.list === undefined
+        ? shared === undefined
+          ? undefined
+          : { kind: shared, entryWord: entryWordFor(rule, shared) }
+        : {
+            kind: named.list.kind,
+            entryWord: entryWordFor(rule, named.list.kind),
+            ...(named.list.byName === true ? {} : { key: { site, id: named.list.id } }),
+          };
+    // A media fragment's start stays on the cleaned link, which a task
+    // keeps as its input; it keys nothing.
+    // Only a link naming an item starts somewhere in it.
+    const names = list === undefined ? "item" : named.item === undefined ? "list" : "both";
+    const fragment = names === "list" ? null : read.fragment;
+    const kept = fragment !== null && timeMs(fragment.split(",")[0]) !== undefined;
+    const start =
+      names === "list"
+        ? undefined
+        : (linkStart(u, rule?.start) ?? (kept ? timeMs(fragment.split(",")[0]) : undefined));
+    return {
+      _tag: "link",
+      cleaned: kept ? `${u.href}#t=${fragment}` : u.href,
+      site,
+      names,
+      ...(named.item === undefined || named.itemByName === true
+        ? {}
+        : { item: { site, id: named.item } }),
+      ...(list === undefined ? {} : { list }),
+      ...(libraryType === undefined ? {} : { libraryType }),
+      ...(start === undefined ? {} : { start }),
+      ...(rule === undefined ? { unclaimed: true as const } : {}),
+      taken: downloaders.some((d) => d.claims(u.href) !== "no"),
+    };
+  };
+
+  // The list a downloader's link for one names (a listing's header, a list
+  // entry): the list the link names, or, where its site's rule names no list
+  // there, the item it names, which turned out to have entries, as a generic
+  // site's feed or a post with an embedded video does.  Absent when the link
+  // says neither, as a clip's.  A list entry may name its list by a name,
+  // such as a channel's handle; a header never does (`byName: false`), since
+  // that would key one list twice: its listing names it by the site's id,
+  // in its link or as the account it reports (`account`).
+  const listKeyOf = (link: string, byName = true, account?: string): ItemKey | undefined => {
+    const read = readLink(link);
+    if ("_tag" in read) return undefined;
+    const list = read.named.list;
+    if (list?.forAccount !== undefined && account !== undefined)
+      return { site: read.site, id: list.forAccount(account) };
+    const named = list?.byName === true || (list === undefined && read.named.itemByName === true);
+    if (named && !byName) return undefined;
+    const id = list?.id ?? read.named.item;
+    return id === undefined ? undefined : { site: read.site, id };
+  };
+
+  // What a link names, as its site's order of downloaders is kept by.
+  const shapeOfLink = (link: string): Shape | undefined => {
+    const read = readLink(link);
+    return "_tag" in read ? undefined : shapeOf(read.named);
+  };
+  // Whether a link names an account's page, which its listing keys by the
+  // account's own id (see docs/adr/0010-items-keyed-by-site-id.md).
+  const ofAnAccount = (link: string) => {
+    const read = readLink(link);
+    return !("_tag" in read) && read.named.list?.forAccount !== undefined;
+  };
+  // The item a downloader's link names, as its offer's or an item entry's,
+  // or, where the link names it only by a name the site lets change, the
+  // site's own id the downloader reports beside it (`Offer.siteId`), so a
+  // renamed SoundCloud track stays one item.
+  const itemKeyOf = (link: string, siteId?: string): ItemKey | undefined => {
+    const r = recognize(link);
+    if (r._tag !== "link") return undefined;
+    if (r.item !== undefined || siteId === undefined) return r.item;
+    const read = readLink(link);
+    return !("_tag" in read) && read.named.itemByName === true
+      ? { site: read.site, id: siteId }
+      : undefined;
+  };
+  // The failure a refused link ends its step with, naming its site.
+  const refusedAt = (link: string) => {
+    const r = recognize(link);
+    return {
+      _tag: "failed",
+      failure: { code: "site_refused", params: { site: r._tag === "link" ? r.site : "" } },
+    } as const;
+  };
+  // The sites with a rule of their own that take a sign-in, most popular
+  // first (`popularSites`), then the rest by name.
+  const rank = (site: string) => {
+    const i = popularSites.findIndex((p) => siteOfHost(p.host) === site);
+    return i < 0 ? popularSites.length : i;
+  };
+  const signInSites = rules
+    .filter((r) => r.signIn !== false)
+    .toSorted((a, b) => rank(a.site) - rank(b.site) || a.name.localeCompare(b.name, "en"))
+    .map((r) => r.site);
+  return {
+    signInSites,
+    names: rules.map((r): SiteName => ({
+      site: r.site,
+      name: r.name,
+      ...(r.home === false ? {} : { home: homeOf(r.site) }),
+    })),
+    popular: popularSites.map((p): Required<SiteName> => {
+      const site = siteOfHost(p.host);
+      return { site, name: ruleOf(site)?.name ?? p.name, home: homeOf(site) };
+    }),
+    downloaders,
+    siteOfHost,
+    keyOf,
+    readLink,
+    recognize,
+    shapeOf: shapeOfLink,
+    listKeyOf,
+    ofAnAccount,
+    ownList,
+    itemKeyOf,
+    refusedAt,
+    sponsorBlockCovers,
+    sponsorBlockOf,
+    pacingOf,
+    thumbnailRuleOf,
+    accountOf,
+    signInRuleOf,
+    takesSignIn,
+    siteProofOf,
+    hostsOf,
+    ruled: (site: string): boolean => ruleOf(site) !== undefined,
+    entryWordOf: (site: string, kind?: ListKind, tab?: Tab) =>
+      entryWordFor(ruleOf(site), kind, tab),
+    embeddedFrom: (pasted: string, media: string) => {
+      const p = recognize(pasted);
+      const m = recognize(media);
+      if (p._tag !== "link" || m._tag !== "link" || p.site === m.site) return undefined;
+      const host = new URL(p.cleaned).hostname.replace(/^www\./, "");
+      const hosts = hostsOf(m.site);
+      if (hosts.some((h) => host === h || host.endsWith(`.${h}`))) return undefined;
+      return {
+        site: m.site,
+        host: hosts[0]!,
+        entryWord: entryWordFor(ruleOf(m.site), undefined),
+        page: host,
+      };
+    },
+    homeOf,
+    signInPageOf,
+    otherAccountOf,
+    sessionCookiesOf,
+    namedId,
+  };
+};
+// The sites Explore's Home offers a person past the ones they download
+// from, in this order, which also leads the Sign-ins list: the sites people
+// most often go to for what Arroxy downloads.  Kept by a host each and keyed as a link at it is, so a site
+// that gains a rule keeps its place under its rule's key and name.
+// `name` words a site that has no rule yet, whose generic name would be
+// its host.
+const popularSites: ReadonlyArray<{ readonly host: string; readonly name: string }> = [
+  { host: "youtube.com", name: "YouTube" },
+  { host: "tiktok.com", name: "TikTok" },
+  { host: "instagram.com", name: "Instagram" },
+  { host: "x.com", name: "X" },
+  { host: "reddit.com", name: "Reddit" },
+  { host: "soundcloud.com", name: "SoundCloud" },
+  { host: "bandcamp.com", name: "Bandcamp" },
+  { host: "vimeo.com", name: "Vimeo" },
+];
+/** A site as the schema serves it; `home` absent for a key no person visits. */
+export interface SiteName {
+  readonly site: string;
+  readonly name: string;
+  readonly home?: string;
+}
+
+// A site's name for people, by every rule this build has, not one
+// core's `SiteRules`, so the core's English needs no core to word a
+// message; a user's core never keys a site "fixture" but for a
+// single-label host of that name.  The generic site, which has no
+// rule, is known by its host, which is its name.
+export const siteName = (site: string): string =>
+  everyRule.find((r) => r.site === site)?.name ?? site;
+
+const READER = Symbol("site rules' reader");
+// The rules one core goes by: every rule this build ships, and the
+// fixture site's, with its downloader, only in a dev or test core
+// (`--fixture-site`), so no user's core has a test site.  Every answer
+// about a site, by link, host or key, comes from these rules, so a core
+// without the fixture site reads its links and its key as any other host's.
+export interface SiteRules {
+  // The sites that take a sign-in, most popular first (the order of `popular`,
+  // then the rest by name): the order every list of sign-ins shows.
+  readonly signInSites: ReadonlyArray<string>;
+  // Each of these rules' sites by its name for people, with the page a
+  // client opens to visit it, as the core serves them.
+  readonly names: ReadonlyArray<SiteName>;
+  // The sites Explore's Home offers past the ones a person downloads from,
+  // in order, each keyed as a link at its host is, with its name and home.
+  readonly popular: ReadonlyArray<Required<SiteName>>;
+  readonly recognize: (link: string) => Recognized;
+  // What a link names, as the order of its site's downloaders is kept by
+  // (`orders.ts`); nothing for a link Sites can't read.
+  readonly shapeOf: (link: string) => Shape | undefined;
+  readonly listKeyOf: (link: string, byName?: boolean, account?: string) => ItemKey | undefined;
+  readonly hostsOf: (site: string) => ReadonlyArray<string>;
+  // Whether a site key is one a rule names, not a host no rule knows.
+  readonly ruled: (site: string) => boolean;
+  // What the site calls its lists' entries, given a list's kind and, for a
+  // channel's tab, which one.
+  readonly entryWordOf: (site: string, kind?: ListKind, tab?: Tab) => EntryWord;
+  // Where a pasted link's media came from when another site serves it, as
+  // a page's embedded video is: that site, its host as a person reads it
+  // and what it calls its media, and the page's own host (`page`).  Nothing where the media's own link is at
+  // the pasted link's site, or where the pasted host is one of the media's
+  // site's or under one, as a site's own short link is (`on.soundcloud.com`,
+  // `v.redd.it`).
+  readonly embeddedFrom: (
+    pasted: string,
+    media: string,
+  ) =>
+    | {
+        readonly site: string;
+        readonly host: string;
+        readonly entryWord: EntryWord;
+        readonly page: string;
+      }
+    | undefined;
+  // The site key a typed key names, or nothing for a mistyped one.
+  readonly keyOf: (key: string) => string | undefined;
+  readonly signInPageOf: (site: string, access?: boolean) => string;
+  readonly otherAccountOf: (
+    site: string,
+  ) => { readonly account: string; readonly clear: ReadonlyArray<string> } | undefined;
+  readonly sessionCookiesOf: (site: string) => ReadonlyArray<string>;
+  readonly takesSignIn: (site: string) => boolean;
+  readonly namedId: (item: ItemKey) => string;
+  readonly sponsorBlockCovers: (site: string) => boolean;
+  // Sites' own reads, which only it makes.
+  readonly [READER]: ReturnType<typeof readerOf>;
+}
+// A site as a person names it, by its key, a host, a link or its name for
+// people, with the site's hosts: a link is read as `recognize` reads it, so
+// an embed's page is its site; anything else as a typed key (`keyOf`), else
+// as a rule's name, case aside, as messages and clients show it ("Ember
+// Quay").  Nothing for a word that names no site.
+export const siteOfWord = (
+  rules: SiteRules,
+  word: string,
+): { readonly site: string; readonly hosts: ReadonlyArray<string> } | undefined => {
+  const w = word.trim();
+  const named = () => rules.names.find((n) => n.name.toLowerCase() === w.toLowerCase())?.site;
+  const site = /^[a-z][a-z0-9+.-]*:\/\//i.test(w)
+    ? ((r) => (r._tag === "link" ? r.site : undefined))(rules.recognize(w))
+    : (rules.keyOf(w) ?? named());
+  return site === undefined ? undefined : { site, hosts: rules.hostsOf(site) };
+};
+// The site keys a site filter's words pick: each word as typed, and the
+// site it names (`siteOfWord`), so every record type's site filter takes a
+// key, a host, a link or a name alike.
+export const siteKeysOf = (rules: SiteRules, words: ReadonlyArray<string>): ReadonlySet<string> =>
+  new Set(words.flatMap((w) => [w, siteOfWord(rules, w)?.site ?? w]));
+export const siteRules = (o: { readonly fixture: boolean }): SiteRules => {
+  const r = readerOf(o);
+  return {
+    signInSites: r.signInSites,
+    names: r.names,
+    popular: r.popular,
+    recognize: r.recognize,
+    shapeOf: r.shapeOf,
+    listKeyOf: r.listKeyOf,
+    hostsOf: r.hostsOf,
+    ruled: r.ruled,
+    entryWordOf: r.entryWordOf,
+    embeddedFrom: r.embeddedFrom,
+    keyOf: r.keyOf,
+    signInPageOf: r.signInPageOf,
+    otherAccountOf: r.otherAccountOf,
+    sessionCookiesOf: r.sessionCookiesOf,
+    takesSignIn: r.takesSignIn,
+    namedId: r.namedId,
+    sponsorBlockCovers: r.sponsorBlockCovers,
+    [READER]: r,
+  };
+};
+
+// ---- Probes and fetches.
+
+// What a probe learned: the item, or for a list (`offer.list` set) the
+// list, keyed by the item the probe was asked for, else as `recognize`
+// names it from the offer's own link.
+// An offer as Sites hands it on: the downloader's, and whether the item
+// needed a sign-in, which only Sites knows (see `Who`).
+export type SiteOffer = Offer & { readonly signInNeeded?: true };
+export interface Probed {
+  readonly item: ItemKey;
+  readonly offer: SiteOffer;
+  // Kept unread by Tasks and handed back to the fetch.
+  readonly fetchData: FetchData;
+}
+export interface FetchData {
+  readonly downloader: string;
+  readonly version: string; // of Sites' own envelope
+  readonly tool?: string; // the main tool's version that made the data
+  readonly route: string; // the route it was made on
+  readonly staleAt?: string;
+  // Who the probe went out as, which every fetch from this data goes out
+  // as too, and the key the task keeps the item's identity by (`Who`): the
+  // probe's own, or, for an offer a listing gave, its item's.
+  readonly identity: Identity["_tag"];
+  readonly who: string;
+  readonly link: string; // the item's own link, which the manifest may refuse
+  readonly data: Json;
+}
+
+// A probe's request to walk the link's list, if it is one (ARCHITECTURE.md,
+// Lists): the downloader lists it into these handlers as it pages through
+// it, and they decide from each batch whether it goes on.  Absent, a probe
+// gets the link's item alone, or a list link's own offer with nothing
+// listed.
+//
+// The handlers are the core's: a defect in one ends the step as the core's
+// failure, never as the downloader's error, so it is never retried as one.
+// A batch may come again after a restarted attempt, or after a downloader
+// that found the cursor's row moved listed from the top again; nothing
+// here drops it.
+export interface SitesWalk {
+  // The engine filters asked for; the downloader applies at the site those
+  // it can, which each batch names.
+  readonly filters: ReadonlyArray<Filter>;
+  // A batch's cursor from an earlier walk of this list, to list on right
+  // after that batch's last row.
+  readonly cursor?: Json;
+  // Once, before any rows: the list's key, from its header's own link.
+  readonly list: (list: ItemKey, header: ListHeader) => Effect.Effect<void>;
+  // Each batch in listing order, with the cursor right after its last row,
+  // and the fields of `filters` the downloader applied at the site, which
+  // the rows already meet.  A row whose link names nothing a key can be
+  // made of is left out and counted in `unrecognized`, so a batch may come
+  // empty, with its cursor.  `enough` stops the listing, and the probe ends
+  // at once.
+  readonly entries: (
+    rows: ReadonlyArray<WalkRow>,
+    cursor: Json,
+    appliedAtSite: ReadonlyArray<Filter["field"]>,
+    unrecognized: number,
+  ) => Effect.Effect<"more" | "enough">;
+}
+// One listed row with what it leads to recognized, the link its own task or
+// walk goes to, and, where the listing gave the item's whole offer, what an
+// entry probe would have learned (kept as a fresh offer too); but an offer
+// the site's video downloader takes over is only kept, and the row gives
+// the part kinds it holds (`holds`).
+export interface WalkRow extends ListedRow {
+  readonly link: string;
+  readonly probed?: Probed;
+}
+
+// SponsorBlock's segments, in ms, as Sites gets them for a video.  `none`
+// says why there are none: SponsorBlock has none for it yet, or couldn't be
+// reached within `SEGMENTS_WAIT`; either way the video is delivered uncut.
+export interface SkipSegment {
+  readonly start: number;
+  readonly end: number;
+  readonly category: string;
+}
+export interface Segments {
+  readonly segments: ReadonlyArray<SkipSegment>;
+  readonly none?: "none_yet" | "unreachable";
+}
+
+const VERSION = "4"; // of the fetch data's envelope
+const BACKOFFS = [5, 30, 120, 600].map((s) => s * 1_000_000);
+// How long a segments step waits out an outage before it ends with none.
+const SEGMENTS_WAIT = 15 * 60 * 1_000_000;
+const COOLDOWN = 15 * 60 * 1_000_000; // when a site says slow down but not for how long
+// A limit set for longer than this is a quota, not a request to slow down:
+// its hold says when it resets (`holdOf`).
+const QUOTA_FROM = 60 * 60 * 1_000_000;
+const NOT_YET = 15 * 60 * 1_000_000; // when an item served later doesn't say when
+const ACCOUNT_CHECK = 60 * 60 * 1_000_000; // until a held account is tried again unasked
+// How long a step's retries outlive its last backoff when nothing ends
+// them, as when its task is paused or its end came while no daemon ran: a
+// step quiet that long starts its ladder over.
+const FORGET = 24 * 60 * 60 * 1_000_000;
+// What fresh offers may hold at once, in characters of their JSON: a
+// YouTube video's yt-dlp data is a few hundred kB, a post's a few.  Past it
+// the oldest go, and their items are probed again.
+const FRESH_BUDGET = 64 * 1024 * 1024;
+// How long a fresh offer answers another probe, whatever its downloader
+// says of its links' expiry: a post or video may change at its site, which
+// only a new probe sees.
+const FRESH_FOR = 60 * 60 * 1_000_000;
+// Each downloader's main tool, whose version its fetch data records.
+const mainTool = (d: Downloader): ToolName | undefined => d.tools.probe[0];
+
+const unset = { get: Effect.succeed(undefined), changes: Stream.empty };
+const constant = <A>(a: A) => ({ get: Effect.succeed(a), changes: Stream.empty });
+
+// Gentle downloads' factor: it scales every spacing, anonymous included,
+// the site rules' and a thumbnail allowance's, never as values that
+// replace them; signed in, it also scales the account's spacing and
+// divides its hourly budget (`accountPacing`).
+const factorOf = (g: Gentle) =>
+  g === "off" ? 1 : g === "balanced" ? 3 : g === "careful" ? 8 : Math.max(1, g.factor);
+
+// Event keys Sites' holds wake on.  A cooldown and a backoff are bound to
+// their route, so they also wake on the route setting changing.
+const pacingKey = (site: string) => `pacing:${site}`;
+// Every hold a probe or fetch answers wakes on it too, so a step held at a
+// site a newer manifest refuses is offered again and meets its refusal.
+const REFUSALS_KEY = "refusals";
+const wakesOnRefusal = <E extends { readonly _tag: string }>(e: E): E =>
+  e._tag === "hold" && "hold" in e
+    ? ({ ...e, hold: { ...(e.hold as Hold), keys: [...(e.hold as Hold).keys, REFUSALS_KEY] } } as E)
+    : e;
+
+// How a downloader step ends beyond `Ended`: its data went stale or its
+// offer changed, so the task probes again (ARCHITECTURE.md, Engines, "The
+// resolver inside Sites").
+export type SiteEnded<A> = Ended<A> | { readonly _tag: "reprobe" };
+
+// `ended` when the step finished at once, as a link no downloader takes does.
+export type Started =
+  | { readonly _tag: "started" }
+  | { readonly _tag: "hold"; readonly hold: Hold }
+  | { readonly _tag: "ended" };
+
+// What Sites reads of the core's settings, each read at an attempt's start,
+// so a change applies from each step's next attempt.
+export interface SitesSettings {
+  // The route a request to `link` goes out on (settings.ts, `routeTo`).
+  readonly routeTo: (link?: string) => Effect.Effect<Route, unknown>;
+  readonly gentle: Effect.Effect<Gentle, unknown>; // what the user set, else what it ships as
+  readonly connections: Effect.Effect<number | undefined, unknown>; // unset: each tool's own
+  // The user's own key for a site (`site_key.<site>`), never served or logged;
+  // unset, the downloader's shared one.
+  readonly siteKey: (site: string) => Effect.Effect<string | undefined, unknown>;
+}
+
+// The kind of request a step makes, which a cooldown may narrow to: a
+// probe, the media's fetch, an extra's subtitles or thumbnail, or
+// SponsorBlock's segments.
+export type Request = "probe" | "fetch" | "subtitles" | "thumbnail" | "segments";
+// What one attempt goes out as, which the gate's state is keyed by.
+interface Attempt {
+  readonly site: string;
+  readonly route: string; // its key
+  readonly identity: Identity["_tag"];
+  readonly request: Request;
+}
+// What one attempt runs: a downloader's call, or a request Sites makes
+// itself, as SponsorBlock's, on the attempt's route.
+interface Runner<A> {
+  readonly engine: string;
+  readonly tools: ReadonlyArray<ToolName>;
+  readonly siteProofs: boolean; // its attempts may ask for one (`Run.siteProof`)
+  readonly routes: ReadonlyArray<RouteKind>;
+  readonly attempt: (
+    run: Run,
+    r: ProbeReport,
+    route: Route,
+    identity: Identity,
+    // Sites' own requests in this attempt go as this browser.
+    browser: Browser,
+    // Signed in, which sign-in: its cookies' hash (`Credential.hash`).
+    account: string | undefined,
+  ) => Effect.Effect<A, DownloaderError, Scope.Scope | Spawner | FileSystem.FileSystem>;
+}
+const runnerOf = <A>(
+  d: Downloader,
+  call: "probe" | "fetch",
+  attempt: (
+    inst: Instance,
+    run: Run,
+    r: ProbeReport,
+    route: Route,
+    identity: Identity,
+    account: string | undefined,
+  ) => Effect.Effect<A, DownloaderError, Scope.Scope>,
+): Runner<A> => ({
+  engine: d.id,
+  tools: d.tools[call],
+  siteProofs: d.siteProofs === true,
+  routes: d.routes,
+  attempt: (run, r, route, identity, _browser, account) =>
+    Effect.flatMap(d.open({ identity, route: toolsRoute(route) }), (inst) =>
+      attempt(inst, run, r, route, identity, account),
+    ),
+});
+
+// ---- A probe's ceilings.
+//
+// One downloader's probe is stopped, its scope closed with every process it
+// started, when it has made more than PROBE_REQUESTS requests, a listing
+// PROBE_REQUESTS_PER_ROW more for each row it has listed or reached
+// (`ProbeReport.requests`), answering `too_many`; or when it has reported
+// nothing for PROBE_SILENCE beyond the spacing it was told to keep between
+// its requests, answering `too_slow`.  The time the core takes to take a
+// report, such as a walk's batch, or to answer a site-proof ask is never
+// the probe's silence, nor is a wait the tool announced
+// (`ProbeReport.waiting`), such as gallery-dl's until a rate limit resets,
+// which it then goes on from: ended there, a walk resumed later reads its
+// rows before the cursor again and meets the same limit at the same place.
+// But a probe that announces more than PROBE_WAITS of them in a row, longer
+// than the spacing it keeps between requests, with no row listed or progress
+// made between, is stopped as silent too
+// (`too_slow`): gallery-dl's Facebook photo set waits a minute, announced,
+// for each photo whose file it can't find, and without end otherwise.
+// Why these numbers: the costliest item probe measured made 14 requests
+// (Instagram's highlights), and a runaway about 270 (yt-dlp on a Reddit
+// gallery post, signed in); a TikTok profile through gallery-dl costs 16
+// requests a post, which a list's allowance must pass.  Silence rather
+// than total time, since Careful spaces a tool's requests at Instagram
+// 48 s apart signed out and 64 s signed in, more under a stricter Gentle
+// level, so any honest total would be too long to catch a hang.  All four
+// are starting values.
+// A fetch has neither: a download is thousands of requests by nature, and
+// a tool's own pass after one, such as yt-dlp's fixup of a large file,
+// runs silent for minutes.
+// Both are the downloader's answers (`too_many`, `too_slow`), which back off
+// as a broken connection does, never final, so a stall on a dead route keeps
+// backing off.
+const PROBE_REQUESTS = 40;
+const PROBE_REQUESTS_PER_ROW = 20;
+const PROBE_SILENCE: Micros = 2 * 60 * 1_000_000;
+const PROBE_WAITS = 5;
+const ceilingHit = (why: "too_many" | "too_slow"): DownloaderError => ({
+  _tag: "engine_error",
+  code: why,
+  class: { _tag: "downloader", why },
+});
+// Runs `probe` with `run` and `report` watched for the ceilings.
+const ceilinged = <A, R>(
+  run: Run,
+  report: ProbeReport,
+  probe: (run: Run, report: ProbeReport) => Effect.Effect<A, DownloaderError, R>,
+): Effect.Effect<A, DownloaderError, R> =>
+  Effect.gen(function* () {
+    const spacingMs = (yield* run.spacing.get) ?? 0;
+    const quiet = PROBE_SILENCE + spacingMs * 1000;
+    const hit = yield* Deferred.make<never, DownloaderError>();
+    // When the silence ends unless the probe reports again.
+    let due = (yield* now) + quiet;
+    let taking = 0; // reports and asks the core is still taking
+    let rows = 0;
+    let waits = 0; // announced waits in a row, with no row or progress between
+    let done = 0;
+    const taken = <B>(e: Effect.Effect<B>, wait: Micros = 0) =>
+      Effect.suspend(() => {
+        taking++;
+        return e;
+      }).pipe(
+        Effect.ensuring(
+          Effect.map(now, (t) => {
+            taking--;
+            due = Math.max(due, t + wait + quiet);
+          }),
+        ),
+      );
+    const watched: ProbeReport = {
+      progress: (p) =>
+        taken(
+          Effect.suspend(() => {
+            if ((p.done ?? 0) > done) waits = 0;
+            done = Math.max(done, p.done ?? 0);
+            return report.progress(p);
+          }),
+        ),
+      notice: (n) => taken(report.notice(n)),
+      strategy: (s) => taken(report.strategy(s)),
+      list: (h) => taken(report.list(h)),
+      entries: (es, cursor) =>
+        taken(
+          Effect.suspend(() => {
+            rows += es.length;
+            if (es.length > 0) waits = 0;
+            return report.entries(es, cursor);
+          }),
+        ),
+      requests: (n, reached) =>
+        taken(
+          Effect.suspend(() =>
+            n > PROBE_REQUESTS + PROBE_REQUESTS_PER_ROW * Math.max(rows, reached ?? 0)
+              ? Effect.asVoid(Deferred.fail(hit, ceilingHit("too_many")))
+              : report.requests(n, reached),
+          ),
+        ),
+      waiting: (ms) =>
+        taken(
+          Effect.suspend(() =>
+            // The tool's own sleep between requests, the spacing it was told to
+            // keep, is no wait it announces for the site.
+            ms > spacingMs + 1 && ++waits > PROBE_WAITS
+              ? Effect.asVoid(Deferred.fail(hit, ceilingHit("too_slow")))
+              : report.waiting(ms),
+          ),
+          ms * 1000,
+        ),
+    };
+    const ask = run.siteProof;
+    const asked: Run = ask === undefined ? run : { ...run, siteProof: (b) => taken(ask(b)) };
+    // Wakes as the silence would end, and again while the core takes a report.
+    const silence = Effect.gen(function* () {
+      for (;;) {
+        const t = yield* now;
+        if (taking === 0 && t >= due) return yield* Effect.fail(ceilingHit("too_slow"));
+        yield* Effect.sleep(
+          Duration.millis(Math.ceil(Math.max(taking > 0 ? quiet : due - t, 1) / 1000)),
+        );
+      }
+    });
+    return yield* Effect.raceFirst(
+      probe(asked, watched),
+      Effect.raceFirst(Deferred.await(hit), silence),
+    );
+  });
+
+// What one downloader's probe of one link answered outside any task
+// (`probeAlone`): the probe or its error, the requests its tool reported,
+// the rows its listing gave, its longest silence in ms as the ceiling
+// counts silence, and the ceilings that applied to it: the request one for
+// the rows it gave or reached, the silence one with its spacing.
+export interface AloneProbe {
+  readonly outcome: Exit.Exit<Probe, DownloaderError>;
+  readonly requests: number;
+  readonly rows: number;
+  readonly quietest: number;
+  readonly ceiling: { readonly requests: number; readonly silence: number };
+}
+// The census's probe (`pnpm census`): downloader `engine` reads `link` as
+// `identity`, with the tools and the run an attempt of Sites gets under the
+// settings Arroxy ships (the site's spacing floor for the tool's own
+// requests, scaled by the shipped Gentle level; its site proof where the
+// rule demands one and `minters` is given; signed in, the account's
+// cookies.txt, its `file` and its `text`) and the probe's ceilings, listing
+// up to `rows` entries of a list.  Unlike a step's attempt it is never
+// paced, held or recorded: the caller spaces its probes and keeps what they
+// answered.
+export const probeAlone = (a: {
+  readonly rules: SiteRules;
+  readonly engine: string;
+  readonly link: string;
+  readonly identity: Identity;
+  readonly tools: Run["tools"];
+  readonly cookies?: { readonly file: string; readonly text: string };
+  readonly rows: number;
+  // One item inside what the link answers, as a hand-off names it
+  // (`Instance.probe`'s `own`): probed alone, never walked.
+  readonly own?: string;
+  readonly cacheDir: string;
+  readonly scratch: string;
+  readonly http: HttpClient.HttpClient;
+  readonly minters?: Minters;
+}): Effect.Effect<AloneProbe, never, Scope.Scope | Spawner | FileSystem.FileSystem> =>
+  Effect.gen(function* () {
+    const reader = a.rules[READER];
+    const d = reader.downloaders.find((x) => x.id === a.engine);
+    if (d === undefined) return yield* Effect.die(new Error(`no downloader ${a.engine}`));
+    const r = reader.recognize(a.link);
+    const site = r._tag === "link" ? r.site : undefined;
+    const rule = site === undefined ? unruled : reader.pacingOf(site);
+    const credential =
+      a.cookies === undefined || site === undefined
+        ? undefined
+        : ({
+            site,
+            source: "file" as const,
+            cookies: parseCookiesTxt(a.cookies.text),
+            hash: "",
+          } satisfies Credential);
+    const floor =
+      Math.max(
+        rule.spacing[0],
+        credential === undefined ? 0 : (rule.account ?? unruled.account!).spacing[0],
+      ) * factorOf(shippedSettings["gentle"] as Gentle);
+    const proof =
+      d.siteProofs === true && site !== undefined ? reader.siteProofOf(site) : undefined;
+    const { bgutils, "js-runtime": js } = a.tools;
+    const minting =
+      a.minters !== undefined &&
+      bgutils !== undefined &&
+      js !== undefined &&
+      proof?.identities.includes(a.identity._tag) === true;
+    const run: Run = {
+      tools: a.tools,
+      http: credential === undefined ? a.http : requestsAs(credential)(a.http),
+      ...(a.cookies === undefined ? {} : { cookies: { file: a.cookies.file } }),
+      ...(minting
+        ? {
+            siteProof: (binding: string) =>
+              Effect.map(
+                aside(
+                  a.minters!.proof({
+                    site: site!,
+                    route: routeKey({ _tag: "direct" }),
+                    home: proof!.home,
+                    client: a.http,
+                    tools: { bgutils: bgutils!, js: js! },
+                    binding,
+                  }),
+                ),
+                (p) => p.proof,
+              ),
+          }
+        : {}),
+      spacing: floor === 0 ? unset : constant(floor),
+      rate: unset,
+      cacheDir: a.cacheDir,
+      scratch: a.scratch,
+    };
+    let requests = 0;
+    let rows = 0;
+    let reached = 0;
+    // The longest silence, and when the current one began, as the ceiling
+    // counts them: a report ends one, a wait the tool announces and a site
+    // proof being made push its start past their end.
+    let quietest: Micros = 0;
+    let quietFrom = yield* now;
+    const quietAt = (t: Micros) => {
+      quietest = Math.max(quietest, t - quietFrom);
+      quietFrom = Math.max(quietFrom, t);
+    };
+    const heard = <B>(e: Effect.Effect<B>) => Effect.andThen(Effect.map(now, quietAt), e);
+    const aside = <B>(e: Effect.Effect<B>) =>
+      Effect.andThen(
+        Effect.map(now, quietAt),
+        Effect.ensuring(
+          e,
+          Effect.map(now, (t) => {
+            quietFrom = Math.max(quietFrom, t);
+          }),
+        ),
+      );
+    const report: ProbeReport = {
+      progress: () => heard(Effect.void),
+      notice: () => heard(Effect.void),
+      strategy: () => heard(Effect.void),
+      list: () => heard(Effect.void),
+      entries: (es) =>
+        heard(
+          Effect.sync(() => {
+            rows += es.length;
+            return rows >= a.rows ? ("enough" as const) : ("more" as const);
+          }),
+        ),
+      requests: (n, at) =>
+        heard(
+          Effect.sync(() => {
+            requests = Math.max(requests, n);
+            reached = Math.max(reached, at ?? 0);
+          }),
+        ),
+      waiting: (ms) =>
+        Effect.map(now, (t) => {
+          quietAt(t);
+          quietFrom = Math.max(quietFrom, t + ms * 1000);
+        }),
+    };
+    const outcome = yield* Effect.exit(
+      ceilinged(run, report, (run, report) =>
+        Effect.flatMap(d.open({ identity: a.identity, route: { _tag: "direct" } }), (inst) =>
+          inst.probe({
+            link: a.link,
+            ...(a.own !== undefined
+              ? { own: a.own }
+              : {
+                  walk: { filters: [], ...(reader.ofAnAccount(a.link) ? { account: true } : {}) },
+                }),
+            run,
+            report,
+          }),
+        ),
+      ),
+    );
+    quietAt(yield* now);
+    return {
+      outcome,
+      requests,
+      rows,
+      quietest: Math.round(quietest / 1000),
+      ceiling: {
+        requests: PROBE_REQUESTS + PROBE_REQUESTS_PER_ROW * Math.max(rows, reached),
+        silence: PROBE_SILENCE / 1000 + floor,
+      },
+    };
+  });
+
+// Who a step's attempt goes out as.  A downloader step starts anonymous, or
+// signed in where the user chose that for its site or every site, or where
+// the site's rule says so and the site has a working sign-in, but never
+// while the site's sign-in is Off.  An account's own list, such as
+// YouTube's Watch Later and liked videos or X's and Reddit's home feeds,
+// goes out only as the site's sign-in from its first attempt, waiting for
+// one where the site has none or its sign-in is Off, and neither its
+// probe nor its fetch ever switches to anonymous; an item in it starts as
+// any item does.  A probe whose ladder ends asking for a sign-in (`endOf`),
+// or a fetch's error a sign-in may answer, switches the item to the other
+// identity once, signed in from the top of the signed-in order, with why
+// (`SignInWhy`), on a site whose sign-in is Off too, where the step then
+// waits for a sign-in with turning it on as its fix.  What only another
+// account gets past once no identity is left to try waits for one: an
+// account the site refused or that can't see the item, or a refusal for a
+// reason the contract names that an account may pass, an age gate
+// (`age_restricted`) or a members-only item (`members_only`), with getting
+// access or signing in with another account as its fixes; any other
+// failure the contract names fails with it.  A probe goes on as it at once, in
+// the same step, so the step waits only for what its next attempt meets,
+// such as the "until a sign-in" hold where the site lacks one, which holds
+// only steps that need the account and lifts on "site signed in".  An offer
+// carries the identity it was probed as, and says the item needed a sign-in
+// when it went out signed in only after its anonymous probe, or the
+// anonymous follow of the share that led to it, was refused, or as an
+// account's own list, or as a gone private item's retry
+// (`SignInRule.privateLooksGone`), and every fetch from it goes out as it,
+// whatever the start choice says since; an identity error at a fetch
+// switches the item and probes it again.  The switch stays with the task's
+// later probes of the same item and their resumes, never with another
+// item's, such as an entry probe or a task a list adds.  Why: the account
+// goes out only when it's needed or chosen, which keeps it clear of
+// signed-in limits and bans, a hold is only for what Arroxy expects to
+// lift, which on an Off site only the user's mode change does, a Watch
+// Later list's public entries don't all go out signed in, and an entry
+// probe's offer answers the probe of its entry's task, which starts
+// anonymous too; a fetch's data is what that identity saw, such as the
+// listing gallery-dl's picks index.  An account's own list is the account's
+// alone: a site tells an anonymous request it doesn't exist, as YouTube
+// does Watch Later, which would read as removed at its site.
+//
+// `Who`, worked out before the attempt starts: `key` names the item (or the
+// link, where it names none) in the task, which a switch is kept by;
+// `switched`: the task's steps for it have no other identity to try, since
+// an identity error already switched them, it is an account's own list or a
+// gone item was retried signed in, so another error switches no more.
+interface Who {
+  readonly key: string;
+  readonly identity: Identity["_tag"];
+  readonly switched: boolean;
+}
+// What `Effect.uninterruptibleMask` hands its body: the effect it wraps
+// made interruptible again.
+type Restore = <X, E, R>(effect: Effect.Effect<X, E, R>) => Effect.Effect<X, E, R>;
+// An attempt ready to run in the step's own fiber (`start`'s `inFiber`),
+// from a mask whose `restore` it is given.
+interface InFiber {
+  readonly _tag: "run";
+  readonly runIn: (restore: Restore) => Effect.Effect<void>;
+}
+// What a step goes on to in its own fiber once an attempt ends: another
+// attempt, the hold it meets, or how it ends, as an answer it found with no
+// request, which `start` reports as every end from the fiber.
+type Next<A> = Started | InFiber | { readonly _tag: "end"; readonly e: SiteEnded<A> };
+// How a step goes on after its attempt succeeded (`start`'s `goesOn`), as a
+// probe hands an offer off: `prepare` runs first, interruptible, as a look
+// at a sign-in that may read the browser does, then gives the step's next.
+interface GoesOn<A> {
+  readonly prepare: Effect.Effect<Effect.Effect<Next<A>>>;
+}
+// An attempt's end that offers its step again at once, as `who`, from the
+// step's own fiber: a probe switching identity, or a sign-in replaced by
+// another source's working one.  Never seen past `start`.
+interface Again {
+  readonly _tag: "again";
+  readonly who: Who;
+}
+// An attempt's end that passes its step to the next downloader of the
+// ladder, from the step's own fiber (`start`'s `elsewhere`): at once where
+// the downloader sent no request (`sent` false), else after the site's
+// spacing, as any attempt waits.  Never seen past `start`.
+interface Elsewhere {
+  readonly _tag: "elsewhere";
+  readonly sent: boolean;
+}
+const identityOf = (tag: Identity["_tag"], site: string): Identity =>
+  tag === "signed_in" ? { _tag: "signed_in", site } : { _tag: "anonymous" };
+const HOUR = 60 * 60 * 1_000_000;
+// How long a task keeps its steps' switched identity: a task quiet longer
+// starts anonymous again.
+const KEEP_IDENTITY = 30 * 24 * HOUR;
+
+// SponsorBlock's API (https://wiki.sponsor.ajay.app/w/API_Docs): the skip
+// segments of the categories asked; 404 means none yet, 429 the API's
+// limit, which is SponsorBlock's site-wide.
+const anyRoute: ReadonlyArray<RouteKind> = ["direct", "http_proxy", "socks_proxy"];
+const sponsorBlock = (
+  base: string,
+  id: string,
+  categories: ReadonlyArray<string>,
+  duration: number | undefined,
+): Runner<Segments> => ({
+  engine: SPONSORBLOCK,
+  tools: [],
+  siteProofs: false,
+  routes: anyRoute,
+  attempt: (run) =>
+    Effect.gen(function* () {
+      const fail = (cls: DownloaderError) => Effect.fail(cls);
+      const url = `${base}/skipSegments?videoID=${encodeURIComponent(id)}&categories=${encodeURIComponent(JSON.stringify(categories))}`;
+      const broke = (e: unknown) =>
+        coded("connection", { _tag: "backoff", noAnswer: true }, String(e));
+      const res = yield* run.http.get(url).pipe(Effect.mapError(broke));
+      if (res.status === 404) return { segments: [], none: "none_yet" } satisfies Segments;
+      if (res.status === 429) {
+        const after = Number(res.headers["retry-after"]);
+        return yield* fail(
+          coded("rate_limited", {
+            _tag: "cooldown",
+            on: "site",
+            ...(Number.isFinite(after) && after >= 0 ? { after: after * 1000 } : {}),
+          }),
+        );
+      }
+      if (res.status >= 500) return yield* fail(coded("unavailable", { _tag: "backoff" }));
+      if (res.status !== 200)
+        return yield* fail(
+          coded("http_status", { _tag: "downloader", why: "unreadable" }, String(res.status)),
+        );
+      // A body that isn't JSON was an answer all the same.
+      const body = yield* res.json.pipe(
+        Effect.mapError((e) => coded("connection", { _tag: "backoff" }, String(e))),
+      );
+      const segments = segmentsOf(body, categories, duration);
+      return segments.length === 0
+        ? ({ segments, none: "none_yet" } satisfies Segments)
+        : ({ segments } satisfies Segments);
+    }),
+});
+type DownloaderClassOf = Extract<DownloaderError, { readonly _tag: "engine_error" }>["class"];
+// Whether an engine's or Sites' own error code is a failure the contract
+// names with no parameters, as `live_not_supported_yet`, or with the
+// step's site alone, as `geo_restricted`, or one of the few that carry the
+// engine's own parameters (`files_unsupported`): a step ends with it in
+// place of `engine_error`.  Undefined for any other code.
+const namedFailure = (
+  code: string,
+  site: string,
+  params?: { readonly [k: string]: Json },
+): Failed | undefined =>
+  code === "files_unsupported" &&
+  typeof params?.["names"] === "string" &&
+  typeof params["count"] === "number"
+    ? { code, params: { names: params["names"], count: params["count"] } }
+    : isUnparamed(code)
+      ? { code, params: {} }
+      : isSiteOnly(code)
+        ? { code, params: { site } }
+        : undefined;
+// The failure a wall's reason names, as the site gave it, which names the
+// step's site and whether an account tried (`siteReasons`); a wall says it
+// in its class, never in its code, so the two can't disagree.
+const wallFailures: { readonly [R in WallReason]?: SiteReason } = {
+  age: "age_restricted",
+  members: "members_only",
+};
+// The failure the contract names for `x`: a wall's reason, else its code's.
+const namedOf = (x: DownloaderError, site: string, signedIn: boolean): Failed | undefined => {
+  if (x._tag !== "engine_error") return undefined;
+  if (x.class._tag !== "wall") return namedFailure(x.code, site, x.params);
+  const code = wallFailures[x.class.reason];
+  return code === undefined ? undefined : { code, params: { site, signedIn } };
+};
+
+// Why a step's item went out signed in, kept with the switch: the site's
+// wall's reason, the ladder's (`endOf`), or that it is an account's own
+// list; and the turns before it.  Or a wait the site's answer to an
+// account ended on, for another account or source: the sign-in it refused
+// (`refused`), the account that can't see the item, one not old enough or
+// not a member, or a source that doesn't know its browser.
+// `refusedSignIn`: the account the site refused the item
+// (`signInAccount`), kept with a switch either way, so it never asks
+// again; only another account lifts it.
+export interface SignInWhy {
+  readonly why:
+    | WallReason
+    | "connection"
+    | "unknown"
+    | "own_list"
+    | "chosen"
+    | "refused"
+    | "no_access"
+    | "account_age"
+    | "account_members"
+    | "user_agent";
+  readonly tried: ReadonlyArray<Tried>;
+  readonly refusedSignIn?: string;
+  // The switch was a better file's upgrade of an item that already has its
+  // signed-out offer, which stands when the sign-in can't give it
+  // (`upgradeOf`), as after a restart or once the sign-in is gone.
+  readonly upgrade?: true;
+}
+// The why a `sites_identities` row kept, if a core wrote one.
+const keptWhy = (kept: string | null | undefined): SignInWhy | undefined => {
+  if (kept === null || kept === undefined) return undefined;
+  try {
+    const j = JSON.parse(kept) as SignInWhy;
+    if (typeof j.why === "string" && Array.isArray(j.tried)) return j;
+  } catch {
+    // a row no core wrote: as if it kept nothing
+  }
+  return undefined;
+};
+// One downloader's turn at a step's probe and what it answered: its own
+// `why`, or the site's word, a wall's reason or `gone`.  `until`: when an
+// allowance resets, as the downloader said.
+export interface Tried {
+  readonly engine: string;
+  readonly identity: Identity["_tag"];
+  readonly answer: DownloaderWhy | WallReason | "gone";
+  readonly until?: string;
+}
+// What a sign-in hold says it waits for: what the switch kept, that the
+// sign-in expired, or that the user chose signed-in downloads.
+export type HeldWhy = SignInWhy["why"] | "expired";
+// The waits Try now passes, by trying the item without a sign-in: the cause
+// is Arroxy's inference, or the user's own choice.
+const triable: ReadonlySet<HeldWhy> = new Set(["unknown", "connection", "chosen"]);
+// The failures that say what was tried before them.
+const triedCodes: ReadonlySet<string> = new Set([
+  "unsupported_link",
+  "not_read",
+  "no_access",
+  "sign_in_failed",
+  "age_restricted",
+  "members_only",
+  "sign_in_off",
+]);
+// An ended step as it is, a failure of `triedCodes` with the turns before it.
+const withTried = <A>(e: SiteEnded<A>, turns: ReadonlyArray<Tried>): SiteEnded<A> =>
+  e._tag === "failed" && triedCodes.has(e.failure.code) && turns.length > 0
+    ? ({
+        ...e,
+        failure: {
+          ...e.failure,
+          params: { ...e.failure.params, tried: wireTried(turns) },
+        },
+      } as SiteEnded<A>)
+    : e;
+// The turns as a client lists them.
+const wireTried = (turns: ReadonlyArray<Tried>) =>
+  turns.map(({ engine, identity, answer }) => ({ engine, identity, answer }));
+// How a probe's ladder ends that no downloader read the link in, from its
+// turns as the step's identity:
+// - `unsupported_link`: every one said it doesn't read the link;
+// - `allowance`: a downloader's own allowance is spent: a hold until it
+//   resets, after which the ladder starts again from its top;
+// - `sign_in`: signed out, at a site whose sign-in is on and was never
+//   tried for the item, an answer a sign-in may change: the step goes on
+//   signed in, waiting for a sign-in where the site has none; `why`, the
+//   wall's reason where the site said one, `connection` where it turned the
+//   connection away, else `unknown`; `orGone`: every downloader that read
+//   the link found it gone, so with no working sign-in the item ends gone
+//   (`privateLooksGone`).  Only the task's own probe goes signed in for a
+//   page read empty, not read or gone; an entry's probe, or a task a list
+//   added, only for a refusal or the site's wall, so a downloader that
+//   breaks never sends a whole list to the account;
+// - `gone`: removed at its site, as every downloader that read it said;
+// - `backoff`: only a probe's ceilings stopped it, which says nothing sure
+//   about the page;
+// - `failed`: a person must act: `refusal`, the account tried and was
+//   refused, as before the ladder (a wait for another account, or a
+//   wall's reason); `off`, the site's sign-in is Off and a sign-in might have
+//   changed an answer; else `not_read`, or the failure the last turn's
+//   code that names one named (Sites keeps it beside the turns).
+// `site.signIn`: `none` where the site takes no sign-in; `site.switched`:
+// the step's item already went out as the other identity; `site.own`: the
+// task's own probe, never an entry's or that of a task a list added.
+export type LadderEnd =
+  | { readonly _tag: "unsupported_link" | "allowance" | "gone" | "backoff" }
+  | {
+      readonly _tag: "sign_in";
+      readonly why: WallReason | "connection" | "unknown";
+      readonly orGone?: true;
+    }
+  | { readonly _tag: "failed"; readonly on: "refusal" | "off" | "not_read" };
+const isWallReason = (a: Tried["answer"]): a is WallReason =>
+  a === "sign_in" || a === "age" || a === "members" || a === "private";
+const isRefusal = (a: Tried["answer"]) =>
+  a === "refused" || a === "turned_away" || a === "bot_check" || isWallReason(a);
+// What a sign-in may change: a refusal, a page read empty or not read, and
+// a private item that reads as gone.  A judgment, kept here alone.
+const signInMayChange = (a: Tried["answer"]) =>
+  isRefusal(a) || a === "nothing" || a === "unreadable" || a === "gone";
+// Why a ladder's answers ask for a sign-in: the wall's reason where the site
+// said one, `connection` where it turned the connection away, else `unknown`.
+const whyOfAnswers = (answers: ReadonlyArray<Tried["answer"]>) =>
+  answers.find(isWallReason) ??
+  (answers.some((a) => a === "bot_check" || a === "turned_away") ? "connection" : "unknown");
+export const endOf = (
+  trail: ReadonlyArray<Tried>,
+  site: {
+    readonly signIn: "none" | "off" | "on";
+    readonly switched: boolean;
+    readonly own: boolean;
+  },
+): LadderEnd => {
+  const identity = trail.at(-1)?.identity ?? "anonymous";
+  const answers = trail
+    .filter((t) => t.identity === identity && t.answer !== "no_reader")
+    .map((t) => t.answer);
+  if (answers.length === 0) return { _tag: "unsupported_link" };
+  if (answers.includes("allowance")) return { _tag: "allowance" };
+  const refusal = answers.some(isRefusal);
+  // Gone only where every downloader that read the link said so: one that
+  // couldn't read it, found nothing or was refused is no evidence of a
+  // removal, as signed out a real profile and a mistyped one read alike.
+  const gone = answers.every((a) => a === "gone");
+  const mayChange = site.own ? signInMayChange : isRefusal;
+  if (identity === "anonymous" && !site.switched && site.signIn === "on" && answers.some(mayChange))
+    return {
+      _tag: "sign_in",
+      why: whyOfAnswers(answers),
+      ...(gone ? { orGone: true as const } : {}),
+    };
+  if (gone) return { _tag: "gone" };
+  if (answers.every((a) => a === "too_many" || a === "too_slow")) return { _tag: "backoff" };
+  return {
+    _tag: "failed",
+    on:
+      refusal && (identity === "signed_in" || site.switched)
+        ? "refusal"
+        : site.signIn === "off" && answers.some(mayChange)
+          ? "off"
+          : "not_read",
+  };
+};
+type Unparamed = {
+  [C in keyof typeof failures]: keyof (typeof failures)[C]["params"] extends never ? C : never;
+}[keyof typeof failures];
+const isUnparamed = (code: string): code is Unparamed =>
+  Object.hasOwn(failures, code) &&
+  Object.keys(failures[code as keyof typeof failures].params).length === 0;
+type SiteOnly = {
+  [C in keyof typeof failures]: [keyof (typeof failures)[C]["params"]] extends ["site"]
+    ? ["site"] extends [keyof (typeof failures)[C]["params"]]
+      ? C
+      : never
+    : never;
+}[keyof typeof failures];
+const isSiteOnly = (code: string): code is SiteOnly => {
+  if (!Object.hasOwn(failures, code)) return false;
+  const keys = Object.keys(failures[code as keyof typeof failures].params);
+  return keys.length === 1 && keys[0] === "site";
+};
+// An error of Sites' own requests, classed as a downloader's would be.
+const coded = (code: string, cls: DownloaderClassOf, raw?: string): DownloaderError => ({
+  _tag: "engine_error",
+  code,
+  class: cls,
+  ...(raw === undefined ? {} : { raw }),
+});
+// A link at a site the manifest refuses (ARCHITECTURE.md, Engines, "The
+// core refuses the sites its manifest names"), met inside an attempt: a
+// share's hop, or a running attempt a newer manifest refuses.  Final, so
+// no other identity or downloader is tried.
+const refusal = (link: string): DownloaderError => coded("site_refused", { _tag: "final" }, link);
+// Skip segments of the categories asked, in ms, in order; anything else the
+// API answers is left out.  So is a segment timed on a video of another
+// length, an older cut of it, by yt-dlp's rule (its SponsorBlock
+// postprocessor): the video's `duration` (ms) and the one SponsorBlock
+// recorded at least 1 s apart, unless under 5 s and 5% of the segment;
+// and a `[0, 0]` one, which labels the whole video.
+const segmentsOf = (
+  body: unknown,
+  categories: ReadonlyArray<string>,
+  duration: number | undefined,
+): ReadonlyArray<SkipSegment> =>
+  (Array.isArray(body) ? body : [])
+    .flatMap((x: unknown): ReadonlyArray<SkipSegment> => {
+      if (typeof x !== "object" || x === null) return [];
+      const o = x as { readonly [k: string]: unknown };
+      const seg = o["segment"];
+      const category = o["category"];
+      const action = o["actionType"];
+      if (
+        !Array.isArray(seg) ||
+        typeof seg[0] !== "number" ||
+        typeof seg[1] !== "number" ||
+        typeof category !== "string" ||
+        !categories.includes(category) ||
+        (action !== undefined && action !== "skip")
+      )
+        return [];
+      const start = Math.round(seg[0] * 1000);
+      const end = Math.round(seg[1] * 1000);
+      if (end <= start) return [];
+      const recorded = o["videoDuration"];
+      if (duration !== undefined && typeof recorded === "number" && recorded > 0) {
+        const gap = Math.abs(duration - recorded * 1000);
+        if (gap >= 1000 && !(gap < 5000 && gap / (end - start) < 0.05)) return [];
+      }
+      return [{ start, end, category }];
+    })
+    .toSorted((a, b) => a.start - b.start);
+
+// When a cooldown or a backoff holds: from `since` until `until` on the
+// wall clock, and `stamp`, the core's stamp time as it began, which Try
+// now's `tryAt` is compared with (ARCHITECTURE.md, Waits, "A held step is
+// offered again").
+interface Span {
+  readonly since: Micros;
+  readonly until: Micros;
+  readonly stamp: Micros;
+}
+// Whether Try now lets an attempt through a hold: only an anonymous one,
+// with a Try now newer than the hold (ARCHITECTURE.md, Waits, "Try now is
+// `tryAt`").
+const triesPast = (a: Attempt, tryAt: Micros | undefined, held: Span) =>
+  tryAt !== undefined && a.identity === "anonymous" && tryAt > held.stamp;
+// A hold begun while the clock ran ahead, as a wrong RTC or a restored
+// snapshot sets it, begins at `at` instead, for as long as it was to last
+// (ARCHITECTURE.md, Waits, "A held step is offered again").  Its stamp
+// stays: the stamp clock never goes back.
+const rebased = <S extends Span>(s: S, at: Micros): S =>
+  s.since > at ? { ...s, since: at, until: at + (s.until - s.since) } : s;
+
+// A cooldown: it holds every step at its site on its route, narrowed to one
+// identity or one kind of request where the class says so (`outcomeOf`).
+// `trial`: the one step Try now let through.
+interface Limit extends Span {
+  // Set where a limit is given a length over `QUOTA_FROM`, and kept as it
+  // is extended or tried again; no Try now passes it.  Only its span is
+  // stored, so after a restart a limit whose extension or doubling went
+  // past `QUOTA_FROM` reads as one too.
+  quota?: true;
+  readonly site: string;
+  readonly route: string;
+  readonly identity?: Identity["_tag"];
+  readonly request?: string;
+  trial?: string;
+}
+// `e` with `secret` left out of what the downloader said, which a log, a
+// failure's words and a diagnostics record may carry.
+const withoutSecret = (e: DownloaderError, secret: string): DownloaderError =>
+  e._tag === "engine_error" && e.raw !== undefined && e.raw.includes(secret)
+    ? { ...e, raw: e.raw.split(secret).join("<redacted>") }
+    : e;
+// A downloader's allowance, by site, route and downloader; the key a hold on
+// it wakes on.
+const allowanceKey = (site: string, route: string, engine: string) =>
+  `${site}\0${route}\0${engine}`;
+const allowanceWakeKey = (site: string, engine: string) => `allowance:${site}:${engine}`;
+// What a cooldown holds, which keys it.
+type LimitOn = Omit<Limit, keyof Span | "trial" | "quota">;
+const limitKey = (l: LimitOn) =>
+  [
+    "cooldown",
+    l.site,
+    l.route,
+    ...(l.identity === undefined ? [] : [`as=${l.identity}`]),
+    ...(l.request === undefined ? [] : [`request=${l.request}`]),
+  ].join(":");
+const covers = (l: Limit, a: Attempt) =>
+  l.site === a.site &&
+  l.route === a.route &&
+  (l.identity === undefined || l.identity === a.identity) &&
+  (l.request === undefined || l.request === a.request);
+
+// A downloader's offer or header whose own link names nothing Sites can key:
+// the adapter and the site rules disagree, which no retry, other downloader
+// or sign-in mends.
+const noKey = (code: "no_item_id" | "no_list_id", link: string): DownloaderError => ({
+  _tag: "engine_error",
+  code,
+  class: { _tag: "final" },
+  raw: link,
+});
+// A share link as what it shares: its redirects followed as Firefox
+// follows a link opened from its address bar, by `browser`, which goes on
+// its probe's route and as its identity, until a link that isn't one,
+// which it gives without trackers.  A site that refuses the request may
+// take another identity, one that answers it gone has removed
+// what was shared, and one that answers with no redirect, as an expired
+// sign-in may be answered too, takes the identity ladder and fails
+// `share_not_followed` at its end.  A share that leads anywhere but to what
+// it names, a post or a list of its kind that its own rules name on the
+// share's site, fails that code at once: never a page they key only by its
+// path, such as a sign-in page, nor the account's own feed, as Reddit sends
+// a dead share to its subreddit.  A link that is no share link is given as
+// it is.  Each hop is a navigation, as a site may refuse a client that
+// names no browser and Instagram redirects nothing but a navigation; and
+// as a share shown only to a site's members and an expired sign-in both
+// get no redirect, the site's "still signed in?" request tells the two
+// apart.
+const followShare = (
+  readLink: ReturnType<typeof readerOf>["readLink"],
+  link: string,
+  browser: Browser,
+  refuses: (link: string) => boolean,
+) =>
+  Effect.gen(function* () {
+    const first = readLink(link);
+    if ("_tag" in first || first.named.share === undefined) return link;
+    const shares = first.named.share;
+    let at = link;
+    for (let hops = 0; hops <= MAX_REDIRECTS; hops++) {
+      if (refuses(at)) return yield* Effect.fail(refusal(at));
+      const read = readLink(at);
+      if ("_tag" in read) break;
+      if (read.named.share === undefined) {
+        const list = read.named.list;
+        const named =
+          shares.list === undefined
+            ? read.named.item !== undefined
+            : list?.kind === shares.list && list.byPath !== true && list.mine !== true;
+        if (read.site !== first.site || !named) break;
+        return read.u.href;
+      }
+      if (hops === MAX_REDIRECTS) break;
+      const res = yield* browser
+        .get(at, { _tag: "navigation" })
+        .pipe(
+          Effect.mapError((e) =>
+            coded("connection", { _tag: "backoff", noAnswer: true }, String(e)),
+          ),
+        );
+      yield* Effect.ignore(res.text);
+      const location = res.headers["location"];
+      if (res.status === 429)
+        return yield* Effect.fail(coded("rate_limited", { _tag: "cooldown", on: "site" }));
+      if (res.status >= 500) return yield* Effect.fail(coded("unavailable", { _tag: "backoff" }));
+      if (challenged(res.status, res.headers))
+        return yield* Effect.fail(
+          coded("challenge", { _tag: "downloader", why: "bot_check" }, String(res.status)),
+        );
+      if (res.status === 401 || res.status === 403)
+        return yield* Effect.fail(
+          coded("refused", { _tag: "downloader", why: "refused" }, String(res.status)),
+        );
+      if (res.status === 404 || res.status === 410)
+        return yield* Effect.fail<DownloaderError>({ _tag: "gone" });
+      // No redirect, as a site may answer a share it shows only its
+      // members, or an expired sign-in.
+      if (res.status < 300 || res.status >= 400 || location === undefined)
+        return yield* Effect.fail(
+          coded("share_not_followed", { _tag: "downloader", why: "refused" }),
+        );
+      at = new URL(location, at).href;
+    }
+    return yield* Effect.fail(coded("share_not_followed", { _tag: "downloader", why: "nothing" }));
+  });
+// An anti-bot challenge, as Cloudflare marks one: the site refuses the
+// client, not the account.
+const challenged = (status: number, headers: { readonly [k: string]: string | undefined }) =>
+  (status === 403 || status === 503) && headers["cf-mitigated"]?.toLowerCase() === "challenge";
+// ---- Thumbnails for clients (see docs/adr/0011-every-request-on-the-users-route.md): every picture a client shows comes
+// from the core, fetched on the route, so a user on a proxy never reaches a
+// site outside it.
+
+// The width a client's picture wants: the thumbnail nearest at or above it
+// is taken, else the widest, since a client shows a few hundred at once and
+// a full-size one costs ten times the bytes.
+const THUMBNAIL_WIDTH = 480;
+// The link of the thumbnail a client gets of those a site offers, the best
+// last: the narrowest at least `THUMBNAIL_WIDTH` wide, else the widest;
+// where none says its width, the best.
+export const thumbnailLink = (offered: ReadonlyArray<Thumbnail> | undefined) => {
+  const linked = (offered ?? []).filter((t) => t.url !== undefined);
+  const sized = linked.filter((t) => t.width !== undefined);
+  if (sized.length === 0) return linked.at(-1)?.url;
+  const wide = sized.filter((t) => t.width! >= THUMBNAIL_WIDTH);
+  const pick = (from: ReadonlyArray<Thumbnail>, better: (a: number, b: number) => boolean) =>
+    from.reduce((best, t) => (better(t.width!, best.width!) ? t : best));
+  return (wide.length > 0 ? pick(wide, (a, b) => a < b) : pick(sized, (a, b) => a > b)).url;
+};
+// The pictures a client may get, never SVG, which can carry script.
+const THUMBNAIL_TYPES: ReadonlySet<string> = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "image/avif",
+]);
+// One page's bytes at most, as a sign-in check reads it.
+const PAGE_MAX = 8 * 1024 * 1024;
+// One thumbnail's bytes at most: a 1280-px JPEG is a few hundred kB.
+const THUMBNAIL_MAX = 4 * 1024 * 1024;
+// What the cache in the data folder may hold, in bytes, past which the
+// least recently served go.
+const THUMBNAIL_BUDGET = 100 * 1024 * 1024;
+// How many items' thumbnail links are kept, past which the oldest go.
+const THUMBNAIL_ROWS = 100_000;
+// The engine Sites' own thumbnail requests fail as.
+const THUMBNAILS = "thumbnails";
+// Addresses a thumbnail is never fetched from: this machine, its networks
+// and every range not routed on the internet, so a link a site or a crafted
+// listing gives can't reach a router, a NAS or a service on loopback.
+const privateAddresses = (() => {
+  const b = new net.BlockList();
+  // The IPv4 ranges match an IPv4 address written as IPv6 (`::ffff:a.b.c.d`)
+  // too; a `::ffff:0:0/96` range would match every IPv4 address.
+  for (const [a, bits] of [
+    ["0.0.0.0", 8],
+    ["10.0.0.0", 8],
+    ["100.64.0.0", 10],
+    ["127.0.0.0", 8],
+    ["169.254.0.0", 16],
+    ["172.16.0.0", 12],
+    ["192.0.0.0", 24],
+    ["192.168.0.0", 16],
+    ["198.18.0.0", 15],
+    ["224.0.0.0", 3],
+  ] as const)
+    b.addSubnet(a, bits, "ipv4");
+  for (const [a, bits] of [
+    ["::", 127],
+    ["fc00::", 7],
+    ["fe80::", 10],
+    ["ff00::", 8],
+  ] as const)
+    b.addSubnet(a, bits, "ipv6");
+  return b;
+})();
+const isPrivate = (address: string): boolean => {
+  const family = net.isIP(address);
+  return family !== 0 && privateAddresses.check(address, family === 4 ? "ipv4" : "ipv6");
+};
+// Why a thumbnail's link is never asked for, or none: a scheme but https
+// (plain http only to its site's own hosts, where its rule allows it, as
+// the fixture site's), or a host that names this machine or a private
+// address.  A name resolving to one is refused as the connection is made
+// (`guardedLookup`), on a direct route; a proxy resolves names itself.
+const thumbnailRefusal = (link: string, hosts: ReadonlyArray<string>, rule: ThumbnailRule) => {
+  let u: URL;
+  try {
+    u = new URL(link);
+  } catch {
+    return "not a link";
+  }
+  // A name's trailing dot, as in `localhost.`, names the same host.
+  const host = u.hostname
+    .replace(/^\[|\]$/g, "")
+    .replace(/\.$/, "")
+    .toLowerCase();
+  const plain = rule.http === true && hosts.includes(host);
+  if (u.protocol !== "https:" && !(u.protocol === "http:" && plain))
+    return `refused a ${u.protocol.slice(0, -1)} link`;
+  if (host === "localhost" || host.endsWith(".localhost") || isPrivate(host))
+    return "refused a private address";
+  return undefined;
+};
+// The error a direct connection to a private address fails with.
+const PRIVATE_ADDRESS = "ARROXY_PRIVATE_ADDRESS";
+// Name resolution that refuses a name with any private address, so a link
+// whose name resolves to one, now or by the time it connects, never reaches it.
+export const guardedLookup: net.LookupFunction = (hostname, options, callback) =>
+  dns.lookup(hostname, { ...options, all: true }, (err, addresses) => {
+    if (err !== null) return callback(err, "", 0);
+    const first = addresses[0];
+    if (first === undefined || addresses.some((a) => isPrivate(a.address)))
+      return callback(
+        Object.assign(new Error(`${hostname} resolves to a private address`), {
+          code: PRIVATE_ADDRESS,
+        }),
+        "",
+        0,
+      );
+    if (options.all === true)
+      return (callback as (e: null, a: Array<dns.LookupAddress>) => void)(null, addresses);
+    return callback(null, first.address, first.family);
+  });
+// Whether a request failed refusing a private address, however deep its
+// cause.
+const refusedPrivate = (e: unknown): boolean => {
+  for (let x = e, depth = 0; x !== null && typeof x === "object" && depth < 8; depth++) {
+    if ((x as { readonly code?: unknown }).code === PRIVATE_ADDRESS) return true;
+    x = (x as { readonly cause?: unknown }).cause;
+  }
+  return false;
+};
+// What a thumbnail asked of Sites answers (see docs/adr/0011-every-request-on-the-users-route.md): its bytes, with their
+// content type and their SHA-256 as its revision; `absent` for an item no
+// probe or listing gave a thumbnail of; a hold Arroxy expects to lift, as a
+// cooldown at its site or the route down; or a failure.
+export type ThumbnailAnswer =
+  | {
+      readonly _tag: "thumbnail";
+      readonly type: string;
+      readonly bytes: Uint8Array;
+      readonly revision: string;
+    }
+  | { readonly _tag: "absent" }
+  | { readonly _tag: "hold"; readonly hold: Hold }
+  | { readonly _tag: "failed"; readonly failure: Failed };
+
+// A defect in a walk's handler, which is the core's: its step fails as the
+// core's (engine `arroxy`), never classified as its downloader's error.
+class CoreFault {
+  readonly cause: Cause.Cause<unknown>;
+  constructor(cause: Cause.Cause<unknown>) {
+    this.cause = cause;
+  }
+}
+
+// A step's own retries since it last got an answer: its backoffs in a row,
+// which pick its next wait from `BACKOFFS`, its reprobes, of which only the
+// first asks for a fresh probe, and the backoff it last met, which holds it
+// until `until` on `route` alone (its key): on another route the step
+// goes, its ladder starting over there.
+interface Retries {
+  readonly backoffs: number;
+  readonly reprobes: number;
+  readonly backoff?: Span & { readonly route: string };
+}
+const noRetries: Retries = { backoffs: 0, reprobes: 0 };
+// `quiet`: the step's requests in a row that got no answer (`silent`); from
+// the second the backoff holds as `no_answer`.
+const backoffHold = (site: string, b: Span, a: Attempt, quiet: number): Hold => ({
+  code: quiet >= 2 ? "no_answer" : "backoff",
+  params: { site },
+  since: b.since,
+  until: b.until,
+  keys: [ROUTE_KEY],
+  startNow: false,
+  tryNow: a.identity === "anonymous",
+});
+
+// A step waiting on its quiet host (routes.ts, host liveness): `no_answer`
+// until the host's next check, which Try now brings forward, or while
+// another step is the host's trial, until that trial ends.
+const quietHostHold = (site: string, q: QuietHold, a: Attempt): Hold => ({
+  code: "no_answer",
+  params: { site },
+  since: q.since,
+  ...(q.until === undefined ? {} : { until: q.until }),
+  keys: q.keys,
+  startNow: false,
+  tryNow: a.identity === "anonymous",
+});
+// The origin a step's link names, whose host liveness it shares.
+const originOf = (link: string | undefined) => {
+  if (link === undefined) return undefined;
+  try {
+    const o = new URL(link).origin;
+    return o === "null" ? undefined : o;
+  } catch {
+    return undefined;
+  }
+};
+// Whether an attempt's error is the site's own word, which only a host that
+// answered gives: a removal, a wall, a refusal, a limit, a final answer or
+// a site's error page.  A downloader that read nothing or stopped, and a
+// tool that never ran, say nothing of the host.
+const answeredBy = (e: DownloaderError) => {
+  if (e._tag === "gone") return true;
+  if (e._tag === "spawn_error") return false;
+  const c = e.class;
+  return (
+    c._tag === "wall" ||
+    c._tag === "account_check" ||
+    c._tag === "final" ||
+    c._tag === "cooldown" ||
+    c._tag === "not_yet" ||
+    (c._tag === "backoff" && c.noAnswer !== true) ||
+    (c._tag === "downloader" && c.why === "refused")
+  );
+};
+
+// What Sites asks Sign-ins (signins.ts): a site's sign-in as an attempt
+// starting now uses it, which looks at its sources first; whether the user
+// chose its downloads use the sign-in; and that the site signed a
+// credential out, answered with the site's sign-in after.
+export interface SitesSignIns {
+  readonly credential: (site: string) => Effect.Effect<SignInState>;
+  readonly useOf: (site: string) => Effect.Effect<"needed" | "better" | "always">;
+  readonly isOff: (site: string) => Effect.Effect<boolean>;
+  readonly expire: (credential: Credential) => Effect.Effect<SignInState>;
+}
+
+// A scratch folder of its own under `root`, in the data folder, named
+// `prefix` and more, deleted with whatever it holds when the scope closes.
+const scratchFolder = (root: string, prefix: string) =>
+  Effect.acquireRelease(
+    Effect.orDie(Effect.andThen(files.mkdir(root), files.mkdtemp(path.join(root, prefix)))),
+    (dir) => Effect.ignore(files.remove(dir)),
+  );
+
+// A read of `b` inside the Flatpak that failed, or left out cookies it
+// couldn't decrypt, marked as the Flatpak's, with what its sandbox must
+// share for yt-dlp to read the browser that it doesn't yet; none
+// where no share would help, as where yt-dlp takes the key from KWallet.
+// `desktop`: the environment whose desktop session yt-dlp picks the
+// keyring by, which the spawner passes it (`desktopSession`).
+export const inFlatpak = (
+  read: BrowserRead,
+  flatpak: Flatpak,
+  b: BrowserSetting,
+  desktop: { readonly [k: string]: string | undefined },
+): BrowserRead => {
+  if (read._tag === "read" && read.undecrypted === undefined) return read;
+  const needs = linuxBrowserNeeds(b, desktop);
+  // Only a read that found no cookies database can lack a folder; any
+  // other can lack only the keyring, else it gets yt-dlp's reason.
+  const notFound = read._tag === "unreadable" && read.notFound === true;
+  const share = needs === undefined ? undefined : missingShare(flatpak, needs, notFound);
+  return { ...read, flatpak: share === undefined ? {} : { share } };
+};
+
+// The Browser source's read for Sign-ins: yt-dlp, which Host sets up and
+// spawns (Sites hides the tools), exports the browser's store as
+// cookies.txt text into a scratch folder under the data folder's `tmp`,
+// which each start empties; Sign-ins parses it.  Inside the
+// `flatpak`, yt-dlp looks for the browser under the host's config folder,
+// since the sandbox's own XDG_CONFIG_HOME is Arroxy's folder under
+// `~/.var/app`, and a read it keeps from the browser says what the sandbox
+// must share (`inFlatpak`).
+export const browserReader =
+  (
+    host: { readonly ensureTool: Host["ensureTool"]; readonly spawner: Host["spawner"] },
+    dataFolder: string,
+    flatpak?: Flatpak,
+  ) =>
+  (b: BrowserSetting): Effect.Effect<BrowserRead> =>
+    Effect.gen(function* () {
+      // No step waits on it, so its one call keeps the setup going.
+      const tool = yield* host.ensureTool("yt-dlp", yield* now, undefined, { outsideSteps: true });
+      if (tool._tag !== "ready")
+        return {
+          _tag: "unreadable",
+          reason: "Arroxy is still setting up yt-dlp",
+        } as const;
+      const scratch = yield* scratchFolder(path.join(dataFolder, "tmp"), "browser-");
+      const read = yield* readBrowserCookies(
+        yield* Spawner,
+        tool.ref,
+        b,
+        scratch,
+        flatpak?.configHome,
+      );
+      return flatpak === undefined ? read : inFlatpak(read, flatpak, b, process.env);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(Layer.merge(host.spawner, NodeFileSystem.layer)),
+      Effect.provideService(SpawnScope, "sites:browser"),
+    );
+
+// The browser profiles on the core's computer the Browser source's read
+// would find, for Sign-ins' picks: where yt-dlp looks, as the daemon's own
+// environment places the user's folders, so a dev or test core looks under
+// its own home (`daemonEnvironment`).
+export const browserLook = Effect.suspend(() =>
+  browserProfiles(process.platform, process.env, os.homedir()),
+).pipe(Effect.provide(NodeFileSystem.layer));
+
+// `onKey` wakes the steps held on a key; `sql`, the core's database,
+// whose `sites_*` tables Sites alone reads and writes; `stamp`, the core's
+// stamp clock (Tasks' `stamp`), which Try now's `tryAt` is read on.
+// `rules`, the site rules this core goes by; `engines`, downloaders that
+// replace the rules' own, which tests set; `freshBudget`, what fresh offers may hold
+// (`FRESH_BUDGET`), and `thumbnailBudget`, what the thumbnail cache may
+// (`THUMBNAIL_BUDGET`), which tests replace.
+export const makeSites = Effect.fn(function* (deps: {
+  readonly host: Host;
+  readonly settings: SitesSettings;
+  readonly onProgress: (step: StepRef) => Effect.Effect<void>;
+  // A notice on the step's task, which its owner keeps once an epoch.
+  readonly onNotice: (
+    step: StepRef,
+    code: string,
+    params: { readonly [k: string]: Json },
+  ) => Effect.Effect<void>;
+  readonly onKey: (key: string) => Effect.Effect<void>;
+  readonly dataFolder: string;
+  readonly sql: SqlClient.SqlClient;
+  readonly stamp: Effect.Effect<Micros, unknown>;
+  readonly signIns: SitesSignIns;
+  readonly rules: SiteRules;
+  readonly engines?: ReadonlyArray<Downloader>;
+  readonly freshBudget?: number;
+  readonly thumbnailBudget?: number;
+}) {
+  const { host, settings, onProgress, onNotice, onKey, dataFolder, sql, stamp, signIns } = deps;
+  const reader = deps.rules[READER];
+  const {
+    siteOfHost,
+    readLink,
+    recognize,
+    listKeyOf,
+    ofAnAccount,
+    ownList,
+    itemKeyOf,
+    refusedAt,
+    pacingOf,
+    thumbnailRuleOf,
+    homeOf,
+    accountOf,
+    signInRuleOf,
+    takesSignIn,
+    siteProofOf,
+    sponsorBlockOf,
+    hostsOf,
+    ruled,
+  } = reader;
+  const engines = deps.engines ?? reader.downloaders;
+  // Which account a sign-in is, as a refused wait compares it: its session
+  // cookies, so the site's other cookies rotating, as YouTube's do while a
+  // page of it is open, is never another account; all its cookies where
+  // the site names none.
+  const signInAccount = (c: Credential) => {
+    const names = signInRuleOf(c.site)?.session ?? [];
+    if (names.length === 0) return c.hash;
+    const session = c.cookies
+      .filter((k) => names.includes(k.name))
+      .map((k) => [k.domain, k.path, k.name, k.value])
+      .sort((x, y) => JSON.stringify(x).localeCompare(JSON.stringify(y)));
+    return createHash("sha256").update(JSON.stringify(session)).digest("hex");
+  };
+  const freshBudget = deps.freshBudget ?? FRESH_BUDGET;
+  const stamped = stamp.pipe(Effect.orDie);
+  // Which downloaders have a turn at a site's links, in order (`orders.ts`).
+  const orderFor: OrderFor = (site, shape, identity) =>
+    readOrders(
+      host.orders(),
+      engines.map((d) => d.id),
+    )(site, shape, identity);
+  // The downloaders a probe of `link` as `identity` tries, in order: the
+  // ladder (ARCHITECTURE.md, Engines, "The resolver inside Sites").  A link
+  // at a site with an order goes down its order, but one that names neither
+  // an item nor a list goes to a downloader that claims it as its own, as
+  // X's Spaces go to yt-dlp.  Any other link goes down the claims: at a site
+  // with a rule, the downloaders that claim it as their own, else the
+  // catch-alls, as the fixture site's items are its own downloader's and
+  // its media files yt-dlp's generic reader's; elsewhere those, then the
+  // ones that may read it, then the catch-alls.  The kind picks no
+  // downloader, so an item's offer never depends on it.
+  const ladderFor = (link: string, identity: Identity["_tag"]): ReadonlyArray<Downloader> => {
+    const read = readLink(link);
+    const claimsOf = (c: Claim) => engines.filter((d) => d.claims(link) === c);
+    const ruled = !("_tag" in read) && read.rule !== undefined;
+    if (!("_tag" in read) && read.rule !== undefined) {
+      const shape = shapeOf(read.named);
+      const order = orderFor(read.rule.site, shape, identity);
+      const own = shape === "video" ? claimsOf("yes")[0] : undefined;
+      if (order !== undefined)
+        return own !== undefined
+          ? [own]
+          : order.flatMap((id) => engines.filter((d) => d.id === id));
+    }
+    const own = claimsOf("yes");
+    if (ruled) return own.length > 0 ? own : claimsOf("catch_all");
+    return [...own, ...claimsOf("maybe"), ...claimsOf("catch_all")];
+  };
+  // Whether the manifest refuses `link`, read as it keys: without its
+  // trackers, as `recognize` cleans it (ARCHITECTURE.md, Engines, "The core
+  // refuses the sites its manifest names").  Asked before a probe, before
+  // an attempt's hold, sign-in or slot, at each hop of a share and on the
+  // probe's offer, so no engine starts for a refused link and none of
+  // Arroxy's own requests reaches a refused site; a redirect an engine
+  // follows inside its probe, such as a short link's, is met only at the
+  // offer.
+  const refused = (link: string) => {
+    const read = readLink(link);
+    return host.refuses("_tag" in read ? link : read.u.href);
+  };
+  const scope = yield* Effect.scope;
+  // Each attempt's fiber, by step, and the fibers that have begun
+  // reporting their step's end.  A step runs while its fiber is in
+  // `fibers` and not `reported`: from its start until just before its
+  // owner's `onEnd`, the time its error takes to be classified included.
+  // A fiber leaves `fibers` only once `onEnd` returns, so its owner would
+  // otherwise see the step running there.
+  const fibers = yield* FiberMap.make<string>();
+  const reported = new WeakSet<Fiber.Fiber<unknown, unknown>>();
+  const progress = new Map<string, Progress>();
+  // Each fetch's size as its downloader last gave it, by step, marked an
+  // estimate while it is the downloader's own and not the site's: kept past
+  // the attempt, so the step's pass and delivery weigh by it, until its task
+  // ends.
+  const sized = new Map<string, { readonly bytes: number; readonly estimate?: true }>();
+  // Each step's attempt, running or last ended, as the step's record shows
+  // it, kept while the daemon runs; the oldest go past `ATTEMPTS_KEPT`.
+  const attempts = new Map<string, AttemptView>();
+  // Each step's probe's turns at its ladder (`Tried`), the step's record
+  // beside its attempt, kept while the daemon runs as `attempts` are: open
+  // while the ladder goes on, through its holds, so a step offered again
+  // goes on at the next downloader; ended once the probe ends, or the
+  // ladder ends on a hold, which starts it again from its top when it
+  // lifts.  An ended ladder's turns stay to show until the next starts.
+  // `named`, by identity: the last failure a turn's error code named
+  // (`namedOf`), such as gallery-dl's files it can't use, which a ladder no
+  // downloader read ends with, whoever answered last.
+  type Trail = {
+    turns: Array<Tried>;
+    open: boolean;
+    named: { [I in Identity["_tag"]]?: Failed };
+  };
+  const trails = new Map<string, Trail>();
+  // The step's open ladder's turns, a new ladder's where it has none.
+  const trailOf = (id: string) => {
+    const t = trails.get(id);
+    if (t !== undefined && t.open) return t;
+    const fresh: Trail = { turns: [], open: true, named: {} };
+    trails.set(id, fresh);
+    return fresh;
+  };
+  // Adds a turn to the step's ladder, with the failure its error names,
+  // and gives all its turns.
+  const turned = (id: string, t: Tried, named?: Failed): ReadonlyArray<Tried> => {
+    const trail = trailOf(id);
+    trail.turns.push(t);
+    if (named !== undefined) trail.named[t.identity] = named;
+    return trail.turns;
+  };
+  // The main tool's version of each step's running attempt, which its turn's
+  // answer is counted under (`countAnswer`).
+  const versions = new Map<string, string>();
+  // Tells Host a downloader's answer to the step's turn, `ok` or the
+  // `TryAnswer`, for the day's usage report count.  Never a fixture site's.
+  const countAnswer = (id: string, a: Attempt, engine: string, answer: string) =>
+    FIXTURES.has(a.site)
+      ? Effect.void
+      : host.answered({
+          site: a.site,
+          ruled: ruled(a.site),
+          downloader: engine,
+          version: versions.get(id) ?? "unknown",
+          identity: a.identity,
+          answer,
+        });
+  const trailEnded = (id: string) => {
+    const t = trails.get(id);
+    if (t !== undefined) t.open = false;
+  };
+  // The minter whose proof each step's running attempt carried.
+  const proofsFrom = new Map<string, number>();
+  const minters = yield* makeMinters({
+    spawner: host.spawner,
+    refused,
+    userAgent: SITE_PROOF_AGENT,
+  });
+  // An attempt's `Run.siteProof`, given only to an identity the site's
+  // minter serves: each ask answered by the site's anonymous minter on the
+  // attempt's route, and whether a proof was sent recorded on the attempt;
+  // an ask answered none is the task's notice, which says why.
+  // `mint.tools` absent: the minter couldn't be set up, so every ask gets
+  // none and `site_proof_missing`, which a newer BgUtils may fix.
+  const siteProofs =
+    (
+      step: StepRef,
+      site: string,
+      mint: {
+        readonly route: Route;
+        readonly client: HttpClient.HttpClient;
+        readonly home: string;
+        readonly tools: MinterTools | undefined;
+      },
+    ) =>
+    (binding: string) =>
+      Effect.gen(function* () {
+        const tools = mint.tools;
+        const { proof, minter } =
+          tools === undefined
+            ? { proof: Option.none<string>(), minter: undefined }
+            : yield* minters.proof({
+                site,
+                route: routeKey(mint.route),
+                home: mint.home,
+                client: mint.client,
+                tools,
+                binding,
+              });
+        const id = stepId(step);
+        if (Option.isSome(proof) && minter !== undefined) proofsFrom.set(id, minter);
+        const a = attempts.get(id);
+        if (a !== undefined && a.siteProof !== "sent") {
+          attempts.set(id, { ...a, siteProof: Option.isSome(proof) ? "sent" : "none" });
+          yield* onProgress(step);
+        }
+        if (Option.isNone(proof)) yield* onNotice(step, "site_proof_missing", { site });
+        return proof;
+      });
+  // Each running attempt's link and the signal that ends it refused.
+  const refusable = new Map<
+    string,
+    { readonly link: string; readonly refusedNow: Deferred.Deferred<never, DownloaderError> }
+  >();
+  // When each segments step first met an outage, which bounds its wait.
+  const outages = new Map<string, Micros>();
+  let draining = false;
+  // Where each attempt's scratch folder, `<engine>-*`, goes: only Sites
+  // writes there, and an attempt deletes its own as it ends.  A crash
+  // leaves them, a sign-in's copy in one included, so each start deletes
+  // them all, and a crash never leaves a live sign-in behind; one that
+  // can't be deleted waits for the next start.
+  const scratchRoot = path.join(dataFolder, "tmp");
+  yield* Effect.ignore(files.remove(scratchRoot));
+
+  // ---- The gate.  Each site's requests running and when the last one
+  // started, with the gap drawn for the next, before Gentle.
+  const paced = new Map<string, { running: number; last: Micros; gap: Micros }>();
+  // The cooldowns in force, by `limitKey`, each written through to
+  // `sites_cooldowns`, whose rows each start reads back once it has
+  // deleted what ended while no daemon ran; a trial isn't kept, since no
+  // attempt outlives its daemon.  A step's retries live only in
+  // `sites_retries`, read as the step is offered, so only steps that met
+  // an error cost a row.  Pacing isn't kept: a site's spacing is seconds,
+  // and its running requests are this daemon's own.
+  const limits = new Map<string, Limit>();
+  // The downloaders whose own allowance at a site is spent, each until it
+  // resets, by site, route and downloader; written through to
+  // `sites_cooldowns` with its `downloader`, so a restart reads it back.
+  const spentAllowances = new Map<string, { until: Micros }>();
+  {
+    const at = yield* now;
+    // A step's retries written while the clock ran ahead expire no later
+    // than if they were written now, their backoff `rebased`, so they
+    // still go; every hold itself is rebased as it is read.
+    yield* sql`UPDATE sites_retries
+      SET expires = max(${at}, coalesce(until - max(0, since - ${at}), ${at})) + ${FORGET}
+      WHERE expires > max(${at}, coalesce(until - max(0, since - ${at}), ${at})) + ${FORGET}`.pipe(
+      Effect.orDie,
+    );
+    yield* sql`DELETE FROM sites_cooldowns WHERE until <= ${at}`.pipe(Effect.orDie);
+    yield* sql`DELETE FROM sites_retries WHERE expires <= ${at}`.pipe(Effect.orDie);
+    yield* sql`DELETE FROM sites_identities WHERE at <= ${at - KEEP_IDENTITY}`.pipe(Effect.orDie);
+    yield* sql`DELETE FROM sites_account_starts WHERE at <= ${at - HOUR}`.pipe(Effect.orDie);
+    const rows = yield* sql<{
+      readonly site: string;
+      readonly route: string;
+      readonly identity: string | null;
+      readonly request: string | null;
+      readonly downloader: string | null;
+      readonly since: number;
+      readonly until: number;
+      readonly stamp: number;
+    }>`SELECT site, route, identity, request, downloader, since, until, stamp
+      FROM sites_cooldowns`.pipe(Effect.orDie);
+    for (const r of rows) {
+      // A downloader's own allowance isn't a limit on the site: it never
+      // holds an attempt, and its step's ladder skips that downloader.
+      if (r.downloader !== null) {
+        spentAllowances.set(allowanceKey(r.site, r.route, r.downloader), { until: r.until });
+        continue;
+      }
+      const l: Limit = {
+        site: r.site,
+        route: r.route,
+        ...(r.identity === null ? {} : { identity: r.identity as Identity["_tag"] }),
+        ...(r.request === null ? {} : { request: r.request }),
+        since: r.since,
+        until: r.until,
+        stamp: r.stamp,
+        // Only its span is kept, so one that is long reads back as a quota.
+        ...(r.until - r.since > QUOTA_FROM ? { quota: true as const } : {}),
+      };
+      limits.set(limitKey(l), l);
+    }
+  }
+  const keepLimit = (l: Limit) =>
+    sql`INSERT OR REPLACE INTO sites_cooldowns
+      (site, route, identity, request, since, until, stamp)
+      VALUES (${l.site}, ${l.route}, ${l.identity ?? null}, ${l.request ?? null},
+        ${l.since}, ${l.until}, ${l.stamp})`.pipe(Effect.orDie, Effect.asVoid);
+  // Every cooldown `rebased` at `at`, as when the clock was set back while
+  // this daemon ran.
+  const rebaseLimits = (at: Micros) =>
+    Effect.forEach(
+      [...limits].filter(([, l]) => l.since > at),
+      ([key, l]) => {
+        const r = rebased(l, at);
+        limits.set(key, r);
+        return keepLimit(r);
+      },
+      { discard: true },
+    );
+  // The downloader's allowance at the site if it still stands at `at`.
+  const standingAllowance = (site: string, route: string, engine: string, at: Micros) => {
+    const key = allowanceKey(site, route, engine);
+    const had = spentAllowances.get(key);
+    if (had === undefined) return undefined;
+    if (had.until > at) return had;
+    spentAllowances.delete(key);
+    return undefined;
+  };
+  // A downloader's allowance at a site spent until `until`, kept for the
+  // route it ran on; one that already stands keeps the later end.
+  const recordAllowance = (site: string, route: string, engine: string, until: Micros) =>
+    Effect.gen(function* () {
+      const key = allowanceKey(site, route, engine);
+      const end = Math.max(until, spentAllowances.get(key)?.until ?? 0);
+      spentAllowances.set(key, { until: end });
+      const at = yield* now;
+      yield* sql`INSERT OR REPLACE INTO sites_cooldowns
+        (site, route, identity, request, downloader, since, until, stamp)
+        VALUES (${site}, ${route}, NULL, NULL, ${engine}, ${at}, ${end}, ${yield* stamped})`.pipe(
+        Effect.orDie,
+        Effect.asVoid,
+      );
+    });
+  // The user's own key for a site, given to the downloader that takes it.
+  const siteKeyOf = (site: string, engine: string) =>
+    engines.some((d) => d.id === engine && d.ownKeys?.includes(site) === true)
+      ? settings.siteKey(site).pipe(Effect.orDie)
+      : Effect.succeed(undefined);
+  // The wait for a downloader's allowance, until it resets or the user's own
+  // key for the site is set (`siteKeyChanged`), with the turns of the
+  // lookup's ladder that ended on it.
+  const allowanceHold = (
+    site: string,
+    engine: string,
+    at: Micros,
+    until: Micros,
+    tried?: ReadonlyArray<Tried>,
+  ) =>
+    Effect.gen(function* (): Effect.fn.Return<Hold> {
+      return {
+        code: "allowance",
+        params: {
+          site,
+          engine,
+          at: rfc3339(until),
+          own: (yield* siteKeyOf(site, engine)) !== undefined,
+          ...(tried === undefined || tried.length === 0 ? {} : { tried: wireTried(tried) }),
+        },
+        since: at,
+        until,
+        keys: [allowanceWakeKey(site, engine)],
+        startNow: false,
+        tryNow: false,
+      };
+    });
+  const dropLimit = (l: Limit) =>
+    sql`DELETE FROM sites_cooldowns WHERE site = ${l.site} AND route = ${l.route}
+      AND identity IS ${l.identity ?? null} AND request IS ${l.request ?? null}
+      AND downloader IS NULL`.pipe(Effect.orDie, Effect.asVoid);
+
+  // A step's retries at `at`, none once it got an answer or stayed quiet
+  // past `expires`.  A step of a later epoch than its task's rows ends
+  // them, as Retry's restart does.
+  const retriesOf = (step: StepRef, at: Micros) =>
+    Effect.gen(function* () {
+      const rows = yield* sql<{
+        readonly epoch: number;
+        readonly step: string;
+        readonly backoffs: number;
+        readonly reprobes: number;
+        readonly since: number | null;
+        readonly until: number | null;
+        readonly stamp: number | null;
+        readonly route: string | null;
+        readonly expires: number;
+      }>`SELECT epoch, step, backoffs, reprobes, since, until, stamp, route, expires
+        FROM sites_retries WHERE task = ${step.task}`.pipe(Effect.orDie);
+      if (rows.some((r) => r.epoch < step.epoch))
+        yield* sql`DELETE FROM sites_retries WHERE task = ${step.task} AND epoch < ${step.epoch}`.pipe(
+          Effect.orDie,
+        );
+      const r = rows.find((x) => x.epoch === step.epoch && x.step === step.kind && x.expires > at);
+      if (r === undefined) return noRetries;
+      const retries: Retries = {
+        backoffs: r.backoffs,
+        reprobes: r.reprobes,
+        ...(r.since === null || r.until === null || r.stamp === null || r.route === null
+          ? {}
+          : { backoff: { since: r.since, until: r.until, stamp: r.stamp, route: r.route } }),
+      };
+      if (retries.backoff === undefined || retries.backoff.since <= at) return retries;
+      const moved: Retries = { ...retries, backoff: rebased(retries.backoff, at) };
+      yield* keepRetries(step, moved, at);
+      return moved;
+    });
+  const forgetRetries = (step: StepRef) =>
+    sql`DELETE FROM sites_retries
+      WHERE task = ${step.task} AND epoch = ${step.epoch} AND step = ${step.kind}`.pipe(
+      Effect.orDie,
+      Effect.asVoid,
+    );
+  // Writes a step's retries, and drops every step's whose time is up.
+  const keepRetries = (step: StepRef, r: Retries, at: Micros) =>
+    Effect.andThen(
+      sql`DELETE FROM sites_retries WHERE expires <= ${at}`,
+      sql`INSERT INTO sites_retries
+        (task, epoch, step, backoffs, reprobes, since, until, stamp, route, expires)
+        VALUES (${step.task}, ${step.epoch}, ${step.kind}, ${r.backoffs}, ${r.reprobes},
+          ${r.backoff?.since ?? null}, ${r.backoff?.until ?? null}, ${r.backoff?.stamp ?? null},
+          ${r.backoff?.route ?? null}, ${Math.max(at, r.backoff?.until ?? at) + FORGET})
+        ON CONFLICT (task, epoch, step) DO UPDATE SET backoffs = excluded.backoffs,
+          reprobes = excluded.reprobes, since = excluded.since, until = excluded.until,
+          stamp = excluded.stamp, route = excluded.route, expires = excluded.expires`,
+    ).pipe(Effect.orDie, Effect.asVoid);
+  // A step's end that leaves nothing to retry, done, failed or gone,
+  // forgets its retries before its owner hears of it.
+  const closing =
+    <E extends { readonly _tag: string }>(step: StepRef, onEnd: (e: E) => Effect.Effect<void>) =>
+    (e: E) =>
+      e._tag === "done" || e._tag === "failed" || e._tag === "gone"
+        ? Effect.andThen(
+            Effect.andThen(
+              Effect.sync(() => {
+                handing.delete(stepId(step));
+                followed.delete(stepId(step));
+                accountChecks.delete(stepId(step));
+                silent.delete(stepId(step));
+                trailEnded(stepId(step));
+              }),
+              forgetRetries(step),
+            ),
+            onEnd(e),
+          )
+        : onEnd(e);
+
+  // A quota (`Limit.quota`) says when it resets.  Never Try now: a trial
+  // that fails holds twice as long, past the reset the site named.
+  const holdOf = (l: Limit, a: Attempt): Hold => ({
+    ...(l.quota === true
+      ? { code: "quota" as const, params: { site: l.site, at: rfc3339(l.until) } }
+      : { code: "cooldown" as const, params: { site: l.site } }),
+    since: l.since,
+    until: l.until,
+    keys: [limitKey(l), ROUTE_KEY],
+    startNow: false,
+    // Never on a signed-in step: a site that told an account to stop gets
+    // no request from it until the cooldown ends.
+    tryNow: a.identity === "anonymous" && l.quota !== true,
+  });
+
+  // A step Try now let up to a limit whose trial another step holds: it
+  // waits on that trial, which wakes it by the limit's key, or on the
+  // limit's end, and nothing passes it.
+  const afterTrialOf = (l: Limit, a: Attempt): Hold => ({
+    ...holdOf(l, a),
+    code: "after_trial",
+    params: { site: l.site },
+    startNow: false,
+    tryNow: false,
+  });
+
+  // The limit that holds an attempt, or none, Try now letting it through
+  // each it covers as that limit's trial: one step at a time, whose
+  // `tryAt` is newer than the limit (`triesPast`).  The trial is claimed
+  // here, as the step passes, so no second step passes while this one goes
+  // on to start; `release` lets it go when the step doesn't start after all.
+  const gateOf = (a: Attempt, id: string, at: Micros, tryAt: Micros | undefined) => {
+    const passed: Array<Limit> = [];
+    for (const [key, l] of limits) {
+      if (l.until <= at) {
+        limits.delete(key);
+        continue;
+      }
+      if (!covers(l, a)) continue;
+      const tried = l.quota !== true && triesPast(a, tryAt, l);
+      if (!tried || l.trial !== undefined) {
+        for (const p of passed) delete p.trial;
+        // Let up by Try now while another step is the trial: it waits on
+        // that trial's end, which says for it too.
+        return {
+          _tag: "hold",
+          hold: tried ? afterTrialOf(l, a) : holdOf(l, a),
+        } as const;
+      }
+      l.trial = id;
+      passed.push(l);
+    }
+    return { _tag: "pass" } as const;
+  };
+  // A trial that won't go out: the next step Try now lets through may, so
+  // the steps held on its limit wake.
+  const release = (id: string) =>
+    Effect.andThen(
+      Effect.forEach(
+        [...limits.values()].filter((l) => l.trial === id),
+        (l) => {
+          delete l.trial;
+          return onKey(limitKey(l));
+        },
+        { discard: true },
+      ),
+      host.hostEnded(id, { _tag: "none" }),
+    );
+
+  // The request cap, which Start now lifts, then the spacing since the
+  // site's last request started, scaled by Gentle, which it never does.
+  const pacing = (site: string, at: Micros, extra: number, factor: number): Hold | undefined => {
+    const p = paced.get(site);
+    if (p === undefined) return undefined;
+    const base = { code: "pacing" as const, params: { site }, since: at, keys: [pacingKey(site)] };
+    if (extra === 0 && p.running >= pacingOf(site).requests)
+      return { ...base, startNow: true, tryNow: false };
+    // Times are whole microseconds (migrations/first.ts).
+    // A start the clock has since gone back past counts as made now.
+    if (p.last > at) p.last = at;
+    const next = Math.ceil(p.last + p.gap * factor);
+    return next > at ? { ...base, until: next, startNow: false, tryNow: false } : undefined;
+  };
+
+  // Each site's account's last signed-in start, with the gap drawn for its
+  // next; after a restart, the last start its table kept and the account's
+  // shortest gap.
+  const accountLast = new Map<string, { last: Micros; gap: Micros }>();
+  const lastAccountStart = (site: string) =>
+    Effect.gen(function* () {
+      const kept = accountLast.get(site);
+      if (kept !== undefined) return kept;
+      const rows = yield* sql<{ readonly at: number | null }>`
+        SELECT max(at) AS at FROM sites_account_starts WHERE site = ${site}`.pipe(Effect.orDie);
+      const at = rows[0]?.at;
+      if (at === null || at === undefined) return undefined;
+      const last = { last: at, gap: Math.round(accountOf(site).spacing[0] * 1000) };
+      accountLast.set(site, last);
+      return last;
+    });
+  // Signed in, on top of the site's pacing: the account's spacing since its
+  // last request started, then its hourly budget, each by Gentle's factor
+  // (`factorOf`).
+  // Neither Start now nor Try now passes them (ARCHITECTURE.md, Waits,
+  // "Start now jumps the queue but never risks an account").
+  const accountPacing = (site: string, at: Micros, factor: number) =>
+    Effect.gen(function* () {
+      const base = {
+        code: "pacing",
+        params: { site },
+        since: at,
+        keys: [pacingKey(site)],
+      };
+      const p = yield* lastAccountStart(site);
+      if (p !== undefined) {
+        if (p.last > at) p.last = at;
+        const next = Math.ceil(p.last + p.gap * factor);
+        if (next > at)
+          return {
+            ...base,
+            until: next,
+            startNow: false,
+            tryNow: false,
+          } as Hold;
+      }
+      const starts = yield* sql<{
+        readonly at: number;
+      }>`SELECT at FROM sites_account_starts
+        WHERE site = ${site} AND at > ${at - HOUR} ORDER BY at`.pipe(Effect.orDie);
+      if (starts.length < Math.max(1, Math.floor(accountOf(site).hourly / factor)))
+        return undefined;
+      return {
+        ...base,
+        until: starts[0]!.at + HOUR,
+        startNow: false,
+        tryNow: false,
+      } as Hold;
+    });
+  // A signed-in request started: it counts against the account's budget,
+  // and the gap to the account's next start is drawn.
+  const accountStarted = (site: string, at: Micros) =>
+    Effect.gen(function* () {
+      const [min, max] = accountOf(site).spacing;
+      const gap = Math.round((yield* Random.nextBetween(min, max)) * 1000);
+      accountLast.set(site, { last: at, gap });
+      yield* sql`DELETE FROM sites_account_starts WHERE at <= ${at - HOUR}`.pipe(Effect.orDie);
+      yield* sql`INSERT INTO sites_account_starts (site, at) VALUES (${site}, ${at})`.pipe(
+        Effect.orDie,
+      );
+    });
+
+  // An account's start that sent no request, as a downloader's "can't read
+  // this" is: given back, so it counts toward neither the account's spacing
+  // nor its hour.
+  const accountUnstarted = (
+    site: string,
+    at: Micros,
+    before: { readonly last: Micros; readonly gap: Micros } | undefined,
+  ) =>
+    Effect.gen(function* () {
+      if (accountLast.get(site)?.last === at) {
+        if (before === undefined) accountLast.delete(site);
+        else accountLast.set(site, before);
+      }
+      yield* sql`DELETE FROM sites_account_starts WHERE site = ${site} AND at = ${at}`.pipe(
+        Effect.orDie,
+      );
+    });
+
+  // Who a probe goes out as: the identity its task's steps for the item
+  // switched to, else signed in where the user chose that for the site or
+  // every site, or where the site's rule says so and it has a working
+  // sign-in; anonymous otherwise.  An anonymous row that kept `chosen` is the
+  // user's own signed-in start given way to once (`withoutSignIn`): no account
+  // was tried, so the item isn't switched.
+  const whoFor = (step: StepRef, site: string, key: string) =>
+    Effect.gen(function* () {
+      const rows = yield* sql<{
+        readonly identity: string;
+        readonly why: string | null;
+      }>`SELECT identity, why FROM sites_identities
+        WHERE task = ${step.task} AND epoch = ${step.epoch} AND item = ${key}`.pipe(Effect.orDie);
+      const row = rows[0]?.identity;
+      // An upgrade for a better file whose sign-in is gone while the step
+      // waited goes back to the offer made without it, never to a wait for a
+      // sign-in the user was never asked for.
+      if (
+        row === "signed_in" &&
+        rows[0]?.why?.includes('"upgrade":true') === true &&
+        (yield* signIns.credential(site))._tag !== "signed_in"
+      ) {
+        yield* keepWho(step, key, "anonymous", yield* now);
+        return { key, identity: "anonymous", switched: true } satisfies Who;
+      }
+      if (row === "anonymous" && keptWhy(rows[0]?.why)?.why === "chosen")
+        return { key, identity: "anonymous", switched: false } satisfies Who;
+      if (row === "signed_in" || row === "anonymous")
+        return { key, identity: row, switched: true } satisfies Who;
+      const signedIn =
+        (yield* signIns.useOf(site)) === "always" ||
+        (signInRuleOf(site)?.startSignedIn === true &&
+          (yield* signIns.credential(site))._tag === "signed_in");
+      return {
+        key,
+        identity: signedIn ? "signed_in" : "anonymous",
+        switched: false,
+      } as Who;
+    });
+  // Who a fetch goes out as: the identity its data was probed as, whatever
+  // the task's steps for the item switched to since, which its data never
+  // answers for; switched once the task's steps for the item have.
+  const fetchWho = (step: StepRef, d: FetchData) =>
+    Effect.map(
+      sql`SELECT 1 FROM sites_identities
+        WHERE task = ${step.task} AND epoch = ${step.epoch} AND item = ${d.who}`.pipe(Effect.orDie),
+      (rows): Who => ({ key: d.who, identity: d.identity, switched: rows.length > 0 }),
+    );
+  // Switches the task's steps for an item to the other identity, once,
+  // with why, where it is to the sign-in (`keepWho`); away from it, only an
+  // account the site refused (`refusedSignIn`), so a wait the anonymous
+  // attempt ends on never asks it again, after a reprobe or a restart too.
+  const switchWho = (step: StepRef, who: Who, at: Micros, why?: SignInWhy) =>
+    keepWho(
+      step,
+      who.key,
+      who.identity === "signed_in" ? "anonymous" : "signed_in",
+      at,
+      who.identity === "signed_in" && why?.refusedSignIn === undefined ? undefined : why,
+    );
+  // Records that the task's steps for an item go out as `identity`, as a
+  // switch does, with `why`, why it is the sign-in and the turns before it,
+  // kept in `sites_identities.why`; a later switch replaces it.  The
+  // sign-in's hold reads it to say why, after a restart too.
+  const keepWho = (
+    step: StepRef,
+    key: string,
+    identity: Identity["_tag"],
+    at: Micros,
+    why?: SignInWhy,
+  ) =>
+    sql`INSERT INTO sites_identities (task, epoch, item, identity, at, why)
+      VALUES (${step.task}, ${step.epoch}, ${key}, ${identity}, ${at},
+        ${why === undefined ? null : JSON.stringify(why)})
+      ON CONFLICT (task, item) DO UPDATE SET epoch = excluded.epoch,
+        identity = excluded.identity, at = excluded.at, why = excluded.why`.pipe(
+      Effect.orDie,
+      Effect.asVoid,
+    );
+  // When each step's sign-in hold began, on the stamp clock Try now's `tryAt`
+  // is read on, kept while the daemon runs: a Try now older than it is no
+  // answer to this hold.
+  const signInStamps = new Map<string, Micros>();
+  // The why an item's row kept for the task's steps.
+  const whyOf = (step: StepRef, key: string) =>
+    Effect.map(
+      sql<{ readonly why: string | null }>`SELECT why FROM sites_identities
+        WHERE task = ${step.task} AND epoch = ${step.epoch} AND item = ${key}`.pipe(Effect.orDie),
+      (rows) => keptWhy(rows[0]?.why),
+    );
+  // What a step's hold for a sign-in says it waits for: the reason kept with
+  // the switch, else, for an item that never switched, that the user chose
+  // signed-in downloads.
+  const signInHeld = (step: StepRef, who: Who | undefined, st: SignInState) =>
+    Effect.gen(function* (): Effect.fn.Return<{
+      readonly why: HeldWhy;
+      readonly tried: ReadonlyArray<Tried>;
+      readonly refusedSignIn?: string;
+    }> {
+      if (st._tag === "expired") return { why: "expired", tried: [] };
+      const kept = yield* whyOf(step, who?.key ?? "");
+      if (kept !== undefined) return kept;
+      return { why: who?.switched === true ? "unknown" : "chosen", tried: [] };
+    });
+  // Takes an item's signed-in identity away from its steps, once: a switch
+  // Arroxy made leaves, so the item is signed out again; a signed-in start
+  // the user chose gives way to an anonymous one.
+  const withoutSignIn = (step: StepRef, who: Who, at: Micros) =>
+    who.switched
+      ? sql`DELETE FROM sites_identities
+          WHERE task = ${step.task} AND epoch = ${step.epoch} AND item = ${who.key}`.pipe(
+          Effect.orDie,
+          Effect.asVoid,
+        )
+      : keepWho(step, who.key, "anonymous", at, { why: "chosen", tried: [] });
+  // The offers made without the sign-in whose step went on signed in
+  // because the user chose a better file (`sign_in_use`): if the signed-in
+  // attempt fails, the signed-out offer stands.
+  const betterKept = new Map<string, Probed>();
+  // Waiting for a sign-in to the site: only a person lifts it, by signing
+  // in, which "site signed in" says; one only the browser could bring is
+  // asked for again when Sign-ins says.
+  // `why`: what the sign-in is for, with the turns before it, as the hold
+  // says it to every client; `tryNow`: a hold whose cause Arroxy only inferred
+  // (`unknown`, `connection`) or the user chose is one Try now passes, by
+  // trying the item without the sign-in.
+  const signInHold = (
+    site: string,
+    at: Micros,
+    st: SignInState,
+    why: { readonly why: HeldWhy; readonly tried: ReadonlyArray<Tried> },
+    probing = false,
+  ): Hold => ({
+    code: "sign_in",
+    params: { site, why: why.why, tried: wireTried(why.tried) },
+    since: at,
+    ...(st._tag !== "signed_in" && st.askAgainAt !== undefined ? { until: st.askAgainAt } : {}),
+    keys: [signInKey(site)],
+    startNow: false,
+    tryNow: probing && triable.has(why.why),
+  });
+  // Waiting for the person to confirm at the site that the signed-in
+  // account is theirs: confirming there changes the site's sign-in, which
+  // lifts it, as does an hour passing; never Try now, which passes nothing
+  // on a signed-in step.  Any change of the sign-in lifts it,
+  // so a step may meet the check once more before the person confirms.
+  // `wait`: an hour, or for a sign-in the browser gives, which tells no one
+  // it changed, the browser's 5 minutes doubling each time the step meets
+  // the check again unanswered, up to the hour: a signed-in request
+  // every few minutes for hours would spend the account.
+  const accountCheckHold = (site: string, at: Micros, wait: Micros): Hold => ({
+    code: "account_check",
+    params: { site },
+    since: at,
+    until: at + wait,
+    keys: [signInKey(site)],
+    startNow: false,
+    tryNow: false,
+  });
+  // "Still signed in?" tells an expired sign-in from an account without
+  // access: whenever an attempt that went out signed in fails with an error
+  // a sign-in may answer (`signInMayHelp`), and not one saying the site
+  // refused the client, a plain request with the cookies asks the site,
+  // before any switch.  Signed out makes Sites call `expire`, which every
+  // client shows, and the step waits for a new sign-in; an answer that says
+  // neither, such as a rate limit or an outage, backs the step off and
+  // leaves the sign-in alone; otherwise a step with no identity left to
+  // switch to waits for another account: `no_access` where the site said
+  // the sign-in works, `refused` where it has no such request or refused
+  // the client, or a wall's age or members; it fails with any other
+  // failure the contract names, such as `share_not_followed`.  Why: renewing an
+  // expired sign-in releases every task waiting on it, and an account
+  // without access is never asked again, its cookies' rotation included
+  // (`signInAccount`), only another account.
+  //
+  // The request is the site's page opened as the credential's browser opens
+  // it, on the attempt's route.  `undefined`: the site has no such request,
+  // or didn't answer it yes or no; `client`: it answered with an anti-bot
+  // challenge, which says nothing of the account.
+  const stillSignedIn = (site: string, credential: Credential, route: Route) =>
+    Effect.gen(function* () {
+      const check = signInRuleOf(site)?.stillSignedIn;
+      if (check === undefined) return undefined;
+      const browser = makeBrowser(yield* clientFor(route), credential);
+      return yield* browser.get(check.url, { _tag: "navigation" }).pipe(
+        Effect.flatMap((res): Effect.Effect<boolean | "client" | undefined, unknown> =>
+          challenged(res.status, res.headers)
+            ? Effect.succeed("client")
+            : Effect.map(decodedText(res, PAGE_MAX), (body) =>
+                body === undefined ? undefined : check.signedIn(res.status, body),
+              ),
+        ),
+        Effect.orElseSucceed(() => undefined),
+      );
+    });
+
+  // A new limit, or a longer one: a failed trial starts it again from now,
+  // at least twice as long, spending every earlier Try now; another step
+  // meeting it only extends it.
+  const limit = (l: LimitOn, id: string, at: Micros, length: Micros): Effect.Effect<Limit> =>
+    Effect.gen(function* () {
+      const key = limitKey(l);
+      const had = limits.get(key);
+      const next: Limit =
+        had === undefined || had.until <= at
+          ? {
+              ...l,
+              since: at,
+              until: at + length,
+              stamp: yield* stamped,
+              ...(length > QUOTA_FROM ? { quota: true as const } : {}),
+            }
+          : had.trial === id
+            ? {
+                ...l,
+                since: at,
+                until: at + Math.max(length, 2 * (had.until - had.since)),
+                stamp: yield* stamped,
+                ...(length > QUOTA_FROM || had.quota === true ? { quota: true as const } : {}),
+              }
+            : {
+                ...had,
+                until: Math.max(had.until, at + length),
+                ...(length > QUOTA_FROM ? { quota: true as const } : {}),
+              };
+      limits.set(key, next);
+      yield* keepLimit(next);
+      // A trial that failed: the steps waiting on it (`after_trial`) hear
+      // the cooldown is back, longer, at once.
+      if (had?.trial === id && next !== had) yield* onKey(key);
+      return next;
+    });
+
+  // How an attempt's end settles the gate: a trial that succeeded ends its
+  // limits for every step on them; a trial that ended otherwise, a pause
+  // included, frees the next one, waking the steps held on the limit.
+  const settle = (id: string, ok: boolean) =>
+    Effect.gen(function* () {
+      for (const [key, l] of limits) {
+        if (l.trial !== id) continue;
+        if (ok) {
+          limits.delete(key);
+          yield* dropLimit(l);
+        } else delete l.trial;
+        yield* onKey(key);
+      }
+      // A host's trial that ended with no word on the host: its silence or
+      // its answer has already said so (`outcomeOf`), so this frees only
+      // one that ended otherwise.
+      if (!ok) yield* host.hostEnded(id, { _tag: "none" });
+    });
+
+  // One client per route; every request a downloader makes goes out on it.
+  // `thumbnails`: the direct route's client for thumbnails, which refuses a
+  // name that resolves to a private address (`guardedLookup`).
+  const clients = new Map<string, HttpClient.HttpClient>();
+  const clientFor = (route: Route, thumbnails = false) =>
+    Effect.gen(function* () {
+      const key = thumbnails && route._tag === "direct" ? THUMBNAILS : routeKey(route);
+      const have = clients.get(key);
+      if (have !== undefined) return have;
+      const dispatcher = dispatcherFor(
+        route,
+        thumbnails ? { connect: { lookup: guardedLookup } } : {},
+      );
+      // Destroyed, not closed: a drain aborts what is in flight, which resumes.
+      yield* Scope.addFinalizer(
+        scope,
+        Effect.promise(() => dispatcher.destroy()),
+      );
+      const client = yield* Effect.gen(function* () {
+        return yield* HttpClient.HttpClient;
+      }).pipe(
+        Effect.provide(
+          NodeHttpClient.layerUndiciNoDispatcher.pipe(
+            Layer.provide(Layer.succeed(NodeHttpClient.Dispatcher, dispatcher)),
+          ),
+        ),
+      );
+      // Without the tracing headers Effect's client adds to every request
+      // (`b3`, `traceparent`), which no browser sends.
+      const untraced = HttpClient.transform(client, (sent) =>
+        Effect.provideService(sent, HttpClient.TracerPropagationEnabled, false),
+      );
+      clients.set(key, untraced);
+      return untraced;
+    });
+
+  // `answered`: bytes advanced, which means the site answers: the step's
+  // backoffs and its one reprobe start over (`Retries`).
+  const report = (step: StepRef, answered: Effect.Effect<void>): ProbeReport => ({
+    progress: (p) =>
+      Effect.suspend(() => {
+        const id = stepId(step);
+        const before = progress.get(id)?.done ?? 0;
+        const { estimated, ...shown } = p;
+        const estimate = estimated === true ? ({ estimate: true } as const) : {};
+        progress.set(id, { ...shown, ...estimate });
+        if (shown.unit === "bytes")
+          if (shown.total !== undefined) sized.set(id, { bytes: shown.total, ...estimate });
+          else sized.delete(id);
+        return (p.done ?? 0) > before
+          ? Effect.andThen(answered, onProgress(step))
+          : onProgress(step);
+      }),
+    notice: () => Effect.void,
+    strategy: (strategy) =>
+      Effect.suspend(() => {
+        const a = attempts.get(stepId(step));
+        if (a === undefined || a.strategy === strategy) return Effect.void;
+        attempts.set(stepId(step), { ...a, strategy });
+        return onProgress(step);
+      }),
+    // A probe given no walk lists nothing (see `probeAttempt`).
+    list: () => Effect.void,
+    entries: () => Effect.succeed("enough"),
+    // Read only for a probe's ceilings (`ceilinged`).
+    requests: () => Effect.void,
+    waiting: () => Effect.void,
+  });
+
+  // What an attempt's error becomes outside Sites: a hold, `gone`, a
+  // failure, or a reprobe (ARCHITECTURE.md, Failures, "An error's class
+  // stays inside").  The class, never the code, says what next: fail,
+  // switch identity, try another downloader, probe again, retry after a
+  // backoff, which holds only its own step, on its route (a limit that is
+  // the site's is a cooldown), or start a cooldown, a limit that holds every
+  // step its key covers: the site and route, narrowed to the identity when
+  // the class says the limit is the account's, or to one kind of request
+  // where the adapter knows the site limits it apart, such as YouTube's
+  // subtitles.  Why: one rate limit holds back every task bound for the
+  // site, and only those.  In a probe's ladder (`signed.ladder`), a
+  // downloader's own answer, and an anonymous `gone` where a private item
+  // reads as gone (`privateLooksGone`), is one turn (`Tried`): the next
+  // downloader has its turn, and with none left, or after a wall, the
+  // ladder ends as `endOf` says.  Elsewhere a downloader's own allowance
+  // holds the site's steps as the site's cooldown does, and a probe stopped
+  // at a ceiling backs off.  A second reprobe in one step before it succeeds
+  // is a backoff, so a site that keeps refusing fresh data isn't asked
+  // again at once.  `retries`: the step's, which a backoff or a reprobe
+  // adds to.
+  const outcomeOf = (
+    step: StepRef,
+    a: Attempt,
+    engine: string,
+    e: DownloaderError,
+    at: Micros,
+    retries: Retries,
+    signed: {
+      readonly who?: Who;
+      readonly credential?: Credential;
+      readonly route: Route;
+      // The task has an origin: a list's walk added it.
+      readonly fromList?: boolean;
+      // A turn of a probe's ladder, and whether a downloader comes after it.
+      readonly ladder?: { readonly next: boolean };
+      // The user's own key the run used, if it had one: an allowance a run
+      // answers on a key that is no longer the setting's is no allowance of
+      // the key now in use.
+      readonly usedKey?: string;
+      // The origin of the link the step asked for, whose host liveness its
+      // answer or silence tells (routes.ts).
+      readonly origin?: string;
+    },
+  ): Effect.Effect<SiteEnded<never> | Again | Elsewhere> =>
+    Effect.andThen(
+      signed.origin === undefined || !answeredBy(e)
+        ? Effect.void
+        : host.hostEnded(stepId(step), {
+            _tag: "answered",
+            route: signed.route,
+            origin: signed.origin,
+          }),
+      outcomeAfter(step, a, engine, e, at, retries, signed),
+    );
+  const outcomeAfter = (
+    step: StepRef,
+    a: Attempt,
+    engine: string,
+    e: DownloaderError,
+    at: Micros,
+    retries: Retries,
+    signed: Parameters<typeof outcomeOf>[6],
+  ): Effect.Effect<SiteEnded<never> | Again | Elsewhere> => {
+    const id = stepId(step);
+    const site = a.site;
+    const ended = (x: SiteEnded<never>) => Effect.succeed(x);
+    // What Arroxy expects to lift is a hold, never a failure: past the
+    // last step of the ladder it keeps trying at the longest wait.  From
+    // its second request in a row that got no answer, the step holds
+    // `no_answer`, which says a VPN or proxy may be needed.
+    const backoff = (after?: number, noAnswer?: true) =>
+      Effect.gen(function* () {
+        const n = retries.backoffs;
+        const wait =
+          after === undefined ? BACKOFFS[Math.min(n, BACKOFFS.length - 1)]! : after * 1000;
+        const quiet = noAnswer === true ? (silent.get(id) ?? 0) + 1 : 0;
+        if (quiet === 0) silent.delete(id);
+        else silent.set(id, quiet);
+        // Once its host is quiet, the step waits on it with every other
+        // step bound there, never on a backoff of its own (routes.ts, host
+        // liveness).
+        const onHost =
+          quiet === 0 || signed.origin === undefined
+            ? undefined
+            : yield* host.hostEnded(id, {
+                _tag: "silent",
+                route: signed.route,
+                origin: signed.origin,
+                inRow: quiet,
+                at,
+                stamp: yield* stamped,
+              });
+        // The host's waits stand in for the step's own ladder, which goes
+        // on where it was once the host answers.
+        if (onHost !== undefined) {
+          const { backoff: _, ...rest } = retries;
+          yield* keepRetries(step, rest, at);
+          return { _tag: "hold", hold: quietHostHold(site, onHost, a) } satisfies SiteEnded<never>;
+        }
+        const span = { since: at, until: at + wait, stamp: yield* stamped, route: a.route };
+        yield* keepRetries(step, { ...retries, backoffs: n + 1, backoff: span }, at);
+        return { _tag: "hold", hold: backoffHold(site, span, a, quiet) } satisfies SiteEnded<never>;
+      });
+    // When an allowance the downloader said resets, a quarter hour on where it
+    // gave no time.
+    const untilOf = (until: string | undefined) => {
+      const t = until === undefined ? NaN : Date.parse(until) * 1000;
+      return Number.isNaN(t) ? at + COOLDOWN : Math.max(t, at);
+    };
+    // A downloader's spent allowance, kept for its site and route, and the
+    // wait for it: only that downloader's turns are skipped meanwhile.
+    const keyedNow = (downloader: string) =>
+      Effect.map(siteKeyOf(site, downloader), (k) => k === signed.usedKey);
+    const allowanceEnd = (downloader: string, until: Micros, tried?: ReadonlyArray<Tried>) =>
+      Effect.gen(function* (): Effect.fn.Return<SiteEnded<never>> {
+        // The answer of this run's own downloader, on a key the user has since
+        // changed, says nothing of the key now in use: the step tries again
+        // shortly. A standing allowance of a skipped downloader was kept for
+        // the key then in use, and a new key has already ended it.
+        if (downloader === engine && !(yield* keyedNow(downloader))) return yield* backoffOnRoute();
+        yield* recordAllowance(site, a.route, downloader, until);
+        return { _tag: "hold", hold: yield* allowanceHold(site, downloader, at, until, tried) };
+      });
+    const limited = (l: LimitOn, length: Micros) =>
+      Effect.map(limit(l, id, at, length), (x): SiteEnded<never> => ({
+        _tag: "hold",
+        hold: holdOf(x, a),
+      }));
+    // `signedIn`: whether an account tried in this step, which a site
+    // reason records.
+    const failedWith = (
+      x: DownloaderError,
+      signedIn = a.identity === "signed_in",
+    ): SiteEnded<never> =>
+      x._tag === "engine_error" && x.code === "site_refused"
+        ? refusedAt(x.raw ?? "")
+        : failedOther(x, signedIn);
+    const failedOther = (x: DownloaderError, signedIn: boolean): SiteEnded<never> => ({
+      _tag: "failed",
+      failure: namedOf(x, site, signedIn) ?? {
+        code: "engine_error",
+        params: {
+          engine,
+          output:
+            x._tag === "spawn_error" ? x.reason : x._tag === "gone" ? "gone" : (x.raw ?? x.code),
+        },
+      },
+    });
+    const who = signed.who;
+    // `e` as a turn of a probe's ladder: a downloader's own answer, a
+    // wall's reason, or an anonymous `gone` from the task's own probe at a
+    // site where a private item reads as gone.  A walk's entries, and the
+    // tasks it added, never each spend the account: their gone is gone.
+    const answer: Tried["answer"] | undefined =
+      signed.ladder === undefined || who === undefined
+        ? undefined
+        : e._tag === "gone"
+          ? ownProbe(step) &&
+            signed.fromList !== true &&
+            who.identity === "anonymous" &&
+            !who.switched &&
+            signInRuleOf(site)?.privateLooksGone === true
+            ? "gone"
+            : undefined
+          : e._tag !== "engine_error"
+            ? undefined
+            : e.class._tag === "downloader"
+              ? e.class.why
+              : e.class._tag === "wall"
+                ? e.class.reason
+                : undefined;
+    // A gone the tool explained, as a post's videos by ids that matched none
+    // asked for, is logged: only the log tells an id two tools disagree on
+    // from a removed item.  So is a tool's output for an error it doesn't
+    // recognize, which the turn doesn't keep.
+    const logged =
+      e._tag === "gone" && e.raw !== undefined
+        ? Effect.logWarning(`${engine}: gone`, e.raw)
+        : answer === "unreadable" && e._tag === "engine_error" && e.raw !== undefined
+          ? Effect.logWarning(`${engine}: ${e.code}`, e.raw)
+          : Effect.void;
+    // A tool whose file went missing, as antivirus quarantine does: the next
+    // attempt's `ensureTool` checks it again and reinstalls it.
+    if (e._tag === "spawn_error")
+      return e.reason.startsWith("missing") ? backoff() : ended(failedWith(e));
+    // On a route found down, the step waits for it and costs no attempt.
+    const backoffOnRoute = (after?: number, noAnswer?: true) =>
+      Effect.flatMap(host.routeDownAfter(signed.route, at), (hold) =>
+        hold === undefined ? backoff(after, noAnswer) : ended({ _tag: "hold", hold }),
+      );
+    // Another identity may help: the site said so (`wall`), asked the
+    // account to confirm it's a person (`account_check`), refused the
+    // downloader with no reason, the client (`client`) or the account, or a
+    // probe's ladder ended asking for a sign-in, with `why`.
+    const signInMayHelp = (refusal?: "client" | "account_check", why?: SignInWhy) =>
+      Effect.gen(function* (): Effect.fn.Return<SiteEnded<never> | Again | Elsewhere> {
+        const { who, credential, route } = signed;
+        // SponsorBlock's requests have no identity to switch, nor has a site
+        // whose rule takes no sign-in (pixiv's, Tumblr's and Bluesky's take a
+        // token or a password), which no wait would bring.  A 401 or 403 is
+        // a sign-in error to the downloader even from a blocked exit, so the
+        // step fails with the downloader's words, not a cause Sites guessed.
+        if (who === undefined || !takesSignIn(site)) return failedWith(e);
+        // What only a sign-in, or another one, can get past is a wait for
+        // it, never a failure (ARCHITECTURE.md, Failures): the step goes
+        // out signed in from here, held until a sign-in comes, or, where
+        // the site refused this one, a sign-in other than it.
+        const waitFor = (w: SignInWhy) =>
+          Effect.gen(function* () {
+            yield* keepWho(step, who.key, "signed_in", at, w);
+            const st = yield* signIns.credential(site);
+            return { _tag: "hold", hold: signInHold(site, at, st, w) } as const;
+          });
+        // An account the site refused the item before, kept with the
+        // switch away from it: a wait for a sign-in never asks it again.
+        const before = (yield* whyOf(step, who.key))?.refusedSignIn;
+        const refusedBefore = before === undefined ? {} : { refusedSignIn: before };
+        const needsAgent = waitFor({
+          why: "user_agent",
+          tried: why?.tried ?? [],
+          ...refusedBefore,
+        });
+        // A site refusing the client lets a sign-in through only with the
+        // user agent it came with; it says nothing of the account.
+        let clientBound = refusal === "client";
+        if (clientBound && credential !== undefined && credential.userAgent === undefined)
+          return yield* needsAgent;
+        // A site asking the account to confirm it's a person says its
+        // sign-in still works: the step waits for the person, keeping it.
+        if (refusal === "account_check" && a.identity === "signed_in") {
+          // An `account_check` hold on a browser sign-in is asked again
+          // after 5 minutes, then 10, 20, and so on while it is ignored, up
+          // to the hour, counted in memory apart from the step's network
+          // backoffs and started over when the sign-in changes, so a
+          // restart begins it again at 5 minutes.  It asks at all because a
+          // browser tells no one it changed, and it backs off because a
+          // signed-in request every few minutes for hours spends the
+          // account against what pacing protects; an Explore or File
+          // sign-in keeps its hour.
+          const prior = accountChecks.get(id);
+          const n = prior !== undefined && prior.hash === credential?.hash ? prior.n : 0;
+          const browser = credential?.source === "browser";
+          const wait = browser ? Math.min(BROWSER_RECHECK * 2 ** n, ACCOUNT_CHECK) : ACCOUNT_CHECK;
+          if (browser) accountChecks.set(id, { n: n + 1, hash: credential.hash });
+          return { _tag: "hold", hold: accountCheckHold(site, at, wait) } as const;
+        }
+        // An attempt that went out signed in asks the site first whether
+        // its cookies still sign in: signed out, the sign-in expired, and
+        // the step waits for a new one.  A site refusing the client isn't
+        // asked, and one that answers the question with a challenge has
+        // refused the client too.
+        const asks = signInRuleOf(site)?.stillSignedIn !== undefined;
+        if (a.identity === "signed_in" && credential !== undefined && !clientBound) {
+          const check = yield* stillSignedIn(site, credential, route);
+          if (check === "client") {
+            if (credential.userAgent === undefined) return yield* needsAgent;
+            clientBound = true;
+          }
+          // A site that didn't answer is asked again shortly.
+          if (asks && check === undefined) return yield* backoff();
+          if (check === false) {
+            const st = yield* signIns.expire(credential);
+            if (st._tag !== "signed_in")
+              return {
+                _tag: "hold",
+                hold: signInHold(site, at, st, { why: "expired", tried: [] }),
+              } as const;
+            // Another source has a working one: the next attempt takes it.
+            return { _tag: "again", who };
+          }
+        }
+        // The account the site refused: this attempt's, unless the site
+        // refused the client, else the one refused before.
+        const account =
+          credential === undefined || clientBound ? before : signInAccount(credential);
+        const refusedNow = account === undefined ? {} : { refusedSignIn: account };
+        // Nor does an anonymous one switch to a sign-in it would refuse
+        // too, sending a request bound to fail.
+        if (clientBound && who.identity === "anonymous" && !who.switched) {
+          const st = yield* signIns.credential(site);
+          if (st._tag === "signed_in" && st.credential.userAgent === undefined)
+            return yield* needsAgent;
+        }
+        // A site whose sign-in is Off switches as any other: the switched
+        // step waits at its next attempt's start for a sign-in, which only
+        // the user's mode change brings (`sign_in`, with Turn on sign-in as
+        // its fix), and a fetch probes again as it once one comes.
+        // Once, the other identity.  A probe goes on as it at once, its
+        // next attempt starting or waiting for a sign-in; a fetch's data
+        // was made as this identity, so its item is probed again as the
+        // other (ARCHITECTURE.md, Sign-ins).
+        if (!who.switched) {
+          const switchedFor: SignInWhy = why ?? {
+            why: e._tag === "engine_error" && e.class._tag === "wall" ? e.class.reason : "unknown",
+            tried: [],
+          };
+          yield* switchWho(step, who, at, { ...switchedFor, ...refusedNow });
+          if (a.request !== "probe") return { _tag: "reprobe" };
+          return {
+            _tag: "again",
+            who: {
+              key: who.key,
+              identity: who.identity === "signed_in" ? "anonymous" : "signed_in",
+              switched: true,
+            },
+          };
+        }
+        // No identity left: a failure the contract names says more than
+        // the ladder's own; otherwise the account can't see it, or, where
+        // the site wasn't asked, it can't be told from a sign-in gone bad.
+        // Both identities were tried.
+        const tried = why?.tried ?? [];
+        // Only an account another may be: a wall's age or members; any other
+        // failure the contract names says more than the ladder's own.
+        const named = namedOf(e, site, true);
+        if (named?.code === "age_restricted" || named?.code === "members_only")
+          return yield* waitFor({
+            why: named.code === "age_restricted" ? "account_age" : "account_members",
+            tried,
+            ...refusedNow,
+          });
+        if (named !== undefined) return { _tag: "failed", failure: named } as const;
+        return yield* waitFor({
+          why: asks && !clientBound ? "no_access" : "refused",
+          tried,
+          ...refusedNow,
+        });
+      });
+    // A probe's ladder that ended with no downloader reading the link, as
+    // `endOf` says from its `turns`: a failure, `gone`, a hold, or the
+    // sign-in, which `signInMayHelp` goes on to as for any refusal.  A hold
+    // the ladder ends on starts it again from its top when it lifts.
+    const ladderEnded = (turns: ReadonlyArray<Tried>, who: Who) =>
+      Effect.gen(function* (): Effect.fn.Return<SiteEnded<never> | Again | Elsewhere> {
+        const end = endOf(turns, {
+          signIn: !takesSignIn(site) ? "none" : (yield* signIns.isOff(site)) ? "off" : "on",
+          switched: who.switched,
+          own: ownProbe(step) && signed.fromList !== true,
+        });
+        const mine = turns.filter((t) => t.identity === a.identity);
+        const client = mine.some((t) => t.answer === "bot_check") ? "client" : undefined;
+        switch (end._tag) {
+          case "unsupported_link":
+            return { _tag: "failed", failure: { code: "unsupported_link", params: {} } } as const;
+          case "allowance": {
+            // Held until the allowance resets, after which the ladder starts
+            // again from its top.
+            trailEnded(id);
+            const spent = mine.findLast((t) => t.answer === "allowance")!;
+            return yield* allowanceEnd(spent.engine, untilOf(spent.until), turns);
+          }
+          case "backoff":
+            trailEnded(id);
+            return yield* backoffOnRoute();
+          case "gone":
+            return { _tag: "gone" } as const;
+          case "sign_in":
+            if (end.orGone === true && (yield* signIns.credential(site))._tag !== "signed_in")
+              return { _tag: "gone" } as const;
+            return yield* signInMayHelp(client, { why: end.why, tried: turns });
+          case "failed":
+            if (end.on !== "not_read")
+              return yield* signInMayHelp(client, {
+                why: whyOfAnswers(mine.map((t) => t.answer)),
+                tried: turns,
+              });
+            return {
+              _tag: "failed",
+              failure: trails.get(id)?.named[a.identity] ?? {
+                code: "not_read",
+                params: { site },
+              },
+            } as const;
+        }
+      });
+    // What a downloader's own answer leads to outside a probe's ladder, as
+    // at a fetch.
+    const byWhy = (
+      c: Extract<DownloaderClassOf, { readonly _tag: "downloader" }>,
+    ): Effect.Effect<SiteEnded<never> | Again | Elsewhere> => {
+      switch (c.why) {
+        case "refused":
+        case "turned_away":
+          return signInMayHelp();
+        case "bot_check":
+          return signInMayHelp("client");
+        case "no_reader":
+          return ended({ _tag: "failed", failure: { code: "unsupported_link", params: {} } });
+        // Its own key's allowance holds the site's steps on the route, as
+        // the site's own limit would, until it resets.
+        case "allowance":
+          return allowanceEnd(engine, untilOf(c.until));
+        case "too_many":
+        case "too_slow":
+          return backoffOnRoute();
+        case "nothing":
+          return ended(failedWith(e));
+        // An error the adapter doesn't recognize ends the step with the
+        // tool's own words, as `engine_error`, where the contract names no
+        // failure for its code.
+        case "unreadable":
+          return ended(failedWith(e));
+      }
+    };
+    if (answer !== undefined && who !== undefined && signed.ladder !== undefined) {
+      const next = signed.ladder.next;
+      return Effect.gen(function* () {
+        yield* logged;
+        const until =
+          e._tag === "engine_error" && e.class._tag === "downloader" && e.class.why === "allowance"
+            ? e.class.until
+            : undefined;
+        if (answer === "allowance" && (yield* keyedNow(engine)))
+          yield* recordAllowance(site, a.route, engine, untilOf(until));
+        const turns = turned(
+          id,
+          { engine, identity: a.identity, answer, ...(until === undefined ? {} : { until }) },
+          namedOf(e, site, a.identity === "signed_in"),
+        );
+        yield* countAnswer(id, a, engine, answer);
+        // A wall is the site's word: no other downloader is asked.
+        if (next && !isWallReason(answer))
+          return { _tag: "elsewhere", sent: answer !== "no_reader" } satisfies Elsewhere;
+        return yield* ladderEnded(turns, who);
+      });
+    }
+    if (e._tag === "gone") return Effect.as(logged, { _tag: "gone" } as const);
+    switch (e.class._tag) {
+      case "backoff":
+        return backoffOnRoute(e.class.after, e.class.noAnswer);
+      case "cooldown": {
+        // The site of the host that gave it, which may not be the step's.
+        const on = e.class.on;
+        return limited(
+          {
+            site: e.class.host === undefined ? site : siteOfHost(e.class.host),
+            route: a.route,
+            ...(on === "account" ? { identity: a.identity } : {}),
+            ...(typeof on === "object" ? { request: on.request } : {}),
+          },
+          e.class.after === undefined ? COOLDOWN : e.class.after * 1000,
+        );
+      }
+      case "not_yet": {
+        const given = e.class.at;
+        const t = given === undefined ? NaN : Date.parse(given) * 1000;
+        const passes = { since: at, keys: [], startNow: false, tryNow: false };
+        return ended({
+          _tag: "hold",
+          hold:
+            given === undefined || Number.isNaN(t)
+              ? { code: "not_yet_untimed", params: { site }, ...passes, until: at + NOT_YET }
+              : { code: "not_yet", params: { at: rfc3339(t) }, ...passes, until: t },
+        });
+      }
+      case "reprobe": {
+        // A probe can't be answered by probing again: it backs off.
+        if (a.request === "probe" || retries.reprobes > 0) return backoff();
+        return Effect.as(keepRetries(step, { ...retries, reprobes: 1 }, at), {
+          _tag: "reprobe",
+        } satisfies SiteEnded<never>);
+      }
+      case "wall":
+        return signInMayHelp();
+      case "account_check":
+        return signInMayHelp("account_check");
+      case "downloader":
+        return byWhy(e.class);
+      case "final":
+        return ended(failedWith(e));
+    }
+  };
+
+  // The tools a call declares, readied, or the hold or failure that keeps
+  // the call from starting.
+  const ready = (
+    names: ReadonlyArray<ToolName>,
+    at: Micros,
+    tryAt: Micros | undefined,
+  ): Effect.Effect<
+    | { readonly _tag: "ready"; readonly tools: { [T in ToolName]?: ToolRef } }
+    | { readonly _tag: "hold"; readonly hold: Hold }
+    | { readonly _tag: "failed"; readonly failure: ToolFailure }
+  > =>
+    Effect.gen(function* () {
+      const tools: { [T in ToolName]?: ToolRef } = {};
+      for (const name of names) {
+        const r = yield* host.ensureTool(name, at, tryAt);
+        if (r._tag !== "ready") return r;
+        tools[name] = r.ref;
+      }
+      return { _tag: "ready", tools } as const;
+    });
+
+  // An error met while the step's folder is offline or full becomes that
+  // hold and costs no attempt; a folder this machine can't use fails with
+  // its own fix; only with the folder ready does the error's class decide
+  // (ARCHITECTURE.md, Failures).  `left`: the bytes the attempt still had to
+  // write, the room a full disk must get back.
+  const viaFolder = <X>(
+    folder: string,
+    at: Micros,
+    left: number,
+    otherwise: () => Effect.Effect<SiteEnded<never> | X>,
+  ): Effect.Effect<SiteEnded<never> | X> =>
+    Effect.flatMap(host.folderState(folder, at, left), (state) => {
+      if (state._tag === "hold") return Effect.succeed({ _tag: "hold", hold: state.hold } as const);
+      if (state._tag === "failed")
+        return Effect.succeed({
+          _tag: "failed",
+          failure: { code: state.code, params: { path: state.path } },
+        } as const);
+      return otherwise();
+    });
+
+  // Passes the gate, leases its slot and starts the attempt, or answers the
+  // hold.  `extra`: how many past the network's slots it may run, for Start
+  // now, which also lifts the site's request cap (ARCHITECTURE.md, Waits,
+  // "Start now jumps the queue"); `tryAt`: the task's Try now stamp.  A
+  // probe and SponsorBlock's segments take a probe slot, every fetch a
+  // download's.  `folder`: where a fetch writes, which a full disk holds.
+  // `released` runs once a started step's fiber ends, however it ends,
+  // after every attempt it went on to in that fiber (a switch of identity);
+  // never when it didn't start.
+  // `picked`: the route a caller already read for this attempt, as a probe
+  // keys its fresh offer by, so both are the same.  `who`: who it goes out
+  // as (`whoFor`); absent, anonymous with no identity to switch, as
+  // SponsorBlock's requests.  Signed in, it takes the site's working
+  // sign-in, whose fresh copy the run gets, or waits for one.
+  // `R`: what the runner's attempt answers, which is the step's `A`
+  // unless `goesOn` carries it on, as a share's target goes on to its probe:
+  // then `goesOn` always does, so the step never ends with an `R`.
+  const start = <A, F extends boolean = false, R = A>(
+    step: StepRef,
+    site: string,
+    runner: Runner<R>,
+    request: Request,
+    onEnd: (e: SiteEnded<A>) => Effect.Effect<void>,
+    opts: {
+      readonly extra: number;
+      readonly tryAt: Micros | undefined;
+      readonly folder?: string;
+      readonly released?: Effect.Effect<void>;
+      readonly picked?: Route;
+      readonly who?: Who;
+      readonly inFiber?: F;
+      // The task has an origin: a list's walk added it.
+      readonly fromList?: boolean;
+      // The link the attempt goes to, which the manifest may refuse.
+      readonly link?: string;
+      // A turn of a probe's ladder (`outcomeOf`'s `signed.ladder`).
+      readonly ladder?: true;
+      // What goes on after the downloader's turn, when it didn't read the
+      // link: the next downloader of the ladder's attempt, run in the step's
+      // own fiber as a hand-off's is.  Absent on the ladder's last downloader.
+      readonly elsewhere?: Effect.Effect<Effect.Effect<Next<A>>>;
+      // How the ladder starts over at the top of `who`'s order once the
+      // step switches identity; absent, the switch tries the same downloader.
+      readonly restart?: (who: Who) => Effect.Effect<Effect.Effect<Next<A>>>;
+    } & ([R] extends [A]
+      ? { readonly goesOn?: (value: R) => GoesOn<A> | undefined }
+      : { readonly goesOn: (value: R) => GoesOn<A> }),
+  ): Effect.Effect<F extends true ? Started | InFiber : Started> => {
+    const { extra, tryAt, folder, picked, who } = opts;
+    const released = opts.released ?? Effect.void;
+    const id = stepId(step);
+    // Every end the step reports goes through here, from its fiber or
+    // before it starts.
+    const ended = (e: SiteEnded<A>) =>
+      Effect.withFiber((f) => {
+        reported.add(f);
+        return onEnd(withTried(e, trails.get(id)?.turns ?? []));
+      });
+    // The step goes on in its own fiber, which Tasks sees running
+    // throughout: `prepare` first, interruptible, then the next attempt
+    // starts, or the step ends with the hold it meets or the answer found.
+    // A stop waits out the gate, so a slot it leases always has its
+    // attempt's cleanup in place; a hold or an answer is reported after,
+    // unless a stop came meanwhile.
+    const goOn = (prepare: Effect.Effect<Effect.Effect<Next<A>>>) =>
+      Effect.gen(function* () {
+        const next = yield* prepare;
+        const n = yield* Effect.uninterruptibleMask((again) =>
+          Effect.flatMap(next, (n) =>
+            n._tag === "run" ? Effect.as(n.runIn(again), undefined) : Effect.succeed(n),
+          ),
+        );
+        if (n?._tag === "hold") yield* ended(n);
+        else if (n?._tag === "end") yield* ended(n.e);
+      });
+    // One attempt as `who`, or the hold or end that keeps it from starting.
+    // `inFiber`: offered again from the step's own fiber, after its last
+    // attempt ended, as a switch of identity is, so the attempt runs on in
+    // that fiber, which a stop still interrupts, and Tasks sees one step
+    // running throughout.
+    const attemptAs = (who: Who | undefined, inFiber: boolean): Effect.Effect<Started | InFiber> =>
+      Effect.gen(function* () {
+        if (draining) return { _tag: "ended" } as const;
+        // Before any hold, sign-in or slot: a refused site waits on nothing.
+        if (opts.link !== undefined && refused(opts.link)) {
+          yield* ended(refusedAt(opts.link));
+          return { _tag: "ended" } as const;
+        }
+        const at = yield* now;
+        const route = picked ?? (yield* settings.routeTo(opts.link).pipe(Effect.orDie));
+        if (!runner.routes.includes(routeKind(route))) {
+          yield* ended({
+            _tag: "failed",
+            failure: { code: "no_downloader_on_route", params: { route: routeKind(route) } },
+          });
+          return { _tag: "ended" } as const;
+        }
+        const identity = identityOf(who?.identity ?? "anonymous", site);
+        let credential: Credential | undefined;
+        if (identity._tag === "signed_in") {
+          const st = yield* signIns.credential(site);
+          // No sign-in, the site's turned Off included, which only the
+          // user's mode change brings back: the step waits for one.
+          if (st._tag !== "signed_in") {
+            const held = yield* signInHeld(step, who, st);
+            if (!signInStamps.has(id)) signInStamps.set(id, yield* stamped);
+            return {
+              _tag: "hold",
+              hold: signInHold(site, at, st, held, request === "probe"),
+            } as const;
+          }
+          // The account the site already refused this item waits for
+          // another, so it never asks again, a rotation of its cookies
+          // included; a wait for a sign-in that knows its browser, for one
+          // with its user agent.
+          const kept = yield* signInHeld(step, who, st);
+          if (
+            (kept.refusedSignIn !== undefined &&
+              kept.refusedSignIn === signInAccount(st.credential)) ||
+            (kept.why === "user_agent" && st.credential.userAgent === undefined)
+          )
+            return { _tag: "hold", hold: signInHold(site, at, st, kept) } as const;
+          signInStamps.delete(id);
+          credential = st.credential;
+        }
+        const a: Attempt = {
+          site,
+          route: routeKey(route),
+          identity: identity._tag,
+          request,
+        };
+        // The step's own backoff holds it, offered early or after a restart,
+        // unless Try now passes it (ARCHITECTURE.md, Waits, "Try now is
+        // `tryAt`"), on its route alone.  Read once: from here this attempt
+        // alone changes them.
+        let retries = yield* retriesOf(step, at);
+        if (retries.backoff !== undefined && retries.backoff.route !== a.route) {
+          const { backoff: _, ...rest } = retries;
+          retries = { ...rest, backoffs: 0 };
+          silent.delete(stepId(step));
+        }
+        const b = retries.backoff;
+        if (b !== undefined && b.until > at && !triesPast(a, tryAt, b))
+          return {
+            _tag: "hold",
+            hold: backoffHold(site, b, a, silent.get(stepId(step)) ?? 0),
+          } as const;
+        const routeDown = yield* host.routeGate(route, at);
+        if (routeDown !== undefined) return { _tag: "hold", hold: routeDown } as const;
+        const origin = originOf(opts.link);
+        // Its first bytes or any word from the site: the host answers, which
+        // wakes every step waiting on it at once, not when this one ends.
+        const answered = Effect.suspend(() => {
+          accountChecks.delete(stepId(step));
+          silent.delete(stepId(step));
+          const heard =
+            origin === undefined
+              ? Effect.void
+              : host.hostEnded(id, { _tag: "answered", route, origin });
+          if (retries === noRetries) return heard;
+          retries = noRetries;
+          return Effect.andThen(heard, forgetRetries(step));
+        });
+        yield* rebaseLimits(at);
+        const held = (hold: Hold) => Effect.as(release(id), { _tag: "hold", hold } as const);
+        const gate = gateOf(a, id, at, tryAt);
+        if (gate._tag === "hold") return yield* held(gate.hold);
+        // Tools next, so a step waiting for FFmpeg to be set up holds no slot.
+        const proofRule = runner.siteProofs ? siteProofOf(site) : undefined;
+        const minting = proofRule?.identities.includes(identity._tag) === true;
+        const tools = yield* ready(runner.tools, at, tryAt);
+        if (tools._tag === "hold") return yield* held(tools.hold);
+        if (tools._tag === "failed") {
+          yield* release(id);
+          yield* ended(tools);
+          return { _tag: "ended" } as const;
+        }
+        // The site proof's minter: a step whose identity it serves holds
+        // while it is set up, and goes on without proofs when it can't be,
+        // each ask then answered none.
+        let minterTools: MinterTools | undefined;
+        if (minting) {
+          const b = yield* ready(MINTER_TOOLS, at, tryAt);
+          if (b._tag === "hold") return yield* held(b.hold);
+          const { bgutils, "js-runtime": js } = b._tag === "ready" ? b.tools : {};
+          if (bgutils !== undefined && js !== undefined) minterTools = { bgutils, js };
+        }
+        const factor = factorOf(yield* settings.gentle.pipe(Effect.orDie));
+        const paces =
+          pacing(site, at, extra, factor) ??
+          (credential === undefined ? undefined : yield* accountPacing(site, at, factor));
+        if (paces !== undefined) return yield* held(paces);
+        const lease = yield* host.lease(
+          request === "probe" || request === "segments" ? "probe" : "network",
+          at,
+          extra,
+        );
+        if ("code" in lease) return yield* held(lease);
+        // Its host last, once nothing else holds it: a step a quiet host
+        // lets out as its trial goes out at once, so no other hold passes
+        // the trial, and its check, from step to step.
+        const hostQuiet =
+          origin === undefined
+            ? undefined
+            : yield* host.hostGate(
+                route,
+                origin,
+                at,
+                yield* stamped,
+                id,
+                a.identity === "anonymous" ? tryAt : undefined,
+              );
+        if (hostQuiet !== undefined) {
+          yield* lease.release;
+          return yield* held(quietHostHold(site, hostQuiet, a));
+        }
+        // Ended with its refusal when a newer manifest refuses its link
+        // (`refusalsChanged`), from here on.
+        const refusedNow = yield* Deferred.make<never, DownloaderError>();
+        const link = opts.link;
+        if (link !== undefined) refusable.set(id, { link, refusedNow });
+        // A newer manifest taken since the check before any hold: it ends
+        // refused, its request never counted toward any pacing, its engine
+        // never started.
+        if (link !== undefined && refused(link)) {
+          refusable.delete(id);
+          yield* lease.release;
+          yield* release(id);
+          yield* ended(refusedAt(link));
+          return { _tag: "ended" } as const;
+        }
+        const before = attempts.get(id);
+        attempts.delete(id);
+        proofsFrom.delete(id);
+        attempts.set(id, {
+          n: (before?.n ?? 0) + 1,
+          engine: runner.engine,
+          identity: identity._tag,
+          route: route._tag === "direct" ? "direct" : "proxy",
+        });
+        for (const old of attempts.keys()) {
+          if (attempts.size <= ATTEMPTS_KEPT) break;
+          attempts.delete(old);
+          trails.delete(old);
+        }
+        // Started: the request counts against the site's cap, and the gap to
+        // its next start is drawn.  From here the attempt's fiber holds the
+        // slot, the request and any trial, and gives them back however it
+        // ends: whatever could fail setting it up runs inside it.
+        const rule = pacingOf(site);
+        const [min, max] = rule.spacing;
+        const gap = Math.round((yield* Random.nextBetween(min, max)) * 1000);
+        const p = paced.get(site);
+        const startedAt = at;
+        paced.set(site, { running: (p?.running ?? 0) + 1, last: at, gap });
+        const accountBefore = accountLast.get(site);
+        if (credential !== undefined) yield* accountStarted(site, at);
+        // The tool spaces its own requests by the site's floor, the
+        // account's where it goes out signed in, scaled.
+        const floor = Math.max(min, credential === undefined ? 0 : accountOf(site).spacing[0]);
+        // The user's own key, for the downloader that takes one.
+        const siteKey = yield* siteKeyOf(site, runner.engine);
+        const work = Effect.gen(function* () {
+          const connections = yield* settings.connections.pipe(Effect.orDie);
+          // The engine's own requests go out as the attempt's identity.
+          const routed = yield* clientFor(route);
+          const http = credential === undefined ? routed : requestsAs(credential)(routed);
+          const cacheDir = path.join(dataFolder, "cache", runner.engine);
+          yield* Effect.orDie(files.mkdir(cacheDir));
+          const scratch = yield* scratchFolder(scratchRoot, `${runner.engine}-`);
+          // The run's fresh copy of its sign-in, deleted with the scratch
+          // folder.
+          const cookies =
+            credential === undefined
+              ? undefined
+              : yield* Effect.orDie(copyFile(credential, scratch));
+          const run: Run = {
+            tools: tools.tools,
+            http,
+            ...(proofRule === undefined || !minting
+              ? {}
+              : {
+                  siteProof: siteProofs(step, site, {
+                    route,
+                    client: routed,
+                    home: proofRule.home,
+                    tools: minterTools,
+                  }),
+                }),
+            ...(cookies === undefined ? {} : { cookies }),
+            ...(siteKey === undefined ? {} : { siteKey: { site, key: siteKey } }),
+            spacing: floor === 0 ? unset : constant(floor * factor),
+            rate: lease.rate === undefined ? unset : constant(lease.rate),
+            cacheDir,
+            scratch,
+            ...(connections === undefined
+              ? {}
+              : { connections: connectionsOf(connections, rule, identity) }),
+          };
+          return yield* runner.attempt(
+            run,
+            report(step, answered),
+            route,
+            identity,
+            makeBrowser(routed, credential),
+            credential?.hash,
+          );
+        }).pipe(
+          Effect.scoped,
+          Effect.provide(Layer.merge(host.spawner, NodeFileSystem.layer)),
+          Effect.provideService(SpawnScope, `sites:${id}`),
+        );
+        const guarded =
+          link === undefined ? work : Effect.raceFirst(work, Deferred.await(refusedNow));
+        // Released however the attempt ends, an interruption included.
+        const cleanup = Effect.suspend(() => {
+          if (refusable.get(id)?.refusedNow === refusedNow) refusable.delete(id);
+          progress.delete(id);
+          const s = paced.get(site);
+          if (s !== undefined) s.running--;
+          return Effect.andThen(lease.release, onKey(pacingKey(site)));
+        });
+        // Run masked, so `cleanup` is in place before anything can stop
+        // the attempt; the attempt and its end are interruptible as ever.
+        const runIn = (restore: Restore) =>
+          restore(guarded).pipe(
+            // An error, with the bytes the attempt still had to write as it
+            // last said, read before `cleanup` drops its progress.
+            Effect.mapError((e0) => {
+              // The key is a secret: no downloader's words carry it on.
+              const e = siteKey === undefined ? e0 : withoutSecret(e0, siteKey);
+              const p = progress.get(id);
+              const left =
+                p?.unit === "bytes" && p.total !== undefined
+                  ? Math.max(1, p.total - (p.done ?? 0))
+                  : 1;
+              return { e, left };
+            }),
+            Effect.ensuring(cleanup),
+            Effect.matchCauseEffect({
+              onSuccess: (value) =>
+                restore(
+                  Effect.andThen(
+                    Effect.andThen(
+                      Effect.andThen(
+                        settle(id, true),
+                        origin === undefined
+                          ? Effect.void
+                          : host.hostEnded(id, { _tag: "answered", route, origin }),
+                      ),
+                      opts.ladder === true ? countAnswer(id, a, runner.engine, "ok") : Effect.void,
+                    ),
+                    () => {
+                      const on = opts.goesOn?.(value);
+                      // No `goesOn` answer: `R` is `A`, as `opts`' type rules.
+                      return on === undefined
+                        ? ended({ _tag: "done", value: value as unknown as A })
+                        : goOn(on.prepare);
+                    },
+                  ),
+                ),
+              onFailure: (cause) =>
+                restore(
+                  Effect.suspend(() => {
+                    // Interrupted: a pause, a cancel or a drain, whose owner
+                    // decides; a trial passes to the next step Try now lets through.
+                    if (Cause.hasInterruptsOnly(cause)) return settle(id, false);
+                    const fail = cause.reasons.find((r) => r._tag === "Fail");
+                    if (fail !== undefined)
+                      return Effect.gen(function* () {
+                        const at = yield* now;
+                        const { e, left } = fail.error as { e: DownloaderError; left: number };
+                        // A bot check met with a proof: the next attempt's
+                        // comes from a fresh BotGuard run.
+                        const minter = proofsFrom.get(id);
+                        if (
+                          e._tag === "engine_error" &&
+                          e.code === BOT_CHECK &&
+                          minter !== undefined
+                        )
+                          yield* minters.drop(site, routeKey(route), minter);
+                        // A better file asked for signed in that the account
+                        // couldn't read: the offer made without it stands,
+                        // the item kept going out signed out; with the offer
+                        // lost to a restart, it is read signed out again.
+                        const upgraded = () =>
+                          Effect.gen(function* () {
+                            // A probe's alone: a fetch that fails after the upgrade
+                            // succeeded goes on signed in, as it was probed.
+                            if (
+                              step.kind !== "probe" ||
+                              who?.identity !== "signed_in" ||
+                              !who.switched
+                            )
+                              return undefined;
+                            const kept = betterKept.get(id);
+                            betterKept.delete(id);
+                            const rows = yield* sql<{ readonly why: string | null }>`
+                              SELECT why FROM sites_identities WHERE task = ${step.task}
+                                AND epoch = ${step.epoch} AND item = ${who.key}`.pipe(Effect.orDie);
+                            if (
+                              kept === undefined &&
+                              rows[0]?.why?.includes('"upgrade":true') !== true
+                            )
+                              return undefined;
+                            yield* keepWho(step, who.key, "anonymous", at);
+                            return kept === undefined
+                              ? ({
+                                  _tag: "again",
+                                  who: { key: who.key, identity: "anonymous", switched: true },
+                                } satisfies Again)
+                              : ({ _tag: "done", value: kept } as unknown as SiteEnded<never>);
+                          });
+                        const otherwise = () =>
+                          Effect.flatMap(upgraded(), (back) =>
+                            back !== undefined
+                              ? Effect.succeed(back)
+                              : outcomeOf(step, a, runner.engine, e, at, retries, {
+                                  ...(who === undefined ? {} : { who }),
+                                  ...(credential === undefined ? {} : { credential }),
+                                  ...(siteKey === undefined ? {} : { usedKey: siteKey }),
+                                  route,
+                                  ...(origin === undefined ? {} : { origin }),
+                                  ...(opts.fromList === true ? { fromList: true } : {}),
+                                  ...(opts.ladder === true
+                                    ? { ladder: { next: opts.elsewhere !== undefined } }
+                                    : {}),
+                                }),
+                          );
+                        // What the site says is gone is gone, wherever it was going.
+                        const outcome =
+                          folder === undefined ||
+                          e._tag === "gone" ||
+                          (e._tag === "engine_error" && e.code === "site_refused")
+                            ? yield* otherwise()
+                            : yield* viaFolder(folder, at, left, otherwise);
+                        yield* settle(id, false);
+                        // The next downloader's turn.  A link the downloader
+                        // didn't read, which made no request, costs its site
+                        // no spacing, so the next starts at once; any other
+                        // answer made one, so the next waits the site's
+                        // spacing as any attempt does.
+                        if (outcome._tag === "elsewhere" && opts.elsewhere !== undefined) {
+                          const mine = paced.get(site);
+                          if (!outcome.sent && mine !== undefined && mine.last === startedAt)
+                            paced.set(site, {
+                              running: mine.running,
+                              last: p?.last ?? 0,
+                              gap: p?.gap ?? 0,
+                            });
+                          if (!outcome.sent && credential !== undefined)
+                            yield* accountUnstarted(site, startedAt, accountBefore);
+                          return yield* goOn(opts.elsewhere);
+                        }
+                        if (outcome._tag === "elsewhere")
+                          return yield* Effect.die("no next downloader");
+                        if (outcome._tag !== "again") return yield* ended(outcome);
+                        // A ladder's switch of identity: the top of the
+                        // other identity's order, signed in or asking for a
+                        // sign-in.
+                        if (opts.restart !== undefined) {
+                          const restart = opts.restart;
+                          return yield* goOn(
+                            Effect.flatMap(
+                              outcome.who.identity === "signed_in"
+                                ? signIns.credential(site)
+                                : Effect.void,
+                              () => restart(outcome.who),
+                            ),
+                          );
+                        }
+                        // Offered again at once, as `outcome.who`, its
+                        // sign-in looked at first, outside the mask.
+                        yield* goOn(
+                          Effect.as(
+                            outcome.who.identity === "signed_in"
+                              ? signIns.credential(site)
+                              : Effect.void,
+                            attemptAs(outcome.who, true),
+                          ),
+                        );
+                      });
+                    // A defect is an engine's bug, a data folder the attempt
+                    // can't write to, or the core's own in a walk's handler:
+                    // final, with what it said, naming whose it was.
+                    const core = cause.reasons.flatMap((r) =>
+                      r._tag === "Die" && r.defect instanceof CoreFault ? [r.defect] : [],
+                    )[0];
+                    return Effect.andThen(
+                      settle(id, false),
+                      ended({
+                        _tag: "failed",
+                        failure: {
+                          code: "engine_error",
+                          params:
+                            core === undefined
+                              ? { engine: runner.engine, output: Cause.pretty(cause) }
+                              : { engine: "arroxy", output: Cause.pretty(core.cause) },
+                        },
+                      }),
+                    );
+                  }),
+                ),
+            }),
+            // Stopped from outside, as a pause stops it, the handlers above
+            // don't run: the trial passes on here.
+            Effect.onInterrupt(() => settle(id, false)),
+          );
+        if (inFiber)
+          return {
+            _tag: "run",
+            runIn: (restore: Restore) => Effect.ensuring(runIn(restore), released),
+          } as const;
+        // `released` once the fiber ends, after every attempt it went on to.
+        yield* FiberMap.run(
+          fibers,
+          id,
+          Effect.ensuring(Effect.uninterruptibleMask(runIn), released),
+        );
+        return { _tag: "started" } as const;
+      });
+    return (
+      opts.inFiber === true
+        ? attemptAs(who, true)
+        : Effect.map(attemptAs(who, false), (s) =>
+            s._tag === "run" ? ({ _tag: "started" } as const) : s,
+          )
+    ).pipe(
+      // A start that dies before its attempt runs lets its trial go.
+      Effect.onError(() => settle(id, false)),
+    ) as Effect.Effect<F extends true ? Started | InFiber : Started>;
+  };
+
+  // The downloader that can still fetch from a probe's data from now, or
+  // none when the data is stale: made in this envelope's version, by a
+  // downloader this core has, by the tool version a fetch would run, on
+  // the route in force, and not past when the downloader said it goes
+  // stale.  Stale data is probed again (Fresh offers, below).
+  const freshFor = (fetchData: FetchData) =>
+    Effect.gen(function* () {
+      const d = engines.find((x) => x.id === fetchData.downloader);
+      if (d === undefined || fetchData.version !== VERSION) return undefined;
+      const route = yield* settings.routeTo(fetchData.link).pipe(Effect.orDie);
+      if (fetchData.route !== routeKey(route)) return undefined;
+      if (fetchData.staleAt !== undefined && Date.parse(fetchData.staleAt) * 1000 <= (yield* now))
+        return undefined;
+      const tool = mainTool(d);
+      if (tool === undefined || fetchData.tool === undefined) return d;
+      const r = yield* host.ensureTool(tool, yield* now);
+      return r._tag !== "ready" || r.ref.version === fetchData.tool ? d : undefined;
+    });
+
+  // ---- Fresh offers.  A fresh offer Sites holds for an item answers that
+  // item's probe at once, with no slot, whichever task or walk got it, when
+  // it was made as the same identity on the same route, until the
+  // downloader says its data goes stale, and for an hour at most whatever
+  // it says; the fetch starts from that data, kept unread.  Each item probe
+  // that succeeds is kept, in memory, under its `FreshKey`: a later probe of
+  // the item that would go out the same way is answered from it with no
+  // request, until `freshFor` judges its data stale or `FRESH_FOR` after it
+  // was kept.  A list's own offer never answers another task's probe and is
+  // never kept across its task's restart, so each check lists afresh; an
+  // item's whole offer a listing gave is kept as its probe's would be, under
+  // the key its row leads to.  A listing that gives one of its list rows
+  // whole, as a profile's listing gives a mixed post's images and videos,
+  // hands that list's listing to its walk in the same task and epoch, once,
+  // with no request, as a fresh offer (`listingKey`): as the same identity
+  // on the same route, and only while fresh; another task, or a restart,
+  // lists it afresh.  Why: the site is asked once per item, even across a
+  // 10,000-post gallery; only the downloader knows when its links expire,
+  // though how long an offer may stand in for a new probe is Sites' to say,
+  // since a post may change at its site; and an anonymous step never starts
+  // from what an account was shown.  A probe is matched
+  // before it runs by the item it is for: the one it names inside its link,
+  // else the one its link names (`recognize`), so a link that names no
+  // item, such as a list's, always runs, and so does a walk of the list a
+  // link names with an item; the result is kept by that item, else by the
+  // one its offer's own link names, which only the probe learns.  An offer
+  // from a probe without a walk is only what the link's item holds of its
+  // own, which may be less than a walk would find, as a post's images
+  // without its videos: it answers no probe with a walk.
+  //
+  // While a probe of an item runs, it leads: another probe of that item
+  // holds on the leader's key instead of asking the site the same thing
+  // twice, taking no slot.  However the leader's attempt ends, done, held,
+  // failed or stopped, its key is emitted, and the held probe, offered
+  // again, is answered from what the leader kept or runs itself.
+
+  // An item, as one downloader probes it, as one identity, on one route (its
+  // key): what a fresh offer is kept by; signed in, as one sign-in
+  // (`account`, its cookies' hash), since another account may be shown the
+  // item otherwise.  A leader leads for the item, the
+  // downloader and the route alone (`leadKey`), whatever identity it goes
+  // out as: a probe switches identity in its own step, and the probes
+  // held on it read what it kept by their own identity's key.
+  type FreshKey = string;
+  const freshKey = (
+    item: { readonly site: string; readonly id: string },
+    downloader: string,
+    identity: Identity,
+    route: string,
+    account: string | undefined,
+  ): FreshKey =>
+    JSON.stringify([
+      item.site,
+      item.id,
+      downloader,
+      identity,
+      route,
+      ...(identity._tag === "signed_in" ? [account ?? null] : []),
+    ]);
+  const leadKey = (
+    item: { readonly site: string; readonly id: string },
+    downloader: string,
+    route: string,
+  ): FreshKey => JSON.stringify([item.site, item.id, downloader, route]);
+  // The key a leader's end emits, which the probes held on it wake on.
+  const leaderKey = (key: FreshKey) => `probe:${key}`;
+  // Where a listing a walk carries is kept: apart from the offer a
+  // probe of the same item keeps, so neither replaces the other.
+  const listingKey = (key: FreshKey): FreshKey => `listing:${key}`;
+
+  // Kept results, oldest first, each with its size, the length of its
+  // offer's and fetch data's JSON; `keptSize` is their sum, never over
+  // `freshBudget`.  Dropped when found stale, when a sweep finds them past
+  // their `staleAt` or kept `FRESH_FOR` ago, or oldest first to make room.
+  // `whole`: whether it is all its item holds, as a walk's row is, or one
+  // item asked for inside its link; a walkless probe's may be only part of
+  // what its link holds, as a post's images without its videos, so it never
+  // answers a probe that walks.  `at`: when it was kept.  `listing`: a list
+  // a walk's listing gave whole, as a profile's mixed post, with its
+  // header, rows and cursor: it answers no probe but its own walk in the
+  // task and epoch that listed it (`scope`), once.
+  interface Listing {
+    readonly scope: string;
+    readonly header: ListHeader;
+    readonly rows: ReadonlyArray<WalkRow>;
+    readonly unrecognized: number; // rows left out, as `SitesWalk.entries` counts them
+    readonly cursor: Json;
+  }
+  const scopeOf = (step: StepRef) => `${step.task}.${step.epoch}`;
+  const fresh = new Map<
+    FreshKey,
+    {
+      readonly probed: Probed;
+      readonly size: number;
+      readonly whole: boolean;
+      readonly listing?: Listing;
+      readonly at: Micros;
+    }
+  >();
+  // Whether a kept result may no longer answer a probe at `at`: past its
+  // data's `staleAt`, or kept `FRESH_FOR` ago.
+  const expired = (v: { readonly probed: Probed; readonly at: Micros }, at: Micros) => {
+    const staleAt = v.probed.fetchData.staleAt;
+    return at - v.at >= FRESH_FOR || (staleAt !== undefined && Date.parse(staleAt) * 1000 <= at);
+  };
+  let keptSize = 0;
+  // How many results were kept since the last sweep: a sweep runs once as
+  // many were kept as `fresh` held, so its cost is spread over the keeps.
+  let keptSinceSweep = 0;
+  // The step leading each item's running probe.
+  const leaders = new Map<FreshKey, string>();
+
+  // ---- The hand-off (ARCHITECTURE.md, Engines, "A post's video hosted at
+  // the post's own site").  An item's offer that names where the site's
+  // video downloader finds it, from another downloader, is that one's to
+  // probe: the step's next rung on the ladder across downloaders, kept for
+  // the step (`handing`) from the offer that named it until the step ends,
+  // as the identity ladder keeps its rung, so a hold on the video
+  // downloader's attempt never sends the step back to the lister.  The
+  // lister's offer makes the hand-off at once, in the step's own fiber, as
+  // a switch of identity goes on; so does a fresh offer that names one.
+  // The video downloader's attempt has its own lease and pacing, and the
+  // probe ends with that downloader's offer, keyed as the item.  An entry's
+  // probe and its task's ask for that item, which the downloader answers
+  // alone (`ownWithin`).
+  // Every kind hands off, so an item's offer never depends on its kind.
+  //
+  // A post's video keeps three accepted gaps.  A pasted X link to one
+  // video of a post (`/status/<id>/video/<n>`, or `/photo/<n>`) names the
+  // whole post: on a post with only that video it is that video, and on a
+  // mixed post the user gets more than they named, never less.  A carousel
+  // that drops to one video between two adds downloads that video again,
+  // since it was keyed `<post id>#<id>` and is now the post's own item.  A
+  // post's videos follow the list question's quality answers, as every
+  // list's entries do, so an exact-formats question on a `post` list never
+  // reaches their formats, which on X, Reddit and Bluesky exist only after
+  // each video's hand-off.  Why: each fix would break a rule that holds
+  // everywhere else (every link has a key before its probe, one keying
+  // rule in one module, no `post`-only path in the questions) for a rare
+  // case whose result is never less than asked.
+
+  // The site's video downloader that takes `p` over from `from`, if any:
+  // the first of its order for a video, as the identity `p` was probed as.
+  const handsOff = (p: Probed, from: string): Downloader | undefined => {
+    const to = p.offer.handOff;
+    if (to === undefined || p.offer.list !== undefined) return undefined;
+    const read = readLink(to.link);
+    const video =
+      "_tag" in read || read.rule === undefined
+        ? undefined
+        : orderFor(read.rule.site, "video", p.fetchData.identity)?.[0];
+    return video === undefined || video === from ? undefined : engines.find((d) => d.id === video);
+  };
+  // The offer each step hands off, by step, until it ends (`closing`) or its
+  // task does (`taskEnded`); a paused step keeps it to resume from.
+  const handing = new Map<string, Probed>();
+  // A step's account checks in a row, and the sign-in (its hash) they met,
+  // which sets how long the browser's hold waits.
+  const accountChecks = new Map<string, { readonly n: number; readonly hash: string }>();
+  // A step's requests in a row that got no answer, in memory alone: after a
+  // restart the step says `no_answer` again from its second such request.
+  const silent = new Map<string, number>();
+  // The link each step's share link led to, by step, until it ends, so a
+  // step held after following it starts from there (see `probe`).
+  const followed = new Map<string, string>();
+  // A share link's redirects followed, in an attempt of Sites' own.
+  const shareRunner = (link: string): Runner<string> => ({
+    engine: "share",
+    tools: [],
+    siteProofs: false,
+    routes: anyRoute,
+    attempt: (_run, _r, _route, _identity, browser) =>
+      followShare(readLink, link, browser, refused),
+  });
+
+  const drop = (key: FreshKey) => {
+    const had = fresh.get(key);
+    if (had === undefined) return;
+    fresh.delete(key);
+    keptSize -= had.size;
+  };
+  // Keeps a probe's result, replacing any under its key.  A result larger
+  // than the whole budget isn't kept.
+  const keep = (key: FreshKey, probed: Probed, whole: boolean, listing?: Listing) =>
+    Effect.gen(function* () {
+      drop(key);
+      const pictured = thumbnailLink(probed.offer.thumbnails);
+      if (pictured !== undefined) yield* noteThumbnails([[probed.item, pictured]]);
+      const size = JSON.stringify(probed.offer).length + JSON.stringify(probed.fetchData).length;
+      // An offer the site streamed only in part says to try again later,
+      // which a kept offer would answer with the same formats missing.
+      if (size > freshBudget || probed.offer.streamedOnly === true) return;
+      const at = yield* now;
+      if (++keptSinceSweep > fresh.size) {
+        keptSinceSweep = 0;
+        for (const [k, v] of fresh) if (expired(v, at)) drop(k);
+      }
+      for (const k of fresh.keys()) {
+        if (keptSize + size <= freshBudget) break;
+        drop(k);
+      }
+      fresh.set(key, { probed, size, whole, ...(listing === undefined ? {} : { listing }), at });
+      keptSize += size;
+    });
+  // A fetch the site answered as needing a fresh probe: every result kept
+  // of the item its data came from goes, under every key, so the probe it
+  // asks for asks the site.
+  const forget = (fetchData: FetchData) => {
+    const data = JSON.stringify(fetchData);
+    const items = new Set(
+      [...fresh.values()]
+        .filter((v) => JSON.stringify(v.probed.fetchData) === data)
+        .map((v) => JSON.stringify([v.probed.item.site, v.probed.item.id])),
+    );
+    for (const [k, v] of fresh)
+      if (items.has(JSON.stringify([v.probed.item.site, v.probed.item.id]))) drop(k);
+  };
+  // The result kept under a key, if its data is still fresh, and whole
+  // when a walk asks; dropped if stale.
+  const freshOf = (key: FreshKey, walk: boolean) =>
+    Effect.gen(function* () {
+      const had = fresh.get(key);
+      if (had === undefined || (walk && !had.whole)) return undefined;
+      if (!expired(had, yield* now) && (yield* freshFor(had.probed.fetchData)) !== undefined)
+        return had.probed;
+      drop(key);
+      return undefined;
+    });
+  // The listing kept under a key for its own walk in `scope`, taken once,
+  // if its data is still fresh.
+  const listingOf = (key: FreshKey, scope: string) =>
+    Effect.gen(function* () {
+      const had = fresh.get(key);
+      if (had?.listing === undefined || had.listing.scope !== scope) return undefined;
+      drop(key);
+      if (expired(had, yield* now) || (yield* freshFor(had.probed.fetchData)) === undefined)
+        return undefined;
+      return { probed: had.probed, ...had.listing };
+    });
+  // Ends a step's lead, waking the probes held on it; nothing if it no
+  // longer leads.
+  const unlead = (key: FreshKey, id: string) =>
+    Effect.suspend(() => {
+      if (leaders.get(key) !== id) return Effect.void;
+      leaders.delete(key);
+      return onKey(leaderKey(key));
+    });
+  // A probe held on its item's running probe.  It also wakes on the route
+  // changing, after which it would go out on another route, which that
+  // probe doesn't lead for.  Neither Start now nor Try now passes it: the
+  // leader's end answers it sooner than a request of its own would.
+  const onLeader = (key: FreshKey, site: string, at: Micros): Hold => ({
+    code: "looking_up",
+    params: { site },
+    since: at,
+    keys: [leaderKey(key), ROUTE_KEY],
+    startNow: false,
+    tryNow: false,
+  });
+
+  // ---- Thumbnails for clients (see docs/adr/0011-every-request-on-the-users-route.md).  An item's thumbnail link is the
+  // one `thumbnailLink` picks from the newest probe or listing that showed
+  // it, kept in the database (`sites_thumbnail_links`) so a restart, which
+  // forgets fresh offers, keeps it.  The picture is cached in the data folder's `thumbnails`
+  // folder, one file per item, and served from there until the item's link
+  // changes or the cache's budget evicts it; no time ends it.  A fetch is
+  // one anonymous GET, never with a sign-in, on the route in force, through
+  // the gate (the route down, a cooldown at the item's site on the route
+  // that covers thumbnails), then the site's thumbnail allowance, which
+  // waits its turn rather than answering a hold, so a picker's pictures
+  // arrive one after another.
+  const thumbnailsDir = path.join(dataFolder, "thumbnails");
+  const thumbnailBudget = deps.thumbnailBudget ?? THUMBNAIL_BUDGET;
+  // A file a crash left behind, or one no row names any more, goes at start.
+  {
+    yield* Effect.orDie(files.mkdir(thumbnailsDir));
+    const named = new Set(
+      (yield* sql<{ readonly file: string }>`SELECT file FROM sites_thumbnails`.pipe(
+        Effect.orDie,
+      )).map((r) => r.file),
+    );
+    for (const name of yield* Effect.orDie(files.readdir(thumbnailsDir)))
+      if (!named.has(name)) yield* Effect.ignore(files.remove(path.join(thumbnailsDir, name)));
+  }
+  // The thumbnail links a probe or a listing's rows showed, by their items.
+  const noteThumbnails = (pictured: ReadonlyArray<readonly [ItemKey, string]>) =>
+    Effect.gen(function* () {
+      if (pictured.length === 0) return;
+      const at = yield* now;
+      for (const [item, url] of pictured)
+        yield* sql`INSERT INTO sites_thumbnail_links (site, id, url, at)
+          VALUES (${item.site}, ${item.id}, ${url}, ${at})
+          ON CONFLICT (site, id) DO UPDATE SET url = excluded.url, at = excluded.at`;
+      yield* sql`DELETE FROM sites_thumbnail_links WHERE at < (
+        SELECT at FROM sites_thumbnail_links ORDER BY at DESC LIMIT 1 OFFSET ${THUMBNAIL_ROWS})`;
+    }).pipe(Effect.orDie);
+  // The item's thumbnail link as last learned, by a probe or a listing.
+  const thumbnailLinkOf = (item: ItemKey) =>
+    Effect.map(
+      sql<{ readonly url: string }>`SELECT url FROM sites_thumbnail_links
+        WHERE site = ${item.site} AND id = ${item.id}`.pipe(Effect.orDie),
+      (rows) => rows[0]?.url,
+    );
+  // Each site's thumbnail requests: how many may run, and when the next may
+  // start.
+  const allowances = new Map<string, { readonly permits: Semaphore.Semaphore; next: Micros }>();
+  const inTurn = <A, E, R>(site: string, rule: ThumbnailRule, request: Effect.Effect<A, E, R>) =>
+    Effect.suspend(() => {
+      let a = allowances.get(site);
+      if (a === undefined) {
+        a = { permits: Semaphore.makeUnsafe(rule.requests), next: 0 };
+        allowances.set(site, a);
+      }
+      const turn = a;
+      return turn.permits.withPermits(1)(
+        Effect.gen(function* () {
+          const at = yield* now;
+          const factor = factorOf(yield* settings.gentle.pipe(Effect.orDie));
+          const [min, max] = rule.spacing;
+          const gap = Math.round((yield* Random.nextBetween(min, max)) * 1000 * factor);
+          const start = Math.max(at, turn.next);
+          turn.next = start + gap;
+          if (start > at) yield* Effect.sleep(Duration.micros(BigInt(start - at)));
+          return yield* request;
+        }),
+      );
+    });
+  // The route's hold, or a cooldown's at the item's site, on a thumbnail
+  // request going out now.
+  const thumbnailGate = (a: Attempt, route: Route) =>
+    Effect.gen(function* () {
+      const at = yield* now;
+      const down = yield* host.routeGate(route, at);
+      if (down !== undefined) return down;
+      yield* rebaseLimits(at);
+      const gate = gateOf(a, THUMBNAILS, at, undefined);
+      return gate._tag === "hold" ? gate.hold : undefined;
+    });
+  // One thumbnail's bytes and content type from the site, following its
+  // redirects, each checked as the link was; or why not.
+  const fetchThumbnail = (site: string, link: string) =>
+    Effect.gen(function* () {
+      const rule = thumbnailRuleOf(site);
+      const failed = (output: string) =>
+        ({
+          _tag: "failed",
+          failure: { code: "engine_error", params: { engine: THUMBNAILS, output } },
+        }) as const;
+      const route = yield* settings.routeTo(link).pipe(Effect.orDie);
+      const a: Attempt = {
+        site,
+        route: routeKey(route),
+        identity: "anonymous",
+        request: "thumbnail",
+      };
+      const before = yield* thumbnailGate(a, route);
+      if (before !== undefined) return { _tag: "hold", hold: before } as const;
+      return yield* inTurn(
+        site,
+        rule,
+        Effect.gen(function* () {
+          const held = yield* thumbnailGate(a, route);
+          if (held !== undefined) return { _tag: "hold", hold: held } as const;
+          const browser = makeBrowser(yield* clientFor(route, true), undefined);
+          const page = rule.page ?? homeOf(site);
+          let at = link;
+          for (let hops = 0; ; hops++) {
+            const why = thumbnailRefusal(at, hostsOf(site), rule);
+            if (why !== undefined) return failed(why);
+            if (refused(at)) return refusedAt(at);
+            const sent = yield* Effect.result(browser.get(at, { _tag: "image", page }));
+            if (sent._tag === "Failure") {
+              if (refusedPrivate(sent.failure)) return failed("refused a private address");
+              const hold = yield* host.routeDownAfter(route, yield* now);
+              return hold === undefined
+                ? failed(String(sent.failure))
+                : ({ _tag: "hold", hold } as const);
+            }
+            const res = sent.success;
+            const location = res.headers["location"];
+            if (res.status >= 300 && res.status < 400 && location !== undefined) {
+              yield* Effect.ignore(decodedBody(res, 0));
+              if (hops === MAX_REDIRECTS) return failed("too many redirects");
+              at = new URL(location, at).href;
+              continue;
+            }
+            if (res.status === 429) {
+              yield* Effect.ignore(decodedBody(res, 0));
+              const after = Number(res.headers["retry-after"]);
+              const l = yield* limit(
+                { site, route: a.route, identity: "anonymous", request: "thumbnail" },
+                THUMBNAILS,
+                yield* now,
+                Number.isFinite(after) && after > 0 ? after * 1_000_000 : COOLDOWN,
+              );
+              return { _tag: "hold", hold: holdOf(l, a) } as const;
+            }
+            const type = (res.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase();
+            if (res.status !== 200 || !THUMBNAIL_TYPES.has(type)) {
+              yield* Effect.ignore(decodedBody(res, 0));
+              return failed(
+                res.status !== 200 ? `HTTP ${res.status}` : `not a picture: ${type || "no type"}`,
+              );
+            }
+            const body = yield* decodedBody(res, THUMBNAIL_MAX).pipe(
+              Effect.orElseSucceed(() => null),
+            );
+            if (body === null) return failed("the connection broke");
+            if (body._tag === "over") return failed(`larger than ${THUMBNAIL_MAX} bytes`);
+            if (body._tag === "encoding") return failed(`not decoded: ${body.encoding}`);
+            return { _tag: "fetched", type, bytes: body.bytes } as const;
+          }
+        }),
+      );
+    });
+  // Past the cache's budget, the least recently served go, never `keep`.
+  const evict = (keep: ItemKey) =>
+    Effect.gen(function* () {
+      const total =
+        (yield* sql<{ readonly total: number | null }>`
+        SELECT sum(size) AS total FROM sites_thumbnails`)[0]?.total ?? 0;
+      if (total <= thumbnailBudget) return;
+      let left = total;
+      const rows = yield* sql<{
+        readonly site: string;
+        readonly id: string;
+        readonly file: string;
+        readonly size: number;
+      }>`SELECT site, id, file, size FROM sites_thumbnails ORDER BY served`;
+      for (const r of rows) {
+        if (left <= thumbnailBudget) break;
+        if (r.site === keep.site && r.id === keep.id) continue;
+        yield* sql`DELETE FROM sites_thumbnails WHERE site = ${r.site} AND id = ${r.id}`;
+        yield* Effect.ignore(files.remove(path.join(thumbnailsDir, r.file)));
+        left -= r.size;
+      }
+    }).pipe(Effect.orDie);
+  // Writes an item's thumbnail into the cache, replacing its last; one that
+  // can't be written is still served, only not kept.
+  const keepThumbnail = (item: ItemKey, url: string, type: string, bytes: Uint8Array) =>
+    Effect.gen(function* () {
+      const revision = createHash("sha256").update(bytes).digest("hex");
+      const file = createHash("sha256")
+        .update(JSON.stringify([item.site, item.id]))
+        .digest("hex");
+      const dest = path.join(thumbnailsDir, file);
+      const part = `${dest}.${yield* Random.nextIntBetween(0, 2 ** 31)}.part`;
+      const written = yield* Effect.result(
+        Effect.gen(function* () {
+          yield* files.mkdir(thumbnailsDir);
+          const w = yield* files.writer(part, false);
+          yield* Effect.ensuring(w.write(bytes), w.close);
+          yield* files.rename(part, dest);
+        }),
+      );
+      if (written._tag === "Failure") {
+        yield* Effect.ignore(files.remove(part));
+        yield* Effect.logWarning("a thumbnail couldn't be kept", written.failure);
+        return revision;
+      }
+      yield* sql`INSERT INTO sites_thumbnails (site, id, url, file, type, size, revision, served)
+        VALUES (${item.site}, ${item.id}, ${url}, ${file}, ${type}, ${bytes.length}, ${revision},
+          ${yield* stamped})
+        ON CONFLICT (site, id) DO UPDATE SET url = excluded.url, file = excluded.file,
+          type = excluded.type, size = excluded.size, revision = excluded.revision,
+          served = excluded.served`.pipe(Effect.orDie);
+      yield* evict(item);
+      return revision;
+    });
+  const thumbnail = (item: ItemKey): Effect.Effect<ThumbnailAnswer> =>
+    Effect.gen(function* () {
+      const url = yield* thumbnailLinkOf(item);
+      const cached = (yield* sql<{
+        readonly url: string;
+        readonly file: string;
+        readonly type: string;
+        readonly size: number;
+        readonly revision: string;
+      }>`SELECT url, file, type, size, revision FROM sites_thumbnails
+        WHERE site = ${item.site} AND id = ${item.id}`.pipe(Effect.orDie))[0];
+      if (cached !== undefined && (url === undefined || url === cached.url)) {
+        const bytes = yield* files
+          .read(path.join(thumbnailsDir, cached.file))
+          .pipe(Effect.orElseSucceed(() => undefined));
+        if (bytes !== undefined && bytes.length === cached.size) {
+          yield* sql`UPDATE sites_thumbnails SET served = ${yield* stamped}
+            WHERE site = ${item.site} AND id = ${item.id}`.pipe(Effect.orDie);
+          return {
+            _tag: "thumbnail",
+            type: cached.type,
+            bytes,
+            revision: cached.revision,
+          } as const;
+        }
+        // Gone from the folder: fetched again where its link is known.
+        yield* sql`DELETE FROM sites_thumbnails
+          WHERE site = ${item.site} AND id = ${item.id}`.pipe(Effect.orDie);
+      }
+      if (url === undefined) return { _tag: "absent" } as const;
+      const got = yield* fetchThumbnail(item.site, url);
+      if (got._tag !== "fetched") return got;
+      const revision = yield* keepThumbnail(item, url, got.type, got.bytes);
+      return { _tag: "thumbnail", type: got.type, bytes: got.bytes, revision } as const;
+    });
+
+  // A probe's attempt, through `start`, which keeps what it learned of an
+  // item (see "Fresh offers") and, given a walk, lists the list it finds
+  // into the walk's handlers.  `released`: `start`'s.  `item`: the item
+  // inside the link it is for, which keys its offer, and `ownId` its id at
+  // the site, which the downloader answers alone.
+  const probeAttempt = <F extends boolean = false>(
+    step: StepRef,
+    link: string,
+    item: ItemKey | undefined,
+    ownId: string | undefined,
+    downloader: Downloader,
+    site: string,
+    onEnd: (e: Ended<Probed>) => Effect.Effect<void>,
+    extra: number,
+    tryAt: Micros | undefined,
+    fromList: boolean,
+    released: Effect.Effect<void>,
+    walk: SitesWalk | undefined,
+    route: Route,
+    who: Who,
+    inFiber?: F,
+    goesOn?: (value: Probed) => GoesOn<Probed> | undefined,
+    elsewhere?: Effect.Effect<Effect.Effect<Next<Probed>>>,
+    restart?: (who: Who) => Effect.Effect<Effect.Effect<Next<Probed>>>,
+    // Where the walk lists on from: its cursor as offered, then the last
+    // batch's, so an attempt the step goes on to after a switch of identity
+    // never lists again what an earlier one listed.  The downloader's own,
+    // since another downloader reads no other's cursor.
+    resume: { cursor: Json | undefined } = { cursor: walk?.cursor },
+  ) => {
+    return start<Probed, F>(
+      step,
+      site,
+      runnerOf(downloader, "probe", (inst, run, r, route, identity, account) =>
+        Effect.gen(function* () {
+          const tool = mainTool(downloader);
+          const toolVersion = tool === undefined ? undefined : run.tools[tool]?.version;
+          if (toolVersion !== undefined) versions.set(stepId(step), toolVersion);
+          // The probe's own offer needed a sign-in when it went out signed
+          // in as the item's switch says, after a refusal, as an account's
+          // own list or as a gone item's retry, never by
+          // choice; a listed row's says nothing of its item.
+          const needed =
+            identity._tag === "signed_in" && (who.identity === "anonymous" || who.switched);
+          // `whoKey`: the probe's own (`Who`), or a listed row's item's.
+          // The files the post's lister left out, which the video downloader
+          // it handed the post's video to knows nothing of.
+          const handedFrom = handing.get(stepId(step))?.offer.skipped;
+          const enveloped = (item: ItemKey, p: Learned, whoKey = who.key): Probed => ({
+            item,
+            offer: {
+              ...(needed && whoKey === who.key ? { ...p.offer, signInNeeded: true } : p.offer),
+              ...(handedFrom === undefined || p.offer.skipped !== undefined
+                ? {}
+                : { skipped: handedFrom }),
+            },
+            fetchData: {
+              downloader: downloader.id,
+              version: VERSION,
+              ...(toolVersion === undefined ? {} : { tool: toolVersion }),
+              route: routeKey(route),
+              ...(p.staleAt === undefined ? {} : { staleAt: p.staleAt }),
+              identity: identity._tag,
+              who: whoKey,
+              link: p.offer.link,
+              data: p.data,
+            },
+          });
+          const kept = (item: ItemKey) =>
+            freshKey(item, downloader.id, identity, routeKey(route), account);
+
+          // What stopped the listing that isn't the downloader's: a defect
+          // in a handler, or a header whose link names no list.  Either
+          // unwinds the downloader, and its outcome, whatever it is, is
+          // replaced by this one.
+          let fault: Cause.Cause<unknown> | undefined;
+          let unkeyed: string | undefined;
+          const halt = Effect.die("the walk stopped the listing");
+          const guarded = <A>(handler: Effect.Effect<A>) =>
+            Effect.catchCause(handler, (cause) => {
+              if (Cause.hasInterruptsOnly(cause)) return Effect.failCause(cause);
+              fault = cause;
+              return halt;
+            });
+          const applied =
+            walk === undefined
+              ? []
+              : [...new Set(walk.filters.map((f) => f.field))].filter((f) =>
+                  downloader.filtersAtSite.includes(f),
+                );
+          // The list being walked, which its header names before any row
+          // (`ProbeReport.list`).
+          let walked: ItemKey | undefined;
+          // A row the listing knows by an id of its own, as a feed's item
+          // by its GUID, leads to that id within its list (`inList`).  A
+          // list row its listing gave whole carries that listing on
+          // (`nested`).  `thumbnail`: the link of the picture its
+          // listing shows, which Sites keeps for clients (see docs/adr/0011-every-request-on-the-users-route.md).
+          type Row = WalkRow & {
+            readonly thumbnail?: string;
+            readonly keptOnly?: Probed;
+            readonly nested?: {
+              readonly header: ListHeader;
+              readonly rows: ReadonlyArray<Row>;
+              readonly unrecognized: number;
+              readonly cursor: Json;
+              readonly probed: Probed;
+            };
+          };
+          const rowOf = (e: Entry, inList: ItemKey | undefined = walked): Row | undefined => {
+            const {
+              link: rowLink,
+              id: own,
+              isList,
+              position,
+              probed: learned,
+              listed,
+              thumbnails: pictures,
+              ...shown
+            } = e;
+            const thumbnail = thumbnailLink(pictures);
+            const leadsTo =
+              own !== undefined && inList !== undefined && !isList
+                ? within(inList, own)
+                : isList
+                  ? listKeyOf(rowLink)
+                  : itemKeyOf(rowLink, e.siteId);
+            if (leadsTo === undefined) return undefined;
+            const header = listed?.probed.offer.list;
+            const inner =
+              listed === undefined
+                ? []
+                : listed.entries.flatMap((x) => {
+                    const r = rowOf(x, leadsTo);
+                    return r === undefined ? [] : [r];
+                  });
+            const nested =
+              listed === undefined || header === undefined || !isList
+                ? undefined
+                : {
+                    header,
+                    rows: inner,
+                    unrecognized: listed.entries.length - inner.length,
+                    cursor: listed.cursor,
+                    probed: enveloped(leadsTo, listed.probed),
+                  };
+            // Kept under its own id's key where it has one: rows sharing a
+            // link, as a post's videos, are items apart.
+            const probed =
+              learned === undefined || isList
+                ? undefined
+                : (() => {
+                    const k =
+                      own !== undefined
+                        ? leadsTo
+                        : (itemKeyOf(learned.offer.link, learned.offer.siteId) ?? leadsTo);
+                    // Its entry task keeps the item's identity by the item's
+                    // own key, never the list's.
+                    return enveloped(k, learned, JSON.stringify([k.site, k.id]));
+                  })();
+            // An offer the site's video downloader takes over is kept for
+            // the entry's probe to hand off, and never the row's own, so
+            // its task's offer is the video downloader's; the row says the
+            // part kinds it holds, which judge a binding kind.
+            const handed = probed !== undefined && handsOff(probed, downloader.id) !== undefined;
+            return {
+              ...shown,
+              leadsTo,
+              isList,
+              position,
+              link: rowLink,
+              ...(thumbnail === undefined ? {} : { thumbnail }),
+              ...(nested === undefined ? {} : { nested }),
+              ...(probed === undefined
+                ? {}
+                : handed
+                  ? {
+                      keptOnly: probed,
+                      holds: [...new Set(probed.offer.parts.map((p) => p.kind))],
+                    }
+                  : { probed }),
+            };
+          };
+          const report: ProbeReport =
+            walk === undefined
+              ? r
+              : {
+                  ...r,
+                  list: (header) =>
+                    Effect.suspend(() => {
+                      const key = listKeyOf(header.link, false, header.account);
+                      walked = key;
+                      if (key !== undefined) return guarded(walk.list(key, header));
+                      unkeyed = header.link;
+                      return halt;
+                    }),
+                  entries: (es, cursor) =>
+                    Effect.gen(function* () {
+                      if (fault !== undefined || unkeyed !== undefined) return yield* halt;
+                      const listed = es.flatMap((e) => {
+                        const row = rowOf(e);
+                        return row === undefined ? [] : [row];
+                      });
+                      const unrecognized = es.length - listed.length;
+                      // An item's whole offer from the listing answers its
+                      // probes as any probe's does.
+                      const rows: Array<WalkRow> = [];
+                      const pictured: Array<readonly [ItemKey, string]> = [];
+                      const keepRow = (r: Row) =>
+                        Effect.gen(function* () {
+                          const { keptOnly, nested: _, thumbnail, ...row } = r;
+                          if (thumbnail !== undefined) pictured.push([row.leadsTo, thumbnail]);
+                          const p = keptOnly ?? row.probed;
+                          if (p !== undefined && p.offer.list === undefined)
+                            yield* keep(kept(p.item), p, true);
+                          return row;
+                        });
+                      for (const { nested, ...row } of listed) {
+                        if (nested !== undefined) {
+                          const nestedRows: Array<WalkRow> = [];
+                          for (const r of nested.rows) nestedRows.push(yield* keepRow(r));
+                          yield* keep(listingKey(kept(nested.probed.item)), nested.probed, true, {
+                            scope: scopeOf(step),
+                            header: nested.header,
+                            rows: nestedRows,
+                            unrecognized: nested.unrecognized,
+                            cursor: nested.cursor,
+                          });
+                        }
+                        rows.push(yield* keepRow(row));
+                      }
+                      yield* noteThumbnails(pictured);
+                      resume.cursor = cursor;
+                      return yield* guarded(walk.entries(rows, cursor, applied, unrecognized));
+                    }),
+                };
+
+          const exit = yield* Effect.exit(
+            ceilinged(run, report, (run, report) =>
+              inst.probe({
+                link,
+                run,
+                report,
+                ...(ownId === undefined ? {} : { own: ownId }),
+                ...(walk === undefined
+                  ? {}
+                  : {
+                      walk: {
+                        filters: walk.filters,
+                        ...(resume.cursor === undefined ? {} : { cursor: resume.cursor }),
+                        ...(ofAnAccount(link) ? { account: true as const } : {}),
+                      },
+                    }),
+              }),
+            ),
+          );
+          if (fault !== undefined) return yield* Effect.die(new CoreFault(fault));
+          if (unkeyed !== undefined) return yield* Effect.fail(noKey("no_list_id", unkeyed));
+          const p = yield* exit;
+          if (p._tag === "unchanged")
+            return yield* Effect.die("a link's probe was answered unchanged");
+          // A list is keyed by its header's link, an item by the one it was
+          // asked for, else by its offer's link.
+          const header = p.probed.offer.list;
+          const own = header === undefined ? p.probed.offer.link : header.link;
+          const key =
+            header !== undefined
+              ? listKeyOf(own, false, header.account)
+              : (item ?? itemKeyOf(own, p.probed.offer.siteId));
+          if (key === undefined)
+            return yield* Effect.fail(
+              noKey(header === undefined ? "no_item_id" : "no_list_id", own),
+            );
+          const probed = enveloped(key, p.probed);
+          // Kept before the attempt gives its lead up, so the probes held
+          // on it find it when they wake.
+          // Asked for one item inside its link, the answer is that item
+          // whole, as a walk's is.
+          if (header === undefined)
+            yield* keep(kept(key), probed, walk !== undefined || ownId !== undefined);
+          return probed;
+        }),
+      ),
+      "probe",
+      // A probe never ends asking to be probed again: `outcomeOf` backs it off.
+      (e) => (e._tag === "reprobe" ? Effect.die("a probe ended asking for a probe") : onEnd(e)),
+      {
+        extra,
+        tryAt,
+        fromList,
+        released,
+        picked: route,
+        who,
+        link,
+        ...(inFiber === undefined ? {} : { inFiber }),
+        ...(goesOn === undefined ? {} : { goesOn }),
+        ladder: true,
+        ...(elsewhere === undefined ? {} : { elsewhere }),
+        ...(restart === undefined ? {} : { restart }),
+      },
+    );
+  };
+
+  return {
+    // Every tool a download may run here: each downloader's probe and
+    // fetch, and the minter's where a downloader asks for site proofs.  A
+    // download's link, which picks its downloader, is known only once it
+    // is added, so Host sets them all up ahead.
+    tools: [
+      ...new Set<ToolName>([
+        ...engines.flatMap((d) => [...d.tools.probe, ...d.tools.fetch]),
+        ...(engines.some((d) => d.siteProofs === true) ? MINTER_TOOLS : []),
+      ]),
+    ] as ReadonlyArray<ToolName>,
+    // A link's probe: started, held, or `ended` once `onEnd` has the
+    // outcome, as when a fresh offer answers it (see "Fresh offers").
+    // `extra`: Start now's (see `start`); `tryAt`: the task's Try now stamp.
+    // `walk`: list the link's list through it, if the link is one (see
+    // `SitesWalk`); the probe then ends with the list's offer, never kept
+    // as a fresh offer, or with the item's when the link turns out to be
+    // an item.  Without one, the link's item alone: a link naming an item
+    // in a list gives the item, a list's link the list's offer with nothing
+    // listed.  `item`: the item inside the link the probe is for, such as
+    // an entry's that a list knows by an id of its own, which keys its
+    // offer and its lead in place of the link's.
+    probe: (
+      step: StepRef,
+      what: {
+        readonly link: string;
+        readonly walk?: SitesWalk;
+        readonly item?: ItemKey;
+        // The task has an origin: a list's walk added it.
+        readonly fromList?: boolean;
+      },
+      onEnd_: (e: Ended<Probed>) => Effect.Effect<void>,
+      extra = 0,
+      tryAt?: Micros,
+    ): Effect.Effect<Started> =>
+      Effect.gen(function* () {
+        const { link, walk } = what;
+        const onEnd = (e: Ended<Probed>) => onEnd_(wakesOnRefusal(e));
+        // An offer, however it came (an attempt, a hand-off, a fresh
+        // offer), whose own link the manifest refuses ends refused.
+        const close = closing(step, onEnd);
+        const end = (e: Ended<Probed>) => {
+          const own = e._tag === "done" ? (e.value.offer.list?.link ?? e.value.offer.link) : "";
+          return close(e._tag === "done" && refused(own) ? refusedAt(own) : e);
+        };
+        if (refused(link)) {
+          yield* end(refusedAt(link));
+          return { _tag: "ended" } as const;
+        }
+        const id = stepId(step);
+        const route = yield* settings.routeTo(link).pipe(Effect.orDie);
+        // The probe of `link`, not a share link, from its own fiber when
+        // `inFiber`, as after following a share, answering what it found;
+        // `carried`: who the share was followed as after a switch, which
+        // the item's own switch then is.
+        const from = (
+          link: string,
+          inFiber: boolean,
+          carried?: Identity["_tag"],
+        ): Effect.Effect<Next<Probed>> =>
+          Effect.gen(function* () {
+            const known = recognize(link);
+            const site = known._tag === "link" ? known.site : "";
+            // The item the probe asks for, which a fresh offer may answer and
+            // a running probe of it leads for: the one given, else none when it
+            // walks the list of a link that names an item in one.
+            const item =
+              what.item ??
+              (known._tag !== "link" || (walk !== undefined && known.names === "both")
+                ? undefined
+                : known.item);
+            // Who it goes out as, kept by the item asked for, else the one the
+            // link names, or by the link where it names none, as a list's: the
+            // key its data keeps, so a fetch's switch reaches its next probe.
+            const named =
+              what.item ?? (known._tag === "link" ? (known.item ?? known.list?.key) : undefined);
+            const whoKey = JSON.stringify(
+              named === undefined ? ["link", link] : [named.site, named.id],
+            );
+            let who = yield* whoFor(step, site, whoKey);
+            // Try now past a wait for a sign-in Arroxy only guessed at, or the
+            // user chose: the item goes out without it, once, its signed-out
+            // ladder starting again from its top.
+            const waitStamp = signInStamps.get(id);
+            if (who.identity === "signed_in" && tryAt !== undefined && waitStamp !== undefined) {
+              const st = yield* signIns.credential(site);
+              if (
+                tryAt > waitStamp &&
+                st._tag !== "signed_in" &&
+                triable.has((yield* signInHeld(step, who, st)).why)
+              ) {
+                signInStamps.delete(id);
+                yield* withoutSignIn(step, who, yield* now);
+                trailEnded(id);
+                who = { key: who.key, identity: "anonymous", switched: false };
+              }
+            }
+            // An account's own list, not an item in it, goes out only as the
+            // site's sign-in, kept as a switch is, so no identity error or
+            // fetch of it switches it away.
+            if (
+              item === undefined &&
+              ownList(link) &&
+              !(who.switched && who.identity === "signed_in")
+            ) {
+              yield* keepWho(step, whoKey, "signed_in", yield* now, { why: "own_list", tried: [] });
+              who = { key: whoKey, identity: "signed_in", switched: true };
+            } else if (carried !== undefined && !who.switched) {
+              yield* keepWho(step, whoKey, carried, yield* now);
+              who = { key: whoKey, identity: carried, switched: true };
+            }
+            // The ladder as `as`: its order's downloaders that had no turn
+            // yet in the step's open ladder, so a step offered again, as
+            // after the spacing between two downloaders, goes on at the
+            // next.  One that every downloader had its turn in starts again
+            // from its top.
+            const rungsAs = (as: Who): ReadonlyArray<Downloader> => {
+              const every = ladderFor(link, as.identity);
+              const had = new Set(
+                trailOf(id)
+                  .turns.filter((t) => t.identity === as.identity)
+                  .map((t) => t.engine),
+              );
+              const left = every.filter((d) => !had.has(d.id));
+              if (left.length === 0) trailEnded(id);
+              return left.length === 0 ? every : left;
+            };
+            let rungs = rungsAs(who);
+            let downloader = rungs[0];
+            if (downloader === undefined) {
+              const e = {
+                _tag: "failed",
+                failure: { code: "unsupported_link", params: {} },
+              } as const;
+              if (inFiber) return { _tag: "end", e } as const;
+              yield* end(e);
+              return { _tag: "ended" } as const;
+            }
+            // Signed in, the fresh offer read is the sign-in's own.
+            const keyOf_ = (forItem: ItemKey | undefined, d: Downloader, w: Who = who) =>
+              Effect.gen(function* () {
+                if (forItem === undefined) return undefined;
+                const st = w.identity === "signed_in" ? yield* signIns.credential(site) : undefined;
+                return freshKey(
+                  forItem,
+                  d.id,
+                  identityOf(w.identity, site),
+                  routeKey(route),
+                  st?._tag === "signed_in" ? st.credential.hash : undefined,
+                );
+              });
+            // Each downloader's place in the walk, across the step's attempts
+            // in this fiber (`probeAttempt`'s `resume`).
+            const resumes = new Map<string, { cursor: Json | undefined }>();
+            const resumeOf = (d: Downloader, w: SitesWalk | undefined) => {
+              const had = resumes.get(d.id);
+              if (had !== undefined) return had;
+              const r = { cursor: w?.cursor };
+              resumes.set(d.id, r);
+              return r;
+            };
+            // An attempt with `d` at `at` as `w`, leading for `leads` unless a
+            // running probe of it leads (see "Fresh offers"), and keeping its
+            // offer under `forItem` where one is given.  `inFiber`: in the
+            // step's running fiber, as a hand-off goes on.
+            const attempt = <F extends boolean = false>(
+              d: Downloader,
+              at: string,
+              leads: ItemKey | undefined,
+              forItem: ItemKey | undefined,
+              own: string | undefined,
+              w: SitesWalk | undefined,
+              as: Who,
+              inFiber?: F,
+              elsewhere?: Effect.Effect<Effect.Effect<Next<Probed>>>,
+              restart?: (who: Who) => Effect.Effect<Effect.Effect<Next<Probed>>>,
+            ) =>
+              Effect.gen(function* () {
+                const key = leads === undefined ? undefined : leadKey(leads, d.id, routeKey(route));
+                if (key !== undefined) {
+                  const leader = leaders.get(key);
+                  if (leader !== undefined && leader !== id)
+                    return { _tag: "hold", hold: onLeader(key, site, yield* now) } as const;
+                  // Leads from before it starts, so no probe of the item slips
+                  // in while it does; a probe that doesn't start gives the lead up.
+                  leaders.set(key, id);
+                }
+                const unled = key === undefined ? Effect.void : unlead(key, id);
+                return yield* probeAttempt(
+                  step,
+                  at,
+                  forItem,
+                  own,
+                  d,
+                  site,
+                  end,
+                  extra,
+                  tryAt,
+                  what.fromList === true,
+                  unled,
+                  w,
+                  route,
+                  as,
+                  inFiber,
+                  goesOn(d, as),
+                  elsewhere,
+                  restart,
+                  resumeOf(d, w),
+                ).pipe(
+                  // Started, or running on in this fiber: `released` gives the
+                  // lead up once it ends.
+                  Effect.onExit((exit) =>
+                    Exit.isSuccess(exit) &&
+                    (exit.value._tag === "started" || exit.value._tag === "run")
+                      ? Effect.void
+                      : unled,
+                  ),
+                );
+              });
+            // `from`'s offer handed to `to`, as who the step's switches of the
+            // item say now, which a fresh offer of `to`'s answers.
+            const handOff = <F extends boolean = false>(
+              from: Probed,
+              to: Downloader,
+              as: Who,
+              inFiber?: F,
+            ) =>
+              Effect.gen(function* () {
+                const kept = yield* freshOf((yield* keyOf_(from.item, to, as))!, false);
+                if (kept !== undefined)
+                  return { _tag: "end", e: { _tag: "done", value: kept } } as const;
+                const at = from.offer.handOff!;
+                return yield* attempt(
+                  to,
+                  at.link,
+                  from.item,
+                  from.item,
+                  at.id,
+                  undefined,
+                  as,
+                  inFiber,
+                );
+              });
+            // An offer `d` found that names the site's video downloader goes on
+            // to it in the step's own fiber (see "The hand-off"), as who the
+            // step goes out as by then, a switch of identity included, read
+            // outside the mask with its sign-in.
+            const goesOn =
+              (d: Downloader, as: Who) =>
+              (value: Probed): GoesOn<Probed> | undefined => {
+                if (as.identity === "signed_in") betterKept.delete(id);
+                const to = handsOff(value, d.id);
+                if (to === undefined) return upgradeOf(value, as);
+                return {
+                  prepare: Effect.gen(function* () {
+                    handing.set(id, value);
+                    const as = yield* whoFor(step, site, who.key);
+                    if (as.identity === "signed_in") yield* signIns.credential(site);
+                    return handOff(value, to, as, true);
+                  }),
+                };
+              };
+            // A better file: an offer made without the sign-in that says a
+            // signed-in account would get more goes on signed in when the
+            // user chose that for the site and it has a working sign-in, the
+            // ladder starting at the top of the signed-in order, under the
+            // account's pacing.  Only the task's own item: a list's walk and
+            // its entries never each spend the account.
+            const upgradeOf = (value: Probed, as: Who): GoesOn<Probed> | undefined =>
+              as.identity === "anonymous" &&
+              !as.switched &&
+              what.fromList !== true &&
+              walk === undefined &&
+              value.offer.list === undefined &&
+              (value.offer.signedInGives?.length ?? 0) > 0
+                ? {
+                    prepare: Effect.gen(function* () {
+                      if (
+                        (yield* signIns.useOf(site)) !== "better" ||
+                        (yield* signIns.credential(site))._tag !== "signed_in"
+                      )
+                        return Effect.succeed({
+                          _tag: "end",
+                          e: { _tag: "done", value },
+                        } as const);
+                      betterKept.set(id, value);
+                      yield* keepWho(step, as.key, "signed_in", yield* now, {
+                        why: "chosen",
+                        tried: [],
+                        upgrade: true,
+                      });
+                      return yield* restart({ key: as.key, identity: "signed_in", switched: true });
+                    }),
+                  }
+                : undefined;
+            // A saved offer or listing is kept under the downloader that
+            // answered, which may not be the first rung (a link the first
+            // could not read), so the one holding it is asked first.
+            if (item !== undefined && !handing.has(id) && rungs.length > 1) {
+              for (const d of rungs) {
+                const k = yield* keyOf_(item, d);
+                if (k === undefined) continue;
+                const saved =
+                  (yield* freshOf(k, walk !== undefined)) !== undefined ||
+                  (walk !== undefined &&
+                    what.item === undefined &&
+                    (yield* listingOf(listingKey(k), scopeOf(step))) !== undefined);
+                if (!saved) continue;
+                rungs = [d, ...rungs.filter((x) => x !== d)];
+                downloader = d;
+                break;
+              }
+            }
+            const key = yield* keyOf_(item, downloader!);
+            // A list another walk of this task's listing gave whole: its
+            // walk takes it, as the same identity on the same route, with no
+            // request.  A defect in the walk's handlers is the core's.
+            const listing =
+              walk !== undefined && what.item === undefined && key !== undefined
+                ? yield* listingOf(listingKey(key), scopeOf(step))
+                : undefined;
+            if (walk !== undefined && listing !== undefined) {
+              const listed = yield* Effect.exit(
+                Effect.andThen(
+                  walk.list(listing.probed.item, listing.header),
+                  listing.rows.length > 0 || listing.unrecognized > 0
+                    ? walk.entries(listing.rows, listing.cursor, [], listing.unrecognized)
+                    : Effect.void,
+                ),
+              );
+              const e: SiteEnded<Probed> =
+                listed._tag === "Success"
+                  ? { _tag: "done", value: listing.probed }
+                  : {
+                      _tag: "failed",
+                      failure: {
+                        code: "engine_error",
+                        params: { engine: "arroxy", output: Cause.pretty(listed.cause) },
+                      },
+                    };
+              if (listed._tag === "Failure" && Cause.hasInterruptsOnly(listed.cause))
+                return yield* Effect.failCause(listed.cause);
+              if (inFiber) return { _tag: "end", e } as const;
+              yield* end(e);
+              return { _tag: "ended" } as const;
+            }
+            const kept =
+              handing.has(id) || key === undefined
+                ? undefined
+                : yield* freshOf(key, walk !== undefined);
+            if (kept !== undefined && handsOff(kept, downloader.id) !== undefined)
+              handing.set(id, kept);
+            const rung = handing.get(id);
+            const to = rung === undefined ? undefined : handsOff(rung, downloader.id);
+            if (rung !== undefined && to !== undefined) {
+              const n = yield* handOff(rung, to, yield* whoFor(step, site, who.key), inFiber);
+              if (n._tag !== "end" || inFiber) return n;
+              yield* end(n.e);
+              return { _tag: "ended" } as const;
+            }
+            if (kept !== undefined) {
+              const e = { _tag: "done", value: kept } as const;
+              if (inFiber) return { _tag: "end", e } as const;
+              yield* end(e);
+              return { _tag: "ended" } as const;
+            }
+            // An item inside the post its link names, as one of its videos,
+            // which the downloader answers alone.
+            const own =
+              what.item === undefined
+                ? undefined
+                : ownWithin(what.item, known._tag === "link" ? known.item : undefined);
+            // The ladder: the next downloader's attempt is offered once the
+            // one before had its turn and didn't read the link.
+            // A downloader whose own allowance at the site stands is skipped
+            // without starting its tool, its turn recorded as spent; with none
+            // left the ladder ends held on the allowance.
+            const climb = (
+              list: ReadonlyArray<Downloader>,
+              i: number,
+              as: Who,
+              inFiber_: boolean,
+            ): Effect.Effect<Next<Probed>> =>
+              Effect.gen(function* () {
+                const d = list[i]!;
+                const at = yield* now;
+                const spent = standingAllowance(site, routeKey(route), d.id, at);
+                if (spent === undefined)
+                  return yield* attempt(
+                    d,
+                    link,
+                    item,
+                    what.item,
+                    own,
+                    own === undefined ? walk : undefined,
+                    as,
+                    inFiber_,
+                    i + 1 < list.length ? Effect.succeed(climb(list, i + 1, as, true)) : undefined,
+                    restart,
+                  );
+                const turns = turned(id, {
+                  engine: d.id,
+                  identity: as.identity,
+                  answer: "allowance",
+                  until: new Date(spent.until / 1000).toISOString(),
+                });
+                if (i + 1 < list.length) return yield* climb(list, i + 1, as, inFiber_);
+                trailEnded(id);
+                return {
+                  _tag: "hold",
+                  hold: yield* allowanceHold(site, d.id, at, spent.until, turns),
+                } as const;
+              });
+            // The ladder started over at the top of `as`'s order, once the
+            // step switched identity.
+            const restart = (as: Who) =>
+              Effect.sync(() => {
+                const trail = trailOf(id);
+                trail.turns = trail.turns.filter((t) => t.identity !== as.identity);
+                delete trail.named[as.identity];
+                return climb(rungsAs(as), 0, as, true);
+              });
+            return yield* climb(rungs, 0, who, inFiber);
+          });
+        // A share link is followed first, in an attempt of its own on the
+        // probe's route and as its identity, and the step goes on in its
+        // fiber to the probe of what it leads to, keyed, led and answered
+        // as that item's; held after following, it starts there.
+        const target = followed.get(id) ?? link;
+        const read = readLink(target);
+        if ("_tag" in read || read.named.share === undefined) {
+          // Out of its fiber it reports its own end: it goes on in no fiber.
+          const n = yield* from(target, false);
+          if (n._tag === "run" || n._tag === "end")
+            return yield* Effect.die("a probe went on in a fiber it doesn't have");
+          return n;
+        }
+        const shareKey = JSON.stringify(["link", target]);
+        return yield* start<Probed, false, string>(
+          step,
+          read.site,
+          shareRunner(target),
+          "probe",
+          (e) => (e._tag === "reprobe" ? Effect.die("a share ended asking for a probe") : end(e)),
+          {
+            extra,
+            tryAt,
+            picked: route,
+            who: yield* whoFor(step, read.site, shareKey),
+            link: target,
+            goesOn: (to) => ({
+              prepare: Effect.gen(function* () {
+                followed.set(id, to);
+                const as = yield* whoFor(step, read.site, shareKey);
+                return from(to, true, as.switched ? as.identity : undefined);
+              }),
+            }),
+          },
+        );
+      }).pipe(Effect.map(wakesOnRefusal)),
+
+    // `more.request`: an extra's subtitles or thumbnail, a fetch of its own
+    // that a cooldown on that kind of request holds apart from the media's;
+    // `more.range`: a section, which the downloader takes alone where it can.
+    fetch: (
+      step: StepRef,
+      site: string,
+      fetchData: FetchData,
+      picks: ReadonlyArray<Pick | ThumbnailPick>,
+      folder: string,
+      onEnd_: (e: SiteEnded<ReadonlyArray<Fetched>>) => Effect.Effect<void>,
+      extra = 0,
+      tryAt?: Micros,
+      more: { readonly request?: "subtitles" | "thumbnail"; readonly range?: Range } = {},
+    ) => {
+      const onEnd = (e: SiteEnded<ReadonlyArray<Fetched>>) => onEnd_(wakesOnRefusal(e));
+      // Stale data is probed again before any request goes out with it;
+      // data the site refused as stale is forgotten with its item's offers.
+      const ended = (e: SiteEnded<ReadonlyArray<Fetched>>) =>
+        Effect.andThen(
+          Effect.sync(() => (e._tag === "reprobe" ? forget(fetchData) : undefined)),
+          closing(step, onEnd)(e),
+        );
+      return Effect.flatMap(freshFor(fetchData), (downloader) =>
+        downloader !== undefined
+          ? Effect.flatMap(fetchWho(step, fetchData), (who) =>
+              start(
+                step,
+                site,
+                runnerOf(downloader, "fetch", (inst, run, r) =>
+                  inst.fetch({
+                    data: fetchData.data,
+                    picks,
+                    folder,
+                    ...(more.range === undefined ? {} : { range: more.range }),
+                    run,
+                    ending: Effect.never,
+                    report: r,
+                  }),
+                ),
+                more.request ?? "fetch",
+                ended,
+                { extra, tryAt, folder, who, link: fetchData.link },
+              ),
+            )
+          : Effect.as(ended({ _tag: "reprobe" }), { _tag: "ended" } as const),
+      ).pipe(Effect.map(wakesOnRefusal));
+    },
+
+    // SponsorBlock's segments for a video of `item`'s site, asked by its id,
+    // those timed on another cut of it dropped where its `duration` (ms) is
+    // known; anonymous, on the route, in a probe slot, under SponsorBlock's own key
+    // and pacing.  An outage (its cooldown, a backoff) holds the step for
+    // up to `SEGMENTS_WAIT` from the first, then the step ends with none,
+    // `unreachable`, so the video is delivered uncut.  A site
+    // SponsorBlock doesn't cover ends with none at once.
+    segments: (
+      step: StepRef,
+      item: { readonly site: string; readonly id: string; readonly duration?: number },
+      categories: ReadonlyArray<string>,
+      onEnd: (e: SiteEnded<Segments>) => Effect.Effect<void>,
+      extra = 0,
+      tryAt?: Micros,
+    ): Effect.Effect<Started> =>
+      Effect.gen(function* () {
+        const end = closing(step, onEnd);
+        const id = stepId(step);
+        const base = sponsorBlockOf(item.site);
+        const none = (why?: Segments["none"]) =>
+          Effect.andThen(
+            Effect.sync(() => outages.delete(id)),
+            end({
+              _tag: "done",
+              value: { segments: [], ...(why === undefined ? {} : { none: why }) },
+            }),
+          );
+        if (base === undefined) return yield* Effect.as(none(), { _tag: "ended" } as const);
+        const at = yield* now;
+        const first = outages.get(id);
+        if (first !== undefined && at >= first + SEGMENTS_WAIT)
+          return yield* Effect.as(none("unreachable"), { _tag: "ended" } as const);
+        // An outage's hold lifts by the end of the wait at the latest.
+        const outage = (hold: Hold, at: Micros): Hold | undefined => {
+          // A quota lasts past the wait: the segments end as none.
+          if (hold.code === "quota") return undefined;
+          if (
+            hold.code !== "cooldown" &&
+            hold.code !== "backoff" &&
+            hold.code !== "no_answer" &&
+            hold.code !== "route_down" &&
+            hold.code !== "system_proxy_down"
+          )
+            return hold;
+          const since = outages.get(id) ?? at;
+          outages.set(id, since);
+          const until = since + SEGMENTS_WAIT;
+          if (at >= until) return undefined;
+          return { ...hold, until: Math.min(hold.until ?? until, until) };
+        };
+        // Paced and limited as the site whose host answers: SponsorBlock's
+        // own, or the fixture site in a dev or test core.
+        const started = yield* start<Segments>(
+          step,
+          siteOfHost(new URL(base).host),
+          sponsorBlock(base, item.id, categories, item.duration),
+          "segments",
+          (e) =>
+            Effect.gen(function* () {
+              if (e._tag !== "hold") {
+                outages.delete(id);
+                return yield* end(e);
+              }
+              const hold = outage(e.hold, yield* now);
+              return yield* hold === undefined ? none("unreachable") : end({ _tag: "hold", hold });
+            }),
+          { extra, tryAt },
+        );
+        if (started._tag !== "hold") return started;
+        const hold = outage(started.hold, at);
+        return hold === undefined
+          ? yield* Effect.as(none("unreachable"), { _tag: "ended" } as const)
+          : ({ _tag: "hold", hold } as const);
+      }),
+
+    // Stops a running step; its end is never reported, so its owner decides.
+    // A segments step offered again after a stop waits out an outage afresh.
+    stop: (step: StepRef) =>
+      Effect.andThen(
+        FiberMap.remove(fibers, stepId(step)),
+        Effect.sync(() => outages.delete(stepId(step))),
+      ),
+    progressOf: (step: StepRef) => progress.get(stepId(step)),
+    // The bytes a fetch's downloader last said, while it runs and once it
+    // ended (see `sized`): `estimate` while they are its own estimate.
+    sizeOf: (step: StepRef) => sized.get(stepId(step)),
+    // A downloader's total covers the picks one run fetched: Tasks forgets
+    // it when the next run fetches others, until that run's first line.
+    forgetSize: (step: StepRef) => void sized.delete(stepId(step)),
+    // The step's attempt, running or last ended since the daemon started.
+    attemptOf: (step: StepRef) => attempts.get(stepId(step)),
+    // The turns the step's probe's ladder had, as its attempt, kept with it.
+    // The user set, changed or unset their own key for a site: the shared
+    // key's spent allowances are over, and every step held on one goes on.
+    siteKeyChanged: (site: string) =>
+      Effect.gen(function* () {
+        const gone = [...spentAllowances.keys()].filter((k) => k.split("\0")[0] === site);
+        for (const k of gone) spentAllowances.delete(k);
+        yield* sql`DELETE FROM sites_cooldowns WHERE site = ${site} AND downloader IS NOT NULL`.pipe(
+          Effect.orDie,
+        );
+        for (const k of new Set(gone.map((x) => x.split("\0")[2]!)))
+          yield* onKey(allowanceWakeKey(site, k));
+      }),
+    triedOf: (step: StepRef) => wireTried(trails.get(stepId(step))?.turns ?? []),
+    // Call when a task ends, done, failed or cancelled, or goes: its steps'
+    // saved retries, and what they go on from (an offer handed off, a
+    // share's target), go at once, since no step of its epoch is offered again
+    // (a restart starts a new epoch), where a paused task keeps them.
+    taskEnded: (task: string) =>
+      Effect.andThen(
+        Effect.sync(() => {
+          for (const map of [handing, followed, accountChecks, silent, sized, versions, betterKept])
+            for (const id of map.keys()) if (id.startsWith(`${task}.`)) map.delete(id);
+        }),
+        sql`DELETE FROM sites_retries WHERE task = ${task}`.pipe(Effect.orDie, Effect.asVoid),
+      ),
+    // Get it signed in: the task's steps for `item` go out signed in from
+    // `epoch` on, once, whether or not the site has a sign-in yet (without
+    // one, the step waits for it).
+    goSignedIn: (task: string, epoch: number, item: ItemKey) =>
+      Effect.flatMap(now, (at) =>
+        keepWho(
+          { task, epoch, kind: "probe" },
+          JSON.stringify([item.site, item.id]),
+          "signed_in",
+          at,
+          {
+            why: "chosen",
+            tried: [],
+          },
+        ),
+      ),
+    // Stops every running step, reporting no end, and starts no new one: a
+    // drain, after which each resumes from what it wrote at the next start.
+    drain: Effect.suspend(() => {
+      draining = true;
+      return FiberMap.clear(fibers);
+    }),
+    // From its start until its end is reported (see `fibers`).
+    running: (step: StepRef) =>
+      Option.match(FiberMap.getUnsafe(fibers, stepId(step)), {
+        onNone: () => false,
+        onSome: (f) => !reported.has(f),
+      }),
+    // What a result fetched from `fetchData` was made by: its downloader,
+    // and the identity its fetches went out as, which is the probe's.
+    madeBy: (fetchData: FetchData) => ({
+      engine: fetchData.downloader,
+      identity: fetchData.identity,
+    }),
+    slotKey: slotKey("network"),
+    // Whether the manifest in force refuses `link`: a site Arroxy doesn't
+    // download from (see `refused`).
+    refuses: refused,
+    // The rules this core goes by (`siteRules`).
+    rules: deps.rules,
+    // An input's link as an add and a plan read it: `recognize`'s answer,
+    // except that a link at a refused site is `ignored`, `site_refused`.
+    asInput: (link: string): Recognized => {
+      const r = recognize(link);
+      return r._tag === "link" && refused(r.cleaned)
+        ? { _tag: "ignored", code: "site_refused", params: { site: r.site } }
+        : r;
+    },
+    // Call when a newer manifest changes the sites it refuses: each running
+    // attempt whose link it now refuses ends refused, its tool stopped, and
+    // every step Sites holds is offered again, to meet its refusal.
+    refusalsChanged: Effect.andThen(
+      Effect.suspend(() =>
+        Effect.forEach(
+          [...refusable.values()].filter((r) => refused(r.link)),
+          (r) => Deferred.fail(r.refusedNow, refusal(r.link)),
+          { discard: true },
+        ),
+      ),
+      onKey(REFUSALS_KEY),
+    ),
+    // Call when the route setting changes: wakes the steps held by a
+    // cooldown or a backoff on the old route, which the new one isn't under.
+    routeChanged: onKey(ROUTE_KEY),
+    // An item's thumbnail for a client (see docs/adr/0011-every-request-on-the-users-route.md), from the cache or fetched
+    // on the route; see `ThumbnailAnswer`.  The front's `get` of a
+    // thumbnail ref.
+    thumbnail,
+  };
+});
+export type Sites = Effect.Success<ReturnType<typeof makeSites>>;

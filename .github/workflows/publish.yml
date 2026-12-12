@@ -1,0 +1,113 @@
+# Takes a release the maintainer publishes to the package managers old
+# Arroxy's users install from: Scoop's bucket and Homebrew's tap
+# beside this repository (scripts/release-build.ts channels), and WinGet,
+# through a pull request Microsoft's own wingetcreate opens on
+# microsoft/winget-pkgs.  The `publish` environment waits for the
+# maintainer's approval and admits the release tags; its PUBLISH_TOKEN may
+# write only the bucket and the tap, its WINGET_TOKEN only fork
+# winget-pkgs and open the request.  No actions and no cache.
+name: publish
+on:
+  release:
+    types: [published]
+permissions: {}
+jobs:
+  scoop-homebrew:
+    runs-on: ubuntu-24.04
+    environment: publish
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    # The fields of WinGet's default-locale manifest the release sets
+    # (channels.ts `wingetLocale`), as JSON.
+    outputs:
+      winget: ${{ steps.channels.outputs.winget }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The release's own commit, so its own script and licence write them.
+      - name: checkout
+        run: |
+          git init -q src
+          git -C src remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git -C src fetch -q --depth 1 origin "$GITHUB_SHA"
+          git -C src checkout -q --detach FETCH_HEAD
+      - name: node
+        working-directory: src
+        run: bash scripts/ci-node.sh
+      - name: channels
+        id: channels
+        working-directory: src
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+          PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
+        run: node scripts/release-build.ts channels "$TAG"
+  # After the bucket and the tap, whose job checks the release is published,
+  # immutable and its SHA256SUMS attested; the installer WinGet lists must
+  # hash as that list says.
+  winget:
+    needs: scoop-homebrew
+    runs-on: windows-2025
+    environment: publish
+    timeout-minutes: 15
+    permissions: {}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      # wingetcreate 1.28.1.0, checked against the SHA-256 its release
+      # publishes (wingetcreate.exe.txt), which GitHub's digest agrees with.
+      # It reads its token from WINGET_CREATE_GITHUB_TOKEN, downloads the
+      # installer from the published release and hashes it itself.
+      - name: winget
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          LOCALE: ${{ needs.scoop-homebrew.outputs.winget }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:TAG -notmatch '^v\d+\.\d+\.\d+$') { throw "not a release tag: $env:TAG" }
+          $version = $env:TAG.Substring(1)
+          $exe = Join-Path $env:RUNNER_TEMP 'wingetcreate.exe'
+          Invoke-WebRequest -Uri 'https://github.com/microsoft/winget-create/releases/download/v1.28.1.0/wingetcreate.exe' -OutFile $exe
+          $sha = (Get-FileHash -Algorithm SHA256 $exe).Hash
+          if ($sha -ne '63D980BA79E97042395BD6EB5992C2DB9E01E9E7A8A22958A95C288F27310413') { throw "wingetcreate.exe isn't the pinned build: $sha" }
+          $release = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/releases/download/$env:TAG"
+          $out = Join-Path $env:RUNNER_TEMP 'winget'
+          & $exe update AntonioOrionus.Arroxy --version $version --display-version $version --urls "$release/Arroxy-win-x64-Setup.exe" --out $out
+          if ($LASTEXITCODE -ne 0) { throw "wingetcreate update exited with $LASTEXITCODE" }
+          $installer = @(Get-ChildItem -Recurse -Path $out -Filter '*.installer.yaml')
+          if ($installer.Count -ne 1) { throw "wingetcreate wrote $($installer.Count) installer manifests" }
+          $text = Get-Content -Raw $installer[0].FullName
+          # The installer names itself "Arroxy <version>" in Apps & Features
+          # (electron-builder's uninstallDisplayName), which wingetcreate
+          # leaves as the last version had it.
+          $text = $text -replace '(?m)^([ \t]*(?:-[ \t]+)?DisplayName:[ \t]*)Arroxy \S+[ \t]*(?=\r?$)', "`${1}Arroxy $version"
+          if ($text -match '(?m)DisplayName:[ \t]*Arroxy ' -and $text -notmatch "(?m)DisplayName:[ \t]*Arroxy $([regex]::Escape($version))[ \t]*\r?$") { throw "the Apps & Features name isn't Arroxy $version" }
+          Set-Content -NoNewline -Path $installer[0].FullName -Value $text
+          # The default-locale manifest's fields the release sets, each one
+          # line, single-quoted; wingetcreate carries the rest over.
+          $locale = @(Get-ChildItem -Recurse -Path $out -Filter '*.locale.*.yaml' | Where-Object { (Get-Content -Raw $_.FullName) -match '(?m)^ManifestType:[ \t]*defaultLocale' })
+          if ($locale.Count -ne 1) { throw "wingetcreate wrote $($locale.Count) default-locale manifests" }
+          $page = Get-Content -Raw $locale[0].FullName
+          $nl = if ($page -match "`r`n") { "`r`n" } else { "`n" }
+          foreach ($field in ($env:LOCALE | ConvertFrom-Json).PSObject.Properties) {
+            $line = "$($field.Name): '" + ($field.Value -replace "'", "''") + "'"
+            $set = [Text.RegularExpressions.MatchEvaluator] { param($m) $line }
+            $at = "(?m)^$([regex]::Escape($field.Name)):[^\r\n]*(?:\r?\n[ \t]+[^\r\n]*)*"
+            if ($page -match $at) { $page = [regex]::Replace($page, $at, $set) }
+            else { $page = [regex]::Replace($page, '(?m)^(?=ManifestType:)', [Text.RegularExpressions.MatchEvaluator] { param($m) "$line$nl" }) }
+            if (-not $page.Contains("$line$nl")) { throw "the default-locale manifest's $($field.Name) isn't set" }
+          }
+          Set-Content -NoNewline -Path $locale[0].FullName -Value $page
+          $sumsFile = Join-Path $env:RUNNER_TEMP 'SHA256SUMS'
+          Invoke-WebRequest -Uri "$release/SHA256SUMS" -OutFile $sumsFile
+          $line = Select-String -Path $sumsFile -Pattern '^([0-9a-f]{64})\s+\*?Arroxy-win-x64-Setup\.exe\s*$' | Select-Object -First 1
+          if (-not $line) { throw "SHA256SUMS lists no Arroxy-win-x64-Setup.exe" }
+          $want = $line.Matches[0].Groups[1].Value
+          if ($text -notmatch "(?m)^\s*InstallerSha256:\s*$want\s*$") { throw "the installer wingetcreate hashed isn't the one SHA256SUMS lists" }
+          & $exe submit --prtitle "New version: AntonioOrionus.Arroxy version $version" --no-open $installer[0].DirectoryName
+          if ($LASTEXITCODE -ne 0) { throw "wingetcreate submit exited with $LASTEXITCODE" }

@@ -1,0 +1,216 @@
+// The release gate's calls to GitHub, where a release candidate is built
+// and signed: `release.yml` dispatched on `main` at the candidate's
+// commit, that run as GitHub reports it, and the drafts it leaves, read
+// through `release-host.ts`.  A dry run's builds stay on Forgejo
+// (`forgejo.ts`) until the history rewrite puts `next`'s commits on GitHub.
+
+import { execFileSync } from "node:child_process";
+import { git } from "../git.ts";
+import { type ReleaseHost, releaseHost } from "../release-host.ts";
+import type { GateRun } from "./forgejo.ts";
+import { type Judged, RELEASE_WORKFLOW } from "./judge.ts";
+
+/** A run of `release.yml` as GitHub's API reports it. */
+export interface GitHubRun {
+  readonly id: number;
+  /** The run's number, which names a draft that isn't a release's (`draftTag`). */
+  readonly run_number: number;
+  /** `completed` once it ended; every other status may still change. */
+  readonly status: string;
+  readonly conclusion: string | null;
+  /** 1, unless someone re-ran it. */
+  readonly run_attempt: number;
+  readonly html_url: string;
+  readonly created_at: string;
+}
+
+/** What the gate asks of GitHub.  Each call throws on any answer but the one it reads. */
+export interface GateGitHub {
+  /**
+   * Starts `release.yml` on `main` with `inputs` (`commit`, `version`,
+   * `feed`, `test_feed`), answering the run's id.  Refuses, starting
+   * nothing, inputs that name a private network's host
+   * (`publicInputsProblem`): a run's inputs are public.
+   */
+  readonly dispatch: (inputs: Readonly<Record<string, string>>) => Promise<number>;
+  readonly run: (id: number) => Promise<GitHubRun>;
+  /** Whether the repository has commit `sha`, on any branch. */
+  readonly has: (sha: string) => Promise<boolean>;
+  /** The dispatches of `release.yml` that haven't ended. */
+  readonly going: () => Promise<ReadonlyArray<GitHubRun>>;
+  /** The repository's releases, drafts included. */
+  readonly releases: ReleaseHost;
+}
+
+/** `owner/name` of the GitHub repository a remote URL names. */
+export const repoOf = (url: string): string => {
+  const m = /github\.com[:/]([^/]+\/[^/]+?)(?:\.git)?\/?$/.exec(url);
+  if (m?.[1] === undefined) throw new Error(`${url} isn't a GitHub repository`);
+  return m[1];
+};
+
+const WORKFLOW = `/actions/workflows/${RELEASE_WORKFLOW}`;
+
+/**
+ * Whether `host`, as a URL parser reads it (IPv6 in brackets, an address in
+ * any notation as dotted decimal), is an address or name only a private
+ * network knows: not loopback, which names no one's network.  A public name
+ * that resolves privately can't be told without a lookup.
+ */
+const privateHost = (host: string): boolean => {
+  const h = host
+    .toLowerCase()
+    .replace(/^\[|\]$/g, "")
+    .replace(/\.$/, "");
+  if (h === "" || h === "localhost" || h === "::1" || h.startsWith("127.")) return false;
+  const mapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(h);
+  const v4 =
+    mapped === null
+      ? /^(\d+)\.(\d+)\.\d+\.\d+$/.exec(h)
+      : [
+          "",
+          String(parseInt(mapped[1] ?? "0", 16) >> 8),
+          String(parseInt(mapped[1] ?? "0", 16) & 255),
+        ];
+  if (v4 !== null) {
+    const [a, b] = [Number(v4[1]), Number(v4[2])];
+    return (
+      a === 10 ||
+      a === 0 ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 169 && b === 254) ||
+      (a === 100 && b >= 64 && b <= 127)
+    );
+  }
+  if (h.includes(":")) return /^(f[cd]|fe[89a-f])/.test(h);
+  return !h.includes(".") || /\.(local|lan|private|internal|home\.arpa)$/.test(h);
+};
+
+/**
+ * Why `inputs` may not be dispatched on GitHub, or undefined: a run's
+ * inputs show on its public page, so none may name an address or host of
+ * a private network (loopback names none).
+ */
+export const publicInputsProblem = (
+  inputs: Readonly<Record<string, string>>,
+): string | undefined => {
+  for (const [name, value] of Object.entries(inputs))
+    for (const m of value.matchAll(/\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>]*/gi)) {
+      if (!URL.canParse(m[0])) return `input ${name} has an address (${m[0]}) the gate can't read`;
+      const host = new URL(m[0]).hostname;
+      if (privateHost(host))
+        return `input ${name} names ${host}, a host of a private network, and a GitHub run's inputs are public`;
+    }
+  return undefined;
+};
+
+/**
+ * GitHub for repository `repo` with `token`, which must see drafts (push
+ * access) and start workflows.
+ */
+export const gateGitHub = (repo: string, token: string, get: typeof fetch = fetch): GateGitHub => {
+  const base = `https://api.github.com/repos/${repo}`;
+  const call = async <T>(route: string, init: { method?: string; body?: string } = {}) => {
+    const res = await get(`${base}${route}`, {
+      ...init,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        ...(init.body === undefined ? {} : { "Content-Type": "application/json" }),
+      },
+    });
+    if (!res.ok)
+      throw new Error(
+        `GitHub answered ${res.status} to ${init.method ?? "GET"} ${route}: ${await res.text()}`,
+      );
+    return (await res.json()) as T;
+  };
+  return {
+    dispatch: async (inputs) => {
+      const problem = publicInputsProblem(inputs);
+      if (problem !== undefined) throw new Error(`${problem}: nothing was dispatched`);
+      const { workflow_run_id } = await call<{ workflow_run_id?: number }>(
+        `${WORKFLOW}/dispatches`,
+        {
+          method: "POST",
+          body: JSON.stringify({ ref: "main", inputs, return_run_details: true }),
+        },
+      );
+      if (workflow_run_id === undefined)
+        throw new Error(`GitHub started ${RELEASE_WORKFLOW} but named no run`);
+      return workflow_run_id;
+    },
+    run: (id) => call<GitHubRun>(`/actions/runs/${id}`),
+    has: async (sha) => {
+      try {
+        await call(`/commits/${sha}`);
+        return true;
+      } catch (e) {
+        // 404, or 422 "No commit found for SHA", which GitHub answers for a full sha it lacks.
+        if (e instanceof Error && /^GitHub answered (404|422) /.test(e.message)) return false;
+        throw e;
+      }
+    },
+    going: async () =>
+      (
+        await call<{ workflow_runs: ReadonlyArray<GitHubRun> }>(
+          `${WORKFLOW}/runs?event=workflow_dispatch&per_page=100`,
+        )
+      ).workflow_runs.filter((r) => r.status !== "completed"),
+    releases: releaseHost(
+      { GITHUB_SERVER_URL: "https://github.com", GITHUB_REPOSITORY: repo, GITHUB_TOKEN: token },
+      get,
+    ),
+  };
+};
+
+/**
+ * The repository the `origin` remote in `cwd` names, and the token `gh`
+ * holds for it.
+ */
+export const gitHubAccess = (cwd: string): { readonly repo: string; readonly token: string } => ({
+  repo: repoOf(git(["remote", "get-url", "origin"], cwd).trim()),
+  token: execFileSync("gh", ["auth", "token"], { cwd, encoding: "utf8" }).trim(),
+});
+
+/** GitHub as `gitHubAccess` reaches it from `cwd`. */
+export const gateGitHubOf = (cwd: string): GateGitHub => {
+  const { repo, token } = gitHubAccess(cwd);
+  return gateGitHub(repo, token);
+};
+
+/**
+ * GitHub's run `run` of the release build at `commit`, judged by the
+ * strict rule (only `success` is green), as a row of the record names it:
+ * its id stands for Forgejo's run number.  A run past its first attempt
+ * is red once it ends, as a Forgejo job run twice is (`judge.ts`); until
+ * then it is going, since it may still write to its draft.
+ */
+export const judgeGitHub = (run: GitHubRun, commit: string): Judged<GateRun> => {
+  const ended = run.status === "completed";
+  const status = ended ? (run.conclusion ?? "unknown") : run.status;
+  return {
+    run: {
+      id: run.id,
+      index_in_repo: run.id,
+      status,
+      workflow_id: RELEASE_WORKFLOW,
+      html_url: run.html_url,
+      prettyref: "main",
+      trigger_event: "workflow_dispatch",
+      created: run.created_at,
+      commit_sha: commit,
+    },
+    rule: "strict",
+    systems: [],
+    ...(!ended
+      ? { verdict: "going", why: status }
+      : run.run_attempt > 1
+        ? { verdict: "red", why: `GitHub ran it ${run.run_attempt} times (re-run)` }
+        : status === "success"
+          ? { verdict: "green", why: `GitHub: ${status}` }
+          : { verdict: "red", why: `GitHub: ${status}` }),
+  };
+};

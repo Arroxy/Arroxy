@@ -1,0 +1,52 @@
+{
+  "tool": "gallery-dl",
+  "version": "1.32.20",
+  "captured": "2026-11-16",
+  "via": "pnpm probe run (PyPI's build, anonymous): its released stdout and exit, put in this file by hand; the post's id replaced by a stand-in. The same post, one run as JSON lines and one as one array. The command is shortened: the engine also passes its cache file and each site's profile listing, which don't change this answer",
+  "runs": [
+    {
+      "command": [
+        "gallery-dl",
+        "--ignore-config",
+        "--no-colors",
+        "--retries",
+        "0",
+        "--http-timeout",
+        "30",
+        "-j",
+        "-o",
+        "output.jsonl=true",
+        "https://www.instagram.com/p/CuZLd-iMknW/"
+      ],
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "command": [
+        "gallery-dl",
+        "--ignore-config",
+        "--no-colors",
+        "--retries",
+        "0",
+        "--http-timeout",
+        "30",
+        "-j",
+        "https://www.instagram.com/p/CuZLd-iMknW/"
+      ],
+      "exit": 0,
+      "stdout": [
+        "[",
+        "  [",
+        "    -1,",
+        "    {",
+        "      \"error\": \"AbortExtraction\",",
+        "      \"message\": \"HTTP redirect to login page (https://www.instagram.com/accounts/login/)\"",
+        "    }",
+        "  ]",
+        "]"
+      ],
+      "stderr": []
+    }
+  ]
+}

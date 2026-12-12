@@ -1,0 +1,389 @@
+// The choices the editor shows: every client's groups and the values each
+// row offers (`@arroxy/client/choices`), with how this editor edits each
+// one. Every choice can also be `ask`, and those about one input, which a
+// profile can't hold, show only where one input is edited.
+import {
+  type ChoiceGroup as Group,
+  choiceGroups as groups,
+  type Key,
+  offeredValues,
+  severalOf,
+} from "@arroxy/client/choices";
+import { choiceOptions, profileHolds } from "@arroxy/contract/choices";
+import { isNamesKey } from "@arroxy/contract/values";
+
+import type { Line, UnsavedLines } from "../store.ts";
+import type { Problem } from "@arroxy/client/text";
+import { type Range, ranges } from "./range.ts";
+
+export type { Key };
+export { severalOf };
+
+/**
+ * Whether a choice's value is one left as preselected (`accepted`, as the
+ * core saves an option a person didn't touch): it gives way to the layers
+ * below, so it is no value of the record's own and every reader skips it.
+ */
+export const isAccepted = (value: unknown): boolean => value === "accepted";
+
+/** A record's own choices without the options it left as preselected (`isAccepted`). */
+export const withoutAccepted = <V extends object>(choices: V): V =>
+  Object.fromEntries(Object.entries(choices).filter(([, v]) => !isAccepted(v))) as V;
+
+/**
+ * A record's own choices without the keys its layer handed to another one
+ * (Make this your default, Update: `handed`): the values stay stored, but
+ * the layer reads them as unset, so the editor shows those rows as the
+ * other layer's.
+ */
+export const withoutHanded = <V extends object>(
+  choices: V,
+  handed: ReadonlyArray<Handed> | undefined,
+): V =>
+  handed === undefined || handed.length === 0
+    ? choices
+    : (Object.fromEntries(
+        Object.entries(choices).filter(([k]) => !handed.some((h) => h.choice === k)),
+      ) as V);
+
+/** A choice of a record's own layer handed to another layer, and which (`withoutHanded`). */
+export type Handed = { readonly choice: string; readonly to: string };
+
+/**
+ * How a choice is edited: from a list of values as a menu or as a row of
+ * buttons, several of them, on and off, as typed text, as a range's two
+ * ends, or several languages picked from a searchable list.
+ */
+export type Control =
+  | "select"
+  | "buttons"
+  | "several"
+  | "switch"
+  | "text"
+  | "name"
+  | "range"
+  | "languages";
+/** One choice as the editor shows it. */
+export type ChoiceRow = {
+  readonly key: Key;
+  readonly control: Control;
+  readonly values: ReadonlyArray<unknown>;
+  /** The choice this one acts under: it shows once `key` is set, and not to `not`. */
+  readonly shownWhen?: { readonly key: Key; readonly not: unknown };
+  /** A range's ends: their keys in its value, low first, and what they are typed in. */
+  readonly range?: Range;
+  /**
+   * The boxes several values tick while nothing beneath gives the choice a
+   * value, where boxes say more than words (`unsetReads`).
+   */
+  readonly unsetReads?: ReadonlyArray<unknown>;
+};
+/** A titled group of choices; `common` ones show before "all options". */
+export type ChoiceGroup = Group & { readonly rows: ReadonlyArray<ChoiceRow> };
+
+const text = new Set<Key>(["folder", "filter.title"]);
+// A filter's boxes while nothing gives it a value, so a tick can set it: a
+// media filter unset keeps every part, so each box is ticked; Automatic's
+// tabs depend on the list a link names, so none is, its row saying Automatic.
+const unsetReads: { readonly [K in Key]?: ReadonlyArray<unknown> } = {
+  "filter.media": offeredValues("filter.media"),
+  "filter.tab": [],
+};
+// Choices picked from a few short values, each with a hint, shown side by side.
+const buttons = new Set<Key>(["quality.codec"]);
+// Choices that act only under another's value, as the core's planner decides
+// (`actsOn`): SponsorBlock's others act only while its mode is set and isn't off.
+const under: { readonly [K in Key]?: NonNullable<ChoiceRow["shownWhen"]> } = {
+  "sponsorBlock.categories": { key: "sponsorBlock.mode", not: "off" },
+};
+/** Whether a row shows, given the value each choice resolves to where it is edited. */
+export const shownFor = (r: ChoiceRow, valueOf: (k: Key) => unknown): boolean => {
+  if (!r.shownWhen) return true;
+  const v = valueOf(r.shownWhen.key);
+  return v !== undefined && v !== r.shownWhen.not;
+};
+
+const row = (key: Key): ChoiceRow => {
+  const when = under[key];
+  return when ? { ...control(key), shownWhen: when } : control(key);
+};
+const control = (key: Key): ChoiceRow => {
+  const listed = choiceOptions[key]?.map((o) => o.value);
+  const range = ranges[key];
+  if (isNamesKey(key)) return { key, control: "name", values: [] };
+  if (text.has(key)) return { key, control: "text", values: [] };
+  if (range) return { key, control: "range", values: [], range };
+  if (key === "filter.language") return { key, control: "languages", values: [] };
+  if (severalOf(key)) {
+    const unset = unsetReads[key];
+    return {
+      key,
+      control: "several",
+      values: offeredValues(key),
+      ...(unset ? { unsetReads: unset } : {}),
+    };
+  }
+  if (listed && listed.length === 2 && listed.every((v) => typeof v === "boolean"))
+    return { key, control: "switch", values: listed };
+  if (listed && buttons.has(key)) return { key, control: "buttons", values: listed };
+  return { key, control: "select", values: offeredValues(key) };
+};
+
+/** Whether a resolved choice's value is Arroxy's own, rather than one someone set. */
+export const arroxys = (r: { readonly source?: string } | undefined) => r?.source === "automatic";
+
+/**
+ * A resolved choice as a layer gives it: Arroxy's own value that doesn't act
+ * gives nothing, as no subtitles take no languages; a value someone set
+ * that doesn't act is still theirs.
+ */
+export const givenOf = <R extends { readonly inactive?: unknown; readonly source?: string }>(
+  r: R | undefined,
+): R | undefined => (r?.inactive !== undefined && arroxys(r) ? undefined : r);
+
+/**
+ * Whether a choice's row shows only where the core plans it or the layer
+ * edited sets it: a folder level's name, which only its own library type's
+ * downloads read, and Convert's, which the plan says doesn't act under a
+ * codec Convert never makes, or, for its quality and speed, with Convert off.
+ * Planned: acting, or keeping a value someone set that doesn't act.
+ */
+export const shownWherePlanned = (k: Key) =>
+  (isNamesKey(k) && k !== "names.item") || k.startsWith("convert.");
+
+/** The editor's groups, as every client lists them (`@arroxy/client/choices`), each row with its control. */
+export const choiceGroups: ReadonlyArray<ChoiceGroup> = groups.map((g) => ({
+  ...g,
+  rows: g.keys.map(row),
+}));
+
+/** Whether a choice is about one input, so no profile or defaults can hold it. */
+export const perInput = (k: Key) => !profileHolds(k);
+
+/** A layer patch from an editor's whole draft, as `edit` takes it: `null` unsets a choice. */
+export const layerPatch = (
+  was: { readonly [k: string]: unknown },
+  now: { readonly [k: string]: unknown },
+) => ({
+  ...Object.fromEntries(
+    Object.keys(was)
+      .filter((k) => !(k in now))
+      .map((k) => [k, null]),
+  ),
+  ...Object.fromEntries(
+    Object.entries(now).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(was[k])),
+  ),
+});
+
+type Source = "set" | "built_in" | "automatic";
+type Coded = {
+  readonly code: string;
+  readonly message: string;
+  readonly params?: unknown;
+};
+type Resolved = {
+  readonly [k: string]:
+    | {
+        readonly value?: unknown;
+        readonly layer: string;
+        readonly source: Source;
+        readonly reason?: Coded;
+        readonly pending?: true;
+        readonly invalid?: Problem;
+        readonly inactive?: Coded;
+        readonly own?: object;
+        readonly beneath?: {
+          readonly value?: unknown;
+          readonly layer: string;
+          readonly source: Source;
+        };
+      }
+    | undefined;
+};
+
+/**
+ * What one choice reads beneath the layer being edited, as the core
+ * resolved it: its value, whose it is (`name`, the layer's in words) and
+ * whether a user set it, a built-in gives it or it is Automatic, with the
+ * core's reason. `pending`: Automatic waits on Arroxy looking the link up.
+ * `invalid`: why the core refuses the value this layer gave.
+ */
+export type Below = {
+  readonly value?: unknown;
+  readonly source: Source;
+  readonly name: string;
+  /** The layer it comes from, so a row can open where that layer is edited. */
+  readonly layer?: string | undefined;
+  readonly reason?: Coded | undefined;
+  readonly pending?: true | undefined;
+  readonly invalid?: Line | undefined;
+  /** The paste's links take it from different layers: no one source is true of all. */
+  readonly mixed?: true | undefined;
+  /**
+   * The value that applies doesn't act on what the download makes, and the
+   * core's reason: the row keeps it, for a change that makes it act again.
+   */
+  readonly inactive?: Coded | undefined;
+};
+
+/**
+ * What the choice editor shows beneath a layer, from `plan` over that layer:
+ * for a choice the user set in it, what unsetting it would give; for any
+ * other, what applies now, a built-in's own value or Automatic's included.
+ * `layer`: the layer's code; null over a download's own layer, its add's or
+ * its task's, where each choice's `own` says whether it is set there.
+ */
+export const beneathOf = (
+  resolved: Resolved,
+  layer: string | null,
+  layerName: (layer: string, source?: string) => string,
+  handed: ReadonlyArray<Handed> = [],
+): Readonly<Record<string, Below>> =>
+  Object.fromEntries(
+    Object.entries(resolved).flatMap(([k, r]) => {
+      if (r === undefined) return [];
+      const own = layer === null ? r.own !== undefined : r.layer === layer && r.source === "set";
+      // A value handed to another layer is still stored here and the plan reads it as
+      // set here, but it is that layer's value now: what the row inherits.
+      const to = own ? handed.find((h) => h.choice === k)?.to : undefined;
+      const b = to
+        ? { ...r, layer: to === "defaults" ? "defaults" : "profile", source: "set" as const }
+        : own
+          ? r.beneath
+          : r;
+      const below: Below = b
+        ? {
+            value: b.value,
+            source: b.source,
+            name: layerName(b.layer, b.source),
+            layer: b.layer,
+            reason: own ? undefined : r.reason,
+            pending: own ? undefined : r.pending,
+            invalid: r.invalid && { ...r.invalid, kind: "problem" as const },
+            inactive: r.inactive,
+          }
+        : {
+            source: "automatic",
+            name: layerName("shipped"),
+            invalid: r.invalid && { ...r.invalid, kind: "problem" as const },
+            inactive: r.inactive,
+          };
+      return [[k, below]];
+    }),
+  );
+
+/** The layer an editor writes: a download's own, a profile's, or your defaults'. */
+export type Here = "download" | "profile" | "defaults";
+
+/** The layers a row's value can come from, each with one colour (DESIGN.md). */
+export type Kind = "download" | "profile" | "builtin" | "defaults" | "automatic";
+
+/** The layer a row's value comes from: the one being edited where it sets the value, else what lies beneath. */
+export const kindOf = (isSet: boolean, here: Here, below: Below | undefined): Kind =>
+  isSet
+    ? here === "download"
+      ? "download"
+      : here
+    : !below || below.source === "automatic" || below.mixed
+      ? "automatic"
+      : below.source === "built_in"
+        ? "builtin"
+        : below.layer === "defaults" || below.layer === "type_defaults"
+          ? "defaults"
+          : below.layer === "profile"
+            ? "profile"
+            : "download";
+
+/**
+ * The layers an editor's legend keys, lowest first, each with its words'
+ * key under `choices.legend`: those at or below the layer edited, the same
+ * on every screen. A built-in profile, edited (`givesWay`) or beneath a
+ * download, shows as its own values and your changes to it.
+ */
+export const legendLayers = (
+  here: Here,
+  below: Readonly<Record<string, Below>>,
+  givesWay: boolean,
+): ReadonlyArray<{ readonly kind: Kind; readonly words: string }> => {
+  const automatic = { kind: "automatic", words: "automatic" } as const;
+  if (here === "defaults") return [automatic, { kind: "defaults", words: "defaultsHere" }];
+  const defaults = { kind: "defaults", words: "defaults" } as const;
+  const builtIn =
+    here === "profile"
+      ? givesWay
+      : Object.values(below).some((b) => b.source === "built_in" && !b.mixed);
+  const profile = builtIn
+    ? [
+        { kind: "builtin", words: "builtIn" } as const,
+        { kind: "profile", words: here === "profile" ? "changesHere" : "changes" } as const,
+      ]
+    : [{ kind: "profile", words: here === "profile" ? "profileHere" : "profile" } as const];
+  return [
+    automatic,
+    defaults,
+    ...profile,
+    ...(here === "download" ? [{ kind: "download", words: "downloadHere" } as const] : []),
+  ];
+};
+
+/**
+ * What lies beneath a layer as the editor can tell it: still on its way,
+ * refused, or known. Known once `plan` answered, even where its answer
+ * holds no entry for this layer, whose choices then read as Automatic.
+ * Refused, with what a stand-in answer said, else nothing, beneath, and the
+ * core's coded problems where it gave them.
+ */
+export type Beneath =
+  | { readonly _tag: "waiting" }
+  | {
+      readonly _tag: "failed";
+      readonly problems: UnsavedLines | undefined;
+      readonly retry: () => void;
+      readonly below: Readonly<Record<string, Below>>;
+    }
+  | { readonly _tag: "known"; readonly below: Readonly<Record<string, Below>> };
+
+/**
+ * The one place that decides from `plan`'s state (`usePlanWait`) whether
+ * what lies beneath is known: `choices` is the resolved choices of the
+ * planned entry the layer is about, in the answer shown, if it holds one.
+ * A refusal of the payload asked about wins over an answer standing in.
+ */
+export const beneathFrom = (
+  answer: {
+    readonly plan: unknown;
+    readonly failed: { readonly problems: UnsavedLines | undefined } | undefined;
+    readonly retry: () => void;
+  },
+  choices: unknown,
+  layer: string | null,
+  layerName: (layer: string, source?: string) => string,
+  mixed?: ReadonlySet<string>,
+  handed?: ReadonlyArray<Handed>,
+): Beneath => {
+  const below = () =>
+    Object.fromEntries(
+      Object.entries(beneathOf((choices ?? {}) as Resolved, layer, layerName, handed)).map(
+        ([k, b]) => [
+          k,
+          mixed?.has(k)
+            ? {
+                ...b,
+                layer: undefined,
+                reason: undefined,
+                inactive: undefined,
+                mixed: true as const,
+              }
+            : b,
+        ],
+      ),
+    );
+  if (answer.failed)
+    return {
+      _tag: "failed",
+      problems: answer.failed.problems,
+      retry: answer.retry,
+      below: answer.plan === undefined ? {} : below(),
+    };
+  return answer.plan === undefined ? { _tag: "waiting" } : { _tag: "known", below: below() };
+};

@@ -1,0 +1,28 @@
+{
+  "tool": "gallery-dl",
+  "version": "1.32.20",
+  "captured": "2026-11-16",
+  "via": "pnpm probe run (PyPI's build, anonymous): its released stdout, put in this file by hand; the X post's from a run after the probe's scrub kept integers exact",
+  "command": [
+    "gallery-dl",
+    "--ignore-config",
+    "--no-colors",
+    "--retries",
+    "0",
+    "--http-timeout",
+    "30",
+    "-j",
+    "-o",
+    "output.jsonl=true",
+    "-o",
+    "extractor.bluesky.metadata=user",
+    "https://x.com/carrotsprout_/status/1577924293023133696"
+  ],
+  "exit": 0,
+  "stdout": [
+    "[2,{\"tweet_id\":1577924293023133696,\"retweet_id\":0,\"quote_id\":0,\"quoted_id\":0,\"reply_id\":0,\"conversation_id\":0,\"source_id\":0,\"date\":\"2022-10-06 07:30:42\",\"author\":{\"id\":1116041653033283584,\"name\":\"carrotsprout_\",\"nick\":\"carrot\",\"date\":\"[Invalid DateTime]\",\"location\":\"produce aisle\",\"verified\":null,\"protected\":false,\"profile_image\":\"https://pbs.twimg.com/profile_images/1363780847795539972/dTzxYl65.jpg\",\"profile_banner\":null,\"favourites_count\":null,\"followers_count\":132745,\"following_count\":1089,\"media_count\":null,\"statuses_count\":7747,\"description\":\"🥕she/her. three carrots in a trenchcoat\"},\"user\":{\"id\":1116041653033283584,\"name\":\"carrotsprout_\",\"nick\":\"carrot\",\"date\":\"[Invalid DateTime]\",\"location\":\"produce aisle\",\"verified\":null,\"protected\":false,\"profile_image\":\"https://pbs.twimg.com/profile_images/1363780847795539972/dTzxYl65.jpg\",\"profile_banner\":null,\"favourites_count\":null,\"followers_count\":132745,\"following_count\":1089,\"media_count\":null,\"statuses_count\":7747,\"description\":\"🥕she/her. three carrots in a trenchcoat\"},\"lang\":\"tr\",\"source\":\"\",\"sensitive\":false,\"sensitive_flags\":[],\"favorite_count\":null,\"quote_count\":null,\"reply_count\":null,\"retweet_count\":null,\"bookmark_count\":null,\"view_count\":0,\"content\":\"\",\"count\":2,\"category\":\"twitter\",\"subcategory\":\"tweet\"}]",
+    "[3,\"https://pbs.twimg.com/media/FeXpxOyaYAA9L88?format=jpg&name=orig\",{\"filename\":\"FeXpxOyaYAA9L88\",\"extension\":\"jpg\",\"type\":\"photo\",\"width\":1800,\"height\":2000,\"description\":null,\"sensitive_flags\":[],\"source_id\":0,\"tweet_id\":1577924293023133696,\"retweet_id\":0,\"quote_id\":0,\"quoted_id\":0,\"reply_id\":0,\"conversation_id\":0,\"date\":\"2022-10-06 07:30:42\",\"author\":{\"id\":1116041653033283584,\"name\":\"carrotsprout_\",\"nick\":\"carrot\",\"date\":\"[Invalid DateTime]\",\"location\":\"produce aisle\",\"verified\":null,\"protected\":false,\"profile_image\":\"https://pbs.twimg.com/profile_images/1363780847795539972/dTzxYl65.jpg\",\"profile_banner\":null,\"favourites_count\":null,\"followers_count\":132745,\"following_count\":1089,\"media_count\":null,\"statuses_count\":7747,\"description\":\"🥕she/her. three carrots in a trenchcoat\"},\"user\":{\"id\":1116041653033283584,\"name\":\"carrotsprout_\",\"nick\":\"carrot\",\"date\":\"[Invalid DateTime]\",\"location\":\"produce aisle\",\"verified\":null,\"protected\":false,\"profile_image\":\"https://pbs.twimg.com/profile_images/1363780847795539972/dTzxYl65.jpg\",\"profile_banner\":null,\"favourites_count\":null,\"followers_count\":132745,\"following_count\":1089,\"media_count\":null,\"statuses_count\":7747,\"description\":\"🥕she/her. three carrots in a trenchcoat\"},\"lang\":\"tr\",\"source\":\"\",\"sensitive\":false,\"favorite_count\":null,\"quote_count\":null,\"reply_count\":null,\"retweet_count\":null,\"bookmark_count\":null,\"view_count\":0,\"content\":\"\",\"count\":2,\"category\":\"twitter\",\"subcategory\":\"tweet\",\"num\":1}]",
+    "[3,\"https://video.twimg.com/ext_tw_video/1577924276447248386/pu/vid/720x800/kNsjUvJ5knrSx5WM.mp4?tag=12\",{\"bitrate\":2176000,\"duration\":2.466,\"type\":\"video\",\"width\":1152,\"height\":1280,\"description\":null,\"sensitive_flags\":[],\"source_id\":0,\"tweet_id\":1577924293023133696,\"retweet_id\":0,\"quote_id\":0,\"quoted_id\":0,\"reply_id\":0,\"conversation_id\":0,\"date\":\"2022-10-06 07:30:42\",\"author\":{\"id\":1116041653033283584,\"name\":\"carrotsprout_\",\"nick\":\"carrot\",\"date\":\"[Invalid DateTime]\",\"location\":\"produce aisle\",\"verified\":null,\"protected\":false,\"profile_image\":\"https://pbs.twimg.com/profile_images/1363780847795539972/dTzxYl65.jpg\",\"profile_banner\":null,\"favourites_count\":null,\"followers_count\":132745,\"following_count\":1089,\"media_count\":null,\"statuses_count\":7747,\"description\":\"🥕she/her. three carrots in a trenchcoat\"},\"user\":{\"id\":1116041653033283584,\"name\":\"carrotsprout_\",\"nick\":\"carrot\",\"date\":\"[Invalid DateTime]\",\"location\":\"produce aisle\",\"verified\":null,\"protected\":false,\"profile_image\":\"https://pbs.twimg.com/profile_images/1363780847795539972/dTzxYl65.jpg\",\"profile_banner\":null,\"favourites_count\":null,\"followers_count\":132745,\"following_count\":1089,\"media_count\":null,\"statuses_count\":7747,\"description\":\"🥕she/her. three carrots in a trenchcoat\"},\"lang\":\"tr\",\"source\":\"\",\"sensitive\":false,\"favorite_count\":null,\"quote_count\":null,\"reply_count\":null,\"retweet_count\":null,\"bookmark_count\":null,\"view_count\":0,\"content\":\"\",\"count\":2,\"category\":\"twitter\",\"subcategory\":\"tweet\",\"num\":2,\"filename\":\"kNsjUvJ5knrSx5WM\",\"extension\":\"mp4\"}]"
+  ],
+  "stderr": []
+}

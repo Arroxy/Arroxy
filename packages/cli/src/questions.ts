@@ -1,0 +1,309 @@
+// Questions: what a task asks, printed with its options, and `arroxy answer`, which puts the user's picks in the slots of
+// the answer the core composed and sends it unread.  A choice flag fills
+// the prompt asking that choice; the CLI never builds a patch.
+
+import { Effect, Option } from "effect";
+import { Argument, Command, Flag, type GlobalFlag } from "effect/cli";
+import type { SchemaView } from "@arroxy/client/schema";
+import { answerSlot, type Fill, slotNeeding } from "@arroxy/client/slots";
+import { Core, refused } from "./fixed.ts";
+import {
+  emitQuestion,
+  exitOf,
+  listedOf,
+  insteadOf,
+  pickOption,
+  questionText,
+  readsProfileName,
+  sendAnswer,
+  settle,
+  timeoutFlag,
+} from "./follow.ts";
+import { fieldFlags } from "./flags.ts";
+import { reportWrite } from "./report.ts";
+import {
+  entriesValue,
+  howManyValue,
+  keepValue,
+  setPairs,
+  stateOf,
+  usage,
+  usageSay,
+} from "./values.ts";
+import { Exit, exitCodes } from "./out.ts";
+import { Wording } from "./words.ts";
+
+type Obj = { readonly [k: string]: unknown };
+type Needs =
+  | GlobalFlag.Setting.Identifier<"json">
+  | GlobalFlag.Setting.Identifier<"no-input">
+  | Core;
+
+// An add's Download, or with `paused` its Add without starting, as the
+// core composed it: every question its tasks ask, or will once probed or
+// listed, answered as preselected.  Reported, never waited on.
+const answerAdd = (key: string, paused: boolean, yes: boolean) =>
+  Effect.gen(function* () {
+    const core = yield* Core;
+    const add = (yield* core.call("get", { ref: { _tag: "add", key } })) as Obj;
+    const code = paused ? "answer_paused" : "accept";
+    const action = ((add["actions"] as ReadonlyArray<Obj> | undefined) ?? []).find(
+      (a) => a["code"] === code,
+    );
+    if (action === undefined) return yield* usageSay("questions.noQuestionLeft", { key });
+    yield* reportWrite(yield* sendAnswer(action, [], yes));
+  });
+
+export const answerCommand = (view: SchemaView) => {
+  // Each typeable choice's flags, under a key of its own, so no choice can
+  // take the place of answer's own flags.
+  const inputKey = (key: string) => `choice:${key}`;
+  const flags = fieldFlags(
+    view.choices,
+    [
+      "add",
+      "keep",
+      "all-but",
+      "again",
+      "profile",
+      "profile-for-all",
+      "paused",
+      "yes",
+      "how-many",
+      "instead",
+      "no-wait",
+      "timeout",
+      "set",
+    ],
+    { as: inputKey },
+  );
+  return Command.make(
+    "answer",
+    {
+      task: Argument.String("task").pipe(Argument.optional),
+      add: Flag.String("request").pipe(
+        Flag.withDescription(
+          "Answer every question this request asks, or will ask, as preselected: a paste's Download",
+        ),
+        Flag.optional,
+      ),
+      keep: Flag.String("keep").pipe(
+        Flag.withDescription("Keep only these entries: ids or positions such as 3 or 3-7, or none"),
+        Flag.optional,
+      ),
+      allBut: Flag.String("all-but").pipe(
+        Flag.withDescription("Keep every entry but these, entries listed later included"),
+        Flag.optional,
+      ),
+      again: Flag.String("again").pipe(
+        Flag.withDescription("Download these kept entries again, though you have them"),
+        Flag.optional,
+      ),
+      profile: Flag.String("profile").pipe(
+        Flag.withDescription("<entries>=<profile>: these kept entries take another profile"),
+        Flag.atLeast(0),
+      ),
+      profileForAll: Flag.String("profile-for-all").pipe(
+        Flag.withDescription("Every kept entry takes this profile"),
+        Flag.optional,
+      ),
+      paused: Flag.Boolean("paused").pipe(
+        Flag.withDescription(
+          "Add the kept entries, or with --request every download, without starting them",
+        ),
+        Flag.withDefault(false),
+      ),
+      yes: Flag.Boolean("yes").pipe(
+        Flag.withDescription("Start them however many downloads that is"),
+        Flag.withDefault(false),
+      ),
+      howMany: Flag.String("how-many").pipe(
+        Flag.withDescription("How many entries, as the question takes it"),
+        Flag.optional,
+      ),
+      instead: Flag.String("instead").pipe(
+        Flag.withDescription(
+          "The profile to download a link with that has none of the kind the profile asks for: the number its question shows it by, its key or its name",
+        ),
+        Flag.optional,
+      ),
+      noWait: Flag.Boolean("no-wait").pipe(
+        Flag.withDescription("Return once answered, without following"),
+        Flag.withDefault(false),
+      ),
+      timeout: timeoutFlag,
+      set: Flag.String("set").pipe(
+        Flag.withDescription("key=<JSON>: the prompt asking key, for a value no flag types"),
+        Flag.atLeast(0),
+      ),
+      ...flags.flags,
+    },
+    (input) =>
+      Effect.gen(function* () {
+        const i = input as unknown as Obj;
+        const core = yield* Core;
+        const id = Option.getOrUndefined(i["task"] as Option.Option<string>);
+        const addKey = Option.getOrUndefined(i["add"] as Option.Option<string>);
+        if (addKey !== undefined) {
+          if (id !== undefined) return yield* usageSay("questions.downloadOrRequest");
+          const picks = [
+            ...["keep", "allBut", "again", "howMany", "profileForAll"].map(
+              (k) => i[k] !== undefined && Option.isSome(i[k] as Option.Option<string>),
+            ),
+            Object.keys(flags.values(i)).length > 0,
+            (i["profile"] as ReadonlyArray<string>).length > 0,
+            (i["set"] as ReadonlyArray<string>).length > 0,
+          ];
+          if (picks.some(Boolean)) return yield* usageSay("questions.requestPreselected");
+          return yield* answerAdd(addKey, i["paused"] === true, i["yes"] === true);
+        }
+        if (id === undefined) return yield* usageSay("questions.nameDownload");
+        const ref = { _tag: "task", id };
+        let task = (yield* core.call("get", { ref })) as Obj;
+        const questionOf = (t: Obj) => stateOf(t).fields["question"] as Obj | undefined;
+        if (questionOf(task)?.["pending"] === true) {
+          yield* core.call("wait", { ref });
+          task = (yield* core.call("get", { ref })) as Obj;
+        }
+        const q = questionOf(task);
+        // Add without starting is the same answer with the pause beside it.
+        const action = (
+          i["paused"] === true
+            ? ((q?.["actions"] as ReadonlyArray<Obj> | undefined) ?? []).find(
+                (a) => a["code"] === "answer_paused",
+              )
+            : q?.["answer"]
+        ) as Obj | undefined;
+        if (i["paused"] === true && q !== undefined && action === undefined)
+          return yield* usageSay("questions.cantAddWithoutStarting", { id: ref.id });
+        if (q === undefined || action === undefined) {
+          yield* emitQuestion(task);
+          return yield* new Exit({ code: exitCodes.failed });
+        }
+        const prompts = (q["prompts"] as ReadonlyArray<Obj>) ?? [];
+        const slotOf = (index: number) => answerSlot(action, index);
+        const fills: Array<Fill> = [];
+        const typed: Array<readonly [string, (p: Obj) => unknown]> = [];
+        // A typeable choice picks one of its prompt's options by the text
+        // typed; one typed part by part answers with the object of its parts.
+        for (const [k, v] of Object.entries(flags.values(i))) {
+          // A yes-or-no flag reads back as a boolean, its value already.
+          const text = i[inputKey(k)] as Option.Option<unknown> | undefined;
+          typed.push(
+            text !== undefined &&
+              Option.isOption(text) &&
+              Option.isSome(text) &&
+              typeof text.value === "string"
+              ? [k, (p) => pickOption(p, text.value as string)]
+              : [k, () => v],
+          );
+        }
+        for (const [k, v] of yield* setPairs(i["set"] as ReadonlyArray<string>))
+          typed.push([k, () => v]);
+        for (const [key, valueFor] of typed) {
+          const index = prompts.findIndex((p) => p["_tag"] === "choice" && p["choice"] === key);
+          const slot = slotOf(index);
+          if (index < 0 || slot === undefined)
+            return yield* usageSay("questions.doesntAskFlag", {
+              id: ref.id,
+              flag: (yield* Wording).flag(key),
+            });
+          fills.push({ at: slot["at"] as ReadonlyArray<string>, value: valueFor(prompts[index]!) });
+        }
+        const keep = Option.getOrUndefined(i["keep"] as Option.Option<string>);
+        const allBut = Option.getOrUndefined(i["allBut"] as Option.Option<string>);
+        const howMany = Option.getOrUndefined(i["howMany"] as Option.Option<string>);
+        if (keep !== undefined && allBut !== undefined)
+          return yield* usageSay("questions.keepOrAllBut");
+        if (keep !== undefined || allBut !== undefined || howMany !== undefined) {
+          const index = prompts.findIndex((p) => p["_tag"] === "entries");
+          const slot = slotOf(index);
+          if (slot === undefined)
+            return yield* usageSay("questions.doesntAskEntries", { id: ref.id });
+          // The entries prompt asks one of the two, which its answer takes.
+          const asksHowMany = prompts[index]!["howMany"] === true;
+          if (asksHowMany ? keep !== undefined || allBut !== undefined : howMany !== undefined)
+            return yield* usageSay(
+              asksHowMany ? "questions.asksHowMany" : "questions.asksWhichEntries",
+              {
+                id: ref.id,
+              },
+            );
+          const at = slot["at"] as ReadonlyArray<string | number>;
+          if (keep !== undefined) fills.push({ at, value: keepValue(keep) });
+          if (allBut !== undefined) fills.push({ at, value: { allBut: entriesValue(allBut) } });
+          if (howMany !== undefined) fills.push({ at, value: howManyValue(howMany) });
+        }
+        const instead = Option.getOrUndefined(i["instead"] as Option.Option<string>);
+        if (instead !== undefined) {
+          const index = prompts.findIndex((p) => p["_tag"] === "missing");
+          const slot = slotOf(index);
+          if (slot === undefined)
+            return yield* usageSay("questions.doesntAskInstead", { id: ref.id });
+          const options = (prompts[index]!["options"] as ReadonlyArray<Obj>) ?? [];
+          const chosen = insteadOf(prompts[index]!, instead);
+          if (chosen === undefined)
+            return yield* usageSay("questions.insteadUnknown", {
+              id: ref.id,
+              given: instead,
+              offered: options.map((o) => String(o["value"])).join(", "),
+            });
+          fills.push({ at: slot["at"] as ReadonlyArray<string | number>, value: chosen["value"] });
+        }
+        // Download again and kept entries' own profiles fill slots of their own.
+        const needSlot = (
+          need: string,
+          flag: string,
+          ask:
+            | "questions.noSlotEntries"
+            | "questions.noSlotEntriesOrCount" = "questions.noSlotEntries",
+        ) =>
+          Effect.gen(function* () {
+            const slot = slotNeeding(action, need);
+            if (slot === undefined) return yield* usageSay(ask, { id: ref.id, flag });
+            return slot["at"] as ReadonlyArray<string | number>;
+          });
+        const again = Option.getOrUndefined(i["again"] as Option.Option<string>);
+        if (again !== undefined)
+          fills.push({ at: yield* needSlot("again", "again"), value: entriesValue(again) });
+        const forAll = Option.getOrUndefined(i["profileForAll"] as Option.Option<string>);
+        if (forAll !== undefined)
+          fills.push({
+            at: yield* needSlot("profile", "profile-for-all", "questions.noSlotEntriesOrCount"),
+            value: forAll,
+          });
+        const profiles = i["profile"] as ReadonlyArray<string>;
+        if (profiles.length > 0) {
+          const value: Array<Obj> = [];
+          for (const p of profiles) {
+            const eq = p.lastIndexOf("=");
+            if (eq <= 0 || eq === p.length - 1)
+              return yield* usageSay("questions.profileTakes", { given: p });
+            value.push({
+              entries: entriesValue(p.slice(0, eq)),
+              profile: p.slice(eq + 1),
+            });
+          }
+          fills.push({ at: yield* needSlot("profiles", "profile"), value });
+        }
+        if (fills.length === 0 && i["paused"] !== true && i["yes"] !== true) {
+          const wording = yield* Wording;
+          const listed = yield* listedOf(task);
+          const reads = yield* readsProfileName(task);
+          return yield* usage(() => questionText(task, wording, listed, reads));
+        }
+        yield* reportWrite(yield* sendAnswer(action, fills, i["yes"] === true));
+        if (i["noWait"] === true) return;
+        const wait = yield* settle(
+          ref,
+          Option.getOrUndefined(i["timeout"] as Option.Option<number>),
+        );
+        const code = exitOf(wait);
+        if (code !== 0) return yield* new Exit({ code });
+      }).pipe(Effect.catchTag("Refused", refused)),
+  ).pipe(
+    Command.withDescription(
+      "Answer a download's question, such as which entries to keep; it asks, or takes flags",
+    ),
+  ) as Command.Command<"answer", any, any, any, Needs>;
+};
