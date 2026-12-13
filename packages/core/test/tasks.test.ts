@@ -10189,7 +10189,7 @@ it.effect("waits to embed the subtitles while their site gives no answer, then e
     yield* h.write(id, { tryAt: true });
     yield* h.fetched(yield* Queue.take(h.fetches));
     const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
-    expect(h.passes.at(-1)?.embed?.subtitles).not.toEqual([]);
+    expect(h.passes.at(-1)?.embed?.subtitles?.length).toBeGreaterThan(0);
     expect(noticeCodes(done)).not.toContain("subtitles_not_embedded");
   }),
 );
