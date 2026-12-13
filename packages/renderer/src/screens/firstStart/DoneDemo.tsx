@@ -20,7 +20,6 @@ import { TaskGrid, useTaskList } from "@/components/task-list";
 import {
   Sidebar,
   SidebarFooter,
-  SidebarInset,
   SidebarMenu,
   SidebarProvider,
   SidebarSeparator,
@@ -230,7 +229,11 @@ export function DoneDemo() {
                   </SidebarMenu>
                 </SidebarFooter>
               </Sidebar>
-              <SidebarInset className="flex min-h-0 min-w-0 flex-col overflow-hidden">
+              {/* A div where the app's frame has its main: this one is drawn inside first start's. */}
+              <div
+                data-slot="sidebar-inset"
+                className="relative flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden bg-background"
+              >
                 <ScreenBar title={x.t("nav.queue")} />
                 <AddFrame
                   field={
@@ -335,7 +338,7 @@ export function DoneDemo() {
                     onToDone={none}
                   />
                 )}
-              </SidebarInset>
+              </div>
             </SidebarProvider>
           </NoCommands>
         </div>

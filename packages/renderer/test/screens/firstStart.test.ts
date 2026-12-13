@@ -56,9 +56,10 @@ test("a first start on a system in a language Arroxy has no words for offers onc
 });
 
 test("a new user's first start walks language and look, downloads and while you work, writes each choice, and ends in the queue for good", async () => {
-  const { page: p } = await journey(browser, "first-start");
+  const { page: p, a11y } = await journey(browser, "first-start");
   await expect(p.getByRole("heading", { name: "Welcome to Arroxy" })).toBeVisible();
   await expect(p.getByText("1 of 3")).toBeVisible();
+  await a11y("first start's language and look");
   // Each step opens with focus inside it, on its first control.
   await expect(p.getByRole("combobox", { name: "Language" })).toBeFocused();
   // Nothing before the first step to go back to, and nothing to wait for.
@@ -76,6 +77,7 @@ test("a new user's first start walks language and look, downloads and while you 
     ),
   ).toBeVisible();
   await expect(p.getByRole("radio", { name: /1080p video/ })).toBeChecked();
+  await a11y("first start's downloads");
   await p.getByRole("radio", { name: /All in one folder/ }).click();
   await expect(p.getByRole("radio", { name: /All in one folder/ })).toBeChecked();
   await p.getByRole("radio", { name: /720p video/ }).click();
@@ -85,12 +87,14 @@ test("a new user's first start walks language and look, downloads and while you 
   await expect(p.getByText("3 of 3")).toBeVisible();
   await expect(p.getByRole("switch", { name: "Open Arroxy when you log in" })).toBeVisible();
   await expect(p.getByRole("switch", { name: "Fill in links I copy" })).toBeChecked();
+  await a11y("first start's while you work");
   await p.getByRole("button", { name: "Next" }).click();
 
   await expect(p.getByRole("heading", { name: "You're set" })).toBeVisible();
   // Done has nothing to press but its demonstration, which a person can't reach: its title takes focus.
   await expect(p.getByRole("heading", { name: "You're set" })).toBeFocused();
   await expect(p.getByText("Everything you chose is in Settings.")).toBeVisible();
+  await a11y("first start's You're set");
   await p.getByRole("button", { name: /^Start downloading/ }).click();
   await expect(p.getByTestId("first-start")).toHaveCount(0);
   await expect(p.getByPlaceholder(/Paste links to download/)).toBeVisible();
@@ -116,10 +120,11 @@ test("Skip the rest goes to You're set, keeping the choices made, and Back walks
 });
 
 test("after an earlier Arroxy, the import comes first with every box ticked, saying the earlier one's settings stay, and no way past it; Start fresh then walks the whole list, usage reports included", async () => {
-  const { page: p } = await journey(browser, "first-start-upgrade");
+  const { page: p, a11y } = await journey(browser, "first-start-upgrade");
   await expect(p.getByRole("heading", { name: "Welcome to the new Arroxy" })).toBeVisible();
   await openRow(p, "6 profiles");
   await expect(p.getByRole("checkbox", { name: "Lectures" })).toBeChecked();
+  await a11y("first start's import");
   await expect(p.getByText("Your earlier Arroxy's settings stay as you left them.")).toBeVisible();
   await expect(p.getByRole("button", { name: "Skip the rest" })).toHaveCount(0);
   await expect(p.getByRole("button", { name: "Back" })).toHaveCount(0);
@@ -134,18 +139,21 @@ test("after an earlier Arroxy, the import comes first with every box ticked, say
 });
 
 test("Bring over leaves what is new, then the usage reports question, whose answer never takes its step away", async () => {
-  const { page: p } = await journey(browser, "first-start-upgrade");
+  const { page: p, a11y } = await journey(browser, "first-start-upgrade");
   await p.getByRole("button", { name: "Bring over" }).click();
   await expect(p.getByRole("heading", { name: "New in this Arroxy" })).toBeVisible();
   await expect(p.getByText("2 of 3")).toBeVisible();
+  await a11y("first start's news");
   await p.getByRole("button", { name: "Next" }).click();
   await expect(p.getByRole("heading", { name: "Usage reports" })).toBeVisible();
   await p.getByRole("radio", { name: "Don't allow" }).click();
   await expect(p.getByRole("radio", { name: "Don't allow" })).toBeChecked();
   await expect(p.getByRole("heading", { name: "Usage reports" })).toBeVisible();
+  await a11y("first start's usage reports");
   await p.getByRole("button", { name: "Next" }).click();
   await expect(p.getByRole("heading", { name: "You're set" })).toBeVisible();
   await expect(p.getByText(/^Your settings came over\./)).toBeVisible();
+  await a11y("an upgrade's You're set");
   await p.getByRole("button", { name: "Details", exact: true }).click();
   // The folder reads under the home the core serves, as `~/…`.
   await expect(p.getByText(/^Downloads still go to ~[\\/]Movies[\\/]Arroxy$/)).toBeVisible();

@@ -159,7 +159,9 @@ function FirstStartWindow({ children }: { children: ReactNode }) {
   return (
     <div className="flex h-screen flex-col" style={where}>
       <TopStrip />
-      <div className="min-h-0 flex-1">{children}</div>
+      {/* The window's main landmark, as the frame's is for every other screen; the toasts
+          stay outside it, as they do there. */}
+      <main className="min-h-0 flex-1">{children}</main>
       <Toasts over={false} />
     </div>
   );
