@@ -10164,6 +10164,36 @@ it.effect(
     }),
 );
 
+// A request that got no answer heals by itself as a backoff does
+// (ARCHITECTURE.md, Failures, "A task's main output is required"): the pass
+// that embeds the subtitles waits for them, where a cooldown lets the video
+// through.
+it.effect("waits to embed the subtitles while their site gives no answer, then embeds them", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const folder = path.join(h.dir, "out");
+    const { id } = yield* h.add({
+      choices: { folder, "embed.subtitles": true, "embed.cover": false },
+    });
+    h.fetchHolds.byKind = { subtitles: { ...cooldown(), code: "no_answer" } };
+    yield* h.probe(rich());
+    yield* h.fetched(yield* Queue.take(h.fetches));
+    const waiting = yield* h.until(
+      id,
+      (r) =>
+        r["state"]["_tag"] === "done" || r["state"]["wait"]?.["hold"]?.["code"] === "no_answer",
+    );
+    expect(waiting["state"]["_tag"]).toBe("active");
+    expect(h.passes).toHaveLength(0);
+    delete h.fetchHolds.byKind;
+    yield* h.write(id, { tryAt: true });
+    yield* h.fetched(yield* Queue.take(h.fetches));
+    const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+    expect(h.passes.at(-1)?.embed?.subtitles).not.toEqual([]);
+    expect(noticeCodes(done)).not.toContain("subtitles_not_embedded");
+  }),
+);
+
 it.effect("lets the video through a subtitle cooldown, and Embed now remakes it in place", () =>
   Effect.gen(function* () {
     const h = yield* setup;
