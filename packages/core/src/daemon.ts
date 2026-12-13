@@ -335,6 +335,10 @@ export const runDaemon = (
       return DAEMON_EXIT.lockHeld;
     }
     if (lock._tag === "failed") return yield* refused(lock.cause, path.join(dataFolder, "lock.db"));
+    // Said at once, as the discovery file comes only once it listens: the
+    // app that started this process knows it holds the folder, so its
+    // Force stop can end a start that hangs from here.
+    yield* log("lock_taken", { pid: process.pid });
     // The build's own manifest, once the lock says this daemon is the one
     // to start: a broken install fails before the daemon listens, which the
     // app shows, and never hides a daemon already running.

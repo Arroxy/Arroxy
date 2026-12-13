@@ -711,7 +711,7 @@ const question = questions<Omit<MessageBoxOptions, "buttons" | "signal">>({
     return (await dialog.showMessageBox(window!, options)).response;
   },
   explain: explained,
-  forceStop: () => Effect.runPromise(forceStop(dataFolder)),
+  forceStop: () => Effect.runPromise(forceStop(dataFolder, undefined, undefined, start.holder)),
   changed: (q) => {
     tellRenderer(window, "arroxy:app-question", q);
   },

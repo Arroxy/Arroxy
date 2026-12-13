@@ -949,7 +949,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   The rule is owned there, and each process reads whether it is translated from the OS (`runsTranslated`), so a client and its daemon agree.
   The window asks the shell (`ShellBridge.translated`), since a page can't ask the OS; a phone's web app keeps the handshake's time, since a phone pairs long after a first start.
   It reads Rosetta on a Mac and the emulation of an x64 app on Windows on Arm (the machine's architecture in the registry, since the process sees only its own).
-  A daemon that holds the lock but never proves itself is hung, and only the user's Force stop, in the app or the CLI, kills it: the discovery file's PID, only while it is still that daemon (see The discovery file).
+  A daemon that holds the lock but never proves itself is hung, and only the user's Force stop, in the app or the CLI, kills it: the discovery file's PID, only while it is still that daemon (see The discovery file), or the app's own start that holds the folder, which says so in a lifecycle line as it takes the lock, before it writes its discovery file.
   A daemon that finds the lock held exits with code 3; `connect()` then proves the one that holds it and reports it hung, as above, if none proves itself in time (`connect.ts`, "The hello of the daemon a start left running").
   Why: a start failure that repeats on every start otherwise becomes a restart loop the user can't see.
 - A database another program holds for more than 5 s shows in the core's record as `database_held` (`db.ts`, "How long a statement waits").

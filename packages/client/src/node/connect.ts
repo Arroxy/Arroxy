@@ -798,7 +798,10 @@ export const stop = (dataFolder: string, client: string, translated = runsTransl
 // program as this client, as the app's daemon and its CLI do; a killed
 // download resumes at the next start, which also stops the tools it left.
 // `killed` answers once the OS has let go of the folder, so a start right
-// after it never meets the dying daemon (`freedWithin`).
+// after it never meets the dying daemon (`freedWithin`).  Where no discovery
+// file names a daemon, `own` gives the PID of the caller's own start that
+// holds the folder, if any, which it kills instead: the app's start that
+// hangs before it listens (`startDaemon`'s `holder`).
 // `none_running`: nobody holds the lock, so there is nothing to stop.
 // Otherwise the reason says why, for the user to end the process by hand:
 // the lock can't be read, the folder has no discovery file, its PID is no
@@ -816,31 +819,35 @@ export const forceStop = (
   dataFolder: string,
   image: string = fs.realpathSync.native(process.execPath),
   within: Duration.Input = TEARDOWN,
+  own: () => number | undefined = () => undefined,
 ): Effect.Effect<ForceStopped> =>
   Effect.gen(function* () {
     const held = lockHeld(dataFolder);
     if (held === false) return { _tag: "none_running" } as const;
     if (held === undefined) return { _tag: "not_killed", reason: "lock_unreadable" } as const;
     const d = readDiscovery(dataFolder);
-    if (d === undefined) return { _tag: "not_killed", reason: "no_discovery" } as const;
-    if (!(yield* Effect.promise(() => isDaemon(d.pid, d.pidStartedAt, image))))
+    // The caller's own child, which the OS can't give another process while
+    // the caller hasn't seen it exit.
+    const pid = d?.pid ?? own();
+    if (pid === undefined) return { _tag: "not_killed", reason: "no_discovery" } as const;
+    if (d !== undefined && !(yield* Effect.promise(() => isDaemon(d.pid, d.pidStartedAt, image))))
       return { _tag: "not_killed", reason: "not_daemon", pid: d.pid } as const;
     const killed = yield* Effect.callback<boolean>((resume) => {
       if (process.platform !== "win32") {
         try {
-          process.kill(d.pid, "SIGKILL");
+          process.kill(pid, "SIGKILL");
           resume(Effect.succeed(true));
         } catch (e) {
           // Gone since the check is as good as killed.
           resume(Effect.succeed((e as NodeJS.ErrnoException).code === "ESRCH"));
         }
       } else
-        execFile(osProgram("taskkill"), ["/F", "/PID", String(d.pid)], { windowsHide: true }, (e) =>
+        execFile(osProgram("taskkill"), ["/F", "/PID", String(pid)], { windowsHide: true }, (e) =>
           resume(Effect.succeed(e === null)),
         );
     });
-    if (!killed) return { _tag: "not_killed", reason: "kill_refused", pid: d.pid } as const;
+    if (!killed) return { _tag: "not_killed", reason: "kill_refused", pid } as const;
     return (yield* freedWithin(dataFolder, within))
-      ? ({ _tag: "killed", pid: d.pid } as const)
-      : ({ _tag: "not_killed", reason: "still_held", pid: d.pid } as const);
+      ? ({ _tag: "killed", pid } as const)
+      : ({ _tag: "not_killed", reason: "still_held", pid } as const);
   });

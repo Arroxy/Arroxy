@@ -503,6 +503,27 @@ it.effect("opens its loopback WebSocket only to the renderer's origin at a loopb
   }),
 );
 
+it.effect("a stop during its start drains it, leaving nothing behind", () =>
+  Effect.gen(function* () {
+    const data = yield* folder;
+    yield* heldDatabase(data);
+    const daemon = yield* inProcess(data);
+    const { endpoint } = yield* daemon.next("listening");
+    const c = yield* greetIn(data);
+    c.send({ _tag: "stop" });
+    expect(yield* Effect.promise(c.next)).toEqual({ _tag: "stopping" });
+    expect(yield* Fiber.join(daemon.fiber)).toBe(0);
+    expect(daemon.lines.map((l) => l.event)).toEqual([
+      "lock_taken",
+      "listening",
+      "stopping",
+      "stopped",
+    ]);
+    expect(fs.existsSync(discoveryPath(data))).toBe(false);
+    if (process.platform !== "win32") expect(fs.existsSync(String(endpoint))).toBe(false);
+  }),
+);
+
 // Bug: a window whose core stopped cleanly said it stopped unexpectedly,
 // since its session closed with no word of why.
 it.effect(

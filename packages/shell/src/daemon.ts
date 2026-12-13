@@ -4,6 +4,7 @@
 // until it listens or says why it won't.  Node only: no Electron here, so
 // tests run it on plain Node.
 
+import type { ChildProcess } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { StringDecoder } from "node:string_decoder";
@@ -22,7 +23,6 @@ import {
   startSeconds,
 } from "@arroxy/contract/handshake";
 import { daemonEnvironment } from "@arroxy/os/environment";
-import { readDiscovery } from "@arroxy/os/discovery";
 import { lockHeld } from "@arroxy/os/lock";
 import { spawn } from "@arroxy/os/spawn";
 
@@ -80,15 +80,23 @@ export interface DaemonProgram {
  * `not_started` when the start failed before listening, with the failure its
  * `failed` line names, or the exit code of a daemon that named none.  A
  * start that says nothing for `startSeconds` (a minute when translated) is left
- * running once it holds the folder, for `ensure()` to prove or find hung;
- * one that doesn't, such as one stuck on a dead mount, or whose folder's
- * lock stays unreadable, is ended and fails `not_started`, since no Force
- * stop could find it.  All it prints
- * goes to its log (`daemonLog`).
+ * running while any process holds the folder, for `ensure()` to prove or
+ * find hung: `own` once its own lifecycle line said it took the lock, and
+ * then `holder` gives its PID for the app's Force stop until it exits, as
+ * no discovery file names it before it listens; `other` otherwise, as a
+ * start waiting behind a drain.  One stuck while no process holds the
+ * folder, such as one on a dead mount, or whose folder's lock stays
+ * unreadable, is ended and fails `not_started`, since no Force stop could
+ * find it.  All it prints goes to its log (`daemonLog`).
  */
-export const startDaemon =
-  (program: DaemonProgram): Start =>
-  (dataFolder) =>
+export const startDaemon = (
+  program: DaemonProgram,
+): Start & { readonly holder: () => number | undefined } => {
+  // The last start that said it took the folder's lock, while it runs.
+  let took: ChildProcess | undefined;
+  const holder = () =>
+    took !== undefined && took.exitCode === null && took.signalCode === null ? took.pid : undefined;
+  const start: Start = (dataFolder) =>
     Effect.suspend(() => {
       const stuckFor = silenceOf(program.translated === true);
       const notStarted = (message: string, failure?: Failure) =>
@@ -131,6 +139,7 @@ export const startDaemon =
           buffer = buffer.slice(i + 1);
           if (line?.event === "listening") listening = true;
           if (line?.event === "lock_held") held = true;
+          if (line?.event === "lock_taken") took = child;
           if (line?.event === "failed") failed = (line as FailedLine).reason;
         }
       };
@@ -203,16 +212,18 @@ export const startDaemon =
         child.once("exit", () => resume(Effect.void));
         child.kill("SIGKILL");
       }).pipe(Effect.timeoutOrElse({ duration: "2 seconds", orElse: () => Effect.void }));
-      // Held by this start's daemon once its discovery file names it, which
-      // it writes right after taking the lock; else by another, which this
-      // one may be waiting behind, such as a drain.  A read that fails once
-      // is read again (`lockSettled`); a lock that stays unreadable shows no
-      // daemon holding it, so this start is ended as one that doesn't.
+      // Held by this start's daemon once it said it took the lock, which it
+      // says before anything else that may hang; else by another, which
+      // this one may be waiting behind, such as a drain.  A read that fails
+      // once is read again (`lockSettled`); a lock that stays unreadable
+      // shows no daemon holding it, so this start is ended as one that
+      // doesn't.
       const stuck = Effect.flatMap(lockSettled(dataFolder), (held) =>
         held === true
-          ? Effect.succeed(
-              readDiscovery(dataFolder)?.pid === child.pid ? ("own" as const) : ("other" as const),
-            )
+          ? Effect.sync(() => {
+              readLog();
+              return took === child ? ("own" as const) : ("other" as const);
+            })
           : Effect.andThen(
               killed,
               notStarted(
@@ -222,6 +233,8 @@ export const startDaemon =
       );
       return Effect.timeoutOrElse(read, { duration: stuckFor, orElse: () => stuck });
     });
+  return Object.assign(start, { holder });
+};
 
 type Failure = NonNullable<ConnectError["failure"]>;
 

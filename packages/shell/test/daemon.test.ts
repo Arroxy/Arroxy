@@ -16,6 +16,7 @@ import {
   connect,
   ended,
   ensure,
+  forceStop,
   hello,
   type Launch,
   LOCK_LOOK_MS,
@@ -27,6 +28,7 @@ import {
 import { DAEMON_EXIT, readLifecycle } from "@arroxy/contract/handshake";
 import { reaped } from "@arroxy/dev/reaper";
 import { discoveryPath } from "@arroxy/os/discovery";
+import { lockHeld } from "@arroxy/os/lock";
 import { startDaemon, whyNoSession } from "../src/daemon.ts";
 
 // A test that holds a window of the lock read open: while `read` is set, it
@@ -344,9 +346,10 @@ it("a start that fails before the daemon listens says why from its log, by the d
   ]);
 });
 
-// A start that never says a word, such as one stuck on a dead mount, and
-// takes the data folder's lock first when told to, writing its discovery
-// file as a daemon does then: it says where it runs, then waits forever.
+// A start that never listens, such as one stuck on a dead mount, and
+// takes the data folder's lock first when told to, saying so as a daemon
+// does then, before any discovery file, which a daemon writes only once it
+// listens: it says where it runs, then waits forever.
 const stuck = `
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -355,10 +358,7 @@ const data = process.argv[process.argv.indexOf("--data") + 1];
 if (process.argv.includes("--lock")) {
   globalThis.lock = new DatabaseSync(path.join(data, "lock.db"));
   globalThis.lock.exec("BEGIN EXCLUSIVE");
-  fs.writeFileSync(
-    path.join(data, "discovery.json"),
-    JSON.stringify({ format: 1, endpoint: "", pid: process.pid, pidStartedAt: "0", startId: "s", token: "t" }),
-  );
+  process.stdout.write(JSON.stringify({ event: "lock_taken", pid: process.pid }) + "\\n");
 }
 fs.writeFileSync(path.join(data, "pid.tmp"), String(process.pid));
 fs.renameSync(path.join(data, "pid.tmp"), path.join(data, "pid"));
@@ -372,7 +372,13 @@ interface StuckRow {
   readonly unreadable?: boolean;
   /** What each read of the lock says once the start has been silent for its limit. */
   readonly reads?: ReadonlyArray<boolean | undefined>;
-  readonly expected: { readonly exit: Exit.Exit<unknown, unknown>; readonly alive: boolean };
+  readonly expected: {
+    readonly exit: Exit.Exit<unknown, unknown>;
+    /** Whether the start still runs; for one the app's Force stop ended, whether the folder is still held, as the OS frees it before the process is reaped. */
+    readonly alive: boolean;
+    /** What the app's Force stop did then, for a start left running as its own. */
+    readonly forced?: string;
+  };
 }
 it.each([
   {
@@ -410,9 +416,9 @@ it.each([
     },
   },
   {
-    name: "a start stuck after it took the data folder is left running, as the daemon it ran, for Force stop",
+    name: "a start stuck after it took the data folder, with no discovery file yet, is left running as the app's own, which the app's Force stop ends",
     lock: true,
-    expected: { exit: Exit.succeed("own"), alive: true },
+    expected: { exit: Exit.succeed("own"), alive: false, forced: "killed" },
   },
 ])("$name", async ({ lock, other, unreadable, reads, expected }: StuckRow) => {
   const f = folder();
@@ -431,12 +437,12 @@ it.each([
     }),
   );
   const program = { runtime: process.execPath, entry: script, home: f.home };
+  const start = startDaemon({ ...program, args: lock ? ["--lock"] : [] });
   const exit = await Effect.runPromise(
     Effect.gen(function* () {
-      const fiber = yield* Effect.forkChild(
-        Effect.exit(startDaemon({ ...program, args: lock ? ["--lock"] : [] })(f.data)),
-        { startImmediately: true },
-      );
+      const fiber = yield* Effect.forkChild(Effect.exit(start(f.data)), {
+        startImmediately: true,
+      });
       const pid = yield* Effect.promise(() => running);
       watcher.close();
       // The silence's limit, then the time the lock's reads may take.
@@ -456,12 +462,19 @@ it.each([
       return false;
     }
   };
-  const left = alive(exit.pid);
-  if (left) process.kill(exit.pid, "SIGKILL");
+  // The app's Force stop, given the start it holds, as the app asks it.
+  const forced =
+    expected.forced === undefined
+      ? undefined
+      : (await Effect.runPromise(forceStop(f.data, undefined, undefined, start.holder)))._tag;
+  const left = forced === undefined ? alive(exit.pid) : lockHeld(f.data) === true;
+  if (alive(exit.pid)) process.kill(exit.pid, "SIGKILL");
   another?.close();
   // The folder's cleanup waits for a lock that is free, which an unreadable one never is.
   if (unreadable === true) fs.rmSync(path.join(f.data, "lock.db"), { recursive: true });
-  expect({ exit: exit.exit, alive: left }).toEqual(expected);
+  expect({ exit: exit.exit, alive: left, ...(forced === undefined ? {} : { forced }) }).toEqual(
+    expected,
+  );
 });
 
 it("a translated start, as an x64 app's under Rosetta, is looked at after a minute of silence, where any other is after 10 seconds", async () => {
