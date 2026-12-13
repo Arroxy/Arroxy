@@ -2423,7 +2423,7 @@ export const skips = {
   // A change to a remake's choices outside packaging (a cut, audio only, a
   // conversion, the folder, quality…): the sort of a remake was fixed when it
   // was added, so it stays a remake and another action makes the other.
-  outcome_fixed: e("What a remake does to the file was fixed when it was added"),
+  outcome_fixed: refusing(e("What a remake does to the file was fixed when it was added")),
   // An add of a remake of a result, or a Retry of an ended one, while another
   // remake of it hasn't ended: the second would work on the file the first
   // replaces.
@@ -2437,9 +2437,7 @@ export const skips = {
   no_question: refusing(e("No question is open")),
   // An add's Download of a live stream, which only a watch look-up plays:
   // recording one comes in a later release, so nothing starts.
-  live_download_later: refusing(
-    e("Downloading a live stream comes in a later version of Arroxy"),
-  ),
+  live_download_later: refusing(e("Downloading a live stream comes in a later version of Arroxy")),
   // `play` of a task the session asked to play a moment ago.
   play_too_soon: e("Asked to play this video a moment ago; try again in a moment"),
   // `play` of a task that is no watch look-up this session holds.

@@ -11990,8 +11990,11 @@ it.effect(
         const onAdd = yield* h.call("edit", {
           batch: [{ ref: { _tag: "add", key }, patch: { choices } }],
         });
-        expect(onAdd["results"][0]["skipped"]).toMatchObject([{ code: "outcome_fixed" }]);
-        expect(onAdd["results"][0]["changed"]).toEqual([]);
+        expect(onAdd["results"][0]).toMatchObject({
+          outcome: "refused",
+          skipped: [{ code: "outcome_fixed" }],
+          changed: [],
+        });
       }
       // Packaging stays editable: on the task, and on its add.
       // Loudness that only tags is packaging; the one that adjusts is not.
