@@ -734,6 +734,62 @@ it.effect(
     }),
 );
 
+// A site this network may block answers nothing: from its second request
+// in a row that got no answer, the step holds `no_answer`, which says a VPN
+// or proxy may be needed, until its host's next check, also when offered
+// again early; a request the site answered, as a 503,
+// stays a backoff, which no VPN helps, and starts the count again.
+it.effect(
+  "a backoff holds no_answer from the second request in a row that got no answer, until its host's next check and when offered again early, and one the site answered, or a day past the step's last wait, starts the count again",
+  () =>
+    Effect.gen(function* () {
+      const { probe, call, finish } = yield* setup;
+      const silent = failing({ _tag: "backoff", noAnswer: true });
+      const answered = failing({ _tag: "backoff" });
+      const heldAs = (code: string, until?: number) => ({
+        e: { _tag: "hold", hold: { code, ...(until === undefined ? {} : { until }) } },
+      });
+      yield* probe("a", "https://example.org/a");
+      expect(yield* finish(yield* call, { error: silent })).toMatchObject(heldAs("backoff", 5 * S));
+      yield* TestClock.adjust("5 seconds");
+      yield* probe("a", "https://example.org/a");
+      expect(yield* finish(yield* call, { error: silent })).toMatchObject({
+        e: {
+          _tag: "hold",
+          hold: {
+            code: "no_answer",
+            params: { site: "example.org" },
+            until: 5 * S + 10 * S,
+            tryNow: true,
+          },
+        },
+      });
+      yield* TestClock.adjust("5 seconds");
+      expect(yield* probe("a", "https://example.org/a")).toMatchObject({
+        _tag: "hold",
+        hold: { code: "no_answer", until: 5 * S + 10 * S },
+      });
+      yield* TestClock.adjust("5 seconds");
+      yield* probe("a", "https://example.org/a");
+      expect(yield* finish(yield* call, { error: answered })).toMatchObject(heldAs("backoff"));
+      yield* TestClock.adjust("2 minutes");
+      yield* probe("a", "https://example.org/a");
+      expect(yield* finish(yield* call, { error: silent })).toMatchObject(heldAs("backoff"));
+      // Its second in a row holds no_answer again.  A day past its wait,
+      // once another step heard from the host, the step's retries are
+      // forgotten, and so is its count: its next silence is its first.
+      yield* TestClock.adjust("1 hour");
+      yield* probe("a", "https://example.org/a");
+      expect(yield* finish(yield* call, { error: silent })).toMatchObject(heldAs("no_answer"));
+      yield* TestClock.adjust("25 hours");
+      expect(yield* probe("b", "https://example.org/b")).toEqual({ _tag: "started" });
+      yield* finish(yield* call, { ok: probed("https://example.org/b") });
+      yield* TestClock.adjust("5 seconds");
+      yield* probe("a", "https://example.org/a");
+      expect(yield* finish(yield* call, { error: silent })).toMatchObject(heldAs("backoff"));
+    }),
+);
+
 // The network coming back needs no one: the steps that got no answer from
 // one host wait on that host together, which a check on the route finds
 // answering again, so none waits out a backoff of its own, and none starts

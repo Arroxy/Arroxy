@@ -6447,6 +6447,10 @@ export const makeSites = Effect.fn(function* (deps: {
         // `tryAt`"), on its route alone.  Read once: from here this attempt
         // alone changes them.
         let retries = yield* retriesOf(step, at);
+        // Its count of requests that got no answer lives no longer than
+        // the retries it was kept with: a day past the step's last wait,
+        // both are forgotten.
+        if (retries === noRetries) silent.delete(stepId(step));
         if (retries.backoff !== undefined && retries.backoff.route !== a.route) {
           // Its own object: the row stays until bytes come, which drop it.
           retries = { ...noRetries };
