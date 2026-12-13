@@ -9090,7 +9090,9 @@ export const makeTasks = (
     return id;
   };
   // Retry over every failed task the verb takes, those removed at their
-  // site left out (`verbs.ts`), while any is.
+  // site left out (`verbs.ts`), while any is; marked as deleting, and asking
+  // first over more than one, when one it reaches remakes a result, as a
+  // set's Retry is (`setActions`).
   const retryFailed = Effect.gen(function* () {
     const v = verbs.find((v) => v.code === "retry")!;
     const rows = (yield* withOlder((yield* select({ state: ["failed"] })).rows)).filter((r) =>
@@ -9101,12 +9103,19 @@ export const makeTasks = (
       _tag: "task",
       where: { reach: queueReach("retry", new Map(rows.map((r) => [r.t.id, r.t.revision]))) },
     };
+    const call = { _tag: "edit", batch: [{ ref, patch: patchOf(v, yield* settings.currentPin) }] };
+    const mark = deletesMark(
+      call,
+      rows.some((r) => remakes(r.t)) ? { remaking: new Set([0]) } : {},
+    );
     return [
       {
         code: "retry",
         message: actionMessage("retry"),
+        ...mark,
+        ...(mark.deletes === true && rows.length > 1 ? { confirm: true } : {}),
         reach: { count: rows.length, of: ref },
-        call: { _tag: "edit", batch: [{ ref, patch: patchOf(v, yield* settings.currentPin) }] },
+        call,
       },
     ];
   });

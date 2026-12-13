@@ -10658,7 +10658,7 @@ it.effect("plan names a layer's convert or sound-only pass only where the file n
 );
 
 it.effect(
-  "a remake of a result sent with noDelete is refused would_delete before anything is added, a copy is not, the same remake without it is added, its Retry is marked as deleting, and that Retry with noDelete is refused too, named alone or in a set",
+  "a remake of a result sent with noDelete is refused would_delete before anything is added, a copy is not, the same remake without it is added, its Retry is marked as deleting, as are a set's and the queue's that reach it, and that Retry with noDelete is refused too, named alone or in a set",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -10702,6 +10702,11 @@ it.effect(
       // So does a set's Retry that reaches it, which asks before it runs.
       const { actions: setActs } = yield* h.tasks.setActions({ ids: [ref["id"]] });
       expect(setActs.find((a: Rec) => a["code"] === "retry")).toMatchObject({ deletes: true });
+      // And the queue's Retry of every failed download.
+      const queue = yield* h.call("get", { ref: { _tag: "queue" } });
+      expect(
+        (queue["actions"] as ReadonlyArray<Rec>).find((a) => a["code"] === "retry"),
+      ).toMatchObject({ deletes: true });
       expect(
         yield* Effect.flip(
           h.call("edit", { batch: [{ ref, patch: { retry: true } }], noDelete: true }),
