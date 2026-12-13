@@ -10175,7 +10175,17 @@ it.effect("waits to embed the subtitles while their site gives no answer, then e
     const { id } = yield* h.add({
       choices: { folder, "embed.subtitles": true, "embed.cover": false },
     });
-    h.fetchHolds.byKind = { subtitles: { ...cooldown(), code: "no_answer" } };
+    h.fetchHolds.byKind = {
+      subtitles: {
+        code: "no_answer",
+        params: { site: "fake" },
+        since: 1,
+        until: Number.MAX_SAFE_INTEGER,
+        keys: ["backoff:fake"],
+        startNow: false,
+        tryNow: true,
+      },
+    };
     yield* h.probe(rich());
     yield* h.fetched(yield* Queue.take(h.fetches));
     const waiting = yield* h.until(
