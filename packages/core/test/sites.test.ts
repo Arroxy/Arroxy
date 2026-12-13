@@ -1639,10 +1639,11 @@ it.effect(
 
 // One press of Try now is one try: a trial the site turns back spends it,
 // as one it asks to slow down does, so the step doesn't go out again by
-// itself past a site that asked to slow down: an error or no answer, or a
-// cooldown on another of its limits, which ends before the first.
+// itself past a site that asked to slow down: an error or no answer, an
+// error after its first bytes, or a cooldown on another of its limits,
+// which ends before the first.
 it.effect(
-  "a cooldown's trial the site turns back spends its Try now, with an error or no answer, or a cooldown on another limit: once its own wait ends, the step waits out the cooldown, no longer, saying why the try didn't get through, until Try now is pressed again",
+  "a cooldown's trial the site turns back spends its Try now, with an error or no answer, an error after its first bytes, or a cooldown on another limit: once its own wait ends, the step waits out the cooldown, no longer, saying why the try didn't get through, until Try now is pressed again",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -1658,6 +1659,12 @@ it.effect(
         {
           error: failing({ _tag: "backoff", noAnswer: true }),
           answer: "no_answer",
+          wait: "1 minute",
+        },
+        {
+          error: failing({ _tag: "backoff" }),
+          bytes: true,
+          answer: "server_error",
           wait: "1 minute",
         },
         {

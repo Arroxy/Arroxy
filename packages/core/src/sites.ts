@@ -3340,12 +3340,12 @@ type TrialEnd = "slow_down" | "blocked" | "no_answer" | "server_error";
 // How an attempt's end settles the cooldowns whose trial it holds
 // (`Limit.trial`), the one place a trial's end is decided: it got
 // through, which ends each of them for every step; the site turned it
-// back while it was trying (`turns`: asked to slow down or refused this
-// network, on any of its limits, or answered with an error or not at
-// all), which spends its Try now, each limit's stamp moving past the press
-// and naming the site's answer; or it ended otherwise, a pause, an answer about the item
-// or its step's next downloader, which frees the trial for the next step
-// Try now lets through.
+// back (`turns`: asked to slow down or refused this network, on any of
+// its limits, or answered with an error or not at all, before its first
+// bytes or after), which spends its Try now, each limit's stamp moving
+// past the press and naming the site's answer; or it ended otherwise, a
+// pause, an answer about the item or its step's next downloader, which
+// frees the trial for the next step Try now lets through.
 type Settled = "through" | "turned" | "stopped";
 // What a sign-in hold says it waits for: what the switch kept, that the
 // sign-in expired, or that the user chose signed-in downloads.
@@ -5604,6 +5604,10 @@ export const makeSites = Effect.fn(function* (deps: {
       Effect.as(keepRetries(step, { ...kept, reprobes }, at), {
         _tag: "reprobe",
       } satisfies SiteEnded<never>);
+    // The step is a trial still: Try now let it past its backoff and no
+    // bytes have come, or it holds a cooldown's trial, bytes or not.
+    const tryingNow = () =>
+      signed.trying?.() === true || [...limits.values()].some((l) => l.trial === id);
     // What Arroxy expects to lift is a hold, never a failure: past the
     // last step of the ladder it keeps trying at the longest wait.  From
     // its second request in a row that got no answer, the step holds
@@ -5634,7 +5638,7 @@ export const makeSites = Effect.fn(function* (deps: {
         // turned it back, the wait it starts says the try didn't get through
         // and how.
         const tried: ReadonlyArray<Tried> | undefined =
-          signed.trying?.() === true && fromSite === true
+          tryingNow() && fromSite === true
             ? [
                 {
                   engine,
@@ -5691,10 +5695,9 @@ export const makeSites = Effect.fn(function* (deps: {
         return { _tag: "hold", hold: yield* allowanceHold(site, downloader, at, until, tried) };
       });
     const limited = (l: LimitOn, length: Micros) => {
-      const turn: Tried | undefined =
-        signed.trying?.() === true
-          ? { engine, identity: a.identity, answer: l.blocked === true ? "blocked" : "slow_down" }
-          : undefined;
+      const turn: Tried | undefined = tryingNow()
+        ? { engine, identity: a.identity, answer: l.blocked === true ? "blocked" : "slow_down" }
+        : undefined;
       if (turn !== undefined) turns.set(id, [turn]);
       return Effect.map(limit(l, id, at, length, turn), (x): SiteEnded<never> => ({
         _tag: "hold",
