@@ -1637,11 +1637,12 @@ it.effect(
     }),
 );
 
-// One press of Try now is one try: a trial the site answers with an error
-// or not at all spends it, as one it asks to slow down does, so the step
-// doesn't go out again by itself past a site that asked to slow down.
+// One press of Try now is one try: a trial the site turns back spends it,
+// as one it asks to slow down does, so the step doesn't go out again by
+// itself past a site that asked to slow down: an error or no answer, or a
+// cooldown on another of its limits, which ends before the first.
 it.effect(
-  "a cooldown's trial the site answers with an error or not at all spends its Try now: once its own wait ends, the step waits out the cooldown, no longer, saying why the try didn't get through, until Try now is pressed again",
+  "a cooldown's trial the site turns back spends its Try now, with an error or no answer, or a cooldown on another limit: once its own wait ends, the step waits out the cooldown, no longer, saying why the try didn't get through, until Try now is pressed again",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -1652,18 +1653,28 @@ it.effect(
       yield* TestClock.adjust("1 minute");
       const b = "https://example.org/b";
       let press = 0;
-      for (const [noAnswer, answer] of [
-        [undefined, "server_error"],
-        [true, "no_answer"],
+      for (const { error, bytes, answer, wait } of [
+        { error: failing({ _tag: "backoff" }), answer: "server_error", wait: "1 minute" },
+        {
+          error: failing({ _tag: "backoff", noAnswer: true }),
+          answer: "no_answer",
+          wait: "1 minute",
+        },
+        {
+          error: failing({ _tag: "cooldown", on: { request: "probe" }, after: 60_000 }),
+          answer: "slow_down",
+          wait: "2 minutes",
+        },
       ] as const) {
         // Try now, pressed as the clock reads.
         press = Number(yield* Clock.currentTimeMillis) * 1000;
         expect(yield* h.probe("b", b, { tryAt: press })).toEqual({ _tag: "started" });
-        yield* h.finish(yield* h.call, {
-          error: failing(noAnswer ? { _tag: "backoff", noAnswer } : { _tag: "backoff" }),
-        });
-        // Past its backoff, a minute at most, on the same press.
-        yield* TestClock.adjust("1 minute");
+        const c = yield* h.call;
+        if (bytes === true)
+          yield* (c.report as ProbeReport).progress({ unit: "bytes", done: 1, total: 10 });
+        yield* h.finish(c, { error });
+        // Past its own wait, on the same press.
+        yield* TestClock.adjust(wait);
         expect(yield* h.probe("b", b, { tryAt: press })).toMatchObject({
           _tag: "hold",
           hold: {
@@ -1675,12 +1686,14 @@ it.effect(
           },
         });
       }
-      // The press stays spent across a restart.
+      // The press stays spent across a restart; a new one goes out.
       yield* h.restart;
       expect(yield* h.probe("b", b, { tryAt: press })).toMatchObject({
         _tag: "hold",
         hold: { code: "cooldown", until: 600 * S, tryNow: true },
       });
+      const again = Number(yield* Clock.currentTimeMillis) * 1000;
+      expect(yield* h.probe("b", b, { tryAt: again })).toEqual({ _tag: "started" });
     }),
 );
 

@@ -3337,6 +3337,16 @@ export interface Tried {
 // the wait again: the site asked to slow down again, refused this network
 // again, gave no answer, or answered with an error.
 type TrialEnd = "slow_down" | "blocked" | "no_answer" | "server_error";
+// How an attempt's end settles the cooldowns whose trial it holds
+// (`Limit.trial`), the one place a trial's end is decided: it got
+// through, which ends each of them for every step; the site turned it
+// back while it was trying (`turns`: asked to slow down or refused this
+// network, on any of its limits, or answered with an error or not at
+// all), which spends its Try now, each limit's stamp moving past the press
+// and naming the site's answer; or it ended otherwise, a pause, an answer about the item
+// or its step's next downloader, which frees the trial for the next step
+// Try now lets through.
+type Settled = "through" | "turned" | "stopped";
 // What a sign-in hold says it waits for: what the switch kept, that the
 // sign-in expired, or that the user chose signed-in downloads.
 export type HeldWhy = SignInWhy["why"] | "expired";
@@ -3573,8 +3583,9 @@ interface Limit extends Span {
   // a restart words it the same.
   readonly blocked?: true;
   trial?: string;
-  // The turn of the trial that started it again, in memory alone: after a
-  // restart its hold says only that the site asked to slow down.
+  // The turn of the trial that started it again or spent its Try now
+  // (`Settled`), in memory alone: after a restart its hold says only that
+  // the site asked to slow down.
   readonly tried?: ReadonlyArray<Tried>;
 }
 // `e` with `secret` left out of what the downloader said, which a log, a
@@ -4704,6 +4715,7 @@ export const makeSites = Effect.fn(function* (deps: {
         } as const;
       }
       l.trial = id;
+      turns.delete(id);
       passed.push(l);
     }
     return { _tag: "pass" } as const;
@@ -5324,8 +5336,9 @@ export const makeSites = Effect.fn(function* (deps: {
     });
 
   // A new limit, or a longer one: a failed trial starts it again from now,
-  // at least twice as long, spending every earlier Try now; another step
-  // meeting it only extends it.
+  // at least twice as long, under a new stamp, waking the steps after it;
+  // another step meeting it only extends it.  Spending the trial's press
+  // on its other limits is `settle`'s.
   // `turn`: this step's where it was a trial, past this limit or its own
   // backoff, which the limit's hold names where the trial starts or restarts it.
   const limit = (
@@ -5381,37 +5394,33 @@ export const makeSites = Effect.fn(function* (deps: {
       return next;
     });
 
-  // A cooldown's trial the site answered with an error or not at all spends
-  // its Try now, as one it asked to slow down does (`limit`), so the step
-  // doesn't pass again on the same press: the limit's stamp moves past it,
-  // and the limit names the turn, its length unchanged.
-  const spendTrial = (id: string, tried: ReadonlyArray<Tried>) =>
+  // An attempt's end, for the cooldowns whose trial it holds (`Settled`),
+  // waking the steps held on each.  A spent limit keeps its length.
+  const settle = (id: string, end: Settled) =>
     Effect.gen(function* () {
+      const turn = turns.get(id);
+      turns.delete(id);
       for (const [key, l] of limits) {
         if (l.trial !== id) continue;
-        const next: Limit = { ...l, stamp: yield* stamped, tried };
-        limits.set(key, next);
-        yield* keepLimit(next);
-      }
-    });
-
-  // How an attempt's end settles the gate: a trial that succeeded ends its
-  // limits for every step on them; a trial that ended otherwise, a pause
-  // included, frees the next one, waking the steps held on the limit.
-  const settle = (id: string, ok: boolean) =>
-    Effect.gen(function* () {
-      for (const [key, l] of limits) {
-        if (l.trial !== id) continue;
-        if (ok) {
+        if (end === "through") {
           limits.delete(key);
           yield* dropLimit(l);
+        } else if (end === "turned") {
+          const { trial: _, ...rest } = l;
+          const next: Limit = {
+            ...rest,
+            stamp: yield* stamped,
+            ...(turn === undefined ? {} : { tried: turn }),
+          };
+          limits.set(key, next);
+          yield* keepLimit(next);
         } else delete l.trial;
         yield* onKey(key);
       }
       // A host's trial that ended with no word on the host: its silence or
       // its answer has already said so (`outcomeOf`), so this frees only
       // one that ended otherwise.
-      if (!ok) yield* host.hostEnded(id, { _tag: "none" });
+      if (end !== "through") yield* host.hostEnded(id, { _tag: "none" });
     });
 
   // One client per route; every request a downloader makes goes out on it.
@@ -5637,7 +5646,7 @@ export const makeSites = Effect.fn(function* (deps: {
         if (tried === undefined) failedTries.delete(id);
         else {
           failedTries.set(id, tried);
-          yield* spendTrial(id, tried);
+          turns.set(id, tried);
         }
         // The host's waits stand in for the step's own ladder, which goes
         // on where it was once the host answers.
@@ -5681,19 +5690,17 @@ export const makeSites = Effect.fn(function* (deps: {
         yield* recordAllowance(site, a.route, downloader, until);
         return { _tag: "hold", hold: yield* allowanceHold(site, downloader, at, until, tried) };
       });
-    const limited = (l: LimitOn, length: Micros) =>
-      Effect.map(
-        limit(
-          l,
-          id,
-          at,
-          length,
-          signed.trying?.() === true
-            ? { engine, identity: a.identity, answer: l.blocked === true ? "blocked" : "slow_down" }
-            : undefined,
-        ),
-        (x): SiteEnded<never> => ({ _tag: "hold", hold: holdOf(x, a) }),
-      );
+    const limited = (l: LimitOn, length: Micros) => {
+      const turn: Tried | undefined =
+        signed.trying?.() === true
+          ? { engine, identity: a.identity, answer: l.blocked === true ? "blocked" : "slow_down" }
+          : undefined;
+      if (turn !== undefined) turns.set(id, [turn]);
+      return Effect.map(limit(l, id, at, length, turn), (x): SiteEnded<never> => ({
+        _tag: "hold",
+        hold: holdOf(x, a),
+      }));
+    };
     // `signedIn`: whether an account tried in this step, which a site
     // reason records.
     const failedWith = (
@@ -6733,7 +6740,7 @@ export const makeSites = Effect.fn(function* (deps: {
                   Effect.andThen(
                     Effect.andThen(
                       Effect.andThen(
-                        settle(id, true),
+                        settle(id, "through"),
                         origin === undefined
                           ? Effect.void
                           : host.hostEnded(id, { _tag: "answered", route, origin }),
@@ -6754,7 +6761,7 @@ export const makeSites = Effect.fn(function* (deps: {
                   Effect.suspend(() => {
                     // Interrupted: a pause, a cancel or a drain, whose owner
                     // decides; a trial passes to the next step Try now lets through.
-                    if (Cause.hasInterruptsOnly(cause)) return settle(id, false);
+                    if (Cause.hasInterruptsOnly(cause)) return settle(id, "stopped");
                     const fail = cause.reasons.find((r) => r._tag === "Fail");
                     if (fail !== undefined)
                       return Effect.gen(function* () {
@@ -6828,7 +6835,9 @@ export const makeSites = Effect.fn(function* (deps: {
                           (e._tag === "engine_error" && e.code === "site_refused")
                             ? yield* otherwise()
                             : yield* viaFolder(folder, at, left, otherwise);
-                        yield* settle(id, false);
+                        // The site turned the trial back, or the trial
+                        // passes on, its step's next downloader included.
+                        yield* settle(id, turns.has(id) ? "turned" : "stopped");
                         // The next downloader's turn.  A link the downloader
                         // didn't read, which made no request, costs its site
                         // no spacing, so the next starts at once; any other
@@ -6883,7 +6892,7 @@ export const makeSites = Effect.fn(function* (deps: {
                       r._tag === "Die" && r.defect instanceof CoreFault ? [r.defect] : [],
                     )[0];
                     return Effect.andThen(
-                      settle(id, false),
+                      settle(id, "stopped"),
                       ended({
                         _tag: "failed",
                         failure: {
@@ -6900,7 +6909,7 @@ export const makeSites = Effect.fn(function* (deps: {
             }),
             // Stopped from outside, as a pause stops it, the handlers above
             // don't run: the trial passes on here.
-            Effect.onInterrupt(() => settle(id, false)),
+            Effect.onInterrupt(() => settle(id, "stopped")),
           );
         if (inFiber)
           return {
@@ -6929,7 +6938,7 @@ export const makeSites = Effect.fn(function* (deps: {
           )
     ).pipe(
       // A start that dies before its attempt runs lets its trial go.
-      Effect.onError(() => settle(id, false)),
+      Effect.onError(() => settle(id, "stopped")),
     ) as Effect.Effect<F extends true ? Started | InFiber : Started>;
   };
 
@@ -7120,6 +7129,9 @@ export const makeSites = Effect.fn(function* (deps: {
   // its backoff again or its wait on the quiet host, in memory alone: after
   // a restart its hold says only that it tries again.
   const failedTries = new Map<string, ReadonlyArray<Tried>>();
+  // The turn the site gave a step's trial in its attempt now ending, which
+  // `settle` names on the limits it spends.
+  const turns = new Map<string, ReadonlyArray<Tried>>();
   // The link each step's share link led to, by step, until it ends, so a
   // step held after following it starts from there (see `probe`).
   const followed = new Map<string, Followed>();

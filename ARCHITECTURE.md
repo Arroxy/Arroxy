@@ -440,7 +440,8 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: neither a restart nor a pause escapes a cooldown, sleep doesn't stretch one, a clock that steps back never makes an older Try now look newer than a hold, an account's rate limit never holds anonymous steps, and clearing a proxy frees what waited on it.
 - **Try now is `tryAt`, a stamp time on a task.**
   It passes a backoff or a cooldown on a step that goes out anonymous, and a processor's backoff, letting through once, one at a time, a step whose `tryAt` is newer than the hold's start: success ends the hold for every step on it;
-  a site that asks to slow down again starts it again, longer, and an error or no answer leaves it as long, either spending every earlier Try now, so the step waits out its own wait and then the hold instead of going out again on the same press;
+  a site that asks to slow down again starts it again, longer, and an error or no answer leaves it as long;
+  either spends every earlier Try now on each cooldown the trial passed, even when the answer names another of the site's limits, so the step waits out its own wait and then the hold instead of going out again on the same press;
   a trial that ends any other way, as when a pause stops it, passes to the next such step.
   While one step is a cooldown's trial, every other step Try now let up holds `after_trial`, which says it follows if the trial gets through, so Try now on 80 downloads never reads as doing nothing for 79.
   It also passes the wait for an ended live stream's recording (`live_processing`), which holds nothing else: each task pressed asks its site again at once.
