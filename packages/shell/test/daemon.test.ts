@@ -370,6 +370,8 @@ interface StuckRow {
   readonly lock: boolean;
   readonly other?: boolean;
   readonly unreadable?: boolean;
+  /** A discovery file a killed daemon left, naming a process that ended. */
+  readonly leftover?: boolean;
   /** What each read of the lock says once the start has been silent for its limit. */
   readonly reads?: ReadonlyArray<boolean | undefined>;
   readonly expected: {
@@ -420,9 +422,32 @@ it.each([
     lock: true,
     expected: { exit: Exit.succeed("own"), alive: false, forced: "killed" },
   },
-])("$name", async ({ lock, other, unreadable, reads, expected }: StuckRow) => {
+  {
+    // As after a Force stop and a Restart that hangs again.
+    name: "a start stuck after it took the data folder, beside a discovery file a killed daemon left, is ended by the app's Force stop too",
+    lock: true,
+    leftover: true,
+    expected: { exit: Exit.succeed("own"), alive: false, forced: "killed" },
+  },
+])("$name", async ({ lock, other, unreadable, reads, leftover, expected }: StuckRow) => {
   const f = folder();
   fs.mkdirSync(f.data, { recursive: true });
+  if (leftover === true) {
+    // A process that has ended: its PID names no daemon.
+    const ended = spawn(process.execPath, ["-e", ""]);
+    await new Promise((r) => ended.once("exit", r));
+    fs.writeFileSync(
+      discoveryPath(f.data),
+      JSON.stringify({
+        format: 1,
+        endpoint: "",
+        pid: ended.pid,
+        pidStartedAt: "0",
+        startId: "s",
+        token: "t",
+      }),
+    );
+  }
   // A folder where the lock database should be: opening it fails, and not as a busy lock.
   if (unreadable === true) fs.mkdirSync(path.join(f.data, "lock.db"));
   const another = other === true ? new DatabaseSync(path.join(f.data, "lock.db")) : undefined;

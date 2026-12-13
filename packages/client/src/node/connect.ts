@@ -798,8 +798,8 @@ export const stop = (dataFolder: string, client: string, translated = runsTransl
 // program as this client, as the app's daemon and its CLI do; a killed
 // download resumes at the next start, which also stops the tools it left.
 // `killed` answers once the OS has let go of the folder, so a start right
-// after it never meets the dying daemon (`freedWithin`).  Where no discovery
-// file names a daemon, `own` gives the PID of the caller's own start that
+// after it never meets the dying daemon (`freedWithin`).  Where the
+// discovery file names no running daemon, or there is none, `own` gives the PID of the caller's own start that
 // holds the folder, if any, which it kills instead: the app's start that
 // hangs before it listens (`startDaemon`'s `holder`).
 // `none_running`: nobody holds the lock, so there is nothing to stop.
@@ -826,12 +826,16 @@ export const forceStop = (
     if (held === false) return { _tag: "none_running" } as const;
     if (held === undefined) return { _tag: "not_killed", reason: "lock_unreadable" } as const;
     const d = readDiscovery(dataFolder);
-    // The caller's own child, which the OS can't give another process while
-    // the caller hasn't seen it exit.
-    const pid = d?.pid ?? own();
-    if (pid === undefined) return { _tag: "not_killed", reason: "no_discovery" } as const;
-    if (d !== undefined && !(yield* Effect.promise(() => isDaemon(d.pid, d.pidStartedAt, image))))
-      return { _tag: "not_killed", reason: "not_daemon", pid: d.pid } as const;
+    const named =
+      d !== undefined && (yield* Effect.promise(() => isDaemon(d.pid, d.pidStartedAt, image)));
+    // Where the file names no running daemon, as one a killed daemon left,
+    // the caller's own start that holds the folder: its child, which the OS
+    // can't give another process while the caller hasn't seen it exit.
+    const pid = named ? d!.pid : own();
+    if (pid === undefined)
+      return d === undefined
+        ? ({ _tag: "not_killed", reason: "no_discovery" } as const)
+        : ({ _tag: "not_killed", reason: "not_daemon", pid: d.pid } as const);
     const killed = yield* Effect.callback<boolean>((resume) => {
       if (process.platform !== "win32") {
         try {
