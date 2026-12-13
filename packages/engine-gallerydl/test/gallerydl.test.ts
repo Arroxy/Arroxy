@@ -218,6 +218,20 @@ describe("errors", () => {
       "HTTPSConnectionPool(host='x.invalid', port=443): Max retries exceeded with url: / (Caused by NewConnectionError('<urllib3.connection.HTTPSConnection object at 0x7f3a2c1b0d90>: Failed to establish a new connection: [Errno -3] Temporary failure in name resolution'))",
       { code: "unresolved", class: { _tag: "backoff", noAnswer: true, unresolved: {} } },
     ],
+    // Hand-written from requests' SSLError and ProxyError, which gallery-dl's
+    // `request` raises as HttpError once its retries run out: a network
+    // that intercepts TLS, and a proxy that refused the tunnel.  Neither is
+    // the site's answer.
+    [
+      "HttpError",
+      "HTTPSConnectionPool(host='x.test', port=443): Max retries exceeded with url: / (Caused by SSLError(SSLCertVerificationError(1, '[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self-signed certificate in certificate chain (_ssl.c:1010)')))",
+      { code: "connection", class: { _tag: "backoff", noAnswer: true } },
+    ],
+    [
+      "HttpError",
+      "HTTPSConnectionPool(host='x.test', port=443): Max retries exceeded with url: / (Caused by ProxyError('Unable to connect to proxy', OSError('Tunnel connection failed: 403 Forbidden')))",
+      { code: "connection", class: { _tag: "backoff", noAnswer: true } },
+    ],
     ["HttpError", "'410 Gone' for 'https://x'", { _tag: "gone" }],
     ["HttpError", "'401 Unauthorized' for 'https://x'", { code: "sign_in", class: refused }],
     [

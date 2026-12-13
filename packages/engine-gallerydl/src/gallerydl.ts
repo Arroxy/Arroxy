@@ -710,8 +710,13 @@ export const classify = (
   // A name that didn't resolve: a host that doesn't exist, or no network.
   const unresolved = unresolvedIn(raw);
   if (unresolved !== undefined) return engineError("unresolved", unresolved, raw);
+  // A request that got no answer: no connection, one cut short, a TLS
+  // handshake a network intercepted, or a proxy that refused the tunnel, as
+  // a network that blocks the site does.
   if (
-    /ConnectionError|ConnectTimeout|ReadTimeout|timed out|Connection (?:reset|aborted)/i.test(raw)
+    /ConnectionError|ConnectTimeout|ReadTimeout|timed out|Connection (?:reset|aborted)|SSLError|ProxyError/i.test(
+      raw,
+    )
   )
     return engineError("connection", { _tag: "backoff", noAnswer: true }, raw);
   if (error === "NoExtractorError" || /Unsupported URL/i.test(message))
