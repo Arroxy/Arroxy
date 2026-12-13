@@ -9770,7 +9770,7 @@ export const makeTasks = (
                           (item, n) => (item["ref"] === ref ? [n] : []),
                         )
                       : []),
-                    ...(yield* toolSetsRemaking(set)),
+                    ...(yield* toolSetsRemaking(a)),
                   ]);
             const mark = set === undefined ? {} : deletesMark(set, { remaking });
             return {
@@ -13143,44 +13143,47 @@ export const makeTasks = (
     blocked: showRoute,
     processor_backoff: none,
   };
-  // Every task a tool failed, which a fix of the tool retries, its own
-  // and the others alike (ARCHITECTURE.md, Failures, "A tool's fix").
-  // Kept beside `failureFixes`: a tool failure added there whose fix sets
-  // its tool up again or changes it belongs here too.
-  const failedOnTool = (tool: unknown) => ({
-    ref: {
-      _tag: "task",
-      where: {
-        state: ["failed"],
-        trouble: toolFailures.map((code) => ({ of: "failure", code, about: String(tool) })),
+  // A tool fix's edit: `first`, then the Retry of every task the tool its
+  // `params.tool` names failed, its own and the others alike (ARCHITECTURE.md,
+  // Failures, "A tool's fix"), at `toolSetAt`, then `rest`.  A fix built
+  // with it joins `toolFixes`, so `toolSetsRemaking` knows the set by the
+  // action's code, whatever copies the action.  Kept beside `failureFixes`:
+  // a tool failure added there whose fix sets its tool up again or changes
+  // it builds its call here.
+  const toolSetAt = 1;
+  const toolFixCall = (first: Obj, tool: unknown, rest: ReadonlyArray<Obj> = []) => ({
+    _tag: "edit",
+    batch: [
+      first,
+      {
+        ref: {
+          _tag: "task",
+          where: {
+            state: ["failed"],
+            trouble: toolFailures.map((code) => ({ of: "failure", code, about: String(tool) })),
+          },
+        },
+        patch: { retry: true },
       },
-    },
-    patch: { retry: true },
+      ...rest,
+    ],
   });
-  // The tool whose failures a task ref's set is (`failedOnTool`'s), if it is one.
-  const toolOfSet = (ref: Obj): string | undefined => {
-    const trouble = (ref["where"] as { readonly trouble?: ReadonlyArray<Trouble> } | undefined)
-      ?.trouble;
-    return trouble !== undefined &&
-      trouble.length > 0 &&
-      trouble.every(
-        (x) => x.of === "failure" && (toolFailures as ReadonlyArray<string>).includes(x.code),
-      )
-      ? trouble[0]!.about
-      : undefined;
-  };
-  // The positions in a fix's batch whose set of a tool's failures holds an
-  // action's remake, which its Retry runs again (`DeleteFacts`).  Read from
+  const toolFixes: ReadonlySet<string> = new Set([
+    "set_up_again",
+    "reset_tool_and_retry",
+    "use_found_tool_and_retry",
+  ]);
+  // The positions in fix `a`'s batch whose set of a tool's failures holds
+  // an action's remake, which its Retry runs again (`DeleteFacts`): its
+  // second, for a tool fix (`toolFixCall`) whose tool failed such a remake.  Read from
   // the rows' own columns: `select` tells a task's trouble from its record,
   // and a failed task's record reads this for its own fixes.  Its `about` is
   // `troubleOf`'s; were a tool's name also a site's word, `select` would
   // match that site's failures too, and this not.
-  const toolSetsRemaking = (call: Obj) =>
+  const toolSetsRemaking = (a: Obj) =>
     Effect.gen(function* () {
-      const tools = ((call["batch"] as ReadonlyArray<Obj> | undefined) ?? []).map((item) =>
-        toolOfSet((item["ref"] as Obj | undefined) ?? {}),
-      );
-      if (tools.every((tool) => tool === undefined)) return new Set<number>();
+      if (!toolFixes.has(String(a["code"]))) return new Set<number>();
+      const tool = String((a["params"] as Obj | undefined)?.["tool"]);
       const failed = yield* sql
         .unsafe<{ failure_params: string | null; rework: string | null }>(
           `SELECT failure_params, rework FROM tasks_tasks
@@ -13192,7 +13195,7 @@ export const makeTasks = (
       const held = new Set(
         failed.filter(remakes).map((t) => aboutOf(parse(t.failure_params)).about),
       );
-      return new Set(tools.flatMap((tool, n) => (tool !== undefined && held.has(tool) ? [n] : [])));
+      return new Set(held.has(tool) ? [toolSetAt] : []);
     });
   // ... and the task the fix is offered on, when it failed otherwise, as
   // one the user's own tool ran for and failed (`ownRan`).
@@ -13207,13 +13210,7 @@ export const makeTasks = (
       code: "set_up_again",
       params: { tool: p["tool"] },
       message: english(actionMessage("set_up_again"), { tool: String(p["tool"]) }),
-      call: {
-        _tag: "edit",
-        batch: [
-          { ref: { _tag: "queue" }, patch: { retryTool: p["tool"] } },
-          failedOnTool(p["tool"]),
-        ],
-      },
+      call: toolFixCall({ ref: { _tag: "queue" }, patch: { retryTool: p["tool"] } }, p["tool"]),
     },
   ];
   // Set up again and retry, and the tools folder the failure names.
@@ -13236,14 +13233,11 @@ export const makeTasks = (
       code: "reset_tool_and_retry",
       params: { tool: p["tool"] },
       message: english(actionMessage("reset_tool_and_retry"), { tool: String(p["tool"]) }),
-      call: {
-        _tag: "edit",
-        batch: [
-          { ref: { _tag: "setting", key: `tools.${String(p["tool"])}` }, patch: { value: null } },
-          failedOnTool(p["tool"]),
-          ...andItsTask(t),
-        ],
-      },
+      call: toolFixCall(
+        { ref: { _tag: "setting", key: `tools.${String(p["tool"])}` }, patch: { value: null } },
+        p["tool"],
+        andItsTask(t),
+      ),
     },
   ];
   // Each file found for the tool made the user's own, and the task's Retry,
@@ -13265,13 +13259,10 @@ export const makeTasks = (
           tool: f.tool,
           path: f.path,
         }),
-        call: {
-          _tag: "edit",
-          batch: [
-            { ref: { _tag: "setting", key: `tools.${f.tool}` }, patch: { value: f.path } },
-            failedOnTool(f.tool),
-          ],
-        },
+        call: toolFixCall(
+          { ref: { _tag: "setting", key: `tools.${f.tool}` }, patch: { value: f.path } },
+          f.tool,
+        ),
       }));
   // A site's sign-in mode to Auto and the task's Retry, in one edit.
   // A failed task's retries it too; a waiting one goes on by itself once
@@ -14697,7 +14688,7 @@ export const makeTasks = (
               actions: yield* Effect.forEach(unmarked.actions, (a) =>
                 a["call"] === undefined
                   ? Effect.succeed(a)
-                  : Effect.map(toolSetsRemaking(a["call"] as Obj), (sets) => ({
+                  : Effect.map(toolSetsRemaking(a), (sets) => ({
                       ...a,
                       ...deletesMark(a["call"] as Obj, {
                         remaking: new Set([
