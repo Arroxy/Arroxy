@@ -2291,6 +2291,26 @@ const errorLines: ReadonlyArray<readonly [string, string, string | DownloaderCla
     noAnswer,
   ],
   ["ERROR: The read operation timed out. Giving up after 10 retries", "network", noAnswer],
+  // Hand-written from yt-dlp 2026.11.23's requests handler, which raises a
+  // TLS failure as CertificateVerifyError and a refused tunnel as
+  // ProxyError, each with requests' own text: a network that intercepts
+  // TLS and a proxy that refused got no answer from the site; the site's own
+  // expired certificate is its trouble, as other failed downloads are.
+  [
+    "ERROR: [generic] Unable to download webpage: HTTPSConnectionPool(host='x.test', port=443): Max retries exceeded with url: / (Caused by SSLError(SSLCertVerificationError(1, '[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self-signed certificate in certificate chain (_ssl.c:1010)'))) (caused by CertificateVerifyError(\"HTTPSConnectionPool(host='x.test', port=443): Max retries exceeded with url: / (Caused by SSLError(SSLCertVerificationError(1, '[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self-signed certificate in certificate chain (_ssl.c:1010)')))\"))",
+    "network",
+    noAnswer,
+  ],
+  [
+    "ERROR: [generic] Unable to download webpage: HTTPSConnectionPool(host='x.test', port=443): Max retries exceeded with url: / (Caused by ProxyError('Unable to connect to proxy', OSError('Tunnel connection failed: 403 Forbidden'))) (caused by ProxyError(\"HTTPSConnectionPool(host='x.test', port=443): Max retries exceeded with url: / (Caused by ProxyError('Unable to connect to proxy', OSError('Tunnel connection failed: 403 Forbidden')))\"))",
+    "network",
+    noAnswer,
+  ],
+  [
+    "ERROR: [generic] Unable to download webpage: HTTPSConnectionPool(host='x.test', port=443): Max retries exceeded with url: / (Caused by SSLError(SSLCertVerificationError(1, '[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: certificate has expired (_ssl.c:1010)'))) (caused by CertificateVerifyError(\"HTTPSConnectionPool(host='x.test', port=443): Max retries exceeded with url: / (Caused by SSLError(SSLCertVerificationError(1, '[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: certificate has expired (_ssl.c:1010)')))\"))",
+    "network",
+    "backoff",
+  ],
   ["ERROR: fragment 12 not found, unable to continue", "network", "backoff"],
   // Hand-written, modeled on yt-dlp's `TransportError` text for a name that
   // didn't resolve and a site that answered it is unavailable: only the

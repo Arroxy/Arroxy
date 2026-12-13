@@ -711,10 +711,12 @@ export const classify = (
   const unresolved = unresolvedIn(raw);
   if (unresolved !== undefined) return engineError("unresolved", unresolved, raw);
   // A request that got no answer: no connection, one cut short, a TLS
-  // handshake a network intercepted, or a proxy that refused the tunnel, as
-  // a network that blocks the site does.
+  // handshake a network intercepted (cut short, or signed by a root the
+  // computer doesn't know), or a proxy that refused the tunnel, as a network
+  // that blocks the site does.  A site's own TLS fault, such as an expired
+  // certificate, is no sign of the network.
   if (
-    /ConnectionError|ConnectTimeout|ReadTimeout|timed out|Connection (?:reset|aborted)|SSLError|ProxyError/i.test(
+    /ConnectionError|ConnectTimeout|ReadTimeout|timed out|Connection (?:reset|aborted)|self-signed certificate in certificate chain|unable to get local issuer certificate|EOF occurred in violation of protocol|UNEXPECTED_EOF_WHILE_READING|ProxyError/i.test(
       raw,
     )
   )

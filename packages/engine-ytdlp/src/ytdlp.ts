@@ -461,11 +461,14 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
     code: "unresolved",
     outcome: { _tag: "backoff", noAnswer: true, unresolved: {} },
   },
-  // Any other request that got no answer: no listener, no connection, or
-  // one cut short, as a network that blocks the site does.
+  // Any other request that got no answer: no listener, no connection, one
+  // cut short, a TLS handshake signed by a root the computer doesn't know,
+  // or a proxy that refused the tunnel, as a network that blocks the site
+  // does.  A site's own TLS fault, such as an expired certificate, is no
+  // sign of the network.
   {
     match:
-      /timed out|Connection (?:reset|refused|aborted)|Remote end closed|IncompleteRead|name resolution|Network is unreachable|EOF occurred|<urlopen error/i,
+      /timed out|Connection (?:reset|refused|aborted)|Remote end closed|IncompleteRead|name resolution|Network is unreachable|EOF occurred|UNEXPECTED_EOF_WHILE_READING|self-signed certificate in certificate chain|unable to get local issuer certificate|ProxyError|<urlopen error/i,
     code: "network",
     outcome: noAnswer,
   },

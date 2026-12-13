@@ -232,6 +232,12 @@ describe("errors", () => {
       "HTTPSConnectionPool(host='x.test', port=443): Max retries exceeded with url: / (Caused by ProxyError('Unable to connect to proxy', OSError('Tunnel connection failed: 403 Forbidden')))",
       { code: "connection", class: { _tag: "backoff", noAnswer: true } },
     ],
+    // The site's own certificate, expired: no network fixes it.
+    [
+      "HttpError",
+      "HTTPSConnectionPool(host='x.test', port=443): Max retries exceeded with url: / (Caused by SSLError(SSLCertVerificationError(1, '[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: certificate has expired (_ssl.c:1010)')))",
+      { code: "gallery_dl", class: unreadable },
+    ],
     ["HttpError", "'410 Gone' for 'https://x'", { _tag: "gone" }],
     ["HttpError", "'401 Unauthorized' for 'https://x'", { code: "sign_in", class: refused }],
     [
