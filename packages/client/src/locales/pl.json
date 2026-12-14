@@ -194,7 +194,6 @@
     "folder_full": "Brak miejsca w {path}",
     "same_parts": "Inne zadanie tworzy ten sam wynik",
     "earlier_delivery": "Oczekiwanie na zakończenie przenoszenia wcześniejszych plików",
-    "replace_unfinished": "Oczekiwanie na uporządkowanie wcześniejszej kopii tego pliku",
     "day_open": "Oczekiwanie, aż wszystkie elementy z dnia {day} będą znane",
     "route_down": "Trasa nie działa",
     "proxy_unusable": "{why, select, socks4 {Arroxy nie obsługuje serwerów proxy SOCKS4} kind {Arroxy nie obsługuje tego typu serwerów proxy} unreadable {Arroxy nie może odczytać adresu Twojego serwera proxy} other {Arroxy nie może użyć Twojego serwera proxy}}",

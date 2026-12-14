@@ -378,11 +378,7 @@ export const holds = {
   // A rework found the file's replace journaled and not finished: an
   // earlier, revoked one, which Library finishes, tried again at `until`
   // and at each start; or another task's, which that task finishes.
-  replace_unfinished: h(
-    "library",
-    "arroxy",
-    "Waiting to finish tidying an earlier copy of this file",
-  ),
+  replace_unfinished: h("library", "arroxy", "Waiting for another change to this file to finish"),
   // An entry named by its date number, whose day's count Library sets once
   // the day is listed whole: its delivery waits for it.  `task`: the list's
   // task, whose walk lists the day.

@@ -194,7 +194,6 @@
     "folder_full": "Spazio esaurito in {path}",
     "same_parts": "Un'altra attività sta producendo lo stesso risultato",
     "earlier_delivery": "In attesa del completamento dello spostamento dei file precedenti",
-    "replace_unfinished": "In attesa che finisca la pulizia di una copia precedente di questo file",
     "day_open": "In attesa che tutti i contenuti del {day} siano elencati",
     "route_down": "Il percorso di rete non funziona",
     "proxy_unusable": "{why, select, socks4 {Arroxy non supporta i proxy SOCKS4} kind {Arroxy non supporta questo tipo di proxy} unreadable {Arroxy non riesce a leggere l'indirizzo del tuo proxy} other {Arroxy non può usare il tuo proxy}}",

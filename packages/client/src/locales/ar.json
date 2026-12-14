@@ -194,7 +194,6 @@
     "folder_full": "لا توجد مساحة في {path}",
     "same_parts": "مهمة أخرى تُنشئ النتيجة نفسها",
     "earlier_delivery": "في انتظار انتهاء نقل ملفاته السابقة",
-    "replace_unfinished": "في انتظار انتهاء تنظيف نسخة سابقة من هذا الملف",
     "day_open": "في انتظار إدراج كل عناصر {day}",
     "route_down": "مسار الشبكة معطّل",
     "proxy_unusable": "{why, select, socks4 {لا يدعم Arroxy الخوادم الوكيلة من نوع SOCKS4} kind {لا يدعم Arroxy هذا النوع من الخوادم الوكيلة} unreadable {يتعذّر على Arroxy قراءة عنوان الخادم الوكيل} other {يتعذّر على Arroxy استخدام الخادم الوكيل}}",

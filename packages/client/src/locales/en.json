@@ -198,7 +198,7 @@
     "folder_full": "No room in {path}",
     "same_parts": "Another task is making the same result",
     "earlier_delivery": "Waiting for its earlier files to finish moving",
-    "replace_unfinished": "Waiting to finish tidying an earlier copy of this file",
+    "replace_unfinished": "Waiting for another change to this file to finish",
     "day_open": "Waiting until every item of {day} is listed",
     "route_down": "The route is down",
     "proxy_unusable": "{why, select, socks4 {Arroxy doesn't support SOCKS4 proxies} kind {Arroxy doesn't support this type of proxy} unreadable {Arroxy can't read your proxy's address} other {Arroxy can't use your proxy}}",

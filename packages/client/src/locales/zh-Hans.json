@@ -194,7 +194,6 @@
     "folder_full": "空间不足：{path}",
     "same_parts": "另一个任务正在生成相同的结果",
     "earlier_delivery": "等待先前任务的文件移动完成",
-    "replace_unfinished": "等待此文件的旧副本清理完毕",
     "day_open": "等待列出 {day} 发布的全部项目",
     "route_down": "线路不可用",
     "proxy_unusable": "{why, select, socks4 {Arroxy 不支持 SOCKS4 代理} kind {Arroxy 不支持此类型的代理} unreadable {Arroxy 无法识别你的代理地址} other {Arroxy 无法使用你的代理}}",

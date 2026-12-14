@@ -194,7 +194,6 @@
     "folder_full": "Yer yok: {path}",
     "same_parts": "Başka bir görev aynı sonucu oluşturuyor",
     "earlier_delivery": "Önceki dosyaları taşınana kadar bekliyor",
-    "replace_unfinished": "Bu dosyanın önceki bir kopyasının temizlenmesi bekleniyor",
     "day_open": "{day} tarihindeki tüm öğelerin listelenmesi bekleniyor",
     "route_down": "Seçilen ağ rotası çalışmıyor",
     "proxy_unusable": "{why, select, socks4 {Arroxy SOCKS4 proxy'lerini desteklemiyor} kind {Arroxy bu proxy türünü desteklemiyor} unreadable {Arroxy proxy'nizin adresini okuyamıyor} other {Arroxy proxy'nizi kullanamıyor}}",

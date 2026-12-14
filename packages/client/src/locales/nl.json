@@ -194,7 +194,6 @@
     "folder_full": "Geen ruimte in {path}",
     "same_parts": "Een andere taak werkt al aan hetzelfde resultaat",
     "earlier_delivery": "Wachten tot de eerdere bestanden zijn verplaatst",
-    "replace_unfinished": "Wachten tot een eerdere kopie van dit bestand is opgeruimd",
     "day_open": "Wachten tot alle items van {day} bekend zijn",
     "route_down": "De route werkt niet",
     "proxy_unusable": "{why, select, socks4 {Arroxy ondersteunt geen SOCKS4-proxy's} kind {Arroxy ondersteunt dit type proxy niet} unreadable {Arroxy kan het adres van je proxy niet lezen} other {Arroxy kan je proxy niet gebruiken}}",

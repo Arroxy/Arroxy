@@ -12978,6 +12978,22 @@ it.effect(
     }),
 );
 
+it.effect(
+  "a rework held for an unfinished change to its file says it waits for another change to this file to finish",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* doneTask(h, path.join(h.dir, "out"));
+      h.gates.unfinishedReplace = { recheck: 30_000 };
+      yield* h.write(id, { choices: { "embed.tags": false }, retry: true, rework: ["media"] });
+      const held = yield* h.until(id, (r) => r["state"]["wait"]?.["_tag"] === "held");
+      expect(held["state"]["wait"]["hold"]).toMatchObject({
+        code: "replace_unfinished",
+        message: "Waiting for another change to this file to finish",
+      });
+    }),
+);
+
 // A restart settles the journal of a rework cancelled while its volume was
 // away, and the rework sent since, held on that volume, goes on to done.
 it.effect(

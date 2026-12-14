@@ -721,8 +721,8 @@
       "note": "Queue status: the task waits until files from an earlier task finish being moved to the destination folder."
     },
     "replace_unfinished": {
-      "text": "Waiting to finish tidying an earlier copy of this file",
-      "note": "Queue status: the task waits until cleaning up an earlier copy of this file finishes."
+      "text": "Waiting for another change to this file to finish",
+      "note": "Queue status: the task waits until another change Arroxy is making to the same downloaded file (an earlier one, or another task's) finishes."
     },
     "day_open": {
       "text": "Waiting until every item of {day} is listed",

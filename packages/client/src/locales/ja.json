@@ -194,7 +194,6 @@
     "folder_full": "空き容量がありません：{path}",
     "same_parts": "別のタスクが同じ結果を作成中です",
     "earlier_delivery": "以前のファイルの移動完了を待機中",
-    "replace_unfinished": "このファイルの以前のコピーの整理完了を待機中",
     "day_open": "{day} に公開されたすべてのアイテムが一覧に載るのを待っています",
     "route_down": "経路が使用できません",
     "proxy_unusable": "{why, select, socks4 {Arroxy は SOCKS4 プロキシに対応していません} kind {Arroxy はこの種類のプロキシに対応していません} unreadable {Arroxy でプロキシのアドレスを読み取れません} other {Arroxy で、設定されているプロキシを使用できません}}",
