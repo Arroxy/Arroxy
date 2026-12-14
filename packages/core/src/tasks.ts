@@ -8053,7 +8053,8 @@ export const makeTasks = (
   // How a rework's replace landed: done with the file in place, the old
   // one kept with a notice when the trash refused it; refused or failed,
   // done with the file as it was and the notice why; offline, waiting for
-  // the folder; held, waiting for Library to finish an earlier replace; lost, the pass made again.
+  // the folder; held, waiting for Library to finish an earlier replace or
+  // another task's; lost, the pass made again.
   const onReworkEnd = (step: StepRef) =>
     landing(step, (r: ReplaceAnswer) => {
       const land = Effect.gen(function* () {

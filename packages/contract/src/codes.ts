@@ -375,8 +375,9 @@ export const holds = {
   // A restart whose earlier attempt epoch's files are still moving into
   // place: Library finishes that delivery by itself, then finds what it had.
   earlier_delivery: h("library", "arroxy", "Waiting for its earlier files to finish moving"),
-  // A rework found an earlier, revoked replace of the file in place but not
-  // finished: Library finishes it, tried again at `until` and at each start.
+  // A rework found the file's replace journaled and not finished: an
+  // earlier, revoked one, which Library finishes, tried again at `until`
+  // and at each start; or another task's, which that task finishes.
   replace_unfinished: h(
     "library",
     "arroxy",

@@ -393,11 +393,12 @@ export type Replaced =
       readonly failure: Extract<Failed, { readonly code: "path_too_long" | "engine_error" }>;
     };
 
-// `replace`'s answers: also a hold, `replace_unfinished`, while an earlier,
-// revoked replace of the result is in place but unfinished (a failed read
-// of the remade file, say), which Library tries again at the hold's
-// `until`, thirty seconds on, the wait doubling up to an hour, and at each
-// start, so the step goes on by itself.
+// `replace`'s answers: also a hold, `replace_unfinished`, while the
+// result's journal is still there, woken when it goes (`replacingKey`):
+// an earlier, revoked replace in place but unfinished (a failed read of the
+// remade file, say), which Library tries again at the hold's `until`,
+// thirty seconds on, the wait doubling up to an hour, and at each start;
+// or another unended task's replace, which that task's own call finishes.
 export type ReplaceAnswer = Replaced | { readonly _tag: "hold"; readonly hold: Hold };
 
 const UNFINISHED_RECHECK = 30 * 1_000_000;
@@ -683,6 +684,9 @@ const sameParts = (a: ReadonlyArray<string>, b: ReadonlyArray<string>) =>
 
 // The key a `same_parts` hold waits on: the item whose parts are being made.
 export const makingKey = (site: string, id: string) => `making:${site}/${id}`;
+// The key a `replace_unfinished` hold waits on: the result whose journaled
+// replace is still there, woken once it is gone or revoked.
+export const replacingKey = (result: string) => `replacing:${result}`;
 
 // The shortest a learned name limit goes.
 const NAME_FLOOR = 64;
@@ -2668,6 +2672,8 @@ export const makeLibrary = (
         FROM library_replacing WHERE result = ${result}`)[0];
       if (j === undefined) return undefined;
       const ended = yield* givingUp(carry(j, keeps));
+      if ((yield* sql`SELECT 1 FROM library_replacing WHERE result = ${result}`).length === 0)
+        yield* wake(replacingKey(result));
       return j.revoked === 1 && ended._tag !== "offline" ? ({ _tag: "revoked" } as const) : ended;
     }).pipe(givingUp);
 
@@ -2714,7 +2720,10 @@ export const makeLibrary = (
         UPDATE library_replacing SET revoked = 1 WHERE task = ${task}
         RETURNING result`;
       return Effect.gen(function* () {
-        for (const r of revoked) yield* finishReplace(r.result);
+        for (const r of revoked) {
+          yield* finishReplace(r.result);
+          yield* wake(replacingKey(r.result));
+        }
         yield* settle(task);
         for (const r of rows) yield* wake(makingKey(r.item_site, r.item_id));
       });
@@ -7680,11 +7689,13 @@ export const makeLibrary = (
     // with both hashes first, and carried through by `finishReplace`, which
     // checks the delivered file's whole hash before it touches it, so a
     // crash, or a failure once the remade file is in place, is finished at
-    // the next start or once the volume is back, never losing both files; a
-    // journal left from before, as by a volume unplugged, is finished first,
-    // and stands for this replace's outcome unless its rework had ended; one
-    // whose rework ended that is still unfinished answers a hold
-    // (`ReplaceAnswer`).
+    // the next start or once the volume is back, never losing both files.
+    // A journal this task left before, as by a volume unplugged, is
+    // finished first, and stands for this replace's outcome unless its
+    // rework had ended.  One whose rework ended that is still unfinished
+    // answers a hold (`ReplaceAnswer`).  Another task's, its outcome to
+    // report, answers `offline` while its drive is away and a hold until it
+    // goes otherwise.
     replace: (
       task: string,
       result: string,
@@ -7696,37 +7707,51 @@ export const makeLibrary = (
       from?: string,
     ): Effect.Effect<ReplaceAnswer, unknown> =>
       Effect.gen(function* () {
-        const revoked =
-          (yield* sql<{ revoked: number }>`
-            SELECT revoked FROM library_replacing WHERE result = ${result}`)[0]?.revoked === 1;
+        // Waits for the result's journal to go, woken when it does
+        // (`replacingKey`); `backoff`, rechecked meanwhile at growing waits.
+        const held = (backoff: boolean) =>
+          Effect.gen(function* () {
+            const at = yield* now;
+            const tries = backoff ? (unfinished.get(result) ?? 0) : 0;
+            if (backoff) unfinished.set(result, tries + 1);
+            return {
+              _tag: "hold",
+              hold: {
+                code: "replace_unfinished",
+                params: {},
+                since: at,
+                until:
+                  at +
+                  (backoff
+                    ? Math.min(UNFINISHED_RECHECK * 2 ** tries, UNFINISHED_RECHECK_MAX)
+                    : UNFINISHED_RECHECK_MAX),
+                keys: [replacingKey(result)],
+                startNow: false,
+                tryNow: false,
+              },
+            } as const;
+          });
+        const journal = (yield* sql<{ task: string; volume: string; revoked: number }>`
+          SELECT task, volume, revoked FROM library_replacing WHERE result = ${result}`)[0];
+        // Another task's replace is that task's outcome: this one waits for
+        // it, or for its drive.  (A task's end revokes its journal, so one
+        // not revoked is an unended task's.)
+        if (journal !== undefined && journal.revoked === 0 && journal.task !== task)
+          return (yield* host.mountOf(journal.volume, true)) === undefined
+            ? ({ _tag: "offline" } as const)
+            : yield* held(false);
         const left = yield* finishReplace(
           result,
-          revoked ? (f) => f.volume === made.volume && f.within === made.within : undefined,
+          journal?.revoked === 1
+            ? (f) => f.volume === made.volume && f.within === made.within
+            : undefined,
         );
         if (left === undefined) unfinished.delete(result);
-        if (left !== undefined && left._tag !== "revoked") return left;
+        else if (left._tag !== "revoked") return left;
         // A revoked replace in place but unfinished still holds the records
         // it will write: this one waits for it rather than journal over it.
-        if (
-          left !== undefined &&
-          (yield* sql`SELECT 1 FROM library_replacing WHERE result = ${result}`).length > 0
-        ) {
-          const at = yield* now;
-          const tries = unfinished.get(result) ?? 0;
-          unfinished.set(result, tries + 1);
-          return {
-            _tag: "hold",
-            hold: {
-              code: "replace_unfinished",
-              params: {},
-              since: at,
-              until: at + Math.min(UNFINISHED_RECHECK * 2 ** tries, UNFINISHED_RECHECK_MAX),
-              keys: [],
-              startNow: false,
-              tryNow: false,
-            },
-          } as const;
-        }
+        else if ((yield* sql`SELECT 1 FROM library_replacing WHERE result = ${result}`).length > 0)
+          return yield* held(true);
         const r = (yield* sql<{ deleted: number | null }>`
           SELECT deleted FROM library_results WHERE id = ${result}`)[0];
         if (r === undefined || r.deleted !== null)

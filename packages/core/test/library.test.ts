@@ -250,6 +250,7 @@ const setupOn = () =>
         result: string,
         made: { readonly from: string; readonly ext: string; readonly arrived?: unknown },
         record: Parameters<Library["replace"]>[3],
+        from?: string,
       ) =>
         lib.replace(
           task,
@@ -261,6 +262,7 @@ const setupOn = () =>
             ...(made.arrived === undefined ? {} : { arrived: made.arrived }),
           },
           record,
+          from,
         ),
     });
     // A Library on the database, as each start of the daemon makes one.
@@ -1155,6 +1157,50 @@ const crashAtPlace = (file: string, replace: Effect.Effect<unknown, unknown>) =>
     yield* Fiber.interrupt(fiber);
     fileOps.rename = real;
   });
+
+// A replace finishes only its own task's journal.  Another task's, cut
+// short as by its drive leaving, is that task's outcome to report.
+it.effect(
+  "a replace that finds another task's replace of its result unfinished answers offline while its drive is away and else a hold woken once that one lands, leaves that one's outcome to its task, and is then refused changed",
+  () =>
+    Effect.gen(function* () {
+      const { library, making, deliver, folder, dir, usb, keys } = yield* setup;
+      yield* library.begin(making("t1"), 1);
+      const d = yield* deliver("t1");
+      const old = d.files[0]!.path;
+      const read = yield* library.reworkable(d.result, undefined);
+      if (read._tag !== "ready") return yield* Effect.die("not ready");
+      const remade = path.join(dir, "work", "t2", "media.mkv");
+      fs.mkdirSync(path.dirname(remade), { recursive: true });
+      fs.writeFileSync(remade, "remade by the remake");
+      const byRemake = library.replace(
+        "t2",
+        d.result,
+        { from: remade, ext: "mkv" },
+        reworked,
+        read.hash,
+      );
+      yield* crashAtHash(old, byRemake);
+      const rework = library.replace("t1", d.result, remake(dir), reworked, read.hash);
+      usb.state.mounted = false;
+      expect(yield* rework).toEqual({ _tag: "offline" });
+      usb.state.mounted = true;
+      const held = yield* rework;
+      if (held._tag !== "hold") return yield* Effect.die("not held");
+      expect(held).toMatchObject({
+        _tag: "hold",
+        hold: { code: "replace_unfinished", params: {} },
+      });
+      expect(fs.readFileSync(old, "utf8")).toBe("fetched");
+      keys.length = 0;
+      const mkv = path.join(folder, "One.mkv");
+      expect(yield* byRemake).toMatchObject({ _tag: "replaced", path: mkv });
+      expect(keys).toEqual(expect.arrayContaining([...held.hold.keys]));
+      expect(held.hold.keys.length).toBeGreaterThan(0);
+      expect(yield* rework).toEqual({ _tag: "refused", why: "changed" });
+      expect(fs.readFileSync(mkv, "utf8")).toBe("remade by the remake");
+    }),
+);
 
 // A same-container replace puts the old file aside before the remade one
 // takes its name, so a crash between the two moves loses neither: the next
