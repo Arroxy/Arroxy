@@ -133,9 +133,11 @@ export type NotKilled =
  * with its System Settings hiding the keys from X11 apps, which the user can
  * change (the two pages have other labels).  `needs_modifier`: on Plasma 5.27
  * showing X11 apps keys only with a modifier held, the keys are a function key
- * alone, which can't work from every app; other keys can.  `keys` are the
- * device record's own, as the core stores them, so the window can tell a
- * state that is about the keys it shows.
+ * alone, which can't work from every app; other keys can.  `unreadable`: the
+ * preferences turn on keys this app can't use whole, as a newer core may
+ * allow, so it holds none.  `keys` are the device record's own, as the core
+ * stores them, so the window can tell a state that is about the keys it
+ * shows.
  */
 export type HotkeyState =
   | {
@@ -146,7 +148,7 @@ export type HotkeyState =
       readonly _tag: "unavailable";
       readonly reason: "no_portal" | "xwayland" | "xwayland_kde" | "xwayland_kde5";
     }
-  | { readonly _tag: "off" };
+  | { readonly _tag: "off" | "unreadable" };
 
 /** An answer the app's question about its core offers. */
 export type AppAnswer = "restart" | "force_stop" | "quit";

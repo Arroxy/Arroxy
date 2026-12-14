@@ -432,6 +432,27 @@ export type Hold = {
 };
 
 /**
+ * A rewrite for `routeCore`: each device record ships `hotkey` as its
+ * shortcut, on or off, as a newer core whose shortcuts may use keys this
+ * window doesn't know sends it; the device's own choice stays the core's.
+ */
+export const shippedShortcut =
+  (hotkey: unknown, on: boolean) =>
+  (frame: string): string => {
+    if (!frame.includes('"shipped"')) return frame;
+    const walk = (v: unknown): unknown => {
+      if (Array.isArray(v)) return v.map(walk);
+      if (v === null || typeof v !== "object") return v;
+      const o = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
+      return o["_tag"] === "device" && typeof o["shipped"] === "object"
+        ? { ...o, shipped: { ...(o["shipped"] as object), hotkey, hotkeyOn: on } }
+        : o;
+    };
+    // A frame is one line of the core's NDJSON, its newline kept.
+    return `${JSON.stringify(walk(JSON.parse(frame)))}${frame.endsWith("\n") ? "\n" : ""}`;
+  };
+
+/**
  * Routes the window's connection to the core through the test and reloads
  * the page, so the connection goes through the route. `hold` keeps the
  * core's answers from reaching the window from then on: all of them, or

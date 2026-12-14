@@ -9,7 +9,7 @@ import { afterAll, beforeAll, onTestFinished, test } from "vitest";
 import { connect } from "@arroxy/client/node/connect";
 import { type Mode, themeColours, type Tuning } from "@arroxy/client/themes";
 import type { ThemeId } from "@arroxy/contract/values";
-import { editPane, journey, routeCore } from "./journey.ts";
+import { editPane, journey, routeCore, shippedShortcut } from "./journey.ts";
 import { openSettings } from "./settingsPage.ts";
 import { answer, hotkeyAsked, hotkeyPaused, installs, restartedToUpdate } from "./shell.ts";
 import { doubleClickAt, expect, expectFocus, launch, middleOf } from "./window.ts";
@@ -1086,6 +1086,56 @@ test("in the app, the download shortcut says when the OS refuses its keys, as th
     hotkey: { _tag: "registered", keys: { key: "K", modifiers: ["primary", "shift"] } },
   });
   await expect(status).toHaveText(idle);
+});
+
+test("in the app, a download shortcut whose keys the shell can't read says they need a newer Arroxy, showing no keys, and Change gives it keys the shell holds, which it shows", async () => {
+  const { page: p, a11y } = await journey(browser, "fresh", { shell: true });
+  // A newer core's shortcut with a modifier this Arroxy doesn't know.
+  const core = await routeCore(
+    p,
+    undefined,
+    shippedShortcut({ key: "D", modifiers: ["hyper", "shift"] }, true),
+  );
+  await core.drop();
+  await answer(p, { hotkey: { _tag: "unreadable" } });
+  await thisComputer(p);
+  const row = p.locator('[data-found="Download shortcut"]');
+  const status = row.getByRole("status");
+  await expect(status).toHaveText(
+    "This shortcut's keys need a newer Arroxy, so it does nothing here. Update Arroxy, or change it to other keys.",
+  );
+  await expect(row.locator("kbd")).toHaveCount(0);
+  await expect(row.getByRole("switch")).toBeChecked();
+  await a11y("This computer, a download shortcut whose keys need a newer Arroxy");
+  await row.getByRole("button", { name: "Change the download shortcut" }).click();
+  await p.keyboard.press("ControlOrMeta+Shift+K");
+  await answer(p, {
+    hotkey: { _tag: "registered", keys: { key: "K", modifiers: ["primary", "shift"] } },
+  });
+  await expect(status).toHaveText(
+    "Downloads the copied link from any app, with the profile for new downloads.",
+  );
+  await expect(row.locator("kbd").filter({ hasText: "K" })).not.toHaveCount(0);
+});
+
+// Turned off, the shell holds nothing and has nothing to say of the keys:
+// the window's own reading of them says why they'd do nothing.
+test("in the app, a download shortcut that is off, whose keys need a newer Arroxy, says so and shows no keys", async () => {
+  const { page: p } = await journey(browser, "fresh", { shell: true });
+  const core = await routeCore(
+    p,
+    undefined,
+    shippedShortcut({ key: "D", modifiers: ["hyper", "shift"] }, false),
+  );
+  await core.drop();
+  await answer(p, { hotkey: { _tag: "off" } });
+  await thisComputer(p);
+  const row = p.locator('[data-found="Download shortcut"]');
+  await expect(row.getByRole("status")).toHaveText(
+    "This shortcut's keys need a newer Arroxy, so it does nothing here. Update Arroxy, or change it to other keys.",
+  );
+  await expect(row.getByRole("switch")).not.toBeChecked();
+  await expect(row.locator("kbd")).toHaveCount(0);
 });
 
 test("in the app, where no shortcut for every app can be had, the download shortcut's row says why with its switch off and disabled and no keys or Change, and the saved keys come back with a desktop that can", async () => {

@@ -32,6 +32,7 @@ import {
   parts,
   platform,
   recorded,
+  usableHotkey,
 } from "@/commands/keys";
 import {
   type CommandState,
@@ -313,6 +314,11 @@ function HotkeyRow({ shell }: { shell: Shell }) {
   const askFor = useAskWhenHeld(shell);
   const forShown = s.prefs.hotkeyOn ? heldFor(held, s.prefs.hotkey) : undefined;
   const taken = forShown?._tag === "taken";
+  // Keys this app can't use, as a newer core may allow, whether the switch is
+  // on or not: none shown, Change offered.
+  const unreadable =
+    (s.prefs.hotkey !== undefined && !usableHotkey(s.prefs.hotkey)) ||
+    forShown?._tag === "unreadable";
   // Keys the desktop shows other apps only with a modifier held, set while it did so.
   const needsModifier = forShown?._tag === "needs_modifier";
   const reset = usePrefReset("hotkeyOn", "hotkey");
@@ -326,13 +332,15 @@ function HotkeyRow({ shell }: { shell: Shell }) {
   const noShortcut = unavailable !== undefined || cantTell;
   const idle = taken
     ? x.t("settings.hotkeyTaken", { keys: shown(ofHotkey(forShown.keys)) })
-    : needsModifier
-      ? x.t("firstStart.shortcutNeedsModifierKde5", { keys: shown(ofHotkey(forShown.keys)) })
-      : unavailable
-        ? x.t(unavailableKey(unavailable))
-        : cantTell
-          ? x.t("firstStart.shortcutUnknown")
-          : x.t("settings.hotkeyHint");
+    : unreadable
+      ? x.t("settings.hotkeyUnreadable")
+      : needsModifier
+        ? x.t("firstStart.shortcutNeedsModifierKde5", { keys: shown(ofHotkey(forShown.keys)) })
+        : unavailable
+          ? x.t(unavailableKey(unavailable))
+          : cantTell
+            ? x.t("firstStart.shortcutUnknown")
+            : x.t("settings.hotkeyHint");
   const hint = recordingHint ?? idle;
   return (
     <Row
@@ -348,7 +356,7 @@ function HotkeyRow({ shell }: { shell: Shell }) {
               "col-start-1 row-start-1",
               refused
                 ? "text-foreground"
-                : (taken || needsModifier) && !recording
+                : (taken || unreadable || needsModifier) && !recording
                   ? "text-warning"
                   : undefined,
             )}
@@ -365,7 +373,7 @@ function HotkeyRow({ shell }: { shell: Shell }) {
       reset={reset}
     >
       <span className="flex items-center gap-2">
-        {s.prefs.hotkey && !noShortcut ? (
+        {s.prefs.hotkey && !noShortcut && !unreadable ? (
           <Shortcut
             keys={ofHotkey(s.prefs.hotkey)}
             className={

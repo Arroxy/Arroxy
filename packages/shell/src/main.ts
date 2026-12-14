@@ -627,8 +627,8 @@ const session = Effect.scoped(
     yield* follow(s, { _tag: "device", id: s.device }, (record) => {
       // Not read with the contract's codec, whose lenient side refuses a
       // shortcut key or zoom a newer core may allow, which would drop every
-      // preference here for that one value; `devicePrefs` passes over a
-      // shortcut it can't read.
+      // preference here for that one value; `devicePrefs` holds no shortcut
+      // it can't read whole, and says so.
       const d = record as unknown as DeviceSeen;
       const prefs = devicePrefs(d);
       if (speak(prefs.language, app.getPreferredSystemLanguages())) spoke();

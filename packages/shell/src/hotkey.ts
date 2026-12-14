@@ -219,14 +219,16 @@ export const gateOf = (
  */
 export interface HotkeyHolder {
   /**
-   * Holds `wanted`, the keys the device's preferences turn on, or none:
-   * lets go of the keys held and asks the OS for the new ones.  The same
-   * keys again, as each device record repeats them, change nothing.
+   * Holds `wanted`, the keys the device's preferences turn on, or none, or
+   * `unreadable`, keys this app can't use whole, which it holds as none and
+   * reads as `unreadable`: lets go of the keys held and asks the OS for the
+   * new ones.  The same keys again, as each device record repeats them,
+   * change nothing.
    * While paused it only notes them, and asks once the pause ends.
    * Behind a portal keys are asked only once the portal has granted those
    * very keys; others wait for `ask`, whoever changed them.
    */
-  readonly use: (wanted: Hotkey | undefined) => void;
+  readonly use: (wanted: Hotkey | "unreadable" | undefined) => void;
   /**
    * While `paused`, lets the OS have the keys back, so a press of them
    * reaches the app's window, as Settings' recorder needs, rather than
@@ -272,7 +274,7 @@ export const hotkeyHolder = (
   session: HotkeySession = { gate: "open" },
 ): HotkeyHolder => {
   let state: HotkeyState = { _tag: "off" };
-  let wanted: Hotkey | undefined;
+  let wanted: Hotkey | "unreadable" | undefined;
   let paused = false;
   let trying = false;
   // The user asked while paused, which could bind nothing until the resume.
@@ -316,22 +318,27 @@ export const hotkeyHolder = (
           : { _tag: ask(keys), keys };
   // Whether `keys` are the keys the state names.
   const keysOf = (s: HotkeyState) => ("keys" in s ? accelerator(s.keys) : undefined);
-  const now = (keys: Hotkey | undefined) =>
-    keysOf(state) === (keys === undefined ? undefined : accelerator(keys));
-  const use = (keys: Hotkey | undefined) => {
+  const now = (keys: Hotkey | "unreadable" | undefined) =>
+    keys === "unreadable"
+      ? state._tag === "unreadable"
+      : state._tag !== "unreadable" &&
+        keysOf(state) === (keys === undefined ? undefined : accelerator(keys));
+  const use = (keys: Hotkey | "unreadable" | undefined) => {
     wanted = keys;
     if (paused) return;
     if (unavailable !== undefined && state._tag === "unavailable") return;
     if (unavailable === undefined && now(keys)) return;
     if (held !== undefined) os.unregister(held);
     held = undefined;
-    // Where no keys can be had, that holds whether or not the user wants any.
+    // Where no keys can be had, that holds whatever keys the user wants, or none.
     state =
-      keys !== undefined
-        ? settle(keys)
-        : unavailable !== undefined
-          ? { _tag: "unavailable", reason: unavailable }
-          : { _tag: "off" };
+      unavailable !== undefined
+        ? { _tag: "unavailable", reason: unavailable }
+        : keys === "unreadable"
+          ? { _tag: "unreadable" }
+          : keys !== undefined
+            ? settle(keys)
+            : { _tag: "off" };
     changed(state);
   };
   const act = () => {

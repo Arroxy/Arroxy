@@ -4861,6 +4861,10 @@
       "text": "Another app may already use {keys}, so this shortcut does nothing. Change it to other keys.",
       "note": "Warning that the chosen shortcut may be used by another app, so it may not work. {keys} is the key combination, such as Ctrl+Shift+D."
     },
+    "hotkeyUnreadable": {
+      "text": "This shortcut's keys need a newer Arroxy, so it does nothing here. Update Arroxy, or change it to other keys.",
+      "note": "Warning on the download shortcut when its keys were set by a newer version of Arroxy and this version can't use them, so the shortcut does nothing. The person can update Arroxy or pick other keys."
+    },
     "hotkeyRefused": {
       "typing": {
         "text": "Other apps need {keys}. Hold {primary} with {hold}, or use an F key alone.",

@@ -5,7 +5,7 @@
 // passes `c` to show a state in place of the core's.
 import type { ReactNode } from "react";
 import { Shortcut } from "@/components/shortcut";
-import { ofHotkey } from "@/commands/keys";
+import { ofHotkey, usableHotkey } from "@/commands/keys";
 import { type Connection, useStore } from "@/store";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -47,7 +47,7 @@ export function TrayMenu({ c }: { c?: Connection }) {
       {item(x.t("tray.open"))}
       {item(x.t("tray.downloadCopied"), {
         hint:
-          s.prefs.hotkeyOn && s.prefs.hotkey ? (
+          s.prefs.hotkeyOn && s.prefs.hotkey && usableHotkey(s.prefs.hotkey) ? (
             <Shortcut keys={ofHotkey(s.prefs.hotkey)} />
           ) : undefined,
         off: !ready,

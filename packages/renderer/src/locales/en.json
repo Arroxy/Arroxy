@@ -1364,6 +1364,7 @@
     "hotkeyRecording": "Press keys…",
     "hotkeyPress": "Press the new keys. Escape keeps the old ones.",
     "hotkeyTaken": "Another app may already use {keys}, so this shortcut does nothing. Change it to other keys.",
+    "hotkeyUnreadable": "This shortcut's keys need a newer Arroxy, so it does nothing here. Update Arroxy, or change it to other keys.",
     "hotkeyRefused": {
       "typing": "Other apps need {keys}. Hold {primary} with {hold}, or use an F key alone.",
       "primaryAlone": "Other apps use {primary} with one key for their own commands, such as copy and paste. Add {hold}.",

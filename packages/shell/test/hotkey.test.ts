@@ -45,6 +45,25 @@ const holder = (o: ReturnType<typeof os>, fire: () => void = () => {}, session?:
 const cmdShiftD: Hotkey = { key: "D", modifiers: ["primary", "shift"] };
 const altF9: Hotkey = { key: "F9", modifiers: ["alt"] };
 
+it("a shortcut the shell can't read whole reads unreadable, not off, letting go of the keys it held, and keys it can read or none after read as before", () => {
+  const o = os();
+  const { h, changes } = holder(o);
+  h.use(cmdShiftD);
+  h.use("unreadable");
+  expect([...o.held.keys()]).toEqual([]);
+  h.use("unreadable");
+  h.use(undefined);
+  h.use("unreadable");
+  h.use({ key: "F9", modifiers: ["alt"] });
+  expect(changes.map((c) => c._tag)).toEqual([
+    "registered",
+    "unreadable",
+    "off",
+    "unreadable",
+    "registered",
+  ]);
+});
+
 it("behind a portal, a grant the portal takes back is forgotten, so the next start waits for the user's act", () => {
   const dir = fs.mkdtempSync(path.join(os_.tmpdir(), "arroxy-granted-"));
   try {
@@ -100,6 +119,8 @@ it("on XWayland the shortcut is unavailable with its reason, never asked of the 
   h.use(undefined);
   expect(h.state()).toEqual({ _tag: "unavailable", reason: "xwayland" });
   h.use(cmdShiftD);
+  expect(h.state()).toEqual({ _tag: "unavailable", reason: "xwayland" });
+  h.use("unreadable");
   expect(h.state()).toEqual({ _tag: "unavailable", reason: "xwayland" });
   expect(o.asked()).toBe(0);
 

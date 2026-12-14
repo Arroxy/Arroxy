@@ -230,8 +230,8 @@ export interface DeviceSeen {
 
 // A shortcut this shell can read whole, by the contract's strict Hotkey,
 // its refusal rules included: one with a key or modifier it doesn't know,
-// as a newer core may allow, is taken by none, never by the keys it does
-// know without the rest.
+// as a newer core may allow, is `unreadable`, held by none and said so,
+// never held by the keys it does know without the rest.
 const readable = Schema.is(HotkeyKeys.strict);
 
 /** The device's preferences the shell applies: its language, light or dark, themes, zoom, shortcut, Close to tray, notifications and the clipboard watch. */
@@ -244,7 +244,8 @@ export const devicePrefs = (d: DeviceSeen) => {
     lightTheme: knownTheme(d.spec?.lightTheme ?? d.shipped?.lightTheme),
     darkTheme: knownTheme(d.spec?.darkTheme ?? d.shipped?.darkTheme),
     zoom: d.spec?.zoom ?? d.shipped?.zoom ?? 100,
-    hotkey: on && readable(hotkey) ? hotkey : undefined,
+    hotkey:
+      !on || hotkey === undefined ? undefined : readable(hotkey) ? hotkey : ("unreadable" as const),
     closeToTray: d.spec?.closeToTray ?? d.shipped?.closeToTray ?? true,
     notifications: d.spec?.notifications ?? d.shipped?.notifications ?? true,
     clipboardWatch: d.spec?.clipboardWatch ?? d.shipped?.clipboardWatch ?? false,

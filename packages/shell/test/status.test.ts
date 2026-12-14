@@ -461,13 +461,16 @@ it.each([
   expect(devicePrefs(d).clipboardWatch).toBe(on);
 });
 
-it("the shell takes no shortcut whose keys it can't all read, as a newer core may allow, rather than one without them", () => {
+it("the shell takes no shortcut whose keys it can't all read, as a newer core may allow, rather than one without them, and says it can't read it while the shortcut is on, and one on with no keys as none", () => {
   // As the core's record reaches the shell: unread.
-  const own = (hotkey: unknown) =>
-    devicePrefs({ spec: { hotkey }, shipped } as unknown as DeviceSeen).hotkey;
+  const own = (hotkey: unknown, hotkeyOn = true) =>
+    devicePrefs({ spec: { hotkey, hotkeyOn }, shipped } as unknown as DeviceSeen).hotkey;
   expect([
     own({ key: "D", modifiers: ["hyper", "shift"] }),
     own({ key: "Numpad1", modifiers: ["primary"] }),
+    own({ key: "D", modifiers: ["hyper", "shift"] }, false),
     devicePrefs({ shipped }).hotkey,
-  ]).toEqual([undefined, undefined, shipped.hotkey]);
+    // On, with no keys a record gives.
+    devicePrefs({ shipped: { hotkeyOn: true } }).hotkey,
+  ]).toEqual(["unreadable", "unreadable", undefined, shipped.hotkey, undefined]);
 });

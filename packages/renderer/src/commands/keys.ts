@@ -78,6 +78,13 @@ export const parts = (k: Keys, p: Platform = platform): ReadonlyArray<string> =>
 export const ariaKeys = (k: Keys, p: Platform = platform) =>
   k.replace(/\bMod\b/, p === "mac" ? "Meta" : "Control");
 
+/**
+ * Whether this window can use a shortcut's keys whole: a newer core may
+ * allow a key or modifier this one doesn't know, which `ofHotkey` would
+ * drop, so such keys are never shown.
+ */
+export const usableHotkey = Schema.is(HotkeyDef.strict);
+
 /** The contract's global hotkey as the table's keys, so a command can be checked against it. */
 export const ofHotkey = (h: Hotkey): Keys =>
   [

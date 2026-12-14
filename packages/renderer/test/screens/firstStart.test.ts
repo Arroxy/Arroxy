@@ -9,7 +9,7 @@ import { connect } from "@arroxy/client/node/connect";
 import { Effect } from "effect";
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";
-import { journey, routeCore } from "./journey.ts";
+import { journey, routeCore, shippedShortcut } from "./journey.ts";
 import { openRow } from "./oldArroxy.ts";
 import { answer, hotkeyPaused } from "./shell.ts";
 import { expect, launch } from "./window.ts";
@@ -194,6 +194,28 @@ test("in the app, the shortcut offers Try it while the OS gives its keys, and Ch
     hotkey: { _tag: "taken", keys: { key: "K", modifiers: ["primary", "shift"] } },
   });
   await expect(p.getByText(/^Another app already uses .*K, so it does nothing/)).toBeVisible();
+});
+
+test("in the app, a shortcut whose keys the shell can't read says they need a newer Arroxy and offers Change, not Try it", async () => {
+  const { page: p } = await journey(browser, "first-start", { shell: true });
+  // A newer core's shortcut with a modifier this Arroxy doesn't know.
+  const core = await routeCore(
+    p,
+    undefined,
+    shippedShortcut({ key: "D", modifiers: ["hyper", "shift"] }, true),
+  );
+  await core.drop();
+  await answer(p, { hotkey: { _tag: "unreadable" } });
+  await p.getByRole("button", { name: "Next" }).click();
+  await p.getByRole("button", { name: "Next" }).click();
+  await expect(p.getByRole("heading", { name: "While you work" })).toBeVisible();
+  await expect(
+    p.getByText(
+      "This shortcut's keys need a newer Arroxy, so it does nothing here. Update Arroxy, or change it to other keys.",
+    ),
+  ).toBeVisible();
+  await expect(p.getByRole("button", { name: "Change the download shortcut" })).toBeVisible();
+  await expect(p.getByRole("button", { name: "Try it" })).toHaveCount(0);
 });
 
 test("Done's demonstration and its shortcut card share one column, stacked from edge to edge", async () => {

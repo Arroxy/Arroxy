@@ -4,7 +4,7 @@
 // start's own; the keys, the recorder and the switches are the app's.
 import { type ReactNode, useEffect, useState } from "react";
 import { Bell, CircleCheck, Info, Keyboard } from "lucide-react";
-import { type Keys, ofHotkey, platform } from "@/commands/keys";
+import { type Keys, ofHotkey, platform, usableHotkey } from "@/commands/keys";
 import { keysText } from "@/components/shortcut";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -153,6 +153,10 @@ export function ShortcutRow({ shell }: { shell: Shell }) {
   const unavailable = held?._tag === "unavailable" ? held : undefined;
   const about = heldFor(held, s.prefs.hotkey);
   const taken = about?._tag === "taken";
+  // Keys this app can't use, as a newer core may allow, whether the switch is
+  // on or not: none shown, Change offered.
+  const unreadable =
+    (s.prefs.hotkey !== undefined && !usableHotkey(s.prefs.hotkey)) || about?._tag === "unreadable";
   const needsModifier = about?._tag === "needs_modifier";
   const refused = about?._tag === "refused";
   const stopTrial = () => {
@@ -210,6 +214,16 @@ export function ShortcutRow({ shell }: { shell: Shell }) {
         }
       >
         {keys ? <KeysPill keys={keys} /> : null}
+        {change}
+      </Item>
+    );
+  if (unreadable)
+    return (
+      <Item
+        icon={icon}
+        label={label}
+        hint={<span role="status">{rec.hint ?? x.t("settings.hotkeyUnreadable")}</span>}
+      >
         {change}
       </Item>
     );
