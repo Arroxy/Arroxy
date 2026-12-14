@@ -10214,13 +10214,17 @@ export const makeTasks = (
         !fresh && fetchValues !== undefined && (yield* holdsFiles(id))
           ? JSON.stringify({ [String(t.epoch + 1)]: { fetch: fetchValues } })
           : null;
+      // Only an action's remake waits while another remake of its result
+      // hasn't ended.  A done task keeps its last rework's record, which
+      // names its result but no action: `IS 1` reads that as no, where
+      // `= 1` would give NULL and match no row.
       yield* sql`
         UPDATE tasks_tasks SET epoch = epoch + 1, ended = NULL, end_state = NULL, started = NULL,
           failure_code = NULL, failure_params = NULL, offer = NULL, fetch_data = NULL,
           pin = ${pin}, started_values = ${started},
           rework = CASE WHEN json_extract(rework, '$.action') = 1 THEN rework END,
           own_from = ${again ? t.epoch + 1 : t.own_from}, revision = revision + 1
-        WHERE id = ${id} AND NOT (json_extract(rework, '$.action') = 1 AND EXISTS (
+        WHERE id = ${id} AND NOT (json_extract(rework, '$.action') IS 1 AND EXISTS (
           SELECT 1 FROM tasks_tasks o WHERE o.id <> tasks_tasks.id AND o.ended IS NULL
             AND json_extract(o.rework, '$.action') = 1
             AND json_extract(o.rework, '$.result') = json_extract(tasks_tasks.rework, '$.result')))`;

@@ -9048,6 +9048,36 @@ it.effect("reworks a finished audio file's cover to square once, and no more", (
   }),
 );
 
+// Bug: a download its edit had reworked kept that rework's record, which
+// names its result but no action, so while an action's remake of that
+// result hadn't ended, its restart matched no row and did nothing.
+it.effect(
+  "Download again restarts a download an edit reworked while an action's remake of its result waits",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add({ choices: { kind: "audio" } });
+      yield* h.probe(rich());
+      const f = yield* takeFetches(h, ["fetch", "thumbnail"]);
+      yield* h.fetched(f["fetch"]!);
+      yield* h.fetched(f["thumbnail"]!);
+      yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      yield* h.write(id, { choices: { "cover.shape": "square" }, retry: true, rework: ["media"] });
+      const reworked = yield* h.until(id, (r) => r["state"]["_tag"] === "done" && r["epoch"] === 2);
+      const remake = yield* h.call("add", {
+        inputs: [reworked["result"]["ref"]],
+        choices: { "embed.cover": false },
+        want: "paused",
+      });
+      expect(yield* h.tasks.isRemake(remake["tasks"][0]["ref"]["id"] as string)).toBe(true);
+      const downloadAgain = (reworked["actions"] as ReadonlyArray<Rec>).find(
+        (a) => a["code"] === "download_again",
+      )!;
+      yield* send(h, downloadAgain);
+      expect(yield* h.record(id)).toMatchObject({ epoch: 3, state: { _tag: "queued" } });
+    }),
+);
+
 it.effect(
   "splits a download with chapters after its pass into one file per chapter, in a folder named after it, and having it split is having it",
   () =>
