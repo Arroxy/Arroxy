@@ -112,6 +112,21 @@ export const namingTask = (call: Obj, id: string): ReadonlySet<number> =>
 export const callDeletes = (call: Obj, facts: DeleteFacts = {}): boolean =>
   deletingParts({ method: String(call["_tag"]), payload: call }, facts).length > 0;
 
-/** An action's `deletes` mark, for its call: `{deletes: true}` or nothing. */
+/**
+ * An action's `deletes` mark, for its call: `{deletes: true}` or nothing.
+ * For a call that can't reach more than one task; one that can takes
+ * `deletesMarkOver`.
+ */
 export const deletesMark = (call: Obj, facts: DeleteFacts = {}): { readonly deletes?: true } =>
   callDeletes(call, facts) ? { deletes: true } : {};
+
+/**
+ * An action's `deletes` mark and, for a call that deletes and reaches more
+ * than one task (`reaches`), its `confirm` (the contract's outcomes.ts).
+ */
+export const deletesMarkOver = (
+  call: Obj,
+  reaches: number,
+  facts: DeleteFacts = {},
+): { readonly deletes?: true; readonly confirm?: true } =>
+  callDeletes(call, facts) ? { deletes: true, ...(reaches > 1 ? { confirm: true } : {}) } : {};

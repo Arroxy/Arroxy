@@ -313,7 +313,13 @@ import {
   verbs,
   verbsFor,
 } from "./verbs.ts";
-import { type DeleteFacts, deletesMark, deletingParts, namingTask } from "./deletes.ts";
+import {
+  type DeleteFacts,
+  deletesMark,
+  deletesMarkOver,
+  deletingParts,
+  namingTask,
+} from "./deletes.ts";
 
 type TaskSection = typeof TaskSectionSchema.strict.Type;
 // Downloads' sections in their display order, the contract enum's, which
@@ -9104,16 +9110,15 @@ export const makeTasks = (
       where: { reach: queueReach("retry", new Map(rows.map((r) => [r.t.id, r.t.revision]))) },
     };
     const call = { _tag: "edit", batch: [{ ref, patch: patchOf(v, yield* settings.currentPin) }] };
-    const mark = deletesMark(
-      call,
-      rows.some((r) => remakes(r.t)) ? { remaking: new Set([0]) } : {},
-    );
     return [
       {
         code: "retry",
         message: actionMessage("retry"),
-        ...mark,
-        ...(mark.deletes === true && rows.length > 1 ? { confirm: true } : {}),
+        ...deletesMarkOver(
+          call,
+          rows.length,
+          rows.some((r) => remakes(r.t)) ? { remaking: new Set([0]) } : {},
+        ),
         reach: { count: rows.length, of: ref },
         call,
       },
@@ -9781,11 +9786,9 @@ export const makeTasks = (
                       : []),
                     ...(yield* toolSetsRemaking(a)),
                   ]);
-            const mark = set === undefined ? {} : deletesMark(set, { remaking });
             return {
               ...offered,
-              ...mark,
-              ...(mark.deletes === true && rows.length > 1 ? { confirm: true } : {}),
+              ...(set === undefined ? {} : deletesMarkOver(set, rows.length, { remaking })),
               reach: { count: rows.length, of: setRef() },
               ...(set === undefined ? {} : { call: set }),
             } as Obj;
@@ -9819,8 +9822,9 @@ export const makeTasks = (
             ? { _tag: "remove", batch: [{ ref }] }
             : { _tag: "edit", batch: [{ ref, patch: patchOf(v, pin) }] };
         // A Retry over a set deletes where a task it reaches is an action's remake.
-        const mark = deletesMark(
+        const marks = deletesMarkOver(
           call,
+          keys.size,
           rows.some((r) => keys.has(r.t.id) && remakes(r.t)) ? { remaking: new Set([0]) } : {},
         );
         out.push({
@@ -9831,8 +9835,7 @@ export const makeTasks = (
           // Nothing to reach: sent, it would change nothing.
           ...(keys.size === 0 ? { unavailable: "being_made" as const } : {}),
           call,
-          ...mark,
-          ...(mark.deletes === true && keys.size > 1 ? { confirm: true } : {}),
+          ...marks,
         });
       }
       const keep = (r: Reach) => {
@@ -11837,8 +11840,7 @@ export const makeTasks = (
     return {
       code: "start_over",
       message: actionMessage("start_over"),
-      ...deletesMark(call),
-      ...(ids.length > 1 ? { confirm: true } : {}),
+      ...deletesMarkOver(call, ids.length),
       call,
     };
   };

@@ -10658,10 +10658,25 @@ it.effect("plan names a layer's convert or sound-only pass only where the file n
 );
 
 it.effect(
-  "a remake of a result sent with noDelete is refused would_delete before anything is added, a copy is not, the same remake without it is added, its Retry is marked as deleting, as are a set's and the queue's that reach it, and that Retry with noDelete is refused too, named alone or in a set",
+  "a remake of a result sent with noDelete is refused would_delete before anything is added, a copy is not, the same remake without it is added, its Retry is marked as deleting, as are a set's and the queue's that reach it, which ask first when they also reach another failed download, while a Retry of failed downloads that remade nothing, one or two of them, is unmarked, and that Retry with noDelete is refused too, named alone or in a set",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
+      const queueRetry = Effect.map(h.call("get", { ref: { _tag: "queue" } }), (q) =>
+        (q["actions"] as ReadonlyArray<Rec>).find((a) => a["code"] === "retry")!,
+      );
+      // A download that remakes nothing: retrying it trashes nothing.
+      const plain = (yield* h.add({ inputs: [{ _tag: "link", url: "https://fake.test/f" }] })).id;
+      yield* h.probe({ ...separate, link: "https://fake.test/f" }, "fake", "f");
+      yield* (yield* Queue.take(h.fetches)).end({
+        _tag: "failed",
+        failure: { code: "engine_error", params: { engine: "x", output: "boom" } },
+      });
+      yield* h.until(plain, (r) => r["state"]["_tag"] === "failed");
+      const alone = yield* queueRetry;
+      expect(alone["reach"]["count"]).toBe(1);
+      expect(alone).not.toHaveProperty("deletes");
+      expect(alone).not.toHaveProperty("confirm");
       const folder = path.join(h.dir, "out");
       const source = yield* finished(h, folder);
       const listed = (yield* h.call("get", { ref: { _tag: "result", id: source } }))[
@@ -10699,14 +10714,29 @@ it.effect(
       const retryOf = (r: Rec) =>
         (r["actions"] as ReadonlyArray<Rec>).find((a) => a["code"] === "retry");
       expect(retryOf(failed)).toMatchObject({ deletes: true });
-      // So does a set's Retry that reaches it, which asks before it runs.
+      // So does a set's Retry that reaches it, which over it alone asks nothing.
       const { actions: setActs } = yield* h.tasks.setActions({ ids: [ref["id"]] });
-      expect(setActs.find((a: Rec) => a["code"] === "retry")).toMatchObject({ deletes: true });
-      // And the queue's Retry of every failed download.
-      const queue = yield* h.call("get", { ref: { _tag: "queue" } });
-      expect(
-        (queue["actions"] as ReadonlyArray<Rec>).find((a) => a["code"] === "retry"),
-      ).toMatchObject({ deletes: true });
+      const setRetry = setActs.find((a: Rec) => a["code"] === "retry") as Rec;
+      expect(setRetry).toMatchObject({ deletes: true });
+      expect(setRetry).not.toHaveProperty("confirm");
+      // A set's Retry over the plain download and the copy, which remake
+      // nothing, neither deletes nor asks.
+      const { actions: copyActs } = yield* h.tasks.setActions({
+        ids: [plain, copy["tasks"][0]["ref"]["id"]],
+      });
+      const copyRetry = copyActs.find((a: Rec) => a["code"] === "retry") as Rec;
+      expect(copyRetry["reach"]["count"]).toBe(2);
+      expect(copyRetry).not.toHaveProperty("deletes");
+      expect(copyRetry).not.toHaveProperty("confirm");
+      // And the queue's Retry of every failed download, which reaches the
+      // plain one and the copy too and so asks first, as does a set's Retry
+      // over the plain one and the remake.
+      expect(yield* queueRetry).toMatchObject({ deletes: true, confirm: true });
+      const { actions: bothActs } = yield* h.tasks.setActions({ ids: [plain, ref["id"]] });
+      expect(bothActs.find((a: Rec) => a["code"] === "retry")).toMatchObject({
+        deletes: true,
+        confirm: true,
+      });
       expect(
         yield* Effect.flip(
           h.call("edit", { batch: [{ ref, patch: { retry: true } }], noDelete: true }),
