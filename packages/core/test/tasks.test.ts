@@ -10758,49 +10758,77 @@ it.effect(
     }),
 );
 
-it.effect("a failure's fix that runs an action's remake again is marked as deleting", () =>
-  Effect.gen(function* () {
-    const h = yield* setup;
-    const source = yield* finished(h, path.join(h.dir, "out"));
-    const listed = (yield* h.call("get", { ref: { _tag: "result", id: source } }))[
-      "actions"
-    ] as ReadonlyArray<Rec>;
-    const call = listed.find((a) => a["code"] === "change_container")!["call"];
-    h.fail.with = { code: "tool_check_failed", params: { tool: "ffmpeg" } };
-    const added = yield* h.call("add", {
-      inputs: call["inputs"],
-      choices: { ...call["choices"], "container.video": "mkv" },
-    });
-    const failed = yield* h.until(
-      added["tasks"][0]["ref"]["id"] as string,
-      (r) => r["state"]["_tag"] === "failed",
-    );
-    // Set up again retries the task second in its batch, after the tool's own write.
-    expect(
-      (failed["state"]["failure"]["actions"] as ReadonlyArray<Rec>).find(
-        (a) => a["code"] === "set_up_again",
-      ),
-    ).toMatchObject({ deletes: true });
-    // So is the same fix on the group of tasks with that trouble.
-    const trouble = { of: "failure", code: "tool_check_failed", about: "ffmpeg" } as const;
-    const { actions } = yield* h.tasks.setActions({ state: ["failed"], trouble: [trouble] });
-    expect(actions.find((a: Rec) => a["code"] === "set_up_again")).toMatchObject({
-      deletes: true,
-    });
-    // And Use Arroxy's own and retry, when the user's own tool is gone.
-    const id = added["tasks"][0]["ref"]["id"] as string;
-    h.fail.with = { code: "own_tool_missing", params: { tool: "ffmpeg", path: "/gone/ffmpeg" } };
-    yield* h.call("edit", { batch: [{ ref: { _tag: "task", id }, patch: { retry: true } }] });
-    const again = yield* h.until(
-      id,
-      (r) =>
-        r["state"]["_tag"] === "failed" && r["state"]["failure"]["code"] === "own_tool_missing",
-    );
-    const reset = (again["state"]["failure"]["actions"] as ReadonlyArray<Rec>).find(
-      (a) => a["code"] === "reset_tool_and_retry",
-    )!;
-    expect(reset).toMatchObject({ deletes: true });
-  }),
+it.effect(
+  "a failure's fix that runs an action's remake again is marked as deleting, and asks first when it retries more than one task, counting every task the tool failed",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const source = yield* finished(h, path.join(h.dir, "out"));
+      const listed = (yield* h.call("get", { ref: { _tag: "result", id: source } }))[
+        "actions"
+      ] as ReadonlyArray<Rec>;
+      const call = listed.find((a) => a["code"] === "change_container")!["call"];
+      // Another tool's failure, which no fix of ffmpeg's retries.
+      h.fail.with = { code: "tool_check_failed", params: { tool: "yt-dlp" } };
+      const elsewhere = yield* h.call("add", {
+        inputs: [{ _tag: "result", id: source }],
+        choices: { "section.range": { from: 0, to: 20_000 }, "embed.cover": false },
+      });
+      yield* h.until(elsewhere["tasks"][0]["ref"]["id"], (r) => r["state"]["_tag"] === "failed");
+      h.fail.with = { code: "tool_check_failed", params: { tool: "ffmpeg" } };
+      const added = yield* h.call("add", {
+        inputs: call["inputs"],
+        choices: { ...call["choices"], "container.video": "mkv" },
+      });
+      const failed = yield* h.until(
+        added["tasks"][0]["ref"]["id"] as string,
+        (r) => r["state"]["_tag"] === "failed",
+      );
+      const setUpAgain = (r: Rec) =>
+        (r["state"]["failure"]["actions"] as ReadonlyArray<Rec>).find(
+          (a) => a["code"] === "set_up_again",
+        )!;
+      // Set up again retries the task second in its batch, after the tool's own
+      // write; the tool failed it alone, so it doesn't ask.
+      expect(setUpAgain(failed)).toMatchObject({ deletes: true });
+      expect(setUpAgain(failed)).not.toHaveProperty("confirm");
+      // So is the same fix on the group of tasks with that trouble.
+      const trouble = { of: "failure", code: "tool_check_failed", about: "ffmpeg" } as const;
+      const { actions } = yield* h.tasks.setActions({ state: ["failed"], trouble: [trouble] });
+      expect(actions.find((a: Rec) => a["code"] === "set_up_again")).toMatchObject({
+        deletes: true,
+      });
+      // Once the tool has failed another task too, the fix retries both, so it
+      // asks first: on the task's own failure, and on a group of that task alone.
+      const id = added["tasks"][0]["ref"]["id"] as string;
+      h.fail.with = { code: "tool_check_failed", params: { tool: "ffmpeg" } };
+      const other = yield* h.call("add", {
+        inputs: [{ _tag: "result", id: source }],
+        choices: { "section.range": { from: 30_000, to: 90_000 }, "embed.cover": false },
+      });
+      yield* h.until(other["tasks"][0]["ref"]["id"], (r) => r["state"]["_tag"] === "failed");
+      expect(setUpAgain(yield* h.record(id))).toMatchObject({
+        deletes: true,
+        confirm: true,
+      });
+      const { actions: alone } = yield* h.tasks.setActions({ ids: [id], trouble: [trouble] });
+      expect(alone.find((a: Rec) => a["code"] === "set_up_again")).toMatchObject({
+        deletes: true,
+        confirm: true,
+      });
+      // And Use Arroxy's own and retry, when the user's own tool is gone.
+      h.fail.with = { code: "own_tool_missing", params: { tool: "ffmpeg", path: "/gone/ffmpeg" } };
+      yield* h.call("edit", { batch: [{ ref: { _tag: "task", id }, patch: { retry: true } }] });
+      const again = yield* h.until(
+        id,
+        (r) =>
+          r["state"]["_tag"] === "failed" && r["state"]["failure"]["code"] === "own_tool_missing",
+      );
+      const reset = (again["state"]["failure"]["actions"] as ReadonlyArray<Rec>).find(
+        (a) => a["code"] === "reset_tool_and_retry",
+      )!;
+      expect(reset).toMatchObject({ deletes: true });
+    }),
 );
 
 it.effect(

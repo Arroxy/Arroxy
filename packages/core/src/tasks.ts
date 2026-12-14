@@ -9775,20 +9775,20 @@ export const makeTasks = (
             const { deletes: _, confirm: __, ...offered } = a;
             // Its Retry runs again a remake the group holds, or one a set of
             // a tool's failures in its batch holds.
-            const remaking =
-              set === undefined
-                ? new Set<number>()
-                : new Set([
-                    ...(rows.some((r) => remakes(r.t))
+            return {
+              ...offered,
+              ...(set === undefined
+                ? {}
+                : yield* fixMarks(
+                    a,
+                    set,
+                    rows.map((r) => r.t.id),
+                    rows.some((r) => remakes(r.t))
                       ? ((set["batch"] as ReadonlyArray<Obj> | undefined) ?? []).flatMap(
                           (item, n) => (item["ref"] === ref ? [n] : []),
                         )
-                      : []),
-                    ...(yield* toolSetsRemaking(a)),
-                  ]);
-            return {
-              ...offered,
-              ...(set === undefined ? {} : deletesMarkOver(set, rows.length, { remaking })),
+                      : [],
+                  )),
               reach: { count: rows.length, of: setRef() },
               ...(set === undefined ? {} : { call: set }),
             } as Obj;
@@ -13157,7 +13157,7 @@ export const makeTasks = (
   // A tool fix's edit: `first`, then the Retry of every task the tool its
   // `params.tool` names failed, its own and the others alike (ARCHITECTURE.md,
   // Failures, "A tool's fix"), at `toolSetAt`, then `rest`.  A fix built
-  // with it joins `toolFixes`, so `toolSetsRemaking` knows the set by the
+  // with it joins `toolFixes`, so `toolSetOf` knows the set by the
   // action's code, whatever copies the action.  Kept beside `failureFixes`:
   // a tool failure added there whose fix sets its tool up again or changes
   // it builds its call here.
@@ -13184,30 +13184,42 @@ export const makeTasks = (
     "reset_tool_and_retry",
     "use_found_tool_and_retry",
   ]);
-  // The positions in fix `a`'s batch whose set of a tool's failures holds
-  // an action's remake, which its Retry runs again (`DeleteFacts`): its
-  // second, for a tool fix (`toolFixCall`) whose tool failed such a remake.  Read from
-  // the rows' own columns: `select` tells a task's trouble from its record,
-  // and a failed task's record reads this for its own fixes.  Its `about` is
-  // `troubleOf`'s; were a tool's name also a site's word, `select` would
-  // match that site's failures too, and this not.
-  const toolSetsRemaking = (a: Obj) =>
+  // Fix `a`'s set of a tool's failures, for a tool fix (`toolFixCall`):
+  // the tasks it holds, and the positions in `a`'s batch whose set holds an
+  // action's remake, which its Retry runs again (`DeleteFacts`): its second,
+  // when the tool failed such a remake.  Read from the rows' own columns:
+  // `select` tells a task's trouble from its record, and a failed task's
+  // record reads this for its own fixes.  Its `about` is `troubleOf`'s; were
+  // a tool's name also a site's word, `select` would match that site's
+  // failures too, and this not.
+  const toolSetOf = (a: Obj) =>
     Effect.gen(function* () {
-      if (!toolFixes.has(String(a["code"]))) return new Set<number>();
+      if (!toolFixes.has(String(a["code"])))
+        return { ids: new Set<string>(), remaking: new Set<number>() };
       const tool = String((a["params"] as Obj | undefined)?.["tool"]);
-      const failed = yield* sql
-        .unsafe<{ failure_params: string | null; rework: string | null }>(
-          `SELECT failure_params, rework FROM tasks_tasks
-          WHERE end_state = 'failed' AND rework IS NOT NULL
-            AND failure_code IN (SELECT value FROM json_each(?))`,
-          [JSON.stringify(toolFailures)],
+      const held = (yield* sql
+        .unsafe<{ id: string; failure_params: string | null; rework: string | null }>(
+          `SELECT id, failure_params, rework FROM tasks_tasks
+          WHERE end_state = 'failed' AND failure_code IN (SELECT value FROM json_each(?))
+            AND json_extract(failure_params, '$.tool') = ?`,
+          [JSON.stringify(toolFailures), tool],
         )
-        .pipe(Effect.orDie);
-      const held = new Set(
-        failed.filter(remakes).map((t) => aboutOf(parse(t.failure_params)).about),
-      );
-      return new Set(held.has(tool) ? [toolSetAt] : []);
+        .pipe(Effect.orDie)).filter((t) => aboutOf(parse(t.failure_params)).about === tool);
+      return {
+        ids: new Set(held.map((t) => t.id)),
+        remaking: new Set(held.some(remakes) ? [toolSetAt] : []),
+      };
     });
+  // The marks of fix `a` sent as `call` (`deletesMarkOver`): it reaches
+  // `named`, the tasks its batch names apart from a tool's set, and the
+  // tasks that set holds, each once; `remaking`, the positions of its batch
+  // apart from that set's that run a remake again.
+  const fixMarks = (a: Obj, call: Obj, named: Iterable<string>, remaking: Iterable<number>) =>
+    Effect.map(toolSetOf(a), (set) =>
+      deletesMarkOver(call, new Set([...named, ...set.ids]).size, {
+        remaking: new Set([...remaking, ...set.remaking]),
+      }),
+    );
   // ... and the task the fix is offered on, when it failed otherwise, as
   // one the user's own tool ran for and failed (`ownRan`).
   const andItsTask = (t: TaskRow) =>
@@ -14699,15 +14711,15 @@ export const makeTasks = (
               actions: yield* Effect.forEach(unmarked.actions, (a) =>
                 a["call"] === undefined
                   ? Effect.succeed(a)
-                  : Effect.map(toolSetsRemaking(a), (sets) => ({
-                      ...a,
-                      ...deletesMark(a["call"] as Obj, {
-                        remaking: new Set([
-                          ...(deleteFactsOf(t, a["call"] as Obj).remaking ?? []),
-                          ...sets,
-                        ]),
-                      }),
-                    })),
+                  : Effect.map(
+                      fixMarks(
+                        a,
+                        a["call"] as Obj,
+                        [t.id],
+                        deleteFactsOf(t, a["call"] as Obj).remaking ?? [],
+                      ),
+                      (marks) => ({ ...a, ...marks }),
+                    ),
               ),
             };
       // Each state with exactly its own fields.  A done list's task its
