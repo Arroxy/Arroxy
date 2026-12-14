@@ -20,6 +20,13 @@ export type TickRow = {
   readonly preselected: boolean;
   /** You have it: it starts unticked, and ticked, it downloads again. */
   readonly had: boolean;
+  /**
+   * Another link of the paste downloads it, so the core doesn't preselect
+   * it (`pastedAs`): it starts unticked, as one you have, and ticked, the
+   * answer keeps it, by name or by an all-but that leaves it in, the
+   * duplicates choice deciding, never to download again.
+   */
+  readonly pasted: boolean;
   /** The filters leave it out: never ticked, never named. */
   readonly out: boolean;
 };
@@ -55,9 +62,21 @@ export type Ticks = {
    * listed again from its top, until the person turns them.
    */
   readonly saved?: { readonly keeps: ReadonlySet<string>; readonly again: ReadonlySet<string> };
+  /**
+   * A saved "all but these" (`fromAnswer`), which keeps a row another link
+   * of the paste downloads unless it names it, as the core reads it: such a
+   * row starts as any other.
+   */
+  readonly keepsPasted?: true;
 };
 
 export const untouched: Ticks = { from: "preselection", turned: new Map() };
+
+/**
+ * You have it, or another link of the paste downloads it: it starts
+ * unticked, and Tick all, Only the first and Invert leave it.
+ */
+export const hadOrPasted = (x: TickRow) => x.had || x.pasted;
 
 const ids = (k: ReadonlyArray<unknown>) =>
   k.every((e) => typeof e === "string") ? (k as ReadonlyArray<string>) : undefined;
@@ -72,9 +91,11 @@ const ids = (k: ReadonlyArray<unknown>) =>
  * its entries; none, nothing. An entry you have is ticked only when
  * `again` names it, so one downloaded since the save, or kept by an answer
  * the CLI wrote without `again`, is skipped as the saved answer would skip
- * it, and never sent to download again. They count as touched, so the
- * answer they make is the saved one; the entries it names that aren't
- * listed stay in it (`Ticks.saved`). None when `keep` isn't one of them.
+ * it, and never sent to download again. One another link of the paste
+ * downloads is ticked where the answer keeps it: named, or left in by an
+ * all-but. They count as touched, so the answer they make is the saved
+ * one; the entries it names that aren't listed stay in it (`Ticks.saved`).
+ * None when `keep` isn't one of them.
  */
 export const fromAnswer = (keep: unknown, again: ReadonlyArray<string>): Ticks | undefined => {
   const had = again.map((id): [string, boolean] => [id, true]);
@@ -115,6 +136,7 @@ export const fromAnswer = (keep: unknown, again: ReadonlyArray<string>): Ticks |
       turned: new Map([...off.map((id): [string, boolean] => [id, false]), ...had]),
       known: new Map(),
       ...saved([]),
+      keepsPasted: true,
     }
   );
 };
@@ -161,13 +183,15 @@ export const restCapped = (t: Ticks, r: Rest | undefined) =>
   (r.count === undefined || r.upTo < r.count);
 
 // How a row starts before any turn of its own: one you have, unticked; one
-// a saved answer keeps by name, ticked; one listed since a touch while the
-// person had turned the rest, as the rest was when the next touch came,
-// else as it is now; any other, as `from` says, the core's preselection as
-// it stands now.
+// a saved answer keeps by name, ticked; one another link of the paste
+// downloads, unticked, but under a saved all-but as any other; one listed
+// since a touch while the person had turned the rest, as the rest was when
+// the next touch came, else as it is now; any other, as `from` says, the
+// core's preselection as it stands now.
 const startOf = (t: Ticks, x: TickRow) => {
   if (x.had) return false;
   if (t.saved?.keeps.has(x.id)) return true;
+  if (x.pasted && t.keepsPasted !== true) return false;
   const came = t.came?.get(x.id);
   if (came) return came.on;
   const turnedRest = t.turned.get(rest);
@@ -185,7 +209,7 @@ export const isTicked = (t: Ticks, x: TickRow, _r?: Rest) =>
  */
 export const untickedByYou = (t: Ticks, x: TickRow, r: Rest | undefined) =>
   !x.out &&
-  !x.had &&
+  !hadOrPasted(x) &&
   !isTicked(t, x, r) &&
   (t.turned.get(x.id) === false ||
     t.from === "none" ||
@@ -225,7 +249,7 @@ export const turn = (
  * Invert: each of these rows, the rest's key included, ticked if it was
  * unticked and unticked if it was ticked. The rest stands for the entries
  * not listed yet, so they turn with it: one listed later comes in as the
- * rest now is. A row you have stays as it is, as Tick all leaves it, so
+ * rest now is. A row `hadOrPasted` stays as it is, as Tick all leaves it, so
  * inverting twice gives the ticks back; so does a row the filters leave out.
  */
 export const invert = (
@@ -239,7 +263,7 @@ export const invert = (
   for (const k of keys) {
     const x = byId.get(k);
     if (k === rest) (restTicked(t, r) ? off : on).push(k);
-    else if (x && !x.had && !x.out) (isTicked(t, x, r) ? off : on).push(k);
+    else if (x && !hadOrPasted(x) && !x.out) (isTicked(t, x, r) ? off : on).push(k);
   }
   return turn(turn(t, rows, off, false, r), rows, on, true, r);
 };
@@ -260,7 +284,7 @@ export const tickedHidden = (
   return rows.filter(on).length - shown.filter(on).length + hiddenRest;
 };
 
-/** Every row, the rest included, ticked but the ones you have, or none: the list as it started, without a how many. */
+/** Every row, the rest included, ticked but those `hadOrPasted`, or none: the list as it started, without a how many. */
 export const reset = (on: boolean, rows: ReadonlyArray<TickRow>): Ticks => ({
   from: on ? "allButHad" : "none",
   turned: new Map(),
@@ -391,21 +415,22 @@ export const answerOf = (
 };
 
 /**
- * Only the first `n` listed entries you don't have, in listing order, the
- * ones the filters leave out passed over, so `n` download; every other row
- * and the rest unticked. Fewer while fewer are listed.
+ * Only the first `n` listed entries, in listing order, those
+ * `hadOrPasted` and those the filters leave out passed over, so `n`
+ * download; every other row and the rest unticked. Fewer while fewer are listed.
  */
 export const onlyFirst = (rows: ReadonlyArray<TickRow>, n: number): Ticks =>
   turn(
     reset(false, rows),
     rows,
-    rows.flatMap((x) => (x.had || x.out ? [] : [x.id])).slice(0, n),
+    rows.flatMap((x) => (hadOrPasted(x) || x.out ? [] : [x.id])).slice(0, n),
     true,
     undefined,
   );
 
-/** How many entries you don't have, the filters keeping them, are listed: what Only the first can tick. */
-export const fresh = (rows: ReadonlyArray<TickRow>) => rows.filter((x) => !x.had && !x.out).length;
+/** How many entries Only the first can tick are listed: those it doesn't leave (`hadOrPasted`), the filters keeping them. */
+export const fresh = (rows: ReadonlyArray<TickRow>) =>
+  rows.filter((x) => !hadOrPasted(x) && !x.out).length;
 
 /**
  * The profiles some entries take in place of the download's: by

@@ -1,0 +1,1 @@
+Ticking a video in a playlist that another link you pasted already downloads no longer forces a second copy, and a saved choice that keeps it opens with it ticked.

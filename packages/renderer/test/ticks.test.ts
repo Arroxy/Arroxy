@@ -25,6 +25,7 @@ const row = (id: string, o: Partial<TickRow> = {}): TickRow => ({
   id,
   preselected: !o.out,
   had: false,
+  pasted: false,
   out: false,
   ...o,
 });
@@ -150,6 +151,46 @@ describe("a list's ticks", () => {
     expect(ticked(both, page, capped)).toEqual(["a", "c"]);
     expect(answerOf(both, page, capped)).toEqual({
       keep: { preselected: { but: ["y"] } },
+      again: [],
+    });
+  });
+
+  it("a video another link of the paste downloads starts unticked, as one you have, and a saved answer that keeps it reopens with it ticked and keeps it, never to download again", () => {
+    // P: the core leaves it out of its preselection, since another link downloads it.
+    const capped: Rest = { count: 296, preselected: true, upTo: 12 };
+    const rows = [...page, row("p", { preselected: false, pasted: true })];
+    expect(ticked(reset(true, rows), rows, theRest)).toEqual(["a", "c"]);
+    expect(answerOf(reset(true, rows), rows, theRest)).toEqual({
+      keep: { allBut: ["b", "p"] },
+      again: [],
+    });
+    expect(ticked(onlyFirst(rows, 5), rows, theRest)).toEqual(["a", "c"]);
+    // Ticked by the person, the answer keeps it, the duplicates choice deciding.
+    const byYou = turn(reset(false, rows), rows, ["p"], true, theRest);
+    expect(answerOf(byYou, rows, theRest)).toEqual({ keep: ["p"], again: [] });
+    expect(countOf(byYou, rows, theRest)).toMatchObject({ listed: 1, again: 0, total: 1 });
+    // Saved as the CLI may write it, naming p but not in again.
+    const only = fromAnswer(["a", "p"], [])!;
+    expect(ticked(only, rows, theRest)).toEqual(["a", "p"]);
+    expect(answerOf(turn(only, rows, ["c"], true, theRest), rows, theRest)).toEqual({
+      keep: ["a", "c", "p"],
+      again: [],
+    });
+    // An all-but that leaves it in keeps it too.
+    const allBut = fromAnswer({ allBut: ["a"] }, [])!;
+    expect(ticked(allBut, rows, theRest)).toEqual(["c", "p"]);
+    expect(answerOf(turn(allBut, rows, ["c"], false, theRest), rows, theRest)).toEqual({
+      keep: { allBut: ["a", "b", "c"] },
+      again: [],
+    });
+    // One listed once the rest is unticked comes in unticked, as any other.
+    const restOff = turn(allBut, rows, [rest], false, theRest);
+    const later = [...rows, row("q", { preselected: false, pasted: true })];
+    expect(ticked(restOff, later, theRest)).toEqual(["c", "p"]);
+    const also = fromAnswer({ preselected: { also: ["p"] } }, [])!;
+    expect(ticked(also, rows, capped)).toEqual(["a", "c", "p"]);
+    expect(answerOf(turn(also, rows, ["c"], false, capped), rows, capped)).toEqual({
+      keep: { preselected: { but: ["c"], also: ["p"] } },
       again: [],
     });
   });

@@ -107,6 +107,7 @@ import {
   fresh,
   invert,
   isTicked,
+  hadOrPasted,
   untickedByYou,
   onlyFirst,
   profilesOf,
@@ -303,9 +304,8 @@ export function EntryList({
           ...e,
           id,
           preselected: preselected ? preselected.has(id) : e.preselected === true,
-          // Another link of the paste downloads it: it starts unticked, and Select all and Only
-          // the first n leave it, as one you have; ticked anyway, the duplicates choice decides.
-          had: (v ? v.had === true : e.had === true) || e.pastedAs !== undefined,
+          had: v ? v.had === true : e.had === true,
+          pasted: e.pastedAs !== undefined,
           pastedBy: e.pastedAs === undefined ? undefined : e.pastedAs.input + 1,
           out: v ? v.out !== undefined : e.out !== undefined,
           why: v
@@ -501,7 +501,7 @@ export function EntryList({
           turn(
             ticks,
             entries,
-            tickable.flatMap((r) => (value && r.original.had ? [] : [r.id])),
+            tickable.flatMap((r) => (value && hadOrPasted(r.original) ? [] : [r.id])),
             value,
             restOf,
           ),
@@ -511,9 +511,10 @@ export function EntryList({
   const inverted = filtered
     ? tickable.map((r) => r.id)
     : [...entries.map((e) => e.id), ...(restOf ? [rest] : [])];
-  const canInvert = (!filtered && restOf !== undefined) || tickable.some((r) => !r.original.had);
+  const canInvert =
+    (!filtered && restOf !== undefined) || tickable.some((r) => !hadOrPasted(r.original));
   const allOn =
-    tickable.every((r) => r.original.had || isTicked(ticks, r.original, restOf)) &&
+    tickable.every((r) => hadOrPasted(r.original) || isTicked(ticks, r.original, restOf)) &&
     (filtered || !restOf || (restTicked(ticks, restOf) && !restCapped(ticks, restOf)));
   // Gives these rows a profile; the download's own takes them back.
   const give = (ids: ReadonlyArray<string>, key: ProfileKey) =>
