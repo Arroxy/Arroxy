@@ -7686,7 +7686,7 @@ export const makeLibrary = (
     // copy, keeps the old file), or, for another container, moved to a free
     // name under the file's stem with the old file going to the trash; then
     // records the new hash and what the file now embeds and cuts.  Journaled
-    // with both hashes first, and carried through by `finishReplace`, which
+    // with both hashes first, and carried through under the result's lock, which
     // checks the delivered file's whole hash before it touches it, so a
     // crash, or a failure once the remade file is in place, is finished at
     // the next start or once the volume is back, never losing both files.
@@ -7752,39 +7752,55 @@ export const makeLibrary = (
         // it will write: this one waits for it rather than journal over it.
         else if ((yield* sql`SELECT 1 FROM library_replacing WHERE result = ${result}`).length > 0)
           return yield* held(true);
-        const r = (yield* sql<{ deleted: number | null }>`
-          SELECT deleted FROM library_results WHERE id = ${result}`)[0];
-        if (r === undefined || r.deleted !== null)
-          return { _tag: "refused", why: "deleted" } as const;
-        const f = (yield* sql<{ path: string; volume: string; hash: string }>`
-          SELECT path, volume, hash FROM library_files
-          WHERE result = ${result} AND output = 'media' ORDER BY length(path), path`)[0];
-        if (f === undefined) return { _tag: "refused", why: "not_found" } as const;
-        if (from !== undefined && from !== f.hash)
-          return { _tag: "refused", why: "changed" } as const;
-        if (made.volume !== f.volume)
-          return yield* Effect.die("a remade file lies on another volume than its result");
-        const mount = yield* host.mountOf(f.volume, true);
+        // The result's media file as its record names it, or why it can't
+        // be replaced.
+        const check = Effect.gen(function* () {
+          const r = (yield* sql<{ deleted: number | null }>`
+            SELECT deleted FROM library_results WHERE id = ${result}`)[0];
+          if (r === undefined || r.deleted !== null)
+            return { _tag: "refused", why: "deleted" } as const;
+          const f = (yield* sql<{ path: string; volume: string; hash: string }>`
+            SELECT path, volume, hash FROM library_files
+            WHERE result = ${result} AND output = 'media' ORDER BY length(path), path`)[0];
+          if (f === undefined) return { _tag: "refused", why: "not_found" } as const;
+          if (from !== undefined && from !== f.hash)
+            return { _tag: "refused", why: "changed" } as const;
+          if (made.volume !== f.volume)
+            return yield* Effect.die("a remade file lies on another volume than its result");
+          return { _tag: "file", ...f } as const;
+        });
+        const early = yield* check;
+        if (early._tag !== "file") return early;
+        const mount = yield* host.mountOf(made.volume, true);
         if (mount === undefined) return { _tag: "offline" } as const;
         const madeAt = path.join(mount, made.within);
-        const ext = path.extname(f.path);
-        const dest =
-          ext.slice(1).toLowerCase() === made.ext.toLowerCase()
-            ? f.path
-            : path.join(path.dirname(f.path), `${path.basename(f.path, ext)}.${made.ext}`);
         const hash = yield* disk.hash(madeAt);
         const size = (yield* disk.stat(madeAt))?.size;
         if (size === undefined) return { _tag: "lost" } as const;
-        yield* sql`
-          INSERT OR REPLACE INTO library_replacing
-            (result, task, volume, source, dest, old, old_hash, new_hash, size, arrived, record)
-          VALUES (${result}, ${task}, ${f.volume}, ${made.within}, ${dest},
-            ${f.path}, ${f.hash}, ${hash}, ${size},
-            ${made.arrived === undefined ? null : JSON.stringify(made.arrived)}, ${JSON.stringify(record)})`;
-        const ended = (yield* finishReplace(result))!;
-        // Only a task's end revokes, and it waits for the task's delivery.
-        if (ended._tag === "revoked") return yield* Effect.die("a replace revoked while it ran");
-        return ended;
+        // The remade file is the task's own, so it is hashed outside the
+        // lock; the record's checks and the journal are one step under it,
+        // so no other replace lands or journals between them.
+        return yield* Effect.gen(function* () {
+          if ((yield* sql`SELECT 1 FROM library_replacing WHERE result = ${result}`).length > 0)
+            return yield* held(false);
+          const f = yield* check;
+          if (f._tag !== "file") return f;
+          const ext = path.extname(f.path);
+          const dest =
+            ext.slice(1).toLowerCase() === made.ext.toLowerCase()
+              ? f.path
+              : path.join(path.dirname(f.path), `${path.basename(f.path, ext)}.${made.ext}`);
+          yield* sql`
+            INSERT INTO library_replacing
+              (result, task, volume, source, dest, old, old_hash, new_hash, size, arrived, record)
+            VALUES (${result}, ${task}, ${f.volume}, ${made.within}, ${dest},
+              ${f.path}, ${f.hash}, ${hash}, ${size},
+              ${made.arrived === undefined ? null : JSON.stringify(made.arrived)}, ${JSON.stringify(record)})`;
+          const ended = (yield* finishJournal(result))!;
+          // Only a task's end revokes, and it waits for the task's delivery.
+          if (ended._tag === "revoked") return yield* Effect.die("a replace revoked while it ran");
+          return ended;
+        }).pipe(inResult(result));
       }).pipe(Effect.catchIf(isOffline, () => Effect.succeed(offline))),
 
     settleReplacing,

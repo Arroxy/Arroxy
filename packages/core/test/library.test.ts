@@ -1202,6 +1202,61 @@ it.effect(
     }),
 );
 
+// Two replaces of one result that overlap: one has checked the record and
+// is hashing its remade file when the other journals and starts to carry.
+it.effect(
+  "of two replaces of one result that overlap, the one that journals first lands and the other is refused changed",
+  () =>
+    Effect.gen(function* () {
+      const { library, making, deliver, folder, dir } = yield* setup;
+      yield* library.begin(making("t1"), 1);
+      const d = yield* deliver("t1");
+      const old = d.files[0]!.path;
+      const read = yield* library.reworkable(d.result, undefined);
+      if (read._tag !== "ready") return yield* Effect.die("not ready");
+      const later = path.join(dir, "work", "t2", "media.mkv");
+      fs.mkdirSync(path.dirname(later), { recursive: true });
+      fs.writeFileSync(later, "remade by the remake");
+      // Each hash of `file` waits, once, until `go`.
+      const gate = (file: string) => ({
+        file,
+        entered: Promise.withResolvers<void>(),
+        go: Promise.withResolvers<void>(),
+        used: false,
+      });
+      const atLater = gate(later);
+      const atOld = gate(old);
+      const real = fileOps.hash;
+      fileOps.hash = async (f, ...rest) => {
+        for (const g of [atLater, atOld])
+          if (f === g.file && !g.used) {
+            g.used = true;
+            g.entered.resolve();
+            await g.go.promise;
+          }
+        return real(f, ...rest);
+      };
+      yield* Effect.addFinalizer(() => Effect.sync(() => void (fileOps.hash = real)));
+      const b = yield* Effect.forkChild(
+        library.replace("t2", d.result, { from: later, ext: "mkv" }, reworked, read.hash),
+      );
+      yield* Effect.promise(() => atLater.entered.promise);
+      const a = yield* Effect.forkChild(
+        library.replace("t1", d.result, remake(dir), reworked, read.hash),
+      );
+      // The first carries its journal, at the old file's hash, when the other goes on.
+      yield* Effect.promise(() => atOld.entered.promise);
+      atLater.go.resolve();
+      atOld.go.resolve();
+      const first = yield* Fiber.join(a);
+      const other = yield* Fiber.join(b);
+      expect(first).toEqual({ _tag: "replaced", path: old });
+      expect(other).toEqual({ _tag: "refused", why: "changed" });
+      expect(fs.readdirSync(folder)).toEqual(["One.mp4"]);
+      expect(fs.readFileSync(old, "utf8")).toBe("remade with subtitles");
+    }),
+);
+
 // A same-container replace puts the old file aside before the remade one
 // takes its name, so a crash between the two moves loses neither: the next
 // start finishes the move, or puts the old file back when the rework was
