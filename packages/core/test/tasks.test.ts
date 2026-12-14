@@ -10757,6 +10757,19 @@ it.effect("a failure's fix that runs an action's remake again is marked as delet
     expect(actions.find((a: Rec) => a["code"] === "set_up_again")).toMatchObject({
       deletes: true,
     });
+    // And Use Arroxy's own and retry, when the user's own tool is gone.
+    const id = added["tasks"][0]["ref"]["id"] as string;
+    h.fail.with = { code: "own_tool_missing", params: { tool: "ffmpeg", path: "/gone/ffmpeg" } };
+    yield* h.call("edit", { batch: [{ ref: { _tag: "task", id }, patch: { retry: true } }] });
+    const again = yield* h.until(
+      id,
+      (r) =>
+        r["state"]["_tag"] === "failed" && r["state"]["failure"]["code"] === "own_tool_missing",
+    );
+    const reset = (again["state"]["failure"]["actions"] as ReadonlyArray<Rec>).find(
+      (a) => a["code"] === "reset_tool_and_retry",
+    )!;
+    expect(reset).toMatchObject({ deletes: true });
   }),
 );
 
