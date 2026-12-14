@@ -925,14 +925,14 @@ it.effect(
         ]);
       for (const [url, why, reason] of [
         ["socks4://10.0.0.1:1080", "socks4", "SOCKS4 isn't supported"],
-        ["ftp://10.0.0.1:21", "kind", "Not a kind of proxy Arroxy uses"],
-        ["not a proxy", "unreadable", "Not an address"],
-        ["https://example.com/proxy.pac", "unreadable", "Not an address"],
-        ["127.0.0.1:99999", "unreadable", "Not an address"],
-        ["socks5://127.0.0.1:0", "unreadable", "Not an address"],
+        ["ftp://10.0.0.1:21", "kind", "not a kind of proxy Arroxy uses"],
+        ["not a proxy", "unreadable", "not an address"],
+        ["https://example.com/proxy.pac", "unreadable", "not an address"],
+        ["127.0.0.1:99999", "unreadable", "not an address"],
+        ["socks5://127.0.0.1:0", "unreadable", "not an address"],
         // Hosts no URL holds, which the core's HTTP client would throw on.
-        ["192.168.1.300:8080", "unreadable", "Not an address"],
-        ["http://a\\b:pw@10.0.0.2:8080", "unreadable", "Not an address"],
+        ["192.168.1.300:8080", "unreadable", "not an address"],
+        ["http://a\\b:pw@10.0.0.2:8080", "unreadable", "not an address"],
       ] as const)
         expect(yield* route(url)).toEqual({
           _tag: "invalid",

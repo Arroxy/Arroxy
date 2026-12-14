@@ -30,6 +30,7 @@ import {
   arr,
   type Def,
   enumOf,
+  phrasesOf,
   type Fields,
   fill,
   type In,
@@ -216,9 +217,9 @@ const counted = { count: Tallied, of: OwnJsonObject };
 // file with no fragments to find a time in; `unsupported`, a protocol or
 // downloader that fetches no part.
 const noPart = {
-  reason: enumOf("NoPartReason", {
-    no_index: "The site serves it as one file that can't be cut while downloading",
-    unsupported: "The way the site serves it doesn't let a part be downloaded",
+  reason: phrasesOf("NoPartReason", {
+    no_index: "the site serves it as one file that can't be cut while downloading",
+    unsupported: "the way the site serves it doesn't let a part be downloaded",
   }).strict,
 };
 // Subtitle tracks a person picked, each by its part id and the language and
@@ -823,14 +824,14 @@ export const extraEnds = {
 // Rework remakes only a result Arroxy can read as it delivered it, made by
 // the task asking, and never cuts one twice: Download again makes a fresh
 // copy (ARCHITECTURE.md, Library, "Rework remakes").
-const ReworkRefused = enumOf("ReworkRefused", {
-  not_found: "The file wasn't found",
-  deleted: "The result was deleted",
-  changed: "The file changed since Arroxy delivered it",
-  cut: "The file is already cut",
-  nothing: "Nothing to remake",
-  other_task: "Another task made the file; this one had it",
-  split: "It was split into chapters",
+const ReworkRefused = phrasesOf("ReworkRefused", {
+  not_found: "the file wasn't found",
+  deleted: "the result was deleted",
+  changed: "the file changed since Arroxy delivered it",
+  cut: "the file is already cut",
+  nothing: "nothing to remake",
+  other_task: "another task made the file; this one had it",
+  split: "it was split into chapters",
 });
 // Why a rework ended without making its output again: the failure that
 // ended it, with that code's own params, or this.
@@ -870,11 +871,11 @@ const ExtraReason = reasonOf("ExtraReason", [holds, failures, extraEnds]);
 const EarlierReason = reasonOf("EarlierReason", [holds, failures]);
 const ReworkReason = reasonOf("ReworkReason", [failures, reworkEnds]);
 export const WalkReason = reasonOf("WalkReason", [failures]);
-export const SeedingProblem = enumOf("SeedingProblem", {
-  port_closed: "The incoming port is closed",
-  tracker_error: "A tracker refused the torrent",
-  no_peers: "No peer has asked for pieces",
-  disk_error: "The files can't be read",
+export const SeedingProblem = phrasesOf("SeedingProblem", {
+  port_closed: "the incoming port is closed",
+  tracker_error: "a tracker refused the torrent",
+  no_peers: "no peer has asked for pieces",
+  disk_error: "the files can't be read",
 });
 
 // What the upgrade from old Arroxy brought over and left behind, as
@@ -913,16 +914,16 @@ export const ImportLeft = enumOf("ImportLeft", {
   kept_yours: "One you had already changed here, which stays as you set it",
   explore_hidden: "Explore turned off: it always shows here",
 });
-export const ImportFailed = enumOf("ImportFailed", {
+export const ImportFailed = phrasesOf("ImportFailed", {
   permission: "Arroxy isn't allowed to read old Arroxy's settings",
-  io: "Old Arroxy's settings couldn't be read",
-  not_a_file: "Old Arroxy's settings aren't a file",
-  timed_out: "Reading old Arroxy's settings took too long",
-  too_large: "Old Arroxy's settings file is too large",
-  unparsable: "Old Arroxy's settings file is damaged",
-  interrupted: "The import stopped before it finished",
-  error: "The import ran into an error",
-  gone: "Old Arroxy's settings are no longer there",
+  io: "old Arroxy's settings couldn't be read",
+  not_a_file: "old Arroxy's settings aren't a file",
+  timed_out: "reading old Arroxy's settings took too long",
+  too_large: "old Arroxy's settings file is too large",
+  unparsable: "old Arroxy's settings file is damaged",
+  interrupted: "the import stopped before it finished",
+  error: "the import ran into an error",
+  gone: "old Arroxy's settings are no longer there",
 });
 export const ImportLeftLine = struct({
   code: ImportLeft,
@@ -1278,7 +1279,7 @@ export const notices = {
     path: SitePathText,
     from: SitePathText.annotateKey({ description: "Where the record showed it before" }),
     ...output,
-    by: enumOf("RelocatedBy", {
+    by: phrasesOf("RelocatedBy", {
       id: "the same file, moved on its drive",
       hash: "the same contents",
       key: "Arroxy's mark for this item is in it",
@@ -1325,7 +1326,7 @@ export const notices = {
   mark_not_kept: c(
     "folder",
     "This drive can't keep the mark that a file came from the internet, so {system} won't check it before it opens",
-    { system: enumOf("MarkSystem", { windows: "Windows", macos: "macOS" }).strict },
+    { system: phrasesOf("MarkSystem", { windows: "Windows", macos: "macOS" }).strict },
   ),
   // Delivered uncut: SponsorBlock had no segments for it yet, or couldn't
   // be reached within the wait it gets.
@@ -1364,7 +1365,7 @@ export const notices = {
   // The file is made with the other tracks.
   subtitle_left_out: c("site", "The {language} subtitles were left out: {why}", {
     language: SiteText,
-    why: enumOf("SubtitleLeftOut", {
+    why: phrasesOf("SubtitleLeftOut", {
       no_words: "they hold no words",
       unreadable: "they couldn't be read",
     }).strict,
@@ -1508,10 +1509,10 @@ export const notices = {
   ), // action reset_tool
   own_tool_missing: c("tool", ownToolMissing.message, ownToolMissing.params), // action reset_tool
   manifest_rejected: c("tool", "Arroxy refused an update of its tools: {why}", {
-    why: enumOf("ManifestRejection", {
-      signature: "Its signature didn't check",
-      older: "It is older than the list in use",
-      expired: "It has expired",
+    why: phrasesOf("ManifestRejection", {
+      signature: "its signature didn't check",
+      older: "it is older than the list in use",
+      expired: "it has expired",
     }).strict,
   }),
   seeding: c("network", "Seeding: {problem}", { problem: SeedingProblem.strict }),
@@ -1683,7 +1684,7 @@ export const notices = {
   // dismiss it carries while no client has dismissed that one.
   update_not_downloaded: c("update", "Arroxy {version} didn't download: {why}", {
     version: OwnText,
-    why: enumOf("UpdateNotDownloaded", updateNotDownloaded).strict,
+    why: phrasesOf("UpdateNotDownloaded", updateNotDownloaded).strict,
   }),
   earlier_entries: c("choice", "The edit applies from today; earlier entries can be added once"), // action add_earlier_entries
   // An edit of an entry filter that a list task's walk reads: the entries
@@ -1755,7 +1756,7 @@ export const installManagers = {
   dnf: "DNF",
   pacman: "pacman",
 };
-const InstallManager = enumOf("InstallManager", installManagers);
+const InstallManager = phrasesOf("InstallManager", installManagers);
 // Back's and Follow's profile, removed since the download read it, which a
 // client words after the profile's name (`action_removed` in its catalog).
 const removedParam = Schema.optionalKey(
@@ -2609,12 +2610,12 @@ export const skips = {
   // A list's answer naming what it can't: the walk's listing, the list's
   // positions and what the answer keeps decide.
   pick_refused: e("The answer can't name those entries: {why}", {
-    why: enumOf("PickRefused", {
-      past_listing: "A range reaches past what is listed: list more first",
-      range_reversed: "A range counts backwards, such as 3-1: write it as 1-3",
-      positions_change: "This list's positions change at each listing: name entries by id",
+    why: phrasesOf("PickRefused", {
+      past_listing: "a range reaches past what is listed; list more first",
+      range_reversed: "a range counts backwards, such as 3-1; write it as 1-3",
+      positions_change: "this list's positions change at each listing; name entries by id",
       again_not_kept: "Download again names an entry the answer doesn't keep",
-      again_list: "Download again names a list: name its entries",
+      again_list: "Download again names a list; name its entries",
     }).strict,
   }),
   // A list's answer naming one entry both to leave out of the preselection
@@ -2656,10 +2657,10 @@ export const skips = {
   // changed since Arroxy made it that would go for good, which it never does.
   not_trashed: e("{path} couldn't go to the trash: {why}", {
     path: SitePathText,
-    why: enumOf("NotTrashed", {
-      offline: "On a volume that isn't mounted",
-      refused: "The trash refused it",
-      changed: "Changed since Arroxy made it",
+    why: phrasesOf("NotTrashed", {
+      offline: "on a volume that isn't mounted",
+      refused: "the trash refused it",
+      changed: "changed since Arroxy made it",
     }).strict,
   }),
   // A result's file that the trash of its drive wouldn't take, so removing the
@@ -2668,9 +2669,9 @@ export const skips = {
   // but for those already in the trash when a drive's was turned off midway.
   goes_for_good: e("{path} would be deleted for good: {why}", {
     path: SitePathText,
-    why: enumOf("NoTrash", {
-      no_trash: "Its drive has no trash",
-      too_large: "It is too large for its drive's trash",
+    why: phrasesOf("NoTrash", {
+      no_trash: "its drive has no trash",
+      too_large: "it is too large for its drive's trash",
     }).strict,
   }), // action delete_for_good
   // One a person agreed to delete for good that is still there, such as a
@@ -2712,13 +2713,13 @@ export const skips = {
   // where Arroxy can't look.
   not_located: e("{path} wasn't found: {why}", {
     path: SitePathText,
-    why: enumOf("NotLocated", {
-      not_found: "None of the folders Arroxy looks in holds it",
-      offline: "Its drive isn't connected",
-      folder_offline: "A folder Arroxy looks in didn't answer",
-      unreadable: "The picked file couldn't be read",
-      missing: "No file is at the picked path",
-      taken: "The picked file is another download's, or another part of this one",
+    why: phrasesOf("NotLocated", {
+      not_found: "none of the folders Arroxy looks in holds it",
+      offline: "its drive isn't connected",
+      folder_offline: "a folder Arroxy looks in didn't answer",
+      unreadable: "the picked file couldn't be read",
+      missing: "no file is at the picked path",
+      taken: "the picked file is another download's, or another part of this one",
     }).strict,
     file: Schema.optionalKey(SitePathText.annotateKey({ description: "The file the user picked" })),
     candidates: Schema.optionalKey(
@@ -2736,26 +2737,26 @@ export const skips = {
   // `no_display` the computer has no display to open it on, as a server hasn't,
   // `failed` the computer's opener couldn't be started.
   not_opened: e("Not opened: {why}", {
-    why: enumOf("NotOpened", {
-      not_here: "Only a client on the computer Arroxy runs on can open a file",
-      not_done: "The download isn't finished",
-      no_file: "Its file isn't there",
-      offline: "Its drive isn't connected",
-      refused: "This computer won't open that path",
-      shown: "It was shown in its folder instead",
-      no_app: "No app on this computer opens this kind of file, so its folder was shown",
-      no_display: "The computer Arroxy runs on has no screen to open it on",
-      failed: "The computer's opener couldn't be started",
+    why: phrasesOf("NotOpened", {
+      not_here: "only a client on the computer Arroxy runs on can open a file",
+      not_done: "the download isn't finished",
+      no_file: "its file isn't there",
+      offline: "its drive isn't connected",
+      refused: "this computer won't open that path",
+      shown: "it was shown in its folder instead",
+      no_app: "no app on this computer opens this kind of file, so its folder was shown",
+      no_display: "the computer Arroxy runs on has no screen to open it on",
+      failed: "the computer's opener couldn't be started",
     }).strict,
   }),
   not_a_tool_file: e("{path} isn't a file Arroxy can run: {why}", {
     path: PathText,
-    why: enumOf("NotAToolFile", {
-      missing: "Nothing is there",
-      not_a_file: "It isn't a file",
-      not_executable: "It can't be run",
-      relative: "It isn't a full path",
-      no_ffprobe: "No ffprobe is beside it",
+    why: phrasesOf("NotAToolFile", {
+      missing: "nothing is there",
+      not_a_file: "it isn't a file",
+      not_executable: "it can't be run",
+      relative: "it isn't a full path",
+      no_ffprobe: "no ffprobe is beside it",
     }).strict,
   }),
   // A write of the `cookies_file` setting naming a path that holds no file:
@@ -2763,9 +2764,9 @@ export const skips = {
   // `not_a_file`, something is, such as a folder, a FIFO or a device.
   no_file_at: e("Arroxy can't read cookies from {path}: {why}", {
     path: PathText,
-    why: enumOf("NoFileAt", {
-      missing: "Nothing is there",
-      not_a_file: "It isn't a file",
+    why: phrasesOf("NoFileAt", {
+      missing: "nothing is there",
+      not_a_file: "it isn't a file",
     }).strict,
   }),
   want_in_batch: e("A managedBy batch never writes wants"),
@@ -2949,11 +2950,11 @@ export const suggestions = {
 
 // Whether a resolved choice can change now on its task, and how
 // (editability: the choice's first reader and the task's state).
-export const FixedWhy = enumOf("FixedWhy", {
-  started: "Its step has started",
-  downloaded_part: "The downloaded part holds it; Start over changes it",
-  delivered: "Delivered; Download again changes it",
-  outcome: "A remake's outcome was fixed when it was added; another action makes another",
+export const FixedWhy = phrasesOf("FixedWhy", {
+  started: "its step has started",
+  downloaded_part: "the downloaded part holds it; Start over changes it",
+  delivered: "delivered; Download again changes it",
+  outcome: "a remake's outcome was fixed when it was added; another action makes another",
 });
 export const editability = {
   changes_now: e("Changes now"),

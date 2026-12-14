@@ -1726,7 +1726,11 @@ const resolvedHeight = {
   source: "built_in",
   reason: { code: "built_in", message: "What the built-in profile ships" },
   beneath: { value: "any", layer: "shipped", source: "automatic" },
-  editable: { code: "fixed", params: { why: "delivered" }, message: "Fixed: delivered" },
+  editable: {
+    code: "fixed",
+    params: { why: "delivered" },
+    message: "Fixed: delivered; Download again changes it",
+  },
 };
 const planned = {
   offer: "sample",

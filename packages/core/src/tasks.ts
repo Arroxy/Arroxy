@@ -9826,7 +9826,9 @@ export const makeTasks = (
 
   // ---- Actions: a code and one call, built from the verb table.
 
-  const actionMessage = (code: string) => actions[code as keyof typeof actions]?.message ?? code;
+  // A verb's entry in the actions table, which `english` words it from.
+  const actionEntry = (code: string) => actions[code as keyof typeof actions] ?? { message: code };
+  const actionMessage = (code: string) => actionEntry(code).message;
   // A list action's `{kind}` as its English message words it.
   const listKindWords = (kind: string) => ({
     kind: (listWords as Readonly<Record<string, string>>)[kind] ?? kind,
@@ -9941,7 +9943,7 @@ export const makeTasks = (
             message:
               params === undefined
                 ? actionMessage(code)
-                : english(actionMessage(code), listKindWords(params.kind)),
+                : english(actionEntry(code), listKindWords(params.kind)),
             // The list isn't listed again yet, so its size is unknown: the
             // add's Download over it asks the person's yes first, as it
             // would over a link not looked up.
@@ -10081,7 +10083,7 @@ export const makeTasks = (
                 {
                   code: "choose_list",
                   params: { kind: kindOf(toList) },
-                  message: english(actionMessage("choose_list"), listKindWords(kindOf(toList))),
+                  message: english(actionEntry("choose_list"), listKindWords(kindOf(toList))),
                   call: { _tag: "edit", batch: [switchTo(toList, "list")] },
                 },
               ]
@@ -10912,7 +10914,7 @@ export const makeTasks = (
       const name = rec === undefined ? profile : rec.message;
       return {
         ...coded(actions, code, { profile, ...(removed ? { removed: true as const } : {}) }),
-        message: english(actions[code].message, {
+        message: english(actions[code], {
           profile: removed ? `${name} (removed)` : name,
         }),
       };
@@ -14124,7 +14126,7 @@ export const makeTasks = (
       id: randomId("n"),
       code,
       ...(Object.keys(params).length === 0 ? {} : { params }),
-      message: english(entry?.message ?? code, params),
+      message: english(entry ?? { message: code }, params),
       cause: entry?.cause ?? "choice",
       at: rfc3339(at),
       actions: acts,
@@ -14354,7 +14356,7 @@ export const makeTasks = (
                 return {
                   code: "rework",
                   params: { output: "media" },
-                  message: english(actionMessage("rework"), { output: "media" }),
+                  message: english(actionEntry("rework"), { output: "media" }),
                   ...deletesMarkOver(call, reworks.length),
                   call,
                 };
@@ -15125,7 +15127,7 @@ export const makeTasks = (
           : {}),
       },
       message:
-        english(actionMessage(code), { site }) +
+        english(actionEntry(code), { site }) +
         fixWords(source) +
         (other === undefined ? "" : clearsWords(other.account)),
     };
@@ -15162,7 +15164,7 @@ export const makeTasks = (
   const takeLanguages = (t: TaskRow, languages: ReadonlyArray<string>) => ({
     code: "take_languages",
     params: { languages },
-    message: english(actionMessage("take_languages"), { languages: languages.join(", ") }),
+    message: english(actionEntry("take_languages"), { languages: languages.join(", ") }),
     call: taskCall(t, { choices: { "subtitles.languages": languages }, retry: true }),
   });
   // A picked subtitle track gone from the offer: Pick again asks the exact
@@ -15201,7 +15203,7 @@ export const makeTasks = (
             {
               code: "use_track_languages",
               params: { languages: rule["subtitles.languages"] },
-              message: english(actionMessage("use_track_languages"), {
+              message: english(actionEntry("use_track_languages"), {
                 languages: rule["subtitles.languages"].join(", "),
               }),
               call: taskCall(t, {
@@ -15224,7 +15226,7 @@ export const makeTasks = (
     return {
       code: "rework",
       params: { output: "media" },
-      message: english(actionMessage("rework"), { output: "media" }),
+      message: english(actionEntry("rework"), { output: "media" }),
       ...deletesMark(call),
       call,
     };
@@ -15248,7 +15250,7 @@ export const makeTasks = (
   const showSetting = (setting: string) => ({
     code: "show_setting",
     params: { setting },
-    message: english(actionMessage("show_setting"), { setting }),
+    message: english(actionEntry("show_setting"), { setting }),
   });
   const noticeActions = (
     code: string,
@@ -15305,7 +15307,7 @@ export const makeTasks = (
               {
                 code: "take_kind",
                 params: { kind: k },
-                message: english(actionMessage("take_kind"), listKindWords(k)),
+                message: english(actionEntry("take_kind"), listKindWords(k)),
                 call: taskCall(t, { again: { kind: k } }),
               },
             ];
@@ -15334,7 +15336,7 @@ export const makeTasks = (
           {
             code: "always_for_site",
             params: { site: params["site"] },
-            message: english(actionMessage("always_for_site"), { site: String(params["site"]) }),
+            message: english(actionEntry("always_for_site"), { site: String(params["site"]) }),
             call: {
               _tag: "edit",
               batch: [{ ref: { _tag: "signin", site: params["site"] }, patch: { use: "better" } }],
@@ -15425,7 +15427,7 @@ export const makeTasks = (
           {
             code: "make_extra",
             params: { output },
-            message: english(actionMessage("make_extra"), { output }),
+            message: english(actionEntry("make_extra"), { output }),
             call: taskCall(t, on ? { retry: true } : { choices: { [key]: true }, retry: true }),
           },
         ];
@@ -15530,7 +15532,7 @@ export const makeTasks = (
             {
               code: "use_own_key",
               params: { site: String(p["site"]) },
-              message: english(actionMessage("use_own_key"), { site: String(p["site"]) }),
+              message: english(actionEntry("use_own_key"), { site: String(p["site"]) }),
             },
           ],
     folder_full: (_p, t, c) => pickHeld(t, c),
@@ -15569,7 +15571,7 @@ export const makeTasks = (
             {
               code: "always_sign_in",
               params: { site: p["site"] },
-              message: english(actionMessage("always_sign_in"), { site: String(p["site"]) }),
+              message: english(actionEntry("always_sign_in"), { site: String(p["site"]) }),
               call: {
                 _tag: "edit",
                 batch: [{ ref: { _tag: "signin", site: p["site"] }, patch: { use: "always" } }],
@@ -15675,7 +15677,7 @@ export const makeTasks = (
     {
       code: "set_up_again",
       params: { tool: p["tool"] },
-      message: english(actionMessage("set_up_again"), { tool: String(p["tool"]) }),
+      message: english(actionEntry("set_up_again"), { tool: String(p["tool"]) }),
       call: toolFixCall({ ref: { _tag: "queue" }, patch: { retryTool: p["tool"] } }, p["tool"]),
     },
   ];
@@ -15687,7 +15689,7 @@ export const makeTasks = (
           {
             code: "show_folder",
             params: { path: p["path"] },
-            message: english(actionMessage("show_folder"), { path: p["path"] }),
+            message: english(actionEntry("show_folder"), { path: p["path"] }),
           },
         ]
       : []),
@@ -15698,7 +15700,7 @@ export const makeTasks = (
     {
       code: "reset_tool_and_retry",
       params: { tool: p["tool"] },
-      message: english(actionMessage("reset_tool_and_retry"), { tool: String(p["tool"]) }),
+      message: english(actionEntry("reset_tool_and_retry"), { tool: String(p["tool"]) }),
       call: toolFixCall(
         { ref: { _tag: "setting", key: `tools.${String(p["tool"])}` }, patch: { value: null } },
         p["tool"],
@@ -15721,7 +15723,7 @@ export const makeTasks = (
           path: f.path,
           ...(f.version === undefined ? {} : { version: f.version }),
         },
-        message: english(actionMessage("use_found_tool_and_retry"), {
+        message: english(actionEntry("use_found_tool_and_retry"), {
           tool: f.tool,
           path: f.path,
         }),
@@ -15736,7 +15738,7 @@ export const makeTasks = (
   const turnOnSignIn = (p: Obj, t: TaskRow, retry = true) => ({
     code: "turn_on_sign_in",
     params: { site: p["site"] },
-    message: english(actionMessage("turn_on_sign_in"), { site: String(p["site"]) }),
+    message: english(actionEntry("turn_on_sign_in"), { site: String(p["site"]) }),
     call: {
       _tag: "edit",
       batch: [
@@ -15872,7 +15874,7 @@ export const makeTasks = (
 
   const editableView = (e: Editable) => ({
     ...e,
-    message: english(editability[e.code].message, "params" in e ? e.params : undefined),
+    message: english(editability[e.code], "params" in e ? e.params : undefined),
   });
 
   // A resolved value as a record says it: a `none` as `none`.
@@ -15911,7 +15913,7 @@ export const makeTasks = (
             reason: {
               ...reason,
               message: english(
-                reasons[reason.code].message,
+                reasons[reason.code],
                 "params" in reason ? reason.params : undefined,
               ),
             },
@@ -15938,7 +15940,7 @@ export const makeTasks = (
                   inactive: {
                     ...why,
                     message: english(
-                      inactiveCodes[why.code].message,
+                      inactiveCodes[why.code],
                       "params" in why ? why.params : undefined,
                     ),
                   },
@@ -15949,7 +15951,7 @@ export const makeTasks = (
                   refused: {
                     ...refused,
                     message: english(
-                      skips[refused.code].message,
+                      skips[refused.code],
                       "params" in refused ? refused.params : undefined,
                     ),
                   },
@@ -16226,7 +16228,7 @@ export const makeTasks = (
     ...(p.preselected === undefined ? {} : { preselected: p.preselected.value }),
     why: {
       ...p.why,
-      message: english(reasons[p.why.code].message, "params" in p.why ? p.why.params : undefined),
+      message: english(reasons[p.why.code], "params" in p.why ? p.why.params : undefined),
     },
     ...(p.actsWhile === undefined ? {} : { actsWhile: p.actsWhile }),
     ...(p.own === true ? { own: true } : {}),
@@ -16252,7 +16254,7 @@ export const makeTasks = (
   // reason names what the link lacks (`lackedOf`), or `lacks`, what a
   // list's entries lack, which their merged `has` can't tell.
   const missingView = (m: Missing, lacks = lackedOf(m.kind, m.has)) => {
-    const message = english(reasons.kind_missing.message, { kind: lacks });
+    const message = english(reasons.kind_missing, { kind: lacks });
     return {
       _tag: "missing",
       message,
@@ -17518,7 +17520,7 @@ export const makeTasks = (
                     ? [
                         {
                           code: "open_file",
-                          message: english(actionMessage("open_file"), {}),
+                          message: english(actionEntry("open_file"), {}),
                           call: {
                             _tag: "edit",
                             batch: [{ ref: { _tag: "task", id: t.id }, patch: { open: true } }],
@@ -17529,7 +17531,7 @@ export const makeTasks = (
                   {
                     code: "show_folder",
                     params: { path: f.path },
-                    message: english(actionMessage("show_folder"), { path: f.path }),
+                    message: english(actionEntry("show_folder"), { path: f.path }),
                   },
                 ])
             : []),
@@ -17551,7 +17553,7 @@ export const makeTasks = (
                 {
                   code: "report_download",
                   params: { about: t.id },
-                  message: english(actionMessage("report_download"), {}),
+                  message: english(actionEntry("report_download"), {}),
                 },
               ]
             : []),
@@ -18384,7 +18386,7 @@ export const makeTasks = (
   ) => ({
     code,
     ...(Object.keys(table[code]?.params ?? {}).length === 0 ? {} : { params: params ?? {} }),
-    message: english(table[code]?.message ?? code, params),
+    message: english(table[code] ?? { message: code }, params),
   });
 
   // Names as the plan renders them, fitted by Library under the folder as
@@ -18762,7 +18764,7 @@ export const makeTasks = (
         const name =
           rec === undefined
             ? "New profile"
-            : english(suggestions.profile_edited.message, { profile: rec.message });
+            : english(suggestions.profile_edited, { profile: rec.message });
         // It names the download's profile, if any, as Update and Back do;
         // its params are there, empty, for one with none.
         out.push({
@@ -18801,7 +18803,7 @@ export const makeTasks = (
       if (rec !== undefined && rec.state === "active" && r.stale.length > 0)
         out.push({
           ...coded(actions, "update_profile", { profile: r.profile }),
-          message: english(actions.update_profile.message, { profile: rec.message }),
+          message: english(actions.update_profile, { profile: rec.message }),
           changes: shown(r.stale),
           call: {
             _tag: "edit",
@@ -19559,7 +19561,7 @@ export const makeTasks = (
       return {
         code,
         ...(params === undefined ? {} : { params }),
-        message: english(actionMessage(code), words ?? params),
+        message: english(actionEntry(code), words ?? params),
         call: {
           _tag: "add",
           ...rest,

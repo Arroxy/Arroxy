@@ -900,6 +900,6 @@ export const offerOf = (u: AppUpdate) => ({
   how: {
     code: u.how.code,
     ...(u.how.params === undefined ? {} : { params: u.how.params }),
-    message: english(updateHow[u.how.code].message, u.how.params),
+    message: english(updateHow[u.how.code], u.how.params),
   },
 });

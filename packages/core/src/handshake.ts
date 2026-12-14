@@ -179,7 +179,7 @@ export const handshake = async (socket: Duplex, view: DaemonView): Promise<Outco
         _tag: "update",
         code: answer.code,
         ...(answer.params === undefined ? {} : { params: answer.params }),
-        message: english(updates[answer.code].message, answer.params),
+        message: english(updates[answer.code], answer.params),
         done: true,
       });
       continue;

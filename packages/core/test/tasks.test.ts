@@ -11606,7 +11606,7 @@ it.effect(
 );
 
 it.effect(
-  "a result's Remove takes its files to the trash and reports it removed, after a dry run and a remove its unplugged drive refuses, which touch nothing; sent again at the old revision it's changed since, refused whole when atomic, and with none unchanged; an unknown result is not found",
+  "a result's Remove takes its files to the trash and reports it removed, after a dry run and a remove its unplugged drive refuses, saying why, which touch nothing; sent again at the old revision it's changed since, refused whole when atomic, and with none unchanged; an unknown result is not found",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -11626,7 +11626,14 @@ it.effect(
       const offline = yield* h.call("remove", { batch: [{ ref: { _tag: "result", where: {} } }] });
       expect(offline["results"][0]).toMatchObject({
         outcome: "refused",
-        skipped: [{ code: "not_trashed", params: { path: file, why: "offline" }, of: ref }],
+        skipped: [
+          {
+            code: "not_trashed",
+            params: { path: file, why: "offline" },
+            message: `${file} couldn't go to the trash: on a volume that isn't mounted`,
+            of: ref,
+          },
+        ],
       });
       h.drive.plug(h.drive.point);
       yield* TestClock.adjust("2 seconds");

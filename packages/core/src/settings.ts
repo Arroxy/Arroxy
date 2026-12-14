@@ -38,7 +38,6 @@ import { Problem as ProblemDef } from "@arroxy/contract/calls";
 import { type In, registry } from "@arroxy/contract/codec";
 import {
   actions,
-  installManagers,
   notices,
   problems as problemCodes,
   skips,
@@ -488,7 +487,7 @@ const skipOf = (
       // A code that declares params always carries `params`, `{}` when every
       // one is optional and unset, as the contract's codes require.
       ...(Object.keys(skips[code].params).length === 0 ? withParams(params) : { params }),
-      message: english(skips[code].message, params),
+      message: english(skips[code], params),
       ...(path === undefined ? {} : { path }),
       count: 1,
       of,
@@ -519,7 +518,7 @@ const noticeOf = (
   id: randomId("n"),
   code,
   params,
-  message: english(notices[code].message, shown),
+  message: english(notices[code], shown),
   cause: notices[code].cause,
   at: rfc3339(at),
   actions: [],
@@ -539,7 +538,7 @@ export const typesDiffer = (types: Iterable<Obj>, choice: string, after: unknown
 export const resetToolAction = (tool: string) => ({
   code: "reset_tool",
   params: { tool },
-  message: english(actions.reset_tool.message, { tool }),
+  message: english(actions.reset_tool, { tool }),
   call: editCall([{ ref: settingRef(`tools.${tool}`), patch: { value: null } }]),
 });
 // The answer to the usage reports question, on the notice that
@@ -600,7 +599,7 @@ const useFoundToolAction = (f: { tool: string; path: string; version?: string })
     path: f.path,
     ...(f.version === undefined ? {} : { version: f.version }),
   },
-  message: english(actions.use_found_tool.message, { tool: f.tool, path: f.path }),
+  message: english(actions.use_found_tool, { tool: f.tool, path: f.path }),
   call: editCall([{ ref: settingRef(`tools.${f.tool}`), patch: { value: f.path } }]),
 });
 // A tool's install command, which no client sends to the core: the
@@ -608,9 +607,9 @@ const useFoundToolAction = (f: { tool: string; path: string; version?: string })
 const installToolAction = (i: { tool: string; manager: string; command: string }) => ({
   code: "install_tool",
   params: { tool: i.tool, manager: i.manager, command: i.command },
-  message: english(actions.install_tool.message, {
+  message: english(actions.install_tool, {
     tool: i.tool,
-    manager: installManagers[i.manager as keyof typeof installManagers] ?? i.manager,
+    manager: i.manager,
   }),
 });
 // What a tool's own file costs, as a write that sets it reports.
@@ -1293,7 +1292,7 @@ export const makeSettings = (
       return {
         code: "ask_for_language",
         params,
-        message: english(actions.ask_for_language.message, params),
+        message: english(actions.ask_for_language, params),
         call: editCall([{ ref: { _tag: "vote" }, patch: { kind: "language", code: language } }]),
       };
     });
@@ -1410,9 +1409,7 @@ export const makeSettings = (
     const taken = new Set(others.map((q) => nameKey(label(q))));
     for (let n = 1; ; n++) {
       const name =
-        n === 1
-          ? suggestions.new_profile.message
-          : english(suggestions.new_profile_n.message, { n });
+        n === 1 ? suggestions.new_profile.message : english(suggestions.new_profile_n, { n });
       if (!taken.has(nameKey(name))) return name;
     }
   };
@@ -2105,7 +2102,7 @@ export const makeSettings = (
     const taken = new Set(others.map((g) => nameKey(shownName(g))));
     for (let n = 1; ; n++) {
       const name =
-        n === 1 ? suggestions.new_group.message : english(suggestions.new_group_n.message, { n });
+        n === 1 ? suggestions.new_group.message : english(suggestions.new_group_n, { n });
       if (!taken.has(nameKey(name))) return name;
     }
   };
@@ -2271,9 +2268,7 @@ export const makeSettings = (
                 path: [...at, "patch", "value", "url"],
                 code: "route_address",
                 params: { why: read.why },
-                message: english(problemCodes.route_address.message, {
-                  why: registry.get("RouteAddressRefusal")?.[read.why] ?? read.why,
-                }),
+                message: english(problemCodes.route_address, { why: read.why }),
               },
             ];
       }
@@ -2288,9 +2283,7 @@ export const makeSettings = (
                 path: [...at, "patch", "hotkey"],
                 code: "hotkey_os_keys",
                 params: { why },
-                message: english(problemCodes.hotkey_os_keys.message, {
-                  why: registry.get("HotkeyRefusal")?.[why] ?? why,
-                }),
+                message: english(problemCodes.hotkey_os_keys, { why }),
               },
             ];
       }
@@ -2564,7 +2557,7 @@ export const makeSettings = (
         acts.push(...(yield* makeDefaultActions(ref, revision, now, user)));
       // Duplicate: placed after it, named by a slot the client words.
       if (now.removed === undefined) {
-        const name = english(suggestions.profile_copy.message, { profile: label(now) });
+        const name = english(suggestions.profile_copy, { profile: label(now) });
         acts.push({
           ...actionOf(
             "duplicate_profile",

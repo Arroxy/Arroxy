@@ -1,5 +1,7 @@
 // The core's English: a code's message with its params put in, as
-// the contract's `fill` does, but a `site`, `tool`, `engine` or `browser`
+// the contract's `fill` does, but a param whose value is one of a
+// `phrasesOf` enum's reads as that value's message, and a `site`,
+// `tool`, `engine` or `browser`
 // param reads as its name for people (an engine by its tool's name, one of
 // Arroxy's own by `ownEngineWords`, else by its site's; a browser by its id,
 // `browserName`), and an `output` as a sentence names it (`outputWords`),
@@ -15,7 +17,7 @@
 
 import { type Schema } from "effect";
 import type { Problem } from "@arroxy/contract/calls";
-import type { In } from "@arroxy/contract/codec";
+import { type In, phraseFor } from "@arroxy/contract/codec";
 import { fill, problems } from "@arroxy/contract/codes";
 import { browserName } from "@arroxy/contract/values";
 import { siteName } from "./sites.ts";
@@ -97,8 +99,24 @@ const selected = (template: string, params: Params): string => {
   );
 };
 
-export const english = (template: string, params?: Params): string =>
-  params === undefined ? fill(template) : fill(selected(template, params), named(params));
+// A code table's entry: its message and the schema of each of its params.
+type Entry = { readonly message: string; readonly params?: object };
+
+// Each param whose schema is a `phrasesOf` enum, as its value's message.
+const phrased = (params: Params, fields: Entry["params"]): Params => {
+  let out: { [k: string]: unknown } | undefined;
+  for (const [k, v] of Object.entries(params)) {
+    const words = phraseFor((fields as { readonly [k: string]: unknown } | undefined)?.[k], v);
+    if (words !== undefined) (out ??= { ...params })[k] = words;
+  }
+  return out ?? params;
+};
+
+/** A code's entry with `params` put in, in the core's English. */
+export const english = (entry: Entry, params?: Params): string =>
+  params === undefined
+    ? fill(entry.message)
+    : fill(selected(entry.message, params), named(phrased(params, entry.params)));
 
 /** A problem by its code, with its params and its English message. */
 export const said = <const C extends keyof typeof problems>(
@@ -111,7 +129,7 @@ export const said = <const C extends keyof typeof problems>(
   return {
     code,
     ...(params === undefined ? {} : { params }),
-    message: english(problems[code].message, params),
+    message: english(problems[code], params),
   } as never;
 };
 

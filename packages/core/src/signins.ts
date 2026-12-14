@@ -1081,7 +1081,7 @@ export const makeSignIns = Effect.fn(function* (deps: {
     return {
       code,
       params,
-      message: english(actions[code].message, params),
+      message: english(actions[code], params),
       call: {
         _tag: "edit",
         batch: [
@@ -1137,7 +1137,7 @@ export const makeSignIns = Effect.fn(function* (deps: {
         inWindow: {
           code: "sign_in_in_window",
           params: { site },
-          message: english(actions.sign_in_in_window.message, { site }),
+          message: english(actions.sign_in_in_window, { site }),
         },
       };
     });
@@ -1238,7 +1238,7 @@ export const makeSignIns = Effect.fn(function* (deps: {
               ? { site, page: deps.pageOf(site), source: from, ...other }
               : { site, source: from },
           message:
-            english(actions[code].message, { site }) +
+            english(actions[code], { site }) +
             fixWords(from) +
             (other === undefined ? "" : clearsWords(other.account)),
         };
@@ -1276,7 +1276,7 @@ export const makeSignIns = Effect.fn(function* (deps: {
                     : unreadable.locked === undefined
                       ? { browser: unreadable.browser, reason: unreadable.reason }
                       : { browser: unreadable.browser },
-                message: english(notices[unreadableCode(unreadable)].message, {
+                message: english(notices[unreadableCode(unreadable)], {
                   browser: unreadable.browser,
                   ...(share === undefined
                     ? {}
@@ -1300,11 +1300,14 @@ export const makeSignIns = Effect.fn(function* (deps: {
         ref: { _tag: "signin", site },
         revision: String(row?.revision ?? 0),
         message: english(
-          state._tag === "signed_in"
-            ? "Signed in to {site}"
-            : state._tag === "expired"
-              ? "{site} signed Arroxy out"
-              : "Not signed in to {site}",
+          {
+            message:
+              state._tag === "signed_in"
+                ? "Signed in to {site}"
+                : state._tag === "expired"
+                  ? "{site} signed Arroxy out"
+                  : "Not signed in to {site}",
+          },
           { site },
         ),
         notices: shownNotices,

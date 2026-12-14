@@ -27,6 +27,7 @@ import {
   arr,
   checked,
   enumOf,
+  phrasesOf,
   lit,
   oneOf,
   opt,
@@ -65,14 +66,14 @@ export const LibraryType = annotate(
  * problem. The window words each in its own catalog, with the keys as its
  * OS shows them.
  */
-export const HotkeyRefusal = enumOf("HotkeyRefusal", {
-  typing: "Typing needs keys with Shift or nothing",
-  primaryAlone: "Other apps use Cmd or Ctrl with one key for their own commands",
+export const HotkeyRefusal = phrasesOf("HotkeyRefusal", {
+  typing: "typing needs keys with Shift or nothing",
+  primaryAlone: "other apps use Cmd or Ctrl with one key for their own commands",
   altAlone: "Alt or Option without Cmd or Ctrl types characters or opens menus",
-  redo: "Other apps redo with Cmd or Ctrl, Shift and Z",
+  redo: "other apps redo with Cmd or Ctrl, Shift and Z",
   screenshot: "macOS takes screenshots with Cmd, Shift and 3, 4 or 5",
-  reopenTab: "Browsers reopen a closed tab with Cmd or Ctrl, Shift and T",
-  plainPaste: "Other apps paste as plain text with Cmd or Ctrl, Shift and V",
+  reopenTab: "browsers reopen a closed tab with Cmd or Ctrl, Shift and T",
+  plainPaste: "other apps paste as plain text with Cmd or Ctrl, Shift and V",
   altGr: "Ctrl and Alt together type characters on Windows, as AltGr",
 });
 export type HotkeyRefusal = In<typeof HotkeyRefusal>;
@@ -215,16 +216,16 @@ export const ConvertSpeed = enumOf("ConvertSpeed", {
   slower: "Slower: a smaller file",
 });
 // A format's codecs, as the core names them for every downloader.
-export const VideoCodec = enumOf("VideoCodec", {
+export const VideoCodec = phrasesOf("VideoCodec", {
   h264: "H.264 (AVC)",
   hevc: "H.265 (HEVC)",
   vp9: "VP9",
   av1: "AV1",
   vp8: "VP8",
-  other: "Another codec",
+  other: "another codec",
 });
 // The codecs Convert makes a picture in.
-export const ConvertTarget = enumOf("ConvertTarget", {
+export const ConvertTarget = phrasesOf("ConvertTarget", {
   h264: "H.264 (AVC)",
   hevc: "H.265 (HEVC)",
   av1: "AV1",
@@ -968,10 +969,10 @@ export const ComputerProxy = oneOf([
  * (`route_address`), and holds what needs the network on one that came
  * over from old Arroxy (`proxy_unusable`).
  */
-export const RouteAddressRefusal = enumOf("RouteAddressRefusal", {
+export const RouteAddressRefusal = phrasesOf("RouteAddressRefusal", {
   socks4: "SOCKS4 isn't supported",
-  kind: "Not a kind of proxy Arroxy uses",
-  unreadable: "Not an address",
+  kind: "not a kind of proxy Arroxy uses",
+  unreadable: "not an address",
 });
 export type RouteAddressRefusal = In<typeof RouteAddressRefusal>;
 /**

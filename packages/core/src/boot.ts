@@ -21,7 +21,7 @@ export const reasonOf = (f: Failure): BootFailure => ({
   code: f.code,
   params: f.params as BootFailure["params"] & object,
   message: english(
-    bootFailures[f.code].message,
+    bootFailures[f.code],
     f.code === "no_room"
       ? { ...f.params, missing: `${Math.ceil(Number(f.params["missing"]) / 1e6)} MB` }
       : f.params,

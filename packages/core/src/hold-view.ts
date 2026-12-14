@@ -18,7 +18,7 @@ export const holdView = (h: Hold) => {
   return {
     code: h.code,
     ...(Object.keys(h.params).length === 0 ? {} : { params: h.params }),
-    message: english(entry.message, h.params),
+    message: english(entry, h.params),
     cause: entry.cause,
     movedBy: (entry.fixed?.["movedBy"] as Mover | undefined) ?? "arroxy",
     since: rfc3339(h.since),

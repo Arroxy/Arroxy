@@ -44,7 +44,6 @@ import {
   problems as problemCodes,
   refusals,
   skips,
-  updateNotDownloaded as updateNotDownloadedWhy,
 } from "@arroxy/contract/codes";
 import { commandLine } from "@arroxy/os/commandLine";
 import { english, said } from "./english.ts";
@@ -328,7 +327,7 @@ const skipEntry = (
   about?: Obj, // the record it is about besides `of` (skip-about.ts)
   // A skip that reports a reason, such as `ignored_input`, says the
   // reason's message.
-  message = english(skips[code].message, params),
+  message = english(skips[code], params),
 ) =>
   skipAbout(
     {
@@ -724,7 +723,7 @@ export const makeFront = (deps: {
   const retryToolAction = (tool: string, revision: string) => ({
     code: "retry_tool",
     params: { tool },
-    message: english(actions.retry_tool.message, { tool }),
+    message: english(actions.retry_tool, { tool }),
     call: {
       _tag: "edit",
       batch: [{ ref: { _tag: "queue" }, patch: { retryTool: tool }, revision }],
@@ -778,10 +777,7 @@ export const makeFront = (deps: {
       id: `update_not_downloaded:${version}`,
       code: "update_not_downloaded",
       params,
-      message: english(notices.update_not_downloaded.message, {
-        version,
-        why: updateNotDownloadedWhy[failed.why],
-      }),
+      message: english(notices.update_not_downloaded, params),
       cause: notices.update_not_downloaded.cause,
       at: rfc3339(failed.at),
       actions: [
@@ -798,18 +794,18 @@ export const makeFront = (deps: {
   const showSettingAction = (setting: string) => ({
     code: "show_setting",
     params: { setting },
-    message: english(actions.show_setting.message, { setting }),
+    message: english(actions.show_setting, { setting }),
   });
   const showFolderAction = (folder: string) => ({
     code: "show_folder",
     params: { path: folder },
-    message: english(actions.show_folder.message, { path: folder }),
+    message: english(actions.show_folder, { path: folder }),
   });
   // A version's release notes, which only a client shows, so it has no call.
   const releaseNotesAction = (params: { readonly version: string; readonly page: string }) => ({
     code: "release_notes",
     params,
-    message: english(actions.release_notes.message, params),
+    message: english(actions.release_notes, params),
   });
   // The import's question: its Preview, which only a client opens, and
   // Start fresh, which answers it with nothing ticked.
@@ -855,7 +851,7 @@ export const makeFront = (deps: {
   const chooseSitesAction = (params: { readonly browser: string }) => ({
     code: "choose_sites",
     params,
-    message: english(actions.choose_sites.message, params),
+    message: english(actions.choose_sites, params),
   });
   // Aurora for `device`, or, where it was given back, Arroxy's own theme in
   // its place; either way the notice is answered with it.
@@ -895,7 +891,7 @@ export const makeFront = (deps: {
   const starAction = (page: string, starred: string) => ({
     code: "star_on_github",
     params: { page },
-    message: english(actions.star_on_github.message, { page }),
+    message: english(actions.star_on_github, { page }),
     call: dismissCall(starred),
   });
   // Host's notices as the core's record carries them to a device, the
@@ -904,7 +900,7 @@ export const makeFront = (deps: {
     id: n.id,
     code: n.code,
     ...(Object.keys(n.params).length === 0 ? {} : { params: n.params }),
-    message: english(notices[n.code].message, n.params),
+    message: english(notices[n.code], n.params),
     cause: notices[n.code].cause,
     at: rfc3339(n.at),
     ...(n.needsPerson === true ? { needsPerson: true } : {}),
@@ -1097,7 +1093,7 @@ export const makeFront = (deps: {
                   {
                     code: "running",
                     params: { count: q.running.length, of: ids(q.running) },
-                    message: english(ifStopped.running.message, { count: q.running.length }),
+                    message: english(ifStopped.running, { count: q.running.length }),
                     onUpdate: ifStopped.running.fixed?.["onUpdate"] === true,
                   },
                 ],
@@ -1174,7 +1170,7 @@ export const makeFront = (deps: {
           tools: deps.tools(),
           told: told.map((n) => ({
             code: n.code,
-            message: english(notices[n.code].message, n.params),
+            message: english(notices[n.code], n.params),
             at: rfc3339(n.at),
           })),
           setups: host.setups.map((l) => ({
@@ -1709,7 +1705,7 @@ export const makeFront = (deps: {
             ...absent(ref, "thumbnail"),
             ...(t._tag === "hold"
               ? {
-                  message: `No thumbnail now. ${english(holds[t.hold.code].message, t.hold.params)}`,
+                  message: `No thumbnail now. ${english(holds[t.hold.code], t.hold.params)}`,
                 }
               : t._tag === "failed"
                 ? { message: thumbnailFailed(t.failure) }
@@ -1791,7 +1787,7 @@ export const makeFront = (deps: {
     const steps = g.steps.map((st) => ({
       code: st.code,
       ...(st.params === undefined ? {} : { params: st.params }),
-      message: english(goBackTable[st.code as keyof typeof goBackTable].message, st.params ?? {}),
+      message: english(goBackTable[st.code as keyof typeof goBackTable], st.params ?? {}),
     }));
     return {
       _tag: "rollback",
@@ -2091,7 +2087,7 @@ export const makeFront = (deps: {
                 1,
                 ids([]),
                 undefined,
-                english(ignored[s.code].message, s.params ?? {}),
+                english(ignored[s.code], s.params ?? {}),
               ),
       );
       const limit = (page as { readonly limit: number } | undefined)?.limit;
@@ -2457,7 +2453,7 @@ export const makeFront = (deps: {
           id: randomId("n"),
           code,
           params,
-          message: english(notices[code].message, params),
+          message: english(notices[code], params),
           cause: notices[code].cause,
           at,
           actions: [],
@@ -2558,7 +2554,7 @@ export const makeFront = (deps: {
                   ...candidates.map((path) => ({
                     code: "use_this_file",
                     params: { path },
-                    message: english(actions.use_this_file.message, { path }),
+                    message: english(actions.use_this_file, { path }),
                     call: locate(path),
                   })),
                 ],
@@ -2848,7 +2844,7 @@ export const makeFront = (deps: {
           id: randomId("n"),
           code,
           params,
-          message: english(notices[code].message, params),
+          message: english(notices[code], params),
           cause: notices[code].cause,
           at,
           actions: [],
