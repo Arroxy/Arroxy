@@ -5117,6 +5117,7 @@ export const makeTasks = (
       yield* heldMoved(before, id);
       if (removing.has(id)) return yield* removeLater(id);
       yield* hub.publish({ type: "task", key: id });
+      if (t !== undefined && state === "failed") yield* toolSetChanged(t);
       yield* listsAbove(id);
       if (t !== undefined) yield* hub.publish({ type: "add", key: t.add_key });
       if (state === "done") yield* nudgeRemoveDone;
@@ -10043,6 +10044,25 @@ export const makeTasks = (
   // finishes before the task ends.
   const finishingMove = (t: TaskFacts) => replacing.has(t.id);
 
+  // A tool fix on a failed task's record counts every task the tool failed
+  // (`fixMarks`), so when task `t` joins or leaves the tool's failures, the
+  // others are told; only when what their fixes show can change: the set
+  // going between one task and more, or between holding no remake and some.
+  const toolSetChanged = (t: {
+    readonly id: string;
+    readonly failure_code: string | null;
+    readonly failure_params: string | null;
+    readonly rework: string | null;
+  }) =>
+    Effect.gen(function* () {
+      if (!(toolFailures as ReadonlyArray<string>).includes(t.failure_code ?? "")) return;
+      const tool = aboutOf(parse(t.failure_params)).about;
+      if (tool === undefined) return;
+      const others = (yield* toolFailedBy(tool)).filter((o) => o.id !== t.id);
+      if (others.length === 1 || (remakes(t) && !others.some(remakes)))
+        yield* publishTasks(others.map((o) => o.id));
+    });
+
   // A restart (ARCHITECTURE.md, Tasks, "A restart is a fresh attempt
   // epoch", and "The folder is fixed at `begin`"), at the current versions,
   // Library's `begin` answering for what the task already delivered.  Retry
@@ -10128,6 +10148,7 @@ export const makeTasks = (
         ...(remakes(t) ? [{ type: "result" as const, key: resultOf(t)! }] : []),
       ]);
       yield* heldMoved(was, id);
+      if (t.end_state === "failed") yield* toolSetChanged(t);
       yield* listsAbove(id);
       yield* advanceU(id);
     });
@@ -10209,6 +10230,7 @@ export const makeTasks = (
       yield* publishTasks(up);
       yield* hub.publish({ type: "add", key: t.add_key });
       yield* heldMoved(was, id);
+      if (t.end_state === "failed") yield* toolSetChanged(t);
       // A link of a paste gone, its other links' questions are read again
       // (lists.ts, `overlapsOf`).
       yield* toldPaste(t);
@@ -13194,27 +13216,32 @@ export const makeTasks = (
     "reset_tool_and_retry",
     "use_found_tool_and_retry",
   ]);
-  // Fix `a`'s set of a tool's failures, for a tool fix (`toolFixCall`):
-  // the tasks it holds, and the positions in `a`'s batch whose set holds an
-  // action's remake, which its Retry runs again (`DeleteFacts`): its second,
-  // when the tool failed such a remake.  Read from the rows' own columns:
-  // `select` tells a task's trouble from its record, and a failed task's
-  // record reads this for its own fixes.  Its `about` is `troubleOf`'s; were
-  // a tool's name also a site's word, `select` would match that site's
-  // failures too, and this not.
-  const toolSetOf = (a: Obj) =>
-    Effect.gen(function* () {
-      if (!toolFixes.has(String(a["code"])))
-        return { ids: new Set<string>(), remaking: new Set<number>() };
-      const tool = String((a["params"] as Obj | undefined)?.["tool"]);
-      const held = (yield* sql
+  // The tasks tool `tool` failed, the set a tool fix retries (`toolFixCall`).
+  // Read from the rows' own columns: `select` tells a task's trouble from
+  // its record, and a failed task's record reads this for its own fixes.
+  // Its `about` is `troubleOf`'s; were a tool's name also a site's word,
+  // `select` would match that site's failures too, and this not.
+  const toolFailedBy = (tool: string) =>
+    Effect.map(
+      sql
         .unsafe<{ id: string; failure_params: string | null; rework: string | null }>(
           `SELECT id, failure_params, rework FROM tasks_tasks
           WHERE end_state = 'failed' AND failure_code IN (SELECT value FROM json_each(?))
             AND json_extract(failure_params, '$.tool') = ?`,
           [JSON.stringify(toolFailures), tool],
         )
-        .pipe(Effect.orDie)).filter((t) => aboutOf(parse(t.failure_params)).about === tool);
+        .pipe(Effect.orDie),
+      (rows) => rows.filter((t) => aboutOf(parse(t.failure_params)).about === tool),
+    );
+  // Fix `a`'s set of a tool's failures, for a tool fix: the tasks it holds,
+  // and the positions in `a`'s batch whose set holds an action's remake,
+  // which its Retry runs again (`DeleteFacts`): its second, when the tool
+  // failed such a remake.
+  const toolSetOf = (a: Obj) =>
+    Effect.gen(function* () {
+      if (!toolFixes.has(String(a["code"])))
+        return { ids: new Set<string>(), remaking: new Set<number>() };
+      const held = yield* toolFailedBy(String((a["params"] as Obj | undefined)?.["tool"]));
       return {
         ids: new Set(held.map((t) => t.id)),
         remaking: new Set(held.some(remakes) ? [toolSetAt] : []),

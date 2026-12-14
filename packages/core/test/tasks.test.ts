@@ -10831,6 +10831,79 @@ it.effect(
     }),
 );
 
+// Bug: a failed task's tool fix counts every task the tool failed, but its
+// watchers heard nothing when the tool failed another, so it kept marks
+// that didn't ask first.
+it.effect(
+  "a watched task the tool failed is told again when the tool fails another task, its fix then asking first, and when the tool's other failure is retried or removed, its fix no longer asking, and a watched copy is told when the remake the tool failed goes, its fix then no longer deleting",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const source = yield* finished(h, path.join(h.dir, "out"));
+      const listed = (yield* h.call("get", { ref: { _tag: "result", id: source } }))[
+        "actions"
+      ] as ReadonlyArray<Rec>;
+      const call = listed.find((a) => a["code"] === "change_container")!["call"];
+      const failedOnTool = (choices: Rec, inputs: unknown = [{ _tag: "result", id: source }]) =>
+        Effect.gen(function* () {
+          h.fail.with = { code: "tool_check_failed", params: { tool: "ffmpeg" } };
+          const added = yield* h.call("add", { inputs, choices });
+          const id = added["tasks"][0]["ref"]["id"] as string;
+          yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+          return id;
+        });
+      const id = yield* failedOnTool(
+        { ...call["choices"], "container.video": "mkv" },
+        call["inputs"],
+      );
+      const watched = (task: string) =>
+        Effect.gen(function* () {
+          const next = yield* h.watch({ of: { _tag: "task", id: task } });
+          while ((yield* next)["_tag"] !== "live");
+          return Effect.gen(function* () {
+            for (;;) {
+              const e = yield* next;
+              if (e["_tag"] === "record")
+                return (e["record"]["state"]["failure"]["actions"] as ReadonlyArray<Rec>).find(
+                  (a) => a["code"] === "set_up_again",
+                )!;
+            }
+          });
+        });
+      const told = yield* watched(id);
+      const other = yield* failedOnTool({
+        "section.range": { from: 30_000, to: 90_000 },
+        "embed.cover": false,
+      });
+      const asksAlone = Effect.gen(function* () {
+        const alone = yield* told;
+        expect(alone).toMatchObject({ deletes: true });
+        expect(alone).not.toHaveProperty("confirm");
+      });
+      expect(yield* told).toMatchObject({ deletes: true, confirm: true });
+      yield* h.write(other, { retry: true });
+      yield* asksAlone;
+      yield* h.until(other, (r) => r["state"]["_tag"] === "done");
+      const third = yield* failedOnTool({
+        "section.range": { from: 0, to: 20_000 },
+        "embed.cover": false,
+      });
+      expect(yield* told).toMatchObject({ deletes: true, confirm: true });
+      yield* h.call("remove", { batch: [{ ref: { _tag: "task", id: third } }] });
+      yield* asksAlone;
+      // Two copies the tool failed beside the remake: when the remake goes,
+      // a copy's fix still reaches two tasks, but trashes no file.
+      const copy = yield* failedOnTool({
+        "section.range": { from: 5_000, to: 15_000 },
+        "embed.cover": false,
+      });
+      yield* failedOnTool({ "section.range": { from: 40_000, to: 50_000 }, "embed.cover": false });
+      const toldCopy = yield* watched(copy);
+      yield* h.call("remove", { batch: [{ ref: { _tag: "task", id } }] });
+      expect(yield* toldCopy).not.toHaveProperty("deletes");
+    }),
+);
+
 it.effect(
   "an action whose source file is gone fails at once with Find it, which looks for the result's file, and Download again",
   () =>
