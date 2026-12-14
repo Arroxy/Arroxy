@@ -2243,8 +2243,9 @@ export const makeTasks = (
   // which a NOT keeps NULL and so matches no row.
   const remakesWhere = (col: "rework" | "o.rework" = "rework") =>
     sql.literal(`json_extract(${col}, '$.action') IS 1`);
-  // The remake of result `id` that hasn't ended, other than task `except`:
-  // its id, or undefined when there is none.
+  // The remake of result `id` that hasn't ended, other than task `except`
+  // (an action's, `remakesWhere`: an edit's rework of the download that made
+  // it is none): its id, or undefined when there is none.
   const remakingOf = (id: string, except?: string) =>
     Effect.map(
       sql<{
@@ -18206,7 +18207,8 @@ export const makeTasks = (
         );
       }),
 
-    // The remake of result `id` that hasn't ended, if one: its record lists
+    // The remake of result `id` that hasn't ended, if one (an action's: an
+    // edit's rework of the download that made it is none): its record lists
     // the actions that remake it unavailable meanwhile, so no second one
     // queues.
     remaking: (id: string) => remakingOf(id),

@@ -12073,7 +12073,7 @@ it.effect(
 );
 
 it.effect(
-  "a set's Retry and Download again leave out a remake of a result while another remake of it hasn't ended, saying how many each left out (the Retry with nothing to reach unavailable) and which, and count it again once that one ends",
+  "a set's Retry and Download again leave out a remake of a result while another remake of it hasn't ended, not while an edit reworks the download that made it, saying how many each left out (the Retry with nothing to reach unavailable) and which, and count it again once that one ends",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -12119,6 +12119,20 @@ it.effect(
       const plain = yield* counts();
       expect(yield* leftOut()).toEqual({ retry: undefined, download_again: undefined });
       expect(plain["retry"]).toBe(1);
+      // An edit's rework of the download that made the result is no remake of it.
+      const download = (yield* h.call("get", { ref }))["task"]["id"] as string;
+      h.passWaits.next = true;
+      yield* h.write(download, {
+        choices: { "embed.tags": false },
+        retry: true,
+        rework: ["media"],
+      });
+      const reworking = yield* Queue.take(h.passRuns);
+      // The cancelled remake's Retry still counts; the download, running again, has no Download again.
+      expect(yield* counts()).toEqual({ ...plain, download_again: plain["download_again"]! - 1 });
+      expect(yield* leftOut()).toEqual({ retry: undefined, download_again: undefined });
+      yield* reworking.finish;
+      yield* h.until(download, (r) => r["state"]["_tag"] === "done" && r["epoch"] === 2);
       const underway = yield* remake("webm", "paused");
       // The finished download of the result itself isn't a remake: only the remakes drop out.
       const held = yield* counts();
@@ -12858,6 +12872,38 @@ it.effect(
       );
       expect(noticeCodes(done)).toEqual([]);
       expect(tree(folder)).toEqual(["One [one].mp4"]);
+    }),
+);
+
+it.effect(
+  "a result's remake actions are listed being_made while an action's remake of it hasn't ended, and not while an edit reworks the download that made it",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id, done } = yield* doneTask(h, path.join(h.dir, "out"));
+      const result = { _tag: "result", id: done["result"]["ref"]["id"] as string } as const;
+      const unavailable = () =>
+        Effect.map(h.call("get", { ref: result }), (r) =>
+          (r["actions"] as ReadonlyArray<Rec>)
+            .filter((a) => a["outcome"] === "in_place")
+            .map((a) => a["unavailable"]),
+        );
+      expect((yield* unavailable()).length).toBeGreaterThan(0);
+      const remake = yield* h.call("add", {
+        inputs: [result],
+        choices: { "container.video": "mkv", "embed.cover": false },
+        want: "paused",
+      });
+      const paused = remake["tasks"][0]["ref"]["id"] as string;
+      expect(new Set(yield* unavailable())).toEqual(new Set(["being_made"]));
+      yield* h.write(paused, { want: "cancelled" });
+      yield* h.until(paused, (r) => r["state"]["_tag"] === "cancelled");
+      h.passWaits.next = true;
+      yield* h.write(id, { choices: { "embed.tags": false }, retry: true, rework: ["media"] });
+      const pass = yield* Queue.take(h.passRuns);
+      expect(yield* unavailable()).not.toContain("being_made");
+      yield* pass.finish;
+      yield* h.until(id, (r) => r["state"]["_tag"] === "done" && r["epoch"] === 2);
     }),
 );
 
