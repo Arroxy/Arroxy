@@ -10759,7 +10759,7 @@ it.effect(
 );
 
 it.effect(
-  "a failure's fix that runs an action's remake again is marked as deleting, and asks first when it retries more than one task, counting every task the tool failed",
+  "a failure's fix that runs an action's remake again is marked as deleting, and asks first when it retries more than one task, counting every task the tool failed, as a group's fix says in its reach",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -10812,10 +10812,10 @@ it.effect(
         confirm: true,
       });
       const { actions: alone } = yield* h.tasks.setActions({ ids: [id], trouble: [trouble] });
-      expect(alone.find((a: Rec) => a["code"] === "set_up_again")).toMatchObject({
-        deletes: true,
-        confirm: true,
-      });
+      const groupFix = alone.find((a: Rec) => a["code"] === "set_up_again") as Rec;
+      expect(groupFix).toMatchObject({ deletes: true, confirm: true });
+      // It says it reaches both, with the set of the tool's failures it retries.
+      expect(groupFix["reach"]).toEqual({ count: 2, of: groupFix["call"]["batch"][1]["ref"] });
       // And Use Arroxy's own and retry, when the user's own tool is gone.
       h.fail.with = { code: "own_tool_missing", params: { tool: "ffmpeg", path: "/gone/ffmpeg" } };
       yield* h.call("edit", { batch: [{ ref: { _tag: "task", id }, patch: { retry: true } }] });

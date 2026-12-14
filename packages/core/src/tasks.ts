@@ -9775,10 +9775,9 @@ export const makeTasks = (
             const { deletes: _, confirm: __, ...offered } = a;
             // Its Retry runs again a remake the group holds, or one a set of
             // a tool's failures in its batch holds.
-            return {
-              ...offered,
-              ...(set === undefined
-                ? {}
+            const fix =
+              set === undefined
+                ? undefined
                 : yield* fixMarks(
                     a,
                     set,
@@ -9788,8 +9787,19 @@ export const makeTasks = (
                           (item, n) => (item["ref"] === ref ? [n] : []),
                         )
                       : [],
-                  )),
-              reach: { count: rows.length, of: setRef() },
+                  );
+            return {
+              ...offered,
+              ...fix?.marks,
+              // A group's tool fix retries the tool's set, which holds the
+              // group, so it reaches that set.
+              reach:
+                fix !== undefined && toolFixes.has(String(a["code"]))
+                  ? {
+                      count: fix.count,
+                      of: (set!["batch"] as ReadonlyArray<Obj>)[toolSetAt]!["ref"],
+                    }
+                  : { count: rows.length, of: setRef() },
               ...(set === undefined ? {} : { call: set }),
             } as Obj;
           }),
@@ -13210,16 +13220,21 @@ export const makeTasks = (
         remaking: new Set(held.some(remakes) ? [toolSetAt] : []),
       };
     });
-  // The marks of fix `a` sent as `call` (`deletesMarkOver`): it reaches
-  // `named`, the tasks its batch names apart from a tool's set, and the
-  // tasks that set holds, each once; `remaking`, the positions of its batch
-  // apart from that set's that run a remake again.
+  // Fix `a` sent as `call`: its marks (`deletesMarkOver`) and `count`,
+  // how many tasks it reaches: `named`, the tasks its batch names apart
+  // from a tool's set, and the tasks that set holds, each once.
+  // `remaking`: the positions of its batch apart from that set's that run
+  // a remake again.
   const fixMarks = (a: Obj, call: Obj, named: Iterable<string>, remaking: Iterable<number>) =>
-    Effect.map(toolSetOf(a), (set) =>
-      deletesMarkOver(call, new Set([...named, ...set.ids]).size, {
-        remaking: new Set([...remaking, ...set.remaking]),
-      }),
-    );
+    Effect.map(toolSetOf(a), (set) => {
+      const count = new Set([...named, ...set.ids]).size;
+      return {
+        count,
+        marks: deletesMarkOver(call, count, {
+          remaking: new Set([...remaking, ...set.remaking]),
+        }),
+      };
+    });
   // ... and the task the fix is offered on, when it failed otherwise, as
   // one the user's own tool ran for and failed (`ownRan`).
   const andItsTask = (t: TaskRow) =>
@@ -14718,7 +14733,7 @@ export const makeTasks = (
                         [t.id],
                         deleteFactsOf(t, a["call"] as Obj).remaking ?? [],
                       ),
-                      (marks) => ({ ...a, ...marks }),
+                      ({ marks }) => ({ ...a, ...marks }),
                     ),
               ),
             };
