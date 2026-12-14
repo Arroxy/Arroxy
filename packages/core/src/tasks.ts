@@ -75,7 +75,6 @@ import {
   holds,
   draftTurnedAway,
   ignored as ignoredCodes,
-  listWords,
   needs,
   notices,
   reasons,
@@ -9829,10 +9828,6 @@ export const makeTasks = (
   // A verb's entry in the actions table, which `english` words it from.
   const actionEntry = (code: string) => actions[code as keyof typeof actions] ?? { message: code };
   const actionMessage = (code: string) => actionEntry(code).message;
-  // A list action's `{kind}` as its English message words it.
-  const listKindWords = (kind: string) => ({
-    kind: (listWords as Readonly<Record<string, string>>)[kind] ?? kind,
-  });
 
   const patchOf = (v: Verb, pin: number): Obj => {
     switch (v.write._tag) {
@@ -9941,9 +9936,7 @@ export const makeTasks = (
             code,
             ...(params === undefined ? {} : { params }),
             message:
-              params === undefined
-                ? actionMessage(code)
-                : english(actionEntry(code), listKindWords(params.kind)),
+              params === undefined ? actionMessage(code) : english(actionEntry(code), params),
             // The list isn't listed again yet, so its size is unknown: the
             // add's Download over it asks the person's yes first, as it
             // would over a link not looked up.
@@ -10083,7 +10076,7 @@ export const makeTasks = (
                 {
                   code: "choose_list",
                   params: { kind: kindOf(toList) },
-                  message: english(actionEntry("choose_list"), listKindWords(kindOf(toList))),
+                  message: english(actionEntry("choose_list"), { kind: kindOf(toList) }),
                   call: { _tag: "edit", batch: [switchTo(toList, "list")] },
                 },
               ]
@@ -15307,7 +15300,7 @@ export const makeTasks = (
               {
                 code: "take_kind",
                 params: { kind: k },
-                message: english(actionEntry("take_kind"), listKindWords(k)),
+                message: english(actionEntry("take_kind"), { kind: k }),
                 call: taskCall(t, { again: { kind: k } }),
               },
             ];
@@ -19555,13 +19548,13 @@ export const makeTasks = (
       key?: unknown;
       choices?: Obj;
     };
-    const one = (code: string, own: Obj, params?: Obj, words?: Obj, again?: true) => {
+    const one = (code: string, own: Obj, params?: Obj, again?: true) => {
       const { want, ...mine } = own as { want?: string };
       const all = { ...choices, ...mine };
       return {
         code,
         ...(params === undefined ? {} : { params }),
-        message: english(actionEntry(code), words ?? params),
+        message: english(actionEntry(code), params),
         call: {
           _tag: "add",
           ...rest,
@@ -19584,14 +19577,14 @@ export const makeTasks = (
       ip["verdict"] === undefined || (ip["names"] !== "item" && ip["names"] !== "both")
         ? []
         : [
-            one("download_again", item, undefined, undefined, true),
-            one("download_again_paused", { ...item, want: "paused" }, undefined, undefined, true),
+            one("download_again", item, undefined, true),
+            one("download_again_paused", { ...item, want: "paused" }, undefined, true),
           ];
     return [
       ...(ip["names"] === "both"
         ? [
             one("download_item", { itemOrList: "item" }),
-            one("download_list", { itemOrList: "list" }, { kind }, listKindWords(kind)),
+            one("download_list", { itemOrList: "list" }, { kind }),
           ]
         : [one("download", {})]),
       ...agains,

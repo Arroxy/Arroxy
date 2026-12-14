@@ -233,9 +233,12 @@ type Lenient<M extends ReadonlyArray<Field>> = { readonly [K in keyof M]: Lenien
 // each value to its English message; its keys are the values, in order.
 // Each name is defined once: the served schema refers to it by name, and
 // asking for a name again returns the same enum.  A message describes its
-// value for a list or a catalog ("The network: downloads"), so a code's
-// message that takes the value puts in the value itself; `phrasesOf` is
-// the one whose messages are written to read there instead.
+// value for a list or a catalog ("The network: downloads"), which reads
+// wrong inside a code's message ("Waiting for a free {resource} slot"), so
+// `phrases`, when given, words each value there ("download"): lowercase
+// unless it starts with a name, and fit for every message that takes it.
+// A message that needs other words for a value carries them itself (core
+// english.ts).  Without either, a code's message puts in the value.
 type Keys<M> = Extract<keyof M, string>;
 type EnumDef<M> = Def<
   Schema.Literals<readonly [Keys<M>, ...Array<Keys<M>>]>,
@@ -243,19 +246,16 @@ type EnumDef<M> = Def<
     readonly [Schema.Literals<readonly [Keys<M>, ...Array<Keys<M>>]>, typeof UnknownCode]
   >
 >;
+type Words = { readonly [value: string]: string };
 const enums = new Map<string, Def>();
-const defineEnum = (
-  name: string,
-  messages: { readonly [value: string]: string },
-  phrases: boolean,
-): Def => {
+const defineEnum = (name: string, messages: Words, phrases: Words | undefined): Def => {
   const values = Object.keys(messages) as unknown as readonly [string, ...Array<string>];
   if (values.length === 0) throw new Error(`${name} has no values`);
   const known = enums.get(name);
   if (known !== undefined) {
     if (
       JSON.stringify(registry.get(name)) !== JSON.stringify(messages) ||
-      (known.strict.ast.annotations?.["x-phrases"] === true) !== phrases
+      JSON.stringify(known.strict.ast.annotations?.["x-phrases"]) !== JSON.stringify(phrases)
     )
       throw new Error(`the enum ${name} is defined twice, differently`);
     return known;
@@ -264,33 +264,29 @@ const defineEnum = (
   const literals = values.length === 1 ? Schema.Literal(values[0]) : Schema.Literals(values);
   const strict = described(literals, name, messages).annotate({
     identifier: name,
-    ...(phrases ? { "x-phrases": true } : {}),
+    ...(phrases === undefined ? {} : { "x-phrases": phrases }),
   } as never);
   const d = pair(strict, Schema.Union([strict, UnknownCode]));
   enums.set(name, d);
   return d;
 };
-export const enumOf = <const M extends { readonly [value: string]: string }>(
+export const enumOf = <const M extends Words>(
   name: string,
   messages: M,
-): EnumDef<M> => defineEnum(name, messages, false) as never;
+  phrases?: { readonly [K in Keys<M>]: string },
+): EnumDef<M> => defineEnum(name, messages, phrases) as never;
 /**
- * An enum whose messages each read inside a code's message in place of the
- * value, as "couldn't go to the trash: on a volume that isn't mounted" or
- * "Converted the picture to H.264 (AVC)", so each is written to stand
- * there: lowercase unless it starts with a name.  `phraseFor` reads them.
+ * An enum whose messages are its phrases: each is written to read inside a
+ * code's message in place of the value, as "couldn't go to the trash: on a
+ * volume that isn't mounted" or "Converted the picture to H.264 (AVC)".
  */
-export const phrasesOf = <const M extends { readonly [value: string]: string }>(
-  name: string,
-  messages: M,
-): EnumDef<M> => defineEnum(name, messages, true) as never;
-/** `value`'s message when `schema` is a `phrasesOf` enum that holds it, else undefined. */
+export const phrasesOf = <const M extends Words>(name: string, messages: M): EnumDef<M> =>
+  defineEnum(name, messages, messages) as never;
+/** `value`'s phrase when `schema` is an enum with phrases that holds it, else undefined. */
 export const phraseFor = (schema: unknown, value: unknown): string | undefined => {
-  const annotations = (schema as { readonly ast?: Schema.Top["ast"] } | undefined)?.ast
-    ?.annotations as
-    | { readonly "x-phrases"?: true; readonly "x-values"?: { readonly [v: string]: string } }
-    | undefined;
-  const words = annotations?.["x-phrases"] === true ? annotations["x-values"] : undefined;
+  const words = (schema as { readonly ast?: Schema.Top["ast"] } | undefined)?.ast?.annotations?.[
+    "x-phrases"
+  ] as Words | undefined;
   return typeof value === "string" && words !== undefined && Object.hasOwn(words, value)
     ? words[value]
     : undefined;

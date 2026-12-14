@@ -82,6 +82,10 @@ export interface Entry<Q extends P = P> {
   // A hold on another task: the param naming that task, whose mover it
   // takes, so it fixes none.
   readonly waitsOn?: string;
+  // A param's words in this message, where they differ from its enum's
+  // phrases (codec.ts, `enumOf`): "Not used for {kind}" reads "audio only"
+  // where "has no {kind} part" reads "sound".  Never served.
+  readonly phrases?: { readonly [param: string]: { readonly [value: string]: string } };
 }
 export interface Caused<Q extends P = P> extends Entry<Q> {
   // `of_reason`: the cause of the code a notice reports, in `params.reason`
@@ -129,6 +133,12 @@ const e = <const Q extends P = {}>(message: string, params: Q = {} as Q): Entry<
   message,
   params,
 });
+// `entry` with its own words for some of its params' values (`Entry`'s
+// `phrases`).
+const worded = <E extends Entry>(entry: E, phrases: NonNullable<Entry["phrases"]>): E => ({
+  ...entry,
+  phrases,
+});
 // A code's message with its params put in (codec.ts).
 export { fill };
 const messagesOf = <T extends { readonly [k: string]: Entry }>(t: T) =>
@@ -158,7 +168,7 @@ const browserParam = OwnText.annotateKey({
   description:
     "The browser's id, as yt-dlp names it, such as edge; a client words it by its maker's name",
 });
-// A list action's kind, which words its message (`listWords`).
+// A list action's kind, worded by its enum's phrases.
 const listParam = {
   kind: ListKind.strict.annotateKey({ description: "The kind of list, such as playlist" }),
 };
@@ -1261,7 +1271,7 @@ export const notices = {
     container: OwnText,
     kind: SubtitleKind.strict,
   }),
-  taken_as_served: c("choice", "The item has no {kind}; taken as served", kind),
+  taken_as_served: c("choice", "The item has no {kind} part; taken as served", kind),
   wrong_kind: c("choice", "The list's own item has no {kind} part", { ...kind, ...has }),
   extra_not_made: c("of_reason", "Didn't make {output}", {
     ...output,
@@ -1843,9 +1853,24 @@ export const actions = {
   get_it_signed_in: a("Get it signed in"),
   take_rest: a("Download the rest"),
   walk_again: a("Walk it again"), // Retry on the ended list task
-  take_kind: a("Download as {kind}", {
-    kind: Kind.strict.annotateKey({ description: "The kind to download it as" }),
-  }),
+  take_kind: worded(
+    a("Download {kind}", {
+      kind: Kind.strict.annotateKey({ description: "The kind to download it as" }),
+    }),
+    {
+      kind: {
+        as_served: "everything",
+        video: "the video",
+        audio: "the audio only",
+        picture: "the video without sound",
+        images: "the images",
+        documents: "the documents",
+        files: "the file",
+        subtitles: "the subtitles only",
+        transcript: "a transcript",
+      },
+    },
+  ),
   // filtered_out's fix: unsets the filters it names on the task, and retries.
   unset_filters: a("Download without those filters", {
     filters: Schema.Array(ChoiceKey.strict).annotateKey({ description: "The filters to unset" }),
@@ -2160,7 +2185,7 @@ export const actions = {
   // profile's item-or-list choice doesn't turn one into the other.
   download: a("Download"),
   download_item: a("Download this item"),
-  download_list: a("Download the {kind}", listParam), // `kind` in `listWords`' words
+  download_list: a("Download the {kind}", listParam),
   download_ask: a("Choose, then download"), // `*: ask`: every question first
   download_paused: a("Add paused"),
   // On a look-up's add whose one link names an item in a list, listed as
@@ -2251,25 +2276,6 @@ export const actions = {
     },
     "none",
   ),
-};
-
-// A list's kind as an action's English message names it, such as
-// `download_list`'s, whose `{kind}` is filled with these words rather than
-// the param's code; a client words it by the kind itself.
-export const listWords: { readonly [K in (typeof ListKind.strict)["Type"]]: string } = {
-  playlist: "playlist",
-  album: "album",
-  mix: "Mix",
-  uploads: "channel",
-  liked: "liked videos",
-  watch_later: "list of videos to watch later",
-  channel: "channel",
-  tab: "channel",
-  search: "search results",
-  show: "show",
-  feed: "feed",
-  gallery: "gallery",
-  post: "post",
 };
 
 // The places that can offer each action: a record type, whose records
@@ -2873,7 +2879,19 @@ export const reasons = {
   // on, so its copy lands beside that file.
   beside_source: c("choice", "Beside the file it is made from"),
   // A question about a kind the link has no part of (questions.ts, `missing`).
-  kind_missing: c("choice", "This link has no {kind}", { kind: Kind.strict }),
+  kind_missing: worded(c("choice", "This link has no {kind}", { kind: Kind.strict }), {
+    kind: {
+      as_served: "media",
+      video: "video",
+      audio: "sound",
+      picture: "picture",
+      images: "images",
+      documents: "files",
+      files: "file",
+      subtitles: "subtitles",
+      transcript: "sound",
+    },
+  }),
 };
 
 // Why a part's format was picked: one reason of the quality rule's
@@ -2918,7 +2936,19 @@ export const rankReasons = {
 // value stays, for an answer or edit that makes it act again, and it
 // counts as no change.
 export const inactive = {
-  not_for_kind: e("Not used for {kind}", { kind: Kind.strict }),
+  not_for_kind: worded(e("Not used for {kind}", { kind: Kind.strict }), {
+    kind: {
+      as_served: "everything",
+      video: "video",
+      audio: "audio only",
+      picture: "picture only",
+      images: "images",
+      documents: "documents",
+      files: "a file",
+      subtitles: "subtitles only",
+      transcript: "a transcript",
+    },
+  }),
   needs_choice: e("Used only with {choice} on", { choice: ChoiceKey.strict }),
   replaced: e("Replaced by {choice}", { choice: ChoiceKey.strict }),
   subtitles_off: e("Used only while subtitles are embedded or saved as files"),

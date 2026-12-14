@@ -1,14 +1,12 @@
-// The core's English: a code's message with its params put in, as
-// the contract's `fill` does, but a param whose value is one of a
-// `phrasesOf` enum's reads as that value's message, and a `site`,
-// `tool`, `engine` or `browser`
-// param reads as its name for people (an engine by its tool's name, one of
-// Arroxy's own by `ownEngineWords`, else by its site's; a browser by its id,
-// `browserName`), and an `output` as a sentence names it (`outputWords`),
-// so the CLI, an agent and the shell read "YouTube needs a sign-in", never
-// "youtube".  The params themselves keep
-// the key.  Every message the core words goes through `english`; lint
-// keeps `fill` out of the core's other modules.
+// The core's English: a code's message with its params put in, as the
+// contract's `fill` does, but a param's value reads as the entry's own words
+// for it, else as its enum's phrases (contract codec.ts, `enumOf`), and a
+// `site`, `tool`, `engine` or `browser` param reads as its name for people
+// (an engine by its tool's name, one of Arroxy's own by `ownEngineWords`,
+// else by its site's; a browser by its id, `browserName`), so the CLI, an
+// agent and the shell read "YouTube needs a sign-in", never "youtube".  The
+// params themselves keep the key.  Every message the core words goes through
+// `english`; lint keeps `fill` out of the core's other modules.
 //
 // It reads the site rules and the tools table, and sites.ts imports much
 // of the core (host.ts, signins.ts, settings.ts), which imports this
@@ -35,27 +33,8 @@ export const ownEngineWords: { readonly [engine: string]: string } = {
   thumbnails: "Arroxy",
 };
 
-// An output by its name in a sentence, as the client catalog's English
-// words it, so "Make the download again", never "Make media again".  The
-// words are lowercase and some plural ("the subtitles"), so a message never
-// starts with `{output}`, and nothing in it agrees with the output in
-// number: no verb of its own, no "it" pointing back.
-const outputWords: { readonly [output: string]: string } = {
-  media: "the download",
-  subtitles: "the subtitles",
-  thumbnail: "the thumbnail",
-  description: "the description",
-  metadata: "the info file",
-  transcript: "the transcript",
-  list_files: "the list's own files",
-  playlist: "the playlist file",
-};
-
 const named = (params: Params): Params => {
   const out: { [k: string]: unknown } = { ...params };
-  const output = params["output"];
-  if (typeof output === "string" && Object.hasOwn(outputWords, output))
-    out["output"] = outputWords[output];
   if (typeof params["site"] === "string") out["site"] = siteName(params["site"]);
   if (typeof params["tool"] === "string") out["tool"] = toolName(params["tool"]);
   if (typeof params["browser"] === "string") out["browser"] = browserName(params["browser"]);
@@ -99,14 +78,23 @@ const selected = (template: string, params: Params): string => {
   );
 };
 
-// A code table's entry: its message and the schema of each of its params.
-type Entry = { readonly message: string; readonly params?: object };
+// A code table's entry: its message, the schema of each of its params,
+// and its own words for some of their values.
+type Entry = {
+  readonly message: string;
+  readonly params?: object;
+  readonly phrases?: { readonly [param: string]: Params };
+};
 
-// Each param whose schema is a `phrasesOf` enum, as its value's message.
-const phrased = (params: Params, fields: Entry["params"]): Params => {
+// Each param with words for its value, as those words.
+const phrased = (params: Params, entry: Entry): Params => {
   let out: { [k: string]: unknown } | undefined;
   for (const [k, v] of Object.entries(params)) {
-    const words = phraseFor((fields as { readonly [k: string]: unknown } | undefined)?.[k], v);
+    const own = typeof v === "string" ? entry.phrases?.[k]?.[v] : undefined;
+    const words =
+      typeof own === "string"
+        ? own
+        : phraseFor((entry.params as { readonly [k: string]: unknown } | undefined)?.[k], v);
     if (words !== undefined) (out ??= { ...params })[k] = words;
   }
   return out ?? params;
@@ -116,7 +104,7 @@ const phrased = (params: Params, fields: Entry["params"]): Params => {
 export const english = (entry: Entry, params?: Params): string =>
   params === undefined
     ? fill(entry.message)
-    : fill(selected(entry.message, params), named(phrased(params, entry.params)));
+    : fill(selected(entry.message, params), named(phrased(params, entry)));
 
 /** A problem by its code, with its params and its English message. */
 export const said = <const C extends keyof typeof problems>(

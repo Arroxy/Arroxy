@@ -42,19 +42,35 @@ import {
 } from "./codec.ts";
 
 export const LibraryType = annotate(
-  enumOf("LibraryType", {
-    general: "Anything; the fallback",
-    channels: "A creator's videos, by channel",
-    music: "Artists, albums and tracks",
-    podcasts: "Shows and episodes of audio",
-    shows: "Series, seasons and episodes",
-    films: "One film per folder",
-    courses: "Lessons in order",
-    manga: "Series and chapters of images, packed as .cbz",
-    books: "Books and audiobooks",
-    pictures: "Images, by gallery or creator",
-    files: "A link's own file, such as a disk image or an app, under its own name",
-  }),
+  enumOf(
+    "LibraryType",
+    {
+      general: "Anything; the fallback",
+      channels: "A creator's videos, by channel",
+      music: "Artists, albums and tracks",
+      podcasts: "Shows and episodes of audio",
+      shows: "Series, seasons and episodes",
+      films: "One film per folder",
+      courses: "Lessons in order",
+      manga: "Series and chapters of images, packed as .cbz",
+      books: "Books and audiobooks",
+      pictures: "Images, by gallery or creator",
+      files: "A link's own file, such as a disk image or an app, under its own name",
+    },
+    {
+      general: "General",
+      channels: "Channels",
+      music: "Music",
+      podcasts: "Podcasts",
+      shows: "Shows",
+      films: "Films",
+      courses: "Courses",
+      manga: "Manga",
+      books: "Books",
+      pictures: "Pictures",
+      files: "Files",
+    },
+  ),
   { identifier: "LibraryType" },
 );
 
@@ -79,17 +95,31 @@ export const HotkeyRefusal = phrasesOf("HotkeyRefusal", {
 export type HotkeyRefusal = In<typeof HotkeyRefusal>;
 
 export const Kind = annotate(
-  enumOf("Kind", {
-    as_served: "Everything: video, sound, images or a file, as the link has them",
-    video: "Video: picture and sound",
-    audio: "Audio only: the sound, as an audio file",
-    picture: "Video without sound: the picture alone",
-    images: "Images: a post's images",
-    documents: "Documents: a book's or a post's files",
-    files: "Files: a disk image, an app, an archive or any other file, as it is",
-    subtitles: "Subtitles only: the subtitles, no video",
-    transcript: "A transcript: text made from the sound",
-  }),
+  enumOf(
+    "Kind",
+    {
+      as_served: "Everything: video, sound, images or a file, as the link has them",
+      video: "Video: picture and sound",
+      audio: "Audio only: the sound, as an audio file",
+      picture: "Video without sound: the picture alone",
+      images: "Images: a post's images",
+      documents: "Documents: a book's or a post's files",
+      files: "Files: a disk image, an app, an archive or any other file, as it is",
+      subtitles: "Subtitles only: the subtitles, no video",
+      transcript: "A transcript: text made from the sound",
+    },
+    {
+      as_served: "media",
+      video: "video",
+      audio: "sound",
+      picture: "picture",
+      images: "image",
+      documents: "document",
+      files: "file",
+      subtitles: "subtitle",
+      transcript: "sound",
+    },
+  ),
   { identifier: "Kind" },
 );
 
@@ -671,21 +701,39 @@ export const Order = enumOf("Order", {
 // alike.  `uploads` is a channel's uploads, `tab` one of a channel's tabs,
 // `feed` a podcast's or a site's feed.
 export const ListKind = annotate(
-  enumOf("ListKind", {
-    playlist: "A playlist",
-    album: "An album",
-    mix: "A Mix: different at each listing",
-    uploads: "A channel's uploads",
-    liked: "Liked videos",
-    watch_later: "Watch later",
-    channel: "A channel",
-    tab: "One of a channel's tabs",
-    search: "Search results",
-    show: "A show, or one of its seasons",
-    feed: "A podcast's or a site's feed",
-    gallery: "A gallery",
-    post: "A post",
-  }),
+  enumOf(
+    "ListKind",
+    {
+      playlist: "A playlist",
+      album: "An album",
+      mix: "A Mix: different at each listing",
+      uploads: "A channel's uploads",
+      liked: "Liked videos",
+      watch_later: "Watch later",
+      channel: "A channel",
+      tab: "One of a channel's tabs",
+      search: "Search results",
+      show: "A show, or one of its seasons",
+      feed: "A podcast's or a site's feed",
+      gallery: "A gallery",
+      post: "A post",
+    },
+    {
+      playlist: "playlist",
+      album: "album",
+      mix: "Mix",
+      uploads: "channel",
+      liked: "liked videos",
+      watch_later: "list of videos to watch later",
+      channel: "channel",
+      tab: "channel",
+      search: "search results",
+      show: "show",
+      feed: "feed",
+      gallery: "gallery",
+      post: "post",
+    },
+  ),
   { identifier: "ListKind" },
 );
 // What a list's entries are in the site's own word, which the site's rules
@@ -804,17 +852,34 @@ export const CatalogWhere = Schema.Struct({
   genre: Schema.optionalKey(Schema.NullOr(catalogFields.genre)),
 }).annotate({ identifier: "CatalogWhere" });
 
+// An output's words in a message are lowercase and some plural ("the
+// subtitles"), so a message never starts with `{output}`, and nothing in it
+// agrees with the output in number: no verb of its own, no "it" pointing
+// back.
 export const OutputCode = annotate(
-  enumOf("OutputCode", {
-    media: "The main output's files",
-    subtitles: "A subtitle track",
-    thumbnail: "The thumbnail",
-    description: "The description",
-    metadata: "An NFO file for media servers",
-    transcript: "A transcript",
-    list_files: "A list's own files, such as tvshow.nfo or an album's cover",
-    playlist: "A list's .m3u",
-  }),
+  enumOf(
+    "OutputCode",
+    {
+      media: "The main output's files",
+      subtitles: "A subtitle track",
+      thumbnail: "The thumbnail",
+      description: "The description",
+      metadata: "An NFO file for media servers",
+      transcript: "A transcript",
+      list_files: "A list's own files, such as tvshow.nfo or an album's cover",
+      playlist: "A list's .m3u",
+    },
+    {
+      media: "the download",
+      subtitles: "the subtitles",
+      thumbnail: "the thumbnail",
+      description: "the description",
+      metadata: "the info file",
+      transcript: "the transcript",
+      list_files: "the list's own files",
+      playlist: "the playlist file",
+    },
+  ),
   { identifier: "OutputCode" },
 );
 // What sort of file a link leads straight to, by the file's name or by what its
@@ -939,11 +1004,15 @@ export const SignedInGives = enumOf("SignedInGives", {
 });
 // How a subtitle track is stored, which decides what a container can hold:
 // plain text, text with styles (ASS), or pictures (a disc's).
-export const SubtitleKind = enumOf("SubtitleKind", {
-  text: "Plain text",
-  styled: "Text with styles",
-  bitmap: "Pictures",
-});
+export const SubtitleKind = enumOf(
+  "SubtitleKind",
+  {
+    text: "Plain text",
+    styled: "Text with styles",
+    bitmap: "Pictures",
+  },
+  { text: "text", styled: "styled", bitmap: "bitmap" },
+);
 // The route setting: directly, through the proxy at `url`, the address as
 // the person typed it or as old Arroxy's settings carried it (the core's
 // `readProxyAddress`, core/src/proxyAddress.ts, says what it means), or

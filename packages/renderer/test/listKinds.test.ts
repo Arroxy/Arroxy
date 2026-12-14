@@ -10,7 +10,7 @@
 import { expect, it } from "vitest";
 import { IntlMessageFormat } from "intl-messageformat";
 import { ListKind } from "@arroxy/contract/values";
-import { listWords } from "@arroxy/contract/codes";
+import { phraseFor } from "@arroxy/contract/codec";
 import { catalogs } from "@arroxy/client/catalogs";
 import en from "../src/locales/en.json" with { type: "json" };
 
@@ -84,7 +84,7 @@ it("every English string that words a list by its kind has one for each kind the
   );
   expect(differ).toEqual([]);
   // The core's own English for an agent or a client with no catalog.
-  expect(Object.entries(listWords).filter(([k, w]) => used.phrase.get(k)?.has(w) !== true)).toEqual(
-    [],
-  );
+  expect(
+    kinds.filter((k) => used.phrase.get(k)?.has(phraseFor(ListKind.strict, k)) !== true),
+  ).toEqual([]);
 });

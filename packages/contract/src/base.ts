@@ -398,16 +398,29 @@ export const Stamp = annotate(
   { identifier: "Stamp" },
 );
 
-export const LayerCode = enumOf("LayerCode", {
-  shipped: "Arroxy's shipped values",
-  defaults: "The user's defaults",
-  type_defaults: "The user's defaults for this library type",
-  profile: "The profile",
-  add: "The add",
-  list: "Its list's task: that task's answers and edits",
-  task: "The task: answers and edits",
-  started: "What its step started with, fixed while that step's files carry",
-});
+export const LayerCode = enumOf(
+  "LayerCode",
+  {
+    shipped: "Arroxy's shipped values",
+    defaults: "The user's defaults",
+    type_defaults: "The user's defaults for this library type",
+    profile: "The profile",
+    add: "The add",
+    list: "Its list's task: that task's answers and edits",
+    task: "The task: answers and edits",
+    started: "What its step started with, fixed while that step's files carry",
+  },
+  {
+    shipped: "Arroxy's shipped values",
+    defaults: "your defaults",
+    type_defaults: "your defaults for this library type",
+    profile: "the profile",
+    add: "the add",
+    list: "its list's task",
+    task: "the task",
+    started: "its started step",
+  },
+);
 // Where a resolved value comes from, as every surface words it: a user
 // layer (`set`), a built-in profile's own value, or Arroxy's pick.  A choice
 // is binding when set or built-in, steering when Automatic.
@@ -420,23 +433,46 @@ export const ChoiceSource = annotate(
   { identifier: "ChoiceSource" },
 );
 
-export const Resource = enumOf("Resource", {
-  network: "The network: downloads",
-  probe: "Link lookups",
-  cpu: "The CPU",
-  gpu: "The GPU",
-  upload: "Upload",
-});
-export const StepKind = enumOf("StepKind", {
-  probe: "Finds out what the input offers",
-  entry_probe: "Fills in one entry of a list",
-  screen: "Screens a list's entries",
-  fetch: "Gets files from the site",
-  segments: "Gets SponsorBlock's segments",
-  pass: "Makes or changes files",
-  deliver: "Moves the finished files into their folder",
-  seed: "Seeds a torrent",
-});
+export const Resource = enumOf(
+  "Resource",
+  {
+    network: "The network: downloads",
+    probe: "Link lookups",
+    cpu: "The CPU",
+    gpu: "The GPU",
+    upload: "Upload",
+  },
+  {
+    network: "download",
+    probe: "lookup",
+    cpu: "CPU",
+    gpu: "GPU",
+    upload: "upload",
+  },
+);
+export const StepKind = enumOf(
+  "StepKind",
+  {
+    probe: "Finds out what the input offers",
+    entry_probe: "Fills in one entry of a list",
+    screen: "Screens a list's entries",
+    fetch: "Gets files from the site",
+    segments: "Gets SponsorBlock's segments",
+    pass: "Makes or changes files",
+    deliver: "Moves the finished files into their folder",
+    seed: "Seeds a torrent",
+  },
+  {
+    probe: "lookup",
+    entry_probe: "item lookup",
+    screen: "screening",
+    fetch: "download",
+    segments: "sponsor segment lookup",
+    pass: "processing",
+    deliver: "delivery",
+    seed: "seeding",
+  },
+);
 export const PausedBy = enumOf("PausedBy", {
   task: "Its own pause",
   add: "Its add's pause",
