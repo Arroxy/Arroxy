@@ -10948,6 +10948,71 @@ it.effect(
     }),
 );
 
+// Bug: a list's entry task added already failed on a tool joined the
+// tool's set without telling the set's other tasks.
+it.effect(
+  "a watched remake the tool failed is told when a list's entry probe fails on that tool, its fix then asking first",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const source = yield* finished(h, path.join(h.dir, "out"));
+      const listed = (yield* h.call("get", { ref: { _tag: "result", id: source } }))[
+        "actions"
+      ] as ReadonlyArray<Rec>;
+      const call = listed.find((a) => a["code"] === "change_container")!["call"];
+      h.fail.with = { code: "tool_check_failed", params: { tool: "ffmpeg" } };
+      const added = yield* h.call("add", {
+        inputs: call["inputs"],
+        choices: { ...call["choices"], "container.video": "mkv" },
+      });
+      const id = added["tasks"][0]["ref"]["id"] as string;
+      yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+      const next = yield* h.watch({ of: { _tag: "task", id } });
+      while ((yield* next)["_tag"] !== "live");
+      // A list whose listing gives no dates, so its entry is probed alone.
+      const list = yield* h.add({
+        inputs: [{ _tag: "link", url: "https://fake.test/PL" }],
+        choices: { folder: path.join(h.dir, "out"), "filter.date": { after: "2026-06-01" } },
+      });
+      const header: ListHeader = {
+        link: "https://fake.test/PL",
+        kind: "playlist",
+        newestFirst: false,
+      };
+      const c = yield* Queue.take(h.probes);
+      yield* c.walk!.list({ site: "fake", id: "PL" }, header);
+      yield* c.walk!.entries(
+        [
+          {
+            leadsTo: { site: "fake", id: "v1" },
+            isList: false,
+            position: 1,
+            link: "https://fake.test/v1",
+          },
+        ],
+        "c1",
+        [],
+        0,
+      );
+      yield* probedAs(
+        c,
+        "PL",
+        video([], { link: header.link, parts: [], outputs: [], list: header }),
+      );
+      yield* (yield* Queue.take(h.probes)).end({
+        _tag: "failed",
+        failure: { code: "tool_check_failed", params: { tool: "ffmpeg" } },
+      });
+      yield* h.until(list.id, (r) => r["state"]["_tag"] === "done");
+      const told = yield* eventsUntil(next, (e) => e["_tag"] === "record");
+      expect(
+        (told.at(-1)!["record"]["state"]["failure"]["actions"] as ReadonlyArray<Rec>).find(
+          (a) => a["code"] === "set_up_again",
+        ),
+      ).toMatchObject({ deletes: true, confirm: true });
+    }),
+);
+
 it.effect(
   "an action whose source file is gone fails at once with Find it, which looks for the result's file, and Download again",
   () =>

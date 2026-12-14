@@ -5117,7 +5117,7 @@ export const makeTasks = (
       yield* heldMoved(before, id);
       if (removing.has(id)) return yield* removeLater(id);
       yield* hub.publish({ type: "task", key: id });
-      if (t !== undefined && state === "failed") yield* toolSetChanged(t);
+      if (t !== undefined && state === "failed") yield* toolSetChanged([t]);
       yield* listsAbove(id);
       if (t !== undefined) yield* hub.publish({ type: "add", key: t.add_key });
       if (state === "done") yield* nudgeRemoveDone;
@@ -5571,26 +5571,45 @@ export const makeTasks = (
       return id;
     });
   // Each task a walk added, once its transaction committed: readied, its
-  // probe with the hold its entry probe met, when it kept one.
+  // probe with the hold its entry probe met, when it kept one; one added
+  // failed on a tool joins that tool's failures (`toolSetChanged`),
+  // however readying ends, as the tasks are logged.
   const entriesAdded = (added: ReadonlyArray<Added>) => {
     if (added.length === 0) return Effect.void;
     const holds = new Map(added.map((a) => [a.id, a.hold]));
     const ids = added.map((a) => a.id);
-    return Effect.andThen(
-      readiedTogether(
-        ids,
-        (id) =>
-          Effect.flatMap(taskRow(id), (t) => {
-            const hold = holds.get(id);
-            return t === undefined
-              ? Effect.void
-              : hold !== undefined
-                ? locked(id)(readyHeld(t, stepRef(t, "probe"), hold))
-                : advance(id);
-          }),
-        Effect.map(taskRow(added[0]!.id), (t) => t?.add_key),
+    return Effect.ensuring(
+      Effect.andThen(
+        readiedTogether(
+          ids,
+          (id) =>
+            Effect.flatMap(taskRow(id), (t) => {
+              const hold = holds.get(id);
+              return t === undefined
+                ? Effect.void
+                : hold !== undefined
+                  ? locked(id)(readyHeld(t, stepRef(t, "probe"), hold))
+                  : advance(id);
+            }),
+          Effect.map(taskRow(added[0]!.id), (t) => t?.add_key),
+        ),
+        heldAdded(ids),
       ),
-      heldAdded(ids),
+      Effect.flatMap(
+        sql
+          .unsafe<{
+            id: string;
+            failure_code: string | null;
+            failure_params: string | null;
+            rework: string | null;
+          }>(
+            `SELECT id, failure_code, failure_params, rework FROM tasks_tasks
+            WHERE id IN (SELECT value FROM json_each(?)) AND end_state = 'failed'`,
+            [JSON.stringify(ids)],
+          )
+          .pipe(Effect.orDie),
+        toolSetChanged,
+      ),
     );
   };
   // New tasks, once the transaction that wrote them committed: each
@@ -10067,22 +10086,30 @@ export const makeTasks = (
   const finishingMove = (t: TaskFacts) => replacing.has(t.id);
 
   // A tool fix on a failed task's record counts every task the tool failed
-  // (`fixMarks`), so when task `t` joins or leaves the tool's failures, the
+  // (`fixMarks`), so when tasks `ts` join or leave the tool's failures, the
   // others are told; only when what their fixes show can change: the set
   // going between one task and more, or between holding no remake and some.
-  const toolSetChanged = (t: {
-    readonly id: string;
-    readonly failure_code: string | null;
-    readonly failure_params: string | null;
-    readonly rework: string | null;
-  }) =>
+  const toolSetChanged = (
+    ts: ReadonlyArray<{
+      readonly id: string;
+      readonly failure_code: string | null;
+      readonly failure_params: string | null;
+      readonly rework: string | null;
+    }>,
+  ) =>
     Effect.gen(function* () {
-      if (!(toolFailures as ReadonlyArray<string>).includes(t.failure_code ?? "")) return;
-      const tool = aboutOf(parse(t.failure_params)).about;
-      if (tool === undefined) return;
-      const others = (yield* toolFailedBy(tool)).filter((o) => o.id !== t.id);
-      if (others.length === 1 || (remakes(t) && !others.some(remakes)))
-        yield* publishTasks(others.map((o) => o.id));
+      const byTool = new Map<string, Array<(typeof ts)[number]>>();
+      for (const t of ts) {
+        if (!(toolFailures as ReadonlyArray<string>).includes(t.failure_code ?? "")) continue;
+        const tool = aboutOf(parse(t.failure_params)).about;
+        if (tool !== undefined) byTool.set(tool, [...(byTool.get(tool) ?? []), t]);
+      }
+      for (const [tool, moved] of byTool) {
+        const ids = new Set(moved.map((t) => t.id));
+        const others = (yield* toolFailedBy(tool)).filter((o) => !ids.has(o.id));
+        if (others.length === 1 || (moved.some(remakes) && !others.some(remakes)))
+          yield* publishTasks(others.map((o) => o.id));
+      }
     });
 
   // A restart (ARCHITECTURE.md, Tasks, "A restart is a fresh attempt
@@ -10170,7 +10197,7 @@ export const makeTasks = (
         ...(remakes(t) ? [{ type: "result" as const, key: resultOf(t)! }] : []),
       ]);
       yield* heldMoved(was, id);
-      if (t.end_state === "failed") yield* toolSetChanged(t);
+      if (t.end_state === "failed") yield* toolSetChanged([t]);
       yield* listsAbove(id);
       yield* advanceU(id);
     });
@@ -10252,7 +10279,7 @@ export const makeTasks = (
       yield* publishTasks(up);
       yield* hub.publish({ type: "add", key: t.add_key });
       yield* heldMoved(was, id);
-      if (t.end_state === "failed") yield* toolSetChanged(t);
+      if (t.end_state === "failed") yield* toolSetChanged([t]);
       // A link of a paste gone, its other links' questions are read again
       // (lists.ts, `overlapsOf`).
       yield* toldPaste(t);
