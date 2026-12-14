@@ -3142,9 +3142,14 @@ export const makeTasks = (
     // The kind its file holds, which it is remade as; absent in a target
     // stored before it was kept.
     readonly kind?: string;
-    // An action's remake, which the add fixed (`actionSort`), with the hash
-    // of the file it is made from, read at the probe.
+    // An action's remake, which the add fixed (`actionSort`).
     readonly action?: true;
+    // The hash Library recorded for the media file when the target was
+    // read: at an action's probe, or at the edit that sends a rework.  A
+    // replace refuses the remade file once another replace has changed it
+    // (`replace`'s `from`), since the target is then stale.  A record from
+    // an older core has none, and its replace checks only the file's whole
+    // hash.
     readonly hash?: string;
   }
   // The target with its media file as the work reads it (`reworkMediaOf`).
@@ -8027,7 +8032,7 @@ export const makeTasks = (
             ...(pass.arrived === undefined ? {} : { arrived: pass.arrived }),
           },
           record,
-          r.action === true ? r.hash : undefined,
+          r.hash,
         ),
         onReworkEnd(step),
       );
@@ -10835,6 +10840,7 @@ export const makeTasks = (
         record: r.record,
         kind: r.kind,
         ...(r.codec === undefined ? {} : { codec: r.codec }),
+        hash: r.hash,
       };
       {
         const c =

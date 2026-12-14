@@ -12907,6 +12907,77 @@ it.effect(
     }),
 );
 
+// Bug: a rework checked the file it replaces against the result's record
+// as it stood at the replace, which a remake that ended first had moved to
+// its own file, so the rework replaced the remake's file with one made
+// from the file before it.
+for (const [name, choices, made] of [
+  ["changing its container", { "container.video": "mkv" }, "One [one].mkv"],
+  ["in place", { loudness: "tags" }, "One [one].mp4"],
+] as const)
+  it.effect(
+    `a rework that a remake ${name} overtakes ends rework_not_made, changed, keeping the remake's file`,
+    () =>
+      Effect.gen(function* () {
+        const h = yield* setup;
+        const folder = path.join(h.dir, "out");
+        const { id, done } = yield* doneTask(h, folder);
+        const result = { _tag: "result", id: done["result"]["ref"]["id"] as string } as const;
+        h.passWaits.next = true;
+        yield* h.write(id, { choices: { "embed.tags": false }, retry: true, rework: ["media"] });
+        const pass = yield* Queue.take(h.passRuns);
+        const remake = yield* h.call("add", {
+          inputs: [result],
+          choices: { ...choices, "embed.cover": false },
+        });
+        const b = remake["tasks"][0]["ref"]["id"] as string;
+        yield* h.until(b, (r) => r["state"]["_tag"] === "done");
+        const remade = fs.readFileSync(path.join(folder, made));
+        yield* pass.finish;
+        const reworked = yield* h.until(
+          id,
+          (r) => r["state"]["_tag"] === "done" && r["epoch"] === 2,
+        );
+        expect(reworked["notices"]).toContainEqual(
+          expect.objectContaining({
+            code: "rework_not_made",
+            params: {
+              output: "media",
+              reason: { code: "rework_refused", params: { why: "changed" } },
+            },
+          }),
+        );
+        expect(tree(folder)).toEqual([made]);
+        expect(fs.readFileSync(path.join(folder, made))).toEqual(remade);
+      }),
+  );
+
+it.effect(
+  "a remake a rework of its result overtakes fails source_changed, keeping the rework's file",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const { id, done, file } = yield* doneTask(h, folder);
+      const result = { _tag: "result", id: done["result"]["ref"]["id"] as string } as const;
+      h.passWaits.next = true;
+      const remake = yield* h.call("add", {
+        inputs: [result],
+        choices: { "container.video": "mkv", "embed.cover": false },
+      });
+      const b = remake["tasks"][0]["ref"]["id"] as string;
+      const pass = yield* Queue.take(h.passRuns);
+      yield* h.write(id, { choices: { "embed.tags": false }, retry: true, rework: ["media"] });
+      yield* h.until(id, (r) => r["state"]["_tag"] === "done" && r["epoch"] === 2);
+      const reworked = fs.readFileSync(file);
+      yield* pass.finish;
+      const failed = yield* h.until(b, (r) => r["state"]["_tag"] === "failed");
+      expect(failed["state"]["failure"]).toMatchObject({ code: "source_changed" });
+      expect(tree(folder)).toEqual(["One [one].mp4"]);
+      expect(fs.readFileSync(file)).toEqual(reworked);
+    }),
+);
+
 // A restart settles the journal of a rework cancelled while its volume was
 // away, and the rework sent since, held on that volume, goes on to done.
 it.effect(
