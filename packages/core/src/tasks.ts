@@ -5115,9 +5115,14 @@ export const makeTasks = (
       if (remade !== undefined) yield* hub.publish({ type: "result", key: remade });
       // Ended, it is held by its add's pause no more.
       yield* heldMoved(before, id);
-      if (removing.has(id)) return yield* removeLater(id);
+      if (removing.has(id)) {
+        if (remade !== undefined) yield* remakeHeldChanged(remade, id);
+        return yield* removeLater(id);
+      }
       yield* hub.publish({ type: "task", key: id });
-      if (t !== undefined && state === "failed") yield* toolSetChanged([t]);
+      const joined = t !== undefined && state === "failed" ? [t] : [];
+      if (remade !== undefined) yield* remakeHeldChanged(remade, id, joined);
+      else yield* toolSetChanged(joined);
       yield* listsAbove(id);
       if (t !== undefined) yield* hub.publish({ type: "add", key: t.add_key });
       if (state === "done") yield* nudgeRemoveDone;
@@ -9728,7 +9733,9 @@ export const makeTasks = (
   // first task's record words them, each reaching the whole set, so only
   // that one record is read: a fix's write on its own task becomes the
   // same write, with Retry, on the set, which carries each task on as it
-  // needs (below, "Retry beside a new folder").  A fix that only a person
+  // needs (below, "Retry beside a new folder").  As the verbs do, a fix
+  // leaves out a remake whose Retry another remake of its result holds
+  // (`withOlder`'s `held`).  A fix that only a person
   // carries out, as a sign-in, keeps no call.  A fix that is a verb's, as
   // Retry, comes with the verbs.
   // The troubles whose fix depends on nothing but the trouble, its code
@@ -9753,11 +9760,12 @@ export const makeTasks = (
   ]);
   const setFixes = (
     w: TaskWhere,
-    rows: ReadonlyArray<{ readonly t: TaskFacts }>,
+    rows: ReadonlyArray<{ readonly t: TaskFacts; readonly f: Facts }>,
     keep: (r: Reach) => string,
   ) =>
     Effect.gen(function* () {
       const first = w.trouble?.length === 1 ? w.trouble[0] : undefined;
+      const reached = rows.filter((r) => r.f.held !== true);
       if (first === undefined || rows.length === 0 || !setFixable.has(first.code)) return [];
       type Fixed = { readonly actions?: ReadonlyArray<Obj> } | undefined;
       const state = (yield* taskRecord(rows[0]!.t.id, false))?.state as
@@ -9766,7 +9774,7 @@ export const makeTasks = (
       const fixes =
         (first.of === "failure" ? state?.failure?.actions : state?.wait?.hold?.actions) ?? [];
       const own = rows[0]!.t.id;
-      const keys = new Map(rows.map((r) => [r.t.id, r.t.revision]));
+      const keys = new Map(reached.map((r) => [r.t.id, r.t.revision]));
       let ref: Obj | undefined;
       const setRef = () =>
         (ref ??= { _tag: "task", where: { reach: keep({ verb: "fix", keys }) } });
@@ -9814,7 +9822,7 @@ export const makeTasks = (
                       };
                     }),
                   };
-            const { deletes: _, confirm: __, ...offered } = a;
+            const { deletes: _, confirm: __, unavailable: ___, ...offered } = a;
             // Its Retry runs again a remake the group holds, or one a set of
             // a tool's failures in its batch holds.
             const fix =
@@ -9823,25 +9831,31 @@ export const makeTasks = (
                 : yield* fixMarks(
                     a,
                     set,
-                    rows.map((r) => r.t.id),
-                    rows.some((r) => remakes(r.t))
+                    reached.map((r) => r.t.id),
+                    reached.some((r) => remakes(r.t))
                       ? ((set["batch"] as ReadonlyArray<Obj> | undefined) ?? []).flatMap(
                           (item, n) => (item["ref"] === ref ? [n] : []),
                         )
                       : [],
                   );
+            // A group's tool fix retries the tool's set, which holds the
+            // group, so it reaches that set.
+            const reach =
+              fix !== undefined && toolFixes.has(String(a["code"]))
+                ? {
+                    count: fix.count,
+                    of: (set!["batch"] as ReadonlyArray<Obj>)[toolSetAt]!["ref"],
+                  }
+                : { count: reached.length, of: setRef() };
             return {
               ...offered,
               ...fix?.marks,
-              // A group's tool fix retries the tool's set, which holds the
-              // group, so it reaches that set.
-              reach:
-                fix !== undefined && toolFixes.has(String(a["code"]))
-                  ? {
-                      count: fix.count,
-                      of: (set!["batch"] as ReadonlyArray<Obj>)[toolSetAt]!["ref"],
-                    }
-                  : { count: rows.length, of: setRef() },
+              reach,
+              // Nothing to reach, every task held by another remake of its
+              // result: sent, its call would change nothing.
+              ...(reach.count === 0 && set !== undefined
+                ? { unavailable: "being_made" as const }
+                : {}),
               ...(set === undefined ? {} : { call: set }),
             } as Obj;
           }),
@@ -10089,6 +10103,8 @@ export const makeTasks = (
   // (`fixMarks`), so when tasks `ts` join or leave the tool's failures, the
   // others are told; only when what their fixes show can change: the set
   // going between one task and more, or between holding no remake and some.
+  // `ts` is every task one change moved, after it committed: each of two
+  // calls would find the other's tasks already moved, and tell no one.
   const toolSetChanged = (
     ts: ReadonlyArray<{
       readonly id: string;
@@ -10111,6 +10127,26 @@ export const makeTasks = (
           yield* publishTasks(others.map((o) => o.id));
       }
     });
+  // A remake of `result` going again or ending holds or lets go the Retry
+  // of the result's other remakes (`remake_underway`), so those a tool
+  // failed leave or join the tasks its fix retries (`toolFailedBy`), with
+  // `also`, the remake's own move, as one change (`toolSetChanged`).
+  const remakeHeldChanged = (
+    result: string,
+    except: string,
+    also: ReadonlyArray<Parameters<typeof toolSetChanged>[0][number]> = [],
+  ) =>
+    Effect.flatMap(
+      sql<{
+        id: string;
+        failure_code: string | null;
+        failure_params: string | null;
+        rework: string | null;
+      }>`SELECT id, failure_code, failure_params, rework FROM tasks_tasks
+        WHERE end_state = 'failed' AND id <> ${except} AND json_extract(rework, '$.action') IS 1
+          AND json_extract(rework, '$.result') = ${result}`,
+      (held) => toolSetChanged([...also, ...held]),
+    );
 
   // A restart (ARCHITECTURE.md, Tasks, "A restart is a fresh attempt
   // epoch", and "The folder is fixed at `begin`"), at the current versions,
@@ -10197,7 +10233,9 @@ export const makeTasks = (
         ...(remakes(t) ? [{ type: "result" as const, key: resultOf(t)! }] : []),
       ]);
       yield* heldMoved(was, id);
-      if (t.end_state === "failed") yield* toolSetChanged([t]);
+      const left = t.end_state === "failed" ? [t] : [];
+      if (remakes(t)) yield* remakeHeldChanged(resultOf(t)!, id, left);
+      else yield* toolSetChanged(left);
       yield* listsAbove(id);
       yield* advanceU(id);
     });
@@ -13265,18 +13303,24 @@ export const makeTasks = (
     "reset_tool_and_retry",
     "use_found_tool_and_retry",
   ]);
-  // The tasks tool `tool` failed, the set a tool fix retries (`toolFixCall`).
-  // Read from the rows' own columns: `select` tells a task's trouble from
-  // its record, and a failed task's record reads this for its own fixes.
-  // Its `about` is `troubleOf`'s; were a tool's name also a site's word,
-  // `select` would match that site's failures too, and this not.
+  // The tasks tool `tool` failed that a tool fix retries (`toolFixCall`):
+  // not a remake while another remake of its result hasn't ended, whose
+  // Retry it skips (`remake_underway`).  Read from the rows' own columns:
+  // `select` tells a task's trouble from its record, and a failed task's
+  // record reads this for its own fixes.  Its `about` is `troubleOf`'s;
+  // were a tool's name also a site's word, `select` would match that
+  // site's failures too, and this not.
   const toolFailedBy = (tool: string) =>
     Effect.map(
       sql
         .unsafe<{ id: string; failure_params: string | null; rework: string | null }>(
-          `SELECT id, failure_params, rework FROM tasks_tasks
+          `SELECT id, failure_params, rework FROM tasks_tasks t
           WHERE end_state = 'failed' AND failure_code IN (SELECT value FROM json_each(?))
-            AND json_extract(failure_params, '$.tool') = ?`,
+            AND json_extract(failure_params, '$.tool') = ?
+            AND NOT (json_extract(rework, '$.action') IS 1 AND EXISTS (
+              SELECT 1 FROM tasks_tasks o WHERE o.ended IS NULL AND o.id <> t.id
+                AND json_extract(o.rework, '$.action') IS 1
+                AND json_extract(o.rework, '$.result') = json_extract(t.rework, '$.result')))`,
           [JSON.stringify(toolFailures), tool],
         )
         .pipe(Effect.orDie),
@@ -18497,6 +18541,13 @@ export const makeTasks = (
           Effect.succeed(key),
           replaced,
         );
+        // A remake added holds the Retry of its result's other remakes.
+        for (const r of yield* sql.unsafe<{ id: string; result: string }>(
+          `SELECT id, json_extract(rework, '$.result') AS result FROM tasks_tasks
+          WHERE id IN (SELECT value FROM json_each(?)) AND json_extract(rework, '$.action') = 1`,
+          [JSON.stringify(tasks.map((t) => t.id))],
+        ))
+          yield* remakeHeldChanged(r.result, r.id);
         if (lookUp) yield* clearPasteOf(session, key, holder);
         // A new add's revision is its first, 0.
         return { _tag: "created", key, tasks, skipped, revision: "0", profile, pin } as const;

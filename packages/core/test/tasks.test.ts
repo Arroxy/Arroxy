@@ -1416,7 +1416,17 @@ const setup = Effect.gen(function* () {
       // Every action marks `deletes` exactly as the one judgment of which
       // writes delete says (deletes.ts), with the facts of this task and of
       // the tasks a set it names holds, but for a question's Discard, whose
-      // mark also says the task goes now.
+      // mark also says the task goes now.  A remake in the set runs again
+      // unless its own record shows its Retry held while another remake of
+      // its result is being made.
+      const runsAgain = (held: string) =>
+        Effect.gen(function* () {
+          if (!(yield* tasks.isRemake(held))) return false;
+          const own = yield* db.snapshot(tasks.taskRecord(held, true));
+          return !actionsIn(own).some(
+            (a) => a["code"] === "retry" && a["unavailable"] === "being_made",
+          );
+        });
       const remake = yield* tasks.isRemake(id);
       for (const a of actionsIn(r))
         if (a["code"] !== "discard" && a["call"] !== undefined) {
@@ -1426,7 +1436,7 @@ const setup = Effect.gen(function* () {
           ).entries())
             if (item.ref["_tag"] === "task" && item.ref["where"] !== undefined)
               for (const held of yield* tasks.taskIdsOf(item.ref as never))
-                if (yield* tasks.isRemake(held)) remaking.add(n);
+                if (yield* runsAgain(held)) remaking.add(n);
           expect([a["code"], a["deletes"] === true]).toEqual([
             a["code"],
             callDeletes(a["call"], { remaking }),
@@ -11013,6 +11023,86 @@ it.effect(
     }),
 );
 
+// Bug: a tool fix counted a failed remake its Retry skips while another
+// remake of its result hasn't ended (`remake_underway`).
+it.effect(
+  "a tool fix leaves out a failed remake its Retry skips while another remake of its result hasn't ended, in what it reaches and whether it deletes, and a watched task the tool failed is told when that other remake is added, when it ends, cancelled or failed on the tool too, and when one cancelled is retried",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const source = yield* finished(h, path.join(h.dir, "out"));
+      const ref = { _tag: "result", id: source } as const;
+      const choices = { "container.video": "mkv", "embed.cover": false };
+      const failedOnTool = (choices: Rec) =>
+        Effect.gen(function* () {
+          h.fail.with = { code: "tool_check_failed", params: { tool: "ffmpeg" } };
+          const added = yield* h.call("add", { inputs: [ref], choices });
+          const id = added["tasks"][0]["ref"]["id"] as string;
+          yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+          return id;
+        });
+      yield* failedOnTool(choices);
+      const copy = yield* failedOnTool({
+        "section.range": { from: 30_000, to: 90_000 },
+        "embed.cover": false,
+      });
+      const fixOf = (r: Rec) =>
+        (r["state"]["failure"]["actions"] as ReadonlyArray<Rec>).find(
+          (a) => a["code"] === "set_up_again",
+        )!;
+      expect(fixOf(yield* h.record(copy))).toMatchObject({ deletes: true, confirm: true });
+      const next = yield* h.watch({ of: { _tag: "task", id: copy } });
+      while ((yield* next)["_tag"] !== "live");
+      const told = Effect.gen(function* () {
+        for (;;) {
+          const e = yield* next;
+          if (e["_tag"] === "record") return fixOf(e["record"]);
+        }
+      });
+      // Another remake of the result, which holds the failed one's Retry.
+      const other = yield* h.call("add", { inputs: [ref], choices, want: "paused" });
+      const alone = yield* told;
+      expect(alone).not.toHaveProperty("deletes");
+      expect(alone).not.toHaveProperty("confirm");
+      expect(fixOf(yield* h.record(copy))).toEqual(alone);
+      const group = (yield* h.tasks.setActions({
+        trouble: [{ of: "failure", code: "tool_check_failed", about: "ffmpeg" }],
+      })).actions.find((a: Rec) => a["code"] === "set_up_again") as Rec;
+      expect(group["reach"]["count"]).toBe(1);
+      expect(group).not.toHaveProperty("deletes");
+      // Though the group's first task is the held remake, its fix is offered.
+      expect(group).not.toHaveProperty("unavailable");
+      yield* h.write(other["tasks"][0]["ref"]["id"] as string, { want: "cancelled" });
+      expect(yield* told).toMatchObject({ deletes: true, confirm: true });
+      // Another that goes and fails on the tool: the remake it let go and
+      // it both join the tool's failures, which the copy hears.
+      const third = yield* h.call("add", {
+        inputs: [ref],
+        choices: { ...choices, "container.video": "webm" },
+        want: "paused",
+      });
+      expect(yield* told).not.toHaveProperty("deletes");
+      h.fail.with = { code: "tool_check_failed", params: { tool: "ffmpeg" } };
+      yield* h.call("edit", {
+        batch: [{ ref: { _tag: "add", key: third["add"]["key"] }, patch: { want: "go" } }],
+      });
+      expect(yield* told).toMatchObject({ deletes: true, confirm: true });
+      // A remake cancelled, then retried: going again, it holds the failed
+      // remakes' Retry, which leave the tool's failures, as the copy hears.
+      const fourth = (yield* h.call("add", { inputs: [ref], choices, want: "paused" }))["tasks"][0][
+        "ref"
+      ]["id"] as string;
+      expect(yield* told).not.toHaveProperty("deletes");
+      yield* h.write(fourth, { want: "cancelled" });
+      expect(yield* told).toMatchObject({ deletes: true, confirm: true });
+      h.passWaits.next = true;
+      yield* h.write(fourth, { retry: true, want: "go" });
+      const left = yield* told;
+      expect(left).not.toHaveProperty("deletes");
+      expect(left).not.toHaveProperty("confirm");
+    }),
+);
+
 it.effect(
   "an action whose source file is gone fails at once with Find it, which looks for the result's file, and Download again",
   () =>
@@ -11810,6 +11900,13 @@ it.effect(
       expect(yield* fixes()).toEqual({ pick_folder: undefined });
       const b = yield* h.call("add", { inputs: [ref], choices, want: "paused" });
       expect(yield* fixes()).toEqual({ pick_folder: "being_made" });
+      // As a group of its trouble lists it, reaching no task.
+      const groupFix = () =>
+        Effect.map(
+          h.tasks.setActions({ trouble: [{ of: "failure", code: "pick_folder", about: folder }] }),
+          (r) => (r.actions as ReadonlyArray<Rec>).find((x) => x["code"] === "pick_folder")!,
+        );
+      expect(yield* groupFix()).toMatchObject({ unavailable: "being_made", reach: { count: 0 } });
       // Its notices' buttons too: Convert it sends a Retry, Show the encoder's setting doesn't.
       yield* h.sql`INSERT INTO tasks_notices (id, task, epoch, code, params, at)
         VALUES ('n_no_h264', ${a}, 1, 'no_h264', '{}', 1),
@@ -11830,6 +11927,9 @@ it.effect(
       );
       expect(yield* fixes()).toEqual({ pick_folder: undefined });
       expect(yield* noticeFixes()).toEqual({ convert_it: undefined, show_setting: undefined });
+      const again = yield* groupFix();
+      expect(again).toMatchObject({ reach: { count: 1 } });
+      expect(again).not.toHaveProperty("unavailable");
     }),
 );
 
