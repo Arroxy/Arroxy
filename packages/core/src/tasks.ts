@@ -10169,11 +10169,15 @@ export const makeTasks = (
   // (`fresh`) stops the task and discards them, so the new epoch takes what
   // its choices give now.  The stored library type pick stays.  Download
   // again (`again`) makes what the task made before another copy, which
-  // `begin` no longer has as the task's own.
+  // `begin` no longer has as the task's own.  It answers whether it began
+  // the next epoch.  It doesn't when the task is gone, or when the task is
+  // an action's remake and another remake of its result began while its
+  // files were cleared (the guarded write is the check): the task stays
+  // ended, and what it stopped and cleared stays gone.
   const restart = (id: string, session: Session, fresh: boolean, again = false) =>
     Effect.gen(function* () {
       const t = yield* taskRow(id);
-      if (t === undefined) return;
+      if (t === undefined) return false;
       const was = yield* wantRow(id);
       const at = yield* stamp;
       const pin = Math.max(t.pin, yield* settings.currentPin);
@@ -10234,7 +10238,7 @@ export const makeTasks = (
         (yield* sql`SELECT 1 FROM tasks_tasks WHERE id = ${id} AND epoch = ${t.epoch + 1}`)
           .length === 0
       )
-        return;
+        return false;
       yield* lists.restarted(id, t.epoch, t.epoch + 1);
       // What makes an ended task go again writes go (the contract's `retry`).
       if (t.ended !== null)
@@ -10256,6 +10260,7 @@ export const makeTasks = (
       else yield* toolSetChanged(left);
       yield* listsAbove(id);
       yield* advanceU(id);
+      return true;
     });
 
   // Rework: a new epoch on a done task that remakes its result's media
@@ -11591,6 +11596,9 @@ export const makeTasks = (
             return v;
           };
           let rework = false;
+          // A restart its check let through and its write found another
+          // remake of the result begun since (`restart`).
+          let overtaken: "retry" | "startOver" | undefined;
           const refiltered: Array<Obj> = [];
           // An answer to its walk's question (`walksList`).
           const answering = p.pick !== undefined && (yield* walksList(t, a));
@@ -11820,19 +11828,24 @@ export const makeTasks = (
               if (!dry && (yield* walksAgain(t, a, p.choices?.["itemOrList"]))) {
                 yield* sql`UPDATE tasks_tasks SET rest_at = ${yield* stamp} WHERE id = ${m.id}`;
               }
-              if (!dry) yield* restart(m.id, session, false, p.choices?.["duplicates"] === "again");
-              paths.push(["retry"]);
-              // The restart makes what the edit changed, but what carried
-              // files fix (Download again is this with `duplicates: again`).
-              notMade = notMade.filter((n) => n.why === "downloaded_part");
+              if (
+                dry ||
+                (yield* restart(m.id, session, false, p.choices?.["duplicates"] === "again"))
+              ) {
+                paths.push(["retry"]);
+                // The restart makes what the edit changed, but what carried
+                // files fix (Download again is this with `duplicates: again`).
+                notMade = notMade.filter((n) => n.why === "downloaded_part");
+              } else overtaken = "retry";
             }
           }
           if (p.startOver === true && next("startOver") === "apply") {
-            if (!dry) yield* restart(m.id, session, true);
-            paths.push(["startOver"]);
-            notMade = [];
+            if (dry || (yield* restart(m.id, session, true))) {
+              paths.push(["startOver"]);
+              notMade = [];
+            } else overtaken = "startOver";
           }
-          if (p.signedIn === true && next("signedIn") === "apply") {
+          if (p.signedIn === true && overtaken === undefined && next("signedIn") === "apply") {
             const after = dry ? undefined : yield* taskRow(m.id);
             if (after?.item_site != null && after.item_id != null)
               yield* sites().goSignedIn(m.id, after.epoch, {
@@ -11862,6 +11875,17 @@ export const makeTasks = (
               p.inheritProfile === true)
           )
             yield* reofferU(m.id);
+          if (overtaken !== undefined) {
+            // Named as the check's refusal names it.
+            const remake = yield* remakingOf(resultOf(t)!, t.id);
+            const about = remake === undefined ? {} : { about: { _tag: "task", id: remake } };
+            if (paths.length === 0)
+              return { _tag: "skipped", code: "remake_underway", ...about } as const;
+            partSkips.push({ code: "remake_underway", path: ["patch", overtaken], ...about });
+            // As beside a restart its check skips.
+            if (p.signedIn === true)
+              partSkips.push({ code: "not_settable", path: ["patch", "signedIn"] });
+          }
           return {
             // A write stored that changes no resolved choice, such as a
             // none over layers that set nothing, reports the task unchanged.

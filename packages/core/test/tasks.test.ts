@@ -11954,6 +11954,62 @@ it.effect(
     }),
 );
 
+// A failed remake keeps its pass file and work folder, so a Retry or Start
+// over clears them before it goes again: an add of another remake of the
+// result lands in that gap.  A packaging choice beside the Retry is written
+// before the restart is.
+const retried = { code: "remake_underway", path: ["patch", "retry"] } as const;
+for (const [name, patch, refused] of [
+  ["Retry", { retry: true }, [{ code: "remake_underway" }]],
+  ["Start over", { startOver: true }, [{ code: "remake_underway" }]],
+  ["Retry with a packaging choice", { retry: true, choices: { "embed.tags": false } }, [retried]],
+  [
+    "Retry with a packaging choice and a sign-in",
+    { retry: true, signedIn: true, choices: { "embed.tags": false } },
+    [retried, { code: "not_settable", path: ["patch", "signedIn"] }],
+  ],
+] as const) {
+  it.effect(
+    `a ${name} of a failed remake that an add of another remake of its result overtakes while it clears its files has the restart refused remake_underway, naming that remake, and leaves it failed`,
+    () =>
+      Effect.gen(function* () {
+        const h = yield* setup;
+        const folder = path.join(h.dir, "out");
+        const source = yield* finished(h, folder);
+        const choices = { "container.video": "mkv", "embed.cover": false };
+        const ref = { _tag: "result", id: source } as const;
+        h.passWaits.next = true;
+        const first = yield* h.call("add", { inputs: [ref], choices });
+        const a = first["tasks"][0]["ref"]["id"] as string;
+        const slow = yield* Queue.take(h.passRuns);
+        // Something else replaces the file: the remake fails, keeping its pass file.
+        fs.writeFileSync(path.join(folder, "One [one].mp4"), "replaced by another program");
+        yield* slow.finish;
+        yield* h.until(a, (r) => r["state"]["_tag"] === "failed");
+        const entered = yield* Deferred.make<void>();
+        const go = yield* Deferred.make<void>();
+        h.gates.fileOp = { entered, go, match: (p) => p.includes(`.arroxy-${a}`) };
+        const going = yield* Effect.forkChild(h.write(a, patch), { startImmediately: true });
+        yield* Deferred.await(entered);
+        const b = yield* h.call("add", { inputs: [ref], choices, want: "paused" });
+        expect(b["outcome"]).toBe("created");
+        yield* Deferred.succeed(go, undefined);
+        const r = yield* Fiber.join(going);
+        const about = { _tag: "task", id: b["tasks"][0]["ref"]["id"] };
+        expect(r["skipped"]).toEqual(
+          refused.map((x) => ({
+            ...x,
+            ...(x.code === "remake_underway" ? { about } : {}),
+            ids: [a],
+          })),
+        );
+        expect(r["changed"]).toEqual("choices" in patch ? [a] : []);
+        expect(r["paths"]).toEqual("choices" in patch ? [["choices", "embed.tags"]] : []);
+        expect(yield* h.record(a)).toMatchObject({ epoch: 1, state: { _tag: "failed" } });
+      }),
+  );
+}
+
 it.effect(
   "a failed remake's fixes that run it again, such as Pick a folder, are listed unavailable, being_made, while another remake of its result hasn't ended, and its notices' and failure's other buttons as they were",
   () =>
