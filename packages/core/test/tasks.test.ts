@@ -11340,6 +11340,35 @@ it.effect("fails a rework whose result's folder must be picked again, making no 
   }),
 );
 
+// Bug: the Rework an edit of several finished downloads offers trashed
+// every file it remade without asking first.
+it.effect(
+  "the Rework an edit offers over more than one finished download asks first, as it trashes each file it remakes, and over one it only says it deletes",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const [one, two] = [yield* downloadDone(h, "one"), yield* downloadDone(h, "two")];
+      const three = yield* downloadDone(h, "three");
+      const reworkOf = (ids: ReadonlyArray<string>) =>
+        Effect.map(
+          h.call("edit", {
+            batch: [
+              {
+                ref: { _tag: "task", where: { ids } },
+                patch: { choices: { "container.video": "mkv" } },
+              },
+            ],
+          }),
+          (r) =>
+            (r["results"][0]["actions"] as ReadonlyArray<Rec>).find((a) => a["code"] === "rework")!,
+        );
+      expect(yield* reworkOf([one, two])).toMatchObject({ deletes: true, confirm: true });
+      const alone = yield* reworkOf([three]);
+      expect(alone).toMatchObject({ deletes: true });
+      expect(alone).not.toHaveProperty("confirm");
+    }),
+);
+
 const trashOf = (h: Effect.Success<typeof setup>) =>
   process.platform === "darwin"
     ? path.join(h.dir, "home", ".Trash")

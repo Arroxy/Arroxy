@@ -11988,7 +11988,7 @@ export const makeTasks = (
                   code: "rework",
                   params: { output: "media" },
                   message: english(actionMessage("rework"), { output: "media" }),
-                  ...deletesMark(call),
+                  ...deletesMarkOver(call, reworks.length),
                   call,
                 };
               })(),
