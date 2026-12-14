@@ -9672,16 +9672,38 @@ export const makeTasks = (
   const setCounts = (w: TaskWhere) =>
     Effect.gen(function* () {
       const rows = yield* withOlder((yield* select(w)).rows);
+      const read = outsideCounts(w);
+      const outside = read === undefined ? undefined : yield* read;
       return {
         total: rows.length,
-        counts: verbs
-          .map((v) => {
-            const left = leftOutBy(rows, v).length;
-            return `${v.code}:${rows.filter((r) => v.applies(r.f)).length}${left > 0 ? `+${left}` : ""}`;
-          })
-          .join(","),
+        counts:
+          verbs
+            .map((v) => {
+              const left = leftOutBy(rows, v).length;
+              return `${v.code}:${rows.filter((r) => v.applies(r.f)).length}${left > 0 ? `+${left}` : ""}`;
+            })
+            .join(",") + (outside === undefined ? "" : `;${outside}`),
+        outside,
       };
     });
+  // What a set's actions count beyond its own tasks, a part of `setCounts`
+  // that a change to a task outside the set can move: a set named by one
+  // tool's failure offers that tool's fix, which reaches every task the
+  // tool failed and runs again a remake among them (`fixMarks`).  Undefined
+  // for a set whose actions count its own tasks alone.
+  const outsideCounts = (w: TaskWhere) => {
+    const first = w.trouble?.length === 1 ? w.trouble[0] : undefined;
+    if (
+      first?.of !== "failure" ||
+      first.about === undefined ||
+      !(toolFailures as ReadonlyArray<string>).includes(first.code)
+    )
+      return undefined;
+    return Effect.map(
+      toolFailedBy(first.about),
+      (set) => `${first.about}:${set.length}${set.some(remakes) ? "+remake" : ""}`,
+    );
+  };
   // A set named by one trouble (`where.trouble`), as a trouble's count on
   // the queue's record names it, offers that trouble's fixes too, as its
   // first task's record words them, each reaching the whole set, so only
@@ -17864,6 +17886,7 @@ export const makeTasks = (
     setActions: (w: TaskWhere) => setActions(w),
     liveActions,
     setCounts,
+    outsideCounts,
     summarize,
     writeItem,
     writeGroupWant,

@@ -4991,14 +4991,26 @@ export const makeFront = (deps: {
         // A set's actions, sent when a verb's count changed since the last
         // sent; the reaches of those last sent outlive any number of other
         // reads until the watch ends.
+        // A change outside the set reads only what it can move
+        // (`outsideCounts`), and the whole set's counts only when that moved.
         let lastCounts: string | undefined;
+        let lastOutside: string | undefined;
         const actionsOf = where === undefined ? undefined : yield* tasks.liveActions;
-        const actionsEvent = (seq: number) =>
+        const outsideOf = where === undefined ? undefined : tasks.outsideCounts(where);
+        const actionsEvent = (seq: number, outsideOnly = false) =>
           actionsOf === undefined
             ? Stream.empty
             : Stream.unwrap(
                 Effect.gen(function* () {
+                  if (
+                    outsideOnly &&
+                    outsideOf !== undefined &&
+                    lastCounts !== undefined &&
+                    (yield* outsideOf) === lastOutside
+                  )
+                    return Stream.empty;
                   const c = yield* tasks.setCounts(where!);
+                  lastOutside = c.outside;
                   if (c.counts === lastCounts) return Stream.empty;
                   lastCounts = c.counts;
                   const a = yield* actionsOf(where!);
@@ -5059,31 +5071,37 @@ export const makeFront = (deps: {
                   sent.set(k, { m, seq });
                 }
               };
-              // Progress moves no verb's count.
-              let moved = false;
+              // Progress moves no verb's count.  A set whose actions count
+              // tasks outside it (`outsideCounts`) checks them on any
+              // task's change.
+              let moved: number | undefined;
+              let inside = false;
               for (const e of es) {
                 const m = matches === undefined ? undefined : yield* matches(e.change, held(e));
                 const ms = m === undefined ? [] : "ref" in m ? [m] : m;
                 put(ms, e.seq);
-                if (ms.length > 0 && e.change.progress !== true) moved = true;
+                if (e.change.progress === true) continue;
+                if (ms.length > 0) inside = true;
+                if (ms.length > 0 || (outsideOf !== undefined && e.change.type === "task"))
+                  moved = e.seq;
               }
               if (readBatch !== undefined) put(yield* readBatch(es.map((e) => e.change)), at);
               const xs = [...sent.values()];
-              return xs.length === 0
-                ? Stream.empty
-                : Stream.concat(
-                    Stream.fromIterable(xs).pipe(
-                      Stream.mapEffect(({ m, seq }) =>
-                        recordEvent(
-                          m.ref,
-                          seq,
-                          m.left,
-                          m.record === undefined ? undefined : { record: m.record, view: m.view! },
-                        ),
-                      ),
+              return Stream.concat(
+                Stream.fromIterable(xs).pipe(
+                  Stream.mapEffect(({ m, seq }) =>
+                    recordEvent(
+                      m.ref,
+                      seq,
+                      m.left,
+                      m.record === undefined ? undefined : { record: m.record, view: m.view! },
                     ),
-                    moved ? actionsEvent(xs.at(-1)!.seq) : Stream.empty,
-                  );
+                  ),
+                ),
+                moved === undefined
+                  ? Stream.empty
+                  : actionsEvent(Math.max(moved, xs.at(-1)?.seq ?? moved), !inside),
+              );
             }),
           );
         // A watch resumes from its cursor, or starts over: with no

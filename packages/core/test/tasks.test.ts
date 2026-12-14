@@ -10904,6 +10904,50 @@ it.effect(
     }),
 );
 
+// Bug: a group's tool fix reaches every task the tool failed, but a watch
+// of the group heard nothing when the tool failed a task outside it.
+it.effect(
+  "a watched group of one tool trouble is sent its actions again when the tool fails a task outside the group, or stops failing it, its tool fix counting that task",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const failedOn = (item: string, code: "tool_check_failed" | "tool_blocked") =>
+        Effect.gen(function* () {
+          const t = yield* h.add();
+          yield* h.probe(separate, "fake", item);
+          const f = yield* Queue.take(h.fetches);
+          const failed: Failed =
+            code === "tool_check_failed"
+              ? { code, params: { tool: "yt-dlp" } }
+              : { code, params: { tool: "yt-dlp", version: "1", path: "/data/tools" } };
+          yield* f.end({ _tag: "failed", failure: failed });
+          yield* h.until(t.id, (r) => r["state"]["_tag"] === "failed");
+          return t.id;
+        });
+      yield* failedOn("one", "tool_check_failed");
+      const next = yield* h.watch({
+        of: {
+          _tag: "task",
+          where: { trouble: [{ of: "failure", code: "tool_check_failed", about: "yt-dlp" }] },
+        },
+      });
+      while ((yield* next)["_tag"] !== "live");
+      const fix = Effect.map(
+        eventsUntil(next, (e) => e["_tag"] === "actions"),
+        (es) =>
+          (es.at(-1)!["actions"] as ReadonlyArray<Rec>).find((a) => a["code"] === "set_up_again")!,
+      );
+      const two = yield* failedOn("two", "tool_blocked");
+      expect(yield* fix).toMatchObject({ reach: { count: 2 } });
+      const three = yield* failedOn("three", "tool_blocked");
+      expect(yield* fix).toMatchObject({ reach: { count: 3 } });
+      yield* h.call("remove", { batch: [{ ref: { _tag: "task", id: three } }] });
+      expect(yield* fix).toMatchObject({ reach: { count: 2 } });
+      yield* h.write(two, { retry: true });
+      expect(yield* fix).toMatchObject({ reach: { count: 1 } });
+    }),
+);
+
 it.effect(
   "an action whose source file is gone fails at once with Find it, which looks for the result's file, and Download again",
   () =>
