@@ -1906,7 +1906,8 @@ const resultOf = (t: { readonly input: string }): string | undefined => {
   return i?._tag === "result" ? i.id : undefined;
 };
 // Whether a task's rework is an action's remake of its result: a task of its
-// own, ending as any, not a done task's rework epoch.
+// own, ending as any, not a done task's rework epoch.  `remakesWhere` asks
+// the same in SQL.
 const remakes = (t: { readonly rework: string | null }) =>
   t.rework !== null && parse<{ action?: true }>(t.rework)?.action === true;
 // What a call naming task `t` deletes beyond its payload: a remake's run
@@ -2236,6 +2237,12 @@ export const makeTasks = (
     }).pipe(Effect.orDie);
   const taskRow = (id: string) =>
     Effect.map(readFacts(`${withFacts} WHERE t.id = ?`, [id]), (r) => r[0]);
+  // Whether the rework record in column `col` is an action's remake, as
+  // `remakes` reads one.  A done task keeps its last rework's record, which
+  // names no action: `IS 1` reads that as no, where `= 1` would give NULL,
+  // which a NOT keeps NULL and so matches no row.
+  const remakesWhere = (col: "rework" | "o.rework" = "rework") =>
+    sql.literal(`json_extract(${col}, '$.action') IS 1`);
   // The remake of result `id` that hasn't ended, other than task `except`:
   // its id, or undefined when there is none.
   const remakingOf = (id: string, except?: string) =>
@@ -2243,7 +2250,7 @@ export const makeTasks = (
       sql<{
         id: string;
       }>`SELECT id FROM tasks_tasks WHERE ended IS NULL AND id IS NOT ${except ?? null}
-          AND json_extract(rework, '$.action') = 1 AND json_extract(rework, '$.result') = ${id}
+          AND ${remakesWhere()} AND json_extract(rework, '$.result') = ${id}
           LIMIT 1`,
       (rows): string | undefined => rows[0]?.id,
     );
@@ -2251,7 +2258,7 @@ export const makeTasks = (
   // one result, for a read of many rows in one query.
   const unendedRemakes = Effect.map(
     sql<{ id: string; result: string }>`SELECT id, json_extract(rework, '$.result') AS result
-      FROM tasks_tasks WHERE ended IS NULL AND json_extract(rework, '$.action') = 1`,
+      FROM tasks_tasks WHERE ended IS NULL AND ${remakesWhere()}`,
     (rows) => {
       const by = new Map<string, Array<string>>();
       for (const r of rows) {
@@ -10219,18 +10226,16 @@ export const makeTasks = (
           ? JSON.stringify({ [String(t.epoch + 1)]: { fetch: fetchValues } })
           : null;
       // Only an action's remake waits while another remake of its result
-      // hasn't ended.  A done task keeps its last rework's record, which
-      // names its result but no action: `IS 1` reads that as no, where
-      // `= 1` would give NULL and match no row.
+      // hasn't ended.
       yield* sql`
         UPDATE tasks_tasks SET epoch = epoch + 1, ended = NULL, end_state = NULL, started = NULL,
           failure_code = NULL, failure_params = NULL, offer = NULL, fetch_data = NULL,
           pin = ${pin}, started_values = ${started},
-          rework = CASE WHEN json_extract(rework, '$.action') = 1 THEN rework END,
+          rework = CASE WHEN ${remakesWhere()} THEN rework END,
           own_from = ${again ? t.epoch + 1 : t.own_from}, revision = revision + 1
-        WHERE id = ${id} AND NOT (json_extract(rework, '$.action') IS 1 AND EXISTS (
+        WHERE id = ${id} AND NOT (${remakesWhere()} AND EXISTS (
           SELECT 1 FROM tasks_tasks o WHERE o.id <> tasks_tasks.id AND o.ended IS NULL
-            AND json_extract(o.rework, '$.action') = 1
+            AND ${remakesWhere("o.rework")}
             AND json_extract(o.rework, '$.result') = json_extract(tasks_tasks.rework, '$.result')))`;
       // A remake added while the files above went stays the one remake of its
       // result: the write above is the check, so this one stays as it was.
@@ -17970,7 +17975,7 @@ export const makeTasks = (
         : Effect.gen(function* () {
             const made = yield* library.taskOfResult(c.key);
             const remakes = yield* sql<{ id: string }>`SELECT id FROM tasks_tasks
-              WHERE json_extract(rework, '$.action') = 1 AND json_extract(rework, '$.result') = ${c.key}`;
+              WHERE ${remakesWhere()} AND json_extract(rework, '$.result') = ${c.key}`;
             return [
               ...new Set([...(made === undefined ? [] : [made]), ...remakes.map((r) => r.id)]),
             ];
