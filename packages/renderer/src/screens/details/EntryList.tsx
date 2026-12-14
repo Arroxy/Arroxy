@@ -898,6 +898,7 @@ export function EntryList({
             onFocusRow={onFocusRow}
             textOf={titleOf}
             reveal={(key) => v.scrollToIndex(shown.findIndex((r) => r.id === key))}
+            rowCount={rows.length}
             className="@container/rows flex flex-col overflow-hidden rounded-lg border"
             style={{ maxHeight: room ?? "28rem" }}
             elementRef={listRef}
@@ -923,6 +924,7 @@ export function EntryList({
                           : undefined
                       }
                       top={it.start}
+                      index={it.index}
                       pick={pick}
                     />
                   );
@@ -944,6 +946,7 @@ export function EntryList({
                 listing={p.listing === true}
                 failed={p.failed}
                 pageMore={pageMore}
+                index={shown.length}
                 looks={looks}
                 busy={lookBusy}
                 onLook={onLook}
@@ -1033,6 +1036,7 @@ function EntryRow({
   positions,
   profile,
   top,
+  index,
   pick,
 }: {
   e: Entry;
@@ -1049,6 +1053,8 @@ function EntryRow({
       }
     | undefined;
   top: number;
+  /** Its place among the list's rows, drawn or not, from 0. */
+  index: number;
   pick: (key: string, how: "toggle" | "range") => void;
 }) {
   const x = useText();
@@ -1074,6 +1080,7 @@ function EntryRow({
   return (
     <div
       {...useListRow(e.id, ticked)}
+      aria-rowindex={index + 1}
       onFocus={(ev) => {
         if (ev.target !== ev.currentTarget) return;
         measure();
@@ -1345,6 +1352,7 @@ function RestRow({
   listing,
   failed,
   pageMore,
+  index,
   looks,
   busy,
   onLook,
@@ -1363,6 +1371,8 @@ function RestRow({
   listing: boolean;
   failed: EntriesPrompt["failed"];
   pageMore: number | undefined;
+  /** Its place among the list's rows, after every row shown, from 0. */
+  index: number;
   looks: Looks;
   busy: boolean;
   onLook: (a: Action) => void;
@@ -1408,6 +1418,7 @@ function RestRow({
   return (
     <div
       {...useListRow(rest, ticked)}
+      aria-rowindex={index + 1}
       onClick={(ev) => pick(rest, ev.shiftKey ? "range" : "toggle")}
       className={cn(
         "flex min-h-11 shrink-0 cursor-default items-center border-t px-3 py-1.5 text-sm select-none hover:bg-muted/50 focus-visible:-outline-offset-1 focus-visible:outline-1 focus-visible:outline-ring focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:ring-inset",

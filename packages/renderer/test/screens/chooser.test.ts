@@ -209,6 +209,25 @@ test("a playlist's chooser starts with every video ticked, the rest not listed y
   await a11y("a playlist's chooser, the rest not listed yet");
 });
 
+test("a list's entries grid says how many rows it has, drawn or not, and a row drawn deep in it says its place, the row for the rest not listed yet last", async () => {
+  const { page } = await journey(browser, "big-list");
+  const details = await openDetails(page);
+  const grid = listOf(details);
+  // 100 videos listed, then the row for the other 200.
+  await expect(grid).toHaveAttribute("aria-rowcount", "101");
+  // Only rows near the scroll are drawn: the 100th says it is the 100th, not its place among the
+  // drawn rows, and the rest row comes last.
+  await grid.getByRole("row", { name: "1. Fixture b001" }).focus();
+  await page.keyboard.press("End");
+  await expect(restOf(details)).toBeFocused();
+  await expect(restOf(details)).toHaveAttribute("aria-rowindex", "101");
+  await page.keyboard.press("ArrowUp");
+  await expect(grid.getByRole("row", { name: "100. Fixture b100" })).toHaveAttribute(
+    "aria-rowindex",
+    "100",
+  );
+});
+
 test("a list's choices name the scope the bar names: its legend and its change banner say these 300 downloads, not these downloads or this download", async () => {
   const { page } = await journey(browser, "big-list-short-pages");
   const details = await openDetails(page);

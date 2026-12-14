@@ -1,0 +1,1 @@
+In a long list of videos, a screen reader now says how many rows the list has and which one you are on.
