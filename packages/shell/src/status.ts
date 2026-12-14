@@ -5,15 +5,17 @@
 // or Resume; this only presents them.
 // Plain Node, so tests run it without Electron.
 
+import { Schema } from "effect";
 import type { TaskSection } from "@arroxy/contract/base";
 import { type Names, namer, noNames } from "@arroxy/client/names";
 import { type Coded, skipText, text, waitText } from "@arroxy/client/text";
 import { isFinishing } from "@arroxy/client/status";
 import type { actions } from "@arroxy/contract/codes";
-import type { Hotkey as HotkeyKeys } from "@arroxy/contract/writes";
+import type { Read } from "@arroxy/contract/codec";
+import type { DeviceRecord } from "@arroxy/contract/records";
+import { Hotkey as HotkeyKeys } from "@arroxy/contract/writes";
 import { say, spoken, translate } from "./say.ts";
 import { knownTheme } from "@arroxy/client/themes";
-import type { Theme } from "./theme.ts";
 
 /** The queue's record, as far as the shell reads it. */
 export interface QueueSeen {
@@ -214,36 +216,35 @@ export const keysText = (h: Hotkey, platform: NodeJS.Platform): string => {
       ].join("+");
 };
 
-interface DevicePrefs {
-  readonly language?: string;
-  readonly theme?: Theme;
-  readonly lightTheme?: string;
-  readonly darkTheme?: string;
-  readonly zoom?: number;
-  readonly notifications?: boolean;
-  readonly hotkeyOn?: boolean;
-  readonly hotkey?: Hotkey;
-  readonly closeToTray?: boolean;
-  readonly clipboardWatch?: boolean;
+type Device = Read<typeof DeviceRecord>;
+
+/**
+ * A device's record, as far as the shell reads it: its own preferences,
+ * else what Arroxy ships, which the core always sends.  An unset language
+ * is the system's.
+ */
+export interface DeviceSeen {
+  readonly spec?: Partial<Device["spec"]>;
+  readonly shipped?: Device["shipped"];
 }
 
-/** A device's record, as far as the shell reads it: its own, else shipped. */
-export interface DeviceSeen {
-  readonly spec?: DevicePrefs;
-  readonly shipped?: DevicePrefs;
-}
+// A shortcut this shell can read whole, by the contract's strict Hotkey,
+// its refusal rules included: one with a key or modifier it doesn't know,
+// as a newer core may allow, is taken by none, never by the keys it does
+// know without the rest.
+const readable = Schema.is(HotkeyKeys.strict);
 
 /** The device's preferences the shell applies: its language, light or dark, themes, zoom, shortcut, Close to tray, notifications and the clipboard watch. */
 export const devicePrefs = (d: DeviceSeen) => {
   const on = d.spec?.hotkeyOn ?? d.shipped?.hotkeyOn ?? false;
-  const key = d.spec?.hotkey ?? d.shipped?.hotkey;
+  const hotkey = d.spec?.hotkey ?? d.shipped?.hotkey;
   return {
-    language: d.spec?.language ?? d.shipped?.language,
+    language: d.spec?.language,
     theme: d.spec?.theme ?? d.shipped?.theme ?? "system",
     lightTheme: knownTheme(d.spec?.lightTheme ?? d.shipped?.lightTheme),
     darkTheme: knownTheme(d.spec?.darkTheme ?? d.shipped?.darkTheme),
     zoom: d.spec?.zoom ?? d.shipped?.zoom ?? 100,
-    hotkey: on ? key : undefined,
+    hotkey: on && readable(hotkey) ? hotkey : undefined,
     closeToTray: d.spec?.closeToTray ?? d.shipped?.closeToTray ?? true,
     notifications: d.spec?.notifications ?? d.shipped?.notifications ?? true,
     clipboardWatch: d.spec?.clipboardWatch ?? d.shipped?.clipboardWatch ?? false,

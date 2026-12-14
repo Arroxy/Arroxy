@@ -7,6 +7,7 @@ import type { QueueRecord } from "@arroxy/contract/records";
 import { names } from "@arroxy/client/names";
 import { expect, expectTypeOf, it } from "vitest";
 import {
+  type DeviceSeen,
   devicePrefs,
   type Hotkey,
   keysText,
@@ -437,6 +438,18 @@ it("core notices that need you are told once as they come, together in one notif
   });
 });
 
+// What a device's record says Arroxy ships, as the core sends it.
+const shipped = {
+  theme: "system",
+  clipboardWatch: true,
+  closeToTray: true,
+  hotkeyOn: true,
+  hotkey: { key: "D", modifiers: ["primary", "shift"] },
+  zoom: 100,
+  notifications: true,
+  searchEngine: "duckduckgo",
+} as const;
+
 it.each([
   { name: "what it ships with", d: { shipped: { clipboardWatch: true } }, on: true },
   {
@@ -446,4 +459,15 @@ it.each([
   },
 ])("the clipboard watch follows $name", ({ d, on }) => {
   expect(devicePrefs(d).clipboardWatch).toBe(on);
+});
+
+it("the shell takes no shortcut whose keys it can't all read, as a newer core may allow, rather than one without them", () => {
+  // As the core's record reaches the shell: unread.
+  const own = (hotkey: unknown) =>
+    devicePrefs({ spec: { hotkey }, shipped } as unknown as DeviceSeen).hotkey;
+  expect([
+    own({ key: "D", modifiers: ["hyper", "shift"] }),
+    own({ key: "Numpad1", modifiers: ["primary"] }),
+    devicePrefs({ shipped }).hotkey,
+  ]).toEqual([undefined, undefined, shipped.hotkey]);
 });

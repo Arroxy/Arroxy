@@ -70,7 +70,7 @@ import { clipboardWatch } from "./clipboard.ts";
 import { appMenu, takesFeedback } from "./menu.ts";
 import { say, speak } from "./say.ts";
 import { webPage } from "./opening.ts";
-import { devicePrefs, type NeedsSeen, useNames } from "./status.ts";
+import { type DeviceSeen, devicePrefs, type NeedsSeen, useNames } from "./status.ts";
 import { names, namesQuery } from "@arroxy/client/names";
 import type { AgentApp } from "@arroxy/client/bridge";
 import { hostApps } from "@arroxy/os/hostCommand";
@@ -624,7 +624,12 @@ const session = Effect.scoped(
       shown?.queue(q);
       seeQueue(q);
     });
-    yield* follow(s, { _tag: "device", id: s.device }, (d) => {
+    yield* follow(s, { _tag: "device", id: s.device }, (record) => {
+      // Not read with the contract's codec, whose lenient side refuses a
+      // shortcut key or zoom a newer core may allow, which would drop every
+      // preference here for that one value; `devicePrefs` passes over a
+      // shortcut it can't read.
+      const d = record as unknown as DeviceSeen;
       const prefs = devicePrefs(d);
       if (speak(prefs.language, app.getPreferredSystemLanguages())) spoke();
       closeToTray = prefs.closeToTray;
