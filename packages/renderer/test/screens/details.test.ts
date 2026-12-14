@@ -1233,7 +1233,7 @@ test("a list whose downloads stand in its place shows its own details from its r
   await expect(row).toContainText(`${KEPT} videos · Finished`);
   const details = await openDetails(page, row);
   await expect(details.getByRole("heading", { name: "Fixture uncounted playlist" })).toBeVisible();
-  await expect(details.getByText(`Kept the first ${KEPT} videos`)).toBeVisible();
+  await expect(details.getByText(`Kept ${KEPT} videos`)).toBeVisible();
   await expect(row).toHaveAttribute("aria-selected", "true");
   await expect(selectedBar(page)).toHaveCount(0);
   await a11y("a list's own details, from its row");
@@ -1244,10 +1244,10 @@ test("a list whose downloads stand in its place shows its own details from its r
   await expect(row).toBeFocused();
 });
 
-test("a list's row clicked shows its Kept the first and picks its downloads, with no bulk bar; its Download the rest asks the yes to its size in place, Back returning focus to it", async () => {
+test("a list's row clicked shows how many it kept and picks its downloads, with no bulk bar; its Download the rest asks the yes to its size in place, Back returning focus to it", async () => {
   const { page } = await journey(browser, "kept-first");
   const { row, details } = await openKeptList(page);
-  await expect(details.getByText(`Kept the first ${KEPT} videos`)).toBeVisible();
+  await expect(details.getByText(`Kept ${KEPT} videos`)).toBeVisible();
   await expect(row).toHaveAttribute("aria-selected", "true");
   await expect(selectedBar(page)).toHaveCount(0);
 

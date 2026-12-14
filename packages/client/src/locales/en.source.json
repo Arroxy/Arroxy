@@ -291,8 +291,8 @@
       "note": "Status after pasting links. {known} is true when the number of items is known; {count} is the number of items being downloaded; {leftOut} is the number of pasted links skipped."
     },
     "kept_first": {
-      "text": "{count, plural, one {Kept the first {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}}} other {Kept the first # {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}}}}",
-      "note": "Notice on a list (playlist or channel) where only the first items were kept to download. {count} is how many; {entryWord} picks the noun for the items (videos, tracks, posts, items)."
+      "text": "{count, plural, one {Kept # {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}}} other {Kept # {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}}}}",
+      "note": "Notice on a list (playlist or channel) whose download stopped after keeping as many items as it was set to take; the rest can still be downloaded. {count} is how many were kept, not necessarily the list's first ones; {entryWord} picks the noun for the items (videos, tracks, posts, items)."
     },
     "list_not_walked": {
       "text": "A list inside it wasn't walked",

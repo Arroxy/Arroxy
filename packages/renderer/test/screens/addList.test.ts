@@ -260,7 +260,7 @@ test("a pasted list whose site says its total says on its card it is looking up 
   ).toBeVisible();
 });
 
-test("a pasted list's Download, pressed before its look-up answers, starts at once and keeps the load limit's first entries, its list saying it kept the first", async () => {
+test("a pasted list's Download, pressed before its look-up answers, starts at once and keeps the load limit's first entries, its list saying how many it kept", async () => {
   const { page, scenario } = await journey(browser, "fresh", { everything: true });
   // A load limit under the playlist's 5 videos.
   await Effect.runPromise(

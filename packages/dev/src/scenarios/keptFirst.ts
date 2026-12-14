@@ -1,5 +1,5 @@
 // A playlist added to keep its first few, whose site doesn't say how many
-// it holds: its walk stopped there with Kept the first and Download the
+// it holds: its walk stopped there with its kept_first notice and Download the
 // rest, and its downloads, done, stand in its place in Done.  A few: each
 // download costs this scenario's build most of a second on a Windows runner.
 // Hand-written, modeled on a person's paste of a playlist under a profile
@@ -30,7 +30,7 @@ export const keptFirst: Scenario = {
       const record = yield* ctx.call("get", { ref: task });
       if (!(record["notices"] ?? []).some((n: { code?: string }) => n.code === "kept_first"))
         return yield* Effect.fail(
-          new Error(`expected Kept the first, got ${JSON.stringify(record["notices"])}`),
+          new Error(`expected kept_first, got ${JSON.stringify(record["notices"])}`),
         );
       return { refs: [task] };
     }),

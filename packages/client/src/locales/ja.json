@@ -85,7 +85,6 @@
     "browser_keyring_not_shared": "Arroxy の Flatpak 版は {browser} のログイン情報を読み取れません。キーリングを共有すると、Arroxy は {browser} の分だけでなく、キーリングに保存されているすべてのシークレットにアクセスできるようになります。Flatseal で Arroxy の「Other files」に {files} を、セッションバスの「Talks」に org.freedesktop.secrets を追加して Arroxy を再起動するか、次のコマンドを実行してから再起動してください：{command}",
     "duplicate": "ファイルは既に存在します：重複として終了しました",
     "paste_downloading": "{known, select, true {{count, number}件をダウンロード中} other {ダウンロード中}}{leftOut, plural, =0 {} other { · #件のリンクを除外}}",
-    "kept_first": "{count, plural, =1 {最初の{entryWord, select, videos {動画} tracks {トラック} posts {投稿} items {アイテム} other {アイテム}}のみ残しました} other {最初の#件の{entryWord, select, videos {動画} tracks {トラック} posts {投稿} items {アイテム} other {アイテム}}のみ残しました}}",
     "list_not_walked": "含まれているリストの1つは展開されませんでした",
     "sites_refused": "{count, plural, other {#件の{entryWord, select, videos {動画} tracks {トラック} posts {投稿} items {アイテム} other {アイテム}}は、Arroxyがダウンロードしないサイトにあります}}",
     "entries_unrecognized": "{count, plural, other {#件の{entryWord, select, videos {動画} tracks {トラック} posts {投稿} items {アイテム} other {アイテム}}は、Arroxyがダウンロードしないページにつながっています}}",

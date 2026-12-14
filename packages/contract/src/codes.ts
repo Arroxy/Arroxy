@@ -1037,7 +1037,7 @@ export const notices = {
     known: Schema.Boolean,
     leftOut: Tallied,
   }),
-  kept_first: c("choice", "Kept the first {count}", {
+  kept_first: c("choice", "Kept {count}", {
     count: Tallied,
     of: Schema.optionalKey(Tallied),
     entryWord: EntryWord.strict,

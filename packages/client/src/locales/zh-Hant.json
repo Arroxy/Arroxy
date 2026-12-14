@@ -85,7 +85,6 @@
     "browser_keyring_not_shared": "Arroxy 的 Flatpak 無法讀取 {browser} 的登入資料。共用金鑰圈會讓 Arroxy 能存取其中儲存的所有機密資料，而不只是 {browser} 的。請在 Flatseal 中將 {files} 加入 Arroxy 的「Other files」，並將 org.freedesktop.secrets 加入其工作階段匯流排的「Talks」，然後重新啟動 Arroxy，或執行以下指令後重新啟動：{command}",
     "duplicate": "此項目已存在，因此以重複項目結束",
     "paste_downloading": "{known, select, true {正在下載 {count, number} 個} other {正在下載}}{leftOut, plural, =0 {} other { · 略過 # 個連結}}",
-    "kept_first": "{count, plural, =1 {已保留第一{entryWord, select, videos {部影片} tracks {首曲目} posts {則貼文} items {個項目} other {個項目}}} other {已保留前 # {entryWord, select, videos {部影片} tracks {首曲目} posts {則貼文} items {個項目} other {個項目}}}}",
     "list_not_walked": "內含一個未展開的清單",
     "sites_refused": "{count, plural, other {有 # {entryWord, select, videos {部影片} tracks {首曲目} posts {則貼文} items {個項目} other {個項目}}位於 Arroxy 不下載的網站}}",
     "entries_unrecognized": "{count, plural, other {有 # {entryWord, select, videos {部影片} tracks {首曲目} posts {則貼文} items {個項目} other {個項目}}連往 Arroxy 不下載的頁面}}",

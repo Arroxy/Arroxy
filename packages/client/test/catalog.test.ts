@@ -162,6 +162,18 @@ it("reads a code in a language's catalog with its enum values worded, a choice b
       params: { count: 3, filters: ["filter.tab", "filter.title"], entryWord: "videos" },
     }),
   ).toBe("Nothing kept to download: “Channel tabs” and “Title contains” turned 3 videos away");
+  // A list stopped at its how many says how many it kept, never that they
+  // are its first: an answer or a filter may have left one of those out.
+  // The screens' test reads the plural on a real list; this reads both forms.
+  expect(
+    [1, 24].map((count) =>
+      text(t, "notice", {
+        code: "kept_first",
+        message: "",
+        params: { count, entryWord: "videos" },
+      }),
+    ),
+  ).toEqual(["Kept 1 video", "Kept 24 videos"]);
   expect(
     text(t, "action", { code: "take_languages", message: "", params: { languages: ["en", "fr"] } }),
   ).toBe("Download the subtitles in English and French");

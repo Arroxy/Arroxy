@@ -4685,7 +4685,7 @@ it("Download the rest past 1,000 downloads sends its yes with --yes, and without
   });
   const recordOf = (take: Obj) => ({
     ...task7,
-    notices: [{ id: "n1", code: "kept_first", message: "Kept the first 100", actions: [take] }],
+    notices: [{ id: "n1", code: "kept_first", message: "Kept 100", actions: [take] }],
   });
   const record = recordOf(takeOf());
   const core = sized(record, (patch) => (patch["rest"] as Obj)["sizeOk"]);
@@ -9574,7 +9574,7 @@ it("an add that settles with a list task whose notice offers a fix says it, with
                     {
                       code: "kept_first",
                       params: { count: 3 },
-                      message: "Kept the first 3",
+                      message: "Kept 3",
                       id: "n1",
                       actions: [{ code: "polish", message: "Polish it", call: fix }],
                     },
@@ -9585,11 +9585,9 @@ it("an add that settles with a list task whose notice offers a fix says it, with
           : {},
   );
   expect(r.printed).toContain(
-    [
-      'task 7 "A channel": Kept the first 3',
-      "  Polish it: arroxy task polish 7 --from notice:n1",
-      "",
-    ].join("\n"),
+    ['task 7 "A channel": Kept 3', "  Polish it: arroxy task polish 7 --from notice:n1", ""].join(
+      "\n",
+    ),
   );
   expect(r.printed).not.toContain("arroxy call");
   expect(r.code).toBe(0);
