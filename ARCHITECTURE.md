@@ -192,7 +192,8 @@ A few rules describe features designed but not built yet, such as subscriptions,
   An item with both parts and entries, such as a post with an embedded video, takes both (see Lists).
   Why: a pasted video link gets the video, and its playlist is one action away.
 - **Automatic, how many is all for a subscription, for a list whose question a person answers by naming entries or all but some, or that lies below such a list, and under a user-set position range with an end, and otherwise the load limit, a setting:**
-  an add keeps that many entries of each list, the first, or the newest for a list its downloader reports newest first (`lists.ts`, "Each list of an add keeps at most its budget"), with the notice "Kept N", never "the first N", since a filter or an answer may leave one of the first out; its params carry the site's total when it reports one.
+  an add keeps that many entries of each list, a list no one has seen at most 1,000 under all or the load limit (Contract and handshake, the add's bound),
+  the first, or the newest for a list its downloader reports newest first (`lists.ts`, "Each list of an add keeps at most its budget"), with the notice "Kept N", never "the first N", since a filter or an answer may leave one of the first out; its params carry the site's total when it reports one.
   So a look-up's list whose answer keeps the preselection, edited or not, as its Download does, keeps the load limit (`lists.ts`, `preselecting`), and that Download's size is bounded, asking no yes even before the list is listed (`lists.ts`, `capped`); an interactive add's preselection, which a person chose to see, still takes the list whole.
   The lists below such an answer keep the load limit too, even after Download the rest of its list, since the answer records that it bounds them (`lists.ts`, `boundsBelow`).
   Its action, Download the rest, `rest` with `retry` on the list's task naming that list, walks it whole past the entries the add decided, leaving other lists' counts as they are; past 1,000 entries it needs the person's yes (Contract and handshake).
@@ -1145,7 +1146,12 @@ A few rules describe features designed but not built yet, such as subscriptions,
   entries not listed yet count by the site's total, and as unknown in a list that holds lists;
   an entry the answer gives a profile, for all of them or by a row, counts only when that profile keeps it, as the answer judges it, and any other only when the filters keep it, and `plan` over a draft answer splits that count by profile (`screened`);
   and a size the core can't read counts as unknown, so it asks.
-  An answer that keeps none, as Discard after an answer, never asks; adds and subscriptions are outside the rule, and `confirm` keeps its one meaning, a delete.
+  An answer that keeps none, as Discard after an answer, never asks, and `confirm` keeps its one meaning, a delete.
+  Adds and subscriptions ask nothing, but the add's bound holds: a list no one has seen (no answer near it, no question of its own, no how-many answer in force, no look-up's Download) keeps at most 1,000 entries under the load limit or how many all, then stops with `kept_first`, so its Download the rest asks;
+  a how many typed as a number, or a position range's end, holds, since the person named it (`lists.ts`, `planned`).
+  A subscription's checks are outside the bound: each takes all its list gained since the subscription began, which the person chose by subscribing, as Automatic how many says (Questions).
+  Why the add's bound: a plain add from the CLI or MCP, under a load limit set or brought over past 1,000 or with how many all, would otherwise start a whole channel with no one asked, while the window's Download of the same link asks.
+  Ruled out: refusing such an add until it carries a yes, a contract change that makes every list add two steps; capping the load limit setting at 1,000, which the settings show and which leaves how many all open.
   An add's Download (Adds and subscriptions) carries the sum of what it covers:
   each shown list question's own Accept's size, one per item, and unknown for a list still listing its first page or a link not probed yet that names no item;
   its yes stands in for the one each covered list's Accept needs once it opens, up to the size it counted for that task, so a link counted as one video that turns out a list past 1,000, or a list that grew past what it showed, waits for the person's own answer in Needs you, asking again with the new size.

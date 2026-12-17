@@ -1,0 +1,1 @@
+Adding a whole list from the command line or an AI agent keeps at most 1,000 of its videos at first, unless you name a number. Download the rest takes the others.

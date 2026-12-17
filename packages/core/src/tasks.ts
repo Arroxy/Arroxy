@@ -1859,13 +1859,26 @@ const handedKeys = (l: OwnLayer, profile: string | null, pin?: number) =>
 // Whether the add is marked a look-up in its facts (`lookUpAdd` also asks
 // that it still asks).
 const markedLookUp = (a: AddRow) => parse<Obj>(a.facts)?.["lookUp"] === true;
+// Whether `howMany`, the how many list task `task` reads, is the one its
+// last how-many answer wrote (`factsOfAdd`'s `howManyAnswered`).
+const howManyAnswered = (a: AddRow, task: string, howMany: unknown) => {
+  const by = parse<Obj>(a.facts)?.["howManyAnswered"] as Obj | undefined;
+  const answered = by?.[task];
+  return answered !== undefined && howMany !== undefined && answered === howMany;
+};
 // The add's facts as a client reads them.  `keepOnly` (the entries an add
-// takes alone, lists.ts, `keepOnlyOf`) and `again` (the adds an edit made,
-// by list task, lists.ts, `tookAgain`) are the core's own, never a
-// client's: they stay in the core, whose records stay small however many
-// entries a list turned away.
+// takes alone, lists.ts, `keepOnlyOf`), `again` (the adds an edit made,
+// by list task, lists.ts, `tookAgain`) and `howManyAnswered` (the how many
+// each list task's how-many answer wrote, `WalkContext.howManyAnswered`)
+// are the core's own, never a client's: they stay in the core, whose
+// records stay small however many entries a list turned away.
 const factsOfAdd = (a: AddRow) => {
-  const { keepOnly: _keep, again: _again, ...facts } = parse<Obj>(a.facts) ?? {};
+  const {
+    keepOnly: _keep,
+    again: _again,
+    howManyAnswered: _howMany,
+    ...facts
+  } = parse<Obj>(a.facts) ?? {};
   return facts;
 };
 // The add's layer as its task reads it: of a look-up add, with the look-up's
@@ -5532,6 +5545,7 @@ export const makeTasks = (
         plan: { ...plan, choices },
         loadLimit: yield* loadLimit,
         lookUp: markedLookUp(a),
+        howManyAnswered: howManyAnswered(a, t.id, choices["howMany"]?.value),
         pin: t.pin,
         asks: yield* listAsks(t, a, plan),
         probing: !probed(t),
@@ -11824,6 +11838,13 @@ export const makeTasks = (
               yield* sql`UPDATE tasks_adds SET revision = revision + 1 WHERE key = ${a.key}`;
               // Item or list alone leaves the walk's own question open.
               const walks = answering && !keepsWalk(keys, p.pick);
+              // The how many it answered, whose size it asked: the walk
+              // bounds the list no further while that is the how many in
+              // force (lists.ts, `planned`).
+              if (howMany !== undefined)
+                yield* sql`UPDATE tasks_adds SET facts = json_set(facts,
+                  '$.howManyAnswered.' || ${t.id}, json(${JSON.stringify(howMany)}))
+                  WHERE key = ${a.key}`;
               if (walks)
                 yield* answerList(t.id, keys, p.pick, howMany !== undefined, tq?.list?.q.entries);
               // A look-up's walk listed while it waited queued: it starts now.

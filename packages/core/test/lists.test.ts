@@ -705,6 +705,84 @@ const range = (from: number, to: number) =>
 const notice = (r: Rec, code: string) =>
   (r["notices"] as ReadonlyArray<Rec>).find((n) => n["code"] === code);
 
+// Bug: a plain add of a channel from the CLI or MCP, under a load limit
+// past 1,000 or with how many all, started every entry with no one asked.
+// A how many typed as a number, or a position range's end, bounds it as the
+// person named it, with or without how many all.
+const upTo1100 = { "filter.position": { max: 1100 } };
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["under a load limit past it", 1500, {}, 1000, true],
+  ["with how many all", 100, { howMany: "all" }, 1000, true],
+  ["with how many typed past it", 100, { howMany: 1100 }, 1100, true],
+  ["with a position range's end past it", 100, upTo1100, 1100, false],
+  [
+    "with how many all and a position range's end",
+    100,
+    { howMany: "all", ...upTo1100 },
+    1100,
+    false,
+  ],
+] as const)(
+  "a plain add's list no one has seen keeps at most 1,000 entries, then offers Download the rest, unless what the person typed bounds it: %s",
+  ([, limit, choices, keeps, stops]) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* h.loadLimit(limit);
+      const { id, key } = yield* h.add(linkOf("PL"), { choices });
+      const pl = header("PL");
+      const c = yield* h.probeOf(id);
+      // A list it stops on has more past what it listed, by no count, so
+      // its Download the rest asks; one a range bounds is listed to its end.
+      yield* walk(c, "PL", pl, [titled(1, 1200)], !stops);
+      yield* c.end(listed("PL", pl));
+      const done = yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+      expect((yield* h.entryTasks(key, id)).length).toBe(keeps);
+      const stopped = notice(done, "kept_first");
+      if (!stops) return expect(stopped).toBeUndefined();
+      expect(stopped?.["params"]).toMatchObject({ count: keeps });
+      // Its Download the rest asks the person's yes.
+      expect((stopped!["actions"] as ReadonlyArray<Rec>)[0]!["size"]).toMatchObject({ ask: true });
+    }),
+);
+
+it.effect(
+  "a how many of all answered at a list's question, its size asked then, keeps every entry, past 1,000 too, while one edited to all since an answer of a number keeps at most 1,000 at its Retry",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const pl = header("PL");
+      for (const row of [
+        { answer: "all", kept: 1200 },
+        { answer: 50, edit: "all", kept: 1000 },
+      ]) {
+        const { id, key } = yield* h.add(linkOf("PL"), { choices: { howMany: "ask" } });
+        const c = yield* h.probeOf(id);
+        // Listed to its end.
+        yield* walk(c, "PL", pl, [titled(1, 1200)], true);
+        yield* c.end(listed("PL", pl));
+        const q = yield* openQuestion(h, id);
+        expect(
+          (yield* send(h, answering(q, { howMany: row.answer, sizeOk: true }))).skipped,
+        ).toEqual([]);
+        let done = yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+        if (row.edit !== undefined) {
+          yield* h.write(id, { choices: { howMany: row.edit } });
+          yield* h.write(id, { retry: true });
+          const again = yield* h.probeOf(id, undefined, 2);
+          yield* walk(again, "PL", pl, [titled(1, 1200)], true);
+          yield* again.end(listed("PL", pl));
+          done = yield* h.until(
+            id,
+            (x) => x["state"]["_tag"] === "done" && notice(x, "kept_first") !== undefined,
+          );
+        }
+        expect((yield* h.entryTasks(key, id)).length).toBe(row.kept);
+        expect(notice(done, "kept_first") !== undefined).toBe(row.kept < 1200);
+      }
+    }),
+);
+
 // Bug: entries a list added under its add's pause, and a download that
 // ended there, left the others that pause holds counting as before.
 it.effect(

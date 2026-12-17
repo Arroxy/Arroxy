@@ -312,6 +312,10 @@ export interface WalkContext {
   // A look-up's walk (ARCHITECTURE.md, Adds and subscriptions, "A look-up
   // is an add"), whose preselection keeps the load limit (`preselecting`).
   readonly lookUp: boolean;
+  // The how many it reads is the one the last how-many answer to the
+  // task's question wrote, whose size that answer asked (`planned`); an
+  // edit of how many since makes it false.
+  readonly howManyAnswered: boolean;
   // The settings' version its layers are read at: with `plan`, all a row's
   // had mark reads of them, under whatever profile.
   readonly pin: number;
@@ -1705,13 +1709,33 @@ export const makeLists = (deps: ListsDeps) => {
   // the lists below it (`nearOf`'s `bounded`), whether or not its own
   // question would ask which entries, since below an answer it asks
   // nothing; else all while its question asks which entries; a user-set how
-  // many holding.
+  // many holding.  A list no one has seen keeps at most `sizeAsksPast`
+  // where nothing the person typed bounds it: with no answer near it, no
+  // question of its own, no how-many answer in force
+  // (`WalkContext.howManyAnswered`) and no look-up's Download, under the
+  // load limit or how many all, with no position range's end.  So a plain
+  // add never starts more of a list unseen, and past it Download the rest
+  // asks the person's yes (ARCHITECTURE.md, Contract and handshake); a how
+  // many typed as a number, or a position range's end, holds, since the
+  // person named it.
   const planned = (c: WalkContext, list: ItemKey) =>
     Effect.gen(function* () {
       const at = yield* answeredNear(c, list);
       const whole = at === "below" ? true : at === "bounded" ? false : c.asks.which;
       const b = budgetOf(c.plan.choices, c.loadLimit, whole);
-      return b === "all" ? Number.POSITIVE_INFINITY : b;
+      const n = b === "all" ? Number.POSITIVE_INFINITY : b;
+      const typed =
+        typeof c.plan.choices["howMany"]?.value === "number" ||
+        (c.plan.choices["filter.position"]?.value as { readonly max?: number } | undefined)?.max !==
+          undefined;
+      const unseen =
+        at === undefined &&
+        !c.lookUp &&
+        !c.howManyAnswered &&
+        !c.asks.which &&
+        !c.asks.howMany &&
+        !typed;
+      return unseen ? Math.min(n, sizeAsksPast) : n;
     });
   // The list's budget for the add: its row's, else `planned`.  A row holds
   // a which-entries answer's budget (an edited preselection's being its how
