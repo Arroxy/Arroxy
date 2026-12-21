@@ -17,7 +17,7 @@ import { AddPayload } from "@arroxy/contract/writes";
 import { PlanPayload } from "@arroxy/contract/plan";
 import { decodeStrict } from "@arroxy/contract/decode";
 import { offInRelease, areaParts } from "@arroxy/contract/areas";
-import { contractJsonSchema } from "@arroxy/contract/served";
+import { contractJsonSchema, served } from "@arroxy/contract/served";
 
 type Sent = { readonly method: string; readonly payload: any };
 
@@ -216,6 +216,30 @@ describe("the reads", () => {
       recording().core,
     );
     expect(one.result.structuredContent).toMatchObject({ action: "dismiss", onNotice: true });
+  });
+
+  // Bug: a value several enums share gave one of its meanings, sometimes
+  // another enum's (`diagnostics` gave the record type's, not the slot
+  // need's).  Expected: each meaning the served codes give the value, with
+  // the enums it belongs to, so an agent can tell which one applies.
+  it("describe a value several enums share with every meaning it has, each with the enums it belongs to", async () => {
+    const values = (served(offInRelease).codes as ReadonlyArray<{ [k: string]: unknown }>).filter(
+      (c) => c["kind"] === "value",
+    );
+    for (const code of ["diagnostics", "contact", "folder"]) {
+      const got = (await run("describe", { code }, recording().core)).result.structuredContent;
+      const own = values.filter((v) => v["code"] === code);
+      expect(
+        own.map((v) => v["enum"]),
+        code,
+      ).toContain("SlotNeed");
+      for (const v of own)
+        expect(got.meanings, `${code} of ${String(v["enum"])}`).toContainEqual({
+          kind: "value",
+          message: v["message"],
+          enums: expect.arrayContaining([v["enum"]]),
+        });
+    }
   });
 
   // Feedback has no tool of its own: the record offers its send (ARCHITECTURE.md, Agents).

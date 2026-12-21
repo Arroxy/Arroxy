@@ -93,14 +93,26 @@ export interface SchemaView {
   readonly contract: number;
   readonly types: ReadonlyArray<TypeInfo>;
   readonly choices: ReadonlyArray<Field>;
-  readonly message: (kind: string, code: string) => string | undefined;
+  /**
+   * Every meaning the core gives `code`, in its codes' order: one per kind,
+   * and for a `value`, one per enum that has it, with that enum's name.
+   */
+  readonly meanings: (code: string) => ReadonlyArray<Meaning>;
   /** The core's sites and tools by their names for people. */
   readonly names: Names;
+}
+
+/** What a code means as one kind of code, or as one enum's value. */
+export interface Meaning {
+  readonly kind: string;
+  readonly enum?: string;
+  readonly message: string;
 }
 
 interface CodeInfo {
   readonly code: string;
   readonly kind: string;
+  readonly enum?: string; // a `value`'s
   readonly carries?: string;
   readonly on?: ReadonlyArray<string>;
   readonly onNotice?: ReadonlyArray<string>; // those of `on` that offer it only on their notices
@@ -359,7 +371,16 @@ export const readSchema = (record: Node): SchemaView => {
       .map((p) => tagOf(resolve((p?.["ref"] as Node) ?? {})))
       .filter((t) => t !== undefined),
   );
-  const messages = new Map(codes.map((c) => [`${c.kind}/${c.code}`, c.message]));
+  const meanings = new Map<string, Array<Meaning>>();
+  for (const c of codes)
+    meanings.set(c.code, [
+      ...(meanings.get(c.code) ?? []),
+      {
+        kind: c.kind,
+        ...(c.kind === "value" && c.enum !== undefined ? { enum: c.enum } : {}),
+        message: c.message,
+      },
+    ]);
   const notBuilt = new Set(
     ((record["notBuilt"] as { readonly choices?: ReadonlyArray<string> } | undefined)?.choices ??
       []) as ReadonlyArray<string>,
@@ -379,7 +400,7 @@ export const readSchema = (record: Node): SchemaView => {
     choices: fieldsOf(((doc["properties"] as Node | undefined)?.["choices"] as Node) ?? {}).filter(
       (f) => !notBuilt.has(f.key),
     ),
-    message: (kind, code) => messages.get(`${kind}/${code}`),
+    meanings: (code) => meanings.get(code) ?? [],
     names: names(record),
   };
 };

@@ -204,11 +204,23 @@ const narrowed = (f: Field, rest: ReadonlyArray<string>, at: string): Obj => {
   return full(node);
 };
 
-/** `describe {code}`: the English words of the code, whichever kind of code it is. */
+/**
+ * `describe {code}`: the English words of the code, whichever kinds of code
+ * it is, in `kinds`' order.  A value several enums share has each of its
+ * meanings, once each, with the enums that give it that meaning.
+ */
 export const describeCode = (view: SchemaView, code: string, kinds: ReadonlyArray<string>): Obj => {
-  const found = kinds.flatMap((kind) => {
-    const message = view.message(kind, code);
-    return message === undefined ? [] : [{ kind, message }];
+  const found = view.meanings(code).filter((m) => kinds.includes(m.kind));
+  const meanings = kinds.flatMap((kind) => {
+    const own = found.filter((m) => m.kind === kind);
+    if (kind !== "value") return own.map((m) => ({ kind, message: m.message }));
+    const byMessage = new Map<string, Array<string>>();
+    for (const m of own)
+      byMessage.set(m.message, [
+        ...(byMessage.get(m.message) ?? []),
+        ...(m.enum === undefined ? [] : [m.enum]),
+      ]);
+    return [...byMessage].map(([message, enums]) => ({ kind, message, enums }));
   });
-  return found.length === 0 ? nothing("code", []) : { code, meanings: found };
+  return meanings.length === 0 ? nothing("code", []) : { code, meanings };
 };
