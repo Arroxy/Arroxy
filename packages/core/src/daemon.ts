@@ -92,11 +92,14 @@ import { installUpdateFile, makeUpdateCheck } from "./update.ts";
 import type { Dispatcher } from "./dispatcher.ts";
 
 // One JSON line per lifecycle event, for whatever runs the daemon, and
-// nothing else on stdout: its log lines go to stderr.  A reader that went
-// away never takes the daemon with it.
+// nothing else on stdout: its log lines go to stderr.  Each names the
+// daemon's process, since every start on a folder adds to one log.  A
+// reader that went away never takes the daemon with it.
 process.stdout.on("error", () => {});
 const log = (event: string, fields: object = {}) =>
-  Effect.sync(() => process.stdout.write(`${JSON.stringify({ event, ...fields })}\n`));
+  Effect.sync(() =>
+    process.stdout.write(`${JSON.stringify({ event, ...fields, pid: process.pid })}\n`),
+  );
 
 // How many such connections the daemon holds at once; one more is closed.
 const MAX_PROVING = 16;
@@ -338,7 +341,7 @@ export const runDaemon = (
     // Said at once, as the discovery file comes only once it listens: the
     // app that started this process knows it holds the folder, so its
     // Force stop can end a start that hangs from here.
-    yield* log("lock_taken", { pid: process.pid });
+    yield* log("lock_taken");
     // The build's own manifest, once the lock says this daemon is the one
     // to start: a broken install fails before the daemon listens, which the
     // app shows, and never hides a daemon already running.

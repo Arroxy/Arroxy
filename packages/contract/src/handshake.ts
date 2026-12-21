@@ -287,7 +287,8 @@ export const startSeconds = (translated: boolean): number => (translated ? 60 : 
 
 /**
  * One line the daemon writes to stdout per lifecycle event, for whatever
- * runs it: `lock_taken` once it holds its data folder, before it listens,
+ * runs it, each naming its process as `pid`: `lock_taken` once it holds
+ * its data folder, before it listens,
  * `listening` once clients can reach it, `lock_held` before it
  * exits 3, `failed` with its `BootFailure` as `reason` (before
  * it exits 4, or, after listening, as its state turns failed), `ready`,

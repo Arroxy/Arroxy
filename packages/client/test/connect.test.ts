@@ -22,6 +22,7 @@ import {
 } from "../src/node/connect.ts";
 import { CONTRACT_VERSION } from "@arroxy/contract/calls";
 import { lockHeld } from "@arroxy/os/lock";
+import { ConnectError } from "../src/session.ts";
 
 // A test that times a daemon's start by the reads of the lock: while `read`
 // is set, it answers in place of the real read.
@@ -300,6 +301,26 @@ it("waits out a daemon that is draining, whether its first look finds it or its 
       starting(() => "other"),
     ),
   ).toEqual({ state: "ready", started: true, replaced: false, found: [false, false] });
+});
+
+// Bug: a start of the app's own that held the folder past its wait, then
+// failed before it listened, read as a client's stop, which ended the app
+// without a word.
+it("a start whose daemon ends unproved fails with that start's own failure where the start knows one, and as a stop where it doesn't", async () => {
+  // Hand-written, modeled on the app's start of a daemon whose boot failed (shell daemon.ts).
+  const failed = new ConnectError({
+    code: "not_started",
+    message: "The daemon's start failed: database_corrupt",
+    failure: { code: "database_corrupt", params: { path: "arroxy.db" }, message: "damaged" },
+  });
+  // A start whose daemon took the folder and let go of it unproved, each time.
+  const unproved = (): Start => () => Effect.succeed("other");
+  const knows = Object.assign(unproved(), { ended: Effect.succeed(failed) });
+  const told = Object.assign(unproved(), { ended: Effect.succeed(undefined) });
+  const ensured = (start: Start) =>
+    Effect.runPromise(Effect.flip(ensure(dataFolder(), "test", start)));
+  expect(await ensured(knows)).toBe(failed);
+  for (const start of [unproved(), told]) expect(endedAfterStart(await ensured(start))).toBe(true);
 });
 
 // A discovery file in the data folder `data` naming start `startId` at

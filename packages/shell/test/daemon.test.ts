@@ -11,7 +11,7 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { Effect, Exit, Fiber } from "effect";
 import { TestClock } from "effect/testing";
-import { afterAll, afterEach, expect, it, vi } from "vitest";
+import { afterAll, afterEach, expect, it, onTestFinished, vi } from "vitest";
 import {
   connect,
   ended,
@@ -359,6 +359,34 @@ if (process.argv.includes("--lock")) {
   globalThis.lock = new DatabaseSync(path.join(data, "lock.db"));
   globalThis.lock.exec("BEGIN EXCLUSIVE");
   process.stdout.write(JSON.stringify({ event: "lock_taken", pid: process.pid }) + "\\n");
+}
+// Told to, it takes the lock only once no other process holds it, saying so then.
+if (process.argv.includes("--lock-later")) {
+  const take = () => {
+    const db = new DatabaseSync(path.join(data, "lock.db"));
+    try {
+      db.exec("BEGIN EXCLUSIVE");
+      globalThis.lock = db;
+      process.stdout.write(JSON.stringify({ event: "lock_taken", pid: process.pid }) + "\\n");
+    } catch {
+      db.close();
+      setTimeout(take, 20);
+    }
+  };
+  take();
+}
+// Told to, it fails as a boot that fails does once the file named appears.
+const failOn = process.argv.indexOf("--fail-on");
+if (failOn >= 0) {
+  const file = process.argv[failOn + 1];
+  fs.watch(path.dirname(file), () => {
+    if (!fs.existsSync(file)) return;
+    process.stdout.write(JSON.stringify({
+      event: "failed",
+      reason: { code: "database_corrupt", params: { path: "arroxy.db" }, message: "The database is damaged" },
+    }) + "\\n");
+    process.exit(${DAEMON_EXIT.bootFailed});
+  });
 }
 fs.writeFileSync(path.join(data, "pid.tmp"), String(process.pid));
 fs.renameSync(path.join(data, "pid.tmp"), path.join(data, "pid"));
@@ -876,5 +904,72 @@ it("a client whose app never starts a core fails not_started after 2 minutes, an
       }),
     ),
     released: true,
+  });
+});
+
+// Bugs: the app stopped reading a start's lines once its wait ended, so a
+// start that took the data folder only then was no holder its Force stop
+// could end, and one that then failed before it listened read as a
+// client's stop, ending the app without a word.
+it("a start left running after its wait is followed until it listens or ends, by its own lines alone: one that takes the data folder only then is the holder the app's Force stop ends, and one that then fails before it listens is the failure its start gives once it ended", async () => {
+  const f = folder();
+  fs.mkdirSync(f.data, { recursive: true });
+  const script = path.join(path.dirname(f.data), "stuck.mjs");
+  fs.writeFileSync(script, stuck);
+  const pidFile = path.join(f.data, "pid");
+  const trigger = path.join(path.dirname(f.data), "fail");
+  // A start, the pid it runs as and how its wait went, once the wait has passed.
+  const silent = async (args: ReadonlyArray<string>) => {
+    fs.rmSync(pidFile, { force: true });
+    const watcher = fs.watch(f.data);
+    const running = new Promise<number>((resolve) =>
+      watcher.on("change", () => {
+        if (fs.existsSync(pidFile)) resolve(Number(fs.readFileSync(pidFile, "utf8")));
+      }),
+    );
+    const start = startDaemon({ runtime: process.execPath, entry: script, home: f.home, args });
+    const { pid, exit } = await Effect.runPromise(
+      Effect.gen(function* () {
+        const fiber = yield* Effect.forkChild(Effect.exit(start(f.data)), {
+          startImmediately: true,
+        });
+        const pid = yield* Effect.promise(() => running);
+        watcher.close();
+        yield* TestClock.adjust(`${10_000 + LOCK_LOOK_MS * LOCK_LOOKS} millis`);
+        return { pid, exit: yield* Fiber.join(fiber) };
+      }).pipe(Effect.provide(TestClock.layer())),
+    );
+    onTestFinished(() => {
+      try {
+        process.kill(pid, "SIGKILL");
+      } catch {
+        // Ended already.
+      }
+    });
+    return { start, pid, exit };
+  };
+
+  // Waiting behind another holder, it takes the folder once that one lets
+  // go; another process's line in the log they share, as a second launch's
+  // start that listened, says nothing of it.
+  const another = new DatabaseSync(path.join(f.data, "lock.db"));
+  another.exec("BEGIN EXCLUSIVE");
+  const late = await silent(["--lock-later"]);
+  expect(late.exit).toEqual(Exit.succeed("other"));
+  expect(late.start.holder()).toBeUndefined();
+  fs.appendFileSync(daemonLog(f.data), `${JSON.stringify({ event: "listening", pid: 1 })}\n`);
+  another.close();
+  await vi.waitFor(() => expect(late.start.holder()).toBe(late.pid));
+  expect(
+    (await Effect.runPromise(forceStop(f.data, undefined, undefined, late.start.holder)))._tag,
+  ).toBe("killed");
+
+  // Holding the folder, it fails once its wait has passed.
+  const failing = await silent(["--lock", "--fail-on", trigger]);
+  expect(failing.exit).toEqual(Exit.succeed("other"));
+  fs.writeFileSync(trigger, "");
+  expect(await Effect.runPromise(failing.start.ended!)).toMatchObject({
+    code: "not_started",
+    failure: { code: "database_corrupt", params: { path: "arroxy.db" } },
   });
 });

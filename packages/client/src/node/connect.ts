@@ -116,7 +116,17 @@ const local = <A, R>(
  * `own`, the daemon it ran, or `other`, another that held the data folder,
  * which its own then left alone; or it fails `not_started`.
  */
-export type Start = (dataFolder: string) => Effect.Effect<"own" | "other", ConnectError>;
+export type Start = ((dataFolder: string) => Effect.Effect<"own" | "other", ConnectError>) & {
+  /**
+   * The failure of the last start that ended before its daemon listened,
+   * once any still ending has ended, a moment at most; none when its daemon
+   * listened or ended as another's.  A start that can't tell, as opening
+   * the app, leaves it out.  `ensure()` reads it where a start's daemon
+   * ended unproved, as a stop would: no client stops a daemon that never
+   * listened.
+   */
+  readonly ended?: Effect.Effect<ConnectError | undefined>;
+};
 
 /**
  * The app's executable of `install`, whose binary is `execPath`: the file
@@ -493,8 +503,12 @@ export const ensure = (
         whose === "other" &&
         (proof._tag === "Success" ? draining(proof.success) : endedAfterStart(proof.failure));
       if (!drained || tries === 1) {
-        if (proof._tag === "Failure") return yield* proof.failure;
-        return { hello: proof.success, started: true, replaced };
+        if (proof._tag === "Success") return { hello: proof.success, started: true, replaced };
+        const own =
+          endedAfterStart(proof.failure) && start.ended !== undefined
+            ? yield* start.ended
+            : undefined;
+        return yield* own ?? proof.failure;
       }
       if (proof._tag === "Success") yield* released(dataFolder);
     }

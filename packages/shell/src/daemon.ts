@@ -5,6 +5,7 @@
 // tests run it on plain Node.
 
 import type { ChildProcess } from "node:child_process";
+import type { Socket } from "node:net";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { StringDecoder } from "node:string_decoder";
@@ -90,6 +91,11 @@ export interface DaemonProgram {
  * process holds the folder, such as one on a dead mount, or whose folder's
  * lock stays unreadable, is ended and fails `not_started`, since no Force
  * stop could find it.  All it prints goes to its log (`daemonLog`).
+ *
+ * A start left running is followed until it listens or ends, reading only
+ * its own process's lines from the log every start adds to: one that takes
+ * the lock only then is `holder` too, and one that ends before it listens
+ * is the failure `ended` gives.
  */
 export const startDaemon = (
   program: DaemonProgram,
@@ -98,7 +104,16 @@ export const startDaemon = (
   let took: ChildProcess | undefined;
   const holder = () =>
     took !== undefined && took.exitCode === null && took.signalCode === null ? took.pid : undefined;
-  const start: Start = (dataFolder) =>
+  // The failure of the last start that ended before it listened, cleared by
+  // each new start and by any that listens; and the closes of the starts
+  // still followed.
+  let failure: ConnectError | undefined;
+  const following = new Set<Promise<void>>();
+  const ended = Effect.promise(() => Promise.all(following)).pipe(
+    Effect.timeoutOption("2 seconds"),
+    Effect.map(() => failure),
+  );
+  const start = (dataFolder: string) =>
     Effect.suspend(() => {
       const stuckFor = silenceOf(program.translated === true);
       const notStarted = (message: string, failure?: Failure) =>
@@ -124,6 +139,7 @@ export const startDaemon = (
         },
       );
       if (log !== undefined) fs.closeSync(log.fd);
+      failure = undefined;
       // A failure to start arrives on the next tick, which may come before
       // `read` below listens: kept for it.
       let startFailure: NodeJS.ErrnoException | undefined;
@@ -131,14 +147,19 @@ export const startDaemon = (
       let failed: Failure | undefined;
       let listening = false;
       let held = false;
+      // Whether this start ended it, as one stuck that never took the folder.
+      let killing = false;
       let buffer = "";
       const decoder = new StringDecoder("utf8");
       const take = (chunk: Buffer) => {
         buffer += decoder.write(chunk);
         let i: number;
         while ((i = buffer.indexOf("\n")) >= 0) {
-          const line = readLifecycle(buffer.slice(0, i));
+          const parsed = readLifecycle(buffer.slice(0, i));
           buffer = buffer.slice(i + 1);
+          // Another start's line, in the log they share.
+          const pid = (parsed as { readonly pid?: unknown } | undefined)?.pid;
+          const line = typeof pid === "number" && pid !== child.pid ? undefined : parsed;
           if (line?.event === "listening") listening = true;
           if (line?.event === "lock_held") held = true;
           if (line?.event === "lock_taken") took = child;
@@ -162,12 +183,68 @@ export const startDaemon = (
           // Gone or unreadable: the exit code still says how the start went.
         }
       };
-      const detach = () => {
-        if (log !== undefined) fs.unwatchFile(log.file);
-        child.stdout?.removeAllListeners("data");
-        child.removeAllListeners("close");
+      // Why a start that ended before it listened didn't, in the words of
+      // its `failed` line when it named one.
+      const endOf = (code: number | null, signal: NodeJS.Signals | null) =>
+        code === DAEMON_EXIT.bootFailed && failed !== undefined
+          ? new ConnectError({
+              code: "not_started",
+              message: `The daemon's start failed: ${failed.code}`,
+              failure: failed,
+            })
+          : new ConnectError({
+              code: "not_started",
+              message: `The daemon exited before it listened (${String(code ?? signal)})`,
+            });
+      // Its lines are followed until it listens or ends, whether or not
+      // `read` below still waits for them (`onLine`).
+      let onLine: (() => void) | undefined;
+      const follow = () => {
+        readLog();
+        onLine?.();
+        if (listening) unfollow();
+      };
+      const fromPipe = (chunk: Buffer) => {
+        take(chunk);
+        onLine?.();
+        if (listening) unfollow();
+      };
+      let closed = () => {};
+      const closing = new Promise<void>((done) => (closed = done));
+      following.add(closing);
+      const unfollow = () => {
+        following.delete(closing);
+        if (log !== undefined) fs.unwatchFile(log.file, follow);
+        child.stdout?.off("data", fromPipe);
         child.stdout?.destroy();
+        if (listening) failure = undefined;
+      };
+      if (log === undefined) child.stdout?.on("data", fromPipe);
+      else fs.watchFile(log.file, { interval: 100 }, follow).unref();
+      // After its output closed, so every line it wrote is read.
+      child.once("close", (code, signal) => {
+        readLog();
+        unfollow();
+        if (code === DAEMON_EXIT.lockHeld) held = true;
+        if (!listening && !held && !killing) failure = endOf(code, signal);
+        closed();
+      });
+      // The wait's own listeners, which end with it.
+      let waiting:
+        | {
+            readonly error: (e: NodeJS.ErrnoException) => void;
+            readonly close: (code: number | null, signal: NodeJS.Signals | null) => void;
+          }
+        | undefined;
+      // The follower keeps nothing alive: the app outlives it either way.
+      const detach = () => {
+        onLine = undefined;
+        if (waiting !== undefined) {
+          child.off("error", waiting.error);
+          child.off("close", waiting.close);
+        }
         child.unref();
+        (child.stdout as Socket | null)?.unref();
       };
       const whose = () => (held ? ("other" as const) : ("own" as const));
       const read = Effect.callback<"own" | "other", ConnectError>((resume) => {
@@ -177,13 +254,9 @@ export const startDaemon = (
           settled = true;
           resume(then);
         };
-        const check = (read: () => void) => () => {
-          read();
+        onLine = () => {
           if (listening || held) done(Effect.succeed(whose()));
         };
-        if (log === undefined)
-          child.stdout?.on("data", (chunk: Buffer) => check(() => take(chunk))());
-        else fs.watchFile(log.file, { interval: 100 }, check(readLog));
         // In the user's words: which program, and the OS's code for why.
         const didntStart = (e: NodeJS.ErrnoException) =>
           done(
@@ -191,25 +264,21 @@ export const startDaemon = (
               `The daemon didn't start: ${program.runtime} won't run (${e.code ?? "unknown"})`,
             ),
           );
+        // After the follower's own, which reads its last lines first.
+        const close = (code: number | null, signal: NodeJS.Signals | null) =>
+          done(held || listening ? Effect.succeed(whose()) : Effect.fail(endOf(code, signal)));
+        waiting = { error: didntStart, close };
         if (startFailure !== undefined) didntStart(startFailure);
         else child.once("error", didntStart);
-        // After its output closed, so every line it wrote is read.
-        child.once("close", (code, signal) => {
-          readLog();
-          if (code === DAEMON_EXIT.lockHeld) held = true;
-          done(
-            held || listening
-              ? Effect.succeed(whose())
-              : code === DAEMON_EXIT.bootFailed && failed !== undefined
-                ? notStarted(`The daemon's start failed: ${failed.code}`, failed)
-                : notStarted(`The daemon exited before it listened (${String(code ?? signal)})`),
-          );
-        });
+        child.once("close", close);
       }).pipe(Effect.ensuring(Effect.sync(detach)));
       // A kill takes effect once a process stuck in the OS returns, which on a
       // dead mount may be never; it dies before it runs again, so it never
       // takes the lock.
       const killed = Effect.callback<void>((resume) => {
+        // It never took the folder: nothing of it is left to follow.
+        killing = true;
+        unfollow();
         if (child.exitCode !== null || child.signalCode !== null) return resume(Effect.void);
         child.once("exit", () => resume(Effect.void));
         child.kill("SIGKILL");
@@ -225,7 +294,7 @@ export const startDaemon = (
       const stuck = Effect.flatMap(lockSettled(dataFolder), (held) =>
         held === true
           ? Effect.sync(() => {
-              readLog();
+              follow();
               return readDiscovery(dataFolder)?.pid === child.pid
                 ? ("own" as const)
                 : ("other" as const);
@@ -239,7 +308,7 @@ export const startDaemon = (
       );
       return Effect.timeoutOrElse(read, { duration: stuckFor, orElse: () => stuck });
     });
-  return Object.assign(start, { holder });
+  return Object.assign(start, { holder, ended });
 };
 
 type Failure = NonNullable<ConnectError["failure"]>;
