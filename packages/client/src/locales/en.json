@@ -1674,7 +1674,8 @@
       "notARow": "{label}: {row} is not one of the rows: {rows}",
       "takesNo": "{label}: takes no {flag}",
       "takesNoChoices": "{label}: takes no choices",
-      "takesNoOmit": "{label}: takes no --omit or --include"
+      "takesNoOmit": "{label}: takes no --omit or --include",
+      "valueTwice": "{key}: give its value once, after the key or as --value"
     },
     "core": {
       "startDevDaemon": "Start this checkout's dev daemon: {command}",

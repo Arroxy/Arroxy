@@ -7820,8 +7820,9 @@ it("on a core that turns the release's areas off, the CLI has no command for wha
 });
 
 // Gentle (a level, or `custom` with a factor) and the route
-// (`direct`, or `proxy` with a URL) took only `--set value=<JSON>`.
-it("a setting whose value is a word or a tagged value takes the word, or the tagged value's fields alone: Gentle's level or factor, the route direct, through a proxy or like this computer", async () => {
+// (`direct`, or `proxy` with a URL) took only `--set value=<JSON>`; and
+// `setting set tools.yt-dlp <path>` refused the path typed after the key.
+it("a setting whose value is a word or a tagged value takes the word, or the tagged value's fields alone: Gentle's level or factor, the route direct, through a proxy or like this computer; and the value typed after the key as --value takes it, but not both", async () => {
   const core = await fakeCore({ answer: () => served() });
   const flags = async (key: string) => {
     const r = await runMain(["setting", "set", key, "--help"], core.dir);
@@ -7862,6 +7863,17 @@ it("a setting whose value is a word or a tagged value takes the word, or the tag
   expect(await sent("route", "--value-url", "http://127.0.0.1:8080")).toEqual({
     value: { _tag: "proxy", url: "http://127.0.0.1:8080" },
   });
+  // After the key, as `git config` takes a value.
+  expect(await sent("tools.yt-dlp", "/opt/homebrew/bin/yt-dlp")).toEqual({
+    value: "/opt/homebrew/bin/yt-dlp",
+  });
+  expect(await sent("gentle", "careful")).toEqual({ value: "careful" });
+  expect(await sent("route", "direct")).toEqual({ value: { _tag: "direct" } });
+  expect(await sent("remove_done", "true")).toEqual({ value: true });
+  expect(await sent("connections", "null")).toEqual({ value: null });
+  const twice = await run(["setting", "set", "gentle", "careful", "--value", "off"], () => ({}));
+  expect([twice.code, twice.calls]).toEqual([2, []]);
+  expect(twice.printed).toContain("--value");
 });
 
 // Bug: `setting show` of a setting left unset printed no value: neither

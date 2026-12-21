@@ -1482,8 +1482,45 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
                       }),
                   ).pipe(Command.withDescription(message ?? `Change ${key}`));
                 }
-                return Command.make(key, { ...flags.flags, set: setFlag }, (input) =>
-                  setTo(input as Obj, ref, flags),
+                // The value typed after the key, as `git config` takes one,
+                // reads as `--value` does, where that flag types it: the
+                // value itself, or a tagged value's word.
+                const typedAs = ["value", "value:_tag"].find((k) => k in flags.spec.flags);
+                return Command.make(
+                  key,
+                  {
+                    ...flags.flags,
+                    ...(typedAs === undefined
+                      ? {}
+                      : {
+                          valueWord: Argument.String("value").pipe(
+                            Argument.withDescription("The new value, as --value takes it"),
+                            Argument.optional,
+                          ),
+                        }),
+                    set: setFlag,
+                  },
+                  (input) =>
+                    Effect.gen(function* () {
+                      const i = input as Obj;
+                      const word = Option.getOrUndefined(
+                        (i["valueWord"] ?? Option.none()) as Option.Option<string>,
+                      );
+                      if (typedAs === undefined || word === undefined)
+                        return yield* setTo(i, ref, flags);
+                      const flagged = i[typedAs];
+                      if (
+                        Array.isArray(flagged)
+                          ? flagged.length > 0
+                          : Option.isOption(flagged) && Option.isSome(flagged)
+                      )
+                        return yield* usageSay("tree.valueTwice", { key });
+                      return yield* setTo(
+                        { ...i, [typedAs]: Array.isArray(flagged) ? [word] : Option.some(word) },
+                        ref,
+                        flags,
+                      );
+                    }),
                 ).pipe(Command.withDescription(message ?? `Change ${key}`));
               }),
             ),

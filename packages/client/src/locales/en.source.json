@@ -5630,6 +5630,10 @@
       "takesNoOmit": {
         "text": "{label}: takes no --omit or --include",
         "note": "Usage error when --omit or --include is given to an action that has no change list to leave rows out of. {label} is the action; --omit and --include stay as typed."
+      },
+      "valueTwice": {
+        "text": "{key}: give its value once, after the key or as --value",
+        "note": "Usage error of arroxy setting set when the new value is typed both after the setting's key and as the --value flag. {key} is the setting's key, such as gentle; --value stays as typed."
       }
     },
     "core": {
