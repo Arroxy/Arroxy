@@ -17248,8 +17248,7 @@ export const makeTasks = (
         if (of.light === true) {
           const ips = yield* inputPlans(inputs, true);
           const { "*": _asks, ...kept } = nonEmpty(draft["choices"] as Obj | undefined) ?? {};
-          const offered =
-            looksUp(ips) && (draft["schedule"] as Obj | undefined)?.["_tag"] !== "repeat";
+          const offered = looksUp(ips);
           return {
             planned,
             inputs: ips.map(({ libraryType: _t, ...ip }) => ({ ...ip, actions: [] })),
@@ -17389,13 +17388,8 @@ export const makeTasks = (
         // names both (`acceptActions`).  A file on disk stays out, since an
         // add doesn't take one yet.  Planned from a draft, it starts with the
         // draft's profile, pin and choices, and a draft's item or list isn't
-        // asked; a subscription's draft offers none, since a
-        // look-up is a paste.
-        const looked = looksUp(ips);
-        const subscribing = (draft["schedule"] as Obj | undefined)?.["_tag"] === "repeat";
-        return looked && !subscribing
-          ? { planned, actions: [lookUpOf(ips, named, pin, bar)] }
-          : { planned };
+        // asked.
+        return looksUp(ips) ? { planned, actions: [lookUpOf(ips, named, pin, bar)] } : { planned };
       }
 
       for (const item of of.items) {

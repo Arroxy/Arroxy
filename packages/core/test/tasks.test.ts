@@ -8729,11 +8729,11 @@ it.effect(
     }),
 );
 
-// Files on disk, and a result beside other inputs, are inputs no core of this release builds:
-// an add refuses them whole, and so does the plan of that add, never a plan of what the add
-// won't make.
+// Files on disk, and a result beside other inputs, are inputs no core of this release builds,
+// as are a subscription's repeat and start and an action's revision: an add refuses them
+// whole, and so does the plan of that add, never a plan of what the add won't make.
 it.effect(
-  "an add and the plan of an add naming a file on disk or a result beside other inputs are both refused as not built, at that input",
+  "an add and the plan of an add naming a file on disk or a result beside other inputs, a repeat, a start or a revision are both refused as not built, at that field",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -8750,6 +8750,37 @@ it.effect(
         ],
         ["add", { inputs: [link, result] }, ["inputs", 1], "not_built"],
         ["plan", { of: { _tag: "add", inputs: [link, result] } }, ["of", "inputs", 1], "not_built"],
+        ...(
+          [
+            ["schedule", { _tag: "repeat" }],
+            ["start", "2026-12-01T00:00:00Z"],
+            ["revision", "1"],
+          ] as const
+        ).flatMap(
+          ([field, value]) =>
+            [
+              ["add", { inputs: [link], [field]: value }, [field], "not_built"],
+              [
+                "plan",
+                { of: { _tag: "add", inputs: [link], [field]: value } },
+                ["of", field],
+                "not_built",
+              ],
+            ] as const,
+        ),
+        // Both name the same problem first: the input before the rest of the draft.
+        [
+          "add",
+          { inputs: [link, file], schedule: { _tag: "repeat" } },
+          ["inputs", 1],
+          "file_not_built",
+        ],
+        [
+          "plan",
+          { of: { _tag: "add", inputs: [link, file], schedule: { _tag: "repeat" } } },
+          ["of", "inputs", 1],
+          "file_not_built",
+        ],
       ] as const) {
         expect(yield* Effect.flip(h.call(method, payload as never))).toMatchObject({
           _tag: "not_built",

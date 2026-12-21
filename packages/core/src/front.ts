@@ -216,6 +216,18 @@ const ownOnSeveral = (inputs: ReadonlyArray<unknown>, choices: Obj | undefined, 
       } satisfies Refusal);
 };
 
+// What `add` refuses of the rest of its draft, at `at`, once its inputs and
+// choices are checked: a subscription's repeat and start, and an action's
+// revision. The plan of an add refuses the same, as it does what
+// `inputsNotBuilt` refuses.
+const draftNotBuilt = (draft: Obj, at: Path) => {
+  if ((draft["schedule"] as Obj | undefined)?.["_tag"] === "repeat")
+    return notBuilt([...at, "schedule"], "subscriptions");
+  if (draft["start"] !== undefined) return notBuilt([...at, "start"], "subscriptions");
+  if (draft["revision"] !== undefined) return notBuilt([...at, "revision"], "an action's add");
+  return undefined;
+};
+
 // Whether a failure is one the contract names, which a client reads; any
 // other is the core's bug.
 export const isRefusal = (e: unknown): e is Refusal =>
@@ -1913,11 +1925,6 @@ export const makeFront = (deps: {
 
   const add = (p: Obj, session: Session) =>
     Effect.gen(function* () {
-      if ((p["schedule"] as Obj | undefined)?.["_tag"] === "repeat")
-        return yield* refuse(notBuilt(["schedule"], "subscriptions"));
-      if (p["start"] !== undefined) return yield* refuse(notBuilt(["start"], "subscriptions"));
-      if (p["revision"] !== undefined)
-        return yield* refuse(notBuilt(["revision"], "an action's add"));
       // A choice this core doesn't act on yet is refused, never dropped
       // without a word (ARCHITECTURE.md, Contract and handshake, "One
       // integer contract version"); `ask`, `accepted` and `"*"` are values
@@ -1930,6 +1937,8 @@ export const makeFront = (deps: {
       const unbuilt =
         inputsNotBuilt(inputs, ["inputs"]) ?? ownOnSeveral(inputs, choices, ["choices"]);
       if (unbuilt !== undefined) return yield* refuse(unbuilt);
+      const drafted = draftNotBuilt(p, []);
+      if (drafted !== undefined) return yield* refuse(drafted);
       const { page, ...payload } = p;
       const acting = inputs.findIndex((i) => i._tag === "result");
       if (acting >= 0) {
@@ -2164,6 +2173,8 @@ export const makeFront = (deps: {
           "of",
           "choices",
         ]);
+        const drafted = draftNotBuilt(of, ["of"]);
+        if (drafted !== undefined) return yield* refuse(drafted);
         req = {
           _tag: "add",
           draft: { ...draft, ...(c.choices === undefined ? {} : { choices: c.choices }) },
