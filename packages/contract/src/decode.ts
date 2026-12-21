@@ -153,7 +153,16 @@ const kindCodes: { readonly [tag: string]: TakesName } = {
   Arrays: "list",
 };
 const kindOf = (ast: SchemaAST.AST) => taken(kindCodes[ast._tag] ?? "value") as Expected;
-const notAnObject = (path: Path) => invalid(path, { expected: [taken("object") as Expected] });
+// A value that isn't an object where only tagged objects take one: refused
+// as the kinds it may be, an object by default, with its `_tag` named as
+// missing, so the caller learns which objects it may send.
+const notAnObject = (
+  path: Path,
+  tags: ReadonlyArray<Lit>,
+  kinds: Partial<Pick<Problem, "allowed" | "expected">> = {
+    expected: [taken("object") as Expected],
+  },
+): Array<Problem> => [invalid(path, kinds), missingTag([...path, "_tag"], tags)];
 
 const anyOf = (i: SchemaIssue.AnyOf, path: Path, out: Array<Problem>): void => {
   const all = literalsOf(i.ast);
@@ -178,7 +187,9 @@ const anyOf = (i: SchemaIssue.AnyOf, path: Path, out: Array<Problem>): void => {
     const fit = meant.filter((m) => same(m.score, best));
     // Members that fit alike, each missing one key of its own, such as a
     // query's where beside its one record's key: the caller gave neither,
-    // and one of them is what is needed, not each.
+    // and one of them is what is needed, not each.  "Exactly one" holds only
+    // while strict decoding's excess-key refusal keeps the members apart: a
+    // member that took the other's key as optional would accept both.
     const keys = fit.map(({ ps: [p, ...rest] }) =>
       rest.length === 0 &&
       p?.code === "missing" &&
@@ -220,7 +231,7 @@ const anyOf = (i: SchemaIssue.AnyOf, path: Path, out: Array<Problem>): void => {
         g.how === "absent"
           ? [missingTag(g.path, [...g.allowed])]
           : g.how === "kind"
-            ? [notAnObject(g.path), missingTag([...g.path, "_tag"], [...g.allowed])]
+            ? notAnObject(g.path, [...g.allowed])
             : [invalid(g.path, { allowed: [...g.allowed] })],
       ),
     );
@@ -236,7 +247,7 @@ const anyOf = (i: SchemaIssue.AnyOf, path: Path, out: Array<Problem>): void => {
   // tagged (beside literals or null, as a choice's ask): the caller left out
   // the one key that says which member it means, so it is named, with what
   // it may be.
-  const object = typeof input === "object" && input !== null && !Array.isArray(input);
+  const object = isObject(input);
   const objects = types.filter((t) => literalsOf(t) === undefined && t._tag !== "Null");
   const objectTags = objects.map(tagOf).filter((t): t is string => t !== undefined);
   const onlyTagged = objects.length > 0 && objectTags.length === objects.length;
@@ -251,16 +262,13 @@ const anyOf = (i: SchemaIssue.AnyOf, path: Path, out: Array<Problem>): void => {
         .map((k) => [k.code, k]),
     ).values(),
   ];
+  const takes = {
+    ...(literals.length > 0 ? { allowed: literals } : {}),
+    ...(kinds.length > 0 ? { expected: kinds } : {}),
+  };
   out.push(
-    invalid(path, {
-      ...(literals.length > 0 ? { allowed: literals } : {}),
-      ...(kinds.length > 0 ? { expected: kinds } : {}),
-    }),
+    ...(onlyTagged ? notAnObject(path, [...new Set(objectTags)], takes) : [invalid(path, takes)]),
   );
-  // Where only tagged objects take an object, a value that isn't one is
-  // also named as one missing its `_tag`, so the caller learns which
-  // objects it may send.
-  if (onlyTagged) out.push(missingTag([...path, "_tag"], [...new Set(objectTags)]));
 };
 
 const problemsOf = (i: SchemaIssue.Issue, path: Path, out: Array<Problem>): void => {

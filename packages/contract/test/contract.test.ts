@@ -1023,14 +1023,18 @@ check(
     ),
   untaggedChoice,
 );
-// Rows: a union of tagged objects alone (an add's input, a ref), and one
-// beside words and null (a choice's value).
+// Rows: a union of tagged objects alone (an add's input, a ref), one
+// beside words and null (a choice's value), and values where a member of
+// one shape is tried first (an edit item's ref, find's of beside the
+// queue's one ref).  Each gets exactly two problems: the value, as taking
+// an object, and its `_tag`, as missing.
 const namesTags = (
   r: ReturnType<typeof refusal>,
   path: ReadonlyArray<string | number>,
   tags: ReadonlyArray<string>,
 ) =>
   r?._tag === "invalid" &&
+  r.problems.length === 2 &&
   r.problems.some((x) => same(x.path, path) && x.expected?.some((e) => e.code === "object")) &&
   r.problems.some(
     (x) =>
@@ -1045,31 +1049,35 @@ const bareChoice = refusal("edit", {
     { ref: { _tag: "task", id: "t1" }, patch: { choices: { seedLimit: 5 } }, revision: "r1" },
   ],
 });
+const bareItemRef = refusal("edit", {
+  batch: [{ ref: "t1", patch: { want: "paused" }, revision: "r1" }],
+});
+const bareOf = refusal("find", { of: "t1" });
 check(
   "a value that isn't an object where a tagged one goes is refused as taking an object, naming the kinds it may be",
   namesTags(bareInput, ["inputs", 0], ["link", "file", "result"]) &&
     namesTags(bareRef, ["ref"], ["task", "setting"]) &&
-    namesTags(bareChoice, ["batch", 0, "patch", "choices", "seedLimit"], ["seeded"]),
-  { bareInput, bareRef, bareChoice },
+    namesTags(bareChoice, ["batch", 0, "patch", "choices", "seedLimit"], ["seeded"]) &&
+    namesTags(bareItemRef, ["batch", 0, "ref"], ["task", "setting"]) &&
+    namesTags(bareOf, ["of"], ["task", "queue", "profile"]),
+  { bareInput, bareRef, bareChoice, bareItemRef, bareOf },
 );
 // Rows: a type whose one record is named by key (a profile), and by id (a task).
-const eitherOf = (r: ReturnType<typeof refusal>, names: ReadonlyArray<string>) =>
+const eitherOf = (r: ReturnType<typeof refusal>, names: string) =>
   r?._tag === "invalid" &&
   r.problems.length === 1 &&
   r.problems.some(
     (x) =>
       same(x.path, ["of"]) &&
-      (x.expected ?? []).some((e) =>
-        names.every((n) =>
-          String((e.params as { names?: unknown } | undefined)?.names).includes(n),
-        ),
+      (x.expected ?? []).some(
+        (e) => (e.params as { names?: unknown } | undefined)?.names === names,
       ),
   );
 const profileOf = refusal("find", { of: { _tag: "profile" } });
 const taskOf = refusal("find", { of: { _tag: "task" } });
 check(
   "find's of with neither where nor its record's ref is refused once, saying it takes one of them",
-  eitherOf(profileOf, ["where", "key"]) && eitherOf(taskOf, ["where", "id"]),
+  eitherOf(profileOf, "where and key") && eitherOf(taskOf, "where and id"),
   { profileOf, taskOf },
 );
 check("an unknown method is refused unsupported", refusal("explode", {})?._tag === "unsupported");
