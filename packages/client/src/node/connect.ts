@@ -799,9 +799,10 @@ export const stop = (dataFolder: string, client: string, translated = runsTransl
 // download resumes at the next start, which also stops the tools it left.
 // `killed` answers once the OS has let go of the folder, so a start right
 // after it never meets the dying daemon (`freedWithin`).  Where the
-// discovery file names no running daemon, or there is none, `own` gives the PID of the caller's own start that
-// holds the folder, if any, which it kills instead: the app's start that
-// hangs before it listens (`startDaemon`'s `holder`).
+// discovery file names no running daemon, or there is none, `own` gives
+// the PID of the caller's own start that holds the folder, if any, which it
+// kills instead: the app's start that hangs before it listens
+// (`startDaemon`'s `holder`).
 // `none_running`: nobody holds the lock, so there is nothing to stop.
 // Otherwise the reason says why, for the user to end the process by hand:
 // the lock can't be read, the folder has no discovery file, its PID is no

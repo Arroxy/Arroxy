@@ -23,6 +23,7 @@ import {
   startSeconds,
 } from "@arroxy/contract/handshake";
 import { daemonEnvironment } from "@arroxy/os/environment";
+import { readDiscovery } from "@arroxy/os/discovery";
 import { lockHeld } from "@arroxy/os/lock";
 import { spawn } from "@arroxy/os/spawn";
 
@@ -79,15 +80,16 @@ export interface DaemonProgram {
  * finds another daemon holding the folder, which `ensure()` then proves.  Fails
  * `not_started` when the start failed before listening, with the failure its
  * `failed` line names, or the exit code of a daemon that named none.  A
- * start that says nothing for `startSeconds` (a minute when translated) is left
- * running while any process holds the folder, for `ensure()` to prove or
- * find hung: `own` once its own lifecycle line said it took the lock, and
- * then `holder` gives its PID for the app's Force stop until it exits, as
- * no discovery file names it before it listens; `other` otherwise, as a
- * start waiting behind a drain.  One stuck while no process holds the
- * folder, such as one on a dead mount, or whose folder's lock stays
- * unreadable, is ended and fails `not_started`, since no Force stop could
- * find it.  All it prints goes to its log (`daemonLog`).
+ * start that neither listens nor says why for `startSeconds` (a minute when
+ * translated) is left running while any process holds the folder, for
+ * `ensure()` to prove or find hung: `own` once its discovery file names it,
+ * else `other`, as a start waiting behind a drain or one that took the
+ * folder and hangs before it listens.  Once its lifecycle line said it took
+ * the lock, `holder` gives its PID for the app's Force stop until it exits,
+ * as no discovery file names it before it listens.  One stuck while no
+ * process holds the folder, such as one on a dead mount, or whose folder's
+ * lock stays unreadable, is ended and fails `not_started`, since no Force
+ * stop could find it.  All it prints goes to its log (`daemonLog`).
  */
 export const startDaemon = (
   program: DaemonProgram,
@@ -212,17 +214,21 @@ export const startDaemon = (
         child.once("exit", () => resume(Effect.void));
         child.kill("SIGKILL");
       }).pipe(Effect.timeoutOrElse({ duration: "2 seconds", orElse: () => Effect.void }));
-      // Held by this start's daemon once it said it took the lock, which it
-      // says before anything else that may hang; else by another, which
-      // this one may be waiting behind, such as a drain.  A read that fails
-      // once is read again (`lockSettled`); a lock that stays unreadable
-      // shows no daemon holding it, so this start is ended as one that
-      // doesn't.
+      // Held by this start's daemon once its discovery file names it, which
+      // it writes once it listens; else read as another's, which this one
+      // may be waiting behind, such as a drain.  A start that took the lock
+      // and hangs before it listens reads as another's too, though `holder`
+      // names it: `ensure()` then reads a start that ends without listening
+      // as no stop of its own, and tries again.  A read that fails once is
+      // read again (`lockSettled`); a lock that stays unreadable shows no
+      // daemon holding it, so this start is ended as one that doesn't.
       const stuck = Effect.flatMap(lockSettled(dataFolder), (held) =>
         held === true
           ? Effect.sync(() => {
               readLog();
-              return took === child ? ("own" as const) : ("other" as const);
+              return readDiscovery(dataFolder)?.pid === child.pid
+                ? ("own" as const)
+                : ("other" as const);
             })
           : Effect.andThen(
               killed,

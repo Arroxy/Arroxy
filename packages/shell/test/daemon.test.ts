@@ -418,16 +418,18 @@ it.each([
     },
   },
   {
-    name: "a start stuck after it took the data folder, with no discovery file yet, is left running as the app's own, which the app's Force stop ends",
+    // Not `own`: one that then ended without listening would read as a
+    // client's stop of the app's own start, ending the app without a word.
+    name: "a start stuck after it took the data folder, with no discovery file yet, is left running as one no discovery file proves its own, which the app's Force stop ends",
     lock: true,
-    expected: { exit: Exit.succeed("own"), alive: false, forced: "killed" },
+    expected: { exit: Exit.succeed("other"), alive: false, forced: "killed" },
   },
   {
     // As after a Force stop and a Restart that hangs again.
     name: "a start stuck after it took the data folder, beside a discovery file a killed daemon left, is ended by the app's Force stop too",
     lock: true,
     leftover: true,
-    expected: { exit: Exit.succeed("own"), alive: false, forced: "killed" },
+    expected: { exit: Exit.succeed("other"), alive: false, forced: "killed" },
   },
 ])("$name", async ({ lock, other, unreadable, reads, leftover, expected }: StuckRow) => {
   const f = folder();
