@@ -30,6 +30,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { format } from "oxfmt";
 import { CONTRACT_VERSION } from "../packages/contract/src/calls.ts";
 import { contractJsonSchema } from "../packages/contract/src/served.ts";
 
@@ -333,8 +334,15 @@ export const verdict = (
 // The contract a release saved, or none before release 1.
 export const load = (file: string): Saved | undefined =>
   fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, "utf8")) as Saved) : undefined;
-export const save = (file: string, saved: Saved) =>
-  fs.writeFileSync(file, `${JSON.stringify(saved, null, 1)}\n`);
+/** Writes `saved` to `file` as the format check wants it, so the commit that saves it passes. */
+export const save = async (file: string, saved: Saved) => {
+  // `format` discovers no config; the test holds its output to `oxfmt
+  // --check`, so a config added later shows there.
+  const formatted = await format(file, JSON.stringify(saved, null, 2));
+  if (formatted.errors.length > 0)
+    throw new Error(`oxfmt refused ${file}: ${formatted.errors.map((e) => e.message).join("; ")}`);
+  fs.writeFileSync(file, formatted.code);
+};
 
 /** Why `saved` isn't the contract and version a release of this commit ships; none when it is. */
 export const unreleased = (
@@ -358,7 +366,7 @@ if (import.meta.main) {
     console.log(why ?? `released.json saves this commit's contract, version ${CONTRACT_VERSION}.`);
     process.exitCode = why === undefined ? 0 : 1;
   } else if (process.argv.includes("--save")) {
-    save(savedPath, { version: CONTRACT_VERSION, contract });
+    await save(savedPath, { version: CONTRACT_VERSION, contract });
     console.log(`Saved contract version ${CONTRACT_VERSION} to ${savedPath}.`);
   } else {
     const v = verdict(load(savedPath), contract, CONTRACT_VERSION);

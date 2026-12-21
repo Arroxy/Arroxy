@@ -9,6 +9,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { expect, it } from "vitest";
 import { contractJsonSchema } from "../packages/contract/src/served.ts";
+import { pnpmSync } from "./launch.ts";
 import { breaks, load, save, unreleased, verdict } from "./contract-check.ts";
 
 type Json = { readonly [k: string]: unknown };
@@ -153,17 +154,29 @@ it("holds nothing until a release is saved, then refuses a breaking change unles
   expect(verdict({ version: 2, contract: v1 }, v1, 1).ok).toBe(false);
 });
 
-it("lets a release build only on the contract and version released.json saved", () => {
+it("lets a release build only on the contract and version released.json saved", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "contract-check-"));
   try {
     const file = path.join(dir, "released.json");
     const contract = contractJsonSchema();
     expect(unreleased(load(file), contract, 3)).toMatch(/^No contract is saved/);
-    save(file, { version: 3, contract });
+    await save(file, { version: 3, contract });
     expect(unreleased(load(file), contract, 3)).toBeUndefined();
     expect(unreleased(load(file), contract, 4)).toMatch(/version 3, this commit's is 4/);
     const other = { ...contract, title: "another" };
     expect(unreleased(load(file), other, 3)).toMatch(/another contract/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+it("saves released.json as the format check wants it, so the commit that saves it passes", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "contract-check-"));
+  try {
+    const file = path.join(dir, "released.json");
+    await save(file, { version: 3, contract: contractJsonSchema() });
+    const root = path.join(import.meta.dirname, "..");
+    expect(pnpmSync(["exec", "oxfmt", "--check", file], root).status).toBe(0);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
