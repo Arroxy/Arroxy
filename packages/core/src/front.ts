@@ -4127,6 +4127,29 @@ export const makeFront = (deps: {
   // holds no reader for the seconds a request takes and writes what it
   // learns (thumbnails, the followed channels' rows), so they are read
   // outside one.
+  // A site read is cut to the find's `limit`: the token after a cut is
+  // `<n>@<the read's own token>`, empty for a first read, and goes on from
+  // the read's nth record, which Sites keeps a few minutes per token, so the
+  // site is asked nothing again; the last part of a read gives the site's
+  // own token for the next read.  Sites' tokens hold no `@`.
+  const cutAt = (after: string | undefined) => {
+    const m = after === undefined ? null : /^(\d+)@(.*)$/s.exec(after);
+    return m === null
+      ? { from: 0, after }
+      : { from: Number(m[1]), after: m[2] === "" ? undefined : m[2] };
+  };
+  const cut = <R>(
+    rows: ReadonlyArray<R>,
+    at: { readonly from: number; readonly after: string | undefined },
+    limit: number,
+    next: string | undefined,
+  ) => {
+    const end = Math.min(rows.length, at.from + limit);
+    return {
+      rows: rows.slice(at.from, end),
+      next: end < rows.length ? `${end}@${at.after ?? ""}` : next,
+    };
+  };
   const find = (p: Obj, session: Session) =>
     ["site_page_row", "site_comment"].includes(String((p["of"] as Obj)["_tag"]))
       ? findIn(p, session)
@@ -4485,18 +4508,20 @@ export const makeFront = (deps: {
             problems: [{ path: ["of", "where", "page"], ...said(code) }],
           });
         if (typeof address !== "string") return yield* invalid("missing");
+        const at = cutAt(after);
         const read = yield* deps.comments(
           address,
           where?.["order"] === "newest" ? "newest" : "top",
-          after,
+          at.after,
         );
         if (read._tag === "bad_token") return yield* notAPage();
         if (read._tag === "none") return yield* invalid("not_a_video_page");
         if (read._tag === "problem") return page([], { problem: problemView(read.problem) });
+        const shown = cut(read.comments, at, limit, read.next);
         return page(
-          read.comments.map((c) => commentRecord(read.canonical, c)),
-          read.count === undefined ? {} : { siteCount: read.count },
-          read.next,
+          shown.rows.map((c) => commentRecord(read.canonical, c)),
+          read.count === undefined || at.from > 0 ? {} : { siteCount: read.count },
+          shown.next,
         );
       }
       if (of["_tag"] === "site_page_row") {
@@ -4507,7 +4532,8 @@ export const makeFront = (deps: {
             message: refusals.invalid.message,
             problems: [{ path: ["of", "where", "page"], ...said("missing") }],
           });
-        const read = yield* sitePageRows(address, after);
+        const at = cutAt(after);
+        const read = yield* sitePageRows(address, at.after);
         if ("bad" in read)
           return after !== undefined
             ? yield* notAPage()
@@ -4516,11 +4542,8 @@ export const makeFront = (deps: {
                 message: refusals.invalid.message,
                 problems: [{ path: ["of", "where", "page"], ...said("not_a_page_given") }],
               });
-        return page(
-          read.rows,
-          "problem" in read ? { problem: read.problem } : {},
-          "next" in read ? read.next : undefined,
-        );
+        const shown = cut(read.rows, at, limit, "next" in read ? read.next : undefined);
+        return page(shown.rows, "problem" in read ? { problem: read.problem } : {}, shown.next);
       }
       return yield* refuse(notBuilt(["of"], `find of ${String(of["_tag"])}`));
     });

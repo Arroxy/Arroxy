@@ -7600,7 +7600,8 @@ export const makeSites = Effect.fn(function* (deps: {
       }
     });
   // A token a client can hold for `place` (a page, or its comments in one
-  // order), standing for the reader's own `token`.
+  // order), standing for the reader's own `token`: a UUID, which holds no
+  // `@`, as the front's tokens for a read cut short are told apart by.
   const tokenFor = (place: string, token: string | undefined) => {
     if (token === undefined) return undefined;
     const id = randomUUID();

@@ -389,6 +389,67 @@ it.effect(
     }),
 );
 
+// Bug: a site read's rows and comments ignored `page.limit`, which the
+// contract offers them (calls.ts, `rowsFind`, `commentsFind`).
+it.effect(
+  "`find` of a page's rows or a video's comments gives at most `page.limit` of a read, and its token goes on from the next of them, then to the site's next read, with the site's count on the first page alone",
+  () =>
+    Effect.gen(function* () {
+      const links = ["a", "b", "c"].map((x) => `https://www.youtube.com/watch?v=${x.repeat(11)}`);
+      const comments = ["c1", "c2", "c3"].map((id) => ({
+        ...comment,
+        id,
+        link: `${video}&lc=${id}`,
+      }));
+      const h = yield* harness(
+        (_a, t): PageAnswer => ({
+          _tag: "page",
+          kind: "channel",
+          canonical: address,
+          rows: t === undefined ? links.map((l) => row(l)) : [row(links[0]!)],
+          ...(t === undefined ? { next: "t1" } : {}),
+          unread: 0,
+        }),
+        false,
+        undefined,
+        {
+          comments: (_a, _s, after) =>
+            after === undefined
+              ? { _tag: "comments", canonical: video, comments, next: "t1", count: 9, unread: 0 }
+              : { _tag: "comments", canonical: video, comments: [], unread: 0 },
+        },
+      );
+      const pages = (of: Obj, key: (r: Obj) => unknown) =>
+        Effect.gen(function* () {
+          const first = yield* h.call("find", { of, page: { limit: 2 } });
+          const second = yield* h.call("find", { of, page: { limit: 2, after: first["next"] } });
+          return {
+            first: (first["records"] as ReadonlyArray<Obj>).map(key),
+            second: (second["records"] as ReadonlyArray<Obj>).map(key),
+            next: second["next"],
+            counts: [first["siteCount"], second["siteCount"]],
+          };
+        });
+      expect(
+        yield* pages({ _tag: "site_page_row", where: { page: address } }, (r) => r["link"]),
+      ).toEqual({
+        first: links.slice(0, 2),
+        second: links.slice(2),
+        next: "t1",
+        counts: [undefined, undefined],
+      });
+      expect(
+        yield* pages({ _tag: "site_comment", where: { page: video } }, (r) => r["ref"]["id"]),
+      ).toEqual({ first: ["c1", "c2"], second: ["c3"], next: "t1", counts: [9, undefined] });
+      // The site's own token still reads its next read whole.
+      const later = yield* h.call("find", {
+        of: { _tag: "site_page_row", where: { page: address } },
+        page: { after: "t1" },
+      });
+      expect((later["records"] as ReadonlyArray<Obj>).map((r) => r["link"])).toEqual([links[0]]);
+    }),
+);
+
 it.effect(
   "`get` of a search's suggestions gives the site's words for what was typed, none for an ask a newer one replaced, and the site's hold when it holds them, and a site with no search is refused",
   () =>
