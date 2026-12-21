@@ -7173,7 +7173,7 @@ it.effect(
 );
 
 it.effect(
-  "an item's thumbnail is the one nearest at or above 480 px wide, else the widest, fetched once on the route and kept across a restart, which a probed item's link survives too",
+  "an item's thumbnail is the one nearest at or above 480 px wide, else the widest, fetched once on the route however many ask at once, and kept across a restart, which a probed item's link survives too",
   () =>
     Effect.gen(function* () {
       const narrow = [picture("m", 160), picture("s", 96)];
@@ -7200,7 +7200,11 @@ it.effect(
       expect(yield* h.sites.thumbnail(one)).toEqual(served(wide[3]!));
       yield* h.restart;
       expect(yield* h.sites.thumbnail(one)).toEqual(served(wide[3]!));
-      expect(yield* h.sites.thumbnail({ site: "fixture", id: "two" })).toEqual(served(narrow[0]!));
+      // Two windows asking at once.
+      const two = { site: "fixture", id: "two" };
+      expect(
+        yield* Effect.all([h.sites.thumbnail(two), h.sites.thumbnail(two)], { concurrency: 2 }),
+      ).toEqual([served(narrow[0]!), served(narrow[0]!)]);
       expect(["a", "e", "b", "c", "d"].map((p) => shown(site, "one", p))).toEqual([0, 0, 0, 1, 0]);
       expect(shown(site, "two", "m")).toBe(1);
     }),

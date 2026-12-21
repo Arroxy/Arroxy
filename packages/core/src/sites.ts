@@ -7827,11 +7827,31 @@ export const makeSites = Effect.fn(function* (deps: {
           WHERE site = ${item.site} AND id = ${item.id}`.pipe(Effect.orDie);
       }
       if (url === undefined) return { _tag: "absent" } as const;
-      const got = yield* fetchThumbnail(item.site, url);
-      if (got._tag !== "fetched") return got;
-      const revision = yield* keepThumbnail(item, url, got.type, got.bytes);
-      return { _tag: "thumbnail", type: got.type, bytes: got.bytes, revision } as const;
+      // One fetch of an item's picture at a time: a second ask waits for
+      // the first's answer, and asks again only if the first was stopped.
+      const key = JSON.stringify([item.site, item.id, url]);
+      const going = thumbnailsGoing.get(key);
+      if (going !== undefined)
+        return yield* Deferred.await(going).pipe(Effect.catchCause(() => thumbnail(item)));
+      const answer = yield* Deferred.make<ThumbnailAnswer>();
+      thumbnailsGoing.set(key, answer);
+      return yield* Effect.gen(function* () {
+        const got = yield* fetchThumbnail(item.site, url);
+        if (got._tag !== "fetched") return got;
+        const revision = yield* keepThumbnail(item, url, got.type, got.bytes);
+        return { _tag: "thumbnail", type: got.type, bytes: got.bytes, revision } as const;
+      }).pipe(
+        Effect.onExit((exit) =>
+          Effect.andThen(
+            Effect.sync(() => thumbnailsGoing.delete(key)),
+            Exit.isSuccess(exit)
+              ? Deferred.succeed(answer, exit.value)
+              : Deferred.interrupt(answer),
+          ),
+        ),
+      );
     });
+  const thumbnailsGoing = new Map<string, Deferred.Deferred<ThumbnailAnswer>>();
 
   // ---- Site pages: a read, never an add (see docs/adr/0016-a-site-page-is-a-read.md).  Reads go on the
   // user's route through the reader's own client, under the site's pacing
