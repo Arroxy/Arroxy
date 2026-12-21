@@ -523,7 +523,9 @@ test("while the view shows, Alt+Left, Alt+Right, F5 and the mouse's back and for
     .getByRole("button", { name: /^Profile: .*Switch profile$/ })
     .click();
   const picker = p.getByRole("dialog", { name: "Profile for this download" });
-  await picker.waitFor();
+  // The popup takes focus in the frame that first paints it; a key pressed before that goes to its
+  // trigger, in Explore's toolbar.
+  await expect(picker).toBeFocused();
   await p.keyboard.press("Alt+ArrowLeft");
   await p.keyboard.press("F5");
   await p.keyboard.press("Escape");
