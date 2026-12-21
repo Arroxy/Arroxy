@@ -132,144 +132,139 @@ const tree = (dir: string) =>
 // to bring over, and brings it on the answer.  On
 // Windows the install always replaces old Arroxy, so the start clears old
 // Arroxy's downloaded update too.
-// quarantine: on macOS only, where it hung after the launch in two of six CI runs on 2026-12-21 and passed in about 5 s in the other four: each time its report reached only "launched" while the core's daemon.log already said ready, so either `ready`'s watch of the folder missed the line (a test race) or the core's hello never answered (a product race, not ruled out); the bug item for it names this test.
-it.skipIf(process.platform === "darwin")(
-  "a packaged start on the user's own data folder reads as Arroxy, asks about old Arroxy's settings and brings them on the answer, and clears its own downloaded update, and it and Quit leave old Arroxy's data folder as they found it, and its downloaded update too except on Windows, where the start clears it",
-  async () => {
-    const { exe } = unpacked();
-    await keepUserPath();
-    const s = sandbox({ ownDataFolder: true });
-    const env = { ...s.env, XDG_CACHE_HOME: path.join(s.home, ".cache") };
-    // The folder Electron keeps app profiles in, which old Arroxy's is in:
-    // `%APPDATA%\arroxy`, `~/Library/Application Support/arroxy`, `~/.config/arroxy`.
-    const appData =
-      process.platform === "win32"
-        ? env.APPDATA
-        : process.platform === "darwin"
-          ? path.join(s.home, "Library", "Application Support")
-          : env.XDG_CONFIG_HOME;
-    // Hand-written, modeled on old Arroxy 0.7.4's settings.json, with its
-    // download speed limited to 2 MiB/s, and its Electron profile.
-    const old = path.join(appData, "arroxy");
-    fs.mkdirSync(path.join(old, "Local Storage", "leveldb"), { recursive: true });
-    fs.writeFileSync(path.join(old, "settings.json"), '{"common":{"limitRate":"2M"}}');
-    fs.writeFileSync(path.join(old, "Local Storage", "leveldb", "CURRENT"), "MANIFEST-000001\n");
-    // Hand-written, modeled on the copy electron-updater keeps on Linux of a
-    // release it downloaded, waiting for the next Quit: old Arroxy's, which a
-    // Windows start clears, and one the app left itself, which each start clears.
-    const cache = updaterCacheRoot({ env, home: s.home });
-    const oldUpdate = path.join(cache, "arroxy-updater");
-    const ownUpdate = path.join(cache, "arroxy-app-updater");
-    for (const folder of [oldUpdate, ownUpdate]) {
-      fs.mkdirSync(path.join(folder, "pending"), { recursive: true });
-      fs.writeFileSync(
-        path.join(folder, "pending", "update-info.json"),
-        '{"fileName":"Arroxy-1.9.0.AppImage"}',
-      );
-    }
-    // Once the app's start has cleared what it clears: on Windows both cache
-    // folders; elsewhere one, whichever it is.
-    const cleared = new Promise<void>((resolve) => {
-      const check = () => {
-        const left = [oldUpdate, ownUpdate].filter((f) => fs.existsSync(f)).length;
-        if (left > (process.platform === "win32" ? 0 : 1)) return;
-        watcher.close();
-        resolve();
-      };
-      const watcher = fs.watch(cache, check);
-      check();
-    });
-    // Old Arroxy's folders under either case, where the disk tells them apart,
-    // its downloaded update only where the start leaves it.
-    const oldNames = process.platform === "win32" ? ["arroxy"] : ["arroxy", "arroxy-updater"];
-    const olds = () =>
-      Object.fromEntries(
-        [
-          ...fs.readdirSync(appData).map((name) => path.join(appData, name)),
-          ...fs.readdirSync(cache).map((name) => path.join(cache, name)),
-        ]
-          .filter((p) => oldNames.includes(path.basename(p).toLowerCase()))
-          .map((p) => [p, tree(p)]),
-      );
-    const before = olds();
-    let proc: ChildProcess | undefined;
-    onTestFinished(async () => {
-      await endTree(proc);
-      proc?.kill();
-    });
-    // What the start reached, in milliseconds since its launch, and the app's
-    // output: a start that fails, by its limit too, says where it stopped.
-    // Registered after the app's end and the sandbox's cleanup, so it runs
-    // before anything is ended or removed.
-    const began = performance.now();
-    const reached: Array<string> = [];
-    const reach = (what: string) =>
-      void reached.push(`${what} ${Math.round(performance.now() - began)} ms`);
-    let output = "";
-    onTestFinished(({ task }) => {
-      if (task.result?.state !== "fail") return;
-      const log = path.join(s.data, "daemon.log");
-      throw new Error(
-        `reached: ${reached.join(", ") || "(nothing: the launch never returned)"}\nthe app's output:\n${output.slice(-3000)}\ndaemon.log:\n${fs.existsSync(log) ? fs.readFileSync(log, "utf8").slice(-3000) : "(none)"}`,
-      );
-    });
-    const app = await electron.launch({
-      executablePath: exe,
-      args: process.platform === "linux" ? ["--no-sandbox"] : [],
-      env: env as Record<string, string>,
-    });
-    const launched = app.process();
-    proc = launched;
-    reach("launched");
-    for (const out of [launched.stdout, launched.stderr])
-      out?.on("data", (d) => void (output += d));
-    const ended = new Promise((r) => launched.once("exit", r));
-    launched.once("exit", (code, signal) => reach(`the app ended (${code ?? signal})`));
-    await ready(s.data);
-    reach("its core ready");
-    // The folder the test seeded is the one Electron's profile would take,
-    // so the check can't pass by looking elsewhere.
-    const electronAppData = await app.evaluate(({ app: electronApp }) =>
-      electronApp.getPath("appData"),
+it("a packaged start on the user's own data folder reads as Arroxy, asks about old Arroxy's settings and brings them on the answer, and clears its own downloaded update, and it and Quit leave old Arroxy's data folder as they found it, and its downloaded update too except on Windows, where the start clears it", async () => {
+  const { exe } = unpacked();
+  await keepUserPath();
+  const s = sandbox({ ownDataFolder: true });
+  const env = { ...s.env, XDG_CACHE_HOME: path.join(s.home, ".cache") };
+  // The folder Electron keeps app profiles in, which old Arroxy's is in:
+  // `%APPDATA%\arroxy`, `~/Library/Application Support/arroxy`, `~/.config/arroxy`.
+  const appData =
+    process.platform === "win32"
+      ? env.APPDATA
+      : process.platform === "darwin"
+        ? path.join(s.home, "Library", "Application Support")
+        : env.XDG_CONFIG_HOME;
+  // Hand-written, modeled on old Arroxy 0.7.4's settings.json, with its
+  // download speed limited to 2 MiB/s, and its Electron profile.
+  const old = path.join(appData, "arroxy");
+  fs.mkdirSync(path.join(old, "Local Storage", "leveldb"), { recursive: true });
+  fs.writeFileSync(path.join(old, "settings.json"), '{"common":{"limitRate":"2M"}}');
+  fs.writeFileSync(path.join(old, "Local Storage", "leveldb", "CURRENT"), "MANIFEST-000001\n");
+  // Hand-written, modeled on the copy electron-updater keeps on Linux of a
+  // release it downloaded, waiting for the next Quit: old Arroxy's, which a
+  // Windows start clears, and one the app left itself, which each start clears.
+  const cache = updaterCacheRoot({ env, home: s.home });
+  const oldUpdate = path.join(cache, "arroxy-updater");
+  const ownUpdate = path.join(cache, "arroxy-app-updater");
+  for (const folder of [oldUpdate, ownUpdate]) {
+    fs.mkdirSync(path.join(folder, "pending"), { recursive: true });
+    fs.writeFileSync(
+      path.join(folder, "pending", "update-info.json"),
+      '{"fileName":"Arroxy-1.9.0.AppImage"}',
     );
-    reach("its folders read");
-    const id = (folder: string) => {
-      const { dev, ino } = fs.statSync(folder, { bigint: true });
-      return `${dev}:${ino}`;
+  }
+  // Once the app's start has cleared what it clears: on Windows both cache
+  // folders; elsewhere one, whichever it is.
+  const cleared = new Promise<void>((resolve) => {
+    const check = () => {
+      const left = [oldUpdate, ownUpdate].filter((f) => fs.existsSync(f)).length;
+      if (left > (process.platform === "win32" ? 0 : 1)) return;
+      watcher.close();
+      resolve();
     };
-    expect(id(electronAppData)).toBe(id(appData));
-    // The name menus, dialogs and notifications show.
-    expect(await app.evaluate(({ app: electronApp }) => electronApp.getName())).toBe("Arroxy");
-    reach("named");
-    await cleared;
-    reach("its update cleared");
-    expect(fs.existsSync(ownUpdate)).toBe(false);
-    // The app's core runs on the user's own data folder, inside the test's
-    // home, asks about old Arroxy's speed limit, and takes it on the answer.
-    const call = (method: string, payload: unknown) =>
-      Effect.runPromise(
-        Effect.scoped(Effect.flatMap(connect(s.data, "cli"), (c) => c.call(method, payload))),
-      ) as Promise<{ readonly [k: string]: any }>;
-    const question = await call("get", { ref: { _tag: "import" } });
-    expect(question["groups"]).toContainEqual({
-      group: "network",
-      changes: [{ on: "setting", key: "speed_limit", value: 2 * 1024 * 1024 }],
-      left: [],
-    });
-    await call("edit", {
-      batch: [{ ref: { _tag: "import" }, patch: { groups: ["network"], profiles: [] } }],
-    });
-    const limit = await call("get", { ref: { _tag: "setting", key: "speed_limit" } });
-    expect(limit["spec"]?.["value"]).toBe(2 * 1024 * 1024);
-    reach("its setting read");
-    await app.evaluate(({ app: electronApp }) => electronApp.quit()).catch(() => {});
-    reach("quit asked");
-    await ended;
-    await Effect.runPromise(released(s.data));
-    reach("its folder released");
-    expect(olds()).toEqual(before);
-  },
-);
+    const watcher = fs.watch(cache, check);
+    check();
+  });
+  // Old Arroxy's folders under either case, where the disk tells them apart,
+  // its downloaded update only where the start leaves it.
+  const oldNames = process.platform === "win32" ? ["arroxy"] : ["arroxy", "arroxy-updater"];
+  const olds = () =>
+    Object.fromEntries(
+      [
+        ...fs.readdirSync(appData).map((name) => path.join(appData, name)),
+        ...fs.readdirSync(cache).map((name) => path.join(cache, name)),
+      ]
+        .filter((p) => oldNames.includes(path.basename(p).toLowerCase()))
+        .map((p) => [p, tree(p)]),
+    );
+  const before = olds();
+  let proc: ChildProcess | undefined;
+  onTestFinished(async () => {
+    await endTree(proc);
+    proc?.kill();
+  });
+  // What the start reached, in milliseconds since its launch, and the app's
+  // output: a start that fails, by its limit too, says where it stopped.
+  // Registered after the app's end and the sandbox's cleanup, so it runs
+  // before anything is ended or removed.
+  const began = performance.now();
+  const reached: Array<string> = [];
+  const reach = (what: string) =>
+    void reached.push(`${what} ${Math.round(performance.now() - began)} ms`);
+  let output = "";
+  onTestFinished(({ task }) => {
+    if (task.result?.state !== "fail") return;
+    const log = path.join(s.data, "daemon.log");
+    throw new Error(
+      `reached: ${reached.join(", ") || "(nothing: the launch never returned)"}\nthe app's output:\n${output.slice(-3000)}\ndaemon.log:\n${fs.existsSync(log) ? fs.readFileSync(log, "utf8").slice(-3000) : "(none)"}`,
+    );
+  });
+  const app = await electron.launch({
+    executablePath: exe,
+    args: process.platform === "linux" ? ["--no-sandbox"] : [],
+    env: env as Record<string, string>,
+  });
+  const launched = app.process();
+  proc = launched;
+  reach("launched");
+  for (const out of [launched.stdout, launched.stderr]) out?.on("data", (d) => void (output += d));
+  const ended = new Promise((r) => launched.once("exit", r));
+  launched.once("exit", (code, signal) => reach(`the app ended (${code ?? signal})`));
+  await ready(s.data);
+  reach("its core ready");
+  // The folder the test seeded is the one Electron's profile would take,
+  // so the check can't pass by looking elsewhere.
+  const electronAppData = await app.evaluate(({ app: electronApp }) =>
+    electronApp.getPath("appData"),
+  );
+  reach("its folders read");
+  const id = (folder: string) => {
+    const { dev, ino } = fs.statSync(folder, { bigint: true });
+    return `${dev}:${ino}`;
+  };
+  expect(id(electronAppData)).toBe(id(appData));
+  // The name menus, dialogs and notifications show.
+  expect(await app.evaluate(({ app: electronApp }) => electronApp.getName())).toBe("Arroxy");
+  reach("named");
+  await cleared;
+  reach("its update cleared");
+  expect(fs.existsSync(ownUpdate)).toBe(false);
+  // The app's core runs on the user's own data folder, inside the test's
+  // home, asks about old Arroxy's speed limit, and takes it on the answer.
+  const call = (method: string, payload: unknown) =>
+    Effect.runPromise(
+      Effect.scoped(Effect.flatMap(connect(s.data, "cli"), (c) => c.call(method, payload))),
+    ) as Promise<{ readonly [k: string]: any }>;
+  const question = await call("get", { ref: { _tag: "import" } });
+  expect(question["groups"]).toContainEqual({
+    group: "network",
+    changes: [{ on: "setting", key: "speed_limit", value: 2 * 1024 * 1024 }],
+    left: [],
+  });
+  await call("edit", {
+    batch: [{ ref: { _tag: "import" }, patch: { groups: ["network"], profiles: [] } }],
+  });
+  const limit = await call("get", { ref: { _tag: "setting", key: "speed_limit" } });
+  expect(limit["spec"]?.["value"]).toBe(2 * 1024 * 1024);
+  reach("its setting read");
+  await app.evaluate(({ app: electronApp }) => electronApp.quit()).catch(() => {});
+  reach("quit asked");
+  await ended;
+  await Effect.runPromise(released(s.data));
+  reach("its folder released");
+  expect(olds()).toEqual(before);
+});
 
 it("the package ships what the app and the command read from its resources, and the command's entry runs on the app's own binary", async () => {
   const { exe, resources } = unpacked();
