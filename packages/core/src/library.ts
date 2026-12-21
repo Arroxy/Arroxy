@@ -7708,9 +7708,11 @@ export const makeLibrary = (
     ): Effect.Effect<ReplaceAnswer, unknown> =>
       Effect.gen(function* () {
         // Waits for the result's journal to go, woken when it does
-        // (`replacingKey`); `backoff`, rechecked meanwhile at growing waits.
-        const held = (backoff: boolean) =>
+        // (`replacingKey`); a revoked one's, rechecked meanwhile at growing
+        // waits, since no task's end will finish it.
+        const held = (behind: "revoked" | "another") =>
           Effect.gen(function* () {
+            const backoff = behind === "revoked";
             const at = yield* now;
             const tries = backoff ? (unfinished.get(result) ?? 0) : 0;
             if (backoff) unfinished.set(result, tries + 1);
@@ -7731,27 +7733,37 @@ export const makeLibrary = (
               },
             } as const;
           });
-        const journal = (yield* sql<{ task: string; volume: string; revoked: number }>`
-          SELECT task, volume, revoked FROM library_replacing WHERE result = ${result}`)[0];
-        // Another task's replace is that task's outcome: this one waits for
-        // it, or for its drive.  (A task's end revokes its journal, so one
-        // not revoked is an unended task's.)
-        if (journal !== undefined && journal.revoked === 0 && journal.task !== task)
-          return (yield* host.mountOf(journal.volume, true)) === undefined
+        // The journal left before, read and finished in one step under the
+        // result's lock, so another task's journaled meanwhile is never
+        // finished as this one's.
+        const before = yield* Effect.gen(function* () {
+          const journal = (yield* sql<{ task: string; volume: string; revoked: number }>`
+            SELECT task, volume, revoked FROM library_replacing WHERE result = ${result}`)[0];
+          // Another task's replace is that task's outcome.  (A task's end
+          // revokes its journal, so one not revoked is an unended task's.)
+          if (journal !== undefined && journal.revoked === 0 && journal.task !== task)
+            return { _tag: "another", volume: journal.volume } as const;
+          const left = yield* finishJournal(
+            result,
+            journal?.revoked === 1
+              ? (f) => f.volume === made.volume && f.within === made.within
+              : undefined,
+          );
+          const still =
+            (yield* sql`SELECT 1 FROM library_replacing WHERE result = ${result}`).length > 0;
+          return { _tag: "left", left, still } as const;
+        }).pipe(inResult(result));
+        // This one waits for another task's replace, or for its drive.
+        if (before._tag === "another")
+          return (yield* host.mountOf(before.volume, true)) === undefined
             ? ({ _tag: "offline" } as const)
-            : yield* held(false);
-        const left = yield* finishReplace(
-          result,
-          journal?.revoked === 1
-            ? (f) => f.volume === made.volume && f.within === made.within
-            : undefined,
-        );
+            : yield* held("another");
+        const left = before.left;
         if (left === undefined) unfinished.delete(result);
         else if (left._tag !== "revoked") return left;
         // A revoked replace in place but unfinished still holds the records
         // it will write: this one waits for it rather than journal over it.
-        else if ((yield* sql`SELECT 1 FROM library_replacing WHERE result = ${result}`).length > 0)
-          return yield* held(true);
+        else if (before.still) return yield* held("revoked");
         // The result's media file as its record names it, or why it can't
         // be replaced.
         const check = Effect.gen(function* () {
@@ -7782,7 +7794,7 @@ export const makeLibrary = (
         // so no other replace lands or journals between them.
         return yield* Effect.gen(function* () {
           if ((yield* sql`SELECT 1 FROM library_replacing WHERE result = ${result}`).length > 0)
-            return yield* held(false);
+            return yield* held("another");
           const f = yield* check;
           if (f._tag !== "file") return f;
           const ext = path.extname(f.path);
