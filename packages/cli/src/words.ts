@@ -393,7 +393,7 @@ export const siteRecordLine = (r: Obj): string | undefined => {
       siteText((r["author"] as Obj | undefined)?.["name"]),
       siteText(r["published"]),
     ].filter((x) => x !== undefined);
-    return `${who.join(", ")}: ${String(r["text"])}`;
+    return who.length === 0 ? String(r["text"]) : `${who.join(", ")}: ${String(r["text"])}`;
   }
   return undefined;
 };

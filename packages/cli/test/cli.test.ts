@@ -6361,7 +6361,7 @@ it("a site page's rows or a video's comments the site gave none of say why, as t
 // Bug: a site page's rows and a video's comments printed each record's ref
 // and the core's own words for its kind ("A row of a site page"), with
 // nothing the site shows.
-it("a site page's rows list each by its link, its title and the channel, length and date the site shows, and a video's comments each by its author, date and text, never the core's words for the record", async () => {
+it("a site page's rows list each by its link, its title and the channel, length and date the site shows, and a video's comments each by its author, date and text, the text alone where the site names neither, never the core's words for the record", async () => {
   // Hand-written, modeled on records.ts, SitePageRowRecord and SiteCommentRecord.
   const page = "https://www.youtube.com/@v/videos";
   const row = {
@@ -6412,6 +6412,15 @@ it("a site page's rows list each by its link, its title and the channel, length 
   expect(said).toContain("2 days ago");
   expect(said).toContain("Rayleigh scattering, finally explained");
   expect(comments.printed).not.toContain("A comment on a video's page");
+  // One the site names no author or date for is its text alone.
+  const bare = await run(
+    ["site-comment", "list", "--page", "https://www.youtube.com/watch?v=abc"],
+    () => ({
+      _tag: "records",
+      records: [{ ...comment, author: { name: "" }, published: undefined, text: "Just text" }],
+    }),
+  );
+  expect(bare.printed.split("\n")[0]).toBe("Just text");
 });
 
 // Bug: a passage's ref printed as `r1/5000`, its start in milliseconds,
@@ -6511,7 +6520,7 @@ it("site-page show prints the page as the site shows it: its title and who made 
 
 // Bug: search suggestions, named by a site and the words typed, took only
 // --ref JSON, and a site page's address was cut at its first slash.
-it("a record named by more than one field takes a flag for each beside its word: search suggestions their words and --site, with an example in show's help, and a site page its whole address", async () => {
+it("a record named by more than one field takes a flag for each beside its word: search suggestions their words and --site, with an example in show's help, and print them or say there are none, and a site page its whole address", async () => {
   // Hand-written, modeled on records.ts, SearchSuggestionsRecord.
   const ref = { _tag: "search_suggestions", site: "youtube", words: "veritasium" };
   const record = {
@@ -6533,6 +6542,12 @@ it("a record named by more than one field takes a flag for each beside its word:
     expect(r.printed).toContain("veritasium sky");
     expect(r.printed).toContain("veritasium tidal");
   }
+  const none = await run(["search-suggestions", "show", "zzqx", "--site", "youtube"], () => ({
+    ...record,
+    ref: { ...ref, words: "zzqx" },
+    suggestions: [],
+  }));
+  expect(none.printed).toMatch(/suggests nothing/);
   const bare = await run(["search-suggestions", "show", "veritasium"], () => record);
   expect(bare.code).toBe(2);
   expect(bare.calls).toEqual([]);

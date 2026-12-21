@@ -2201,9 +2201,10 @@ const recordText = (
   }
   // What a search box suggests, the site's words, or why the site gave none.
   if (r["_tag"] === "search_suggestions") {
-    for (const x of (r["suggestions"] as ReadonlyArray<unknown> | undefined) ?? [])
-      lines.push(`  ${String(x)}`);
+    const suggestions = (r["suggestions"] as ReadonlyArray<unknown> | undefined) ?? [];
+    for (const x of suggestions) lines.push(`  ${String(x)}`);
     if (r["problem"] !== undefined) lines.push(`  ${pageProblemText(r["problem"] as Obj, w)}`);
+    else if (suggestions.length === 0) lines.push(`  ${say("tree.noSuggestions")}`);
   }
   // What Settings says under the setting's name.
   const hint = r["_tag"] === "setting" ? w.settingHint(r) : undefined;

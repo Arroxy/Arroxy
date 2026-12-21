@@ -1620,6 +1620,7 @@
       "noListing": "Task {task} has no question that lists entries",
       "listedWords": "Name a listed entry as '<task>/<entry>', as arroxy listed list shows it",
       "nameIt": "Name the {words}",
+      "noSuggestions": "The site suggests nothing for these words.",
       "refForm": "Name the {words} as {form}",
       "namedWithRef": "A {words} is named with --ref",
       "severalActions": "Several {verb} actions apply; pick one:",
