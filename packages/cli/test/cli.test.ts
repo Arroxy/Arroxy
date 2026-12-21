@@ -742,6 +742,48 @@ it("task show lists a choice its own layer handed to your defaults under them, a
   );
 });
 
+// No command unset one default: Length's flags are its parts' alone, so
+// "null unsets a value" reached no flag, and `defaults unset filter.duration`
+// read the choice as a library type.
+it("set --unset puts each choice it names back to the layer below, as the window's Undo does, and refuses one it also sets", async () => {
+  // Hand-written, modeled on the defaults record (records.ts) after Length
+  // was set to at most 1:00 in Settings.
+  const defaults = (ref: Obj) => ({
+    _tag: "defaults",
+    ref,
+    revision: "3",
+    message: "Your defaults",
+    notices: [],
+    actions: [],
+    spec: { choices: { "filter.duration": { max: 60_000 }, "quality.height": 720 } },
+  });
+  const sent = async (...args: ReadonlyArray<string>) => {
+    const r = await run(["defaults", "set", ...args], (m, p) =>
+      m === "get" ? defaults(p["ref"] as Obj) : changed,
+    );
+    expect(r.code).toBe(0);
+    return r.calls.find((c) => c.method === "edit")!.payload["batch"];
+  };
+  // A layer's patch: `null` inside unsets one choice (writes.ts).
+  expect(await sent("--unset", "filter.duration")).toEqual([
+    { ref: { _tag: "defaults" }, revision: "3", patch: { choices: { "filter.duration": null } } },
+  ]);
+  expect(await sent("general", "--unset", "filter.duration", "--unset", "quality.height")).toEqual([
+    {
+      ref: { _tag: "defaults", libraryType: "general" },
+      revision: "3",
+      patch: { choices: { "filter.duration": null, "quality.height": null } },
+    },
+  ]);
+  const both = await run(
+    ["defaults", "set", "--unset", "quality.height", "--quality.height", "1080"],
+    (m, p) => (m === "get" ? defaults(p["ref"] as Obj) : changed),
+  );
+  expect(both.code).toBe(2);
+  expect(both.calls.map((c) => c.method)).not.toContain("edit");
+  expect(both.printed).toContain("quality.height");
+});
+
 it("defaults show says beside a default the active profile sets too that its downloads use the profile's value, as the window does", async () => {
   // Hand-written, modeled on a library type's defaults record (records.ts,
   // `overridden`) after Bring over from old Arroxy 0.7.4 with Lectures active.

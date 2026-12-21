@@ -1049,6 +1049,17 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
     Flag.withDescription("key=<JSON>, for a value no flag types"),
     Flag.atLeast(0),
   );
+  // A choice back to what the layer below gives, as the window's Undo puts
+  // it: `null` for it in the layer's patch.
+  const unsetFlag = Flag.String("unset").pipe(
+    Flag.withDescription(
+      "A choice to unset, as its flag names it, such as filter.duration; repeat for more",
+    ),
+    Flag.atLeast(0),
+  );
+  const unsetFlags: { readonly [key: string]: Flag.Flag<unknown> } = hasChoices
+    ? { unset: unsetFlag }
+    : {};
   const pick = (input: Obj) =>
     refOf(
       t,
@@ -1381,6 +1392,11 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
             choices[k] = overFlags(choices[k], v);
           else patch[k] = overFlags(patch[k], v);
         }
+        for (const name of (i["unset"] as ReadonlyArray<string> | undefined) ?? []) {
+          if (choices[keyOf(name)] !== undefined)
+            return yield* usageSay("tree.setAndUnset", { flag: name });
+          choices[keyOf(name)] = null;
+        }
         if (Object.keys(choices).length > 0)
           patch["choices"] = { ...(patch["choices"] as Obj), ...choices };
         return patch;
@@ -1531,13 +1547,14 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
               ref: refArg,
               refJson: refFlag,
               ...refFlags,
-              ...patchFlags(["ref", "set", ...refNames]).flags,
+              ...patchFlags(["ref", "set", "unset", ...refNames]).flags,
               set: setFlag,
+              ...unsetFlags,
             },
             (input) =>
               Effect.flatMap(pick(input as Obj), (ref) =>
                 // Read back typed by the variant the ref names.
-                setTo(input as Obj, ref, patchFlags(["ref", "set", ...refNames], ref)),
+                setTo(input as Obj, ref, patchFlags(["ref", "set", "unset", ...refNames], ref)),
               ),
           ).pipe(
             Command.withDescription(

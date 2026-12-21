@@ -1675,7 +1675,8 @@
       "takesNo": "{label}: takes no {flag}",
       "takesNoChoices": "{label}: takes no choices",
       "takesNoOmit": "{label}: takes no --omit or --include",
-      "valueTwice": "{key}: give its value once, after the key or as --value"
+      "valueTwice": "{key}: give its value once, after the key or as --value",
+      "setAndUnset": "{flag} is both given a value and unset: give one of them"
     },
     "core": {
       "startDevDaemon": "Start this checkout's dev daemon: {command}",

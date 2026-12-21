@@ -5634,6 +5634,10 @@
       "valueTwice": {
         "text": "{key}: give its value once, after the key or as --value",
         "note": "Usage error of arroxy setting set when the new value is typed both after the setting's key and as the --value flag. {key} is the setting's key, such as gentle; --value stays as typed."
+      },
+      "setAndUnset": {
+        "text": "{flag} is both given a value and unset: give one of them",
+        "note": "Usage error of a set command (such as arroxy defaults set) when the same choice is given a value and also named in --unset. {flag} is the choice's name, such as filter.duration, which stays as typed."
       }
     },
     "core": {
