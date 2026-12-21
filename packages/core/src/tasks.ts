@@ -5578,7 +5578,7 @@ export const makeTasks = (
   // Each task a walk added, once its transaction committed: readied, its
   // probe with the hold its entry probe met, when it kept one; one added
   // failed on a tool joins that tool's failures (`toolSetChanged`),
-  // however readying ends, as the tasks are logged.
+  // however readying ends.
   const entriesAdded = (added: ReadonlyArray<Added>) => {
     if (added.length === 0) return Effect.void;
     const holds = new Map(added.map((a) => [a.id, a.hold]));
@@ -10101,8 +10101,10 @@ export const makeTasks = (
 
   // A tool fix on a failed task's record counts every task the tool failed
   // (`fixMarks`), so when tasks `ts` join or leave the tool's failures, the
-  // others are told; only when what their fixes show can change: the set
-  // going between one task and more, or between holding no remake and some.
+  // others are told, and the tasks that tool ran for and failed otherwise,
+  // whose Use Arroxy's own retries the set too; only when what their fixes
+  // show can change: the set going between one task and more (between none
+  // and some, for the latter), or between holding no remake and some.
   // `ts` is every task one change moved, after it committed: each of two
   // calls would find the other's tasks already moved, and tell no one.
   const toolSetChanged = (
@@ -10123,8 +10125,20 @@ export const makeTasks = (
       for (const [tool, moved] of byTool) {
         const ids = new Set(moved.map((t) => t.id));
         const others = (yield* toolFailedBy(tool)).filter((o) => !ids.has(o.id));
-        if (others.length === 1 || (moved.some(remakes) && !others.some(remakes)))
-          yield* publishTasks(others.map((o) => o.id));
+        const remade = moved.some(remakes) && !others.some(remakes);
+        if (others.length === 1 || remade) yield* publishTasks(others.map((o) => o.id));
+        // A task the user's own tool ran for and failed otherwise counts
+        // itself beside the set (`andItsTask`): what it shows changes as the
+        // set goes between none and some.
+        if (others.length === 0 || remade) {
+          const ran = yield* sql<{ id: string }>`
+            SELECT id FROM tasks_tasks WHERE end_state = 'failed' AND (
+              (failure_code = 'engine_error' AND json_extract(failure_params, '$.engine') = ${tool})
+              OR (failure_code = 'pass_failed' AND json_extract(failure_params, '$.tool') = ${tool}))`.pipe(
+            Effect.orDie,
+          );
+          yield* publishTasks(ran.map((r) => r.id));
+        }
       }
     });
   // A remake of `result` going again or ending holds or lets go the Retry

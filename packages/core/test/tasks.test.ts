@@ -10914,6 +10914,58 @@ it.effect(
     }),
 );
 
+// Bug: a remake the user's own tool failed offers Use Arroxy's own and
+// retry over itself and every task that tool failed, but its watchers
+// heard nothing when the tool then failed another, so it didn't ask first.
+it.effect(
+  "a watched remake the user's own tool failed is told when that tool fails another task, its Use Arroxy's own and retry then asking first",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const source = yield* finished(h, path.join(h.dir, "out"));
+      const listed = (yield* h.call("get", { ref: { _tag: "result", id: source } }))[
+        "actions"
+      ] as ReadonlyArray<Rec>;
+      const call = listed.find((a) => a["code"] === "change_container")!["call"];
+      yield* h.call("edit", {
+        batch: [
+          {
+            ref: { _tag: "setting", key: "tools.ffmpeg" },
+            patch: { value: path.join(h.dir, "own", "ffmpeg") },
+          },
+        ],
+      });
+      const failed = (choices: Rec, inputs: unknown) =>
+        Effect.gen(function* () {
+          const added = yield* h.call("add", { inputs, choices });
+          const id = added["tasks"][0]["ref"]["id"] as string;
+          yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+          return id;
+        });
+      const resetOf = (r: Rec) =>
+        (r["state"]["failure"]["actions"] as ReadonlyArray<Rec>).find(
+          (a) => a["code"] === "reset_tool_and_retry",
+        )!;
+      // The pass of the user's own ffmpeg fails.
+      h.fail.next = true;
+      const id = yield* failed({ ...call["choices"], "container.video": "mkv" }, call["inputs"]);
+      const alone = resetOf(yield* h.record(id));
+      expect(alone).toMatchObject({ deletes: true });
+      expect(alone).not.toHaveProperty("confirm");
+      const next = yield* h.watch({ of: { _tag: "task", id } });
+      yield* eventsUntil(next, (e) => e["_tag"] === "live");
+      h.fail.with = { code: "tool_check_failed", params: { tool: "ffmpeg" } };
+      yield* failed({ "section.range": { from: 30_000, to: 90_000 }, "embed.cover": false }, [
+        { _tag: "result", id: source },
+      ]);
+      // Told, its fix now asks first.
+      yield* eventsUntil(
+        next,
+        (e) => e["_tag"] === "record" && resetOf(e["record"] as Rec)["confirm"] === true,
+      );
+    }),
+);
+
 // Bug: a group's tool fix reaches every task the tool failed, but a watch
 // of the group heard nothing when the tool failed a task outside it.
 it.effect(
