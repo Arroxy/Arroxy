@@ -309,7 +309,10 @@ describe("waits and questions through the adapter", () => {
     }
   };
 
-  it("settles a ten-entry list's add in a few waits, each naming the next call, the last the find of its files", async () => {
+  // Bug: the last call named a find of whole task records, about 16 KB
+  // each, so its page held one task a result and the list's files took a
+  // call each.
+  it("settles a ten-entry list's add in a few waits, each naming the next call, the last the find of its files, a full page of tasks in one result", async () => {
     const h = host(data);
     await h.open();
     const added = await add(h, "ten", fixture.listLink("ten"), { howMany: "all" });
@@ -318,7 +321,7 @@ describe("waits and questions through the adapter", () => {
     const settled = await follow(h, ref);
     expect(settled["settled"]).toBe(true);
     expect(settled.calls).toBeLessThanOrEqual(5);
-    expect(settled["next"]).toEqual({
+    expect(settled["next"]).toMatchObject({
       tool: "find",
       arguments: { of: { _tag: "task", where: { add: ["ten"] } } },
     });
@@ -326,11 +329,13 @@ describe("waits and questions through the adapter", () => {
     expect(settled["groups"]).toEqual([
       expect.objectContaining({ key: { state: "done" }, count: 11 }),
     ]);
-    const files = await h.tool("find", { ...settled["next"].arguments, fields: ["outputs"] });
+    // The find as named: a page of ten of the eleven, each with its state and files.
+    const files = await h.tool("find", settled["next"].arguments);
     expect(files.error).toBe(false);
-    const delivered = (files.value["projected"] as ReadonlyArray<any>).flatMap((r) =>
-      projected(r).outputs.flatMap((o: any) => o.files),
-    );
+    const rows = ((files.value["projected"] ?? []) as ReadonlyArray<any>).map(projected);
+    expect(rows).toHaveLength(10);
+    expect(rows.filter((r) => r.state?._tag === "done")).toHaveLength(10);
+    const delivered = rows.flatMap((r) => r.outputs.flatMap((o: any) => o.files));
     expect(delivered.length).toBeGreaterThan(0);
     expect(await h.close()).toBe(0);
   });

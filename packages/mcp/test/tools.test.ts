@@ -272,11 +272,11 @@ describe("the reads", () => {
     });
     expect(await next({ settled: true, groups: [], onPerson: onPerson(0) }, add)).toEqual({
       tool: "find",
-      arguments: { of: { _tag: "task", where: { add: ["a1"] } } },
+      arguments: { of: { _tag: "task", where: { add: ["a1"] } }, fields: expect.any(Array) },
     });
     expect(await next({ settled: true, groups: [], onPerson: onPerson(0) }, task)).toEqual({
       tool: "find",
-      arguments: { of: { _tag: "task", where: { under: ["t1"] } } },
+      arguments: { of: { _tag: "task", where: { under: ["t1"] } }, fields: expect.any(Array) },
     });
   });
 

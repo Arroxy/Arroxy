@@ -69,8 +69,15 @@ export const nextOf = (answer: Obj, ref: Obj): Obj => {
   if (answer["settled"] !== true) return { tool: "wait", arguments: { ref } };
   const on = answer["onPerson"] as Obj | undefined;
   if (Number(on?.["count"] ?? 0) > 0) return { tool: "find", arguments: { of: on!["of"] } };
-  return { tool: "find", arguments: { of: tasksOf(ref) } };
+  const of = tasksOf(ref);
+  return { tool: "find", arguments: of["_tag"] === "task" ? { of, fields: SETTLED } : { of } };
 };
+
+// What a settled task's find reads: its title, state and files.  A whole
+// task record is about 16 KB, so a find of whole records holds one per
+// result; a find of these holds a page.  A task on a person is found
+// whole, its question's prompts kept, since the agent answers from them.
+const SETTLED = ["message", "state", "outputs"];
 
 // A waited ref's tasks: a task with every task from its lists, an add's
 // tasks; a set of tasks is itself, and a set of adds lists its adds.
