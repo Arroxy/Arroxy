@@ -34,7 +34,6 @@ import {
 import type { Def } from "@arroxy/contract/codec";
 import {
   actions,
-  failures,
   goBack as goBackTable,
   holds,
   ifStopped,
@@ -1665,6 +1664,16 @@ export const makeFront = (deps: {
       };
     });
 
+  // Why a thumbnail couldn't be fetched, in Arroxy's own words: what its
+  // fetch met is the site's text (`SiteText`), so only its HTTP status, a
+  // number, is passed on, never "Arroxy failed".
+  const thumbnailFailed = (f: { readonly code: string; readonly params?: unknown }) => {
+    const output = (f.params as { readonly output?: unknown } | undefined)?.output;
+    const status = typeof output === "string" ? /^HTTP (\d{3})$/.exec(output)?.[1] : undefined;
+    return status === undefined
+      ? "No thumbnail: it couldn't be fetched"
+      : `No thumbnail: the site answered HTTP ${status}`;
+  };
   // An item's thumbnail, its bytes base64.  None known, or none Sites can
   // fetch now, a hold or a failure, reads as absent with its reason in
   // words, since a picture is never a step a person waits on.
@@ -1688,10 +1697,7 @@ export const makeFront = (deps: {
                   message: `No thumbnail now. ${english(holds[t.hold.code].message, t.hold.params)}`,
                 }
               : t._tag === "failed"
-                ? {
-                    // What its fetch met, as a site's 404, never "Arroxy failed".
-                    message: `No thumbnail: ${String((t.failure.params as { readonly output?: string } | undefined)?.output ?? english(failures[t.failure.code].message, t.failure.params ?? {}))}`,
-                  }
+                ? { message: thumbnailFailed(t.failure) }
                 : {}),
           },
     );

@@ -7852,7 +7852,7 @@ export const makeSites = Effect.fn(function* (deps: {
                 Cause.hasInterruptsOnly(c) ? restore(thumbnail(item)) : Effect.failCause(c),
               ),
             );
-          const answer = yield* Deferred.make<ThumbnailAnswer>();
+          const answer = Deferred.makeUnsafe<ThumbnailAnswer>();
           thumbnailsGoing.set(key, answer);
           return yield* restore(fetched).pipe(
             Effect.onExit((exit) =>
