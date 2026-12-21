@@ -1450,9 +1450,11 @@ export const makeArgs = (make: Make, run: ProcessorRun, prepared: Prepared = {})
   if (cover !== undefined) args.push(`-disposition:v:${pictures}`, "attached_pic");
   // One default sound track, the first: each input's own is its default,
   // which a copy keeps, so a player would find every track marked.
-  const sounds = make.inputs.flatMap((i) => i.streams).filter((x) => x.kind === "sound").length;
+  // Only that flag changes: a track's others, as a dub's, stay.
+  const sounds = soundTracks(make);
   if (sounds > 1)
-    for (let n = 0; n < sounds; n++) args.push(`-disposition:a:${n}`, n === 0 ? "default" : "0");
+    for (let n = 0; n < sounds; n++)
+      args.push(`-disposition:a:${n}`, n === 0 ? "+default" : "-default");
 
   let out = 0;
   for (const input of make.inputs)
