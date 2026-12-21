@@ -12,7 +12,7 @@
 import { actsUnder } from "@arroxy/client/question";
 import { lengthTyped } from "@arroxy/client/length";
 import { answerSlot, type Fill, type SlotAt } from "@arroxy/client/slots";
-import { skipText } from "@arroxy/client/text";
+import { codeKey, type Coded, skipText, text } from "@arroxy/client/text";
 import { english } from "./core.ts";
 
 type Obj = { readonly [k: string]: unknown };
@@ -68,6 +68,24 @@ export interface Form {
 /** A choice's picks so far, by its key, as `actsUnder` reads a draft. */
 export type Picks = ReadonlyArray<readonly [string, unknown]>;
 
+/**
+ * A prompt's field title in the names the window gives what it asks: a
+ * choice's name, which/how many by the choice they answer, a kind the
+ * link lacks by its reason, all in the client catalog's English.  The
+ * prompt's `message` is the contract's description of its choice, read
+ * only for a choice a newer core asks that the catalog has no name for.
+ */
+const titleOf = (p: Obj): string => {
+  const message = String(p["message"] ?? "");
+  if (p["_tag"] === "missing" && typeof p["why"] === "object" && p["why"] !== null)
+    return text(english, "reason", p["why"] as Coded);
+  const choice =
+    p["_tag"] === "entries" ? (p["howMany"] === true ? "howMany" : "entries") : p["choice"];
+  return typeof choice === "string"
+    ? english(codeKey("value", `ChoiceKey.${choice}`), { defaultValue: message })
+    : message;
+};
+
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const titled = (values: ReadonlyArray<{ readonly title: string }>) =>
   values.map((v, i) => ({ const: String(i), title: v.title }));
@@ -97,7 +115,7 @@ const fieldsOf = (
     const p = prompts[index]!;
     const at = answerSlot(action, index)!["at"] as SlotAt;
     const name = `p${index}`;
-    const title = String(p["message"] ?? "");
+    const title = titleOf(p);
     if (p["_tag"] === "entries") {
       if (p["howMany"] === true) {
         fields.push({ kind: "howMany", name, at });

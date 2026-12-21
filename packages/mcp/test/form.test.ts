@@ -38,6 +38,7 @@ const prompts = [
     has: ["audio"],
     from: "profile",
     options: [{ value: "music", message: "Music" }],
+    why: { code: "kind_missing", params: { kind: "video" }, message: "It has no video" },
   },
   {
     _tag: "entries",
@@ -119,6 +120,60 @@ describe("a question's form", () => {
     expect(
       one({ _tag: "entries", message: "How many", listed: { count: 500 }, howMany: true }),
     ).toHaveProperty("form");
+  });
+
+  // Bug: a field's title was the prompt's message, the contract's
+  // description of its choice ("Which of a list's entries: all, or ask").
+  // Expected: the names the window gives what each prompt asks (the client
+  // catalog's choice names and reasons), the core's words only for a choice
+  // a newer core asks that the catalog has no name for.
+  it("titles each field with the name the window gives what it asks, never the contract's description", () => {
+    const titles = Object.fromEntries(
+      Object.entries(first().form.requestedSchema["properties"] as object).map(([k, v]) => [
+        k,
+        (v as { title: string }).title,
+      ]),
+    );
+    expect(titles).toEqual({
+      p0: "What to download",
+      p1: "Subtitle tracks",
+      p2_from: "Part to download: start",
+      p2_to: "Part to download: end",
+      p3: "This link has no video",
+      p4: "Which items",
+    });
+    const howMany = roundOf(
+      {
+        prompts: [{ _tag: "entries", message: "How many entries", howMany: true }],
+        answer: { call: {}, slots: [{ at: at("x"), need: "answer", prompt: 0 }] },
+      },
+      [],
+      "it",
+      [],
+      [],
+    );
+    const newer = roundOf(
+      {
+        prompts: [
+          {
+            _tag: "choice",
+            message: "Which future thing",
+            choice: "future.thing",
+            options: [{ value: 1, message: "One" }],
+          },
+        ],
+        answer: { call: {}, slots: [{ at: at("x"), need: "answer", prompt: 0 }] },
+      },
+      [],
+      "it",
+      [],
+      [],
+    );
+    expect(
+      [howMany, newer].map((r) =>
+        "form" in r ? (r.form.requestedSchema as any).properties.p0.title : r,
+      ),
+    ).toEqual(["How many", "Which future thing"]);
   });
 });
 
