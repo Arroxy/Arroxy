@@ -1902,6 +1902,8 @@
       "pageEmpty": "The site returned nothing. It may be limiting requests; try again in a moment.",
       "pageUnreadable": "Arroxy can't read this page right now. The site changed it; an Arroxy update will fix it.",
       "pageRoute": "Arroxy couldn't reach the site. Check the connection, then try again.",
+      "noPage": "{reason, select, music {Arroxy doesn't read YouTube Music pages} short {Arroxy doesn't read a Short's own page} other {Arroxy reads no page at this address}}; arroxy add downloads what it links to.",
+      "pagePartly": "Some of this page couldn't be read.",
       "commentsOff": "Comments are turned off for this video."
     },
     "report": {

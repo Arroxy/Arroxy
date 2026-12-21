@@ -6405,6 +6405,71 @@ it("a site page's rows list each by its link, its title and the channel, length 
   expect(comments.printed).not.toContain("A comment on a video's page");
 });
 
+// Bug: site-page show printed only the core's words for the record ("What
+// a site shows at an address"), none of the page.
+it("site-page show prints the page as the site shows it: its title and who made it, its first rows as the rows' list says them and the command that lists the rest, or why Arroxy reads no page there, never the record's message", async () => {
+  // Hand-written, modeled on records.ts, SitePageRecord.
+  const address = "https://www.youtube.com/@veritasium";
+  const canonical = "https://www.youtube.com/@veritasium/videos";
+  const message = "What a site shows at an address";
+  const page = {
+    _tag: "site_page",
+    ref: { _tag: "site_page", address },
+    revision: "1",
+    message,
+    notices: [],
+    actions: [],
+    viewable: true,
+    kind: "channel",
+    canonical,
+    header: {
+      _tag: "channel",
+      title: "Veritasium",
+      link: "https://www.youtube.com/channel/UCHnyfMqiRRG1u-2MsSQLbXA",
+      handle: "@veritasium",
+      tab: "videos",
+      tabs: ["videos"],
+    },
+    rows: [
+      {
+        kind: "video",
+        link: "https://www.youtube.com/watch?v=abc",
+        title: "Why the sky is blue",
+        length: 754,
+        published: "3 weeks ago",
+      },
+    ],
+    next: "n1",
+    unread: 0,
+  };
+  const shown = await run(["site-page", "show", address], () => page);
+  expect(shown.code).toBe(0);
+  const lines = shown.printed.split("\n");
+  expect(lines[0]).toContain("Veritasium");
+  expect(shown.printed).toContain("@veritasium");
+  expect(lines.find((l) => l.includes("https://www.youtube.com/watch?v=abc"))).toMatch(
+    /Why the sky is blue.*12:34.*3 weeks ago/,
+  );
+  expect(shown.printed).toContain(
+    commandLine(["arroxy", "site-page-row", "list", "--page", canonical, "--after", "n1"]),
+  );
+  expect(shown.printed).not.toContain(message);
+  const none = await run(["site-page", "show", "https://music.youtube.com/"], () => ({
+    _tag: "site_page",
+    ref: { _tag: "site_page", address: "https://music.youtube.com/" },
+    revision: "1",
+    message,
+    notices: [],
+    actions: [],
+    viewable: false,
+    reason: "music",
+    rows: [],
+    unread: 0,
+  }));
+  expect(none.printed).toMatch(/doesn't read YouTube Music pages/);
+  expect(none.printed).not.toContain(message);
+});
+
 // Bug: search suggestions, named by a site and the words typed, took only
 // --ref JSON, and a site page's address was cut at its first slash.
 it("a record named by more than one field takes a flag for each beside its word: search suggestions their words and --site, with an example in show's help, and a site page its whole address", async () => {

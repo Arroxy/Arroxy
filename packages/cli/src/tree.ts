@@ -57,7 +57,9 @@ import { howManyValue, setPairs, stateOf, usage, usageSay } from "./values.ts";
 import {
   inputText,
   noticeLines,
+  pageHeadLines,
   pageProblemText,
+  pageRowLine,
   plainWording,
   recordName,
   siteRecordLine,
@@ -2173,6 +2175,23 @@ const recordText = (
   if (r["_tag"] === "notes") return notesText(r);
   const acts = placesOf(r);
   const lines = [`${named(noun, r["ref"] as Obj)}: ${recordName(r, w)}`];
+  // A site page: who made it and when, then its first rows, or why the site
+  // gave none, and the command that lists the rest.
+  if (r["_tag"] === "site_page") {
+    const about = pageHeadLines(r).about;
+    if (about !== undefined) lines.push(`  ${about}`);
+    if (r["viewable"] === false)
+      lines.push(`  ${say("words.noPage", { reason: String(r["reason"] ?? "no_page") })}`);
+    for (const row of (r["rows"] as ReadonlyArray<Obj> | undefined) ?? [])
+      lines.push(`  ${pageRowLine(row)}`);
+    if (typeof r["unread"] === "number" && r["unread"] > 0)
+      lines.push(`  ${say("words.pagePartly")}`);
+    if (r["problem"] !== undefined) lines.push(`  ${pageProblemText(r["problem"] as Obj, w)}`);
+    if (typeof r["next"] === "string")
+      lines.push(
+        `  More: ${commandLine(["arroxy", "site-page-row", "list", "--page", String(r["canonical"] ?? (r["ref"] as Obj)["address"]), "--after", r["next"]])}`,
+      );
+  }
   // What a search box suggests, the site's words, or why the site gave none.
   if (r["_tag"] === "search_suggestions") {
     for (const x of (r["suggestions"] as ReadonlyArray<unknown> | undefined) ?? [])

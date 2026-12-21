@@ -335,6 +335,7 @@ export const recordName = (r: Obj, w: Wording = plainWording): string => {
     return typeof key === "string" ? w.setting(key, String(r["message"])) : String(r["message"]);
   }
   if (r["_tag"] === "profile") return profileName(r, (key, values) => wordsFor()(key, values));
+  if (r["_tag"] === "site_page") return pageHeadLines(r).name;
   const spec = r["spec"] as Obj | undefined;
   if (typeof spec?.["name"] === "string" && spec["name"] !== "") return spec["name"];
   const shipped =
@@ -342,6 +343,40 @@ export const recordName = (r: Obj, w: Wording = plainWording): string => {
       ? w.value("StartingGroupCode", r["starting"], String(r["message"]))
       : undefined;
   return shipped ?? String(r["message"]);
+};
+
+const siteText = (v: unknown) => (typeof v === "string" && v !== "" ? v : undefined);
+
+/** A site page's row, a record or one of a page's first rows, as `siteRecordLine` says it. */
+export const pageRowLine = (r: Obj): string => {
+  const length = r["length"];
+  const about = [
+    siteText((r["channel"] as Obj | undefined)?.["name"]),
+    typeof length === "number" ? lengthText(Math.round(length) * 1000) : undefined,
+    siteText(r["published"]),
+  ].filter((x) => x !== undefined);
+  return `${String(r["link"])}  ${String(r["title"])}${about.length === 0 ? "" : `  (${about.join(", ")})`}`;
+};
+
+/**
+ * A site page by what its header shows, as `show` prints it, never the
+ * record's message: its title, a search by its words, else its address;
+ * then, under it, what the site shows of who made it and when.
+ */
+export const pageHeadLines = (r: Obj): { readonly name: string; readonly about?: string } => {
+  const h = r["header"] as Obj | undefined;
+  const name =
+    siteText(h?.["title"]) ??
+    (typeof h?.["words"] === "string" ? `"${h["words"]}"` : undefined) ??
+    String(r["canonical"] ?? (r["ref"] as Obj | undefined)?.["address"] ?? "");
+  const about = [
+    siteText(h?.["handle"]),
+    siteText((h?.["owner"] as Obj | undefined)?.["name"]),
+    siteText((h?.["channel"] as Obj | undefined)?.["name"]),
+    siteText(h?.["published"]),
+    siteText(h?.["updated"]),
+  ].filter((x) => x !== undefined);
+  return about.length === 0 ? { name } : { name, about: about.join(", ") };
 };
 
 /**
@@ -352,20 +387,12 @@ export const recordName = (r: Obj, w: Wording = plainWording): string => {
  * names only its kind.  Undefined for any other record.
  */
 export const siteRecordLine = (r: Obj): string | undefined => {
-  const text = (v: unknown) => (typeof v === "string" && v !== "" ? v : undefined);
-  if (r["_tag"] === "site_page_row") {
-    const length = r["length"];
-    const about = [
-      text((r["channel"] as Obj | undefined)?.["name"]),
-      typeof length === "number" ? lengthText(Math.round(length) * 1000) : undefined,
-      text(r["published"]),
-    ].filter((x) => x !== undefined);
-    return `${String(r["link"])}  ${String(r["title"])}${about.length === 0 ? "" : `  (${about.join(", ")})`}`;
-  }
+  if (r["_tag"] === "site_page_row") return pageRowLine(r);
   if (r["_tag"] === "site_comment") {
-    const who = [text((r["author"] as Obj | undefined)?.["name"]), text(r["published"])].filter(
-      (x) => x !== undefined,
-    );
+    const who = [
+      siteText((r["author"] as Obj | undefined)?.["name"]),
+      siteText(r["published"]),
+    ].filter((x) => x !== undefined);
     return `${who.join(", ")}: ${String(r["text"])}`;
   }
   return undefined;

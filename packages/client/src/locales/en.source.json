@@ -6455,6 +6455,14 @@
         "text": "Arroxy couldn't reach the site. Check the connection, then try again.",
         "note": "Line in the terminal when the request for a page's videos or a video's comments failed because the computer or its proxy could not reach the website."
       },
+      "noPage": {
+        "text": "{reason, select, music {Arroxy doesn't read YouTube Music pages} short {Arroxy doesn't read a Short's own page} other {Arroxy reads no page at this address}}; arroxy add downloads what it links to.",
+        "note": "Line in the terminal when the user asked to see a website page Arroxy can't show. {reason} is why: music for a YouTube Music page, short for a YouTube Short's own page, anything else for an address with no page Arroxy reads. arroxy add is a command and stays as it is."
+      },
+      "pagePartly": {
+        "text": "Some of this page couldn't be read.",
+        "note": "Line in the terminal under a website page's first videos when some of the page was read and some of its items were not."
+      },
       "commentsOff": {
         "text": "Comments are turned off for this video.",
         "note": "Line in the terminal in place of a video's comments when the video's channel turned its comments off."
