@@ -234,8 +234,9 @@ interface SiteRule {
   readonly name: string;
   readonly hosts: ReadonlyArray<string>;
   // `false` for a key no person visits, as SponsorBlock's API, which the
-  // core serves no home for; otherwise its home is its first host's root.
-  readonly home?: false;
+  // core serves no home for; a page, for a site whose home isn't its first
+  // host's root over https; absent, that root.
+  readonly home?: false | string;
   readonly names: (u: URL) => Named;
   readonly types?: { readonly [host: string]: string };
   readonly pacing?: Pacing;
@@ -1729,6 +1730,8 @@ const fixtureRule = (f: (typeof fixtureSites)[number]): SiteRule => ({
   // for the dev scenarios whose windows are shown to people (fixture-site,
   // `SHOWN_HOST`).
   hosts: [f.host, f.shown],
+  // It serves only http.
+  home: `http://${f.host}/`,
   names: fixtureNames,
   start: ["t"],
   entries: "videos",
@@ -1985,8 +1988,11 @@ const readerOf = (o: { readonly fixture: boolean }) => {
   // A site's hosts, whose cookies its sign-in holds: its rule's, or the
   // generic site's own host.
   const hostsOf = (site: string): ReadonlyArray<string> => ruleOf(site)?.hosts ?? [hostOfKey(site)];
-  // A site's home: its first host's root.
-  const homeOf = (site: string): string => `https://${hostsOf(site)[0] ?? site}/`;
+  // A site's home: its rule's page, else its first host's root.
+  const homeOf = (site: string): string => {
+    const home = ruleOf(site)?.home;
+    return typeof home === "string" ? home : `https://${hostsOf(site)[0] ?? site}/`;
+  };
   // The page a sign-in's actions open: Get access the site's home,
   // where the signed-in account finds what it lacks; Sign in and Sign in
   // with another account the rule's sign-in page, else that home.

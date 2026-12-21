@@ -5459,7 +5459,7 @@ it("every listing gallery-dl walks on a gallery site is taken by the site and ke
 // A dev or test core has seven siblings of the fixture site, each a site of
 // its own by either of the hosts the fixture site serves it on, with its own
 // sign-in.
-it("a core with the fixture site knows each sibling the fixture site serves as a site of its own, by its own host and its shown one", () => {
+it("a core with the fixture site knows each sibling the fixture site serves as a site of its own, by its own host and its shown one, its home and sign-in pages over the http it serves", () => {
   const dev = siteRules({ fixture: true });
   expect(dev.recognize(fixtureSite.link("a"))).toMatchObject({ site: "fixture" });
   expect(fixtureSite.SIBLINGS).toHaveLength(7);
@@ -5469,10 +5469,12 @@ it("a core with the fixture site knows each sibling the fixture site serves as a
   expect(dev.names).toContainEqual({
     site: "fixture-b",
     name: "Bramble Clips",
-    home: "https://b.fixture.test/",
+    home: "http://b.fixture.test/",
   });
   expect(dev.signInSites).toContain("fixture-d");
   expect(dev.signInPageOf("fixture-d")).toBe("http://d.fixture.test/account");
+  // Get access opens the site's home.
+  expect(dev.signInPageOf("fixture-d", true)).toBe("http://d.fixture.test/");
   expect(dev.hostsOf("fixture-d")).toEqual(["d.fixture.test", "dunmoorfilms.video"]);
 });
 
