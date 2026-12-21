@@ -3,7 +3,7 @@
 // where the data folder is.  The lock is tested through Force stop
 // (client) and a second daemon's start (blackbox).
 
-import { spawn } from "node:child_process";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -28,15 +28,28 @@ describe("a PID's start", () => {
     } catch {
       fs.copyFileSync(process.execPath, program);
     }
-    const child = spawn(program, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+    let child: ChildProcess | undefined;
+    let exited: Promise<unknown> = Promise.resolve();
     try {
+      // A Node that loads its library from beside itself, as Homebrew's
+      // does, can't run moved, so there would be no process to read: say so
+      // first.
+      const tried = spawnSync(program, ["-e", "0"], { encoding: "utf8", timeout: 10_000 });
+      expect(
+        tried.status,
+        `${process.execPath} doesn't run moved to ${dir} (${tried.error?.message ?? tried.signal ?? `exit ${tried.status}`}: ${tried.stderr?.split("\n")[0] ?? ""}); run this test on a self-contained Node, such as nodejs.org's`,
+      ).toBe(0);
+      child = spawn(program, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+      // Awaited from the spawn on, so a program that quits early fails the
+      // test instead of leaving it waiting.
+      exited = once(child, "exit").catch(() => {});
       await once(child, "spawn");
       expect((await startsOf([child.pid!])).get(child.pid!)?.image).toBe(
         fs.realpathSync.native(program),
       );
     } finally {
-      child.kill();
-      await once(child, "exit");
+      child?.kill();
+      await exited;
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });
