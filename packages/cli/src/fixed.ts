@@ -184,9 +184,37 @@ const refusalWords = (refusal: Obj) =>
         message: String(refusal["message"] ?? refusal["_tag"]),
       })
     : String(refusal["message"] ?? pretty(refusal));
+// A tagged field's `_tag` is typed as the field's own word flag (flags.ts,
+// `taggedFlags`), so a problem at it is the field's: its tags are words that
+// flag takes, joined to the field's own problem where the core sent one,
+// whose "an object" they spell out, so one mistake is one line.
+const foldTags = (problems: ReadonlyArray<Obj>): Array<Obj> => {
+  const pathOf = (p: Obj) => (Array.isArray(p["path"]) ? (p["path"] as Array<unknown>) : []);
+  const key = (path: ReadonlyArray<unknown>) => JSON.stringify(path);
+  const tags = new Map<string, Obj>();
+  for (const p of problems) {
+    const path = pathOf(p);
+    if (path.at(-1) === "_tag") tags.set(key(path.slice(0, -1)), p);
+  }
+  const folded = new Set<Obj>();
+  const out = problems.map((p): Obj => {
+    const t = tags.get(key(pathOf(p)));
+    if (t === undefined) return p;
+    folded.add(t);
+    const expected = ((p as Problem).expected ?? []).filter((e) => e.code !== "object");
+    return {
+      ...p,
+      allowed: [...((p as Problem).allowed ?? []), ...((t as Problem).allowed ?? [])],
+      ...(expected.length > 0 ? { expected } : { expected: undefined }),
+    };
+  });
+  return out
+    .filter((p) => !folded.has(p))
+    .map((p) => (pathOf(p).at(-1) === "_tag" ? { ...p, path: pathOf(p).slice(0, -1) } : p));
+};
 const refusalText = (refusal: Obj, renames: Renames, typed: ReadonlyArray<string>) => {
   const problems = Array.isArray(refusal["problems"]) ? (refusal["problems"] as Array<Obj>) : [];
-  const lines = problems.map((p) => problemText(p, renames, typed));
+  const lines = foldTags(problems).map((p) => problemText(p, renames, typed));
   // A file on disk the core can't take says it all by itself: the refusal's own
   // sentence, about the core, would only add jargon ahead of it.
   const alone =
