@@ -27,7 +27,15 @@ import { NodeServices } from "@effect/platform-node";
 import { Cause, Console, Effect, Exit as EffectExit, Fiber } from "effect";
 import { CliConfig, CliError, CliOutput, Command, GlobalFlag, HelpDoc } from "effect/cli";
 import type { Start } from "@arroxy/client/node/connect";
-import { appStart, commandsNeedCore, dataFolder, noCore, OpensApp, openSession } from "./core.ts";
+import {
+  appStart,
+  commandsNeedCore,
+  dataFolder,
+  hasDesktop,
+  noCore,
+  OpensApp,
+  openSession,
+} from "./core.ts";
 import { readSchema, type SchemaView, SchemaUnreadable } from "@arroxy/client/schema";
 import { APP_VERSION } from "@arroxy/contract/handshake";
 import { Core, daemon, raw, refused } from "./fixed.ts";
@@ -402,8 +410,13 @@ const mcpHelp = (command: string) => {
   ].join("\n\n");
 };
 
-// `start` is how a run from the app opens it when no core runs, which a test sets.
-export const program = (argv: ReadonlyArray<string>, start: Start | undefined = appStart) =>
+// `start` is how a run from the app opens it when no core runs, and
+// `desktop` whether it finds a desktop to open it in, which a test sets.
+export const program = (
+  argv: ReadonlyArray<string>,
+  start: Start | undefined = appStart,
+  desktop: () => boolean = hasDesktop,
+) =>
   Effect.scoped(
     Effect.gen(function* () {
       const first = words(argv)[0];
@@ -434,7 +447,11 @@ export const program = (argv: ReadonlyArray<string>, start: Start | undefined = 
                   [
                     about,
                     "",
-                    ...commandsNeedCore(e, folder, look && start !== undefined).split("\n"),
+                    ...commandsNeedCore(
+                      e,
+                      folder,
+                      look && start !== undefined && (desktop() || "noDesktop"),
+                    ).split("\n"),
                   ].join("\n  "),
                   everyday,
                 ),

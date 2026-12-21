@@ -7543,8 +7543,14 @@ it("in a terminal takes several numbers for a prompt whose options are lists, su
   ]);
 });
 
-// Runs `arroxy <args>` as main does, against the core `ARROXY_DATA` names.
-const runMain = async (args: ReadonlyArray<string>, data: string, start?: Start) => {
+// Runs `arroxy <args>` as main does, against the core `ARROXY_DATA` names,
+// on a computer with a desktop to open the app in unless `desktop` says not.
+const runMain = async (
+  args: ReadonlyArray<string>,
+  data: string,
+  start?: Start,
+  desktop = true,
+) => {
   vi.stubEnv("ARROXY_DATA", data);
   const printed: Array<string> = [];
   const standard: Array<string> = [];
@@ -7562,7 +7568,7 @@ const runMain = async (args: ReadonlyArray<string>, data: string, start?: Start)
   });
   const error = vi.spyOn(console, "error").mockImplementation((s) => void keep(`${s}\n`));
   try {
-    const exit = await Effect.runPromiseExit(program(args, start));
+    const exit = await Effect.runPromiseExit(program(args, start, () => desktop));
     return { code: exitCode(exit), printed: printed.join(""), standard: standard.join("") };
   } finally {
     out.mockRestore();
@@ -8604,7 +8610,7 @@ it("with --json, a mistyped command's error is in English whatever language the 
   expect(text.printed).toContain('no tiene el comando "xyzzy"');
 });
 
-it("help with no core answering shows daemon, says most commands are missing and why no core answered, from the app that a command such as task list starts one hidden, and exits 0", async () => {
+it("help with no core answering shows daemon, says most commands are missing and why no core answered, from the app that a command such as task list starts one hidden, or with no desktop to open the app in that a command can't, and exits 0", async () => {
   const none = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-cli-"));
   // A core that drops every connection before its proof.
   const dropping = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-cli-"));
@@ -8628,8 +8634,13 @@ it("help with no core answering shows daemon, says most commands are missing and
   const commandStarts =
     "No Arroxy core is running.\n  A command such as arroxy task list starts it in the background, with no window; then arroxy --help lists every command.";
   const devStart = `dev.ts start --data ${shellWord(none)}`;
-  for (const [args, dir, why, opens, app, starts] of [
+  // Bug: over SSH to a Linux computer with no desktop session, the help
+  // promised a start that opening the app there can't make.
+  const noDesktop =
+    "No Arroxy core is running.\n  No desktop session was found here, so a command can't start it: open the Arroxy app in a desktop session on this computer, then try again.";
+  for (const [args, dir, why, opens, app, starts, desktop = true] of [
     [["--help"], none, commandStarts, false, true, true],
+    [["--help"], none, noDesktop, false, true, false, false],
     [["--help"], none, devStart, false, false, false],
     [["--help"], dropping, "closed the connection", false, true, false],
     [
@@ -8651,7 +8662,7 @@ it("help with no core answering shows daemon, says most commands are missing and
       opened.push(folder);
       return Effect.fail(new ConnectError({ code: "none_running", message: "none running" }));
     };
-    const r = await runMain(args, dir, app ? open : undefined);
+    const r = await runMain(args, dir, app ? open : undefined, desktop);
     expect(opened).toEqual(opens ? [dir] : []);
     expect(r.code).toBe(0);
     expect(r.printed).toMatch(/SUBCOMMANDS\s+daemon\b/);

@@ -5693,6 +5693,10 @@
         "text": "A command such as {command} starts it in the background, with no window; then {help} lists every command.",
         "note": "Hint line of the command line's help when no core runs and the command line belongs to the installed app, which a command opens hidden to start the core. \"it\" is the Arroxy core, named on the line before (\"No Arroxy core is running.\"); the line may also follow \"Once it has stopped:\" or \"Fix that, then start it again.\". {command} and {help} are commands to copy, kept as written."
       },
+      "noDesktopStarts": {
+        "text": "No desktop session was found here, so a command can't start it: open the Arroxy app in a desktop session on this computer, then try again.",
+        "note": "Hint line of the command line's help when no core runs and the command line belongs to the installed app, but no desktop was found to open the app in, as on a Linux computer reached over SSH where no one is logged in to the desktop. \"it\" is the Arroxy core, named on the line before (\"No Arroxy core is running.\"); the line may also follow \"Once it has stopped:\" or \"Fix that, then start it again.\"."
+      },
       "commandRestarts": {
         "text": "A command such as {command} starts Arroxy again in the background, with no window.",
         "note": "Hint line of the command line after \"Arroxy was stopped.\" when the command line belongs to the installed app, which a command opens hidden to start the core again. {command} is a command to copy, kept as written."

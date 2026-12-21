@@ -17,6 +17,7 @@ import {
   openApp,
   type Start,
 } from "@arroxy/client/node/connect";
+import { desktopEnvironment } from "@arroxy/client/node/desktop";
 import { commandLine, shellWord } from "@arroxy/os/commandLine";
 import { checkout, defaultDataFolder, userDataFolder } from "@arroxy/os/dataFolder";
 import { bootFailureText, type ConnectError, connectFailureText } from "@arroxy/client/session";
@@ -67,13 +68,31 @@ export const cliCommand = (root: string, folder: string, args: ReadonlyArray<str
     : `ARROXY_DATA=${shellWord(data)} ${cli}`;
 };
 
+/**
+ * Whether a command run here that opens the app when no core runs, and so
+ * far only looked, starts one: `true` when it does; `noDesktop` when it
+ * would, but found no desktop to open the app in, as over SSH to a Linux
+ * computer no one is logged in to; `false` when it opens none.
+ */
+export type StartsOnCommand = boolean | "noDesktop";
+
+/**
+ * Whether the app can open here: anywhere but Linux, where it needs a
+ * desktop session, found as the app's own opening finds it.
+ */
+export const hasDesktop = () =>
+  process.platform !== "linux" || desktopEnvironment(process.env).display;
+
 // How to start a core for `folder`.  The app starts only this user's
 // daemon; a checkout starts any; a run that opens the app when no core runs,
-// and so far only looked (`startsOnCommand`), starts one with a command.
-const startHint = (folder: string, startsOnCommand: boolean) =>
-  startsOnCommand
+// and so far only looked (`startsOnCommand`), starts one with a command,
+// unless no desktop was found to open it in.
+const startHint = (folder: string, startsOnCommand: StartsOnCommand) =>
+  startsOnCommand === true
     ? say("core.commandStarts", { command: "arroxy task list", help: "arroxy --help" })
-    : checkout !== undefined
+    : startsOnCommand === "noDesktop"
+      ? say("core.noDesktopStarts")
+      : checkout !== undefined
       ? say("core.startDevDaemon", { command: devCommand(checkout, "start", folder) })
       : path.resolve(folder) === userDataFolder()
         ? say("core.openApp")
@@ -83,7 +102,7 @@ const startHint = (folder: string, startsOnCommand: boolean) =>
 // start where it ended, else the user's Restart, or a stop and a new
 // start.  The CLI never replaces a failed core itself (ARCHITECTURE.md,
 // Daemon, "Startup state"), and only a newer Arroxy replaces a newer one's.
-const restartHint = (e: ConnectError, folder: string, startsOnCommand: boolean) =>
+const restartHint = (e: ConnectError, folder: string, startsOnCommand: StartsOnCommand) =>
   e.code !== "refused"
     ? say("core.fixThenStart", { hint: startHint(folder, startsOnCommand) })
     : offersFor(e) === "newer"
@@ -100,7 +119,7 @@ const restartHint = (e: ConnectError, folder: string, startsOnCommand: boolean) 
 const lines = (...parts: ReadonlyArray<string>) => parts.join("\n");
 
 // Why no core answered, and what to do about it, for a person.
-const why = (e: ConnectError, folder: string, startsOnCommand: boolean) =>
+const why = (e: ConnectError, folder: string, startsOnCommand: StartsOnCommand) =>
   e.failure !== undefined
     ? lines(
         say("core.couldntStart", { cause: bootFailureText(e.failure, catalogWords(wordsFor())) }),
@@ -177,7 +196,11 @@ export const coreStopped = (folder: string) =>
 // For the help a run without a core shows: the commands it lacks come from
 // the core, and why none answered.  `startsOnCommand`: this run opens the
 // app when no core runs and only looked, so a command would start one.
-export const commandsNeedCore = (e: ConnectError, folder: string, startsOnCommand: boolean) =>
+export const commandsNeedCore = (
+  e: ConnectError,
+  folder: string,
+  startsOnCommand: StartsOnCommand,
+) =>
   lines(say("core.needCore"), why(e, folder, startsOnCommand));
 
 /**

@@ -1692,6 +1692,7 @@
       "starting": "Waiting for Arroxy's core to start, which can take a minute.",
       "openApp": "Open the Arroxy app, then try again.",
       "commandStarts": "A command such as {command} starts it in the background, with no window; then {help} lists every command.",
+      "noDesktopStarts": "No desktop session was found here, so a command can't start it: open the Arroxy app in a desktop session on this computer, then try again.",
       "commandRestarts": "A command such as {command} starts Arroxy again in the background, with no window.",
       "startCoreForFolder": "Start the Arroxy core that keeps its data in {folder}.",
       "fixThenStart": "Fix that, then start it again. {hint}",
