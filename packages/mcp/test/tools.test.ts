@@ -226,19 +226,29 @@ describe("the reads", () => {
     const values = (served(offInRelease).codes as ReadonlyArray<{ [k: string]: unknown }>).filter(
       (c) => c["kind"] === "value",
     );
-    for (const code of ["diagnostics", "contact", "folder"]) {
+    for (const code of ["diagnostics", "contact", "folder", "message"]) {
       const got = (await run("describe", { code }, recording().core)).result.structuredContent;
       const own = values.filter((v) => v["code"] === code);
       expect(
         own.map((v) => v["enum"]),
         code,
       ).toContain("SlotNeed");
+      // Each distinct meaning once, with every enum that gives it and no other.
+      const want = new Map<unknown, Array<string>>();
       for (const v of own)
-        expect(got.meanings, `${code} of ${String(v["enum"])}`).toContainEqual({
-          kind: "value",
-          message: v["message"],
-          enums: expect.arrayContaining([v["enum"]]),
-        });
+        want.set(v["message"], [...(want.get(v["message"]) ?? []), String(v["enum"])]);
+      const sorted = (ms: ReadonlyArray<{ message: unknown; enums: ReadonlyArray<string> }>) =>
+        ms
+          .map((m) => ({ kind: "value", message: m.message, enums: [...m.enums].sort() }))
+          .sort((a, b) => String(a.message).localeCompare(String(b.message)));
+      expect(
+        sorted(
+          (
+            got.meanings as ReadonlyArray<{ kind: string; message: unknown; enums: Array<string> }>
+          ).filter((m) => m.kind === "value"),
+        ),
+        code,
+      ).toEqual(sorted([...want].map(([message, enums]) => ({ message, enums }))));
     }
   });
 
