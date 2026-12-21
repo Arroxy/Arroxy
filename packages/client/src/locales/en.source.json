@@ -5598,6 +5598,18 @@
       "ownKey": {
         "text": "or use a key of your own: {command}",
         "note": "Line under a download waiting for a shared key's allowance on the command line: the command that sets the person's own key, which is then piped in. {command} is a command to copy."
+      },
+      "settingValue": {
+        "text": "value: {value}",
+        "note": "Line of a setting's details on the command line (arroxy setting show) giving the setting's value. {value} is that value, in the words Settings shows it in with what the --value flag takes beside it, such as On (true)."
+      },
+      "shipped": {
+        "text": "what Arroxy ships",
+        "note": "Said after a setting's value on the command line when the person hasn't set it, so the value is the one Arroxy comes with, as in \"On (true), what Arroxy ships\"."
+      },
+      "setHidden": {
+        "text": "set (yours, not shown)",
+        "note": "Value of a setting on the command line that the person set but that is never shown, such as a site's own secret key."
       }
     },
     "core": {

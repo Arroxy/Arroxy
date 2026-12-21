@@ -1666,7 +1666,10 @@
       "keyFromStdin": "Read the key from stdin instead of asking",
       "keyNone": "No key was given: type it at the prompt, or pipe it in with --stdin",
       "keyOnCommandLine": "A key never goes on the command line, where shell history and process lists keep it: pipe it in, or type it at the prompt: {command}",
-      "ownKey": "or use a key of your own: {command}"
+      "ownKey": "or use a key of your own: {command}",
+      "settingValue": "value: {value}",
+      "shipped": "what Arroxy ships",
+      "setHidden": "set (yours, not shown)"
     },
     "core": {
       "startDevDaemon": "Start this checkout's dev daemon: {command}",

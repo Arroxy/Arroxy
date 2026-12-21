@@ -12,6 +12,7 @@ import { Effect, Exit as EffectExit, Fiber, Stream } from "effect";
 import { TestClock } from "effect/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Start } from "@arroxy/client/node/connect";
+import { catalogs } from "@arroxy/client/catalogs";
 import { ConnectError, Refused } from "@arroxy/client/session";
 import { noNames } from "@arroxy/client/names";
 import { readSchema } from "@arroxy/client/schema";
@@ -51,6 +52,31 @@ afterEach(async () => {
   vi.unstubAllEnvs();
   for (const c of cleanups.splice(0).reverse()) await c();
 });
+
+// The terminal asks for German, and German's catalog holds every one of the
+// command line's sentences: one not translated yet reads as its English
+// inside ⟦ ⟧, so a test sees which words the catalog gave and which never
+// passed through it.
+const germanEverywhere = () => {
+  vi.stubEnv("LC_ALL", "de_DE.UTF-8");
+  const de = catalogs.de as { cli: Obj };
+  const was = de.cli;
+  const fill = (en: Obj, own: Obj | undefined): Obj =>
+    Object.fromEntries(
+      Object.entries(en).map(([k, v]) => [
+        k,
+        typeof v !== "string"
+          ? fill(v as Obj, own?.[k] as Obj | undefined)
+          : typeof own?.[k] === "string"
+            ? own[k]
+            : `⟦${v}⟧`,
+      ]),
+    );
+  de.cli = fill(catalogs.en.cli, was);
+  cleanups.push(() => {
+    de.cli = was;
+  });
+};
 
 // A newer core: one choice and one action this CLI has never seen, and
 // any further catalog entries given.
@@ -7903,6 +7929,29 @@ it("setting show and setting list say a value in Settings' words, beside what --
       "slots.network  Downloads at once: Automatic",
     ].join("\n"),
   );
+});
+
+// Under a German locale `setting show` and `setting list` said `value:` and
+// "what Arroxy ships" in English beside German names and values.
+it("setting show and setting list say a setting's value line in the terminal's language: its label, what Arroxy ships, not set and a value never shown", async () => {
+  germanEverywhere();
+  const shown = await run(["setting", "show", "usage_reports"], () =>
+    unsetSetting("usage_reports", true),
+  );
+  expect(shown.printed).toContain("\n  ⟦value: An (true), ⟦what Arroxy ships⟧⟧\n");
+  const listed = await run(["setting", "list"], () => ({
+    _tag: "records",
+    records: [
+      unsetSetting("usage_reports", true),
+      unsetSetting("speed_limit"),
+      { ...unsetSetting("site_key.tumblr"), userSet: true },
+    ],
+  }));
+  expect(listed.printed).toContain(
+    "usage_reports  Anonyme Nutzungsberichte senden: An (true), ⟦what Arroxy ships⟧\n",
+  );
+  expect(listed.printed).toMatch(/\nspeed_limit {2}[^\n]*: nicht festgelegt\n/);
+  expect(listed.printed).toMatch(/\nsite_key\.tumblr {2}[^\n]*: ⟦set \(yours, not shown\)⟧\n/);
 });
 
 // `setting show usage_reports` and `setting list` named usage reports only

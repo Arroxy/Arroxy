@@ -1954,15 +1954,14 @@ const listOf = (view: SchemaView) => (of: Obj) => {
 // Arroxy ships where both are given, as usage reports not yet answered)
 // or what Arroxy ships; from a core that says neither, that it is unset.
 const unsetValue = (r: Obj, w: Wording) => {
-  if (r["userSet"] === true) return "set (yours, not shown)";
+  if (r["userSet"] === true) return say("tree.setHidden");
   const means =
     typeof r["unset"] === "string" ? w.value("UnsetMeaning", r["unset"], r["unset"]) : undefined;
-  if (r["shipped"] === undefined) return means ?? "not set";
+  if (r["shipped"] === undefined) return means ?? say("follow.notSet");
   const key = (r["ref"] as Obj | undefined)?.["key"];
   const words = typeof key === "string" ? settingWords(key, r["shipped"], w) : undefined;
-  return words === undefined
-    ? `${valueText(r["shipped"])} (${means ?? "what Arroxy ships"})`
-    : `${words}, ${means ?? "what Arroxy ships"}`;
+  const why = means ?? say("tree.shipped");
+  return words === undefined ? `${valueText(r["shipped"])} (${why})` : `${words}, ${why}`;
 };
 // A setting's value in the words Settings shows it in, with the value
 // `setting set` takes beside it; undefined where Settings shows no words.
@@ -2177,7 +2176,8 @@ const recordText = (
         }
       }
     } else if (r["_tag"] === "setting" && k === "value") {
-      if (valueLines === undefined) lines.push(`  value: ${settingValueOf(r, w)}`);
+      if (valueLines === undefined)
+        lines.push(`  ${say("tree.settingValue", { value: settingValueOf(r, w) })}`);
     } else if (k === "inputs" && r["_tag"] === "add" && Array.isArray(v))
       lines.push("  inputs:", ...(v as ReadonlyArray<Obj>).map((x) => `    ${inputText(x)}`));
     else lines.push(`  ${flagName(k)}: ${valueText(v)}`);
@@ -2188,7 +2188,7 @@ const recordText = (
     valueLines === undefined &&
     (r["spec"] as Obj | undefined)?.["value"] === undefined
   )
-    lines.push(`  value: ${settingValueOf(r, w)}`);
+    lines.push(`  ${say("tree.settingValue", { value: settingValueOf(r, w) })}`);
   if (r["_tag"] === "device")
     for (const [k, v] of Object.entries((r["shipped"] as Obj | undefined) ?? {}))
       if ((r["spec"] as Obj | undefined)?.[k] === undefined)
@@ -2457,7 +2457,7 @@ const encoderLines = (
   if (key === "encoder") {
     const cards = rows.filter((row) => row["on"] === "gpu");
     return [
-      `value: ${settingValueOf(setting, w)}`,
+      say("tree.settingValue", { value: settingValueOf(setting, w) }),
       ...(cards.length === 0
         ? ["graphics cards: none Arroxy can convert on was found, so the processor converts"]
         : ["graphics cards:", ...cards.map((row) => `  ${tested(row)}`)]),
