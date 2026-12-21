@@ -1740,7 +1740,6 @@ const fixtureRule = (f: (typeof fixtureSites)[number]): SiteRule => ({
     connections: 4,
     account: { spacing: [0, 0], hourly: 1000 },
   },
-  named: lastSegment,
   // Its own account page (fixture-site, site.ts): 200 signed in, 401 not.
   // The check reads its page as YouTube's rule does, so a page that says
   // `"signedOut": true` is signed out too.
@@ -2012,12 +2011,9 @@ const readerOf = (o: { readonly fixture: boolean }) => {
   // The base of the SponsorBlock API that covers a site's items.
   const sponsorBlockOf = (site: string) => ruleOf(site)?.sponsorBlock;
   // An item's id as its names show it (`{id}`): what the site rule says, or
-  // for the generic site the last segment of the link's path.  Only the
-  // rendered field; the item is still known by its whole id.
-  const namedId = (item: ItemKey) => {
-    const rule = ruleOf(item.site);
-    return rule === undefined ? lastSegment(item.id) : (rule.named?.(item.id) ?? item.id);
-  };
+  // for one keyed by its link's path, at any site, that path's last segment.
+  // Only the rendered field; the item is still known by its whole id.
+  const namedId = (item: ItemKey) => (ruleOf(item.site)?.named ?? lastSegment)(item.id);
   // A catch-all extractor, such as yt-dlp's `generic`, is the ladder's last
   // rung (`ladderFor`): a link reaches it only when no other downloader
   // reads it; a ladder whose every downloader says it can't read the link

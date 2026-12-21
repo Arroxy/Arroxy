@@ -5226,6 +5226,20 @@ it.each([
   expect([r.item, r.list]).toEqual([item, list]);
   expect(r.names).toBe(list === undefined ? "item" : "list");
 });
+// A file's `{id}` (Lectures' "‹title› [‹site id›]"): a link the site's rule
+// keys by its path shows that path's last segment, at a known site as at
+// the generic one, never the path with its slashes; a site's own id shows
+// as it is (a pin was once named "[_pin_<id>_]").
+it.each([
+  ["https://www.pinterest.com/pin/100000000000000001/", "100000000000000001"],
+  ["https://example.org/media/clip.mp4?x=1", "clip"],
+  ["https://www.facebook.com/watch/?v=1388064706077874", "1388064706077874"],
+  ["https://www.twitch.tv/videos/635475444", "v635475444"],
+])("%s shows its id in names as %s", (link, shown) => {
+  const r = rules.recognize(link);
+  const item = r._tag === "link" ? r.item : undefined;
+  expect(item && rules.namedId(item)).toBe(shown);
+});
 // A channel's own link that is its live stream names nothing, as
 // YouTube's `/live` does: each broadcast is an item of its own.  So does
 // a site's sign-in page, where a share link may lead someone signed out,
