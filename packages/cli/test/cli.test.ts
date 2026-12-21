@@ -4297,6 +4297,32 @@ it("a link with no video under a video profile prints what it has and the number
   const unknown = await run(["answer", "7", "--instead", "builtin.1080p"], () => noVideo);
   expect(unknown.code).toBe(2);
   expect(unknown.calls.map((c) => c.method)).toEqual(["get"]);
+  // Asked by the add or the task, it offers the kinds the link has, each as
+  // the Download choice names it, never the core's English.
+  const byKind = asks(task7, {
+    prompts: [
+      {
+        ...((noVideo.state as Obj)["question"] as { prompts: ReadonlyArray<Obj> }).prompts[0],
+        from: "choice",
+        options: [{ value: "audio", message: "Audio in the core's English" }],
+        preselected: "audio",
+      },
+    ],
+    answer: {
+      code: "answer",
+      message: "Answer",
+      call: { _tag: "edit", batch: [{ ref: task7.ref, patch: {}, revision: "3" }] },
+      slots: [{ at: ["batch", 0, "patch", "choices", "kind"], need: "answer", prompt: 0 }],
+    },
+  });
+  const kinds = await run(["answer", "7"], () => byKind);
+  expect(kinds.printed).toMatch(/1\. Audio only {2}"audio" {2}\(suggested\)/);
+  const kindByName = await run(["answer", "7", "--instead", "Audio only", "--no-wait"], (m) =>
+    m === "get" ? byKind : changed,
+  );
+  expect(kindByName.calls[1]?.payload).toMatchObject({
+    batch: [{ patch: { choices: { kind: "audio" } } }],
+  });
 });
 
 it("the command a question prints answers it as it stands and runs as printed: each choice left accepted so it keeps its source, a list's entries with no video left skipped, and a large answer's size said before the command that says yes to it", async () => {
