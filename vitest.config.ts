@@ -187,6 +187,7 @@ const startsProcesses = [
   "packages/core/test/host-search.test.ts",
   "packages/core/test/host-windows.test.ts",
   "packages/core/test/recycle.test.ts",
+  "packages/core/test/update.test.ts",
   "packages/client/test/force-stop.test.ts",
   "packages/client/test/open-app.test.ts",
   "packages/cli/test/pipe.test.ts",
