@@ -14,7 +14,7 @@
 import { Context } from "effect";
 import type { Field } from "@arroxy/client/schema";
 import type { Names, Namer } from "@arroxy/client/names";
-import { namer, noNames, profileName } from "@arroxy/client/names";
+import { languageWords, namer, noNames, profileName } from "@arroxy/client/names";
 import type { Imported } from "@arroxy/contract/codes";
 import {
   type Coded,
@@ -103,7 +103,11 @@ export type Wording = {
   readonly settingValue: (key: string, value: unknown) => string | undefined;
   /** The line Settings shows under a setting record's name, if any (`settingHintText`). */
   readonly settingHint: (r: Obj) => string | undefined;
-  /** One value a choice offers, in the catalog's words, else the core's `message` (`choiceValueText`). */
+  /**
+   * One value a choice offers, in the catalog's words, else the core's
+   * `message` (`choiceValueText`); one that names languages, such as a sound
+   * track's, by their names, as the window says them (`languageWords`).
+   */
   readonly option: (choice: string, value: unknown, message: string) => string;
   /**
    * A format the formats prompt offers in a few words, from what its option's
@@ -220,7 +224,19 @@ export const wordingOf = (names: Names, choices: ReadonlyArray<Field> = []): Wor
     status: (task) => line(() => statusOf(task as Parameters<typeof statusOf>[0])),
     trouble: (one, until, count) =>
       line(() => troubleStatus(one as Parameters<typeof statusOf>[0], until, count)),
-    option: (choice, value, message) => choiceValueText(en, choice, value, message),
+    option: (choice, value, message) => {
+      const tags =
+        typeof value === "object" && value !== null && !Array.isArray(value)
+          ? (value as Obj)["languages"]
+          : choice === "subtitles.languages" || choice === "filter.language"
+            ? value
+            : undefined;
+      if (!Array.isArray(tags) || !tags.every((x) => typeof x === "string"))
+        return choiceValueText(en, choice, value, message);
+      if (tags.length === 0) return en(codeKey("choice", "none"), { defaultValue: message });
+      const lang = language();
+      return new Intl.ListFormat(lang).format(tags.map(languageWords(en, lang)));
+    },
     format: (detail, message) => {
       const container = fileTypeWords(
         typeof detail["container"] === "string" ? detail["container"] : undefined,

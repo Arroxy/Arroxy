@@ -378,6 +378,16 @@ const optionText = (choice: string, o: Obj, w: Wording) => {
     : w.option(choice, o["value"], String(o["message"]));
 };
 
+// One option of a missing prompt: a profile by the name the client gives
+// it, a kind as the Download choice names it; the core's message for a
+// profile this client has no name for.
+const missingOptionText = (p: Obj, o: Obj, w: Wording) => {
+  const value = String(o["value"]);
+  if (p["from"] !== "profile") return w.option("kind", value, String(o["message"]));
+  const named = w.name.profile(value);
+  return named === value ? String(o["message"]) : named;
+};
+
 // What a prompt asks about: a choice by its name, as Choices shows it;
 // which entries or how many in the catalog's words, the core's only for a
 // prompt a newer core adds.
@@ -544,7 +554,7 @@ export const questionText = (
       const mark = marksOf(options);
       options.forEach((o, i) =>
         lines.push(
-          `    ${mark(i)} ${String(o["message"])}  ${JSON.stringify(o["value"])}${o["value"] === suggested ? `  ${say("follow.suggestedMark")}` : ""}`,
+          `    ${mark(i)} ${missingOptionText(p, o, w)}  ${JSON.stringify(o["value"])}${o["value"] === suggested ? `  ${say("follow.suggestedMark")}` : ""}`,
         ),
       );
     } else {
@@ -846,12 +856,12 @@ const numberedAt = (options: ReadonlyArray<Obj>, text: string) => {
 // shown, its key, or the name the question gives it, in that order, so a
 // number is a place even where a name is that number.  None, for text that
 // names none of them.
-export const insteadOf = (p: Obj, text: string): Obj | undefined => {
+export const insteadOf = (p: Obj, text: string, w: Wording): Obj | undefined => {
   const options = (p["options"] as ReadonlyArray<Obj> | undefined) ?? [];
   return (
     numberedAt(options, text) ??
     options.find((o) => o["value"] === text) ??
-    options.find((o) => String(o["message"]).toLowerCase() === text.toLowerCase())
+    options.find((o) => missingOptionText(p, o, w).toLowerCase() === text.toLowerCase())
   );
 };
 
@@ -1017,7 +1027,7 @@ const askInTerminal = (task: Obj) =>
         picked.set(String(p["choice"]), value);
         fills.push({ at, value });
       } else if (p["_tag"] === "missing")
-        fills.push({ at, value: insteadOf(p, typed)?.["value"] ?? typed });
+        fills.push({ at, value: insteadOf(p, typed, w)?.["value"] ?? typed });
       else if (p["howMany"] === true) fills.push({ at, value: howManyValue(typed) });
       else fills.push({ at, value: keepValue(typed) });
     }

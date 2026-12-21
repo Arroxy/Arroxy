@@ -345,7 +345,7 @@ export const answerCommand = (view: SchemaView) => {
           if (slot === undefined)
             return yield* usageSay("questions.doesntAskInstead", { id: ref.id });
           const options = (prompts[index]!["options"] as ReadonlyArray<Obj>) ?? [];
-          const chosen = insteadOf(prompts[index]!, instead);
+          const chosen = insteadOf(prompts[index]!, instead, yield* Wording);
           if (chosen === undefined)
             return yield* usageSay("questions.insteadUnknown", {
               id: ref.id,

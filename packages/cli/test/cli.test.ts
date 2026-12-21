@@ -4238,9 +4238,10 @@ it("a link with no video under a video profile prints what it has and the number
         kind: "video",
         has: ["audio"],
         from: "profile",
+        // Each profile by the name the client gives it, never the core's English.
         options: [
-          { value: "builtin.everything", message: "Everything" },
-          { value: "builtin.audio", message: "Audio only" },
+          { value: "builtin.everything", message: "Everything in the core's English" },
+          { value: "builtin.audio", message: "Audio in the core's English" },
         ],
         preselected: "builtin.audio",
         why: { code: "kind_missing", params: { kind: "video" } },
@@ -7441,7 +7442,7 @@ it("shows under each prompt what it suggests and where that comes from, as the w
   expect(shown.printed).not.toMatch(/Folder[^\n]*\n    \(suggested/);
 });
 
-it("words each option of a choice from the client's catalog, the core's message only for a value a newer core adds, and words the entries and how-many prompts from it", async () => {
+it("words each option of a choice from the client's catalog, a language by its name as the window says it, the core's message only for a value a newer core adds, and words the entries and how-many prompts from it", async () => {
   // Hand-written, modeled on planner.ts' prompts: the core's English for an
   // option is never what the line says where the catalog has words for it.
   const shown = await run(["answer", "7"], () =>
@@ -7462,9 +7463,15 @@ it("words each option of a choice from the client's catalog, the core's message 
         choice: "soundTracks",
         options: [
           { value: { _tag: "auto" }, message: "Auto in the core's English" },
-          { value: { _tag: "selected", languages: ["en"] }, message: "en" },
+          { value: { _tag: "selected", languages: ["ar"] }, message: "ar" },
           { value: { _tag: "selected", languages: ["de"] }, message: "de" },
         ],
+      },
+      {
+        _tag: "choice",
+        message: "Subtitles",
+        choice: "subtitles.languages",
+        options: [{ value: ["zh-hans"], message: "zh-hans" }],
       },
       { _tag: "entries", message: "Which entries", list: { entryWord: "tracks" }, howMany: false },
       { _tag: "entries", message: "How many", list: { entryWord: "tracks" }, howMany: true },
@@ -7473,11 +7480,11 @@ it("words each option of a choice from the client's catalog, the core's message 
   expect(shown.printed).toContain(
     '    1. AV1, the smallest  "av1"  (suggested)\n    2. H.266 from a newer core  "h266"\n    (suggested: AV1, the smallest)\n',
   );
-  // A tagged value is worded by its tag, unless it names languages, which
-  // no catalog word names: those stay the core's.
+  // A tagged value is worded by its tag, one that names languages by their names.
   expect(shown.printed).toContain(
-    '    1. Your language, else the original  {"_tag":"auto"}\n    2. en  {"_tag":"selected","languages":["en"]}\n    3. de  ',
+    '    1. Your language, else the original  {"_tag":"auto"}\n    2. Arabic  {"_tag":"selected","languages":["ar"]}\n    3. German  ',
   );
+  expect(shown.printed).toContain('    1. Simplified Chinese  ["zh-hans"]\n');
   expect(shown.printed).toContain("  Which tracks to download  (--keep");
   expect(shown.printed).toContain("  How many to download  (--how-many N");
 });
