@@ -9,9 +9,12 @@ import { slotOf } from "./slots";
 /** How many downloads a write would start or add paused, as the core counts them (contract `Size`). */
 export type Size = Pick<NonNullable<Action["size"]>, "count" | "known" | "skipped" | "paused">;
 
+/** Whether a write's skip is the core asking the person to confirm its size: an ask, no refusal. */
+export const isSizeAsk = (k: { readonly code: string }) => k.code === "size_unconfirmed";
+
 /** The size a write was skipped for, wanting the person's yes, if it was. */
 export const sizeSkipped = (r: WriteReport | undefined): Size | undefined => {
-  const k = r?.results.flatMap((x) => x.skipped).find((k) => k.code === "size_unconfirmed");
+  const k = r?.results.flatMap((x) => x.skipped).find(isSizeAsk);
   return k ? (k.params as Size) : undefined;
 };
 

@@ -36,7 +36,7 @@ import {
 } from "@/store";
 import { pasteActions, pasteFigures, pasteIsOne, usePasteOptions } from "@/view/paste";
 import { usePasteTasks } from "@/view/pasteTasks";
-import { type Size, sizeSkipped } from "@/view/size";
+import { isSizeAsk, type Size, sizeSkipped } from "@/view/size";
 import { againFills, inDownloadsOf } from "@/view/again";
 import { startedAny } from "@/view/started";
 import { inputText, titleOf } from "@/view/task";
@@ -1261,7 +1261,7 @@ export function AddFlowProvider({
       const skips = reports.flatMap((r) =>
         (r?.results ?? []).flatMap((q) =>
           q.skipped.flatMap((k) => {
-            if (k.code === "size_unconfirmed" || k.code === "in_downloads") return [];
+            if (isSizeAsk(k) || k.code === "in_downloads") return [];
             // Which download it is about, by the row its task has.
             const row = rows.find((t) => k.of._tag === "task" && t.ref.id === k.of.id);
             return [

@@ -62,7 +62,13 @@ import { useAct } from "@/view/action";
 import type { Coded } from "@/i18n";
 import { type Size, sizeSkipped, sizeYes } from "@/view/size";
 import { useSizeAsk } from "@/components/size-ask";
-import { type Unsaved, unsavedBy, unsavedIn, useUnsavedText } from "@/view/refused";
+import {
+  type Unsaved,
+  unsavedBesideSize,
+  unsavedBy,
+  unsavedIn,
+  useUnsavedText,
+} from "@/view/refused";
 import { Spinner } from "@/components/ui/spinner";
 import { SaveOffer } from "@/screens/choices/SaveOffer";
 import { useTaskDetail } from "@/view/detail";
@@ -621,7 +627,12 @@ export function QuestionView({
       const f = fillsOf(how);
       const r = await s.send(how, yes && asking ? [...f, ...sizeYes(how, asking)] : f);
       const size = sizeSkipped(r);
-      if (size) return setSized({ size, fills: askedOf, how });
+      if (size) {
+        // A refusal beside the size to confirm says why now, under the ask.
+        const why = unsavedBesideSize(r);
+        if (why) setProblem(unsavedText(why));
+        return setSized({ size, fills: askedOf, how });
+      }
       // Taking a video a task in Downloads makes: that copy, and the core's Download again.
       const of = inDownloadsOf(r)[0];
       if (of !== undefined)

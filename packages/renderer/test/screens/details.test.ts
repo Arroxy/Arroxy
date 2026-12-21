@@ -1155,6 +1155,66 @@ test("a yes to a list's size that doesn't land keeps the ask, the window saying 
   await expect(details.getByRole("button", { name: "Download the rest" })).toHaveCount(0);
 });
 
+/**
+ * Hand-written on the frames a core sends: an action's size that asks no
+ * yes, so the window sends it unasked, and in the first report that skips a
+ * write for its size, beside that skip, a refusal for a record changed
+ * since it was read: two refusals in one result, a shape the core sends
+ * only for a write over several records.
+ */
+function unaskedSizeBesideAChange() {
+  let told = false;
+  const walk = (v: unknown, key?: string): boolean => {
+    if (Array.isArray(v)) {
+      const size = v.find((k) => (k as { code?: unknown } | null)?.code === "size_unconfirmed") as
+        | Record<string, unknown>
+        | undefined;
+      if (key === "skipped" && size && !told) {
+        told = true;
+        const { params: _, ...rest } = size;
+        v.unshift({ ...rest, code: "changed_since", message: "Changed since it was read" });
+        return true;
+      }
+      return v.map((x) => walk(x)).some(Boolean);
+    }
+    if (v === null || typeof v !== "object") return false;
+    const o = v as Record<string, unknown>;
+    let changed = false;
+    if (key === "size" && "ask" in o) {
+      delete o["ask"];
+      changed = true;
+    }
+    for (const [k, x] of Object.entries(o)) changed = walk(x, k) || changed;
+    return changed;
+  };
+  // A frame may hold several messages, one a line.
+  return (frame: string) =>
+    frame
+      .split("\n")
+      .map((line) => {
+        if (!line.includes('"ask"') && !line.includes("size_unconfirmed")) return line;
+        const f = JSON.parse(line) as unknown;
+        return walk(f) ? JSON.stringify(f) : line;
+      })
+      .join("\n");
+}
+
+test("a write the core skips for its size beside another refusal says that refusal at once and asks the yes in place, whose yes starts them", async () => {
+  const { page } = await journey(browser, "kept-first");
+  await routeCore(page, undefined, unaskedSizeBesideAChange());
+  const row = keptList(page);
+  await page.getByRole("navigation").getByRole("button", { name: /^Done/ }).click();
+  const details = await openDetails(page, row);
+  await details.getByRole("button", { name: "Download the rest" }).click();
+  await expect(page.locator("[data-sonner-toast]")).toHaveText(
+    /^Not saved\s*Changed since it was read$/,
+  );
+  const ask = details.getByRole("group", { name: "Start an unknown number of downloads?" });
+  await ask.getByRole("button", { name: "Start them" }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(details.getByRole("button", { name: "Download the rest" })).toHaveCount(0);
+});
+
 const keptList = (page: Page) =>
   page.locator("[role=row][data-key^='list:']").filter({ hasText: "Fixture uncounted playlist" });
 const selectedBar = (page: Page) => page.getByRole("toolbar", { name: "Selected downloads" });

@@ -6,6 +6,7 @@ import { callFailureLines } from "@arroxy/client/live";
 import { takesOf } from "@arroxy/client/text";
 import { useText } from "../i18n";
 import type { Coded, Line, Unsaved, UnsavedLines, Toast } from "@/store";
+import { isSizeAsk } from "./size";
 
 /** A refused call's problems; undefined for a call that failed otherwise, or a refusal that names none, such as `stale`. */
 export const problemsOf = (e: unknown): UnsavedLines | undefined => {
@@ -36,6 +37,19 @@ export const unsavedIn = (r: Answered | undefined): Unsaved | undefined => {
   const no = (r?.results ?? []).filter((k) => k.outcome === "refused");
   return no.length > 0 ? { lines: skipsOf(no.flatMap((k) => k.skipped)) } : undefined;
 };
+
+/**
+ * `unsavedIn`, but a size the core asks the person to confirm
+ * (`isSizeAsk`) is no refusal to tell, since the caller asks about
+ * it: what else the answer refused, beside or without such an ask.
+ */
+export const unsavedBesideSize = (r: Answered | undefined): Unsaved | undefined =>
+  unsavedIn({
+    results: (r?.results ?? []).flatMap((k) => {
+      const skipped = k.skipped.filter((s) => !isSizeAsk(s));
+      return skipped.length === 0 && k.skipped.length > 0 ? [] : [{ ...k, skipped }];
+    }),
+  });
 
 /**
  * Why a call that failed wasn't saved: its coded lines (`callFailureLines`),

@@ -6,9 +6,15 @@ import { useText } from "@/i18n";
 import { useFeedbackPane, useGo, useImportPane, useNotesPane } from "./nav";
 import { usePick } from "./pick";
 import { inDownloadsToast } from "./again";
-import { skipsOf, type Unsaved, unsavedBy, unsavedIn, unsavedToast } from "./refused";
+import {
+  skipsOf,
+  type Unsaved,
+  unsavedBesideSize,
+  unsavedBy,
+  unsavedIn,
+  unsavedToast,
+} from "./refused";
 import { retriedBy } from "./retried";
-import { sizeSkipped } from "./size";
 import { filesGone } from "./task";
 import { openPicks, slotValue, standingFills, type Suggestion } from "./slots";
 
@@ -180,7 +186,8 @@ export function useAct() {
         s.toast(copy);
         return r;
       }
-      const no = reports && sizeSkipped(r) === undefined ? unsavedIn(r) : undefined;
+      // A size the core asks about is the caller's to ask; any other refusal beside it is told now.
+      const no = reports ? unsavedBesideSize(r) : undefined;
       if (no) tell(no);
       return r;
     } catch (e) {
