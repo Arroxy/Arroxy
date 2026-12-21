@@ -1704,6 +1704,7 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
           setFlag,
           pick,
           refFlags,
+          hasChoices ? view.choices : [],
         ),
       );
   }
@@ -1738,6 +1739,7 @@ const actionCommand = (
   setFlag: Flag.Flag<ReadonlyArray<string>>,
   pick: (input: Obj) => ReturnType<typeof refOf>,
   refFlags: typeof entryFlags | {},
+  unsettable: ReadonlyArray<Field>,
 ) => {
   const flags = actionFlags(t, a.params);
   // A result's action takes the choices of an add, past what the core wrote in
@@ -1831,6 +1833,19 @@ const actionCommand = (
         const word = Option.getOrUndefined(i["ref"] as Option.Option<string>);
         const json = Option.getOrUndefined(i["refJson"] as Option.Option<string>);
         const from = Option.getOrUndefined(i["from"] as Option.Option<string>);
+        // `defaults unset <choice>`: the word names the layer, never a choice
+        // in it, which `set --unset` unsets.  Named alone, it is the layer
+        // `show` reads with no word, as `set` writes it.
+        if (
+          a.code === "unset" &&
+          word !== undefined &&
+          byType(t) &&
+          unsettable.some((f) => f.key === keyOf(word))
+        )
+          return yield* usageSay("tree.unsetChoice", {
+            choice: word,
+            command: commandLine(["arroxy", noun, "set", "--unset", word]),
+          });
         // On a named result the filters name nothing to find, and a choice
         // whose flag a filter's or the folder slot's name took first would be
         // dropped or misread (`--kind` reads a list): it is refused with the

@@ -5638,6 +5638,10 @@
       "setAndUnset": {
         "text": "{flag} is both given a value and unset: give one of them",
         "note": "Usage error of a set command (such as arroxy defaults set) when the same choice is given a value and also named in --unset. {flag} is the choice's name, such as filter.duration, which stays as typed."
+      },
+      "unsetChoice": {
+        "text": "{choice} is a choice, not one of your defaults: to unset it, run {command}",
+        "note": "Usage error of arroxy defaults unset when it is given a choice, such as filter.duration, where it takes which defaults (a library type, such as general). {choice} is the choice as typed; {command} is the command that unsets that choice, which stays as is."
       }
     },
     "core": {

@@ -745,7 +745,7 @@ it("task show lists a choice its own layer handed to your defaults under them, a
 // No command unset one default: Length's flags are its parts' alone, so
 // "null unsets a value" reached no flag, and `defaults unset filter.duration`
 // read the choice as a library type.
-it("set --unset puts each choice it names back to the layer below, as the window's Undo does, and refuses one it also sets", async () => {
+it("set --unset puts each choice it names back to the layer below, as the window's Undo does, and refuses one it also sets; defaults unset of a choice says that command, sending nothing", async () => {
   // Hand-written, modeled on the defaults record (records.ts) after Length
   // was set to at most 1:00 in Settings.
   const defaults = (ref: Obj) => ({
@@ -782,6 +782,11 @@ it("set --unset puts each choice it names back to the layer below, as the window
   expect(both.code).toBe(2);
   expect(both.calls.map((c) => c.method)).not.toContain("edit");
   expect(both.printed).toContain("quality.height");
+  // `defaults unset` takes a library type; a choice there is the everyday
+  // slip, and the layer `defaults show` lists is the one with no type.
+  const slip = await run(["defaults", "unset", "filter.duration"], () => defaults({}));
+  expect([slip.code, slip.calls]).toEqual([2, []]);
+  expect(slip.printed).toContain("arroxy defaults set --unset filter.duration");
 });
 
 it("defaults show says beside a default the active profile sets too that its downloads use the profile's value, as the window does", async () => {
