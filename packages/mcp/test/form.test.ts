@@ -169,11 +169,28 @@ describe("a question's form", () => {
       [],
       [],
     );
+    // On a list's question, the entries that lack the kind, by how many.
+    const listMissing = roundOf(
+      {
+        prompts: [
+          {
+            ...prompts[3],
+            entries: 3,
+            why: { code: "kind_missing", params: { kind: "video" }, message: "It has no video" },
+          },
+        ],
+        answer: { call: {}, slots: [{ at: at("x"), need: "answer", prompt: 0 }] },
+      },
+      [],
+      "it",
+      [],
+      [],
+    );
     expect(
-      [howMany, newer].map((r) =>
+      [howMany, newer, listMissing].map((r) =>
         "form" in r ? (r.form.requestedSchema as any).properties.p0.title : r,
       ),
-    ).toEqual(["How many", "Which future thing"]);
+    ).toEqual(["How many", "Which future thing", "3 of these have no video"]);
   });
 });
 

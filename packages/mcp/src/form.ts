@@ -71,12 +71,26 @@ export type Picks = ReadonlyArray<readonly [string, unknown]>;
 /**
  * A prompt's field title in the names the window gives what it asks: a
  * choice's name, which/how many by the choice they answer, a kind the
- * link lacks by its reason, all in the client catalog's English.  The
+ * link lacks by its reason, and on a list's question how many entries
+ * lack it, as the window and the CLI say it, all in the client catalog's
+ * English.  The
  * prompt's `message` is the contract's description of its choice, read
  * only for a choice a newer core asks that the catalog has no name for.
  */
 const titleOf = (p: Obj): string => {
   const message = String(p["message"] ?? "");
+  if (p["_tag"] === "missing" && typeof p["entries"] === "number")
+    return english(codeKey("cli", "follow.missingEntriesTitle"), {
+      count: p["entries"],
+      // What they lack, as the core's reason names it.
+      kind: english(codeKey("cli", "follow.missingKind"), {
+        kind: String(
+          ((p["why"] as Obj | undefined)?.["params"] as Obj | undefined)?.["kind"] ?? p["kind"],
+        ),
+        defaultValue: String(p["kind"]),
+      }),
+      defaultValue: message,
+    });
   if (p["_tag"] === "missing" && typeof p["why"] === "object" && p["why"] !== null)
     return text(english, "reason", p["why"] as Coded);
   const choice =
