@@ -16086,7 +16086,7 @@ it.effect(
 );
 
 it.effect(
-  "an item's thumbnail is got as its picture's bytes and type, and absent, with the reason, while Sites has none to give",
+  "an item's thumbnail is got as its picture's bytes and type, and absent, with the reason in words, while Sites has none to give",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -16107,12 +16107,19 @@ it.effect(
       });
       h.thumbnails.set("youtube/vX", {
         _tag: "hold",
-        hold: { code: "route_down", movedBy: "core", startNow: false, tryNow: false } as never,
+        hold: {
+          code: "route_down",
+          params: { route: "proxy" },
+          movedBy: "core",
+          startNow: false,
+          tryNow: false,
+        } as never,
       });
+      // In words, as the CLI prints it, never the code.
       expect(yield* h.call("get", { ref })).toMatchObject({
         _tag: "absent",
         ref,
-        message: expect.stringContaining("route_down"),
+        message: "No thumbnail now. The route is down",
       });
       h.thumbnails.delete("youtube/vX");
       expect(yield* h.call("get", { ref })).toMatchObject({ _tag: "absent", ref });

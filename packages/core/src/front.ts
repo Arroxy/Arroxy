@@ -34,7 +34,9 @@ import {
 import type { Def } from "@arroxy/contract/codec";
 import {
   actions,
+  failures,
   goBack as goBackTable,
+  holds,
   ifStopped,
   ignored,
   type ImportFailed,
@@ -1664,8 +1666,8 @@ export const makeFront = (deps: {
     });
 
   // An item's thumbnail, its bytes base64.  None known, or none Sites can
-  // fetch now, a hold or a failure, reads as absent with its reason, since
-  // a picture is never a step a person waits on.
+  // fetch now, a hold or a failure, reads as absent with its reason in
+  // words, since a picture is never a step a person waits on.
   const thumbnailRecord = (ref: Obj) =>
     Effect.map(deps.thumbnail(ref["item"] as ItemKey), (t) =>
       t._tag === "thumbnail"
@@ -1682,9 +1684,13 @@ export const makeFront = (deps: {
         : {
             ...absent(ref, "thumbnail"),
             ...(t._tag === "hold"
-              ? { message: `No thumbnail now: ${t.hold.code}` }
+              ? {
+                  message: `No thumbnail now. ${english(holds[t.hold.code].message, t.hold.params)}`,
+                }
               : t._tag === "failed"
-                ? { message: `No thumbnail: ${t.failure.code}` }
+                ? {
+                    message: `No thumbnail. ${english(failures[t.failure.code].message, t.failure.params ?? {})}`,
+                  }
                 : {}),
           },
     );
