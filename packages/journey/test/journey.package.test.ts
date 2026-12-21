@@ -206,12 +206,16 @@ const offerOf = (a: UpdateAnswer) => {
   return { code: "steps", params: { link: expect.stringMatching(/^https:\/\//) } };
 };
 
-// Each step's limit in the run, in seconds: the three steps a run without
-// a link takes, a quit's force stop after its limit (up to 30 s for the OS
-// to free the folder) and the bundle's build all fit within the packaged
-// tests' 120 s, so a hung step fails in the report rather than the test
-// timing out.  A passing run takes about 10 s on Windows.
-const STEP_LIMIT = "20";
+// Each step's limit in the run, in seconds, a hang guard like the packaged
+// tests' own limit: the three steps a run without a link takes, a quit's
+// force stop after its limit (up to 30 s for the OS to free the folder),
+// the bundle's build and a package's install all fit within that limit's
+// 300 s, so a hung step fails in the report rather than the test timing
+// out.  It is well past a slow start: the portable unpacks the whole app
+// into TEMP at each start and the system scans the new files, so its start
+// can take 20 s or more on a loaded Windows runner, as a release machine's
+// first start can (gate.ts).
+const STEP_LIMIT = "60";
 
 it.each(ways)(
   "$label: carries the feed's address, and run by the app's own binary, the journey opens the app, reaches its core at the package's version$offer, quits it, sees the core and the app end, and exits 0",

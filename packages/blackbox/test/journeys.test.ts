@@ -29,6 +29,8 @@ const misbehaving = ["dropped", "ignored", "changed", "grown"].map((id) =>
 // For where files go: names, duplicates and folders.
 const long = { ...fixture.item("long"), title: `A long title ${"x".repeat(400)}` };
 const where = [long, ...["three", "deep", "offline"].map((id) => fixture.item(id))];
+// For a result's file moved outside Arroxy.
+const moved = ["moved", "found"].map((id) => fixture.item(id, 64 * 1024));
 let site: fixture.Site;
 let daemon: Daemon;
 let data: string;
@@ -72,7 +74,7 @@ const until = (task: Obj, pred: (r: Obj) => boolean) =>
     }),
   );
 beforeAll(async () => {
-  site = await fixture.start([one, two, ...had, slow, ...misbehaving, ...where]);
+  site = await fixture.start([one, two, ...had, slow, ...misbehaving, ...where, ...moved]);
   data = tempFolder("data");
   out = tempFolder("out");
   drives = tempFolder("drives");
@@ -468,6 +470,98 @@ describe("a site that misbehaves", () => {
         expect(Buffer.compare(delivered(id), now)).toBe(0);
       }
     }).pipe(Effect.scoped),
+  );
+});
+
+describe("a result's file moved outside Arroxy", () => {
+  // The result of an item downloaded into a folder of its own, and its file.
+  const download = (id: string) =>
+    Effect.gen(function* () {
+      const folder = tempFolder(id);
+      const added = yield* call("add", {
+        inputs: [{ _tag: "link", url: fixture.link(id) }],
+        choices: { folder },
+      });
+      yield* call("wait", { ref: added["tasks"][0].ref });
+      const found = yield* call("find", { of: { _tag: "result", where: { text: id } } });
+      const record = found["records"][0] as Obj;
+      return { folder, ref: record["ref"] as Obj, file: record["files"][0].path as string };
+    });
+  const stopped = async () => {
+    await run(stop(data, "cli"));
+    expect(await daemon.exited).toBe(0);
+  };
+  const restarted = async () => {
+    daemon = start();
+    await daemon.next("ready");
+  };
+  const watched = (ref: Obj) => ({ _tag: "result", where: { ids: [ref["id"]] } });
+
+  it.live(
+    "follows a file renamed in its folder while the daemon was stopped, at the next start",
+    () =>
+      Effect.gen(function* () {
+        const made = yield* download("moved");
+        yield* Effect.promise(stopped);
+        const to = path.join(made.folder, "Renamed by the user.mp4");
+        fs.renameSync(made.file, to);
+        yield* Effect.promise(restarted);
+        const record = yield* until(watched(made.ref), (r) => r["files"][0]["path"] === to);
+        expect(record["state"]).toBe("present");
+        expect(record["files"][0]["relocated"]).toEqual(expect.any(String));
+        expect(Buffer.compare(fs.readFileSync(to), moved[0]!.formats[0]!.bytes)).toBe(0);
+      }),
+  );
+
+  it.live(
+    "offers Find it on a result whose file left every folder Arroxy looks in, and a file the user points at is followed, another client's watch seeing it",
+    () =>
+      Effect.gen(function* () {
+        const made = yield* download("found");
+        // Out of every folder Arroxy looks in, while the daemon is stopped.
+        yield* Effect.promise(stopped);
+        const elsewhere = path.join(tempFolder("elsewhere"), "found.mp4");
+        fs.renameSync(made.file, elsewhere);
+        yield* Effect.promise(restarted);
+        const lost = yield* until(watched(made.ref), (r) => r["state"] === "not_found");
+        expect((lost["actions"] as ReadonlyArray<Obj>).map((a) => a["code"])).toEqual(
+          expect.arrayContaining(["find_it", "pick_result_file"]),
+        );
+        // A search finds nothing, saying so.
+        const searched = yield* send(actionOf(lost, "find_it"));
+        expect(JSON.stringify(searched)).toContain('"why":"not_found"');
+        // Another client watches the result, live, before the first points at
+        // the file: it sees the record as it is, then as the pick leaves it.
+        const other = yield* Effect.scoped(
+          Effect.flatMap(connect(data, "mcp"), (mcp) =>
+            Effect.gen(function* () {
+              const live = yield* Deferred.make<void>();
+              const seen = yield* Effect.forkChild(
+                mcp.watch({ of: watched(made.ref) }).pipe(
+                  Stream.filter((e) => (e as Obj)["_tag"] === "record"),
+                  Stream.map((e) => (e as Obj)["record"] as Obj),
+                  Stream.tap((r) =>
+                    r["state"] === "not_found" ? Deferred.succeed(live, undefined) : Effect.void,
+                  ),
+                  Stream.filter((r) => r["state"] === "present"),
+                  Stream.runHead,
+                ),
+              );
+              yield* Deferred.await(live);
+              const pick = actionOf(lost, "pick_result_file");
+              const filled = structuredClone(pick["call"]) as Obj;
+              filled["batch"][0]["patch"]["locate"]["file"] = elsewhere;
+              const report = yield* send({ call: filled });
+              return { report, record: yield* Fiber.join(seen) };
+            }),
+          ),
+        );
+        expect(JSON.stringify(other.report)).toContain("file_relocated");
+        expect(other.record._tag).toBe("Some");
+        const record = (other.record as Obj)["value"] as Obj;
+        expect(record["files"][0]["path"]).toBe(elsewhere);
+        expect(record["files"][0]["relocated"]).toEqual(expect.any(String));
+      }),
   );
 });
 

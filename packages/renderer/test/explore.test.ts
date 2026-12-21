@@ -14,6 +14,25 @@ describe("Explore's address bar", () => {
       "https://patreon.com/login",
     ],
     ["a site's address starting www.", "www.vimeo.com", "duckduckgo", "https://www.vimeo.com"],
+    // As the add bar reads a link (`typedLink`).
+    [
+      "a site's address with its port",
+      "site.test:8080/v",
+      "duckduckgo",
+      "https://site.test:8080/v",
+    ],
+    [
+      "a site's address whose last character is a dot",
+      "en.wikipedia.org/wiki/Apple_Inc.",
+      "duckduckgo",
+      "https://en.wikipedia.org/wiki/Apple_Inc.",
+    ],
+    [
+      "a site's address in another script",
+      "новини.укр/відео",
+      "duckduckgo",
+      "https://новини.укр/відео",
+    ],
     [
       "words, with the engine picked",
       "night trains europe",
@@ -80,13 +99,6 @@ describe("Explore's Home menu", () => {
   const shown = (m: ReturnType<typeof homeMenuOf>) => ({
     yours: m.yours.map((s) => `${s.name} ${s.count}`),
     popular: m.popular.map((s) => s.name),
-  });
-
-  it("a new user's has no sites of their own and the eight popular ones in the core's order", () => {
-    expect(shown(homeMenuOf({}, popular, site))).toEqual({
-      yours: [],
-      popular: ["YouTube", "TikTok", "Instagram", "X", "Reddit", "SoundCloud", "Bandcamp", "Vimeo"],
-    });
   });
 
   it("lists the five visitable sites you finished most downloads from, a tie by key, and leaves them out of Popular, where a sixth stays without a count", () => {

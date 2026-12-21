@@ -40,6 +40,13 @@ export const profileNameOf = (
   key: string,
 ): string => namer(t, { ...noNames, profiles: profileNames({ records: profiles }) }).profile(key);
 
+/**
+ * A Download's hint: the profile its links all read, by name, else that each link goes with
+ * its own, as when the links of a paste read different ones or the profiles aren't known yet.
+ */
+export const downloadHint = (t: TFunction, p: Profile | undefined) =>
+  p ? t("add.downloadHint", { profile: profileName(t, p) }) : t("add.downloadEachHint");
+
 /** A built-in's name as Arroxy ships it, whatever the user renamed it; none for the user's own. */
 export const arroxyName = (t: TFunction, p: Profile): string | undefined =>
   p.builtIn
@@ -56,6 +63,7 @@ const plainLines: ReadonlySet<string> = new Set([
   "images",
   "documents",
   "no_sound",
+  "av1",
 ]);
 
 // The height each built-in's line names, by the built-in's code.

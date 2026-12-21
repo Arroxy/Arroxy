@@ -4,9 +4,10 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import * as path from "node:path";
+import { fileURLToPath } from "node:url";
 import type { Configuration } from "electron-builder";
 import { RELEASE_FEED } from "../../core/src/feeds.ts";
-import { APP_ID, APP_NAME, PRODUCT_NAME } from "../src/identity.ts";
+import { APP_ID, APP_NAME, MAC_COMMAND, PRODUCT_NAME } from "../src/identity.ts";
 import { SESSION_MODULE } from "../src/sessionBlock.ts";
 import type { Reporting } from "../src/reporting.ts";
 import type { Os, Package, Target } from "./packages.ts";
@@ -215,7 +216,15 @@ export const configuration = (
     target: targetsOf(packages, "mac"),
     icon: path.join(app, "assets", "icon.png"),
     category: "public.app-category.utilities",
+    // The `arroxy` command inside the bundle, which the Homebrew cask links
+    // into its bin folder (scripts/channels.ts) and an agent host can run.
+    extraResources: [
+      // `extraResources` lands in `Contents/Resources`, MAC_COMMAND's first part.
+      { from: fileURLToPath(new URL("arroxy.sh", import.meta.url)), to: MAC_COMMAND[1] },
+    ],
     extendInfo: {
+      // Starts out of the Dock; `inDock` (main.ts) decides when it enters.
+      LSUIElement: true,
       NSBluetoothAlwaysUsageDescription:
         "Arroxy uses Bluetooth so you can sign in to Explore with a security key (passkey).",
     },

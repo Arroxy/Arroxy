@@ -1,0 +1,226 @@
+// An action on a downloaded file, such as Trim or Change container, in the
+// side pane (DESIGN.md, "A look or a decision opens in the side pane"): a
+// draft of the add the action's call is, its choices filled through the
+// action's `choices` slot, planned as it stands. The core sorts the draft
+// (`plan`'s `outcome`): a copy beside the file, the file remade in place, or
+// nothing to change, so the pane never switches calls; its main button says
+// which. Its rows show the call's own choices with the person's over them.
+// Each pass a layer beneath adds to a copy (`also`) is named, with the way
+// to turn it off for this one, which writes the core's `off` into the draft,
+// and one the add's choices turn off, with the way to turn it on (`on`).
+// It follows the result as the core changes it while open: the action as
+// the result lists it now, its main button disabled, with the reason, while
+// the result can't take it (removed, away, being made, no longer offered).
+import { useId, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Pane } from "@/components/pane";
+import { type Coded, useText } from "@/i18n";
+import { type Action, type Result, useResultNow, useStore } from "@/store";
+import { ChoiceEditor, type Draft, useLayerName } from "@/screens/choices/ChoiceEditor";
+import { beneathFrom, type Key } from "@/view/choices";
+import { usePlanWait } from "@/view/plan";
+import { useActionText } from "@/view/action";
+import { slotOf } from "@/view/slots";
+import { actionDraft, actionNow, alsoShown, ownChoices, turned } from "@/view/fileActions";
+import { PartPicker } from "@/screens/details/PartPicker";
+import type { Range } from "@/view/part";
+
+/** The file's name, the last part of its path. */
+const fileName = (path: string) => path.split(/[\\/]/).at(-1) ?? path;
+
+export function ActionPane({
+  action: opened,
+  result: read,
+  onClose,
+}: {
+  action: Action;
+  result: Result;
+  onClose: () => void;
+}) {
+  const { action, result, why } = actionNow(
+    opened.code,
+    { action: opened, result: read },
+    useResultNow(read.ref.id),
+  );
+  const whyId = useId();
+  const x = useText();
+  const s = useStore();
+  const label = useActionText();
+  const layerName = useLayerName();
+  const [draft, setDraft] = useState<Draft>({});
+  const [more, setMore] = useState(false);
+  const [sending, setSending] = useState(false);
+  const { fills, plan, shown } = actionDraft(action, draft);
+  const answer = usePlanWait(plan as never);
+  const planned = answer.plan?.planned[0];
+  const outcome = planned?.outcome;
+  const beneath = beneathFrom(answer, planned?.choices, "add", layerName);
+  const media = result.files.find((f) => f.output === "media") ?? result.files[0];
+  const file = media ? fileName(media.path) : result.message;
+  // The choices the action is about, as the core names them; the part has
+  // its own picker.
+  const keys = (slotOf(action, "choices")?.keys ?? []) as ReadonlyArray<Key>;
+  const part = keys.includes("section.range" as Key);
+  const first = keys.filter((k) => k !== "section.range" && k !== "cut");
+  // A pass whose choices the editor above shows is changed there.
+  const also = alsoShown(planned?.also ?? [], first, ownChoices(action), draft);
+  const turn = (r: (typeof also)[number]) => setDraft(turned(draft, r) as Draft);
+
+  // The file's length, as it arrived, in seconds.
+  const seconds = media?.arrived?.duration;
+  // Why the core refuses the part asked, under the part picker.
+  const partRefused = (
+    planned?.choices as Readonly<Record<string, { refused?: Coded }>> | undefined
+  )?.["section.range"]?.refused;
+  const set = (k: string, v: unknown) => {
+    const n: Record<string, unknown> = { ...draft };
+    if (v === undefined) delete n[k];
+    else n[k] = v;
+    setDraft(n as Draft);
+  };
+  const send = async () => {
+    setSending(true);
+    try {
+      const sent = await s.send(action, fills);
+      if (sent !== undefined) onClose();
+    } finally {
+      setSending(false);
+    }
+  };
+  return (
+    <Pane
+      title={label(action)}
+      context={<span className="truncate">{file}</span>}
+      closeLabel={x.t("actionPane.close")}
+      onClose={onClose}
+      note={
+        // Said as it changes: the main button's words change with it.
+        <span aria-live="polite">
+          {why !== undefined ? (
+            <span id={whyId}>
+              {x.t(`actionPane.notNow.${why}`, { defaultValue: x.t("actionPane.notNow.any") })}
+            </span>
+          ) : outcome === "in_place" ? (
+            x.t("actionPane.inPlaceNote")
+          ) : outcome === "copy" ? (
+            x.t("actionPane.copyNote", { file })
+          ) : null}
+        </span>
+      }
+      actions={
+        <Button
+          size="sm"
+          disabled={sending || why !== undefined || (outcome !== "copy" && outcome !== "in_place")}
+          aria-describedby={why === undefined ? undefined : whyId}
+          variant={outcome === "in_place" ? "destructive" : "default"}
+          onClick={() => void send()}
+        >
+          {outcome === "in_place" ? x.t("actionPane.changeFile") : x.t("actionPane.makeCopy")}
+        </Button>
+      }
+    >
+      <div className="flex flex-col gap-4 p-3 text-sm">
+        {outcome === "nothing" || outcome === "not_built" ? (
+          <p className="rounded-lg border p-3 text-muted-foreground">
+            {outcome === "nothing"
+              ? x.t("actionPane.nothing")
+              : x.t(`actionPane.notBuiltWhy.${planned?.notBuilt}`, {
+                  defaultValue: x.t("actionPane.notBuiltAny"),
+                })}
+          </p>
+        ) : null}
+        {part ? (
+          <PartPicker
+            name={x.t("actionPane.part")}
+            offer={
+              seconds === undefined
+                ? undefined
+                : { duration: seconds * 1000, chapters: result.chapters }
+            }
+            current={draft["section.range" as Key] as Range | undefined}
+            typed={undefined}
+            cut={{
+              exact: draft["cut" as Key] === "exact",
+              set: (exact) => set("cut", exact ? "exact" : "keyframes"),
+            }}
+            refused={partRefused}
+            size={planned?.size}
+            onPick={(p) => set("section.range", p.value)}
+            onWhole={() => {
+              const n: Record<string, unknown> = { ...draft };
+              delete n["section.range"];
+              delete n["cut"];
+              setDraft(n as Draft);
+            }}
+          />
+        ) : null}
+        {first.length ? (
+          <ChoiceEditor
+            values={shown}
+            onChange={setDraft}
+            beneath={beneath}
+            only={first}
+            perInput
+          />
+        ) : null}
+        {also.length ? (
+          <section className="flex flex-col gap-2" aria-label={x.t("actionPane.alsoLabel")}>
+            <h3 className="text-xs font-medium text-muted-foreground">
+              {x.t("actionPane.alsoLabel")}
+            </h3>
+            <ul className="flex flex-col divide-y rounded-lg border">
+              {also.map((r) => {
+                const pass = x.t(`actionPane.pass.${r.row.pass}`, { defaultValue: r.row.pass });
+                return (
+                  <li
+                    key={`${r.row.pass}-${r.row.from}-${r.off}`}
+                    className="flex items-center gap-2 px-3 py-2"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className={r.off ? "text-muted-foreground line-through" : undefined}>
+                        {pass}
+                      </span>
+                      <span className="block text-xs text-muted-foreground">
+                        {r.off
+                          ? x.t("actionPane.offHere")
+                          : x.t("actionPane.from", { layer: layerName(r.row.from) })}
+                      </span>
+                    </span>
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      aria-label={x.t(
+                        r.off ? "actionPane.turnOnNamed" : "actionPane.turnOffNamed",
+                        {
+                          pass,
+                        },
+                      )}
+                      onClick={() => turn(r)}
+                    >
+                      {r.off ? x.t("actionPane.turnOn") : x.t("actionPane.turnOff")}
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ) : null}
+        <div>
+          <Button size="xs" variant="ghost" onClick={() => setMore(!more)} aria-expanded={more}>
+            {x.t("actionPane.moreChoices")}
+          </Button>
+        </div>
+        {more ? (
+          <ChoiceEditor
+            values={shown}
+            onChange={setDraft}
+            beneath={beneath}
+            rest={[...first, ...(part ? (["section.range", "cut"] as Array<Key>) : [])]}
+            folded
+            perInput
+          />
+        ) : null}
+      </div>
+    </Pane>
+  );
+}

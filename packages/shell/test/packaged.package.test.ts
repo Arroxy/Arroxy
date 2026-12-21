@@ -15,6 +15,7 @@ import { _electron as electron } from "playwright";
 import { Effect, Stream } from "effect";
 import { expect, it, onTestFinished } from "vitest";
 import { connect, hello, released, stop } from "@arroxy/client/node/connect";
+import { readRegistryText } from "@arroxy/core/host";
 import { readLifecycle } from "@arroxy/contract/handshake";
 import { userDataFolder } from "@arroxy/os/dataFolder";
 import { lockHeld } from "@arroxy/os/lock";
@@ -492,7 +493,7 @@ it.runIf(onCiWindows)(
     const installed = path.join(s.dir, "installed");
     // Silent and per-user, into a folder of the test's own (`/D` goes last,
     // unquoted), with the switch WinGet's manifest adds, as old Arroxy's had.
-    await run(path.join(pack, "Arroxy-win-x64-Setup.exe"), ["/S", "--winget", `/D=${installed}`]);
+    await nsis(path.join(pack, "Arroxy-win-x64-Setup.exe"), ["/S", "--winget"], `/D=${installed}`);
     const uninstall = path.join(installed, "Uninstall Arroxy.exe");
     // What tells the core WinGet installed it, as old Arroxy's installer wrote it.
     const winget = path.join(installed, "installed-by-winget");
@@ -542,8 +543,7 @@ it.runIf(onCiWindows)(
       try {
         await Effect.runPromise(released(defaultData()));
       } finally {
-        // `_?=` keeps the uninstaller from running a copy of itself and returning at once.
-        await run(uninstall, ["/S", `_?=${installed}`]).catch(() => {});
+        await nsis(uninstall, ["/S"], `_?=${installed}`).catch(() => {});
         // What a failed uninstall left, which would make the next install WinGet's.
         await run("reg", ["delete", "HKCU\\Software\\Arroxy", "/v", "InstallSource", "/f"]).catch(
           () => {},
@@ -608,7 +608,7 @@ it.runIf(onCiWindows)(
     await keepUserPath();
     const s = sandbox();
     const installed = path.join(s.dir, "installed");
-    await run(path.join(pack, "Arroxy-win-x64-Setup.exe"), ["/S", `/D=${installed}`]);
+    await nsis(path.join(pack, "Arroxy-win-x64-Setup.exe"), ["/S"], `/D=${installed}`);
     const ps = (script: string, env: Record<string, string> = {}) =>
       run("powershell", ["-NoProfile", "-NonInteractive", "-Command", script], {
         env: { ...process.env, ...env },
@@ -804,14 +804,39 @@ it.runIf(process.platform === "linux")(
   },
 );
 
-// The Run key's value `name`, which a login starts the app from; none when
-// `reg` finds no such value.
+// The Run key's value `name`, which a login starts the app from, as `reg
+// query` prints its line; none when the key has no such value.  Read through
+// `reg export`, which writes UTF-16 (core's `readRegistryText`): `reg query`
+// prints in the console's code page, which turns a letter of the install
+// folder's path that the page lacks into `?`, so a check for the app's path
+// in it would pass whether the value stayed or not.
 const RUN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-const runEntry = (name: string) =>
-  run("reg", ["query", RUN_KEY, "/v", name]).then(
-    (r) => r.stdout,
-    () => undefined,
-  );
+const runEntry = async (name: string) =>
+  (await Effect.runPromise(readRegistryText(RUN_KEY)))
+    ?.split("\r\n")
+    .find((line) => line.trimStart().startsWith(`${name}    `));
+
+/**
+ * Runs an NSIS installer or uninstaller to its end with `last` (`/D=<folder>`
+ * or `_?=<folder>`) as its last word, unquoted, as NSIS takes both, and its
+ * own path quoted.  Node quotes an argument with a space: a quoted `_?=` is
+ * not taken, so the uninstaller runs a copy of itself from TEMP and returns
+ * at once, before it has removed anything (Windows 11 x64, from Node: 0.2 s,
+ * against 8 s unquoted), and a quoted `/D=` keeps the quote in the folder
+ * electron-builder's installer reads.
+ */
+const nsis = (exe: string, args: ReadonlyArray<string>, last: string) =>
+  new Promise<void>((done, fail) => {
+    const child = spawn(exe, [...args, last], {
+      argv0: `"${exe}"`,
+      windowsVerbatimArguments: true,
+      stdio: "ignore",
+    });
+    child.on("error", fail);
+    child.on("exit", (code) =>
+      code === 0 ? done() : fail(new Error(`${path.basename(exe)} exited with ${String(code)}`)),
+    );
+  });
 
 it.runIf(onCiWindows)(
   "start at login adds a Run entry named by the app's id, which starts the app hidden, and turning it off takes it away",
@@ -870,12 +895,13 @@ const installedWithStartAtLogin = async () => {
   await keepUserPath();
   const dir = sandbox().dir;
   const installed = path.join(dir, "installed");
-  const install = () => run(path.join(pack, "Arroxy-win-x64-Setup.exe"), ["/S", `/D=${installed}`]);
+  const install = () =>
+    nsis(path.join(pack, "Arroxy-win-x64-Setup.exe"), ["/S"], `/D=${installed}`);
   const id = "com.arroxy.app";
   // Start at login as the app writes it, which the test above shows.
   const on = `"${path.join(installed, "Arroxy.exe")}" --hidden`;
   onTestFinished(async () => {
-    await run(path.join(installed, "Uninstall Arroxy.exe"), ["/S", `_?=${installed}`]).catch(
+    await nsis(path.join(installed, "Uninstall Arroxy.exe"), ["/S"], `_?=${installed}`).catch(
       () => {},
     );
     await run("reg", ["delete", RUN_KEY, "/v", id, "/f"]).catch(() => {});
@@ -887,14 +913,14 @@ const installedWithStartAtLogin = async () => {
   await run("reg", ["add", RUN_KEY, "/v", id, "/t", "REG_SZ", "/d", on, "/f"]);
   return {
     install,
-    uninstall: () => run(path.join(installed, "Uninstall Arroxy.exe"), ["/S", `_?=${installed}`]),
+    uninstall: () => nsis(path.join(installed, "Uninstall Arroxy.exe"), ["/S"], `_?=${installed}`),
     // As another installer runs it (app-builder-lib 26.18.0,
     // `templates/nsis/include/installUtil.nsh`, `uninstallOldVersion`): a
     // copy outside the folder, which an update's uninstall moves aside whole.
     uninstallAsUpdate: async () => {
       const copy = path.join(dir, "old-uninstaller.exe");
       fs.copyFileSync(path.join(installed, "Uninstall Arroxy.exe"), copy);
-      await run(copy, ["/S", "/KEEP_APP_DATA", "/currentuser", "--updated", `_?=${installed}`]);
+      await nsis(copy, ["/S", "/KEEP_APP_DATA", "/currentuser", "--updated"], `_?=${installed}`);
     },
     startsAtLogin: async () => (await runEntry(id))?.includes(on) ?? false,
   };
@@ -913,6 +939,8 @@ it.runIf(onCiWindows)(
 
 it.runIf(onCiWindows)("an uninstall takes start at login away", async () => {
   const app = await installedWithStartAtLogin();
+  // Read where it is, so a read that finds nothing can't pass the test.
+  expect(await app.startsAtLogin()).toBe(true);
   await app.uninstall();
   expect(await app.startsAtLogin()).toBe(false);
 });
@@ -923,7 +951,7 @@ it.runIf(onCiWindows)(
     await keepUserPath();
     const s = sandbox();
     const installed = path.join(s.dir, "installed");
-    await run(path.join(pack, "Arroxy-win-x64-Setup.exe"), ["/S", `/D=${installed}`]);
+    await nsis(path.join(pack, "Arroxy-win-x64-Setup.exe"), ["/S"], `/D=${installed}`);
     const others = "%USERPROFILE%\\AppData\\Local\\Microsoft\\WindowsApps;C:\\Tools";
     await setUserPath(others, "ExpandString");
     const shell = appFolder(defaultData());
@@ -947,8 +975,7 @@ it.runIf(onCiWindows)(
       await app.evaluate(({ app: electronApp }) => electronApp.quit()).catch(() => {});
       await ended;
       await Effect.runPromise(released(defaultData()));
-      // `_?=` keeps the uninstaller from running a copy of itself and returning at once.
-      await run(path.join(installed, "Uninstall Arroxy.exe"), ["/S", `_?=${installed}`]);
+      await nsis(path.join(installed, "Uninstall Arroxy.exe"), ["/S"], `_?=${installed}`);
       expect(fs.existsSync(bin)).toBe(false);
       expect(fs.existsSync(keep)).toBe(true);
       expect(await rawUserPath()).toBe(`${others}\nExpandString`);
@@ -968,9 +995,9 @@ it.runIf(onCiWindows)(
     await keepUserPath();
     const installed = path.join(sandbox().dir, "installed");
     const install = (...args: ReadonlyArray<string>) =>
-      run(path.join(pack, "Arroxy-win-x64-Setup.exe"), ["/S", ...args, `/D=${installed}`]);
+      nsis(path.join(pack, "Arroxy-win-x64-Setup.exe"), ["/S", ...args], `/D=${installed}`);
     const uninstall = () =>
-      run(path.join(installed, "Uninstall Arroxy.exe"), ["/S", `_?=${installed}`]);
+      nsis(path.join(installed, "Uninstall Arroxy.exe"), ["/S"], `_?=${installed}`);
     const winget = () => fs.existsSync(path.join(installed, "installed-by-winget"));
     try {
       // That an install without the switch over WinGet's, as the app's own

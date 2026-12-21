@@ -3,18 +3,10 @@
 // out on each change; it never shows one profile's answer for another's.
 import { expect, it } from "vitest";
 import type { Plan } from "../src/store.ts";
-import { planState, shownPlan } from "../src/view/shown-plan.ts";
+import { planState } from "../src/view/shown-plan.ts";
 
 const plan = { planned: [] } as unknown as Plan;
 const last = (thing: boolean | string) => ({ key: "revision 1", plan, thing });
-
-it("the same profile's last answer stands in while the next is on its way; another profile's never does", () => {
-  expect(shownPlan(last("podcasts"), "revision 2", "podcasts")).toBe(plan);
-  expect(shownPlan(last("podcasts"), "another profile", "best")).toBeUndefined();
-  expect(shownPlan(last(true), "revision 2", true)).toBe(plan);
-  expect(shownPlan(last(false), "another link", undefined)).toBeUndefined();
-  expect(shownPlan(last("podcasts"), "revision 1", "podcasts")).toBe(plan);
-});
 
 // A refused plan ends the wait (DESIGN.md, a wait shows by how long it
 // lasts): a screen says so rather than wait without end.

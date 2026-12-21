@@ -311,6 +311,14 @@ components:
     typography: "{typography.body-md}"
     rounded: "{rounded.md}"
     height: 48px
+  field:
+    typography: "{typography.body-md}"
+    rounded: "{rounded.md}"
+    height: 32px
+  choice-track:
+    typography: "{typography.label-md}"
+    rounded: "{rounded.md}"
+    height: 32px
 ---
 
 # Arroxy's design
@@ -379,6 +387,8 @@ A progress bar is blue while its task runs and grey in every other state.
 A finished list's notice that it kept nothing (`nothing_kept`, `entries_wrong_kind`) shows on its row on a line under the state, as its words with the Info mark in the same grey as the state line, cut at the row's width; it changes neither the state's colour nor its icon.
 Its fix is in the details.
 
+A cancelled download's row reads dimmed: its title in `muted-foreground` at the normal weight and its picture faded to grey, so in Done what finished stands out from what the user ended, which is most of a busy morning's rows; its state keeps its icon and words.
+
 There is no separate "info" colour: a second blue can't be told from the primary on a 16 px icon.
 
 **Green (`success`)** confirms something the user just did or checked: a sign-in that works, a test that passed.
@@ -421,8 +431,8 @@ Grey words rather than lowered opacity, so the row still reaches 4.5:1.
 
 **Fields** (a text field, a select) sit on the page's own background inside a `field` border, never on a grey fill: a grey field reads as disabled.
 The border is 3:1 against the page in both themes (lightness 0.65 on white, 0.5 on the dark page), the floor for control borders; the lighter `input` grey is never the only thing that shows a control.
-An unchecked checkbox or switch, and a slider's track, is filled `field` too: the fill is the whole control, and `input` grey on white (1.2:1) made it read as disabled.
-An unchecked radio is an empty ring instead: a 2 px `field` border with no fill, as visible as the fill was, which reads as a choice not yet made, where a filled grey dot read as a choice already made; a checked radio fills `primary` with its dot.
+An unchecked switch, and a slider's track, is filled `field` too: the fill is the whole control, and `input` grey on white (1.2:1) made it read as disabled.
+An unchecked checkbox is an empty box, a `field` border with no fill, and an unchecked radio an empty ring, a 2 px `field` border: an empty mark reads as a choice not yet made, where a filled grey box or dot read as one already made, or as disabled; a checked one fills `primary` with its mark.
 
 **Secondary text.**
 Light muted grey is dark enough (lightness 0.5) to reach 4.5:1 on a muted bar and on the open row's blue tint, the strongest ground it sits on.
@@ -440,7 +450,7 @@ A screen that draws text in a new pair adds it there; the lint checks the file, 
 ## Typography
 
 **One family for the interface: Inter**, the variable font, bundled with the window (`@fontsource-variable/inter`, under the SIL Open Font Licence 1.1).
-It covers Latin, Cyrillic, Greek and Vietnamese, so ten of release 1's fourteen languages look the same on every OS, for a few hundred KB.
+It covers Latin, Cyrillic, Greek and Vietnamese, so eleven of release 1's sixteen languages look the same on every OS, for a few hundred KB.
 The phone web app is the same renderer and gets the same font.
 **Chinese, Japanese, Korean and Arabic use the system's own fonts**, through one stack per language on `:lang()` (`index.css`): Inter first for any Latin in the text, then that OS's named fonts for the script, before `system-ui`.
 A language's own stack keeps Japanese glyph shapes Japanese, where one shared stack would draw them in Chinese shapes.
@@ -468,7 +478,7 @@ A field the user types a path in shows its end as it opens.
 - 16 and 18 px for headings (`title-md` for a section or screen, `title-lg` for a task's or profile's name at the top of its view).
 
 Weights: 400 for text, 500 for controls and labels, 600 for headings.
-No all-caps labels, no letter-spacing tricks.
+No all-caps or small-caps labels, no letter-spacing tricks: a group's label is plain case, set apart by its size and weight.
 
 ## Layout
 
@@ -479,21 +489,32 @@ A task row's 6 px padding is the one exception, so a 36 px thumbnail fits 48 px.
 **Controls** are 32 px tall (28 px small, 24 px extra small inside a dense row, or for a support action under a screen's own, such as a failed start's Copy details); a target smaller than 24 px is spaced so a 24 px circle centred on it touches no other target (WCAG 2.5.8).
 
 **Each fact once per screen**, where it is acted on, plus the sidebar's badge that carries it to other screens.
+Done's rows name their site only while the downloads shown come from more than one: when every one shares a site, its name on each row is the same word over and over, and Browse by site says it once.
 A heading never repeats the item already highlighted in the sidebar or the list beside it; such a screen keeps its title as a heading only screen readers announce.
 
 **The field a bar exists for gets the width.**
 In a toolbar, the address or the search field grows; the rest shrinks to icons with hints or moves into a menu.
+The address keeps at least 350 px, the least that reads an address whole.
+Where the rest still doesn't fit beside it, the rest wraps to a second line, in the order it is read, so Tab follows the eye.
 
 **Coming is quiet, and never disabled.**
-Below the screens the sidebar lists the features Arroxy plans, as one group labelled Coming that folds as a whole, starts open and is remembered, with its count at the end.
-Bare stage labels (Soon, Planned, Later) divide its entries, which are smaller and dimmer than the screens but ordinary buttons: a disabled item can't take focus and reads as broken.
-The selected entry is the usual blue on the usual grey row; collapsed to icons, the group is one icon that opens a menu of the same entries.
+Below the screens the sidebar has one entry, Coming soon, smaller and dimmer than the screens, with the features' count at its end; it opens a menu of the features Arroxy plans, and collapsed to icons it is one icon that opens the same menu.
+Bare stage labels (Soon, Planned, Later) divide the menu's entries, which are ordinary items: a disabled item can't take focus and reads as broken.
+While a feature's page shows, the Coming soon entry is the usual blue on the usual grey row, and in the menu the feature is blue alone, its icon included, without the grey row, which in a menu is keyboard focus.
+Why one entry: eleven entries under six working screens made the sidebar read as a list of what Arroxy can't do yet.
 An entry opens a page: the mascot, a muted line for the stage, a heading that says what the feature will do (never its name, which the sidebar already shows), muted text, one outline button, "I want this", and links to the stage's other entries.
-A thumbs-up at the end of each entry, shown on hover and on keyboard focus (and beside each entry in the collapsed menu), votes for it: a voted entry keeps a small filled thumb.
-A first vote asks, in a popover by the entry or on the page, and says what a vote carries; it sends only on the user's yes, and "Don't ask again" in it makes later votes one click.
-A vote sent says "Noted" for a few seconds in a chip beside its entry (in the collapsed menu, which stays open for it, in the entry's row), never a toast and with no count; a vote that fails does say so in a toast. A vote is sent once: while it is on its way its thumb is disabled wherever the entry shows. The page says where asking is turned back on: Settings, Privacy, "Ask before sending a vote".
+A thumbs-up beside each entry of the menu votes for it: a voted entry keeps a small filled thumb.
+A first vote asks, on the entry's page, and says what a vote carries; it sends only on the user's yes, and "Don't ask again" in it makes later votes one click.
+A vote sent says "Noted" for a few seconds in a chip in the entry's row of the menu, which stays open for it, never a toast and with no count; a vote that fails does say so in a toast. A vote is sent once: while it is on its way its thumb is disabled wherever the entry shows. The page says where asking is turned back on: Settings, Privacy, "Ask before sending a vote".
 Where the core can send no feedback there are no thumbs and no button.
-Why: products that promise nothing look dead, and the group is shown to excite users, so it stays below what works and never competes with it.
+A language Arroxy has no words for gets the same vote as a small outline button, "Ask for {language}", at the end of the line that says so (Settings, Language; the import's preview).
+First start offers it once, as a line of its own, "Want Arroxy in {language}?", with Dismiss, while its Language row says the rest.
+Either way: the same first question and "Don't ask again", "Noted" for a few seconds in its place, then "Asked", with no count.
+Why: products that promise nothing look dead, and the entry is shown to excite users, so it stays below what works and never competes with it.
+
+**The sidebar's figure says what it counts.**
+While downloads are under way, the sidebar's foot shows how far they are, as words above a bar, and the words start with what is happening: "Downloading · 1 kB of 1.1 MB", or "Paused · …" while the downloads are paused.
+Why: a bare "1 kB of 1.1 MB" with a bar read as disk space.
 
 **Responsive by structure, not by shrinking type.**
 The sidebar collapses to icons from a visible button (and Cmd+B, named in its hint), remembers that, and still shows where the user is and the Needs you count, as a dot or a small badge.
@@ -511,7 +532,9 @@ Every pane is built the same, so it is learned once:
 
 - a header that names what it is about: its title, one line of context, and close, at the height of the screen's own bar, so the two borders meet in one line;
 - one body that scrolls;
-- a footer pinned to the bottom: the main action at its end, the pane's other actions on that button's arrow, and at its start only what the pane says nowhere else, such as when a question was asked.
+- a footer pinned to the bottom: the main action at its end, the pane's other actions on that button's arrow, and at its start only what the pane says nowhere else, such as what a question's Download makes ("1080p VP9, 1 sound track (Opus) · 57 kB"), with a problem or a verdict on a line under it, or, where the question picks no formats, when it was asked.
+
+A question opens with one line saying what to do ("Pick a quality, then Download."), never how many choices it holds: every choice is filled with its suggestion, so the count asks for work the user doesn't have to do.
 
 A hold only the user can lift, such as a download waiting for a sign-in, shows in the pane's body as a bordered block on the pane's own ground: its status line with the raised hand, what to do and what follows where the catalog has words for it, its progress where it has some, and the hold's fixes as outlined buttons under it.
 Why: a fix in the footer sits where a task's Download does and in its colour, so a person looking for it found nothing to do; the footer then carries the task's own actions, all outlined while the card is up.
@@ -552,12 +575,16 @@ No cards inside cards, no card per row (a list stays a list), no coloured glow, 
 
 ## Shapes
 
-- Buttons, tabs and badges are fully rounded, as the shadcn style the renderer was set up with (`base-rhea`) draws them.
+**A control's shape says what it is.**
+Buttons, tabs and badges are fully rounded; fields (a text field, a select, a text area) have 8 px corners; a choice of one of several is one joined track of outlined toggles, 8 px at its ends; an unchecked box is hollow (Colors, Fields).
+Why: when fields, selects and toggles took the buttons' pill too (the `base-rhea` style the renderer was set up with), a column of selects read as a column of buttons, nothing led, and every screen looked generated; the three shapes are the ones desktop apps use, so each is known before it is read.
+
 - Panels, the add box, popovers and dialogs: 10 px corners.
   Rows and thumbnails: 6 to 8 px.
   Progress bars: 4 px tall, fully rounded.
 - Icons come from one set, Lucide's outlines: 16 px in rows and buttons, 12 px in extra-small buttons.
 - Each section of the choices has its icon, the same wherever it shows: a choice group's heading in a profile, a list or a download's own choices, and the same section's heading in a download's question (part to download, subtitles, picture, sound, picture and sound together).
+- Every item of a ⋯ menu starts with its verb's icon, the one that verb has wherever it shows, an action's button and a row's own button included (`components/action-icon.tsx`, by the action's code): a column of marks lets the eye find a verb without reading the list, and one icon per verb is learned once.
 - The one exception is a service's or app's own mark, where a row or a button is about that service or app (About's GitHub and Discord, the browser tab of first start's demonstration, drawn as a browser draws one, and Agents' Add to an app buttons and its list of coding agents):
   Lucide has no glyph for a brand, so it is the single-colour mark, 16 px, in the text's colour: muted in a row, the label's on a button.
 
@@ -569,10 +596,27 @@ One shipped with half of them is unfinished.
 **A control's look says its weight.**
 One primary (filled) button per area.
 Secondary actions share one style, the outlined button.
-No bare-text button beside outlined ones.
-A list's filters are one joined group of toggles, so they read as a choice of what shows rather than as actions.
+No bare-text button: an action that stands on its own, at a row's end or under a section, is an outlined button, and a link-styled one sits only inside a line of text, where it reads as part of the sentence.
+A row as wide as its list, a disclosure (a control that shows or hides what follows it), a choice in a list, menu or tabs, a place in a nav or a breadcrumb and a name that opens or edits what it names (a channel's name, a profile's name over its choices, the profile a picker shows) are not actions of this kind and keep their own look.
+Two exceptions keep bare text.
+The add bar keeps old Arroxy's look, so the people who come from it find its front door unchanged.
+A choice row's actions on its own value (Edit your defaults, Make … your default, Follow your defaults, Back to built in) stay links under its source line, because they belong to that line and act on what it names, as a link in a sentence does; outlined, they would put a column of buttons on every row of a built-in profile.
+Every state a screen test checks fails on any other bare-text button (`packages/renderer/test/screens/bareText.ts`).
+Every choice of one of several (a list's filters, Theme, a list's one profile or several) is one joined track of outlined toggles, the `ToggleGroup` with `variant="outline"`, so it reads as one choice rather than as actions; the selected one is tinted blue with a blue ring.
 Rare actions (duplicate, reorder, hide) go into one "…" menu, as on a queue row.
 A status never looks like a button, and an editable field never looks disabled.
+
+**The add bar's tiles are the one place a button grows.**
+Under the paste box, the buttons that start a download (Download; or This video and The playlist; or One video and A playlist) are 56 px tiles with an 8 px radius, sharing the bar's width with the profile card, which takes their height.
+Choose first… and Several links are 32 px outlined tiles with a chevron, a row beneath them.
+A tile holds its icon, its title and, when it has a menu, its ▾; what the filled one will start is a line under the row, never only a hint.
+Every other button keeps the 32 px and the full rounding of Layout and Shapes.
+Why: adding a link is the app's one everyday job and the bar its front door, so its first press gets the biggest target, in the shape old Arroxy's users know; two tiles of one size side by side read as two ways to take the link, a video or its list, not an action and an extra; and a tile keeps its place and size while late facts change only its label (No button waits).
+
+**No button waits.**
+A download button works as soon as a link is in the box.
+Late facts fill a place kept for them and never move, remove or disable a control.
+A fact that changes what a button starts changes its label first.
 
 **Compact state markers are an icon with a hint**, not a text pill: the hint opens on hover and on keyboard focus, and the icon's accessible name carries the meaning.
 On a phone, where nothing hovers, a marker that matters shows its words.
@@ -608,13 +652,16 @@ Nothing is reachable only by hover or drag: a row's actions take focus, a border
   a list of titles, such as the chooser's, moves to the first row whose title starts with what is typed;
   Enter opens it, as a click does (a list's row opens its list's details;
   its entries show from its chevron, reached with the right arrow).
+  A finished download's file opens on a double-click and Cmd/Ctrl+O, and shows in its folder on Cmd/Ctrl+double-click and Cmd/Ctrl+Enter, as in Finder, Spotlight and Everything; a file's row in its details takes the same double-clicks, and a phone's double-tap does nothing more than its taps.
   In a row, the right arrow moves into its buttons and the left arrow back.
   Focus shows, and stays on its row when the list changes.
 - _Screen readers._
   A list whose rows hold buttons is a grid of rows with `aria-multiselectable` and each row's `aria-selected`; one without is a listbox.
   The number selected is announced, and the bulk bar is a labelled toolbar.
 - _Checkboxes and the bulk bar._
-  Checkboxes show on hover, on every row once several are selected, and always where nothing hovers.
+  Checkboxes show on hover, while the keyboard's focus is in the row, and on every row while a selection is on.
+  On a touch screen none show until a long-press on a row picks it and starts a selection; while it is on, a tap adds or removes a row, and every row shows its box until the last is deselected or ✕ ends it, as a phone's own lists do: a box on every picture all the time read as clutter.
+  A row's checkbox sits over the start of its picture, and a trouble's row, which has none, keeps that place free before its state's icon: a column of its own stayed empty wherever the checkbox hid, and on a phone it pushed every row's title a checkbox's width in.
   While several are selected, except while a list's row is picked alone, which shows its list's details, the bulk bar takes the filters' place on their one line, and the rows hide their own buttons: ✕ (Deselect, with Escape in its hint) and the count, the two actions that apply to the most rows, the rest under More, and those that delete last, after a gap.
   In less room the two go under More one by one, and then those that delete, last in it after a separator, so no action is ever cut off.
   An action that applies to fewer rows than are selected says how many ("Pause 8"), and its hint names them.

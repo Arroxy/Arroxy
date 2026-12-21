@@ -254,15 +254,21 @@ export const fieldFlags = (
     taken.add(folded(x.name));
     return true;
   });
+  // A lone `none`, on a choice that takes it, is the choice off, whatever
+  // kind of value the choice holds.
   const read = (f: Field, v: unknown) =>
     Array.isArray(v)
-      ? v.length > 0
-        ? v.map((x: string) => valueOf(f, x))
-        : undefined
+      ? v.length === 1 && v[0] === "none" && f.off === true
+        ? "none"
+        : v.length > 0
+          ? v.map((x: string) => valueOf(f, x))
+          : undefined
       : Option.isOption(v) && Option.isSome(v)
         ? typeof v.value === "boolean"
           ? v.value
-          : valueOf(f, v.value as string)
+          : v.value === "none" && f.off === true
+            ? "none"
+            : valueOf(f, v.value as string)
         : undefined;
   return {
     flags: Object.fromEntries(
@@ -270,7 +276,11 @@ export const fieldFlags = (
         const { field: f, key, name } = x;
         const said =
           f.takes.includes("boolean") && f.words.length === 0 ? ["true", "false"] : f.words;
-        const words = o.ask === true && typesWhole(x) ? [...said, "ask"] : said;
+        const words = [
+          ...said,
+          ...(o.ask === true && typesWhole(x) ? ["ask"] : []),
+          ...(f.off === true ? ["none"] : []),
+        ];
         const hint =
           f.instant === true
             ? f.key === "before"

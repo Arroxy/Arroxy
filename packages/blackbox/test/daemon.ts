@@ -196,18 +196,21 @@ const takeEverything = (dataFolder: string) =>
     ),
   );
 
-// A test core, which has the fixture site among its sites; `fixtureSite:
-// false` starts one as a user's core is, without it.  Its home is a temp
+// A test core, which has the fixture site among its sites and every area
+// on; `fixtureSite: false` starts one without the site, and `allAreas:
+// false` one that turns off what a release does, as a user's core is.  Its home is a temp
 // folder of its own, or `home`, which a test fills first.
 export const startDaemon = (
   dataFolder: string,
   args: ReadonlyArray<string> = [],
   {
     fixtureSite = true,
+    allAreas = true,
     home = tempFolder("home"),
     profile = true,
   }: {
     readonly fixtureSite?: boolean;
+    readonly allAreas?: boolean;
     readonly home?: string;
     readonly profile?: boolean;
   } = {},
@@ -218,6 +221,7 @@ export const startDaemon = (
     dataFolder,
     "--no-tool-search",
     ...(fixtureSite ? ["--fixture-site"] : []),
+    ...(allAreas ? ["--all-areas"] : []),
   ];
   const child = spawn(runtime, [main, ...flags, ...args], {
     env: { ...daemonEnvironment(home), ...runtimeEnvironment },

@@ -459,53 +459,11 @@ export const pasteOffers = (
 };
 
 /**
- * A pasted list's Download, its ▾'s name and its Add without starting, in
- * words. `howMany`: the list task's How many as the core resolved it, absent
- * while Automatic leaves the core to bound it; `kept`: how many entries its
- * `accept` keeps, had ones included, as its size counts them, undefined when
- * that count is unknown; `starts`: the downloads that makes, less those the
- * duplicates choice skips; `total`: the entries its site says the list has;
- * `word`: what it calls them. They say "all" under How many All, never under
- * a number, and under Automatic only while the count is unknown or reaches
- * `total`; otherwise the downloads it starts, as a link's Download says them.
+ * A paste's figures, as the core counts them on its look-up add
+ * (`AddRecord.paste`), but which links were left out: those are each add's
+ * own inputs, which `pasteNotAdded` reads.
  */
-export const listDownloadWords = (
-  t: ValueWords["t"],
-  {
-    howMany,
-    kept,
-    starts,
-    total,
-    word,
-  }: {
-    readonly howMany: number | "all" | undefined;
-    readonly kept: number | undefined;
-    readonly starts: number | undefined;
-    readonly total: number | undefined;
-    readonly word: string;
-  },
-): { readonly download: string; readonly more: string; readonly paused: string } => {
-  const all =
-    howMany === undefined
-      ? kept === undefined || (total !== undefined && kept >= total)
-      : howMany === "all";
-  if (all) {
-    const counted = { known: starts === undefined ? "no" : "yes", count: starts ?? 0 };
-    return {
-      download: t("add.downloadAll", counted),
-      more: t("add.moreWaysAll", { word }),
-      paused: t("add.pausedAll", counted),
-    };
-  }
-  return {
-    download: t("add.download", { count: starts ?? 0, changes: 0 }),
-    more: t("question.moreWays"),
-    paused: t("add.paused"),
-  };
-};
-
-/** A paste's figures, as the core counts them on its look-up add (`AddRecord.paste`). */
-export type Figures = NonNullable<Add["paste"]>;
+export type Figures = Omit<NonNullable<Add["paste"]>, "notAddedInputs">;
 
 /**
  * The paste's figures: its one add's, or, where a paste still holds several
@@ -536,6 +494,9 @@ export const pasteFigures = (paste: ReadonlyArray<Add>): Figures | undefined => 
     ...(biggest ? { biggest } : {}),
     word: fs.every((f) => f.word === fs[0]!.word) ? fs[0]!.word : "downloads",
     lists: fs.flatMap((f) => f.lists),
+    ...(fs.every((f) => f.keeps !== undefined && f.keeps === fs[0]!.keeps)
+      ? { keeps: fs[0]!.keeps }
+      : {}),
   } as Figures;
 };
 
@@ -548,26 +509,20 @@ export type NotAdded = {
 };
 
 /**
- * The links of the paste its adds left out, in the order pasted: each input
- * with no row of its own, a repeat (`repeats`) saying which row makes its
- * download, any other one a link no downloader takes. A link is numbered
- * by its place in its add's inputs, as its row is.
+ * The links of the paste its adds left out, as each add's figures name them
+ * (`notAddedInputs`), in the order pasted: a repeat (`repeats`) saying which
+ * of the paste's links makes its download, when one does, any other one a
+ * link no downloader takes. A link is numbered by its place in its add's
+ * inputs, as its row is.
  */
-export const pasteNotAdded = (
-  paste: ReadonlyArray<Add>,
-  rows: ReadonlyArray<Task>,
-): ReadonlyArray<NotAdded> =>
+export const pasteNotAdded = (paste: ReadonlyArray<Add>): ReadonlyArray<NotAdded> =>
   paste.flatMap((a) =>
-    a.spec.inputs.flatMap((input, i) => {
-      if (rows.some((t) => t.add === a.ref.key && t.inputIndex === i)) return [];
+    (a.paste?.notAddedInputs ?? []).map((i) => {
       const r = a.repeats.find((p) => p.input === i);
-      const of = r ? rows.find((t) => t.ref.id === r.task)?.inputIndex : undefined;
-      return [
-        {
-          n: i + 1,
-          link: inputText(input as Task["input"]),
-          ...(r ? { repeat: of === undefined ? {} : { of: of + 1 } } : {}),
-        },
-      ];
+      return {
+        n: i + 1,
+        link: inputText(a.spec.inputs[i] as Task["input"]),
+        ...(r ? { repeat: r.of === undefined ? {} : { of: r.of + 1 } } : {}),
+      };
     }),
   );

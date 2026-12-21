@@ -30,6 +30,8 @@ import ptBR from "./locales/pt-BR.json" with { type: "json" };
 import fr from "./locales/fr.json" with { type: "json" };
 import zhHans from "./locales/zh-Hans.json" with { type: "json" };
 import ru from "./locales/ru.json" with { type: "json" };
+import zhHant from "./locales/zh-Hant.json" with { type: "json" };
+import pl from "./locales/pl.json" with { type: "json" };
 
 /** One release's notes as the record serves them: paragraphs of news above it all, then each kind's entries. */
 export type ReleaseNotes = typeof NotesRelease.strict.Type;
@@ -69,8 +71,32 @@ export const decodeReleases = Schema.decodeUnknownSync(Schema.Array(NotesRelease
 /** The build's notes; its words are English's, and a language joins them as its catalog does. */
 export const shippedNotes: NotesData = {
   structure: decodeStructure(structure),
-  words: { en, uk, ar, ru, "zh-Hans": zhHans, fr, "pt-BR": ptBR, es, de, tr, nl, it, ja, ko },
+  words: {
+    en,
+    uk,
+    ar,
+    ru,
+    "zh-Hans": zhHans,
+    fr,
+    "pt-BR": ptBR,
+    es,
+    de,
+    tr,
+    nl,
+    it,
+    ja,
+    ko,
+    "zh-Hant": zhHant,
+    pl,
+  },
 };
+
+/**
+ * The languages Arroxy has words for: the core's catalog's, which every
+ * client's catalogs match (scripts/release-notes.test.ts holds them to the
+ * client's list), so a language a build adds counts here with no edit.
+ */
+export const shippedLanguages: ReadonlyArray<string> = Object.keys(shippedNotes.words);
 
 /** A version as a catalog key: its dots can't be, since a key's path is dotted. */
 export const versionKey = (version: string) => `v${version.replaceAll(/[.-]/g, "_")}`;

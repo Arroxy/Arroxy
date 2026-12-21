@@ -6,9 +6,13 @@
 // the loopback WebSocket, sent on with the renderer's own origin, which the
 // daemon requires; `/core/prove` makes the client's proof with the daemon's
 // token, which stays in this process, as the shell's does for its window
-// (ARCHITECTURE.md, Security).  Only for a dev data folder: never the real
-// per-user one, which holds a real user's downloads.
+// (ARCHITECTURE.md, Security); `/core/play/…` is a GET or HEAD of the
+// daemon's playback path `/play/…`, sent on as a media element's own, with
+// no origin, and answered as the daemon answers it.  Nothing else of the
+// daemon is reachable.  Only for a dev data folder: never the real per-user
+// one, which holds a real user's downloads.
 
+import * as http from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import * as fs from "node:fs";
 import * as net from "node:net";
@@ -27,6 +31,7 @@ import { readDiscovery } from "@arroxy/os/discovery";
 /** The paths the renderer reaches the core at, on its own origin. */
 export const CORE_SOCKET = "/core/socket";
 export const CORE_PROVE = "/core/prove";
+export const CORE_PLAY = "/core/play/";
 
 const checkout = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -75,21 +80,40 @@ export const devData = (data?: string): string => {
 };
 
 const loopbackNames = new Set(["localhost", "127.0.0.1", "[::1]"]);
+// Whether a request comes from this computer and names this server by a
+// loopback name, never one a rebound DNS name could give; and that name.
+const loopbackCall = (req: IncomingMessage) => {
+  const from = req.socket.remoteAddress ?? "";
+  const host = req.headers.host ?? "";
+  return (from === "::1" || from.startsWith("127.") || from.startsWith("::ffff:127.")) &&
+    loopbackNames.has(URL.parse(`http://${host}`)?.hostname ?? "")
+    ? host
+    : undefined;
+};
+
 /**
  * Whether a request came from a page this server served, on this computer:
  * its connection is from loopback, it names this server by a loopback name,
  * never one a rebound DNS name could give, and its origin is that address.
  */
 export const ownPage = (req: IncomingMessage) => {
-  const from = req.socket.remoteAddress ?? "";
-  const host = req.headers.host ?? "";
+  const host = loopbackCall(req);
   const scheme = (req.socket as { encrypted?: boolean }).encrypted ? "https" : "http";
-  return (
-    (from === "::1" || from.startsWith("127.") || from.startsWith("::ffff:127.")) &&
-    loopbackNames.has(URL.parse(`http://${host}`)?.hostname ?? "") &&
-    req.headers.origin === `${scheme}://${host}`
-  );
+  return host !== undefined && req.headers.origin === `${scheme}://${host}`;
 };
+
+/**
+ * `ownPage`, or a GET or HEAD the browser says its own page sent: a browser
+ * sends no origin with a page's own GET, such as a video's, but says where
+ * it came from in `Sec-Fetch-Site`, which no page can set.  Only for reads
+ * of the playback path, which change nothing.
+ */
+const ownPageRead = (req: IncomingMessage) =>
+  ownPage(req) ||
+  ((req.method === "GET" || req.method === "HEAD") &&
+    loopbackCall(req) !== undefined &&
+    req.headers.origin === undefined &&
+    req.headers["sec-fetch-site"] === "same-origin");
 
 const body = (req: IncomingMessage) =>
   new Promise<string>((done, fail) => {
@@ -168,6 +192,62 @@ const tunnel = async (data: string, req: IncomingMessage, client: Duplex) => {
   socket.on("close", end);
 };
 
+// The request headers a media read needs, which go on to the daemon; any
+// other, the page's cookies and origin included, stays here.
+const playHeaders = /^(range|if-range|accept|accept-encoding)$/i;
+
+// What may follow `/core/play/`: a playback's id, then a path inside it with
+// no `.` or `..` step, even an encoded one, so nothing but a playback's own
+// files is reached through it.
+const playPath = (rest: string) => {
+  const path = rest.split(/[?#]/, 1)[0]!;
+  let plain: string;
+  try {
+    plain = decodeURIComponent(path);
+  } catch {
+    return false;
+  }
+  return /^[0-9a-f]{32}\//.test(path) && !plain.split(/[/\\]/).some((step) => /^\.\.?$/.test(step));
+};
+
+// `/core/play/…`: the daemon's `/play/…` as the renderer's player reads it in
+// the app, at the daemon's own loopback name, the answer streamed back as it
+// comes.
+const play = async (data: string, req: IncomingMessage, res: ServerResponse) => {
+  const refuse = (status: number) => {
+    res.statusCode = status;
+    res.end();
+  };
+  if (req.method !== "GET" && req.method !== "HEAD") return refuse(ownPage(req) ? 405 : 403);
+  if (!ownPageRead(req)) return refuse(403);
+  const rest = req.url!.slice(CORE_PLAY.length);
+  if (!playPath(rest)) return refuse(404);
+  const url = await Effect.runPromise(loopbackEndpoint(data, "shell"));
+  const port = typeof url === "string" ? Number(new URL(url).port) : undefined;
+  if (port === undefined) return refuse(503);
+  const daemon = http.request(
+    {
+      host: LOOPBACK_HOST,
+      port,
+      method: req.method,
+      path: `/play/${rest}`,
+      headers: {
+        ...Object.fromEntries(Object.entries(req.headers).filter(([k]) => playHeaders.test(k))),
+        host: `${LOOPBACK_HOST}:${port}`,
+      },
+    },
+    (answer) => {
+      res.writeHead(answer.statusCode ?? 502, answer.headers);
+      answer.pipe(res);
+      answer.on("error", () => res.destroy());
+    },
+  );
+  daemon.on("error", () => (res.headersSent ? res.destroy() : refuse(502)));
+  // A player that stops reading, as on a seek, ends the daemon's read too.
+  res.on("close", () => daemon.destroy());
+  daemon.end();
+};
+
 type Server = {
   readonly middlewares: {
     use: (f: (req: IncomingMessage, res: ServerResponse, next: () => void) => void) => void;
@@ -180,6 +260,7 @@ type Server = {
 const serve = (data: string) => (server: Server) => {
   server.middlewares.use((req, res, next) => {
     if (req.url === CORE_PROVE) void prove(data, req, res);
+    else if (req.url?.startsWith(CORE_PLAY)) void play(data, req, res).catch(() => res.destroy());
     else next();
   });
   server.httpServer?.on("upgrade", (req, socket) => {

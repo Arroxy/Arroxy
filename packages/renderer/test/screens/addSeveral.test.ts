@@ -4,7 +4,7 @@
 // Shows: queue.
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";
-import { journey, pasteRow, routeCore } from "./journey.ts";
+import { journey, pasteLinks, pasteRow, routeCore } from "./journey.ts";
 import { expect, launch } from "./window.ts";
 
 let browser: Browser;
@@ -20,19 +20,18 @@ const bookmarks = `<!DOCTYPE NETSCAPE-Bookmark-file-1>
 <DT><A HREF="http://other.example/x">Some page</A>
 </DL>`;
 
-test("the hint under the bar says Several links takes a list or a file of links; Several links, pressed while its composer is open, finds typed and opened or dropped links once each, groups them by site with the links no known site claims unticked in their own group, opens a group to untick one link, and looks up only the ticked links as the paste, then empty and closed, opened again before the core answers staying open with what is typed in it; its ✕ closes it with nothing added, and while a paste waits it says Look up replaces it", async () => {
+test("the Several links tile's hint says it takes a list or a file of links; Several links, pressed while its composer is open, finds typed and opened or dropped links once each, groups them by site with the links no known site claims unticked in their own group, opens a group to untick one link, and looks up only the ticked links as the paste, then empty and closed, opened again before the core answers staying open with what is typed in it; its ✕ closes it with nothing added, and while a paste waits it says Look up replaces it", async () => {
   const { page, a11y } = await journey(browser, "fresh");
   const core = await routeCore(page);
   const several = page.getByRole("button", { name: "Several links", exact: true });
   const pane = page.getByRole("complementary", { name: "Add several links" });
   const box = pane.getByRole("textbox", { name: "Links, or any text with links in it" });
   const lookUp = pane.getByRole("button", { name: /^Look up/ });
-  // Under the bar, the hint says several links are welcome.
-  await expect(
-    page.locator("p", {
-      hasText: "anywhere in the window. Several links takes a list or a file of them.",
-    }),
-  ).toBeVisible();
+  // Its hint says several links are welcome.
+  await several.hover();
+  await expect(page.locator("[data-slot=tooltip-content][data-open]")).toHaveText(
+    "Add a list of links, any text with links in it, or a file of them",
+  );
   await several.click();
   await expect(several).toHaveAttribute("aria-pressed", "true");
   await expect(box).toBeFocused();
@@ -88,8 +87,8 @@ test("the hint under the bar says Several links takes a list or a file of links;
   await several.click();
   await box.fill("http://fixture.test/item/q004");
   added.release();
-  // The bar's Paste waits while a look-up is on its way.
-  await expect(page.getByRole("button", { name: "Paste", exact: true })).toBeEnabled();
+  // The bar's ✕ waits while a look-up is on its way.
+  await expect(page.getByRole("button", { name: "Clear the pasted links" })).toBeEnabled();
   await expect(box).toHaveValue("http://fixture.test/item/q004");
   await expect(pane.getByText("bookmarks.html")).toHaveCount(0);
   await expect(pane.getByText("Look up replaces the 2 waiting links")).toBeVisible();
@@ -123,7 +122,7 @@ test("a look-up's paste that shows after Several links was opened again leaves t
   await expect(page.getByText("2 links you pasted").first()).toBeVisible();
   await expect(box).toHaveValue("http://fixture.test/item/q004");
   added.release();
-  await expect(page.getByRole("button", { name: "Paste", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Clear the pasted links" })).toBeEnabled();
   await expect(box).toHaveValue("http://fixture.test/item/q004");
 });
 
@@ -153,7 +152,7 @@ test("a paste of several links some of which no known site claims opens Several 
   await expect(pane).toHaveCount(0);
 });
 
-test("while Several links' pane is open the bar narrows, its field reading Paste links and its hint saying the keys paste anywhere; in the composer Enter looks up the ticked links, the composer coming back with them when the core refuses, and Shift+Enter starts a new line, which a hint under the box says, and a pasted list's door is named by its list", async () => {
+test("while Several links' pane is open the bar narrows, its field reading Paste links; in the composer Enter looks up the ticked links, the composer coming back with them when the core refuses, and Shift+Enter starts a new line, which a hint under the box says, and a pasted list's door is named by its list", async () => {
   const { page } = await journey(browser, "fresh");
   const core = await routeCore(page);
   const field = page.getByRole("textbox", { name: "Links to download" });
@@ -161,8 +160,6 @@ test("while Several links' pane is open the bar narrows, its field reading Paste
   await page.getByRole("button", { name: "Several links", exact: true }).click();
   const pane = page.getByRole("complementary", { name: "Add several links" });
   await expect(field).toHaveAttribute("placeholder", "Paste links");
-  await expect(page.locator("p", { hasText: "anywhere pastes" })).toBeVisible();
-  await expect(page.locator("p", { hasText: "Several links takes a list" })).toHaveCount(0);
   const box = pane.getByRole("textbox", { name: "Links, or any text with links in it" });
   await expect(box).toHaveAccessibleDescription(/looks up the links.*starts a new line/);
   await box.fill("http://fixture.test/list/playlist");
@@ -228,4 +225,70 @@ test("a file dropped outside the composer's box while a pane is open is left alo
   await pane.locator("header").dispatchEvent("drop", { dataTransfer: dropped });
   await expect(pane.getByText("links.txt")).toHaveCount(0);
   await expect(pane).toBeVisible();
+});
+
+test("Several links says on each link's row and in its count which links you have and which are already in Downloads, whose Show opens that download, and counts a link as had once its download finishes, with the window open or closed", async () => {
+  const { page } = await journey(browser, "fresh", { everything: true });
+  const download = page.getByRole("button", { name: "Download", exact: true, disabled: false });
+  await pasteLinks(page, "http://fixture.test/item/p001");
+  await download.click();
+  await expect(page.getByText("1 download finished.")).toBeVisible();
+  await pasteLinks(page, "http://fixture.test/item/p002");
+  await page.getByRole("button", { name: "More ways: Download", disabled: false }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /^Add without starting/ })
+    .click();
+  await expect(page.locator("[role=row][data-key]", { hasText: "Paused" })).toBeVisible();
+
+  const several = page.getByRole("button", { name: "Several links", exact: true });
+  const pane = page.getByRole("complementary", { name: "Add several links" });
+  await several.click();
+  await pane
+    .getByRole("textbox", { name: "Links, or any text with links in it" })
+    .fill(
+      "http://fixture.test/item/p001\nhttp://fixture.test/item/p002\nhttp://fixture.test/item/p003",
+    );
+  await expect(
+    pane.getByText("3 links found · you have 1 of them · 1 already in Downloads"),
+  ).toBeVisible();
+  const groups = pane.getByRole("list", { name: "Links by site" });
+  await groups.getByRole("button", { name: /^Fixture site/, expanded: false }).click();
+  const row = (id: string) =>
+    groups
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("checkbox", { name: `http://fixture.test/item/${id}` }) })
+      .filter({ hasNot: page.getByRole("list") });
+  await expect(row("p001")).toContainText("You have it");
+  await expect(row("p002")).toContainText("Already in Downloads");
+  await expect(row("p003")).not.toContainText(/You have it|Already in Downloads/);
+  await row("p002").getByRole("button", { name: "Show the copy in Downloads" }).click();
+  const details = page.getByRole("complementary", { name: /^Download details/ });
+  await expect(details).toContainText("Paused");
+  // Resumed from Downloads while the window is open, the copy finishes and
+  // the window says you have it.
+  await several.click();
+  await expect(
+    pane.getByText("3 links found · you have 1 of them · 1 already in Downloads"),
+  ).toBeVisible();
+  const paused = page
+    .getByRole("grid", { name: "Downloads" })
+    .getByRole("rowgroup")
+    .filter({ hasText: "Paused" })
+    .locator("[role=row][data-key]");
+  await paused.getByRole("button", { name: /^More for / }).click();
+  await page
+    .getByRole("menu")
+    .getByRole("menuitem", { name: /^Resume/ })
+    .first()
+    .click();
+  await expect(pane.getByText("3 links found · you have 2 of them")).toBeVisible();
+  // One downloaded while the window is closed, Downloads empty again as
+  // when it was last asked, counts once it is open again.
+  await pane.getByRole("button", { name: "Close Several links" }).click();
+  await pasteLinks(page, "http://fixture.test/item/p003");
+  await download.click();
+  await expect(page.getByText("3 downloads finished.")).toBeVisible();
+  await several.click();
+  await expect(pane.getByText("3 links found · you have 3 of them")).toBeVisible();
 });

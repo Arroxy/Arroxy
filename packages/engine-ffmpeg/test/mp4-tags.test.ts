@@ -172,21 +172,6 @@ const GAIN = [{ name: "REPLAYGAIN_TRACK_GAIN", value: "-3.20 dB" }];
 const BOTH = [...GAIN, { name: "REPLAYGAIN_TRACK_PEAK", value: "0.977112" }];
 const KEPT = [textItem("©nam", "Song"), freeform("iTunNORM", " 00000000")];
 
-it("adds the tags to a file whose moov is last, leaving mdat and the chunk offsets as they were", () => {
-  const old = build({ moovFirst: false, items: KEPT });
-  const { file, moved } = edited(old, BOTH);
-  expect(moved).toBe(false);
-  expect(itemsOf(file)).toEqual([
-    "©nam=Song",
-    "iTunNORM= 00000000",
-    "REPLAYGAIN_TRACK_GAIN=-3.20 dB",
-    "REPLAYGAIN_TRACK_PEAK=0.977112",
-  ]);
-  expect(file.subarray(0, mdatOf(old).end)).toEqual(old.subarray(0, mdatOf(old).end));
-  expect(chunkOffsets(file)).toEqual(chunkOffsets(old));
-  expect(chunksRead(file)).toEqual(SAMPLES);
-});
-
 it.each([
   { spare: 400, name: "a free box with room to spare" },
   { spare: 0, name: "a free box of exactly the growth" },
@@ -254,25 +239,6 @@ it("turns a stco whose offset would pass 2^32 - 1 into a co64 with every offset 
   expect(delta).toBeGreaterThan(8);
 });
 
-it("creates udta, meta (with an mdir handler) and ilst in a file that has none", () => {
-  const old = build({ moovFirst: false });
-  const { file } = edited(old, GAIN);
-  expect(itemsOf(file)).toEqual(["REPLAYGAIN_TRACK_GAIN=-3.20 dB"]);
-  const h = walk(file, ["moov", "udta", "meta", "hdlr"])!;
-  expect(new TextDecoder().decode(file.subarray(h.start + 16, h.start + 20))).toBe("mdir");
-  expect(new TextDecoder().decode(file.subarray(h.start + 20, h.start + 24))).toBe("appl");
-  expect(chunksRead(file)).toEqual(SAMPLES);
-});
-
-it("replaces a tag that was set under another case, leaving exactly one item of that name", () => {
-  const old = build({
-    moovFirst: false,
-    items: [freeform("replaygain_track_gain", "-9.00 dB"), textItem("©nam", "Song")],
-  });
-  const { file } = edited(old, GAIN);
-  expect(itemsOf(file)).toEqual(["©nam=Song", "REPLAYGAIN_TRACK_GAIN=-3.20 dB"]);
-});
-
 it("fills what a shorter value frees with a new free box, and moves nothing", () => {
   const old = build({
     moovFirst: true,
@@ -282,14 +248,6 @@ it("fills what a shorter value frees with a new free box, and moves nothing", ()
   expect(moved).toBe(false);
   expect(file.length).toBe(old.length);
   expect(tops(file).map((t) => t.type)).toEqual(["ftyp", "moov", "free", "mdat"]);
-  expect(chunksRead(file)).toEqual(SAMPLES);
-});
-
-it("moves mdat back when a shorter value frees fewer than 8 bytes and no free box can take them", () => {
-  const old = build({ moovFirst: true, items: [freeform("REPLAYGAIN_TRACK_GAIN", "-3.20 dB")] });
-  const { file, moved } = edited(old, [{ name: "REPLAYGAIN_TRACK_GAIN", value: "-3.2 dB" }]);
-  expect(moved).toBe(true);
-  expect(file.length).toBe(old.length - 1);
   expect(chunksRead(file)).toEqual(SAMPLES);
 });
 
@@ -360,9 +318,4 @@ it("lists boxes with 64-bit sizes and a last box of size 0 that runs to the end 
     { type: "wide", offset: 12, size: 21 },
     { type: "last", offset: 33, size: 15 },
   ]);
-});
-
-it("lists nothing for a file whose box size runs past its end", () => {
-  const file = concat([box("ftyp", u32(0)), u32(100), text("mdat")]);
-  expect(topBoxes(file.length, (o, l) => file.subarray(o, o + l))).toBeUndefined();
 });

@@ -114,7 +114,15 @@ export type DownloaderClass =
   // got no answer at all (the name didn't resolve, nothing listened, the
   // connection timed out or was cut), as when this computer is offline or
   // its network blocks the site, never a site's own answer such as a 503.
-  | { readonly _tag: "backoff"; readonly after?: number; readonly noAnswer?: true }
+  // `unresolved`, only with `noAnswer`: the name didn't resolve, `host` when
+  // the tool named it; a host that doesn't exist, or a computer whose
+  // network is away, which only Sites, asking the name servers, tells apart.
+  | {
+      readonly _tag: "backoff";
+      readonly after?: number;
+      readonly noAnswer?: true;
+      readonly unresolved?: { readonly host?: string };
+    }
   | {
       readonly _tag: "cooldown";
       readonly after?: number; // ms
@@ -122,8 +130,15 @@ export type DownloaderClass =
       // of request the adapter knows the site limits apart.
       readonly on: "site" | "account" | { readonly request: string };
       readonly host?: string;
+      // The site refused this network rather than asking it to slow down,
+      // as a 403 or 412 to its own page, or the tool's own "your IP may be
+      // blocked": no sign-in gets past it, only the site letting up or
+      // another route.  Held as any cooldown is, worded as a block.
+      readonly blocked?: true;
     }
-  | { readonly _tag: "not_yet"; readonly at?: string }; // a premiere, an item the site serves later
+  // A premiere, an item the site serves later; `liveRecording`: an ended live
+  // stream whose recording the site is still making.
+  | { readonly _tag: "not_yet"; readonly at?: string; readonly liveRecording?: true };
 // What the site said it serves only to some signed-in accounts: anyone
 // signed in, one old enough, its members, the accounts its owner lets in.
 export type WallReason = "sign_in" | "age" | "members" | "private";
@@ -161,7 +176,12 @@ export type ProcessorClass =
 export interface EngineError<Class> extends Coded {
   readonly _tag: "engine_error";
   readonly class: Class;
-  readonly raw?: string; // the tool's own output, only for an unrecognized error
+  readonly raw?: string; // the tool's own output, for an error it doesn't recognize or a line the code alone loses
+  // Where a site refused or turned a downloader away, the site's or the
+  // tool's own words for it as a person reads them: one line, without the
+  // tool's prefixes or its advice about its own flags.  A site's text,
+  // which the core bounds and rids of secrets before any client sees it.
+  readonly said?: string;
 }
 // Removed at its site: an outcome, never a class, so no fallback tries it.
 export interface Gone {
@@ -378,6 +398,10 @@ export interface Offer {
   readonly streamedOnly?: true;
   readonly description?: string;
   readonly duration?: number; // whole ms, where the site says
+  // The stretch of the item its link names, as a clip's names a stretch of
+  // its video: the plan takes it as the part, Arroxy's pick, unless a
+  // person sets one.  `duration` and the formats are the whole item's.
+  readonly section?: Range;
   readonly chapters?: ReadonlyArray<Chapter>; // in order, in whole ms
   readonly thumbnails?: ReadonlyArray<Thumbnail>; // the best last
   // Set when the link is a list: its header as the listing reported it.  A
@@ -578,6 +602,8 @@ export interface Declared {
   readonly seeds: boolean;
   // Its calls may ask for their site's proof (`Run.siteProof`).
   readonly siteProofs?: true;
+  // Its instance implements `play` (`Instance.play`).
+  readonly plays?: true;
   // The sites whose user's own key (the `site_key.<site>` setting) it takes,
   // in `Run.siteKey`; no other downloader is given the key.
   readonly ownKeys?: ReadonlyArray<string>;

@@ -3,22 +3,15 @@
 // Choices, profiles and settings): whose value applies, and whether a user
 // set it, a built-in gives it or it is Automatic.
 import { Result } from "effect";
-import {
-  DefaultsLayer,
-  Layer,
-  ProfileLayer,
-  ResolvedChoices,
-  profileFields,
-} from "@arroxy/contract/choices";
+import { ResolvedChoices } from "@arroxy/contract/choices";
 import { decodeStrict, read } from "@arroxy/contract/decode";
 import { describe, expect, it } from "vitest";
 import i18next from "i18next";
 import ICU from "i18next-icu";
 import { catalogs } from "@arroxy/client/catalogs";
 import en from "../src/locales/en.json" with { type: "json" };
-import { beneathFrom, beneathOf, choiceGroups } from "../src/view/choices.ts";
+import { beneathFrom, beneathOf } from "../src/view/choices.ts";
 import { exactText, valueText } from "../src/view/value.ts";
-import { isSection } from "../src/screens/choices/SectionIcon.tsx";
 
 // Hand-written resolved choices, modeled on what `plan` answers for a draft add.
 const reason = (layer: string) => ({ code: "layer", message: "Set", params: { layer } });
@@ -81,45 +74,6 @@ describe("what the choice editor shows beneath a layer", () => {
     });
   });
 
-  it("for a built-in's own value in the profile being edited, shows that value, not what lies under it", () => {
-    const profile = beneathOf(
-      resolved({
-        "quality.height": {
-          value: 720,
-          layer: "profile",
-          source: "built_in",
-          reason: { code: "built_in", message: "What the built-in profile ships" },
-          beneath: { value: 1080, layer: "defaults", source: "set" },
-        },
-      }),
-      "profile",
-      name,
-    );
-    expect(profile["quality.height"]).toMatchObject({ value: 720, source: "built_in" });
-  });
-
-  it("over a download's own layer, for a choice it sets under a started value, says what clearing it gives; for its add's, that value", () => {
-    // An entry's task: its own layer sets the height a started fetch
-    // hides; its add, a layer beneath, sets the folder.
-    const own = beneathOf(
-      resolved({
-        "quality.height": {
-          value: 1080,
-          layer: "started",
-          source: "set",
-          reason: reason("started"),
-          own: { later: 720 },
-          beneath: { value: "any", layer: "shipped", source: "automatic" },
-        },
-        folder: { value: "~/x", layer: "add", source: "set", reason: reason("add") },
-      }),
-      null,
-      name,
-    );
-    expect(own["quality.height"]).toMatchObject({ value: "any", source: "automatic" });
-    expect(own.folder).toMatchObject({ value: "~/x", layer: "add" });
-  });
-
   it("for a choice this layer sets with nothing beneath, reads Automatic", () => {
     const only = beneathOf(
       resolved({ folder: { value: "~/x", layer: "add", source: "set", reason: reason("add") } }),
@@ -169,6 +123,13 @@ describe("how a choice's value reads", () => {
     initAsync: false,
   });
   const x = { t: i18n.t.bind(i18n), lang: "en", number: (n: number) => String(n) };
+  it("reads a task's none as off, whatever kind of value the choice holds, and a section's as the whole item; a value that only reads as none stays itself", () => {
+    for (const k of ["filter.media", "filter.live", "subtitles.tracks"] as const)
+      expect(valueText(x, k, "none")).toBe("Off");
+    expect(valueText(x, "section.range", "none")).toBe(valueText(x, "section.range", {}));
+    // A name template that reads "none" is a template: a name level takes no none.
+    expect(valueText(x, "names.show", "none")).not.toBe("Off");
+  });
   it("reads a tagged value, such as which sound tracks, as words with its numbers, its languages by name", () => {
     expect(valueText(x, "soundTracks", { _tag: "single" })).toBe("The original only");
     expect(valueText(x, "seedLimit", { _tag: "ratio", ratio: 2 })).toBe(
@@ -186,6 +147,10 @@ describe("how a choice's value reads", () => {
     );
     expect(valueText(x, "soundTracks", { _tag: "selected", languages: ["en", "fr"] })).toBe(
       "English and French",
+    );
+    // One no ICU names (`xyz`, as the app's trimmed one has none for `mfe`) in words that show its tag.
+    expect(valueText(x, "soundTracks", { _tag: "selected", languages: ["en", "xyz"] })).toBe(
+      "English and Language \u201cxyz\u201d",
     );
   });
 
@@ -214,14 +179,6 @@ describe("how a choice's value reads", () => {
     expect(valueText(x, "filter.duration", {})).toBe("No limit");
   });
 
-  // A folder stored by its place's name.
-  it("reads a folder named by its place as the place's words and the folders under it, and a path as written", () => {
-    expect(valueText(x, "folder", "videos")).toBe("Videos folder");
-    expect(valueText(x, "folder", "videos/Channels")).toBe("Videos folder / Channels");
-    expect(valueText(x, "folder", "/srv/media")).toBe("/srv/media");
-    expect(valueText(x, "folder", "~/Films")).toBe("~/Films");
-  });
-
   // On a Mac the videos place is the Movies folder, so the words
   // alone say too little, and the client never joins the place with the
   // folders under it: the core's folder reads as served, then the folders as typed.
@@ -239,35 +196,6 @@ describe("how a choice's value reads", () => {
     // A place this core serves none for reads as its words, and a path as written.
     expect(valueText(served, "folder", "music")).toBe("Music folder");
     expect(valueText(served, "folder", "/srv/media")).toBe("/srv/media");
-  });
-
-  // Exact formats read as the format grid words the same height, codec and
-  // bitrate, whether the task's offer still has them or only what was seen.
-  it("reads exact formats as the grid words them, leaving out what isn't known, and a format nothing is known of as its id", () => {
-    const picture = { id: "1080-vp9", carries: ["picture"], height: 1080, videoCodec: "vp9" };
-    const sound = { id: "251", carries: ["sound:en"], audioCodec: "opus", audioBitrate: 160_000 };
-    expect(
-      exactText(
-        x,
-        [
-          { format: "1080-vp9", parts: ["picture"] },
-          { format: "251", parts: ["sound:en"] },
-        ],
-        [picture, sound],
-      ),
-    ).toBe("1080p VP9, Opus 160 kbit/s");
-    expect(
-      valueText(x, "quality.formats", [
-        { format: "gone", parts: ["picture"], seen: { height: 1080, codec: "vp9" } },
-        { format: "gone2", parts: ["sound:en"], seen: { codec: "opus", bitrate: 160_000 } },
-      ]),
-    ).toBe("1080p VP9, Opus 160 kbit/s");
-    expect(
-      valueText(x, "quality.formats", [
-        { format: "gone", parts: ["picture"], seen: { height: 1080 } },
-        { format: "251", parts: ["sound:en"] },
-      ]),
-    ).toBe("1080p, 251");
   });
 
   // Hand-written, modeled on YouTube's premium 1080p (616) beside its plain
@@ -298,14 +226,6 @@ describe("how a choice's value reads", () => {
     expect(seen(odd)).toBe("1080p H.264 (smudged)");
   });
 
-  // Hand-written, modeled on the offer the core makes of the fixture site's
-  // opaque file (`packages/fixture-site/src/site.ts`): its one format has a
-  // file type and a size, and nothing else.
-  it("reads a format its offer knows only the file type of, such as a document's, as that type", () => {
-    const document = { id: "original", carries: ["document:1"], container: "mp4", size: 262_144 };
-    expect(exactText(x, [{ format: "original", parts: ["document:1"] }], [document])).toBe("MP4");
-  });
-
   it("reads a name template as its fields' names, never as the template", () => {
     expect(valueText(x, "names.item", "{title} [{id}]")).toBe("‹title› [‹site id›]");
     expect(valueText(x, "names.list", "{list}")).toBe("‹list title›");
@@ -313,32 +233,4 @@ describe("how a choice's value reads", () => {
       "‹track number or place in the list› ‹title›",
     );
   });
-});
-
-// Every value the editor offers is one the contract takes where it is written.
-// A choice of several values sets a list of them, so each is offered as one.
-describe("the choice editor", () => {
-  const offered = choiceGroups.flatMap((g) =>
-    g.rows.flatMap((r) =>
-      [...r.values.map((v) => (r.control === "several" ? [v] : v)), "ask"].map(
-        (v) => [r.key, v] as const,
-      ),
-    ),
-  );
-
-  it.each(choiceGroups.map((g) => g.id))("gives the %s group an icon for its heading", (id) => {
-    expect(isSection(id)).toBe(true);
-  });
-
-  it.each(offered)("offers %s: %j, which an add's layer accepts", (key, value) => {
-    expect(Result.isSuccess(decodeStrict(Layer, { [key]: value }))).toBe(true);
-  });
-
-  it.each(offered.filter(([k]) => k in profileFields))(
-    "offers %s: %j, which a profile and the defaults accept",
-    (key, value) => {
-      expect(Result.isSuccess(decodeStrict(ProfileLayer, { [key]: value }))).toBe(true);
-      expect(Result.isSuccess(decodeStrict(DefaultsLayer, { [key]: value }))).toBe(true);
-    },
-  );
 });

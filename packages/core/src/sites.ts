@@ -34,7 +34,7 @@
 // A probe given a walk lists the list it finds into the walk's handlers
 // (`SitesWalk`), keying each row by what it leads to.
 
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import * as dns from "node:dns";
 import * as net from "node:net";
 import * as os from "node:os";
@@ -60,7 +60,7 @@ import {
 } from "effect";
 import { HttpClient } from "effect/http";
 import type { SqlClient } from "effect/sql";
-import type { Downloader, Instance, Probe, ProbeReport } from "@arroxy/engine/downloader";
+import type { Downloader, Instance, Playable, Probe, ProbeReport } from "@arroxy/engine/downloader";
 import type {
   DownloaderError,
   DownloaderWhy,
@@ -91,14 +91,29 @@ import {
   browserProfiles,
   linuxBrowserNeeds,
   readBrowserCookies,
-  youtubeListKind,
   ytdlp,
 } from "@arroxy/engine-ytdlp/ytdlp";
 import { type Flatpak, missingShare } from "@arroxy/os/flatpak";
-import { slotKey, type Host, type ToolFailure } from "./host.ts";
+import type {
+  Comment,
+  CommentSort,
+  CommentsRead,
+  Header,
+  NoPage,
+  PageFailure,
+  PageKind,
+  PageRead,
+  Reader,
+  Row,
+} from "@arroxy/pages/reader";
+import { fixturePages } from "@arroxy/pages/fixture";
+import { youtubeReader } from "@arroxy/pages-youtube/reader";
+import { isYoutubeListId, parseYoutubeLink, youtubeListKind } from "@arroxy/youtube-links/links";
+import { slotKey, type Host, type Lease, type Resource, type ToolFailure } from "./host.ts";
 import { type OrderFor, readOrders, type Shape } from "./orders.ts";
 import { makeMinters, MINTER_TOOLS, type Minters, type MinterTools } from "./minter.ts";
 import type { ItemKey, ListedRow } from "./library.ts";
+import { makeFeed } from "./feed.ts";
 import {
   type Ended,
   type Failed,
@@ -136,6 +151,7 @@ import { braveCatalog } from "@url-sanitize/brave";
 import { clearurlsCatalog } from "@url-sanitize/clearurls";
 import { compileSanitizer, mergeCatalogs } from "@url-sanitize/core";
 import { firefoxCatalog } from "@url-sanitize/firefox";
+import { saidOf } from "./redaction.ts";
 
 // ---- Site rules: which site a link belongs to and what it names, with no
 // request, from the hosts each known site lists.  A link no known site
@@ -143,8 +159,7 @@ import { firefoxCatalog } from "@url-sanitize/firefox";
 // (`genericKey`).  Why: keying by host needs no public suffix list.
 
 // What one link names, as its site's rule reads it: an item's id, a list's
-// id and kind, both, or neither, as a YouTube clip, which names a stretch of
-// a video it doesn't say, or a page that names nothing Arroxy knows.
+// id and kind, both, or neither, as a page that names nothing Arroxy knows.
 // `byName`: a list's id from a name the site lets change, such as a
 // channel's handle, which its listing replaces by the site's own id.
 // `forAccount`: a list of an account's own page, such as a profile or its
@@ -171,6 +186,10 @@ interface Named {
     readonly mine?: true;
   };
   readonly share?: { readonly list?: ListKind };
+  // A fallback's reading, since the link doesn't say whether it names an
+  // item or a list: a path its site's rule doesn't know, or a host no rule
+  // claims.  A rule that names nothing, `NONE` aside, guesses alike.
+  readonly guessed?: true;
 }
 const namesSomething = (n: Named) =>
   n.item !== undefined || n.list !== undefined || n.share !== undefined;
@@ -370,7 +389,9 @@ const lastSegment = (id: string) => {
 // `?list=<id>` puts in a list too; `/list/<id>` a list; `/media/<path>` the
 // real media it serves, known by their path as the generic site's items
 // are; `/share/<id>` a share link, which the site itself doesn't serve,
-// for in-process tests to answer.  A list's id is its path, apart from the
+// for in-process tests to answer; `/v/<id>`, the fixture downloader's short
+// link, is left unnamed on purpose, so only its probe finds it the same item
+// as `/item/<id>`.  A list's id is its path, apart from the
 // items' ids.  Its links don't say a list's kind, so they name a playlist,
 // which the listing corrects.
 const fixtureId = /^[A-Za-z0-9_-]+$/;
@@ -381,34 +402,36 @@ const fixtureNames = (u: URL): Named => {
   if (item !== undefined) return fixtureId.test(inList) ? { item, list: list(inList) } : { item };
   const listed = /^\/list\/([A-Za-z0-9_-]+)$/.exec(u.pathname)?.[1];
   if (listed !== undefined) return { list: list(listed) };
+  const channel = /^\/channel\/([A-Za-z0-9_-]+)(?:\/videos)?$/.exec(u.pathname)?.[1];
+  if (channel !== undefined)
+    return { list: { id: `/channel/${channel}`, kind: "channel" as const } };
   if (/^\/share\/[A-Za-z0-9_-]+$/.test(u.pathname)) return { share: {} };
   const media = /^\/media\/[A-Za-z0-9_./-]+$/.exec(u.pathname)?.[0];
   return media === undefined ? {} : { item: media };
 };
 
-// YouTube, as its links name things.  A video by its id: `watch?v=`, a
-// short, a youtu.be, `/embed/` or `/live/` link; a `/clip/` names a stretch
-// of a video it doesn't say, and a channel's `/live` the video it streams
-// now.  A list by its id (`list=`, which a video link may carry too, a Mix
-// included; `/playlist`, `/embed/videoseries`, YouTube Music's
-// `/browse/VL<id>` and `/show/VL<id>`): its kind from its id, by the rule
-// the yt-dlp adapter lists it by (`youtubeListKind`).  A channel by its id
-// (`/channel/UC…`, `/browse/UC…`), its handle (`/@…`,
-// which YouTube matches in any case) or its old names (`/c/…`, `/user/…`),
-// with a tab after it naming that tab, whose id is the channel's with the
-// tab's segment, or a search of the channel's, with its query; a channel's
-// listing keys it by the channel's id, which a handle or an old name
-// doesn't say.  A search by its query and filter (`/results`, `/search`;
-// YouTube Music's apart).  YouTube Music's album page (`/browse/MPRE…`) by
-// that page's id, which may not be the id of the playlist it lists.  The
-// yt-dlp adapter reads the same links for what it asks its tool
-// (engine-ytdlp, ytdlp.ts, `youtubeListOf`).
-const youtubeId = /^[A-Za-z0-9_-]{11}$/;
-const youtubeListId = /^[A-Za-z0-9_-]+$/;
+// YouTube, as its links name things (`@arroxy/youtube-links` reads the
+// shapes, the yt-dlp adapter and YouTube's page reader read them the same
+// way).  A video by its id: `watch?v=`, a short, a youtu.be, `/embed/` or
+// `/live/` link; a clip by its own id, since its link doesn't say its
+// video, and keyed so, never as its video; a channel's `/live` names the
+// video it streams now, which it doesn't say.  A list by its id (`list=`,
+// which a video link may carry too, a Mix included; `/playlist`,
+// `/embed/videoseries`, YouTube Music's `/browse/VL<id>` and `/show/VL<id>`):
+// its kind from its id.  A channel by its id (`/channel/UC…`,
+// `/browse/UC…`), its handle (`/@…`, which YouTube matches in any case) or
+// its old names (`/c/…`, `/user/…`), with a tab after it naming that tab,
+// whose id is the channel's with the tab's segment, or a search of the
+// channel's, with its query; a channel's listing keys it by the channel's id,
+// which a handle or an old name doesn't say.  A search by its query and
+// filter (`/results`, `/search`; YouTube Music's apart), and a hashtag's
+// page, which YouTube matches in any case, as a search.  YouTube Music's
+// album page (`/browse/MPRE…`) by that page's id, which may not be the id of
+// the playlist it lists.
 const youtubeNames = (u: URL): Named => {
-  const parts = u.pathname.split("/").filter((p) => p !== "");
-  const video = (id: string | null | undefined) =>
-    id !== null && id !== undefined && youtubeId.test(id) ? id : undefined;
+  const link = parseYoutubeLink(u);
+  if (link === undefined) return {};
+  const { page } = link;
   // A list by its id, the account's own where it is Watch later or liked
   // videos.
   const listOf = (id: string, kind: ListKind = youtubeListKind(id)) => ({
@@ -416,49 +439,59 @@ const youtubeNames = (u: URL): Named => {
     kind,
     ...(kind === "watch_later" || kind === "liked" ? { mine: true as const } : {}),
   });
-  const listParam = u.searchParams.get("list") ?? "";
-  const listed = youtubeListId.test(listParam) ? listOf(listParam) : undefined;
+  const listed =
+    link.list !== undefined && isYoutubeListId(link.list) ? listOf(link.list) : undefined;
   const of = (item: string | undefined): Named => ({
     ...(item === undefined ? {} : { item }),
     ...(listed === undefined ? {} : { list: listed }),
   });
-  if (u.hostname === "youtu.be") return parts.length === 1 ? of(video(parts[0])) : {};
-  const [first = "", second] = parts;
-  if (first === "watch" && parts.length === 1) return of(video(u.searchParams.get("v")));
-  if ((first === "shorts" || first === "live" || first === "embed") && parts.length === 2)
-    return second === "videoseries" ? of(undefined) : of(video(second));
-  if (first === "playlist") return of(undefined);
-  if ((first === "results" || first === "search") && parts.length === 1) {
-    const q = u.searchParams.get("search_query") ?? u.searchParams.get("q") ?? "";
-    if (q === "") return {};
-    const sp = u.searchParams.get("sp");
-    const query = new URLSearchParams({ q, ...(sp === null ? {} : { sp }) }).toString();
-    const music = u.hostname === "music.youtube.com" ? "music/" : "";
-    return { list: { id: `${music}search?${query}`, kind: "search" } };
+  switch (page.page) {
+    case "video":
+      return of(page.video);
+    case "videoseries":
+    case "playlist":
+      return of(undefined);
+    case "search": {
+      if (page.query === "") return {};
+      const query = new URLSearchParams({
+        q: page.query,
+        ...(page.filter === undefined ? {} : { sp: page.filter }),
+      }).toString();
+      return { list: { id: `${link.music ? "music/" : ""}search?${query}`, kind: "search" } };
+    }
+    case "browse":
+      if (!isYoutubeListId(page.id)) return {};
+      return { list: page.show ? listOf(page.id, "show") : listOf(page.id) };
+    case "hashtag":
+      return {
+        list: {
+          id: `hashtag/${page.tag.toLowerCase()}${page.shorts ? "/shorts" : ""}`,
+          kind: "search",
+        },
+      };
+    case "clip":
+      return { item: `clip/${page.id}` };
+    case "channel": {
+      const id =
+        page.via === "handle"
+          ? page.name.toLowerCase()
+          : page.via === "channel"
+            ? page.name
+            : page.path;
+      const byName = page.via === "channel" ? {} : { byName: true as const };
+      if (page.tab === "live") return {};
+      if (page.tab === "search") {
+        if (page.query === "") return {};
+        const q = new URLSearchParams({ query: page.query }).toString();
+        return { list: { id: `${id}/search?${q}`, kind: "search", ...byName } };
+      }
+      return page.tab === undefined
+        ? { list: { id, kind: "channel", ...byName } }
+        : { list: { id: `${id}/${page.tab}`, kind: "tab", ...byName } };
+    }
+    case "other":
+      return {};
   }
-  if ((first === "browse" || first === "show") && second !== undefined) {
-    const id = second.startsWith("VL") ? second.slice(2) : second;
-    if (!youtubeListId.test(id)) return {};
-    return { list: first === "show" ? listOf(id, "show") : listOf(id) };
-  }
-  const channel = first.startsWith("@")
-    ? { id: first.toLowerCase(), rest: parts.slice(1) }
-    : ["channel", "c", "user"].includes(first) && second !== undefined
-      ? { id: first === "channel" ? second : `${first}/${second}`, rest: parts.slice(2) }
-      : undefined;
-  if (channel === undefined) return {};
-  const byName = first === "channel" ? {} : { byName: true as const };
-  const tab = channel.rest[0]?.toLowerCase();
-  if (tab === "live") return {};
-  if (tab === "search") {
-    const query = u.searchParams.get("query") ?? "";
-    if (query === "") return {};
-    const q = new URLSearchParams({ query }).toString();
-    return { list: { id: `${channel.id}/search?${q}`, kind: "search", ...byName } };
-  }
-  return tab === undefined
-    ? { list: { id: channel.id, kind: "channel", ...byName } }
-    : { list: { id: `${channel.id}/${tab}`, kind: "tab", ...byName } };
 };
 
 // Vimeo, as its links name things (yt-dlp's vimeo.py, 2026-11).  A video
@@ -638,8 +671,8 @@ const byPathItem =
   (names: (u: URL) => Named) =>
   (u: URL): Named => {
     const named = names(u);
-    if (named === NONE) return {};
-    return namesSomething(named) ? named : { item: `${u.pathname}${u.search}` };
+    if (named === NONE) return NONE;
+    return namesSomething(named) ? named : { item: `${u.pathname}${u.search}`, guessed: true };
   };
 const digits = (s: string | undefined) => (s !== undefined && /^\d+$/.test(s) ? s : undefined);
 // Facebook: a video by its numeric id (`watch?v=`, `video.php?v=`,
@@ -1119,7 +1152,7 @@ const orPath =
     const id = `${host}${segments(u)
       .map((s) => `/${s}`)
       .join("")}${u.search}`;
-    return { list: { id, kind: "gallery", byPath: true } };
+    return { list: { id, kind: "gallery", byPath: true }, guessed: true };
   };
 // `u` with its path made of `p`.
 const withPath = (u: URL, p: ReadonlyArray<string>) => {
@@ -1230,8 +1263,19 @@ const X_OWN = [
   "i/history/likes",
   "i/communities",
 ];
+// The links that name a post by its id alone, as yt-dlp 2026.11.23 reads
+// them (TwitterIE, TwitterCardIE): `/statuses/<id>`, the player's
+// `/i/videos/<id>`, `/i/videos/tweet/<id>` and `/i/cards/tfw/v1/<id>`.
+const X_POST_BY_ID =
+  /^\/(?:statuses|i\/videos(?:\/tweet)?|i\/cards\/tfw\/v1)\/(\d+)(?:\/(?:video|photo)\/\d+)?\/?$/;
 const xNames = (u: URL): Named => {
-  const [a = "", b, c, d] = segments(u);
+  const byId = X_POST_BY_ID.exec(u.pathname)?.[1];
+  if (byId !== undefined) return { item: byId };
+  // `/i/web/status/<id>` names the post as `/i/status/<id>` does; yt-dlp
+  // keeps it as the post's own link (`webpage_url`), which keys the post.
+  const all = segments(u);
+  const [a = "", b, c, d] =
+    all[0] === "i" && all[1] === "web" && all[2] === "status" ? ["i", ...all.slice(2)] : all;
   // A post, or one of its photos or videos (`/photo/1`), which name the
   // post (`/i/status/<id>` too); its quotes are a list of their own.
   if (b === "status" && c !== undefined && /^\d+$/.test(c))
@@ -1803,6 +1847,9 @@ export type Recognized =
       readonly start?: number; // ms where the link starts playing (`linkStart`)
       // No known site claims it: it is the generic site's for its host.
       readonly unclaimed?: true;
+      // The link doesn't say whether it names an item or a list: `names`
+      // is the core's reading until its probe finds out (`Named.guessed`).
+      readonly guessed?: true;
     }
   | {
       readonly _tag: "ignored";
@@ -2003,7 +2050,8 @@ const readerOf = (o: { readonly fixture: boolean }) => {
     const rule = ruleOfHost(rules, host);
     // A link no known site claims names an item of the generic site for its
     // host, known by its path and query.
-    const named: Named = rule === undefined ? { item: `${u.pathname}${u.search}` } : rule.names(u);
+    const named: Named =
+      rule === undefined ? { item: `${u.pathname}${u.search}`, guessed: true } : rule.names(u);
     return { u, host, site: rule?.site ?? genericKey(host), rule, named, fragment };
   };
   // Whether a link names an account's own list, as Watch Later.
@@ -2068,6 +2116,9 @@ const readerOf = (o: { readonly fixture: boolean }) => {
       ...(libraryType === undefined ? {} : { libraryType }),
       ...(start === undefined ? {} : { start }),
       ...(rule === undefined ? { unclaimed: true as const } : {}),
+      ...(named.guessed === true || (!namesSomething(named) && named !== NONE)
+        ? { guessed: true as const }
+        : {}),
       taken: downloaders.some((d) => d.claims(u.href) !== "no"),
     };
   };
@@ -2376,12 +2427,14 @@ export interface SitesWalk {
   // the rows already meet.  A row whose link names nothing a key can be
   // made of is left out and counted in `unrecognized`, so a batch may come
   // empty, with its cursor.  `enough` stops the listing, and the probe ends
-  // at once.
+  // at once.  `last`: no row follows the batch, as `ProbeReport.entries`
+  // says, so the listing reaches the list's end whatever the answer.
   readonly entries: (
     rows: ReadonlyArray<WalkRow>,
     cursor: Json,
     appliedAtSite: ReadonlyArray<Filter["field"]>,
     unrecognized: number,
+    last?: boolean,
   ) => Effect.Effect<"more" | "enough">;
 }
 // One listed row with what it leads to recognized, the link its own task or
@@ -2429,6 +2482,11 @@ const FRESH_BUDGET = 64 * 1024 * 1024;
 // says of its links' expiry: a post or video may change at its site, which
 // only a new probe sees.
 const FRESH_FOR = 60 * 60 * 1_000_000;
+// How many requests someone waits on, a look-up's own probe or a task's
+// extra, may run past a site's cap before the next waits for a
+// place under it, as many as Start now runs past the slots
+// (ARCHITECTURE.md, Waits, "Start now jumps the queue").
+const WAITED_ON_PAST = 3;
 // Each downloader's main tool, whose version its fetch data records.
 const mainTool = (d: Downloader): ToolName | undefined => d.tools.probe[0];
 
@@ -2438,7 +2496,8 @@ const constant = <A>(a: A) => ({ get: Effect.succeed(a), changes: Stream.empty }
 // Gentle downloads' factor: it scales every spacing, anonymous included,
 // the site rules' and a thumbnail allowance's, never as values that
 // replace them; signed in, it also scales the account's spacing and
-// divides its hourly budget (`accountPacing`).
+// divides its hourly budget (`accountPacing`).  A look-up's own probe,
+// which a person waits on, keeps Off's (`lookUp`).
 const factorOf = (g: Gentle) =>
   g === "off" ? 1 : g === "balanced" ? 3 : g === "careful" ? 8 : Math.max(1, g.factor);
 
@@ -2477,9 +2536,16 @@ export interface SitesSettings {
 }
 
 // The kind of request a step makes, which a cooldown may narrow to: a
-// probe, the media's fetch, an extra's subtitles or thumbnail, or
-// SponsorBlock's segments.
-export type Request = "probe" | "fetch" | "subtitles" | "thumbnail" | "segments";
+// probe, the media's fetch, subtitles (an extra's, or a subtitles-only
+// task's download), a thumbnail, SponsorBlock's segments or a page read.
+export type Request = "probe" | "fetch" | "subtitles" | "thumbnail" | "segments" | "page";
+// The slot a step's request takes: a probe, SponsorBlock's segments and an
+// extra (a thumbnail or subtitles beside the task's main output) take a
+// look-up's slot and no share of the speed limit; the main output's fetch,
+// a subtitles-only task's subtitles included, and a page read take a
+// download's (ARCHITECTURE.md, Waits, "Each resource has slots of its own").
+export const resourceOf = (request: Request, role: "main" | "extra"): Resource =>
+  request === "probe" || request === "segments" || role === "extra" ? "probe" : "network";
 // What one attempt goes out as, which the gate's state is keyed by.
 interface Attempt {
   readonly site: string;
@@ -2559,40 +2625,70 @@ const runnerOf = <A>(
 // Both are the downloader's answers (`too_many`, `too_slow`), which back off
 // as a broken connection does, never final, so a stall on a dead route keeps
 // backing off.
+// Long before that, a probe silent for PROBE_QUIET beyond its spacing and
+// any wait it announced is quiet (`quiet`, since its last report or its
+// start) until it reports again or ends: a stalled listing, not a slow
+// site, since a slow site still reports and a paced one is quiet only past
+// its spacing.  Why 20 s: yt-dlp gives up on a request that gets no answer
+// for that long, so a probe silent past it is waiting on a site that has
+// stopped answering, which a person waiting on it is told.  A starting value.
 const PROBE_REQUESTS = 40;
 const PROBE_REQUESTS_PER_ROW = 20;
 const PROBE_SILENCE: Micros = 2 * 60 * 1_000_000;
+const PROBE_QUIET: Micros = 20 * 1_000_000;
 const PROBE_WAITS = 5;
 const ceilingHit = (why: "too_many" | "too_slow"): DownloaderError => ({
   _tag: "engine_error",
   code: why,
   class: { _tag: "downloader", why },
 });
-// Runs `probe` with `run` and `report` watched for the ceilings.
+// When a probe goes quiet and when it reports again: `set` takes since when
+// it is quiet (`undefined`, no longer), in the same synchronous turn as the
+// watcher's own record of it, so no order of fibers leaves the two apart;
+// `changed` then tells.
+interface Quiet {
+  readonly set: (since: Micros | undefined) => void;
+  readonly changed: Effect.Effect<void>;
+}
+const unheard: Quiet = { set: () => {}, changed: Effect.void };
+// Runs `probe` with `run` and `report` watched for the ceilings, telling
+// `quiet` when the probe goes quiet and when it reports again.
 const ceilinged = <A, R>(
   run: Run,
   report: ProbeReport,
   probe: (run: Run, report: ProbeReport) => Effect.Effect<A, DownloaderError, R>,
+  quiet: Quiet = unheard,
 ): Effect.Effect<A, DownloaderError, R> =>
   Effect.gen(function* () {
-    const spacingMs = (yield* run.spacing.get) ?? 0;
-    const quiet = PROBE_SILENCE + spacingMs * 1000;
+    const spacing = ((yield* run.spacing.get) ?? 0) * 1000;
+    const spacingMs = spacing / 1000;
     const hit = yield* Deferred.make<never, DownloaderError>();
-    // When the silence ends unless the probe reports again.
-    let due = (yield* now) + quiet;
+    // The last report's time, and when silence starts counting unless the
+    // probe reports again: past its spacing and any wait it announced.
+    let heard = yield* now;
+    let calm = heard + spacing;
+    let quietSince: Micros | undefined;
     let taking = 0; // reports and asks the core is still taking
+    // Wakes the watcher once a report is taken, since the probe may go
+    // quiet sooner than the watcher's next wake.
+    let poke = yield* Deferred.make<void>();
     let rows = 0;
     let waits = 0; // announced waits in a row, with no row or progress between
     let done = 0;
     const taken = <B>(e: Effect.Effect<B>, wait: Micros = 0) =>
       Effect.suspend(() => {
         taking++;
-        return e;
+        if (quietSince === undefined) return e;
+        quietSince = undefined;
+        quiet.set(undefined);
+        return Effect.andThen(quiet.changed, e);
       }).pipe(
         Effect.ensuring(
-          Effect.map(now, (t) => {
+          Effect.flatMap(now, (t) => {
             taking--;
-            due = Math.max(due, t + wait + quiet);
+            heard = t;
+            calm = Math.max(calm, t + wait + spacing);
+            return Deferred.succeed(poke, undefined);
           }),
         ),
       );
@@ -2608,12 +2704,12 @@ const ceilinged = <A, R>(
       notice: (n) => taken(report.notice(n)),
       strategy: (s) => taken(report.strategy(s)),
       list: (h) => taken(report.list(h)),
-      entries: (es, cursor) =>
+      entries: (es, cursor, last) =>
         taken(
           Effect.suspend(() => {
             rows += es.length;
             if (es.length > 0) waits = 0;
-            return report.entries(es, cursor);
+            return report.entries(es, cursor, last);
           }),
         ),
       requests: (n, reached) =>
@@ -2638,13 +2734,26 @@ const ceilinged = <A, R>(
     };
     const ask = run.siteProof;
     const asked: Run = ask === undefined ? run : { ...run, siteProof: (b) => taken(ask(b)) };
-    // Wakes as the silence would end, and again while the core takes a report.
+    // Wakes as the probe would go quiet and as the silence would end, and
+    // again while the core takes a report.
     const silence = Effect.gen(function* () {
       for (;;) {
+        // Made before the state is read, so a report taken meanwhile wakes it.
+        poke = yield* Deferred.make<void>();
         const t = yield* now;
+        const due = calm + PROBE_SILENCE;
         if (taking === 0 && t >= due) return yield* Effect.fail(ceilingHit("too_slow"));
-        yield* Effect.sleep(
-          Duration.millis(Math.ceil(Math.max(taking > 0 ? quiet : due - t, 1) / 1000)),
+        if (taking === 0 && quietSince === undefined && t >= calm + PROBE_QUIET) {
+          quietSince = heard;
+          quiet.set(heard);
+          yield* quiet.changed;
+        }
+        const next = taking > 0 ? Infinity : quietSince === undefined ? calm + PROBE_QUIET : due;
+        yield* Effect.raceFirst(
+          Deferred.await(poke),
+          next === Infinity
+            ? Effect.never
+            : Effect.sleep(Duration.millis(Math.ceil(Math.max(next - t, 1) / 1000))),
         );
       }
     });
@@ -3043,9 +3152,15 @@ const keptWhy = (kept: string | null | undefined): SignInWhy | undefined => {
 export interface Tried {
   readonly engine: string;
   readonly identity: Identity["_tag"];
-  readonly answer: DownloaderWhy | WallReason | "gone";
+  readonly answer: DownloaderWhy | WallReason | "gone" | TrialEnd;
   readonly until?: string;
+  // The downloader's own words for it (`saidOf`).
+  readonly said?: string;
 }
+// How a Try now's trial past a cooldown or a backoff ended, which started
+// the wait again: the site asked to slow down again, refused this network
+// again, gave no answer, or answered with an error.
+type TrialEnd = "slow_down" | "blocked" | "no_answer" | "server_error";
 // What a sign-in hold says it waits for: what the switch kept, that the
 // sign-in expired, or that the user chose signed-in downloads.
 export type HeldWhy = SignInWhy["why"] | "expired";
@@ -3056,11 +3171,8 @@ const triable: ReadonlySet<HeldWhy> = new Set(["unknown", "connection", "chosen"
 const triedCodes: ReadonlySet<string> = new Set([
   "unsupported_link",
   "not_read",
-  "no_access",
-  "sign_in_failed",
   "age_restricted",
   "members_only",
-  "sign_in_off",
 ]);
 // An ended step as it is, a failure of `triedCodes` with the turns before it.
 const withTried = <A>(e: SiteEnded<A>, turns: ReadonlyArray<Tried>): SiteEnded<A> =>
@@ -3075,7 +3187,12 @@ const withTried = <A>(e: SiteEnded<A>, turns: ReadonlyArray<Tried>): SiteEnded<A
     : e;
 // The turns as a client lists them.
 const wireTried = (turns: ReadonlyArray<Tried>) =>
-  turns.map(({ engine, identity, answer }) => ({ engine, identity, answer }));
+  turns.map(({ engine, identity, answer, said }) => ({
+    engine,
+    identity,
+    answer,
+    ...(said === undefined ? {} : { said }),
+  }));
 // How a probe's ladder ends that no downloader read the link in, from its
 // turns as the step's identity:
 // - `unsupported_link`: every one said it doesn't read the link;
@@ -3264,7 +3381,14 @@ interface Limit extends Span {
   readonly route: string;
   readonly identity?: Identity["_tag"];
   readonly request?: string;
+  // The limit's latest answer refused this network: a block, never a
+  // quota however long it grows, so Try now always passes it.  Stored, so
+  // a restart words it the same.
+  readonly blocked?: true;
   trial?: string;
+  // The turn of the trial that started it again, in memory alone: after a
+  // restart its hold says only that the site asked to slow down.
+  readonly tried?: ReadonlyArray<Tried>;
 }
 // `e` with `secret` left out of what the downloader said, which a log, a
 // failure's words and a diagnostics record may carry.
@@ -3278,7 +3402,7 @@ const allowanceKey = (site: string, route: string, engine: string) =>
   `${site}\0${route}\0${engine}`;
 const allowanceWakeKey = (site: string, engine: string) => `allowance:${site}:${engine}`;
 // What a cooldown holds, which keys it.
-type LimitOn = Omit<Limit, keyof Span | "trial" | "quota">;
+type LimitOn = Omit<Limit, keyof Span | "trial" | "quota" | "tried">;
 const limitKey = (l: LimitOn) =>
   [
     "cooldown",
@@ -3542,9 +3666,16 @@ interface Retries {
 const noRetries: Retries = { backoffs: 0, reprobes: 0 };
 // `quiet`: the step's requests in a row that got no answer (`silent`); from
 // the second the backoff holds as `no_answer`.
-const backoffHold = (site: string, b: Span, a: Attempt, quiet: number): Hold => ({
+// `tried`: the turn of the Try now that didn't get through, which started it.
+const backoffHold = (
+  site: string,
+  b: Span,
+  a: Attempt,
+  quiet: number,
+  tried?: ReadonlyArray<Tried>,
+): Hold => ({
   code: quiet >= 2 ? "no_answer" : "backoff",
-  params: { site },
+  params: { site, ...(tried === undefined ? {} : { tried }) },
   since: b.since,
   until: b.until,
   keys: [ROUTE_KEY],
@@ -3555,9 +3686,15 @@ const backoffHold = (site: string, b: Span, a: Attempt, quiet: number): Hold => 
 // A step waiting on its quiet host (routes.ts, host liveness): `no_answer`
 // until the host's next check, which Try now brings forward, or while
 // another step is the host's trial, until that trial ends.
-const quietHostHold = (site: string, q: QuietHold, a: Attempt): Hold => ({
+// `tried`: the turn of the Try now that got no answer, which brought it.
+const quietHostHold = (
+  site: string,
+  q: QuietHold,
+  a: Attempt,
+  tried?: ReadonlyArray<Tried>,
+): Hold => ({
   code: "no_answer",
-  params: { site },
+  params: { site, ...(tried === undefined ? {} : { tried }) },
   since: q.since,
   ...(q.until === undefined ? {} : { until: q.until }),
   keys: q.keys,
@@ -3679,6 +3816,81 @@ export const browserLook = Effect.suspend(() =>
   browserProfiles(process.platform, process.env, os.homedir()),
 ).pipe(Effect.provide(NodeFileSystem.layer));
 
+// ---- Site pages (ARCHITECTURE.md, Site pages).
+//
+// What a site shows at an address, read through the site's reader.  `none`:
+// the address has no page, a normal answer with its reason.  `problem`: the
+// page is known but this read gave none.
+export type PageProblem =
+  | { readonly _tag: "comments_off" }
+  | { readonly _tag: "unreadable"; readonly version: string }
+  | { readonly _tag: "gone"; readonly text: string; readonly private: boolean }
+  | { readonly _tag: "held"; readonly hold: Hold }
+  | { readonly _tag: "empty" }
+  | { readonly _tag: "route" };
+export type PageRow = Row & { readonly item?: ItemKey };
+export type PageAnswer =
+  | { readonly _tag: "none"; readonly reason: NoPage }
+  // `recognize` alone was asked: the address has a page, and no request was made.
+  | { readonly _tag: "seen"; readonly kind: PageKind; readonly canonical: string }
+  // A token no answer of this page gave, or one the daemon's start forgot.
+  | { readonly _tag: "bad_token" }
+  | {
+      readonly _tag: "page";
+      readonly kind: PageKind;
+      readonly canonical: string;
+      readonly header?: Header;
+      /** The item a channel's page is of, which a person may follow. */
+      readonly item?: ItemKey;
+      /** The channel a video's page names, which a person may follow from it. */
+      readonly channel?: ItemKey;
+      readonly rows: ReadonlyArray<PageRow>;
+      readonly next?: string;
+      readonly unread: number;
+    }
+  | {
+      readonly _tag: "problem";
+      readonly kind: PageKind;
+      readonly canonical: string;
+      readonly problem: PageProblem;
+    };
+export type CommentsAnswer =
+  // Not a video's page Arroxy reads.
+  | { readonly _tag: "none" }
+  | { readonly _tag: "bad_token" }
+  | {
+      readonly _tag: "comments";
+      readonly canonical: string;
+      readonly comments: ReadonlyArray<Comment>;
+      readonly next?: string;
+      // How many the site says the video has, replies counted: a first read's, where it shows one.
+      readonly count?: number;
+      readonly unread: number;
+    }
+  // `comments_off` among them: the video's channel turned its comments off.
+  | { readonly _tag: "problem"; readonly canonical: string; readonly problem: PageProblem };
+export type SuggestionsAnswer =
+  // No reader for the site.
+  | { readonly _tag: "none" }
+  | { readonly _tag: "suggestions"; readonly suggestions: ReadonlyArray<string> }
+  // A newer ask of the site's took this one's place before it went out.
+  | { readonly _tag: "replaced" }
+  | { readonly _tag: "problem"; readonly problem: PageProblem };
+// Reads of one site's pages: at most two at once on a route, 250 ms apart.
+const PAGE_RULE: ThumbnailRule = { requests: 2, spacing: [250, 250] };
+// How long a page read is kept for Back, in memory, and how many are.
+const PAGE_KEPT = 5 * 60 * 1_000_000;
+const PAGES_KEPT = 200;
+// How many page tokens are remembered, which a client holds the ids of.
+const PAGE_TOKENS = 2000;
+// An unmarked empty answer waits this long before its one more try.
+const EMPTY_WAIT = 2_000_000;
+/** How long one page read may take before it counts as an empty answer. */
+const PAGE_STALL = "30 seconds";
+// The region of the OS's locale, which YouTube.js sends as `gl`.
+const regionOfLocale = (locale: string) =>
+  /[-_]([A-Za-z]{2})\b/.exec(locale)?.[1]?.toUpperCase() ?? "US";
+
 // `onKey` wakes the steps held on a key; `sql`, the core's database,
 // whose `sites_*` tables Sites alone reads and writes; `stamp`, the core's
 // stamp clock (Tasks' `stamp`), which Try now's `tryAt` is read on.
@@ -3690,6 +3902,9 @@ export const makeSites = Effect.fn(function* (deps: {
   readonly host: Host;
   readonly settings: SitesSettings;
   readonly onProgress: (step: StepRef) => Effect.Effect<void>;
+  // The step's probe went quiet or reported again (`quietOf`): a change of
+  // its task's wait, never coalesced as progress is.
+  readonly onQuiet: (step: StepRef) => Effect.Effect<void>;
   // A notice on the step's task, which its owner keeps once an epoch.
   readonly onNotice: (
     step: StepRef,
@@ -3705,8 +3920,14 @@ export const makeSites = Effect.fn(function* (deps: {
   readonly engines?: ReadonlyArray<Downloader>;
   readonly freshBudget?: number;
   readonly thumbnailBudget?: number;
+  // The readers of sites' pages, which tests replace.
+  readonly pageReaders?: ReadonlyArray<Reader>;
+  // Told when a read changed what an item's record shows (a followed
+  // channel's newest upload), so its watchers send it again.
+  readonly itemChanged?: (item: ItemKey) => Effect.Effect<void>;
 }) {
-  const { host, settings, onProgress, onNotice, onKey, dataFolder, sql, stamp, signIns } = deps;
+  const { host, settings, onProgress, onQuiet, onNotice, onKey, dataFolder, sql, stamp, signIns } =
+    deps;
   const reader = deps.rules[READER];
   const {
     siteOfHost,
@@ -3798,7 +4019,35 @@ export const makeSites = Effect.fn(function* (deps: {
   // otherwise see the step running there.
   const fibers = yield* FiberMap.make<string>();
   const reported = new WeakSet<Fiber.Fiber<unknown, unknown>>();
+  // Each step's progress as its attempt last said it, kept past the
+  // attempt without its speed, so a paused or waiting step still shows what
+  // it has, until the step ends or its task does; its next attempt's first
+  // line replaces it.  Only in memory: after a restart a paused step shows
+  // none until it runs again.
   const progress = new Map<string, Progress>();
+  // Since when each probe step running now has been quiet (`ceilinged`),
+  // and the site it waits on.
+  const quietSteps = new Map<string, { readonly since: Micros; readonly site: string }>();
+  // The steps whose running attempt went out past the slots and the cap,
+  // as Start now's and the question lane's do, until it ends or moves into
+  // its turn: its site and its lease.
+  // The steps Back in line moved into their turn (`intoTurn`): every later
+  // attempt of their run, at the next downloader or as another identity,
+  // goes in its turn too, until the run ends.
+  const sentBack = new Set<string>();
+  const runningPast = new Map<
+    string,
+    { readonly site: string; readonly intoSlot: Lease["intoSlot"]; readonly waitedOn: boolean }
+  >();
+  // The steps whose running attempt someone waits on, a look-up's own
+  // probe or a task's extra, past its site's cap, though in a slot,
+  // until it ends.
+  const waitedOnPast = new Set<string>();
+  // The most each step's attempts got, by step, in the unit they said it
+  // in, until the step ends (a step run again, as a fetch after its file
+  // came corrupt, starts from nothing) or its task does: progress is the
+  // site answering only past it.
+  const reached = new Map<string, { readonly unit: Progress["unit"]; readonly done: number }>();
   // Each fetch's size as its downloader last gave it, by step, marked an
   // estimate while it is the downloader's own and not the site's: kept past
   // the attempt, so the step's pass and delivery weigh by it, until its task
@@ -3922,9 +4171,15 @@ export const makeSites = Effect.fn(function* (deps: {
   const scratchRoot = path.join(dataFolder, "tmp");
   yield* Effect.ignore(files.remove(scratchRoot));
 
-  // ---- The gate.  Each site's requests running and when the last one
-  // started, with the gap drawn for the next, before Gentle.
-  const paced = new Map<string, { running: number; last: Micros; gap: Micros }>();
+  // ---- The gate.  Each site's requests running, of them those let past
+  // its cap (`pacing`), and when the last one started, with the gap drawn
+  // for the next, before Gentle.
+  // Of those past it, `waitedOn` are requests someone waits on
+  // (`waitedOnPast`).
+  const paced = new Map<
+    string,
+    { running: number; past: number; waitedOn: number; last: Micros; gap: Micros }
+  >();
   // The cooldowns in force, by `limitKey`, each written through to
   // `sites_cooldowns`, whose rows each start reads back once it has
   // deleted what ended while no daemon ran; a trial isn't kept, since no
@@ -3960,7 +4215,8 @@ export const makeSites = Effect.fn(function* (deps: {
       readonly since: number;
       readonly until: number;
       readonly stamp: number;
-    }>`SELECT site, route, identity, request, downloader, since, until, stamp
+      readonly blocked: number;
+    }>`SELECT site, route, identity, request, downloader, since, until, stamp, blocked
       FROM sites_cooldowns`.pipe(Effect.orDie);
     for (const r of rows) {
       // A downloader's own allowance isn't a limit on the site: it never
@@ -3977,17 +4233,24 @@ export const makeSites = Effect.fn(function* (deps: {
         since: r.since,
         until: r.until,
         stamp: r.stamp,
-        // Only its span is kept, so one that is long reads back as a quota.
-        ...(r.until - r.since > QUOTA_FROM ? { quota: true as const } : {}),
+        ...(r.blocked === 1
+          ? { blocked: true as const }
+          : // Only its span is kept, so one that is long reads back as a quota.
+            r.until - r.since > QUOTA_FROM
+            ? { quota: true as const }
+            : {}),
       };
       limits.set(limitKey(l), l);
     }
   }
   const keepLimit = (l: Limit) =>
     sql`INSERT OR REPLACE INTO sites_cooldowns
-      (site, route, identity, request, since, until, stamp)
+      (site, route, identity, request, since, until, stamp, blocked)
       VALUES (${l.site}, ${l.route}, ${l.identity ?? null}, ${l.request ?? null},
-        ${l.since}, ${l.until}, ${l.stamp})`.pipe(Effect.orDie, Effect.asVoid);
+        ${l.since}, ${l.until}, ${l.stamp}, ${l.blocked === true ? 1 : 0})`.pipe(
+      Effect.orDie,
+      Effect.asVoid,
+    );
   // Every cooldown `rebased` at `at`, as when the clock was set back while
   // this daemon ran.
   const rebaseLimits = (at: Micros) =>
@@ -4064,6 +4327,10 @@ export const makeSites = Effect.fn(function* (deps: {
   // A step's retries at `at`, none once it got an answer or stayed quiet
   // past `expires`.  A step of a later epoch than its task's rows ends
   // them, as Retry's restart does.
+  // A playback's steps keep retries of their own: a play or a caption fetch
+  // that backs off or finds its data stale says nothing of the task's real
+  // fetch or subtitles.
+  const retryRowOf = (step: StepRef) => (step.playing === true ? `${step.kind}:play` : step.kind);
   const retriesOf = (step: StepRef, at: Micros) =>
     Effect.gen(function* () {
       const rows = yield* sql<{
@@ -4082,7 +4349,9 @@ export const makeSites = Effect.fn(function* (deps: {
         yield* sql`DELETE FROM sites_retries WHERE task = ${step.task} AND epoch < ${step.epoch}`.pipe(
           Effect.orDie,
         );
-      const r = rows.find((x) => x.epoch === step.epoch && x.step === step.kind && x.expires > at);
+      const r = rows.find(
+        (x) => x.epoch === step.epoch && x.step === retryRowOf(step) && x.expires > at,
+      );
       if (r === undefined) return noRetries;
       const retries: Retries = {
         backoffs: r.backoffs,
@@ -4098,7 +4367,7 @@ export const makeSites = Effect.fn(function* (deps: {
     });
   const forgetRetries = (step: StepRef) =>
     sql`DELETE FROM sites_retries
-      WHERE task = ${step.task} AND epoch = ${step.epoch} AND step = ${step.kind}`.pipe(
+      WHERE task = ${step.task} AND epoch = ${step.epoch} AND step = ${retryRowOf(step)}`.pipe(
       Effect.orDie,
       Effect.asVoid,
     );
@@ -4108,7 +4377,7 @@ export const makeSites = Effect.fn(function* (deps: {
       sql`DELETE FROM sites_retries WHERE expires <= ${at}`,
       sql`INSERT INTO sites_retries
         (task, epoch, step, backoffs, reprobes, since, until, stamp, route, expires)
-        VALUES (${step.task}, ${step.epoch}, ${step.kind}, ${r.backoffs}, ${r.reprobes},
+        VALUES (${step.task}, ${step.epoch}, ${retryRowOf(step)}, ${r.backoffs}, ${r.reprobes},
           ${r.backoff?.since ?? null}, ${r.backoff?.until ?? null}, ${r.backoff?.stamp ?? null},
           ${r.backoff?.route ?? null}, ${Math.max(at, r.backoff?.until ?? at) + FORGET})
         ON CONFLICT (task, epoch, step) DO UPDATE SET backoffs = excluded.backoffs,
@@ -4128,6 +4397,9 @@ export const makeSites = Effect.fn(function* (deps: {
                 followed.delete(stepId(step));
                 accountChecks.delete(stepId(step));
                 silent.delete(stepId(step));
+                failedTries.delete(stepId(step));
+                reached.delete(stepId(step));
+                progress.delete(stepId(step));
                 trailEnded(stepId(step));
               }),
               forgetRetries(step),
@@ -4138,18 +4410,37 @@ export const makeSites = Effect.fn(function* (deps: {
 
   // A quota (`Limit.quota`) says when it resets.  Never Try now: a trial
   // that fails holds twice as long, past the reset the site named.
-  const holdOf = (l: Limit, a: Attempt): Hold => ({
-    ...(l.quota === true
-      ? { code: "quota" as const, params: { site: l.site, at: rfc3339(l.until) } }
-      : { code: "cooldown" as const, params: { site: l.site } }),
-    since: l.since,
-    until: l.until,
-    keys: [limitKey(l), ROUTE_KEY],
-    startNow: false,
-    // Never on a signed-in step: a site that told an account to stop gets
-    // no request from it until the cooldown ends.
-    tryNow: a.identity === "anonymous" && l.quota !== true,
-  });
+  // A block says only that the site refused this network, or, at a site
+  // that demands a site proof, this network or the request: the tool's
+  // words don't tell the two apart.  Try now passes it as a cooldown's
+  // trial.
+  const holdOf = (l: Limit, a: Attempt): Hold => {
+    // Only a step as the one tried hears of the try: another, as one
+    // signed in, wasn't.
+    const params = {
+      site: l.site,
+      ...(l.tried === undefined || l.tried.some((t) => t.identity !== a.identity)
+        ? {}
+        : { tried: l.tried }),
+    };
+    return {
+      ...(l.quota === true
+        ? { code: "quota" as const, params: { site: l.site, at: rfc3339(l.until) } }
+        : l.blocked === true
+          ? {
+              code: "blocked" as const,
+              params: { ...params, proof: siteProofOf(l.site) !== undefined },
+            }
+          : { code: "cooldown" as const, params }),
+      since: l.since,
+      until: l.until,
+      keys: [limitKey(l), ROUTE_KEY],
+      startNow: false,
+      // Never on a signed-in step: a site that told an account to stop gets
+      // no request from it until the cooldown ends.
+      tryNow: a.identity === "anonymous" && l.quota !== true,
+    };
+  };
 
   // A step Try now let up to a limit whose trial another step holds: it
   // waits on that trial, which wakes it by the limit's key, or on the
@@ -4205,19 +4496,25 @@ export const makeSites = Effect.fn(function* (deps: {
       host.hostEnded(id, { _tag: "none" }),
     );
 
-  // The request cap, which Start now lifts, then the spacing since the
-  // site's last request started, scaled by Gentle, which it never does.
-  const pacing = (site: string, at: Micros, extra: number, factor: number): Hold | undefined => {
+  // The request cap, unless the request may go past it, then the spacing
+  // since the site's last request started, scaled by Gentle, which nothing
+  // lifts.  A request that goes past the cap never counts under it
+  // (ARCHITECTURE.md, Waits, "Start now jumps the queue").
+  // The cap's hold says `cap`: it has no time, lifting when one of the
+  // site's requests ends, which can take as long as a download.
+  const pacing = (site: string, at: Micros, pastCap: boolean, factor: number): Hold | undefined => {
     const p = paced.get(site);
     if (p === undefined) return undefined;
-    const base = { code: "pacing" as const, params: { site }, since: at, keys: [pacingKey(site)] };
-    if (extra === 0 && p.running >= pacingOf(site).requests)
-      return { ...base, startNow: true, tryNow: false };
+    const base = { code: "pacing" as const, since: at, keys: [pacingKey(site)] };
+    if (!pastCap && p.running - p.past >= pacingOf(site).requests)
+      return { ...base, params: { site, cap: true }, startNow: true, tryNow: false };
     // Times are whole microseconds (migrations/first.ts).
     // A start the clock has since gone back past counts as made now.
     if (p.last > at) p.last = at;
     const next = Math.ceil(p.last + p.gap * factor);
-    return next > at ? { ...base, until: next, startNow: false, tryNow: false } : undefined;
+    return next > at
+      ? { ...base, params: { site, cap: false }, until: next, startNow: false, tryNow: false }
+      : undefined;
   };
 
   // Each site's account's last signed-in start, with the gap drawn for its
@@ -4238,14 +4535,14 @@ export const makeSites = Effect.fn(function* (deps: {
     });
   // Signed in, on top of the site's pacing: the account's spacing since its
   // last request started, then its hourly budget, each by Gentle's factor
-  // (`factorOf`).
+  // (`factorOf`), which a look-up's own probe doesn't take.
   // Neither Start now nor Try now passes them (ARCHITECTURE.md, Waits,
   // "Start now jumps the queue but never risks an account").
   const accountPacing = (site: string, at: Micros, factor: number) =>
     Effect.gen(function* () {
       const base = {
         code: "pacing",
-        params: { site },
+        params: { site, cap: false },
         since: at,
         keys: [pacingKey(site)],
       };
@@ -4504,10 +4801,24 @@ export const makeSites = Effect.fn(function* (deps: {
   // A new limit, or a longer one: a failed trial starts it again from now,
   // at least twice as long, spending every earlier Try now; another step
   // meeting it only extends it.
-  const limit = (l: LimitOn, id: string, at: Micros, length: Micros): Effect.Effect<Limit> =>
+  // `turn`: this step's where it was a trial, past this limit or its own
+  // backoff, which the limit's hold names where the trial starts or restarts it.
+  const limit = (
+    l: LimitOn,
+    id: string,
+    at: Micros,
+    length: Micros,
+    turn?: Tried,
+  ): Effect.Effect<Limit> =>
     Effect.gen(function* () {
       const key = limitKey(l);
       const had = limits.get(key);
+      // The latest answer says whether it is a block, which is never a quota.
+      const quota = (long: boolean) => (l.blocked !== true && long ? { quota: true as const } : {});
+      const latest = (h: Limit): Limit => {
+        const { blocked: _, quota: __, ...rest } = h;
+        return l.blocked === true ? { ...rest, blocked: true } : rest;
+      };
       const next: Limit =
         had === undefined || had.until <= at
           ? {
@@ -4515,7 +4826,8 @@ export const makeSites = Effect.fn(function* (deps: {
               since: at,
               until: at + length,
               stamp: yield* stamped,
-              ...(length > QUOTA_FROM ? { quota: true as const } : {}),
+              ...quota(length > QUOTA_FROM),
+              ...(turn === undefined ? {} : { tried: [turn] }),
             }
           : had.trial === id
             ? {
@@ -4523,19 +4835,39 @@ export const makeSites = Effect.fn(function* (deps: {
                 since: at,
                 until: at + Math.max(length, 2 * (had.until - had.since)),
                 stamp: yield* stamped,
-                ...(length > QUOTA_FROM || had.quota === true ? { quota: true as const } : {}),
+                ...quota(length > QUOTA_FROM || had.quota === true),
+                ...(turn === undefined ? {} : { tried: [turn] }),
               }
             : {
-                ...had,
+                ...latest(had),
                 until: Math.max(had.until, at + length),
-                ...(length > QUOTA_FROM ? { quota: true as const } : {}),
+                ...quota(length > QUOTA_FROM || had.quota === true),
               };
       limits.set(key, next);
       yield* keepLimit(next);
       // A trial that failed: the steps waiting on it (`after_trial`) hear
-      // the cooldown is back, longer, at once.
-      if (had?.trial === id && next !== had) yield* onKey(key);
+      // the cooldown is back, longer, at once.  So do the steps it holds when
+      // it turns from a cooldown to a block or back, whose words change.
+      if (
+        (had?.trial === id && next !== had) ||
+        (had !== undefined && had.until > at && had.blocked !== next.blocked)
+      )
+        yield* onKey(key);
       return next;
+    });
+
+  // A cooldown's trial the site answered with an error or not at all spends
+  // its Try now, as one it asked to slow down does (`limit`), so the step
+  // doesn't pass again on the same press: the limit's stamp moves past it,
+  // and the limit names the turn, its length unchanged.
+  const spendTrial = (id: string, tried: ReadonlyArray<Tried>) =>
+    Effect.gen(function* () {
+      for (const [key, l] of limits) {
+        if (l.trial !== id) continue;
+        const next: Limit = { ...l, stamp: yield* stamped, tried };
+        limits.set(key, next);
+        yield* keepLimit(next);
+      }
     });
 
   // How an attempt's end settles the gate: a trial that succeeded ends its
@@ -4593,22 +4925,27 @@ export const makeSites = Effect.fn(function* (deps: {
       return untraced;
     });
 
-  // `answered`: bytes advanced, which means the site answers: the step's
-  // backoffs and its one reprobe start over (`Retries`).
+  // `answered`: progress past the most any of the step's attempts got,
+  // which means the site answers: the step's backoffs and its one reprobe
+  // start over (`Retries`).  An attempt that gets no further than an
+  // earlier one, as one that fetches the same files again and meets the
+  // same error, is no answer, so its ladder climbs.  The most is kept
+  // while the core runs: after a restart a step's first progress answers.
   const report = (step: StepRef, answered: Effect.Effect<void>): ProbeReport => ({
     progress: (p) =>
       Effect.suspend(() => {
         const id = stepId(step);
-        const before = progress.get(id)?.done ?? 0;
+        const most = reached.get(id);
+        const done = p.done ?? 0;
+        const further = done > (most === undefined || most.unit !== p.unit ? 0 : most.done);
+        if (further) reached.set(id, { unit: p.unit, done });
         const { estimated, ...shown } = p;
         const estimate = estimated === true ? ({ estimate: true } as const) : {};
         progress.set(id, { ...shown, ...estimate });
         if (shown.unit === "bytes")
           if (shown.total !== undefined) sized.set(id, { bytes: shown.total, ...estimate });
           else sized.delete(id);
-        return (p.done ?? 0) > before
-          ? Effect.andThen(answered, onProgress(step))
-          : onProgress(step);
+        return further ? Effect.andThen(answered, onProgress(step)) : onProgress(step);
       }),
     notice: () => Effect.void,
     strategy: (strategy) =>
@@ -4666,8 +5003,12 @@ export const makeSites = Effect.fn(function* (deps: {
       // the key now in use.
       readonly usedKey?: string;
       // The origin of the link the step asked for, whose host liveness its
-      // answer or silence tells (routes.ts).
+      // answer or silence tells (routes.ts), and whose host a name that
+      // didn't resolve is checked against.
       readonly origin?: string;
+      // Try now let the step past its own backoff or a cooldown, a trial,
+      // and no bytes have come yet.
+      readonly trying?: () => boolean;
     },
   ): Effect.Effect<SiteEnded<never> | Again | Elsewhere> =>
     Effect.andThen(
@@ -4696,7 +5037,8 @@ export const makeSites = Effect.fn(function* (deps: {
     // last step of the ladder it keeps trying at the longest wait.  From
     // its second request in a row that got no answer, the step holds
     // `no_answer`, which says a VPN or proxy may be needed.
-    const backoff = (after?: number, noAnswer?: true) =>
+    // `fromSite`: the site's own error or silence brought it, which a trial's turn names.
+    const backoff = (after?: number, noAnswer?: true, fromSite?: true) =>
       Effect.gen(function* () {
         const n = retries.backoffs;
         const wait =
@@ -4718,16 +5060,40 @@ export const makeSites = Effect.fn(function* (deps: {
                 at,
                 stamp: yield* stamped,
               });
+        // Where Try now let it past its backoff or a cooldown and the site
+        // turned it back, the wait it starts says the try didn't get through
+        // and how.
+        const tried: ReadonlyArray<Tried> | undefined =
+          signed.trying?.() === true && fromSite === true
+            ? [
+                {
+                  engine,
+                  identity: a.identity,
+                  answer: noAnswer === true ? "no_answer" : "server_error",
+                },
+              ]
+            : undefined;
+        if (tried === undefined) failedTries.delete(id);
+        else {
+          failedTries.set(id, tried);
+          yield* spendTrial(id, tried);
+        }
         // The host's waits stand in for the step's own ladder, which goes
         // on where it was once the host answers.
         if (onHost !== undefined) {
           const { backoff: _, ...rest } = retries;
           yield* keepRetries(step, rest, at);
-          return { _tag: "hold", hold: quietHostHold(site, onHost, a) } satisfies SiteEnded<never>;
+          return {
+            _tag: "hold",
+            hold: quietHostHold(site, onHost, a, tried),
+          } satisfies SiteEnded<never>;
         }
         const span = { since: at, until: at + wait, stamp: yield* stamped, route: a.route };
         yield* keepRetries(step, { ...retries, backoffs: n + 1, backoff: span }, at);
-        return { _tag: "hold", hold: backoffHold(site, span, a, quiet) } satisfies SiteEnded<never>;
+        return {
+          _tag: "hold",
+          hold: backoffHold(site, span, a, quiet, tried),
+        } satisfies SiteEnded<never>;
       });
     // When an allowance the downloader said resets, a quarter hour on where it
     // gave no time.
@@ -4750,10 +5116,18 @@ export const makeSites = Effect.fn(function* (deps: {
         return { _tag: "hold", hold: yield* allowanceHold(site, downloader, at, until, tried) };
       });
     const limited = (l: LimitOn, length: Micros) =>
-      Effect.map(limit(l, id, at, length), (x): SiteEnded<never> => ({
-        _tag: "hold",
-        hold: holdOf(x, a),
-      }));
+      Effect.map(
+        limit(
+          l,
+          id,
+          at,
+          length,
+          signed.trying?.() === true
+            ? { engine, identity: a.identity, answer: l.blocked === true ? "blocked" : "slow_down" }
+            : undefined,
+        ),
+        (x): SiteEnded<never> => ({ _tag: "hold", hold: holdOf(x, a) }),
+      );
     // `signedIn`: whether an account tried in this step, which a site
     // reason records.
     const failedWith = (
@@ -4801,10 +5175,14 @@ export const makeSites = Effect.fn(function* (deps: {
     // asked for, is logged: only the log tells an id two tools disagree on
     // from a removed item.  So is a tool's output for an error it doesn't
     // recognize, which the turn doesn't keep.
+    // So is an offer or header whose link Sites can't key (`noKey`): a site
+    // rule and an adapter disagree, a bug the tool didn't report.
     const logged =
       e._tag === "gone" && e.raw !== undefined
         ? Effect.logWarning(`${engine}: gone`, e.raw)
-        : answer === "unreadable" && e._tag === "engine_error" && e.raw !== undefined
+        : e._tag === "engine_error" &&
+            e.raw !== undefined &&
+            (answer === "unreadable" || e.code === "no_item_id" || e.code === "no_list_id")
           ? Effect.logWarning(`${engine}: ${e.code}`, e.raw)
           : Effect.void;
     // A tool whose file went missing, as antivirus quarantine does: the next
@@ -4812,9 +5190,9 @@ export const makeSites = Effect.fn(function* (deps: {
     if (e._tag === "spawn_error")
       return e.reason.startsWith("missing") ? backoff() : ended(failedWith(e));
     // On a route found down, the step waits for it and costs no attempt.
-    const backoffOnRoute = (after?: number, noAnswer?: true) =>
+    const backoffOnRoute = (after?: number, noAnswer?: true, fromSite?: true) =>
       Effect.flatMap(host.routeDownAfter(signed.route, at), (hold) =>
-        hold === undefined ? backoff(after, noAnswer) : ended({ _tag: "hold", hold }),
+        hold === undefined ? backoff(after, noAnswer, fromSite) : ended({ _tag: "hold", hold }),
       );
     // Another identity may help: the site said so (`wall`), asked the
     // account to confirm it's a person (`account_check`), refused the
@@ -5040,9 +5418,16 @@ export const makeSites = Effect.fn(function* (deps: {
             : undefined;
         if (answer === "allowance" && (yield* keyedNow(engine)))
           yield* recordAllowance(site, a.route, engine, untilOf(until));
+        const said = saidOf(e._tag === "engine_error" ? e.said : undefined);
         const turns = turned(
           id,
-          { engine, identity: a.identity, answer, ...(until === undefined ? {} : { until }) },
+          {
+            engine,
+            identity: a.identity,
+            answer,
+            ...(until === undefined ? {} : { until }),
+            ...(said === undefined ? {} : { said }),
+          },
           namedOf(e, site, a.identity === "signed_in"),
         );
         yield* countAnswer(id, a, engine, answer);
@@ -5054,8 +5439,25 @@ export const makeSites = Effect.fn(function* (deps: {
     }
     if (e._tag === "gone") return Effect.as(logged, { _tag: "gone" } as const);
     switch (e.class._tag) {
-      case "backoff":
-        return backoffOnRoute(e.class.after, e.class.noAnswer);
+      // A name the tool couldn't resolve fails the step when the link's
+      // host doesn't exist (`hostNames.ts`, asked of the link's origin);
+      // otherwise, as for a computer offline, it is a request that got no
+      // answer.
+      case "backoff": {
+        const { after, noAnswer, unresolved } = e.class;
+        if (unresolved === undefined) return backoffOnRoute(after, noAnswer, true);
+        return Effect.flatMap(
+          host.linkHostMissing({
+            ...(signed.origin === undefined ? {} : { link: signed.origin }),
+            ...(unresolved.host === undefined ? {} : { named: unresolved.host }),
+            direct: signed.route._tag === "direct",
+          }),
+          (missing) =>
+            missing
+              ? ended({ _tag: "failed", failure: { code: "host_not_found", params: { site } } })
+              : backoffOnRoute(after, noAnswer, true),
+        );
+      }
       case "cooldown": {
         // The site of the host that gave it, which may not be the step's.
         const on = e.class.on;
@@ -5065,6 +5467,7 @@ export const makeSites = Effect.fn(function* (deps: {
             route: a.route,
             ...(on === "account" ? { identity: a.identity } : {}),
             ...(typeof on === "object" ? { request: on.request } : {}),
+            ...(e.class.blocked === true ? { blocked: true as const } : {}),
           },
           e.class.after === undefined ? COOLDOWN : e.class.after * 1000,
         );
@@ -5077,7 +5480,17 @@ export const makeSites = Effect.fn(function* (deps: {
           _tag: "hold",
           hold:
             given === undefined || Number.isNaN(t)
-              ? { code: "not_yet_untimed", params: { site }, ...passes, until: at + NOT_YET }
+              ? e.class.liveRecording === true
+                ? // Only the site knows when the recording is ready, so a
+                  // person may ask now (Try now).
+                  {
+                    code: "live_processing",
+                    params: { site },
+                    ...passes,
+                    tryNow: true,
+                    until: at + NOT_YET,
+                  }
+                : { code: "not_yet_untimed", params: { site }, ...passes, until: at + NOT_YET }
               : { code: "not_yet", params: { at: rfc3339(t) }, ...passes, until: t },
         });
       }
@@ -5095,7 +5508,7 @@ export const makeSites = Effect.fn(function* (deps: {
       case "downloader":
         return byWhy(e.class);
       case "final":
-        return ended(failedWith(e));
+        return Effect.andThen(logged, ended(failedWith(e)));
     }
   };
 
@@ -5145,8 +5558,8 @@ export const makeSites = Effect.fn(function* (deps: {
   // hold.  `extra`: how many past the network's slots it may run, for Start
   // now, which also lifts the site's request cap (ARCHITECTURE.md, Waits,
   // "Start now jumps the queue"); `tryAt`: the task's Try now stamp.  A
-  // probe and SponsorBlock's segments take a probe slot, every fetch a
-  // download's.  `folder`: where a fetch writes, which a full disk holds.
+  // request takes the slot `resourceOf` names.  `folder`: where a fetch
+  // writes, which a full disk holds.
   // `released` runs once a started step's fiber ends, however it ends,
   // after every attempt it went on to in that fiber (a switch of identity);
   // never when it didn't start.
@@ -5174,8 +5587,19 @@ export const makeSites = Effect.fn(function* (deps: {
       readonly inFiber?: F;
       // The task has an origin: a list's walk added it.
       readonly fromList?: boolean;
+      // A look-up's own probe, which a person waits on: Off's pacing,
+      // whatever Gentle says, and past the site's request cap
+      // (`mayPassAsWaitedOn`).
+      readonly lookUp?: true;
       // The link the attempt goes to, which the manifest may refuse.
       readonly link?: string;
+      // Takes no slot and no share of the speed limit: a playback, which
+      // plays in real time (ARCHITECTURE.md, Site pages).
+      readonly noSlot?: true;
+      // An extra beside the task's main output (`resourceOf`), which its
+      // delivery waits on: past the site's request cap
+      // (`mayPassAsWaitedOn`).
+      readonly role?: "extra";
       // A turn of a probe's ladder (`outcomeOf`'s `signed.ladder`).
       readonly ladder?: true;
       // What goes on after the downloader's turn, when it didn't read the
@@ -5189,7 +5613,7 @@ export const makeSites = Effect.fn(function* (deps: {
       ? { readonly goesOn?: (value: R) => GoesOn<A> | undefined }
       : { readonly goesOn: (value: R) => GoesOn<A> }),
   ): Effect.Effect<F extends true ? Started | InFiber : Started> => {
-    const { extra, tryAt, folder, picked, who } = opts;
+    const { tryAt, folder, picked, who } = opts;
     const released = opts.released ?? Effect.void;
     const id = stepId(step);
     // Every end the step reports goes through here, from its fiber or
@@ -5281,19 +5705,30 @@ export const makeSites = Effect.fn(function* (deps: {
           const { backoff: _, ...rest } = retries;
           retries = { ...rest, backoffs: 0 };
           silent.delete(stepId(step));
+          failedTries.delete(stepId(step));
         }
         const b = retries.backoff;
         if (b !== undefined && b.until > at && !triesPast(a, tryAt, b))
           return {
             _tag: "hold",
-            hold: backoffHold(site, b, a, silent.get(stepId(step)) ?? 0),
+            hold: backoffHold(
+              site,
+              b,
+              a,
+              silent.get(stepId(step)) ?? 0,
+              failedTries.get(stepId(step)),
+            ),
           } as const;
+        // Try now let it past its backoff, or a cooldown's gate below: a
+        // trial, until bytes come.
+        let trying = b !== undefined && b.until > at;
         const routeDown = yield* host.routeGate(route, at);
         if (routeDown !== undefined) return { _tag: "hold", hold: routeDown } as const;
         const origin = originOf(opts.link);
         // Its first bytes or any word from the site: the host answers, which
         // wakes every step waiting on it at once, not when this one ends.
         const answered = Effect.suspend(() => {
+          trying = false;
           accountChecks.delete(stepId(step));
           silent.delete(stepId(step));
           const heard =
@@ -5308,6 +5743,7 @@ export const makeSites = Effect.fn(function* (deps: {
         const held = (hold: Hold) => Effect.as(release(id), { _tag: "hold", hold } as const);
         const gate = gateOf(a, id, at, tryAt);
         if (gate._tag === "hold") return yield* held(gate.hold);
+        if ([...limits.values()].some((l) => l.trial === id)) trying = true;
         // Tools next, so a step waiting for FFmpeg to be set up holds no slot.
         const proofRule = runner.siteProofs ? siteProofOf(site) : undefined;
         const minting = proofRule?.identities.includes(identity._tag) === true;
@@ -5328,16 +5764,33 @@ export const makeSites = Effect.fn(function* (deps: {
           const { bgutils, "js-runtime": js } = b._tag === "ready" ? b.tools : {};
           if (bgutils !== undefined && js !== undefined) minterTools = { bgutils, js };
         }
-        const factor = factorOf(yield* settings.gentle.pipe(Effect.orDie));
+        const factor =
+          opts.lookUp === true ? 1 : factorOf(yield* settings.gentle.pipe(Effect.orDie));
+        // How far past the slots and the cap it may first try; whether it
+        // goes past them is decided just before it starts (below).
+        const extra = sentBack.has(id) ? 0 : opts.extra;
+        // A request someone waits on, a look-up's own probe (a person) or a
+        // task's extra (its delivery), goes past the cap as Start now
+        // does while fewer than `WAITED_ON_PAST` such requests do, but past
+        // no slot, and stays past it until it ends, never taking a place
+        // under it.
+        const waitedOn = opts.lookUp === true || opts.role === "extra";
+        const mayPassAsWaitedOn = () =>
+          waitedOn && opts.noSlot !== true && (paced.get(site)?.waitedOn ?? 0) < WAITED_ON_PAST;
+        let pastAsWaitedOn = extra === 0 && mayPassAsWaitedOn();
+        // A playback is no request in the site's cap: it holds no place in
+        // it for as long as it plays, nor waits for the spacing.
         const paces =
-          pacing(site, at, extra, factor) ??
-          (credential === undefined ? undefined : yield* accountPacing(site, at, factor));
+          opts.noSlot === true
+            ? undefined
+            : (pacing(site, at, extra > 0 || pastAsWaitedOn, factor) ??
+              (credential === undefined ? undefined : yield* accountPacing(site, at, factor)));
         if (paces !== undefined) return yield* held(paces);
-        const lease = yield* host.lease(
-          request === "probe" || request === "segments" ? "probe" : "network",
-          at,
-          extra,
-        );
+        const resource = resourceOf(request, opts.role ?? "main");
+        const lease =
+          opts.noSlot === true
+            ? { release: Effect.void, intoSlot: Effect.succeed(true), rate: undefined }
+            : yield* host.lease(resource, at, extra);
         if ("code" in lease) return yield* held(lease);
         // Its host last, once nothing else holds it: a step a quiet host
         // lets out as its trial goes out at once, so no other hold passes
@@ -5355,7 +5808,7 @@ export const makeSites = Effect.fn(function* (deps: {
               );
         if (hostQuiet !== undefined) {
           yield* lease.release;
-          return yield* held(quietHostHold(site, hostQuiet, a));
+          return yield* held(quietHostHold(site, hostQuiet, a, failedTries.get(stepId(step))));
         }
         // Ended with its refusal when a newer manifest refuses its link
         // (`refusalsChanged`), from here on.
@@ -5395,9 +5848,47 @@ export const makeSites = Effect.fn(function* (deps: {
         const gap = Math.round((yield* Random.nextBetween(min, max)) * 1000);
         const p = paced.get(site);
         const startedAt = at;
-        paced.set(site, { running: (p?.running ?? 0) + 1, last: at, gap });
+        // Sent back while it got ready (`intoTurn`): it goes in its turn,
+        // under the cap and into a slot, or waits for them.  Decided and
+        // recorded with nothing awaited between, so no move falls in a gap.
+        let pastCap = opts.noSlot !== true && extra > 0;
+        if (pastCap && sentBack.has(id)) {
+          pastAsWaitedOn = mayPassAsWaitedOn();
+          const turnHold =
+            (pastAsWaitedOn ? undefined : pacing(site, at, false, factor)) ??
+            ((yield* lease.intoSlot)
+              ? undefined
+              : ({
+                  code: "slot",
+                  params: { resource },
+                  since: at,
+                  keys: [slotKey(resource)],
+                  startNow: true,
+                  tryNow: false,
+                } satisfies Hold));
+          if (turnHold !== undefined) {
+            yield* lease.release;
+            return yield* held(turnHold);
+          }
+          pastCap = false;
+        }
+        if (pastCap)
+          runningPast.set(id, {
+            site,
+            intoSlot: lease.intoSlot,
+            waitedOn,
+          });
+        if (pastAsWaitedOn) waitedOnPast.add(id);
+        if (opts.noSlot !== true)
+          paced.set(site, {
+            running: (p?.running ?? 0) + 1,
+            past: (p?.past ?? 0) + (pastCap || pastAsWaitedOn ? 1 : 0),
+            waitedOn: (p?.waitedOn ?? 0) + (pastAsWaitedOn ? 1 : 0),
+            last: at,
+            gap,
+          });
         const accountBefore = accountLast.get(site);
-        if (credential !== undefined) yield* accountStarted(site, at);
+        if (credential !== undefined && opts.noSlot !== true) yield* accountStarted(site, at);
         // The tool spaces its own requests by the site's floor, the
         // account's where it goes out signed in, scaled.
         const floor = Math.max(min, credential === undefined ? 0 : accountOf(site).spacing[0]);
@@ -5458,17 +5949,36 @@ export const makeSites = Effect.fn(function* (deps: {
         // Released however the attempt ends, an interruption included.
         const cleanup = Effect.suspend(() => {
           if (refusable.get(id)?.refusedNow === refusedNow) refusable.delete(id);
-          progress.delete(id);
+          // A stopped attempt's bytes stay what the step has, without a
+          // speed (see `progress`).
+          const p = progress.get(id);
+          if (p !== undefined) {
+            const { rate: _rate, eta: _eta, ...kept } = p;
+            progress.set(id, kept);
+          }
+          // A quiet attempt that ends is quiet no more, whatever comes next.
+          const wasQuiet = quietSteps.delete(id);
           const s = paced.get(site);
-          if (s !== undefined) s.running--;
-          return Effect.andThen(lease.release, onKey(pacingKey(site)));
+          // Past the cap unless it moved into its turn (`intoTurn`).
+          const wasWaitedOn = waitedOnPast.delete(id);
+          const wasPast = runningPast.delete(id) || wasWaitedOn;
+          if (s !== undefined && opts.noSlot !== true) {
+            s.running--;
+            if (wasPast) s.past--;
+            if (wasWaitedOn) s.waitedOn--;
+          }
+          return Effect.andThen(
+            Effect.andThen(lease.release, onKey(pacingKey(site))),
+            wasQuiet ? onQuiet(step) : Effect.void,
+          );
         });
         // Run masked, so `cleanup` is in place before anything can stop
         // the attempt; the attempt and its end are interruptible as ever.
         const runIn = (restore: Restore) =>
           restore(guarded).pipe(
             // An error, with the bytes the attempt still had to write as it
-            // last said, read before `cleanup` drops its progress.
+            // last said, or an earlier attempt's when this one failed before its
+            // first line, which is what its partial file still lacks.
             Effect.mapError((e0) => {
               // The key is a secret: no downloader's words carry it on.
               const e = siteKey === undefined ? e0 : withoutSecret(e0, siteKey);
@@ -5564,6 +6074,7 @@ export const makeSites = Effect.fn(function* (deps: {
                                   ...(siteKey === undefined ? {} : { usedKey: siteKey }),
                                   route,
                                   ...(origin === undefined ? {} : { origin }),
+                                  trying: () => trying,
                                   ...(opts.fromList === true ? { fromList: true } : {}),
                                   ...(opts.ladder === true
                                     ? { ladder: { next: opts.elsewhere !== undefined } }
@@ -5588,6 +6099,8 @@ export const makeSites = Effect.fn(function* (deps: {
                           if (!outcome.sent && mine !== undefined && mine.last === startedAt)
                             paced.set(site, {
                               running: mine.running,
+                              past: mine.past,
+                              waitedOn: mine.waitedOn,
                               last: p?.last ?? 0,
                               gap: p?.gap ?? 0,
                             });
@@ -5658,7 +6171,13 @@ export const makeSites = Effect.fn(function* (deps: {
         yield* FiberMap.run(
           fibers,
           id,
-          Effect.ensuring(Effect.uninterruptibleMask(runIn), released),
+          Effect.ensuring(
+            Effect.uninterruptibleMask(runIn),
+            Effect.andThen(
+              Effect.sync(() => sentBack.delete(id)),
+              released,
+            ),
+          ),
         );
         return { _tag: "started" } as const;
       });
@@ -5703,8 +6222,9 @@ export const makeSites = Effect.fn(function* (deps: {
   // request, until `freshFor` judges its data stale or `FRESH_FOR` after it
   // was kept.  A list's own offer never answers another task's probe and is
   // never kept across its task's restart, so each check lists afresh; an
-  // item's whole offer a listing gave is kept as its probe's would be, under
-  // the key its row leads to.  A listing that gives one of its list rows
+  // item's whole offer a listing gave is kept under the key its row leads to
+  // when the row has an id of its own, else under the item its offer's link
+  // names (`Offer.link`), else again under its row's.  A listing that gives one of its list rows
   // whole, as a profile's listing gives a mixed post's images and videos,
   // hands that list's listing to its walk in the same task and epoch, once,
   // with no request, as a fresh offer (`listingKey`): as the same identity
@@ -5855,6 +6375,10 @@ export const makeSites = Effect.fn(function* (deps: {
   // A step's requests in a row that got no answer, in memory alone: after a
   // restart the step says `no_answer` again from its second such request.
   const silent = new Map<string, number>();
+  // The turn of each step's Try now that didn't get through, which started
+  // its backoff again or its wait on the quiet host, in memory alone: after
+  // a restart its hold says only that it tries again.
+  const failedTries = new Map<string, ReadonlyArray<Tried>>();
   // The link each step's share link led to, by step, until it ends, so a
   // step held after following it starts from there (see `probe`).
   const followed = new Map<string, string>();
@@ -5883,8 +6407,11 @@ export const makeSites = Effect.fn(function* (deps: {
       if (pictured !== undefined) yield* noteThumbnails([[probed.item, pictured]]);
       const size = JSON.stringify(probed.offer).length + JSON.stringify(probed.fetchData).length;
       // An offer the site streamed only in part says to try again later,
-      // which a kept offer would answer with the same formats missing.
-      if (size > freshBudget || probed.offer.streamedOnly === true) return;
+      // which a kept offer would answer with the same formats missing.  A
+      // live offer is a watch's alone (`probe`'s `watching`): any other
+      // probe of a live stream fails, so it asks the site.
+      if (size > freshBudget || probed.offer.streamedOnly === true || probed.offer.live === "live")
+        return;
       const at = yield* now;
       if (++keptSinceSweep > fresh.size) {
         keptSinceSweep = 0;
@@ -5997,9 +6524,16 @@ export const makeSites = Effect.fn(function* (deps: {
       (rows) => rows[0]?.url,
     );
   // Each site's thumbnail requests: how many may run, and when the next may
-  // start.
+  // start.  A request takes its start only as it goes out, so one that
+  // `unless` says is no longer wanted leaves its turn without spending a
+  // start, answering `unless.instead`.
   const allowances = new Map<string, { readonly permits: Semaphore.Semaphore; next: Micros }>();
-  const inTurn = <A, E, R>(site: string, rule: ThumbnailRule, request: Effect.Effect<A, E, R>) =>
+  const inTurn = <A, E, R, B = never>(
+    site: string,
+    rule: ThumbnailRule,
+    request: Effect.Effect<A, E, R>,
+    unless?: { readonly wanted: () => boolean; readonly instead: B },
+  ): Effect.Effect<A | B, E, R> =>
     Effect.suspend(() => {
       let a = allowances.get(site);
       if (a === undefined) {
@@ -6009,14 +6543,19 @@ export const makeSites = Effect.fn(function* (deps: {
       const turn = a;
       return turn.permits.withPermits(1)(
         Effect.gen(function* () {
-          const at = yield* now;
           const factor = factorOf(yield* settings.gentle.pipe(Effect.orDie));
           const [min, max] = rule.spacing;
           const gap = Math.round((yield* Random.nextBetween(min, max)) * 1000 * factor);
-          const start = Math.max(at, turn.next);
-          turn.next = start + gap;
-          if (start > at) yield* Effect.sleep(Duration.micros(BigInt(start - at)));
-          return yield* request;
+          for (;;) {
+            if (unless !== undefined && !unless.wanted()) return unless.instead;
+            const at = yield* now;
+            const start = Math.max(at, turn.next);
+            if (start <= at) {
+              turn.next = at + gap;
+              return yield* request;
+            }
+            yield* Effect.sleep(Duration.micros(BigInt(start - at)));
+          }
         }),
       );
     });
@@ -6198,6 +6737,287 @@ export const makeSites = Effect.fn(function* (deps: {
       return { _tag: "thumbnail", type: got.type, bytes: got.bytes, revision } as const;
     });
 
+  // ---- Site pages: a read, never an add (see docs/adr/0016-a-site-page-is-a-read.md).  Reads go on the
+  // user's route through the reader's own client, under the site's pacing
+  // and cooldown, anonymous; what comes back is kept in memory for a few
+  // minutes per address and token, so Back is instant.
+  const pageReaders = deps.pageReaders ?? [
+    youtubeReader(regionOfLocale(Intl.DateTimeFormat().resolvedOptions().locale)),
+    // A dev or test core has the fixture site's pages too.
+    ...(siteOfHost("fixture.test") === "fixture" ? [fixturePages] : []),
+  ];
+  const pagesKept = new Map<string, { readonly until: Micros; readonly answer: PageAnswer }>();
+  // What a client holds is an id this core made, of the page it came from;
+  // the reader's own token stays here, so an id is no other page's and no
+  // restart's, and no client ever hands the site a token of its own making.
+  const pageTokens = new Map<string, { readonly canonical: string; readonly token: string }>();
+  const rowOf = (row: Row): PageRow => {
+    const r = recognize(row.link);
+    const item = r._tag !== "link" ? undefined : (r.item ?? r.list?.key);
+    return item === undefined ? row : { ...row, item };
+  };
+  const refusedPage = (site: string, route: string, a: Attempt, after: number | undefined) =>
+    Effect.gen(function* () {
+      const l = yield* limit(
+        { site, route },
+        `page:${site}`,
+        yield* now,
+        after === undefined ? COOLDOWN : Math.min(after * 1_000_000, QUOTA_FROM),
+      );
+      return { ...holdOf(l, a), tryNow: false };
+    });
+  // The reader of the site at `address`, and what the address is to it.
+  const readerAt = (address: string) => {
+    const linkHost = (() => {
+      try {
+        return new URL(address).hostname.replace(/^www\./, "").toLowerCase();
+      } catch {
+        return undefined;
+      }
+    })();
+    const site = linkHost === undefined ? undefined : siteOfHost(linkHost);
+    const reading = pageReaders.find((r) => r.site === site);
+    if (site === undefined || reading === undefined) return { none: "no_page" as NoPage };
+    const known = reading.recognize(address);
+    if (!known.viewable) return { none: known.reason };
+    return { site, reading, known };
+  };
+  // One read of `site`'s, on the user's route under the site's pacing and
+  // cooldown, as every page read goes: its value, or the problem that
+  // stopped it.  An empty answer the site didn't mark backs off that read
+  // alone, once.  `wanted`, asked while the read waits for its turn: false
+  // sends nothing, spends no start, and answers `stale`.
+  const readPaced = <A>(
+    site: string,
+    read: (http: HttpClient.HttpClient) => Effect.Effect<A, PageFailure>,
+    wanted: () => boolean = () => true,
+  ): Effect.Effect<
+    { readonly ok: A } | { readonly problem: PageProblem } | { readonly stale: true }
+  > =>
+    Effect.gen(function* () {
+      const route = yield* settings.routeTo().pipe(Effect.orDie);
+      const a: Attempt = { site, route: routeKey(route), identity: "anonymous", request: "page" };
+      const gated = Effect.gen(function* () {
+        const at = yield* now;
+        const down = yield* host.routeGate(route, at);
+        if (down !== undefined) return down;
+        yield* rebaseLimits(at);
+        const gate = gateOf(a, `page:${site}`, at, undefined);
+        return gate._tag === "hold" ? { ...gate.hold, tryNow: false } : undefined;
+      });
+      const before = yield* gated;
+      if (before !== undefined) return { problem: { _tag: "held", hold: before } } as const;
+      const once = Effect.gen(function* () {
+        const held = yield* gated;
+        if (held !== undefined) return { held } as const;
+        const http = yield* clientFor(route);
+        return {
+          result: yield* Effect.result(
+            // A site that stalls is one that isn't answering for now.
+            read(http).pipe(
+              Effect.timeoutOrElse({
+                duration: PAGE_STALL,
+                orElse: () => Effect.fail({ _tag: "empty" } as PageFailure),
+              }),
+            ),
+          ),
+        } as const;
+      });
+      const attempt = inTurn(`pages:${site}`, PAGE_RULE, once, {
+        wanted,
+        instead: { stale: true } as const,
+      });
+      let went = yield* attempt;
+      if (
+        "result" in went &&
+        went.result._tag === "Failure" &&
+        went.result.failure._tag === "empty"
+      ) {
+        yield* Effect.sleep(Duration.micros(BigInt(EMPTY_WAIT)));
+        went = yield* attempt;
+      }
+      if ("stale" in went) return { stale: true } as const;
+      if ("held" in went) return { problem: { _tag: "held", hold: went.held } } as const;
+      const result = went.result;
+      if (result._tag === "Success") return { ok: result.success } as const;
+      const failure: PageFailure = result.failure;
+      const problem = (p: PageProblem) => ({ problem: p }) as const;
+      switch (failure._tag) {
+        case "refused":
+          return problem({
+            _tag: "held",
+            hold: yield* refusedPage(site, a.route, a, failure.after),
+          });
+        case "empty":
+          return problem({ _tag: "empty" });
+        case "gone":
+          return problem({
+            _tag: "gone",
+            text: failure.text,
+            private: signInRuleOf(site)?.privateLooksGone === true,
+          });
+        case "unreadable":
+          yield* Effect.logWarning(
+            `${site}: a page couldn't be read (${failure.version}): ${failure.why}`,
+          );
+          return problem({ _tag: "unreadable", version: failure.version });
+        case "network": {
+          const hold = yield* host.routeDownAfter(route, yield* now);
+          return problem(hold === undefined ? { _tag: "route" } : { _tag: "held", hold });
+        }
+      }
+    });
+  // A token a client can hold for `place` (a page, or its comments in one
+  // order), standing for the reader's own `token`.
+  const tokenFor = (place: string, token: string | undefined) => {
+    if (token === undefined) return undefined;
+    const id = randomUUID();
+    if (pageTokens.size >= PAGE_TOKENS) pageTokens.delete(pageTokens.keys().next().value!);
+    pageTokens.set(id, { canonical: place, token });
+    return id;
+  };
+  const pageOf = (address: string, after?: string, only?: "recognize"): Effect.Effect<PageAnswer> =>
+    Effect.gen(function* () {
+      const found = readerAt(address);
+      if ("none" in found) return { _tag: "none", reason: found.none } as const;
+      const { site, reading, known } = found;
+      // A channel's key, as the site rules read its link.
+      const keyOf = (link: string): ItemKey | undefined => {
+        const r = recognize(link);
+        return r._tag !== "link" ? undefined : (r.item ?? r.list?.key);
+      };
+      const { kind, canonical } = known;
+      if (only === "recognize") return { _tag: "seen", kind, canonical } as const;
+      const given = after === undefined ? undefined : pageTokens.get(after);
+      if (after !== undefined && given?.canonical !== canonical)
+        return { _tag: "bad_token" } as const;
+      const token = given?.token;
+      const key = `${canonical}\0${after ?? ""}`;
+      const at0 = yield* now;
+      const kept = pagesKept.get(key);
+      if (kept !== undefined && kept.until > at0) return kept.answer;
+      const went = yield* readPaced(site, (http) => reading.read(canonical, token, http));
+      if ("stale" in went) return yield* Effect.die("a page read is always wanted");
+      if ("problem" in went)
+        return { _tag: "problem", kind, canonical, problem: went.problem } as const;
+      const read: PageRead = went.ok;
+      if (read.unknown.length > 0)
+        yield* Effect.logDebug(
+          `${site}: page nodes not mapped: ${[...new Set(read.unknown)].join(", ")}`,
+        );
+      const rows = read.rows.map(rowOf);
+      yield* noteThumbnails(
+        rows.flatMap((r) =>
+          r.item === undefined || r.thumbnail === undefined ? [] : [[r.item, r.thumbnail] as const],
+        ),
+      );
+      const id = tokenFor(canonical, read.next);
+      const answer: PageAnswer = {
+        _tag: "page",
+        kind,
+        canonical,
+        ...(read.header === undefined ? {} : { header: read.header }),
+        ...(read.header?.kind === "channel"
+          ? (() => {
+              const item = keyOf(read.header.link);
+              return item === undefined ? {} : { item };
+            })()
+          : read.header?.kind === "watch" && read.header.channel?.link !== undefined
+            ? (() => {
+                const channel = keyOf(read.header.channel.link);
+                return channel === undefined ? {} : { channel };
+              })()
+            : {}),
+        rows,
+        ...(id === undefined ? {} : { next: id }),
+        unread: read.unread,
+      };
+      if (pagesKept.size >= PAGES_KEPT) pagesKept.delete(pagesKept.keys().next().value!);
+      pagesKept.set(key, { until: (yield* now) + PAGE_KEPT, answer });
+      return answer;
+    });
+  // A video's comments, read only when asked, as its page is: kept a few
+  // minutes per order and token, their tokens this core's own.
+  const commentsKept = new Map<
+    string,
+    { readonly until: Micros; readonly answer: CommentsAnswer }
+  >();
+  const commentsOf = (
+    address: string,
+    sort: CommentSort,
+    after?: string,
+  ): Effect.Effect<CommentsAnswer> =>
+    Effect.gen(function* () {
+      const found = readerAt(address);
+      if ("none" in found || found.known.kind !== "watch") return { _tag: "none" } as const;
+      const { site, reading } = found;
+      const { canonical } = found.known;
+      const place = `${canonical}\0comments\0${sort}`;
+      const given = after === undefined ? undefined : pageTokens.get(after);
+      if (after !== undefined && given?.canonical !== place) return { _tag: "bad_token" } as const;
+      const key = `${place}\0${after ?? ""}`;
+      const kept = commentsKept.get(key);
+      if (kept !== undefined && kept.until > (yield* now)) return kept.answer;
+      const went = yield* readPaced(site, (http) =>
+        reading.comments(canonical, sort, given?.token, http),
+      );
+      if ("stale" in went) return yield* Effect.die("a comments read is always wanted");
+      if ("problem" in went) return { _tag: "problem", canonical, problem: went.problem } as const;
+      const read: CommentsRead = went.ok;
+      if (read.unknown.length > 0)
+        yield* Effect.logDebug(
+          `${site}: comment nodes not mapped: ${[...new Set(read.unknown)].join(", ")}`,
+        );
+      const id = tokenFor(place, read.next);
+      const answer: CommentsAnswer = read.off
+        ? { _tag: "problem", canonical, problem: { _tag: "comments_off" } }
+        : {
+            _tag: "comments",
+            canonical,
+            comments: read.comments,
+            ...(id === undefined ? {} : { next: id }),
+            ...(read.count === undefined ? {} : { count: read.count }),
+            unread: read.unread,
+          };
+      if (commentsKept.size >= PAGES_KEPT) commentsKept.delete(commentsKept.keys().next().value!);
+      commentsKept.set(key, { until: (yield* now) + PAGE_KEPT, answer });
+      return answer;
+    });
+  // What a site's search box suggests for the words typed so far, kept a
+  // few minutes per words.  A person types faster than the site's pacing
+  // lets reads go, so one ask per site is wanted at a time, whoever asks: a
+  // newer ask, even one the kept answers serve, replaces one still waiting
+  // for its turn, which sends nothing and spends none of the site's pacing.
+  const suggestionsKept = new Map<
+    string,
+    { readonly until: Micros; readonly answer: SuggestionsAnswer }
+  >();
+  const newestAsk = new Map<string, number>();
+  const suggestionsOf = (site: string, words: string): Effect.Effect<SuggestionsAnswer> =>
+    Effect.gen(function* () {
+      const reading = pageReaders.find((r) => r.site === site);
+      if (reading === undefined) return { _tag: "none" } as const;
+      const typed = words.trim();
+      if (typed === "") return { _tag: "suggestions", suggestions: [] } as const;
+      const mine = (newestAsk.get(site) ?? 0) + 1;
+      newestAsk.set(site, mine);
+      const key = `${site}\0${typed}`;
+      const kept = suggestionsKept.get(key);
+      if (kept !== undefined && kept.until > (yield* now)) return kept.answer;
+      const went = yield* readPaced(
+        site,
+        (http) => reading.suggestions(typed, http),
+        () => newestAsk.get(site) === mine,
+      );
+      if ("stale" in went) return { _tag: "replaced" } as const;
+      if ("problem" in went) return { _tag: "problem", problem: went.problem } as const;
+      const answer: SuggestionsAnswer = { _tag: "suggestions", suggestions: went.ok };
+      if (suggestionsKept.size >= PAGES_KEPT)
+        suggestionsKept.delete(suggestionsKept.keys().next().value!);
+      suggestionsKept.set(key, { until: (yield* now) + PAGE_KEPT, answer });
+      return answer;
+    });
+
   // A probe's attempt, through `start`, which keeps what it learned of an
   // item (see "Fresh offers") and, given a walk, lists the list it finds
   // into the walk's handlers.  `released`: `start`'s.  `item`: the item
@@ -6214,6 +7034,9 @@ export const makeSites = Effect.fn(function* (deps: {
     extra: number,
     tryAt: Micros | undefined,
     fromList: boolean,
+    // The probe's `watching`: a live stream answers with its live offer.
+    watching: boolean,
+    lookUp: boolean,
     released: Effect.Effect<void>,
     walk: SitesWalk | undefined,
     route: Route,
@@ -6394,7 +7217,7 @@ export const makeSites = Effect.fn(function* (deps: {
                       unkeyed = header.link;
                       return halt;
                     }),
-                  entries: (es, cursor) =>
+                  entries: (es, cursor, last) =>
                     Effect.gen(function* () {
                       if (fault !== undefined || unkeyed !== undefined) return yield* halt;
                       const listed = es.flatMap((e) => {
@@ -6431,27 +7254,40 @@ export const makeSites = Effect.fn(function* (deps: {
                       }
                       yield* noteThumbnails(pictured);
                       resume.cursor = cursor;
-                      return yield* guarded(walk.entries(rows, cursor, applied, unrecognized));
+                      return yield* guarded(
+                        walk.entries(rows, cursor, applied, unrecognized, last === true),
+                      );
                     }),
                 };
 
           const exit = yield* Effect.exit(
-            ceilinged(run, report, (run, report) =>
-              inst.probe({
-                link,
-                run,
-                report,
-                ...(ownId === undefined ? {} : { own: ownId }),
-                ...(walk === undefined
-                  ? {}
-                  : {
-                      walk: {
-                        filters: walk.filters,
-                        ...(resume.cursor === undefined ? {} : { cursor: resume.cursor }),
-                        ...(ofAnAccount(link) ? { account: true as const } : {}),
-                      },
-                    }),
-              }),
+            ceilinged(
+              run,
+              report,
+              (run, report) =>
+                inst.probe({
+                  link,
+                  run,
+                  report,
+                  ...(ownId === undefined ? {} : { own: ownId }),
+                  ...(watching ? { watching: true as const } : {}),
+                  ...(walk === undefined
+                    ? {}
+                    : {
+                        walk: {
+                          filters: walk.filters,
+                          ...(resume.cursor === undefined ? {} : { cursor: resume.cursor }),
+                          ...(ofAnAccount(link) ? { account: true as const } : {}),
+                        },
+                      }),
+                }),
+              {
+                set: (since) =>
+                  void (since === undefined
+                    ? quietSteps.delete(stepId(step))
+                    : quietSteps.set(stepId(step), { since, site })),
+                changed: onQuiet(step),
+              },
             ),
           );
           if (fault !== undefined) return yield* Effect.die(new CoreFault(fault));
@@ -6488,6 +7324,7 @@ export const makeSites = Effect.fn(function* (deps: {
         extra,
         tryAt,
         fromList,
+        ...(lookUp ? { lookUp: true as const } : {}),
         released,
         picked: route,
         who,
@@ -6531,6 +7368,16 @@ export const makeSites = Effect.fn(function* (deps: {
         readonly item?: ItemKey;
         // The task has an origin: a list's walk added it.
         readonly fromList?: boolean;
+        // The look-up is for playing the item now, a watch look-up's: a
+        // live stream answers with its live offer (the downloader's probe's
+        // `watching`), which is never kept as a fresh offer, so no other
+        // probe of the item is answered with it.
+        readonly watching?: boolean;
+        // A look-up's own probe, which a person waits on: it keeps Off's
+        // pacing whatever Gentle says, and passes the site's request cap
+        // (`pacing`).  Never a list's entries': a person waits on none of
+        // them alone.
+        readonly lookUp?: boolean;
       },
       onEnd_: (e: Ended<Probed>) => Effect.Effect<void>,
       extra = 0,
@@ -6700,6 +7547,8 @@ export const makeSites = Effect.fn(function* (deps: {
                   extra,
                   tryAt,
                   what.fromList === true,
+                  what.watching === true,
+                  what.lookUp === true && what.fromList !== true,
                   unled,
                   w,
                   route,
@@ -6827,7 +7676,7 @@ export const makeSites = Effect.fn(function* (deps: {
                 Effect.andThen(
                   walk.list(listing.probed.item, listing.header),
                   listing.rows.length > 0 || listing.unrecognized > 0
-                    ? walk.entries(listing.rows, listing.cursor, [], listing.unrecognized)
+                    ? walk.entries(listing.rows, listing.cursor, [], listing.unrecognized, true)
                     : Effect.void,
                 ),
               );
@@ -6974,7 +7823,15 @@ export const makeSites = Effect.fn(function* (deps: {
       onEnd_: (e: SiteEnded<ReadonlyArray<Fetched>>) => Effect.Effect<void>,
       extra = 0,
       tryAt?: Micros,
-      more: { readonly request?: "subtitles" | "thumbnail"; readonly range?: Range } = {},
+      more: {
+        readonly request?: "subtitles" | "thumbnail";
+        readonly range?: Range;
+        // An extra beside the task's main output, a download's thumbnail or
+        // subtitles or a list's own picture, which takes a look-up's slot
+        // (`resourceOf`) and, as its delivery waits on it, passes the site's
+        // request cap as a look-up's probe does (`WAITED_ON_PAST`).
+        readonly role?: "extra";
+      } = {},
     ) => {
       const onEnd = (e: SiteEnded<ReadonlyArray<Fetched>>) => onEnd_(wakesOnRefusal(e));
       // Stale data is probed again before any request goes out with it;
@@ -7003,12 +7860,58 @@ export const makeSites = Effect.fn(function* (deps: {
                 ),
                 more.request ?? "fetch",
                 ended,
-                { extra, tryAt, folder, who, link: fetchData.link },
+                {
+                  extra,
+                  tryAt,
+                  folder,
+                  who,
+                  link: fetchData.link,
+                  ...(more.role === undefined ? {} : { role: more.role }),
+                },
               ),
             )
           : Effect.as(ended({ _tag: "reprobe" }), { _tag: "ended" } as const),
       ).pipe(Effect.map(wakesOnRefusal));
     },
+
+    // Plays an item: the picked formats' indexes and reads, from the probe's
+    // data, handed to `ready` once the downloader has them, and kept
+    // readable until the step is stopped (`stop`) or the run's scope ends.
+    // The step takes no slot and is outside the speed limit; its holds and
+    // failures end it as a fetch's would, through `onEnd`.  `step` names
+    // the playback (`on`), apart from the task's own fetch.
+    play: (
+      step: StepRef,
+      site: string,
+      fetchData: FetchData,
+      picks: ReadonlyArray<Pick>,
+      ready: (ps: ReadonlyArray<Playable>) => Effect.Effect<void>,
+      onEnd: (e: SiteEnded<never>) => Effect.Effect<void>,
+    ) =>
+      Effect.flatMap(freshFor(fetchData), (downloader) =>
+        downloader !== undefined
+          ? Effect.flatMap(fetchWho(step, fetchData), (who) =>
+              start<never>(
+                step,
+                site,
+                runnerOf(downloader, "probe", (inst, run) =>
+                  inst.play === undefined
+                    ? Effect.fail<DownloaderError>({
+                        _tag: "engine_error",
+                        code: "play_unsupported",
+                        class: { _tag: "downloader", why: "nothing" },
+                      })
+                    : Effect.flatMap(inst.play({ data: fetchData.data, picks, run }), (ps) =>
+                        Effect.andThen(ready(ps), Effect.never),
+                      ),
+                ),
+                "fetch",
+                (e) => onEnd(wakesOnRefusal(e)),
+                { extra: 0, tryAt: undefined, who, link: fetchData.link, noSlot: true },
+              ),
+            )
+          : Effect.as(onEnd({ _tag: "reprobe" } as SiteEnded<never>), { _tag: "ended" } as const),
+      ).pipe(Effect.map(wakesOnRefusal)),
 
     // SponsorBlock's segments for a video of `item`'s site, asked by its id,
     // those timed on another cut of it dropped where its `duration` (ms) is
@@ -7090,17 +7993,68 @@ export const makeSites = Effect.fn(function* (deps: {
     stop: (step: StepRef) =>
       Effect.andThen(
         FiberMap.remove(fibers, stepId(step)),
-        Effect.sync(() => outages.delete(stepId(step))),
+        Effect.andThen(
+          Effect.sync(() => outages.delete(stepId(step))),
+          // A playback's step stopped is over: nothing resumes its retries.
+          step.playing === true ? forgetRetries(step) : Effect.void,
+        ),
       ),
+    // Whether the downloader that made the data can play it.
+    plays: (fetchData: FetchData) =>
+      engines.find((x) => x.id === fetchData.downloader)?.plays === true,
+    // The item's fresh offers go, under every key, so its next probe asks
+    // the site: what a playback does when the site refused its data as stale.
+    forget: (fetchData: FetchData) => Effect.sync(() => forget(fetchData)),
+    // The step's progress: its running attempt's, else, without a speed,
+    // its last attempt's until the step or its task ends.
     progressOf: (step: StepRef) => progress.get(stepId(step)),
+    // Since when the step's probe, running now, has been quiet, silent past
+    // its spacing and its announced waits (`ceilinged`), and its site.
+    quietOf: (step: StepRef) => quietSteps.get(stepId(step)),
     // The bytes a fetch's downloader last said, while it runs and once it
     // ended (see `sized`): `estimate` while they are its own estimate.
     sizeOf: (step: StepRef) => sized.get(stepId(step)),
-    // A downloader's total covers the picks one run fetched: Tasks forgets
-    // it when the next run fetches others, until that run's first line.
-    forgetSize: (step: StepRef) => void sized.delete(stepId(step)),
+    // A downloader's total, and the bytes it last had, cover the picks one
+    // run fetched: Tasks forgets them when the next run fetches others,
+    // until that run's first line.
+    forgetRun: (step: StepRef) => {
+      sized.delete(stepId(step));
+      progress.delete(stepId(step));
+    },
     // The step's attempt, running or last ended since the daemon started.
     attemptOf: (step: StepRef) => attempts.get(stepId(step)),
+    // Whether the step's running attempt went out past the slots and the
+    // cap, as Start now's and the question lane's do: it holds no slot.
+    runsPast: (step: StepRef) => runningPast.has(stepId(step)),
+    // Moves the step's attempt that runs past the slots and the cap into
+    // its turn, under the cap and into a slot, while both have room, a
+    // request someone waits on into a slot alone while it may stay past the
+    // cap as such (`waitedOnPast`): true once it runs in its turn, false when it still
+    // runs past them.
+    intoTurn: (step: StepRef) =>
+      Effect.gen(function* () {
+        const id = stepId(step);
+        const r = runningPast.get(id);
+        // Between two attempts of its run, or in its turn already: its next
+        // attempts go in its turn.
+        if (r === undefined) {
+          if (Option.isSome(FiberMap.getUnsafe(fibers, id))) sentBack.add(id);
+          return true;
+        }
+        const p = paced.get(r.site);
+        const asWaitedOn = r.waitedOn && p !== undefined && p.waitedOn < WAITED_ON_PAST;
+        if (!asWaitedOn && (p === undefined || p.running - p.past >= pacingOf(r.site).requests))
+          return false;
+        if (!(yield* r.intoSlot)) return false;
+        const q = paced.get(r.site);
+        if (asWaitedOn) {
+          waitedOnPast.add(id);
+          if (q !== undefined) q.waitedOn++;
+        } else if (q !== undefined) q.past--;
+        runningPast.delete(id);
+        sentBack.add(id);
+        return true;
+      }),
     // The turns the step's probe's ladder had, as its attempt, kept with it.
     // The user set, changed or unset their own key for a site: the shared
     // key's spent allowances are over, and every step held on one goes on.
@@ -7122,7 +8076,17 @@ export const makeSites = Effect.fn(function* (deps: {
     taskEnded: (task: string) =>
       Effect.andThen(
         Effect.sync(() => {
-          for (const map of [handing, followed, accountChecks, silent, sized, versions, betterKept])
+          for (const map of [
+            handing,
+            followed,
+            accountChecks,
+            silent,
+            sized,
+            versions,
+            betterKept,
+            reached,
+            progress,
+          ])
             for (const id of map.keys()) if (id.startsWith(`${task}.`)) map.delete(id);
         }),
         sql`DELETE FROM sites_retries WHERE task = ${task}`.pipe(Effect.orDie, Effect.asVoid),
@@ -7195,6 +8159,27 @@ export const makeSites = Effect.fn(function* (deps: {
     // on the route; see `ThumbnailAnswer`.  The front's `get` of a
     // thumbnail ref.
     thumbnail,
+    // What a site shows at an address, read through the site's reader (see
+    // `PageAnswer`).  The front's `get` of a site page ref, and `find` of its
+    // rows with a page's token.
+    page: pageOf,
+    // A video's comments, read only when asked (see `CommentsAnswer`): the
+    // front's `find` of a page's comments.
+    comments: commentsOf,
+    // What a site's search box suggests (see `SuggestionsAnswer`): the
+    // front's `get` of a search's suggestions.
+    suggestions: suggestionsOf,
+    // Following's feed: the newest videos of the channels a person follows,
+    // from Sites' cache of each, refreshed within a budget (`feed.ts`).
+    ...(() => {
+      const feed = makeFeed({
+        sql,
+        now,
+        page: (address) => pageOf(address),
+        touched: deps.itemChanged ?? (() => Effect.void),
+      });
+      return { feed: feed.read, newestUpload: feed.newestOf };
+    })(),
   };
 });
 export type Sites = Effect.Success<ReturnType<typeof makeSites>>;

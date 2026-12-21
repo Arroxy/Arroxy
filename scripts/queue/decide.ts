@@ -9,18 +9,54 @@
 // the effect `decide` named; every effect is safe to repeat, so a caller that
 // dies between the write and the effect leaves nothing another can't finish.
 //
-// The search is not stored: a stack's commits are deterministic (replay.ts),
-// so each prefix of the queue keeps its sha while its entries and `next`
-// stay, and its verdict is read again from Forgejo by that sha.
+// A red stack is searched by halving over its prefixes, unless blame or a
+// run of its failing test alone names the entry that broke it.  An entry
+// that can't fail any of its failing test files, neither changing one nor
+// reached by one, is cleared from the search as the red run is noted
+// (`noteRed`): until the search ends, the prefixes are made of the other
+// entries, its suspects, ending in the red stack (`searchOf`, `stackOf`),
+// and every other entry waits; a stop ends it (`endSearch`).
+// Otherwise the search is not stored: a stack's commits are deterministic
+// (replay.ts), so each prefix of the queue keeps its sha while its entries
+// and `next` stay, and its verdict is read again from Forgejo by that sha.
+//
+// A red run is judged by the test files its jobs' records name (`failingFiles`),
+// but for two shapes of record that say nothing of the code (`namesNoTest`): a
+// run cut short at its limit, and an outage that left no record.  A stack whose
+// run is one of them gets one more run of its own before any search
+// (`Stack.probe.rerun`): it lands if that passes, and is searched as any red if
+// that names a failing test.  With no verdict again, a file still running in
+// both runs that one entry changed, or that imports one entry's change directly,
+// blames that entry (`View.hung`); two records that agree (`stillRunning`) are
+// a breakage that repeats, searched as any red; any others hold the queue,
+// blaming no one, until `land --go` runs the stack again.
 
+import { CUT_SHORT, STILL_RUNNING } from "../vitest-progress.ts";
 import { DEADLINE_MS, NO_RUN_MS, NO_RUNNER_MS, type Verdict } from "../ci-wait.ts";
-import { HEADROOM_FAILED, readFlagged, UNREADABLE } from "../headroom.ts";
+import { HEADROOM_FAILED, ON_ELECTRON } from "../headroom.ts";
 import { scansChange } from "./imports.ts";
 import type { Replayed } from "./replay.ts";
 import type { Caller, Entry, Outcome, Runner, Stack, Starting, State } from "./store.ts";
 
-/** How many waiting entries one stack takes. */
-export const STACK_SIZE = 4;
+/** How many waiting entries one stack takes when none of them changes queue code (`isQueueCode`). */
+const STACK_SIZE = 8;
+
+/** How many waiting entries one stack takes when any of them changes queue code. */
+const QUEUE_CODE_STACK_SIZE = 4;
+
+/** The queue's CI workflows: the gate its stacks run (check.yml) and the runs alone it dispatches (manual.yml). */
+const QUEUE_WORKFLOWS = [".forgejo/workflows/check.yml", ".forgejo/workflows/manual.yml"];
+
+/**
+ * Whether a branch whose changes touch `files` (its range's paths) changes
+ * queue code: one of `land`, the files `pnpm land` runs (land.ts,
+ * `landFiles`: land.ts and the modules it loads, which hold no tests), or
+ * a workflow the queue runs and reads.  Such a change can break the queue
+ * that is testing it, so its stack is kept small (`stackOf`); `land
+ * --status` marks its entry.
+ */
+export const isQueueCode = (files: ReadonlyArray<string>, land: ReadonlySet<string>): boolean =>
+  files.some((f) => land.has(f) || QUEUE_WORKFLOWS.includes(f));
 
 /** How long a parked entry waits for `next` to move before the queue stops and says what a person does. */
 export const PARK_MS = 30 * 60_000;
@@ -51,11 +87,14 @@ export type Action =
    * The first entry alone on `next` is red: eject it.  Or, on blame, a red
    * prefix `count` larger than one whose failing test files exactly one of its
    * entries changed (`soleSuspect`): eject entry `id`, whose changes touch
-   * `blame`'s files, with no search; the others stay.
+   * `blame`'s files, with no search; the others stay.  With `sha`, the same
+   * blame by a red stack that is no longer a prefix (`View.reds`).
    */
   | {
       readonly kind: "eject";
       readonly count?: number;
+      /** The recorded red stack whose run blames entry `id`, in place of prefix `count`. */
+      readonly sha?: string;
       readonly id?: number;
       readonly blame?: ReadonlyArray<string>;
       /** `blame`'s files reach the entry's changes through imports (`Blame`'s `through`). */
@@ -71,6 +110,18 @@ export type Action =
   | { readonly kind: "park" }
   /** Entries wait, all parked, for `next` to move: nothing to do. */
   | { readonly kind: "parked" }
+  /**
+   * The queue moves nothing until `land --go`, for `why`: a person held it
+   * (`land --stop`), or `queue` holds a run this state never pushed, which
+   * means a second queue, or a person, pushes `queue` (`View.foreignTip`).
+   * Unlike a stop it ends no caller: they wait for the queue to move again.
+   */
+  | {
+      readonly kind: "held";
+      readonly why: string;
+      /** The stack whose runs said nothing of its code, which `go` runs again; absent for any other hold. */
+      readonly sha?: string;
+    }
   /**
    * A run on `queue` is going, or the one just pushed or dispatched hasn't
    * shown yet.  `run` is the going run's id, which `record` notes with when
@@ -101,34 +152,30 @@ export type Action =
       readonly base?: string;
       /** Run it on `base` alone, not on the stack's tips: the stack is one entry, whose tip is the stack's own. */
       readonly controlOnly?: true;
-      /** Run `file` alone on prefix `count`'s tip only, on `runner`, and ask whether it is still past 40% (`Stack.probe.confirm`). */
-      readonly confirm?: {
-        readonly runner: Runner;
-        readonly runtime: Runtime;
-        /** The slow tests, by full name, that the run alone judges. */
-        readonly tests: ReadonlyArray<string>;
-      };
+      /** The environment the failing job ran it in, which each run alone takes (`probeEnv`). */
+      readonly runtime?: "electron";
+      readonly suite?: true;
     }
   /** Push prefix `count` to `queue` for its run. */
   | { readonly kind: "push"; readonly count: number }
   /** `queue` holds prefix `count` but it has no run: dispatch `check.yml` on `queue`, once. */
   | { readonly kind: "dispatch"; readonly count: number }
   /**
-   * Prefix `count`'s red run was a loaded one (`Confirm`'s `cleared`), or, with
-   * `alone`, its failing test passed alone on the stack's own tip
-   * (`Probe`'s `green`): dispatch `check.yml` on `queue` for it again, once,
+   * Prefix `count`'s failing test passed alone on the stack's own tip
+   * (`Probe`'s `green`); or, with `unnamed`, its record says nothing of its
+   * code (`namesNoTest`): dispatch `check.yml` on `queue` for it again, once,
    * `run` being the red run's id, which stays the newest until the new one shows.
    */
   | {
       readonly kind: "rerun";
       readonly count: number;
       readonly run?: number;
-      readonly alone?: true;
+      readonly unnamed?: true;
     }
   /**
    * The queue can't move on its own; `why` says what a person must look at
-   * and do.  `ids` are the entries of the stack `sha`, whose callers it
-   * concerns (`concerns`); empty when no stack is recorded for it.
+   * and do.  `ids` are the entries of the stack `sha`; empty when no stack
+   * is recorded for it.
    */
   | {
       readonly kind: "stop";
@@ -139,7 +186,7 @@ export type Action =
 
 /** What `decide` reads. */
 export interface View {
-  /** t1…tk, k ≤ STACK_SIZE, each on the one before, t1 on `next`. */
+  /** t1…tk, each on the one before, t1 on `next` (`stackOf`). */
   readonly prefixes: ReadonlyArray<string>;
   /** Each prefix's verdict, and `queueTip`'s. */
   readonly verdictOf: (sha: string) => StackVerdict;
@@ -187,12 +234,22 @@ export interface View {
    */
   readonly probe: (sha: string) => Probe | undefined;
   /**
-   * For a red prefix that failed only on the gate's headroom rule, in one test
-   * file (`headroomRed`): whether its slow test was run alone on a quiet
-   * runner yet, and what that said.  Undefined for any other red, and for one
-   * in a file that can't run alone (`runsAlone`).
+   * For a red prefix: the one entry whose changes are every one of `files`,
+   * or that each of `files` imports directly, when exactly one entry is;
+   * undefined otherwise.  `through` when a file imports it rather than being it.
    */
-  readonly confirm: (sha: string) => Confirm | undefined;
+  readonly hung: (
+    sha: string,
+    files: ReadonlyArray<string>,
+  ) => { readonly id: number; readonly through?: true } | undefined;
+  /**
+   * The red stacks judged besides the prefixes (`leftReds`): recorded on
+   * this `next`, none of `prefixes`, as when an entry joined `--after` one
+   * of theirs, went first or left since their run.  Their waiting entries
+   * are at the commits that failed, so `brokenOnNext` and `culprit` answer
+   * for them as for a prefix (`leftRed`).
+   */
+  readonly reds: ReadonlyArray<string>;
   /** The waiting entries `stackOf` skipped as parked, with what `stop` says of them. */
   readonly parkedEntries: ReadonlyArray<{
     readonly id: number;
@@ -200,34 +257,22 @@ export interface View {
     readonly at: number;
     readonly why: string;
   }>;
+  /** Why the queue is held (`State.stopped`'s `held`), if it is. */
+  readonly held?: string;
+  /** `queueTip` is a commit this state never recorded a stack at, nor a prefix's. */
+  readonly foreignTip?: true;
   readonly now: number;
 }
 
-/** What a run alone's daemon runs on (manual.yml's `runtime`): plain Node, or Electron's executable in Node mode, as the app runs it. */
-export type Runtime = "node" | "electron";
-
-/** What running a headroom-only red's slow test alone says of it (`View.confirm`). */
-export type Confirm =
-  | {
-      readonly kind: "start";
-      readonly file: string;
-      readonly tests: ReadonlyArray<string>;
-      readonly runner: Runner;
-      readonly runtime: Runtime;
-    }
-  | { readonly kind: "going" }
-  | { readonly kind: "confirmed" }
-  | { readonly kind: "cleared" };
-
 /** What the failing test run alone says of a red prefix (`View.probe`). */
 export type Probe =
-  | {
+  | ({
       readonly kind: "start";
       readonly file: string;
       readonly runner: Runner;
       readonly base?: string;
       readonly controlOnly?: true;
-    }
+    } & ProbeEnv)
   | { readonly kind: "going" }
   /**
    * The file fails alone on `next`'s own tip: no entry's changes break it, so
@@ -313,28 +358,6 @@ export const probed = (
     : undefined;
 };
 
-/** How long a slow test's run alone is waited for: manual.yml's job limit, 40 minutes, and a wait for its runner. */
-export const CONFIRM_MS = 45 * 60_000;
-
-/**
- * What the run alone of a headroom-only red's slow test says, given the run on
- * the red tip (`none` when no run showed): `going`, while it may still show or
- * end; `slow` when it failed, which is the test past 40% alone; `quiet` when
- * it passed; `unknown` when it never showed, was cancelled or hung, so
- * nothing was measured and the red is blamed as without the run alone.
- */
-export const confirmed = (
-  probe: NonNullable<Stack["probe"]>,
-  runs: (tip: string) => Verdict | "none",
-  now: number,
-): "going" | "slow" | "quiet" | "unknown" => {
-  const state = runs(probe.tips[0] ?? "");
-  if (state === "failed") return "slow";
-  if (state === "passed") return "quiet";
-  const going = state === "running" || (state === "none" && now - probe.at < NO_RUN_MS);
-  return going && now - probe.at < CONFIRM_MS ? "going" : "unknown";
-};
-
 const since = (st: Stack | undefined): number | undefined => st?.dispatched ?? st?.pushed;
 
 /**
@@ -349,13 +372,17 @@ const since = (st: Stack | undefined): number | undefined => st?.dispatched ?? s
  * red one is pushed, or the whole stack when none is red.  A commit that has
  * had a `queue` run is never pushed again: a pushed one whose run never
  * shows, or ended with no verdict, gets one dispatch, then the queue stops,
- * as it does for a run still going an hour after a runner last took it up,
+ * as it does for a run with a job running for `DEADLINE_MS` without a break,
  * or one that waited for a runner `NO_RUNNER_MS` with no job running.
  * When the smallest red prefix failed in tests that fail on `next` itself,
  * the queue stops rather than search: every branch would be ejected in turn,
  * and a stop lets an entry asked to go first go ahead at once (`mayGoAhead`).
+ * A red prefix whose record says nothing of its code (`namesNoTest`) is run
+ * again first, once (`noVerdictRed`).  A red stack that is no longer a
+ * prefix is judged on its record as one is (`leftRed`).
  */
 export const decide = (v: View): Action => {
+  if (v.held !== undefined) return { kind: "held", why: v.held };
   const k = v.prefixes.length;
   const t = (j: number): string => v.prefixes[j - 1] ?? "";
   if (k === 0) {
@@ -371,52 +398,16 @@ export const decide = (v: View): Action => {
   }
   for (let j = k; j >= 1; j--)
     if (v.verdictOf(t(j)) === "passed") return { kind: "advance", count: j };
+  for (const sha of v.reds) {
+    const moved = leftRed(v, sha);
+    if (moved !== undefined) return moved;
+  }
   let red: number | undefined;
   for (let j = 1; j <= k && red === undefined; j++) if (v.verdictOf(t(j)) === "red") red = j;
+  const unjudged = red === undefined ? undefined : noVerdictRed(v, red);
+  if (unjudged !== undefined) return unjudged;
   const broken = red === undefined ? undefined : v.brokenOnNext(t(red));
-  if (red !== undefined && broken !== undefined)
-    return stop(
-      v,
-      t(red),
-      `${short(t(red))} failed in tests that fail on next itself, or flake that often, so every branch in turn would be ejected for them: ${broken}: fix or quarantine them (CONTRIBUTING.md, Tests) on a branch and land it with pnpm land <branch> --front, which tests it ahead of the waiting branches; or, if a branch of the stack breaks them after all, its owner takes it out with pnpm land --withdraw <branch>`,
-    );
-  const confirm = red === undefined ? undefined : v.confirm(t(red));
-  if (red !== undefined && confirm !== undefined) {
-    if (confirm.kind === "start")
-      return {
-        kind: "probe",
-        count: red,
-        file: confirm.file,
-        confirm: { runner: confirm.runner, runtime: confirm.runtime, tests: confirm.tests },
-      };
-    if (confirm.kind === "going") return { kind: "wait", sha: t(red), probing: true };
-    if (confirm.kind === "cleared") {
-      // Quiet, the test was not slow: the stack gets one more run of its own,
-      // once (`Stack.probe.rerun`), and a second red is blamed as any red.
-      const tip = t(red);
-      const rerun = v.stackAt(tip)?.probe?.rerun;
-      if (rerun === undefined) {
-        if (v.queueTip === tip) {
-          const run = v.runOf(tip);
-          return { kind: "rerun", count: red, ...(run === undefined ? {} : { run }) };
-        }
-        return stop(
-          v,
-          tip,
-          `the slow test of ${short(tip)} ran quiet alone, so its red run was a loaded one, but queue holds another stack, so this one can't be run again: ${BY_HAND}`,
-        );
-      }
-      // The new run hasn't shown while the red one is still the newest.
-      if (v.runOf(tip) === rerun.run) {
-        if (v.now - rerun.at < NO_RUN_MS) return { kind: "wait", sha: tip };
-        return stop(
-          v,
-          tip,
-          `no new run of ${short(tip)} showed on queue after it was dispatched again (or the dispatch never reached Forgejo): ${BY_HAND}`,
-        );
-      }
-    }
-  }
+  if (red !== undefined && broken !== undefined) return brokenStop(v, t(red), broken);
   if (red === 1) {
     // One entry, red alone in tests no entry changed: next's tip says whether
     // it is next that fails them before the entry is ejected for it.
@@ -446,37 +437,29 @@ export const decide = (v: View): Action => {
     if (p?.kind === "found")
       return { kind: "eject", count: red, id: p.id, blame: p.file.split("\n"), alone: true };
     if (p?.kind === "green") {
-      // Passing alone on the whole stack's tip, the failure is no entry's to blame: the
-      // stack gets one more run of its own, once (`Stack.probe.rerun`), and a
-      // second red is searched as any red, by halving.
-      const tip = t(red);
-      const rerun = v.stackAt(tip)?.probe?.rerun;
-      if (rerun === undefined) {
-        if (v.queueTip === tip) {
-          const run = v.runOf(tip);
-          return { kind: "rerun", count: red, alone: true, ...(run === undefined ? {} : { run }) };
-        }
-        // Queue holds another stack, which a dispatch would run instead: this one halves.
-      } else if (v.runOf(tip) === rerun.run) {
-        // The new run hasn't shown while the red one is still the newest.
-        if (v.now - rerun.at < NO_RUN_MS) return { kind: "wait", sha: tip };
-        return stop(
-          v,
-          tip,
-          `no new run of ${short(tip)} showed on queue after it was dispatched again (or the dispatch never reached Forgejo): ${BY_HAND}`,
-        );
-      }
+      // Passing alone on the whole stack's tip, the failure is no entry's to
+      // blame: a second red is searched as any red, by halving, and so is
+      // this one when queue holds another stack, which a dispatch would run instead.
+      const again = runAgain(v, red, {}, undefined);
+      if (again !== undefined) return again;
     }
   }
   if (v.queueTip !== undefined) {
     const tip = v.queueTip;
     const st = v.stackAt(tip);
     const verdict = v.verdictOf(tip);
+    // Waiting on it would leave this queue's stacks to whoever pushed it, and
+    // pushing over it would race them: a person must stop the other driver.
+    if (verdict === "going" && v.foreignTip === true)
+      return {
+        kind: "held",
+        why: `queue holds ${short(tip)}, which this queue never pushed, and its run is going: another land queue, or a person, pushes queue. Stop it; once no run on queue is going, pnpm land --go moves this queue again`,
+      };
     if (verdict === "going") {
       // Timed from the run itself, not the push or dispatch: a person may
-      // start one by hand long after, as a stop tells them to.  The hour
-      // counts while a job runs, from when a runner last took the run up,
-      // so a busy pool is waited for, before the first job and between
+      // start one by hand long after, as a stop tells them to.  The deadline
+      // counts while a job runs, from when the run last went from no job
+      // running to one, so a busy pool is waited for, before the first job and between
       // jobs alike; a run no runner takes up has its own, longer bound.
       const run = v.runOf(tip);
       const running = v.runningOf(tip);
@@ -485,7 +468,7 @@ export const decide = (v: View): Action => {
         return stop(
           v,
           tip,
-          `the run of ${short(tip)} on queue is still going ${DEADLINE_MS / 60_000} minutes after a runner last took it up: cancel it in Forgejo, then run pnpm land`,
+          `the run of ${short(tip)} on queue has had a job running for ${DEADLINE_MS / 60_000} minutes without a break: cancel it in Forgejo, then run pnpm land`,
         );
       if (
         !running &&
@@ -532,6 +515,127 @@ export const decide = (v: View): Action => {
   return { kind: "push", count: m };
 };
 
+/**
+ * One more run of red prefix `count`'s own, once (`Stack.probe.rerun`): its
+ * dispatch, `how` saying why; then the wait for the new run to show, and a
+ * stop when it never does.  Undefined once the new run has shown, whatever it
+ * says, and while it was never dispatched because `queue` holds another
+ * stack, which a dispatch would run instead, unless `elsewhere` says why the
+ * queue stops for that.
+ */
+const runAgain = (
+  v: View,
+  count: number,
+  how: { readonly unnamed?: true },
+  elsewhere: string | undefined,
+): Action | undefined => {
+  const tip = v.prefixes[count - 1] ?? "";
+  const rerun = v.stackAt(tip)?.probe?.rerun;
+  if (rerun === undefined) {
+    if (v.queueTip === tip) {
+      const run = v.runOf(tip);
+      return { kind: "rerun", count, ...how, ...(run === undefined ? {} : { run }) };
+    }
+    return elsewhere === undefined ? undefined : stop(v, tip, elsewhere);
+  }
+  // The new run hasn't shown while the red one is still the newest.
+  if (v.runOf(tip) !== rerun.run) return undefined;
+  if (v.now - rerun.at < NO_RUN_MS) return { kind: "wait", sha: tip };
+  return stop(
+    v,
+    tip,
+    `no new run of ${short(tip)} showed on queue after it was dispatched again (or the dispatch never reached Forgejo): ${BY_HAND}`,
+  );
+};
+
+/**
+ * The move for red prefix `count` when its record says nothing of its code
+ * (`namesNoTest`): one more run of its own; then, with no verdict again,
+ * the entry a file still running in both runs points at (`View.hung`), else,
+ * when the two records differ, a hold that `go` lifts by running it again.
+ * Undefined for any other red, and for two records that agree: a breakage
+ * that repeats, which the search finds as any red's.
+ */
+const noVerdictRed = (v: View, count: number): Action | undefined => {
+  const tip = v.prefixes[count - 1] ?? "";
+  const st = v.stackAt(tip);
+  const failures = st?.failed?.failures;
+  if (failures === undefined || !namesNoTest(failures)) return undefined;
+  const again = runAgain(
+    v,
+    count,
+    { unnamed: true },
+    `the run of ${short(tip)} said nothing of its code (cut short, or its runners lost), but queue holds another stack, so this one can't be run again: ${BY_HAND}`,
+  );
+  if (again !== undefined) return again;
+  const first = st?.probe?.noVerdict?.failures;
+  const before = first === undefined ? undefined : stillRunning(first);
+  const after = stillRunning(failures);
+  const files = [
+    ...new Set(
+      (after ?? [])
+        .filter((x) => x.file !== "" && before?.some((y) => y.file === x.file) === true)
+        .map((x) => x.file),
+    ),
+  ];
+  const who = files.length === 0 ? undefined : v.hung(tip, files);
+  if (who !== undefined)
+    return {
+      kind: "eject",
+      count,
+      id: who.id,
+      blame: files,
+      ...(who.through === true ? { through: true as const } : {}),
+    };
+  const key = (r: ReadonlyArray<{ job: string; file: string }> | undefined) =>
+    r
+      ?.map((x) => `${x.job}\0${x.file}`)
+      .sort()
+      .join("\n");
+  if (before !== undefined && after !== undefined && key(before) === key(after)) return undefined;
+  return {
+    kind: "held",
+    sha: tip,
+    why: `${short(tip)} failed twice naming no failing test, cut short or its runners lost in different ways, so no branch is blamed (${st?.failed?.link ?? "its run on queue"}): see to CI, then pnpm land --go runs the stack again`,
+  };
+};
+
+/**
+ * The stop for red stack `sha`, whose failing tests fail on `next` itself, or
+ * flake that often (`brokenOnNext`): every branch in turn would be ejected.
+ */
+const brokenStop = (v: View, sha: string, broken: string): Action =>
+  stop(
+    v,
+    sha,
+    `${short(sha)} failed in tests that fail on next itself, or flake that often, so every branch in turn would be ejected for them: ${broken}: fix or quarantine them (CONTRIBUTING.md, Tests) on a branch and land it with pnpm land <branch> --front, which tests it ahead of the waiting branches; or, if a branch of the stack breaks them after all, its owner takes it out with pnpm land --withdraw <branch>`,
+  );
+
+/**
+ * The move for red stack `sha` that is none of the prefixes (`View.reds`),
+ * judged as a red prefix is on what its record says: the one entry blame
+ * names (`culprit`) is ejected, as its commit is the one that failed.
+ * Undefined otherwise, and when its tests fail on `next` itself
+ * (`brokenOnNext`): as a prefix it stopped the queue rather than blame
+ * anyone, and a fix landed `--front` or a withdrawal, which ends that stop,
+ * is what took it out of the prefixes.  What else a prefix's red does needs
+ * the stack itself on `queue` or as prefixes (a run again, its tests run
+ * alone on its tips, a halving), so its entries go into the stacks the
+ * order makes now.
+ */
+const leftRed = (v: View, sha: string): Action | undefined => {
+  if (v.brokenOnNext(sha) !== undefined) return undefined;
+  const c = v.culprit(sha);
+  if (c === undefined || c.aloneFirst === true) return undefined;
+  return {
+    kind: "eject",
+    sha,
+    id: c.id,
+    blame: c.files,
+    ...(c.through === true ? { through: true as const } : {}),
+  };
+};
+
 /** What a person does about a stack on `queue` with no verdict. */
 const BY_HAND =
   "run check.yml on queue by hand (Forgejo's Actions > check.yml > Run workflow, on queue), then run pnpm land";
@@ -551,6 +655,8 @@ const probeAction = (count: number, p: Extract<Probe, { kind: "start" }>): Actio
   ...(p.runner === "docker" ? {} : { runner: p.runner }),
   ...(p.base === undefined ? {} : { base: p.base }),
   ...(p.controlOnly === true ? { controlOnly: true as const } : {}),
+  ...(p.runtime === undefined ? {} : { runtime: p.runtime }),
+  ...(p.suite === undefined ? {} : { suite: p.suite }),
 });
 
 /** The files of a probe's `file`, one a line, as a list in words. */
@@ -570,39 +676,68 @@ const nextRed = (v: View, sha: string, p: Extract<Probe, { kind: "next" }>): Act
   );
 
 /**
- * Whether a stop ends the wait of entry `id`'s caller: the stuck stack's
- * callers are told; the others wait on, as the queue moves again once a
- * person has seen to that stack.  A stop with no recorded stack concerns
- * every caller.
- */
-export const concerns = (a: Action, id: number): boolean =>
-  a.kind === "stop" && (a.ids.length === 0 || a.ids.includes(id));
-
-/**
- * The prefixes the waiting entries make on `next`, skipping each that won't
- * replay on the ones before it.  A skipped entry waits for a later stack.
+ * The prefixes the waiting entries of `entries` (the state's, in its order)
+ * make on `next`, skipping each that won't replay on the ones before it and
+ * each whose parent left the queue unlanded (`leftParent`); a skipped entry
+ * waits for a later stack.
+ * A stack takes up to `STACK_SIZE` entries, or `QUEUE_CODE_STACK_SIZE` once
+ * it holds one that changes queue code (`queueCode`, `isQueueCode`): a
+ * queue-code entry that would come after the fourth ends the stack before
+ * it, and it and the entries behind it wait for a later stack.  So a stack
+ * holding queue code has at most `QUEUE_CODE_STACK_SIZE` entries, and no
+ * entry passes one ahead of it in `entries`.  While a red stack is searched
+ * with entries cleared from it (`searchOf`), they are made of its suspects
+ * alone, in their order, the last being the red stack itself, whose red run
+ * stands for theirs: what was cleared can't fail its tests.  When a suspect
+ * won't stack without a cleared entry, they are made as with no search.
  */
 export const stackOf = (
   next: string,
-  waiting: ReadonlyArray<Entry>,
+  entries: ReadonlyArray<Entry>,
   replay: (onto: string, e: Entry) => Replayed,
+  queueCode: (e: Entry) => boolean,
   opts: {
     /** Receives each parked entry that would replay to the commit it was parked on, which is skipped. */
     readonly skipped?: Array<Entry>;
+    /** The search under way (`searchOf`): its red stack, and its suspects, the only entries taken. */
+    readonly search?: {
+      readonly red: Prefix;
+      readonly suspects: ReadonlyArray<number>;
+    };
   } = {},
 ): ReadonlyArray<Prefix> => {
+  const search = opts.search;
+  if (search !== undefined) {
+    const { search: _, ...plain } = opts;
+    const skipped: Array<Entry> = [];
+    // Entries that left stay in, for `leftParent`; of the waiting, only suspects.
+    const only = stackOf(
+      next,
+      entries.filter((e) => e.outcome !== undefined || search.suspects.includes(e.id)),
+      replay,
+      queueCode,
+      { skipped },
+    );
+    if (only.length !== search.suspects.length)
+      return stackOf(next, entries, replay, queueCode, plain);
+    plain.skipped?.push(...skipped);
+    return [...only.slice(0, -1), search.red];
+  }
   const out: Array<Prefix> = [];
   let tip = next;
   const ids: Array<number> = [];
   const tips: Array<string> = [];
+  const waiting = entries.filter((e) => e.outcome === undefined);
+  let small = false;
   for (const e of waiting) {
-    if (out.length === STACK_SIZE) break;
-    // A branch joined `--after` another that still waits goes into a stack
-    // only behind it: it carries the parent's commits, which it must not land
-    // by itself.
+    if (out.length === (small ? QUEUE_CODE_STACK_SIZE : STACK_SIZE)) break;
+    // A branch joined `--after` another goes into a stack only behind the
+    // parent's waiting entry, or once the parent has landed: it carries the
+    // parent's commits, which it must not land by itself.
     if (e.after !== undefined) {
       const parent = waiting.find((w) => w.branch === e.after);
       if (parent !== undefined && !ids.includes(parent.id)) continue;
+      if (leftParent(entries, e) !== undefined) continue;
     }
     // One that conflicts with an entry ahead of it, or repeats its changes,
     // waits for that one to land.
@@ -613,6 +748,10 @@ export const stackOf = (
     if (e.parked?.sha === r.sha) {
       opts.skipped?.push(e);
       continue;
+    }
+    if (!small && queueCode(e)) {
+      if (out.length >= QUEUE_CODE_STACK_SIZE) break;
+      small = true;
     }
     tip = r.sha;
     ids.push(e.id);
@@ -631,6 +770,8 @@ export interface Facts {
   readonly onNext: (sha: string) => boolean;
   /** The entry's range replayed onto `next` alone. */
   readonly alone: (e: Entry) => Replayed;
+  /** Whether commit `sha` holds commit `ancestor`. */
+  readonly holds: (ancestor: string, sha: string) => boolean;
 }
 
 /** A state change: the new state and the lines of its commit message. */
@@ -641,20 +782,139 @@ export interface Changed {
 
 const short = (sha: string): string => sha.slice(0, 10);
 
-/** Whether entry `id` is in a stack the queue recorded: such an entry lands or is ejected, whoever waits on it, unless it is withdrawn while the queue is stopped (`withdraw`). */
+/**
+ * The newest of `entries` that `which` holds for: the one last given an id.
+ * Not the last in the list, which keeps waiting entries ahead of those that
+ * left (`behind`), so a branch's older entry may come after its newer one.
+ */
+export const newest = (
+  entries: ReadonlyArray<Entry>,
+  which: (e: Entry) => boolean,
+): Entry | undefined =>
+  entries.reduce<Entry | undefined>(
+    (n, e) => (which(e) && (n === undefined || e.id > n.id) ? e : n),
+    undefined,
+  );
+
+/**
+ * The one test of whether entry `e` is held for its parent: the newest entry
+ * of the branch `e` joined `--after`, when it left the queue without landing
+ * (ejected, in conflict with `next` or withdrawn).  A held entry waits in no
+ * stack and gets no check of its own against `next`, as its range carries
+ * the parent's commits, until that branch joins again; then it goes right
+ * behind the parent's new entry (`join`), unless that entry no longer holds
+ * the commit it was built on (`settle`).  Undefined for an entry joined after
+ * no branch, or after one whose newest entry waits, landed, or found its
+ * changes on `next`.  The state keeps that entry while `e` waits (store.ts,
+ * `pruned`).
+ */
+export const leftParent = (entries: ReadonlyArray<Entry>, e: Entry): Entry | undefined => {
+  if (e.after === undefined) return undefined;
+  const p = newest(entries, (x) => x.branch === e.after);
+  const kind = p?.outcome?.kind;
+  return kind === "ejected" || kind === "conflict" || kind === "withdrawn" ? p : undefined;
+};
+
+/**
+ * Whether stack `st`'s run can still land its entries: it hasn't failed; or
+ * it has, and its run of its own after the red (`Stack.probe.rerun`) hasn't
+ * shown yet; or the search that runs its failing test alone on its tips
+ * (`Stack.probe`) may still lead to that run.  `decide` dispatches it only
+ * on the tip `queue` holds, and never pushes a red tip again, so the search
+ * may lead to it while every entry of the stack still waits (the one it
+ * names leaves) and no stack was pushed after it: the queue pushes another
+ * once the search has ended with no run of the stack's own to come (it
+ * stopped, or the waiting entries make other prefixes).  Until the queue's
+ * next move reads its runs, one that has ended counts as going.  A lone
+ * entry's probe runs on next's tip alone, with no tips: it tells whether
+ * next is red and leads to no run of its own.  A red stack past that lands
+ * nothing, and needs none of its entries
+ * kept: the search that follows it isn't stored, but made again from the
+ * prefixes the waiting entries make, so one taken out just makes new ones.
+ */
+const canLand = (s: State, st: Stack): boolean => {
+  if (st.failed === undefined) return true;
+  if (st.probe === undefined) return false;
+  if (st.probe.rerun !== undefined) return st.failed.run === st.probe.rerun.run;
+  if (st.probe.tips.length === 0) return false;
+  const pushed = st.pushed ?? -1;
+  return (
+    st.ids.every((id) => s.entries.some((e) => e.id === id && e.outcome === undefined)) &&
+    !s.stacks.some((x) => x.pushed !== undefined && x.pushed > pushed)
+  );
+};
+
+/**
+ * Whether entry `id` is pinned: in a stack whose run can still land it
+ * (`canLand`).  It then lands or is ejected with that stack, whoever waits
+ * on it, so it can't be moved to go first or withdrawn (unless the queue is
+ * stopped, `withdraw`), and a red check on Windows doesn't withdraw it; an
+ * entry only red stacks hold can be.
+ */
+export const pinned = (s: State, id: number): boolean =>
+  s.stacks.some((st) => canLand(s, st) && st.ids.includes(id));
+
+/**
+ * Whether entry `id` is in any stack the state keeps, a red one included,
+ * pinned or not: a stack's record names its entries by id, so such an entry
+ * takes a newer commit only under a new id (`renew`), and a queue run has
+ * tested its commit, on Windows too.
+ */
 export const staked = (s: State, id: number): boolean => s.stacks.some((st) => st.ids.includes(id));
+
+/**
+ * `e`, or, when it was landed `--after` a parent one of whose landed entries
+ * holds the commit it was built on, `e` with its range starting at that
+ * commit and no parent left (`settle`), logged in `lines`.
+ */
+const freed = (
+  entries: ReadonlyArray<Entry>,
+  e: Entry,
+  landed: (x: Entry) => boolean,
+  f: Pick<Facts, "holds">,
+  lines: Array<string>,
+): Entry => {
+  const { after, on } = e;
+  if (after === undefined || on === undefined) return e;
+  if (!entries.some((x) => x.branch === after && landed(x) && f.holds(on, x.vetted))) return e;
+  const { after: _after, on: _on, newer, ...rest } = e;
+  lines.push(`${e.branch} goes on alone from ${short(on)}, which ${after} landed`);
+  return {
+    ...rest,
+    base: on,
+    ...(newer === undefined
+      ? {}
+      : {
+          newer:
+            f.holds(on, newer.vetted) && !f.holds(on, newer.base) ? { ...newer, base: on } : newer,
+        }),
+  };
+};
 
 /**
  * Records how each waiting entry left the queue, as `next` and the process
  * table now show it.  In a stack that is on `next`: landed.  Conflicting with
  * `next` alone: ejected with 4.  Empty on `next`: its changes were there.
+ * An entry held for its parent stays, unchecked (`leftParent`); one whose
+ * parent's waiting entry holds neither at its commit nor at its newer one
+ * the parent commit the entry was built on (`Entry.on`), as after the parent
+ * was rewritten and joined again, is ejected with 8: it carries the parent's
+ * old commits, so it is to be rebased on the parent and landed again.
+ * Once an entry of the parent that holds that commit has landed, now or
+ * before, a waiting entry that isn't landing now is the parent's no more
+ * (`Entry.after`): its range
+ * starts at that commit, so it carries only its own commits, whatever
+ * commits the parent joins with later, as after a `--keep` landing.
  * A gone driver is forgotten; an entry whose caller is gone stays, for
  * `pnpm land <branch>` or whoever moves the queue to land.
  */
 export const settle = (s: State, f: Facts): Changed => {
   const lines: Array<string> = [];
-  const entries = s.entries.map((e): Entry => {
-    if (e.outcome !== undefined) return e;
+  const landedNow = new Set(s.stacks.filter((st) => f.onNext(st.sha)).flatMap((st) => st.ids));
+  const landed = (x: Entry) => x.outcome?.kind === "landed" || landedNow.has(x.id);
+  const entries = s.entries.map((waiting): Entry => {
+    if (waiting.outcome !== undefined) return waiting;
+    const e = landedNow.has(waiting.id) ? waiting : freed(s.entries, waiting, landed, f, lines);
     const outcome = ((): Outcome | undefined => {
       for (const st of s.stacks) {
         const i = st.ids.indexOf(e.id);
@@ -667,23 +927,25 @@ export const settle = (s: State, f: Facts): Changed => {
             link: st.link ?? "",
           };
       }
-      // Behind a parent that left the queue unlanded: ejected with it.
+      if (leftParent(s.entries, e) !== undefined) return undefined;
       const parent =
-        e.after === undefined ? undefined : s.entries.findLast((x) => x.branch === e.after);
+        e.after === undefined ? undefined : newest(s.entries, (x) => x.branch === e.after);
+      const on = e.on;
       if (
-        parent?.outcome !== undefined &&
-        (parent.outcome.kind === "ejected" ||
-          parent.outcome.kind === "conflict" ||
-          parent.outcome.kind === "withdrawn")
+        on !== undefined &&
+        parent !== undefined &&
+        parent.outcome === undefined &&
+        !f.holds(on, parent.vetted) &&
+        (parent.newer === undefined || !f.holds(on, parent.newer.vetted))
       )
         return {
           kind: "ejected",
           at: f.now,
-          sha: parent.outcome.kind === "ejected" ? parent.outcome.sha : "",
-          link: parent.outcome.kind === "ejected" ? parent.outcome.link : "",
+          sha: "",
+          link: "",
           failures: [],
           flake: false,
-          parent: parent.branch,
+          rewritten: { parent: parent.branch, at: parent.newer?.vetted ?? parent.vetted, on },
         };
       const r = f.alone(e);
       if (r.kind === "conflict") return { kind: "conflict", at: f.now, files: r.files };
@@ -708,14 +970,15 @@ export const settle = (s: State, f: Facts): Changed => {
  */
 /**
  * Whether a branch joining `s` now goes into a stack alone at once: no
- * entry waits or is tested, and nothing stops the queue.  A red of such a
+ * entry waits or is tested, but those held for their parent, which no stack
+ * takes (`leftParent`), and nothing stops the queue.  A red of such a
  * stack ejects only that branch.  Any stack the state still keeps, such as
  * the last one pushed, then holds only entries that left the queue, each
  * once its stack's run ended or before any run, so no stack's run holds the
  * branch back.
  */
 export const idleQueue = (s: State): boolean =>
-  s.entries.every((e) => e.outcome !== undefined) &&
+  s.entries.every((e) => e.outcome !== undefined || leftParent(s.entries, e) !== undefined) &&
   s.starting.length === 0 &&
   s.stopped === undefined;
 
@@ -735,23 +998,37 @@ export const startingOf = (s: State, branch: string): Starting | undefined =>
   s.starting.find((x) => x.branch === branch);
 
 /**
- * Waiting entry `id` withdrawn, with its cause, unless it is in a stack or
- * not waiting: the rule of a caller whose entry breaks every move, and of
- * `land --withdraw` while the queue isn't stopped (`withdraw`).  Nothing changes otherwise.
+ * Waiting entry `id` withdrawn, with its cause, unless it is pinned
+ * (`pinned`) or not waiting: the rule of a driver whose moves keep breaking
+ * with the entry first in line, and of `land --withdraw` while the queue
+ * isn't stopped (`withdraw`).  Nothing changes otherwise.
  */
 export const withdrawUnstaked = (
   s: State,
   id: number,
   now: number,
   by: "request" | "broken",
+  /** For "broken", the error its moves kept hitting (`Outcome`'s `why`). */
+  why?: string,
 ): Changed => {
   const e = s.entries.find((y) => y.id === id && y.outcome === undefined);
-  if (e === undefined || staked(s, id)) return { state: s, lines: [] };
-  return withdrawn(s, e, now, by);
+  if (e === undefined || pinned(s, id)) return { state: s, lines: [] };
+  return withdrawn(s, e, now, by, why);
 };
 
-const withdrawn = (s: State, e: Entry, now: number, by: "request" | "broken"): Changed => {
-  const outcome: Outcome = { kind: "withdrawn", at: now, by };
+const withdrawn = (
+  s: State,
+  e: Entry,
+  now: number,
+  by: "request" | "broken",
+  why?: string,
+): Changed => {
+  const outcome: Outcome = {
+    kind: "withdrawn",
+    at: now,
+    by,
+    ...(why === undefined ? {} : { why }),
+  };
   return {
     state: { ...s, entries: s.entries.map((y) => (y === e ? { ...y, outcome } : y)) },
     lines: [outcomeLine(e, outcome)],
@@ -760,11 +1037,14 @@ const withdrawn = (s: State, e: Entry, now: number, by: "request" | "broken"): C
 
 /**
  * `land --withdraw <branch>`: the record of a landing waiting for its own
- * run (legacy) is removed, and the waiting entry too unless a stack holds it,
- * which lands or ejects it; while the queue is stopped, which lands no stack
- * until it moves again, it is withdrawn from its stack too, so a branch its
- * owner knows causes the stop leaves without a quarantine, and the stacks
- * the others make next are new.  `what` says what happened; `refused` when
+ * run (legacy) is removed, and the waiting entry too unless it is pinned
+ * (`pinned`), as its stack lands or ejects it.  An entry only red stacks
+ * hold is withdrawn too, and so is a pinned one while the queue is stopped,
+ * which lands no stack until it moves again: a branch its owner knows causes
+ * the stop leaves without a quarantine.  Either way the stacks the others
+ * make next are new, as `stackOf` takes only waiting entries; the stacks
+ * that held it keep its id, which `blame` reads to tell who their failing
+ * tests point at.  `what` says what happened; `refused` when
  * nothing was withdrawn.
  */
 export const withdraw = (
@@ -775,7 +1055,7 @@ export const withdraw = (
   const x = startingOf(s, branch);
   const e = s.entries.find((y) => y.branch === branch && y.outcome === undefined);
   const stopped = s.stopped !== undefined;
-  const inStack = e !== undefined && staked(s, e.id) && !stopped;
+  const inStack = e !== undefined && pinned(s, e.id) && !stopped;
   const stackSays = `${branch}'s entry is in a stack under test: it lands or is ejected with it`;
   if (x === undefined && e === undefined)
     return { state: s, lines: [], what: `no landing of ${branch} waits`, refused: true };
@@ -792,7 +1072,9 @@ export const withdraw = (
       : [
           stopped && staked(s, e.id)
             ? `withdrew ${branch}'s entry from the queue and from its stack, as the queue is stopped: the others are tested without it once the queue moves again`
-            : `withdrew ${branch}'s entry from the queue`,
+            : staked(s, e.id)
+              ? `withdrew ${branch}'s entry from the queue: the red stacks that held it land nothing, and the others are tested without it in new stacks`
+              : `withdrew ${branch}'s entry from the queue`,
         ]),
   ];
   return {
@@ -802,6 +1084,13 @@ export const withdraw = (
     refused: false,
   };
 };
+
+/** What an entry ejected for its parent's rewrite (`Outcome`'s `rewritten`) is told to do. */
+export const rebaseOn = (
+  branch: string,
+  r: { readonly parent: string; readonly at: string; readonly on: string },
+): string =>
+  `its parent ${r.parent} joined the queue again at ${short(r.at)}, which doesn't hold ${short(r.on)}, the commit of ${r.parent} ${branch} was built on: rebase ${branch} on ${r.parent}, push it and land it again with --after ${r.parent}`;
 
 /** How the state's log says an entry left the queue; `--status` lists these lines. */
 export const outcomeLine = (e: Entry, o: Outcome): string => {
@@ -817,15 +1106,19 @@ export const outcomeLine = (e: Entry, o: Outcome): string => {
     case "ejected":
       if (o.parent !== undefined)
         return `ejected ${e.branch} (8): its parent ${o.parent}, which it was joined after, left the queue without landing`;
+      if (o.rewritten !== undefined)
+        return `ejected ${e.branch} (8): ${rebaseOn(e.branch, o.rewritten)}`;
       if (o.alone === true && o.blame !== undefined)
         return `ejected ${e.branch} (8): stack ${short(o.sha)} failed in ${o.blame.join(", ")}, which fails alone on ${e.branch}'s tip and passes alone on the tip before it, so ${e.branch} is ejected on blame without a search: ${o.link}`;
       return o.blame === undefined
         ? `ejected ${e.branch} (8): stack ${short(o.sha)} failed${o.flake ? ", maybe a flake" : ""}: ${o.link}`
-        : `ejected ${e.branch} (8): stack ${short(o.sha)} failed in ${o.blame.join(", ")}, which ${o.through === true ? `only ${e.branch}'s changes reach, through what they import, of its entries` : `only ${e.branch} changed of its entries`}, so ${e.branch} is ejected on blame without a search: ${o.link}`;
+        : `ejected ${e.branch} (8): stack ${short(o.sha)} ${redIn(o.failures, o.blame)}, which ${o.through === true ? `only ${e.branch}'s changes reach, through what they import, of its entries` : `only ${e.branch} changed of its entries`}, so ${e.branch} is ejected on blame without a search: ${o.link}`;
     case "withdrawn":
       return o.by === "broken"
-        ? `withdrawn ${e.branch}: its moves kept breaking`
-        : `withdrawn ${e.branch} by land --withdraw`;
+        ? `withdrawn ${e.branch}: its moves kept breaking${o.why === undefined ? "" : `: ${o.why}`}`
+        : o.by === "check"
+          ? `withdrawn ${e.branch}: its real-tool tests on Windows refused it before any stack took it`
+          : `withdrawn ${e.branch} by land --withdraw`;
   }
 };
 
@@ -834,23 +1127,13 @@ export const isOutcomeLine = (line: string): boolean =>
   /^(landed|on next|conflict|ejected|withdrawn) /.test(line);
 
 /**
- * A failed job's record line as vitest's own: a test the gate's headroom
- * rule names (ci-gate.ts, an indented line of the job's report) fails its
- * file as a failing test does, so it points at the branch that changed it.
- */
-const asFailure = (l: string): string => {
-  const f = /^\s/.test(l) ? readFlagged(l) : undefined;
-  return f === undefined ? l : `FAIL  ${f.test}`;
-};
-
-/**
  * Test files a failed job's record names (`FAIL [project] <file> > <test>`,
  * as Vitest prints it: the project as `|name|`, or, in colour, as a badge
  * whose colour the record drops, which leaves the bare name, spaces and all).
  */
 export const failingFiles = (failures: ReadonlyArray<string>): ReadonlyArray<string> => [
   ...new Set(
-    failures.map(asFailure).flatMap((l) => {
+    failures.flatMap((l) => {
       const m = /^\s*FAIL\s.*?(\S+\.test\.[cm]?[jt]sx?)(?=\s|$)/.exec(l);
       return m?.[1] === undefined ? [] : [m[1]];
     }),
@@ -858,9 +1141,69 @@ export const failingFiles = (failures: ReadonlyArray<string>): ReadonlyArray<str
 ];
 
 /**
+ * Whether a red run's record (`failingFiles`' `failures`) is one of the two
+ * shapes that say nothing of the code it ran: no job recorded a failure (an
+ * outage: its jobs failed or ended with their runners lost, before
+ * ci-gate.ts's `report` step), or every line it holds is a cut-short line
+ * (ci-gate.ts, `cutShort`: a test run stopped at its step's limit, or
+ * killed).  Any other red, a typecheck, lint or unreadable log's included,
+ * is judged by what it names.  The one place that tells the two apart.
+ */
+export const namesNoTest = (failures: ReadonlyArray<string>): boolean => {
+  if (failures.length === 0) return true;
+  const lines = failures
+    .filter((l) => /^\s/.test(l))
+    .map((l) => l.trim())
+    .filter((l) => l !== "" && l !== ON_ELECTRON);
+  return lines.length > 0 && lines.every((l) => l.startsWith(CUT_SHORT));
+};
+
+const RUNNING = /^\S+ \([\d.]+ min\)$/;
+
+/**
+ * The files a record that names no test (`namesNoTest`) says each job was
+ * still running when cut short, a hang among them; a job that was running
+ * none has one with `file` empty.  Undefined for an outage's record, and for
+ * one whose list doesn't end whole, as ci-gate.ts cuts a long one to fit its
+ * status (`…`): it names no file for certain.
+ */
+const stillRunning = (
+  failures: ReadonlyArray<string>,
+): ReadonlyArray<{ readonly job: string; readonly file: string }> | undefined => {
+  if (!namesNoTest(failures)) return undefined;
+  const out: Array<{ job: string; file: string }> = [];
+  let job = "";
+  for (const l of failures) {
+    if (!/^\s/.test(l)) {
+      job = l.replace(/ failed:?\s*$/, "").trim();
+      continue;
+    }
+    const t = l.trim();
+    if (!t.startsWith(CUT_SHORT)) continue;
+    const at = t.indexOf(STILL_RUNNING);
+    if (at < 0) {
+      if (!t.endsWith("no file was running")) return undefined;
+      out.push({ job, file: "" });
+      continue;
+    }
+    const items = t.slice(at + STILL_RUNNING.length).split(", ");
+    if (!items.every((x) => RUNNING.test(x))) return undefined;
+    for (const x of items) out.push({ job, file: x.slice(0, x.indexOf(" (")) });
+  }
+  return out.length === 0 ? undefined : out;
+};
+
+/** How a red stack failed in `files`, for a line that blames them: failing them, or cut short twice while running them (`View.hung`). */
+export const redIn = (failures: ReadonlyArray<string>, files: ReadonlyArray<string>): string =>
+  stillRunning(failures) !== undefined
+    ? `was cut short twice, naming no failing test, with ${files.join(", ")} still running both times`
+    : `failed in ${files.join(", ")}`;
+
+/**
  * What a failed job's record says of each failing test, for a person to read
- * before any log: `<job>: <file> > <test>: <first line of its error>`, or, for
- * a test past 40% of its limit, the times the headroom rule read.  The error
+ * before any log: `<job>: <file> > <test>: <first line of its error>`; for a
+ * test run cut short (killed or crashed), the record's own line, which says
+ * when and which files were still running.  The error
  * is the first indented line after the test's own that is not a stack frame
  * (`at …`, `❯ …`); a test the record gives no error for names the test alone.
  */
@@ -874,11 +1217,14 @@ export const failureHeadlines = (failures: ReadonlyArray<string>): ReadonlyArray
       job = l.replace(/ failed:?\s*$/, "").trim();
       continue;
     }
-    const slow = readFlagged(l);
-    if (slow !== undefined) {
+    // Says where the failures after it ran, not what any of them said.
+    if (l.trim() === ON_ELECTRON) {
       open = undefined;
-      const head = `${job}: ${slow.test}: ${slow.ms / 1000} s of ${slow.limit / 1000} s${slow.electron ? " on Electron" : ""}, past 40% of its limit`;
-      found.set(`${job}\0${slow.test}\0slow`, { head });
+      continue;
+    }
+    if (l.trimStart().startsWith(CUT_SHORT)) {
+      open = undefined;
+      found.set(`${job}\0${l.trim()}`, { head: `${job}: ${l.trim()}` });
       continue;
     }
     if (/^\s*FAIL\s/.test(l)) {
@@ -912,7 +1258,7 @@ export const failureHeadlines = (failures: ReadonlyArray<string>): ReadonlyArray
  */
 export const failingTests = (failures: ReadonlyArray<string>): ReadonlyArray<string> => [
   ...new Set(
-    failures.map(asFailure).flatMap((l) => {
+    failures.flatMap((l) => {
       const m = /^\s*FAIL\s.*?(\S+\.test\.[cm]?[jt]sx?)(\s+>\s+.*\S)?\s*$/.exec(l);
       return m?.[1] === undefined
         ? []
@@ -922,9 +1268,9 @@ export const failingTests = (failures: ReadonlyArray<string>): ReadonlyArray<str
 ];
 
 /**
- * The kind of runner a slow test was slow on, from the gate jobs that reported
- * it: the Windows suite's own when it did, else the Windows journeys' kind
- * when a Windows job did, else Linux's.
+ * The kind of runner a test failed on, from the gate jobs that reported it:
+ * the Windows suite's own when it did, else the Windows journeys' kind when
+ * another Windows job did (the journeys or the screens job), else Linux's.
  */
 const runnerOf = (jobs: ReadonlyArray<string>): Runner =>
   jobs.includes("windows suite")
@@ -945,17 +1291,72 @@ export const runsAlone = (file: string, runner: Runner): boolean =>
   !/\.package\.test\.[cm]?[jt]sx?$/.test(file) &&
   !(runner === "docker" && /^packages\/shell\/test\/.*\.journey\.test\.[cm]?[jt]sx?$/.test(file));
 
-/** The gate jobs of `failures` (`probeRunner`'s record) whose failing tests include `file`. */
-const jobsFailing = (failures: ReadonlyArray<string>, file: string): ReadonlyArray<string> => {
+/** Each job of a red run's record (`probeRunner`'s `failures`) with its lines. */
+const jobLines = (
+  failures: ReadonlyArray<string>,
+): ReadonlyArray<{ readonly name: string; readonly lines: ReadonlyArray<string> }> => {
   const jobs: Array<{ name: string; lines: Array<string> }> = [];
   for (const l of failures) {
     if (!/^\s/.test(l)) jobs.push({ name: l.replace(/ failed:?\s*$/, "").trim(), lines: [] });
     else jobs.at(-1)?.lines.push(l);
   }
-  // A job that failed only on the headroom rule found no test failing.
-  return jobs
-    .filter((j) => j.lines[0]?.trim() !== HEADROOM_FAILED && failingFiles(j.lines).includes(file))
+  // A job that failed only for a log whose tests it couldn't read found no test failing.
+  return jobs.filter((j) => j.lines[0]?.trim() !== HEADROOM_FAILED);
+};
+
+/** The gate jobs of `failures` (`probeRunner`'s record) whose failing tests include `file`. */
+const jobsFailing = (failures: ReadonlyArray<string>, file: string): ReadonlyArray<string> =>
+  jobLines(failures)
+    .filter((j) => failingFiles(j.lines).includes(file))
     .map((j) => j.name);
+
+/**
+ * How a run alone of a red run's failing test files sets up their run, as the
+ * gate's own step ran them (check.yml), so a failure only that setup makes
+ * fails next's tip too and is read as next's (`probed`):
+ * `runtime` Electron, as Windows runs the black-box suite's daemon, and as
+ * Linux's journeys job does in its Electron pass, whose failures its report
+ * puts after `ON_ELECTRON` (ci-gate.ts); `suite` when only the jobs that run
+ * the suite's step (`linux suite`, `windows suite` and their `screens`
+ * jobs) failed them, whose step has no
+ * real tools set up and no virtual display (manual.yml's `like`).
+ */
+export interface ProbeEnv {
+  readonly runtime?: "electron";
+  readonly suite?: true;
+}
+
+const SUITE_JOBS: ReadonlyArray<string> = [
+  "linux suite",
+  "windows suite",
+  "linux screens",
+  "windows screens",
+];
+
+/**
+ * What `files`, run alone on `runner`'s kind, are run with (`ProbeEnv`), from
+ * `failures`.  One run takes one setup: files that failed on Node and on
+ * Electron all run on Electron, and those the journeys' jobs failed too with
+ * the real tools set up.
+ */
+export const probeEnv = (
+  failures: ReadonlyArray<string>,
+  files: ReadonlyArray<string>,
+  runner: Runner,
+): ProbeEnv => {
+  const jobs = jobLines(failures).filter((j) =>
+    failingFiles(j.lines).some((f) => files.includes(f)),
+  );
+  const onElectron = jobs.some((j) => {
+    const at = j.lines.findIndex((l) => l.trim() === ON_ELECTRON);
+    return at >= 0 && failingFiles(j.lines.slice(at + 1)).some((f) => files.includes(f));
+  });
+  return {
+    ...(runner !== "docker" || onElectron ? { runtime: "electron" as const } : {}),
+    ...(jobs.length > 0 && jobs.every((j) => SUITE_JOBS.includes(j.name))
+      ? { suite: true as const }
+      : {}),
+  };
 };
 
 /**
@@ -996,109 +1397,62 @@ export const probeRunner = (failures: ReadonlyArray<string>, file: string): Runn
     : runnerOf(windows);
 };
 
-/**
- * The one test file a red run's record names when headroom alone failed it:
- * every job that reported a failure reported ci-gate.ts's `HEADROOM_FAILED`
- * and only tests past 40% of their limit (`readFlagged`), all in that file,
- * the last line perhaps cut short with the report; and the runner it ran on
- * (`runnerOf`) with the daemon on the runtime it was slow on: Electron on
- * Windows, and on Linux where a report says the black-box suite's Electron
- * pass was the slow one, one runtime for the whole file.  Undefined
- * when any job reported anything else (a failing test, a crash), when no job
- * reported, for a log the rule couldn't read, or for slow tests in more than
- * one file, which one run alone can't ask about.  Also the full names of
- * the slow tests, which the run alone judges.
- */
-export const headroomRed = (
-  failures: ReadonlyArray<string>,
-):
-  | {
-      readonly file: string;
-      readonly tests: ReadonlyArray<string>;
-      readonly runner: Runner;
-      readonly runtime: Runtime;
-    }
-  | undefined => {
-  const jobs: Array<{ name: string; lines: Array<string> }> = [];
-  for (const l of failures) {
-    if (!/^\s/.test(l)) jobs.push({ name: l.replace(/ failed:?\s*$/, "").trim(), lines: [] });
-    else jobs.at(-1)?.lines.push(l.trim());
-  }
-  if (jobs.length === 0) return undefined;
-  const files = new Set<string>();
-  const tests = new Set<string>();
-  let electron = false;
-  for (const { lines } of jobs) {
-    const [first, ...rest] = lines;
-    if (first !== HEADROOM_FAILED || rest.includes(UNREADABLE)) return undefined;
-    const cut = rest.at(-1) === "…";
-    const body = rest.filter((l) => l !== "" && l !== "…");
-    // A cut may end the report inside a line: only that last one may be a piece.
-    const whole = cut && readFlagged(body.at(-1) ?? "") === undefined ? body.slice(0, -1) : body;
-    if (whole.length === 0) return undefined;
-    for (const l of whole) {
-      const f = readFlagged(l);
-      if (f === undefined) return undefined;
-      files.add(f.file);
-      tests.add(f.test);
-      electron ||= f.electron;
-    }
-  }
-  const [file, other] = [...files];
-  if (file === undefined || other !== undefined) return undefined;
-  const runner = runnerOf(jobs.map((j) => j.name));
-  return {
-    file,
-    tests: [...tests],
-    runner,
-    runtime: runner !== "docker" || electron ? "electron" : "node",
-  };
-};
+const REFUSED_WHERE = [
+  "in process",
+  "real tools on Linux",
+  "real tools on Windows",
+  "quarantine lift on Linux",
+  "quarantine lift on Windows",
+  "rejoin repeats on Linux",
+  "rejoin repeats on Windows",
+] as const;
 
 /** Where a refused join's failing tests ran. */
-export type RefusedWhere =
-  | "in process"
-  | "real tools on Linux"
-  | "real tools on Windows"
-  | "quarantine lift on Linux"
-  | "quarantine lift on Windows";
+export type RefusedWhere = (typeof REFUSED_WHERE)[number];
+
+// A line `refusedLines` writes, of any `RefusedWhere`; `on Windows` is an
+// older land.ts's, whose related tests ran there too.
+const REFUSED_LINE = new RegExp(
+  `^join (?:refused|reported) (\\S+) at \\w+: (?:${[...REFUSED_WHERE, "on Windows"]
+    .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("|")}): (.+)$`,
+);
 
 const NO_TEST = "no failing test named";
 
 /**
  * The lines the queue's log keeps of a join `pnpm land` refused because
- * `failures` (the failing tests' record) failed where it checked: one for
- * each failing test, which the flow collector counts, or one saying none was
- * named (a crash, a log cut short).
+ * `failures` (the failing tests' record) failed where it checked, or, with
+ * `reported`, of a join whose check only reports them (the one on Windows,
+ * which runs once the branch is in the queue): one for each failing test,
+ * which the flow collector counts, or one saying none was named (a crash, a
+ * log cut short).
  */
 export const refusedLines = (
   branch: string,
   sha: string,
   where: RefusedWhere,
   failures: ReadonlyArray<string>,
+  reported = false,
 ): ReadonlyArray<string> => {
   const tests = failingTests(failures);
   return (tests.length === 0 ? [NO_TEST] : tests).map(
-    (t) => `join refused ${branch} at ${short(sha)}: ${where}: ${t}`,
+    (t) => `join ${reported ? "reported" : "refused"} ${branch} at ${short(sha)}: ${where}: ${t}`,
   );
 };
 
 /**
- * What the log's lines say of refused joins: for each failing test, the
- * branches whose join it refused, those that refused two or more first
- * (`--status` says to triage them), then by name.  A refusal that named no
- * test counts for none.
+ * What the log's lines say of joins' failed checks, refused or reported: for
+ * each failing test, the branches whose join's check it failed, those with
+ * two or more first (`--status` says to triage them), then by name.  A line
+ * that named no test counts for none.
  */
 export const refusalsOf = (
   lines: ReadonlyArray<string>,
 ): ReadonlyArray<{ readonly test: string; readonly branches: ReadonlyArray<string> }> => {
   const by = new Map<string, Set<string>>();
   for (const l of lines) {
-    // `on Windows` is an older land.ts's, whose related tests ran there too.
-    const m =
-      /^join refused (\S+) at \w+: (?:in process|on Windows|real tools on Linux|real tools on Windows|quarantine lift on Linux|quarantine lift on Windows): (.+)$/.exec(
-        l,
-      );
+    const m = REFUSED_LINE.exec(l);
     if (m?.[1] === undefined || m[2] === undefined || m[2] === NO_TEST) continue;
     by.set(m[2], (by.get(m[2]) ?? new Set()).add(m[1]));
   }
@@ -1254,6 +1608,30 @@ export const blame = (
   });
 
 /**
+ * The red stacks `decide` judges besides the prefixes (`View.reds`): each
+ * recorded red stack of `s` that is none of `prefixes`, holds an entry
+ * still waiting, and is built on the current `next` (`onNext`).  Its
+ * blame stands only while `next` stays an ancestor of it: once `next`
+ * moves, its entries' changes meet a new `next`, and it is judged no more.
+ */
+export const leftReds = (
+  s: State,
+  prefixes: ReadonlyArray<string>,
+  onNext: (sha: string) => boolean,
+): ReadonlyArray<string> => {
+  const waiting = new Set(s.entries.filter((e) => e.outcome === undefined).map((e) => e.id));
+  return s.stacks
+    .filter(
+      (st) =>
+        st.failed !== undefined &&
+        !prefixes.includes(st.sha) &&
+        st.ids.some((id) => waiting.has(id)) &&
+        onNext(st.sha),
+    )
+    .map((st) => st.sha);
+};
+
+/**
  * The one entry a red stack's failing tests point at: every failing test
  * file is changed by `suspects` and they are one entry in all, which is
  * ejected on blame.  Undefined when a file is changed by no entry or by
@@ -1295,7 +1673,14 @@ export const broughtBy = (
 /**
  * Records prefix `p`'s red run, once: its `link`, what its jobs recorded,
  * and `lines`, which say who each failing test points at, for the state's
- * log.  `blame` reads it back as long as `next` stays.
+ * log.  `blame` reads it back as long as `next` stays.  Given `reaches`,
+ * whether an entry's changes can fail a test file (they change it, or it
+ * reaches them), it also clears from the stack's search each entry that
+ * reaches none of its failing test files (`Stack.cleared`), when that
+ * leaves two suspects or more: one alone is blame's or a run alone's to
+ * name.  None is cleared when the failures name no test file, and an
+ * entry a suspect is joined `--after` stays, since the suspect goes into no
+ * stack without it.
  */
 export const noteRed = (
   s: State,
@@ -1306,57 +1691,192 @@ export const noteRed = (
     readonly run?: number;
   },
   lines: ReadonlyArray<string>,
+  reaches?: (id: number, file: string) => boolean,
 ): Changed => {
   const old = s.stacks.find((st) => st.sha === p.sha);
-  // Once per stack, but for the run dispatched again after a confirmation.
+  // Once per stack, but for the run dispatched again (`probe.rerun`).
   if (
     old?.failed !== undefined &&
     (old.failed.run === failed.run ||
       (old.failed.run === undefined && old.probe?.rerun === undefined))
   )
     return { state: s, lines: [] };
+  const files = failingFiles(failed.failures);
+  const cleared =
+    reaches === undefined || files.length === 0
+      ? []
+      : p.ids.filter((id) => files.every((f) => !reaches(id, f)));
+  const entryOf = (id: number) => s.entries.find((e) => e.id === id);
+  for (let kept = true; kept;) {
+    const parents = new Set(
+      p.ids.filter((id) => !cleared.includes(id)).map((id) => entryOf(id)?.after),
+    );
+    const stays = cleared.filter((id) => parents.has(entryOf(id)?.branch));
+    for (const id of stays) cleared.splice(cleared.indexOf(id), 1);
+    kept = stays.length > 0;
+  }
+  const clears = cleared.length > 0 && p.ids.length - cleared.length >= 2;
+  const st: Stack = { ...old, ...p, failed, ...(clears ? { cleared } : {}) };
   return {
-    state: { ...s, stacks: upsert(s.stacks, { ...old, ...p, failed }) },
-    lines: [`red ${short(p.sha)} (${names(s, p.ids)}): ${failed.link}`, ...lines],
+    state: { ...s, stacks: upsert(s.stacks, st) },
+    lines: [
+      `red ${short(p.sha)} (${names(s, p.ids)}): ${failed.link}`,
+      ...lines,
+      ...clearedLines(s, st),
+    ],
   };
 };
 
 /**
+ * The line that says which entries red stack `st` cleared from its search
+ * (`noteRed`) and why, for the state's log and `land --status`; none when it
+ * cleared none.
+ */
+export const clearedLines = (s: State, st: Stack): ReadonlyArray<string> => {
+  const cleared = st.cleared ?? [];
+  if (cleared.length === 0) return [];
+  const one = cleared.length === 1;
+  const files = failingFiles(st.failed?.failures ?? []).join(", ");
+  return [
+    `  cleared ${names(s, cleared)} from the search: no failing test file (${files}) is among ${one ? "its" : "their"} changes or reaches them, so ${one ? "it waits" : "they wait"} outside the search until it ends`,
+  ];
+};
+
+/**
+ * The search a red stack holds while it cleared entries from it
+ * (`Stack.cleared`): that stack, and its suspects, its other entries, in
+ * order.  It lasts while every suspect waits and the stack is built on the
+ * `next` it was red on (`current`): once one lands or leaves, the queue's
+ * prefixes, and what is known of them, are new; and a stop ends it
+ * (`endSearch`).  While it lasts, only suspects are stacked: cleared entries
+ * and every entry that joins meanwhile, one asked to go first included,
+ * wait for it to end.  The newest such stack's, when several qualify.
+ */
+export const searchOf = (
+  s: State,
+  current: (sha: string) => boolean,
+): { readonly red: Prefix; readonly suspects: ReadonlyArray<number> } | undefined => {
+  const waiting = new Set(s.entries.filter((e) => e.outcome === undefined).map((e) => e.id));
+  for (const st of s.stacks.toReversed()) {
+    const cleared = st.cleared;
+    if (cleared === undefined || st.failed === undefined) continue;
+    const suspects = st.ids.filter((id) => !cleared.includes(id));
+    if (suspects.every((id) => waiting.has(id)) && current(st.sha))
+      return { red: { sha: st.sha, ids: st.ids, tips: st.tips }, suspects };
+  }
+  return undefined;
+};
+
+/**
+ * Ends the search of red stack `sha` (`searchOf`): its cleared entries take
+ * their places in the stacks again, in the queue's own order.  For a stop,
+ * whose way out, a fix landed `--front`, a search made of suspects alone
+ * would never stack.
+ */
+export const endSearch = (s: State, sha: string): Changed => {
+  const st = s.stacks.find((x) => x.sha === sha);
+  if (st?.cleared === undefined) return { state: s, lines: [] };
+  const { cleared, ...rest } = st;
+  return {
+    state: { ...s, stacks: upsert(s.stacks, rest) },
+    lines: [
+      `the search of ${short(sha)} ends as the queue stops: ${names(s, cleared)} ${cleared.length === 1 ? "takes its place" : "take their places"} in the stacks again`,
+    ],
+  };
+};
+
+/**
+ * The entry a run alone names when prefix `count`'s tip is the first to
+ * fail it (`probed`'s `found`): the entry that tip adds.  When the prefixes
+ * are a search's (`stackOf`, their last being its red stack `search.red`),
+ * that is the red stack's last suspect, never an entry cleared from it.
+ */
+export const foundBy = (
+  prefixes: ReadonlyArray<Prefix>,
+  count: number,
+  search: { readonly red: Prefix; readonly suspects: ReadonlyArray<number> } | undefined,
+): number | undefined => {
+  const p = prefixes[count - 1];
+  return search !== undefined && p?.sha === search.red.sha
+    ? p.ids.filter((id) => search.suspects.includes(id)).at(-1)
+    : p?.ids.at(-1);
+};
+
+/**
  * Moves the entries that joined to go first (`front`) ahead of every other
- * waiting entry, in their join order, and makes them like any other.  The
- * caller does so only while no stack's run is under way, so a run that may
- * still pass lands its stack first, and when `mayGoAhead`.
+ * waiting entry, in join order (their order in the list): one that joined
+ * later goes behind those that joined before it, which keep their place.
+ * They keep the mark until they land or leave the queue, whatever becomes
+ * of their caller, a stack they were in, or the commit they wait with.
+ * The log names each entry that passes another; with nothing to pass, the
+ * state is unchanged and the log says nothing.
+ * The caller does so only while no stack's run is under way, so a run that
+ * may still pass lands its stack first, and when `mayGoAhead`.
  */
 export const ahead = (s: State): Changed => {
   const front = s.entries.filter((e) => e.outcome === undefined && e.front === true);
-  if (front.length === 0) return { state: s, lines: [] };
-  const rest = s.entries.filter((e) => !front.includes(e));
-  const at = rest.findIndex((e) => e.outcome === undefined);
-  const moved = front.map((e): Entry => {
-    const { front: _, ...plain } = e;
-    return plain;
-  });
-  const lines = front.map((e) => {
+  const lines = front.flatMap((e) => {
     const passed = s.entries
       .slice(0, s.entries.indexOf(e))
       .filter((x) => x.outcome === undefined && x.front !== true);
     return passed.length === 0
-      ? `front ${e.branch}: first in the queue`
-      : `front ${e.branch}: ahead of ${passed.map((x) => x.branch).join(", ")}`;
+      ? []
+      : [`front ${e.branch}: ahead of ${passed.map((x) => x.branch).join(", ")}`];
   });
+  if (lines.length === 0) return { state: s, lines };
+  const rest = s.entries.filter((e) => !front.includes(e));
+  // Some entry was passed, so one waits outside `front`.
+  const at = rest.findIndex((e) => e.outcome === undefined);
   return {
     state: {
       ...s,
-      entries: at < 0 ? [...rest, ...moved] : [...rest.slice(0, at), ...moved, ...rest.slice(at)],
+      entries: [...rest.slice(0, at), ...front, ...rest.slice(at)],
     },
     lines,
   };
 };
 
 /**
- * The waiting entries in about the order stacks take them: first those of
- * the stack last pushed to `queue`, whose run lands it before anything moves
- * ahead of them, a parked one aside; then those asked to go first (`front`),
+ * The waiting entries of the stack last pushed to `queue`, in its order,
+ * while its run can still land them (`canLand`), a parked one aside: they go
+ * first, so a run going or passed, or a red one whose failing test's run
+ * alone or run of its own may still clear it, is always the run of a
+ * prefix, and lands its stack whatever joined, went first or took a newer
+ * commit ahead of them meanwhile.  None once it can't, or while the queue
+ * is stopped, so the search, a stop, or entries asked to go first decide
+ * the order again: while the queue is stopped no stack keeps its entries
+ * first, so a fix landed `--front` goes first.
+ */
+const held = (s: State, waiting: ReadonlyArray<Entry>): ReadonlyArray<Entry> => {
+  const last = s.stacks
+    .filter((st) => st.pushed !== undefined && waiting.some((e) => st.ids.includes(e.id)))
+    .reduce<Stack | undefined>(
+      (n, st) => ((n?.pushed ?? -1) < (st.pushed ?? 0) ? st : n),
+      undefined,
+    );
+  if (last === undefined || s.stopped !== undefined || !canLand(s, last)) return [];
+  return last.ids.flatMap((id) => {
+    const e = waiting.find((w) => w.id === id);
+    return e === undefined || e.parked !== undefined ? [] : [e];
+  });
+};
+
+/**
+ * The state's entries in the order stacks are made of them (`stackOf`):
+ * the waiting ones of the stack last pushed, while its run can still land
+ * them (`held`), then the rest in the state's order.
+ */
+export const stackOrder = (s: State): ReadonlyArray<Entry> => {
+  const first = held(
+    s,
+    s.entries.filter((e) => e.outcome === undefined),
+  );
+  return [...first, ...s.entries.filter((e) => !first.includes(e))];
+};
+
+/**
+ * The waiting entries in about the order stacks take them: first those
+ * `stackOrder` puts first (`held`); then those asked to go first (`front`),
  * which `ahead` moves before the rest at the next point it may; then the
  * rest, in join order.  About: an entry that conflicts with one ahead of it,
  * or one joined `--after` a parent still behind it, waits for that one
@@ -1364,15 +1884,7 @@ export const ahead = (s: State): Changed => {
  */
 export const lineup = (s: State): ReadonlyArray<Entry> => {
   const waiting = s.entries.filter((e) => e.outcome === undefined);
-  const last = s.stacks
-    .filter((st) => st.pushed !== undefined && waiting.some((e) => st.ids.includes(e.id)))
-    .reduce<Stack | undefined>(
-      (n, st) => ((n?.pushed ?? -1) < (st.pushed ?? 0) ? st : n),
-      undefined,
-    );
-  const inStack = waiting.filter(
-    (e) => last?.ids.includes(e.id) === true && e.parked === undefined,
-  );
+  const inStack = held(s, waiting);
   const front = waiting.filter((e) => !inStack.includes(e) && e.front === true);
   return [
     ...inStack,
@@ -1399,12 +1911,19 @@ export const mayGoAhead = (a: Action, red: boolean): boolean =>
  * (`Stack.probe.rerun`), `link` being that run's.  One line per failing test,
  * `flake in <jobs>: <test>: red <link>; green <link>`, the jobs being those
  * that failed it, for whoever tracks flakes to read from the log.  None for any
- * other stack, including a headroom-only red that ran quiet (`probe.confirm`).
+ * other stack, including one an older `land.ts` ran a slow test alone for
+ * (`probe.confirm`) and one run again for naming no failing test (`noVerdict`).
  */
 export const flakeLines = (old: Stack | undefined, link: string): ReadonlyArray<string> => {
   const probe = old?.probe;
   const failed = old?.failed;
-  if (probe === undefined || probe.rerun === undefined || probe.confirm === true) return [];
+  if (
+    probe === undefined ||
+    probe.rerun === undefined ||
+    probe.confirm === true ||
+    probe.noVerdict !== undefined
+  )
+    return [];
   if (failed === undefined) return [];
   const jobs: Array<{ name: string; lines: Array<string> }> = [];
   for (const l of failed.failures) {
@@ -1463,7 +1982,7 @@ export const searchStart = (
   const [runner] = [...runners];
   if (runner === undefined || runners.size > 1 || !files.every((f) => runsAlone(f, runner)))
     return undefined;
-  return { kind: "start", file, runner };
+  return { kind: "start", file, runner, ...probeEnv(failures, files, runner) };
 };
 
 /** What an ejection records beyond the decision: the red run and its failures. */
@@ -1500,7 +2019,7 @@ export const record = (
   const p = (count: number): Prefix | undefined => prefixes[count - 1];
   const at = (sha: string) => s.stacks.find((st) => st.sha === sha);
   let base: State = s;
-  if (action.kind !== "stop" && s.stopped !== undefined) {
+  if (action.kind !== "stop" && action.kind !== "held" && s.stopped !== undefined) {
     const { stopped: _, ...rest } = s;
     base = rest;
   }
@@ -1552,12 +2071,18 @@ export const record = (
     case "rerun": {
       const pr = p(action.count);
       const old = pr === undefined ? undefined : at(pr.sha);
-      if (pr === undefined || old?.probe === undefined || old.probe.rerun !== undefined) break;
+      // With no verdict, no test ran alone: the probe records the rerun and the red's record alone.
+      const probe =
+        old?.probe ??
+        (action.unnamed === true
+          ? { file: "", at: now, tips: [], noVerdict: { failures: old?.failed?.failures ?? [] } }
+          : undefined);
+      if (pr === undefined || probe === undefined || probe.rerun !== undefined) break;
       lines.push(
         `run check.yml on queue again for ${short(pr.sha)} (${names(s, pr.ids)}): ${
-          action.alone === true
-            ? `${fileList(old.probe.file)} passed alone on its stack's own tip, so no entry breaks it and its red run may have been a flake`
-            : "its slow test ran under 40% of its limit alone on a quiet runner, so its red run was a loaded one"
+          action.unnamed === true
+            ? "its red run named no failing test (cut short, or its runners lost), so it says nothing of any branch"
+            : `${fileList(probe.file)} passed alone on its stack's own tip, so no entry breaks it and its red run may have been a flake`
         }`,
       );
       return {
@@ -1568,7 +2093,7 @@ export const record = (
             ...pr,
             pushed: now,
             probe: {
-              ...old.probe,
+              ...probe,
               rerun: { at: now, ...(action.run === undefined ? {} : { run: action.run }) },
             },
           }),
@@ -1579,16 +2104,22 @@ export const record = (
     case "probe": {
       const pr = p(action.count);
       const old = pr === undefined ? undefined : at(pr.sha);
-      // A confirmation is over when a search starts: the search's record takes its place.
-      if (pr === undefined || (old?.probe !== undefined && old.probe.confirm !== true)) break;
+      // An older land.ts's run alone of a slow test (`probe.confirm`), or a
+      // run again for no verdict, is over when a search starts: the search's
+      // record takes its place.
+      if (
+        pr === undefined ||
+        (old?.probe !== undefined &&
+          old.probe.confirm !== true &&
+          old.probe.noVerdict === undefined)
+      )
+        break;
       const files = fileList(action.file);
       const on = action.runner === undefined ? "" : ` on ${action.runner}`;
       lines.push(
-        action.confirm !== undefined
-          ? `run ${action.file} alone on ${action.confirm.runner} on the tip of ${short(pr.sha)}'s stack (${names(s, pr.ids)}), to see whether it is still past 40% of its limit on a quiet runner before ejecting anyone for it`
-          : action.controlOnly === true && action.base !== undefined
-            ? `run ${files} alone${on} on next's tip ${short(action.base)}, to tell whether next itself is red, as no entry of ${short(pr.sha)}'s stack (${names(s, pr.ids)}) changed ${action.file.includes("\n") ? "them" : "it"}`
-            : `run ${files} alone${on} on each of the ${action.count} tips of ${short(pr.sha)}'s stack (${names(s, pr.ids)})${action.base === undefined ? "" : ` and on next's tip ${short(action.base)}`}, to find the entry that breaks it`,
+        action.controlOnly === true && action.base !== undefined
+          ? `run ${files} alone${on} on next's tip ${short(action.base)}, to tell whether next itself is red, as no entry of ${short(pr.sha)}'s stack (${names(s, pr.ids)}) changed ${action.file.includes("\n") ? "them" : "it"}`
+          : `run ${files} alone${on} on each of the ${action.count} tips of ${short(pr.sha)}'s stack (${names(s, pr.ids)})${action.base === undefined ? "" : ` and on next's tip ${short(action.base)}`}, to find the entry that breaks it`,
       );
       return {
         state: {
@@ -1600,19 +2131,11 @@ export const record = (
               file: action.file,
               at: now,
               tips:
-                action.confirm !== undefined
-                  ? [pr.sha]
-                  : action.controlOnly === true
-                    ? []
-                    : prefixes.slice(0, action.count).map((x) => x.sha),
-              ...(action.base === undefined || action.confirm !== undefined
-                ? {}
-                : { base: action.base }),
-              ...(action.confirm === undefined
-                ? action.runner === undefined
-                  ? {}
-                  : { runner: action.runner }
-                : { confirm: true as const, runner: action.confirm.runner }),
+                action.controlOnly === true
+                  ? []
+                  : prefixes.slice(0, action.count).map((x) => x.sha),
+              ...(action.base === undefined ? {} : { base: action.base }),
+              ...(action.runner === undefined ? {} : { runner: action.runner }),
             },
           }),
         },
@@ -1620,7 +2143,7 @@ export const record = (
       };
     }
     case "eject": {
-      const pr = p(action.count ?? 1);
+      const pr = action.sha === undefined ? p(action.count ?? 1) : at(action.sha);
       const e = s.entries.find((x) => x.id === (action.id ?? pr?.ids[0]));
       if (pr === undefined || e === undefined || !pr.ids.includes(e.id)) break;
       const outcome: Outcome = {
@@ -1699,11 +2222,65 @@ export const record = (
         lines,
       };
     }
+    case "held":
+      return hold(s, action.why, now, action.sha);
     case "idle":
     case "parked":
       break;
   }
   return { state: base, lines };
+};
+
+/**
+ * Holds the queue (`land --stop`) for `why`, which says who asked and what
+ * for: no stack is pushed or lands, and no caller ends, until `go`.  For
+ * work that needs `queue` and `next` still on every machine, such as
+ * replacing `next`; a run already going ends on its own.  `sha` names the
+ * stack whose runs said nothing of its code (`noVerdictRed`), when that is why.
+ */
+export const hold = (s: State, why: string, now: number, sha = ""): Changed =>
+  s.stopped?.held === true && s.stopped.why === why
+    ? { state: s, lines: [] }
+    : {
+        state: { ...s, stopped: { at: now, sha, why, held: true } },
+        lines: [`held: ${why}`],
+      };
+
+/**
+ * Lets a held queue move again (`land --go`); a queue not held is left as it
+ * is.  A stack held for runs that said nothing of its code loses the record
+ * of its run again, so it gets one more of its own, fresh.
+ */
+export const go = (s: State): Changed => {
+  if (s.stopped?.held !== true) return { state: s, lines: [] };
+  const { stopped, ...rest } = s;
+  const stacks = s.stacks.map((st) => {
+    if (st.sha !== stopped.sha || st.probe?.noVerdict === undefined) return st;
+    const { probe: _, ...fresh } = st;
+    return fresh;
+  });
+  return {
+    state: { ...rest, stacks },
+    lines: [`the queue moves again, held no longer: ${stopped.why}`],
+  };
+};
+
+/**
+ * Takes back the push of the stack `sha`, which Forgejo refused because
+ * `queue` moved to `holder`, a commit this queue didn't push: the stack has
+ * no run coming, so it is pushed again once `queue` is free, and `--status`
+ * doesn't wait on it.
+ */
+export const lostPush = (s: State, sha: string, holder: string): Changed => {
+  const st = s.stacks.find((x) => x.sha === sha);
+  if (st?.pushed === undefined) return { state: s, lines: [] };
+  const { pushed: _, ...rest } = st;
+  return {
+    state: { ...s, stacks: s.stacks.map((x) => (x === st ? rest : x)) },
+    lines: [
+      `push of ${short(sha)} to queue lost: queue holds ${short(holder)}, which this queue didn't push`,
+    ],
+  };
 };
 
 /**
@@ -1722,7 +2299,7 @@ export const renew = (s: State, prefixes: ReadonlyArray<Prefix>): Changed => {
     if (e.outcome !== undefined || e.newer === undefined) return e;
     const live = prefixes.some((p) => {
       const st = p.ids.includes(e.id) ? s.stacks.find((x) => x.sha === p.sha) : undefined;
-      return st !== undefined && st.failed === undefined;
+      return st !== undefined && canLand(s, st);
     });
     if (live) return e;
     const { newer, ...rest } = e;
@@ -1747,21 +2324,44 @@ const behind = (entries: ReadonlyArray<Entry>, entry: Entry): ReadonlyArray<Entr
   return [...entries.slice(0, at), entry, ...entries.slice(at)];
 };
 
+/**
+ * The waiting entries a branch joining `s` as `j` (`join`) is stacked behind,
+ * in the order stacks take them: those before its place, a new entry's
+ * (at the end, or right behind its parent and the parent's other followers)
+ * or its waiting entry's, whose newer commit keeps it; and those asked to go
+ * first (`ahead`), which go before every other.  Not a parked entry, which
+ * stacks pass over until `next` moves.
+ */
+export const stackedBehind = (s: State, j: Parameters<typeof join>[1]): ReadonlyArray<Entry> => {
+  const r = join(s, j);
+  const at = r.state.entries.findIndex((e) => e.id === r.id);
+  const before = r.state.entries.slice(0, Math.max(at, 0));
+  const first = r.state.entries.slice(at + 1).filter((e) => e.front === true);
+  return (
+    r.state.entries[at]?.front === true
+      ? before.filter((e) => e.front === true)
+      : [...before, ...first]
+  ).filter((e) => e.outcome === undefined && e.parked === undefined);
+};
+
 const withoutKeep = (e: Entry): Entry => {
   const { keep: _, ...rest } = e;
   return rest;
 };
 
 /**
- * A branch joining the queue, or joining it again: a new entry at the end;
- * its waiting entry taken over by `caller`; or, when the branch has a newer
- * commit, that commit in place of the waiting one's, keeping its place,
- * unless the entry is in a stack: then the newer commit waits on the entry
- * for `renew`.  `id` is the entry to wait on; `followed` says the entry
- * keeps its commit for now.  With `front`,
- * who asked, an entry in no stack is marked to go first (`ahead`), and the
+ * A branch joining the queue, or joining it again: a new entry at the end,
+ * with the entries joined after it that wait for it to join again
+ * (`leftParent`) right behind; its waiting entry taken over by `caller`; or,
+ * when the branch has a newer commit, that commit in place of the waiting
+ * one's, keeping its place, unless the entry is in any stack (`staked`), a
+ * red one included, whose record names it by id: then the newer commit waits
+ * on the entry for `renew`, which gives it a new id.  `id` is the entry to wait
+ * on; `followed` says the entry keeps its commit for now.  With `front`,
+ * who asked, an entry no stack pins is marked to go first (`ahead`), and the
  * log says who asked.  `keep` is the newest caller's: it says what finishing
- * the landing does with the branch and its worktree.
+ * the landing does with the branch and its worktree; so is `clone`, where it
+ * is finished.
  */
 export const join = (
   s: State,
@@ -1773,8 +2373,12 @@ export const join = (
     readonly now: number;
     readonly front?: string;
     readonly keep?: boolean;
+    /** The clone it joins from (`Entry.clone`). */
+    readonly clone?: Entry["clone"];
     /** The branch it is stacked on, whose entry waits (`Entry.after`). */
     readonly after?: string;
+    /** With `after`, the parent's commit it was built on (`Entry.on`). */
+    readonly on?: string;
     /** The items it finishes (`Entry.closes`), added to its waiting entry's. */
     readonly closes?: ReadonlyArray<string>;
   },
@@ -1787,11 +2391,16 @@ export const join = (
     j.front === undefined ? rest : `${rest} to go first, asked by ${j.front}`;
   if (waiting !== undefined && (waiting.vetted === j.vetted || staked(s, waiting.id))) {
     const followed = waiting.vetted !== j.vetted;
-    const front = j.front !== undefined && waiting.front !== true && !staked(s, waiting.id);
+    const front = j.front !== undefined && waiting.front !== true && !pinned(s, waiting.id);
     const caller = !same(waiting.caller, j.caller);
     const newer = followed && waiting.newer?.vetted !== j.vetted;
-    const keeps = (j.keep === true) !== (waiting.keep === true);
-    const stacked = j.after !== undefined && j.after !== waiting.after;
+    const keeps =
+      (j.keep === true) !== (waiting.keep === true) ||
+      j.clone?.main !== waiting.clone?.main ||
+      j.clone?.host !== waiting.clone?.host;
+    const stacked =
+      (j.after !== undefined && j.after !== waiting.after) ||
+      (j.on !== undefined && j.on !== waiting.on);
     const more = closes.length > (waiting.closes?.length ?? 0);
     if (!caller && !front && !newer && !keeps && !stacked && !more)
       return { state: s, lines: [], id: waiting.id, followed };
@@ -1799,7 +2408,9 @@ export const join = (
       ...withoutKeep(e),
       caller: j.caller,
       ...(j.after === undefined ? {} : { after: j.after }),
+      ...(j.on === undefined ? {} : { on: j.on }),
       ...(j.keep === true ? { keep: true as const } : {}),
+      ...(j.clone === undefined ? {} : { clone: j.clone }),
       ...(front ? { front: true as const } : {}),
       ...(newer ? { newer: { vetted: j.vetted, base: j.base } } : {}),
       ...closing,
@@ -1833,17 +2444,27 @@ export const join = (
     joined: waiting?.joined ?? j.now,
     ...(j.front !== undefined || waiting?.front === true ? { front: true as const } : {}),
     ...(j.keep === true ? { keep: true as const } : {}),
+    ...(j.clone === undefined ? {} : { clone: j.clone }),
     ...(j.after !== undefined || waiting?.after !== undefined
       ? { after: j.after ?? waiting?.after ?? "" }
       : {}),
+    ...(j.on !== undefined || waiting?.on !== undefined ? { on: j.on ?? waiting?.on ?? "" } : {}),
     ...closing,
   };
   // Right behind its parent and the parent's other followers; in the place
-  // of the commit it replaces.
-  const entries =
+  // of the commit it replaces.  A branch joining again after its entry left
+  // unlanded takes the entries that wait for it (`leftParent`) right behind it.
+  const placed =
     waiting === undefined
       ? behind(s.entries, entry)
       : s.entries.map((e) => (e.id === waiting.id ? entry : e));
+  const followers = placed.filter(
+    (e) =>
+      e.outcome === undefined && e.after === j.branch && leftParent(s.entries, e) !== undefined,
+  );
+  const rest = placed.filter((e) => !followers.includes(e));
+  const at = rest.indexOf(entry) + 1;
+  const entries = [...rest.slice(0, at), ...followers, ...rest.slice(at)];
   return {
     state: {
       ...s,

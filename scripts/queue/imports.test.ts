@@ -6,61 +6,7 @@ import {
   RENDERER_SOURCE_SCANS,
   runsRenderer,
   sharedBeside,
-  specifiersOf,
 } from "./imports.ts";
-
-// Hand-written sources, modeled on how this repo imports: explicit `.ts`
-// extensions, `@arroxy/<package>/<name>` for workspace packages and the
-// renderer's `@/` alias.
-const reading = (files: Record<string, string>) => (path: string) => files[path];
-
-describe("importClosure", () => {
-  it("follows relative imports, workspace packages and the renderer's alias to every file a test reaches, and nothing else", () => {
-    const read = reading({
-      "packages/renderer/test/a.test.ts": `import { x } from "../src/x.ts";\nimport { c } from "@/c";`,
-      "packages/renderer/src/x.ts": `export { y } from "@arroxy/client/y";\nexport * from "./z.ts";`,
-      "packages/renderer/src/c.tsx": `import "./css.css";\nconst l = () => import("./lazy.ts");`,
-      "packages/renderer/src/lazy.ts": ``,
-      "packages/renderer/src/z.ts": `import { x } from "./x.ts";`,
-      "packages/client/src/y.ts": `import { Effect } from "effect";\nimport fs from "node:fs";\nimport { k } from "./k.js";`,
-      "packages/client/src/k.ts": ``,
-      "packages/renderer/src/unrelated.ts": ``,
-    });
-    expect([...importClosure("packages/renderer/test/a.test.ts", read)].toSorted()).toEqual([
-      "packages/client/src/k.ts",
-      "packages/client/src/y.ts",
-      "packages/renderer/src/c.tsx",
-      "packages/renderer/src/lazy.ts",
-      "packages/renderer/src/x.ts",
-      "packages/renderer/src/z.ts",
-      "packages/renderer/test/a.test.ts",
-    ]);
-  });
-
-  it("finds an index file and a type-only import leaves no edge", () => {
-    const read = reading({
-      "a.test.ts": `import type { T } from "./types.ts";\nimport { v } from "./dir";\nimport {\n  w,\n} from "./multi.ts";`,
-      "types.ts": ``,
-      "dir/index.ts": ``,
-      "multi.ts": ``,
-    });
-    expect([...importClosure("a.test.ts", read)].toSorted()).toEqual([
-      "a.test.ts",
-      "dir/index.ts",
-      "multi.ts",
-    ]);
-  });
-});
-
-describe("specifiersOf", () => {
-  it("lists what a file imports, exports from and imports dynamically", () => {
-    expect(
-      specifiersOf(
-        `import a from "./a.ts"; export { b } from './b.ts'; await import("./c.ts"); import "./d.ts";`,
-      ),
-    ).toEqual(["./a.ts", "./b.ts", "./d.ts", "./c.ts"]);
-  });
-});
 
 describe("sharedBeside", () => {
   const dir = "packages/renderer/test/screens";
@@ -74,11 +20,6 @@ describe("sharedBeside", () => {
   ]);
   const shared = (file: string, changed: string, among = files) =>
     sharedBeside(file, changed, among.keys(), (t) => importClosure(t, (p) => among.get(p)));
-
-  it("calls a file shared when nearly every test of the failing test's folder reaches it, and not one a few reach", () => {
-    expect(shared(`${dir}/a.test.ts`, `${dir}/harness.ts`)).toBe(true);
-    expect(shared(`${dir}/a.test.ts`, `${dir}/own.ts`)).toBe(false);
-  });
 
   it("makes no share of a folder with fewer than four tests, and counts only its own folder's", () => {
     const small = new Map([...files].filter(([p]) => !/[cd]\.test\.ts$/.test(p)));

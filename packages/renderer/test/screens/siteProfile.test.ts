@@ -6,7 +6,16 @@ import type { Browser, Page } from "playwright";
 import { Effect } from "effect";
 import { afterAll, beforeAll, test } from "vitest";
 import { connect } from "@arroxy/client/node/connect";
-import { allChoices, journey, openPicker, pasteRow, routeCore, settingsLine } from "./journey.ts";
+import {
+  allChoices,
+  journey,
+  openPicker,
+  pasteRow,
+  routeCore,
+  settingsLine,
+  pasteLinks,
+  linkBox,
+} from "./journey.ts";
 import { expect, launch } from "./window.ts";
 
 let browser: Browser;
@@ -17,9 +26,7 @@ afterAll(() => browser?.close());
 
 /** Looks one link up from the bar's box, as Enter does. */
 async function paste(page: Page, link: string, title: string) {
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill(link);
-  await box.press("Enter");
+  await pasteLinks(page, link);
   await expect(pasteRow(page, title)).toBeVisible();
 }
 const picker = (page: Page) =>
@@ -36,9 +43,6 @@ const caller = (data: string) => (method: string, payload: object) =>
       }),
     ),
   );
-/** The line under the bar that says which profile applies and why. */
-const why = (page: Page, text: string | RegExp) =>
-  page.locator("p").filter({ hasText: text }).first();
 
 test("Remember for the site keeps the bar's profile for the site's next links and unticking forgets it, offering Undo, and the box is off, with nothing saying to tick it, while the bar shows links typed but not pasted; a pick is for this download only, and Sites shows the site's profile and forgets it, with an Undo that brings it back", async () => {
   const { page, a11y } = await journey(browser, "fresh");
@@ -46,7 +50,6 @@ test("Remember for the site keeps the bar's profile for the site's next links an
   await expect(picker(page)).toHaveAccessibleName(
     "Profile: 1080p video, your profile. Switch profile",
   );
-  await expect(why(page, "1080p video because it is your profile.")).toBeVisible();
   const remember = page.getByRole("checkbox", { name: "Remember for fixture.test" });
   await expect(remember).not.toBeChecked();
   // A link typed over the paste is what the line shows, and the box, which
@@ -73,10 +76,9 @@ test("Remember for the site keeps the bar's profile for the site's next links an
   await expect(forgot).toHaveCount(0);
   await a11y("a site's profile remembered from the bar");
 
-  // The next paste of the site gets its profile, and says why.
+  // The next paste of the site gets its profile, and the box says so.
   await paste(page, "http://fixture.test/item/q002", "q002");
   await expect(remembered).toBeChecked();
-  await expect(why(page, "1080p video because fixture.test remembers it.")).toBeVisible();
 
   // A plain pick is for this download only: the site keeps its own.
   await (await openPicker(page)).getByRole("button", { name: /^Audio only/ }).click();
@@ -84,16 +86,8 @@ test("Remember for the site keeps the bar's profile for the site's next links an
     "Profile: Audio only, this download. Switch profile",
   );
   await expect(remember).not.toBeChecked();
-  await expect(
-    why(page, /Audio only for this download only\. fixture\.test keeps 1080p video/),
-  ).toBeVisible();
   // With a link typed over the paste the box is off, so nothing says to tick it.
   await box.fill("http://fixture.test/item/q003");
-  await expect(
-    page.locator("p").filter({
-      hasText: /^Audio only for this download only\. fixture\.test keeps 1080p video\.$/,
-    }),
-  ).toBeVisible();
   await openPicker(page);
   await expect(page.getByRole("dialog", { name: "Profile for this download" })).not.toContainText(
     "Tick",
@@ -101,19 +95,18 @@ test("Remember for the site keeps the bar's profile for the site's next links an
   await page.keyboard.press("Escape");
   await box.fill("");
 
-  // Sites shows the site's profile apart from its sign-in, and forgets it.
+  // Sites lists the site for its profile, apart from its sign-in, and
+  // Default forgets it, which leaves the site with nothing set off the list.
   await page.getByRole("button", { name: "Sites" }).first().click();
   const profile = page.getByRole("combobox", { name: "Profile for Fixture site" });
-  await expect(profile).toContainText("1080p video");
-  await page
-    .getByRole("listitem")
-    .filter({ has: profile })
-    .getByRole("button", { name: "Forget" })
-    .click();
-  await expect(profile).toContainText("Your profile · 1080p video");
+  await expect(profile).toHaveText(/^1080p video\W?$/);
+  await profile.click();
+  await page.getByRole("option", { name: "Default (1080p video)" }).click();
+  await expect(profile).toHaveCount(0);
+  // Focus stays on the screen, on what is left of it.
+  await expect(page.getByRole("button", { name: "Give a site a profile…" })).toBeFocused();
   await forgot.getByRole("button", { name: "Undo" }).click();
-  await expect(profile).toContainText("1080p video");
-  await expect(profile).not.toContainText("Your profile");
+  await expect(profile).toHaveText(/^1080p video\W?$/);
 });
 
 test("hiding a built-in profile, or deleting one of your own, that sites remember asks first, naming them, with focus back on More on Cancel and on the profile's row once hidden; the sites forget it, and Undo brings it and them back", async () => {
@@ -187,12 +180,12 @@ test("hiding a built-in profile, or deleting one of your own, that sites remembe
     expect((await call("get", { ref: { _tag: "site", site } })).spec).toEqual({ profile: mine });
 });
 
-test("the line under the bar and All choices… count the downloads a pick covers: the links typed while they are what the bar plans, and a playlist's as these downloads; before any link it names no site, and the pick reaches the links pasted next", async () => {
+test("the picker and All choices… count the downloads a pick covers: the links typed while they are what the bar plans, and an uncounted playlist's as the load limit's first 100, which its Download keeps; before any link it names no site, and the pick reaches the links pasted next", async () => {
   const { page } = await journey(browser, "fresh");
   await (await openPicker(page)).getByRole("button", { name: /^Audio only/ }).click();
-  await expect(
-    why(page, "Audio only for this download only. Your profile (1080p video) is unchanged."),
-  ).toBeVisible();
+  await expect(await openPicker(page)).toHaveAccessibleName("Profile for this download");
+  await expect(page.getByText("Only this download.")).toBeVisible();
+  await page.keyboard.press("Escape");
   const box = page.getByRole("textbox", { name: "Links to download" });
   await box.fill(["q001", "q002", "q003"].map((q) => `http://fixture.test/item/${q}`).join("\n"));
   await box.press("Enter");
@@ -200,51 +193,40 @@ test("the line under the bar and All choices… count the downloads a pick cover
   await expect(picker(page)).toHaveAccessibleName(
     "Profile: Audio only, this download. Switch profile",
   );
-  await expect(
-    why(
-      page,
-      "Audio only for these 3 downloads only. fixture.test and your profile (1080p video) are unchanged.",
-    ),
-  ).toBeVisible();
-  // A link typed over the paste is what the line is about.
+  await expect(await openPicker(page)).toHaveAccessibleName("Profile for these 3 downloads");
+  await page.keyboard.press("Escape");
+  // A link typed over the paste is what the picker is about.
   await box.fill("http://fixture.test/item/q004");
-  await expect(
-    why(page, "for this download only. fixture.test and your profile (1080p video) are unchanged."),
-  ).toBeVisible();
+  await expect(await openPicker(page)).toHaveAccessibleName("Profile for this download");
+  await page.keyboard.press("Escape");
   await allChoices(page);
   await expect(
     page.locator("[data-pane]").getByRole("heading", { name: "This download" }),
   ).toBeVisible();
   await page.locator("[data-pane]").getByRole("button", { name: "Done" }).click();
-  // A playlist's downloads aren't counted until it is looked up.
+  // A playlist whose site gives no count: its Download keeps the load limit's first 100.
   await box.fill("");
   await page.getByRole("button", { name: "Clear the pasted links" }).click();
-  await box.fill("http://fixture.test/list/uncounted");
-  await box.press("Enter");
-  await expect(pasteRow(page, "Fixture uncounted playlist")).toBeVisible();
+  await pasteLinks(page, "http://fixture.test/list/uncounted");
+  await expect(pasteRow(page, "Fixture uncounted playlist")).toContainText("Looked up");
   await (await openPicker(page)).getByRole("button", { name: /^Audio only/ }).click();
-  await expect(
-    why(
-      page,
-      "for these downloads only. fixture.test and your profile (1080p video) are unchanged.",
-    ),
-  ).toBeVisible();
-  await expect(await openPicker(page)).toHaveAccessibleName("Profile for these downloads");
-  await expect(page.getByText("Only these downloads.")).toBeVisible();
+  await expect(await openPicker(page)).toHaveAccessibleName("Profile for these 100 downloads");
+  await expect(page.getByText("Only these 100 downloads.")).toBeVisible();
 });
 
 test("a profile picked while a link is being looked up is the one its paste gets, after a second look-up that replaces the first's paste too", async () => {
   const { page } = await journey(browser, "fresh");
   const core = await routeCore(page);
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("http://fixture.test/item/q001");
+  await expect(linkBox(page)).toBeVisible();
   // The pastes stay out of sight until the picks are made: the core's news
   // of them is held.
   const news = core.holdEvents();
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/q001");
   await (await openPicker(page)).getByRole("button", { name: /^720p video/ }).click();
-  await box.fill("http://fixture.test/item/q002");
-  await box.press("Enter");
+  // Paste again once the first look-up has ended: a link pasted during a look-up joins that
+  // look-up's box instead of replacing its paste.
+  await expect(linkBox(page)).toBeEditable();
+  await pasteLinks(page, "http://fixture.test/item/q002");
   await (await openPicker(page)).getByRole("button", { name: /^Audio only/ }).click();
   news.release();
   await expect(pasteRow(page, "q002")).toBeVisible();
@@ -255,11 +237,38 @@ test("a profile picked while a link is being looked up is the one its paste gets
   await expect(page.getByText("Not saved")).toHaveCount(0);
 });
 
+// Bug: the bar kept a cleared paste's one-time profile on the next link while it was looked up.
+test("a cleared paste's one-time profile stays with it: the next link shows your profile while it is looked up", async () => {
+  const { page } = await journey(browser, "fresh");
+  const core = await routeCore(page);
+  await paste(page, "http://fixture.test/item/q001", "q001");
+  await expect(pasteRow(page, "q001")).toContainText("Looked up");
+  await (await openPicker(page)).getByRole("button", { name: /^720p video/ }).click();
+  await expect(picker(page)).toHaveAccessibleName(
+    "Profile: 720p video, this download. Switch profile",
+  );
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Clear the pasted links" }).click();
+  await expect(pasteRow(page, "q001")).toHaveCount(0);
+  const added = core.hold((sent) => sent.startsWith('{"method":"add"'));
+  await pasteLinks(page, "http://fixture.test/item/q002");
+  await expect.poll(() => added.asked).toBe(1);
+  await expect(picker(page)).toHaveAccessibleName(
+    "Profile: 1080p video, your profile. Switch profile",
+  );
+  added.release();
+  await expect(pasteRow(page, "q002")).toContainText("Looked up");
+  await expect(picker(page)).toHaveAccessibleName(
+    "Profile: 1080p video, your profile. Switch profile",
+  );
+});
+
 test("Remember ticked while a pick is on its way keeps the pick for the site", async () => {
   const { page, scenario } = await journey(browser, "fresh");
   const call = caller(scenario.data);
   const core = await routeCore(page);
   await paste(page, "http://fixture.test/item/q001", "q001");
+  await expect(pasteRow(page, "q001")).toContainText("Looked up");
   // The window hears nothing of the pick before the box is ticked.
   const news = core.holdEvents();
   await (await openPicker(page)).getByRole("button", { name: /^Audio only/ }).click();
@@ -271,12 +280,12 @@ test("Remember ticked while a pick is on its way keeps the pick for the site", a
   });
 });
 
-test("Sites sets a site's profile from a link or a site's name, says when the words name no site, and Forget all asks first, naming the sites, forgets every site's, and Undo brings them back", async () => {
+test("Sites gives a site a profile from a link or a site's name, says when the words name no site, and Forget all asks first, naming the sites, forgets every site's, leaving the list, and Undo brings them back", async () => {
   const { page } = await journey(browser, "fresh");
   await page.getByRole("button", { name: "Sites" }).first().click();
   const setFor = async (word: string, profile?: RegExp) => {
-    await page.getByRole("button", { name: "Set a profile for a site…" }).click();
-    const form = page.getByRole("dialog", { name: "Set a profile for a site" });
+    await page.getByRole("button", { name: "Give a site a profile…" }).click();
+    const form = page.getByRole("dialog", { name: "Give a site a profile" });
     await form.getByRole("textbox", { name: "A link or a site's name" }).fill(word);
     if (profile) {
       await form.getByRole("combobox", { name: "Profile" }).click();
@@ -308,16 +317,46 @@ test("Sites sets a site's profile from a link or a site's name, says when the wo
   await expect(youtube).toHaveText(/^Audio only/);
   await forgetAll.click();
   await ask.getByRole("button", { name: "Forget all 2" }).click();
-  await expect(youtube).toHaveText(/^Your profile · 1080p video/);
-  await expect(fixture).toHaveText(/^Your profile · 1080p video/);
+  // With nothing else set, both leave the list.
+  await expect(youtube).toHaveCount(0);
+  await expect(fixture).toHaveCount(0);
   await expect(page.getByText("2 sites forgot their profiles")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Set a profile for a site…" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Give a site a profile…" })).toBeFocused();
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(youtube).toHaveText(/^Audio only/);
   await expect(fixture).toHaveText(/^1080p video/);
 });
 
-test("Per site's popover sets and forgets each site's profile, and a profile picked there for all of the paste leaves the sites' alone", async () => {
+const q001 = "http://fixture.test/item/q001";
+const youtube = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+test("on a phone, Per site's popover, opened while the typed links are looked up, closes as the paste's page covers the bar once the look-up ends, focus on that page", async () => {
+  const { page, scenario } = await journey(browser, "fresh", { width: 390, height: 800 });
+  // fixture.test's own profile, which makes the two links' profiles Per site.
+  await caller(scenario.data)("edit", {
+    batch: [{ ref: { _tag: "site", site: "fixture" }, patch: { profile: "builtin.audio" } }],
+  });
+  const core = await routeCore(page);
+  // The look-up held before it adds, so its paste and the page over the bar come once it goes on.
+  const added = core.hold((sent) => sent.includes('"light":true'));
+  await linkBox(page).fill(`${q001}\n${youtube}`);
+  await page.getByRole("button", { name: "Choose first…", exact: true }).click();
+  await expect.poll(() => added.asked).toBe(1);
+  await settingsLine(page)
+    .getByRole("button", { name: /^Per site/ })
+    .click();
+  const sites = page.getByRole("dialog", { name: "Profiles per site" });
+  await expect(sites).toBeVisible();
+  added.release();
+  const paste = page.locator("section[data-page]");
+  await expect(paste).toContainText("2 links you pasted");
+  await expect(sites).toHaveCount(0);
+  // The page takes the focus its trigger, now out of reach, can't.
+  await expect
+    .poll(() => page.evaluate(() => !!document.activeElement?.closest("section[data-page]")))
+    .toBe(true);
+});
+
+test("Per site's popover, opened while the typed links are looked up, stays open as the look-up empties the box; it sets and forgets each site's profile, and a profile picked there for all of the paste leaves the sites' alone", async () => {
   const { page, scenario } = await journey(browser, "fresh");
   const call = caller(scenario.data);
   const site = async (key: string) =>
@@ -325,13 +364,36 @@ test("Per site's popover sets and forgets each site's profile, and a profile pic
   await call("edit", {
     batch: [{ ref: { _tag: "site", site: "fixture" }, patch: { profile: "builtin.audio" } }],
   });
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("http://fixture.test/item/q001\nhttps://www.youtube.com/watch?v=dQw4w9WgXcQ");
-  await box.press("Enter");
-  await settingsLine(page)
-    .getByRole("button", { name: /^Per site/ })
-    .click();
+  // Typed, then looked up by Choose first…, the look-up's answer held while Per site opens,
+  // and the paste it makes held longer: the look-up answers, emptying the box, before its paste
+  // shows, as the core may answer before its watches tell.
+  const core = await routeCore(page);
+  await linkBox(page).fill(`${q001}\n${youtube}`);
+  const perSite = settingsLine(page).getByRole("button", { name: /^Per site/ });
+  await expect(perSite).toBeVisible();
+  const told = core.holdEvents();
+  const added = core.hold((sent) => sent.startsWith('{"method":"add"'));
+  await page.getByRole("button", { name: "Choose first…", exact: true }).click();
+  await expect.poll(() => added.asked).toBe(1);
+  await perSite.click();
   const sites = page.getByRole("dialog", { name: "Profiles per site" });
+  await expect(sites).toBeVisible();
+  // Until the paste shows, the bar plans the links it looked up, never an empty box, whose plan
+  // would answer Per site away. Per site still showing could be read before that plan answers,
+  // so the plan the window sends is checked too: it is what closes the gap, not a detail.
+  const emptyPlans = () =>
+    core
+      .requests()
+      .filter((r) => r.includes('"method":"plan"') && r.includes('"_tag":"add","inputs":[]'))
+      .length;
+  const before = emptyPlans();
+  added.release();
+  await expect(linkBox(page)).toHaveValue("");
+  await expect(perSite).toBeVisible();
+  await expect(sites).toBeVisible();
+  told.release();
+  await expect(page.getByText("2 links you pasted").first()).toBeVisible();
+  expect(emptyPlans()).toBe(before);
   await sites.getByRole("button", { name: "Profile for youtube.com: 1080p video" }).click();
   await page.getByRole("menuitemradio", { name: "720p video" }).click();
   await expect(
@@ -375,24 +437,11 @@ test("Remember ticked and then another profile picked, while a write is on its w
 });
 
 // A page that embeds another site's video takes the page's site's profile,
-// and its row and the line under the bar say where the video comes from.
-test("a page whose video is embedded from another site says so on its row and under the bar, the video following the page's site", async () => {
+// and its card says where the video comes from.
+test("a page whose video is embedded from another site says so on its card, the Remember box naming the page's site, whose profile the video follows", async () => {
   const { page } = await journey(browser, "fresh");
   await paste(page, "http://open.test/embed/q001", "q001");
   const row = pasteRow(page, "q001");
-  await expect(row).toContainText("· open.test");
   await expect(row).toContainText("A page · 1 video (embedded from fixture.test)");
-  await expect(
-    why(
-      page,
-      "1080p video because it is your profile. The page is open.test; the video it embeds from fixture.test follows the page.",
-    ),
-  ).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "Remember for open.test" })).toBeVisible();
-  // A link typed over the paste is what the line is about: no embed of the paste's.
-  await page
-    .getByRole("textbox", { name: "Links to download" })
-    .fill("http://fixture.test/item/q002");
-  await expect(why(page, "1080p video because it is your profile.")).toBeVisible();
-  await expect(page.getByText("embeds from", { exact: false })).toHaveCount(0);
 });

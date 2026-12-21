@@ -1,5 +1,5 @@
-// One link of a paste, as the bar's one-link row and the paste's pane show
-// it, and how its look-up stands.
+// One link of a paste of several, as the paste's pane shows it, and how its
+// look-up stands.
 import { type ReactNode, useId } from "react";
 import { ChevronRight, CopyCheck, ListVideo, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,64 @@ import { hasTitle, questionOf, statusOf, titleOf } from "@/view/task";
 import { cn } from "@/lib/utils";
 
 type Planned = Plan["planned"][number];
+/** What the core says a new add of a link would repeat (contract `InputPlan.verdict`). */
+export type Verdict = NonNullable<NonNullable<Planned["input"]>["verdict"]>;
+
+/**
+ * Says what the core says a new add of the link would repeat: a copy in
+ * Downloads, which `show` opens, or a result the library has; nothing for
+ * one a newer core says that this window doesn't know. `again`: a Download
+ * the core left out for that copy can be sent again all the same (Add it
+ * again, or `againText`, the label of the action the core offered), `count`
+ * links of it.
+ */
+export function VerdictNote({
+  v,
+  show,
+  again,
+  againText,
+  count = 1,
+}: {
+  v: Verdict;
+  show: ((task: string) => void) | undefined;
+  again?: (() => void) | undefined;
+  againText?: string | undefined;
+  count?: number;
+}) {
+  const x = useText();
+  if (v._tag === "had")
+    return (
+      <span className="rounded bg-success/10 px-1.5 py-0.5 text-success">{x.t("add.haveIt")}</span>
+    );
+  if (v._tag !== "in_downloads") return null;
+  return (
+    <span className="flex flex-wrap items-center gap-1">
+      {count > 1 ? x.t("add.inDownloadsCount", { count }) : x.t("add.inDownloads")}
+      {show && count === 1 ? (
+        <>
+          <span aria-hidden>·</span>
+          <Button
+            variant="link"
+            size="xs"
+            className="h-auto p-0 text-xs"
+            aria-label={x.t("add.showInDownloads")}
+            onClick={() => show(v.task)}
+          >
+            {x.t("add.show")}
+          </Button>
+        </>
+      ) : null}
+      {again ? (
+        <>
+          <span aria-hidden>·</span>
+          <Button variant="link" size="xs" className="h-auto p-0 text-xs" onClick={again}>
+            {againText ?? x.t("add.addAgain", { count })}
+          </Button>
+        </>
+      ) : null}
+    </span>
+  );
+}
 
 // Whether a link's look-up is on its way: it has found nothing of it yet, or it is a list,
 // which names itself and says its total before its listing ends.
@@ -31,21 +89,21 @@ export const isListRow = (t: Task) => t.summary?.list !== undefined || t.choices
 // link; how its look-up stands, in the queue's words; the other links
 // pasted that lead to the same download; and Remove, which
 // takes it out of the paste. The one the side pane shows is marked, as the
-// queue marks its open row. In a paste of several, the question it asks
-// opens in the side pane (`choose`); a paste's one link holds its
-// buttons under its title instead (`actions`).
+// queue marks its open row, and the question it asks opens in the side
+// pane (`choose`).
 export function PasteRow({
   t,
   repeats,
   on,
   remove: send,
   choose,
-  actions,
   kind,
   n,
   tick,
   door,
   extra,
+  verdict,
+  show,
 }: {
   t: Task;
   /** In a paste's pane: the link's number, as pasted. */
@@ -56,6 +114,10 @@ export function PasteRow({
   door?: { readonly label: string; readonly name: string; readonly open: () => void };
   /** In a paste's pane: more controls of the row, such as its profile or Sign in, before its door. */
   extra?: ReactNode;
+  /** What the core says a new add of the link would repeat, under its status. */
+  verdict?: Verdict | undefined;
+  /** Opens a task in Downloads, as the verdict's Show does. */
+  show?: ((task: string) => void) | undefined;
   /** What the link names before its look-up says, which words the look-up. */
   kind: NonNullable<NonNullable<Planned["input"]>["list"]>["kind"] | undefined;
   /** The other links pasted that lead to this same download. */
@@ -65,7 +127,6 @@ export function PasteRow({
   /** Takes the link out; none where ticks stand for it. */
   remove: ((a: Action) => void) | undefined;
   choose: (() => void) | undefined;
-  actions: ReactNode;
 }) {
   const x = useText();
   const statusText = useStatusText();
@@ -74,7 +135,8 @@ export function PasteRow({
   const status = statusText(st);
   const statusId = useId();
   // A link's look-up on its way, in line or running, with nothing of it known yet.
-  const searching = looksUp(t);
+  // A look-up whose site has stopped answering says so, as any wait does.
+  const searching = looksUp(t) && st.key !== "status.quiet";
   const lookedUp = st.key === "status.lookedUp";
   const remove = send ? t.actions.find((a) => a.code === "remove") : undefined;
   const q = questionOf(t);
@@ -114,7 +176,9 @@ export function PasteRow({
           "bg-primary/15 ring-1 ring-primary/40 ring-inset first:rounded-t-[9px] last:rounded-b-[9px]",
       )}
     >
-      <div className="flex items-center gap-3 px-3 py-1.5">
+      {/* Its controls go on a line of their own under the title where both don't fit, as on a
+          phone, so the title and its status keep the row's width; there they wrap, at its end. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-1.5">
         {tick ? (
           <Checkbox
             checked={tick.on}
@@ -143,7 +207,7 @@ export function PasteRow({
         ) : (
           <Thumb t={t} className="h-10 w-16" />
         )}
-        <span className="min-w-0 flex-1">
+        <span className="min-w-0 flex-[1_1_8rem]">
           <span
             className={cn(
               "block truncate",
@@ -171,7 +235,7 @@ export function PasteRow({
             </span>
           ) : (
             <span className="flex min-w-0 items-start gap-1.5 text-xs text-muted-foreground">
-              {t.item?.site ? (
+              {t.item?.site && st.key !== "status.quiet" ? (
                 <span className="shrink-0 font-medium">{x.name.site(t.item.site)}</span>
               ) : null}
               <ToneIcon tone={st.tone} className="mt-px size-3.5 shrink-0" />
@@ -192,46 +256,53 @@ export function PasteRow({
             </span>
           ) : null}
           {/* A video in a list: which one was pasted, as the list's row names it. */}
-          {t.summary?.named ? (
+          {t.summary?.named?.title !== undefined ? (
             <span className="block text-xs [overflow-wrap:anywhere] text-muted-foreground">
               {x.t("add.pastedFrom", { title: t.summary.named.title })}
             </span>
           ) : null}
+          {verdict ? (
+            <span className="mt-0.5 flex text-xs text-muted-foreground">
+              <VerdictNote v={verdict} show={show} />
+            </span>
+          ) : null}
         </span>
-        {extra}
-        {door && !on ? (
-          <Button size="xs" variant="outline" aria-label={door.name} onClick={door.open}>
-            {door.label}
-            <ChevronRight className="rtl:-scale-x-100" aria-hidden />
-          </Button>
-        ) : asks && !on ? (
-          <Button
-            size="xs"
-            variant="outline"
-            aria-label={x.t("add.chooseOne", { link: title })}
-            onClick={choose}
-          >
-            {x.t("add.choose")}
-          </Button>
-        ) : null}
-        {remove && send ? (
-          // Its hint and description carry the row's title and status in
-          // full, which a narrow row cuts and nothing else on it takes focus to show.
-          <Hinted
-            hint={x.t("add.removeHint", { link: title, status })}
-            render={
-              <Button
-                size="icon-xs"
-                variant="ghost"
-                aria-label={x.t("add.removeLink", { link: title })}
-                aria-describedby={statusId}
-                onClick={() => send(remove)}
-              />
-            }
-          >
-            <X aria-hidden />
-          </Hinted>
-        ) : null}
+        <span className="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-3 empty:hidden">
+          {extra}
+          {door && !on ? (
+            <Button size="xs" variant="outline" aria-label={door.name} onClick={door.open}>
+              {door.label}
+              <ChevronRight className="rtl:-scale-x-100" aria-hidden />
+            </Button>
+          ) : asks && !on ? (
+            <Button
+              size="xs"
+              variant="outline"
+              aria-label={x.t("add.chooseOne", { link: title })}
+              onClick={choose}
+            >
+              {x.t("add.choose")}
+            </Button>
+          ) : null}
+          {remove && send ? (
+            // Its hint and description carry the row's title and status in
+            // full, which a narrow row cuts and nothing else on it takes focus to show.
+            <Hinted
+              hint={x.t("add.removeHint", { link: title, status })}
+              render={
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  aria-label={x.t("add.removeLink", { link: title })}
+                  aria-describedby={statusId}
+                  onClick={() => send(remove)}
+                />
+              }
+            >
+              <X aria-hidden />
+            </Hinted>
+          ) : null}
+        </span>
       </div>
       {/* Under the title, in full: nothing on the row takes focus to show a cut link. */}
       {repeats.map((link, n) => (
@@ -243,10 +314,6 @@ export function PasteRow({
           <bdi className="min-w-0 [overflow-wrap:anywhere]">{x.t("add.alsoAs", { link })}</bdi>
         </p>
       ))}
-      {/* While the pane beside holds its link, the row stays marked and its buttons wait. */}
-      {!on && actions ? (
-        <div className="flex flex-wrap items-center gap-2 px-3 pb-2 ps-22">{actions}</div>
-      ) : null}
     </li>
   );
 }

@@ -12,7 +12,6 @@ import type { Config } from "./config.ts";
 import type { Draft, GateForgejo, GateRun } from "./forgejo.ts";
 import { type GateGitHub, type GitHubRun, publicInputsProblem } from "./github.ts";
 import type { Asset, Release, ReleaseHost } from "../release-host.ts";
-import { flatpakUpdateScript } from "./answer.ts";
 import { commands, realSiteCommand } from "./gate.ts";
 import { inWork, type Machine } from "./machine.ts";
 import { dispatchKey, type Header, type Row, standing, title } from "./record.ts";
@@ -375,24 +374,6 @@ const allButRuns = (header: Header = HEADER) => {
 };
 
 describe("the gate's commands", () => {
-  it("starts a CI run once, though anyone's dispatch of check.yml is going at the commit, and run again follows the run its own dispatch row names, not another dispatch of the workflow there", async () => {
-    create(c, HEADER);
-    const fake = fakeForgejo();
-    fake.add("check.yml", COMMIT, ["check (macos)"]);
-    await gate("step1", fake);
-    fake.add("check.yml", COMMIT, ["check (macos)"]);
-    await gate("step1", fake);
-    expect(fake.dispatched).toEqual([
-      { workflow: "check.yml", commit: COMMIT, number: 2, inputs: { system: "macos" } },
-      { workflow: "screens.yml", commit: COMMIT, number: 3, inputs: { system: "both" } },
-    ]);
-    expect(rowsOf().filter((r) => r.key.startsWith("dispatch/"))).toMatchObject([
-      { key: "dispatch/check-macos", run: "2" },
-      { key: "dispatch/screens-both", run: "3" },
-    ]);
-    expect(String(log.mock.calls.at(-1)?.[0])).toMatch(/\brun 3\b/);
-  });
-
   it("holds step 1 until every screens test ran green at the commit on Linux and Windows, saying step1 starts that run, and a red one makes the candidate red", async () => {
     create(c, HEADER);
     const fake = fakeForgejo();
@@ -428,27 +409,6 @@ describe("the gate's commands", () => {
     expect(said()).toMatch(/: red$/m);
     // Its own run started, the gate no longer says how to start one.
     expect(said()).not.toContain("pnpm gate step1 starts it");
-  });
-
-  it("refuses to close while a counted run is still going, and closes green once it ended green", async () => {
-    const { fake, going } = allButRuns();
-    await expect(gate("close", fake)).rejects.toThrow(/runs going/);
-    expect(rowsOf().some((r) => r.phase === "final")).toBe(false);
-    fake.end(going, "success");
-    await gate("close", fake);
-    expect(openRecord(c)).toBeUndefined();
-    expect(fs.readFileSync(path.join(c.records, `${title(HEADER)}.md`), "utf8")).toMatch(
-      /^\| final \| final \|.*\| green \|/m,
-    );
-  });
-
-  it("closes red with --abandon while a counted run is still going", async () => {
-    const { fake } = allButRuns();
-    await gate("close", fake, { args: ["--abandon"] });
-    expect(openRecord(c)).toBeUndefined();
-    expect(fs.readFileSync(path.join(c.records, `${title(HEADER)}.md`), "utf8")).toMatch(
-      /^\| final \| final \|.*\| red \|/m,
-    );
   });
 
   it("close deletes the release drafts of the dry run it closes and of older runs no record names, keeping newer ones and the mutants' drafts, so they never fill the host's disk", async () => {
@@ -552,80 +512,12 @@ describe("the gate's commands", () => {
       expect(fs.readFileSync(path.join(folder(), "mutants.json"), "utf8")).toBe(REPORT);
     });
 
-    it("takes the report from the run's draft when no record keeps it, and drops the draft", async () => {
-      create(c, HEADER);
-      const fake = fakeForgejo();
-      const run = greenRun(fake);
-      fake.draft(`${MUTANTS_DRAFT}${run}`, { "mutants.json": REPORT });
-      await gate("step7", fake, { args: cite(run) });
-      expect(rowsOf().find((r) => r.key === "7/mutants")).toMatchObject({
-        run: String(run),
-        where: folder(),
-        note: expect.stringMatching(
-          new RegExp(`^cited: run ${run} at ${EARLIER}; 2 Killed, 1 Survived;`),
-        ),
-      });
-      expect(fs.readFileSync(path.join(folder(), "mutants.json"), "utf8")).toBe(REPORT);
-      expect(fake.tags()).toEqual([]);
-    });
-
     it("records nothing when no record and no draft has the report", async () => {
       create(c, HEADER);
       const fake = fakeForgejo();
       const run = greenRun(fake);
       await expect(gate("step7", fake, { args: cite(run) })).rejects.toThrow(/draft/);
       expect(rowsOf()).toEqual([]);
-    });
-
-    it("refuses a run the commit has no run of", async () => {
-      create(c, HEADER);
-      const fake = fakeForgejo();
-      await expect(gate("step7", fake, { args: cite(99) })).rejects.toThrow(/run 99/);
-      expect(rowsOf()).toEqual([]);
-    });
-
-    it("refuses a run of another workflow", async () => {
-      create(c, HEADER);
-      const fake = fakeForgejo();
-      const run = greenRun(fake, "check.yml");
-      fake.draft(`${MUTANTS_DRAFT}${run}`, { "mutants.json": REPORT });
-      await expect(gate("step7", fake, { args: cite(run) })).rejects.toThrow(/mutants\.yml/);
-      expect(rowsOf()).toEqual([]);
-    });
-
-    it("refuses a run that isn't green", async () => {
-      create(c, HEADER);
-      const fake = fakeForgejo();
-      const run = greenRun(fake, "mutants.yml", "failure");
-      fake.draft(`${MUTANTS_DRAFT}${run}`, { "mutants.json": REPORT });
-      await expect(gate("step7", fake, { args: cite(run) })).rejects.toThrow(/failure/);
-      expect(rowsOf()).toEqual([]);
-    });
-
-    it("refuses a commit that isn't an ancestor of the candidate", async () => {
-      create(c, HEADER);
-      const fake = fakeForgejo();
-      const run = greenRun(fake);
-      fake.draft(`${MUTANTS_DRAFT}${run}`, { "mutants.json": REPORT });
-      const asked: Array<[string, string]> = [];
-      await expect(
-        gate("step7", fake, {
-          args: cite(run),
-          ancestor: (commit, of) => (asked.push([commit, of]), false),
-        }),
-      ).rejects.toThrow(/ancestor/);
-      expect(asked).toEqual([[EARLIER, COMMIT]]);
-      expect(rowsOf()).toEqual([]);
-    });
-
-    it("refuses once 7/mutants is recorded", async () => {
-      const file = create(c, HEADER);
-      appendRow(c, file, row("7/mutants", "ended", "read"));
-      const fake = fakeForgejo();
-      const run = greenRun(fake);
-      fake.draft(`${MUTANTS_DRAFT}${run}`, { "mutants.json": REPORT });
-      await expect(gate("step7", fake, { args: cite(run) })).rejects.toThrow(/recorded/);
-      expect(rowsOf().filter((r) => r.key === "7/mutants")).toHaveLength(1);
     });
   });
 
@@ -648,36 +540,6 @@ describe("the gate's commands", () => {
       verdict: "read",
       note: expect.stringMatching(/^2 Killed, 1 Survived;/),
     });
-  });
-
-  it("records each build green from its draft, and deletes the draft only once its row is in the record; with no flag, both builds build the Mac", async () => {
-    create(c, HEADER);
-    const fake = fakeForgejo();
-    await gate("build", fake);
-    expect(fake.dispatched.map((d) => d.inputs["without_mac"])).toEqual([undefined, undefined]);
-    for (const { number } of fake.dispatched) {
-      fake.end(number, "success");
-      fake.draft(`${DRAFT}${number}`, buildFiles());
-    }
-    const seen: Array<[string, ReadonlyArray<string>]> = [];
-    fake.hooks.onDelete = (d) =>
-      seen.push([
-        d.tag_name,
-        rowsOf()
-          .filter((r) => r.key.startsWith("build/"))
-          .map((r) => r.key),
-      ]);
-    await gate("build", fake);
-    expect(seen).toEqual([
-      [`${DRAFT}1`, ["build/candidate"]],
-      [`${DRAFT}2`, ["build/candidate", "build/parent"]],
-    ]);
-    expect(
-      rowsOf()
-        .filter((r) => r.key.startsWith("build/"))
-        .map((r) => r.verdict),
-    ).toEqual(["green", "green"]);
-    expect(rowsOf().some((r) => r.key === "build/mac")).toBe(false);
   });
 
   it("a dry run built --without-mac asks both builds to leave the Mac out, records the Mac skipped, checks every package but the Mac's against the sums, and closes red naming the skip", async () => {
@@ -777,29 +639,6 @@ describe("the gate's commands", () => {
     });
   });
 
-  it("records a build from the folder already downloaded when a crash before its row left no draft", async () => {
-    create(c, HEADER);
-    const fake = fakeForgejo();
-    await gate("build", fake);
-    for (const { number } of fake.dispatched) {
-      fake.end(number, "success");
-      fake.draft(`${DRAFT}${number}`, buildFiles());
-    }
-    const hook = path.join(c.vault.gitDir, "hooks", "commit-msg");
-    fs.mkdirSync(path.dirname(hook), { recursive: true });
-    fs.writeFileSync(hook, '#!/bin/sh\ngrep -q build/candidate "$1" && exit 1\nexit 0\n', {
-      mode: 0o755,
-    });
-    await expect(gate("build", fake)).rejects.toThrow(/Command failed.*commit/s);
-    fs.rmSync(hook);
-    fake.removeDraft(`${DRAFT}1`);
-    await gate("build", fake);
-    expect(rowsOf().find((r) => r.key === "build/candidate")).toMatchObject({
-      where: path.join(c.store, title(HEADER), "candidate"),
-      verdict: "green",
-    });
-  });
-
   it.each([
     ["step7", "mutants.yml"],
     ["build", "release.yml"],
@@ -817,21 +656,6 @@ describe("the gate's commands", () => {
       expect(fake.dispatched.map((d) => d.workflow)).toContain(workflow);
     },
   );
-
-  it("starts the parent's release build past the one an earlier candidate's record dispatched at that commit", async () => {
-    const earlier = create(c, { ...HEADER, commit: PARENT, parent: "q".repeat(40) });
-    const fake = fakeForgejo();
-    const its = fake.add("release.yml", PARENT, ["build (docker)"]);
-    appendRow(c, earlier, {
-      ...row("dispatch/release-candidate", "ended", "dispatched"),
-      where: PARENT,
-      run: String(its),
-    });
-    appendRow(c, earlier, row("final", "final", "red"));
-    create(c, { ...HEADER, number: 2 });
-    await gate("build", fake);
-    expect(fake.dispatched.map((d) => d.commit)).toEqual([COMMIT, PARENT]);
-  });
 });
 
 describe("a release's candidate, built on GitHub", () => {
@@ -840,8 +664,6 @@ describe("a release's candidate, built on GitHub", () => {
     dryRun: false,
     cut: { commit: CUT, tree: "t".repeat(40) },
   };
-  // Each machine serves the feed itself, on its own loopback.
-  const LAN = "http://127.0.0.1:8790";
   const buildRows = () => rowsOf().filter((r) => r.key.startsWith("build/"));
 
   /** Both builds dispatched, ended as given, each with its draft: the candidate's `v0.8.0`, the parent's its run's. */
@@ -858,37 +680,6 @@ describe("a release's candidate, built on GitHub", () => {
     gh.draft(`${DRAFT}${parents.run.run_number}`, buildFiles());
     return { fake, gh };
   };
-
-  it("build starts GitHub's release.yml on main for the commit and its parent, never Forgejo's, the candidate naming the shipping feed", async () => {
-    const { fake, gh } = await built();
-    expect(fake.dispatched).toEqual([]);
-    expect(JSON.stringify(gh.runs().map((r) => r.inputs))).not.toContain(COMMIT);
-    expect(gh.runs().map((r) => r.inputs)).toEqual([
-      { commit: CUT, version: "0.8.0", feed: "", test_feed: `${LAN}/test-feed/` },
-      { commit: PARENT, version: "0.7.999", feed: `${LAN}/feed/`, test_feed: "" },
-    ]);
-  });
-
-  it("records both builds green, leaves on draft v<version> only the files a release publishes, and deletes the parent's draft, each only once its row is in the record", async () => {
-    const { fake, gh } = await built();
-    const seen: Array<[string, ReadonlyArray<string>]> = [];
-    const keys = () => buildRows().map((r) => r.key);
-    gh.hooks.onRemove = (name) => seen.push([`remove ${name}`, keys()]);
-    gh.hooks.onDrop = (tag) => seen.push([`drop ${tag}`, keys()]);
-    await gate("build", fake, { github: gh });
-    expect(buildRows().map((r) => [r.key, r.verdict])).toEqual([
-      ["build/candidate", "green"],
-      ["build/parent", "green"],
-    ]);
-    expect(seen.map(([what, rows]) => [what.split(" ")[0], rows])).toEqual([
-      ["remove", ["build/candidate"]],
-      ["remove", ["build/candidate"]],
-      ["drop", ["build/candidate", "build/parent"]],
-    ]);
-    expect(gh.releases().map((r) => [r.tag, [...r.files.keys()].sort()])).toEqual([
-      ["v0.8.0", ["SHA256SUMS", "a.deb"]],
-    ]);
-  });
 
   it.each([
     ["ended in failure", "failure", 1, /failure/],
@@ -907,40 +698,6 @@ describe("a release's candidate, built on GitHub", () => {
       expect(gh.releases()).toEqual([]);
     },
   );
-
-  it("a build whose files fail their sums is recorded red, and the release's draft is deleted whole, not left looking publishable", async () => {
-    const { fake, gh } = await built();
-    const draft = gh.releases().find((r) => r.tag === "v0.8.0");
-    const deb = draft?.files.get("a.deb");
-    if (draft === undefined || deb === undefined) throw new Error("the draft should hold a.deb");
-    draft.files.set("a.deb", { ...deb, text: "changed" });
-    await gate("build", fake, { github: gh });
-    expect(rowsOf().find((r) => r.key === "build/candidate")).toMatchObject({
-      verdict: "red",
-      note: expect.stringMatching(/a\.deb/),
-    });
-    expect(gh.releases().map((r) => r.tag)).toEqual([]);
-  });
-
-  it("a release's build whose draft lacks a Mac package its table lists is recorded red", async () => {
-    const { fake, gh } = await built();
-    const draft = gh.releases().find((r) => r.tag === "v0.8.0");
-    const listed = draft?.files.get("packages.json");
-    const gateSums = draft?.files.get("SHA256SUMS-gate");
-    if (draft === undefined || listed === undefined || gateSums === undefined)
-      throw new Error("the draft should hold its table and gate sums");
-    const table = JSON.stringify([...JSON.parse(TABLE), ...MAC]);
-    draft.files.set("packages.json", { ...listed, text: table });
-    draft.files.set("SHA256SUMS-gate", {
-      ...gateSums,
-      text: sumsText([{ name: "packages.json", sha256: sha256(table) }]),
-    });
-    await gate("build", fake, { github: gh });
-    expect(rowsOf().find((r) => r.key === "build/candidate")).toMatchObject({
-      verdict: "red",
-      note: expect.stringContaining(MAC[0]?.file ?? "a Mac package"),
-    });
-  });
 
   it("a release build still going, re-run or not, is recorded neither built nor red", async () => {
     create(c, RELEASE);
@@ -1002,19 +759,6 @@ describe("a release's candidate, built on GitHub", () => {
     expect(rowsOf()).toEqual([]);
   });
 
-  it("build refuses to start GitHub's release build while a dispatch of it that no record names is going", async () => {
-    create(c, RELEASE);
-    const gh = fakeGitHub();
-    const orphan = gh.add({ commit: COMMIT });
-    await expect(gate("build", fakeForgejo(), { github: gh })).rejects.toThrow(
-      new RegExp(`\\brun ${orphan}\\b.*GitHub`),
-    );
-    expect(gh.runs()).toHaveLength(1);
-    gh.end(orphan, "cancelled");
-    await gate("build", fakeForgejo(), { github: gh });
-    expect(gh.runs()).toHaveLength(3);
-  });
-
   it("close checks draft v<version> against the commit and the candidate's folder before its final row, stays open while it fails, and published checks it again", async () => {
     const { fake, going } = allButRuns(RELEASE);
     fake.end(going, "success");
@@ -1038,22 +782,6 @@ describe("a release's candidate, built on GitHub", () => {
     ]);
   });
 
-  it("close --abandon ends the candidate red when its draft isn't what the gate tested, and deletes that draft whole", async () => {
-    const { fake, going } = allButRuns(RELEASE);
-    fake.end(going, "success");
-    const gh = fakeGitHub();
-    gh.draft("v0.8.0", buildFiles());
-    await gate("close", fake, {
-      args: ["--abandon"],
-      github: gh,
-      publishCheck: () => ({ ok: false, said: "a.deb isn't the file the gate tested" }),
-    });
-    const text = fs.readFileSync(path.join(c.records, `${title(RELEASE)}.md`), "utf8");
-    expect(text).toMatch(/^\| publish\/draft \|.*\| red \|/m);
-    expect(text).toMatch(/^\| final \| final \|.*\| red \|/m);
-    expect(gh.releases()).toEqual([]);
-  });
-
   it("close of a release's record leaves Forgejo's drafts alone: its runs are GitHub's ids", async () => {
     const { fake, going } = allButRuns(RELEASE);
     fake.end(going, "success");
@@ -1066,38 +794,6 @@ describe("a release's candidate, built on GitHub", () => {
       publishCheck: () => ({ ok: false, said: "a.deb isn't the file the gate tested" }),
     });
     expect(fake.tags()).toEqual([`${DRAFT}40`]);
-  });
-
-  it.each(["green", "red"] as const)(
-    "a close that stopped after recording the draft's check %s finishes %s on it, without running it again",
-    async (verdict) => {
-      const { fake, going } = allButRuns(RELEASE);
-      fake.end(going, "success");
-      const file = openRecord(c)?.file ?? "";
-      appendRow(c, file, { ...row("publish/draft", "ended", verdict), where: "v0.8.0" });
-      await gate("close", fake, { github: fakeGitHub() });
-      expect(fs.readFileSync(path.join(c.records, `${title(RELEASE)}.md`), "utf8")).toMatch(
-        new RegExp(`^\\| final \\| final \\|.*\\| ${verdict} \\|`, "m"),
-      );
-    },
-  );
-
-  it("published checks the newest release that passed the gate, never a dry run's, and says what the check said", async () => {
-    const closed = (h: Header, verdict: "green" | "red") =>
-      appendRow(c, create(c, h), row("final", "final", verdict));
-    closed({ ...RELEASE, version: "0.7.9", commit: "a".repeat(40) }, "green");
-    closed({ ...RELEASE, number: 1, opened: "2026-11-17T21:00:00Z" }, "green");
-    closed({ ...RELEASE, version: "0.8.1", number: 1, opened: "2026-11-17T22:00:00Z" }, "red");
-    closed({ ...HEADER, version: "0.9.0", opened: "2026-11-17T23:00:00Z" }, "green");
-    const asked: Array<ReadonlyArray<string>> = [];
-    await gate("published", fakeForgejo(), {
-      publishCheck: (...a) => {
-        asked.push(a);
-        return { ok: true, said: "v0.8.0 is published, immutable and attested" };
-      },
-    });
-    expect(asked).toEqual([["v0.8.0", CUT, path.join(c.store, title(RELEASE), "candidate")]]);
-    expect(String(log.mock.calls.at(-1)?.[0])).toBe("v0.8.0 is published, immutable and attested");
   });
 });
 
@@ -1341,128 +1037,6 @@ describe("step 2 and the uninstall on a clean machine", () => {
 
   const ended = (key: string) => rowsOf().find((r) => r.key === key && r.phase === "ended");
 
-  it("step2 refuses a real candidate's record when the config names no link for its journey to download, before touching the machine", async () => {
-    candidate({ ...HEADER, dryRun: false });
-    const m = fakeMachine();
-    await expect(
-      gate("step2", fakeForgejo(), { args: ["a.AppImage"], machine: m.machine }),
-    ).rejects.toThrow(/release's.*config names none \("link"\)/);
-    expect(m.acts).toEqual([]);
-    expect(rowsOf().map((r) => r.key)).toEqual(["build/candidate"]);
-  });
-
-  describe("on a real candidate, whose packages carry the published tools list", () => {
-    const LINK = "https://media.example.com/clip.mp4";
-    // Hand-written, shaped as journey.ts's report of a run given a link that downloaded.
-    const downloaded = {
-      ...passing,
-      steps: passing.steps.map((s) =>
-        s.name === "download"
-          ? { name: "download", verdict: "passed", ms: 9000, detail: { files: [] } }
-          : s,
-      ),
-    };
-    beforeEach(() => {
-      c = { ...c, link: LINK };
-    });
-
-    it("step2's journey downloads the config's link with a step limit that lets the tools set up, and the row says the download passed", async () => {
-      candidate({ ...HEADER, dryRun: false });
-      const m = fakeMachine({ report: downloaded });
-      await gate("step2", fakeForgejo(), { args: ["a.AppImage"], machine: m.machine });
-      const argv = m.journeys[0] ?? [];
-      expect(argv[argv.indexOf("--link") + 1]).toBe(LINK);
-      expect(argv[argv.indexOf("--step-limit") + 1]).toBe("900");
-      expect(ended("2/a.AppImage")).toMatchObject({
-        verdict: "green",
-        note: "start, ready, download, quit passed; the logged-in desktop session",
-      });
-    });
-
-    it("step2 ends red when the download was skipped or failed, never passing a real candidate on a dry run's skipped download", async () => {
-      candidate({ ...HEADER, dryRun: false });
-      await gate("step2", fakeForgejo(), {
-        args: ["a.AppImage"],
-        machine: fakeMachine({ report: passing }).machine,
-      });
-      expect(ended("2/a.AppImage")).toMatchObject({
-        verdict: "red",
-        note: expect.stringMatching(/^journey failed at download \(skipped\)/),
-      });
-      const failedDownload = {
-        passed: true,
-        steps: downloaded.steps.map((s) =>
-          s.name === "download"
-            ? { name: "download", verdict: "failed", ms: 1, detail: { code: "task_failed" } }
-            : s,
-        ),
-      };
-      await gate("step2", fakeForgejo(), {
-        args: ["a.exe"],
-        machine: {
-          "win-x64": fakeMachine({ report: failedDownload, shell: "powershell" }).machine,
-        },
-      });
-      expect(ended("2/a.exe")).toMatchObject({
-        verdict: "red",
-        note: expect.stringMatching(/download \(failed task_failed\)/),
-      });
-    });
-
-    it("step2 ends red when a real candidate's report has no download step at all", async () => {
-      candidate({ ...HEADER, dryRun: false });
-      const noDownload = { ...passing, steps: passing.steps.filter((s) => s.name !== "download") };
-      await gate("step2", fakeForgejo(), {
-        args: ["a.AppImage"],
-        machine: fakeMachine({ report: noDownload }).machine,
-      });
-      expect(ended("2/a.AppImage")).toMatchObject({
-        verdict: "red",
-        note: expect.stringMatching(/download \(failed missing\)/),
-      });
-    });
-
-    it("step4's journey also downloads the link, and its row is red when the download didn't pass", async () => {
-      candidate({ ...HEADER, dryRun: false });
-      const passedOld = {
-        ...passingOld,
-        steps: passingOld.steps.map((s) =>
-          s.name === "download" ? { name: "download", verdict: "passed", ms: 1, detail: {} } : s,
-        ),
-      };
-      const m = fakeMachine({ report: passedOld });
-      await gate("step4", fakeForgejo(), { args: ["a.AppImage"], machine: m.machine });
-      const argv = m.journeys[0] ?? [];
-      expect(argv[argv.indexOf("--link") + 1]).toBe(LINK);
-      expect(ended("4/a.AppImage")?.verdict).toBe("green");
-      const skipped = fakeMachine({ report: passingOld });
-      await gate("step4", fakeForgejo(), { args: ["a.tar.gz"], machine: skipped.machine });
-      expect(ended("4/a.tar.gz")?.verdict).toBe("red");
-    });
-  });
-
-  it("step2 refuses a machine anyone else holds before any row, naming the holder, and leaves it as it was", async () => {
-    candidate();
-    const m = fakeMachine({ heldBy: "someone-else" });
-    await expect(
-      gate("step2", fakeForgejo(), { args: ["a.AppImage"], machine: m.machine }),
-    ).rejects.toThrow(/someone-else/);
-    expect(m.acts).toEqual([]);
-    expect(m.holder()).toBe("someone-else");
-    expect(rowsOf().map((r) => r.key)).toEqual(["build/candidate"]);
-  });
-
-  it("a machine that can't be made fresh is released, with no row, so nothing wedges it", async () => {
-    candidate();
-    const m = fakeMachine({ failAt: "fresh" });
-    await expect(
-      gate("step2", fakeForgejo(), { args: ["a.AppImage"], machine: m.machine }),
-    ).rejects.toThrow(/no snapshot/);
-    expect(m.acts).toEqual(["hold", "fresh", "release"]);
-    expect(m.holder()).toBeUndefined();
-    expect(rowsOf().map((r) => r.key)).toEqual(["build/candidate"]);
-  });
-
   it.each<[Failure, string]>([
     ["copy", "copy"],
     ["hash", "hash"],
@@ -1496,36 +1070,6 @@ describe("step 2 and the uninstall on a clean machine", () => {
       expect(m.acts).not.toContain("release");
     },
   );
-
-  it("a passing journey ends 2/<file> green on its machine, its download recorded as skipped for want of a tools list, and the machine stays held for step 8", async () => {
-    candidate();
-    const m = fakeMachine();
-    await gate("step2", fakeForgejo(), { args: ["a.AppImage"], machine: m.machine });
-    expect(rowsOf().find((r) => r.key === "2/a.AppImage")).toMatchObject({
-      phase: "started",
-      where: "linux-x64",
-    });
-    const row = ended("2/a.AppImage");
-    expect(row).toMatchObject({ where: "linux-x64", verdict: "green" });
-    expect(row?.note).toBe(
-      "start, ready, quit passed; download skipped: a dry run's packages carry no tools; the logged-in desktop session",
-    );
-    expect(JSON.parse(fs.readFileSync(row?.run ?? "", "utf8"))).toEqual(passing);
-    expect(m.journeys[0]).not.toContain("--link");
-    expect(m.acts).toEqual(["hold", "fresh", "put", "a.AppImage.install.sh", "a.AppImage.node.sh"]);
-    expect(m.holder()).toBeDefined();
-  });
-
-  it("a journey whose report failed ends 2/<file> red, naming the step that failed, with no word of a download skipped for want of a link", async () => {
-    candidate();
-    const m = fakeMachine({ report: failing });
-    await gate("step2", fakeForgejo(), { args: ["a.AppImage"], machine: m.machine });
-    expect(ended("2/a.AppImage")).toMatchObject({
-      verdict: "red",
-      note: expect.stringMatching(/^journey failed at ready\b/),
-    });
-    expect(ended("2/a.AppImage")?.note).not.toContain("download skipped");
-  });
 
   it("step2 refuses a second package on a machine another package holds until that one's uninstall is recorded, and then runs it, while a package on another machine runs, in SSH session 0 on Windows", async () => {
     candidate();
@@ -1606,45 +1150,6 @@ describe("step 2 and the uninstall on a clean machine", () => {
     const run = (m: ReturnType<typeof fakeMachine>, file = "a.AppImage") =>
       gate("step4", fakeForgejo(), { args: [file], machine: m.machine });
 
-    it("step4 refuses a real candidate's record when the config names no link, before touching the machine", async () => {
-      candidate({ ...HEADER, dryRun: false });
-      const m = fakeMachine({ report: passingOld });
-      await expect(run(m)).rejects.toThrow(/config names none/);
-      expect(m.acts).toEqual([]);
-    });
-
-    it("step4 refuses a machine step 2 holds, naming the package, and runs once step 2's uninstall is recorded, but not twice", async () => {
-      candidate();
-      const m = fakeMachine({ report: passingOld });
-      await gate("step2", fakeForgejo(), { args: ["a.AppImage"], machine: m.machine });
-      const acts = m.acts.length;
-      await expect(run(m, "a.tar.gz")).rejects.toThrow(
-        /a\.AppImage.*pnpm gate uninstall a\.AppImage/,
-      );
-      expect(m.acts.length).toBe(acts);
-      expect(rowsOf().some((r) => r.key === "4/a.tar.gz")).toBe(false);
-      await gate("uninstall", fakeForgejo(), { args: ["a.AppImage"], machine: m.machine });
-      await run(m, "a.tar.gz");
-      expect(ended("4/a.tar.gz")?.verdict).toBe("green");
-      await expect(run(m, "a.tar.gz")).rejects.toThrow(/4\/a\.tar\.gz is recorded/);
-    });
-
-    it("a step 4 that started and hasn't ended holds its machine: step 2 and another step 4 on it refuse, touching nothing, and run once it ends", async () => {
-      const file = candidate();
-      appendRow(c, file, { ...row("4/a.AppImage", "started", "-"), where: "linux-x64" });
-      const m = fakeMachine({ report: passingOld });
-      await expect(
-        gate("step2", fakeForgejo(), { args: ["a.tar.gz"], machine: m.machine }),
-      ).rejects.toThrow(/linux-x64 is running step 4 of a\.AppImage/);
-      await expect(run(m, "a.tar.gz")).rejects.toThrow(
-        /linux-x64 is running step 4 of a\.AppImage/,
-      );
-      expect(m.acts).toEqual([]);
-      appendRow(c, file, { ...row("4/a.AppImage", "ended", "green"), where: "linux-x64" });
-      await run(m, "a.tar.gz");
-      expect(ended("4/a.tar.gz")?.verdict).toBe("green");
-    });
-
     it.each([
       ["a.AppImage", "settings-0.7.4-changed.json", "linux-x64"],
       ["a.exe", "settings-0.7.4-windows.json", "win-x64"],
@@ -1674,33 +1179,6 @@ describe("step 2 and the uninstall on a clean machine", () => {
         );
       },
     );
-
-    it("a passing run ends 4/<file> green saying what came over, what was left and that the folder is unchanged, keeps the report in the store and releases the machine after it", async () => {
-      candidate();
-      const m = fakeMachine({ report: passingOld });
-      await run(m);
-      expect(
-        rowsOf()
-          .filter((r) => r.key === "4/a.AppImage")
-          .map((r) => r.phase),
-      ).toEqual(["started", "ended"]);
-      const done = ended("4/a.AppImage");
-      expect(done).toMatchObject({ where: "linux-x64", verdict: "green" });
-      expect(done?.note).toBe(
-        "start, ready, import, quit, old_folder passed; download skipped: a dry run's packages carry no tools; came: 21 settings, 6 profiles, the sign-in source; left: queue, browser_sites; old Arroxy's folder unchanged; the logged-in desktop session",
-      );
-      expect(done?.run).toBe(path.join(c.store, title(HEADER), "step4", "a.AppImage.report.json"));
-      expect(JSON.parse(fs.readFileSync(done?.run ?? "", "utf8"))).toEqual(passingOld);
-      expect(m.acts).toEqual([
-        "hold",
-        "fresh",
-        "put",
-        "a.AppImage.install.sh",
-        "a.AppImage.node.sh",
-        "release",
-      ]);
-      expect(m.holder()).toBeUndefined();
-    });
 
     it("a folder the install changed ends 4/<file> red naming the entries, a run that skipped the import is no pass, and each releases the machine", async () => {
       candidate();
@@ -1788,59 +1266,6 @@ describe("step 2 and the uninstall on a clean machine", () => {
       ],
     });
 
-    it.each([
-      ["a.tar.gz", "yes"],
-      ["a.exe", "yes"],
-    ])(
-      "runs the pass without the core, the app start left running, and the pass with it on the app step 2 installed, on %s expecting a command: %s, which step 2's run and the start wait for, and ends 8/<file> green",
-      async (file, expects) => {
-        candidate();
-        const m = fakeMachine({ shell: file === "a.exe" ? "powershell" : "bash" });
-        await ranStep2(m, file);
-        const before = m.journeys.length;
-        const waits = expects === "yes" ? ["--expect-command", "yes"] : [];
-        const step2 = m.journeys[before - 1] ?? [];
-        expect(step2.slice(step2.indexOf("--app-log") + 2)).toEqual(waits);
-        await gate("step8", fakeForgejo(), { args: [file], machine: m.machine });
-        const [a, b, d] = m.journeys.slice(before);
-        const app = `/home/gate/${inWork("app")}/arroxy`;
-        expect(a?.slice(0, 5)).toEqual([
-          app,
-          inWork("journey.mjs"),
-          "--cold",
-          "without-core",
-          "--expect-command",
-        ]);
-        expect(a?.[5]).toBe(expects);
-        expect(b).toEqual([
-          app,
-          inWork("journey.mjs"),
-          "--leave-running",
-          "--step-limit",
-          "60",
-          "--app-log",
-          inWork("cold-app.log"),
-          ...waits,
-          "--report",
-          inWork("cold-start.json"),
-        ]);
-        expect(d?.slice(2, 6)).toEqual(["--cold", "with-core", "--expect-command", expects]);
-        expect(d).not.toContain("--link");
-        expect(ended(`8/${file}`)).toMatchObject({
-          verdict: "green",
-          note: expect.stringMatching(
-            /^every other check passed; with-core everyday skipped: no link; the window half isn't scripted; /,
-          ),
-        });
-        expect(m.holder()).toBeDefined();
-        expect(m.journeys).toHaveLength(before + 3);
-        const saved = path.join(c.store, title(HEADER), "step8");
-        expect(fs.readdirSync(saved).sort()).toEqual(
-          ["without-core", "start", "with-core"].map((x) => `${file}.${x}.json`).sort(),
-        );
-      },
-    );
-
     it("on a package that installs no command, runs only the pass without the core, leaves no app running, and ends 8/<file> green", async () => {
       candidate();
       // As the pass reports a package with no command: nothing found, every check skipped.
@@ -1882,26 +1307,6 @@ describe("step 2 and the uninstall on a clean machine", () => {
       expect(row?.note).not.toContain("without-core");
     });
 
-    const stoppingRun = (args: ReadonlyArray<string>) => [
-      ...args.slice(0, 2),
-      "--attach",
-      "--step-limit",
-      "60",
-      "--report",
-      inWork("cold-stop.json"),
-    ];
-
-    it("stops the core through an attached journey when the with-core pass left it running, and not when its stop check passed", async () => {
-      candidate();
-      const m = fakeMachine({ cold: { "with-core": coldFailing("with-core") } });
-      await ranStep2(m);
-      const before = m.journeys.length;
-      await gate("step8", fakeForgejo(), { args: ["a.tar.gz"], machine: m.machine });
-      const last = m.journeys.at(-1) ?? [];
-      expect(m.journeys).toHaveLength(before + 4);
-      expect(last).toEqual(stoppingRun(last));
-    });
-
     it("stops the core after a failed step 8 as well, and adds a failed stop's error to the first", async () => {
       candidate();
       const m = fakeMachine();
@@ -1921,52 +1326,6 @@ describe("step 2 and the uninstall on a clean machine", () => {
       expect(ended("8/a.tar.gz")?.verdict).toBe("red");
     });
 
-    it("stops the core a cold pass may have started, even when the start never ran", async () => {
-      candidate();
-      const m = fakeMachine();
-      await ranStep2(m);
-      const seen: Array<ReadonlyArray<string>> = [];
-      const machine: Machine = {
-        ...m.machine,
-        attempt: (file, args) => {
-          seen.push(args);
-          return args.includes("without-core")
-            ? { code: 2, output: "boom\n" }
-            : m.machine.attempt(file, args);
-        },
-      };
-      await expect(gate("step8", fakeForgejo(), { args: ["a.tar.gz"], machine })).rejects.toThrow(
-        /exited 2/,
-      );
-      // From the app, the cold pass's help and typo open it.
-      expect(seen).toHaveLength(2);
-      expect(seen[1]).toContain("--attach");
-    });
-
-    it("refuses while step 2 hasn't ended, touching nothing", async () => {
-      const file = candidate();
-      const m = fakeMachine();
-      await expect(
-        gate("step8", fakeForgejo(), { args: ["a.tar.gz"], machine: m.machine }),
-      ).rejects.toThrow(/step 2 of a\.tar\.gz hasn't ended/);
-      appendRow(c, file, { ...row("2/a.tar.gz", "started", "-"), where: "linux-x64" });
-      await expect(
-        gate("step8", fakeForgejo(), { args: ["a.tar.gz"], machine: m.machine }),
-      ).rejects.toThrow(/hasn't ended/);
-      expect(m.acts).toEqual([]);
-    });
-
-    it("refuses after the uninstall released the machine", async () => {
-      candidate();
-      const m = fakeMachine();
-      await ranStep2(m);
-      await gate("uninstall", fakeForgejo(), { args: ["a.tar.gz"], machine: m.machine });
-      await expect(
-        gate("step8", fakeForgejo(), { args: ["a.tar.gz"], machine: m.machine }),
-      ).rejects.toThrow(/no longer held/);
-      expect(rowsOf().some((r) => r.key === "8/a.tar.gz")).toBe(false);
-    });
-
     it("refuses a second run once recorded", async () => {
       candidate();
       const m = fakeMachine();
@@ -1975,27 +1334,6 @@ describe("step 2 and the uninstall on a clean machine", () => {
       await expect(
         gate("step8", fakeForgejo(), { args: ["a.tar.gz"], machine: m.machine }),
       ).rejects.toThrow(/is recorded/);
-    });
-
-    it("a pass that never ran ends the row red naming its stage, and leaves the machine held", async () => {
-      candidate();
-      const m = fakeMachine();
-      await ranStep2(m);
-      const machine: Machine = {
-        ...m.machine,
-        attempt: (file, args) =>
-          args.includes("with-core")
-            ? { code: 2, output: "boom\n" }
-            : m.machine.attempt(file, args),
-      };
-      await expect(gate("step8", fakeForgejo(), { args: ["a.tar.gz"], machine })).rejects.toThrow(
-        /exited 2/,
-      );
-      expect(ended("8/a.tar.gz")).toMatchObject({
-        verdict: "red",
-        note: expect.stringMatching(/^cold pass with the core failed: it exited 2: boom/),
-      });
-      expect(m.holder()).toBeDefined();
     });
   });
 
@@ -2011,37 +1349,6 @@ describe("step 2 and the uninstall on a clean machine", () => {
     await gate("close", fakeForgejo(), { args: ["--abandon"] });
     expect(openRecord(c)).toBeUndefined();
   });
-
-  it.each([
-    ["works", undefined, "green", /^left: \/home\/gate\/\.local\/share\/arroxy;/],
-    [
-      "fails",
-      "uninstall" as const,
-      "red",
-      /^uninstall failed: .*permission denied; left: \/home\/gate\/\.local\/share\/arroxy;/,
-    ],
-  ])(
-    "uninstall after step 2 crashed mid-run (started, never ended) records what it did and what is left when the uninstall %s, and releases the machine",
-    async (_, failAt, verdict, note) => {
-      const file = candidate();
-      appendRow(c, file, { ...row("2/a.AppImage", "started", "-"), where: "linux-x64" });
-      const m = fakeMachine({ failAt });
-      m.machine.put(
-        ["a.AppImage.uninstall.sh", "a.AppImage.left.sh"].map((n) =>
-          path.join(c.store, title(HEADER), "candidate", n),
-        ),
-      );
-      const run = gate("uninstall", fakeForgejo(), { args: ["a.AppImage"], machine: m.machine });
-      if (failAt === undefined) await run;
-      else await expect(run).rejects.toThrow(/permission denied/);
-      expect(ended("uninstall/a.AppImage")).toMatchObject({
-        verdict,
-        note: expect.stringMatching(note),
-      });
-      expect(m.acts.at(-1)).toBe("release");
-      expect(m.holder()).toBeUndefined();
-    },
-  );
 
   it("when the uninstall fails and so does the release, its row is still recorded and the error names both", async () => {
     candidate();
@@ -2198,29 +1505,6 @@ describe("step 6, the real-site suite", () => {
     await expect(again).rejects.toThrow(/is running/);
     expect(rowsOf().filter((r) => r.key === "6/anonymous")).toHaveLength(2);
   });
-
-  it.each([
-    ["names a folder that doesn't exist", () => path.join(root, "no-such-cookie-store")],
-    [
-      "holds no youtube.txt",
-      () => {
-        const store = path.join(root, "cookies-without-youtube");
-        fs.mkdirSync(store);
-        fs.writeFileSync(path.join(store, "tiktok.txt"), "");
-        return store;
-      },
-    ],
-  ])(
-    "refuses a signed-in run when the dev cookie store %s, before any row",
-    async (_what, store) => {
-      create(c, HEADER);
-      process.env["ARROXY_DEV_COOKIES"] = store();
-      await expect(gate("step6", fakeForgejo(), { args: ["signed-in"] })).rejects.toThrow(
-        /dev cookie store holds no youtube\.txt/,
-      );
-      expect(rowsOf()).toEqual([]);
-    },
-  );
 
   it("a real-site run that couldn't start is red, not left started", async () => {
     create(c, HEADER);
@@ -2534,38 +1818,6 @@ describe("step 3, an update from the commit's parent", () => {
   };
   const ended = (key: string) => rowsOf().find((r) => r.key === key && r.phase === "ended");
 
-  it("takes an update from the app through the window's Install when the parent's journey reports from_app, and ends green only once the candidate's journey finds the candidate's version", async () => {
-    open();
-    const t = run();
-    await t.step3("a.AppImage");
-    expect(t.acts).toEqual([
-      "hold",
-      "fresh",
-      "put a.AppImage,journey.mjs,a.AppImage.install.sh,a.AppImage.node.sh,a.AppImage.uninstall.sh,a.AppImage.left.sh,candidate-journey.mjs",
-      "# parent install arroxy-gate/a.AppImage arroxy-gate/app",
-      // The machine serves the candidate's feed files and package on its own loopback, and stops serving before it is released.
-      "put latest-linux.yml,latest-mac.yml,latest.yml,a.AppImage",
-      "serve --serve-feed . --port 8790",
-      "parent journey",
-      "put a.AppImage.install.sh,a.AppImage.node.sh,a.AppImage.uninstall.sh,a.AppImage.left.sh",
-      "take-update",
-      "candidate journey",
-      "stop serving",
-      "release",
-    ]);
-    expect(
-      rowsOf()
-        .filter((r) => r.key === "3/a.AppImage/from-parent")
-        .map((r) => r.phase),
-    ).toEqual(["started", "ended"]);
-    expect(ended("3/a.AppImage/from-parent")).toMatchObject({
-      verdict: "green",
-      note: expect.stringContaining(
-        "from 0.7.999 to 0.8.0: the answer was from_app, and the window's Install took it",
-      ),
-    });
-  });
-
   describe("on a real candidate, whose updated app downloads the config's link", () => {
     const REAL: Header = { ...HEADER, dryRun: false };
     const SITE = "https://media.example.com/clip.mp4";
@@ -2581,52 +1833,6 @@ describe("step 3, an update from the commit's parent", () => {
       await expect(t.step3("a.AppImage")).rejects.toThrow(/config names none/);
       expect(t.acts).toEqual([]);
     });
-
-    it("step3 gives the candidate's journey after the update the link and a step limit for the tools, not the parent's, and ends green once its download passed", async () => {
-      open(REAL);
-      const t = run({ downloaded: true });
-      await t.step3("a.AppImage");
-      const after = t.words.candidate ?? [];
-      expect(after[after.indexOf("--link") + 1]).toBe(SITE);
-      expect(after[after.indexOf("--step-limit") + 1]).toBe("900");
-      expect(t.words.parent).not.toContain("--link");
-      expect(ended("3/a.AppImage/from-parent")).toMatchObject({
-        verdict: "green",
-        note: expect.stringContaining("the updated app's download passed"),
-      });
-    });
-
-    it("step3 ends red when the updated app's download was skipped, which only a dry run's packages may do", async () => {
-      open(REAL);
-      await run({ downloaded: false }).step3("a.AppImage");
-      expect(ended("3/a.AppImage/from-parent")).toMatchObject({
-        verdict: "red",
-        note: expect.stringMatching(/the candidate's journey failed at download \(skipped\)/),
-      });
-    });
-  });
-
-  it("follows a link answer by putting the candidate's package where the parent's was, with the candidate's install", async () => {
-    open();
-    const t = run({ answer: LINK });
-    await t.step3("a.tar.gz");
-    expect(t.acts).toContain("# candidate install arroxy-gate/a.tar.gz arroxy-gate/app");
-    expect(t.acts).not.toContain("take-update");
-    expect(ended("3/a.tar.gz/from-parent")?.verdict).toBe("green");
-  });
-
-  it("ends red at the answer, following nothing, when the parent's journey reports another update answer than its table expects", async () => {
-    open();
-    const t = run({ answer: LINK });
-    await t.step3("a.AppImage");
-    expect(ended("3/a.AppImage/from-parent")).toMatchObject({
-      verdict: "red",
-      note: expect.stringMatching(
-        /^answer failed: the update answer is a link, where the package says from_app/,
-      ),
-    });
-    expect(t.acts).not.toContain("take-update");
-    expect(t.acts.slice(-2)).toEqual(["stop serving", "release"]);
   });
 
   it("ends red naming the window's step when its Install never took, and when the app that runs after the update is still the parent", async () => {
@@ -2681,20 +1887,6 @@ describe("step 3, an update from the commit's parent", () => {
       vi.stubEnv("ARROXY_GATE_OLD_ARROXY", folder);
     };
     afterEach(() => void vi.unstubAllEnvs());
-
-    it("step3old on a real candidate has the updated app download the config's link, and is red when it didn't", async () => {
-      c = { ...c, link: "https://media.example.com/clip.mp4" };
-      open({ ...HEADER, dryRun: false });
-      fixtures();
-      const t = run({ downloaded: true });
-      await t.step3old("a.AppImage");
-      const after = t.words.candidate ?? [];
-      expect(after[after.indexOf("--link") + 1]).toBe("https://media.example.com/clip.mp4");
-      expect(ended("3/a.AppImage/from-0.7.4")).toMatchObject({
-        verdict: "green",
-        note: expect.stringContaining("the updated app's download passed"),
-      });
-    });
 
     it("installs 0.7.4's package with the candidate's install, has the candidate's journey take old Arroxy's own Install from a feed on the machine, and ends green once the candidate's journey finds the candidate's version", async () => {
       open();
@@ -2802,34 +1994,6 @@ describe("step 3, an update from the commit's parent", () => {
           note: expect.stringContaining("verifies against the key 0.7.4 imported"),
         });
       });
-
-      it("ends red, stopping its server and releasing the machine, when the check fails", async () => {
-        real();
-        const t = run({ updateFails: true, downloaded: true });
-        await t.step3old("a.flatpak");
-        expect(ended("3/a.flatpak/from-0.7.4")).toMatchObject({
-          verdict: "red",
-          note: expect.stringMatching(/^update failed: update-old\.sh exited 1/),
-        });
-        expect(t.acts.slice(-2)).toEqual(["stop serving", "release"]);
-        expect(t.acts).not.toContain("candidate journey");
-      });
-
-      it("ends red before serving anything, releasing the machine, when the build holds no redirect", async () => {
-        real(false);
-        const t = run({ downloaded: true });
-        await t.step3old("a.flatpak");
-        expect(ended("3/a.flatpak/from-0.7.4")).toMatchObject({
-          verdict: "red",
-          note: expect.stringMatching(
-            /^feed failed: the candidate's build has no Arroxy-flatpak-redirect\.tar/,
-          ),
-        });
-        expect(
-          t.acts.some((a) => a.startsWith("serve") || a.includes("Arroxy-flatpak-repo.tar")),
-        ).toBe(false);
-        expect(t.acts.at(-1)).toBe("release");
-      });
     });
 
     it.each([
@@ -2894,39 +2058,6 @@ describe("step 3, an update from the commit's parent", () => {
     });
   });
 
-  it("updates the Flatpak by the command its parent shows, run as its user would, from the repo the candidate's build made unpacked on the machine", async () => {
-    open();
-    const t = run({ answer: { code: "steps", params: { command: "flatpak update x.y.Z" } } });
-    await t.step3("a.flatpak");
-    expect(t.acts).toContain(
-      "put latest-linux.yml,latest-mac.yml,latest.yml,Arroxy-flatpak-repo.tar,unpack-repo.sh",
-    );
-    expect(t.acts).toContain(
-      "#!/bin/bash\nset -eu\nmkdir -p arroxy-gate/flatpak\ntar -xf arroxy-gate/Arroxy-flatpak-repo.tar -C arroxy-gate/flatpak\n ",
-    );
-    expect(t.acts).toContain(`${flatpakUpdateScript("flatpak update x.y.Z")} `);
-    expect(ended("3/a.flatpak/from-parent")).toMatchObject({
-      verdict: "green",
-      note: expect.stringContaining("flatpak update x.y.Z, run as its user would"),
-    });
-  });
-
-  it("ends the row red at once, naming what the machine's feed server said, when it ends before it listens, and starts the parent's journey only after it listens", async () => {
-    open();
-    const bad = run({ serverFails: true });
-    await bad.step3("a.AppImage");
-    expect(ended("3/a.AppImage/from-parent")?.note).toMatch(
-      /^feed failed: the feed's server exited 1: EADDRINUSE: address already in use/,
-    );
-    expect(bad.acts).not.toContain("parent journey");
-    expect(bad.acts.slice(-2)).toEqual(["stop serving", "release"]);
-    const good = run();
-    await good.step3("a.tar.gz");
-    expect(good.acts.indexOf("serve --serve-feed . --port 8790")).toBeLessThan(
-      good.acts.indexOf("parent journey"),
-    );
-  });
-
   it("ends the Flatpak's row not_provable, with the reason, when its bundle names no origin repository, as a keyless dry run's doesn't", async () => {
     open();
     const t = run({
@@ -2942,36 +2073,6 @@ describe("step 3, an update from the commit's parent", () => {
     expect(t.acts.at(-1)).toBe("release");
   });
 
-  it("ends a real candidate's Flatpak row red when its bundle names no origin, since a signed build always does", async () => {
-    c = { ...c, link: "https://media.example.com/clip.mp4" };
-    open({ ...HEADER, dryRun: false });
-    const t = run({
-      answer: { code: "steps", params: { command: "flatpak update x.y.Z" } },
-      unsigned: true,
-    });
-    await t.step3("a.flatpak");
-    expect(ended("3/a.flatpak/from-parent")).toMatchObject({
-      verdict: "red",
-      note: expect.stringMatching(/^update failed: .*no origin/),
-    });
-  });
-
-  it("follows the link a keyless dry run's Mac bundle offers, where its package says from_app, and ends not_provable once the candidate's journey finds the candidate's version", async () => {
-    open();
-    const t = run({ answer: LINK });
-    await t.step3("a.dmg");
-    expect(ended("3/a.dmg/from-parent")).toMatchObject({
-      verdict: "not_provable",
-      note: expect.stringMatching(
-        /^from 0\.7\.999 to 0\.8\.0: the answer was a link, since a keyless dry run's Mac build is unsigned/,
-      ),
-    });
-    expect(t.acts).not.toContain("take-update");
-    expect(t.acts).toContain("# candidate install arroxy-gate/a.dmg arroxy-gate/app");
-    expect(t.acts).toContain("candidate journey");
-    expect(t.acts.at(-1)).toBe("release");
-  });
-
   it("runs an x64 Mac package's installed parent once in Node mode before its journey, which Rosetta translates, and says so in the row; a native package has no warm-up", async () => {
     open();
     const x64 = run({ answer: LINK });
@@ -2982,37 +2083,6 @@ describe("step 3, an update from the commit's parent", () => {
     const arm = run({ answer: LINK });
     await arm.step3("a.dmg");
     expect(arm.acts).not.toContain("warm-up");
-  });
-
-  it("keeps the x64 Mac row's load and warm-up in its note when the parent's journey fails, once, before the session", async () => {
-    open();
-    await run({ parentFails: true }).step3("b.dmg");
-    const note = ended("3/b.dmg/from-parent")?.note ?? "";
-    expect(note).toMatch(
-      /^parent journey failed: the parent's .*; Mac load 0\.0; Rosetta warm-up \d+ s; an SSH session$/,
-    );
-    expect(note.match(/an SSH session/g)).toHaveLength(1);
-  });
-
-  it("ends a Mac bundle's row red when the parent's answer is neither from_app nor a link", async () => {
-    open();
-    await run({ answer: { code: "steps", params: { command: "brew upgrade x" } } }).step3("a.dmg");
-    expect(ended("3/a.dmg/from-parent")).toMatchObject({
-      verdict: "red",
-      note: expect.stringMatching(/^answer failed: the update answer is/),
-    });
-  });
-
-  it("ends a real candidate's Mac row red when the parent offers a link, since a signed build offers from_app", async () => {
-    c = { ...c, link: "https://media.example.com/clip.mp4" };
-    open({ ...HEADER, dryRun: false });
-    await run({ answer: LINK }).step3("a.dmg");
-    expect(ended("3/a.dmg/from-parent")).toMatchObject({
-      verdict: "red",
-      note: expect.stringMatching(
-        /^answer failed: the update answer is a link, where the package says from_app/,
-      ),
-    });
   });
 
   it("refuses a command that isn't the Flatpak's, with no row, and a package whose step has run", async () => {

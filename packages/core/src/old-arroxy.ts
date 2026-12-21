@@ -72,6 +72,7 @@ import {
   type Item,
   makeSettings,
   type Obj,
+  resolveProfile,
   type Settings,
   type Written,
 } from "./settings.ts";
@@ -91,7 +92,9 @@ export type Read =
 // What the import reports (the contract's `Imported`).  A `left` line's
 // `profile` names a profile as the user knew it, `path` a path the import
 // kept out, and a refused write names its setting (the key, or the layer:
-// `defaults`, `defaults.general`, `device`) or profile and Settings' reason.
+// `defaults`, `defaults.general`, `device`) or profile and why: for a path
+// Arroxy can't use, why as the contract's `NotAToolFile` says it (a folder
+// that isn't a full path, `relative`), with the path; else Settings' code.
 export type Left = Imported["left"][number];
 export type LeftCode = Left["code"];
 export type Came = Imported["came"];
@@ -502,8 +505,8 @@ const mapProfile = (p: Obj, label: string, ctx: Context): Mapped => {
     if (tier !== undefined) out["quality.height"] = tier === "best" ? "any" : Number(tier);
     const goal = pick(m["goal"], ["best-picture", "smart-tv"]);
     const codec = pick(m["videoCodec"], ["vp9", "h264"]);
-    // Smart TV is H.264 with Convert, as an older core's `compatible` reads;
-    // a codec old Arroxy picked converts nothing.
+    // Smart TV is H.264 with Convert on, so a site that serves another codec
+    // still gives a file a TV plays; a codec old Arroxy picked converts nothing.
     if (goal === "smart-tv") out["quality.codec"] = "h264";
     else if (goal !== undefined && codec !== undefined) out["quality.codec"] = codec;
     else if (goal !== undefined && m["videoCodec"] == null) out["quality.codec"] = null;
@@ -608,9 +611,23 @@ const mapProfile = (p: Obj, label: string, ctx: Context): Mapped => {
     else if (t !== undefined) lines.push({ code: "template_unfit", profile: label });
   }
 
-  // A value the contract refuses goes, as any bad value.
+  // A value the contract refuses goes, as any bad value.  The folder is
+  // named: old Arroxy took it as typed, so one that isn't a full path, such
+  // as `Media/Arroxy` or `%USERPROFILE%\Videos`, is the only one it refuses.
   for (const [k, v] of Object.entries(out))
-    if (v !== null && !takes(ProfileLayerPatch, { [k]: v })) delete out[k];
+    if (v !== null && !takes(ProfileLayerPatch, { [k]: v })) {
+      delete out[k];
+      if (k === "folder" && folder !== undefined) {
+        lines.push({
+          code: "refused",
+          profile: label,
+          setting: "folder",
+          path: folder,
+          reason: "relative",
+        });
+        folder = undefined;
+      }
+    }
   const sub = obj(p["subfolder"]);
   const subName = sub?.["enabled"] === true ? (text(sub["name"]) ?? "") : undefined;
   return {
@@ -886,6 +903,9 @@ export const translate = (input: {
   if (typeof zoom === "number" && zoom !== 1) pref("zoom", Math.round(zoom * 100));
   const language = text(common["language"]);
   if (language !== undefined) pref("language", language);
+  // Explore's search engine, saved from 0.7.1; absent is DuckDuckGo.
+  const engine = pick(common["exploreSearchEngine"], ["brave", "google", "bing", "youtube"]);
+  if (engine !== undefined) pref("searchEngine", engine);
 
   const layerWrite = (
     ref: Obj,
@@ -1135,15 +1155,27 @@ export const translate = (input: {
 
 // ---- Writing it.
 
-// Why Settings refused a write, or undefined when it landed.
-const refusal = (w: Written): string | undefined =>
-  w._tag === "invalid"
-    ? "invalid"
-    : w._tag === "stale"
-      ? "changed_since"
-      : w.results[0]?.outcome === "refused"
-        ? String(w.results[0].skipped[0]?.["code"] ?? "refused")
-        : undefined;
+// Why Settings refused a write, or undefined when it landed: its code,
+// or for a file Arroxy can't run or one not there, why and the path.
+const refusal = (w: Written): Pick<Left, "reason" | "path"> | undefined => {
+  if (w._tag === "invalid") return { reason: "invalid" };
+  if (w._tag === "stale") return { reason: "changed_since" };
+  if (w.results[0]?.outcome !== "refused") return undefined;
+  const skip = w.results[0].skipped[0];
+  const params = skip?.["params"] as Obj | undefined;
+  if (
+    skip?.["code"] === "no_file_at" &&
+    typeof params?.["path"] === "string" &&
+    typeof params["why"] === "string"
+  )
+    return { reason: params["why"], path: params["path"] };
+  return skip?.["code"] === "not_a_tool_file" && typeof params?.["why"] === "string"
+    ? {
+        reason: params["why"],
+        ...(typeof params["path"] === "string" ? { path: params["path"] } : {}),
+      }
+    : { reason: String(skip?.["code"] ?? "refused") };
+};
 
 // What a write leaves of itself once what the user already set here is
 // taken out, and what it took out, named `kept_yours`.  `before`: what was
@@ -1319,7 +1351,7 @@ export const apply = (
           : yield* settings.write([item], o),
       );
       if (why !== undefined) {
-        left.push({ code: "refused", ...w.names, reason: why });
+        left.push({ code: "refused", ...w.names, ...why });
         if (w.creates !== undefined) notMade.add(w.creates);
         continue;
       }
@@ -1424,6 +1456,25 @@ export const previewOf = (t: Translated): ImportQuestion => {
   // shows again.
   const changed = new Set<string>();
   const restored = new Set<string>();
+  // The download choices the groups bring, each to your defaults or to
+  // General's (`choice`), and what the import sets on each profile.
+  const bringing = new Map<string, unknown>();
+  const setOn = new Map<string, Obj>();
+  for (const w of t.writes) {
+    if (w.op === "remove" || w.places !== undefined) continue;
+    const choices = (w.item.patch["choices"] ?? {}) as Obj;
+    if ("profile" in w.part) setOn.set(w.part.profile, choices);
+    else if (w.item.ref["_tag"] === "defaults")
+      for (const [k, v] of Object.entries(choices)) bringing.set(k, v);
+  }
+  // What the groups bring that a profile's downloads read otherwise: the
+  // profile sits above both layers.
+  const overOf = (p: Translated["profiles"][number]) => {
+    const own = resolveProfile(builtIns.get(p.key), setOn.get(p.id) ?? {}).values;
+    return [...bringing]
+      .filter(([k, v]) => k in own && canon(own[k]) !== canon(v))
+      .map(([key]) => ({ key, value: own[key] as Change["value"] }));
+  };
   for (const w of t.writes) {
     if ("profile" in w.part) {
       const id = w.part.profile;
@@ -1481,17 +1532,21 @@ export const previewOf = (t: Translated): ImportQuestion => {
         ? []
         : [{ group: g, changes: e.changes, left: e.left }];
     }),
-    profiles: shown.map((p) => ({
-      id: p.id,
-      name: p.label,
-      profile: p.key as ImportQuestion["profiles"][number]["profile"],
-      made: p.made,
-      changes: changed.has(p.id),
-      hidden: hidden.has(p.id),
-      shown: restored.has(p.id),
-      active: p.key === lead,
-      left: profileLines.get(p.id) ?? [],
-    })),
+    profiles: shown.map((p) => {
+      const over = overOf(p);
+      return {
+        id: p.id,
+        name: p.label,
+        profile: p.key as ImportQuestion["profiles"][number]["profile"],
+        made: p.made,
+        changes: changed.has(p.id),
+        hidden: hidden.has(p.id),
+        shown: restored.has(p.id),
+        active: p.key === lead,
+        ...(over.length === 0 ? {} : { over }),
+        left: profileLines.get(p.id) ?? [],
+      };
+    }),
     left,
     ...(t.failed === undefined ? {} : { failed: t.failed }),
   };
@@ -1507,9 +1562,10 @@ const FILE = "settings.json";
 // the read.
 export const IMPORT_LIMIT = Duration.seconds(10);
 // The answer's limit around its writes, so a tool file's check that hangs
-// never holds the database: well above the two tool files it may check,
-// each on a drive that may take Host's 5 s to count as offline, after
-// which Settings refuses that one setting and the rest still land.
+// never holds the database: well above the two tool files and the cookies
+// file it may check, each on a drive that may take Host's 5 s to count as
+// offline, after which Settings refuses a tool's file, takes the cookies
+// file, and the rest still land.
 export const ANSWER_WRITE_LIMIT = Duration.seconds(30);
 const nothing = { settings: 0, profiles: 0, signInSource: false };
 
@@ -1664,16 +1720,27 @@ export const oldArroxyQuestion = (o: {
     }).pipe(Effect.catchCause((c) => Effect.logWarning("import_reports_not_off", c)));
   return {
     preview: (place) => Effect.map(read(place), previewOf),
-    answer: (place, ticked, at) =>
-      ticked.groups.length === 0 && ticked.profiles.length === 0
-        ? Effect.succeed(Effect.succeed({ report: { came: nothing, left: [] }, folders: [] }))
+    answer: (place, given, at) =>
+      given !== "everything" && given.groups.length === 0 && given.profiles.length === 0
+        ? Effect.succeed(
+            Effect.succeed({ report: { came: nothing, left: [] }, folders: [], brought: false }),
+          )
         : Effect.map(read(place), (t): Effect.Effect<ImportAnswered, unknown> => {
             const failed = (why: Failed): Effect.Effect<ImportAnswered> =>
               Effect.as(reportsOff(at), {
                 report: { came: nothing, left: [], failed: why },
                 folders: t.folders,
+                brought: false,
               });
             if (t.failed !== undefined) return failed(t.failed);
+            // Everything: each group and profile of the file this answer read.
+            const ticked =
+              given === "everything"
+                ? ((q) => ({
+                    groups: q.groups.map((g) => g.group as string),
+                    profiles: q.profiles.map((p) => p.id),
+                  }))(previewOf(t))
+                : given;
             const write: Effect.Effect<
               { readonly report: Imported; readonly browser?: string },
               unknown
@@ -1692,6 +1759,7 @@ export const oldArroxyQuestion = (o: {
                         Effect.succeed({
                           ...d,
                           folders: t.folders,
+                          brought: ticked.groups.length > 0 || ticked.profiles.length > 0,
                           unticked: previewOf(t)
                             .groups.map((g) => g.group as string)
                             .filter((g) => !ticked.groups.includes(g)),

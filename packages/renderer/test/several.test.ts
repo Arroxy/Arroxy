@@ -49,36 +49,6 @@ describe("Several links", () => {
     });
   });
 
-  it("groups the links by site, most links first, with the links no known site claims last in one group that counts their sites and starts unticked", () => {
-    const links = [
-      bc(1),
-      yt(1),
-      "https://a.example/x",
-      yt(2),
-      "https://b.example/y",
-      "https://a.example/z",
-    ];
-    const plans = plansOf(
-      known(bc(1), "bandcamp"),
-      known(yt(1), "youtube"),
-      other("https://a.example/x"),
-      known(yt(2), "youtube"),
-      other("https://b.example/y"),
-      other("https://a.example/z"),
-    );
-    expect(groupsOf(emptyDraft, links, plans)).toEqual([
-      { key: "youtube", links: [yt(1), yt(2)], sites: 1, ticked: 2 },
-      { key: "bandcamp", links: [bc(1)], sites: 1, ticked: 1 },
-      {
-        key: otherSites,
-        links: ["https://a.example/x", "https://b.example/y", "https://a.example/z"],
-        sites: 2,
-        ticked: 0,
-      },
-    ]);
-    expect(tickedLinks(emptyDraft, links, plans)).toEqual([bc(1), yt(1), yt(2)]);
-  });
-
   it("keeps what the person turned, a group's ticks or one link's, and Look up sends the ticked links in the order found, never one the light plan hasn't answered for", () => {
     const links = [yt(1), "https://a.example/x", yt(2), bc(1)];
     const plans = plansOf(

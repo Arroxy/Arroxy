@@ -27,13 +27,13 @@ import { NodeServices } from "@effect/platform-node";
 import { Cause, Console, Effect, Exit as EffectExit, Fiber } from "effect";
 import { CliConfig, CliError, CliOutput, Command, GlobalFlag, HelpDoc } from "effect/cli";
 import type { Start } from "@arroxy/client/node/connect";
-import { commandsNeedCore, dataFolder, noCore, openSession } from "./core.ts";
+import { appStart, commandsNeedCore, dataFolder, noCore, OpensApp, openSession } from "./core.ts";
 import { readSchema, type SchemaView, SchemaUnreadable } from "@arroxy/client/schema";
 import { APP_VERSION } from "@arroxy/contract/handshake";
 import { Core, daemon, raw, refused } from "./fixed.ts";
 import { addCommand, planCommand } from "./follow.ts";
 import { answerCommand } from "./questions.ts";
-import { fromSchema, offeredCommand } from "./tree.ts";
+import { changedLines, fromSchema, headline, offeredCommand } from "./tree.ts";
 import {
   doneAsking,
   emit,
@@ -52,7 +52,7 @@ import { thisInstall } from "@arroxy/os/installKind";
 import { checkout } from "@arroxy/os/dataFolder";
 import type * as Adapter from "@arroxy/mcp/main";
 import { everyProfileName, noNames } from "@arroxy/client/names";
-import { Offered, plainWording, Wording, wordingOf } from "./words.ts";
+import { ChangedLines, Headline, Offered, plainWording, Wording, wordingOf } from "./words.ts";
 
 const about = "Download and manage downloads through the Arroxy core";
 const make = <S extends ReadonlyArray<Command.Command<any, any, any, any, any>>>(
@@ -73,12 +73,16 @@ const offline = make([daemon, mcpListed()]);
 // The everyday jobs, for the help of a CLI that has the core's commands.
 const everyday = [
   // A link that works as it is, so a newcomer can paste it and see it
-  // download: YouTube's first video, 19 seconds, public since 2005.
+  // download: YouTube's first video, 19 seconds, public since 2005.  Quoted,
+  // since zsh refuses its `?` unquoted.
   {
-    command: "arroxy add https://www.youtube.com/watch?v=jNQXAC9IVRw",
+    command: "arroxy add 'https://www.youtube.com/watch?v=jNQXAC9IVRw'",
     description: "Download it, following it to the end",
   },
-  { command: "arroxy plan <link>", description: "See what it holds, without downloading" },
+  {
+    command: "arroxy plan --look-up <link>",
+    description: "See what it holds, without downloading",
+  },
   { command: "arroxy task list", description: "Your downloads" },
   { command: "arroxy task pause <id>", description: "Pause one; resume, cancel and retry alike" },
   {
@@ -123,6 +127,34 @@ const valueOfBoolean = (argv: ReadonlyArray<string>, event: { helpDoc: HelpDoc.H
       ...(stray.length > 0 ? [new CliError.UnexpectedArgument({ arguments: stray })] : []),
     ];
   };
+};
+// A flag the command doesn't have may take a value, which the parse then
+// reads as a command: that word is the unknown flag's, so only the flag's
+// error is said.
+const notValueOfUnknown = (
+  argv: ReadonlyArray<string>,
+  errors: ReadonlyArray<CliError.CliError>,
+) => {
+  const unknown = new Set(
+    errors.flatMap((e) => (e._tag === "UnrecognizedOption" ? [e.option] : [])),
+  );
+  return (e: CliError.CliError) =>
+    e._tag !== "UnknownSubcommand" || !unknown.has(argv[argv.indexOf(e.subcommand) - 1] ?? "");
+};
+// The other way round: the flags after a mistyped command are that command's,
+// as `--value` is `setting set speed_limit`'s, so only the command's error is
+// said.
+const notFlagOfUnknown = (
+  argv: ReadonlyArray<string>,
+  errors: ReadonlyArray<CliError.CliError>,
+) => {
+  const commands = errors.flatMap((e) =>
+    e._tag === "UnknownSubcommand" ? [argv.indexOf(e.subcommand)] : [],
+  );
+  const first = Math.min(...commands.filter((i) => i >= 0));
+  return (e: CliError.CliError) =>
+    e._tag !== "UnrecognizedOption" ||
+    !(argv.findIndex((w) => w === e.option || w.startsWith(`${e.option}=`)) > first);
 };
 const suggested = (sentence: string, close: ReadonlyArray<string>) =>
   close.length === 0
@@ -179,8 +211,10 @@ const presenterFor = (argv: ReadonlyArray<string>): CliOutput.Presenter => ({
   present: (event) =>
     event._tag === "InvalidInvocation"
       ? Effect.flatMap(asksJson(argv).pipe(Effect.provide(NodeServices.layer)), (json) => {
+          const said = event.errors.filter(notValueOfUnknown(argv, event.errors));
           const lines = () =>
-            event.errors
+            said
+              .filter(notFlagOfUnknown(argv, said))
               .flatMap(valueOfBoolean(argv, event))
               .map(lineOf(event.commandPath, event.helpDoc.flags));
           const errors = json ? inEnglish(lines) : lines();
@@ -205,10 +239,17 @@ const presenterFor = (argv: ReadonlyArray<string>): CliOutput.Presenter => ({
       : CliOutput.defaultPresenter.present(event),
 });
 
+// effect/cli's own global flags that do something here: its `--wizard`
+// asks y/N for every flag a command has, ignoring `--no-input`, and its
+// `--log-level` sets the level of logs this CLI never writes.
+const cliConfig = CliConfig.layer({
+  builtIns: [GlobalFlag.Help, GlobalFlag.Version, GlobalFlag.Completions],
+});
+
 // The words that name a command: neither a flag nor the value of a global
-// flag that takes one, effect/cli's `--log-level` and `--completions`
-// (GlobalFlag.BuiltIns); this CLI's own global flags take none.
-const valued = ["--log-level", "--completions"];
+// flag that takes one, effect/cli's `--completions`; this CLI's own global
+// flags take none.
+const valued = ["--completions"];
 const words = (argv: ReadonlyArray<string>) =>
   argv.filter((a, i) => !a.startsWith("-") && !valued.includes(argv[i - 1] ?? ""));
 const help = (argv: ReadonlyArray<string>) => argv.includes("--help") || argv.includes("-h");
@@ -272,8 +313,11 @@ export const online = (view: SchemaView, argv: ReadonlyArray<string>) => {
     ),
     Effect.provideService(Wording, wordingOf(view.names, view.choices)),
     Effect.provideService(Offered, (record, action) => offeredCommand(view, record, action)),
+    Effect.provideService(Headline, headline),
+    Effect.provideService(ChangedLines, (r, changed, w) => changedLines(view, r, changed, w)),
     Effect.updateService(Core, forText),
     Effect.provide(CliOutput.layerPresenter(presenterFor(argv))),
+    Effect.provide(cliConfig),
   );
 };
 
@@ -357,7 +401,7 @@ const mcpHelp = (command: string) => {
 };
 
 // `start` is how a run from the app opens it when no core runs, which a test sets.
-export const program = (argv: ReadonlyArray<string>, start?: Start) =>
+export const program = (argv: ReadonlyArray<string>, start: Start | undefined = appStart) =>
   Effect.scoped(
     Effect.gen(function* () {
       const first = words(argv)[0];
@@ -374,11 +418,8 @@ export const program = (argv: ReadonlyArray<string>, start?: Start) =>
       // without the core's commands.  A command's own help is its schema's,
       // so it opens the app as any command does.
       const json = yield* asksJson(argv);
-      const session = yield* openSession(
-        folder,
-        { look: helps && first === undefined, json },
-        start,
-      ).pipe(
+      const look = helps && first === undefined;
+      const session = yield* openSession(folder, { look, json }, start).pipe(
         Effect.map((s) => s as typeof s | undefined),
         Effect.catch((e) =>
           helps
@@ -388,7 +429,11 @@ export const program = (argv: ReadonlyArray<string>, start?: Start) =>
               Command.runWith(
                 make(
                   [daemon, mcpListed()],
-                  [about, "", ...commandsNeedCore(e, folder).split("\n")].join("\n  "),
+                  [
+                    about,
+                    "",
+                    ...commandsNeedCore(e, folder, look && start !== undefined).split("\n"),
+                  ].join("\n  "),
                   everyday,
                 ),
                 { version: APP_VERSION },
@@ -433,11 +478,13 @@ export const program = (argv: ReadonlyArray<string>, start?: Start) =>
           noCore(e, folder).pipe(Effect.provideService(Json, json)),
         ),
         Effect.provideService(Core, session),
+        Effect.provideService(OpensApp, start !== undefined),
       );
     }),
   ).pipe(
     Effect.ensuring(doneAsking),
     Effect.provide(CliOutput.layerPresenter(presenterFor(argv))),
+    Effect.provide(cliConfig),
     Effect.provide(NodeServices.layer),
   );
 

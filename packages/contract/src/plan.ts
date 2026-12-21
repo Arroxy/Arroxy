@@ -16,6 +16,7 @@ import {
   FormatId,
   Instant,
   ItemKey,
+  LayerCode,
   Offset,
   PartId,
   Path,
@@ -35,8 +36,11 @@ import {
   arr,
   enumOf,
   nullOr,
+  OwnJsonObject,
   oneOf,
   opt,
+  optDescribed,
+  reqDescribed,
   struct,
   tagged,
   Yes,
@@ -178,9 +182,21 @@ export const InputPlan = struct({
   cleaned: opt(SiteText),
   site: opt(SiteKey),
   taken: Schema.Boolean, // a downloader takes it
-  names: opt(enumOf("LinkNames", { item: "An item", list: "A list", both: "An item in a list" })),
-  // For a link that names a list: its kind, what its site calls its entries
-  // and, when the link shows it, its key.
+  // What the link names; `unsaid` when it doesn't say whether it is an item
+  // or a list, as a link of a site no rule claims or a path its site's rule
+  // doesn't know, which the core reads as one item until its look-up finds
+  // out, or as a gallery where `list` says so.
+  names: opt(
+    enumOf("LinkNames", {
+      item: "An item",
+      list: "A list",
+      both: "An item in a list",
+      unsaid: "The link doesn't say whether it is an item or a list",
+    }),
+  ),
+  // For a link that names a list, or that doesn't say and is read as one:
+  // its kind, what its site calls its entries and, when the link shows it,
+  // its key.
   list: opt(struct({ kind: ListKind, entryWord: EntryWord, key: opt(ItemKey) })),
   ignored: opt(coded("IgnoredCode", ignored, IgnoredCode)),
   repeatOf: opt(Schema.Int), // index of an earlier input leading to the same download
@@ -190,7 +206,8 @@ export const InputPlan = struct({
   // most such pages hold nothing to download.
   unclaimed: opt(Yes),
   // For a link whose item `recognize` names: what the library and the queue
-  // already hold for it, so a re-paste shows as had or queued at once.
+  // already hold for it, quiet look-ups' tasks included; `verdict` says
+  // what that means for a new add.
   item: opt(
     struct({
       key: ItemKey,
@@ -198,9 +215,18 @@ export const InputPlan = struct({
       tasks: arr(TaskId), // unended
     }),
   ),
+  // What a new add of the link would repeat, which a client shows as the
+  // core says and never works out from `item`: `in_downloads`, an unended
+  // task of the item that Downloads shows (`task`, the earliest), which a
+  // look-up waiting for its Download, the asking paste's own row among
+  // them, never is; else `had`, the library has a result of it, as a page
+  // row's `downloaded` (`RowHave`) counts one.  A second add still goes by its duplicates
+  // choice; this only says so first.  Absent for a light plan, as `item` is.
+  verdict: opt(oneOf([tagged("in_downloads", { task: TaskId }), tagged("had", {})])),
   // The adds a person can make of this link alone, none when no
   // downloader takes it: Download, or the item and the list each said
-  // outright, then Choose first and Add paused.
+  // outright; Download again where `verdict` is set; then Choose first and
+  // Add paused.
   actions: arr(Action),
 });
 
@@ -297,18 +323,18 @@ export const PartPick = annotate(
 // entry the question shows that the draft gives a profile, by a row or
 // `profile`, kept or not, with its verdict under that profile (`out`
 // absent: that profile keeps it) and whether its result is one the add's
-// duplicates choice skips there (`had`).  An entry the draft names that
-// the question doesn't show, which the answer refuses, counts nowhere, the
-// rest counted as the answer would take them without it, and is in
-// `entries` as `not_shown` only when a row gives it a profile.
+// duplicates choice skips there (`had`).  An entry the draft keeps that
+// the question doesn't show counts one in its profile's group, whose count
+// is then not known, since the walk may never list it and its filters
+// judge it only then.
 // `preselected`, when the draft gives entries profiles: the shown entries
 // its preselection keeps, with the entries it gives profiles judged under
 // them and each taking a place of the list's how many, in listing order, so
 // a client ticks those and not what the listed records' `preselected` says,
 // which judges every entry under the download's profile; `preselectsRest`
 // then says whether that preselection also takes the entries not listed
-// yet, as the question's prompt does without profiles.  The total stays the
-// Accept's `size`.
+// yet, and `preselectsRestUpTo` the most of them it takes, as the question's
+// prompt does without profiles.  The total stays the Accept's `size`.
 export const Screened = annotate(
   struct({
     byProfile: arr(
@@ -328,11 +354,22 @@ export const Screened = annotate(
     ),
     preselected: opt(arr(EntryId)),
     preselectsRest: opt(Yes),
+    preselectsRestUpTo: opt(Tallied),
   }),
   { identifier: "Screened" },
 );
 
 // One task the input or draft would make, or one a draft changes.
+/** What a remake in place can't do yet, by `plan`'s `notBuilt` code, in the core's words. */
+export const remakeNotBuilt = {
+  untag_loudness: "Taking the loudness tags out of the file",
+  embed_subtitles: "Embedding subtitles the file doesn't hold",
+  embed_cover: "Embedding a cover the file doesn't hold",
+  embed_chapters: "Embedding chapters the file doesn't hold",
+  unsquare_cover: "Turning a square cover back to its shape as served",
+  repack: "A container that would re-encode or drop one of the file's streams",
+} as const;
+
 export const Planned = annotate(
   struct({
     input: opt(InputPlan),
@@ -345,6 +382,49 @@ export const Planned = annotate(
       none: "No offer: what recognize names only",
     }),
     sample: opt(LibraryType),
+    // For an action on a result: what the core would make of it from its
+    // choices, which also decide whether `add` takes it (ARCHITECTURE.md,
+    // Library): a copy beside the file, the file remade in place, nothing,
+    // the choices changing nothing of it, or a remake this core can't make
+    // yet, which `add` refuses `not_built`; `notBuilt` says what, which a
+    // client words.
+    outcome: opt(
+      enumOf("ActionOutcome", {
+        copy: "A copy made beside the file",
+        in_place: "The file remade in place, the old one sent to the trash",
+        nothing: "The choices change nothing of the file",
+        not_built: "A remake in place this core can't make yet",
+      }),
+    ),
+    notBuilt: opt(enumOf("RemakeNotBuilt", remakeNotBuilt)),
+    // For an action on a result: each pass a layer beyond the action's own
+    // choices adds to a copy, such as a profile that converts, with the choices
+    // that ask for it.  The dialog names it ("also from the profile"), and
+    // turning it off writes `off` in the add's own layer alone, never in
+    // the layer they come from.
+    also: opt(
+      arr(
+        struct({
+          pass: enumOf("PlanPass", {
+            cut: "Cuts a section",
+            audio: "Makes the sound alone",
+            convert: "Converts the picture or sound",
+            loudness: "Tags or adjusts the loudness",
+            split: "Splits at the chapters",
+            embed: "Embeds tags, subtitles or a cover",
+          }),
+          from: LayerCode,
+          choices: arr(ChoiceKey),
+          // What the add's own layer writes to turn the pass off: a value
+          // for each of `choices`, to merge into the draft's choices.
+          off: OwnJsonObject,
+          // Present when the add's own layer turns the pass off now (an
+          // action named for a change to this file turns its layers'
+          // passes off): what it writes to turn the pass on again.
+          on: opt(OwnJsonObject),
+        }),
+      ),
+    ),
     profile: nullOr(ProfileUsed), // null: a draft of your defaults, which no profile reads
     // For a link of an add's draft: where its profile came from.
     profileFrom: opt(ProfileFrom),
@@ -366,7 +446,9 @@ export const Planned = annotate(
     size: opt(struct({ bytes: Bytes, estimate: opt(Yes), partial: opt(Yes) })),
     // Under Convert, once the offer is known: the file each height and
     // range gives in the codec Convert makes, which the picker shows in
-    // place of the site's streams.  Highest first, SDR before HDR; none HDR
+    // place of the site's streams.  A card's height is the picture's size,
+    // its shorter side, so a 720 by 1280 portrait video's card is 720.
+    // Highest first, SDR before HDR; none HDR
     // for H.264, whose file is SDR.  `source`, the format the card's pick
     // takes, the target's own where the site serves it there, and `parts`,
     // what that pick takes, as `quality.formats` names it; `converts`,
@@ -432,7 +514,16 @@ const PlanOffer = oneOf([
 // up, in `inputs`, with no plan per link, for a text or file of thousands
 // of links (Several links, the CLI's `--from`); refused beside an edit.
 export const PlanPayload = struct({
-  of: oneOf([tagged("links", { inputs: arr(Input) }), AddDraft, EditDraft]),
-  light: opt(Yes),
-  offer: opt(PlanOffer),
+  of: reqDescribed(
+    oneOf([tagged("links", { inputs: arr(Input) }), AddDraft, EditDraft]),
+    "What to plan: links, or the add or edit call a client is about to send",
+  ),
+  light: optDescribed(
+    Yes,
+    "true: only what each link is and the Look up, for thousands of links; refused beside an edit",
+  ),
+  offer: optDescribed(
+    PlanOffer,
+    "What to plan against: a library type's sample, or one input; absent, what is known, else the sample",
+  ),
 });

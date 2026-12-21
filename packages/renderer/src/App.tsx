@@ -25,9 +25,9 @@ import {
   SidebarSeparator,
 } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { Mark } from "@/components/hint";
 import { Spinner } from "@/components/ui/spinner";
-import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
 import { Split } from "@/components/split";
 import { Bar } from "@/components/task-bits";
@@ -36,7 +36,8 @@ import { useEditHost } from "@/screens/profiles/useEditHost";
 import { EditLayerCtx } from "@/view/editLayer";
 import { MOBILE_BREAKPOINT, useIsMobile } from "@/hooks/use-mobile";
 import { type Action, StoreProvider, type Toast, useAdds, useNamedTasks, useStore } from "@/store";
-import { useText } from "@/i18n";
+import { dirOf, useText } from "@/i18n";
+import { useTranslation } from "react-i18next";
 import { showLanguage } from "@/lib/i18n";
 import { QueueScreen } from "@/screens/queue/QueueScreen";
 import { DoneScreen } from "@/screens/done/DoneScreen";
@@ -52,18 +53,23 @@ import { Feedback, useFeedbackForm } from "@/screens/feedback/Feedback";
 import { UpgradeImport } from "@/screens/upgrade/UpgradeImport";
 import { GoBack } from "@/screens/upgrade/GoBack";
 import { WhatsNew } from "@/screens/upgrade/WhatsNew";
+import { ActionPane } from "@/screens/actions/ActionPane";
 import { SidebarAsk } from "@/screens/feedback/AskCard";
 import { StartupScreen } from "@/screens/startup/StartupScreen";
 import { FirstStart, welcomeOf } from "@/screens/firstStart/FirstStart";
 import { Gallery } from "@/screens/startup/Gallery";
 import { type Came, type Step, TaskDetails } from "@/screens/details/TaskDetails";
 import { type PasteShows, PastePaneContext, PastePaneSlot } from "@/screens/queue/pastePane";
+import { AddFlowProvider } from "@/screens/queue/addFlow";
 import { type Answered, nextAsking, noteAnswered } from "@/view/steps";
 import { paneName } from "@/screens/details/paneName";
 import { useAct, useActionText } from "@/view/action";
 import { PickProvider } from "@/view/pick";
 import { bytesText } from "@/view/task";
-import { ClaimToasts, SaidLines, toastDuration } from "@/view/said";
+import { SaidLines, ToastPlace, toastDuration } from "@/view/said";
+import { LAYER_PAD, ToastButtonRow } from "@/components/toast-parts";
+import { useLineText } from "@/view/refused";
+import type { ExploreToasts } from "@arroxy/client/explore";
 import {
   type At,
   FeedbackCtx,
@@ -71,13 +77,15 @@ import {
   GoCtx,
   ImportPaneCtx,
   NotesPaneCtx,
+  ActionPaneCtx,
+  type ActionShown,
   type Screen,
 } from "@/view/nav";
+import { MainFeet, useMainFootHeight } from "@/components/main-foot";
 import { useMenu } from "@/useMenu";
 import { useZoomKeys } from "@/zoomKeys";
 import { paintTheme, rememberShown } from "@/view/theme";
 import { paintZoom } from "@/view/zoom";
-import { needsYouCount } from "@/view/queueLine";
 import { useFinishedUnseen } from "@/view/seen";
 import { useCommandKeys } from "@/commands/dispatch";
 
@@ -86,12 +94,25 @@ export function App() {
   if (import.meta.env.DEV && location.hash === "#gallery") return <Gallery />;
   return (
     <StoreProvider>
-      <TooltipProvider>
-        <PickProvider>
-          <Window />
-        </PickProvider>
-      </TooltipProvider>
+      <Directed>
+        <TooltipProvider>
+          <PickProvider>
+            <Window />
+          </PickProvider>
+        </TooltipProvider>
+      </Directed>
     </StoreProvider>
+  );
+}
+
+/** Base UI's controls in the direction of the language shown, so a slider runs from its start. */
+function Directed({ children }: { children: ReactNode }) {
+  // The language's direction alone, as `useText` reads it, without the rest of the window's text.
+  const { i18n: shown } = useTranslation();
+  return (
+    <DirectionProvider direction={dirOf(shown.resolvedLanguage ?? shown.language)}>
+      {children}
+    </DirectionProvider>
   );
 }
 
@@ -129,48 +150,65 @@ const keepSidebar = (open: boolean) => {
 /** What first start sits in: the window's look as the user sets it, over nothing else. */
 function FirstStartWindow({ children }: { children: ReactNode }) {
   usePrefs();
-  // Toasts rise above the footer, with no sidebar beside them.
-  const where = {
-    "--toast-start": "1rem",
-    "--toast-bottom": "calc(var(--spacing) * 12 + 1rem)",
-  } as CSSProperties;
+  // Toasts show with no sidebar beside them, and rise above the footer, which says its height.
+  const where = { "--toast-start": "1rem" } as CSSProperties;
   return (
     <div className="h-screen" style={where}>
       {children}
-      <Toasts held={false} />
+      <Toasts over={false} />
     </div>
   );
 }
 
 /**
  * The queue's one figure: what is left and about how long, while anything
- * runs.  Its words are the downloads' sizes; its bar how far the work is,
- * merges and conversions counted (`share`).
+ * runs.  Its words say what the queue does, as the core says it (`waiting`):
+ * Paused while the queue is paused or all that is left is, by Pause
+ * downloads or by its own button, the sizes alone while all that is left
+ * waits and some of it on you, and Downloading otherwise; then the
+ * downloads' sizes, and how many it leaves out for theirs.  Its bar says
+ * how far the work is (`share`), which follows them.
  */
 function QueueFigure() {
   const s = useStore();
   const x = useText();
   const p = s.queue.progress;
   if (!p) return null;
+  const doing =
+    s.queue.want === "paused" || s.queue.waiting === "paused"
+      ? "paused"
+      : s.queue.waiting === "you"
+        ? undefined
+        : "downloading";
   const known = p.done !== undefined && p.total !== undefined && p.total > 0;
-  const text = known
+  const figure = known
     ? x.t(p.eta ? "nav.figureEta" : "nav.figure", {
         done: x.bytes(p.done!),
         total: bytesText(x, p.total!, p.estimate === true),
         eta: p.eta ? x.due(p.eta) : "",
       })
-    : x.t("nav.figureUnknown");
+    : "";
+  const said = !known
+    ? x.t("nav.figureUnknown")
+    : doing === undefined
+      ? figure
+      : x.t(doing === "paused" ? "nav.figurePaused" : "nav.figureDownloading", { figure });
+  // The downloads it leaves out for their sizes, as the core counts them.
+  const text =
+    known && s.queue.unsized !== undefined
+      ? x.t("nav.figureUnsized", { figure: said, count: s.queue.unsized })
+      : said;
   const bar = known ? (
     <Bar
       ratio={p.share ?? p.done! / p.total!}
-      tone={s.queue.want === "paused" ? "paused" : "running"}
+      tone={doing === "paused" ? "paused" : "running"}
       label={x.t("nav.figureLabel")}
     />
   ) : null;
   return (
     <>
       <div className="flex flex-col gap-1.5 px-2 pb-1 group-data-[collapsible=icon]:hidden">
-        <span className="text-xs text-muted-foreground tabular-nums">{text}</span>
+        <span className="text-xs text-pretty text-muted-foreground tabular-nums">{text}</span>
         {bar}
       </div>
       {/* Collapsed, the bar alone, its words in its hint. */}
@@ -189,29 +227,45 @@ function Window() {
   useCommandKeys();
   const [screen, setScreen] = useState<Screen>("queue");
   const [at, setAt] = useState<At>({});
+  // Each go is a visit of its own, so going again where the window already is (a coming
+  // feature's thumb pressed twice) opens that page afresh.
+  const [visit, setVisit] = useState(0);
   const go = (to: Screen, where: At = {}) => {
     setAt(where);
     setScreen(to);
+    setVisit((v) => v + 1);
   };
-  // Whether Explore's toolbar says the toasts (ClaimToasts).
-  const [claimed, setClaimed] = useState(false);
+  // Whether Explore's page shows, the toasts then over it (ToastPlace).
+  const [over, setOver] = useState(false);
   const s = useStore();
   // First start covers the whole window while this device's `welcome` notice
   // stands; See what's new at its end opens What's new beside the queue.
   const first = s.connection._tag === "ready" ? welcomeOf(s.device) : undefined;
   const [news, setNews] = useState(false);
-  if (first !== undefined)
-    return (
-      <FirstStartWindow>
-        <FirstStart notice={first.notice} welcome={first.welcome} onWhatsNew={setNews} />
-      </FirstStartWindow>
-    );
   return (
-    <GoCtx.Provider value={go}>
-      <ClaimToasts.Provider value={setClaimed}>
-        <Frame screen={screen} at={at} setScreen={go} claimed={claimed} notes={news} />
-      </ClaimToasts.Provider>
-    </GoCtx.Provider>
+    <MainFeet>
+      {first !== undefined ? (
+        <FirstStartWindow>
+          <FirstStart notice={first.notice} welcome={first.welcome} onWhatsNew={setNews} />
+        </FirstStartWindow>
+      ) : (
+        <GoCtx.Provider value={go}>
+          {/* The add bar's work outlives Downloads and a reconnect: above both. */}
+          <AddFlowProvider here={screen === "queue"} goHere={() => go("queue")}>
+            <ToastPlace.Provider value={setOver}>
+              <Frame
+                screen={screen}
+                at={at}
+                visit={visit}
+                setScreen={go}
+                over={over}
+                notes={news}
+              />
+            </ToastPlace.Provider>
+          </AddFlowProvider>
+        </GoCtx.Provider>
+      )}
+    </MainFeet>
   );
 }
 
@@ -232,14 +286,18 @@ const DevScenariosScreen = DEV_APP
 function Frame({
   screen,
   at,
+  visit,
   setScreen,
-  claimed,
+  over,
   notes,
 }: {
   screen: Screen;
   at: At;
+  /** Counts the window's goes: a page keyed by it opens afresh on each. */
+  visit: number;
   setScreen: (s: Screen, at?: At) => void;
-  claimed: boolean;
+  /** Explore's page shows (ToastPlace). */
+  over: boolean;
   /** What's new opens with the window. */
   notes: boolean;
 }) {
@@ -276,6 +334,8 @@ function Frame({
   const [goBackOpen, setGoBackOpen] = useState(false);
   // What's new, which the release-notes action opens beside any screen.
   const [notesOpen, setNotesOpen] = useState(notes);
+  // An action on a downloaded file, which a row's menu opens beside any screen.
+  const [actionShown, setActionShown] = useState<ActionShown>();
   // Only one shows at a time: opening the pane leaves the details. Stable, since
   // the paste bar closes the pane when it unmounts.
   const showPaste = useCallback((what: PasteShows | undefined) => {
@@ -286,6 +346,7 @@ function Frame({
       setImportOpen(false);
       setGoBackOpen(false);
       setNotesOpen(false);
+      setActionShown(undefined);
     }
     setPasteShows(what);
   }, []);
@@ -319,6 +380,7 @@ function Frame({
       setImportOpen(false);
       setGoBackOpen(false);
       setNotesOpen(false);
+      setActionShown(undefined);
       setFeedbackOpen(true);
     });
   }, [hold]);
@@ -337,6 +399,7 @@ function Frame({
         setFeedbackOpen(false);
         setGoBackOpen(false);
         setNotesOpen(false);
+        setActionShown(undefined);
         setImportOpen(true);
       },
     }),
@@ -352,6 +415,7 @@ function Frame({
         setFeedbackOpen(false);
         setImportOpen(false);
         setGoBackOpen(false);
+        setActionShown(undefined);
         setNotesOpen(true);
       },
     }),
@@ -367,14 +431,31 @@ function Frame({
         setFeedbackOpen(false);
         setImportOpen(false);
         setNotesOpen(false);
+        setActionShown(undefined);
         setGoBackOpen(true);
       },
     }),
     [goBackOpen],
   );
+  const actionPane = useMemo(
+    () => ({
+      shown: actionShown,
+      show: (a: ActionShown) => {
+        setSelected(undefined);
+        setSteps(undefined);
+        setPasteShows(undefined);
+        setFeedbackOpen(false);
+        setImportOpen(false);
+        setGoBackOpen(false);
+        setNotesOpen(false);
+        setActionShown(a);
+      },
+    }),
+    [actionShown],
+  );
   // The editor of a profile or your defaults covers the side pane, whatever it shows, which
   // stays as it is under it; anything that takes the side pane after the editor opened ends it.
-  const paneNow = `${screen}|${selected ?? ""}|${pasteShows ?? ""}|${feedbackOpen}|${importOpen}|${goBackOpen}|${notesOpen}`;
+  const paneNow = `${screen}|${selected ?? ""}|${pasteShows ?? ""}|${feedbackOpen}|${importOpen}|${goBackOpen}|${notesOpen}|${actionShown ? `${actionShown.result.ref.id} ${actionShown.action.code}` : ""}`;
   const paneAtOpen = useRef(paneNow);
   const edit = useEditHost(() => {
     paneAtOpen.current = paneNow;
@@ -411,6 +492,7 @@ function Frame({
       setImportOpen(false);
       setGoBackOpen(false);
       setNotesOpen(false);
+      setActionShown(undefined);
     }
     setSelected(id);
     setOwner(screen);
@@ -422,6 +504,12 @@ function Frame({
           : undefined,
     );
   };
+  // A download another screen shows, as Watch's Show does: its details open where it lands,
+  // focus on them, as a Choose… opens them.
+  useEffect(() => {
+    if (at.task !== undefined) select(at.task, [at.task]);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- once per go, not per render
+  }, [at]);
   const go = (id: string, came: Came) => {
     setSelected(id);
     setSteps((st) => st && { ids: st.ids, came });
@@ -495,222 +583,244 @@ function Frame({
         <ImportPaneCtx.Provider value={importPane}>
           <GoBackPaneCtx.Provider value={goBackPane}>
             <NotesPaneCtx.Provider value={notesPane}>
-              <SidebarProvider
-                noSheet
-                className="h-svh"
-                open={open}
-                onOpenChange={(o) => {
-                  setOpen(o);
-                  keepSidebar(o);
-                }}
-                style={{ "--sidebar-width": "12.5rem" } as React.CSSProperties}
-              >
-                <Sidebar
-                  side={x.dir === "rtl" ? "right" : "left"}
-                  collapsible="icon"
-                  role="navigation"
-                  aria-label={x.t("app.name")}
+              <ActionPaneCtx.Provider value={actionPane}>
+                <SidebarProvider
+                  noSheet
+                  className="h-svh"
+                  open={open}
+                  onOpenChange={(o) => {
+                    setOpen(o);
+                    keepSidebar(o);
+                  }}
+                  style={{ "--sidebar-width": "12.5rem" } as React.CSSProperties}
                 >
-                  <ScreensNav
-                    screen={screen}
-                    at={at}
-                    go={setScreen}
-                    needs={needsYouCount(s.queue)}
-                    unseen={unseen}
-                  />
-                  <SidebarFooter>
-                    <SidebarSeparator />
-                    <QueueFigure />
-                    <SidebarAsk />
-                    <SidebarMenu>
-                      {offered ? (
-                        <SidebarMenuItem>
-                          <NavButton
-                            isActive={feedbackOpen}
-                            className="data-active:text-sidebar-primary"
-                            onClick={openFeedback}
-                            tooltip={x.t("nav.feedback")}
-                          >
-                            <MessageSquare aria-hidden />
-                            <span>{x.t("nav.feedback")}</span>
-                          </NavButton>
-                        </SidebarMenuItem>
-                      ) : null}
-                      {DevScenariosItem === undefined ? null : (
-                        <Suspense fallback={null}>
-                          <DevScenariosItem
-                            active={screen === "scenarios"}
-                            onClick={() => setScreen("scenarios")}
-                          />
-                        </Suspense>
-                      )}
-                      <SettingsEntry
-                        active={screen === "settings"}
-                        onClick={() => setScreen("settings")}
-                      />
-                    </SidebarMenu>
-                  </SidebarFooter>
-                  {/* No rail on the sidebar's edge: shadcn's looks like a resize
+                  <Sidebar
+                    side={x.dir === "rtl" ? "right" : "left"}
+                    collapsible="icon"
+                    role="navigation"
+                    aria-label={x.t("app.name")}
+                  >
+                    <ScreensNav
+                      screen={screen}
+                      at={at}
+                      go={setScreen}
+                      needs={s.queue.needsYou}
+                      unseen={unseen}
+                    />
+                    <SidebarFooter>
+                      <SidebarSeparator />
+                      <QueueFigure />
+                      <SidebarAsk />
+                      <SidebarMenu>
+                        {offered ? (
+                          <SidebarMenuItem>
+                            <NavButton
+                              isActive={feedbackOpen}
+                              className="data-active:text-sidebar-primary"
+                              onClick={openFeedback}
+                              tooltip={x.t("nav.feedback")}
+                            >
+                              <MessageSquare aria-hidden />
+                              <span>{x.t("nav.feedback")}</span>
+                            </NavButton>
+                          </SidebarMenuItem>
+                        ) : null}
+                        {DevScenariosItem === undefined ? null : (
+                          <Suspense fallback={null}>
+                            <DevScenariosItem
+                              active={screen === "scenarios"}
+                              onClick={() => setScreen("scenarios")}
+                            />
+                          </Suspense>
+                        )}
+                        <SettingsEntry
+                          active={screen === "settings"}
+                          onClick={() => setScreen("settings")}
+                        />
+                      </SidebarMenu>
+                    </SidebarFooter>
+                    {/* No rail on the sidebar's edge: shadcn's looks like a resize
               handle in either state, yet only toggles, which the header's
               sidebar button and its shortcut already do. */}
-                </Sidebar>
-                <SidebarInset className="flex min-h-0 min-w-0 flex-row overflow-hidden">
-                  {s.connection._tag !== "ready" ? (
-                    <StartupScreen c={s.connection} />
-                  ) : (
-                    <PastePaneContext.Provider
-                      value={{
-                        shows: pasteShows,
-                        show: showPaste,
-                        hide: hidePaste,
-                        slot: thisSlot,
-                        form: thisForm,
-                        writing: pasteWriting,
-                        setWriting: setPasteWriting,
-                      }}
-                    >
-                      <Split
-                        label={
-                          edit.shown
-                            ? x.t("profiles.editLabel")
-                            : feedbackOpen
-                              ? x.t("feedback.title")
-                              : importOpen
-                                ? x.t("upgradeImport.title")
-                                : goBackOpen
-                                  ? x.t("goBack.title")
-                                  : notesOpen
-                                    ? x.t("whatsNew.title")
-                                    : !picked && pasteShows
-                                      ? x.t(
-                                          pasteShows === "several"
-                                            ? "several.title"
-                                            : pasteShows === "paste"
-                                              ? "pastePane.label"
-                                              : "add.choicesLabel",
-                                        )
-                                      : picked && paneName(picked)
-                                        ? x.t(paneName(picked)!.key, paneName(picked)!.values)
-                                        : x.t("details.label")
-                        }
-                        back={x.t("pane.backTo", {
-                          screen: x.t(`nav.${screen === "scenarios" ? "queue" : screen}`),
-                        })}
-                        main={
-                          <CrashGuard part={screen} at={JSON.stringify(at)}>
-                            {screen === "queue" ? (
-                              <QueueScreen
-                                selected={selected}
-                                onSelect={select}
-                                finished={unseen}
-                              />
-                            ) : screen === "done" ? (
-                              <DoneScreen selected={selected} onSelect={select} />
-                            ) : screen === "profiles" ? (
-                              <ProfilesScreen key={at.profile} at={at.profile} />
-                            ) : screen === "signIns" ? (
-                              <SignInsScreen />
-                            ) : screen === "explore" ? (
-                              <ExploreScreen />
-                            ) : screen === "agents" ? (
-                              <AgentsScreen />
-                            ) : screen === "coming" ? (
-                              <ComingPage
-                                key={`${at.coming}${at.ask === true ? " asking" : ""}`}
-                                id={at.coming}
-                                ask={at.ask === true}
-                                go={setScreen}
-                              />
-                            ) : screen === "scenarios" && DevScenariosScreen !== undefined ? (
-                              <Suspense fallback={null}>
-                                <DevScenariosScreen />
-                              </Suspense>
-                            ) : (
-                              <SettingsScreen key={at.settings} at={at.settings} />
-                            )}
-                          </CrashGuard>
-                        }
-                        side={
-                          !edit.shown &&
-                          !feedbackOpen &&
-                          !importOpen &&
-                          !goBackOpen &&
-                          !notesOpen &&
-                          !picked &&
-                          !(pasteShows && screen === "queue") ? null : (
-                            <>
-                              {/* Under the editor, the pane it covers stays as it is, out of reach. */}
-                              <div
-                                className={edit.shown ? "hidden" : "contents"}
-                                inert={edit.shown !== undefined}
-                              >
-                                {/* A pane's own close is in what failed, so its message closes it. */}
-                                <CrashGuard
-                                  part={
-                                    feedbackOpen
-                                      ? "pane:feedback"
-                                      : importOpen
-                                        ? "pane:import"
-                                        : goBackOpen
-                                          ? "pane:goBack"
-                                          : notesOpen
-                                            ? "pane:notes"
-                                            : picked
-                                              ? "pane:details"
-                                              : "pane:paste"
-                                  }
-                                  {...(picked ? { at: picked.ref.id } : {})}
-                                  feedback={!feedbackOpen}
-                                  close={() => {
-                                    setFeedbackOpen(false);
-                                    setImportOpen(false);
-                                    setGoBackOpen(false);
-                                    setNotesOpen(false);
-                                    setPasteShows(undefined);
-                                    select(undefined);
-                                  }}
+                  </Sidebar>
+                  <SidebarInset className="flex min-h-0 min-w-0 flex-row overflow-hidden">
+                    {s.connection._tag !== "ready" ? (
+                      <StartupScreen c={s.connection} />
+                    ) : (
+                      <PastePaneContext.Provider
+                        value={{
+                          shows: pasteShows,
+                          show: showPaste,
+                          hide: hidePaste,
+                          slot: thisSlot,
+                          form: thisForm,
+                          writing: pasteWriting,
+                          setWriting: setPasteWriting,
+                        }}
+                      >
+                        <Split
+                          label={
+                            edit.shown
+                              ? x.t("profiles.editLabel")
+                              : feedbackOpen
+                                ? x.t("feedback.title")
+                                : importOpen
+                                  ? x.t("upgradeImport.title")
+                                  : goBackOpen
+                                    ? x.t("goBack.title")
+                                    : notesOpen
+                                      ? x.t("whatsNew.title")
+                                      : actionShown
+                                        ? x.t("actionPane.label")
+                                        : !picked && pasteShows
+                                          ? x.t(
+                                              pasteShows === "several"
+                                                ? "several.title"
+                                                : pasteShows === "paste"
+                                                  ? "pastePane.label"
+                                                  : "add.choicesLabel",
+                                            )
+                                          : picked && paneName(picked)
+                                            ? x.t(paneName(picked)!.key, paneName(picked)!.values)
+                                            : x.t("details.label")
+                          }
+                          back={x.t("pane.backTo", {
+                            screen: x.t(`nav.${screen === "scenarios" ? "queue" : screen}`),
+                          })}
+                          main={
+                            <CrashGuard part={screen} at={JSON.stringify(at)}>
+                              {screen === "queue" ? (
+                                <QueueScreen
+                                  selected={selected}
+                                  onSelect={select}
+                                  finished={unseen}
+                                />
+                              ) : screen === "done" ? (
+                                <DoneScreen selected={selected} onSelect={select} />
+                              ) : screen === "profiles" ? (
+                                <ProfilesScreen key={at.profile} at={at.profile} />
+                              ) : screen === "signIns" ? (
+                                <SignInsScreen
+                                  key={`${at.site}:${at.search === true}`}
+                                  at={at.site}
+                                  search={at.search === true}
+                                />
+                              ) : screen === "explore" ? (
+                                <ExploreScreen />
+                              ) : screen === "agents" ? (
+                                <AgentsScreen />
+                              ) : screen === "coming" ? (
+                                <ComingPage
+                                  key={`${at.coming}${at.ask === true ? ` asking ${visit}` : ""}`}
+                                  id={at.coming}
+                                  ask={at.ask === true}
+                                  go={setScreen}
+                                />
+                              ) : screen === "scenarios" && DevScenariosScreen !== undefined ? (
+                                <Suspense fallback={null}>
+                                  <DevScenariosScreen />
+                                </Suspense>
+                              ) : (
+                                <SettingsScreen key={at.settings} at={at.settings} />
+                              )}
+                            </CrashGuard>
+                          }
+                          side={
+                            !edit.shown &&
+                            !feedbackOpen &&
+                            !importOpen &&
+                            !goBackOpen &&
+                            !notesOpen &&
+                            !actionShown &&
+                            !picked &&
+                            !(pasteShows && screen === "queue") ? null : (
+                              <>
+                                {/* Under the editor, the pane it covers stays as it is, out of reach. */}
+                                <div
+                                  className={edit.shown ? "hidden" : "contents"}
+                                  inert={edit.shown !== undefined}
                                 >
-                                  {feedbackOpen ? (
-                                    <Feedback form={form} onClose={() => setFeedbackOpen(false)} />
-                                  ) : importOpen ? (
-                                    <UpgradeImport onClose={() => setImportOpen(false)} />
-                                  ) : goBackOpen ? (
-                                    <GoBack onClose={() => setGoBackOpen(false)} />
-                                  ) : notesOpen ? (
-                                    <WhatsNew onClose={() => setNotesOpen(false)} />
-                                  ) : picked ? (
-                                    <TaskDetails
-                                      key={picked.ref.id}
-                                      t={picked}
-                                      onClose={() => select(undefined)}
-                                      step={step}
-                                      onAnswered={answered}
-                                      came={steps?.came}
+                                  {/* A pane's own close is in what failed, so its message closes it. */}
+                                  <CrashGuard
+                                    part={
+                                      feedbackOpen
+                                        ? "pane:feedback"
+                                        : importOpen
+                                          ? "pane:import"
+                                          : goBackOpen
+                                            ? "pane:goBack"
+                                            : notesOpen
+                                              ? "pane:notes"
+                                              : actionShown
+                                                ? "pane:action"
+                                                : picked
+                                                  ? "pane:details"
+                                                  : "pane:paste"
+                                    }
+                                    {...(picked ? { at: picked.ref.id } : {})}
+                                    feedback={!feedbackOpen}
+                                    close={() => {
+                                      setFeedbackOpen(false);
+                                      setImportOpen(false);
+                                      setGoBackOpen(false);
+                                      setNotesOpen(false);
+                                      setActionShown(undefined);
+                                      setPasteShows(undefined);
+                                      select(undefined);
+                                    }}
+                                  >
+                                    {feedbackOpen ? (
+                                      <Feedback
+                                        form={form}
+                                        onClose={() => setFeedbackOpen(false)}
+                                      />
+                                    ) : importOpen ? (
+                                      <UpgradeImport onClose={() => setImportOpen(false)} />
+                                    ) : goBackOpen ? (
+                                      <GoBack onClose={() => setGoBackOpen(false)} />
+                                    ) : notesOpen ? (
+                                      <WhatsNew onClose={() => setNotesOpen(false)} />
+                                    ) : actionShown ? (
+                                      <ActionPane
+                                        key={`${actionShown.result.ref.id} ${actionShown.action.code}`}
+                                        action={actionShown.action}
+                                        result={actionShown.result}
+                                        onClose={() => setActionShown(undefined)}
+                                      />
+                                    ) : picked ? (
+                                      <TaskDetails
+                                        key={picked.ref.id}
+                                        t={picked}
+                                        onClose={() => select(undefined)}
+                                        step={step}
+                                        onAnswered={answered}
+                                        came={steps?.came}
+                                      />
+                                    ) : pasteShows && screen === "queue" ? (
+                                      <PastePaneSlot setSlot={setThisSlot} setForm={setThisForm} />
+                                    ) : null}
+                                  </CrashGuard>
+                                </div>
+                                {edit.shown ? (
+                                  <CrashGuard part="pane:edit" close={edit.dismiss}>
+                                    <EditPane
+                                      target={edit.shown.target}
+                                      at={edit.shown.at}
+                                      onClose={edit.close}
+                                      onLeave={edit.dismiss}
                                     />
-                                  ) : pasteShows && screen === "queue" ? (
-                                    <PastePaneSlot setSlot={setThisSlot} setForm={setThisForm} />
-                                  ) : null}
-                                </CrashGuard>
-                              </div>
-                              {edit.shown ? (
-                                <CrashGuard part="pane:edit" close={edit.dismiss}>
-                                  <EditPane
-                                    target={edit.shown.target}
-                                    at={edit.shown.at}
-                                    onClose={edit.close}
-                                    onLeave={edit.dismiss}
-                                  />
-                                </CrashGuard>
-                              ) : null}
-                            </>
-                          )
-                        }
-                      />
-                    </PastePaneContext.Provider>
-                  )}
-                </SidebarInset>
-                <Toasts held={claimed} />
-              </SidebarProvider>
+                                  </CrashGuard>
+                                ) : null}
+                              </>
+                            )
+                          }
+                        />
+                      </PastePaneContext.Provider>
+                    )}
+                  </SidebarInset>
+                  <Toasts over={over} />
+                </SidebarProvider>
+              </ActionPaneCtx.Provider>
             </NotesPaneCtx.Provider>
           </GoBackPaneCtx.Provider>
         </ImportPaneCtx.Provider>
@@ -719,13 +829,18 @@ function Frame({
   );
 }
 
+/** A button of a toast: its name among the toast's, its label, and what it does. */
+type ToastButton = { readonly id: string; readonly label: string; readonly run: () => void };
+
 /**
- * A toast's actions. Where it names its adds, what their live records offer
- * now, as the core decides (Pause while a task of the add is unended, Resume
- * while it is paused), so a Pause never outlives the downloads it was for
- * until their first snapshot, the ones it was given.
+ * A toast's buttons: Show where what it reports waits elsewhere in the window, Undo where it
+ * puts something back, then its actions.
+ * Where it names its adds, what their live records offer now, as the core
+ * decides (Pause while a task of the add is unended, Resume while it is
+ * paused), so a Pause never outlives the downloads it was for until their
+ * first snapshot, the ones it was given.
  */
-function ToastActions({ toast: t }: { toast: Toast }) {
+function useToastButtons(t: Toast): ReadonlyArray<ToastButton> {
   const act = useAct();
   const x = useText();
   const actionText = useActionText();
@@ -738,80 +853,243 @@ function ToastActions({ toast: t }: { toast: Toast }) {
             (a) => a.code === "pause" || a.code === "resume",
           ),
         );
+  return [
+    ...(t.show ? [{ id: "show", label: x.t("common.show"), run: () => t.show?.() }] : []),
+    ...(t.undo ? [{ id: "undo", label: x.t("common.undo"), run: () => t.undo?.() }] : []),
+    ...(actions ?? []).map((a, i) => ({
+      id: `${a.code}${i}`,
+      // A paste's Download covers every download it started, which a bare Pause doesn't say.
+      label:
+        a.code === "pause" && t.key === "pastePane.downloading"
+          ? x.t("pastePane.pauseThem", {
+              count: t.values?.["counted"] === "yes" ? Number(t.values["count"]) : 2,
+            })
+          : actionText(a),
+      run: () => void act(a),
+    })),
+  ];
+}
+
+/** A toast's buttons in the window's own toast; each closes it. */
+function ToastButtons({ toast: t }: { toast: Toast }) {
+  const buttons = useToastButtons(t);
   return (
-    <>
-      {actions?.map((a, i) => (
-        <Button
-          key={`${a.code}${i}`}
-          size="xs"
-          variant="outline"
-          onClick={() => {
-            void act(a);
-            showToast.dismiss(t.id);
-          }}
-        >
-          {/* A paste's Download covers every download it started, which a bare Pause doesn't say. */}
-          {a.code === "pause" && t.key === "pastePane.downloading"
-            ? x.t("pastePane.pauseThem", {
-                count: t.values?.["counted"] === "yes" ? Number(t.values["count"]) : 2,
-              })
-            : actionText(a)}
-        </Button>
-      ))}
-    </>
+    <ToastButtonRow
+      buttons={buttons}
+      press={(id) => {
+        buttons.find((b) => b.id === id)?.run();
+        showToast.dismiss(t.id);
+      }}
+    />
   );
 }
 
 /**
- * Hands each of the store's toasts to Sonner, which shows it as long as
- * `toastDuration` says, and drops it from the store. `held`: Explore's
- * toolbar has claimed them, since a toast would cover its page.
+ * Shows the store's toasts, each until its one time is up (`toastDuration`
+ * from when it came), longer while the pointer is on it. The store keeps
+ * each until it goes, by its close button, a button or its time, wherever it
+ * shows, so it can move: over Explore's native page while it shows (`over`),
+ * which would hide the window's own, in the layer the desktop app lays
+ * there (`LayerToasts`), else as the window's own, through Sonner. A move
+ * takes away the other copy and keeps the time left.
  */
-function Toasts({ held }: { held: boolean }) {
+function Toasts({ over }: { over: boolean }) {
   const s = useStore();
   const x = useText();
+  const line = useLineText();
+  const layered = over && s.explore !== undefined;
+  // Each toast's end, from when it first came: the one time it keeps.
+  const ends = useRef(new Map<number, number>());
+  const endOf = useCallback((t: Toast) => {
+    const had = ends.current.get(t.id);
+    if (had !== undefined) return had;
+    const end = Date.now() + toastDuration(t);
+    ends.current.set(t.id, end);
+    return end;
+  }, []);
+  // The toasts Sonner shows for the store while it keeps them.
+  const onWindow = useRef(new Set<number>());
+  const now = useRef(s);
+  now.current = s;
   useEffect(() => {
-    if (held) return;
+    const ids = new Set(s.toasts.map((t) => t.id));
+    for (const id of ends.current.keys()) if (!ids.has(id)) ends.current.delete(id);
+    // Gone from the store, or moving to the layer: its copy here goes, unsaid.
+    for (const id of onWindow.current)
+      if (!ids.has(id) || layered) {
+        onWindow.current.delete(id);
+        showToast.dismiss(id);
+      }
+    if (layered) return;
     for (const t of s.toasts) {
-      showToast(String(x.t(t.key, t.values ?? {})), {
+      if (onWindow.current.has(t.id)) continue;
+      const gone = () => {
+        if (onWindow.current.delete(t.id)) now.current.dismiss(t.id);
+      };
+      showToast(t.heading ? line(t.heading) : String(x.t(t.key, t.values ?? {})), {
         id: t.id,
         description: t.lines?.length ? <SaidLines lines={t.lines} /> : undefined,
-        duration: toastDuration(t),
+        duration: Math.max(1000, endOf(t) - Date.now()),
         closeButton: true,
-        action:
-          t.actions?.length || t.undo ? (
-            <span className="ms-auto flex gap-1">
-              {t.undo ? (
-                <Button
-                  size="xs"
-                  variant="outline"
-                  onClick={() => {
-                    t.undo?.();
-                    showToast.dismiss(t.id);
-                  }}
-                >
-                  {x.t("common.undo")}
-                </Button>
-              ) : null}
-              <ToastActions toast={t} />
-            </span>
-          ) : undefined,
+        action: t.actions?.length || t.undo || t.show ? <ToastButtons toast={t} /> : undefined,
+        onDismiss: gone,
+        onAutoClose: gone,
       });
-      s.dismiss(t.id);
+      onWindow.current.add(t.id);
     }
-  }, [s, x, held]);
+  }, [s, x, line, layered, endOf]);
   // The main area's start, beside the sidebar: the place index.css works out.
   const start = x.dir === "rtl" ? "right" : "left";
-  const place = { [start]: "var(--toast-start)", bottom: "var(--toast-bottom)" };
+  // Above whatever sits at the main area's foot, by its height; the layer over Explore's page
+  // takes its place from the stack's box, so it rises the same.
+  const foot = useMainFootHeight();
+  const place = { [start]: "var(--toast-start)", bottom: `calc(${foot}px + 1rem)` };
+  const stack = useRef<HTMLDivElement>(null);
   return (
-    <Toaster
-      theme={s.prefs.theme}
-      position={start === "left" ? "bottom-left" : "bottom-right"}
-      offset={place}
-      mobileOffset={place}
-      dir={x.dir}
-      containerAriaLabel={x.t("common.notifications")}
-      toastOptions={{ closeButtonAriaLabel: x.t("common.dismiss") }}
-    />
+    <>
+      <Toaster
+        theme={s.prefs.theme}
+        position={start === "left" ? "bottom-left" : "bottom-right"}
+        offset={place}
+        mobileOffset={place}
+        dir={x.dir}
+        containerAriaLabel={x.t("common.notifications")}
+        toastOptions={{ closeButtonAriaLabel: x.t("common.dismiss") }}
+      />
+      {/* The box the stack may fill, from the window's top to where it sits, as wide as Sonner's toasts (356 px). */}
+      <div
+        ref={stack}
+        aria-hidden
+        className="pointer-events-none invisible fixed top-0 w-[356px]"
+        style={place}
+      />
+      {layered ? <LayerToasts explore={s.explore!} stack={stack} endOf={endOf} /> : null}
+    </>
+  );
+}
+
+/** A toast as the layer over Explore's page shows it, once its buttons are known. */
+function LayerItem({
+  toast: t,
+  shown,
+}: {
+  toast: Toast;
+  shown: (id: number, buttons: ReadonlyArray<ToastButton>) => void;
+}) {
+  const buttons = useToastButtons(t);
+  const key = JSON.stringify(buttons.map((b) => [b.id, b.label]));
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `buttons`
+  useEffect(() => shown(t.id, buttons), [t.id, key, shown]);
+  return null;
+}
+
+/**
+ * Sends the store's toasts, worded, to the layer over Explore's page, each
+ * with its end (`endOf`), with where their stack sits (`stack`'s box, grown
+ * by `LAYER_PAD`) and the window's look; a button pressed there runs here,
+ * and closes the toast, and a toast that went there leaves the store. The
+ * layer empties when this goes.
+ */
+function LayerToasts({
+  explore,
+  stack,
+  endOf,
+}: {
+  explore: NonNullable<ReturnType<typeof useStore>["explore"]>;
+  stack: React.RefObject<HTMLDivElement | null>;
+  endOf: (t: Toast) => number;
+}) {
+  const s = useStore();
+  const x = useText();
+  const line = useLineText();
+  const [buttons, setButtons] = useState<ReadonlyMap<number, ReadonlyArray<ToastButton>>>(
+    new Map(),
+  );
+  const shown = useCallback(
+    (id: number, b: ReadonlyArray<ToastButton>) => setButtons((m) => new Map(m).set(id, b)),
+    [],
+  );
+  const [box, setBox] = useState<string>();
+  const any = s.toasts.length > 0;
+  // Measured each frame while there are toasts: the sidebar's width moves
+  // the stack with no resize to hear.
+  useEffect(() => {
+    if (!any) return;
+    let frame = 0;
+    const measure = () => {
+      const r = stack.current?.getBoundingClientRect();
+      if (r !== undefined)
+        setBox(
+          JSON.stringify({
+            x: r.x - LAYER_PAD,
+            y: r.y,
+            width: r.width + 2 * LAYER_PAD,
+            height: r.height + LAYER_PAD,
+          }),
+        );
+      frame = requestAnimationFrame(measure);
+    };
+    measure();
+    return () => cancelAnimationFrame(frame);
+  }, [any, stack]);
+  // Each once its buttons are known, so none shows without them first.
+  const items = s.toasts.flatMap((t) => {
+    const b = buttons.get(t.id);
+    if (b === undefined) return [];
+    return {
+      id: t.id,
+      text: t.heading ? line(t.heading) : String(x.t(t.key, t.values ?? {})),
+      lines: (t.lines ?? []).map((l) => ({
+        text: line(l),
+        ...(l.about === undefined ? {} : { about: l.about }),
+      })),
+      buttons: b.map(({ id, label }) => ({ id, label })),
+      until: endOf(t),
+    };
+  });
+  const look = {
+    theme: s.prefs.theme,
+    dir: x.dir,
+    zoom: s.prefs.zoom,
+    label: x.t("common.notifications"),
+    close: x.t("common.dismiss"),
+  };
+  const sent = JSON.stringify({ items, look });
+  const last = useRef<ExploreToasts>(undefined);
+  useEffect(() => {
+    if (box === undefined) return;
+    last.current = {
+      ...(JSON.parse(sent) as Omit<ExploreToasts, "bounds">),
+      bounds: JSON.parse(box),
+    };
+    void explore.toasts(last.current);
+  }, [explore, sent, box]);
+  useEffect(
+    () => () => {
+      if (last.current !== undefined) void explore.toasts({ ...last.current, items: [] });
+    },
+    [explore],
+  );
+  const now = useRef({ s, buttons });
+  now.current = { s, buttons };
+  useEffect(
+    () =>
+      explore.onToast((e) => {
+        const { s, buttons } = now.current;
+        if (e._tag === "press")
+          buttons
+            .get(e.toast)
+            ?.find((b) => b.id === e.button)
+            ?.run();
+        s.dismiss(e.toast);
+      }),
+    [explore],
+  );
+  return (
+    <>
+      {s.toasts.map((t) => (
+        <LayerItem key={t.id} toast={t} shown={shown} />
+      ))}
+    </>
   );
 }

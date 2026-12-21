@@ -60,7 +60,8 @@ const none = (family: string, fonts: ReadonlyArray<string>) =>
 test.each([
   ["ja", "ダウンロード", "Hiragino Sans", ["PingFang SC", "Microsoft YaHei", "Noto Sans SC"]],
   ["ko", "다운로드", "Apple SD Gothic Neo", ["Hiragino Sans", "PingFang SC", "Yu Gothic"]],
-  ["zh-Hans", "下载", "PingFang SC", ["Hiragino Sans", "Yu Gothic", "Apple SD Gothic Neo"]],
+  ["zh-Hans", "下载", "PingFang SC", ["PingFang TC", "Hiragino Sans", "Yu Gothic"]],
+  ["zh-Hant", "下載", "PingFang TC", ["PingFang SC", "Microsoft YaHei", "Hiragino Sans"]],
   ["ar", "تنزيل", "Geeza Pro", ["Hiragino Sans", "PingFang SC", "Apple SD Gothic Neo"]],
 ])(
   "%s takes its own language's system fonts after Inter, and none of the other CJK languages'",

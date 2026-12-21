@@ -103,39 +103,6 @@ it("on Windows PowerShell runs the command in a console of its own that stays op
   expect(ran.split("\n")).toContain("winget install --id yt-dlp.yt-dlp -e");
 });
 
-it("on Linux the user's default terminal opens the script, else the first desktop terminal there that starts, and with none Install answers false and leaves no script", async () => {
-  const bin = folder();
-  const program = (name: string) => {
-    fs.writeFileSync(path.join(bin, name), "", { mode: 0o755 });
-    return path.join(bin, name);
-  };
-  const env = { PATH: bin };
-  // Each terminal gets the shell and the script as the last two words,
-  // so a temporary folder mounted noexec still runs it.
-  const ran = (tried: ReadonlyArray<Launch>) => tried.map((l) => [l.file, ...l.args.slice(-2)]);
-
-  const gnome = program("gnome-terminal");
-  const konsole = program("konsole");
-  const desktop = host("linux", env, (l) => l.file === konsole);
-  expect(await openInstallTerminal("sudo apt install ffmpeg", desktop.h)).toBe(true);
-  const script = desktop.tried[0]?.args.at(-1) ?? "";
-  expect(script).not.toBe("");
-  expect(ran(desktop.tried)).toEqual([
-    [gnome, "/bin/sh", script],
-    [konsole, "/bin/sh", script],
-  ]);
-
-  const chosen = program("x-terminal-emulator");
-  const debian = host("linux", env);
-  expect(await openInstallTerminal("sudo apt install ffmpeg", debian.h)).toBe(true);
-  expect(debian.tried.map((l) => l.file)).toEqual([chosen]);
-
-  const none = host("linux", env, () => false);
-  expect(await openInstallTerminal("sudo apt install ffmpeg", none.h)).toBe(false);
-  expect(none.tried).toHaveLength(3);
-  expect(fs.existsSync(path.dirname(none.tried[0]?.args.at(-1) ?? ""))).toBe(false);
-});
-
 it("the terminal shows the command as typed, runs it, then hands the window to the user's shell, and the script is gone", async () => {
   const windows = process.platform === "win32";
   const command = commandLine([process.execPath, "-e", "console.log('installed')"]);

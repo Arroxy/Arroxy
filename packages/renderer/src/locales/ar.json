@@ -19,8 +19,11 @@
     "figure": "{done} من {total}",
     "figureEta": "{done} من {total} · الانتهاء {eta}",
     "figureUnknown": "جارٍ تحديد الأحجام…",
+    "figureUnsized": "{figure} · {count, plural, zero {لا تنزيلات إضافية} one {تنزيل واحد إضافي، حجمه غير معروف بعد} two {تنزيلان إضافيان، حجماهما غير معروفين بعد} few {# تنزيلات إضافية، أحجامها غير معروفة بعد} many {# تنزيلًا إضافيًا، أحجامها غير معروفة بعد} other {# تنزيل إضافي، أحجامها غير معروفة بعد}}",
     "figureLabel": "كل التنزيلات",
-    "coming": "ميزات قادمة"
+    "coming": "ميزات قادمة",
+    "figureDownloading": "جارٍ التنزيل · {figure}",
+    "figurePaused": "متوقف مؤقتًا · {figure}"
   },
   "agents": {
     "title": "خادم MCP",
@@ -31,7 +34,7 @@
     "noApp": "لم يُفتح {app}. يُرجى تثبيته ثم إعادة المحاولة.",
     "notAdded": "تعذّر على Arroxy فتح {app}: {reason}",
     "prompt": "وكلاء البرمجة",
-    "promptHint": "يضيف Claude Code وCodex وغيرهما Arroxy بأنفسهم: يكفي نسخ هذا الطلب إلى الوكيل.",
+    "promptHint": "يضيف Claude Code وCodex وغيرهما Arroxy بأنفسهم: يكفي نسخ هذا الموجّه إلى الوكيل.",
     "worksWith": "يعمل مع",
     "copyPrompt": "نسخ الطلب",
     "showPrompt": "عرض الطلب",
@@ -136,6 +139,7 @@
     "more": "طرق أخرى للإجابة",
     "notAnswered": "لم تُرسَل الإجابة. يُرجى إعادة المحاولة.",
     "notAnsweredWhy": "لم تُرسَل الإجابة: {why}",
+    "own": "عند التنزيل باستخدام ملف التعريف هذا، تُستخدم قيمته الخاصة لـ {what}: {value}",
     "percent": "{value}%"
   },
   "firstStart": {
@@ -213,7 +217,7 @@
     "notSaved": "تعذّر حفظ هذا الخيار. يُرجى إعادة المحاولة.",
     "allowed": "تم السماح",
     "newLead": "ميزتان لم تكونا في الإصدار السابق من Arroxy:",
-    "reportsWhat": "مرة يوميًا يرسل Arroxy إصداره، ونظامك ولغتك، ونتيجة إعداد أدواته، ولكل موقع ما إذا كانت كل أداة تنزيل قد نجحت. ولا يرسل أبدًا روابطك أو ملفاتك أو بيانات تسجيل الدخول. تكشف هذه التقارير المواقع التي تعطّلت، فتُصلَح بشكل أسرع. لا يُرسل أي شيء قبل الإجابة، ويمكن الإجابة لاحقًا في «التنزيلات».",
+    "reportsWhat": "يرسل Arroxy مرة واحدة يوميًا إصداره ونظامك ولغتك، ولكل موقع ما إذا كانت كل أداة تنزيل قد عملت؛ وعند تثبيت إحدى أدواته يرسل بدء التثبيت ونتيجته. لا تُرسل أبدًا روابطك أو ملفاتك أو بيانات تسجيل الدخول. تُظهر هذه التقارير المواقع التي توقفت عن العمل، فتُصلَح بشكل أسرع. لا يُرسل أي شيء قبل الإجابة، ويمكن الإجابة لاحقًا في التنزيلات.",
     "allowReports": "السماح بتقارير الاستخدام",
     "declineReports": "عدم السماح",
     "fromEarlier": "من الإصدار السابق من Arroxy",
@@ -267,6 +271,7 @@
     "clear": "محو",
     "loading": "جارٍ التحميل",
     "dismiss": "تجاهل",
+    "show": "عرض",
     "undo": "تراجع",
     "notifications": "الإشعارات",
     "done": "تم",
@@ -295,9 +300,9 @@
     "empty": {
       "all": "يمكن لصق رابط في الحقل أعلاه لتنزيله.",
       "finished": "{count, plural, zero {اكتمل # تنزيل. وهي في «المنتهية».} one {اكتمل تنزيل واحد. وهو في «المنتهية».} two {اكتمل تنزيلان. وهما في «المنتهية».} few {اكتملت # تنزيلات. وهي في «المنتهية».} many {اكتمل # تنزيلًا. وهي في «المنتهية».} other {اكتمل # تنزيل. وهي في «المنتهية».}}",
-      "pasted": "استخدم الأزرار أعلاه لبدء تنزيل الروابط الملصقة.",
+      "pasted": "لبدء ما لصقته، يُرجى الضغط على «تنزيل».",
       "find": "لا يوجد تنزيل مطابق.",
-      "needsYou": "لا يوجد ما يتطلب إجراءً."
+      "needsYou": "لا يوجد تنزيل يحتاج إلى تدخّل."
     },
     "selection": "التنزيلات المحددة",
     "selected": "{count, plural, zero {لم يتم تحديد أي تنزيل} one {تم تحديد تنزيل واحد} two {تم تحديد تنزيلين} few {تم تحديد # تنزيلات} many {تم تحديد # تنزيلًا} other {تم تحديد # تنزيل}}",
@@ -308,14 +313,18 @@
     "deselectHint": "مسح التحديد (Escape)",
     "moreActions": "المزيد",
     "reachMore": "{names}{count, plural, zero {} one { وتنزيل آخر} two { وتنزيلان آخران} few { و# تنزيلات أخرى} many { و# تنزيلًا آخر} other { و# من التنزيلات الأخرى}}",
+    "leftOut": "{count, plural, zero {لم يُستبعد أي تنزيل} one {استُبعد تنزيل واحد: لم تنتهِ بعد عملية أخرى لإعادة إنشاء ملفه} two {استُبعد تنزيلان: لم تنتهِ بعد عمليات أخرى لإعادة إنشاء ملفيهما} few {استُبعدت # تنزيلات: لم تنتهِ بعد عمليات أخرى لإعادة إنشاء ملفاتها} many {استُبعد # تنزيلًا: لم تنتهِ بعد عمليات أخرى لإعادة إنشاء ملفاتها} other {استُبعد # تنزيل: لم تنتهِ بعد عمليات أخرى لإعادة إنشاء ملفاتها}}",
     "showEntries": "عرض التنزيلات التي تحتويها",
     "hideEntries": "إخفاء التنزيلات التي تحتويها",
     "selectOne": "تحديد {title}",
     "aList": "قائمة",
     "listRow": "{count, plural, zero {لا توجد تنزيلات} one {تنزيل واحد} two {تنزيلان} few {# تنزيلات} many {# تنزيلًا} other {# تنزيل}} · {status}",
+    "listRowPart": "{count} من {total, plural, zero {# تنزيل} one {تنزيل واحد} two {تنزيلين} few {# تنزيلات} many {# تنزيلًا} other {# تنزيل}} · {status}",
+    "listRowPartOf": "{count} من {total, plural, zero {# {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}}} one {{entryWord, select, videos {فيديو واحد} tracks {مقطوعة واحدة} posts {منشور واحد} items {عنصر واحد} other {عنصر واحد}}} two {{entryWord, select, videos {فيديوين} tracks {مقطوعتين} posts {منشورين} items {عنصرين} other {عنصرين}}} few {# {entryWord, select, videos {فيديوهات} tracks {مقطوعات} posts {منشورات} items {عناصر} other {عناصر}}} many {# {entryWord, select, videos {فيديو} tracks {مقطوعةً} posts {منشورًا} items {عنصرًا} other {عنصرًا}}} other {# {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}}}} · {status}",
     "listRowOf": "{count, plural, zero {# {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}}} one {{entryWord, select, videos {فيديو واحد} tracks {مقطوعة واحدة} posts {منشور واحد} items {عنصر واحد} other {عنصر واحد}}} two {{entryWord, select, videos {فيديوهان} tracks {مقطوعتان} posts {منشوران} items {عنصران} other {عنصران}}} few {# {entryWord, select, videos {فيديوهات} tracks {مقطوعات} posts {منشورات} items {عناصر} other {عناصر}}} many {# {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشورًا} items {عنصرًا} other {عنصرًا}}} other {# {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}}}} · {status}",
     "moreFor": "المزيد لـ {title}",
     "pauseThisOne": "إيقاف هذا التنزيل مؤقتًا",
+    "keepsPaused": "تبقى متوقفة مؤقتًا عند الاستئناف",
     "resumeReaches": "{label} ({count, plural, zero {لا توجد تنزيلات} one {تنزيل واحد} two {تنزيلان} few {# تنزيلات} many {# تنزيلًا} other {# تنزيل}})",
     "moreForList": "المزيد لهذه القائمة",
     "troubleCount": "{count, plural, zero {لا تنزيلات} one {تنزيل واحد} two {تنزيلان} few {# تنزيلات} many {# تنزيلًا} other {# تنزيل}}",
@@ -372,7 +381,7 @@
     },
     "showAll": "عرض كل ما في «المنتهية»",
     "empty": {
-      "none": "تظهر التنزيلات هنا بعد اكتمالها أو إلغائها.",
+      "none": "تظهر هنا التنزيلات المنتهية والملغاة.",
       "find": "لا توجد عناصر مطابقة في «المنتهية».",
       "refused": "لا يمكن لهذا المحرّك عرض التنزيلات المكتملة. يجب تحديث Arroxy حيث يعمل المحرّك."
     },
@@ -412,6 +421,7 @@
   "action": {
     "open": "إظهار في المجلد",
     "reveal": "إظهار في المجلد",
+    "revealIn": "إظهار في {folder}",
     "cantHere": "لا يمكن لهذه النافذة تنفيذ «{action}» بعد.",
     "atSource": "{action}.",
     "notSaved": "لم يتم الحفظ: {reason}",
@@ -423,7 +433,8 @@
     "commandCopied": "تم النسخ. يُرجى تشغيله في وحدة طرفية على الكمبيوتر الذي يعمل عليه Arroxy: {command}",
     "runCommand": "يُرجى تشغيل هذا في وحدة طرفية على الكمبيوتر الذي يعمل عليه Arroxy: {command}",
     "installing": "فُتحت نافذة طرفية لتثبيت {tool}. وبعد اكتمال التثبيت، سيُعرض في «الإعدادات» خيار استخدام {tool}.",
-    "openFile": "فتح"
+    "openFile": "فتح",
+    "signInOnSites": "تسجيل الدخول في «المواقع»"
   },
   "notice": {
     "needsYou": "بحاجة إلى إجراء"
@@ -432,50 +443,51 @@
     "label": "روابط للتنزيل",
     "placeholder": "الصق روابط للتنزيل",
     "placeholderNarrow": "الصق الروابط",
-    "hintNarrow": "{keys} في أي مكان للصق",
     "paste": "لصق",
     "pasteHint": "استعلام عن الروابط المنسوخة",
     "pasteKeys": "يتعذّر على Arroxy قراءة الحافظة هنا. اضغط {keys} للصق.",
-    "hint": "أو اضغط {keys} في أي مكان في النافذة. لإضافة عدة روابط، يمكن لصقها كقائمة أو تقديمها في ملف.",
     "scope": "{of, select, list {هذه التنزيلات} other {{count, plural, zero {هذه التنزيلات (#)} one {هذا التنزيل} two {هذان التنزيلان} few {هذه التنزيلات (#)} many {هذه التنزيلات (#)} other {هذه التنزيلات (#)}}}}",
-    "lookingUpKind": "جارٍ الاستعلام عن {kind, select, mix {المزيج} channel {القناة} uploads {القناة} tab {القناة} album {الألبوم} playlist {قائمة التشغيل} other {الرابط}}…",
+    "lookingUpKind": "جارٍ الاستعلام عن {kind, select, playlist {قائمة التشغيل} album {الألبوم} mix {المزيج} uploads {القناة} liked {الفيديوهات المعجَب بها} watch_later {قائمة الفيديوهات للمشاهدة لاحقًا} channel {القناة} tab {القناة} search {نتائج البحث} show {البرنامج} feed {الخلاصة} gallery {المعرض} post {المنشور} link {الرابط} other {قائمة التشغيل}}…",
     "closeChoices": "إغلاق الخيارات",
     "choicesLabel": "خيارات الروابط الملصقة",
     "download": "{count, plural, =0 {تنزيل} zero {تنزيل} one {تنزيل} two {تنزيل #} few {تنزيل #} many {تنزيل #} other {تنزيل #}}{changes, plural, =0 {} zero {} one { + تغيير واحد} two { + تغييران} few { + # تغييرات} many { + # تغييرًا} other { + # تغيير}}",
-    "clear": "مسح الروابط",
+    "clearBox": "مسح المربع",
     "lookingUp": "جارٍ قراءة الروابط…",
     "repeat": "مطابق للرابط {n}",
-    "nothingToLookUp": "لا يوجد ما يُستعلم عنه",
     "alsoAs": "لُصق أيضًا بصيغة {link}",
     "notTaken": "يتعذّر على Arroxy تنزيل هذا الرابط",
-    "listKind": "{kind, select, channel {قناة} album {ألبوم} uploads {قناة} tab {قناة} feed {خلاصة} mix {مزيج} other {قائمة تشغيل}}",
+    "listKind": "{kind, select, playlist {قائمة تشغيل} album {ألبوم} mix {مزيج} uploads {قناة} liked {الفيديوهات المعجَب بها} watch_later {المشاهدة لاحقًا} channel {قناة} tab {قناة} search {نتائج البحث} show {برنامج} feed {خلاصة} gallery {معرض} post {منشور} other {قائمة}}",
     "haveIt": "موجود لديك",
+    "inDownloads": "موجود بالفعل في «التنزيلات»",
+    "show": "عرض",
+    "inDownloadsCount": "{count, plural, zero {يوجد بالفعل # منها في «التنزيلات»} one {واحد منها موجود بالفعل في «التنزيلات»} two {اثنان منها موجودان بالفعل في «التنزيلات»} few {يوجد بالفعل # منها في «التنزيلات»} many {يوجد بالفعل # منها في «التنزيلات»} other {يوجد بالفعل # منها في «التنزيلات»}}",
+    "addAgain": "{count, plural, zero {الإضافة مجددًا} one {إضافته مجددًا} two {إضافتهما مجددًا} few {إضافتها مجددًا} many {إضافتها مجددًا} other {إضافتها مجددًا}}",
+    "showInDownloads": "عرض النسخة الموجودة في «التنزيلات»",
     "paused": "إضافة دون بدء",
+    "pausedFirstN": "{count, plural, =1 {إضافة العنصر الأول دون بدء} zero {إضافة أول # دون بدء} one {إضافة العنصر الأول دون بدء} two {إضافة أول # دون بدء} few {إضافة أول # دون بدء} many {إضافة أول # دون بدء} other {إضافة أول # دون بدء}}",
+    "pausedAgainFirstN": "{count, plural, =1 {إضافة العنصر الأول مجددًا دون بدء} zero {إضافة أول # مجددًا دون بدء} one {إضافة العنصر الأول مجددًا دون بدء} two {إضافة أول # مجددًا دون بدء} few {إضافة أول # مجددًا دون بدء} many {إضافة أول # مجددًا دون بدء} other {إضافة أول # مجددًا دون بدء}}",
     "done": "تم",
     "downloadHint": "التنزيل باستخدام {profile}. لا تُطرح إلا الأسئلة التي يحددها ملف التعريف.",
+    "downloadEachHint": "تنزيل كل رابط باستخدام ملف التعريف الخاص به. لا تُطرح إلا الأسئلة التي يحددها ملف التعريف هذا.",
+    "pressReplaced": "لم يبدأ أي شيء: استُبدل هذا الرابط برابط لُصق في نافذة أخرى قبل انتهاء الاستعلام عنه. يمكن الضغط مرة أخرى لتنزيل ما في المربع الآن.",
+    "sizeAsksAway": "لم يبدأ أي شيء بعد: يطلب Arroxy التأكيد في «التنزيلات» قبل بدء هذا العدد الكبير من التنزيلات.",
+    "inDownloadsAway": "{count, plural, zero {لم يبدأ التنزيل: # من الروابط موجودة بالفعل في «التنزيلات».} one {لم يبدأ التنزيل: الرابط موجود بالفعل في «التنزيلات».} two {لم يبدأ التنزيل: رابطان موجودان بالفعل في «التنزيلات».} few {لم يبدأ التنزيل: # روابط موجودة بالفعل في «التنزيلات».} many {لم يبدأ التنزيل: يوجد بالفعل # رابطًا في «التنزيلات».} other {لم يبدأ التنزيل: يوجد بالفعل # رابط في «التنزيلات».}}",
+    "pressAgain": "لم يبدأ أي شيء: {count, plural, zero {هذه الروابط لا توفّر} one {هذا الرابط لا يوفّر} two {هذان الرابطان لا يوفّران} few {هذه الروابط لا توفّر} many {هذه الروابط لا توفّر} other {هذه الروابط لا توفّر}} ذلك. يمكن تجربة زر آخر.",
     "choose": "اختيار…",
     "chooseOne": "اختيار ما يتم تنزيله من {link}",
-    "openList": "فتح {kind, select, playlist {قائمة التشغيل} album {الألبوم} mix {المزيج} uploads {القناة} liked {الفيديوهات المعجَب بها} watch_later {قائمة الفيديوهات للمشاهدة لاحقًا} channel {القناة} tab {القناة} search {نتائج البحث} show {البرنامج} feed {الخلاصة} gallery {المعرض} post {المنشور} other {قائمة التشغيل}}",
-    "pickFormats": "اختيار التنسيقات والملفات…",
     "downloadVideo": "تنزيل هذا الفيديو",
-    "downloadVideoHint": "تنزيل هذا الفيديو فقط، وليس بقية قائمة التشغيل",
+    "downloadVideoHint": "تنزيل هذا الفيديو فقط، دون باقي {kind, select, playlist {قائمة التشغيل} album {الألبوم} mix {المزيج} uploads {القناة} liked {الفيديوهات المعجَب بها} watch_later {قائمة الفيديوهات للمشاهدة لاحقًا} channel {القناة} tab {القناة} search {نتائج البحث} show {البرنامج} feed {الخلاصة} gallery {المعرض} post {المنشور} other {قائمة التشغيل}}",
     "listFacts": "{kind, select, playlist {قائمة تشغيل} album {ألبوم} mix {مزيج} uploads {قناة} liked {الفيديوهات المعجَب بها} watch_later {المشاهدة لاحقًا} channel {قناة} tab {قناة} search {نتائج البحث} show {برنامج} feed {خلاصة} gallery {معرض} post {منشور} other {قائمة تشغيل}}{hasBy, select, yes { من {by}} other {}}{tab, select, videos {، علامة تبويب «الفيديوهات»} shorts {، علامة تبويب «Shorts»} streams {، عمليات البث المباشر السابقة} podcasts {، علامة تبويب «البودكاست»} releases {، علامة تبويب «الإصدارات»} playlists {، علامة تبويب «قوائم التشغيل»} other {}}{hasTotal, select, yes { · {word, select, videos {{total, plural, zero {# فيديو} one {فيديو واحد} two {فيديوهان} few {# فيديوهات} many {# فيديو} other {# فيديو}}} tracks {{total, plural, zero {# مقطوعة} one {مقطوعة واحدة} two {مقطوعتان} few {# مقطوعات} many {# مقطوعة} other {# مقطوعة}}} posts {{total, plural, zero {# منشور} one {منشور واحد} two {منشوران} few {# منشورات} many {# منشورًا} other {# منشور}}} other {{total, plural, zero {# عنصر} one {عنصر واحد} two {عنصران} few {# عناصر} many {# عنصرًا} other {# عنصر}}}}} other {}}{had, plural, =0 {} zero {} one {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}} two {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}} few {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}} many {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}} other {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}}}",
     "listMixFacts": "يتغيّر في كل مرة يُفتح فيها{hasTotal, select, yes { · {word, select, videos {{total, plural, zero {# فيديو} one {فيديو واحد} two {فيديوهان} few {# فيديوهات} many {# فيديو} other {# فيديو}}} tracks {{total, plural, zero {# مقطوعة} one {مقطوعة واحدة} two {مقطوعتان} few {# مقطوعات} many {# مقطوعة} other {# مقطوعة}}} posts {{total, plural, zero {# منشور} one {منشور واحد} two {منشوران} few {# منشورات} many {# منشورًا} other {# منشور}}} other {{total, plural, zero {# عنصر} one {عنصر واحد} two {عنصران} few {# عناصر} many {# عنصرًا} other {# عنصر}}}} هذه المرة} other {}}{had, plural, =0 {} zero {} one {، لديك # منها} two {، لديك # منها} few {، لديك # منها} many {، لديك # منها} other {، لديك # منها}}",
-    "downloadAll": "{known, select, yes {تنزيل الكل ({count, number})} other {تنزيل الكل}}",
     "moreWaysVideo": "طرق أخرى لتنزيل هذا الفيديو",
     "pastedFrom": "العنصر الملصق منها: «{title}»",
     "embedFacts": "صفحة · {word, select, videos {فيديو واحد} tracks {مقطوعة واحدة} posts {منشور واحد} other {عنصر واحد}} (مضمّن من {host})",
-    "moreWaysAll": "طرق أخرى لتنزيل جميع {word}",
     "pausedVideoHint": "يُضاف متوقفًا مؤقتًا؛ ويبدأ عبر «استئناف»",
-    "pausedAll": "{known, select, yes {إضافة الكل ({count, number}) دون بدء} other {إضافة الكل دون بدء}}",
     "pausedAllHint": "تنتظر متوقفة مؤقتًا في التنزيلات",
-    "chooseHint": "يمكن اختيار التنسيقات والترجمة وغير ذلك لكل رابط على حدة في تفاصيل التنزيل، بدءًا من ملف التعريف الخاص بك.",
     "noSite": "بلا موقع",
     "noLinks": "لم يتم العثور على أي رابط. يبدأ الرابط بـ https://، مثل https://www.youtube.com/watch?v=…",
     "pausedHint": "تُضاف متوقفة مؤقتًا؛ وتبدأ عبر «استئناف»",
     "moreWays": "طرق أخرى للإضافة",
-    "lookUp": "استعلام",
-    "lookUpHint": "أو الضغط على Enter",
     "pasteLabel": "الروابط الملصقة",
     "removeLink": "إزالة {link}",
     "removeHint": "إزالة {link}: {status}",
@@ -514,20 +526,15 @@
       "perSiteScope": "يأخذ كل رابط ملف تعريف موقعه. يمكن اختيار ملف تعريف واحد أدناه لاستخدامه مع {of, select, list {كل هذه التنزيلات} other {{count, plural, zero {كل التنزيلات (#)} one {هذا التنزيل} two {كل التنزيلات (#)} few {كل التنزيلات (#)} many {كل التنزيلات (#)} other {كل التنزيلات (#)}}}}، في عملية اللصق هذه فقط.",
       "siteMenu": "ملف التعريف لـ {site}: {profile}",
       "oneForAll": "{of, select, list {استخدام ملف تعريف واحد لها جميعًا} other {{count, plural, zero {استخدام ملف تعريف واحد لكل التنزيلات (#)} one {استخدام ملف تعريف واحد له} two {استخدام ملف تعريف واحد لكل التنزيلات (#)} few {استخدام ملف تعريف واحد لكل التنزيلات (#)} many {استخدام ملف تعريف واحد لكل التنزيلات (#)} other {استخدام ملف تعريف واحد لكل التنزيلات (#)}}}}",
-      "whyYours": "{profile} لأنه ملف تعريفك.",
-      "embedFollows": "الصفحة من {page}؛ و{word, select, videos {الفيديو المضمّن} tracks {المقطوعة المضمّنة} posts {المنشور المضمّن} other {العنصر المضمّن}} من {host} {word, select, tracks {تتبع} other {يتبع}} الصفحة.",
-      "whyYoursMany": "يأخذ كل رابط ملف التعريف الخاص بموقعه، ولم يُحفظ ملف تعريف لأيٍّ منها، لذا {of, select, list {تستخدم جميع التنزيلات} other {{count, plural, zero {تستخدم التنزيلات الـ# كلها} one {يستخدم التنزيل} two {يستخدم التنزيلان كلاهما} few {تستخدم التنزيلات الـ# كلها} many {تستخدم التنزيلات الـ# كلها} other {تستخدم التنزيلات الـ# كلها}}}} {profile}، ملف التعريف الخاص بك.",
       "whySite": "{profile} لأن {site} يتذكّره. يمكن إلغاء التحديد لنسيانه.",
       "whySiteMany": "{profile}: {count, plural, zero {يتذكّره كل موقع من المواقع الـ#. أزِل التحديد لنسيانه فيها جميعًا.} one {يتذكّره موقع واحد. أزِل التحديد لنسيانه فيه.} two {يتذكّره كلا الموقعين. أزِل التحديد لنسيانه فيهما.} few {يتذكّره كل موقع من المواقع الـ#. أزِل التحديد لنسيانه فيها جميعًا.} many {يتذكّره كل موقع من المواقع الـ#. أزِل التحديد لنسيانه فيها جميعًا.} other {يتذكّره كل موقع من المواقع الـ#. أزِل التحديد لنسيانه فيها جميعًا.}}",
-      "whyDownload": "{profile} {of, select, list {لهذه التنزيلات} other {{count, plural, zero {لهذه التنزيلات} one {لهذا التنزيل} two {لهذين التنزيلين} few {لهذه التنزيلات الـ#} many {لهذه التنزيلات الـ#} other {لهذه التنزيلات الـ#}}}} فقط. لم يتغيّر {site} ولا ملف التعريف الخاص بك ({yours}).",
-      "whyDownloadMany": "{profile} {of, select, list {لهذه التنزيلات} other {{count, plural, zero {لهذه التنزيلات} one {لهذا التنزيل} two {لهذين التنزيلين} few {لهذه التنزيلات الـ#} many {لهذه التنزيلات الـ#} other {لهذه التنزيلات الـ#}}}} فقط. لم تتغيّر مواقعها ولا ملف التعريف الخاص بك ({yours}).",
-      "whyDownloadNoSite": "{profile} {of, select, list {لهذه التنزيلات} other {{count, plural, zero {لهذه التنزيلات} one {لهذا التنزيل} two {لهذين التنزيلين} few {لهذه التنزيلات الـ#} many {لهذه التنزيلات الـ#} other {لهذه التنزيلات الـ#}}}} فقط. لم يتغيّر ملف التعريف الخاص بك ({yours}).",
-      "whyException": "{profile} {of, select, list {لهذه التنزيلات} other {{count, plural, zero {لهذه التنزيلات} one {لهذا التنزيل} two {لهذين التنزيلين} few {لهذه التنزيلات الـ#} many {لهذه التنزيلات الـ#} other {لهذه التنزيلات الـ#}}}} فقط. يحتفظ {site} بـ{kept}؛ يمكن تحديد المربع لتغييره إلى {profile}.",
-      "whyExceptionKept": "{profile} {of, select, list {لهذه التنزيلات} other {{count, plural, zero {لهذه التنزيلات} one {لهذا التنزيل} two {لهذين التنزيلين} few {لهذه التنزيلات الـ#} many {لهذه التنزيلات الـ#} other {لهذه التنزيلات الـ#}}}} فقط. يحتفظ {site} بـ{kept}.",
       "whyPerSite": "يُطبَّق على كل رابط ملف تعريف موقعه: {sites}.",
       "siteGets": "{site}: {profile}",
       "siteGetsYours": "{site}: {profile} (ملف التعريف الخاص بك)",
-      "setInProfiles": "تعيينه في «ملفات التعريف»"
+      "whyOnce": "يبقى ملف تعريفك {yours}.",
+      "whyOnceSite": "يحتفظ {site} بـ {kept}؛ يمكن تحديد المربع لتعيين {profile} له.",
+      "whyOnceSiteKept": "يحتفظ {site} بـ {kept}.",
+      "embedSameProfile": "الصفحة موجودة على {page}، لذا يُطبَّق ملف تعريف الصفحة نفسه على {word, select, videos {الفيديو المضمَّن} tracks {المقطوعة المضمَّنة} posts {المنشور المضمَّن} other {العنصر المضمَّن}} فيها من {host}."
     },
     "once": {
       "title": "تغييرات لمرة واحدة",
@@ -535,6 +542,56 @@
       "back": "{name}: {back}",
       "reset": "إعادة ضبط الكل",
       "all": "كل الخيارات…"
+    },
+    "bar": {
+      "download": "تنزيل",
+      "downloadAgain": "التنزيل مرة أخرى",
+      "thisOne": "{word, select, tracks {هذه المقطوعة} posts {هذا المنشور} items {هذا العنصر} other {هذا الفيديو}}",
+      "theList": "{kind, select, playlist {قائمة التشغيل بالكامل} album {الألبوم بالكامل} mix {المزيج بالكامل} uploads {القناة بالكامل} liked {كل الفيديوهات المعجَب بها} watch_later {قائمة المشاهدة لاحقًا بالكامل} channel {القناة بالكامل} tab {القناة بالكامل} search {كل نتائج البحث} show {البرنامج بالكامل} feed {الخلاصة بالكامل} gallery {المعرض بالكامل} post {المنشور بالكامل} other {قائمة التشغيل بالكامل}}",
+      "oneItem": "{images, select, yes {عنصر واحد} other {فيديو واحد}}",
+      "aList": "{images, select, yes {معرض} other {قائمة تشغيل}}",
+      "firstOne": "{word, select, tracks {المقطوعة الأولى} posts {المنشور الأول} items {العنصر الأول} other {الفيديو الأول}}",
+      "notAList": "فيديو واحد: ليس قائمة",
+      "all": "الكل",
+      "allN": "الكل ({count, number})",
+      "firstN": "أول {count, number}",
+      "more": "طرق أخرى: {tile}",
+      "howMany": "العدد المطلوب تنزيله من {kind, select, playlist {قائمة التشغيل هذه} album {هذا الألبوم} mix {هذا المزيج} uploads {هذه القناة} liked {الفيديوهات المعجَب بها} watch_later {قائمة المشاهدة لاحقًا} channel {هذه القناة} tab {هذه القناة} search {نتائج البحث هذه} show {هذا البرنامج} feed {هذه الخلاصة} gallery {هذا المعرض} post {هذا المنشور} other {قائمة التشغيل هذه}}",
+      "sizeKnown": "العدد الكلي: {count, plural, zero {# {word, select, tracks {مقطوعة} posts {منشور} items {عنصر} other {فيديو}}} one {{word, select, tracks {مقطوعة واحدة} posts {منشور واحد} items {عنصر واحد} other {فيديو واحد}}} two {{word, select, tracks {مقطوعتان} posts {منشوران} items {عنصران} other {فيديوهان}}} few {# {word, select, tracks {مقطوعات} posts {منشورات} items {عناصر} other {فيديوهات}}} many {# {word, select, tracks {مقطوعةً} posts {منشورًا} items {عنصرًا} other {فيديو}}} other {# {word, select, tracks {مقطوعة} posts {منشور} items {عنصر} other {فيديو}}}}.",
+      "sizeUnknown": "العدد غير معروف بعد.",
+      "anyNumber": "أي عدد",
+      "howManyLabel": "عدد {word, select, tracks {المقطوعات} posts {المنشورات} items {العناصر} other {الفيديوهات}}",
+      "chooseFirst": "الاختيار أولاً…",
+      "chooseFirstHint": "يمكن اختيار ما سيُنزَّل وتنسيقاته وملفاته قبل بدء أي شيء. الضغط على Enter في المربع يؤدي الغرض نفسه.",
+      "itsFormats": "تنسيقات {word, select, tracks {هذه المقطوعة} posts {هذا المنشور} items {هذا العنصر} other {هذا الفيديو}}",
+      "itsFormatsHint": "الجودة والصوت والملفات",
+      "pickFrom": "الاختيار من {kind, select, playlist {قائمة التشغيل} album {الألبوم} mix {المزيج} uploads {القناة} liked {الفيديوهات المعجَب بها} watch_later {قائمة المشاهدة لاحقًا} channel {القناة} tab {القناة} search {نتائج البحث} show {البرنامج} feed {الخلاصة} gallery {المعرض} post {المنشور} other {قائمة التشغيل}}",
+      "pickFromHint": "تحديد {word, select, tracks {المقطوعات} posts {المنشورات} items {العناصر} other {الفيديوهات}} المطلوب تنزيلها"
+    },
+    "does": {
+      "item": "تنزيل: هذا العنصر فقط",
+      "had": "موجود لديك: «التنزيل مرة أخرى» يُنشئ نسخة أخرى",
+      "inDownloads": "موجود بالفعل في «التنزيلات»: «التنزيل مرة أخرى» يضيف نسخة أخرى",
+      "list": "تنزيل: {does}",
+      "listAll": "الكل ({total, number})",
+      "listFirstOf": "أول {kept, number} من {total, number} (الكل {total, number} عبر ▾)",
+      "listFirst": "أول {kept, number}",
+      "listFirstSome": "أول {word, select, tracks {المقطوعات} posts {المنشورات} items {العناصر} other {الفيديوهات}}",
+      "listUpTo": "حتى أول {limit, number}",
+      "listWhole": "القائمة كاملة",
+      "both": "{word, select, tracks {هذه المقطوعة: هذه فقط} posts {هذا المنشور: هذا فقط} items {هذا العنصر: هذا فقط} other {هذا الفيديو: هذا فقط}} · {list}: {does}",
+      "unsaid": "غير معروف بعد إن كان قائمة: {images, select, yes {«عنصر واحد» يُنزّل عنصرًا واحدًا (أول عنصر في المعرض) · «معرض» يُنزّل} other {«فيديو واحد» يُنزّل فيديو واحدًا (أول فيديو في القائمة) · «قائمة تشغيل» تُنزّل}} {all, select, yes {الكل} no {حتى أول {limit, number}} other {أول العناصر}}",
+      "unsaidList": "إنها قائمة: الزر الأول يُنزّل عنصرًا واحدًا · والثاني {does}",
+      "unsaidItem": "فيديو واحد: كلا الزرين يُنزّله",
+      "several": "«تنزيل» يستعلم عن {count, plural, zero {# رابط} one {رابط واحد} two {رابطين} few {# روابط} many {# رابطًا} other {# رابط}} ويبدأ تنزيل الروابط",
+      "missing": "«تنزيل» يتركه في «بانتظار إجراء» إلى أن يتم اختيار طريقة التعامل معه"
+    },
+    "card": {
+      "label": "الرابط الملصوق",
+      "inList": "في {kind, select, playlist {قائمة التشغيل} album {الألبوم} mix {المزيج} uploads {القناة} liked {الفيديوهات المعجَب بها} watch_later {قائمة المشاهدة لاحقًا} channel {القناة} tab {القناة} search {نتائج البحث} show {البرنامج} feed {الخلاصة} gallery {المعرض} post {المنشور} other {قائمة التشغيل}} {title}{hasTotal, select, yes { · {total, plural, zero {# {word, select, tracks {مقطوعة} posts {منشور} items {عنصر} other {فيديو}}} one {{word, select, tracks {مقطوعة واحدة} posts {منشور واحد} items {عنصر واحد} other {فيديو واحد}}} two {{word, select, tracks {مقطوعتان} posts {منشوران} items {عنصران} other {فيديوهان}}} few {# {word, select, tracks {مقطوعات} posts {منشورات} items {عناصر} other {فيديوهات}}} many {# {word, select, tracks {مقطوعةً} posts {منشورًا} items {عنصرًا} other {فيديو}}} other {# {word, select, tracks {مقطوعة} posts {منشور} items {عنصر} other {فيديو}}}}} other {}}{had, plural, =0 {} zero {} one {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}} two {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}} few {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}} many {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}} other {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}}}",
+      "inMix": "في {title}{hasTotal, select, yes { · {total, plural, zero {# {word, select, tracks {مقطوعة} posts {منشور} items {عنصر} other {فيديو}}} one {{word, select, tracks {مقطوعة واحدة} posts {منشور واحد} items {عنصر واحد} other {فيديو واحد}}} two {{word, select, tracks {مقطوعتان} posts {منشوران} items {عنصران} other {فيديوهان}}} few {# {word, select, tracks {مقطوعات} posts {منشورات} items {عناصر} other {فيديوهات}}} many {# {word, select, tracks {مقطوعةً} posts {منشورًا} items {عنصرًا} other {فيديو}}} other {# {word, select, tracks {مقطوعة} posts {منشور} items {عنصر} other {فيديو}}}}} other {}}{had, plural, =0 {} zero {} one {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}} two {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}} few {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}} many {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}} other {{all, select, yes {، لديك جميعها ({had, number})} other {، لديك {had, number} منها}}}}",
+      "useProfile": "استخدام {profile}",
+      "useKind": "تنزيل {kind} بدلاً من ذلك"
     }
   },
   "pastePane": {
@@ -551,7 +608,7 @@
     "untickAll": "إلغاء تحديد كل الروابط",
     "tickOne": "تحديد {link}",
     "untickOne": "إلغاء تحديد {link}",
-    "doorName": "الاختيار من {kind, select, mix {المزيج} uploads {القناة} channel {القناة} tab {القناة} playlist {قائمة التشغيل} album {الألبوم} search {نتائج البحث} show {البرنامج} feed {الخلاصة} gallery {المعرض} other {قائمة التشغيل}} «{title}»: {figure}",
+    "doorName": "اختيار من {kind, select, playlist {قائمة التشغيل} album {الألبوم} mix {المزيج} uploads {القناة} liked {الفيديوهات المعجَب بها} watch_later {قائمة الفيديوهات للمشاهدة لاحقًا} channel {القناة} tab {القناة} search {نتائج البحث} show {البرنامج} feed {الخلاصة} gallery {المعرض} post {المنشور} other {قائمة التشغيل}} «{title}»: {figure}",
     "door": "{all, select, yes {الكل {of, number}} other {{takes, number} من {of, number}}}",
     "words": "{word, select, videos {{count, plural, zero {# فيديو} one {فيديو واحد} two {فيديوهان} few {# فيديوهات} many {# فيديو} other {# فيديو}}} tracks {{count, plural, zero {# مقطوعة} one {مقطوعة واحدة} two {مقطوعتان} few {# مقطوعات} many {# مقطوعة} other {# مقطوعة}}} videos_and_tracks {{count, plural, zero {# من الفيديوهات والمقطوعات} one {فيديو أو مقطوعة واحدة} two {# من الفيديوهات والمقطوعات} few {# من الفيديوهات والمقطوعات} many {# من الفيديوهات والمقطوعات} other {# من الفيديوهات والمقطوعات}}} other {{count, plural, zero {# تنزيل} one {تنزيل واحد} two {تنزيلان} few {# تنزيلات} many {# تنزيلًا} other {# تنزيل}}}}",
     "biggest": "{total}، {count, number} منها من «{title}»",
@@ -600,6 +657,8 @@
     "found": "{count, plural, zero {تم العثور على # رابط} one {تم العثور على رابط واحد} two {تم العثور على رابطين} few {تم العثور على # روابط} many {تم العثور على # رابطًا} other {تم العثور على # رابط}}",
     "from": "{typed, number} مكتوبة، و{files, number} من {fileCount, plural, zero {الملفات} one {الملف} two {الملفين} few {الملفات} many {الملفات} other {الملفات}}",
     "noLink": "{count, plural, zero {# سطر بلا رابط} one {سطر واحد بلا رابط} two {سطران بلا رابط} few {# أسطر بلا رابط} many {# سطرًا بلا رابط} other {# سطر بلا رابط}}",
+    "had": "لديك {count, plural, zero {# منها} one {واحد منها} two {اثنان منها} few {# منها} many {# منها} other {# منها}}",
+    "inDownloads": "{count, plural, zero {# منها في «التنزيلات» بالفعل} one {واحد منها في «التنزيلات» بالفعل} two {اثنان منها في «التنزيلات» بالفعل} few {# منها في «التنزيلات» بالفعل} many {# منها في «التنزيلات» بالفعل} other {# منها في «التنزيلات» بالفعل}}",
     "sorting": "جارٍ التعرّف على الموقع الإلكتروني الذي ينتمي إليه كل رابط…",
     "failed": "تعذّر على Arroxy معرفة الموقع الإلكتروني الذي ينتمي إليه كل رابط.",
     "groups": "الروابط حسب الموقع",
@@ -631,6 +690,7 @@
     "failed": "تعذّر فتح نافذة الاختيار: {reason}"
   },
   "toast": {
+    "inDownloads": "لم يتغيّر: هذا الفيديو موجود بالفعل في «التنزيلات»",
     "added": "{count, plural, zero {لم تتم إضافة أي تنزيل} one {تمت إضافة تنزيل واحد} two {تمت إضافة تنزيلين} few {تمت إضافة # تنزيلات} many {تمت إضافة # تنزيلًا} other {تمت إضافة # تنزيل}}",
     "copiedAdded": "{count, plural, zero {تمت إضافة # رابط من الحافظة} one {تمت إضافة رابط من الحافظة} two {تمت إضافة رابطَين من الحافظة} few {تمت إضافة # روابط من الحافظة} many {تمت إضافة # رابطًا من الحافظة} other {تمت إضافة # رابط من الحافظة}}",
     "answered": "تم حفظ الخيار",
@@ -683,14 +743,14 @@
     "rowHint": {
       "loudness": "يوحّد مستوى صوت الملفات التي يحفظها Arroxy. أما «مستوى صوت ثابت»، حيث يتم اختيار صوت التنزيل، فيجلب نسخة الموقع نفسه التي تكون فيها الأجزاء المرتفعة أهدأ.",
       "split": {
-        "chapters": "ينسخ كل فصل إلى ملف مرقّم مستقل، يُسمّى بعنوان الفصل ويحمله في بياناته الوصفية. دون أي فقدان في الجودة."
+        "chapters": "ينسخ كل فصل إلى ملف مرقّم خاص به، ويسمّيه ويضع له وسومًا بعنوان الفصل، من دون فقدان الجودة."
       },
       "cover": {
-        "shape": "تعرض المشغّلات غلاف الموسيقى أو البودكاست مربعًا؛ أما الصورة المصغّرة للفيديو فعريضة، لذا ستظهر بأشرطة فوقها وتحتها."
+        "shape": "تعرض المشغّلات غلاف الموسيقى أو البودكاست مربعًا؛ أما الصورة المصغّرة للفيديو فعريضة، لذا ستظهر بأشرطة."
       },
       "convert": {
-        "quality": "يحوّل Arroxy هذه القيمة إلى الإعداد الخاص بكل مُرمِّز، لذا يكون لها المعنى نفسه على بطاقة الرسومات وعلى المعالج.",
-        "speed": "الخيار الأبطأ يتيح للمعالج إنتاج ملفات أصغر، أما بطاقة الرسومات فسريعة في كل الأحوال."
+        "quality": "يحوّل Arroxy هذه القيمة إلى الإعداد الخاص بكل برنامج ترميز، لذا تعني الشيء نفسه على بطاقة الرسومات وعلى المعالج.",
+        "speed": "كلما تباطأ التحويل صغرت الملفات على المعالج؛ أما بطاقة الرسومات فسريعة في الحالتين."
       }
     },
     "mixed": "يختلف حسب الرابط",
@@ -884,6 +944,15 @@
       "inspect": "فحص الملفات",
       "other": "معالجة الملفات"
     },
+    "output": {
+      "subtitles": "كتابة ملفات الترجمة",
+      "thumbnail": "إنشاء الصورة المصغّرة",
+      "description": "كتابة الوصف",
+      "metadata": "كتابة ملف المعلومات لخوادم الوسائط",
+      "list_files": "إنشاء الملفات الخاصة بالقائمة",
+      "list_nfo": "كتابة ملف معلومات القائمة",
+      "list_image": "إنشاء صورة القائمة"
+    },
     "convertPictureTo": "تحويل الصورة إلى {to}",
     "convertPictureInto": "تحويل الصورة إلى {to} ووضع الصورة والصوت معًا في {into}",
     "unknown": "خطوة أخرى"
@@ -954,6 +1023,7 @@
     "suggested": "مقترح",
     "missing": {
       "has": "يحتوي على {has}.",
+      "entriesHas": "{count, plural, zero {تحتوي على {has}.} one {يحتوي على {has}.} two {يحتويان على {has}.} few {تحتوي على {has}.} many {تحتوي على {has}.} other {تحتوي على {has}.}}",
       "asksProfile": "التنزيل باستخدام ملف تعريف آخر:",
       "entriesTitle": "{count, plural, zero {لا يخلو أي منها من {kind}} one {عنصر واحد منها بلا {kind}} two {عنصران منها بلا {kind}} few {# منها بلا {kind}} many {# منها بلا {kind}} other {# منها بلا {kind}}}",
       "asksEntries": "يمكن تنزيلها باستخدام ملف تعريف آخر أو تخطيها:",
@@ -999,20 +1069,16 @@
     "changedOne": "معدَّل",
     "changedCount": "تم تغيير {count}",
     "addPaused": "إضافة بدون بدء",
-    "asks": "يتطلّب هذا التنزيل تحديد {count, plural, zero {# خيار} one {خيار واحد} two {خيارين} few {# خيارات} many {# خيارًا} other {# خيار}}. {count, plural, zero {مُلئ كلٌّ منها باقتراحه، ويمكن تغيير أيٍّ منها} one {مُلئ باقتراحه، ويمكن تغييره} two {مُلئ كلٌّ منهما باقتراحه، ويمكن تغيير أيٍّ منهما} few {مُلئ كلٌّ منها باقتراحه، ويمكن تغيير أيٍّ منها} many {مُلئ كلٌّ منها باقتراحه، ويمكن تغيير أيٍّ منها} other {مُلئ كلٌّ منها باقتراحه، ويمكن تغيير أيٍّ منها}}، ثم النقر على «تنزيل».",
+    "pickQuality": "يُرجى اختيار الجودة ثم الضغط على «تنزيل».",
+    "checkChoices": "يُرجى مراجعة الخيارات ثم الضغط على «تنزيل».",
     "repickedBy": "تم تغيير {name}، لذا أُعيد اختيار التنسيقات",
     "heldForPaste": "ستُحفظ اختياراتك لحين النقر على «تنزيل» في شاشة اللصق",
-    "backToPaste": "الرجوع إلى شاشة اللصق",
-    "progress": {
-      "name": "موضعك في خيارات هذا التنزيل",
-      "at": "الخيار {n} من {total}",
-      "total": "عدد الخيارات: {total}",
-      "changed": "{count, plural, =0 {لم يتغير أي منها} zero {لم يتغير أي منها} one {تم تغيير واحد} two {تم تغيير اثنين} few {تم تغيير #} many {تم تغيير #} other {تم تغيير #}}"
-    }
+    "backToPaste": "الرجوع إلى شاشة اللصق"
   },
   "set": {
     "pause": "{count, plural, zero {إيقاف # مؤقتًا} one {إيقاف # مؤقتًا} two {إيقاف # مؤقتًا} few {إيقاف # مؤقتًا} many {إيقاف # مؤقتًا} other {إيقاف # مؤقتًا}}",
     "resume": "{count, plural, zero {استئناف #} one {استئناف #} two {استئناف #} few {استئناف #} many {استئناف #} other {استئناف #}}",
+    "resume_add": "{count, plural, zero {استئناف # تنزيل مُضاف معًا} one {استئناف} two {استئناف التنزيلين المُضافين معًا} few {استئناف # تنزيلات مُضافة معًا} many {استئناف # تنزيلًا مُضافًا معًا} other {استئناف # تنزيل مُضاف معًا}}",
     "start_now": "{count, plural, zero {بدء # الآن} one {بدء # الآن} two {بدء # الآن} few {بدء # الآن} many {بدء # الآن} other {بدء # الآن}}",
     "retry": "{count, plural, zero {إعادة محاولة #} one {إعادة محاولة #} two {إعادة محاولة #} few {إعادة محاولة #} many {إعادة محاولة #} other {إعادة محاولة #}}",
     "try_now": "{count, plural, zero {محاولة # الآن} one {محاولة # الآن} two {محاولة # الآن} few {محاولة # الآن} many {محاولة # الآن} other {محاولة # الآن}}",
@@ -1033,7 +1099,20 @@
     "startAll": "بدء الكل ({count, number})",
     "cancel": "إلغاء",
     "yes": "بدء التنزيلات",
-    "back": "رجوع"
+    "back": "رجوع",
+    "paused": {
+      "known": "{count, plural, zero {هل تريد إضافة # تنزيل متوقفة مؤقتًا؟} one {هل تريد إضافة تنزيل واحد متوقفًا مؤقتًا؟} two {هل تريد إضافة تنزيلين متوقفين مؤقتًا؟} few {هل تريد إضافة # تنزيلات متوقفة مؤقتًا؟} many {هل تريد إضافة # تنزيلًا متوقفة مؤقتًا؟} other {هل تريد إضافة # تنزيل متوقفة مؤقتًا؟}}",
+      "upTo": "{count, plural, zero {هل تريد إضافة ما يصل إلى # تنزيل متوقفة مؤقتًا؟} one {هل تريد إضافة ما يصل إلى تنزيل واحد متوقفًا مؤقتًا؟} two {هل تريد إضافة ما يصل إلى تنزيلين متوقفين مؤقتًا؟} few {هل تريد إضافة ما يصل إلى # تنزيلات متوقفة مؤقتًا؟} many {هل تريد إضافة ما يصل إلى # تنزيلًا متوقفة مؤقتًا؟} other {هل تريد إضافة ما يصل إلى # تنزيل متوقفة مؤقتًا؟}}",
+      "unknown": "هل تريد إضافة عدد غير معروف من التنزيلات متوقفة مؤقتًا؟",
+      "knownFrom": "{count, plural, zero {إضافة # تنزيل من {about} متوقفة مؤقتًا؟} one {إضافة تنزيل واحد من {about} متوقفًا مؤقتًا؟} two {إضافة تنزيلَين من {about} متوقفين مؤقتًا؟} few {إضافة # تنزيلات من {about} متوقفة مؤقتًا؟} many {إضافة # تنزيلًا من {about} متوقفة مؤقتًا؟} other {إضافة # تنزيل من {about} متوقفة مؤقتًا؟}}",
+      "upToFrom": "{count, plural, zero {إضافة ما يصل إلى # تنزيل من {about} متوقفة مؤقتًا؟} one {إضافة ما يصل إلى تنزيل واحد من {about} متوقفًا مؤقتًا؟} two {إضافة ما يصل إلى تنزيلَين من {about} متوقفين مؤقتًا؟} few {إضافة ما يصل إلى # تنزيلات من {about} متوقفة مؤقتًا؟} many {إضافة ما يصل إلى # تنزيلًا من {about} متوقفة مؤقتًا؟} other {إضافة ما يصل إلى # تنزيل من {about} متوقفة مؤقتًا؟}}",
+      "unknownFrom": "إضافة عدد غير معروف من التنزيلات من {about} متوقفة مؤقتًا؟",
+      "many": "يطلب Arroxy التأكيد قبل إضافة هذا العدد الكبير من التنزيلات دفعة واحدة.",
+      "notCounted": "يتعذّر على Arroxy عدّها قبل إضافتها.",
+      "listTitle": "{count, plural, zero {تنزيل # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} يستغرق أيامًا. هل تُضاف كلها متوقفة مؤقتًا؟} one {تنزيل {entryWord, select, videos {فيديو واحد} tracks {مقطوعة واحدة} posts {منشور واحد} items {عنصر واحد} other {عنصر واحد}} يستغرق أيامًا. هل يُضاف متوقفًا مؤقتًا؟} two {تنزيل {entryWord, select, videos {فيديوهين} tracks {مقطوعتين} posts {منشورين} items {عنصرين} other {عنصرين}} يستغرق أيامًا. هل تُضاف كلها متوقفة مؤقتًا؟} few {تنزيل # {entryWord, select, videos {فيديوهات} tracks {مقطوعات} posts {منشورات} items {عناصر} other {عناصر}} يستغرق أيامًا. هل تُضاف كلها متوقفة مؤقتًا؟} many {تنزيل # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشورًا} items {عنصرًا} other {عنصرًا}} يستغرق أيامًا. هل تُضاف كلها متوقفة مؤقتًا؟} other {تنزيل # {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} يستغرق أيامًا. هل تُضاف كلها متوقفة مؤقتًا؟}}",
+      "all": "إضافة الكل متوقفًا مؤقتًا ({count, number})",
+      "yes": "إضافة التنزيلات متوقفة مؤقتًا"
+    }
   },
   "confirm": {
     "keep": "الإبقاء عليها",
@@ -1093,7 +1172,8 @@
       "everything": "كل جزء في الرابط: الفيديو والصوت والصور والملفات.",
       "images": "الصور فقط، بأفضل حجم يوفّره الموقع.",
       "documents": "الملفات فقط، مثل ملفات كتاب أو منشور.",
-      "no_sound": "أفضل صورة يوفّرها الموقع، بدون صوت."
+      "no_sound": "أفضل صورة يوفّرها الموقع، بدون صوت.",
+      "av1": "ملفات أصغر بتنسيق AV1، بالارتفاع المحدد في إعداداتك الافتراضية. يُحوَّل الفيديو إلى AV1 إذا لم يوفّره الموقع، وهذا يستغرق بعض الوقت. بعض الأجهزة لا تشغّل AV1."
     },
     "whatEdited": "{what} مع تعديلاتك.",
     "builtInEdited": "مضمَّن في Arroxy، مع تعديلاتك.",
@@ -1112,13 +1192,12 @@
       "ungrouped": "تم فك تجميع {name}"
     },
     "sites": "{count, plural, zero {محفوظ لـ# موقع: {sites}} one {محفوظ لموقع واحد: {sites}} two {محفوظ لموقعين: {sites}} few {محفوظ لـ# مواقع: {sites}} many {محفوظ لـ# موقعًا: {sites}} other {محفوظ لـ# موقع: {sites}}}",
-    "yourRule": "تستخدم التنزيلات الجديدة ملف التعريف الخاص بك، ما لم يتم اختيار ملف تعريف لها في شريط الإضافة أو كان موقعها يتذكّر ملف تعريف.",
     "removeSitesTitleDelete": "حذف {name}؟",
     "removeSitesTitleHide": "إخفاء {name}؟",
     "removeSites": "{count, plural, zero {يتذكّره # موقع: {sites}. ستنساه وتستخدم ملف التعريف الخاص بك، {yours}.} one {يتذكّره موقع واحد: {sites}. سينساه ويستخدم ملف التعريف الخاص بك، {yours}.} two {يتذكّره موقعان: {sites}. سينسيانه ويستخدمان ملف التعريف الخاص بك، {yours}.} few {يتذكّره # مواقع: {sites}. ستنساه وتستخدم ملف التعريف الخاص بك، {yours}.} many {يتذكّره # موقعًا: {sites}. ستنساه وتستخدم ملف التعريف الخاص بك، {yours}.} other {يتذكّره # موقع: {sites}. ستنساه وتستخدم ملف التعريف الخاص بك، {yours}.}} وتحتفظ التنزيلات المُضافة مسبقًا بـ{name}. ويُعيدها «تراجع» كما كانت.",
     "yourProfileNext": "ملف التعريف الذي سيحلّ محله",
     "devices": "{count, plural, zero {يُستخدم للتنزيلات الجديدة على # جهاز} one {يُستخدم للتنزيلات الجديدة على جهاز واحد} two {يُستخدم للتنزيلات الجديدة على جهازين} few {يُستخدم للتنزيلات الجديدة على # أجهزة} many {يُستخدم للتنزيلات الجديدة على # جهازًا} other {يُستخدم للتنزيلات الجديدة على # جهاز}}",
-    "versions": "تحتفظ التنزيلات الموجودة في القائمة بالخيارات التي بدأت بها. ويمكن التبديل إلى هذه الخيارات لأي تنزيل من علامة تبويب «الخيارات» الخاصة به.",
+    "versions": "تحتفظ التنزيلات المضافة مسبقًا بخياراتها.",
     "action": {
       "reset_profile": "التراجع عن التعديلات",
       "duplicate_profile": "إنشاء نسخة مكرّرة"
@@ -1139,6 +1218,7 @@
       "general": "عام",
       "computer": "هذا الكمبيوتر",
       "downloads": "التنزيلات",
+      "library": "المكتبة",
       "network": "الشبكة",
       "updates": "التحديثات والأدوات",
       "about": "حول"
@@ -1149,8 +1229,10 @@
       "light": "فاتح",
       "dark": "داكن"
     },
-    "zoomHint": "يمكن تغييره من أي مكان في Arroxy بالضغط على Ctrl أو ⌘ مع + و−.",
+    "zoomHint": "يمكن تغييره من أي مكان في Arroxy بالضغط على {primary} مع + و−.",
     "languageSystem": "حسب النظام",
+    "languageUnfetched": "تعذّر على Arroxy جلب نصوص اللغة {language}، لذا يعرض الواجهة باللغة {shown}.",
+    "languageRetry": "إعادة المحاولة",
     "languageUnsupported": "لا تتوفر ترجمة Arroxy إلى {language} بعد، لذا تُعرض الواجهة باللغة {shown}.",
     "closeToTrayHint": "يبقى Arroxy في شريط القوائم أو علبة النظام، ويمكن إنهاؤه من هناك.",
     "hotkeyHint": "يُنزّل الرابط المنسوخ من أي تطبيق، باستخدام ملف التعريف المخصص للتنزيلات الجديدة.",
@@ -1176,6 +1258,7 @@
     },
     "notificationsTitle": "الإشعارات",
     "notificationsHint": "إشعار من النظام عندما ينتظر تنزيل إجابتك أو إصلاحًا، أو عندما يتعذّر إعداد أداة.",
+    "notificationsMacAsks": "يطلب macOS السماح بالإشعارات في المرة الأولى؛ وإذا رُفض الطلب، يمكن السماح لـ Arroxy في «إعدادات النظام».",
     "clipboardWatchHint": "يوضع الرابط المنسوخ في تطبيق آخر في مربع التنزيلات الجديدة، جاهزًا للاستعلام.",
     "privacy": "الخصوصية",
     "cli": "سطر الأوامر",
@@ -1185,6 +1268,7 @@
       "installed": "مثبَّت في {where}. في الوحدة الطرفية، شغِّل",
       "off_path": "موجود في {where}، ضمن مجلد لا تبحث فيه الوحدات الطرفية الجديدة. يؤدي النقر على «تثبيت» إلى محاولة إضافة هذا المجلد.",
       "elsewhere": "تشغّل الوحدة الطرفية أمر {arroxy} آخر أولًا، في {where}، ولا يغيّره Arroxy. لاستخدام أمر Arroxy هذا بدلًا منه، يجب إزالة ذلك الأمر، ثم فتح الإعدادات مجددًا واختيار «تثبيت».",
+      "by_package": "تشغّل الوحدة الطرفية أمر {arroxy} الخاص بـ Arroxy هذا من {where}. وضعته هناك الحزمة التي ثُبِّت بها Arroxy، ويُزال عند إلغاء تثبيت Arroxy.",
       "unknown": "يتعذّر على Arroxy معرفة ما إذا كانت الوحدة الطرفية الجديدة تعثر عليه.",
       "unknownAt": "في {where}. يتعذّر على Arroxy معرفة ما إذا كانت الوحدة الطرفية الجديدة تبحث هناك.",
       "removed": "غير مثبَّت. لن يضيفه Arroxy مجددًا إلا عند تثبيته.",
@@ -1217,7 +1301,7 @@
     "fewer": "إعدادات أقل",
     "advanced": "إعدادات متقدّمة",
     "connection": "الاتصال",
-    "connectionHint": "تمر كل المواقع وعمليات تسجيل الدخول وتحديثات Arroxy نفسها عبر الاتصال نفسه.",
+    "connectionHint": "للتنزيلات وتسجيل الدخول والتحديثات.",
     "system": "مثل هذا الكمبيوتر",
     "computerProxy": "يستخدم هذا الكمبيوتر الخادم الوكيل {address}.",
     "computerDirect": "لا يستخدم هذا الكمبيوتر خادمًا وكيلًا، لذا يتصل Arroxy مباشرةً.",
@@ -1237,9 +1321,8 @@
       "command": "يُرجى تشغيل هذا في وحدة طرفية على الكمبيوتر الذي يعمل عليه Arroxy:",
       "commandAfterQuit": "يُرجى إنهاء Arroxy، ثم تشغيل هذا في وحدة طرفية على الكمبيوتر الذي يعمل عليه Arroxy:"
     },
-    "upToDate": "التطبيق محدَّث.",
     "tools": "الأدوات التي يستخدمها Arroxy",
-    "toolsHint": "يثبّت Arroxy هذه الأدوات ويحدّثها تلقائيًا، ما لم تُستخدم نسخ خاصة بك.",
+    "toolsHint": "يحافظ Arroxy على تحديث هذه الأدوات ما لم يتم اختيار نسخ خاصة.",
     "toolVersion": "الإصدار {version}",
     "toolNewest": "الأحدث: {version}",
     "toolToSetUp": "الإصدار {version} بانتظار التثبيت",
@@ -1256,6 +1339,13 @@
     "toolUse": "استخدام {tool} الخاص بك",
     "diagnosticsHint": "الإصدارات، وهذا الكمبيوتر، والأدوات وأخطاؤها الأخيرة، دون روابطك أو بيانات تسجيل الدخول.",
     "other": "أخرى",
+    "movedFiles": "الملفات المنقولة",
+    "lookInHint": "عند نقل ملف أنشأه Arroxy أو إعادة تسميته، يبحث عنه Arroxy في هذه المجلدات وفي المجلدات التي يُنزّل إليها. وعند استخدام «تحديد مكان الملف» لملف منقول، يُضاف مجلده هنا.",
+    "lookInAdd": "إضافة مجلد…",
+    "lookInAddTitle": "إضافة مجلد للبحث فيه",
+    "lookInNone": "لا توجد مجلدات بعد.",
+    "lookInRemoveShort": "إزالة",
+    "lookInRemove": "إزالة {folder}",
     "notBuilt": "سيتوفّر في إصدار لاحق.",
     "managed": "يحدّده {owner}.",
     "reset": "إعادة ضبط {name}",
@@ -1292,32 +1382,27 @@
       "restoreAll": "استعادة أرقام Arroxy لكل برامج الترميز"
     },
     "askVote": "السؤال قبل إرسال تصويت",
-    "askVoteHint": "عند التفعيل: لا يُرسَل التصويت لميزة قادمة إلا بعد الموافقة على ما يتضمّنه. عند الإيقاف: يُرسَل التصويت فور النقر على علامة الإعجاب.",
+    "askVoteHint": "معطّل: يُرسَل التصويت فورًا بنقرة واحدة.",
     "siteKeySet": "تم التعيين",
     "siteKeyField": "مفتاحك",
     "siteKeySave": "حفظ",
     "siteKeyReplace": "استبدال"
   },
   "sites": {
-    "intro": "ما يحتفظ به Arroxy لكل موقع. ملف تعريف الموقع إعداد مستقل: فهو ليس جزءًا من تسجيل الدخول، لذا لا يؤدي تسجيل الخروج إلى نسيانه، ولا يؤدي نسيانه إلى تسجيل الخروج.",
-    "yourProfile": "ملف تعريفك · {profile}",
     "profileFor": "ملف التعريف لموقع {site}",
-    "forget": "نسيان",
-    "profileCaption": "ملف التعريف",
     "forgetFor": "نسيان ملف التعريف لموقع {site}",
     "forgetAll": "{count, plural, zero {نسيان الكل (#)} one {نسيان ملف تعريف موقع واحد} two {نسيان الكل (#)} few {نسيان الكل (#)} many {نسيان الكل (#)} other {نسيان الكل (#)}}",
     "forgetAllTitle": "{count, plural, zero {نسيان ملفات التعريف في # موقع؟} one {نسيان ملف التعريف في موقع واحد؟} two {نسيان ملفات التعريف في كلا الموقعين؟} few {نسيان ملفات التعريف في جميع المواقع الـ#؟} many {نسيان ملفات التعريف في جميع المواقع الـ#؟} other {نسيان ملفات التعريف في جميع المواقع الـ#؟}}",
     "forgetAllText": "{count, plural, zero {سينسى {sites} ملفات تعريفها، وستحصل روابطها على ملف تعريفك، {yours}.} one {سينسى {sites} ملف تعريفه، وستحصل روابطه على ملف تعريفك، {yours}.} two {سينسى {sites} ملفَي تعريفهما، وستحصل روابطهما على ملف تعريفك، {yours}.} few {سينسى {sites} ملفات تعريفها، وستحصل روابطها على ملف تعريفك، {yours}.} many {سينسى {sites} ملفات تعريفها، وستحصل روابطها على ملف تعريفك، {yours}.} other {سينسى {sites} ملفات تعريفها، وستحصل روابطها على ملف تعريفك، {yours}.}} وتحتفظ التنزيلات المضافة من قبل بملفات تعريفها. ويؤدي التراجع إلى استعادتها.",
     "forgotToast": "{count, plural, zero {لم يُنسَ أي ملف تعريف} one {نسي {sites} ملف تعريفه} two {نسي موقعان ملفَي تعريفهما} few {نسيت # مواقع ملفات تعريفها} many {نسي # موقعًا ملفات تعريفها} other {نسي # موقع ملفات تعريفها}}",
-    "noSignIn": "بلا تسجيل دخول",
-    "setFor": "تعيين ملف تعريف لموقع…",
-    "setTitle": "تعيين ملف تعريف لموقع",
+    "setFor": "تخصيص ملف تعريف لموقع…",
+    "setTitle": "تخصيص ملف تعريف لموقع",
     "setHint": "رابط من الموقع، أو اسمه، مثل instagram.com.",
     "setPlaceholder": "رابط أو اسم موقع",
     "setProfile": "ملف التعريف",
     "set": "تعيين",
     "notASite": "لا يعرف Arroxy أي موقع بهذا الاسم أو الرابط.",
-    "footnote": "كل صف هو موقع له تسجيل دخول أو ملف تعريف. يقبل «تعيين ملف تعريف لموقع» رابطًا أو اسم موقع. لتسجيل الدخول إلى موقع آخر، يمكن استخدام «استكشاف»."
+    "default": "الافتراضي ({value})"
   },
   "signIns": {
     "title": "المواقع",
@@ -1343,11 +1428,9 @@
       "session": "ملف تعريف ارتباط للجلسة",
       "expires": "تنتهي صلاحيته {when}"
     },
-    "sources": "مصدر تسجيل الدخول…",
-    "sourcesTitle": "مصدر تسجيل الدخول",
+    "sources": "خيارات تسجيل الدخول…",
+    "sourcesTitle": "خيارات تسجيل الدخول",
     "sourcesHint": "لكل المواقع، ما لم يتم اختيار مصدر آخر لموقع معيّن.",
-    "intro": "لا يمكن تنزيل بعض الفيديوهات إلا بعد تسجيل الدخول. يكفي تسجيل الدخول مرة واحدة ليستخدمه Arroxy لذلك الموقع. يُفضّل استخدام حساب احتياطي متى أمكن: فقد يحظر الموقع حسابًا يُنزّل كثيرًا.",
-    "none": "لا توجد عمليات تسجيل دخول أو ملفات تعريف للمواقع بعد.",
     "another": "تسجيل الدخول إلى موقع آخر…",
     "desktopOnly": "يتم تسجيل الدخول إلى المواقع من خلال «استكشاف» في تطبيق سطح المكتب.",
     "signedIn": "تم تسجيل الدخول {when}، من {source}",
@@ -1355,7 +1438,6 @@
     "notSignedIn": "لم يتم تسجيل الدخول",
     "clearing": "جارٍ إزالة ملفات تعريف الارتباط الخاصة بـ {site} من {sources}…",
     "signedOut": "تم تسجيل الخروج من {site}",
-    "likeEverySite": "مثل كل المواقع: {mode}",
     "useTitle": "استخدام تسجيل الدخول",
     "use": {
       "needed": "فقط عندما يتطلبه الموقع",
@@ -1365,7 +1447,6 @@
       "always": "لكل تنزيل",
       "alwaysLine": "ينزّل Arroxy مع تسجيل الدخول منذ البداية.",
       "risk": "قد يقيّد الموقع أو يحظر حسابًا يُنزّل كثيرًا. يباعد Arroxy بين جميع الطلبات التي تتم بعد تسجيل الدخول.",
-      "likeEverySite": "مثل كل المواقع: {use}",
       "short": {
         "needed": "فقط عندما يتطلّبه الموقع",
         "better": "أيضًا للحصول على ملف أفضل",
@@ -1396,7 +1477,17 @@
     "browserNoPicks": "لا يوجد ملف تعريف متصفح للاختيار هنا. وحده الكمبيوتر الذي يعمل عليه Arroxy يعرضها: يُرجى تشغيل arroxy setting show browser هناك.",
     "action": {
       "remove": "تسجيل الخروج"
-    }
+    },
+    "signInTo": "تسجيل الدخول إلى موقع…",
+    "signInToTitle": "تسجيل الدخول إلى موقع",
+    "spareAccount": "يُفضّل استخدام حساب احتياطي حيثما أمكن، فقد يحظر الموقع الحساب الذي يُكثر من التنزيل.",
+    "findSite": "البحث عن موقع",
+    "noSiteMatches": "لا يوجد موقع مطابق.",
+    "empty": "لا يوجد موقع له تسجيل دخول أو ملف تعريف خاص به",
+    "emptyHint": "يمكن تسجيل الدخول حيث يتطلب الفيديو حسابًا، وتخصيص ملف تعريف خاص لموقع لتنزيل محتواه بطريقة مختلفة.",
+    "optionsFor": "خيارات {site}",
+    "siteSource": "مصدر تسجيل الدخول",
+    "ownSource": "تسجيل الدخول من {source}"
   },
   "explore": {
     "desktopOnly": "«استكشاف»، المتصفح المخصّص لتسجيل الدخول والعثور على ما يمكن تنزيله، جزء من تطبيق سطح المكتب.",
@@ -1420,7 +1511,6 @@
     "listHint": "{action} بدلاً من هذا الفيديو، باستخدام {profile}",
     "download": "تنزيل",
     "downloadHint": "تنزيل هذه الصفحة باستخدام {profile}",
-    "saidDetails": "التفاصيل",
     "signingIn": "سجّل الدخول إلى {site} في هذه الصفحة. سيرصد Arroxy تسجيل الدخول تلقائيًا.",
     "backToSignIns": "الرجوع إلى المواقع",
     "spare": "يحتفظ Arroxy بما يتم تسجيل الدخول إليه هنا ويستخدمه في التنزيل. يُفضّل استخدام حساب احتياطي، لا الحساب الرئيسي.",
@@ -1438,7 +1528,107 @@
       "crashed": "توقفت هذه الصفحة عن العمل.",
       "ad_lists_failed": "لا يتم حظر الإعلانات: تعذّر على Arroxy الحصول على قائمة الإعلانات المطلوب حظرها. ستتم إعادة المحاولة خلال بضع دقائق."
     },
-    "withChanges": "مع تغييرات لمرة واحدة"
+    "withChanges": "مع تغييرات لمرة واحدة",
+    "view": {
+      "label": "طريقة العرض",
+      "original": "الأصلي",
+      "arroxyHint": "إظهار هذه الصفحة في عرض Arroxy",
+      "originalHint": "عرض صفحة الموقع الأصلية",
+      "none": "لا يتوفّر عرض Arroxy لهذه الصفحة",
+      "following": "المتابَعة",
+      "followingEmpty": "يمكن متابعة القنوات لعرض فيديوهاتها الجديدة هنا",
+      "railLabel": "عرض Arroxy",
+      "search": "بحث",
+      "channels": "القنوات",
+      "gone": "لم تعد موجودة على الموقع",
+      "checked": "تم التحقّق آخر مرة {time}",
+      "refresh": "تحديث",
+      "showMore": "عرض المزيد",
+      "loading": "جارٍ التحميل…",
+      "nothing": "لا يوجد شيء لعرضه هنا.",
+      "results": "نتائج البحث عن «{words}»",
+      "estimated": "{count, plural, zero {لا نتائج تقريبًا} one {نحو نتيجة واحدة} two {نحو نتيجتين} few {نحو # نتائج} many {نحو # نتيجة} other {نحو # نتيجة}}",
+      "subscribers": "{count, plural, zero {لا مشتركين} one {مشترك واحد} two {مشتركان} few {# مشتركين} many {# مشتركًا} other {# مشترك}}",
+      "videos": "{count, plural, zero {لا فيديوهات} one {فيديو واحد} two {فيديوهان} few {# فيديوهات} many {# فيديو} other {# فيديو}}",
+      "views": "{count, plural, zero {لا مشاهدات} one {مشاهدة واحدة} two {مشاهدتان} few {# مشاهدات} many {# مشاهدةً} other {# مشاهدة}}",
+      "tab": {
+        "videos": "الفيديوهات"
+      },
+      "resultsList": "النتائج",
+      "videosList": "الفيديوهات",
+      "live": "مباشر",
+      "upcoming": "قريبًا",
+      "haveIt": "تم التنزيل",
+      "rowMenu": "إجراءات {title}",
+      "download": "تنزيل",
+      "copyLink": "نسخ الرابط",
+      "openOriginal": "فتح في العرض «الأصلي»",
+      "notDownloadable": "يتعذّر على Arroxy التنزيل من هذا الرابط.",
+      "notFollowed": "تعذّر ذلك. يُرجى إعادة المحاولة.",
+      "reload": "إعادة التحميل",
+      "lookUp": "استعلام",
+      "problem": {
+        "private": "هذه الصفحة خاصة أو غير موجودة.",
+        "empty": "لم يُرجع الموقع أي محتوى لهذه الصفحة. ربما يحدّ من الطلبات؛ يُرجى إعادة التحميل بعد قليل.",
+        "unreadable": "يتعذّر على Arroxy قراءة هذه الصفحة حاليًا. غيّر الموقع هذه الصفحة، وسيعالج تحديث لـ Arroxy المشكلة.",
+        "route": "تعذّر على Arroxy الوصول إلى الموقع. يُرجى التحقق من الاتصال، ثم إعادة التحميل.",
+        "partly": "تعذّرت قراءة جزء من هذه الصفحة."
+      },
+      "searchUnavailable": "البحث غير متاح هنا بعد"
+    },
+    "watch": {
+      "toolbarHint": "تنزيل هذا الفيديو بالخيارات المحددة أسفل المشغّل",
+      "player": "مشغّل الفيديو",
+      "gettingVideo": "جارٍ جلب الفيديو…",
+      "starts": "يبدأ {time}",
+      "notLookedUp": "تعذّر على Arroxy جلب هذا الفيديو.",
+      "cantPlay": "يتعذّر على Arroxy تشغيل هذا الفيديو هنا.",
+      "cantPlayHint": "يمكن تنزيله لمشاهدته في مشغّل آخر.",
+      "play": "تشغيل",
+      "pause": "إيقاف مؤقت",
+      "seek": "الموضع في الفيديو",
+      "live": "مباشر",
+      "behindLive": "متأخر {behind} عن البث المباشر",
+      "goToLive": "الانتقال إلى البث المباشر",
+      "speed": "السرعة: {value}",
+      "speedHeading": "السرعة",
+      "speedNormal": "عادية",
+      "captions": "الترجمة: {value}",
+      "captionsHeading": "الترجمة",
+      "captionsOff": "إيقاف",
+      "quality": "الجودة: {value}",
+      "qualityHeading": "الجودة",
+      "qualityAuto": "تلقائية",
+      "height": "{height}p",
+      "pip": "صورة داخل صورة",
+      "pipOff": "الخروج من وضع صورة داخل صورة",
+      "full": "ملء الشاشة",
+      "fullOff": "الخروج من ملء الشاشة",
+      "download": "خيارات التنزيل",
+      "more": "عرض المزيد",
+      "less": "عرض أقل",
+      "chapters": "الفصول",
+      "related": "فيديوهات ذات صلة",
+      "playFailed": "تعذّر على Arroxy بدء تشغيل الفيديو.",
+      "tryAgain": "إعادة المحاولة",
+      "comments": {
+        "show": "عرض التعليقات",
+        "hide": "إخفاء التعليقات",
+        "heading": "التعليقات",
+        "order": "ترتيب التعليقات",
+        "top": "أهم التعليقات",
+        "newest": "الأحدث أولًا",
+        "off": "تم إيقاف التعليقات",
+        "none": "لا توجد تعليقات بعد",
+        "tryNow": "المحاولة الآن",
+        "count": "{count, plural, zero {لا تعليقات} one {تعليق واحد} two {تعليقان} few {# تعليقات} many {# تعليقًا} other {# تعليق}}",
+        "likes": "{count, plural, zero {لا إعجابات} one {إعجاب واحد} two {إعجابان} few {# إعجابات} many {# إعجابًا} other {# إعجاب}}",
+        "replies": "{count, plural, zero {لا ردود} one {رد واحد} two {ردّان} few {# ردود} many {# ردًا} other {# رد}}",
+        "pinned": "مثبّت",
+        "hearted": "قلب من القناة",
+        "loading": "جارٍ قراءة التعليقات…"
+      }
+    }
   },
   "startup": {
     "starting": {
@@ -1637,6 +1827,7 @@
       "menu": "لغات الصوت",
       "none": "بلا صوت",
       "noneHint": "بلا صوت: يجب تحديد لغة.",
+      "withPicture": "يأتي الصوت مع الصورة.",
       "several": "حدِّد عدة لغات لإضافة كل منها كمسار صوتي مستقل في ملف واحد.",
       "others": "المعروض: {shown}. أما البقية فتحصل على برنامج الترميز نفسه بأقرب معدل بت: {others}."
     },
@@ -1664,8 +1855,7 @@
       "noneHere": "لا تتوفّر ترجمة لهذا الفيديو."
     },
     "picked": {
-      "line": "المحدَّد: {what}{sized, select, yes { · {size}} other {}}",
-      "nothing": "المحدَّد: لا شيء",
+      "nothing": "لم يتم اختيار شيء",
       "sound": "{count, plural, zero {# مسار صوتي} one {# مسار صوتي} two {# مساران صوتيان} few {# مسارات صوتية} many {# مسارًا صوتيًا} other {# مسار صوتي}} ({codec}{stable, select, yes {، مستوى صوت ثابت} other {}})",
       "noSound": "بدون صوت",
       "subtitles": "{count, plural, zero {# ترجمة} one {ترجمة واحدة} two {ترجمتان} few {# ترجمات} many {# ترجمة} other {# ترجمة}} {where}",
@@ -1700,9 +1890,9 @@
     "paneDownload": "تنزيل"
   },
   "chooser": {
-    "paneOfList": "الاختيار من {kind, select, mix {المزيج} uploads {القناة} channel {القناة} tab {القناة} playlist {قائمة التشغيل} album {الألبوم} search {نتائج البحث} show {البرنامج} feed {الخلاصة} gallery {المعرض} other {قائمة التشغيل}}",
+    "paneOfList": "اختيار من {kind, select, playlist {قائمة التشغيل} album {الألبوم} mix {المزيج} uploads {القناة} liked {الفيديوهات المعجَب بها} watch_later {قائمة الفيديوهات للمشاهدة لاحقًا} channel {القناة} tab {القناة} search {نتائج البحث} show {البرنامج} feed {الخلاصة} gallery {المعرض} post {المنشور} other {قائمة التشغيل}}",
     "paneOfVideo": "تنزيل هذا الفيديو",
-    "lookingUpList": "جارٍ الاستعلام عن {kind, select, mix {المزيج} uploads {القناة} channel {القناة} tab {القناة} playlist {قائمة التشغيل} album {الألبوم} search {نتائج البحث} show {البرنامج} feed {الخلاصة} gallery {المعرض} other {قائمة التشغيل}}…",
+    "lookingUpList": "جارٍ الاستعلام عن {kind, select, playlist {قائمة التشغيل} album {الألبوم} mix {المزيج} uploads {القناة} liked {الفيديوهات المعجَب بها} watch_later {قائمة الفيديوهات للمشاهدة لاحقًا} channel {القناة} tab {القناة} search {نتائج البحث} show {البرنامج} feed {الخلاصة} gallery {المعرض} post {المنشور} other {قائمة التشغيل}}…",
     "countingList": "جارٍ عدّ {entryWord, select, videos {الفيديوهات} tracks {المقطوعات} posts {المنشورات} items {العناصر} other {العناصر}}",
     "facts": "{kind, select, playlist {قائمة تشغيل} album {ألبوم} mix {مزيج} uploads {قناة} liked {الفيديوهات المعجَب بها} watch_later {المشاهدة لاحقًا} channel {قناة} tab {قناة} search {نتائج البحث} show {برنامج} feed {خلاصة} gallery {معرض} post {منشور} other {قائمة تشغيل}}{tab, select, videos {، علامة تبويب الفيديوهات} shorts {، علامة تبويب Shorts} streams {، عمليات البث المباشر السابقة} podcasts {، علامة تبويب البودكاست} releases {، علامة تبويب الإصدارات} playlists {، علامة تبويب قوائم التشغيل} other {}}{hasBy, select, yes {{tab, select, videos {، من {by}} shorts {، من {by}} streams {، من {by}} podcasts {، من {by}} releases {، من {by}} playlists {، من {by}} other { من {by}}}} other {}}{hasTotal, select, yes { · {total, plural, zero {# {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}}} one {# {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}}} two {# {entryWord, select, videos {فيديوهان} tracks {مقطوعتان} posts {منشوران} items {عنصران} other {عنصران}}} few {# {entryWord, select, videos {فيديوهات} tracks {مقطوعات} posts {منشورات} items {عناصر} other {عناصر}}} many {# {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشورًا} items {عنصرًا} other {عنصرًا}}} other {# {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}}}}} other {}}",
     "mixFacts": "يتغيّر في كل مرة يُفتح فيها{hasTotal, select, yes { · {total, plural, zero {# {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} هذه المرة} one {# {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} هذه المرة} two {# {entryWord, select, videos {فيديوهان} tracks {مقطوعتان} posts {منشوران} items {عنصران} other {عنصران}} هذه المرة} few {# {entryWord, select, videos {فيديوهات} tracks {مقطوعات} posts {منشورات} items {عناصر} other {عناصر}} هذه المرة} many {# {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشورًا} items {عنصرًا} other {عنصرًا}} هذه المرة} other {# {entryWord, select, videos {فيديو} tracks {مقطوعة} posts {منشور} items {عنصر} other {عنصر}} هذه المرة}}} other {}}",
@@ -1719,9 +1909,14 @@
     "tickShown": "{count, plural, zero {تحديد المعروض (#)، باستثناء الموجود لديك} one {تحديد المعروض (#)، باستثناء الموجود لديك} two {تحديد المعروض (#)، باستثناء الموجود لديك} few {تحديد المعروض (#)، باستثناء الموجود لديك} many {تحديد المعروض (#)، باستثناء الموجود لديك} other {تحديد المعروض (#)، باستثناء الموجود لديك}}",
     "untickAll": "إلغاء تحديد الكل",
     "untickShown": "{count, plural, zero {إلغاء تحديد المعروض (#)} one {إلغاء تحديد المعروض (#)} two {إلغاء تحديد المعروض (#)} few {إلغاء تحديد المعروض (#)} many {إلغاء تحديد المعروض (#)} other {إلغاء تحديد المعروض (#)}}",
+    "invert": "عكس التحديد باستثناء الموجود لديك",
+    "invertShown": "{count, plural, zero {عكس تحديد المعروض (#)، باستثناء الموجود لديك} one {عكس تحديد المعروض (#)، باستثناء الموجود لديك} two {عكس تحديد المعروض (#)، باستثناء الموجود لديك} few {عكس تحديد المعروض (#)، باستثناء الموجود لديك} many {عكس تحديد المعروض (#)، باستثناء الموجود لديك} other {عكس تحديد المعروض (#)، باستثناء الموجود لديك}}",
     "rest": "{count, plural, zero {# {entryWord, select, videos {فيديو آخر} tracks {مقطوعة أخرى} posts {منشور آخر} items {عنصر آخر} other {عنصر آخر}}} one {{entryWord, select, videos {الفيديو الآخر} tracks {المقطوعة الأخرى} posts {المنشور الآخر} items {العنصر الآخر} other {العنصر الآخر}}} two {# {entryWord, select, videos {فيديوهان آخران} tracks {مقطوعتان أخريان} posts {منشوران آخران} items {عنصران آخران} other {عنصران آخران}}} few {# {entryWord, select, videos {فيديوهات أخرى} tracks {مقطوعات أخرى} posts {منشورات أخرى} items {عناصر أخرى} other {عناصر أخرى}}} many {# {entryWord, select, videos {فيديو آخر} tracks {مقطوعة أخرى} posts {منشورًا آخر} items {عنصرًا آخر} other {عنصرًا آخر}}} other {# {entryWord, select, videos {فيديو آخر} tracks {مقطوعة أخرى} posts {منشور آخر} items {عنصر آخر} other {عنصر آخر}}}}",
     "restFrom": "{count, plural, zero {{from}–{to}: # {entryWord, select, videos {فيديو آخر} tracks {مقطوعة أخرى} posts {منشور آخر} items {عنصر آخر} other {عنصر آخر}}} one {{from}: {entryWord, select, videos {الفيديو الآخر} tracks {المقطوعة الأخرى} posts {المنشور الآخر} items {العنصر الآخر} other {العنصر الآخر}}} two {{from}–{to}: # {entryWord, select, videos {فيديوهان آخران} tracks {مقطوعتان أخريان} posts {منشوران آخران} items {عنصران آخران} other {عنصران آخران}}} few {{from}–{to}: # {entryWord, select, videos {فيديوهات أخرى} tracks {مقطوعات أخرى} posts {منشورات أخرى} items {عناصر أخرى} other {عناصر أخرى}}} many {{from}–{to}: # {entryWord, select, videos {فيديو آخر} tracks {مقطوعة أخرى} posts {منشورًا آخر} items {عنصرًا آخر} other {عنصرًا آخر}}} other {{from}–{to}: # {entryWord, select, videos {فيديو آخر} tracks {مقطوعة أخرى} posts {منشور آخر} items {عنصر آخر} other {عنصر آخر}}}}",
     "restUnknown": "بقية القائمة",
+    "restUpTo": "حتى {kept, number} من {entryWord, select, videos {الفيديوهات} tracks {المقطوعات} posts {المنشورات} items {العناصر} other {العناصر}} الأخرى ({count, number})",
+    "restFromUpTo": "{from}–{to}: حتى {kept, number} من {entryWord, select, videos {الفيديوهات} tracks {المقطوعات} posts {المنشورات} items {العناصر} other {العناصر}} الأخرى ({count, number})",
+    "restUnknownUpTo": "حتى {kept, number} من بقية القائمة",
     "notListed": "لم تُدرَج بعد",
     "restHad": "؛ لديك {count, number} منها",
     "listing": "جارٍ الإدراج…",
@@ -1784,9 +1979,6 @@
     "untickedByYou": "ألغيت تحديده"
   },
   "coming": {
-    "fold": "إخفاء قائمة «ميزات قادمة»",
-    "unfold": "إظهار قائمة «ميزات قادمة»",
-    "menuLabel": "الميزات القادمة",
     "stage": {
       "soon": "قريبًا",
       "planned": "مخطّط لها",
@@ -1905,5 +2097,54 @@
   },
   "find": {
     "filtered": "تمت التصفية: «{query}»"
+  },
+  "actionPane": {
+    "label": "إجراء على ملف",
+    "close": "إغلاق",
+    "changeThisFile": "تغيير هذا الملف",
+    "makeCopy": "إنشاء نسخة",
+    "changeFile": "تغيير الملف",
+    "copyNote": "يُنشئ نسخة بجانب {file}؛ ويبقى {file} كما هو.",
+    "inPlaceNote": "يغيّر هذا الملف؛ ويُنقل الملف القديم إلى سلة المهملات.",
+    "nothing": "لا شيء لتغييره: الملف مطابق بالفعل لما ينتجه هذا الإجراء.",
+    "notNow": {
+      "being_made": "لا يزال تغيير آخر على هذا الملف قيد التنفيذ.",
+      "offline": "محرك الأقراص الذي يحتوي على هذا الملف غير متصل.",
+      "not_found": "تعذّر العثور على هذا الملف في المكان الذي حُفظ فيه.",
+      "deleted": "أُزيل هذا الملف.",
+      "removed": "أُزيل هذا التنزيل.",
+      "not_offered": "لم يعد هذا الإجراء ينطبق على الملف.",
+      "any": "لا يمكن تنفيذ ذلك على الملف الآن."
+    },
+    "alsoLabel": "يُطبَّق أيضًا على النسخة",
+    "from": "من {layer}",
+    "turnOff": "إلغاء التفعيل",
+    "moreChoices": "مزيد من الخيارات",
+    "pass": {
+      "cut": "يقص جزءًا",
+      "audio": "يحتفظ بالصوت وحده",
+      "convert": "يحوّل الصورة أو الصوت",
+      "loudness": "يوحّد شدة الصوت",
+      "split": "يقسّم الملف عند حدود الفصول",
+      "embed": "يضمّن العلامات أو الترجمة أو غلافًا"
+    },
+    "part": "الجزء المراد الاحتفاظ به",
+    "turnOn": "تفعيل",
+    "offHere": "غير مفعّل لهذه النسخة",
+    "turnOffNamed": "إلغاء التفعيل: {pass}",
+    "turnOnNamed": "تفعيل: {pass}",
+    "notBuiltAny": "لا يمكن تغيير الملف نفسه بعد. يجب تغيير الخيارات للمتابعة.",
+    "notBuiltWhy": {
+      "untag_loudness": "لا يمكن إزالة علامات شدة الصوت من الملف نفسه بعد. يجب الإبقاء على العلامات للمتابعة.",
+      "embed_subtitles": "لا يمكن إضافة ترجمة إلى الملف نفسه بعد. يجب إلغاء تفعيل الترجمة للمتابعة.",
+      "embed_cover": "لا يمكن إضافة غلاف إلى الملف نفسه بعد. يجب إلغاء تفعيل الغلاف للمتابعة.",
+      "embed_chapters": "لا يمكن إضافة فصول إلى الملف نفسه بعد. يجب إلغاء تفعيل الفصول للمتابعة.",
+      "unsquare_cover": "لا يمكن إعادة الغلاف المربّع إلى شكله الأصلي في الملف نفسه بعد. يجب الإبقاء على الغلاف المربّع للمتابعة.",
+      "repack": "لا يمكن وضع الملف نفسه في تلك الحاوية بعد: سيتطلّب ذلك إعادة ترميز أحد مساراته أو حذفه. يجب اختيار حاوية أخرى للمتابعة."
+    }
+  },
+  "askLanguage": {
+    "ask": "هل تريد إخبار مطوّري Arroxy بأنك تريده باللغة {language}؟ سيُرسَل رمز هذه اللغة وإصدار Arroxy لديك ونظامك واللغة التي تستخدم بها Arroxy، ولا شيء غير ذلك.",
+    "asked": "تم الطلب"
   }
 }

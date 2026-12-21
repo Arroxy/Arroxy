@@ -83,7 +83,7 @@
   "recording": "The file Arroxy makes from a live stream while it plays.",
   "login": "Starting a session on the computer with one's own account, when Arroxy can open by itself.",
   "screenshot": "An image of the screen, such as one of Arroxy's window that a person adds to feedback.",
-  "usage reports": "The anonymous summary Arroxy sends once a day, if the person allows it: its version, the system and its language, how setting up the tools went and whether each downloader worked, never links, files or sign-ins.",
+  "usage reports": "The anonymous summaries Arroxy sends, if the person allows it: once a day its version, the system and its language and, for each site, whether each downloader worked, and when it sets up a tool, that the setup began and how it went; never links, files or sign-ins.",
   "in line": "A download waiting for its turn in the queue, behind the ones running.",
   "stable volume": "A site's own version of a video's sound with the loud parts made quieter, such as YouTube's Stable volume, which a download can take instead of the original.",
   "mix": "A list a site makes by itself around one video or track, such as YouTube's Mix, which changes each time it opens.",

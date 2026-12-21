@@ -612,7 +612,9 @@ it.runIf(process.platform === "win32")(
       APPDATA: path.join(home, "AppData", "Roaming"),
       LOCALAPPDATA: path.join(home, "AppData", "Local"),
     };
-    const folder = path.join(home, "Apps Folder");
+    // Named as a user's folder may be, in letters the console's code page
+    // lacks, which the script prints back whole.
+    const folder = path.join(home, "Тека 文件夹");
     const made = fs.mkdtempSync(path.join(root, "package "));
     const file = path.join(made, p.file);
     fs.writeFileSync(file, "a portable");

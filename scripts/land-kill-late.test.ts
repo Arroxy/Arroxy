@@ -6,7 +6,7 @@ import { landTwo, repos } from "./land.fake.ts";
 repos();
 
 describe("pnpm land: callers that go away", () => {
-  it.each(Array.from({ length: 8 }, (_, i) => i + 9))(
+  it.each(Array.from({ length: 6 }, (_, i) => i + 9))(
     "a caller killed at the %ith point of a landing leaves every branch landed exactly once",
     async (n) => {
       const { f } = await landTwo(n, undefined);

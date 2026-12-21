@@ -1,16 +1,20 @@
 // How the commands name records and report a write, shared by the
 // commands built from the schema and those that answer questions.
 
+import { domainToUnicode } from "node:url";
 import { Effect } from "effect";
-import { WriteReport } from "@arroxy/contract/calls";
+import { type Skip, WriteReport } from "@arroxy/contract/calls";
+import type { Read } from "@arroxy/contract/codec";
 import { read } from "@arroxy/contract/decode";
 import { commandLine, jsonWord, shellWord } from "@arroxy/os/commandLine";
+import { typedLink } from "@arroxy/client/links";
 import { namer, noNames } from "@arroxy/client/names";
 import { fixAfterText } from "@arroxy/client/text";
-import { emit, Exit, exitCodes } from "./out.ts";
+import { Core } from "./fixed.ts";
+import { emit, Exit, exitCodes, Json } from "./out.ts";
 import type { CodeKind, Coded } from "@arroxy/client/text";
 import { say, wordsFor } from "./say.ts";
-import { noticeLines, type Wording as Words, Wording } from "./words.ts";
+import { ChangedLines, Headline, noticeLines, type Wording as Words, Wording } from "./words.ts";
 
 import { flagName } from "./flags.ts";
 
@@ -28,17 +32,19 @@ export const wordsOf = (noun: string) => noun.replaceAll("-", " ");
 // Each noun's line in the help, in a user's words; a record type a newer
 // core adds shows the contract's own message.
 export const nounHelp: { readonly [type: string]: string } = {
-  task: "Your downloads: list, show, follow and act on them",
+  task: "Your downloads: list, show, wait on and act on them",
   add: "What you added: each request with its choices, subscriptions included",
   queue: "The download queue as a whole",
   entry: "The entries of a list, such as a playlist's videos",
   item: "What a site serves, such as a video or a track, and what Arroxy knows of it",
-  result: "Your downloaded files, as the library records them",
+  result:
+    "Your downloaded files, as the library records them. An action on one makes a copy beside it or remakes it, such as `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`; `result show <id>` lists the actions that fit it",
   profile: "Saved sets of choices, such as quality and folder",
   profile_group: "The groups your profiles are sorted in, such as Video and For TVs",
   defaults: "Your default choices",
   setting: "Arroxy's settings",
-  signin: "Your sign-ins at sites",
+  signin:
+    "The sites you signed in to or gave a source, a use or a profile of their own; `arroxy signin list --every` lists every site Arroxy can sign in to",
   site: "The profile each site's links get when you name none, such as `arroxy site set instagram --profile images`",
   device: "The devices paired with this Arroxy",
   diagnostics: "What to send when asking for help: versions, this computer and its tools' setups",
@@ -51,12 +57,67 @@ export const nounHelp: { readonly [type: string]: string } = {
 };
 
 // An action's line in the help where its message, written for one record,
-// says less than the command does, by type and code, in a user's words.
+// says less than the command does, by type and code, in a user's words:
+// help has no record to fill a message's `{path}` or `{output}` from.
 export const actionHelp: {
   readonly [type: string]: { readonly [code: string]: string };
 } = {
+  // `{kind}` names the list's kind on a record; help has no record, so it
+  // says "list".
+  add: {
+    download_list: "Download the list",
+    download_list_paused: "Add the list without starting",
+    clear: "Clear what a paste looked up, keeping the downloads it started",
+    restore_paste: "Bring back the paste a new paste or Clear set aside",
+    choose_list: "Open the list",
+    accept:
+      "Download what a paste looked up: each list its first entries, as many as --how-many says, else the load limit setting",
+    answer_paused:
+      "Add what a paste looked up without starting it: each list its first entries, as many as --how-many says, else the load limit setting",
+  },
   queue: {
     retry: "Retry every download that failed, except those removed at their site",
+    show_folder: "Show the folder it names, or where it is",
+    show_setting: "Show the setting one of its notices says to change",
+    use_found_tool: "Use the copy of the tool found on this computer as your own",
+    dismiss: "Dismiss one of its notices",
+    not_now: "Answer an ask, such as for feedback or a star, with not now",
+    keep_usage_reports: "Keep usage reports on, as their notice offers",
+    decline_usage_reports: "Don't allow usage reports",
+    test_encoder: "Test one of Convert's encoders again",
+    restore_encoder: "Give one of Convert's encoders back Arroxy's numbers",
+    install_tool: "Install the tool with this computer's package manager",
+    start_fresh: "Bring nothing over from old Arroxy",
+  },
+  device: {
+    dismiss: "Dismiss one of its notices",
+  },
+  setting: {
+    use_browser_profile: "Use the sign-ins of one of a browser's profiles",
+  },
+  signin: {
+    dismiss: "Dismiss one of its notices",
+    use_browser_profile: "Use the sign-ins of one of a browser's profiles",
+  },
+  result: {
+    use_this_file: "Use a file found by its name as this result's file",
+  },
+  task: {
+    take_kind: "Download the entries it turned away as the kind they are, such as images",
+    use_container: "Make it in the file format offered, such as mkv",
+    take_languages: "Download the subtitles in the languages the site has",
+    use_track_languages: "Use the languages of the subtitles you picked instead",
+    use_found_tool_and_retry:
+      "Use the copy of the tool found on this computer as your own, and retry",
+    show_folder: "Show its file or folder, or where it is",
+    show_setting: "Show the setting its hold or notice says to change",
+    tick: "Tick its link in its paste, to download it",
+    untick: "Untick its link in its paste, to leave it out",
+    accept: "Answer its question as it offers",
+    discard: "Remove the download its question asks about, or once answered, take nothing more",
+    drop_extra: "Don't make an extra file, such as its subtitles or thumbnail",
+    make_extra: "Make an extra file, such as its subtitles or thumbnail",
+    rework: "Make a file again from the finished download, such as the video or its subtitles",
   },
 };
 
@@ -79,20 +140,20 @@ export const entryFlagTable = {
 } as const;
 
 const isRef = (v: unknown): v is Obj => typeof (v as Obj | null)?.["_tag"] === "string";
-// A record a write named that the core has none of: the record itself
-// (`of`), or, when a field of the patch named it (`path`; `of` is then the
-// record written), that field and the kind its name ends in, such as
-// `activeProfile`'s profile; a `place` names one of the written record's
-// own kind, beside which it goes, by the key its params give.
+// A record a write named that the core has none of (`missing`): the record
+// itself, or, when a field of the patch named it (`path`), that field and
+// the kind its name ends in, such as `activeProfile`'s profile; a `place`
+// names one of the written record's own kind, beside which it goes, by the
+// key its params give.
 const notFoundText = (s: {
   readonly path?: ReadonlyArray<unknown>;
-  readonly of?: unknown;
+  readonly missing?: unknown;
   readonly params?: unknown;
 }) => {
   const field = s.path?.at(-1);
-  if (field === "place" && s.path![0] === "patch" && isRef(s.of)) {
+  if (field === "place" && s.path![0] === "patch" && isRef(s.missing)) {
     const key = (s.params as Obj | undefined)?.["key"];
-    const noun = wordsOf(nounOf(String(s.of["_tag"])));
+    const noun = wordsOf(nounOf(String(s.missing["_tag"])));
     return typeof key === "string"
       ? say("report.notFoundBeside", { noun, key: shellWord(key) })
       : say("report.notFoundBesideUnnamed", { noun });
@@ -104,24 +165,41 @@ const notFoundText = (s: {
       ? say("report.notFoundKind", { kind })
       : say("report.notFoundNames", { field: words, kind });
   }
-  if (isRef(s.of) && typeof s.of["where"] === "object" && s.of["where"] !== null) {
+  if (isRef(s.missing) && typeof s.missing["where"] === "object" && s.missing["where"] !== null) {
     // A set of records that vanished, named by their keys: the set's own
     // ref is a filter no person reads.
-    const keys = (s.of["where"] as Obj)["ids"];
+    const keys = (s.missing["where"] as Obj)["ids"];
     return Array.isArray(keys) && keys.every((k) => typeof k === "string") && keys.length > 0
       ? say("report.notFoundRecord", {
-          record: `${wordsOf(nounOf(String(s.of["_tag"])))} ${keys.map((k) => shellWord(k)).join(", ")}`,
+          record: `${wordsOf(nounOf(String(s.missing["_tag"])))} ${keys.map((k) => shellWord(k)).join(", ")}`,
         })
       : say("report.notFoundNone");
   }
-  return isRef(s.of)
-    ? say("report.notFoundRecord", { record: named(nounOf(String(s.of["_tag"])), s.of) })
+  return isRef(s.missing)
+    ? say("report.notFoundRecord", { record: named(nounOf(String(s.missing["_tag"])), s.missing) })
     : say("report.notFoundNone");
 };
-// An item's key as the commands take it, `<site>/<id>`.
+// A skip's lines, at `indent`: why, a missing record named, and the keys
+// nearest it.
+export const skipLines = (w: Words, s: Read<typeof Skip>, indent: string) => [
+  `${indent}${say("report.skipped", { why: s.code === "not_found" ? notFoundText(s) : w.skip(s) })}`,
+  ...nearestText(s.nearest as ReadonlyArray<Obj> | undefined, `${indent}  `),
+];
+// An item's key as the commands take it, `<site>/<id>`.  A link no site's
+// rule claims is its host's, its id the link's path: it reads as that link
+// without its scheme, the host as a person reads it (`пример.com/a`, never
+// `xn--e1afmkfd.com//a`), where that reads back as a link (`typedLink`),
+// which the core keys by the same host and path; one that doesn't, as an
+// IP address's, keeps `<site>/<id>`.
 const isKey = (v: unknown): v is { readonly site: string; readonly id: string } =>
   typeof (v as Obj | null)?.["site"] === "string" && typeof (v as Obj)["id"] === "string";
-const keyWord = (key: { readonly site: string; readonly id: string }) => `${key.site}/${key.id}`;
+const keyWord = (key: { readonly site: string; readonly id: string }) => {
+  if (key.id.startsWith("/") && key.site.includes(".")) {
+    const word = `${domainToUnicode(key.site)}${key.id}`;
+    if (typedLink(word)?.startsWith("https://") === true) return word;
+  }
+  return `${key.site}/${key.id}`;
+};
 
 // An entry's ref as its list and the flags that find it there, unless its
 // `at` is one this CLI has no flag for.
@@ -143,12 +221,19 @@ const entryWords = (ref: Obj): ReadonlyArray<string> | undefined => {
 /**
  * The short form of a ref as the words the commands take and `refOf` in
  * tree.ts reads back: an entry's is its list and the flags that find it
- * there (`entryRef`), an item's key `<site>/<id>`; none for a type's only
+ * there (`entryRef`), an item's key as `keyWord` names it; none for a type's only
  * record.
  */
 export const refWords = (ref: Obj): ReadonlyArray<string> => {
   const entry = ref["_tag"] === "entry" ? entryWords(ref) : undefined;
   if (entry !== undefined) return entry;
+  // A listed entry by its task and its id, in the listing its question shows.
+  const walk = ref["walk"] as Obj | undefined;
+  if (ref["_tag"] === "listed" && typeof walk?.["task"] === "string")
+    return [`${walk["task"]}/${String(ref["entry"])}`];
+  // A ref made of an item's key, such as an item's own.
+  const fields = Object.keys(ref).filter((k) => k !== "_tag");
+  if (fields.length === 2 && isKey(ref)) return [keyWord(ref)];
   const parts = Object.entries(ref)
     .filter(([k]) => k !== "_tag")
     .map(([, v]) => (typeof v === "string" ? v : isKey(v) ? keyWord(v) : jsonWord(v)));
@@ -180,11 +265,15 @@ export const absentText = (noun: string, r: Obj, lists: boolean) => {
   const list =
     !lists || ref === undefined
       ? undefined
-      : ref["_tag"] !== "entry"
-        ? [noun, "list"]
-        : isKey(ref["list"])
-          ? [noun, "list", keyWord(ref["list"])]
-          : undefined;
+      : ref["_tag"] === "listed"
+        ? typeof (ref["walk"] as Obj | undefined)?.["task"] === "string"
+          ? [noun, "list", String((ref["walk"] as Obj)["task"])]
+          : undefined
+        : ref["_tag"] !== "entry"
+          ? [noun, "list"]
+          : isKey(ref["list"])
+            ? [noun, "list", keyWord(ref["list"])]
+            : undefined;
   return [
     ref === undefined ? String(r["message"]) : say("report.absent", { record: named(noun, ref) }),
     ...nearestText(r["nearest"] as ReadonlyArray<Obj> | undefined, ""),
@@ -243,9 +332,37 @@ export const reportWrite = (json: unknown) =>
   Effect.gen(function* () {
     const w = yield* Wording;
     const { results, notices } = read(WriteReport, json);
+    // What each record changed is now, read back as `show` heads it: a
+    // report says only which fields changed.  Text alone: --json prints the
+    // report as the core sent it.
+    const headline = yield* Headline;
+    const changedOf = yield* ChangedLines;
+    const core = yield* Core;
+    const nows = (yield* Json)
+      ? []
+      : yield* Effect.forEach(results, (r) =>
+          r.outcome !== "changed" || isSet(r.ref as Obj)
+            ? Effect.succeed(undefined)
+            : core.call("get", { ref: r.ref }).pipe(
+                Effect.map((got) => {
+                  const g = got as Obj;
+                  return g["_tag"] === (r.ref as Obj)["_tag"]
+                    ? {
+                        headline: headline(g, w),
+                        changed: changedOf(
+                          g,
+                          (r.changed ?? []) as ReadonlyArray<ReadonlyArray<string | number>>,
+                          w,
+                        ),
+                      }
+                    : undefined;
+                }),
+                Effect.orElseSucceed(() => undefined),
+              ),
+        );
     yield* emit("write", json, () =>
       results
-        .map((r) => {
+        .map((r, i) => {
           // A create under a generated key names the record by the key it got.
           const ref = (r.created ?? r.ref) as Obj;
           const noun = nounOf(String(ref["_tag"]));
@@ -256,9 +373,26 @@ export const reportWrite = (json: unknown) =>
               what: isSet(ref) ? setWords(String(ref["_tag"]), r.reach as Obj) : named(noun, ref),
               outcome: r.outcome,
             }),
+            ...(nows[i] === undefined
+              ? []
+              : [
+                  `  ${say("report.now", { now: nows[i]!.headline })}`,
+                  ...nows[i]!.changed.map((l) => `    ${l}`),
+                ]),
             ...r.skipped.flatMap((s) => [
-              `  ${say("report.skipped", { why: s.code === "not_found" ? notFoundText(s) : w.skip(s) })}`,
-              ...nearestText(s.nearest as ReadonlyArray<Obj> | undefined, "    "),
+              ...skipLines(w, s, "  "),
+              // A remake of a file another remake of it hasn't finished: that remake.
+              ...(s.code === "remake_underway" && s.remaking?._tag === "task" && "id" in s.remaking
+                ? [
+                    `    ${say("report.remakeUnderway", { show: commandLine(["arroxy", "task", "show", String(s.remaking.id)]) })}`,
+                  ]
+                : []),
+              // The copy it would have made again; its Download again is among the actions.
+              ...(s.code === "in_downloads" && s.copy?._tag === "task" && "id" in s.copy
+                ? [
+                    `    ${say("report.inDownloads", { show: commandLine(["arroxy", "task", "show", String(s.copy.id)]) })}`,
+                  ]
+                : []),
             ]),
             ...(stale
               ? [
@@ -267,9 +401,13 @@ export const reportWrite = (json: unknown) =>
                   })}`,
                 ]
               : []),
-            ...(r.skipped.some((s) => s.code === "size_unconfirmed")
-              ? [`  ${say("report.startAnyway")}`]
-              : []),
+            ...r.skipped
+              .filter((s) => s.code === "size_unconfirmed")
+              .slice(0, 1)
+              .map(
+                (s) =>
+                  `  ${say((s.params as Obj | undefined)?.["paused"] === true ? "report.addAnyway" : "report.startAnyway")}`,
+              ),
             ...noticesText(w, r.notices as ReadonlyArray<Obj>, "  "),
             // What deletes something comes last.
             ...[...(r.actions ?? [])]
@@ -311,7 +449,8 @@ export const noticesText = (w: Words, notices: ReadonlyArray<Obj>, indent: strin
 // by showing it: a folder on the core's machine, as its path, the command
 // that reads what's new, and a tool's install command, which
 // the person runs in a terminal on the core's computer, as is how to set
-// a site to read a browser's sign-ins.
+// a site to read a browser's sign-ins; and where in Arroxy's window a
+// site's sign-in is.
 export const shownInTerminal = (
   a: Obj,
   label?: (a: Obj) => string,
@@ -340,6 +479,14 @@ export const shownInTerminal = (
       }),
     };
   }
+  // The site's sign-in in the window, which a terminal can't open: where
+  // it is there.  `label` names the site as the core does.
+  if (a["code"] === "sign_in_in_window" && typeof params["site"] === "string")
+    return {
+      code: "in_window",
+      params: { site: params["site"] },
+      text: say("report.signInInWindow", { label: label?.(a) ?? String(a["message"]) }),
+    };
   // The import's question, which `arroxy import show` prints with what to bring.
   if (a["code"] === "preview_import")
     return {

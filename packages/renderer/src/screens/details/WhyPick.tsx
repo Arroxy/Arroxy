@@ -132,7 +132,7 @@ function PartReasons({
         </ol>
       )}
       {p.by === "ranked" && (all || list.length < p.reasons.length) ? (
-        <Button variant="link" size="xs" className="self-start px-0" onClick={() => setAll(!all)}>
+        <Button variant="outline" size="xs" className="self-start" onClick={() => setAll(!all)}>
           {all ? x.t("why.fewer") : x.t("why.all", { count: p.reasons.length })}
         </Button>
       ) : null}

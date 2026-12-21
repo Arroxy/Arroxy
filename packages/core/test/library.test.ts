@@ -2,21 +2,25 @@ import * as fs from "node:fs";
 import nodeFs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { expect, it } from "@effect/vitest";
 import { Effect, Exit, Fiber, Queue } from "effect";
 import { TestClock } from "effect/testing";
 import { openDatabase } from "../src/db.ts";
-import { folderOffline, makeHost, pathOps } from "../src/host.ts";
+import { folderOffline, makeHost } from "../src/host.ts";
 import { Offline, fileOps, makeFiles } from "../src/files.ts";
+import type { Change } from "../src/hub.ts";
+import type { Micros } from "../src/time.ts";
 import { fixedMounts } from "./mounts.ts";
 import { siteKeys } from "./rules.ts";
 import { manualTimers } from "./timers.ts";
 import {
   type Delivered,
+  type ItemKey,
   type Library,
   type ListTarget,
   type Making,
+  type ResultKey,
+  type ResultWhere,
   type WorkFile,
   makeLibrary,
 } from "../src/library.ts";
@@ -26,7 +30,8 @@ import { renderName } from "../src/planner.ts";
 // Volumes as Host records them: everything under `usb` is on one volume,
 // mounted at `state.at`, which a test unplugs or mounts elsewhere, where a
 // folder under `usb` follows it.
-// `looked`: the files whose presence was asked.
+// `looked`: the files Library looked at, asking whether each is there or
+// reading its size and time.
 const usbVolumes = (usb: string) => {
   const state = {
     mounted: true,
@@ -35,8 +40,8 @@ const usbVolumes = (usb: string) => {
   };
   const looked: Array<string> = [];
   const afterFresh: Array<() => void> = [];
-  // Run before the next look at whether a file is there.
-  const beforePresent: Array<() => void> = [];
+  // Run before the next look at a file.
+  const beforeLook: Array<() => void> = [];
   // The volume's drive is case-blind, as Windows' and macOS's are: a folder
   // spelled in another case is on it, its path within it spelled as given.
   // While it is unmounted nothing is on it: a path under its old mount point
@@ -68,20 +73,23 @@ const usbVolumes = (usb: string) => {
         ? path.join(state.at, path.relative(usb, p))
         : p,
     );
+  // Every other path is on the root volume: the drive the volume's folder
+  // is on, `/` but on Windows, where a path joined under `/` loses its drive.
+  const root = path.parse(usb).root;
   const volumes = {
     follow,
     volumeOf: (p: string) =>
       Effect.succeed({
         key: on(p) ? "mount:usb" : "mount:/",
-        mount: on(p) ? state.at : "/",
-        within: on(p) ? p.slice(state.at.length + 1) : path.relative("/", p),
+        mount: on(p) ? state.at : root,
+        within: on(p) ? p.slice(state.at.length + 1) : path.relative(root, p),
         ...(state.limit === undefined ? {} : { nameLimit: state.limit }),
       }),
     // A fresh read that finds the volume mounted runs the next of
     // `afterFresh` once it has answered, as a drive that goes right after.
     mountOf: (key: string, fresh?: boolean) =>
       Effect.sync(() => {
-        if (key !== "mount:usb") return "/";
+        if (key !== "mount:usb") return root;
         if (!state.mounted) return undefined;
         const at = state.at;
         if (fresh === true) afterFresh.shift()?.();
@@ -92,7 +100,7 @@ const usbVolumes = (usb: string) => {
     at: (key: string, within: string, since: number) =>
       Effect.succeed(
         key !== "mount:usb"
-          ? ({ _tag: "mounted", path: path.join("/", within) } as const)
+          ? ({ _tag: "mounted", path: path.join(root, within) } as const)
           : state.mounted
             ? ({ _tag: "mounted", path: path.join(state.at, within) } as const)
             : ({
@@ -104,7 +112,7 @@ const usbVolumes = (usb: string) => {
     present: (file: string) =>
       Effect.suspend(() => {
         looked.push(file);
-        beforePresent.shift()?.();
+        beforeLook.shift()?.();
         return Effect.map(Effect.result(files.access(file)), (r) =>
           r._tag === "Failure" ? ("offline" as const) : r.success ? "present" : "absent",
         );
@@ -112,7 +120,7 @@ const usbVolumes = (usb: string) => {
     lowerNameLimit: (_key: string, bytes: number) =>
       Effect.sync(() => void (state.limit = Math.min(state.limit ?? 255, bytes))),
   };
-  return { state, volumes, files, looked, away, afterFresh, beforePresent };
+  return { state, volumes, files, looked, away, afterFresh, beforeLook };
 };
 
 // A Library on a real database in a temp data folder, its migration run,
@@ -151,6 +159,8 @@ const setupOn = () =>
       refuses: false as boolean | string,
       // Runs as each file goes to the trash, as a drive unplugged then.
       during: (): void => undefined,
+      // A crash as the file named goes to the trash: it never returns.
+      hang: undefined as undefined | ((file: string) => boolean),
       // The drive has no trash, as a network share on Windows hasn't.
       none: false,
       // The drive refuses to read the size and time of every file, or of
@@ -182,7 +192,18 @@ const setupOn = () =>
                 : (call as Call)(...args),
       ]),
     ) as typeof host.files;
+    // Each read of a file's size and time is a look (`usb.looked`), which
+    // `looks.stat` may hold up or answer otherwise.
+    const looks = {
+      stat: (file: string, read: (file: string) => ReturnType<typeof viaHost.stat>) => read(file),
+    };
     const stat = (file: string) =>
+      Effect.suspend(() => {
+        usb.looked.push(file);
+        usb.beforeLook.shift()?.();
+        return looks.stat(file, readStat);
+      });
+    const readStat = (file: string) =>
       !(typeof trash.unreadable === "function" ? trash.unreadable(file) : trash.unreadable)
         ? viaHost.stat(file)
         : trash.offline
@@ -253,6 +274,7 @@ const setupOn = () =>
           trash: (file) =>
             Effect.suspend(() => {
               trash.during();
+              if (trash.hang?.(file) === true) return Effect.never;
               return trash.refuses === true || trash.refuses === file
                 ? Effect.fail(new Error("the trash refused it"))
                 : trash.none
@@ -260,17 +282,74 @@ const setupOn = () =>
                   : host.trash(file);
             }),
           markDownloaded: (file, link) => Effect.sync(() => void trash.marked.push([file, link])),
+          // As Media reads a file's tags: here `tag:<site>/<id>` in its
+          // contents; each file read goes on `tagged`, after `tagging.on`.
+          keyOf: (file) =>
+            Effect.sync(() => {
+              tagging.on?.(file);
+              tagged.push(file);
+              const m = /tag:([^/\s]+)\/(\S+)/.exec(fs.readFileSync(file, "utf8"));
+              return m === null ? undefined : { site: m[1]!, id: m[2]! };
+            }),
+          watchFolders: (folders, tell) =>
+            Effect.sync(() => {
+              watches.folders.push(folders);
+              watches.tell = tell;
+              watches.armed.shift()?.();
+              return {
+                watched: folders.filter((f) => fs.existsSync(f)),
+                close: () => void watches.closed++,
+              };
+            }),
           files: {
             ...viaHost,
             stat,
             // A stat, as Host's is.
             exists: (file: string) => Effect.map(stat(file), (st) => st !== undefined),
+            entries: (folder: string) =>
+              Effect.suspend(() => {
+                lists.push(folder);
+                return Effect.tap(viaHost.entries(folder), () =>
+                  Effect.sync(() => listed.on?.(folder)),
+                );
+              }),
           },
         },
         record,
-        () => Effect.void,
+        (c) => Effect.sync(() => published.on?.(c)),
         siteKeys,
+        process.platform,
+        Effect.sync(() => lookIn.folders),
+        () => (lists) =>
+          Effect.sync(() => {
+            holds.asked.push(lists);
+            return holds.items;
+          }),
       );
+    // The look-in folders the user added, and each folder Library listed.
+    const lookIn = { folders: [] as ReadonlyArray<string> };
+    const tagged: Array<string> = [];
+    const tagging: { on?: (file: string) => void } = {};
+    const lists: Array<string> = [];
+    // `listed.on`: told each folder once Library has listed it.
+    const listed: { on?: (folder: string) => void } = {};
+    // The folder watch: each set of folders Library watched, `tell` as the
+    // OS tells of paths that changed there, and `armed` run as each set is
+    // watched.
+    const watches = {
+      folders: [] as Array<ReadonlyArray<string>>,
+      closed: 0,
+      tell: (_paths: ReadonlyArray<string>): void => undefined,
+      armed: [] as Array<() => void>,
+    };
+    // `published.on`: told each change Library logs.
+    const published: { on?: (c: Change) => void } = {};
+    // The items every list holds, as Entries resolves them, and the lists
+    // Library asked it about.
+    const holds: { items: ReadonlyArray<ItemKey>; asked: Array<ReadonlyArray<ItemKey>> } = {
+      items: [],
+      asked: [],
+    };
     const library = restart();
     const making = (task: string, m: Partial<Making> = {}): Making => ({
       task,
@@ -291,7 +370,7 @@ const setupOn = () =>
     // The work folder as a delivery request names it, on the root volume.
     const workIn = (task: string) => ({
       volume: "mount:/",
-      within: path.relative("/", path.dirname(work(task))),
+      within: path.relative(path.parse(dir).root, path.dirname(work(task))),
     });
     const attempt = (
       task: string,
@@ -331,6 +410,9 @@ const setupOn = () =>
       library,
       restart,
       folder,
+      tagged,
+      tagging,
+      listed,
       keys,
       heard,
       making,
@@ -342,23 +424,15 @@ const setupOn = () =>
       dir,
       trash,
       db,
+      looks,
+      published,
+      watches,
+      lookIn,
+      lists,
+      holds,
     };
   });
 const setup = setupOn();
-
-it.effect("begin records the task as making and fixes its folder", () =>
-  Effect.gen(function* () {
-    const { library, folder, making } = yield* setup;
-    expect(yield* library.begin(making("t1"), 1)).toMatchObject({ _tag: "started", folder });
-    expect(yield* library.folderOf("t1")).toBe(folder);
-    const edited = path.join(folder, "elsewhere");
-    expect(yield* library.begin(making("t1", { folder: edited }), 1)).toMatchObject({
-      _tag: "started",
-      folder,
-    });
-    expect(fs.existsSync(edited)).toBe(false);
-  }),
-);
 
 // A task whose plan changed since its `begin` (an edit before its fetch, a
 // restart that picks other parts) is making what its new plan says, so
@@ -382,382 +456,6 @@ it.effect("begin updates its own making record when the plan changed", () =>
     expect(
       yield* library.begin(making("t3", { kind: "audio", parts: ["sound:en"] }), 1),
     ).toMatchObject({ _tag: "started" });
-  }),
-);
-
-// A second connection to the core's database, which waits for no lock: its
-// `BEGIN IMMEDIATE` fails at once while the core's writer holds the write
-// lock, as another program that wants to write would find it.  Opened
-// before the begin it probes, closed with the test.
-const probeIn = (dir: string) =>
-  Effect.acquireRelease(
-    Effect.sync(() => new DatabaseSync(path.join(dir, "arroxy.db"), { timeout: 0 })),
-    (db) => Effect.sync(() => db.close()),
-  );
-// `at(look)` takes the write lock and lets it go at once; `locked` names
-// each look at which the core's writer held it.
-const lockProbe = (db: DatabaseSync) => {
-  const locked: Array<string> = [];
-  let probes = 0;
-  return {
-    locked,
-    probes: () => probes,
-    at: (look: string) => {
-      probes++;
-      try {
-        db.exec("BEGIN IMMEDIATE");
-        db.exec("ROLLBACK");
-      } catch {
-        locked.push(look);
-      }
-    },
-  };
-};
-
-// Bug: a slow drive stalled every write in the core while `begin` looked
-// at it, since the look ran inside the write transaction.
-it.effect("begin's look at a result's file holds no write lock", () =>
-  Effect.gen(function* () {
-    const { library, restart, usb, dir, making, deliver } = yield* setup;
-    yield* library.begin(making("t1"), 1);
-    const d = yield* deliver("t1");
-    const probe = lockProbe(yield* probeIn(dir));
-    // Each look at the drive finds the write lock free.  The drive gives no
-    // answer to the look at t1's file, until let go.
-    const asked = Promise.withResolvers<void>();
-    const answer = Promise.withResolvers<void>();
-    const v = usb.volumes;
-    const real = { ...v };
-    for (const name of ["follow", "volumeOf", "mountOf", "present"] as const) {
-      const look = real[name] as (...args: Array<never>) => Effect.Effect<unknown>;
-      (v as Record<string, unknown>)[name] = (...args: Array<never>) =>
-        Effect.suspend(() => {
-          probe.at(name);
-          if (name !== "present") return look(...args);
-          asked.resolve();
-          return Effect.flatMap(
-            Effect.promise(() => answer.promise),
-            () => look(...args),
-          );
-        });
-    }
-    const second = yield* Effect.forkChild(restart().begin(making("t2"), 1));
-    yield* Effect.promise(() => asked.promise);
-    answer.resolve();
-    expect(yield* Fiber.join(second)).toEqual({
-      _tag: "had",
-      result: d.result,
-      own: false,
-      present: true,
-    });
-    expect(probe.locked).toEqual([]);
-    expect(probe.probes()).toBeGreaterThan(1);
-  }),
-);
-
-it.effect("begin's make of the folder it starts in holds no write lock", () =>
-  Effect.gen(function* () {
-    const { library, dir, folder, making } = yield* setup;
-    const probe = lockProbe(yield* probeIn(dir));
-    const timers = manualTimers();
-    const real = pathOps.call;
-    let release: (() => void) | undefined;
-    // Each guarded call on the drive finds the write lock free; the first
-    // is held until its guard is armed, as a drive that is slow to answer.
-    pathOps.call = <A>(f: () => Promise<A>) => {
-      probe.at("guarded call");
-      if (release !== undefined) return f();
-      return new Promise<A>((resolve, reject) => {
-        release = () => f().then(resolve, reject);
-      });
-    };
-    const first = yield* Effect.forkChild(library.begin(making("t1"), 1));
-    const result = yield* timers.armed(1).pipe(
-      Effect.andThen(() => Effect.sync(() => release!())),
-      Effect.andThen(() => Fiber.join(first)),
-      Effect.ensuring(
-        Effect.sync(() => {
-          pathOps.call = real;
-          timers.restore();
-        }),
-      ),
-    );
-    expect(result).toMatchObject({ _tag: "started", folder });
-    expect(fs.existsSync(folder)).toBe(true);
-    expect(probe.locked).toEqual([]);
-    // The make of the folder, after the look, was asked too.
-    expect(probe.probes()).toBeGreaterThan(1);
-  }),
-);
-
-// What commits while `begin` looks at a drive is judged as if it had
-// committed before: the answer is decided again in the write transaction,
-// not carried over from the look.
-// Runs `body` while the first make of `folder` does its work and then gives
-// no answer until `answer` is called.  Only a make of that path, the one
-// the first `begin` that reaches it asks, is held, whoever else is asking
-// the drive.
-const quietOnce = <A, E, R>(
-  folder: string,
-  body: (quiet: {
-    readonly reached: Promise<void>;
-    readonly answer: () => void;
-  }) => Effect.Effect<A, E, R>,
-) =>
-  Effect.gen(function* () {
-    const real = nodeFs.promises.mkdir;
-    const reached = Promise.withResolvers<void>();
-    const answered = Promise.withResolvers<void>();
-    let first = true;
-    nodeFs.promises.mkdir = (async (dir: unknown, options: unknown) => {
-      const done = await (real as (...a: Array<unknown>) => Promise<unknown>)(dir, options);
-      if (first && dir === folder) {
-        first = false;
-        reached.resolve();
-        await answered.promise;
-      }
-      return done;
-    }) as typeof real;
-    return yield* body({ reached: reached.promise, answer: answered.resolve }).pipe(
-      Effect.ensuring(Effect.sync(() => void (nodeFs.promises.mkdir = real))),
-    );
-  });
-
-it.effect("begin holds on a task that began for the same parts while it looked at the folder", () =>
-  Effect.gen(function* () {
-    const { library, restart, folder, making } = yield* setup;
-    yield* quietOnce(folder, ({ reached, answer }) =>
-      Effect.gen(function* () {
-        const second = yield* Effect.forkChild(restart().begin(making("t2"), 1));
-        yield* Effect.promise(() => reached);
-        expect(yield* library.begin(making("t1"), 1)).toMatchObject({ _tag: "started" });
-        answer();
-        expect(yield* Fiber.join(second)).toMatchObject({
-          _tag: "hold",
-          hold: { code: "same_parts", params: { task: "t1" } },
-        });
-        expect(yield* library.folderOf("t2")).toBeUndefined();
-      }),
-    );
-  }),
-);
-
-it.effect("begin finds had a result delivered while it looked at the folder", () =>
-  Effect.gen(function* () {
-    const { library, restart, folder, making, deliver } = yield* setup;
-    yield* quietOnce(folder, ({ reached, answer }) =>
-      Effect.gen(function* () {
-        const second = yield* Effect.forkChild(restart().begin(making("t2"), 1));
-        yield* Effect.promise(() => reached);
-        yield* library.begin(making("t1"), 1);
-        const d = yield* deliver("t1");
-        answer();
-        expect(yield* Fiber.join(second)).toEqual({
-          _tag: "had",
-          result: d.result,
-          own: false,
-          present: true,
-        });
-      }),
-    );
-  }),
-);
-
-it.effect("begin starts when the result it saw present was removed while it looked", () =>
-  Effect.gen(function* () {
-    const { library, restart, usb, dir, making, deliver } = yield* setup;
-    yield* library.begin(making("t1"), 1);
-    const d = yield* deliver("t1");
-    // The drive answers that the file is there, then gives no answer.
-    const answered = Promise.withResolvers<void>();
-    const seen = Promise.withResolvers<void>();
-    const look = usb.volumes.present;
-    let first = true;
-    usb.volumes.present = (file) =>
-      first
-        ? Effect.flatMap(
-            Effect.suspend(() => {
-              first = false;
-              return look(file);
-            }),
-            (state) => {
-              seen.resolve();
-              return Effect.map(
-                Effect.promise(() => answered.promise),
-                () => state,
-              );
-            },
-          )
-        : look(file);
-    const second = yield* Effect.forkChild(restart().begin(making("t2"), 1));
-    yield* Effect.promise(() => seen.promise);
-    expect(yield* library.removeResult(d.result, undefined, false, 10)).toMatchObject({
-      _tag: "removed",
-    });
-    answered.resolve();
-    expect(yield* Fiber.join(second)).toMatchObject({
-      _tag: "started",
-      folder: path.join(dir, "media"),
-    });
-  }),
-);
-
-it.effect("holds a second task that the first would make had, naming the first", () =>
-  Effect.gen(function* () {
-    const { library, making } = yield* setup;
-    yield* library.begin(making("t1"), 1);
-    expect(yield* library.begin(making("t2"), 1)).toMatchObject({
-      _tag: "hold",
-      hold: { code: "same_parts", params: { task: "t1" } },
-    });
-    expect(yield* library.folderOf("t2")).toBeUndefined();
-  }),
-);
-
-it.effect("never holds a task the first couldn't make had, sharing parts or not", () =>
-  Effect.gen(function* () {
-    const { library, making } = yield* setup;
-    yield* library.begin(making("t1"), 1);
-    expect(
-      yield* library.begin(making("t2", { kind: "audio", parts: ["sound:en"] }), 1),
-    ).toMatchObject({ _tag: "started" });
-    expect(yield* library.begin(making("t3", { parts: ["picture", "sound:de"] }), 1)).toMatchObject(
-      { _tag: "started" },
-    );
-    // Bug: a part copy, such as a section, counted as making the item, so
-    // a paused one held a whole download of it indefinitely.
-    const picture = { kind: "picture", parts: ["picture"] };
-    yield* library.begin(making("t4", { ...picture, partCopy: true }), 1);
-    const item = { site: "fixture", id: "one" };
-    expect(yield* library.state(item, "picture")).toEqual({ state: "none", gone: false });
-    expect((yield* library.itemState(item)).results.map((r) => r.kind)).not.toContain("picture");
-    expect(yield* library.begin(making("t5", picture), 1)).toMatchObject({ _tag: "started" });
-  }),
-);
-
-it.effect("abandon frees the parts for the task held on them", () =>
-  Effect.gen(function* () {
-    const { library, making } = yield* setup;
-    yield* library.begin(making("t1"), 1);
-    yield* library.abandon("t1");
-    expect(yield* library.folderOf("t1")).toBeUndefined();
-    expect(yield* library.begin(making("t2"), 1)).toMatchObject({ _tag: "started" });
-  }),
-);
-
-// A copy in another codec doesn't meet a task under Convert, which makes
-// its own beside it; one made under Convert meets every task of its kind.
-it.effect(
-  "a task under Convert has a result only in the codec Convert makes, and one made under Convert is had by any task of its kind",
-  () =>
-    Effect.gen(function* () {
-      const { library, making, deliver } = yield* setup;
-      yield* library.begin(making("t1"), 1);
-      yield* deliver("t1", "One", "fetched", { videoCodec: "vp9" });
-      expect(yield* library.begin(making("t2", { codec: "h264" }), 2)).toMatchObject({
-        _tag: "started",
-      });
-      const item = { site: "fixture", id: "one" };
-      const parts = ["picture", "sound:en"];
-      expect((yield* library.judge(item, "video", parts, undefined, "h264")).had).toBeUndefined();
-      const { result } = yield* deliver("t2", "One (H.264)", "converted", { videoCodec: "h264" });
-      expect(yield* library.begin(making("t3", { codec: "h264" }), 3)).toEqual({
-        _tag: "had",
-        result,
-        own: false,
-        present: true,
-      });
-      expect(yield* library.begin(making("t4"), 4)).toMatchObject({ _tag: "had" });
-      expect((yield* library.judge(item, "video", parts, undefined, "h264")).had).toBe("present");
-      expect((yield* library.judge(item, "video", parts, undefined, "av1")).had).toBeUndefined();
-    }),
-);
-
-it.effect("abandon wakes the task held on the same parts", () =>
-  Effect.gen(function* () {
-    const { library, keys, making } = yield* setup;
-    yield* library.begin(making("t1"), 1);
-    const held = yield* library.begin(making("t2"), 1);
-    if (held._tag !== "hold") return expect.fail(`expected a hold, got ${held._tag}`);
-    yield* library.abandon("t1");
-    expect(keys).toEqual(expect.arrayContaining([...held.hold.keys]));
-  }),
-);
-
-it.effect(
-  "answers had for the same item, kind and parts once delivered, and started once the file is deleted",
-  () =>
-    Effect.gen(function* () {
-      const { library, making, deliver } = yield* setup;
-      yield* library.begin(making("t1"), 1);
-      const { result, files } = yield* deliver("t1");
-      expect(yield* library.begin(making("t2"), 3)).toEqual({
-        _tag: "had",
-        result,
-        own: false,
-        present: true,
-      });
-      // The task that made it, restarted after a crash before it recorded the end.
-      expect(yield* library.begin(making("t1"), 3)).toEqual({
-        _tag: "had",
-        result,
-        own: true,
-        present: true,
-      });
-      // Bug: a result's state was judged from every file it records, so a
-      // deleted thumbnail made the whole video not found, downloaded again.
-      // A missing extra is one the result lacks, to make beside it.
-      const thumb = path.join(path.dirname(files[0]!.path), ".arroxy-t1", "thumb.jpg");
-      fs.mkdirSync(path.dirname(thumb), { recursive: true });
-      fs.writeFileSync(thumb, "cover");
-      const beside = yield* library.deliverBeside("t1", result, [
-        { output: "thumbnail", parts: [], from: thumb },
-      ]);
-      if (beside._tag !== "delivered") return expect.fail(beside._tag);
-      fs.rmSync(beside.files[0]!.path);
-      expect(yield* library.begin(making("t2"), 4)).toEqual({
-        _tag: "had",
-        result,
-        own: false,
-        present: true,
-      });
-      expect(yield* library.outputsOf(result)).toEqual([
-        { output: "media", part: "picture,sound:en" },
-      ]);
-      fs.rmSync(files[0]!.path);
-      expect(yield* library.begin(making("t3"), 4)).toMatchObject({ _tag: "started" });
-    }),
-);
-
-it.effect("never answers had for another kind or other parts", () =>
-  Effect.gen(function* () {
-    const { library, making, deliver } = yield* setup;
-    yield* library.begin(making("t1"), 1);
-    yield* deliver("t1");
-    expect(
-      yield* library.begin(making("t2", { kind: "audio", parts: ["sound:en"] }), 3),
-    ).toMatchObject({
-      _tag: "started",
-    });
-    yield* library.abandon("t2");
-    expect(yield* library.begin(making("t3", { parts: ["picture", "sound:de"] }), 3)).toMatchObject(
-      {
-        _tag: "started",
-      },
-    );
-  }),
-);
-
-it.effect("deliver never overwrites a file: a taken name gets a numbered one", () =>
-  Effect.gen(function* () {
-    const { library, folder, making, deliver } = yield* setup;
-    fs.mkdirSync(folder, { recursive: true });
-    fs.writeFileSync(path.join(folder, "One.mp4"), "the user's");
-    yield* library.begin(making("t1"), 1);
-    const { files } = yield* deliver("t1");
-    expect(files[0]!.path).toBe(path.join(folder, "One (2).mp4"));
-    expect(fs.readFileSync(path.join(folder, "One.mp4"), "utf8")).toBe("the user's");
-    expect(fs.readFileSync(files[0]!.path, "utf8")).toBe("fetched");
   }),
 );
 
@@ -831,69 +529,6 @@ const stuckAt = <A, E>(
     );
   });
 
-it.effect("a crash after the file is linked into place finishes that move on the next try", () =>
-  Effect.gen(function* () {
-    const { library, folder, making, attempt, deliver } = yield* setup;
-    yield* library.begin(making("t1"), 1);
-    yield* crashing("link", "after", attempt("t1"));
-    const { files } = yield* deliver("t1", "One", "");
-    expect(files[0]!.path).toBe(path.join(folder, "One.mp4"));
-    expect(filesIn(folder)).toEqual(["One.mp4"]);
-  }),
-);
-
-// Bug: delivery's file calls were synchronous, so a drive that stopped
-// answering mid-delivery froze the daemon.  Now the delivery answers
-// offline, keeps what it moved journaled, and the next one finishes it.
-it.effect("a delivery whose drive stops answering is offline, and the next one finishes it", () =>
-  Effect.gen(function* () {
-    const { library, folder, making, attempt, deliver } = yield* setup;
-    yield* library.begin(making("t1"), 1);
-    const timers = manualTimers();
-    const real = fileOps.link;
-    const stuck = Promise.withResolvers<void>();
-    const answer = Promise.withResolvers<void>();
-    // It links the file into place, then gives no answer.
-    fileOps.link = async (from, dest) => {
-      await real(from, dest);
-      stuck.resolve();
-      await answer.promise;
-    };
-    const first = yield* Effect.forkChild(attempt("t1"));
-    yield* Effect.promise(() => stuck.promise);
-    timers.fireAll();
-    const d = yield* Fiber.join(first).pipe(
-      Effect.ensuring(
-        Effect.sync(() => {
-          fileOps.link = real;
-          timers.restore();
-        }),
-      ),
-    );
-    expect(d).toEqual({ _tag: "offline", folder });
-    expect(yield* library.moving("t1")).toBe(true);
-    // The drive answers again: the move it made is the one delivered.
-    answer.resolve();
-    yield* Effect.promise(() => new Promise((r) => setImmediate(r)));
-    const again = yield* deliver("t1");
-    expect(again.files).toEqual([
-      { output: "media", path: path.join(folder, "One.mp4"), renamed: false },
-    ]);
-    expect(filesIn(folder)).toEqual(["One.mp4"]);
-  }),
-);
-
-it.effect("a crash after a name is reserved but before the move moves it on the next try", () =>
-  Effect.gen(function* () {
-    const { library, folder, making, attempt, deliver } = yield* setup;
-    yield* library.begin(making("t1"), 1);
-    yield* crashing("link", "before", attempt("t1"));
-    yield* deliver("t1", "One", "");
-    expect(filesIn(folder)).toEqual(["One.mp4"]);
-    expect(fs.readFileSync(path.join(folder, "One.mp4"), "utf8")).toBe("fetched");
-  }),
-);
-
 it.effect(
   "on a drive without hard links, a crash before the rename leaves no stray placeholder",
   () =>
@@ -908,39 +543,6 @@ it.effect(
     }),
 );
 
-it.effect("a name taken by someone else while a move was cut short is left alone", () =>
-  Effect.gen(function* () {
-    const { library, folder, making, attempt, deliver } = yield* setup;
-    yield* library.begin(making("t1"), 1);
-    yield* crashing("link", "before", attempt("t1"));
-    fs.writeFileSync(path.join(folder, "One.mp4"), "the user's");
-    const { files } = yield* deliver("t1", "One", "");
-    expect(files[0]).toMatchObject({ path: path.join(folder, "One (2).mp4"), renamed: true });
-    expect(fs.readFileSync(path.join(folder, "One.mp4"), "utf8")).toBe("the user's");
-  }),
-);
-
-// A folder choice spelled in another case, as `c:\Videos` and `C:\Videos`
-// name one Windows folder.
-it.effect(
-  "a name another delivery reserved stays taken in its folder spelled in another case",
-  () =>
-    Effect.gen(function* () {
-      const { library, folder, making, attempt, deliver } = yield* setup;
-      yield* library.begin(making("t1"), 1);
-      yield* crashing("link", "before", attempt("t1"));
-      const cased = path.join(path.dirname(folder), path.basename(folder).toUpperCase());
-      const two = { site: "fixture", id: "two", link: "https://fixture.test/two" };
-      yield* library.begin(making("t2", { item: two, folder: cased }), 1);
-      const { files } = yield* deliver("t2");
-      // The fake drive keeps the spelling of the folder it was given, so the
-      // folder is compared as the drive's case-blind names read it.
-      expect(files[0]).toMatchObject({ renamed: true });
-      expect(path.basename(files[0]!.path)).toBe("One (2).mp4");
-      expect(files[0]!.path.toLowerCase()).toBe(path.join(folder, "One (2).mp4").toLowerCase());
-    }),
-);
-
 it.effect("a work file gone with no move finished is reported missing, to be made again", () =>
   Effect.gen(function* () {
     const { library, making, attempt, work } = yield* setup;
@@ -948,112 +550,6 @@ it.effect("a work file gone with no move finished is reported missing, to be mad
     yield* crashing("link", "before", attempt("t1"));
     fs.rmSync(work("t1"));
     expect(yield* attempt("t1", "One", "")).toEqual({ _tag: "missing", from: work("t1") });
-  }),
-);
-
-// Bug: a work file read as absent because its drive was unplugged after the
-// delivery resolved its path was reported missing, so the task fetched it
-// again instead of waiting for the drive.
-it.effect("a work file absent while its volume is unmounted holds the delivery as offline", () =>
-  Effect.gen(function* () {
-    const { library, making, usb, folder } = yield* setup;
-    yield* library.begin(making("t1"), 1);
-    usb.state.mounted = false;
-    // Where the drive was mounted: nothing is there now, and Host's call
-    // says so as offline.
-    const from = path.join(folder, ".arroxy-t1", "out.mp4");
-    const d = yield* library.deliver(
-      "t1",
-      [
-        {
-          output: "media",
-          parts: ["picture", "sound:en"],
-          from,
-        },
-      ],
-      { engine: "fixture", identity: "anonymous", formats: [] },
-      2,
-      titleOnly("One"),
-    );
-    expect(d).toEqual({ _tag: "offline", folder });
-  }),
-);
-
-it.effect(
-  "on a drive without hard links, a crash right after the placeholder is made leaves none behind",
-  () =>
-    Effect.gen(function* () {
-      const { library, folder, making, attempt, deliver } = yield* setup;
-      yield* library.begin(making("t1"), 1);
-      // The placeholder op takes one path; "after" makes it, then crashes.
-      yield* noLinks(crashing("createNew", "after", attempt("t1")));
-      expect(fs.statSync(path.join(folder, "One.mp4")).size).toBe(0);
-      yield* noLinks(deliver("t1", "One", ""));
-      expect(filesIn(folder)).toEqual(["One.mp4"]);
-      expect(fs.readFileSync(path.join(folder, "One.mp4"), "utf8")).toBe("fetched");
-    }),
-);
-
-it.effect("a task that gives up mid-delivery takes back only its own empty placeholder", () =>
-  Effect.gen(function* () {
-    const { library, folder, making, attempt } = yield* setup;
-    yield* library.begin(making("t1"), 1);
-    yield* noLinks(crashing("rename", "before", attempt("t1")));
-    expect(filesIn(folder)).toEqual(["One.mp4"]);
-    yield* library.abandon("t1");
-    expect(filesIn(folder)).toEqual([]);
-  }),
-);
-
-// A journal follows its volume, so what a drive left half moved is
-// finished where the drive is mounted now, and kept while it isn't mounted.
-it.effect("a move cut short on a drive that comes back elsewhere is finished there", () =>
-  Effect.gen(function* () {
-    const { library, folder, making, usb, restart } = yield* setup;
-    yield* library.begin(making("t1"), 1);
-    // The work folder is inside the delivery folder, as Tasks makes it, so
-    // it moves with the drive.
-    const from = path.join(folder, ".arroxy-t1", "out.mp4");
-    fs.mkdirSync(path.dirname(from), { recursive: true });
-    fs.writeFileSync(from, "fetched");
-    const fetched = { engine: "fixture", identity: "anonymous", formats: [] };
-    yield* noLinks(
-      crashing(
-        "rename",
-        "before",
-        library.deliver(
-          "t1",
-          [{ output: "media", parts: ["picture", "sound:en"], from }],
-          fetched,
-          2,
-          titleOnly("One"),
-        ),
-      ),
-    );
-    const moved = `${folder}-1`;
-    fs.renameSync(folder, moved);
-    usb.state.at = moved;
-    // Unplugged and plugged again: what reads where the drive was is the
-    // root volume's, nothing.
-    const again = restart();
-    const landed = yield* Queue.unbounded<string>();
-    again.onLanded((l) =>
-      Queue.offer(landed, Exit.isSuccess(l.exit) ? l.exit.value._tag : "failed"),
-    );
-    yield* noLinks(
-      again.startDelivery("t1", 1, {
-        to: "result",
-        work: { volume: "mount:usb", within: ".arroxy-t1" },
-        files: [{ output: "media", parts: ["picture", "sound:en"], from: "out.mp4" }],
-        fetched,
-        at: 2,
-        name: titleOnly("One"),
-        record: {},
-      }),
-    );
-    expect(yield* Queue.take(landed)).toBe("delivered");
-    expect(filesIn(moved).filter((n) => !n.startsWith("."))).toEqual(["One.mp4"]);
-    expect(fs.readFileSync(path.join(moved, "One.mp4"), "utf8")).toBe("fetched");
   }),
 );
 
@@ -1157,139 +653,57 @@ it.effect("a file a given-up delivery left at its name is adopted by the next on
   }),
 );
 
-// Removing a result takes all its files to the trash or names the
-// one it couldn't, and only a result with no file left reads deleted.
 it.effect(
-  "removing a result sends its files to the trash, names one the trash refuses, and reads deleted once a second remove takes the rest",
+  "a transcript changes its result's record, and removing the result forgets its transcripts and why it had none: its record lists none, search no longer finds it, the index agrees, and one made after is dropped",
   () =>
     Effect.gen(function* () {
-      const { library, folder, making, deliver, trash } = yield* setup;
+      const { library, making, deliver, db } = yield* setup;
       yield* library.begin(making("t1"), 1);
       const d = yield* deliver("t1");
-      const media = path.join(folder, "One.mp4");
-      const w = path.join(folder, ".arroxy-t1");
-      fs.mkdirSync(w, { recursive: true });
-      fs.writeFileSync(path.join(w, "en.srt"), "en");
-      yield* library.deliverBeside("t1", d.result, [
-        { output: "subtitles", parts: ["subtitle:en"], from: path.join(w, "en.srt"), tag: "en" },
-      ]);
-      const subs = path.join(folder, "One.en.srt");
+      yield* library.begin(making("t2", { item: { site: "fixture", id: "two", link: "x" } }), 1);
+      const kept = yield* deliver("t2", "Two");
+      const said = (text: string) => ({
+        _tag: "made" as const,
+        source: "uploaded" as const,
+        language: "en",
+        inSpokenLanguage: true,
+        madeBy: {},
+        lines: [{ at: 0, end: 1000, text }],
+      });
+      yield* library.begin(making("t3", { item: { site: "fixture", id: "three", link: "y" } }), 1);
+      const none = yield* deliver("t3", "Three");
       const revision = (yield* library.resultRecord(d.result))!["revision"];
-      trash.refuses = media;
-      const refused = yield* library.removeResult(d.result, revision, false, 10);
-      // The subtitles went, so the record the person reads again is another revision.
-      expect(refused).toEqual({
-        _tag: "refused",
-        revision: expect.not.stringMatching(new RegExp(`^${revision}$`)),
-        files: [{ path: media, why: "refused" }],
-      });
-      expect((yield* library.resultRecord(d.result))!["revision"]).toBe(
-        (refused as { revision: string }).revision,
+      yield* library.recordTranscript(d.result, said("a fox said this"), 5 as never);
+      yield* library.recordTranscript(kept.result, said("the fox stays"), 5 as never);
+      yield* library.recordTranscript(
+        none.result,
+        { _tag: "missing", reason: "no_captions" },
+        5 as never,
       );
-      // The subtitles after it went; the media stayed, and the result isn't deleted.
-      expect(fs.readdirSync(trash.at)).toEqual(["One.en.srt"]);
-      expect(fs.existsSync(media)).toBe(true);
-      expect(fs.existsSync(subs)).toBe(false);
-      expect(yield* library.resultRecord(d.result)).toMatchObject({ state: "present" });
-      trash.refuses = false;
-      const removed = yield* library.removeResult(
-        d.result,
-        (refused as { revision: string }).revision,
+      // A transcript is a change to the result's record.
+      expect(yield* library.resultRecord(d.result)).toMatchObject({
+        transcripts: [{ source: "uploaded" }],
+      });
+      expect((yield* library.resultRecord(d.result))!["revision"]).not.toBe(revision);
+      expect(yield* library.resultRecord(none.result)).toMatchObject({
+        transcriptChecked: { reason: "no_captions" },
+      });
+      expect((yield* library.selectResults({ text: "fox" })).toSorted()).toEqual(
+        [d.result, kept.result].toSorted(),
+      );
+      yield* library.removeResult(d.result, undefined, false, 10);
+      yield* library.removeResult(none.result, undefined, false, 10);
+      expect((yield* library.resultRecord(d.result))!["transcripts"]).toEqual([]);
+      expect(yield* library.resultRecord(none.result)).not.toHaveProperty("transcriptChecked");
+      expect(yield* library.selectResults({ text: "fox" })).toEqual([kept.result]);
+      // One made after the removal, as a late caption step would, is dropped.
+      expect(yield* library.recordTranscript(d.result, said("a fox again"), 6 as never)).toBe(
         false,
-        10,
       );
-      expect(removed).toMatchObject({ _tag: "removed" });
-      expect(fs.readdirSync(trash.at).sort()).toEqual(["One.en.srt", "One.mp4"]);
-      const after = yield* library.resultRecord(d.result);
-      expect(after).toMatchObject({
-        state: "deleted",
-        files: [{ state: "deleted" }, { state: "deleted" }],
-      });
-      expect(after!["revision"]).toBe((removed as { revision: string }).revision);
-    }),
-);
-
-it.effect(
-  "a remove sent at the revision read while a result's file was missing leaves the file once it is back, answering that the result changed",
-  () =>
-    Effect.gen(function* () {
-      const { library, folder, making, deliver, trash } = yield* setup;
-      yield* library.begin(making("t1"), 1);
-      const d = yield* deliver("t1");
-      const media = path.join(folder, "One.mp4");
-      const away = path.join(folder, "away.mp4");
-      fs.renameSync(media, away);
-      const seen = yield* library.resultRecord(d.result);
-      expect(seen).toMatchObject({ state: "not_found" });
-      // The person restores the file before the remove they pressed lands.
-      fs.renameSync(away, media);
-      const removed = yield* library.removeResult(d.result, seen!["revision"], false, 10);
-      expect(removed).toMatchObject({ _tag: "changed_since" });
-      expect(fs.existsSync(media)).toBe(true);
-      expect(fs.existsSync(path.join(trash.at, "One.mp4"))).toBe(false);
-      expect(yield* library.resultRecord(d.result)).toMatchObject({ state: "present" });
-    }),
-);
-
-// A drive gone before or while its files go to the trash: a file still on
-// it is named offline, never counted gone, and the result isn't deleted.
-it.effect(
-  "a result's file on a drive unplugged before or while the result is removed is named offline, touching nothing, and the result isn't deleted",
-  () =>
-    Effect.gen(function* () {
-      const { library, folder, making, deliver, trash, usb } = yield* setup;
-      yield* library.begin(making("t1"), 1);
-      const d = yield* deliver("t1");
-      const media = path.join(folder, "One.mp4");
-      // Unplugged before it starts, nothing is touched.
-      usb.state.mounted = false;
-      expect(yield* library.removeResult(d.result, undefined, false, 10)).toMatchObject({
-        _tag: "refused",
-        files: [{ path: media, why: "offline" }],
-      });
-      usb.state.mounted = true;
-      expect(fs.existsSync(trash.at)).toBe(false);
-      trash.refuses = true;
-      trash.during = () => {
-        usb.state.mounted = false;
-      };
-      expect(yield* library.removeResult(d.result, undefined, false, 10)).toMatchObject({
-        _tag: "refused",
-        files: [{ path: media, why: "offline" }],
-      });
-      usb.state.mounted = true;
-      expect(yield* library.resultRecord(d.result)).toMatchObject({ state: "present" });
-    }),
-);
-
-// Bug: a file whose drive went after the trash took it, between the check
-// that the drive is there and the look at the file, read as not found: it was
-// counted gone, and the result deleted with its file still on the drive.
-it.effect(
-  "a result's file whose drive goes as it is checked after the trash is named offline",
-  () =>
-    Effect.gen(function* () {
-      const { library, folder, making, deliver, usb, trash } = yield* setup;
-      yield* library.begin(making("t1"), 1);
-      const d = yield* deliver("t1");
-      const media = path.join(folder, "One.mp4");
-      // The first look is the removal's own check of the result; the drive
-      // goes before the second, the look after the file went to the trash.
-      usb.beforePresent.push(
-        () => {},
-        () => {
-          fs.renameSync(folder, `${folder}.away`);
-          usb.state.mounted = false;
-        },
-      );
-      expect(yield* library.removeResult(d.result, undefined, false, 10)).toMatchObject({
-        _tag: "refused",
-        files: [{ path: media, why: "offline" }],
-      });
-      expect(fs.readdirSync(trash.at)).toEqual(["One.mp4"]);
-      fs.renameSync(`${folder}.away`, folder);
-      usb.state.mounted = true;
-      expect(yield* library.resultRecord(d.result)).not.toMatchObject({ state: "deleted" });
+      expect((yield* library.resultRecord(d.result))!["transcripts"]).toEqual([]);
+      yield* db.sql`INSERT INTO library_text (library_text, rank) VALUES ('integrity-check', 1)`;
+      const left = yield* db.sql`SELECT 1 FROM library_transcripts WHERE result = ${d.result}`;
+      expect(left).toEqual([]);
     }),
 );
 
@@ -1397,154 +811,6 @@ it.effect(
     }),
 );
 
-// A replace a crash cut short is finished before its result is removed,
-// so the file it puts in place goes to the trash too, and none turns up
-// in the folder after.
-it.effect(
-  "removing a result first finishes a replace a crash cut short, and trashes the file it put in place",
-  () =>
-    Effect.gen(function* () {
-      const { library, making, deliver, folder, trash } = yield* setup;
-      yield* library.begin(making("t1"), 1);
-      const d = yield* deliver("t1");
-      const old = d.files[0]!.path;
-      const from = path.join(folder, ".arroxy-t1", "media.mkv");
-      fs.mkdirSync(path.dirname(from), { recursive: true });
-      fs.writeFileSync(from, "remade");
-      yield* crashAtHash(old, library.replace("t1", d.result, { from, ext: "mkv" }, reworked));
-      expect(yield* library.removeResult(d.result, undefined, false, 10)).toMatchObject({
-        _tag: "removed",
-      });
-      expect(yield* library.settleReplacing()).toEqual([]);
-      expect(fs.readdirSync(folder).filter((n) => n.startsWith("One"))).toEqual([]);
-      expect(fs.readdirSync(trash.at).sort()).toEqual(["One.mkv", "One.mp4"]);
-    }),
-);
-
-// A rework cancelled after a crash put its remade file in place goes no
-// further than the crash took it: the replace finishes, the records
-// following that file.  But only while it is still Arroxy's; one the
-// user changed meanwhile stays, and the old file too.
-it.effect(
-  "a rework cancelled after a crash put its remade file in place finishes the replace, or leaves both files once the user changed that one",
-  () =>
-    Effect.gen(function* () {
-      // `edit`: what the user saves over the remade file while Arroxy is
-      // down, the same length as it, so only the hash tells them apart.
-      for (const edit of [undefined, "edited"]) {
-        const { library, making, deliver, folder, trash } = yield* setup;
-        yield* library.begin(making("t1"), 1);
-        const d = yield* deliver("t1");
-        const old = d.files[0]!.path;
-        const remade = path.join(folder, "One.mkv");
-        const from = path.join(folder, ".arroxy-t1", "media.mkv");
-        fs.mkdirSync(path.dirname(from), { recursive: true });
-        fs.writeFileSync(from, "remade");
-        // With no trash, the old file's hash is read again once the remade
-        // one is in place: the crash comes there.
-        trash.none = true;
-        yield* crashAtHash(
-          old,
-          library.replace("t1", d.result, { from, ext: "mkv" }, reworked),
-          () => fs.existsSync(remade),
-        );
-        if (edit !== undefined) fs.writeFileSync(remade, edit);
-        yield* library.abandonWrites("t1");
-        yield* library.settleReplacing();
-        const read = (f: string) => (fs.existsSync(f) ? fs.readFileSync(f, "utf8") : "gone");
-        expect({ remade: read(remade), old: read(old) }).toEqual(
-          edit === undefined ? { remade: "remade", old: "gone" } : { remade: edit, old: "fetched" },
-        );
-        expect(yield* library.reworkable(d.result, "t1")).toMatchObject({
-          _tag: "ready",
-          path: edit === undefined ? remade : old,
-        });
-      }
-    }),
-);
-
-// A replace whose old file has left its place holds its result's only
-// copy in the remade file: a failure after that keeps the file and the
-// journal, for the next start to finish the records.
-it.effect(
-  "a replace that fails after the old file was deleted for good keeps the remade file, ends replaced, and the next start finishes its records",
-  () =>
-    Effect.gen(function* () {
-      // What the drive fails to read once, at the next start, once the old
-      // file is gone: the remade file's time, or whether the old file is
-      // still there.
-      for (const unread of ["remade", "old"] as const) {
-        const { library, making, deliver, folder, trash, db } = yield* setup;
-        yield* library.begin(making("t1"), 1);
-        const d = yield* deliver("t1");
-        const old = d.files[0]!.path;
-        const remade = path.join(folder, "One.mkv");
-        const from = path.join(folder, ".arroxy-t1", "media.mkv");
-        fs.mkdirSync(path.dirname(from), { recursive: true });
-        fs.writeFileSync(from, "remade");
-        // A crash once the remade file is in place, as the test above.
-        trash.none = true;
-        yield* crashAtHash(
-          old,
-          library.replace("t1", d.result, { from, ext: "mkv" }, reworked),
-          () => fs.existsSync(remade),
-        );
-        const file = unread === "remade" ? remade : old;
-        let faults = 1;
-        trash.unreadable = (f) => f === file && !fs.existsSync(old) && faults-- > 0;
-        // Its rework ends as the journal will: the remade file in place.
-        expect(yield* library.settleReplacing()).toEqual([
-          { task: "t1", result: d.result, replaced: { _tag: "replaced", path: remade } },
-        ]);
-        expect([fs.existsSync(old), fs.existsSync(remade)]).toEqual([false, true]);
-        expect(fs.readFileSync(remade, "utf8")).toBe("remade");
-        expect(yield* db.sql`SELECT result FROM library_replacing`).toEqual([{ result: d.result }]);
-        expect(yield* library.settleReplacing()).toEqual([
-          { task: "t1", result: d.result, replaced: { _tag: "replaced", path: remade } },
-        ]);
-        expect(yield* library.reworkable(d.result, "t1")).toMatchObject({
-          _tag: "ready",
-          path: remade,
-          record: reworked,
-        });
-        expect(yield* db.sql`SELECT result FROM library_replacing`).toEqual([]);
-      }
-    }),
-);
-
-// The trash refusing the old file keeps it beside the remade one,
-// which a failure after that, as the records follow, still says.
-it.effect(
-  "a replace that fails once the trash refused the old file ends replaced, naming the old file kept",
-  () =>
-    Effect.gen(function* () {
-      const { library, making, deliver, folder, trash, db } = yield* setup;
-      yield* library.begin(making("t1"), 1);
-      const d = yield* deliver("t1");
-      const old = d.files[0]!.path;
-      const remade = path.join(folder, "One.mkv");
-      const from = path.join(folder, ".arroxy-t1", "media.mkv");
-      fs.mkdirSync(path.dirname(from), { recursive: true });
-      fs.writeFileSync(from, "remade");
-      // A crash once the remade file is in place, as the tests above.
-      trash.none = true;
-      yield* crashAtHash(old, library.replace("t1", d.result, { from, ext: "mkv" }, reworked), () =>
-        fs.existsSync(remade),
-      );
-      // At the next start the trash refuses the old file, and the drive
-      // fails the second read of the remade file, for its time.
-      trash.none = false;
-      trash.refuses = old;
-      let reads = 0;
-      trash.unreadable = (f) => f === remade && ++reads === 2;
-      expect(yield* library.settleReplacing()).toEqual([
-        { task: "t1", result: d.result, replaced: { _tag: "replaced", path: remade, kept: old } },
-      ]);
-      expect([fs.existsSync(old), fs.existsSync(remade)]).toEqual([true, true]);
-      expect(yield* db.sql`SELECT result FROM library_replacing`).toEqual([{ result: d.result }]);
-    }),
-);
-
 // A later rework of a result whose earlier replace, its rework ended, is in
 // place but unfinished waits for it, never journaling over it: the records
 // still name the old file, and the earlier replace would never finish.
@@ -1560,9 +826,10 @@ it.effect(
       const from = path.join(folder, ".arroxy-t1", "media.mkv");
       fs.mkdirSync(path.dirname(from), { recursive: true });
       fs.writeFileSync(from, "remade");
-      trash.none = true;
-      yield* crashAtHash(old, library.replace("t1", d.result, { from, ext: "mkv" }, reworked), () =>
-        fs.existsSync(remade),
+      yield* crashAtTrash(
+        trash,
+        old,
+        library.replace("t1", d.result, { from, ext: "mkv" }, reworked),
       );
       // Its rework ends, and the drive fails the replace's second read of
       // the remade file, for its time: the journal stays, revoked.
@@ -1622,161 +889,24 @@ const unremovable = <A, E, R>(file: string, body: Effect.Effect<A, E, R>) =>
     (real) => Effect.sync(() => void (nodeFs.promises.rm = real)),
   );
 
-// Bug: a placeholder the OS wouldn't remove failed the whole start.
-it.effect("at start, a placeholder the OS won't remove is left, and the rest are settled", () =>
-  Effect.gen(function* () {
-    const { library, folder, making, attempt } = yield* setup;
-    const two = { site: "fixture", id: "two", link: "https://fixture.test/two" };
-    yield* library.begin(making("t1"), 1);
-    yield* library.begin(making("t2", { item: two, catalog: { title: "Two" } }), 1);
-    yield* noLinks(crashing("rename", "before", attempt("t1")));
-    yield* noLinks(crashing("rename", "before", attempt("t2", "Two")));
-    // Each task ended, as a crash leaves it, before its placeholder went.
-    yield* library.abandonWrites("t1");
-    yield* library.abandonWrites("t2");
-    expect(filesIn(folder)).toEqual(["One.mp4", "Two.mp4"]);
-    yield* unremovable(path.join(folder, "One.mp4"), library.settleOrphans);
-    expect(filesIn(folder)).toEqual(["One.mp4"]);
-  }),
-);
-
-// Bug: `begin` had only the epoch's own result as the task's, so a Retry
-// for one extra ended as a duplicate of its own result, or, downloading
-// again or as a part copy, fetched the whole media again.
-it.effect("a restarted task's earlier result is its own, until Download again", () =>
-  Effect.gen(function* () {
-    const { library, making, deliver } = yield* setup;
-    yield* library.begin(making("t1"), 1);
-    const { result } = yield* deliver("t1");
-    const own = { _tag: "had", result, own: true, present: true };
-    expect(yield* library.begin(making("t1", { epoch: 2 }), 3)).toEqual(own);
-    expect(yield* library.begin(making("t1", { epoch: 3, duplicates: "again" }), 4)).toEqual(own);
-    // Download again's epoch: what the task made before is another copy.
-    expect(
-      yield* library.begin(making("t1", { epoch: 4, ownFrom: 4, duplicates: "again" }), 5),
-    ).toMatchObject({ _tag: "started" });
-    // A part copy is never had, but by the task that made it.
-    yield* library.begin(making("t2", { partCopy: true, duplicates: "again" }), 6);
-    const copy = yield* deliver("t2", "One part");
-    expect(yield* library.begin(making("t2", { epoch: 2, partCopy: true }), 7)).toEqual({
-      ...own,
-      result: copy.result,
-    });
-  }),
-);
-
-// Bug: `begin` checked a result's files with `existsSync` alone, so a
-// result on an unplugged drive read as gone and was downloaded again.
-it.effect("a result on an unplugged drive is had, offline, never downloaded again", () =>
-  Effect.gen(function* () {
-    const { library, folder, making, deliver, usb } = yield* setupOn();
-    yield* library.begin(making("t1"), 1);
-    yield* deliver("t1");
-    usb.state.mounted = false;
-    fs.renameSync(folder, `${folder}-unplugged`);
-    usb.looked.length = 0;
-    expect(yield* library.begin(making("t2"), 3)).toMatchObject({
-      _tag: "had",
-      present: false,
-    });
-    expect(yield* library.state({ site: "fixture", id: "one" }, "video")).toEqual({
-      state: "offline",
-      gone: false,
-    });
-    // Its path is never read while its volume isn't mounted: a share's
-    // automounter could hang on it.
-    expect(usb.looked).toEqual([]);
-  }),
-);
-
-// Bug: a file's path was kept whole, so a share mounted again at another
-// path read as not found.
-it.effect("a result on a share mounted again elsewhere is still present, at its new path", () =>
-  Effect.gen(function* () {
-    const { library, folder, making, deliver, usb } = yield* setupOn();
-    yield* library.begin(making("t1"), 1);
-    const { result } = yield* deliver("t1");
-    const moved = `${folder}-1`;
-    fs.renameSync(folder, moved);
-    usb.state.at = moved;
-    expect(yield* library.state({ site: "fixture", id: "one" }, "video")).toMatchObject({
-      state: "present",
-    });
-    expect((yield* library.filesOf(result)).map((f) => f.path)).toEqual([
-      path.join(moved, "One.mp4"),
-    ]);
-  }),
-);
-
-// Bug: a folder under its drive's old mount point stayed offline for good
-// while the drive was mounted elsewhere.
 it.effect(
-  "a folder choice on a drive mounted again elsewhere is made and delivered there, a list's too, which its list's folder names",
+  "a copy an action made records the result it came from and the choices set, and is found by its source, while the source records nothing",
   () =>
     Effect.gen(function* () {
-      const { library, folder, making, deliver, usb } = yield* setupOn();
-      const moved = `${folder}-1`;
-      usb.state.at = moved;
-      const music = path.join(folder, "Music");
-      const list = { site: "fixture", id: "L" };
-      yield* library.noteList(
-        list,
-        { link: "https://fixture.test/list/L", kind: "playlist", newestFirst: false, title: "L" },
-        1,
+      const { library, making, deliver } = yield* setup;
+      yield* library.begin(making("t1"), 1);
+      const source = yield* deliver("t1");
+      const from = { results: [source.result], set: { "section.range": "1:05-2:00" } };
+      yield* library.begin(making("t2", { partCopy: true, from }), 2);
+      const copy = yield* deliver("t2", "One part");
+      expect(yield* library.resultRecord(copy.result)).toMatchObject({
+        from: { results: [{ _tag: "result", id: source.result }], set: from.set },
+      });
+      expect(yield* library.resultRecord(source.result)).not.toHaveProperty("from");
+      expect(yield* library.pageResults({ from: [source.result as never] }, undefined, 10)).toEqual(
+        { keys: [copy.result], total: 1 },
       );
-      expect(
-        yield* library.beginList(
-          {
-            list,
-            libraryType: "general",
-            folder: music,
-            under: titleOnly("L"),
-          },
-          1,
-        ),
-      ).toMatchObject({
-        _tag: "ready",
-        where: path.join(moved, "Music"),
-        dir: path.join(moved, "Music", "L"),
-      });
-      expect(yield* library.begin(making("t1", { folder: music }), 1)).toMatchObject({
-        _tag: "started",
-        folder: music,
-        where: path.join(moved, "Music"),
-      });
-      const { result } = yield* deliver("t1");
-      expect((yield* library.filesOf(result)).map((f) => f.path)).toEqual([
-        path.join(moved, "Music", "One.mp4"),
-      ]);
-      expect(fs.existsSync(folder)).toBe(false);
-      // The list's folder, as its item record names it, is where it went.
-      expect(yield* library.listFolders(list)).toEqual([
-        { libraryType: "general", folder: path.join(moved, "Music", "L") },
-      ]);
     }),
-);
-
-// Bug: a data folder moved to another OS joined a list's folder recorded
-// there in this OS's style, `\Users\…` on Windows for a Mac's, which is
-// no path the contract takes, so the list's read failed.
-// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
-it.effect.each([
-  { system: "macOS", folder: "/Users/ana/Movies", kept: "/Users/ana/Movies/Show" },
-  { system: "Windows", folder: "C:\\Users\\ana\\Videos", kept: "C:\\Users\\ana\\Videos\\Show" },
-])("a list's folder recorded on $system is named as that OS names it", ({ folder, kept }) =>
-  Effect.gen(function* () {
-    const { library, db } = yield* setup;
-    const list = { site: "fixture", id: "L" };
-    yield* library.noteList(
-      list,
-      { link: "https://fixture.test/list/L", kind: "playlist", newestFirst: false, title: "L" },
-      1,
-    );
-    yield* db.sql`INSERT INTO library_list_folders
-      (list_site, list_id, library_type, folder, names, placed)
-      VALUES ('fixture', 'L', 'general', ${folder}, '["Show"]', 1)`;
-    expect(yield* library.listFolders(list)).toEqual([{ libraryType: "general", folder: kept }]);
-  }),
 );
 
 // Folder choices that differ only in case are one folder where the drive
@@ -1812,88 +942,6 @@ it.effect(
     }),
 );
 
-it.effect(
-  "a list's folder rows for folder choices that differ only in case are two on a drive that tells the cases apart",
-  () =>
-    Effect.gen(function* () {
-      expect(yield* foldersAfterCaseChoices(false)).toBe(2);
-    }),
-);
-
-it.effect(
-  "a list's folder rows for folder choices that differ only in case are two where the drive can't say",
-  () =>
-    Effect.gen(function* () {
-      expect(yield* foldersAfterCaseChoices(undefined)).toBe(2);
-    }),
-);
-
-// Bug: `begin` never read the duplicates choice.
-it.effect("download again never answers had nor holds on another task's making", () =>
-  Effect.gen(function* () {
-    const { library, making, deliver } = yield* setupOn();
-    yield* library.begin(making("t1"), 1);
-    yield* deliver("t1");
-    yield* library.begin(making("t2", { duplicates: "skip_present" }), 2);
-    expect(yield* library.begin(making("t3", { duplicates: "again" }), 3)).toMatchObject({
-      _tag: "started",
-    });
-  }),
-);
-
-// Bug: `begin` runs before each step that makes the main output, and
-// judged duplicates every time, so a task past its first `begin` met a
-// result another task downloading again made meanwhile, and threw its own
-// download away as had.
-it.effect("begin judges duplicates once per epoch; later only the task's own result", () =>
-  Effect.gen(function* () {
-    const { library, making, deliver } = yield* setupOn();
-    yield* library.begin(making("t1"), 1);
-    yield* library.begin(making("t2", { duplicates: "again" }), 2);
-    yield* deliver("t2");
-    expect(yield* library.begin(making("t1"), 3)).toMatchObject({ _tag: "started" });
-    // Its own result, delivered before a crash, is still had.
-    const { result } = yield* deliver("t1");
-    expect(yield* library.begin(making("t1", { duplicates: "again" }), 5)).toEqual({
-      _tag: "had",
-      result,
-      own: true,
-      present: true,
-    });
-  }),
-);
-
-it.effect("skip what was ever had answers had for a result whose files are gone", () =>
-  Effect.gen(function* () {
-    const { library, making, deliver } = yield* setupOn();
-    yield* library.begin(making("t1"), 1);
-    const { result, files } = yield* deliver("t1");
-    fs.rmSync(files[0]!.path);
-    expect(yield* library.state({ site: "fixture", id: "one" }, "video")).toMatchObject({
-      state: "not_found",
-    });
-    expect(yield* library.begin(making("t2", { duplicates: "skip_ever_had" }), 3)).toMatchObject({
-      _tag: "had",
-      result,
-      present: false,
-    });
-    expect(yield* library.begin(making("t3"), 3)).toMatchObject({ _tag: "started" });
-  }),
-);
-
-it.effect("download again after a result whose files weren't found names it, for the notice", () =>
-  Effect.gen(function* () {
-    const { library, making, deliver } = yield* setup;
-    yield* library.begin(making("t1"), 1);
-    const { result, files } = yield* deliver("t1");
-    fs.rmSync(files[0]!.path);
-    expect(yield* library.begin(making("t2"), 3)).toMatchObject({
-      _tag: "started",
-      notFound: result,
-    });
-  }),
-);
-
 const named = renderName("{artist}/{title} [{id}]", { artist: "Band", title: "Song", id: "one" });
 const fetchedBy = { engine: "fixture", identity: "anonymous", formats: [] };
 // Two files of one result in a task's work folder: a picture and a second file.
@@ -1907,10 +955,6 @@ const pair = (work: (task: string) => string, task: string) => {
     { output: "media", parts: ["sound:en"], from: path.join(w, "b.mp4"), suffix: " 2" },
   ];
 };
-const stemsOf = (d: Delivered) =>
-  d._tag === "delivered"
-    ? [...new Set(d.files.map((f) => path.basename(f.path).replace(/( 2)?\.mp4$/, "")))]
-    : [];
 // Counts the hashes a body takes.
 const counting = <A, E, R>(body: Effect.Effect<A, E, R>) =>
   Effect.acquireUseRelease(
@@ -1926,28 +970,6 @@ const counting = <A, E, R>(body: Effect.Effect<A, E, R>) =>
     ({ count }) => Effect.map(body, (a) => ({ a, hashes: count.n })),
     ({ real }) => Effect.sync(() => void (fileOps.hash = real)),
   );
-
-// Bug: two deliveries at once chose one stem, then one numbered a single
-// file past the other's while keeping the stem it chose.
-it.effect("two deliveries at once into one folder each keep one stem for all their files", () =>
-  Effect.gen(function* () {
-    const { library, making, work } = yield* setup;
-    yield* library.begin(making("t1", { name: named }), 1);
-    yield* library.begin(making("t2", { name: named, duplicates: "again" }), 1);
-    // The first delivers one file, the second two, which the first's name
-    // clashes with only in part.
-    const [one, two] = yield* Effect.all(
-      [
-        library.deliver("t1", pair(work, "t1").slice(0, 1), fetchedBy, 2, named),
-        library.deliver("t2", pair(work, "t2"), fetchedBy, 2, named),
-      ],
-      { concurrency: 2 },
-    );
-    expect(stemsOf(one).length).toBe(1);
-    expect(stemsOf(two).length).toBe(1);
-    expect([...stemsOf(one), ...stemsOf(two)].sort()).toEqual(["Song [one]", "Song [one] (2)"]);
-  }),
-);
 
 // Bug: a name taken after the group's stem was chosen numbered that one
 // file alone; the stem itself is numbered, the files placed before it moved.
@@ -1977,25 +999,6 @@ it.effect("a file's name taken during a delivery moves the whole group to a numb
     expect(fs.readFileSync(path.join(folder, "Band", "Song [one] 2.mp4"), "utf8")).toBe(
       "someone else's",
     );
-  }),
-);
-
-// Bug: a delivery resumed after a crash forgot that its stored stem was
-// shortened, and so its notice.
-it.effect("a resumed delivery still says its name was shortened", () =>
-  Effect.gen(function* () {
-    const { library, making, work } = yield* setup;
-    const long = renderName("{title} [{id}]", { title: "Ж".repeat(150), id: "one" });
-    yield* library.begin(making("t1", { name: long }), 1);
-    fs.mkdirSync(path.dirname(work("t1")), { recursive: true });
-    fs.writeFileSync(work("t1"), "fetched");
-    const files = [{ output: "media", parts: ["picture", "sound:en"], from: work("t1") }];
-    yield* crashing("link", "after", library.deliver("t1", files, fetchedBy, 2, long));
-    const d = yield* library.deliver("t1", files, fetchedBy, 2, long);
-    expect(d).toMatchObject({
-      _tag: "delivered",
-      shortened: expect.stringMatching(/^Ж+ \[one\]$/),
-    });
   }),
 );
 
@@ -2038,125 +1041,6 @@ it.effect("begin fails path_too_long before making the folder when no name can f
     expect(fs.existsSync(folder)).toBe(false);
     expect(yield* library.begin(making("t2", { name: named }), 1)).toMatchObject({
       _tag: "started",
-    });
-  }),
-);
-
-// The deepest folder below the library's where `begin` places `named`, by
-// bisection over its length, whatever the OS; a split's chapter files go one
-// folder below the stem, so it needs more room (`split`).
-const deepestFit = ({ library, folder, making }: Effect.Success<typeof setup>, split: boolean) =>
-  Effect.gen(function* () {
-    const deepOf = (length: number) =>
-      path.join(
-        folder,
-        ...Array.from({ length: Math.ceil(length / 250) }, (_, i) =>
-          "d".repeat(Math.min(250, length - i * 250)),
-        ),
-      );
-    let [fits, fails] = [10, 5000];
-    for (let n = 0; fails - fits > 1; n++) {
-      const task = `${split ? "s" : "p"}${n}`;
-      const r = yield* library.begin(
-        making(task, {
-          item: { site: "fixture", id: task, link: "https://fixture.test/p" },
-          folder: deepOf(Math.floor((fits + fails) / 2)),
-          name: named,
-          ...(split ? { split: true as const } : {}),
-        }),
-        1,
-      );
-      if (r._tag === "failed") fails = Math.floor((fits + fails) / 2);
-      else fits = Math.floor((fits + fails) / 2);
-    }
-    return deepOf(fits);
-  });
-
-// A split result's chapter files go one folder below its stem, so a folder
-// whose stem fits the path alone leaves the chapters no room: it fails before
-// the fetch, not after the whole video was split.
-it.effect(
-  "begin fails path_too_long for a split whose chapter files can't fit below its stem",
-  () =>
-    Effect.gen(function* () {
-      const s = yield* setup;
-      const edge = yield* deepestFit(s, false);
-      expect(
-        yield* s.library.begin(s.making("t2", { folder: edge, name: named, split: true }), 1),
-      ).toMatchObject({ _tag: "failed", failure: { code: "path_too_long" } });
-    }),
-);
-
-// The file's data is on its drive before a link or rename makes it the
-// library's, so a power cut after the delivery leaves no short file.
-it.effect("deliver flushes each work file to its drive before it is linked or renamed", () =>
-  Effect.gen(function* () {
-    const { library, making, work } = yield* setup;
-    const calls: Array<string> = [];
-    const real = { sync: fileOps.sync, link: fileOps.link, rename: fileOps.rename };
-    fileOps.sync = (file) => {
-      calls.push(`sync ${path.basename(file)}`);
-      return real.sync(file);
-    };
-    fileOps.link = (from, dest) => {
-      calls.push(`link ${path.basename(dest)}`);
-      return real.link(from, dest);
-    };
-    fileOps.rename = (from, dest) => {
-      calls.push(`rename ${path.basename(dest)}`);
-      return real.rename(from, dest);
-    };
-    yield* Effect.gen(function* () {
-      yield* library.begin(making("t1"), 1);
-      fs.mkdirSync(path.dirname(work("t1")), { recursive: true });
-      fs.writeFileSync(work("t1"), "fetched");
-      yield* library.deliver(
-        "t1",
-        [{ output: "media", parts: ["picture", "sound:en"], from: work("t1") }],
-        fetchedBy,
-        2,
-        named,
-      );
-    }).pipe(Effect.ensuring(Effect.sync(() => void Object.assign(fileOps, real))));
-    const synced = calls.indexOf("sync out.mp4");
-    expect(synced).toBeGreaterThanOrEqual(0);
-    expect(calls.findIndex((c) => /^(link|rename) /.test(c))).toBeGreaterThan(synced);
-  }),
-);
-
-// The files of one result share one stem, its folders made, and a later
-// delivery whose name clashes, case aside, takes a numbered stem for all.
-it.effect("deliver names every file of a result by one stem, numbered past a clash", () =>
-  Effect.gen(function* () {
-    const { library, folder, making, work } = yield* setup;
-    const files = (task: string) => {
-      const w = path.dirname(work(task));
-      fs.mkdirSync(w, { recursive: true });
-      fs.writeFileSync(path.join(w, "a.mp4"), "picture");
-      fs.writeFileSync(path.join(w, "b.mp4"), "more");
-      return [
-        { output: "media", parts: ["picture"], from: path.join(w, "a.mp4") },
-        { output: "media", parts: ["sound:en"], from: path.join(w, "b.mp4"), suffix: " 2" },
-      ];
-    };
-    const fetched = { engine: "fixture", identity: "anonymous", formats: [] };
-    yield* library.begin(making("t1", { name: named }), 1);
-    const one = yield* library.deliver("t1", files("t1"), fetched, 2, named);
-    expect(one).toMatchObject({
-      _tag: "delivered",
-      files: [
-        { path: path.join(folder, "Band", "Song [one].mp4"), renamed: false },
-        { path: path.join(folder, "Band", "Song [one] 2.mp4"), renamed: false },
-      ],
-    });
-    fs.writeFileSync(path.join(folder, "Band", "SONG [ONE] (2) 2.MP4"), "the user's");
-    yield* library.begin(making("t2", { name: named, duplicates: "again" }), 3);
-    const two = yield* library.deliver("t2", files("t2"), fetched, 4, named);
-    expect(two).toMatchObject({
-      files: [
-        { path: path.join(folder, "Band", "Song [one] (3).mp4"), renamed: true },
-        { path: path.join(folder, "Band", "Song [one] (3) 2.mp4"), renamed: true },
-      ],
     });
   }),
 );
@@ -2231,499 +1115,105 @@ const crashAtHash = (
     fileOps.hash = real;
   });
 
-// Rework's replace is journaled with both hashes before the file moves, so
-// a crash between the journal and the rename is finished at the next start.
-it.effect("replaces a result's file in place, finishing one a crash cut short", () =>
+// The same, as the old file is sent to the trash, which is after the remade
+// file is in place when its container changed.
+const crashAtTrash = (
+  trash: { hang: undefined | ((file: string) => boolean) },
+  file: string,
+  replace: Effect.Effect<unknown, unknown>,
+) =>
   Effect.gen(function* () {
-    const { library, making, deliver, dir } = yield* setup;
-    yield* library.begin(making("t1"), 1);
-    const d = yield* deliver("t1");
-    const old = d.files[0]!.path;
-    const made = remake(dir);
-    yield* crashAtHash(old, library.replace("t1", d.result, made, reworked));
-    expect(fs.readFileSync(old, "utf8")).toBe("fetched");
-    expect(yield* library.settleReplacing()).toEqual([
-      { task: "t1", result: d.result, replaced: { _tag: "replaced", path: old } },
-    ]);
-    expect(fs.readFileSync(old, "utf8")).toBe("remade with subtitles");
-    expect(fs.existsSync(made.from)).toBe(false);
-    const r = yield* library.reworkable(d.result, "t1");
-    expect(r).toMatchObject({ _tag: "ready", path: old, record: reworked });
-  }),
-);
-
-// Bug: `replace` renamed over the delivered file without comparing it with
-// the hash Library recorded, so a file the user changed after the rework
-// was sent, or while a crash held its journal, was overwritten.
-it.effect("refuses a replace when the file changed since the rework was sent", () =>
-  Effect.gen(function* () {
-    const { library, making, deliver, dir } = yield* setup;
-    yield* library.begin(making("t1"), 1);
-    const d = yield* deliver("t1");
-    const old = d.files[0]!.path;
-    // The same size, so only the whole hash tells.
-    fs.writeFileSync(old, "edited!");
-    const made = remake(dir);
-    expect(yield* library.replace("t1", d.result, made, reworked)).toEqual({
-      _tag: "refused",
-      why: "changed",
-    });
-    expect(fs.readFileSync(old, "utf8")).toBe("edited!");
-    expect(fs.existsSync(made.from)).toBe(false);
-    expect(yield* library.settleReplacing()).toEqual([]);
-    // One a crash cut short is dropped at start alike.
-    fs.writeFileSync(old, "fetched");
-    const again = remake(dir);
-    yield* crashAtHash(old, library.replace("t1", d.result, again, reworked));
-    fs.writeFileSync(old, "edited!");
-    expect(yield* library.settleReplacing()).toEqual([
-      { task: "t1", result: d.result, replaced: { _tag: "refused", why: "changed" } },
-    ]);
-    expect(fs.readFileSync(old, "utf8")).toBe("edited!");
-    expect(fs.existsSync(again.from)).toBe(false);
-  }),
-);
-
-// Bug: an error while a replace moved its file left the journal, and the
-// start's settle, which died on the same error, took the daemon down at
-// every start.
-it.effect("a replace that can't move its file leaves the delivered one and no journal", () =>
-  Effect.gen(function* () {
-    const { library, making, deliver, dir } = yield* setup;
-    yield* library.begin(making("t1"), 1);
-    const d = yield* deliver("t1");
-    const old = d.files[0]!.path;
-    const made = remake(dir);
-    yield* crashAtHash(old, library.replace("t1", d.result, made, reworked));
-    const rename = fileOps.rename;
-    // An error no OS tries again, as a failing disk gives.
-    fileOps.rename = () => {
-      throw Object.assign(new Error("EIO: i/o error, rename"), { code: "EIO" });
+    const entered = Promise.withResolvers<void>();
+    trash.hang = (f) => {
+      if (f !== file) return false;
+      entered.resolve();
+      return true;
     };
-    const settled = yield* library
-      .settleReplacing()
-      .pipe(Effect.ensuring(Effect.sync(() => void (fileOps.rename = rename))));
-    expect(settled).toMatchObject([
-      { replaced: { _tag: "failed", failure: { code: "engine_error" } } },
-    ]);
-    expect(yield* library.settleReplacing()).toEqual([]);
-    expect(fs.readFileSync(old, "utf8")).toBe("fetched");
-    expect(fs.existsSync(made.from)).toBe(false);
-    expect(yield* library.reworkable(d.result, "t1")).toMatchObject({ _tag: "ready" });
-  }),
-);
+    const fiber = yield* Effect.forkChild(replace);
+    yield* Effect.promise(() => entered.promise);
+    yield* Fiber.interrupt(fiber);
+    trash.hang = undefined;
+  });
 
-// Bug: a replace read the new file's time from its place after the
-// rename, so a drive unplugged right then failed the replace with the file
-// already moved, its records keeping the old hash: a later rework refused
-// the file as changed.
-it.effect("a replace whose drive goes just after its file moved records the new file", () =>
+// The same, as the remade file is renamed to a result's name: the old file
+// then lies aside, under a name the journal holds.
+const crashAtPlace = (file: string, replace: Effect.Effect<unknown, unknown>) =>
   Effect.gen(function* () {
-    const { library, making, deliver, dir, usb } = yield* setup;
-    yield* library.begin(making("t1"), 1);
-    const d = yield* deliver("t1");
-    const old = d.files[0]!.path;
-    const made = remake(dir);
-    const away = path.join(dir, "away.mp4");
-    const rename = fileOps.rename;
-    fileOps.rename = async (from, to) => {
-      await rename(from, to);
-      fs.renameSync(to, away);
-      usb.state.mounted = false;
+    const real = fileOps.rename;
+    const entered = Promise.withResolvers<void>();
+    fileOps.rename = (from, to) => {
+      if (to !== file) return real(from, to);
+      entered.resolve();
+      return new Promise<void>(() => {});
     };
-    const r = yield* library
-      .replace("t1", d.result, made, reworked)
-      .pipe(Effect.ensuring(Effect.sync(() => void (fileOps.rename = rename))));
-    expect(r).toEqual({ _tag: "replaced", path: old });
-    fs.renameSync(away, old);
-    usb.state.mounted = true;
-    expect(yield* library.reworkable(d.result, "t1")).toMatchObject({
-      _tag: "ready",
-      record: reworked,
-    });
-  }),
-);
+    const fiber = yield* Effect.forkChild(replace);
+    yield* Effect.promise(() => entered.promise);
+    yield* Fiber.interrupt(fiber);
+    fileOps.rename = real;
+  });
 
-// A rework that keeps its container replaces the file at its own path: a
-// failure once the remade file is there leaves the journal, so the next
-// start records that file, never leaving the old file's hash and record on
-// it, which would read as changed by the user.
+// A same-container replace puts the old file aside before the remade one
+// takes its name, so a crash between the two moves loses neither: the next
+// start finishes the move, or puts the old file back when the rework was
+// cancelled, and the old file goes to the trash only once the new one is in
+// place; one the trash refuses stays beside it.
 it.effect(
-  "a same-container rework that fails after its file went in place ends replaced, and the next start finishes its records with the remade file",
+  "a replace cut short with the old file aside finishes it, or puts the old file back once cancelled, and keeps the old file the trash refuses",
   () =>
     Effect.gen(function* () {
-      const { library, making, deliver, dir, trash, db } = yield* setup;
+      for (const how of ["forward", "cancelled", "refused"] as const) {
+        const { library, making, deliver, folder, dir, trash } = yield* setup;
+        yield* library.begin(making("t1"), 1);
+        const d = yield* deliver("t1");
+        const old = d.files[0]!.path;
+        const aside = path.join(folder, "One (2).mp4");
+        const made = remake(dir);
+        yield* crashAtPlace(old, library.replace("t1", d.result, made, reworked));
+        expect([fs.existsSync(old), fs.readFileSync(aside, "utf8")]).toEqual([false, "fetched"]);
+        if (how === "cancelled") yield* library.abandonWrites("t1");
+        if (how === "refused") trash.refuses = aside;
+        yield* library.settleReplacing();
+        expect(fs.readFileSync(old, "utf8")).toBe(
+          how === "cancelled" ? "fetched" : "remade with subtitles",
+        );
+        expect(fs.existsSync(aside)).toBe(how === "refused");
+        expect(fs.existsSync(made.from)).toBe(false);
+        expect(yield* library.reworkable(d.result, "t1")).toMatchObject(
+          how === "cancelled"
+            ? { _tag: "ready", path: old }
+            : { _tag: "ready", path: old, record: reworked },
+        );
+      }
+    }),
+);
+
+// The remade file's rename onto the old name failing, as an antivirus or a
+// permission can make it, leaves the old file where it was: it was only
+// aside meanwhile.
+it.effect(
+  "a same-container replace whose rename of the remade file fails puts the old file back",
+  () =>
+    Effect.gen(function* () {
+      const { library, making, deliver, dir } = yield* setup;
       yield* library.begin(making("t1"), 1);
       const d = yield* deliver("t1");
       const old = d.files[0]!.path;
       const made = remake(dir);
-      // A crash just after the remade file is renamed over the old one.
       const rename = fileOps.rename;
-      const entered = Promise.withResolvers<void>();
-      fileOps.rename = async (from, to) => {
-        await rename(from, to);
-        entered.resolve();
-        return new Promise<never>(() => {});
+      fileOps.rename = (from, to) => {
+        if (to === old && from === made.from)
+          throw Object.assign(new Error("EPERM: operation not permitted, rename"), {
+            code: "EPERM",
+          });
+        return rename(from, to);
       };
-      const fiber = yield* Effect.forkChild(library.replace("t1", d.result, made, reworked));
-      yield* Effect.promise(() => entered.promise);
-      yield* Fiber.interrupt(fiber);
-      fileOps.rename = rename;
-      // The next start reads the file twice, for its hash and then for its
-      // time; the drive fails the second read.
-      let reads = 0;
-      trash.unreadable = (f) => f === old && ++reads === 2;
-      // Its rework ends as the journal will: the remade file in place.
-      expect(yield* library.settleReplacing()).toEqual([
-        { task: "t1", result: d.result, replaced: { _tag: "replaced", path: old } },
-      ]);
-      expect(fs.readFileSync(old, "utf8")).toBe("remade with subtitles");
-      expect(yield* db.sql`SELECT result FROM library_replacing`).toEqual([{ result: d.result }]);
-      expect(yield* library.settleReplacing()).toEqual([
-        { task: "t1", result: d.result, replaced: { _tag: "replaced", path: old } },
-      ]);
-      expect(yield* library.reworkable(d.result, "t1")).toMatchObject({
-        _tag: "ready",
-        path: old,
-        record: reworked,
-      });
-    }),
-);
-
-// A delivery a quiet drive held up is Library's to finish, whatever became
-// of its task: its record stays, and it tries again after a while.
-it.effect("a delivery a quiet drive held up tries again on its own, and lands", () =>
-  Effect.gen(function* () {
-    const { library, folder, making, work, workIn } = yield* setup;
-    yield* library.begin(making("t1"), 1);
-    fs.mkdirSync(path.dirname(work("t1")), { recursive: true });
-    fs.writeFileSync(work("t1"), "fetched");
-    const landed = yield* Queue.unbounded<string>();
-    library.onLanded((l) =>
-      Queue.offer(landed, Exit.isSuccess(l.exit) ? l.exit.value._tag : "failed"),
-    );
-    yield* stuckAt("link", (answer) =>
-      Effect.gen(function* () {
-        yield* library.startDelivery("t1", 1, {
-          to: "result",
-          work: workIn("t1"),
-          files: [{ output: "media", parts: ["picture", "sound:en"], from: "out.mp4" }],
-          fetched: { engine: "fixture", identity: "anonymous", formats: [] },
-          at: 2,
-          name: titleOnly("One"),
-          record: {},
-        });
-        expect(yield* Queue.take(landed)).toBe("offline");
-        yield* answer();
-      }),
-    );
-    yield* TestClock.adjust("30 seconds");
-    expect(yield* Queue.take(landed)).toBe("delivered");
-    expect(filesIn(folder)).toEqual(["One.mp4"]);
-  }),
-);
-
-// Bug: a drive that answered again while the delivery it held up was still
-// landing went unheard, so the delivery waited out its 30 s.
-it.effect("a delivery a quiet drive held up tries again as soon as the drive answers", () =>
-  Effect.gen(function* () {
-    const { library, folder, making, work, workIn } = yield* setup;
-    yield* library.begin(making("t1"), 1);
-    fs.mkdirSync(path.dirname(work("t1")), { recursive: true });
-    fs.writeFileSync(work("t1"), "fetched");
-    const landed = yield* Queue.unbounded<string>();
-    yield* stuckAt("link", (answer) =>
-      Effect.gen(function* () {
-        // The drive answers while the outcome that it gave no answer is
-        // still landing, before the delivery waits.
-        library.onLanded((l) => {
-          const tag = Exit.isSuccess(l.exit) ? l.exit.value._tag : "failed";
-          return Effect.andThen(
-            tag === "offline" ? answer() : Effect.void,
-            Queue.offer(landed, tag),
-          );
-        });
-        yield* library.startDelivery("t1", 1, {
-          to: "result",
-          work: workIn("t1"),
-          files: [{ output: "media", parts: ["picture", "sound:en"], from: "out.mp4" }],
-          fetched: { engine: "fixture", identity: "anonymous", formats: [] },
-          at: 2,
-          name: titleOnly("One"),
-          record: {},
-        });
-        expect(yield* Queue.take(landed)).toBe("offline");
-        // No time passes: the drive answering is what lets it go.
-        expect(yield* Queue.take(landed)).toBe("delivered");
-      }),
-    );
-    expect(filesIn(folder)).toEqual(["One.mp4"]);
-  }),
-);
-
-// Bug: the drive that held a delivery up answering woke both Library's own
-// retry of it and the task's held step, which started it again; a second
-// run started after the retry recorded the result found nothing being made
-// and failed the task, which had been delivered.
-it.effect(
-  "a delivery started again while Library's own retry of it is landing starts no second run",
-  () =>
-    Effect.gen(function* () {
-      const { library, folder, making, work, workIn } = yield* setup;
-      yield* library.begin(making("t1"), 1);
-      fs.mkdirSync(path.dirname(work("t1")), { recursive: true });
-      fs.writeFileSync(work("t1"), "fetched");
-      const request = {
-        to: "result",
-        work: workIn("t1"),
-        files: [{ output: "media", parts: ["picture", "sound:en"], from: "out.mp4" }],
-        fetched: { engine: "fixture", identity: "anonymous", formats: [] },
-        at: 2,
-        name: titleOnly("One"),
-        record: {},
-      } as const;
-      const landed = yield* Queue.unbounded<string>();
-      // Whether Library carried a second run once the task's step started it.
-      let startedAgain: boolean | undefined;
-      library.onLanded((l) => {
-        const tag = Exit.isSuccess(l.exit) ? l.exit.value._tag : "failed";
-        if (tag !== "delivered") return Queue.offer(landed, tag);
-        return Effect.gen(function* () {
-          yield* library.startDelivery("t1", 1, request);
-          startedAgain = library.carrying("t1");
-          yield* Queue.offer(landed, tag);
-        });
-      });
-      yield* stuckAt("link", (answer) =>
-        Effect.gen(function* () {
-          yield* library.startDelivery("t1", 1, request);
-          expect(yield* Queue.take(landed)).toBe("offline");
-          yield* answer();
-          expect(yield* Queue.take(landed)).toBe("delivered");
-        }),
-      );
-      expect(startedAgain).toBe(false);
-      expect(filesIn(folder)).toEqual(["One.mp4"]);
-    }),
-);
-
-// A delivery whose work file is gone lands as missing; a start of the same
-// epoch that its landing causes, as the task makes the file again and readies
-// its delivery at once, runs and delivers, rather than being taken for the
-// run whose outcome is landing.
-it.effect("a delivery started again by its own missing outcome's landing runs and delivers", () =>
-  Effect.gen(function* () {
-    const { library, folder, making, work, workIn } = yield* setup;
-    yield* library.begin(making("t1"), 1);
-    fs.mkdirSync(path.dirname(work("t1")), { recursive: true });
-    const request = {
-      to: "result",
-      work: workIn("t1"),
-      files: [{ output: "media", parts: ["picture", "sound:en"], from: "out.mp4" }],
-      fetched: { engine: "fixture", identity: "anonymous", formats: [] },
-      at: 2,
-      name: titleOnly("One"),
-      record: {},
-    } as const;
-    const landed = yield* Queue.unbounded<string>();
-    library.onLanded((l) => {
-      const tag = Exit.isSuccess(l.exit) ? l.exit.value._tag : "failed";
-      if (tag !== "missing") return Queue.offer(landed, tag);
-      return Effect.gen(function* () {
-        fs.writeFileSync(work("t1"), "fetched again");
-        yield* library.startDelivery("t1", 1, request);
-        yield* Queue.offer(landed, tag);
-      });
-    });
-    yield* library.startDelivery("t1", 1, request);
-    expect(yield* Queue.take(landed)).toBe("missing");
-    expect(yield* Queue.take(landed)).toBe("delivered");
-    expect(filesIn(folder)).toEqual(["One.mp4"]);
-  }),
-);
-
-// Bug: a start for a new epoch, while an older epoch's record of a delivery a
-// quiet drive held up was still there, took that record for its own and
-// never journaled its request; its landing then deleted only its own epoch's
-// record, so the older one stayed for Library to deliver again.
-it.effect(
-  "a delivery started for a new epoch replaces the older epoch's record of one held up",
-  () =>
-    Effect.gen(function* () {
-      const { library, folder, making, usb, work, workIn } = yield* setup;
-      yield* library.begin(making("t1"), 1);
-      fs.mkdirSync(path.dirname(work("t1")), { recursive: true });
-      fs.writeFileSync(work("t1"), "fetched");
-      const request = {
-        to: "result",
-        work: workIn("t1"),
-        files: [{ output: "media", parts: ["picture", "sound:en"], from: "out.mp4" }],
-        fetched: { engine: "fixture", identity: "anonymous", formats: [] },
-        at: 2,
-        name: titleOnly("One"),
-        record: {},
-      } as const;
-      const landed = yield* Queue.unbounded<string>();
-      library.onLanded((l) =>
-        Queue.offer(landed, `${Exit.isSuccess(l.exit) ? l.exit.value._tag : "failed"} ${l.epoch}`),
-      );
-      // The first epoch's delivery is held up by its drive, which keeps its record.
-      const away = `${folder}-away`;
-      usb.state.mounted = false;
-      fs.renameSync(folder, away);
-      yield* library.startDelivery("t1", 1, request);
-      expect(yield* Queue.take(landed)).toBe("offline 1");
-      // The drive is back before Library's own retry looks, and the task,
-      // started again for a new epoch, starts its delivery, which the drive
-      // holds up again: Library's retry is of the new epoch's.  The mount
-      // point the first delivery made on the disk beneath is in the drive's
-      // way, as Windows holds a rename onto an existing folder.
-      fs.rmSync(folder, { recursive: true, force: true });
-      fs.renameSync(away, folder);
-      usb.state.mounted = true;
-      yield* stuckAt("link", (answer) =>
-        Effect.gen(function* () {
-          yield* library.startDelivery("t1", 2, request);
-          expect(yield* Queue.take(landed)).toBe("offline 2");
-          yield* answer();
-          expect(yield* Queue.take(landed)).toBe("delivered 2");
-        }),
-      );
-      expect(yield* library.delivering("t1")).toBe(false);
-      expect(filesIn(folder)).toEqual(["One.mp4"]);
-    }),
-);
-
-// A replace whose drive gives no answer keeps its journal: the remade file
-// it moved is recorded once the drive answers, never dropped.
-it.effect("a replace whose drive gives no answer is offline, and finished when it answers", () =>
-  Effect.gen(function* () {
-    const { library, making, deliver, dir } = yield* setup;
-    yield* library.begin(making("t1"), 1);
-    const d = yield* deliver("t1");
-    const old = d.files[0]!.path;
-    yield* stuckAt("rename", (answer) =>
-      Effect.gen(function* () {
-        expect(yield* library.replace("t1", d.result, remake(dir), reworked)).toEqual({
-          _tag: "offline",
-        });
-        yield* answer();
-      }),
-    );
-    expect(yield* library.settleReplacing()).toEqual([
-      { task: "t1", result: d.result, replaced: { _tag: "replaced", path: old } },
-    ]);
-    expect(fs.readFileSync(old, "utf8")).toBe("remade with subtitles");
-    expect(yield* library.reworkable(d.result, "t1")).toMatchObject({
-      _tag: "ready",
-      record: reworked,
-    });
-  }),
-);
-
-// Bug: `settleReplacing` read an unplugged volume's files as gone and
-// dropped the journal.
-it.effect("leaves a replace alone while its volume is unplugged, and finishes it after", () =>
-  Effect.gen(function* () {
-    const { library, making, deliver, dir, usb, folder } = yield* setup;
-    yield* library.begin(making("t1"), 1);
-    const d = yield* deliver("t1");
-    const old = d.files[0]!.path;
-    // The work folder beside the file, on its volume.
-    const from = path.join(folder, ".arroxy-t1", "media.mp4");
-    fs.mkdirSync(path.dirname(from), { recursive: true });
-    fs.writeFileSync(from, "remade with subtitles");
-    void dir;
-    yield* crashAtHash(old, library.replace("t1", d.result, { from, ext: "mp4" }, reworked));
-    usb.state.mounted = false;
-    expect(yield* library.settleReplacing()).toEqual([
-      { task: "t1", result: d.result, replaced: { _tag: "offline" } },
-    ]);
-    usb.state.mounted = true;
-    expect(yield* library.settleReplacing()).toEqual([
-      { task: "t1", result: d.result, replaced: { _tag: "replaced", path: old } },
-    ]);
-    expect(fs.readFileSync(old, "utf8")).toBe("remade with subtitles");
-  }),
-);
-
-// Bug: a replace whose drive went after it read the volume, as it read the
-// delivered file or its remade one, took the file for gone: it was refused
-// as not found, or dropped as lost and the pass made again.
-// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
-it.effect.each([
-  ["before the delivered file is read", "same", "mp4"],
-  ["after the delivered file is read", "same", "mp4"],
-  ["after the delivered file is read", "other", "mkv"],
-] as const)(
-  "holds a replace for its drive when it goes %s, in the %s container, and finishes it after",
-  ([when, , ext]) =>
-    Effect.gen(function* () {
-      const { library, making, deliver, usb, folder } = yield* setup;
-      yield* library.begin(making("t1"), 1);
-      const d = yield* deliver("t1");
-      const old = d.files[0]!.path;
-      const from = path.join(folder, ".arroxy-t1", `media.${ext}`);
-      fs.mkdirSync(path.dirname(from), { recursive: true });
-      fs.writeFileSync(from, "remade with subtitles");
-      // Journaled, nothing moved yet.
-      yield* crashAtHash(old, library.replace("t1", d.result, { from, ext }, reworked));
-      const unplug = () => {
-        fs.renameSync(folder, `${folder}.away`);
-        usb.state.mounted = false;
-      };
-      const real = fileOps.hash;
-      if (when === "before the delivered file is read") usb.afterFresh.push(unplug);
-      else
-        fileOps.hash = async (f, alive, digest) => {
-          const hash = await real(f, alive, digest);
-          if (f === old) {
-            fileOps.hash = real;
-            unplug();
-          }
-          return hash;
-        };
-      const first = yield* Effect.ensuring(
-        library.settleReplacing(),
-        Effect.sync(() => void (fileOps.hash = real)),
-      );
-      expect(first).toEqual([{ task: "t1", result: d.result, replaced: { _tag: "offline" } }]);
-      fs.renameSync(`${folder}.away`, folder);
-      usb.state.mounted = true;
-      const dest = path.join(folder, `One.${ext}`);
-      expect(yield* library.settleReplacing()).toEqual([
-        { task: "t1", result: d.result, replaced: { _tag: "replaced", path: dest } },
-      ]);
-      expect(fs.readFileSync(dest, "utf8")).toBe("remade with subtitles");
-      expect(fs.existsSync(from)).toBe(false);
-    }),
-);
-
-// Bug: a replace whose drive went just after it read the volume, as it hashed
-// the remade file, failed with the error Node gave for the missing file, which
-// reads as a defect, rather than offline.
-it.effect(
-  "a replace whose drive goes as its remade file is hashed is offline, journaling nothing",
-  () =>
-    Effect.gen(function* () {
-      const { library, making, deliver, usb, folder } = yield* setup;
-      yield* library.begin(making("t1"), 1);
-      const d = yield* deliver("t1");
-      const old = d.files[0]!.path;
-      const from = path.join(folder, ".arroxy-t1", "media.mp4");
-      fs.mkdirSync(path.dirname(from), { recursive: true });
-      fs.writeFileSync(from, "remade with subtitles");
-      usb.afterFresh.push(() => {
-        fs.renameSync(folder, `${folder}.away`);
-        usb.state.mounted = false;
-      });
-      expect(yield* library.replace("t1", d.result, { from, ext: "mp4" }, reworked)).toEqual({
-        _tag: "offline",
-      });
-      fs.renameSync(`${folder}.away`, folder);
-      usb.state.mounted = true;
-      expect(yield* library.settleReplacing()).toEqual([]);
+      const r = yield* library
+        .replace("t1", d.result, made, reworked)
+        .pipe(Effect.ensuring(Effect.sync(() => void (fileOps.rename = rename))));
+      expect(r).toMatchObject({ _tag: "failed" });
       expect(fs.readFileSync(old, "utf8")).toBe("fetched");
+      expect(fs.readdirSync(path.dirname(old))).toEqual(["One.mp4"]);
+      expect(yield* library.reworkable(d.result, "t1")).toMatchObject({ _tag: "ready", path: old });
     }),
 );
 
@@ -2750,204 +1240,6 @@ it.effect.each([
         { task: "t1", result: d.result, replaced: ended },
       ]);
     }),
-);
-
-// Bug: a replace journaled the remade file's path from where its caller read
-// the work folder, which just after a drive came back elsewhere was the old
-// mount point, so the journal named a file that isn't there.  The remade file
-// is named by its path within the volume, and found where it is mounted now.
-it.effect("replaces with the remade file found where its volume is mounted now", () =>
-  Effect.gen(function* () {
-    const { library, making, deliver, usb, folder } = yield* setup;
-    yield* library.begin(making("t1"), 1);
-    const d = yield* deliver("t1");
-    const moved = `${folder}-1`;
-    fs.renameSync(folder, moved);
-    usb.state.at = moved;
-    const within = path.join(".arroxy-t1", "media.mp4");
-    const fresh = path.join(moved, within);
-    fs.mkdirSync(path.dirname(fresh), { recursive: true });
-    fs.writeFileSync(fresh, "remade with subtitles");
-    // The old mount point still holds a file of that name with other
-    // content, as a stale read would find.
-    const stale = path.join(folder, within);
-    fs.mkdirSync(path.dirname(stale), { recursive: true });
-    fs.writeFileSync(stale, "stale");
-    expect(
-      yield* library.raw.replace(
-        "t1",
-        d.result,
-        { volume: "mount:usb", within, ext: "mp4" },
-        reworked,
-      ),
-    ).toEqual({ _tag: "replaced", path: path.join(moved, "One.mp4") });
-    expect(fs.readFileSync(path.join(moved, "One.mp4"), "utf8")).toBe("remade with subtitles");
-    expect(fs.existsSync(fresh)).toBe(false);
-    expect(fs.readFileSync(stale, "utf8")).toBe("stale");
-  }),
-);
-
-// Bug: the journal outlived its rework, so a rework cancelled while its
-// drive was unplugged replaced the user's file once the drive came back.
-it.effect(
-  "a rework that ended drops its replace waiting on an unplugged drive, unless it had",
-  () =>
-    Effect.gen(function* () {
-      const { library, making, deliver, usb, folder } = yield* setup;
-      yield* library.begin(making("t1"), 1);
-      const d = yield* deliver("t1");
-      const old = d.files[0]!.path;
-      const from = path.join(folder, ".arroxy-t1", "media.mp4");
-      const journaled = (content: string) =>
-        Effect.gen(function* () {
-          fs.mkdirSync(path.dirname(from), { recursive: true });
-          fs.writeFileSync(from, content);
-          yield* crashAtHash(old, library.replace("t1", d.result, { from, ext: "mp4" }, reworked));
-        });
-      yield* journaled("remade, then cancelled");
-      usb.state.mounted = false;
-      yield* library.abandon("t1");
-      expect(yield* library.settleReplacing()).toEqual([]);
-      usb.state.mounted = true;
-      expect(yield* library.settleReplacing()).toEqual([]);
-      expect(fs.readFileSync(old, "utf8")).toBe("fetched");
-      expect(fs.existsSync(from)).toBe(false);
-      // Live, a later rework of the result replaces it with its own file.
-      yield* journaled("remade, then cancelled");
-      usb.state.mounted = false;
-      yield* library.abandon("t1");
-      usb.state.mounted = true;
-      fs.writeFileSync(from, "remade again");
-      expect(yield* library.replace("t1", d.result, { from, ext: "mp4" }, reworked)).toEqual({
-        _tag: "replaced",
-        path: old,
-      });
-      expect(fs.readFileSync(old, "utf8")).toBe("remade again");
-      // A crash had already put the remade file in place: its records follow.
-      yield* journaled("remade before the crash");
-      fs.renameSync(from, old);
-      usb.state.mounted = false;
-      yield* library.abandon("t1");
-      usb.state.mounted = true;
-      expect(yield* library.settleReplacing()).toEqual([]);
-      expect(yield* library.reworkable(d.result, "t1")).toMatchObject({
-        _tag: "ready",
-        record: reworked,
-      });
-    }),
-);
-
-// A cancelled rework's replace, still journaled on an unplugged drive,
-// never lets a later rework of the same result past it while the drive is
-// away, and never holds one back once it is back.
-it.effect("a later rework waits for a cancelled one's replace while its drive is unplugged", () =>
-  Effect.gen(function* () {
-    const { library, making, deliver, usb, folder } = yield* setup;
-    yield* library.begin(making("t1"), 1);
-    const d = yield* deliver("t1");
-    const old = d.files[0]!.path;
-    const from = path.join(folder, ".arroxy-t1", "media.mp4");
-    const next = path.join(folder, ".arroxy-t1", "media again.mp4");
-    fs.mkdirSync(path.dirname(from), { recursive: true });
-    fs.writeFileSync(from, "remade, then cancelled");
-    yield* crashAtHash(old, library.replace("t1", d.result, { from, ext: "mp4" }, reworked));
-    usb.state.mounted = false;
-    yield* library.abandon("t1");
-    // Bug: one whose drive came back just after Library found the
-    // cancelled journal offline went on past it, writing its own journal
-    // over the cancelled one's.  It waits for the drive, as past a live one.
-    let looks = 0;
-    Object.defineProperty(usb.state, "mounted", {
-      get: () => looks++ > 0,
-      set: () => {},
-      configurable: true,
-    });
-    fs.writeFileSync(next, "remade while unplugged");
-    const waits = yield* library.replace("t1", d.result, { from: next, ext: "mp4" }, reworked);
-    Object.defineProperty(usb.state, "mounted", {
-      value: true,
-      writable: true,
-      configurable: true,
-    });
-    expect(waits).toEqual({ _tag: "offline" });
-    expect(fs.readFileSync(old, "utf8")).toBe("fetched");
-    // Back, it goes past one whose remade file can't be removed yet, as one
-    // another program holds open on Windows, which a folder plays here.
-    fs.rmSync(from);
-    fs.mkdirSync(path.join(from, "held"), { recursive: true });
-    fs.writeFileSync(next, "remade past the held one");
-    expect(yield* library.replace("t1", d.result, { from: next, ext: "mp4" }, reworked)).toEqual({
-      _tag: "replaced",
-      path: old,
-    });
-    expect(fs.readFileSync(old, "utf8")).toBe("remade past the held one");
-  }),
-);
-
-it.effect(
-  "sends the old file to the trash on a container change, keeping it if refused, and deleting it where the drive has no trash",
-  () =>
-    Effect.gen(function* () {
-      const { library, making, deliver, dir, folder, trash } = yield* setup;
-      yield* library.begin(making("t1"), 1);
-      const d = yield* deliver("t1");
-      const one = yield* library.replace("t1", d.result, remake(dir, "mkv"), reworked);
-      expect(one).toEqual({ _tag: "replaced", path: path.join(folder, "One.mkv") });
-      expect(filesIn(folder)).toEqual(["One.mkv"]);
-      expect(filesIn(trash.at)).toEqual(["One.mp4"]);
-      // The trash refuses: the old file stays where it was, beside the new one.
-      trash.refuses = true;
-      const two = yield* library.replace("t1", d.result, remake(dir, "webm"), reworked);
-      expect(two).toEqual({
-        _tag: "replaced",
-        path: path.join(folder, "One.webm"),
-        kept: path.join(folder, "One.mkv"),
-      });
-      expect(filesIn(folder)).toEqual(["One.mkv", "One.webm"]);
-      expect(yield* library.reworkable(d.result, "t1")).toMatchObject({
-        path: path.join(folder, "One.webm"),
-      });
-      // No trash on the drive: the old file, still as Arroxy wrote it, goes for good.
-      trash.refuses = false;
-      trash.none = true;
-      const three = yield* library.replace("t1", d.result, remake(dir, "avi"), reworked);
-      expect(three).toEqual({ _tag: "replaced", path: path.join(folder, "One.avi") });
-      expect(filesIn(folder)).toEqual(["One.avi", "One.mkv"]);
-      expect(filesIn(trash.at)).toEqual(["One.mp4"]);
-    }),
-);
-
-it.effect("changes the container on a drive without hard links, never replacing a file", () =>
-  Effect.gen(function* () {
-    const { library, making, deliver, dir, folder, trash } = yield* setup;
-    yield* library.begin(making("t1"), 1);
-    const d = yield* deliver("t1");
-    fs.writeFileSync(path.join(folder, "one.MKV"), "the user's");
-    const r = yield* noLinks(library.replace("t1", d.result, remake(dir, "mkv"), reworked));
-    expect(r).toEqual({ _tag: "replaced", path: path.join(folder, "One (2).mkv") });
-    expect(fs.readFileSync(path.join(folder, "one.MKV"), "utf8")).toBe("the user's");
-    expect(fs.readFileSync(path.join(folder, "One (2).mkv"), "utf8")).toBe("remade with subtitles");
-    expect(filesIn(trash.at)).toEqual(["One.mp4"]);
-  }),
-);
-
-// Bug: `reworkable` hashed the whole file on every send, a dry run's too.
-it.effect("tells a changed file by its size and time, hashing nothing, for its own task", () =>
-  Effect.gen(function* () {
-    const { library, making, deliver } = yield* setup;
-    yield* library.begin(making("t1"), 1);
-    const d = yield* deliver("t1");
-    const file = d.files[0]!.path;
-    const { a, hashes } = yield* counting(library.reworkable(d.result, "t1"));
-    expect(a).toMatchObject({ _tag: "ready", path: file });
-    expect(hashes).toBe(0);
-    expect(yield* library.reworkable(d.result, "t2")).toEqual({
-      _tag: "refused",
-      why: "other_task",
-    });
-    fs.utimesSync(file, new Date(2020, 0, 1), new Date(2020, 0, 1));
-    expect(yield* library.reworkable(d.result, "t1")).toEqual({ _tag: "refused", why: "changed" });
-  }),
 );
 
 // An extra whose drive gives no answer is not made for now, its move
@@ -3016,51 +1308,6 @@ it.effect("delivers an extra beside the media's current name, its tag cut to fit
       files: [
         { path: path.join(folder, "One (2).en.srt") },
         { path: path.join(folder, "One (2).en (2).srt") },
-      ],
-    });
-  }),
-);
-
-// Bug: a later extra's name the volume refused killed the delivery, and
-// with it the task.
-it.effect("an extra whose name the volume refuses beside a result is not made, the rest go", () =>
-  Effect.gen(function* () {
-    const { library, making, deliver, folder } = yield* setup;
-    yield* library.begin(making("t1"), 1);
-    const d = yield* deliver("t1");
-    const w = path.join(folder, ".arroxy-t1");
-    fs.mkdirSync(w, { recursive: true });
-    fs.writeFileSync(path.join(w, "a.srt"), "en");
-    fs.writeFileSync(path.join(w, "d.txt"), "about");
-    const real = { link: fileOps.link, refuses: fileOps.refuses };
-    fileOps.link = (from, dest) => {
-      if (dest.endsWith(".srt"))
-        throw Object.assign(new Error("too long"), { code: "ENAMETOOLONG" });
-      return real.link(from, dest);
-    };
-    const beside = yield* library
-      .deliverBeside("t1", d.result, [
-        { output: "subtitles", parts: ["subtitle:en"], from: path.join(w, "a.srt"), tag: "en" },
-        {
-          output: "description",
-          parts: [],
-          from: path.join(w, "d.txt"),
-          suffix: ".description",
-          ext: "txt",
-        },
-      ])
-      .pipe(Effect.ensuring(Effect.sync(() => void Object.assign(fileOps, real))));
-    expect(beside).toEqual({
-      _tag: "delivered",
-      result: d.result,
-      files: [
-        { output: "description", path: path.join(folder, "One.description.txt"), renamed: false },
-      ],
-      notMade: [
-        {
-          from: path.join(w, "a.srt"),
-          reason: { code: "path_too_long", params: { path: folder } },
-        },
       ],
     });
   }),
@@ -3180,91 +1427,6 @@ const deliverEntry = (
     );
   });
 
-it.effect(
-  "an entry lands under its list's folder, placed once, kept across a rename and a re-add",
-  () =>
-    Effect.gen(function* () {
-      const { library, folder, making, work } = yield* setup;
-      yield* listed(library, five, "Five", ["a", "b"]);
-      yield* library.begin(entryOf(making, "t1", "a", five, "Five"), 1);
-      expect(yield* deliverEntry(library, work, "t1", "a")).toMatchObject({
-        files: [{ path: path.join(folder, "Five", "Title a.mp4") }],
-      });
-      // The list renamed at its site: its next entry keeps the folder.
-      yield* library.begin(entryOf(making, "t2", "b", five, "Renamed"), 1);
-      expect(yield* deliverEntry(library, work, "t2", "b")).toMatchObject({
-        files: [{ path: path.join(folder, "Five", "Title b.mp4") }],
-      });
-      // A re-add a year later, downloading again.
-      yield* library.begin(
-        entryOf(making, "t3", "a", five, "Renamed", { duplicates: "again", epoch: 1 }),
-        3,
-      );
-      expect(yield* deliverEntry(library, work, "t3", "a")).toMatchObject({
-        files: [{ path: path.join(folder, "Five", "Title a (2).mp4") }],
-      });
-    }),
-);
-
-it.effect("an entry's delivery records the library type its lists were first delivered under", () =>
-  Effect.gen(function* () {
-    const { library, making, work } = yield* setup;
-    yield* listed(library, five, "Five", ["a", "b"]);
-    expect(yield* library.listType(five)).toBeUndefined();
-    yield* library.begin(entryOf(making, "t1", "a", five, "Five", { libraryType: "music" }), 1);
-    yield* deliverEntry(library, work, "t1", "a");
-    yield* library.begin(entryOf(making, "t2", "b", five, "Five", { libraryType: "courses" }), 1);
-    yield* deliverEntry(library, work, "t2", "b");
-    expect(yield* library.listType(five)).toBe("music");
-  }),
-);
-
-it.effect("a list keeps a folder per library type, each placed by its first entry", () =>
-  Effect.gen(function* () {
-    const { library, folder, making, work } = yield* setup;
-    yield* listed(library, five, "Five", ["a"]);
-    yield* library.begin(entryOf(making, "t1", "a", five, "Five"), 1);
-    yield* deliverEntry(library, work, "t1", "a");
-    yield* library.begin(
-      entryOf(making, "t2", "a", five, "Renamed", { libraryType: "courses", duplicates: "again" }),
-      2,
-    );
-    expect(yield* deliverEntry(library, work, "t2", "a")).toMatchObject({
-      files: [{ path: path.join(folder, "Renamed", "Title a.mp4") }],
-    });
-  }),
-);
-
-it.effect("under another folder choice the list is placed anew", () =>
-  Effect.gen(function* () {
-    const { library, folder, making, work } = yield* setup;
-    yield* listed(library, five, "Five", ["a"]);
-    yield* library.begin(entryOf(making, "t1", "a", five, "Five"), 1);
-    yield* deliverEntry(library, work, "t1", "a");
-    const elsewhere = path.join(folder, "elsewhere");
-    yield* library.begin(
-      entryOf(making, "t2", "a", five, "Renamed", { folder: elsewhere, duplicates: "again" }),
-      2,
-    );
-    expect(yield* deliverEntry(library, work, "t2", "a")).toMatchObject({
-      files: [{ path: path.join(elsewhere, "Renamed", "Title a.mp4") }],
-    });
-    // Its first folder stays the list's under the first folder choice.
-    expect(
-      yield* library.placeOf({
-        folder,
-        libraryType: "general",
-        under: { list: five, name: titleOnly("Again") },
-      }),
-    ).toEqual({
-      _tag: "fits",
-      where: folder,
-      dir: path.join(folder, "Five"),
-      shown: [{ text: "Five" }],
-    });
-  }),
-);
-
 // Extended M3U as RFC 8216 defines its tags: `#EXTM3U` first (4.3.1.1),
 // then per entry `#EXTINF:<duration in seconds>,<title>` (4.3.2.1) and its
 // path, which players and media servers (VLC, Kodi, Jellyfin) read from
@@ -3274,36 +1436,6 @@ const m3u = (...entries: ReadonlyArray<readonly [number, string, string]>) =>
   ["#EXTM3U", ...entries.flatMap(([s, title, file]) => [`#EXTINF:${s},${title}`, file]), ""].join(
     "\n",
   );
-
-it.effect(
-  "a list's .m3u lists its entries' files in number order, rewritten as each result is recorded, and written again where it was once deleted",
-  () =>
-    Effect.gen(function* () {
-      const { library, folder, making, work } = yield* setup;
-      yield* listed(library, five, "Five", ["a", "b", "c"], [61_000, undefined, 3_400]);
-      const playlist = path.join(folder, "Five", "Five.m3u");
-      // The second entry first: the playlist holds only what the library has.
-      yield* library.begin(entryOf(making, "t2", "b", five, "Five"), 1);
-      yield* deliverEntry(library, work, "t2", "b");
-      expect(fs.readFileSync(playlist, "utf8")).toBe(m3u([-1, "Title b", "Title b.mp4"]));
-      yield* library.begin(entryOf(making, "t1", "a", five, "Five"), 1);
-      yield* deliverEntry(library, work, "t1", "a");
-      expect(fs.readFileSync(playlist, "utf8")).toBe(
-        m3u([61, "Title a", "Title a.mp4"], [-1, "Title b", "Title b.mp4"]),
-      );
-      // Gone from the folder: written again where it was by the next result.
-      fs.rmSync(playlist);
-      yield* library.begin(entryOf(making, "t3", "c", five, "Five"), 1);
-      yield* deliverEntry(library, work, "t3", "c");
-      expect(fs.readFileSync(playlist, "utf8")).toBe(
-        m3u(
-          [61, "Title a", "Title a.mp4"],
-          [-1, "Title b", "Title b.mp4"],
-          [3, "Title c", "Title c.mp4"],
-        ),
-      );
-    }),
-);
 
 // A list's own file's move cut short by a crash, the link made: the op
 // does its work and never answers, and the delivery is interrupted there.
@@ -3408,149 +1540,6 @@ it.effect(
     }),
 );
 
-// A result recorded while its list's playlist is being written is
-// in the next write: the write clears only the marks it read.
-it.effect("a result recorded while its list's .m3u is written is in it", () =>
-  Effect.gen(function* () {
-    const { library, folder, making, work, heard } = yield* setup;
-    yield* listed(library, five, "Five", ["a", "b"]);
-    yield* library.begin(entryOf(making, "t1", "a", five, "Five"), 1);
-    yield* library.begin(entryOf(making, "t2", "b", five, "Five"), 1);
-    const real = fileOps.createNew;
-    const held = Promise.withResolvers<void>();
-    const writing = Promise.withResolvers<void>();
-    let writes = 0;
-    fileOps.createNew = async (p, text) => {
-      if (p.endsWith(".m3u") && ++writes === 1) {
-        writing.resolve();
-        await held.promise;
-      }
-      return real(p, text);
-    };
-    const first = yield* Effect.forkChild(deliverEntry(library, work, "t1", "a"));
-    yield* Effect.promise(() => writing.promise);
-    // Recorded while a's write runs, which its result's key says, its own
-    // write then waiting for the list.
-    heard.on = (k) => {
-      if (k.startsWith("making:")) held.resolve();
-    };
-    const second = yield* Effect.forkChild(deliverEntry(library, work, "t2", "b"));
-    yield* Fiber.join(first).pipe(Effect.ensuring(Effect.sync(() => (fileOps.createNew = real))));
-    yield* Fiber.join(second);
-    expect(fs.readFileSync(path.join(folder, "Five", "Five.m3u"), "utf8")).toBe(
-      m3u([-1, "Title a", "Title a.mp4"], [-1, "Title b", "Title b.mp4"]),
-    );
-  }),
-);
-
-// Each list's playlists have a lock of their own, so a list whose
-// rewrite is slow, as on a share, holds up no other list's delivery.
-it.effect("a delivery waits for its own list's .m3u, never another list's", () =>
-  Effect.gen(function* () {
-    const { library, folder, making, work } = yield* setup;
-    yield* listed(library, five, "Five", ["a"]);
-    yield* listed(library, other, "Other", ["b"]);
-    yield* library.begin(entryOf(making, "t1", "a", five, "Five"), 1);
-    yield* library.begin(entryOf(making, "t2", "b", other, "Other"), 1);
-    const real = fileOps.createNew;
-    const slow = Promise.withResolvers<void>();
-    const writing = Promise.withResolvers<void>();
-    fileOps.createNew = async (p, text) => {
-      if (p.startsWith(path.join(folder, "Five")) && p.endsWith(".m3u")) {
-        writing.resolve();
-        await slow.promise;
-      }
-      return real(p, text);
-    };
-    const first = yield* Effect.forkChild(deliverEntry(library, work, "t1", "a"));
-    yield* Effect.promise(() => writing.promise);
-    yield* deliverEntry(library, work, "t2", "b").pipe(
-      Effect.ensuring(
-        Effect.sync(() => {
-          fileOps.createNew = real;
-          slow.resolve();
-        }),
-      ),
-    );
-    expect(fs.readFileSync(path.join(folder, "Other", "Other.m3u"), "utf8")).toBe(
-      m3u([-1, "Title b", "Title b.mp4"]),
-    );
-    yield* Fiber.join(first);
-    expect(fs.readFileSync(path.join(folder, "Five", "Five.m3u"), "utf8")).toBe(
-      m3u([-1, "Title a", "Title a.mp4"]),
-    );
-  }),
-);
-
-it.effect("a list's .m3u holds a duplicate's file, wherever it is", () =>
-  Effect.gen(function* () {
-    const { library, folder, making, work } = yield* setup;
-    yield* listed(library, five, "Five", ["a"]);
-    yield* listed(library, other, "Other", ["a"]);
-    yield* library.begin(entryOf(making, "t1", "a", five, "Five"), 1);
-    yield* deliverEntry(library, work, "t1", "a");
-    // The same item as an entry of another list: had, its file listed there.
-    expect(yield* library.begin(entryOf(making, "t2", "a", other, "Other"), 2)).toMatchObject({
-      _tag: "had",
-    });
-    expect(fs.readFileSync(path.join(folder, "Other", "Other.m3u"), "utf8")).toBe(
-      m3u([-1, "Title a", "../Five/Title a.mp4"]),
-    );
-  }),
-);
-
-it.effect("a list's second kind gets a playlist of its own, its kind in the name", () =>
-  Effect.gen(function* () {
-    const { library, folder, making, work } = yield* setup;
-    yield* listed(library, five, "Five", ["a"]);
-    yield* library.begin(entryOf(making, "t1", "a", five, "Five"), 1);
-    yield* deliverEntry(library, work, "t1", "a");
-    yield* library.begin(entryOf(making, "t2", "a", five, "Five", { kind: "audio" }), 2);
-    yield* deliverEntry(library, work, "t2", "a");
-    expect(filesIn(path.join(folder, "Five"))).toEqual([
-      "Five (audio).m3u",
-      "Five.m3u",
-      "Title a (2).mp4",
-      "Title a.mp4",
-    ]);
-    expect(fs.readFileSync(path.join(folder, "Five", "Five (audio).m3u"), "utf8")).toBe(
-      m3u([-1, "Title a", "Title a (2).mp4"]),
-    );
-    expect(fs.readFileSync(path.join(folder, "Five", "Five.m3u"), "utf8")).toBe(
-      m3u([-1, "Title a", "Title a.mp4"]),
-    );
-  }),
-);
-
-// Which kind is the list's second is decided when each is first
-// marked, so a first kind whose write waited keeps the plain name.
-it.effect(
-  "a list's first kind keeps the plain name though its playlist is written after the second's",
-  () =>
-    Effect.gen(function* () {
-      const { library, restart, folder, making, work } = yield* setup;
-      yield* listed(library, five, "Five", ["a"]);
-      const real = fileOps.link;
-      fileOps.link = (from, dest) =>
-        path.basename(dest) === "Five.m3u"
-          ? Promise.reject(Object.assign(new Error("EACCES"), { code: "EACCES", syscall: "link" }))
-          : real(from, dest);
-      yield* Effect.gen(function* () {
-        yield* library.begin(entryOf(making, "t1", "a", five, "Five"), 1);
-        yield* deliverEntry(library, work, "t1", "a");
-        yield* library.begin(entryOf(making, "t2", "a", five, "Five", { kind: "audio" }), 2);
-        yield* deliverEntry(library, work, "t2", "a");
-      }).pipe(Effect.ensuring(Effect.sync(() => (fileOps.link = real))));
-      yield* restart().writeDuePlaylists;
-      expect(filesIn(path.join(folder, "Five"))).toEqual([
-        "Five (audio).m3u",
-        "Five.m3u",
-        "Title a (2).mp4",
-        "Title a.mp4",
-      ]);
-    }),
-);
-
 // A playlist name the volume refuses as too long teaches Library the
 // volume's limit, as a delivery's does, and the next write fits a shorter
 // one; a list whose every numbered name is someone else's file fails no
@@ -3597,72 +1586,6 @@ it.effect(
           .sort(),
       ).toEqual([...theirs].sort());
     }),
-);
-
-it.effect("never replaces a playlist the user changed, nor a file it didn't write", () =>
-  Effect.gen(function* () {
-    const { library, folder, making, work } = yield* setup;
-    yield* listed(library, five, "Five", ["a", "b"]);
-    // A file of the user's where the playlist would go.
-    fs.mkdirSync(path.join(folder, "Five"), { recursive: true });
-    fs.writeFileSync(path.join(folder, "Five", "Five.m3u"), "mine");
-    yield* library.begin(entryOf(making, "t1", "a", five, "Five"), 1);
-    yield* deliverEntry(library, work, "t1", "a");
-    expect(fs.readFileSync(path.join(folder, "Five", "Five.m3u"), "utf8")).toBe("mine");
-    const ours = path.join(folder, "Five", "Five (2).m3u");
-    expect(fs.readFileSync(ours, "utf8")).toBe(m3u([-1, "Title a", "Title a.mp4"]));
-    // The user edits the one Arroxy wrote: the next result leaves it be.
-    fs.writeFileSync(ours, "edited");
-    yield* library.begin(entryOf(making, "t2", "b", five, "Five"), 1);
-    yield* deliverEntry(library, work, "t2", "b");
-    expect(fs.readFileSync(ours, "utf8")).toBe("edited");
-    expect(fs.readFileSync(path.join(folder, "Five", "Five (3).m3u"), "utf8")).toBe(
-      m3u([-1, "Title a", "Title a.mp4"], [-1, "Title b", "Title b.mp4"]),
-    );
-  }),
-);
-
-it.effect(
-  "a result recorded outside a list rewrites every playlist with an entry leading to it",
-  () =>
-    Effect.gen(function* () {
-      const { library, folder, making, work } = yield* setup;
-      yield* listed(library, five, "Five", ["a", "b"]);
-      yield* library.begin(entryOf(making, "t1", "a", five, "Five"), 1);
-      yield* deliverEntry(library, work, "t1", "a");
-      // b added alone, as a plain link: no list of its own, still five's entry.
-      yield* library.begin(
-        making("t2", {
-          item: { site: "fixture", id: "b", link: "https://fixture.test/item/b" },
-          name: titleOnly("Title b"),
-        }),
-        2,
-      );
-      yield* deliverEntry(library, work, "t2", "b");
-      expect(fs.readFileSync(path.join(folder, "Five", "Five.m3u"), "utf8")).toBe(
-        m3u([-1, "Title a", "Title a.mp4"], [-1, "Title b", "../Title b.mp4"]),
-      );
-    }),
-);
-
-it.effect("a list that fills no level of its type has its .m3u in the folder choice", () =>
-  Effect.gen(function* () {
-    const { library, folder, making, work } = yield* setup;
-    yield* listed(library, five, "Five", ["a"]);
-    const name = [{ text: "Artist" }, { text: "/" }, ...titleOnly("Title a")];
-    yield* library.begin(
-      making("t1", {
-        item: { site: "fixture", id: "a", link: "https://fixture.test/item/a" },
-        name,
-        lists: { origin: [five], playlist: { list: five } },
-      }),
-      1,
-    );
-    yield* deliverEntry(library, work, "t1", "a", name);
-    expect(fs.readFileSync(path.join(folder, "Five.m3u"), "utf8")).toBe(
-      m3u([-1, "Title a", "Artist/Title a.mp4"]),
-    );
-  }),
 );
 
 // A list's own files (ARCHITECTURE.md, Library types, "A list's own
@@ -3736,98 +1659,6 @@ it.effect(
     }),
 );
 
-it.effect(
-  "a crash during a list's own file's move has it once, where it reached, at the next try",
-  () =>
-    Effect.gen(function* () {
-      const { library, folder, work } = yield* setup;
-      yield* listed(library, show, "Show", ["a"]);
-      const where = { list: show, libraryType: "general", folder, under: titleOnly("Show") };
-      yield* library.beginList(where, 1);
-      const from = path.join(path.dirname(work("list")), "tvshow.nfo");
-      fs.mkdirSync(path.dirname(from), { recursive: true });
-      fs.writeFileSync(from, "<tvshow/>");
-      const nfo = [{ output: "list_files", parts: [], from, name: "tvshow" }];
-      yield* cutAfterLink(
-        library.deliverToList("list", where, nfo),
-        0,
-        Effect.map(library.deliverToList("list", where, nfo), (d) =>
-          expect(d).toMatchObject({
-            _tag: "delivered",
-            files: [{ path: path.join(folder, "Show", "tvshow.nfo") }],
-          }),
-        ),
-        library,
-      );
-      expect(filesIn(path.join(folder, "Show"))).toEqual(["tvshow.nfo"]);
-    }),
-);
-
-// Bug: a list's own file read in its hidden work folder from a drive that
-// gave no answer named that work folder in its reason, not the folder the
-// list keeps.
-it.effect(
-  "a list's own file whose drive gives no answer when it is read is not made, the list's folder offline",
-  () =>
-    Effect.gen(function* () {
-      const { library, folder, making, work } = yield* setup;
-      yield* listed(library, show, "Show", ["a"]);
-      yield* library.begin(entryOf(making, "t1", "a", show, "Show"), 1);
-      yield* deliverEntry(library, work, "t1", "a");
-      const where = { list: show, libraryType: "general", folder, under: titleOnly("Show") };
-      const from = path.join(folder, ".arroxy-list", "tvshow.nfo");
-      fs.mkdirSync(path.dirname(from), { recursive: true });
-      fs.writeFileSync(from, "nfo");
-      yield* stuckAt("hash", (answer) =>
-        Effect.gen(function* () {
-          expect(
-            yield* library.deliverToList("list", where, [
-              { output: "list_files", parts: [], from, name: "tvshow" },
-            ]),
-          ).toMatchObject({
-            files: [],
-            notMade: [
-              {
-                from,
-                reason: { code: "folder_offline", params: { path: path.join(folder, "Show") } },
-              },
-            ],
-          });
-          yield* answer();
-        }),
-      );
-      expect(fs.existsSync(path.join(folder, "Show", "tvshow.nfo"))).toBe(false);
-    }),
-);
-
-// ARCHITECTURE.md, Library types, "A list's own files": an offline folder
-// never stops a subscription's checks, so its files end as not made at once.
-it.effect("a list's own files whose drive is unplugged are not made, the folder offline", () =>
-  Effect.gen(function* () {
-    const { library, folder, making, work, usb } = yield* setup;
-    yield* listed(library, show, "Show", ["a"]);
-    yield* library.begin(entryOf(making, "t1", "a", show, "Show"), 1);
-    yield* deliverEntry(library, work, "t1", "a");
-    const where = { list: show, libraryType: "general", folder, under: titleOnly("Show") };
-    const from = path.join(path.dirname(work("list")), "tvshow.nfo");
-    fs.mkdirSync(path.dirname(from), { recursive: true });
-    fs.writeFileSync(from, "nfo");
-    usb.state.mounted = false;
-    expect(
-      yield* library.deliverToList("list", where, [
-        { output: "list_files", parts: [], from, name: "tvshow" },
-      ]),
-    ).toEqual({
-      _tag: "delivered",
-      files: [],
-      notMade: [
-        { from, reason: { code: "folder_offline", params: { path: path.join(folder, "Show") } } },
-      ],
-    });
-    expect(fs.existsSync(path.join(folder, "Show", "tvshow.nfo"))).toBe(false);
-  }),
-);
-
 // ---- A result split into chapters.
 // Chapter files in the task's work folder, each with its chapter and its
 // length as it arrived, and the whole file when `whole`.
@@ -3869,71 +1700,6 @@ const deliverSplit = (
   });
 
 it.effect(
-  "a split result's chapters land in a folder named after its stem, named by number and title, the whole file beside it a copy whose loss leaves the result present",
-  () =>
-    Effect.gen(function* () {
-      const { library, folder, making, work } = yield* setup;
-      yield* library.begin(making("t1"), 1);
-      const d = yield* deliverSplit(library, work, "t1", ["Intro", "A/B", ""], true);
-      if (d._tag !== "delivered") throw new Error(d._tag);
-      expect(d.files.map((f) => path.relative(folder, f.path)).toSorted()).toEqual([
-        "One.mp4",
-        path.join("One", "01 - Intro.mp4"),
-        path.join("One", "02 - A_B.mp4"),
-        path.join("One", "03.mp4"),
-      ]);
-      const item = { site: "fixture", id: "one" };
-      fs.rmSync(path.join(folder, "One.mp4"));
-      expect(yield* library.state(item, "video")).toMatchObject({ state: "present" });
-      fs.rmSync(path.join(folder, "One", "02 - A_B.mp4"));
-      expect(yield* library.state(item, "video")).toMatchObject({ state: "not_found" });
-      // Rework remakes one file in place, which a split result has none of.
-      expect(yield* library.reworkable(d.result, "t1")).toEqual({
-        _tag: "refused",
-        why: "split",
-      });
-    }),
-);
-
-// The room `begin` kept below a split's stem bounds each chapter's title too,
-// so a long one is cut to the whole path instead of every name being refused.
-it.effect("a split result's long chapter titles are cut to the room the whole path leaves", () =>
-  Effect.gen(function* () {
-    const s = yield* setup;
-    const edge = yield* deepestFit(s, true);
-    yield* s.library.begin(s.making("t1", { folder: edge, name: titleOnly("One") }), 1);
-    const d = yield* deliverSplit(
-      s.library,
-      s.work,
-      "t1",
-      ["t".repeat(200), "u".repeat(200)],
-      false,
-    );
-    if (d._tag !== "delivered") throw new Error(d._tag);
-    expect(d.files.map((f) => path.basename(path.dirname(f.path)))).toEqual(["One", "One"]);
-    expect(d.files.map((f) => path.basename(f.path).slice(0, 5))).toEqual(["01 - ", "02 - "]);
-    expect(d.shortened).toBeUndefined();
-  }),
-);
-
-it.effect(
-  "a chapters' folder another item's files are in moves the split result to the next numbered stem",
-  () =>
-    Effect.gen(function* () {
-      const { library, folder, making, work } = yield* setup;
-      fs.mkdirSync(path.join(folder, "One"), { recursive: true });
-      fs.writeFileSync(path.join(folder, "One", "01 - Other.mp4"), "another item's");
-      yield* library.begin(making("t1"), 1);
-      const d = yield* deliverSplit(library, work, "t1", ["Intro", "Outro"], false);
-      if (d._tag !== "delivered") throw new Error(d._tag);
-      expect(d.files.map((f) => path.relative(folder, f.path)).toSorted()).toEqual([
-        path.join("One (2)", "01 - Intro.mp4"),
-        path.join("One (2)", "02 - Outro.mp4"),
-      ]);
-    }),
-);
-
-it.effect(
   "a list's .m3u lists a split entry's chapters in order, each with its title and length",
   () =>
     Effect.gen(function* () {
@@ -3948,51 +1714,715 @@ it.effect(
 );
 
 it.effect(
-  "a split result never shares its stem with another item's files beside its chapters' folder, and an OS's own file in that folder never moves it",
+  "results counted by a key come one group per value, newest first by their newest result, each narrowing its set to exactly its results; a result missing the value is in none, and a search narrows first",
   () =>
     Effect.gen(function* () {
-      const { library, folder, making, work } = yield* setup;
-      fs.mkdirSync(path.join(folder, "One"), { recursive: true });
-      fs.writeFileSync(path.join(folder, "One", ".DS_Store"), "Finder's");
-      fs.writeFileSync(path.join(folder, "Two.mp4"), "another item's");
-      yield* library.begin(making("t1"), 1);
-      const one = yield* deliverSplit(library, work, "t1", ["Intro", "Outro"], false);
-      if (one._tag !== "delivered") throw new Error(one._tag);
-      expect(path.relative(folder, path.dirname(one.files[0]!.path))).toBe("One");
+      const { library, making, deliver } = yield* setup;
+      const item = (id: string) => ({ site: "fixture", id, link: `https://fixture.test/${id}` });
+      yield* library.begin(making("t1", { catalog: { title: "One", artist: "Ann" } }), 1);
+      const one = yield* deliver("t1");
       yield* library.begin(
-        making("t2", { item: { site: "fixture", id: "two", link: "https://fixture.test/two" } }),
+        making("t2", { item: item("two"), catalog: { title: "Two", artist: "Ann" } }),
         1,
       );
-      const two = yield* deliverSplit(
-        library,
-        work,
-        "t2",
-        ["Intro", "Outro"],
-        false,
-        titleOnly("Two"),
+      const two = yield* deliver("t2", "Two");
+      yield* library.begin(
+        making("t3", { item: item("three"), catalog: { title: "Three" }, libraryType: "music" }),
+        1,
       );
-      if (two._tag !== "delivered") throw new Error(two._tag);
-      expect(path.relative(folder, path.dirname(two.files[0]!.path))).toBe("Two (2)");
+      const three = yield* deliver("t3", "Three");
+      fs.rmSync(one.files[0]!.path);
+      yield* library.check([one.result]);
+      yield* library.markGone(item("two"), item("two").link, 1 as Micros);
+      const counted = (where: ResultWhere, by: ReadonlyArray<ResultKey>) =>
+        Effect.map(library.groupResults(where, by), (gs) =>
+          gs.map((g) => ({ key: g.key, count: g.count, newest: g.newest.result })),
+        );
+      expect(yield* counted({}, ["libraryType"])).toEqual([
+        { key: { libraryType: "music" }, count: 1, newest: three.result },
+        { key: { libraryType: "general" }, count: 2, newest: two.result },
+      ]);
+      expect(yield* counted({}, ["catalog.artist"])).toEqual([
+        { key: { "catalog.artist": "Ann" }, count: 2, newest: two.result },
+      ]);
+      expect(yield* counted({}, ["state", "gone"])).toEqual([
+        { key: { state: "present", gone: false }, count: 1, newest: three.result },
+        { key: { state: "present", gone: true }, count: 1, newest: two.result },
+        { key: { state: "not_found", gone: false }, count: 1, newest: one.result },
+      ]);
+      expect(yield* counted({}, [])).toEqual([{ key: {}, count: 3, newest: three.result }]);
+      expect(yield* counted({ text: "two" }, ["libraryType"])).toEqual([
+        { key: { libraryType: "general" }, count: 1, newest: two.result },
+      ]);
+      for (const [where, by] of [
+        [{}, ["libraryType", "catalog.artist"]],
+        [{}, ["state", "kind", "site", "gone"]],
+        [{ text: "o" }, ["libraryType"]],
+      ] as const)
+        for (const g of yield* library.groupResults(where, by)) {
+          const page = yield* library.pageResults(g.where, undefined, 10);
+          expect(page, JSON.stringify(g.key)).toMatchObject({ total: g.count });
+          // A search's page puts what its text names first, not the newest.
+          if (where.text === undefined)
+            expect(page !== "not_a_page" && page.keys[0]).toBe(g.newest.result);
+        }
+      expect((yield* library.groupResults({}, ["site"]))[0]!.newest).toMatchObject({
+        item: { site: "fixture", id: "three" },
+      });
     }),
 );
 
-// Bug: a split result's record read its state from every media file, its
-// whole-file copy included, so it read not found while its chapters were
-// there and its item's state said present.
+// What a library screen browses: each library type's levels, one a call.
 it.effect(
-  "a split result's record reads its state from its chapters, present while they are there and its whole-file copy is gone",
+  "results counted by levels come one group per value of the first level of their type their where has not fixed, a missing value a group of its own, each group's where finding exactly its results and leading to the next level",
   () =>
     Effect.gen(function* () {
-      const { library, folder, making, work } = yield* setup;
+      const { library, making, deliver } = yield* setup;
+      let n = 0;
+      const made = (libraryType: string, catalog: Making["catalog"], site = "fixture") => {
+        n += 1;
+        const item = { site, id: `i${n}`, link: `https://${site}.test/i${n}` };
+        return Effect.andThen(
+          library.begin(making(`t${n}`, { item, catalog, libraryType }), 1),
+          deliver(`t${n}`, `R${n}`),
+        );
+      };
+      const a1 = yield* made("music", { title: "a", artist: "Ann", album: "One" });
+      const a2 = yield* made("music", { title: "b", artist: "Ann", album: "Two" });
+      const b = yield* made("music", { title: "c", artist: "Bob" });
+      const none = yield* made("music", { title: "d" });
+      yield* made("films", { title: "f" });
+      const s1 = yield* made("shows", { title: "e1", show: "X", season: 1 });
+      const s2 = yield* made("shows", { title: "e2", show: "X", year: 2019 });
+      const s3 = yield* made("shows", { title: "e3", show: "X" });
+      const s4 = yield* made("shows", { title: "e4", show: "Y", season: 2019 });
+      const s5 = yield* made("shows", { title: "e5", show: "Y", year: 2019 });
+      const s6 = yield* made("shows", { title: "e6", show: "Y", season: 1, year: 2019 });
+      const course = yield* made("courses", { title: "c1", uploader: "Uma" });
+      const seen = (where: ResultWhere) =>
+        Effect.map(library.groupResults(where, ["levels"]), (gs) =>
+          gs.map((g) => ({
+            level: g.levels && `${g.levels.libraryType}/${g.levels.levels[0]!.level}`,
+            value: g.levels?.levels[0]!.value,
+            count: g.count,
+            newest: g.newest.result,
+          })),
+        );
+      expect(yield* seen({ libraryType: ["music"] })).toEqual([
+        { level: "music/artist", value: null, count: 1, newest: none.result },
+        { level: "music/artist", value: "Bob", count: 1, newest: b.result },
+        { level: "music/artist", value: "Ann", count: 2, newest: a2.result },
+      ]);
+      // Films are listed directly, and a set of several types is a group
+      // of each type's own level.
+      expect(yield* seen({ libraryType: ["films"] })).toEqual([]);
+      expect(yield* seen({ libraryType: ["films", "courses"] })).toEqual([
+        { level: "courses/course", value: "Uma", count: 1, newest: course.result },
+      ]);
+      expect(yield* seen({ libraryType: ["shows"], catalog: { show: "Y" } })).toEqual([
+        { level: "shows/season", value: 1, count: 1, newest: s6.result },
+        { level: "shows/season", value: 2019, count: 1, newest: s5.result },
+        { level: "shows/season", value: 2019, count: 1, newest: s4.result },
+      ]);
+      const reach = (where: ResultWhere) =>
+        Effect.map(library.pageResults(where, undefined, 50), (p) =>
+          p === "not_a_page" ? p : p.keys.toSorted(),
+        );
+      // Each group's where finds exactly what it counted, whichever field
+      // gave the value: the groups of a set share none of its results.
+      for (const where of [
+        {},
+        { libraryType: ["music"] },
+        { libraryType: ["shows"] },
+        { libraryType: ["shows"], catalog: { show: "X" } },
+        { libraryType: ["shows"], catalog: { show: "Y" } },
+        { libraryType: ["music"], catalog: { artist: "Ann" } },
+        { libraryType: ["music"], catalog: { artist: "Bob" } },
+        { libraryType: ["music"], catalog: { artist: null } },
+      ] as ReadonlyArray<ResultWhere>) {
+        const found: Array<string> = [];
+        const inSet = yield* reach(where);
+        for (const g of yield* library.groupResults(where, ["levels"])) {
+          const ids = yield* reach(g.where);
+          expect(ids, JSON.stringify([where, g.levels])).toHaveLength(g.count);
+          expect(ids).toContain(g.newest.result);
+          found.push(...ids);
+        }
+        expect(new Set(found).size, JSON.stringify(where)).toBe(found.length);
+        expect(found.every((id) => inSet.includes(id))).toBe(true);
+      }
+      expect(yield* reach({ catalog: { artist: null }, libraryType: ["music"] })).toEqual([
+        none.result,
+      ]);
+      expect(yield* reach({ catalog: { season: null, year: 2019 } })).toEqual(
+        [s2.result, s5.result].toSorted(),
+      );
+      expect(yield* seen({ libraryType: ["music"], catalog: { artist: "Ann" } })).toEqual([
+        { level: "music/album", value: "Two", count: 1, newest: a2.result },
+        { level: "music/album", value: "One", count: 1, newest: a1.result },
+      ]);
+      expect(yield* seen({ libraryType: ["music"], catalog: { artist: "Bob" } })).toEqual([
+        { level: "music/album", value: null, count: 1, newest: b.result },
+      ]);
+      // Under the shows, a season, else the year, else none; a year is not
+      // a season of the same number.
+      expect(yield* seen({ libraryType: ["shows"], catalog: { show: "X" } })).toEqual([
+        { level: "shows/season", value: null, count: 1, newest: s3.result },
+        { level: "shows/season", value: 2019, count: 1, newest: s2.result },
+        { level: "shows/season", value: 1, count: 1, newest: s1.result },
+      ]);
+      // The last level fixed, nothing is left to group.
+      expect(
+        yield* seen({ libraryType: ["music"], catalog: { artist: "Ann", album: "One" } }),
+      ).toEqual([]);
+      // Another key stays beside the level.
+      const both = yield* library.groupResults({ libraryType: ["music"] }, ["state", "levels"]);
+      expect(both.map((g) => [g.key, g.levels?.levels[0]!.value])).toEqual([
+        [{ state: "present" }, null],
+        [{ state: "present" }, "Bob"],
+        [{ state: "present" }, "Ann"],
+      ]);
+    }),
+);
+
+// A task's folder is watched before its first file lands there.
+it.effect(
+  "Library watches again when a task begins in a folder it doesn't watch, and not for one under a folder it watches",
+  () =>
+    Effect.gen(function* () {
+      const { library, restart, dir, folder, making, deliver, published, watches, looks } =
+        yield* setup;
       yield* library.begin(making("t1"), 1);
-      const d = yield* deliverSplit(library, work, "t1", ["A", "B"], true);
-      if (d._tag !== "delivered") throw new Error(d._tag);
-      fs.rmSync(path.join(folder, "One.mp4"));
-      expect(yield* library.state({ site: "fixture", id: "one" }, "video")).toMatchObject({
-        state: "present",
+      const d = yield* deliver("t1");
+      // The start's pass has read the file.
+      const passed = Promise.withResolvers<void>();
+      looks.stat = (file, stat) => Effect.tap(stat(file), () => Effect.sync(passed.resolve));
+      const started = restart();
+      const first = Promise.withResolvers<void>();
+      const again = Promise.withResolvers<void>();
+      watches.armed.push(first.resolve, again.resolve);
+      yield* Effect.forkChild(started.runChecks);
+      yield* Effect.promise(() => Promise.all([first.promise, passed.promise]));
+      const two = { site: "fixture", id: "two", link: "https://fixture.test/two" };
+      const three = { site: "fixture", id: "three", link: "https://fixture.test/three" };
+      yield* started.begin(making("t2", { item: two, folder: path.join(folder, "Shows") }), 1);
+      // Once the watch's next path is checked, a watch again the begin
+      // asked for would have come before it.
+      const checked = Promise.withResolvers<void>();
+      published.on = (c) => {
+        if (c.type === "result" && c.key === d.result) checked.resolve();
+      };
+      fs.rmSync(d.files[0]!.path);
+      watches.tell([d.files[0]!.path]);
+      yield* Effect.promise(() => checked.promise);
+      expect(watches.folders).toEqual([[folder]]);
+      const elsewhere = path.join(dir, "elsewhere");
+      yield* started.begin(making("t3", { item: three, folder: elsewhere }), 1);
+      yield* Effect.promise(() => again.promise);
+      expect(watches.folders).toEqual([[folder], [elsewhere, folder]]);
+      expect(watches.closed).toBe(1);
+    }),
+);
+
+// ---- Relocating a moved file (ARCHITECTURE.md, Library, "A missing media
+// file is searched for").
+
+type Rec = { readonly [k: string]: any };
+// A fresh Library with its fiber running, as each start of the core makes
+// one, and `until`: `result`'s record once it passes `ok`, read again at
+// each change Library tells of it.
+const startedOn = (s: Effect.Success<typeof setup>) =>
+  Effect.gen(function* () {
+    const changes = yield* Queue.unbounded<string>();
+    s.published.on = (c) => {
+      if (c.type === "result") Queue.offerUnsafe(changes, c.key);
+    };
+    const lib = s.restart();
+    yield* Effect.forkChild(lib.runChecks);
+    const until = (result: string, ok: (r: Rec) => boolean) =>
+      Effect.gen(function* () {
+        for (;;) {
+          const r = (yield* lib.resultRecord(result)) as Rec;
+          if (ok(r)) return r;
+          while ((yield* Queue.take(changes)) !== result);
+        }
       });
-      expect((yield* library.resultRecord(d.result))!["state"]).toBe("present");
-      fs.rmSync(path.join(folder, "One", "02 - B.mp4"));
-      expect((yield* library.resultRecord(d.result))!["state"]).toBe("not_found");
+    return { lib, until };
+  });
+const pathOf = (r: Rec) => r["files"][0]["path"] as string;
+const two = { site: "fixture", id: "two", link: "https://fixture.test/two" };
+// Contents large enough for a search to match: a file under 1 KiB never is.
+const big = (word: string) => word.repeat(Math.ceil(2048 / word.length));
+const moveTo = (from: string, to: string) => {
+  fs.mkdirSync(path.dirname(to), { recursive: true });
+  fs.renameSync(from, to);
+};
+
+// A drive that keeps no time a file was made can't tell a retag from a
+// new file given the deleted one's ID, so there it is only a candidate.
+it.effect(
+  "a file retagged in place and then renamed is relocated by its file ID as changed, which rework refuses",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      yield* s.library.begin(s.making("t1"), 1);
+      const d = yield* s.deliver("t1", "One", big("one"));
+      // As a check at this time records it.
+      yield* s.db.sql`UPDATE library_files SET seen = ${Date.now() * 1000}`;
+      fs.appendFileSync(d.files[0]!.path, " with tags");
+      const to = path.join(path.dirname(d.files[0]!.path), "Tagged.mp4");
+      moveTo(d.files[0]!.path, to);
+      const located = yield* s.library.locate(d.result, undefined, false);
+      if (fs.statSync(to).birthtimeMs === 0) {
+        expect(located).toMatchObject({ files: [{ _tag: "not_located", candidates: [to] }] });
+        return;
+      }
+      expect(located).toMatchObject({ files: [{ _tag: "relocated", to, by: "id" }] });
+      expect((yield* s.library.resultRecord(d.result))!["files"][0]).toMatchObject({
+        changed: true,
+      });
+      expect(yield* s.library.reworkable(d.result, "t1")).toEqual({
+        _tag: "refused",
+        why: "changed",
+      });
+    }),
+);
+
+it.effect(
+  "a file retagged and saved anew elsewhere is relocated by Arroxy's key for its item in its tags as changed, which rework refuses, reading the tags only of files of its kind changed since Arroxy last saw it; a pick of such a file says so too",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      const elsewhere = path.join(s.dir, "Elsewhere");
+      s.lookIn.folders = [elsewhere];
+      fs.mkdirSync(elsewhere, { recursive: true });
+      yield* s.library.begin(s.making("t1"), 1);
+      const d = yield* s.deliver("t1", "One", big("one"));
+      const seen = Date.now() * 1000;
+      // As a check at this time records it.
+      yield* s.db.sql`UPDATE library_files SET seen = ${seen}`;
+      const later = new Date(Date.now() + 86_400_000);
+      const earlier = new Date(seen / 1000 - 86_400_000);
+      const put = (name: string, content: string, at: Date) => {
+        const f = path.join(elsewhere, name);
+        fs.writeFileSync(f, content);
+        fs.utimesSync(f, at, at);
+        return f;
+      };
+      // Each holds the key, but only the first is of its kind and changed since.
+      const to = put("Retagged.mkv", `${big("one")} tag:fixture/one`, later);
+      put("Older.mp4", `${big("one")} tag:fixture/one older`, earlier);
+      put("Notes.txt", `${big("one")} tag:fixture/one notes`, later);
+      // Nearer its old place, of its kind and changed since, but another item's.
+      const near = path.join(path.dirname(d.files[0]!.path), "Near.mkv");
+      fs.writeFileSync(near, `${big("two")} tag:fixture/two`);
+      fs.utimesSync(near, later, later);
+      fs.rmSync(d.files[0]!.path);
+      expect(yield* s.library.locate(d.result, undefined, false)).toMatchObject({
+        files: [{ _tag: "relocated", to, by: "key" }],
+      });
+      expect(s.tagged).toEqual([near, to]);
+      expect((yield* s.library.resultRecord(d.result))!["files"][0]).toMatchObject({
+        path: to,
+        changed: true,
+      });
+      expect(yield* s.library.reworkable(d.result, "t1")).toEqual({
+        _tag: "refused",
+        why: "changed",
+      });
+      const picked = put("Picked.mp4", `${big("other")} tag:fixture/one picked`, earlier);
+      expect(yield* s.library.locate(d.result, picked, false)).toMatchObject({
+        files: [{ _tag: "relocated", to: picked, by: "key" }],
+      });
+    }),
+);
+
+it.effect(
+  "a media file relocated takes the extras beside it that kept their names beside its new one, and moves its result's place",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      yield* s.library.begin(s.making("t1"), 1);
+      const d = yield* s.deliver("t1", "One", big("one"));
+      const w = path.join(s.folder, ".arroxy-t1");
+      fs.mkdirSync(w, { recursive: true });
+      fs.writeFileSync(path.join(w, "en.srt"), "en");
+      yield* s.library.deliverBeside("t1", d.result, [
+        { output: "subtitles", parts: ["subtitle:en"], from: path.join(w, "en.srt"), tag: "en" },
+      ]);
+      const to = path.join(s.folder, "Show", "Renamed.mp4");
+      moveTo(d.files[0]!.path, to);
+      moveTo(path.join(s.folder, "One.en.srt"), path.join(s.folder, "Show", "Renamed.en.srt"));
+      yield* s.library.locate(d.result, undefined, false);
+      const files = (yield* s.library.resultRecord(d.result))!["files"] as ReadonlyArray<Rec>;
+      expect(files.map((f) => [f["output"], f["path"], f["state"]]).toSorted()).toEqual([
+        ["media", to, "present"],
+        ["subtitles", path.join(s.folder, "Show", "Renamed.en.srt"), "present"],
+      ]);
+      expect(yield* s.db.sql`SELECT volume, stem FROM library_results`).toEqual([
+        { volume: "mount:usb", stem: path.join("Show", "Renamed") },
+      ]);
+    }),
+);
+
+it.effect(
+  "a drive unplugged is never searched as empty: its file isn't marked not found, a missing file on it answers offline, and a look-in folder on it answers that it didn't",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      yield* s.library.begin(s.making("t1"), 1);
+      const d = yield* s.deliver("t1", "One", big("one"));
+      s.usb.state.mounted = false;
+      expect(yield* s.library.locate(d.result, undefined, false)).toEqual({
+        _tag: "located",
+        files: [],
+      });
+      const offline = yield* s.library.resultRecord(d.result);
+      expect(offline!["state"]).toBe("offline");
+      expect(offline!["files"][0]).not.toHaveProperty("notFoundSince");
+      s.usb.state.mounted = true;
+      fs.rmSync(d.files[0]!.path);
+      yield* s.library.check([d.result]);
+      s.usb.state.mounted = false;
+      expect(yield* s.library.locate(d.result, undefined, false)).toMatchObject({
+        files: [{ _tag: "not_located", why: "offline" }],
+      });
+      // A file on the computer's own drive, searched for on the drive unplugged.
+      s.lookIn.folders = [s.folder];
+      yield* s.library.begin(s.making("t2", { item: two, folder: path.join(s.dir, "Own") }), 1);
+      const own = yield* s.deliver("t2", "Two", big("two"));
+      fs.rmSync(own.files[0]!.path);
+      expect(yield* s.library.locate(own.result, undefined, false)).toMatchObject({
+        files: [{ _tag: "not_located", why: "folder_offline" }],
+      });
+    }),
+);
+
+it.effect(
+  "the files nearby a pick, asked of a search fiber the core quit before it ran them, are looked for at the next start",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      const show = path.join(s.folder, "Show");
+      yield* s.library.begin(s.making("t1", { folder: show }), 1);
+      const one = yield* s.deliver("t1", "One", big("one"));
+      yield* s.library.begin(s.making("t2", { item: two, folder: show }), 1);
+      const other = yield* s.deliver("t2", "Two", big("two"));
+      const moved = path.join(s.dir, "Moved");
+      fs.renameSync(show, moved);
+      const at = (f: string) => path.join(moved, path.relative(show, f));
+      // Its file's time changed, so the nearby pass reads it to match it.
+      fs.utimesSync(at(other.files[0]!.path), new Date(), new Date(2020, 1, 1));
+      // A core that quits while its search fiber reads the pick's nearby
+      // files: its read never ends, and the next start finds the file alone.
+      const quitting = s.restart();
+      yield* Effect.forkChild(quitting.runChecks, { startImmediately: true });
+      const reading = Promise.withResolvers<void>();
+      const dead = Promise.withResolvers<string>();
+      const real = fileOps.hash;
+      fileOps.hash = (f, alive, digest) => {
+        if (f !== at(other.files[0]!.path)) return real(f, alive, digest);
+        reading.resolve();
+        return dead.promise;
+      };
+      yield* Effect.gen(function* () {
+        yield* quitting.locate(one.result, at(one.files[0]!.path), false);
+        yield* Effect.promise(() => reading.promise);
+      }).pipe(Effect.ensuring(Effect.sync(() => void (fileOps.hash = real))));
+      expect(pathOf((yield* s.restart().resultRecord(other.result))!)).toBe(other.files[0]!.path);
+      const { lib, until } = yield* startedOn(s);
+      yield* until(other.result, (r) => pathOf(r) === at(other.files[0]!.path));
+      expect(pathOf((yield* lib.resultRecord(other.result))!)).toBe(at(other.files[0]!.path));
+      dead.resolve("");
+    }),
+);
+
+// A delivery's work folder and the trash hold copies of files that are no
+// result's own: a watch tells of them all the same, on macOS.
+it.effect(
+  "a watch's event in a work folder or the trash is never indexed, so no missing file is relocated there",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      const item = (id: string) => ({ site: "fixture", id, link: `https://fixture.test/${id}` });
+      const made: Array<Delivered & { _tag: "delivered" }> = [];
+      for (const [i, id] of ["one", "two", "three"].entries()) {
+        yield* s.library.begin(s.making(`t${i}`, { item: item(id) }), 1);
+        made.push(yield* s.deliver(`t${i}`, id, big(id)));
+      }
+      const [d1, d2, d3] = made as [(typeof made)[0], (typeof made)[0], (typeof made)[0]];
+      const { lib, until } = yield* startedOn(s);
+      // A first search indexes the folder.
+      const to2 = path.join(s.folder, "two moved.mp4");
+      moveTo(d2.files[0]!.path, to2);
+      yield* lib.check([d2.result]);
+      yield* until(d2.result, (r) => pathOf(r) === to2);
+      const hidden = [
+        path.join(s.folder, ".arroxy-t9", "one.mp4"),
+        path.join(s.folder, ".Trashes", "501", "one.mp4"),
+      ];
+      for (const h of hidden) {
+        fs.mkdirSync(path.dirname(h), { recursive: true });
+        fs.copyFileSync(d1.files[0]!.path, h);
+      }
+      s.watches.tell(hidden);
+      fs.rmSync(d1.files[0]!.path);
+      yield* lib.check([d1.result]);
+      // Searched for after the first, so once it is relocated the first was searched for.
+      const to3 = path.join(s.folder, "three moved.mp4");
+      moveTo(d3.files[0]!.path, to3);
+      s.watches.tell([to3]);
+      yield* lib.check([d3.result]);
+      yield* until(d3.result, (r) => pathOf(r) === to3);
+      expect((yield* lib.resultRecord(d1.result))!["state"]).toBe("not_found");
+    }),
+);
+
+// Bug: the search's kept hash of a file edited in place, keeping its file
+// ID, size and time, still named it, so the search ended at it, and a
+// true copy elsewhere waited for the next search.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each(["Find it", "the search fiber"] as const)(
+  "a file edited in place between the search's read and the write is passed over for a true copy in the same search, by %s",
+  (by) =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      yield* s.library.begin(s.making("t1"), 1);
+      const d = yield* s.deliver("t1", "One", big("one"));
+      // P, read first, is edited after the search read it; Q is a true copy.
+      const p = path.join(s.folder, "P.mp4");
+      const q = path.join(s.folder, "Q.mp4");
+      fs.copyFileSync(d.files[0]!.path, p);
+      fs.copyFileSync(d.files[0]!.path, q);
+      fs.rmSync(d.files[0]!.path);
+      // Whole seconds, so setting the time back restores it exactly.
+      const mtime = new Date(Math.floor(Date.now() / 1000) * 1000 - 60_000);
+      fs.utimesSync(p, mtime, mtime);
+      const real = fileOps.hash;
+      let reads = 0;
+      fileOps.hash = async (f, alive, digest) => {
+        const h = await real(f, alive, digest);
+        if (f === p && reads++ === 0) {
+          fs.writeFileSync(p, big("two"));
+          fs.utimesSync(p, mtime, mtime);
+        }
+        return h;
+      };
+      yield* Effect.addFinalizer(() => Effect.sync(() => void (fileOps.hash = real)));
+      if (by === "Find it")
+        expect(yield* s.library.locate(d.result, undefined, false)).toMatchObject({
+          files: [{ _tag: "relocated", to: q, by: "hash" }],
+        });
+      else {
+        const { lib, until } = yield* startedOn(s);
+        yield* lib.check([d.result]);
+        yield* until(d.result, (r) => pathOf(r) === q);
+      }
+      expect(reads).toBeGreaterThan(1);
+      expect(fs.readFileSync(p, "utf8")).toBe(big("two"));
+    }),
+);
+
+// What Find it says of a file that changed, or whose drive stopped answering,
+// between its match and the write.
+it.effect(
+  "a file whose drive stops answering as it is read again before the write is a folder that didn't answer for a search, and offline, naming the file, for the user's pick",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      yield* s.library.begin(s.making("t1"), 1);
+      const d = yield* s.deliver("t1", "One", big("one"));
+      const p = path.join(s.folder, "P.mp4");
+      fs.copyFileSync(d.files[0]!.path, p);
+      fs.rmSync(d.files[0]!.path);
+      // The second read of P, just before the write, finds the drive gone.
+      const real = fileOps.hash;
+      const dropsOnSecondRead = () => {
+        let reads = 0;
+        fileOps.hash = (f, alive, digest) =>
+          f === p && reads++ === 1
+            ? Promise.reject(new Offline({ path: f }))
+            : real(f, alive, digest);
+      };
+      dropsOnSecondRead();
+      const searched = yield* s.library
+        .locate(d.result, undefined, false)
+        .pipe(Effect.ensuring(Effect.sync(() => void (fileOps.hash = real))));
+      expect(searched).toMatchObject({
+        files: [{ _tag: "not_located", why: "folder_offline" }],
+      });
+      expect((searched as { files: ReadonlyArray<object> }).files[0]).not.toHaveProperty("file");
+      dropsOnSecondRead();
+      const picked = yield* s.library
+        .locate(d.result, p, false)
+        .pipe(Effect.ensuring(Effect.sync(() => void (fileOps.hash = real))));
+      expect(picked).toMatchObject({
+        files: [{ _tag: "not_located", why: "offline", file: p }],
+      });
+      expect((yield* s.library.resultRecord(d.result))!["state"]).toBe("not_found");
+    }),
+);
+
+it.effect(
+  "a picked file that changes between its read and the write is unreadable, naming the file, not a file no look-in folder holds",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      yield* s.library.begin(s.making("t1"), 1);
+      const d = yield* s.deliver("t1", "One", big("one"));
+      const picked = path.join(s.folder, "Picked.mp4");
+      fs.copyFileSync(d.files[0]!.path, picked);
+      fs.rmSync(d.files[0]!.path);
+      const real = fileOps.hash;
+      let reads = 0;
+      fileOps.hash = async (f, alive, digest) => {
+        const h = await real(f, alive, digest);
+        if (f === picked && reads++ === 0) fs.writeFileSync(picked, big("another one, longer"));
+        return h;
+      };
+      const located = yield* s.library
+        .locate(d.result, picked, false)
+        .pipe(Effect.ensuring(Effect.sync(() => void (fileOps.hash = real))));
+      expect(located).toMatchObject({
+        files: [{ _tag: "not_located", why: "unreadable", file: picked }],
+      });
+      expect((yield* s.library.resultRecord(d.result))!["state"]).toBe("not_found");
+    }),
+);
+
+// Another result or a delivery can take a file between the search and the
+// write: the write itself refuses it.
+it.effect(
+  "a relocation is refused when, between its search and its write, another result records the file or a delivery is placing one there",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      yield* s.library.begin(s.making("t1"), 1);
+      const one = yield* s.deliver("t1", "One", big("one"));
+      yield* s.library.begin(s.making("t2", { item: two }), 1);
+      const other = yield* s.deliver("t2", "Two", big("two"));
+      fs.rmSync(one.files[0]!.path);
+      const picked = path.join(s.folder, "Pickéd.mp4");
+      fs.writeFileSync(picked, big("picked"));
+      const size = fs.statSync(picked).size;
+      // Runs `meanwhile` while the pick is read.
+      const pickWith = (meanwhile: Effect.Effect<unknown, unknown>) =>
+        Effect.acquireUseRelease(
+          Effect.sync(() => {
+            const real = fileOps.hash;
+            fileOps.hash = async (f, alive, digest) => {
+              if (f === picked) await Effect.runPromise(Effect.orDie(meanwhile));
+              return real(f, alive, digest);
+            };
+            return real;
+          }),
+          () => s.library.locate(one.result, picked, false),
+          (real) => Effect.sync(() => void (fileOps.hash = real)),
+        );
+      const taken = {
+        _tag: "located",
+        files: [{ _tag: "not_located", why: "taken", file: picked }],
+      };
+      expect(
+        yield* pickWith(
+          s.db.sql`INSERT INTO library_files (result, output, path, volume, size, hash, mtime)
+            VALUES (${other.result}, 'thumbnail', 'Pickéd.mp4', 'mount:usb', ${size}, 'h', 1)`,
+        ),
+      ).toMatchObject(taken);
+      yield* s.db.sql`DELETE FROM library_files WHERE path = 'Pickéd.mp4'`;
+      expect(
+        yield* pickWith(
+          s.db.sql`INSERT INTO library_making_files
+            (task, source, volume, dest, hash, size, placeholder)
+            VALUES ('t9', 'w', 'mount:usb', 'Pickéd.mp4', 'h', ${size}, 0)`,
+        ),
+      ).toMatchObject(taken);
+      yield* s.db.sql`DELETE FROM library_making_files`;
+      const st = fs.statSync(picked, { bigint: true });
+      const missing = (yield* s.db.sql<{ path: string }>`
+        SELECT path FROM library_files WHERE result = ${one.result} AND output = 'media'`)[0]!.path;
+      // Each of the write's other guards, one change at a time while the
+      // pick is read: the file stays where it was recorded.
+      for (const [meanwhile, undo] of [
+        [
+          s.db.sql`UPDATE library_results SET deleted = made WHERE id = ${one.result}`,
+          s.db.sql`UPDATE library_results SET deleted = NULL WHERE id = ${one.result}`,
+        ],
+        [
+          s.db.sql`INSERT INTO library_replacing (result, task, volume, source, dest, old, old_hash,
+            new_hash, size, record) VALUES (${one.result}, 't9', 'mount:usb', 'w', 'New.mp4',
+            ${missing}, 'h', 'h', ${size}, '{}')`,
+          s.db.sql`DELETE FROM library_replacing`,
+        ],
+        [
+          s.db.sql`INSERT INTO library_making_files
+            (task, source, volume, dest, hash, size, placeholder, was)
+            VALUES ('t9', 'w', 'mount:usb', 'Elsewhere.mp4', 'h', ${size}, 0, ${missing})`,
+          s.db.sql`DELETE FROM library_making_files`,
+        ],
+        [
+          s.db.sql`INSERT INTO library_making_files
+            (task, source, volume, dest, hash, size, placeholder, was)
+            VALUES ('t9', 'w', 'mount:usb', 'Elsewhere.mp4', 'h', ${size}, 0, 'Pickéd.mp4')`,
+          s.db.sql`DELETE FROM library_making_files`,
+        ],
+        // The place as a case-blind drive compares it.
+        [
+          s.db.sql`INSERT INTO library_making_files
+            (task, source, volume, dest, hash, size, placeholder)
+            VALUES ('t9', 'w', 'mount:usb', 'pickéd.MP4', 'h', ${size}, 0)`,
+          s.db.sql`DELETE FROM library_making_files`,
+        ],
+        [
+          Effect.andThen(
+            s.db.sql`UPDATE library_results SET deleted = made WHERE id = ${other.result}`,
+            s.db.sql`INSERT INTO library_files (result, output, path, volume, size, hash, mtime)
+              VALUES (${other.result}, 'thumbnail', 'PICKÉD.mp4', 'mount:usb', ${size}, 'h', 1)`,
+          ),
+          Effect.andThen(
+            s.db.sql`DELETE FROM library_files WHERE path = 'PICKÉD.mp4'`,
+            s.db.sql`UPDATE library_results SET deleted = NULL WHERE id = ${other.result}`,
+          ),
+        ],
+        [
+          s.db.sql`INSERT INTO library_making_files
+            (task, source, volume, dest, hash, size, placeholder, was)
+            VALUES ('t9', 'w', 'mount:usb', 'Elsewhere.mp4', 'h', ${size}, 0, 'PICKÉD.mp4')`,
+          s.db.sql`DELETE FROM library_making_files`,
+        ],
+        // A removed result's row, which no check reads, so its file ID stays
+        // unset: only its place holds the file.
+        [
+          Effect.andThen(
+            s.db.sql`UPDATE library_results SET deleted = made WHERE id = ${other.result}`,
+            s.db.sql`INSERT INTO library_files (result, output, path, volume, size, hash, mtime)
+              VALUES (${other.result}, 'thumbnail', 'Pickéd.mp4', 'mount:usb', ${size}, 'h', 1)`,
+          ),
+          Effect.andThen(
+            s.db.sql`DELETE FROM library_files WHERE path = 'Pickéd.mp4'`,
+            s.db.sql`UPDATE library_results SET deleted = NULL WHERE id = ${other.result}`,
+          ),
+        ],
+        [
+          s.db
+            .sql`INSERT INTO library_files (result, output, path, volume, size, hash, mtime, file_id)
+            VALUES (${other.result}, 'thumbnail', 'Elsewhere.mp4', 'mount:usb', ${size}, 'h', 1,
+              ${`${st.dev}:${st.ino}`})`,
+          s.db.sql`DELETE FROM library_files WHERE path = 'Elsewhere.mp4'`,
+        ],
+      ] as const) {
+        expect(yield* pickWith(meanwhile)).toMatchObject(taken);
+        expect(
+          (yield* s.db.sql<{ path: string }>`
+            SELECT path FROM library_files WHERE result = ${one.result} AND output = 'media'`)[0]!
+            .path,
+        ).toBe(missing);
+        yield* undo;
+      }
+      expect((yield* s.library.resultRecord(one.result))!["state"]).toBe("not_found");
+      // With none of them in the way the same pick lands.
+      expect(yield* pickWith(Effect.void)).toMatchObject({
+        files: [{ _tag: "relocated", to: picked }],
+      });
     }),
 );

@@ -3,13 +3,15 @@
 
 import { describe, expect, it } from "vitest";
 import { git } from "./git.ts";
-import { exempt } from "./headroom-exempt.ts";
 import { describeFlagged, encodeSeen, type Flagged, UNREADABLE } from "./headroom.ts";
 import { drive, land, LANDED, status } from "./land.ts";
 import {
   branchWith,
-  commitOnNext,
+  branchWithFiles,
+  commitFilesOnNext,
   Crash,
+  commit,
+  commitOnNext,
   fake,
   link,
   main,
@@ -22,44 +24,55 @@ import {
 import { STATE_REF } from "./queue/store.ts";
 repos();
 describe("pnpm land --status", () => {
-  it("shows the waiting entries in their places, the stack in flight and its run, the red ones with who each failing test points at, a stalled queue and the last day's outcomes, and changes nothing", async () => {
+  it("shows the waiting entries in their places, the stack in flight and its run, the red ones with who each failing test points at and which branches left the search, the drivers, starting one when none runs, and the last day's outcomes, and changes nothing in the queue's state", async () => {
     await notIdle();
     const f = fake();
     f.breaks = [{ files: ["b.test.ts"], test: "shared.test.ts" }];
-    const dirs = ["a", "b"].map(sharing);
-    // Both callers die once the search pushes its first half.
+    // c changes code only y.test.ts imports, so it can't fail the stack's test.
+    commitFilesOnNext({ "scripts/y.test.ts": 'import "./c.ts";\n' });
+    const dirs = [
+      ...["a", "b"].map(sharing),
+      branchWithFiles("c", { "scripts/c.ts": "export const c = 1;\n" }),
+    ];
+    // Every caller dies once the search pushes its first half.
     let pushes = 0;
     f.kill = (pid, point) => {
       if (point === "after pushing queue" && ++pushes === 2) {
-        f.dead.add(10).add(11);
+        f.dead.add(10).add(11).add(12);
         return true;
       }
       return f.dead.has(pid);
     };
-    const callers = [f.caller(10), f.caller(11)];
+    const callers = [f.caller(10), f.caller(11), f.caller(12)];
     await f.together(
-      ["a", "b"].map((n, i) => () => land(n, { keep: true }, dirs[i] ?? "", callers[i]!.deps)),
+      // c's landing returns once joined: only a's and b's wait, starting drivers again.
+      ["a", "b", "c"].map(
+        (n, i) => () => land(n, { hold: n !== "c", keep: true }, dirs[i] ?? "", callers[i]!.deps),
+      ),
     );
     const [whole, half] = f.queue();
     const stateBefore = git(["rev-parse", STATE_REF], main).trim();
 
+    // The driver --status starts is a process of its own: here, none runs.
+    f.drives = false;
     const look = f.caller(3);
     expect(await status(main, look.deps)).toBe(0);
     const text = look.lines.join("\n");
-    expect(text).toMatch(
-      /^waiting:\n {2}1\. a [0-9a-f]{10}, joined .*, caller \d+ gone: pnpm land a resumes it\n {2}2\. b /m,
-    );
+    expect(text).toMatch(/^waiting:\n {2}1\. a [0-9a-f]{10}, joined [^\n]*UTC\n {2}2\. b /m);
     expect(text).toContain(
       `in flight: ${half?.sha.slice(0, 10)} (a) on queue: going ${link(half?.id ?? 0)}`,
     );
     expect(text).toContain(
-      `red: ${whole?.sha.slice(0, 10)} (a, b): ${link(whole?.id ?? 0)}\n  shared.test.ts: changed by a, b`,
+      `red: ${whole?.sha.slice(0, 10)} (a, b, c): ${link(whole?.id ?? 0)}\n  shared.test.ts: changed by a, b`,
+    );
+    expect(text).toMatch(
+      /^ {2}cleared c from the search: no failing test file \(shared\.test\.ts\) is among its changes or reaches them, so it waits outside the search until it ends$/m,
     );
     // And the failing test with its first error line, before any log is opened.
     expect(text).toMatch(
       /^ {2}failed in [^:\n]+: shared\.test\.ts > breaks: AssertionError: red$/m,
     );
-    expect(text).toContain("stalled: no live caller: run `pnpm land` to drive it");
+    expect(text).toContain("drivers: none recorded\nstarted a driver for the queue; its log: ");
     expect(git(["rev-parse", STATE_REF], main).trim()).toBe(stateBefore);
 
     expect(await drive(main, f.caller(4).deps)).toBe(LANDED);
@@ -67,18 +80,21 @@ describe("pnpm land --status", () => {
     await status(main, after.deps);
     const later = after.lines.join("\n");
     expect(later).toContain("no entry waits");
-    expect(later).toMatch(/last day:\n.* landed a as [0-9a-f]{10} on next/);
+    expect(later).toMatch(/last day:\n.* landed c as [0-9a-f]{10} on next/);
+    expect(later).toMatch(/^ .* landed a as [0-9a-f]{10} on next/m);
     expect(later).toMatch(/ ejected b \(8\): stack [0-9a-f]{10} failed/);
-    expect(later).not.toContain("stalled");
+    expect(later).not.toContain("started a driver");
   });
 
-  it("names each test next's runs flagged past 40% of its limit, by its slowest job's time, the closest to its limit first, with the branch that last changed its file, each job whose logs it couldn't read, and each job whose status was cut short of its whole list", async () => {
+  it("names each test next's runs flagged past 40% of its budget, by its slowest job's time, the closest to its budget first, with the branch that last changed its file, each job whose logs it couldn't read, and each job whose status was cut short of its whole list", async () => {
     const f = fake();
     // A landing before a's, so the queue's log shows a's landing brought its change.
     for (const n of ["z", "a"])
-      expect(await land(n, { keep: false }, branchWith(n, `${n}.test.ts`, n), f.deps)).toBe(LANDED);
+      expect(
+        await land(n, { hold: true, keep: false }, branchWith(n, `${n}.test.ts`, n), f.deps),
+      ).toBe(LANDED);
     const next = remoteRef("refs/heads/next") ?? "";
-    // The test furthest from its limit first, and the slower of a test's
+    // The test furthest from its budget first, and the slower of a test's
     // two times before the faster.
     f.headroom.set(
       next,
@@ -96,7 +112,6 @@ describe("pnpm land --status", () => {
         ["macos journeys", "3 s of 5 s: a.test.ts > starts\n2.6 s of 5 s: a.test.ts > waits…"],
       ]),
     );
-
     const look = f.caller(3);
     await status(main, look.deps);
 
@@ -105,7 +120,7 @@ describe("pnpm land --status", () => {
     expect(text.slice(at)).toMatch(
       new RegExp(
         [
-          "^headroom: tests past 40% of their limit, and slow files that start late, in next's runs:",
+          "^headroom: tests past 40% of their budget, and slow files that start late, in next's runs:",
           "  4\\.2 s of 5 s: a\\.test\\.ts > waits for its core \\(windows suite\\); last changed on next by a \\([0-9a-f]{10}\\)",
           "  3 s of 5 s: a\\.test\\.ts > starts \\(macos journeys\\); last changed on next by a \\([0-9a-f]{10}\\)",
           "  2\\.6 s of 5 s: a\\.test\\.ts > waits… \\(macos journeys\\); last changed on next by a \\([0-9a-f]{10}\\)",
@@ -118,6 +133,27 @@ describe("pnpm land --status", () => {
         ].join("\n"),
       ),
     );
+    expect(text).not.toContain("screens/a.test.ts");
+  });
+
+  it("marks each waiting entry whose changes touch queue code, and no other", async () => {
+    const f = fake();
+    // Each caller dies once its entry joined: nothing moves the queue.
+    f.kill = (_pid, point) => point === "wrote the state: joined";
+    const queueCode = branchWith("q");
+    commit(queueCode, "scripts/land.ts", "q");
+    git(["push", "-q", "forgejo", "q"], queueCode);
+    for (const [n, dir, pid] of [
+      ["a", branchWith("a"), 10],
+      ["q", queueCode, 11],
+    ] as const)
+      await land(n, { keep: true }, dir, f.caller(pid).deps).catch(() => undefined);
+
+    const look = f.caller(3);
+    expect(await status(main, look.deps)).toBe(0);
+    expect(look.lines.join("\n")).toMatch(
+      /^waiting:\n {2}1\. a [0-9a-f]{10}, joined [^,\n]*\n {2}2\. q [0-9a-f]{10}, joined [^,\n]*, queue code$/m,
+    );
   });
 
   it("lists the waiting entries in the order stacks take them, with one asked to go first ahead of those that joined before it, saying so and who asked", async () => {
@@ -129,41 +165,61 @@ describe("pnpm land --status", () => {
       ["b", 11],
       ["q", 12],
     ] as const)
-      await land(n, { keep: true, front: n === "q" }, branchWith(n), f.caller(pid).deps).catch(
-        () => undefined,
-      );
+      await land(
+        n,
+        { hold: true, keep: true, front: n === "q" },
+        branchWith(n),
+        f.caller(pid).deps,
+      ).catch(() => undefined);
 
     const look = f.caller(3);
     expect(await status(main, look.deps)).toBe(0);
     expect(look.lines.join("\n")).toMatch(
-      /^waiting:\n {2}1\. q [0-9a-f]{10}, joined [^,]*, front, asked by 12 in \S+[\\/]q: goes ahead of the branches that joined before it once no stack's run is under way and no red stack is being searched, caller 12 gone.*\n {2}2\. a .*\n {2}3\. b /m,
+      /^waiting:\n {2}1\. q [0-9a-f]{10}, joined [^,]*, front, asked by 12 in .+[\\/]q: goes first once no stack's run is under way and no red stack is being searched\n {2}2\. a .*\n {2}3\. b /m,
     );
   });
 
-  it("names each test past 40% of its limit in 3 or more of its job's last 5 queue runs as slow for good, for its owner's item, the most often first, but not one past it in 2, nor one on the exempt list, nor one whose file next lacks", async () => {
+  it("names each test past 40% of its budget in 3 or more of its job's last 5 queue runs as slow for good, for its owner's item, the most often first, but not one past it in 2, nor one whose file next lacks, nor one no run saw past it since its file last changed on next", async () => {
     const f = fake();
-    // Five commits of next, each tested on queue, as five landings leave them.
-    for (const n of ["a", "b", "c", "d", "e"]) {
-      commitOnNext(`${n}.test.ts`, n);
+    // Five commits of next, each tested on queue, as five landings leave
+    // them; the fourth changes a.test.ts, as a split of one of its tests does.
+    for (const [file, text] of [
+      ["a.test.ts", "a"],
+      ["b.test.ts", "b"],
+      ["c.test.ts", "c"],
+      ["a.test.ts", "a split"],
+      ["e.test.ts", "e"],
+    ] as const) {
+      commitOnNext(file, text);
       git(["push", "-q", "--force", "forgejo", "next:queue"], main);
       f.pollMs = RUN_MS;
       await f.deps.sleep(RUN_MS);
     }
     const shas = [...new Set(f.queue().map((r) => r.sha))];
     expect(shas).toHaveLength(5);
-    const listed = exempt[0]!;
-    const job = listed.job;
+    const job = "windows suite";
     const slow = (test: string) =>
-      ({ test, project: "in process", ms: 13_000, limit: 30_000 }) as Flagged;
+      ({ test, project: "in process", ms: 13_000, budget: 30_000 }) as Flagged;
     // Which tests each run flagged, oldest run first, as its job's statuses
-    // record them: c was past it twice, a twice, b three times, and a test
-    // of a branch that was ejected three times, whose file next lacks.
+    // record them: c was past it twice, a's "opens" and b three times, a
+    // test of a branch that was ejected three times, whose file next lacks,
+    // and a test of a.test.ts three times, all before the change that split it.
     const runs = [
-      ["c.test.ts > once", "gone.test.ts > was ejected"],
-      ["b.test.ts > waits", listed.test, "gone.test.ts > was ejected"],
-      ["a.test.ts > opens", "b.test.ts > waits", listed.test, "gone.test.ts > was ejected"],
+      ["c.test.ts > once", "gone.test.ts > was ejected", "a.test.ts > before the split"],
+      [
+        "a.test.ts > opens",
+        "a.test.ts > before the split",
+        "b.test.ts > waits",
+        "gone.test.ts > was ejected",
+      ],
+      [
+        "a.test.ts > opens",
+        "a.test.ts > before the split",
+        "b.test.ts > waits",
+        "gone.test.ts > was ejected",
+      ],
       ["c.test.ts > once"],
-      ["a.test.ts > opens", "b.test.ts > waits", listed.test],
+      ["a.test.ts > opens", "b.test.ts > waits"],
     ];
     shas.forEach((sha, i) => {
       const tests = (runs[i] ?? []).map(slow);
@@ -178,9 +234,14 @@ describe("pnpm land --status", () => {
     const rest = look.lines.slice(at + 1);
     const section = rest.slice(0, rest.findIndex((l) => !l.startsWith("  ")) >>> 0);
     expect(look.lines[at]).toMatch(
-      /^slow for good: tests past 40% of their limit in 3 or more of their job's last 5 queue runs, which fails no run; each is an item for its owner, due in 3 days /,
+      /^slow for good: tests past 40% of their budget in 3 or more of their job's last 5 queue runs, which fails no run; each is an item for its owner, due in 3 days /,
     );
     expect(section).toEqual([
+      expect.stringMatching(
+        new RegExp(
+          `^  a\\.test\\.ts > opens \\(${job}\\): past 40% in 3 of its job's last 5 queue runs; last changed on next in [0-9a-f]{10} "a\\.test\\.ts: a split"$`,
+        ),
+      ),
       expect.stringMatching(
         new RegExp(
           `^  b\\.test\\.ts > waits \\(${job}\\): past 40% in 3 of its job's last 5 queue runs; last changed on next in [0-9a-f]{10} "b\\.test\\.ts: b"$`,
@@ -226,7 +287,7 @@ describe("pnpm land --status", () => {
     for (const sha of shas.slice(2)) f.statuses.set(sha, [verdict(sha, "success", "passed")]);
     // a.test.ts past 40% in 3 of the 5 newest full runs, the sixth aside; b in 2.
     const slow = (test: string) =>
-      ({ test, project: "screens", ms: 20_000, limit: 45_000 }) as Flagged;
+      ({ test, project: "screens", ms: 20_000, budget: 45_000 }) as Flagged;
     const runs = [
       ["a.test.ts > opens"],
       ["b.test.ts > waits"],
@@ -261,55 +322,12 @@ describe("pnpm land --status", () => {
     ]);
   });
 
-  it("says which exempt tests can leave the list: those under 40% of their limit in 3 of their job's last 5 queue runs, not counting a run whose record was cut short", async () => {
-    const f = fake();
-    // Four commits of next, each tested on queue, as four landings leave them.
-    for (const n of ["a", "b", "c", "d"]) {
-      commitOnNext(`${n}.test.ts`, n);
-      git(["push", "-q", "--force", "forgejo", "next:queue"], main);
-      f.pollMs = RUN_MS;
-      await f.deps.sleep(RUN_MS);
-    }
-    const shas = [...new Set(f.queue().map((r) => r.sha))];
-    expect(shas.length).toBeGreaterThanOrEqual(4);
-    const listed = exempt[0]!;
-    const named = (test: string) =>
-      ({ test, project: "screens", ms: 20_000, limit: 30_000 }) as Flagged;
-    const other = encodeSeen([named("x.test.ts > another test")], 3000);
-    const with_ = encodeSeen([named(listed.test)], 3000);
-    // As the records encodeSeen makes, one per run of the exempt test's job.
-    const record = (descriptions: ReadonlyArray<string>) => {
-      f.headroomSeen.clear();
-      shas.forEach((sha, i) =>
-        f.headroomSeen.set(sha, new Map([[listed.job, descriptions[i] ?? other]])),
-      );
-    };
-    const leaving = `${listed.test} (${listed.job}): can leave the exempt list`;
-    const lookAt = async () => {
-      const look = f.caller(3 + Math.floor(Math.random() * 1000));
-      await status(main, look.deps);
-      return look.lines.join("\n");
-    };
-
-    // Under 40% in 3 of the last 4 runs, past it in the 4th.
-    record([with_, other, other, other]);
-    expect(await lookAt()).toContain(
-      `${leaving}: under 40% in 3 of its job's last ${shas.length} queue runs`,
-    );
-
-    // Past it in 2 of 4: under in only 2.
-    record([with_, with_, other, other]);
-    expect(await lookAt()).not.toContain(leaving);
-
-    // A record cut short says nothing of the test.
-    record(shas.map(() => `${other} …`));
-    expect(await lookAt()).not.toContain(leaving);
-  });
-
   it("names each file next's runs flagged past 60 s that vitest.config.ts doesn't start first, by its slowest job's time, the slowest first, with the branch that last changed it", async () => {
     const f = fake();
     for (const n of ["z", "a"])
-      expect(await land(n, { keep: false }, branchWith(n, `${n}.test.ts`, n), f.deps)).toBe(LANDED);
+      expect(
+        await land(n, { hold: true, keep: false }, branchWith(n, `${n}.test.ts`, n), f.deps),
+      ).toBe(LANDED);
     const next = remoteRef("refs/heads/next") ?? "";
     // As headroom.test.ts has a status write them.
     const late = (s: string, file: string) =>
@@ -339,11 +357,11 @@ describe("pnpm land --status", () => {
 });
 
 describe("pnpm land --status while pnpm land drives", () => {
-  it("doesn't call the queue stalled while pnpm land with no branch drives it", async () => {
+  it("names the driver moving the queue, running, and starts no other while it drives", async () => {
     const dir = branchWith("part");
     const f = fake();
     f.kill = (pid, point) => pid === 1 && point === "after pushing queue";
-    await expect(land("part", { keep: false }, dir, f.deps)).rejects.toThrow(Crash);
+    await expect(land("part", { hold: true, keep: false }, dir, f.deps)).rejects.toThrow(Crash);
     const look = f.caller(3);
     let looked: Promise<number> | undefined;
     f.kill = (pid, point) => {
@@ -356,7 +374,7 @@ describe("pnpm land --status while pnpm land drives", () => {
 
     expect(await looked).toBe(0);
     const text = look.lines.join("\n");
-    expect(text).toMatch(/1\. part [0-9a-f]{10}, joined .*, caller 1 gone/);
-    expect(text).not.toContain("stalled");
+    expect(text).toMatch(/^drivers:\n {2}\S+ pid 9, started .*: running$/m);
+    expect(text).not.toContain("started a driver");
   });
 });

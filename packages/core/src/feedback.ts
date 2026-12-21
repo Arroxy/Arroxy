@@ -4,8 +4,9 @@
 // `reports.ts`, which sends anonymous usage by default under a setting;
 // this sends what a person wrote, once, with no retry and no queue, and reads
 // no setting, since it goes only on a person's word, so the `usage_reports`
-// switch doesn't touch it.  The one thing it keeps is the contact the last
-// report carried, which the next form opens with.  Why no retry: the
+// switch doesn't touch it.  It keeps the contact the last report carried,
+// which the next form opens with, and the votes that went (a vote is a
+// report too, sent by the front), which every client shows as sent.  Why no retry: the
 // person's text stays in their form to send again, and a hidden retry would
 // put words on the wire they didn't see go.
 //
@@ -40,6 +41,18 @@ export interface FeedbackBody {
   readonly platform: { readonly os: string; readonly release: string; readonly arch: string };
   readonly language: string;
   readonly diagnostics?: string;
+}
+
+/** A vote that went: a coming feature by its id, a language by its language and script. */
+export interface Vote {
+  readonly kind: "feature" | "language";
+  readonly id: string;
+}
+
+/** The votes that went, by kind. */
+export interface Voted {
+  readonly features: ReadonlyArray<string>;
+  readonly languages: ReadonlyArray<string>;
 }
 
 /**
@@ -86,6 +99,8 @@ export const makeFeedback = (
   },
 ) => {
   const { sql } = deps;
+  // The votes kept where there is no database, as in a test core.
+  const kept: Array<Vote> = [];
   // One request to the address, on the route the user set for Host's own
   // requests.  A redirect is a refusal: a report goes to the address named,
   // no other.  Answers the status and `Retry-After`; fails when nothing
@@ -182,6 +197,27 @@ export const makeFeedback = (
         : sql`UPDATE feedback_contact SET contact = ${contact ?? null}`.pipe(
             Effect.asVoid,
             Effect.orDie,
+          ),
+    /** The votes that went, each once, in the order they went. */
+    voted: (): Effect.Effect<Voted> =>
+      Effect.map(
+        sql === undefined
+          ? Effect.succeed(kept)
+          : sql<Vote>`SELECT kind, id FROM feedback_votes ORDER BY at, rowid`.pipe(Effect.orDie),
+        (rows) => ({
+          features: rows.filter((r) => r.kind === "feature").map((r) => r.id),
+          languages: rows.filter((r) => r.kind === "language").map((r) => r.id),
+        }),
+      ),
+    /** Keeps that a vote went; one kept already stays as it was. */
+    keepVote: (vote: Vote): Effect.Effect<void> =>
+      sql === undefined
+        ? Effect.sync(() => {
+            if (!kept.some((k) => k.kind === vote.kind && k.id === vote.id)) kept.push(vote);
+          })
+        : Effect.flatMap(now, (at) =>
+            sql`INSERT OR IGNORE INTO feedback_votes (kind, id, at)
+              VALUES (${vote.kind}, ${vote.id}, ${at})`.pipe(Effect.asVoid, Effect.orDie),
           ),
     /**
      * Sends one report under a new id, after its screenshots (stripped WebP

@@ -22,7 +22,7 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { pnpmSync } from "./launch.ts";
+import { format } from "oxfmt";
 import { builtFrom, jsonText, localesOf } from "./i18n.ts";
 import { type Leaf, type Source } from "../packages/client/src/catalogSource.ts";
 import {
@@ -212,7 +212,10 @@ const places: Places = {
  * three files are formatted as the repository formats them before any is
  * replaced, and the fragments go only once they all stand.
  */
-export const release = (version: string, at: Places = places): string | undefined => {
+export const release = async (
+  version: string,
+  at: Places = places,
+): Promise<string | undefined> => {
   const { files, fragments, problems } = readFragments(at.fragments);
   if (problems.length > 0) return problems.join("\n");
   let structure: ReadonlyArray<ReleaseStructure>;
@@ -238,10 +241,12 @@ export const release = (version: string, at: Places = places): string | undefine
   const next = (file: string) => path.join(path.dirname(file), `.${path.basename(file)}.next.json`);
   try {
     for (const [file, text] of writes) {
-      fs.writeFileSync(next(file), text);
-      const formatted = pnpmSync(["exec", "oxfmt", next(file)], root);
-      if (formatted.status !== 0)
-        return `oxfmt refused ${path.basename(file)}: ${formatted.stderr}`;
+      // `format` discovers no config; the test holds its output to `oxfmt
+      // --check`, so a config added later shows there.
+      const formatted = await format(file, text);
+      if (formatted.errors.length > 0)
+        return `oxfmt refused ${path.basename(file)}: ${formatted.errors.map((e) => e.message).join("; ")}`;
+      fs.writeFileSync(next(file), formatted.code);
     }
     for (const [file] of writes) fs.renameSync(next(file), file);
   } finally {
@@ -251,7 +256,8 @@ export const release = (version: string, at: Places = places): string | undefine
   return undefined;
 };
 
-const main = (argv: ReadonlyArray<string>): number => {
+/** Runs the command line `argv` names, saying any refusal on stderr; the exit code. */
+export const main = async (argv: ReadonlyArray<string>): Promise<number> => {
   const [command, version] = argv;
   if (command === "check") {
     const { files, problems } = readFragments(FRAGMENTS);
@@ -267,9 +273,9 @@ const main = (argv: ReadonlyArray<string>): number => {
     console.error("usage: node scripts/release-notes.ts release <version> | check [<version>]");
     return 2;
   }
-  const refused = release(version);
+  const refused = await release(version);
   if (refused !== undefined) console.error(refused);
   return refused === undefined ? 0 : 1;
 };
 
-if (import.meta.main) process.exit(main(process.argv.slice(2)));
+if (import.meta.main) process.exit(await main(process.argv.slice(2)));

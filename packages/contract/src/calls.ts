@@ -8,7 +8,18 @@
 
 import { Schema } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
-import { Count, Cursor, Duration, LayerCode, PageToken, Revision, Tallied, View } from "./base.ts";
+import {
+  Count,
+  Cursor,
+  Duration,
+  Instant,
+  LayerCode,
+  Offset,
+  PageToken,
+  Revision,
+  Tallied,
+  View,
+} from "./base.ts";
 import {
   annotate,
   anyOf,
@@ -23,10 +34,13 @@ import {
   oneOf,
   opaque,
   opt,
+  optDescribed,
+  reqDescribed,
   struct,
   tagged,
   OwnText,
   SiteText,
+  Yes,
 } from "./codec.ts";
 import { coded, ProblemCode, problems, SkipCode, skips, Takes } from "./codes.ts";
 import { takesNote } from "./takes.ts";
@@ -41,15 +55,28 @@ import {
   ProfileField,
   ProfileGroupField,
   Projected,
+  GotProjected,
   AnyRecord,
   QueueField,
   SchemaField,
   ResultField,
+  SitePageProblem,
   SettingField,
   SignInField,
   SiteField,
   TaskField,
   ListedTaskState,
+  ListedField,
+  PassageField,
+  SitePageField,
+  SearchSuggestionsField,
+  ThumbnailField,
+  DiagnosticsField,
+  FeedbackField,
+  VoteField,
+  ImportField,
+  GoBackField,
+  NotesField,
 } from "./records.ts";
 import {
   AddGroupKey,
@@ -62,6 +89,7 @@ import {
   DeviceGroupKey,
   DeviceMany,
   DeviceOne,
+  VoteOne,
   EntryGroupKey,
   EntryMany,
   EntryOne,
@@ -70,8 +98,9 @@ import {
   ItemMany,
   ListedMany,
   ListedOne,
+  PassageMany,
+  PassageOne,
   ItemOne,
-  OneRef,
   QueueOne,
   SchemaOne,
   ProfileGroupGroupKey,
@@ -90,6 +119,8 @@ import {
   SignInGroupKey,
   SignInMany,
   SignInOne,
+  SiteCommentMany,
+  SitePageRowMany,
   SiteGroupKey,
   SiteMany,
   SiteOne,
@@ -98,6 +129,14 @@ import {
   TaskMany,
   TaskOne,
   WaitableRef,
+  SitePageOne,
+  SearchSuggestionsOne,
+  ThumbnailOne,
+  DiagnosticsOne,
+  FeedbackOne,
+  ImportOne,
+  GoBackOne,
+  NotesOne,
 } from "./refs.ts";
 import {
   AddPayload,
@@ -146,12 +185,14 @@ export const Refusal = annotate(
 // ---- Reports.
 
 // What one ref of a write didn't do: a code, how many records it covers and
-// the ref that lists them.  A one ref is the same with count 1, so a client
-// reads one list whatever it named.
+// the ref that lists them, whatever the code; an add's own skip, of an
+// input or of the call, lists none.  A one ref is the same with count 1, so
+// a client reads one list whatever it named.  A record the skip is about
+// besides those has a field of its own, by code.
 // `inputs`: only on an add's answer to a call that asked for a page
 // (`AddPayload.page`), whose client can't take one skip per input, such as
 // 150 copies of a link: the inputs, by index, that were left out for this
-// one reason with these params and this `of`, `path` naming the first.
+// one reason with these params and these records, `path` naming the first.
 // Absent on a skip of one input, and on every skip of a call without a page,
 // which a client reads one by input (Paste, the CLI).
 export const Skip = annotate(
@@ -160,10 +201,38 @@ export const Skip = annotate(
     inputs: opt(arr(Schema.Int)),
     count: Tallied,
     of: CoreRef,
-    nearest: opt(arr(CoreRef)), // not_found: the keys closest to it
+    // not_found, on every one: the record that isn't there, `of` itself
+    // when it is the one named.
+    missing: opt(CoreRef),
+    nearest: opt(arr(CoreRef)), // not_found: the keys closest to `missing`
+    // changed_since, on every one: the record that changed since it was
+    // read, `of` itself when it is the one written.
+    changed: opt(CoreRef),
+    // in_downloads, repeat: the task that already makes the skipped item.
+    copy: opt(CoreRef),
+    holder: opt(CoreRef), // key_taken: the add that has the key
+    remaking: opt(CoreRef), // remake_underway: the remake of the same file that hasn't ended
+    removed: opt(CoreRef), // profile_removed: the profile that was removed
   }),
   { identifier: "Skip" },
 );
+
+// Where a session plays an item, as its `play` answers: paths on the
+// daemon's loopback server (the port its handshake gave), each beginning
+// with a playback id that only this session knows (ARCHITECTURE.md,
+// Security).  Never in a record.  `manifest` is a DASH or HLS manifest, for a
+// player that reads one; `media` is the one file of a format that can only
+// play whole, for a plain video element.  `live`: the item is a live
+// stream, whose manifest moves as it goes on: it has no length, so
+// `duration` is 0, and a player seeks only within the stretch its manifest
+// holds now.
+export const PlaybackPaths = struct({
+  manifest: opt(OwnText),
+  media: opt(OwnText),
+  duration: Offset, // the item's length; 0 for a live stream
+  live: opt(Yes),
+  captions: arr(struct({ language: SiteText, label: SiteText, path: OwnText })),
+});
 
 // The ref an item named: any ref, or a create under a generated key.
 const ItemRef = opaque(anyOf([Ref, ProfileNew, ProfileGroupNew, DeviceNew]));
@@ -191,6 +260,8 @@ export const RefReport = struct({
   changed: arr(PathIn),
   layer: opt(LayerCode), // where choices landed (an only task's go to its add)
   skipped: arr(Skip),
+  // A `play`'s paths, to the session that asked alone.
+  playback: opt(PlaybackPaths),
   reach: struct({ tasks: Tally, adds: Tally }), // how far the change reaches
   notices: arr(Notice),
   // What applies to the change just made, such as Remove's, Update's,
@@ -247,43 +318,54 @@ export const AddReport = struct({
 // ---- find, watch, wait: one query shape per record type, so a field,
 // `where` field or group key that doesn't apply to the type is refused.
 
-// A field `find` may name, or a part of one by a dotted path
+// A field `find` or `get` may name, or a part of one by a dotted path
 // (`state.question.prompts`): the path's first name is one of the type's own
 // fields, a later one a key of letters, digits, `_` and `-`, and a part the
 // record lacks is left out of the answer.  It reaches only into objects,
 // never an array's entries.  A refusal names the type's own fields in its
 // note, since the pattern can't list them as an enum does.
+const KEY = "[A-Za-z0-9_-]+";
+/** Whether a dotted path can name `key` as a part, after a field's name. */
+export const isPartKey = (key: string) => new RegExp(`^${KEY}$`).test(key);
 const fieldOrPart = <F extends Field>(fields: F) => {
   const names = (
     fields as unknown as { readonly strict: { readonly literals: ReadonlyArray<string> } }
   ).strict.literals;
   const part = Schema.String.check(
     Schema.isPattern(
-      new RegExp(`^(?:${names.join("|")})(?:\\.[A-Za-z0-9_-]+)+$`),
+      new RegExp(`^(?:${names.join("|")})(?:\\.${KEY})+$`),
       takesNote("field_or_part", { fields: names.join(", "), example: `${names[0]}.key` }),
     ),
   );
   return anyOf([fields, part]);
 };
 
+const FIND_OF = "Which records: a type with a where of its filters, or one record's ref";
+const ofRecords = <R extends Field>(of: R) => reqDescribed(of, FIND_OF);
+const onlyFields = <F extends Field>(fields: F) =>
+  optDescribed(
+    arr(fieldOrPart(fields)),
+    "Only these fields of each record, or parts of them by a dotted path such as state.question.prompts",
+  );
 const query = <R extends Field, F extends Field, G extends Field>(
   of: R,
   fields: F,
   groupBy: G,
 ) => ({
-  of,
+  of: ofRecords(of),
   // Only these fields, or parts of them, of each record, beside its type, ref and revision.
-  fields: opt(arr(fieldOrPart(fields))),
-  groupBy: opt(arr(groupBy)),
+  fields: onlyFields(fields),
+  groupBy: optDescribed(arr(groupBy), "Count the records by these keys, instead of listing them"),
 });
 const queries = [
   query(oneOf([TaskMany, TaskOne]), TaskField, TaskGroupKey),
   query(oneOf([AddMany, AddOne]), AddField, AddGroupKey),
-  { of: QueueOne, fields: opt(arr(fieldOrPart(QueueField))) }, // the queue: updates, tools, counts
+  { of: ofRecords(QueueOne), fields: onlyFields(QueueField) }, // the queue: updates, tools, counts
   query(oneOf([EntryMany, EntryOne]), EntryField, EntryGroupKey),
-  { of: oneOf([ListedMany, ListedOne]) }, // a question's listed entries: whole records only
+  { of: ofRecords(oneOf([ListedMany, ListedOne])) }, // a question's listed entries: whole records only
   query(oneOf([ItemMany, ItemOne]), ItemField, ItemGroupKey),
   query(oneOf([ResultMany, ResultOne]), ResultField, ResultGroupKey),
+  { of: ofRecords(oneOf([PassageMany, PassageOne])) }, // a transcript's passages: whole records only
   query(oneOf([ProfileMany, ProfileOne]), ProfileField, ProfileGroupKey),
   query(oneOf([ProfileGroupMany, ProfileGroupOne]), ProfileGroupField, ProfileGroupGroupKey),
   query(oneOf([DefaultsMany, DefaultsOne]), DefaultsField, DefaultsGroupKey),
@@ -291,6 +373,7 @@ const queries = [
   query(oneOf([SignInMany, SignInOne]), SignInField, SignInGroupKey),
   query(oneOf([SiteMany, SiteOne]), SiteField, SiteGroupKey),
   query(oneOf([DeviceMany, DeviceOne]), DeviceField, DeviceGroupKey),
+  { of: ofRecords(VoteOne) }, // the votes sent: whole record only
 ] as const;
 
 // One answer per mode: whole records, projected records (`fields`), counts
@@ -304,8 +387,12 @@ const oneMode = Schema.makeFilter(
     "x-problem": "conflict",
   } as never,
 );
+const Paging = optDescribed(
+  struct({ after: opt(PageToken), limit: opt(Count) }),
+  "after: the cursor the last page gave, for the next; limit: how many records a page holds",
+);
 const findExtras = {
-  sort: opt(
+  sort: optDescribed(
     enumOf("Sort", {
       added: "When added, oldest first",
       number: "By entry number",
@@ -313,18 +400,20 @@ const findExtras = {
       ended:
         "When ended, newest first; tasks that haven't ended come last. A task that ends while you page won't appear on later pages: watch the set to catch it",
     }),
+    "The order of the records",
   ),
-  page: opt(struct({ after: opt(PageToken), limit: opt(Count) })),
+  page: Paging,
   // Each writable record as the edit item that recreates it: its spec
   // only, so no want and no status.  `portable` strips every field that
   // names a path on this machine and keeps the record, leaving out only a
   // record that can't exist without its path, such as a file input, with
   // a `left_out_of_export` notice naming it.
-  export: opt(
+  export: optDescribed(
     enumOf("Export", {
       spec: "As this machine holds it",
       portable: "For another machine: no machine paths",
     }),
+    "Each writable record as the edit item that makes it again",
   ),
 };
 type Queries = typeof queries;
@@ -343,9 +432,25 @@ const watches = queries.map(watchOf) as unknown as Watches<Queries>;
 // The schema record by `find` alone, since it never changes while a core
 // runs, so no watch of it is offered.  `fields` takes a part of it, such as
 // the sites' and tools' names, without the whole contract.
-const schemaFind = struct({ of: SchemaOne, fields: opt(arr(fieldOrPart(SchemaField))) });
+const schemaFind = struct({ of: ofRecords(SchemaOne), fields: onlyFields(SchemaField) });
 
-export const FindQuery = annotate(anyOf([...finds, schemaFind]), { identifier: "FindQuery" });
+// A site page's rows: read from the site as a page is, so `find` pages them
+// with the token the page's last answer gave and no more (no fields, groups,
+// sort, export or watch).
+const rowsFind = struct({
+  of: ofRecords(SitePageRowMany),
+  page: Paging,
+});
+
+// A video's comments: read from the site as its page's rows are, and paged alike.
+const commentsFind = struct({
+  of: ofRecords(SiteCommentMany),
+  page: Paging,
+});
+
+export const FindQuery = annotate(anyOf([...finds, schemaFind, rowsFind, commentsFind]), {
+  identifier: "FindQuery",
+});
 
 const next = opt(PageToken);
 // On a set's first page: how many records the set holds, and its actions,
@@ -354,7 +459,21 @@ const next = opt(PageToken);
 // calls unread.
 const setPage = { total: opt(Tallied), actions: opt(arr(Action)) };
 export const FindPage = oneOf([
-  tagged("records", { records: arr(AnyRecord), next, ...setPage }),
+  // `problem`: a site page's rows that this read couldn't give, such as a
+  // next page the site held or refused, which is no end of the rows.
+  tagged("records", {
+    records: arr(AnyRecord),
+    next,
+    problem: opt(SitePageProblem),
+    // Following's rows: when the newest check of its channels ended.
+    checked: opt(Instant),
+    // A video's comments, on their first page: how many the site says the
+    // video has, its replies counted, which this set doesn't hold as
+    // records; absent where the site shows none.  Not `total`, the set's
+    // own count.
+    siteCount: opt(Tallied),
+    ...setPage,
+  }),
   tagged("projected", { projected: arr(Projected), next, ...setPage }),
   tagged("groups", { groups: arr(Group) }),
   // Opaque: apply as they came with `edit({ managedBy, batch: exports })`,
@@ -390,15 +509,22 @@ export const WatchEvent = oneOf([
 ]);
 
 export const WaitPayload = struct({
-  ref: WaitableRef,
+  ref: reqDescribed(
+    WaitableRef,
+    "The download or add to wait for, or a set of downloads by a where",
+  ),
   // Answer after this long, settled or not, measured on the core's clock
   // from when the call arrives, so no client's clock matters.
-  timeout: opt(Duration),
-  limit: opt(Count), // how many of the tasks that need someone to list
+  timeout: optDescribed(
+    Duration,
+    "At most this many milliseconds: it answers sooner once settled; absent, only once settled",
+  ),
+  limit: optDescribed(Count, "How many of the downloads that need someone it lists; absent: 20"),
 });
 
 // Waiting on a list waits for its tasks: settled once the ref's own tasks
-// (a task itself, or an add's tasks) and every task whose origin leads to
+// (a task itself, or an add's tasks; for a set of adds, the tasks of the
+// adds it names when the call arrives) and every task whose origin leads to
 // them (`where.under`) have ended or wait on a person; unsettled once the
 // payload's `timeout` passes first.  Groups by state and the failure's or
 // hold's code, else the wait's kind ({state: done}, {state: failed,
@@ -408,7 +534,9 @@ export const WaitPayload = struct({
 // failure, and those that wait on a person, with what they wait on.  Why: an
 // agent that adds a playlist wants its files, not its expansion, a caller
 // with its own time limit, such as an MCP tool call, still gets the
-// answer, and a 300-task add answers in one page.
+// answer, and a 300-task add answers in one page.  A ref that names one
+// task or add the core has none of is refused as `invalid`, `not_found` at
+// `ref`: a mistyped id must not read as a wait that ended.
 export const WaitAnswer = struct({
   settled: Schema.Boolean,
   groups: arr(Group),
@@ -426,7 +554,52 @@ export const WaitAnswer = struct({
   }),
 });
 
-export const GetPayload = struct({ ref: OneRef });
+// One record by its ref, whole; or only the fields or parts of them
+// `fields` names, as `find`'s `fields` takes them, answered as
+// `GotProjected`.  A get-only field, such as a download's offer, is read in
+// parts this way, which no `find` reaches.
+const getOf = <R extends Field, F extends Field>(ref: R, fields: F) =>
+  struct({
+    ref: reqDescribed(ref, "The record to read: its ref, as an answer or describe gives it"),
+    fields: optDescribed(
+      arr(fieldOrPart(fields)),
+      "Only these fields of the record, or parts of them by a dotted path such as state.question.prompts",
+    ),
+  });
+export const GetPayload = annotate(
+  anyOf([
+    getOf(TaskOne, TaskField),
+    getOf(AddOne, AddField),
+    getOf(QueueOne, QueueField),
+    getOf(EntryOne, EntryField),
+    getOf(ListedOne, ListedField),
+    getOf(ItemOne, ItemField),
+    getOf(ResultOne, ResultField),
+    getOf(PassageOne, PassageField),
+    getOf(ProfileOne, ProfileField),
+    getOf(ProfileGroupOne, ProfileGroupField),
+    getOf(DefaultsOne, DefaultsField),
+    getOf(SettingOne, SettingField),
+    getOf(SignInOne, SignInField),
+    getOf(SiteOne, SiteField),
+    getOf(DeviceOne, DeviceField),
+    getOf(SitePageOne, SitePageField),
+    getOf(SearchSuggestionsOne, SearchSuggestionsField),
+    getOf(SchemaOne, SchemaField),
+    getOf(ThumbnailOne, ThumbnailField),
+    getOf(DiagnosticsOne, DiagnosticsField),
+    getOf(FeedbackOne, FeedbackField),
+    getOf(VoteOne, VoteField),
+    getOf(ImportOne, ImportField),
+    getOf(GoBackOne, GoBackField),
+    getOf(NotesOne, NotesField),
+  ]),
+  { identifier: "GetPayload" },
+);
+// The cut record first: `AnyRecord` takes a tag it doesn't know as a newer
+// core's record, so it would read a cut one as unknown.  An absent record
+// comes whole, with or without `fields`.
+export const GetAnswer = annotate(oneOf([GotProjected, AnyRecord]), { identifier: "GetAnswer" });
 
 // ---- The calls.
 //
@@ -448,7 +621,7 @@ export const methods = {
   add: { payload: AddPayload, success: AddReport, stream: false },
   edit: { payload: EditPayload, success: WriteReport, stream: false },
   remove: { payload: RemovePayload, success: WriteReport, stream: false },
-  get: { payload: GetPayload, success: AnyRecord, stream: false },
+  get: { payload: GetPayload, success: GetAnswer, stream: false },
   find: { payload: FindQuery, success: FindPage, stream: false },
   wait: { payload: WaitPayload, success: WaitAnswer, stream: false },
   watch: { payload: WatchPayload, success: WatchEvent, stream: true },

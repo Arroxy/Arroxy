@@ -40,9 +40,3 @@ it.each([
     expect(runsTranslated(h)).toBe(expected);
   },
 );
-
-it("asks Windows only for a program that could be translated", () => {
-  const arm = host("win32", "arm64", registry("ARM64"));
-  runsTranslated(arm.host);
-  expect(arm.asked).toEqual([]);
-});

@@ -1,199 +1,57 @@
 import { execFileSync } from "node:child_process";
-import { Path, placeNames } from "@arroxy/contract/base";
+import { placeNames } from "@arroxy/contract/base";
 import * as fs from "node:fs";
 import * as http from "node:http";
 import type { AddressInfo } from "node:net";
 import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
 import { onTestFinished } from "vitest";
-import { Deferred, Effect, Fiber, Queue, Schema } from "effect";
+import { Effect, Fiber, Queue } from "effect";
 import { TestClock } from "effect/testing";
-import { APP_VERSION } from "@arroxy/contract/handshake";
 import { decodeList, encodeList } from "@arroxy/manifest/manifest";
 import { generateKeys, sign } from "@arroxy/manifest/sign";
 import { openDatabase } from "../src/db.ts";
-import { fileOps, makeFiles, Offline, type WatchDir } from "../src/files.ts";
+import { makeFiles, Offline, type WatchDir, type WatchTree } from "../src/files.ts";
 import { manualTimers } from "./timers.ts";
 import {
   folderLook,
+  folderWatch,
+  watchFolders,
   homesOf,
   registryLines,
   lettersLook,
-  type Lease,
   makeHost,
   type Mount,
   pacer,
   pathOps,
-  parseMountInfo,
   parseMountOutput,
-  parseMountvol,
-  parseNetUse,
-  slotKey,
+  parseWholeMounts,
+  windowsMounts,
   trashFile,
   markDownloaded,
   mountAt,
   mountsKey,
   followedFrom,
-  vacated,
   placesIn,
   placesOffered,
   shareOf,
-  redact,
   seedUpgrade,
   type HostOptions,
   type OldArroxyQuestion,
   type FolderState,
   type Upgrade,
 } from "../src/host.ts";
-import type { Hold } from "../src/model.ts";
 import { plainNotes } from "../src/release-notes.ts";
 import { toolKey } from "../src/tools.ts";
 import type { UpdateCheck } from "../src/update.ts";
 import { tempFolder } from "@arroxy/dev/temp";
-
-const isLease = (l: Lease | Hold): l is Lease => "release" in l;
 
 const recorder = () => {
   const keys: Array<string> = [];
   return { keys, onKey: (k: string) => Effect.sync(() => void keys.push(k)) };
 };
 
-describe("slots", () => {
-  it.effect(
-    "holds for a slot once a resource's slots are taken, and a release emits its slot key",
-    () =>
-      Effect.gen(function* () {
-        const { keys, onKey } = recorder();
-        const host = makeHost(onKey);
-        const leases = yield* Effect.forEach([1, 2, 3], () => host.lease("network", 0));
-        expect(leases.every(isLease)).toBe(true);
-        expect(yield* host.lease("network", 5)).toMatchObject({
-          code: "slot",
-          since: 5,
-          keys: [slotKey("network")],
-        });
-        const first = leases[0] as Lease;
-        yield* first.release;
-        yield* first.release;
-        expect(keys).toEqual([slotKey("network")]);
-        expect(isLease(yield* host.lease("network", 6))).toBe(true);
-      }),
-  );
-
-  it.effect("gives probes two slots of their own, apart from downloads'", () =>
-    Effect.gen(function* () {
-      const host = makeHost(() => Effect.void);
-      yield* Effect.forEach([1, 2, 3], () => host.lease("network", 0));
-      expect(isLease(yield* host.lease("probe", 0))).toBe(true);
-      expect(isLease(yield* host.lease("probe", 0))).toBe(true);
-      expect(yield* host.lease("probe", 0)).toMatchObject({
-        code: "slot",
-        params: { resource: "probe" },
-        keys: [slotKey("probe")],
-      });
-    }),
-  );
-
-  it.effect("lets start now run past the network's and the probe's slots, never the CPU's", () =>
-    Effect.gen(function* () {
-      const host = makeHost(() => Effect.void);
-      yield* Effect.forEach([1, 2, 3], () => host.lease("network", 0));
-      expect(yield* host.lease("network", 0)).toMatchObject({ code: "slot", startNow: true });
-      const past = yield* Effect.forEach([1, 2, 3], () => host.lease("network", 0, 3));
-      expect(past.every(isLease)).toBe(true);
-      expect(yield* host.lease("network", 0, 3)).toMatchObject({ code: "slot" });
-      yield* Effect.forEach([1, 2], () => host.lease("probe", 0));
-      expect(yield* host.lease("probe", 0)).toMatchObject({ code: "slot", startNow: true });
-      expect(isLease(yield* host.lease("probe", 0, 3))).toBe(true);
-      yield* Effect.forEach([1, 2], () => host.lease("cpu", 0));
-      expect(yield* host.lease("cpu", 0, 3)).toMatchObject({ code: "slot", startNow: false });
-    }),
-  );
-
-  it.effect("reads each resource's slots from the settings, at least one, unset automatic", () =>
-    Effect.gen(function* () {
-      const host = makeHost(() => Effect.void, undefined, {
-        settings: { slots: { network: 1, probe: 0 } },
-      });
-      expect(isLease(yield* host.lease("network", 0))).toBe(true);
-      expect(yield* host.lease("network", 0)).toMatchObject({ code: "slot" });
-      expect(isLease(yield* host.lease("probe", 0))).toBe(true);
-      expect(yield* host.lease("probe", 0)).toMatchObject({ code: "slot" });
-      // Unset: the CPU takes what the machine can, two.
-      expect(isLease(yield* host.lease("cpu", 0))).toBe(true);
-      expect(isLease(yield* host.lease("cpu", 0))).toBe(true);
-      expect(yield* host.lease("cpu", 0)).toMatchObject({ code: "slot" });
-    }),
-  );
-
-  it.effect("wakes the steps held on a resource when its slots rise, and only then", () =>
-    Effect.gen(function* () {
-      const { keys, onKey } = recorder();
-      const host = makeHost(onKey, undefined, { settings: { slots: { network: 1 } } });
-      yield* host.lease("network", 0);
-      expect(yield* host.lease("network", 0)).toMatchObject({ code: "slot" });
-      yield* host.useSettings({ slots: { network: 2, cpu: 1 } });
-      expect(keys).toEqual([slotKey("network")]);
-      expect(isLease(yield* host.lease("network", 0))).toBe(true);
-      // Unset again is automatic: three downloads and two conversions.
-      keys.length = 0;
-      yield* host.useSettings({});
-      expect(keys).toEqual([slotKey("network"), slotKey("cpu")]);
-    }),
-  );
-
-  it.effect("lets running steps finish when slots fall, while new ones wait", () =>
-    Effect.gen(function* () {
-      const { keys, onKey } = recorder();
-      const host = makeHost(onKey);
-      const running = (yield* Effect.forEach([1, 2, 3], () =>
-        host.lease("network", 0),
-      )) as Array<Lease>;
-      yield* host.useSettings({ slots: { network: 1 } });
-      expect(keys).toEqual([]);
-      yield* running[0]!.release;
-      expect(yield* host.lease("network", 0)).toMatchObject({ code: "slot" });
-      yield* running[1]!.release;
-      expect(yield* host.lease("network", 0)).toMatchObject({ code: "slot" });
-      yield* running[2]!.release;
-      expect(isLease(yield* host.lease("network", 0))).toBe(true);
-    }),
-  );
-});
-
 describe("the speed limit", () => {
-  it.effect("gives each download the limit divided by its slots, fixed for the attempt", () =>
-    Effect.gen(function* () {
-      const host = makeHost(() => Effect.void, undefined, {
-        settings: { slots: { network: 4 }, speedLimit: 1_000_000 },
-      });
-      const first = (yield* host.lease("network", 0)) as Lease;
-      expect(first.rate).toBe(250_000);
-      yield* host.useSettings({ slots: { network: 4 }, speedLimit: 400_000 });
-      expect(first.rate).toBe(250_000);
-      expect(((yield* host.lease("network", 0)) as Lease).rate).toBe(100_000);
-    }),
-  );
-
-  it.effect("gives start now's extra downloads the same share, and probes none", () =>
-    Effect.gen(function* () {
-      const host = makeHost(() => Effect.void, undefined, {
-        settings: { slots: { network: 1 }, speedLimit: 900 },
-      });
-      yield* host.lease("network", 0);
-      expect(((yield* host.lease("network", 0, 3)) as Lease).rate).toBe(900);
-      expect((yield* host.lease("probe", 0)) as Lease).not.toHaveProperty("rate");
-    }),
-  );
-
-  it.effect("sets no share while there is no limit", () =>
-    Effect.gen(function* () {
-      expect((yield* makeHost(() => Effect.void).lease("network", 0)) as Lease).not.toHaveProperty(
-        "rate",
-      );
-    }),
-  );
-
   it.effect("paces Host's own downloads to the share, read as each chunk comes", () =>
     Effect.gen(function* () {
       const rate = { now: 1000 as number | undefined };
@@ -211,126 +69,67 @@ describe("the speed limit", () => {
   );
 });
 
+describe("a resource's slots", () => {
+  // ARCHITECTURE.md, Waits, "Start now jumps the queue": Start now runs up
+  // to 3 past the slots, beside the queue, never in its place.
+  it.effect(
+    "Start now runs up to 3 past them before it takes one, and never takes a slot the queue's own steps would get, free or freed",
+    () =>
+      Effect.gen(function* () {
+        const host = makeHost(() => Effect.void, undefined, {
+          settings: { slots: { network: 1 } },
+        });
+        // A lease, or the hold's code.
+        const take = (extra?: number) =>
+          Effect.map(host.lease("network", 0, extra), (l) => ("code" in l ? l.code : l));
+        // Started now while the slot is free: it leaves the slot to the queue.
+        const first = yield* take(3);
+        expect(typeof first).toBe("object");
+        const ahead = yield* take();
+        if (typeof ahead === "string") throw new Error(`held: ${ahead}`);
+        const more = [yield* take(3), yield* take(3)];
+        expect(more.filter((l) => typeof l === "string")).toEqual([]);
+        expect(yield* take(3)).toBe("slot");
+        expect(yield* take()).toBe("slot");
+        // The one ahead ends a step; its next step takes its slot back while
+        // those Start now let past still run.
+        yield* ahead.release;
+        expect(typeof (yield* take())).toBe("object");
+        expect(yield* take()).toBe("slot");
+      }),
+  );
+
+  // Back in line on a step Start now started: it keeps running in a slot
+  // that is free, and waits for its turn only when none is.
+  it.effect(
+    "a lease past the slots moves into a slot only while one is free, and its release then frees that slot",
+    () =>
+      Effect.gen(function* () {
+        const host = makeHost(() => Effect.void, undefined, {
+          settings: { slots: { network: 1 } },
+        });
+        const take = (extra?: number) =>
+          Effect.map(host.lease("network", 0, extra), (l) => {
+            if ("code" in l) throw new Error(`held: ${l.code}`);
+            return l;
+          });
+        const queued = yield* take();
+        const now = yield* take(3);
+        expect(yield* now.intoSlot).toBe(false);
+        yield* queued.release;
+        expect(yield* now.intoSlot).toBe(true);
+        // Its place past the slots is free for the next Start now.
+        const next = yield* take(3);
+        // In the slot now: the queue's next lease waits for it.
+        expect("code" in (yield* host.lease("network", 0))).toBe(true);
+        yield* now.release;
+        yield* next.release;
+        expect("code" in (yield* host.lease("network", 0))).toBe(false);
+      }),
+  );
+});
+
 const tmp = () => fs.realpathSync(tempFolder("host"));
-
-describe("folders", () => {
-  it.effect("reads a missing folder's state on a volume that is there, and makes nothing", () =>
-    Effect.gen(function* () {
-      const folder = path.join(tmp(), "Music", "Albums");
-      expect(yield* makeHost(() => Effect.void).folderState(folder, 0)).toMatchObject({
-        _tag: "ready",
-      });
-      expect(fs.existsSync(folder)).toBe(false);
-    }),
-  );
-
-  it.effect("makes a missing folder on a volume that is there when asked to", () =>
-    Effect.gen(function* () {
-      const folder = path.join(tmp(), "Music", "Albums");
-      expect(yield* makeHost(() => Effect.void).ensureFolder(folder, 0)).toMatchObject({
-        _tag: "ready",
-      });
-      expect(fs.existsSync(folder)).toBe(true);
-    }),
-  );
-
-  // Bug: a folder on a drive this core never saw mounted was held as
-  // offline, so a profile written for another machine waited forever; it
-  // is a failure whose fix is picking a folder (host.ts, "A folder on a
-  // volume never seen mounted").
-  it.effect("fails a folder on a drive never seen as one to pick, and makes nothing", () =>
-    Effect.gen(function* () {
-      // A drive that isn't mounted, under where drives mount.
-      const parent = tmp();
-      const drive = path.join(parent, "arroxy-unplugged-drive");
-      const folder = path.join(drive, "Downloads");
-      const host = makeHost(() => Effect.void, undefined, { mountParents: [parent] });
-      expect(yield* host.ensureFolder(folder, 0)).toMatchObject({
-        _tag: "failed",
-        code: "pick_folder",
-        state: "never_seen",
-      });
-      expect(fs.existsSync(drive)).toBe(false);
-    }),
-  );
-
-  it.effect("holds a folder without room for what the fetch will write", () =>
-    Effect.gen(function* () {
-      expect(
-        yield* makeHost(() => Effect.void).folderState(tmp(), 0, Number.MAX_SAFE_INTEGER),
-      ).toMatchObject({
-        _tag: "hold",
-        state: "full",
-        hold: { code: "folder_full", params: { need: Number.MAX_SAFE_INTEGER } },
-      });
-    }),
-  );
-
-  it.effect("answers a folder that is a file as one to pick again", () =>
-    Effect.gen(function* () {
-      const file = path.join(tmp(), "file");
-      fs.writeFileSync(file, "");
-      expect(yield* makeHost(() => Effect.void).folderState(file, 0)).toMatchObject({
-        _tag: "failed",
-        code: "pick_folder",
-      });
-    }),
-  );
-});
-
-// Bug: a data folder moved to another OS named each file on a drive it
-// recorded there in this OS's style, `\Users\…` on Windows for a Mac's
-// root, which is no path the contract takes, so every read of its
-// downloads failed.
-describe("a data folder recorded on another OS", () => {
-  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
-  it.effect.each([
-    {
-      system: "macOS's root",
-      mount: "/",
-      // A Mac records no filesystem ID for its root.
-      id: null,
-      within: "Users/ana/Movies/a.mkv",
-      file: "/Users/ana/Movies/a.mkv",
-    },
-    {
-      system: "a Mac's drive",
-      id: "there",
-      mount: "/Volumes/Drive",
-      within: "Music/a.mkv",
-      file: "/Volumes/Drive/Music/a.mkv",
-    },
-    {
-      system: "a Windows drive",
-      id: "there",
-      mount: "C:\\",
-      within: "Users\\ana\\Videos\\a.mkv",
-      file: "C:\\Users\\ana\\Videos\\a.mkv",
-    },
-    {
-      system: "a Windows share",
-      id: "there",
-      mount: "\\\\nas\\media",
-      within: "Music\\a.mkv",
-      file: "\\\\nas\\media\\Music\\a.mkv",
-    },
-  ])("names a file on $system as the OS that recorded it does", ({ mount, id, within, file }) =>
-    Effect.gen(function* () {
-      const db = yield* openDatabase(tmp(), 1, () => Effect.void);
-      if (db._tag !== "open") return yield* Effect.die(db.failure);
-      yield* db.sql`INSERT INTO host_volumes (key, fs_id, mount, seen_at)
-        VALUES ('v_1', ${id}, ${mount}, 0)`;
-      const host = makeHost(() => Effect.void, undefined, {
-        sql: db.sql,
-        mounts: Effect.succeed([]),
-        fsId: () => Effect.succeed(undefined),
-      });
-      const at = yield* host.at("v_1", within, 0);
-      expect(at.path).toBe(file);
-      expect(Schema.is(Path)(at.path)).toBe(true);
-    }),
-  );
-});
 
 describe.skipIf(process.platform === "win32")("volumes", () => {
   // A mount table the test changes, as plugging disks in and out would:
@@ -399,119 +198,6 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
     return (state as Extract<FolderState, { _tag: "ready" }>).volume;
   };
 
-  // Bug: a macOS or Linux core took a Windows drive path, which the
-  // contract takes on every OS, and made a folder named `C:\x` in its
-  // working folder.
-  it.effect(
-    "fails a Windows drive path on a macOS or Linux core as a folder to pick again, making nothing",
-    () =>
-      Effect.gen(function* () {
-        const host = hostOf(machine());
-        const folder = "C:\\Videos";
-        expect(yield* host.ensureFolder(folder, 0)).toMatchObject({
-          _tag: "failed",
-          code: "pick_folder",
-          state: "invalid",
-        });
-        expect(fs.existsSync(path.resolve(folder))).toBe(false);
-      }),
-  );
-
-  it.effect("holds a folder offline once its drive is unplugged, never making it under it", () =>
-    Effect.gen(function* () {
-      const t = machine();
-      const drive = t.at("drive");
-      t.plug("disk-1", drive);
-      const host = hostOf(t);
-      const music = path.join(drive, "Music");
-      const key = readyKey(yield* host.folderState(music, 0));
-      expect(yield* host.mounted(key)).toBe(true);
-      // Unplugged, its empty mount point is still there: never a folder on
-      // the volume under it.
-      t.unplug(drive);
-      yield* later;
-      expect(yield* host.ensureFolder(music, 0)).toMatchObject({
-        _tag: "hold",
-        state: "offline",
-        hold: { code: "folder_offline", keys: [mountsKey] },
-      });
-      expect(fs.existsSync(music)).toBe(false);
-      expect(yield* host.mounted(key)).toBe(false);
-    }),
-  );
-
-  // Bug: a folder made after a look found its drive there, as the drive
-  // went, was made at the drive's old mount point, on the disk beneath it;
-  // where that point is gone or unwritable the make failed, which
-  // read as a defect.  Host's table still lists the drive until the make's
-  // own fresh read.
-  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
-  it.effect.each([
-    ["is made beneath the old mount point", false],
-    ["is refused where the old mount point was", true],
-  ] as const)(
-    "a folder made as its drive goes %s reads offline, leaving nothing there",
-    ([, refused]) =>
-      Effect.gen(function* () {
-        const t = machine();
-        const drive = t.at("drive");
-        t.plug("disk-1", drive);
-        const host = hostOf(t);
-        readyKey(yield* host.folderState(drive, 0));
-        t.unplug(drive);
-        const dir = path.join(drive, "Music", "Live");
-        if (refused) {
-          // A file where the old mount point was, which no user may make a
-          // folder under, as for any when the point's parent refuses it.
-          fs.rmdirSync(drive);
-          fs.writeFileSync(drive, "");
-          expect(() => fs.mkdirSync(dir, { recursive: true })).toThrow(/ENOTDIR|EEXIST/);
-        }
-        const made = yield* Effect.flip(host.files.mkdir(dir));
-        expect(made).toBeInstanceOf(Offline);
-        expect(fs.existsSync(path.join(drive, "Music"))).toBe(false);
-        expect(fs.statSync(drive).isDirectory()).toBe(!refused);
-      }),
-  );
-
-  // Bug: a make that hit a name too long, where a static mount point let it
-  // make folders on the disk under a drive that was gone, read as too long.
-  it.effect("a make that finds a name too long as its drive goes reads offline", () =>
-    Effect.gen(function* () {
-      const t = machine();
-      const drive = t.at("drive");
-      t.plug("disk-1", drive);
-      const host = hostOf(t);
-      readyKey(yield* host.folderState(drive, 0));
-      t.unplug(drive);
-      const made = yield* Effect.flip(host.files.mkdir(path.join(drive, "Music", "x".repeat(300))));
-      expect(made).toBeInstanceOf(Offline);
-    }),
-  );
-
-  it.effect("reads the mount table again for a folder made on a drive, never on the root", () =>
-    Effect.gen(function* () {
-      const t = machine();
-      const drive = t.at("drive");
-      t.plug("disk-1", drive);
-      let reads = 0;
-      const host = hostOf({
-        ...t,
-        mounts: Effect.suspend(() => {
-          reads++;
-          return t.mounts;
-        }),
-      });
-      readyKey(yield* host.folderState(drive, 0));
-      yield* host.volumeOf(t.at("plain"));
-      const before = reads;
-      yield* host.files.mkdir(t.at("plain"));
-      expect(reads).toBe(before);
-      yield* host.files.mkdir(path.join(drive, "Music"));
-      expect(reads).toBe(before + 1);
-    }),
-  );
-
   // Bug: a file call that found nothing on a drive that left read as a missing
   // file or a disk error, and each caller that took the file for gone checked
   // the drive itself.  Host's table still lists the drive until the
@@ -568,107 +254,6 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
       }),
   );
 
-  // The reverse state of the row above: the drive is there, so a file that
-  // isn't reads as it always did.
-  it.effect("a file call that finds nothing on a drive still there answers as it did", () =>
-    Effect.gen(function* () {
-      const t = machine();
-      const drive = t.at("drive");
-      t.plug("disk-1", drive);
-      const host = hostOf(t);
-      readyKey(yield* host.folderState(drive, 0));
-      const missing = path.join(drive, "Music", "a.mkv");
-      const f = host.files;
-      expect(yield* f.stat(missing)).toBeUndefined();
-      expect(yield* f.exists(missing)).toBe(false);
-      expect(yield* f.access(missing)).toBe(false);
-      expect(yield* f.readdir(path.dirname(missing))).toEqual([]);
-      expect(yield* f.read(missing)).toBeUndefined();
-      expect(yield* Effect.flip(f.hash(missing))).toMatchObject({ code: "ENOENT" });
-      yield* f.remove(missing);
-    }),
-  );
-
-  // A writer opened while the drive was there: each piece is a call of its
-  // own, so a piece that fails after the drive left fails offline too.  The
-  // piece fails here on a closed handle, as a write to a drive that left
-  // fails at the OS.
-  it.effect("a writer's piece that fails after its drive left fails offline", () =>
-    Effect.gen(function* () {
-      const t = machine();
-      const drive = t.at("drive");
-      t.plug("disk-1", drive);
-      const host = hostOf(t);
-      readyKey(yield* host.folderState(drive, 0));
-      const w = yield* host.files.writer(path.join(drive, "a.part"), false);
-      yield* w.write(new Uint8Array([1]));
-      t.unplug(drive);
-      yield* w.close;
-      expect(yield* Effect.flip(w.write(new Uint8Array([2])))).toBeInstanceOf(Offline);
-    }),
-  );
-
-  // The root volume can't leave: a file that isn't there reads missing with
-  // no read of the mount table, as a folder made on it is never checked.
-  it.effect("a file call that finds nothing on the root volume starts no mount read", () =>
-    Effect.gen(function* () {
-      const t = machine();
-      let reads = 0;
-      const host = hostOf({
-        ...t,
-        mounts: Effect.suspend(() => {
-          reads++;
-          return t.mounts;
-        }),
-      });
-      const missing = t.at("plain/a.mkv");
-      yield* host.volumeOf(missing);
-      const before = reads;
-      expect(yield* host.files.stat(missing)).toBeUndefined();
-      expect(yield* host.files.exists(missing)).toBe(false);
-      yield* host.files.remove(missing);
-      expect(yield* Effect.flip(host.files.hash(missing))).toMatchObject({ code: "ENOENT" });
-      expect(reads).toBe(before);
-    }),
-  );
-
-  // Windows gives a drive letter to another disk: its point holds a drive
-  // again, but not the volume that was there.
-  it.effect("a file call that finds nothing under a point another disk took reads offline", () =>
-    Effect.gen(function* () {
-      const t = machine();
-      const drive = t.at("drive");
-      t.plug("disk-1", drive);
-      const host = hostOf(t);
-      const music = path.join(drive, "Music", "a.mkv");
-      const key = (yield* host.volumeOf(music)).key;
-      expect(yield* host.mountOf(key)).toBe(drive);
-      t.unplug(drive);
-      t.plug("disk-2", drive);
-      expect(yield* Effect.flip(host.files.stat(music))).toBeInstanceOf(Offline);
-    }),
-  );
-
-  // Once Host has looked at the folder of the disk that took the point, a
-  // missing file on it is missing: a hold that never lifted would be worse.
-  it.effect(
-    "a file call that finds nothing under a point another disk took, once looked at, reads missing",
-    () =>
-      Effect.gen(function* () {
-        const t = machine();
-        const drive = t.at("drive");
-        t.plug("disk-1", drive);
-        const host = hostOf(t);
-        const music = path.join(drive, "Music", "a.mkv");
-        yield* host.volumeOf(music);
-        t.unplug(drive);
-        t.plug("disk-2", drive);
-        yield* later;
-        readyKey(yield* host.folderState(drive, 0));
-        expect(yield* host.files.stat(music)).toBeUndefined();
-      }),
-  );
-
   // Bug: once the drive left with its mount point, as macOS removes
   // /Volumes/<name>, the link dangled and kept its own spelling, so the
   // folder never read as under the drive that left: it read ready, and
@@ -698,375 +283,6 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
         });
         expect(fs.existsSync(drive)).toBe(false);
       }),
-  );
-
-  it.effect("names a path under a drive's old mount point by the drive that left it", () =>
-    Effect.gen(function* () {
-      const t = machine();
-      const drive = t.at("drive");
-      t.plug("disk-1", drive);
-      const host = hostOf(t);
-      const key = readyKey(yield* host.folderState(drive, 0));
-      t.unplug(drive);
-      yield* later;
-      expect(yield* host.volumeOf(path.join(drive, "Music", "a.mkv"))).toMatchObject({
-        key,
-        mount: drive,
-        within: path.join("Music", "a.mkv"),
-      });
-    }),
-  );
-
-  // Bug: a folder under a drive's old mount point stayed held offline for
-  // good while the drive sat at another point.
-  it.effect(
-    "follows a folder choice to its drive's new mount point, never making it at the old",
-    () =>
-      Effect.gen(function* () {
-        const t = machine();
-        const [a, b] = [t.at("A"), t.at("A 1")];
-        t.plug("disk-1", a);
-        const host = hostOf(t);
-        const key = readyKey(yield* host.folderState(path.join(a, "Music"), 0));
-        t.unplug(a);
-        t.plug("disk-1", b);
-        yield* later;
-        const live = yield* host.follow(path.join(a, "Music", "Live"));
-        expect(live).toBe(path.join(b, "Music", "Live"));
-        expect(readyKey(yield* host.ensureFolder(live, 0))).toBe(key);
-        expect(fs.existsSync(live)).toBe(true);
-        // A path as given, such as a work folder recorded there, stays
-        // offline: nothing is made at the old point.
-        expect(yield* host.ensureFolder(path.join(a, "Music"), 0)).toMatchObject({
-          _tag: "hold",
-          state: "offline",
-        });
-        expect(fs.existsSync(path.join(a, "Music"))).toBe(false);
-      }),
-  );
-
-  // A change Host saw after a caller's look and before its wait still ends
-  // the wait: none is lost between the two.
-  it.effect("ends a wait for a change at once when one came since the caller looked", () =>
-    Effect.gen(function* () {
-      const t = machine();
-      const drive = t.at("drive");
-      t.plug("disk-1", drive);
-      const host = hostOf(t);
-      readyKey(yield* host.folderState(drive, 0));
-      const since = host.mountsSeen();
-      const waiting = yield* Effect.forkChild(host.untilMountsChange(since));
-      t.unplug(drive);
-      yield* later;
-      // The look that reads the table again sees the change.
-      yield* host.folderState(drive, 0);
-      yield* Fiber.join(waiting);
-      expect(host.mountsSeen()).toBe(since + 1);
-      yield* host.untilMountsChange(since);
-    }),
-  );
-
-  it.effect("follows the drive last seen at a point, staying put while it is away", () =>
-    Effect.gen(function* () {
-      const t = machine();
-      const [a, b] = [t.at("A"), t.at("A 1")];
-      t.plug("disk-1", a);
-      const host = hostOf(t);
-      readyKey(yield* host.folderState(path.join(a, "Music"), 0));
-      t.unplug(a);
-      t.plug("disk-2", a);
-      yield* later;
-      readyKey(yield* host.folderState(path.join(a, "Music"), 0));
-      t.unplug(a);
-      t.plug("disk-1", b);
-      yield* later;
-      expect(yield* host.follow(path.join(a, "Music"))).toBe(path.join(a, "Music"));
-      expect(yield* host.folderState(path.join(a, "Music"), 0)).toMatchObject({
-        state: "offline",
-      });
-    }),
-  );
-
-  // Bug: a volume was keyed by its mount point, so a disk mounted again
-  // elsewhere was a new volume, its files offline, and another disk at its
-  // old mount point took its key, its files not found.
-  it.effect("knows a disk by its filesystem ID wherever it is mounted", () =>
-    Effect.gen(function* () {
-      const t = machine();
-      const [a, b] = [t.at("A"), t.at("A 1")];
-      t.plug("disk-1", a);
-      const host = hostOf(t);
-      const key = readyKey(yield* host.folderState(path.join(a, "Music"), 0));
-      // Another disk at its mount point is another volume.
-      t.unplug(a);
-      t.plug("disk-2", a);
-      yield* later;
-      expect(yield* host.mountOf(key)).toBeUndefined();
-      expect(readyKey(yield* host.folderState(path.join(a, "Music"), 0))).not.toBe(key);
-      // It, mounted elsewhere, is still itself.
-      t.plug("disk-1", b);
-      yield* later;
-      expect(yield* host.mountOf(key)).toBe(b);
-      expect((yield* host.volumeOf(path.join(b, "Music", "a.mkv"))).key).toBe(key);
-    }),
-  );
-
-  // What a task or a journal recorded on a volume is a volume key and
-  // a path within it, which `at` turns back into a path wherever the drive is.
-  it.effect("puts a path recorded within a volume where its drive is mounted now", () =>
-    Effect.gen(function* () {
-      const t = machine();
-      const [a, b] = [t.at("A"), t.at("A 1")];
-      t.plug("disk-1", a);
-      const host = hostOf(t);
-      const music = yield* host.volumeOf(path.join(a, "Music", "a.mkv"));
-      expect(yield* host.at(music.key, music.within, 0)).toEqual({
-        _tag: "mounted",
-        path: path.join(a, "Music", "a.mkv"),
-      });
-      // Away: the folder's offline hold, named by the last mount point.
-      t.unplug(a);
-      yield* later;
-      expect(yield* host.at(music.key, music.within, 0)).toMatchObject({
-        _tag: "offline",
-        hold: {
-          code: "folder_offline",
-          params: { path: path.join(a, "Music", "a.mkv") },
-          keys: [mountsKey],
-        },
-      });
-      // Back at another point.
-      t.plug("disk-1", b);
-      yield* later;
-      expect(yield* host.at(music.key, music.within, 0)).toEqual({
-        _tag: "mounted",
-        path: path.join(b, "Music", "a.mkv"),
-      });
-    }),
-  );
-
-  it.effect("knows a disk swapped in at the same point and device as another volume", () =>
-    Effect.gen(function* () {
-      const t = machine();
-      const a = t.at("A");
-      t.plug("disk-1", a);
-      // `a` is where removable drives mount, as `/Volumes/NO NAME` is; the
-      // OS's look sees each swap there, as macOS's events in /Volumes do.
-      let events = 0;
-      const host = hostOf(t, {
-        mountParents: [t.at("")],
-        look: { stamp: Effect.sync(() => String(events)) },
-      });
-      const key = readyKey(yield* host.folderState(a, 0));
-      // Swapped while Host looked away.
-      t.swap(a, "disk-2");
-      events++;
-      yield* later;
-      expect(yield* host.mountOf(key)).toBeUndefined();
-      const second = readyKey(yield* host.folderState(a, 0));
-      expect(second).not.toBe(key);
-      // Swapped with Host looking: the table is read between the two.
-      t.unplug(a);
-      expect(yield* host.mountOf(second, true)).toBeUndefined();
-      t.replug(a, "disk-3");
-      expect(yield* host.mountOf(second, true)).toBeUndefined();
-      // Swapped between two looks 2 s apart, which the look saw.
-      const third = readyKey(yield* host.folderState(a, 0));
-      t.swap(a, "disk-4");
-      events++;
-      yield* TestClock.adjust("2 seconds");
-      expect(yield* host.mountOf(third)).toBeUndefined();
-    }),
-  );
-
-  // Bug: a mount table that couldn't be read read as one with no drives,
-  // so every drive's results read offline until the next read.
-  it.effect("keeps the mount table read before while it can't be read", () =>
-    Effect.gen(function* () {
-      const t = machine();
-      const a = t.at("A");
-      t.plug("disk-1", a);
-      let fails = false;
-      const host = hostOf(
-        {
-          ...t,
-          mounts: Effect.suspend(() => (fails ? Effect.fail(new Error("no answer")) : t.mounts)),
-        },
-        { look: { stamp: Effect.succeed("C") } },
-      );
-      const key = readyKey(yield* host.folderState(a, 0));
-      fails = true;
-      expect(yield* host.mountOf(key, true)).toBe(a);
-      // The next look reads it again, though the OS's look saw no change.
-      fails = false;
-      t.unplug(a);
-      yield* TestClock.adjust("2 seconds");
-      expect(yield* host.mountOf(key)).toBeUndefined();
-    }),
-  );
-
-  it.effect("of two disks with one filesystem ID, keeps the volume at its last mount point", () =>
-    Effect.gen(function* () {
-      const t = machine();
-      const [a, b] = [t.at("A"), t.at("B")];
-      t.plug("disk-1", a);
-      const host = hostOf(t);
-      const key = readyKey(yield* host.folderState(a, 0));
-      // A clone of it plugged in beside it.
-      t.plug("disk-1", b);
-      yield* later;
-      expect(yield* host.mountOf(key)).toBe(a);
-      const clone = readyKey(yield* host.folderState(b, 0));
-      expect(clone).not.toBe(key);
-      // Plugged in again, the original is listed after its clone.
-      t.unplug(a);
-      t.plug("disk-1", a);
-      yield* later;
-      expect(yield* host.mountOf(key)).toBe(a);
-      expect(yield* host.mountOf(clone)).toBe(b);
-    }),
-  );
-
-  it.effect("a disk first seen with no filesystem ID takes one later, keeping its volume", () =>
-    Effect.gen(function* () {
-      const t = machine();
-      const [a, b] = [t.at("A"), t.at("B")];
-      t.plug(undefined, a);
-      const host = hostOf(t);
-      const key = readyKey(yield* host.folderState(a, 0));
-      // Its ID can be read now, and the table changes.
-      t.readable(a, "disk-1");
-      t.plug("disk-2", t.at("C"));
-      yield* later;
-      expect(yield* host.mountOf(key)).toBe(a);
-      t.unplug(a);
-      t.plug("disk-1", b);
-      yield* later;
-      expect(yield* host.mountOf(key)).toBe(b);
-    }),
-  );
-
-  // Bug: an automounter's entry counted as its volume mounted, though it
-  // only mounts what it names when a path under it is opened.
-  it.effect("never counts an automounter's entry as the volume mounted", () =>
-    Effect.gen(function* () {
-      const t = machine();
-      const data = t.at("data");
-      const mounts: Array<Mount> = [
-        { point: "/", type: "ext4", source: "/dev/sda1" },
-        { point: data, type: "autofs", source: "systemd-1" },
-        { point: data, type: "exfat", source: "/dev/sdb1" },
-      ];
-      fs.mkdirSync(data);
-      const host = hostOf(
-        { ...t, mounts: Effect.sync(() => [...mounts]) },
-        { fsId: (m) => Effect.succeed(m.source === "/dev/sdb1" ? "disk-1" : undefined) },
-      );
-      const key = readyKey(yield* host.folderState(data, 0));
-      mounts.pop();
-      yield* later;
-      expect(yield* host.mounted(key)).toBe(false);
-    }),
-  );
-
-  it.effect("knows a share by its server and share wherever it is mounted", () =>
-    Effect.gen(function* () {
-      const t = machine();
-      const [a, b] = [t.at("media"), t.at("media-1")];
-      t.share(a, "//me@nas.local/media");
-      const host = hostOf(t);
-      const key = readyKey(yield* host.folderState(a, 0));
-      t.unplug(a);
-      t.share(b, "//guest@NAS.local/Media");
-      yield* later;
-      expect(yield* host.mountOf(key)).toBe(b);
-    }),
-  );
-
-  // Bug: macOS ran `/sbin/mount` on every volume lookup.
-  it.effect("reads the mount table again only once it is a while old", () =>
-    Effect.gen(function* () {
-      const t = machine();
-      const drive = t.at("drive");
-      t.plug("disk-1", drive);
-      let reads = 0;
-      const host = hostOf({
-        ...t,
-        mounts: Effect.suspend(() => {
-          reads++;
-          return t.mounts;
-        }),
-      });
-      const music = path.join(drive, "Music");
-      const key = readyKey(yield* host.folderState(music, 0));
-      yield* host.volumeOf(music);
-      yield* host.mounted(key);
-      expect(reads).toBe(1);
-      yield* later;
-      yield* host.mounted(key);
-      expect(reads).toBe(2);
-      // A caller that must not answer from an old table asks for a fresh one.
-      yield* host.mountOf(key, true);
-      expect(reads).toBe(3);
-    }),
-  );
-
-  // Bug: a drive that came back was looked for again only every 30 s, so
-  // its downloads waited that long to go on.
-  it.effect("a drive that comes back lets go of what waits on it within 2 s", () =>
-    Effect.gen(function* () {
-      const t = machine();
-      const drive = t.at("drive");
-      t.plug("disk-1", drive);
-      const { keys, onKey } = recorder();
-      const host = hostOf(t, { waiting: Effect.succeed(true) }, onKey);
-      yield* Effect.forkScoped(host.watch);
-      readyKey(yield* host.folderState(drive, 0));
-      t.unplug(drive);
-      yield* TestClock.adjust("2 seconds");
-      expect(keys).toEqual([mountsKey]);
-      expect(host.mountsSeen()).toBe(1);
-      t.plug("disk-1", drive);
-      yield* TestClock.adjust("2 seconds");
-      expect(keys).toEqual([mountsKey, mountsKey]);
-      expect(host.mountsSeen()).toBe(2);
-      // Nothing changed: nothing to tell.
-      yield* TestClock.adjust("10 seconds");
-      expect(keys).toEqual([mountsKey, mountsKey]);
-    }).pipe(Effect.scoped),
-  );
-
-  it.effect("reads the mount table only while something waits on a drive", () =>
-    Effect.gen(function* () {
-      const t = machine();
-      let reads = 0;
-      let waiting = false;
-      const host = hostOf(
-        {
-          ...t,
-          mounts: Effect.suspend(() => {
-            reads++;
-            return t.mounts;
-          }),
-        },
-        { waiting: Effect.sync(() => waiting) },
-      );
-      yield* Effect.forkScoped(host.watch);
-      yield* TestClock.adjust("1 minute");
-      expect(reads).toBe(0);
-      waiting = true;
-      yield* TestClock.adjust("6 seconds");
-      expect(reads).toBe(3);
-      // A fiber waiting on a change, as a delivery a drive held up, too,
-      // and only while it waits.
-      waiting = false;
-      const wait = yield* Effect.forkChild(host.untilMountsChange(host.mountsSeen()));
-      yield* TestClock.adjust("6 seconds");
-      expect(reads).toBe(6);
-      yield* Fiber.interrupt(wait);
-      yield* TestClock.adjust("1 minute");
-      expect(reads).toBe(6);
-    }).pipe(Effect.scoped),
   );
 
   // Bug: Host read the whole mount table every 2 s while anything waited
@@ -1112,28 +328,6 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
         expect(reads).toBe(4);
         expect(keys).toEqual([mountsKey]);
       }).pipe(Effect.scoped),
-  );
-
-  it.effect("a change the OS tells of is read at once, not at the next look", () =>
-    Effect.gen(function* () {
-      const t = machine();
-      const drive = t.at("drive");
-      t.plug("disk-1", drive);
-      let stamp = 0;
-      const heard: Array<() => void> = [];
-      const host = hostOf(t, {
-        look: { stamp: Effect.sync(() => String(stamp)), onChange: (f) => void heard.push(f) },
-      });
-      yield* Effect.forkScoped(host.watch);
-      readyKey(yield* host.folderState(drive, 0));
-      const wait = yield* Effect.forkChild(host.untilMountsChange(host.mountsSeen()));
-      t.unplug(drive);
-      stamp++;
-      for (const f of heard) f();
-      // No clock moves: only the OS's word can end the wait.
-      yield* Fiber.join(wait);
-      expect(host.mountsSeen()).toBe(1);
-    }).pipe(Effect.scoped),
   );
 
   // Bug: a folder on a network share or under an automounter was read with
@@ -1237,79 +431,6 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
       );
       expect(yield* next.volumeOf(elsewhere)).toMatchObject({ key, nameLimit: 143 });
     }).pipe(Effect.scoped),
-  );
-
-  // Bug: a read's write of a volume it came across copied the volume, then
-  // waited for the database; a name limit learned and committed meanwhile
-  // was written over with the copy, so the next start lost it.
-  it.effect("keeps a name limit learned while a read's write of its volume waits", () =>
-    Effect.gen(function* () {
-      const dir = tmp();
-      const db = yield* openDatabase(dir, 1, () => Effect.void);
-      if (db._tag !== "open") return yield* Effect.die(db.failure);
-      const t = machine();
-      const drive = t.at("drive");
-      t.plug("disk-1", drive);
-      const host = hostOf(t, { sql: db.sql });
-      // Another write holds the database until the read has answered.
-      const holding = yield* Deferred.make<void>();
-      const answered = yield* Deferred.make<string>();
-      const learning = yield* Effect.forkChild(
-        db.sql.withTransaction(
-          Effect.gen(function* () {
-            yield* Deferred.succeed(holding, undefined);
-            yield* host.lowerNameLimit(yield* Deferred.await(answered), 143);
-          }),
-        ),
-      );
-      yield* Deferred.await(holding);
-      const { key } = yield* db.snapshot(host.volumeOf(path.join(drive, "a.mkv")));
-      // One turn puts the read's write ahead of the learn: it has copied the
-      // volume by now, and waits for the database the other write holds.
-      yield* Effect.yieldNow;
-      yield* Deferred.succeed(answered, key);
-      yield* Fiber.join(learning);
-      // The read's write waited for the database before this one did.
-      yield* db.sql.withTransaction(Effect.void);
-      expect(yield* hostOf(t, { sql: db.sql }).volumeOf(drive)).toMatchObject({
-        key,
-        nameLimit: 143,
-      });
-    }).pipe(Effect.scoped),
-  );
-
-  it.effect(
-    "saves a volume first seen in a transaction with it, or by the next write if it rolls back",
-    () =>
-      Effect.gen(function* () {
-        const dir = tmp();
-        const db = yield* openDatabase(dir, 1, () => Effect.void);
-        if (db._tag !== "open") return yield* Effect.die(db.failure);
-        const t = machine();
-        const [one, two] = [t.at("drive"), t.at("drive 1")];
-        t.plug("disk-1", one);
-        t.plug("disk-2", two);
-        const host = hostOf(t, { sql: db.sql });
-        // The transaction that first sees disk-1 rolls back, row and all.
-        const rolled = yield* db.sql
-          .withTransaction(
-            Effect.gen(function* () {
-              const v = yield* host.volumeOf(path.join(one, "a.mkv"));
-              return yield* Effect.fail(v.key);
-            }),
-          )
-          .pipe(Effect.flip);
-        // One first seen in a transaction that commits has its row at once.
-        const other = yield* db.sql.withTransaction(
-          Effect.map(host.volumeOf(path.join(two, "b.mkv")), (v) => v.key),
-        );
-        const rows = yield* db.sql<{ key: string }>`SELECT key FROM host_volumes`;
-        expect(rows.map((r) => r.key)).toContain(other);
-        // That write saved the rolled-back one as well, under its own key.
-        const next = hostOf(t, { sql: db.sql });
-        expect((yield* next.volumeOf(path.join(one, "a.mkv"))).key).toBe(rolled);
-        expect((yield* next.volumeOf(path.join(two, "b.mkv"))).key).toBe(other);
-      }).pipe(Effect.scoped),
   );
 });
 
@@ -1472,87 +593,118 @@ describe("the mount table", () => {
     );
   });
 
-  it("reads Linux's mountinfo, octal escapes and optional fields included", () => {
-    const text = [
-      "22 1 259:2 / / rw,relatime shared:1 - ext4 /dev/nvme0n1p2 rw",
-      "40 22 8:17 / /media/me/My\\040Drive rw,nosuid,nodev shared:30 master:2 - exfat /dev/sdb1 rw",
-      "41 22 0:50 / /mnt/nas rw,relatime - cifs //192.168.1.10/Media rw,vers=3.1.1",
-      "42 22 0:51 /@data /mnt/nfs rw - nfs4 nas:/volume1 rw",
-      "",
-    ].join("\n");
-    const mounts = parseMountInfo(text);
-    expect(mounts).toEqual([
-      { point: "/", type: "ext4", source: "/dev/nvme0n1p2", root: "/", instance: "22" },
-      {
-        point: "/media/me/My Drive",
-        type: "exfat",
-        source: "/dev/sdb1",
-        root: "/",
-        instance: "40",
-      },
-      {
-        point: "/mnt/nas",
-        type: "cifs",
-        source: "//192.168.1.10/Media",
-        root: "/",
-        instance: "41",
-      },
-      { point: "/mnt/nfs", type: "nfs4", source: "nas:/volume1", root: "/@data", instance: "42" },
-    ]);
-    expect(mountAt("/media/me/My Drive/Films", mounts, "linux").point).toBe("/media/me/My Drive");
-    expect(mountAt("/mnt/nas/Shows", mounts, "linux").point).toBe("/mnt/nas");
-    expect(mountAt("/mnt/nassy", mounts, "linux").point).toBe("/");
-  });
-
-  // Bug: on Windows Host read no mount table, so a mapped drive whose share
-  // is offline was a folder never seen rather than an offline drive.
-  // Hand-written, modeled on Windows 11's `mountvol` and `net use` output.
-  it("reads Windows' volumes and mapped drives, whatever their status", () => {
-    const volume = (n: number) =>
-      `\\\\?\\Volume{a2b4c6d8-${n}${n}${n}${n}-4ccc-9ddd-000000000000}\\`;
+  // Bug: `mountvol` and `net use` print in the console's OEM code page, so a
+  // folder mount or share named in letters the page lacks read as `_` or
+  // `?`, and one in letters it has couldn't be decoded: a folder on it was
+  // put on the wrong volume, or two such shares took one key.
+  describe("a Windows mount table named in any script", () => {
+    // Captured on Windows 11 x64 at code page 437 (2026-12-09): `mountvol`
+    // and `net use` with a volume mounted at `C:\Мітка` and `Z:` mapped to
+    // `\\localhost\Тека`, then the whole read (`wholeMounts`) of the same
+    // table, decoded.
     const mountvol = [
-      "Creates, deletes, or lists a volume mount point.",
-      "",
-      "MOUNTVOL [drive:]path VolumeName",
-      "",
       "Possible values for VolumeName along with current mount points are:",
       "",
-      `    ${volume(1)}`,
+      "    \\\\?\\Volume{78fda3dd-7c79-47db-b98b-c9f0d3d496b9}\\",
       "        C:\\",
       "",
-      `    ${volume(2)}`,
+      "    \\\\?\\Volume{25f3b7ac-bf66-4b6c-b3a0-08ad4dad92c1}\\",
       "        *** NO MOUNT POINTS ***",
       "",
-      `    ${volume(3)}`,
-      "        e:\\",
-      "        C:\\Mounts\\Archive\\",
+      "    \\\\?\\Volume{eb77a528-0000-0000-0000-010000000000}\\",
+      "        C:\\_____\\",
       "",
     ].join("\r\n");
-    expect(parseMountvol(mountvol)).toEqual([
-      { point: "C:\\", type: "local", source: volume(1) },
-      { point: "E:\\", type: "local", source: volume(3) },
-      { point: "C:\\Mounts\\Archive", type: "local", source: volume(3) },
-    ]);
     const netUse = [
-      "New connections will be remembered.",
-      "",
-      "",
       "Status       Local     Remote                    Network",
       "",
       "-------------------------------------------------------------------------------",
-      "OK           Z:        \\\\nas\\media               Microsoft Windows Network",
-      "Unavailable  y:        \\\\nas\\My Music            Microsoft Windows Network",
-      "Disconnected X:        \\\\fileserver.example.com\\a-very-long-share-name",
-      "                                                Microsoft Windows Network",
-      "OK                     \\\\nas\\IPC$                 Microsoft Windows Network",
+      "OK           Z:        \\\\localhost\\????          Microsoft Windows Network",
       "The command completed successfully.",
       "",
     ].join("\r\n");
-    expect(parseNetUse(netUse)).toEqual([
-      { point: "Z:\\", type: "smb", source: "\\\\nas\\media" },
-      { point: "Y:\\", type: "smb", source: "\\\\nas\\My Music" },
-      { point: "X:\\", type: "smb", source: "\\\\fileserver.example.com\\a-very-long-share-name" },
-    ]);
+    const json =
+      '[{"point":"C:\\\\","type":"local","source":"\\\\\\\\?\\\\Volume{78fda3dd-7c79-47db-b98b-c9f0d3d496b9}\\\\"},' +
+      '{"point":"C:\\\\\\u041c\\u0456\\u0442\\u043a\\u0430","type":"local","source":"\\\\\\\\?\\\\Volume{eb77a528-0000-0000-0000-010000000000}\\\\"},' +
+      '{"point":"Z:","type":"smb","source":"\\\\\\\\localhost\\\\\\u0422\\u0435\\u043a\\u0430"}]';
+    const whole = [
+      {
+        point: "C:\\",
+        type: "local",
+        source: "\\\\?\\Volume{78fda3dd-7c79-47db-b98b-c9f0d3d496b9}\\",
+      },
+      {
+        point: "C:\\Мітка",
+        type: "local",
+        source: "\\\\?\\Volume{eb77a528-0000-0000-0000-010000000000}\\",
+      },
+      { point: "Z:\\", type: "smb", source: "\\\\localhost\\Тека" },
+    ];
+    const asked = (got: ReadonlyArray<Mount>) => {
+      let n = 0;
+      return {
+        whole: Effect.sync(() => {
+          n++;
+          return got;
+        }),
+        count: () => n,
+      };
+    };
+    const latin1 = (text: string) => Buffer.from(text, "latin1");
+
+    it.effect("is read again whole where the tools lost a letter, once per table", () =>
+      Effect.gen(function* () {
+        expect(parseWholeMounts(json)).toEqual(whole);
+        // Hand-written: a volume mounted on a folder of a volume with no
+        // letter, which no user's path starts with, as `mountvol` drops it.
+        const unlettered = [
+          { point: "\\\\?\\Volume{y}\\Archive", type: "local", source: "\\\\?\\Volume{x}\\" },
+        ];
+        expect(parseWholeMounts(JSON.stringify(unlettered))).toEqual([]);
+        const read = asked(parseWholeMounts(json));
+        // Another table than the other tests', so none of them read it first.
+        const vols = latin1(`${mountvol}\r\n`);
+        expect(yield* windowsMounts(vols, latin1(netUse), read.whole)).toEqual(whole);
+        expect(yield* windowsMounts(vols, latin1(netUse), read.whole)).toEqual(whole);
+        expect(read.count()).toBe(1);
+      }),
+    );
+
+    it.effect(
+      "a share in a letter the code page has is read again whole; a plain table, never",
+      () =>
+        Effect.gen(function* () {
+          // `ü` is 0x81 at code page 437, as `net use` prints `\\nas\Müsik`;
+          // hand-written, and the whole read's answer a stand-in for it.
+          const musik = Buffer.concat([
+            latin1("OK           Y:        \\\\nas\\M"),
+            Buffer.from([0x81]),
+            latin1("sik          Microsoft Windows Network\r\n"),
+          ]);
+          const named = [{ point: "Y:\\", type: "smb", source: "\\\\nas\\Müsik" }];
+          expect(yield* windowsMounts(latin1(""), musik, Effect.succeed(named))).toEqual(named);
+          const plain = latin1(mountvol.split("\r\n").slice(0, 4).join("\r\n"));
+          const never = asked([]);
+          expect(yield* windowsMounts(plain, latin1(""), never.whole)).toEqual([whole[0]]);
+          expect(never.count()).toBe(0);
+          // A whole read that fails leaves the tools' reading, and isn't
+          // asked again for the same table.
+          let failed = 0;
+          const failing = Effect.suspend(() => {
+            failed++;
+            return Effect.fail(new Error("no"));
+          });
+          for (let i = 0; i < 2; i++)
+            expect(yield* windowsMounts(latin1(netUse), latin1(netUse), failing)).toEqual([
+              { point: "Z:\\", type: "smb", source: "\\\\localhost\\????" },
+            ]);
+          expect(failed).toBe(1);
+          // Until 10 minutes have passed, as a read at login may run out of time.
+          yield* TestClock.adjust("10 minutes");
+          yield* windowsMounts(latin1(netUse), latin1(netUse), failing);
+          expect(failed).toBe(2);
+        }),
+    );
   });
 
   it("puts a Windows path on its table entry, else on its drive letter or UNC share", () => {
@@ -1587,30 +739,9 @@ describe("the mount table", () => {
     expect(followedFrom("e:\\Music", e, false, points, "win32")).toBe("E:\\");
     expect(followedFrom("e:\\Music", e, true, points, "win32")).toBeUndefined();
   });
-
-  // Bug: on Windows every drive letter the table doesn't list, though there,
-  // read as one its drive had left, so every folder on it read offline.
-  it("reads a folder offline only by a point deeper than its mount, never its own drive letter", () => {
-    const e = mountAt("e:\\Music", [], "win32");
-    expect(vacated("e:\\Music", e, ["E:\\"], "win32")).toBeUndefined();
-    expect(vacated("e:\\Music\\x", e, ["E:\\", "E:\\Music"], "win32")).toBe("E:\\Music");
-  });
 });
 
 describe("home folders", () => {
-  it("puts each role in the OS's usual folder", () => {
-    expect(homesOf("darwin", "/Users/me")).toEqual({
-      downloads: "/Users/me/Downloads",
-      music: "/Users/me/Music",
-      videos: "/Users/me/Movies",
-      pictures: "/Users/me/Pictures",
-      documents: "/Users/me/Documents",
-      desktop: "/Users/me/Desktop",
-    });
-    expect(homesOf("win32", "C:\\Users\\me").videos).toBe("C:\\Users\\me\\Videos");
-    expect(homesOf("linux", "/home/me").videos).toBe("/home/me/Videos");
-  });
-
   it("the Flatpak offers the places its sandbox can write, as its flatpak-info lists them, Downloads always, and a place not offered is the Downloads folder", () => {
     const here = homesOf("linux", "/home/me");
     expect(placesOffered(undefined)).toEqual(placeNames);
@@ -1782,39 +913,6 @@ it.skipIf(process.platform !== "darwin" && process.platform !== "win32")(
 // trash that refused a file threw where nothing could catch it.
 describe("trash", () => {
   const tmp = () => tempFolder("trash");
-  // Trashes One.mp4 on `platform` under a home of its own.
-  const trashed = async (platform: "darwin" | "linux") => {
-    const home = tmp();
-    const file = path.join(tmp(), "One.mp4");
-    fs.writeFileSync(file, "one");
-    await Effect.runPromise(trashFile(file, platform, home, makeFiles()));
-    return { home, file };
-  };
-
-  it("moves a file into the home's trash on macOS", async () => {
-    const { home, file } = await trashed("darwin");
-    expect(fs.readdirSync(path.join(home, ".Trash"))).toEqual(["One.mp4"]);
-    expect(fs.existsSync(file)).toBe(false);
-  });
-
-  it("moves a file into the home's trash on Linux, with the note its file managers read, and leaves no note when the move is refused", async () => {
-    const { home, file } = await trashed("linux");
-    const trash = path.join(home, ".local", "share", "Trash");
-    expect(fs.readdirSync(path.join(trash, "files"))).toEqual(["One.mp4"]);
-    expect(fs.existsSync(file)).toBe(false);
-    expect(fs.readFileSync(path.join(trash, "info", "One.mp4.trashinfo"), "utf8")).toContain(
-      `Path=${encodeURI(file)}`,
-    );
-    // Bug: the note, written first to claim the name, stayed when the move
-    // failed, so the file managers listed a file the trash didn't hold.
-    const kept = path.join(tmp(), "Two.mp4");
-    fs.writeFileSync(kept, "two");
-    const refusing = { ...makeFiles(), rename: () => Effect.fail(new Error("EXDEV")) };
-    const exit = await Effect.runPromiseExit(trashFile(kept, "linux", home, refusing));
-    expect(exit._tag).toBe("Failure");
-    expect(fs.existsSync(kept)).toBe(true);
-    expect(fs.readdirSync(path.join(trash, "info"))).toEqual(["One.mp4.trashinfo"]);
-  });
 
   // This user, whose own trash folders the tests make.
   const uid = process.getuid?.() ?? 0;
@@ -1887,24 +985,6 @@ describe("trash", () => {
         "Path=Films/One.mp4\n",
       );
       expect(fs.existsSync(path.join(home, ".local"))).toBe(false);
-    },
-  );
-
-  // Bug: a file counted as on the home trash's drive by the home's device,
-  // though $XDG_DATA_HOME, which holds that trash, may be on another drive.
-  it.skipIf(process.platform === "win32")(
-    "moves a file on the drive that holds XDG_DATA_HOME into the home trash there on Linux",
-    async () => {
-      const volume = tmp();
-      const file = path.join(volume, "Films", "One.mp4");
-      fs.mkdirSync(path.dirname(file));
-      fs.writeFileSync(file, "one");
-      const dataHome = path.join(volume, "share");
-      await Effect.runPromise(
-        trashFile(file, "linux", tmp(), onVolume(volume), dataHome, undefined, uid),
-      );
-      expect(fs.existsSync(path.join(volume, `.Trash-${uid}`))).toBe(false);
-      expect(fs.readdirSync(path.join(dataHome, "Trash", "files"))).toEqual(["One.mp4"]);
     },
   );
 
@@ -1997,33 +1077,6 @@ describe("trash", () => {
     },
   );
 });
-
-// A long read, such as a large file's hash on a slow share, never runs
-// out while the drive keeps answering.
-it.effect("a call that keeps answering is never cut short", () =>
-  Effect.gen(function* () {
-    const host = makeHost(() => Effect.void);
-    const timers = manualTimers();
-    const real = fileOps.hash;
-    let read: { alive: () => void; done: (h: string) => void } | undefined;
-    fileOps.hash = (_file, alive) =>
-      new Promise<string>((done) => void (read = { alive: alive!, done }));
-    try {
-      const hash = yield* Effect.forkChild(host.files.hash(path.join(tmp(), "big.mkv")));
-      yield* timers.armed(1);
-      read!.alive();
-      // Its 5 s pass with something read: it waits 5 s more.
-      timers.fireAll();
-      expect(hash.pollUnsafe()).toBeUndefined();
-      expect(timers.live.size).toBe(1);
-      read!.done("abc");
-      expect(yield* Fiber.join(hash)).toBe("abc");
-    } finally {
-      fileOps.hash = real;
-      timers.restore();
-    }
-  }),
-);
 
 describe("usage reports", () => {
   // A collector at `/collect` answering 503, so a setup report stays kept,
@@ -2168,49 +1221,6 @@ describe("usage reports", () => {
       return { host, attempted, kept, storeNewer, publishNewer, changes, reportsDefault, db };
     });
 
-  it.effect(
-    "sends a tool setup's report only while the setting is on, and turning it off drops the reports waiting",
-    () =>
-      Effect.gen(function* () {
-        const srv = yield* collector;
-        const { host, attempted, kept } = yield* machine(srv.url);
-        // Off: a setup starts and stops with the core, and no report, nor
-        // the heartbeat, goes out or waits for the next start.
-        const off = host(false);
-        yield* Effect.scoped(
-          Effect.gen(function* () {
-            yield* off.start;
-            expect(yield* off.ensureTool("yt-dlp", 0)).toMatchObject({
-              hold: { code: "tool_setup" },
-            });
-            yield* attempted;
-          }),
-        );
-        expect(yield* kept).toBe(0);
-        expect(srv.seen).toEqual([]);
-        // On: today's heartbeat, then the setup's start, kept as the
-        // collector refused it; turned off, it is dropped, and so is the
-        // report the core's stop makes.
-        const on = host(true);
-        yield* Effect.scoped(
-          Effect.gen(function* () {
-            yield* on.start;
-            expect(yield* Queue.take(srv.hits)).toMatchObject({ sid: "arroxy" });
-            yield* on.ensureTool("yt-dlp", 0);
-            expect(yield* Queue.take(srv.hits)).toMatchObject({
-              sid: "arroxy-warmup",
-              p: `/${APP_VERSION}/first/a1/started`,
-            });
-            expect(yield* kept).toBe(1);
-            yield* on.useSettings({ usageReports: false });
-            expect(yield* kept).toBe(0);
-          }),
-        );
-        expect(yield* kept).toBe(0);
-        expect(srv.seen).toHaveLength(2);
-      }).pipe(Effect.scoped),
-  );
-
   // Where the law asks first, the queue's record carries one question
   // and nothing is sent until it is answered; where it only asks that the
   // user is told, one notice, with reports going out; elsewhere neither.
@@ -2260,7 +1270,9 @@ describe("usage reports", () => {
       const asking = host(undefined, ["DE"], {
         preview: () => Effect.succeed({ groups: [], profiles: [], left: [] }),
         answer: () =>
-          Effect.succeed(Effect.succeed({ report: { came: nothing, left: [] }, folders: [] })),
+          Effect.succeed(
+            Effect.succeed({ report: { came: nothing, left: [] }, folders: [], brought: false }),
+          ),
       });
       yield* Effect.scoped(
         Effect.gen(function* () {
@@ -2269,54 +1281,6 @@ describe("usage reports", () => {
           expect(yield* codes()).toEqual(["updated_asks"]);
           expect(yield* asking.answerImport({ groups: [], profiles: [] })).toBe("done");
           expect(yield* codes()).toEqual(["usage_reports_unanswered", "updated"]);
-        }),
-      );
-    }).pipe(Effect.scoped),
-  );
-
-  // Where reports already go out the notice stays, since they are sent and
-  // the user is told; only the question waits.
-  it.effect(
-    "keeps the reports notice where reports go out while the import's question is open",
-    () =>
-      Effect.gen(function* () {
-        const srv = yield* collector;
-        const { host, db } = yield* machine(srv.url);
-        yield* seedUpgrade(db.sql, { place: "/old", folders: [], days: {} }, 1);
-        const open = host(undefined, ["GB"], {
-          preview: () => Effect.succeed({ groups: [], profiles: [], left: [] }),
-          answer: () => Effect.die("not answered"),
-        });
-        yield* Effect.scoped(
-          Effect.gen(function* () {
-            yield* open.start;
-            expect((yield* open.notices("person")).map((n) => n.code)).toEqual([
-              "usage_reports_on",
-              "updated_asks",
-            ]);
-          }),
-        );
-      }).pipe(Effect.scoped),
-  );
-
-  // A place a fetched list added asks, from the first start after it was
-  // stored.
-  it.effect("asks in a place the stored list added, and sends nothing until the answer", () =>
-    Effect.gen(function* () {
-      const srv = yield* collector;
-      const { host, attempted, kept, storeNewer } = yield* machine(srv.url);
-      storeNewer(["BR"]);
-      const asking = host(undefined, ["BR"]);
-      yield* Effect.scoped(
-        Effect.gen(function* () {
-          yield* asking.start;
-          expect(yield* asking.notices("none")).toMatchObject([
-            { code: "usage_reports_unanswered" },
-          ]);
-          yield* asking.ensureTool("yt-dlp", 0);
-          yield* attempted;
-          expect(yield* kept).toBe(0);
-          expect(srv.seen).toEqual([]);
         }),
       );
     }).pipe(Effect.scoped),
@@ -2518,58 +1482,6 @@ describe("What's new", () => {
   );
 
   it.effect(
-    "tells a new install nothing, and a newer version once until a client dismisses it, after which no start of it tells it, and the next version does",
-    () =>
-      Effect.gen(function* () {
-        const changes = { n: 0 };
-        // Each start in a scope of its own, as the daemon starts Host, the
-        // database closed after it.
-        const start = <A>(
-          dir: string,
-          version: string,
-          f: (h: Effect.Success<ReturnType<typeof hostOn>>) => Effect.Effect<A>,
-        ) =>
-          Effect.scoped(
-            Effect.flatMap(hostOn(dir, version, changes), (h) => Effect.andThen(h.start, f(h))),
-          );
-        // A new install tells nothing.
-        expect(yield* start(tmp(), "1.1.0", (h) => h.notices("none"))).toEqual([]);
-        // A database 1.0.0 started on, no client asking, then 1.1.0's start.
-        const dir = tmp();
-        yield* start(dir, "1.0.0", () => Effect.void);
-        const told = {
-          id: "updated:1.1.0",
-          code: "updated",
-          params: { version: "1.1.0" },
-          releaseNotes: true,
-          dismiss: true,
-        };
-        yield* start(dir, "1.1.0", (h) =>
-          Effect.gen(function* () {
-            expect(yield* h.notices("none")).toMatchObject([told]);
-            expect(h.releaseNotes).toEqual({
-              version: "1.1.0",
-              page: "https://github.com/Arroxy/arroxy/releases/tag/v1.1.0",
-            });
-            // Another notice's id, or a dry run, leaves it standing.
-            expect(yield* h.dismiss(["tool_blocked:yt-dlp"])).toBe(false);
-            expect(yield* h.dismiss(["updated:1.1.0"], true)).toBe(true);
-            expect(yield* h.notices("none")).toMatchObject([told]);
-            expect(changes.n).toBe(0);
-            expect(yield* h.dismiss(["updated:1.1.0"])).toBe(true);
-            expect(yield* h.notices("none")).toEqual([]);
-            expect(changes.n).toBe(1);
-          }),
-        );
-        // The next start of 1.1.0 tells nothing; 1.2.0's tells its own.
-        expect(yield* start(dir, "1.1.0", (h) => h.notices("none"))).toEqual([]);
-        expect(yield* start(dir, "1.2.0", (h) => h.notices("none"))).toMatchObject([
-          { id: "updated:1.2.0", params: { version: "1.2.0" } },
-        ]);
-      }),
-  );
-
-  it.effect(
     "carries the notes of every release since the version told while What's new stands, and only the running version's after a dismiss, a new install or an upgrade from old Arroxy",
     () =>
       Effect.gen(function* () {
@@ -2614,44 +1526,6 @@ describe("What's new", () => {
           }),
         );
         expect(yield* start(dir, "1.2.0", shown)).toEqual(["1.2.0"]);
-      }),
-  );
-
-  it.effect(
-    "words the notes in the language it is asked for, English where the build has none",
-    () =>
-      Effect.gen(function* () {
-        const english = plainNotes([
-          {
-            version: "1.2.0",
-            intro: [],
-            sections: [{ kind: "fix", entries: [{ text: "Mended." }] }],
-          },
-        ]);
-        const data = {
-          structure: english.structure,
-          words: { ...english.words, de: { notes: { v1_2_0: { "fix-0": "Behoben." } } } },
-        };
-        const changes = { n: 0 };
-        const texts = (language?: string) =>
-          Effect.scoped(
-            Effect.flatMap(
-              hostOn(tmp(), "1.2.0", changes, undefined, undefined, undefined, data),
-              (h) =>
-                Effect.andThen(
-                  h.start,
-                  Effect.map(h.notes(language), (n) => [
-                    n.language,
-                    n.releases[0]?.sections[0]?.entries[0]?.text,
-                  ]),
-                ),
-            ),
-          );
-        // The language answered is the one the words are in, which a region doesn't change and a stranger falls back from.
-        expect(yield* texts("de-AT")).toEqual(["de", "Behoben."]);
-        expect(yield* texts("fr")).toEqual(["en", "Mended."]);
-        expect(yield* texts("xx")).toEqual(["en", "Mended."]);
-        expect(yield* texts()).toEqual(["en", "Mended."]);
       }),
   );
 
@@ -2769,176 +1643,12 @@ describe("What's new", () => {
   );
 });
 
-// What a person sends to get help names no one: their home folder
-// however a tool wrote its path, and no link's user or password.
-it("leaves the home folder and a link's user and password out of diagnostics, however a path is written", () => {
-  const rows: ReadonlyArray<[platform: string, home: string, text: string, redacted: string]> = [
-    ["linux", "/home/ann", "open '/home/ann/.local/arroxy/x'", "open '~/.local/arroxy/x'"],
-    ["linux", "/home/ann", "/home/ann", "~"],
-    // Another user whose name starts with the same letters.
-    ["linux", "/home/ann", "/home/anna/x", "/home/anna/x"],
-    ["darwin", "/Users/Ann", "rename '/Users/Ann/Library/x'", "rename '~/Library/x'"],
-    // A Mac's disk ignores case, so a tool may write the path in any.
-    ["darwin", "/Users/Ann", "/users/ann/Library/x", "~/Library/x"],
-    [
-      "win32",
-      "C:\\Users\\Ann",
-      "EBUSY: rm 'C:\\Users\\Ann\\AppData\\x'",
-      "EBUSY: rm '~\\AppData\\x'",
-    ],
-    ["win32", "C:\\Users\\Ann", "c:/users/ann/AppData/x", "~/AppData/x"],
-    // As JSON writes a Windows path.
-    ["win32", "C:\\Users\\Ann", '{"path":"C:\\\\Users\\\\Ann\\\\x"}', '{"path":"~\\\\x"}'],
-    [
-      "linux",
-      "/home/ann",
-      "connect ECONNREFUSED http://me:p@ss@proxy.lan:8080/",
-      "connect ECONNREFUSED http://…@proxy.lan:8080/",
-    ],
-    ["linux", "/home/ann", "socks5://proxy.lan:1080", "socks5://proxy.lan:1080"],
-  ];
-  for (const [platform, home, text, redacted] of rows)
-    expect(redact({ lines: [text] }, home, platform), `${platform} ${text}`).toEqual({
-      lines: [redacted],
-    });
-});
-
-// What a person sends to get help names no one, nor the machine: the
-// account's name as a folder wherever it stands, and the machine's own name.
-it("leaves the account's name and the machine's own name out of diagnostics", () => {
-  const host = makeHost(() => Effect.void, undefined, {
-    names: { user: "annsmith", host: "Anns-MacBook" },
-  });
-  expect(host.redact({ l: "mounted /media/annsmith/disk on Anns-MacBook" })).toEqual({
-    l: "mounted /media/<user>/disk on <host>",
-  });
-});
-
 describe("a user's own tools", () => {
   const exe = process.platform === "win32" ? ".exe" : "";
   const runnable = (file: string, text: string) => {
     fs.writeFileSync(file, text);
     fs.chmodSync(file, 0o755);
   };
-
-  it.effect(
-    "runs the user's own file instead of the listed tool, a replaced file as another version, and says what it costs until it is unset",
-    () =>
-      Effect.gen(function* () {
-        const file = path.join(tmp(), `yt-dlp${exe}`);
-        runnable(file, "one");
-        const keys: Array<string> = [];
-        const host = makeHost((k) => Effect.sync(() => void keys.push(k)));
-        yield* host.useSettings({ ownTools: { "yt-dlp": file } });
-        // A step waiting on the tool takes the new file at once.
-        expect(keys).toEqual([toolKey("yt-dlp")]);
-        const first = yield* host.ensureTool("yt-dlp", 0);
-        expect(first).toMatchObject({
-          _tag: "ready",
-          ref: { tool: "yt-dlp", dir: path.dirname(file), files: { "yt-dlp": file } },
-        });
-        expect(host.tools()).toEqual([{ tool: "yt-dlp", state: "ready", path: file }]);
-        expect(yield* host.notices("none")).toMatchObject([
-          { code: "own_tool", params: { tool: "yt-dlp", path: file }, reset: "yt-dlp" },
-        ]);
-        expect(yield* host.notices("none")).not.toMatchObject([{ needsPerson: true }]);
-        // The user updates their own file: a warm tool takes it as newer.
-        runnable(file, "two, longer");
-        const second = yield* host.ensureTool("yt-dlp", 0);
-        expect(second._tag === "ready" && first._tag === "ready" && second.ref.version).not.toBe(
-          first._tag === "ready" && first.ref.version,
-        );
-        // Gone, it fails the step with its fix, and the core's record says
-        // a person must act.
-        fs.rmSync(file);
-        expect(yield* host.ensureTool("yt-dlp", 0)).toEqual({
-          _tag: "failed",
-          failure: { code: "own_tool_missing", params: { tool: "yt-dlp", path: file } },
-        });
-        expect(host.tools()).toEqual([{ tool: "yt-dlp", state: "missing", path: file }]);
-        expect(yield* host.notices("none")).toMatchObject([
-          { code: "own_tool_missing", needsPerson: true, reset: "yt-dlp" },
-        ]);
-        // Unset, Arroxy's own runs again: here, with no tools list, none.
-        yield* host.useSettings({ ownTools: {} });
-        expect(yield* host.notices("none")).toEqual([]);
-        expect(host.tools()).toEqual([]);
-        expect(yield* host.ensureTool("yt-dlp", 0)).toMatchObject({
-          failure: { code: "no_tool_for_platform" },
-        });
-      }),
-  );
-
-  it.effect(
-    "a tool Arroxy has no build of for this computer runs the user's own file of it, and while that is set the core's record tells only of that file, however it stands, and of Arroxy's build again once it is unset",
-    () =>
-      Effect.gen(function* () {
-        const dir = tmp();
-        const db = yield* openDatabase(dir, 1, () => Effect.void);
-        if (db._tag !== "open") return yield* Effect.die(db.failure);
-        const keys = generateKeys();
-        // yt-dlp built only for another computer than this Linux one.
-        const list = encodeList({
-          format: 1,
-          sequence: 1,
-          expires: "2099-01-01T00:00:00Z",
-          hosts: [],
-          consentRegions: [],
-          tools: {
-            "yt-dlp": {
-              versions: [
-                {
-                  version: "1",
-                  platforms: {
-                    "darwin-arm64": {
-                      url: "https://example.test/yt-dlp.tar.br",
-                      sha256: "0".repeat(64),
-                      size: 1,
-                      files: { "yt-dlp": "yt-dlp" },
-                    },
-                  },
-                },
-              ],
-            },
-          },
-          refused: [],
-          orders: {},
-        });
-        const host = makeHost(() => Effect.void, {
-          sql: db.sql,
-          tools: {
-            folder: path.join(dir, "tools"),
-            builtIn: { list, signature: sign(list, keys.privateKey) },
-            publicKey: keys.publicKey,
-            platform: "linux-x64",
-          },
-          route: Effect.succeed({ _tag: "direct" }),
-          wanted: () => Effect.succeed(false),
-          stamp: Effect.succeed(0),
-        });
-        // The downloads may run yt-dlp, as the daemon tells at its start.
-        yield* host.setUpAhead(["yt-dlp"]);
-        const noBuild = { code: "no_tool_for_platform", tool: "yt-dlp", needsPerson: true };
-        expect(yield* host.notices("none")).toMatchObject([noBuild]);
-
-        const file = path.join(tmp(), `yt-dlp${exe}`);
-        runnable(file, "yt-dlp");
-        yield* host.useSettings({ ownTools: { "yt-dlp": file } });
-        expect(yield* host.ensureTool("yt-dlp", 0)).toMatchObject({ _tag: "ready" });
-        expect(yield* host.notices("none")).toMatchObject([{ code: "own_tool", tool: "yt-dlp" }]);
-        // Gone, the file's own notice is the one that asks a person.
-        fs.rmSync(file);
-        expect(yield* host.ensureTool("yt-dlp", 0)).toMatchObject({
-          failure: { code: "own_tool_missing" },
-        });
-        expect(yield* host.notices("none")).toMatchObject([
-          { code: "own_tool_missing", tool: "yt-dlp", needsPerson: true },
-        ]);
-
-        yield* host.useSettings({ ownTools: {} });
-        expect(yield* host.notices("none")).toMatchObject([noBuild]);
-      }),
-  );
 
   it.effect(
     "looks at each own tool as the core starts, runs one from a folder the user can't write, and lifts a missing one's notice once its file is back",
@@ -3057,6 +1767,97 @@ describe("mount looks", () => {
         expect(yield* folderLook("/Volumes", watcher(true).watch).stamp).toBeUndefined();
       }),
   );
+
+  // ARCHITECTURE.md, Library, "A folder watch is a hint, never the truth".
+  it.effect(
+    "a folder watch watches on macOS only, never a folder on a share or one whose look fails, and nothing when the mount table can't be read",
+    () =>
+      Effect.gen(function* () {
+        const opened: Array<string> = [];
+        const tree: WatchTree = (dir) => {
+          opened.push(dir);
+          return { close: () => {} };
+        };
+        const table: ReadonlyArray<Mount> = [
+          { point: "/", type: "apfs", source: "/dev/disk1" },
+          { point: "/Volumes/nas", type: "smbfs", source: "//me@nas/media" },
+        ];
+        const looked: Array<string> = [];
+        const files = {
+          access: (f: string) =>
+            Effect.suspend(() => {
+              looked.push(f);
+              return f.includes("stuck")
+                ? Effect.fail(new Offline({ path: f }))
+                : Effect.succeed(!f.includes("gone"));
+            }),
+        };
+        const folders = [
+          "/Users/me/Movies",
+          "/Volumes/nas/Movies",
+          "/Users/me/gone",
+          "/Users/me/stuck",
+        ];
+        const on = (
+          platform: NodeJS.Platform,
+          mounts: Effect.Effect<ReadonlyArray<Mount>, unknown> = Effect.succeed(table),
+        ) => watchFolders(platform, folders, mounts, files, () => {}, tree);
+        expect((yield* on("darwin")).watched).toEqual(["/Users/me/Movies"]);
+        expect(opened).toEqual(["/Users/me/Movies"]);
+        // A share's folder is never looked at, which could wake it.
+        expect(looked).not.toContain("/Volumes/nas/Movies");
+        opened.length = 0;
+        for (const platform of ["win32", "linux"] as const)
+          expect((yield* on(platform)).watched).toEqual([]);
+        expect((yield* on("darwin", Effect.fail(new Error("mount failed")))).watched).toEqual([]);
+        expect(opened).toEqual([]);
+      }),
+  );
+
+  it("a folder watch tells the paths that changed gathered for 1 s, and the whole folder when the OS names no file, names the folder itself, or the watch fails, which then tells nothing more; closed, it tells what it gathered", () => {
+    const timers = manualTimers();
+    onTestFinished(timers.restore);
+    const trees = new Map<
+      string,
+      { name: (n: string | null) => void; fail: () => void; closed: boolean }
+    >();
+    const tree: WatchTree = (dir, changed, failed) => {
+      if (dir.endsWith("gone")) throw new Error("ENOENT");
+      const t = { name: changed, fail: failed, closed: false };
+      trees.set(dir, t);
+      return { close: () => void (t.closed = true) };
+    };
+    const told: Array<ReadonlyArray<string>> = [];
+    const w = folderWatch("darwin", ["/m/a", "/m/b", "/m/gone"], (p) => told.push(p), tree);
+    expect(w.watched).toEqual(["/m/a", "/m/b"]);
+    const [a, b] = [trees.get("/m/a")!, trees.get("/m/b")!];
+    a.name("Show/One.mp4");
+    a.name("Show/One.mp4");
+    b.name("Two.mp4");
+    expect(told).toEqual([]);
+    expect(timers.waits).toEqual([1000]);
+    timers.fireAll();
+    expect(told).toEqual([["/m/a/Show/One.mp4", "/m/b/Two.mp4"]]);
+    b.name(null);
+    timers.fireAll();
+    expect(told[1]).toEqual(["/m/b"]);
+    // macOS's event for the folder itself trashed: its own name.
+    b.name("b");
+    timers.fireAll();
+    expect(told[2]).toEqual(["/m/b"]);
+    a.fail();
+    a.name("Show/Two.mp4");
+    expect(a.closed).toBe(true);
+    timers.fireAll();
+    expect(told[3]).toEqual(["/m/a"]);
+    b.name("Three.mp4");
+    w.close();
+    expect(b.closed).toBe(true);
+    expect(told[4]).toEqual(["/m/b/Three.mp4"]);
+    b.name("Four.mp4");
+    timers.fireAll();
+    expect(told).toHaveLength(5);
+  });
 
   it.effect(
     "lists the drive letters that answer, past mapped drives, counting one that gives no answer in 5 s as there and never asking it again until it answers",

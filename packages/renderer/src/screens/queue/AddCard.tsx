@@ -1,0 +1,330 @@
+// What the look-up of the box's one link found, above the bar's tiles: its
+// picture, title, who made it and how long it runs; a list's kind and
+// size; a video in a list, its own facts and the list it is in. It keeps
+// its height from the paste on, so nothing under it moves as facts come,
+// and its wait follows DESIGN.md's ladder: nothing under 0.1 s, then the
+// words, then a spinner after 1 s. It also says what the look-up found
+// before the Download: a kind the item lacks, with its fix (the question's
+// own answer, which switches the profile and starts nothing), a sign-in
+// its site waits for, and why it failed.
+import { useEffect, useId, useState } from "react";
+import { Info, ListVideo } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
+import { CodedText, TaskTitle } from "@/components/coded";
+import { StatusBar, Thumb, ToneIcon, useStatusText } from "@/components/task-bits";
+import { useText } from "@/i18n";
+import { cn } from "@/lib/utils";
+import { type Action, type Plan, type Task, useStore } from "@/store";
+import { useAct, useActionText } from "@/view/action";
+import { useWaited } from "@/view/plan";
+import { profileNameOf } from "@/view/profile";
+import type { Prompt } from "@/view/question";
+import { hasTitle, questionOf, statusOf, titleOf, waitOf } from "@/view/task";
+import { unsavedBy, unsavedToast } from "@/view/refused";
+import { looksUp, type Verdict, VerdictNote } from "./PasteRow";
+
+type Kind = NonNullable<NonNullable<Plan["planned"][number]["input"]>["list"]>["kind"];
+type Missing = Extract<Prompt, { _tag: "missing" }>;
+
+/** The question's `missing` prompt, a kind the item lacks, with the answer that fills it. */
+export const missingOf = (t: Task | undefined) => {
+  const q = t ? questionOf(t) : undefined;
+  if (q === undefined || q.pending) return undefined;
+  const at = q.prompts.findIndex((p) => p._tag === "missing" && p.entries === undefined);
+  if (at < 0) return undefined;
+  const answer = q.answer;
+  const slot = answer?.slots?.find((s) => s.need === "answer" && s.prompt === at);
+  return { prompt: q.prompts[at] as Missing, answer, slot };
+};
+
+/** A picture of `item`, as the core keeps it; none while it has none. */
+function useItemPicture(item: { readonly site: string; readonly id: string } | undefined) {
+  const s = useStore();
+  const [url, setUrl] = useState<{ of: string; url: string }>();
+  const key = item ? `${item.site} ${item.id}` : "";
+  useEffect(() => {
+    if (!item) return;
+    let live = true;
+    void s.thumbnail(item).then((u) => {
+      if (live && u) setUrl({ of: key, url: u });
+    });
+    return () => {
+      live = false;
+    };
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `item`
+  }, [key, s.thumbnail]);
+  return url?.of === key ? url.url : undefined;
+}
+
+/**
+ * The card. `t`: the box's link's task once its look-up made one; `link`:
+ * the link, named while nothing is known; `kind`: what the link names
+ * before the look-up says, for the wait's words; `verdict`: what the core
+ * says a new add of the link would repeat, a copy in Downloads, which
+ * `show` opens, or a result the library has.
+ */
+export function AddCard({
+  t,
+  link,
+  kind,
+  verdict,
+  show,
+}: {
+  t: Task | undefined;
+  link: string;
+  kind: Kind | undefined;
+  verdict: Verdict | undefined;
+  show: (task: string) => void;
+}) {
+  const x = useText();
+  const s = useStore();
+  const act = useAct();
+  const actionText = useActionText();
+  const statusText = useStatusText();
+  const statusId = useId();
+  const looking = t === undefined || looksUp(t);
+  const cue = useWaited(looking, 100);
+  const spin = useWaited(looking, 1000);
+  const named = t?.summary?.named;
+  const picture = useItemPicture(named?.item);
+  const listed = t?.summary?.list;
+  const st = t ? statusOf(t) : undefined;
+  const lookedUp = st?.key === "status.lookedUp";
+  const q = t ? questionOf(t) : undefined;
+  const entries = q?.prompts.flatMap((p) => (p._tag === "entries" ? [p] : []))[0];
+  // The core gives a list's own count to its summary, which How many reads too.
+  const total = listed?.total;
+  const missing = missingOf(t);
+  const w = t ? waitOf(t) : undefined;
+  const signIn = w?._tag === "held" ? w.hold.actions.find((a) => a.code === "sign_in") : undefined;
+  // A look-up held on a wait Try now passes, as a recording the site is still
+  // making: the task's own Try now, since a look-up has no row in Downloads.
+  const tryNow = signIn ? undefined : t?.actions.find((a) => a.code === "try_now");
+  const embedded = t?.summary?.embeddedFrom;
+  // A list's own facts, as the pasted row says them.
+  const listFacts =
+    listed === undefined
+      ? undefined
+      : x.t(entries?.list.changes ? "add.listMixFacts" : "add.listFacts", {
+          kind: listed.kind ?? "playlist",
+          hasBy: t?.summary?.by ? "yes" : "no",
+          by: t?.summary?.by ?? "",
+          tab: entries?.list.tab ?? "none",
+          hasTotal: total === undefined ? "no" : "yes",
+          total: total ?? 0,
+          word: listed.entryWord,
+          had: listed.had ?? 0,
+          all: total !== undefined && total > 0 && (listed.had ?? 0) >= total ? "yes" : "no",
+        });
+  const fix = async (value: string) => {
+    if (!missing?.answer || !missing.slot) return;
+    await s
+      .send(missing.answer, [{ at: missing.slot.at, value }])
+      .catch((e: unknown) => s.toast(unsavedToast(unsavedBy(e))));
+  };
+  const best = missing?.prompt.preselected ?? missing?.prompt.options[0]?.value;
+  const fixText = (value: string) =>
+    missing?.prompt.from === "profile"
+      ? x.t("add.card.useProfile", { profile: profileNameOf(x.t, s.profiles, value) })
+      : x.t("add.card.useKind", {
+          kind: x.t(`question.missing.kinds.${value}`, { defaultValue: value }),
+        });
+  // A look-up whose site has stopped answering says so in its look-up's place: on a narrow card
+  // on up to two lines, in the facts' place, so the card keeps its height.
+  const quiet = st?.key === "status.quiet";
+  // Its words: in full, and on a narrow card the reason alone, without since when.
+  const quietWords =
+    quiet && st?.coded ? (
+      <>
+        <span className="@max-[32rem]/card:hidden">{statusText(st)}</span>
+        <span className="hidden @max-[32rem]/card:inline">{x.code(st.coded.kind, st.coded)}</span>
+      </>
+    ) : undefined;
+  // The note line: how its look-up stands, what the link lacks and its fix, how a wait or
+  // failure stands, or what a new add of it would repeat; the first that applies.
+  const statusLine =
+    st && st.tone !== "lookingUp" && !lookedUp ? (
+      <>
+        <ToneIcon tone={st.tone} className="size-3.5 shrink-0" />
+        <bdi
+          id={statusId}
+          title={statusText(st)}
+          className={cn(
+            "min-w-0 truncate",
+            st.tone === "failed" && "text-destructive",
+            quiet && "@max-[32rem]/card:line-clamp-2 @max-[32rem]/card:whitespace-normal",
+          )}
+        >
+          {quietWords ?? statusText(st)}
+        </bdi>
+        {signIn ? (
+          <Button
+            size="xs"
+            variant="outline"
+            className="ms-auto shrink-0"
+            onClick={() => void act(signIn as Action, [], "hold")}
+          >
+            {actionText(signIn as Action)}
+          </Button>
+        ) : tryNow ? (
+          <Button
+            size="xs"
+            variant="outline"
+            className="ms-auto shrink-0"
+            onClick={() => void act(tryNow as Action)}
+          >
+            {actionText(tryNow as Action)}
+          </Button>
+        ) : null}
+      </>
+    ) : null;
+  const lookingNote = t !== undefined && looking && hasTitle(t) && !quiet;
+  const failedNote = statusLine !== null && st?.tone === "failed";
+  // Whether the note line says the status, which then is the card's description.
+  const noteSays = lookingNote || failedNote || (statusLine !== null && !missing);
+  const note = lookingNote ? (
+    <>
+      <Spinner className="size-3.5 shrink-0" aria-hidden />
+      <span id={statusId} className="truncate">
+        {x.t("add.lookingUpKind", { kind: listed?.kind ?? kind ?? "link" })}
+      </span>
+    </>
+  ) : failedNote ? (
+    statusLine
+  ) : missing ? (
+    <>
+      <Info className="size-3.5 shrink-0 text-primary" aria-hidden />
+      <span className="min-w-0 truncate text-foreground">
+        <CodedText kind="reason" c={missing.prompt.why} />
+      </span>
+      {best !== undefined && missing.slot ? (
+        <Button size="xs" variant="outline" className="shrink-0" onClick={() => void fix(best)}>
+          {fixText(best)}
+        </Button>
+      ) : null}
+    </>
+  ) : statusLine ? (
+    statusLine
+  ) : verdict && listed === undefined ? (
+    <VerdictNote v={verdict} show={show} />
+  ) : null;
+  // What it is, under its title: a video's maker and length, and the list it is in; a list's
+  // own facts; a page's embed; else who made it.
+  const facts = named ? (
+    <>
+      {[named.by, named.duration === undefined ? undefined : x.length(named.duration)]
+        .filter(Boolean)
+        .map((part) => `${part} · `)
+        .join("")}
+      <ListVideo className="inline size-3.5 align-[-0.2em]" aria-hidden />{" "}
+      {/* A Mix's title says Mix already. */}
+      {x.t(listed?.kind === "mix" ? "add.card.inMix" : "add.card.inList", {
+        kind: listed?.kind ?? "playlist",
+        title: t?.summary?.title ?? "",
+        hasTotal: total === undefined ? "no" : "yes",
+        total: total ?? 0,
+        word: listed?.entryWord ?? "videos",
+        had: listed?.had ?? 0,
+        all: total !== undefined && total > 0 && (listed?.had ?? 0) >= total ? "yes" : "no",
+      })}
+    </>
+  ) : listFacts ? (
+    listFacts
+  ) : embedded ? (
+    x.t("add.embedFacts", { host: embedded.host, word: embedded.entryWord })
+  ) : (
+    t?.summary?.by
+  );
+  // Its height holds a title, a line of facts and a note, whichever come and when, so the
+  // tiles under it never move.
+  return (
+    <div
+      role="group"
+      aria-label={x.t("add.card.label")}
+      aria-busy={looking}
+      aria-describedby={statusId}
+      className="@container/card relative flex h-[4.75rem] items-center gap-3 overflow-hidden rounded-md bg-muted/40 p-2"
+    >
+      {t && !looking ? (
+        picture ? (
+          <div
+            className="relative aspect-video w-20 shrink-0 overflow-hidden rounded-md"
+            aria-hidden
+          >
+            <img src={picture} alt="" className="absolute inset-0 size-full object-cover" />
+          </div>
+        ) : named ? (
+          <div
+            className="grid aspect-video w-20 shrink-0 place-items-center rounded-md bg-muted"
+            aria-hidden
+          >
+            <ListVideo className="size-5 text-muted-foreground" />
+          </div>
+        ) : (
+          <Thumb t={t} className="aspect-video w-20" />
+        )
+      ) : (
+        <div
+          className="grid aspect-video w-20 shrink-0 place-items-center rounded-md bg-muted"
+          aria-hidden
+        >
+          {spin ? <Spinner className="size-4 text-muted-foreground" /> : null}
+        </div>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col text-xs text-muted-foreground">
+        {t === undefined || (looking && !hasTitle(t)) ? (
+          <>
+            <bdi dir="ltr" className="block h-5 truncate font-mono leading-5">
+              {link}
+            </bdi>
+            <span
+              id={statusId}
+              className={cn(
+                "block leading-4",
+                quiet ? "line-clamp-2 h-8" : "h-4 truncate",
+                !cue && !quiet && "invisible",
+              )}
+            >
+              {quietWords ?? x.t("add.lookingUpKind", { kind: listed?.kind ?? kind ?? "link" })}
+            </span>
+            <span className={quiet ? "h-2" : "h-6"} aria-hidden />
+          </>
+        ) : (
+          <>
+            <span className="block h-5 truncate text-sm leading-5 font-medium text-foreground">
+              {named?.title !== undefined ? (
+                <bdi>{named.title}</bdi>
+              ) : (
+                <TaskTitle t={t} title={titleOf(t)} />
+              )}
+            </span>
+            <span
+              className={cn("block h-4 truncate leading-4", quiet && "@max-[32rem]/card:hidden")}
+            >
+              {facts}
+            </span>
+            <span
+              className={cn(
+                "flex h-6 min-w-0 items-center gap-1.5 whitespace-nowrap",
+                quiet &&
+                  "@max-[32rem]/card:h-10 @max-[32rem]/card:items-start @max-[32rem]/card:pt-1",
+              )}
+            >
+              {note}
+            </span>
+            {/* The status is said once: on the note line, else here for screen readers. */}
+            {noteSays ? null : (
+              <span id={statusId} className="sr-only">
+                {st ? statusText(st) : ""}
+              </span>
+            )}
+          </>
+        )}
+      </div>
+      {st && t !== undefined && !(looking && !hasTitle(t)) ? (
+        <StatusBar s={st} className="absolute inset-x-2 bottom-1" />
+      ) : null}
+    </div>
+  );
+}

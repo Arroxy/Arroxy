@@ -1,7 +1,8 @@
 // Upgrading loses nothing (CONTRIBUTING.md, Non-negotiables 5): each release's
 // database, saved by scripts/save-database.ts, is opened by the current core,
 // which serves all it held.  The migrations a saved database ran are kept
-// as they were.
+// as they were.  Until one is saved, the migration list is `first` alone
+// (db.ts, `migrations`).
 
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
@@ -19,8 +20,7 @@ import { greet } from "./greet.ts";
 type Obj = { readonly [k: string]: any };
 
 const saved = path.join(import.meta.dirname, "captured/databases");
-const releases = fs
-  .readdirSync(saved)
+const releases = (fs.existsSync(saved) ? fs.readdirSync(saved) : [])
   .filter((f) => f.endsWith(".json"))
   .map((f) => path.basename(f, ".json"))
   .toSorted();
@@ -45,8 +45,11 @@ const noted = (version: string) =>
 const sha256 = (statements: ReadonlyArray<string>) =>
   createHash("sha256").update(JSON.stringify(statements)).digest("hex");
 
-it("finds at least one saved database, so the upgrade tests below run", () => {
-  expect(releases.length).toBeGreaterThan(0);
+it("a second migration comes only once a release's database is saved: until then the schema is one migration", () => {
+  expect(
+    releases.length > 0 || migrations.length === 1,
+    "No release's database is saved, so no user holds an older schema: fold the new migration into migrations/first.ts. If a release has shipped, save its database first, from its tag: `node scripts/save-database.ts <version>`.",
+  ).toBe(true);
 });
 
 describe.each(releases)("the database saved from %s", (version) => {
@@ -60,24 +63,11 @@ describe.each(releases)("the database saved from %s", (version) => {
     ).toEqual(note.migrations);
   });
 
-  it("opens in the current core, upgraded to its schema, serving every download, profile and setting it held", async () => {
+  it("opens in the current core, upgraded to its schema, serving every download, profile and setting it held, its results with no transcripts", async () => {
     const data = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-saved-database-"));
     fs.copyFileSync(path.join(saved, `${version}.db`), path.join(data, "arroxy.db"));
     // The database was saved on macOS, whose volume is `/`: on Windows it is also a
     // data folder moved from another OS, whose records it still serves.
-    // A user's profile with no name and one with an empty name, as an older
-    // core kept a profile made so.
-    const nameless = ["p_nameless", "p_empty"];
-    const older = new DatabaseSync(path.join(data, "arroxy.db"));
-    try {
-      const insert = older.prepare(
-        "INSERT INTO settings_layers (key, name, ord, revision) VALUES (?, ?, ?, 1)",
-      );
-      insert.run(`profile:${nameless[0]}`, null, "y");
-      insert.run(`profile:${nameless[1]}`, "", "z");
-    } finally {
-      older.close();
-    }
     // The daemon's own signal handlers, which this process must not keep.
     const handlers = new Set([...process.listeners("SIGTERM"), ...process.listeners("SIGINT")]);
     const ready = Promise.withResolvers<void>();
@@ -148,19 +138,16 @@ describe.each(releases)("the database saved from %s", (version) => {
           })),
         ),
       ).toEqual(byId(held.tasks));
-      expect((await find("result")).map((r) => r["message"]).toSorted()).toEqual(
-        held.results.toSorted(),
+      const results = await find("result");
+      expect(results.map((r) => r["message"]).toSorted()).toEqual(held.results.toSorted());
+      // No release before transcripts made one, nor found why there was none.
+      expect(results.map((r) => [r["transcripts"], r["transcriptChecked"]])).toEqual(
+        held.results.map(() => [[], undefined]),
       );
       const profiles = (await find("profile")).filter((p) => p["builtIn"] === undefined);
       expect(
-        profiles
-          .filter((p) => !nameless.includes(p["ref"]["key"]))
-          .map((p) => ({ key: p["ref"]["key"], name: p["message"], layer: p["layer"] })),
+        profiles.map((p) => ({ key: p["ref"]["key"], name: p["message"], layer: p["layer"] })),
       ).toEqual(held.profiles);
-      // Never by its key, nor by nothing: as a new profile is named.
-      expect(nameless.map((k) => profiles.find((p) => p["ref"]["key"] === k)?.["message"])).toEqual(
-        ["New profile", "New profile"],
-      );
       expect(
         Object.fromEntries(
           (await find("setting"))

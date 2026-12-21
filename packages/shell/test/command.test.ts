@@ -14,6 +14,7 @@ import { userDataFolder } from "@arroxy/os/dataFolder";
 import { osProgram } from "@arroxy/os/processes";
 import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
 import { buildLauncher } from "../launcher/build.ts";
+import { MAC_COMMAND } from "../src/identity.ts";
 import { addTo, type AppsHost } from "../src/agentApps.ts";
 import type { AgentHost } from "@arroxy/client/bridge";
 import {
@@ -421,6 +422,40 @@ it("a terminal that finds another program named arroxy first gets no command fro
     other: "an installer's arroxy",
   });
 });
+
+// Hand-written, modeled on Homebrew's cask (scripts/channels.ts), whose
+// `binary` links the macOS bundle's own command into Homebrew's bin folder.
+it.skipIf(windows)(
+  "a terminal that finds this Arroxy's own bundle command, as Homebrew's cask links it, reads as its package's: the app adds no command of its own, Remove leaves the link, and an agent host runs the link",
+  async () => {
+    const { dir, host, installer, written } = setup();
+    const contents = path.join(dir, "Arroxy.app", "Contents");
+    const bundled = path.join(contents, ...MAC_COMMAND);
+    fs.mkdirSync(path.dirname(bundled), { recursive: true });
+    fs.writeFileSync(bundled, "#!/bin/sh\n", { mode: 0o755 });
+    fs.mkdirSync(installer);
+    const link = path.join(installer, "arroxy");
+    fs.symlinkSync(bundled, link);
+    const mac = {
+      ...host,
+      platform: "darwin" as const,
+      dataFolder: userDataFolder("darwin", {}, host.home),
+      runtime: path.join(contents, "MacOS", "Arroxy"),
+    };
+    const command = serveCommand(mac);
+    await command.atStart();
+    const state = await command.state();
+    const writtenAtStart = written();
+    const entry = await command.entry();
+    await command.remove();
+    expect({ state, writtenAtStart, entry, linked: fs.readlinkSync(link) }).toEqual({
+      state: { _tag: "by_package", where: link },
+      writtenAtStart: [],
+      entry: { _tag: "runs", command: link, args: ["mcp"], env: {} },
+      linked: bundled,
+    });
+  },
+);
 
 it.skipIf(windows)(
   "where no folder of the user's is on the PATH, the first joins it, after the folders already there",

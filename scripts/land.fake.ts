@@ -3,7 +3,7 @@
 
 import { afterEach, beforeEach, expect } from "vitest";
 import {
-  chmodSync,
+  appendFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -18,14 +18,24 @@ import { dirname, join } from "node:path";
 import { POLL_MS, Refused, type Run, type Status } from "./ci-wait.ts";
 import { git, gitOk } from "./git.ts";
 import type { PushedRun } from "./headroom-history.ts";
-import { HEADROOM_FAILED } from "./headroom.ts";
-import { drive, land, LANDED, type LandDeps, NO_VERDICT, onNextCheckout, REFUSED } from "./land.ts";
+import { ON_ELECTRON } from "./headroom.ts";
+import {
+  drive,
+  ensureDriven,
+  land,
+  LANDED,
+  type LandDeps,
+  NO_VERDICT,
+  onNextCheckout,
+  REENSURE_MS,
+} from "./land.ts";
 import { OutOfReach } from "./queue/forgejo.ts";
 import { readState, STATE_REF, type State, transact } from "./queue/store.ts";
+import { readVerdict } from "./queue/verdicts.ts";
 
 // A temporary repository with a bare remote standing in for `forgejo`, its
 // main checkout on `next`, and a fake Forgejo that sees every push to the
-// remote (its post-receive hook logs them) as Forgejo would: a branch push
+// remote (from the remote's reflogs) as Forgejo would: a branch push
 // gets no run, a push to `queue` a run whose
 // verdict is a function of the pushed tree, red when every file of a
 // `breaks` set is in it.  The fake records a violation when `next` moves to
@@ -49,6 +59,7 @@ export let outside: Set<string>;
 
 export const T0 = Date.UTC(2026, 10, 13, 9, 0);
 export const MINUTE = 60_000;
+const WEEK_MS = 7 * 24 * 60 * MINUTE;
 /** How long a run on `queue` takes. */
 export const RUN_MS = MINUTE;
 
@@ -127,11 +138,19 @@ export const remoteRef = (ref: string): string | undefined => {
 export const nextLog = (): ReadonlyArray<string> =>
   git(["log", "--format=%s", "refs/heads/next"], remote).trim().split("\n");
 
-/** A shared clock: `sleep` parks a caller, and time moves once every caller is parked. */
+/**
+ * A shared clock: `sleep` parks a caller, and time moves once every caller is
+ * parked, every driver a caller started (`Fake.drives`) among them.
+ */
 class Clock {
   now = T0;
   private members = 0;
-  private parked: Array<{ readonly at: number; readonly go: () => void }> = [];
+  private drivers = 0;
+  private parked: Array<{
+    readonly at: number;
+    readonly go: () => void;
+    readonly driver: boolean;
+  }> = [];
   enter(n: number): void {
     this.members += n;
   }
@@ -139,15 +158,32 @@ class Clock {
     this.members--;
     this.tick();
   }
-  sleep(ms: number): Promise<void> {
+  /** A driver starts, or (-1) ends. */
+  driving(n: 1 | -1): void {
+    this.drivers += n;
+    this.tick();
+  }
+  sleep(ms: number, driver = false): Promise<void> {
+    // A wait that never ends would spin here for good, starving the test's own timeout.
+    if (this.now - T0 > WEEK_MS)
+      return Promise.reject(new Error("the fake clock ran a week: a wait never ends"));
     return new Promise((go) => {
-      this.parked.push({ at: this.now + ms, go });
+      this.parked.push({ at: this.now + ms, go, driver });
       this.tick();
     });
   }
   private tick(): void {
-    // A caller not counted in (a test calling land itself) is the only one.
-    if (this.parked.length === 0 || this.parked.length < Math.max(this.members, 1)) return;
+    if (this.parked.length === 0) return;
+    const drivers = this.parked.filter((p) => p.driver).length;
+    const others = this.parked.length - drivers;
+    // A caller not counted in (a test calling land itself) is the only one;
+    // with drivers running, they are the ones.
+    if (
+      this.drivers === 0
+        ? others < Math.max(this.members, 1)
+        : drivers < this.drivers || others < this.members
+    )
+      return;
     this.now = Math.max(this.now, Math.min(...this.parked.map((p) => p.at)));
     const due = this.parked.filter((p) => p.at <= this.now);
     this.parked = this.parked.filter((p) => p.at > this.now);
@@ -156,6 +192,16 @@ class Clock {
 }
 
 type Ending = "success" | "failure" | "cancelled";
+
+/**
+ * What a failed run no test of its tree breaks records, naming no failing
+ * test (`queueRuns`' "failure"): a test run cut short, hand-written on the
+ * model of ci-gate.ts's `cutShort` line for a Windows suite stopped at its
+ * step's limit.  An "outage" records nothing, as a job whose runner was lost
+ * before its report step.
+ */
+const CUT_SHORT_RECORD =
+  "cut short: check stopped at 14:31:07Z, 29.8 min after its first file started, with no summary: its step's limit, or a kill such as exit 137 (out of memory); still running: packages/renderer/test/screens/queue.test.ts (21.4 min)";
 
 interface FakeRun {
   readonly id: number;
@@ -168,13 +214,13 @@ interface FakeRun {
   readonly waits?: { readonly from: number; readonly to: number };
   readonly ending: () => Ending | "none";
   readonly test: string | undefined;
+  /** How it failed with no `test`: cut short (`CUT_SHORT_RECORD`), or lost with no record. */
+  readonly unnamed?: "failure" | "outage";
   /** The workflow it ran, when not `check.yml`: a dispatch of a test alone (`Fake.probes`). */
   readonly workflow?: string;
-  /** Failed on the headroom rule alone (`breaks`). */
-  readonly slow?: true;
   /** The gate job that reported its failure (`breaks`' `job`). */
   readonly job?: string;
-  /** Its slow test ran in the black-box suite's Electron pass (`breaks`' `electron`). */
+  /** Its test ran in the black-box suite's Electron pass (`breaks`' `electron`). */
   readonly electron?: true;
 }
 
@@ -199,19 +245,19 @@ export interface Fake extends Caller {
   readonly asked: Array<string>;
   /**
    * A stack fails when every file of a set is in its tree; `test` is what fails (a file, whose
-   * test `breaks` fails, or `<file> > <test>`), or, with `headroom`, what the headroom rule
-   * alone fails it for, as ci-gate.ts reports it.
+   * test `breaks` fails, or `<file> > <test>`).
    */
   breaks: Array<{
     readonly files: ReadonlyArray<string>;
     readonly test: string;
-    readonly headroom?: true;
     /** The gate job that reports it (`failures / <job>`); absent: `windows`. */
     readonly job?: string;
-    /** With `headroom`: the slow test ran in the black-box suite's Electron pass, as ci-gate.ts words it. */
+    /** It ran in the black-box suite’s Electron pass. */
     readonly electron?: true;
     /** It breaks only this many runs on `queue`, as a loaded runner's slowness does; absent: every run. */
     times?: number;
+    /** A run of its test alone passes, as a flake's does: it fails only runs on `queue`. */
+    readonly queueOnly?: true;
   }>;
   /**
    * The next `times` runs on `queue` of a tree holding every file of `when` fail in `test`: a
@@ -221,10 +267,11 @@ export interface Fake extends Caller {
   /**
    * How the run of the `n`th push or dispatch of `sha` on `queue` goes, instead of by its tree:
    * "never" starts none, "hang" never ends, "between" waits 90 minutes for a runner after its
-   * first job, then runs to its ending.
+   * first job, then runs to its ending; "failure" fails cut short (`CUT_SHORT_RECORD`) and
+   * "outage" fails as CI went down, recording nothing.
    */
   queueRuns:
-    | ((sha: string, n: number) => Ending | "never" | "hang" | "between" | undefined)
+    | ((sha: string, n: number) => Ending | "outage" | "never" | "hang" | "between" | undefined)
     | undefined;
   /**
    * Whether `manual.yml` takes a dispatch, as the queue's probes make: a run of one test file
@@ -232,17 +279,14 @@ export interface Fake extends Caller {
    * Forgejo refuses it and the search halves.  `probeDispatches` records each one's file.
    */
   probes: boolean;
-  /** A slow test (`breaks`' `headroom`) run alone on a quiet runner (`headroom: alone`) is under 40%. */
-  quietAlone: boolean;
   /** How long a run of `manual.yml` takes, ms; absent: one run of `RUN_MS`. */
   aloneMs: number | undefined;
   readonly probeDispatches: Array<{
     branch: string;
     file: string;
     runner: string;
-    alone: boolean;
-    tests: string;
     runtime: string;
+    like: string;
   }>;
   /** Runs once, the first time a commit's runs are asked about. */
   onFirstAsk: ((sha: string) => void) | undefined;
@@ -255,14 +299,42 @@ export interface Fake extends Caller {
   /** Cancels every `queue` run still going, as a person does in Forgejo. */
   readonly cancel: () => void;
   busy: boolean;
-  /** What `staleBy` answers: the commit on next this checkout's land lacks. */
-  stale: string | undefined;
+  /** What `staleBy` answers: the commit on next this checkout's land lacks, or the error it throws when git can't tell. */
+  stale: string | Error | undefined;
   /** What `rerun` answers; undefined, as when next's land can't be set up, unless a test sets one. */
   rerun: LandDeps["rerun"] | undefined;
+  /** The main checkout of each driver a caller started (`LandDeps.startDriver`). */
+  readonly started: Array<string>;
+  /**
+   * Whether a driver a caller starts runs, in this process, on the shared
+   * clock, as part of that caller's process: its pid and lines, so a kill of
+   * the one is a kill of both, and what it prints is the caller's; off, a
+   * test drives with `drive` itself.  On unless a test turns it off.
+   */
+  drives: boolean;
+  /** Each driver callers started, in order: its exit code, -1 when it threw. */
+  readonly driven: Array<Promise<number>>;
+  /** The exit code of the last driver `c` started, once it ends; 0 when it started none. */
+  readonly driverOf: (c: Caller) => Promise<number>;
+  /**
+   * `land` by `c`, and then what a person at its terminal learns: the
+   * entry's verdict, printed as `land --hold` prints it and making sure a
+   * driver runs as it does, or the code a driver gave up with (a stopped queue,
+   * Forgejo out of reach, a refused push), whichever comes first.  A kill of
+   * `c`'s driver rejects it with `Crash`, as the process dies.
+   */
+  readonly landed: (
+    branch: string,
+    opts: Parameters<typeof land>[1],
+    dir: string,
+    c: Caller,
+  ) => Promise<number>;
   /** The removed-test guard; passes unless a test sets the real one. */
   guard: LandDeps["testsRemoved"];
   /** The `Reviewed:` trailers of a branch's commits; one by default, as a reviewed branch has. */
   reviews: LandDeps["reviews"];
+  /** What a branch's commits would publish that may not go public; nothing unless a test sets the real scan. */
+  privateHits: LandDeps["privateHits"];
   /** `pnpm check:static`; passes unless a test sets another. */
   staticCheck: LandDeps["staticCheck"];
   heavySlot: LandDeps["heavySlot"];
@@ -280,6 +352,7 @@ export interface Fake extends Caller {
   /** The screens test files a branch's changes call for on Linux (default: none). */
   screensTests: LandDeps["screensTests"];
   readingTests: LandDeps["readingTests"];
+  reached: LandDeps["reached"];
   /** The check of those files on Linux (default: passes); what it was asked is in `toolsCalls`. */
   toolsCheck: LandDeps["toolsCheck"];
   readonly toolsCalls: Array<Parameters<LandDeps["toolsCheck"]>[0]>;
@@ -329,7 +402,9 @@ export const fake = (): Fake => {
   const headroomSeen = new Map<string, ReadonlyMap<string, string>>();
   const statuses = new Map<string, ReadonlyArray<Status>>();
   let ids = 100;
-  let seen = 0;
+  // Each watched ref's reflog in the remote as last read: its first line, which
+  // tells a ref deleted and made again (a new reflog), and how many were read.
+  const seen = { queue: { first: "", read: 0 }, next: { first: "", read: 0 } };
   /** How many times each commit was pushed to or dispatched on `queue`. */
   const starts = new Map<string, number>();
   let backAt: number | undefined;
@@ -376,7 +451,10 @@ export const fake = (): Fake => {
         ? broken
           ? "failure"
           : "success"
-        : how;
+        : how === "outage"
+          ? "failure"
+          : how;
+    const unnamed = how === "failure" || how === "outage" ? how : undefined;
     const waits =
       how === "between" ? { from: clock.now + RUN_MS, to: clock.now + 90 * MINUTE } : undefined;
     runs.push({
@@ -387,10 +465,8 @@ export const fake = (): Fake => {
       ...(waits === undefined ? {} : { waits }),
       ends: how === "hang" ? undefined : (waits?.to ?? clock.now) + RUN_MS,
       ending: () => ending,
-      test: ending === "failure" ? broken?.test : undefined,
-      ...(ending === "failure" && broken !== undefined && "headroom" in broken
-        ? { slow: true as const }
-        : {}),
+      test: ending === "failure" && unnamed === undefined ? broken?.test : undefined,
+      ...(unnamed === undefined ? {} : { unnamed }),
       ...(ending === "failure" &&
       broken !== undefined &&
       "job" in broken &&
@@ -402,31 +478,38 @@ export const fake = (): Fake => {
         : {}),
     });
   };
-  const sync = () => {
+  // Each commit a push moved `branch` to since the last look, read from the
+  // remote's reflog: git writes it itself, where a hook would start a shell for
+  // every push, slow on Windows.
+  const moves = (branch: "queue" | "next"): ReadonlyArray<string> => {
     let log = "";
     try {
-      log = readFileSync(join(remote, "pushes.log"), "utf8");
+      log = readFileSync(join(remote, "logs", "refs", "heads", branch), "utf8");
     } catch {
-      return;
+      return [];
     }
     const lines = log.split("\n").filter((l) => l !== "");
-    for (const line of lines.slice(seen)) {
-      const [ref = "", sha = ""] = line.split(" ");
-      if (!ref.startsWith("refs/heads/") || /^0+$/.test(sha)) continue;
-      const branch = ref.slice(11);
-      if (branch === "queue") {
-        const going = runs.filter((r) => r.branch === "queue" && statusOf(r) === "running");
-        if (going.length > 0) violations.push(`a push to queue cancelled a going run`);
-        startQueueRun(sha);
-      } else if (branch === "next") {
-        const passed = runs.some(
-          (r) => r.branch === "queue" && r.sha === sha && statusOf(r) === "success",
-        );
-        if (!passed && !outside.has(sha))
-          violations.push(`next moved to ${sha.slice(0, 10)} with no passed queue run`);
-      }
+    const was = seen[branch];
+    const fresh = lines.slice(lines[0] === was.first ? was.read : 0);
+    seen[branch] = { first: lines[0] ?? "", read: lines.length };
+    return fresh.map((l) => l.split(" ")[1] ?? "").filter((sha) => !/^0+$/.test(sha));
+  };
+  // Every push moves one ref, and a run started here can't pass before a later
+  // look, so reading `queue`'s moves before `next`'s judges each as reading
+  // them in push order would.
+  const sync = () => {
+    for (const sha of moves("queue")) {
+      const going = runs.filter((r) => r.branch === "queue" && statusOf(r) === "running");
+      if (going.length > 0) violations.push(`a push to queue cancelled a going run`);
+      startQueueRun(sha);
     }
-    seen = lines.length;
+    for (const sha of moves("next")) {
+      const passed = runs.some(
+        (r) => r.branch === "queue" && r.sha === sha && statusOf(r) === "success",
+      );
+      if (!passed && !outside.has(sha))
+        violations.push(`next moved to ${sha.slice(0, 10)} with no passed queue run`);
+    }
   };
   const asRun = (r: FakeRun): Run => ({
     id: r.id,
@@ -445,9 +528,28 @@ export const fake = (): Fake => {
     if (f.refuse) throw new Refused("Forgejo answered 401 for /actions/runs");
   };
 
-  const caller = (pid: number): Caller => {
-    const lines: Array<string> = [];
-    const errors: Array<string> = [];
+  /** Whether a process was killed: shared by a caller and the driver it started. */
+  interface Life {
+    killed: boolean;
+  }
+  const lives = new WeakMap<Array<string>, Life>();
+  const drivenBy = new Map<number, Promise<number>>();
+  const gaveUp: Array<{ readonly at: number; readonly code: number }> = [];
+  /**
+   * A caller with process id `pid`; with `of`, the driver that caller
+   * started, which runs as part of its process: the same pid, writing to
+   * the same lines.
+   */
+  const caller = (pid: number, of?: Caller): Caller => {
+    const driver = of !== undefined;
+    // A new process starts after the time already gone by: an outage that ended is over.
+    reconnect();
+    const lines: Array<string> = of?.lines ?? [];
+    const errors: Array<string> = of?.errors ?? [];
+    // A caller's own steps start afresh each time a test calls with it; a
+    // driver it started dies with it.
+    const life: Life = driver ? (lives.get(lines) ?? { killed: false }) : { killed: false };
+    if (!driver) lives.set(lines, life);
     return {
       lines,
       errors,
@@ -469,9 +571,11 @@ export const fake = (): Fake => {
               ? runs.toReversed().map((r) => ({ ...asRun(r), commit_sha: r.sha }))
               : [];
           },
-          workflowRuns: async (workflow) => {
+          workflowRuns: async (workflow, page) => {
             down();
-            return f.workflowRuns.filter((r) => r.workflow_id === workflow);
+            return f.workflowRuns
+              .filter((r) => r.workflow_id === workflow)
+              .slice((page - 1) * 50, page * 50);
           },
           jobs: async () => [],
           statuses: async (sha) => {
@@ -479,16 +583,15 @@ export const fake = (): Fake => {
             sync();
             return [
               ...runs
-                .filter((r) => r.sha === sha && statusOf(r) === "failure")
+                .filter((r) => r.sha === sha && statusOf(r) === "failure" && r.unnamed !== "outage")
                 .map((r): Status => ({
                   context: `failures / ${r.job ?? "windows"}`,
                   status: "failure",
                   target_url: link(r.id),
                   description:
-                    r.slow === true
-                      ? `${HEADROOM_FAILED}
-12.8 s of 30 s${r.electron === true ? " on Electron" : ""}: ${r.test} > is slow`
-                      : `FAIL  |in process| ${r.test?.includes(" > ") === true ? r.test : `${r.test} > breaks`}
+                    r.unnamed !== undefined
+                      ? CUT_SHORT_RECORD
+                      : `${r.electron === true ? `${ON_ELECTRON}\n` : ""}FAIL  |in process| ${r.test?.includes(" > ") === true ? r.test : `${r.test} > breaks`}
   AssertionError: red`,
                 })),
               ...[...(headroom.get(sha) ?? [])].map(([job, description]): Status => ({
@@ -522,18 +625,19 @@ export const fake = (): Fake => {
               }
               const sha = remoteRef(`refs/heads/${branch}`) ?? "";
               const file = inputs?.["file"] ?? "";
-              const alone = inputs?.["headroom"] === "alone";
               f.probeDispatches.push({
                 branch,
                 file,
                 runner: inputs?.["runner"] ?? "",
-                alone,
-                tests: inputs?.["tests"] ?? "",
                 runtime: inputs?.["runtime"] ?? "",
+                like: inputs?.["like"] ?? "",
               });
               const tree = files(sha);
               const broken = f.breaks.find(
-                (b) => b.test.split(" > ")[0] === file && b.files.every((x) => tree.includes(x)),
+                (b) =>
+                  b.queueOnly !== true &&
+                  b.test.split(" > ")[0] === file &&
+                  b.files.every((x) => tree.includes(x)),
               );
               runs.push({
                 id: ++ids,
@@ -542,11 +646,7 @@ export const fake = (): Fake => {
                 workflow,
                 created: clock.now,
                 ends: clock.now + (f.aloneMs ?? RUN_MS),
-                // A slow test fails a run alone only where it is asked for.
-                ending: () =>
-                  broken === undefined || (broken.headroom === true && !(alone && !f.quietAlone))
-                    ? "success"
-                    : "failure",
+                ending: () => (broken === undefined ? "success" : "failure"),
                 test: broken?.test,
               });
               return;
@@ -556,8 +656,9 @@ export const fake = (): Fake => {
           },
         },
         busy: () => f.busy,
-        testsRemoved: (folder, branch) => f.guard(folder, branch),
+        testsRemoved: (folder, branch, base) => f.guard(folder, branch, base),
         reviews: (folder, base, tip) => f.reviews(folder, base, tip),
+        privateHits: (folder, base, tip) => f.privateHits(folder, base, tip),
         staticCheck: (folder) => f.staticCheck(folder),
         heavySlot: (label) => f.heavySlot(label),
         relatedTests: (folder, files) => {
@@ -569,13 +670,46 @@ export const fake = (): Fake => {
         toolsTests: (folder, files) => f.toolsTests(folder, files),
         screensTests: (folder, files) => f.screensTests(folder, files),
         readingTests: (folder, files) => f.readingTests(folder, files),
+        reached: (folder, files) => f.reached(folder, files),
         lifts: (main, from, local) => f.lifts(main, from, local),
         toolsCheck: async (a) => {
           f.toolsCalls.push(a);
           return f.toolsCheck(a);
         },
-        staleBy: () => f.stale,
+        staleBy: () => {
+          if (f.stale instanceof Error) throw f.stale;
+          return f.stale;
+        },
         rerun: (next, stale, until) => f.rerun?.(next, stale, until),
+        startDriver: (main) => {
+          f.started.push(main);
+          if (f.drives) {
+            life.killed = false;
+            const c = caller(pid, { lines, errors, deps: undefined as unknown as LandDeps });
+            clock.driving(1);
+            // Started once the caller's own step ends, as a process starts.
+            const run = Promise.resolve()
+              .then(() => drive(main, c.deps))
+              .then((code) => {
+                if (code !== LANDED) gaveUp.push({ at: clock.now, code });
+                return code;
+              })
+              .catch((e: unknown) => {
+                if (e instanceof Crash) return -1;
+                errors.push(`the driver threw: ${String(e)}`);
+                threw.push(String(e));
+                return -1;
+              })
+              .finally(() => {
+                clock.driving(-1);
+                running.delete(run);
+              });
+            running.add(run);
+            f.driven.push(run);
+            drivenBy.set(pid, run);
+          }
+          return join(main, ".git", "land-queue", "driver.log");
+        },
         self: { pid, start: "Fri Nov 13 09:00:00 2026" },
         alive: (c) => !dead.has(c.pid),
         trace: (point) => {
@@ -583,8 +717,12 @@ export const fake = (): Fake => {
             f.between?.(point);
             return;
           }
+          // A killed process does nothing more: its driver, which may catch
+          // what a step throws and go on, meets the kill again at every point.
+          if (driver && life.killed) throw new Crash(`killed before ${point}`);
           if (f.kill?.(pid, point)) {
             dead.add(pid);
+            if (driver) life.killed = true;
             throw new Crash(`killed at ${point}`);
           }
         },
@@ -593,7 +731,8 @@ export const fake = (): Fake => {
           return f.pollMs;
         },
         sleep: async (ms) => {
-          await clock.sleep(ms);
+          await clock.sleep(ms, driver);
+          if (life.killed) throw new Crash("killed with its driver");
           reconnect();
           f.onSleep?.();
         },
@@ -622,13 +761,40 @@ export const fake = (): Fake => {
     },
     busy: false,
     probes: false,
-    quietAlone: false,
     aloneMs: undefined,
     probeDispatches: [],
     stale: undefined,
     rerun: undefined,
+    started: [],
+    drives: true,
+    driven: [],
+    driverOf: (c) => drivenBy.get(c.deps.self.pid) ?? Promise.resolve(0),
+    landed: async (branch, opts, dir, c) => {
+      const from = clock.now;
+      const joined = await land(branch, { ...opts, hold: false }, dir, c.deps);
+      if (joined !== LANDED) return joined;
+      const id = readState(main).state.entries.findLast((e) => e.branch === branch)?.id ?? 0;
+      // As `land --hold` does, it makes sure a driver runs every few minutes.
+      let ensured = clock.now;
+      for (;;) {
+        if (clock.now - ensured >= REENSURE_MS) {
+          ensured = clock.now;
+          ensureDriven(main, c.deps);
+        }
+        const v = readVerdict(main, branch);
+        if (v !== undefined && v.id >= id) {
+          // As `land --hold` prints it.
+          for (const l of v.lines) (v.code === LANDED ? c.lines : c.errors).push(l);
+          return v.code;
+        }
+        const gave = gaveUp.find((g) => g.at >= from);
+        if (gave !== undefined) return gave.code;
+        await c.deps.sleep(f.pollMs);
+      }
+    },
     guard: () => ({ ok: true, text: "" }),
     reviews: () => ["a fresh reviewer's thread"],
+    privateHits: () => ({ hits: [] }),
     staticCheck: () => ({ ok: true, text: "" }),
     heavySlot: async () => () => {},
     relatedTests: () => ({ ok: true, text: "" }),
@@ -639,6 +805,7 @@ export const fake = (): Fake => {
     screensTests: () => ({ run: [], left: 0 }),
     workflowRuns: [],
     readingTests: () => [],
+    reached: () => undefined,
     lifts: () => [],
     toolsCheck: async () => ({ kind: "passed", ms: 60_000, link: link(0) }),
     toolsCalls: [],
@@ -679,42 +846,60 @@ export const fake = (): Fake => {
  * the fake can't read them.
  */
 const MANUAL_INPUTS: ReadonlyMap<string, ReadonlyArray<string> | undefined> = new Map([
-  ["runner", ["docker", "windows", "windows-suite", "macos"]],
+  ["runner", ["docker", "queue", "windows", "windows-suite", "macos"]],
   ["file", undefined],
   ["name", undefined],
-  ["headroom", ["no", "alone"]],
-  ["tests", undefined],
   ["repeat", undefined],
   ["minutes", undefined],
   ["deadline", undefined],
   ["runtime", ["node", "electron"]],
+  ["like", ["journeys", "suite"]],
 ]);
 
-/** The line of the remote's post-receive hook that logs each ref a push moved, for the fake. */
-export let logPush: string;
+/** The drivers callers started that still run: a test may end before its last one does. */
+const running = new Set<Promise<number>>();
+/** What the drivers callers started threw this test, other than a kill's `Crash`. */
+let threw: Array<string> = [];
 
-/** Gives each test of the calling file a fresh repository, removed after it. */
+/** Gives each test of the calling file a fresh repository, removed after it and after the drivers its callers started end. */
 export const repos = (): void => {
   beforeEach(() => {
     root = realpathSync(mkdtempSync(join(tmpdir(), "land-")));
     remote = join(root, "forgejo.git");
     main = join(root, "main");
     outside = new Set();
-    logPush = `echo "$r $n" >> '${join(remote, "pushes.log")}'`;
     git(["init", "-q", "--bare", "-b", "next", remote]);
     git(["init", "-q", "-b", "next", main]);
+    // No automatic upkeep: git starts it as a process of its own after each
+    // commit, fetch and push, on both ends, and these repos live for one test.
+    // The remote keeps a reflog of every ref, which the fake reads its pushes
+    // from.  Written to the files, as a `git config` is a process too.
+    appendFileSync(
+      join(remote, "config"),
+      "[core]\n\tlogAllRefUpdates = always\n[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n[receive]\n\tautogc = false\n",
+    );
+    appendFileSync(
+      join(main, ".git", "config"),
+      "[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n",
+    );
     git(["remote", "add", "forgejo", remote], main);
     outside.add(commit(main, "base.txt", "base"));
     git(["push", "-q", "forgejo", "next"], main);
     git(["fetch", "-q", "forgejo"], main);
-    // post-receive runs once a push, where reference-transaction runs a
-    // shell for each of its phases: on Windows a shell's start is slow.
-    const hook = join(remote, "hooks", "post-receive");
-    writeFileSync(hook, `#!/bin/sh\nwhile read o n r; do\n${logPush}\ndone\n`);
-    chmodSync(hook, 0o755);
+    // The fake reads pushes from reflog files, which a remote of another ref
+    // backend (reftable) doesn't keep: refuse to run rather than see none.
+    if (!existsSync(join(remote, "logs", "refs", "heads", "next")))
+      throw new Error("the fake Forgejo needs the remote's reflog files (git's files ref backend)");
   });
 
-  afterEach(() => rmSync(root, { recursive: true, force: true }));
+  afterEach(async () => {
+    await Promise.all(running);
+    rmSync(root, { recursive: true, force: true });
+    const said = threw;
+    threw = [];
+    // A driver that throws once the test's checks are done fails it too.
+    if (said.length > 0) throw new Error(`a driver threw: ${said.join("; ")}`);
+  });
 };
 
 export const fulfilled = <T>(
@@ -751,9 +936,20 @@ export const notIdle = () =>
 
 /**
  * Rewrites the queue's state at once, as another caller's write does between
- * two looks of the caller under test; with `between`.
+ * two looks of the caller under test; with `between`.  On Forgejo, where the
+ * state lives, then in this clone's copy: a write to the copy alone is lost
+ * at the next fetch.  As the store writes (store.ts, `refresh` and
+ * `publish`), so a change there changes this too.
  */
 export const writeStateNow = (change: (s: State) => State, message: string): void => {
+  // Forgejo holds no state before the first write: the change starts it.
+  let started = true;
+  try {
+    git(["fetch", "--quiet", "--no-tags", "forgejo", `+${STATE_REF}:${STATE_REF}`], main);
+  } catch (e) {
+    if (!/couldn't find remote ref/i.test((e as Error).message)) throw e;
+    started = false;
+  }
   const { oid, state } = readState(main);
   const run = (args: ReadonlyArray<string>, input?: string) =>
     spawnSync("git", args, { cwd: main, input, encoding: "utf8" }).stdout.trim();
@@ -766,6 +962,16 @@ export const writeStateNow = (change: (s: State) => State, message: string): voi
     "-m",
     message,
   ]);
+  git(
+    [
+      "push",
+      "--quiet",
+      `--force-with-lease=${STATE_REF}:${started ? (oid ?? "") : ""}`,
+      "forgejo",
+      `${commit}:${STATE_REF}`,
+    ],
+    main,
+  );
   git(["update-ref", STATE_REF, commit, ...(oid === undefined ? [] : [oid])], main);
 };
 
@@ -785,7 +991,7 @@ export const landTwo = async (kill: number | string | undefined, firstRun: "neve
   const callers = [f.caller(10), f.caller(11)];
 
   await f.together(
-    ["a", "b"].map((x, i) => () => land(x, { keep: false }, dirs[i] ?? "", callers[i]!.deps)),
+    ["a", "b"].map((x, i) => () => f.landed(x, { keep: false }, dirs[i] ?? "", callers[i]!)),
   );
   const traced = points;
   f.kill = undefined;
@@ -795,9 +1001,9 @@ export const landTwo = async (kill: number | string | undefined, firstRun: "neve
     state.entries.every((e) => e.outcome !== undefined) && state.starting.length === 0;
   const driven = await drive(main, driver.deps);
   if (nothingWaits) {
-    // Both landed: a bare `pnpm land` has nothing to move and says so.
-    expect(driven).toBe(REFUSED);
-    expect(driver.errors.join("\n")).toContain("no entry waits in the queue");
+    // Both landed: a driver has nothing to move and says so.
+    expect(driven).toBe(LANDED);
+    expect(driver.lines.join("\n")).toContain("no entry waits in the queue");
   } else if (driven === NO_VERDICT) {
     // Killed between recording a dispatch and sending it: the queue stops
     // and says to run check.yml on queue by hand, as a person then does.
@@ -838,6 +1044,26 @@ export const sharing = (name: string): string => {
 };
 
 /**
+ * Puts `next` on `queue` as the queue's own earlier stack, whose run the fake
+ * holds going: every run on queue is one of the queue's stacks, and one the
+ * state never recorded is another driver's, which holds the queue.
+ */
+export const heldRun = async (): Promise<void> => {
+  git(["push", "-q", "--force", "forgejo", "next:queue"], main);
+  const held = git(["rev-parse", "next"], main).trim();
+  await transact(
+    main,
+    () => T0,
+    async () => {},
+    (s) => ({
+      state: { ...s, stacks: [...s.stacks, { sha: held, ids: [], tips: [], pushed: T0 }] },
+      lines: [`push ${held.slice(0, 10)} to queue (an earlier stack)`],
+      result: undefined,
+    }),
+  );
+};
+
+/**
  * Lands `names` at once on the shared clock, each from its own worktree,
  * while a run of next held by hand keeps queue busy.  With `apart`, each
  * joins one look at the queue (`POLL_MS`) after the one before, so no two
@@ -851,7 +1077,7 @@ export const whileRunGoes = async (
   make: (name: string) => string = (n) => branchWith(n, `${n}.test.ts`, n),
 ) => {
   const dirs = new Map(names.map((n) => [n, make(n)]));
-  git(["push", "-q", "forgejo", "next:queue"], main);
+  await heldRun();
   // They join before the held run ends, so they join while it is going.
   // One look per run: every caller looking four times a run spends the
   // test on git processes, not on what the queue decides.
@@ -862,7 +1088,7 @@ export const whileRunGoes = async (
       ({ n, c }, i) =>
         () =>
           after(c, apart ? i * POLL_MS : 0, () =>
-            land(n, { keep: true }, dirs.get(n) ?? "", c.deps),
+            f.landed(n, { keep: true }, dirs.get(n) ?? "", c),
           ),
     ),
   );

@@ -7,6 +7,7 @@
 import { codeKey } from "@arroxy/client/text";
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import { parsePlace } from "@arroxy/contract/base";
+import { takesNone } from "@arroxy/contract/choices";
 import {
   AudioLines,
   Captions,
@@ -214,9 +215,26 @@ function ValueItem({
   );
 }
 
-/** A row's action under its name: a link, not a button. */
-const rowLink =
-  "h-auto p-0 text-start text-xs leading-4 font-normal whitespace-normal underline-offset-2";
+/**
+ * A row's action under its source line, on the value that line names
+ * (Edit your defaults, Make … your default, Follow your defaults, Back to
+ * built in): a link, not a button, because it belongs to that line.
+ * DESIGN.md's exception to bare-text buttons, marked for the screen tests'
+ * check (`data-source-link`).
+ */
+function SourceLink({ className, ...props }: React.ComponentProps<typeof Button>) {
+  return (
+    <Button
+      variant="link"
+      data-source-link
+      className={cn(
+        "h-auto p-0 text-start text-xs leading-4 font-normal whitespace-normal underline-offset-2",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
 
 const kindText: Record<Kind, string> = {
   download: "text-primary",
@@ -581,9 +599,7 @@ export function ChoiceEditor({
               fold={
                 folded && !waiting
                   ? {
-                      names: rows.map((d) =>
-                        x.t(codeKey("value", `ChoiceKey.${d.key}`), { defaultValue: d.key }),
-                      ),
+                      rows: rows.length,
                       set: rows.filter((d) =>
                         changed
                           ? changed.has(d.key)
@@ -688,12 +704,11 @@ function ChoiceGroup({
   id: string;
   level: 3 | 4;
   /**
-   * Set: the group folds, naming its `names` and saying how many the layer
-   * sets (`set`) and how many the download's question asks (`asked`).
+   * Set: the group folds, saying how many of its `rows` the layer sets
+   * (`set`) and how many the download's question asks (`asked`), never the
+   * list of every choice it holds.
    */
-  fold?:
-    | { readonly names: ReadonlyArray<string>; readonly set: number; readonly asked: number }
-    | undefined;
+  fold?: { readonly rows: number; readonly set: number; readonly asked: number } | undefined;
   children: React.ReactNode;
 }) {
   const x = useText();
@@ -725,7 +740,7 @@ function ChoiceGroup({
                 <span id={`choices-${id}`}>{title}</span>
                 {fold.asked > 0 ? (
                   <span className="ms-1.5 font-normal text-warning">
-                    {fold.asked === fold.names.length
+                    {fold.asked === fold.rows
                       ? x.t("choices.asked.all")
                       : x.t("choices.asked.some", { count: fold.asked })}
                   </span>
@@ -735,11 +750,6 @@ function ChoiceGroup({
                     {x.t("choices.changed", { count: fold.set })}
                   </span>
                 ) : null}
-                {open || finding ? null : (
-                  <span className="block text-xs font-normal text-muted-foreground" dir="auto">
-                    {fold.names.join(", ")}
-                  </span>
-                )}
               </span>
             </CollapsibleTrigger>
           </Heading>
@@ -847,6 +857,9 @@ function ChoiceLine({
   // layers below the profile give it, so the control reads as unset.
   const gaveWay = value === "inherit";
   const isSet = value !== undefined && !gaveWay;
+  // A download's `none`: the choice off for it, whatever the layers below
+  // set. It reads as words, as no control can set it; Undo clears it.
+  const off = value === "none" && takesNone(def.key);
   const inherited = below?.mixed
     ? x.t("choices.mixed")
     : below && below.value !== undefined
@@ -858,6 +871,7 @@ function ChoiceLine({
     ...def.values,
     ...(isSet &&
     value !== "ask" &&
+    !off &&
     !def.values.some((v) => JSON.stringify(v) === JSON.stringify(value))
       ? [value]
       : []),
@@ -884,11 +898,12 @@ function ChoiceLine({
   const describedBy = describedOf(def.key, hint, note, inactive);
   // Its control sits on the label's line, not in a field below.
   const inline =
-    def.control !== "name" &&
-    def.control !== "buttons" &&
-    def.control !== "range" &&
-    def.control !== "languages" &&
-    several === undefined;
+    off ||
+    (def.control !== "name" &&
+      def.control !== "buttons" &&
+      def.control !== "range" &&
+      def.control !== "languages" &&
+      several === undefined);
   const hidden = useHidden(label);
   const kind = kindOf(isSet, here, below);
   const sourceLine = unapplied
@@ -987,13 +1002,12 @@ function ChoiceLine({
           <HintLine choice={def.key} hint={hint} />
           <InactiveLine choice={def.key} inactive={inactive} />
           {opens ? (
-            <Button
-              variant="link"
+            <SourceLink
               onClick={opens.go}
-              className={cn(rowLink, "block hover:text-foreground", kindText[kind])}
+              className={cn("block hover:text-foreground", kindText[kind])}
             >
               {opens.text}
-            </Button>
+            </SourceLink>
           ) : null}
           {note ? (
             <span id={noteId} className="block text-xs font-medium">
@@ -1003,36 +1017,21 @@ function ChoiceLine({
           {makeDefault || canGiveWay || gaveWay ? (
             <span className="mt-1 flex flex-wrap gap-x-3 gap-y-2">
               {makeDefault ? (
-                <Button
-                  variant="link"
-                  className={rowLink}
-                  onClick={makeDefault.run}
-                  title={x.t("choices.makeDefaultHint")}
-                >
+                <SourceLink onClick={makeDefault.run} title={x.t("choices.makeDefaultHint")}>
                   {named
                     ? x.t("choices.makeValueDefault", { value: named })
                     : x.t("choices.makeDefault")}
-                </Button>
+                </SourceLink>
               ) : null}
               {canGiveWay ? (
-                <Button
-                  variant="link"
-                  className={rowLink}
-                  onClick={() => set("inherit")}
-                  title={x.t("choices.useMyDefaultHint")}
-                >
+                <SourceLink onClick={() => set("inherit")} title={x.t("choices.useMyDefaultHint")}>
                   {x.t("choices.useMyDefault")}
-                </Button>
+                </SourceLink>
               ) : null}
               {gaveWay ? (
-                <Button
-                  variant="link"
-                  className={rowLink}
-                  onClick={() => set(undefined)}
-                  title={x.t("choices.backToBuiltInHint")}
-                >
+                <SourceLink onClick={() => set(undefined)} title={x.t("choices.backToBuiltInHint")}>
                   {x.t("choices.backToBuiltIn")}
-                </Button>
+                </SourceLink>
               ) : null}
             </span>
           ) : null}
@@ -1049,7 +1048,11 @@ function ChoiceLine({
             </span>
           ) : null}
         </div>
-        {def.control === "switch" ? (
+        {off ? (
+          <span className="text-end choices-narrow:flex-1 choices-narrow:text-start">
+            {show(def.key, value)}
+          </span>
+        ) : def.control === "switch" ? (
           // Automatic, On, Off or Ask: a user-set Off overrides the layers below, where Automatic leaves it to them.
           <div className="flex w-60 min-w-fit choices-narrow:w-auto choices-narrow:flex-1">
             <ToggleGroup
@@ -1191,7 +1194,7 @@ function ChoiceLine({
           <RotateCcw aria-hidden />
         </Button>
       </div>
-      {def.control === "buttons" ? (
+      {off ? null : def.control === "buttons" ? (
         // What the layers beneath give first, in the buttons' own words, which unsets it here.
         <ButtonsField
           choice={def.key}

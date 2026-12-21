@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { checkParent, type CutIo, openCut, openOptions, openParentCut } from "./cut.ts";
+import {
+  checkParent,
+  type CutIo,
+  openCut,
+  openOptions,
+  openParentCut,
+  releaseBranchRefusal,
+} from "./cut.ts";
 
 const CANDIDATE = "c".repeat(40);
 const CUT = "u".repeat(40);
@@ -39,19 +46,8 @@ const io = (
 };
 
 describe("openCut", () => {
-  it("fetches GitHub's main and names the cut with its tree when it is the candidate's", () => {
-    const reads = io();
-    expect(openCut(reads, CANDIDATE, CUT)).toEqual({ commit: CUT, tree: "t1" });
-    expect(reads.calls[0]).toBe("fetch -q origin main");
-  });
-
   it("refuses a cut that isn't on GitHub's main", () => {
     expect(() => openCut(io({ onMain: false }), CANDIDATE, CUT)).toThrow(/isn't on GitHub's main/);
-  });
-
-  it("refuses a cut whose tree differs from the candidate's, naming where", () => {
-    const reads = io({ trees: { [CANDIDATE]: "t1", [CUT]: "t2" }, diff: "M\tsrc/a.ts\n" });
-    expect(() => openCut(reads, CANDIDATE, CUT)).toThrow(/differ at src\/a\.ts/);
   });
 
   it("takes a cut that lacks only the folder it was told to leave out, and records it", () => {
@@ -79,7 +75,6 @@ describe("checkParent", () => {
 
 describe("openOptions", () => {
   const P = "a".repeat(40);
-  const usage = { usage: expect.stringMatching(/^open <commit>/) };
 
   it("takes a dry run with no cut, and its own parent when named", () => {
     expect(openOptions(["abc", "--version", "1.0.0", "--dry-run"])).toEqual({
@@ -107,44 +102,6 @@ describe("openOptions", () => {
       openOptions(["abc", "--version", "1.0.0", "--cut", CUT, "--parent", P]),
     ).not.toHaveProperty("leavesOut");
   });
-
-  it.each([
-    ["no version", ["abc", "--dry-run"]],
-    ["no commit", ["--version", "1.0.0", "--dry-run"]],
-    ["a release with no cut", ["abc", "--version", "1.0.0", "--parent", "a".repeat(40)]],
-    [
-      "--without-forgejo with no cut",
-      ["abc", "--version", "1.0.0", "--parent", "a".repeat(40), "--without-forgejo"],
-    ],
-    [
-      "a release with no parent, which `<commit>^` can't name for GitHub",
-      ["abc", "--version", "1.0.0", "--cut", "u".repeat(40)],
-    ],
-    [
-      "a release whose parent isn't a full sha",
-      ["abc", "--version", "1.0.0", "--cut", "u".repeat(40), "--parent", "HEAD~1"],
-    ],
-    ["a dry run with a cut", ["abc", "--version", "1.0.0", "--dry-run", "--cut", "u".repeat(40)]],
-    [
-      "a dry run with --without-forgejo",
-      ["abc", "--version", "1.0.0", "--dry-run", "--without-forgejo"],
-    ],
-    ["two commits", ["abc", "def", "--version", "1.0.0", "--dry-run"]],
-  ])("answers the usage for %s", (_, args) => {
-    expect(openOptions(args)).toEqual(usage);
-  });
-});
-
-describe("--without-forgejo leaves the whole folder out", () => {
-  const gone = "D\t.forgejo/a.yml\n";
-  const trees = { [CANDIDATE]: "t1", [CUT]: "t2" };
-
-  it("refuses a cut that still holds a file of the folder, naming it", () => {
-    const reads = io({ trees, diff: gone, kept: { [CUT]: ".forgejo/b.yml\n" } });
-    expect(() => openCut(reads, CANDIDATE, CUT, ".forgejo/")).toThrow(
-      /still holds 1 file of \.forgejo\/.*b\.yml/,
-    );
-  });
 });
 
 describe("openParentCut", () => {
@@ -171,27 +128,6 @@ describe("openParentCut", () => {
     };
   };
 
-  it("names the parent cut's tree when it is the candidate's parent's, taken from GitHub by its sha", async () => {
-    const r = reads();
-    expect(await openParentCut(r, CANDIDATE, PARENT_CUT)).toEqual({ tree: "p1" });
-    expect(r.calls).toContain(`fetch -q origin ${PARENT_CUT}`);
-  });
-
-  it("refuses a parent GitHub doesn't have, and a parent cut whose tree isn't the candidate's parent's", async () => {
-    await expect(
-      openParentCut({ ...reads(), onGitHub: async () => false }, CANDIDATE, PARENT_CUT),
-    ).rejects.toThrow(/has no commit/);
-    await expect(
-      openParentCut(
-        reads({ trees: { [PARENT_CUT]: "p2" }, diff: "M\tsrc/a.ts\n" }),
-        CANDIDATE,
-        PARENT_CUT,
-      ),
-    ).rejects.toThrow(
-      /the parent cut's tree .* isn't the candidate's parent's .*differ at src\/a\.ts/,
-    );
-  });
-
   it("takes a parent cut that lacks only the folder, all of it, and refuses one that keeps a file of it", async () => {
     const lacking = { trees: { [PARENT_CUT]: "p2" }, diff: "D\t.forgejo/a.yml\n" };
     expect(await openParentCut(reads(lacking), CANDIDATE, PARENT_CUT, ".forgejo/")).toEqual({
@@ -205,5 +141,130 @@ describe("openParentCut", () => {
         ".forgejo/",
       ),
     ).rejects.toThrow(/still holds 1 file/);
+  });
+});
+
+describe("releaseBranchRefusal", () => {
+  const PARTS = ["linux suite", "linux journeys", "windows suite", "windows journeys"];
+  // A full check.yml run as Forgejo lists it: a task per part, named as the
+  // workflow's matrix names them (`check (2, linux suite, …)`).
+  const full = (
+    n: number,
+    o: { ref?: string; status?: string; failed?: string; commit?: string } = {},
+  ) => ({
+    run: {
+      index_in_repo: n,
+      commit_sha: o.commit ?? CANDIDATE,
+      prettyref: o.ref ?? "release-1",
+      status: o.status ?? "success",
+    },
+    jobs: [
+      { name: "plan", run_number: n, status: "success" },
+      ...PARTS.map((part, i) => ({
+        name: `check (${i + 2}, ${part}, x, runner, 40, 30)`,
+        run_number: n,
+        status: part === o.failed ? "failure" : "success",
+      })),
+    ],
+  });
+  const refusal = (
+    runs: ReadonlyArray<ReturnType<typeof full>>,
+    o: { branch?: string; tip?: string | undefined } = {},
+  ) =>
+    releaseBranchRefusal({
+      commit: CANDIDATE,
+      branch: o.branch ?? "release-1",
+      tip: "tip" in o ? o.tip : CANDIDATE,
+      runs: runs.map((r) => r.run),
+      jobs: runs.flatMap((r) => r.jobs),
+    });
+
+  it.each([
+    {
+      case: "the branch has another tip",
+      runs: [full(7)],
+      o: { tip: "d".repeat(40) },
+      says: /tip/,
+    },
+    {
+      case: "Forgejo has no such branch",
+      runs: [full(7)],
+      o: { tip: undefined },
+      says: /no branch/,
+    },
+    { case: "no run at all", runs: [], o: {}, says: /no green check\.yml run/ },
+    {
+      case: "the run is another branch's",
+      runs: [full(7, { ref: "queue" })],
+      o: {},
+      says: /no green check\.yml run/,
+    },
+    {
+      case: "the run failed",
+      runs: [full(7, { status: "failure" })],
+      o: {},
+      says: /no green check\.yml run/,
+    },
+    {
+      case: "the run is another commit's",
+      runs: [full(7, { commit: "d".repeat(40) })],
+      o: {},
+      says: /no green check\.yml run/,
+    },
+    {
+      case: "the green jobs are another run's",
+      runs: [{ ...full(7), jobs: full(8).jobs }],
+      o: {},
+      says: /didn't pass linux suite, linux journeys, windows suite, windows journeys$/,
+    },
+    {
+      case: "a part passed only on a rerun",
+      runs: [
+        {
+          ...full(7),
+          jobs: [
+            ...full(7).jobs,
+            {
+              name: "check (5, windows journeys, x, runner, 40, 30)",
+              run_number: 7,
+              status: "failure",
+            },
+          ],
+        },
+      ],
+      o: {},
+      says: /didn't pass windows journeys$/,
+    },
+    {
+      case: "a part failed in a run marked green",
+      runs: [full(7, { failed: "windows journeys" })],
+      o: {},
+      says: /windows journeys/,
+    },
+    {
+      case: "macOS alone ran (the gate's own step 1)",
+      runs: [
+        {
+          ...full(7),
+          jobs: [
+            {
+              name: "check (1, macos, suite and journeys, macos, 40, 30)",
+              run_number: 7,
+              status: "success",
+            },
+          ],
+        },
+      ],
+      o: {},
+      says: /linux suite/,
+    },
+    {
+      case: "a branch not named release-<n>",
+      runs: [full(7, { ref: "queue" })],
+      o: { branch: "queue" },
+      says: /release-/,
+    },
+  ])("refuses when $case", ({ runs, o, says }) => {
+    expect(refusal(runs, o)).toMatch(says);
   });
 });

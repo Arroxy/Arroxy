@@ -3,7 +3,14 @@
 // Shows: queue, settings.
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";
-import { allChoices, journey, pasteRow, routeCore, usePlainProfile } from "./journey.ts";
+import {
+  allChoices,
+  journey,
+  pasteRow,
+  routeCore,
+  usePlainProfile,
+  pasteLinks,
+} from "./journey.ts";
 import { answer } from "./shell.ts";
 import { expect, launch } from "./window.ts";
 
@@ -51,9 +58,7 @@ test("in the app, links the clipboard watch offers go into the link box after wh
 test("a paste's choice the core refuses goes back, the toast saying why in the window's words, never the core's values for a choice its menu offers", async () => {
   const { page, scenario } = await journey(browser, "fresh");
   await usePlainProfile(scenario.data);
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("http://fixture.test/item/subtitled");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/subtitled");
   await expect(pasteRow(page, /subtitled/)).toContainText("Looked up, ready to download");
   const core = await routeCore(page);
   await allChoices(page);
@@ -115,9 +120,7 @@ test("The paste's choices whose Automatic values the core refuses to work out sa
       ],
     },
   );
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("http://fixture.test/item/subtitled");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/subtitled");
   await expect(pasteRow(page, /subtitled/)).toContainText("Looked up, ready to download");
   await allChoices(page);
   const alert = page.getByRole("alert").filter({ hasText: "unset choices" });
@@ -131,9 +134,7 @@ test("The paste's choices whose Automatic values the core refuses to work out sa
 
 test("a paste's Download the core refuses keeps its links, the toast saying why in the window's words with what the choice takes", async () => {
   const { page } = await journey(browser, "fresh");
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("http://fixture.test/item/subtitled");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/subtitled");
   const row = pasteRow(page, /subtitled/);
   await expect(row).toContainText("Looked up, ready to download");
   const core = await routeCore(page);
@@ -152,9 +153,7 @@ test("a paste's Download the core refuses keeps its links, the toast saying why 
       },
     ],
   });
-  await row
-    .getByRole("button", { name: "Download this video", exact: true, disabled: false })
-    .click();
+  await page.getByRole("button", { name: "Download", exact: true, disabled: false }).click();
   await expect(page.locator("[data-sonner-toast]")).toHaveText(
     /^Not saved\s*Not a value this core accepts \(takes an absolute path, or one under ~\/\)$/,
   );

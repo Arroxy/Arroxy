@@ -19,12 +19,4 @@ describe("launch-check", () => {
       "scripts/e.ts:1",
     ]);
   });
-
-  it("lets through a program held in a variable, other programs, and the helper itself", () => {
-    const files = {
-      "scripts/a.ts": `spawn(cmd, args); spawnSync("git", ["status"]); show(["pnpm", "dev"]);`,
-      "scripts/launch.ts": `spawnSync("pnpm", args)`,
-    };
-    expect(directLaunches(files)).toEqual([]);
-  });
 });

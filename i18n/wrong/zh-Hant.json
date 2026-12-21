@@ -1,0 +1,73 @@
+{
+  "video": [
+    "視頻"
+  ],
+  "sound": [
+    "音頻"
+  ],
+  "audio": [
+    "音頻"
+  ],
+  "folder": [
+    "文件夾"
+  ],
+  "subfolder": [
+    "文件夾"
+  ],
+  "link": [
+    "鏈接"
+  ],
+  "computer": [
+    "計算機"
+  ],
+  "quality": [
+    "質量"
+  ],
+  "account": [
+    "賬戶",
+    "賬號"
+  ],
+  "drive": [
+    "磁盤"
+  ],
+  "playlist": [
+    "播放列表"
+  ],
+  "command line": [
+    "命令行"
+  ],
+  "shortcut": [
+    "快捷鍵"
+  ],
+  "download shortcut": [
+    "快捷鍵"
+  ],
+  "file name": [
+    "文件名"
+  ],
+  "details": [
+    "信息"
+  ],
+  "bitrate": [
+    "碼率"
+  ],
+  "recording": [
+    "錄像"
+  ],
+  "screenshot": [
+    "截屏"
+  ],
+  "thumbnail": [
+    "縮略圖"
+  ],
+  "queue": [
+    "隊列"
+  ],
+  "tab": [
+    "標籤頁",
+    "選項卡"
+  ],
+  "post": [
+    "帖子"
+  ]
+}

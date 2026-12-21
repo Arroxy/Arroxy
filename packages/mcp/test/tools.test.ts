@@ -14,7 +14,10 @@ import { unwrap } from "../src/untrusted.ts";
 import { instructions } from "../src/server.ts";
 import { Result } from "effect";
 import { AddPayload } from "@arroxy/contract/writes";
+import { PlanPayload } from "@arroxy/contract/plan";
 import { decodeStrict } from "@arroxy/contract/decode";
+import { offInRelease, areaParts } from "@arroxy/contract/areas";
+import { contractJsonSchema } from "@arroxy/contract/served";
 
 type Sent = { readonly method: string; readonly payload: any };
 
@@ -53,82 +56,29 @@ const cancel = {
   batch: [{ ref: { _tag: "task", id: "t1" }, revision: "3", patch: { want: "cancelled" } }],
 };
 
-describe("the eight tools", () => {
-  it("are describe, plan, add, get, find, wait, write and delete, only delete marked destructive", () => {
-    expect(tools.map((t) => t.name)).toEqual([
-      "describe",
-      "plan",
-      "add",
-      "get",
-      "find",
-      "wait",
-      "write",
-      "delete",
-    ]);
-    expect(tools.filter((t) => t.annotations.destructiveHint === true).map((t) => t.name)).toEqual([
-      "delete",
-    ]);
-    expect(tools.filter((t) => t.annotations.readOnlyHint === true).map((t) => t.name)).toEqual([
-      "describe",
-      "plan",
-      "get",
-      "find",
-      "wait",
-    ]);
-  });
-
-  it("take shallow schemas from the contract: add requires its key, get its ref", () => {
-    expect((tool("add").inputSchema as any).required).toContain("key");
-    expect((tool("get").inputSchema as any).required).toEqual(["ref"]);
-    expect(Object.keys((tool("find").inputSchema as any).properties)).toEqual(
-      expect.arrayContaining(["of", "fields", "groupBy", "sort", "page"]),
-    );
-    for (const t of tools) expect(JSON.stringify(t.inputSchema).length).toBeLessThan(4_000);
-  });
-});
-
 describe("write and delete", () => {
-  it("send an action's call with its slots filled, write adding noDelete to an edit and delete never", async () => {
-    const asked = {
-      call: { ...cancel, batch: [{ ...cancel.batch[0], patch: { choices: { folder: "" } } }] },
-      fill: [{ at: ["batch", 0, "patch", "choices", "folder"], value: "/music" }],
-    };
-    const w = recording();
-    await run("write", asked, w.core);
-    expect(w.sent).toEqual([
-      {
-        method: "edit",
-        payload: {
-          batch: [{ ...cancel.batch[0], patch: { choices: { folder: "/music" } } }],
-          noDelete: true,
-        },
-      },
-    ]);
-    const d = recording();
-    await run("delete", asked, d.core);
-    expect(d.sent[0]!.payload["noDelete"]).toBeUndefined();
+  // An action's slots name a need; an agent learns what each takes, such as
+  // `false` in a feedback send's diagnostics, from the tool, with no core.
+  it("say what each slot need takes, as the contract says it", () => {
+    const needs = (contractJsonSchema() as any)["$defs"]["SlotNeed"]["x-values"] as Record<
+      string,
+      string
+    >;
+    for (const name of ["write", "delete"]) {
+      const fill = (tool(name).inputSchema as any).properties.fill.description as string;
+      for (const [need, meaning] of Object.entries(needs))
+        expect(fill).toContain(`${JSON.stringify(need)}: ${meaning}`);
+    }
   });
 
-  it("send an edit's payload, and a remove's only through delete, write refusing a remove before any call", async () => {
-    const edit = { batch: [{ ref: { _tag: "queue" }, patch: { want: "paused" } }] };
+  // A vote has no tool of its own: write sends it as any edit (ARCHITECTURE.md, Agents).
+  it("send a vote for a language through write, as the edit it is", async () => {
+    const edit = {
+      batch: [{ ref: { _tag: "vote" }, patch: { kind: "language", code: "hu" } }],
+    };
     const w = recording();
     await run("write", { edit }, w.core);
     expect(w.sent).toEqual([{ method: "edit", payload: { ...edit, noDelete: true } }]);
-
-    const remove = { batch: [{ ref: { _tag: "task", id: "t1" } }] };
-    const refused = await run("write", { remove }, w.core);
-    expect(refused.result.isError).toBe(true);
-    expect(JSON.stringify(refused.result.structuredContent)).toContain("delete tool");
-    expect(w.sent).toHaveLength(1);
-
-    const d = recording();
-    await run("delete", { remove }, d.core);
-    expect(d.sent).toEqual([{ method: "remove", payload: remove }]);
-
-    // An action's call that is a remove gets noDelete from write: the core refuses it when it deletes.
-    const viaCall = recording();
-    await run("write", { call: { _tag: "remove", ...remove } }, viaCall.core);
-    expect(viaCall.sent).toEqual([{ method: "remove", payload: { ...remove, noDelete: true } }]);
   });
 
   it("send a call or a ref read from a wrapped answer as the core wrote it", async () => {
@@ -151,7 +101,7 @@ describe("write and delete", () => {
       core,
     );
     expect(sent.map((x) => x.payload)).toEqual([
-      { inputs: [{ _tag: "link", url }], page: { limit: 10 } },
+      { inputs: [{ _tag: "link", url }], noDelete: true, page: { limit: 10 } },
       { ref: { _tag: "entry", list: { site: "s", id: "l" }, at: { number: "S01E02" } } },
     ]);
   });
@@ -171,37 +121,103 @@ describe("write and delete", () => {
     expect(sent).toEqual([]);
   });
 
-  it("answer the core's refusal as it sent it, marked an error", async () => {
-    const refusal = { _tag: "unsupported", message: "would delete", problems: [] };
-    const core: Core = {
+  it("answer the core's refusal as it sent it, marked an error, a get of what the core turns off and a wait on a task it has none of included", async () => {
+    const refusing = (refusal: { readonly [k: string]: unknown }): Core => ({
       call: async () => {
         throw new CallFailed(refusal);
       },
       close: async () => {},
-    };
-    const r = await run("write", { call: cancel }, core);
+    });
+    const refusal = { _tag: "unsupported", message: "would delete", problems: [] };
+    const r = await run("write", { call: cancel }, refusing(refusal));
     expect(r.result).toMatchObject({ isError: true, structuredContent: refusal });
     expect(r.outdated).toBe(false);
+    // A ref describe doesn't list still reaches the core, which says why it refuses.
+    const off = {
+      _tag: "not_built",
+      message: "Known to this core but not built yet",
+      problems: [{ path: ["ref"], code: "not_built", message: "an area this core turns off" }],
+    };
+    const page = await run("get", { ref: { _tag: "site_page", address: "a" } }, refusing(off));
+    expect(page.result).toMatchObject({ isError: true, structuredContent: off });
+    expect(page.outdated).toBe(false);
+    // A mistyped id is no wait that ended.
+    const none = {
+      _tag: "invalid",
+      message: "Some values aren't ones this core accepts",
+      problems: [{ path: ["ref"], code: "not_found", message: "No such record" }],
+    };
+    const wait = await run("wait", { ref: { _tag: "task", id: "t_nope" } }, refusing(none));
+    expect(wait.result).toMatchObject({ isError: true, structuredContent: none });
   });
 });
 
 describe("the reads", () => {
-  it("never answer the schema whole, which describe serves in parts", async () => {
-    const { core, sent } = recording();
-    const r = await run("get", { ref: { _tag: "schema" } }, core);
-    expect(r.result.isError).toBe(true);
-    expect(JSON.stringify(r.result.structuredContent)).toContain("describe");
-    expect(sent).toEqual([]);
+  it("describe no type a release's core turns off, as the core it ships with serves none", async () => {
+    const index = (await run("describe", {}, recording().core)).result.structuredContent;
+    const types = (index.types as ReadonlyArray<{ type: string }>).map((t) => t.type);
+    expect(types).toContain("task");
+    for (const area of offInRelease)
+      for (const ref of areaParts[area].refs) {
+        expect(types).not.toContain(ref);
+        const one = await run("describe", { type: ref }, recording().core);
+        expect(one.result.isError, ref).toBe(true);
+      }
   });
 
-  it("cut a wait to what a host's tool timeout allows, saying so", async () => {
-    const { core, sent } = recording(() => ({ settled: false, groups: [] }));
-    const cut = await run("wait", { ref: { _tag: "task", id: "t1" }, timeout: 3_600_000 }, core);
-    await run("wait", { ref: { _tag: "task", id: "t1" } }, core);
-    const short = await run("wait", { ref: { _tag: "task", id: "t1" }, timeout: 1_000 }, core);
-    expect(sent.map((s) => s.payload.timeout)).toEqual([WAIT_LIMIT_MS, WAIT_LIMIT_MS, 1_000]);
-    expect(cut.result.structuredContent).toMatchObject({ cutTo: WAIT_LIMIT_MS });
-    expect(short.result.structuredContent!["cutTo"]).toBeUndefined();
+  it("describe a section alone, a type's actions, filters or fields, as all that section holds, as the type's whole view shows it", async () => {
+    const whole = (await run("describe", { type: "task" }, recording().core)).result
+      .structuredContent;
+    for (const section of ["actions", "filters", "fields"]) {
+      const one = await run("describe", { type: "task", path: [section] }, recording().core);
+      expect(one.result.isError, section).toBeUndefined();
+      const got = one.result.structuredContent;
+      expect(got, section).toEqual(
+        section === "actions"
+          ? { type: "task", actions: whole.actions }
+          : section === "filters"
+            ? { type: "task", filters: whole.find.filters }
+            : { type: "task", variants: whole.variants },
+      );
+    }
+  });
+
+  it("find takes a sign-in list's every, which describe names among its filters, and sends it to the core as given", async () => {
+    const got = await run("describe", { type: "signin", path: ["filters"] }, recording().core);
+    const filters = got.result.structuredContent.filters as ReadonlyArray<{ key: string }>;
+    expect(filters.map((f) => f.key)).toContain("every");
+    const r = recording(() => ({ _tag: "records", records: [], actions: [] }));
+    const of = { _tag: "signin", where: { every: true } };
+    await run("find", { of }, r.core);
+    expect(r.sent[0]).toMatchObject({ method: "find", payload: { of } });
+  });
+
+  it("describe the queue's actions marking those only one of its notices offers", async () => {
+    const queue = (await run("describe", { type: "queue" }, recording().core)).result
+      .structuredContent;
+    const on = new Map(
+      (queue.actions as ReadonlyArray<{ code: string; onNotice?: boolean }>).map((a) => [
+        a.code,
+        a.onNotice,
+      ]),
+    );
+    expect([on.get("dismiss"), on.get("star_on_github")]).toEqual([true, true]);
+    expect([on.get("pause_downloads"), on.get("update")]).toEqual([undefined, undefined]);
+    const one = await run(
+      "describe",
+      { type: "queue", path: ["actions", "dismiss"] },
+      recording().core,
+    );
+    expect(one.result.structuredContent).toMatchObject({ action: "dismiss", onNotice: true });
+  });
+
+  // Feedback has no tool of its own: the record offers its send (ARCHITECTURE.md, Agents).
+  it("describe the feedback record's send as its action, which carries a call", async () => {
+    const feedback = (await run("describe", { type: "feedback" }, recording().core)).result
+      .structuredContent;
+    expect(feedback.actions).toEqual([
+      expect.objectContaining({ code: "send_report", carries: "call" }),
+    ]);
   });
 
   it("name the next call from a wait's answer by its shape: wait again unsettled, else find those on a person, else find the waited tasks", async () => {
@@ -250,7 +266,7 @@ describe("the reads", () => {
     ]);
   });
 
-  it("keep a page of records under the result limit by asking for fewer, never cutting one", async () => {
+  it("keep a page of records under the result limit by asking for fewer, never cutting one, and a lone record over it without its biggest fields, each named with the get that reads it, a projection whole or too big", async () => {
     const record = { text: "x".repeat(3_000) };
     const { core, sent } = recording((s) => ({
       records: Array.from({ length: s.payload.page.limit }, () => record),
@@ -270,13 +286,61 @@ describe("the reads", () => {
     expect((last.result.content[0] as { text: string }).text.length).toBeLessThanOrEqual(
       RESULT_LIMIT,
     );
-    // One record over the limit is said, not cut.
+    // A lone record over the limit comes as get fits it, beside the page's own fields.
+    const ref = { _tag: "task", id: "t1" };
+    const lone = recording(() => ({
+      _tag: "records",
+      records: [{ _tag: "task", ref, state: "x".repeat(22_000), steps: [] }],
+      total: 1,
+    }));
+    const fit = await run("find", { of: { _tag: "task", where: {} } }, lone.core);
+    expect((fit.result.content[0] as { text: string }).text.length).toBeLessThanOrEqual(
+      RESULT_LIMIT,
+    );
+    expect(fit.result.structuredContent).toEqual({
+      _tag: "records",
+      records: [
+        {
+          _tag: "task",
+          ref,
+          steps: [],
+          omitted: [
+            { field: "state", read: { tool: "get", arguments: { ref, fields: ["state"] } } },
+          ],
+        },
+      ],
+      total: 1,
+    });
+    // The rest of the page leaves the record less room: a first page's actions or a next page.
+    const roomy = recording(() => ({
+      _tag: "records",
+      records: [{ _tag: "task", ref, state: "x".repeat(22_000), steps: "x".repeat(19_500) }],
+      next: "n".repeat(1_000),
+    }));
+    const less = await run("find", { of: { _tag: "task", where: {} } }, roomy.core);
+    expect((less.result.content[0] as { text: string }).text.length).toBeLessThanOrEqual(
+      RESULT_LIMIT,
+    );
+    const [kept] = (less.result.structuredContent as { records: ReadonlyArray<any> }).records;
+    expect(kept.omitted.map((o: any) => o.field)).toEqual(["state", "steps"]);
+    // A projection is the agent's own pick of fields: whole or too big.
+    const picked = recording(() => ({
+      _tag: "projected",
+      projected: [{ type: "task", ref, fields: { state: "x".repeat(25_000) } }],
+    }));
+    const pick = await run(
+      "find",
+      { of: { _tag: "task", where: {} }, fields: ["state"] },
+      picked.core,
+    );
+    expect(pick.result.structuredContent).toMatchObject({ code: "too_big" });
+    // One record with nothing to name it by is said, not cut.
     const huge = recording(() => ({ records: [{ text: "x".repeat(25_000) }] }));
     const over = await run("find", { of: { _tag: "task", where: {} } }, huge.core);
     expect(over.result.isError).toBe(true);
     expect(over.result.structuredContent).toMatchObject({
       code: "too_big",
-      message: expect.stringContaining("dotted path in find's fields"),
+      message: expect.stringContaining("dotted path in get's or find's fields"),
     });
     // An add that took effect is never an error for its answer's size: the agent needs its refs.
     const added = await run(
@@ -292,59 +356,62 @@ describe("the reads", () => {
   });
 });
 
-describe("an add", () => {
-  // An add's answer can't be asked again, since it took effect, so the
-  // adapter asks for a page of its tasks and the core says how many it made.
-  it("asks for a page of its tasks, the agent's own kept to the most a result takes", async () => {
-    const adds = recording(() => ({ tasks: [], made: { count: 0, of: {} } }));
-    await run("add", { key: "k", inputs: [] }, adds.core);
-    await run("add", { key: "k2", inputs: [], page: { limit: 500 } }, adds.core);
-    await run("add", { key: "k3", inputs: [], page: { limit: 3, after: "x" } }, adds.core);
-    expect(adds.sent.map((s) => s.payload.page)).toEqual([
-      { limit: 10 },
-      { limit: 50 },
-      { limit: 3 },
-    ]);
-  });
-
-  it("offered by a record and sent through write, such as a channel's videos, asks for a page of its tasks too", async () => {
-    const adds = recording(() => ({ tasks: [], made: { count: 0, of: {} } }));
-    const offered = {
-      _tag: "add",
-      key: "k",
-      inputs: [{ _tag: "link", url: "https://fake.test/c" }],
-    };
-    await run("write", { call: offered }, adds.core);
-    expect(adds.sent).toEqual([
-      {
-        method: "add",
-        payload: { key: "k", inputs: offered.inputs, page: { limit: 10 } },
-      },
-    ]);
-  });
-});
-
-describe("troubles", () => {
-  it("get of the queue gives each trouble as the core counts it, its code and what it is about as Arroxy's own words and its set's ref whole, so find on that ref reaches its fixes", async () => {
-    // Hand-written, modeled on the queue's troubles (records.ts `troubles`; refs.ts `Trouble`).
-    const of = {
+describe("get", () => {
+  it("answers a record whole when it fits, else without its biggest parts, biggest first, opening a field too big to read alone that a dotted path splits, each named with the get of its field or dotted path, sends the agent's own fields to the core, and says one its name alone passes is too big", async () => {
+    const ref = { _tag: "task", id: "t1" };
+    const record = {
       _tag: "task",
-      where: { section: ["needsYou"], trouble: [{ of: "hold", code: "sign_in", about: "vimeo" }] },
+      ref,
+      revision: "1",
+      message: "A task: asking",
+      state: {
+        _tag: "queued",
+        question: { plan: { x: "x".repeat(15_000) }, offer: { x: "x".repeat(9_000) } },
+      },
+      // Too big to read alone, and no dotted path splits them: an array, and keys a path can't name.
+      steps: ["x".repeat(20_500)],
+      resolved: { "container.audio": "x".repeat(21_000) },
     };
-    const trouble = {
-      key: { section: "needsYou", trouble: of.where.trouble[0] },
-      count: 12,
-      of,
-    };
-    const { core, sent } = recording((s) =>
-      s.method === "get"
-        ? { _tag: "queue", ref: { _tag: "queue" }, troubles: [trouble], actions: [] }
-        : { _tag: "records", records: [], actions: [] },
+    // One that fits comes with every field the core sent, nothing omitted.
+    const small = { ...record, state: { _tag: "queued" }, steps: [], resolved: {} };
+    const whole = await run("get", { ref }, recording(() => small).core);
+    expect(Object.keys(whole.result.structuredContent as object)).toEqual(Object.keys(small));
+    const got = await run("get", { ref }, recording(() => record).core);
+    const text = (got.result.content[0] as { text: string }).text;
+    expect(text.length).toBeLessThanOrEqual(RESULT_LIMIT);
+    expect(got.result.isError).toBeUndefined();
+    const { omitted, ...kept } = got.result.structuredContent as Record<string, any>;
+    // The state, too big to read alone, stays with its tag, opened; the others go whole, the biggest first.
+    expect(Object.keys(kept)).toEqual(["_tag", "ref", "revision", "message", "state"]);
+    expect(kept["state"]["_tag"]).toBe("queued");
+    expect(Object.keys(kept["state"]["question"])).toEqual(["offer"]);
+    expect(omitted).toEqual(
+      ["resolved", "steps", "state.question.plan"].map((field) => ({
+        field,
+        read: { tool: "get", arguments: { ref, fields: [field] } },
+      })),
     );
-    const got = await run("get", { ref: { _tag: "queue" } }, core);
-    expect(got.result.structuredContent.troubles).toEqual([trouble]);
-    await run("find", { of: got.result.structuredContent.troubles[0].of }, core);
-    expect(sent[1]!.payload.of).toEqual(of);
+    // The agent's own fields go to the core, which projects them; its answer comes whole.
+    const core = recording(() => ({
+      _tag: "projected",
+      type: "task",
+      ref,
+      revision: "1",
+      fields: { "state.question.plan": { x: "x".repeat(15_000) } },
+    }));
+    const plan = await run("get", { ref, fields: ["state.question.plan"] }, core.core);
+    expect(core.sent[0]!.payload).toEqual({ ref, fields: ["state.question.plan"] });
+    expect(plan.result.isError).toBeUndefined();
+    expect(Object.keys((plan.result.structuredContent as any).fields)).toEqual([
+      "state.question.plan",
+    ]);
+    const named = await run(
+      "get",
+      { ref },
+      recording(() => ({ ...record, message: "x".repeat(25_000) })).core,
+    );
+    expect(named.result.isError).toBe(true);
+    expect(named.result.structuredContent).toMatchObject({ code: "too_big" });
   });
 });
 
@@ -375,17 +442,14 @@ describe("a failed connection", () => {
     expect(noDisplay.body["message"]).toMatch(
       /no desktop session.*Open Arroxy yourself, then call again/,
     );
-  });
-
-  it("marks a call outdated for the server, which then ends the adapter once its reply is out", async () => {
-    const core: Core = {
-      call: async () => {
-        throw new CallFailed({ code: "updated", message: "call again" }, true);
-      },
-      close: async () => {},
-    };
-    const r = await run("find", { of: { _tag: "task", where: {} } }, core);
-    expect(r).toMatchObject({ outdated: true, result: { isError: true } });
+    const quarantined = failed(
+      new ConnectError({ code: "not_started", message: "timed out", quarantined: true }),
+      true,
+    );
+    expect(quarantined.body).toMatchObject({ code: "not_started" });
+    expect(quarantined.body["message"]).toMatch(
+      /macOS asks whether to open it the first time.*choose Open in that question, or to open Arroxy themselves, then call again/,
+    );
   });
 });
 
@@ -419,6 +483,8 @@ const asking = (
   o: {
     readonly prompts?: ReadonlyArray<object>;
     readonly skips?: boolean;
+    // The skip says what the answer adds waits paused (`Size.paused`).
+    readonly paused?: boolean;
     // The answer's call, where a test needs one that holds a site's text.
     readonly call?: object;
   } = {},
@@ -481,7 +547,12 @@ const asking = (
           ref: task7,
           outcome: skipped ? "refused" : "changed",
           skipped: skipped
-            ? [{ code: "size_unconfirmed", params: { count: 1200, known: true } }]
+            ? [
+                {
+                  code: "size_unconfirmed",
+                  params: { count: 1200, known: true, paused: o.paused === true },
+                },
+              ]
             : [],
         },
       ],
@@ -501,31 +572,22 @@ const edits = (sent: ReadonlyArray<Sent>) => sent.filter((x) => x.method === "ed
 const patchOf = (sent: ReadonlyArray<Sent>) => edits(sent).at(-1)!.payload.batch[0].patch;
 
 describe("a question in wait", () => {
-  it("is asked of the person through the host's form, and their answer sent in the call the core composed", async () => {
-    const { core, sent } = asking();
-    const ask = await asks(ref, core, forms);
-    expect(ask.form.message).toContain("A song");
-    expect(Object.keys((ask.form.requestedSchema as any).properties)).toEqual(["p0"]);
-    const r = await run("wait", ref, core, accept(ask.state, { p0: "0" }));
-    expect(sent.at(-1)).toEqual({
-      method: "edit",
-      payload: {
-        batch: [{ ref: task7, revision: "3", patch: { choices: { kind: "audio" }, pick: {} } }],
-      },
-    });
-    expect(r.result.structuredContent).toMatchObject({
-      asked: { task: task7, outcome: "answered" },
-      next: { tool: "wait", arguments: ref },
-    });
-  });
-
-  it("is the question's Discard on the person's decline, and stays open, sending nothing, when they dismiss the form", async () => {
+  it("is the question's Discard on the person's decline, naming a find of the task next, since Discard may remove it, and stays open, sending nothing, when they dismiss the form", async () => {
     const declined = asking();
     const ask = await asks(ref, declined.core, forms);
-    await run("wait", ref, declined.core, response(ask.state, { action: "decline" }));
+    const discarded = await run(
+      "wait",
+      ref,
+      declined.core,
+      response(ask.state, { action: "decline" }),
+    );
     expect(declined.sent.at(-1)).toEqual({
       method: "edit",
       payload: { batch: discard.call.batch },
+    });
+    expect(discarded.result.structuredContent["next"]).toEqual({
+      tool: "find",
+      arguments: { of: { _tag: "task", where: { ids: ["7"] } } },
     });
 
     const dismissed = asking();
@@ -558,30 +620,6 @@ describe("a question in wait", () => {
     await run("wait", ref, core, accept(second.state, { p1: "1" }));
     expect(edits(sent)).toHaveLength(1);
     expect(patchOf(sent)).toEqual({ choices: { kind: "audio", audioBitrate: 320 }, pick: {} });
-  });
-
-  it("hands the agent the half-answered call when a pick turns on a prompt no form holds, never asking the same form again", async () => {
-    const formats = {
-      _tag: "choice",
-      message: "Formats",
-      choice: "quality.formats",
-      options: [],
-      actsWhile: [[{ choice: "kind", values: ["video"] }]],
-    };
-    const { core, sent } = asking({ prompts: [{ ...kind, preselected: "audio" }, formats] });
-    const first = await asks(ref, core, forms);
-    const r = await run("wait", ref, core, accept(first.state, { p0: "1" }));
-    expect(edits(sent)).toEqual([]);
-    expect(r.result.structuredContent).toMatchObject({
-      asked: { task: task7, outcome: "unfit", unfit: [{ prompt: 1, why: "formats" }] },
-      next: {
-        tool: "write",
-        arguments: {
-          call: { _tag: "edit" },
-          fill: [{ at: ["batch", 0, "patch", "choices", "kind"], value: "video" }],
-        },
-      },
-    });
   });
 
   it("is handed to the agent a second time with the answer's call as the agent reads it, its site text marked, which unwrap takes off", async () => {
@@ -621,15 +659,6 @@ describe("a question in wait", () => {
     });
   });
 
-  it("sends nothing when another client answered the question first", async () => {
-    const elsewhere = asking();
-    const ask = await asks(ref, elsewhere.core, forms);
-    elsewhere.question.opened = "t1";
-    const r = await run("wait", ref, elsewhere.core, accept(ask.state, { p0: "0" }));
-    expect(edits(elsewhere.sent)).toEqual([]);
-    expect(r.result.structuredContent).toMatchObject({ asked: { outcome: "answered_elsewhere" } });
-  });
-
   it("is handed to the agent, its prompts and answer only, where the host shows no forms or a prompt doesn't fit one, saying which", async () => {
     const plain = asking();
     const r = await run("wait", ref, plain.core);
@@ -660,27 +689,20 @@ describe("a question in wait", () => {
     });
   });
 
-  it("keeps the wait's answer whole when the question passes a result, saying it does", async () => {
-    const huge = {
-      ...kind,
-      options: Array.from({ length: 400 }, (_, i) => ({ value: `v${i}`, message: "x".repeat(60) })),
-    };
-    const { core } = asking({ prompts: [huge] });
-    const r = await run("wait", ref, core);
-    expect(r.result.isError).toBeUndefined();
-    expect(r.result.structuredContent).toMatchObject({
-      settled: true,
-      next: { tool: "find" },
-      asked: { outcome: "agent", question: { too_big: true } },
-    });
-  });
-
-  it("asks the person's yes only once the core says the size their picks give, sends nothing more on a no, and leaves the question open when the core still skips the answer", async () => {
+  it("asks the person's yes only once the core says the size their picks give, worded as starting them or, where the core says so, adding them paused, sends nothing more on a no, and leaves the question open when the core still skips the answer", async () => {
     const no = asking({ skips: true });
     const first = await asks(ref, no.core, forms);
     expect(Object.keys((first.form.requestedSchema as any).properties)).toEqual(["p0"]);
     const size = await asks(ref, no.core, accept(first.state, { p0: "0" }));
-    expect((size.form.requestedSchema as any).properties.sizeOk.title).toContain("1200");
+    expect((size.form.requestedSchema as any).properties.sizeOk.title).toBe(
+      "This starts up to 1200 downloads. Go ahead?",
+    );
+    const held = asking({ skips: true, paused: true });
+    const heldFirst = await asks(ref, held.core, forms);
+    const heldSize = await asks(ref, held.core, accept(heldFirst.state, { p0: "0" }));
+    expect((heldSize.form.requestedSchema as any).properties.sizeOk.title).toBe(
+      "This adds up to 1200 downloads paused. Go ahead?",
+    );
     const r = await run("wait", ref, no.core, accept(size.state, { sizeOk: false }));
     // The one answer sent, which the core skipped for the yes: nothing took effect.
     expect(edits(no.sent)).toHaveLength(1);
@@ -706,7 +728,12 @@ describe("a question in wait", () => {
       ),
     );
     expect(again.result.structuredContent).toMatchObject({
-      asked: { outcome: "skipped" },
+      asked: {
+        outcome: "skipped",
+        report: {
+          results: [{ skipped: [{ message: "It starts 1,200 downloads: confirm it first" }] }],
+        },
+      },
       next: { tool: "find" },
     });
 
@@ -719,7 +746,7 @@ describe("a question in wait", () => {
     await run("wait", ref, yes.core, accept(asked.state, { sizeOk: true }));
     expect(patchOf(yes.sent)).toEqual({
       choices: { kind: "audio" },
-      pick: { sizeOk: { count: 1200, known: true } },
+      pick: { sizeOk: { count: 1200, known: true, paused: false } },
     });
   });
 });
@@ -738,6 +765,43 @@ describe("a write the core skips for its size", () => {
     const r = await run("write", { call: discard.call }, core);
     expect(r.result.structuredContent).toMatchObject({ askPerson: { sizeOk: { known: false } } });
   });
+
+  // Bug: the skip's message an agent relays said "adds many downloads" of a
+  // yes that adds them paused, though its size said so.
+  it.each([
+    [
+      { count: 1347, known: false, paused: true },
+      "It adds many downloads paused, or an unknown number: confirm it first",
+    ],
+    [
+      { count: 1200, known: true, paused: true },
+      "It adds 1,200 downloads paused: confirm it first",
+    ],
+    [{ count: 1200, known: true, paused: false }, "It starts 1,200 downloads: confirm it first"],
+  ])("words the skip it relays from that size, paused or starting: %o", async (params, words) => {
+    // Hand-written, modeled on the write report a size skips (tasks.ts,
+    // `size_unconfirmed`), with the core's English as its message.
+    const { core } = recording(() => ({
+      results: [
+        {
+          ref: task7,
+          outcome: "refused",
+          skipped: [
+            {
+              code: "size_unconfirmed",
+              params,
+              message: "It adds many downloads, or an unknown number: confirm it first",
+            },
+          ],
+        },
+      ],
+    }));
+    const r = await run("write", { call: discard.call }, core);
+    expect(r.result.structuredContent).toMatchObject({
+      results: [{ skipped: [{ code: "size_unconfirmed", message: words }] }],
+      askPerson: { sizeOk: params },
+    });
+  });
 });
 
 describe("what the adapter tells an agent", () => {
@@ -749,10 +813,76 @@ describe("what the adapter tells an agent", () => {
     return shown.map((m) => JSON.parse(m[1]!) as { readonly [k: string]: unknown });
   };
 
+  it("shows a plan of a link, in plan's description and describe's jobs, that the core takes", async () => {
+    const jobs = (await run("describe", {}, recording().core)).result.structuredContent.jobs;
+    const text = [tool("plan").description, ...(jobs as ReadonlyArray<string>)].join("\n");
+    const shown = [...text.matchAll(/\bplan (\{.*?\})(?=\.(?:\s|$))/gm)].map(
+      (m) => JSON.parse(m[1]!) as { readonly [k: string]: unknown },
+    );
+    expect(shown).toHaveLength(2);
+    for (const args of shown) {
+      const r = recording(() => ({ planned: [] }));
+      await run("plan", args, r.core);
+      expect(Result.isSuccess(decodeStrict(PlanPayload, r.sent[0]!.payload))).toBe(true);
+    }
+  });
+
+  // An agent that reads only tools/list writes its first call from these words.
+  it("says in each tool's schema the forms a structured field takes, by _tag and keys, and a field's values only in words", () => {
+    const said = (name: string, key: string) =>
+      String((tool(name).inputSchema["properties"] as any)[key].description);
+    expect(said("plan", "of")).toContain('"links" {inputs}');
+    expect(said("add", "inputs")).toContain('"link" {url}');
+    expect(said("get", "ref")).toContain('"task" {id}');
+    expect(said("get", "ref")).toContain('"setting" {key}');
+    // find's payload is a union of shapes, one per record type: its of names every type's.
+    expect(said("find", "of")).toContain('"task" {where} or {id}');
+    expect(said("find", "of")).toContain('"add" {where} or {key}');
+    expect(said("wait", "ref")).toContain('"add" {where} or {key}');
+    // find's fields differ by of's record type: the task's, saying so.
+    expect(said("find", "fields")).toMatch(
+      /^Depends on `of`'s _tag\. For "task": .*A list, each one of "message"/,
+    );
+    expect(said("write", "edit")).toContain("{batch, ");
+    expect(said("delete", "remove")).toContain("{batch, ");
+    for (const t of tools)
+      for (const [key, p] of Object.entries(t.inputSchema["properties"] as object)) {
+        expect(String((p as any).description), `${t.name}.${key}`).not.toMatch(
+          /see describe|describe. says what it takes/,
+        );
+        // The core is the validator: a host checks enum and const before the core sees the call.
+        expect(JSON.stringify(p), `${t.name}.${key}`).not.toMatch(
+          /"(enum|const|minimum|exclusiveMinimum)":/,
+        );
+      }
+  });
+
+  it("says what every field of every tool takes, in words, the flags an agent sets included", () => {
+    for (const t of tools)
+      for (const [key, p] of Object.entries(t.inputSchema["properties"] as object))
+        expect((p as any).description, `${t.name}.${key}`).toMatch(/\w{3}/);
+    const said = (name: string, key: string) =>
+      String((tool(name).inputSchema["properties"] as any)[key].description);
+    expect(said("add", "again")).toMatch(/another copy/);
+    expect(said("add", "remember")).toMatch(/site keeps/);
+    expect(said("plan", "light")).toMatch(/only what each link is/);
+  });
+
+  it("names the values a field takes with their meanings, and wait's timeout in milliseconds up to its cap", () => {
+    const prop = (name: string, key: string) => (tool(name).inputSchema["properties"] as any)[key];
+    expect(prop("add", "want").description).toContain('"go": Run; "paused": Paused');
+    expect(prop("find", "sort").description).toContain('"ended": When ended');
+    expect(prop("find", "export").description).toContain('"portable": For another machine');
+    expect(prop("wait", "timeout").description).toMatch(/^Milliseconds/);
+    expect(prop("wait", "timeout").description).toContain(String(WAIT_LIMIT_MS));
+    // The tool's own words stand in for the contract's, whose default isn't this tool's.
+    expect(prop("wait", "timeout").description).not.toMatch(/only once settled/);
+  });
+
   it("shows an add, in the server's instructions and in describe's jobs, that the core takes once the add tool sends it", async () => {
     const jobs = (await run("describe", {}, recording().core)).result.structuredContent.jobs;
     const shown = [...adds(instructions), ...adds((jobs as ReadonlyArray<string>).join("\n"))];
-    expect(shown).toHaveLength(2);
+    expect(shown).toHaveLength(3);
     const required = tool("add").inputSchema["required"] as ReadonlyArray<string>;
     for (const args of shown) {
       // A host checks the tool's own schema before it calls.

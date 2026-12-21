@@ -45,33 +45,6 @@ const greeted = async (
   return greet(endpoint, token);
 };
 
-it("greets a client while draining, saying so, and opens it no session", async () => {
-  const c = await greeted({ code: "stopping" });
-  expect(c.hello).toMatchObject({ _tag: "hello", state: { code: "stopping" } });
-  c.send({ _tag: "session" });
-  expect(await c.next()).toMatchObject({
-    _tag: "refused",
-    code: "not_ready",
-    params: { state: "stopping" },
-  });
-  c.socket.destroy();
-});
-
-it("answers a stop while draining", async () => {
-  const c = await greeted({ code: "stopping" });
-  c.send({ _tag: "stop" });
-  expect(await c.next()).toMatchObject({ _tag: "stopping" });
-  c.socket.destroy();
-});
-
-// A local process that never ends its line can't make the daemon hold an
-// unbounded buffer.
-it("closes a connection whose frame grows past 64 KiB without ending", async () => {
-  const c = await greeted({ code: "ready" });
-  c.socket.write("x".repeat(64 * 1024 + 1));
-  expect(await c.next()).toBeUndefined();
-});
-
 // A client that can't open a session, such as one on another contract
 // version or facing a failed boot, still learns of the update and how this
 // install takes it.

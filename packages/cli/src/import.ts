@@ -10,13 +10,15 @@ import { Effect } from "effect";
 import { Command, Flag } from "effect/cli";
 import { WriteReport } from "@arroxy/contract/calls";
 import { read } from "@arroxy/contract/decode";
-import { languageShown } from "@arroxy/client/language";
+import { languageWords } from "@arroxy/client/names";
 import { codeKey, importLeftList } from "@arroxy/client/text";
 import { Core, refused } from "./fixed.ts";
 import { emit, Exit, exitCodes } from "./out.ts";
 import { reportWrite } from "./report.ts";
 import { language, say, wordsFor } from "./say.ts";
+import { askCommand } from "./vote.ts";
 import { usageSay } from "./values.ts";
+import type { Wording } from "./words.ts";
 
 type Obj = { readonly [k: string]: unknown };
 type Line = { readonly code: string; readonly profile?: string; readonly path?: string };
@@ -29,20 +31,22 @@ const left = (lines: ReadonlyArray<Line>) => {
 };
 const indented = (text: string) => text.split("\n").map((l) => `  ${l}`);
 
-/** A language's name in the spoken language, or its tag when `Intl` doesn't know it. */
-export const languageName = (tag: string): string => {
-  try {
-    return new Intl.DisplayNames([language()], { type: "language" }).of(tag) ?? tag;
-  } catch {
-    return tag;
-  }
-};
+/** A language in the terminal's language, as every client words one (`languageWords`). */
+export const languageName = (tag: string): string => languageWords(wordsFor(), language())(tag);
 
 /** What `arroxy import show` and `bring`'s refusals say when no question is open. */
 export const noQuestion = say("import.noQuestion");
 
-/** The `show` text of the import's question. */
-export const importText = (r: Obj) => {
+// A value the import would set, in the words Settings shows it in: a
+// setting's or a switch's, else a choice's, else as the core sent it.
+const valueWords = (w: Wording, key: string, value: unknown) => {
+  if (key === "language" && typeof value === "string") return languageName(value);
+  const raw = typeof value === "string" ? value : JSON.stringify(value);
+  return w.settingValue(key, value) ?? w.option(key, value, raw);
+};
+
+/** The `show` text of the import's question, its values and profiles in `w`'s words. */
+export const importText = (r: Obj, w: Wording) => {
   const groups = (r["groups"] ?? []) as ReadonlyArray<{
     readonly group: string;
     readonly changes: ReadonlyArray<{ readonly key: string; readonly value: unknown }>;
@@ -57,6 +61,7 @@ export const importText = (r: Obj) => {
     readonly hidden: boolean;
     readonly shown: boolean;
     readonly active: boolean;
+    readonly over?: ReadonlyArray<{ readonly key: string; readonly value: unknown }>;
     readonly left: ReadonlyArray<Line>;
   }>;
   const always = (r["left"] ?? []) as ReadonlyArray<Line>;
@@ -77,16 +82,23 @@ export const importText = (r: Obj) => {
     ...groups.flatMap((g) => [
       `    ${g.group}: ${t(codeKey("value", `ImportGroup.${g.group}`), { defaultValue: g.group })}`,
       ...g.changes.flatMap((c) => {
-        // The window's computer may have other languages, so the line names only what has no words.
-        const lacking =
-          c.key === "language" && typeof c.value === "string" && c.value !== ""
-            ? languageShown(c.value, []).lacking
-            : undefined;
+        // The core names the language that has no words.
+        const { lacking, asked } = c as { readonly lacking?: string; readonly asked?: true };
         return [
-          `      ${c.key}: ${JSON.stringify(c.value)}`,
+          `      ${c.key}: ${valueWords(w, c.key, c.value)}`,
           ...(lacking === undefined
             ? []
-            : [`      ${say("import.languageUnsupported", { language: languageName(lacking) })}`]),
+            : [
+                `      ${say("import.languageUnsupported", { language: languageName(lacking) })}`,
+                `      ${
+                  asked === true
+                    ? say("vote.askedFor", { language: languageName(lacking) })
+                    : say("vote.askFor", {
+                        language: languageName(lacking),
+                        command: askCommand(lacking),
+                      })
+                }`,
+              ]),
         ];
       }),
       ...(g.left.length === 0
@@ -95,7 +107,10 @@ export const importText = (r: Obj) => {
     ]),
     ...(profiles.length === 0 ? [] : [`  ${say("import.profilesHeading")}`]),
     ...profiles.flatMap((p) => [
-      `    ${say("import.profile", { id: p.id, name: p.name, made: p.made, changes: p.changes, profile: p.profile, hidden: p.hidden, shown: p.shown, active: p.active })}`,
+      `    ${say("import.profile", { id: p.id, name: p.name, made: p.made, changes: p.changes, profile: p.made ? p.profile : w.name.profile(p.profile), hidden: p.hidden, shown: p.shown, active: p.active })}`,
+      ...(p.over ?? []).map(
+        (o) => `      ${say("import.own", { key: o.key, value: valueWords(w, o.key, o.value) })}`,
+      ),
       ...(p.left.length === 0
         ? []
         : [`      ${say("import.staysBehind", { what: left(p.left) })}`]),

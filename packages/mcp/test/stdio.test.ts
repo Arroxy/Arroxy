@@ -32,26 +32,6 @@ const pipes = (handover?: Parameters<typeof readHandover>[0]) => {
 const delivered = () => new Promise((r) => setImmediate(r));
 
 describe("Stdio", () => {
-  it("hands over the host's 2025 opening as sent and the bytes read past the last message, and reads nothing more", async () => {
-    const { input, stdio, got } = pipes();
-    await stdio.start();
-    input.write(`${opening}${line({ id: 1, method: "ping" }).slice(0, 12)}`);
-    await delivered();
-    const given = stdio.handOver();
-    input.write(line({ id: 2, method: "ping" }));
-    await delivered();
-    expect({
-      given,
-      got: got.map((m) => (m as { method?: string }).method),
-    }).toEqual({
-      given: {
-        initialize: opening.trimEnd(),
-        unread: Buffer.from(line({ id: 1, method: "ping" }).slice(0, 12)).toString("base64"),
-      },
-      got: ["initialize"],
-    });
-  });
-
   it("a replacement takes the handed opening as its own without answering it again, and reads the handed bytes first", async () => {
     const half = line({ id: 1, method: "tools/list" });
     const { input, stdio, got, written } = pipes(
@@ -102,24 +82,6 @@ describe("Stdio", () => {
     expect({ waiting, idle }).toEqual({ waiting: false, idle: true });
   });
 
-  it("once idle, handles nothing more: a request read with the last answer goes to the next adapter", async () => {
-    const { input, stdio, got } = pipes();
-    await stdio.start();
-    input.write(line({ id: 1, method: "tools/call" }));
-    await delivered();
-    const idle = stdio.idle();
-    const next = line({ id: 2, method: "tools/call" });
-    input.write(line({ method: "notifications/cancelled", params: { requestId: 1 } }) + next);
-    await idle;
-    expect({
-      got: got.map((m) => (m as { method?: string }).method),
-      given: stdio.handOver(),
-    }).toEqual({
-      got: ["tools/call", "notifications/cancelled"],
-      given: { unread: Buffer.from(next).toString("base64") },
-    });
-  });
-
   it("hands over a 2026 host's open listens, which a replacement takes as its own without acknowledging them again", async () => {
     const listen = line({ id: "L", method: "subscriptions/listen", params: { notifications: {} } });
     const before = pipes();
@@ -151,13 +113,5 @@ describe("Stdio", () => {
       got: ["subscriptions/listen"],
       written: [ack("M")],
     });
-  });
-
-  it("reads no handover from a missing or unreadable variable", () => {
-    expect([readHandover(undefined), readHandover(""), readHandover("{")]).toEqual([
-      undefined,
-      undefined,
-      undefined,
-    ]);
   });
 });

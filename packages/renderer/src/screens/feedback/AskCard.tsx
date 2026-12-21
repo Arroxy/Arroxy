@@ -4,7 +4,8 @@
 // so it reads as the core speaking, never as one more entry; collapsed, the
 // queue's notice line says it instead (`useAskPlace`).
 import { CodedText } from "@/components/coded";
-import { ActionIcon, NoticeIcon } from "@/components/notice";
+import { ActionIcon } from "@/components/action-icon";
+import { NoticeIcon } from "@/components/notice";
 import { Button } from "@/components/ui/button";
 import { useStore } from "@/store";
 import { useAct, useActionText } from "@/view/action";

@@ -40,7 +40,10 @@ import { usePlan } from "@/view/plan";
 import { questionOf, titleOf, waitOf } from "@/view/task";
 import { listKindOf } from "@/screens/details/paneName";
 import type { Figures, NotAdded } from "@/view/paste";
-import { isListRow, PasteRow } from "./PasteRow";
+import { isListRow, PasteRow, type Verdict } from "./PasteRow";
+
+// A choice of a segmented control that shrinks with its pane, its words wrapping.
+const narrowItem = "h-auto min-h-7 min-w-0 shrink py-1 text-center whitespace-normal";
 
 type Planned = Plan["planned"][number];
 type Kind = NonNullable<NonNullable<Planned["input"]>["list"]>["kind"] | undefined;
@@ -82,12 +85,15 @@ export function PastePane({
   figures,
   notAdded,
   kinds,
+  verdicts,
+  show,
   had,
   shown,
   onChoose,
   onEdit,
   onClose,
   foot,
+  said,
 }: {
   paste: ReadonlyArray<Add>;
   /** The paste's links, each its task while it is still looked up, in the order pasted. */
@@ -98,7 +104,11 @@ export function PastePane({
   notAdded: ReadonlyArray<NotAdded>;
   /** What each row's link names before its look-up says, by its task's id. */
   kinds: ReadonlyMap<string, Kind>;
-  /** The rows whose item, or every entry of whose list, the library already has, by task id. */
+  /** What the core says a new add of each row's link would repeat, by its task's id. */
+  verdicts: ReadonlyMap<string, Verdict>;
+  /** Opens a task in Downloads, as a row's Already in Downloads offers. */
+  show: (task: string) => void;
+  /** The rows whose item, or every entry of whose list, the library already has, or whose item is already in Downloads, by task id. */
   had: ReadonlySet<string>;
   /** The task the details show, if any. */
   shown: string | undefined;
@@ -109,12 +119,21 @@ export function PastePane({
   onClose: () => void;
   /** Download and its menu, or the size question in their place. */
   foot: ReactNode;
+  /** What the core left out of the last Download, said over the rows, where no toast covers it. */
+  said?: ReactNode;
 }) {
   const x = useText();
   const act = useAct();
   const s = useStore();
   const actionText = useActionText();
-  const [filter, setFilter] = useState<"all" | "notAdded">("all");
+  // Showing only the links not added holds for the paste it was chosen on; a new paste shows all.
+  const pasteKey = paste.map((a) => a.ref.key).join(" ");
+  const [chosen, setChosen] = useState<{
+    readonly of: string;
+    readonly show: "all" | "notAdded";
+  }>();
+  const filter = chosen?.of === pasteKey ? chosen.show : "all";
+  const setFilter = (show: "all" | "notAdded") => setChosen({ of: pasteKey, show });
   const [find, setFind] = useState("");
   // One profile for all, the add's, or a profile per row, each its task's own.
   const [chosenPerRow, setPerRow] = useState<boolean>();
@@ -160,13 +179,15 @@ export function PastePane({
       )
     : rows;
   const profiles = s.profiles.map((p) => ({ value: p.ref.key, label: profileName(x.t, p) }));
-  // A row's own controls: its profile, a link's Sign in, a video in a list's Just this video.
+  // A row's own controls: its profile, a link's Sign in or Try now, a video in a list's Just this video.
   const extraOf = (t: Task) => {
     // A look-up held for a sign-in: the hold's own fix, as the details offer it; once signed
     // in, the hold lifts and the look-up goes on by itself.
     const w = waitOf(t);
     const signIn =
       w?._tag === "held" ? w.hold.actions.find((a) => a.code === "sign_in") : undefined;
+    // A look-up held on a wait Try now passes: the task's own Try now.
+    const tryNow = signIn ? undefined : t.actions.find((a) => a.code === "try_now");
     const inList = t.summary?.named !== undefined;
     const title = titleOf(t);
     return (
@@ -174,6 +195,10 @@ export function PastePane({
         {signIn ? (
           <Button size="xs" variant="outline" onClick={() => void act(signIn, [], "hold")}>
             {actionText(signIn)}
+          </Button>
+        ) : tryNow ? (
+          <Button size="xs" variant="outline" onClick={() => void act(tryNow)}>
+            {actionText(tryNow)}
           </Button>
         ) : null}
         {perRow ? (
@@ -325,6 +350,11 @@ export function PastePane({
       actions={foot}
     >
       <div className="flex flex-col gap-3 p-3 text-sm">
+        {said ? (
+          <p className="text-xs text-muted-foreground" role="status">
+            {said}
+          </p>
+        ) : null}
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-medium">{x.t("pastePane.profile")}</span>
           <ToggleGroup
@@ -336,9 +366,16 @@ export function PastePane({
             variant="outline"
             spacing={0}
             aria-label={x.t("pastePane.profile")}
+            // A pane too narrow for the two choices side by side, as a phone's, shrinks them,
+            // their words on two lines, rather than running past its edge.
+            className="max-w-full items-stretch"
           >
-            <ToggleGroupItem value="all">{x.t("pastePane.oneForAll")}</ToggleGroupItem>
-            <ToggleGroupItem value="some">{x.t("pastePane.someOwn")}</ToggleGroupItem>
+            <ToggleGroupItem value="all" className={narrowItem}>
+              {x.t("pastePane.oneForAll")}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="some" className={narrowItem}>
+              {x.t("pastePane.someOwn")}
+            </ToggleGroupItem>
           </ToggleGroup>
         </div>
         <div className="flex items-center gap-2">
@@ -473,8 +510,9 @@ export function PastePane({
                   on={t.ref.id === shown}
                   remove={undefined}
                   choose={() => onChoose(t.ref.id)}
-                  actions={undefined}
                   kind={kinds.get(t.ref.id)}
+                  verdict={verdicts.get(t.ref.id)}
+                  show={show}
                 />
               );
             })}

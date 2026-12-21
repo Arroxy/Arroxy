@@ -304,7 +304,7 @@ export function PartPicker({
       <div className="flex items-center justify-between gap-3">
         {heading}
         {L !== undefined ? (
-          <Button variant="link" size="xs" className="px-0" onClick={whole}>
+          <Button variant="outline" size="xs" onClick={whole}>
             {x.t("question.section.wholeInstead")}
           </Button>
         ) : null}

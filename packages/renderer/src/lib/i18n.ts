@@ -8,8 +8,8 @@ import i18next, { type BackendModule } from "i18next";
 import ICU from "i18next-icu";
 import { initReactI18next } from "react-i18next";
 import {
+  catalogFile,
   languageShown,
-  loadCatalog,
   matchLanguage,
   type Shown,
   shippedLanguages,
@@ -27,6 +27,7 @@ import source from "../locales/en.source.json";
 import { leaves } from "@arroxy/client/catalogSource";
 import { timeParams } from "@arroxy/client/format";
 import { pseudo, pseudoLocales } from "./pseudo";
+import { unformattable } from "./unformattable";
 
 /** `names` with the names of the profile records the window watches, which the schema serves none of. */
 export const withProfiles = (names: Names, records: Iterable<unknown>): Names => ({
@@ -42,8 +43,9 @@ export const paramWords = timeParams;
 
 /**
  * An action's label: its code's words, or on a set the window's `set.`
- * words with how many it reaches; params worded as `wordedParams` and
- * `paramWords` word them, then `shown`.
+ * words with how many it reaches, and its code's words where the window
+ * has none for that set, so it never falls through to the core's English;
+ * params worded as `wordedParams` and `paramWords` word them, then `shown`.
  */
 export const actionLabel = (
   t: Translate,
@@ -54,19 +56,36 @@ export const actionLabel = (
   name: Namer,
 ): string => {
   const worded = { ...paramWords(lang, now, a.params), ...shown };
+  const own = text(t, "action", a, worded, name);
   return a.reach
     ? t(`set.${a.code}`, {
         ...(wordedParams(t, "action", a, name) ??
           (a.params as Record<string, unknown> | undefined)),
         ...worded,
         count: a.reach.count,
-        defaultValue: a.message,
+        defaultValue: own,
       })
-    : text(t, "action", a, worded, name);
+    : own;
 };
 
-// The window's own words in each language other than English, by file.
-const own = import.meta.glob<{ default: object }>(["../locales/*.json", "!../locales/en*.json"]);
+// The window's own words in each language other than English: where a
+// build serves each file.
+const own = import.meta.glob<string>(["../locales/*.json", "!../locales/en*.json"], {
+  query: "?url",
+  import: "default",
+  eager: true,
+});
+
+// A catalog's words.  Fetched, not imported: a browser may remember a failed
+// `import()` of a URL and answer every later one with that failure until the
+// page reloads (Chromium before 156, Firefox before 155, Safari; whatwg/html
+// issue 6768), so trying again would never reach the network.  `fetch`
+// keeps no failure.
+const words = async (url: string | URL): Promise<object> => {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${r.status} fetching ${String(url)}`);
+  return (await r.json()) as object;
+};
 
 // A language's words: the window's own, with the client's catalog of the same
 // language mounted under `code`.  A key a language lacks, or every key when
@@ -79,9 +98,13 @@ const backend: BackendModule = {
   type: "backend",
   init: () => {},
   read: (lang, _ns, done) => {
-    const words = own[`../locales/${lang}.json`]?.();
-    Promise.all([words, loadCatalog(lang)]).then(
-      ([w, code]) => done(null, { ...w?.default, code }),
+    const mine = own[`../locales/${lang}.json`];
+    const code = catalogFile(lang);
+    Promise.all([
+      mine === undefined ? {} : words(mine),
+      code === undefined ? Promise.reject(new Error(`No catalog for ${lang}`)) : words(code),
+    ]).then(
+      ([w, c]) => done(null, { ...w, code: c }),
       (e: Error) => done(e, true),
     );
   },
@@ -111,6 +134,17 @@ export const dirOf = (lang: string): "rtl" | "ltr" =>
  */
 export const windowLanguage = (setting: string): Shown =>
   languageShown(setting, navigator.languages, languages);
+
+/**
+ * The language `windowLanguage` picks for the Language setting (`""`: the
+ * system's) whose words couldn't be fetched, so the window shows English in
+ * its place; none while they load and once they are shown.  `showLanguage`
+ * again fetches them anew.
+ */
+export const unfetched = (setting: string): string | undefined => {
+  const { shown } = windowLanguage(setting);
+  return i18n.language === shown && i18n.resolvedLanguage !== shown ? shown : undefined;
+};
 
 /**
  * Shows the window in the language `windowLanguage` names: loads that language's
@@ -166,5 +200,23 @@ void i18n
     load: "currentOnly",
     interpolation: { escapeValue: false },
     returnNull: false,
+    // A message that can't be parsed or formatted, such as one given no value
+    // for an argument it selects on, shows the user its ICU source; a dev or
+    // test build fails instead, naming the key, so the call is fixed before it
+    // ships. A default value is data the caller passed, such as a core's name
+    // for a thing the catalog lacks, shown as written either way.
+    ...(import.meta.env.DEV && {
+      i18nFormat: {
+        parseErrorHandler: (
+          err: Error,
+          key: string,
+          res: string,
+          options?: { defaultValue?: unknown },
+        ) => {
+          if (options?.defaultValue === res) return res;
+          throw new Error(`The message "${key}" ${unformattable}: ${err.message}`);
+        },
+      },
+    }),
   });
 if (import.meta.env.DEV) enablePseudo();

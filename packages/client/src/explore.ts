@@ -3,8 +3,8 @@
 // preload.cjs, answered by packages/shell/src/explore.ts). This is the
 // bridge between the shell and its own window, never the contract: nothing
 // here reaches the core. No Electron in it, so the renderer can import it.
-// What the page sends the shell (`place`, `do`) is a schema, so the shell
-// decodes it before acting, as it does anything from a page.
+// What the page sends the shell (`place`, `do`, `toasts`) is a schema, so
+// the shell decodes it before acting, as it does anything from a page.
 import { Schema } from "effect";
 
 /**
@@ -122,6 +122,74 @@ export const ExplorePlace = Schema.Union([
 ]);
 export type ExplorePlace = typeof ExplorePlace.Type;
 
+/**
+ * A toast as the window has worded it, for the layer the shell lays over
+ * Explore's page to show: its headline, the reasons beneath it, each with
+ * what it is about, and its buttons, Show and Undo first, each named by an `id`
+ * the window knows it by. It shows until `until` (ms since the epoch), the
+ * one time the window keeps for it wherever it shows, longer while the
+ * pointer is on it, as the window's own toasts do.
+ */
+export const ExploreToast = Schema.Struct({
+  id: Schema.Finite,
+  text: Schema.String,
+  lines: Schema.Array(
+    Schema.Struct({ text: Schema.String, about: Schema.optionalKey(Schema.String) }),
+  ),
+  buttons: Schema.Array(Schema.Struct({ id: Schema.String, label: Schema.String })),
+  until: Schema.Finite,
+});
+export type ExploreToast = typeof ExploreToast.Type;
+
+/**
+ * The toasts to show over Explore's page while it shows, newest last, none
+ * hiding the layer. `bounds`: where their stack may sit, in the window's
+ * CSS pixels: it lies on `bounds`' bottom edge and grows up from it as
+ * tall as its toasts need, never past `bounds`. `look`: the window's
+ * theme, direction and text size (`zoom`, percent), and its words for the
+ * stack (`label`) and for a toast's close button (`close`).
+ */
+export const ExploreToasts = Schema.Struct({
+  items: Schema.Array(ExploreToast),
+  bounds: Bounds,
+  look: Schema.Struct({
+    theme: Schema.Literals(["system", "light", "dark"]),
+    dir: Schema.Literals(["ltr", "rtl"]),
+    zoom: Schema.Finite,
+    label: Schema.String,
+    close: Schema.String,
+  }),
+});
+export type ExploreToasts = typeof ExploreToasts.Type;
+
+/**
+ * What became of a toast over Explore's page: a button of it was pressed,
+ * by its `id`, or it went, by its close button, a swipe or its time.
+ */
+export const ExploreToastEvent = Schema.Union([
+  Schema.TaggedStruct("press", { toast: Schema.Finite, button: Schema.String }),
+  Schema.TaggedStruct("dismissed", { toast: Schema.Finite }),
+]);
+export type ExploreToastEvent = typeof ExploreToastEvent.Type;
+
+/**
+ * The preload the shell gives the toast layer's own page, which shows
+ * what `on` hands it and tells the shell what became of each toast and how
+ * tall its stack is, in its CSS pixels, so the shell sizes the layer to it.
+ * `focus` hears the toasts' shortcut pressed in the window or the page
+ * (Alt+T, as the window's own toasts take it), once the shell has given the
+ * layer the keyboard; `leave` gives the keyboard back to the window, as
+ * Escape in the toasts does. Each `on`-like member answers a function that
+ * stops listening.
+ */
+export type ToastLayerBridge = {
+  readonly on: (f: (t: ExploreToasts) => void) => () => void;
+  readonly tell: (e: ExploreToastEvent) => void;
+  readonly height: (h: number) => void;
+  readonly focus: (f: () => void) => () => void;
+  readonly leave: () => void;
+};
+
 /** The preload's `arroxyShell.explore`. */
 export type ExploreBridge = {
   readonly state: () => Promise<ExploreState>;
@@ -134,4 +202,11 @@ export type ExploreBridge = {
   readonly cookies: () => Promise<ReadonlyArray<ExploreCookie>>;
   /** Calls `f` with each new state; answers a function that stops it. */
   readonly on: (f: (s: ExploreState) => void) => () => void;
+  /**
+   * Shows these toasts over the page, drawn above it while it shows, so it
+   * plays on; the window shows its toasts itself while the page doesn't.
+   */
+  readonly toasts: (t: ExploreToasts) => Promise<void>;
+  /** Calls `f` with what becomes of each toast `toasts` showed; answers a function that stops it. */
+  readonly onToast: (f: (e: ExploreToastEvent) => void) => () => void;
 };

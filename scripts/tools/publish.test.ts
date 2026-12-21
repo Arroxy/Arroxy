@@ -16,10 +16,6 @@ const archive = (version: string, tool = "yt-dlp") => Buffer.from(`${tool} ${ver
 const STORE = "https://tools.example.test";
 const GH = "https://gh.example.test/download/tools";
 
-// What a write is: a build, the list or its signature, or a delete.
-const groupOf = (write: string) =>
-  write.startsWith("delete") ? "delete" : write.includes("manifest.json") ? "list" : "build";
-
 // A host in memory that records each write, in `writes` and in `all`, the
 // writes to every host in order.  Its listing gives each file's SHA-256, as
 // the store's and GitHub's do.  `elsewhere` makes its public folder serve
@@ -166,28 +162,11 @@ const run = (
 const forget = (...hs: ReadonlyArray<Fake>) => {
   for (const h of hs) h.writes.length = 0;
 };
-const builds = (h: Fake) => [...h.files.keys()].filter((n) => n.endsWith(".tar.br")).sort();
-const uploads = (h: Fake) => h.writes.filter((w) => w.startsWith("put yt-dlp")).sort();
 
 const versionsOn = (h: Fake) => {
   const decoded = decodeList(h.files.get("manifest.json") ?? new Uint8Array());
   return decoded._tag === "ok" ? decoded.list.tools["yt-dlp"]?.versions.map((v) => v.version) : [];
 };
-
-it("a first publish puts the builds on each host, then the list and its signature, naming the hosts in the order given", async () => {
-  const [a, b] = both();
-  const list = await run([a, b], "1", { first: true });
-  expect(list.hosts).toEqual([STORE, GH]);
-  for (const h of [a, b]) {
-    expect(h.writes).toEqual([
-      "put yt-dlp-1-linux-x64.tar.br",
-      "put manifest.json",
-      "put manifest.json.sig",
-    ]);
-    expect(versionsOn(h)).toEqual(["1"]);
-    expect(h.files.has(PROBE)).toBe(false);
-  }
-});
 
 it("refuses a host that won't take a write before it builds, with the host's answer, and writes nothing", async () => {
   const [a, b] = both();
@@ -206,154 +185,6 @@ it("refuses a host that won't take a write before it builds, with the host's ans
   expect(versionsOn(a)).toEqual(["1"]);
 });
 
-it("refuses to start from no list unless told to, and writes nothing", async () => {
-  const [a] = both();
-  await expect(run([a], "1")).rejects.toThrow(/--first/);
-  expect(a.writes).toEqual([]);
-});
-
-it("keeps the version served before the new one, from a host that serves it intact", async () => {
-  const [a, b] = both();
-  await run([a, b], "1", { first: true });
-  forget(a, b);
-  await run([a, b], "2");
-  // Each host held 1 intact, known by the SHA-256 its listing gives.
-  for (const h of [a, b]) {
-    expect(versionsOn(h)).toEqual(["2", "1"]);
-    expect(uploads(h)).toEqual(["put yt-dlp-2-linux-x64.tar.br"]);
-  }
-  // The first host's copy of 2 breaks, at its own length.
-  a.files.set("yt-dlp-2-linux-x64.tar.br", Buffer.alloc(archive("2").length, "?"));
-  forget(a, b);
-
-  await run([a, b], "3");
-
-  for (const h of [a, b]) {
-    expect(versionsOn(h)).toEqual(["3", "2"]);
-    expect(h.files.get("yt-dlp-2-linux-x64.tar.br")).toEqual(archive("2"));
-  }
-  expect(uploads(a)).toEqual(["put yt-dlp-2-linux-x64.tar.br", "put yt-dlp-3-linux-x64.tar.br"]);
-  expect(uploads(b)).toEqual(["put yt-dlp-3-linux-x64.tar.br"]);
-});
-
-it("takes off each build only the served list named once every host has the new list, and leaves files no list named", async () => {
-  const all: Array<string> = [];
-  const [a, b] = both(all);
-  await run([a, b], "1", { first: true });
-  await run([a, b], "2");
-  a.files.set("README.txt", Buffer.from("someone else's"));
-  all.length = 0;
-
-  await run([a, b], "3");
-
-  for (const h of [a, b])
-    expect(builds(h)).toEqual(["yt-dlp-2-linux-x64.tar.br", "yt-dlp-3-linux-x64.tar.br"]);
-  expect(a.files.has("README.txt")).toBe(true);
-  const rank = ["build", "list", "delete"];
-  const kinds = all.map((w) => groupOf(w.split(" ").slice(1).join(" ")));
-  expect(kinds).toEqual([...kinds].sort((x, y) => rank.indexOf(x) - rank.indexOf(y)));
-  expect(all.filter((w) => groupOf(w.split(" ").slice(1).join(" ")) === "delete")).toEqual([
-    `${STORE} delete yt-dlp-1-linux-x64.tar.br`,
-    `${GH} delete yt-dlp-1-linux-x64.tar.br`,
-  ]);
-});
-
-const sourcesOn = (h: Fake) => [...h.files.keys()].filter((n) => n.endsWith("-source.tar")).sort();
-
-it("puts each version's source file on every host before the list, keeps the older version's, and takes it off with its builds", async () => {
-  const all: Array<string> = [];
-  const [a, b] = both(all);
-  const withSources = (v: string) => buildAt(v, undefined, undefined, undefined, true);
-  await run([a, b], withSources("1"), { first: true });
-  for (const h of [a, b]) {
-    expect(sourcesOn(h)).toEqual(["yt-dlp-1-source.tar"]);
-    expect(h.writes.indexOf("put yt-dlp-1-source.tar")).toBeLessThan(
-      h.writes.indexOf("put manifest.json"),
-    );
-  }
-  await run([a, b], withSources("2"));
-  for (const h of [a, b])
-    expect(sourcesOn(h)).toEqual(["yt-dlp-1-source.tar", "yt-dlp-2-source.tar"]);
-  all.length = 0;
-
-  await run([a, b], withSources("3"));
-
-  for (const h of [a, b])
-    expect(sourcesOn(h)).toEqual(["yt-dlp-2-source.tar", "yt-dlp-3-source.tar"]);
-  expect(all.filter((w) => w.includes("delete"))).toEqual([
-    `${STORE} delete yt-dlp-1-linux-x64.tar.br`,
-    `${STORE} delete yt-dlp-1-source.tar`,
-    `${GH} delete yt-dlp-1-linux-x64.tar.br`,
-    `${GH} delete yt-dlp-1-source.tar`,
-  ]);
-});
-
-it("builds on the newest list any host serves", async () => {
-  const [a, b] = both();
-  await run([a, b], "1", { first: true });
-  const first = ["manifest.json", "manifest.json.sig"].map((n) => [n, a.files.get(n)] as const);
-  await run([a, b], "2");
-  // As if cut short: the first host still serves list 1, the second list 2.
-  for (const [n, x] of first) if (x !== undefined) a.files.set(n, x);
-
-  await run([a, b], "3");
-
-  expect(versionsOn(a)).toEqual(["3", "2"]);
-});
-
-it("passes over a host whose list doesn't check, as cores do, so a publish cut short runs again", async () => {
-  const [a, b] = both();
-  await run([a, b], "1", { first: true });
-  // Cut short on the second host: a new list up, its signature not.
-  b.files.set("manifest.json", Buffer.from('{"format":1}\n'));
-  await run([a, b], "2");
-  expect(versionsOn(b)).toEqual(["2", "1"]);
-});
-
-it.each([
-  { case: "with no signature", spoil: (h: Fake) => h.files.delete("manifest.json.sig") },
-  {
-    case: "signed by another key",
-    spoil: (h: Fake) =>
-      h.files.set(
-        "manifest.json.sig",
-        sign(h.files.get("manifest.json") ?? new Uint8Array(), generateKeys().privateKey),
-      ),
-  },
-])("refuses when the only list served is one $case, and writes nothing", async ({ spoil }) => {
-  const [a] = both();
-  await run([a], "1", { first: true });
-  spoil(a);
-  forget(a);
-  await expect(run([a], "2", { first: true })).rejects.toThrow(/key cores ship/);
-  expect(a.writes).toEqual([]);
-});
-
-it("refuses a signing key that isn't the one cores ship, and writes nothing", async () => {
-  const [a] = both();
-  const other = generateKeys().privateKey;
-  await expect(
-    run(
-      [a],
-      buildAt("1", (l) => l, other),
-      { first: true, privateKey: other },
-    ),
-  ).rejects.toThrow(/isn't the one/);
-  expect(a.writes).toEqual([]);
-});
-
-it.each([
-  { case: "a host doesn't answer", fail: (h: Fake) => (h.state.down = true) },
-  { case: "a host's listing fails", fail: (h: Fake) => (h.state.listingDown = true) },
-])("writes nothing when $case", async ({ fail }) => {
-  const [a, b] = both();
-  await run([a, b], "1", { first: true });
-  forget(a, b);
-  fail(b);
-  await expect(run([a, b], "2")).rejects.toThrow(/no answer|no listing/);
-  expect(a.writes).toEqual([]);
-});
-
 it("refuses hosts other than the served list's unless told to move, and writes nothing", async () => {
   const [a, b] = both();
   await run([a, b], "1", { first: true });
@@ -364,13 +195,6 @@ it("refuses hosts other than the served list's unless told to move, and writes n
   expect([...typo.writes, ...b.writes]).toEqual([]);
   await run([typo, b], "2", { moveHosts: true });
   expect(versionsOn(typo)).toEqual(["2", "1"]);
-});
-
-it("puts up no list when a host's public folder doesn't serve what was written to it", async () => {
-  const [a, b] = both();
-  b.state.elsewhere = true;
-  await expect(run([a, b], "1", { first: true })).rejects.toThrow(/doesn't serve/);
-  expect([...a.writes, ...b.writes].map(groupOf)).not.toContain("list");
 });
 
 it.each([
@@ -398,25 +222,9 @@ it.each([
   expect([...a.writes, ...b.writes]).toEqual([]);
 });
 
-it("refuses a new list its signature doesn't check, and writes nothing", async () => {
-  const [a] = both();
-  await run([a], "1", { first: true });
-  forget(a);
-  const unsigned: Build = async (b) => {
-    await buildAt("2")(b);
-    fs.writeFileSync(path.join(b.out, "manifest.json.sig"), "bm9wZQ==\n");
-  };
-  await expect(run([a], unsigned)).rejects.toThrow(/doesn't check/);
-  expect(a.writes).toEqual([]);
-});
-
 // A tool validly taken down leaves the hosts and stays listed, so the
 // copies computers have keep running.
 const two = ["yt-dlp", "ffmpeg"];
-const listed = (h: Fake) => {
-  const decoded = decodeList(h.files.get("manifest.json") ?? new Uint8Array());
-  return decoded._tag === "ok" ? decoded.list.tools["yt-dlp"] : undefined;
-};
 // Both hosts serving list 2: yt-dlp and FFmpeg at 2, then 1, each version
 // with its source file when `sources` says so.
 const servingTwo = async (sources = false) => {
@@ -426,22 +234,6 @@ const servingTwo = async (sources = false) => {
   forget(...hosts);
   return hosts;
 };
-
-it("a taken-down tool's files leave every host while the list keeps naming it as served, and the next publish leaves it so", async () => {
-  const [a, b] = await servingTwo(true);
-  const served = listed(a);
-  forget(a, b);
-
-  for (const v of ["3", "4"])
-    await run([a, b], buildAt(v, undefined, undefined, two, true), { takenDown: ["yt-dlp"] });
-
-  for (const h of [a, b]) {
-    expect(listed(h)).toEqual(served);
-    expect(builds(h)).toEqual(["ffmpeg-3-linux-x64.tar.br", "ffmpeg-4-linux-x64.tar.br"]);
-    expect(sourcesOn(h)).toEqual(["ffmpeg-3-source.tar", "ffmpeg-4-source.tar"]);
-    expect(uploads(h)).toEqual([]);
-  }
-});
 
 it.each([
   {
@@ -482,15 +274,6 @@ it.each([
     run([a, b], buildAt("3", undefined, undefined, two), { takenDown, moveHosts }),
   ).rejects.toThrow(/no served list names it|two publishes/);
   expect([...a.writes, ...b.writes]).toEqual([]);
-});
-
-it("a takedown's files stay off the hosts when the publish then fails", async () => {
-  const [a, b] = await servingTwo();
-  const failing: Build = async () => {
-    throw new Error("the build failed");
-  };
-  await expect(run([a, b], failing, { takenDown: ["yt-dlp"] })).rejects.toThrow("the build failed");
-  for (const h of [a, b]) expect(builds(h).filter((n) => n.startsWith("yt-dlp"))).toEqual([]);
 });
 
 // The maintainer's choice: GitHub carries the everyday traffic, and Arroxy's

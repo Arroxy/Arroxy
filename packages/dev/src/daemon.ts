@@ -209,17 +209,35 @@ export type Stopped =
   | { readonly _tag: "stopped" }
   // Asked, or killed for not answering, but it still holds the folder or runs.
   | { readonly _tag: "still_holds" }
-  // It didn't answer, and force stop couldn't end it.
+  // It didn't answer, and force stop couldn't end it, or it never listened.
   | { readonly _tag: "not_stopped" };
 
+// Whether the daemon holding `data` listens, which its discovery file
+// says, waiting while it is still starting: a daemon takes its folder's
+// lock well before it listens.  `gone` once the folder is let go first,
+// `never` when it still isn't listening after a start's time.
+const listening = async (data: string): Promise<"yes" | "gone" | "never"> => {
+  for (const end = Date.now() + START_MS; Date.now() < end; await delay(POLL_MS)) {
+    if (readDiscovery(data) !== undefined) return "yes";
+    if (lockHeld(data) === false) return "gone";
+  }
+  return readDiscovery(data) !== undefined ? "yes" : lockHeld(data) === false ? "gone" : "never";
+};
+
 /**
- * Stops the dev daemon of `data`: sends `stop`, so it drains as on Quit,
- * and resolves once it has exited.  It kills only a daemon that
+ * Stops the dev daemon of `data`, or any other on it, such as the app's:
+ * sends `stop`, so it drains as on Quit, and resolves once it has exited.
+ * One still starting, which holds the folder before it listens, is asked
+ * once it listens; one whose start ends by itself first was none, and
+ * one that never listens is not stopped.  It kills only a daemon that
  * doesn't answer, and only while its PID still runs the daemon the
  * discovery file names (`arroxy daemon force-stop`).
  */
 export const stopDaemon = async (data: string): Promise<Stopped> => {
   if (lockHeld(data) === false) return { _tag: "none" };
+  const listens = await listening(data);
+  if (listens === "gone") return { _tag: "none" };
+  if (listens === "never") return { _tag: "not_stopped" };
   const daemon = readDiscovery(data);
   const asked = await askStop(data);
   if (!asked && arroxy(data, ["daemon", "force-stop"]) !== 0) return { _tag: "not_stopped" };

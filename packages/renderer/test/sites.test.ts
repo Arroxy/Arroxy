@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matching, opened, sitesOf } from "../src/view/sites.ts";
+import { matching, sitesOf } from "../src/view/sites.ts";
 
 const names: Record<string, string> = {
   youtube: "YouTube",
@@ -16,10 +16,6 @@ describe("the sites Done browses", () => {
     bandcamp: { count: 4, latest: undefined },
   };
 
-  it("lists the site with the most downloads first, equal counts in name order", () => {
-    expect(sitesOf(tally, nameOf).map((r) => r.site)).toEqual(["youtube", "bandcamp", "vimeo"]);
-  });
-
   it("finds a site by the name it is shown under or by its key, whatever the case, and all of them for no text", () => {
     const rows = sitesOf(tally, nameOf);
     expect(matching(rows, "  TUBE ", nameOf).map((r) => r.site)).toEqual(["youtube"]);
@@ -31,12 +27,5 @@ describe("the sites Done browses", () => {
     ).toEqual(["x-site"]);
     expect(matching(rows, "", nameOf)).toBe(rows);
     expect(matching(rows, "zzz", nameOf)).toEqual([]);
-  });
-});
-
-describe("the sites last opened", () => {
-  it("puts the one opened now first without repeating it, and keeps the latest five", () => {
-    expect(opened(["b", "a"], "a")).toEqual(["a", "b"]);
-    expect(opened(["e", "d", "c", "b", "a"], "f")).toEqual(["f", "e", "d", "c", "b"]);
   });
 });

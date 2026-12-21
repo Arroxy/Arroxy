@@ -84,6 +84,17 @@ export type FetchFailure =
   | { readonly _tag: "network"; readonly reason: string }
   | { readonly _tag: "check"; readonly reason: string };
 
+// The whole file's size, where an answer states it: a range's total
+// (`bytes 0-9/100`, `bytes */100`), or a whole answer's length.
+const sizeOf = (res: Undici.Dispatcher.ResponseData): number | undefined => {
+  const total = /\/(\d+)$/.exec(String(res.headers["content-range"] ?? ""));
+  if (total !== null) return Number(total[1]);
+  const length = res.headers["content-length"];
+  return res.statusCode === 200 && typeof length === "string" && /^\d+$/.test(length)
+    ? Number(length)
+    : undefined;
+};
+
 /**
  * Downloads `wanted` into `partial`, going on from the bytes a cut-short
  * fetch left there, and checks its size and hash; on success `partial`
@@ -121,6 +132,15 @@ export const fetchFile = (
             Effect.acquireRelease(disk(files.writer(partial, append)), (w) => w.close);
           let out = yield* open(have > 0);
           const res = yield* net(get(wanted.url, have > 0 ? { range: `bytes=${have}-` } : {}));
+          // A file the server says is of another size is another file, such
+          // as a release published since under the same name: it fails the
+          // check now, not as a transfer cut short.
+          const size = sizeOf(res);
+          if (size !== undefined && size !== wanted.size) {
+            yield* Effect.promise(() => res.body.dump());
+            yield* disk(files.remove(partial));
+            return yield* Effect.fail<FetchFailure>({ _tag: "check", reason: `size ${size}` });
+          }
           const range = /^bytes (\d+)-/.exec(String(res.headers["content-range"] ?? ""));
           if (res.statusCode === 200 && have > 0) {
             have = 0;

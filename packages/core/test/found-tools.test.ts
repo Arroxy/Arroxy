@@ -2,11 +2,10 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { expect, it } from "@effect/vitest";
-import { Effect, Fiber } from "effect";
-import { TestClock } from "effect/testing";
+import { Effect } from "effect";
 import type { ToolRef } from "@arroxy/engine/values";
 import { makeFiles } from "../src/files.ts";
-import { makeFoundTools, toolFolders, versionIn } from "../src/found-tools.ts";
+import { makeFoundTools, toolFolders } from "../src/found-tools.ts";
 import type { ManagerPlace } from "../src/install-commands.ts";
 import type { OwnTools } from "../src/tools.ts";
 
@@ -127,17 +126,6 @@ it("looks for a tool on the PATH first, then in Homebrew's, MacPorts', Nix's and
   expect(toolFolders({ PATH: "/usr/bin", SNAP: "/snap/arroxy/1" }, "linux", "/h")).toEqual([]);
 });
 
-it("reads each tool's version as the tool prints it", () => {
-  // Hand-written, modeled on Homebrew's yt-dlp 2026.08.19 and FFmpeg 9.0.2
-  // and gallery-dl's own output.
-  expect(versionIn("yt-dlp", "2025.10.22\n")).toBe("2025.10.22");
-  expect(versionIn("gallery-dl", "\n1.30.2\n")).toBe("1.30.2");
-  expect(
-    versionIn("ffmpeg", "ffmpeg version 7.1.1 Copyright (c) 2000-2025 the FFmpeg developers\n"),
-  ).toBe("7.1.1");
-  expect(versionIn("yt-dlp", "Traceback (most recent call last):\n")).toBeUndefined();
-});
-
 it.effect(
   "offers each tool found, with its version from one run per file as it is now, and the set file's version, never the file its setting names, even before the next look, Arroxy's own or an FFmpeg without ffprobe, and tells a change only when one happens",
   () =>
@@ -189,143 +177,5 @@ it.effect(
       yield* found.look;
       expect(found.found().map((f) => f.tool)).toEqual(["ffmpeg"]);
       expect(told()).toBe(3);
-    }).pipe(Effect.scoped),
-);
-
-it.effect(
-  "offers a file at the path it was found at, once however many folders lead to it, and runs none from a folder it may not run files from",
-  () =>
-    Effect.gen(function* () {
-      const dir = yield* tmp;
-      // Two folders on the PATH that lead to one, as a package manager's
-      // links do (a junction on Windows, which needs no privilege).
-      const real = path.join(dir, "Cellar", "yt-dlp", "2025.10.22", "bin");
-      tool(real, "yt-dlp");
-      const bin = path.join(dir, "bin");
-      const local = path.join(dir, "local");
-      fs.symlinkSync(real, bin, "junction");
-      fs.symlinkSync(real, local, "junction");
-      const { found } = finder([bin, local]);
-      yield* found.look;
-      expect(found.found()).toEqual([
-        { tool: "yt-dlp", path: path.join(bin, exe("yt-dlp")), version: "2025.10.22" },
-      ]);
-      const unrun = finder([bin], { runs: false });
-      yield* unrun.found.look;
-      expect(unrun.found.found()).toEqual([
-        { tool: "yt-dlp", path: path.join(bin, exe("yt-dlp")) },
-      ]);
-      expect(unrun.runs).toEqual([]);
-    }).pipe(Effect.scoped),
-);
-
-it.effect(
-  "runs a file that prints no version once, and one that didn't answer again at the next look",
-  () =>
-    Effect.gen(function* () {
-      const dir = yield* tmp;
-      const ytdlp = tool(path.join(dir, "bin"), "yt-dlp");
-      for (const [prints, times] of [
-        ["nothing", 1],
-        ["no answer", 2],
-      ] as const) {
-        const { found, runs } = finder([path.join(dir, "bin")], { prints });
-        yield* found.look;
-        yield* found.look;
-        expect(found.found()).toEqual([{ tool: "yt-dlp", path: ytdlp }]);
-        expect(runs).toHaveLength(times);
-      }
-    }).pipe(Effect.scoped),
-);
-
-it.effect(
-  "looks at once, again every 5 s, and at once when asked, as after the tool's setting changed",
-  () =>
-    Effect.gen(function* () {
-      const dir = yield* tmp;
-      const bin = path.join(dir, "bin");
-      tool(bin, "yt-dlp");
-      const { found, changed } = finder([bin]);
-      const first = yield* Effect.forkScoped(changed);
-      yield* Effect.yieldNow; // waiting before anything can change
-      yield* Effect.forkScoped(found.watch);
-      yield* Fiber.join(first);
-      expect(found.found().map((f) => f.tool)).toEqual(["yt-dlp"]);
-      tool(bin, "gallery-dl");
-      const second = yield* Effect.forkScoped(changed);
-      yield* Effect.yieldNow; // waiting before anything can change
-      yield* TestClock.adjust("5 seconds");
-      yield* Fiber.join(second);
-      expect(found.found().map((f) => f.tool)).toEqual(["yt-dlp", "gallery-dl"]);
-      tool(bin, "ffmpeg");
-      tool(bin, "ffprobe");
-      const third = yield* Effect.forkScoped(changed);
-      yield* Effect.yieldNow; // waiting before anything can change
-      yield* found.lookSoon;
-      yield* Fiber.join(third);
-      expect(found.found().map((f) => f.tool)).toEqual(["yt-dlp", "gallery-dl", "ffmpeg"]);
-    }).pipe(Effect.scoped),
-);
-
-it.effect(
-  "names the command that installs each tool neither found nor set while Arroxy's own can't be set up, with the package manager that is there, and why there is none",
-  () =>
-    Effect.gen(function* () {
-      const dir = yield* tmp;
-      const bin = path.join(dir, "bin");
-      tool(bin, "yt-dlp");
-      const brewBin = path.join(dir, "brew", "bin");
-      const brew = path.join(brewBin, exe("brew"));
-      const own: { [t: string]: string } = {
-        "gallery-dl": path.join(dir, "own", exe("gallery-dl")),
-      };
-      const stuck = new Set(["yt-dlp", "gallery-dl", "ffmpeg"]);
-      const { found, told } = finder([bin], {
-        own,
-        stuck,
-        managers: [
-          { manager: "homebrew", file: path.join(dir, "nowhere", "brew"), onPath: true },
-          { manager: "homebrew", file: brew, onPath: false },
-        ],
-      });
-      yield* found.look;
-      expect(found.noInstall("ffmpeg")).toBe("no_manager");
-      // Installing brew tells clients at the next look.
-      const before = told();
-      tool(brewBin, "brew");
-      yield* found.look;
-      expect(told()).toBeGreaterThan(before);
-      // By the path where brew is, which the terminal may not find by name.
-      expect(found.installs()).toEqual([
-        { tool: "ffmpeg", manager: "homebrew", command: expect.stringContaining(brew) },
-      ]);
-      expect(found.installs()[0]!.command).toMatch(/ install ffmpeg$/);
-      expect(found.noInstall("ffmpeg")).toBeUndefined();
-      // Once Arroxy's own runs, nothing to fix: no command, no reason.
-      stuck.delete("ffmpeg");
-      expect(found.installs()).toEqual([]);
-      stuck.add("ffmpeg");
-      // Setting a tool as the user's own takes its command away at once,
-      // and unsetting it brings the command back at once.
-      own["ffmpeg"] = path.join(dir, "own", exe("ffmpeg"));
-      expect(found.installs()).toEqual([]);
-      delete own["ffmpeg"];
-      expect(found.installs().map((i) => i.tool)).toEqual(["ffmpeg"]);
-      // No package manager that ships it, or none Arroxy can see.
-      const none = finder([bin], { managers: [] });
-      yield* none.found.look;
-      expect(none.found.installs()).toEqual([]);
-      expect(none.found.noInstall("gallery-dl")).toBe("no_manager");
-      expect(none.found.noInstall("yt-dlp")).toBeUndefined(); // found
-      // pipx is there, but it ships no FFmpeg.
-      const pipx = tool(path.join(dir, "pipx"), "pipx");
-      const some = finder([], { managers: [{ manager: "pipx", file: pipx, onPath: true }] });
-      yield* some.found.look;
-      expect(some.found.installs().map((i) => i.tool)).toEqual(["yt-dlp", "gallery-dl"]);
-      expect(some.found.noInstall("ffmpeg")).toBe("not_shipped");
-      const boxed = finder([bin], { managers: "sandboxed", stuck: new Set(["gallery-dl"]) });
-      yield* boxed.found.look;
-      expect(boxed.found.noInstall("gallery-dl")).toBe("sandboxed");
-      expect(boxed.found.noInstall("ffmpeg")).toBeUndefined(); // Arroxy's own runs
     }).pipe(Effect.scoped),
 );

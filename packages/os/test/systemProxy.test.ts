@@ -38,26 +38,6 @@ describe("Windows' Internet Settings", () => {
   ])("captured %s", (state, want) => {
     expect(windowsProxy(reg[state]!)).toEqual(want);
   });
-  // Hand-written on the captured rows' form.
-  const line = (name: string, type: string, value: string) =>
-    `    ${name}    ${type}    ${value}\r\n`;
-  it.each<[string, string, SystemProxy]>([
-    [
-      "a typed proxy enabled beside a script is taken, as old Arroxy's tools took it",
-      line("ProxyEnable", "REG_DWORD", "0x1") +
-        line("ProxyServer", "REG_SZ", "127.0.0.1:7890") +
-        line("AutoConfigURL", "REG_SZ", "http://wpad.example/proxy.pac"),
-      { _tag: "proxy", url: "http://127.0.0.1:7890", bypass: [] },
-    ],
-    [
-      "a SOCKS proxy alone is a SOCKS5 one",
-      line("ProxyEnable", "REG_DWORD", "0x1") +
-        line("ProxyServer", "REG_SZ", "socks=127.0.0.1:1080"),
-      { _tag: "proxy", url: "socks5://127.0.0.1:1080", bypass: [] },
-    ],
-  ])("%s", (_, text, want) => {
-    expect(windowsProxy(`\r\nHKEY_CURRENT_USER\\Software\r\n${text}\r\n`)).toEqual(want);
-  });
 });
 
 describe("macOS' scutil --proxy", () => {

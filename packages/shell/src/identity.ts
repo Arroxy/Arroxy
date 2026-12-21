@@ -28,3 +28,10 @@ export const APP_NAME = "arroxy-app";
  * case-blind disk `Arroxy` is old Arroxy's `arroxy`.
  */
 export const PRODUCT_NAME = "Arroxy";
+
+/**
+ * The `arroxy` command inside the macOS app bundle, by its path in
+ * `Contents` (package/arroxy.sh), which the Homebrew cask links into its
+ * bin folder (scripts/channels.ts).
+ */
+export const MAC_COMMAND = ["Resources", "arroxy"] as const;

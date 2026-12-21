@@ -21,15 +21,27 @@ import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import * as os from "node:os";
 import * as path from "node:path";
-import { Duration, Effect, Layer, Option, Schema, type Scope, Semaphore, Stream } from "effect";
+import {
+  Clock,
+  Duration,
+  Effect,
+  Layer,
+  Option,
+  Schema,
+  type Scope,
+  Semaphore,
+  Stream,
+} from "effect";
 import type { SqlClient } from "effect/sql";
 import { Spawner, type ToolName, type ToolRef } from "@arroxy/engine/values";
 import type { Hold, Progress } from "./model.ts";
 import { currentRoute, makeRoutes } from "./routes.ts";
+import { linkHostMissing, type Unresolved } from "./hostNames.ts";
 import { type OwnToolCheck, type Route, shippedSettings } from "./settings.ts";
-import type { Homes } from "./shipped.ts";
+import { folderAt, type Homes } from "./shipped.ts";
 import { makeAgents } from "./http.ts";
 import { type AskNotice, type Audience, makeAsks } from "./asks.ts";
+import { type CoreQuestion, questionNotice } from "./first-start.ts";
 import { type Feedback, type FeedbackConfig, makeFeedback } from "./feedback.ts";
 import { machineNames, redactSecrets } from "./redaction.ts";
 import { type Answer, makeReports, type ReportsConfig, systemOf, utcDay } from "./reports.ts";
@@ -71,13 +83,16 @@ import {
   resolvePath,
   watchDir,
   type WatchDir,
+  watchTree,
+  type WatchTree,
 } from "./files.ts";
 
 export type { Readied, ToolFailure } from "./tools.ts";
 
 // ---- Slots and the speed limit
 
-// `network` is downloads' slots; `probe` is link lookups'.
+// `network` is downloads' slots; `probe` is link lookups' and extras' (`sites.ts`,
+// `resourceOf`).
 export type Resource = "network" | "probe" | "cpu" | "gpu" | "upload";
 export const resources: ReadonlyArray<Resource> = ["network", "probe", "cpu", "gpu", "upload"];
 
@@ -120,6 +135,9 @@ export interface HostSettings {
 // the step's share of it in bytes per second, fixed for the attempt.
 export interface Lease {
   readonly release: Effect.Effect<void>;
+  // Moves a lease taken past the slots into one that is free, true once it
+  // holds a slot: what Back in line asks of a step Start now started.
+  readonly intoSlot: Effect.Effect<boolean>;
   readonly rate?: number;
 }
 
@@ -370,6 +388,8 @@ export interface HostOptions {
   readonly waiting?: Effect.Effect<boolean>;
   // More folders where drives mount, beside the OS's own, as a test marks one.
   readonly mountParents?: ReadonlyArray<string>;
+  // How `watchFolders` watches a folder's tree, Node's by default.
+  readonly watchTree?: WatchTree;
   // The home folder whose trash `trash` uses; the core user's by default.
   readonly home?: string;
   // The account's name and the machine's that diagnostics leave out, as the
@@ -381,6 +401,8 @@ export interface HostOptions {
   // Whether a site's host answers on a route: a HEAD through it by default
   // (routes.ts); a test gives its own, so no check reaches the network.
   readonly hostAnswers?: (route: Route, origin: string) => Effect.Effect<boolean>;
+  // Whether a link's host doesn't exist; the name servers by default.
+  readonly linkHostMissing?: (unresolved: Unresolved) => Effect.Effect<boolean>;
   // What `open` starts the computer's own opener with; `systemOpener` by
   // default, a test sets its own so no program starts.
   readonly opener?: Opener;
@@ -405,6 +427,13 @@ export interface HostOptions {
   // gives, which Host runs in its own transaction.  Without, Host asks
   // nothing and answers no question.
   readonly oldArroxy?: OldArroxyQuestion;
+  // The core's own first-start questions Settings keeps (first-start.ts):
+  // those that stand now, which the queue's record asks, and the dismiss
+  // that answers where downloads go with the defaults as they are.
+  readonly firstStart?: {
+    readonly questions: Effect.Effect<ReadonlyArray<CoreQuestion>>;
+    readonly answer: (ids: ReadonlyArray<string>, dryRun: boolean) => Effect.Effect<boolean>;
+  };
 }
 
 // What the import's question shows, in the contract's terms.
@@ -420,12 +449,18 @@ export interface ImportAnswered {
   readonly folders: ReadonlyArray<string>;
   // The question's groups of settings the answer left unticked.
   readonly unticked?: ReadonlyArray<string>;
+  // The answer took something over.
+  readonly brought: boolean;
 }
+/** What the import's answer ticks: groups and profiles by name, or every one old Arroxy's file has when it comes. */
+export type ImportTicked =
+  | { readonly groups: ReadonlyArray<string>; readonly profiles: ReadonlyArray<string> }
+  | "everything";
 export interface OldArroxyQuestion {
   readonly preview: (place: string) => Effect.Effect<ImportQuestion>;
   readonly answer: (
     place: string,
-    ticked: { readonly groups: ReadonlyArray<string>; readonly profiles: ReadonlyArray<string> },
+    ticked: ImportTicked,
     at: Micros,
   ) => Effect.Effect<Effect.Effect<ImportAnswered, unknown>>;
 }
@@ -448,7 +483,12 @@ export type HostNotice = Omit<ToolsNotice, "code"> & {
     | "database_held"
     | "usage_reports_unanswered"
     | "usage_reports_on"
+    | "download_folder_unanswered"
+    | "start_at_login_unanswered"
     | AskNotice["code"];
+  // A first-start question's actions: `folder`, Keep sorted by kind and
+  // Put every download in one folder; `login`, Start at login and Don't.
+  readonly firstStartAsk?: "folder" | "login";
   // The usage reports notice's actions: `ask`, Allow and Don't
   // allow; `notice`, Keep them on and Turn off.  Each writes the setting, which is
   // the answer.
@@ -598,17 +638,25 @@ const NO_RECYCLE_BIN = 3;
 // service's or one started over SSH, and deletes the file for good there.
 // The flags' NO_UI includes NOCONFIRMATION, so the shell too deletes for
 // good what its bin can't take, unasked: hence the checks before it, and the
-// full path, without which it ignores ALLOWUNDO.  The struct's layout is a
-// 64-bit process's (x64, ARM64), the only Windows Arroxy ships for.
+// full path, without which it ignores ALLOWUNDO.
+// The call is declared in memory (Reflection.Emit), never compiled: `Add-Type`
+// runs the C# compiler, which writes into TEMP and fails where TEMP's path has
+// letters its code page lacks.  `SHFILEOPSTRUCTW` is written field by field
+// at a 64-bit process's offsets (x64, ARM64, the only Windows Arroxy ships
+// for): `wFunc` 8, `pFrom` 16 (the path, ended by two NULs), `fFlags` 32,
+// `fAnyOperationsAborted` 36, 56 bytes in all, the rest zero.
 const SEND_TO_BIN =
-  "using System; using System.Runtime.InteropServices; public static class ArroxyRecycle { " +
-  "[StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct Op { public IntPtr hwnd; " +
-  "public uint func; public string from; public string to; public ushort flags; public bool aborted; " +
-  "public IntPtr names; public string title; } " +
-  '[DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern int SHFileOperation(ref Op op); ' +
-  "public static int Send(string path) { var op = new Op(); op.func = 3; " +
-  'op.from = path + "\\0\\0"; op.flags = 0x654; int r = SHFileOperation(ref op); ' +
-  "return r != 0 ? r : op.aborted ? 1223 : 0; } }";
+  "$m = [System.Runtime.InteropServices.Marshal]; " +
+  "$b = [System.Reflection.Emit.AssemblyBuilder]::DefineDynamicAssembly(" +
+  "[System.Reflection.AssemblyName]::new('ArroxyRecycle'), 'Run')." +
+  "DefineDynamicModule('ArroxyRecycle').DefineType('ArroxyRecycle', 'Public, Abstract, Sealed'); " +
+  "$b.DefinePInvokeMethod('SHFileOperationW', 'shell32.dll', 'Public, Static, PinvokeImpl', " +
+  "'Standard', [int], [Type[]]@([IntPtr]), 'Winapi', 'Unicode').SetImplementationFlags('PreserveSig'); " +
+  "$shell = $b.CreateType(); " +
+  "$op = $m::AllocHGlobal(56); $m::Copy([byte[]]::new(56), 0, $op, 56); " +
+  "$m::WriteInt32($op, 8, 3); $m::WriteIntPtr($op, 16, $m::StringToHGlobalUni($f + [char]0)); " +
+  "$m::WriteInt16($op, 32, [int16]0x654); " +
+  "$r = $shell::SHFileOperationW($op); if ($r -eq 0 -and $m::ReadInt32($op, 36) -ne 0) { $r = 1223 }; ";
 // A bin whose size the user never set holds 10% of its drive's first 40 GB
 // and 5% of the rest (Windows Vista on): 5% of the drive is never more.
 export const recycleBin = (file: string, volume?: string): Promise<"trashed" | "no_trash"> =>
@@ -631,15 +679,14 @@ export const recycleBin = (file: string, volume?: string): Promise<"trashed" | "
           "-ErrorAction SilentlyContinue }; " +
           "$cap = if ($null -ne $k.MaxCapacity) { [int64]$k.MaxCapacity * 1MB } else { [int64]($d.TotalSize / 20) }; " +
           `if ($k.NukeOnDelete -eq 1 -or [System.IO.FileInfo]::new($f).Length -gt $cap) { exit ${NO_RECYCLE_BIN} }; ` +
-          "Add-Type -TypeDefinition $env:ARROXY_RECYCLE_CS; " +
-          "$r = [ArroxyRecycle]::Send($f); if ($r -ne 0) { throw ('SHFileOperation: ' + $r) }",
+          SEND_TO_BIN +
+          "if ($r -ne 0) { throw ('SHFileOperation: ' + $r) }",
       ],
       {
         env: {
           ...process.env,
           ARROXY_RECYCLE: file,
           ARROXY_VOLUME: volume ?? "",
-          ARROXY_RECYCLE_CS: SEND_TO_BIN,
         },
         windowsHide: true,
         timeout: RECYCLE_MS,
@@ -854,6 +901,11 @@ export const makeHost = (
 ) => {
   let settings: HostSettings = options.settings ?? {};
   let homesRead: Homes | undefined;
+  const homesNow: Effect.Effect<Homes> = Effect.suspend(() =>
+    homesRead === undefined
+      ? Effect.tap(homes(platform), (h) => Effect.sync(() => void (homesRead = h)))
+      : Effect.succeed(homesRead),
+  );
   const slots = (r: Resource) => Math.max(1, Math.floor(settings.slots?.[r] ?? unsetSlots(r)));
   // A download's share of the speed limit: the limit divided by the
   // network's slots, which its lease carries (`Lease`).  Probes take none,
@@ -868,7 +920,7 @@ export const makeHost = (
 
   // Whether each route answers, for Sites' attempts and Host's own
   // downloads alike.
-  const routes = makeRoutes(onKey, options.hostAnswers);
+  const routes = makeRoutes(onKey, options.hostAnswers, options.linkHostMissing);
   const route = machine === undefined ? undefined : currentRoute(routes, machine.route);
   const setups: Array<SetupLine> = [];
   // Whether reports ask first here (consent.ts).  Without a region to
@@ -907,6 +959,18 @@ export const makeHost = (
     const id = which === "ask" ? "usage_reports_unanswered" : "usage_reports_on";
     const n: HostNotice = { id, code: id, params: {}, at: t.at, usageReports: which };
     return [n];
+  });
+  // The queue record's notice for each of the core's first-start questions
+  // Settings keeps that stands; the import's is What's new's.
+  const firstStartNotices = Effect.gen(function* () {
+    if (options.firstStart === undefined) return [];
+    const questions = yield* options.firstStart.questions;
+    const t = yield* toldNow;
+    return questions.flatMap((q): ReadonlyArray<HostNotice> => {
+      if (q === "import") return [];
+      const id = questionNotice[q];
+      return [{ id, code: id, params: {}, at: t.at, firstStartAsk: q }];
+    });
   });
   const tools =
     machine?.tools === undefined || route === undefined
@@ -1047,6 +1111,8 @@ export const makeHost = (
     ];
   });
   const used: Record<Resource, number> = { network: 0, probe: 0, cpu: 0, gpu: 0, upload: 0 };
+  // Of those, the leases taken past the slots (`lease`).
+  const past: Record<Resource, number> = { network: 0, probe: 0, cpu: 0, gpu: 0, upload: 0 };
   const platform = process.platform;
   const volumes = volumeStore(options.sql);
   const readTable = options.mounts ?? readMounts(platform);
@@ -1791,9 +1857,11 @@ export const makeHost = (
         reportsNotice,
         asks.notices(audience),
         updateNotice,
+        firstStartNotices,
       ]),
-      ([t, w, r, f, up]): ReadonlyArray<HostNotice> => [
+      ([t, w, r, f, up, fs]): ReadonlyArray<HostNotice> => [
         ...heldNotice(),
+        ...fs,
         ...r,
         ...f,
         ...up,
@@ -1820,22 +1888,28 @@ export const makeHost = (
 
   return {
     // A slot, or the hold that waits for one.  `extra`: how many past its
-    // slots Start now may run, on a resource it may run past (`pastable`).
+    // slots Start now and the question lane may run, on a resource they may
+    // run past (`pastable`).  Such a lease goes past them while fewer than
+    // `extra` do, and into a slot only then; one past them stays past until
+    // released or moved into a free slot (`intoSlot`) (ARCHITECTURE.md,
+    // Waits, "Start now jumps the queue").
     // Releasing it emits the resource's slot key, which wakes the steps
     // held on it.
     lease: (resource: Resource, at: Micros, extra = 0): Effect.Effect<Lease | Hold> =>
       Effect.sync(() => {
-        const past = pastable.has(resource);
-        if (used[resource] >= slots(resource) + (past ? extra : 0))
+        const passes = pastable.has(resource);
+        let isPast = passes && past[resource] < extra;
+        if (!isPast && used[resource] - past[resource] >= slots(resource))
           return {
             code: "slot",
             params: { resource },
             since: at,
             keys: [slotKey(resource)],
-            startNow: past,
+            startNow: passes,
             tryNow: false,
           } satisfies Hold;
         used[resource]++;
+        if (isPast) past[resource]++;
         const rate = resource === "network" ? share() : undefined;
         let released = false;
         return {
@@ -1843,7 +1917,16 @@ export const makeHost = (
             if (released) return Effect.void;
             released = true;
             used[resource]--;
+            if (isPast) past[resource]--;
             return onKey(slotKey(resource));
+          }),
+          intoSlot: Effect.sync(() => {
+            if (released) return false;
+            if (!isPast) return true;
+            if (used[resource] - past[resource] >= slots(resource)) return false;
+            past[resource]--;
+            isPast = false;
+            return true;
           }),
           ...(rate === undefined ? {} : { rate }),
         } satisfies Lease;
@@ -2043,6 +2126,15 @@ export const makeHost = (
               recycle,
             );
       }),
+    // Watches `folders` and every folder under them until closed
+    // (`watchFolders`); undefined where Host watches no folder.
+    watchFolders: watchPlatforms.has(platform)
+      ? (
+          folders: ReadonlyArray<string>,
+          changed: (paths: ReadonlyArray<string>) => void,
+        ): Effect.Effect<FolderWatch> =>
+          watchFolders(platform, folders, mountTable(), files, changed, options.watchTree)
+      : undefined,
     // Marks a delivered file as downloaded from `link` (`markDownloaded`).
     markDownloaded: (file: string, link: string): Effect.Effect<void> =>
       markDownloaded(file, link, platform, files),
@@ -2051,15 +2143,15 @@ export const makeHost = (
 
     // The OS's folders by role, which the shipped folders sit in, read once
     // so the planner and the places the schema serves never disagree.
-    homes: Effect.suspend(() =>
-      homesRead === undefined
-        ? Effect.tap(homes(platform), (h) =>
-            Effect.sync(() => {
-              homesRead = h;
-            }),
-          )
-        : Effect.succeed(homesRead),
-    ),
+    homes: homesNow,
+    // A folder as the user gives one, such as a look-in folder or a file
+    // picked for Find it, as a path on this computer: `~`, a place and a
+    // root with no drive resolved as a folder choice is (shipped.ts,
+    // `folderAt`).
+    folderAt: (folder: string): Effect.Effect<string> =>
+      Effect.map(homesNow, (h) =>
+        folderAt(folder, { homes: h, home: options.home ?? os.homedir() }),
+      ),
 
     // The newest listed version of a tool, ready, or the hold or failure
     // that answers the step (tools.ts).  `tryAt`: the task's Try now stamp,
@@ -2105,6 +2197,10 @@ export const makeHost = (
     // its host is quiet, and how its request to the host ended.
     hostGate: routes.hostGate,
     hostEnded: routes.hostEnded,
+    // Whether the link a downloader couldn't resolve has a host that doesn't
+    // exist (`hostNames.ts`); a test sets its own, so no name server is asked.
+    linkHostMissing: (unresolved: Unresolved) =>
+      (options.linkHostMissing ?? linkHostMissing)(unresolved),
     // An own tool's row names its file, ready as its last look found it.
     tools: (): ReadonlyArray<ToolRow> => {
       const rows = tools?.tools() ?? [];
@@ -2185,7 +2281,10 @@ export const makeHost = (
           offered !== undefined &&
           ids.includes(updateAvailableId(offered)) &&
           (yield* dismissedUpdate) !== offered;
-        const answered = yield* asks.dismiss(ids, dryRun);
+        const asked = yield* asks.dismiss(ids, dryRun);
+        const firstStartAnswered =
+          options.firstStart === undefined ? false : yield* options.firstStart.answer(ids, dryRun);
+        const answered = asked || firstStartAnswered;
         if (!tells && !updateTold) return answered;
         if (dryRun) return true;
         if (tells) {
@@ -2263,10 +2362,7 @@ export const makeHost = (
     // transaction, which finds the record still open or writes nothing, so
     // two clients answering at once write it once.  `not_asked` with no
     // open question, `answered` when one was answered first.
-    answerImport: (ticked: {
-      readonly groups: ReadonlyArray<string>;
-      readonly profiles: ReadonlyArray<string>;
-    }): Effect.Effect<"not_asked" | "answered" | "done"> =>
+    answerImport: (ticked: ImportTicked): Effect.Effect<"not_asked" | "answered" | "done"> =>
       Effect.gen(function* () {
         const t = yield* toldNow;
         const u = Option.getOrUndefined(t.upgrade);
@@ -2291,9 +2387,7 @@ export const makeHost = (
                 report: done.report,
                 ...(done.browser === undefined ? {} : { browser: done.browser }),
                 folders: done.folders,
-                brought:
-                  done.report.failed === undefined &&
-                  (ticked.groups.length > 0 || ticked.profiles.length > 0),
+                brought: done.brought,
                 unticked: done.unticked ?? [],
               };
               yield* sql`UPDATE host_heartbeat SET upgrade = ${encodeUpgrade(answered)}`;
@@ -2509,47 +2603,17 @@ const quietly = <A>(call: Effect.Effect<A, unknown>): Effect.Effect<Option.Optio
 
 // ---- The mount table, read from the OS's own tools or files
 
-// What an OS tool printed; it fails when the tool failed or took over 5 s.
-// Windows' own tools print in the console's OEM code page, such as 437,
-// which Node can't decode: output with any byte past ASCII is read again
-// through PowerShell, which decodes it and writes UTF-8, once per distinct
-// output, since a mount table rarely changes.
+// What an OS tool printed, as UTF-8; it fails when the tool failed or took
+// over 5 s.
 export const toolOutput = (
   file: string,
   args: ReadonlyArray<string>,
-): Effect.Effect<string, unknown> =>
-  Effect.flatMap(run(file, args, {}), (out) => {
-    if (process.platform !== "win32" || out.every((b) => b < 0x80))
-      return Effect.succeed(out.toString("utf8"));
-    const key = out.toString("latin1");
-    const known = decoded.get(key);
-    if (known !== undefined) return Effect.succeed(known);
-    return Effect.map(
-      run(
-        system32("WindowsPowerShell\\v1.0\\powershell.exe"),
-        [
-          "-NoProfile",
-          "-NonInteractive",
-          "-Command",
-          '$a = @(); if ($env:ARROXY_ARGS) { $a = $env:ARROXY_ARGS -split "`n" }; ' +
-            "$o = & $env:ARROXY_TOOL @a | Out-String; " +
-            "[Console]::OutputEncoding = [Text.Encoding]::UTF8; [Console]::Out.Write($o)",
-        ],
-        { ARROXY_TOOL: file, ARROXY_ARGS: args.join("\n") },
-      ),
-      (utf8) => {
-        const text = utf8.toString("utf8");
-        if (decoded.size >= 16) decoded.clear();
-        decoded.set(key, text);
-        return text;
-      },
-    );
-  });
-const decoded = new Map<string, string>();
+): Effect.Effect<string, unknown> => Effect.map(run(file, args, {}), (out) => out.toString("utf8"));
 const run = (
   file: string,
   args: ReadonlyArray<string>,
   env: { readonly [k: string]: string },
+  timeout = 5_000,
 ): Effect.Effect<Buffer, unknown> =>
   Effect.callback<Buffer, unknown>((resume) => {
     execFile(
@@ -2557,7 +2621,7 @@ const run = (
       args,
       {
         encoding: "buffer",
-        timeout: 5_000,
+        timeout,
         windowsHide: true,
         ...(Object.keys(env).length === 0 ? {} : { env: { ...process.env, ...env } }),
       },
@@ -2577,12 +2641,12 @@ export const readMounts = (
   // none when `net use` can't tell: a mapped drive still resolves to its
   // UNC share.
   if (platform === "win32")
-    return Effect.map(
+    return Effect.flatMap(
       Effect.all([
-        toolOutput(system32("mountvol.exe"), []),
-        Effect.orElseSucceed(toolOutput(system32("net.exe"), ["use"]), () => ""),
+        run(system32("mountvol.exe"), [], {}),
+        Effect.orElseSucceed(run(system32("net.exe"), ["use"], {}), () => Buffer.alloc(0)),
       ]),
-      ([vols, mapped]) => [...parseMountvol(vols), ...parseNetUse(mapped)],
+      ([vols, mapped]) => windowsMounts(vols, mapped, wholeMounts),
     );
   if (platform === "linux")
     return Effect.flatMap(plainFiles.read("/proc/self/mountinfo"), (b) =>
@@ -2668,6 +2732,120 @@ export const folderLook = (folder: string, watch: WatchDir = watchDir): MountLoo
   };
 };
 
+// Where Host watches folders: macOS alone.  On Linux an error in Node's
+// watch of a tree can end the process; on Windows its watch holds the
+// folder open, which stops the user renaming a folder above it and
+// likely ejecting its drive.
+const watchPlatforms: ReadonlySet<NodeJS.Platform> = new Set(["darwin"]);
+
+// A folder watch: the folders it watches, and its end.
+export interface FolderWatch {
+  readonly watched: ReadonlyArray<string>;
+  readonly close: () => void;
+}
+
+// Watches `folders` and every folder under them until closed, telling
+// `changed` the paths that changed (`folderWatch`), on the platforms Host
+// watches on.  It leaves to Library's other checks a folder on a share,
+// whose changes made from another machine never reach a watch, and one
+// whose guarded look (`files`) gives no answer, as on a drive that stopped
+// answering, since opening a watch isn't guarded: a drive that stops
+// right after its look can still hold it up.  A mount table it can't read
+// watches nothing.
+export const watchFolders = (
+  platform: NodeJS.Platform,
+  folders: ReadonlyArray<string>,
+  mounts: Effect.Effect<ReadonlyArray<Mount>, unknown>,
+  files: Pick<Files, "access">,
+  changed: (paths: ReadonlyArray<string>) => void,
+  tree: WatchTree = watchTree,
+): Effect.Effect<FolderWatch> =>
+  Effect.gen(function* () {
+    const none: FolderWatch = { watched: [], close: () => {} };
+    if (!watchPlatforms.has(platform)) return none;
+    const table = yield* Effect.option(mounts);
+    if (Option.isNone(table)) return none;
+    const there: Array<string> = [];
+    for (const f of folders)
+      if (
+        !networkTypes.has(mountAt(f, table.value, platform).type) &&
+        (yield* Effect.orElseSucceed(files.access(f), () => false))
+      )
+        there.push(f);
+    return folderWatch(platform, there, changed, tree);
+  });
+
+// How long a watch gathers changed paths before it tells them, so a file
+// written in many steps is told once.
+export const GATHER_MS = 1_000;
+
+// Watches each of `folders` and the folders under it until closed, and
+// tells `changed` the paths that changed, gathered for `GATHER_MS`.  A
+// watch that fails tells its whole folder and reports nothing more, until
+// the folders are watched again; an event that names no file, as the OS's
+// sign that it dropped events, tells the whole folder too.  A folder whose watch can't start
+// isn't among those it watches.
+export const folderWatch = (
+  platform: NodeJS.Platform,
+  folders: ReadonlyArray<string>,
+  changed: (paths: ReadonlyArray<string>) => void,
+  tree: WatchTree = watchTree,
+): FolderWatch => {
+  const join = platform === "win32" ? path.win32.join : path.posix.join;
+  const gathered = new Set<string>();
+  let cancel: (() => void) | undefined;
+  let closed = false;
+  const heard = (p: string) => {
+    if (closed) return;
+    gathered.add(p);
+    cancel ??= pathOps.timer(GATHER_MS, () => {
+      cancel = undefined;
+      const paths = [...gathered];
+      gathered.clear();
+      if (!closed) changed(paths);
+    });
+  };
+  const open: Array<{ close(): void }> = [];
+  const watched: Array<string> = [];
+  for (const folder of folders) {
+    let failed = false;
+    let w: { close(): void } | undefined;
+    // macOS names the watched folder itself, deleted or renamed, by its
+    // own name, as if it held a folder of that name.
+    const self = path.basename(folder);
+    try {
+      w = tree(
+        folder,
+        (name) => {
+          if (!failed) heard(name === null || name === self ? folder : join(folder, name));
+        },
+        () => {
+          if (failed) return;
+          failed = true;
+          heard(folder);
+          w?.close();
+        },
+      );
+    } catch {
+      continue;
+    }
+    if (failed) w.close();
+    open.push(w);
+    watched.push(folder);
+  }
+  return {
+    watched,
+    // Tells what it gathered first, so a watch made again loses nothing.
+    close: () => {
+      if (closed) return;
+      closed = true;
+      cancel?.();
+      if (gathered.size > 0) changed([...gathered]);
+      for (const w of open) w.close();
+    },
+  };
+};
+
 // The drive letters whose roots answer, A: to Z:, past those `skip` names:
 // a mapped drive that lost its share would try to reconnect.  A letter
 // whose look gives no answer for a while counts as there, and isn't looked
@@ -2739,6 +2917,105 @@ export const parseMountInfo = (text: string): ReadonlyArray<Mount> =>
       },
     ];
   });
+
+// Windows' mount table from what `mountvol` and `net use` printed, which
+// is in the console's OEM code page, such as 437: a letter the page lacks
+// is already lost there, as `_` in a folder `mountvol` names and `?` in a
+// share `net use` names (checked on Windows 11 at code page 437,
+// 2026-12-09), and Node can't decode a letter it has.  So a table with a
+// byte past ASCII, a share holding `?` (which no Windows name may), or
+// any folder mount point, whose name may have lost a letter as `_`, is read
+// again whole (`whole`), once per distinct output, since a mount table
+// rarely changes.  The whole read names the volumes' mount points and the
+// SMB drives; a drive `net use` maps that it doesn't name, such as a
+// WebDAV one, keeps the tools' reading.  When that read fails, the tools'
+// reading stands for 10 minutes, so a machine that refuses PowerShell isn't
+// asked each minute, and one whose first read at login ran out of time
+// gets its table whole soon after.
+export const windowsMounts = (
+  vols: Buffer,
+  mapped: Buffer,
+  whole: Effect.Effect<ReadonlyArray<Mount>, unknown>,
+): Effect.Effect<ReadonlyArray<Mount>> => {
+  const read = [
+    ...parseMountvol(vols.toString("latin1")),
+    ...parseNetUse(mapped.toString("latin1")),
+  ];
+  const plain =
+    vols.every((b) => b < 0x80) &&
+    mapped.every((b) => b < 0x80) &&
+    read.every((m) => (m.type === "smb" ? !m.source.includes("?") : /^[A-Z]:\\$/.test(m.point)));
+  if (plain) return Effect.succeed(read);
+  const key = `${vols.toString("latin1")}\0${mapped.toString("latin1")}`;
+  return Effect.gen(function* () {
+    const at = yield* Clock.currentTimeMillis;
+    const known = wholeRead.get(key);
+    if (known !== undefined && (known.until === undefined || at < known.until)) return known.table;
+    const got = yield* Effect.orElseSucceed(whole, () => undefined);
+    const table =
+      got === undefined
+        ? read
+        : [
+            ...got,
+            ...read.filter((m) => m.type === "smb" && !got.some((g) => g.point === m.point)),
+          ];
+    if (wholeRead.size >= 16) wholeRead.clear();
+    wholeRead.set(key, got === undefined ? { table, until: at + 10 * 60_000 } : { table });
+    return table;
+  });
+};
+const wholeRead = new Map<
+  string,
+  { readonly table: ReadonlyArray<Mount>; readonly until?: number }
+>();
+
+// Windows' mount table through PowerShell, which keeps every letter: each
+// volume's mount points (`Win32_MountPoint`) and each mapped drive, an
+// unavailable one included (`Get-SmbMapping`), printed as base64 of UTF-16,
+// never in the console's code page; any error fails the whole read, so a
+// half of it never stands for the table.  It takes one to three seconds,
+// longer on a loaded machine (over 5 s on a CI runner), so it has 15 s and
+// runs only where `windowsMounts` needs it.
+export const wholeMounts: Effect.Effect<ReadonlyArray<Mount>, unknown> = Effect.flatMap(
+  run(
+    system32("WindowsPowerShell\\v1.0\\powershell.exe"),
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      "$r = @(); " +
+        "$ErrorActionPreference = 'Stop'; " +
+        "Get-CimInstance Win32_MountPoint | ForEach-Object { $r += [pscustomobject]@{ point = $_.Directory.Name; type = 'local'; source = $_.Volume.DeviceID } }; " +
+        "Get-SmbMapping | ForEach-Object { if ($_.LocalPath) { $r += [pscustomobject]@{ point = $_.LocalPath; type = 'smb'; source = $_.RemotePath } } }; " +
+        "[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes((ConvertTo-Json -Compress -InputObject @($r))))",
+    ],
+    {},
+    15_000,
+  ),
+  (out) =>
+    Effect.try(() =>
+      parseWholeMounts(Buffer.from(out.toString("latin1").trim(), "base64").toString("utf16le")),
+    ),
+);
+
+// `wholeMounts`' JSON as the table's entries, each point as the tools'
+// parsers write it: a drive's root in capitals with its backslash, a
+// folder without one.  An entry missing a field is left out, and so is a
+// folder on a volume with no letter (`\\?\Volume{…}\dir`), which
+// `parseMountvol` leaves out too and no user's path starts with.
+export const parseWholeMounts = (json: string): ReadonlyArray<Mount> => {
+  const rows: unknown = JSON.parse(json);
+  if (!Array.isArray(rows)) return [];
+  return rows.flatMap((r: unknown) => {
+    if (typeof r !== "object" || r === null) return [];
+    const { point, type, source } = r as { point?: unknown; type?: unknown; source?: unknown };
+    if (typeof point !== "string" || typeof source !== "string" || point === "") return [];
+    if (point.startsWith("\\\\?\\")) return [];
+    if (type !== "local" && type !== "smb") return [];
+    const p = point.replace(/\\+$/, "");
+    return [{ point: /^[a-z]:$/i.test(p) ? `${p.toUpperCase()}\\` : p, type, source }];
+  });
+};
 
 // Windows' `mountvol` with no arguments: each volume's name
 // (`\\?\Volume{…}\`) on a line of its own, then each folder it is mounted

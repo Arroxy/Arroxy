@@ -18,6 +18,11 @@
 // fields shorten in the order `fit` gives, longest first within each step;
 // the cut comes before trimming, and a Windows device name is checked on
 // the part before the first dot.
+//
+// A new result whose name an earlier result of the same item already takes
+// gets the label the planner renders for what sets it apart (` - H.264`),
+// and the numbered name only when nothing does, so media servers group it
+// as a version of the same item.
 
 import * as path from "node:path";
 import { isDeviceName, isIllegalNameChar } from "@arroxy/contract/base";
@@ -326,6 +331,16 @@ export const fitFolders = (
 
 // How two names compare for a clash: case-insensitively, after NFC.
 export const clashKey = (name: string) => name.normalize("NFC").toLowerCase();
+
+// A picture codec as a file name labels it, the way media servers read a
+// version's label (`Title - H.264.mp4`); none for a codec it can't name.
+export const codecLabels: Readonly<Record<string, string>> = {
+  h264: "H.264",
+  hevc: "H.265",
+  vp9: "VP9",
+  av1: "AV1",
+  vp8: "VP8",
+};
 
 // The stem a clash numbers: `stem (2)`, within the room the stem kept.
 export const numbered = (stem: string, n: number) => (n === 1 ? stem : `${stem} (${n})`);

@@ -8,6 +8,7 @@ import { Effect, Option, Stream } from "effect";
 import { deep } from "./failedDownload.ts";
 import * as fixture from "@arroxy/fixture-site/site";
 import { type Obj, type Scenario, until } from "../build.ts";
+import { readme } from "../catalog.ts";
 
 const add = (ctx: Parameters<Scenario["build"]>[0], id: string, choices?: Obj) =>
   Effect.map(
@@ -259,5 +260,46 @@ export const doneListCancelled: Scenario = {
       if (state !== "cancelled")
         return yield* Effect.fail(new Error(`expected the third cancelled, got ${state}`));
       return { refs: [task] };
+    }),
+};
+
+// A morning's Done as a person leaves it: titled downloads with their
+// uploaders and pictures, two finished and one link cancelled three times
+// over (Download pressed again while the first waited), after a download
+// cancelled before Arroxy looked its link up, so it has no title.
+export const doneMixed: Scenario = {
+  about:
+    "a morning's Done: Making bread at home and A short history of maps finished, Spring garden tour cancelled mid-fetch three times, and before them a download cancelled before its link was looked up",
+  shows: { screen: "Done" },
+  build: (ctx) =>
+    Effect.gen(function* () {
+      const [bread, maps, garden, lake] = readme.done.map((f) => f.id);
+      const unlooked = yield* ctx.call("add", {
+        profile: "builtin.everything",
+        inputs: [{ _tag: "link", url: fixture.link(lake!) }],
+        want: "paused",
+      });
+      const first = unlooked["tasks"][0]["ref"] as Obj;
+      const found = yield* ctx.call("get", { ref: first });
+      const cancel = (found["actions"] as ReadonlyArray<Obj>).find((a) => a["code"] === "cancel");
+      if (cancel === undefined)
+        return yield* Effect.fail(new Error("a paused add offered no Cancel"));
+      const { _tag, ...payload } = cancel["call"];
+      yield* ctx.call(_tag, payload);
+      yield* ctx.call("wait", { ref: first });
+      const refs: Array<Obj> = [first];
+      const finished = yield* add(ctx, maps!);
+      yield* ctx.call("wait", { ref: finished });
+      refs.push(finished);
+      for (let i = 0; i < 3; i++) refs.push(yield* cancelledMidFetch(ctx, garden!));
+      const last = yield* add(ctx, bread!);
+      yield* ctx.call("wait", { ref: last });
+      refs.push(last);
+      const states = yield* Effect.forEach(refs, (r) =>
+        Effect.map(ctx.call("get", { ref: r }), (x) => x["state"]?.["_tag"]),
+      );
+      if (states.join() !== "cancelled,done,cancelled,cancelled,cancelled,done")
+        return yield* Effect.fail(new Error(`expected the morning's states, got ${states}`));
+      return { refs };
     }),
 };

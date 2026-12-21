@@ -3,8 +3,10 @@
 // (packages/shell/src/preload.cjs) on a stand-in for Electron, whose main
 // process answers each channel the shell's does. It reaches the core as a
 // browser window does, through the dev server's same-origin path, and its
-// Explore is a page that goes where it's told, drawn nowhere. A check reads
-// what the window asked of it, sets its state, and holds its cookies' push
+// Explore is a page that goes where it's told, drawn nowhere, as are the
+// toasts the window has it show over its page. A check reads what the
+// window asked of it, sets its state, presses a toast's button or closes it
+// as the layer over the page would, and holds its cookies' push
 // until it releases or fails it, through `window.standIn`. How its state
 // answers each verb is modeled on packages/shell/src/explore.ts. Its file
 // manager shows nothing and answers that the file isn't there; its file
@@ -38,6 +40,9 @@ import type {
   ExploreCookie,
   ExplorePlace,
   ExploreState,
+  ExploreToast,
+  ExploreToastEvent,
+  ExploreToasts,
   ExploreVerb,
 } from "@arroxy/client/explore";
 import type { Page } from "playwright";
@@ -92,6 +97,10 @@ export type StandIn = {
   readonly places: ReadonlyArray<ExplorePlace>;
   readonly verbs: ReadonlyArray<ExploreVerb>;
   readonly tell: (s: Partial<ExploreState>) => void;
+  /** The toasts the window last asked Explore to show over its page, none before it asked. */
+  readonly over: () => ReadonlyArray<ExploreToast>;
+  /** What the layer over the page tells the window became of a toast. */
+  readonly toast: (e: ExploreToastEvent) => void;
   readonly hold: () => void;
   readonly release: (failed?: boolean) => void;
   readonly revealed: ReadonlyArray<string>;
@@ -154,6 +163,7 @@ function standInMain() {
   let jar: Array<ExploreCookie> = [];
   const places: Array<ExplorePlace> = [];
   const verbs: Array<ExploreVerb> = [];
+  let over: ExploreToasts | undefined;
   // What the window asked the file manager to show; the shell answers
   // `missing` for a file that isn't there, as every one is to this stand-in.
   const revealed: Array<string> = [];
@@ -246,6 +256,9 @@ function standInMain() {
       // The shell opens the page the first time it shows it.
       if (where._tag === "show" && state.url === "") tell({ url: where.home });
     },
+    toasts: async (t: ExploreToasts) => {
+      over = t;
+    },
     // A plain picture, for the window to show while it covers the page.
     shot: async () =>
       state.url === ""
@@ -265,7 +278,7 @@ function standInMain() {
     },
     "arroxy:endpoint": async () => endpoint ?? `${scheme}//${location.host}/core/socket`,
     "arroxy:translated": async () => false,
-    "arroxy:explore": (op: "state" | "place" | "shot" | "do" | "cookies", arg: never) =>
+    "arroxy:explore": (op: "state" | "place" | "shot" | "do" | "cookies" | "toasts", arg: never) =>
       explore[op](arg),
     "arroxy:reveal": async (file: string) => {
       revealed.push(file);
@@ -388,6 +401,8 @@ function standInMain() {
       places,
       verbs,
       tell,
+      over: () => over?.items ?? [],
+      toast: (e: ExploreToastEvent) => send("arroxy:explore-toast", e),
       hold: () => {
         held = new Promise<void>((done, fail) => {
           release = (failed) =>
@@ -435,6 +450,23 @@ type G = { standIn: StandIn };
 /** Sets part of the stand-in Explore's state, as the shell would push it. */
 export const tell = (p: Page, state: Partial<ExploreState>) =>
   p.evaluate((st) => (globalThis as unknown as G).standIn.tell(st), state);
+/** The toasts the window last asked Explore to show over its page. */
+export const toastsOver = (p: Page) =>
+  p.evaluate(() => (globalThis as unknown as G).standIn.over());
+/** Waits until the window shows a toast saying `text` over Explore's page, and answers it. */
+export const toastOver = async (p: Page, text: string) => {
+  await p.waitForFunction(
+    (t) => (globalThis as unknown as G).standIn.over().some((o) => o.text === t),
+    text,
+  );
+  return (await toastsOver(p)).find((o) => o.text === text)!;
+};
+/** Waits until the window shows no toast over Explore's page. */
+export const noToastsOver = (p: Page) =>
+  p.waitForFunction(() => (globalThis as unknown as G).standIn.over().length === 0);
+/** Tells the window what became of a toast over Explore's page, as the layer there does. */
+export const toastDid = (p: Page, e: ExploreToastEvent) =>
+  p.evaluate((x) => (globalThis as unknown as G).standIn.toast(x), e);
 /** Holds Explore's next push of its cookies until `release`. */
 export const hold = (p: Page) => p.evaluate(() => (globalThis as unknown as G).standIn.hold());
 /** Lets a held push through, or fails it. */

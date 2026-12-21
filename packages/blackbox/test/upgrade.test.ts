@@ -96,7 +96,12 @@ it("a first start after old Arroxy asks before anything comes over, a restart st
   await first.next("ready");
   const asked = updated(await call(data, "get", { ref: { _tag: "queue" } }));
   expect(asked?.["params"]?.["imported"]).toBeUndefined();
-  expect(codes(asked)).toEqual(["release_notes", "preview_import", "start_fresh"]);
+  expect(codes(asked)).toEqual([
+    "release_notes",
+    "preview_import",
+    "bring_over_everything",
+    "start_fresh",
+  ]);
   // The way back to old Arroxy names old Arroxy's folder and this core's own.
   const back = await call(data, "get", { ref: { _tag: "rollback" } });
   expect(back["steps"].slice(0, 2)).toEqual([
@@ -115,6 +120,7 @@ it("a first start after old Arroxy asks before anything comes over, a restart st
   expect(codes(updated(await call(data, "get", { ref: { _tag: "queue" } })))).toEqual([
     "release_notes",
     "preview_import",
+    "bring_over_everything",
     "start_fresh",
   ]);
   await Effect.runPromise(stop(data, "cli"));
@@ -190,7 +196,9 @@ it("a core lists the running version's release notes to every client, over the w
   expect(shown.stdout).toContain("    - A stalled download fails.");
   // A word that is no language the build has notes in is said, with the language answered.
   const stranger = await arroxy(data, "notes", "show", "xx");
-  expect(stranger.stdout).toContain("Arroxy has no notes in xx, so they're shown in English.");
+  expect(stranger.stdout).toContain(
+    "Arroxy has no notes in Language \u201cxx\u201d, so they're shown in English.",
+  );
   expect((await call(data, "get", { ref: { _tag: "notes", language: "xx" } }))["language"]).toBe(
     "en",
   );

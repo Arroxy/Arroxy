@@ -8,7 +8,7 @@
 //
 // The site's API, which the fixture downloader speaks:
 //   GET /item/<id>                 the item, as JSON: { id, title, catalog,
-//                                  description?, duration?, chapters?, sections?, vr?,
+//                                  description?, duration?, chapters?, sections?, vr?, live?,
 //                                  formats: [{ id, ext, type, size, url, video?, audio?,
 //                                    image?, segmented?, premium?, flaw?, listedSize? }] (its best
 //                                    first),
@@ -53,8 +53,8 @@
 //                                  the top.
 // An item or a list only an account sees answers any other request with
 // 403 `{"error":"sign_in"}`, as a site's sign-in wall does, or, an item
-// whose wall is quiet, a bare 403 that names no reason, as a site that
-// doesn't say why it refuses.
+// whose wall is quiet, a 403 that names no reason, its page saying only
+// "403 Forbidden", as a site that doesn't say why it refuses.
 // Durations and chapter times are in seconds, as sites give them.  An
 // unknown id answers 404, which the downloader reads as removed at its
 // site, and so does an item a list shows as deleted or private; while the
@@ -280,14 +280,24 @@ export interface Item {
   // site answers with that stretch's share of the bytes.  Only for bytes
   // that are no real media: real media can't be cut by bytes.
   readonly sections?: boolean;
+  // The first read of its played file after the daemon starts fails as an
+  // expired URL does, so its playback probes again and goes on.
+  readonly expiresPlay?: true;
+  // A live stream, which only a probe for watching takes, its segmented
+  // formats playing as a moving playlist.
+  readonly live?: true;
   // What SponsorBlock knows of it at the start, under its id.
   readonly segments?: ReadonlyArray<Segment>;
   // Only a signed-in request sees it (`true`, as an age gate), or only one
   // signed in to one of these accounts (members-only); any other answers
   // 403 `{"error":"sign_in"}`.
   readonly signIn?: true | ReadonlyArray<string>;
-  // Its sign-in wall answers a bare 403 that names no reason.
+  // Its sign-in wall answers a bare 403 that names no reason, its page
+  // saying only "403 Forbidden".
   readonly quietWall?: true;
+  // A live stream that has ended, whose recording the site is still making:
+  // every request for it answers 425 `{"error":"processing"}`.
+  readonly recording?: "processing";
 }
 // An item that is one opaque file, delivered as served with no pass.
 export interface DocumentItem extends Item {
@@ -632,6 +642,41 @@ export const dubbed = (id = "dubbed"): Item => ({
   ],
 });
 
+// Hand-written, modeled on yt-dlp's offer of a YouTube live stream: muxed
+// HLS formats at 360p and 720p (YouTube's 93 and 95), with no length.  General.
+export const live = (id = "live"): Item => ({
+  id,
+  title: `Fixture ${id}`,
+  catalog: { uploader: "Fixture Channel", date: "2026-12-08" },
+  live: true,
+  formats: [
+    {
+      ...picture(
+        id,
+        "95",
+        "mp4",
+        28,
+        { width: 1280, height: 720, fps: 30, codec: "avc1.4d401f" },
+        aac(),
+      ),
+      segmented: true,
+      listedSize: "none",
+    },
+    {
+      ...picture(
+        id,
+        "93",
+        "mp4",
+        8,
+        { width: 640, height: 360, fps: 30, codec: "avc1.4d401e" },
+        aac(),
+      ),
+      segmented: true,
+      listedSize: "none",
+    },
+  ],
+});
+
 // Hand-written, modeled on the labels yt-dlp notes on YouTube's formats and
 // tracks and on TikTok's watermarked copy: a 360° video whose formats carry
 // every label a site marks, its best first: a premium 1080p, a file and its
@@ -720,6 +765,33 @@ export const dolbySound = (id = "dolby-sound"): Item => {
     ],
   };
 };
+
+// Hand-written, modeled on yt-dlp's offer of an archive.org film: two MP4
+// files, each with picture and sound together, and no format with only one
+// of them, as most sites other than the big ones serve.  General.
+export const muxedOnly = (id = "muxed-only"): Item => ({
+  id,
+  title: `Fixture ${id}`,
+  catalog: { uploader: "Fixture Channel", date: "2026-10-31" },
+  formats: [
+    picture(
+      id,
+      "480p",
+      "mp4",
+      24,
+      { width: 640, height: 480, fps: 30, codec: "avc1.4d401e" },
+      aac(),
+    ),
+    picture(
+      id,
+      "240p",
+      "mp4",
+      12,
+      { width: 320, height: 240, fps: 30, codec: "avc1.42c00d" },
+      aac(),
+    ),
+  ],
+});
 
 // Sound only, with no music fields: a recording.  General.
 export const soundOnly = (id = "sound"): Item => ({
@@ -2022,11 +2094,16 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
       res.writeHead(404).end();
       return;
     }
+    if (it.recording === "processing") {
+      res.writeHead(425, { "content-type": "application/json" }).end('{"error":"processing"}');
+      return;
+    }
     if (
       it.signIn !== undefined &&
       (account === undefined || (it.signIn !== true && !it.signIn.includes(account)))
     ) {
-      if (it.quietWall === true) res.writeHead(403).end();
+      if (it.quietWall === true)
+        res.writeHead(403, { "content-type": "text/plain" }).end("403 Forbidden");
       else refuseSignIn(res);
       return;
     }
@@ -2039,6 +2116,8 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
         ...(it.duration === undefined ? {} : { duration: it.duration }),
         ...(it.chapters === undefined ? {} : { chapters: it.chapters }),
         ...(it.sections === true ? { sections: true } : {}),
+        ...(it.expiresPlay === true ? { expiresPlay: true } : {}),
+        ...(it.live === true ? { live: true } : {}),
         formats: it.formats.map((f, i) => ({
           id: f.id,
           ext: f.ext,

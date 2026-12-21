@@ -12,11 +12,13 @@
 //   node scripts/screens-run.ts verdict <log>... records the job's verdict on
 //                                                the commit it ran, with the
 //                                                blame of a red, and its tests
-//                                                past 40% of their limit
+//                                                past 40% of their budget
 //
 // The timer fires hourly.  Linux runs at each firing when `next` moved
-// since its last run, on `docker`, which one Linux runner lacks, so the
-// queue's run always has one; Windows runs at the night's firing, on
+// since its last run, on `docker`, the Linux runner branches' pre-checks
+// take and the queue's runs don't, and while no queue run is going, as the two
+// share a host and the queue's suite ran minutes slower beside it, unless
+// Linux last ran three hours ago or more (`yieldsToQueue`); Windows runs at the night's firing, on
 // `windows-hunt`, the second Windows VM, as the queue's Windows suite holds
 // the first.  The queue's Windows journeys and its runs of a test alone also
 // take that VM: a night's run makes them wait for the first or for it, an
@@ -29,7 +31,14 @@ import type { Status } from "./ci-wait.ts";
 import { api, env } from "./ci-gate.ts";
 import { git } from "./git.ts";
 import type { PushedRun } from "./headroom-history.ts";
-import { encodeSeen, overLimit, runConfig, seenContext, vitestRead } from "./headroom.ts";
+import {
+  encodeSeen,
+  flaggedTests,
+  runConfig,
+  seenContext,
+  passingVerdict,
+  vitestRead,
+} from "./headroom.ts";
 
 /** A job of the run: its name, where it runs, and its limits as check.yml's. */
 export interface Row {
@@ -39,13 +48,18 @@ export interface Row {
   readonly within: number;
 }
 
-export const LINUX: Row = { job: "screens linux", runner: "docker", timeout: 40, within: 30 };
+// The whole set took 26 to 30 minutes and ran out of 30 on a loaded host:
+// 60, a guard against a hang, as check.yml's screens jobs have.
+export const LINUX: Row = { job: "screens linux", runner: "docker", timeout: 70, within: 60 };
 export const WINDOWS: Row = {
   job: "screens windows",
   runner: "windows-hunt",
-  timeout: 40,
-  within: 30,
+  timeout: 70,
+  within: 60,
 };
+
+/** Every job a run can make. */
+export const SCREENS_ROWS: ReadonlyArray<Row> = [LINUX, WINDOWS];
 
 /** The UTC hour whose firing runs Windows: night in Kyiv, the queue's quietest. */
 export const NIGHT_HOUR = 1;
@@ -60,21 +74,39 @@ export const jobOfVerdict = (context: string): string | undefined =>
 /**
  * The jobs a run makes: a dispatch's asked ones (`linux`, `windows` or
  * `both`) whatever the commit holds; a timer's Linux unless the commit has
- * its verdict, and Windows likewise at `NIGHT_HOUR`.
+ * its verdict or it `yields` (`yieldsToQueue`), and Windows likewise at
+ * `NIGHT_HOUR`, yielding to nothing.
  */
 export const planRows = (o: {
   readonly event: string;
   readonly hour: number;
   readonly asked?: string | undefined;
   readonly done: ReadonlySet<string>;
+  readonly yields?: boolean;
 }): ReadonlyArray<Row> => {
   if (o.event === "workflow_dispatch")
     return o.asked === "windows" ? [WINDOWS] : o.asked === "both" ? [LINUX, WINDOWS] : [LINUX];
   return [
-    ...(o.done.has(LINUX.job) ? [] : [LINUX]),
+    ...(o.done.has(LINUX.job) || o.yields === true ? [] : [LINUX]),
     ...(o.hour === NIGHT_HOUR && !o.done.has(WINDOWS.job) ? [WINDOWS] : []),
   ];
 };
+
+/** How long the timer's Linux run yields to queue runs at most: past it, it runs beside one. */
+export const MAX_YIELD_MS = 3 * 60 * 60_000;
+
+/**
+ * Whether a firing's Linux run waits for a later firing: while a queue run
+ * is going, the full screens run shares the Linux runners' host with it and
+ * slows its suite by minutes, so it yields, unless the last Linux run it
+ * made started `MAX_YIELD_MS` ago or longer, or that start is unknown, so a
+ * busy queue can't hold it off for good.
+ */
+export const yieldsToQueue = (o: {
+  readonly queueBusy: boolean;
+  /** Since the last timer or dispatch run's Linux job started, in ms; undefined when none was found. */
+  readonly sinceLinux: number | undefined;
+}): boolean => o.queueBusy && o.sinceLinux !== undefined && o.sinceLinux < MAX_YIELD_MS;
 
 /** A commit of `next`'s first-parent history, newest first, with its verdict for the job, if any. */
 export interface Landed {
@@ -185,6 +217,51 @@ const post = async (sha: string, context: string, state: string, description: st
 const runUrl = () =>
   `${env("GITHUB_SERVER_URL")}/${env("GITHUB_REPOSITORY")}/actions/runs/${env("GITHUB_RUN_NUMBER")}`;
 
+/** A job as Forgejo's task list gives it. */
+interface Task {
+  readonly name: string;
+  readonly status: string;
+  readonly workflow_id: string;
+  readonly created_at: string;
+}
+
+/** How many pages of 50 jobs `queueLoad` reads back for the last Linux run. */
+const TASK_PAGES = 6;
+
+/**
+ * `yieldsToQueue`'s inputs: whether a `check.yml` run on `queue` is going or
+ * waits for a runner, and how long ago the newest Linux job of this workflow
+ * that wasn't skipped started.  The run list ignores `limit`, so it is read
+ * by status, which it honours.  The job is found by the name Forgejo gives a
+ * matrix row, `screens (<LINUX's values in order>)`: should that naming
+ * change, none is found and Linux never waits, as before it yielded.
+ */
+const queueLoad = async (): Promise<{ queueBusy: boolean; sinceLinux: number | undefined }> => {
+  let queueBusy = false;
+  for (const status of ["running", "waiting"]) {
+    const res = await api(`/actions/runs?workflow_id=check.yml&status=${status}`);
+    if (!res.ok) throw new Error(`Forgejo answered ${res.status}`);
+    const runs =
+      ((await res.json()) as { workflow_runs: ReadonlyArray<PushedRun> | null }).workflow_runs ??
+      [];
+    queueBusy ||= runs.some((r) => r.prettyref === "queue");
+  }
+  const linux = `screens (${LINUX.job},`;
+  for (let page = 1; page <= TASK_PAGES; page++) {
+    const res = await api(`/actions/tasks?limit=50&page=${page}`);
+    if (!res.ok) throw new Error(`Forgejo answered ${res.status}`);
+    const tasks =
+      ((await res.json()) as { workflow_runs: ReadonlyArray<Task> | null }).workflow_runs ?? [];
+    const last = tasks.find(
+      (t) => t.workflow_id === "screens.yml" && t.name.startsWith(linux) && t.status !== "skipped",
+    );
+    if (last !== undefined)
+      return { queueBusy, sinceLinux: Date.now() - Date.parse(last.created_at) };
+    if (tasks.length < 50) break;
+  }
+  return { queueBusy, sinceLinux: undefined };
+};
+
 /**
  * The `plan` verb: the jobs this run makes (`planRows`), as `include` in
  * GITHUB_OUTPUT, each marked `pending` on the commit so the next firing
@@ -200,11 +277,18 @@ const plan = async (): Promise<number> => {
       return new Set<string>();
     },
   );
+  const event = env("GITHUB_EVENT_NAME");
+  const yields =
+    event !== "workflow_dispatch" &&
+    !done.has(LINUX.job) &&
+    yieldsToQueue(await queueLoad().catch(() => ({ queueBusy: false, sinceLinux: undefined })));
+  if (yields) console.log("a queue run is going: Linux waits for a later firing");
   const rows = planRows({
-    event: env("GITHUB_EVENT_NAME"),
+    event,
     hour: new Date().getUTCHours(),
     asked: process.env["SYSTEM"],
     done,
+    yields,
   });
   console.log(
     rows.length === 0
@@ -313,9 +397,9 @@ const history = async (job: string): Promise<ReadonlyArray<Landed>> => {
  * The `verdict` verb: records the job's verdict on its commit under
  * `verdictContext`, with `redText` when it failed, or `error` when its log
  * holds no vitest result, whatever ended it, as no test ran to blame anyone
- * for; and the tests it saw past 40% of their limit under `seenContext`,
- * which `land --status` counts as it counts the queue's.  Fails only when
- * the verdict can't be posted.
+ * for; and the tests it saw past 40% of their budget under `seenContext`,
+ * which `land --status` counts as it counts the queue's.  Fails when the
+ * verdict is missing or cannot be posted.
  */
 const verdict = async (logs: ReadonlyArray<string>): Promise<number> => {
   const job = env("JOB_NAME");
@@ -330,29 +414,29 @@ const verdict = async (logs: ReadonlyArray<string>): Promise<number> => {
     return [];
   });
   // A run that died before vitest printed its files says nothing of speed, nor of the tests.
-  const read = vitestRead(texts);
+  const success = env("JOB_STATUS") === "success";
+  const read = success ? texts.some(passingVerdict) : vitestRead(texts);
   if (read)
     try {
       await post(
         sha,
         seenContext(job),
         "success",
-        encodeSeen(overLimit(texts, (await runConfig()).limits), MAX_CHARS),
+        encodeSeen(flaggedTests(texts, (await runConfig()).budgets), MAX_CHARS),
       );
     } catch (e) {
       console.error(`this run's tests past 40% weren't recorded: ${(e as Error).message}`);
     }
-  if (env("JOB_STATUS") === "success" && read) {
+  if (success && read) {
     await post(sha, verdictContext(job), "success", "passed");
     console.log(`${job} passed on ${sha}`);
     return 0;
   }
   if (!read) {
-    const why =
-      "no verdict: the job ended before its tests ran (checkout, install or runner): read the run";
+    const why = "no verdict: missing or incomplete Vitest results; read the run";
     console.log(why);
     await post(sha, verdictContext(job), "error", why);
-    return 0;
+    return 1;
   }
   const failed = texts.flatMap(failingFiles);
   // Whatever the blame can't read, the red is still posted, naming no one.

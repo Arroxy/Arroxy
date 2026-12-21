@@ -19,8 +19,11 @@
     "figure": "{done}，共 {total}",
     "figureEta": "{done}，共 {total} · 预计{eta}完成",
     "figureUnknown": "正在查询大小…",
+    "figureUnsized": "{figure} · {count, plural, other {另有 # 个下载的大小暂未知}}",
     "figureLabel": "全部下载",
-    "coming": "未来功能"
+    "coming": "未来功能",
+    "figureDownloading": "正在下载 · {figure}",
+    "figurePaused": "已暂停 · {figure}"
   },
   "agents": {
     "title": "MCP 服务器",
@@ -43,7 +46,7 @@
     "entry": "用于宿主设置的条目",
     "entryHint": "将其添加到宿主设置中的 MCP 服务器里。",
     "line": "宿主运行的命令",
-    "lineHint": "适用于要求填写命令行的宿主。",
+    "lineHint": "适用于改为要求填写命令行的宿主。",
     "lineEnv": "适用于要求填写命令行的宿主，并需为该命令设置 {env}。",
     "copy": "复制",
     "copyEntry": "复制用于宿主设置的条目",
@@ -136,6 +139,7 @@
     "more": "更多回答方式",
     "notAnswered": "回答未能发送，请重试。",
     "notAnsweredWhy": "回答未能发送：{why}",
+    "own": "用此预设下载时，使用该预设的“{what}”值：{value}",
     "percent": "{value}%"
   },
   "firstStart": {
@@ -213,7 +217,7 @@
     "notSaved": "无法保存该选项，请重试。",
     "allowed": "我已允许",
     "newLead": "以下两项是旧版 Arroxy 没有的：",
-    "reportsWhat": "Arroxy 每天发送一次报告，内容包括其版本、你的系统和语言、工具配置是否顺利，以及每个网站上各个下载器是否正常工作。绝不包含你的链接、文件或登录信息。这些报告能显示哪些网站出了问题，以便更快修复。在你回答之前不会发送任何内容，你也可以稍后在“下载”中回答。",
+    "reportsWhat": "Arroxy 每天发送一次它的版本、你的系统和语言，以及在每个网站上各个下载器是否正常工作；安装工具时，会发送安装已开始以及安装结果。绝不发送你的链接、文件或登录信息。这些报告能显示哪些网站出了问题，以便更快修复。在你回答之前不会发送任何内容，你也可以稍后在“下载”中回答。",
     "allowReports": "允许发送使用情况报告",
     "declineReports": "不允许",
     "fromEarlier": "来自旧版 Arroxy",
@@ -267,6 +271,7 @@
     "clear": "清除",
     "loading": "正在加载",
     "dismiss": "关闭",
+    "show": "显示",
     "undo": "撤销",
     "notifications": "通知",
     "done": "完成",
@@ -295,7 +300,7 @@
     "empty": {
       "all": "在上方粘贴链接即可下载。",
       "finished": "{count, plural, other {# 个下载已完成，可在“已完成”中查看。}}",
-      "pasted": "使用上方的按钮开始下载你粘贴的链接。",
+      "pasted": "点击“下载”开始下载你粘贴的内容。",
       "find": "没有匹配的下载。",
       "needsYou": "没有需要你处理的下载。"
     },
@@ -308,14 +313,18 @@
     "deselectHint": "清除选择（Escape）",
     "moreActions": "更多",
     "reachMore": "{names}及另外 {count, plural, other {# 项}}",
+    "leftOut": "{count, plural, other {跳过 # 个：相应文件还有重新生成任务未完成}}",
     "showEntries": "显示其中的下载",
     "hideEntries": "隐藏其中的下载",
     "selectOne": "选择 {title}",
     "aList": "一个列表",
     "listRow": "{count, plural, other {# 个下载}} · {status}",
+    "listRowPart": "{total, plural, other {# 个下载}}中的 {count} 个 · {status}",
+    "listRowPartOf": "{total, plural, other {# 个{entryWord, select, videos {视频} tracks {曲目} posts {帖子} items {项目} other {项目}}}}中的 {count} 个 · {status}",
     "listRowOf": "{count, plural, other {# {entryWord, select, videos {个视频} tracks {首曲目} posts {篇帖子} items {个项目} other {个项目}}}} · {status}",
     "moreFor": "{title} 的更多操作",
     "pauseThisOne": "仅暂停此项",
+    "keepsPaused": "继续后仍处于暂停状态",
     "resumeReaches": "{label}（{count, plural, other {# 个下载}}）",
     "moreForList": "此列表的更多操作",
     "troubleCount": "{count, plural, other {# 个下载任务}}",
@@ -372,7 +381,7 @@
     },
     "showAll": "显示“已完成”中的全部内容",
     "empty": {
-      "none": "下载完成或被你取消后会显示在这里。",
+      "none": "已完成和已取消的下载会显示在这里。",
       "find": "“已完成”中没有匹配的条目。",
       "refused": "此核心无法列出已完成的下载。请在运行核心的设备上更新 Arroxy。"
     },
@@ -412,6 +421,7 @@
   "action": {
     "open": "在文件夹中显示",
     "reveal": "在文件夹中显示",
+    "revealIn": "在 {folder} 中显示",
     "cantHere": "此窗口暂时无法执行“{action}”。",
     "atSource": "{action}。",
     "notSaved": "未保存：{reason}",
@@ -423,7 +433,8 @@
     "commandCopied": "已复制。请在运行 Arroxy 的电脑上的终端中运行：{command}",
     "runCommand": "请在运行 Arroxy 的电脑上的终端中运行：{command}",
     "installing": "已打开终端来安装 {tool}。安装完成后，可在“设置”中选择使用它。",
-    "openFile": "打开"
+    "openFile": "打开",
+    "signInOnSites": "在“网站”中登录"
   },
   "notice": {
     "needsYou": "需要你处理"
@@ -432,50 +443,51 @@
     "label": "要下载的链接",
     "placeholder": "粘贴要下载的链接",
     "placeholderNarrow": "粘贴链接",
-    "hintNarrow": "在任意位置按 {keys} 即可粘贴",
     "paste": "粘贴",
     "pasteHint": "查询你复制的链接",
     "pasteKeys": "Arroxy 无法在此读取剪贴板。请按 {keys} 粘贴。",
-    "hint": "或在窗口中任意位置按 {keys}。多个链接可以以列表或文件的形式提供。",
     "scope": "{of, select, list {这些下载任务} other {{count, plural, =1 {这个下载任务} other {这 # 个下载任务}}}}",
-    "lookingUpKind": "正在查询{kind, select, mix {合辑} channel {频道} uploads {频道} tab {频道} album {专辑} playlist {播放列表} other {链接}}…",
+    "lookingUpKind": "正在查询{kind, select, playlist {播放列表} album {专辑} mix {合辑} uploads {频道} liked {赞过的视频} watch_later {稍后观看列表} channel {频道} tab {频道} search {搜索结果} show {节目} feed {动态} gallery {图集} post {帖子} link {链接} other {播放列表}}…",
     "closeChoices": "关闭选项",
     "choicesLabel": "粘贴内容的选项",
     "download": "{count, plural, =0 {下载} =1 {下载} other {下载 # 项}}{changes, plural, =0 {} other { + # 项更改}}",
-    "clear": "清除链接",
+    "clearBox": "清空输入框",
     "lookingUp": "正在读取链接…",
     "repeat": "与链接 {n} 相同",
-    "nothingToLookUp": "没有可查询的内容",
     "alsoAs": "也以 {link} 的形式粘贴过",
     "notTaken": "Arroxy 无法下载此链接",
-    "listKind": "{kind, select, channel {频道} album {专辑} uploads {频道} tab {频道} feed {动态} mix {合辑} other {播放列表}}",
+    "listKind": "{kind, select, playlist {播放列表} album {专辑} mix {合辑} uploads {频道} liked {赞过的视频} watch_later {稍后观看} channel {频道} tab {频道} search {搜索结果} show {节目} feed {动态} gallery {图集} post {帖子} other {列表}}",
     "haveIt": "你已拥有",
+    "inDownloads": "已在“下载”中",
+    "show": "显示",
+    "inDownloadsCount": "{count, plural, other {其中 # 个已在“下载”中}}",
+    "addAgain": "{count, plural, =1 {重新添加} other {全部重新添加}}",
+    "showInDownloads": "显示“下载”中的副本",
     "paused": "添加但不开始",
+    "pausedFirstN": "{count, plural, =1 {添加第一个但不开始} other {添加前 # 个但不开始}}",
+    "pausedAgainFirstN": "{count, plural, =1 {重新添加第一个但不开始} other {重新添加前 # 个但不开始}}",
     "done": "完成",
     "downloadHint": "使用 {profile} 下载。只询问该预设要求询问的内容。",
+    "downloadEachHint": "使用每个链接各自的预设下载。只问该预设指定的问题。",
+    "pressReplaced": "未开始任何下载：在查询完成前，另一个窗口中粘贴的链接替换了这个链接。再次按下按钮即可下载框中现在的内容。",
+    "sizeAsksAway": "尚未开始：要开始这么多下载，Arroxy 会先在“下载”中询问。",
+    "inDownloadsAway": "{count, plural, =1 {未开始：该链接已在“下载”中。} other {未开始：# 个链接已在“下载”中。}}",
+    "pressAgain": "未开始任何下载：{count, plural, =1 {此链接} other {这些链接}}不提供该内容。请试试其他按钮。",
     "choose": "选择…",
     "chooseOne": "选择要从 {link} 下载的内容",
-    "openList": "打开{kind, select, playlist {播放列表} album {专辑} mix {合辑} uploads {频道} liked {赞过的视频} watch_later {稍后观看列表} channel {频道} tab {频道} search {搜索结果} show {节目} feed {动态} gallery {图集} post {帖子} other {播放列表}}",
-    "pickFormats": "选择格式和文件…",
     "downloadVideo": "下载此视频",
-    "downloadVideoHint": "仅下载此视频，不下载其所在播放列表中的其余视频",
+    "downloadVideoHint": "仅下载此视频，不下载该{kind, select, playlist {播放列表} album {专辑} mix {合辑} uploads {频道} liked {赞过的视频} watch_later {稍后观看列表} channel {频道} tab {频道} search {搜索结果} show {节目} feed {动态} gallery {图集} post {帖子} other {播放列表}}中的其余内容",
     "listFacts": "{kind, select, playlist {播放列表} album {专辑} mix {合辑} uploads {频道} liked {赞过的视频} watch_later {稍后观看} channel {频道} tab {频道} search {搜索结果} show {节目} feed {动态} gallery {图集} post {帖子} other {播放列表}}{hasBy, select, yes {，来自 {by}} other {}}{tab, select, videos {，其“视频”标签页} shorts {，其 Shorts 标签页} streams {，其往期直播} podcasts {，其“播客”标签页} releases {，其“发行作品”标签页} playlists {，其“播放列表”标签页} other {}}{hasTotal, select, yes { · {word, select, videos {{total, plural, other {# 个视频}}} tracks {{total, plural, other {# 首曲目}}} posts {{total, plural, other {# 篇帖子}}} other {{total, plural, other {# 个项目}}}}} other {}}{had, plural, =0 {} other {{all, select, yes {，你已全部拥有（{had, number} 个）} other {，你已有 {had, number} 个}}}}",
     "listMixFacts": "每次打开都会变化{hasTotal, select, yes { · 本次 {word, select, videos {{total, plural, other {# 个视频}}} tracks {{total, plural, other {# 首曲目}}} posts {{total, plural, other {# 篇帖子}}} other {{total, plural, other {# 个项目}}}}} other {}}{had, plural, =0 {} other {，你已有 # 个}}",
-    "downloadAll": "{known, select, yes {下载全部 {count, number} 项} other {下载全部}}",
     "moreWaysVideo": "下载此视频的更多方式",
     "pastedFrom": "你从中粘贴了“{title}”",
     "embedFacts": "页面 · 1 {word, select, videos {个视频} tracks {首曲目} posts {篇帖子} other {个项目}}（嵌入自 {host}）",
-    "moreWaysAll": "下载所有{word}的更多方式",
     "pausedVideoHint": "添加为已暂停；点“继续”即可开始",
-    "pausedAll": "{known, select, yes {添加全部 {count, number} 项但不开始} other {添加全部但不开始}}",
     "pausedAllHint": "它们会在“下载”中暂停等待",
-    "chooseHint": "以你的预设为起点，在下载详情中依次为各个链接选择格式、字幕等。",
     "noSite": "无网站",
     "noLinks": "未找到链接。链接以 https:// 开头，例如 https://www.youtube.com/watch?v=…",
     "pausedHint": "添加为已暂停；点“继续”即可开始",
     "moreWays": "更多添加方式",
-    "lookUp": "查询",
-    "lookUpHint": "或按 Enter 键",
     "pasteLabel": "已粘贴的链接",
     "removeLink": "移除 {link}",
     "removeHint": "移除 {link}：{status}",
@@ -514,20 +526,15 @@
       "perSiteScope": "每个链接使用其网站的预设。在下方选择一个预设，可将其用于{of, select, list {所有这些下载任务} other {{count, plural, =1 {这个下载任务} other {全部 # 个下载任务}}}}，仅限本次粘贴。",
       "siteMenu": "{site} 的预设：{profile}",
       "oneForAll": "{of, select, list {为全部下载使用同一预设} other {{count, plural, =1 {为该下载选用一个预设} other {为全部 # 个下载使用同一预设}}}}",
-      "whyYours": "使用 {profile}，因为它是你的预设。",
-      "embedFollows": "该页面属于 {page}；页面中来自 {host} 的嵌入{word, select, videos {视频} tracks {曲目} posts {帖子} other {项目}}沿用该页面网站的预设。",
-      "whyYoursMany": "每个链接使用其所属网站的预设；没有网站记住预设，因此{of, select, list {它们都使用} other {{count, plural, =1 {它使用} other {全部 # 个都使用}}}} {profile}，即你的预设。",
       "whySite": "使用 {profile}，因为 {site} 已记住它。取消勾选即可让 {site} 不再保留此预设。",
       "whySiteMany": "{profile}：{count, plural, other {这 # 个网站}}都已记住它。取消勾选即可让这些网站都不再保留此预设。",
-      "whyDownload": "{profile} 仅用于{of, select, list {这些下载} other {{count, plural, =1 {此下载} other {这 # 个下载}}}}。{site} 记住的预设和你的预设（{yours}）保持不变。",
-      "whyDownloadMany": "{profile} 仅用于{of, select, list {这些下载} other {{count, plural, =1 {此下载} other {这 # 个下载}}}}。这些网站记住的预设和你的预设（{yours}）保持不变。",
-      "whyDownloadNoSite": "{profile} 仅用于{of, select, list {这些下载任务} other {{count, plural, =1 {这个下载任务} other {这 # 个下载任务}}}}。你的预设（{yours}）保持不变。",
-      "whyException": "{profile} 仅用于{of, select, list {这些下载任务} other {{count, plural, =1 {这个下载任务} other {这 # 个下载任务}}}}。{site} 保留的是 {kept}；勾选复选框即可将其改为 {profile}。",
-      "whyExceptionKept": "{profile} 仅用于{of, select, list {这些下载任务} other {{count, plural, =1 {这个下载任务} other {这 # 个下载任务}}}}。{site} 保留的是 {kept}。",
       "whyPerSite": "每个链接使用其所属网站的预设：{sites}。",
       "siteGets": "{site}：{profile}",
       "siteGetsYours": "{site}：{profile}（你的预设）",
-      "setInProfiles": "在“预设”中设置"
+      "whyOnce": "你的预设仍是 {yours}。",
+      "whyOnceSite": "{site} 仍保留 {kept}；勾选后即可改用 {profile}。",
+      "whyOnceSiteKept": "{site} 仍保留 {kept}。",
+      "embedSameProfile": "此页面位于 {page}，因此它从 {host} 嵌入的{word, select, videos {视频} tracks {曲目} posts {帖子} other {项目}}使用与页面相同的预设。"
     },
     "once": {
       "title": "一次性更改",
@@ -535,6 +542,56 @@
       "back": "{name}：{back}",
       "reset": "全部重置",
       "all": "所有选项…"
+    },
+    "bar": {
+      "download": "下载",
+      "downloadAgain": "重新下载",
+      "thisOne": "此{word, select, tracks {曲目} posts {帖子} items {项目} other {视频}}",
+      "theList": "{kind, select, playlist {整个播放列表} album {整个专辑} mix {整个合辑} uploads {整个频道} liked {所有赞过的视频} watch_later {整个稍后观看} channel {整个频道} tab {整个频道} search {所有搜索结果} show {整个节目} feed {整个动态} gallery {整个图集} post {整个帖子} other {整个播放列表}}",
+      "oneItem": "{images, select, yes {一个项目} other {一个视频}}",
+      "aList": "{images, select, yes {图集} other {播放列表}}",
+      "firstOne": "{word, select, tracks {第一首曲目} posts {第一篇帖子} items {第一个项目} other {第一个视频}}",
+      "notAList": "一个视频：不是列表",
+      "all": "全部",
+      "allN": "全部 {count, number}",
+      "firstN": "前 {count, number} 个",
+      "more": "更多选项：{tile}",
+      "howMany": "要从此{kind, select, playlist {播放列表} album {专辑} mix {合辑} uploads {频道} liked {赞过的视频} watch_later {稍后观看} channel {频道} tab {频道} search {搜索结果} show {节目} feed {动态} gallery {图集} post {帖子} other {播放列表}}中下载多少个",
+      "sizeKnown": "共 {count, plural, other {# {word, select, tracks {首曲目} posts {篇帖子} items {个项目} other {个视频}}}}。",
+      "sizeUnknown": "数量尚未确定。",
+      "anyNumber": "任意数量",
+      "howManyLabel": "{word, select, tracks {曲目} posts {帖子} items {项目} other {视频}}数量",
+      "chooseFirst": "先选择…",
+      "chooseFirstHint": "在开始之前选择要下载的内容、格式和文件。在框中按 Enter 也可以打开。",
+      "itsFormats": "此{word, select, tracks {曲目} posts {帖子} items {项目} other {视频}}的格式",
+      "itsFormatsHint": "其质量、音频和文件",
+      "pickFrom": "从{kind, select, playlist {播放列表} album {专辑} mix {合辑} uploads {频道} liked {赞过的视频} watch_later {稍后观看} channel {频道} tab {频道} search {搜索结果} show {节目} feed {动态} gallery {图集} post {帖子} other {播放列表}}中挑选",
+      "pickFromHint": "勾选要下载的{word, select, tracks {曲目} posts {帖子} items {项目} other {视频}}"
+    },
+    "does": {
+      "item": "下载：仅此一个",
+      "had": "你已经有了：“重新下载”会再创建一份副本",
+      "inDownloads": "已在“下载”中：“重新下载”会再添加一份副本",
+      "list": "下载：{does}",
+      "listAll": "全部 {total, number} 个",
+      "listFirstOf": "前 {kept, number} 个，共 {total, number} 个（点按 ▾ 可选全部 {total, number} 个）",
+      "listFirst": "前 {kept, number} 个",
+      "listFirstSome": "开头的{word, select, tracks {曲目} posts {帖子} items {项目} other {视频}}",
+      "listUpTo": "最多前 {limit, number} 个",
+      "listWhole": "整个列表",
+      "both": "此{word, select, tracks {曲目} posts {帖子} items {项目} other {视频}}：仅此一个 · {list}：{does}",
+      "unsaid": "尚不确定是否为列表：{images, select, yes {“一个项目”下载一个（图集的第一个）· “图集”下载} other {“一个视频”下载一个（列表的第一个）· “播放列表”下载}}{all, select, yes {全部} no {从开头起最多 {limit, number} 个} other {从开头起的条目（数量未定）}}",
+      "unsaidList": "这是一个列表：第一个按钮下载一个 · 第二个下载{does}",
+      "unsaidItem": "一个视频：两个按钮都会下载它",
+      "several": "“下载”会查询这 {count, plural, other {# 个链接}}并开始下载",
+      "missing": "“下载”会将其留在“需要你处理”中，由你决定如何处理"
+    },
+    "card": {
+      "label": "粘贴的链接",
+      "inList": "所在{kind, select, playlist {播放列表} album {专辑} mix {合辑} uploads {频道} liked {赞过的视频} watch_later {稍后观看} channel {频道} tab {频道} search {搜索结果} show {节目} feed {动态} gallery {图集} post {帖子} other {播放列表}}：{title}{hasTotal, select, yes { · {total, plural, other {# {word, select, tracks {首曲目} posts {篇帖子} items {个项目} other {个视频}}}}} other {}}{had, plural, =0 {} other {{all, select, yes {，你已全部拥有（{had, number} 个）} other {，你已有 {had, number} 个}}}}",
+      "inMix": "位于“{title}”{hasTotal, select, yes { · {total, plural, other {# {word, select, tracks {首曲目} posts {篇帖子} items {个项目} other {个视频}}}}} other {}}{had, plural, =0 {} other {{all, select, yes {，你已全部拥有（{had, number} 个）} other {，你已有 {had, number} 个}}}}",
+      "useProfile": "使用 {profile}",
+      "useKind": "改为下载{kind}"
     }
   },
   "pastePane": {
@@ -551,7 +608,7 @@
     "untickAll": "取消勾选所有链接",
     "tickOne": "勾选 {link}",
     "untickOne": "取消勾选 {link}",
-    "doorName": "从{kind, select, mix {合辑} uploads {频道} channel {频道} tab {频道} playlist {播放列表} album {专辑} search {搜索结果} show {节目} feed {动态} gallery {图集} other {播放列表}}“{title}”中选择：{figure}",
+    "doorName": "从{kind, select, playlist {播放列表} album {专辑} mix {合辑} uploads {频道} liked {赞过的视频} watch_later {稍后观看列表} channel {频道} tab {频道} search {搜索结果} show {节目} feed {动态} gallery {图集} post {帖子} other {播放列表}}“{title}”中选择：{figure}",
     "door": "{all, select, yes {全部 {of, number}} other {{takes, number}/{of, number}}}",
     "words": "{word, select, videos {{count, plural, other {# 个视频}}} tracks {{count, plural, other {# 首曲目}}} videos_and_tracks {{count, plural, =1 {# 个视频或曲目} other {# 个视频和曲目}}} other {{count, plural, other {# 个下载项目}}}}",
     "biggest": "{total}，其中 {count, number} 个来自{title}",
@@ -600,6 +657,8 @@
     "found": "{count, plural, other {找到 # 个链接}}",
     "from": "{typed, number} 个来自输入的文本，{files, number} 个来自{fileCount, plural, =1 {该文件} other {这些文件}}",
     "noLink": "{count, plural, other {# 行没有链接}}",
+    "had": "其中 {count, plural, other {# 个}}你已有",
+    "inDownloads": "{count, plural, other {# 个已在“下载”中}}",
     "sorting": "正在查找每个链接所属的网站…",
     "failed": "Arroxy 无法找到每个链接所属的网站。",
     "groups": "按网站分组的链接",
@@ -631,6 +690,7 @@
     "failed": "选择器未能打开：{reason}"
   },
   "toast": {
+    "inDownloads": "未更改：该视频已在“下载”中",
     "added": "{count, plural, other {已添加 # 个下载任务}}",
     "copiedAdded": "{count, plural, =1 {已从剪贴板添加链接} other {已从剪贴板添加 # 个链接}}",
     "answered": "选项已保存",
@@ -683,14 +743,14 @@
     "rowHint": {
       "loudness": "统一 Arroxy 保存的文件的响度。而选择下载音频时的“稳定音量”会获取网站自带的版本，把较响的部分调低。",
       "split": {
-        "chapters": "将每个章节复制为单独的编号文件，按章节标题命名并添加标签。不损失质量。"
+        "chapters": "将每个章节复制为单独的编号文件，并以章节标题命名和标记。不损失质量。"
       },
       "cover": {
-        "shape": "播放器以正方形显示音乐或播客封面；视频缩略图较宽，因此会带黑边显示。"
+        "shape": "播放器会以方形显示音乐或播客封面；视频缩略图是宽的，因此会带黑边显示。"
       },
       "convert": {
-        "quality": "Arroxy 会将其转换为每个编码器自己的设置，因此在显卡和处理器上含义相同。",
-        "speed": "选得越慢，处理器压缩出的文件越小；显卡则无论选哪个都很快。"
+        "quality": "Arroxy 会将其转换为各编码器自己的设置，因此在显卡和处理器上含义相同。",
+        "speed": "越慢越能充分利用处理器；显卡无论如何都很快。"
       }
     },
     "mixed": "因链接而异",
@@ -884,6 +944,15 @@
       "inspect": "检查文件",
       "other": "处理文件"
     },
+    "output": {
+      "subtitles": "写入字幕文件",
+      "thumbnail": "生成缩略图",
+      "description": "写入简介",
+      "metadata": "写入供媒体服务器读取的信息文件",
+      "list_files": "生成列表自身的文件",
+      "list_nfo": "写入列表的信息文件",
+      "list_image": "生成列表的图片"
+    },
     "convertPictureTo": "将画面转换为 {to}",
     "convertPictureInto": "将画面转换为 {to}，并将画面和音频封装为 {into}",
     "unknown": "其他步骤"
@@ -954,6 +1023,7 @@
     "suggested": "推荐",
     "missing": {
       "has": "它包含{has}。",
+      "entriesHas": "{count, plural, other {但含有{has}。}}",
       "asksProfile": "改用其他预设下载：",
       "entriesTitle": "{count, plural, other {其中 # 个没有{kind}}}",
       "asksEntries": "用其他预设下载这些条目，或直接跳过：",
@@ -999,20 +1069,16 @@
     "changedOne": "已更改",
     "changedCount": "已更改 {count} 个",
     "addPaused": "添加但不开始",
-    "asks": "此下载有 {count, plural, other {# 个选项}}需要选择。{count, plural, other {每项都已填入建议值：可任意更改}}，然后点击“下载”。",
+    "pickQuality": "选择质量，然后点击“下载”。",
+    "checkChoices": "检查选项，然后点击“下载”。",
     "repickedBy": "{name}已更改，因此已重新选择格式",
     "heldForPaste": "你的选择将在粘贴页面点击“下载”后生效",
-    "backToPaste": "返回粘贴页面",
-    "progress": {
-      "name": "你在这项下载各选项中的进度",
-      "at": "第 {n} 个选项，共 {total} 个",
-      "total": "{total} 个选项",
-      "changed": "{count, plural, =0 {均未更改} other {已更改 # 个}}"
-    }
+    "backToPaste": "返回粘贴页面"
   },
   "set": {
     "pause": "{count, plural, other {暂停 # 个}}",
     "resume": "{count, plural, other {继续 # 个}}",
+    "resume_add": "{count, plural, =1 {继续} other {继续一起添加的 # 个}}",
     "start_now": "{count, plural, other {立即开始 # 个}}",
     "retry": "{count, plural, other {重试 # 个}}",
     "try_now": "{count, plural, other {立即尝试 # 个}}",
@@ -1033,7 +1099,20 @@
     "startAll": "全部开始（{count, number} 个）",
     "cancel": "取消",
     "yes": "开始下载",
-    "back": "返回"
+    "back": "返回",
+    "paused": {
+      "known": "{count, plural, other {添加 # 项下载但不开始？}}",
+      "upTo": "{count, plural, other {最多添加 # 项下载但不开始？}}",
+      "unknown": "要添加数量未知的下载但不开始吗？",
+      "knownFrom": "{count, plural, other {添加 {about} 中的 # 项下载但不开始？}}",
+      "upToFrom": "{count, plural, other {最多添加 {about} 中的 # 项下载但不开始？}}",
+      "unknownFrom": "要从 {about} 添加数量未知的下载但不开始吗？",
+      "many": "一次添加这么多下载前，Arroxy 会先询问。",
+      "notCounted": "Arroxy 无法在添加前统计数量。",
+      "listTitle": "{count, plural, other {# {entryWord, select, videos {个视频} tracks {首曲目} posts {条帖子} items {个项目} other {个项目}}需要下载好几天。要全部添加但不开始吗？}}",
+      "all": "全部添加但不开始（{count, number} 个）",
+      "yes": "添加但不开始"
+    }
   },
   "confirm": {
     "keep": "保留",
@@ -1093,7 +1172,8 @@
       "everything": "链接包含的所有部分：视频、音频、图片和文件。",
       "images": "仅下载网站提供的最大尺寸图片。",
       "documents": "仅文件，例如书籍或帖子中的文件。",
-      "no_sound": "网站提供的最佳画面，不含音频。"
+      "no_sound": "网站提供的最佳画面，不含音频。",
+      "av1": "以你的默认高度保存为 AV1，文件更小。网站未提供 AV1 时会进行转换，需要一段时间。部分设备无法播放 AV1。"
     },
     "whatEdited": "{what}（含你的修改）",
     "builtInEdited": "Arroxy 自带，含你的修改。",
@@ -1112,13 +1192,12 @@
       "ungrouped": "已解散分组 {name}"
     },
     "sites": "{count, plural, other {# 个网站记住了此预设：{sites}}}",
-    "yourRule": "新的下载默认使用你的预设；若添加栏另选了预设，或网站记住了预设，则以那个为准。",
     "removeSitesTitleDelete": "删除 {name}？",
     "removeSitesTitleHide": "隐藏 {name}？",
     "removeSites": "{count, plural, =1 {有一个网站记住了此预设：{sites}。该网站会忘记它，改用你的预设 {yours}。} other {# 个网站记住了此预设：{sites}。这些网站会忘记它，改用你的预设 {yours}。}}已添加的下载继续使用 {name}。撤销即可全部恢复。",
     "yourProfileNext": "取而代之的那个预设",
     "devices": "{count, plural, other {# 台设备将其用于新下载}}",
-    "versions": "已在列表中的下载会保留开始时的选项。可在下载的“选项”标签页中将其切换为这些选项。",
+    "versions": "已添加的下载会保留原有选项。",
     "action": {
       "reset_profile": "撤销我的修改",
       "duplicate_profile": "复制"
@@ -1139,6 +1218,7 @@
       "general": "常规",
       "computer": "这台电脑",
       "downloads": "下载",
+      "library": "媒体库",
       "network": "网络",
       "updates": "更新和工具",
       "about": "关于"
@@ -1149,8 +1229,10 @@
       "light": "浅色",
       "dark": "深色"
     },
-    "zoomHint": "在 Arroxy 任意位置按 Ctrl 或 ⌘ 加 + 放大、加 − 缩小。",
+    "zoomHint": "在 Arroxy 的任意界面按住 {primary} 再按 + 或 − 即可调整。",
     "languageSystem": "跟随系统",
+    "languageUnfetched": "Arroxy 无法获取{language}的译文，因此改为显示{shown}。",
+    "languageRetry": "重试",
     "languageUnsupported": "Arroxy 暂时还没有{language}翻译，因此显示{shown}。",
     "closeToTrayHint": "Arroxy 会留在菜单栏或通知区域中。请在那里退出它。",
     "hotkeyHint": "在任意应用中下载已复制的链接，使用为新下载设定的预设。",
@@ -1176,6 +1258,7 @@
     },
     "notificationsTitle": "通知",
     "notificationsHint": "当下载等待你回答或修复问题，或某个工具无法完成设置时，发送系统通知。",
+    "notificationsMacAsks": "macOS 首次会询问是否允许通知；如果你拒绝了，请在“系统设置”中允许 Arroxy。",
     "clipboardWatchHint": "你在其他应用中复制的链接会放入新下载的输入框，随时可以查询。",
     "privacy": "隐私",
     "cli": "命令行",
@@ -1185,6 +1268,7 @@
       "installed": "已安装在 {where}。在终端中运行",
       "off_path": "位于 {where}，新终端不会在该文件夹中查找。“安装”会尝试添加该文件夹。",
       "elsewhere": "终端会优先运行位于 {where} 的另一个 {arroxy}，Arroxy 不会改动它。要改用当前这个 Arroxy 的命令，请先移除那个命令，然后重新打开“设置”并选择“安装”。",
+      "by_package": "终端会从 {where} 运行当前这个 Arroxy 的 {arroxy}。你安装 Arroxy 时使用的软件包将该命令放在了那里，卸载 Arroxy 时也会将其移除。",
       "unknown": "Arroxy 无法判断新终端能否找到它。",
       "unknownAt": "位于 {where}。Arroxy 无法判断新终端是否会在那里查找。",
       "removed": "未安装。只有你安装时，Arroxy 才会再次添加它。",
@@ -1217,7 +1301,7 @@
     "fewer": "收起额外设置",
     "advanced": "高级",
     "connection": "连接",
-    "connectionHint": "所有网站、登录以及 Arroxy 自身的更新都使用此连接。",
+    "connectionHint": "用于下载、登录和更新。",
     "system": "跟随这台电脑",
     "computerProxy": "这台电脑正在使用代理 {address}。",
     "computerDirect": "这台电脑未使用代理，因此 Arroxy 直接连接。",
@@ -1237,9 +1321,8 @@
       "command": "在运行 Arroxy 的电脑上的终端中运行：",
       "commandAfterQuit": "退出 Arroxy，然后在运行 Arroxy 的电脑上的终端中运行："
     },
-    "upToDate": "已是最新版本。",
     "tools": "Arroxy 使用的工具",
-    "toolsHint": "Arroxy 会自动安装这些工具并保持更新，除非你使用自己安装的版本。",
+    "toolsHint": "Arroxy 会自动更新这些工具，除非你选择自己的版本。",
     "toolVersion": "版本 {version}",
     "toolNewest": "最新：{version}",
     "toolToSetUp": "将安装版本 {version}",
@@ -1256,6 +1339,13 @@
     "toolUse": "使用你的 {tool}",
     "diagnosticsHint": "版本、这台电脑、各工具及其最近的错误，不含你的链接和登录信息。",
     "other": "其他",
+    "movedFiles": "被移动的文件",
+    "lookInHint": "Arroxy 生成的文件被移动或重命名后，Arroxy 会在这些文件夹以及用于保存下载文件的文件夹中查找该文件。对已移动的文件使用“指定文件位置”时，其所在文件夹会添加到这里。",
+    "lookInAdd": "添加文件夹…",
+    "lookInAddTitle": "添加用于查找文件的文件夹",
+    "lookInNone": "尚无文件夹。",
+    "lookInRemoveShort": "移除",
+    "lookInRemove": "移除 {folder}",
     "notBuilt": "将在后续版本中推出。",
     "managed": "由{owner}设置。",
     "reset": "重置{name}",
@@ -1292,32 +1382,27 @@
       "restoreAll": "将所有编码器的数值恢复为 Arroxy 的默认值"
     },
     "askVote": "发送投票前询问",
-    "askVoteHint": "开启：为即将推出的功能投票时，仅在你同意其附带的内容后才发送。关闭：点击点赞图标会立即发送投票。",
+    "askVoteHint": "关闭时：点击一次就会立即发送投票。",
     "siteKeySet": "已设置",
     "siteKeyField": "你的密钥",
     "siteKeySave": "保存",
     "siteKeyReplace": "替换"
   },
   "sites": {
-    "intro": "Arroxy 为每个网站保存的内容。网站的预设是一项独立设置，不属于登录信息：退出登录不会清除它，清除它也不会退出登录。",
-    "yourProfile": "你的预设 · {profile}",
     "profileFor": "{site} 的预设",
-    "forget": "清除",
-    "profileCaption": "预设",
     "forgetFor": "清除 {site} 的预设",
     "forgetAll": "{count, plural, other {清除这 # 个网站记住的预设}}",
     "forgetAllTitle": "{count, plural, other {要清除这 # 个网站记住的预设吗？}}",
     "forgetAllText": "{count, plural, =1 {{sites} 将不再保留其预设，其链接改用你的预设“{yours}”。} other {{sites} 将不再保留各自的预设，其链接改用你的预设“{yours}”。}} 已添加的下载保留原有预设。撤销可将其恢复。",
     "forgotToast": "{count, plural, =1 {{sites} 已不再保留预设} other {# 个网站已不再保留预设}}",
-    "noSignIn": "未登录",
-    "setFor": "为网站设置预设…",
-    "setTitle": "为网站设置预设",
+    "setFor": "为网站指定预设…",
+    "setTitle": "为网站指定预设",
     "setHint": "该网站的链接或其名称，例如 instagram.com。",
     "setPlaceholder": "链接或网站名称",
     "setProfile": "预设",
     "set": "设置",
     "notASite": "Arroxy 不认识此名称或链接对应的网站。",
-    "footnote": "每一行是一个已登录或设有预设的网站。“为网站设置预设”可接受链接或网站名称。要登录其他网站，请前往“探索”。"
+    "default": "默认（{value}）"
   },
   "signIns": {
     "title": "网站",
@@ -1343,11 +1428,9 @@
       "session": "会话 Cookie",
       "expires": "{when}过期"
     },
-    "sources": "登录信息来源…",
-    "sourcesTitle": "登录信息来源",
+    "sources": "登录选项…",
+    "sourcesTitle": "登录选项",
     "sourcesHint": "适用于所有网站，除非你为某个网站另行选择。",
-    "intro": "有些视频需要登录后才能下载。登录一次，Arroxy 就会在该网站沿用这次登录。尽量使用备用账号：下载量大的账号可能会被网站封禁。",
-    "none": "暂无登录信息或网站预设。",
     "another": "登录其他网站…",
     "desktopOnly": "登录网站需在桌面应用的“探索”中进行。",
     "signedIn": "{when}登录，来源：{source}",
@@ -1355,7 +1438,6 @@
     "notSignedIn": "未登录",
     "clearing": "正在从{sources}中移除 {site} 的 Cookie…",
     "signedOut": "已从 {site} 退出登录",
-    "likeEverySite": "与所有网站相同：{mode}",
     "useTitle": "使用你的登录状态",
     "use": {
       "needed": "仅在网站要求时",
@@ -1365,7 +1447,6 @@
       "always": "用于每次下载",
       "alwaysLine": "Arroxy 从一开始就以登录状态下载。",
       "risk": "下载量大的账号可能会被网站限制或封禁。Arroxy 会为每个登录状态下的请求留出间隔。",
-      "likeEverySite": "与所有网站相同：{use}",
       "short": {
         "needed": "仅在要求时",
         "better": "也用于获取更好的文件",
@@ -1396,7 +1477,17 @@
     "browserNoPicks": "这里没有可选的浏览器配置文件。只有运行 Arroxy 的电脑才会列出它们：请在那台电脑上运行 arroxy setting show browser。",
     "action": {
       "remove": "退出登录"
-    }
+    },
+    "signInTo": "登录网站…",
+    "signInToTitle": "登录网站",
+    "spareAccount": "尽量使用备用账号：网站可能会封禁下载量大的账号。",
+    "findSite": "查找网站",
+    "noSiteMatches": "没有匹配的网站。",
+    "empty": "尚未为任何网站单独设置登录或预设",
+    "emptyHint": "视频需要账号时请登录。为网站指定专属预设，即可用不同方式下载该网站的内容。",
+    "optionsFor": "{site} 的选项",
+    "siteSource": "登录来源",
+    "ownSource": "登录来源：{source}"
   },
   "explore": {
     "desktopOnly": "“探索”是用于登录和查找下载内容的浏览器，属于桌面应用的一部分。",
@@ -1420,7 +1511,6 @@
     "listHint": "使用 {profile} {action}，而不只是此视频",
     "download": "下载",
     "downloadHint": "使用 {profile} 下载此页面",
-    "saidDetails": "详情",
     "signingIn": "请在此页面登录 {site}。Arroxy 会自动检测到你已登录。",
     "backToSignIns": "返回“网站”",
     "spare": "Arroxy 会保留你在这里的登录状态，并用它来下载。请使用备用账号，不要用你的主账号。",
@@ -1438,7 +1528,107 @@
       "crashed": "此页面已停止运行。",
       "ad_lists_failed": "广告未被拦截：Arroxy 无法获取要拦截的广告列表。几分钟后会再试一次。"
     },
-    "withChanges": "含一次性更改"
+    "withChanges": "含一次性更改",
+    "view": {
+      "label": "视图",
+      "original": "原网页",
+      "arroxyHint": "在 Arroxy 视图中显示此页面",
+      "originalHint": "按网站原样显示页面",
+      "none": "此页面没有 Arroxy 视图",
+      "following": "关注",
+      "followingEmpty": "关注频道后，它们的新视频会显示在这里",
+      "railLabel": "Arroxy 视图",
+      "search": "搜索",
+      "channels": "频道",
+      "gone": "已不存在",
+      "checked": "上次检查：{time}",
+      "refresh": "刷新",
+      "showMore": "显示更多",
+      "loading": "正在加载…",
+      "nothing": "这里没有可显示的内容。",
+      "results": "“{words}”的搜索结果",
+      "estimated": "{count, plural, other {约 # 条结果}}",
+      "subscribers": "{count, plural, other {# 位订阅者}}",
+      "videos": "{count, plural, other {# 个视频}}",
+      "views": "{count, plural, other {# 次观看}}",
+      "tab": {
+        "videos": "视频"
+      },
+      "resultsList": "结果",
+      "videosList": "视频",
+      "live": "直播",
+      "upcoming": "即将开始",
+      "haveIt": "已有",
+      "rowMenu": "{title} 的操作",
+      "download": "下载",
+      "copyLink": "复制链接",
+      "openOriginal": "在“原网页”中打开",
+      "notDownloadable": "Arroxy 无法通过此链接下载。",
+      "notFollowed": "操作失败，请重试。",
+      "reload": "重新加载",
+      "lookUp": "查询",
+      "problem": {
+        "private": "此页面不公开或不存在。",
+        "empty": "网站未返回此页面的任何内容。可能正在限制请求，请稍后重新加载。",
+        "unreadable": "Arroxy 暂时无法读取此页面。网站更改了页面，Arroxy 的更新将修复此问题。",
+        "route": "Arroxy 无法连接到该网站。请检查连接，然后重新加载。",
+        "partly": "此页面的部分内容无法读取。"
+      },
+      "searchUnavailable": "此处暂不支持搜索"
+    },
+    "watch": {
+      "toolbarHint": "使用播放器下方的选项下载此视频",
+      "player": "视频播放器",
+      "gettingVideo": "正在获取视频…",
+      "starts": "开始时间：{time}",
+      "notLookedUp": "Arroxy 无法获取此视频。",
+      "cantPlay": "Arroxy 无法在这里播放此视频。",
+      "cantPlayHint": "下载后可用自己的播放器观看。",
+      "play": "播放",
+      "pause": "暂停",
+      "seek": "视频进度",
+      "live": "直播",
+      "behindLive": "比直播慢 {behind}",
+      "goToLive": "跳到直播进度",
+      "speed": "播放速度：{value}",
+      "speedHeading": "播放速度",
+      "speedNormal": "正常",
+      "captions": "字幕：{value}",
+      "captionsHeading": "字幕",
+      "captionsOff": "关闭",
+      "quality": "质量：{value}",
+      "qualityHeading": "画面质量",
+      "qualityAuto": "自动",
+      "height": "{height}p",
+      "pip": "画中画",
+      "pipOff": "退出画中画",
+      "full": "全屏",
+      "fullOff": "退出全屏",
+      "download": "下载选项",
+      "more": "显示更多",
+      "less": "收起",
+      "chapters": "章节",
+      "related": "相关视频",
+      "playFailed": "Arroxy 无法开始播放视频。",
+      "tryAgain": "重试",
+      "comments": {
+        "show": "显示评论",
+        "hide": "隐藏评论",
+        "heading": "评论",
+        "order": "评论排序",
+        "top": "热门评论",
+        "newest": "最新优先",
+        "off": "评论已关闭",
+        "none": "暂无评论",
+        "tryNow": "立即重试",
+        "count": "{count, plural, other {# 条评论}}",
+        "likes": "{count, plural, other {# 个赞}}",
+        "replies": "{count, plural, other {# 条回复}}",
+        "pinned": "已置顶",
+        "hearted": "频道点了爱心",
+        "loading": "正在读取评论…"
+      }
+    }
   },
   "startup": {
     "starting": {
@@ -1637,6 +1827,7 @@
       "menu": "音频语言",
       "none": "无音频",
       "noneHint": "无音频：请勾选一种语言。",
+      "withPicture": "音频随画面一起提供。",
       "several": "勾选多种语言，每种都会作为单独的音轨放入同一个文件。",
       "others": "显示：{shown}。其他语言使用相同编码和最接近的比特率：{others}。"
     },
@@ -1664,8 +1855,7 @@
       "noneHere": "此视频没有字幕。"
     },
     "picked": {
-      "line": "已选：{what}{sized, select, yes { · {size}} other {}}",
-      "nothing": "已选：无",
+      "nothing": "未选择任何内容",
       "sound": "{count, plural, other {# 条音轨}}（{codec}{stable, select, yes {，稳定音量} other {}}）",
       "noSound": "无音频",
       "subtitles": "{count, plural, other {# 种字幕}}，{where}",
@@ -1700,9 +1890,9 @@
     "paneDownload": "下载"
   },
   "chooser": {
-    "paneOfList": "从{kind, select, mix {合辑} uploads {频道} channel {频道} tab {频道} playlist {播放列表} album {专辑} search {搜索结果} show {节目} feed {动态} gallery {图集} other {播放列表}}中选择",
+    "paneOfList": "从{kind, select, playlist {播放列表} album {专辑} mix {合辑} uploads {频道} liked {赞过的视频} watch_later {稍后观看列表} channel {频道} tab {频道} search {搜索结果} show {节目} feed {动态} gallery {图集} post {帖子} other {播放列表}}中选择",
     "paneOfVideo": "下载此视频",
-    "lookingUpList": "正在查询{kind, select, mix {合辑} uploads {频道} channel {频道} tab {频道} playlist {播放列表} album {专辑} search {搜索结果} show {节目} feed {动态} gallery {图集} other {播放列表}}…",
+    "lookingUpList": "正在查询{kind, select, playlist {播放列表} album {专辑} mix {合辑} uploads {频道} liked {赞过的视频} watch_later {稍后观看列表} channel {频道} tab {频道} search {搜索结果} show {节目} feed {动态} gallery {图集} post {帖子} other {播放列表}}…",
     "countingList": "正在统计{entryWord, select, videos {视频} tracks {曲目} posts {帖子} items {项目} other {项目}}数量",
     "facts": "{kind, select, playlist {播放列表} album {专辑} mix {合辑} uploads {频道} liked {赞过的视频} watch_later {稍后观看} channel {频道} tab {频道} search {搜索结果} show {节目} feed {动态} gallery {图集} post {帖子} other {播放列表}}{tab, select, videos {，“视频”标签页} shorts {，Shorts 标签页} streams {，往期直播} podcasts {，“播客”标签页} releases {，“发行作品”标签页} playlists {，“播放列表”标签页} other {}}{hasBy, select, yes {{tab, select, videos {，来自 {by}} shorts {，来自 {by}} streams {，来自 {by}} podcasts {，来自 {by}} releases {，来自 {by}} playlists {，来自 {by}} other {，来自 {by}}}} other {}}{hasTotal, select, yes { · {total, plural, other {# {entryWord, select, videos {个视频} tracks {首曲目} posts {篇帖子} items {个项目} other {个项目}}}}} other {}}",
     "mixFacts": "每次打开内容都会不同{hasTotal, select, yes { · {total, plural, other {本次 # {entryWord, select, videos {个视频} tracks {首曲目} posts {篇帖子} items {个项目} other {个项目}}}}} other {}}",
@@ -1719,9 +1909,14 @@
     "tickShown": "{count, plural, other {勾选显示的 # 项，你已有的除外}}",
     "untickAll": "取消全部勾选",
     "untickShown": "{count, plural, other {取消勾选显示的 # 项}}",
+    "invert": "反转勾选，你已有的除外",
+    "invertShown": "{count, plural, other {反转显示的 # 项的勾选，你已有的除外}}",
     "rest": "{count, plural, =1 {另一{entryWord, select, videos {个视频} tracks {首曲目} posts {篇帖子} items {个项目} other {个项目}}} other {其余 # {entryWord, select, videos {个视频} tracks {首曲目} posts {篇帖子} items {个项目} other {个项目}}}}",
     "restFrom": "{count, plural, =1 {{from}：另一{entryWord, select, videos {个视频} tracks {首曲目} posts {篇帖子} items {个项目} other {个项目}}} other {{from}–{to}：其余 # {entryWord, select, videos {个视频} tracks {首曲目} posts {篇帖子} items {个项目} other {个项目}}}}",
     "restUnknown": "列表的其余部分",
+    "restUpTo": "最多 {kept, number} {entryWord, select, videos {个} tracks {首} posts {篇} items {个} other {个}}，取自其余 {count, number} {entryWord, select, videos {个视频} tracks {首曲目} posts {篇帖子} items {个项目} other {个项目}}",
+    "restFromUpTo": "{from}–{to}：最多 {kept, number} {entryWord, select, videos {个} tracks {首} posts {篇} items {个} other {个}}，取自其余 {count, number} {entryWord, select, videos {个视频} tracks {首曲目} posts {篇帖子} items {个项目} other {个项目}}",
+    "restUnknownUpTo": "列表剩余部分中最多 {kept, number} 个",
     "notListed": "尚未列出",
     "restHad": "；其中已下载过 {count, number} 个",
     "listing": "正在列出…",
@@ -1784,9 +1979,6 @@
     "untickedByYou": "已由你取消勾选"
   },
   "coming": {
-    "fold": "收起“未来功能”列表",
-    "unfold": "展开“未来功能”列表",
-    "menuLabel": "即将推出",
     "stage": {
       "soon": "近期",
       "planned": "已计划",
@@ -1905,5 +2097,54 @@
   },
   "find": {
     "filtered": "已筛选：“{query}”"
+  },
+  "actionPane": {
+    "label": "处理文件",
+    "close": "关闭",
+    "changeThisFile": "更改此文件",
+    "makeCopy": "生成副本",
+    "changeFile": "更改文件",
+    "copyNote": "在 {file} 所在的文件夹中生成副本；{file} 保持不变。",
+    "inPlaceNote": "更改此文件；旧文件将移到回收站。",
+    "nothing": "无需更改：文件已符合当前设置。",
+    "notNow": {
+      "being_made": "此文件的另一项更改仍在进行中。",
+      "offline": "此文件所在的驱动器未连接。",
+      "not_found": "在保存位置找不到此文件。",
+      "deleted": "此文件已被移除。",
+      "removed": "此下载已被移除。",
+      "not_offered": "此操作已不再适用于该文件。",
+      "any": "目前无法对该文件执行此操作。"
+    },
+    "alsoLabel": "副本还将经过以下处理",
+    "from": "来自 {layer}",
+    "turnOff": "关闭",
+    "moreChoices": "更多选项",
+    "pass": {
+      "cut": "截取片段",
+      "audio": "只保留音频",
+      "convert": "转换画面或音频",
+      "loudness": "统一响度",
+      "split": "按章节拆分",
+      "embed": "嵌入标签、字幕或封面"
+    },
+    "part": "要保留的部分",
+    "turnOn": "开启",
+    "offHere": "仅对这个副本关闭",
+    "turnOffNamed": "关闭“{pass}”",
+    "turnOnNamed": "开启“{pass}”",
+    "notBuiltAny": "暂时无法直接更改此文件。请调整选项后再继续。",
+    "notBuiltWhy": {
+      "untag_loudness": "暂时无法直接移除此文件中的响度标签。请保留这些标签后继续。",
+      "embed_subtitles": "暂时无法直接为此文件添加字幕。请关闭字幕后继续。",
+      "embed_cover": "暂时无法直接为此文件添加封面。请关闭封面后继续。",
+      "embed_chapters": "暂时无法直接为此文件添加章节。请关闭章节后继续。",
+      "unsquare_cover": "暂时无法直接将此文件的正方形封面恢复为原始形状。请保留正方形封面后继续。",
+      "repack": "暂时无法直接将此文件重新封装为该格式：这会重新编码或丢弃其中某个流。请选择其他封装格式后继续。"
+    }
+  },
+  "askLanguage": {
+    "ask": "要告诉 Arroxy 的开发者你想要{language}版 Arroxy 吗？这只会发送该语言的代码、你的 Arroxy 版本、你的系统和你目前使用的 Arroxy 界面语言，不会发送其他任何内容。",
+    "asked": "已请求"
   }
 }

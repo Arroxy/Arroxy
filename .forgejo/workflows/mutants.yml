@@ -1,0 +1,50 @@
+# Stryker's whole scope (`pnpm mutants`, stryker.config.mjs) on a Linux
+# runner, for the release gate's step 7, the one place the full mutation run
+# happens: read, never gated.  Its report waits as attachments of a draft release,
+# `mutants-<run number>` (`MUTANTS_DRAFT`), the way the release build's files do
+# (scripts/release-build.ts), for the gate runner to download and delete.
+# The gate dispatches it with the candidate's commit as its ref while the
+# landing queue is empty, since it holds a Linux runner for its whole run,
+# about 11 hours.
+# No `uses:` actions, as in check.yml.
+on:
+  workflow_dispatch:
+jobs:
+  mutants:
+    # `mutants` is the one Linux runner whose own job limit (15 h) and cap on
+    # how long its VM lives (16 h) are raised for this job: the other Linux
+    # runners end a job at 3 h and a VM at 6 h.  Forgejo's own limit on a
+    # running task (`ENDLESS_TASK_TIMEOUT`, 3 h by default) is 16 h too.  It
+    # is one of the queue's runners, not the pre-checks' (manual.yml).
+    runs-on: [queue, mutants]
+    # A run here tested 26% of the 10406 mutants in 3 h on 6 workers
+    # (2026-12-06), so the whole scope takes about 11 h.
+    timeout-minutes: 900
+    steps:
+      - name: checkout
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q src
+          git -C src remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git -C src -c http.extraHeader="Authorization: Basic $(printf 'x:%s' "$TOKEN" | base64 | tr -d '\n')" \
+            fetch -q --depth 1 origin "$GITHUB_SHA"
+          git -C src checkout -q --detach FETCH_HEAD
+      - name: install
+        working-directory: src
+        run: bash scripts/ci-install.sh
+      - name: mutants
+        working-directory: src
+        run: pnpm mutants
+      - name: draft
+        id: draft
+        working-directory: src
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/release-build.ts draft mutants-
+      - name: upload
+        working-directory: src
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ steps.draft.outputs.id }}
+        run: node scripts/release-build.ts upload reports/mutants

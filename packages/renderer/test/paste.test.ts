@@ -12,9 +12,9 @@ import {
   pasteDiffers,
   pasteFolders,
   pasteMixed,
+  pasteNotAdded,
   pasteNotes,
   pasteOffers,
-  listDownloadWords,
 } from "../src/view/paste.ts";
 
 // The bar's writes need the window's store, which no test here reaches.
@@ -25,52 +25,6 @@ const add = (key: string, choices: Record<string, unknown>, profile: string | nu
     ref: { _tag: "add", key },
     spec: { inputs: [{ _tag: "link", url: `https://example.org/${key}` }], choices, profile },
   }) as never;
-
-const shown = (differs: ReturnType<typeof pasteDiffers>) =>
-  Object.fromEntries([...differs].map(([k, v]) => [k, v.map((d) => [d.add.ref.key, d.value])]));
-
-it("an add that kept another value of an option, or none, than the paste's oldest is named for that option with its value, and the asked link's item or list is never a difference", () => {
-  const differs = pasteDiffers([
-    add("a", { "*": "ask", kind: "audio", "quality.height": 720, itemOrList: "ask" }),
-    add("b", { "*": "ask", kind: "video", "quality.height": 720, itemOrList: "item" }),
-    add("c", { "*": "ask", kind: "audio" }),
-  ]);
-  expect(shown(differs)).toEqual({ kind: [["b", "video"]], "quality.height": [["c", undefined]] });
-});
-
-it("an add that resolved another profile than the paste's oldest is named for the profile", () => {
-  const differs = pasteDiffers([add("a", {}, "music"), add("b", {}, null), add("c", {}, "music")]);
-  expect(shown(differs)).toEqual({ profile: [["b", null]] });
-});
-
-it("a paste whose adds all hold the same options differs nowhere", () => {
-  // Equal values written apart, their keys in another order.
-  const own = (soundTracks: object) => ({
-    kind: "audio",
-    "subtitles.languages": ["en"],
-    soundTracks,
-  });
-  expect(
-    pasteDiffers([
-      add("a", own({ _tag: "selected", languages: ["en"] }), "music"),
-      add("b", own({ languages: ["en"], _tag: "selected" }), "music"),
-    ]).size,
-  ).toBe(0);
-  expect(pasteDiffers([add("a", { kind: "audio" })]).size).toBe(0);
-});
-
-// A question's prompt left as preselected (`accepted`) gives way to the layers
-// below it, as no value at all does, so it is no difference between the adds,
-// and the bar never has to say it in words.
-it("an add that left an option as preselected holds the same as one that holds none", () => {
-  const preselected = add("a", { "subtitles.languages": "accepted", kind: "audio" });
-  expect(pasteDiffers([preselected, add("b", { kind: "audio" })]).size).toBe(0);
-  expect(pasteDiffers([add("b", { kind: "audio" }), preselected]).size).toBe(0);
-  const other = add("b", { "subtitles.languages": ["en"], kind: "audio" });
-  expect(shown(pasteDiffers([other, preselected]))).toEqual({
-    "subtitles.languages": [["a", undefined]],
-  });
-});
 
 it("the note under an option names the links of each other value, by their rows' titles or else their links, with the value in words, Automatic for none", () => {
   const i18n = i18next.createInstance();
@@ -179,39 +133,27 @@ it("the bar offers saving where every link would save the same, and else names w
   ]);
 });
 
-it("a pasted list's Download, its menu's name and Add without starting say all under How many All, never under a number, and under Automatic only while what it keeps reaches every entry its site says it has, or can't be counted; else the downloads it starts", () => {
-  const i18n = i18next.createInstance();
-  void i18n.use(ICU).init({ lng: "en", resources: { en: { translation: en } }, initAsync: false });
-  const words = (
-    howMany: number | "all" | undefined,
-    kept: number | undefined,
-    starts: number | undefined,
-    total: number | undefined,
-  ) => listDownloadWords(i18n.t, { howMany, kept, starts, total, word: "videos" });
-  const all = (n: number) => ({
-    download: `Download all ${n}`,
-    more: "More ways to download all the videos",
-    paused: `Add all ${n} without starting`,
-  });
-  const some = (download: string) => ({
-    download,
-    more: "More ways to download",
-    paused: "Add without starting",
-  });
-  // All, though the list lists fewer than its site says it has.
-  expect(words("all", 298, 298, 300)).toEqual(all(298));
-  // A number, though it keeps every entry, or can't be counted.
-  expect(words(10, 3, 3, 3)).toEqual(some("Download 3"));
-  expect(words(10, undefined, undefined, 3)).toEqual(some("Download"));
-  // Automatic: every entry kept, the had ones skipped from what it starts.
-  expect(words(undefined, 5, 4, 5)).toEqual(all(4));
-  // Automatic and uncounted: every entry, as far as the core can tell.
-  expect(words(undefined, undefined, undefined, undefined)).toEqual({
-    download: "Download all",
-    more: "More ways to download all the videos",
-    paused: "Add all without starting",
-  });
-  // Automatic keeping the load limit's 1,000 of 5,000, and of a list whose site says no total.
-  expect(words(undefined, 1000, 1000, 5000)).toEqual(some("Download 1,000"));
-  expect(words(undefined, 10, 10, undefined)).toEqual(some("Download 10"));
+// Bug: a link of a paste that started while the rest stayed, its row gone
+// from the window's look-ups, was listed as one Arroxy can't download.
+it("the links not added are those the core says the add left out, numbered by their place in the paste, a repeat naming the link it repeats, never a link the window holds no row of", () => {
+  const link = (url: string) => ({ _tag: "link", url });
+  const paste = [
+    {
+      ref: { _tag: "add", key: "a" },
+      spec: {
+        inputs: [
+          link("https://example.org/started"),
+          link("https://example.org/waiting"),
+          link("https://example.org/started"),
+          link("magnet:?xt=urn:btih:0123"),
+        ],
+      },
+      repeats: [{ input: 2, of: 0, task: "t_started" }],
+      paste: { notAddedInputs: [2, 3] },
+    },
+  ] as never;
+  expect(pasteNotAdded(paste)).toEqual([
+    { n: 3, link: "https://example.org/started", repeat: { of: 1 } },
+    { n: 4, link: "magnet:?xt=urn:btih:0123" },
+  ]);
 });

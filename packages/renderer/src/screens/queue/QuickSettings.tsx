@@ -1,8 +1,10 @@
-// The paste bar's settings line, the card's floor under the link field: the
-// profile, for this paste's downloads only, with the Remember box beside it
-// and a line under it saying why it applies (`SiteProfile.tsx`), then only
-// what the paste changes from it, each value a link that
-// opens its options and the way back, then Save ▾. The profile's picker
+// The profile and what a paste changes from it, in two shapes: the add bar's
+// profile card beside its download tiles (`card`), the picker over the
+// Remember box; or a settings line, as Watch's, the profile with the
+// Remember box beside it and a line under it saying why it applies
+// (`SiteProfile.tsx`). Either then shows only what the paste changes from
+// the profile, each value a link that opens its options and the way back,
+// then Save ▾. The profile's picker
 // holds the one-time changes beside the profiles: the quick settings as
 // rows of pills, Reset all, Save and All choices…, which opens every choice
 // in the side pane. A change is the paste's own (its adds' layer, or the
@@ -193,7 +195,14 @@ export function QuickSettings({
   onAllChoices,
   onPicker,
   saving,
+  card,
 }: {
+  /**
+   * The add bar's profile card, beside its download tiles: the picker and
+   * the Remember box stacked, then what the paste changes, with no chip and
+   * no line under it; else the settings line.
+   */
+  card?: boolean;
   /** Hears the picker open and close, which shows every quick setting's value. */
   onPicker: (open: boolean) => void;
   values: Draft;
@@ -222,8 +231,8 @@ export function QuickSettings({
     readonly onForget: (sites: ReadonlyArray<PasteSite>) => void;
     readonly onSite: (site: PasteSite, profile: string | null) => void;
   };
-  /** Opens every choice of the paste, or of the draft, in the side pane. */
-  onAllChoices: () => void;
+  /** Opens every choice of the paste, or of the draft, in the side pane; none where there is no pane. */
+  onAllChoices: (() => void) | undefined;
   /** A change made here is on its way to the core: the line is busy until it lands. */
   saving: boolean;
 }) {
@@ -243,9 +252,18 @@ export function QuickSettings({
         role="group"
         aria-label={x.t("add.line.label")}
         aria-busy={saving}
-        className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t py-1.5 ps-2 pe-2"
+        className={
+          card
+            ? "flex min-h-14 min-w-0 flex-col justify-center gap-0.5 rounded-md border px-1.5 py-1 [&_label]:text-xs"
+            : "flex flex-wrap items-center gap-x-4 gap-y-1 border-t py-1.5 ps-2 pe-2"
+        }
       >
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+        <div
+          className={cn(
+            "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1",
+            card && "flex-col items-start gap-y-1.5 px-1 [&>button]:h-6 [&>button]:max-w-full",
+          )}
+        >
           {line.kind === "perSite" ? (
             <PerSitePicker
               line={line}
@@ -260,7 +278,9 @@ export function QuickSettings({
                 value: shown ?? "",
                 onPick: profile.onPick,
                 ...(downloads === "list" ? {} : { downloads }),
-                ...(line.sites.length === 0 && line.from === "yours" ? {} : { chip: chip(line) }),
+                ...(line.sites.length === 0 && line.from === "yours"
+                  ? {}
+                  : { chip: { ...chip(line), ...(card ? { quiet: true } : {}) } }),
                 ...scope(line, downloads, profile.enabled),
               }}
               onOpenChange={onPicker}
@@ -273,10 +293,13 @@ export function QuickSettings({
                   saves={saves}
                   downloads={downloads}
                   profile={shown}
-                  onAllChoices={() => {
-                    close();
-                    onAllChoices();
-                  }}
+                  onAllChoices={
+                    onAllChoices &&
+                    (() => {
+                      close();
+                      onAllChoices();
+                    })
+                  }
                 />
               )}
             />
@@ -293,6 +316,8 @@ export function QuickSettings({
           className={cn(
             "flex min-w-0 flex-1 flex-wrap items-center gap-x-6 gap-y-1 [clip-path:inset(-8px_-8px_-8px_0)] rtl:[clip-path:inset(-8px_0_-8px_-8px)]",
             changed.length > 0 && "@max-md/paste:order-last @max-md/paste:basis-full",
+            card && changed.length === 0 && "hidden",
+            card && "px-1 text-xs",
           )}
         >
           {changed.map((r) => (
@@ -305,18 +330,19 @@ export function QuickSettings({
           ))}
         </div>
         {changed.length ? (
-          <span className="ms-auto inline-flex shrink-0 items-center">
+          <span className={cn("inline-flex shrink-0 items-center", card ? "px-1" : "ms-auto")}>
             <SaveOffer menu="back" actions={saves} downloads={downloads} onBack={clear} />
           </span>
         ) : null}
       </div>
-      <ProfileWhy
-        line={line}
-        yours={yours}
-        downloads={downloads}
-        canRemember={profile.enabled}
-        embeddedFrom={profile.embeddedFrom}
-      />
+      {card ? null : (
+        <ProfileWhy
+          line={line}
+          yours={yours}
+          canRemember={profile.enabled}
+          embeddedFrom={profile.embeddedFrom}
+        />
+      )}
     </>
   );
 }
@@ -571,7 +597,7 @@ function OnceChanges({
           </>
         ) : null}
         {onAllChoices ? (
-          <Button size="sm" variant="link" className="ms-auto" onClick={onAllChoices}>
+          <Button size="sm" variant="outline" className="ms-auto" onClick={onAllChoices}>
             {x.t("add.once.all")}
           </Button>
         ) : null}

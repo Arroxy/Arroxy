@@ -14,10 +14,14 @@ import type { Socket } from "node:net";
 import * as path from "node:path";
 
 /**
- * Ties the dev daemons in `folder`, at any depth, to this process: once it
+ * Ties the daemons in `folder`, at any depth, to this process: once it
  * ends, killed or not, a reaper waits for each start still under way there,
- * stops every daemon running there, as on Quit, and says what it stopped in
- * `<folder>/reaper.log`.  Never keeps this process alive.
+ * stops every daemon running there, as on Quit, and goes on stopping each
+ * that takes a folder there until none has, nor started to, for 10 s (it
+ * stops looking after a minute), as one does whose start was under way in
+ * another process this one started.
+ * It says what it stopped in `<folder>/reaper.log`, a line each time.
+ * Never keeps this process alive.
  */
 export const reaped = (folder: string): void => {
   const reaper = spawn(process.execPath, [path.join(import.meta.dirname, "reap.ts"), folder], {

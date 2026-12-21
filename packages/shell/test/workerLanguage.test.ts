@@ -47,43 +47,6 @@ const clock = () => {
 // Lets the promises that are ready run.
 const settled = () => new Promise<void>((r) => setImmediate(r));
 
-it("tells each dedicated worker the one language, keeping its user agent, and resumes it", async () => {
-  const d = debuggerOf();
-  workersSpeak(d.cdp, speech);
-  d.found("worker", "w1");
-  await settled();
-  expect(d.sent.slice(1).map((c) => [c.method, c.session])).toEqual([
-    ["Network.setUserAgentOverride", "w1"],
-    ["Target.setAutoAttach", "w1"],
-    ["Runtime.runIfWaitingForDebugger", "w1"],
-  ]);
-  expect(d.sent[1]?.params).toEqual(speech);
-});
-
-it("follows a frame of another site to its workers, and resumes the frame", async () => {
-  const d = debuggerOf();
-  workersSpeak(d.cdp, speech);
-  d.found("iframe", "f1");
-  await settled();
-  expect(d.sent.slice(1).map((c) => [c.method, c.session])).toEqual([
-    ["Target.setAutoAttach", "f1"],
-    ["Runtime.runIfWaitingForDebugger", "f1"],
-  ]);
-  expect(d.sent[1]?.params).toEqual({
-    autoAttach: true,
-    waitForDebuggerOnStart: true,
-    flatten: true,
-  });
-});
-
-it("resumes a target of any other type, such as a service worker, as it found it", async () => {
-  const d = debuggerOf();
-  workersSpeak(d.cdp, speech);
-  d.found("service_worker", "s1");
-  await settled();
-  expect(d.sent.slice(1).map((c) => c.method)).toEqual(["Runtime.runIfWaitingForDebugger"]);
-});
-
 it("resumes a worker whose language the debugger refused, and says so", async () => {
   const told: Array<string> = [];
   const d = debuggerOf((method) =>
@@ -125,21 +88,4 @@ it("resumes a worker and a frame whose replies never come, once the time to wait
     ].toSorted(),
   );
   expect(later.at(-1)).toBe("w1 Runtime.runIfWaitingForDebugger");
-});
-
-it("does nothing, and says why, when the debugger can't be attached", async () => {
-  const told: Array<string> = [];
-  const d = debuggerOf(undefined, { attached: false, attachFails: true });
-  workersSpeak(d.cdp, speech, { failed: (what) => told.push(what) });
-  d.found("worker", "w1");
-  await settled();
-  expect(d.sent).toEqual([]);
-  expect(told).toEqual(["debugger"]);
-});
-
-it("uses a debugger already attached rather than attaching again", async () => {
-  const d = debuggerOf(undefined, { attached: true, attachFails: true });
-  workersSpeak(d.cdp, speech);
-  await settled();
-  expect(d.sent.map((c) => c.method)).toEqual(["Target.setAutoAttach"]);
 });

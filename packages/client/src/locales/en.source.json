@@ -328,7 +328,7 @@
     },
     "wrong_kind": {
       "text": "The list's own item has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} subtitles {subtitle} transcript {sound} other {{kind}}} part",
-      "note": "Notice that the list's own item (its cover or description file, for example) has no part of the requested kind. {kind} selects the noun: media, video, sound, picture, image, document, subtitle."
+      "note": "Notice that the list's own item (its cover or description file, for example) has no part of the requested kind. {kind} selects what it lacks (sound for a video with no sound): media, video, sound, picture, image, document, subtitle."
     },
     "extra_not_made": {
       "text": "{output, select, media {The download wasn't made} subtitles {The subtitles weren't made} thumbnail {The thumbnail wasn't made} description {The description wasn't made} metadata {The info file wasn't made} transcript {The transcript wasn't made} list_files {The list's own files weren't made} playlist {The playlist file wasn't made} other {{output}}}",
@@ -341,6 +341,18 @@
     "output_missing": {
       "text": "{output, select, media {The download wasn't found and was made again} subtitles {The subtitles weren't found and were made again} thumbnail {The thumbnail wasn't found and was made again} description {The description wasn't found and was made again} metadata {The info file wasn't found and was made again} transcript {The transcript wasn't found and was made again} list_files {The list's own files weren't found and were made again} playlist {The playlist file wasn't found and was made again} other {{output}}}",
       "note": "Notice that a previously made output had disappeared and was created again. {output} selects which: download, subtitles, thumbnail, description, info file, transcript, list's files, playlist file."
+    },
+    "file_relocated": {
+      "text": "Found at {path}: {by, select, id {the same file, moved on its drive} hash {the same contents} key {Arroxy's mark for this item is in it} pick {you picked it} other {{by}}}",
+      "note": "Notice after Find it located a downloaded file that had been moved or renamed, and Arroxy now records it there. {path} is its new location; {by} says how Arroxy knew it was the same file: the same file moved on its drive, identical contents, Arroxy's own tag inside it, or the person chose it. {from} (its old location), {output} (which file of the download) and {of} (another download it belongs to) are not shown."
+    },
+    "file_differs": {
+      "text": "This file differs from the one Arroxy made",
+      "note": "Warning after the person chose a file for a missing download that is not identical to the file Arroxy saved and carries no Arroxy tag: Arroxy uses it anyway, as the person said it is that file. {path} is the chosen file and is not shown."
+    },
+    "look_in_added": {
+      "text": "Arroxy now looks in {folder} for moved files",
+      "note": "Notice after the person pointed Find it at a file in a folder Arroxy didn't search before: the folder was added to the folders Arroxy searches for moved or renamed files. {folder} is that folder's path."
     },
     "rework_not_made": {
       "text": "{output, select, media {The download wasn't made again} subtitles {The subtitles weren't made again} thumbnail {The thumbnail wasn't made again} description {The description wasn't made again} metadata {The info file wasn't made again} transcript {The transcript wasn't made again} list_files {The list's own files weren't made again} playlist {The playlist file wasn't made again} other {{output}}}",
@@ -381,6 +393,10 @@
     "track_dropped": {
       "text": "A {kind, select, text {text} styled {styled} bitmap {bitmap} other {{kind}}} subtitle track was left out: {container} can't hold it",
       "note": "Notice that a subtitle track inside the output file was omitted because the output file format cannot store it. {kind} selects the track's kind. text: plain text. styled: text carrying its own formatting (fonts, colours, positions), not decorated or artistic; word it as formatted or with-styles. bitmap: subtitles stored as one picture per line, as on a disc, not illustrated; word it as picture-based or image-based. {container} is the file format, such as MP4."
+    },
+    "subtitle_left_out": {
+      "text": "The {language} subtitles were left out: {why, select, no_words {they hold no words} unreadable {they couldn't be read} other {{why}}}",
+      "note": "Notice that one subtitle track wasn't put into the video file; the file was made with the others. {language} is a language name. {why}: the track has no words (for example only blank lines, or none left after cutting), or its file couldn't be read."
     },
     "styles_dropped": {
       "text": "The {language} subtitles lost their styles in {container}",
@@ -519,8 +535,8 @@
       "note": "Notice after the last subscription was removed: Arroxy still launches at login because that setting stays on."
     },
     "usage_reports_unanswered": {
-      "text": "Allow anonymous usage reports? Once a day Arroxy sends its version, your system and language, how setting up its tools went and, for each site, whether each downloader worked, never your links, files or sign-ins. Nothing is sent until you answer",
-      "note": "Prompt asking permission to send anonymous usage reports; explains what is sent (including, for each site, whether each downloader worked) and that nothing is sent until the person answers. Answer buttons are separate."
+      "text": "Allow anonymous usage reports? Once a day Arroxy sends its version, your system and language and, for each site, whether each downloader worked; when it sets up a tool, that the setup began and how it went. Never your links, files or sign-ins. Nothing is sent until you answer",
+      "note": "Prompt asking permission to send anonymous usage reports; explains what is sent and when (once a day the version, system, language and, for each site, whether each downloader worked; when a tool is set up, that the setup began and how it went) and that nothing is sent until the person answers. Answer buttons are separate."
     },
     "feedback_ask": {
       "text": "Enjoying Arroxy? You've finished {milestone} downloads. Tell us what works and what doesn't.",
@@ -531,8 +547,16 @@
       "note": "Friendly prompt suggesting the person star the project on GitHub. GitHub is the site and star its rating feature."
     },
     "usage_reports_on": {
-      "text": "Arroxy sends anonymous usage reports: once a day its version, your system and language, how setting up its tools went and, for each site, whether each downloader worked, never your links, files or sign-ins",
-      "note": "Notice confirming anonymous usage reports are enabled, listing what is sent and never sent (links, files, sign-ins)."
+      "text": "Anonymous usage reports are on. Once a day Arroxy sends its version, your system and language and, for each site, whether each downloader worked; when it sets up a tool, that the setup began and how it went. Never your links, files or sign-ins",
+      "note": "Notice confirming anonymous usage reports are enabled, listing what is sent and when (once a day, and when a tool is set up, that the setup began and how it went) and what is never sent (links, files, sign-ins)."
+    },
+    "download_folder_unanswered": {
+      "text": "Where should downloads go? Until you answer, each goes to your usual folder for its kind: videos, music, pictures, documents or downloads",
+      "note": "Question shown while Arroxy is being set up: where downloaded files should go. Until answered, each download goes to the person's usual folder for its kind (their videos, music, pictures or documents folder, or Downloads). Answer buttons are separate."
+    },
+    "start_at_login_unanswered": {
+      "text": "Open Arroxy when you log in? It then goes on with downloads and checks subscriptions without you opening it. Until you answer, it doesn't start at login",
+      "note": "Question shown while Arroxy is being set up: whether Arroxy should launch when the person logs in to the computer, so downloads continue and subscriptions are checked in the background. Until answered, it doesn't launch at login. Answer buttons are separate."
     },
     "profile_removed_active": {
       "text": "{count, plural, one {# device used this profile and now uses {profile}} other {# devices used this profile and now use {profile}}}",
@@ -545,6 +569,10 @@
     "device_profile_removed": {
       "text": "Its profile {profile} was removed, so it uses {now}",
       "note": "Notice on a device that its profile (saved settings set) was deleted. {profile} is the removed profile's name; {now} is the profile it uses instead."
+    },
+    "language_offer": {
+      "text": "Want Arroxy in {language}?",
+      "note": "Line shown once on a device's first start, when the language the person asked for (the system's, or the one picked) has no translation of the app, which the Language setting below it says; its buttons are Ask for {language}, which sends the app's makers a request for that translation, and Dismiss. {language} is that language's name, for example Polish."
     },
     "earlier_entries": {
       "text": "The edit applies from today; earlier items can be added once",
@@ -680,17 +708,25 @@
       "text": "Not released yet; {site} hasn't said when",
       "note": "Queue status for content not yet released when the site gave no release time. {site} is the website's name."
     },
+    "live_processing": {
+      "text": "{site} hasn't made this live stream's recording available yet",
+      "note": "Queue status: a live stream has ended and the site is still preparing its recording, so Arroxy waits and tries again by itself. {site} is the website's name."
+    },
     "cooldown": {
       "text": "{site} asked Arroxy to slow down",
       "note": "Queue status: the site told Arroxy to slow down (rate limiting), so requests pause. {site} is the website's name."
+    },
+    "blocked": {
+      "text": "{proof, select, true {{site} refused Arroxy's requests} other {{site} refused this network}}",
+      "note": "Queue status: the website turned away Arroxy's requests, so Arroxy waits and tries again later; signing in doesn't help. 'other': it turned away this computer's network (its internet address), as many sites do for VPNs, proxies and data centres. 'true': a site such as YouTube that also checks each request for its own proof that it comes from a real viewer, and refuses both the same way, so Arroxy can't say which it was. {site} is the website's name."
     },
     "quota": {
       "text": "{site}'s allowance for this is used up until {at}",
       "note": "Queue status: the site's allowance, such as a daily limit, is used up, so requests wait until it resets; slowing down doesn't help. {site} is the website's name. {at} is a date and time."
     },
     "pacing": {
-      "text": "Spacing requests to {site}",
-      "note": "Queue status: Arroxy deliberately spaces out its requests to avoid overloading the site. {site} is the website's name."
+      "text": "{cap, select, true {Waiting for another download from {site} to finish} other {Spacing requests to {site}}}",
+      "note": "Queue status for a download Arroxy holds back to go easy on a site. {cap} says which limit holds it: true, Arroxy already runs as many requests to the site at once as it allows, so this one waits until one of them ends, which can take as long as a download (no time is shown); otherwise, Arroxy spaces out the start of its requests by a few seconds, and the time it goes follows. {site} is the website's name."
     },
     "after_trial": {
       "text": "Waiting while one download tries {site}; this one follows if it gets through",
@@ -726,7 +762,7 @@
   "failure": {
     "wrong_kind": {
       "text": "The item has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} subtitles {subtitle} transcript {sound} other {{kind}}} part",
-      "note": "Error: the item lacks the requested kind of content. {kind} selects the noun: media, video, sound, picture, image, document, subtitle. Same wording as the notice and turned-away variants."
+      "note": "Error: the item lacks the requested kind of content. {kind} selects what it lacks (sound for a video with no sound): media, video, sound, picture, image, document, subtitle. Same wording as the notice and turned-away variants."
     },
     "filtered_out": {
       "text": "The filters left none of its parts",
@@ -744,6 +780,10 @@
       "text": "No downloader could read this page at {site}",
       "note": "Error: each available downloader tried the page and couldn't read it, and signing in wouldn't help. Retry tries them again. {site} is the website's name."
     },
+    "host_not_found": {
+      "text": "{site} wasn't found: check the link",
+      "note": "Error: the name servers say no website has this link's address, as when the link has a typo; while the computer is offline this never shows. Retry tries again; Remove drops the download. {site} is the website's name, or the link's address when Arroxy doesn't know the site."
+    },
     "already_subscribed": {
       "text": "Another subscription has this list and kind",
       "note": "Error when creating a subscription: another subscription already covers this list and kind of content."
@@ -755,22 +795,6 @@
     "no_downloader_on_route": {
       "text": "No downloader can go out on {route}",
       "note": "Error: no downloader can work through the selected network route. {route} is the route's name, such as a VPN or proxy."
-    },
-    "no_access": {
-      "text": "The signed-in account can't see this",
-      "note": "Error: the account the person is signed in with is not allowed to see this content."
-    },
-    "sign_in_failed": {
-      "text": "{site} refused the sign-in",
-      "note": "Error: the site rejected the sign-in attempt. {site} is the website's name."
-    },
-    "needs_user_agent": {
-      "text": "{site} wants a sign-in from a source that knows its browser",
-      "note": "Error: the site accepts the sign-in only from software that identifies the same browser. {site} is the website's name."
-    },
-    "sign_in_off": {
-      "text": "{site} needs a sign-in, and its sign-in is off",
-      "note": "Error: the site requires sign-in but the person turned sign-in off for it. {site} is the website's name."
     },
     "age_restricted": {
       "text": "{site} shows this only to accounts old enough to see it",
@@ -848,6 +872,26 @@
       "text": "Couldn't convert the picture: {tool} stopped. The downloaded file is kept",
       "note": "Error: video conversion stopped; the originally downloaded file is kept. {tool} is the converting tool's name."
     },
+    "short_output": {
+      "text": "{tool} made a shorter file than asked ({got} s instead of {asked} s): the source may be damaged",
+      "note": "Error: a processing tool made a file shorter than the part it was asked to keep, which usually means its source file is cut short. {tool} is the tool's name; {asked} and {got} are lengths in seconds."
+    },
+    "source_not_found": {
+      "text": "The file to act on wasn't found",
+      "note": "Error: an action on a finished download (such as trimming it) needs the downloaded file, which is no longer where Arroxy saved it. {result} and {link} are internal values."
+    },
+    "action_no_change": {
+      "text": "These choices leave the file as it is; pick other choices to change it",
+      "note": "Error: an action on a finished download (such as extracting the sound) was asked to make what the file already is, so nothing was made."
+    },
+    "source_changed": {
+      "text": "The file changed since Arroxy delivered it",
+      "note": "Error: Arroxy won't remake a downloaded file (for example into another container) because it was changed since Arroxy saved it, such as retagged or edited in another app. {result} is an internal id."
+    },
+    "result_split": {
+      "text": "This result is split into chapters",
+      "note": "Error: an action on a finished download can't act on a download that was split into one file per chapter."
+    },
     "path_too_long": {
       "text": "The file names can't fit in {path}",
       "note": "Error: file names are too long for the system's path length limit. {path} is the destination folder."
@@ -859,6 +903,10 @@
     "section_past_end": {
       "text": "The section starts after the item ends",
       "note": "Error: the chosen start time of a section to download is after the end of the video."
+    },
+    "section_no_part": {
+      "text": "This section can't be downloaded alone: {reason, select, no_index {the site serves it as one file that can't be cut while downloading} unsupported {the way the site serves it doesn't let a part be downloaded} other {{reason}}}",
+      "note": "Error: a section of this video or track can't be downloaded alone, so nothing was downloaded. {reason} says why: the site serves it as one file that can't be cut while downloading, or the way the site serves it doesn't allow a part."
     },
     "engine_error": {
       "text": "{engine} failed",
@@ -898,7 +946,7 @@
     },
     "wrong_kind": {
       "text": "Has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} subtitles {subtitle} transcript {sound} other {{kind}}} part",
-      "note": "Reason an item was skipped: it lacks the wanted kind of content. {kind} selects the noun: media, video, sound, picture, image, document, subtitle."
+      "note": "Reason an item was skipped: it lacks the wanted kind of content. {kind} selects what it lacks (sound for a video with no sound): media, video, sound, picture, image, document, subtitle."
     },
     "not_picked": {
       "text": "Not picked",
@@ -920,7 +968,7 @@
     },
     "wrong_kind": {
       "text": "Has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} subtitles {subtitle} transcript {sound} other {{kind}}} part",
-      "note": "Reason in the preview that an item is excluded: it lacks the wanted kind of content. {kind} selects the noun: media, video, sound, picture, image, document, subtitle."
+      "note": "Reason in the preview that an item is excluded: it lacks the wanted kind of content. {kind} selects what it lacks (sound for a video with no sound): media, video, sound, picture, image, document, subtitle."
     },
     "not_picked": {
       "text": "Not picked",
@@ -929,10 +977,6 @@
     "pasted_as": {
       "text": "Another link of the paste downloads it",
       "note": "Reason in the preview that an item is excluded: another link in the same paste downloads it."
-    },
-    "not_shown": {
-      "text": "Not among the items the question shows",
-      "note": "Reason in the preview that an item is excluded: it is not among the items the question screen lists for the person to choose from."
     }
   },
   "wait": {
@@ -945,8 +989,8 @@
       "note": "Queue status: the link was checked and its details are known, but the download has not started."
     },
     "paused": {
-      "text": "{by, select, task {Paused} add {Paused with the rest of its add} queue {Paused with all downloads} other {{by}}}",
-      "note": "Queue status for a paused task. {by} selects what caused it: the task alone, its whole add (a batch of pasted links), or all downloads."
+      "text": "{by, select, task {Paused} add {Paused with any downloads added with it} queue {Paused with all downloads} other {{by}}}",
+      "note": "Queue status for a paused task. {by} selects what caused it: the task alone, the downloads added with it in the same step (pasted together, or a list's entries), or all downloads."
     },
     "held": {
       "text": "Held",
@@ -955,6 +999,10 @@
     "turn": {
       "text": "Waiting for its turn",
       "note": "Queue status: the task is queued and waits for its turn to start."
+    },
+    "quiet": {
+      "text": "No answer from {site} yet",
+      "note": "Queue status while a link is being looked up: the website has stopped answering for a while, so the look-up is stuck waiting on it rather than slow; Arroxy keeps waiting and retries by itself. {site} is the website's name."
     }
   },
   "action": {
@@ -967,8 +1015,8 @@
       "note": "Button on a paused download; lets it continue where it stopped."
     },
     "resume_add": {
-      "text": "Resume its add",
-      "note": "Button on a download held because the batch of links it came from was paused; continues that whole add, not only this item."
+      "text": "Resume it and any added with it",
+      "note": "Button on a download paused together with the other downloads added in the same step (pasted together, or a list's entries); starts all of them, not only this one."
     },
     "start_now": {
       "text": "Start now",
@@ -994,6 +1042,14 @@
       "text": "Check again",
       "note": "Button on a download that is held for a condition (a sign-in, a connection); makes Arroxy test whether the problem is gone now."
     },
+    "follow_channel": {
+      "text": "Follow channel",
+      "note": "Button on a channel's page or record; puts the channel on Following, where its newest videos show, without a Google account."
+    },
+    "unfollow_channel": {
+      "text": "Unfollow channel",
+      "note": "Button on a followed channel's page or record; takes it off Following. The channel and anything downloaded from it stay."
+    },
     "pause_downloads": {
       "text": "Pause downloads",
       "note": "Button that pauses every running and waiting download at once, and holds any added later, until Resume downloads. The two are a pair: keep their wording parallel."
@@ -1013,6 +1069,10 @@
     "download_again": {
       "text": "Download again",
       "note": "Button on a finished download or a duplicate link; fetches the same thing a second time even though it exists already."
+    },
+    "download_again_paused": {
+      "text": "Add again without starting",
+      "note": "Like Download again, on a pasted link already in Downloads, but adds the second copy to the queue paused, so it does not start."
     },
     "seed_again": {
       "text": "Seed again",
@@ -1114,6 +1174,10 @@
       "text": "Download without those filters",
       "note": "Button on a list whose filters left nothing to download; downloads its entries without the filters the person had set."
     },
+    "download_whole": {
+      "text": "Download the whole item",
+      "note": "Button on a download of a section that can't be downloaded alone; downloads the whole video or track instead, which can then be trimmed."
+    },
     "take_languages": {
       "text": "Download the subtitles in {languages}",
       "note": "Button that downloads subtitles in other languages than asked. {languages} is a list of language names, such as English and German."
@@ -1128,11 +1192,51 @@
     },
     "open_file": {
       "text": "Open it",
-      "note": "Button on a finished download that opens its file in the app the computer uses for that kind of file, such as a video player. Only on the computer Arroxy runs on."
+      "note": "Button on a finished download, or a file in the library, that opens it in the app the computer uses for that kind of file, such as a video player. Only on the computer Arroxy runs on."
+    },
+    "find_it": {
+      "text": "Find it",
+      "note": "Button on a downloaded file Arroxy can't find where it saved it, and on a download made from that file that failed because the file is gone: Arroxy searches the folders it knows for the file, which may have been moved or renamed."
+    },
+    "pick_result_file": {
+      "text": "Point at the file",
+      "note": "Button on a downloaded file Arroxy can't find where it saved it: opens a file chooser so the person selects where the file is now. Only on the computer Arroxy runs on."
+    },
+    "use_this_file": {
+      "text": "Use {path}",
+      "note": "Button after Find it found a file with the same name as a missing download but couldn't confirm it is the same file: Arroxy uses this one. {path} is that file's full path. Only on the computer Arroxy runs on."
     },
     "convert_it": {
       "text": "Convert it",
       "note": "Button on a notice saying a finished video may not play on some TVs: remakes the file with an H.264 picture, from the file already downloaded."
+    },
+    "trim": {
+      "text": "Trim",
+      "note": "Menu item on a downloaded video or sound: opens a dialog to cut a part out of it. Makes a new file beside it and leaves the original."
+    },
+    "extract_audio": {
+      "text": "Extract audio",
+      "note": "Menu item on a downloaded video: makes a new sound-only file from it beside it and leaves the video."
+    },
+    "convert": {
+      "text": "Convert",
+      "note": "Menu item on a downloaded video or sound: opens a dialog to make a copy in another format, such as H.264, beside it. The original stays."
+    },
+    "loudness": {
+      "text": "Loudness",
+      "note": "Menu item on a downloaded sound or video: opens a dialog to even out how loud it plays, either by adding a tag players read or by changing the sound itself."
+    },
+    "change_container": {
+      "text": "Change container",
+      "note": "Menu item on a downloaded video or sound: opens a dialog to repackage it in another file type, such as MP4 to MKV, without changing the picture or sound. The old file goes to the trash."
+    },
+    "embed": {
+      "text": "Embed",
+      "note": "Menu item on a downloaded video or sound: opens a dialog to put subtitles, cover, chapters or tags inside the file. The old file goes to the trash."
+    },
+    "sponsorblock": {
+      "text": "SponsorBlock",
+      "note": "Menu item on a downloaded video or sound: opens a dialog that looks up the parts viewers marked as sponsor reads and the like (the SponsorBlock service, a product name: keep it as is) and cuts them out of the file or marks them as chapters. The old file goes to the trash."
     },
     "show_setting": {
       "text": "Settings",
@@ -1250,6 +1354,18 @@
       "text": "Don't start at login",
       "note": "Button that turns off the setting launching Arroxy when the computer starts."
     },
+    "start_at_login": {
+      "text": "Start at login",
+      "note": "Button that answers yes to the setup question: Arroxy launches when the person logs in to the computer."
+    },
+    "keep_sorted_by_kind": {
+      "text": "Keep them sorted by kind",
+      "note": "Button that answers the setup question about where downloads go: keep putting each download in the usual folder for its kind (videos, music, and so on)."
+    },
+    "choose_download_folder": {
+      "text": "Put every download in one folder",
+      "note": "Button that answers the setup question about where downloads go: the person picks one folder that every download goes to."
+    },
     "allow_usage_reports": {
       "text": "Allow usage reports",
       "note": "Button that agrees to send anonymous usage reports to help improve Arroxy."
@@ -1269,6 +1385,14 @@
     "dismiss": {
       "text": "Dismiss",
       "note": "Button that closes a message or notice without doing anything about it."
+    },
+    "ask_for_language": {
+      "text": "Ask for {language}",
+      "note": "Button that sends Arroxy's makers a request for a translation into a language the app has no words for yet; it sends only the language's code. {language} is that language's name, for example Polish."
+    },
+    "send_report": {
+      "text": "Send report",
+      "note": "Action that sends a feedback report to Arroxy's developers: the person's message, an optional contact, and, unless they leave them out, the app's diagnostics. A command-line tool or an AI agent may show it as the name of that action; the app's feedback form has its own Send button."
     },
     "send_feedback": {
       "text": "Send feedback",
@@ -1343,6 +1467,14 @@
       "text": "Add this item without starting",
       "note": "Button that adds a single item to the queue in a paused state, so it does not start."
     },
+    "download_one": {
+      "text": "Download one item",
+      "note": "Button for a pasted link that doesn't say whether it is one video or a list: downloads one item, the first if it turns out to be a list."
+    },
+    "download_one_paused": {
+      "text": "Add one item without starting",
+      "note": "Like Download one item, but adds the item to the queue paused, so it does not start."
+    },
     "choose_item": {
       "text": "Choose before downloading…",
       "note": "Button that lets the person pick quality, format and other options for one item first; ends with an ellipsis because it opens a choice screen."
@@ -1352,15 +1484,15 @@
       "note": "Button that keeps a list as one thing to download rather than splitting it into its items."
     },
     "download_list": {
-      "text": "Download the {kind, select, playlist {playlist} album {album} mix {mix} uploads {channel} liked {liked videos} watch_later {list of videos to watch later} channel {channel} tab {channel} search {search results} show {show} feed {feed} gallery {gallery} post {post} other {{kind}}}",
-      "note": "Button that downloads a whole list-like source. The choice names its kind: playlist, album, mix, channel, liked videos, watch-later list, search results, show, feed, gallery or post."
+      "text": "Download the {kind, select, playlist {playlist} album {album} mix {Mix} uploads {channel} liked {liked videos} watch_later {list of videos to watch later} channel {channel} tab {channel} search {search results} show {show} feed {feed} gallery {gallery} post {post} other {{kind}}}",
+      "note": "Button that downloads a whole list-like source. The choice names its kind: playlist, album, Mix (YouTube's name, kept as is), channel, liked videos, watch-later list, search results, show, feed, gallery or post."
     },
     "download_list_paused": {
-      "text": "Add the {kind, select, playlist {playlist} album {album} mix {mix} uploads {channel} liked {liked videos} watch_later {list of videos to watch later} channel {channel} tab {channel} search {search results} show {show} feed {feed} gallery {gallery} post {post} other {{kind}}} without starting",
+      "text": "Add the {kind, select, playlist {playlist} album {album} mix {Mix} uploads {channel} liked {liked videos} watch_later {list of videos to watch later} channel {channel} tab {channel} search {search results} show {show} feed {feed} gallery {gallery} post {post} other {{kind}}} without starting",
       "note": "Button that adds a whole list-like source in a paused state so it does not start. The choice names what it is: playlist, album, channel, liked videos, search results and so on."
     },
     "choose_list": {
-      "text": "Open the {kind, select, playlist {playlist} album {album} mix {mix} uploads {channel} liked {liked videos} watch_later {list of videos to watch later} channel {channel} tab {channel} search {search results} show {show} feed {feed} gallery {gallery} post {post} other {{kind}}}",
+      "text": "Open the {kind, select, playlist {playlist} album {album} mix {Mix} uploads {channel} liked {liked videos} watch_later {list of videos to watch later} channel {channel} tab {channel} search {search results} show {show} feed {feed} gallery {gallery} post {post} other {{kind}}}",
       "note": "Button that opens a list-like source (playlist, album, channel, search results, gallery...) so the person can look inside and pick items. The choice names its kind."
     },
     "download_ask": {
@@ -1383,6 +1515,10 @@
       "text": "Start fresh",
       "note": "Button on the same prompt that declines bringing over data from an older Arroxy and starts with nothing."
     },
+    "bring_over_everything": {
+      "text": "Bring over everything",
+      "note": "Button answering the question about the earlier Arroxy version: bring over all of its settings and profiles at once."
+    },
     "choose_sites": {
       "text": "Choose the sites that read {browser}'s sign-ins",
       "note": "Button that lets the person pick which sites may use a browser's saved logins. {browser} is a browser name such as Firefox."
@@ -1402,6 +1538,10 @@
     "use_cookies_file": {
       "text": "Use your cookies.txt file",
       "note": "Button that uses the cookies.txt file the person already chose earlier for site logins."
+    },
+    "sign_in_in_window": {
+      "text": "Sign in to {site} in Arroxy's window, under Sites",
+      "note": "Offer beside a site's sign-in, shown in the command line and to AI agents: sign in to the site from Arroxy's own app window, on its Sites screen, instead of here. {site} is the site's name, such as YouTube."
     },
     "reset_tool": {
       "text": "Use Arroxy's own {tool}",
@@ -1437,6 +1577,12 @@
     }
   },
   "action_on": {
+    "add": {
+      "accept": {
+        "text": "Download",
+        "note": "Main button of what was pasted (links looked up together); starts downloading them. Same word as the other Download buttons."
+      }
+    },
     "task": {
       "remove": {
         "text": "Remove from list",
@@ -1559,6 +1705,14 @@
       "text": "An add's inputs never change",
       "note": "Reason a change was skipped: the links of an add (a batch of links) cannot be edited after it was made."
     },
+    "outcome_fixed": {
+      "text": "What a remake does to the file was fixed when it was added",
+      "note": "Reason a change was refused: a remake of a finished download's file in place (a new container, tags, cover) takes only changes to how the file is packaged, so a cut, audio only, a conversion, the folder or the quality can't be set on it; start another action for it."
+    },
+    "remake_underway": {
+      "text": "Another remake of this file hasn't ended yet",
+      "note": "Reason an add was refused: a remake of a finished download's file in place (a new container, tags, cover) is already waiting or running for the same file, and a second one would work on the file the first replaces; add it again once the first has ended."
+    },
     "ended": {
       "text": "Already ended",
       "note": "Reason a request was skipped: the download or task has already finished, so there is nothing left to do."
@@ -1575,6 +1729,42 @@
       "text": "No question is open",
       "note": "Reason an answer was refused: the download has no open question to answer."
     },
+    "live_download_later": {
+      "text": "Downloading a live stream comes in a later version of Arroxy",
+      "note": "Reason a Download was refused: the video is a live stream, which can be watched but not yet downloaded or recorded."
+    },
+    "in_downloads": {
+      "text": "Already in Downloads",
+      "note": "Reason a link was not added: the same video is already waiting or downloading in the Downloads list. The person can show that one or add it again."
+    },
+    "play_too_soon": {
+      "text": "Asked to play this video a moment ago; try again in a moment",
+      "note": "Reason a request to play a video was refused: the same video was asked to play a moment ago. Try again after a short wait."
+    },
+    "play_not_watched": {
+      "text": "Arroxy plays only a video you opened in Explore; open it there to watch it",
+      "note": "Reason a request to play a video was refused: the download is not a video this window opened in Explore, such as a task from the queue. Explore is a screen's name: write it as the app labels it."
+    },
+    "play_covered": {
+      "text": "This video went to Downloads or was closed, so it can't be played here; open it again to watch it",
+      "note": "Reason a request to play a video was refused: the person chose Download for it, which moved it to the Downloads screen, or its player was closed. Downloads is a screen's name: write it as the app labels it."
+    },
+    "play_lookup_failed": {
+      "text": "Looking this video up failed, so it can't be played",
+      "note": "Reason a request to play a video was refused: the look-up of the video failed."
+    },
+    "play_not_a_video": {
+      "text": "This is a list, not one video, so it can't be played",
+      "note": "Reason a request to play a video was refused: what the link names is a list of videos, not one video."
+    },
+    "play_no_format": {
+      "text": "Arroxy has no format of this video that it can play here",
+      "note": "Reason a request to play a video was refused: none of the formats the site offers can be played in the app."
+    },
+    "play_not_ready": {
+      "text": "The video isn't ready to play yet",
+      "note": "Reason a request to play a video was refused: the video is still being looked up, or it was opening as it was asked to play."
+    },
     "undo_expired": {
       "text": "Too late to undo: the paste set aside is gone",
       "note": "Reason an Undo was refused: the time to undo a paste passed and the links set aside were discarded."
@@ -1584,12 +1774,16 @@
       "note": "Reason a change was refused: the item was modified by someone else after the person last saw it, so the change might overwrite it."
     },
     "import_answered": {
-      "text": "Your earlier Arroxy's question already has its answer",
+      "text": "The question about your earlier Arroxy already has its answer",
       "note": "Reason a request was skipped: the question about importing data from an older Arroxy was already answered."
     },
     "feedback_not_sent": {
       "text": "The feedback wasn't sent and nothing was kept. {minutes, plural, =0 {Check the connection and try again} one {Wait about # minute before you try again} other {Wait about # minutes before you try again}}",
       "note": "Error when sending feedback: it failed and nothing was saved. {minutes} is minutes until retry is allowed; zero means just try again, otherwise wait that long."
+    },
+    "language_shipped": {
+      "text": "Arroxy has {language} words already",
+      "note": "Why a request for a translation into a language was not sent: the app already has that language. {language} is that language's name, for example German."
     },
     "not_trashed": {
       "text": "{path} couldn't go to the trash: {why, select, offline {it's on a drive that isn't connected} refused {the trash refused it} changed {it changed since Arroxy made it, and this drive has no trash} other {{why}}}",
@@ -1608,12 +1802,16 @@
       "note": "Reason a change was refused: the step of the download it affects has already begun, so it is too late."
     },
     "pick_refused": {
-      "text": "The answer can't name those items: {why, select, past_listing {a range reaches past what is listed, so list more first} range_reversed {a range counts backwards, such as 3-1, so write it as 1-3} positions_change {this list's positions change at each listing, so name items by id} not_shown {it names an item the question doesn't show} again_not_kept {Download again names an item the answer doesn't keep} again_list {Download again names a list, so name its items} other {{why}}}",
-      "note": "Reason a selection of items in a list was refused. {why} says what is wrong: range past the listed items, a range written backwards, positions that shift, an unshown item, or a Download again choice that cannot apply."
+      "text": "The answer can't name those items: {why, select, past_listing {a range reaches past what is listed, so list more first} range_reversed {a range counts backwards, such as 3-1, so write it as 1-3} positions_change {this list's positions change at each listing, so name items by id} again_not_kept {Download again names an item the answer doesn't keep} again_list {Download again names a list, so name its items} other {{why}}}",
+      "note": "Reason a selection of items in a list was refused. {why} says what is wrong: range past the listed items, a range written backwards, positions that shift, or a Download again choice that cannot apply."
+    },
+    "pick_both": {
+      "text": "The answer names an item both to leave out and to also keep: name it once",
+      "note": "Reason a list's answer was refused: one item is named both among those to leave out of the preselection and among those to keep beside it."
     },
     "size_unconfirmed": {
-      "text": "{known, select, true {It starts {count, number} downloads} other {It starts many downloads, or an unknown number}}: confirm it first",
-      "note": "Warning that an action would start a large batch of downloads and needs confirmation. {known} says whether the count is known; {count} is the number of downloads."
+      "text": "{paused, select, true {{known, select, true {It adds {count, number} downloads paused} other {It adds many downloads paused, or an unknown number}}} other {{known, select, true {It starts {count, number} downloads} other {It starts many downloads, or an unknown number}}}}: confirm it first",
+      "note": "Warning that an action would start a large batch of downloads, or add them waiting paused without starting, and needs confirmation. {paused} is true when they would be added paused; {known} says whether the count is known; {count} is the number of downloads."
     },
     "rework_refused": {
       "text": "Can't remake it from the delivered file: {why, select, not_found {the file isn't where Arroxy put it} deleted {its result was removed} changed {the file has changed since} cut {the file is already cut} nothing {there's nothing to remake} other_task {another download made that file} split {it was split into chapters} other {{why}}}",
@@ -1639,13 +1837,21 @@
       "text": "{site} sign-in isn't supported in this release: it doesn't take the cookies Arroxy signs in with",
       "note": "Reason a sign-in setting for a website was not applied: the website wants a sign-in this version of the app cannot do. {site} is the website's name."
     },
+    "not_located": {
+      "text": "{path} wasn't found: {why, select, not_found {none of the folders Arroxy looks in holds it} offline {its drive isn't connected} folder_offline {a folder Arroxy looks in didn't answer} unreadable {{file} couldn't be read} missing {there's no file at {file}} taken {{file} is another download's file} other {{why}}}",
+      "note": "Answer of Find it for a downloaded file it could not locate. {path} is where the file used to be; {why} says why: no folder Arroxy searches has it, its drive isn't connected, a folder Arroxy searches is on a drive that didn't respond, or the file the person chose ({file}) could not be read, isn't there or is a folder, or already belongs to another download. {candidates}, files with the same name, is not shown."
+    },
     "not_opened": {
-      "text": "Not opened: {why, select, not_here {only a client on the computer Arroxy runs on can open a file} not_done {the download isn't finished} no_file {its file isn't there} refused {this computer won't open that path} shown {its folder was shown instead} failed {the computer's opener couldn't be started} other {{why}}}",
-      "note": "Reason a finished download's file was not opened in its app. {why} says why: the client is not on the computer running Arroxy, the download isn't finished, the file is gone, the path is one the computer won't open, the file's folder was shown instead because the file isn't a kind that only shows or plays, or the computer's opener couldn't start."
+      "text": "Not opened: {why, select, not_here {only a client on the computer Arroxy runs on can open a file} not_done {the download isn't finished} no_file {its file isn't there} offline {its drive isn't connected} refused {this computer won't open that path} shown {its folder was shown instead} no_app {no app on this computer opens this kind of file, so its folder was shown} no_display {the computer Arroxy runs on has no screen to open it on} failed {the computer's opener couldn't be started} other {{why}}}",
+      "note": "Reason a finished download's file was not opened in its app. {why} says why: the client is not on the computer running Arroxy, the download isn't finished, the file is gone, its drive isn't connected, the path is one the computer won't open, the file's folder was shown instead because the file isn't a kind that only shows or plays, no app on the computer opens files of its kind (so its folder was shown), the computer Arroxy runs on has no screen at all (such as a server), or the computer's opener couldn't start."
     },
     "this_device_only": {
       "text": "Set only on the computer Arroxy runs on: there, run {command}",
       "note": "Reason a setting cannot be changed from this device: it applies only on the computer running Arroxy, where the shown command must be run. {command} is a command line."
+    },
+    "no_file_at": {
+      "text": "Arroxy can't read cookies from {path}: {why, select, missing {nothing is there} not_a_file {it isn't a file} other {{why}}}",
+      "note": "Why a cookies.txt file wasn't saved as the file Arroxy reads sign-ins from. {path} is the path the person gave, kept as typed; {why} says what is wrong with it: nothing is at that path, or something is there that isn't a file (a folder, a device or a pipe)."
     },
     "not_a_tool_file": {
       "text": "{path} isn't a file Arroxy can run: {why, select, missing {nothing is there} not_a_file {it isn't a file} not_executable {it can't be run} relative {it isn't a full path} no_ffprobe {no ffprobe is beside it} other {{why}}}",
@@ -1706,20 +1912,28 @@
       "note": "A reason a call was refused, listed under the refusal beside the field it names, in the sentence that follows the field's name. Short, without a final period."
     },
     "feedback_never_atomic": {
-      "text": "A feedback send is never atomic",
+      "text": "Sending feedback can't be part of an all-or-nothing (atomic) change",
+      "note": "A reason a call was refused, listed under the refusal beside the field it names, in the sentence that follows the field's name. Short, without a final period."
+    },
+    "vote_never_atomic": {
+      "text": "Sending a vote can't be part of an all-or-nothing (atomic) change; send it on its own",
       "note": "A reason a call was refused, listed under the refusal beside the field it names, in the sentence that follows the field's name. Short, without a final period."
     },
     "import_never_atomic": {
-      "text": "An import answer is never atomic",
+      "text": "Answering the question about your earlier Arroxy can't be part of an all-or-nothing (atomic) change",
       "note": "A reason a call was refused, listed under the refusal beside the field it names, in the sentence that follows the field's name. Short, without a final period."
     },
     "open_never_atomic": {
-      "text": "An open is never atomic",
+      "text": "Opening a file can't be part of an all-or-nothing (atomic) change",
       "note": "A reason a call was refused, listed under the refusal beside the field it names, in the sentence that follows the field's name. Short, without a final period."
     },
     "would_delete": {
       "text": "Deletes something that can't come back: use the delete tool",
       "note": "A reason a call was refused, listed under the refusal beside the field it names, in the sentence that follows the field's name. Short, without a final period. The call was sent as one that must not delete, and it would; \"the delete tool\" is the agent tool that deletes after the person agrees."
+    },
+    "locate_never_atomic": {
+      "text": "Find it can't be part of an all-or-nothing (atomic) change: the place it records for a file can't be undone",
+      "note": "A reason a call was refused, listed under the refusal beside the field it names, in the sentence that follows the field's name. \"Find it\" is the button that searches for a moved download; an all-or-nothing (atomic) call is one whose changes all happen or none do. Short, without a final period."
     },
     "named_twice": {
       "text": "Named twice",
@@ -1737,6 +1951,18 @@
       "text": "Not a page this set gave out",
       "note": "A reason a call was refused, listed under the refusal beside the field it names, in the sentence that follows the field's name. Short, without a final period."
     },
+    "not_found": {
+      "text": "No such record",
+      "note": "A reason a call was refused, listed under the refusal beside the field it names: the download or request it names doesn't exist, as when an id is mistyped. Short, without a final period."
+    },
+    "not_a_video_page": {
+      "text": "Arroxy reads comments of a video's page only",
+      "note": "A reason a call was refused, listed under the refusal beside the field it names: the address given for comments is not a video's page. Short, without a final period."
+    },
+    "no_site_reader": {
+      "text": "Arroxy has no search of this site",
+      "note": "A reason a call was refused, listed under the refusal beside the field it names: search suggestions were asked of a site Arroxy can't search. Short, without a final period."
+    },
     "built_in_group_key": {
       "text": "Keys that start with {prefix} are Arroxy's starting groups",
       "note": "A reason a call was refused, listed under the refusal beside the field it names, in the sentence that follows the field's name. Short, without a final period. {prefix} is the reserved key prefix. Quoted braces and angle brackets in the text are literal characters, kept as written."
@@ -1748,6 +1974,10 @@
     "inherit_needs_built_in_value": {
       "text": "inherit gives way only to a value the built-in profile sets",
       "note": "A reason a call was refused, listed under the refusal beside the field it names, in the sentence that follows the field's name. Short, without a final period."
+    },
+    "none_one_link": {
+      "text": "none turns a choice off for one link's download, not an add of several",
+      "note": "A reason a call was refused, listed under the refusal beside the field it names, in the sentence that follows the field's name. Short, without a final period. \"none\" is a value the user typed, kept as written; an add is one Add of several links at once."
     },
     "template_unmatched_close": {
       "text": "An unmatched '}'",
@@ -1798,6 +2028,10 @@
     "not_taken": {
       "text": "No downloader Arroxy has takes this link",
       "note": "Message about a pasted link ignored because none of the app's downloaders accepts it."
+    },
+    "nothing_to_change": {
+      "text": "These choices leave the file as it is; pick other choices to change it",
+      "note": "Message about an action on a finished download (such as trimming it) that was ignored because none of the choices given changes the file."
     }
   },
   "rollback": {
@@ -1893,11 +2127,15 @@
     },
     "kind_missing": {
       "text": "This link has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {images} documents {files} subtitles {subtitles} transcript {sound} other {{kind}}}",
-      "note": "Reason a question is asked: the profile or choice asked for a kind of download, such as video, which the link has none of. {kind} selects the kind: video, sound, picture, images, files or subtitles."
+      "note": "Reason a question is asked: the profile or choice asked for a kind of download, such as video, which the link lacks. {kind} selects what the link lacks: video, sound (as for a video with no sound), picture, images, files or subtitles."
     },
     "planner_pick": {
       "text": "Arroxy's pick for this item",
       "note": "Short reason beside a choice's value: the app itself automatically picked this value for this item. Not set by the person."
+    },
+    "beside_source": {
+      "text": "beside the file it is made from",
+      "note": "Short reason beside a choice's value (the folder or the kind of library): an edit of a downloaded file (a trimmed or converted copy, for example) goes in the same folder as the file it is made from, so the app set this value from that file. Not set by the person."
     },
     "built_in": {
       "text": "what the built-in profile ships",
@@ -1930,8 +2168,8 @@
       "note": "Note beside a setting explaining it is overridden because another option is on. {choice} is the name of that other option, in quotes."
     },
     "subtitles_off": {
-      "text": "Used only while subtitles are inside the video or saved as files",
-      "note": "Note beside a subtitle setting: it applies only when subtitles are embedded in the video or saved as separate files, not when subtitles are off."
+      "text": "Used only when subtitles are on",
+      "note": "Note beside a subtitle setting: it applies only when subtitles are on, inside the video or saved as files."
     },
     "no_subtitles": {
       "text": "The video has no subtitles",
@@ -1980,8 +2218,8 @@
       "note": "Status beside a setting on a finished task: changing it makes the app produce the already delivered file again."
     },
     "fixed": {
-      "text": "Fixed: {why, select, started {it has started} downloaded_part {part of it is downloaded} delivered {it's delivered} other {{why}}}",
-      "note": "Status beside a setting that can't be changed any more. {why} is the reason: it has started, part of it is downloaded, or it's delivered; the phrase follows a colon."
+      "text": "Fixed: {why, select, started {it has started} downloaded_part {part of it is downloaded} delivered {it's delivered} outcome {what it does to the file was decided when it was added} other {{why}}}",
+      "note": "Status beside a setting that can't be changed any more. {why} is the reason: it has started, part of it is downloaded, it's delivered, or the file's own remake was decided when it was added so it can't become a cut or a conversion; the phrase follows a colon."
     }
   },
   "kind": {
@@ -2324,16 +2562,88 @@
   },
   "handshake_refusal": {
     "contract_mismatch": {
-      "text": "Contract {daemon} here, {client} in the client",
-      "note": "Technical error when a client (window, command line) can't connect to the background service because their protocol versions differ. {daemon} and {client} are version numbers."
+      "text": "The core that runs is from another version of Arroxy",
+      "note": "Why this app or the command line can't connect to its background service (the core): the two are from different Arroxy versions, as when a newer Arroxy runs its core. What to do is said around it. A sentence, no final period."
     },
     "not_ready": {
-      "text": "Not ready: {state}",
-      "note": "Technical error when a client can't connect because the background service isn't ready yet. {state} is the service's current state, such as Starting."
+      "text": "{state, select, starting {The core is still starting} migrating {The core is still updating its database} stopping {The core is stopping} other {The core isn't ready yet}}",
+      "note": "Why this app can't connect to its background service (the core) yet: what the core is doing now. A sentence, no final period. Keep the select's options (starting, migrating, stopping, other) as they are."
     },
     "proof_failed": {
-      "text": "The proof didn't match",
-      "note": "Technical error when a client can't connect to the background service because its security check (a shared secret proof) didn't match."
+      "text": "The core that runs didn't recognize this app",
+      "note": "Why this app can't connect to its background service (the core): the core's security check didn't accept this app, as when the running core belongs to another Arroxy install. A sentence, no final period."
+    }
+  },
+  "connect_failure": {
+    "none_running": {
+      "text": "No core is running",
+      "note": "Why this app has no connection to its background service (the core), shown in an error box or a notification. A sentence, no final period."
+    },
+    "not_started": {
+      "text": "The core stopped before it finished starting",
+      "note": "Why this app has no connection to its background service (the core), shown in an error box or a notification. A sentence, no final period."
+    },
+    "no_display": {
+      "text": "No desktop session was found to show Arroxy in",
+      "note": "Why this app has no connection to its background service (the core), shown in an error box or a notification. A sentence, no final period. As on a Linux computer where no one is logged in to the desktop."
+    },
+    "quarantined": {
+      "text": "macOS asks whether to open Arroxy, an app downloaded from the internet, and it hasn't been opened yet",
+      "note": "Why this app has no connection to its background service (the core), shown in an error box or a notification. A sentence, no final period. macOS shows its own question the first time a downloaded app opens; the app starts only once the person answers Open."
+    },
+    "unreachable": {
+      "text": "The core can't be reached",
+      "note": "Why this app has no connection to its background service (the core), shown in an error box or a notification. A sentence, no final period."
+    },
+    "not_answering": {
+      "text": "The core is running but stopped answering",
+      "note": "Why this app has no connection to its background service (the core), shown in an error box or a notification. A sentence, no final period."
+    },
+    "proof_failed": {
+      "text": "Arroxy couldn't confirm this core is its own",
+      "note": "Why this app has no connection to its background service (the core), shown in an error box or a notification. A sentence, no final period. The connection's security check, which proves the core is the one this computer's Arroxy started, failed."
+    },
+    "refused": {
+      "text": "The core refused the connection",
+      "note": "Why this app has no connection to its background service (the core), shown in an error box or a notification. A sentence, no final period."
+    },
+    "unexpected_frame": {
+      "text": "The core sent something out of turn",
+      "note": "Why this app has no connection to its background service (the core), shown in an error box or a notification. A sentence, no final period. It sent a message the app wasn't expecting at that point of the conversation."
+    },
+    "unreadable_frame": {
+      "text": "The core sent something this version of Arroxy can't read",
+      "note": "Why this app has no connection to its background service (the core), shown in an error box or a notification. A sentence, no final period."
+    },
+    "closed": {
+      "text": "The core closed the connection",
+      "note": "Why this app has no connection to its background service (the core), shown in an error box or a notification. A sentence, no final period."
+    }
+  },
+  "call_failure": {
+    "core_failed": {
+      "text": "Arroxy's core hit a problem ({why})",
+      "note": "Why something failed: a bug in Arroxy's background service (the core). {why} is the core's own technical detail in English, kept for a bug report; leave it as is. Shown after a heading such as 'Not saved:' or 'Couldn't change the command:'. A sentence, no final period."
+    },
+    "access_denied": {
+      "text": "Arroxy doesn't have permission to use {path}",
+      "note": "Why something failed: the computer didn't let Arroxy read, change or run a file or folder. {path} is its path. Shown after a heading such as 'Not saved:' or 'Couldn't change the command:'. A sentence, no final period."
+    },
+    "read_only": {
+      "text": "{path} is on a disk that can't be written to",
+      "note": "Why something failed: the file or folder is on a read-only disk. {path} is its path. Shown after a heading such as 'Not saved:' or 'Couldn't change the command:'. A sentence, no final period."
+    },
+    "disk_full": {
+      "text": "The disk that holds {path} is full",
+      "note": "Why something failed: no free space left. {path} is the file or folder Arroxy tried to write. Shown after a heading such as 'Not saved:' or 'Couldn't change the command:'. A sentence, no final period."
+    },
+    "not_found": {
+      "text": "{path} wasn't found",
+      "note": "Why something failed: a file or folder Arroxy needed isn't there. {path} is its path. Shown after a heading such as 'Not saved:' or 'Couldn't change the command:'. A sentence, no final period."
+    },
+    "busy": {
+      "text": "{path} is in use by another program",
+      "note": "Why something failed: another program holds the file or folder. {path} is its path. Shown after a heading such as 'Not saved:' or 'Couldn't change the command:'. A sentence, no final period."
     }
   },
   "handshake_update": {
@@ -2454,6 +2764,14 @@
     "kept_yours_profile": {
       "text": "profile “{profile}” (already changed here, stays as you set it)",
       "note": "Item in a list of what was not carried over: a built-in profile the person had already changed in the new version, so their version stays. {profile} is the profile's name. The brackets say why it was left. Fragment, lowercase."
+    },
+    "refused": {
+      "text": "{name}: {why, select, missing {nothing is there} not_a_file {it isn't a file} not_executable {it can't be run} relative {it isn't a full path} no_ffprobe {no ffprobe is beside it} other {Arroxy refused it}}",
+      "note": "Item in a list of what was not carried over from the earlier version: a setting the new version refused. {name} is the setting's name (such as Speed limit) and starts the item; after the colon, why it was refused, a lowercase fragment: nothing is at the file's path, the path isn't a file, the file can't be run, the path isn't a full one (such as Media/Arroxy), the FFmpeg program has no ffprobe program in its folder, or, for any other reason, simply that Arroxy refused it."
+    },
+    "refused_about": {
+      "text": "{name} ({about}): {why, select, missing {nothing is there} not_a_file {it isn't a file} not_executable {it can't be run} relative {it isn't a full path} no_ffprobe {no ffprobe is beside it} other {Arroxy refused it}}",
+      "note": "Item in a list of what was not carried over from the earlier version: a setting the new version refused. {name} is the setting's name (such as Folder) and starts the item; {about} is the profile it belonged to and the file or folder path, in brackets; after the colon, why it was refused, a lowercase fragment: nothing is at the path, the path isn't a file, the file can't be run, the path isn't a full one (such as Media/Arroxy), the FFmpeg program has no ffprobe program in its folder, or, for any other reason, simply that Arroxy refused it."
     }
   },
   "subtitle_track": {
@@ -2468,6 +2786,12 @@
     "unknown": {
       "text": "a language the site doesn't name",
       "note": "Name for a subtitle track whose language the website doesn't specify. Lowercase fragment used within a sentence."
+    }
+  },
+  "language": {
+    "unnamed": {
+      "text": "Language “{code}”",
+      "note": "Stands in for a language's name where Arroxy has none for it, such as a rare language a site's subtitles are in. {code} is the language's short code as the site gives it, such as mfe; keep it as it is. Shown as a row in a list of language names and inside sentences such as \"No subtitles in {languages}\"."
     }
   },
   "source": {
@@ -2529,19 +2853,19 @@
     },
     "file": {
       "sign_in": {
-        "text": "Sign in to {site} in a browser, then export your cookies file again",
+        "text": "Sign in to {site} in a browser, then export your cookies file",
         "note": "Instruction text for when logins come from an exported cookies file: sign in to the site in a browser, then export the file again. {site} is the site's name."
       },
       "sign_in_other_account": {
-        "text": "Sign in to {site} with another account in a browser, then export your cookies file again",
+        "text": "Sign in to {site} with another account in a browser, then export your cookies file",
         "note": "Instruction for when logins come from a cookies file: sign in with another account in a browser, then export the file again. {site} is the site's name."
       },
       "get_access": {
-        "text": "Get access to {site} in a browser, then export your cookies file again",
+        "text": "Get access to {site} in a browser, then export your cookies file",
         "note": "Instruction for when logins come from a cookies file: obtain access (membership, purchase, age check) in a browser, then export the file again. {site} is the site's name."
       },
       "confirm_at_site": {
-        "text": "Confirm it's you at {site} in a browser, then export your cookies file again",
+        "text": "Confirm it's you at {site} in a browser, then export your cookies file",
         "note": "Instruction for when logins come from a cookies file: complete the site's security check in a browser, then export the file again. {site} is the site's name."
       }
     }
@@ -2623,49 +2947,37 @@
       "text": "No answer from {tool}'s download server. If you're online, a VPN or proxy may be needed: turn on its system proxy or TUN mode, or set a proxy in Arroxy's settings.",
       "note": "Help sentence under a download waiting with the status 'Waiting for an internet connection': the server Arroxy downloads a helper tool from gives no answer. Arroxy can't tell being offline from a network that blocks the server (as in some countries), so the hint stays conditional and never says anything is blocked. 'its system proxy or TUN mode' are the two ways a VPN app can carry other apps' traffic; keep 'TUN' as is. {tool} is the tool's name, such as yt-dlp. A Settings button sits beside it in the app."
     },
+    "blocked": {
+      "text": "{proof, select, true {{site} may refuse VPNs, proxies, data centres or some countries, and requests it can't verify as coming from a real viewer. Arroxy tries again by itself; if it keeps refusing, try another network, or turn your VPN off or change its location.} other {{site} may refuse VPNs, proxies, data centres or some countries. Try another network, or turn your VPN off or change its location; Arroxy tries again by itself.}}",
+      "note": "Help sentence under a download whose status says the website refused this network ('other') or refused Arroxy's requests ('true': a site such as YouTube that also checks each request for its own proof that it comes from a real viewer, and refuses both the same way). Arroxy can't be sure why the site refused it, so the first sentence stays conditional ('may'). 'data centres' are the server farms many VPNs and cloud computers use. A Settings button sits beside it in the app, where a proxy can be set. {site} is the website's name."
+    },
     "no_answer": {
       "text": "If you're online, a VPN or proxy may be needed to reach {site}: turn on its system proxy or TUN mode, or set a proxy in Arroxy's settings.",
       "note": "Help sentence under a download whose status says the website gives no answer. Arroxy can't tell being offline from a network that blocks the site (as in some countries), so the hint stays conditional and never says anything is blocked. 'its system proxy or TUN mode' are the two ways a VPN app can carry other apps' traffic; keep 'TUN' as is. {site} is the website's name. A Settings button sits beside it in the app."
+    }
+  },
+  "hold_tried": {
+    "slow_down": {
+      "text": "Try now didn't get through: {site} asked Arroxy to slow down again",
+      "note": "A download's wait after the person's Try now let one attempt through and the site turned it back, so the wait started again, longer: the words say how the site answered. Shown in place of the wait's usual words; a time it waits until may follow. {site} is the website's name."
+    },
+    "blocked": {
+      "text": "{proof, select, true {Try now didn't get through: {site} refused Arroxy's requests again} other {Try now didn't get through: {site} refused this network again}}",
+      "note": "A download's wait after the person's Try now let one attempt through and the site turned it back, so the wait started again, longer: the words say how the site answered. 'true': a site such as YouTube that refuses both a network and requests it can't verify the same way, so Arroxy says only that it refused its requests. Shown in place of the wait's usual words; a time it waits until may follow. {site} is the website's name."
+    },
+    "no_answer": {
+      "text": "Try now didn't get through: no answer from {site}",
+      "note": "A download's wait after the person's Try now let one attempt through and the site turned it back, so the wait started again, longer: the words say how the site answered. Shown in place of the wait's usual words; a time it waits until may follow. {site} is the website's name."
+    },
+    "server_error": {
+      "text": "Try now didn't get through: {site} answered with an error",
+      "note": "A download's wait after the person's Try now let one attempt through and the site turned it back, so the wait started again, longer: the words say how the site answered. Shown in place of the wait's usual words; a time it waits until may follow. {site} is the website's name."
     }
   },
   "failure_help": {
     "not_read": {
       "text": "The page may have changed. Arroxy gets newer downloaders as they come out.",
       "note": "Help sentence under a failed download that no downloader could read: the site's page may have changed, and later Arroxy updates may fix it. Retry is offered beside it."
-    },
-    "no_access": {
-      "text": "{site} refused it signed out and signed in.",
-      "note": "Help sentence under a failed download: the site refused both without and with the person's account. {site} is the website's name."
-    },
-    "sign_in_off": {
-      "sign_in": {
-        "text": "{site} shows this only to people who are signed in.",
-        "note": "Help sentence under a failed download that needs a sign-in the person turned off for this site: it says why a sign-in is needed. Another sentence says to turn the sign-in on. {site} is the website's name."
-      },
-      "age": {
-        "text": "{site} shows this only to accounts old enough to see it.",
-        "note": "Help sentence under a failed download that needs a sign-in the person turned off for this site: it says why a sign-in is needed. Another sentence says to turn the sign-in on. {site} is the website's name."
-      },
-      "members": {
-        "text": "{site} shows this only to accounts its owner lets in.",
-        "note": "Help sentence under a failed download that needs a sign-in the person turned off for this site: it says why a sign-in is needed. Another sentence says to turn the sign-in on. {site} is the website's name."
-      },
-      "private": {
-        "text": "{site} shows this only to accounts its owner lets in.",
-        "note": "Help sentence under a failed download that needs a sign-in the person turned off for this site: it says why a sign-in is needed. Another sentence says to turn the sign-in on. {site} is the website's name."
-      },
-      "unknown": {
-        "text": "Arroxy couldn't get this from {site} without a sign-in. {site} may show it only to signed-in people.",
-        "note": "Help sentence under a failed download that needs a sign-in the person turned off for this site: it says why a sign-in is needed. Another sentence says to turn the sign-in on. {site} is the website's name."
-      },
-      "connection": {
-        "text": "{site} is turning away this computer's connection while it isn't signed in.",
-        "note": "Help sentence under a failed download that needs a sign-in the person turned off for this site: it says why a sign-in is needed. Another sentence says to turn the sign-in on. {site} is the website's name."
-      },
-      "own_list": {
-        "text": "This is your own list at {site}, which {site} shows only to you.",
-        "note": "Help sentence under a failed download that needs a sign-in the person turned off for this site: it says why a sign-in is needed. Another sentence says to turn the sign-in on. {site} is the website's name."
-      }
     }
   },
   "tried": {
@@ -2705,6 +3017,22 @@
       "text": "{identity, select, signed_in {Signed in, {engine} gave no answer in time.} other {Not signed in, {engine} gave no answer in time.}}",
       "note": "One line of \"What Arroxy tried\" under a download's reason: what one downloader answered at one attempt. {identity} says whether the attempt used the person's sign-in; {engine} is the downloader's name, such as yt-dlp; {site} is the website's name."
     },
+    "slow_down": {
+      "text": "{identity, select, signed_in {Signed in, {engine} was told by {site} to slow down again.} other {Not signed in, {engine} was told by {site} to slow down again.}}",
+      "note": "One line of \"What Arroxy tried\" under a download's reason: what one downloader answered at one attempt. {identity} says whether the attempt used the person's sign-in; {engine} is the downloader's name, such as yt-dlp; {site} is the website's name."
+    },
+    "blocked": {
+      "text": "{identity, select, signed_in {Signed in, {engine} was refused by {site} again.} other {Not signed in, {engine} was refused by {site} again.}}",
+      "note": "One line of \"What Arroxy tried\" under a download's reason: what one downloader answered at one attempt, after Try now let it past a wait the site had refused Arroxy with. The wait's own words above it say whether the site refused this network or Arroxy's requests, so this line says only that it refused again. {identity} says whether the attempt used the person's sign-in; {engine} is the downloader's name, such as yt-dlp; {site} is the website's name."
+    },
+    "no_answer": {
+      "text": "{identity, select, signed_in {Signed in, {engine} got no answer from {site}.} other {Not signed in, {engine} got no answer from {site}.}}",
+      "note": "One line of \"What Arroxy tried\" under a download's reason: what one downloader answered at one attempt. {identity} says whether the attempt used the person's sign-in; {engine} is the downloader's name, such as yt-dlp; {site} is the website's name."
+    },
+    "server_error": {
+      "text": "{identity, select, signed_in {Signed in, {engine} got an error from {site}.} other {Not signed in, {engine} got an error from {site}.}}",
+      "note": "One line of \"What Arroxy tried\" under a download's reason: what one downloader answered at one attempt. {identity} says whether the attempt used the person's sign-in; {engine} is the downloader's name, such as yt-dlp; {site} is the website's name."
+    },
     "gone": {
       "text": "{identity, select, signed_in {Signed in, {engine} found nothing at this link.} other {Not signed in, {engine} found nothing at this link.}}",
       "note": "One line of \"What Arroxy tried\" under a download's reason: what one downloader answered at one attempt. {identity} says whether the attempt used the person's sign-in; {engine} is the downloader's name, such as yt-dlp; {site} is the website's name."
@@ -2725,6 +3053,14 @@
       "text": "{identity, select, signed_in {Signed in, {engine} was told by {site} that this is for accounts its owner lets in.} other {Not signed in, {engine} was told by {site} that this is for accounts its owner lets in.}}",
       "note": "One line of \"What Arroxy tried\" under a download's reason: what one downloader answered at one attempt. {identity} says whether the attempt used the person's sign-in; {engine} is the downloader's name, such as yt-dlp; {site} is the website's name."
     }
+  },
+  "failure_said": {
+    "text": "{tool} said: “{said}”",
+    "note": "Line under a failed download's reason with the tool's own words for the error, such as FFmpeg's: {tool} is the tool's name, such as FFmpeg; {said} is the tool's own words, in English, shown as they came."
+  },
+  "tried_said": {
+    "text": "{turn} {engine} said: “{said}”",
+    "note": "One line of \"What Arroxy tried\" under a download's reason, when the downloader gave its own words: {turn} is the line saying what it answered, such as \"Not signed in, yt-dlp was turned away by YouTube.\"; {engine} is the downloader's name, such as yt-dlp; {said} is the downloader's own words, in whatever language the site used, shown as they came."
   },
   "fix_after": {
     "hold": {
@@ -2881,6 +3217,10 @@
       "480p": {
         "text": "480p video",
         "note": "Name of a ready-made download profile that gets video at 480 lines of resolution. Shown in the profile list and picker. Keep the number as is."
+      },
+      "av1": {
+        "text": "AV1 video",
+        "note": "Name of a ready-made download profile that gets video in the AV1 format, converting it when the site doesn't offer AV1; AV1 makes smaller files but doesn't play on every device. Shown in the profile list and picker. AV1 is a video format's name and stays as written."
       },
       "tv_1080p": {
         "text": "1080p for TVs",
@@ -3305,6 +3645,16 @@
       "seedLimit": {
         "text": "How long to share",
         "note": "Name of a setting for torrents: how long to keep uploading (seeding) to others after the download finishes. Row label."
+      }
+    },
+    "UpdateCheck": {
+      "current": {
+        "text": "Up to date",
+        "note": "What Arroxy's last check for a newer version of itself found: an update server answered, and this is the newest version. Short status text."
+      },
+      "unanswered": {
+        "text": "Couldn't check for updates: no update server answered. If you're online, a VPN or proxy may be needed; Arroxy tries again by itself.",
+        "note": "What Arroxy's last check for a newer version of itself found: none of its update servers answered, as on a network that blocks them, so Arroxy can't tell whether a newer version is out. Arroxy can't tell being offline from a network that blocks the servers, so the hint stays conditional. It checks again by itself; there is no command to check now."
       }
     },
     "ToolState": {
@@ -3808,6 +4158,32 @@
         "text": "Profile for new downloads",
         "note": "Name of the setting that says which profile new downloads use on this computer: the title of its card of choices on the first-start screen, and its name in a list of what from the earlier Arroxy was not carried over because the person had already set it here."
       }
+    },
+    "RemakeNotBuilt": {
+      "untag_loudness": {
+        "text": "taking its loudness tags out",
+        "note": "Words after the colon in the error printed when an action on a downloaded file would need a change to the file itself that this version can't make yet: what can't be done, in lower case."
+      },
+      "embed_subtitles": {
+        "text": "adding subtitles it doesn't hold",
+        "note": "Words after the colon in the error printed when an action on a downloaded file would need a change to the file itself that this version can't make yet: what can't be done, in lower case."
+      },
+      "embed_cover": {
+        "text": "adding a cover it doesn't hold",
+        "note": "Words after the colon in the error printed when an action on a downloaded file would need a change to the file itself that this version can't make yet: what can't be done, in lower case."
+      },
+      "embed_chapters": {
+        "text": "adding chapters it doesn't hold",
+        "note": "Words after the colon in the error printed when an action on a downloaded file would need a change to the file itself that this version can't make yet: what can't be done, in lower case."
+      },
+      "unsquare_cover": {
+        "text": "turning its square cover back to the shape the site served",
+        "note": "Words after the colon in the error printed when an action on a downloaded file would need a change to the file itself that this version can't make yet: what can't be done, in lower case."
+      },
+      "repack": {
+        "text": "repacking it into a container that would re-encode or drop one of its streams",
+        "note": "Words after the colon in the error printed when an action on a downloaded file would need a change to the file itself that this version can't make yet: what can't be done, in lower case."
+      }
     }
   },
   "choice": {
@@ -4098,10 +4474,6 @@
         "h265": {
           "text": "H.265",
           "note": "Option naming the H.265 video codec. Technical name; stays as is."
-        },
-        "compatible": {
-          "text": "For smart TVs (H.264 and AAC)",
-          "note": "Option that picks video and audio compression (H.264 video, AAC audio) that smart TVs can play. Codec names stay as is."
         }
       },
       "hdr": {
@@ -4385,6 +4757,56 @@
           "note": "Summary of a range of positions in a list with a start and an end. {min} and {max} are position numbers. Reads like 'Places 3 to 7'."
         }
       }
+    },
+    "sign_in_mode": {
+      "auto": {
+        "text": "Whichever works",
+        "note": "Value of the setting Where sign-ins come from, as Settings words it: Arroxy uses whichever source has a sign-in for the site."
+      },
+      "explore": {
+        "text": "Explore",
+        "note": "Value of the setting Where sign-ins come from: the sign-ins made in Arroxy's own browser, Explore. Explore is the name of that browser; keep it as the app names it."
+      },
+      "file": {
+        "text": "cookies.txt file",
+        "note": "Value of the setting Where sign-ins come from: a cookies.txt file exported from a browser. Keep cookies.txt as written."
+      },
+      "browser": {
+        "text": "Browser profile",
+        "note": "Value of the setting Where sign-ins come from: the sign-ins of a browser profile on this computer."
+      },
+      "off": {
+        "text": "Never sign in",
+        "note": "Value of the setting Where sign-ins come from: Arroxy never uses a sign-in."
+      }
+    },
+    "sign_in_use": {
+      "needed": {
+        "text": "Only when a site requires it",
+        "note": "Value of the setting Use your sign-in: only for what a site shows to signed-in people."
+      },
+      "better": {
+        "text": "Also for a better file",
+        "note": "Value of the setting Use your sign-in: also when a site gives signed-in people more, such as a higher quality."
+      },
+      "always": {
+        "text": "For every download",
+        "note": "Value of the setting Use your sign-in: every download goes out signed in."
+      }
+    },
+    "route": {
+      "system": {
+        "text": "Like this computer",
+        "note": "Value of the setting Connect: Arroxy goes out the way this computer is set to, with its proxy if it has one."
+      },
+      "direct": {
+        "text": "Directly",
+        "note": "Value of the setting Connect: Arroxy connects directly, with no proxy."
+      },
+      "proxy": {
+        "text": "Through the proxy {url}",
+        "note": "Value of the setting Connect: Arroxy goes out through a proxy. {url} is the proxy's address, kept as written."
+      }
     }
   },
   "format": {
@@ -4401,6 +4823,10 @@
     "done": {
       "text": "Finished {ended}",
       "note": "Status line of a finished download. {ended} is when it finished, a relative time or date such as 'today at 14:05'."
+    },
+    "listGoing": {
+      "text": "{count, plural, one {# download left} other {# downloads left}}",
+      "note": "Status line of a playlist, channel or other list whose videos were all added as downloads of their own, while some of them haven't finished yet (they may be downloading, waiting or paused). {count} is how many haven't finished, at least one. Shown instead of 'Finished' until the last one ends."
     },
     "conversionFailed": {
       "text": "Converting the picture failed",
@@ -4434,9 +4860,9 @@
       "text": "Paused at {done} of {total}",
       "note": "Status line of a paused download with known progress. {done} and {total} are amounts of data, such as '120 MB' and '480 MB'."
     },
-    "pausedAdd": {
-      "text": "Paused with the rest of its add",
-      "note": "Status line of a download paused because the person added it paused, together with the other links pasted in the same step."
+    "pausedWithOthers": {
+      "text": "{others, plural, one {Paused with the other download added with it} other {Paused with the # other downloads added with it}}",
+      "note": "Status line of a download paused together with the other downloads added in the same step (pasted together, or a list's entries), which Resume starts together. {others} is how many other downloads it waits with, at least one."
     },
     "pausedAll": {
       "text": "Paused with all downloads",
@@ -4445,6 +4871,10 @@
     "held": {
       "text": "{reason}",
       "note": "Status line of a download that is waiting. {reason} is a full sentence explaining why, such as waiting for the network. Shown as is."
+    },
+    "quiet": {
+      "text": "{reason} (last heard {since})",
+      "note": "Status line of a link being looked up whose website has stopped answering: {reason} says so and names the website, such as 'No answer from example.com yet'; {since} is when the website last answered, such as '30 seconds ago'. Arroxy keeps waiting by itself."
     },
     "heldUntil": {
       "text": "{reason} (tries again {until})",
@@ -4548,6 +4978,10 @@
       "text": "Looked up, ready to download",
       "note": "Status line after a link was read successfully and the download can begin."
     },
+    "lookedUpLive": {
+      "text": "Live now: watch it",
+      "note": "Status line on the Watch screen after a live stream was looked up: it plays now in Arroxy's player, but can't be downloaded yet."
+    },
     "ask": {
       "entries": {
         "text": "Pick which items to download",
@@ -4619,8 +5053,8 @@
       "note": "Label of the setting capping download speed. A number box with MB/s follows."
     },
     "speed_limitHint": {
-      "text": "For all downloads together.",
-      "note": "Explanation under the speed limit: it applies to all downloads together, not each."
+      "text": "Each download gets the limit divided by Downloads at once.",
+      "note": "Explanation under the speed limit: each running download is capped at the limit divided by the 'Downloads at once' setting (keep that setting's name as translated there), so one download alone doesn't get the whole limit."
     },
     "route": {
       "text": "Connect",
@@ -4631,7 +5065,7 @@
       "note": "Label of a setting that makes the app slower and kinder to websites so they do not block it."
     },
     "gentleHint": {
-      "text": "Waits longer between requests, so sites are less likely to block you.",
+      "text": "Longer waits between requests make a site less likely to block you.",
       "note": "Explanation under that setting: the app waits longer between requests, so sites are less likely to block the person."
     },
     "sign_in_mode": {
@@ -4664,12 +5098,12 @@
         "note": "Label of a setting: how many video conversions run in parallel on the computer's processor."
       },
       "gpu": {
-        "text": "Graphics-card work at once",
+        "text": "Conversions on the graphics card at once",
         "note": "Label of a setting: how many video conversions run in parallel on the graphics card."
       },
       "upload": {
-        "text": "Torrents shared at once",
-        "note": "Label of a setting: how many torrents the app shares (uploads) in parallel."
+        "text": "Torrents seeding at once",
+        "note": "Label of a setting: how many torrents the app seeds (shares, uploads to others) in parallel."
       },
       "cpuHint": {
         "text": "Converting on the processor; each takes most of it.",
@@ -4693,19 +5127,27 @@
       "note": "Label of an on/off switch: finished downloads disappear from the Done list automatically."
     },
     "remove_doneHint": {
-      "text": "A finished download is removed from Done 5 seconds after it ends, and its files stay where they are. Failed and cancelled ones stay, and so do downloads with a notice, such as a duplicate, and ones still seeding.",
-      "note": "Explanation under that switch. Done is a list name. Finished downloads vanish after 5 seconds but their files stay; failed, cancelled, noticed and seeding ones stay in the list."
+      "text": "Removes a download from Done 5 seconds after it finishes. Its files stay.",
+      "note": "Explanation under that switch. Done is a list name. A finished download leaves the list after 5 seconds; its files stay on disk."
+    },
+    "related_videos": {
+      "text": "Show related videos",
+      "note": "Label of an on/off switch: a video's page in Arroxy's own view of a site lists the videos the site relates to it."
+    },
+    "related_videosHint": {
+      "text": "Turn it off to see a video and nothing else beside it.",
+      "note": "Explanation under that switch. It leaves out the list of other videos the site suggests beside a video."
     },
     "usage_reports": {
       "text": "Send anonymous usage reports",
       "note": "Label of an on/off switch: send anonymous usage statistics to the developers."
     },
     "usage_reportsHint": {
-      "text": "Once a day, Arroxy's version, your system and language, how setting up its tools went and, for each site, whether each downloader worked. Never your links, files or sign-ins.",
-      "note": "Explanation under the usage reports switch: sent once a day, with app version, system, language and tool setup result. Never links, files or sign-ins."
+      "text": "Once a day, Arroxy's version, your system and language and, for each site, whether each downloader worked; when it sets up a tool, that the setup began and how it went. Never your links, files or sign-ins.",
+      "note": "Explanation under the usage reports switch: once a day the app version, system, language and, per site, whether each downloader worked; when a tool is set up, that the setup began and how it went, sent then, not daily. Never links, files or sign-ins."
     },
     "usage_reportsUnanswered": {
-      "text": "Not answered yet, so nothing is sent. Once a day, Arroxy's version, your system and language, how setting up its tools went and, for each site, whether each downloader worked. Never your links, files or sign-ins.",
+      "text": "Not answered yet, so nothing is sent. Once a day, Arroxy's version, your system and language and, for each site, whether each downloader worked; when it sets up a tool, that the setup began and how it went. Never your links, files or sign-ins.",
       "note": "Same explanation as the usage reports hint, shown when the person has not yet decided. It starts by saying nothing is sent until they answer."
     },
     "incoming_port": {
@@ -4725,8 +5167,8 @@
       "note": "Label of a setting: do video conversion on the graphics card instead of the processor."
     },
     "encoderHint": {
-      "text": "Much faster, and the computer stays cool. Automatic uses the graphics card when it passed Arroxy's test, and the processor when it fails.",
-      "note": "Explanation under that setting: much faster and cooler. Automatic means the graphics card is used if it passed the app's test, otherwise the processor."
+      "text": "Automatic uses the graphics card when it passed Arroxy's test.",
+      "note": "Explanation under that setting: Automatic means the graphics card is used for converting video if it passed the app's test (otherwise the processor)."
     },
     "tools": {
       "yt-dlp": {
@@ -4754,6 +5196,12 @@
       "tumblrHint": {
         "text": "gallery-dl shares one Tumblr key among everyone who uses it, and Tumblr stops answering it most days. With a key of your own, Tumblr downloads don't wait for it. Get one at tumblr.com/oauth/apps.",
         "note": "Line under the setting for the person's own Tumblr key: why a key of their own helps, and where to get one."
+      }
+    },
+    "library": {
+      "look_in": {
+        "text": "Folders Arroxy looks in for moved files",
+        "note": "Name of a setting: folders on this computer where Arroxy looks for a downloaded file that was moved or renamed, besides the folders it downloads into. Shown by the command line and in Settings."
       }
     }
   },
@@ -4791,6 +5239,22 @@
         "text": "Name the {words}, as arroxy {noun} list shows it",
         "note": "Usage error asking for the name of an item; {words} is the item's kind in English words, {noun} the command word such as download, which stays as typed after arroxy."
       },
+      "listedNeedsTask": {
+        "text": "Name the task whose question lists them: arroxy listed list '<task>'",
+        "note": "Usage error when the entries a question lists were asked for without naming the download (task) whose question lists them. Keep the command as written. Quoted angle brackets in the text are literal characters, kept as written."
+      },
+      "listedWatchNeedsTask": {
+        "text": "Name the task whose question lists them: arroxy listed watch '<task>'",
+        "note": "Usage error when the entries a question lists were asked to be followed without naming the download (task) whose question lists them. Keep the command as written. Quoted angle brackets in the text are literal characters, kept as written."
+      },
+      "noListing": {
+        "text": "Task {task} has no question that lists entries",
+        "note": "Usage error when the download (task) named has no open question listing entries of a list. {task} is the task's id, kept as written."
+      },
+      "listedWords": {
+        "text": "Name a listed entry as '<task>/<entry>', as arroxy listed list shows it",
+        "note": "Usage error when an entry a question lists was named in a form the command can't read. Keep <task>/<entry> and the command as written. Quoted angle brackets in the text are literal characters, kept as written."
+      },
       "nameIt": {
         "text": "Name the {words}",
         "note": "Usage error asking for the name of an item; {words} is the item's kind in English words."
@@ -4807,17 +5271,41 @@
         "text": "{label} asks to be confirmed: add --yes",
         "note": "Usage error when an action needs the person's confirmation and none was given. {label} is the action as the command line names it; --yes stays as typed."
       },
+      "addsAsk": {
+        "text": "{label} adds {size} paused. Add them?",
+        "note": "Question asked on the terminal before an action that adds many downloads that will wait paused, without starting; the answer is typed y or n after it. {label} is the action; {size} says how many and how big."
+      },
+      "addsYes": {
+        "text": "{label} adds {size} paused: add --yes",
+        "note": "Usage error when an action that adds many downloads that will wait paused is not confirmed and nobody can be asked. {label} is the action; {size} says how many; --yes stays as typed."
+      },
       "startsAsk": {
         "text": "{label} starts {size}. Start them?",
         "note": "Question asked on the terminal before an action that starts many downloads; the answer is typed y or n after it. {label} is the action; {size} says how many and how big."
+      },
+      "remakeAsk": {
+        "text": "{label} remakes the file in place and sends the old one to the trash. Go on?",
+        "note": "Question asked on the terminal before an action on a downloaded file that changes the file itself; the answer is typed y or n after it. {label} is the action as the command line names it."
+      },
+      "remakeNotBuilt": {
+        "text": "{label} can't change this file in place yet: {why}",
+        "note": "Error when an action on a downloaded file would need a change to the file itself that this version can't make yet; nothing is sent. {label} is the action as the command line names it; {why} says what can't be done yet."
       },
       "startsYes": {
         "text": "{label} starts {size}: add --yes",
         "note": "Usage error when an action that starts many downloads is not confirmed and nobody can be asked. {label} is the action; {size} says how many; --yes stays as typed."
       },
+      "howManyBad": {
+        "text": "--how-many takes a number of entries, 1 or more, or all, not {given}",
+        "note": "Usage error when the --how-many flag of a paste's Download is neither a whole number above 0 nor the word all. {given} is what the person typed; --how-many and all stay as typed."
+      },
       "needsFlag": {
         "text": "{label} needs --{flag}",
         "note": "Usage error when an action needs a folder or a file and the flag for it is missing. {label} is the action; {flag} is the flag's name, folder or file."
+      },
+      "choiceTaken": {
+        "text": "{action}: {flags} {count, plural, one {is a choice} other {are choices}} here, which --set writes: --set {first}='<'JSON value'>'",
+        "note": "Usage error when flags given to an action on a downloaded file name choices that only --set can write there. {action} is the action's subcommand as typed, such as extract-audio; {flags} lists the flags as typed; {first} is the first one's name; --set and <JSON value> stay as typed; the quotes keep < and > as they are."
       },
       "cantSupply": {
         "text": "{label} needs a value this CLI can't supply ({missing}): update the CLI",
@@ -4826,6 +5314,10 @@
       "nothingToSet": {
         "text": "Nothing to set",
         "note": "Usage error when an edit command was given no values to change."
+      },
+      "nameTwice": {
+        "text": "Give the {words}'s name once: as the word after new, or as --name",
+        "note": "Usage error when a new item's name was given twice, as the word after the command `new` and as the flag --name. {words} is the item's kind in English words, such as profile. Keep new and --name as written."
       },
       "noKey": {
         "text": "A {words} takes no key: Arroxy makes one up",
@@ -4859,6 +5351,10 @@
         "text": " ({tasks, plural, one {# download} other {# downloads}}, {notices, plural, one {# notice} other {# notices}} below)",
         "note": "Appended to the line that says how many things need the person, breaking the total into downloads and notices. Begins with a space; keep the parentheses."
       },
+      "figureUnsized": {
+        "text": "{count, plural, one {# more, size not known yet} other {# more, sizes not known yet}}",
+        "note": "Last part of the progress line of the whole queue on the command line, after the sizes: how many more downloads the sizes leave out because their size can't be known yet, as they wait (held by a site, waiting for a sign-in, paused). {count} is at least one."
+      },
       "figureEta": {
         "text": "done {eta}",
         "note": "Last part of the progress line of the whole queue on the command line, after the sizes and the percentage: when everything should be finished. {eta} is a relative time such as in 5 minutes."
@@ -4870,6 +5366,52 @@
       "setupLine": {
         "text": "{at} {tool} {version} ({kind}): {outcome}, {tries, plural, one {# download} other {# downloads}}, {seconds} s{error, select, none {} other {; last error: {error}}}",
         "note": "One line of a tool's setup history: when, which tool and version, the kind of setup, how it ended, how many download tries it took, how many seconds, and the last error if any. {error} is none when there was no error."
+      },
+      "held": {
+        "text": "(not now: {why})",
+        "note": "Tail of an offered action's line in a record's list of what it offers, for an action the core lists but refuses for now, as in \"Retry (not now: Another remake of this file hasn't ended yet)\". {why} is the core's own words for the reason, such as that another remake of the same file hasn't ended, or that the file is on a volume that isn't mounted."
+      },
+      "leftOut": {
+        "text": "({count, plural, one {# download left out: another remake of its file hasn't ended yet} other {# downloads left out: other remakes of their files haven't ended yet}})",
+        "note": "Tail of an offered action's line in a record's list of what it offers, for a set's Retry, Check again or Download again that leaves out downloads because another remake of their file hasn't ended yet, as in \"(2 downloads left out: other remakes of their files haven't ended yet)\". {count} is how many it leaves out."
+      },
+      "reachesNone": {
+        "text": "{verb} would reach no download now.",
+        "note": "Said when a command names an action of a set that the core lists but that has no download to reach now, because each waits for another remake of its file to end. {verb} is the command's verb, as in \"retry would reach no download now.\""
+      },
+      "passOutput": {
+        "subtitles": {
+          "text": "Write the subtitle files",
+          "note": "Name of one step in the lines of a download's steps, shown by `task show`: a download's subtitles are written as separate files beside the media."
+        },
+        "thumbnail": {
+          "text": "Make the thumbnail",
+          "note": "Name of one step in the lines of a download's steps, shown by `task show`: the download's cover picture is made as a JPEG file beside the media."
+        },
+        "description": {
+          "text": "Write the description",
+          "note": "Name of one step in the lines of a download's steps, shown by `task show`: the item's description is written as a text file beside the media."
+        },
+        "metadata": {
+          "text": "Write the info file for media servers",
+          "note": "Name of one step in the lines of a download's steps, shown by `task show`: an NFO file with the item's details, which media servers read, is written beside the media."
+        },
+        "list_files": {
+          "text": "Make the list's own files",
+          "note": "Name of one step in the lines of a download's steps, shown by `task show`: the files that belong to a whole list, such as its info file or its picture, are made."
+        },
+        "list_nfo": {
+          "text": "Write the list's info file",
+          "note": "Name of one step in the lines of a download's steps, shown by `task show`: the NFO file with a whole list's details, which media servers read, is written in the list's folder."
+        },
+        "list_image": {
+          "text": "Make the list's image",
+          "note": "Name of one step in the lines of a download's steps, shown by `task show`: the image that belongs to a whole list is made as a JPEG file in the list's folder."
+        }
+      },
+      "profileSets": {
+        "text": "(profile {profile} sets it too; downloads with it use {value})",
+        "note": "Tail of a line of `arroxy defaults show` after one of the user's default values, when this device's active profile sets that choice too, so downloads made with that profile use the profile's value instead, which may be the same. {profile} is the profile's key, such as lectures; {value} is the profile's value. Keep the word profile before the key."
       },
       "reach": {
         "text": "(reaches {count, plural, one {# download} other {# downloads}}{stay, plural, =0 {} one {; # stays paused} other {; # stay paused}})",
@@ -4961,6 +5503,14 @@
         "text": "Open the Arroxy app, then try again.",
         "note": "Hint line of the command line when no core runs: the app starts it. Imperative sentence."
       },
+      "commandStarts": {
+        "text": "A command such as {command} starts it in the background, with no window; then {help} lists every command.",
+        "note": "Hint line of the command line's help when no core runs and the command line belongs to the installed app, which a command opens hidden to start the core. \"it\" is the Arroxy core, named on the line before (\"No Arroxy core is running.\"); the line may also follow \"Once it has stopped:\" or \"Fix that, then start it again.\". {command} and {help} are commands to copy, kept as written."
+      },
+      "commandRestarts": {
+        "text": "A command such as {command} starts Arroxy again in the background, with no window.",
+        "note": "Hint line of the command line after \"Arroxy was stopped.\" when the command line belongs to the installed app, which a command opens hidden to start the core again. {command} is a command to copy, kept as written."
+      },
       "startCoreForFolder": {
         "text": "Start the Arroxy core that keeps its data in {folder}.",
         "note": "Hint line of the command line when no core runs on a custom data folder. {folder} is the folder's path."
@@ -4989,9 +5539,9 @@
         "text": "The Arroxy core couldn't start: {cause}",
         "note": "First line of the command line's message when the core failed while starting. {cause} is the reason, already worded."
       },
-      "notStarted": {
-        "text": "Arroxy couldn't start its core: {message}.",
-        "note": "First line of the command line's message when the app could not start the core for it. {message} is a technical reason in English."
+      "quarantined": {
+        "text": "macOS asks whether to open Arroxy the first time, as for any app downloaded from the internet, and it hasn't been opened yet. Choose Open in that question, or open Arroxy yourself, then try again.",
+        "note": "The command line's message when the command opened the app for its core but macOS first asked the person, in its own window, whether to open an app downloaded from the internet, and the app didn't start: the question may still be on screen or the person may have cancelled it. Open is the button macOS shows in that question."
       },
       "noDisplay": {
         "text": "Arroxy couldn't open here: no desktop session was found to show it in.",
@@ -5013,21 +5563,9 @@
         "text": "Once it has stopped: {hint}",
         "note": "Second line of the message while the core is stopping. {hint} is a sentence saying how to start the core again."
       },
-      "notAnswering": {
-        "text": "The Arroxy core doesn't answer: {message}.",
-        "note": "First line of the command line's message when the core is running but not replying. {message} is a technical reason in English."
-      },
       "forceStopHint": {
         "text": "If it stays that way, arroxy daemon force-stop ends it.",
         "note": "Second line of the message about a core that does not answer: the command that ends it. The command stays as written."
-      },
-      "closed": {
-        "text": "The Arroxy core closed the connection: {message}",
-        "note": "Command line message when the core hung up during a command. {message} is a technical reason in English."
-      },
-      "unexpectedFrame": {
-        "text": "Something that isn't a working Arroxy core answered: {message}.",
-        "note": "First line of the command line's message when the thing at the core's address spoke something other than Arroxy's protocol. {message} is a technical reason in English."
       },
       "unreadableFrame": {
         "text": "Arroxy's core sent something this command can't read, so the two don't agree. Update Arroxy so both are the same version.",
@@ -5052,6 +5590,14 @@
       "withData": {
         "text": "with ARROXY_DATA={data}, {command}",
         "note": "Prefix of a shell command shown to a user whose data folder is not the default. ARROXY_DATA is an environment variable and stays as written; {data} is the folder's path and {command} the command to run with it set."
+      },
+      "olderCommand": {
+        "text": "This command is older than Arroxy's core that runs: update Arroxy, or use the newer version's arroxy command.",
+        "note": "Command-line message after a sentence saying the running core is from another Arroxy version: here the command is the older one. 'arroxy' is the command's name; keep it."
+      },
+      "olderCore": {
+        "text": "Arroxy's core that runs is older than this command: quit Arroxy and open it again so its core is the same version.",
+        "note": "Command-line message after a sentence saying the running core is from another Arroxy version: here the core is the older one, as after an update while the old core still ran."
       }
     },
     "fixed": {
@@ -5166,7 +5712,7 @@
         "note": "Usage error of arroxy answer when --request was combined with flags that pick answers. The flags stay as written."
       },
       "nameDownload": {
-        "text": "name the download to answer, or a request with --request '<'key'>'",
+        "text": "Name the download to answer, or a request with --request '<'key'>'",
         "note": "Usage error of arroxy answer when it was given neither a download nor --request. In the English text the quote marks around the angle brackets are escapes and stay as they are; --request stays as written and key is a placeholder."
       },
       "cantAddWithoutStarting": {
@@ -5189,6 +5735,10 @@
         "text": "--keep and --all-but are two answers: give one",
         "note": "Usage error of arroxy answer when both --keep and --all-but were given. The flags stay as written."
       },
+      "keepOrEdits": {
+        "text": "--but and --also change what is preselected: give them without --keep or --all-but",
+        "note": "Usage error of arroxy answer when --but or --also was given with --keep or --all-but. The flags stay as written."
+      },
       "doesntAskEntries": {
         "text": "task {id} doesn't ask which entries",
         "note": "Usage error of arroxy answer when the download's question does not ask which entries to keep. {id} is the download's id."
@@ -5197,9 +5747,25 @@
         "text": "task {id} asks how many entries: use --how-many",
         "note": "Usage error of arroxy answer when --keep or --all-but answered a question that asks how many entries. {id} is the download's id; the flag stays as written."
       },
-      "asksWhichEntries": {
-        "text": "task {id} asks which entries: use --keep or --all-but",
+      "asksWhichEntriesOr": {
+        "text": "task {id} asks which entries: use --keep, --all-but, --but or --also",
         "note": "Usage error of arroxy answer when --how-many answered a question that asks which entries. {id} is the download's id; the flags stay as written."
+      },
+      "butNotPreselected": {
+        "text": "--but names {entries}, which {count, plural, one {isn't} other {aren't}} marked (preselected), so it changes nothing: name entries marked (preselected)",
+        "note": "Usage error of arroxy answer when --but names entries the suggested answer doesn't keep. {entries} lists them by position or id; the flag and the mark stay as written."
+      },
+      "alsoFilteredOut": {
+        "text": "--also names {entries}, which {count, plural, one {its filters turn} other {their filters turn}} away all the same, so it changes nothing: change the filter beside it, or name other entries",
+        "note": "Usage error of arroxy answer when --also names entries marked as left out by a filter. {entries} lists them by position or id; the flag stays as written."
+      },
+      "alsoHave": {
+        "text": "--also names {entries}, which you have already, so it changes nothing: name {count, plural, one {it} other {them}} with --again too to download {count, plural, one {it} other {them}} again",
+        "note": "Usage error of arroxy answer when --also names entries the user already has, without --again. {entries} lists them by position or id; the flags stay as written."
+      },
+      "alsoPreselected": {
+        "text": "--also names {entries}, which {count, plural, one {is} other {are}} preselected already, so it changes nothing: name entries not marked (preselected)",
+        "note": "Usage error of arroxy answer when --also names entries the suggested answer already keeps. {entries} lists them by position or id; the flag and the mark stay as written."
       },
       "noSlotEntries": {
         "text": "task {id} doesn't ask which entries: no --{flag}",
@@ -5426,6 +5992,40 @@
         "note": "Last line of `arroxy notes show`, naming where the release's page can be opened. {page} is an address, which stays as given."
       }
     },
+    "vote": {
+      "showHeading": {
+        "text": "votes: what this Arroxy has asked its makers for",
+        "note": "First line of arroxy vote show: it introduces the votes this Arroxy sent for coming features and for languages the app has no translation into."
+      },
+      "showFeatures": {
+        "text": "{count, plural, =0 {no coming features} one {# coming feature: {features}} other {# coming features: {features}}}",
+        "note": "Line of arroxy vote show listing the coming features voted for. {count} is how many; {features} is their ids, comma-separated, kept as written."
+      },
+      "showLanguages": {
+        "text": "{count, plural, =0 {no languages} one {# language: {languages}} other {# languages: {languages}}}",
+        "note": "Line of arroxy vote show listing the languages asked for. {count} is how many; {languages} is their codes, comma-separated, kept as written."
+      },
+      "already": {
+        "text": "Already sent: each vote goes once",
+        "note": "Output of arroxy vote feature or arroxy vote language when that vote was sent before, from this or another device, so nothing was sent again."
+      },
+      "lacking": {
+        "text": "language: Arroxy has no {language} words yet. To ask for them: {command}",
+        "note": "Line of arroxy device show when the language the person asked for has no translation of the app. {language} is that language's name, for example Polish; {command} is the command that sends the request, kept as written."
+      },
+      "lackingAsked": {
+        "text": "language: Arroxy has no {language} words yet. Asked for already",
+        "note": "Line of arroxy device show when the language the person asked for has no translation of the app and a request for it was sent. {language} is that language's name, for example Polish."
+      },
+      "askFor": {
+        "text": "To ask Arroxy's makers for {language}: {command}",
+        "note": "Line of arroxy import show under a language that has no translation of the app. {language} is that language's name, for example Polish; {command} is the command that sends the request, kept as written."
+      },
+      "askedFor": {
+        "text": "Asked Arroxy's makers for {language} already",
+        "note": "Line of arroxy import show under a language that has no translation of the app, once a request for it was sent, from this or another device. {language} is that language's name, for example Polish."
+      }
+    },
     "import": {
       "noQuestion": {
         "text": "There's no question about your earlier Arroxy: it was answered, or this Arroxy found none.",
@@ -5479,6 +6079,10 @@
         "text": "Answered. arroxy queue show tells what came over.",
         "note": "Confirmation printed after `arroxy import bring` answered the question. Keep the command name unchanged."
       },
+      "own": {
+        "text": "its downloads use its own {key}: {value}",
+        "note": "Line of `arroxy import show` under an earlier profile: the profile sets a setting listed above under the groups to another value, and downloads made with the profile use the profile's value. {key} is the setting's key, such as names.item, and {value} the profile's value, as the lines above print values; keep the key unchanged."
+      },
       "languageUnsupported": {
         "text": "Arroxy has no {language} words yet, so it shows the system's language, or English if it has no words for that either.",
         "note": "Line under the old language setting in the preview of what comes over from an earlier Arroxy, when that language has no translation yet. {language} is the language's name, such as Polish. The app then shows the first of the computer's own languages that has a translation, and English when none has. Say it as a statement that translations may come later."
@@ -5492,6 +6096,14 @@
       "why": {
         "text": "why: {reason}",
         "note": "Line printed under a notice, saying why it happened. {reason} is a short phrase already in the user's language."
+      },
+      "resultInput": {
+        "text": "result {id}",
+        "note": "A downloaded file named in the terminal as what a request was made from, such as when a file was trimmed or remade. {id} is the result's id, kept as written; result is the command-line word for a downloaded file."
+      },
+      "request": {
+        "text": "{input}{more, plural, =0 {} other { and # more}}: {count, plural, one {# download} other {# downloads}}, added {at}",
+        "note": "A request (what the user added at once: one or more links) as a row of the request list in the terminal. {input} is the first link or file it was given, kept as typed; {more} counts the others; {count} is how many downloads it made; {at} is the day and time it was added, already formatted."
       }
     },
     "report": {
@@ -5555,9 +6167,21 @@
         "text": "skipped: {why}",
         "note": "Indented line under a record or an add, saying why something was skipped. {why} is a short phrase already in the user's language."
       },
+      "inDownloads": {
+        "text": "the copy in Downloads: {show}",
+        "note": "Indented line under a change that was not made because it would download again a video already in the Downloads list. {show} is the command that shows that download, such as arroxy task show t_abc, which stays as written."
+      },
+      "remakeUnderway": {
+        "text": "the remake still running: {show}",
+        "note": "Indented line under a change that was not made because another remake of the same file, such as a conversion, hasn't ended. {show} is the command that shows that remake's download, such as arroxy task show t_abc, which stays as written."
+      },
       "readAgain": {
         "text": "read it again: {command}",
         "note": "Indented line telling the user the record changed since they read it, so they should read it again. {command} is the shell command that shows it."
+      },
+      "addAnyway": {
+        "text": "to add them paused anyway, run it again with --yes",
+        "note": "Indented line under a write that was skipped because adding that many downloads, which would wait paused, needs the user's yes. Keep the flag name --yes unchanged."
       },
       "startAnyway": {
         "text": "to start them anyway, run it again with --yes",
@@ -5567,6 +6191,10 @@
         "text": "{action}: {command}",
         "note": "Line offering an action to the user with the command that carries it out. {action} is the action's name, such as Undo, and {command} a shell command to copy."
       },
+      "now": {
+        "text": "now: {now}",
+        "note": "Line printed under a record a command changed, saying what it is now, as its own one-line summary: for a download its title and state, such as \"Tears of Steel: Paused\", for a setting its name and value. {now} is that summary, already in the user's language. The label \"now:\" starts the line."
+      },
       "actionInApp": {
         "text": "{action}: in the Arroxy app",
         "note": "Line offering an action only the Arroxy app can carry out. {action} is the action's name, such as Restart to update."
@@ -5575,8 +6203,12 @@
         "text": "Run this in a terminal on the computer Arroxy runs on:\n  {command}",
         "note": "Instruction under an action to install a tool: the user runs a command in a terminal on the computer that runs Arroxy's core. {command} is the shell command to copy; the second line is indented."
       },
+      "signInInWindow": {
+        "text": "{label}: in the window's sidebar, open Sites, then sign in from the site's row.",
+        "note": "Shown in the command line, which can't open the Arroxy app's window, under the offer to sign in to a site there: where in the window to do it. {label} is the offer's name, such as 'Sign in to YouTube in Arroxy's window, under Sites'. Sites and Sign in are the window's own words for that sidebar screen and button."
+      },
       "readBrowserSignIns": {
-        "text": "To have a site read {browser}'s sign-ins, run this with its key in place of youtube (`arroxy signin list` shows each site's key):\n  {command}",
+        "text": "To have a site read {browser}'s sign-ins, run this with its key in place of youtube (`arroxy signin list --every` shows each site's key):\n  {command}",
         "note": "Instruction under an action that sets a site to read a web browser's sign-ins. {browser} is the browser's name, {command} the shell command to copy. Keep the word youtube and the command inside the backticks unchanged."
       },
       "previewImport": {
@@ -5629,6 +6261,10 @@
         "text": "task {id}{titled, select, true { \"{title}\"} other {}} needs you{waiting, select, true {: {why}} other {}}",
         "note": "Line of the summary printed when waiting for downloads ends, for a download that waits on the user. {id} is the task's number, {titled} is true when it has a title, {title} its title, {waiting} is true when the reason is known and {why} is that reason already in the user's language."
       },
+      "seeNeeds": {
+        "text": "see what it needs: {command}",
+        "note": "Line under a download that needs the user, in the summary printed when waiting for downloads ends. {command} is the command, left in English, that shows what the download waits on and the commands that answer it."
+      },
       "taskNotice": {
         "text": "task {id}{titled, select, true { \"{title}\"} other {}}: {words}",
         "note": "Line of the summary printed when waiting for downloads ends, for a download that ended with a notice saying why it made nothing, or left some items out. {id} is the task's number, {titled} is true when it has a title, {title} its title and {words} the notice already in the user's language."
@@ -5636,6 +6272,18 @@
       "stillGoing": {
         "text": "Still going: timed out waiting",
         "note": "Last line of the summary printed when the wait for downloads ran out of time while some were still going."
+      },
+      "doneTask": {
+        "text": "{had, select, true {{title}: already had, so nothing was downloaded again} other {{title}}}",
+        "note": "Indented line printed when waiting for downloads ends, one for each finished download, with the paths of its files on the lines under it. {title} is the video's or track's title as the site gives it. {had} is true when the download found the same video already downloaded and kept the earlier file instead of downloading it again."
+      },
+      "moreFiles": {
+        "text": "{count, plural, one {and # more file} other {and # more files}}",
+        "note": "Line under the first few file paths of one finished download, when it made more files than are listed. {count} is how many are not listed."
+      },
+      "allDone": {
+        "text": "{listed, select, yes {{count, plural, one {# done in all: {command}} other {# done in all: {command}}}} other {{count, plural, one {# done in all} other {# done in all}}}}",
+        "note": "Line after the first few finished downloads printed when waiting for downloads ends, when more finished than are listed. {count} is how many finished in all, those listed included; {listed} is yes when {command} follows, the command that lists them all, kept as written."
       },
       "taskRef": {
         "text": "task {id}",
@@ -5713,6 +6361,10 @@
         "text": "It has {has}.",
         "note": "Line under a question asked when a link has none of the kind the download asks for, listing what it does have. {has} is a list such as \"sound\" or \"images and files\"."
       },
+      "missingEntriesHas": {
+        "text": "{count, plural, one {It has {has}.} other {They have {has}.}}",
+        "note": "Line under a question asked once about a list's entries that have none of the kind the download asks for, under \"3 of these have no sound\", listing what they do have. {count} is how many entries; {has} is a list such as \"a picture\" or \"images and files\"."
+      },
       "missingEntriesTitle": {
         "text": "{count, plural, one {# of these has} other {# of these have}} no {kind}",
         "note": "First line of a list's question about entries that have none of the kind the download asks for. {count} is how many entries; {kind} is the kind as a noun, such as video or sound."
@@ -5724,6 +6376,14 @@
       "missingKind": {
         "text": "{kind, select, audio {sound} images {images} documents {files} subtitles {subtitles} picture {a picture} video {video} transcript {a transcript} as_served {everything} other {{kind}}}",
         "note": "A kind of what a link holds, as a noun in the line saying what a link has: \"It has sound.\"; {kind} is the kind."
+      },
+      "nothingToLookUp": {
+        "text": "Arroxy can't look up any of these links: no downloader takes them.",
+        "note": "Error of `arroxy plan --look-up` when no link given is one Arroxy can download, so there is nothing to look up. Look up means fetching what a link holds (its title, a list's size) without downloading it."
+      },
+      "listKind": {
+        "text": "{kind, select, playlist {Playlist} album {Album} mix {Mix} uploads {Channel} liked {Liked videos} watch_later {Watch later} channel {Channel} tab {Channel} search {Search results} show {Show} feed {Feed} gallery {Gallery} post {Post} other {List}}",
+        "note": "What kind of list a link holds, printed by `arroxy plan --look-up` under the list's title; the same words as the window's paste row. {kind} is the list's kind: a playlist, an album, a Mix (a list the site makes anew each time), a channel's uploads, the person's liked videos or Watch later list, a whole channel, one tab of a channel (the next line names the tab), search results, a show, a feed, a gallery or a post holding several pictures or videos."
       },
       "overTab": {
         "text": "(over the channel's {tab, select, videos {Videos tab} shorts {Shorts tab} streams {past live streams} podcasts {Podcasts tab} releases {Releases tab} playlists {Playlists tab} other {}})",
@@ -5744,6 +6404,18 @@
       "haveIt": {
         "text": "(have it)",
         "note": "Mark after an entry of a list, meaning the user already has it downloaded."
+      },
+      "preselectedMark": {
+        "text": "(preselected)",
+        "note": "Mark after an entry of a list, meaning the answer as suggested keeps it; --but leaves such an entry out."
+      },
+      "restPreselected": {
+        "text": "{how, select, upTo {{known, select, true {Up to {kept, number} of {count, plural, one {the other {entryWord, select, videos {video} tracks {track} posts {post} other {item}}} other {the other # {entryWord, select, videos {videos} tracks {tracks} posts {posts} other {items}}}}, not listed yet, are preselected} other {Up to {kept, number} of the rest of the list, not listed yet, are preselected}}} all {{known, select, true {{count, plural, one {The other {entryWord, select, videos {video} tracks {track} posts {post} other {item}}} other {The other # {entryWord, select, videos {videos} tracks {tracks} posts {posts} other {items}}}}, not listed yet, are preselected} other {The rest of the list, not listed yet, is preselected}}} other {{known, select, true {{count, plural, one {The other {entryWord, select, videos {video} tracks {track} posts {post} other {item}}} other {The other # {entryWord, select, videos {videos} tracks {tracks} posts {posts} other {items}}}}, not listed yet, are not preselected} other {The rest of the list, not listed yet, is not preselected}}}}",
+        "note": "Line under a list's entries about the entries not listed yet. {how} is upTo when a how many keeps only some of them, all when the suggested answer keeps them all, other when it keeps none; {kept} is the most kept; {known} is true when {count}, how many are not listed yet, is known; {entryWord} is what the site calls them (videos, tracks, posts or items). Reads 'Up to 15 of the other 290 videos, not listed yet, are preselected'."
+      },
+      "answeringAdds": {
+        "text": "Answering as it stands adds {size} paused{ask, select, true {: add --yes} other {}}",
+        "note": "Line after a question saying how many downloads the answer as it stands would add, waiting paused without starting. {size} is a phrase such as \"12 downloads\"; {ask} is true when the answer needs the user's yes, which adds a hint. Keep the flag name --yes unchanged."
       },
       "answeringStarts": {
         "text": "Answering as it stands starts {size}{ask, select, true {: add --yes} other {}}",
@@ -5885,6 +6557,10 @@
         "text": "{name}, {end, select, from {from} other {to}} (“{typed}” isn't a time; a time such as 90, 1:30 or 1:02:05; empty: {end, select, from {the start} other {the end}}): ",
         "note": "Prompt in a terminal asking again for a time, after the user typed something that is not one. {name} is the question's name, {end} is from for the start and to for the end, {typed} what the user typed. Ends with a colon and a space where the user types."
       },
+      "answerAdds": {
+        "text": "The answer adds {size} paused. Add them?",
+        "note": "Question in a terminal before an answer that would add many downloads that wait paused, without starting. {size} is a phrase such as \"1,200 downloads\". A prompt for yes or no follows."
+      },
       "answerStarts": {
         "text": "The answer starts {size}. Start them?",
         "note": "Question in a terminal before an answer that would start many downloads. {size} is a phrase such as \"1,200 downloads\". A prompt for yes or no follows."
@@ -5937,9 +6613,17 @@
         "text": "Skipped {count, plural, one {# link} other {# links}} Arroxy can't download, or that repeat one before them",
         "note": "Notice of `arroxy add --from` that some links were skipped because they cannot be downloaded or repeat an earlier one. {count} is how many links."
       },
-      "added": {
-        "text": "{outcome}: {count, plural, one {# task} other {# tasks}}",
-        "note": "First line printed after `arroxy add`. {outcome} is how the add went as the core words it, such as added or partial, and {count} how many tasks it made."
+      "hadLinks": {
+        "text": "You already have what {count, plural, one {# of these links leads} other {# of these links lead}} to",
+        "note": "Notice of `arroxy add --from` that the library already has what some of the links lead to; they are still sent, and the add goes by the person's duplicates choice. {count} is how many links."
+      },
+      "inDownloadsLinks": {
+        "text": "{count, plural, one {# of these links is already in Downloads: {command}, or add it again with --again} other {# of these links are already in Downloads, the first: {command}, or add them again with --again}}",
+        "note": "Notice of `arroxy add --from` that a download of some links is already waiting or running in Downloads; they are still sent. {count} is how many links; {command} is the command that shows the first such download, kept as it is; --again is the option's name, also kept as written."
+      },
+      "addedOutcome": {
+        "text": "{outcome, select, partial {{count, plural, one {Added # download; the rest was left out} other {Added # downloads; the rest was left out}}} existing {Already a subscription: its choices are updated} refused {Added nothing} other {{count, plural, one {Added # download} other {Added # downloads}}}}",
+        "note": "First line printed after `arroxy add`, saying how the add went. {outcome} is a code: partial (some links were added and the rest skipped, each listed below), existing (the link was already a subscription, which keeps it and takes the new choices), refused (nothing was added; the reasons are listed below), or anything else for all added. {count} is how many downloads it started."
       },
       "profile": {
         "text": "profile: {profile} ({from, select, download {picked for this download} site {{site}'s profile} other {your profile}})",
@@ -5953,6 +6637,18 @@
         "text": "{fields}: known once Arroxy looks the link up",
         "note": "Line of `arroxy plan` explaining the placeholders in the file names. {fields} is a list of placeholders such as <title>, <uploader>."
       },
+      "unsaid": {
+        "text": "link: doesn't say if it is {images, select, yes {one item or a gallery} other {one video or a list}}, known once Arroxy looks it up",
+        "note": "First line of `arroxy plan` for a link whose address doesn't show whether it leads to one video or to a list of them (or, where {images} is yes, the link reads as a gallery of images: one picture or post or a whole gallery). The add takes it as whichever it turns out to be; the two lines under it give the commands that take one or all."
+      },
+      "unsaidOne": {
+        "text": "{images, select, yes {just one item, the gallery's first} other {just one video, the list's first if it is one}}: {command}",
+        "note": "Indented line of `arroxy plan` under the line saying the link doesn't say if it is one video or a list: the command that downloads only one. {command} is a command to type, which stays as written."
+      },
+      "unsaidAll": {
+        "text": "{images, select, yes {the whole gallery} other {the whole list, if it is one}}: {command}",
+        "note": "Indented line of `arroxy plan` under the line saying the link doesn't say if it is one video or a list: the command that downloads every entry if the link turns out to be a list. {command} is a command to type, which stays as written."
+      },
       "unreadMissing": {
         "text": "{fields}: the site doesn't give it",
         "note": "Line of `arroxy plan` explaining the placeholders in the file names. {fields} is a list of placeholders such as <title>, <uploader> that the site has no value for."
@@ -5960,6 +6656,26 @@
       "needs": {
         "text": "needs: {what}",
         "note": "Indented line of `arroxy plan` saying what the user must still choose before the download can start. {what} is a short phrase."
+      },
+      "verdict": {
+        "text": "{verdict, select, had {you have it already} other {already in Downloads, see {command}}}",
+        "note": "Line of `arroxy plan` for a link whose video the person already has (had) or that is already in the Downloads list, so adding it again would make a second copy. {command} is a command to type, such as arroxy task show t_abc, which stays as written."
+      },
+      "again": {
+        "text": "download it again: {command}",
+        "note": "Indented line of `arroxy plan` under the line saying the person already has the video or that it is already in the Downloads list: the command that downloads it again as another copy. {command} is a command to type, such as arroxy add --again https://example.com/v, which stays as written."
+      },
+      "addedPaused": {
+        "text": "Paused: start them with {command}",
+        "note": "Last line printed after `arroxy add --paused`, which adds downloads without starting them. {command} is the command that starts them, such as arroxy task resume-add t_abc, which stays as written."
+      },
+      "inDownloads": {
+        "text": "see it with {show}, or add it again with --again",
+        "note": "Indented line of `arroxy add` under a link it left out because the same video is already in the Downloads list. {show} is a command to type, such as arroxy task show t_abc, which stays as written; --again is the option's name, also kept as written."
+      },
+      "remakeUnderway": {
+        "text": "see it with {show}",
+        "note": "Indented line of `arroxy add` under a remake of a file it left out because another remake of the same file, such as a conversion, hasn't ended. {show} is a command to type, such as arroxy task show t_abc, which stays as written."
       }
     },
     "values": {
@@ -5970,6 +6686,40 @@
       "setNotJson": {
         "text": "--set {key}: not JSON",
         "note": "Usage error when the value given to --set for a key isn't valid JSON. --set stays as typed; {key} is the key."
+      }
+    },
+    "signin": {
+      "none": {
+        "text": "No site has a sign-in or a profile of its own",
+        "note": "What `arroxy signin list` prints when the person signed in to no website and gave no website its own source, sign-in use or profile. Same words as the Sites screen's empty state."
+      },
+      "every": {
+        "text": "To see every site Arroxy can sign in to: {command}",
+        "note": "Second line after that one. {command} is the command that lists every website Arroxy can sign in to; it stays as it is."
+      },
+      "signedIn": {
+        "text": "Signed in {when}, from {source}",
+        "note": "Why a website is listed by `arroxy signin list`: it is signed in. {when} is a relative time like '2 days ago'; {source} is where the sign-in came from, e.g. Explore or cookies.txt file. Same words as the Sites screen's row."
+      },
+      "expired": {
+        "text": "{site} signed Arroxy out. Sign in again.",
+        "note": "Why a website is listed by `arroxy signin list`: the website ended the saved sign-in. {site} is the website's name. Same words as the Sites screen's row."
+      },
+      "notSignedIn": {
+        "text": "Not signed in",
+        "note": "A website's sign-in state in `arroxy signin list`, for a website listed for another reason that follows, such as its own profile."
+      },
+      "ownSource": {
+        "text": "sign-in from {source}",
+        "note": "Lowercase part of a website's line in `arroxy signin list`, after its sign-in state and a middle dot, when the person picked where that website's sign-in comes from. {source} is that source, such as Explore or cookies.txt file."
+      },
+      "ownUse": {
+        "text": "{use, select, needed {only when required} better {also for a better file} always {for every download} other {{use}}}",
+        "note": "Lowercase part of a website's line in `arroxy signin list`, after a middle dot, when the person picked for that website when downloads use its sign-in: only when the site requires it, also when it gives a better file, or for every download."
+      },
+      "profile": {
+        "text": "profile {profile}",
+        "note": "Lowercase part of a website's line in `arroxy signin list`, after a middle dot: the website has its own profile, the set of download choices its links get. {profile} is that profile's name."
       }
     }
   },

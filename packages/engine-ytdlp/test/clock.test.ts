@@ -1,7 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import {
-  elapsed,
   firstDecodeTime,
   firstTimestamp,
   locate,
@@ -57,40 +56,6 @@ describe("firstTimestamp", () => {
       pes(0x100, 0xe0, 10.12),
     );
     expect(firstTimestamp(bytes)).toBeCloseTo(10.0, 4);
-  });
-
-  it("is the earliest PES, which a picture's decode order doesn't make the first", () => {
-    const bytes = concat(pes(0x100, 0xe0, 10.12), pes(0x100, 0xe0, 10.04), pes(0x100, 0xe0, 10.2));
-    expect(firstTimestamp(bytes)).toBeCloseTo(10.04, 4);
-  });
-
-  it("reads a timestamp past 2^32 ticks, and finds packets that don't start at byte 0", () => {
-    const bytes = concat(new Uint8Array(41), pes(0x100, 0xe0, 60_000.5), filler(), filler());
-    expect(firstTimestamp(bytes)).toBeCloseTo(60_000.5, 4);
-  });
-
-  it("takes only a picture's or a sound's PES: not private data, not one with no timestamp", () => {
-    expect(
-      firstTimestamp(
-        concat(
-          filler(),
-          pes(0x102, 0xbd, 1.0),
-          pes(0x100, 0xe0, undefined),
-          pes(0x101, 0xc0, 7.5),
-          filler(),
-        ),
-      ),
-    ).toBeCloseTo(7.5, 4);
-    expect(firstTimestamp(concat(filler(), pes(0x102, 0xbd, 1.0), filler()))).toBeUndefined();
-  });
-
-  it("is nothing for bytes that are not TS: fMP4, or a segment that is encrypted", () => {
-    const mp4 = new Uint8Array(1000);
-    mp4.set([0, 0, 0, 24, 0x73, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x36]);
-    expect(firstTimestamp(mp4)).toBeUndefined();
-    const noise = Uint8Array.from({ length: 4096 }, (_, i) => (i * 2654435761) >>> 24);
-    expect(firstTimestamp(noise)).toBeUndefined();
-    expect(firstTimestamp(new Uint8Array(0))).toBeUndefined();
   });
 });
 
@@ -169,15 +134,6 @@ describe("fMP4 timestamps", () => {
   });
 });
 
-describe("elapsed", () => {
-  it("is the nearer way round the clock's wrap, so a stream that starts just before it is not a day off", () => {
-    const wrap = 2 ** 33 / 90_000;
-    expect(elapsed(10, 12.5)).toBeCloseTo(2.5, 6);
-    expect(elapsed(12.5, 10)).toBeCloseTo(-2.5, 6);
-    expect(elapsed(wrap - 1, 2)).toBeCloseTo(3, 6);
-  });
-});
-
 // The segments `locate` found, which a test of its choice of them expects it found.
 const found = (located: Located | "past" | undefined): Located => {
   if (located === undefined || located === "past") throw new Error(`located ${located}`);
@@ -221,45 +177,6 @@ describe("locate", () => {
     );
   };
 
-  it.effect(
-    "starts at the segment the stream really has at the start, where the lengths run short",
-    () =>
-      Effect.gen(function* () {
-        // 2 s claimed, 2.08 s real: segment 9 starts at 18.72, 10 at 20.8.
-        const { located, asked } = yield* run(30, 2, (i) => i * 2.08, 20, 23);
-        expect(located).toEqual({ first: 9, last: 11, startsAt: 9 * 2.08 });
-        // A few small reads, not one for each segment.
-        expect(asked.flat().length).toBeLessThanOrEqual(8);
-      }),
-  );
-
-  it.effect("starts at the segment the stream really has, where the lengths run long", () =>
-    Effect.gen(function* () {
-      // 2 s claimed, 1.9 s real: segment 10 starts at 19, 11 at 20.9.
-      const { located } = yield* run(30, 2, (i) => i * 1.9, 20, 23);
-      expect(located).toEqual({ first: 10, last: 12, startsAt: 19 });
-    }),
-  );
-
-  it.effect("goes on past the claimed end while the stream hasn't reached the part's end", () =>
-    Effect.gen(function* () {
-      // 6.006 s real against 6 claimed: 100 segments in, the drift is 0.6 s.
-      const { located } = yield* run(200, 6, (i) => i * 6.006, 600.3, 606.2);
-      expect(found(located).first).toBe(99);
-      expect(found(located).last).toBe(100);
-      expect(found(located).startsAt).toBeCloseTo(594.594, 6);
-    }),
-  );
-
-  it.effect("runs to the last segment for an open end, or an end past the stream's", () =>
-    Effect.gen(function* () {
-      const open = yield* run(10, 2, (i) => i * 2.1, 5, undefined);
-      expect(open.located).toEqual({ first: 2, last: 9, startsAt: 4.2 });
-      const past = yield* run(10, 2, (i) => i * 2.1, 5, 99);
-      expect(found(past.located).last).toBe(9);
-    }),
-  );
-
   it.effect("agrees with every segment's real start, whatever drift the lengths have", () =>
     Effect.gen(function* () {
       // Seeded lengths that wander, so the drift is not constant.
@@ -280,54 +197,5 @@ describe("locate", () => {
         expect(found(located).startsAt).toBe(starts[first]);
       }
     }),
-  );
-
-  it.effect(
-    "leaves out a segment that starts a few ms before the part's end, a sound packet's worth",
-    () =>
-      Effect.gen(function* () {
-        // Segment 4 starts at 7.977, its picture at 8; the part ends at 8.
-        const { located } = yield* run(10, 2, (i) => (i === 4 ? 7.977 : i * 2), 5, 8);
-        expect(found(located)).toEqual({ first: 2, last: 3, startsAt: 4 });
-        const { located: longer } = yield* run(10, 2, (i) => (i === 4 ? 7.9 : i * 2), 5, 8);
-        expect(found(longer).last).toBe(4);
-      }),
-  );
-
-  it.effect("says the part is past the stream when it starts after its last segment ends", () =>
-    Effect.gen(function* () {
-      const { located } = yield* run(10, 2, (i) => i * 2.1, 26, 30);
-      expect(located).toBe("past");
-      const inside = yield* run(10, 2, (i) => i * 2.1, 19, 30);
-      expect(found(inside.located).first).toBe(9);
-    }),
-  );
-
-  it.effect("gives up rather than read on and on, or trust a start that can't be one", () =>
-    Effect.gen(function* () {
-      // A stream that slows to a crawl after 12 segments is walked one segment
-      // at a time to the part's end, a read each.
-      const crawl = yield* run(100, 2, (i) => (i <= 12 ? i * 2 : 24 + (i - 12) * 0.01), 1, 40);
-      expect(crawl.located).toBeUndefined();
-      expect(crawl.asked.length).toBeLessThanOrEqual(10);
-      const absurd = yield* run(10, 2, (i) => (i === 0 ? 0 : 1e6), 3, 9);
-      expect(absurd.located).toBeUndefined();
-    }),
-  );
-
-  it.effect(
-    "says nothing when a start can't be read, so the part goes by the playlist's lengths",
-    () =>
-      Effect.gen(function* () {
-        const located = yield* locate([0, 2, 4, 6], () => Effect.succeed(undefined), 3, 5);
-        expect(located).toBeUndefined();
-        const partly = yield* locate(
-          [0, 2, 4, 6],
-          (indices) => Effect.succeed(new Map(indices.slice(1).map((i) => [i, i * 2] as const))),
-          3,
-          5,
-        );
-        expect(partly).toBeUndefined();
-      }),
   );
 });

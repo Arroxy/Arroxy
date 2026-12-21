@@ -11,8 +11,8 @@
 // Exit 1: it failed or was cancelled.  Exit 2: no verdict, because no run
 // started for the commit within 3 minutes (not pushed?), the API kept failing
 // for 30 minutes in a row (an outage: Forgejo or its host restarting) or
-// refused the token, or the run went on for an hour with a job running
-// throughout (a hung job), or for 6 hours with none (no runner took it up,
+// refused the token, or the run went on for 80 minutes with a job running
+// throughout (a hung job, `DEADLINE_MS`), or for 6 hours with none (no runner took it up,
 // before its first job or between jobs: a busy pool is waited for, not
 // failed).  Time Forgejo was out of reach counts toward none of these.
 //
@@ -29,6 +29,7 @@ import { execFileSync } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { jobOfReport } from "./ci-gate.ts";
+import { commitRuns, commitStatuses } from "./forgejo-pages.ts";
 import type { PushedRun } from "./headroom-history.ts";
 import { git } from "./git.ts";
 
@@ -131,11 +132,11 @@ export interface Forgejo {
   /** A page of 50 runs of pushes of any workflow and branch, the newest first, from page 1. */
   readonly pushRuns: (page: number) => Promise<ReadonlyArray<PushedRun>>;
   /**
-   * The latest 50 runs of `workflow`, of any branch and event, the newest
-   * first.  By workflow, not by event: Forgejo 15 lists no run for
-   * `event=schedule`, though a timer's runs say `schedule`.
+   * A page of 50 runs of `workflow`, of any branch and event, the newest
+   * first, from page 1.  By workflow, not by event: Forgejo 15 lists no run
+   * for `event=schedule`, though a timer's runs say `schedule`.
    */
-  readonly workflowRuns: (workflow: string) => Promise<ReadonlyArray<PushedRun>>;
+  readonly workflowRuns: (workflow: string, page: number) => Promise<ReadonlyArray<PushedRun>>;
   /** The latest jobs, for printing each one's result during a wait. */
   readonly jobs: () => Promise<ReadonlyArray<Job>>;
   /**
@@ -209,30 +210,32 @@ export const forgejoCall = (cwd: string): ForgejoCall => {
 /** The API of the repository the `forgejo` remote in `cwd` names (`forgejoCall`), or `call`'s. */
 export const forgejoApi = (cwd: string, call: ForgejoCall = forgejoCall(cwd)): Forgejo => {
   return {
-    runs: async (sha) =>
-      (
-        await call<{ workflow_runs: ReadonlyArray<Run> | null }>(
-          `/actions/runs?head_sha=${sha}&limit=50`,
-        )
-      )?.workflow_runs ?? [],
+    runs: (sha) =>
+      commitRuns(
+        sha,
+        async (path) =>
+          (await call<{ workflow_runs: ReadonlyArray<Run> | null }>(path))?.workflow_runs,
+      ),
     pushRuns: async (page) =>
       (
         await call<{ workflow_runs: ReadonlyArray<PushedRun> | null }>(
           `/actions/runs?event=push&limit=50&page=${page}`,
         )
       )?.workflow_runs ?? [],
-    workflowRuns: async (workflow) =>
+    workflowRuns: async (workflow, page) =>
       (
         await call<{ workflow_runs: ReadonlyArray<PushedRun> | null }>(
-          `/actions/runs?workflow_id=${encodeURIComponent(workflow)}&limit=50`,
+          `/actions/runs?workflow_id=${encodeURIComponent(workflow)}&limit=50&page=${page}`,
         )
       )?.workflow_runs ?? [],
     jobs: async () =>
       (await call<{ workflow_runs: ReadonlyArray<Job> | null }>("/actions/tasks?limit=50"))
         ?.workflow_runs ?? [],
-    statuses: async (sha) =>
-      (await call<{ statuses: ReadonlyArray<Status> | null }>(`/commits/${sha}/status`))
-        ?.statuses ?? [],
+    statuses: (sha) =>
+      commitStatuses(
+        sha,
+        async (path) => (await call<{ statuses: ReadonlyArray<Status> | null }>(path))?.statuses,
+      ),
     dispatch: async (workflow, branch, inputs) => {
       await call(`/actions/workflows/${workflow}/dispatches`, {
         method: "POST",
@@ -258,8 +261,16 @@ export const failuresOf = (run: Run, statuses: ReadonlyArray<Status>): ReadonlyA
 
 export const POLL_MS = 15_000;
 export const NO_RUN_MS = 3 * 60_000;
-/** How long a run may go on with a job running throughout: longer means a job hung. */
-export const DEADLINE_MS = 60 * 60_000;
+/**
+ * How long a run may go on with a job running throughout, timed from when it
+ * last went from no job running to one: longer means a job hung.  It is above
+ * the longest job limit in check.yml (70 minutes, the screens jobs'), so jobs
+ * that run side by side, each to its own limit, fail with their evidence
+ * rather than read as hung.  A job that starts while another still runs
+ * doesn't start the clock again, so jobs one runner takes one after another
+ * share it.
+ */
+export const DEADLINE_MS = 80 * 60_000;
 /**
  * How long a run may go on with no job running, waiting for a runner before
  * its first job or between jobs: a busy pool is waiting, so this is long.
@@ -359,7 +370,7 @@ export const waitForVerdict = async (workflow: string, sha: string, d: Deps): Pr
     }
     if (stretch?.running && waited() - stretch.since > DEADLINE_MS) {
       d.err(
-        `no verdict: the run was still going ${DEADLINE_MS / 60_000} minutes after a runner last took it up`,
+        `no verdict: the run had a job running for ${DEADLINE_MS / 60_000} minutes without a break`,
       );
       return 2;
     }

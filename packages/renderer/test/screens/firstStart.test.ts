@@ -18,11 +18,11 @@ beforeAll(async () => {
 afterAll(() => browser?.close());
 
 test("a first start on a system in a language Arroxy has no words for says why the window is English under Language, in place of its usual hint, until a language with words is picked", async () => {
-  const { page: p } = await journey(browser, "first-start", { locale: "pl-PL" });
+  const { page: p } = await journey(browser, "first-start", { locale: "hu-HU" });
   await expect(p.getByRole("heading", { name: "Welcome to Arroxy" })).toBeVisible();
   await expect(
     p.getByText(
-      /^Arroxy has no \u2068?Polish\u2069? words yet, so it shows \u2068?English\u2069?\.$/,
+      /^Arroxy has no \u2068?Hungarian\u2069? words yet, so it shows \u2068?English\u2069?\.$/,
     ),
   ).toBeVisible();
   const usual = p.getByText("Arroxy's own words. Sites keep theirs.");
@@ -31,6 +31,25 @@ test("a first start on a system in a language Arroxy has no words for says why t
   await p.getByRole("option", { name: "English", exact: true }).click();
   await expect(usual).toBeVisible();
   await expect(p.getByText(/^Arroxy has no /)).toHaveCount(0);
+});
+
+// Said once: the line stays on first start's steps until its Dismiss or an
+// ask, and never comes back.
+test("a first start on a system in a language Arroxy has no words for offers once to ask for it, in a line whose Dismiss ends it for good", async () => {
+  const { page: p } = await journey(browser, "first-start-hungarian");
+  await expect(p.getByRole("heading", { name: "Welcome to Arroxy" })).toBeVisible();
+  const line = p.getByText(/^Want Arroxy in \u2068?Hungarian\u2069?\?$/);
+  await expect(line).toBeVisible();
+  await expect(p.getByRole("button", { name: "Ask for Hungarian" })).toBeVisible();
+  // It stays across the steps.
+  await p.getByRole("button", { name: "Next" }).click();
+  await expect(line).toBeVisible();
+  await p.getByRole("button", { name: "Dismiss" }).click();
+  await expect(line).toHaveCount(0);
+  await p.reload();
+  await expect(p.getByRole("heading", { name: "Welcome to Arroxy" })).toBeVisible();
+  await expect(p.getByRole("button", { name: "Next" })).toBeVisible();
+  await expect(line).toHaveCount(0);
 });
 
 test("a new user's first start walks language and look, downloads and while you work, writes each choice, and ends in the queue for good", async () => {
@@ -129,7 +148,7 @@ test("Bring over leaves what is new, then the usage reports question, whose answ
   await expect(p.getByText("The usage reports question waits in Downloads.")).toHaveCount(0);
 });
 
-test("in the app, the shortcut offers Try it while the OS gives its keys, and Change without it once another app holds them", async () => {
+test("in the app, the shortcut offers Try it while the OS gives its keys, and Change without it once another app holds them, until it has new keys the shell hasn't said are held", async () => {
   const { page: p } = await journey(browser, "first-start", { shell: true });
   await answer(p, {
     hotkey: { _tag: "registered", keys: { key: "D", modifiers: ["primary", "shift"] } },
@@ -152,7 +171,16 @@ test("in the app, the shortcut offers Try it while the OS gives its keys, and Ch
     hotkey: { _tag: "taken", keys: { key: "D", modifiers: ["primary", "shift"] } },
   });
   await expect(p.getByRole("button", { name: "Try it" })).toHaveCount(0);
-  await expect(p.getByRole("button", { name: "Change the download shortcut" })).toBeVisible();
+  const change = p.getByRole("button", { name: "Change the download shortcut" });
+  await change.click();
+  await p.keyboard.press("ControlOrMeta+Shift+K");
+  // The shell's word is about the old keys: the new ones aren't taken.
+  await expect(p.getByText(/^Another app already uses/)).toHaveCount(0);
+  await expect(p.getByRole("button", { name: "Try it" })).toBeVisible();
+  await answer(p, {
+    hotkey: { _tag: "taken", keys: { key: "K", modifiers: ["primary", "shift"] } },
+  });
+  await expect(p.getByText(/^Another app already uses .*K, so it does nothing/)).toBeVisible();
 });
 
 test("Done's demonstration and its shortcut card share one column, stacked from edge to edge", async () => {
@@ -220,7 +248,7 @@ test("where users are told about usage reports instead of asked, first start has
   await p.getByRole("button", { name: "Skip the rest" }).click();
   await expect(p.getByText("The usage reports question waits in Downloads.")).toHaveCount(0);
   await p.getByRole("button", { name: /^Start downloading/ }).click();
-  await expect(p.getByText(/^Arroxy sends anonymous usage reports:/)).toBeVisible();
+  await expect(p.getByText(/^Anonymous usage reports are on\./)).toBeVisible();
   await expect(p.getByRole("button", { name: "Turn usage reports off" })).toBeVisible();
 });
 

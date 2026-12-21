@@ -1,6 +1,7 @@
 // Migration 1: the tables the first release reads and writes.  Never edited
-// once released (CONTRIBUTING.md, Tests); until release 1 it is the one
-// migration.  One statement per string: node:sqlite prepares one at a time.
+// once released (CONTRIBUTING.md, Tests); until then it is the one
+// migration (db.ts, `migrations`).  One statement per string: node:sqlite
+// prepares one at a time.
 //
 // Conventions:
 //   * STRICT tables, foreign keys on, WAL; the lock is a database of its own
@@ -155,6 +156,10 @@ export const first: ReadonlyArray<string> = [
   -- 1 when a quiet look-up's link is unticked in its paste: its add's
   -- Download leaves it out and removes it, as Clear does.
   unticked       INTEGER CHECK (unticked = 1),
+  -- When the person last asked a list's task for Download the rest, until
+  -- the task ends (tasks.ts, \`pausedOf\`): a rest asked after its add's
+  -- pause lists through it.
+  rest_at        INTEGER,
   CHECK (profile_own = 1 OR profile IS NULL),
   CHECK (profile_site = 0 OR profile_own = 1),
   CHECK ((choices IS NULL) = (choices_at IS NULL)),
@@ -210,7 +215,7 @@ export const first: ReadonlyArray<string> = [
   `CREATE TABLE tasks_files (
   task      TEXT NOT NULL REFERENCES tasks_tasks (id) ON DELETE CASCADE,
   epoch     INTEGER NOT NULL,
-  step      TEXT NOT NULL,                                 -- fetch, subtitles, thumbnail, pass, files
+  step      TEXT NOT NULL,                                 -- its step's kind (fetch, split, …), pass or output
   -- Within the task's work folder, so it follows the folder's volume.
   path      TEXT NOT NULL CHECK (path <> '' AND substr(path, 1, 1) NOT IN ('/', '\\') AND NOT (path GLOB '[A-Za-z]:[/\\]*')
     AND path <> '..' AND path NOT LIKE '../%' AND path NOT LIKE '..\\%'),
@@ -328,6 +333,16 @@ export const first: ReadonlyArray<string> = [
   budget    INTEGER CHECK (budget IS NULL OR budget >= 0),
   closed    INTEGER NOT NULL DEFAULT 0 CHECK (closed IN (0, 1)),
   asked     INTEGER NOT NULL DEFAULT 0 CHECK (asked IN (0, 1)),
+  -- Whether an add's which-entries answer bounds the lists below it
+  -- (lists.ts, \`boundsBelow\`): recorded with the answer, so Download the
+  -- rest, which lifts the answer's budget, leaves it, and a list is bounded
+  -- by the answer above it alone, never by another the walk holds.
+  bounds_below INTEGER NOT NULL DEFAULT 0
+    CHECK (bounds_below IN (0, 1)),
+  -- When the person last asked Download the rest of this list (lists.ts,
+  -- \`rest\`): it lists through the add's pause asked before it (tasks.ts,
+  -- \`pausedOf\`).
+  rest_at   INTEGER,
   PRIMARY KEY (add_key, list_site, list_id)
 ) STRICT`,
   // A walk's listing, per task and epoch (lists.ts): a `list` row per
@@ -350,6 +365,25 @@ export const first: ReadonlyArray<string> = [
 ) STRICT`,
   `CREATE INDEX tasks_walked_by_state ON tasks_walked (task, epoch, state)`,
   `CREATE INDEX tasks_walked_by_add ON tasks_walked (add_key, row)`,
+  // A walked entry row's look-up, apart from its row (lists.ts, `RowData`):
+  // the offer and the downloader's data of its entry probe, or of the whole
+  // offer its listing gave.  Apart, since every read of a walk reads its
+  // rows' `data`, on each pass and each read of a page that waits for its
+  // answer, and a look-up can be megabytes (yt-dlp's for a YouTube video
+  // lists every automatic caption track).
+  `CREATE TABLE tasks_walked_probes (
+  task      TEXT NOT NULL,
+  epoch     INTEGER NOT NULL,
+  row       TEXT NOT NULL CHECK (row = 'entry'),
+  list_site TEXT NOT NULL,
+  list_id   TEXT NOT NULL,
+  entry     TEXT NOT NULL,
+  offer     TEXT NOT NULL CHECK (json_type(offer) = 'object'),
+  fetch     TEXT NOT NULL CHECK (json_type(fetch) = 'object'),  -- the downloader's data, read only when its task is added
+  PRIMARY KEY (task, epoch, row, list_site, list_id, entry),
+  FOREIGN KEY (task, epoch, row, list_site, list_id, entry)
+    REFERENCES tasks_walked (task, epoch, row, list_site, list_id, entry) ON DELETE CASCADE
+) STRICT`,
   // A list task's own layer, its one home from when the task first became a
   // list's: its entries' tasks read it as their \`list\` layer, and it stays
   // while they do, after the list task goes, until its add goes
@@ -369,6 +403,29 @@ export const first: ReadonlyArray<string> = [
   catalog   TEXT NOT NULL DEFAULT '{}' CHECK (json_type(catalog) = 'object'),
   gone      INTEGER,                                       -- when marked gone at its site
   PRIMARY KEY (site, id)
+) STRICT`,
+  // Each item's catalog fields as rows, so a query filters and groups
+  // results by them in SQL (Library's `narrowing` and its groups) rather
+  // than decoding every item's JSON.  `library_items.catalog` stays the
+  // record as written; `recordItem` keeps these rows equal to it.
+  `CREATE TABLE library_item_catalog (
+  site      TEXT NOT NULL,
+  id        TEXT NOT NULL,
+  field     TEXT NOT NULL,                                 -- a key of the item's catalog
+  value     ANY NOT NULL,                                  -- its text or number, as the catalog holds it
+  PRIMARY KEY (site, id, field),
+  FOREIGN KEY (site, id) REFERENCES library_items (site, id) ON DELETE CASCADE
+) STRICT`,
+  `CREATE INDEX library_item_catalog_by_value ON library_item_catalog (field, value)`,
+  // The lists a person follows.  A follow is a mark on an item's record,
+  // keyed by the site's id so a renamed channel stays followed; `since` is
+  // when it was set.
+  `CREATE TABLE library_following (
+  site   TEXT NOT NULL,
+  id     TEXT NOT NULL,
+  since  INTEGER NOT NULL,
+  PRIMARY KEY (site, id),
+  FOREIGN KEY (site, id) REFERENCES library_items (site, id)
 ) STRICT`,
   // From `begin` to `deliver` or `abandon`: what a task is making, so a second
   // task for the same parts holds, and `state` answers "being made" for its
@@ -391,6 +448,11 @@ export const first: ReadonlyArray<string> = [
   -- An entry's task: {origin: [list keys], under?: the list whose folder
   -- the result goes under, playlist?: {list, title?}} (library.ts, ListsOf).
   lists        TEXT CHECK (lists IS NULL OR json_type(lists) = 'object'),
+  -- What a copy an action made beside its source was made from: JSON
+  -- \`{results: [id…], set: {…}}\`, the source results and the choices the
+  -- action set, moved to the result once delivered; NULL for a link's
+  -- download.
+  made_from    TEXT,
   CHECK ((stem IS NULL) = (stem_number IS NULL) AND (stem IS NULL) = (stem_shortened IS NULL) AND (stem IS NULL) = (stem_volume IS NULL)),
   FOREIGN KEY (item_site, item_id) REFERENCES library_items (site, id)
 ) STRICT`,
@@ -456,7 +518,11 @@ export const first: ReadonlyArray<string> = [
   revoked   INTEGER NOT NULL DEFAULT 0 CHECK (revoked IN (0, 1)),
   size      INTEGER NOT NULL CHECK (size >= 0),
   arrived   TEXT CHECK (arrived IS NULL OR json_type(arrived) = 'object'),
-  record    TEXT NOT NULL CHECK (json_type(record) = 'object') -- what it embeds and cuts now
+  record    TEXT NOT NULL CHECK (json_type(record) = 'object'), -- what it embeds and cuts now
+  -- The place its old file was moved aside to, so one a crash or a silent
+  -- drive cut short puts the old file back or the remade file in its name,
+  -- and sends the old file to the trash from there.
+  aside     TEXT
 ) STRICT`,
   // A result is inserted when its main output is delivered and never replaced
   // or deleted; removing one marks it deleted (ARCHITECTURE.md, Library).
@@ -482,10 +548,20 @@ export const first: ReadonlyArray<string> = [
   volume       TEXT NOT NULL,                              -- Host's volume key its files are on
   stem         TEXT NOT NULL,                              -- every output's path but its suffix and extension, from the volume's mount point
   revision     INTEGER NOT NULL DEFAULT 0 CHECK (revision >= 0),
+  -- The folder choice it was delivered under, from its volume's mount
+  -- point, from which Library learns the look-in folders for a file the
+  -- user's own apps moved.
+  root         TEXT,
+  root_volume  TEXT CHECK ((root IS NULL) = (root_volume IS NULL)),
+  made_from    TEXT,                                       -- as library_making's, once delivered
   CHECK ((engine IS NULL) = (identity IS NULL)),
   FOREIGN KEY (item_site, item_id) REFERENCES library_items (site, id)
 ) STRICT`,
   `CREATE INDEX library_results_by_item ON library_results (item_site, item_id, kind)`,
+  // Results in the order they are listed in, newest first, so a page of
+  // them reads only its own rows (Library's `pageResults`) however many
+  // the library holds.
+  `CREATE INDEX library_results_by_made ON library_results (made)`,
   `CREATE TABLE library_result_parts (
   result    TEXT NOT NULL REFERENCES library_results (id),
   part      TEXT NOT NULL,
@@ -502,10 +578,78 @@ export const first: ReadonlyArray<string> = [
   mtime     INTEGER NOT NULL,                              -- ms, as the file was delivered: a cheap look for a change
   arrived   TEXT CHECK (arrived IS NULL OR json_type(arrived) = 'object'), -- the quality read from it
   not_found INTEGER,                                       -- when the reconcile pass last missed it
+  -- Its last check (Library's \`check\`): when it was last seen at its
+  -- path, and its identity on its volume as the OS gave it then.
+  seen      INTEGER,
+  file_id   TEXT,                                          -- dev:ino when last seen
+  relocated INTEGER,                                       -- when Arroxy relocated it to its path
+  -- Relocated by Arroxy's key in it, the user's pick, or a file ID whose hash differs.
+  changed   INTEGER NOT NULL DEFAULT 0 CHECK (changed IN (0, 1)),
   PRIMARY KEY (result, path)
 ) STRICT`,
   `CREATE INDEX library_files_by_path ON library_files (volume, path)`,
   `CREATE INDEX library_files_by_hash ON library_files (hash)`,
+  // The files not found, listed by result without reading every file row
+  // (Library's search for the files missing, and the counts of results not
+  // found): partial, so it holds only the files missing now.
+  `CREATE INDEX library_files_not_found ON library_files (result, path) WHERE not_found IS NOT NULL`,
+  // The transcripts Library keeps and their full-text index
+  // (transcripts.ts).  One row per transcript, its lines one per line of
+  // `text`, indexed whole by an external-content FTS5 table, so a phrase
+  // across two lines is found and the text is stored once.  The triggers
+  // are the index's only writers: a transcript is replaced, never edited,
+  // so an UPDATE of its text is refused rather than left to drift from the
+  // index.
+  `CREATE TABLE library_transcripts (
+  id        INTEGER PRIMARY KEY,                           -- the index's rowid
+  result    TEXT NOT NULL REFERENCES library_results (id) ON DELETE CASCADE,
+  source    TEXT NOT NULL,                                 -- uploaded, automatic
+  language  TEXT,                                          -- BCP 47, as its source says
+  in_spoken_language INTEGER NOT NULL CHECK (in_spoken_language IN (0, 1)),
+  made_by   TEXT NOT NULL CHECK (json_type(made_by) = 'object'),
+  timed_to  TEXT,                                          -- the result's file whose timeline it follows; NULL: the site's
+  made      INTEGER NOT NULL,
+  current   INTEGER NOT NULL CHECK (current IN (0, 1)),
+  text      TEXT NOT NULL,                                 -- each line's text, one per line, as indexed
+  times     BLOB NOT NULL,                                 -- per line: start and end ms, int32 little-endian
+  words     BLOB                                           -- per word, where its source times words
+) STRICT`,
+  `CREATE INDEX library_transcripts_by_result ON library_transcripts (result)`,
+  `CREATE VIRTUAL TABLE library_text USING fts5(
+  text,
+  content = 'library_transcripts', content_rowid = 'id',
+  tokenize = "unicode61 remove_diacritics 2 categories 'L* N* Co Mn Mc'"
+)`,
+  `CREATE TRIGGER library_transcripts_indexed AFTER INSERT ON library_transcripts BEGIN
+  INSERT INTO library_text (rowid, text) VALUES (new.id, new.text);
+END`,
+  `CREATE TRIGGER library_transcripts_unindexed AFTER DELETE ON library_transcripts BEGIN
+  INSERT INTO library_text (library_text, rowid, text) VALUES ('delete', old.id, old.text);
+END`,
+  `CREATE TRIGGER library_transcripts_text_fixed BEFORE UPDATE OF text ON library_transcripts BEGIN
+  SELECT raise(ABORT, 'a transcript is replaced, never edited');
+END`,
+  // Why a result has no transcript, and when that was found; gone once
+  // one is made.
+  `CREATE TABLE library_transcript_checks (
+  result    TEXT PRIMARY KEY REFERENCES library_results (id) ON DELETE CASCADE,
+  reason    TEXT NOT NULL,
+  at        INTEGER NOT NULL
+) STRICT`,
+  // The files nearby a pick Library was asked to look for and has not
+  // finished looking for: the pick moved a file from a folder to another,
+  // and the other missing files of the first are looked for at the same
+  // places under the second.  Each folder is on its volume, from its mount
+  // point.  A core that quits meanwhile takes the ask up again once both
+  // volumes are mounted.
+  `CREATE TABLE library_nearby (
+    from_volume TEXT NOT NULL,
+    from_within TEXT NOT NULL,
+    to_volume TEXT NOT NULL,
+    to_within TEXT NOT NULL,
+    except_within TEXT NOT NULL,
+    PRIMARY KEY (from_volume, from_within, to_volume, to_within)
+  ) STRICT, WITHOUT ROWID`,
   // Every list a task found, apart from the task, which outlives it
   // (ARCHITECTURE.md, Lists, "Library keeps every list a task found").  Its
   // header's facts follow its latest listing; `library_type` and
@@ -661,6 +805,10 @@ export const first: ReadonlyArray<string> = [
   welcome         TEXT CHECK (welcome IN ('open', 'done')),
   welcome_at      INTEGER,
   revision        INTEGER NOT NULL DEFAULT 0 CHECK (revision >= 0),
+  -- Whether its person dismissed first start's offer to ask for a language
+  -- Arroxy has no words for (settings.ts), which then never returns.
+  language_dismissed INTEGER NOT NULL DEFAULT 0
+    CHECK (language_dismissed IN (0, 1)),
   CHECK ((active_at IS NULL) = (active_client IS NULL)),
   CHECK ((removed_profile IS NULL) = (removed_at IS NULL)),
   CHECK ((welcome IS NULL) = (welcome_at IS NULL))
@@ -735,7 +883,8 @@ export const first: ReadonlyArray<string> = [
   downloader TEXT,                                         -- NULL: every downloader
   since      INTEGER NOT NULL,
   until      INTEGER NOT NULL,
-  stamp      INTEGER NOT NULL
+  stamp      INTEGER NOT NULL,
+  blocked    INTEGER NOT NULL DEFAULT 0 CHECK (blocked IN (0, 1)) -- 1: the site refused this network
 ) STRICT`,
   `CREATE UNIQUE INDEX sites_cooldowns_by_scope
   ON sites_cooldowns (site, route, coalesce(identity, ''), coalesce(request, ''), coalesce(downloader, ''))`,
@@ -812,6 +961,19 @@ export const first: ReadonlyArray<string> = [
   PRIMARY KEY (site, id)
 ) STRICT`,
   `CREATE INDEX sites_thumbnails_by_served ON sites_thumbnails (served)`,
+  // What the newest read of a followed channel's Videos tab gave, kept so
+  // Following shows at once.  A cache: it holds nothing the site wouldn't
+  // give again, so a migration may drop it.  `gone`: the channel read as
+  // missing at its newest check.
+  `CREATE TABLE sites_channel_rows (
+  site     TEXT NOT NULL,
+  id       TEXT NOT NULL,
+  checked  INTEGER NOT NULL,
+  gone     INTEGER NOT NULL DEFAULT 0 CHECK (gone IN (0, 1)),
+  rows     TEXT NOT NULL CHECK (json_type(rows) = 'array'),
+  PRIMARY KEY (site, id)
+) STRICT`,
+  `CREATE INDEX sites_channel_rows_by_check ON sites_channel_rows (checked)`,
   // ---- Sign-ins
   // Each site's sign-in as the user set it (ARCHITECTURE.md, Sign-ins): its
   // mode and when its downloads use the sign-in (`needed`, `better` or
@@ -900,8 +1062,7 @@ export const first: ReadonlyArray<string> = [
   // is offered again.  `first_start`: 1 while the core's own first start is
   // open, from a database's creation until any device's `welcome` notice is
   // dismissed, then 2: a device that comes later still has its own first
-  // start.  A database that existed before it was added stays 0, so an
-  // update shows no one a wizard.
+  // start.
   `CREATE TABLE host_heartbeat (
   one              INTEGER PRIMARY KEY CHECK (one = 1),
   first_day        TEXT,                                   -- 'YYYY-MM-DD'
@@ -909,7 +1070,14 @@ export const first: ReadonlyArray<string> = [
   told_version     TEXT,
   upgrade          TEXT,                                   -- JSON, written once
   update_dismissed TEXT,
-  first_start      INTEGER NOT NULL DEFAULT 0 CHECK (first_start IN (0, 1, 2))
+  first_start      INTEGER NOT NULL DEFAULT 1 CHECK (first_start IN (1, 2)),
+  -- When a client first answered two of the core's own first-start
+  -- questions (first-start.ts, \`coreQuestions\`), which their values can't
+  -- tell, since each stands for a default: where downloads go, NULL until a
+  -- write of the defaults' folder or Keep sorted by kind; whether a login
+  -- starts Arroxy, NULL until a write of \`start_at_login\`.
+  first_start_folder INTEGER,
+  first_start_login  INTEGER
 ) STRICT`,
   `INSERT INTO host_heartbeat (one) VALUES (1)`,
   // Asks' state (asks.ts), one row: `finished`, the finished downloads
@@ -934,6 +1102,16 @@ export const first: ReadonlyArray<string> = [
   contact TEXT
 ) STRICT`,
   `INSERT INTO feedback_contact (one) VALUES (1)`,
+  // The votes this core sent to Arroxy's maintainers through its feedback
+  // address (feedback.ts), so every client shows them as sent: a coming
+  // feature by its id, a language by its language and script.  `at` is
+  // when it went; they read in the order they were kept.
+  `CREATE TABLE feedback_votes (
+    kind TEXT NOT NULL CHECK (kind IN ('feature', 'language')),
+    id TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    PRIMARY KEY (kind, id)
+  ) STRICT`,
   // Each downloader's answers counted by UTC day, for the day's usage
   // report (reports.ts): the site, the downloader and its tool version,
   // the identity it went out as, and its answer, `ok` or why it couldn't.

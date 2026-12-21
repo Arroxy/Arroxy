@@ -44,13 +44,15 @@ const PATTERNS: ReadonlyArray<RegExp> = [
 ];
 
 /**
- * Files never read: the check's own, whose text names what it refuses; the
+ * Files never read: the check's own and the queue's public scan's test
+ * (queue/public-scan.ts), whose text names what they refuse; the
  * lockfile, whose hashes match by chance; output captured from a real tool
  * or site, kept byte for byte.
  */
 const skipped = (path: string): boolean =>
   path === "scripts/refs-check.ts" ||
   path === "scripts/refs-check.test.ts" ||
+  path === "scripts/queue/public-scan.test.ts" ||
   path === "pnpm-lock.yaml" ||
   path.split("/").includes("captured");
 

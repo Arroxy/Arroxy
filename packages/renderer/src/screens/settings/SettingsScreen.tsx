@@ -12,6 +12,7 @@ import {
   Globe,
   Heart,
   Info,
+  Library as LibraryIcon,
   type LucideIcon,
   Monitor,
   RefreshCw,
@@ -22,6 +23,7 @@ import {
 } from "lucide-react";
 import { type SettingsAt, useGoBackPane } from "@/view/nav";
 import { FindCtx, FindScope, hideWhenEmpty, useFind } from "@/components/find";
+import { SignInOptions } from "@/screens/signins/SignInsScreen";
 import { AppMark } from "@/components/app-mark";
 import { DiscordMark, GitHubMark } from "@/components/brand-icons";
 import { Hinted } from "@/components/hint";
@@ -29,7 +31,7 @@ import { ListGrid, useListRow } from "@/components/list-grid";
 import { ListPage } from "@/components/list-page";
 import { numberTyped } from "@/view/value";
 import { usePlan } from "@/view/plan";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Popover,
@@ -64,6 +66,7 @@ import {
   useStore,
 } from "@/store";
 import { useText } from "@/i18n";
+import { useLanguageHint } from "@/components/language-hint";
 import { cn } from "@/lib/utils";
 import { useValueText } from "@/screens/choices/ChoiceEditor";
 import { engines } from "@/view/explore";
@@ -79,21 +82,22 @@ import { languageName } from "@/view/language";
 import { usePrefReset, useRestorable } from "./device";
 import { ThisComputer, useHotkeyReading } from "./ThisComputer";
 import { APP_LINKS } from "@arroxy/client/appLinks";
-import { codeKey } from "@arroxy/client/text";
+import { codeKey, settingHintText } from "@arroxy/client/text";
 import { ZOOMS } from "@/view/zoom";
 import { Tools } from "./Tools";
+import { LibrarySection } from "./Library";
 
-type Section = "general" | "computer" | "downloads" | "network" | "updates" | "about";
+type Section = "general" | "computer" | "downloads" | "library" | "network" | "updates" | "about";
 // The sections in the groups the list shows them in.
 const groups: ReadonlyArray<ReadonlyArray<Section>> = [
-  ["general", "computer", "downloads", "network"],
+  ["general", "computer", "downloads", "library", "network"],
   ["updates", "about"],
 ];
-const sections = groups.flat();
 const icons: Record<Section, LucideIcon> = {
   general: SlidersHorizontal,
   computer: Monitor,
   downloads: Download,
+  library: LibraryIcon,
   network: Globe,
   updates: RefreshCw,
   about: Info,
@@ -118,8 +122,10 @@ const placed = new Set([
   "connections",
   "start_at_login",
   "remove_done",
+  "related_videos",
   "incoming_port",
   "usage_reports",
+  "library.look_in",
 ]);
 // The Language box's System entry, which no language tag can be.
 const systemLanguage = "system";
@@ -149,6 +155,12 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
     setOpened(true);
   };
   const q = find.trim().toLocaleLowerCase();
+  // Library's section shows while the core serves its setting, which a core
+  // that turns the library off doesn't.
+  const libraryServed = s.settings.some(
+    (r) => r.ref.key === "library.look_in" && r.notBuilt === undefined,
+  );
+  const listed = groups.map((g) => g.filter((k) => k !== "library" || libraryServed));
   const input = useRef<HTMLInputElement>(null);
   const body = useRef<HTMLDivElement>(null);
   // A row Enter jumped to, by its label: scrolled to and marked once it shows,
@@ -205,7 +217,7 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
     pick(section);
     setJump({ label, defaults: !!row.closest("[data-defaults]") });
   };
-  const shown = q !== "" ? sections : [at];
+  const shown = q !== "" ? listed.flat() : [at];
   const where = q !== "" ? x.t("settings.found") : x.t(`settings.section.${at}`);
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -259,13 +271,13 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
               kind="listbox"
               pick={how}
               label={x.t("settings.sections")}
-              rows={sections.map((k) => ({ key: k, ids: [k] }))}
+              rows={listed.flat().map((k) => ({ key: k, ids: [k] }))}
               start={at}
               onPick={(k) => pick(k as Section)}
               onOpen={(k) => pick(k as Section)}
               className="flex flex-col gap-4"
             >
-              {groups.map((g) => (
+              {listed.map((g) => (
                 <div key={g[0]} className="flex flex-col gap-0.5">
                   {g.map((k) => (
                     <SectionRow key={k} k={k} shown={q === "" && at === k} onPick={() => pick(k)} />
@@ -316,6 +328,8 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
                     <Computer />
                   ) : k === "downloads" ? (
                     <Downloads />
+                  ) : k === "library" ? (
+                    <LibrarySection />
                   ) : k === "network" ? (
                     <Network />
                   ) : k === "updates" ? (
@@ -325,10 +339,28 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
                   )}
                 </SectionPart>
               ))}
+              {q !== "" ? <SitesFound /> : null}
             </div>
           </FindCtx.Provider>
         </div>
       </ListPage>
+    </div>
+  );
+}
+
+/**
+ * While finding, Sites' sign-in options, which live on Sites rather than in
+ * a section here, under Sites' name; hidden with no match.
+ */
+function SitesFound() {
+  const x = useText();
+  const title = `${x.t("signIns.title")} › ${x.t("signIns.sourcesTitle")}`;
+  return (
+    <div className={cn("flex flex-col gap-8", hideWhenEmpty)}>
+      <h2 className="px-1 text-sm font-medium text-muted-foreground">{title}</h2>
+      <FindScope title={title}>
+        <SignInOptions />
+      </FindScope>
     </div>
   );
 }
@@ -373,7 +405,7 @@ function RestoreDevice({ after }: { after: () => void }) {
             render={
               <Button
                 size="sm"
-                variant="ghost"
+                variant="outline"
                 disabled={names.length === 0}
                 aria-label={x.t("settings.restoreDevice")}
               />
@@ -454,6 +486,7 @@ function General() {
   // A language set elsewhere, such as by old Arroxy, that the window has no
   // catalog for is still listed, by its name, so the box can show it.
   const current = s.prefs.language;
+  const languageHint = useLanguageHint(current);
   const words = current === "" ? undefined : wordsFor(current);
   const options = current === "" || words !== undefined ? languages : [...languages, current];
   const resets = {
@@ -479,7 +512,11 @@ function General() {
             ))}
           </ToggleGroup>
         </Row>
-        <Row label={zoom} hint={x.t("settings.zoomHint")} reset={resets.zoom}>
+        <Row
+          label={zoom}
+          hint={x.t("settings.zoomHint", { primary: keysText("Mod") })}
+          reset={resets.zoom}
+        >
           <Select
             value={String(s.prefs.zoom)}
             onValueChange={(v) => set({ zoom: Number(v) })}
@@ -500,7 +537,7 @@ function General() {
             </SelectContent>
           </Select>
         </Row>
-        <Row label={language} hint={x.languageNote(current)} reset={resets.language}>
+        <Row label={language} hint={languageHint} reset={resets.language}>
           {/* System is a value of its own: Base UI reads "" as none, which
               would draw System in the placeholder's grey. */}
           <Select
@@ -551,6 +588,7 @@ function General() {
               </SelectContent>
             </Select>
           </Row>
+          <SettingRow k="related_videos" />
         </Group>
       ) : null}
       <Group title={x.t("settings.privacy")}>
@@ -561,7 +599,7 @@ function General() {
   );
 }
 
-/** Whether a vote for a coming feature asks before it is sent: this device's own convenience. */
+/** Whether a vote, for a coming feature or a language, asks before it is sent: this device's own convenience. */
 function AskVote() {
   const x = useText();
   const { ask } = useVotes();
@@ -672,9 +710,9 @@ function Downloads() {
       <Converting />
       {finding ? null : (
         <Button
-          variant="link"
+          variant="outline"
           size="sm"
-          className="self-start px-0"
+          className="self-start"
           onClick={() => setMore(!more)}
           aria-expanded={more}
         >
@@ -895,7 +933,7 @@ function EncoderWords({
         <div className="flex flex-wrap items-center gap-3 px-4 py-3">
           {why ? <UnsavedLine why={why} id={whyId} /> : null}
           {restoreAll ? (
-            <Button variant="link" size="sm" className="px-0" onClick={() => void act(restoreAll)}>
+            <Button variant="outline" size="sm" onClick={() => void act(restoreAll)}>
               {x.t("settings.encoders.restoreAll")}
             </Button>
           ) : null}
@@ -966,9 +1004,9 @@ function Updates() {
                   <NoticeLine key={n.id} n={n} className="mt-1 text-xs text-foreground" />
                 ))}
               </>
-            ) : (
-              x.t("settings.upToDate")
-            )
+            ) : q.updateCheck !== undefined ? (
+              x.t(codeKey("value", `UpdateCheck.${q.updateCheck}`), { defaultValue: "" })
+            ) : null
           }
         >
           <span className="flex flex-wrap gap-2">
@@ -1037,11 +1075,14 @@ function About() {
           </Button>
         </Row>
       ) : null}
-      {/* Plain links, so they work in a browser too; Share waits for the site to name its page. */}
+      {/* Links with the outlined button's look, so they work in a browser too and stay links; Share waits for the site to name its page. */}
       {links.map(({ k, icon }) => (
         <Row key={k} icon={icon} label={x.t(`settings.aboutLink.${k}`)}>
           <a
-            className="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 text-sm underline"
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              "focus-visible:ring-3",
+            )}
             href={APP_LINKS[k]}
             target="_blank"
             rel="noopener noreferrer"
@@ -1190,11 +1231,7 @@ export function SettingRow({
             })
           : r.managedBy
             ? x.t("settings.managed", { owner: r.managedBy })
-            : // Reports that ship off until the user answers: the switch
-              // alone would read as a choice already made.
-              r.unset === "unanswered"
-              ? x.t("code.setting.usage_reportsUnanswered")
-              : (hint ?? (x.t(`code.setting.${k}Hint`, { defaultValue: "" }) || null))
+            : (hint ?? settingHintText(x.t, r) ?? null)
       }
     >
       <span className="flex flex-wrap items-center gap-2">

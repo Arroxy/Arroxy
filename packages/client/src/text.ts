@@ -11,8 +11,8 @@
 // no catalog here has, reads as the core's English `message`.  Browser-safe:
 // a client mounts the catalogs under `code` in its own translator, which
 // does the ICU, or takes `translator`'s.  Only English's catalog loads with
-// this module; `catalogs.ts` has every language's, and `loadCatalog`
-// (`language.ts`) one at a time.
+// this module; `catalogs.ts` has every language's, and `catalogFile`
+// (`language.ts`) says where each is, for a window to fetch one at a time.
 
 import { BUILT_IN_PREFIX, Bytes } from "@arroxy/contract/base";
 import { catalog, type Imported, reworkEnds } from "@arroxy/contract/codes";
@@ -46,7 +46,10 @@ export const english = en;
  * them its own way; or `imported`: the words for the import's report
  * (`importedText`), or `cli` and `shell`: the sentences the command line
  * and the desktop app's own parts (menus, tray, dialogs) say, which no
- * code of the core names.
+ * code of the core names, or `connect_failure`: why a client has no session
+ * with a core, by the client's own `ConnectError` code (`connectFailureText`),
+ * or `call_failure`: a failure no refusal or connection names, the core's own bug
+ * or the OS's, as a client tells them apart (live.ts, `callFailureLines`).
  */
 export type CodeKind =
   | keyof typeof catalog
@@ -60,7 +63,9 @@ export type CodeKind =
   | "not_killed"
   | "imported"
   | "cli"
-  | "shell";
+  | "shell"
+  | "connect_failure"
+  | "call_failure";
 
 /** A coded thing the core sent. */
 export type Coded = {
@@ -91,6 +96,19 @@ export type Translate = (
   key: string,
   values: { readonly defaultValue: string; readonly [param: string]: unknown },
 ) => string;
+
+/**
+ * How a client words a coded thing under its catalog kind: `text` in a
+ * translator (`catalogWords`), or its own version of it that names sites
+ * and profiles and shows params as it shows them, such as the window's.
+ */
+export type CodedWords = (kind: CodeKind, c: Coded) => string;
+
+/** `text` in `t`, as `CodedWords`. */
+export const catalogWords =
+  (t: Translate): CodedWords =>
+  (kind, c) =>
+    text(t, kind, c);
 
 /** Where a code's words sit in a translator that mounts the catalogs under `code`. */
 export const codeKey = (kind: CodeKind, code: string) => `code.${kind}.${code}`;
@@ -250,7 +268,14 @@ export const text = (
           kind === "action" && ps["removed"] === true
           ? `code.action_removed.${c.code}`
           : codeKey(kind, c.code);
-  const words = t(key, { ...params, defaultValue: c.message });
+  const plain = t(key, { ...params, defaultValue: c.message });
+  // A wait a Try now's failed trial started again says so first, by how
+  // the site answered the try (its last turn), where that answer has such words.
+  const last = kind === "hold" ? triedOf(ps).at(-1)?.answer : undefined;
+  const words =
+    typeof last === "string"
+      ? t(`code.hold_tried.${last}`, { ...params, defaultValue: plain })
+      : plain;
   const record = kind === "action" ? recordOf(c) : undefined;
   return record === undefined
     ? words
@@ -404,8 +429,10 @@ const holdHelpKey = (hold: Held): string => {
 
 /**
  * What a failure says under its sentence, for the failures that have one
- * (`failure_help`): why no downloader could read a page, who refused, and,
- * where a sign-in is off, why one was needed. None for the others.
+ * (`failure_help`): why no downloader could read a page and who refused;
+ * then the tool's own words for the error where the failure carries them
+ * (`said`), such as FFmpeg's.
+ * None for the others.
  */
 export const failureHelpText = (
   t: Translate,
@@ -414,27 +441,35 @@ export const failureHelpText = (
 ): string | undefined => {
   const worded = wordedParams(t, "failure", failure, name);
   if (worded === undefined) return undefined;
-  const why = (failure.params as { readonly why?: unknown } | undefined)?.why;
-  const key =
-    failure.code === "sign_in_off"
-      ? typeof why === "string"
-        ? `code.failure_help.sign_in_off.${why}`
-        : undefined
-      : `code.failure_help.${failure.code}`;
-  return key === undefined ? undefined : t(key, { ...worded, defaultValue: "" }) || undefined;
+  const ps = failure.params as { readonly said?: unknown } | undefined;
+  const help = t(`code.failure_help.${failure.code}`, { ...worded, defaultValue: "" }) || undefined;
+  if (typeof ps?.said !== "string" || ps.said === "") return help;
+  const tool = String(worded["tool"] ?? "");
+  const said = t("code.failure_said", {
+    tool,
+    said: ps.said,
+    defaultValue: `${tool} said: “${ps.said}”`,
+  });
+  return help === undefined ? said : `${help} ${said}`;
 };
 
-/** One downloader's turn as the core sent it: who spoke, as whom, and what it answered. */
+/**
+ * One downloader's turn as the core sent it: who spoke, as whom, what it
+ * answered, and its own words for it where it gave some.
+ */
 export type TriedTurn = {
   readonly engine: string;
   readonly identity: string;
   readonly answer: string | { readonly code: string; readonly message?: string };
+  readonly said?: string;
 };
 
 /**
  * What Arroxy tried, a line for each downloader's turn at the link, in the
- * order they had them, as a sentence of the `tried` catalog; a value a newer
- * core added reads as its own English.  `site` is the record's site key.
+ * order they had them, as a sentence of the `tried` catalog, followed by
+ * the downloader's own words where the turn kept them; a value a newer core
+ * added reads as its own English.  `site` is the record's site key.  The
+ * line is plain text: a caller never reads the words as markup.
  */
 export const triedText = (
   t: Translate,
@@ -448,11 +483,19 @@ export const triedText = (
       typeof turn.answer === "string"
         ? `${name.engine(turn.engine)}: ${answer}`
         : (turn.answer.message ?? answer);
-    return t(`code.tried.${answer}`, {
+    const engine = name.engine(turn.engine);
+    const line = t(`code.tried.${answer}`, {
       identity: turn.identity,
-      engine: name.engine(turn.engine),
+      engine,
       site: name.site(site),
       defaultValue: fallback,
+    });
+    if (typeof turn.said !== "string" || turn.said === "") return line;
+    return t("code.tried_said", {
+      turn: line,
+      engine,
+      said: turn.said,
+      defaultValue: `${line} ${engine} said: “${turn.said}”`,
     });
   });
 
@@ -491,18 +534,20 @@ export const devicePrefName = (t: Translate, key: string): string | undefined =>
     : undefined;
 };
 
-/** A setting, a choice or a device's preference by its name in the catalog's words; its key for one no catalog names. */
-const settingName = (t: Translate, key: string): string =>
+/** A setting, a choice or a device's preference by its name in the catalog's words; undefined for a key no catalog names. */
+const knownSettingName = (t: Translate, key: string): string | undefined =>
   (SettingKey.strict.literals as ReadonlyArray<string>).includes(key)
     ? t(codeKey("setting", key), { defaultValue: key })
     : (ChoiceKey.strict.literals as ReadonlyArray<string>).includes(key)
       ? t(codeKey("value", `ChoiceKey.${key}`), { defaultValue: key })
-      : (devicePrefName(t, key) ?? key);
+      : devicePrefName(t, key);
+const settingName = (t: Translate, key: string): string => knownSettingName(t, key) ?? key;
 
 /**
  * One thing the import from old Arroxy leaves behind, with the profile and
- * path it names; a setting's key and Settings' reason are codes, which
- * diagnostics keeps.
+ * path it names.  A refused setting names itself and why, where a Settings
+ * row names it; a whole layer refused (`defaults`, `device`) names neither,
+ * since no one row holds it.
  */
 export const importLeftText = (
   t: Translate,
@@ -511,6 +556,7 @@ export const importLeftText = (
     readonly profile?: string;
     readonly path?: string;
     readonly setting?: string;
+    readonly reason?: string;
   },
 ): string => {
   const say = (key: string, defaultValue: string, values: { [param: string]: unknown } = {}) =>
@@ -530,13 +576,21 @@ export const importLeftText = (
       name,
     });
   }
-  const what = t(codeKey("value", `ImportLeft.${l.code}`), { defaultValue: l.code });
   const about = [
     ...(l.profile === undefined
       ? []
       : [say("profile", `profile “${l.profile}”`, { profile: l.profile })]),
     ...(l.path === undefined ? [] : [l.path]),
   ].join(", ");
+  const refused =
+    l.code === "refused" && l.setting !== undefined ? knownSettingName(t, l.setting) : undefined;
+  if (refused !== undefined) {
+    const why = l.reason ?? "";
+    return about === ""
+      ? say("refused", `${refused}: ${why}`, { name: refused, why })
+      : say("refused_about", `${refused} (${about}): ${why}`, { name: refused, about, why });
+  }
+  const what = t(codeKey("value", `ImportLeft.${l.code}`), { defaultValue: l.code });
   return about === "" ? what : say("about", `${what} (${about})`, { what, about });
 };
 
@@ -652,6 +706,65 @@ export const importedText = (
   return [l.news, l.failed, l.came, l.folder, l.subfolder, l.left].filter(
     (line): line is string => line !== undefined,
   );
+};
+
+/**
+ * The line Settings shows under a setting's name, which the CLI's `setting
+ * show` and `setting list` print under it too: the catalog's hint, or while
+ * the setting waits for the user's answer (`unset: "unanswered"`), the one
+ * that says so; undefined for a setting the catalog gives no hint, and for
+ * one this computer can't apply or someone else manages, which each client
+ * says in its own words instead.
+ */
+export const settingHintText = (
+  t: Translate,
+  r: {
+    readonly ref: { readonly key: string };
+    readonly unset?: string;
+    readonly unsupported?: string;
+    readonly managedBy?: string;
+  },
+): string | undefined => {
+  if (r.unsupported !== undefined || r.managedBy !== undefined) return undefined;
+  const hint = (suffix: string) =>
+    t(codeKey("setting", `${r.ref.key}${suffix}`), { defaultValue: "" }) || undefined;
+  return (r.unset === "unanswered" ? hint("Unanswered") : undefined) ?? hint("Hint");
+};
+
+/**
+ * A setting's value in the words Settings shows it in, for the values it
+ * shows as words: a switch, a level of Go easy on sites or of converting on
+ * the graphics card, where sign-ins come from and when they are used, how
+ * Arroxy connects, and the speed limit in MB/s, the unit its field takes,
+ * in `lang`; undefined for any other, which a client shows as it is.
+ */
+export const settingValueText = (
+  t: Translate,
+  lang: string,
+  key: string,
+  value: unknown,
+): string | undefined => {
+  if (typeof value === "boolean")
+    return t(codeKey("choice", value ? "on" : "off"), { defaultValue: String(value) });
+  if (
+    (key === "gentle" || key === "encoder" || key === "sign_in_mode" || key === "sign_in_use") &&
+    typeof value === "string"
+  )
+    return t(codeKey("choice", `${key}.${value}`), { defaultValue: value });
+  // The route by its tag; a proxy with its address.
+  const route = value as { readonly _tag?: unknown; readonly url?: unknown } | null;
+  if (key === "route" && typeof route?._tag === "string")
+    return t(codeKey("choice", `route.${route._tag}`), {
+      url: typeof route.url === "string" ? route.url : "",
+      defaultValue: route._tag,
+    });
+  if (key === "speed_limit" && typeof value === "number")
+    return new Intl.NumberFormat(lang, {
+      style: "unit",
+      unit: "megabyte-per-second",
+      maximumFractionDigits: 3,
+    }).format(value / 1_000_000);
+  return undefined;
 };
 
 /**

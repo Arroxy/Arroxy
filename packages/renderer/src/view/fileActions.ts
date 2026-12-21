@@ -1,0 +1,129 @@
+// The actions on a downloaded file as the window offers them: a row's menu
+// groups them by what they come to, and the side pane drafts the add one is
+// (screens/actions).  The core composes each action and sorts its draft
+// (`plan`'s `outcome` and `also`); this only fills and arranges.
+import { forward } from "@arroxy/contract/decode";
+import { fillSlots } from "@arroxy/client/slots";
+import type { Action, Fill, Plan, Result } from "@/store";
+import { slotOf, slotValue } from "./slots";
+
+type Obj = { readonly [k: string]: unknown };
+/** A pass a layer beneath adds to the copy, as `plan` names it, with what turns it off. */
+export type Also = NonNullable<Plan["planned"][number]["also"]>[number];
+
+/**
+ * A result's actions on its file, as its menu shows them: the copies, then
+ * the changes to this file, in the core's order; `away`, the file's state
+ * that disables them, when one does (a remake under way disables its own
+ * alone, not the file), and `find`, the record's way to find
+ * the file then (Find it, Point at the file).
+ */
+export const fileActions = (actions: ReadonlyArray<Action>) => {
+  const onFile = actions.filter((a) => a.outcome !== undefined);
+  const copies = onFile.filter((a) => a.outcome === "copy");
+  const remakes = onFile.filter((a) => a.outcome === "in_place");
+  // The file's own state disables every action, copies too; a remake under
+  // way holds the remakes alone (`being_made`), and the file is there.
+  const away =
+    copies.find((a) => a.unavailable !== undefined)?.unavailable ??
+    remakes.find((a) => a.unavailable !== undefined && a.unavailable !== "being_made")?.unavailable;
+  return {
+    copies,
+    remakes,
+    away,
+    find:
+      away === undefined
+        ? []
+        : actions.filter((a) => a.code === "find_it" || a.code === "pick_result_file"),
+  };
+};
+
+/**
+ * Why an action's pane can't act now: the file's state the core lists its
+ * action `unavailable` with, or that it lists it no more in (a file sent to
+ * the trash lists none), `removed` once the result is gone, and
+ * `not_offered` when the file is there and its result no longer lists it.
+ */
+export type NotNow = Result["state"] | "removed" | "not_offered";
+
+/**
+ * The action an open pane sends, read from `live`, the result as the core
+ * holds it now (undefined until it is read, null once it is gone), by the
+ * code of the action `read`, the menu's read, opened: its call names the
+ * result's revision now, so a remake elsewhere doesn't make it a skip.
+ * `why` says why it can't act now; the pane keeps the last action it had.
+ */
+export const actionNow = (
+  code: string,
+  read: { readonly action: Action; readonly result: Result },
+  live: Result | null | undefined,
+): { action: Action; result: Result; why: NotNow | undefined } => {
+  if (live === undefined) return { ...read, why: undefined };
+  if (live === null) return { ...read, why: "removed" };
+  const action = live.actions?.find((a) => a.code === code);
+  return action === undefined
+    ? {
+        action: read.action,
+        result: live,
+        why: live.state === "present" ? "not_offered" : live.state,
+      }
+    : { action, result: live, why: action.unavailable };
+};
+
+/** The choices the action's call sets itself, at its `choices` slot. */
+export const ownChoices = (a: Action): Obj =>
+  (slotValue(a, slotOf(a, "choices")) as Obj | undefined) ?? {};
+
+/**
+ * The add an action's pane sends and plans: the action's call with the
+ * person's choices over the call's own at its `choices` slot (client
+ * `fillSlots`), so what `plan` sorts is what Make copy or Change file sends;
+ * `shown`, the choices the pane's rows show, the call's own among them.
+ */
+export const actionDraft = (a: Action, choices: Obj) => {
+  const filled = fillSlots(a as never, { choices }, (p) => p);
+  const fills = ("fills" in filled ? filled.fills : []) as ReadonlyArray<Fill>;
+  const { payload } = forward(a.call as never, fills as never);
+  return {
+    fills,
+    plan: { of: { _tag: "add", ...payload } },
+    shown: { ...ownChoices(a), ...choices },
+  };
+};
+
+/**
+ * The passes the pane lists, as the plan names them, less those whose
+ * choices the pane shows as rows, and those that only repeat the action's
+ * own choices (`own`, the call's; `draft`, the person's, which may hold the
+ * call's own values unchanged), which the plan
+ * names as the layer's since its call names no action; `off`, the add's
+ * own choices turn it off now (the plan gives what turns it on again).
+ */
+export const alsoShown = (
+  planned: ReadonlyArray<Also>,
+  shown: ReadonlyArray<string>,
+  own: Obj = {},
+  draft: Obj = {},
+): ReadonlyArray<{ readonly row: Also; readonly off: boolean }> =>
+  planned
+    .filter((a) => !a.choices.every((k) => shown.includes(k)))
+    .filter(
+      (a) =>
+        a.on !== undefined ||
+        !a.choices.every(
+          (k) =>
+            Object.hasOwn(own, k) &&
+            (!Object.hasOwn(draft, k) || JSON.stringify(draft[k]) === JSON.stringify(own[k])),
+        ),
+    )
+    .map((row) => ({ row, off: row.on !== undefined }));
+
+/**
+ * The draft with a pass turned off, its `off` values written in the add's
+ * own choices, or on again, its `on` values written; the person's other
+ * choices stay.
+ */
+export const turned = (draft: Obj, r: { readonly row: Also; readonly off: boolean }): Obj => ({
+  ...draft,
+  ...(r.off ? (r.row.on ?? {}) : r.row.off),
+});

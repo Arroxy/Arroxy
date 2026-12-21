@@ -21,7 +21,7 @@ test.each([
   async (scenario, screen) => {
     const { page } = await journey(browser, scenario, { locale: "fr" });
     await page
-      .locator("[data-slot=sidebar] [data-sidebar=menu-button]:not([data-coming])")
+      .locator("[data-slot=sidebar] [data-sidebar=menu-button]:not([data-coming-menu])")
       .nth(screen)
       .click();
     await page.locator("#main [role=row][data-key], [role=grid] [role=row]").first().waitFor();

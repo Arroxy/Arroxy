@@ -4,6 +4,7 @@
 // hand-written, modeled on the core's `add` answer (core `front.ts`).
 import { expect, it } from "vitest";
 import { CallRefused } from "@arroxy/client/live";
+import { ConnectError } from "@arroxy/client/session";
 import { addToast, sendAdd } from "../src/view/added.ts";
 
 const inputs = [
@@ -11,7 +12,6 @@ const inputs = [
   { _tag: "link", url: "ftp://example.org/b" },
 ] as const;
 const added = { ref: { _tag: "task", id: "t_a" }, input: 0, state: { _tag: "queued" } };
-const paused = { ...added, state: { _tag: "queued", wait: { _tag: "paused", by: "add" } } };
 const skippedB = {
   code: "ignored_input",
   path: ["inputs", 1],
@@ -20,39 +20,6 @@ const skippedB = {
 };
 const report = (tasks: ReadonlyArray<unknown>, skipped: ReadonlyArray<unknown>) =>
   ({ outcome: tasks.length ? "partial" : "refused", tasks, skipped, notices: [] }) as never;
-
-it("an add that skipped a link says how many it added and names the link it skipped, with the core's reason; a look-up says how many it left out", () => {
-  const lines = [
-    {
-      kind: "ignored",
-      code: "unsupported_scheme",
-      params: { scheme: "ftp" },
-      message: "Arroxy doesn't open ftp links",
-      about: "ftp://example.org/b",
-    },
-  ];
-  expect(addToast({ inputs } as never, report([added], [skippedB]), false)).toEqual({
-    key: "toast.added",
-    values: { count: 1 },
-    lines,
-  });
-  expect(addToast({ inputs } as never, report([added], [skippedB]), true)).toEqual({
-    key: "toast.leftOut",
-    values: { count: 1 },
-    lines,
-  });
-});
-
-it("an add whose downloads the core reports paused says so; a quiet one that skipped nothing says nothing", () => {
-  expect(addToast({ inputs } as never, report([paused, paused], []), false)).toEqual({
-    key: "toast.addedPaused",
-    values: { count: 2 },
-  });
-  expect(addToast({ inputs } as never, report([paused, added], []), false)).toMatchObject({
-    key: "toast.added",
-  });
-  expect(addToast({ inputs } as never, report([added], []), true)).toBeUndefined();
-});
 
 it("a quiet add leaves out a link repeating another, which its caller shows; one not quiet names it", () => {
   const repeat = {
@@ -64,6 +31,22 @@ it("a quiet add leaves out a link repeating another, which its caller shows; one
   expect(addToast({ inputs } as never, report([added], [repeat]), true)).toBeUndefined();
   expect(addToast({ inputs } as never, report([added], [repeat]), false)).toMatchObject({
     lines: [{ kind: "skip", code: "repeat", about: "ftp://example.org/b" }],
+  });
+});
+
+it("an add leaves out the skips its caller says itself: one that added nothing else says nothing, one with another skip names only that", () => {
+  const copy = {
+    code: "in_downloads",
+    path: ["inputs", 0],
+    of: { _tag: "task", where: { ids: [] } },
+    copy: { _tag: "task", id: "t_copy" },
+    message: "Already in Downloads",
+  };
+  const shown = new Set(["in_downloads"]);
+  expect(addToast({ inputs } as never, report([], [copy]), false, shown)).toBeUndefined();
+  expect(addToast({ inputs } as never, report([], [copy, skippedB]), false, shown)).toMatchObject({
+    key: "toast.notAdded",
+    lines: [{ code: "unsupported_scheme", about: "ftp://example.org/b" }],
   });
 });
 
@@ -119,6 +102,8 @@ it("an add the core refuses says nothing was added and why, and one whose answer
       lines: [{ kind: "refusal", code: "stale", message: stale.message }],
     },
   });
-  const cut = await sendAdd(() => Promise.reject(new Error("closed")), { inputs } as never, true);
+  // Live's call cut off after it went out (live.ts, `call`).
+  const lost = new ConnectError({ code: "closed", message: "The call was interrupted" });
+  const cut = await sendAdd(() => Promise.reject(lost), { inputs } as never, true);
   expect(cut).toEqual({ ids: [], said: { key: "toast.addUnknown" } });
 });

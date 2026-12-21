@@ -12,8 +12,9 @@ import type { Micros } from "./time.ts";
 // The probe; the main output's fetch; each extra's own step: its subtitle
 // tracks' fetch, its thumbnail's fetch and SponsorBlock's segments; the
 // main output's pass (Media's, when its files need one), and its split
-// into chapters (the planner's `split`), which clients see as a pass; Media's files of
-// their own (subtitle files, the thumbnail as JPEG, the description, NFO);
+// into chapters (the planner's `split`), which clients see as a pass; one
+// `output` step for each of Media's files of their own (subtitle files, the
+// thumbnail as JPEG, the description, NFO), named by `StepRef.output`;
 // and the delivery (ARCHITECTURE.md, Tasks, "Steps are worked out").  Each
 // has an id of its own, which Sites, Media and the Dispatcher key by.  A
 // subtitles-only task's main fetch is its `subtitles` step.
@@ -25,7 +26,7 @@ export type StepKind =
   | "segments"
   | "pass"
   | "split"
-  | "files"
+  | "output"
   | "deliver";
 export const stepKinds: ReadonlyArray<StepKind> = [
   "probe",
@@ -35,12 +36,12 @@ export const stepKinds: ReadonlyArray<StepKind> = [
   "segments",
   "pass",
   "split",
-  "files",
+  "output",
   "deliver",
 ];
 // How the contract names a step: the extras' fetches are fetches, told
-// apart by the output they get; Media's files of their own and the split
-// into chapters are passes.
+// apart by the output they get; Media's files of their own, each its output
+// step, and the split into chapters are passes.
 export const contractStepOf = (
   k: StepKind,
 ): {
@@ -49,25 +50,41 @@ export const contractStepOf = (
 } =>
   k === "subtitles" || k === "thumbnail"
     ? { kind: "fetch", output: k }
-    : k === "files" || k === "split"
+    : k === "output" || k === "split"
       ? { kind: "pass" }
       : { kind: k };
 
 // A step is worked out, never stored: its task, the epoch it belongs to
 // and its kind name it (ARCHITECTURE.md, Tasks, "Steps are worked out").
+// `output`: which of Media's outputs an `output` step makes, its key in
+// `outputMakers`.
 // `on`: the entry a list task's probe step is about (a nested list's walk,
 // or an item entry's entry probe); absent, the task's own link.
 export interface StepRef {
   readonly task: string;
   readonly epoch: number;
   readonly kind: StepKind;
+  readonly output?: string;
   readonly on?: string;
+  // A playback's own step, which keeps retries apart from the task's real
+  // step of the same kind; `on` then names which playback.
+  readonly playing?: true;
 }
 // The task's own probe, never a list task's step about one of its entries
 // (nor the probe of a task a list added: its Sites caller says so).
 export const ownProbe = (s: StepRef) => s.kind === "probe" && s.on === undefined;
 export const stepId = (s: StepRef) =>
-  `${s.task}.${s.epoch}.${s.kind}${s.on === undefined ? "" : `.${s.on}`}`;
+  `${s.task}.${s.epoch}.${s.kind}${s.output === undefined ? "" : `.${s.output}`}${s.playing === true ? ".~play" : ""}${s.on === undefined ? "" : `.${s.on}`}`;
+
+// A step by name: its kind, an `output` step's `output:<key>`.  What Tasks
+// loops over, since each output is a step of its own.
+export type StepKey = Exclude<StepKind, "output"> | `output:${string}`;
+export const refOf = (task: string, epoch: number, name: StepKey): StepRef =>
+  name.startsWith("output:")
+    ? { task, epoch, kind: "output", output: name.slice("output:".length) }
+    : { task, epoch, kind: name as Exclude<StepKind, "output"> };
+export const nameOf = (s: StepRef): StepKey =>
+  s.kind === "output" ? `output:${s.output}` : (s.kind as Exclude<StepKind, "output">);
 
 // A coded thing as the front sends it: one of the contract's codes, with
 // that code's params in their encoded type.  The front puts both on the wire

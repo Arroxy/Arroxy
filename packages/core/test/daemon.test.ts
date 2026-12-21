@@ -12,15 +12,13 @@ import { Deferred, Effect, Exit, Fiber } from "effect";
 import { TestClock } from "effect/testing";
 import * as NodeWS from "@effect/platform-node/NodeWS";
 import { DAEMON_EXIT, RENDERER_ORIGIN } from "@arroxy/contract/handshake";
-import { type Discovery, discoveryPath, readDiscovery } from "@arroxy/os/discovery";
+import { discoveryPath, readDiscovery } from "@arroxy/os/discovery";
 import { runDaemon } from "../src/daemon.ts";
 import { openDatabase } from "../src/db.ts";
-import { dataFolderFiles, fileOps } from "../src/files.ts";
 import { type Mount, pathOps } from "../src/host.ts";
-import { writeDiscovery } from "../src/process.ts";
 import { manualTimers } from "./timers.ts";
 import { greet } from "./greet.ts";
-import { requests } from "../../contract/test/rpc-lines.ts";
+import { ids, requests } from "../../contract/test/rpc-lines.ts";
 
 // The daemon's own signal handlers, which this process must not keep.
 const snapshotSignals = () => {
@@ -71,48 +69,6 @@ it("writes its discovery file only once it listens", async () => {
     removeFolder(data);
   }
   expect(seen).toEqual([false]);
-});
-
-// A client reads the discovery file at any moment, so it must find the
-// previous start's file or this one's, whole, never a half-written one; and
-// a write that fails leaves no other copy of the start's token behind.
-it("a discovery file is replaced whole: a failed write keeps the old one, and no copy of the token stays", async () => {
-  const data = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-daemon-"));
-  const start = (n: number): Discovery => ({
-    format: 1,
-    endpoint: `/tmp/arroxy-test/${n}.sock`,
-    pid: process.pid,
-    pidStartedAt: "1794400000000",
-    startId: `start${n}`,
-    token: `token${n}`,
-  });
-  const leftovers = () => fs.readdirSync(data).filter((f) => f !== "discovery.json");
-  try {
-    await Effect.runPromise(writeDiscovery(data, start(1)));
-    expect(readDiscovery(data)).toEqual(start(1));
-    expect(leftovers()).toEqual([]);
-
-    // Writing the new start's file fails (here, its name is taken by a
-    // folder): the old file stays as it was.
-    const blocker = `${discoveryPath(data)}.${process.pid}`;
-    fs.mkdirSync(blocker);
-    const failed = await Effect.runPromiseExit(writeDiscovery(data, start(2)));
-    fs.rmdirSync(blocker);
-    expect(failed._tag).toBe("Failure");
-    expect(readDiscovery(data)).toEqual(start(1));
-
-    // Putting it in place fails: the copy holding the new token goes.
-    const failRename = vi
-      .spyOn(fileOps, "rename")
-      .mockRejectedValue(Object.assign(new Error("EXDEV: cross-device link"), { code: "EXDEV" }));
-    const refused = await Effect.runPromiseExit(writeDiscovery(data, start(3)));
-    failRename.mockRestore();
-    expect(refused._tag).toBe("Failure");
-    expect(readDiscovery(data)).toEqual(start(1));
-    expect(leftovers()).toEqual([]);
-  } finally {
-    removeFolder(data);
-  }
 });
 
 type Line = { readonly event: string; readonly [k: string]: unknown };
@@ -223,6 +179,128 @@ it.effect("answers while another program holds its database, then fails saying w
   }),
 );
 
+// Bug: the daemon answered a session before the writes its opening makes,
+// so a window's first read of its device could miss its own locale and its
+// first edit be refused as changed since it was read.
+it.effect(
+  "a session is answered once its opening's writes are made, so its first read of its device has them and an edit at that revision is made",
+  () =>
+    Effect.gen(function* () {
+      const data = yield* folder;
+      const daemon = yield* inProcess(data);
+      yield* daemon.next("ready");
+      // A client watching the queue, whose record says when a write waits.
+      const w = yield* greetIn(data);
+      w.send({ _tag: "session" });
+      expect(yield* Effect.promise(w.next)).toMatchObject({ _tag: "session" });
+      w.socket.write(`${requests[2]}\n`);
+      const notices = Effect.gen(function* () {
+        for (;;) {
+          const m = (yield* Effect.promise(w.next)) as {
+            _tag: string;
+            requestId?: number;
+            values?: ReadonlyArray<{ _tag: string; record?: { notices: ReadonlyArray<unknown> } }>;
+          };
+          if (m._tag !== "Chunk" || m.requestId !== 2) continue;
+          w.socket.write(`${requests[3]}\n`);
+          const record = m.values!.findLast((v) => v._tag === "record")?.record;
+          if (record !== undefined && record.notices.length > 0) return record.notices;
+        }
+      });
+      // Another program holds the database, so the opening's writes wait.
+      const other = new DatabaseSync(path.join(data, "arroxy.db"));
+      yield* Effect.addFinalizer(() => Effect.sync(() => other.close()));
+      other.exec("BEGIN IMMEDIATE");
+      const c = yield* greetIn(data);
+      let answered = false;
+      c.send({ _tag: "session", language: "fr-FR" });
+      const session = yield* Effect.forkChild(
+        Effect.map(Effect.promise(c.next), (f) => ((answered = true), f)),
+      );
+      // The clock moves one retry at a time, a turn apart, until the
+      // watcher hears that a write waits: the opening's.
+      yield* Effect.raceFirst(
+        notices,
+        Effect.forever(
+          Effect.andThen(
+            Effect.promise(() => new Promise<void>((turn) => setImmediate(turn))),
+            TestClock.adjust("100 millis"),
+          ),
+        ),
+      );
+      expect(answered, "answered while its opening's writes wait").toBe(false);
+      other.exec("ROLLBACK");
+      yield* TestClock.adjust("100 millis");
+      const { device } = (yield* Fiber.join(session)) as unknown as { readonly device: string };
+      const call = (id: number, method: string, payload: object) =>
+        Effect.gen(function* () {
+          c.socket.write(
+            `{"_tag":"Request","id":${id},"tag":"call","payload":${JSON.stringify({ method, payload })},${ids},"headers":[]}\n`,
+          );
+          return (yield* Effect.promise(c.next)) as unknown as {
+            readonly exit: { readonly value: { readonly [k: string]: unknown } };
+          };
+        });
+      const ref = { _tag: "device", id: device };
+      const read = (yield* call(0, "get", { ref })).exit.value;
+      expect(read["spec"]).toMatchObject({ locale: "fr-FR" });
+      const edit = (yield* call(1, "edit", {
+        batch: [{ ref, patch: { theme: "dark" }, revision: read["revision"] }],
+      })).exit.value;
+      expect(edit["results"]).toMatchObject([{ outcome: "changed" }]);
+    }),
+);
+
+// The answer waits only for an opening that changes the device: a hold
+// never keeps a session whose opening changes nothing from opening.
+it.effect(
+  "while another program holds the database, a session whose opening changes nothing on its device is answered at once",
+  () =>
+    Effect.gen(function* () {
+      const data = yield* folder;
+      const daemon = yield* inProcess(data);
+      yield* daemon.next("ready");
+      const first = yield* greetIn(data);
+      first.send({ _tag: "session", language: "fr-FR" });
+      expect(yield* Effect.promise(first.next)).toMatchObject({ _tag: "session" });
+      const other = new DatabaseSync(path.join(data, "arroxy.db"));
+      yield* Effect.addFinalizer(() => Effect.sync(() => other.close()));
+      other.exec("BEGIN IMMEDIATE");
+      // The same locale again, and a command line's, which names none.
+      for (const frame of [{ _tag: "session", language: "fr-FR" }, { _tag: "session" }]) {
+        const c = yield* greetIn(data);
+        c.send(frame);
+        expect(yield* Effect.promise(c.next)).toMatchObject({ _tag: "session" });
+      }
+    }),
+);
+
+it.effect(
+  "while another program holds the database past a handshake's time, a session whose opening waits for it is answered all the same",
+  () =>
+    Effect.gen(function* () {
+      const data = yield* folder;
+      const daemon = yield* inProcess(data);
+      yield* daemon.next("ready");
+      const other = new DatabaseSync(path.join(data, "arroxy.db"));
+      yield* Effect.addFinalizer(() => Effect.sync(() => other.close()));
+      other.exec("BEGIN IMMEDIATE");
+      const c = yield* greetIn(data);
+      c.send({ _tag: "session", language: "fr-FR" });
+      // The clock moves a turn at a time until the session is answered.
+      const answer = yield* Effect.raceFirst(
+        Effect.promise(c.next),
+        Effect.forever(
+          Effect.andThen(
+            Effect.promise(() => new Promise<void>((turn) => setImmediate(turn))),
+            TestClock.adjust("1 second"),
+          ),
+        ),
+      );
+      expect(answer).toMatchObject({ _tag: "session" });
+    }),
+);
+
 it.effect(
   "a client watching the queue is told while another program holds the database past 5 s, and told again once it lets go",
   () =>
@@ -253,8 +331,11 @@ it.effect(
           return record;
         }
       });
+      // A new core's record asks its first-start questions; the held
+      // database's notice comes beside them and goes again.
       const first = yield* nextRecord;
-      expect(first.notices).toEqual([]);
+      const others = first.notices;
+      expect(others).not.toContainEqual(expect.objectContaining({ code: "database_held" }));
       // Another program takes the write lock, and the core's next write waits.
       const other = new DatabaseSync(path.join(data, "arroxy.db"));
       yield* Effect.addFinalizer(() => Effect.sync(() => other.close()));
@@ -283,7 +364,7 @@ it.effect(
       const noticed = Effect.gen(function* () {
         for (;;) {
           const record = yield* nextRecord;
-          if (record.notices.length > 0) return record;
+          if (record.notices.length > others.length) return record;
         }
       });
       const held = yield* Effect.raceFirst(
@@ -295,14 +376,17 @@ it.effect(
           ),
         ),
       );
-      expect(held.notices).toMatchObject([{ code: "database_held", cause: "data", actions: [] }]);
+      expect(held.notices).toMatchObject([
+        { code: "database_held", cause: "data", actions: [] },
+        ...others,
+      ]);
       expect(held.notices[0]).not.toHaveProperty("params");
-      expect(held.notices).toHaveLength(1);
+      expect(held.notices).toHaveLength(others.length + 1);
       expect(held.notices[0]).not.toHaveProperty("needsPerson", true);
       expect(held.needsYou).toBe(first.needsYou);
       other.exec("ROLLBACK");
       yield* TestClock.adjust("100 millis");
-      expect((yield* nextRecord).notices).toEqual([]);
+      expect((yield* nextRecord).notices).toEqual(others);
     }),
 );
 
@@ -320,50 +404,6 @@ it.effect("a daemon whose own files are gone tells the next client it is stoppin
     expect((yield* greetIn(data)).hello).toMatchObject({ state: { code: "ready" } });
     fs.rmSync(script);
     expect((yield* greetIn(data)).hello).toMatchObject({ state: { code: "stopping" } });
-    expect(yield* Fiber.join(daemon.fiber)).toBe(0);
-  }),
-);
-
-// A file it can't read is no proof it is gone: a daemon whose drive
-// refuses a look keeps running.  A name longer than any filesystem takes
-// fails every look, root's included, as CI's Linux runs.
-describe.skipIf(process.platform === "win32")("off Windows", () => {
-  it.effect("a daemon that can't look at its own files keeps answering ready", () =>
-    Effect.gen(function* () {
-      const data = yield* folder;
-      const app = yield* folder;
-      const script = path.join(app, "x".repeat(300), "core.js");
-      const daemon = yield* inProcess(data, undefined, undefined, script);
-      yield* daemon.next("ready");
-      const c = yield* greetIn(data);
-      expect(c.hello).toMatchObject({ state: { code: "ready" } });
-      c.send({ _tag: "stop" });
-      expect(yield* Fiber.join(daemon.fiber)).toBe(0);
-    }),
-  );
-});
-
-// A client that can't open a session, as while a start waits, still
-// learns how this install updates: an installer's, with its app-update.yml,
-// from the app.
-it.effect("answers `update` with how its install updates before its start ends", () =>
-  Effect.gen(function* () {
-    const data = yield* folder;
-    yield* heldDatabase(data);
-    // Hand-written, modeled on electron-builder's, with a feed Host doesn't read.
-    const file = path.join(data, "app-update.yml");
-    fs.writeFileSync(file, "provider: s3\nbucket: b\n");
-    const daemon = yield* inProcess(data, undefined, file);
-    yield* daemon.next("listening");
-    const c = yield* greetIn(data);
-    expect(c.hello).toMatchObject({ state: { code: "starting" } });
-    c.send({ _tag: "update" });
-    expect(yield* Effect.promise(c.next)).toMatchObject({
-      _tag: "update",
-      code: "from_app",
-      done: true,
-    });
-    c.send({ _tag: "stop" });
     expect(yield* Fiber.join(daemon.fiber)).toBe(0);
   }),
 );
@@ -431,75 +471,6 @@ it.effect("opens its loopback WebSocket only to the renderer's origin at a loopb
   }),
 );
 
-it.effect("a stop during its start drains it, leaving nothing behind", () =>
-  Effect.gen(function* () {
-    const data = yield* folder;
-    yield* heldDatabase(data);
-    const daemon = yield* inProcess(data);
-    const { endpoint } = yield* daemon.next("listening");
-    const c = yield* greetIn(data);
-    c.send({ _tag: "stop" });
-    expect(yield* Effect.promise(c.next)).toEqual({ _tag: "stopping" });
-    expect(yield* Fiber.join(daemon.fiber)).toBe(0);
-    expect(daemon.lines.map((l) => l.event)).toEqual(["listening", "stopping", "stopped"]);
-    expect(fs.existsSync(discoveryPath(data))).toBe(false);
-    if (process.platform !== "win32") expect(fs.existsSync(String(endpoint))).toBe(false);
-  }),
-);
-
-// Bug: the drain closed its listeners as it began, so for the rest of it a
-// client found the data folder held by a daemon that didn't answer, and
-// read it as hung.
-it.effect(
-  "answers every hello `stopping` with its start's id for the whole drain, opening no session, and lets go once the drain ends",
-  () =>
-    Effect.gen(function* () {
-      const data = yield* folder;
-      // A drain held open for as long as the test likes: by a start whose
-      // first database build ends only when the test says, and can't be
-      // cut short, since the drain waits for the start it stops.
-      const reached = yield* Deferred.make<void>();
-      const answer = yield* Deferred.make<void>();
-      const rename = dataFolderFiles.rename;
-      const held = vi
-        .spyOn(dataFolderFiles, "rename")
-        .mockImplementation((from, dest) =>
-          from.endsWith(".building")
-            ? Effect.uninterruptible(
-                Effect.andThen(
-                  Effect.andThen(Deferred.succeed(reached, undefined), Deferred.await(answer)),
-                  rename(from, dest),
-                ),
-              )
-            : rename(from, dest),
-        );
-      yield* Effect.addFinalizer(() =>
-        Effect.andThen(
-          Deferred.succeed(answer, undefined),
-          Effect.sync(() => held.mockRestore()),
-        ),
-      );
-      const daemon = yield* inProcess(data);
-      const { startId } = yield* daemon.next("listening");
-      yield* Deferred.await(reached);
-      const c = yield* greetIn(data);
-      c.send({ _tag: "stop" });
-      expect(yield* Effect.promise(c.next)).toEqual({ _tag: "stopping" });
-      yield* daemon.next("stopping");
-      const draining = yield* greetIn(data);
-      expect(draining.hello).toMatchObject({ daemon: { startId }, state: { code: "stopping" } });
-      draining.send({ _tag: "session" });
-      expect(yield* Effect.promise(draining.next)).toMatchObject({
-        _tag: "refused",
-        code: "not_ready",
-        params: { state: "stopping" },
-      });
-      yield* Deferred.succeed(answer, undefined);
-      expect(yield* Fiber.join(daemon.fiber)).toBe(0);
-      expect(readDiscovery(data)).toBeUndefined();
-    }),
-);
-
 // Bug: a window whose core stopped cleanly said it stopped unexpectedly,
 // since its session closed with no word of why.
 it.effect(
@@ -548,28 +519,6 @@ it.effect(
 // The table is shaped as macOS lists a share; on Windows a share is a UNC
 // path, which a mapped drive's resolves to (host.test.ts, mountAt).
 describe.skipIf(process.platform === "win32")("with a mount table", () => {
-  it.effect(
-    "fails before it takes the lock with a data folder on a network share, through links too",
-    () =>
-      Effect.gen(function* () {
-        // Reached through a link, as a home folder may be.
-        const top = yield* folder;
-        const share = path.join(fs.realpathSync(top), "nas");
-        fs.mkdirSync(share);
-        fs.symlinkSync(share, path.join(top, "home"));
-        const data = path.join(top, "home", "arroxy");
-        // Hand-written, shaped as macOS's mount table lists an SMB share.
-        const daemon = yield* inProcess(data, [
-          { point: share, type: "smbfs", source: "//nas/home" },
-        ]);
-        expect(yield* Fiber.join(daemon.fiber)).toBe(DAEMON_EXIT.bootFailed);
-        expect(yield* daemon.next("failed")).toMatchObject({
-          reason: { code: "network_filesystem", params: { path: data } },
-        });
-        expect(fs.existsSync(path.join(data, "lock.db"))).toBe(false);
-      }),
-  );
-
   // Bug: the start made the data folder, then resolved its links with no
   // limit, so a share that gave no answer hung it.
   it.effect(

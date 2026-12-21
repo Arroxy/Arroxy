@@ -1,5 +1,6 @@
 // The window's screens, and how a screen shows another one.
 import { createContext, useContext } from "react";
+import type { Action, Result } from "@/store";
 
 export type Screen =
   | "queue"
@@ -22,6 +23,12 @@ export type At = {
   /** With `coming`: the page opens with its vote's question showing. */
   readonly ask?: boolean;
   readonly settings?: SettingsAt;
+  /** With `queue`: the download whose details open, such as the copy Watch's Already in Downloads shows. */
+  readonly task?: string;
+  /** With `signIns`: the site whose row shows, as a sign-in's Sign in on Sites names it. */
+  readonly site?: string;
+  /** With `signIns`: Sign in to a site… opens, as Choose sites does. */
+  readonly search?: boolean;
 };
 /** Where Settings opens: see `At.settings`. */
 export type SettingsAt = "defaults" | "route" | "about" | "encoders" | `site_key.${string}`;
@@ -70,3 +77,15 @@ export const NotesPaneCtx = createContext<{ readonly open: boolean; readonly sho
   show: () => {},
 });
 export const useNotesPane = () => useContext(NotesPaneCtx);
+
+/**
+ * An action on a downloaded file in the side pane (screens/actions), which
+ * a row's menu opens beside any screen: the action and the result it acts on,
+ * as the menu read them; the pane follows the result from there.
+ */
+export type ActionShown = { readonly action: Action; readonly result: Result };
+export const ActionPaneCtx = createContext<{
+  readonly shown: ActionShown | undefined;
+  readonly show: (a: ActionShown) => void;
+}>({ shown: undefined, show: () => {} });
+export const useActionPane = () => useContext(ActionPaneCtx);

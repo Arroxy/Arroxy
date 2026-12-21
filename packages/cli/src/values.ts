@@ -48,13 +48,15 @@ export const usageSay = (
 ) => usage(() => say(key, typeof values === "function" ? values() : values));
 
 // `--set key=<JSON>`, every value a flag can't type, its key as the flag
-// names it or as the contract does.
+// names it or as the contract does; a bare `none`, the contract's word for
+// a choice off on a task, as it is.
 export const setPairs = (pairs: ReadonlyArray<string>) =>
   Effect.forEach(pairs, (p) => {
     const i = p.indexOf("=");
     if (i <= 0) return usageSay("values.setTakes", { form: "key=<JSON>", given: p });
+    const text = p.slice(i + 1);
     return Effect.try({
-      try: () => [keyOf(p.slice(0, i)), JSON.parse(p.slice(i + 1))] as const,
+      try: () => [keyOf(p.slice(0, i)), text === "none" ? text : JSON.parse(text)] as const,
       catch: () => p,
     }).pipe(Effect.catch(() => usageSay("values.setNotJson", { key: p.slice(0, i) })));
   });

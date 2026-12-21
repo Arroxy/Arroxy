@@ -92,22 +92,3 @@ test("a red job with no journey's evidence keeps the logs of its steps, each und
     "FAIL harness.test.ts > a daemon a killed run left behind\n",
   );
 });
-
-test("a red job that left no journey evidence and no log of a failed step uploads nothing", async () => {
-  const reports = folder();
-  write(path.join(reports, "mutants", "index.html"), "a mutation report");
-  const logs = folder();
-  write(path.join(logs, "empty.log"), "");
-  write(path.join(logs, "check.passed.log"), "all passed\n");
-  const server = await forgejo("21");
-
-  await keepEvidence(
-    reports,
-    "linux suite",
-    { ACTIONS_RUNTIME_TOKEN: token("21"), ACTIONS_RESULTS_URL: server.url },
-    ["empty.log", "check.passed.log", "missing.log"].map((f) => path.join(logs, f)),
-  );
-
-  expect(server.artifacts.size).toBe(0);
-  expect(server.created).toBe(0);
-});

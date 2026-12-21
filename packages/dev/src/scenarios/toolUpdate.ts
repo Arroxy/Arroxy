@@ -288,6 +288,7 @@ export const pasteToolSetup: Scenario = {
     "a new install's first paste, its look-up waiting while yt-dlp is set up, its download stalled halfway",
   daemon: ytdlp(() => {}),
   looksOut: { levers: [["stall", `/tools/${archiveOf("yt-dlp", "1")}`, HALF]] },
+  window: true,
   build: (ctx) =>
     pasteHeld(
       ctx,
@@ -304,5 +305,6 @@ export const pasteToolRetry: Scenario = {
     fs.rmSync(path.join(toolsSiteFolder(folder), archiveOf("yt-dlp", "1"))),
   ),
   looksOut: {},
+  window: true,
   build: (ctx) => pasteHeld(ctx, "on yt-dlp's retry", (h) => h["code"] === "tool_retry"),
 };

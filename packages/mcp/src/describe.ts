@@ -101,11 +101,14 @@ const typeView = (t: TypeInfo): Obj => ({
     ref: v.ref.map(brief),
     fields: v.spec.map(brief),
   })),
+  // An action only a notice of the record offers says so: get the record
+  // to find the notice that has it.
   actions: t.actions.map((a) => ({
     code: a.code,
     message: a.message,
     carries: a.carries,
     params: a.params.map((p) => p.key),
+    ...(a.onNotice === true ? { onNotice: true } : {}),
   })),
 });
 
@@ -117,7 +120,9 @@ const nothing = (what: string, near: ReadonlyArray<string>): Obj => ({
 /**
  * `describe {type}`, and with `path` the one field, filter or action it
  * names: `["filters", key, ...parts]`, `["fields", key, ...parts]` or
- * `["actions", code, ...params]`.  `type` may also be `choices`.
+ * `["actions", code, ...params]`, or a section alone, all it holds: a
+ * type's fields as each variant of its ref has them.
+ * `type` may also be `choices`.
  */
 export const describeType = (
   view: SchemaView,
@@ -139,6 +144,17 @@ export const describeType = (
   if (t === undefined) return nothing("record type", [...view.types.map((x) => x.type), "choices"]);
   if (path === undefined || path.length === 0) return typeView(t);
   const [section, key, ...rest] = path;
+  if (section !== "filters" && section !== "fields" && section !== "actions")
+    return nothing("section", SECTIONS);
+  // A section alone: all it holds, the fields by variant as the type's view lists them.
+  if (key === undefined) {
+    const view = typeView(t);
+    return section === "actions"
+      ? { type: t.type, actions: view["actions"] }
+      : section === "filters"
+        ? { type: t.type, filters: (t.filters ?? []).map(brief) }
+        : { type: t.type, variants: view["variants"] };
+  }
   if (section === "actions") {
     const a = t.actions.find((x) => x.code === key);
     if (a === undefined)
@@ -147,7 +163,13 @@ export const describeType = (
         t.actions.map((x) => x.code),
       );
     if (rest.length === 0)
-      return { action: a.code, message: a.message, carries: a.carries, params: a.params.map(full) };
+      return {
+        action: a.code,
+        message: a.message,
+        carries: a.carries,
+        params: a.params.map(full),
+        ...(a.onNotice === true ? { onNotice: true } : {}),
+      };
     const p = a.params.find((x) => x.key === rest[0]);
     if (p === undefined)
       return nothing(
@@ -156,13 +178,7 @@ export const describeType = (
       );
     return narrowed(p, rest.slice(1), `${a.code} ${p.key}`);
   }
-  if (section !== "filters" && section !== "fields") return nothing("section", SECTIONS);
   const fields = section === "filters" ? (t.filters ?? []) : t.variants.flatMap((v) => v.spec);
-  if (key === undefined)
-    return nothing(
-      "field",
-      fields.map((f) => f.key),
-    );
   const f = fields.find((x) => x.key === key);
   if (f === undefined)
     return nothing(

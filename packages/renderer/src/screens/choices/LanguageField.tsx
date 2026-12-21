@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { knownLanguage } from "@arroxy/client/names";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -30,7 +31,14 @@ export function LanguageField({
 }) {
   const x = useText();
   const [query, setQuery] = useState("");
-  const options = languageOptions(x.name.language, { own: x.lang, site, picked, query });
+  const known = useMemo(() => knownLanguage(x.lang), [x.lang]);
+  const options = languageOptions(known, {
+    own: x.lang,
+    site,
+    picked,
+    query,
+    unnamed: x.name.language,
+  });
   const tick = (tag: string, on: boolean) => {
     const next = on ? [...picked, tag] : picked.filter((t) => t !== tag);
     set(next.length === 0 ? undefined : next);

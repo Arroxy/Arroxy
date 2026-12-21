@@ -107,9 +107,10 @@ test("Send feedback on a screen's crash opens the form with the crash already in
       throw new Error("drawing failed");
     };
   });
+  await page.getByRole("navigation").getByRole("button", { name: "Coming soon" }).click();
   await page
-    .getByRole("navigation")
-    .getByRole("button", { name: /^Library/ })
+    .getByRole("menu")
+    .getByRole("menuitem", { name: /^Library/ })
     .click();
   const alert = page.locator("#main").getByRole("alert").filter({ hasText: stopped });
   await alert.getByRole("button", { name: "Send feedback" }).click();

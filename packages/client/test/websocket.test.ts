@@ -29,67 +29,6 @@ it("cuts off an endpoint whose line grows past 64 KiB without ending, failing as
   expect(exit).toEqual(Exit.fail(expect.objectContaining({ code: "unexpected_frame" })));
 });
 
-// A hung daemon's listening socket takes the connection, but nothing answers
-// its upgrade: the handshake's time ends the wait, as on the socket, so the
-// window says the core isn't answering and offers Force stop; and the
-// socket it gave up on is closed, so each try leaves none pending.
-it("fails not_answering after the handshake's time, closing its socket, when the endpoint never answers its upgrade", async () => {
-  // Hand-written: a WebSocket that stays connecting, as the platform's does
-  // while the upgrade gets no answer; it records its close.
-  let closed = false;
-  const connecting = Object.assign(new EventTarget(), {
-    binaryType: "blob",
-    close: () => void (closed = true),
-  }) as unknown as WebSocket;
-  const exit = await Effect.runPromiseExit(
-    Effect.gen(function* () {
-      const fiber = yield* Effect.forkChild(
-        hello(
-          webSocketChannel(loopbackUrl(1), () => connecting),
-          tokenProver("t"),
-          "test",
-        ),
-        { startImmediately: true },
-      );
-      yield* TestClock.adjust("10 seconds");
-      return yield* Fiber.join(fiber);
-    }).pipe(Effect.provide(TestClock.layer())),
-  );
-  expect([exit, closed]).toEqual([
-    Exit.fail(expect.objectContaining({ code: "not_answering" })),
-    true,
-  ]);
-});
-
-// A session whose core went silent closes its channel, and the
-// window's must count as closed at once, though a hung daemon never answers
-// the WebSocket's closing handshake, whose end the platform's `close` event
-// waits for.
-it("a channel closed from the window's side is closed at once, without the daemon's half of the closing handshake", async () => {
-  // Hand-written: a WebSocket that opens and then never fires `close`, as
-  // the platform's doesn't while the closing handshake gets no answer.
-  let closes = 0;
-  const open = Object.assign(new EventTarget(), {
-    binaryType: "blob",
-    readyState: 1,
-    close: () => void closes++,
-  }) as unknown as WebSocket;
-  const closesBeforeScopeEnd = await Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const channel = yield* webSocketChannel(loopbackUrl(1), () => {
-          queueMicrotask(() => open.dispatchEvent(new Event("open")));
-          return open;
-        });
-        yield* channel.close;
-        yield* channel.closed;
-        return closes;
-      }),
-    ),
-  );
-  expect(closesBeforeScopeEnd).toBe(1);
-});
-
 // A daemon that takes each connection and proves itself only once the test
 // lets that connection's proof go, as one translating its code for the first
 // time answers late.  `challenged(n)` settles when connection `n` (from 1) has

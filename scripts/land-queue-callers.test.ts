@@ -4,10 +4,21 @@
 // searches and --status in land-queue*.test.ts.  The fake Forgejo is land.fake.ts.
 
 import { describe, expect, it } from "vitest";
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { git } from "./git.ts";
-import { drive, land, LANDED, NO_VERDICT, REFUSED, status, withdrawLanding } from "./land.ts";
+import {
+  drive,
+  land,
+  LANDED,
+  NO_VERDICT,
+  REFUSED,
+  runCommand,
+  status,
+  verdictOf,
+  waitFor,
+  withdrawLanding,
+} from "./land.ts";
 import {
   after,
   branchWith,
@@ -23,29 +34,130 @@ import {
   remoteRef,
   repos,
   RUN_MS,
+  writeStateNow,
 } from "./land.fake.ts";
 import { readState, STATE_REF, transact } from "./queue/store.ts";
+import { dropVerdict } from "./queue/verdicts.ts";
 repos();
+describe("pnpm land <branch>: joining, and --hold", () => {
+  it("land returns 0 once its branch joins, before the entry lands, and a driver it never started lands it: the verdict file and --verdict then give 0", async () => {
+    const dir = branchWith("part");
+    const sha = git(["rev-parse", "HEAD"], dir).trim();
+    const before = remoteRef("refs/heads/next");
+    const f = fake();
+    f.drives = false;
+
+    expect(await land("part", { keep: false }, dir, f.deps)).toBe(LANDED);
+
+    expect(f.lines.at(-1)).toMatch(
+      /^joined part at [0-9a-f]{10}, place 1 of 1; its verdict: pnpm land --verdict part$/,
+    );
+    expect(remoteRef("refs/heads/next")).toBe(before);
+    expect(f.queue()).toEqual([]);
+    expect(await drive(main, f.caller(9).deps)).toBe(LANDED);
+    expect(remoteRef("refs/heads/next")).toBe(sha);
+    expect(
+      JSON.parse(readFileSync(join(main, ".git", "land-queue", "verdicts", "part.json"), "utf8")),
+    ).toMatchObject({ branch: "part", outcome: "landed", code: LANDED, sha });
+    const look = f.caller(2);
+    expect(await runCommand({ kind: "verdict", branch: "part" }, main, look.deps)).toBe(LANDED);
+    expect(look.lines.at(-1)).toBe(`landed ${sha}: ${link(f.queue()[0]?.id ?? 0)}`);
+  });
+
+  it("land --hold follows its entry to its landing and exits with the verdict, cleaning up as it lands, and writes the verdict --verdict gives", async () => {
+    const dir = branchWith("part");
+    const sha = git(["rev-parse", "HEAD"], dir).trim();
+    const f = fake();
+
+    expect(await land("part", { hold: true, keep: false }, dir, f.deps)).toBe(LANDED);
+
+    expect(remoteRef("refs/heads/next")).toBe(sha);
+    expect(existsSync(dir)).toBe(false);
+    expect(f.lines.at(-1)).toBe(`landed ${sha}: ${link(f.queue()[0]?.id ?? 0)}`);
+    expect(await verdictOf("part", main, f.caller(2).deps)).toBe(LANDED);
+  });
+});
+
 describe("pnpm land: callers that go away", () => {
-  it("landing a branch again with --front once its entry is in a stack refuses (3) saying --front can't move it, changes nothing, and the stack still lands the entry", async () => {
+  it("landing a branch again with --front once its entry is in a stack refuses (3) saying --front can't move it, before any check, or after them when a stack took the entry while they ran, changes nothing, and the stack still lands the entry", async () => {
     const dir = branchWith("part");
     const f = fake();
     f.kill = (pid, point) => pid === 1 && point === "after pushing queue";
-    await expect(land("part", { keep: false }, dir, f.deps)).rejects.toThrow(Crash);
+    await expect(land("part", { hold: true, keep: false }, dir, f.deps)).rejects.toThrow(Crash);
     f.kill = undefined;
     const before = readState(main).state.entries;
+    const stacks = readState(main).state.stacks;
+
+    // The state read at the start shows the entry in no stack, and a stack takes it while check:static runs.
+    const raced = f.caller(4);
+    writeStateNow((s) => ({ ...s, stacks: [] }), "the stack not seen yet");
+    f.heavySlot = async () => {
+      writeStateNow((s) => ({ ...s, stacks }), "a stack takes the entry");
+      return () => {};
+    };
+    expect(await land("part", { keep: false, front: true }, dir, raced.deps)).toBe(REFUSED);
+    expect(raced.errors.join("\n")).toContain(
+      "part's entry is in a stack already, so --front can't move it",
+    );
+    expect(readState(main).state.entries).toEqual(before);
 
     const again = f.caller(2);
-    expect(await land("part", { keep: false, front: true }, dir, again.deps)).toBe(REFUSED);
+    // No check runs: none waits for a heavy-work slot, which check:static and the related tests take.
+    const slots: string[] = [];
+    f.heavySlot = async (label) => {
+      slots.push(label);
+      return () => {};
+    };
+    const checked = f.relatedCalls.length;
+    expect(await land("part", { hold: true, keep: false, front: true }, dir, again.deps)).toBe(
+      REFUSED,
+    );
+    expect(slots).toEqual([]);
+    expect(f.relatedCalls).toHaveLength(checked);
     expect(again.errors.join("\n")).toContain(
       "part's entry is in a stack already, so --front can't move it",
     );
     expect(readState(main).state.entries).toEqual(before);
 
     const wait = f.caller(3);
-    expect(await land("part", { keep: false }, dir, wait.deps)).toBe(LANDED);
+    expect(await land("part", { hold: true, keep: false }, dir, wait.deps)).toBe(LANDED);
     // The stack's one run, which the killed caller pushed.
     expect(f.queue()).toHaveLength(1);
+    expect(f.violations()).toEqual([]);
+  });
+
+  it("landing a branch again with --front once only a red stack holds its entry marks it to go first and lands it", async () => {
+    const a = branchWith("a");
+    const dir = branchWith("part");
+    const f = fake();
+    f.kill = (pid, point) => (pid === 1 || pid === 2) && point === "wrote the state: joined";
+    await expect(land("a", { keep: false }, a, f.deps)).rejects.toThrow(Crash);
+    await expect(land("part", { keep: false }, dir, f.caller(2).deps)).rejects.toThrow(Crash);
+    f.kill = undefined;
+    const tip = git(["rev-parse", "HEAD"], dir).trim();
+    await transact(main, f.deps.now, f.deps.sleep, (s) => ({
+      state: {
+        ...s,
+        stacks: [
+          {
+            sha: tip,
+            ids: s.entries.map((e) => e.id),
+            tips: s.entries.map(() => tip),
+            pushed: f.deps.now(),
+            failed: { link: link(1), failures: [], run: 1 },
+          },
+        ],
+      },
+      lines: [`red ${tip.slice(0, 10)}`],
+      result: undefined,
+    }));
+
+    const again = f.caller(3);
+    expect(await land("part", { keep: false, front: true }, dir, again.deps)).toBe(LANDED);
+    expect(again.errors.join("\n")).not.toContain("in a stack already");
+    expect(git(["log", "--format=%B", STATE_REF], main)).toMatch(
+      /^part waits to go first, asked by /m,
+    );
     expect(f.violations()).toEqual([]);
   });
 
@@ -71,43 +183,10 @@ describe("pnpm land: callers that go away", () => {
     );
 
     const again = f.caller(2);
-    expect(await land("part", { keep: false }, dir, again.deps)).toBe(LANDED);
+    expect(await land("part", { hold: true, keep: false }, dir, again.deps)).toBe(LANDED);
     expect(readState(main).state.starting).toEqual([]);
     expect(nextLog()).toEqual(["part.txt: part", "base.txt: base"]);
     expect(f.violations()).toEqual([]);
-  });
-
-  it("a caller whose moves of the queue keep breaking withdraws its own unstacked entry and exits 2, and the state's log says the moves kept breaking", async () => {
-    const dir = branchWith("part");
-    const f = fake();
-    const c = f.caller(2);
-    let broken = false;
-    const deps = {
-      ...c.deps,
-      trace: (point: string) => {
-        if (point === "wrote the state: joined") broken = true;
-      },
-      forgejo: {
-        ...c.deps.forgejo,
-        runs: async (sha: string) => {
-          if (broken) throw new Error("git went wrong");
-          return c.deps.forgejo.runs(sha);
-        },
-      },
-    };
-
-    expect(await land("part", { keep: false }, dir, deps)).toBe(NO_VERDICT);
-
-    expect(c.errors.join("\n")).toContain(
-      "part's entry is withdrawn, so it can't hold up the queue",
-    );
-    expect(readState(main).state.entries[0]?.outcome).toMatchObject({
-      kind: "withdrawn",
-      by: "broken",
-    });
-    expect(git(["log", "--format=%B", STATE_REF], main)).toContain(
-      "withdrawn part: its moves kept breaking",
-    );
   });
 
   it("pnpm land --withdraw withdraws a waiting entry no stack holds, which --status then lists in the last day, and refuses one in a stack and a branch nothing waits for with 3, changing nothing", async () => {
@@ -117,8 +196,10 @@ describe("pnpm land: callers that go away", () => {
     f.kill = (pid, point) =>
       (pid === 1 && point === "after pushing queue") ||
       (pid === 3 && point === "wrote the state: joined");
-    await expect(land("q", { keep: false }, q, f.deps)).rejects.toThrow(Crash);
-    await expect(land("part", { keep: false }, part, f.caller(3).deps)).rejects.toThrow(Crash);
+    await expect(land("q", { hold: true, keep: false }, q, f.deps)).rejects.toThrow(Crash);
+    await expect(land("part", { hold: true, keep: false }, part, f.caller(3).deps)).rejects.toThrow(
+      Crash,
+    );
 
     const refused = f.caller(9);
     const before = git(["rev-parse", STATE_REF], main).trim();
@@ -139,36 +220,27 @@ describe("pnpm land: callers that go away", () => {
     expect(look.lines.join("\n")).toMatch(/^last day:\n.* withdrawn part by land --withdraw$/m);
 
     expect(await withdrawLanding(main, "part", f.caller(9).deps)).toBe(REFUSED);
-  });
 
-  it("a caller gone once its entry was in a stack: pnpm land with no branch lands it, and landing the branch again exits 0 with its link and cleans up", async () => {
-    const dir = branchWith("part");
-    const sha = git(["rev-parse", "HEAD"], dir).trim();
-    const f = fake();
-    f.kill = (pid, point) => pid === 1 && point === "after pushing queue";
-
-    await expect(land("part", { keep: false }, dir, f.deps)).rejects.toThrow(Crash);
-    expect(await drive(main, f.caller(9).deps)).toBe(LANDED);
-    expect(remoteRef("refs/heads/next")).toBe(sha);
-    expect(existsSync(dir)).toBe(true);
-
-    const again = f.caller(2);
-    expect(await land("part", { keep: false }, dir, again.deps)).toBe(LANDED);
-    expect(again.lines.at(-1)).toBe(`landed ${sha}: ${link(f.queue()[0]?.id ?? 0)}`);
-    expect(existsSync(dir)).toBe(false);
-    expect(f.queue()).toHaveLength(1);
-  });
-
-  it("landing a waiting branch again takes its entry over", async () => {
-    const dir = branchWith("part");
-    const sha = git(["rev-parse", "HEAD"], dir).trim();
-    const f = fake();
-    f.kill = (pid, point) => pid === 1 && point === "wrote the state: joined";
-    await expect(land("part", { keep: false }, dir, f.deps)).rejects.toThrow(Crash);
-
-    const again = f.caller(2);
-    expect(await land("part", { keep: false }, dir, again.deps)).toBe(LANDED);
-    expect(remoteRef("refs/heads/next")).toBe(sha);
+    // An older land.ts withdrew an entry whose check on Windows failed, with no clone
+    // recorded and no verdict written: --wait still reads it, and refuses with 3.
+    await transact(main, f.deps.now, f.deps.sleep, (s) => ({
+      state: {
+        ...s,
+        entries: s.entries.map((e) => {
+          if (e.branch !== "part" || e.outcome?.kind !== "withdrawn") return e;
+          const { clone: _, ...older } = e;
+          return { ...older, outcome: { ...e.outcome, by: "check" as const } };
+        }),
+      },
+      lines: ["as an older land.ts wrote it"],
+      result: undefined,
+    }));
+    dropVerdict(main, "part");
+    const old = f.caller(9);
+    expect(await waitFor("part", part, old.deps)).toBe(REFUSED);
+    expect(old.errors.join("\n")).toContain(
+      "part's entry was withdrawn before any stack took it: its real-tool tests on Windows refused it",
+    );
   });
 
   it.each([
@@ -181,12 +253,12 @@ describe("pnpm land: callers that go away", () => {
       const vetted = git(["rev-parse", "HEAD"], dir).trim();
       const f = fake();
       f.kill = (pid, point) => pid === 1 && point === "after pushing queue";
-      await expect(land("part", { keep }, dir, f.deps)).rejects.toThrow(Crash);
+      await expect(land("part", { hold: true, keep }, dir, f.deps)).rejects.toThrow(Crash);
       const newer = commit(dir, "later.txt", "later");
       git(["push", "-q", "forgejo", "part"], dir);
 
       const again = f.caller(2);
-      expect(await land("part", { keep }, dir, again.deps)).toBe(LANDED);
+      expect(await land("part", { hold: true, keep }, dir, again.deps)).toBe(LANDED);
 
       expect(again.lines.join("\n")).toContain("follows the stack");
       expect(remoteRef("refs/heads/next")).toBe(vetted);
@@ -198,25 +270,7 @@ describe("pnpm land: callers that go away", () => {
     },
   );
 
-  it("a branch amended while its entry is in a stack: once that stack fails, the amended commit takes the entry's place and lands, rather than the older one being ejected", async () => {
-    const dir = branchWith("part");
-    const f = fake();
-    f.breaks = [{ files: ["part.txt"], test: "part.test.ts" }];
-    f.kill = (pid, point) => pid === 1 && point === "after pushing queue";
-    await expect(land("part", { keep: false }, dir, f.deps)).rejects.toThrow(Crash);
-    git(["rm", "-q", "part.txt"], dir);
-    writeFileSync(join(dir, "fixed.txt"), "fixed");
-    git(["add", "fixed.txt"], dir);
-    git(["commit", "-q", "--amend", "-m", "fixed.txt: fixed"], dir);
-    git(["push", "-q", "-f", "forgejo", "part"], dir);
-
-    const again = f.caller(2);
-    expect(await land("part", { keep: false }, dir, again.deps)).toBe(LANDED);
-    expect(nextLog()).toEqual(["fixed.txt: fixed", "base.txt: base"]);
-    expect(f.violations()).toEqual([]);
-  });
-
-  it("a newer commit landed while the branch's entry waits takes the entry's place, and the caller following the older commit gives up with 2", async () => {
+  it("a newer commit landed while the branch's entry waits takes the entry's place, and the caller waiting on the older commit gets the newer one's verdict", async () => {
     const f = fake();
     f.pollMs = RUN_MS;
     const z = branchWith("z");
@@ -230,7 +284,9 @@ describe("pnpm land: callers that go away", () => {
         newer = commit(dir, "later.txt", "later");
         git(["push", "-q", "forgejo", "part"], dir);
         f.clock.enter(1);
-        second = land("part", { keep: false }, dir, replacer.deps).finally(() => f.clock.leave());
+        second = land("part", { hold: true, keep: false }, dir, replacer.deps).finally(() =>
+          f.clock.leave(),
+        );
       }
       return false;
     };
@@ -238,40 +294,42 @@ describe("pnpm land: callers that go away", () => {
 
     const results = fulfilled(
       await f.together([
-        () => land("z", { keep: false }, z, f.caller(10).deps),
-        () => after(older, RUN_MS / 2, () => land("part", { keep: false }, dir, older.deps)),
+        () => land("z", { hold: true, keep: false }, z, f.caller(10).deps),
+        () =>
+          after(older, RUN_MS / 2, () =>
+            land("part", { hold: true, keep: false }, dir, older.deps),
+          ),
       ]),
     );
 
-    expect(results).toEqual([LANDED, NO_VERDICT]);
-    expect(older.errors.join("\n")).toContain(
-      "put the branch's newer commit in this entry's place",
-    );
+    expect(results).toEqual([LANDED, LANDED]);
+    expect(older.lines.join("\n")).toContain("next has part in ");
     expect(await second).toBe(LANDED);
     expect(nextLog()).toEqual(["later.txt: later", "part.txt: part", "z.txt: z", "base.txt: base"]);
     expect(f.violations()).toEqual([]);
   });
 
-  it("landing a branch again a day after it landed as its own commit, closing items, with its entry gone from the queue's state, exits 0 with its link and cleans up", async () => {
+  it("landing a branch again a day after it landed as its own commit, closing items, with its entry gone from the queue's state, exits 0 with its link, cleaning nothing up itself", async () => {
     const dir = branchWith("part");
     const sha = git(["rev-parse", "HEAD"], dir).trim();
     const f = fake();
     f.kill = (pid, point) => pid === 1 && point === "before cleaning up";
-    await expect(land("part", { keep: false, closes: ["item-7"] }, dir, f.deps)).rejects.toThrow(
-      Crash,
-    );
+    await expect(
+      land("part", { hold: true, keep: false, closes: ["item-7"] }, dir, f.deps),
+    ).rejects.toThrow(Crash);
     expect(git(["log", "--format=%B", STATE_REF], main)).toContain(`; closes item-7`);
     f.clock.now += 25 * 60 * MINUTE;
     const other = branchWith("other");
-    expect(await land("other", { keep: false }, other, f.caller(2).deps)).toBe(LANDED);
+    expect(await land("other", { hold: true, keep: false }, other, f.caller(2).deps)).toBe(LANDED);
     expect(readState(main).state.entries.map((e) => e.branch)).toEqual(["other"]);
 
     const again = f.caller(3);
-    expect(await land("part", { keep: false }, dir, again.deps)).toBe(LANDED);
+    expect(await land("part", { hold: true, keep: false }, dir, again.deps)).toBe(LANDED);
 
     expect(again.lines.at(-1)).toBe(`landed ${sha}: ${link(f.queue()[0]?.id ?? 0)}`);
-    expect(existsSync(dir)).toBe(false);
-    expect(remoteRef("refs/heads/part")).toBeUndefined();
+    // Only a driver finishes an entry, and the state no longer holds this one.
+    expect(existsSync(dir)).toBe(true);
+    expect(remoteRef("refs/heads/part")).toBe(sha);
   });
 });
 
@@ -296,8 +354,9 @@ describe("pnpm land: callers that give up", () => {
         return false;
       };
 
-      expect(await land("part", { keep: false }, dir, f.deps)).toBe(NO_VERDICT);
-      expect(f.errors.join("\n")).toContain("part's entry stays in the queue");
+      expect(await land("part", { keep: false }, dir, f.deps)).toBe(LANDED);
+      expect(await f.driverOf(f)).toBe(NO_VERDICT);
+      expect(f.errors.join("\n")).toContain("the waiting entries stay in the queue");
       expect(f.queue()).toEqual([]);
 
       f.refuse = false;
@@ -307,7 +366,7 @@ describe("pnpm land: callers that give up", () => {
     },
   );
 
-  it("a run hung past the hour stops the queue for its stack's callers only: a branch behind it waits on, and lands once a person cancels the run; the queue's log names the hung run by its link", async () => {
+  it("a run hung past the run's deadline stops the queue, its driver saying to cancel it, and both branches land with the next driver once a person cancels the run; the queue's log names the hung run by its link", async () => {
     const f = fake();
     const a = branchWith("a");
     const b = branchWith("b");
@@ -324,20 +383,20 @@ describe("pnpm land: callers that give up", () => {
 
     const results = fulfilled(
       await f.together([
-        async () => {
-          const code = await land("a", { keep: false }, a, first.deps);
-          f.cancel();
-          return code;
-        },
-        () => after(behind, RUN_MS / 2, () => land("b", { keep: false }, b, behind.deps)),
+        () => f.landed("a", { keep: false }, a, first),
+        () => after(behind, RUN_MS / 2, () => f.landed("b", { keep: false }, b, behind)),
       ]),
     );
 
-    expect(results).toEqual([NO_VERDICT, LANDED]);
-    expect(first.errors.join("\n")).toMatch(/the queue stopped: .*still going 60 minutes/);
+    expect(results).toEqual([NO_VERDICT, NO_VERDICT]);
+    expect(first.errors.join("\n")).toMatch(
+      /the queue stopped: .*had a job running for 80 minutes/,
+    );
     expect(first.errors.join("\n")).toContain("cancel it in Forgejo, then run pnpm land");
-    expect(first.errors.join("\n")).toContain("a's entry stays in the queue");
-    expect(behind.errors.join("\n")).not.toContain("stopped");
+    expect(first.errors.join("\n")).toContain("the waiting entries stay in the queue");
+    expect(behind.lines.join("\n")).toContain("joined b at ");
+    f.cancel();
+    expect(await waitFor("b", main, f.caller(12).deps)).toBe(LANDED);
     expect(git(["log", "--format=%B", STATE_REF], main)).toMatch(
       /^the run of [0-9a-f]{10} on queue is going: https:\/\/forgejo\.example\/run\/\d+$/m,
     );

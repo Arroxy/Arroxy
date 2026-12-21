@@ -10,7 +10,9 @@
 // `not_built` (ARCHITECTURE.md, Contract and handshake, "`edit` takes a
 // batch").
 
+import { skipAbout } from "./skip-about.ts";
 import { deletingParts } from "./deletes.ts";
+import * as path from "node:path";
 import { createHash } from "node:crypto";
 import { viewOf } from "./db.ts";
 import { Effect, Result, Schema, Semaphore, Stream } from "effect";
@@ -27,6 +29,7 @@ import {
   Layer,
   LayerPatch,
   ProfileLayerPatch,
+  takesNone,
   TypeLayerPatch,
 } from "@arroxy/contract/choices";
 import type { Def } from "@arroxy/contract/codec";
@@ -42,6 +45,7 @@ import {
   skips,
   updateNotDownloaded as updateNotDownloadedWhy,
 } from "@arroxy/contract/codes";
+import { commandLine } from "@arroxy/os/commandLine";
 import { english, said } from "./english.ts";
 import { decodeRequest, decodeStrict } from "@arroxy/contract/decode";
 import {
@@ -51,33 +55,61 @@ import {
   type Place,
   placeNames,
 } from "@arroxy/contract/base";
-import { PlanAnswer } from "@arroxy/contract/plan";
+import { PlanAnswer, remakeNotBuilt } from "@arroxy/contract/plan";
 import {
   AnyRecord,
+  GotProjected,
   DiagnosticsRecord,
   strayActions,
   withoutActions,
 } from "@arroxy/contract/records";
 import { enumInfos, served } from "@arroxy/contract/served";
+import { type Area, offIn, partsOff, withoutOff } from "@arroxy/contract/areas";
 import type { Opened } from "@arroxy/os/opening";
 import { choiceMessages, settingFields } from "@arroxy/contract/values";
-import type { EntryAt, EntryWhere, ItemWhere, WatchedRef, WatchScope } from "./entries.ts";
+import {
+  followAction,
+  unfollowAction,
+  type EntryAt,
+  type EntryWhere,
+  type ItemWhere,
+  type WatchedRef,
+  type WatchScope,
+} from "./entries.ts";
 import { type Behind, type Change, type Hub, isBehind, type Logged } from "./hub.ts";
 import { madeKinds, uses } from "./kindUses.ts";
-import type { ItemKey, Library, ResultWhere } from "./library.ts";
+import {
+  isResultKey,
+  type ItemKey,
+  type Library,
+  type ResultKey,
+  type ResultPlace,
+  type ResultWhere,
+} from "./library.ts";
 import type { EncoderNumbers, EncoderRow } from "./media.ts";
 import { isBuilt, libraryTypes } from "./planner.ts";
 import {
+  everyDefaults,
   type Item as SettingsItem,
   notBuiltSettings,
   resetToolAction,
   type Settings,
   settingKeys,
   usageReportsAction,
+  firstStartActions,
 } from "./settings.ts";
 import { type Homes, shippedFor } from "./shipped.ts";
 import type { SignIns } from "./signins.ts";
-import type { SiteRules, ThumbnailAnswer } from "./sites.ts";
+import type { Comment, CommentSort } from "@arroxy/pages/reader";
+import type {
+  CommentsAnswer,
+  PageAnswer,
+  PageProblem,
+  PageRow,
+  SiteRules,
+  SuggestionsAnswer,
+  ThumbnailAnswer,
+} from "./sites.ts";
 import {
   type AddPatch,
   type Checked,
@@ -96,8 +128,10 @@ import {
   isTaskSort,
   isTaskGroupKey,
   type TaskGroupKey,
+  type AddWritten,
 } from "./tasks.ts";
 import { holdView } from "./hold-view.ts";
+import type { Channel, Feed, Refresh } from "./feed.ts";
 import { type Micros, now, rfc3339 } from "./time.ts";
 import { type CrashReport, makeCrashes } from "./crashes.ts";
 import { toolWords } from "./tools.ts";
@@ -105,9 +139,10 @@ import { ownEngineWords } from "./english.ts";
 import type { FoundTool } from "./found-tools.ts";
 import type { InstallCommand } from "./install-commands.ts";
 import { type Audience, isPersonsClient } from "./asks.ts";
-import type { HostNotice, ImportQuestion, SetupLine } from "./host.ts";
+import type { HostNotice, ImportQuestion, ImportTicked, SetupLine } from "./host.ts";
 import type { GoBackStep } from "./go-back.ts";
 import type { ReleaseNotes } from "./release-notes.ts";
+import { makeVotes, type Votes } from "./votes.ts";
 import type { Feedback } from "./feedback.ts";
 import { randomId } from "./ids.ts";
 import type { ToolRow } from "./tools.ts";
@@ -116,6 +151,7 @@ import {
   type InstallStart,
   type NotDownloaded,
   offerOf,
+  type UpdateCheckState,
   type UpdateState,
 } from "./update.ts";
 
@@ -149,6 +185,34 @@ const notBuilt = (path: Path, what: string, code = "not_built"): Refusal => ({
 // of its own so every client says to give a link, not that something is "not built".
 const fileNotBuilt = (path: Path) => notBuilt(path, "a file on disk as an input", "file_not_built");
 
+// What `add` refuses of its inputs, at `at`, before it reads anything; the
+// plan of an add refuses the same, as the plan of an add that would be
+// refused is no plan.
+const inputsNotBuilt = (inputs: ReadonlyArray<{ readonly _tag: string }>, at: Path) => {
+  const file = inputs.findIndex((i) => i._tag === "file");
+  if (file >= 0) return fileNotBuilt([...at, file]);
+  const acting = inputs.findIndex((i) => i._tag === "result");
+  if (acting >= 0 && inputs.length > 1)
+    return notBuilt([...at, acting], "a result beside other inputs");
+  return undefined;
+};
+
+// `none` on an add of several links, at `at`: it is one download's own
+// (contract `None`), so `add` refuses it, and so does the plan of an add.
+const noneOnSeveral = (inputs: ReadonlyArray<unknown>, choices: Obj | undefined, at: Path) => {
+  const k =
+    inputs.length > 1
+      ? Object.keys(choices ?? {}).find((c) => choices?.[c] === "none" && takesNone(c))
+      : undefined;
+  return k === undefined
+    ? undefined
+    : ({
+        _tag: "invalid",
+        message: refusals.invalid.message,
+        problems: [{ path: [...at, k], ...said("none_one_link") }],
+      } satisfies Refusal);
+};
+
 // Whether a failure is one the contract names, which a client reads; any
 // other is the core's bug.
 export const isRefusal = (e: unknown): e is Refusal =>
@@ -173,6 +237,20 @@ const partOf = (rec: Obj, path: string): { readonly value: unknown } | undefined
   return { value };
 };
 
+// `rec` cut to `fields`, each a field or a part of one by a dotted path, as
+// `find` and `get` with fields answer it: a part the record lacks is left out.
+const projectionOf = (rec: Obj, fields: ReadonlyArray<string>) => ({
+  type: rec["_tag"],
+  ref: rec["ref"],
+  revision: rec["revision"],
+  fields: Object.fromEntries(
+    fields.flatMap((f) => {
+      const found = partOf(rec, f);
+      return found === undefined ? [] : [[f, found.value] as const];
+    }),
+  ),
+});
+
 const refuse = (r: Refusal) => Effect.fail(r as unknown as { readonly [k: string]: unknown });
 
 type TaskOrAdd =
@@ -183,6 +261,7 @@ type Watched =
   | TaskOrAdd
   | { readonly _tag: "signin"; readonly site: string }
   | { readonly _tag: "queue" }
+  | { readonly _tag: "vote" }
   | { readonly _tag: "device"; readonly id: string }
   | { readonly _tag: "site"; readonly site: string }
   | { readonly _tag: "setting" | "profile" | "profile_group"; readonly key: string }
@@ -228,21 +307,26 @@ const skipEntry = (
   path: Path | undefined,
   count: number,
   of: Obj,
+  about?: Obj, // the record it is about besides `of` (skip-about.ts)
   // A skip that reports a reason, such as `ignored_input`, says the
   // reason's message.
   message = english(skips[code].message, params),
-) => ({
-  code,
-  // A code that declares params always carries `params`, `{}` when every
-  // one is optional and unset, as the contract's codes require.
-  ...(Object.keys(params).length === 0 && Object.keys(skips[code].params).length === 0
-    ? {}
-    : { params }),
-  message,
-  ...(path === undefined ? {} : { path }),
-  count,
-  of,
-});
+) =>
+  skipAbout(
+    {
+      code,
+      // A code that declares params always carries `params`, `{}` when every
+      // one is optional and unset, as the contract's codes require.
+      ...(Object.keys(params).length === 0 && Object.keys(skips[code].params).length === 0
+        ? {}
+        : { params }),
+      message,
+      ...(path === undefined ? {} : { path }),
+      count,
+      of,
+    },
+    about,
+  );
 // An add's skips, each group of inputs left out for the same code, params,
 // message and ref made one, in the order of its first input: `path` names
 // that one and `inputs` every one the group covers.
@@ -254,7 +338,7 @@ const groupSkips = (skipped: ReadonlyArray<ReturnType<typeof skipEntry>>) => {
       out.push([s]);
       continue;
     }
-    const key = JSON.stringify([s.code, "params" in s ? s.params : null, s.message, s.count, s.of]);
+    const key = JSON.stringify({ ...s, path: undefined });
     const group = groups.get(key);
     if (group === undefined) {
       const fresh = [s];
@@ -267,6 +351,13 @@ const groupSkips = (skipped: ReadonlyArray<ReturnType<typeof skipEntry>>) => {
   );
 };
 const ids = (xs: ReadonlyArray<string>) => ({ _tag: "task", where: { ids: xs } });
+const taskOf = (id: string) => ({ _tag: "task", id });
+// The record a settings write skipped, as `of` lists it: a profile ref
+// without a key, a new profile's, lists none.
+const madeOf = (ref: Obj) =>
+  ref["_tag"] === "profile" && ref["key"] === undefined
+    ? { _tag: "profile", where: { ids: [] } }
+    : ref;
 
 // A row's place in a set `find` pages, compared item by item; every row of
 // one set has the same shape.
@@ -316,6 +407,13 @@ export const makeFront = (deps: {
   // schema serves.
   readonly sites: SiteRules["names"];
   readonly popular: SiteRules["popular"];
+  // The areas this core turns off (areas.ts), which it serves to no
+  // client: a release build's core turns `offInRelease` off; none when
+  // absent.
+  readonly off?: ReadonlyArray<Area>;
+  // What a link is, as the site rules read it: which key and list a follow
+  // may name.
+  readonly recognize: SiteRules["recognize"];
   // Host's tools, as the queue's record lists them, and the way past one
   // that keeps failing.
   readonly tools: () => ReadonlyArray<ToolRow>;
@@ -363,8 +461,10 @@ export const makeFront = (deps: {
   }>;
   readonly redact: <T>(v: T) => T;
   // Feedback to the maintainers; absent where the core has no address
-  // for it, which makes the `feedback` ref absent.
+  // for it, which makes the `feedback` and `vote` refs absent.
   readonly feedback?: Feedback;
+  // Votes (votes.ts); unless given, over `feedback`, with Arroxy's languages.
+  readonly votes?: Votes;
   // Going back to old Arroxy's steps for this install (go-back.ts), and
   // whether it starts at login; undefined where old Arroxy wasn't found,
   // which makes the `rollback` ref absent.
@@ -376,13 +476,12 @@ export const makeFront = (deps: {
   readonly upgradeImport?: {
     readonly state: Effect.Effect<"not_asked" | "asking" | "answered">;
     readonly question: Effect.Effect<ImportQuestion | undefined>;
-    readonly answer: (ticked: {
-      readonly groups: ReadonlyArray<string>;
-      readonly profiles: ReadonlyArray<string>;
-    }) => Effect.Effect<"not_asked" | "answered" | "done">;
+    readonly answer: (ticked: ImportTicked) => Effect.Effect<"not_asked" | "answered" | "done">;
   };
   // The newer Arroxy Host's update check found, and how this install takes it.
   readonly update: () => AppUpdate | undefined;
+  // What its latest look found while no newer release is offered (`checked`).
+  readonly updateCheck?: () => UpdateCheckState | undefined;
   // Its download (see docs/adr/0011-every-request-on-the-users-route.md): where it stands, Install of a version, and its stop.
   readonly updateState?: () => UpdateState;
   readonly installUpdate?: (version: string, dryRun: boolean) => Effect.Effect<InstallStart>;
@@ -391,27 +490,65 @@ export const makeFront = (deps: {
   readonly routeChanged: Effect.Effect<void>;
   // Any setting changed: the modules that read settings take them again.
   readonly settingsChanged: Effect.Effect<void>;
+  // The setting `library.look_in` changed (Library's `lookInChanged`).
+  readonly lookInChanged?: Effect.Effect<void>;
   // The `browser` or `cookies_file` setting moved where a sign-in comes from.
   readonly signInSourceChanged: Effect.Effect<void>;
   // An item's thumbnail, from Sites' cache or fetched on the route (see docs/adr/0011-every-request-on-the-users-route.md).
   readonly thumbnail: (item: ItemKey) => Effect.Effect<ThumbnailAnswer>;
-  // Library's results: each one's record, the ones a `where` names or a
-  // change touches, the drive changes after which their files may read
-  // otherwise, and removing one.
+  // What a site shows at an address, read by Sites' reader; the token is the
+  // one a page's answer gave for the rows after it.
+  readonly page: (address: string, token?: string, only?: "recognize") => Effect.Effect<PageAnswer>;
+  // A video's comments, read by Sites' reader in `sort`'s order; the token
+  // is the one an answer gave for the comments after it.
+  readonly comments: (
+    address: string,
+    sort: CommentSort,
+    after?: string,
+  ) => Effect.Effect<CommentsAnswer>;
+  // What a site's search box suggests for the words typed so far.
+  readonly suggestions: (site: string, words: string) => Effect.Effect<SuggestionsAnswer>;
+  // The newest videos of the channels a person follows, from Sites' cache of
+  // each, refreshed as `refresh` says (`feed.ts`).
+  readonly feed: (
+    channels: ReadonlyArray<Channel>,
+    refresh: Refresh,
+  ) => Effect.Effect<Feed, unknown>;
+  // When a followed channel's newest video was put up, as the feed's cache
+  // has it, for its record.
+  readonly newestUpload: (item: ItemKey) => Effect.Effect<Micros | undefined>;
+  // Library's results: each one's record, the ones a `where` names, a
+  // page of them, the ones a change touches, and removing one; and their
+  // transcripts' hits and passages.
   readonly results: Pick<
     Library,
     | "resultRecord"
     | "selectResults"
-    | "selectResultsPlaced"
+    | "pageResults"
+    | "groupResults"
+    | "transcriptHits"
+    | "passages"
     | "resultsTouchedBy"
-    | "volumesSeen"
-    | "untilVolumesChange"
     | "removeResult"
+    | "mainFile"
+    | "locate"
+    | "hadItems"
   >;
   // Reads a record as one view of the database (db.ts, `snapshot`).
   readonly snapshot: <A, E, R>(read: Effect.Effect<A, E, R>) => Effect.Effect<A, unknown, R>;
 }) => {
+  // What the off areas own, which the core refuses in a call and leaves
+  // out of every answer (areas.ts).
+  const offParts = partsOff(deps.off ?? []);
+  const servedChoices = Object.keys(choiceMessages).filter((k) => !offParts.choices.has(k));
   const { tasks, settings, hub, startId } = deps;
+  const votes =
+    deps.votes ??
+    makeVotes({
+      feedback: () => deps.feedback,
+      hub,
+      devicesChanged: Effect.suspend(() => settings.votesChanged),
+    });
   // Whether the daemon is stopping (`stopping` below), which the queue's
   // record says and which ends every watch.
   let stopping = false;
@@ -422,6 +559,28 @@ export const makeFront = (deps: {
     message: `No such ${what}`,
     nearest: [],
   });
+
+  // A result's record, its actions that remake the file unavailable while a
+  // remake of it hasn't ended (`being_made`): the core refuses a second
+  // remake of the same file (`remake_underway`), so this only tells a client
+  // not to offer it.
+  const resultRecord = (id: string) =>
+    Effect.flatMap(deps.results.resultRecord(id), (rec) =>
+      rec === undefined || !rec.actions.some((a) => "outcome" in a && a.outcome === "in_place")
+        ? Effect.succeed(rec)
+        : Effect.map(tasks.remaking(id), (busy) =>
+            busy !== undefined
+              ? {
+                  ...rec,
+                  actions: rec.actions.map((a) =>
+                    "outcome" in a && a.outcome === "in_place" && !("unavailable" in a)
+                      ? { ...a, unavailable: "being_made" as const }
+                      : a,
+                  ),
+                }
+              : rec,
+          ),
+    );
 
   // Every record is read in one snapshot: built from many queries, one read
   // across a write would mix the two, as a list's question whose row
@@ -457,6 +616,8 @@ export const makeFront = (deps: {
         return deps.signIns.record(ref.site);
       case "queue":
         return queueRecord(session);
+      case "vote":
+        return voteRecord;
       case "device":
         return settings.deviceRecord(ref.id, session.device);
       case "site":
@@ -472,7 +633,7 @@ export const makeFront = (deps: {
       case "listed":
         return Effect.map(tasks.listed.records(ref.walk, [ref.entry]), (rs) => rs[0]);
       case "result":
-        return deps.results.resultRecord(ref.id);
+        return resultRecord(ref.id);
       case "entry":
         return tasks.entries.entryRecord(ref.at.id, ref.add === undefined ? undefined : [ref.add]);
       case "item":
@@ -569,6 +730,11 @@ export const makeFront = (deps: {
     code: "preview_import",
     message: actions.preview_import.message,
   });
+  const bringOverEverythingAction = () => ({
+    code: "bring_over_everything",
+    message: actions.bring_over_everything.message,
+    call: { _tag: "edit", batch: [{ ref: { _tag: "import" }, patch: { everything: true } }] },
+  });
   const startFreshAction = () => ({
     code: "start_fresh",
     message: actions.start_fresh.message,
@@ -629,7 +795,10 @@ export const makeFront = (deps: {
               ? []
               : updateActions(u, deps.updateState?.() ?? offeredState, revision))(deps.update())
         : []),
-      ...(n.importAsk === true ? [previewImportAction(), startFreshAction()] : []),
+      ...(n.importAsk === true
+        ? [previewImportAction(), bringOverEverythingAction(), startFreshAction()]
+        : []),
+      ...(n.firstStartAsk === undefined ? [] : firstStartActions(n.firstStartAsk)),
       ...(n.chooseSites === undefined ? [] : [chooseSitesAction(n.chooseSites)]),
       ...(n.usageReports === "ask"
         ? [usageReportsAction("allow_usage_reports"), usageReportsAction("decline_usage_reports")]
@@ -773,6 +942,8 @@ export const makeFront = (deps: {
           sections: q.sections,
           needsYou: need,
           ...(q.progress === undefined ? {} : { progress: q.progress }),
+          ...(q.unsized === undefined ? {} : { unsized: q.unsized }),
+          ...(q.waiting === undefined ? {} : { waiting: q.waiting }),
           troubles: q.troubles,
           tools: deps.tools(),
           ...(enc === undefined ? {} : { encoders: enc.rows }),
@@ -780,6 +951,7 @@ export const makeFront = (deps: {
             u === undefined ? {} : { update: updateView(u, deps.updateState?.() ?? offeredState) })(
             deps.update(),
           ),
+          ...((c) => (c === undefined ? {} : { updateCheck: c }))(deps.updateCheck?.()),
           ifStopped:
             q.running.length === 0
               ? []
@@ -799,8 +971,11 @@ export const makeFront = (deps: {
 
   const profileRecord = (key: string) =>
     Effect.flatMap(tasks.addsOf(key), (adds) => settings.profileRecord(key, adds));
+  // A setting this core serves: one of an off area's is no client's.
   const isSettingKey = (k: unknown): k is (typeof settingKeys)[number] =>
-    typeof k === "string" && (settingKeys as ReadonlyArray<string>).includes(k);
+    typeof k === "string" &&
+    (settingKeys as ReadonlyArray<string>).includes(k) &&
+    !offParts.settings.has(k);
 
   // The same for the core's whole life, so built once, when first read.
   let schema: Obj | undefined;
@@ -812,13 +987,19 @@ export const makeFront = (deps: {
       message: "The served contract",
       notices: [],
       actions: [],
-      ...served(),
-      shipped: libraryTypes.map((t) => ({ libraryType: t, choices: shippedFor(t) })),
-      uses: madeKinds.map((kind) => ({ kind, choices: uses(kind, Object.keys(choiceMessages)) })),
+      ...served(deps.off),
+      shipped: libraryTypes.map((t) => ({
+        libraryType: t,
+        choices: Object.fromEntries(
+          Object.entries(shippedFor(t)).filter(([k]) => !offParts.choices.has(k)),
+        ),
+      })),
+      uses: madeKinds.map((kind) => ({ kind, choices: uses(kind, servedChoices) })),
       notBuilt: {
-        choices: Object.keys(choiceMessages).filter((k) => !isBuilt(k)),
-        settings: [...notBuiltSettings],
+        choices: servedChoices.filter((k) => !isBuilt(k)),
+        settings: [...notBuiltSettings].filter((k) => !offParts.settings.has(k)),
       },
+      ...(deps.off === undefined || deps.off.length === 0 ? {} : { off: deps.off }),
       sites: deps.sites,
       popular: deps.popular,
       tools: Object.entries(toolWords).map(([tool, w]) => ({ tool, ...w })),
@@ -919,20 +1100,378 @@ export const makeFront = (deps: {
         bytes: FEEDBACK_IMAGE_BYTES,
         side: FEEDBACK_IMAGE_SIDE,
       };
+      const revision = createHash("sha256")
+        .update(JSON.stringify(shown))
+        .digest("hex")
+        .slice(0, 16);
+      const lineRevision = createHash("sha256")
+        .update(JSON.stringify([shown.app, shown.platform, shown.language]))
+        .digest("hex")
+        .slice(0, 16);
+      // The send, as every client makes it: the line's revision on the item
+      // and the diagnostics' in `diagnostics`, so one call sends with them or,
+      // given `false`, without, and the kept contact unless another is given.
+      const patch = ["batch", 0, "patch"];
+      const sendReport = {
+        code: "send_report",
+        message: actions.send_report.message,
+        call: {
+          _tag: "edit",
+          batch: [
+            {
+              ref: { _tag: "feedback" },
+              revision: lineRevision,
+              patch: {
+                ...(contact === undefined ? {} : { contact }),
+                diagnostics: revision,
+              },
+            },
+          ],
+        },
+        slots: [
+          { at: [...patch, "message"], need: "message" },
+          { at: [...patch, "contact"], need: "contact" },
+          { at: [...patch, "diagnostics"], need: "diagnostics" },
+          { at: [...patch, "images"], need: "images" },
+        ],
+      };
       return {
         _tag: "feedback",
         ref: { _tag: "feedback" },
-        revision: createHash("sha256").update(JSON.stringify(shown)).digest("hex").slice(0, 16),
-        lineRevision: createHash("sha256")
-          .update(JSON.stringify([shown.app, shown.platform, shown.language]))
-          .digest("hex")
-          .slice(0, 16),
+        revision,
+        lineRevision,
         message: `Feedback from Arroxy ${deps.app} on ${host.platform.os}-${host.platform.arch}`,
         notices: [],
-        actions: [],
+        actions: [sendReport],
         ...shown,
         ...(contact === undefined ? {} : { contact }),
         images,
+      };
+    });
+
+  // A site page (ARCHITECTURE.md, Site pages): read from the site, never
+  // kept; its revision is its content's hash.
+  const rowFields = (r: PageRow) => ({
+    kind: r.kind,
+    link: r.link,
+    ...(r.item === undefined ? {} : { item: r.item }),
+    title: r.title,
+    ...(r.channel === undefined
+      ? {}
+      : {
+          channel: {
+            name: r.channel.name,
+            ...(r.channel.link === undefined ? {} : { link: r.channel.link }),
+          },
+        }),
+    ...(r.length === undefined ? {} : { length: r.length }),
+    ...(r.published === undefined ? {} : { published: r.published }),
+    ...(r.views === undefined ? {} : { views: r.views }),
+    ...(r.count === undefined ? {} : { count: r.count }),
+    ...(r.description === undefined ? {} : { description: r.description }),
+  });
+  // The rows' fields, each that names an item with its `have`
+  // (records.ts, RowHave): one read of those items' tasks on their way,
+  // quiet look-ups left out, and one of the library, which judges only the
+  // items it has a result of.
+  const rank = ["none", "downloaded", "paused", "queued", "downloading"] as const;
+  const withHave = (rows: ReadonlyArray<PageRow>) =>
+    Effect.gen(function* () {
+      const items = rows.flatMap((r) => (r.item === undefined ? [] : [r.item]));
+      if (items.length === 0) return rows.map(rowFields);
+      const { rows: open } = yield* tasks.select({
+        item: items,
+        state: ["queued", "active"],
+        quietLookUp: false,
+      });
+      const had = yield* deps.results.hadItems(items);
+      const keyOf = (i: ItemKey) => JSON.stringify([i.site, i.id]);
+      const going = new Map<string, number>();
+      for (const { t, f } of open) {
+        if (t.item_site === null || t.item_id === null) continue;
+        const k = keyOf({ site: t.item_site, id: t.item_id });
+        const n = f.pausedBy !== undefined ? 2 : t.state === "active" ? 4 : 3;
+        going.set(k, Math.max(going.get(k) ?? 0, n));
+      }
+      return rows.map((r) =>
+        r.item === undefined
+          ? rowFields(r)
+          : {
+              ...rowFields(r),
+              have: rank[Math.max(going.get(keyOf(r.item)) ?? 0, had(r.item) ? 1 : 0)]!,
+            },
+      );
+    }).pipe(Effect.orDie);
+  const headerOf = (h: NonNullable<Extract<PageAnswer, { _tag: "page" }>["header"]>) => {
+    const named = (n: { readonly name: string; readonly link?: string } | undefined) =>
+      n === undefined ? {} : { name: n.name, ...(n.link === undefined ? {} : { link: n.link }) };
+    switch (h.kind) {
+      case "search":
+        return {
+          _tag: "search",
+          words: h.words,
+          filters: h.filters,
+          ...(h.estimated === undefined ? {} : { estimated: h.estimated }),
+        };
+      case "channel":
+        return {
+          _tag: "channel",
+          title: h.title,
+          link: h.link,
+          ...(h.handle === undefined ? {} : { handle: h.handle }),
+          ...(h.subscribers === undefined ? {} : { subscribers: h.subscribers }),
+          ...(h.description === undefined ? {} : { description: h.description }),
+          tab: h.tab,
+          tabs: h.tabs,
+        };
+      case "playlist":
+        return {
+          _tag: "playlist",
+          title: h.title,
+          ...(h.owner === undefined ? {} : { owner: named(h.owner) }),
+          ...(h.count === undefined ? {} : { count: h.count }),
+          ...(h.updated === undefined ? {} : { updated: h.updated }),
+          ...(h.description === undefined ? {} : { description: h.description }),
+        };
+      case "watch":
+        return {
+          _tag: "watch",
+          title: h.title,
+          ...(h.channel === undefined ? {} : { channel: named(h.channel) }),
+          ...(h.published === undefined ? {} : { published: h.published }),
+          ...(h.views === undefined ? {} : { views: h.views }),
+          ...(h.description === undefined ? {} : { description: h.description }),
+          chapters: h.chapters,
+          live: h.live,
+          ...(h.starts === undefined ? {} : { starts: h.starts }),
+        };
+    }
+  };
+  // A page's problem as the contract carries it: a hold in the catalog's words.
+  const problemView = (p: PageProblem) =>
+    p._tag === "held" ? { _tag: "held", hold: holdView(p.hold) } : p;
+  // A followed item's record with when its channel last put a video up, from
+  // the feed's cache: `get`, `find` and `watch` all say it.
+  const withNewest = (r: Obj | undefined): Effect.Effect<Obj | undefined> =>
+    r === undefined || r["followingSince"] === undefined
+      ? Effect.succeed(r)
+      : Effect.map(
+          deps.newestUpload({
+            site: String((r["ref"] as Obj)["site"]),
+            id: String((r["ref"] as Obj)["id"]),
+          }),
+          (at) => (at === undefined ? r : { ...r, newestUpload: rfc3339(at) }),
+        );
+  const hashed = (x: unknown) =>
+    createHash("sha256").update(JSON.stringify(x)).digest("hex").slice(0, 16);
+  // A site page's answer as the person's settings let it show: a watch
+  // page's rows are the videos the site relates to it, which `related_videos`
+  // turned off leaves out, with no page after them.
+  const relatedOff = Effect.suspend(() =>
+    Effect.map(settings.read("related_videos").pipe(Effect.orDie), (s) => s.value === false),
+  );
+  const shownPage = (a: PageAnswer) =>
+    Effect.gen(function* () {
+      if (a._tag !== "page" || a.kind !== "watch" || !(yield* relatedOff)) return a;
+      const { next: _next, ...rest } = a;
+      return { ...rest, rows: [], unread: 0 };
+    });
+  const sitePageRecord = (ref: Obj) =>
+    Effect.gen(function* () {
+      const a = yield* Effect.flatMap(
+        deps.page(
+          String(ref["address"]),
+          undefined,
+          ref["recognize"] === true ? "recognize" : undefined,
+        ),
+        shownPage,
+      );
+      const since =
+        a._tag === "page" && a.item !== undefined
+          ? yield* tasks.entries.followingSince(a.item)
+          : undefined;
+      // A video's page offers to follow the channel it names, as that channel's page does.
+      const channel =
+        a._tag === "page" &&
+        a.channel !== undefined &&
+        a.header?.kind === "watch" &&
+        a.header.channel?.link !== undefined
+          ? {
+              key: a.channel,
+              link: a.header.channel.link,
+              name: a.header.channel.name,
+              since: yield* tasks.entries.followingSince(a.channel),
+            }
+          : undefined;
+      const fields = a._tag === "page" ? yield* withHave(a.rows) : [];
+      const own = {
+        notices: [],
+        actions:
+          a._tag === "page" && a.item !== undefined && a.header?.kind === "channel"
+            ? [
+                since !== undefined
+                  ? unfollowAction(a.item, since)
+                  : followAction(a.item, a.header.link, a.header.title),
+              ]
+            : channel !== undefined
+              ? [
+                  channel.since !== undefined
+                    ? unfollowAction(channel.key, channel.since)
+                    : followAction(channel.key, channel.link, channel.name),
+                ]
+              : [],
+      };
+      const body =
+        a._tag === "seen"
+          ? { viewable: true, kind: a.kind, canonical: a.canonical, rows: [], unread: 0 }
+          : a._tag === "none" || a._tag === "bad_token"
+            ? {
+                viewable: false,
+                reason: a._tag === "none" ? a.reason : "no_page",
+                rows: [],
+                unread: 0,
+              }
+            : a._tag === "problem"
+              ? {
+                  viewable: true,
+                  kind: a.kind,
+                  canonical: a.canonical,
+                  rows: [],
+                  unread: 0,
+                  problem: problemView(a.problem),
+                }
+              : {
+                  viewable: true,
+                  kind: a.kind,
+                  canonical: a.canonical,
+                  ...(a.header === undefined ? {} : { header: headerOf(a.header) }),
+                  ...(a.item === undefined ? {} : { item: a.item }),
+                  ...(since === undefined ? {} : { followingSince: rfc3339(since) }),
+                  rows: fields,
+                  ...(a.next === undefined ? {} : { next: a.next }),
+                  unread: a.unread,
+                };
+      return {
+        _tag: "site_page",
+        ref,
+        revision: hashed(body),
+        message: "What a site shows at an address",
+        ...own,
+        ...body,
+      };
+    });
+  // The rows of a page after a token (the page's first read when none), each
+  // keyed by the page's canonical address and its own link.
+  const sitePageRows = (address: string, after: string | undefined) =>
+    Effect.gen(function* () {
+      // A later page of a watch page's related videos, while they are off,
+      // has none, and the site isn't asked for it.
+      if (after !== undefined && (yield* relatedOff)) {
+        const seen = yield* deps.page(address, undefined, "recognize");
+        if (seen._tag === "seen" && seen.kind === "watch")
+          return { rows: [] as ReadonlyArray<Obj> };
+      }
+      const a = yield* Effect.flatMap(deps.page(address, after), shownPage);
+      if (a._tag === "none" || a._tag === "bad_token" || a._tag === "seen")
+        return { bad: true as const };
+      if (a._tag === "problem")
+        return { rows: [] as ReadonlyArray<Obj>, problem: problemView(a.problem) };
+      const rows = (yield* withHave(a.rows)).map((f) => rowRecord(a.canonical, f));
+      return { rows, ...(a.next === undefined ? {} : { next: a.next }) };
+    });
+  const rowRecord = (page: string, fields: ReturnType<typeof rowFields>) => {
+    return {
+      _tag: "site_page_row",
+      ref: { _tag: "site_page_row", page, link: fields.link },
+      revision: hashed(fields),
+      message: "A row of a site page",
+      notices: [],
+      actions: [],
+      ...fields,
+    } as Obj;
+  };
+  // A video's comment, keyed by its page's canonical address and the site's id for it.
+  const commentRecord = (page: string, c: Comment) => {
+    const fields = {
+      link: c.link,
+      author: {
+        name: c.author.name,
+        ...(c.author.link === undefined ? {} : { link: c.author.link }),
+      },
+      text: c.text,
+      ...(c.published === undefined ? {} : { published: c.published }),
+      ...(c.likes === undefined ? {} : { likes: c.likes }),
+      ...(c.replies === undefined ? {} : { replies: c.replies }),
+      ...(c.pinned ? { pinned: true } : {}),
+      ...(c.hearted ? { hearted: true } : {}),
+    };
+    return {
+      _tag: "site_comment",
+      ref: { _tag: "site_comment", page, id: c.id },
+      revision: hashed(fields),
+      message: "A comment on a video's page",
+      notices: [],
+      actions: [],
+      ...fields,
+    } as Obj;
+  };
+  // A search box's suggestions: none for an ask a newer one replaced, and the
+  // site's problem with none when it held them; a site with no search is
+  // refused.
+  const suggestionsRecord = (ref: Obj) =>
+    Effect.gen(function* () {
+      const a = yield* deps.suggestions(String(ref["site"]), String(ref["words"]));
+      if (a._tag === "none")
+        return yield* refuse({
+          _tag: "invalid",
+          message: refusals.invalid.message,
+          problems: [{ path: ["ref", "site"], ...said("no_site_reader") }],
+        });
+      const body =
+        a._tag === "suggestions"
+          ? { suggestions: a.suggestions }
+          : a._tag === "problem"
+            ? { suggestions: [], problem: problemView(a.problem) }
+            : { suggestions: [] };
+      return {
+        _tag: "search_suggestions",
+        ref,
+        revision: hashed(body),
+        message: "What a site's search box suggests",
+        notices: [],
+        actions: [],
+        ...body,
+      } as Obj;
+    });
+  // Following: the newest videos of the followed channels, newest first.  Its
+  // first page checks the channels that are due (`refresh` checks them all
+  // now) and the next pages read what that check kept; a page's token is
+  // the number of rows before it.
+  const followingRows = (after: string | undefined, limit: number, refresh: boolean) =>
+    Effect.gen(function* () {
+      if (after !== undefined && !/^\d+$/.test(after)) return { bad: true as const };
+      const followed = yield* tasks.entries.following();
+      const feed = yield* deps
+        .feed(
+          followed.map(({ item, link }) => ({ item, link })),
+          after !== undefined ? "cached" : refresh ? "now" : "open",
+        )
+        .pipe(Effect.orDie);
+      const at = yield* now;
+      for (const g of feed.newlyGone) {
+        const f = followed.find((x) => x.item.site === g.site && x.item.id === g.id);
+        if (f !== undefined) yield* tasks.entries.markGone(g, f.link, at).pipe(Effect.orDie);
+      }
+      const from = after === undefined ? 0 : Number(after);
+      const shown = feed.rows.slice(from, from + limit);
+      const end = from + shown.length;
+      return {
+        rows: (yield* withHave(shown.map((f) => f.row))).map((f) => rowRecord("following", f)),
+        ...(end < feed.rows.length ? { next: String(end) } : {}),
+        ...(feed.checked === undefined ? {} : { checked: rfc3339(feed.checked) }),
+        ...(feed.hold === undefined
+          ? {}
+          : { problem: problemView({ _tag: "held", hold: feed.hold }) }),
       };
     });
 
@@ -975,8 +1514,32 @@ export const makeFront = (deps: {
       revision: createHash("sha256").update(JSON.stringify(q)).digest("hex").slice(0, 16),
       message: actions.preview_import.message,
       notices: [],
-      actions: [startFreshAction()],
+      actions: [bringOverEverythingAction(), startFreshAction()],
       ...q,
+      // The language old Arroxy had, where this build has no words for it,
+      // as a device's record names it (votes.ts), and whether a vote for it went.
+      groups: yield* Effect.forEach(q.groups, (g) =>
+        Effect.map(
+          Effect.forEach(g.changes, (c) =>
+            Effect.gen(function* () {
+              const lacking =
+                c.on === "device" &&
+                c.key === "language" &&
+                typeof c.value === "string" &&
+                c.value !== ""
+                  ? votes.lacking(c.value, undefined)
+                  : undefined;
+              if (lacking === undefined) return c;
+              return {
+                ...c,
+                lacking,
+                ...((yield* votes.asked(lacking)) ? { asked: true as const } : {}),
+              };
+            }),
+          ),
+          (changes) => ({ ...g, changes }),
+        ),
+      ),
     };
   });
 
@@ -1044,9 +1607,12 @@ export const makeFront = (deps: {
   const get = (ref: Obj, session: Session) => {
     const tag = ref["_tag"];
     if (tag === "thumbnail") return thumbnailRecord(ref);
+    if (tag === "site_page") return sitePageRecord(ref);
+    if (tag === "search_suggestions") return suggestionsRecord(ref);
     if (tag === "diagnostics") return diagnosticsRecord;
     if (tag === "feedback")
       return Effect.map(feedbackRecord(session), (r) => r ?? absent(ref, "feedback"));
+    if (tag === "vote") return Effect.map(voteRecord, (r) => r ?? absent(ref, "vote"));
     if (tag === "import") return importRecord;
     if (tag === "rollback") return goBackRecord;
     if (tag === "notes") return notesRecord(ref);
@@ -1107,8 +1673,10 @@ export const makeFront = (deps: {
       }
       if (tag === "item")
         return (
-          (yield* tasks.entries.itemRecord({ site: String(ref["site"]), id: String(ref["id"]) })) ??
-          absent(ref, "item")
+          (yield* Effect.flatMap(
+            tasks.entries.itemRecord({ site: String(ref["site"]), id: String(ref["id"]) }),
+            withNewest,
+          )) ?? absent(ref, "item")
         );
       if (tag === "listed")
         return (
@@ -1116,7 +1684,13 @@ export const makeFront = (deps: {
           absent(ref, "listed entry")
         );
       if (tag === "result")
-        return (yield* deps.results.resultRecord(String(ref["id"]))) ?? absent(ref, "result");
+        return (yield* resultRecord(String(ref["id"]))) ?? absent(ref, "result");
+      if (tag === "passage")
+        return (
+          (yield* deps.results.passages(String(ref["result"]), {})).find(
+            (p) => p.at === ref["at"],
+          ) ?? absent(ref, "passage")
+        );
       return yield* refuse(notBuilt(["ref"], `get of ${String(tag)}`));
     });
 
@@ -1130,11 +1704,11 @@ export const makeFront = (deps: {
     });
 
   // An add set's `where`, the same way.
-  const addSetOf = (where: Obj) =>
+  const addSetOf = (where: Obj, at: Path) =>
     Effect.gen(function* () {
       const bad = Object.keys(where).find((k) => !addSetFields.has(k));
       if (bad !== undefined)
-        return yield* refuse(notBuilt(["of", "where", bad], `the ${bad} filter`));
+        return yield* refuse(notBuilt([...at, "where", bad], `the ${bad} filter`));
       return where as AddSet;
     });
 
@@ -1153,17 +1727,69 @@ export const makeFront = (deps: {
       for (const [k, v] of Object.entries(choices))
         if (k !== "*" && !isBuilt(k, v))
           return yield* refuse(notBuilt(["choices", k], `the ${k} choice`));
-      const inputs = p["inputs"] as ReadonlyArray<{ _tag: string; url?: string }>;
-      const file = inputs.findIndex((i) => i._tag !== "link");
-      if (file >= 0) return yield* refuse(fileNotBuilt(["inputs", file]));
+      const inputs = p["inputs"] as ReadonlyArray<{ _tag: string; url?: string; id?: string }>;
+      const unbuilt =
+        inputsNotBuilt(inputs, ["inputs"]) ?? noneOnSeveral(inputs, choices, ["choices"]);
+      if (unbuilt !== undefined) return yield* refuse(unbuilt);
       const { page, ...payload } = p;
+      const acting = inputs.findIndex((i) => i._tag === "result");
+      if (acting >= 0) {
+        const id = String(inputs[acting]!.id);
+        if ((yield* deps.results.resultRecord(id)) === undefined)
+          return {
+            outcome: "refused",
+            tasks: [],
+            skipped: [
+              skipEntry("not_found", {}, ["inputs", acting], 1, ids([]), {
+                _tag: "result",
+                id,
+              }),
+            ],
+            notices: [],
+          };
+      }
       const r = yield* tasks.add(payload as never, session);
+      if (r._tag === "not_built")
+        return yield* refuse(notBuilt(["choices"], remakeNotBuilt[r.what]));
+      if (r._tag === "changed_since")
+        return {
+          outcome: "refused",
+          tasks: [],
+          skipped: [
+            skipEntry("changed_since", {}, ["inputs", r.i], 1, ids([]), {
+              _tag: "result",
+              id: String(inputs[r.i]!.id),
+            }),
+          ],
+          notices: [],
+        };
+      if (r._tag === "remake_underway")
+        return {
+          outcome: "refused",
+          tasks: [],
+          skipped: [
+            skipEntry("remake_underway", {}, ["inputs", r.i], 1, ids([]), {
+              _tag: "task",
+              id: r.remake,
+            }),
+          ],
+          notices: [],
+        };
+      if (r._tag === "would_delete")
+        return yield* refuse({
+          _tag: "invalid",
+          message: "This call would delete something that can't come back",
+          problems: r.paths.map((path) => ({ path, ...said("would_delete") })),
+        });
       if (r._tag === "key_taken")
         return {
           outcome: "refused",
           tasks: [],
           skipped: [
-            skipEntry("key_taken", { key: r.key }, ["key"], 1, { _tag: "add", key: r.key }),
+            skipEntry("key_taken", { key: r.key }, ["key"], 1, ids([]), {
+              _tag: "add",
+              key: r.key,
+            }),
           ],
           notices: [],
         };
@@ -1172,7 +1798,13 @@ export const makeFront = (deps: {
           outcome: "refused",
           tasks: [],
           skipped: [
-            skipEntry("not_found", {}, ["profile"], 1, { _tag: "profile", key: r.profile }),
+            {
+              ...skipEntry("not_found", {}, ["profile"], 1, ids([]), {
+                _tag: "profile",
+                key: r.profile,
+              }),
+              nearest: yield* settings.nearestProfiles(r.profile),
+            },
           ],
           notices: [],
         };
@@ -1183,7 +1815,7 @@ export const makeFront = (deps: {
           outcome: "refused",
           tasks: [],
           skipped: [
-            skipEntry("profile_removed", { key: r.profile }, ["remember"], 1, {
+            skipEntry("profile_removed", { key: r.profile }, ["remember"], 1, ids([]), {
               _tag: "profile",
               key: r.profile,
             }),
@@ -1194,18 +1826,24 @@ export const makeFront = (deps: {
       // sites (tasks.ts, `followProfiles`).
       if (p["remember"] === true) yield* tasks.recheckVersions;
       // By input: each one Arroxy doesn't download, with its reason, and
-      // each repeat, naming the task that makes its download.
+      // each repeat or link already in Downloads, naming the task that makes
+      // its download.
       const skipped = r.skipped.map((s) =>
         s.code === "repeat"
-          ? skipEntry("repeat", s.params, ["inputs", s.i], 1, { _tag: "task", id: s.task })
-          : skipEntry(
-              "ignored_input",
-              { reason: { code: s.code, ...(s.params === undefined ? {} : { params: s.params }) } },
-              ["inputs", s.i],
-              1,
-              ids([]),
-              english(ignored[s.code].message, s.params ?? {}),
-            ),
+          ? skipEntry("repeat", s.params, ["inputs", s.i], 1, ids([]), taskOf(s.task))
+          : s.code === "in_downloads"
+            ? skipEntry("in_downloads", {}, ["inputs", s.i], 1, ids([]), taskOf(s.task))
+            : skipEntry(
+                "ignored_input",
+                {
+                  reason: { code: s.code, ...(s.params === undefined ? {} : { params: s.params }) },
+                },
+                ["inputs", s.i],
+                1,
+                ids([]),
+                undefined,
+                english(ignored[s.code].message, s.params ?? {}),
+              ),
       );
       const limit = (page as { readonly limit: number } | undefined)?.limit;
       if (r._tag === "refused")
@@ -1317,11 +1955,11 @@ export const makeFront = (deps: {
       if (of["_tag"] === "links")
         req = { _tag: "links", inputs: of["inputs"] as Array<Obj>, ...light };
       else if (of["_tag"] === "add") {
-        // As `add` refuses it: the plan of an add that would be refused is no plan.
-        const file = (
-          (of["inputs"] as ReadonlyArray<{ _tag: string }> | undefined) ?? []
-        ).findIndex((i) => i._tag !== "link");
-        if (file >= 0) return yield* refuse(fileNotBuilt(["of", "inputs", file]));
+        const inputs = (of["inputs"] as ReadonlyArray<{ _tag: string }> | undefined) ?? [];
+        const unbuilt =
+          inputsNotBuilt(inputs, ["of", "inputs"]) ??
+          noneOnSeveral(inputs, of["choices"] as Obj | undefined, ["of", "choices"]);
+        if (unbuilt !== undefined) return yield* refuse(unbuilt);
         const { _tag, ...draft } = of;
         const c = yield* checkChoices(draft["choices"] as Obj | undefined, Layer, [
           "of",
@@ -1398,6 +2036,12 @@ export const makeFront = (deps: {
   // takes a batch"); `skip` when nothing of it is served.
   type Planned = { readonly skips: ReadonlyArray<Obj> } & (
     | { readonly _tag: "skip"; readonly item: Item }
+    | {
+        readonly _tag: "follow";
+        readonly key: ItemKey;
+        readonly follow?: { readonly link: string; readonly title?: string };
+        readonly item: Item;
+      }
     | { readonly _tag: "settings"; readonly item: Item; readonly n: number }
     | { readonly _tag: "tool"; readonly tool: string; readonly item: Item }
     | { readonly _tag: "encoder"; readonly encoder: string; readonly item: Item }
@@ -1411,8 +2055,19 @@ export const makeFront = (deps: {
         readonly item: Item;
       }
     | { readonly _tag: "add"; readonly key: string; readonly patch: AddPatch; readonly item: Item }
-    // A done task's main file opened in its app (`open`).
-    | { readonly _tag: "open"; readonly ref: TaskRef; readonly item: Item }
+    // A done task's or a result's main file opened in its app (`open`).
+    | {
+        readonly _tag: "open";
+        readonly ref: TaskRef | { readonly _tag: "result"; readonly id: string };
+        readonly item: Item;
+      }
+    // Find it on a result (`locate`), with the file the user picked, if any.
+    | {
+        readonly _tag: "locate";
+        readonly id: string;
+        readonly file: string | undefined;
+        readonly item: Item;
+      }
     | { readonly _tag: "removeAdd"; readonly key: string; readonly item: Item }
     | { readonly _tag: "queue"; readonly want: "go" | "paused"; readonly item: Item }
     // A feedback send: its patch is the send itself.
@@ -1422,6 +2077,8 @@ export const makeFront = (deps: {
         // The screenshots, checked and stripped of metadata.
         readonly images: ReadonlyArray<Uint8Array>;
       }
+    // A vote, sent as a feedback send is.
+    | { readonly _tag: "vote"; readonly item: Item }
     // A client's crash, kept among the diagnostics' (crashes.ts).
     | { readonly _tag: "crash"; readonly item: Item }
     // The import's answer: its patch is what it ticks.
@@ -1435,14 +2092,11 @@ export const makeFront = (deps: {
   );
 
   // `open`: a done task's main file, the first file of its record's media
-  // output, in its app, on the core's own computer alone.  Opened is a change;
-  // the file revealed instead is unchanged, and any other answer refused, each
-  // with its reason (`not_opened`).
-  const openItem = (
-    x: { readonly ref: TaskRef; readonly item: Item },
-    dryRun: boolean,
-    own: boolean,
-  ) =>
+  // output, or a result's (Library's `mainFile`), in its app, on the core's
+  // own computer alone.  Opened is a change; the file revealed instead is
+  // unchanged, and any other answer refused, each with its reason
+  // (`not_opened`); a result never recorded, or removed, is `not_found`.
+  const openItem = (x: Extract<Planned, { _tag: "open" }>, dryRun: boolean, own: boolean) =>
     Effect.gen(function* () {
       const report = (outcome: string, skipped: ReadonlyArray<Obj>) => ({
         ref: x.item.ref,
@@ -1457,19 +2111,217 @@ export const makeFront = (deps: {
       if (!own) return not("not_here");
       if (!("id" in x.ref))
         return report("refused", [skipEntry("not_settable", {}, ["ref"], 1, x.item.ref)]);
-      const rec = yield* tasks.taskRecord(x.ref.id, false);
-      if (rec === undefined)
-        return report("refused", [skipEntry("not_found", {}, undefined, 1, x.item.ref)]);
-      if ((rec["state"] as Obj | undefined)?.["_tag"] !== "done") return not("not_done");
-      const media = (rec["outputs"] as ReadonlyArray<Obj>).find((o) => o["output"] === "media");
-      const file = (media?.["files"] as ReadonlyArray<unknown> | undefined)?.[0];
+      const notFound = report("refused", [skipEntry("not_found", {}, undefined, 1, x.item.ref)]);
+      let file: unknown;
+      if (x.ref._tag === "result") {
+        const main = yield* deps.results.mainFile(x.ref.id);
+        if (main === undefined || main.state === "deleted") return notFound;
+        if (main.state === "offline") return not("offline");
+        if (main.state !== "present") return not("no_file");
+        file = main.path;
+      } else {
+        const rec = yield* tasks.taskRecord(x.ref.id, false);
+        if (rec === undefined) return notFound;
+        if ((rec["state"] as Obj | undefined)?.["_tag"] !== "done") return not("not_done");
+        // Its result's file on a drive unplugged is offline, never gone.
+        if ((rec["result"] as Obj | undefined)?.["state"] === "offline") return not("offline");
+        const media = (rec["outputs"] as ReadonlyArray<Obj>).find((o) => o["output"] === "media");
+        file = (media?.["files"] as ReadonlyArray<unknown> | undefined)?.[0];
+      }
       if (typeof file !== "string") return not("no_file");
       const opened = yield* deps.open?.(file, dryRun) ?? Effect.succeed("failed" as const);
       return opened === "opened"
         ? report("changed", [])
-        : opened === "shown"
-          ? not("shown", "unchanged")
+        : opened === "shown" || opened === "no_app"
+          ? not(opened, "unchanged")
           : not(opened === "missing" ? "no_file" : opened);
+    });
+
+  // `locate`, Find it: checked under the edit's lock, where a result never
+  // recorded, or removed, is `not_found`, one changed since the revision
+  // the item names `changed_since`, and a file named from any computer but
+  // the core's own `this_device_only`; what passes searches the disk once
+  // the lock is let go (`search`), as a removal trashes.  Its report: per
+  // file, `file_relocated` (and `file_differs`) among its notices for one
+  // it relocated, `not_located` among its skips for one it didn't, with
+  // Point at the file and Use this file for each candidate among its
+  // actions; a picked file's folder no look-in folder holds joins the
+  // setting `library.look_in`, told by `look_in_added`, unless the core
+  // turns the Library off.  A dry run says
+  // what it would relocate and writes nothing.
+  const locateItem = (
+    x: Extract<Planned, { _tag: "locate" }>,
+    own: boolean,
+    dryRun: boolean,
+    write: {
+      readonly who: { readonly device: string; readonly client: string };
+      readonly at: Micros;
+    },
+  ) =>
+    Effect.gen(function* () {
+      const refused = (skip: Obj) => ({
+        report: {
+          ref: x.item.ref,
+          outcome: "refused",
+          changed: [],
+          skipped: [skip],
+          reach: noReach,
+          notices: [],
+        } as Obj,
+      });
+      const rec = yield* deps.results.resultRecord(x.id);
+      if (rec === undefined || rec["state"] === "deleted")
+        return refused(skipEntry("not_found", {}, undefined, 1, x.item.ref));
+      if (x.item.revision !== undefined && x.item.revision !== rec["revision"])
+        return refused(skipEntry("changed_since", {}, undefined, 1, x.item.ref));
+      if (x.file !== undefined && !own)
+        return refused(
+          skipEntry(
+            "this_device_only",
+            {
+              command: commandLine([
+                "arroxy",
+                "result",
+                "pick-result-file",
+                x.id,
+                "--file",
+                x.file,
+              ]),
+            },
+            ["patch", "locate", "file"],
+            1,
+            x.item.ref,
+          ),
+        );
+      const search = Effect.gen(function* () {
+        const located = yield* deps.results.locate(x.id, x.file, dryRun);
+        if (located._tag === "not_found")
+          return refused(skipEntry("not_found", {}, undefined, 1, x.item.ref)).report;
+        const at = rfc3339(yield* now);
+        const notice = (code: keyof typeof notices, params: Obj) => ({
+          id: randomId("n"),
+          code,
+          params,
+          message: english(notices[code].message, params),
+          cause: notices[code].cause,
+          at,
+          actions: [],
+        });
+        const said_: Array<Obj> = [];
+        const skipped: Array<Obj> = [];
+        const candidates: Array<string> = [];
+        for (const f of located.files)
+          if (f._tag === "relocated") {
+            said_.push(
+              notice("file_relocated", {
+                path: f.to,
+                from: f.from,
+                output: f.output,
+                by: f.by,
+                ...(f.result === x.id ? {} : { of: { _tag: "result", id: f.result } }),
+              }),
+            );
+            if (f.by === "pick") said_.push(notice("file_differs", { path: f.to }));
+          } else {
+            candidates.push(...(f.candidates ?? []));
+            skipped.push(
+              skipEntry(
+                "not_located",
+                {
+                  path: f.from,
+                  why: f.why,
+                  ...(f.file === undefined ? {} : { file: f.file }),
+                  ...(f.candidates === undefined ? {} : { candidates: f.candidates }),
+                },
+                ["patch", "locate"],
+                1,
+                x.item.ref,
+              ),
+            );
+          }
+        // The pick's folder joins those the user added, written at the
+        // revision it was read at, so an edit that lands between is kept;
+        // not while the setting's area is off, where no one could see it.
+        if (located.lookIn !== undefined && !dryRun && isSettingKey("library.look_in")) {
+          const folder = located.lookIn;
+          let added = false;
+          for (let tries = 0; tries < 5 && !added; tries++) {
+            const was = yield* settings.read("library.look_in");
+            const before = Array.isArray(was.value) ? (was.value as ReadonlyArray<string>) : [];
+            if (before.some((f) => path.resolve(f) === folder)) {
+              added = true;
+              break;
+            }
+            const w = yield* settings.write(
+              [
+                {
+                  ref: { _tag: "setting", key: "library.look_in" },
+                  patch: { value: [...before, folder] },
+                  revision: String(was.revision),
+                },
+              ],
+              { dryRun: false, atomic: false, ...write },
+            );
+            if (w._tag === "done" && w.results[0]?.outcome !== "refused") {
+              yield* deps.lookInChanged ?? Effect.void;
+              said_.push(notice("look_in_added", { folder }));
+              added = true;
+            }
+          }
+          // Edited by others at every try: the folder isn't added.
+          if (!added)
+            skipped.push(
+              skipEntry("changed_since", {}, ["patch", "locate", "file"], 1, x.item.ref, {
+                _tag: "setting",
+                key: "library.look_in",
+              }),
+            );
+        }
+        const ref = x.item.ref;
+        const locate = (file?: string) => ({
+          _tag: "edit",
+          batch: [{ ref, patch: { locate: file === undefined ? {} : { file } } }],
+        });
+        const relocated = located.files.some((f) => f._tag === "relocated");
+        return {
+          ref,
+          outcome: relocated ? "changed" : skipped.length > 0 ? "refused" : "unchanged",
+          changed: relocated ? [["locate"]] : [],
+          skipped,
+          reach: noReach,
+          notices: said_,
+          ...(skipped.length === 0
+            ? {}
+            : {
+                actions: [
+                  {
+                    code: "pick_result_file",
+                    message: actions.pick_result_file.message,
+                    call: locate(),
+                    slots: [{ at: ["batch", 0, "patch", "locate", "file"], need: "file" }],
+                  },
+                  ...candidates.map((path) => ({
+                    code: "use_this_file",
+                    params: { path },
+                    message: english(actions.use_this_file.message, { path }),
+                    call: locate(path),
+                  })),
+                ],
+              }),
+        } as Obj;
+      });
+      // Until the search answers, the report says the checks passed.
+      return {
+        report: {
+          ref: x.item.ref,
+          outcome: "unchanged",
+          changed: [],
+          skipped: [],
+          reach: noReach,
+          notices: [],
+        } as Obj,
+        search,
+      };
     });
 
   // The import's answer: its check, which `edit` runs under its lock, and
@@ -1516,14 +2368,21 @@ export const makeFront = (deps: {
       const state = answering === undefined ? "not_asked" : yield* answering.state;
       if (answering === undefined || state !== "asking" || dryRun)
         return { report: outcome(state) };
-      const ticked = item.patch as {
-        readonly groups: ReadonlyArray<string>;
-        readonly profiles: ReadonlyArray<string>;
+      const answer = item.patch as {
+        readonly groups?: ReadonlyArray<string>;
+        readonly profiles?: ReadonlyArray<string>;
+        readonly everything?: true;
       };
+      // Everything: each group and profile old Arroxy's file has as the
+      // answer reads it, which Host's answer resolves.
+      const ticked: ImportTicked =
+        answer.everything === true
+          ? "everything"
+          : { groups: answer.groups ?? [], profiles: answer.profiles ?? [] };
       // Every task and sign-in is changing from before the answer commits
       // until the modules have taken what it wrote, as a settings write's;
       // the route and the sign-in source move only with their groups.
-      const ticks = (g: string) => ticked.groups.includes(g);
+      const ticks = (g: string) => ticked === "everything" || ticked.groups.includes(g);
       // Settings announces each write as its own savepoint ends, which here
       // is inside Host's transaction, before the answer commits: a watcher
       // reading on its own snapshot then still sees the values before, and
@@ -1531,8 +2390,7 @@ export const makeFront = (deps: {
       // announced again once the answer has landed.
       const announced = Effect.gen(function* () {
         const changes: ReadonlyArray<Change> = [
-          { type: "defaults", key: "" },
-          { type: "defaults", key: "general" },
+          ...everyDefaults,
           ...(yield* settings.deviceIds()).map((key): Change => ({ type: "device", key })),
           ...(yield* settings.profileKeys()).map((key): Change => ({ type: "profile", key })),
           ...Object.keys(settingFields).map((key): Change => ({ type: "setting", key })),
@@ -1592,9 +2450,14 @@ export const makeFront = (deps: {
       // The record a person was shown is named by the item's revision or, with
       // the diagnostics, by `diagnostics`; either not current skips the send.
       // A send without the diagnostics needs only the line that leaves with
-      // every report, so the diagnostics moving doesn't refuse it.
+      // every report, so the diagnostics moving doesn't refuse it; so does one
+      // whose `diagnostics` names the revision they were shown at, checked
+      // below, which covers the line too.  Diagnostics sent as current
+      // (`true` or absent) need the whole revision, so none go unseen.
       const current =
-        wrote.diagnostics === false ? [shown.lineRevision, shown.revision] : [shown.revision];
+        wrote.diagnostics === false || typeof wrote.diagnostics === "string"
+          ? [shown.lineRevision, shown.revision]
+          : [shown.revision];
       const stale =
         item.revision !== undefined && !current.includes(item.revision)
           ? ["revision"]
@@ -1660,6 +2523,60 @@ export const makeFront = (deps: {
       return { report, send };
     });
 
+  // The votes this core sent, absent where it has no feedback address.
+  const voteRecord = Effect.map(votes.voted, (v) =>
+    v === undefined
+      ? undefined
+      : ({
+          _tag: "vote",
+          ref: { _tag: "vote" },
+          revision: createHash("sha256")
+            .update(JSON.stringify([v.features, v.languages]))
+            .digest("hex")
+            .slice(0, 16),
+          message: `${v.features.length + v.languages.length} votes sent`,
+          notices: [],
+          actions: [],
+          features: [...v.features],
+          languages: [...v.languages],
+        } as Obj),
+  );
+
+  // A vote (writes.ts, `VoteSend`), as votes.ts plans it: the feedback send
+  // of its words alone, with no diagnostics and the person's contact kept,
+  // kept as sent once it went.
+  const voteItem = (item: Item, session: Session, dryRun: boolean) =>
+    Effect.gen(function* () {
+      const ref = item.ref;
+      const report = (outcome: string, skipped: ReadonlyArray<Obj> = []) => ({
+        report: { ref, outcome, changed: [], skipped, reach: noReach, notices: [] } as Obj,
+        send: undefined as Effect.Effect<Obj> | undefined,
+      });
+      const plan = yield* votes.plan<Obj>(item.patch as never);
+      if (plan._tag === "none")
+        return report("refused", [skipEntry("not_found", {}, undefined, 1, ref)]);
+      if (plan._tag === "shipped")
+        return report("refused", [
+          skipEntry("language_shipped", { language: plan.language }, ["patch", "code"], 1, ref),
+        ]);
+      if (plan._tag === "unchanged") return report("unchanged");
+      const r = yield* feedbackItem(
+        { ref, patch: { message: plan.message, diagnostics: false, keepContact: true } } as Item,
+        [],
+        session,
+      );
+      const transport = r.send;
+      if (transport === undefined || dryRun) return { report: r.report as Obj, send: undefined };
+      const send = plan.send(
+        Effect.map(transport, (report) => ({
+          report: report as Obj,
+          went: (report as Obj)["outcome"] === "sent",
+        })),
+        { ref, outcome: "unchanged", changed: [], skipped: [], reach: noReach, notices: [] },
+      );
+      return { report: r.report as Obj, send };
+    });
+
   const planItem = (
     item: Item,
     n: number,
@@ -1699,6 +2616,16 @@ export const makeFront = (deps: {
       const patch = item.patch ?? {};
       if (tag === "diagnostics") return { _tag: "crash", item, skips: [] } as Planned;
       if (tag === "feedback") {
+        // A send carries the person's words: the schema leaves them optional
+        // only for `send_report`'s call, offered before a word is written.
+        if ((patch as { readonly message?: string }).message === undefined)
+          return yield* refuse({
+            _tag: "invalid",
+            message: "A report needs a message",
+            problems: [
+              { path: ["batch", n, "patch", "message"], code: "missing", message: "Required" },
+            ],
+          });
         // The core's rule on screenshots checks them here, so a dry run
         // refuses what a send would, naming the one at fault.
         const given = (patch as { readonly images?: ReadonlyArray<string> }).images ?? [];
@@ -1715,6 +2642,16 @@ export const makeFront = (deps: {
             ],
           });
         return { _tag: "feedback", item, images: checked.images, skips: [] } as Planned;
+      }
+      if (tag === "vote") {
+        const code = (patch as { readonly code?: unknown }).code;
+        if (typeof code === "string" && votes.named(code) === undefined)
+          return yield* refuse({
+            _tag: "invalid",
+            message: "A vote for a language names one by its tag, such as pl",
+            problems: [{ path: [...at, "patch", "code"], ...said("invalid") }],
+          });
+        return { _tag: "vote", item, skips: [] } as Planned;
       }
       if (tag === "import") return { _tag: "import", item, skips: [] } as Planned;
       if (
@@ -1738,6 +2675,47 @@ export const makeFront = (deps: {
         Object.keys(patch)
           .filter((k) => !allowed.includes(k))
           .map((k) => skip(["patch", k]));
+      // The one thing of an item a person writes: following it, or not.
+      if (tag === "item") {
+        const p = patch as { readonly follow?: { link: string; title?: string }; unfollow?: true };
+        const key = { site: String(item.ref["site"]), id: String(item.ref["id"]) };
+        const own = [
+          ...(p.follow !== undefined && p.unfollow === true ? [skip(["patch", "unfollow"])] : []),
+          ...beside(["follow", "unfollow"]),
+        ];
+        if (p.follow === undefined)
+          return p.unfollow === true
+            ? ({ _tag: "follow", key, item, skips: own } as Planned)
+            : ({ _tag: "skip", item, skips: own } as Planned);
+        // What a person follows is a channel the core itself recognises
+        // by this key, kept under the link it cleans to, never the text
+        // a client typed.
+        const r = deps.recognize(p.follow.link);
+        const channel = r._tag === "link" ? (r.list?.key ?? r.item) : undefined;
+        if (
+          r._tag !== "link" ||
+          r.list?.kind !== "channel" ||
+          channel?.site !== key.site ||
+          channel.id !== key.id
+        )
+          return {
+            _tag: "skip",
+            item,
+            skips: [skipEntry("not_settable", {}, [...at, "patch", "follow", "link"], 1, item.ref)],
+          } as Planned;
+        return {
+          _tag: "follow",
+          key,
+          follow: {
+            link: r.cleaned,
+            ...(p.follow.title === undefined
+              ? {}
+              : { title: Array.from(p.follow.title).slice(0, 200).join("") }),
+          },
+          item,
+          skips: own,
+        } as Planned;
+      }
       // A set takes only a push; its other fields are a site's own.
       if (tag === "signin")
         return (
@@ -1750,6 +2728,23 @@ export const makeFront = (deps: {
                 skips: beside(["push"]),
               }
         ) as Planned;
+      // A result takes one intent at a time: Open or Find it, each a write
+      // of its own.  The ref names one result: no `ResultMany` member is in
+      // `EditItem`, so none reaches here.
+      if (tag === "result") {
+        const id = String(item.ref["id"]);
+        const asked = Object.keys(patch);
+        if (asked.length !== 1)
+          return {
+            _tag: "skip",
+            item,
+            skips: asked.map((k) => skipEntry("not_settable", {}, ["patch", k], 1, item.ref)),
+          } as Planned;
+        if (patch["open"] === true)
+          return { _tag: "open", ref: { _tag: "result", id }, item, skips: [] } as Planned;
+        const file = (patch["locate"] as { readonly file?: string } | undefined)?.file;
+        return { _tag: "locate", id, file, item, skips: [] } as Planned;
+      }
       if (tag === "task") {
         const ref = yield* taskRef(item.ref, [...at, "ref"]);
         // Open is a write of its own: beside another intent, none is done.
@@ -1772,6 +2767,7 @@ export const makeFront = (deps: {
           "versions",
           "retry",
           "startOver",
+          "play",
           "signedIn",
           "rework",
           "want",
@@ -1794,6 +2790,7 @@ export const makeFront = (deps: {
             : { versions: patch["versions"] as { to: number } }),
           ...(patch["retry"] === true ? { retry: true } : {}),
           ...(patch["startOver"] === true ? { startOver: true } : {}),
+          ...(patch["play"] === true ? { play: true as const } : {}),
           ...(patch["signedIn"] === true ? { signedIn: true } : {}),
           ...(Array.isArray(patch["rework"])
             ? { rework: patch["rework"] as ReadonlyArray<string> }
@@ -1948,12 +2945,14 @@ export const makeFront = (deps: {
           s.params ?? {},
           s.path,
           s.ids.length === 0 ? 1 : s.ids.length,
-          s.of ?? (s.ids.length === 0 ? item.ref : ids(s.ids)),
+          s.ids.length === 0 ? item.ref : ids(s.ids),
+          s.about,
         ),
       ),
     reach: { ...noReach, tasks: { count: r.changed.length, of: ids(r.changed) } },
     notices: r.notices ?? [],
     ...((r.actions ?? []).length === 0 ? {} : { actions: r.actions }),
+    ...(r.playback === undefined ? {} : { playback: r.playback }),
   });
 
   // Settings' items: the choices of a profile or the defaults it doesn't
@@ -1965,7 +2964,7 @@ export const makeFront = (deps: {
       // A copy Tasks can't build, with the skips it reports.
       const failed = new Map<
         number,
-        ReadonlyArray<{ readonly code: "not_found" | "changed_since"; path: Path; of: Obj }>
+        ReadonlyArray<{ readonly code: "not_found" | "changed_since"; path: Path; about: Obj }>
       >();
       for (const x of planned) {
         if (x._tag !== "settings") continue;
@@ -2174,7 +3173,17 @@ export const makeFront = (deps: {
       // A call that must not delete is refused whole before anything is
       // judged or written, by the one judgment of which writes delete.
       if (p["noDelete"] === true) {
-        const deleting = deletingParts({ method: removing ? "remove" : "edit", payload: p });
+        // A Retry deletes where a task its ref names, one or a set, is an
+        // action's remake.
+        const remaking = new Set<number>();
+        for (const [n, item] of batch.entries())
+          if (item.ref["_tag"] === "task" && item.patch?.["retry"] === true)
+            for (const id of yield* tasks.taskIdsOf(item.ref as never))
+              if (yield* tasks.isRemake(id)) remaking.add(n);
+        const deleting = deletingParts(
+          { method: removing ? "remove" : "edit", payload: p },
+          { remaking },
+        );
         if (deleting.length > 0)
           return yield* refuse({
             _tag: "invalid",
@@ -2189,11 +3198,13 @@ export const makeFront = (deps: {
         // A feedback send is no change to hold: its check would run again in
         // the atomic call's own, so it is refused here, before either.
         const sends = batch.flatMap((item, n) =>
-          item.ref["_tag"] === "feedback"
+          item.ref["_tag"] === "feedback" || item.ref["_tag"] === "vote"
             ? [
                 {
                   path: ["batch", n, "ref"],
-                  ...said("feedback_never_atomic"),
+                  ...said(
+                    item.ref["_tag"] === "vote" ? "vote_never_atomic" : "feedback_never_atomic",
+                  ),
                 },
               ]
             : [],
@@ -2238,6 +3249,24 @@ export const makeFront = (deps: {
             _tag: "invalid",
             message: "An atomic call holds no open",
             problems: opens,
+          });
+        // Nor Find it, whose relocation no rollback takes back.
+        const locates = batch.flatMap((item, n) =>
+          (item.patch as Obj | undefined)?.["locate"] !== undefined &&
+          (item.ref as Obj | undefined)?.["_tag"] === "result"
+            ? [
+                {
+                  path: ["batch", n, "patch", "locate"],
+                  ...said("locate_never_atomic"),
+                },
+              ]
+            : [],
+        );
+        if (locates.length > 0)
+          return yield* refuse({
+            _tag: "invalid",
+            message: "An atomic call holds no Find it",
+            problems: locates,
           });
         const seen = new Set<string>();
         const twice = batch.flatMap((item, n) => {
@@ -2312,6 +3341,11 @@ export const makeFront = (deps: {
 
         if (atomic) {
           const changed: Array<{ ref: Obj; revision: string }> = [];
+          // The choices the call's task items write, by task, which a later
+          // add item's Download judges what it copies by; and each add item
+          // whose Download that leaves out as already in Downloads.
+          const written = new Map<string, Obj>();
+          const inDownloads = new Map<number, AddWritten>();
           if (s.items.length > 0) {
             const w = yield* settingsWrite(true, true);
             if (w._tag === "stale") changed.push(...w.changed);
@@ -2320,12 +3354,15 @@ export const makeFront = (deps: {
           const seen = new Set<string>();
           for (const skips of s.failed.values())
             for (const sk of skips)
-              if (sk.code === "changed_since" && !seen.has(JSON.stringify(sk.of))) {
-                seen.add(JSON.stringify(sk.of));
-                changed.push({ ref: sk.of, revision: "" });
+              if (sk.code === "changed_since" && !seen.has(JSON.stringify(sk.about))) {
+                seen.add(JSON.stringify(sk.about));
+                changed.push({ ref: sk.about, revision: "" });
               }
-          for (const x of planned) {
+          for (const [n, x] of planned.entries()) {
             if (x._tag === "task") {
+              const choices = x.patch.choices;
+              if ("id" in x.ref && choices !== undefined && choices !== null)
+                written.set(x.ref.id, { ...written.get(x.ref.id), ...choices });
               const r = tasks.summarize(
                 (yield* tasks.writeItem(x.ref, x.patch, x.item.revision, session, true)).outcomes,
               );
@@ -2349,10 +3386,15 @@ export const makeFront = (deps: {
             if (x._tag === "add" || x._tag === "removeAdd") {
               const r =
                 x._tag === "add"
-                  ? yield* tasks.writeAdd(x.key, x.patch, x.item.revision, session, true)
+                  ? yield* tasks.writeAdd(x.key, x.patch, x.item.revision, session, true, written)
                   : yield* tasks.removeAdd(x.key, x.item.revision, session, true);
               if (r.skipped.some((sk) => sk.code === "changed_since"))
                 changed.push({ ref: x.item.ref, revision: r.revision ?? "" });
+              else if (
+                r.outcome === "refused" &&
+                r.skipped.some((sk) => sk.code === "in_downloads")
+              )
+                inDownloads.set(n, r);
             }
             if (x._tag === "queue") {
               const g = yield* tasks.writeGroupWant(
@@ -2364,6 +3406,10 @@ export const makeFront = (deps: {
               );
               if (g.outcome === "changed_since")
                 changed.push({ ref: x.item.ref, revision: g.revision });
+            }
+            if (x._tag === "follow" && x.item.revision !== undefined) {
+              const current = String((yield* tasks.entries.followingSince(x.key)) ?? 0);
+              if (current !== x.item.revision) changed.push({ ref: x.item.ref, revision: current });
             }
             if (x._tag === "resultRemove" && typeof x.target === "string") {
               const r = yield* deps.results.removeResult(x.target, x.item.revision, true, at);
@@ -2378,6 +3424,28 @@ export const makeFront = (deps: {
           }
           if (changed.length > 0)
             return yield* refuse({ _tag: "stale", message: refusals.stale.message, changed });
+          // A Download left out as already in Downloads leaves out the whole
+          // call, so a switch sent with it, as Download this video's, never
+          // stands without it; its Download again is the same call again.
+          if (inDownloads.size > 0)
+            return {
+              dryRun,
+              results: planned.map((x, n) => {
+                const r = inDownloads.get(n);
+                return r !== undefined
+                  ? reportOf(x.item, r, r.outcome)
+                  : {
+                      ref: x.item.ref,
+                      ...(x.item.revision === undefined ? {} : { revision: x.item.revision }),
+                      outcome: "unchanged",
+                      changed: [],
+                      skipped: [],
+                      reach: noReach,
+                      notices: [],
+                    };
+              }),
+              notices: [],
+            };
         }
 
         // Settings' items, in one batch.
@@ -2416,6 +3484,11 @@ export const makeFront = (deps: {
                       : Effect.void,
                     moved.some((r) => r.ref["_tag"] === "setting")
                       ? deps.settingsChanged
+                      : Effect.void,
+                    moved.some(
+                      (r) => r.ref["_tag"] === "setting" && r.ref["key"] === "library.look_in",
+                    )
+                      ? (deps.lookInChanged ?? Effect.void)
                       : Effect.void,
                     moved.some(
                       (r) =>
@@ -2476,7 +3549,7 @@ export const makeFront = (deps: {
                 outcome: "refused",
                 changed: [],
                 skipped: (s.failed.get(n) ?? []).map((sk) =>
-                  skipEntry(sk.code, {}, sk.path, 1, sk.of),
+                  skipEntry(sk.code, {}, sk.path, 1, madeOf(x.item.ref), sk.about),
                 ),
                 reach: noReach,
                 notices: [],
@@ -2602,6 +3675,45 @@ export const makeFront = (deps: {
             results.push({ ...r.report });
             continue;
           }
+          if (x._tag === "vote") {
+            const r = yield* voteItem(x.item, session, dryRun);
+            if (!dryRun && r.send !== undefined) after.push({ n: results.length, run: r.send });
+            results.push({ ...r.report });
+            continue;
+          }
+          if (x._tag === "follow") {
+            const was = yield* tasks.entries.followingSince(x.key);
+            const revision = String(was ?? 0);
+            if (x.item.revision !== undefined && x.item.revision !== revision) {
+              results.push({
+                ref: x.item.ref,
+                revision,
+                outcome: "refused",
+                changed: [],
+                skipped: [skipEntry("changed_since", {}, undefined, 1, x.item.ref)],
+                reach: noReach,
+                notices: [],
+              });
+              continue;
+            }
+            const unchanged = x.follow === undefined ? was === undefined : was !== undefined;
+            if (!unchanged && !dryRun) {
+              if (x.follow !== undefined)
+                yield* tasks.entries.follow(x.key, x.follow.link, x.follow.title, yield* now);
+              else yield* tasks.entries.unfollow(x.key);
+            }
+            const after = dryRun ? was : yield* tasks.entries.followingSince(x.key);
+            results.push({
+              ref: x.item.ref,
+              revision: String(after ?? 0),
+              outcome: unchanged ? "unchanged" : "changed",
+              changed: unchanged ? [] : [["followingSince"]],
+              skipped: [],
+              reach: noReach,
+              notices: [],
+            });
+            continue;
+          }
           if (x._tag === "queue") {
             const g = yield* tasks.writeGroupWant(
               { _tag: "queue" },
@@ -2625,6 +3737,41 @@ export const makeFront = (deps: {
             continue;
           }
           if (x._tag === "signin") {
+            // A switch to the File source beside a cookies file Settings
+            // refused, as Use a cookies.txt file sends both: the site keeps
+            // the mode it had, for the same reason, and the rest of its patch
+            // applies.  Settings' items are written first, so the file is
+            // judged before the mode.
+            const fileRefused = [...settingsResults.values()]
+              .filter((r) => {
+                const ref = r["ref"] as Obj;
+                return (
+                  ref["_tag"] === "setting" &&
+                  ref["key"] === "cookies_file" &&
+                  r["outcome"] === "refused"
+                );
+              })
+              .flatMap((r) => r["skipped"] as ReadonlyArray<Obj>)[0];
+            if (fileRefused !== undefined && x.item.patch?.["mode"] === "file") {
+              const { mode: _mode, ...rest } = x.item.patch;
+              const r = yield* signInWrite({ ...x, item: { ...x.item, patch: rest } }, dryRun, own);
+              results.push({
+                ...r,
+                outcome: r.outcome === "unchanged" ? "refused" : r.outcome,
+                skipped: [
+                  ...r.skipped,
+                  skipEntry(
+                    fileRefused["code"] as keyof typeof skips,
+                    (fileRefused["params"] ?? {}) as Obj,
+                    ["patch", "mode"],
+                    1,
+                    x.item.ref,
+                  ),
+                ],
+                reach: noReach,
+              });
+              continue;
+            }
             results.push({ ...(yield* signInWrite(x, dryRun, own)), reach: noReach });
             continue;
           }
@@ -2662,6 +3809,15 @@ export const makeFront = (deps: {
           }
           if (x._tag === "open") {
             results.push(yield* openItem(x, dryRun, own));
+            continue;
+          }
+          if (x._tag === "locate") {
+            const r = yield* locateItem(x, own, dryRun, {
+              who: { device: session.device, client: session.client },
+              at,
+            });
+            if ("search" in r) after.push({ n: results.length, run: r.search });
+            results.push(r.report);
             continue;
           }
           if (x._tag === "removeAdd") {
@@ -2724,7 +3880,15 @@ export const makeFront = (deps: {
 
   // A page is read in one snapshot, as `recordOf` reads one record; a task
   // set's first page carries its total and actions, read in the same one.
+  // A site page's rows and a video's comments are read from the site, which
+  // holds no reader for the seconds a request takes and writes what it
+  // learns (thumbnails, the followed channels' rows), so they are read
+  // outside one.
   const find = (p: Obj, session: Session) =>
+    ["site_page_row", "site_comment"].includes(String((p["of"] as Obj)["_tag"]))
+      ? findIn(p, session)
+      : findInSnapshot(p, session);
+  const findInSnapshot = (p: Obj, session: Session) =>
     deps.snapshot(
       Effect.gen(function* () {
         const got = yield* findIn(p, session);
@@ -2766,6 +3930,29 @@ export const makeFront = (deps: {
         );
         return { _tag: "groups" as const, groups };
       }
+      if (groupBy !== undefined && of["_tag"] === "result") {
+        const bad = groupBy.findIndex((k) => !isResultKey(k));
+        if (bad >= 0) return yield* refuse(notBuilt(["groupBy", bad], `counts by ${groupBy[bad]}`));
+        const paged = (["sort", "page"] as const).find((k) => p[k] !== undefined);
+        if (paged !== undefined)
+          return yield* refuse({
+            _tag: "invalid",
+            message: refusals.invalid.message,
+            problems: [{ path: [paged], ...said("counts_take_no_sort_or_page") }],
+          });
+        const where = (of["where"] as ResultWhere | undefined) ?? { ids: [of["id"] as never] };
+        const groups = yield* deps.results.groupResults(where, groupBy as ReadonlyArray<ResultKey>);
+        return {
+          _tag: "groups" as const,
+          groups: groups.map((g) => ({
+            key: g.key,
+            ...(g.levels === undefined ? {} : { levels: g.levels }),
+            count: g.count,
+            of: { _tag: "result", where: g.where },
+            newest: g.newest,
+          })),
+        };
+      }
       const sort = p["sort"];
       const taskSort =
         of["_tag"] === "task" && of["where"] !== undefined && isTaskSort(sort) ? sort : undefined;
@@ -2774,17 +3961,7 @@ export const makeFront = (deps: {
       for (const k of ["groupBy", "export"] as const)
         if (p[k] !== undefined) return yield* refuse(notBuilt([k], `find with ${k}`));
       const fields = p["fields"] as ReadonlyArray<string> | undefined;
-      const project = (rec: Obj) => ({
-        type: rec["_tag"],
-        ref: rec["ref"],
-        revision: rec["revision"],
-        fields: Object.fromEntries(
-          (fields ?? []).flatMap((f) => {
-            const found = partOf(rec, f);
-            return found === undefined ? [] : [[f, found.value] as const];
-          }),
-        ),
-      });
+      const project = (rec: Obj) => projectionOf(rec, fields ?? []);
       const page = (records: ReadonlyArray<Obj>, extra: Obj, next?: string) =>
         fields === undefined
           ? { _tag: "records", records, ...extra, ...(next === undefined ? {} : { next }) }
@@ -2853,7 +4030,7 @@ export const makeFront = (deps: {
         return page(records, {}, got.next);
       }
       if (of["_tag"] === "add" && where !== undefined)
-        return yield* pageOf(yield* tasks.addPlaces(yield* addSetOf(where)), (k) =>
+        return yield* pageOf(yield* tasks.addPlaces(yield* addSetOf(where, ["of"])), (k) =>
           tasks.addRecord(k),
         );
       if (of["_tag"] === "task" || of["_tag"] === "add") {
@@ -2901,7 +4078,7 @@ export const makeFront = (deps: {
           return page(r["_tag"] === "absent" ? [] : [r], {});
         }
         return yield* pageOf(yield* tasks.entries.selectItemsPlaced(where as ItemWhere), (k) =>
-          tasks.entries.itemRecord(k),
+          Effect.flatMap(tasks.entries.itemRecord(k), withNewest),
         );
       }
       if (of["_tag"] === "result") {
@@ -2909,12 +4086,60 @@ export const makeFront = (deps: {
           const r = yield* get(of, session);
           return page(r["_tag"] === "absent" ? [] : [r], {});
         }
-        return yield* pageOf(
-          yield* deps.results.selectResultsPlaced(where as ResultWhere),
-          deps.results.resultRecord,
+        // Library pages results itself, reading only a page's rows.  A
+        // search by text answers each result's hits beside it.
+        const from = after === undefined ? undefined : placeOfToken(after);
+        if (from === null || (from !== undefined && !from.every((x) => typeof x === "number")))
+          return yield* notAPage();
+        const got = yield* deps.results.pageResults(
+          where as ResultWhere,
+          from as ResultPlace | undefined,
+          limit,
+        );
+        if (got === "not_a_page") return yield* notAPage();
+        const text = (where as ResultWhere).text;
+        const records = (yield* Effect.forEach(got.keys, (id) =>
+          Effect.gen(function* () {
+            const r = yield* resultRecord(id);
+            const hits =
+              r === undefined || text === undefined
+                ? undefined
+                : yield* deps.results.transcriptHits(id, text);
+            return r === undefined || hits === undefined ? r : { ...r, hits };
+          }),
+        )).filter((r) => r !== undefined);
+        return page(
+          records,
+          got.total === undefined ? {} : { total: got.total },
+          got.last === undefined ? undefined : JSON.stringify(got.last),
         );
       }
+      if (of["_tag"] === "passage") {
+        if (where === undefined) {
+          const r = yield* get(of, session);
+          return page(r["_tag"] === "absent" ? [] : [r], {});
+        }
+        // Each named result's passages in time order, placed by the result's
+        // place in the list and the passage's start.
+        const results = where["result"] as ReadonlyArray<string>;
+        const words = where["text"] as string | undefined;
+        const rows = (yield* Effect.forEach(results, (result, n) =>
+          Effect.map(
+            deps.results.passages(result, {
+              from: where["from"] as number | undefined,
+              to: where["to"] as number | undefined,
+              words,
+            }),
+            (ps) => ps.map((p) => ({ key: p as Obj, at: [n, p.at] as const })),
+          ),
+        )).flat();
+        return yield* pageOf(rows, (p) => Effect.succeed(p));
+      }
       if (of["_tag"] === "queue") return page([yield* queueRecord(session)], {});
+      if (of["_tag"] === "vote") {
+        const r = yield* voteRecord;
+        return page(r === undefined ? [] : [r], {});
+      }
       if (of["_tag"] === "schema") return page([schemaRecord()], {});
       if (
         where === undefined &&
@@ -2949,7 +4174,9 @@ export const makeFront = (deps: {
       }
       if (of["_tag"] === "setting") {
         const keys = settingKeys.filter(
-          (k) => (where?.["ids"] as ReadonlyArray<string> | undefined)?.includes(k) ?? true,
+          (k) =>
+            isSettingKey(k) &&
+            ((where?.["ids"] as ReadonlyArray<string> | undefined)?.includes(k) ?? true),
         );
         const records = yield* Effect.forEach(keys, (k) =>
           Effect.map(settings.settingRecord(k), (r) => [k, r as Obj] as const),
@@ -2965,8 +4192,7 @@ export const makeFront = (deps: {
       if (of["_tag"] === "signin") {
         if (where === undefined) return page([yield* deps.signIns.record(String(of["site"]))], {});
         // In the order the sign-ins list shows, or the order `ids` names them.
-        const order =
-          (where["ids"] as ReadonlyArray<string> | undefined) ?? (yield* deps.signIns.siteKeys);
+        const order = yield* deps.signIns.orderOf(where);
         const records = yield* deps.signIns.select(where);
         return yield* pageOf(
           records.map((r) => ({ key: r as Obj, at: [order.indexOf(r.ref.site)] as const })),
@@ -2994,6 +4220,64 @@ export const makeFront = (deps: {
           (r) => Effect.succeed(r as Obj | undefined),
         );
       }
+      if (of["_tag"] === "site_page_row" && where?.["following"] === true) {
+        const read = yield* followingRows(after, limit, where["refresh"] === true);
+        if ("bad" in read) return yield* notAPage();
+        return page(
+          read.rows,
+          {
+            ...("problem" in read ? { problem: read.problem } : {}),
+            ...("checked" in read ? { checked: read.checked } : {}),
+          },
+          "next" in read ? read.next : undefined,
+        );
+      }
+      if (of["_tag"] === "site_comment") {
+        const address = where?.["page"];
+        const invalid = (code: "missing" | "not_a_video_page") =>
+          refuse({
+            _tag: "invalid",
+            message: refusals.invalid.message,
+            problems: [{ path: ["of", "where", "page"], ...said(code) }],
+          });
+        if (typeof address !== "string") return yield* invalid("missing");
+        const read = yield* deps.comments(
+          address,
+          where?.["order"] === "newest" ? "newest" : "top",
+          after,
+        );
+        if (read._tag === "bad_token") return yield* notAPage();
+        if (read._tag === "none") return yield* invalid("not_a_video_page");
+        if (read._tag === "problem") return page([], { problem: problemView(read.problem) });
+        return page(
+          read.comments.map((c) => commentRecord(read.canonical, c)),
+          read.count === undefined ? {} : { siteCount: read.count },
+          read.next,
+        );
+      }
+      if (of["_tag"] === "site_page_row") {
+        const address = where?.["page"];
+        if (typeof address !== "string")
+          return yield* refuse({
+            _tag: "invalid",
+            message: refusals.invalid.message,
+            problems: [{ path: ["of", "where", "page"], ...said("missing") }],
+          });
+        const read = yield* sitePageRows(address, after);
+        if ("bad" in read)
+          return after !== undefined
+            ? yield* notAPage()
+            : yield* refuse({
+                _tag: "invalid",
+                message: refusals.invalid.message,
+                problems: [{ path: ["of", "where", "page"], ...said("not_a_page_given") }],
+              });
+        return page(
+          read.rows,
+          "problem" in read ? { problem: read.problem } : {},
+          "next" in read ? read.next : undefined,
+        );
+      }
       return yield* refuse(notBuilt(["of"], `find of ${String(of["_tag"])}`));
     });
 
@@ -3002,13 +4286,22 @@ export const makeFront = (deps: {
       const ref = p["ref"] as Obj;
       const limit = typeof p["limit"] === "number" ? p["limit"] : 20;
       const set = ref["where"] !== undefined;
-      if (set) {
-        const bad = Object.keys(ref["where"] as Obj).find((k) => !taskWhereFields.has(k));
-        if (bad !== undefined) return yield* refuse(notBuilt(["ref", "where", bad], bad));
-      }
-      const r = set
-        ? { _tag: "task" as const, where: ref["where"] as TaskWhere }
-        : (ref as TaskOrAdd);
+      // A set of adds waits on the tasks of the adds its `where` names when
+      // the call arrives, as `find` of them lists those adds.
+      const r = !set
+        ? (ref as TaskOrAdd)
+        : ref["_tag"] === "add"
+          ? {
+              _tag: "task" as const,
+              where: { add: yield* tasks.addKeys(yield* addSetOf(ref["where"] as Obj, ["ref"])) },
+            }
+          : { _tag: "task" as const, where: yield* taskWhere(ref["where"] as Obj, ["ref"]) };
+      if (!("where" in r) && !(yield* tasks.exists(r)))
+        return yield* refuse({
+          _tag: "invalid",
+          message: refusals.invalid.message,
+          problems: [{ path: ["ref"], ...said("not_found") }],
+        });
       const timeout = typeof p["timeout"] === "number" ? p["timeout"] : undefined;
       return yield* tasks.waitOn(r, limit, timeout);
     }).pipe(Effect.scoped);
@@ -3074,21 +4367,19 @@ export const makeFront = (deps: {
           }),
         });
         // A derived watch's (`derived`, below) read of what a whole batch
-        // changed, what besides a logged event ends its wait for the next
-        // batch, and the wait on the drives it keeps open for its life.
+        // changed.
         let readBatch:
           | ((changes: ReadonlyArray<Change>) => Effect.Effect<ReadonlyArray<Match>, unknown>)
           | undefined;
-        let wake: Effect.Effect<void> | undefined;
-        let watchDrives: Effect.Effect<never> | undefined;
         // A watch of records the core works out when asked, as a result's:
         // what it last told lives here alone, a stamp per record, so it
         // starts over rather than resuming a cursor.  A batch of changes
         // reads once the records any of them that isn't progress alone may
         // have changed (`touched`), those of them still in the set, sending
         // each whose stamp moved and `left` for one told before that left
-        // the set; a drive coming or going, which also ends the wait for a
-        // batch, reads the whole set again.  A read updates `stamps` only
+        // the set.  A drive coming or going is a `result` change per result
+        // with a file on it (Library's `runChecks`), so it reads only
+        // those.  A read updates `stamps` only
         // once it is done, so one that fails changes nothing; a snapshot
         // starts them afresh.  Reads run one at a time, in the order the
         // watch's stream takes the batches.
@@ -3102,11 +4393,6 @@ export const makeFront = (deps: {
           readonly touched: (
             c: Change,
           ) => Effect.Effect<ReadonlyArray<string> | undefined, unknown>;
-          // Library's count of drive changes, and a wait past a count.
-          readonly volumes?: {
-            readonly seen: () => number;
-            readonly until: (since: number) => Effect.Effect<void>;
-          };
           // Before a batch's first `touched`.
           readonly start?: Effect.Effect<void>;
           // Once a batch's read succeeded: what `touched` found moved is
@@ -3143,35 +4429,11 @@ export const makeFront = (deps: {
                 }
               return out as ReadonlyArray<Match>;
             });
-          // Counted from before the snapshot, so a drive change during it
-          // still sets off a read.
-          let seen = o.volumes?.seen();
-          const v = o.volumes;
-          // Library looks at the drives only while something waits on a
-          // change: this waits the watch's life long, so a change while
-          // the client reads still reaches the next batch.
-          let looked = seen!;
-          const drives =
-            v === undefined
-              ? {}
-              : {
-                  wake: Effect.suspend(() => v.until(seen!)),
-                  watchDrives: Effect.forever(
-                    Effect.suspend(() =>
-                      Effect.map(v.until(looked), () => void (looked = v.seen())),
-                    ),
-                  ),
-                };
           return {
-            ...drives,
             // A batch's changes, each `type` and `key` once: a burst of one
             // record's changes, or of profile writes, asks `touched` once.
             readBatch: (changes: ReadonlyArray<Change>) =>
               Effect.gen(function* () {
-                if (v !== undefined && v.seen() !== seen) {
-                  seen = v.seen();
-                  return yield* read();
-                }
                 yield* o.start ?? Effect.void;
                 const distinct = new Map<string, Change>();
                 for (const c of changes)
@@ -3224,8 +4486,8 @@ export const makeFront = (deps: {
           // result's state (records.ts, TaskRecord's `result`), which moves
           // as Library tells of the result, a drive coming or going
           // included; neither moves a task in or out of the set.  A file
-          // deleted outside Arroxy shows not found only at the next read or
-          // send, as a result's watch shows it.
+          // deleted outside Arroxy shows not found at Library's next check of
+          // its result, as a result's watch shows it.
           matches = (c, held) =>
             Effect.flatMap(
               tasks.touchedBy(c),
@@ -3242,7 +4504,7 @@ export const makeFront = (deps: {
                     ),
             );
         } else if (of["_tag"] === "add" && of["where"] !== undefined) {
-          const w = yield* addSetOf(of["where"] as Obj);
+          const w = yield* addSetOf(of["where"] as Obj, ["of"]);
           ({ matches, members, snapshot } = setWatch(
             "add",
             (key) => tasks.addInSet(key, w),
@@ -3254,12 +4516,19 @@ export const makeFront = (deps: {
           const w = (of["where"] as Obj | undefined) ?? { ids: [String(of["site"])] };
           // Kept open with the watch, so Sign-ins looks at what tells no one.
           yield* deps.signIns.watching(w);
-          ({ matches, members, snapshot } = setWatch(
+          const set = setWatch(
             "signin",
             (key) => deps.signIns.inSet(w, key),
             Effect.map(deps.signIns.select(w), (rs) => rs.map((r) => r.ref.site)),
             (site) => ({ _tag: "signin", site }),
-          ));
+          );
+          ({ members, snapshot } = set);
+          matches = (c, held) => {
+            const key = deps.signIns.moved(c);
+            return key === undefined
+              ? Effect.succeed(undefined)
+              : set.matches({ type: "signin", key }, held);
+          };
         } else if (of["_tag"] === "queue") {
           // The queue's record reads every task: any task's or add's change
           // may move it.  A download's progress moves it many times a
@@ -3275,6 +4544,12 @@ export const makeFront = (deps: {
                   return { ref: { _tag: "queue" } as const, left: false };
                 });
           snapshot = Effect.succeed([{ _tag: "queue" }]);
+        } else if (of["_tag"] === "vote") {
+          matches = (c) =>
+            Effect.succeed(
+              c.type === "vote" ? { ref: { _tag: "vote" } as const, left: false } : undefined,
+            );
+          snapshot = Effect.succeed([{ _tag: "vote" }]);
         } else if (typeof of["_tag"] === "string" && of["_tag"] in keyed) {
           const type = of["_tag"] as keyof typeof keyed;
           const { refOf } = keyed[type];
@@ -3299,28 +4574,30 @@ export const makeFront = (deps: {
           ));
         } else if (of["_tag"] === "result") {
           // A result changes as Library tells (its record, its files, its
-          // item), and in what its files read once a drive comes or goes.
-          // A file deleted outside Arroxy shows at the next of those.
+          // item, a drive coming or going, a check that found a file gone or
+          // back).
           const one = of["where"] === undefined ? String(of["id"]) : undefined;
           const w = of["where"] as ResultWhere | undefined;
-          ({ snapshot, readBatch, wake, watchDrives } = derived({
+          ({ snapshot, readBatch } = derived({
             select: (keys) =>
               one !== undefined
                 ? Effect.succeed((keys ?? [one]).filter((k) => k === one))
                 : deps.results.selectResults(w!, keys),
-            record: deps.results.resultRecord,
+            record: resultRecord,
             refOf: (id) => ({ _tag: "result", id }),
             touched: deps.results.resultsTouchedBy,
-            volumes: { seen: deps.results.volumesSeen, until: deps.results.untilVolumesChange },
           }));
         } else if (of["_tag"] === "entry" || of["_tag"] === "item") {
           // Entries and items change as Library and the lists tell, and
           // with what their records read: their tasks, their decisions'
           // walks and adds, the versions those read (Entries' `watcher`),
-          // and what their results' files read once a drive comes or goes.
-          ({ snapshot, readBatch, wake, watchDrives } = derived({
-            ...tasks.entries.watcher(of as WatchScope),
-            volumes: { seen: deps.results.volumesSeen, until: deps.results.untilVolumesChange },
+          // their results' among them, a drive coming or going included.
+          const watcher = tasks.entries.watcher(of as WatchScope);
+          ({ snapshot, readBatch } = derived({
+            ...watcher,
+            ...(of["_tag"] === "item"
+              ? { record: (key: string) => Effect.flatMap(watcher.record(key), withNewest) }
+              : {}),
           }));
         } else if (of["_tag"] === "listed") {
           // A question's listed entries change with their walk's task: each
@@ -3383,14 +4660,12 @@ export const makeFront = (deps: {
 
         // A cursor carries its event's number and the hub's time for it, which
         // a snapshot starting over from it reads (`endedSince`).
-        const asked = /^(.+?):(\d+)(?::(\d+))?$/.exec(
+        const asked = /^(.+?):(\d+):(\d+)$/.exec(
           typeof p["cursor"] === "string" ? p["cursor"] : "",
         );
         // The time in the last cursor the client was sent: none on a fresh
-        // watch; the start of time for a cursor without one, as a core
-        // before cursors carried a time gave out.
-        let cursorAt: number | undefined =
-          asked === null ? undefined : asked[3] === undefined ? 0 : Number(asked[3]);
+        // watch.
+        let cursorAt: number | undefined = asked === null ? undefined : Number(asked[3]);
         const cursor = (seq: number) => {
           cursorAt = hub.timeOf(seq);
           return `${startId}:${seq}:${cursorAt}`;
@@ -3517,11 +4792,9 @@ export const makeFront = (deps: {
         // cursor, one the log can't resume, and once its client read too
         // slowly for the log.  After a start over the client holds only what
         // it was sent.
-        if (watchDrives !== undefined) yield* Effect.forkScoped(watchDrives);
         const r = yield* hub.resume(
           !fresh && asked !== null && asked[1] === startId ? Number(asked[2]) : undefined,
           members,
-          wake,
         );
         let held = r.held;
         // Once the daemon is stopping, a watch ends at the first change to
@@ -3530,8 +4803,7 @@ export const makeFront = (deps: {
         // asked for while stopping has nothing more to send.
         if (stopping) return Stream.empty;
         const isQueue = (e: Logged | Behind) => !isBehind(e) && e.change.type === "queue";
-        // The newest event read, whose cursor a batch only `wake` ended carries.
-        let last: number | undefined;
+        // A batch is never empty (Hub's `resume`).
         return r.events.pipe(
           Stream.map((b) => {
             const end = stopping ? b.findIndex(isQueue) : -1;
@@ -3539,13 +4811,10 @@ export const makeFront = (deps: {
           }),
           Stream.takeUntil((x) => x.ends),
           Stream.flatMap(({ b }) => {
-            last = b.at(-1)?.seq ?? last;
             const behind = b.find(isBehind);
             return behind !== undefined
               ? startOver(behind.seq)
-              : last === undefined
-                ? Stream.empty
-                : batchOf(b as ReadonlyArray<Logged>, last);
+              : batchOf(b as ReadonlyArray<Logged>, b.at(-1)!.seq);
           }),
         );
       }),
@@ -3561,13 +4830,20 @@ export const makeFront = (deps: {
       const decoded = decodeRequest(method, json);
       if (decoded._tag === "Failure") return yield* refuse(decoded.failure as Refusal);
       const p = decoded.success as Obj;
+      const off = offIn(p, offParts);
+      if (off !== undefined) return yield* refuse(notBuilt(off, "an area this core turns off"));
       switch (method) {
         case "plan":
           return yield* encode(PlanAnswer, yield* plan(p, session));
         case "add":
           return yield* encode(AddReport, yield* add(p, session));
-        case "get":
-          return yield* encode(AnyRecord, yield* get(p["ref"] as Obj, session));
+        case "get": {
+          const record = yield* get(p["ref"] as Obj, session);
+          const fields = p["fields"] as ReadonlyArray<string> | undefined;
+          return fields === undefined || record["_tag"] === "absent"
+            ? yield* encode(AnyRecord, record)
+            : yield* encode(GotProjected, { _tag: "projected", ...projectionOf(record, fields) });
+        }
         case "find":
           return yield* encode(FindPage, yield* find(p, session));
         case "edit":
@@ -3601,24 +4877,44 @@ export const makeFront = (deps: {
   return {
     // One contract call, answered to its session's device (`toSession`).
     call: (method: string, json: unknown, session: Session) =>
-      Effect.flatMap(answer(method, json, session), (a) => toSession(a, session)),
+      Effect.flatMap(answer(method, json, session), (a) =>
+        toSession(withoutOff(a, offParts), session),
+      ),
     watch: (json: unknown, session: Session) => {
       const decoded = decodeRequest("watch", json);
       if (decoded._tag === "Failure")
         return Stream.fail(decoded.failure as unknown as { readonly [k: string]: unknown });
-      return Stream.mapEffect(watch(decoded.success as Obj, session), (e) => toSession(e, session));
+      const off = offIn(decoded.success, offParts);
+      if (off !== undefined)
+        return Stream.fail(
+          notBuilt(off, "an area this core turns off") as unknown as {
+            readonly [k: string]: unknown;
+          },
+        );
+      return Stream.mapEffect(watch(decoded.success as Obj, session), (e) =>
+        toSession(withoutOff(e, offParts), session),
+      );
     },
     // A session opened: its app's OS locale, as the session frame reports
     // it, becomes its device's `locale`.
     // A person's window opening on a device starts its first start, once
     // (the `welcome` notice); the CLI's and an agent's sessions don't.
+    // (ARCHITECTURE.md, Daemon, "A session is answered once its opening is
+    // written".)
     sessionOpened: (session: Session, locale: string | undefined) =>
-      Effect.andThen(
-        locale === undefined ? Effect.void : settings.localeReported(session.device, locale),
-        isPersonsClient(session.client)
-          ? Effect.flatMap(now, (at) => settings.windowOpened(session.device, at))
-          : Effect.void,
-      ),
+      Effect.gen(function* () {
+        const writes = yield* deps.snapshot(
+          settings.openingWrites(
+            session.device,
+            locale,
+            isPersonsClient(session.client),
+            yield* now,
+          ),
+        );
+        if (writes !== undefined) yield* writes;
+      }).pipe(Effect.orDie),
+    // A session ended: the watch look-up it played goes with it.
+    sessionClosed: (session: Session) => tasks.endWatches(session),
     // The daemon is stopping (ARCHITECTURE.md, Daemon, "Startup state").
     stopping: Effect.suspend(() => {
       stopping = true;

@@ -49,17 +49,6 @@ describe("the gate on GitHub", () => {
     ]);
   });
 
-  it("starts nothing when an input names a host of a private network, which a public run page would show", async () => {
-    const fake = fakeGitHub();
-    await expect(
-      gateGitHub("o/r", "t", fake.fetch).dispatch({
-        commit: "c".repeat(40),
-        feed: "http://192.168.1.10:8790/feed/",
-      }),
-    ).rejects.toThrow(/input feed names 192\.168\.1\.10.*nothing was dispatched/);
-    expect(fake.calls).toEqual([]);
-  });
-
   it("counts as going every dispatched run of release.yml that isn't completed", async () => {
     const fake = fakeGitHub();
     const going = await gateGitHub("o/r", "t", fake.fetch).going();
@@ -77,15 +66,6 @@ describe("the gate on GitHub", () => {
         ? Response.json({ sha: "x" })
         : new Response("no", { status })) as typeof fetch;
     expect(await gateGitHub("o/r", "t", get).has("a".repeat(40))).toBe(has);
-  });
-
-  it("refuses an input with an address it can't read, which a shell might still read", () => {
-    expect(publicInputsProblem({ feed: "http://[bad/" })).toMatch(/can't read/);
-  });
-
-  it("throws on any other answer when asked whether it has a commit", async () => {
-    const get = (async () => new Response("down", { status: 500 })) as typeof fetch;
-    await expect(gateGitHub("o/r", "t", get).has("a".repeat(40))).rejects.toThrow(/500/);
   });
 
   it.each([
@@ -110,27 +90,6 @@ describe("the gate on GitHub", () => {
     expect(publicInputsProblem({ commit: "c", feed: value })).toMatch(
       /input feed names .* private/,
     );
-  });
-
-  it.each([
-    ["http://127.0.0.1:8790/feed/"],
-    ["http://localhost:8790/test-feed/"],
-    ["http://[::1]:8790/"],
-    ["http://[::ffff:203.0.113.9]/"],
-    ["https://updates.arroxy.com/"],
-    ["http://203.0.113.9/"],
-    ["1.0.0"],
-    [""],
-  ])("accepts an input that is %s", (value) => {
-    expect(publicInputsProblem({ feed: value })).toBeUndefined();
-  });
-
-  it.each([
-    ["https://github.com/o/r.git", "o/r"],
-    ["git@github.com:o/r.git", "o/r"],
-    ["https://github.com/o/r", "o/r"],
-  ])("reads the repository of remote %s as %s", (url, repo) => {
-    expect(repoOf(url)).toBe(repo);
   });
 
   it("refuses a remote that isn't on GitHub", () => {

@@ -22,6 +22,8 @@ export interface Change {
     | "defaults"
     | "device"
     | "signin"
+    // Feedback's: the votes sent, under the key "".
+    | "vote"
     // Settings': a site's own record, by its key.
     | "site"
     // Library's: a result's record or files, and an item's link, catalog
@@ -141,22 +143,17 @@ export const makeHub = Effect.gen(function* () {
       else types.add(k as Change["type"]);
     return { keys, types };
   };
-  // Events after `after`, then every later one, in batches: each pull
-  // takes every event logged since the last, waiting for one if none, or
-  // `Behind` alone where the log dropped a change before it was read.
-  // `wake`, ending while the reader waits, ends the wait with an empty
-  // batch.  `undefined` when `after` isn't a number this log gave out, or
+  // Events after `after`, then every later one, in batches, never empty:
+  // each pull takes every event logged since the last, waiting for one if
+  // none, or `Behind` alone where the log dropped a change before it was
+  // read.  `undefined` when `after` isn't a number this log gave out, or
   // the log dropped a change after it, which the caller reads as a reset.
-  const batches = (after: number, wake?: Effect.Effect<void>) =>
+  const batches = (after: number) =>
     Effect.suspend(() => {
       if (!Number.isSafeInteger(after) || after > seq || after < lost)
         return Effect.succeed(undefined);
       return Effect.map(PubSub.subscribe(logged), (signals) => {
         let read = after;
-        const waiting: Effect.Effect<boolean> =
-          wake === undefined
-            ? Effect.as(PubSub.take(signals), false)
-            : Effect.raceFirst(Effect.as(PubSub.take(signals), false), Effect.as(wake, true));
         const next: Effect.Effect<ReadonlyArray<Logged | Behind>> = Effect.suspend(() => {
           if (read < lost) {
             read = seq;
@@ -167,7 +164,7 @@ export const makeHub = Effect.gen(function* () {
           read = seq;
           return fresh.length > 0
             ? Effect.succeed(fresh)
-            : Effect.flatMap(waiting, (woken) => (woken ? Effect.succeed([]) : next));
+            : Effect.flatMap(PubSub.take(signals), () => next);
         });
         return Stream.fromEffectRepeat(next);
       });
@@ -232,7 +229,7 @@ export const makeHub = Effect.gen(function* () {
     changingNow,
     timeOf,
     since,
-    // Where a watch reads from, in `batches` (with its `wake`): after
+    // Where a watch reads from, in `batches`: after
     // `after`, its cursor, with `held`, whether its client may hold an
     // event's record beyond what the watch sends it; or, with no cursor or
     // one the log can't resume, from now, starting with `Behind`.  `members`: the records the watch's set holds
@@ -241,16 +238,12 @@ export const makeHub = Effect.gen(function* () {
     // was committed before the members were read and is logged after the
     // replay, which its owner marks changing until then; any other is
     // unchanged since the cursor, so held exactly when a member now.
-    resume: <E, R>(
-      after: number | undefined,
-      members: Effect.Effect<ReadonlySet<string>, E, R>,
-      wake?: Effect.Effect<void>,
-    ) =>
+    resume: <E, R>(after: number | undefined, members: Effect.Effect<ReadonlySet<string>, E, R>) =>
       Effect.gen(function* () {
         if (after !== undefined) {
           const before = yield* members;
           const changing = changingNow();
-          const events = yield* batches(after, wake);
+          const events = yield* batches(after);
           const from = seq;
           if (events !== undefined)
             return {
@@ -263,7 +256,7 @@ export const makeHub = Effect.gen(function* () {
         return {
           events: Stream.concat(
             Stream.succeed<ReadonlyArray<Logged | Behind>>([{ _tag: "behind", seq: from }]),
-            (yield* batches(from, wake))!,
+            (yield* batches(from))!,
           ),
           held: (() => false) as (e: Logged) => boolean,
         };

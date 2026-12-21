@@ -3,7 +3,9 @@
 # (scripts/ci-install.sh) and builds this runner's tools cache into
 # <folder>, signed with a key made for this run (<folder>.pem), for
 # ARROXY_DEV_TOOLS.  Node makes the key: macOS's
-# LibreSSL can't.
+# LibreSSL can't.  On Windows it then moves the job's temp folder and the
+# user's known folders to paths in Cyrillic and Chinese for every later step
+# (scripts/ci-windows-paths.ts).
 #
 #   bash scripts/ci-prepare.sh <folder>
 #
@@ -52,3 +54,4 @@ node -e '
 ' "$out"
 node scripts/tools/build.ts --key "$out.pem" --out "$out" --platforms "$platform" \
   --base-url http://fixture.test/tools --quick ${mirror:+--mirror "$mirror"}
+node scripts/ci-windows-paths.ts

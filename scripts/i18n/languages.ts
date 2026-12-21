@@ -59,6 +59,16 @@ export const LANGUAGES: Readonly<Record<string, Language>> = {
     style:
       "Korean as Windows and macOS write it: sentences in the formal polite 합니다/하십시오 style, or the honorific 하세요 for a request, never the plain 해요 style or 반말; buttons and menu items as short nouns (저장, 다운로드, 취소). After a placeholder, rephrase so no particle depends on its last sound; where none avoids it, write both forms as those apps do, such as 을(를).",
   },
+  "zh-Hant": {
+    name: "Traditional Chinese (Taiwan)",
+    style:
+      "Traditional Chinese as Taiwan's Windows, macOS, Android, YouTube and Google's apps write it, never Simplified Chinese converted character by character, and never Hong Kong's words where Taiwan's differ: 檔案 for a file (never 文件), 資料夾, 設定 (never 設置), 影片 (never 視頻), 音訊 (never 音頻), 網路 (never 網絡), 預設 (never 默認), 資訊 (never 信息), 使用者 (never 用戶), 品質 (never 質量), 解析度 (never 分辨率), 螢幕 (never 屏幕), 軟體, 程式 (never 程序), 伺服器, 支援, 登入, 播放清單, 剪貼簿, 連結. Address the person as 您 where those apps do. Full-width punctuation (，。、：；？！「」（）) in Chinese text; 「」 around a quoted label.",
+  },
+  pl: {
+    name: "Polish",
+    style:
+      "Polish as Windows, macOS, Android and Google's apps write it: address the person informally in the second person singular (Twój, możesz) where the English addresses them, otherwise prefer an impersonal form; buttons and menu items that name an action are the short imperatives those apps use (Zapisz, Pobierz, Anuluj, Wstrzymaj, Wznów). Every count agrees with its noun by Polish rules: `one` for 1, `few` for 2–4, 22–24, 32–34 and so on but never 12–14 (# pliki), `many` for 0, 5–21, 25–31 and so on (# plików), `other` for fractions (# pliku). Use Polish quotation marks („…”).",
+  },
   uk: {
     name: "Ukrainian",
     style:

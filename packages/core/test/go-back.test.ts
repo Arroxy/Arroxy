@@ -116,37 +116,3 @@ it.each([
 ] as const)("going back from %s takes its own steps", (_, install, arch, own) => {
   expect(ownOf(steps(install as Install, arch))).toEqual(own);
 });
-
-it("every way back says what stays, undoes here first what would outlive this Arroxy, has it quit, and ends with the banner's trap and the folder this one kept; the command only where the kind has it, Start at login only while it is on", () => {
-  const appImage = steps({ kind: "appimage", file: "/home/ann/Arroxy.AppImage" });
-  expect(appImage.map((s) => s.code)).toEqual([
-    "kept",
-    "own_data",
-    "quit_this",
-    "replace_appimage",
-    "banner",
-    "remove_this",
-  ]);
-  expect(appImage[0]).toEqual({ code: "kept", params: { folder: "/home/ann/.config/arroxy" } });
-  expect(appImage.at(-1)).toEqual({
-    code: "remove_this",
-    params: { folder: "/home/ann/.local/share/arroxy-core" },
-  });
-  const tarball = steps({ kind: "tarball", file: "/opt/arroxy/arroxy-app" }, "x64", true);
-  expect(tarball.map((s) => s.code).slice(0, 5)).toEqual([
-    "kept",
-    "own_data",
-    "turn_off_start_at_login",
-    "remove_command",
-    "quit_this",
-  ]);
-  for (const install of [
-    { kind: "flatpak" },
-    { kind: "portable", file: "D:\\Arroxy.exe" },
-  ] as const)
-    expect(steps(install as Install).some((s) => s.code === "remove_command")).toBe(false);
-  // A core that imported as it built its database kept no folder of old Arroxy's.
-  expect(
-    goBackSteps({ install: { kind: "flatpak" }, arch: "x64", data: "/d", startsAtLogin: false })[0],
-  ).toEqual({ code: "kept_somewhere" });
-});

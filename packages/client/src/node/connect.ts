@@ -5,7 +5,7 @@
 // On a computer `connect()` also has a daemon started when none runs and
 // replaces a stale one; on a server it only reports (ARCHITECTURE.md, Daemon).
 
-import { type ChildProcess, execFile } from "node:child_process";
+import { type ChildProcess, execFile, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as net from "node:net";
 import * as path from "node:path";
@@ -155,7 +155,8 @@ const OPEN_WAIT = "2 minutes";
  * whole wait; or once `OPEN_WAIT` has passed without one.  A lock that can't
  * be read when the app ends is read again for a second, and one that stays
  * unreadable fails saying so.  A failure of an app opened with no display
- * to show itself on is marked `noDisplay`.  `app` is the app's executable.  `launch` opens
+ * to show itself on is marked `noDisplay`, and one macOS held to ask about
+ * a download's quarantine `quarantined`.  `app` is the app's executable.  `launch` opens
  * it with these arguments: on macOS through the OS, so the app gets its own
  * environment and folder permissions; on Windows through WMI, outside the
  * caller's job, which a terminal that kills its job on close would take the
@@ -172,6 +173,11 @@ export const openApp =
       // `ensure()` starts again if it was a drain's.
       const whose = before === false ? ("own" as const) : ("other" as const);
       const opened = launch(["--hidden", "--data", dataFolder]);
+      // Why the app may not have started, which the person can act on.
+      const marks = {
+        ...(opened.noDisplay === true ? { noDisplay: true as const } : {}),
+        ...(opened.quarantined === true ? { quarantined: true as const } : {}),
+      };
       // A failure to start arrives on the next tick, which may come before
       // `ended` below listens: kept for it.
       let startFailure: NodeJS.ErrnoException | undefined;
@@ -200,7 +206,7 @@ export const openApp =
                       new ConnectError({
                         code: "not_started",
                         message: `Arroxy closed before its core started (${String(code ?? signal)})${held === undefined ? ", and the data folder's lock can't be read" : ""}`,
-                        ...(opened.noDisplay === true ? { noDisplay: true } : {}),
+                        ...marks,
                       }),
                     ),
               ),
@@ -212,7 +218,14 @@ export const openApp =
         Effect.as(whose),
         Effect.timeoutOrElse({
           duration: OPEN_WAIT,
-          orElse: () => Effect.fail(notStarted(`Arroxy didn't start its core within ${OPEN_WAIT}`)),
+          orElse: () =>
+            Effect.fail(
+              new ConnectError({
+                code: "not_started",
+                message: `Arroxy didn't start its core within ${OPEN_WAIT}`,
+                ...marks,
+              }),
+            ),
         }),
         Effect.ensuring(Effect.sync(opened.release)),
       );
@@ -240,17 +253,57 @@ export const lockSettled = (dataFolder: string): Effect.Effect<boolean | undefin
  * How `openApp` opens the app: the process to watch, which ends when the
  * app does, and what to do with it once the app's daemon holds the folder.
  * `noDisplay` says it was opened with no display found for it, so the app
- * can't show itself, and the person must open it.
+ * can't show itself, and the person must open it; `quarantined`, that macOS
+ * asks the person whether to open it before it starts (`clearOwnQuarantine`).
  */
 export type Launch = (args: ReadonlyArray<string>) => {
   readonly process: ChildProcess;
   readonly release: () => void;
   readonly noDisplay?: boolean;
+  readonly quarantined?: boolean;
 };
 
 /**
+ * Takes macOS's quarantine of a download off the app bundle `bundle` when it
+ * holds this run's own binary (`self`), and says whether macOS will still
+ * ask the person whether to open it.  A bundle copied out of a downloaded
+ * disk image, or one a Homebrew cask installed, is held until someone opens
+ * the app, and opening it then shows macOS's question whether to open an
+ * app downloaded from the internet, a window that a hidden start for an
+ * agent would wait on unseen.  The attribute stays once a person has opened
+ * the app, flagged as approved, and then nothing asks.  Taking it off is
+ * safe: this run is that bundle's own code, already running from it, and
+ * Apple checked the bundle when it notarized it; links in the bundle aren't
+ * followed, so nothing outside it is touched.  A bundle this run can't
+ * write, such as one installed by another user, stays held.  `xattr` runs
+ * xattr(1) with these arguments and answers what it printed, or undefined
+ * when it failed.
+ */
+export const clearOwnQuarantine = (
+  bundle: string,
+  self: string = process.execPath,
+  xattr: (args: ReadonlyArray<string>) => string | undefined = (args) => {
+    const r = spawnSync(osProgram("xattr"), args, { encoding: "utf8", timeout: 30_000 });
+    return r.status === 0 ? r.stdout : undefined;
+  },
+): boolean => {
+  const asks = () => {
+    const value = xattr(["-p", QUARANTINE, bundle]);
+    // The flags lead the value, in hex; 0x40 is the person's approval.
+    return value !== undefined && (Number.parseInt(value.split(";")[0] ?? "", 16) & 0x40) === 0;
+  };
+  if (!asks()) return false;
+  const inside = path.relative(bundle, self);
+  if (inside === "" || inside.startsWith("..") || path.isAbsolute(inside)) return true;
+  xattr(["-d", "-r", "-s", QUARANTINE, bundle]);
+  return asks();
+};
+const QUARANTINE = "com.apple.quarantine";
+
+/**
  * `openApp`'s own `Launch`: the app's executable started directly, or on
- * macOS its bundle opened by the OS (`open -W` ends when the app does, and
+ * macOS its bundle opened by the OS, out of a download's quarantine where
+ * it can (`clearOwnQuarantine`) (`open -W` ends when the app does, and
  * is ended itself once released, which leaves the app running), or on
  * Windows started outside the caller's job (`startOutsideJob`, which ends
  * with the app and is ended the same way).  On Linux, a caller with no
@@ -271,13 +324,18 @@ export const launchApp =
     for (const name of ["ELECTRON_RUN_AS_NODE", "NODE_OPTIONS", "ARROXY_COMMAND"]) delete env[name];
     const bundle = path.resolve(app, "..", "..", "..");
     if (process.platform === "darwin" && bundle.endsWith(".app")) {
+      const quarantined = clearOwnQuarantine(bundle);
       const to = output === undefined ? [] : ["--stdout", output, "--stderr", `${output}.err`];
       const open = spawn(
         osProgram("open"),
         ["-n", "-g", "-W", ...to, "-a", bundle, "--args", ...args],
         { stdio: "ignore", env },
       );
-      return { process: open, release: () => void open.kill() };
+      return {
+        process: open,
+        release: () => void open.kill(),
+        ...(quarantined ? { quarantined: true } : {}),
+      };
     }
     // A file that isn't there fails as it does everywhere, naming it.
     if (

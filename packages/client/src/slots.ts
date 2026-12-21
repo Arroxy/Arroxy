@@ -18,7 +18,12 @@ export type Fill = { readonly at: SlotAt; readonly value: unknown };
  * needs.  `omit` and `include` name the choices (their keys) whose rows of a
  * change list move out of, or back into, the choices the call leaves out.
  * `sizeOk` is the person's yes to the size the action carries (contract
- * `SizeOk`): that size, or `true` for any size.
+ * `SizeOk`): that size, or `true` for any size.  `howMany`: how many entries
+ * each list an add's Download takes keeps, its first, or all.  `choices` are the choices a
+ * result's action is given beside its own, by key; they go over the ones the
+ * core wrote in the call.  `message`, `contact`, `diagnostics` and `images`
+ * are a feedback send's (the feedback record's `send_report`): `diagnostics`
+ * `false` sends none, and a contact of only spaces clears the kept one.
  */
 export interface SlotValues {
   readonly to?: string | number;
@@ -28,6 +33,12 @@ export interface SlotValues {
   readonly omit?: ReadonlyArray<string>;
   readonly include?: ReadonlyArray<string>;
   readonly sizeOk?: true | Obj;
+  readonly howMany?: number | "all";
+  readonly choices?: Obj;
+  readonly message?: string;
+  readonly contact?: string;
+  readonly diagnostics?: boolean;
+  readonly images?: ReadonlyArray<string>;
 }
 
 /**
@@ -39,7 +50,10 @@ export interface SlotValues {
 export type SlotBad =
   | { readonly kind: "position"; readonly given: string }
   | { readonly kind: "row"; readonly row: string; readonly rows: ReadonlyArray<string> }
-  | { readonly kind: "takes_no"; readonly need: "name" | "to" | "omit" };
+  | {
+      readonly kind: "takes_no";
+      readonly need: "name" | "to" | "omit" | "choices" | "howMany";
+    };
 
 /**
  * `missing`: the first slot this client has nothing for, such as a kind a
@@ -90,8 +104,25 @@ export const fillSlots = (
       fills.push({ at, value: need === "folder" && asTyped ? folderTyped(value) : resolve(value) });
     } else if (need === "sizeOk") {
       if (values.sizeOk !== undefined) fills.push({ at, value: values.sizeOk });
+    } else if (need === "howMany") {
+      if (values.howMany !== undefined) fills.push({ at, value: values.howMany });
     } else if (need === "name") {
       if (values.name !== undefined) fills.push({ at, value: values.name });
+    } else if (need === "message" || need === "contact") {
+      // No words: the core refuses the send, naming the slot.
+      const value = values[need];
+      if (value !== undefined) fills.push({ at, value });
+    } else if (need === "diagnostics") {
+      if (values.diagnostics === false) fills.push({ at, value: false });
+    } else if (need === "images") {
+      if (values.images !== undefined && values.images.length > 0)
+        fills.push({ at, value: values.images });
+    } else if (need === "choices") {
+      // The call's own choices stay, a person's or agent's over them.
+      if (values.choices === undefined) continue;
+      let node: unknown = action["call"];
+      for (const step of at) node = (node as Obj | undefined)?.[step];
+      fills.push({ at, value: { ...(node as Obj | undefined), ...values.choices } });
     } else if (need === "omit") {
       if (values.omit === undefined && values.include === undefined) continue;
       const known = rows.map((r) => String(r["choice"]));
@@ -118,6 +149,10 @@ export const fillSlots = (
     return { bad: { kind: "takes_no", need: "to" } };
   if ((values.omit !== undefined || values.include !== undefined) && !needs.includes("omit"))
     return { bad: { kind: "takes_no", need: "omit" } };
+  if (values.choices !== undefined && !needs.includes("choices"))
+    return { bad: { kind: "takes_no", need: "choices" } };
+  if (values.howMany !== undefined && !needs.includes("howMany"))
+    return { bad: { kind: "takes_no", need: "howMany" } };
   return { fills };
 };
 

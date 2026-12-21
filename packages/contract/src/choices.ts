@@ -34,7 +34,6 @@ import {
   struct,
   Yes,
   vstruct,
-  isOld,
 } from "./codec.ts";
 import { takesNote } from "./takes.ts";
 import {
@@ -58,7 +57,6 @@ import {
   Channels,
   choiceMessages,
   CodecPreference,
-  OldCodecPreference,
   ConvertQuality,
   ConvertSpeed,
   CoverShape,
@@ -102,6 +100,19 @@ export const Ask = lit("AskValue", "ask", "Ask: a question at the step that uses
 // drops the built-in's value, so the layers below apply.  Anywhere else the
 // core refuses it `invalid`.
 export const Inherit = lit("Inherit", "inherit", "Give way: the layers below the built-in apply");
+// In a task's own layer only (an add of one input's, where that task's
+// edits land): the choice is off for this task, whatever the layers below
+// set, and stays off when they change; unsetting it is the way back.  It
+// resolves to no value, reported as `none`.  It exists only on a choice
+// whose off is having no value (`takesNone`); a choice with an off value
+// of its own takes that value instead, which already holds over the layers
+// below, so a fix turning a choice off writes that value, or `none` where
+// there is none.
+export const None = lit(
+  "NoneValue",
+  "none",
+  "None: off for this task, whatever the layers below set",
+);
 // In an add's or a task's layer only: a question's prompt left as
 // preselected.  It asks no more and resolves to what the layers below the
 // ask give, keeping their source, so an Accepted Interactive add makes the
@@ -128,7 +139,7 @@ export const choiceFields = {
   "quality.height": HeightCap,
   "quality.frameRate": FrameRateCap,
   "quality.hdr": Hdr,
-  "quality.codec": anyOf([CodecPreference, OldCodecPreference]),
+  "quality.codec": CodecPreference,
   "convert.missing": Schema.Boolean,
   "convert.quality": ConvertQuality,
   "convert.speed": ConvertSpeed,
@@ -187,15 +198,33 @@ type CF = typeof choiceFields;
 const descriptions = choiceMessages satisfies { readonly [K in keyof CF]: string };
 
 type Table = { readonly [k: string]: Field };
-const each = <C extends Table>(c: C, g: (f: Field, d: string) => Field) =>
+const each = <C extends Table>(c: C, g: (f: Field, d: string, k: string) => Field) =>
   Object.fromEntries(
-    Object.entries(c).map(([k, v]) => [k, g(v, descriptions[k as keyof CF])]),
+    Object.entries(c).map(([k, v]) => [k, g(v, descriptions[k as keyof CF], k)]),
   ) as never;
-type Opt<C extends Table, X extends ReadonlyArray<Field>> = {
+type Opt<C extends Table, X extends ReadonlyArray<Field>, N extends PropertyKey = never> = {
   readonly [K in keyof C]: ReturnType<
-    typeof optDescribed<ReturnType<typeof anyOf<readonly [C[K], typeof Ask, ...X]>>>
+    typeof optDescribed<
+      ReturnType<
+        typeof anyOf<readonly [C[K], typeof Ask, ...X, ...(K extends N ? [typeof None] : [])]>
+      >
+    >
   >;
 };
+
+/**
+ * The choices that take `none`: those whose off is having no value, which
+ * every reader already takes as off, so `none` there needs no reader of
+ * its own: the entry filters, a section, and exact subtitle tracks, whose
+ * off gives the languages' tracks.
+ */
+export const noneKeys: ReadonlySet<string> = new Set([
+  ...Object.keys(filterFields),
+  "section.range",
+  "subtitles.tracks",
+]);
+type NoneKey = keyof typeof filterFields | "section.range" | "subtitles.tracks";
+export const takesNone = (key: string): boolean => noneKeys.has(key);
 
 // A layer and its patch over the choices that layer can set.  `"*": "ask"`
 // is an interactive add.  A layer keeps on the read side the choices a newer core added, so writing it
@@ -206,37 +235,56 @@ const layerOf = <
   const C extends Table,
   const X extends ReadonlyArray<Field>,
   const S extends ReadonlyArray<Field> = readonly [],
+  const N extends PropertyKey = never,
 >(
   name: string,
   c: C,
   extra: X,
   star: S = [] as unknown as S,
+  none?: ReadonlySet<N & string>,
 ) => {
-  const inLayer = (f: Field) => anyOf([f, Ask, ...extra]);
-  const inPatch = (f: Field) => anyOf([f, Ask, ...extra, Schema.Null]);
+  const off = (k: string) => (none?.has(k as N & string) === true ? [None] : []);
+  const inLayer = (k: string, f: Field) => anyOf([f, Ask, ...extra, ...off(k)]);
+  const inPatch = (k: string, f: Field) => anyOf([f, Ask, ...extra, ...off(k), Schema.Null]);
   return {
     layer: annotate(
       vstruct({
         "*": opt(anyOf([Ask, ...star])),
-        ...(each(c, (f, d) => optDescribed(inLayer(f), d)) as Opt<C, X>),
+        ...(each(c, (f, d, k) => optDescribed(inLayer(k, f), d)) as Opt<C, X, N>),
       }),
       { identifier: name },
     ),
     patch: annotate(
       vstruct({
         "*": opt(anyOf([Ask, ...star, Schema.Null])),
-        ...(each(c, (f, d) => optDescribed(inPatch(f), d)) as Opt<C, [...X, typeof Schema.Null]>),
+        ...(each(c, (f, d, k) => optDescribed(inPatch(k, f), d)) as Opt<
+          C,
+          [...X, typeof Schema.Null],
+          N
+        >),
       }),
       { identifier: `${name}Patch` },
     ),
   };
 };
 
-// An add's and a task's layers take every choice, and `accepted`, for
-// `"*"` too.
-const all = layerOf("Layer", choiceFields, [Accepted], [Accepted]);
+// An add's and a task's layers take every choice and `accepted`, for
+// `"*"` too, and `none` on the choices that take it.
+const all = layerOf(
+  "Layer",
+  choiceFields,
+  [Accepted],
+  [Accepted],
+  noneKeys as ReadonlySet<NoneKey>,
+);
 export const Layer = all.layer;
 export const LayerPatch = all.patch;
+// As Layer, without `none`: what a layer that is no task's own holds, such
+// as a question's saved answer, a draft to save as a profile, or the
+// choices an action on a result set.
+const plain = layerOf("PlainLayer", choiceFields, [Accepted], [Accepted]);
+export const PlainLayer = plain.layer;
+export const PlainLayerPatch = plain.patch;
 
 // A profile and the defaults outlive any one input: no choice about one
 // input (some files, a section's range, exact formats or subtitle tracks,
@@ -334,9 +382,12 @@ const InvalidChoice = annotate(
   }),
   { identifier: "InvalidChoice" },
 );
-const resolvedOf = <F extends Field>(f: F) =>
-  struct({
-    value: opt(f),
+// `value` is `none` where the highest layer naming the choice holds
+// `none`; so may `beneath`'s be, under a value a started step read.
+const resolvedOf = <F extends Field>(f: F, none: boolean) => {
+  const v = none ? anyOf([f, None]) : f;
+  return struct({
+    value: opt(v),
     asked: opt(struct({ layer: LayerCode, listTask: opt(TaskId) })),
     layer: LayerCode,
     listTask: opt(TaskId),
@@ -345,10 +396,15 @@ const resolvedOf = <F extends Field>(f: F) =>
     setBy: opt(Stamp), // the session that wrote it, for a user layer
     step: opt(StepId),
     beneath: opt(
-      struct({ value: opt(f), layer: LayerCode, listTask: opt(TaskId), source: ChoiceSource }),
+      struct({
+        value: opt(v),
+        layer: LayerCode,
+        listTask: opt(TaskId),
+        source: ChoiceSource,
+      }),
     ),
     pending: opt(Yes),
-    own: opt(struct({ later: opt(f) })),
+    own: opt(struct({ later: opt(v) })),
     editable: opt(Editable),
     inactive: opt(Inactive),
     refused: opt(Refused),
@@ -356,12 +412,13 @@ const resolvedOf = <F extends Field>(f: F) =>
     // a code with its params, and the value it refused.
     invalid: opt(InvalidChoice),
   });
+};
 
 // What a task gets, every choice resolved.  Read-only, yet it keeps a
 // choice a newer core added, so an older client can still show it raw.
 export const ResolvedChoices = annotate(
   vstruct(
-    each(choiceFields, (f) => opt(resolvedOf(f))) as {
+    each(choiceFields, (f, _d, k) => opt(resolvedOf(f, takesNone(k)))) as {
       readonly [K in keyof CF]: ReturnType<typeof opt<ReturnType<typeof resolvedOf<CF[K]>>>>;
     },
   ),
@@ -411,7 +468,6 @@ const valuesOf = (ast: SchemaAST.AST, messages?: { readonly [v: string]: string 
   if (!SchemaAST.isUnion(ast)) return undefined;
   const out: Array<Option> = [];
   for (const t of ast.types) {
-    if (isOld(t)) continue;
     const x: ReadonlyArray<Option> | undefined = valuesOf(t, m);
     if (x === undefined) return undefined;
     out.push(...x);

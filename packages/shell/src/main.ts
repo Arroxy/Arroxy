@@ -34,10 +34,11 @@ import {
   loopbackEndpoint,
   stop,
 } from "@arroxy/client/node/connect";
-import { ExplorePlace, ExploreVerb } from "@arroxy/client/explore";
+import { ExplorePlace, ExploreToasts, ExploreVerb } from "@arroxy/client/explore";
 import { checkout, defaultDataFolder, isUserDataFolder } from "@arroxy/os/dataFolder";
 import { withDevTools } from "@arroxy/os/devTools";
 import { thisInstall } from "@arroxy/os/installKind";
+import { appImageFile } from "@arroxy/os/appImage";
 import { lockHeld } from "@arroxy/os/lock";
 import { runsTranslated } from "@arroxy/os/translated";
 import { APP_ID, PRODUCT_NAME } from "./identity.ts";
@@ -53,7 +54,7 @@ import { sweepLeftovers } from "./leftovers.ts";
 import { live, type Started } from "./life.ts";
 import { answerDialogs } from "./dialogs.ts";
 import { installCommandOf, openInstallTerminal, thisComputer } from "./installTerminal.ts";
-import { configHome, linuxAutostart, loginItem } from "./loginItem.ts";
+import { configHome, launchedByLoginWindow, linuxAutostart, loginItem } from "./loginItem.ts";
 import { oldArroxyArgs } from "./oldArroxy.ts";
 import { builtReporting, reportingArgs } from "./reporting.ts";
 import { type Explore, explore, windowMenus } from "./explore.ts";
@@ -68,6 +69,7 @@ import type { AgentApp } from "@arroxy/client/bridge";
 import { hostApps } from "@arroxy/os/hostCommand";
 import { addTo, type AppsHost } from "./agentApps.ts";
 import { linuxShowsTray, type Presence, presence } from "./tray.ts";
+import { preferSystemLibnotify } from "./systemLibnotify.ts";
 import { xwaylandAt } from "./xserver.ts";
 import { explained, questions } from "./question.ts";
 import { type Holdable, sessionEnd } from "./sessionEnd.ts";
@@ -105,6 +107,30 @@ if (asCommand !== undefined)
       env: process.env,
     }),
   );
+// On macOS the Dock shows Arroxy while its window shows, as the Windows
+// taskbar does: a hidden start, and a close to the tray, leave the menu-bar
+// icon alone.  The package starts out of the Dock (`LSUIElement`,
+// package/config.ts), so a hidden start never shows it there, not even for
+// a moment; any other start puts it in the Dock once Electron is ready, as a
+// person who opened Arroxy expects, without waiting for its core.  Electron's
+// `dock.hide` does nothing within a second of a `dock.show`, so a window
+// closed that fast keeps the icon until its next close.  What was last asked
+// is kept, since macOS reports a `dock.show` only some time after it.
+let docked = app.dock?.isVisible();
+const inDock = (shows: boolean) => {
+  if (app.dock === undefined || docked === shows) return;
+  docked = shows;
+  if (shows) void app.dock.show();
+  else app.dock.hide();
+};
+// Whether this start is hidden: asked so, or on macOS, whose login items
+// take no arguments, opened by the OS at login.
+const startsHidden = (async () =>
+  process.argv.includes("--hidden") ||
+  (process.platform === "darwin" &&
+    ((await app.whenReady().then(() => app.getLoginItemSettings().wasOpenedAtLogin)) ||
+      (await launchedByLoginWindow(process.pid)))))();
+void startsHidden.then((hidden) => inDock(!hidden || window?.isVisible() === true));
 const rendererFolder =
   checkout === undefined
     ? here("../renderer")
@@ -121,7 +147,7 @@ const start = startDaemon({
   // a checkout's app or a user's is `checkout`, which the package's build
   // sets; `app.isPackaged` only says how Electron runs it.
   home: checkout === undefined ? os.homedir() : path.join(path.dirname(dataFolder), "home"),
-  // A dev app's core has the fixture site, and the tools list a dev tools
+  // A dev app's core has the fixture site and every area on, and the tools list a dev tools
   // cache holds when ARROXY_DEV_TOOLS names one; a user's has the
   // tools list its package carries (scripts/tools/shipped.ts).
   // A test's app passes `--no-tool-search` on, so its core finds none of
@@ -136,6 +162,7 @@ const start = startDaemon({
       ? ["--tools", path.join(process.resourcesPath, "tools")]
       : withDevTools([
           "--fixture-site",
+          "--all-areas",
           ...(process.argv.includes("--no-tool-search") ? ["--no-tool-search"] : []),
         ])),
   ],
@@ -162,6 +189,8 @@ app.setPath("userData", appFolder(dataFolder));
 app.setName(PRODUCT_NAME);
 // Windows shows notifications under the installer's app id.
 if (process.platform === "win32") app.setAppUserModelId(APP_ID);
+// Before Electron loads its libnotify, at the first notification.
+if (appImageFile(process.env, process.execPath) !== undefined) preferSystemLibnotify();
 registerScheme();
 const look = chromiumLook(app);
 
@@ -217,9 +246,14 @@ const show = () => {
       if (devMenu?.quitsOnClose(dataFolder) === true) return void quit();
       // A try of the shortcut ends with the window, hidden or not.
       shown?.tryHotkey(false);
-      void showsTray().then((tray) => (tray && closeToTray ? window?.hide() : quit()));
+      void showsTray().then((tray) => {
+        if (!tray || !closeToTray) return void quit();
+        window?.hide();
+        inDock(false);
+      });
     });
   }
+  inDock(true);
   window.show();
   window.focus();
   gone?.shown();
@@ -476,7 +510,7 @@ const installUpdate = async () => {
   void quit(true, true);
 };
 const answerUpdate = () => {
-  answerRenderer("arroxy:update", () => installUpdate());
+  answerRenderer("arroxy:update", installUpdate);
 };
 
 // Install for a tool Arroxy's own build can't be set up for: a
@@ -721,6 +755,7 @@ const main = async () => {
     shot: () => b.shot(),
     cookies: () => b.cookies(),
     do: (verb) => b.do(Schema.decodeUnknownSync(ExploreVerb)(verb)),
+    toasts: (t) => b.toasts(Schema.decodeUnknownSync(ExploreToasts)(t)),
   });
   // From the checkout by its path, so no package holds it.
   if (checkout !== undefined)
@@ -751,12 +786,12 @@ const main = async () => {
     chrome: process.versions.chrome,
     node: process.versions.node,
   }));
-  // A login item on macOS takes no arguments: one the OS opened at login
-  // starts hidden too.
-  const hidden =
-    process.argv.includes("--hidden") ||
-    (process.platform === "darwin" && app.getLoginItemSettings().wasOpenedAtLogin);
-  if (!hidden || !hasTray) show();
+  if (!(await startsHidden) || !hasTray) show();
+  // Started hidden, it leaves in front the app it found there: macOS makes
+  // an app it launches active unless the launch says not to, which a login
+  // item's launch says at only some logins.  Not once a window shows, as
+  // when the person opened Arroxy while `lsappinfo` was asked.
+  else if (process.platform === "darwin" && window === undefined) app.hide();
   const end = await live(state, {
     restart: () => ensured(true),
     session,

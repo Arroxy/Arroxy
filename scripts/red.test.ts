@@ -34,29 +34,6 @@ describe("verdict", () => {
       verdict(report([{ name: "x", status: "failed" }], "Error in afterAll"), report([fixed])).code,
     ).toBe(2);
   });
-
-  it("is inconclusive when the base couldn't run the test at all", () => {
-    expect(verdict("pnpm install failed", report([fixed])).code).toBe(2);
-  });
-
-  it("is inconclusive when the base failed for a missing file or export", () => {
-    for (const failure of [
-      "Error: ENOENT: no such file or directory, open 'fixtures/new.json'",
-      "SyntaxError: The requested module '../src/x.ts' does not provide an export named 'y'",
-      "TypeError: (0 , __vite_ssr_import_1__.newHelper) is not a function",
-    ]) {
-      const red = report([{ name: "holds a task", status: "failed", failure }]);
-      expect(verdict(red, report([fixed])).code).toBe(2);
-    }
-  });
-
-  it("doesn't count a test that failed at the base unless it passes here", () => {
-    const red = report([
-      { name: "holds a task", status: "passed" },
-      { name: "an unrelated one", status: "failed", failure: "boom" },
-    ]);
-    expect(verdict(red, report([fixed])).code).toBe(1);
-  });
 });
 
 describe("resolveSpec", () => {

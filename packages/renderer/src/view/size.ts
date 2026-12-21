@@ -6,8 +6,8 @@
 import type { Action, Fill, WriteReport } from "@/store";
 import { slotOf } from "./slots";
 
-/** How many downloads a write would start, as the core counts them (contract `Size`). */
-export type Size = Pick<NonNullable<Action["size"]>, "count" | "known" | "skipped">;
+/** How many downloads a write would start or add paused, as the core counts them (contract `Size`). */
+export type Size = Pick<NonNullable<Action["size"]>, "count" | "known" | "skipped" | "paused">;
 
 /** The size a write was skipped for, wanting the person's yes, if it was. */
 export const sizeSkipped = (r: WriteReport | undefined): Size | undefined => {

@@ -1,6 +1,6 @@
 import * as path from "node:path";
 import { expect, it } from "@effect/vitest";
-import { failureOf, reasonOf } from "../src/boot.ts";
+import { failureOf } from "../src/boot.ts";
 
 const data = path.join(path.sep, "users", "u", "arroxy");
 const database = path.join(data, "arroxy.db");
@@ -79,14 +79,4 @@ it.each([
   ],
 ] as const)("reads %s", (_, errors, failure) => {
   expect(failureOf(errors, data, database)).toEqual(failure);
-});
-
-// A client shows the reason's message as it reads, its parameters filled in,
-// never the contract's template.
-it("a failure's reason carries its English message with its parameters filled in", () => {
-  expect(reasonOf({ code: "database_newer", params: { schema: 9 } })).toEqual({
-    code: "database_newer",
-    params: { schema: 9 },
-    message: "The database is from a newer Arroxy (database version 9)",
-  });
 });

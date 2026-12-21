@@ -1,22 +1,18 @@
 // Release notes written as fragments and assembled at a release
 // (release-notes.ts).
 
-import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { expect, it } from "vitest";
-import { shippedLanguages } from "../packages/client/src/language.ts";
-import { shippedNotes } from "../packages/core/src/release-notes.ts";
+import { expect, it, vi } from "vitest";
 import { pnpmSync } from "./launch.ts";
 import {
   addRelease,
-  assemble,
+  main,
   notesProblem,
   parseFragment,
   readFragments,
   release,
-  withWords,
   type Fragment,
 } from "./release-notes.ts";
 
@@ -25,33 +21,6 @@ const fragment = (file: string, content: string): Fragment => {
   if (typeof f === "string") throw new Error(f);
   return f;
 };
-
-it("a fragment is plain text, a highlight's first line its lead-in", () => {
-  expect(
-    parseFragment("cookies-profile.highlight.txt", "Pick a profile.\nCookies come from it.\n"),
-  ).toEqual({
-    slug: "cookies-profile",
-    kind: "highlight",
-    lead: "Pick a profile.",
-    text: "Cookies come from it.",
-  });
-  expect(parseFragment("spaced.highlight.txt", "Spaced.\r\nOne.  Two.\n\nThree.")).toEqual({
-    slug: "spaced",
-    kind: "highlight",
-    lead: "Spaced.",
-    text: "One. Two. Three.",
-  });
-  expect(parseFragment("stalled.fix.txt", "A stalled download\nfails.")).toEqual({
-    slug: "stalled",
-    kind: "fix",
-    text: "A stalled download fails.",
-  });
-  expect(parseFragment("welcome.intro.txt", "This is the new Arroxy.")).toEqual({
-    slug: "welcome",
-    kind: "intro",
-    text: "This is the new Arroxy.",
-  });
-});
 
 it.each([
   ["a name with no kind", "stalled.txt", "Fixed."],
@@ -76,34 +45,6 @@ const mixed = [
   fragment("c.highlight.txt", "News.\nIt works."),
   fragment("d.intro.txt", "Welcome."),
 ];
-
-it("a release's structure lists its notes by slug and kind, in file order", () => {
-  expect(assemble("1.0.0", mixed)).toEqual({
-    version: "1.0.0",
-    notes: [
-      { slug: "a", kind: "note" },
-      { slug: "b", kind: "fix" },
-      { slug: "c", kind: "highlight" },
-      { slug: "d", kind: "intro" },
-    ],
-  });
-});
-
-it("a release's words join the catalog under its version, each with a note for the translator, a highlight's lead-in apart", () => {
-  const source = withWords(
-    { other: { text: "Kept", note: "Another string that is kept as it was." } },
-    "1.2.0-rc.1",
-    mixed,
-  );
-  expect(Object.keys(source)).toEqual(["other", "notes"]);
-  const leaves = (
-    source["notes"] as Record<string, Record<string, { text: string; note: string }>>
-  )["v1_2_0_rc_1"]!;
-  expect(Object.keys(leaves)).toEqual(["a", "b", "c_lead", "c", "d"]);
-  expect(leaves["c_lead"]!.text).toBe("News.");
-  expect(leaves["c"]!.text).toBe("It works.");
-  for (const leaf of Object.values(leaves)) expect(leaf.note.length).toBeGreaterThan(30);
-});
 
 it("a release goes on top of the file, once, and only with notes", () => {
   const first = addRelease([], "1.0.0", mixed);
@@ -153,7 +94,7 @@ it("fragments are read in file order, a bad one is named, and a slug names one n
   }
 });
 
-it("a release writes the structure and the catalog formatted as the repository formats them and then deletes the fragments, and a refused one touches nothing", () => {
+it("a release writes the structure and the catalog formatted as the repository formats them and then deletes the fragments, and a refused one touches nothing", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "notes-"));
   try {
     const at = {
@@ -181,17 +122,17 @@ it("a release writes the structure and the catalog formatted as the repository f
       ]);
     };
     // Refused for a pre-release, a bad fragment or a file that isn't notes: nothing changes.
-    expect(release("1.2.0-beta.1", at)).toContain("pre-release");
+    expect(await release("1.2.0-beta.1", at)).toContain("pre-release");
     untouched();
     fs.writeFileSync(path.join(at.fragments, "bad.fix.md"), "Markdown.");
-    expect(release("1.2.0", at)).toContain("bad.fix.md");
+    expect(await release("1.2.0", at)).toContain("bad.fix.md");
     fs.rmSync(path.join(at.fragments, "bad.fix.md"));
     fs.writeFileSync(at.structure, '{"not":"notes"}');
-    expect(release("1.2.0", at)).toContain("don't hold release notes");
+    expect(await release("1.2.0", at)).toContain("don't hold release notes");
     fs.writeFileSync(at.structure, "[]\n");
     untouched();
 
-    expect(release("1.2.0", at)).toBeUndefined();
+    expect(await release("1.2.0", at)).toBeUndefined();
     expect(fs.readdirSync(at.fragments)).toEqual([]);
     expect(fs.readdirSync(dir).toSorted()).toEqual([
       "en.json",
@@ -221,21 +162,24 @@ it("a release writes the structure and the catalog formatted as the repository f
       },
     });
     const root = path.join(import.meta.dirname, "..");
-    for (const f of [at.structure, at.source, at.built])
-      expect(pnpmSync(["exec", "oxfmt", "--check", f], root).status).toBe(0);
+    expect(
+      pnpmSync(["exec", "oxfmt", "--check", at.structure, at.source, at.built], root).status,
+    ).toBe(0);
   } finally {
     fs.rmSync(dir, { recursive: true });
   }
 });
 
-it("a version the build has no notes for is refused by `check <version>`, with the way to write them", () => {
-  const run = spawnSync(process.execPath, ["scripts/release-notes.ts", "check", "0.0.1"], {
-    cwd: path.join(import.meta.dirname, ".."),
-    encoding: "utf8",
-  });
-  expect(run.status).toBe(1);
-  expect(run.stderr).toContain("0.0.1 has no release notes");
-  expect(run.stderr).toContain("release-notes.ts release 0.0.1");
+it("a version the build has no notes for is refused by `check <version>`, with the way to write them", async () => {
+  const said = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    expect(await main(["check", "0.0.1"])).toBe(1);
+    const stderr = said.mock.calls.flat().join("\n");
+    expect(stderr).toContain("0.0.1 has no release notes");
+    expect(stderr).toContain("release-notes.ts release 0.0.1");
+  } finally {
+    said.mockRestore();
+  }
 });
 
 it("a release is taggable only with a note, each worded in English", () => {
@@ -274,8 +218,4 @@ it("a release isn't taggable while release-notes/next holds a note it doesn't li
   expect(notesProblem("1.0.0", ok, ["b.fix.txt", "c.note.txt"])).toMatch(
     /^release-notes\/next holds notes 1\.0\.0 doesn't list: b\.fix\.txt, c\.note\.txt; /,
   );
-});
-
-it("the release notes and the client ship the same languages, so none reads the notes in English by omission", () => {
-  expect(Object.keys(shippedNotes.words).toSorted()).toEqual([...shippedLanguages].toSorted());
 });

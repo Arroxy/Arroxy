@@ -31,6 +31,7 @@
 // keeps its row, holding JSON null, so its revision never starts again and
 // an old revision stays stale.
 
+import { skipAbout } from "./skip-about.ts";
 import { deletesMark } from "./deletes.ts";
 import { BUILT_IN_PREFIX } from "@arroxy/contract/base";
 import { Problem as ProblemDef } from "@arroxy/contract/calls";
@@ -46,7 +47,14 @@ import {
 import type { LoginUnsupported } from "@arroxy/os/installKind";
 import { english, said } from "./english.ts";
 import { readProxyAddress } from "./proxyAddress.ts";
-import { firstStart, type FirstStartFacts } from "./first-start.ts";
+import {
+  type CoreQuestion,
+  coreQuestions,
+  firstStart,
+  type FirstStartFacts,
+  questionNotice,
+} from "./first-start.ts";
+import { makeVotes, type Votes } from "./votes.ts";
 import {
   choiceMessages,
   GlobalSignInMode,
@@ -61,15 +69,16 @@ import type { Change, Hub } from "./hub.ts";
 import { commandLine, jsonWord } from "@arroxy/os/commandLine";
 import { randomId } from "./ids.ts";
 import type { BrowserSetting, Mode, SignInsSettings, Use } from "./signins.ts";
-import { type Micros, rfc3339 } from "./time.ts";
+import { type Micros, now as clockNow, rfc3339 } from "./time.ts";
 import { type OwnToolName, ownToolNames } from "./tools.ts";
 import { distance } from "./nearest.ts";
+import { clashKey } from "./names.ts";
 import type { EncoderNumbers } from "./media.ts";
-import { readOld, readStack } from "./planner.ts";
-import { shippedPlaces, STARTING_PROFILE } from "./shipped.ts";
+import { libraryTypes, shippedPlaces, STARTING_PROFILE } from "./shipped.ts";
 import { between, neighbours, type Ordered, placeIn, shippedOrder } from "./order.ts";
 import { bypasses } from "@arroxy/os/systemProxy";
 import type { ComputerProxy } from "./computerProxy.ts";
+import type { Files } from "./files.ts";
 
 export type Obj = { readonly [key: string]: unknown };
 type Path = ReadonlyArray<string | number>;
@@ -165,6 +174,15 @@ const added: ReadonlyArray<readonly [string, string, string, Obj, string, hidden
   ["documents", "documents", "other", { kind: "documents" }, "images"],
   // Ships hidden, as 240p and 144p do.
   ["no_sound", "video", "other", { kind: "picture" }, "documents", true],
+  // AV1 by choice, never by default: it plays only where the device
+  // decodes it.
+  [
+    "av1",
+    "video",
+    "video",
+    { kind: "video", "quality.codec": "av1", "convert.missing": true },
+    "480p",
+  ],
 ];
 const firstShipped: ReadonlyArray<BuiltIn> = shipped.map(
   ([code, icon, removed, group, values], i) => {
@@ -203,8 +221,8 @@ export const builtIns: ReadonlyMap<string, BuiltIn> = new Map(
     .map((b) => [b.key, b] as const),
 );
 const builtInName = (b: BuiltIn) => registry.get("BuiltInCode")?.[b.code] ?? b.code;
-// A profile as the core's English messages name it: never by its key, so
-// a user's own that an older core kept with no name reads as a new
+// A profile as the core's English messages name it: its name, a
+// built-in's by its code, never by its key, and one with neither as a new
 // profile is named.
 const label = (p: { readonly key: string; readonly name?: string; readonly builtIn?: BuiltIn }) =>
   p.name ?? (p.builtIn === undefined ? suggestions.new_profile.message : builtInName(p.builtIn));
@@ -230,6 +248,7 @@ export const shippedSettings: Obj = {
   // The core's, which the app applies to the OS where it runs.
   start_at_login: false,
   remove_done: false,
+  related_videos: true,
   sign_in_mode: "auto",
   sign_in_use: "needed",
   encoder: "auto", // Convert's graphics card when it passed Arroxy's test
@@ -238,7 +257,8 @@ export const shippedSettings: Obj = {
 // record (`unset`): the speed limit none; each slot but probes' Host's
 // automatic count, and connections each tool's own; a tool's file and the
 // encoders' numbers Arroxy's; a site's key the downloader's shared one; and
-// no cookies file or browser read.  Every other setting ships a value,
+// no cookies file or browser read, and no look-in folder beyond the
+// download folders.  Every other setting ships a value,
 // but usage reports (`unanswered` while they ship off) and one this core
 // doesn't act on yet, which means nothing; the core's test holds every
 // setting to that.
@@ -251,7 +271,7 @@ const unsetMeaningOf = (key: string): string | undefined =>
         ? "arroxys"
         : key.startsWith("site_key.")
           ? "shared"
-          : key === "cookies_file" || key === "browser"
+          : key === "cookies_file" || key === "browser" || key === "library.look_in"
             ? "none"
             : undefined;
 export type SettingKey = keyof typeof settingFields;
@@ -298,7 +318,8 @@ const hostOf = (link: string | undefined) => {
     return undefined;
   }
 };
-// Gentle downloads: a factor over every site rule's spacing (Sites).
+// Gentle downloads: a factor over every site rule's spacing but a look-up's
+// own probe's (Sites).
 export type Gentle =
   | "off"
   | "balanced"
@@ -401,6 +422,13 @@ const badInherit = (builtIn: BuiltIn | undefined, choices: unknown): Array<strin
         .map(([k]) => k);
 
 const profileLayerKey = (key: string) => `profile:${key}`;
+// Every defaults record, your defaults' and each library type's: what a
+// change to a device's active profile, or to that profile's choices,
+// changes, since each names the rows that profile sets too (`overridden`).
+export const everyDefaults: ReadonlyArray<Change> = ["", ...libraryTypes].map((key) => ({
+  type: "defaults",
+  key,
+}));
 const defaultsLayerKey = (type?: string) => (type === undefined ? "defaults" : `defaults:${type}`);
 const isBuiltInKey = (key: string) => key.startsWith(BUILT_IN_PREFIX);
 
@@ -413,17 +441,22 @@ const skipOf = (
   params: Obj = {},
   path?: Path,
   nearest?: ReadonlyArray<Obj>,
-) => ({
-  code,
-  // A code that declares params always carries `params`, `{}` when every
-  // one is optional and unset, as the contract's codes require.
-  ...(Object.keys(skips[code].params).length === 0 ? withParams(params) : { params }),
-  message: english(skips[code].message, params),
-  ...(path === undefined ? {} : { path }),
-  count: 1,
-  of,
-  ...(nearest === undefined ? {} : { nearest }),
-});
+  about?: Obj, // the record it is about besides `of` (skip-about.ts)
+) =>
+  skipAbout(
+    {
+      code,
+      // A code that declares params always carries `params`, `{}` when every
+      // one is optional and unset, as the contract's codes require.
+      ...(Object.keys(skips[code].params).length === 0 ? withParams(params) : { params }),
+      message: english(skips[code].message, params),
+      ...(path === undefined ? {} : { path }),
+      count: 1,
+      of,
+      ...(nearest === undefined ? {} : { nearest }),
+    },
+    about,
+  );
 const actionOf = (code: keyof typeof actions, call?: Obj) => ({
   code,
   message: actions[code].message,
@@ -438,6 +471,7 @@ const noticeOf = (
     | "rename_suggested"
     | "device_profile_removed"
     | "welcome"
+    | "language_offer"
     | "own_tool",
   params: Obj,
   at: Micros,
@@ -489,6 +523,34 @@ export const usageReportsAction = (
     },
   ]),
 });
+// The answers to one of the core's first-start questions (first-start.ts),
+// on the queue's notice that asks it, with no revision, as the reports
+// question's.  Where downloads go: Keep sorted by kind dismisses the
+// question, which answers it with the defaults as they are, and Put every
+// download in one folder sets your defaults' folder to the one in its
+// slot.  Starting at login: the setting set to true or false.
+export const firstStartActions = (q: "folder" | "login") =>
+  q === "folder"
+    ? [
+        {
+          code: "keep_sorted_by_kind",
+          message: actions.keep_sorted_by_kind.message,
+          call: editCall([{ ref: { _tag: "queue" }, patch: { dismiss: [questionNotice.folder] } }]),
+        },
+        {
+          code: "choose_download_folder",
+          message: actions.choose_download_folder.message,
+          call: editCall([{ ref: defaultsRef(), patch: { choices: {} } }]),
+          slots: [{ at: ["batch", 0, "patch", "choices", "folder"], need: "folder" }],
+        },
+      ]
+    : (["start_at_login", "turn_off_start_at_login"] as const).map((code) => ({
+        code,
+        message: actions[code].message,
+        call: editCall([
+          { ref: settingRef("start_at_login"), patch: { value: code === "start_at_login" } },
+        ]),
+      }));
 // A tool's file found on the core's computer made the user's own:
 // the same edit as Choose file, so its write checks the file and its dry
 // run tells what it costs.
@@ -690,11 +752,14 @@ interface DeviceRow {
   readonly removed_at: number | null;
   readonly welcome: "open" | "done" | null;
   readonly welcome_at: number | null;
+  readonly language_dismissed: number;
   readonly revision: number;
   readonly first: number;
 }
 // The id of a device's `welcome` notice, which its Dismiss names.
 const WELCOME_ID = "welcome";
+// The id of first start's offer to ask for a language with no words, which its Dismiss names.
+const LANGUAGE_ID = "language_offer";
 // A device's preferences: the patch field, its column, how it is stored,
 // and whether its record's Restore (`unset`) puts it back to what
 // Arroxy ships (`restore`) or keeps it (`keep`).  Its name, active profile and the locale its app reports
@@ -782,9 +847,11 @@ export const makeSettings = (
   hub: Hub,
   {
     ownToolCheck = (_tool, file) => Effect.succeed(path.isAbsolute(file) ? undefined : "relative"),
+    statFile,
     os = hotkeyOsOf(process.platform),
     offered = () => Effect.succeed({ actions: [] }),
     loginUnsupported,
+    loginUnknown,
     firstStartFacts,
     firstStartDone,
     usageReportsOnByDefault,
@@ -792,7 +859,12 @@ export const makeSettings = (
     sites = { of: (word) => ({ site: word, hosts: [] }), hostsOf: () => [] },
     computerProxy: followComputer = () => Effect.succeed({ _tag: "none" }),
     routeChanged = Effect.void,
+    votes: givenVotes,
   }: {
+    // Which language a device's person asked for has no words, and whether
+    // a vote for it went (votes.ts); none, as in tests of settings alone,
+    // takes no votes and has Arroxy's languages.
+    readonly votes?: Votes;
     // The proxy this computer is set to use now, which the `system` route
     // follows, read at each request (`cachedComputerProxy`), made with
     // what a read that finds it changed calls; none, as in tests of
@@ -813,6 +885,16 @@ export const makeSettings = (
       readonly hostsOf: (site: string) => ReadonlyArray<string>;
     };
     readonly ownToolCheck?: OwnToolCheck;
+    // What a write of `cookies_file` looks at: the file at a path as the
+    // user gives it, `~/…` under the home as the File source reads it.  A
+    // path where nothing is (`missing`), or anything but a file (`not_a_file`:
+    // a folder, or a FIFO or a device, whose read may never end), is refused
+    // `no_file_at`; any
+    // other answer is taken, such as a drive that doesn't answer, as the
+    // File source keeps its sign-in then, or a file it may not read, which
+    // its sign-in shows.  None, as in tests of settings alone: any absolute
+    // path passes.
+    readonly statFile?: Files["stat"];
     // The user set, changed or unset their own key for a site, called once
     // the change is saved: Sites ends the shared key's spent allowances and
     // the steps held on them go on.
@@ -835,17 +917,22 @@ export const makeSettings = (
     // Why the app can't apply Start at login on this computer, which its
     // record says; none where it can.
     readonly loginUnsupported?: LoginUnsupported;
+    // A core no package holds, such as a server's, which can't tell whether
+    // a login can start an app beside it: first start never asks about it.
+    readonly loginUnknown?: true;
     // What Host knows that a device's first-start steps depend on
     // (first-start.ts); none, as in tests of settings alone, reads as a
     // fresh install with nothing to import or ask.
     readonly firstStartFacts?: () => Effect.Effect<
-      Omit<FirstStartFacts, "coreOpen" | "loginLeftOut">
+      Omit<FirstStartFacts, "coreOpen" | "loginLeftOut" | "answered">
     >;
     // Called once a device's first start is dismissed, after it is
     // written: Host ends the What's new notice that has nothing but Dismiss.
     readonly firstStartDone?: () => Effect.Effect<void>;
   } = {},
 ) => {
+  const votes =
+    givenVotes ?? makeVotes({ feedback: () => undefined, hub, devicesChanged: Effect.void });
   // What a setting ships as: `shippedSettings`, but for `usage_reports`,
   // which ships as the place's default, none known to settings alone.
   const shipped = (key: string): unknown =>
@@ -896,8 +983,7 @@ export const makeSettings = (
     return {
       key,
       ...(builtIn === undefined ? {} : { builtIn }),
-      // An empty name, which an older core kept, is none.
-      ...(row.name === null || !/\S/.test(row.name) ? {} : { name: row.name }),
+      ...(row.name === null ? {} : { name: row.name }),
       ...(row.icon === null ? {} : { icon: row.icon }),
       order: row.ord ?? builtIn?.order ?? "",
       ...(row.removed === null ? {} : { removed: row.removed }),
@@ -971,10 +1057,6 @@ export const makeSettings = (
       },
     );
   const choicesNow = (layer: string) => Effect.map(latestVersion(layer), (v) => v?.choices ?? {});
-  // Stored versions keep what was written, an older core's values included,
-  // since the planner reads them in their layers' order (planner.ts,
-  // `readOld`) and an edit writes the rest back as it was; only the records
-  // clients read show them as this core reads them.
 
   // The sequence's newest version: what a task added now is pinned at.
   const currentPin = Effect.map(
@@ -1120,15 +1202,29 @@ export const makeSettings = (
   // and subscriptions, "An add is one stored request"), absent where the
   // caller falls back to the core's OS locale.  A reported locale of C or
   // POSIX names no language, so it counts as none.
+  // The locale a device's app reports, unless it names no language.
+  const localeOf = (d: DeviceRow | undefined) =>
+    d?.locale == null || d.locale === "C" || d.locale === "POSIX" || d.locale.startsWith("C.")
+      ? undefined
+      : d.locale;
   const languageOf = (device: string) =>
-    Effect.map(
-      deviceRow(device),
-      (d) =>
-        d?.language ??
-        (d?.locale == null || d.locale === "C" || d.locale === "POSIX" || d.locale.startsWith("C.")
-          ? undefined
-          : d.locale),
-    );
+    Effect.map(deviceRow(device), (d) => d?.language ?? localeOf(d));
+  // The language a device's person asked for that this build has no words
+  // for: its Language, else the locale its app reports (votes.ts).
+  const lackingOf = (d: DeviceRow) => votes.lacking(d.language ?? undefined, localeOf(d));
+  // A vote for `language` (the vote write's call), while none went and the
+  // core takes votes: the device record's action and first start's line's.
+  const askFor = (language: string) =>
+    Effect.gen(function* () {
+      if (!votes.takes() || (yield* votes.asked(language))) return undefined;
+      const params = { language };
+      return {
+        code: "ask_for_language",
+        params,
+        message: english(actions.ask_for_language.message, params),
+        call: editCall([{ ref: { _tag: "vote" }, patch: { kind: "language", code: language } }]),
+      };
+    });
 
   const read = (key: string) =>
     Effect.map(
@@ -1215,14 +1311,19 @@ export const makeSettings = (
             { key: r.missing },
             ["patch", "place"],
             yield* nearestProfiles(r.missing),
+            profileRef(r.missing),
           ),
         };
       if ("removed" in r)
         return {
-          skip: skipOf("profile_removed", profileRef(self), { key: r.removed.key }, [
-            "patch",
-            "place",
-          ]),
+          skip: skipOf(
+            "profile_removed",
+            profileRef(self),
+            { key: r.removed.key },
+            ["patch", "place"],
+            undefined,
+            profileRef(r.removed.key),
+          ),
           acts: [restoreAction(r.removed)],
         };
       return r;
@@ -1274,7 +1375,7 @@ export const makeSettings = (
         if (from === undefined)
           return refused(
             ref,
-            skipOf("not_found", profileRef(source), {}, at, yield* nearestProfiles(source)),
+            skipOf("not_found", ref, {}, at, yield* nearestProfiles(source), profileRef(source)),
           );
         copied = resolveProfile(from.builtIn, yield* choicesNow(profileLayerKey(source))).values;
         group = groupIn(from, groups);
@@ -1289,6 +1390,7 @@ export const makeSettings = (
             { key: named },
             ["patch", "group"],
             nearestGroupsIn(groups, named),
+            groupRef(named),
           ),
           rev,
         );
@@ -1362,13 +1464,12 @@ export const makeSettings = (
       // An edit of a built-in that changes what its name names suggests a
       // rename, while the user hasn't named it.  A value that gives way
       // (`inherit`) gives your defaults' value, as this batch left them.
-      // Both read as the plan reads them, an older core's values included.
       const notes: Array<Obj> = [];
       const b = before.builtIn;
       if (b !== undefined && name === undefined && !reset) {
-        const defaults = readOld(yield* choicesNow(defaultsLayerKey()));
+        const defaults = yield* choicesNow(defaultsLayerKey());
         const gives = (u: Obj) => {
-          const values = resolveProfile(b, readOld(u)).values;
+          const values = resolveProfile(b, u).values;
           return (k: string) => (u[k] === "inherit" ? defaults[k] : values[k]);
         };
         const was = gives(userBefore);
@@ -1397,11 +1498,11 @@ export const makeSettings = (
           if (marking && item.saved !== undefined) yield* item.saved.mark(version);
         }
         changes.push({ type: "profile", key });
-        // Your defaults' record names the rows the device's profile sets too.
+        // Every defaults record names the rows the device's profile sets too.
         if (creating || choicesChanged) {
           const using = yield* sql`
             SELECT 1 FROM settings_devices WHERE active_profile = ${key} LIMIT 1`;
-          if (using.length > 0) changes.push({ type: "defaults", key: "" });
+          if (using.length > 0) changes.push(...everyDefaults);
         }
         for (const [x, ord] of respaced) {
           yield* profileRow(x, { ord });
@@ -1483,10 +1584,11 @@ export const makeSettings = (
             ref,
             skipOf(
               "not_found",
-              at,
+              ref,
               {},
               ["patch", "copyOf", "profile"],
               yield* nearestProfiles(fromProfile),
+              at,
             ),
             revision,
           );
@@ -1538,6 +1640,9 @@ export const makeSettings = (
             changes,
           );
         changes.push({ type: "defaults", key: type ?? "" });
+        // Your defaults' folder answers where downloads go (first-start.ts).
+        if (type === undefined && changed.some((c) => c[0] === "choices" && c[1] === "folder"))
+          yield* recordAnswer("first_start_folder", o.at, changes);
         // A profile's Make this your default rows read your defaults and every
         // library type's, so each profile's record is told again.
         for (const p of yield* allProfiles) changes.push({ type: "profile", key: p.key });
@@ -1567,7 +1672,26 @@ export const makeSettings = (
       });
     });
 
-  // `fileProblems`: each own tool file the batch names, looked at before
+  // The setting `library.look_in` as it is stored: each folder resolved
+  // (one under `~` stays as written, which the search expands), and one that
+  // an earlier folder already names left out: the same place, or where the
+  // computer's folders ignore case, the same up to case and Unicode form.
+  // A client that sets the list whole therefore never decides whether a
+  // folder is there already, and what it reads back is what it removes.
+  const lookInStored = (value: unknown) => {
+    if (!Array.isArray(value)) return value;
+    const seen = new Set<string>();
+    return value.flatMap((f) => {
+      if (typeof f !== "string") return [f];
+      const folder = f.startsWith("~") ? f : path.resolve(f);
+      const key = process.platform === "linux" ? folder : clashKey(folder);
+      if (seen.has(key)) return [];
+      seen.add(key);
+      return [folder];
+    });
+  };
+
+  // `fileProblems`: each own tool file and cookies file the batch names, looked at before
   // its transaction opened, since a drive may take seconds to answer.
   const writeSetting = (
     item: Item,
@@ -1586,7 +1710,7 @@ export const makeSettings = (
       // a value, which no setting this core ignores should keep.
       if (notBuiltSettings.has(key) && p["value"] !== undefined && p["value"] !== null)
         return refused(ref, skipOf("not_built", ref, {}, ["patch", "value"]), now.revision);
-      const value = p["value"];
+      const value = key === "library.look_in" ? lookInStored(p["value"]) : p["value"];
       if (value === undefined || same(now.value ?? null, value))
         return report(ref, "unchanged", now.revision);
       if (item.revision !== undefined && item.revision !== String(now.revision))
@@ -1625,6 +1749,13 @@ export const makeSettings = (
             now.revision,
           );
       }
+      const cookiesWhy = key === "cookies_file" ? fileProblems.get(`${key}\0${value}`) : undefined;
+      if (cookiesWhy !== undefined)
+        return refused(
+          ref,
+          skipOf("no_file_at", ref, { path: value, why: cookiesWhy }, ["patch", "value"]),
+          now.revision,
+        );
       if (!o.dryRun) {
         yield* sql`
           INSERT INTO settings_values (key, value, at, revision)
@@ -1632,6 +1763,7 @@ export const makeSettings = (
           ON CONFLICT (key) DO UPDATE SET value = excluded.value, at = excluded.at,
             revision = revision + 1`;
         changes.push({ type: "setting", key });
+        if (key === "start_at_login") yield* recordAnswer("first_start_login", o.at, changes);
         // The queue's record shows each encoder's numbers and offers Restore for a changed row.
         if (key === "encoders") changes.push({ type: "queue", key: "" });
       }
@@ -1691,13 +1823,21 @@ export const makeSettings = (
               {},
               ["patch", "activeProfile"],
               yield* nearestProfiles(active),
+              profileRef(active),
             ),
             row.revision,
           );
         if (prof.removed !== undefined)
           return refused(
             ref,
-            skipOf("profile_removed", ref, { key: active }, ["patch", "activeProfile"]),
+            skipOf(
+              "profile_removed",
+              ref,
+              { key: active },
+              ["patch", "activeProfile"],
+              undefined,
+              profileRef(active),
+            ),
             row.revision,
             [restoreAction(prof)],
           );
@@ -1720,7 +1860,8 @@ export const makeSettings = (
       // Dismissing the welcome ends the device's first start, and with it
       // the core's own.
       const welcomed = row.welcome === "open" && dismiss?.includes(WELCOME_ID) === true;
-      if (dismissed || welcomed) changed.push(["dismiss"]);
+      const lineDismissed = row.language_dismissed === 0 && dismiss?.includes(LANGUAGE_ID) === true;
+      if (dismissed || welcomed || lineDismissed) changed.push(["dismiss"]);
       const ends =
         dismissed || (notice !== undefined && changed.some((c) => c[0] === "activeProfile"));
       if (changed.length === 0) return report(ref, "unchanged", row.revision);
@@ -1733,6 +1874,8 @@ export const makeSettings = (
         if (ends)
           yield* sql`UPDATE settings_devices SET removed_profile = NULL, removed_at = NULL
             WHERE id = ${id}`;
+        if (lineDismissed)
+          yield* sql`UPDATE settings_devices SET language_dismissed = 1 WHERE id = ${id}`;
         if (welcomed) {
           yield* sql`UPDATE settings_devices SET welcome = 'done' WHERE id = ${id}`;
           // The first device to finish ends the core's own first start, with
@@ -1740,6 +1883,8 @@ export const makeSettings = (
           if (yield* coreFirstStart) {
             yield* sql`UPDATE host_heartbeat SET first_start = 2`;
             if (firstStartDone !== undefined) yield* firstStartDone();
+            // The queue's record asks the core's questions no more.
+            changes.push({ type: "queue", key: "" });
             // The steps of every other open `welcome` just lost the core's part.
             for (const other of yield* sql<{ id: string }>`
               SELECT id FROM settings_devices WHERE welcome = 'open' AND id != ${id}`)
@@ -1748,8 +1893,7 @@ export const makeSettings = (
         }
         yield* sql`UPDATE settings_devices SET revision = revision + 1 WHERE id = ${id}`;
         changes.push({ type: "device", key: id });
-        if (changed.some((c) => c[0] === "activeProfile"))
-          changes.push({ type: "defaults", key: "" });
+        if (changed.some((c) => c[0] === "activeProfile")) changes.push(...everyDefaults);
       }
       return report(ref, "changed", o.dryRun ? row.revision : row.revision + 1, { changed });
     });
@@ -1802,7 +1946,7 @@ export const makeSettings = (
           yield* stampActive(d.id, o);
           changes.push({ type: "device", key: d.id });
         }
-        if (devices.length > 0) changes.push({ type: "defaults", key: "" });
+        if (devices.length > 0) changes.push(...everyDefaults);
         for (const s of remembered) {
           yield* setSite(s.site, null);
           changes.push({ type: "site", key: s.site });
@@ -1917,6 +2061,7 @@ export const makeSettings = (
               { key: missing },
               ["patch", "place"],
               nearestGroupsIn(all, missing),
+              groupRef(missing),
             ),
             rev,
           );
@@ -2212,18 +2357,12 @@ export const makeSettings = (
   const choiceKeys = Object.keys(choiceMessages);
   // The rows Make this your default moves from a profile to your defaults,
   // as things stand now: each value it gives (its own or a built-in's) that
-  // your defaults don't hold, each layer read as the plan reads it over
-  // your defaults (`readStack`), an older core's values included.
+  // your defaults don't hold.
   const defaultRows = (now: ProfileNow, user: Obj) =>
     Effect.gen(function* () {
-      const stored = yield* choicesNow(defaultsLayerKey());
-      const [defaults = {}, values = {}] = readStack([
-        stored,
-        resolveProfile(now.builtIn, user).values,
-      ]);
-      const typed = Object.values((yield* layers(null, yield* currentPin)).types).map(
-        (t) => readStack([stored, t])[1] ?? {},
-      );
+      const defaults = yield* choicesNow(defaultsLayerKey());
+      const values = resolveProfile(now.builtIn, user).values;
+      const typed = Object.values((yield* layers(null, yield* currentPin)).types);
       // An `ask` is never a row, nor is the library type, which decides which
       // library type's defaults every other choice reads.
       return Object.entries(values)
@@ -2306,7 +2445,7 @@ export const makeSettings = (
       const groups = yield* allGroups;
       const group = groupIn(now, groups);
       const latest = yield* latestVersion(profileLayerKey(key));
-      const user = readOld(latest?.choices ?? {});
+      const user = latest?.choices ?? {};
       const resolved = resolveProfile(now.builtIn, user);
       const gaveWay = Object.keys(user).filter((k) => user[k] === "inherit");
       const shown = now.icon ?? now.builtIn?.icon;
@@ -2476,25 +2615,24 @@ export const makeSettings = (
     Effect.map(profilePlaces(where), (ps) => ps.map((p) => p.key));
 
   // The user's defaults: global without `libraryType`, else that type's.
-  // `device`: the session's, whose profile's rows over your defaults'
-  // the global record names; a library type's defaults sit above a profile.
+  // `device`: the session's, whose profile's rows over these defaults' the
+  // record names: a profile sits above your defaults and every library
+  // type's (ARCHITECTURE.md, Choices, profiles and settings, "Each of six
+  // layers").  It reads the device's active profile and that profile's
+  // choices, so whatever changes either announces `everyDefaults`.
   const defaultsRecord = (libraryType?: string, device?: string) =>
     Effect.gen(function* () {
       const key = defaultsLayerKey(libraryType);
       const row = yield* layerRow(key);
       const latest = yield* latestVersion(key);
-      const choices = readOld(latest?.choices ?? {});
+      const choices = latest?.choices ?? {};
       const overridden: Array<{ choice: string; profile: string; value: unknown }> = [];
-      if (libraryType === undefined && device !== undefined) {
+      if (device !== undefined) {
         const profile = yield* activeProfile(device);
-        // The profile as the plan reads it over your defaults.
-        const [, set = {}] = readStack([
-          latest?.choices,
-          resolveProfile(
-            builtIns.get(profile),
-            (yield* latestVersion(profileLayerKey(profile)))?.choices ?? {},
-          ).values,
-        ]);
+        const set = resolveProfile(
+          builtIns.get(profile),
+          (yield* latestVersion(profileLayerKey(profile)))?.choices ?? {},
+        ).values;
         for (const choice of Object.keys(choices))
           if (choice in set && set[choice] !== "inherit")
             overridden.push({ choice, profile, value: set[choice] });
@@ -2616,21 +2754,52 @@ export const makeSettings = (
     sql<{ first_start: number }>`SELECT first_start FROM host_heartbeat`,
     (rows) => rows[0]?.first_start === 1,
   );
+  // What first start depends on (first-start.ts): Host's part, with none,
+  // as in tests of settings alone, read as a fresh install with nothing to
+  // import or ask, and the answers this module records.
+  const firstStartNow = Effect.gen(function* () {
+    const [row] = yield* sql<{
+      first_start: number;
+      first_start_folder: number | null;
+      first_start_login: number | null;
+    }>`SELECT first_start, first_start_folder, first_start_login FROM host_heartbeat`;
+    const hosts =
+      firstStartFacts === undefined
+        ? { importState: "not_asked" as const, brought: false, unticked: [], reportsAsk: false }
+        : yield* firstStartFacts();
+    const facts: FirstStartFacts = {
+      ...hosts,
+      coreOpen: row?.first_start === 1,
+      loginLeftOut:
+        loginUnknown === true ||
+        (loginUnsupported !== undefined && loginUnsupported !== "not_moved"),
+      answered: {
+        ...(row?.first_start_folder == null ? {} : { folder: row.first_start_folder }),
+        ...(row?.first_start_login == null ? {} : { login: row.first_start_login }),
+      },
+    };
+    return facts;
+  });
+  // A client answered one of the core's first-start questions at `at`: the
+  // first answer is kept, and the queue's record, which asks them, told.
+  const recordAnswer = (
+    column: "first_start_folder" | "first_start_login",
+    at: Micros,
+    changes: Array<Change>,
+  ) =>
+    Effect.gen(function* () {
+      const rows = yield* sql`UPDATE host_heartbeat SET ${sql(column)} = ${at}
+        WHERE ${sql(column)} IS NULL RETURNING one`;
+      if (rows.length > 0) changes.push({ type: "queue", key: "" });
+    });
   // The `welcome` notice while the device's first start stands: its steps
-  // and asks, which move with the import's answer and the reports question,
-  // and its Dismiss, which needs no revision: it reaches only this notice.
+  // and the core's questions it asks, which move with the import's answer
+  // and the reports question, and its Dismiss, which needs no revision: it
+  // reaches only this notice.
   const welcomeNotices = (d: DeviceRow) =>
     Effect.gen(function* () {
       if (d.welcome !== "open" || d.welcome_at === null) return [];
-      const facts =
-        firstStartFacts === undefined
-          ? { importState: "not_asked" as const, brought: false, unticked: [], reportsAsk: false }
-          : yield* firstStartFacts();
-      const { steps, asks } = firstStart({
-        ...facts,
-        coreOpen: yield* coreFirstStart,
-        loginLeftOut: loginUnsupported !== undefined && loginUnsupported !== "not_moved",
-      });
+      const { steps, asks } = firstStart(yield* firstStartNow, d.welcome_at);
       return [
         {
           ...noticeOf(
@@ -2653,11 +2822,37 @@ export const makeSettings = (
       ];
     });
 
+  // First start's line about the language a device's person asked for that
+  // has no words, while its first start is open, until dismissed or a vote
+  // for it went: its Ask and its Dismiss, which needs no revision.
+  const languageNotices = (d: DeviceRow) =>
+    Effect.gen(function* () {
+      const lacking = lackingOf(d);
+      if (d.welcome !== "open" || d.welcome_at === null) return [];
+      if (lacking === undefined || d.language_dismissed === 1) return [];
+      const ask = yield* askFor(lacking);
+      if (ask === undefined) return [];
+      return [
+        {
+          ...noticeOf("language_offer", { language: lacking }, d.welcome_at),
+          id: LANGUAGE_ID,
+          actions: [
+            ask,
+            actionOf(
+              "dismiss",
+              editCall([{ ref: deviceRef(d.id), patch: { dismiss: [LANGUAGE_ID] } }]),
+            ),
+          ],
+        },
+      ];
+    });
+
   // A device's record, as the session on `sessionDevice` sees it.
   const deviceRecord = (id: string, sessionDevice: string) =>
     Effect.gen(function* () {
       const d = yield* deviceRow(id);
       if (d === undefined) return undefined;
+      const lacking = lackingOf(d);
       const spec: Record<string, unknown> = {};
       const restore: Record<string, null> = {};
       for (const [f, column, how, restores] of devicePrefs) {
@@ -2672,18 +2867,24 @@ export const makeSettings = (
         ref: deviceRef(id),
         revision: String(d.revision),
         message: d.name,
-        notices: [...(yield* welcomeNotices(d)), ...(yield* removedNotices(d))],
+        notices: [
+          ...(yield* welcomeNotices(d)),
+          ...(yield* languageNotices(d)),
+          ...(yield* removedNotices(d)),
+        ],
         // Restore: every preference it covers back to what Arroxy ships, at
         // the revision read, so one changed since isn't put back unseen.
-        actions:
-          Object.keys(restore).length === 0
+        actions: [
+          ...(Object.keys(restore).length === 0
             ? []
             : [
                 actionOf(
                   "unset",
                   editCall([{ ref: deviceRef(id), revision: String(d.revision), patch: restore }]),
                 ),
-              ],
+              ]),
+          ...(lacking === undefined ? [] : [yield* askFor(lacking)].filter((a) => a !== undefined)),
+        ],
         spec,
         shipped: shippedDevice,
         ...(d.active_at === null
@@ -2697,6 +2898,7 @@ export const makeSettings = (
             }),
         thisSession: id === sessionDevice,
         paired: d.first !== 1,
+        ...(lacking === undefined ? {} : { lacking }),
       };
     });
   // The devices a `where` names, oldest first, each with its place there,
@@ -2805,13 +3007,27 @@ export const makeSettings = (
         if (prof === undefined)
           return refused(
             ref,
-            skipOf("not_found", ref, {}, ["patch", "profile"], yield* nearestProfiles(to)),
+            skipOf(
+              "not_found",
+              ref,
+              {},
+              ["patch", "profile"],
+              yield* nearestProfiles(to),
+              profileRef(to),
+            ),
             revision,
           );
         if (prof.removed !== undefined)
           return refused(
             ref,
-            skipOf("profile_removed", ref, { key: to }, ["patch", "profile"]),
+            skipOf(
+              "profile_removed",
+              ref,
+              { key: to },
+              ["patch", "profile"],
+              undefined,
+              profileRef(to),
+            ),
             revision,
             [restoreAction(prof)],
           );
@@ -2843,6 +3059,29 @@ export const makeSettings = (
         ...(undo.length ? { actions: undo } : {}),
       });
     });
+
+  // The OS locale a device's own app reports as its session opens, kept
+  // as the device's `locale`; a change is the device's like any other.
+  const localeReported = (device: string, locale: string) =>
+    Effect.gen(function* () {
+      const rows = yield* sql<{ id: string }>`UPDATE settings_devices
+        SET locale = ${locale}, revision = revision + 1
+        WHERE id = ${device} AND locale IS NOT ${locale} RETURNING id`;
+      if (rows.length > 0) yield* hub.publish({ type: "device", key: device });
+    }).pipe(Effect.orDie);
+
+  // A window opened on `device` (a person's client, never the CLI's or an
+  // agent's): its first start opens, once.  The core's own questions are
+  // asked only while its first start is open; a device that comes after it
+  // ended is asked its own steps alone.  A device whose first start
+  // ended gets none.
+  const windowOpened = (device: string, at: Micros) =>
+    Effect.gen(function* () {
+      const rows = yield* sql<{ id: string }>`UPDATE settings_devices
+        SET welcome = 'open', welcome_at = ${at}, revision = revision + 1
+        WHERE id = ${device} AND welcome IS NULL RETURNING id`;
+      if (rows.length > 0) yield* hub.publish({ type: "device", key: device });
+    }).pipe(Effect.orDie);
 
   return {
     // What the planner and Tasks read.
@@ -2898,6 +3137,21 @@ export const makeSettings = (
               `${key}\0${value}`,
               yield* ownToolCheck(key.slice(6) as OwnToolName, value),
             );
+          else if (
+            statFile !== undefined &&
+            item.ref["_tag"] === "setting" &&
+            key === "cookies_file" &&
+            typeof value === "string"
+          )
+            fileProblems.set(
+              `${key}\0${value}`,
+              yield* statFile(value).pipe(
+                Effect.map((st) =>
+                  st === undefined ? "missing" : !st.file ? "not_a_file" : undefined,
+                ),
+                Effect.orElseSucceed(() => undefined),
+              ),
+            );
         }
         return yield* runBatch(items, (i, w, c) => writeOne(i, w, c, fileProblems), o);
       });
@@ -2932,28 +3186,49 @@ export const makeSettings = (
     deviceRecord,
     deviceIds,
     devicePlaces,
-    // The OS locale a device's own app reports as its session opens, kept
-    // as the device's `locale`; a change is the device's like any other.
-    localeReported: (device: string, locale: string) =>
+    // The writes a session's opening makes on `device`, read without a
+    // write: its app's `locale` when it differs from the device's, and a
+    // person's window starting first start (`windowOpened`); undefined when
+    // the opening changes nothing.  Run in a snapshot, so a hold on the
+    // database delays only an opening that changes the device.
+    openingWrites: (device: string, locale: string | undefined, person: boolean, at: Micros) =>
       Effect.gen(function* () {
-        const rows = yield* sql<{ id: string }>`UPDATE settings_devices
-          SET locale = ${locale}, revision = revision + 1
-          WHERE id = ${device} AND locale IS NOT ${locale} RETURNING id`;
-        if (rows.length > 0) yield* hub.publish({ type: "device", key: device });
+        const row = (yield* sql<{ locale: string | null; welcome: string | null }>`
+            SELECT locale, welcome FROM settings_devices WHERE id = ${device}`)[0];
+        if (row === undefined) return undefined;
+        const writes = [
+          ...(locale !== undefined && row.locale !== locale
+            ? [localeReported(device, locale)]
+            : []),
+          ...(person && row.welcome === null ? [windowOpened(device, at)] : []),
+        ];
+        return writes.length === 0 ? undefined : Effect.all(writes, { discard: true });
       }).pipe(Effect.orDie),
-    // A window opened on `device` (a person's client, never the CLI's or an
-    // agent's): its first start opens, once.  The core's own questions are
-    // asked only while its first start is open; a device that comes after it
-    // ended is asked its own steps alone.  A database from before first
-    // start, and a device whose first start ended, get none.
-    windowOpened: (device: string, at: Micros) =>
+    localeReported,
+    // A vote for a language went: each device's record may offer asking
+    // for it no more.
+    votesChanged: Effect.gen(function* () {
+      for (const d of yield* sql<{ id: string }>`SELECT id FROM settings_devices`)
+        yield* hub.publish({ type: "device", key: d.id });
+    }).pipe(Effect.orDie),
+    windowOpened,
+    // The core's own first-start questions that stand now, which the
+    // queue's record asks every client (first-start.ts).
+    coreQuestions: Effect.map(firstStartNow, (f) => coreQuestions(f)) as Effect.Effect<
+      ReadonlyArray<CoreQuestion>
+    >,
+    // Keep sorted by kind: dismissing the download folder's question
+    // answers it with the defaults as they are.  Answers whether it did, or
+    // in a dry run whether it would.
+    answerFirstStart: (ids: ReadonlyArray<string>, dryRun: boolean): Effect.Effect<boolean> =>
       Effect.gen(function* () {
-        const started = yield* sql<{ first_start: number }>`SELECT first_start FROM host_heartbeat`;
-        if ((started[0]?.first_start ?? 0) === 0) return;
-        const rows = yield* sql<{ id: string }>`UPDATE settings_devices
-          SET welcome = 'open', welcome_at = ${at}, revision = revision + 1
-          WHERE id = ${device} AND welcome IS NULL RETURNING id`;
-        if (rows.length > 0) yield* hub.publish({ type: "device", key: device });
+        if (!ids.includes(questionNotice.folder)) return false;
+        if (!coreQuestions(yield* firstStartNow).includes("folder")) return false;
+        if (dryRun) return true;
+        const changes: Array<Change> = [];
+        yield* recordAnswer("first_start_folder", yield* clockNow, changes);
+        for (const c of changes) yield* hub.publish(c);
+        return true;
       }).pipe(Effect.orDie),
     // The settings this core acts on.
     read,

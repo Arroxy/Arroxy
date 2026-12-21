@@ -6,6 +6,7 @@
 
 import { catalogs } from "@arroxy/client/catalogs";
 import { languageShown } from "@arroxy/client/language";
+import { callFailureText } from "@arroxy/client/live";
 import { codeKey, type Translate, translator } from "@arroxy/client/text";
 
 type Lang = Parameters<typeof translator>[0];
@@ -39,3 +40,9 @@ export const translate = (): Translate => words;
  */
 export const say = (key: string, values?: Readonly<Record<string, unknown>>): string =>
   words(codeKey("shell", key), { ...values, defaultValue: key });
+
+/**
+ * A failure as the shell hands it to its window: why, in the language spoken
+ * now (`callFailureText`), so the window shows it as it comes.
+ */
+export const failureSaid = (e: unknown): Error => new Error(callFailureText(words, e));

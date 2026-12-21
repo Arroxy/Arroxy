@@ -7,6 +7,7 @@
 // record. A user's own profile is deleted by the same `remove` that hides a
 // built-in: either way it is kept out of sight, never erased (see docs/adr/0009-choices-in-layers-kept-in-the-core.md), so the
 // downloads that follow it keep working and it can come back.
+import { useMainFoot } from "@/components/main-foot";
 import { useEffect, useRef, useState } from "react";
 import {
   ChevronRight,
@@ -82,6 +83,8 @@ import { ListPage } from "@/components/list-page";
 /** `at`: the profile to show first, such as the one a pencil edits; else the active one. */
 export function ProfilesScreen({ at }: { at?: string | undefined }) {
   const s = useStore();
+  // The list's foot, at the main area's foot, which toasts rise above.
+  const listFoot = useMainFoot<HTMLElement>();
   const x = useText();
   const label = useActionText();
   const act = useAct();
@@ -314,13 +317,8 @@ export function ProfilesScreen({ at }: { at?: string | undefined }) {
                 );
               })}
             </ListGrid>
-            <footer className="mt-auto flex flex-col items-start gap-2 px-2 pt-3">
-              <Button
-                size="xs"
-                variant="ghost"
-                className="-ms-2 text-muted-foreground"
-                onClick={() => void newGroup()}
-              >
+            <footer ref={listFoot} className="mt-auto flex flex-col items-start gap-2 px-2 pt-3">
+              <Button size="xs" variant="outline" onClick={() => void newGroup()}>
                 <FolderPlus aria-hidden />
                 {x.t("profiles.group.new")}
               </Button>
@@ -463,9 +461,6 @@ export function ProfilesScreen({ at }: { at?: string | undefined }) {
                 {x.t("profiles.sites", { count: sites.length, sites: sitesText })}
               </p>
             ) : null}
-            {active && !restore ? (
-              <p className="text-xs text-muted-foreground">{x.t("profiles.yourRule")}</p>
-            ) : null}
             {makeAll ? (
               <div
                 role="status"
@@ -593,6 +588,7 @@ function ProfileName({ p }: { p: Profile }) {
             ref={heading}
             variant="ghost"
             size="block"
+            data-names
             className="group/name h-9 max-w-full cursor-text rounded-md border border-transparent px-1.5 text-lg font-semibold"
             aria-describedby={`rename-${p.ref.key}`}
             onClick={() => setEditing(true)}
@@ -693,9 +689,8 @@ function ProfileRow({
       <Hinted
         hint={marks.map((m) => m.hint).join(" · ")}
         open={marks.length ? undefined : false}
-        // Beside the row, not below it, where it would cover the next one; mirrored by hand,
-        // as Base UI isn't told the page's direction.
-        side={x.dir === "rtl" ? "left" : "right"}
+        // Beside the row, not below it, where it would cover the next one.
+        side="inline-end"
         render={
           <Button
             variant="ghost"
@@ -871,7 +866,7 @@ function GroupHeader({
             className={cn("transition-transform", open ? "rotate-90" : "rtl:-scale-x-100")}
             aria-hidden
           />
-          <bdi className="min-w-0 truncate [font-variant-caps:small-caps]">{name}</bdi>
+          <bdi className="min-w-0 truncate">{name}</bdi>
           <span className="font-normal">{count}</span>
         </Button>
       )}

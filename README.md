@@ -27,7 +27,7 @@ Free and open-source downloader for YouTube and thousands of other sites, with a
 
 [Windows first launch](#windows-first-launch) · [Linux first launch](#linux-first-launch) · [Check your download](#check)
 
-[![Release](https://img.shields.io/github/v/release/Arroxy/arroxy?label=Release&color=blueviolet)](https://github.com/Arroxy/arroxy/releases/latest) [![Licence](https://img.shields.io/badge/licence-AGPL--3.0--or--later-blue)](LICENSE) ![Languages](https://img.shields.io/badge/languages-14-blue)
+[![Release](https://img.shields.io/github/v/release/Arroxy/arroxy?label=Release&color=blueviolet)](https://github.com/Arroxy/arroxy/releases/latest) [![Licence](https://img.shields.io/badge/licence-AGPL--3.0--or--later-blue)](LICENSE) ![Languages](https://img.shields.io/badge/languages-16-blue)
 
 No ads, no account, no paid tier and no usage limits.
 
@@ -291,7 +291,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 <details>
 <summary><strong>🎛 Profiles</strong></summary>
 
-- Built-in profiles for video (Best quality, 4K down to 480p), for TVs, for sharing, Audio only, Subtitles only, Images, Documents and Everything.
+- Built-in profiles for video (Best quality, 4K down to 480p, AV1 for smaller files), for TVs, for sharing, Audio only, Subtitles only, Images, Documents and Everything.
 - Make your own, group them, give them icons, duplicate, hide or reset a built-in one.
 - **Your defaults** fill what a profile leaves unset; any choice can be **Ask every time**.
 - Every choice shows where it comes from: Automatic, your defaults, the profile, or this download.
@@ -345,7 +345,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 <summary><strong>⚙️ Settings and updates</strong></summary>
 
 - Connect like this computer, directly, or through a proxy (HTTP, HTTPS or SOCKS5).
-- 14 languages, following your system's unless you pick one; light, dark or like the system; text and controls at the size you like.
+- 16 languages, following your system's unless you pick one; light, dark or like the system; text and controls at the size you like.
 - Settings search, and a way to put back Arroxy's own settings on this device.
 - What's new after an update, including releases you missed; the tools update without a new Arroxy, checked against Arroxy's signature.
 
@@ -355,7 +355,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 
 | System | Download |
 | --- | --- |
-| Windows | [![Windows installer](https://img.shields.io/badge/Windows-Setup-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-win-x64-Setup.exe) [![Windows portable](https://img.shields.io/badge/Windows-Portable-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-win-x64-Portable.exe) |
+| Windows | [![Windows installer](https://img.shields.io/badge/Windows-Setup-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-win-x64-Setup.exe) [![Windows, no install](https://img.shields.io/badge/Windows-No%20install-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-win-x64-Portable.exe) |
 | macOS | [![macOS, Apple silicon](https://img.shields.io/badge/macOS-Apple%20silicon-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-mac-arm64.dmg) [![macOS, Intel](https://img.shields.io/badge/macOS-Intel-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-mac-x64.dmg) |
 | Linux | [![Linux AppImage](https://img.shields.io/badge/Linux-AppImage-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-linux-x64.AppImage) [![Linux Flatpak](https://img.shields.io/badge/Linux-Flatpak-4A90D9?style=for-the-badge&logo=flathub&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-linux-x64.flatpak) [![Linux tar.gz](https://img.shields.io/badge/Linux-tar.gz-6B7280?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/Arroxy-linux-x64.tar.gz) |
 | Checksums | [![SHA256 checksums](https://img.shields.io/badge/SHA256-Checksums-4B5563?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Arroxy/arroxy/releases/latest/download/SHA256SUMS) |
@@ -364,7 +364,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 
 Windows and Linux builds are for 64-bit Intel and AMD processors (x64).
 
-- **Windows:** the installer (Setup) installs Arroxy; the portable version (Portable) runs without installing. Neither is signed, so Windows may warn you the first time: see [Windows first launch](#windows-first-launch).
+- **Windows:** the installer (Setup) installs Arroxy; the no-install version (`Arroxy-win-x64-Portable.exe`) runs without installing, but keeps your settings, sign-ins and downloads list where the installer does, not next to the file. Neither is signed, so Windows may warn you the first time: see [Windows first launch](#windows-first-launch).
 - **macOS:** Apple silicon for M-series Macs, Intel for the others. Open the file and drag Arroxy to Applications.
 - **Linux:** one command installs the AppImage with a menu entry and checks it against the release's checksums:
 
@@ -380,12 +380,12 @@ Windows and Linux builds are for 64-bit Intel and AMD processors (x64).
 
   No `curl`? Use `wget -qO-` in its place.
 
-The installer, the Mac app and the AppImage update themselves; the portable version and the `tar.gz` tell you where to get the new one, and the Flatpak updates with `flatpak update`.
+The installer, the Mac app and the AppImage update themselves; the no-install version and the `tar.gz` tell you where to get the new one, and the Flatpak updates with `flatpak update`.
 
 <details>
 <summary><strong><a id="windows-first-launch"></a>🪟 Windows first launch</strong></summary>
 
-The first time you open the installer or the portable version, Windows may say **"Windows protected your PC"**. Arroxy's Windows builds aren't signed, so SmartScreen doesn't know their publisher; that alone doesn't mean anything is wrong with them. To go on:
+The first time you open the installer or the no-install version, Windows may say **"Windows protected your PC"**. Arroxy's Windows builds aren't signed, so SmartScreen doesn't know their publisher; that alone doesn't mean anything is wrong with them. To go on:
 
 <p align="center">
   <img src="docs/readme/win-smartscreen-more-info.png" width="46%" alt="Windows protected your PC, with the More info link marked">
@@ -399,13 +399,18 @@ Microsoft Defender sometimes flags unsigned apps too. If it removes the file, re
 
 Download Arroxy only from its [releases](https://github.com/Arroxy/arroxy/releases/latest). If you got the file anywhere else, delete it and download it again from there.
 
-| | Installer (Setup) | Portable version (Portable) |
+| | Installer (Setup) | No-install version |
 | --- | :---: | :---: |
 | Installs | Yes | No: runs from anywhere |
 | Updates itself | Yes | No: tells you where to get the new one |
 | In the Start menu | Yes | No |
-| Uninstall | From Windows' settings | Delete the file |
+| Uninstall | From Windows' settings | Turn off **Start Arroxy at login** in Settings, then delete the file |
+| Settings, sign-ins and downloads list | `%LOCALAPPDATA%\Arroxy Core` | `%LOCALAPPDATA%\Arroxy Core` |
 | `arroxy` command line | Yes | No |
+
+Uninstalling either one keeps your settings, sign-ins and downloads list in that folder. To remove them too, choose **Quit Arroxy** in its tray menu, then delete `%LOCALAPPDATA%\Arroxy Core`.
+
+To move to another PC, choose **Quit Arroxy** in the tray menu and copy that folder to the same place on the new PC. Your settings and the sign-ins you made in Arroxy come along. So does the downloads list, but Arroxy tells drives apart, and to it the new PC's drive is a different one: downloads made on the old PC show as on a drive that isn't connected, even if you copy their files over.
 
 </details>
 
@@ -467,13 +472,27 @@ In the app, paste a link into the box on Downloads and press Enter. Arroxy shows
 </picture>
 </p>
 
-From a terminal, the same job. The app puts the `arroxy` command on your PATH the first time it starts (open a new terminal afterwards); the portable version and the Flatpak don't, and the Linux install script above links it into `~/.local/bin`.
+From a terminal, the same job. The Windows installer and the Homebrew cask put the `arroxy` command on your PATH as they install Arroxy, and the app does the first time it starts (open a new terminal afterwards); the no-install version and the Flatpak don't, and the Linux install script above links it into `~/.local/bin`.
 
 ```sh
 arroxy add <link>        # download it, following it to the end
 arroxy plan <link>       # see what it holds, without downloading
 arroxy task list         # your downloads
 arroxy --help            # everything else
+```
+
+Your AI agent can use Arroxy before you ever open it: its first call starts Arroxy hidden. Add Arroxy to the agent's MCP servers; **Agents** in the app shows the entry for your install, and so does `arroxy mcp --help`. From the macOS disk image, with Arroxy dragged to Applications, the entry is:
+
+```json
+{
+  "mcpServers": {
+    "arroxy": {
+      "command": "/Applications/Arroxy.app/Contents/MacOS/Arroxy",
+      "args": ["/Applications/Arroxy.app/Contents/Resources/app/dist/cli.js", "mcp"],
+      "env": { "ELECTRON_RUN_AS_NODE": "1" }
+    }
+  }
+}
 ```
 
 ## <a id="coming"></a>🗺 What's coming

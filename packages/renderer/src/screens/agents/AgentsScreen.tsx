@@ -104,7 +104,7 @@ function McpServer({ shell }: { shell: Shell }) {
     let shown = true;
     shell.command.host().then(
       (h) => shown && setHost(h),
-      (e: unknown) => shown && setUnread(e instanceof Error ? e.message : String(e)),
+      (e: unknown) => shown && setUnread(x.failure(e)),
     );
     return () => void (shown = false);
   }, [shell]);
@@ -244,7 +244,7 @@ function AddTo({ app, shell }: { app: AgentApp; shell: Shell }) {
             (e: unknown) =>
               s.toast({
                 key: "agents.notAdded",
-                values: { app: name, reason: e instanceof Error ? e.message : String(e) },
+                values: { app: name, reason: x.failure(e) },
               }),
           )
           .finally(() => setOpening(false));

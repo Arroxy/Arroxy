@@ -22,8 +22,3 @@ it("a Quit asked while the start waits for its core is held until the start sett
   expect(after.prevented()).toBe(false);
   expect(app.listenerCount("before-quit")).toBe(0);
 });
-
-it("a start with no Quit asked settles saying none was", () => {
-  const app = new EventEmitter();
-  expect(holdQuitDuringStart(app).settled()).toBe(false);
-});

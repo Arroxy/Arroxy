@@ -310,8 +310,11 @@ describe("a watch of a set", () => {
   // included, for as long as it ran.
   it.live("resumed from its cursor, says a task left the set since", () =>
     Effect.gen(function* () {
-      const tasks = (yield* add(["left", "joined", "kept", "outside"], { want: "paused" }))[
-        "tasks"
+      // The one outside the set in an add of its own, so no pause in the
+      // set's add changes what its record counts.
+      const tasks = [
+        ...(yield* add(["left", "joined", "kept"], { want: "paused" }))["tasks"],
+        ...(yield* add(["outside"], { want: "paused" }))["tasks"],
       ];
       const [gone, joined, kept, outside] = tasks.map((t: Obj) => t.ref);
       yield* act(gone, "pause");
@@ -398,7 +401,7 @@ describe("an add", () => {
           choices: { folder: out },
         });
         expect(added["outcome"]).toBe("partial");
-        expect(added["skipped"].map((s: Obj) => [s.code, s.of])).toEqual([
+        expect(added["skipped"].map((s: Obj) => [s.code, s.copy])).toEqual([
           ["repeat", added["tasks"][0].ref],
         ]);
         const rec = yield* get({ _tag: "add", key: added["add"].key });

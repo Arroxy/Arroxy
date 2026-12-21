@@ -134,6 +134,7 @@ const scriptOf: { readonly [lang: string]: RegExp } = {
   ja: /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u,
   ko: /\p{Script=Hangul}/u,
   "zh-Hans": /\p{Script=Han}/u,
+  "zh-Hant": /\p{Script=Han}/u,
 };
 
 /**

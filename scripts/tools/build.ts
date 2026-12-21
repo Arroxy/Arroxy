@@ -36,6 +36,14 @@
 // as the hosts serve them, which `previous.ts` carries the older version
 // of each tool from, checked by `--key`'s public half; `--pull` names the
 // versions it must not carry, for a build back to a version it didn't list.
+// Each archive and source file is named by all its bytes come from
+// (`inputs.ts`), and one that list names is taken from the folder rather
+// than built, so a publish that bumps one tool builds only that tool.
+// Before anything is fetched, each source part it will pack is checked
+// (`checkParts`), so a part that can't be fetched fails it in minutes.
+// Archives pack side by side, one per core, as many as libuv's threads
+// allow (`UV_THREADPOOL_SIZE`, which publish.ts sets); sources after them,
+// one at a time.
 // `--taken-down` names tools built for none of the platforms and carried as
 // that list names them (publish.ts passes `taken-down.json`'s).
 // publish.ts runs it with only the variables its `BUILD_ENV` names: one this
@@ -43,7 +51,7 @@
 //
 // A tool with a source in `--sources` (one whose builds' licence is
 // copyleft) gets its Corresponding Source packed beside its builds as
-// `<tool>-<version>-source.tar` and listed as the version's `source`
+// `<tool>-<version>-source-<key>.tar` and listed as the version's `source`
 // (`sources.ts`), unless `--quick`: a dev or CI cache serves no one.  A
 // tool's `licence` (SPDX) is listed with it, and one under a GPL, LGPL or
 // MPL with no `source` fails the build.
@@ -70,6 +78,7 @@
 import { execFileSync } from "node:child_process";
 import * as crypto from "node:crypto";
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 import { parseArgs } from "node:util";
 import {
@@ -77,7 +86,6 @@ import {
   decodeList,
   encodeList,
   isHost,
-  isInsidePath,
   isRegion,
   type Platform,
   platforms,
@@ -87,31 +95,24 @@ import {
 import { sign } from "../../packages/manifest/src/sign.ts";
 import { launch } from "../launch.ts";
 import { packTarBr } from "../../packages/manifest/src/tar.ts";
-import { consentAddingOnly, withPrevious } from "./previous.ts";
+import { inputsName, treeHash } from "./inputs.ts";
+import { consentAddingOnly, servedFiles, withPrevious } from "./previous.ts";
 import { ordersOf } from "./orders.ts";
 import { refusedPatterns } from "./refused.ts";
 import {
-  archiveCommit,
-  type Asset,
   buildsOf,
-  fetchCommit,
+  checkParts,
   isCopyleft,
   packSource,
+  type SourceOf,
   type Sources,
+  sourceName,
   withSources,
 } from "./sources.ts";
 import { mirrored as mirroredBy } from "./mirror.ts";
+import { type Pin, printHashes, stageBuild } from "./stage.ts";
 import { deployArgs, scriptSource, stageScript } from "./workspace.ts";
 
-interface Pin {
-  readonly assets: ReadonlyArray<Asset>;
-  readonly strip?: number; // leading folders to drop, as tar's --strip-components
-  readonly keep: ReadonlyArray<string>; // paths, `*` within the last part; "." keeps all
-  readonly drop?: ReadonlyArray<string>; // of what `keep` kept, matched as it matches
-  readonly files: { readonly [name: string]: string };
-  readonly env?: { readonly [k: string]: string };
-  readonly add?: { readonly [inTool: string]: string }; // from the repository's root
-}
 interface WorkspacePin {
   readonly workspace: string; // the package's folder
   readonly entry: string; // its script, under `src/`, without `.ts`
@@ -191,151 +192,20 @@ const download = async (url: string, to: string) => {
   fs.writeFileSync(to, Buffer.from(await res.arrayBuffer()));
 };
 
-const unpack = (archive: string, into: string) => {
-  fs.mkdirSync(into, { recursive: true });
-  if (archive.endsWith(".zip")) {
-    try {
-      execFileSync("unzip", ["-q", archive, "-d", into], { stdio: "inherit" });
-    } catch {
-      execFileSync("bsdtar", ["-xf", archive, "-C", into], { stdio: "inherit" });
-    }
-  } else if (archive.endsWith(".whl"))
-    // A wheel is a zip: its files go where an installer would put them.
-    execFileSync("unzip", ["-q", archive, "-d", into], { stdio: "inherit" });
-  else if (archive.endsWith(".tar.xz"))
-    execFileSync("tar", ["-xJf", archive, "-C", into], { stdio: "inherit" });
-  else if (/\.(?:tar\.gz|tgz)$/.test(archive))
-    execFileSync("tar", ["-xzf", archive, "-C", into], { stdio: "inherit" });
-  else if (archive.endsWith(".tar"))
-    execFileSync("tar", ["-xf", archive, "-C", into], { stdio: "inherit" });
-  else if (/\.(?:gz|bz2|xz|7z|rar)$/.test(archive))
-    throw new Error(`unknown archive type: ${archive}`);
-  // A bare executable, as gallery-dl's builds are: kept under its own name.
-  else {
-    const to = path.join(into, path.basename(archive).replace(/^\d+-/, ""));
-    fs.copyFileSync(archive, to);
-    fs.chmodSync(to, 0o755);
-  }
-};
-
-// The folder `strip` leading folders down, each the only entry of its parent.
-const stripped = (dir: string, strip: number): string => {
-  let d = dir;
-  for (let i = 0; i < strip; i++) {
-    const entries = fs.readdirSync(d);
-    if (entries.length !== 1 || entries[0] === undefined)
-      throw new Error(`${d} doesn't hold one folder to strip`);
-    d = path.join(d, entries[0]);
-  }
-  return d;
-};
-
-// The names in `root`'s folder of `pattern` that its last part matches,
-// `*` standing for any run of characters; at least one.
-const matching = (root: string, pattern: string) => {
-  if (!isInsidePath(pattern)) throw new Error(`pattern outside: ${pattern}`);
-  const dir = path.dirname(pattern);
-  const re = new RegExp(
-    `^${path
-      .basename(pattern)
-      .replace(/[.+?^${}()|[\]\\]/g, "\\$&")
-      .replace(/\*/g, ".*")}$`,
-  );
-  const names = fs
-    .readdirSync(path.join(root, dir), { withFileTypes: true })
-    .filter((d) => re.test(d.name))
-    .map((d) => d.name);
-  if (names.length === 0) throw new Error(`nothing matches ${pattern}`);
-  return { dir, names };
-};
-
-// Copies what `keep` names from `root` into `stage`, links kept as links.
-const keep = (root: string, patterns: ReadonlyArray<string>, stage: string) => {
-  for (const p of patterns) {
-    if (p === ".") {
-      fs.cpSync(root, stage, { recursive: true, verbatimSymlinks: true });
-      continue;
-    }
-    const { dir, names } = matching(root, p);
-    fs.mkdirSync(path.join(stage, dir), { recursive: true });
-    for (const n of names)
-      fs.cpSync(path.join(root, dir, n), path.join(stage, dir, n), {
-        recursive: true,
-        verbatimSymlinks: true,
-      });
-  }
-};
-
-// Removes what `drop` names from `stage`, each pattern matched as `keep`
-// matches it, so a pattern that no longer matches fails the build rather
-// than ship what it meant to leave out.
-const drop = (stage: string, patterns: ReadonlyArray<string>) => {
-  for (const p of patterns) {
-    const { dir, names } = matching(stage, p);
-    for (const n of names) fs.rmSync(path.join(stage, dir, n), { recursive: true });
-  }
-};
-
-// Puts a pinned asset's files into `raw`, under its `into`: a download
-// checked against its SHA-256 and unpacked, or a commit's files as git
-// archives them.  With `--print-hashes` a download's hash is printed
-// instead, and a commit, which pins its own files, is skipped.  Answers
-// false for a download pinned with no hash yet.
-const fetchAsset = async (asset: Asset, i: number, here: string, raw: string, label: string) => {
-  if (asset.into !== undefined && !isInsidePath(asset.into))
-    throw new Error(`${label}: asset folder outside: ${asset.into}`);
-  const into = path.join(raw, asset.into ?? ".");
-  fs.mkdirSync(here, { recursive: true });
-  if ("git" in asset) {
-    if (args["print-hashes"]) return true;
-    if (asset.paths.length === 0 || !asset.paths.every(isInsidePath))
-      throw new Error(`${label}: ${asset.git} names no paths inside it`);
-    console.error(`${label}: ${asset.git} ${asset.commit}`);
-    const repo = fetchCommit(here, asset.git, asset.commit, (line) => console.error(line));
-    const tar = path.join(here, `${i}.tar`);
-    archiveCommit(repo, asset.commit, "", tar, asset.paths);
-    unpack(tar, into);
-    return true;
-  }
-  const file = path.join(here, `${i}-${path.basename(new URL(asset.url).pathname)}`);
-  console.error(`${label}: ${asset.url}`);
-  await download(asset.url, file);
-  const got = sha256(file);
-  if (args["print-hashes"]) {
-    console.log(`${got}  ${asset.url}`);
-    return true;
-  }
-  if (asset.sha256 === "TODO") {
-    console.error(`  no pinned hash; it is ${got}`);
-    return false;
-  }
-  if (got !== asset.sha256) throw new Error(`${asset.url}: SHA-256 ${got}, pinned ${asset.sha256}`);
-  unpack(file, into);
-  return true;
-};
-
-const list: Record<string, { versions: Array<Version>; licence?: string }> = {};
 const licenceOf = (licence: string | undefined) => (licence === undefined ? {} : { licence });
 
 // Where Arroxy's own recipe is, for SOURCES.txt.  It names no commit of
-// Arroxy's, so a source file changes only when its pins do: the hosts serve
-// one file under each name.
+// Arroxy's, so a source file changes only when its pins do.
 const recipe =
   "Arroxy repacks each build with scripts/tools/build.ts from the pins in scripts/tools/pins.json, in Arroxy's repository.";
 // The same for a script of Arroxy's own, which it builds rather than
 // repacks: from the folder its source part unpacks to.
 const workspaceRecipe = (workspace: string, entry: string) =>
   `Arroxy builds it with scripts/tools/build.ts from the pin in scripts/tools/pins.json, in Arroxy's repository (scripts/tools/workspace.ts): pnpm deploy --prod --config.node-linker=hoisted of ${workspace} writes package.json, pnpm-lock.yaml and src/${entry}.ts as the first part holds them, and installs the packages that lockfile pins in node_modules; then src/${entry}.ts with its types stripped (Node's module.stripTypeScriptTypes) is ${entry}.mjs, beside node_modules, a package.json of {"type":"module"}, Arroxy's LICENSE as LICENSE.txt and THIRD_PARTY_NOTICES.txt, the licence and notice files of each package in node_modules.`;
-const sourceOf = (
-  source: { readonly name: string; readonly sha256: string; readonly size: number } | undefined,
-) =>
-  source === undefined
-    ? {}
-    : { source: { url: `${baseUrl}/${source.name}`, sha256: source.sha256, size: source.size } };
-let missingHashes = false;
 
-// Builds a workspace pin's archive once, in `here`.
-const buildWorkspace = async (tool: string, version: string, pin: WorkspacePin, here: string) => {
+// Stages a workspace pin's archive in `<here>/stage` and its own source in
+// `<here>/own`.
+const buildWorkspace = (tool: string, pin: WorkspacePin, here: string) => {
   const stage = path.join(here, "stage");
   const deployed = path.join(here, "deployed");
   const pkg = JSON.parse(
@@ -348,99 +218,20 @@ const buildWorkspace = async (tool: string, version: string, pin: WorkspacePin, 
   for (const rel of Object.values(pin.files))
     if (!fs.statSync(path.join(stage, rel), { throwIfNoEntry: false })?.isFile())
       throw new Error(`${tool}: no ${rel} in the build`);
-  const name = `${tool}-${version}-any.tar.br`;
-  await packTarBr(stage, path.join(out, name), args.quick ? "quick" : "best", true);
   const own = path.join(here, "own");
   scriptSource({ deployed, entry: pin.entry, licence, to: own });
-  return {
-    build: {
-      url: `${baseUrl}/${name}`,
-      sha256: sha256(path.join(out, name)),
-      size: fs.statSync(path.join(out, name)).size,
-      files: pin.files,
-    } satisfies Build,
-    own,
-    archive: name,
-  };
+  return { stage, own };
 };
 
-for (const [tool, pinned] of Object.entries(pins)) {
-  if (takenDown.includes(tool)) continue;
-  const builds: { [P in Platform]?: Build } = {};
-  if (pinned.workspace !== undefined && pinned.entry !== undefined && pinned.files !== undefined) {
-    if (args["print-hashes"]) continue;
-    const here = path.join(work, tool);
-    const { build, own, archive } = await buildWorkspace(
-      tool,
-      pinned.version,
-      { workspace: pinned.workspace, entry: pinned.entry, files: pinned.files },
-      here,
-    );
-    for (const platform of platforms) if (wanted.has(platform)) builds[platform] = build;
-    const source =
-      args.quick || !isCopyleft(pinned.licence ?? "")
-        ? undefined
-        : await packSource({
-            tool,
-            version: pinned.version,
-            ...licenceOf(pinned.licence),
-            pin: { note: pinned.note ?? "", items: pinned.source?.items ?? [] },
-            builds: Object.fromEntries(
-              platforms.map((p) => [p, { archive, assets: [], added: {} }]),
-            ),
-            recipe: workspaceRecipe(pinned.workspace, pinned.entry),
-            own: {
-              folder: own,
-              what: `Arroxy's package ${pinned.workspace}, as pnpm deploy writes it, what the archive is built from: its package.json with each dependency's version, pnpm-lock.yaml, which pins every package it installs, src/${pinned.entry}.ts and Arroxy's LICENSE`,
-            },
-            work: fs.mkdtempSync(path.join(work, `${tool}-source-`)),
-            out,
-            download,
-            log: (line) => console.error(line),
-          });
-    list[tool] = {
-      versions: [{ version: pinned.version, platforms: builds, ...sourceOf(source) }],
-      ...licenceOf(pinned.licence),
-    };
-    continue;
-  }
-  if (!args.quick && pinned.source === undefined && isCopyleft(pinned.licence ?? ""))
-    throw new Error(`${tool} comes under ${pinned.licence}, yet sources.json has no source for it`);
-  for (const platform of platforms) {
-    const pin = pinned.platforms?.[platform];
-    if (pin === undefined || !wanted.has(platform)) continue;
-    const here = path.join(work, tool, platform);
-    const raw = path.join(here, "raw");
-    for (const [i, asset] of pin.assets.entries())
-      if (!(await fetchAsset(asset, i, here, raw, `${tool} ${platform}`))) missingHashes = true;
-    if (args["print-hashes"] || missingHashes) continue;
-    const stage = path.join(here, "stage");
-    fs.mkdirSync(stage);
-    keep(stripped(raw, pin.strip ?? 0), pin.keep, stage);
-    drop(stage, pin.drop ?? []);
-    for (const [inTool, from] of Object.entries(pin.add ?? {})) {
-      if (!isInsidePath(inTool)) throw new Error(`added file outside: ${inTool}`);
-      fs.cpSync(path.join(root, from), path.join(stage, inTool), { recursive: true });
+if (args["print-hashes"]) {
+  for (const [tool, pinned] of Object.entries(pins)) {
+    if (takenDown.includes(tool) || pinned.workspace !== undefined) continue;
+    for (const platform of platforms) {
+      const pin = pinned.platforms?.[platform];
+      if (pin === undefined || !wanted.has(platform)) continue;
+      const here = path.join(work, tool, platform);
+      await printHashes({ pin, here, download, label: `${tool} ${platform}` });
     }
-    for (const rel of Object.values(pin.files))
-      if (!fs.statSync(path.join(stage, rel), { throwIfNoEntry: false })?.isFile())
-        throw new Error(`${tool} ${platform}: no ${rel} among the kept files`);
-    const name = `${tool}-${pinned.version}-${platform}.tar.br`;
-    await packTarBr(
-      stage,
-      path.join(out, name),
-      args.quick ? "quick" : "best",
-      !platform.startsWith("win32"),
-    );
-    builds[platform] = {
-      url: `${baseUrl}/${name}`,
-      sha256: sha256(path.join(out, name)),
-      size: fs.statSync(path.join(out, name)).size,
-      files: pin.files,
-      ...(pin.env === undefined ? {} : { env: pin.env }),
-    };
-  }
-  if (args["print-hashes"]) {
     for (const item of pinned.source?.items ?? [])
       if ("url" in item) {
         const file = path.join(work, tool, item.path);
@@ -448,41 +239,313 @@ for (const [tool, pinned] of Object.entries(pins)) {
         await download(item.url, file);
         console.log(`${sha256(file)}  ${item.url}`);
       }
+  }
+  fs.rmSync(work, { recursive: true, force: true });
+  process.exit(0);
+}
+
+const packing = args.quick ? "quick" : "best";
+const publicKey = crypto
+  .createPublicKey(privateKey)
+  .export({ type: "spki", format: "pem" })
+  .toString();
+// The files the hosts serve already, taken rather than built again.
+const served =
+  args.previous === undefined
+    ? { take: () => undefined, listed: () => undefined }
+    : servedFiles(path.resolve(args.previous), publicKey, out);
+const take = served.take;
+// A file just built, its hash and size.  One the served list names under
+// the same name must be the same bytes: if not, something its bytes come
+// from is missing from its name (`inputs.ts`), and a later build would take
+// the old file for the new.
+const made = (name: string) => {
+  const f = { sha256: sha256(path.join(out, name)), size: fs.statSync(path.join(out, name)).size };
+  const listed = served.listed(name);
+  if (listed !== undefined && listed !== f.sha256)
+    throw new Error(
+      `${name} built to other bytes than the hosts' list names under that name: what changed isn't in its name (inputs.ts)`,
+    );
+  return f;
+};
+
+// An archive's name: its tool, version and platform, and all its bytes
+// come from besides the recipe, Arroxy's added files by their content.
+const archiveName = (tool: string, version: string, platform: Platform, pin: Pin) =>
+  inputsName(`${tool}-${version}-${platform}`, ".tar.br", {
+    // `env` goes to the list only, not the archive.
+    pin: { ...pin, env: undefined },
+    added: Object.fromEntries(
+      Object.entries(pin.add ?? {}).map(([inTool, from]) => [
+        inTool,
+        treeHash(path.join(root, from)),
+      ]),
+    ),
+    packing,
+  });
+
+// Runs at most `n` jobs at once, the rest in the order given.
+const pool = (n: number) => {
+  let free = n;
+  const waiting: Array<() => void> = [];
+  return async <T>(job: () => Promise<T>): Promise<T> => {
+    if (free > 0) free--;
+    else await new Promise<void>((go) => waiting.push(go));
+    try {
+      return await job();
+    } finally {
+      const go = waiting.shift();
+      if (go === undefined) free++;
+      else go();
+    }
+  };
+};
+// Brotli packs one archive on one thread, so archives pack side by side,
+// one per core, as far as libuv's pool, which runs them, has threads:
+// publish.ts gives it one per core.
+const packs = pool(
+  Math.min(os.availableParallelism(), Number(process.env["UV_THREADPOOL_SIZE"] ?? 4) || 4),
+);
+
+// Each tool's entry, in the pins' order; its builds and source fill in as
+// they are taken or made.
+interface Entry {
+  readonly version: string;
+  readonly licence?: string;
+  readonly builds: { [P in Platform]?: Build };
+  source?: { readonly name: string; readonly sha256: string; readonly size: number };
+}
+const entries = new Map<string, Entry>();
+const toBuild: Array<{ tool: string; platform: Platform; pin: Pin; name: string }> = [];
+const toPack: Array<SourceOf> = [];
+const workspaces: Array<
+  [
+    string,
+    WorkspacePin & { readonly version: string; readonly licence?: string; readonly note?: string },
+  ]
+> = [];
+
+for (const [tool, pinned] of Object.entries(pins)) {
+  if (takenDown.includes(tool)) continue;
+  if (pinned.workspace !== undefined && pinned.entry !== undefined && pinned.files !== undefined) {
+    workspaces.push([
+      tool,
+      { ...pinned, workspace: pinned.workspace, entry: pinned.entry, files: pinned.files },
+    ]);
     continue;
   }
-  if (missingHashes) continue;
-  const source =
-    pinned.source === undefined || args.quick
-      ? undefined
-      : await packSource({
-          tool,
-          version: pinned.version,
-          ...licenceOf(pinned.licence),
-          pin: pinned.source,
-          builds: buildsOf(tool, pinned.version, pinned.platforms ?? {}),
-          recipe,
-          work: fs.mkdtempSync(path.join(work, `${tool}-source-`)),
-          out,
-          download,
-          log: (line) => console.error(line),
-        });
-  list[tool] = {
-    versions: [
-      {
-        version: pinned.version,
-        platforms: builds,
-        ...sourceOf(source),
-      },
-    ],
+  if (!args.quick && pinned.source === undefined && isCopyleft(pinned.licence ?? ""))
+    throw new Error(`${tool} comes under ${pinned.licence}, yet sources.json has no source for it`);
+  const entry: Entry = {
+    builds: {},
+    version: pinned.version,
     ...licenceOf(pinned.licence),
   };
+  entries.set(tool, entry);
+  const pinnedPlatforms = pinned.platforms ?? {};
+  const names = Object.fromEntries(
+    Object.entries(pinnedPlatforms).map(([platform, pin]) => [
+      platform,
+      archiveName(tool, pinned.version, platform as Platform, pin),
+    ]),
+  ) as { [P in Platform]?: string };
+  for (const platform of platforms) {
+    const pin = pinnedPlatforms[platform];
+    const name = names[platform];
+    if (pin === undefined || name === undefined || !wanted.has(platform)) continue;
+    const taken = take(name);
+    if (taken === undefined) toBuild.push({ tool, platform, pin, name });
+    else {
+      console.error(`${tool} ${platform}: ${name}, as the hosts serve it`);
+      entry.builds[platform] = buildOf(name, taken, pin);
+    }
+  }
+  if (pinned.source === undefined || args.quick) continue;
+  const source: SourceOf = {
+    tool,
+    version: pinned.version,
+    ...licenceOf(pinned.licence),
+    pin: pinned.source,
+    builds: buildsOf(pinnedPlatforms, (platform) => names[platform] ?? ""),
+    recipe,
+  };
+  const name = sourceName(source);
+  const taken = take(name);
+  if (taken === undefined) toPack.push(source);
+  else {
+    console.error(`${tool} source: ${name}, as the hosts serve it`);
+    entry.source = { name, ...taken };
+  }
 }
-fs.rmSync(work, { recursive: true, force: true });
-if (args["print-hashes"]) process.exit(0);
+
+function buildOf(
+  name: string,
+  f: { readonly sha256: string; readonly size: number },
+  pin: { readonly files: Pin["files"]; readonly env?: Pin["env"] },
+): Build {
+  return {
+    url: `${baseUrl}/${name}`,
+    sha256: f.sha256,
+    size: f.size,
+    files: pin.files,
+    ...(pin.env === undefined ? {} : { env: pin.env }),
+  };
+}
+
+// Before anything is fetched or built: each source this build packs can be
+// fetched, so one that can't costs minutes, not the builds' hour.
+const reach = async (url: string) => {
+  const res = await fetch(mirrored(url), { redirect: "follow", headers: { range: "bytes=0-0" } });
+  await res.body?.cancel();
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+};
+const unreachable = (
+  await Promise.allSettled(
+    [
+      ...toPack.map((s) => ({ tool: s.tool, pin: s.pin })),
+      ...workspaces.flatMap(([tool, p]) => {
+        const pin = pins[tool]?.source;
+        return args.quick || pin === undefined || !isCopyleft(p.licence ?? "")
+          ? []
+          : [{ tool, pin }];
+      }),
+    ].map((s) => checkParts({ ...s, reach })),
+  )
+).flatMap((r) => (r.status === "rejected" ? [String((r.reason as Error).message)] : []));
+if (unreachable.length > 0) {
+  fs.rmSync(work, { recursive: true, force: true });
+  console.error(`${unreachable.join("\n")}\nnothing was fetched or built`);
+  process.exit(1);
+}
+
+const packed: Array<Promise<void>> = [];
+// A script of Arroxy's own is built to see what it is made of: what pnpm
+// deploy installs is pinned by the lockfile, not by any file read before.
+for (const [tool, pinned] of workspaces) {
+  const here = path.join(work, tool);
+  const { stage, own } = buildWorkspace(tool, pinned, here);
+  const name = inputsName(`${tool}-${pinned.version}-any`, ".tar.br", {
+    stage: treeHash(stage),
+    packing,
+  });
+  const entry: Entry = {
+    builds: {},
+    version: pinned.version,
+    ...licenceOf(pinned.licence),
+  };
+  entries.set(tool, entry);
+  const whenPacked = (() => {
+    const taken = take(name);
+    if (taken !== undefined) {
+      console.error(`${tool}: ${name}, as the hosts serve it`);
+      return Promise.resolve(taken);
+    }
+    return packs(async () => {
+      console.error(`${tool}: packing ${name}`);
+      await packTarBr(stage, path.join(out, name), packing, true);
+      return made(name);
+    });
+  })();
+  packed.push(
+    whenPacked.then((f) => {
+      const build = buildOf(name, f, pinned);
+      for (const platform of platforms) if (wanted.has(platform)) entry.builds[platform] = build;
+    }),
+  );
+  if (args.quick || !isCopyleft(pinned.licence ?? "")) continue;
+  const source: SourceOf = {
+    tool,
+    version: pinned.version,
+    ...licenceOf(pinned.licence),
+    pin: { note: pinned.note ?? "", items: pins[tool]?.source?.items ?? [] },
+    builds: Object.fromEntries(platforms.map((p) => [p, { archive: name, assets: [], added: {} }])),
+    recipe: workspaceRecipe(pinned.workspace, pinned.entry),
+    own: {
+      folder: own,
+      what: `Arroxy's package ${pinned.workspace}, as pnpm deploy writes it, what the archive is built from: its package.json with each dependency's version, pnpm-lock.yaml, which pins every package it installs, src/${pinned.entry}.ts and Arroxy's LICENSE`,
+    },
+  };
+  const sourceFile = sourceName(source);
+  const taken = take(sourceFile);
+  if (taken === undefined) toPack.push(source);
+  else {
+    console.error(`${tool} source: ${sourceFile}, as the hosts serve it`);
+    entry.source = { name: sourceFile, ...taken };
+  }
+}
+let missingHashes = false;
+for (const { tool, platform, pin, name } of toBuild) {
+  const here = path.join(work, tool, platform);
+  const stage = await stageBuild({ pin, here, root, download, label: `${tool} ${platform}` });
+  // Every TODO hash is said before the build fails; nothing more is packed.
+  if (stage === undefined || missingHashes) {
+    missingHashes = true;
+    continue;
+  }
+  const entry = entries.get(tool)!;
+  packed.push(
+    packs(async () => {
+      console.error(`${tool} ${platform}: packing ${name}`);
+      await packTarBr(stage, path.join(out, name), packing, !platform.startsWith("win32"));
+      fs.rmSync(here, { recursive: true, force: true });
+      entry.builds[platform] = buildOf(name, made(name), pin);
+    }),
+  );
+}
 if (missingHashes) {
+  fs.rmSync(work, { recursive: true, force: true });
   console.error("pins.json has TODO hashes; fill them in and run again");
   process.exit(1);
 }
+await Promise.all(packed);
+// One at a time, after the archives: packing a source runs git and svn,
+// which hold up everything else in this process while they run.
+for (const source of toPack) {
+  const made = await packSource({
+    ...source,
+    work: fs.mkdtempSync(path.join(work, `${source.tool}-source-`)),
+    out,
+    download,
+    log: (line) => console.error(line),
+  });
+  const entry = entries.get(source.tool);
+  if (entry !== undefined) entry.source = made;
+}
+fs.rmSync(work, { recursive: true, force: true });
+
+const built: Record<string, { versions: Array<Version>; licence?: string }> = Object.fromEntries(
+  Object.keys(pins).flatMap((tool) => {
+    const e = entries.get(tool);
+    if (e === undefined) return [];
+    // Platforms in the list's order, whatever order they were made in.
+    const builds = Object.fromEntries(
+      platforms.flatMap((p) => (e.builds[p] === undefined ? [] : [[p, e.builds[p]]])),
+    );
+    return [
+      [
+        tool,
+        {
+          versions: [
+            {
+              version: e.version,
+              platforms: builds,
+              ...(e.source === undefined
+                ? {}
+                : {
+                    source: {
+                      url: `${baseUrl}/${e.source.name}`,
+                      sha256: e.source.sha256,
+                      size: e.source.size,
+                    },
+                  }),
+            },
+          ],
+          ...licenceOf(e.licence),
+        },
+      ],
+    ];
+  }),
+);
 
 // The places beyond the core's own where it asks before it reports, which
 // only ever grows: every list carries them all (`consentAddingOnly`).
@@ -497,8 +560,6 @@ if (unreadable.length > 0) {
   console.error(`consent-regions.json: not two capitals each, once: ${unreadable.join(", ")}`);
   process.exit(1);
 }
-const publicKey = crypto.createPublicKey(privateKey).export({ type: "spki", format: "pem" });
-
 const now = Date.now();
 const manifest: Manifest = {
   format: 1,
@@ -507,11 +568,11 @@ const manifest: Manifest = {
   hosts,
   tools:
     args.previous === undefined
-      ? list
+      ? built
       : withPrevious({
           dir: path.resolve(args.previous),
-          publicKey: publicKey.toString(),
-          built: list,
+          publicKey,
+          built,
           pulled: args.pull?.split(",") ?? [],
           takenDown,
           out,
@@ -522,7 +583,7 @@ const manifest: Manifest = {
   consentRegions:
     args.previous === undefined
       ? consentRegions
-      : consentAddingOnly(path.resolve(args.previous), publicKey.toString(), consentRegions),
+      : consentAddingOnly(path.resolve(args.previous), publicKey, consentRegions),
 };
 const bytes = encodeList(manifest);
 const decoded = decodeList(bytes);

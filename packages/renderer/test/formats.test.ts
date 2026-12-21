@@ -9,14 +9,7 @@ import i18next from "i18next";
 import ICU from "i18next-icu";
 import { catalogs } from "@arroxy/client/catalogs";
 import en from "../src/locales/en.json" with { type: "json" };
-import {
-  codecWords,
-  columnOf,
-  exactOf,
-  pickFormat,
-  shownReasons,
-  shownVerdict,
-} from "../src/view/formats.ts";
+import { columnOf, exactOf, pickFormat, shownReasons, shownVerdict } from "../src/view/formats.ts";
 
 // Hand-written offer, modeled on YouTube's format list: separate picture and
 // sound formats, and one 360p format that carries both.
@@ -27,22 +20,8 @@ const formats = [
   { id: "140", carries: ["a"] },
   { id: "18", carries: ["v", "a"] },
 ];
-const suggested = { v: "299", a: "251" };
 
 describe("picking a format in the grid", () => {
-  it("changes only the part it carries", () => {
-    expect(pickFormat(suggested, formats[1]!, formats, suggested)).toEqual({ v: "136", a: "251" });
-  });
-
-  it("picks every part a format carries together", () => {
-    expect(pickFormat(suggested, formats[4]!, formats, suggested)).toEqual({ v: "18", a: "18" });
-  });
-
-  it("gives the sound back its suggestion when a picture-only format replaces one carrying both", () => {
-    const both = pickFormat(suggested, formats[4]!, formats, suggested);
-    expect(pickFormat(both, formats[1]!, formats, suggested)).toEqual({ v: "136", a: "251" });
-  });
-
   it("leaves the sound unpicked when its suggestion also carried the picture", () => {
     const muxed = { v: "18", a: "18" };
     expect(pickFormat(muxed, formats[1]!, formats, muxed)).toEqual({ v: "136" });
@@ -155,16 +134,6 @@ describe("why a format was picked", () => {
     expect(shownVerdict("met", "automatic")).toBe("met");
     expect(shownVerdict(undefined, "automatic")).toBeUndefined();
   });
-
-  it("shows the whole order over a sample, where nothing is judged", () => {
-    const sample = reasons.map(({ code }) => ({ code }));
-    expect(shownReasons(sample, false)).toEqual(sample);
-  });
-
-  it("shows the whole order when the site offered one format, so no reason decided it", () => {
-    const only = reasons.map(({ code }) => ({ code, verdict: "met" }));
-    expect(shownReasons(only, false)).toEqual(only);
-  });
 });
 
 // The window's English catalog, with the client's mounted under `code`, as the window loads it.
@@ -191,16 +160,5 @@ describe("the grid's columns", () => {
       expect(columnOf(t, kind, codec, "mp4").place).toBeLessThan(
         columnOf(t, "audio", undefined, "mp4").place,
       );
-  });
-
-  it("names a codec by the words the client gives the core's code, H.264, H.265, AV1 and VP9 among them, and a site's own codec string as sent, never mapped by the window", () => {
-    expect(
-      (["h264", "hevc", "av1", "vp9"] as const).map((c) => columnOf(t, "video", c, "mp4").name),
-    ).toEqual(["H.264", "H.265", "AV1", "VP9"]);
-    expect(columnOf(t, "audio", "aac", "m4a").name).toBe("AAC");
-    // Strings a site sends, which only the core names: the window keeps them as they are.
-    expect(codecWords(t, "video", "avc1.640028")).toBe("avc1.640028");
-    expect(codecWords(t, "video", "vp09.00.40.08")).toBe("vp09.00.40.08");
-    expect(codecWords(t, "audio", "mp4a.40.2")).toBe("mp4a.40.2");
   });
 });

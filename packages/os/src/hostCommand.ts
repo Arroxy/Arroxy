@@ -11,7 +11,9 @@ import { zip } from "./zip.ts";
 /** What `hostCommand` reads: the install's facts, which a test gives. */
 export interface HostFacts {
   // This install's `arroxy` command, by its absolute path, where it has
-  // one that runs this app (packages/shell/src/command.ts).
+  // one that runs this app: the app's own, which the Windows installer
+  // writes too (packages/shell/src/command.ts), or Homebrew's link to the
+  // macOS bundle's (packages/shell/package/arroxy.sh).
   readonly shim?: string | undefined;
   // The binary the CLI runs on, and the CLI's entry script on it.
   readonly runtime: string;

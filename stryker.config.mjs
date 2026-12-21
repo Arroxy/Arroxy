@@ -53,7 +53,6 @@ export default {
     "!/packages/core/test/planner.test.ts",
     "!/packages/core/test/names.test.ts",
     "!/packages/core/test/settings.test.ts",
-    "!/packages/core/test/verbs.test.ts",
     "!/packages/core/test/library.test.ts",
     "!/packages/core/test/tasks.test.ts",
     "!/packages/contract/test/contract.test.ts",

@@ -53,15 +53,16 @@ const edgesOf = (
   });
 
 /**
- * Every file `file` reaches through imports, itself included: `read` gives
- * a repo-relative path's text, or undefined when there is no such file.
+ * Every file `file` reaches through imports, itself included, or, given
+ * several, every file any of them reaches: `read` gives a repo-relative
+ * path's text, or undefined when there is no such file.
  */
 export const importClosure = (
-  file: string,
+  file: string | ReadonlyArray<string>,
   read: (path: string) => string | undefined,
 ): ReadonlySet<string> => {
   const seen = new Set<string>();
-  const todo = [file];
+  const todo = typeof file === "string" ? [file] : [...file];
   while (todo.length > 0) {
     const at = todo.pop() ?? "";
     if (seen.has(at)) continue;
@@ -72,6 +73,15 @@ export const importClosure = (
       if (!seen.has(to)) todo.push(to);
   }
   return seen;
+};
+
+/** The files `file` imports itself, not through others: `read` as `importClosure`'s. */
+export const importsOf = (
+  file: string,
+  read: (path: string) => string | undefined,
+): ReadonlyArray<string> => {
+  const text = read(file);
+  return text === undefined ? [] : edgesOf(file, text, (c) => read(c) !== undefined);
 };
 
 const TEST_FILE = /\.test\.(?:ts|tsx)$/;

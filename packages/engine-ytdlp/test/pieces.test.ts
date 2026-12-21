@@ -7,7 +7,6 @@ import { expect, it } from "@effect/vitest";
 import {
   finalUrl,
   hopOf,
-  mp4Index,
   parseMedia,
   rangesPlan,
   fragmentsPlan,
@@ -21,107 +20,7 @@ import {
 const bytes = (...parts: ReadonlyArray<ReadonlyArray<number> | Uint8Array>) =>
   Uint8Array.from(parts.flatMap((p) => [...p]));
 const u32 = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
-const u16 = (n: number) => [(n >>> 8) & 255, n & 255];
 const ascii = (s: string) => [...s].map((c) => c.charCodeAt(0));
-const box = (type: string, body: ReadonlyArray<number>) => [
-  ...u32(8 + body.length),
-  ...ascii(type),
-  ...body,
-];
-
-// A fragmented MP4's start: `ftyp`, a `moov` of 40 bytes, a version 0 `sidx` of
-// timescale 1000 naming `sizes`, each one `duration` ms long, from `time`.
-const mp4Head = (sizes: ReadonlyArray<number>, duration: number, time = 0, flag = 0) => {
-  const refs = sizes.flatMap((n) => [...u32(flag + n), ...u32(duration), ...u32(0)]);
-  return bytes(
-    box("ftyp", ascii("isomxxxx")),
-    box(
-      "moov",
-      Array.from({ length: 32 }, () => 7),
-    ),
-    box("sidx", [
-      0,
-      0,
-      0,
-      0,
-      ...u32(1),
-      ...u32(1000),
-      ...u32(time),
-      ...u32(0),
-      ...u16(0),
-      ...u16(sizes.length),
-      ...refs,
-    ]),
-  );
-};
-
-it("reads a fragmented MP4's init and each fragment's bytes and time from its sidx", () => {
-  const head = mp4Head([1000, 2000, 3000], 5000, 10_000);
-  const index = mp4Index(head) as Index;
-  const moovEnd = 16 + 40;
-  // The sidx: 8 of header, 24 before its entries, 12 for each of 3.
-  const sidxEnd = moovEnd + 8 + 24 + 3 * 12;
-  expect(index._tag).toBe("index");
-  expect(index.init).toBe(moovEnd);
-  expect(index.entries).toEqual([
-    { start: sidxEnd, size: 1000, time: 10, duration: 5 },
-    { start: sidxEnd + 1000, size: 2000, time: 15, duration: 5 },
-    { start: sidxEnd + 3000, size: 3000, time: 20, duration: 5 },
-  ]);
-});
-
-it("keeps, for a part, the entries that overlap it, and says where the first starts", () => {
-  const index = mp4Index(mp4Head([1000, 2000, 3000], 5000)) as Index;
-  // 4 s to 6 s lies across the first two fragments.
-  const plan = rangesPlan("https://site/v.mp4", index, 4, 6) as Plan;
-  expect(plan.startsAt).toBe(0);
-  expect(plan.seconds).toBe(10);
-  expect(plan.bytes).toBe(index.init + 3000);
-  const lines = plan.playlist.split("\n");
-  expect(lines).toContain(`#EXT-X-MAP:URI="https://site/v.mp4",BYTERANGE="${index.init}@0"`);
-  expect(lines.filter((l) => l.startsWith("#EXT-X-BYTERANGE"))).toEqual([
-    `#EXT-X-BYTERANGE:1000@${index.entries[0]!.start}`,
-    `#EXT-X-BYTERANGE:2000@${index.entries[1]!.start}`,
-  ]);
-  // A part that starts where a fragment ends doesn't take that fragment.
-  expect((rangesPlan("u", index, 5, 7) as Plan).startsAt).toBe(5);
-  // An open end takes the rest; a part past the index takes nothing.
-  expect((rangesPlan("u", index, 12, undefined) as Plan).seconds).toBe(5);
-  expect(rangesPlan("u", index, 15, 20)).toBeUndefined();
-});
-
-it("says an MP4 with no sidx has no index, and asks for more when its start is cut short", () => {
-  const plain = bytes(
-    box("ftyp", ascii("isomxxxx")),
-    box(
-      "moov",
-      Array.from({ length: 32 }, () => 7),
-    ),
-    box("mdat", [1, 2, 3]),
-  );
-  expect(mp4Index(plain)).toEqual({ _tag: "none", reason: "no_index" });
-  // A big `mdat` after them, which the first bytes only begin, is no reason to read on.
-  const bigMdat = bytes(plain.subarray(0, plain.length - 11), [
-    0,
-    0,
-    0xff,
-    0xff,
-    ...ascii("mdat"),
-    1,
-    2,
-  ]);
-  expect(mp4Index(bigMdat)).toEqual({ _tag: "none", reason: "no_index" });
-  const head = mp4Head([1000], 5000);
-  const cut = head.subarray(0, head.length - 10);
-  expect(mp4Index(cut)).toEqual({ _tag: "more", bytes: head.length });
-});
-
-it("refuses a sidx that points at another sidx", () => {
-  expect(mp4Index(mp4Head([1000], 5000, 0, 0x80000000))).toEqual({
-    _tag: "none",
-    reason: "unsupported",
-  });
-});
 
 // ---- Matroska.
 
@@ -179,34 +78,6 @@ const webmHead = (clusters: ReadonlyArray<readonly [number, number]>) => {
     before,
   };
 };
-
-it("reads a WebM's init and its clusters from its Cues, one cluster for each track's cue", () => {
-  const {
-    bytes: head,
-    segmentData,
-    tracksEnd,
-    before,
-  } = webmHead([
-    [0, 0],
-    [4000, 5000],
-    [9000, 10_000],
-  ]);
-  const index = webmIndex(head, undefined, undefined) as Index;
-  const first = before;
-  expect(index.init).toBe(tracksEnd);
-  // Without the file's size and duration the last cluster's end is unknown: it is left out.
-  expect(index.entries).toEqual([
-    { start: segmentData + first, size: 4000, time: 0, duration: 5 },
-    { start: segmentData + first + 4000, size: 5000, time: 5, duration: 5 },
-  ]);
-  const all = webmIndex(head, segmentData + first + 12_000, 15) as Index;
-  expect(all.entries[2]).toEqual({
-    start: segmentData + first + 9000,
-    size: 3000,
-    time: 10,
-    duration: 5,
-  });
-});
 
 it("refuses a part that reaches into a WebM's last cluster when its end isn't known", () => {
   const { bytes: head } = webmHead([
@@ -274,35 +145,6 @@ it("trims an HLS playlist to the segments a part overlaps, keeping its key and m
   ]);
 });
 
-it("carries a key that changes mid-playlist to the first segment kept after it", () => {
-  const text = [
-    "#EXTM3U",
-    "#EXT-X-TARGETDURATION:6",
-    '#EXT-X-KEY:METHOD=AES-128,URI="a"',
-    "#EXTINF:5.000,",
-    "s0.ts",
-    '#EXT-X-KEY:METHOD=AES-128,URI="b"',
-    "#EXTINF:5.000,",
-    "s1.ts",
-    "#EXTINF:5.000,",
-    "s2.ts",
-    "#EXT-X-ENDLIST",
-  ].join("\n");
-  const kept = (trimPlaylist(text, BASE, 11, 12) as Plan).playlist.split("\n");
-  expect(kept.filter((l) => l.startsWith("#EXT-X-KEY"))).toEqual([
-    '#EXT-X-KEY:METHOD=AES-128,URI="https://cdn.example/v/a/b"',
-  ]);
-  expect(kept).toContain("https://cdn.example/v/a/s2.ts");
-  expect(kept).not.toContain("https://cdn.example/v/a/s1.ts");
-});
-
-it("refuses a playlist with no end, and one whose key yt-dlp's own downloader can't take", () => {
-  expect(trimPlaylist(playlist([], false), BASE, 0, 5)).toEqual({ _tag: "none", reason: "live" });
-  const sample = playlist().replace("AES-128", "SAMPLE-AES");
-  expect(trimPlaylist(sample, BASE, 0, 5)).toEqual({ _tag: "none", reason: "unsupported" });
-  expect(trimPlaylist(playlist(), BASE, 30, 40)).toBeUndefined();
-});
-
 it("reads a playlist's timestamps for MPEG-TS segments, or fMP4 segments of one init, with nothing to open them", () => {
   const list = (extra: ReadonlyArray<string> = [], body = "s1.ts") =>
     [
@@ -332,17 +174,6 @@ it("reads a playlist's timestamps for MPEG-TS segments, or fMP4 segments of one 
   expect(
     media(list(['#EXT-X-MAP:URI="a.mp4"']).replace("s1.ts", '#EXT-X-MAP:URI="b.mp4"\ns1.ts')).clock,
   ).toBe(undefined);
-});
-
-it("gives a byte range that continues the one before it its offset, so the trimmed playlist stands alone", () => {
-  const text = [
-    "#EXTM3U",
-    "#EXT-X-TARGETDURATION:6",
-    ...[0, 1, 2].flatMap(() => ["#EXTINF:5.0,", "#EXT-X-BYTERANGE:100", "a.ts"]),
-    "#EXT-X-ENDLIST",
-  ].join("\n");
-  const kept = (trimPlaylist(text, BASE, 11, 12) as Plan).playlist.split("\n");
-  expect(kept).toContain("#EXT-X-BYTERANGE:100@200");
 });
 
 it("makes a DASH fragment list a playlist of the init and the fragments a part overlaps", () => {

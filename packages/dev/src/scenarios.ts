@@ -34,6 +34,7 @@ import {
   doneList,
   doneListCancelled,
   doneMany,
+  doneMixed,
   doneNoMatch,
   endedDownloads,
   endedPost,
@@ -44,9 +45,9 @@ import {
   firstStart,
   firstStartBritain,
   firstStartEea,
-  firstStartPolish,
+  firstStartHungarian,
 } from "./scenarios/firstStart.ts";
-import { fresh, installed } from "./scenarios/fresh.ts";
+import { fresh, installed, released } from "./scenarios/fresh.ts";
 import { fullQueue } from "./scenarios/fullQueue.ts";
 import { heldStep } from "./scenarios/heldStep.ts";
 import { dubbedQuestion } from "./scenarios/dubbedQuestion.ts";
@@ -76,7 +77,12 @@ import {
 import { keptFirst } from "./scenarios/keptFirst.ts";
 import { uncountedQuestion } from "./scenarios/uncountedQuestion.ts";
 import { uploadsQuestion } from "./scenarios/uploadsQuestion.ts";
-import { updateCommand, updateMove, updateOffer } from "./scenarios/updateOffer.ts";
+import {
+  updateCommand,
+  updateMove,
+  updateOffer,
+  updateUnanswered,
+} from "./scenarios/updateOffer.ts";
 import { upgrade, upgradeFirstStart, upgradeGerman } from "./scenarios/upgrade.ts";
 import { usageReportsAsk, usageReportsTold } from "./scenarios/usageReports.ts";
 
@@ -97,10 +103,11 @@ export interface Programs {
 export const scenarios: Readonly<Record<string, Scenario>> = {
   fresh,
   installed,
+  released,
   "first-start": firstStart,
   "first-start-eea": firstStartEea,
   "first-start-britain": firstStartBritain,
-  "first-start-polish": firstStartPolish,
+  "first-start-hungarian": firstStartHungarian,
   "feedback-intake": feedbackIntake,
   "feedback-asked": feedbackAsked,
   "star-asked": starAsked,
@@ -130,6 +137,7 @@ export const scenarios: Readonly<Record<string, Scenario>> = {
   "done-list": doneList,
   "done-list-cancelled": doneListCancelled,
   "done-many": doneMany,
+  "done-mixed": doneMixed,
   "done-days": doneDays,
   "done-no-match": doneNoMatch,
   "done-files": doneFiles,
@@ -148,6 +156,7 @@ export const scenarios: Readonly<Record<string, Scenario>> = {
   "own-tools": ownTools,
   "no-package-manager": noPackageManager,
   "update-offer": updateOffer,
+  "update-unanswered": updateUnanswered,
   upgrade,
   "upgrade-german": upgradeGerman,
   "first-start-upgrade": upgradeFirstStart,
@@ -169,6 +178,7 @@ export const areas: ReadonlyArray<readonly [area: string, names: ReadonlyArray<s
     [
       "fresh",
       "installed",
+      "released",
       "pasted",
       "paste-tool-setup",
       "paste-tool-retry",
@@ -193,6 +203,7 @@ export const areas: ReadonlyArray<readonly [area: string, names: ReadonlyArray<s
       "done-list",
       "done-list-cancelled",
       "done-many",
+      "done-mixed",
       "done-days",
       "done-no-match",
       "done-files",
@@ -236,14 +247,24 @@ export const areas: ReadonlyArray<readonly [area: string, names: ReadonlyArray<s
       "no-package-manager",
     ],
   ],
-  ["Updates", ["update-offer", "upgrade", "upgrade-german", "update-move", "update-command"]],
+  [
+    "Updates",
+    [
+      "update-offer",
+      "update-unanswered",
+      "upgrade",
+      "upgrade-german",
+      "update-move",
+      "update-command",
+    ],
+  ],
   [
     "First start",
     [
       "first-start",
       "first-start-eea",
       "first-start-britain",
-      "first-start-polish",
+      "first-start-hungarian",
       "first-start-upgrade",
     ],
   ],
@@ -432,7 +453,11 @@ export const runScenario = async (
   if (!nothingRuns(last)) return { _tag: "last_not_stopped", data };
   fs.rmSync(folder, { recursive: true, force: true });
   fs.mkdirSync(folder, { recursive: true });
-  const flags = ["--no-tool-search", ...((await scenario.daemon?.(folder)) ?? [])];
+  const flags = [
+    "--no-tool-search",
+    ...(scenario.releaseAreas ? [] : ["--all-areas"]),
+    ...((await scenario.daemon?.(folder)) ?? []),
+  ];
   const { looksOut, earlier } = scenario;
   const twoStarts = looksOut !== undefined || earlier !== undefined;
   // Both at once: the site waits for the daemon to listen (siteMain.ts), so
@@ -455,7 +480,7 @@ export const runScenario = async (
     await endSite(folder);
     return { _tag: "no_daemon", data, started };
   }
-  const session = connect(data, "cli");
+  const session = connect(data, scenario.window === true ? "renderer" : "cli");
   let before: ReadonlyArray<Obj> = [];
   const between = <A, E>(e: Effect.Effect<A, E>) =>
     Effect.mapError(e, (x) => new NotRestarted(x instanceof Error ? x.message : String(x)));

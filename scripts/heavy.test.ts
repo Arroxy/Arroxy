@@ -2,7 +2,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
-import { HOLDER, status, take, type Slot, type World } from "./heavy.ts";
+import { HOLDER, OPT_IN, status, take, type Slot, type World } from "./heavy.ts";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -85,29 +85,6 @@ test("every package's type check runs in a slot, so pnpm -r and a single package
 });
 
 describe("the heavy-work limit", () => {
-  test("runs at most ARROXY_HEAVY_SLOTS jobs at once; the next waits, saying who holds them, and starts, in order, as each is freed", async () => {
-    const { proc } = mac({ ARROXY_HEAVY_SLOTS: "2" });
-    const [a, b, c, d] = [proc(101), proc(102), proc(103), proc(104)];
-    const sa = (await take(a.w, "vitest")) as Slot;
-    const sb = (await take(b.w, "typecheck")) as Slot;
-    expect(sa).toBeDefined();
-    expect(sb).toBeDefined();
-    const cSays = c.says();
-    const tc = take(c.w, "pnpm land");
-    await cSays;
-    const td = take(d.w, "gate-tart mac-arm64");
-    expect(c.lines[0]).toMatch(
-      /pnpm land waits for a heavy-work slot: 2 of 2 taken by vitest in arroxy-101 \(pid 101, .*typecheck in arroxy-102 \(pid 102/,
-    );
-    expect(await settled(tc)).toBe(false);
-    sb.release();
-    const sc = (await tc) as Slot;
-    expect(sc).toBeDefined();
-    expect(await settled(td)).toBe(false);
-    sa.release();
-    expect(await td).toBeDefined();
-  });
-
   test("a job's children run in its slot, taking none of their own; a child of a freed slot takes one", async () => {
     const { proc } = mac({ ARROXY_HEAVY_SLOTS: "1" });
     const land = proc(201);
@@ -120,33 +97,6 @@ describe("the heavy-work limit", () => {
     slot.release();
     const orphan = proc(204, { env: { ...tsc.w.env } });
     expect(await take(orphan.w, "typecheck")).toBeDefined();
-  });
-
-  test("a slot whose holder is gone, or whose PID now runs a later process, is free at once", async () => {
-    const { proc, table } = mac({ ARROXY_HEAVY_SLOTS: "1" });
-    const killed = proc(301);
-    await take(killed.w, "vitest");
-    killed.end();
-    const next = proc(302);
-    expect(await take(next.w, "vitest")).toBeDefined();
-    // Its PID taken again after a reboot: the same number, another start.
-    table.set(302, table.get(302)! + 60);
-    const after = proc(303);
-    expect(await take(after.w, "typecheck")).toBeDefined();
-  });
-
-  test("a slot handed to another process stays held while that process runs, and is free when it ends", async () => {
-    const { proc } = mac({ ARROXY_HEAVY_SLOTS: "1" });
-    const script = proc(401);
-    const vm = proc(402);
-    const slot = (await take(script.w, "gate-tart mac-arm64")) as Slot;
-    slot.pass(402);
-    script.end();
-    const other = proc(403);
-    const waiting = take(other.w, "vitest");
-    expect(await settled(waiting)).toBe(false);
-    vm.end();
-    expect(await waiting).toBeDefined();
   });
 
   test("a slot handed to a process with a higher PID keeps its place ahead of a ticket of the same number", async () => {
@@ -198,15 +148,20 @@ describe("the heavy-work limit", () => {
 
   test.each([
     ["Linux", { platform: "linux" as const }],
-    ["Windows", { platform: "win32" as const }],
-    ["CI", { env: { CI: "true", ARROXY_HEAVY_SLOTS: "1" } }],
     ["a macOS VM", { inVm: () => true }],
-  ])("does nothing on %s: no wait, whatever the slots and the load", async (_, own) => {
-    const { proc, m, dir } = mac({ ARROXY_HEAVY_SLOTS: "1" });
-    await take(proc(701).w, "vitest");
-    m.load = 99;
-    const here = proc(702, own);
-    expect(await take(here.w, "vitest")).toBeUndefined();
-    expect(fs.readdirSync(join(dir, "tickets"))).toHaveLength(1);
-  });
+  ])(
+    "holds on %s whose folder has the machine's opt-in, as on a Mac, but never in CI",
+    async (_, own) => {
+      const { proc, dir } = mac({ ARROXY_HEAVY_SLOTS: "1" });
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(join(dir, OPT_IN), "");
+      const held = await take(proc(701, own).w, "vitest");
+      const waits = take(proc(702, own).w, "vitest");
+      expect(await settled(waits)).toBe(false);
+      held?.release();
+      (await waits)?.release();
+      const ci = proc(703, { ...own, env: { CI: "true", ARROXY_HEAVY_SLOTS: "1" } });
+      expect(await take(ci.w, "vitest")).toBeUndefined();
+    },
+  );
 });

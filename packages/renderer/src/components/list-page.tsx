@@ -8,10 +8,11 @@
 // into beside the list stays open when the room shrinks; and Back gives focus
 // to the list's picked row. A `head`, such as the list's search, stays in
 // sight over the list and over the page that covers it.
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useContext, useRef } from "react";
 import { BackButton, escapeIsFree } from "@/components/pane";
 import { selectedRowOf } from "@/components/list-grid";
 import { useCover } from "@/components/split";
+import { Covered } from "@/components/cover";
 import { useCommand } from "@/commands/dispatch";
 import { cn } from "@/lib/utils";
 
@@ -54,12 +55,14 @@ export function ListPage({
 }) {
   const pageEl = useRef<HTMLElement>(null);
   // A page covering the list takes its focus, and Back gives it to the picked row.
-  const { ref, beside, form, mainProps } = useCover({
+  const { ref, beside, form, mainProps, cover } = useCover({
     mainMin: listWidth,
     open,
     page: () => pageEl.current,
     home: () => selectedRowOf(mainProps.ref.current)?.focus(),
   });
+  // A page over the list, or one over the screen around it, as `Split`'s.
+  const outer = useContext(Covered);
   const covered = form === "page";
   useCommand("pane.close", onBack, { enabled: () => covered && escapeIsFree() });
   // Both always, in the same places, so neither remounts as the room changes:
@@ -84,7 +87,9 @@ export function ListPage({
           mainProps.className,
         )}
       >
-        {list(beside ? "follows" : "one")}
+        <Covered.Provider value={cover ?? outer}>
+          {list(beside ? "follows" : "one")}
+        </Covered.Provider>
       </div>
       {/* Focus lands on the page itself, so its name is heard and Tab goes on to Back;
           it stays focusable beside, so focus on it survives the room growing. */}

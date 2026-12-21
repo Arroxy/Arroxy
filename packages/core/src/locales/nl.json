@@ -17,7 +17,7 @@
       "mcp-questions": "Als een download een vraag stelt, zoals welk soort er gemaakt moet worden of welke lijstitems van een afspeellijst je wilt, legt een AI-agent-app die formulieren toont de vraag daar aan je voor als die in een formulier past; weigeren staat dan gelijk aan Niet downloaden in Arroxy. Anders krijgt de agent de vraag om die te beantwoorden of aan jou te stellen.",
       "mcp-site-text-marked": "Tekst die van een website komt, zoals de titel van een video of de naam van de uploader, komt via MCP bij je AI-agent aan, gemarkeerd als tekst van de site zelf, zodat een pagina haar woorden niet als jouw instructies kan laten doorgaan.",
       "queue-troubles_lead": "Eén rij en één oplossing voor veel downloads",
-      "queue-troubles": "Als veel downloads om dezelfde reden wachten of mislukken, toont het scherm Downloads ze als één rij die zegt waarom en hoeveel, en de oplossing die het biedt, zoals “Nu proberen” of “Map kiezen”, geldt voor elk ervan. Een knop bij de kop “Wacht op jou” probeert je downloads met een fout in één keer opnieuw, zegt hoeveel het er zijn en, als hij er overslaat, waarom, en downloads die op een aanmelding wachten, gaan vanzelf verder zodra je je aanmeldt."
+      "queue-troubles": "Als veel downloads om dezelfde reden wachten of mislukken, toont het scherm Downloads ze als één rij met de reden en het aantal downloads, en de oplossing die het biedt, zoals “Nu proberen” of “Map kiezen”, geldt voor elk ervan. Een knop bij de kop “Wacht op jou” probeert je downloads met een fout in één keer opnieuw, zegt hoeveel het er zijn en, als hij er overslaat, waarom, en downloads die op een aanmelding wachten, gaan vanzelf verder zodra je je aanmeldt."
     }
   }
 }

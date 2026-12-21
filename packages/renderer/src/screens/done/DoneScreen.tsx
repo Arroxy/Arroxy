@@ -135,8 +135,14 @@ export function DoneScreen({
         : v === "done"
           ? finished
           : (counts[v] ?? 0);
-  // The sites with downloads under the filter and span, as the core counts them.
-  const tally = useTally(atSites ? setsOf(view, where) : [], "site", atSites ? changes : undefined);
+  // The sites with downloads under the filter and span, as the core counts them, for the list
+  // of sites; else the sites of the rows shown, a list's own row among them, for whether a row
+  // names its own. One site's own downloads never name it.
+  const tally = useTally(
+    atSites ? setsOf(view, where) : site === undefined ? [of] : [],
+    "site",
+    site === undefined ? changes : undefined,
+  );
   const sites = tally === undefined ? undefined : sitesOf(tally, x.name.site);
   const found = sites === undefined ? [] : matching(sites, find, x.name.site);
   // The last set read stays in view while another filter's first page comes, but not another
@@ -198,6 +204,12 @@ export function DoneScreen({
     read?.more ? changes : undefined,
   );
   const inLast = lastCount && Object.values(lastCount).reduce((n, c) => n + c.count, 0);
+  // A row names its site only where the set shown holds more than one, as the core counts
+  // them; while another set's count is on its way, the last answer stands, so the rows' lines
+  // don't change at every filter.
+  const severalSites = useRef(false);
+  if (tally !== undefined) severalSites.current = Object.keys(tally).length > 1;
+  const omitSite = site !== undefined || !severalSites.current;
   // Few downloads of a site sit on nearly as many days: no heading then, each row says its day.
   const sparse =
     site !== undefined && read !== undefined && !read.more && days.length > records.length / 2;
@@ -209,7 +221,7 @@ export function DoneScreen({
             label: x.t("done.label"),
             tasks: days.flatMap((d) => d.tasks),
             dated: true,
-            omitSite: true,
+            omitSite,
             count: null,
           },
         ]
@@ -218,7 +230,7 @@ export function DoneScreen({
           label: dayName(d.at),
           tasks: d.tasks,
           byDay: true,
-          ...(site === undefined ? {} : { omitSite: true }),
+          omitSite,
           // While the rows shown are the last set's, no count is the new set's.
           count:
             read === undefined

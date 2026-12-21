@@ -22,8 +22,11 @@ import { ChevronLeft, ChevronRight, Download, Hand, ListPlus } from "lucide-reac
 import { Badge } from "@/components/ui/badge";
 import { PathEnd } from "@/components/coded";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
-import type { Ticks } from "@/view/ticks";
+import { fromAnswer } from "@/view/ticks";
+import { inDownloadsOf } from "@/view/again";
+import { useActionText } from "@/view/action";
+import { useGo } from "@/view/nav";
+import { VerdictNote } from "@/screens/queue/PasteRow";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { type Action, type Task, usePaste, useStore } from "@/store";
@@ -37,7 +40,7 @@ import {
   useLayerName,
   useValueText,
 } from "@/screens/choices/ChoiceEditor";
-import { EverydayChoices, everyday } from "@/screens/choices/EverydayChoices";
+import { EverydayChoices } from "@/screens/choices/EverydayChoices";
 import {
   arroxys,
   beneathFrom,
@@ -64,7 +67,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { SaveOffer } from "@/screens/choices/SaveOffer";
 import { useTaskDetail } from "@/view/detail";
 import { useMakeDefault } from "@/view/makeDefault";
-import { FormatsPicker, TracksPicker } from "./FormatsPicker";
+import { FormatsPicker, type FormatsPickerProps, pickedLine, TracksPicker } from "./FormatsPicker";
 import { PartPicker } from "./PartPicker";
 import { MissingPicker } from "./MissingPicker";
 import { type EntriesPick, EntryList } from "./EntryList";
@@ -122,24 +125,14 @@ const savedPicks = (q: Question): ReadonlyArray<Pick | undefined> => {
       return typeof saved.pick?.missing === "string" ? { value: saved.pick.missing } : undefined;
     const keep = saved.pick?.keep;
     if (p._tag !== "entries" || !p.list || keep === undefined) return undefined;
-    const ids = (k: ReadonlyArray<unknown>) =>
-      k.every((e) => typeof e === "string") ? (k as ReadonlyArray<string>) : undefined;
-    const ticks: Ticks | undefined =
-      keep === "none"
-        ? { from: "none", turned: new Map() }
-        : Array.isArray(keep)
-          ? (() => {
-              const on = ids(keep);
-              return on && { from: "none", turned: new Map(on.map((id) => [id, true])) };
-            })()
-          : (() => {
-              const off = ids((keep as { readonly allBut: ReadonlyArray<unknown> }).allBut);
-              return off && { from: "preselection", turned: new Map(off.map((id) => [id, false])) };
-            })();
+    const kept = saved.pick?.again;
+    const again = Array.isArray(kept) ? kept.filter((e): e is string => typeof e === "string") : [];
+    const ticks = fromAnswer(keep, again);
     return ticks === undefined
       ? undefined
       : {
           value: keep,
+          again,
           state: { ticks, profiles: "one", given: new Map() },
         };
   });
@@ -182,6 +175,8 @@ export function QuestionView({
 }) {
   const s = useStore();
   const x = useText();
+  const go = useGo();
+  const actionText = useActionText();
   const unsavedText = useUnsavedText();
   const show = useValueText();
   const choicesId = useId();
@@ -214,8 +209,6 @@ export function QuestionView({
   // Undo remounts the pickers at the preselection.
   const [round, setRound] = useState(0);
   const [choicesOpen, setChoicesOpen] = useState(false);
-  // The choice the person last put focus in, a prompt's index: where they are among the asked.
-  const [at, setAt] = useState<number | undefined>(undefined);
   const set = (i: number) => (p: Pick) => setPicks(Object.assign([...picks], { [i]: p }));
   // A choice changed after formats were picked that steers what the core picks
   // picks them again (`repicks`): the picture's exact format goes, a sound
@@ -282,9 +275,7 @@ export function QuestionView({
       return;
     const language = (part: string) => {
       const l = q.offer?.parts.find((p) => p.id === part)?.language;
-      return l === undefined
-        ? x.t("picker.unknownLanguage")
-        : (new Intl.DisplayNames([x.lang], { type: "language" }).of(l) ?? l);
+      return l === undefined ? x.t("picker.unknownLanguage") : x.name.language(l);
     };
     setRepicked(
       [
@@ -395,6 +386,11 @@ export function QuestionView({
     readonly how: Action;
   }>();
   const [problem, setProblem] = useState<ReactNode>();
+  // The copy in Downloads the last answer would have made again, and the core's offer to all the same.
+  const [copy, setCopy] = useState<{
+    readonly of: Task["ref"]["id"];
+    readonly again?: Action | undefined;
+  }>();
   const added = picks.find((p) => p?.count !== undefined)?.count;
   const discard = q.actions.find((a) => a.code === "discard");
   const answer = q.answer ?? q.actions.find((b) => b.code === "accept");
@@ -596,6 +592,7 @@ export function QuestionView({
     lastAsked.current = askedOf;
     setSized(undefined);
     setProblem(undefined);
+    setCopy(undefined);
   }, [askedOf]);
   // Back from the ask returns focus to Download, which it stood in for.
   const downloadAt = useRef<HTMLSpanElement>(null);
@@ -613,12 +610,35 @@ export function QuestionView({
     if (!how) return done();
     setSending(true);
     setProblem(undefined);
+    setCopy(undefined);
     try {
       const f = fillsOf(how);
       const r = await s.send(how, yes && asking ? [...f, ...sizeYes(how, asking)] : f);
       const size = sizeSkipped(r);
       if (size) return setSized({ size, fills: askedOf, how });
+      // Taking a video a task in Downloads makes: that copy, and the core's Download again.
+      const of = inDownloadsOf(r)[0];
+      if (of !== undefined)
+        return setCopy({
+          of,
+          again: r?.results
+            .flatMap((k) => k.actions ?? [])
+            .find((a) => a.code === "download_again" || a.code === "download_again_paused"),
+        });
       const why = unsavedIn(r);
+      if (why) return setProblem(unsavedText(why));
+      done();
+    } catch (e) {
+      setProblem(unsavedText(unsavedBy(e)));
+    } finally {
+      setSending(false);
+    }
+  };
+  const downloadAgain = async (again: Action) => {
+    setSending(true);
+    setCopy(undefined);
+    try {
+      const why = unsavedIn(await s.send(again));
       if (why) return setProblem(unsavedText(why));
       done();
     } catch (e) {
@@ -773,50 +793,34 @@ export function QuestionView({
   const leftover = (quiet ? review : review.filter(({ p }) => !drawn(p))).filter(
     ({ i }) => !(partPicked && i === cutAt),
   );
-  // Every choice the question shows now, open or a row, but the exact subtitle tracks and a cut
-  // the part picker answers.
-  // In the order the pane shows them: what is open, then the rows in the editor's order, then
-  // the choices under Choices, which the editor doesn't draw.
-  const rowOrder: ReadonlyArray<string> = [
-    ...everyday,
-    ...choiceGroups
-      .flatMap((g) => g.rows.map((r) => r.key as string))
-      .filter((k) => !everyday.includes(k as Key)),
-  ];
-  const rowAt = (i: number) => {
-    const p = q.prompts[i]!;
-    return p._tag === "choice" ? rowOrder.indexOf(p.choice) : -1;
-  };
-  const rank = (i: number) =>
-    layout.open.includes(i) ? 0 : leftover.some((l) => l.i === i) ? 2 : 1;
-  const steps = [...new Set([...layout.open, ...layout.review, ...askedAt])]
-    .filter((i) => {
-      const p = q.prompts[i]!;
-      // The formats picker holds the codec and Convert: no choice of their own to stop at.
-      return (
-        p._tag === "choice" &&
-        p.choice !== "subtitles.tracks" &&
-        !(partPicked && i === cutAt) &&
-        !(formatsAt >= 0 && pickerKeys.has(p.choice as Key))
-      );
-    })
-    .toSorted((a, b) => rank(a) - rank(b) || (rank(a) === 1 ? rowAt(a) - rowAt(b) : a - b));
-  const askedCount = steps.length;
-  const stepAt = at === undefined ? -1 : steps.indexOf(at);
-  // A choice the formats picked above set counts as changed, as its row's mark says, and so does
-  // one the picker holds, such as the codec, which is no step of its own.
-  const pickerHeld = q.prompts.flatMap((p, i) =>
-    formatsAt >= 0 && p._tag === "choice" && pickerKeys.has(p.choice as Key) ? [i] : [],
-  );
-  const stepsChanged = [...steps, ...pickerHeld].filter((i) => {
-    const p = q.prompts[i]!;
-    return changed.includes(i) || (p._tag === "choice" && p.choice in fromPicks);
-  }).length;
-  const where = `${
-    stepAt >= 0
-      ? x.t("question.progress.at", { n: stepAt + 1, total: askedCount })
-      : x.t("question.progress.total", { total: askedCount })
-  } · ${x.t("question.progress.changed", { count: stepsChanged })}`;
+  // The formats picker, while the question shows it: its footer says what Download makes.
+  const picker: FormatsPickerProps | undefined =
+    formatsPrompt && layout.open.includes(formatsAt)
+      ? {
+          p: formatsPrompt,
+          tracks: q.prompts.find(
+            (t): t is ChoicePrompt => t._tag === "choice" && t.choice === "subtitles.tracks",
+          ),
+          offer: {
+            formats: offered,
+            parts: q.offer?.parts ?? [],
+            ...(q.offer?.vr ? { vr: true } : {}),
+          },
+          planned: q.plan?.planned[0],
+          profile,
+          // The dot: the exact formats the profile asks for, else what its quality rule picks.
+          dots: Object.keys(picksOf(formatsPrompt.preselected)).length
+            ? picksOf(formatsPrompt.preselected)
+            : plannedPicks(ruled ?? q.plan?.planned[0]?.picks ?? []),
+          drafted,
+          size: ofNow?.size,
+          value: answerValue,
+          slot: answerSlot,
+          acts: answerActs,
+          onChoices: setChoices,
+          codec: codecOf(),
+        }
+      : undefined;
   // With a profile for all of them, the choices about items asked are still offered, and say
   // that only what is changed here holds over that profile: see `forAll`.
   const readsProfile =
@@ -842,49 +846,68 @@ export function QuestionView({
     : asking
       ? { note: ask.words, actions: ask.buttons }
       : {
-          note: problem ? (
-            <span role="alert" className="text-destructive">
-              {problem}
-            </span>
-          ) : planFailed && added !== 0 ? (
-            <span className="flex flex-col items-start gap-1.5">
-              <span role="alert">{x.t("question.planFailed")}</span>
-              <Button
-                size="xs"
-                variant="outline"
-                disabled={draftWait.waiting}
-                onClick={draftWait.retry}
-              >
-                {x.t("choices.askAgain")}
-              </Button>
-            </span>
-          ) : per?.length ? (
-            <ProfileCounts
-              lang={x.lang}
-              more={(left) => x.t("chooser.moreProfiles", { count: left })}
-              // A removed profile's name went with it, so two read as one.
-              groups={per
-                .filter((g, i) => !g.gone || per.findIndex((h) => h.gone) === i)
-                .map((g) => {
-                  if (g.gone) return { text: x.t("chooser.profileGone"), count: g.count };
-                  const named = g.rest ? base : g.profile;
-                  const name = named === undefined ? "" : profileNameOf(x.t, s.profiles, named);
-                  return {
-                    count: g.count,
-                    text:
-                      g.count !== undefined
-                        ? x.t("chooser.withProfile", { count: g.count, profile: name })
-                        : g.rest
-                          ? x.t("chooser.restWithProfile", { profile: name })
-                          : x.t("chooser.someWithProfile", { profile: name }),
-                  };
-                })}
-            />
-          ) : added === 0 ? (
-            x.t("question.nothingYet")
-          ) : quiet ? undefined : (
-            x.t("question.asked", { when: x.relative(q.opened) })
-          ),
+          // What Download makes while the formats show, with what else the pane has to say
+          // under it, else that, else when the question was asked.
+          note:
+            stacked(
+              picker ? (
+                <span className="text-foreground" aria-live="polite">
+                  {pickedLine(x, picker)}
+                </span>
+              ) : undefined,
+              problem ? (
+                <span role="alert" className="text-destructive">
+                  {problem}
+                </span>
+              ) : copy ? (
+                <span role="status">
+                  <VerdictNote
+                    v={{ _tag: "in_downloads", task: copy.of }}
+                    show={(task) => go("queue", { task })}
+                    again={
+                      copy.again && !sending ? () => void downloadAgain(copy.again!) : undefined
+                    }
+                    againText={copy.again && actionText(copy.again)}
+                  />
+                </span>
+              ) : planFailed && added !== 0 ? (
+                <span className="flex flex-col items-start gap-1.5">
+                  <span role="alert">{x.t("question.planFailed")}</span>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    disabled={draftWait.waiting}
+                    onClick={draftWait.retry}
+                  >
+                    {x.t("choices.askAgain")}
+                  </Button>
+                </span>
+              ) : per?.length ? (
+                <ProfileCounts
+                  lang={x.lang}
+                  more={(left) => x.t("chooser.moreProfiles", { count: left })}
+                  // A removed profile's name went with it, so two read as one.
+                  groups={per
+                    .filter((g, i) => !g.gone || per.findIndex((h) => h.gone) === i)
+                    .map((g) => {
+                      if (g.gone) return { text: x.t("chooser.profileGone"), count: g.count };
+                      const named = g.rest ? base : g.profile;
+                      const name = named === undefined ? "" : profileNameOf(x.t, s.profiles, named);
+                      return {
+                        count: g.count,
+                        text:
+                          g.count !== undefined
+                            ? x.t("chooser.withProfile", { count: g.count, profile: name })
+                            : g.rest
+                              ? x.t("chooser.restWithProfile", { profile: name })
+                              : x.t("chooser.someWithProfile", { profile: name }),
+                      };
+                    })}
+                />
+              ) : added === 0 ? (
+                x.t("question.nothingYet")
+              ) : undefined,
+            ) ?? (quiet ? undefined : x.t("question.asked", { when: x.relative(q.opened) })),
           actions: (
             <span ref={downloadAt} className="contents">
               <SplitButton
@@ -947,20 +970,7 @@ export function QuestionView({
         };
   return frame(
     // Right under the header, with nothing said above it, the header's border is its top.
-    <div
-      className={cn("flex flex-col gap-4 border-t p-3 [:empty+&]:border-t-0")}
-      key={round}
-      onFocusCapture={(e) => {
-        const el =
-          e.target instanceof Element ? e.target.closest("[data-prompt], [data-asked]") : null;
-        const i = el?.hasAttribute("data-prompt")
-          ? Number(el.getAttribute("data-prompt"))
-          : el
-            ? choiceAt(el.getAttribute("data-asked") ?? "")
-            : -1;
-        if (i >= 0) setAt(i);
-      }}
-    >
+    <div className={cn("flex flex-col gap-4 border-t p-3 [:empty+&]:border-t-0")} key={round}>
       {/* Download's key works anywhere in the pane, its fields and rows included, while the button would; held for the paste, there is none. */}
       <PaneCommand
         id="pane.download"
@@ -968,26 +978,15 @@ export function QuestionView({
         enabled={() => !holds && !!answer && !held && !sending && asking === undefined}
       />
       {askedAt.length ? (
+        // What to do, never how many choices: each is filled with its suggestion already.
         <p className="flex items-start gap-2 text-sm">
           <Hand aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
-          <span>{x.t("question.asks", { count: askedCount })}</span>
+          <span>{x.t(picker ? "question.pickQuality" : "question.checkChoices")}</span>
         </p>
-      ) : null}
-      {askedAt.length && askedCount > 1 ? (
-        // Pinned under the header while the choices scroll by, so the place is always in view.
-        <Progress
-          value={stepAt + 1}
-          max={askedCount}
-          aria-label={x.t("question.progress.name")}
-          getAriaValueText={() => where}
-          className="sticky top-0 z-10 -mx-3 -mt-3 gap-1 border-b bg-background px-3 py-2 text-xs text-muted-foreground"
-        >
-          <span className="w-full">{where}</span>
-        </Progress>
       ) : null}
       {q.prompts.map((p, i) =>
         !layout.open.includes(i) ? null : (
-          <div key={i} className="contents" data-prompt={i}>
+          <div key={i} className="contents">
             {p._tag === "unknown" ? (
               <p key={i} className="text-sm">
                 {p.message ?? p.tag}
@@ -1025,34 +1024,8 @@ export function QuestionView({
                 onPick={set(i)}
                 preset={composed(i)}
               />
-            ) : p.choice === "quality.formats" ? (
-              <FormatsPicker
-                key={i}
-                p={p}
-                tracks={q.prompts.find(
-                  (t): t is ChoicePrompt => t._tag === "choice" && t.choice === "subtitles.tracks",
-                )}
-                offer={{
-                  formats: offered,
-                  parts: q.offer?.parts ?? [],
-                  ...(q.offer?.vr ? { vr: true } : {}),
-                }}
-                planned={q.plan?.planned[0]}
-                profile={profile}
-                // The dot: the exact formats the profile asks for, else what its quality rule picks.
-                dots={
-                  Object.keys(picksOf(p.preselected)).length
-                    ? picksOf(p.preselected)
-                    : plannedPicks(ruled ?? q.plan?.planned[0]?.picks ?? [])
-                }
-                drafted={drafted}
-                size={ofNow?.size}
-                value={answerValue}
-                slot={answerSlot}
-                acts={answerActs}
-                onChoices={setChoices}
-                codec={codecOf()}
-              />
+            ) : p.choice === "quality.formats" && picker ? (
+              <FormatsPicker key={i} {...picker} />
             ) : p.choice === "section.range" && !p.options ? (
               <PartPicker
                 key={i}
@@ -1176,7 +1149,6 @@ export function QuestionView({
             {leftover.map(({ p, i }) => (
               <ReviewRow
                 key={i}
-                step={i}
                 p={p}
                 value={picks[i] ? picks[i]!.value : p.preselected}
                 changed={changed.includes(i)}
@@ -1410,7 +1382,7 @@ function TaskChoicesOf({
         <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
           <span className="size-1.5 rounded-full bg-primary" aria-hidden />
           {answer.named.size ? x.t("question.changed", { count: answer.named.size }) : null}
-          <Button variant="link" size="xs" className="px-0" onClick={back}>
+          <Button variant="outline" size="xs" onClick={back}>
             {x.t("question.undoChanges")}
           </Button>
         </p>
@@ -1433,15 +1405,12 @@ export function inlineFrame(body: ReactNode, foot?: PaneFoot) {
 
 // One asked choice in the review: its name and value, opening in place.
 function ReviewRow({
-  step,
   p,
   value,
   changed,
   text,
   onPick,
 }: {
-  /** The prompt's index, which the question's progress line follows focus by. */
-  step: number;
   p: ChoicePrompt;
   value: unknown;
   changed: boolean;
@@ -1453,7 +1422,7 @@ function ReviewRow({
   const known = x.has(codeKey("value", `ChoiceKey.${p.choice}`));
   const option = p.options?.find((o) => same(o.value, value));
   return (
-    <li data-prompt={step}>
+    <li>
       <Button
         size="block"
         variant="ghost"
@@ -1623,3 +1592,14 @@ function NameAnswer({
     />
   );
 }
+
+/** Two footer notes as one, the second on a line under the first; either alone as it is. */
+const stacked = (first: ReactNode, second: ReactNode): ReactNode =>
+  first && second ? (
+    <span className="flex flex-col gap-1">
+      {first}
+      {second}
+    </span>
+  ) : (
+    (first ?? second ?? undefined)
+  );

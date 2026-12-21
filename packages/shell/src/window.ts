@@ -10,13 +10,14 @@ import * as path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { BrowserWindow, ipcMain, net, protocol, shell, type WebFrameMain } from "electron";
 import type { ShellBridge } from "@arroxy/client/bridge";
-import type { ExploreBridge } from "@arroxy/client/explore";
+import type { ExploreBridge, ExploreToastEvent } from "@arroxy/client/explore";
 import type { Endpoint } from "@arroxy/client/websocket";
 import { tokenProver } from "@arroxy/client/session";
 import { RENDERER_ORIGIN, RENDERER_SCHEME } from "@arroxy/contract/handshake";
 import { readDiscovery } from "@arroxy/os/discovery";
 import { runsTranslated } from "@arroxy/os/translated";
 import { webPage } from "./opening.ts";
+import { failureSaid } from "./say.ts";
 
 // Before the app is ready: the scheme is a standard, secure origin of its own.
 export const registerScheme = () =>
@@ -86,7 +87,7 @@ type Ops<T> = {
 type Members = {
   readonly "arroxy:command": ShellBridge["command"];
   readonly "arroxy:app": Omit<ShellBridge["app"], "on">;
-  readonly "arroxy:explore": Omit<ExploreBridge, "on">;
+  readonly "arroxy:explore": Omit<ExploreBridge, "on" | "onToast">;
 };
 
 // The channels `answerRenderer` answers: each as the one member it serves.
@@ -123,11 +124,23 @@ export type Channels = Single & { readonly [C in keyof Members]: Ops<Members[C]>
 // promise of it.
 type Answer<F> = F extends (...a: never) => infer R ? Awaited<R> | Promise<Awaited<R>> : never;
 
-// Answers `channel` for the renderer's own window only.
+// Answers `channel` for the renderer's own window only: its top frame, in
+// the window's own page, never in a view inside it, such as Explore's toast
+// layer, which shows the renderer's origin too.  Every failure leaves here
+// in the window's language (`failureSaid`), the one place a shell failure
+// is worded for it.
 const handle = (channel: keyof Channels, handler: (...args: ReadonlyArray<unknown>) => unknown) =>
-  ipcMain.handle(channel, (event, ...args: ReadonlyArray<unknown>) => {
-    if (!isRenderer(event.senderFrame)) throw new Error("Only Arroxy's own window may ask");
-    return handler(...args);
+  ipcMain.handle(channel, async (event, ...args: ReadonlyArray<unknown>) => {
+    if (
+      !isRenderer(event.senderFrame) ||
+      BrowserWindow.fromWebContents(event.sender)?.webContents !== event.sender
+    )
+      throw new Error("Only Arroxy's own window may ask");
+    try {
+      return await handler(...args);
+    } catch (e) {
+      throw failureSaid(e);
+    }
   });
 
 /**
@@ -174,6 +187,7 @@ export type Told = {
   // A press of the shortcut while the wizard tries it: no payload.
   readonly "arroxy:hotkey-caught": undefined;
   readonly "arroxy:explore-state": Heard<ExploreBridge>;
+  readonly "arroxy:explore-toast": ExploreToastEvent;
   readonly "arroxy:clipboard": Heard<ShellBridge["clipboard"]>;
   readonly "arroxy:menu": Heard<ShellBridge["menu"]>;
 };

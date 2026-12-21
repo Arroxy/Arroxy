@@ -4,30 +4,47 @@ import { AddReport } from "@arroxy/contract/calls";
 import type { Read } from "@arroxy/contract/codec";
 import { read } from "@arroxy/contract/decode";
 import type { Action, AddPayload, Toast } from "@/store";
+import { CallRefused } from "@arroxy/client/live";
 import { unsavedBy } from "./refused";
+
+type Skip = Read<typeof AddReport>["skipped"][number];
 
 /**
  * Sends an add through `call`, the core's `add`, and says what it did: the
- * tasks it made and `addToast`'s words for its report.  A refusal added
- * nothing, and its problems say why; anything else, such as the connection
- * closing after the call went out, leaves it unknown whether the core
- * stored the add.  Never rejects.
+ * tasks it made, the add, the links it skipped and `addToast`'s words for
+ * its report.  A refusal added nothing, and its problems say why; anything
+ * else, such as the connection closing after the call went out, leaves it
+ * unknown whether the core stored the add.  Never rejects.
  */
 export const sendAdd = async (
   call: (payload: AddPayload) => Promise<unknown>,
   payload: AddPayload,
   quiet: boolean,
-): Promise<{ readonly ids: ReadonlyArray<string>; readonly said?: Omit<Toast, "id"> }> => {
+  shown: ReadonlySet<string> = new Set(),
+): Promise<{
+  readonly ids: ReadonlyArray<string>;
+  readonly add?: string;
+  readonly skipped?: ReadonlyArray<Skip>;
+  readonly said?: Omit<Toast, "id">;
+}> => {
   try {
     const r = read(AddReport, await call(payload));
-    const said = addToast(payload, r, quiet);
-    return { ids: r.tasks.map((x) => x.ref.id), ...(said ? { said } : {}) };
+    const said = addToast(payload, r, quiet, shown);
+    return {
+      ids: r.tasks.map((x) => x.ref.id),
+      ...(r.add ? { add: r.add.key } : {}),
+      skipped: r.skipped,
+      ...(said ? { said } : {}),
+    };
   } catch (e) {
-    const why = unsavedBy(e);
+    // Only a refusal says the core stored nothing.
+    const why = e instanceof CallRefused ? unsavedBy(e) : undefined;
     return {
       ids: [],
       said:
-        "lines" in why ? { key: "toast.notAdded", lines: why.lines } : { key: "toast.addUnknown" },
+        why !== undefined && "lines" in why
+          ? { key: "toast.notAdded", lines: why.lines }
+          : { key: "toast.addUnknown" },
     };
   }
 };
@@ -40,14 +57,18 @@ export const sendAdd = async (
  * repeating one of them (a paste's rows), so nothing unless something else
  * was skipped or noticed; then how many links it left out, else how many
  * it looked up, which the caller keeps in sight, since it is the only
- * place a link left out shows.
+ * place a link left out shows.  `shown`: the skips the caller says itself,
+ * such as `in_downloads` under its Download, which the toast leaves out; an
+ * add that made nothing and has nothing else to say gets no toast.
  */
 export const addToast = (
   p: AddPayload,
   r: Read<typeof AddReport>,
   quiet: boolean,
+  shown: ReadonlySet<string> = new Set(),
 ): Omit<Toast, "id"> | undefined => {
-  const skipped = r.skipped.flatMap((k) => {
+  const told = r.skipped.filter((k) => !shown.has(k.code));
+  const skipped = told.flatMap((k) => {
     if (quiet && k.code === "repeat") return [];
     const at = k.path?.[0] === "inputs" ? p.inputs[Number(k.path[1])] : undefined;
     const about = at?._tag === "link" ? at.url : at?._tag === "file" ? at.path : undefined;
@@ -72,6 +93,8 @@ export const addToast = (
   }));
   const lines = [...skipped, ...noticed];
   const actions = r.notices.flatMap((n) => n.actions) as ReadonlyArray<Action>;
+  if (r.tasks.length === 0 && told.length < r.skipped.length && lines.length === 0)
+    return undefined;
   const more = {
     ...(lines.length ? { lines } : {}),
     ...(actions.length ? { actions } : {}),

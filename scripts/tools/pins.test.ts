@@ -51,6 +51,34 @@ it("sources.json holds a source only for a tool and version pins.json pins", () 
     expect(pins[tool]?.version, `${tool}'s pin`).toBe(source.version);
 });
 
+// A redirector sends each fetch to a mirror it draws then, so whether a
+// build can fetch a file rests on hosts no one picked: one drawn mirror that
+// serves an incomplete certificate chain fails the whole build.  The SHA-256
+// keeps any host honest, so a file is fetched from a host that serves it
+// itself.
+const redirectors: Record<string, string> = {
+  "ftpmirror.gnu.org": "ftp.gnu.org",
+  "download.savannah.gnu.org": "download-mirror.savannah.gnu.org",
+  "download.savannah.nongnu.org": "download-mirror.savannah.gnu.org",
+  "downloads.sourceforge.net":
+    "the project's git or Subversion on git.code.sf.net or svn.code.sf.net",
+};
+const urlsIn = (value: unknown): string[] =>
+  typeof value !== "object" || value === null
+    ? []
+    : Object.entries(value).flatMap(([key, v]) =>
+        key === "url" && typeof v === "string" ? [v] : urlsIn(v),
+      );
+
+it("pins.json and sources.json fetch no file through a redirector that draws a mirror per fetch", () => {
+  const urls = [...urlsIn(pins), ...urlsIn(sources)];
+  expect(urls.length).toBeGreaterThan(0);
+  for (const url of urls) {
+    const host = new URL(url).host;
+    expect(redirectors[host], `${url}: fetch it from ${redirectors[host]}`).toBeUndefined();
+  }
+});
+
 // A pin's environment names files of the archive by `${dir}`: one the archive
 // lacks makes the variable point at nothing, and a setting like OPENSSL_CONF
 // then fails open, so each is a file the pin's `files` names, which build.ts

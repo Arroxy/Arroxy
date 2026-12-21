@@ -159,7 +159,10 @@ export function ProfileSwitcher({
         /** How many downloads the pick covers, when counted; the popover says so. */
         readonly downloads?: number | undefined;
         /** Where the profile came from, after its name on the button. */
-        readonly chip?: { readonly text: string; readonly site: boolean } | undefined;
+        /** `quiet`: named only to screen readers, where something beside the button says it, as the add bar's Remember box does. */
+        readonly chip?:
+          | { readonly text: string; readonly site: boolean; readonly quiet?: boolean }
+          | undefined;
         /** The popover's title and what a pick reaches, in place of the counted ones. */
         readonly title?: string | undefined;
         readonly scope?: ReactNode;
@@ -237,13 +240,19 @@ export function ProfileSwitcher({
           </TooltipTrigger>
           {/* Beside the card, flipping to the other side where there is no room:
             below, it would cover the cards under it; above, the first row's would
-            cover the sentence that says whom the pick reaches. A physical side, mirrored by
-            hand: Base UI isn't told the page's direction, so inline-end is always the right. */}
+            cover the sentence that says whom the pick reaches. */}
           <TooltipContent
-            side={x.dir === "rtl" ? "left" : "right"}
+            side="inline-end"
             className="max-w-sm flex-col items-start gap-1.5 p-3 text-start"
           >
             <p className="font-medium">{qName}</p>
+            {/* The row's dot, named in words (DESIGN.md, "Compact state markers"). */}
+            {q.builtIn && q.modified ? (
+              <p className="flex items-center gap-1.5">
+                <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-primary" />
+                {x.t("profiles.modified")}
+              </p>
+            ) : null}
             {sets.length ? (
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5">
                 {sets.map(([k, l]) => (
@@ -278,16 +287,20 @@ export function ProfileSwitcher({
           trigger ??
           (once ? (
             <Button
+              data-names
               variant="ghost"
               className={cn(
                 "h-8 min-w-0 shrink justify-start gap-2 px-2 text-start aria-expanded:bg-muted",
-                own?.chip?.site === true && "rounded-full border border-site/50 bg-site/5",
+                own?.chip?.site === true &&
+                  !own.chip.quiet &&
+                  "rounded-full border border-site/50 bg-site/5",
               )}
             />
           ) : (
+            // A picker of one value is a field: 8 px corners (DESIGN.md, Shapes).
             <Button
               variant="outline"
-              className="min-w-0 flex-1 shrink justify-start gap-2 rounded-full px-3 text-start font-normal"
+              className="min-w-0 flex-1 shrink justify-start gap-2 rounded-md border-field px-3 text-start font-normal"
             />
           ))
         }
@@ -312,7 +325,7 @@ export function ProfileSwitcher({
             <bdi className="shrink-0 truncate font-medium" aria-hidden>
               {name}
             </bdi>
-            {own?.chip ? (
+            {own?.chip && !own.chip.quiet ? (
               <span
                 aria-hidden
                 className={cn(
@@ -419,10 +432,7 @@ export function ProfileSwitcher({
                     className="flex flex-col gap-0.5"
                   >
                     {g.group ? (
-                      <p
-                        aria-hidden
-                        className="px-2 text-[11px] font-medium tracking-wider text-muted-foreground uppercase"
-                      >
+                      <p aria-hidden className="px-2 text-xs font-medium text-muted-foreground">
                         {groupName(x.t, g.group)}
                       </p>
                     ) : null}
@@ -459,7 +469,7 @@ export function ProfileSwitcher({
           </Button>
           <Button
             size="sm"
-            variant="ghost"
+            variant="outline"
             onClick={() => {
               setOpen(false);
               go("profiles");
@@ -470,7 +480,7 @@ export function ProfileSwitcher({
           </Button>
           <Button
             size="sm"
-            variant="ghost"
+            variant="outline"
             className="ms-auto"
             onClick={() =>
               void s

@@ -1,0 +1,4 @@
+# The words' JSON files merge by key, so two branches that change different
+# strings never conflict in them (scripts/i18n/merge.ts).
+i18n/state/*.json merge=i18n
+packages/*/src/locales/*.json merge=i18n

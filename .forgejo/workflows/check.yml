@@ -1,0 +1,417 @@
+# The gate: the full suite, the journeys that run the real yt-dlp and
+# FFmpeg included, on the project's isolated runners:
+# Linux in a container, Windows 11 on the host of its own VM. A work
+# branch's push runs nothing: only the run on `queue` gates a landing.
+# It runs on a push to `queue` or `next` and on a run started by hand, on
+# Linux and Windows. Each runner resets
+# before every job, so each run installs its packages and builds a tools
+# cache of its own (scripts/ci-prepare.sh).
+# No `uses:` actions: the instance requires sign-in and the runner fetches
+# actions anonymously, so checkout is plain git with the job's own token.
+# A dispatch that asks for macOS runs the whole of it there alone, on the
+# Mac's Tart runner, for the release gate's step 1 (scripts/gate/gate.ts).
+# By hand, on any runner (macOS included), whole or one test: manual.yml.
+on:
+  push:
+    branches: [queue, next]
+  workflow_dispatch:
+    inputs:
+      system:
+        description: "Where the suite runs: Linux and Windows, as on queue, or macOS alone, for the release gate"
+        type: choice
+        options: [linux and windows, macos]
+        default: linux and windows
+# A dispatch on a work branch cancels any older run on that branch, whatever
+# its commit or system: a macOS dispatch cancels a Linux and Windows one.  A
+# group could tell them apart, but would make dispatches on `queue` wait for
+# each other.  A push cancels as Forgejo does by default; a dispatch
+# on `queue` (land's) or `next`, or on a commit by its hash (the release
+# gate's), cancels nothing.
+concurrency:
+  cancel-in-progress: ${{ github.event_name == 'push' || (startsWith(github.ref, 'refs/heads/') && github.ref_name != 'queue' && github.ref_name != 'next') }}
+jobs:
+  # What check runs, decided before it starts.
+  # Which runners: Linux always; Windows too on `queue`, `next` and a
+  # dispatch, in two jobs the two Windows VMs take side by side (see the
+  # check job), or, in a dispatch anywhere but `queue`, that the `windows-hunt` VM alone runs
+  # one after the other; macOS alone on a dispatch that asks for it, except on
+  # `queue`, where a dispatch is `pnpm land`'s and stands for a push.
+  # Forgejo expands a matrix written in the workflow before the `github`
+  # context has the ref, and a job skipped by its `if` still waits for a
+  # runner of its kind to skip it; a matrix from this job's output gives a
+  # run no job it doesn't need.  This job is also what check needs alone: a dynamic matrix whose needs include a skipped job is
+  # skipped with it.
+  # Whether at all: landing moves next to a commit whose run on `queue`
+  # already passed, Windows included, so next's push run reports that verdict
+  # instead of running the suite again (scripts/ci-gate.ts), with one Linux
+  # row to skip and none on Windows, so no VM there takes a job and resets
+  # while the next queue run waits.  Next with no such pass runs the whole
+  # suite, Windows included.
+  # Its checkout and `prior` never fail the job: anything they can't read
+  # means the suite runs.
+  # The queue's Windows suite runs on `windows-suite`, which only the first
+  # VM (P-cores) has, its screens job on `windows-screens`, which the second
+  # and third have, so it never holds the first from the suite, and its
+  # journeys on `windows`, which all three have; so with the first down
+  # nothing lands until it is back.  Any other dispatch's Windows
+  # jobs run on `windows-hunt`, which only the second has, so a branch's run never
+  # holds a VM a queue run's suite waits for.
+  # On Linux, `queue` and `next` runs' jobs take `queue`, which three of the
+  # four Linux runners have, and a dispatch on a work branch takes `docker`,
+  # which only the fourth has, as branches' pre-checks do (manual.yml): so
+  # however many branches wait, a queue run shares the Linux CPUs with one
+  # other job at most, and a work branch's two Linux jobs run one after the
+  # other.  This job runs on
+  # `queue` for every ref, since Forgejo reads a job's `runs-on` when the
+  # run is made, with only `vars` and a dispatch's `inputs`, never the ref;
+  # it takes seconds.
+  plan:
+    runs-on: queue
+    timeout-minutes: 5
+    outputs:
+      include: ${{ steps.runners.outputs.include }}
+      passed: ${{ steps.prior.outputs.passed }}
+    steps:
+      - name: checkout
+        if: ${{ github.ref_name == 'next' && github.event_name == 'push' }}
+        continue-on-error: true
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          auth="Authorization: Basic $(printf 'x:%s' "$TOKEN" | base64 | tr -d '\n')"
+          git init -q src
+          git -C src remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git -C src -c http.extraHeader="$auth" fetch -q --depth 1 origin "$GITHUB_SHA"
+          git -C src checkout -q --detach FETCH_HEAD
+      - name: passed before?
+        id: prior
+        if: ${{ github.ref_name == 'next' && github.event_name == 'push' }}
+        continue-on-error: true
+        working-directory: src
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/ci-gate.ts prior
+      - name: runners
+        id: runners
+        # Through the environment, never pasted into the script.
+        env:
+          SYSTEM: ${{ inputs.system }}
+          PASSED: ${{ steps.prior.outputs.passed }}
+        run: |
+          case "$GITHUB_REF_NAME" in queue | next) lx=queue ;; *) lx=docker ;; esac
+          # The Linux and Windows suites took 18 to 20 minutes and ran out of 20 when the host was loaded: 30.
+          # The Linux suite then took 29 minutes and ran out of its 30 on a loaded host: 40 for it, its job ten more.
+          linux='{"job":"linux suite","runner":"'$lx'","part":"checks and suite","checks":2,"timeout":50,"within":40}'
+          linux_journeys='{"job":"linux journeys","runner":"'$lx'","part":"journeys","checks":5,"timeout":40,"within":30}'
+          suite='{"job":"windows suite","runner":"windows-suite","part":"suite","checks":1,"timeout":40,"within":30}'
+          journeys='{"job":"windows journeys","runner":"windows","part":"journeys","checks":4,"timeout":30,"within":20}'
+          # On queue and next, each system's screens tests are split between its
+          # suite job (share a) and a job of their own (share b), which another
+          # runner takes side by side: they were most of the suite's time
+          # (scripts/queue/screens.ts, `shardsOf`).
+          # The screens jobs took 19 to 27 minutes and ran out of their 30 on a loaded host: 60, a guard
+          # against a hang rather than a budget, and their job ten more, under the run's deadline (ci-wait.ts).
+          sharded_linux='{"job":"linux suite","runner":"queue","part":"checks and suite","checks":2,"timeout":50,"within":40,"shard":"a"}'
+          linux_screens='{"job":"linux screens","runner":"queue","part":"screens","checks":1,"timeout":70,"within":60,"shard":"b"}'
+          sharded_suite='{"job":"windows suite","runner":"windows-suite","part":"suite","checks":1,"timeout":40,"within":30,"shard":"a"}'
+          windows_screens='{"job":"windows screens","runner":"windows-screens","part":"screens","checks":1,"timeout":70,"within":60,"shard":"b"}'
+          gate="$sharded_linux,$linux_screens,$linux_journeys,$sharded_suite,$windows_screens,$journeys"
+          off_queue='{"job":"windows suite","runner":"windows-hunt","part":"suite","checks":1,"timeout":40,"within":30},{"job":"windows journeys","runner":"windows-hunt","part":"journeys","checks":4,"timeout":30,"within":20}'
+          macos='{"job":"macos","runner":"macos","part":"suite and journeys","checks":5,"timeout":40,"within":30}'
+          # A run that finds a pass skips check, and a skipped row still takes
+          # a runner and resets it: one Linux row, so no Windows VM does, which
+          # held the next queue run's Windows suite back for minutes.
+          if [ "$PASSED" = true ]; then
+            echo "include=[$linux]" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # `:` apart: a branch's name may hold `/`, never `:`.
+          case "$GITHUB_REF_NAME:$GITHUB_EVENT_NAME:$SYSTEM" in
+            queue:workflow_dispatch:*) echo "include=[$gate]" ;;
+            *:workflow_dispatch:macos) echo "include=[$macos]" ;;
+            *:workflow_dispatch:*) echo "include=[$linux,$linux_journeys,$off_queue]" ;;
+            queue:push:* | next:push:*) echo "include=[$gate]" ;;
+            *) echo "include=[$linux,$linux_journeys]" ;;
+          esac >> "$GITHUB_OUTPUT"
+  check:
+    needs: plan
+    # Only a passing run found stops it.
+    if: ${{ !cancelled() && needs.plan.outputs.passed != 'true' }}
+    # Linux (`docker` or `queue`, see the plan job): two jobs, which two
+    # `queue` runners take side by side, as on Windows (`docker`'s one
+    # runner takes a work branch's one after the other): `checks and suite`, the
+    # source checks and vitest's own run of the suite, and `journeys`, the
+    # rest.  The journeys' steps average one
+    # to four of a runner's eight cores, FFmpeg's bursts aside, so the
+    # second job adds little to the load the runners share, and the verdict
+    # comes when the slower one ends.  The journeys take ten to thirteen
+    # minutes, and the `checks and suite` job, whose screens tests are most of
+    # it, 18 to 20 on a loaded host (2026-12-02); a step's limit (`within`,
+    # above; the job's is ten more) stops a hung run from holding a runner
+    # every push waits for.  The journeys build the Flatpak, whose first build on a
+    # cold cache downloads its runtime.
+    # Windows: Windows 11 on the host of its own VM, one job at a time on
+    # each.  The gate is two jobs, which the two VMs take side by side, as
+    # the second VM is otherwise idle while a landing stack runs: `suite`,
+    # vitest's own run of the suite, and `journeys`, the real tools, the
+    # package and its journeys, which take about as long.  One job took
+    # eleven to twenty-two minutes, by VM and load; with the second busy, the first runs
+    # both, one after the other.  The checks that read only the
+    # source (removed tests, typecheck, lint, format, the contract) run in
+    # Linux's `checks and suite` alone.
+    # macOS: one job, `suite and journeys`, every step but the source checks, on the Mac's
+    # 4-core Tart VM, whose daemon runs on Electron as on Windows.
+    # Four runs took 10.4 to 12.5 minutes (2026-11-21 to 11-26), VM start and
+    # tool downloads included; a step's limit, 30 (the job's is ten more), stops a
+    # hung run.
+    # A job past its limit runs no later step, so no evidence step either.  A
+    # step that runs tests or builds a package is stopped at `within` (the
+    # limits above), which fails it and keeps the evidence; the job's own
+    # limit is ten minutes more, for the evidence to upload and as a stop for
+    # a hang elsewhere.  A step that starts more than ten minutes in, as the
+    # journeys' later steps may, can still reach the job's limit first.
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.include) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ matrix.timeout }}
+    # Git Bash on Windows, so every step reads the same on both.
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: checkout
+        env:
+          TOKEN: ${{ github.token }}
+        # The pushed commit itself, not the branch's tip: a branch pushed
+        # again before this job starts must not have its newer commit judged
+        # as this one.  autocrlf off: Git for Windows turns it on, and the
+        # fixtures expect the repository's bytes.
+        run: |
+          git init -q src
+          git -C src config core.autocrlf false
+          git -C src remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git -C src -c http.extraHeader="Authorization: Basic $(printf 'x:%s' "$TOKEN" | base64 | tr -d '\n')" \
+            fetch -q --depth 1 origin "$GITHUB_SHA"
+          git -C src checkout -q --detach FETCH_HEAD
+      # Lists the tests, assertions and test files the branch takes away
+      # since it left next (on next, the push), and fails unless its commit
+      # messages name them (scripts/tests-removed.ts).  It needs the
+      # commit's history and next's, not the branch, which may be gone.
+      - name: tests removed
+        if: ${{ matrix.part == 'checks and suite' }}
+        working-directory: src
+        env:
+          TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          echo "tests removed" >> "${RUNNER_TEMP:-/tmp}/checks-ran"
+          git -c http.extraHeader="Authorization: Basic $(printf 'x:%s' "$TOKEN" | base64 | tr -d '\n')" \
+            fetch --quiet --unshallow origin "$GITHUB_SHA" \
+            "+refs/heads/next:refs/remotes/origin/next"
+          node scripts/tests-removed.ts --branch "$GITHUB_REF_NAME" --before "$BEFORE" 2>&1 |
+            tee "${RUNNER_TEMP:-/tmp}/removed.log"
+          rm "${RUNNER_TEMP:-/tmp}/removed.log"
+      # Installs, builds the tools cache, then sets what runs the daemon in the
+      # black-box suite for every later step
+      # (packages/blackbox/test/daemon.ts): plain Node on Linux, where a step
+      # below runs the suite again on Electron; elsewhere only Electron's
+      # executable in Node mode, as the app runs it.
+      - name: install and tools cache
+        id: prepare
+        working-directory: src
+        run: |
+          bash scripts/ci-prepare.sh "${RUNNER_TEMP:-/tmp}/arroxy-tools" 2>&1 |
+            tee "${RUNNER_TEMP:-/tmp}/prepare.log"
+          rm "${RUNNER_TEMP:-/tmp}/prepare.log"
+          [ "${{ startsWith(matrix.job, 'linux') }}" = true ] ||
+            echo "ARROXY_BLACKBOX_RUNTIME=$(cd packages/shell && node -p 'require("electron")')" >> "$GITHUB_ENV"
+      # A queue run runs only the screens tests its stack's changes call for:
+      # those it changed, those that show a screen folder it changed, all of
+      # them for a change to window code every screen shares
+      # (scripts/queue/screens.ts).  The full set runs on next on a timer
+      # (screens.yml).  Any other run, or one whose stack can't be read, runs
+      # them all.
+      - name: screens to run
+        if: ${{ matrix.part != 'journeys' }}
+        working-directory: src
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SCREENS_SHARD: ${{ matrix.shard }}
+        run: node scripts/ci-gate.ts screens
+      # `pnpm check` in two steps: the journeys that run the real tools take
+      # every core FFmpeg can, which starved tests running beside them.
+      # On Linux and Windows the first is one job's, the
+      # rest the `journeys` job's; on macOS, one job runs both, the second
+      # even when the first failed, so each run reports both.
+      # A check that fails keeps its output for the report below; one that
+      # passes keeps it as `<name>.passed.log`, which the report checks
+      # for a Vitest verdict and reads for timings (scripts/headroom.ts).
+      - name: check
+        if: ${{ matrix.part != 'journeys' }}
+        timeout-minutes: ${{ matrix.within }}
+        working-directory: src
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          if [ "$PART" = screens ] && [ "${ARROXY_SCREENS:-}" = "[]" ]; then
+            echo "empty screens" >> "${RUNNER_TEMP:-/tmp}/checks-ran"
+            exit 0
+          fi
+          echo "check.passed.log" >> "${RUNNER_TEMP:-/tmp}/checks-ran"
+          echo "The black-box suite's daemon runs on ${ARROXY_BLACKBOX_RUNTIME:-plain Node}."
+          case "$PART" in
+            "checks and suite") pnpm check:local ;;
+            suite | "suite and journeys") pnpm test:local ;;
+            screens) pnpm exec vitest run --project screens ;;
+            *) echo "check.yml has no part $PART" && exit 1 ;;
+          esac 2>&1 | tee "${RUNNER_TEMP:-/tmp}/check.log"
+          mv "${RUNNER_TEMP:-/tmp}/check.log" "${RUNNER_TEMP:-/tmp}/check.passed.log"
+      # Windows: the package is built beside the real tools, not after them.
+      # The real tools end on their slowest file with most of the VM's cores
+      # idle, and the build takes a few.  Each keeps its own log and verdict,
+      # and the step fails when either failed.
+      - name: real tools and package
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' && contains(matrix.part, 'journeys') && startsWith(matrix.job, 'windows') }}
+        timeout-minutes: ${{ matrix.within }}
+        working-directory: src
+        run: |
+          echo "tools.passed.log" >> "${RUNNER_TEMP:-/tmp}/checks-ran"
+          echo "package" >> "${RUNNER_TEMP:-/tmp}/checks-ran"
+          bash scripts/ci-package.sh "${RUNNER_TEMP:-/tmp}/arroxy-package" \
+            > "${RUNNER_TEMP:-/tmp}/package-build.log" 2>&1 &
+          build=$!
+          tools=0
+          # The screens journeys on the real tools run in Linux's journeys alone.
+          ARROXY_DEV_TOOLS="${RUNNER_TEMP:-/tmp}/arroxy-tools" npx vitest run .tools.test. \
+            "--project=!screens, real tools" 2>&1 |
+            tee "${RUNNER_TEMP:-/tmp}/tools.log" || tools=$?
+          built=0
+          wait "$build" || built=$?
+          [ "$built" = 0 ] || echo "The package build failed; its output follows."
+          cat "${RUNNER_TEMP:-/tmp}/package-build.log"
+          [ "$tools" = 0 ] && mv "${RUNNER_TEMP:-/tmp}/tools.log" "${RUNNER_TEMP:-/tmp}/tools.passed.log"
+          [ "$built" = 0 ] && rm "${RUNNER_TEMP:-/tmp}/package-build.log"
+          [ "$tools" = 0 ] && [ "$built" = 0 ]
+      - name: real tools
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' && contains(matrix.part, 'journeys') && !startsWith(matrix.job, 'windows') }}
+        timeout-minutes: ${{ matrix.within }}
+        working-directory: src
+        run: |
+          echo "tools.passed.log" >> "${RUNNER_TEMP:-/tmp}/checks-ran"
+          # The screens journeys on the real tools run in Linux's journeys
+          # alone, whose runner has Chromium (ci-prepare.sh).
+          only=""
+          case "${{ matrix.job }}" in linux*) ;; *) only="--project=!screens, real tools" ;; esac
+          ARROXY_DEV_TOOLS="${RUNNER_TEMP:-/tmp}/arroxy-tools" npx vitest run .tools.test. \
+            ${only:+"$only"} 2>&1 |
+            tee "${RUNNER_TEMP:-/tmp}/tools.log"
+          mv "${RUNNER_TEMP:-/tmp}/tools.log" "${RUNNER_TEMP:-/tmp}/tools.passed.log"
+      # In Linux's journeys, the black-box suite again, its real-tool
+      # journeys included, with Electron's executable in Node mode running
+      # the daemon, as the app runs it.
+      - name: black-box on Electron
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' && startsWith(matrix.job, 'linux') && matrix.part == 'journeys' }}
+        timeout-minutes: ${{ matrix.within }}
+        working-directory: src
+        run: |
+          echo "electron.passed.log" >> "${RUNNER_TEMP:-/tmp}/checks-ran"
+          ARROXY_BLACKBOX_RUNTIME="$(cd packages/shell && node -p 'require("electron")')"
+          export ARROXY_BLACKBOX_RUNTIME
+          ARROXY_DEV_TOOLS="${RUNNER_TEMP:-/tmp}/arroxy-tools" npx vitest run packages/blackbox 2>&1 |
+            tee "${RUNNER_TEMP:-/tmp}/electron.log"
+          mv "${RUNNER_TEMP:-/tmp}/electron.log" "${RUNNER_TEMP:-/tmp}/electron.passed.log"
+      # The unsigned packages of this OS (Windows: the NSIS installer with the
+      # command's launcher, Linux: the AppImage and the tar.gz, macOS: the disk
+      # image and the updater's zip), built as
+      # a release ships them, but unsigned and with no feed of their own.
+      - name: package
+        id: package
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' && contains(matrix.part, 'journeys') && !startsWith(matrix.job, 'windows') }}
+        timeout-minutes: ${{ matrix.within }}
+        working-directory: src
+        run: |
+          echo "package" >> "${RUNNER_TEMP:-/tmp}/checks-ran"
+          bash scripts/ci-package.sh "${RUNNER_TEMP:-/tmp}/arroxy-package" 2>&1 |
+            tee "${RUNNER_TEMP:-/tmp}/package-build.log"
+          rm "${RUNNER_TEMP:-/tmp}/package-build.log"
+      # The package, run as a user runs it: its start and, on Linux, its
+      # update from a feed of the journey's own, under a virtual display.
+      # Not after a package build that failed: every journey would fail on
+      # files that were never built, and bury that failure (its last line
+      # says `infra:` when the network was the cause, scripts/ci-retry.sh).
+      - name: packaged journeys
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' && steps.package.outcome != 'failure' && contains(matrix.part, 'journeys') }}
+        timeout-minutes: ${{ matrix.within }}
+        working-directory: src
+        run: |
+          echo "package.passed.log" >> "${RUNNER_TEMP:-/tmp}/checks-ran"
+          pkg="${RUNNER_TEMP:-/tmp}/arroxy-package"
+          if command -v xvfb-run >/dev/null; then run="xvfb-run -a"; else run=""; fi
+          ARROXY_PACKAGE="$pkg" $run npx vitest run .package.test. 2>&1 |
+            tee "${RUNNER_TEMP:-/tmp}/package.log"
+          mv "${RUNNER_TEMP:-/tmp}/package.log" "${RUNNER_TEMP:-/tmp}/package.passed.log"
+      # The shell as an app, unpackaged: Electron on the shell's own files,
+      # on a dev scenario's data folder, driven through Playwright, under a
+      # virtual display where there is no real one; on macOS, in a dispatch
+      # that asks for it.
+      - name: shell journeys
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' && contains(matrix.part, 'journeys') }}
+        timeout-minutes: ${{ matrix.within }}
+        working-directory: src
+        run: |
+          echo "shell.passed.log" >> "${RUNNER_TEMP:-/tmp}/checks-ran"
+          if command -v xvfb-run >/dev/null; then run="xvfb-run -a"; else run=""; fi
+          $run npx vitest run --project "shell journeys" 2>&1 |
+            tee "${RUNNER_TEMP:-/tmp}/shell.log"
+          mv "${RUNNER_TEMP:-/tmp}/shell.log" "${RUNNER_TEMP:-/tmp}/shell.passed.log"
+      # Each check records its start. Vitest checks name the log the report
+      # must read. Fail if the count differs from the matrix, for example
+      # when no step matches the job's part.
+      - name: every check ran
+        env:
+          CHECKS: ${{ matrix.checks }}
+        run: |
+          list="${RUNNER_TEMP:-/tmp}/checks-ran"
+          touch "$list"
+          ran=$(wc -l < "$list" | tr -d ' ')
+          if [ "$ran" != "$CHECKS" ]; then
+            { echo "This job ran $ran checks, not $CHECKS:" && cat "$list"; } |
+              tee "${RUNNER_TEMP:-/tmp}/checks-ran.log"
+            exit 1
+          fi
+      # Records the failed checks' failing tests on the commit for `pnpm ci-wait`, which
+      # can't read a job's log.
+      # A slow test is advisory. A test log the reporter cannot read fails the job.
+      - name: report
+        if: ${{ !cancelled() }}
+        working-directory: src
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          JOB_STATUS: ${{ job.status }}
+          JOB_NAME: ${{ matrix.job }}
+        run: |
+          export CHECKS_RAN="${RUNNER_TEMP:-/tmp}/checks-ran"
+          node scripts/ci-gate.ts report "${RUNNER_TEMP:-/tmp}/removed.log" \
+            "${RUNNER_TEMP:-/tmp}/prepare.log" "${RUNNER_TEMP:-/tmp}/check.log" \
+            "${RUNNER_TEMP:-/tmp}/tools.log" "${RUNNER_TEMP:-/tmp}/electron.log" \
+            "${RUNNER_TEMP:-/tmp}/package-build.log" "${RUNNER_TEMP:-/tmp}/package.log" \
+            "${RUNNER_TEMP:-/tmp}/shell.log" "${RUNNER_TEMP:-/tmp}/checks-ran.log"
+      # A red job's evidence, which the runner throws away with the job:
+      # each failed journey's trace and its daemon's and fixture site's
+      # logs, and the log of each check that failed, so a job whose failure
+      # no journey recorded still has what its check printed, as the run's
+      # artifact `evidence-<job>` (scripts/ci-evidence.ts).
+      - name: evidence
+        if: ${{ failure() }}
+        working-directory: src
+        env:
+          JOB_NAME: ${{ matrix.job }}
+        run: |
+          node scripts/ci-evidence.ts upload "$JOB_NAME" \
+            "${RUNNER_TEMP:-/tmp}/removed.log" "${RUNNER_TEMP:-/tmp}/prepare.log" \
+            "${RUNNER_TEMP:-/tmp}/check.log" "${RUNNER_TEMP:-/tmp}/tools.log" \
+            "${RUNNER_TEMP:-/tmp}/electron.log" "${RUNNER_TEMP:-/tmp}/package-build.log" \
+            "${RUNNER_TEMP:-/tmp}/package.log" "${RUNNER_TEMP:-/tmp}/shell.log" \
+            "${RUNNER_TEMP:-/tmp}/checks-ran.log"

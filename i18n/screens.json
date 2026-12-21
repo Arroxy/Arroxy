@@ -22,7 +22,7 @@
   "Explore": {
     "label": "renderer:nav.explore"
   },
-  "Coming": {
+  "Coming soon": {
     "label": "renderer:nav.coming",
     "everyday": true
   },
@@ -42,5 +42,13 @@
     "label": "renderer:nav.feedback",
     "everyday": true,
     "names": ["client:shell.menu.feedback"]
+  },
+  "Following": {
+    "label": "renderer:explore.view.following",
+    "everyday": true
+  },
+  "Original": {
+    "label": "renderer:explore.view.original",
+    "everyday": true
   }
 }

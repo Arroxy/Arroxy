@@ -16,6 +16,7 @@
 import { type DragEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { Camera, CircleAlert, CircleCheck, Copy, Eye, ImagePlus, Upload, X } from "lucide-react";
 import { APP_LINKS } from "@arroxy/client/appLinks";
+import { fillSlots } from "@arroxy/client/slots";
 import { Hinted } from "@/components/hint";
 import { Pane } from "@/components/pane";
 import { Button } from "@/components/ui/button";
@@ -185,26 +186,23 @@ export function useFeedbackForm() {
 
   const send = () => {
     if (loaded._tag !== "ready" || phase._tag === "sending") return;
-    const contactText = contact.trim();
+    // The record's send, as the core composed it, with the form's values in its slots.
+    const action = loaded.record.actions.find((a) => a.code === "send_report");
+    if (action === undefined) return setPhase({ _tag: "not_sent" });
     setPhase({ _tag: "sending" });
     Promise.all(shotsRef.current.map((shot) => toBase64(shot.blob)))
-      .then((images) =>
-        s.edit([
-          {
-            ref: { _tag: "feedback" },
-            revision: diagnostics ? loaded.record.revision : loaded.record.lineRevision,
-            patch: {
-              message,
-              ...(contactText === "" ? {} : { contact: contactText }),
-              diagnostics: diagnostics ? loaded.record.revision : false,
-              ...(images.length === 0 ? {} : { images }),
-            },
-          },
-        ]),
-      )
+      .then((images) => {
+        const filled = fillSlots(
+          action as never,
+          { message, contact: contact.trim(), diagnostics, images },
+          (p) => p,
+        );
+        if (!("fills" in filled)) throw new Error("The feedback send's slots can't be filled");
+        return s.send(action, filled.fills);
+      })
       .then(
         (r) => {
-          const result = r.results[0];
+          const result = r?.results[0];
           const sent = result?.notices.find((n) => n.code === "feedback_sent");
           if (result?.outcome === "sent" && sent !== undefined) {
             const without = result.notices.find((n) => n.code === "feedback_sent_without_images");

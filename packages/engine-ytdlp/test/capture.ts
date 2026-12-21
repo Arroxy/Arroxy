@@ -28,7 +28,8 @@
 // YouTube serves only with a proof is missing.
 // Captures are committed, so each line is scrubbed before it is written
 // (@arroxy/dev/scrub): signed media links lose what carries the exit
-// address, and the cookies and headers yt-dlp would send are dropped.
+// address, the headers yt-dlp would send are dropped, and every cookie's
+// value is redacted.
 
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";

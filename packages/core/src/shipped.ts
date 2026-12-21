@@ -8,6 +8,7 @@
 
 import { BUILT_IN_PREFIX, type Place, parsePlace } from "@arroxy/contract/base";
 import type {
+  catalogFields,
   filterFields,
   LibraryType as LibraryTypeSchema,
   NameLevel,
@@ -170,8 +171,7 @@ const anyList = Object.keys({
 // (ARCHITECTURE.md, Tasks, "A choice no engine honors for this item").
 // Joined by `/`,
 // a type's levels are an item's path when it is added alone.
-// `byPlace`: the type numbers its entries by place, so `{place}` takes the
-// date number on a newest-first list.  `extras`: the list's extras it
+// `extras`: the list's extras it
 // ships on.  `listFiles`: a list's own files, in the folder of the level it
 // fills, as media servers look for them (Kodi's and Jellyfin's local
 // metadata): a show's `tvshow.nfo` and `poster.jpg`, an album's or a
@@ -182,7 +182,6 @@ const own: {
     readonly kind: string;
     readonly levels: ReadonlyArray<Level>;
     readonly folder: string;
-    readonly byPlace?: true;
     readonly extras?: ReadonlyArray<"extras.playlist" | "extras.listFiles">;
     // An audio file's cover is cropped square, as its players show one.
     readonly squareCover?: true;
@@ -207,10 +206,13 @@ const own: {
   channels: {
     kind: "video",
     levels: [
+      // A tab's entries land in a folder named for the channel, whichever
+      // tab: a tab's catalog names its channel as its uploader (engine-ytdlp's
+      // listing test of a tab's header).
       {
         level: "channel",
         names: "{uploader}",
-        fills: ["channel", "uploads"],
+        fills: ["channel", "tab", "uploads"],
         titleAs: "uploader",
       },
       { level: "item", names: "{date} {title} [{id}]" },
@@ -224,7 +226,6 @@ const own: {
       { level: "item", names: "{track|place:02} {title}" },
     ],
     folder: "music",
-    byPlace: true,
     squareCover: true,
     loudness: "tags",
     chapterTracks: true,
@@ -269,7 +270,6 @@ const own: {
       { level: "item", names: "{track|place:02} {title}" },
     ],
     folder: "videos/Courses",
-    byPlace: true,
     chapterTracks: true,
     extras: ["extras.playlist"],
   },
@@ -315,6 +315,33 @@ const own: {
 };
 
 export const libraryTypes = Object.keys(own) as ReadonlyArray<LibraryType>;
+
+// How the Library screen browses a type's results, outermost level first,
+// as the type's folders are: a level's value is the first of `from` that
+// the item's catalog has, or the site for `"site"`.  A type missing from
+// this table, Films, is listed directly.
+export type GroupLevel = {
+  readonly level: string;
+  readonly from: "site" | ReadonlyArray<keyof typeof catalogFields>;
+};
+const grouping: { readonly [T in LibraryType]?: ReadonlyArray<GroupLevel> } = {
+  general: [{ level: "site", from: "site" }],
+  channels: [{ level: "channel", from: ["uploader"] }],
+  music: [
+    { level: "artist", from: ["artist"] },
+    { level: "album", from: ["album"] },
+  ],
+  podcasts: [{ level: "podcast", from: ["show"] }],
+  shows: [
+    { level: "show", from: ["show"] },
+    { level: "season", from: ["season", "year"] },
+  ],
+  courses: [{ level: "course", from: ["show", "uploader"] }],
+  manga: [{ level: "series", from: ["show", "title"] }],
+  books: [{ level: "series", from: ["show", "title"] }],
+  pictures: [{ level: "uploader", from: ["uploader"] }],
+};
+export const groupLevelsOf = (type: LibraryType): ReadonlyArray<GroupLevel> => grouping[type] ?? [];
 /**
  * The places library types ship their folders in, each with the types that
  * land there, in the order the types are listed: where "Sorted by kind"
@@ -344,8 +371,6 @@ export const levelsOf = (type: string): ReadonlyArray<Level> => ownOf(type).leve
 export const listFilesOf = (type: string): ListFiles | undefined => ownOf(type).listFiles;
 // Whether a download of the type split into chapters numbers them as tracks.
 export const chapterTracksOf = (type: string) => ownOf(type).chapterTracks === true;
-// Whether the type numbers its entries by place (`{place}`).
-export const numbersByPlace = (type: string) => ownOf(type).byPlace === true;
 
 // The choices some type ships a value of its own for, over General's: its
 // kind, its levels' names, its list extras, its tab filter, its cover's

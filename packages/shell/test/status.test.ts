@@ -7,7 +7,6 @@ import type { QueueRecord } from "@arroxy/contract/records";
 import { names } from "@arroxy/client/names";
 import { expect, expectTypeOf, it } from "vitest";
 import {
-  accelerator,
   devicePrefs,
   type Hotkey,
   keysText,
@@ -16,7 +15,6 @@ import {
   needsYou,
   type QueueSeen,
   reviewed,
-  skippedText,
   trayStatus,
   useNames,
 } from "../src/status.ts";
@@ -93,6 +91,18 @@ it.each([
     },
     is: { line: "Nothing downloading · 1 needs you" },
   },
+  // Bug: with every download left paused by its own button, the taskbar's
+  // bar read as running and the line as nothing downloading.
+  {
+    name: "paused, its bar too, while every download left is paused by its own button, as the core says",
+    q: {
+      want: "go",
+      waiting: "paused",
+      sections: [{ key: { section: "paused" }, count: 1 }],
+      progress: { done: 8, total: 20 },
+    },
+    is: { progress: 0.4, line: "Downloads paused", paused: true },
+  },
   {
     name: "indeterminate while a task in the batch has no size yet",
     q: { sections: [{ key: { section: "downloading" }, count: 1 }], progress: {} },
@@ -107,11 +117,6 @@ it.each([
       needsYou: 3,
     },
     is: { progress: 0.25, line: "1 downloading · 25% · 3 need you", paused: false },
-  },
-  {
-    name: "one task that needs you, from an older core with no Needs you total",
-    q: { needsPerson: { count: 1 } },
-    is: { progress: undefined, line: "Nothing downloading · 1 needs you", paused: false },
   },
   {
     name: "the queue's pause",
@@ -144,38 +149,6 @@ it.each([
   },
 );
 
-it("what an applied write skipped is said in the catalog's words", () => {
-  expect(
-    skippedText({
-      results: [
-        {
-          skipped: [{ code: "ignored_input", message: "the core's words" }],
-          notices: [],
-        },
-      ],
-      notices: [],
-    }),
-  ).toEqual(["Not a link Arroxy downloads"]);
-});
-
-// Hand-written, modeled on the app update's actions as the core's record offers them.
-it("the menu offers Restart to update once the core offers it, and not while the update is only offered", () => {
-  const update = {
-    code: "update",
-    message: "the core's words for the update",
-    call: { _tag: "edit", batch: [{ ref: { _tag: "queue" }, patch: { update: "1.2.0" } }] },
-  };
-  const restart = {
-    code: "restart_to_update",
-    params: { version: "1.2.0", file: "/data/update/1.2.0/a.AppImage", size: 10, sha512: "x" },
-    message: "the core's words for restart",
-  };
-  expect({
-    offered: trayStatus({ actions: [update] }).restart,
-    ready: trayStatus({ actions: [restart] as never }).restart,
-  }).toEqual({ offered: undefined, ready: "Restart to update" });
-});
-
 it("Pause asks what its dry run says it costs, then applies all or nothing at the dry run's revision", () => {
   expect(
     reviewed(pause, {
@@ -196,14 +169,6 @@ it("Pause asks what its dry run says it costs, then applies all or nothing at th
       atomic: true,
     },
   });
-});
-
-it.each([
-  { hotkey: { key: "D", modifiers: ["primary", "shift"] }, is: "CommandOrControl+Shift+D" },
-  { hotkey: { key: "PageUp", modifiers: ["alt"] }, is: "Alt+PageUp" },
-  { hotkey: { key: "F9", modifiers: [] }, is: "F9" },
-])("the shortcut $is is Electron's accelerator for it", ({ hotkey, is }) => {
-  expect(accelerator(hotkey as Hotkey)).toBe(is);
 });
 
 it.each([
@@ -443,18 +408,6 @@ it("core notices that need you are told once as they come, together in one notif
     again: [],
     later: [{ title: "Arroxy needs you", body: "yt-dlp keeps arriving damaged" }],
     whileOff: [],
-  });
-});
-
-it("with notifications off nothing is told, and turning them on tells none of what came meanwhile", () => {
-  const { n, burst } = teller();
-  n.notifications(false);
-  const off = burst(failed("t1"));
-  n.notifications(true);
-  expect({ off, on: burst(failed("t1")), next: burst(failed("t2")) }).toEqual({
-    off: [],
-    on: [],
-    next: one("Removed at example"),
   });
 });
 

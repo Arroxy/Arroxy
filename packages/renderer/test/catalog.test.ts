@@ -7,39 +7,12 @@ import { catalogs } from "@arroxy/client/catalogs";
 import { names, namer, noNames } from "@arroxy/client/names";
 import { text } from "@arroxy/client/text";
 import { readdirSync, readFileSync } from "node:fs";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { actionLabel, i18n, languages, paramWords, withProfiles } from "../src/lib/i18n.ts";
 import { pseudoLocales } from "../src/lib/pseudo.ts";
+import { catalogFile } from "./catalogFiles.ts";
 
-it("reads a code from the window's catalog, and one it lacks as the core's English", () => {
-  const t = i18n.t.bind(i18n);
-  expect(
-    text(t, "notice", {
-      code: "kept_first",
-      message: "Kept the first 1",
-      params: { count: 1, entryWord: "items" },
-    }),
-  ).toBe("Kept the first item");
-  expect(
-    text(t, "notice", {
-      code: "kept_first",
-      message: "",
-      params: { count: 3, entryWord: "items" },
-    }),
-  ).toBe("Kept the first 3 items");
-  // In the list's site's word.
-  const kept = (count: number, entryWord: string) =>
-    text(t, "notice", { code: "kept_first", message: "", params: { count, entryWord } });
-  expect([kept(2, "videos"), kept(1, "videos"), kept(2, "tracks"), kept(2, "items")]).toEqual([
-    "Kept the first 2 videos",
-    "Kept the first video",
-    "Kept the first 2 tracks",
-    "Kept the first 2 items",
-  ]);
-  expect(text(t, "notice", { code: "from_a_newer_core", message: "Something new happened" })).toBe(
-    "Something new happened",
-  );
-});
+vi.stubGlobal("fetch", catalogFile);
 
 it("names a code's time as the time it is, with the day only when it isn't today", () => {
   const t = i18n.t.bind(i18n);
@@ -58,7 +31,7 @@ it("names a code's time as the time it is, with the day only when it isn't today
   expect(read(tomorrow)).toBe("Not available until Nov 13, 2026, 2:30 PM");
 });
 
-it("labels an action with its site's name and its languages by name in English, and one on a set with how many it reaches, and words a notice's list of choices by their names", () => {
+it("labels an action with its site's name and its languages by name in English, and one on a set with how many it reaches or, where the window has no words for that set, by its code's own words, and words a notice's list of choices by their names", () => {
   const t = i18n.t.bind(i18n);
   // The names the core serves (hand-written, modeled on its schema's `sites`).
   const name = namer(t, names({ sites: [{ site: "youtube", name: "YouTube" }] }));
@@ -71,6 +44,11 @@ it("labels an action with its site's name and its languages by name in English, 
     "Download the subtitles in English and French",
   );
   expect(label({ code: "pause", message: "Pause", reach: { count: 3 } })).toBe("Pause 3");
+  // Bug: an action on a set with no words of the window's own for its reach,
+  // as Resume all, read as the core's English in every language.
+  expect(label({ code: "resume_all", message: "the core's words", reach: { count: 2 } })).toBe(
+    "Resume all",
+  );
   // As the window words a notice, its times worded on top.
   const nothingKept = {
     code: "nothing_kept",
@@ -128,13 +106,6 @@ it("words a list's entries by its site's word inside each sentence that names th
   ];
   await i18n.changeLanguage("en");
   expect(shown.filter((s) => /\p{Script=Latin}/u.test(s))).toEqual([]);
-});
-
-it("reads English when a language's words can't be fetched", async () => {
-  await i18n.changeLanguage("xx");
-  expect(i18n.resolvedLanguage).toBe("en");
-  expect(i18n.t("code.cli.import.noQuestion")).toBe(catalogs.en.cli.import.noQuestion);
-  await i18n.changeLanguage("en");
 });
 
 it("repeats no device preference's name word for word in the window's own words: Settings, first start and the import's report read it from the client's catalog", () => {

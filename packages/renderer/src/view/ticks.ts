@@ -2,12 +2,16 @@
 // listed entry the answer would keep is ticked, and so is the rest of the
 // list, the entries not listed yet, which one last row stands for. The ticks
 // are a starting point plus the rows the person turned: the core's
-// preselection, everything but what you have, or nothing. Untouched, the
-// answer stays the core's preselection, so a profile's how many holds; once
-// touched it says everything but the unticked ones while the rest is ticked,
-// so an entry listed meanwhile still downloads, and only the ticked ones
-// otherwise (ARCHITECTURE.md, Lists). A ticked entry you have downloads
-// again, which the answer names. Pure, so a test drives it without a screen.
+// preselection, everything but what you have, or nothing. From the
+// preselection, the rows nobody turned and the rest read the core's
+// preselection as it now stands, and the answer says the preselection less
+// the unticked and with the ticked it left out, so a profile's how many
+// still caps it, an unticked entry keeping its place; from everything, it
+// says everything but the unticked, so an entry listed meanwhile still
+// downloads; from nothing, only the ticked ones (ARCHITECTURE.md, Lists).
+// Turning the rest itself makes it the person's: ticked, the whole rest;
+// unticked, none of it. A ticked entry you have downloads again, which the
+// answer names. Pure, so a test drives it without a screen.
 
 /** One listed entry, as the ticks read it. */
 export type TickRow = {
@@ -29,38 +33,150 @@ export type Ticks = {
   /** The rows turned since, the rest's included, by key. */
   readonly turned: ReadonlyMap<string, boolean>;
   /**
-   * The rows listed when the ticks were last touched; absent while untouched.
-   * A row listed since came from the rest, so it starts as the rest is.
+   * The rows first listed between two touches while the person had turned
+   * the rest, each with the start that rest gave it then; without this, a
+   * row once in `known` would start as `from` says. `byYou`: that start
+   * came from the person's untick of the rest.
    */
-  readonly listed?: ReadonlySet<string>;
+  readonly came?: ReadonlyMap<string, { readonly on: boolean; readonly byYou: boolean }>;
+  /**
+   * Every row listed at a touch, as it was last listed; absent while
+   * untouched. A row listed since came from the rest, so it starts as the
+   * rest is. One not listed now, as when the page was listed again from its
+   * top, still reads as ticked or not as it did, so the answer and its
+   * count go on keeping it.
+   */
+  readonly known?: ReadonlyMap<string, TickRow>;
+  /**
+   * What a saved answer named (`fromAnswer`): the entries it keeps by name
+   * (its list, or its preselection's `also`), each ticked where listed
+   * unless you have it, and those it downloads again, which `turned` ticks.
+   * The answer goes on naming the ones not listed now, as when the page was
+   * listed again from its top, until the person turns them.
+   */
+  readonly saved?: { readonly keeps: ReadonlySet<string>; readonly again: ReadonlySet<string> };
 };
 
 export const untouched: Ticks = { from: "preselection", turned: new Map() };
 
+const ids = (k: ReadonlyArray<unknown>) =>
+  k.every((e) => typeof e === "string") ? (k as ReadonlyArray<string>) : undefined;
+
+/**
+ * The ticks a saved answer stands for, as the person left them: its `keep`
+ * and its `again` (the entries you have it downloads again). The
+ * preselection edited ticks what the core's preselection does, less its
+ * `but` and with its `also`; "all but these" ticks every entry but those
+ * and the ones you have, the rest and any the core's preselection leaves
+ * out now included, as Tick all and those unticks would; a list ticks only
+ * its entries; none, nothing. An entry you have is ticked only when
+ * `again` names it, so one downloaded since the save, or kept by an answer
+ * the CLI wrote without `again`, is skipped as the saved answer would skip
+ * it, and never sent to download again. They count as touched, so the
+ * answer they make is the saved one; the entries it names that aren't
+ * listed stay in it (`Ticks.saved`). None when `keep` isn't one of them.
+ */
+export const fromAnswer = (keep: unknown, again: ReadonlyArray<string>): Ticks | undefined => {
+  const had = again.map((id): [string, boolean] => [id, true]);
+  const saved = (keeps: ReadonlyArray<string>) => ({
+    saved: { keeps: new Set(keeps), again: new Set(again) },
+  });
+  if (keep === "none")
+    return { from: "none", turned: new Map(had), known: new Map(), ...saved([]) };
+  const edited = (keep as { readonly preselected?: unknown } | null)?.preselected as
+    | { readonly but?: unknown; readonly also?: unknown }
+    | undefined;
+  if (typeof edited === "object" && edited !== null) {
+    const off = ids(Array.isArray(edited.but) ? edited.but : []);
+    const on = ids(Array.isArray(edited.also) ? edited.also : []);
+    if (!off || !on) return undefined;
+    // One it both leaves out and downloads again, which the core refuses; the chooser reads it as left out.
+    const left = new Set(off);
+    const again2 = again.filter((id) => !left.has(id));
+    return {
+      from: "preselection",
+      turned: new Map([
+        ...again2.map((id): [string, boolean] => [id, true]),
+        ...off.map((id): [string, boolean] => [id, false]),
+      ]),
+      known: new Map(),
+      saved: { keeps: new Set(on), again: new Set(again2) },
+    };
+  }
+  if (Array.isArray(keep)) {
+    const on = ids(keep);
+    return on && { from: "none", turned: new Map(had), known: new Map(), ...saved(on) };
+  }
+  const allBut = (keep as { readonly allBut?: unknown } | null)?.allBut;
+  const off = Array.isArray(allBut) ? ids(allBut) : undefined;
+  return (
+    off && {
+      from: "allButHad",
+      turned: new Map([...off.map((id): [string, boolean] => [id, false]), ...had]),
+      known: new Map(),
+      ...saved([]),
+    }
+  );
+};
+
 /**
  * The rest of the list, when some of it isn't listed yet: how many it holds,
- * when the list's total says, and whether the core's preselection takes it.
+ * when the list's total says, whether the core's preselection takes it, and
+ * the most of it the preselection takes when a how many caps it (`upTo`),
+ * as the core says now.
  */
-export type Rest = { readonly count: number | undefined; readonly preselected: boolean };
+export type Rest = {
+  readonly count: number | undefined;
+  readonly preselected: boolean;
+  readonly upTo?: number;
+};
 
 export const restTicked = (t: Ticks, r: Rest | undefined) =>
   r !== undefined &&
   (t.turned.get(rest) ?? (t.from === "preselection" ? r.preselected : t.from === "allButHad"));
 
+// Whether the rest is the core's preselection of it: from the preselection,
+// with the rest unturned or turned back to what the core says.
+const follows = (t: Ticks, r: Rest) =>
+  t.from === "preselection" && (t.turned.get(rest) ?? r.preselected) === r.preselected;
+
+/**
+ * How many of the rest the answer keeps, when the list's total says: none
+ * unticked; while it follows the core's preselection, no more than its how
+ * many leaves room for; else all of it, as everything-but carries no how
+ * many (ARCHITECTURE.md, Lists).
+ */
+export const restCountOf = (t: Ticks, r: Rest | undefined): number | undefined => {
+  if (r === undefined || !restTicked(t, r)) return 0;
+  if (r.count === undefined || r.upTo === undefined || !follows(t, r)) return r.count;
+  return Math.min(r.count, r.upTo);
+};
+
+/** Whether a how many keeps only part of the ticked rest. */
+export const restCapped = (t: Ticks, r: Rest | undefined) =>
+  r !== undefined &&
+  restTicked(t, r) &&
+  follows(t, r) &&
+  r.upTo !== undefined &&
+  (r.count === undefined || r.upTo < r.count);
+
 // How a row starts before any turn of its own: one you have, unticked; one
-// listed since the last touch, as the rest; any other, as `from` says.
-const startOf = (t: Ticks, x: TickRow, r: Rest | undefined) => {
+// a saved answer keeps by name, ticked; one listed since a touch while the
+// person had turned the rest, as the rest was when the next touch came,
+// else as it is now; any other, as `from` says, the core's preselection as
+// it stands now.
+const startOf = (t: Ticks, x: TickRow) => {
   if (x.had) return false;
-  if (t.listed !== undefined && !t.listed.has(x.id))
-    return (
-      t.turned.get(rest) ??
-      (t.from === "preselection" ? (r?.preselected ?? x.preselected) : t.from === "allButHad")
-    );
+  if (t.saved?.keeps.has(x.id)) return true;
+  const came = t.came?.get(x.id);
+  if (came) return came.on;
+  const turnedRest = t.turned.get(rest);
+  if (t.known !== undefined && !t.known.has(x.id) && turnedRest !== undefined) return turnedRest;
   return t.from === "preselection" ? x.preselected : t.from === "allButHad";
 };
 
-export const isTicked = (t: Ticks, x: TickRow, r: Rest | undefined) =>
-  !x.out && (t.turned.get(x.id) ?? startOf(t, x, r));
+export const isTicked = (t: Ticks, x: TickRow, _r?: Rest) =>
+  !x.out && (t.turned.get(x.id) ?? startOf(t, x));
 
 /**
  * Whether the person is why the row isn't ticked: they turned it off, or cleared the list
@@ -74,19 +190,58 @@ export const untickedByYou = (t: Ticks, x: TickRow, r: Rest | undefined) =>
   (t.turned.get(x.id) === false ||
     t.from === "none" ||
     // Listed since the rest was unticked, it starts as the rest does.
-    (t.listed !== undefined && !t.listed.has(x.id) && t.turned.get(rest) === false));
+    (t.known !== undefined && !t.known.has(x.id) && t.turned.get(rest) === false) ||
+    t.came?.get(x.id)?.byYou === true);
 
-/** Turns these rows, the rest's key included, ticked or not; a row the filters leave out stays as it is. */
+/**
+ * Turns these rows, the rest's key included, ticked or not; a row the
+ * filters leave out stays as it is, and so does every row not named, those
+ * listed since the last touch included.
+ */
 export const turn = (
   t: Ticks,
   rows: ReadonlyArray<TickRow>,
   keys: ReadonlyArray<string>,
   on: boolean,
+  _r?: Rest,
 ): Ticks => {
-  const out = new Set(rows.flatMap((r) => (r.out ? [r.id] : [])));
+  const out = new Set(rows.flatMap((x) => (x.out ? [x.id] : [])));
+  const came = new Map(t.came);
+  if (t.known !== undefined && t.turned.has(rest))
+    for (const x of rows)
+      if (!t.known.has(x.id))
+        came.set(x.id, { on: startOf(t, x), byYou: t.turned.get(rest) === false });
   const turned = new Map(t.turned);
   for (const k of keys) if (!out.has(k)) turned.set(k, on);
-  return { ...t, turned, listed: new Set([...(t.listed ?? []), ...rows.map((x) => x.id)]) };
+  return {
+    ...t,
+    turned,
+    came,
+    known: new Map([...(t.known ?? []), ...rows.map((x): [string, TickRow] => [x.id, x])]),
+  };
+};
+
+/**
+ * Invert: each of these rows, the rest's key included, ticked if it was
+ * unticked and unticked if it was ticked. The rest stands for the entries
+ * not listed yet, so they turn with it: one listed later comes in as the
+ * rest now is. A row you have stays as it is, as Tick all leaves it, so
+ * inverting twice gives the ticks back; so does a row the filters leave out.
+ */
+export const invert = (
+  t: Ticks,
+  rows: ReadonlyArray<TickRow>,
+  keys: ReadonlyArray<string>,
+  r: Rest | undefined,
+): Ticks => {
+  const byId = new Map(rows.map((x) => [x.id, x]));
+  const [on, off] = [[] as string[], [] as string[]];
+  for (const k of keys) {
+    const x = byId.get(k);
+    if (k === rest) (restTicked(t, r) ? off : on).push(k);
+    else if (x && !x.had && !x.out) (isTicked(t, x, r) ? off : on).push(k);
+  }
+  return turn(turn(t, rows, off, false, r), rows, on, true, r);
 };
 
 /**
@@ -101,7 +256,7 @@ export const tickedHidden = (
   restShown: boolean,
 ) => {
   const on = (x: TickRow) => isTicked(t, x, r);
-  const hiddenRest = !restShown && restTicked(t, r) ? (r?.count ?? 0) : 0;
+  const hiddenRest = restShown ? 0 : (restCountOf(t, r) ?? 0);
   return rows.filter(on).length - shown.filter(on).length + hiddenRest;
 };
 
@@ -109,45 +264,129 @@ export const tickedHidden = (
 export const reset = (on: boolean, rows: ReadonlyArray<TickRow>): Ticks => ({
   from: on ? "allButHad" : "none",
   turned: new Map(),
-  listed: new Set(rows.map((x) => x.id)),
+  known: new Map(rows.map((x) => [x.id, x])),
 });
 
 export type Count = {
   /** Ticked listed entries, the ones that download again included. */
   readonly listed: number;
-  /** Ticked entries you have, which download again. */
+  /** Ticked entries you have, which download again, the ones not listed now included. */
   readonly again: number;
   /** Whether the rest is ticked, and how many it holds when known. */
   readonly rest: boolean;
+  /** Entries the answer keeps by name that aren't listed now. */
+  readonly unlisted: number;
   /** Every entry the answer keeps, when it can be counted. */
   readonly total: number | undefined;
 };
 
-export const countOf = (t: Ticks, rows: ReadonlyArray<TickRow>, r: Rest | undefined): Count => {
-  const ticked = rows.filter((x) => isTicked(t, x, r));
-  const withRest = restTicked(t, r);
+// The rows the answer reads: those listed now, then those listed at a touch
+// that aren't now (`Ticks.known`).
+const rowsOf = (t: Ticks, rows: ReadonlyArray<TickRow>) => {
+  const here = new Set(rows.map((x) => x.id));
+  return { here, all: [...rows, ...[...(t.known?.values() ?? [])].filter((x) => !here.has(x.id))] };
+};
+
+// What the answer names that no row it reads (`rowsOf`) stands for: the
+// entries a saved answer left out (`off`), and those it kept by name
+// (`keeps`) or downloads again (`again`) that no turn took back.
+const unlisted = (t: Ticks, all: ReadonlyArray<TickRow>) => {
+  const read = new Set(all.map((x) => x.id));
+  const named = (ids: Iterable<string>) =>
+    [...ids].filter((id) => !read.has(id) && t.turned.get(id) !== false);
   return {
-    listed: ticked.length,
-    again: ticked.filter((x) => x.had).length,
-    rest: withRest,
-    total: !withRest ? ticked.length : r?.count === undefined ? undefined : ticked.length + r.count,
+    off: [...t.turned].flatMap(([id, on]) => (on || id === rest || read.has(id) ? [] : [id])),
+    keeps: named(t.saved?.keeps ?? []),
+    again: named(t.saved?.again ?? []),
   };
 };
 
-/** The values for the answer's `keep` and `again` slots; none while untouched, so the preselection stands. */
+// Whether the answer is the core's preselection edited: the ticked rest
+// follows a preselection a how many caps.
+const editsPreselection = (t: Ticks, r: Rest | undefined): r is Rest =>
+  restTicked(t, r) && r?.upTo !== undefined && follows(t, r);
+
+export const countOf = (t: Ticks, rows: ReadonlyArray<TickRow>, r: Rest | undefined): Count => {
+  const { here, all } = rowsOf(t, rows);
+  const on = all.filter((x) => isTicked(t, x, r));
+  const withRest = restTicked(t, r);
+  const edits = editsPreselection(t, r);
+  const ofRest = restCountOf(t, r);
+  const u = unlisted(t, all);
+  // The rest holds the ones not listed now, but those the answer names
+  // apart from it: every ticked one with the rest unticked, those the
+  // preselection left out, as last listed, while it edits it.
+  const gone = on.filter((x) => !here.has(x.id) && (!withRest || (edits && !x.preselected)));
+  const named = !withRest || edits ? new Set([...u.keeps, ...u.again]).size + gone.length : 0;
+  const listed = on.filter((x) => here.has(x.id)).length;
+  return {
+    listed,
+    again: on.filter((x) => x.had).length + u.again.length,
+    rest: withRest,
+    unlisted: named,
+    total: ofRest === undefined ? undefined : listed + named + ofRest,
+  };
+};
+
+/**
+ * The values for the answer's `keep` and `again` slots; none while
+ * untouched, so the preselection stands. While the ticked rest follows a
+ * preselection a how many caps, the preselection less the unticked and with
+ * the ticked it leaves out; uncapped, everything but the unticked, which is
+ * the same. The rows listed at a touch that aren't now read as they were
+ * last listed, and the entries a saved answer named that no row stands for
+ * stay named until turned, so listing less than before loses none.
+ */
 export const answerOf = (
   t: Ticks,
   rows: ReadonlyArray<TickRow>,
   r: Rest | undefined,
 ): { readonly keep: unknown; readonly again: ReadonlyArray<string> } | undefined => {
-  if (t.listed === undefined) return undefined;
-  const again = rows.flatMap((x) => (x.had && isTicked(t, x, r) ? [x.id] : []));
-  if (restTicked(t, r))
+  if (t.known === undefined) return undefined;
+  const { here, all } = rowsOf(t, rows);
+  const { off: goneOff, keeps: goneKeeps, again: goneAgain } = unlisted(t, all);
+  const again = [...all.flatMap((x) => (x.had && isTicked(t, x, r) ? [x.id] : [])), ...goneAgain];
+  if (editsPreselection(t, r)) {
+    const but = [
+      ...all.flatMap((x) =>
+        x.preselected && !x.out && !x.had && !isTicked(t, x, r) ? [x.id] : [],
+      ),
+      ...goneOff,
+    ];
+    // One not listed now that the person turned on goes in also whatever
+    // the preselection said when it was listed, which a lower how many may
+    // have changed since; an also the preselection holds costs no place.
+    const also = [
+      ...all.flatMap((x) =>
+        !x.out &&
+        isTicked(t, x, r) &&
+        (!x.preselected || (!here.has(x.id) && t.turned.get(x.id) === true))
+          ? [x.id]
+          : [],
+      ),
+      ...goneKeeps,
+    ];
     return {
-      keep: { allBut: rows.flatMap((x) => (x.out || isTicked(t, x, r) ? [] : [x.id])) },
+      keep: {
+        preselected: { ...(but.length ? { but } : {}), ...(also.length ? { also } : {}) },
+      },
       again,
     };
-  const ids = rows.flatMap((x) => (isTicked(t, x, r) ? [x.id] : []));
+  }
+  if (restTicked(t, r))
+    return {
+      keep: {
+        allBut: [...all.flatMap((x) => (x.out || isTicked(t, x, r) ? [] : [x.id])), ...goneOff],
+      },
+      again,
+    };
+  const ids = [
+    ...new Set([
+      ...all.flatMap((x) => (isTicked(t, x, r) ? [x.id] : [])),
+      ...goneKeeps,
+      ...goneAgain,
+    ]),
+  ];
   return { keep: ids.length ? ids : "none", again };
 };
 
@@ -162,6 +401,7 @@ export const onlyFirst = (rows: ReadonlyArray<TickRow>, n: number): Ticks =>
     rows,
     rows.flatMap((x) => (x.had || x.out ? [] : [x.id])).slice(0, n),
     true,
+    undefined,
   );
 
 /** How many entries you don't have, the filters keeping them, are listed: what Only the first can tick. */

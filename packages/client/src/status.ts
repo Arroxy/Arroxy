@@ -72,11 +72,26 @@ const doneOf = (t: Task, ended: string, where: "row" | "pane"): Status => {
 };
 
 /**
+ * The status line of a list's row, which holds `first` and the rest of the
+ * list's downloads in one section: `first`'s, until the list's task `head`
+ * has finished and `first` with it, then the list's, whose end the core
+ * makes its last download's, so the row says what the list's details say.
+ */
+export const listRowStatusOf = (head: Task | undefined, first: Task): Status =>
+  head?.state._tag === "done" && head.going === undefined && first.state._tag === "done"
+    ? statusOf(head)
+    : statusOf(first);
+
+/**
  * The task's status line: `row` for its row in a list, `pane` for the top of
  * its pane, which also names what a conversion makes.
  */
 export const statusOf = (t: Task, where: "row" | "pane" = "row"): Status => {
   const s = t.state;
+  // A list done with its entries' tasks still going reads as going, never
+  // Finished, as the core counts them.
+  if (s._tag === "done" && t.going !== undefined)
+    return { tone: "running", key: "status.listGoing", values: { count: t.going.count } };
   if (s._tag === "done") return doneOf(t, s.ended, where);
   if (s._tag === "cancelled")
     return { tone: "cancelled", key: "status.cancelled", values: { ended: s.ended } };
@@ -109,24 +124,39 @@ export const statusOf = (t: Task, where: "row" | "pane" = "row"): Status => {
     return { tone: "person", key, values: { message: w.message } };
   }
   // A pasted link looked up, waiting for its paste's Download; one
-  // naming a video and its list waits for which, before anything more is looked up.
+  // naming a video and its list waits for which, before anything more is
+  // looked up.  One whose offer the core marks live says it plays.
   if (w?._tag === "looked_up") {
-    const prompt = questionOf(t)?.prompts[0];
+    const q = questionOf(t);
+    const prompt = q?.prompts[0];
     const which = prompt?._tag === "choice" && prompt.choice === "itemOrList";
-    return { tone: "lookedUp", key: which ? "status.ask.itemOrList" : "status.lookedUp" };
+    return {
+      tone: "lookedUp",
+      key: which
+        ? "status.ask.itemOrList"
+        : q?.offer?.live === "live"
+          ? "status.lookedUpLive"
+          : "status.lookedUp",
+    };
   }
+  // Paused by its add: with how many others its add's Resume lets go, as
+  // the core counts them on that Resume; alone, it reads as any pause.
+  const others =
+    w?._tag === "paused" && w.by === "add"
+      ? (t.actions.find((a) => a.code === "resume_add")?.reach?.count ?? 1) - 1
+      : 0;
   if (w?._tag === "paused")
     return {
       tone: "paused",
       key:
         w.by === "queue"
           ? "status.pausedAll"
-          : w.by === "add"
-            ? "status.pausedAdd"
+          : others > 0
+            ? "status.pausedWithOthers"
             : sized
               ? "status.pausedAt"
               : "status.paused",
-      ...(sized ? { values: sized } : {}),
+      ...(others > 0 ? { values: { others } } : sized ? { values: sized } : {}),
       ...(ratio !== undefined ? { ratio } : {}),
     };
   // Waiting for the processor's or the graphics card's slot: in line behind
@@ -157,6 +187,15 @@ export const statusOf = (t: Task, where: "row" | "pane" = "row"): Status => {
       ...(bar !== undefined ? { ratio: bar } : {}),
     };
   }
+  // A look-up whose site has stopped answering: the wait's own words, which name the site, and
+  // since when it said nothing.
+  if (w?._tag === "quiet")
+    return {
+      tone: "waiting",
+      key: "status.quiet",
+      values: { since: w.since },
+      coded: { kind: "wait", code: "quiet", message: w.message, params: { site: w.site } },
+    };
   if (w?._tag === "turn")
     return w.position
       ? { tone: "waiting", key: "status.inLineAt", values: { position: w.position } }
@@ -233,7 +272,10 @@ export const statusOf = (t: Task, where: "row" | "pane" = "row"): Status => {
  * each task's own.
  */
 export const troubleStatus = (one: Task, until: string | undefined, count: number): Status => {
-  const { ratio: _, ...s } = statusOf(one);
+  const { ratio: _, ...own } = statusOf(one);
+  // How one task's Try now went is that task's, never its trouble's.
+  const { tried: _tried, ...params } = (own.coded?.params ?? {}) as { readonly tried?: unknown };
+  const s: typeof own = own.coded === undefined ? own : { ...own, coded: { ...own.coded, params } };
   const many = s.coded !== undefined && s.coded.code in en.trouble;
   if (many)
     return {
@@ -295,14 +337,6 @@ export const troubleFixes = <A extends { readonly code: string }>(
 export type Queue = Read<typeof QueueRecord>;
 
 /**
- * How many things need the person, as the core counts them: its
- * tasks and its own notices that need the person; from an older core with
- * no such total, its task count.
- */
-export const needsYouCount = (q: Pick<Queue, "needsYou" | "needsPerson">) =>
-  q.needsYou ?? q.needsPerson.count;
-
-/**
  * How many download, as the core counts Downloads' Downloading section,
  * the tray's figure too.
  */
@@ -316,12 +350,12 @@ export const downloadingCount = (q: Pick<Queue, "sections">) =>
  */
 export const queueLineText = (
   t: Translate,
-  q: Pick<Queue, "want" | "needsYou" | "needsPerson" | "sections">,
+  q: Pick<Queue, "want" | "needsYou" | "sections" | "waiting">,
   fallback = "",
 ): string => {
-  const need = needsYouCount(q);
+  const need = q.needsYou;
   const first =
-    q.want === "paused"
+    q.want === "paused" || q.waiting === "paused"
       ? t("code.status.queue.allPaused", { defaultValue: "" })
       : t("code.status.queue.downloading", { count: downloadingCount(q), defaultValue: "" });
   const second = need ? t("code.status.queue.needYou", { count: need, defaultValue: "" }) : null;
@@ -371,6 +405,7 @@ export const statusText = (
   if (typeof v["rate"] === "number") f["rate"] = x.bytes(v["rate"]);
   // When it ends or tries again is ahead, even once that time has come.
   for (const k of ["eta", "until"]) if (typeof v[k] === "string" && v[k]) f[k] = x.due(v[k]);
+  if (typeof v["since"] === "string" && v["since"]) f["since"] = x.relative(v["since"]);
   if (typeof v["ended"] === "string" && v["ended"])
     f["ended"] =
       ended === "relative"

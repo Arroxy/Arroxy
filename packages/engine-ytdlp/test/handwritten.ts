@@ -348,34 +348,6 @@ export const youtubeVideo = {
   _version: versionField,
 };
 
-// `yt-dlp -J https://media.example.org/clips/launch.mp4`: the generic
-// extractor's direct link, one format named by its MIME subtype, no codecs.
-export const directMp4 = {
-  id: "launch",
-  title: "launch",
-  timestamp: 1_793_534_400,
-  direct: true,
-  formats: [
-    {
-      format_id: "mp4",
-      url: "https://media.example.org/clips/launch.mp4",
-      ext: "mp4",
-      protocol: "https",
-      http_headers: { "User-Agent": "Mozilla/5.0", "Sec-Fetch-Mode": "navigate" },
-      format: "mp4 - unknown",
-    },
-  ],
-  webpage_url: "https://media.example.org/clips/launch.mp4",
-  webpage_url_basename: "launch.mp4",
-  webpage_url_domain: "media.example.org",
-  extractor: "generic",
-  extractor_key: "Generic",
-  upload_date: "20261101",
-  ext: "mp4",
-  epoch: 1_793_980_900,
-  _type: "video",
-};
-
 // `yt-dlp -J https://x.com/jo/status/11` for a post with two videos, as
 // twitter.py's TwitterIE returns it: a playlist under the post's id, each
 // entry under its media's `id_str`, titled with its number in a post with
@@ -515,7 +487,7 @@ export const broadcaster = {
 // `yt-dlp -J https://fixture-artist.bandcamp.com/track/first-light`: a
 // music track, whose `track` is the track's title and `track_number` its
 // place on the album.
-export const bandcampTrack = {
+const bandcampTrack = {
   id: "2914735402",
   title: "Fixture Artist - First Light",
   track: "First Light",
@@ -683,36 +655,6 @@ export const playlistRows = [
   ytRow(shelf, 3, { id: "cDeFgHiJkLm", title: "[Deleted video]" }),
   ytRow(shelf, 4, { id: "dEfGhIjKlMn", title: "Workbench Q&A", live: "is_upcoming" }),
 ];
-// Its pictures as the playlist's own `thumbnails`, the best last, each
-// given its place as its id and a resolution by YoutubeDL.py's
-// `_sanitize_thumbnails`, which `process_ie_result` runs on a playlist too.
-export const playlistClosing = {
-  _type: "playlist",
-  id: "PLfixture",
-  title: "Shop builds",
-  webpage_url: "https://www.youtube.com/playlist?list=PLfixture",
-  playlist_count: 4,
-  uploader: "Fixture Woodworks",
-  channel: "Fixture Woodworks",
-  channel_id: "UCfixturewoodAAAAAAAAAAA",
-  extractor_key: "YoutubeTab",
-  thumbnails: [
-    {
-      url: "https://i.ytimg.com/vi/vid00000001/hqdefault.jpg?sqp=fixture",
-      height: 94,
-      width: 168,
-      id: "0",
-      resolution: "168x94",
-    },
-    {
-      url: "https://i.ytimg.com/vi/vid00000001/hqdefault.jpg?sqp=fixture2",
-      height: 188,
-      width: 336,
-      id: "1",
-      resolution: "336x188",
-    },
-  ],
-};
 
 // `https://www.youtube.com/@fixturewood/videos`: a channel's Videos tab,
 // whose listing says no total; `_extract_from_tabs` names it
@@ -732,79 +674,6 @@ export const tabRows = (n: number) =>
       views: 1_000 - i,
     }),
   );
-
-// `https://www.youtube.com/watch?v=aBcDeFgHiJk&list=RDaBcDeFgHiJk`: a Mix,
-// which `_extract_from_playlist` lists inline with no page of its own, so
-// its URL is the link given.
-const mix = listFields({
-  id: "RDaBcDeFgHiJk",
-  title: "Mix - Building a Desk From One Plank",
-  url: "https://www.youtube.com/watch?v=aBcDeFgHiJk&list=RDaBcDeFgHiJk",
-});
-export const mixRows = [
-  ytRow(mix, 1, { id: "aBcDeFgHiJk", title: "Building a Desk From One Plank" }),
-  ytRow(mix, 2, { id: "eFgHiJkLmNo", title: "Hand-cut Dovetails" }),
-];
-
-// `https://www.youtube.com/results?search_query=desk`: a video, a
-// playlist (`_extract_lockup_view_model`'s `LOCKUP_CONTENT_TYPE_PLAYLIST`)
-// and a channel (`_extract_channel_renderer`).
-const search = listFields({
-  id: "desk",
-  title: "desk",
-  url: "https://www.youtube.com/results?search_query=desk",
-});
-export const searchRows = [
-  ytRow(search, 1, { id: "aBcDeFgHiJk", title: "Building a Desk From One Plank", duration: 754 }),
-  {
-    _type: "url",
-    ie_key: "YoutubeTab",
-    id: "PLfixture",
-    url: "https://www.youtube.com/playlist?list=PLfixture",
-    title: "Shop builds",
-    thumbnails: [],
-    view_count: null,
-    live_status: null,
-    availability: null,
-    webpage_url: "https://www.youtube.com/playlist?list=PLfixture",
-    original_url: "https://www.youtube.com/playlist?list=PLfixture",
-    webpage_url_basename: "playlist",
-    webpage_url_domain: "youtube.com",
-    extractor: "youtube:tab",
-    extractor_key: "YoutubeTab",
-    ...search,
-    playlist_index: 2,
-    playlist_autonumber: 2,
-    release_year: null,
-    epoch: 1_794_000_000,
-    _version: versionField,
-  },
-  {
-    _type: "url",
-    ie_key: "YoutubeTab",
-    id: "UCfixturewoodAAAAAAAAAAA",
-    url: "https://www.youtube.com/channel/UCfixturewoodAAAAAAAAAAA",
-    title: "Fixture Woodworks",
-    channel: "Fixture Woodworks",
-    channel_id: "UCfixturewoodAAAAAAAAAAA",
-    uploader: "Fixture Woodworks",
-    uploader_id: "@fixturewood",
-    webpage_url: "https://www.youtube.com/channel/UCfixturewoodAAAAAAAAAAA",
-    original_url: "https://www.youtube.com/channel/UCfixturewoodAAAAAAAAAAA",
-    webpage_url_basename: "UCfixturewoodAAAAAAAAAAA",
-    webpage_url_domain: "youtube.com",
-    extractor: "youtube:tab",
-    extractor_key: "YoutubeTab",
-    ...search,
-    // The renderer's own count, which the list's fields don't replace.
-    playlist_count: 212,
-    playlist_index: 3,
-    playlist_autonumber: 3,
-    release_year: null,
-    epoch: 1_794_000_000,
-    _version: versionField,
-  },
-];
 
 // `yt-dlp -J --flat-playlist -I 0 https://www.youtube.com/@fixturewood`:
 // the channel's root with no entry requested, as `_real_extract` returns it
@@ -910,30 +779,6 @@ export const topicUploadsRows = [
   ytRow(topicUploads, 2, { id: "topicBBBBBB", title: "Low Tide", duration: 187 }),
 ];
 
-// `https://blog.example.org/builds`: a web page embedding two YouTube
-// videos, which the generic extractor lists as `url` results of the
-// YouTube extractor (`ie_key`), apart from a feed's items, which have none.
-const page = {
-  ...listFields({
-    id: "builds",
-    title: "Builds",
-    url: "https://blog.example.org/builds",
-  }),
-};
-export const embedsRows = [1, 2].map((i) => ({
-  _type: "url",
-  ie_key: "Youtube",
-  url: `https://www.youtube.com/watch?v=embed${String(i).padStart(6, "0")}`,
-  webpage_url: `https://www.youtube.com/watch?v=embed${String(i).padStart(6, "0")}`,
-  extractor: "generic",
-  extractor_key: "Generic",
-  ...page,
-  playlist_index: i,
-  playlist_autonumber: i,
-  epoch: 1_794_000_000,
-  _version: versionField,
-}));
-
 // `https://fixture-artist.bandcamp.com/music`: an artist's albums and the
 // tracks it holds outside any album, each a bare `url` result: bandcamp.py's
 // `BandcampUserIE` builds them with `playlist_from_matches`, naming no
@@ -970,31 +815,4 @@ export const discographySingles = [
   title: `Fixture Artist - ${slug}`,
   webpage_url: `https://fixture-artist.bandcamp.com/track/${slug}`,
   original_url: `https://fixture-artist.bandcamp.com/track/${slug}`,
-}));
-
-// `https://soundcloud.com/fixture-band/sets/tides`: a set's tracks, each a
-// `url_transparent` result for SoundCloud's track extractor by the track's
-// permalink and numeric id (soundcloud.py's `_extract_set`), the set's id
-// its own numeric one.  A row that names its extractor carries it as
-// `extractor_key` too (YoutubeDL's `add_default_extra_info` sets it first).
-const soundcloudSet = listFields({
-  id: "2284613",
-  title: "Tides",
-  url: "https://soundcloud.com/fixture-band/sets/tides",
-});
-export const soundcloudSetRows = [
-  ["first-light", "1812978515"],
-  ["low-water", "1812978516"],
-].map(([slug, id], i) => ({
-  _type: "url_transparent",
-  ie_key: "Soundcloud",
-  id,
-  url: `https://soundcloud.com/fixture-band/${slug}`,
-  extractor: "soundcloud",
-  extractor_key: "Soundcloud",
-  ...soundcloudSet,
-  playlist_index: i + 1,
-  playlist_autonumber: i + 1,
-  epoch: 1_794_000_000,
-  _version: versionField,
 }));

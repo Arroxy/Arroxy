@@ -2,28 +2,22 @@
 // (why it skipped something, what an add noticed), worded from the window's
 // catalog, never from the core's English.
 
-import { CallRefused } from "@arroxy/client/live";
-import { type Problem, takesOf } from "@arroxy/client/text";
+import { callFailureLines } from "@arroxy/client/live";
+import { takesOf } from "@arroxy/client/text";
 import { useText } from "../i18n";
-import type { Coded, Line, UnsavedLines, Toast } from "@/store";
+import type { Coded, Line, Unsaved, UnsavedLines, Toast } from "@/store";
 
 /** A refused call's problems; undefined for a call that failed otherwise, or a refusal that names none, such as `stale`. */
 export const problemsOf = (e: unknown): UnsavedLines | undefined => {
-  const problems = e instanceof CallRefused ? e.refusal["problems"] : undefined;
-  return Array.isArray(problems) && problems.length > 0
-    ? (problems as Array<Problem>).map((k) => ({ ...k, kind: "problem" as const }))
-    : undefined;
+  const problems = (callFailureLines(e) ?? []).filter((l) => l.kind === "problem");
+  return problems.length > 0 ? problems : undefined;
 };
 
 /** A refused write's skips. */
 export const skipsOf = (skipped: ReadonlyArray<Coded>): UnsavedLines =>
   skipped.map((k) => ({ ...k, kind: "skip" as const }));
 
-/**
- * Why a write wasn't saved: the core's coded reasons, or the message of a
- * call that failed otherwise, such as one cut off.
- */
-export type Unsaved = { readonly lines: UnsavedLines } | { readonly reason: string };
+export type { Unsaved };
 
 /** A write report, or an add's, as far as which of its items the core refused. */
 type Answered = {
@@ -40,18 +34,17 @@ export const unsavedIn = (r: Answered | undefined): Unsaved | undefined => {
 };
 
 /**
- * Why a call that failed wasn't saved: a refusal's problems, or one coded
- * by its kind where it names none, such as `stale`; else the message of a
- * call that failed otherwise, such as one cut off.
+ * Why a call that failed wasn't saved: its coded lines (`callFailureLines`),
+ * a refusal's by the problems it names where it names some, since under the
+ * window's own Not saved its kind says no more; else the message of a call
+ * that failed otherwise, which no catalog codes.
  */
-export const unsavedBy = (e: unknown): Unsaved =>
-  e instanceof CallRefused
-    ? {
-        lines: problemsOf(e) ?? [
-          { kind: "refusal", code: String(e.refusal["_tag"]), message: e.message },
-        ],
-      }
-    : { reason: e instanceof Error ? e.message : String(e) };
+export const unsavedBy = (e: unknown): Unsaved => {
+  const lines = callFailureLines(e);
+  if (lines === undefined) return { reason: e instanceof Error ? e.message : String(e) };
+  const named = lines.filter((l) => l.kind !== "refusal");
+  return { lines: named.length > 0 ? named : lines };
+};
 
 /** Settles with why `write` wasn't saved, or undefined once it was. */
 export const unsaved = (write: Promise<Answered | undefined>): Promise<Unsaved | undefined> =>
@@ -78,7 +71,7 @@ export const unsavedToastAll = (all: ReadonlyArray<Unsaved>): Omit<Toast, "id"> 
       const said = JSON.stringify([l.kind, l.code, l.params]);
       return !seen.has(said) && seen.add(said);
     });
-  // Failures with no coded reason, such as a connection cut off, say their own.
+  // Failures with no coded reason, such as one in the core that no refusal names, say their own.
   if (lines.length === 0) {
     const reasons = [...new Set(all.flatMap((u) => ("reason" in u ? [u.reason] : [])))];
     return unsavedToast({ reason: reasons.join("; ") });
@@ -91,25 +84,46 @@ export const unsavedToastAll = (all: ReadonlyArray<Unsaved>): Omit<Toast, "id"> 
 };
 
 /**
- * A line the core gave, in the window's words: its code's, and for a
- * problem in a field typed freely, such as a path, the kind of value it
- * takes. A field with a list of values is a menu here, picked from the
- * window's own words for them, so its problem names none of the core's.
+ * A line the core gave, in the window's words: its code's, a failed boot's
+ * with its details (`x.line`), and for a problem in a field typed freely,
+ * such as a path, the kind of value it takes. A field with a list of values
+ * is a menu here, picked from the window's own words for them, so its
+ * problem names none of the core's.
  */
 export function useLineText() {
   const x = useText();
   return (l: Line) => {
-    const said = x.code(l.kind, l);
+    const said = x.line(l);
     if (l.kind !== "problem") return said;
     const expected = takesOf(l).length > 0 ? undefined : x.takes(l.expected);
     return expected === undefined ? said : x.t("problem.takes", { problem: said, expected });
   };
 }
 
-/** Why a write wasn't saved, in the window's words on one line, where a control holds a single line of text. */
+// What the core says of the write itself, which shows at what it is about
+// with no heading; any other line, such as a lost session's, says nothing
+// of whether the write was saved, so Not saved says it.
+const ofTheWrite = new Set(["problem", "refusal", "skip"]);
+
+/**
+ * Why a write wasn't saved on one line, in `t`'s words, each coded line as
+ * `line` words it: the core's own reasons as they are, since they show at
+ * what they are about; anything else after Not saved.
+ */
+export const unsavedText = (
+  t: (key: string, values: { readonly reason: string }) => string,
+  line: (l: Line) => string,
+  u: Unsaved,
+): string =>
+  "lines" in u && u.lines.every((l) => ofTheWrite.has(l.kind))
+    ? u.lines.map(line).join(" ")
+    : t("action.notSaved", {
+        reason: "lines" in u ? u.lines.map(line).join(" ") : u.reason,
+      });
+
+/** Why a write wasn't saved, in the window's words on one line, where a control holds a single line of text (`unsavedText`). */
 export function useUnsavedText() {
   const x = useText();
   const line = useLineText();
-  return (u: Unsaved) =>
-    "lines" in u ? u.lines.map(line).join(" ") : x.t("action.notSaved", { reason: u.reason });
+  return (u: Unsaved) => unsavedText(x.t, line, u);
 }

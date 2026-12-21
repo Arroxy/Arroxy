@@ -5,7 +5,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, expect, it } from "vitest";
-import { linuxAutostart, loginItem } from "../src/loginItem.ts";
+import { launchedByLoginWindow, linuxAutostart, loginItem } from "../src/loginItem.ts";
 
 const dirs: Array<string> = [];
 afterEach(() => {
@@ -143,4 +143,41 @@ it.each([
   },
 ] as const)("a login starts $name", ({ h, is }) => {
   expect(loginItem({ ...installed, ...h })).toEqual(is);
+});
+
+// Bug: Arroxy started at login on macOS opened its window at about half the
+// logins: Electron's `wasOpenedAtLogin` was false at those, though
+// LaunchServices recorded loginwindow as the launch's parent at every one.
+// Hand-written, modeled on `lsappinfo` 27.0 in a macOS 27 VM (2026-12-16):
+// `info -long <pid>` lists `"LSParentASN"=…` only for a launch another app
+// asked for, and `info -only bundleID <asn>` names that app.
+it("tells a macOS launch by loginwindow, as a login's, from one a person made, and from one LaunchServices can't answer for", async () => {
+  // The parent may follow other fields on its line, as `-long` prints it.
+  const record = (parent?: string) =>
+    [
+      `"LSBundlePath"="/Applications/Arroxy.app"`,
+      `"LSLaunchDoNotBringFrontmost"=true`,
+      ...(parent === undefined ? [] : [` Arch=!!none  "LSParentASN"=${parent}`]),
+    ].join("\n");
+  // loginwindow's ASN differs from one boot to the next.
+  const apps: Record<string, string> = {
+    "ASN:0x0-0x3003:": "com.apple.loginwindow",
+    "ASN:0x0-0x2002:": "com.apple.loginwindow",
+    "ASN:0x0-0xf00f:": "com.apple.finder",
+  };
+  const asked = (parent?: string, answers = true) =>
+    launchedByLoginWindow(713, async (args) => {
+      if (!answers) return undefined;
+      if (args.join(" ") === "info -long 713") return record(parent);
+      const app = args[0] === "info" && args[1] === "-only" ? apps[args[3] ?? ""] : undefined;
+      return app === undefined ? "" : `[ NULL ]  ${args[3]} \n    bundleID="${app}" \n`;
+    });
+  // A login: loginwindow asked for the launch.
+  expect(await asked("ASN:0x0-0x3003:")).toBe(true);
+  expect(await asked("ASN:0x0-0x2002:")).toBe(true);
+  // A person's open: from Finder, or from `open`, which records no parent.
+  expect(await asked("ASN:0x0-0xf00f:")).toBe(false);
+  expect(await asked()).toBe(false);
+  // No answer: the window shows.
+  expect(await asked("ASN:0x0-0x3003:", false)).toBe(false);
 });

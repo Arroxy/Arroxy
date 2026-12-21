@@ -9,18 +9,23 @@ import * as fs from "node:fs";
 // A program the OS ships, by its full path, so no folder on a PATH can
 // stand in for it.
 const systemRoot = () => process.env["SystemRoot"] ?? "C:\\Windows";
-export const osProgram = (name: "open" | "powershell" | "ps" | "taskkill"): string =>
+export const osProgram = (name: "open" | "powershell" | "ps" | "taskkill" | "xattr"): string =>
   name === "open"
     ? "/usr/bin/open"
-    : name === "ps"
-      ? "/bin/ps"
-      : name === "taskkill"
-        ? `${systemRoot()}\\System32\\taskkill.exe`
-        : `${systemRoot()}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`;
+    : name === "xattr"
+      ? "/usr/bin/xattr"
+      : name === "ps"
+        ? "/bin/ps"
+        : name === "taskkill"
+          ? `${systemRoot()}\\System32\\taskkill.exe`
+          : `${systemRoot()}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`;
 
 // What an OS program prints, trimmed, run without blocking the daemon, in
 // an environment of its own and with its stderr kept from the daemon's;
-// rejects when it fails or prints nothing.
+// rejects when it fails or prints nothing.  `ps` runs in the C locale but
+// for its characters, which are UTF-8: in C it escapes each byte of a path
+// beyond ASCII (`M-PM-"`), so a program under a folder named in another
+// script would read as another file.
 const askOS = (name: "powershell" | "ps", args: ReadonlyArray<string>): Promise<string> =>
   new Promise((resolve, reject) =>
     execFile(
@@ -30,7 +35,9 @@ const askOS = (name: "powershell" | "ps", args: ReadonlyArray<string>): Promise<
         encoding: "utf8",
         windowsHide: true,
         env:
-          process.platform === "win32" ? { SystemRoot: systemRoot() } : { LC_ALL: "C", TZ: "UTC0" },
+          process.platform === "win32"
+            ? { SystemRoot: systemRoot() }
+            : { LC_CTYPE: "UTF-8", TZ: "UTC0" },
       },
       (e, out) => {
         const text = out.trim();
@@ -46,7 +53,11 @@ const askOS = (name: "powershell" | "ps", args: ReadonlyArray<string>): Promise<
 // fails.  Linux counts from a boot time in whole seconds, and macOS shows
 // whole seconds, so their readings run up to a second early; Windows keeps
 // the creation time itself.  One look for them all: on Windows, one
-// PowerShell run, which `exit 0` keeps from failing when a PID is gone.
+// PowerShell run, which `exit 0` keeps from failing when a PID is gone, and
+// which prints each path as base64 of UTF-16, never in the console's code
+// page, which turns a letter it lacks into `?` (a Cyrillic user name on
+// English Windows); a process whose path PowerShell can't read prints no
+// line, as `GetBytes` of none fails inside the `try`.
 // That run takes about a second, which only three paths pay: Force stop,
 // the first start after a crash that left tools running, and a start that
 // finds the data folder held while nothing answers at the endpoint its
@@ -92,16 +103,16 @@ export const startsOf = async (
       ? askOS("powershell", [
           "-NoProfile",
           "-Command",
-          `Get-Process -Id ${pids.join(",")} -ErrorAction SilentlyContinue | ForEach-Object { try { '{0}|{1}|{2}' -f $_.Id, ([DateTimeOffset]$_.StartTime).ToUnixTimeMilliseconds(), $_.Path } catch {} }; exit 0`,
+          `Get-Process -Id ${pids.join(",")} -ErrorAction SilentlyContinue | ForEach-Object { try { '{0}|{1}|{2}' -f $_.Id, ([DateTimeOffset]$_.StartTime).ToUnixTimeMilliseconds(), [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($_.Path)) } catch {} }; exit 0`,
         ])
       : askOS("ps", ["-o", "pid=,lstart=,comm=", "-p", pids.join(",")])
   ).catch(() => "");
   for (const line of out.split(/\r?\n/)) {
     if (process.platform === "win32") {
       const [pid, at, file] = line.split("|");
-      await add(Number(pid), Number(at), 0, file ?? "");
+      await add(Number(pid), Number(at), 0, Buffer.from(file ?? "", "base64").toString("utf16le"));
     } else {
-      // `lstart` in the C locale, in UTC: "Sat Nov  7 13:26:09 2026".
+      // `lstart` in the C locale's form, in UTC: "Sat Nov  7 13:26:09 2026".
       const m = /^\s*(\d+)\s+(\S+\s+\S+\s+\d+\s+[\d:]+\s+\d+)\s+(.*)$/.exec(line);
       if (m !== null) await add(Number(m[1]), Date.parse(`${m[2]} GMT`), 1_000, m[3]!);
     }

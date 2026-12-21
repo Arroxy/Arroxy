@@ -1,0 +1,172 @@
+# Started by hand (Actions > manual.yml > Run workflow) on one runner: the
+# whole gate, or one test file (optionally one test) with the real tools set
+# up as the gate sets them up. The macOS runner, which runs only while
+# the Mac runs its loop, takes it, check.yml's macOS dispatch and release.yml.
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: Runner
+        type: choice
+        options: [docker, queue, windows, windows-suite, macos]
+        default: docker
+      file:
+        description: "vitest file filters, one a line, e.g. packages/blackbox/test/media.tools.test.ts; empty runs the whole gate"
+        required: false
+        default: ""
+      name:
+        description: "vitest -t pattern (optional), e.g. merges a DASH"
+        required: false
+        default: ""
+      repeat:
+        description: "run the files this many times in a row, stopping at the first failure: a quarantined test's lift needs its passes (scripts/queue/quarantine-lift.ts); empty runs them once"
+        required: false
+        default: ""
+      minutes:
+        description: "the job's own limit in minutes, e.g. 15, shorter than the default 40: a run its caller stopped waiting for can't hold its runner longer (Forgejo has no call that cancels a run)"
+        required: false
+        default: ""
+      deadline:
+        description: "Unix seconds after which nobody waits for this run: one that starts later does nothing and fails (the queue's real-tool check sets it)"
+        required: false
+        default: ""
+      runtime:
+        description: "What runs the daemon in the black-box suite: Node, or Electron in Node mode (the gate runs Node in Linux's suite and both in its journeys)"
+        type: choice
+        options: [node, electron]
+        default: node
+      like:
+        description: "Which of the gate's steps the files run as: its journeys, with the real tools set up and under a virtual display where there is no real one; or its suite (check.yml's check step), with neither, as the queue asks for a test only the suite's jobs failed"
+        type: choice
+        options: [journeys, suite]
+        default: journeys
+jobs:
+  manual:
+    # On Linux, `docker` is the one runner branches' pre-checks take and
+    # `queue` the queue's own (its runs and the runs alone it asks for), so a
+    # queue run never shares the Linux CPUs with more than one pre-check.
+    # Windows runs on `windows-hunt`, the second VM's label, so a manual job
+    # never takes the first, the queue's suite runner, and waits for the
+    # second as a hunt does; `windows-suite` is the first VM's own label,
+    # which the queue asks for to reproduce a Windows suite failure.
+    runs-on: ${{ inputs.runner == 'windows' && 'windows-hunt' || inputs.runner }}
+    timeout-minutes: ${{ fromJSON(inputs.minutes || '40') }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: late
+        id: late
+        env:
+          DEADLINE: ${{ inputs.deadline }}
+        run: |
+          if [ -n "$DEADLINE" ] && [ "$(date +%s)" -ge "$DEADLINE" ]; then
+            echo "This run's caller stopped waiting for it: nothing to run."
+            echo "late=true" >> "$GITHUB_OUTPUT"
+            # A run that ends green reads as tests that passed.
+            exit 1
+          fi
+      - name: checkout
+        if: ${{ steps.late.outputs.late != 'true' }}
+        env:
+          TOKEN: ${{ github.token }}
+        # The dispatched commit, as check.yml checks out the pushed one.
+        run: |
+          git init -q src
+          git -C src config core.autocrlf false
+          git -C src remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git -C src -c http.extraHeader="Authorization: Basic $(printf 'x:%s' "$TOKEN" | base64 | tr -d '\n')" \
+            fetch -q --depth 1 origin "$GITHUB_SHA"
+          git -C src checkout -q --detach FETCH_HEAD
+      # The install and check steps keep their output in a log under RUNNER_TEMP,
+      # as check.yml's do, for the evidence step: removed once its step passed.
+      - name: install and tools cache
+        if: ${{ steps.late.outputs.late != 'true' }}
+        working-directory: src
+        run: |
+          bash scripts/ci-prepare.sh "${RUNNER_TEMP:-/tmp}/arroxy-tools" 2>&1 |
+            tee "${RUNNER_TEMP:-/tmp}/prepare.log"
+          rm "${RUNNER_TEMP:-/tmp}/prepare.log"
+      # Every later step runs the suite on this runtime.
+      - name: runtime
+        if: ${{ steps.late.outputs.late != 'true' && inputs.runtime == 'electron' }}
+        working-directory: src
+        run: |
+          runtime="$(cd packages/shell && node -p 'require("electron")')"
+          echo "ARROXY_BLACKBOX_RUNTIME=$runtime" >> "$GITHUB_ENV"
+      - name: check
+        if: ${{ steps.late.outputs.late != 'true' && inputs.file == '' }}
+        timeout-minutes: 25
+        working-directory: src
+        run: |
+          pnpm check:local 2>&1 | tee "${RUNNER_TEMP:-/tmp}/check.log"
+          rm "${RUNNER_TEMP:-/tmp}/check.log"
+      # A job past its limit runs no later step, so no evidence step; the check
+      # and test steps past their own limits, 25 minutes each inside the job's
+      # 40 (a shorter `minutes` first, as the real-tool check asks), fail and
+      # keep it.  A test step that follows a long check can still reach the
+      # job's limit first.
+      - name: test
+        if: ${{ !cancelled() && steps.late.outputs.late != 'true' }}
+        timeout-minutes: 25
+        working-directory: src
+        # Through the environment, never pasted into the script: the inputs
+        # are data, whatever they hold. No file: the real-tool journeys, as
+        # the gate's second step.
+        env:
+          FILE: ${{ inputs.file }}
+          NAME: ${{ inputs.name }}
+          REPEAT: ${{ inputs.repeat }}
+          LIKE: ${{ inputs.like }}
+        # The real-card checks (`*.cards.ts`) run only when the file asks
+        # for them, on a runner with a graphics card.  Otherwise the run
+        # doesn't list them either, as the gate's doesn't: scripts/suite.test.ts
+        # counts the files a run lists, and failed alone on every commit.
+        run: |
+          files=()
+          while IFS= read -r line; do
+            line="${line%$'\r'}"
+            [ -n "$line" ] && files+=("$line")
+          done <<< "$FILE"
+          [ "${#files[@]}" -gt 0 ] || files=(.tools.test.)
+          cards=
+          case "$FILE" in *.cards.*) cards=1 ;; esac
+          # A failed round ends the step (the shell exits on a failed pipe).  A name
+          # that matches no test passes, so a run that names a test or repeats needs
+          # a round that ran one.
+          # Under a virtual display where there is no real one, as check.yml
+          # runs its journeys: Electron and the renderer's browsers need one.
+          tools=("ARROXY_DEV_TOOLS=${RUNNER_TEMP:-/tmp}/arroxy-tools")
+          if command -v xvfb-run >/dev/null; then run="xvfb-run -a"; else run=""; fi
+          # As the suite's step runs them: no real tools' path, no virtual display.
+          if [ "$LIKE" = suite ]; then tools=(); run=""; fi
+          : > "${RUNNER_TEMP:-/tmp}/test.log"
+          : > "${RUNNER_TEMP:-/tmp}/round.log"
+          for _ in $(seq 1 "${REPEAT:-1}"); do
+            env "${tools[@]}" ARROXY_REAL_CARDS="$cards" \
+              $run npx vitest run "${files[@]}" ${NAME:+-t "$NAME"} 2>&1 |
+              tee -a "${RUNNER_TEMP:-/tmp}/test.log" "${RUNNER_TEMP:-/tmp}/round.log"
+            if { [ -n "$REPEAT" ] || [ -n "$NAME" ]; } && ! grep -Eq 'Tests .*[1-9][0-9]* passed' "${RUNNER_TEMP:-/tmp}/round.log"; then
+              echo " FAIL  |repeat| no test of the round ran: the name matched none, or the test is still skipped" | tee -a "${RUNNER_TEMP:-/tmp}/test.log"
+              exit 1
+            fi
+            : > "${RUNNER_TEMP:-/tmp}/round.log"
+          done
+      # The failed tests, recorded on the commit as the gate's jobs record them,
+      # for `pnpm land`, which runs the real-tool tests a branch's changes reach
+      # here before the branch joins the queue (scripts/queue/tools-check.ts).
+      - name: report
+        if: ${{ !cancelled() && steps.late.outputs.late != 'true' }}
+        working-directory: src
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          JOB_STATUS: ${{ job.status }}
+          JOB_NAME: manual ${{ inputs.runner }}
+        run: node scripts/ci-gate.ts report "${RUNNER_TEMP:-/tmp}/test.log"
+      # A red run's evidence, as check.yml keeps it (scripts/ci-evidence.ts).
+      - name: evidence
+        if: ${{ failure() }}
+        working-directory: src
+        run: |
+          node scripts/ci-evidence.ts upload manual "${RUNNER_TEMP:-/tmp}/prepare.log" \
+            "${RUNNER_TEMP:-/tmp}/check.log" "${RUNNER_TEMP:-/tmp}/test.log"

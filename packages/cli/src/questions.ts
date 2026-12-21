@@ -12,6 +12,7 @@ import {
   exitOf,
   listedOf,
   insteadOf,
+  preselectedOf,
   pickOption,
   questionText,
   readsProfileName,
@@ -21,15 +22,7 @@ import {
 } from "./follow.ts";
 import { fieldFlags } from "./flags.ts";
 import { reportWrite } from "./report.ts";
-import {
-  entriesValue,
-  howManyValue,
-  keepValue,
-  setPairs,
-  stateOf,
-  usage,
-  usageSay,
-} from "./values.ts";
+import { entriesValue, howManyValue, setPairs, stateOf, usage, usageSay } from "./values.ts";
 import { Exit, exitCodes } from "./out.ts";
 import { Wording } from "./words.ts";
 
@@ -54,6 +47,29 @@ const answerAdd = (key: string, paused: boolean, yes: boolean) =>
     yield* reportWrite(yield* sendAnswer(action, [], yes));
   });
 
+// Entries as typed, each position sent as the id the question lists at it,
+// as the window sends the rows ticked: the person names what the question
+// printed, and a list whose positions change at each listing takes no
+// positions.  A range that reaches a position not listed, or counts
+// backwards, goes as typed, for the core to refuse with why.
+const byListed =
+  (listed: ReadonlyArray<Obj>) =>
+  (text: string): ReadonlyArray<unknown> => {
+    const at = new Map(listed.map((e) => [e["position"], String((e["ref"] as Obj)["entry"])]));
+    return entriesValue(text).flatMap((x) => {
+      if (typeof x === "string") return [x];
+      const { from, to } = x as { readonly from: number; readonly to: number };
+      if (to < from || to - from >= at.size) return [x];
+      const ids: Array<string> = [];
+      for (let p = from; p <= to; p++) {
+        const id = at.get(p);
+        if (id === undefined) return [x];
+        ids.push(id);
+      }
+      return ids;
+    });
+  };
+
 export const answerCommand = (view: SchemaView) => {
   // Each typeable choice's flags, under a key of its own, so no choice can
   // take the place of answer's own flags.
@@ -64,6 +80,8 @@ export const answerCommand = (view: SchemaView) => {
       "add",
       "keep",
       "all-but",
+      "but",
+      "also",
       "again",
       "profile",
       "profile-for-all",
@@ -95,6 +113,18 @@ export const answerCommand = (view: SchemaView) => {
         Flag.withDescription("Keep every entry but these, entries listed later included"),
         Flag.optional,
       ),
+      but: Flag.String("but").pipe(
+        Flag.withDescription(
+          "Keep what is preselected but these, each still counting toward How many",
+        ),
+        Flag.optional,
+      ),
+      also: Flag.String("also").pipe(
+        Flag.withDescription(
+          "Also keep these, beside what is preselected; they don't count toward How many",
+        ),
+        Flag.optional,
+      ),
       again: Flag.String("again").pipe(
         Flag.withDescription("Download these kept entries again, though you have them"),
         Flag.optional,
@@ -118,7 +148,9 @@ export const answerCommand = (view: SchemaView) => {
         Flag.withDefault(false),
       ),
       howMany: Flag.String("how-many").pipe(
-        Flag.withDescription("How many entries, as the question takes it"),
+        Flag.withDescription(
+          "How many entries to keep, for a question that asks how many: a number, or all",
+        ),
         Flag.optional,
       ),
       instead: Flag.String("instead").pipe(
@@ -147,7 +179,7 @@ export const answerCommand = (view: SchemaView) => {
         if (addKey !== undefined) {
           if (id !== undefined) return yield* usageSay("questions.downloadOrRequest");
           const picks = [
-            ...["keep", "allBut", "again", "howMany", "profileForAll"].map(
+            ...["keep", "allBut", "but", "also", "again", "howMany", "profileForAll"].map(
               (k) => i[k] !== undefined && Option.isSome(i[k] as Option.Option<string>),
             ),
             Object.keys(flags.values(i)).length > 0,
@@ -213,25 +245,108 @@ export const answerCommand = (view: SchemaView) => {
         const keep = Option.getOrUndefined(i["keep"] as Option.Option<string>);
         const allBut = Option.getOrUndefined(i["allBut"] as Option.Option<string>);
         const howMany = Option.getOrUndefined(i["howMany"] as Option.Option<string>);
+        const but = Option.getOrUndefined(i["but"] as Option.Option<string>);
+        const also = Option.getOrUndefined(i["also"] as Option.Option<string>);
+        const edits = but !== undefined || also !== undefined;
+        const again = Option.getOrUndefined(i["again"] as Option.Option<string>);
+        const profiles = i["profile"] as ReadonlyArray<string>;
+        // What the question lists, read once and only when it is needed.
+        const listing = yield* Effect.cached(listedOf(task));
+        const ids = (text: string) =>
+          entriesValue(text).every((x) => typeof x === "string")
+            ? Effect.succeed(entriesValue(text))
+            : Effect.map(listing, (listed) => byListed(listed)(text));
         if (keep !== undefined && allBut !== undefined)
           return yield* usageSay("questions.keepOrAllBut");
-        if (keep !== undefined || allBut !== undefined || howMany !== undefined) {
+        if (edits && (keep !== undefined || allBut !== undefined))
+          return yield* usageSay("questions.keepOrEdits");
+        if (edits || keep !== undefined || allBut !== undefined || howMany !== undefined) {
           const index = prompts.findIndex((p) => p["_tag"] === "entries");
           const slot = slotOf(index);
           if (slot === undefined)
             return yield* usageSay("questions.doesntAskEntries", { id: ref.id });
           // The entries prompt asks one of the two, which its answer takes.
           const asksHowMany = prompts[index]!["howMany"] === true;
-          if (asksHowMany ? keep !== undefined || allBut !== undefined : howMany !== undefined)
+          if (
+            asksHowMany
+              ? edits || keep !== undefined || allBut !== undefined
+              : howMany !== undefined
+          )
             return yield* usageSay(
-              asksHowMany ? "questions.asksHowMany" : "questions.asksWhichEntries",
+              asksHowMany ? "questions.asksHowMany" : "questions.asksWhichEntriesOr",
               {
                 id: ref.id,
               },
             );
           const at = slot["at"] as ReadonlyArray<string | number>;
-          if (keep !== undefined) fills.push({ at, value: keepValue(keep) });
-          if (allBut !== undefined) fills.push({ at, value: { allBut: entriesValue(allBut) } });
+          if (keep !== undefined)
+            fills.push({ at, value: keep === "none" ? keep : yield* ids(keep) });
+          if (allBut !== undefined) fills.push({ at, value: { allBut: yield* ids(allBut) } });
+          // An edit that changes nothing is refused, so it can't be mistaken
+          // for one that does: --but of an entry not preselected, --also of
+          // one already preselected.
+          if (edits) {
+            const listed = yield* listing;
+            const named = (text: string) => {
+              const sel = entriesValue(text) as ReadonlyArray<
+                string | { from: number; to: number }
+              >;
+              return listed.filter((e) =>
+                sel.some((x) => {
+                  const pos = e["position"] as number | undefined;
+                  return typeof x === "string"
+                    ? x === (e["ref"] as Obj)["entry"]
+                    : pos !== undefined && pos >= x.from && pos <= x.to;
+                }),
+              );
+            };
+            const nameOf = (e: Obj) => String(e["position"] ?? (e["ref"] as Obj)["entry"]);
+            const idle = but === undefined ? [] : named(but).filter((e) => !preselectedOf(e));
+            if (idle.length > 0)
+              return yield* usageSay("questions.butNotPreselected", {
+                entries: idle.map(nameOf).join(", "),
+                count: idle.length,
+              });
+            const alsoNamed = also === undefined ? [] : named(also);
+            const twice = alsoNamed.filter(preselectedOf);
+            if (twice.length > 0)
+              return yield* usageSay("questions.alsoPreselected", {
+                entries: twice.map(nameOf).join(", "),
+                count: twice.length,
+              });
+            // One its filters leave out is turned away all the same, unless
+            // the answer changes the choices beside it; one you have is
+            // skipped as a duplicate unless Download again names it.
+            const setsChoices =
+              Object.keys(flags.values(i)).length > 0 ||
+              (i["set"] as ReadonlyArray<string>).length > 0;
+            const filtered = setsChoices ? [] : alsoNamed.filter((e) => e["out"] !== undefined);
+            if (filtered.length > 0)
+              return yield* usageSay("questions.alsoFilteredOut", {
+                entries: filtered.map(nameOf).join(", "),
+                count: filtered.length,
+              });
+            const againText = Option.getOrUndefined(i["again"] as Option.Option<string>);
+            const againNamed = new Set(
+              (againText === undefined ? [] : named(againText)).map((e) => nameOf(e)),
+            );
+            const have = alsoNamed.filter((e) => e["had"] === true && !againNamed.has(nameOf(e)));
+            if (have.length > 0)
+              return yield* usageSay("questions.alsoHave", {
+                entries: have.map(nameOf).join(", "),
+                count: have.length,
+              });
+          }
+          if (edits)
+            fills.push({
+              at,
+              value: {
+                preselected: {
+                  ...(but === undefined ? {} : { but: yield* ids(but) }),
+                  ...(also === undefined ? {} : { also: yield* ids(also) }),
+                },
+              },
+            });
           if (howMany !== undefined) fills.push({ at, value: howManyValue(howMany) });
         }
         const instead = Option.getOrUndefined(i["instead"] as Option.Option<string>);
@@ -263,16 +378,14 @@ export const answerCommand = (view: SchemaView) => {
             if (slot === undefined) return yield* usageSay(ask, { id: ref.id, flag });
             return slot["at"] as ReadonlyArray<string | number>;
           });
-        const again = Option.getOrUndefined(i["again"] as Option.Option<string>);
         if (again !== undefined)
-          fills.push({ at: yield* needSlot("again", "again"), value: entriesValue(again) });
+          fills.push({ at: yield* needSlot("again", "again"), value: yield* ids(again) });
         const forAll = Option.getOrUndefined(i["profileForAll"] as Option.Option<string>);
         if (forAll !== undefined)
           fills.push({
             at: yield* needSlot("profile", "profile-for-all", "questions.noSlotEntriesOrCount"),
             value: forAll,
           });
-        const profiles = i["profile"] as ReadonlyArray<string>;
         if (profiles.length > 0) {
           const value: Array<Obj> = [];
           for (const p of profiles) {
@@ -280,7 +393,7 @@ export const answerCommand = (view: SchemaView) => {
             if (eq <= 0 || eq === p.length - 1)
               return yield* usageSay("questions.profileTakes", { given: p });
             value.push({
-              entries: entriesValue(p.slice(0, eq)),
+              entries: yield* ids(p.slice(0, eq)),
               profile: p.slice(eq + 1),
             });
           }
@@ -288,7 +401,7 @@ export const answerCommand = (view: SchemaView) => {
         }
         if (fills.length === 0 && i["paused"] !== true && i["yes"] !== true) {
           const wording = yield* Wording;
-          const listed = yield* listedOf(task);
+          const listed = yield* listing;
           const reads = yield* readsProfileName(task);
           return yield* usage(() => questionText(task, wording, listed, reads));
         }

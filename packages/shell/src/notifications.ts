@@ -1,5 +1,5 @@
-// The OS's own notification settings, which the first-start wizard opens
-// where a notification needs the user's permission: macOS asks on the first
+// The OS's own notification settings, which the first-start wizard and
+// Settings open where a notification needs the user's permission: macOS asks on the first
 // one, and its Notifications pane is where a "Don't Allow" is undone.
 // Windows and Linux ask no permission, so there is no pane to open.
 
@@ -13,4 +13,54 @@ export const openNotificationSettings = async (
   if (platform !== "darwin") return false;
   await open(MAC_PANE);
   return true;
+};
+
+/** One notification as the OS shows it (Electron's `Notification`). */
+export interface Shown {
+  on(event: "click", listener: () => void): unknown;
+  on(event: "close", listener: () => void): unknown;
+  show(): void;
+}
+
+// How many notifications Windows' notifier holds at most; an older one's
+// click is lost.
+const HELD_ON_WINDOWS = 32;
+
+/**
+ * Shows a notification whose click calls `clicked`.  Electron hears a
+ * click only on a notification it still holds, so each is held until it
+ * is clicked or closed.  On Windows a close doesn't let it go, as Windows
+ * closes a notification for Electron when its banner times out into the
+ * notification centre, where it can still be clicked; there the newest
+ * `HELD_ON_WINDOWS` are held.
+ */
+export const notifier = (o: {
+  readonly platform: string;
+  readonly clicked: () => void;
+  readonly make: (title: string, body: string) => Shown;
+}): {
+  readonly notify: (title: string, body: string) => void;
+  // Whether `n` is held now, so its click still comes.
+  readonly holds: (n: Shown) => boolean;
+} => {
+  const windows = o.platform === "win32";
+  const held = new Set<Shown>();
+  const notify = (title: string, body: string) => {
+    const n = o.make(title, body);
+    held.add(n);
+    if (windows)
+      for (const old of held) {
+        if (held.size <= HELD_ON_WINDOWS) break;
+        held.delete(old);
+      }
+    n.on("click", () => {
+      held.delete(n);
+      o.clicked();
+    });
+    n.on("close", () => {
+      if (!windows) held.delete(n);
+    });
+    n.show();
+  };
+  return { notify, holds: (n) => held.has(n) };
 };

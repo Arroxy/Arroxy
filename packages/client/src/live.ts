@@ -33,7 +33,17 @@ import { FindPage, WatchEvent } from "@arroxy/contract/calls";
 import type { Read } from "@arroxy/contract/codec";
 import { read } from "@arroxy/contract/decode";
 import { type Names, names, namesQuery, noNames } from "./names.ts";
-import { ConnectError, hello, open, type Prover, Refused, type Session } from "./session.ts";
+import {
+  ConnectError,
+  connectFailureLine,
+  failureLineText,
+  hello,
+  open,
+  type Prover,
+  Refused,
+  type Session,
+} from "./session.ts";
+import { catalogWords, type CodedWords, type Problem, type Translate } from "./text.ts";
 import { type Endpoint, webSocketChannel } from "./websocket.ts";
 
 /** A coded thing as the wire carries it, with its English message for a code a client lacks. */
@@ -60,6 +70,15 @@ export type Connection =
   | { readonly _tag: "migrating"; readonly from: number; readonly to: number }
   | { readonly _tag: "failed"; readonly reason: Coded };
 
+// The code of a call made with no session, by the connection's state; any
+// other state, such as a core still starting, can't be reached yet.
+const noSession: Partial<Record<Connection["_tag"], ConnectError["code"]>> = {
+  hung: "not_answering",
+  lost: "not_answering",
+  stopped: "none_running",
+  unreadable: "unreadable_frame",
+};
+
 /** How a window reaches its daemon: asked again before each connect, as a daemon's port changes per start. */
 export type Reach = {
   /** The daemon's WebSocket URL now, as `Endpoint` says. */
@@ -73,6 +92,8 @@ export type Reach = {
   readonly translated?: () => Promise<boolean>;
   /** The client's name in the hello, such as `renderer`. */
   readonly client: string;
+  /** The locale of the app or browser the window runs in, which the session reports as its device's. */
+  readonly language?: string;
 };
 
 /** A record as the store holds it: read leniently, keyed by its ref. */
@@ -122,6 +143,89 @@ export class CallRefused extends Error {
   }
 }
 
+/**
+ * A call the core failed for a reason no refusal names: its own bug, such
+ * as a database read that fails.  `message` is the core's one line on why,
+ * in English, a detail for a bug report.
+ */
+export class CoreFailed extends Error {}
+
+/** A coded line of why a call failed, under the catalog kind a client words it by. */
+export type FailureLine = Problem & {
+  readonly kind:
+    | "refusal"
+    | "problem"
+    | "boot_failure"
+    | "handshake_refusal"
+    | "connect_failure"
+    | "call_failure";
+};
+
+// The OS's errors a person can meet and do something about, by Node's code.
+const osFailures: { readonly [errno: string]: string } = {
+  EACCES: "access_denied",
+  EPERM: "access_denied",
+  EROFS: "read_only",
+  ENOSPC: "disk_full",
+  EDQUOT: "disk_full",
+  ENOENT: "not_found",
+  EBUSY: "busy",
+};
+
+/**
+ * Why a call failed, as coded lines a client words where it shows them: the
+ * one place that tells a client's failures apart.  A refusal, as a session
+ * (`Refused`) or `Live` (`CallRefused`) rejects with it, is its kind, then
+ * each problem it names; a lost or missing session is what went wrong with
+ * it (`connectFailureLine`); the core's own bug (`CoreFailed`) is a line
+ * that keeps its why; an OS error a person can meet, as Node raises it with
+ * the file it was about, names that file.  Undefined for any other error,
+ * which no catalog codes and which says why by its own message.
+ */
+export const callFailureLines = (e: unknown): ReadonlyArray<FailureLine> | undefined => {
+  if (e instanceof ConnectError) return [connectFailureLine(e)];
+  if (e instanceof CoreFailed)
+    return [
+      { kind: "call_failure", code: "core_failed", message: e.message, params: { why: e.message } },
+    ];
+  if (e instanceof Refused || e instanceof CallRefused) {
+    const kind = String(e.refusal["_tag"] ?? "");
+    const problems = e.refusal["problems"];
+    return [
+      { kind: "refusal", code: kind, message: String(e.refusal["message"] ?? kind) },
+      ...(Array.isArray(problems) ? (problems as Array<Problem>) : []).map((p) => ({
+        ...p,
+        kind: "problem" as const,
+      })),
+    ];
+  }
+  const os =
+    e instanceof Error
+      ? (e as Error & { code?: unknown; syscall?: unknown; path?: unknown; dest?: unknown })
+      : undefined;
+  const code = typeof os?.code === "string" ? osFailures[os.code] : undefined;
+  // The file a person knows the failure by: a link's own (`dest`), else the
+  // one the call was on (`path`), which for a rename or copy is its source.
+  const path = os?.syscall === "symlink" || os?.syscall === "link" ? os.dest : os?.path;
+  return code !== undefined && typeof path === "string" && path !== ""
+    ? [{ kind: "call_failure", code, message: os!.message, params: { path } }]
+    : undefined;
+};
+
+/**
+ * Why a call failed, for a person, in `t`'s language: each of its lines
+ * (`callFailureLines`) as `words` word them, the catalog's unless given
+ * (`failureLineText`), one a line; any other error by its own message.
+ */
+export const callFailureText = (
+  t: Translate,
+  e: unknown,
+  words: CodedWords = catalogWords(t),
+): string =>
+  callFailureLines(e)
+    ?.map((l) => failureLineText(l, words))
+    .join("\n") ?? (e instanceof Error ? e.message : String(e));
+
 export interface Live {
   readonly get: () => LiveState;
   /** Calls `listener` after each change; answers its removal. */
@@ -139,7 +243,7 @@ export interface Live {
   readonly follow: (name: string, of: object, paging?: Paging) => () => void;
   /** Reads a paged watch's next page, if it has one and isn't reading one. */
   readonly more: (name: string) => void;
-  /** A contract call; rejects `CallRefused` when the core refuses it, an `Error` with the core's reason when it fails, `ConnectError` with no session. */
+  /** A contract call; rejects `CallRefused` when the core refuses it, `CoreFailed` when it fails on its own bug, `ConnectError` with no session. */
   readonly call: (method: string, payload: unknown) => Promise<unknown>;
   readonly close: () => void;
 }
@@ -244,7 +348,9 @@ export const dial = (reach: Reach): Effect.Effect<Dialed, never, Scope.Scope> =>
     }
     const connection = connectionOf(h.value.state);
     if (connection._tag !== "ready") return { _tag: "not_ready", connection } as const;
-    const s = yield* Effect.exit(open(channel, reach.prover, reach.client, translated));
+    const s = yield* Effect.exit(
+      open(channel, reach.prover, reach.client, translated, reach.language),
+    );
     // Gone between the hello and the session: tried again like any other.
     return Exit.isSuccess(s)
       ? ({ _tag: "session", session: s.value } as const)
@@ -627,8 +733,12 @@ export const liveOn = (
     },
     call: async (method, payload) => {
       const s = session;
+      // With no session, why there is none, as the connection's state says.
       if (s === undefined)
-        throw new ConnectError({ code: "closed", message: "Not connected to the core" });
+        throw new ConnectError({
+          code: noSession[state.connection._tag] ?? "unreachable",
+          message: "Not connected to the core",
+        });
       const exit = await Effect.runPromiseExit(s.call(method, payload));
       if (Exit.isSuccess(exit)) return exit.value;
       const e = Option.getOrUndefined(Cause.findErrorOption(exit.cause));
@@ -636,7 +746,7 @@ export const liveOn = (
       // A failure in the core that no refusal names arrives as a defect saying why.
       if (e === undefined && Cause.hasDies(exit.cause)) {
         const d = Cause.squash(exit.cause);
-        throw d instanceof Error ? d : new Error(String(d));
+        throw new CoreFailed(d instanceof Error ? d.message : String(d));
       }
       throw e ?? new ConnectError({ code: "closed", message: "The call was interrupted" });
     },

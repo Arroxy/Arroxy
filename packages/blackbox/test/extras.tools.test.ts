@@ -104,7 +104,7 @@ beforeAll(async () => {
     ) as Obj;
   const bytes = new Uint8Array(fs.readFileSync(clip));
   site = await fixture.start(
-    ["warm", "subbed", "covered", "cut", "section", "late"].map((id) => itemOf(id, bytes)),
+    ["warm", "subbed", "covered", "cut", "section", "late", "acted"].map((id) => itemOf(id, bytes)),
     { tools: cache },
   );
   data = tempFolder("data");
@@ -219,6 +219,44 @@ describe("extras with the real tools", () => {
       const chapters = ffprobe(file)["chapters"] as ReadonlyArray<Obj>;
       expect(Number(chapters.at(-1)!["end_time"])).toBeLessThan(SECONDS - 2);
     }),
+  );
+
+  it.live(
+    "cuts SponsorBlock's segments out of a finished download in place by its SponsorBlock action, moving the chapters the file and its record hold",
+    () =>
+      Effect.gen(function* () {
+        const { record } = yield* download("acted", {
+          "embed.chapters": true,
+          "embed.cover": false,
+        });
+        expect(record["state"]["_tag"]).toBe("done");
+        const ref = record["result"]["ref"];
+        const listed = yield* call("get", { ref });
+        const action = (listed["actions"] as ReadonlyArray<Obj>).find(
+          (a) => a["code"] === "sponsorblock",
+        )!;
+        const { _tag, ...payload } = action["call"];
+        const sent = yield* call(_tag, {
+          ...payload,
+          choices: { ...payload["choices"], "sponsorBlock.categories": ["sponsor"] },
+        });
+        yield* call("wait", { ref: sent["tasks"][0].ref });
+        const task = yield* call("get", { ref: sent["tasks"][0].ref });
+        expect(task["state"]["_tag"]).toBe("done");
+        const remade = yield* call("get", { ref });
+        const file = (remade["files"] as ReadonlyArray<Obj>).find((f) => f["output"] === "media")![
+          "path"
+        ] as string;
+        // The sponsor read at 5–9 s out, on keyframes a second apart.
+        expect(duration(file)).toBeGreaterThan(SECONDS - 6);
+        expect(duration(file)).toBeLessThan(SECONDS - 2);
+        const chapters = ffprobe(file)["chapters"] as ReadonlyArray<Obj>;
+        expect(chapters.map((c) => c["tags"]["title"])).toEqual(["Intro", "Workshop"]);
+        expect(Number(chapters.at(-1)!["end_time"])).toBeLessThan(SECONDS - 2);
+        const held = remade["chapters"] as ReadonlyArray<Obj>;
+        expect(held.map((c) => c["title"])).toEqual(["Intro", "Workshop"]);
+        expect(held.at(-1)!["end"]).toBeLessThan((SECONDS - 2) * 1000);
+      }),
   );
 
   it.live("cuts an exact section, which the name says, as a part copy", () =>

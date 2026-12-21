@@ -2,8 +2,9 @@
 // the contract's `fill` does, but a `site`, `tool`, `engine` or `browser`
 // param reads as its name for people (an engine by its tool's name, one of
 // Arroxy's own by `ownEngineWords`, else by its site's; a browser by its id,
-// `browserName`), so the CLI, an agent and
-// the shell read "YouTube needs a sign-in", never "youtube".  The params themselves keep
+// `browserName`), and an `output` as a sentence names it (`outputWords`),
+// so the CLI, an agent and the shell read "YouTube needs a sign-in", never
+// "youtube".  The params themselves keep
 // the key.  Every message the core words goes through `english`; lint
 // keeps `fill` out of the core's other modules.
 //
@@ -32,8 +33,27 @@ export const ownEngineWords: { readonly [engine: string]: string } = {
   thumbnails: "Arroxy",
 };
 
+// An output by its name in a sentence, as the client catalog's English
+// words it, so "Make the download again", never "Make media again".  The
+// words are lowercase and some plural ("the subtitles"), so a message never
+// starts with `{output}`, and nothing in it agrees with the output in
+// number: no verb of its own, no "it" pointing back.
+const outputWords: { readonly [output: string]: string } = {
+  media: "the download",
+  subtitles: "the subtitles",
+  thumbnail: "the thumbnail",
+  description: "the description",
+  metadata: "the info file",
+  transcript: "the transcript",
+  list_files: "the list's own files",
+  playlist: "the playlist file",
+};
+
 const named = (params: Params): Params => {
   const out: { [k: string]: unknown } = { ...params };
+  const output = params["output"];
+  if (typeof output === "string" && Object.hasOwn(outputWords, output))
+    out["output"] = outputWords[output];
   if (typeof params["site"] === "string") out["site"] = siteName(params["site"]);
   if (typeof params["tool"] === "string") out["tool"] = toolName(params["tool"]);
   if (typeof params["browser"] === "string") out["browser"] = browserName(params["browser"]);
@@ -50,8 +70,35 @@ const named = (params: Params): Params => {
   return out;
 };
 
+// A message's `{param, select, value {words} other {words}}`, as the client
+// catalog's ICU says it, by the param's value, or `other`; a template it
+// can't read stays as it is.
+const selected = (template: string, params: Params): string => {
+  const m = /\{(\w+), select, /.exec(template);
+  if (m === null) return template;
+  const options = new Map<string, string>();
+  let i = m.index + m[0].length;
+  while (template[i] !== "}") {
+    const key = /^\s*(\w+)\s*\{/.exec(template.slice(i));
+    if (key === null) return template;
+    i += key[0].length;
+    const start = i;
+    for (let depth = 1; depth > 0; i++) {
+      if (i >= template.length) return template;
+      if (template[i] === "{") depth++;
+      else if (template[i] === "}") depth--;
+    }
+    options.set(key[1]!, template.slice(start, i - 1));
+    while (template[i] === " ") i++;
+  }
+  const chosen = options.get(String(params[m[1]!])) ?? options.get("other") ?? "";
+  return (
+    template.slice(0, m.index) + selected(chosen, params) + selected(template.slice(i + 1), params)
+  );
+};
+
 export const english = (template: string, params?: Params): string =>
-  fill(template, params === undefined ? undefined : named(params));
+  params === undefined ? fill(template) : fill(selected(template, params), named(params));
 
 /** A problem by its code, with its params and its English message. */
 export const said = <const C extends keyof typeof problems>(
@@ -84,7 +131,7 @@ export const fixWords = (source: {
       ? " in the browser you pick in Settings"
       : ` in ${browserName(source.browser)}${source.profile === undefined ? "" : ` (${source.profile})`}`
     : source._tag === "file"
-      ? " in a browser, then export your cookies file again"
+      ? " in a browser, then export your cookies file"
       : "";
 
 /**

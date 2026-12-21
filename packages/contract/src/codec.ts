@@ -19,7 +19,7 @@
 // key is the same constructor applied to each side.  A field may be a plain
 // schema when it is the same on both sides (ids, strings, numbers).
 
-import { Schema, type SchemaAST, SchemaTransformation } from "effect";
+import { Schema, SchemaTransformation } from "effect";
 import { tagMessages } from "./tags.ts";
 
 export interface Def<S extends Schema.Top = Schema.Top, L extends Schema.Top = Schema.Top> {
@@ -265,14 +265,6 @@ export const enumOf = <const M extends { readonly [value: string]: string }>(
 // One string value, described, open on read like any enum.
 export const lit = <const V extends string>(name: string, value: V, message: string) =>
   enumOf(name, { [value]: message } as { readonly [K in V]: string });
-// An older core's value of a field, which the core still takes and reads as
-// another, and never offers: marked `x-old`, which the served schema
-// carries, so no list of the field's values, a client's or a refusal's,
-// shows it (`isOld`).
-export const oldValue = <const V extends string>(name: string, value: V, message: string) =>
-  annotate(lit(name, value, message), { "x-old": true } as never);
-export const isOld = (ast: SchemaAST.AST) =>
-  (ast.annotations as { readonly "x-old"?: unknown } | undefined)?.["x-old"] === true;
 // One literal of a named enum, described, for a schema built per value.
 export const literal = <const V extends string>(
   name: string,

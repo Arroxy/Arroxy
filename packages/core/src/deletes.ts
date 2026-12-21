@@ -9,11 +9,25 @@
 //
 // A new write that destroys joins here as a case of its method, so no client
 // and no action keeps a table of its own.  An `add` that remakes a file in
-// place, trashing the old one, is such a write: its case reads the add's
-// payload, and the actions that offer it derive their mark from `callDeletes`.
+// place, trashing the old one, is such a write, but whether an add on a
+// result remakes it or makes a copy is the add's sort, which reads the
+// layers; so are the writes that run such a task again.  Those facts the
+// payload doesn't hold come with the call (`DeleteFacts`), and every mark
+// and every `noDelete` refusal asks here with them.
 
 type Obj = { readonly [k: string]: unknown };
 export type WritePath = ReadonlyArray<string | number>;
+
+/**
+ * What decides a call's deletes beyond its payload: `remaking`, the
+ * positions in an edit's batch whose task ref, one task or a set, names an
+ * action's remake in place (Tasks' `isRemake`), which a Retry runs again;
+ * `remakes`, the positions of an add's inputs its sort made remakes in place.
+ */
+export interface DeleteFacts {
+  readonly remaking?: ReadonlySet<number>;
+  readonly remakes?: ReadonlySet<number>;
+}
 
 /** A call as the contract sends it: its method and its payload. */
 export interface WriteCall {
@@ -22,10 +36,12 @@ export interface WriteCall {
 }
 
 // The parts of one `edit` item that delete, as paths inside its `patch`.
-const patchDeletes = (ref: Obj, patch: Obj): ReadonlyArray<WritePath> => {
+const patchDeletes = (ref: Obj, patch: Obj, remakes: boolean): ReadonlyArray<WritePath> => {
   switch (ref["_tag"]) {
     case "task":
       return [
+        // An action's remake sends the old file to the trash at each run.
+        ...(patch["retry"] === true && remakes ? [["retry"]] : []),
         ...(patch["want"] === "cancelled" ? [["want"]] : []),
         // Its downloaded part goes, and the task starts again.
         ...(patch["startOver"] === true ? [["startOver"]] : []),
@@ -49,10 +65,13 @@ const patchDeletes = (ref: Obj, patch: Obj): ReadonlyArray<WritePath> => {
 };
 
 /**
- * The paths of `call` that delete, each from the call's payload: none when
+ * The paths of `call` that delete, from its payload and `facts`: none when
  * it deletes nothing.  A `remove` deletes every ref it names.
  */
-export const deletingParts = (call: WriteCall): ReadonlyArray<WritePath> => {
+export const deletingParts = (
+  call: WriteCall,
+  facts: DeleteFacts = {},
+): ReadonlyArray<WritePath> => {
   const batch = (call.payload["batch"] as ReadonlyArray<Obj> | undefined) ?? [];
   switch (call.method) {
     case "remove":
@@ -65,17 +84,34 @@ export const deletingParts = (call: WriteCall): ReadonlyArray<WritePath> => {
         patchDeletes(
           (item["ref"] as Obj | undefined) ?? {},
           (item["patch"] as Obj | undefined) ?? {},
+          facts.remaking?.has(n) === true,
         ).map((p) => ["batch", n, "patch", ...p]),
       );
+    case "add":
+      return [...(facts.remakes ?? [])].toSorted((a, b) => a - b).map((i) => ["inputs", i]);
     default:
       return [];
   }
 };
 
+/**
+ * The positions in a call's batch (as an action carries it) whose task
+ * ref, one task or a set by its ids, names task `id`: where that task's
+ * facts apply.
+ */
+export const namingTask = (call: Obj, id: string): ReadonlySet<number> =>
+  new Set(
+    ((call["batch"] as ReadonlyArray<Obj> | undefined) ?? []).flatMap((item, n) => {
+      const ref = (item["ref"] as Obj | undefined) ?? {};
+      const ids = (ref["where"] as { readonly ids?: ReadonlyArray<string> } | undefined)?.ids;
+      return ref["_tag"] === "task" && (ref["id"] === id || ids?.includes(id) === true) ? [n] : [];
+    }),
+  );
+
 /** Whether a call as an action carries it (`{_tag, ...payload}`) deletes. */
-export const callDeletes = (call: Obj): boolean =>
-  deletingParts({ method: String(call["_tag"]), payload: call }).length > 0;
+export const callDeletes = (call: Obj, facts: DeleteFacts = {}): boolean =>
+  deletingParts({ method: String(call["_tag"]), payload: call }, facts).length > 0;
 
 /** An action's `deletes` mark, for its call: `{deletes: true}` or nothing. */
-export const deletesMark = (call: Obj): { readonly deletes?: true } =>
-  callDeletes(call) ? { deletes: true } : {};
+export const deletesMark = (call: Obj, facts: DeleteFacts = {}): { readonly deletes?: true } =>
+  callDeletes(call, facts) ? { deletes: true } : {};

@@ -23,7 +23,9 @@
 // no answer makes the host quiet, and while it is, each step bound there
 // waits (`no_answer`) without starting its tool.  The first step offered
 // once the host's wait is over checks it with one HEAD through the route,
-// and a check that passes lets that step out alone, as the host's trial:
+// and a check that passes lets that step out alone, as the host's trial,
+// as does a direct check that fails on a link host the name servers say
+// doesn't exist, whose tool then fails it as not found (`host_not_found`):
 // its first bytes, or any word of the site's own, wake every step waiting
 // on the host, and its silence makes the wait before the next check longer
 // (10 s, 30 s, then each minute), which a failed check doesn't.  Why: the network coming back moves every
@@ -36,6 +38,7 @@
 import * as net from "node:net";
 import Undici from "@effect/platform-node/Undici";
 import { Effect } from "effect";
+import { linkHostMissing, type Unresolved } from "./hostNames.ts";
 import { readProxyAddress } from "./proxyAddress.ts";
 import type { Route } from "./settings.ts";
 import type { Hold } from "./model.ts";
@@ -154,10 +157,12 @@ export type HostEnd =
   | { readonly _tag: "none" };
 
 // `onKey` wakes the steps held on a key.  `answers`, a check of a host on
-// a route, is a HEAD through it by default; a test gives its own.
+// a route, is a HEAD through it by default; `hostMissing`, whether a link's
+// host doesn't exist, asks the name servers; a test gives its own of each.
 export const makeRoutes = (
   onKey: (key: string) => Effect.Effect<void>,
   answers: (route: Route, origin: string) => Effect.Effect<boolean> = hostAnswers,
+  hostMissing: (unresolved: Unresolved) => Effect.Effect<boolean> = linkHostMissing,
 ) => {
   // Host liveness: each host whose steps got no answer on a route, by
   // route and origin; `checked` is when it was last checked, on the clock
@@ -210,16 +215,15 @@ export const makeRoutes = (
   });
   return {
     // Before a request on `route`: its hold while the route is down,
-    // checked again once the last check is `RECHECK` old.  A proxy address
-    // no request can go out on, as an older core saved it, is down from
-    // its first request until the setting changes.
+    // checked again once the last check is `RECHECK` old.
     gate: (route: Route, at: Micros): Effect.Effect<Hold | undefined> =>
       Effect.gen(function* () {
         if (route._tag === "direct") return undefined;
         const key = routeKey(route);
-        // An address no request can go out on, as an older core saved it or
-        // the computer's with none while the OS has never answered
-        // (settings.ts, `computerRoute`), is down from its first request.
+        // An address no request can go out on, such as the computer's with
+        // none while the OS has never answered (settings.ts, `computerRoute`)
+        // or one the OS gives that Arroxy can't use, is down from its first
+        // request.
         if (!down.has(key) && readProxyAddress(route.url)._tag === "unusable")
           down.set(key, { since: at, checked: at });
         const d = down.get(key);
@@ -252,7 +256,9 @@ export const makeRoutes = (
     // step's Try now (`tryAt`, a stamp, read against the check's `stamp`
     // as every Try now is) is newer than that check, the first step
     // offered checks the host again, and a check that passes lets that
-    // step out alone, as the host's trial; the others wait on its end.  A
+    // step out alone, as the host's trial, as does a direct check that
+    // fails on a link host the name servers say doesn't exist; the others
+    // wait on its end.  A
     // step let out that doesn't go after all ends it with `none`.
     hostGate: (
       route: Route,
@@ -272,7 +278,14 @@ export const makeRoutes = (
         // Marked checked first, so the steps offered meanwhile wait.
         q.checked = at;
         q.stamp = stamp;
-        if (!(yield* answers(route, origin))) return quietHold(key, q);
+        // A check that fails on a name the name servers say doesn't exist
+        // never passes, so the step goes out as the trial for its tool to
+        // fail it as not found.
+        if (
+          !(yield* answers(route, origin)) &&
+          !(yield* hostMissing({ link: origin, direct: route._tag === "direct" }))
+        )
+          return quietHold(key, q);
         q.trial = step;
         return undefined;
       }),

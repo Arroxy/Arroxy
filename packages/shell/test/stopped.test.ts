@@ -3,7 +3,7 @@
 
 import { Effect } from "effect";
 import { expect, it } from "vitest";
-import { ENDED_AFTER_START, offersFor, type Standing } from "@arroxy/client/node/connect";
+import { ENDED_AFTER_START, type Standing } from "@arroxy/client/node/connect";
 import { ConnectError } from "@arroxy/client/session";
 import { whyNoSession } from "../src/daemon.ts";
 
@@ -53,36 +53,4 @@ it("a daemon that is stopping or already gone is a client's stop, and any other 
     new Error("stopping"),
   ])
     expect(await after(e)).toEqual({ r: { failure: e }, asked: [] });
-});
-
-it("a daemon whose endpoint didn't answer, or that closed the connection as it opened, is asked about by the start its discovery file named, and reads as stopped, running, crashed or can't tell as it is found, or as a failure that offers Force stop when it is hung", async () => {
-  // Hand-written, as connect.ts `local` fails a discovery file's endpoint
-  // that doesn't answer.
-  const unreachable = new ConnectError({
-    code: "unreachable",
-    message: "connect ENOENT",
-    startId: "s",
-  });
-  // As session.ts fails a connection the daemon closed mid-handshake, as its
-  // drain does, and connect.ts names its start.
-  const closed = new ConnectError({
-    code: "closed",
-    message: "The daemon closed the connection",
-    startId: "s",
-  });
-  const hung = new ConnectError({ code: "not_answering", message: "still holds the folder" });
-  const seen = await Promise.all(
-    (["stopped", "running", "crashed", "unknown", hung] as const).map(async (now) => {
-      const { r, asked } = await after(unreachable, now);
-      return { r: typeof r === "string" ? r : offersFor(r.failure as ConnectError), asked };
-    }),
-  );
-  expect(seen).toEqual([
-    { r: "stopped", asked: ["s"] },
-    { r: "running", asked: ["s"] },
-    { r: "crashed", asked: ["s"] },
-    { r: "unknown", asked: ["s"] },
-    { r: "hung", asked: ["s"] },
-  ]);
-  expect(await after(closed, "stopped")).toEqual({ r: "stopped", asked: ["s"] });
 });

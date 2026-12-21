@@ -4,7 +4,7 @@
 // Shows: choices, details, done, profiles, settings.
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { journey, tabTo } from "./journey.ts";
+import { journey, tabTo, pasteLinks, routeCore } from "./journey.ts";
 import { expect as expectUi, expectFocus, launch } from "./window.ts";
 
 let browser: Browser;
@@ -86,8 +86,7 @@ test("Download, Cmd+Enter and Cmd+Alt+Enter (paused) in the link box start the l
   const p = await open("fresh", undefined, true);
   const box = p.getByRole("textbox", { name: "Links to download" });
   for (const [n, how] of (["button", "keys", "paused"] as const).entries()) {
-    await box.fill(`http://fixture.test/item/q00${n + 1}`);
-    await box.press("Enter");
+    await pasteLinks(p, `http://fixture.test/item/q00${n + 1}`);
     // Once Arroxy is looking the link up, Download takes it.
     const download = p.getByRole("button", {
       name: "Download",
@@ -113,13 +112,12 @@ test("Download, Cmd+Enter and Cmd+Alt+Enter (paused) in the link box start the l
   }
 });
 
-test("Pick formats and files… and Cmd+Shift+Enter in the link box take focus to the question in the side pane, which once answered shows that download with focus on its title", async () => {
+test("Choose first… and Cmd+Shift+Enter in the link box take focus to the question in the side pane, which once answered shows that download with focus on its title", async () => {
   const p = await open("fresh");
   const box = p.getByRole("textbox", { name: "Links to download" });
   for (const how of ["button", "keys"] as const) {
-    await box.fill("http://fixture.test/item/video");
-    await box.press("Enter");
-    const choose = p.getByRole("button", { name: "Pick formats and files…", disabled: false });
+    await pasteLinks(p, "http://fixture.test/item/video");
+    const choose = p.getByRole("button", { name: "Choose first…", disabled: false });
     await choose.waitFor();
     if (how === "button") {
       await choose.focus();
@@ -139,6 +137,47 @@ test("Pick formats and files… and Cmd+Shift+Enter in the link box take focus t
     await details.waitFor({ state: "detached" });
   }
 });
+
+test.each([
+  { pressed: "while its link is looked up", early: true },
+  { pressed: "once the box stands for the paste", early: false },
+])(
+  "Choose first…, pressed $pressed, keeps focus while the box stands for the paste before the window has read the paste's link, then takes focus to the question in the side pane",
+  async ({ early }) => {
+    const { page: p } = await journey(browser, "fresh");
+    const core = await routeCore(p);
+    // As on a loaded runner: the look-up answers before its paste shows, and the paste shows
+    // before the window has its link's task, from the paste's own watch or any other.
+    const own = core.hold(
+      (sent) => sent.includes('"quietLookUp":true') && sent.includes('"add":['),
+    );
+    const pasted = core.holdRecord((r) => (r as { _tag?: string })._tag === "add");
+    const tasks = core.holdRecord((r) => (r as { _tag?: string })._tag === "task");
+    const answer = core.hold((sent) => sent.startsWith('{"method":"add"'));
+    await pasteLinks(p, "http://fixture.test/item/video");
+    await expectUi.poll(() => answer.asked).toBeGreaterThan(0);
+    const choose = p.getByRole("button", { name: "Choose first…" });
+    await choose.focus();
+    if (early) await p.keyboard.press("Enter");
+    answer.release();
+    await expectUi.poll(() => pasted.asked).toBeGreaterThan(0);
+    pasted.release();
+    // The box stands for the paste, whose link the window hasn't read yet.
+    await p.getByRole("button", { name: "Clear the pasted links" }).waitFor();
+    await expectFocus(p, choose, "Choose first…, while the paste's link is read");
+    if (!early) await p.keyboard.press("Enter");
+    own.release();
+    tasks.release();
+    const details = p.getByRole("complementary", {
+      name: /^(Download details|Choose from the |Download this video)/,
+    });
+    await expectFocus(
+      p,
+      details.getByRole("heading", { name: "Fixture video" }),
+      "the question's title, once the paste's link is read",
+    );
+  },
+);
 
 test("Cmd+B hides the sidebar and shows it again, from the link box too", async () => {
   const p = await open("fresh");
@@ -214,10 +253,10 @@ test("each part of the format grid is one Tab stop, and the arrow keys pick with
 
 test("a done download's details show focus on their tab panel", async () => {
   const p = await open("fresh", undefined, true);
-  await p.getByRole("textbox", { name: "Links to download" }).fill("http://fixture.test/item/file");
-  await p.getByRole("textbox", { name: "Links to download" }).press("Enter");
+  await pasteLinks(p, "http://fixture.test/item/file");
   await p.getByRole("button", { name: "Download", exact: true, disabled: false }).click();
-  // Finished, it leaves Downloads for Done.
+  await expectUi(p.getByText(/^(Started 1 download|1 download finished)/).first()).toBeVisible();
+  // Once finished, it is in Done.
   await p.getByRole("navigation").getByRole("button", { name: /^Done/ }).click();
   await p
     .getByRole("rowgroup")

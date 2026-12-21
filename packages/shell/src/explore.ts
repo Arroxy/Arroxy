@@ -8,8 +8,12 @@
 // (ARCHITECTURE.md, Sign-ins, "Explore's data is the user's"), goes out
 // only on the core's route, blocks ads when asked (off as shipped) and
 // offers the core's adds on a link, and hands the core each download a
-// page starts.  The renderer drives it through the
-// preload's `explore` verbs and hears its state on `arroxy:explore-state`.
+// page starts.  While its page shows, the window's toasts show above it in
+// a see-through layer of the shell's (toastLayer.ts), since the page, a
+// native view, would hide the window's own; the page plays on beneath.  The
+// renderer drives it through the preload's `explore` verbs and hears its
+// state on `arroxy:explore-state` and its toasts' presses and closes on
+// `arroxy:explore-toast`.
 
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -38,6 +42,7 @@ import type {
   ExplorePlace,
   ExploreProblem,
   ExploreState,
+  ExploreToasts,
   ExploreVerb,
 } from "@arroxy/client/explore";
 import {
@@ -57,8 +62,9 @@ import {
   withoutPartitioned,
 } from "./exploreRules.ts";
 import type { Look, Surroundings } from "./chromiumLook.ts";
-import { partitionedIn } from "./partitionedCookies.ts";
+import { partitionedReader } from "./partitionedCookies.ts";
 import { say } from "./say.ts";
+import { toastLayer } from "./toastLayer.ts";
 import { tellRenderer } from "./window.ts";
 
 /** The core while a session is open. */
@@ -119,6 +125,9 @@ export const explore = (opts: {
 }) => {
   const partition = "persist:explore";
   const ses = session.fromPartition(partition);
+  // Made before anything uses the session's cookies, which Windows'
+  // Chromium then holds locked.
+  const partitioned = ses.storagePath === null ? undefined : partitionedReader(ses.storagePath);
   // The page area's size in CSS pixels and its pixel ratio, for the hints
   // that tell a site its window.
   const viewport = () => {
@@ -232,25 +241,21 @@ export const explore = (opts: {
     };
   };
   const tell = () => tellRenderer(opts.window(), "arroxy:explore-state", state());
+  const layer = toastLayer({
+    window: opts.window,
+    told: (e) => tellRenderer(opts.window(), "arroxy:explore-toast", e),
+  });
 
   // ---- Its cookies, to Sign-ins.
   // Its jar as Electron lists it, less the cookies Chromium keeps for one
   // top-level site (read from its cookie database, which holds no cookie
-  // that ends with the session); where that can't be read the jar goes whole.
+  // that ends with the session; on Windows, mostly as read at start:
+  // `partitionedReader`); where that can't be read the jar goes whole.
   const sharedJar = async () => {
     const jar = await ses.cookies.get({});
     try {
       await ses.cookies.flushStore();
-      // Where the session's database is: its own folder, or a `Network` one in it.
-      const folder = ses.storagePath;
-      const file =
-        folder === null
-          ? undefined
-          : ["Cookies", path.join("Network", "Cookies")]
-              .map((f) => path.join(folder, f))
-              .find((f) => fs.existsSync(f));
-      // None yet: no cookie was kept, so none is partitioned.
-      return file === undefined ? jar : withoutPartitioned(jar, partitionedIn(file));
+      return partitioned === undefined ? jar : withoutPartitioned(jar, partitioned.read());
     } catch (e) {
       console.error("Explore's partitioned cookies:", e);
       return jar;
@@ -282,7 +287,10 @@ export const explore = (opts: {
       return () => clearTimeout(t);
     },
   });
-  ses.cookies.on("changed", () => pushes.change());
+  ses.cookies.on("changed", (_e, c) => {
+    partitioned?.changed({ host: c.domain ?? "", name: c.name, path: c.path ?? "/" });
+    pushes.change();
+  });
 
   // ---- Ads: requests only, since hiding a page's elements needs a preload
   // in it.
@@ -523,6 +531,7 @@ export const explore = (opts: {
     });
     const wc = v.webContents;
     guard(wc);
+    layer.watch(wc);
     wc.on("did-start-navigation", (d) => {
       if (d.isMainFrame && !d.isSameDocument && pageProblem !== undefined) {
         pageProblem = undefined;
@@ -615,6 +624,7 @@ export const explore = (opts: {
   // Hidden and muted while the Explore screen isn't shown.
   const leave = () => {
     placed = undefined;
+    layer.clear();
     view?.setVisible(false);
     view?.webContents.setAudioMuted(true);
   };
@@ -679,6 +689,7 @@ export const explore = (opts: {
       if (p._tag === "leave" || w === undefined) return leave();
       if (p._tag === "cover") {
         placed = undefined;
+        layer.over(false);
         return view?.setVisible(false);
       }
       const v = viewNow(kept.url ?? p.home);
@@ -693,8 +704,11 @@ export const explore = (opts: {
       if (!fullscreen) v.setBounds(rounded(placed));
       v.setVisible(true);
       v.webContents.setAudioMuted(false);
+      layer.over(true);
       if (adBlock) void blockAds();
     },
+    /** The window's toasts, shown over the page while it shows. */
+    toasts: (t: ExploreToasts) => layer.show(t),
     /** A picture of the page as it shows, for the window to show while it covers it. */
     shot: async () => {
       if (view === undefined || !view.getVisible()) return undefined;

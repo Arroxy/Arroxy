@@ -14,24 +14,17 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import {
-  ChevronDown,
-  FileX,
-  FolderOpen,
-  MoreHorizontal,
-  Pause,
-  Play,
-  RotateCcw,
-  X,
-  Zap,
-} from "lucide-react";
+import { ChevronDown, FileX, MoreHorizontal, X, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -44,12 +37,16 @@ import {
 } from "@/components/ui/dialog";
 import { StatusBar, Thumb, ToneIcon, useStatusText } from "@/components/task-bits";
 import { Hinted, isCut } from "@/components/hint";
+import { keysText } from "@/components/shortcut";
+import { keysOf, useArea, useCommand } from "@/commands/dispatch";
+import { ariaKeys, type Keys } from "@/commands/keys";
 import { NoticeIcon } from "@/components/notice";
-import { ListGrid, howOf, useListRow } from "@/components/list-grid";
+import { ListGrid, howOf, rowKeyOf, useDoubleClick, useListRow } from "@/components/list-grid";
 import { OnSight } from "@/components/on-sight";
 import {
   type Action,
   type Fill,
+  type Result,
   type Task,
   type WriteReport,
   useNamedTasks,
@@ -57,8 +54,9 @@ import {
   useStore,
 } from "@/store";
 import { useText } from "@/i18n";
-import { useAct, useActionText } from "@/view/action";
+import { useAct, useActionText, useOpenFile } from "@/view/action";
 import { placeActions, type Placing, shownActions } from "@/view/bar";
+import { heldWhy, isHeld } from "@/view/held";
 import { cn } from "@/lib/utils";
 import {
   type Row as ListRowKey,
@@ -76,6 +74,7 @@ import {
   byOf,
   filesGone,
   hasTitle,
+  listRowStatusOf,
   questionOf,
   rowNoticeOf,
   statusOf,
@@ -84,8 +83,11 @@ import {
   troubleStatus,
   untilApart,
 } from "@/view/task";
-import { CodedText, StatusLine, TaskTitle } from "@/components/coded";
+import { CodedText, pathCut, StatusLine, TaskTitle } from "@/components/coded";
 import { siteLinkOf } from "@/view/link";
+import { useActionPane } from "@/view/nav";
+import { ActionIcon, actionIcons } from "@/components/action-icon";
+import { fileActions } from "@/view/fileActions";
 
 /** The action as already confirmed, so its label promises no further question. */
 const sure = (a: Action): Action => {
@@ -119,6 +121,8 @@ const MenuCtx = createContext<readonly [string | undefined, (key: string | undef
 const useRun = () => useContext(RunCtx);
 /** What measures a drawn row's height for the grid's virtualizer, by its `data-index`. */
 const MeasureCtx = createContext<((el: HTMLElement | null) => void) | undefined>(undefined);
+/** The list's long-press on a row (`useTaskList`'s `press`). */
+const PressCtx = createContext<(key: string) => void>(() => undefined);
 
 /**
  * A screen's way to run actions: `run`, and the `dialog` to render, which
@@ -365,9 +369,17 @@ export function useTaskList({
   const shows = (x: Selection, id: string | undefined) =>
     (x.picked.size === 1 && x.picked.has(id ?? "")) ||
     everyRow.some((r) => r.listTask !== undefined && r.listTask === id && same(r.ids, x.picked));
-  const bulk = sel.picked.size > 0 && !shows(sel, selected);
+  // A selection a long-press started on a touch screen, which stays on, even
+  // of the task the details show, until nothing is picked or a plain pick or
+  // the details' own way in picks one task as usual.
+  const [selecting, setSelecting] = useState(false);
+  useEffect(() => {
+    if (selecting && sel.picked.size === 0) setSelecting(false);
+  }, [selecting, sel.picked.size]);
+  const bulk = sel.picked.size > 0 && (selecting || !shows(sel, selected));
   const pick = (key: string, how: How, from?: string) => {
     setSel(choose(sel, rows, key, how, from));
+    if (how === "plain") setSelecting(false);
     const row = rows.find((r) => r.key === key);
     // A list's row opens its list's task, which it names before that
     // task's record has come.
@@ -377,10 +389,18 @@ export function useTaskList({
   // Every way into a task's details picks that task alone, so the two agree.
   const openTask = (id: string, through?: ReadonlyArray<string>) => {
     setSel({ picked: new Set([id]), anchor: id, base: new Set() });
+    setSelecting(false);
     onSelect(id, through);
   };
   const open = (key: string) => {
     if (rows.some((r) => r.key === key)) pick(key, "plain");
+  };
+  // A long-press: while a selection is on it adds or removes the row; else it
+  // starts one of the row alone, opening nothing.
+  const press = (key: string) => {
+    if (bulk) return pick(key, "toggle");
+    setSel(choose(none, rows, key, "plain"));
+    setSelecting(true);
   };
   // Closing the details drops a selection that was only that task, or a
   // row picked whole while it's gone, which would come back picked; the
@@ -389,6 +409,8 @@ export function useTaskList({
   useEffect(() => {
     const was = shownTask.current;
     shownTask.current = selected;
+    // A long-press's selection is the person's, whatever the details show.
+    if (selecting) return;
     if (was && !selected && (sel.picked.size === 0 || shows(sel, was))) setSel(none);
     else if (was && selected && shows(sel, was) && !shows(sel, selected))
       setSel({ picked: new Set([selected]), anchor: selected, base: new Set() });
@@ -433,6 +455,7 @@ export function useTaskList({
         else openTroubles.delete(key);
       setExpanded(next);
     },
+    press,
     selectAll: () => setSel(allOf(sel, rows)),
     clear: () => setSel(none),
   };
@@ -459,6 +482,24 @@ export function TaskGrid({
   const x = useText();
   const { sel, bulk, pick, selected } = list;
   const menu = useState<string>();
+  // The row focus is on runs its download's Open and Show in folder from the
+  // keys, whatever is picked; on any other row they pass on.
+  const area = useArea("list", list.grid);
+  const file = useOpenFile();
+  const focused = () => {
+    const at = document.activeElement;
+    const key = at && list.grid.current?.contains(at) ? rowKeyOf(at) : undefined;
+    return list.rows.find((r) => r.key === key)?.task;
+  };
+  const offers = (where: "file" | "folder") => () => {
+    const t = focused();
+    return t !== undefined && file.offers(t, where);
+  };
+  useCommand("row.open", () => file.open(focused()!, "file"), { area, enabled: offers("file") });
+  useCommand("row.reveal", () => file.open(focused()!, "folder"), {
+    area,
+    enabled: offers("folder"),
+  });
   // Each group's heading, then its rows, as one list the virtualizer places.
   const items = list.groups.flatMap((g) => [`group:${g.key}`, ...g.rows.map((r) => r.key)]);
   const heads = new Set<number>();
@@ -487,151 +528,207 @@ export function TaskGrid({
   let next = 0;
   return (
     <RunCtx.Provider value={list.run}>
-      <MenuCtx.Provider value={menu}>
-        <MeasureCtx.Provider value={v.measureElement}>
-          <ListGrid
-            className="min-h-0 flex-1 overflow-y-auto border-t border-transparent px-2 pb-6 transition-colors data-scrolled:border-border"
-            label={label}
-            elementRef={list.grid}
-            rows={list.rows}
-            onPick={pick}
-            onAll={list.selectAll}
-            onClear={bulk ? list.clear : undefined}
-            onOpen={list.open}
-            onFocusRow={onFocusRow}
-            rowCount={items.length}
-            // A group's first row comes into view with its heading.
-            reveal={(key) => {
-              const i = items.indexOf(key);
-              v.scrollToIndex(heads.has(i - 1) ? i - 1 : i);
-            }}
-          >
-            {list.groups.map((g, gi) => {
-              const id = `group-${g.key}`;
-              const head = next;
-              next += 1 + g.rows.length;
-              // The rows not drawn take their room as gaps, so the scrollbar
-              // and what is drawn stay where the whole list would put them;
-              // before the heading is placed, every row draws.
-              const placed = drawn.get(head);
-              const end = drawn.get(next)?.start ?? v.getTotalSize();
-              let edge = placed?.end ?? 0;
-              const gap = (to: number, key: string) => {
-                const room = to - edge;
-                return placed && room > 0 ? (
-                  <div key={key} aria-hidden style={{ height: room }} />
-                ) : null;
-              };
-              return (
-                <div key={g.key} role="rowgroup" aria-labelledby={id}>
-                  <div
-                    role="row"
-                    data-index={head}
-                    aria-rowindex={head + 1}
-                    ref={v.measureElement}
-                    className={cn("px-2", !g.dated && "pb-1", gi > 0 && "pt-3")}
-                  >
+      <PressCtx.Provider value={list.press}>
+        <MenuCtx.Provider value={menu}>
+          <MeasureCtx.Provider value={v.measureElement}>
+            <ListGrid
+              className="min-h-0 flex-1 overflow-y-auto border-t border-transparent px-2 pb-6 transition-colors data-scrolled:border-border"
+              label={label}
+              elementRef={list.grid}
+              rows={list.rows}
+              onPick={pick}
+              onAll={list.selectAll}
+              onClear={bulk ? list.clear : undefined}
+              onOpen={list.open}
+              onFocusRow={onFocusRow}
+              rowCount={items.length}
+              // A group's first row comes into view with its heading.
+              reveal={(key) => {
+                const i = items.indexOf(key);
+                v.scrollToIndex(heads.has(i - 1) ? i - 1 : i);
+              }}
+            >
+              {list.groups.map((g, gi) => {
+                const id = `group-${g.key}`;
+                const head = next;
+                next += 1 + g.rows.length;
+                // The rows not drawn take their room as gaps, so the scrollbar
+                // and what is drawn stay where the whole list would put them;
+                // before the heading is placed, every row draws.
+                const placed = drawn.get(head);
+                const end = drawn.get(next)?.start ?? v.getTotalSize();
+                let edge = placed?.end ?? 0;
+                const gap = (to: number, key: string) => {
+                  const room = to - edge;
+                  return placed && room > 0 ? (
+                    <div key={key} aria-hidden style={{ height: room }} />
+                  ) : null;
+                };
+                return (
+                  <div key={g.key} role="rowgroup" aria-labelledby={id}>
                     <div
-                      role="gridcell"
-                      className={cn("flex items-center gap-2", g.dated && "sr-only")}
+                      role="row"
+                      data-index={head}
+                      aria-rowindex={head + 1}
+                      ref={v.measureElement}
+                      // Its words start where its rows' pictures do.
+                      className={cn("px-2", !g.dated && "pb-1", gi > 0 && "pt-3")}
                     >
-                      <span
-                        id={id}
-                        className={cn(
-                          "text-xs font-medium text-muted-foreground",
-                          g.warn && "text-warning",
-                        )}
+                      <div
+                        role="gridcell"
+                        className={cn("flex items-center gap-2", g.dated && "sr-only")}
                       >
-                        {g.label}
-                      </span>
-                      {g.count === null ? null : (
-                        <span className="text-xs text-muted-foreground tabular-nums" aria-hidden>
-                          {x.number(g.count ?? g.tasks.length)}
+                        <span
+                          id={id}
+                          className={cn(
+                            "text-xs font-medium text-muted-foreground",
+                            g.warn && "text-warning",
+                          )}
+                        >
+                          {g.label}
                         </span>
-                      )}
-                      {g.extra}
+                        {g.count === null ? null : (
+                          <span className="text-xs text-muted-foreground tabular-nums" aria-hidden>
+                            {x.number(g.count ?? g.tasks.length)}
+                          </span>
+                        )}
+                        {g.extra}
+                      </div>
                     </div>
+                    {g.rows.flatMap((r, k) => {
+                      const index = head + 1 + k;
+                      const it = drawn.get(index);
+                      if (placed && it === undefined) return [];
+                      const before = it ? gap(it.start, `gap:${r.key}`) : null;
+                      if (it) edge = it.end;
+                      return [
+                        before,
+                        r.trouble ? (
+                          <TroubleRow
+                            key={r.key}
+                            index={index}
+                            row={r}
+                            trouble={r.trouble}
+                            open={list.expanded.has(r.key)}
+                            picked={isPicked(sel, r)}
+                            whole={same(r.ids, sel.picked)}
+                            bulk={bulk}
+                            pick={pick}
+                            onToggle={() => list.toggle(r.key)}
+                          />
+                        ) : r.task ? (
+                          <TaskRow
+                            key={r.key}
+                            index={index}
+                            row={r}
+                            t={r.task}
+                            nested={r.nested}
+                            on={selected === r.task.ref.id}
+                            byDay={!!g.byDay}
+                            dated={!!g.dated}
+                            omitSite={!!g.omitSite}
+                            picked={isPicked(sel, r)}
+                            bulk={bulk}
+                            pick={pick}
+                            // Choose opens the question with focus in the
+                            // pane, as it does from a paste.
+                            onOpen={(id) =>
+                              list.openTask(id, r.task && questionOf(r.task) ? [] : undefined)
+                            }
+                          />
+                        ) : (
+                          <ListRow
+                            key={r.key}
+                            index={index}
+                            row={r}
+                            head={r.head}
+                            kids={r.kids}
+                            open={list.expanded.has(r.key)}
+                            on={
+                              selected === r.listTask &&
+                              (same(r.ids, sel.picked) || sel.picked.has(r.listTask))
+                            }
+                            picked={isPicked(sel, r)}
+                            bulk={bulk}
+                            pick={pick}
+                            onToggle={() => list.toggle(r.key)}
+                          />
+                        ),
+                      ];
+                    })}
+                    {gap(end, "gap:end")}
+                    {g.more ? (
+                      // Remounted per page, so one still in view reads the next.
+                      <OnSight key={g.tasks.length} onSight={g.more} />
+                    ) : null}
                   </div>
-                  {g.rows.flatMap((r, k) => {
-                    const index = head + 1 + k;
-                    const it = drawn.get(index);
-                    if (placed && it === undefined) return [];
-                    const before = it ? gap(it.start, `gap:${r.key}`) : null;
-                    if (it) edge = it.end;
-                    return [
-                      before,
-                      r.trouble ? (
-                        <TroubleRow
-                          key={r.key}
-                          index={index}
-                          row={r}
-                          trouble={r.trouble}
-                          open={list.expanded.has(r.key)}
-                          picked={isPicked(sel, r)}
-                          whole={same(r.ids, sel.picked)}
-                          bulk={bulk}
-                          pick={pick}
-                          onToggle={() => list.toggle(r.key)}
-                        />
-                      ) : r.task ? (
-                        <TaskRow
-                          key={r.key}
-                          index={index}
-                          row={r}
-                          t={r.task}
-                          nested={r.nested}
-                          on={selected === r.task.ref.id}
-                          byDay={!!g.byDay}
-                          dated={!!g.dated}
-                          omitSite={!!g.omitSite}
-                          picked={isPicked(sel, r)}
-                          bulk={bulk}
-                          pick={pick}
-                          // Choose opens the question with focus in the
-                          // pane, as it does from a paste.
-                          onOpen={(id) =>
-                            list.openTask(id, r.task && questionOf(r.task) ? [] : undefined)
-                          }
-                        />
-                      ) : (
-                        <ListRow
-                          key={r.key}
-                          index={index}
-                          row={r}
-                          head={r.head}
-                          kids={r.kids}
-                          open={list.expanded.has(r.key)}
-                          on={
-                            selected === r.listTask &&
-                            (same(r.ids, sel.picked) || sel.picked.has(r.listTask))
-                          }
-                          picked={isPicked(sel, r)}
-                          bulk={bulk}
-                          pick={pick}
-                          onToggle={() => list.toggle(r.key)}
-                        />
-                      ),
-                    ];
-                  })}
-                  {gap(end, "gap:end")}
-                  {g.more ? (
-                    // Remounted per page, so one still in view reads the next.
-                    <OnSight key={g.tasks.length} onSight={g.more} />
-                  ) : null}
-                </div>
-              );
-            })}
-          </ListGrid>
-        </MeasureCtx.Provider>
-        {footer ? (
-          <p className="shrink-0 border-t px-4 py-1.5 text-center text-xs text-muted-foreground">
-            {footer}
-          </p>
-        ) : null}
-      </MenuCtx.Provider>
+                );
+              })}
+            </ListGrid>
+          </MeasureCtx.Provider>
+          {footer ? (
+            <p className="shrink-0 border-t px-4 py-1.5 text-center text-xs text-muted-foreground">
+              {footer}
+            </p>
+          ) : null}
+        </MenuCtx.Provider>
+      </PressCtx.Provider>
     </RunCtx.Provider>
   );
 }
+
+/** How long a touch holds still on a row before it picks it, as a phone's own lists wait. */
+const LONG_PRESS_MS = 500;
+/** How far a touch may move, in px, and still be a press rather than a scroll. */
+const PRESS_SLOP = 10;
+
+/**
+ * A row's long-press on a touch screen: `then` once a touch has held still
+ * for `LONG_PRESS_MS`; a move past `PRESS_SLOP`, a lift or a cancel first
+ * calls nothing. The phone's own menu for a long-press stays shut on the row.
+ */
+function useLongPress(then: () => void) {
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const from = useRef<{ x: number; y: number }>(undefined);
+  const stop = () => {
+    clearTimeout(timer.current);
+    timer.current = undefined;
+  };
+  useEffect(() => stop, []);
+  return {
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.pointerType !== "touch") return;
+      if ((e.target as HTMLElement).closest("button, [role=menuitem], a, [role=checkbox]")) return;
+      from.current = { x: e.clientX, y: e.clientY };
+      stop();
+      timer.current = setTimeout(() => {
+        timer.current = undefined;
+        then();
+      }, LONG_PRESS_MS);
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      const at = from.current;
+      if (timer.current !== undefined && at)
+        if (Math.hypot(e.clientX - at.x, e.clientY - at.y) > PRESS_SLOP) stop();
+    },
+    onPointerUp: stop,
+    onPointerCancel: stop,
+    onContextMenu: (e: React.MouseEvent) => {
+      if ((e.nativeEvent as PointerEvent).pointerType === "touch") e.preventDefault();
+    },
+  };
+}
+
+/**
+ * The folder a file's path is in, as `PathText` cuts a path: its folders,
+ * without their last separator unless they are a root (`/`, `C:\`); none
+ * for a bare name.
+ */
+const folderOf = (path: string): string | undefined => {
+  const { folders } = pathCut(path);
+  if (folders === "") return undefined;
+  return /^([\\/]+|[A-Za-z]:[\\/])$/.test(folders) ? folders : folders.replace(/[\\/]+$/, "");
+};
 
 /** The props every row shares: how it is picked, and whether a bulk selection is on, which shows every checkbox and hides the rows' own buttons. */
 type RowProps = {
@@ -643,7 +740,17 @@ type RowProps = {
   pick: (key: string, how: How) => void;
 };
 
-/** A row's frame: focus, selection by click anywhere but its buttons, and its checkbox. */
+/**
+ * A row's frame: focus, selection by click anywhere but its buttons, and its
+ * checkbox, drawn over the start of its `lead` (its picture, or what stands in
+ * its place) rather than in a column of its own, which would stay empty
+ * wherever the checkbox is hidden. The checkbox shows on hover, while the
+ * keyboard's focus is in the row, and while a selection beyond the details'
+ * own task is on (`bulk`) or this row is picked. On a touch screen, which
+ * hovers nowhere, a long-press picks the row, which starts that selection,
+ * and while it is on a tap adds or removes a row instead of opening it.
+ * A lead with no picture keeps its first 24 px free for it.
+ */
 function RowFrame({
   row,
   index,
@@ -653,18 +760,38 @@ function RowFrame({
   on,
   nested,
   title,
+  lead,
   onKeyed,
+  onDouble,
   children,
 }: RowProps & {
   on?: boolean;
   nested?: boolean;
   title: string;
+  /** Its picture, 64 by 36 px, or what stands in its place, first in the row. */
+  lead: React.ReactNode;
   /** Told, as the row itself gains or loses focus, whether the keyboard brought it there. */
   onKeyed?: (keyed: boolean) => void;
+  /**
+   * Its double-click, told whether Cmd or Ctrl was held. The clicks before it
+   * pick as clicks do: a plain one picks the row again, and two with Cmd or
+   * Ctrl add it and take it back again.
+   */
+  onDouble?: ((mod: boolean) => void) | undefined;
   children: React.ReactNode;
 }) {
   const x = useText();
   const measure = useContext(MeasureCtx);
+  const press = useContext(PressCtx);
+  // Whether the touch that ends in the next click was a long-press, which picked already, and
+  // whether it was a touch: a click before Safari 18.2 doesn't say.
+  const pressed = useRef(false);
+  const touched = useRef(false);
+  const longPress = useLongPress(() => {
+    pressed.current = true;
+    press(row.key);
+  });
+  const double = useDoubleClick((mod) => onDouble?.(mod));
   return (
     <div
       {...useListRow(row.key, picked)}
@@ -680,10 +807,23 @@ function RowFrame({
       onBlur={(e) => e.target === e.currentTarget && onKeyed?.(false)}
       onClick={(e) => {
         if ((e.target as HTMLElement).closest("button, [role=menuitem], a")) return;
-        pick(row.key, howOf(e));
+        // The tap that ends a long-press picked the row already.
+        if (pressed.current) {
+          pressed.current = false;
+          return;
+        }
+        pick(row.key, touched.current && bulk ? "toggle" : howOf(e));
       }}
+      {...longPress}
+      // A touch starts afresh: a long-press its browser followed with no tap leaves nothing behind.
+      onPointerDownCapture={(e) => {
+        pressed.current = false;
+        touched.current = e.pointerType === "touch";
+        double.onPointerDownCapture(e);
+      }}
+      onDoubleClick={double.onDoubleClick}
       className={cn(
-        "group flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 select-none hover:bg-muted/60 focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring",
+        "group flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 select-none [-webkit-touch-callout:none] hover:bg-muted/60 focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring",
         picked && "bg-primary/10 hover:bg-primary/15",
         // The row whose details are open stands out from the rest of a selection. Its ring is a
         // shadow and focus an outline, so a focused row keeps both and neither is clipped at the corners.
@@ -692,20 +832,36 @@ function RowFrame({
       )}
     >
       <div role="gridcell" className="flex min-w-0 flex-1 items-center gap-2">
-        <Checkbox
-          tabIndex={-1}
-          checked={picked}
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            pick(row.key, e.shiftKey ? "range" : "toggle");
-          }}
-          aria-label={x.t("queue.selectOne", { title })}
-          className={cn(
-            "opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100",
-            (bulk || picked) && "opacity-100",
-          )}
-        />
+        <span className="relative flex shrink-0">
+          {lead}
+          {/* Ringed in the page's colour, so it reads over any picture; its reach ends where a
+              trouble's state icon starts. */}
+          <Checkbox
+            tabIndex={-1}
+            checked={picked}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              if (pressed.current) {
+                pressed.current = false;
+                return;
+              }
+              // A tap where a hidden box sits opens the row, as on the rest of it, on a
+              // touch screen whose pointer is fine too, such as a laptop's.
+              pick(
+                row.key,
+                touched.current && !bulk && !picked ? "plain" : e.shiftKey ? "range" : "toggle",
+              );
+            }}
+            aria-label={x.t("queue.selectOne", { title })}
+            className={cn(
+              "absolute start-1 top-1/2 -translate-y-1/2 not-data-checked:border-background after:-inset-x-1",
+              "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-has-focus-visible:opacity-100",
+              // Hidden on a touch screen, it takes no tap: the tap opens the row.
+              bulk || picked ? "opacity-100" : "pointer-coarse:pointer-events-none",
+            )}
+          />
+        </span>
         {children}
       </div>
     </div>
@@ -730,12 +886,38 @@ function ListRow({
   const status = useStatusText();
   const label = useActionText();
   const run = useRun();
-  const actions = useSetActions(kids.map((k) => k.ref.id));
-  const startNow = actions.find((a) => a.code === "start_now");
+  const set = useSetActions(kids.map((k) => k.ref.id));
+  // Entries one pause holds, their add's or the queue's: as each entry's row
+  // does, the button is the way past it, the menu leads with that and then
+  // Start now, and the set's Pause says it keeps them paused past it, since
+  // they are paused already.  The way past is the same pause's when its
+  // call names the same ref, whatever revision each entry's record read.
+  const pastOf = (k: Task) =>
+    k.actions.find((a) => a.code === "resume_add" || a.code === "resume_downloads");
+  const refOf = (a: Action) =>
+    JSON.stringify([
+      a.code,
+      (a.call as { batch?: ReadonlyArray<{ ref?: unknown }> }).batch?.[0]?.ref,
+    ]);
+  const pasts = kids.map(pastOf);
+  const past =
+    pasts[0] !== undefined && pasts.every((a) => a !== undefined && refOf(a) === refOf(pasts[0]!))
+      ? pasts[0]
+      : undefined;
+  const startNow = set.find((a) => a.code === "start_now");
+  const actions = past
+    ? [past, ...(startNow ? [startNow] : []), ...set.filter((a) => a !== startNow)]
+    : set;
+  const button = past ?? startNow;
+  const ButtonIcon = past ? (actionIcons[past.code] ?? Zap) : Zap;
   const title = head ? titleOf(head) : x.t("queue.aList");
   return (
-    <RowFrame {...p} on={on} title={title}>
-      {head ? <Thumb t={head} className="h-9 w-16" /> : <span className="h-9 w-16" />}
+    <RowFrame
+      {...p}
+      on={on}
+      title={title}
+      lead={head ? <Thumb t={head} className="h-9 w-16" /> : <span className="h-9 w-16" />}
+    >
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1 text-sm font-medium">
           <Button
@@ -760,36 +942,50 @@ function ListRow({
           </span>
         </span>
         <span className="block truncate text-xs text-muted-foreground">
-          {/* Its downloads in this section, by what its site calls its entries once its record says. */}
-          {head?.summary?.list
-            ? x.t("queue.listRowOf", {
-                count: kids.length,
-                entryWord: head.summary.list.entryWord,
-                status: status(statusOf(kids[0]!)),
-              })
-            : x.t("queue.listRow", { count: kids.length, status: status(statusOf(kids[0]!)) })}
+          {/* Its downloads in this section, by what its site calls its entries once its record says,
+              out of all its own when some are in another section. */}
+          {(() => {
+            const going = head?.going?.own;
+            const part = going !== undefined && going > kids.length;
+            const values = {
+              count: kids.length,
+              status: status(listRowStatusOf(head, kids[0]!)),
+              ...(part ? { total: going } : {}),
+            };
+            return head?.summary?.list
+              ? x.t(part ? "queue.listRowPartOf" : "queue.listRowOf", {
+                  ...values,
+                  entryWord: head.summary.list.entryWord,
+                })
+              : x.t(part ? "queue.listRowPart" : "queue.listRow", values);
+          })()}
         </span>
       </span>
       {/* While several are selected, the selection's bar holds the actions. */}
-      {startNow && !p.bulk ? (
+      {button && !p.bulk ? (
         <Hinted
-          hint={label(startNow)}
+          hint={label(button)}
           render={
             <Button
               size="icon-sm"
               variant="ghost"
               tabIndex={-1}
               className="opacity-50 group-hover:opacity-100 focus-visible:opacity-100"
-              aria-label={label(startNow)}
-              onClick={() => run(startNow)}
+              aria-label={label(button)}
+              onClick={() => run(button)}
             />
           }
         >
-          <Zap aria-hidden />
+          <ButtonIcon aria-hidden />
         </Hinted>
       ) : null}
       {p.bulk ? null : (
-        <RowMenu rowKey={p.row.key} actions={actions} label={x.t("queue.moreForList")} />
+        <RowMenu
+          rowKey={p.row.key}
+          actions={actions}
+          label={x.t("queue.moreForList")}
+          hints={past ? { pause: x.t("queue.keepsPaused") } : undefined}
+        />
       )}
     </RowFrame>
   );
@@ -840,35 +1036,36 @@ function TroubleRow({
     <RowFrame
       {...p}
       title={words}
+      // Where a task row has its picture: room for the checkbox, its state's icon and the
+      // chevron that shows its rows, on the row's own ground (a grey tile there read as a
+      // second box), so its words start where a download's title does.
+      lead={
+        <span className="flex h-9 w-16 items-center ps-6">
+          <ToneIcon tone={s.tone} className="size-5" />
+          <Button
+            size="icon-xs"
+            variant="ghost"
+            tabIndex={-1}
+            className="size-5"
+            aria-expanded={open}
+            aria-label={x.t(open ? "queue.hideTrouble" : "queue.showTrouble")}
+            onClick={onToggle}
+          >
+            <ChevronDown
+              className={cn(
+                "size-3.5 text-muted-foreground transition-transform",
+                !open && "-rotate-90 rtl:rotate-90",
+              )}
+              aria-hidden
+            />
+          </Button>
+        </span>
+      }
       onKeyed={(k) => {
         setCut(isCut(wordsRef.current));
         setKeyed(k);
       }}
     >
-      {/* Where a task row has its picture: the chevron that shows its rows and
-          its state's icon, on the row's own ground (a grey tile there read as a
-          second box beside the checkbox), so its words start where a
-          download's title does. */}
-      <span className="flex h-9 w-16 shrink-0 items-center justify-center gap-1">
-        <Button
-          size="icon-xs"
-          variant="ghost"
-          tabIndex={-1}
-          className="size-5"
-          aria-expanded={open}
-          aria-label={x.t(open ? "queue.hideTrouble" : "queue.showTrouble")}
-          onClick={onToggle}
-        >
-          <ChevronDown
-            className={cn(
-              "size-3.5 text-muted-foreground transition-transform",
-              !open && "-rotate-90 rtl:rotate-90",
-            )}
-            aria-hidden
-          />
-        </Button>
-        <ToneIcon tone={s.tone} className="size-5" />
-      </span>
       <span className="min-w-0 flex-1">
         <Hinted
           hint={words}
@@ -921,16 +1118,20 @@ function TroubleRow({
   );
 }
 
-const quick: Record<string, typeof Pause> = {
-  pause: Pause,
-  resume: Play,
-  resume_add: Play,
-  resume_downloads: Play,
-  retry: RotateCcw,
-  try_now: Zap,
-  start_now: Zap,
-  show_folder: FolderOpen,
-};
+// A download row's actions the list's keys run on the row focus is on, with those keys.
+const rowKeys = { open_file: keysOf("row.open"), show_folder: keysOf("row.reveal") };
+
+// The actions a row offers as its one button, with their icon.
+const quick = new Set([
+  "pause",
+  "resume",
+  "resume_add",
+  "resume_downloads",
+  "retry",
+  "try_now",
+  "start_now",
+  "show_folder",
+]);
 
 export function TaskRow({
   t,
@@ -954,14 +1155,15 @@ export function TaskRow({
   const statusText = useStatusText();
   const label = useActionText();
   const run = useRun();
+  const file = useOpenFile();
   const s = statusOf(t);
   const title = titleOf(t);
   // A download its add or the queue pauses: the button is the way past that pause, since
   // its own Pause would change nothing the person sees; the menu leads with it, and
   // the download's own Pause says it is only this one.
   const past = t.actions.find((a) => a.code === "resume_add" || a.code === "resume_downloads");
-  const primary = past ?? t.actions.find((a) => quick[a.code]);
-  const Icon = primary ? quick[primary.code]! : null;
+  const primary = past ?? t.actions.find((a) => quick.has(a.code));
+  const Icon = primary ? (actionIcons[primary.code] ?? null) : null;
   const menu = past
     ? [
         past,
@@ -969,12 +1171,11 @@ export function TaskRow({
         ...t.actions.filter((a) => a !== past && a.code !== "start_now"),
       ]
     : t.actions;
-  // A resume that reaches more than this row says how many, as the core counts them.
-  const buttonText = primary
-    ? primary.reach && primary.code === "resume_add"
-      ? x.t("queue.resumeReaches", { label: label(primary), count: primary.reach.count })
-      : label(primary)
-    : undefined;
+  const buttonText = primary ? label(primary) : undefined;
+  // Show in folder's hint names the folder its file is in, the home as ~ as every path shows it.
+  const revealed = primary?.code === "show_folder" ? primary.params?.["path"] : undefined;
+  const folder = typeof revealed === "string" ? folderOf(revealed) : undefined;
+  const shownIn = folder === undefined ? undefined : (x.name?.homeShort(folder) ?? folder);
   const by = byOf(t);
   // In Done, whether under a day's heading or with its own day: the site it came from, unless the path names it.
   const inDone = byDay || dated;
@@ -999,14 +1200,22 @@ export function TaskRow({
   // them; a state a newer core adds reads as its code.
   const gone = filesGone(t);
   const files = gone ? x.t(`done.result.${gone}`, { defaultValue: gone }) : undefined;
+  // What the user ended before it finished reads dimmed, so what did finish stands out.
+  const cancelled = t.state._tag === "cancelled";
   return (
-    <RowFrame {...p} on={on} nested={!!nested} title={title}>
-      <Thumb t={t} className="h-9 w-16" />
+    <RowFrame
+      {...p}
+      on={on}
+      nested={!!nested}
+      title={title}
+      lead={<Thumb t={t} className={cn("h-9 w-16", cancelled && "opacity-50 grayscale")} />}
+      onDouble={(mod) => file.open(t, mod ? "folder" : "file")}
+    >
       <span className="min-w-0 flex-1">
         <span
           className={cn(
             "block truncate text-sm font-medium",
-            !hasTitle(t) && "font-normal text-muted-foreground",
+            (!hasTitle(t) || cancelled) && "font-normal text-muted-foreground",
           )}
         >
           <TaskTitle t={t} />
@@ -1028,11 +1237,14 @@ export function TaskRow({
           {/* The uploader and the site, each a whole field: one line high and clipped, so a
               field that doesn't fit wraps out of sight, the site first, rather than shrinking
               to its dot and an ellipsis.  The empty first item is the line's, which lets the
-              uploader be the one that wraps out when nothing fits.  The group gives way
-              before the state's words do. */}
+              uploader be the one that wraps out when nothing fits; it is a line high, or the
+              first line would have no height and the wrapped field would show in its place, cut.
+              The group takes only the room the rest of the line leaves, up to its whole width,
+              so it gives way before the state's words do: a shrink weighted against their
+              width still cut them. */}
           {by || site ? (
-            <span className="hidden h-4 min-w-0 shrink-[100] flex-wrap overflow-hidden sm:flex">
-              <span aria-hidden className="w-0" />
+            <span className="hidden h-4 max-w-max grow basis-0 flex-wrap overflow-hidden sm:flex">
+              <span aria-hidden className="h-4 w-0" />
               {by ? (
                 <span className="whitespace-nowrap">
                   <bdi>{x.t("queue.by", { by })}</bdi>
@@ -1081,6 +1293,23 @@ export function TaskRow({
         <Button size="xs" variant="outline" tabIndex={-1} onClick={() => onOpen(t.ref.id)}>
           {x.t("queue.seeWhy")}
         </Button>
+      ) : primary && Icon && shownIn ? (
+        <Hinted
+          hint={x.t("action.revealIn", { folder: shownIn })}
+          keys={keysOf("row.reveal")}
+          render={
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              tabIndex={-1}
+              className="opacity-50 group-hover:opacity-100 focus-visible:opacity-100"
+              aria-label={buttonText}
+              onClick={() => run(primary)}
+            />
+          }
+        >
+          <Icon aria-hidden />
+        </Hinted>
       ) : primary && Icon ? (
         <Button
           size="icon-sm"
@@ -1088,7 +1317,8 @@ export function TaskRow({
           tabIndex={-1}
           className="opacity-50 group-hover:opacity-100 focus-visible:opacity-100"
           aria-label={buttonText}
-          title={buttonText}
+          title={isHeld(primary) ? `${buttonText}: ${x.code("skip", heldWhy)}` : buttonText}
+          disabled={isHeld(primary)}
           onClick={() => run(primary)}
         >
           <Icon aria-hidden />
@@ -1101,6 +1331,8 @@ export function TaskRow({
           label={x.t("queue.moreFor", { title })}
           link={siteLinkOf(t)}
           named={past ? { pause: x.t("queue.pauseThisOne") } : undefined}
+          keys={rowKeys}
+          result={result?.ref.id}
         />
       )}
     </RowFrame>
@@ -1163,18 +1395,28 @@ export function BulkBar({
   // The rows an action takes, those of the selection whose record offers it, and how many in all.
   const named = (a: Action) => {
     const on = s.tasks.filter(
-      (t) => ids.includes(t.ref.id) && t.actions.some((b) => b.code === a.code),
+      (t) => ids.includes(t.ref.id) && t.actions.some((b) => b.code === a.code && !isHeld(b)),
     );
     const shown = on.slice(0, 3);
     const names = new Intl.ListFormat(x.lang, { type: "unit" }).format(shown.map(titleOf));
     const rest = (a.reach?.count ?? on.length) - shown.length;
-    return rest > 0 ? x.t("queue.reachMore", { names, count: rest }) : names;
+    const reached = isHeld(a)
+      ? undefined
+      : rest > 0
+        ? x.t("queue.reachMore", { names, count: rest })
+        : names;
+    // The tasks it leaves out because another remake of their result hasn't ended.
+    const left = a.leftOut ? x.t("queue.leftOut", { count: a.leftOut.count }) : undefined;
+    return [reached, left].filter((p) => p !== undefined).join(" · ");
   };
   const button = (a: Action) => {
     const props = {
       size: "sm" as const,
       variant: "outline" as const,
-      className: cn(a.deletes && "text-destructive"),
+      // Held, it stays hoverable, so its hint says why; `aria-disabled` only marks it, so it is drawn dim.
+      className: cn(a.deletes && "text-destructive", isHeld(a) && "opacity-50"),
+      disabled: isHeld(a),
+      focusableWhenDisabled: true,
       onClick: () => onRun(a),
     };
     return every(a) ? (
@@ -1191,6 +1433,7 @@ export function BulkBar({
     <DropdownMenuItem
       key={a.code}
       variant={a.deletes ? "destructive" : "default"}
+      disabled={isHeld(a)}
       onClick={() => onRun(a)}
     >
       {every(a) ? (
@@ -1298,13 +1541,21 @@ export function BulkBar({
   );
 }
 
-/** A row's ⋯ menu: its actions, then, for a download with a link, Copy link and Open at the site. */
+/**
+ * A row's ⋯ menu: its actions; for a finished download, the actions on its
+ * file, the copies first, then, under Change this file, those that remake
+ * it, each opening in the side pane; then, for a download with a link, Copy
+ * link and Open at the site.
+ */
 function RowMenu({
   rowKey,
   actions,
   label,
   link,
   named,
+  hints,
+  keys,
+  result,
 }: {
   rowKey: string;
   actions: ReadonlyArray<Action>;
@@ -1312,6 +1563,12 @@ function RowMenu({
   link?: string | undefined;
   /** Words for actions of this menu in place of their usual ones, by code. */
   named?: Readonly<Record<string, string>> | undefined;
+  /** A line under an action's words saying what it does here, by code. */
+  hints?: Readonly<Record<string, string>> | undefined;
+  /** The keys that run an action of this menu from its row, by code, shown beside its words. */
+  keys?: Readonly<Record<string, Keys>> | undefined;
+  /** The result a finished download made, whose actions the menu reads as it opens. */
+  result?: string | undefined;
 }) {
   const x = useText();
   const s = useStore();
@@ -1325,11 +1582,41 @@ function RowMenu({
       )
       .then((copied) => s.toast({ key: copied ? "task.linkCopied" : "task.linkNotCopied" }));
   const [openKey, setOpenKey] = useContext(MenuCtx);
-  return (
-    <DropdownMenu
-      open={openKey === rowKey}
-      onOpenChange={(open) => setOpenKey(open ? rowKey : undefined)}
+  const open = openKey === rowKey;
+  const pane = useActionPane();
+  // The file's actions as they stand when the menu opens, read again at
+  // each opening; none while that read is on its way, or when it failed.
+  const [record, setRecord] = useState<Result>();
+  useEffect(() => {
+    if (!open || result === undefined) return;
+    let live = true;
+    s.getResult(result).then(
+      (r) => live && setRecord(r),
+      () => {},
+    );
+    return () => {
+      live = false;
+      setRecord(undefined);
+    };
+    // `s` changes with every record; the menu reads the result as it opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, result]);
+  const { copies, remakes, away, find } = fileActions(
+    record?.ref.id === result ? (record?.actions ?? []) : [],
+  );
+  const onFile = [...copies, ...remakes];
+  const fileItem = (a: Action) => (
+    <DropdownMenuItem
+      key={a.code}
+      disabled={a.unavailable !== undefined}
+      onClick={() => record && pane.show({ action: a, result: record })}
     >
+      <ActionIcon code={a.code} />
+      {text(a)}
+    </DropdownMenuItem>
+  );
+  return (
+    <DropdownMenu open={open} onOpenChange={(open) => setOpenKey(open ? rowKey : undefined)}>
       <DropdownMenuTrigger
         render={
           <Button
@@ -1348,16 +1635,72 @@ function RowMenu({
           <DropdownMenuItem
             key={a.code}
             variant={a.deletes ? "destructive" : "default"}
+            disabled={isHeld(a)}
+            title={isHeld(a) ? x.code("skip", heldWhy) : undefined}
+            // Its words and its hint's, as one name.
+            aria-label={
+              hints?.[a.code] === undefined
+                ? undefined
+                : `${named?.[a.code] ?? text(a)}: ${hints[a.code]}`
+            }
+            aria-keyshortcuts={keys?.[a.code] === undefined ? undefined : ariaKeys(keys[a.code]!)}
             onClick={() => run(a)}
           >
-            {named?.[a.code] ?? text(a)}
+            <ActionIcon code={a.code} />
+            {hints?.[a.code] === undefined ? (
+              (named?.[a.code] ?? text(a))
+            ) : (
+              <span className="flex flex-col">
+                <span>{named?.[a.code] ?? text(a)}</span>
+                <span className="text-xs text-muted-foreground">{hints[a.code]}</span>
+              </span>
+            )}
+            {keys?.[a.code] === undefined ? null : (
+              <DropdownMenuShortcut dir="ltr" aria-hidden>
+                {keysText(keys[a.code]!)}
+              </DropdownMenuShortcut>
+            )}
           </DropdownMenuItem>
         ))}
+        {onFile.length ? (
+          <>
+            <DropdownMenuSeparator />
+            {away ? (
+              // While the file is away, its state names the group the
+              // disabled actions are in, after the way to find the file.
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>
+                  {x.t(`done.result.${away}`, { defaultValue: away })}
+                </DropdownMenuLabel>
+                {find.map((a) => (
+                  <DropdownMenuItem key={a.code} onClick={() => run(a)}>
+                    <ActionIcon code={a.code} />
+                    {text(a)}
+                  </DropdownMenuItem>
+                ))}
+                {copies.map(fileItem)}
+              </DropdownMenuGroup>
+            ) : (
+              copies.map(fileItem)
+            )}
+            {remakes.length ? (
+              <DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>{x.t("actionPane.changeThisFile")}</DropdownMenuLabel>
+                {remakes.map(fileItem)}
+              </DropdownMenuGroup>
+            ) : null}
+          </>
+        ) : null}
         {link ? (
           <>
-            {actions.length ? <DropdownMenuSeparator /> : null}
-            <DropdownMenuItem onClick={() => copy(link)}>{x.t("task.copyLink")}</DropdownMenuItem>
+            {actions.length || onFile.length ? <DropdownMenuSeparator /> : null}
+            <DropdownMenuItem onClick={() => copy(link)}>
+              <ActionIcon code="copy_link" />
+              {x.t("task.copyLink")}
+            </DropdownMenuItem>
             <DropdownMenuItem render={<a href={link} target="_blank" rel="noreferrer" />}>
+              <ActionIcon code="open_at_site" />
               {x.t("task.openAtSite")}
             </DropdownMenuItem>
           </>

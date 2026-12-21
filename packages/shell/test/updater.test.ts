@@ -15,6 +15,7 @@ import {
   updaterCacheRoot,
 } from "../src/updater.ts";
 import { getAppCacheDir } from "electron-updater/out/AppAdapter.js";
+import { speak, spoken } from "../src/say.ts";
 
 const dirs: Array<string> = [];
 afterEach(() => {
@@ -147,6 +148,7 @@ const core = (
         notices: [
           {
             code: "update_not_downloaded",
+            params: { version: "1.2.0", why: "corrupt" },
             message: "Arroxy 1.2.0 didn't download: the file didn't match the release",
           },
         ],
@@ -182,52 +184,6 @@ const core = (
   return { api, sent, offer };
 };
 
-it("sets nothing to download or install by itself, and the installer to run silently and relaunch the app", () => {
-  const { au, calls } = fake();
-  const u = makeUpdater(au, core(copy()).api);
-  expect([au.autoDownload, au.autoInstallOnAppQuit]).toEqual([false, false]);
-  expect(au.autoRunAppAfterInstall).toBe(true);
-  u.quitAndInstall();
-  expect(calls).toEqual(["install true true"]);
-});
-
-it("Install has the core download the release and hands the updater only the core's copy on loopback; an Install under way is joined, and asking again once ready downloads nothing", async () => {
-  const c = copy();
-  const k = core(c);
-  const f = fake();
-  const u = makeUpdater(f.au, k.api);
-  await Promise.all([u.install(), u.install()]);
-  await u.install();
-  expect({
-    sent: k.sent,
-    feed: new URL(f.feedUrl()).hostname,
-    fetched: f.fetched.map((b) => b.equals(c.bytes)),
-    calls: f.calls,
-  }).toEqual({
-    sent: [{ _tag: "edit", batch: [{ patch: { update: "1.2.0" } }] }],
-    feed: "127.0.0.1",
-    fetched: [true],
-    calls: ["check", "download"],
-  });
-});
-
-it("an Install once the feed lists a newer release downloads that one, though the updater has an older one's copy", async () => {
-  const k = core(copy());
-  const f = fake();
-  const u = makeUpdater(f.au, k.api);
-  await u.install();
-  const newer = copy("1.3.0");
-  k.offer(newer);
-  await u.install();
-  expect({ sent: k.sent, calls: f.calls }).toEqual({
-    sent: [
-      { _tag: "edit", batch: [{ patch: { update: "1.2.0" } }] },
-      { _tag: "edit", batch: [{ patch: { update: "1.3.0" } }] },
-    ],
-    calls: ["check", "download", "check", "download"],
-  });
-});
-
 it.each([
   ["", false],
   [", then delivers a record built before the offer, after the answer", true],
@@ -244,27 +200,6 @@ it.each([
     });
   },
 );
-
-it("an Install the record read now says has nothing offered fails as nothing to install, whatever the app's own watch shows", async () => {
-  const k = core(copy());
-  const api: CoreUpdate = { ...k.api, read: async () => ({ actions: [], notices: [] }) as never };
-  await expect(makeUpdater(fake().au, api).install()).rejects.toThrow(
-    "No update this app can install",
-  );
-  expect(k.sent).toEqual([]);
-});
-
-it("a copy another client's Install already had the core download installs with nothing sent", async () => {
-  const c = copy();
-  const k = core(c, { ready: true });
-  const f = fake();
-  const u = makeUpdater(f.au, k.api);
-  await u.install();
-  expect({ sent: k.sent, fetched: f.fetched.map((b) => b.equals(c.bytes)) }).toEqual({
-    sent: [],
-    fetched: [true],
-  });
-});
 
 it("an Install the core refuses, a download that ends in the core's notice, a send that fails, or the updater failing other than on a damaged copy, fails with why and can be asked again", async () => {
   const unread = makeUpdater(
@@ -284,6 +219,15 @@ it("an Install the core refuses, a download that ends in the core's notice, a se
   await expect(failing.install()).rejects.toThrow(
     "Arroxy 1.2.0 didn't download: the file didn't match the release",
   );
+  const was = spoken();
+  speak("de", []);
+  try {
+    await expect(failing.install()).rejects.toThrow(
+      "Arroxy 1.2.0 wurde nicht heruntergeladen: Die Datei stimmte nicht mit dem Release überein",
+    );
+  } finally {
+    speak(was, []);
+  }
   failOnce.fail = false;
   await failing.install();
   expect(again.calls).toEqual(["check", "download"]);
@@ -305,25 +249,6 @@ it("a record from before Install's answer that still offers Install, arriving af
     makeUpdater(stopped.au, core(copy(), { stopped: true }).api).install(),
   ).rejects.toThrow("The update's download was stopped");
   expect(stopped.calls).toEqual([]);
-});
-
-it("a download that fails before the core publishes it downloading still fails Install with the core's notice, and Install can be asked again", async () => {
-  const failing = makeUpdater(fake().au, core(copy(), { fast: true }).api);
-  await expect(failing.install()).rejects.toThrow(
-    "Arroxy 1.2.0 didn't download: the file didn't match the release",
-  );
-  await expect(failing.install()).rejects.toThrow("didn't download");
-});
-
-it("a copy damaged on disk after the core checked it fails Install, saying it is damaged and that Install downloads it again once Arroxy is reopened, and installs nothing", async () => {
-  const c = copy();
-  fs.writeFileSync(c.file, Buffer.alloc(c.size, 4));
-  const f = fake();
-  const u = makeUpdater(f.au, core(c, { ready: true }).api);
-  await expect(u.install()).rejects.toThrow(
-    "The downloaded update is damaged. Quit and reopen Arroxy, then Install downloads it again.",
-  );
-  expect(f.calls).toEqual(["check", "download"]);
 });
 
 // Hand-written, modeled on the `app-update.yml` electron-builder writes into

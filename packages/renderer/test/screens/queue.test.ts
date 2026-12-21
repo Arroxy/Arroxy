@@ -6,8 +6,8 @@ import type { Browser } from "playwright";
 import { Effect } from "effect";
 import { afterAll, beforeAll, test } from "vitest";
 import { connect } from "@arroxy/client/node/connect";
-import { holdOf, skipAtScale, troubleRow, untilEach } from "./atScale.ts";
-import { journey, routeCore, tabTo } from "./journey.ts";
+import { holdOf, troubleRow, untilEach } from "./atScale.ts";
+import { journey, pasteLinks, routeCore, tabTo } from "./journey.ts";
 import { bringEverythingOver } from "./oldArroxy.ts";
 import { expect, expectFocus, launch } from "./window.ts";
 
@@ -245,68 +245,59 @@ const unfoldedAtScale = async () => {
   };
 };
 
-test.skipIf(skipAtScale)(
-  "with its troubles unfolded into over 150 rows, the queue draws only those near the view and counts them all",
-  async () => {
-    const { rows, listed } = await unfoldedAtScale();
-    expect(listed).toBeGreaterThan(150);
-    expect(await rows.count()).toBeLessThan(listed / 4);
-  },
-);
+test("with its troubles unfolded into over 150 rows, the queue draws only those near the view and counts them all", async () => {
+  const { rows, listed } = await unfoldedAtScale();
+  expect(listed).toBeGreaterThan(150);
+  expect(await rows.count()).toBeLessThan(listed / 4);
+});
 
-test.skipIf(skipAtScale)(
-  "with its troubles unfolded into over 150 rows, End and Home from the keyboard still reach the queue's last row and its first",
-  async () => {
-    const { page, a11y, grid, rows, listed } = await unfoldedAtScale();
-    const row = (index: number) => grid.locator(`[aria-rowindex="${index}"]`);
-    await rows.first().focus();
-    await page.keyboard.press("End");
-    await expect(row(listed)).toBeFocused();
-    await a11y("the queue at scale, scrolled to its end");
-    await page.keyboard.press("Home");
-    // The first row after the Needs you heading.
-    await expect(row(2)).toBeFocused();
-    await expect(grid.getByText("Needs you", { exact: true })).toBeInViewport();
-  },
-);
+test("with its troubles unfolded into over 150 rows, End and Home from the keyboard still reach the queue's last row and its first", async () => {
+  const { page, a11y, grid, rows, listed } = await unfoldedAtScale();
+  const row = (index: number) => grid.locator(`[aria-rowindex="${index}"]`);
+  await rows.first().focus();
+  await page.keyboard.press("End");
+  await expect(row(listed)).toBeFocused();
+  await a11y("the queue at scale, scrolled to its end");
+  await page.keyboard.press("Home");
+  // The first row after the Needs you heading.
+  await expect(row(2)).toBeFocused();
+  await expect(grid.getByText("Needs you", { exact: true })).toBeInViewport();
+});
 
-test.skipIf(skipAtScale)(
-  "Retry beside the Needs you heading says how many failed downloads it retries, and of how many where some failed ones can't be retried, and once pressed, how many it started again",
-  async () => {
-    const { page } = await journey(browser, "queue-at-scale");
-    const retry = page
-      .getByRole("grid", { name: "Downloads" })
-      .getByRole("button", { name: /^Retry \d+ of \d+ failed$/ });
-    const [count, total] = (/(\d+) of (\d+)/.exec((await retry.textContent()) ?? "") ?? [])
-      .slice(1)
-      .map(Number);
-    // The scenario's 5 too deep for their file names, of 13 that failed: the
-    // 8 others were removed at their site, which no retry brings back.
-    expect([count, total]).toEqual([5, 13]);
-    await retry.click();
-    await expect(page.getByText(`Retrying ${count} downloads`)).toBeVisible();
-  },
-);
+test("Retry beside the Needs you heading says how many failed downloads it retries, and of how many where some failed ones can't be retried, and once pressed, how many it started again", async () => {
+  const { page } = await journey(browser, "queue-at-scale");
+  const retry = page
+    .getByRole("grid", { name: "Downloads" })
+    .getByRole("button", { name: /^Retry \d+ of \d+ failed$/ });
+  const [count, total] = (/(\d+) of (\d+)/.exec((await retry.textContent()) ?? "") ?? [])
+    .slice(1)
+    .map(Number);
+  // The scenario's 5 too deep for their file names, of 13 that failed: the
+  // 8 others were removed at their site, which no retry brings back.
+  expect([count, total]).toEqual([5, 13]);
+  await retry.click();
+  await expect(page.getByText(`Retrying ${count} downloads`)).toBeVisible();
+});
 
-test("a download its add pauses says so on its row, whose button resumes the add, and whose menu leads with that, then Start now, and offers its own Pause as Pause this one", async () => {
+test("a download its add pauses says so on its row, counting the others added with it, whose button resumes them all, and whose menu leads with that, then Start now, and offers its own Pause as Pause this one", async () => {
   const { page } = await journey(browser, "paused-add");
   const rows = page.getByRole("grid", { name: "Downloads" }).locator("[role=row][data-key]");
   await expect(rows).toHaveCount(3);
   const row = rows.first();
-  await expect(row).toContainText("Paused with the rest of its add");
+  await expect(row).toContainText("Paused with the 2 other downloads added with it");
   await row.getByRole("button", { name: "More for", exact: false }).click();
-  await expect(page.getByRole("menuitem").first()).toHaveText("Resume its add");
+  await expect(page.getByRole("menuitem").first()).toHaveText("Resume the 3 added together");
   await expect(page.getByRole("menuitem").nth(1)).toHaveText("Start now");
   await expect(page.getByRole("menuitem", { name: "Pause this one" })).toBeVisible();
   await page.keyboard.press("Escape");
   // The button says how many downloads of the add it lets go, as the core counts them.
-  await row.getByRole("button", { name: "Resume its add (3 downloads)" }).click();
-  await expect(page.getByText("Paused with the rest of its add")).toHaveCount(0);
+  await row.getByRole("button", { name: "Resume the 3 added together" }).click();
+  await expect(page.getByText("Paused with the 2 other downloads added with it")).toHaveCount(0);
 });
 
 test("with every download paused by its add, the queue's line offers Resume all, saying how many, before Pause downloads; paused, the banner says the three stay paused beside the one Resume downloads, which leaves them paused; Resume all starts them", async () => {
   const { page, a11y } = await journey(browser, "paused-add");
-  const held = page.getByText("Paused with the rest of its add");
+  const held = page.getByText("Paused with the 2 other downloads added with it");
   await expect(held).toHaveCount(3);
   const resumeAll = page.getByRole("button", { name: "Resume all (3 downloads)" });
   const pause = page.getByRole("button", { name: "Pause downloads" });
@@ -348,13 +339,8 @@ test("a download the queue pauses says so on its row, whose button resumes the q
 
 test("a download's row shows its item's picture as the core serves it", async () => {
   const { page, a11y } = await journey(browser, "paused-add");
-  await page
-    .getByRole("textbox", { name: "Links to download" })
-    .fill("http://fixture.test/item/subtitled");
-  await page.getByRole("textbox", { name: "Links to download" }).press("Enter");
-  await page
-    .getByRole("button", { name: "Download this video", exact: true, disabled: false })
-    .click();
+  await pasteLinks(page, "http://fixture.test/item/subtitled");
+  await page.getByRole("button", { name: "Download", exact: true, disabled: false }).click();
   const row = page.locator("[role=row][data-key]").filter({ hasText: "subtitled" });
   // The fixture's best thumbnail is a WebP; the core serves its bytes.
   const picture = row.locator("img");
@@ -399,12 +385,12 @@ test("the core's own notices show with the empty queue's hint, since they aren't
   await p.getByRole("group", { name: "Show" }).getByRole("button", { name: "Needs you" }).click();
   await expect(noBuild).toBeVisible();
   await expect(stale).toHaveCount(0);
-  await expect(p.getByText("Nothing needs you.")).toHaveCount(0);
+  await expect(p.getByText("No download needs you.")).toHaveCount(0);
 });
 
 // The first start after old Arroxy says once, on What's new,
 // that this is the new Arroxy, what came over and what didn't.
-test("after an earlier Arroxy, What's new says under its notice that this is the new Arroxy, lists what came over and what didn't, and Choose sites opens Sites, where each site's source is set", async () => {
+test("after an earlier Arroxy, What's new says under its notice that this is the new Arroxy, lists what came over and what didn't, and Choose sites opens Sites' search of every site, where a site's name opens its options, which set its source", async () => {
   const { page: p, a11y } = await journey(browser, "upgrade");
   await bringEverythingOver(p);
   // The scenario's old settings (dev/src/scenarios/upgrade.ts): a download
@@ -423,8 +409,14 @@ test("after an earlier Arroxy, What's new says under its notice that this is the
   await expect(notice.getByText(/^Not brought over: your queue, /)).toBeVisible();
   await a11y("What's new after an earlier Arroxy");
   await p.getByRole("button", { name: "Choose the sites that read Firefox's sign-ins" }).click();
+  await p
+    .getByRole("dialog", { name: "Sign in to a site" })
+    .getByRole("button", { name: "Reddit", exact: true })
+    .click();
   await expect(
-    p.getByRole("combobox", { name: /^Where .+'s sign-in comes from$/ }).first(),
+    p
+      .getByRole("dialog", { name: "Options for Reddit" })
+      .getByRole("combobox", { name: "Where Reddit's sign-in comes from" }),
   ).toBeVisible();
 });
 
@@ -443,14 +435,14 @@ test("What's new's release-notes button doesn't repeat the version its headline 
 
 test("a window set to a language Arroxy has no words for names it in Settings' Language box, says why the window shows English, and words its lists in English too", async () => {
   // Old Arroxy's settings in the scenario (dev/src/scenarios/upgrade.ts)
-  // set this computer's language to Polish, which has no catalog.
+  // set this computer's language to Hungarian, which has no catalog.
   const { page: p } = await journey(browser, "upgrade");
   await bringEverythingOver(p);
   await p.getByRole("button", { name: "Settings" }).first().click();
   // Named in its own words and the window's, not by its bare code.
-  await expect(p.getByRole("combobox", { name: "Language" })).toHaveText(/^polski \(Polish\)/);
+  await expect(p.getByRole("combobox", { name: "Language" })).toHaveText(/^magyar \(Hungarian\)/);
   await expect(
-    p.getByText(/^Arroxy has no .?Polish.? words yet, so it shows English\.$/),
+    p.getByText(/^Arroxy has no .?Hungarian.? words yet, so it shows English\.$/),
   ).toBeVisible();
   await p.getByRole("button", { name: "Downloads" }).first().click();
   await expect(p.getByText(/^Brought over from your earlier Arroxy: /)).toHaveText(

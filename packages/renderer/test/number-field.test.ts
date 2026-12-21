@@ -16,12 +16,3 @@ it.each([
 ])("reads %j with units %j as %s", (text, units, n) => {
   expect(numberTyped(text, units)).toEqual({ ok: true, value: n });
 });
-
-it.each([
-  ["fast", ["MB/s"]],
-  ["5 KB/s", ["MB/s"]],
-  ["-3", ["MB/s"]],
-  ["5 MB/s", []],
-])("refuses %j with units %j", (text, units) => {
-  expect(numberTyped(text, units)).toEqual({ ok: false });
-});

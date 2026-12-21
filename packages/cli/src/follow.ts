@@ -5,11 +5,12 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { Effect, Exit as EffectExit, Fiber, Option, Stream } from "effect";
+import type { Refused } from "@arroxy/client/session";
 import { Argument, Command, Flag } from "effect/cli";
 import { formatBytes } from "@arroxy/client/bytes";
 import { soundTilesOf, unusualSound } from "@arroxy/client/formats";
 import { lengthText, lengthTyped } from "@arroxy/client/length";
-import { linksFoundIn } from "@arroxy/client/links";
+import { linksFoundIn, typedLink } from "@arroxy/client/links";
 import { actsUnder } from "@arroxy/client/question";
 import type { SchemaView } from "@arroxy/client/schema";
 import { answerSlot, type Fill, listedEntries, slotNeeding } from "@arroxy/client/slots";
@@ -23,9 +24,9 @@ import { failures, fill, skips } from "@arroxy/contract/codes";
 import { forward, read } from "@arroxy/contract/decode";
 import { PlanAnswer } from "@arroxy/contract/plan";
 import { decidedLegend, picksText } from "./why.ts";
-import { ask, canAsk, confirmed, emit, exact, Exit, exitCodes, stdout } from "./out.ts";
+import { ask, canAsk, confirmed, emit, exact, Exit, exitCodes, Json, stdout } from "./out.ts";
 import { type FieldFlags, fieldFlags, overFlags } from "./flags.ts";
-import { actionText, noticesText, reportWrite, sizeSkip, sizeText } from "./report.ts";
+import { actionText, noticesText, reportWrite, sizeSkip, sizeText, skipLines } from "./report.ts";
 import { language, say } from "./say.ts";
 import { howManyValue, keepValue, lengthOf, setPairs, stateOf, usage, usageSay } from "./values.ts";
 import { noticeLines, Offered, recordName, type TaskWait, Wording } from "./words.ts";
@@ -59,8 +60,8 @@ export const exitOf = (
 };
 
 // How many tasks are in each state, then each task that needs someone
-// with what it waits on; the codes a group is keyed by are for agents,
-// who read the JSON.
+// with what it waits on and the command that shows what it needs; the
+// codes a group is keyed by are for agents, who read the JSON.
 export const waitText = (wait: Wait, w: Wording) => {
   const counts = new Map<string, number>();
   for (const g of wait.groups) {
@@ -88,6 +89,11 @@ export const waitText = (wait: Wait, w: Wording) => {
         why,
       }),
     );
+    // A question is printed with the command that answers it, after this.
+    if (waiting?._tag !== "question" && waiting?._tag !== "looked_up")
+      lines.push(
+        `  ${say("follow.seeNeeds", { command: commandLine(["arroxy", "task", "show", t.ref.id]) })}`,
+      );
   }
   if (!wait.settled) lines.push(say("follow.stillGoing"));
   return lines.join("\n");
@@ -149,6 +155,89 @@ const settledNotices = (wait: Wait, w: Wording) =>
     return lines;
   });
 
+// What a settled wait made, as finding the file is the job after it: each
+// download it ended done, the first few by name, one that ended as a
+// duplicate saying it was already had, each with the first files its
+// delivered outputs list, the main output's first; then, when there are
+// more, how many in all and, for the wait of an add or of one task, the
+// command that lists them all.  A list's own task makes no file of its own.
+const DONE_SHOWN = 10;
+const FILES_SHOWN = 3;
+const doneFiles = (wait: Wait, ref: Obj) =>
+  Effect.gen(function* () {
+    const core = yield* Core;
+    const lines: Array<string> = [];
+    // As a person types them: the core's groups name their tasks by id.
+    const whose =
+      ref["_tag"] === "add" && typeof ref["key"] === "string"
+        ? ["--request", ref["key"]]
+        : typeof ref["id"] === "string"
+          ? ["--under", ref["id"]]
+          : undefined;
+    for (const g of wait.groups) {
+      const of = g.of as Obj;
+      if ((g.key as Obj)["state"] !== "done" || g.count === 0 || of["_tag"] !== "task") continue;
+      const where = (of["where"] as Obj | undefined) ?? {};
+      const page = (yield* core.call("find", {
+        of: { ...of, where: { ...where, listTask: false } },
+        page: { limit: DONE_SHOWN },
+      })) as Obj;
+      const records = (page["records"] as ReadonlyArray<Obj> | undefined) ?? [];
+      for (const t of records) {
+        const outputs = (t["outputs"] as ReadonlyArray<Obj> | undefined) ?? [];
+        const files = [
+          ...outputs.filter((o) => o["output"] === "media"),
+          ...outputs.filter((o) => o["output"] !== "media"),
+        ].flatMap((o) =>
+          o["state"] === "delivered"
+            ? ((o["files"] as ReadonlyArray<string> | undefined) ?? [])
+            : [],
+        );
+        const had = ((t["notices"] as ReadonlyArray<Obj> | undefined) ?? []).some(
+          (n) => n["code"] === "duplicate",
+        );
+        lines.push(
+          `  ${say("follow.doneTask", { title: String(t["name"] ?? ""), had: String(had) })}`,
+          ...files.slice(0, FILES_SHOWN).map((f) => `    ${f}`),
+          ...(files.length > FILES_SHOWN
+            ? [`    ${say("follow.moreFiles", { count: files.length - FILES_SHOWN })}`]
+            : []),
+        );
+      }
+      const total = typeof page["total"] === "number" ? page["total"] : records.length;
+      if (total > records.length)
+        lines.push(
+          `  ${say("follow.allDone", {
+            count: total,
+            listed: whose === undefined ? "no" : "yes",
+            command:
+              whose === undefined
+                ? ""
+                : commandLine([
+                    "arroxy",
+                    "task",
+                    "list",
+                    ...whose,
+                    "--state",
+                    "done",
+                    "--list-task",
+                    "false",
+                  ]),
+          })}`,
+        );
+    }
+    return lines;
+  });
+
+/**
+ * Whether the core refused a wait for its ref naming no task or add: a
+ * mistyped id, or, on a wait that follows another, one removed since.
+ */
+export const notFound = (r: Refused) =>
+  ((r.refusal["problems"] ?? []) as ReadonlyArray<Obj>).some(
+    (p) => p["code"] === "not_found" && (p["path"] as ReadonlyArray<unknown>)[0] === "ref",
+  );
+
 // A wait's answer: as the core sent it, and as this CLI reads it.
 const waitOn = (ref: Obj, timeout: number | undefined) =>
   Effect.gen(function* () {
@@ -172,6 +261,10 @@ const lookedOf = (task: Obj) => JSON.stringify(entriesPrompts(task).map((p) => p
 // and listed what it asked for: a `looked` changed and nothing lists now.
 const listedSince = (sent: Obj) => (task: Obj) =>
   lookedOf(task) !== lookedOf(sent) && !entriesPrompts(task).some((p) => p["listing"] === true);
+
+// Whether the answer as suggested keeps a listed entry, as the window
+// ticks it: one the library has starts unticked, a duplicate it skips.
+export const preselectedOf = (e: Obj) => e["preselected"] === true && e["had"] !== true;
 
 // The entries a task's which-entries question lists, every page of the
 // records its prompt names, in listing order; none when it lists none.
@@ -367,7 +460,13 @@ export const questionText = (
           typeof p["entries"] === "number"
             ? say("follow.missingEntriesTitle", {
                 count: p["entries"],
-                kind: say("follow.missingKind", { kind: String(p["kind"]) }),
+                // What they lack, as the core's reason names it.
+                kind: say("follow.missingKind", {
+                  kind: String(
+                    ((p["why"] as Obj | undefined)?.["params"] as Obj | undefined)?.["kind"] ??
+                      p["kind"],
+                  ),
+                }),
               })
             : w.code("reason", p["why"] as Coded)
         }  (--instead <value>)`,
@@ -375,8 +474,13 @@ export const questionText = (
       const has = ((p["has"] as ReadonlyArray<string>) ?? []).map((k) =>
         say("follow.missingKind", { kind: k }),
       );
+      const hasList = new Intl.ListFormat(language()).format(has);
       lines.push(
-        `    ${say("follow.missingHas", { has: new Intl.ListFormat(language()).format(has) })}`,
+        `    ${
+          typeof p["entries"] === "number"
+            ? say("follow.missingEntriesHas", { count: p["entries"], has: hasList })
+            : say("follow.missingHas", { has: hasList })
+        }`,
       );
       if (typeof p["entries"] === "number") lines.push(`    ${say("follow.missingEntriesSkip")}`);
       const suggested = p["preselected"];
@@ -389,7 +493,7 @@ export const questionText = (
       );
     } else {
       lines.push(
-        `  ${promptName(p, w)}  (${p["howMany"] === true ? "--how-many N, --profile-for-all <profile>" : "--keep <ids>|none, --all-but <ids>, --again <ids>, --profile-for-all <profile>, --profile <ids>=<profile>, --paused, --yes"})`,
+        `  ${promptName(p, w)}  (${p["howMany"] === true ? "--how-many N, --profile-for-all <profile>" : "--keep <ids>|none, --all-but <ids>, --but <ids>, --also <ids>, --again <ids>, --profile-for-all <profile>, --profile <ids>=<profile>, --paused, --yes"})`,
       );
       const tab = ((p["list"] as Obj | undefined)?.["tab"] as string | undefined) ?? "";
       if (tabs.has(tab)) lines.push(`    ${say("follow.overTab", { tab })}`);
@@ -418,22 +522,43 @@ export const questionText = (
           `    ${say("follow.listingStopped", { why: w.code("failure", { code, message, params }) })}`,
         );
       }
-      // Each entry with its position, "have it" for one the library has,
-      // and why the filters would leave one out.
+      // Each entry with its position, "preselected" for one the answer as
+      // suggested keeps, "have it" for one the library has, and why the
+      // filters would leave one out; then what the preselection takes of
+      // the entries not listed yet.
       for (const e of listed) {
         const out = e["out"] as Obj | undefined;
         lines.push(
-          `    ${String(e["position"] ?? "").padStart(4)}  ${String((e["ref"] as Obj)["entry"])}  ${String(e["title"] ?? "")}${e["had"] === true ? `  ${say("follow.haveIt")}` : ""}${out === undefined ? "" : `  (${leftOut(out, w)})`}`,
+          `    ${String(e["position"] ?? "").padStart(4)}  ${String((e["ref"] as Obj)["entry"])}  ${String(e["title"] ?? "")}${preselectedOf(e) ? `  ${say("follow.preselectedMark")}` : ""}${e["had"] === true ? `  ${say("follow.haveIt")}` : ""}${out === undefined ? "" : `  (${leftOut(out, w)})`}`,
+        );
+      }
+      if (p["howMany"] !== true && (p["more"] === true || p["listing"] === true)) {
+        const restCount =
+          total === undefined ? undefined : Math.max(0, total - (listedCount ?? listed.length));
+        const upTo = p["preselectsRestUpTo"] as number | undefined;
+        const how =
+          p["preselectsRest"] !== true
+            ? "none"
+            : upTo !== undefined && (restCount === undefined || upTo < restCount)
+              ? "upTo"
+              : "all";
+        lines.push(
+          `    ${say("follow.restPreselected", { how, kept: upTo ?? 0, known: restCount !== undefined, count: restCount ?? 0, entryWord })}`,
         );
       }
     }
   }
-  // How many the answer as it stands starts, and whether it needs a yes,
-  // then the command that answers it so.
+  // How many the answer as it stands starts, or adds paused (`Size.paused`),
+  // and whether it needs a yes, then the command that answers it so.
   const answer = q["answer"] as Obj | undefined;
   const size = answer?.["size"] as Obj | undefined;
   if (size !== undefined)
-    lines.push(say("follow.answeringStarts", { size: sizeText(size), ask: size["ask"] === true }));
+    lines.push(
+      say(size["paused"] === true ? "follow.answeringAdds" : "follow.answeringStarts", {
+        size: sizeText(size),
+        ask: size["ask"] === true,
+      }),
+    );
   if (answer !== undefined)
     lines.push(
       say("report.actionRun", {
@@ -769,7 +894,8 @@ export const sendAnswer = (action: Obj, fills: ReadonlyArray<Fill>, yes: boolean
     const asked = yes || slot === undefined ? undefined : sizeSkip(report);
     if (asked === undefined) return report;
     const size = (asked.params ?? {}) as Obj;
-    return (yield* confirmed(say("follow.answerStarts", { size: sizeText(size) }), false))
+    const words = size["paused"] === true ? "follow.answerAdds" : "follow.answerStarts";
+    return (yield* confirmed(say(words, { size: sizeText(size) }), false))
       ? yield* send(size)
       : report;
   });
@@ -875,8 +1001,15 @@ const following = (ref: Obj, timeout: number | undefined) =>
   Effect.gen(function* () {
     const w = yield* Wording;
     const core = yield* Core;
-    for (;;) {
-      const { json, wait } = yield* waitOn(ref, timeout);
+    for (let first = true; ; first = false) {
+      // Removed while a question was asked here, as from the window or by
+      // its Discard: nothing is left to follow.
+      const got = yield* waitOn(ref, timeout).pipe(
+        Effect.map(Option.some),
+        Effect.catchTag("Refused", (r) => (!first && notFound(r) ? Effect.succeedNone : r)),
+      );
+      if (Option.isNone(got)) return undefined;
+      const { json, wait } = got.value;
       const asked: Array<Obj> = [];
       for (const t of wait.onPerson.tasks)
         if (
@@ -887,11 +1020,15 @@ const following = (ref: Obj, timeout: number | undefined) =>
       if (asked.length === 0 || !(yield* canAsk)) {
         // The wait's answer stands without them: a core that can't find them
         // leaves them out.
-        const why =
-          wait.settled && asked.length === 0
-            ? yield* settledNotices(wait, w).pipe(Effect.orElseSucceed(() => []))
-            : [];
-        yield* emit("wait", json, () => [waitText(wait, w), ...why].join("\n"));
+        // Only the text says them: --json prints the wait's answer as it came.
+        const settled = wait.settled && asked.length === 0 && !(yield* Json);
+        const made = settled
+          ? yield* doneFiles(wait, ref).pipe(Effect.orElseSucceed(() => []))
+          : [];
+        const why = settled
+          ? yield* settledNotices(wait, w).pipe(Effect.orElseSucceed(() => []))
+          : [];
+        yield* emit("wait", json, () => [waitText(wait, w), ...made, ...why].join("\n"));
         for (const task of asked) yield* emitQuestion(task);
         return wait;
       }
@@ -899,28 +1036,48 @@ const following = (ref: Obj, timeout: number | undefined) =>
     }
   });
 
-// An argument is a file when one is there, else a link; the core says what
-// either leads to.
+// An argument is a file when one is there, else a link, sent as typed or
+// with the `https://` the window reads it with (`typedLink`); the core says
+// what either leads to.
 const inputOf = (arg: string) =>
-  fs.existsSync(arg) ? { _tag: "file", path: path.resolve(arg) } : { _tag: "link", url: arg };
+  fs.existsSync(arg)
+    ? { _tag: "file", path: path.resolve(arg) }
+    : { _tag: "link", url: typedLink(arg) ?? arg };
 
 // The links in `--from`'s file, or in what is piped in for `-`, as the
 // core plans them: those it would take, less, unless `all`, the ones on
 // other sites (`InputPlan.unclaimed`), which most often hold nothing to
 // download, as in a bookmarks export, counted by host so the person sees
-// what was left; and how many it skips outright, as links Arroxy can't
-// download or that repeat one before them, which an add would skip too.
+// what was left; how many it skips outright, as links Arroxy can't
+// download or that repeat one before them, which an add would skip too;
+// and of those it sends, how many you have and which are already in
+// Downloads (`InputPlan.verdict`), which the add still sends.
 const linksFrom = (from: string, all: boolean) =>
   Effect.gen(function* () {
     if (from === "-" && process.stdin.isTTY === true) return yield* usageSay("follow.pipeLinks");
     const text = yield* Effect.try(() => fs.readFileSync(from === "-" ? 0 : from, "utf8")).pipe(
       Effect.catch(() => usageSay("follow.cantReadFile", { from })),
     );
-    const found = linksFoundIn(text);
+    // A plain list, one word to a line, means each line as a link, those
+    // that hold none too, which the core says why it leaves out, as it does
+    // an `add <word>`: anything else, a page, a CSV or notes, is read for
+    // the links in it alone.
+    const lines = text
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l !== "");
+    const list = lines.every((l) => !/[\s,<>]/.test(l));
+    const found = list
+      ? [...new Set(lines.flatMap((l) => (linksFoundIn(l).length > 0 ? linksFoundIn(l) : [l])))]
+      : linksFoundIn(text);
     const links: Array<string> = [];
     const other = new Map<string, number>();
     let skipped = 0;
-    if (found.length === 0) return { links, other, skipped };
+    let had = 0;
+    const inDownloads: Array<string> = [];
+    // Where each of those is among `links`.
+    const inDownloadsAt: Array<number> = [];
+    if (found.length === 0) return { links, other, skipped, had, inDownloads, inDownloadsAt };
     const plan = read(
       PlanAnswer,
       yield* (yield* Core).call("plan", {
@@ -934,9 +1091,16 @@ const linksFrom = (from: string, all: boolean) =>
       else if (ip.unclaimed === true && !all) {
         const host = (ip.site ?? url).replace(/\.$/, "");
         other.set(host, (other.get(host) ?? 0) + 1);
-      } else links.push(url);
+      } else {
+        links.push(url);
+        if (ip.verdict?._tag === "had") had++;
+        if (ip.verdict?._tag === "in_downloads") {
+          inDownloads.push(ip.verdict.task);
+          inDownloadsAt.push(links.length - 1);
+        }
+      }
     });
-    return { links, other, skipped };
+    return { links, other, skipped, had, inDownloads, inDownloadsAt };
   });
 // The hosts left out, most links first, a few of them by name.
 const hostsText = (other: ReadonlyMap<string, number>) => {
@@ -967,9 +1131,18 @@ export const timeoutFlag = Flag.String("timeout").pipe(
 // for its tasks: the one reading of what an `add` call answers, for the `add`
 // command and for an offered action whose call is an add.  Ends with the exit
 // code of the add and its wait.
+// `paused`: an add made paused, whose report ends with the command that
+// starts it.
 export const reportAdded = (
   json: unknown,
-  o: { readonly noWait: boolean; readonly timeout: number | undefined },
+  o: {
+    readonly noWait: boolean;
+    readonly timeout: number | undefined;
+    readonly paused?: boolean;
+    // The inputs, by index, whose `in_downloads` skip the caller already
+    // said, as `--from`'s summary of its links in Downloads does.
+    readonly said?: ReadonlySet<number>;
+  },
 ) =>
   Effect.gen(function* () {
     const w = yield* Wording;
@@ -977,19 +1150,52 @@ export const reportAdded = (
     const tasks = report.tasks;
     yield* emit("add", json, () =>
       [
-        say("follow.added", {
-          outcome: w.value("AddOutcome", report.outcome),
-          count: tasks.length,
-        }),
+        say("follow.addedOutcome", { outcome: report.outcome, count: tasks.length }),
         ...tasks.map((t) => `  ${say("follow.taskRef", { id: t.ref.id })}`),
-        ...report.skipped.map((s) => `  ${say("report.skipped", { why: w.skip(s) })}`),
+        ...report.skipped
+          .filter(
+            (s) =>
+              !(
+                s.code === "in_downloads" &&
+                s.path?.[0] === "inputs" &&
+                o.said?.has(Number(s.path[1])) === true
+              ),
+          )
+          .flatMap((s) => [
+            ...skipLines(w, s, "  "),
+            // A remake of a file another remake of it hasn't finished: that remake.
+            ...(s.code === "remake_underway" && s.remaking?._tag === "task" && "id" in s.remaking
+              ? [
+                  `    ${say("follow.remakeUnderway", { show: commandLine(["arroxy", "task", "show", String(s.remaking.id)]) })}`,
+                ]
+              : []),
+            // A link already in Downloads: the copy there, and how to add it again.
+            ...(s.code === "in_downloads" && s.copy?._tag === "task" && "id" in s.copy
+              ? [
+                  `    ${say("follow.inDownloads", { show: commandLine(["arroxy", "task", "show", String(s.copy.id)]) })}`,
+                ]
+              : []),
+          ]),
         ...noticesText(w, report.notices as ReadonlyArray<Obj>, "  "),
+        ...(o.paused === true && tasks[0] !== undefined
+          ? [
+              say("follow.addedPaused", {
+                command: commandLine(["arroxy", "task", "resume-add", String(tasks[0].ref.id)]),
+              }),
+            ]
+          : []),
       ].join("\n"),
     );
     const add = report.add as Obj | undefined;
     if (o.noWait || add === undefined) {
       const code = exitOf(undefined, report.outcome);
-      if (code !== 0) return yield* new Exit({ code });
+      // Nothing added because no input was one Arroxy takes, as text that
+      // isn't a link: ends as a mistyped command does.
+      const noneTaken =
+        report.outcome === "refused" &&
+        report.skipped.length > 0 &&
+        report.skipped.every((s) => s.code === "ignored_input");
+      if (code !== 0) return yield* new Exit({ code, ...(noneTaken ? { help: true } : {}) });
       return;
     }
     const wait = yield* settle(add, o.timeout);
@@ -1000,7 +1206,7 @@ export const reportAdded = (
 export const addCommand = (view: SchemaView) => {
   const flags = fieldFlags(
     view.choices,
-    ["profile", "remember", "ask", "no-wait", "timeout", "set"],
+    ["profile", "remember", "ask", "again", "paused", "no-wait", "timeout", "set"],
     {
       ask: true,
     },
@@ -1035,6 +1241,16 @@ export const addCommand = (view: SchemaView) => {
         Flag.withDescription("Ask about every choice the add leaves open"),
         Flag.withDefault(false),
       ),
+      again: Flag.Boolean("again").pipe(
+        Flag.withDescription(
+          "Download a link again that is already in Downloads or that you have, making another copy. A list's entries follow --duplicates instead: use --duplicates again to copy them all, or --entries ask, then arroxy answer --again to pick some",
+        ),
+        Flag.withDefault(false),
+      ),
+      paused: Flag.Boolean("paused").pipe(
+        Flag.withDescription("Add the downloads without starting them, and return once added"),
+        Flag.withDefault(false),
+      ),
       noWait: Flag.Boolean("no-wait").pipe(
         Flag.withDescription("Return once added, without following"),
         Flag.withDefault(false),
@@ -1060,7 +1276,14 @@ export const addCommand = (view: SchemaView) => {
         if (from === undefined && named.length === 0) return yield* usageSay("follow.nameToAdd");
         const found =
           from === undefined
-            ? { links: [] as ReadonlyArray<string>, other: new Map<string, number>(), skipped: 0 }
+            ? {
+                links: [] as ReadonlyArray<string>,
+                other: new Map<string, number>(),
+                skipped: 0,
+                had: 0,
+                inDownloads: [] as ReadonlyArray<string>,
+                inDownloadsAt: [] as ReadonlyArray<number>,
+              }
             : yield* linksFrom(from, i["allSites"] === true);
         const others = [...found.other.values()].reduce((a, b) => a + b, 0);
         if (from !== undefined && found.links.length === 0 && named.length === 0)
@@ -1085,11 +1308,30 @@ export const addCommand = (view: SchemaView) => {
           yield* emit("status", { code: "skipped", params: { count: found.skipped } }, () =>
             say("follow.skippedLinks", { count: found.skipped }),
           );
+        if (found.had > 0)
+          yield* emit("status", { code: "had", params: { count: found.had } }, () =>
+            say("follow.hadLinks", { count: found.had }),
+          );
+        if (found.inDownloads.length > 0)
+          yield* emit(
+            "status",
+            {
+              code: "in_downloads",
+              params: { count: found.inDownloads.length, tasks: found.inDownloads },
+            },
+            () =>
+              say("follow.inDownloadsLinks", {
+                count: found.inDownloads.length,
+                command: commandLine(["arroxy", "task", "show", found.inDownloads[0]!]),
+              }),
+          );
         const json = yield* core
           .call("add", {
             inputs: [...named.map(inputOf), ...found.links.map((url) => ({ _tag: "link", url }))],
             ...(profile === undefined ? {} : { profile }),
             ...(i["remember"] === true ? { remember: true } : {}),
+            ...(i["again"] === true ? { again: true } : {}),
+            ...(i["paused"] === true ? { want: "paused" } : {}),
             ...(Object.keys(choices).length === 0 ? {} : { choices }),
           })
           .pipe(
@@ -1097,8 +1339,11 @@ export const addCommand = (view: SchemaView) => {
               refused(r, { inputs: "link" }, [...named, ...found.links]),
             ),
           );
+        // Paused downloads wait for a resume: nothing to follow.
         yield* reportAdded(json, {
-          noWait: i["noWait"] === true,
+          said: new Set(found.inDownloadsAt.map((j) => named.length + j)),
+          noWait: i["noWait"] === true || i["paused"] === true,
+          paused: i["paused"] === true,
           timeout: Option.getOrUndefined(i["timeout"] as Option.Option<number>),
         });
       }).pipe(Effect.catchTag("Refused", (r) => refused(r, { inputs: "link" }))),
@@ -1122,6 +1367,7 @@ export const addCommand = (view: SchemaView) => {
       { command: "arroxy add --quality.height 1080 <link>", description: "At most 1080p" },
       { command: "arroxy add --ask <link>", description: "Choose what the profile leaves open" },
       { command: "arroxy add --no-wait <link>", description: "Add it and return at once" },
+      { command: "arroxy add --paused <link>", description: "Add it without starting it" },
     ]),
   );
 };
@@ -1150,6 +1396,59 @@ const unreadLines = (names: Read<typeof PlanAnswer>["planned"][number]["names"])
   ];
 };
 
+// What a look-up found of one task: its title, and for a list its kind,
+// the channel's tab it is and how many entries it holds, as the question
+// the look-up opened says them.
+const lookedUpText = (task: Obj, w: Wording): string => {
+  const lines = [recordName(task, w)];
+  for (const p of entriesPrompts(task)) {
+    const list = (p["list"] as Obj | undefined) ?? {};
+    if (typeof list["kind"] === "string")
+      lines.push(`  ${say("follow.listKind", { kind: list["kind"] })}`);
+    const tab = typeof list["tab"] === "string" ? list["tab"] : "";
+    if (tabs.has(tab)) lines.push(`    ${say("follow.overTab", { tab })}`);
+    const total = p["total"] as number | undefined;
+    const held = total ?? ((p["listed"] as Obj | undefined)?.["count"] as number | undefined);
+    if (held !== undefined)
+      lines.push(
+        `    ${say("follow.entryCount", {
+          held,
+          entryWord: String(list["entryWord"] ?? "items"),
+          partial: total === undefined,
+          had: (p["had"] as number | undefined) ?? 0,
+          hadRest: (p["hadRest"] as number | undefined) ?? 0,
+        })}`,
+      );
+  }
+  return lines.join("\n");
+};
+
+// `plan --look-up`: the plan's Look up, which the core holds for this
+// command's session and removes when it ends, waited on until each link
+// is looked up, then what each holds.
+const lookUp = (answer: Read<typeof PlanAnswer>) =>
+  Effect.gen(function* () {
+    const core = yield* Core;
+    const w = yield* Wording;
+    const action = (answer.actions ?? []).find((a) => a.code === "look_up");
+    if (action === undefined) {
+      yield* emit("error", { code: "nothing_to_look_up" }, () => say("follow.nothingToLookUp"));
+      return yield* new Exit({ code: exitCodes.failed });
+    }
+    const sent = forward(action.call as never, []);
+    const report = read(AddReport, yield* core.call(sent.method, sent.payload));
+    // Refused whole: the plan above says why each link was left out.
+    if (report.add === undefined) return yield* new Exit({ code: exitCodes.failed });
+    const wait = read(WaitAnswer, yield* core.call("wait", { ref: report.add }));
+    for (const t of report.tasks) {
+      const task = (yield* core.call("get", { ref: t.ref })) as Obj;
+      yield* emit("record", task, () => lookedUpText(task, w));
+    }
+    // A looked-up link waits on the person's Download: that is its end here.
+    const code = exitOf(wait, report.outcome);
+    if (code !== exitCodes.done && code !== exitCodes.onPerson) return yield* new Exit({ code });
+  });
+
 // `plan`: what an add of these would make, without adding it.
 export const planCommand = (view: SchemaView) => {
   const flags = fieldFlags(view.choices, ["profile", "set"], { ask: true });
@@ -1164,6 +1463,12 @@ export const planCommand = (view: SchemaView) => {
       set: Flag.String("set").pipe(
         Flag.withDescription("key=<JSON>, for a choice no flag types"),
         Flag.atLeast(0),
+      ),
+      lookUp: Flag.Boolean("look-up").pipe(
+        Flag.withDescription(
+          "Also look each link up, without downloading it: its title, and a list's kind and size",
+        ),
+        Flag.withDefault(false),
       ),
       ...flags.flags,
     },
@@ -1186,6 +1491,9 @@ export const planCommand = (view: SchemaView) => {
           })
           .pipe(Effect.catchTag("Refused", (r) => refused(r, { inputs: "link" }, named)));
         const answer = read(PlanAnswer, json);
+        // With --look-up, what the plan can't know until a look-up follows
+        // it isn't said to be unknown; the adds of one or of all stay.
+        const lookingUp = i["lookUp"] === true;
         // An input the core leaves out, or takes as an earlier one's repeat, makes nothing of its
         // own: why, in the catalog's words, in place of a plan (the reason the core gave it).
         const leftOut = (p: (typeof answer.planned)[number]) =>
@@ -1198,6 +1506,69 @@ export const planCommand = (view: SchemaView) => {
                   params: { of: p.input.repeatOf },
                 })
               : undefined;
+        // What a new add of the link would repeat, as the core says
+        // (`InputPlan.verdict`), with the command that shows the copy in Downloads.
+        const verdictLines = (i: (typeof answer.planned)[number]["input"]) => [
+          ...verdictLine(i?.verdict),
+          // The plan's Download again, as `add --again` sends it.
+          ...(i?.actions.some((a) => a.code === "download_again")
+            ? [`  ${say("follow.again", { command: againCommand(i!) })}`]
+            : []),
+        ];
+        // `arroxy add --again` with the flags of the plan's Download again's own choices.
+        const againCommand = (i: NonNullable<(typeof answer.planned)[number]["input"]>) => {
+          const call = i.actions.find((a) => a.code === "download_again")?.call as Obj | undefined;
+          const words = flags.words((call?.["choices"] as Obj | undefined) ?? {});
+          // A `--set` stays last (`FieldFlags.words`).
+          return commandLine([
+            "arroxy",
+            "add",
+            ...(profile === undefined ? [] : ["--profile", profile]),
+            ...words.filter(([f]) => f !== "--set").flat(),
+            "--again",
+            String((i.input as Obj)["url"] ?? ""),
+            ...words.filter(([f]) => f === "--set").flat(),
+          ]);
+        };
+        const verdictLine = (v: NonNullable<(typeof answer.planned)[number]["input"]>["verdict"]) =>
+          v?._tag === "had"
+            ? [say("follow.verdict", { verdict: "had", command: "" })]
+            : v?._tag === "in_downloads"
+              ? [
+                  say("follow.verdict", {
+                    verdict: "in_downloads",
+                    command: commandLine(["arroxy", "task", "show", v.task]),
+                  }),
+                ]
+              : [];
+        // A link that doesn't say whether it is an item or a list
+        // (`InputPlan.names`), with the adds that take one of it, or all:
+        // this plan's own add, its profile and choices, under that how many.
+        const unsaidLines = (i: (typeof answer.planned)[number]["input"]) => {
+          if (i?.names !== "unsaid") return [];
+          const images = i.list?.kind === "gallery" ? "yes" : "no";
+          const url = String((i.input as Obj)["url"] ?? "");
+          const { howMany: _, ...rest } = choices;
+          const words = flags.words(rest);
+          // A `--set` stays last (`FieldFlags.words`).
+          const set = words.filter(([f]) => f === "--set").flat();
+          const add = (n: string) =>
+            commandLine([
+              "arroxy",
+              "add",
+              ...(profile === undefined ? [] : ["--profile", profile]),
+              ...words.filter(([f]) => f !== "--set").flat(),
+              "--how-many",
+              n,
+              url,
+              ...set,
+            ]);
+          return [
+            say("follow.unsaid", { images }),
+            `  ${say("follow.unsaidOne", { images, command: add("1") })}`,
+            `  ${say("follow.unsaidAll", { images, command: add("all") })}`,
+          ];
+        };
         // Each profile's name and each site's host, as the window shows them.
         const names = new Map<string, string>();
         for (const p of answer.planned) {
@@ -1229,6 +1600,12 @@ export const planCommand = (view: SchemaView) => {
                     `  ${say("report.skipped", { why: leftOut(p)! })}`,
                   ].join("\n")
                 : [
+                    ...verdictLines(p.input),
+                    ...(lookingUp
+                      ? unsaidLines(p.input)
+                          .slice(1)
+                          .map((l) => l.trimStart())
+                      : unsaidLines(p.input)),
                     ...(p.profile === null || p.profileFrom === undefined
                       ? []
                       : [
@@ -1252,7 +1629,7 @@ export const planCommand = (view: SchemaView) => {
                         path: String(n.path ?? n.segments.map((x) => segment(x as Obj)).join("")),
                       });
                     }),
-                    ...unreadLines(p.names),
+                    ...(lookingUp ? [] : unreadLines(p.names)),
                     ...p.needs.map((x) => `  ${say("follow.needs", { what: w.code("need", x) })}`),
                     ...p.notices.flatMap((x) =>
                       noticeLines(w, x as unknown as Obj).map((l) => `  ${l}`),
@@ -1263,6 +1640,7 @@ export const planCommand = (view: SchemaView) => {
             )
             .join("\n"),
         );
+        if (lookingUp) yield* lookUp(answer);
       }).pipe(Effect.catchTag("Refused", (r) => refused(r, { inputs: "link" }))),
   ).pipe(Command.withDescription("Show what adding these would make, without adding them"));
 };

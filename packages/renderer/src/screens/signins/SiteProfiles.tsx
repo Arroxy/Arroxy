@@ -2,7 +2,7 @@
 // add names none, kept apart from its sign-in (ARCHITECTURE.md, Adds and
 // subscriptions, "Which profile a link gets"), so signing out never forgets
 // it and forgetting it never signs out. Each site's row picks or forgets
-// it; "Set a profile for a site…" takes a link or a site's name, which the
+// it; "Give a site a profile…" takes a link or a site's name, which the
 // core reads through its site rules; Forget all forgets every site's, once
 // asked, as removing a profile sites remember does. Forgetting offers the
 // core's Undo, which remembers each profile again.
@@ -118,8 +118,9 @@ const hostsText = (lang: string, sites: ReadonlyArray<Site>) =>
   new Intl.ListFormat(lang).format(sites.map((q) => named(q).host));
 
 /**
- * A site's profile: "Your profile · ‹name›" while it remembers none, else
- * the one it remembers, wearing the site's mark, with its Forget.
+ * A site's profile, its box the profile alone: "Default (‹your profile›)"
+ * while it remembers none, else the one it remembers, wearing the site's
+ * mark. Picking Default forgets it, with the core's Undo.
  */
 export function SiteProfilePicker({ site, label }: { site: string; label: string }) {
   const s = useStore();
@@ -133,72 +134,36 @@ export function SiteProfilePicker({ site, label }: { site: string; label: string
   const name = (key: string) => profileNameOf(x.t, s.profiles, key);
   const write = (profile: string) =>
     void set([{ site, profile }]).catch((e: unknown) => s.toast(unsavedToast(unsavedBy(e))));
-  const yoursText = x.t("sites.yourProfile", { profile: yours ? profileName(x.t, yours) : "" });
+  const yoursName = yours ? profileName(x.t, yours) : "";
   return (
-    <span className="flex items-center gap-1">
-      <span aria-hidden className="pe-1 text-xs text-muted-foreground">
-        {x.t("sites.profileCaption")}
-      </span>
-      <Select
-        value={kept ?? ""}
-        onValueChange={(v) =>
-          v === "" || v === null ? record && void forget([named(record)]) : write(v as string)
-        }
+    <Select
+      value={kept ?? ""}
+      onValueChange={(v) =>
+        v === "" || v === null ? record && void forget([named(record)]) : write(v as string)
+      }
+    >
+      <SelectTrigger
+        size="sm"
+        aria-label={label}
+        className={cn("min-w-36", kept !== undefined && "border-site/50 text-site")}
       >
-        <SelectTrigger
-          size="sm"
-          aria-label={label}
-          className={cn("min-w-44", kept !== undefined && "border-site/50 text-site")}
-        >
-          <SelectValue>{kept === undefined ? yoursText : name(kept)}</SelectValue>
-        </SelectTrigger>
-        <SelectContent align="start" alignItemWithTrigger={false}>
-          <SelectItem value="">{yoursText}</SelectItem>
-          <SelectSeparator />
-          {shown.map((p) => (
-            <SelectItem key={p.ref.key} value={p.ref.key}>
-              {profileName(x.t, p)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      {kept === undefined ? (
-        <span className="w-16" />
-      ) : (
-        <Button
-          size="xs"
-          variant="ghost"
-          className="w-16"
-          aria-label={x.t("sites.forgetFor", { site: x.name.site(site) })}
-          onClick={() => record && void forget([named(record)])}
-        >
-          {x.t("sites.forget")}
-        </Button>
-      )}
-    </span>
-  );
-}
-
-/** A site that remembers a profile and has no sign-in row of its own. */
-export function SiteOnlyRow({ r }: { r: Site }) {
-  const x = useText();
-  const name = x.name.site(r.ref.site);
-  return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 text-sm">
-      <span className="size-5 shrink-0" aria-hidden />
-      <div className="min-w-0 flex-1 basis-48">
-        <bdi className="font-medium">{name}</bdi>
-        <p className="text-xs text-muted-foreground">
-          <bdi dir="ltr">{r.hosts[0] ?? r.ref.site}</bdi> · {x.t("sites.noSignIn")}
-        </p>
-      </div>
-      <SiteProfilePicker site={r.ref.site} label={x.t("sites.profileFor", { site: name })} />
-    </li>
+        <SelectValue>{kept === undefined ? yoursName : name(kept)}</SelectValue>
+      </SelectTrigger>
+      <SelectContent align="start" alignItemWithTrigger={false}>
+        <SelectItem value="">{x.t("sites.default", { value: yoursName })}</SelectItem>
+        <SelectSeparator />
+        {shown.map((p) => (
+          <SelectItem key={p.ref.key} value={p.ref.key}>
+            {profileName(x.t, p)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
 
 /**
- * "Set a profile for a site…" and "Forget all": the first takes a link or
+ * "Give a site a profile…" and "Forget all": the first takes a link or
  * a site's name, as the core's site rules read it, and a profile.
  */
 export function SiteProfileActions() {
@@ -248,7 +213,9 @@ export function SiteProfileActions() {
           if (!o) setError(undefined);
         }}
       >
-        <PopoverTrigger render={<Button ref={setFor} variant="outline" size="sm" />}>
+        <PopoverTrigger
+          render={<Button ref={setFor} variant="outline" size="sm" data-give-profile />}
+        >
           <Plus aria-hidden />
           {x.t("sites.setFor")}
         </PopoverTrigger>
@@ -305,7 +272,7 @@ export function SiteProfileActions() {
             setAsking(o);
           }}
         >
-          <DialogTrigger render={<Button variant="ghost" size="sm" />}>
+          <DialogTrigger render={<Button variant="outline" size="sm" />}>
             {x.t("sites.forgetAll", { count: s.sites.length })}
           </DialogTrigger>
           <DialogContent

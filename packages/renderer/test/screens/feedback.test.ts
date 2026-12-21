@@ -579,7 +579,7 @@ test("a report whose diagnostics changed while it was written isn't sent, says s
   await entry(p).click();
   const message = p.getByRole("textbox", { name: "Your message" });
   await message.fill("A report written while the diagnostics changed");
-  await setDeviceLanguage(j.scenario.data, "pl");
+  await setDeviceLanguage(j.scenario.data, "hu");
   await pane(p).getByRole("button", { name: "Send", exact: true }).click();
   await expect(
     p.getByRole("alert").filter({ hasText: "What the report carries changed while you wrote" }),
@@ -599,7 +599,7 @@ test("a report with the diagnostics left out isn't sent either when the language
     .uncheck();
   const message = p.getByRole("textbox", { name: "Your message" });
   await message.fill("A report written while the language changed");
-  await setDeviceLanguage(j.scenario.data, "pl");
+  await setDeviceLanguage(j.scenario.data, "hu");
   await pane(p).getByRole("button", { name: "Send", exact: true }).click();
   await expect(
     p.getByRole("alert").filter({ hasText: "What the report carries changed while you wrote" }),
@@ -609,7 +609,7 @@ test("a report with the diagnostics left out isn't sent either when the language
   const sent = await reports(j.scenario);
   expect(sent).toHaveLength(1);
   // What leaves is the line as it is now, read again.
-  expect(JSON.parse(sent[0] ?? "{}")).toMatchObject({ language: "pl" });
+  expect(JSON.parse(sent[0] ?? "{}")).toMatchObject({ language: "hu" });
   expect(JSON.parse(sent[0] ?? "{}")).not.toHaveProperty("diagnostics");
 });
 

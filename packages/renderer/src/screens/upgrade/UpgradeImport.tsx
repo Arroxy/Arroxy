@@ -19,6 +19,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { useText } from "@/i18n";
+import { AskLanguage } from "@/components/ask-language";
+import { windowLanguage } from "@/lib/i18n";
 import { type ImportRead, useStore } from "@/store";
 import type { Key } from "@/view/choices";
 import { profileNameOf } from "@/view/profile";
@@ -293,7 +295,7 @@ export function ImportChoices({
                         what: changeLabel(c),
                         value: changeValue(c),
                       })}
-                      <LanguageNote value={c.key === "language" ? c.value : undefined} />
+                      <LanguageNote value={c.value} lacking={c.lacking} />
                     </li>
                   ))}
                 </ul>
@@ -336,6 +338,14 @@ export function ImportChoices({
                   {p.hidden ? <li>{x.t("upgradeImport.hidden")}</li> : null}
                   {p.shown ? <li>{x.t("upgradeImport.shown")}</li> : null}
                   {p.active ? <li>{x.t("upgradeImport.active")}</li> : null}
+                  {(p.over ?? []).map((o) => {
+                    const c: Change = { on: "general", key: o.key, value: o.value };
+                    return (
+                      <li key={o.key}>
+                        {x.t("upgradeImport.own", { what: changeLabel(c), value: changeValue(c) })}
+                      </li>
+                    );
+                  })}
                 </ul>
                 <div className="ms-6">{left(p.left)}</div>
               </div>
@@ -379,9 +389,28 @@ export function KeptNotice({ className }: { className?: string }) {
   );
 }
 
-/** Under the import's line for a language without words: what the window will show instead. */
-function LanguageNote({ value }: { readonly value: unknown }) {
+/**
+ * Under the import's line for a language without words, where the core names
+ * it (`lacking`): what this window will show instead once old Arroxy's
+ * `value` is its setting, from its own system's languages, and Ask for it.
+ */
+function LanguageNote({
+  value,
+  lacking,
+}: {
+  readonly value: unknown;
+  readonly lacking: string | undefined;
+}) {
   const x = useText();
-  const note = typeof value === "string" && value !== "" ? x.languageNote(value, true) : undefined;
-  return note === undefined ? null : <span className="block"> {note}</span>;
+  const note = x.languageNote(
+    lacking,
+    typeof value === "string" ? windowLanguage(value).shown : undefined,
+  );
+  if (note === undefined || lacking === undefined) return null;
+  return (
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span> {note}</span>
+      <AskLanguage language={lacking} />
+    </span>
+  );
 }

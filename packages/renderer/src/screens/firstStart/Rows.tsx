@@ -15,6 +15,8 @@ import {
   useAskWhenHeld,
   useHotkeyReading,
   useKeyRecorder,
+  heldFor,
+  SystemSettingsHint,
 } from "@/screens/settings/ThisComputer";
 
 /** A row: its icon, words and hint, and its controls on the same line. */
@@ -87,16 +89,9 @@ export function NotificationsRow({ shell }: { shell: Shell | undefined }) {
       label={label}
       hint={
         hint ?? (
-          <span className="flex flex-col items-start gap-1.5">
-            <span>{x.t("firstStart.notificationsSent")}</span>
-            <Button
-              size="xs"
-              variant="outline"
-              onClick={() => void shell?.notifications.openSettings().catch(() => false)}
-            >
-              {x.t("firstStart.openSystemSettings")}
-            </Button>
-          </span>
+          <SystemSettingsHint shell={shell}>
+            {x.t("firstStart.notificationsSent")}
+          </SystemSettingsHint>
         )
       }
     >
@@ -156,9 +151,10 @@ export function ShortcutRow({ shell }: { shell: Shell }) {
   const label = x.pref("hotkeyOn");
   const icon = <Keyboard aria-hidden />;
   const unavailable = held?._tag === "unavailable" ? held : undefined;
-  const taken = held?._tag === "taken";
-  const needsModifier = held?._tag === "needs_modifier";
-  const refused = held?._tag === "refused";
+  const about = heldFor(held, s.prefs.hotkey);
+  const taken = about?._tag === "taken";
+  const needsModifier = about?._tag === "needs_modifier";
+  const refused = about?._tag === "refused";
   const stopTrial = () => {
     setTrial("idle");
     void shell.hotkey.tryIt(false).catch(() => undefined);
@@ -260,7 +256,7 @@ export function ShortcutRow({ shell }: { shell: Shell }) {
     </Button>
   );
   const notNow = (
-    <Button size="xs" variant="ghost" onClick={stopTrial}>
+    <Button size="xs" variant="outline" onClick={stopTrial}>
       {x.t("firstStart.notNow")}
     </Button>
   );

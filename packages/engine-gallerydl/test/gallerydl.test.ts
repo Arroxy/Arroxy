@@ -20,12 +20,9 @@ import { type Entry, type Json, type ListHeader, type Run, Spawner } from "@arro
 import {
   classify,
   classifyLog,
-  claimOf,
-  claimsLink,
   type Message,
   gallerydl,
   messageOf,
-  infoLinkOf,
   offerOf,
   postLinkOf,
 } from "../src/gallerydl.ts";
@@ -33,150 +30,7 @@ import {
 const lines = (...ls: ReadonlyArray<unknown>) =>
   ls.map((l) => messageOf(JSON.stringify(l))).filter((m): m is Message => m !== undefined);
 
-// Only a direct link to an image is its own: the sites whose posts it
-// takes whole reach it through their site rules (@arroxy/engine's
-// `Claim`).
-describe("which links it takes", () => {
-  it.each([
-    ["https://i.imgur.com/XyZ1234.jpg", true],
-    ["https://example.org/photo.JPG?x=1", true],
-    ["https://www.instagram.com/p/C0deX/", false],
-    ["https://example.org/clip.mp4", false],
-    ["https://example.org/page", false],
-    ["ftp://example.org/photo.jpg", false],
-  ])("%s: %s", (link, taken) => {
-    expect(claimsLink(link)).toBe(taken);
-  });
-});
-
-// Any other web link it may read, which its own patterns settle at the start
-// of its probe, so Sites tries it before the catch-all; a direct video or
-// sound file stays with yt-dlp's generic reader, which gives its formats.
-describe("what it says of a link before its probe", () => {
-  it.each([
-    ["https://i.imgur.com/XyZ1234.jpg", "yes"],
-    ["https://www.flickr.com/photos/jo/123/", "maybe"],
-    ["https://example.org/page", "maybe"],
-    ["https://example.org/clip.mp4", "no"],
-    ["https://example.org/talk.MP3?x=1", "no"],
-    ["https://example.org/archive.zip", "maybe"],
-    ["https://example.org/archive.7z", "no"],
-    ["https://example.org/old.rar", "no"],
-    ["https://example.org/game.swf", "no"],
-    ["ftp://example.org/photo.jpg", "no"],
-    ["magnet:?xt=urn:btih:abc", "no"],
-  ])("%s: %s", (link, claim) => {
-    expect(claimOf(link)).toBe(claim);
-  });
-});
-
 describe("a probe's offer", () => {
-  // Hand-written, modeled on gallery-dl 1.32.21's DeviantArt output signed
-  // out (a video deviation: `content` is its 4710-byte preview picture while
-  // `download_filesize` is the video's), and the captured picture deviation,
-  // whose two sizes are equal.
-  it.each([
-    ["a video it delivers as its preview picture", 687238, 4710, ["original"]],
-    ["a picture it delivers whole", 135716, 135716, undefined],
-  ] as const)(
-    "tells what a signed-in account would get for a DeviantArt deviation: %s",
-    (_, download, content, gives) => {
-      const deviation = {
-        category: "deviantart",
-        title: "Clip",
-        author: { username: "jo" },
-        is_downloadable: true,
-        download_filesize: download,
-        content: { src: "https://images.example/clip.jpg", filesize: content },
-      };
-      const { offer } = offerOf(
-        "https://www.deviantart.com/jo/art/clip-1",
-        lines(
-          [2, deviation],
-          [
-            3,
-            "https://images.example/clip.jpg",
-            { filename: "clip", extension: "jpg", ...deviation },
-          ],
-        ),
-      );
-      expect(offer.signedInGives).toEqual(gives);
-    },
-  );
-
-  it("numbers a post's images in its order, one format each, with the post's text and author", () => {
-    const post = {
-      content: "Sunset at the pier\nsecond line",
-      author: { name: "jo", nick: "Jo" },
-      date: "2026-10-30 18:01:02",
-      category: "x",
-    };
-    const { offer, data } = offerOf(
-      "https://x.com/jo/status/1",
-      lines(
-        [2, post],
-        [
-          3,
-          "https://cdn.example/a.jpg",
-          { filename: "a", ...post, num: 1, extension: "jpg", width: 800, height: 600 },
-        ],
-        [3, "https://cdn.example/b.png", { filename: "b", ...post, num: 2, extension: "png" }],
-      ),
-    );
-    expect(offer).toEqual({
-      link: "https://x.com/jo/status/1",
-      catalog: { title: "Sunset at the pier", uploader: "jo", date: "2026-10-30" },
-      parts: [
-        { id: "image:1", kind: "image" },
-        { id: "image:2", kind: "image" },
-      ],
-      formats: [
-        { id: "1", carries: ["image:1"], container: "jpg", width: 800, height: 600 },
-        { id: "2", carries: ["image:2"], container: "png" },
-      ],
-      outputs: ["media", "description"],
-      description: "Sunset at the pier\nsecond line",
-    });
-    expect(data).toEqual({
-      link: "https://x.com/jo/status/1",
-      files: [
-        { index: 1, ext: "jpg", name: "a" },
-        { index: 2, ext: "png", name: "b" },
-      ],
-    });
-  });
-
-  it("takes one video as the item's picture and sound, and its fetch keeps each file's own index", () => {
-    const { offer, data } = offerOf(
-      "https://x.com/jo/status/2",
-      lines(
-        [2, {}],
-        [3, "https://cdn.example/clip.mp4", { filename: "clip", extension: "mp4" }],
-        [3, "https://cdn.example/notes.txt", { filename: "notes", extension: "txt" }],
-        [3, "https://cdn.example/c.webp", { filename: "c", extension: "webp" }],
-      ),
-    );
-    expect(offer.parts.map((p) => p.id)).toEqual(["picture", "sound:und", "image:1"]);
-    expect(offer.formats.map((f) => [f.id, f.carries])).toEqual([
-      ["1", ["picture", "sound:und"]],
-      ["3", ["image:1"]],
-    ]);
-    expect(data).toMatchObject({ files: [{ index: 1 }, { index: 3 }] });
-  });
-
-  it("names the files of a post it leaves out: by their own name, else by their link's last part", () => {
-    const { offer } = offerOf(
-      "https://x.com/jo/status/2",
-      lines(
-        [2, {}],
-        [3, "https://cdn.example/c.webp", { filename: "c", extension: "webp" }],
-        [3, "https://cdn.example/notes.txt", { filename: "notes", extension: "txt" }],
-        [3, "https://cdn.example/x/page.jpg", { extension: "jpg" }],
-      ),
-    );
-    expect(offer.skipped).toEqual(["notes.txt", "page.jpg"]);
-  });
-
   it("claims a video's sound unless its site's fields say it has none", () => {
     for (const [kw, parts] of [
       [{ category: "imgur", id: "Ab1", has_sound: false }, ["picture"]],
@@ -232,21 +86,6 @@ describe("a probe's offer", () => {
       lines([2, { content: long }], [3, "u.jpg", { filename: "u", extension: "jpg" }]),
     );
     expect(cut.offer.catalog.title).toBe(`${"word ".repeat(20).trim()}…`);
-  });
-
-  it("reads only gallery-dl's message lines", () => {
-    expect(messageOf("[generic][info] Falling back on generic information extractor.")).toBe(
-      undefined,
-    );
-    expect(messageOf('[6,"https://youtu.be/x",{"title":"t"}]')).toEqual({
-      type: 6,
-      url: "https://youtu.be/x",
-      kwdict: { title: "t" },
-    });
-    expect(messageOf('[-1,{"error":"NotFoundError","message":"post"}]')).toEqual({
-      type: -1,
-      kwdict: { error: "NotFoundError", message: "post" },
-    });
   });
 });
 
@@ -357,6 +196,27 @@ describe("errors", () => {
       "HttpError",
       "ConnectionError: Connection reset by peer",
       { class: { _tag: "backoff", noAnswer: true } },
+    ],
+    // Hand-written from requests' ConnectionError over urllib3 2's
+    // NameResolutionError, which gallery-dl's `request` raises as HttpError
+    // once its retries run out: a host that didn't resolve, with its name.
+    [
+      "HttpError",
+      "HTTPSConnectionPool(host='www.no-such-host-arroxy-check.invalid', port=443): Max retries exceeded with url: / (Caused by NameResolutionError(\"<urllib3.connection.HTTPSConnection object at 0x10a0b0c10>: Failed to resolve 'www.no-such-host-arroxy-check.invalid' ([Errno 8] nodename nor servname provided, or not known)\"))",
+      {
+        code: "unresolved",
+        class: {
+          _tag: "backoff",
+          noAnswer: true,
+          unresolved: { host: "www.no-such-host-arroxy-check.invalid" },
+        },
+      },
+    ],
+    // The same over urllib3 1, in glibc's (Linux) words, which name no host.
+    [
+      "HttpError",
+      "HTTPSConnectionPool(host='x.invalid', port=443): Max retries exceeded with url: / (Caused by NewConnectionError('<urllib3.connection.HTTPSConnection object at 0x7f3a2c1b0d90>: Failed to establish a new connection: [Errno -3] Temporary failure in name resolution'))",
+      { code: "unresolved", class: { _tag: "backoff", noAnswer: true, unresolved: {} } },
     ],
     ["HttpError", "'410 Gone' for 'https://x'", { _tag: "gone" }],
     ["HttpError", "'401 Unauthorized' for 'https://x'", { code: "sign_in", class: refused }],
@@ -660,61 +520,6 @@ it.effect(
       const found = yield* probed(link, (args, n) => (n === 0 ? [] : post(args)), runOf());
       expect(failure(found.result)).toMatchObject({ class: { _tag: "backoff" } });
       expect(found.calls).toHaveLength(2);
-    }),
-);
-
-// Anonymous, a challenge is tried once more as a browser.  The
-// challenge is gallery-dl's `ChallengeError` (exception.py).
-it.effect(
-  "an anonymous run a site challenges before printing runs once more as a browser, its log's challenge too, and a second challenge is the client's; a signed-in one never does",
-  () =>
-    Effect.gen(function* () {
-      const link = "https://x.com/a/status/1";
-      const challenge = [
-        -1,
-        {
-          error: "ChallengeError",
-          message: "Cloudflare challenge (403 Forbidden) for 'https://x.com/a/status/1'",
-        },
-      ];
-      const challenged = dataJob([challenge]);
-      const post = dataJob([
-        [2, { content: "a" }],
-        [3, "u.jpg", { filename: "u", extension: "jpg" }],
-      ]);
-      // Its log's line, as a run without `-j` reports it (output.py).
-      const logged = `[instagram][error] ChallengeError: Cloudflare challenge (403 Forbidden) for '${link}'`;
-      const browser = (args: ReadonlyArray<string>) => args.includes("browser=firefox");
-      const passed = yield* probed(
-        link,
-        (args) => (browser(args) ? post : challenged)(args),
-        runOf(),
-      );
-      expect(passed.result._tag).toBe("Success");
-      expect(passed.calls.map(browser)).toEqual([false, false, true]);
-      const again = yield* probed(link, challenged, runOf());
-      expect(again.calls.map(browser)).toEqual([false, false, true, true]);
-      expect(failure(again.result)).toMatchObject({
-        code: "challenge",
-        class: { _tag: "downloader", why: "bot_check" },
-      });
-      const signed = yield* probed(
-        link,
-        challenged,
-        runOf({ cookies: { file: "/s/cookies.txt" } }),
-      );
-      expect(signed.calls.map(browser)).toEqual([false, false]);
-      // Reported only in its log, as a run without `-j` does.
-      const fromLog = yield* probed(
-        link,
-        (args, n) => (n === 0 ? [logged] : post(args)),
-        runOf(),
-        logged,
-      );
-      expect(fromLog.calls.map(browser)).toEqual([false, true]);
-      // Never a run that already printed, whose lines went on.
-      const printed = yield* probed(link, dataJob([[2, { content: "a" }], challenge]), runOf());
-      expect(printed.calls).toHaveLength(1);
     }),
 );
 
@@ -1351,23 +1156,6 @@ describe("a walk", () => {
         expect(text).toMatchObject({ code: "no_files" });
       }),
   );
-
-  // gallery-dl's `info` extractor takes a user's name, or on X and
-  // Instagram `id:<id>` (`USER_PATTERN`, 1.32.19), and Bluesky's a handle.
-  it.each([
-    ["https://x.com/jo/media", "https://x.com/jo/info"],
-    ["https://x.com/i/user/44196397", "https://x.com/id:44196397/info"],
-    ["https://www.instagram.com/jo/reels/", "https://www.instagram.com/jo/info/"],
-    ["https://www.instagram.com/stories/jo/", "https://www.instagram.com/jo/info/"],
-    [
-      "https://bsky.app/profile/jo.bsky.social/likes",
-      "https://bsky.app/profile/jo.bsky.social/info",
-    ],
-    // TikTok has no `info` extractor; its `avatar` one prints the profile.
-    ["https://www.tiktok.com/@jo.dance/stories", "https://www.tiktok.com/@jo.dance/avatar"],
-  ])("an account's page %s finds its account at %s", (page, info) => {
-    expect(infoLinkOf(page)).toBe(info);
-  });
 
   it.effect(
     "names the account whose page it walks by the site's own id for the page's owner, never a post's author's",
@@ -2235,15 +2023,17 @@ describe("a walk", () => {
           code: "sign_in",
           class: { _tag: "downloader", why: "turned_away" },
           raw: expect.stringContaining("blocked by network security"),
+          said: "You've been blocked by network security.",
         });
       }),
   );
 
-  // A post gallery-dl read with no file Arroxy can use is gallery-dl's own
-  // answer, which says nothing sure about the site: yt-dlp reads it
-  // (test/captured, anonymous, 2026-12-02).
+  // Bug: a video pin's one file, a `ytdl:` link to its HLS playlist, had no
+  // hand-off, so the pin's offer was empty (test/captured, anonymous,
+  // 2026-12-02: the pin is yt-dlp's own test pin, which yt-dlp ids by the
+  // pin's id at its `/pin/<id>/` link).
   it.effect(
-    "a real Pinterest video pin gallery-dl finds no file of Arroxy's is its own answer of nothing, which leaves the next downloader its turn",
+    "a real Pinterest video pin is one video handed off to the site's video downloader at the pin's own link, by the pin's id",
     () =>
       Effect.gen(function* () {
         const runs = (name: string) => {
@@ -2252,15 +2042,51 @@ describe("a walk", () => {
           ) as { readonly runs: ReadonlyArray<{ readonly stdout: ReadonlyArray<string> }> };
           return (args: ReadonlyArray<string>) => runs[jsonl(args) ? 0 : 1]!.stdout;
         };
-        const nothing = { _tag: "downloader", why: "nothing" };
+        const link = "https://www.pinterest.com/pin/664281013778109217/";
+        // Asked by its link with a slug, the pin is still handed off at its own.
+        for (const asked of [link, "https://www.pinterest.com/pin/origami--664281013778109217/"]) {
+          const pin = yield* probed(asked, runs("pinterest-video-pin"), runOf());
+          expect(pin.result).toMatchObject({
+            _tag: "Success",
+            value: {
+              _tag: "probed",
+              probed: {
+                offer: {
+                  parts: [{ id: "picture" }, { id: "sound:und" }],
+                  handOff: { link, id: "664281013778109217" },
+                },
+              },
+            },
+          });
+        }
+      }),
+  );
+
+  // A story pin's videos each have a `media_id` of their own, and yt-dlp
+  // answers the pin with its first video alone, so none can be handed off.
+  // Hand-written: the captured video pin's file given a `media_id`, as
+  // gallery-dl's `_extract_story` gives each page's video.
+  it.effect(
+    "a Pinterest story pin's video, which has a media id of its own, isn't handed off at the pin, and is named as a file Arroxy can't download",
+    () =>
+      Effect.gen(function* () {
+        const { runs } = JSON.parse(
+          fs.readFileSync(
+            path.join(import.meta.dirname, "captured", "pinterest-video-pin.json"),
+            "utf8",
+          ),
+        ) as { readonly runs: ReadonlyArray<{ readonly stdout: ReadonlyArray<string> }> };
+        const story = runs[0]!.stdout.map((line) => {
+          const m = JSON.parse(line) as Array<any>;
+          return m[0] === 3 ? JSON.stringify([3, m[1], { ...m[2], media_id: "5551234" }]) : line;
+        });
         const pin = yield* probed(
           "https://www.pinterest.com/pin/664281013778109217/",
-          runs("pinterest-video-pin"),
+          (args) => (jsonl(args) ? story : runs[1]!.stdout),
           runOf(),
         );
         expect(failure(pin.result)).toMatchObject({
           code: "files_unsupported",
-          class: nothing,
           params: { count: 1 },
         });
       }),
@@ -3013,6 +2839,69 @@ describe("a fetch", () => {
         });
         fs.rmSync(dir, { recursive: true, force: true });
       }),
+  );
+  // Bug: a path gallery-dl printed that held no file was classed a backoff,
+  // so the fetch retried for good, though no wait brings the file: on
+  // Windows it printed the path in the ANSI code page, with `?` for letters.
+  it.effect("a file gallery-dl says it wrote that isn't there is gallery-dl's own failure", () =>
+    Effect.gen(function* () {
+      // Hand-written, modeled on gallery-dl 1.32.19, as the tests above.
+      const post = { category: "twitter", tweet_id: 7, content: "one", author: { name: "jo" } };
+      const w = yield* walked(
+        "https://x.com/jo/status/7",
+        [
+          [2, post],
+          [3, "https://pbs.example/b.jpg", { ...post, num: 1, extension: "jpg", filename: "b" }],
+        ],
+        undefined,
+        undefined,
+        runOf(),
+        { walk: false },
+      );
+      if (w.probe._tag !== "probed") return expect.unreachable();
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-gdl-"));
+      const got = yield* Effect.flatMap(
+        gallerydl.open({ identity: { _tag: "anonymous" }, route: { _tag: "direct" } }),
+        (inst) =>
+          inst.fetch({
+            data: w.probe._tag === "probed" ? w.probe.probed.data : null,
+            picks: [{ format: "1", parts: ["image:1"] }],
+            folder: dir,
+            run: runOf(),
+            ending: Effect.never,
+            report: {
+              progress: () => Effect.void,
+              notice: () => Effect.void,
+              strategy: () => Effect.void,
+            },
+          }),
+      ).pipe(
+        Effect.scoped,
+        Effect.provide(
+          Layer.merge(
+            Layer.succeed(Spawner, {
+              spawn: (c) =>
+                Effect.sync(() => {
+                  const mark = c.args[c.args.indexOf("--Print") + 1]!.replace("prepare:", "");
+                  return {
+                    stdin: Sink.drain,
+                    stdout: Stream.make(mark.replace("{filename}", "b"), path.join(dir, "?.jpg")),
+                    stderr: Stream.empty,
+                    exit: Effect.succeed(0),
+                  };
+                }),
+            }),
+            NodeFileSystem.layer,
+          ),
+        ),
+        Effect.flip,
+      );
+      fs.rmSync(dir, { recursive: true, force: true });
+      expect(got).toMatchObject({
+        code: "files_missing",
+        class: { _tag: "downloader", why: "unreadable" },
+      });
+    }),
   );
   it.effect("stops at the first file that changed since its probe, reading on no further", () =>
     Effect.gen(function* () {

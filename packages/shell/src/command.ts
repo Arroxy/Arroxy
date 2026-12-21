@@ -28,6 +28,12 @@
 // and asks "Terminate batch job" on Ctrl+C; and replacing a startup file by
 // renaming over it turns a link into a copy and drops its owner and mode.
 //
+// A package may put the command on the PATH itself: the Windows installer
+// runs this module's start (`installCommand.ts`), and the Homebrew cask
+// links the macOS bundle's own command (package/arroxy.sh) into its bin
+// folder, which Settings shows as this Arroxy's, added and taken away by
+// its package.
+//
 // Node only: tests run it on plain Node, with folders and a PATH of their
 // own.
 
@@ -54,6 +60,7 @@ import { type Install, installKind, thisComputer } from "@arroxy/os/installKind"
 import { osProgram } from "@arroxy/os/processes";
 import { windowsTerminalPath } from "@arroxy/os/terminalPath";
 import { spawn } from "@arroxy/os/spawn";
+import { MAC_COMMAND } from "./identity.ts";
 import { configHome } from "./loginItem.ts";
 import { say } from "./say.ts";
 
@@ -176,7 +183,10 @@ const ownDataFolder = (h: CommandHost) =>
 const agentCommand = (h: CommandHost, state: CommandState) =>
   hostCommand({
     shim:
-      state._tag === "installed" || state._tag === "off_path" || state._tag === "unknown"
+      state._tag === "installed" ||
+      state._tag === "off_path" ||
+      state._tag === "unknown" ||
+      state._tag === "by_package"
         ? state.where
         : undefined,
     runtime: h.runtime,
@@ -317,6 +327,18 @@ const firstOnPath = (s: Setup, searched: ReadonlyArray<string>) => {
   return undefined;
 };
 
+// Whether `file` is, or links to, the command inside this app's macOS
+// bundle, beside its binary's folder.
+const bundled = (s: Setup, file: string) => {
+  if (s.platform !== "darwin") return false;
+  try {
+    const own = path.join(path.dirname(s.runtime), "..", ...MAC_COMMAND);
+    return fs.realpathSync(file) === fs.realpathSync(own);
+  } catch {
+    return false;
+  }
+};
+
 // This app's shims, in the folders it may write.
 const ours = (s: Setup) =>
   s.place.folders.map((f) => path.join(f, s.place.file)).filter((f) => isOurs(s, f));
@@ -395,7 +417,9 @@ const commandState = async (s: Setup, searched?: ReadonlyArray<string>): Promise
   if (first !== undefined)
     return ours(s).some((f) => same(s, first, f))
       ? { _tag: "installed", where: first }
-      : { _tag: "elsewhere", where: first };
+      : bundled(s, first)
+        ? { _tag: "by_package", where: first }
+        : { _tag: "elsewhere", where: first };
   return mine === undefined ? { _tag: "missing" } : { _tag: "off_path", where: mine };
 };
 
@@ -858,7 +882,8 @@ const powershell = (script: string, env: NodeJS.ProcessEnv = {}) =>
     execFile(
       osProgram("powershell"),
       ["-NoProfile", "-NonInteractive", "-Command", script],
-      { windowsHide: true, env: { ...process.env, ...env } },
+      // Ended after 30 s, so the installer that waits on it never hangs.
+      { windowsHide: true, timeout: 30_000, env: { ...process.env, ...env } },
       (e, out) => (e === null ? resolve(out.trim()) : reject(e)),
     ),
   );

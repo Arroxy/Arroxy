@@ -27,6 +27,7 @@
     "react-dom": "catalog:",
     "react-i18next": "catalog:",
     "react-resizable-panels": "catalog:",
+    "shaka-player": "catalog:",
     "sonner": "catalog:",
     "tailwind-merge": "catalog:"
   },

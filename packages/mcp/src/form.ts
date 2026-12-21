@@ -12,6 +12,8 @@
 import { actsUnder } from "@arroxy/client/question";
 import { lengthTyped } from "@arroxy/client/length";
 import { answerSlot, type Fill, type SlotAt } from "@arroxy/client/slots";
+import { skipText } from "@arroxy/client/text";
+import { english } from "./core.ts";
 
 type Obj = { readonly [k: string]: unknown };
 
@@ -44,6 +46,8 @@ export type Field =
       readonly ids: ReadonlyArray<string>;
       readonly preselected: ReadonlyArray<string>;
       readonly rest: boolean;
+      /** A how many caps what the preselection takes of the rest. */
+      readonly capped: boolean;
     }
   | { readonly kind: "sizeOk"; readonly name: string; readonly at: SlotAt; readonly size: Obj };
 
@@ -111,6 +115,7 @@ const fieldsOf = (
         ids,
         preselected,
         rest: p["preselectsRest"] === true,
+        capped: p["preselectsRest"] === true && typeof p["preselectsRestUpTo"] === "number",
       });
       properties[name] = {
         type: "array",
@@ -181,11 +186,45 @@ const fieldsOf = (
   return { fields, properties, required };
 };
 
-/** The yes a list's answer needs past 1,000 downloads, in words. */
-export const sizeWords = (size: Obj): string =>
-  typeof size["count"] === "number"
-    ? `This starts up to ${String(size["count"])} downloads. Go ahead?`
-    : "This starts an unknown number of downloads. Go ahead?";
+/** The yes a list's answer needs past 1,000 downloads, in words: starting them, or adding them paused (`Size.paused`). */
+export const sizeWords = (size: Obj): string => {
+  const [does, how] = size["paused"] === true ? ["adds", " paused"] : ["starts", ""];
+  return typeof size["count"] === "number"
+    ? `This ${does} up to ${String(size["count"])} downloads${how}. Go ahead?`
+    : `This ${does} an unknown number of downloads${how}. Go ahead?`;
+};
+
+type Skipped = { readonly results?: ReadonlyArray<{ readonly skipped?: ReadonlyArray<Obj> }> };
+const skipsOf = (report: Obj): ReadonlyArray<Obj> =>
+  ((report as Skipped).results ?? []).flatMap((r) => r.skipped ?? []);
+
+/** The size the core skipped a write for, until the person says yes (`size_unconfirmed`). */
+export const sizeSkip = (report: Obj): Obj | undefined =>
+  skipsOf(report).find((s) => s["code"] === "size_unconfirmed")?.["params"] as Obj | undefined;
+
+/**
+ * `report` with each `size_unconfirmed` skip's message in the client
+ * catalog's English, worded from its own size, paused included
+ * (`Size.paused`), which the core's English leaves out.
+ */
+export const sizeWorded = (report: Obj): Obj =>
+  sizeSkip(report) === undefined
+    ? report
+    : {
+        ...report,
+        results: ((report as Skipped).results ?? []).map((r) =>
+          r.skipped === undefined
+            ? r
+            : {
+                ...r,
+                skipped: r.skipped.map((s) =>
+                  s["code"] === "size_unconfirmed"
+                    ? { ...s, message: skipText(english, s as { code: string }) }
+                    : s,
+                ),
+              },
+        ),
+      };
 
 /** Whether a form of `question` lists its entries, so they are worth reading first. */
 export const needsEntries = (question: Obj): boolean =>
@@ -316,13 +355,25 @@ export const readForm = (
       );
       // Ticked as preselected: the preselection stands, entries not listed yet included.
       if (kept.size === f.preselected.length && f.preselected.every((id) => kept.has(id))) continue;
-      // Under a preselection that takes the entries not listed yet, all but the unticked.
+      // Under a preselection that takes the entries not listed yet, all but
+      // the unticked; one a how many caps, that preselection less the
+      // unticked and with the ticked it left out, so the how many holds.
+      const pre = new Set(f.preselected);
+      const but = f.preselected.filter((id) => !kept.has(id));
+      const also = [...kept].filter((id) => !pre.has(id));
       const value =
         kept.size === 0
           ? "none"
-          : f.rest
-            ? { allBut: f.ids.filter((id) => !kept.has(id)) }
-            : f.ids.filter((id) => kept.has(id));
+          : f.capped
+            ? {
+                preselected: {
+                  ...(but.length ? { but } : {}),
+                  ...(also.length ? { also } : {}),
+                },
+              }
+            : f.rest
+              ? { allBut: f.ids.filter((id) => !kept.has(id)) }
+              : f.ids.filter((id) => kept.has(id));
       fills.push({ at: f.at, value });
       continue;
     }

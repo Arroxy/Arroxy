@@ -44,8 +44,12 @@ const callIn = (data: string, method: string, payload: unknown) =>
   Effect.runPromise(
     Effect.scoped(Effect.flatMap(connect(data, "cli"), (s) => s.call(method, payload))),
   ) as Promise<Obj>;
+// The queue's usage reports notices; a new core's record carries its
+// first-start questions beside them.
 const noticesIn = async (data: string) =>
-  (await callIn(data, "get", { ref: { _tag: "queue" } }))["notices"] as ReadonlyArray<Obj>;
+  ((await callIn(data, "get", { ref: { _tag: "queue" } }))["notices"] as ReadonlyArray<Obj>).filter(
+    (n) => String(n["code"]).startsWith("usage_reports"),
+  );
 const stopped = async (data: string, daemon: ReturnType<typeof startDaemon>) => {
   await Effect.runPromise(stop(data, "cli"));
   await daemon.exited;

@@ -1,0 +1,111 @@
+// The transcript store on a real database (transcripts.ts): what it keeps,
+// which transcript is current, and search through FTS5.  Results are rows
+// seeded as Library records them; Library's own use of the store (removal,
+// the result record, search through `find`) is tested with Library.
+
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { expect, it } from "@effect/vitest";
+import { Effect } from "effect";
+import { openDatabase } from "../src/db.ts";
+import type { Line } from "../src/media-transcript.ts";
+import { makeTranscripts, type Outcome } from "../src/transcripts.ts";
+import type { Micros } from "../src/time.ts";
+
+const setup = Effect.gen(function* () {
+  const dir = yield* Effect.acquireRelease(
+    Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-transcripts-"))),
+    (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
+  );
+  const db = yield* openDatabase(dir, 1, () => Effect.void);
+  if (db._tag !== "open") return yield* Effect.die(db.failure);
+  const sql = db.sql;
+  const store = makeTranscripts(sql);
+  // A result of its own item, as Library records one.
+  const result = (id: string) =>
+    Effect.gen(function* () {
+      yield* sql`INSERT INTO library_items (site, id, link) VALUES ('fake', ${id}, ${`https://fake.test/${id}`})`;
+      yield* sql`INSERT INTO library_results (id, item_site, item_id, kind, part_copy, library_type, made, volume, stem)
+        VALUES (${id}, 'fake', ${id}, 'video', 0, 'general', 1, 'mount:/', ${id})`;
+    });
+  // The index agrees with the table (FTS5's integrity check, rank 1,
+  // which compares an external-content index with its content).
+  const agrees = sql`INSERT INTO library_text (library_text, rank) VALUES ('integrity-check', 1)`;
+  return { sql, store, result, agrees };
+});
+
+const captions = (lines: ReadonlyArray<Line>, more: Partial<Outcome> = {}): Outcome =>
+  ({
+    _tag: "made",
+    source: "uploaded",
+    language: "en",
+    inSpokenLanguage: true,
+    madeBy: { site: "fake", track: "en", format: "vtt" },
+    lines,
+    ...more,
+  }) as Outcome;
+const at = (n: number) => n as Micros;
+
+it.effect(
+  "a phrase that runs on past a line break is one hit, marked on both lines, ending with the second",
+  () =>
+    Effect.gen(function* () {
+      const { store, result } = yield* setup;
+      yield* result("r1");
+      yield* store.record(
+        "r1",
+        captions([
+          { at: 0, end: 2000, text: "the quick brown" },
+          { at: 2000, end: 4000, text: "fox jumps" },
+        ]),
+        at(1),
+      );
+      expect(yield* store.hits("r1", '"brown fox"')).toEqual({
+        count: 1,
+        top: [
+          {
+            at: 0,
+            end: 4000,
+            text: "the quick brown fox jumps",
+            matches: [
+              { from: 10, to: 15 },
+              { from: 16, to: 19 },
+            ],
+          },
+        ],
+      });
+      expect(yield* store.passages("r1", { words: '"brown fox"' })).toMatchObject([
+        {
+          text: "the quick brown fox jumps",
+          matches: [
+            { from: 10, to: 15 },
+            { from: 16, to: 19 },
+          ],
+        },
+      ]);
+    }),
+);
+
+it.effect(
+  "a hit shows the words around its own match, though the line before marks an earlier one",
+  () =>
+    Effect.gen(function* () {
+      const { store, result } = yield* setup;
+      yield* result("r1");
+      const filler = "word ".repeat(30).trim();
+      yield* store.record(
+        "r1",
+        captions([
+          { at: 0, end: 2000, text: `fox ${filler}` },
+          { at: 9000, end: 11_000, text: `${filler} fox` },
+        ]),
+        at(1),
+      );
+      const top = (yield* store.hits("r1", "fox"))!.top;
+      expect(top.map((h) => h.at)).toEqual([0, 9000]);
+      const second = top[1]!;
+      expect(second.matches.map((m) => second.text.slice(m.from, m.to))).toContain("fox");
+      expect(second.text.endsWith("fox")).toBe(true);
+    }),
+);

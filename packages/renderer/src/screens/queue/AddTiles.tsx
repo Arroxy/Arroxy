@@ -1,0 +1,274 @@
+// The add bar's tiles (DESIGN.md, Components, "The add bar's tiles are the
+// one place a button grows"): a download tile, 56 px with an 8 px radius,
+// filled for the main one and outlined beside it, with its ▾ when it has a
+// menu; a row tile, 32 px and outlined with a chevron, for Choose first…
+// and Several links; and what a list's ▾ holds, How many and Add without
+// starting. Each is drawn from what its caller says; none decides what it
+// sends.
+import { type ReactNode, type Ref, useState } from "react";
+import { ChevronDown, ChevronRight, Download, ListPlus, type LucideIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Hinted } from "@/components/hint";
+import { Shortcut } from "@/components/shortcut";
+import { keysOf } from "@/commands/dispatch";
+import type { Keys } from "@/commands/keys";
+import { useText } from "@/i18n";
+import { cn } from "@/lib/utils";
+
+/** The presets How many offers below a list's size, as old Arroxy's Limit did. */
+const PRESETS = [50, 100, 250, 500, 1000];
+
+/**
+ * A download tile: its icon, its title and, given a `menu`, its ▾, which
+ * opens the menu in a popover. `main`: the filled one, the bar's one primary
+ * action; else outlined. Disabled only while there is nothing to download:
+ * a late fact changes its title, never whether it is there.
+ */
+export function DownloadTile({
+  icon: Icon = Download,
+  title,
+  hint,
+  keys,
+  main,
+  disabled,
+  onClick,
+  menu,
+  more,
+  buttonRef,
+}: {
+  icon?: LucideIcon;
+  title: string;
+  hint: string;
+  keys?: Keys | undefined;
+  main: boolean;
+  disabled: boolean;
+  onClick: () => void;
+  /** What the ▾ opens, given a way to close it; none for a tile with no ▾. */
+  menu?: ((close: () => void) => ReactNode) | undefined;
+  /** The ▾'s name. */
+  more?: string;
+  buttonRef?: Ref<HTMLButtonElement>;
+}) {
+  const [open, setOpen] = useState(false);
+  const look = main ? "default" : "outline";
+  return (
+    <div className="flex min-w-0 flex-1">
+      <Hinted
+        hint={hint}
+        {...(keys ? { keys } : {})}
+        render={
+          <Button
+            ref={buttonRef}
+            variant={look}
+            disabled={disabled}
+            onClick={onClick}
+            className={cn(
+              "h-14 min-w-0 flex-1 justify-start gap-2.5 rounded-md px-3 text-start",
+              menu && "rounded-e-none",
+            )}
+          />
+        }
+      >
+        <Icon aria-hidden />
+        <span className="line-clamp-2 min-w-0 flex-1 leading-tight whitespace-normal">{title}</span>
+      </Hinted>
+      {menu ? (
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger
+            render={
+              <Button
+                variant={look}
+                disabled={disabled}
+                aria-label={more}
+                className={cn(
+                  "h-14 w-10 rounded-s-none rounded-e-md border-s-0 px-0",
+                  main && "border-s! border-primary-foreground/25",
+                )}
+              />
+            }
+          >
+            <ChevronDown aria-hidden />
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-80 gap-2 p-2">
+            {menu(() => setOpen(false))}
+          </PopoverContent>
+        </Popover>
+      ) : null}
+    </div>
+  );
+}
+
+/** A row tile under the download tiles: 32 px, outlined, ending in a chevron, as it opens something. */
+export function RowTile({
+  icon: Icon,
+  title,
+  hint,
+  keys,
+  onClick,
+  disabled,
+  pressed,
+  chevron = "end",
+  buttonRef,
+  ...rest
+}: {
+  icon: LucideIcon;
+  title: string;
+  hint: string;
+  keys?: Keys | undefined;
+  onClick?: () => void;
+  disabled?: boolean;
+  pressed?: boolean;
+  /** `down` where it opens a menu under it, else `end`. */
+  chevron?: "end" | "down";
+  buttonRef?: Ref<HTMLButtonElement>;
+} & Omit<React.ComponentProps<typeof Button>, "title" | "onClick" | "ref">) {
+  const Chevron = chevron === "down" ? ChevronDown : ChevronRight;
+  // A menu's trigger hands its own ref in the props, which anchors the
+  // menu: it is kept beside `buttonRef`, never overwritten by it.
+  const { ref: given, ...props } = rest as typeof rest & { ref?: Ref<HTMLButtonElement> };
+  const refs = [given, buttonRef];
+  const ref = (el: HTMLButtonElement | null) => {
+    for (const r of refs)
+      if (typeof r === "function") r(el);
+      else if (r) (r as { current: HTMLButtonElement | null }).current = el;
+  };
+  return (
+    // Its hint goes under it, never over the Download tile above, which a hint left open would cover.
+    <Hinted
+      hint={hint}
+      side="bottom"
+      {...(keys ? { keys } : {})}
+      render={
+        <Button
+          {...props}
+          ref={ref}
+          variant="outline"
+          disabled={disabled}
+          aria-pressed={pressed}
+          onClick={onClick}
+          className={cn(
+            "h-8 min-w-0 flex-none justify-start gap-2.5 rounded-md px-3 text-start @sm/paste:flex-1",
+            pressed && "bg-muted",
+          )}
+        />
+      }
+    >
+      <Icon aria-hidden />
+      <span className="min-w-0 flex-1 truncate">{title}</span>
+      <Chevron aria-hidden className={cn("opacity-70", chevron === "end" && "rtl:-scale-x-100")} />
+    </Hinted>
+  );
+}
+
+/**
+ * Add without starting, in a tile's ▾: what it sends waits paused in
+ * Downloads. `keyless`: its shortcut, which sends the tile's own, doesn't
+ * send what this item does, such as a number typed in How many.
+ */
+export function PausedItem({
+  hint,
+  label,
+  keyless,
+  onClick,
+}: {
+  hint: string;
+  label?: string;
+  keyless?: boolean;
+  onClick: () => void;
+}) {
+  const x = useText();
+  return (
+    <Button
+      variant="ghost"
+      size="block"
+      className="w-full items-start gap-2 rounded-md p-2"
+      onClick={onClick}
+    >
+      <ListPlus className="mt-0.5" aria-hidden />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="font-medium">{label ?? x.t("add.paused")}</span>
+        <span className="text-xs text-muted-foreground">{hint}</span>
+      </span>
+      {keyless ? null : <Shortcut keys={keysOf("add.paused")} className="self-start" />}
+    </Button>
+  );
+}
+
+/**
+ * How many of a list its Download keeps, in its ▾: All of it, a preset
+ * smaller than it, or any number, each one call (`run`). `size`: the
+ * list's, once its look-up counted it. `kind` and `word` word the list and
+ * its entries. `after`: what follows in the same panel, given the number
+ * typed in Any number while it is one, so an Add without starting there
+ * keeps that many.
+ */
+export function HowMany({
+  kind,
+  word,
+  size,
+  run,
+  after,
+}: {
+  kind: string;
+  word: string;
+  size: number | undefined;
+  run: (n: number | "all") => void;
+  after?: (typed: number | undefined) => ReactNode;
+}) {
+  const x = useText();
+  const [typed, setTyped] = useState("");
+  const n = Number.parseInt(typed, 10);
+  return (
+    <div className="flex flex-col gap-2 p-1">
+      <PopoverHeader>
+        <PopoverTitle>{x.t("add.bar.howMany", { kind })}</PopoverTitle>
+        <PopoverDescription>
+          {size === undefined
+            ? x.t("add.bar.sizeUnknown")
+            : x.t("add.bar.sizeKnown", { count: size, word })}
+        </PopoverDescription>
+      </PopoverHeader>
+      <div className="flex flex-wrap gap-1.5">
+        <Button size="sm" variant="outline" onClick={() => run("all")}>
+          {size === undefined ? x.t("add.bar.all") : x.t("add.bar.allN", { count: size })}
+        </Button>
+        {PRESETS.filter((p) => size === undefined || p < size).map((p) => (
+          <Button key={p} size="sm" variant="outline" onClick={() => run(p)}>
+            {x.t("add.bar.firstN", { count: p })}
+          </Button>
+        ))}
+      </div>
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (n > 0) run(n);
+        }}
+      >
+        <Input
+          type="number"
+          min={1}
+          inputMode="numeric"
+          placeholder={x.t("add.bar.anyNumber")}
+          aria-label={x.t("add.bar.howManyLabel", { word })}
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+        />
+        <Button type="submit" size="sm" disabled={!(n > 0)}>
+          <Download aria-hidden />
+          {n > 0 ? x.t("add.bar.firstN", { count: n }) : x.t("add.bar.download")}
+        </Button>
+      </form>
+      {after?.(n > 0 ? n : undefined)}
+    </div>
+  );
+}

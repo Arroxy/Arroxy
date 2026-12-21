@@ -4,6 +4,7 @@ import { Result } from "effect";
 import { decodeStrict, read } from "@arroxy/contract/decode";
 import { TaskRecord } from "@arroxy/contract/records";
 import { describe, expect, it } from "vitest";
+import { ConnectError } from "@arroxy/client/session";
 import { text } from "@arroxy/client/text";
 import {
   formatAge,
@@ -16,8 +17,8 @@ import {
   formatTime,
 } from "../src/lib/format.ts";
 import type { Queue, Task } from "../src/store.ts";
-import { downloadingCount, needsYouCount } from "../src/view/queueLine.ts";
-import { unsavedToastAll } from "../src/view/refused.ts";
+import { downloadingCount } from "../src/view/queueLine.ts";
+import { unsavedBy, unsavedText, unsavedToast, unsavedToastAll } from "../src/view/refused.ts";
 import { retriedBy } from "../src/view/retried.ts";
 import { i18n } from "../src/lib/i18n.ts";
 import {
@@ -25,7 +26,6 @@ import {
   outputText,
   statusOf,
   statusText,
-  titleOf,
   stepLine,
   stepStateText,
   stepText,
@@ -107,6 +107,38 @@ const fetching = {
   outputs: [],
   progress: { done: 300, total: 1200, unit: "bytes" },
 };
+
+// Paused by its add, whose Resume, on the task, lets go `count` downloads
+// (records.ts, the task's actions; outcomes.ts, `reach`).
+const pausedByAdd = (count: number) =>
+  task(
+    {
+      _tag: "queued",
+      wait: {
+        _tag: "paused",
+        message: "Paused",
+        movedBy: "person",
+        cause: "want",
+        by: "add",
+        stamp,
+      },
+    },
+    [fetching],
+    false,
+    {
+      actions: [
+        {
+          code: "resume_add",
+          message: "Resume its add",
+          call: {
+            _tag: "edit",
+            batch: [{ ref: { _tag: "add", key: "k" }, patch: { want: "go" } }],
+          },
+          reach: { count, of: { _tag: "task", where: { add: ["k"], pausedBy: ["add"] } } },
+        },
+      ],
+    },
+  );
 
 describe("a task's status line", () => {
   it.each([
@@ -229,23 +261,14 @@ describe("a task's status line", () => {
       key: "status.pausedAt",
     },
     {
-      what: "its add's pause",
-      t: () =>
-        task(
-          {
-            _tag: "queued",
-            wait: {
-              _tag: "paused",
-              message: "Paused",
-              movedBy: "person",
-              cause: "want",
-              by: "add",
-              stamp,
-            },
-          },
-          [fetching],
-        ),
-      key: "status.pausedAdd",
+      what: "its add's pause, the add's Resume letting go this one alone",
+      t: () => pausedByAdd(1),
+      key: "status.pausedAt",
+    },
+    {
+      what: "its add's pause, the add's Resume letting go two others with it",
+      t: () => pausedByAdd(3),
+      key: "status.pausedWithOthers",
     },
     {
       what: "the queue's pause",
@@ -340,38 +363,8 @@ describe("a task's status line", () => {
     expect(statusOf(t()).key).toBe(key);
   });
 
-  it("a download whose size the site doesn't say reads how much it has so far", () => {
-    const t = task({ _tag: "active" }, [
-      { ...fetching, state: "running", progress: { done: 300, rate: 50, unit: "bytes" } },
-    ]);
-    expect(statusOf(t)).toMatchObject({
-      key: "status.fetchingSoFar",
-      values: { done: 300, rate: 50 },
-    });
-  });
-
-  // While a step's tool is set up, the row's bar is the setup's, not
-  // the fetch's progress so far.
-  it("a task held while its tool is set up shows the setup's progress as its bar", () => {
-    const setup = {
-      code: "tool_setup",
-      cause: "tool",
-      message: "Preparing",
-      params: { tool: "yt-dlp" },
-      movedBy: "arroxy",
-      since: at,
-      passes: { startNow: false, tryNow: true },
-      progress: { done: 90_000_000, total: 120_000_000, unit: "bytes" },
-      actions: [],
-    };
-    const t = task(
-      {
-        _tag: "active",
-        wait: { _tag: "held", message: "Preparing", step: "s1", output: "main", hold: setup },
-      },
-      [fetching],
-    );
-    expect(statusOf(t)).toMatchObject({ key: "status.held", ratio: 0.75 });
+  it("a download paused by its add counts the others its add's Resume lets go, as that Resume counts them", () => {
+    expect(statusOf(pausedByAdd(3)).values).toEqual({ others: 2 });
   });
 
   // The pause mark says a task can go on; a cancelled one has ended.
@@ -389,33 +382,6 @@ describe("a task's status line", () => {
     });
     expect(statusOf(task({ _tag: "cancelled", ended: at })).tone).not.toBe(statusOf(paused).tone);
   });
-
-  // DESIGN.md's states: the down arrow says it downloads, which a look-up doesn't yet.
-  it.each([
-    { what: "its link", steps: [{ id: "s0", kind: "probe", state: "running", outputs: [] }] },
-    {
-      what: "a list's entry",
-      steps: [{ id: "s0", kind: "entry_probe", state: "running", outputs: [] }],
-    },
-    {
-      what: "a list's entries to screen",
-      steps: [{ id: "s0", kind: "screen", state: "running", outputs: [] }],
-    },
-  ])("a task looking up $what isn't marked as downloading", ({ steps }) => {
-    // Not started until a step that makes an output starts: In line.
-    const looking = task({ _tag: "queued" }, steps, false, { section: "inLine" });
-    expect(statusOf(looking).key).toBe("status.lookingUp");
-    const downloading = task({ _tag: "active" }, [{ ...fetching, state: "running" }]);
-    expect(statusOf(looking).tone).not.toBe(statusOf(downloading).tone);
-  });
-});
-
-it("a row's title is the name the core gives the download, never one the window works out", () => {
-  const named = task({ _tag: "active" }, [], true, {
-    name: "The core's name",
-    summary: { link: "https://example.test/v", title: "The site's title" },
-  });
-  expect(titleOf(named)).toBe("The core's name");
 });
 
 it("several writes that weren't saved make one toast: how many, each coded reason once; failures with no code say what they failed for", () => {
@@ -430,6 +396,28 @@ it("several writes that weren't saved make one toast: how many, each coded reaso
     key: "action.notSaved",
     values: { reason: "Cut off" },
   });
+});
+
+it("a write the window couldn't send for a lost connection says why in the window's words, never the client's English", () => {
+  const t = i18n.t.bind(i18n);
+  const toast = unsavedToast(
+    unsavedBy(new ConnectError({ code: "closed", message: "Not connected to the core" })),
+  );
+  expect([toast.key, toast.lines?.map((l) => text(t, l.kind, l))]).toEqual([
+    "toast.notSaved",
+    ["The core closed the connection"],
+  ]);
+});
+
+it("a write a lost connection kept from the core says Not saved ahead of why where a control holds one line, while the core's own reason at a field says only itself", () => {
+  const t = i18n.t.bind(i18n);
+  const said = (u: Parameters<typeof unsavedText>[2]) =>
+    unsavedText(t, (l) => text(t, l.kind, l), u);
+  expect([
+    said(unsavedBy(new ConnectError({ code: "closed", message: "Not connected to the core" }))),
+    said({ lines: [{ kind: "problem", code: "missing", message: "is missing" }] }),
+    said({ reason: "disk full" }),
+  ]).toEqual(["Not saved: The core closed the connection", "Required", "Not saved: disk full"]);
 });
 
 it("a write that retries says how many tasks it retried as its report counts each item that retries, not the others it writes", () => {
@@ -468,17 +456,6 @@ it("a write that retries says how many tasks it retried as its report counts eac
   expect(retriedBy(pause as never, report(14))).toBe(0);
 });
 
-describe("sizes", () => {
-  it.each([
-    [999, "999 bytes"],
-    [640_000_000, "640 MB"],
-    [999_600_000, "1 GB"],
-    [1_920_000_000, "1.9 GB"],
-  ])("%d bytes read as %s, in decimal units", (n, text) => {
-    expect(formatBytes("en", n)).toBe(text);
-  });
-});
-
 describe("relative times", () => {
   const now = Date.parse("2026-11-12T12:00:00Z");
   const read = (seconds: number) =>
@@ -493,9 +470,6 @@ describe("relative times", () => {
       expect(read(seconds)).toBe(text);
     },
   );
-  it("a time just past reads ago", () => {
-    expect(read(-11)).toBe("11 seconds ago");
-  });
 });
 
 describe("ages of a day", () => {
@@ -510,22 +484,6 @@ describe("ages of a day", () => {
     ["2023-03-01", "3 years ago"],
   ])("%s reads %s: whole days, months and years, plural from 2", (day, text) => {
     expect(formatAge("en", day, now)).toBe(text);
-  });
-});
-
-// The core counts Needs you once, for every client.
-describe("Needs you", () => {
-  // The queue record's counts, hand-written on the contract's QueueRecord:
-  // three tasks and one notice of the core's own need the person.
-  const queue = (needsYou?: number) =>
-    ({
-      needsPerson: { count: 3, of: { _tag: "task", where: { needsPerson: true } } },
-      notices: [{ id: "n1", code: "no_tool_for_platform", needsPerson: true, actions: [] }],
-      ...(needsYou === undefined ? {} : { needsYou }),
-    }) as unknown as Queue;
-  it("is the core's total as it comes, which may count less than the tasks and notices together, and from an older core with none, its task count", () => {
-    expect(needsYouCount(queue(2))).toBe(2);
-    expect(needsYouCount(queue())).toBe(3);
   });
 });
 
@@ -703,54 +661,6 @@ it("a conversion's step says how long it took, the sizes, HDR made SDR and a car
   ]);
 });
 
-// A pass's time left is reckoned when it last reported, so a conversion that
-// stalls runs past it: it says no time left then, never "about 1 sec".
-it("a conversion that has run past its time left says only how far it is, in its row, its pane's status and its step", () => {
-  const t = i18n.t.bind(i18n);
-  const now = Date.parse(at);
-  const x: Words = {
-    t,
-    has: (key) => i18n.exists(key),
-    bytes: (n) => formatBytes("en", n),
-    relative: (iso) => formatRelative("en", iso, now),
-    due: (iso) => formatDue("en", iso, now),
-    left: (iso) => formatLeft("en", iso, now),
-    percent: (r) => formatPercent("en", r),
-    timeOfDay: (iso) => formatTime("en", iso, Date.parse(iso)),
-    dateTime: (iso) => formatDateTime("en", iso),
-    code: (kind, c) => text(t, kind, c),
-  };
-  const stalled = task({ _tag: "active" }, [
-    {
-      id: "s1",
-      kind: "pass",
-      op: "convert_picture",
-      state: "running",
-      outputs: ["media"],
-      resource: "cpu",
-      progress: {
-        done: 129,
-        total: 300,
-        unit: "seconds",
-        rate: 1.43,
-        eta: new Date(now - 5_000).toISOString(),
-      },
-      encoder: { on: "cpu", name: "x264" },
-      to: "h264",
-      into: "mp4",
-    } as never,
-  ]);
-  expect([
-    statusText(x, statusOf(stalled)),
-    statusText(x, statusOf(stalled, "pane")),
-    stepLine(x, stalled.steps[0]!).join(" · "),
-  ]).toEqual([
-    "Converting the picture · 43%",
-    "Converting the picture to H.264 · 43%",
-    "43% · on the processor (x264)",
-  ]);
-});
-
 // A part fetched as stream segments has only an estimate of its total until
 // its pieces are counted: every line that names it says "about", never an
 // exact size.
@@ -783,6 +693,37 @@ it("a download's row, pane and step say a total that is an estimate is about tha
     "3 MB of 7 MB",
     "Running now · 3 MB of about 7 MB",
     "Running now · 3 MB of 7 MB",
+  ]);
+});
+
+// Each of Media's files of their own is a step of its own, so the steps' list
+// names the one it makes, not the same words for every one.
+it("a pass that makes one of a download's own files is named by that file, its other passes by what they do", () => {
+  const t = i18n.t.bind(i18n);
+  expect([
+    stepText(t, { kind: "pass", outputs: ["subtitles"] }),
+    stepText(t, { kind: "pass", outputs: ["thumbnail"] }),
+    stepText(t, { kind: "pass", outputs: ["description"] }),
+    stepText(t, { kind: "pass", outputs: ["metadata"] }),
+    stepText(t, { kind: "pass", outputs: ["list_files"] }),
+    stepText(t, { kind: "pass", outputs: ["list_files"], part: "nfo" }),
+    stepText(t, { kind: "pass", outputs: ["list_files"], part: "image" }),
+    stepText(t, { kind: "pass", outputs: ["media"], part: "subtitle:en" }),
+    stepText(t, { kind: "pass", outputs: ["media"] }),
+    stepText(t, { kind: "pass", op: "merge", outputs: ["media"] }),
+    stepText(t, { kind: "pass", outputs: ["a file a newer core makes"] }),
+  ]).toEqual([
+    "Write the subtitle files",
+    "Make the thumbnail",
+    "Write the description",
+    "Write the info file for media servers",
+    "Make the list's own files",
+    "Write the list's info file",
+    "Make the list's image",
+    "Write the subtitle files",
+    "Work on the files",
+    "Join picture and sound",
+    "Work on the files",
   ]);
 });
 

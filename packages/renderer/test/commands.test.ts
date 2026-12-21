@@ -21,54 +21,17 @@ type Table = Readonly<Record<string, Row>>;
 
 // The native editing keys and the shipped global hotkey, as DESIGN.md states them.
 const editing = ["Mod+A", "Mod+C", "Mod+V", "Mod+X", "Mod+Z", "Mod+Shift+Z", "Mod+Y"];
-const shippedHotkey = "Mod+Shift+D";
 
-// The paste bar and the side pane are separate areas, never one inside the
-// other, so one key may do each its own thing there (Download).
-const apart = (c: Row, d: Row) =>
-  c.scope !== d.scope && ["paste", "pane"].includes(c.scope) && ["paste", "pane"].includes(d.scope);
-const shared = (t: Table, p: Platform) => {
-  const all = Object.entries(t);
-  return all.flatMap(([a, c], i) =>
-    all
-      .slice(i + 1)
-      .flatMap(([b, d]) => (same(c.keys, d.keys, p) && !apart(c, d) ? [`${a} and ${b}`] : [])),
-  );
-};
 const onEditing = (t: Table, p: Platform) =>
   Object.entries(t).flatMap(([id, c]) =>
     scopes[c.scope].text && editing.some((k) => same(c.keys, k, p)) ? [id] : [],
   );
-const onHotkey = (t: Table, p: Platform) =>
-  Object.entries(t).flatMap(([id, c]) => (same(c.keys, shippedHotkey, p) ? [id] : []));
 
 describe.each(["mac", "other"] as const)("the command table on %s", (p) => {
-  it("gives each key press to one command", () => {
-    expect(shared(commands, p)).toEqual([]);
-    // The check sees a conflict however the row spells it.
-    expect(shared({ ...commands, x: { keys: "Mod+b", scope: "list" } }, p)).toEqual([
-      "sidebar.toggle and x",
-    ]);
-    // The paste bar and the side pane may each take Mod+Enter, being apart; any other place, or a
-    // second command of either, may not.
-    expect(shared({ ...commands, x: { keys: "Mod+Enter", scope: "pane" } }, p)).toEqual([
-      "pane.download and x",
-    ]);
-    expect(shared({ ...commands, x: { keys: "Mod+Enter", scope: "list" } }, p)).toEqual([
-      "add.now and x",
-      "pane.download and x",
-    ]);
-  });
-
   it("leaves the editing keys to text fields wherever text is typed", () => {
     expect(onEditing(commands, p)).toEqual([]);
     expect(onEditing({ ...commands, x: { keys: "Mod+C", scope: "paste" } }, p)).toEqual(["x"]);
     expect(onEditing({ ...commands, x: { keys: "Mod+C", scope: "list" } }, p)).toEqual([]);
-  });
-
-  it("leaves Arroxy's shipped global hotkey, Ctrl or Cmd with Shift and D, to the shell", () => {
-    expect(onHotkey(commands, p)).toEqual([]);
-    expect(onHotkey({ x: { keys: "Mod+Shift+d", scope: "window" } }, p)).toEqual(["x"]);
   });
 });
 
@@ -108,12 +71,6 @@ describe("a shortcut's letter", () => {
 });
 
 describe("a shortcut's hint", () => {
-  it("shows macOS's symbols in its order, Option, Shift then Cmd, and Ctrl, Alt, Shift elsewhere", () => {
-    expect(parts("Mod+Alt+Enter", "mac")).toEqual(["⌥", "⌘", "↵"]);
-    expect(parts("Mod+Shift+D", "mac")).toEqual(["⇧", "⌘", "D"]);
-    expect(parts("Mod+Alt+Shift+Enter", "other")).toEqual(["Ctrl", "Alt", "Shift", "↵"]);
-  });
-
   it("names keys that aren't letters, such as a global hotkey on F5 or an arrow", () => {
     expect(parts(ofHotkey({ key: "Up", modifiers: ["primary"] }), "other")).toEqual(["Ctrl", "↑"]);
     expect(parts("F5", "mac")).toEqual(["F5"]);

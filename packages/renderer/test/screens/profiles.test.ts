@@ -388,7 +388,7 @@ test("Move up and Move down keep the profile's menu open, move it within its gro
   await p.keyboard.press("Escape");
   const video = group(list, "Video");
   await expect(video.getByRole("option").last().getByRole("img", { name: "Hidden" })).toBeVisible();
-  await video.getByRole("option", { name: /^480p video/ }).click();
+  await video.getByRole("option", { name: /^AV1 video/ }).click();
   await p.getByRole("button", { name: "More for this profile" }).click();
   expect(await down.getAttribute("aria-disabled")).toBe("true");
   expect(await up.getAttribute("aria-disabled")).not.toBe("true");
@@ -418,6 +418,24 @@ test("Move to group lists the groups, the profile's own picked, and moves the pr
   await group(await profiles(p), "For TVs")
     .getByRole("option", { name: /^480p video/ })
     .waitFor();
+});
+
+test("in a right-to-left window, the left arrow key opens Move to group and the right arrow key closes it", async () => {
+  const { page: p } = await journey(browser, "fresh", { locale: "ar-XB" });
+  const list = await profiles(p);
+  await list
+    .getByRole("option", { name: /480p video/ })
+    .first()
+    .click();
+  await p.getByRole("button", { name: "More for this profile" }).click();
+  const trigger = p.getByRole("menuitem", { name: "Move to group" });
+  await trigger.focus();
+  await p.keyboard.press("ArrowLeft");
+  const groups = p.getByRole("menuitemradio");
+  await expect(groups.first()).toBeFocused();
+  await p.keyboard.press("ArrowRight");
+  await expect(groups).toHaveCount(0);
+  await expect(trigger).toBeFocused();
 });
 
 test("New group in the list's foot is named in place, and a profile dragged onto its header goes into it, one dragged onto that profile's row goes before it there", async () => {
@@ -525,7 +543,7 @@ test("a closed group shows its header alone, an empty one counts 0, and a closed
   const { page: p } = await journey(browser, "fresh");
   let list = await profiles(p);
   await expect(header(p, "Yours")).toContainText("0");
-  await expect(header(p, "Video")).toHaveAccessibleName("Video 8");
+  await expect(header(p, "Video")).toHaveAccessibleName("Video 9");
   await expect(group(list, "Yours")).toHaveCount(0);
   await expect(header(p, "For TVs")).toHaveAttribute("aria-expanded", "true");
   await header(p, "For TVs").click();
@@ -1588,6 +1606,10 @@ test("a built-in profile's line under its name says what it makes, and says so w
   const lines = [
     [/^Best quality/, "The best picture and sound the site serves, in whatever format it comes."],
     [/^1080p video/, "The best picture up to 1080p, in whatever format the site serves."],
+    [
+      /^AV1 video/,
+      "Smaller files in AV1, at your default height. Converted where the site has none, which takes a while. Some devices can't play AV1.",
+    ],
     [/^720p for TVs/, "H.264 and AAC in MP4, up to 720p, plays on any TV."],
     [/^For sharing/, "H.264 and AAC in MP4, up to 720p, plays in every chat app."],
     [/^Audio only/, "The best sound the site serves, with no picture."],

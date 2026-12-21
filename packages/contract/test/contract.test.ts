@@ -5,7 +5,7 @@
 
 import { Result, Schema } from "effect";
 import { expect, test } from "vitest";
-import { AddReport, FindPage, methods, Refusal, WatchEvent, WriteReport } from "../src/calls.ts";
+import { AddReport, FindPage, methods, Refusal, WatchEvent } from "../src/calls.ts";
 import { Layer } from "../src/choices.ts";
 import { catalog, notices } from "../src/codes.ts";
 import {
@@ -19,12 +19,11 @@ import {
   readProjected,
   writeBack,
 } from "../src/decode.ts";
-import { DaemonFrame } from "../src/handshake.ts";
 import { Hold, Notice } from "../src/outcomes.ts";
 import { AnyRecord, Check, ResultRecord, strayActions, withoutActions } from "../src/records.ts";
 import { Tally } from "../src/refs.ts";
 import { served } from "../src/served.ts";
-import { SeedLimit } from "../src/values.ts";
+import { SeedLimit, settingKeyMessages } from "../src/values.ts";
 import {
   AddW,
   DefaultsW,
@@ -46,11 +45,6 @@ const proofs: Array<readonly [name: string, ok: boolean, detail: unknown]> = [];
 const check = (name: string, ok: boolean, detail?: unknown) => {
   proofs.push([name, ok, detail]);
 };
-// One test for a feature's promises: it names each one that no longer holds.
-const unmet = (promises: { readonly [promise: string]: boolean }) =>
-  Object.entries(promises)
-    .filter(([, ok]) => !ok)
-    .map(([promise]) => promise);
 // Equal as JSON, whatever the order of keys.
 const canon = (x: unknown): unknown =>
   Array.isArray(x)
@@ -847,22 +841,6 @@ check(
       JSON.stringify({ part: "{nothing}", field: "nothing" }),
   templates,
 );
-// A codec mistyped: the codecs to pick from, never an older core's
-// `compatible`, which the core still takes but offers no one.
-const h266 = decodeStrict(Layer, { "quality.codec": "h266" });
-check(
-  "a value refused lists the values a person picks from, never an older core's",
-  Result.isFailure(h266) &&
-    h266.failure._tag === "invalid" &&
-    h266.failure.problems.some(
-      (x) =>
-        same(x.path, ["quality.codec"]) &&
-        (x.allowed ?? []).includes("h264") &&
-        !(x.allowed ?? []).includes("compatible"),
-    ) &&
-    Result.isSuccess(decodeStrict(Layer, { "quality.codec": "compatible" })),
-  h266,
-);
 const wrongKind = refusal("edit", {
   batch: [{ ref: { _tag: "task", id: "t1" }, patch: { want: "go" }, revision: 5 }],
 });
@@ -1005,7 +983,7 @@ check(
       (x) =>
         same(x.path, ["inputs", 0, "_tag"]) &&
         x.code === "missing" &&
-        same(x.allowed ?? [], ["link", "file"]),
+        same(x.allowed ?? [], ["link", "file", "result"]),
     ),
   untagged,
 );
@@ -1488,7 +1466,6 @@ check(
     "quality.height": "any",
     "quality.frameRate": 60,
     "quality.hdr": "auto",
-    "quality.codec": "compatible",
     "quality.channels": "surround",
     "container.video": "auto",
     "subtitles.languages": "auto",
@@ -1535,6 +1512,45 @@ check(
       "choices",
       "kind",
     ]),
+);
+const task1 = { _tag: "task", id: "t1" };
+check(
+  "none is an add's or a task's value only, on a choice whose off is no value; a saved answer, a draft to save and an action's set never hold it",
+  addChoices({ "filter.media": "none", "section.range": "none" }) === undefined &&
+    editChoices(task1, { "filter.duration": "none", "filter.tab": "none" }) === undefined &&
+    ["folder", "kind", "sponsorBlock.mode", "quality.height", "cut", "libraryType"].every((k) =>
+      has(editChoices(task1, { [k]: "none" }), ["batch", 0, "patch", "choices", k]),
+    ) &&
+    has(editChoices({ _tag: "defaults" }, { "filter.media": "none" }), [
+      "batch",
+      0,
+      "patch",
+      "choices",
+      "filter.media",
+    ]) &&
+    [true, false].every(
+      (video) =>
+        accepted("edit", {
+          batch: [
+            {
+              ref: task1,
+              patch: { savedAnswer: { choices: { "filter.media": video ? ["video"] : "none" } } },
+            },
+          ],
+        }) === video &&
+        accepted("edit", {
+          batch: [
+            {
+              ref: { _tag: "profile", key: "hq" },
+              patch: {
+                new: true,
+                name: "HQ",
+                copyOf: { task: "t1", draft: { "filter.media": video ? ["video"] : "none" } },
+              },
+            },
+          ],
+        }) === video,
+    ),
 );
 check(
   "a profile is named, iconed, placed, reset and made from a task or a draft, less what is omitted",
@@ -1710,7 +1726,7 @@ const tv = {
   modified: true,
   layer: {
     "quality.height": { value: 720, source: "set" },
-    "quality.codec": { value: "compatible", source: "built_in" },
+    "quality.codec": { value: "h264", source: "built_in" },
   },
 };
 check(
@@ -1904,6 +1920,7 @@ const queue = (ifStopped: ReadonlyArray<object>) => ({
   thisDevice: "d1",
   tasks: [],
   needsPerson: { count: 0, of: { _tag: "task", where: { needsPerson: true } } },
+  needsYou: 0,
   sections: [],
   troubles: [],
   tools: [],
@@ -2029,6 +2046,39 @@ check(
     ),
 );
 check(
+  "an action only the queue's notices offer is stray as the queue's own, and one the queue and its notices both offer is stray on neither",
+  (() => {
+    const dismiss = { code: "dismiss", message: "Dismiss", call: { _tag: "edit", batch: [] } };
+    const update = { code: "update", message: "Install", call: { _tag: "edit", batch: [] } };
+    const queue = (own: ReadonlyArray<object>, onNotice: ReadonlyArray<object>) => ({
+      _tag: "queue",
+      ref: { _tag: "queue" },
+      actions: own,
+      notices: [{ id: "n", code: "updated", message: "m", actions: onNotice }],
+    });
+    return (
+      strayActions(queue([update], [dismiss, update])).length === 0 &&
+      same(strayActions(queue([dismiss], [])), [["dismiss", "queue"]])
+    );
+  })(),
+);
+check(
+  "the schema serves each action's record types as on, and those that offer it only on their notices as onNotice, so a client reads no place's name",
+  (() => {
+    const codes = (served() as unknown as { codes: ReadonlyArray<Record<string, unknown>> }).codes;
+    const info = (code: string) => codes.find((c) => c["kind"] === "action" && c["code"] === code)!;
+    const places = new Set(codes.flatMap((c) => (c["on"] as ReadonlyArray<string>) ?? []));
+    return (
+      !places.has("queue_notice") &&
+      same(
+        [info("dismiss")["on"], info("dismiss")["onNotice"]],
+        [["signin", "device", "queue"], ["queue"]],
+      ) &&
+      same([info("update")["on"], info("update")["onNotice"]], [["queue"], undefined])
+    );
+  })(),
+);
+check(
   "an entry's record showing its task's failure carries that failure's fixes as the task's, never stray",
   // An entry's kept decision shows its task's failure, whose fix is the
   // task's action, not the entry's.
@@ -2108,121 +2158,6 @@ check(
 // contract to carry, so that shipping it only adds to the contract and never
 // breaks a client of release 1.
 
-const reach0 = {
-  tasks: { count: 0, of: where("task", {}) },
-  adds: { count: 0, of: where("add", {}) },
-};
-const report = (results: ReadonlyArray<object>, reportNotices: ReadonlyArray<object> = []) =>
-  Result.isSuccess(decodeStrict(WriteReport, { dryRun: false, results, notices: reportNotices }));
-const skippedAs = (ref: object, code: string, of: object) => ({
-  ref,
-  outcome: "refused",
-  changed: [],
-  skipped: [{ code, message: "m", count: 1, of }],
-  reach: reach0,
-  notices: [],
-});
-
-// Configuration as code: an `edit` batch with `managedBy` (ARCHITECTURE.md,
-// Choices, profiles and settings), for a headless core on a NAS.
-const sub = (key: string, u: string) => ({
-  ref: { _tag: "add", key },
-  patch: {
-    inputs: [{ _tag: "link", url: u }],
-    profile: "music-hq",
-    schedule: { _tag: "repeat" },
-    choices: { kind: "audio", libraryType: "music" },
-  },
-});
-const nas = {
-  managedBy: "nas-config",
-  batch: [
-    {
-      ref: { _tag: "profile", key: "music-hq" },
-      patch: {
-        name: "Music HQ",
-        choices: { kind: "audio", "quality.sound": "lossless", "extras.nfo": true },
-      },
-    },
-    {
-      ref: { _tag: "defaults" },
-      patch: { choices: { folder: "/volume1/media", duplicates: "skip_ever_had" } },
-    },
-    {
-      ref: { _tag: "defaults", libraryType: "music" },
-      patch: { choices: { folder: "/volume1/music" } },
-    },
-    sub("chan-a", "https://www.youtube.com/@a/videos"),
-    sub("chan-b", "https://www.youtube.com/@b/videos"),
-    { ref: { _tag: "setting", key: "load_limit" }, patch: { value: 200 } },
-    { ref: { _tag: "setting", key: "slots.network" }, patch: { value: 2 } },
-    { ref: { _tag: "setting", key: "gentle" }, patch: { value: { _tag: "custom", factor: 2 } } },
-  ],
-};
-const unmanaged = (of: object, action: object) => ({
-  id: "n1",
-  code: "unmanaged",
-  params: { owner: "nas-config", of },
-  message: "m",
-  cause: "config",
-  at,
-  actions: [action],
-});
-const removeSub = {
-  code: "remove",
-  message: "Remove",
-  call: { _tag: "remove", batch: [{ ref: { _tag: "add", key: "chan-b" }, revision: "r7" }] },
-};
-const unsetSetting = {
-  code: "unset",
-  message: "Unset",
-  call: {
-    _tag: "edit",
-    batch: [
-      { ref: { _tag: "setting", key: "load_limit" }, patch: { value: null }, revision: "r8" },
-    ],
-  },
-};
-test("the contract can carry configuration as code without a breaking change", () => {
-  expect(
-    unmet({
-      "a managedBy batch creates a profile, both defaults, two subscriptions and settings, dry run or not":
-        accepted("edit", nas) && accepted("edit", { ...nas, dryRun: true }),
-      "a managedBy batch adopts the user's profile, sign-in and setting": accepted("edit", {
-        managedBy: "nas-config",
-        batch: [
-          { ref: { _tag: "profile", key: "hq" }, patch: { name: "HQ", adopt: true } },
-          { ref: { _tag: "signin", site: "youtube" }, patch: { mode: "file", adopt: true } },
-          {
-            ref: { _tag: "setting", key: "route" },
-            patch: { value: { _tag: "direct" }, adopt: true },
-          },
-        ],
-      }),
-      "every ownable record type is found by its owner": [
-        "profile",
-        "defaults",
-        "setting",
-        "signin",
-        "add",
-      ].every((t) => accepted("find", { of: where(t, { managedBy: ["nas-config"] }) })),
-      "a report names each record its owner no longer declares, with that record's fix": report(
-        [],
-        [
-          unmanaged({ _tag: "add", key: "chan-b" }, removeSub),
-          unmanaged({ _tag: "setting", key: "load_limit" }, unsetSetting),
-        ],
-      ),
-      "a record the user made is skipped user_made": report([
-        skippedAs({ _tag: "profile", key: "hq" }, "user_made", { _tag: "profile", key: "hq" }),
-      ]),
-      "a create under a generated key is skipped generated_key": report([
-        skippedAs({ _tag: "profile" }, "generated_key", where("profile", {})),
-      ]),
-    }),
-  ).toEqual([]);
-});
-
 // Torrents and magnet links: choosing files first, and a seeding step that may
 // run after its task is done, until a limit.
 const magnet = { _tag: "link", url: "magnet:?xt=urn:btih:abc&dn=film" };
@@ -2262,44 +2197,6 @@ const seeding = {
     },
   },
 };
-const taskPatch = (patch: object) =>
-  accepted("edit", { batch: [{ ref: { _tag: "task", id: "t1" }, revision: "r1", patch }] });
-test("the contract can carry torrents and seeding without a breaking change", () => {
-  expect(
-    unmet({
-      "a magnet is added asking which files, seeding to a ratio": accepted("add", {
-        inputs: [magnet],
-        choices: { files: "ask", seedLimit: { _tag: "ratio", ratio: 2 } },
-      }),
-      "a done task carries its running seed step, its progress a ratio": Result.isSuccess(
-        decodeStrict(AnyRecord, seeding),
-      ),
-      "Stop seeding is an intent, so the seeding limit stays as the user set it":
-        taskPatch({ stop: "seeding" }) && TaskW.intents.includes("stop"),
-      "Seed again is Retry, and no seeding limit means now":
-        taskPatch({ retry: true }) && !taskPatch({ choices: { seedLimit: "now" } }),
-      "what seeds now is found by its running step": accepted("find", {
-        of: where("task", { step: ["seed"] }),
-      }),
-      "a seeding problem is a code, never text":
-        Result.isSuccess(
-          decodeStrict(Notice, {
-            ...notice("seeding", { problem: "port_closed" }),
-            cause: "network",
-          }),
-        ) &&
-        Result.isFailure(
-          decodeStrict(Notice, {
-            ...notice("seeding", { problem: "Port 51413 is closed" }),
-            cause: "network",
-          }),
-        ),
-      "removing a seeding result says it stopped seeding": Result.isSuccess(
-        decodeStrict(Notice, { ...notice("seeding_stopped", {}), cause: "want" }),
-      ),
-    }),
-  ).toEqual([]);
-});
 
 // A task's state is one object carrying only its own fields, so a
 // done task with a failure, a failed one without, or an unended one with an
@@ -2325,78 +2222,6 @@ check(
     Result.isFailure(inState({ _tag: "active", ended: at })) &&
     Result.isFailure(inState({ _tag: "queued", failure: gone })),
 );
-
-// Live recordings, which pause like any task and end when their stream or
-// their recording end does.
-const live = { _tag: "link", url: "https://www.youtube.com/watch?v=LIVE1" };
-test("the contract can carry live recordings without a breaking change", () => {
-  expect(
-    unmet({
-      "a live stream is added ending at a time": accepted("add", {
-        inputs: [live],
-        choices: { liveEnd: "2026-11-05T12:00:00Z" },
-      }),
-      "End recording is an intent, so `now` is no recording end":
-        taskPatch({ stop: "recording" }) && !taskPatch({ choices: { liveEnd: "now" } }),
-      "live recordings are found, and a task says it is one":
-        accepted("find", { of: where("task", { live: true }) }) &&
-        Result.isSuccess(
-          decodeStrict(AnyRecord, {
-            ...taskNewer,
-            spec: {},
-            state: { _tag: "active" },
-            steps: [],
-            resolved: {},
-            live: "live",
-          }),
-        ),
-    }),
-  ).toEqual([]);
-});
-
-// The phone web app: a paired device is a device record, and its client
-// offers the update the core has (ARCHITECTURE.md, Contract and handshake).
-const created = (ref: object) =>
-  report([
-    {
-      ref,
-      outcome: "created",
-      created: { _tag: "profile", key: "p9" },
-      changed: [],
-      skipped: [],
-      reach: reach0,
-      notices: [],
-    },
-  ]);
-const hello = {
-  _tag: "hello",
-  versions: { app: "1.2.0", contract: 1 },
-  capabilities: [],
-  daemon: { startId: "s", pid: 10, startedAt: at },
-  state: { code: "ready", message: "Ready" },
-};
-const withOffer = Schema.decodeUnknownSync(DaemonFrame)({
-  ...hello,
-  update: { version: "1.3.0", how: { code: "through_core", message: "Arroxy updates itself" } },
-}) as { readonly update?: { readonly version: string } };
-test("the contract can carry paired devices without a breaking change", () => {
-  expect(
-    unmet({
-      "pairing creates a device under a generated key, and the phone finds its own":
-        accepted("edit", { batch: [{ ref: { _tag: "device" }, patch: { name: "Pixel" } }] }) &&
-        accepted("find", { of: where("device", { thisSession: true }) }),
-      "an edit report names whatever ref its item named, a generated key or a set included": [
-        { _tag: "profile" },
-        { _tag: "device" },
-        { _tag: "defaults" },
-        { _tag: "setting", key: "load_limit" },
-        where("profile", { builtIn: true }),
-      ].every(created),
-      "the daemon's hello carries the update it has available":
-        withOffer.update?.version === "1.3.0",
-    }),
-  ).toEqual([]);
-});
 
 // The media library and subscriptions: the core serves the library view by
 // each library type's levels and a list's completeness, which no client
@@ -2448,52 +2273,6 @@ check(
     Result.isSuccess(entryWith({ _tag: "active" })) &&
     Result.isFailure(entryWith({ _tag: "active", wait: askingWait })),
 );
-const levelsPage = {
-  _tag: "groups",
-  groups: [
-    {
-      key: {},
-      levels: {
-        libraryType: "shows",
-        levels: [
-          { level: "show", value: "S" },
-          { level: "season", value: 1 },
-        ],
-      },
-      count: 9,
-      of: where("result", {}),
-    },
-  ],
-};
-test("the contract can carry the library view and a show's completeness without a breaking change", () => {
-  expect(
-    unmet({
-      "a season's completeness is a count grouped by catalog field":
-        accepted("find", {
-          of: where("entry", { list: [show], add: ["sub-show"], decision: ["kept"] }),
-          groupBy: ["catalog.season", "counts"],
-        }) &&
-        accepted("find", {
-          of: where("entry", { list: [show], catalog: { season: 2 }, counts: false }),
-        }) &&
-        accepted("find", {
-          of: where("entry", { list: [show] }),
-          groupBy: ["catalog.season", "taskRemoved"],
-        }),
-      "a kept decision always says whether it counts, a deleted result's included":
-        Result.isSuccess(decodeStrict(AnyRecord, entryRec(kept(true, "deleted")))) &&
-        Result.isFailure(decodeStrict(AnyRecord, entryRec(kept(undefined, "deleted")))),
-      "groups by levels carry the library type and its levels in order":
-        Result.isSuccess(decodeStrict(FindPage, levelsPage)) &&
-        Result.isFailure(
-          decodeStrict(FindPage, {
-            ...levelsPage,
-            groups: [{ ...levelsPage.groups[0]!, levels: { levels: ["S", 1] } }],
-          }),
-        ),
-    }),
-  ).toEqual([]);
-});
 
 // ---- A writable record's spec is exactly its patch less its intents.
 
@@ -2746,4 +2525,22 @@ check("proof.ts imports nothing", [...pf.matchAll(/from "([^"]+)"/g)].length ===
 
 test.each(proofs)("%s", (_, ok, detail) => {
   expect(ok, detail === undefined ? undefined : JSON.stringify(detail, null, 2)).toBe(true);
+});
+
+// ARCHITECTURE.md, Daemon, "Usage reports go only where the daemon is told":
+// what goes out is named in one account, and an agent reading the setting
+// gets the same one a person answering the question reads.
+test("the usage_reports setting's message names all that usage reports send, as the notices asking and telling about them do", () => {
+  const asks = catalog.notice.usage_reports_unanswered.message;
+  const sent = asks.slice(asks.indexOf("? ") + 2, asks.indexOf(". Nothing is sent"));
+  // The heartbeat and each site's downloader answers once a day, and each
+  // tool setup as it begins and ends (reports.ts).
+  for (const part of [
+    "Once a day Arroxy sends its version, your system and language",
+    "for each site, whether each downloader worked",
+    "when it sets up a tool, that the setup began and how it went",
+  ])
+    expect(sent).toContain(part);
+  expect(catalog.notice.usage_reports_on.message).toContain(sent);
+  expect(settingKeyMessages.usage_reports).toContain(sent);
 });

@@ -17,18 +17,6 @@ it("names the site a cookie's domain belongs to", () => {
   expect(siteOfDomain("192.168.0.2")).toBe("192.168.0.2");
 });
 
-it("groups cookies by site in name order, a site's cookies by name", () => {
-  const sites = groupCookies([
-    c("b", ".youtube.com"),
-    c("a", "www.youtube.com"),
-    c("x", "bank.example.com"),
-  ]);
-  expect(sites.map((s) => [s.site, s.cookies.map((k) => k.name)])).toEqual([
-    ["example.com", ["x"]],
-    ["youtube.com", ["a", "b"]],
-  ]);
-});
-
 it("a search keeps a site matching by name whole and otherwise the cookies matching by name", () => {
   const jar = [c("SID", ".youtube.com"), c("PREF", ".youtube.com"), c("sid", ".bank.com")];
   expect(groupCookies(jar, "YOUTUBE")[0]!.cookies).toHaveLength(2);

@@ -1,7 +1,7 @@
 // The yt-dlp downloader: the catch-all for every http(s) link, and the
 // video and sound downloader the site rules route known sites to.  Each call
 // runs one yt-dlp process: the probe dumps the item's info (`-J`), which is
-// kept, cookies stripped, as the offer's data; the fetch feeds that info
+// kept as the offer's data, holding no sign-in; the fetch feeds that info
 // back (`--load-info-json`) and downloads each picked format to its own
 // file, never merging, since merging is Media's pass, with a run of its own
 // for the subtitle tracks and one for the thumbnail.  yt-dlp resumes on its
@@ -58,16 +58,22 @@ import * as os from "node:os";
 import * as path from "node:path";
 
 import { Deferred, Duration, Effect, Exit, FileSystem, Option, type Scope, Stream } from "effect";
+import { HttpClientRequest } from "effect/http";
 import {
   type Downloader,
   type DownloaderReport,
   type Instance,
+  type Playable,
+  type PlayableFile,
+  type PlayableList,
+  type PlayIndex,
   type ProbeReport,
   type RequestCount,
   requestCount,
   subtitlePartId,
 } from "@arroxy/engine/downloader";
 import { instantOf, staleAtOfUrls } from "@arroxy/engine/expiry";
+import { unresolvedIn, unresolvedWords } from "@arroxy/engine/unresolved";
 import { audioCodec, languageTag, partId, videoCodec } from "@arroxy/engine/media";
 import {
   HEAD_BYTES,
@@ -118,6 +124,7 @@ import {
   type ToolRef,
   type Walk,
 } from "@arroxy/engine/values";
+import { parseYoutubeLink, youtubeListKind } from "@arroxy/youtube-links/links";
 
 type Obj = { readonly [k: string]: Json };
 
@@ -133,9 +140,13 @@ export interface ErrorRule {
   readonly match: RegExp;
   readonly code: string;
   readonly outcome: "gone" | DownloaderClass;
-  // The matched ERROR line is the error's `raw`, where the code alone loses
-  // what the site said, such as which status.
+  // The matched ERROR line is the error's `raw`, without yt-dlp's advice
+  // about its own flags, where the code alone loses what the site said, such
+  // as which status, or its own words for turning a run away.
   readonly keepsLine?: true;
+  // The kept line is the site's words for refusing or turning a run away,
+  // which the error passes on as its `said`.
+  readonly said?: true;
 }
 
 const final = { _tag: "final" } as const;
@@ -148,6 +159,7 @@ const backoff = { _tag: "backoff" } as const;
 const noAnswer = { _tag: "backoff", noAnswer: true } as const;
 const reprobe = { _tag: "reprobe" } as const;
 const cooldown = { _tag: "cooldown", on: "site" } as const;
+const blocked = { ...cooldown, blocked: true } as const;
 
 // Read top to bottom; the first row matching any ERROR line wins, so a
 // specific message sits above the general one it also matches ("Sign in
@@ -184,6 +196,13 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
   // YouTube's country block on a rights holder's claim, which says
   // "copyright" but leaves the video up elsewhere.
   { match: /blocked it in your country/i, code: "blocked_in_country", outcome: final },
+  // YouTube's answer for a live stream that has ended while it makes the
+  // recording (live_status post_live), which it gives no time for.
+  {
+    match: /live stream recording is not available/i,
+    code: "live_processing",
+    outcome: { _tag: "not_yet", liveRecording: true },
+  },
   {
     match: /Premieres? (?:in|will begin)|live event will begin/i,
     code: "upcoming",
@@ -201,6 +220,8 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
     match: /caused by Cloudflare anti-bot challenge/i,
     code: "challenge",
     outcome: botCheck,
+    keepsLine: true,
+    said: true,
   },
   // Bandcamp's own challenge page, met after its extractor already went
   // out as a browser (bandcamp.py's `_download_webpage`), refuses the client
@@ -209,6 +230,8 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
     match: /Got client challenge webpage response/i,
     code: "challenge",
     outcome: botCheck,
+    keepsLine: true,
+    said: true,
   },
   {
     match: /members[- ]only|Join this channel/i,
@@ -221,6 +244,8 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
     match: /Sign in to confirm you.?re not a bot/i,
     code: "bot_check",
     outcome: turnedAway,
+    keepsLine: true,
+    said: true,
   },
   // Reddit's, for the page that answers its API with a block, which an
   // anonymous visitor meets from any address (2026-11-29); a signed-in
@@ -233,6 +258,8 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
       /Sign in to confirm|only available for registered users|login required|Account authentication is required|You need to log in|only works when logged-in/i,
     code: "sign_in",
     outcome: refused,
+    keepsLine: true,
+    said: true,
   },
   {
     match: /Unsupported URL/i,
@@ -276,11 +303,29 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
     code: "media_url_refused",
     outcome: reprobe,
   },
-  // The site refusing its own page or API, as a bot wall does.
+  // The site turning this connection away while it isn't signed in: a 412
+  // to its page, which yt-dlp calls "blocked by server" (bilibili.py,
+  // 2026.11.23) and which Bilibili's cookies pass (yt-dlp issue 14830), so
+  // the ladder asks for a sign-in, saying the connection was turned away.
   {
-    match: /Unable to download (?!video data)[^:]*: HTTP Error 403/i,
+    match:
+      /Unable to download (?![^:]*(?:video data|manifest))[^:]*: HTTP Error 412|Request is blocked by server/i,
+    code: "page_turned_away",
+    outcome: turnedAway,
+    keepsLine: true,
+    said: true,
+  },
+  // The site refusing this network: its own page or API answering 403, as a
+  // site that blocks VPN, proxy or data-centre addresses answers every page
+  // (Rumble, 2026-12-18), or yt-dlp saying so of a 403 (vimeo.py,
+  // 2026.11.23: "If you are using a data center IP or VPN/proxy, your IP
+  // may be blocked"), not its TLS-fingerprint advice.  A manifest's 403
+  // is the network's, below, as its 401 and other 4xx are.
+  {
+    match:
+      /Unable to download (?![^:]*(?:video data|manifest))[^:]*: HTTP Error 403|Got HTTP Error 403\b.*your IP may be blocked/i,
     code: "page_refused",
-    outcome: cooldown,
+    outcome: blocked,
   },
   // A 401 on a page or an API with no reason: the site wants credentials,
   // which a sign-in may give.
@@ -308,11 +353,18 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
   { match: /HTTP Error 5\d\d/i, code: "unavailable", outcome: backoff },
   // Any other status a download got, as a 408 or a manifest's 404.
   { match: /Unable to download[^:]*: HTTP Error \d{3}/i, code: "network", outcome: backoff },
-  // A request that got no answer: no name, no listener, no connection, or
+  // A name that didn't resolve (`@arroxy/engine/unresolved`): a host that
+  // doesn't exist, or no network.
+  {
+    match: unresolvedWords,
+    code: "unresolved",
+    outcome: { _tag: "backoff", noAnswer: true, unresolved: {} },
+  },
+  // Any other request that got no answer: no listener, no connection, or
   // one cut short, as a network that blocks the site does.
   {
     match:
-      /timed out|Connection (?:reset|refused|aborted)|Remote end closed|IncompleteRead|name resolution|Name or service not known|nodename nor servname|getaddrinfo failed|Network is unreachable|EOF occurred|<urlopen error/i,
+      /timed out|Connection (?:reset|refused|aborted)|Remote end closed|IncompleteRead|name resolution|Network is unreachable|EOF occurred|<urlopen error/i,
     code: "network",
     outcome: noAnswer,
   },
@@ -328,7 +380,7 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
 const engineError = (
   code: string,
   cls: DownloaderClass,
-  extra: { readonly params?: Obj; readonly raw?: string } = {},
+  extra: { readonly params?: Obj; readonly raw?: string; readonly said?: string } = {},
 ): DownloaderError => ({ _tag: "engine_error", code, class: cls, ...extra });
 
 // yt-dlp's ERROR lines, whole.  A download error starts with a carriage
@@ -353,9 +405,12 @@ const RAW_LINES = 8;
 // "Error opening input file" line, which must not push the reason out.
 const RAW_LINE_CHARS = 300;
 // yt-dlp ends a sign-in error with advice about its own command-line flags
-// and wiki, which is no Arroxy command: `raw` is what it said without it.
+// ("Use --cookies-from-browser or --cookies for the authentication", or
+// Vimeo's longer list of them) and wiki, and Cloudflare's challenge with how
+// to install its impersonation and pass a flag, none of which is an Arroxy
+// command: `raw` is what it said without it.
 const FLAG_ADVICE =
-  /\s*Use --cookies-from-browser or --cookies for the authentication\.\s*See\s+\S+\s+for how to manually pass cookies\.?(?:\s*Also see\s+\S+\s+for tips on effectively exporting YouTube cookies)?/g;
+  /\s*Use --(?:cookies|username|netrc)[^.]*\.(?:\s*See\s+\S+\s+for how to manually pass cookies\.?)?(?:\s*Also see\s+\S+\s+for tips on effectively exporting YouTube cookies\.?)?|;\s*see\s+\S+\s+for how to install the required impersonation dependency[\s\S]*$/g;
 export const classify = (stderr: ReadonlyArray<string>): DownloaderError => {
   const errors = errorLines(stderr);
   const rule = errorTable.find((r) => errors.some((l) => r.match.test(l)));
@@ -379,8 +434,20 @@ export const classify = (stderr: ReadonlyArray<string>): DownloaderError => {
     });
   }
   if (rule.outcome === "gone") return { _tag: "gone" };
-  const line = rule.keepsLine ? errors.find((l) => rule.match.test(l)) : undefined;
-  return engineError(rule.code, rule.outcome, line === undefined ? {} : { raw: line });
+  if (rule.outcome._tag === "backoff" && rule.outcome.unresolved !== undefined) {
+    const named = errors.map(unresolvedIn).find((c) => c?.unresolved?.host !== undefined);
+    return engineError(rule.code, named ?? rule.outcome);
+  }
+  const line = rule.keepsLine
+    ? errors.find((l) => rule.match.test(l))?.replace(FLAG_ADVICE, "")
+    : undefined;
+  if (line === undefined) return engineError(rule.code, rule.outcome);
+  // The site's words: the line without `ERROR:`, the extractor's `[name]`
+  // and the item's id before it.
+  const said = rule.said
+    ? line.replace(/^ERROR:\s*(?:\[[^\]]*\]\s*)?(?:[^\s:]+:\s+)?/, "").trim()
+    : "";
+  return engineError(rule.code, rule.outcome, { raw: line, ...(said === "" ? {} : { said }) });
 };
 
 // ---- Running yt-dlp.
@@ -971,7 +1038,7 @@ const stillsOf = (info: Obj): ReadonlyArray<Still> =>
   });
 // What an item of pictures keeps, which a fetch loads: each picture's id and
 // its original size, under the post's own fields.
-const stillsData = (info: Obj, stills: ReadonlyArray<Still>, version: string): Obj => {
+const stillsData = (info: Obj, stills: ReadonlyArray<Still>, dump: Dump): Obj => {
   const first = objs(info, "entries")[0] ?? info;
   const post = compact<Obj>({
     _type: "playlist",
@@ -993,7 +1060,7 @@ const stillsData = (info: Obj, stills: ReadonlyArray<Still>, version: string): O
       thumbnails: [s.thumbnail],
     })),
   });
-  return keptData(post, version);
+  return keptData(post, dump);
 };
 const stillsOffer = (info: Obj, link: string, stills: ReadonlyArray<Still>): Offer => {
   const first = objs(info, "entries")[0] ?? info;
@@ -1017,12 +1084,6 @@ const stillsOffer = (info: Obj, link: string, stills: ReadonlyArray<Still>): Off
   });
 };
 
-// The offer of an info dict that names one item.  A codec yt-dlp leaves
-// unset is unknown, not absent, as its own format selection reads it, so a
-// direct link's one format carries a picture and a sound part until
-// Media's inspect says what the file holds.  The formats keep yt-dlp's
-// order, its default sort with the extractor's own fields, best last, which
-// is the site's order the planner reads: a probe never passes `-S`.
 // One sound track as its formats mark it, each mark from any of them.
 interface SoundTrack {
   readonly language: string;
@@ -1068,7 +1129,58 @@ const filledSound = (info: Obj): ((f: Obj) => Obj) => {
   };
 };
 
-const offerOf = (info: Obj, link: string, route: Route): Offer => {
+// What YouTube says a sound format's track is, from the content tags on
+// its link: `original`, `dubbed`, or `dubbed-auto` for an AI dub.  A direct
+// copy's link has them in its query (`xtags=acont%3Ddubbed-auto%3Alang%3Dde-DE`),
+// a streamed copy's among the `;`-joined params of a path segment
+// (`sgoap/…%3Bxtags%3Dacont%3Ddubbed-auto:lang%3Dde-DE`).  yt-dlp 2026.11.23
+// copies none of it into a field.
+const contentOf = (f: Obj): string | undefined => {
+  let link: URL;
+  try {
+    link = new URL(str(f, "url") ?? "");
+  } catch {
+    return undefined;
+  }
+  const tags =
+    link.searchParams.get("xtags") ??
+    link.pathname
+      .split("/")
+      .flatMap((segment) => {
+        try {
+          return decodeURIComponent(segment).split(";");
+        } catch {
+          return [];
+        }
+      })
+      .find((p) => p.startsWith("xtags="))
+      ?.slice("xtags=".length);
+  return tags
+    ?.split(":")
+    .find((t) => t.startsWith("acont="))
+    ?.slice("acont=".length);
+};
+
+// A file of an archive.org item by its own link, as a link to it names it:
+// archiveorg.py gives its files none of their own and the id
+// `<identifier>/<file>`, and yt-dlp hands each the item's page as its
+// `webpage_url`, so an offer of the file would name the item.
+const archivedLink = (info: Obj): string | undefined => {
+  const id = str(info, "id");
+  return str(info, "extractor_key") === "ArchiveOrg" && id?.includes("/") === true
+    ? `https://archive.org/details/${id.split("/").map(encodeURIComponent).join("/")}`
+    : undefined;
+};
+
+/**
+ * The offer of an info dict that names one item.  A codec yt-dlp leaves
+ * unset is unknown, not absent, as its own format selection reads it, so a
+ * direct link's one format carries a picture and a sound part until
+ * Media's inspect says what the file holds.  The formats keep yt-dlp's
+ * order, its default sort with the extractor's own fields, best last, which
+ * is the site's order the planner reads: a probe never passes `-S`.
+ */
+export const offerOf = (info: Obj, link: string, route: Route): Offer => {
   const formats: Array<Format> = [];
   const sounds = new Map<string, SoundTrack>();
   let picture = false;
@@ -1097,14 +1209,15 @@ const offerOf = (info: Obj, link: string, route: Route): Offer => {
         aiDubbed: false,
         audioDescription: false,
       };
-      // A track's labels from any of its formats: YouTube notes an AI dub
-      // only on its streamed copies, and yt-dlp names a described track's
-      // language `<code>-desc`.
+      // A track's labels from any of its formats: YouTube tags an AI dub on
+      // its copies' links (`contentOf`), older yt-dlp noted it only on the
+      // streamed copies, and yt-dlp names a described track's language
+      // `<code>-desc`.
       sounds.set(sound, {
         language,
         original: seen.original || preference >= ORIGINAL_PREFERENCE || /\boriginal\b/i.test(note),
         isDefault: seen.isDefault || preference === DEFAULT_PREFERENCE || /\(default\)/i.test(note),
-        aiDubbed: seen.aiDubbed || /dubbed-auto/i.test(note),
+        aiDubbed: seen.aiDubbed || /dubbed-auto/i.test(note) || contentOf(f) === "dubbed-auto",
         audioDescription: seen.audioDescription || language.endsWith("-desc"),
       });
       carries.push(sound);
@@ -1180,7 +1293,7 @@ const offerOf = (info: Obj, link: string, route: Route): Offer => {
   ];
 
   return compact<Offer>({
-    link: str(info, "webpage_url") ?? link,
+    link: archivedLink(info) ?? str(info, "webpage_url") ?? link,
     siteId: siteIdOf(info),
     catalog: catalogOf(info),
     parts,
@@ -1199,23 +1312,49 @@ const offerOf = (info: Obj, link: string, route: Route): Offer => {
 const credential =
   /^(?:cookie|authorization|proxy-authorization)$|(?:^|-)(?:auth|token|api-?key|secret|csrf|xsrf)/i;
 
-// The info with every cookie the site set and every credential the requests
-// send removed, so kept data never holds a sign-in, and with the yt-dlp version that wrote
-// it, which `--load-info-json` reads to know the info is its own.
-export const keptData = (info: Obj, version: string): Obj => {
+// What made a -J dump: the yt-dlp version that wrote it, and whether its
+// run carried a sign-in, which decides what of it may be kept.
+export interface Dump {
+  readonly version: string;
+  readonly signedIn: boolean;
+}
+const dumpBy = (ytdlp: ToolRef, run: Run): Dump => ({
+  version: ytdlp.version,
+  signedIn: run.cookies !== undefined,
+});
+
+// The info as a fetch loads it again, which never holds a sign-in: every
+// credential header the requests send is removed, and so is every `cookies`
+// field, wherever it is, where the run carried a sign-in, since yt-dlp's
+// cookie jar then mixes the account's cookies with the site's.  A run
+// without one keeps them: they are what the site set on the probe's own
+// requests, for each format's host, and some sites' media servers refuse a
+// request without them (TikTok's video CDN checks the `tt_chain_token` its
+// pages set), so the fetch sends them as yt-dlp does when it downloads in
+// the probe's own run (yt-dlp 2026.11.23, `YoutubeDL._calc_headers`, which
+// writes them and loads them back under `--load-info-json`, after the
+// cookies file).  Keeping them relies on the core fetching kept data only
+// as the identity it was probed as (`FetchData.identity` in core's
+// `sites.ts`), so they never join a sign-in's.  The info carries the yt-dlp
+// version that wrote it, which `--load-info-json` reads to know the info is
+// its own.  It never holds a stretch for yt-dlp to cut (`section_start`,
+// `section_end`), which it cuts only with the FFmpeg the fetch keeps from
+// it: a part is Arroxy's to cut (`unclipped`).
+export const keptData = (info: Obj, dump: Dump): Obj => {
   const strip = (j: Json, key: string | undefined): Json => {
     if (Array.isArray(j)) return j.map((v) => strip(v, undefined));
     if (!isObj(j)) return j;
     const out: { [k: string]: Json } = {};
     for (const [k, v] of Object.entries(j)) {
-      if (k === "cookies") continue;
+      if (k === "cookies" && dump.signedIn) continue;
+      if (k === "section_start" || k === "section_end") continue;
       if (key === "http_headers" && credential.test(k)) continue;
       out[k] = strip(v, k);
     }
     return out;
   };
   const kept = strip(info, undefined) as Obj;
-  return "_version" in kept ? kept : { ...kept, _version: { version } };
+  return "_version" in kept ? kept : { ...kept, _version: { version: dump.version } };
 };
 
 // The player client that served YouTube's format `id`, by the short name
@@ -1330,18 +1469,22 @@ const askedItemOf = (info: Obj, own: string): Effect.Effect<Obj, DownloaderError
 };
 
 // What one -J dump means: an item's offer, a list's own offer with nothing
-// listed, or an error for what this release doesn't download yet.
+// listed, or an error for what this release doesn't download yet.  A live
+// stream is an offer only when `watching` (the probe's), its offer marked
+// live.
 const probedOf = (
   info: Obj,
   link: string,
-  version: string,
+  dump: Dump,
   route: Route,
+  watching = false,
 ): Effect.Effect<Probed, DownloaderError> => {
   const type = str(info, "_type");
   if (type === "playlist" || type === "multi_video")
     return Effect.succeed(listOffer(unlistedHeaderOf(info, link), [], info).probed);
   const live = str(info, "live_status");
-  if (live === "is_live") return Effect.fail(engineError("live_not_supported_yet", final));
+  if (live === "is_live" && !watching)
+    return Effect.fail(engineError("live_not_supported_yet", final));
   if (live === "is_upcoming") {
     const at = num(info, "release_timestamp");
     return Effect.fail(
@@ -1351,10 +1494,47 @@ const probedOf = (
       ),
     );
   }
-  const staleAt = staleAtOf(info, route);
+  const { whole, section } = unclipped(info);
+  const staleAt = staleAtOf(whole, route);
+  const offer = { ...offerOf(whole, link, route), ...(section === undefined ? {} : { section }) };
   return Effect.succeed(
-    compact<Probed>({ offer: offerOf(info, link, route), data: keptData(info, version), staleAt }),
+    compact<Probed>({
+      offer: live === "is_live" ? { ...offer, live: "live" } : offer,
+      data: keptData(whole, dump),
+      staleAt,
+    }),
   );
+};
+
+// What a -J info is, less a stretch yt-dlp would cut (`section_start`,
+// `section_end`, in seconds), which `keptData` never keeps.  Given both
+// ends, yt-dlp overwrote `duration` with the stretch's length (YoutubeDL's
+// `_fill_common_fields`), so `whole` takes the item's length back from its
+// storyboard's pieces or its heatmap's end, never short of the stretch's end
+// (the storyboard counts whole seconds), or has none.  A clip as yt-dlp
+// 2026.11.23 gives one (youtube/_clip.py, `media_type` `clip`: its video's
+// info) names its stretch as `section`, which the offer gives the plan to
+// take as its part; any other stretch (Onsen's, Omny.fm's `t`, Digiview's)
+// is dropped, so the whole item downloads and only a part a person sets is
+// cut, by Arroxy's own part machinery.
+const unclipped = (info: Obj): { readonly whole: Obj; readonly section?: Range } => {
+  const from = num(info, "section_start");
+  const to = num(info, "section_end");
+  const whole = from !== undefined && to !== undefined ? lengthened(info, to) : info;
+  return str(info, "media_type") === "clip" && (from !== undefined || to !== undefined)
+    ? { whole, section: compact<Range>({ from: ms(from), to: ms(to) }) }
+    : { whole };
+};
+const lengthened = (info: Obj, end: number): Obj => {
+  const { duration: _stretch, ...rest } = info;
+  const storyboard = Math.max(
+    0,
+    ...objs(info, "formats")
+      .filter((f) => str(f, "protocol") === "mhtml")
+      .map((f) => objs(f, "fragments").reduce((sum, p) => sum + (num(p, "duration") ?? 0), 0)),
+  );
+  const known = storyboard > 0 ? storyboard : num(objs(info, "heatmap").at(-1) ?? {}, "end_time");
+  return known === undefined ? rest : { ...rest, duration: Math.max(known, end) };
 };
 
 // ---- The fetch's own output lines.
@@ -1420,7 +1600,12 @@ const progressTracker = (
       exact !== undefined
         ? { total: exact, estimated: false }
         : { total: entry.total, estimated: entry.estimated };
-    const done = num(p, "downloaded_bytes") ?? entry.done;
+    // A file yt-dlp finds already there says it is finished with its size
+    // alone (its FileDownloader.download), which counts all of it.
+    const done =
+      num(p, "downloaded_bytes") ??
+      (str(p, "status") === "finished" ? exact : undefined) ??
+      entry.done;
     state.set(id, {
       done,
       estimated: sized.estimated,
@@ -1475,6 +1660,34 @@ const fetchArgs = (c: Call, infoFile: string, spacing: number | undefined) => [
   infoFile,
 ];
 
+// The speed limit and connections a run passes, given whether it fetches in
+// pieces: yt-dlp holds each of a format's concurrent fragment downloads to
+// `--limit-rate` on its own (its downloader/fragment.py and common.py's
+// `slow_down`), so a run fetching in pieces splits its share among its
+// connections and together they keep to it, and one fetching each format as
+// a single file uses one connection and the whole share.  Two trade-offs:
+// a run's formats come one after another under the one limit, so where one
+// is fetched in pieces a single-file format beside it gets the split share;
+// and fewer pieces than connections, as at a download's end, run below the
+// share for that while.  A format yt-dlp hands to FFmpeg (`m3u8`, a live
+// stream) keeps to no limit at all.
+const rateArgs = (c: Call, pieces: boolean, rate: number | undefined) => {
+  const connections =
+    c.run.connections === undefined ? undefined : Math.max(1, Math.floor(c.run.connections));
+  const perConnection = rate === undefined ? undefined : rate / (pieces ? (connections ?? 1) : 1);
+  return [
+    ...(perConnection === undefined
+      ? []
+      : ["--limit-rate", String(Math.max(1, Math.floor(perConnection)))]),
+    ...(connections === undefined ? [] : ["--concurrent-fragments", String(connections)]),
+  ];
+};
+// Whether any of the formats `ids` is fetched in pieces, as `info` gives them.
+const inPieces = (info: Obj, ids: ReadonlyArray<string>) =>
+  objs(info, "formats").some(
+    (f) => ids.includes(str(f, "format_id") ?? "") && SEGMENTED.has(protocolOf(f) ?? ""),
+  );
+
 // What `sizes.json` notes for a file whose site sent no length.
 const NO_LENGTH = -1;
 
@@ -1502,10 +1715,7 @@ const fetchFormats = (c: Call, picks: ReadonlyArray<Pick>) =>
       "--no-mtime",
       "-o",
       `${c.folder.replace(/%/g, "%%")}/${"%(format_id)s"}.%(ext)s`,
-      ...(rate === undefined ? [] : ["--limit-rate", String(Math.max(1, Math.floor(rate)))]),
-      ...(c.run.connections === undefined
-        ? []
-        : ["--concurrent-fragments", String(Math.max(1, Math.floor(c.run.connections)))]),
+      ...rateArgs(c, inPieces(c.data, ids), rate),
       // `-O` makes yt-dlp quiet, and it starts FFmpeg with `-loglevel quiet`;
       // FFmpeg's arguments given after win, so its reason for stopping,
       // such as a certificate it can't verify, reaches stderr.
@@ -1639,6 +1849,33 @@ const fetchFormats = (c: Call, picks: ReadonlyArray<Pick>) =>
 // (HLS) or its fragment list (DASH).  Any other format has no index.
 type Source = "file" | "hls" | "dash";
 const INDEXED_FILES = new Set(["mp4", "m4a", "webm", "weba"]);
+/**
+ * A span's body as exactly `n` bytes, however its chunks come: one that runs
+ * past them is cut there, and one that ends short fails with `short`, as a
+ * dropped connection does, rather than passing for the span's clean end.
+ */
+export const exactly = <E>(
+  body: Stream.Stream<Uint8Array, E>,
+  n: number,
+  short: E,
+): Stream.Stream<Uint8Array, E> =>
+  Stream.suspend(() => {
+    let got = 0;
+    return body.pipe(
+      // Each chunk says whether it ends the span, since a pull may carry
+      // several and the count runs ahead of the ones still to be taken.
+      Stream.map((chunk) => {
+        const kept = chunk.subarray(0, Math.max(0, n - got));
+        got += kept.length;
+        return { kept, ends: got >= n };
+      }),
+      Stream.takeUntil((c) => c.ends),
+      Stream.map((c) => c.kept),
+      Stream.filter((chunk) => chunk.length > 0),
+      Stream.concat(Stream.suspend(() => (got < n ? Stream.fail(short) : Stream.empty))),
+    );
+  });
+
 const sourceOf = (f: Obj): Source | NoIndex => {
   const protocol = protocolOf(f) ?? "";
   if (protocol === "m3u8" || protocol === "m3u8_native") return "hls";
@@ -1671,16 +1908,31 @@ interface PartPlan {
   readonly bytes?: number;
 }
 
+// What would make yt-dlp pick another downloader for a format, or chunk its
+// request, which a read of a plain file drops.
+const plain = (o: Obj): Obj => {
+  const { downloader_options: _o, fragments: _f, hls_aes: _a, ...rest } = o;
+  return rest;
+};
+// The info a read of plain files loads: yt-dlp downloads each format as the
+// info under that format (YoutubeDL's `process_video_result`), and a -J
+// repeats its best format's own fields at its top level, YouTube's chunk
+// size among them, so the top drops what each format does.  A chunked read
+// of a `Range` reads to its end, then asks on from past it and fails
+// "Conflicting range" (yt-dlp 2026.11.23, downloader/http.py).
+const readableInfo = (data: Obj, formats: ReadonlyArray<Obj>): Obj => ({
+  ...plain(data),
+  formats,
+});
 // A format as yt-dlp reads it for its index, as a plain file: the first
-// `bytes` of it, or all of it (a playlist).  What would make yt-dlp pick
-// another downloader or chunk the request is dropped.
+// `bytes` of it, or all of it (a playlist).
 const readableAs = (
   f: Obj,
   id: string,
   bytes: number | undefined,
   at: { readonly url: string; readonly offset: number } | undefined,
 ): Obj => {
-  const { downloader_options: _o, fragments: _f, hls_aes: _a, ...rest } = f;
+  const rest = plain(f);
   const headers = isObj(rest["http_headers"]) ? rest["http_headers"] : {};
   const offset = at?.offset ?? 0;
   return {
@@ -1843,10 +2095,10 @@ const fetchPart = (c: Call, picks: ReadonlyArray<Pick>, range: Range) =>
         const named = wanted.map((w, i) => ({ ...w, name: `r${i}` }));
         const infoFile = yield* writeInfo(
           c,
-          {
-            ...c.data,
-            formats: named.map((w) => readableAs(format(w.id), w.name, w.bytes, w.at)),
-          },
+          readableInfo(
+            c.data,
+            named.map((w) => readableAs(format(w.id), w.name, w.bytes, w.at)),
+          ),
           name,
         );
         const printed = new Map<string, string>();
@@ -2195,12 +2447,8 @@ const fetchPart = (c: Call, picks: ReadonlyArray<Pick>, range: Range) =>
               // `guard` stops a format that downloads more than its pieces.
               "-o",
               `${c.folder.replace(/%/g, "%%")}/%(arx_stem)s.pieces.%(ext)s`,
-              ...(rate === undefined
-                ? []
-                : ["--limit-rate", String(Math.max(1, Math.floor(rate)))]),
-              ...(c.run.connections === undefined
-                ? []
-                : ["--concurrent-fragments", String(Math.max(1, Math.floor(c.run.connections)))]),
+              // A part's every format is a byte-range playlist (`plan`): in pieces.
+              ...rateArgs(c, true, rate),
               "-O",
               FILE_PRINT,
               "--progress",
@@ -2425,6 +2673,7 @@ const fetchSubtitles = (c: Call, picks: ReadonlyArray<Pick>) =>
         error._tag === "engine_error" &&
           error.class._tag === "cooldown" &&
           error.class.on === "site" &&
+          error.class.blocked !== true &&
           str(c.data, "extractor_key") === "Youtube"
           ? { ...error, class: { ...error.class, on: { request: "subtitles" } } }
           : error,
@@ -2506,7 +2755,10 @@ const saveThumbnail = (c: Call, info: Obj, id: string, stem: string, alone: bool
       c.run,
     );
     const narrowed = (error: DownloaderError): DownloaderError =>
-      error._tag === "engine_error" && error.class._tag === "cooldown" && error.class.on === "site"
+      error._tag === "engine_error" &&
+      error.class._tag === "cooldown" &&
+      error.class.on === "site" &&
+      error.class.blocked !== true
         ? { ...error, class: { ...error.class, on: { request: "thumbnail" } } }
         : error;
     if (ran.exit !== 0) return yield* Effect.fail(narrowed(classify(ran.stderr)));
@@ -2596,29 +2848,6 @@ const fetchStill = (c: Call, pick: Pick) =>
 // Rows reported to the core at a time.
 const BATCH = 50;
 
-// What a YouTube list is from the id a `list=` or a `/browse/` link carries
-// (a `/browse/VL<id>`'s without its `VL`): an album (`OLAK5uy_`, or
-// YouTube Music's album page, `MPRE`), a Mix (`RD`, but for YouTube Music's
-// curated playlists, `RDCLAK5uy_`), a channel's uploads (`UU`, and `PU`, its popular uploads), liked
-// videos (`LL`, YouTube Music's `LM`), Watch later (`WL`), a channel (`UC`,
-// as YouTube Music's `/browse/UC…` names one), or a playlist.  The one rule
-// for both this adapter's listing and Sites' names, so the two never call
-// one list different kinds.
-export const youtubeListKind = (id: string): ListKind =>
-  id.startsWith("OLAK5uy_") || id.startsWith("MPRE")
-    ? "album"
-    : id.startsWith("RD") && !id.startsWith("RDCLAK5uy_")
-      ? "mix"
-      : id.startsWith("UU") || id.startsWith("PU")
-        ? "uploads"
-        : id === "LL" || id === "LM"
-          ? "liked"
-          : id === "WL"
-            ? "watch_later"
-            : id.startsWith("UC")
-              ? "channel"
-              : "playlist";
-const YOUTUBE_HOST = /^(?:www\.|m\.|music\.)?youtube\.com$/i;
 // A channel tab's path segment, as YouTube names it.
 const TABS: { readonly [segment: string]: Tab } = {
   videos: "videos",
@@ -2654,51 +2883,105 @@ interface YoutubeList {
   readonly under?: string;
 }
 const youtubeListOf = (link: string): YoutubeList | undefined => {
-  let u: URL;
-  try {
-    u = new URL(link);
-  } catch {
-    return undefined;
-  }
-  if (!YOUTUBE_HOST.test(u.hostname)) return undefined;
-  const list = u.searchParams.get("list");
-  if (list !== null && list !== "") return { kind: youtubeListKind(list) };
-  const parts = u.pathname.split("/").filter((p) => p !== "");
-  const base =
-    parts[0]?.startsWith("@") === true
-      ? 1
-      : ["channel", "c", "user"].includes(parts[0] ?? "") && parts[1] !== undefined
-        ? 2
-        : 0;
-  if (base > 0) {
-    const root = `https://www.youtube.com/${parts.slice(0, base).join("/")}`;
+  const parsed = parseYoutubeLink(link);
+  // youtu.be's links name a video, with a list or none: the walk is for
+  // YouTube's own hosts.
+  if (parsed === undefined || parsed.short) return undefined;
+  if (parsed.list !== undefined) return { kind: youtubeListKind(parsed.list) };
+  const { page } = parsed;
+  if (page.page === "channel") {
+    const root = `https://www.youtube.com/${page.path}`;
     const channel =
-      parts[0] === "channel" && parts[1]?.startsWith("UC") ? { channel: parts[1] } : {};
-    const segment = parts[base]?.toLowerCase();
-    if (segment === undefined) return { kind: "channel", root, ...channel };
-    if (segment === "live") return undefined;
-    if (segment === "search") {
-      const query = new URLSearchParams({ query: u.searchParams.get("query") ?? "" });
+      page.via === "channel" && page.name.startsWith("UC") ? { channel: page.name } : {};
+    if (page.tab === undefined) return { kind: "channel", root, ...channel };
+    if (page.tab === "live") return undefined;
+    if (page.tab === "search") {
+      const query = new URLSearchParams({ query: page.query });
       return { kind: "search", root, under: `search?${query.toString()}`, ...channel };
     }
-    const tab = TABS[segment];
-    return { kind: "tab", root, under: segment, ...(tab === undefined ? {} : { tab }), ...channel };
+    const tab = TABS[page.tab];
+    return {
+      kind: "tab",
+      root,
+      under: page.tab,
+      ...(tab === undefined ? {} : { tab }),
+      ...channel,
+    };
   }
-  if (parts[0] === "results" || parts[0] === "search") return { kind: "search" };
-  if (parts[0] === "show") return { kind: "show" };
-  if (parts[0] === "browse" && parts[1] !== undefined) {
-    const id = parts[1].replace(/^VL/, "");
-    const kind = youtubeListKind(id);
+  if (page.page === "search" || page.page === "hashtag") return { kind: "search" };
+  if (page.page === "browse") {
+    if (page.show) return { kind: "show" };
+    const kind = youtubeListKind(page.id);
     // YouTube Music's page of a channel: the channel's root, as its
     // `/channel/` link is.
     if (kind === "channel")
-      return { kind, root: `https://www.youtube.com/channel/${id}`, channel: id };
+      return { kind, root: `https://www.youtube.com/channel/${page.id}`, channel: page.id };
     return { kind };
   }
   return undefined;
 };
 const newestFirstOf = (kind: ListKind) =>
   kind === "tab" || kind === "uploads" || kind === "feed" || kind === "liked";
+// A creator's own uploads at a site other than YouTube, which yt-dlp lists
+// newest first, by the list's link as its extractor reads it (read from
+// yt-dlp's source, 2026-12): Twitch's `/<login>/videos` or `/profile`
+// (twitch.py's `TwitchVideosIE`, sorted by time unless `sort=` asks
+// otherwise; its clips and collections filters are other extractors'
+// lists), a Vimeo user's `/<user>[/videos]` (vimeo.py's `VimeoUserIE`,
+// which pages the user's videos in Vimeo's own default order, newest
+// first; a channel's or a group's videos are other users' too, and
+// core's sites.ts `VIMEO_PAGES` names the paths that are no user's), a
+// Bilibili space's `space.bilibili.com/<mid>[/video|/upload/video]`
+// (bilibili.py's `BilibiliSpaceVideoIE`, by `pubdate` unless `order=` asks
+// otherwise), and a Niconico user's `nicovideo.jp/user/<id>[/video]`
+// (niconico.py's `NiconicoUserIE`, by `registeredAt`, descending).
+// Each stays a `playlist`, so no library type's level files its entries
+// under it, as before; newest first, its entries are numbered by date.
+// A Vimeo path's first part that names no user: a video's number, and the
+// site's own pages (core's sites.ts `VIMEO_PAGES`, and the pages yt-dlp's
+// other Vimeo extractors read or no user can be named).
+const VIMEO_NOT_USERS =
+  /^(?:\d+|watchlater|channels|groups|album|showcase|ondemand|categories|search|features|upload|settings|manage|event|home|log_in|join|blog|help|about|stock|create|live|enterprise)$/i;
+const uploadsNewestFirst = (link: string): boolean => {
+  let u: URL;
+  try {
+    u = new URL(link);
+  } catch {
+    return false;
+  }
+  const host = u.hostname.replace(/^(?:www|m|go)\./, "");
+  const p = u.pathname.split("/").filter((s) => s !== "");
+  const q = u.searchParams;
+  if (host === "twitch.tv")
+    return (
+      p.length === 2 &&
+      (p[1] === "videos" || p[1] === "profile") &&
+      (q.get("sort") ?? "time") === "time" &&
+      !["clips", "collections"].includes(q.get("filter") ?? "")
+    );
+  if (host === "vimeo.com")
+    return (
+      p.length >= 1 &&
+      !VIMEO_NOT_USERS.test(p[0]!) &&
+      (p.length === 1 || (p.length === 2 && p[1] === "videos"))
+    );
+  if (host === "space.bilibili.com")
+    return (
+      p.length >= 1 &&
+      /^\d+$/.test(p[0]!) &&
+      (p.length === 1 ||
+        (p.length === 2 && p[1] === "video") ||
+        (p.length === 3 && p[1] === "upload" && p[2] === "video")) &&
+      (q.get("order") ?? "pubdate") === "pubdate"
+    );
+  if (host === "nicovideo.jp")
+    return (
+      p[0] === "user" &&
+      /^\d+$/.test(p[1] ?? "") &&
+      (p.length === 2 || (p.length === 3 && p[2] === "video"))
+    );
+  return false;
+};
 
 // What a row of another site's list leads to, when yt-dlp hands it to a
 // list extractor of that site (`ie_key`), such as Bandcamp's albums.
@@ -2782,7 +3065,7 @@ const headerOf = (row: Obj, link: string): ListHeader => {
   return compact<ListHeader>({
     link: own,
     kind,
-    newestFirst: newestFirstOf(kind),
+    newestFirst: newestFirstOf(kind) || (yt === undefined && uploadsNewestFirst(own)),
     changes: kind === "mix" ? true : undefined,
     total: int(row, "playlist_count"),
     title,
@@ -2865,7 +3148,7 @@ const smuggledId = (raw: string): string | undefined => {
 
 // A row as an entry.  A row the extractor resolved whole (a `video`, with
 // its formats) carries its offer, so its entry probe needs no request.
-const entryOf = (row: Obj, position: number, version: string, route: Route): Entry | undefined => {
+const entryOf = (row: Obj, position: number, dump: Dump, route: Route): Entry | undefined => {
   const type = str(row, "_type") ?? "video";
   const flat = type === "url" || type === "url_transparent";
   const raw = flat
@@ -2873,13 +3156,7 @@ const entryOf = (row: Obj, position: number, version: string, route: Route): Ent
     : (str(row, "webpage_url") ?? str(row, "url"));
   if (raw === undefined) return undefined;
   const id = str(row, "id");
-  // A file of an archive.org item, whose row carries the item's link
-  // (archiveorg.py gives its files none of their own), by the file's own
-  // link, as a link to it names it.
-  const archived =
-    !flat && str(row, "extractor_key") === "ArchiveOrg" && id?.includes("/") === true
-      ? `https://archive.org/details/${id.split("/").map(encodeURIComponent).join("/")}`
-      : undefined;
+  const archived = flat ? undefined : archivedLink(row);
   const link = archived ?? raw.replace(SMUGGLED, "");
   // The list's own id for the row: a feed's item's GUID, which no link of
   // it carries, or the id of a row that carries its list's own link, as a
@@ -2906,7 +3183,7 @@ const entryOf = (row: Obj, position: number, version: string, route: Route): Ent
     !flat && objs(row, "formats").length > 0 && live !== "is_live" && live !== "is_upcoming"
       ? compact<Probed>({
           offer: offerOf(row, link, route),
-          data: keptData(row, version),
+          data: keptData(row, dump),
           staleAt: staleAtOf(row, route),
         })
       : undefined;
@@ -2985,6 +3262,8 @@ interface Listing {
   readonly walk: Walk;
   readonly report: ProbeReport;
   readonly requests: RequestCount;
+  readonly watching: boolean; // the probe's `watching`
+  readonly dump: Dump; // what makes the walk's dumps
 }
 
 // A list's offer.  `info`: the list's own fields, as the closing print or
@@ -3080,6 +3359,7 @@ const listChannel = (l: Listing, root: string) =>
           tab,
         })),
         { position: last.position, id: last.tab },
+        true,
       );
     return listOffer(header, [], info);
   });
@@ -3150,9 +3430,7 @@ const bareTracksResolved = <R extends { readonly entry: Entry }>(
     return rows.map((r) => {
       const info = infos.get(r.entry.link);
       const entry =
-        info === undefined
-          ? undefined
-          : entryOf(info, r.entry.position, l.tools.ytdlp.version, l.route);
+        info === undefined ? undefined : entryOf(info, r.entry.position, l.dump, l.route);
       return entry === undefined ? r : { ...r, entry };
     });
   });
@@ -3197,16 +3475,25 @@ const listProbe = (l: Listing) =>
         let checking = check;
         // yt-dlp pages through the rows before `from` to reach it.
         l.requests.reach(from - 1);
-        const flush = Effect.gen(function* () {
-          const rows = yield* bareTracksResolved(l, spacing, batch.splice(0));
-          const last = rows.at(-1);
-          if (last === undefined) return;
-          const answer = yield* l.report.entries(
-            rows.map((r) => r.entry),
-            { position: last.entry.position, id: last.id },
-          );
-          if (answer === "enough") return yield* Effect.fail(stop("enough"));
-        });
+        // `ended`: yt-dlp has exited, so no row follows the batch.  Until
+        // then a full batch waits for the row after it, so a list that
+        // ends on a full batch still has its last batch marked.
+        const flush = (ended: boolean) =>
+          Effect.gen(function* () {
+            const rows = yield* bareTracksResolved(
+              l,
+              spacing,
+              batch.splice(0, ended ? batch.length : BATCH),
+            );
+            const last = rows.at(-1);
+            if (last === undefined) return;
+            const answer = yield* l.report.entries(
+              rows.map((r) => r.entry),
+              { position: last.entry.position, id: last.id },
+              ended,
+            );
+            if (answer === "enough") return yield* Effect.fail(stop("enough"));
+          });
         const onLine = (line: string) =>
           Effect.gen(function* () {
             let parsed: Json;
@@ -3234,7 +3521,7 @@ const listProbe = (l: Listing) =>
               header = tabbed === undefined ? own : tabHeaderOf(own, tabbed, channel);
               yield* l.report.list(header);
             }
-            const entry = entryOf(parsed, position, l.tools.ytdlp.version, l.route);
+            const entry = entryOf(parsed, position, l.dump, l.route);
             if (entry === undefined) return;
             const id = entry.id ?? str(parsed, "id") ?? entry.link;
             if (checking !== undefined) {
@@ -3244,7 +3531,7 @@ const listProbe = (l: Listing) =>
               return yield* Effect.fail(stop("moved"));
             }
             batch.push({ entry, id });
-            if (batch.length >= BATCH) yield* flush;
+            if (batch.length > BATCH) yield* flush(false);
           });
         const ran = yield* Effect.scoped(
           runYtdlp(l.spawner, commandOf(l.tools, args, l.run.scratch), onLine, l.run, l.requests),
@@ -3260,7 +3547,7 @@ const listProbe = (l: Listing) =>
         }
         // A cursor whose row didn't come at all: the list ended before it.
         if (checking !== undefined) return "moved" as const;
-        return yield* flush.pipe(
+        return yield* flush(true).pipe(
           Effect.as("ended" as const),
           Effect.catchTag("stop", () => Effect.succeed("enough" as const)),
         );
@@ -3292,7 +3579,7 @@ const listProbe = (l: Listing) =>
 
     if (header === undefined) {
       if (item !== undefined) {
-        const probed = yield* probedOf(item, l.link, l.tools.ytdlp.version, l.route);
+        const probed = yield* probedOf(item, l.link, l.dump, l.route, l.watching);
         return { _tag: "probed" as const, probed, appliedAtSite: [] };
       }
       const empty: ListHeader | undefined =
@@ -3326,7 +3613,7 @@ export const instagramPictures = (info: Obj, link: string): Offer | undefined =>
 const instagramPost = (
   info: Obj,
   link: string,
-  version: string,
+  dump: Dump,
   route: Route,
   // Absent where the probe has no walk: a list's offer, nothing listed.
   report: ProbeReport | undefined,
@@ -3337,7 +3624,7 @@ const instagramPost = (
     const videos = rows.filter((r) => objs(r, "formats").length > 0);
     const probed = (p: Probed) => ({ _tag: "probed" as const, probed: p, appliedAtSite: [] });
     if (rows.length === 0 && stills.length === 0)
-      return probed(yield* probedOf(info, link, version, route));
+      return probed(yield* probedOf(info, link, dump, route));
     // An entry that is neither a picture nor a video with a format, such as
     // a video the extractor found no format for, would be left out of the
     // post without a word, so the post is not read signed out.
@@ -3348,31 +3635,326 @@ const instagramPost = (
         }),
       );
     if (stills.length === 0 && videos.length === 1)
-      return probed(yield* probedOf(videos[0]!, link, version, route));
+      return probed(yield* probedOf(videos[0]!, link, dump, route));
     const staleAt = staleAtOfUrls(stills.map((s) => str(s.thumbnail, "url")));
     const item = stills.length === 0 ? undefined : stillsOffer(info, link, stills);
-    const data = stillsData(info, stills, version);
+    const data = stillsData(info, stills, dump);
     if (videos.length === 0 && item !== undefined)
       return probed(compact<Probed>({ offer: item, data, staleAt }));
     const own = str(info, "webpage_url") ?? link;
     const title = str(info, "title");
     const header = compact<ListHeader>({ link: own, kind: "post", newestFirst: false, title });
     const entries = videos.flatMap((row, i) => {
-      const entry = entryOf(row, i + 1, version, route);
+      const entry = entryOf(row, i + 1, dump, route);
       const id = str(row, "id");
       return entry === undefined || id === undefined ? [] : [{ ...entry, link: own, id }];
     });
     if (report !== undefined) {
       yield* report.list(header);
       if (entries.length > 0)
-        yield* report.entries(entries, {
-          position: entries.length,
-          id: entries.at(-1)?.id ?? own,
-        });
+        yield* report.entries(
+          entries,
+          { position: entries.length, id: entries.at(-1)?.id ?? own },
+          true,
+        );
     }
     return item === undefined
       ? listOffer(header, [], info)
       : probed(compact<Probed>({ offer: { ...item, list: header }, data, staleAt }));
+  });
+
+// ---- Playing an item.
+
+// The most one upstream request of a play read asks for: YouTube throttles
+// a request for much more than 10 MB.
+const PLAY_REQUEST_BYTES = 4 * 1024 * 1024;
+
+// The player's MIME type of a format's file, by its extension and whether
+// yt-dlp says it holds a picture (a format that says nothing of its
+// codecs is taken to).
+const playMimeOf = (f: Obj): string | undefined => {
+  const picture = str(f, "vcodec") !== "none";
+  switch (str(f, "ext")) {
+    case "mp4":
+      return picture ? "video/mp4" : "audio/mp4";
+    case "m4a":
+      return "audio/mp4";
+    case "webm":
+      return picture ? "video/webm" : "audio/webm";
+    case "weba":
+      return "audio/webm";
+    case "mp3":
+      return "audio/mpeg";
+    default:
+      return undefined;
+  }
+};
+
+// What the player plays as one picked format, read from its own file's
+// index with the run's own HTTP client (never yt-dlp, which only downloads),
+// using the format's own headers.
+//
+// A format that is one file over plain HTTP(S) is played as a file: its index
+// is read as `fetchPart` reads it, and a file with none is played whole.  A
+// format served as HLS is played as a list: the site's media playlist with
+// its URIs made absolute, and each URI's bytes on request, for the core to
+// serve as HLS.  DASH segment lists and any other protocol fail `nothing`.
+//
+// `read` is not under the run's rate limit on purpose: a player needs its
+// bytes when its buffer asks.  No wait before an item the site serves later
+// is applied: this adapter doesn't offer one (`Offer.availableAt` is never
+// set), and a probe fails `not_yet` for what isn't out.
+const playOf = (
+  data: Json,
+  picks: ReadonlyArray<Pick>,
+  run: Run,
+): Effect.Effect<ReadonlyArray<Playable>, DownloaderError> =>
+  Effect.gen(function* () {
+    if (!isObj(data)) return yield* Effect.fail(engineError("bad_data", notReadable));
+    const unplayable = (format: string) =>
+      Effect.fail(engineError("play_unsupported", nothing, { params: { format } }));
+    // Anything the connection or the site did to a request that isn't the
+    // URL having expired maps as the fetch's failures do (`errorTable`).
+    const network = () => engineError("network", backoff);
+    const failed = (status: number) =>
+      status === 403 || status === 404 || status === 410
+        ? engineError("url_expired", reprobe, { params: { status } })
+        : classify([`ERROR: HTTP Error ${status}`]);
+
+    // A format served as an HLS media playlist at `url`.
+    const listOf = (f: Obj, pick: Pick, url: string, headers: Record<string, string>): Playable => {
+      const asked = (uri: string, more: Record<string, string>) =>
+        run.http
+          .execute(
+            HttpClientRequest.get(uri).pipe(
+              HttpClientRequest.setHeaders({ ...headers, "accept-encoding": "identity", ...more }),
+            ),
+          )
+          .pipe(Effect.mapError(network));
+      const picture = str(f, "vcodec") !== "none";
+      const mp4 = ["mp4", "m4a"].includes(str(f, "ext") ?? "");
+      const tbr = num(f, "tbr");
+      const language = languageTag(str(f, "language"));
+      const playlist = Effect.gen(function* () {
+        const res = yield* asked(url, {});
+        if (res.status < 200 || res.status > 299) return yield* Effect.fail(failed(res.status));
+        const text = yield* res.text.pipe(Effect.mapError(network));
+        const base = res.url === "" ? url : res.url;
+        const absolute = (uri: string) => {
+          try {
+            return new URL(uri, base).href;
+          } catch {
+            return uri;
+          }
+        };
+        return text
+          .split(/\r?\n/)
+          .map((line) =>
+            line.trim() === ""
+              ? line
+              : line.startsWith("#")
+                ? /^#EXT-X-(?:MAP|KEY):/.test(line)
+                  ? line.replace(/URI="([^"]*)"/, (_, uri: string) => `URI="${absolute(uri)}"`)
+                  : line
+                : absolute(line.trim()),
+          )
+          .join("\n");
+      });
+      const fetch = (r: { readonly uri: string; readonly from?: number; readonly to?: number }) => {
+        const { from, to } = r;
+        return Stream.unwrap(
+          Effect.gen(function* () {
+            if (from === undefined || to === undefined) {
+              const res = yield* asked(r.uri, {});
+              if (res.status < 200 || res.status > 299)
+                return yield* Effect.fail(failed(res.status));
+              return res.stream.pipe(Stream.mapError(network));
+            }
+            const res = yield* asked(r.uri, { range: `bytes=${from}-${to}` });
+            if (res.status !== 206)
+              return yield* Effect.fail(
+                res.status === 200
+                  ? engineError("range_ignored", notReadable, { params: { format: pick.format } })
+                  : failed(res.status),
+              );
+            return exactly(res.stream.pipe(Stream.mapError(network)), to - from + 1, network());
+          }),
+        );
+      };
+      return compact<PlayableList>({
+        _tag: "list",
+        format: pick.format,
+        parts: pick.parts,
+        mime: mp4 ? (picture ? "video/mp4" : "audio/mp4") : "video/mp2t",
+        codecs: [str(f, "vcodec"), str(f, "acodec")]
+          .filter((c) => c !== undefined && c !== "none")
+          .join(","),
+        bandwidth: tbr === undefined ? 0 : Math.round(tbr * 1000),
+        width: picture ? whole(num(f, "width")) : undefined,
+        height: picture ? whole(num(f, "height")) : undefined,
+        fps: picture ? num(f, "fps") : undefined,
+        language: language === "und" ? undefined : language,
+        duration: num(data, "duration") ?? 0,
+        playlist,
+        fetch,
+      });
+    };
+
+    const playable = (pick: Pick) =>
+      Effect.gen(function* () {
+        const f = objs(data, "formats").find((x) => str(x, "format_id") === pick.format);
+        if (f === undefined)
+          return yield* Effect.fail(
+            engineError("bad_pick", notReadable, { params: { format: pick.format } }),
+          );
+        const source = sourceOf(f);
+        const url = str(f, "url");
+        const given = isObj(f["http_headers"]) ? f["http_headers"] : {};
+        const headers = Object.fromEntries(
+          Object.entries(given).filter(
+            (e): e is [string, string] =>
+              typeof e[1] === "string" && !/^(?:range|accept-encoding)$/i.test(e[0]),
+          ),
+        );
+        if (source === "hls" && url !== undefined) return listOf(f, pick, url, headers);
+        const mime = playMimeOf(f);
+        if ((source !== "file" && source !== "no_index") || mime === undefined || url === undefined)
+          return yield* unplayable(pick.format);
+
+        // The bytes `from` to `to` as the site answers them, which it must
+        // answer as the range asked.
+        const ask = (from: number, to: number) =>
+          run.http
+            .execute(
+              HttpClientRequest.get(url).pipe(
+                HttpClientRequest.setHeaders({
+                  ...headers,
+                  "accept-encoding": "identity",
+                  range: `bytes=${from}-${to}`,
+                }),
+              ),
+            )
+            .pipe(
+              Effect.mapError(network),
+              Effect.flatMap((res) =>
+                res.status !== 206
+                  ? Effect.fail(
+                      res.status === 200
+                        ? engineError("range_ignored", notReadable, {
+                            params: { format: pick.format },
+                          })
+                        : failed(res.status),
+                    )
+                  : Number(
+                        /^bytes (\d+)-/.exec(res.headers["content-range"] ?? "")?.[1] ?? from,
+                      ) === from
+                    ? Effect.succeed(res)
+                    : Effect.fail(
+                        engineError("range_ignored", notReadable, {
+                          params: { format: pick.format },
+                        }),
+                      ),
+              ),
+            );
+        // The file's first `bytes`, and its whole size where the answer says.
+        const head = (bytes: number) =>
+          Effect.gen(function* () {
+            const res = yield* ask(0, bytes - 1);
+            const body = yield* res.arrayBuffer.pipe(Effect.mapError(network));
+            const total = Number(/\/(\d+)$/.exec(res.headers["content-range"] ?? "")?.[1]);
+            return {
+              bytes: new Uint8Array(body),
+              total: Number.isSafeInteger(total) ? total : undefined,
+            };
+          });
+
+        const seconds = num(data, "duration");
+        let size = num(f, "filesize");
+        let index: PlayIndex = { _tag: "whole" };
+        if (source === "file") {
+          const webm = ["webm", "weba"].includes(str(f, "ext") ?? "");
+          let want = HEAD_BYTES;
+          for (let round = 0; ; round++) {
+            const first = yield* head(want);
+            size ??= first.total;
+            const found = webm ? webmIndex(first.bytes, size, seconds) : mp4Index(first.bytes);
+            if (found._tag === "more") {
+              if (round > 0) return yield* unplayable(pick.format);
+              want = found.bytes;
+              continue;
+            }
+            // A file with no index is played as it is; one whose index this
+            // module can't read, or that stops short of the file's end, isn't.
+            if (found._tag === "none" && found.reason !== "no_index")
+              return yield* unplayable(pick.format);
+            if (found._tag === "index") {
+              if (found.reaches !== undefined) return yield* unplayable(pick.format);
+              index = {
+                _tag: "pieces",
+                init: found.init,
+                entries: found.entries.map(({ start, size, time, duration }) => ({
+                  start,
+                  size,
+                  time,
+                  duration,
+                })),
+              };
+            }
+            break;
+          }
+        } else if (size === undefined) size = (yield* head(1)).total;
+        const last = index._tag === "pieces" ? index.entries[index.entries.length - 1] : undefined;
+        size ??= last === undefined ? undefined : last.start + last.size;
+        if (size === undefined) return yield* unplayable(pick.format);
+        const length = size;
+
+        const picture = str(f, "vcodec") !== "none";
+        const codecs = [str(f, "vcodec"), str(f, "acodec")]
+          .filter((c) => c !== undefined && c !== "none")
+          .join(",");
+        // The item's length, else where the index ends; 0 where nothing says.
+        const duration = seconds ?? (last === undefined ? 0 : last.time + last.duration);
+        const tbr = num(f, "tbr");
+        const language = languageTag(str(f, "language"));
+        const read = (r: { readonly from: number; readonly to: number }) => {
+          const end = Math.min(r.to, length - 1);
+          const spans: Array<readonly [number, number]> = [];
+          for (let a = r.from; a <= end; a += PLAY_REQUEST_BYTES)
+            spans.push([a, Math.min(end, a + PLAY_REQUEST_BYTES - 1)]);
+          return Stream.fromIterable(spans).pipe(
+            Stream.flatMap(([a, b]) =>
+              Stream.unwrap(
+                Effect.map(ask(a, b), (res) =>
+                  exactly(res.stream.pipe(Stream.mapError(network)), b - a + 1, network()),
+                ),
+              ),
+            ),
+          );
+        };
+        return compact<PlayableFile>({
+          _tag: "file",
+          format: pick.format,
+          parts: pick.parts,
+          mime,
+          codecs,
+          bandwidth:
+            tbr !== undefined
+              ? Math.round(tbr * 1000)
+              : duration > 0
+                ? Math.round((length * 8) / duration)
+                : 0,
+          width: picture ? whole(num(f, "width")) : undefined,
+          height: picture ? whole(num(f, "height")) : undefined,
+          fps: picture ? num(f, "fps") : undefined,
+          language: language === "und" ? undefined : language,
+          duration,
+          size: length,
+          index,
+          read,
+        });
+      });
+
+    return yield* Effect.forEach(picks, playable);
   });
 
 const instance = (
@@ -3382,9 +3964,10 @@ const instance = (
 ): Instance => ({
   // The probe writes nothing; it runs in the call's scratch folder.  Given
   // a walk, it lists the link (see Listing).
-  probe: ({ link, walk, own, run, report }) =>
+  probe: ({ link, walk, own, watching, run, report }) =>
     Effect.gen(function* () {
       const tools = yield* toolsOf(run, false);
+      const dump = dumpBy(tools.ytdlp, run);
       if (walk !== undefined && !INSTAGRAM_POST.test(link))
         return yield* listProbe({
           spawner,
@@ -3395,6 +3978,8 @@ const instance = (
           walk,
           report,
           requests: requestCount(report),
+          watching: watching === true,
+          dump,
         });
       const spacing = yield* run.spacing.get;
       const requests = requestCount(report);
@@ -3464,7 +4049,7 @@ const instance = (
         return yield* instagramPost(
           yield* dumpOf(["--ignore-no-formats-error"]),
           link,
-          tools.ytdlp.version,
+          dump,
           route,
           walk === undefined ? undefined : report,
         );
@@ -3472,7 +4057,7 @@ const instance = (
       // is probed, and with no entry requested, so none is listed.
       if (own === undefined) {
         const info = yield* dumpOf(["--flat-playlist", "--playlist-items", "0"]);
-        const probed = yield* probedOf(info, link, tools.ytdlp.version, route);
+        const probed = yield* probedOf(info, link, dump, route, watching === true);
         return { _tag: "probed" as const, probed, appliedAtSite: [] };
       }
       // Given `own`, a flat pass finds which entry it is, and only that
@@ -3518,7 +4103,7 @@ const instance = (
         const reason = ready ? undefined : reasonOf(stderr);
         if (reason !== undefined) return yield* Effect.fail(reason);
         const item = ready ? flat : yield* dumpOf([]);
-        const probed = withGives(yield* probedOf(item, link, tools.ytdlp.version, route), item);
+        const probed = withGives(yield* probedOf(item, link, dump, route, watching === true), item);
         return { _tag: "probed" as const, probed, appliedAtSite: [] };
       }
       const entries = flat["entries"].filter(isObj);
@@ -3537,7 +4122,7 @@ const instance = (
                 () => Effect.flatMap(dumpOf([]), (all) => askedItemOf(all, own)),
               ),
             );
-      const probed = withGives(yield* probedOf(one, link, tools.ytdlp.version, route), one);
+      const probed = withGives(yield* probedOf(one, link, dump, route, watching === true), one);
       return { _tag: "probed" as const, probed, appliedAtSite: [] };
     }),
 
@@ -3547,6 +4132,8 @@ const instance = (
     Effect.gen(function* () {
       const tools = yield* toolsOf(run, true);
       if (!isObj(data)) return yield* Effect.fail(engineError("bad_data", notReadable));
+      if (str(data, "live_status") === "is_live")
+        return yield* Effect.fail(engineError("live_not_supported_yet", final));
       const media: Array<Pick> = [];
       const subtitles: Array<Pick> = [];
       const thumbnails = new Set<string>();
@@ -3572,6 +4159,8 @@ const instance = (
       for (const id of thumbnails) fetched.push(yield* fetchThumbnail(c, id));
       return fetched;
     }),
+
+  play: ({ data, picks, run }) => playOf(data, picks, run),
 });
 
 export const ytdlp: Downloader = {
@@ -3580,6 +4169,7 @@ export const ytdlp: Downloader = {
   routes: ["direct", "http_proxy", "socks_proxy"],
   tools: { probe: ["yt-dlp", "js-runtime"], fetch: ["yt-dlp", "js-runtime", "ffmpeg"] },
   siteProofs: true,
+  plays: true,
   live: { rate: false, spacing: false },
   seeds: false,
   filtersAtSite: ["position"],

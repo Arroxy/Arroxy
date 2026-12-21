@@ -10,8 +10,13 @@
 
 import { Cause, Effect, Exit, Scope } from "effect";
 import { connect, ensure, offersFor, type Start } from "@arroxy/client/node/connect";
-import { ConnectError, Refused, type Session } from "@arroxy/client/session";
+import { catalogs } from "@arroxy/client/catalogs";
+import { ConnectError, connectFailureText, Refused, type Session } from "@arroxy/client/session";
+import { translator } from "@arroxy/client/text";
 import { answerOf, wrap } from "./untrusted.ts";
+
+/** The client catalog's English, which an agent reads. */
+export const english = translator("en", catalogs);
 
 type Obj = { readonly [k: string]: unknown };
 
@@ -42,13 +47,15 @@ const noSession = (e: ConnectError, canStart: boolean): string => {
     case "not_started":
       if (e.noDisplay === true)
         return "Arroxy couldn't open here: no desktop session was found to show it in. Open Arroxy yourself, then call again.";
+      if (e.quarantined === true)
+        return "Arroxy hasn't opened: macOS asks whether to open it the first time, as for any app downloaded from the internet. Ask the person to choose Open in that question, or to open Arroxy themselves, then call again.";
       return `Arroxy's core started and ended without proving itself: ${e.message}. Open Arroxy to see why, then call again.`;
     case "not_answering":
       return `Arroxy's core isn't answering: ${e.message}. Force stop it (\`arroxy daemon force-stop\`), then call again.`;
     case "closed":
       return "Arroxy stopped. Call again to start it.";
     default:
-      return `Arroxy's core can't be used: ${e.refused?.message ?? e.message}.`;
+      return `Arroxy's core can't be used: ${connectFailureText(english, e)}.`;
   }
 };
 

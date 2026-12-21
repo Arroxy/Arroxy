@@ -431,11 +431,22 @@ it("an argument it doesn't take prints its usage, no report, and exits 2", async
 // What each file brings, as packages/core/test/old-arroxy.test.ts promises it.
 // The Windows file's tools sit on drives a test machine may lack, which
 // Settings refuses and the import names as left behind, so only its profile
-// and its unfit hotkey are certain.
-const CAME = process.platform === "win32" ? { profiles: 1 } : { profiles: 6, signInSource: true };
+// and its unfit hotkey are certain.  The macOS file's cookies.txt is another
+// machine's file, which Settings refuses where none is: left behind as
+// missing, it signs nothing in.
+const CAME = process.platform === "win32" ? { profiles: 1 } : { profiles: 6, signInSource: false };
 const LEFT = [
   { code: "queue" },
-  ...(process.platform === "win32" ? [{ code: "hotkey_unfit" }] : []),
+  ...(process.platform === "win32"
+    ? [{ code: "hotkey_unfit" }]
+    : [
+        {
+          code: "refused",
+          setting: "cookies_file",
+          path: "/Users/ann/Documents/cookies.txt",
+          reason: "missing",
+        },
+      ]),
 ];
 
 // Each system's own: the macOS file's folders are no paths on Windows, where

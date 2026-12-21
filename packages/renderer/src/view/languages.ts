@@ -17,26 +17,44 @@ const primary = (tag: string) => tag.split("-")[0]!.toLowerCase();
 /**
  * The picker's list for a search: the person's own language, then the link's
  * (`site`, in the order its tracks have them), then the languages already
- * picked that aren't among those, then every other language by name; a
- * tag alone that `name` can't word reads as itself. `query` keeps those whose
+ * picked that aren't among those, then every other language by name. `name`
+ * gives a language's name, undefined where the window has none (a browser's
+ * smaller ICU has none for some, and none for a rare one a link carries,
+ * such as `mfe`). The first ones always stay, one with no name in the words
+ * `unnamed` gives it; of the others, one with no name is left out. A
+ * language under a name already listed (CLDR names Twi as Akan) adds its
+ * tag, "Akan (tw)", so no two rows read the same. `query` keeps those whose
  * name or tag contains it, ignoring case and accents.
  */
 export const languageOptions = (
-  name: (tag: string) => string,
+  name: (tag: string) => string | undefined,
   o: {
     /** The window's language, which names and orders them. */
     readonly own: string;
     readonly site: ReadonlyArray<string>;
     readonly picked: ReadonlyArray<string>;
     readonly query: string;
+    /** The words for a language the window has no name for. */
+    readonly unnamed: (tag: string) => string;
   },
 ): ReadonlyArray<LanguageOption> => {
   const first = [primary(o.own), ...o.site, ...o.picked];
-  const order = [
-    ...new Set([...first, ...iso6391.toSorted((a, b) => name(a).localeCompare(name(b), o.own))]),
-  ];
+  const rest = iso6391.flatMap((tag) => {
+    const n = name(tag);
+    return n === undefined ? [] : [{ tag, name: n }];
+  });
+  const kept = new Set(first);
+  const named = new Set<string>();
+  const listed = [
+    ...[...kept].map((tag) => ({ tag, name: name(tag) ?? o.unnamed(tag) })),
+    ...rest.filter((l) => !kept.has(l.tag)).toSorted((a, b) => a.name.localeCompare(b.name, o.own)),
+  ].map((l) => {
+    const twin = named.has(l.name);
+    named.add(l.name);
+    return twin ? { ...l, name: `${l.name} (${l.tag})` } : l;
+  });
   const q = fold(o.query.trim());
-  return order
-    .map((tag) => ({ tag, name: name(tag) }))
-    .filter((l) => q === "" || fold(l.name).includes(q) || l.tag.toLowerCase().includes(q));
+  return listed.filter(
+    (l) => q === "" || fold(l.name).includes(q) || l.tag.toLowerCase().includes(q),
+  );
 };

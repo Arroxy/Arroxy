@@ -11,15 +11,22 @@ import type {
   DefaultsRecord,
   DeviceRecord,
   FeedbackRecord,
+  VoteRecord,
   ImportRecord,
   GoBackRecord,
   NotesRecord,
   ListedRecord,
   ProfileGroupRecord,
   ProfileRecord,
+  ItemRecord,
   QueueRecord,
+  ResultRecord,
   SettingRecords,
   SignInRecord,
+  SiteCommentRecord,
+  SitePageProblem,
+  SitePageRecord,
+  SitePageRow,
   SiteRecord,
   TaskRecord,
 } from "@arroxy/contract/records";
@@ -40,17 +47,22 @@ import type {
   ExplorePlace,
   ExploreProblem,
   ExploreState,
+  ExploreToastEvent,
+  ExploreToasts,
   ExploreVerb,
 } from "@arroxy/client/explore";
 
 export type Task = Read<typeof TaskRecord>;
 /** What a feedback report carries beside the person's words, as the core shows it. */
 export type FeedbackRead = Read<typeof FeedbackRecord>;
+export type VoteRead = Read<typeof VoteRecord>;
 export type ImportRead = Read<typeof ImportRecord>;
 export type GoBackRead = Read<typeof GoBackRecord>;
 /** What changed in the running version and in each release since the one last seen. */
 export type NotesRead = Read<typeof NotesRecord>;
 export type Add = Read<typeof AddRecord>;
+/** A file the library records, with the actions that fit it. */
+export type Result = Read<typeof ResultRecord>;
 /** One entry a list's question lists, as its walk listed it. */
 export type Listed = Read<typeof ListedRecord>;
 export type Queue = Read<typeof QueueRecord>;
@@ -60,6 +72,38 @@ export type SignIn = Read<typeof SignInRecord>;
 /** A site's own settings: the profile its links get when an add names none. */
 export type Site = Read<typeof SiteRecord>;
 export type Device = Read<typeof DeviceRecord>;
+/** What a site shows at an address, as the core reads it: its kind, header, first rows and actions. */
+export type SitePage = Read<typeof SitePageRecord>;
+/** One row of a site page: a link with what the site shows of it. */
+export type PageRow = Read<typeof SitePageRow>;
+/** Why a read gave no page, or no more rows of one. */
+export type PageProblem = Read<typeof SitePageProblem>;
+/** A comment on a video's page, as the site shows it. */
+export type Comment = Read<typeof SiteCommentRecord>;
+/**
+ * A read of a video's comments, as `PageRows` is of rows: `next` reads the
+ * ones after them; `siteCount`, on a first read, how many the site says the
+ * video has, replies counted.
+ */
+export type Comments = {
+  readonly comments: ReadonlyArray<Comment>;
+  readonly next: string | undefined;
+  readonly problem: PageProblem | undefined;
+  readonly siteCount: number | undefined;
+};
+/** A list the person follows, as its item record shows it. */
+export type Followed = Read<typeof ItemRecord>;
+/** Which rows `pageRows` reads: a page's, or Following's (`refresh`: check the followed channels now). */
+export type RowsOf =
+  | { readonly page: string }
+  | { readonly following: true; readonly refresh?: true };
+/** A read of rows: `next` is the token for the rest, `checked` when Following's channels were last checked. */
+export type PageRows = {
+  readonly rows: ReadonlyArray<PageRow>;
+  readonly next: string | undefined;
+  readonly problem: PageProblem | undefined;
+  readonly checked: string | undefined;
+};
 export type Plan = Read<typeof PlanAnswer>;
 /** What `plan` judges: links, a draft add, or a draft edit such as a task as it stands. */
 export type PlanPayload = In<typeof PlanDef>;
@@ -71,6 +115,31 @@ export type AddPayload = In<typeof AddDef>;
 export type EditItem = In<typeof EditDef>;
 /** What a write answers: per ref, what changed, what was skipped and why, and what applies now. */
 export type WriteReport = Read<typeof ReportDef>;
+/**
+ * What this window plays of a watch look-up, as the core's `play` answers it,
+ * each path made a URL this window reads: a DASH manifest, else the one file
+ * that plays whole; its length (ms); and its captions, WebVTT, each labelled
+ * by the core, which tells the video's own from automatic ones.
+ */
+export type Playback = {
+  readonly manifest?: string;
+  readonly media?: string;
+  readonly duration: number;
+  /** A live stream: no length, and a manifest that moves as it goes on. */
+  readonly live?: true;
+  readonly captions: ReadonlyArray<{
+    readonly language: string;
+    readonly label: string;
+    readonly url: string;
+  }>;
+};
+/**
+ * What the core answers a play: its playback, or its reasons for refusing
+ * it, the skips it gave (none where it gave no reason). Asking again is
+ * always safe: the core decides again.
+ */
+export type Played = Playback | { readonly refused: UnsavedLines };
+
 /** A value for one of an action's slots, at the path the slot names (`forward`). */
 export type Fill = {
   readonly at: ReadonlyArray<string | number>;
@@ -171,6 +240,10 @@ export type Explore = {
   readonly shot: () => Promise<string | undefined>;
   /** The cookies in Explore's session, without their values. */
   readonly cookies: () => Promise<ReadonlyArray<ExploreCookie>>;
+  /** Shows the window's toasts over the page while it shows (`ExploreBridge`'s `toasts`). */
+  readonly toasts: (t: ExploreToasts) => Promise<void>;
+  /** Hears what became of each toast `toasts` showed; answers a function that stops it. */
+  readonly onToast: (f: (e: ExploreToastEvent) => void) => () => void;
 };
 export type { Bounds, ExplorePlace, ExploreProblem, ExploreState, ExploreVerb };
 /** What a person picks on the core's computer: a folder or a file. */
@@ -179,8 +252,29 @@ export type Need = "folder" | "file";
 /** A coded line the core gave, by its catalog kind and what it is about, such as a link; a problem carries what its field takes. */
 export type Line = Problem & { readonly kind: CodeKind; readonly about?: string };
 
-/** Why the core didn't save a change: its refusal's problems, or its report's skips, each by its catalog kind. */
-export type UnsavedLines = ReadonlyArray<Line & { readonly kind: "problem" | "refusal" | "skip" }>;
+/**
+ * Why the core didn't save a change: its refusal's problems, its report's
+ * skips, or why the window had no session with it, each by its catalog kind.
+ */
+export type UnsavedLines = ReadonlyArray<
+  Line & {
+    readonly kind:
+      | "problem"
+      | "refusal"
+      | "skip"
+      | "boot_failure"
+      | "handshake_refusal"
+      | "connect_failure"
+      | "call_failure";
+  }
+>;
+
+/**
+ * Why a write wasn't saved: coded reasons, the core's or why the window had
+ * no session with it, or the message of a call that failed otherwise, which
+ * no catalog codes.
+ */
+export type Unsaved = { readonly lines: UnsavedLines } | { readonly reason: string };
 
 /**
  * A short confirmation: a catalog key and its values, the coded reasons the
@@ -191,6 +285,12 @@ export type Toast = {
   readonly id: number;
   readonly key: string;
   readonly values?: Record<string, unknown>;
+  /**
+   * The heading in place of `key`'s words, where one line of the core's says
+   * all the toast reports, as why a file wasn't opened does: worded as the
+   * window words the core's lines, so the toast doesn't say its kind twice.
+   */
+  readonly heading?: Line;
   readonly lines?: ReadonlyArray<Line>;
   readonly actions?: ReadonlyArray<Action>;
   /**
@@ -200,6 +300,8 @@ export type Toast = {
   readonly adds?: ReadonlyArray<string>;
   /** Puts back what the toast reports, which only this window can: shown as Undo. */
   readonly undo?: () => void;
+  /** Shows where what the toast reports waits, in this window: shown as Show. */
+  readonly show?: () => void;
   /** When what it offers ends, such as a paste's Undo: it shows until then. */
   readonly until?: string;
 };
@@ -210,7 +312,10 @@ export type Store = {
   readonly profiles: ReadonlyArray<Profile>;
   /** The groups the profiles sort into, in no order: `order` gives it. */
   readonly profileGroups: ReadonlyArray<ProfileGroup>;
+  /** The sites the user set, as Sites lists them: the core decides which. */
   readonly signIns: ReadonlyArray<SignIn>;
+  /** Every site Arroxy knows a sign-in for, the set ones included: the search Sites signs in from, and each site's hosts. */
+  readonly allSignIns: ReadonlyArray<SignIn>;
   /** The sites that remember a profile, by key. */
   readonly sites: ReadonlyArray<Site>;
   readonly settings: ReadonlyArray<Setting>;
@@ -218,6 +323,8 @@ export type Store = {
   readonly prefs: Prefs;
   /** This window's device, as the core's record shows it; none until it answers. */
   readonly device?: Device;
+  /** The votes this core sent, from any client; none where it has no feedback address, or until it answers. */
+  readonly votes?: VoteRead;
   readonly connection: Connection;
   readonly shell?: Shell;
   /** Absent outside the desktop app. */
@@ -239,18 +346,27 @@ export type Store = {
    * or why it added nothing), and never rejects; `quiet`: no toast, for a
    * screen that shows what it added itself, and `said`, what the toast
    * would have said when something was skipped, noticed or refused, for it
-   * to show. An add settles with no write results or notices and `added`,
-   * the tasks it made, none when it added nothing. `dryRun`: an `edit` or
+   * to show; `shows`, the skips an add's caller says itself, such as
+   * `in_downloads` under its Download, which its toast leaves out. An add
+   * settles with no write results or notices, `added`, the tasks it made,
+   * and `add`, the add, none when it added nothing, and `skipped`, the
+   * links it left out, each with the core's reason. `dryRun`: an `edit` or
    * `remove` call reports what it would do and changes nothing; any other
    * call rejects.
    */
   send: (
     a: Action,
     fills?: ReadonlyArray<Fill>,
-    o?: { readonly dryRun?: boolean; readonly quiet?: boolean },
+    o?: {
+      readonly dryRun?: boolean;
+      readonly quiet?: boolean;
+      readonly shows?: ReadonlyArray<string>;
+    },
   ) => Promise<
     | (WriteReport & {
         readonly added?: ReadonlyArray<string>;
+        readonly add?: string;
+        readonly skipped?: WriteReport["results"][number]["skipped"];
         readonly said?: Omit<Toast, "id">;
       })
     | undefined
@@ -281,8 +397,10 @@ export type Store = {
    * its picks and its profile actions.
    */
   getTask: (id: string) => Promise<Task>;
-  /** Reads one add as `get` does, its actions as they stand now. */
+  /** Reads one add as `get` does, its actions as they stand now; one the core doesn't have rejects with `AddGone`. */
   getAdd: (key: string) => Promise<Add>;
+  /** Reads one result as `get` does, its actions as they stand now. */
+  getResult: (id: string) => Promise<Result>;
   /** What a feedback report would carry, as the core shows it; undefined where this core offers no feedback. */
   feedback: () => Promise<FeedbackRead | undefined>;
   /** The import's question after old Arroxy, as the core shows it now; undefined with none open. */
@@ -293,6 +411,34 @@ export type Store = {
   notes: (language: string) => Promise<NotesRead>;
   /** An item's picture as the core serves it, as a URL; undefined while it has none. */
   thumbnail: (item: { readonly site: string; readonly id: string }) => Promise<string | undefined>;
+  /**
+   * What the site shows at `address` (`get` of its page). `recognize`: only whether
+   * the address has a page and which kind, with no request to the site and no rows.
+   * A page is not watched: it is read again when asked for.
+   */
+  sitePage: (address: string, o?: { readonly recognize?: boolean }) => Promise<SitePage>;
+  /** Rows of a page, or of Following, after the token an earlier read gave. */
+  pageRows: (of: RowsOf, after?: string) => Promise<PageRows>;
+  /**
+   * The comments on the video's page at `page`, top first or newest first,
+   * or those after the token an earlier read gave. Read from the site only
+   * when asked, as rows are.
+   */
+  comments: (page: string, order: "top" | "newest", after?: string) => Promise<Comments>;
+  /**
+   * Looks `link` up for this window's player (a watch look-up, whose holder
+   * is the player): the task it made, or none and what the core said about
+   * the link instead. The core ends it with this window's session, and
+   * replaces this session's earlier one.
+   */
+  watchLookUp: (
+    link: string,
+  ) => Promise<{ readonly task?: string; readonly said?: Omit<Toast, "id"> }>;
+  /**
+   * Asks the core to play a watch look-up's task to this window (`edit` with
+   * `play`); rejects when the call fails.
+   */
+  play: (task: string) => Promise<Played>;
   /** `plan`: what the core says the links, draft or edit would make, asking no site. */
   plan: (p: PlanPayload) => Promise<Plan>;
   /**
@@ -301,11 +447,11 @@ export type Store = {
    */
   edit: (items: ReadonlyArray<EditItem>, o?: { readonly dryRun?: boolean }) => Promise<WriteReport>;
   /**
-   * Changes this device's preferences. Where the core refuses the change,
-   * `refused` hears why first, and the window's toast says it unless
-   * `refused` answers that it did; a call that fails is the toast's.
+   * Changes this device's preferences. Where the call it sends isn't saved,
+   * whatever the reason (`unsaved`), `refused` hears why first, and the
+   * window's toast says it unless `refused` answers that it did.
    */
-  setPrefs: (p: PrefsPatch, o?: { readonly refused?: (why: UnsavedLines) => boolean }) => void;
+  setPrefs: (p: PrefsPatch, o?: { readonly refused?: (why: Unsaved) => boolean }) => void;
   /**
    * Shows a file or folder on this computer in its file manager, answering
    * `missing` when nothing is there and `refused` for a network path, which
@@ -334,7 +480,7 @@ export type Store = {
    * stops being true, such as an Undo that no longer applies.
    */
   toast: (t: Omit<Toast, "id">) => () => void;
-  /** Drops a toast from those waiting to show, once a host has shown it. */
+  /** Drops a toast once it has gone, closed, pressed or out of time, wherever it showed. */
   dismiss: (toast: number) => void;
 };
 
@@ -343,6 +489,7 @@ export const useExploreState = (e: Explore) => useSyncExternalStore(e.subscribe,
 
 export type { Paged, Tally } from "./live/store";
 export {
+  AddGone,
   LiveStoreProvider as StoreProvider,
   reportCrash,
   useLiveClock as useClock,
@@ -351,6 +498,7 @@ export {
   useLiveStore as useStore,
   useAdds,
   useListed,
+  useResultNow,
   useNamedTasks,
   usePaged,
   useCounts,
@@ -358,8 +506,10 @@ export {
   useTally,
   usePaste,
   usePopular,
+  useOff,
   useKindUses,
   useEnumMessages,
+  useFollowed,
   useSetActions,
   useRefSets,
 } from "./live/store";

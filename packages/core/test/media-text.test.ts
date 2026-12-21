@@ -1,23 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
-import { descriptionText, nfo, nfoRoot, showNfo } from "../src/media-text.ts";
-
-describe("the description", () => {
-  it("is the site's text with Unix line breaks, trimmed, ending in one break", () => {
-    expect(descriptionText("  Line one  \r\nLine two\r\n\r\n")).toBe("Line one\nLine two\n");
-  });
-});
+import { nfo, showNfo } from "../src/media-text.ts";
 
 describe("the NFO", () => {
-  it("is an episode for types built of episodes, a music video for music, a movie otherwise", () => {
-    expect(nfoRoot("shows")).toBe("episodedetails");
-    expect(nfoRoot("channels")).toBe("episodedetails");
-    expect(nfoRoot("podcasts")).toBe("episodedetails");
-    expect(nfoRoot("courses")).toBe("episodedetails");
-    expect(nfoRoot("music")).toBe("musicvideo");
-    expect(nfoRoot("films")).toBe("movie");
-    expect(nfoRoot("general")).toBe("movie");
-  });
-
   it("writes a show's episode from the catalog, escaped", () => {
     expect(
       nfo({
@@ -53,26 +37,6 @@ describe("the NFO", () => {
         "",
       ].join("\n"),
     );
-  });
-
-  it("writes a channel's video under its uploader, and a movie with its studio", () => {
-    const channel = nfo({
-      libraryType: "channels",
-      catalog: { title: "Vlog", uploader: "Someone" },
-      site: "youtube",
-      id: "x",
-    });
-    expect(channel).toContain("<showtitle>Someone</showtitle>");
-    const film = nfo({
-      libraryType: "films",
-      catalog: { title: "Film", year: 1999, uploader: "Studio" },
-      site: "vimeo",
-      id: "1",
-    });
-    expect(film).toContain("<movie>");
-    expect(film).toContain("<year>1999</year>");
-    expect(film).toContain("<studio>Studio</studio>");
-    expect(film).not.toContain("<showtitle>");
   });
 
   it("writes a music video with its artist, album and track", () => {

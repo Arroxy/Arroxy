@@ -66,7 +66,7 @@ export const standingFills = (a: Action, word: (s: Suggestion) => string): Reado
 /**
  * An action's slots for a folder or a file on the core's computer that no
  * fill in `fills` reaches, such as a failed download's other folder or the
- * cookies.txt file a locked browser's notice asks for: the person
+ * cookies.txt file a sign-in offers: the person
  * picks what goes there.
  */
 export const openPicks = (

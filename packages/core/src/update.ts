@@ -81,6 +81,9 @@ export interface AppUpdate {
   readonly how: How;
 }
 
+/** What the latest look at the feeds found while no newer release is offered. */
+export type UpdateCheckState = "current" | "unanswered";
+
 /** What the handshake's `update` answers. */
 export type UpdateAnswer = How | { readonly code: "up_to_date"; readonly params?: undefined };
 
@@ -167,6 +170,18 @@ export const feedOf = (
     };
   return undefined;
 };
+
+/**
+ * Where the release files of `version` are, for the feed file at `feed`.
+ * GitHub's `releases/latest/download/` serves whichever release is newest
+ * when a file is asked for, so a release published between a look and
+ * Install would hand Install the newer release's bytes, which don't match
+ * the look's size and SHA-512: its files are read from the release's own
+ * tag's folder, `releases/download/v<version>/`, as electron-updater's
+ * GitHub provider does.  Any other feed's files are beside it.
+ */
+export const releaseFolder = (feed: string, version: string): string =>
+  feed.replace(/\/releases\/latest\/download\/[^/]*$/, `/releases/download/v${version}/`);
 
 /**
  * Whether `name` is one plain path part, which a folder's path joined with
@@ -339,7 +354,7 @@ export type InstallStart = "started" | "already" | "stale";
 export interface WatchDeps {
   readonly route: CurrentRoute;
   readonly agents: Agents;
-  // `current()` or `state()` changed.
+  // `current()`, `checked()` or `state()` changed.
   readonly onChange: Effect.Effect<void>;
   // Waits out the speed limit for a chunk of a download.
   readonly limit?: ((bytes: number) => Effect.Effect<void>) | undefined;
@@ -395,10 +410,24 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
     let listed: string | undefined;
     let feedText: string | undefined;
     let answered: string | undefined;
-    // Resolved by a route change: the check waiting for its next look
-    // looks now, and one under way looks again when it ends; a download
-    // held by the route tries again.
+    // Whether a feed answered the latest finished look, with a version or
+    // with nothing for this computer; undefined before the first ends.
+    let looked: "answered" | "unanswered" | undefined;
+    // What the last settled look left, once its settle and its telling
+    // ended: a look a route change cut short leaves its change to the next.
+    let told: {
+      readonly looked: typeof looked;
+      readonly listed: string | undefined;
+      readonly feedText: string | undefined;
+    } = { looked: undefined, listed: undefined, feedText: undefined };
+    // Resolved by a route change: a look under way on the old route stops,
+    // and the check looks again now. `lookSoon`, by a downloaded copy that
+    // failed its check: the check waiting for its next look looks now, and
+    // a look under way goes on and is followed by another, so failed tries
+    // never cut short the look they wait for. `downloadWake`, by a route
+    // change: a download held by the route tries again.
     let wake = yield* Deferred.make<void>();
+    let lookSoon = yield* Deferred.make<void>();
     let downloadWake = yield* Deferred.make<void>();
     // While `watch` runs: its route and agents, and the scope downloads run in.
     let deps: WatchDeps | undefined;
@@ -432,9 +461,9 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
       });
     const wanted = () => {
       const f = feedText === undefined ? undefined : releaseFile(feedText, platform, arch);
-      return f === undefined || answered === undefined
+      return f === undefined || answered === undefined || listed === undefined
         ? undefined
-        : { file: f, url: new URL(f.name, answered).href };
+        : { file: f, url: new URL(f.name, releaseFolder(answered, listed)).href };
     };
     // The copy `file` of `version`, as `kept` found it on disk, is ready
     // until a change the OS reports in its folder leaves it missing or not
@@ -530,8 +559,9 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
         Effect.suspend(() => Deferred.await(downloadWake)),
       );
 
-    const download = (version: string, w: { file: ReleaseFile; url: string }, d: WatchDeps) =>
+    const download = (version: string, first: { file: ReleaseFile; url: string }, d: WatchDeps) =>
       Effect.gen(function* () {
+        let w = first;
         // A disk error ends the download as a failure, like the network's.
         const notSaved = (e: unknown) =>
           Effect.gen(function* () {
@@ -549,11 +579,19 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
         ).pipe(Effect.orElseSucceed(() => undefined));
         if (unmade !== undefined) return yield* notSaved(unmade);
         const partial = `${final}.partial`;
-        const total = w.file.size;
+        let total = w.file.size;
         let done = 0;
         yield* set(version, { phase: "downloading", done, total });
         let tries = 0;
         for (;;) {
+          // Each try reads the file where the offer lists it now: a look
+          // since may have moved it to another feed for the same version,
+          // as GitHub once it lists a release our host listed first.
+          const listedNow = wanted();
+          if (offer() === version && listedNow?.file.name === w.file.name) {
+            w = listedNow;
+            total = w.file.size;
+          }
           const at = yield* now;
           const held = yield* d.route.gate(at);
           if (held !== undefined) {
@@ -600,6 +638,18 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
             continue;
           }
           const failure: FetchFailure = tried;
+          // A copy unlike the one listed may be a release published since
+          // the look, as our host's feed, whose file names carry no
+          // version, serves the newest one's: the feeds are looked at again
+          // soon, and a newer offer stops this download (`settle`). The next
+          // try takes the file where the latest finished look lists it; a
+          // look still under way then serves only the try after.
+          if (failure._tag === "check") {
+            yield* Effect.logInfo(
+              `A copy of the update ${version} didn't match the feed's listing (${failure.reason}): looking at the feeds again`,
+            ).pipe(Effect.annotateLogs("update", "feeds"));
+            yield* Deferred.succeed(lookSoon, undefined);
+          }
           if (++tries >= TRIES) {
             // What went wrong, for the daemon's log; the record says it plainly.
             yield* Effect.logWarning(`The update ${version} didn't download: ${failure.reason}`);
@@ -613,22 +663,52 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
         }
       });
 
-    // The first of the feeds, on `route`, to list a version and this OS's file.
+    // The first of the feeds, on `route`, to list a version and this OS's
+    // file.  Each look logs one line: the feed that answered, if one did,
+    // and each feed before it with why it was passed over, so a user's log
+    // shows which feed an offer came from and why a fallback was read.
     const firstAnswer = (deps: WatchDeps, route: Route) =>
       Effect.gen(function* () {
+        const passed: Array<string> = [];
+        // A feed that answered with nothing for this computer still says
+        // no newer release is out for it.
+        let reached = false;
+        const look = (answered: string) =>
+          Effect.logInfo([answered, ...passed.map((p) => `passed over ${p}`)].join("; ")).pipe(
+            Effect.annotateLogs("update", "feeds"),
+          );
         for (const url of feeds) {
-          const body = yield* Effect.option(
+          const body = yield* Effect.result(
             Effect.flatMap(deps.agents.request(route, url), (res) => readBody(res, FEED_LIMIT)),
           );
-          if (body._tag === "None") continue;
-          const text = new TextDecoder().decode(body.value);
+          if (body._tag === "Failure") {
+            passed.push(`${url}: ${body.failure}`);
+            continue;
+          }
+          const text = new TextDecoder().decode(body.success);
           const version = fieldsOf(text)["version"];
-          if (version !== undefined && offerable(version) && releaseFile(text, platform, arch))
-            return { url, text, version };
+          // A page with no version, as a network's own page in place of
+          // the feed, is no feed's answer.
+          if (version !== undefined) reached = true;
+          if (version !== undefined && offerable(version) && releaseFile(text, platform, arch)) {
+            yield* look(`Update feed ${url} answered ${version}`);
+            return { _tag: "listed" as const, url, text, version };
+          }
+          passed.push(
+            `${url}: ${
+              version === undefined || !offerable(version)
+                ? "it lists no version Arroxy offers"
+                : "it lists no file for this computer"
+            }`,
+          );
         }
-        return undefined;
+        yield* look(
+          reached ? "No update feed listed a release for this computer" : "No update feed answered",
+        );
+        return reached ? ({ _tag: "nothing" } as const) : undefined;
       });
-    // One look at the feeds: when to look again.
+    // One look at the feeds: when to look again.  Clients are told once a
+    // look ends, of whatever changed since they were last told.
     const check = (deps: WatchDeps) =>
       Effect.gen(function* () {
         const at = yield* now;
@@ -636,6 +716,21 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
         if (held !== undefined) return untilMicros(held.until, at);
         const route = yield* deps.route.current;
         const answer = route === undefined ? undefined : yield* firstAnswer(deps, route);
+        // `took` may wait on the route's probe, which a route change cuts
+        // short: until it ends, the look isn't finished.
+        const after = yield* took(deps, answer);
+        looked = answer === undefined ? "unanswered" : "answered";
+        const shown = { looked, listed, feedText };
+        if (told.listed !== listed || told.feedText !== feedText) yield* settle;
+        if (told.looked !== looked || told.listed !== listed || told.feedText !== feedText)
+          yield* deps.onChange;
+        told = shown;
+        return after;
+      });
+    // What one look's `answer` changes: the listing, from the feed that
+    // listed a version; when to look again.
+    const took = (deps: WatchDeps, answer: Effect.Success<ReturnType<typeof firstAnswer>>) =>
+      Effect.gen(function* () {
         if (answer === undefined) {
           const later = yield* now;
           const down = yield* deps.route.downAfter(later);
@@ -643,6 +738,7 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
             ? Duration.fromInputUnsafe(AFTER_FAILURE)
             : untilMicros(down.until, later);
         }
+        if (answer._tag === "nothing") return Duration.fromInputUnsafe(DAY);
         // A feed other than the one the offer came from never lowers it: a
         // feed that lags would otherwise take back the offer, and the copy
         // downloaded for it, until the next look.
@@ -653,12 +749,8 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
         )
           return Duration.fromInputUnsafe(DAY);
         answered = answer.url;
-        if (answer.version !== listed || answer.text !== feedText) {
-          listed = answer.version;
-          feedText = answer.text;
-          yield* settle;
-          yield* deps.onChange;
-        }
+        listed = answer.version;
+        feedText = answer.text;
         return Duration.fromInputUnsafe(DAY);
       });
 
@@ -668,11 +760,16 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
         listed !== undefined && isNewerVersion(listed, config.version)
           ? { version: listed, how }
           : undefined,
+      /** The queue record's `updateCheck`, from the latest finished look. */
+      checked: (): UpdateCheckState | undefined =>
+        looked === undefined || offer() !== undefined
+          ? undefined
+          : looked === "answered"
+            ? "current"
+            : "unanswered",
       /** What the handshake's `update` answers. */
       answer: (): UpdateAnswer =>
-        listed !== undefined && !isNewerVersion(listed, config.version)
-          ? { code: "up_to_date" }
-          : how,
+        looked === "answered" && offer() === undefined ? { code: "up_to_date" } : how,
       /** Where the offer's download stands. */
       state: (): UpdateState =>
         offer() !== undefined && phaseVersion === offer() ? phase : { phase: "offered" },
@@ -734,11 +831,16 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
                   Effect.gen(function* () {
                     const woken = yield* Deferred.make<void>();
                     wake = woken;
+                    const soon = yield* Deferred.make<void>();
+                    lookSoon = soon;
                     const after = yield* Effect.raceFirst(
                       check(d),
                       Effect.as(Deferred.await(woken), Duration.zero),
                     );
-                    yield* Effect.raceFirst(Effect.sleep(after), Deferred.await(woken));
+                    yield* Effect.raceFirst(
+                      Effect.sleep(after),
+                      Effect.raceFirst(Deferred.await(woken), Deferred.await(soon)),
+                    );
                   }),
                 );
               }),

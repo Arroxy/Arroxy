@@ -1,8 +1,9 @@
 // A notice the core sent, as every screen shows it: its words, Needs you's
 // hand when it needs the user (DESIGN.md, task states), and its actions,
 // one that starts a big or uncounted list's downloads asking the yes first.
-import { FolderOpen, Info, MessageSquare, Star } from "lucide-react";
+import { Info, Star } from "lucide-react";
 import { noticeReason } from "@arroxy/client/text";
+import { ActionIcon } from "@/components/action-icon";
 import { Mascot } from "@/components/mascot";
 import { Button } from "@/components/ui/button";
 import { Mark } from "@/components/hint";
@@ -13,6 +14,7 @@ import type { Action, Coded, Fill, WriteReport } from "@/store";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { useAct, useActionText } from "@/view/action";
+import { describedByHeld, isHeld } from "@/view/held";
 
 /** What a line needs of a task's or the core's notice. */
 export type NoticeShown = Coded & {
@@ -27,14 +29,6 @@ export function NoticeIcon({ code, className }: { code: string; className?: stri
   if (code === "star_ask")
     return <Star className={cn("size-4 shrink-0 text-warning", className)} aria-hidden />;
   return <Info className={cn("size-4 shrink-0 text-muted-foreground", className)} aria-hidden />;
-}
-
-/** The icon an action's button carries, where it has one. */
-export function ActionIcon({ code }: { code: string }) {
-  if (code === "show_folder") return <FolderOpen aria-hidden />;
-  if (code === "send_feedback") return <MessageSquare aria-hidden />;
-  if (code === "star_on_github") return <Star aria-hidden />;
-  return null;
 }
 
 /**
@@ -81,6 +75,8 @@ export function NoticeLine({
         ref={button(a.code)}
         size="xs"
         variant="outline"
+        disabled={isHeld(a)}
+        aria-describedby={describedByHeld(a)}
         onClick={() => void press(a)}
       >
         <ActionIcon code={a.code} />

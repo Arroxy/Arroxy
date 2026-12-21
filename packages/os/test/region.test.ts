@@ -18,7 +18,6 @@ import {
   regNumber,
   regString,
   regStrings,
-  zoneCountry,
   type RegionDeps,
 } from "../src/region.ts";
 
@@ -213,28 +212,6 @@ it("reads a Linux user's language from LC_ALL, then LC_MESSAGES, then LANG, and 
     regions: [],
     timeZone: "UTC",
   });
-});
-
-it("names a time zone's country by its old and new spellings alike, and none for UTC", () => {
-  // The same zone under tzdb's current name and the one ICU still knows it by.
-  expect(zoneCountry("Europe/Kyiv")).toBe("UA");
-  expect(zoneCountry("Europe/Kiev")).toBe("UA");
-  expect(zoneCountry("Asia/Kolkata")).toBe("IN");
-  expect(zoneCountry("Asia/Calcutta")).toBe("IN");
-  expect(zoneCountry("Asia/Ho_Chi_Minh")).toBe("VN");
-  expect(zoneCountry("America/Argentina/Buenos_Aires")).toBe("AR");
-  expect(zoneCountry("Atlantic/Canary")).toBe("ES");
-  for (const none of ["UTC", "Etc/UTC", "Etc/GMT+5", "Not/AZone", undefined])
-    expect(zoneCountry(none)).toBeUndefined();
-});
-
-// The run's own Node knows these zones: each must name a country, or a
-// person in it would read as living nowhere.
-it("names a country for every time zone the runtime knows but UTC", () => {
-  const nameless = Intl.supportedValuesOf("timeZone").filter(
-    (z) => zoneCountry(z) === undefined && !/^(UTC|Etc\/)/.test(z),
-  );
-  expect(nameless).toEqual([]);
 });
 
 // The real OS: what it prints is in the format the parsers read, so a Mac

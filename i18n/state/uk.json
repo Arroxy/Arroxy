@@ -536,7 +536,7 @@
       "meaning": "2893136696bf9b4e"
     },
     "notice.wrong_kind": {
-      "hash": "93a50171f94cfadf",
+      "hash": "cfe141c2ed409047",
       "terms": {
         "list": "список",
         "item": "елемент",
@@ -839,8 +839,8 @@
       "back": "No subscriptions are left; Arroxy still starts when you sign in to the system"
     },
     "notice.usage_reports_unanswered": {
-      "hash": "dd97512d3c6f0bb7",
-      "meaning": "dfa05645d7d1ab1e",
+      "hash": "234a04f0f5b1d8b7",
+      "meaning": "8820f060a30fc90c",
       "terms": {
         "sign-in": "вхід",
         "link": "посилання",
@@ -851,7 +851,7 @@
         "usage reports": "звіти про використання"
       },
       "review": "ok",
-      "back": "Allow anonymous usage reports? Once a day Arroxy sends its version, your system and language, how setting up the tools went and, for each site, whether each downloader worked, but never sends your links, files or sign-in data. Nothing is sent until you answer"
+      "back": "Allow anonymous usage reports? Once daily Arroxy sends its version, your system and language and whether each downloader succeeded per site. When installing a tool it reports that installation started and how it ended. It never sends your links, files or sign-in data. Nothing is sent until you reply"
     },
     "notice.feedback_ask": {
       "hash": "4e3b3da2d51f69da",
@@ -864,8 +864,8 @@
       "meaning": "015a1b702591fe0c"
     },
     "notice.usage_reports_on": {
-      "hash": "c1e37dbb33054136",
-      "meaning": "16ffe4dd7677bca3",
+      "hash": "39633ab553b1e1e8",
+      "meaning": "5dd0ca7d07686f55",
       "terms": {
         "sign-in": "вхід",
         "link": "посилання",
@@ -875,7 +875,7 @@
         "usage reports": "звіти про використання"
       },
       "review": "ok",
-      "back": "Arroxy sends anonymous usage reports: once a day its version, your system and language, how setting up the tools went and, for each site, whether each downloader worked, but never your links, files or sign-in data"
+      "back": "Anonymous usage reports are enabled. Once daily Arroxy sends its version, your system and language and each downloader’s success per site. When installing a tool it reports the installation start and outcome. It never sends your links, files or sign-in data."
     },
     "notice.profile_removed_active": {
       "hash": "16822590e67f945d",
@@ -1063,14 +1063,16 @@
     "hold.sign_in": {
       "hash": "491a92a35fa2d89b",
       "meaning": "243162e265cc3327",
+      "review": "ok",
+      "back": "Waiting for a sign-in to {site}; expired: a new sign-in; refused: a repeated sign-in; no_access, account_age, account_members: another account at {site}; user_agent: a sign-in to {site} from a browser known to the site.",
+      "notes": "In user_agent the word order \"з відомого сайту браузера\" can misparse; write \"з браузера, відомого сайту\".",
+      "polished": true,
       "terms": {
         "sign-in": "вхід",
         "browser": "браузер",
         "account": "обліковий запис"
       },
-      "review": "ok",
-      "back": "Waiting for a sign-in to {site}; expired: a new sign-in; refused: a repeated sign-in; no_access, account_age, account_members: another account at {site}; user_agent: a sign-in to {site} from a browser known to the site.",
-      "notes": "In user_agent the word order \"з відомого сайту браузера\" can misparse; write \"з браузера, відомого сайту\"."
+      "objection": "The browser branch adds a requirement that the site recognize the browser. (read back as: {why, select, sign_in {Waiting for a sign-in to {site}} age {Waiting for a sign-in to {site}} members {Waiting for a sign-in to {site}} private {Waiting for a s"
     },
     "hold.account_check": {
       "hash": "e4109a3ddcf9227c",
@@ -1101,9 +1103,14 @@
       "meaning": "8222facf02b0e10c"
     },
     "hold.pacing": {
-      "hash": "1dd020a18c9912a5",
+      "hash": "7dfc1c84f43c03ee",
+      "meaning": "c3ba7175ba4f198a",
+      "terms": {
+        "download": "завантаження"
+      },
       "review": "ok",
-      "meaning": "9859c524b923713c"
+      "back": "true: Waiting for another download from {site} to end. other: Sending requests to {site} at intervals.",
+      "polished": true
     },
     "hold.looking_up": {
       "hash": "37f1a61ed5da8a74",
@@ -1129,7 +1136,7 @@
       "meaning": "ac886f26a0c4c640"
     },
     "failure.wrong_kind": {
-      "hash": "609516689373dc04",
+      "hash": "f0f797a1c176d553",
       "terms": {
         "item": "елемент",
         "video": "відео",
@@ -1193,30 +1200,6 @@
       },
       "review": "ok",
       "back": "No downloader can work through {route}"
-    },
-    "failure.no_access": {
-      "hash": "219558634c67bed6",
-      "meaning": "11629f97d34db836",
-      "terms": {
-        "account": "обліковий запис"
-      },
-      "review": "ok",
-      "back": "The account that is signed in has no access to this"
-    },
-    "failure.sign_in_failed": {
-      "hash": "ad0cc5254b4f8c7c",
-      "review": "ok",
-      "meaning": "196a2eda776c7012"
-    },
-    "failure.needs_user_agent": {
-      "hash": "531a8f3ccc090f58",
-      "review": "ok",
-      "meaning": "743c11d25e509322"
-    },
-    "failure.sign_in_off": {
-      "hash": "a5a5023e3b4fb777",
-      "review": "ok",
-      "meaning": "bee25cfd7987a42a"
     },
     "failure.age_restricted": {
       "hash": "24ccdfabb79a1a83",
@@ -1400,7 +1383,7 @@
       "meaning": "c008a00424ed7696"
     },
     "turned_away.wrong_kind": {
-      "hash": "3f4cc29f40dc5bb5",
+      "hash": "5ef78e5614c58ca5",
       "terms": {
         "video": "відео",
         "sound": "звук",
@@ -1440,7 +1423,7 @@
       "meaning": "c008a00424ed7696"
     },
     "draft_turned_away.wrong_kind": {
-      "hash": "d6a591c98204c819",
+      "hash": "4a432081bbbaa461",
       "terms": {
         "video": "відео",
         "sound": "звук",
@@ -1469,11 +1452,6 @@
       "review": "ok",
       "meaning": "d6e9751ea8f264fa"
     },
-    "draft_turned_away.not_shown": {
-      "hash": "1acaed0c1593508d",
-      "review": "ok",
-      "meaning": "32dfac18b63db22d"
-    },
     "wait.question": {
       "hash": "e85348a5e7c143aa",
       "terms": {
@@ -1488,9 +1466,14 @@
       "meaning": "85f85a5a1eecde27"
     },
     "wait.paused": {
-      "hash": "b711c425c0b97ad2",
+      "hash": "3dfcf59e7b3ce1b7",
+      "meaning": "22230108f38ff61d",
+      "terms": {
+        "download": "завантаження",
+        "paused": "призупинено"
+      },
       "review": "ok",
-      "meaning": "0d4c243a0f60c1f2"
+      "back": "{by, select, task {Paused} add {Paused along with the downloads added at the same time} queue {Paused along with all downloads} other {{by}}}"
     },
     "wait.held": {
       "hash": "4c613a9172148081",
@@ -1517,13 +1500,14 @@
       "back": "Resume"
     },
     "action.resume_add": {
-      "hash": "72a5eb2f478354b7",
-      "meaning": "c77193a9293b5dd6",
+      "hash": "35c1c64ad1878b1a",
+      "meaning": "575523e9b65433db",
       "terms": {
         "resume": "відновити"
       },
       "review": "ok",
-      "back": "Resume together with the other added links",
+      "back": "Resume this download and the ones added at the same time",
+      "notes": "Use «ті, що додали одночасно» to smooth out the second half.",
       "polished": true
     },
     "action.start_now": {
@@ -1754,7 +1738,7 @@
       "meaning": "f3269b583d611bd4"
     },
     "action.open_file": {
-      "hash": "fd76917bd6447230",
+      "hash": "d833fed9664055a9",
       "review": "ok",
       "meaning": "b412496988d99089"
     },
@@ -2058,8 +2042,8 @@
       "meaning": "685c6fd1ec41afd7"
     },
     "action.download_list": {
-      "hash": "321e7e1ee797ea27",
-      "meaning": "6e251f2f80b156c9",
+      "hash": "4d253631978def87",
+      "meaning": "2144374d17b169ea",
       "terms": {
         "download": "завантаження",
         "playlist": "плейлист",
@@ -2071,11 +2055,13 @@
         "mix": "мікс"
       },
       "review": "ok",
-      "back": "Download the playlist / album / mix / channel / liked videos / list of videos to watch later / channel / channel / search results / show / feed / gallery / post / {kind}"
+      "back": "Download {kind, select, playlist {the playlist} album {the album} mix {the Mix} uploads {the channel} liked {the liked videos} watch_later {the list of videos to watch later} channel {the channel} tab {the channel} search {the search results} show {the show} feed {the feed} gallery {the gallery} pos",
+      "notes": "Use «список „Переглянути пізніше“» to make the watch-later branch read more naturally.",
+      "polished": true
     },
     "action.download_list_paused": {
-      "hash": "65b9c66080d69b39",
-      "meaning": "096f425bb794d1fa",
+      "hash": "f66a029fa64170e0",
+      "meaning": "21abb5bfd36420d7",
       "terms": {
         "playlist": "плейлист",
         "channel": "канал",
@@ -2086,11 +2072,13 @@
         "mix": "мікс"
       },
       "review": "ok",
-      "back": "Add the playlist / album / mix / channel / liked videos / list of videos to watch later / channel / channel / search results / show / feed / gallery / post / {kind} without starting"
+      "back": "Add {kind, select, playlist {the playlist} album {the album} mix {the Mix} uploads {the channel} liked {the liked videos} watch_later {the list of videos to watch later} channel {the channel} tab {the channel} search {the search results} show {the show} feed {the feed} gallery {the gallery} post {th",
+      "notes": "Use «список „Переглянути пізніше“» to make the watch-later branch read more naturally.",
+      "polished": true
     },
     "action.choose_list": {
-      "hash": "dbba09b93b67d9ce",
-      "meaning": "ec12e1ec47883d77",
+      "hash": "38a1fe2e8889bf2a",
+      "meaning": "e487e9bd9b24eca1",
       "terms": {
         "playlist": "плейлист",
         "channel": "канал",
@@ -2101,7 +2089,9 @@
         "mix": "мікс"
       },
       "review": "ok",
-      "back": "Open the playlist / album / mix / channel / liked videos / list of videos to watch later / channel / channel / search results / show / feed / gallery / post / {kind}"
+      "back": "Open {kind, select, playlist {the playlist} album {the album} mix {the Mix} uploads {the channel} liked {the liked videos} watch_later {the list of videos to watch later} channel {the channel} tab {the channel} search {the search results} show {the show} feed {the feed} gallery {the gallery} post {t",
+      "notes": "Use «список „Переглянути пізніше“» to make the watch-later branch read more naturally.",
+      "polished": true
     },
     "action.download_ask": {
       "hash": "291aedbffdbaf2ac",
@@ -2372,13 +2362,14 @@
       "meaning": "9472cc9d0baac1ed"
     },
     "skip.import_answered": {
-      "hash": "143e2ba550d82f73",
+      "hash": "6a561029104f7068",
+      "meaning": "05f1ac307fca4eda",
       "terms": {
         "question": "запитання",
         "answer": "відповідь"
       },
       "review": "ok",
-      "meaning": "5648a8e6652739a7"
+      "back": "There is already an answer to the question about the previous version of Arroxy."
     },
     "skip.feedback_not_sent": {
       "hash": "745e8f57ae942a1a",
@@ -2417,22 +2408,29 @@
       "meaning": "2af5025322e78a99"
     },
     "skip.pick_refused": {
-      "hash": "4c49372bb3ef1c78",
-      "meaning": "d45b611ae3d24f33",
+      "hash": "5bd8294bd10ecbc6",
+      "meaning": "61d1679d1fed22ca",
+      "review": "ok",
+      "back": "The answer cannot specify these items: a range goes past what has been read, so read more first; a range goes in reverse order, such as 3-1, so write it as 1-3; positions in this list change with every read, so specify the items by ID; “Download again” specifies an item the answer does not keep; “Do",
+      "notes": "Use «позиції елементів змінюються після кожного зчитування» to make the subject clearer.",
+      "polished": true,
       "terms": {
         "download": "завантаження",
         "list": "список",
         "item": "елемент",
-        "question": "запитання",
         "answer": "відповідь"
       },
-      "review": "ok",
-      "back": "These items can't be specified in the answer: {why, select, past_listing {the range goes beyond what was shown, so first show more items} range_reversed {the range goes in reverse order, such as 3-1, so write it as 1-3} positions_change {positions in this list change with each showing, so specify it"
+      "objection": "The past-range branch changes the instruction from listing more entries to reading more entries. (read back as: The answer cannot specify these items. For a range beyond what has been read, read more first. For a backwards range like 3-1, enter it as"
     },
     "skip.size_unconfirmed": {
-      "hash": "5b93d1472536961c",
+      "hash": "141e273dfec70cb3",
+      "meaning": "5aff2e0768637781",
+      "terms": {
+        "download": "завантаження",
+        "paused": "призупинено"
+      },
       "review": "ok",
-      "meaning": "1fea4358f31a2976"
+      "back": "If paused and the count is known: This action will add paused downloads, count: {count}. If paused and the count is unknown: This action will add many paused downloads or an unknown number of them. If starting and the count is known: This action will start downloads, count: {count}. If starting and "
     },
     "skip.rework_refused": {
       "hash": "0a68310250ee2131",
@@ -2472,15 +2470,19 @@
       "meaning": "e3d9a20751a823e9"
     },
     "skip.not_opened": {
-      "hash": "220323aa6c3339b2",
-      "meaning": "4f1924eb53a4a8fc",
+      "hash": "c3a3d26dd896e061",
+      "meaning": "4ed89e44ef0ea664",
       "terms": {
         "download": "завантаження",
         "folder": "папка",
-        "computer": "комп’ютер"
+        "app": "програма",
+        "computer": "комп’ютер",
+        "drive": "диск"
       },
       "review": "ok",
-      "back": "Not opened: only a client on the computer where Arroxy runs can open a file / the download isn't finished / the file isn't in its place / this computer doesn't open this path / its folder was shown instead / couldn't start the computer's file opener / {why}"
+      "back": "Not opened: {why, select, not_here {only a client on the machine running Arroxy can open a file} not_done {the download has not finished} no_file {the file is missing} offline {the drive containing the file is disconnected} refused {this computer will not open that path} shown {the folder containing",
+      "notes": "“Програма для відкриття файлів” sounds more natural than “засіб відкривання файлів”.",
+      "polished": true
     },
     "skip.this_device_only": {
       "hash": "ff40c685deb717db",
@@ -2575,22 +2577,37 @@
       "meaning": "9f13f34ab257f37e"
     },
     "problem.feedback_never_atomic": {
-      "hash": "5739f20f22234f43",
-      "review": "ok",
-      "meaning": "f43df1a402f07f86"
-    },
-    "problem.import_never_atomic": {
-      "hash": "8c2cd7e6139b2370",
+      "hash": "b8824e9e18285603",
+      "meaning": "bbfc7b1ed0c8170e",
       "terms": {
-        "answer": "відповідь"
+        "part": "частина"
       },
       "review": "ok",
-      "meaning": "92b66b2f51382fe4"
+      "back": "Sending feedback can't be part of an all-or-nothing (atomic) change",
+      "polished": true
+    },
+    "problem.import_never_atomic": {
+      "hash": "4f05c5fdd952e0f2",
+      "meaning": "f4e473b8c3cf551f",
+      "review": "ok",
+      "back": "An answer to the question about the previous version of Arroxy cannot be part of an all-or-nothing (atomic) change.",
+      "notes": "Make the act of answering explicit with «Відповісти на запитання» so the sentence follows the other action messages.",
+      "polished": true,
+      "terms": {
+        "question": "запитання",
+        "part": "частина"
+      },
+      "objection": "It makes the question about the previous release in general, omitting that it concerns the user's own prior Arroxy setup. (read back as: Giving an answer to the question about the previous version of Arroxy can't be part of an all-or-nothing (atomic)"
     },
     "problem.open_never_atomic": {
-      "hash": "69a8132cfe8e56bf",
+      "hash": "34f405b8b49f42b1",
+      "meaning": "81e8c44a9669ea7d",
+      "terms": {
+        "part": "частина"
+      },
       "review": "ok",
-      "meaning": "43a27b2e98b9493e"
+      "back": "Opening the file can't be part of an all-or-nothing (atomic) change",
+      "polished": true
     },
     "problem.named_twice": {
       "hash": "ffaa3db356211321",
@@ -2823,7 +2840,7 @@
       "meaning": "0d39b01fda004ccb"
     },
     "reason.kind_missing": {
-      "hash": "b07260d3fbb487ec",
+      "hash": "2163e477b2689d61",
       "terms": {
         "video": "відео",
         "sound": "звук",
@@ -2893,9 +2910,13 @@
       "meaning": "55332e20605fc2af"
     },
     "inactive.subtitles_off": {
-      "hash": "771d05c18484048c",
+      "hash": "445f3f62e2cc47ad",
+      "meaning": "a10c21d93bb04f1c",
+      "terms": {
+        "subtitles": "субтитри"
+      },
       "review": "ok",
-      "meaning": "82ed075f0c491a24"
+      "back": "Applies only with subtitles enabled"
     },
     "inactive.no_subtitles": {
       "hash": "a82e5e5a98f734a5",
@@ -2969,9 +2990,15 @@
       "meaning": "c7d7664289fba17b"
     },
     "editable.fixed": {
-      "hash": "0bb0099b092e1010",
+      "hash": "f20fcce8b3557e32",
+      "meaning": "c9a999751c17dc5e",
+      "terms": {
+        "part": "частина"
+      },
       "review": "ok",
-      "meaning": "51b4b5db1e098705"
+      "back": "Cannot be changed: it has been started / part has already been downloaded / it has been delivered / what it will change in the file was decided when it was added / {why}.",
+      "notes": "Name the action in the outcome branch so «воно» has a clear referent.",
+      "polished": true
     },
     "kind.as_served.name": {
       "hash": "3912f5734c5f43c6",
@@ -3509,19 +3536,32 @@
       "meaning": "f167ceacc3d02d57"
     },
     "handshake_refusal.contract_mismatch": {
-      "hash": "e308cfe83d4fd530",
+      "hash": "fd9a8cf3caf68980",
+      "meaning": "5c6157b8e1f37f37",
+      "terms": {
+        "core": "ядро"
+      },
       "review": "ok",
-      "meaning": "1dffb220225b47a4"
+      "back": "The running core belongs to a different version of Arroxy"
     },
     "handshake_refusal.not_ready": {
-      "hash": "179a190813baf8de",
+      "hash": "e8ec7b599e24fe43",
+      "meaning": "d44b9524b993327d",
+      "terms": {
+        "core": "ядро"
+      },
       "review": "ok",
-      "meaning": "ce8643de9ec6831c"
+      "back": "{state, select, starting {The core is still starting up} migrating {The core is still updating its database} stopping {The core is shutting down} other {The core is not ready yet}}"
     },
     "handshake_refusal.proof_failed": {
-      "hash": "ed0a6a36aed57ad2",
+      "hash": "f6f5e936de44490b",
+      "meaning": "6825e33c1a5a0acd",
+      "terms": {
+        "core": "ядро",
+        "app": "програма"
+      },
       "review": "ok",
-      "meaning": "93a04a98856b06fb"
+      "back": "The running core did not recognize this app"
     },
     "handshake_update.installing": {
       "hash": "20c38e08a3daeada",
@@ -3772,35 +3812,48 @@
       "meaning": "d38d2322cb19ca12"
     },
     "action_from.file.sign_in": {
-      "hash": "b6756e4a95d6ac27",
+      "hash": "eb4c1c9db61a8342",
+      "meaning": "2f7f2d9afcd0cb2e",
       "terms": {
         "cookies": "файли cookie",
         "browser": "браузер"
       },
       "review": "ok",
-      "meaning": "5fc3890d82d5756b"
+      "back": "Sign in to {site} in a browser, then export the cookies file.",
+      "polished": true
     },
     "action_from.file.sign_in_other_account": {
-      "hash": "7fabded695569698",
-      "meaning": "fdd0c25ea50bb27b",
+      "hash": "9bd2608b37776572",
+      "meaning": "b8493a158a37cdc9",
       "terms": {
         "cookies": "файли cookie",
         "browser": "браузер",
         "account": "обліковий запис"
       },
       "review": "ok",
-      "back": "Sign in to {site} with another account in the browser, then export the cookie file again",
+      "back": "Log in to {site} under another account in a browser, then export the cookie file",
+      "notes": "“З іншим обліковим записом” reads more naturally than “під іншим обліковим записом.”",
       "polished": true
     },
     "action_from.file.get_access": {
-      "hash": "4ce55d9e2f5f4c84",
+      "hash": "ed7fd23bbe05cd2e",
+      "meaning": "d09b97986e4a660c",
+      "terms": {
+        "cookies": "файли cookie",
+        "browser": "браузер"
+      },
       "review": "ok",
-      "meaning": "8b8996383ac16ae5"
+      "back": "Get access to {site} in a browser, then export your cookie file"
     },
     "action_from.file.confirm_at_site": {
-      "hash": "ea8da858267f1810",
+      "hash": "3178274263f026b4",
+      "meaning": "8afc8fcf453e4929",
+      "terms": {
+        "cookies": "файли cookie",
+        "browser": "браузер"
+      },
       "review": "ok",
-      "meaning": "41d9c30a1dc5d47a"
+      "back": "Confirm that it's you on {site} in a browser, then export your cookie file"
     },
     "hold_help.sign_in.sign_in": {
       "hash": "fa0700b9553fc5fb",
@@ -3911,63 +3964,6 @@
       },
       "review": "ok",
       "back": "Perhaps the page has changed. Arroxy gets newer downloaders as soon as they come out."
-    },
-    "failure_help.no_access": {
-      "hash": "3558433aee3821e1",
-      "review": "ok",
-      "meaning": "7be466f833fc409c"
-    },
-    "failure_help.sign_in_off.sign_in": {
-      "hash": "34a38d5adad6caf2",
-      "review": "ok",
-      "meaning": "6d8a21e60fd84057"
-    },
-    "failure_help.sign_in_off.age": {
-      "hash": "364d652276f55038",
-      "meaning": "2e9fd9aa921fbe2c",
-      "terms": {
-        "account": "обліковий запис"
-      },
-      "review": "ok",
-      "back": "{site} shows this only to accounts of the appropriate age."
-    },
-    "failure_help.sign_in_off.members": {
-      "hash": "1ed3bb27584b174f",
-      "meaning": "721e3fa192130b35",
-      "terms": {
-        "account": "обліковий запис"
-      },
-      "review": "ok",
-      "back": "{site} shows this only to accounts the owner has allowed access."
-    },
-    "failure_help.sign_in_off.private": {
-      "hash": "1ed3bb27584b174f",
-      "meaning": "721e3fa192130b35",
-      "terms": {
-        "account": "обліковий запис"
-      },
-      "review": "ok",
-      "back": "{site} shows this only to accounts the owner has allowed access."
-    },
-    "failure_help.sign_in_off.unknown": {
-      "hash": "a2c758fbce0d680d",
-      "review": "ok",
-      "meaning": "8e09ddf08c2b5642"
-    },
-    "failure_help.sign_in_off.connection": {
-      "hash": "26da42667f7667eb",
-      "meaning": "ce4123e5812ca3d5",
-      "terms": {
-        "connection": "підключення",
-        "computer": "комп’ютер"
-      },
-      "review": "ok",
-      "back": "{site} rejects this computer's connection until sign-in is done."
-    },
-    "failure_help.sign_in_off.own_list": {
-      "hash": "999c1a1c1d56d9a8",
-      "review": "ok",
-      "meaning": "6099a9dde2386067"
     },
     "tried.refused": {
       "hash": "d7ed7a9bad4f79d5",
@@ -5630,11 +5626,6 @@
       "review": "ok",
       "meaning": "d2028b9f79645cd7"
     },
-    "choice.quality.codec.compatible": {
-      "hash": "fbca44f14e1db0b9",
-      "review": "ok",
-      "meaning": "56a39d9fccddc686"
-    },
     "choice.quality.hdr.auto": {
       "hash": "cf6c4be3af8fb9b5",
       "review": "ok",
@@ -5997,11 +5988,6 @@
       "review": "ok",
       "meaning": "da8ac89152588851"
     },
-    "status.pausedAdd": {
-      "hash": "7170f80de69d3217",
-      "review": "ok",
-      "meaning": "7bb7a8501e830c42"
-    },
     "status.pausedAll": {
       "hash": "6e8f177fd8b89f61",
       "review": "ok",
@@ -6237,9 +6223,16 @@
       "meaning": "963dd13edff83945"
     },
     "setting.speed_limitHint": {
-      "hash": "072b9b6b96d63a60",
+      "hash": "4290e2f57871757b",
+      "meaning": "e64311b77e77b1d5",
+      "terms": {
+        "download": "завантаження",
+        "limit": "обмеження"
+      },
       "review": "ok",
-      "meaning": "b2362678dcda5155"
+      "back": "For each download, the limit equals the overall limit divided by the value of “Downloads at once.”",
+      "notes": "Repeat “обмеженню” after “загальному” to make the comparison easier to follow.",
+      "polished": true
     },
     "setting.route": {
       "hash": "26684e811ee1f87f",
@@ -6252,9 +6245,10 @@
       "meaning": "b13ee117d2e46fb6"
     },
     "setting.gentleHint": {
-      "hash": "e6ebf1cacabf06b0",
+      "hash": "233e455783c9f027",
+      "meaning": "10085bac97357900",
       "review": "ok",
-      "meaning": "5a5849f574278965"
+      "back": "Longer pauses between requests reduce the chance of a site blocking you."
     },
     "setting.sign_in_mode": {
       "hash": "cb839334a88f39b0",
@@ -6295,14 +6289,16 @@
       "meaning": "6d161c7c911f87a3"
     },
     "setting.slots.gpu": {
-      "hash": "9a8c6b03558d4a95",
+      "hash": "6d89c49edfba8af0",
+      "meaning": "f60b686fe9e48dc9",
       "review": "ok",
-      "meaning": "fa1a5556d868b165"
+      "back": "Simultaneous conversions on the graphics card"
     },
     "setting.slots.upload": {
-      "hash": "f87372fe791f1cdb",
+      "hash": "4ff2992cdf25527c",
+      "meaning": "7a23457d2b2c95b8",
       "review": "ok",
-      "meaning": "4ba64c19429dc587"
+      "back": "Simultaneous seeding of torrents"
     },
     "setting.slots.cpuHint": {
       "hash": "1dc3662c3b88e1cb",
@@ -6328,15 +6324,14 @@
       "meaning": "60bb139296ce1e16"
     },
     "setting.remove_doneHint": {
-      "hash": "de0cf12e6db6a095",
+      "hash": "3441f0c55a4e7747",
+      "meaning": "2a24085c097dbc5e",
       "terms": {
         "download": "завантаження",
-        "notice": "примітка",
-        "duplicate": "дублікат",
         "Done": "Завершені"
       },
       "review": "ok",
-      "meaning": "e3fdcd256a7514f2"
+      "back": "Removes a download from the Done list five seconds after it ends. Its files remain."
     },
     "setting.usage_reports": {
       "hash": "6f2e20cc5ff2324c",
@@ -6348,8 +6343,8 @@
       "back": "Send anonymous usage reports"
     },
     "setting.usage_reportsHint": {
-      "hash": "453af6fc791f99d7",
-      "meaning": "40133676f3e620cf",
+      "hash": "22f09427c010f548",
+      "meaning": "96c60213feb8a40f",
       "terms": {
         "sign-in": "вхід",
         "link": "посилання",
@@ -6358,11 +6353,11 @@
         "downloader": "завантажувач"
       },
       "review": "ok",
-      "back": "Once a day: Arroxy's version, your system and language, how setting up its tools went and, for each site, whether each downloader worked. Never your links, files or sign-in data."
+      "back": "Once daily: Arroxy version, your system and language and whether each downloader worked per site. When Arroxy installs a tool: that installation started and how it ended. Your links, files and sign-in data are never sent."
     },
     "setting.usage_reportsUnanswered": {
-      "hash": "4ba2cd42df65dd70",
-      "meaning": "cfb692220229868c",
+      "hash": "2623ce615bb60c32",
+      "meaning": "287491844d2f046c",
       "terms": {
         "sign-in": "вхід",
         "link": "посилання",
@@ -6371,7 +6366,7 @@
         "downloader": "завантажувач"
       },
       "review": "ok",
-      "back": "You haven't answered yet, so nothing is sent. Once a day: Arroxy's version, your system and language, how setting up its tools went and, for each site, whether each downloader worked. Never your links, files or sign-in data."
+      "back": "You haven’t answered yet, so nothing is sent. Once daily: Arroxy version, your system and language and each downloader’s success per site. When Arroxy installs a tool: installation start and outcome. Your links, files and sign-in data are never sent."
     },
     "setting.incoming_port": {
       "hash": "a4bc6e17cb7e7d2f",
@@ -6399,13 +6394,10 @@
       "back": "Convert video on the graphics card"
     },
     "setting.encoderHint": {
-      "hash": "bcc9257fe654e45d",
-      "meaning": "e5d476fc68e549d1",
-      "terms": {
-        "computer": "комп’ютер"
-      },
+      "hash": "6ed504f0e46c2355",
+      "meaning": "9095e7f7c736e424",
       "review": "ok",
-      "back": "Much faster, and the computer doesn't heat up. In automatic mode the graphics card is used if it passed Arroxy's test, and the processor if not."
+      "back": "Automatic uses the graphics card if it has passed the Arroxy test."
     },
     "setting.tools.yt-dlp": {
       "hash": "092dc742af2f7abf",
@@ -6708,11 +6700,6 @@
       "review": "ok",
       "meaning": "02664d6761fd7899"
     },
-    "cli.core.notStarted": {
-      "hash": "77b18b4ae975a1d4",
-      "review": "ok",
-      "meaning": "cdbf547031b393e9"
-    },
     "cli.core.openToSee": {
       "hash": "1b779f565643c874",
       "review": "ok",
@@ -6733,33 +6720,10 @@
       "review": "ok",
       "meaning": "f49f559cf24502ae"
     },
-    "cli.core.notAnswering": {
-      "hash": "110bc29ec2cecbb1",
-      "terms": {
-        "core": "ядро",
-        "answer": "відповідь"
-      },
-      "review": "ok",
-      "meaning": "80b98564047437d7"
-    },
     "cli.core.forceStopHint": {
       "hash": "e6849e20da4330c9",
       "review": "ok",
       "meaning": "8551a8dac4f07fa0"
-    },
-    "cli.core.closed": {
-      "hash": "5cf9c7236a932e2d",
-      "terms": {
-        "core": "ядро",
-        "connection": "підключення"
-      },
-      "review": "ok",
-      "meaning": "7a27d73635876bdf"
-    },
-    "cli.core.unexpectedFrame": {
-      "hash": "eedc65ec7a82124a",
-      "review": "ok",
-      "meaning": "9bfa49a1237abcdc"
     },
     "cli.core.unreadableFrame": {
       "hash": "e89bf1511c64074a",
@@ -6936,13 +6900,14 @@
       "meaning": "3022f5c5868c996b"
     },
     "cli.questions.nameDownload": {
-      "hash": "11a53792a292026c",
+      "hash": "a682e4298db59464",
+      "meaning": "0ffa55cc252a3193",
       "terms": {
         "download": "завантаження",
         "answer": "відповідь"
       },
       "review": "ok",
-      "meaning": "eb050797060220e8"
+      "back": "Specify the download whose question needs answering, or a request via --request '<'key'>'"
     },
     "cli.questions.cantAddWithoutStarting": {
       "hash": "c7e0ec8bbdfd04dc",
@@ -6989,15 +6954,6 @@
       },
       "review": "ok",
       "meaning": "32013dade7375784"
-    },
-    "cli.questions.asksWhichEntries": {
-      "hash": "58840b7fb730aa27",
-      "terms": {
-        "task": "завдання",
-        "entry": "запис"
-      },
-      "review": "ok",
-      "meaning": "a5a39be473113eee"
     },
     "cli.questions.noSlotEntries": {
       "hash": "59c0f1affc54681c",
@@ -7411,9 +7367,14 @@
       "back": "Run this in a terminal on the computer where Arroxy runs:\n  {command}"
     },
     "cli.report.readBrowserSignIns": {
-      "hash": "c39d114afce6635d",
+      "hash": "2003d2f94f0e173c",
+      "meaning": "86cbdf0b627e5508",
+      "terms": {
+        "sign-in": "вхід",
+        "list": "список"
+      },
       "review": "ok",
-      "meaning": "c8863ab5be347d5a"
+      "back": "To have the site read sign-in data from the {browser} browser, run this command specifying the site's key instead of youtube (`arroxy signin list --every` displays the key for each site):\n  {command}"
     },
     "cli.report.previewImport": {
       "hash": "35de9de67cf2f3f0",
@@ -7925,11 +7886,6 @@
       "hash": "90a01c35d4a52f4d",
       "review": "ok",
       "meaning": "ed698a231a8b0d1e"
-    },
-    "cli.follow.added": {
-      "hash": "764eba7386535d27",
-      "review": "ok",
-      "meaning": "1487a0eb4e330f56"
     },
     "cli.follow.profile": {
       "hash": "bcb82064e0402cc6",
@@ -8752,6 +8708,35 @@
       "review": "ok",
       "back": "directly: its proxy server is set by a script that Arroxy cannot run; to use it, run {command}"
     },
+    "cli.follow.missingEntriesHas": {
+      "hash": "4d29df9999ac9c13",
+      "meaning": "8a17ff288db16d6e",
+      "review": "ok",
+      "back": "Exactly 1: It has {has}. Every other number (including 21, 2, 5): They have {has}."
+    },
+    "failure.host_not_found": {
+      "hash": "6f1c4674096c858b",
+      "meaning": "05ba1d6f62954b39",
+      "terms": {
+        "link": "посилання"
+      },
+      "review": "ok",
+      "back": "{site} not found: check the link"
+    },
+    "imported.refused": {
+      "hash": "f1f951c179bd4646",
+      "meaning": "7b568ad1dbbce76d",
+      "review": "ok",
+      "back": "{name}: {why, select, missing {there is nothing there} not_a_file {this is not a file} not_executable {it cannot be run} relative {this is not a full path} no_ffprobe {there is no ffprobe next to it} other {Arroxy rejected it}}",
+      "polished": true
+    },
+    "imported.refused_about": {
+      "hash": "4c36af7075a75159",
+      "meaning": "8480fcb3d6a653c2",
+      "review": "ok",
+      "back": "{name} ({about}): {why, select, missing {there is nothing there} not_a_file {this is not a file} not_executable {it cannot be run} relative {this is not a full path} no_ffprobe {there is no ffprobe next to it} other {Arroxy rejected it}}",
+      "polished": true
+    },
     "cli.import.wayBack": {
       "hash": "22e07d23ce41fd0e",
       "meaning": "45636c6a436ba355",
@@ -8983,8 +8968,1684 @@
       "hash": "53857aefb812d172",
       "meaning": "3625999662f33681",
       "review": "ok",
-      "back": "Opening Arroxy here failed because no graphical session was found where it could be shown.",
-      "notes": "Move «тут» to the start of the sentence for more natural word order."
+      "back": "Arroxy could not be opened here: no graphical session was found in which to display it.",
+      "notes": "Use «її» to refer back to Arroxy as the app.",
+      "polished": true
+    },
+    "notice.file_relocated": {
+      "hash": "1a1e2a19612ba3ec",
+      "meaning": "43f0409a0ed2a86e",
+      "terms": {
+        "item": "елемент",
+        "drive": "диск"
+      },
+      "review": "ok",
+      "back": "Found at {path}: {by, select, id {the same file, moved on the same drive} hash {identical content} key {it has Arroxy’s mark for this item} pick {you chose it} other {{by}}}",
+      "polished": true
+    },
+    "notice.file_differs": {
+      "hash": "20e0a093fe3dfa6f",
+      "meaning": "ea0ade09e080e304",
+      "review": "ok",
+      "back": "This file is different from the one Arroxy created"
+    },
+    "notice.look_in_added": {
+      "hash": "e510fcbfc2b700e5",
+      "meaning": "7ed0ce55fa588b33",
+      "review": "ok",
+      "back": "Arroxy now looks for moved files in {folder}"
+    },
+    "failure.short_output": {
+      "hash": "bf37274807c2e1cd",
+      "meaning": "15e1e877583336bf",
+      "review": "ok",
+      "back": "{tool} made a shorter file than needed ({got} s instead of {asked} s): the source may be damaged"
+    },
+    "failure.source_not_found": {
+      "hash": "0c6a239174b2f2db",
+      "meaning": "c94e7a1aa31afeb6",
+      "review": "ok",
+      "back": "The file needed for this action was not found",
+      "polished": true
+    },
+    "failure.action_no_change": {
+      "hash": "c2725db18d8813c4",
+      "meaning": "65d2a3a38b39d776",
+      "terms": {
+        "choice": "параметр"
+      },
+      "review": "ok",
+      "back": "With these settings the file will stay unchanged. Choose other settings to change it."
+    },
+    "failure.result_split": {
+      "hash": "543e70b3b692f0ed",
+      "meaning": "8f05730f4d42f67f",
+      "terms": {
+        "chapter": "розділ"
+      },
+      "review": "ok",
+      "back": "This result has been split into chapters"
+    },
+    "action.follow_channel": {
+      "hash": "82535ff04ff490fa",
+      "meaning": "156e46466bf10d93",
+      "terms": {
+        "channel": "канал"
+      },
+      "review": "ok",
+      "back": "Follow the channel"
+    },
+    "action.unfollow_channel": {
+      "hash": "c88436941f5e4494",
+      "meaning": "2112f506f7970f3a",
+      "terms": {
+        "channel": "канал"
+      },
+      "review": "ok",
+      "back": "Stop following the channel",
+      "polished": true
+    },
+    "action.find_it": {
+      "hash": "a57b7d9728fa1321",
+      "meaning": "47c767524485b6b4",
+      "review": "ok",
+      "back": "Find"
+    },
+    "action.pick_result_file": {
+      "hash": "f30955de0b139795",
+      "meaning": "2582e3e13fae761a",
+      "review": "ok",
+      "back": "Specify a file"
+    },
+    "action.use_this_file": {
+      "hash": "45e195f56ca0b94e",
+      "meaning": "d992b0f78920c572",
+      "review": "ok",
+      "back": "Use {path}"
+    },
+    "skip.live_download_later": {
+      "hash": "b8dc2ff4c057f292",
+      "meaning": "fa5cdd224a5f5ff4",
+      "terms": {
+        "live stream": "прямий ефір"
+      },
+      "review": "ok",
+      "back": "Downloading live streams will arrive in one of the next versions of Arroxy"
+    },
+    "skip.play_too_soon": {
+      "hash": "fb8c6cedd1f8fcc2",
+      "meaning": "2a1db8db194beafd",
+      "terms": {
+        "video": "відео"
+      },
+      "review": "ok",
+      "back": "A request to play this video just came in. Try again in a moment",
+      "polished": true
+    },
+    "skip.play_not_watched": {
+      "hash": "d370598a282bf5b0",
+      "meaning": "071219b04853f43c",
+      "terms": {
+        "video": "відео",
+        "Explore": "Огляд"
+      },
+      "review": "ok",
+      "back": "Arroxy plays only a video opened in the Explore section. Open it there to watch it."
+    },
+    "skip.play_covered": {
+      "hash": "c74be20a363b009d",
+      "meaning": "3c5099bca17cb4a3",
+      "terms": {
+        "download": "завантаження",
+        "video": "відео",
+        "Downloads": "Завантаження"
+      },
+      "review": "ok",
+      "back": "This video moved to the Downloads screen or was closed, so you can’t play it here. Open it again to watch it.",
+      "notes": "Use «Це відео переміщено» for the move and put the instruction to reopen it in its own sentence.",
+      "polished": true
+    },
+    "skip.play_lookup_failed": {
+      "hash": "32d8e2a554c022f3",
+      "meaning": "5d38a5988ce5522d",
+      "terms": {
+        "video": "відео"
+      },
+      "review": "ok",
+      "back": "This video could not be looked up, so it cannot be played"
+    },
+    "skip.play_not_a_video": {
+      "hash": "605a4b1ae3beed0b",
+      "meaning": "fadeb1c867a93a6f",
+      "terms": {
+        "list": "список",
+        "video": "відео"
+      },
+      "review": "ok",
+      "back": "This is a list rather than a single video, so it cannot be played"
+    },
+    "skip.play_no_format": {
+      "hash": "6853519c0aa47a90",
+      "meaning": "c9e9054e5de35c57",
+      "terms": {
+        "format": "формат",
+        "video": "відео"
+      },
+      "review": "ok",
+      "back": "There is no format of this video that Arroxy can play here"
+    },
+    "skip.play_not_ready": {
+      "hash": "736808bbc5904be5",
+      "meaning": "f662424d1edacd40",
+      "terms": {
+        "video": "відео"
+      },
+      "review": "ok",
+      "back": "The video is not ready to play yet"
+    },
+    "skip.not_located": {
+      "hash": "209831f1bfd36997",
+      "meaning": "944e5c1d3bbe115c",
+      "terms": {
+        "download": "завантаження",
+        "folder": "папка",
+        "answer": "відповідь",
+        "drive": "диск"
+      },
+      "review": "ok",
+      "back": "{path} could not be found: {why, select, not_found {it is in none of the folders Arroxy searches} offline {its drive is not connected} folder_offline {a folder Arroxy searches did not respond} unreadable {{file} could not be read} missing {there is no file at {file}} taken {{file} is another downloa"
+    },
+    "problem.locate_never_atomic": {
+      "hash": "2205d37d0f8f1481",
+      "meaning": "fb5e352be6b4b05a",
+      "terms": {
+        "part": "частина"
+      },
+      "review": "ok",
+      "back": "“Find” can't be part of an all-or-nothing (atomic) change because recording the file location cannot be undone",
+      "polished": true
+    },
+    "problem.not_a_video_page": {
+      "hash": "5516844114387b2b",
+      "meaning": "3864edc17c2358e6",
+      "terms": {
+        "video": "відео"
+      },
+      "review": "ok",
+      "back": "Arroxy reads comments only from a video page"
+    },
+    "problem.no_site_reader": {
+      "hash": "9df18940e0f3b104",
+      "meaning": "7593cbf986472921",
+      "review": "ok",
+      "back": "Arroxy cannot search this site"
+    },
+    "ignored.nothing_to_change": {
+      "hash": "21b3566fff97bebd",
+      "meaning": "65d2a3a38b39d776",
+      "terms": {
+        "choice": "параметр"
+      },
+      "review": "ok",
+      "back": "With these settings the file will stay unchanged. Choose other settings to change it."
+    },
+    "status.lookedUpLive": {
+      "hash": "44bbfe51848c7332",
+      "meaning": "4fa765738ffba16d",
+      "review": "ok",
+      "back": "Live stream: watch now"
+    },
+    "setting.related_videos": {
+      "hash": "ddf02a37f27763d3",
+      "meaning": "a81356f9f1f0820a",
+      "terms": {
+        "video": "відео"
+      },
+      "review": "ok",
+      "back": "Show similar videos"
+    },
+    "setting.related_videosHint": {
+      "hash": "e0ed5ce80dabb310",
+      "meaning": "feee2a6967e31dce",
+      "terms": {
+        "video": "відео"
+      },
+      "review": "ok",
+      "back": "Turn off to see only the video with nothing beside it."
+    },
+    "setting.library.look_in": {
+      "hash": "acbd77be7fb622ea",
+      "meaning": "a678c5116946d07c",
+      "terms": {
+        "folder": "папка"
+      },
+      "review": "ok",
+      "back": "Folders Arroxy searches for moved files"
+    },
+    "cli.tree.passOutput.subtitles": {
+      "hash": "ee1a09f25f8ef9a3",
+      "meaning": "fd9d7ee23dc9b41e",
+      "terms": {
+        "subtitles": "субтитри"
+      },
+      "review": "ok",
+      "back": "Write subtitle files"
+    },
+    "cli.tree.passOutput.thumbnail": {
+      "hash": "e3af661f42ca6255",
+      "meaning": "83ccfd7be89b11b7",
+      "terms": {
+        "thumbnail": "мініатюра"
+      },
+      "review": "ok",
+      "back": "Create a thumbnail"
+    },
+    "cli.tree.passOutput.description": {
+      "hash": "48aacb3f12ce3260",
+      "meaning": "f2eadad758a4684d",
+      "terms": {
+        "description": "опис"
+      },
+      "review": "ok",
+      "back": "Write the description"
+    },
+    "cli.tree.passOutput.metadata": {
+      "hash": "e931ddfe11e92768",
+      "meaning": "b84befa2343e7b86",
+      "review": "ok",
+      "back": "Write an information file for media servers"
+    },
+    "cli.tree.passOutput.list_files": {
+      "hash": "8e06e03a6c512cc5",
+      "meaning": "2d069ebe4b8ec441",
+      "terms": {
+        "list": "список"
+      },
+      "review": "ok",
+      "back": "Create the list's own files"
+    },
+    "cli.tree.passOutput.list_nfo": {
+      "hash": "34b3469581315a28",
+      "meaning": "51bca98bd30bd696",
+      "terms": {
+        "list": "список"
+      },
+      "review": "ok",
+      "back": "Write the list's information file"
+    },
+    "cli.tree.passOutput.list_image": {
+      "hash": "6f1a2d53a5c91c40",
+      "meaning": "e8668a9e706442d3",
+      "terms": {
+        "list": "список",
+        "image": "зображення"
+      },
+      "review": "ok",
+      "back": "Create the image for the list."
+    },
+    "failure.source_changed": {
+      "hash": "cda48d43b522c929",
+      "meaning": "9a9597eeb1a74dd0",
+      "review": "ok",
+      "back": "The file has changed since Arroxy saved it."
+    },
+    "action.trim": {
+      "hash": "05892386f2d77acf",
+      "meaning": "e7658fb17278a2c4",
+      "review": "ok",
+      "back": "Trim"
+    },
+    "action.extract_audio": {
+      "hash": "12ca3bec35b16519",
+      "meaning": "747cce95e35c4adc",
+      "terms": {
+        "audio": "звук"
+      },
+      "review": "ok",
+      "back": "Extract the sound"
+    },
+    "action.convert": {
+      "hash": "ed8e6559f42123f1",
+      "meaning": "c7a6b6482521ad56",
+      "terms": {
+        "convert": "конвертувати"
+      },
+      "review": "ok",
+      "back": "Convert"
+    },
+    "action.loudness": {
+      "hash": "2f5a8204b0b16c64",
+      "meaning": "915252154d40a941",
+      "terms": {
+        "loudness": "гучність"
+      },
+      "review": "ok",
+      "back": "Volume"
+    },
+    "action.change_container": {
+      "hash": "0fdc9389c630f2b0",
+      "meaning": "0e0ea4826749d991",
+      "review": "ok",
+      "back": "Change the container"
+    },
+    "action.embed": {
+      "hash": "93157bdb154c144d",
+      "meaning": "719f7961175fba0d",
+      "review": "ok",
+      "back": "Embed"
+    },
+    "skip.outcome_fixed": {
+      "hash": "e4f0d7a75862d59e",
+      "meaning": "53ce7f4079d3fe34",
+      "review": "ok",
+      "back": "What the reworking will change in the file was decided when the reworking was added."
+    },
+    "skip.remake_underway": {
+      "hash": "3c299c98bd3adfd0",
+      "meaning": "180089083f0161ed",
+      "review": "ok",
+      "back": "Another reworking of this file hasn't finished yet."
+    },
+    "reason.beside_source": {
+      "hash": "84c0792cdb3083cc",
+      "meaning": "289986c62571d587",
+      "review": "ok",
+      "back": "Beside the file it was created from."
+    },
+    "tried_said": {
+      "hash": "85cfdd450896e9cb",
+      "meaning": "37b437bd6cedf0b1",
+      "review": "ok",
+      "back": "{turn} Reply from {engine}: “{said}”"
+    },
+    "value.RemakeNotBuilt.untag_loudness": {
+      "hash": "b0d47e8c28e8e98b",
+      "meaning": "56947c6cf57c707d",
+      "terms": {
+        "loudness": "гучність"
+      },
+      "review": "ok",
+      "back": "Removing the volume tags from it"
+    },
+    "value.RemakeNotBuilt.embed_subtitles": {
+      "hash": "aa3bec626e8ec00b",
+      "meaning": "f0ae8643b9948b7d",
+      "terms": {
+        "subtitles": "субтитри"
+      },
+      "review": "ok",
+      "back": "Adding subtitles that it doesn't contain"
+    },
+    "value.RemakeNotBuilt.embed_cover": {
+      "hash": "b38efaeb31137a92",
+      "meaning": "a0092450105ca4bd",
+      "review": "ok",
+      "back": "Adding a cover it doesn't contain"
+    },
+    "value.RemakeNotBuilt.embed_chapters": {
+      "hash": "4955f38c56e5a11b",
+      "meaning": "97731022f3882799",
+      "terms": {
+        "chapter": "розділ"
+      },
+      "review": "ok",
+      "back": "Adding chapters it doesn't contain"
+    },
+    "value.RemakeNotBuilt.unsquare_cover": {
+      "hash": "e03291d007cafc13",
+      "meaning": "5c8cf01ad5a2cac9",
+      "review": "ok",
+      "back": "Restoring the square cover to the shape supplied by the site"
+    },
+    "value.RemakeNotBuilt.repack": {
+      "hash": "310719a157f50b71",
+      "meaning": "cc011951dd216999",
+      "review": "ok",
+      "back": "Repackaging into a container that would require re-encoding or discarding one of its streams"
+    },
+    "cli.tree.remakeAsk": {
+      "hash": "daf0080f84851dd2",
+      "meaning": "7fc067171159ddad",
+      "review": "ok",
+      "back": "{label} will recreate the file in its place and send the old one to the Trash. Continue?",
+      "notes": "«Замінить файл на новий» reads more naturally than «створить файл наново на місці».",
+      "polished": true
+    },
+    "cli.tree.remakeNotBuilt": {
+      "hash": "adfdf0333a41ecae",
+      "meaning": "a05880b9a6a5d8df",
+      "review": "ok",
+      "back": "{label} cannot change the file itself yet: {why}",
+      "polished": true
+    },
+    "cli.tree.choiceTaken": {
+      "hash": "827f01fd942f9d8a",
+      "meaning": "a6e7a5f85b5c8767",
+      "terms": {
+        "choice": "параметр"
+      },
+      "review": "ok",
+      "back": "{action}: {flags} is a choice here that --set sets (exactly 1) / are choices here that --set sets (one, few, many, other): --set {first}='<'JSON value'>'",
+      "polished": true
+    },
+    "cli.tree.held": {
+      "hash": "dd50862420818839",
+      "meaning": "6867fb9e09cbb9cb",
+      "review": "ok",
+      "back": "(Not now: {why})"
+    },
+    "cli.tree.leftOut": {
+      "hash": "3f3d66c7e8761406",
+      "meaning": "2b6c15766ebf2e33",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "(Exactly 1: # download skipped because another reworking of its file hasn't finished; one-category counts other than 1, few, many and other: # downloads skipped because other reworkings of their files haven't finished.)"
+    },
+    "cli.tree.reachesNone": {
+      "hash": "64ff0ea7cfc0ff06",
+      "meaning": "3f16104512b5dd48",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "{verb} won't cover any download now.",
+      "notes": "Use «не зачепить жодного завантаження» for a more idiomatic description of the command's effect.",
+      "polished": true
+    },
+    "cli.follow.verdict": {
+      "hash": "29343c7889fbd8f6",
+      "meaning": "277be2294048c8f9",
+      "terms": {
+        "download": "завантаження",
+        "Downloads": "Завантаження"
+      },
+      "review": "ok",
+      "back": "You already have it; otherwise, it is already on the Downloads screen, see {command}."
+    },
+    "notice.language_offer": {
+      "hash": "020aeb13bf21492c",
+      "meaning": "27108bf11f655350",
+      "review": "ok",
+      "back": "Want Arroxy in the language “{language}”?"
+    },
+    "action.ask_for_language": {
+      "hash": "e4cdb1ea738be9bf",
+      "meaning": "49f36a51b25322af",
+      "review": "ok",
+      "back": "Request the language “{language}”",
+      "notes": "«Подати запит на мову» reads more naturally than «Запросити мову».",
+      "polished": true
+    },
+    "skip.language_shipped": {
+      "hash": "76ea4b4cdfc4f355",
+      "meaning": "b1aff02a2464a367",
+      "review": "ok",
+      "back": "Arroxy is already available in the language “{language}”",
+      "polished": true
+    },
+    "problem.vote_never_atomic": {
+      "hash": "7e11718da398ab39",
+      "meaning": "a6d2f481d9fc5de9",
+      "terms": {
+        "part": "частина"
+      },
+      "review": "ok",
+      "back": "Sending a vote can’t be part of an all-or-nothing (atomic) change. Send it separately."
+    },
+    "cli.vote.showHeading": {
+      "hash": "0bc4863d0c7a3997",
+      "meaning": "ba14529c4d09dff8",
+      "review": "ok",
+      "back": "votes: what this copy of Arroxy asked its developers for",
+      "notes": "«Запити цієї копії Arroxy до розробників» reads more naturally than personifying the copy.",
+      "polished": true
+    },
+    "cli.vote.showFeatures": {
+      "hash": "76885797dc176626",
+      "meaning": "1291a55f5bd528e0",
+      "review": "ok",
+      "back": "{count, plural, =0 {no future features} one {# future feature: {features}} few {# future features: {features}} many {# future features: {features}} other {# future features: {features}}}"
+    },
+    "cli.vote.showLanguages": {
+      "hash": "4ce7a75ed790a139",
+      "meaning": "d28461cc2e1a092e",
+      "terms": {
+        "language": "мова"
+      },
+      "review": "ok",
+      "back": "{count, plural, =0 {no languages} one {# language: {languages}} few {# languages: {languages}} many {# languages: {languages}} other {# languages: {languages}}}"
+    },
+    "cli.vote.already": {
+      "hash": "e11ef790c38d62e8",
+      "meaning": "f4d5ce72428720ef",
+      "review": "ok",
+      "back": "Already sent: each vote is sent only once."
+    },
+    "cli.vote.lacking": {
+      "hash": "1aa8c83135c4a504",
+      "meaning": "c1268fe1442ba0c0",
+      "terms": {
+        "language": "мова"
+      },
+      "review": "ok",
+      "back": "language: Arroxy doesn't have the language “{language}” yet. To request it: {command}",
+      "notes": "Use «Arroxy ще не доступний мовою „{language}“» to avoid repeating «мова».",
+      "polished": true
+    },
+    "cli.vote.lackingAsked": {
+      "hash": "a0e5cfa17f5bb30f",
+      "meaning": "4bfcf99a9dec6b00",
+      "terms": {
+        "language": "мова"
+      },
+      "review": "ok",
+      "back": "language: Arroxy does not yet have the language “{language}”. The request has already been sent."
+    },
+    "cli.vote.askFor": {
+      "hash": "118bf9d7ababc8a7",
+      "meaning": "0d193335d680dc4d",
+      "review": "ok",
+      "back": "To ask Arroxy’s developers to add the language “{language}”: {command}"
+    },
+    "cli.vote.askedFor": {
+      "hash": "930f04ab0f403068",
+      "meaning": "ada44964ba88fb56",
+      "review": "ok",
+      "back": "Arroxy’s developers have already been asked to add the language “{language}”."
+    },
+    "failure.section_no_part": {
+      "hash": "029aefc4326e68f8",
+      "meaning": "21166b182c9eef35",
+      "terms": {
+        "part": "частина"
+      },
+      "review": "ok",
+      "back": "This excerpt cannot be downloaded separately: {reason, select, no_index {the site serves it as a single file that cannot be cut during the download} unsupported {the way the site serves it does not allow a part to be downloaded} other {{reason}}}"
+    },
+    "action.download_whole": {
+      "hash": "dd825a757cdd257e",
+      "meaning": "10b5e15e38459c1d",
+      "terms": {
+        "download": "завантаження",
+        "item": "елемент"
+      },
+      "review": "ok",
+      "back": "Download the item in full"
+    },
+    "skip.pick_both": {
+      "hash": "1523df5aa593cb81",
+      "meaning": "54b2a82c2608cf35",
+      "terms": {
+        "item": "елемент",
+        "answer": "відповідь"
+      },
+      "review": "ok",
+      "back": "The answer specifies the same item both among those to skip and among those to keep in addition: specify it once"
+    },
+    "problem.none_one_link": {
+      "hash": "e18f6b9ff9502b02",
+      "meaning": "d0b1311d3f864b67",
+      "terms": {
+        "download": "завантаження",
+        "choice": "параметр",
+        "link": "посилання"
+      },
+      "review": "ok",
+      "back": "none disables an option when downloading from one link, not when adding several links at once.",
+      "polished": true
+    },
+    "hold_tried.slow_down": {
+      "hash": "4b8120f7f7ad8907",
+      "meaning": "0c9787a94665cd45",
+      "review": "ok",
+      "back": "“Try now” did not work: the site {site} again asked Arroxy to slow down"
+    },
+    "hold_tried.no_answer": {
+      "hash": "516d6b4342a8156c",
+      "meaning": "40e21dc79dca9fef",
+      "terms": {
+        "answer": "відповідь"
+      },
+      "review": "ok",
+      "back": "“Try now” did not work: there is no response from {site}"
+    },
+    "hold_tried.server_error": {
+      "hash": "b60a2216aa1dac70",
+      "meaning": "ba74e534eb358703",
+      "review": "ok",
+      "back": "“Try now” did not work: the site {site} responded with an error"
+    },
+    "tried.slow_down": {
+      "hash": "450bd1ccd8a19a2c",
+      "meaning": "7d28573f6114402a",
+      "review": "ok",
+      "back": "{identity, select, signed_in {With sign-in: the site {site} again asked {engine} to slow down.} other {Without sign-in: the site {site} again asked {engine} to slow down.}}",
+      "notes": "“Зі входом в обліковий запис” makes the signed-in branch clearer.",
+      "polished": true
+    },
+    "tried.no_answer": {
+      "hash": "ec3d93d54ca91181",
+      "meaning": "fac5f4db06bbf1a8",
+      "terms": {
+        "answer": "відповідь"
+      },
+      "review": "ok",
+      "back": "{identity, select, signed_in {With sign-in: {engine} did not receive a response from {site}.} other {Without sign-in: {engine} did not receive a response from {site}.}}",
+      "notes": "“Зі входом в обліковий запис” makes the signed-in branch clearer.",
+      "polished": true
+    },
+    "tried.server_error": {
+      "hash": "36d2812f1908dfdd",
+      "meaning": "da47b58f9a2ccda2",
+      "review": "ok",
+      "back": "{identity, select, signed_in {With sign-in: {engine} received an error from {site}.} other {Without sign-in: {engine} received an error from {site}.}}",
+      "notes": "“Зі входом в обліковий запис” makes the signed-in branch clearer.",
+      "polished": true
+    },
+    "cli.questions.keepOrEdits": {
+      "hash": "0cde3862f99795dc",
+      "meaning": "4be03a4ae00c1064",
+      "review": "ok",
+      "back": "--but and --also change the preselection: specify them without --keep or --all-but"
+    },
+    "cli.questions.asksWhichEntriesOr": {
+      "hash": "592c83bf24b68c7a",
+      "meaning": "5f1d404b259d3bce",
+      "terms": {
+        "task": "завдання",
+        "entry": "запис"
+      },
+      "review": "ok",
+      "back": "Task {id} asks which entries to keep: use --keep, --all-but, --but or --also"
+    },
+    "cli.questions.butNotPreselected": {
+      "hash": "5aa349bdec02741f",
+      "meaning": "635196baa47dcaaa",
+      "terms": {
+        "entry": "запис"
+      },
+      "review": "ok",
+      "back": "--but specifies {entries}, which do not have the (preselected) mark, so nothing changes. Specify entries with the (preselected) mark.",
+      "polished": true
+    },
+    "cli.questions.alsoFilteredOut": {
+      "hash": "9d8b6f34e4b31101",
+      "meaning": "a20f525d662b701c",
+      "terms": {
+        "entry": "запис"
+      },
+      "review": "ok",
+      "back": "--also specifies {entries}, which their own filters still screen out, so nothing changes. Change the filter beside the entry or specify other entries.",
+      "polished": true
+    },
+    "cli.questions.alsoHave": {
+      "hash": "5ec7f7f29f76e37a",
+      "meaning": "a835c3aeec47cbc7",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "--also specifies {entries}, which you already have, so nothing changes. To download them again, specify them with --again as well.",
+      "polished": true
+    },
+    "cli.questions.alsoPreselected": {
+      "hash": "c9f5a6ef35fe7c73",
+      "meaning": "d87b3133d381fca2",
+      "terms": {
+        "entry": "запис"
+      },
+      "review": "ok",
+      "back": "--also specifies {entries}, which are already selected in advance, so nothing changes. Specify entries without the (preselected) mark.",
+      "polished": true
+    },
+    "cli.follow.preselectedMark": {
+      "hash": "ccf52847d2e0c9cc",
+      "meaning": "4d045ea20e8332af",
+      "review": "ok",
+      "back": "(preselected)"
+    },
+    "cli.follow.restPreselected": {
+      "hash": "da641607f55ea227",
+      "meaning": "843de0ad836939ee",
+      "review": "ok",
+      "back": "Up to {kept} are preselected from the remaining unread video, track, post or item, or # of them. The other modes say these remaining entries are preselected or are not preselected. If the count is unknown, it refers to the rest of the list that has yet to be read.",
+      "notes": "Recast the one-entry form to avoid the awkward partitive «з іншого відео».",
+      "polished": true,
+      "terms": {
+        "list": "список",
+        "item": "елемент",
+        "video": "відео",
+        "track": "трек",
+        "post": "допис"
+      },
+      "objection": "The limited-selection branch with one entry replaces the upper limit with a definite preselection of that entry. (read back as: The options refer to videos, tracks, posts, or other items not read yet. With a limit, up to the kept count out of the rem"
+    },
+    "cli.follow.hadLinks": {
+      "hash": "90ecfa50ed92c7ec",
+      "meaning": "82b4fb139bd86338",
+      "terms": {
+        "link": "посилання"
+      },
+      "review": "ok",
+      "back": "You already have what {count, plural, one {# of these links leads to} few {# of these links lead to} many {# of these links lead to} other {# of these links leads to}}"
+    },
+    "cli.follow.inDownloadsLinks": {
+      "hash": "f3b50f620dc6e067",
+      "meaning": "e3ef67918a287527",
+      "terms": {
+        "download": "завантаження",
+        "link": "посилання",
+        "Downloads": "Завантаження"
+      },
+      "review": "ok",
+      "back": "{count, plural, =1 {# of these links is already on the Downloads screen: {command}, or add it again with --again} one {# of these links are already on the Downloads screen, the first one: {command}, or add them again with --again} few {# of these links are already on the Downloads screen, the first "
+    },
+    "action.download_one": {
+      "hash": "04baa59637188f99",
+      "meaning": "b350ea685425fbf2",
+      "terms": {
+        "download": "завантаження",
+        "item": "елемент"
+      },
+      "review": "ok",
+      "back": "Download one item"
+    },
+    "action.download_one_paused": {
+      "hash": "2c234ce6ce31b5db",
+      "meaning": "af37d6660df77838",
+      "terms": {
+        "item": "елемент"
+      },
+      "review": "ok",
+      "back": "Add one item without starting"
+    },
+    "wait.quiet": {
+      "hash": "64826731f34eec62",
+      "meaning": "13bbc21178b74ce1",
+      "terms": {
+        "answer": "відповідь"
+      },
+      "review": "ok",
+      "back": "There is still no response from {site}"
+    },
+    "action.download_again_paused": {
+      "hash": "95cde86cd6b34e7d",
+      "meaning": "083535370401cd49",
+      "review": "ok",
+      "back": "Add again without starting"
+    },
+    "action_on.add.accept": {
+      "hash": "a6aa7bfbaaab7202",
+      "meaning": "c990b065c5976626",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "Download"
+    },
+    "skip.in_downloads": {
+      "hash": "a51a2c889be07b71",
+      "meaning": "cb73c7282e14d82c",
+      "terms": {
+        "download": "завантаження",
+        "Downloads": "Завантаження"
+      },
+      "review": "ok",
+      "back": "It’s already on the Downloads screen.",
+      "polished": true
+    },
+    "connect_failure.none_running": {
+      "hash": "80d4609b702f8897",
+      "meaning": "6e86ab12c909d647",
+      "terms": {
+        "core": "ядро"
+      },
+      "review": "ok",
+      "back": "No core is started"
+    },
+    "connect_failure.not_started": {
+      "hash": "f2bbdbf0cc7cfc51",
+      "meaning": "85861882e2c985ba",
+      "terms": {
+        "core": "ядро"
+      },
+      "review": "ok",
+      "back": "The core stopped without completing startup"
+    },
+    "connect_failure.no_display": {
+      "hash": "86593dfdaa75d5e1",
+      "meaning": "b2ab92e4b56c48f8",
+      "review": "ok",
+      "back": "No desktop session was found for showing Arroxy"
+    },
+    "connect_failure.unreachable": {
+      "hash": "656584009db18164",
+      "meaning": "d05e70016da5c73a",
+      "terms": {
+        "core": "ядро"
+      },
+      "review": "ok",
+      "back": "Unable to connect to the core"
+    },
+    "connect_failure.not_answering": {
+      "hash": "d2535fc0c83b1a87",
+      "meaning": "b1712a99f5e5051b",
+      "terms": {
+        "core": "ядро"
+      },
+      "review": "ok",
+      "back": "The core is running, but it has stopped responding"
+    },
+    "connect_failure.proof_failed": {
+      "hash": "1e033709daba20f8",
+      "meaning": "fa4d6f724807a76f",
+      "terms": {
+        "core": "ядро"
+      },
+      "review": "ok",
+      "back": "Arroxy was unable to confirm that this is its core",
+      "polished": true
+    },
+    "connect_failure.refused": {
+      "hash": "294511885ca2256a",
+      "meaning": "13376e6d14e8b919",
+      "terms": {
+        "core": "ядро",
+        "connection": "підключення"
+      },
+      "review": "ok",
+      "back": "The core rejected the connection"
+    },
+    "connect_failure.unexpected_frame": {
+      "hash": "c3cd4285f803173e",
+      "meaning": "f8815d67771f9655",
+      "terms": {
+        "core": "ядро"
+      },
+      "review": "ok",
+      "back": "The core sent data at the wrong point"
+    },
+    "connect_failure.unreadable_frame": {
+      "hash": "2d380996827a87a2",
+      "meaning": "d247ca7e5ed21e3e",
+      "terms": {
+        "core": "ядро"
+      },
+      "review": "ok",
+      "back": "The core sent data that this version of Arroxy cannot read"
+    },
+    "connect_failure.closed": {
+      "hash": "b989d6fb758001f0",
+      "meaning": "eb10d84ea5aabab2",
+      "terms": {
+        "core": "ядро",
+        "connection": "підключення"
+      },
+      "review": "ok",
+      "back": "The core closed the connection"
+    },
+    "status.quiet": {
+      "hash": "3a099d60ab92273c",
+      "meaning": "b04a584b2e9f7b79",
+      "review": "ok",
+      "back": "{reason} (most recent response {since})",
+      "notes": "Add a colon between «остання відповідь» and the response time for smoother reading.",
+      "polished": true
+    },
+    "cli.tree.howManyBad": {
+      "hash": "c313b7a10549f3a5",
+      "meaning": "f065d24e5d3776a5",
+      "terms": {
+        "entry": "запис"
+      },
+      "review": "ok",
+      "back": "--how-many accepts an entry count of 1 or more or all, not {given}"
+    },
+    "cli.follow.unsaid": {
+      "hash": "b9c58cd78bc9ed18",
+      "meaning": "d5940c4a6333be63",
+      "terms": {
+        "list": "список",
+        "item": "елемент",
+        "video": "відео",
+        "link": "посилання"
+      },
+      "review": "ok",
+      "back": "Link: It is unclear whether it is {images, select, yes {one item or a gallery} other {one video or a list}}. It will be clear once Arroxy checks the link."
+    },
+    "cli.follow.unsaidOne": {
+      "hash": "2ed633b89396a1e6",
+      "meaning": "3038746b93e6d4cd",
+      "terms": {
+        "list": "список",
+        "item": "елемент",
+        "video": "відео"
+      },
+      "review": "ok",
+      "back": "{images, select, yes {Only one item, the first in the gallery} other {Only one video, the first in the list if it is a list}}: {command}"
+    },
+    "cli.follow.unsaidAll": {
+      "hash": "9b8d75f325e66c51",
+      "meaning": "2f2b485d92bc52cb",
+      "terms": {
+        "list": "список"
+      },
+      "review": "ok",
+      "back": "{images, select, yes {The entire gallery} other {The entire list, if it is a list}}: {command}"
+    },
+    "cli.follow.inDownloads": {
+      "hash": "f05622c38a68ad30",
+      "meaning": "051382cd9ff81478",
+      "review": "ok",
+      "back": "View it using the command {show}, or add it again with --again",
+      "notes": "Use «з параметром --again» to make the last phrase read naturally.",
+      "polished": true
+    },
+    "notice.subtitle_left_out": {
+      "hash": "6426b98060b02081",
+      "meaning": "e68f818c04032cc7",
+      "terms": {
+        "subtitles": "субтитри"
+      },
+      "review": "ok",
+      "back": "The subtitles ({language}) were not added: {why, select, no_words {there is no text in them} unreadable {it was not possible to read them} other {{why}}}"
+    },
+    "failure_said": {
+      "hash": "7824910234b87d2c",
+      "meaning": "ece94ee38e00e4aa",
+      "review": "ok",
+      "back": "{tool} reports: “{said}”"
+    },
+    "call_failure.core_failed": {
+      "hash": "d8f765e6484f9a6e",
+      "meaning": "3f1f13314d2f280f",
+      "terms": {
+        "core": "ядро"
+      },
+      "review": "ok",
+      "back": "A problem occurred in Arroxy's core ({why})"
+    },
+    "call_failure.access_denied": {
+      "hash": "dd55c5367fe5836c",
+      "meaning": "12e38f6e5c26cd97",
+      "review": "ok",
+      "back": "Arroxy does not have permission to use {path}"
+    },
+    "call_failure.read_only": {
+      "hash": "cd447f9c6b37188a",
+      "meaning": "3f8c817705659673",
+      "review": "ok",
+      "back": "{path} is on a disk that can only be read"
+    },
+    "call_failure.disk_full": {
+      "hash": "650c3c8b5addb2c0",
+      "meaning": "d6a9e38ff245a3f9",
+      "review": "ok",
+      "back": "The disk where {path} is located is full"
+    },
+    "call_failure.not_found": {
+      "hash": "9bc057e00821c4c7",
+      "meaning": "3e9840a649e3027c",
+      "review": "ok",
+      "back": "{path} was not found"
+    },
+    "call_failure.busy": {
+      "hash": "f8493eef6474793e",
+      "meaning": "d719378093f35888",
+      "review": "ok",
+      "back": "{path} is being used by another program"
+    },
+    "cli.core.olderCommand": {
+      "hash": "68be4b004eaff687",
+      "meaning": "24cb48f835e67190",
+      "terms": {
+        "update": "оновлення",
+        "core": "ядро"
+      },
+      "review": "ok",
+      "back": "This command is older than the running Arroxy core: update Arroxy or use the arroxy command from a newer version."
+    },
+    "cli.core.olderCore": {
+      "hash": "ed55a9a948964aa2",
+      "meaning": "c60af0b89b998811",
+      "terms": {
+        "core": "ядро"
+      },
+      "review": "ok",
+      "back": "The running Arroxy core is older than this command: exit Arroxy and reopen it so that the core is on the same version.",
+      "notes": "Use «закрийте й знову відкрийте Arroxy» for a more idiomatic restart instruction.",
+      "polished": true
+    },
+    "hold.live_processing": {
+      "hash": "e743c8cd69472564",
+      "meaning": "11f6923c1203dede",
+      "terms": {
+        "live stream": "прямий ефір",
+        "recording": "запис трансляції"
+      },
+      "review": "ok",
+      "back": "The site {site} still hasn't released the recording of this live broadcast"
+    },
+    "cli.follow.doneTask": {
+      "hash": "4280093cec1e5697",
+      "meaning": "b6d510769044939a",
+      "review": "ok",
+      "back": "{had, select, true {{title}: a file like this already existed, so nothing was downloaded a second time} other {{title}}}"
+    },
+    "cli.follow.moreFiles": {
+      "hash": "1924507024e634f6",
+      "meaning": "972135b152f8c131",
+      "review": "ok",
+      "back": "{count, plural, one {plus # additional file} few {plus # additional files} many {plus # additional files} other {plus # additional files}}"
+    },
+    "cli.follow.allDone": {
+      "hash": "0a00ef42c6ff747d",
+      "meaning": "273cea6b240c2fac",
+      "review": "ok",
+      "back": "{listed, select, yes {{count, plural, one {Total completed: # — {command}} few {Total completed: # — {command}} many {Total completed: # — {command}} other {Total completed: # — {command}}}} other {{count, plural, one {Total completed: #} few {Total completed: #} many {Total completed: #} other {Tot"
+    },
+    "cli.follow.addedOutcome": {
+      "hash": "42b216a8a26965bf",
+      "meaning": "65bd31ca6eaa7558",
+      "terms": {
+        "download": "завантаження",
+        "choice": "параметр",
+        "subscription": "підписка"
+      },
+      "review": "ok",
+      "back": "{outcome, select, partial {{count, plural, one {# download added. The rest were skipped} few {# downloads added. The rest were skipped} many {# downloads added. The rest were skipped} other {# downloads added. The rest were skipped}}} existing {This is already a subscription. Its options have been u"
+    },
+    "action.sign_in_in_window": {
+      "hash": "41a13e87fb9f4425",
+      "meaning": "f7577f91e903a889",
+      "terms": {
+        "Sites": "Сайти"
+      },
+      "review": "ok",
+      "back": "Log in to {site} in the Arroxy window, in the Sites section"
+    },
+    "problem.not_found": {
+      "hash": "d2efd670ec936a91",
+      "meaning": "45352bc67f0f6b62",
+      "review": "ok",
+      "back": "No such record was found"
+    },
+    "choice.sign_in_mode.auto": {
+      "hash": "6552f93cf2526591",
+      "meaning": "c8c0e21bdca02976",
+      "review": "ok",
+      "back": "Any working source"
+    },
+    "choice.sign_in_mode.explore": {
+      "hash": "714bdfc7e696a494",
+      "meaning": "58119d6582f1aa65",
+      "terms": {
+        "Explore": "Огляд"
+      },
+      "review": "ok",
+      "back": "Explore"
+    },
+    "choice.sign_in_mode.file": {
+      "hash": "6dee8c653f1f190a",
+      "meaning": "cd3fc399f7abd980",
+      "terms": {
+        "cookies": "файли cookie"
+      },
+      "review": "ok",
+      "back": "cookies.txt file"
+    },
+    "choice.sign_in_mode.browser": {
+      "hash": "1d195720e25784f6",
+      "meaning": "95b3360b0f44c96d",
+      "terms": {
+        "profile": "профіль",
+        "browser": "браузер"
+      },
+      "review": "ok",
+      "back": "Browser profile"
+    },
+    "choice.sign_in_mode.off": {
+      "hash": "6e47dde50aff7759",
+      "meaning": "205a0675109156b3",
+      "review": "ok",
+      "back": "Never log in"
+    },
+    "choice.sign_in_use.needed": {
+      "hash": "e6b5169c6115c05a",
+      "meaning": "b7b1ebd43f71caa3",
+      "review": "ok",
+      "back": "Only when a site requires it"
+    },
+    "choice.sign_in_use.better": {
+      "hash": "c4e79bd87258a9ae",
+      "meaning": "c024232cc4b3832e",
+      "review": "ok",
+      "back": "Also for a better file"
+    },
+    "choice.sign_in_use.always": {
+      "hash": "5ad5a449ee7f55de",
+      "meaning": "bc4891672b8f5918",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "For each download"
+    },
+    "choice.route.system": {
+      "hash": "45b10a6c22b3e80a",
+      "meaning": "26054ce05ff0778f",
+      "terms": {
+        "computer": "комп’ютер"
+      },
+      "review": "ok",
+      "back": "As on this computer"
+    },
+    "choice.route.direct": {
+      "hash": "79b2e0fa89c7a496",
+      "meaning": "11e011bbfc7ed446",
+      "review": "ok",
+      "back": "Directly"
+    },
+    "choice.route.proxy": {
+      "hash": "d7e5c0feb7be9c85",
+      "meaning": "079417564e0905d6",
+      "terms": {
+        "proxy": "проксі-сервер"
+      },
+      "review": "ok",
+      "back": "Through the proxy server {url}"
+    },
+    "cli.tree.listedNeedsTask": {
+      "hash": "92cc0049950c2e0e",
+      "meaning": "a2da4238de7074c6",
+      "terms": {
+        "task": "завдання",
+        "list": "список",
+        "question": "запитання"
+      },
+      "review": "ok",
+      "back": "Specify the task in whose question they are listed: arroxy listed list '<task>'"
+    },
+    "cli.tree.noListing": {
+      "hash": "1fa94c023e96ec52",
+      "meaning": "40f9cfc2c2242151",
+      "terms": {
+        "task": "завдання",
+        "list": "список",
+        "question": "запитання",
+        "entry": "запис"
+      },
+      "review": "ok",
+      "back": "Task {task} has no question that lists records"
+    },
+    "cli.tree.listedWords": {
+      "hash": "5b63e1cc5e5220d6",
+      "meaning": "6b8c2257f85d25f4",
+      "terms": {
+        "task": "завдання",
+        "list": "список",
+        "entry": "запис"
+      },
+      "review": "ok",
+      "back": "Specify an entry from the list in the format '<task>/<entry>', as arroxy listed list shows it.",
+      "notes": "Use «як у виводі arroxy listed list» for a more natural reference to the command.",
+      "polished": true
+    },
+    "cli.tree.nameTwice": {
+      "hash": "1d07bb02ac5bfc0f",
+      "meaning": "dadd408e46d7fbc1",
+      "review": "ok",
+      "back": "Specify the name of the item of type “{words}” only once: with the word after new or via --name"
+    },
+    "cli.words.resultInput": {
+      "hash": "98d0eff38d03795a",
+      "meaning": "934e9868c70cb133",
+      "review": "ok",
+      "back": "result {id}"
+    },
+    "cli.words.request": {
+      "hash": "570a279a65d0bb67",
+      "meaning": "eb08b224847dc266",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "{input}{more, plural, =0 {} one { and # more} few { and # more} many { and # more} other { and # more}}: {count, plural, one {# download} few {# downloads} many {# downloads} other {# downloads}}, added {at}"
+    },
+    "cli.report.now": {
+      "hash": "f443fe525ba2e98f",
+      "meaning": "8762792c62c78710",
+      "review": "ok",
+      "back": "now: {now}"
+    },
+    "cli.report.signInInWindow": {
+      "hash": "bd940b6f88ad7eb0",
+      "meaning": "50c6945e9cf5af3f",
+      "terms": {
+        "Sites": "Сайти"
+      },
+      "review": "ok",
+      "back": "{label}: open Sites in the window's sidebar, then sign in from the row for the site you want.",
+      "polished": true
+    },
+    "skip.no_file_at": {
+      "hash": "56a2fa3e73b0a60f",
+      "meaning": "7ff052029231c461",
+      "terms": {
+        "cookies": "файли cookie"
+      },
+      "review": "ok",
+      "back": "Arroxy can't read cookies from {path}: {why, select, missing {there's nothing there} not_a_file {that's not a file} other {{why}}}"
+    },
+    "cli.tree.profileSets": {
+      "hash": "150372d56b04bcb8",
+      "meaning": "363169abe3060db6",
+      "terms": {
+        "download": "завантаження",
+        "profile": "профіль"
+      },
+      "review": "ok",
+      "back": "(This setting is also configured in profile {profile}, and downloading with this profile uses {value}.)",
+      "polished": true
+    },
+    "cli.import.own": {
+      "hash": "0ea9041767e2eca0",
+      "meaning": "4ca21b7080668b12",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "When downloading with this profile, its own value for {key} is used: {value}.",
+      "notes": "Add «параметра» before the setting key so it reads more naturally.",
+      "polished": true
+    },
+    "cli.follow.nothingToLookUp": {
+      "hash": "6e1718b340c78195",
+      "meaning": "95a881cdc94f1cc2",
+      "terms": {
+        "link": "посилання",
+        "look up": "перевірити",
+        "downloader": "завантажувач"
+      },
+      "review": "ok",
+      "back": "Arroxy can’t check any of these links because no downloader accepts them.",
+      "notes": "«Жоден завантажувач їх не підтримує» reads more naturally as a compatibility message.",
+      "polished": true
+    },
+    "cli.follow.listKind": {
+      "hash": "659fee262f928f3e",
+      "meaning": "4a477739bd698fa2",
+      "terms": {
+        "playlist": "плейлист",
+        "channel": "канал",
+        "list": "список",
+        "video": "відео",
+        "post": "допис",
+        "search results": "результати пошуку",
+        "mix": "мікс"
+      },
+      "review": "ok",
+      "back": "{kind, select, playlist {Playlist} album {Album} mix {Mix} uploads {Channel} liked {Liked videos} watch_later {View later} channel {Channel} tab {Channel} search {Search results} show {Show} feed {Feed} gallery {Gallery} post {Post} other {List}}"
+    },
+    "cli.report.inDownloads": {
+      "hash": "a188d81502fa3d95",
+      "meaning": "6e30a4b30756022c",
+      "terms": {
+        "download": "завантаження",
+        "Downloads": "Завантаження"
+      },
+      "review": "ok",
+      "back": "the copy on the ‘Downloads’ screen: {show}"
+    },
+    "cli.follow.seeNeeds": {
+      "hash": "51f4890997bff347",
+      "meaning": "5df865d091832c20",
+      "review": "ok",
+      "back": "Find out what is required: {command}",
+      "polished": true
+    },
+    "status.pausedWithOthers": {
+      "hash": "0b078ddf6fe9ba15",
+      "meaning": "11474268292ae020",
+      "terms": {
+        "download": "завантаження",
+        "paused": "призупинено"
+      },
+      "review": "ok",
+      "back": "{others, plural, =1 {Paused along with the other download added at the same time} one {Paused along with # other downloads added at the same time} few {Paused along with # other downloads added at the same time} many {Paused along with # other downloads added at the same time} other {Paused along wi"
+    },
+    "cli.tree.listedWatchNeedsTask": {
+      "hash": "45e4442a78d683aa",
+      "meaning": "9b0712d09662d558",
+      "terms": {
+        "task": "завдання",
+        "list": "список",
+        "question": "запитання"
+      },
+      "review": "ok",
+      "back": "Specify the task in whose question they are listed: arroxy listed watch '<task>'",
+      "notes": "Use «ці записи» to make the referent clear in the error.",
+      "polished": true
+    },
+    "cli.follow.addedPaused": {
+      "hash": "4b3554ae90fe940c",
+      "meaning": "aa1cf0fef8c93d16",
+      "terms": {
+        "paused": "призупинено"
+      },
+      "review": "ok",
+      "back": "Paused: run {command} to start them."
+    },
+    "cli.tree.addsAsk": {
+      "hash": "34addbf2ed1d32b5",
+      "meaning": "e9bd7c0636765efe",
+      "terms": {
+        "paused": "призупинено"
+      },
+      "review": "ok",
+      "back": "{label} will add {size} in a paused state. Add?"
+    },
+    "cli.tree.addsYes": {
+      "hash": "bd05a76bbefe6cb8",
+      "meaning": "01dd60d1571d8973",
+      "terms": {
+        "paused": "призупинено"
+      },
+      "review": "ok",
+      "back": "{label} will add {size} in a paused state: add --yes."
+    },
+    "cli.report.addAnyway": {
+      "hash": "1b1800c9846ddb8f",
+      "meaning": "0bedd53a02d6cc6e",
+      "terms": {
+        "paused": "призупинено"
+      },
+      "review": "ok",
+      "back": "To add them in a paused state anyway, run the command again with --yes."
+    },
+    "cli.follow.answeringAdds": {
+      "hash": "6f3b9e75bb96c4b6",
+      "meaning": "9faafc9612894264",
+      "terms": {
+        "paused": "призупинено"
+      },
+      "review": "ok",
+      "back": "If you answer without changing anything, {size} will be added in a paused state (when required: add --yes)."
+    },
+    "cli.follow.answerAdds": {
+      "hash": "a98391c0bc3ed11c",
+      "meaning": "536ed9728828038f",
+      "terms": {
+        "paused": "призупинено",
+        "answer": "відповідь"
+      },
+      "review": "ok",
+      "back": "This answer will add {size} in a paused state. Add them?"
+    },
+    "cli.follow.again": {
+      "hash": "551166fc7cab0c64",
+      "meaning": "24a4d3c60d707afe",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "Download it once more: {command}"
+    },
+    "cli.report.remakeUnderway": {
+      "hash": "90551e7f63090d36",
+      "meaning": "ae8f5fe24d0a4562",
+      "review": "ok",
+      "back": "The reworking that is still ongoing: {show}"
+    },
+    "cli.follow.remakeUnderway": {
+      "hash": "c40c60aae9ce1eed",
+      "meaning": "a6c8bb9cc77dfd7e",
+      "review": "ok",
+      "back": "View it with the {show} command"
+    },
+    "cli.core.commandStarts": {
+      "hash": "9f47573d29aa3dc8",
+      "meaning": "9add65982e4a27cb",
+      "terms": {
+        "list": "список"
+      },
+      "review": "ok",
+      "back": "A command like {command} launches the core in the background without opening a window. Then {help} will show all the commands."
+    },
+    "notice.download_folder_unanswered": {
+      "hash": "8740b358f62c06ac",
+      "meaning": "0a73a17f32fc0069",
+      "terms": {
+        "download": "завантаження",
+        "video": "відео",
+        "picture": "зображення",
+        "folder": "папка",
+        "document": "документ",
+        "answer": "відповідь"
+      },
+      "review": "ok",
+      "back": "Where should downloads be saved? Until you answer, each goes into your usual folder for files of this type: “Videos,” “Music,” “Pictures,” “Documents,” or “Downloads.”",
+      "polished": true
+    },
+    "notice.start_at_login_unanswered": {
+      "hash": "aa057dc1a018666a",
+      "meaning": "cd21632624a73388",
+      "terms": {
+        "download": "завантаження",
+        "subscription": "підписка",
+        "answer": "відповідь",
+        "login": "вхід у систему"
+      },
+      "review": "ok",
+      "back": "Open Arroxy when you log in to the system? It then continues the downloads and checks subscriptions even if you don’t open it. Until you answer, it won’t launch at login."
+    },
+    "action.start_at_login": {
+      "hash": "7e7c860260078cdb",
+      "meaning": "d9430439832019e6",
+      "terms": {
+        "login": "вхід у систему"
+      },
+      "review": "ok",
+      "back": "Launch at login"
+    },
+    "action.keep_sorted_by_kind": {
+      "hash": "65cfc7e51bb26bde",
+      "meaning": "eec8d17b94952ea4",
+      "review": "ok",
+      "back": "Keep sorting by type.",
+      "notes": "Use «І далі розкладати за типами» to make the folder choice read more naturally.",
+      "polished": true
+    },
+    "action.choose_download_folder": {
+      "hash": "e8d2c002d7f5c704",
+      "meaning": "2b8642de5cad4af6",
+      "terms": {
+        "download": "завантаження",
+        "folder": "папка"
+      },
+      "review": "ok",
+      "back": "Save all downloads in one folder"
+    },
+    "action.bring_over_everything": {
+      "hash": "4b6f6727ef7e5d8f",
+      "meaning": "332d7d07d776a95c",
+      "review": "ok",
+      "back": "Transfer everything"
+    },
+    "connect_failure.quarantined": {
+      "hash": "40d92e2ad6c093f3",
+      "meaning": "43494f7d5d83ca70",
+      "terms": {
+        "app": "програма"
+      },
+      "review": "ok",
+      "back": "macOS asks whether to open Arroxy, an app downloaded from the internet, and it hasn’t been opened yet"
+    },
+    "cli.core.quarantined": {
+      "hash": "f455f067e5cda1a9",
+      "meaning": "7ed9465203b9974d",
+      "terms": {
+        "question": "запитання",
+        "app": "програма"
+      },
+      "review": "ok",
+      "back": "When first opening Arroxy, macOS asks whether to open it, as with any app downloaded from the internet, and it hasn’t been opened yet. Select “Open” in response to the question or open Arroxy yourself, then try again.",
+      "notes": "Use «Під час першої спроби відкрити Arroxy» to make the timing read naturally with the app still unopened.",
+      "polished": true
+    },
+    "cli.core.commandRestarts": {
+      "hash": "2de6624adf90693e",
+      "meaning": "ba06857ddf16f6f6",
+      "review": "ok",
+      "back": "A command such as {command} relaunches Arroxy in the background without opening a window."
+    },
+    "value.BuiltInCode.av1": {
+      "hash": "1544bffd8070c608",
+      "meaning": "49e6cf311a2ac397",
+      "terms": {
+        "video": "відео"
+      },
+      "review": "ok",
+      "back": "AV1 video"
+    },
+    "cli.signin.none": {
+      "hash": "ad1eb1c315f429d0",
+      "meaning": "facb8b863073c929",
+      "terms": {
+        "profile": "профіль",
+        "sign-in": "вхід"
+      },
+      "review": "ok",
+      "back": "No site has its own sign-in or profile"
+    },
+    "cli.signin.every": {
+      "hash": "a8cace39d6db275d",
+      "meaning": "bc9acce6a0388684",
+      "review": "ok",
+      "back": "To view all the sites Arroxy can sign in to: {command}"
+    },
+    "cli.signin.signedIn": {
+      "hash": "a85ac3da633e8823",
+      "meaning": "aaaa912e39493aa4",
+      "review": "ok",
+      "back": "Signed in {when}, source: {source}"
+    },
+    "cli.signin.expired": {
+      "hash": "4a8a47ce3d3cd80d",
+      "meaning": "1d197038624459d8",
+      "review": "ok",
+      "back": "The site {site} ended Arroxy's session. Sign in again."
+    },
+    "cli.signin.notSignedIn": {
+      "hash": "98633eb60ef68268",
+      "meaning": "92f9be100f00738d",
+      "review": "ok",
+      "back": "Not signed in"
+    },
+    "cli.signin.ownSource": {
+      "hash": "ee6cd15f8b1b36b6",
+      "meaning": "8e4752b944265eb3",
+      "terms": {
+        "sign-in": "вхід"
+      },
+      "review": "ok",
+      "back": "sign-in source: {source}"
+    },
+    "cli.signin.ownUse": {
+      "hash": "7d95a50992e6057e",
+      "meaning": "a19a94e6dde25ac4",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "only when needed / also for a better file / for every download"
+    },
+    "cli.signin.profile": {
+      "hash": "efcc643a4ebe96d9",
+      "meaning": "8e0884e2a3d6bd4a",
+      "terms": {
+        "profile": "профіль"
+      },
+      "review": "ok",
+      "back": "profile {profile}"
+    },
+    "hold.blocked": {
+      "hash": "e68903551ca8251a",
+      "meaning": "876da5c1f3e10c4d",
+      "review": "ok",
+      "back": "true: {site} turned down Arroxy’s requests. other: {site} denied access from this network."
+    },
+    "hold_help.blocked": {
+      "hash": "48a0988721715098",
+      "meaning": "164b3221db1fd5d5",
+      "terms": {
+        "proxy": "проксі-сервер"
+      },
+      "review": "ok",
+      "back": "true: {site} may reject VPNs, proxy servers, data centers or some countries, as well as requests the site cannot confirm were sent by a real viewer. Arroxy keeps retrying by itself; if the site still refuses, try another network, turn off the VPN or change its location. other: {site} may reject VPNs",
+      "polished": true,
+      "notes": "Use “блокувати доступ через VPN і проксі-сервери, з центрів обробки даних або деяких країн” for a more natural object of the verb."
+    },
+    "hold_tried.blocked": {
+      "hash": "cf416b98a7b51aa9",
+      "meaning": "a9b20872b9fee8f9",
+      "review": "ok",
+      "back": "true: Try now did not help: {site} rejected Arroxy’s requests again. other: Try now did not help: {site} denied access from this network again."
+    },
+    "tried.blocked": {
+      "hash": "e08d2ee59274411f",
+      "meaning": "43b18ee8d5a347df",
+      "review": "ok",
+      "back": "Sign-in completed: the site {site} turned {engine} down again. Not signed in: the site {site} turned {engine} down again.",
+      "polished": true
+    },
+    "language.unnamed": {
+      "hash": "7a4c6d69fd8db00f",
+      "meaning": "c7778b4f22be650c",
+      "terms": {
+        "language": "мова"
+      },
+      "review": "ok",
+      "back": "Language “{code}”"
+    },
+    "status.listGoing": {
+      "hash": "4239d8c710c89df2",
+      "meaning": "4d7ad531baaa1534",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "# download(s) left"
+    },
+    "cli.tree.figureUnsized": {
+      "hash": "a69743b7cb1e1d1d",
+      "meaning": "de86e8c0a8b0545b",
+      "review": "ok",
+      "back": "# more download(s) with a size not known yet"
+    },
+    "value.UpdateCheck.current": {
+      "hash": "7c28d783a859357a",
+      "meaning": "633518aa66b3c5ea",
+      "review": "ok",
+      "back": "Latest version"
+    },
+    "value.UpdateCheck.unanswered": {
+      "hash": "6b983dfb054e9dee",
+      "meaning": "4429b00a508cb56b",
+      "terms": {
+        "proxy": "проксі-сервер",
+        "update": "оновлення"
+      },
+      "review": "ok",
+      "back": "Could not check for updates because no update server responded. If you are online, you may need a VPN or proxy. Arroxy tries again on its own."
+    },
+    "action.send_report": {
+      "hash": "921938bf514c8a2c",
+      "meaning": "d99aeb4776060699",
+      "review": "ok",
+      "back": "Send the report"
     }
   },
   "renderer": {
@@ -9044,12 +10705,12 @@
       "meaning": "d88a660d1141a8cf"
     },
     "nav.figure": {
-      "hash": "c08ce774e2337cef",
+      "hash": "81c4030cca360603",
       "review": "ok",
       "meaning": "c16b8c205906d114"
     },
     "nav.figureEta": {
-      "hash": "e48e965caf9056a4",
+      "hash": "305b91b0845510f6",
       "review": "ok",
       "meaning": "b71b807ec393c70a"
     },
@@ -9064,9 +10725,10 @@
       "meaning": "2d2c4976c3df929b"
     },
     "nav.coming": {
-      "hash": "7fcc389fbc872ad5",
+      "hash": "45d68ab664de2279",
+      "meaning": "988b8f90a1252bac",
       "review": "ok",
-      "meaning": "e7f05ded75b86d0d"
+      "back": "The future"
     },
     "feedback.title": {
       "hash": "7c82e02fc9009c2c",
@@ -9882,9 +11544,14 @@
       "meaning": "de1afa58180742ca"
     },
     "queue.empty.pasted": {
-      "hash": "f6ef8875575cd60c",
+      "hash": "40fe1691f2ecbceb",
+      "meaning": "1d5322704748c709",
+      "terms": {
+        "download": "завантаження"
+      },
       "review": "ok",
-      "meaning": "da35f0831e54ee98"
+      "back": "Press Download to start downloading from the pasted links.",
+      "polished": true
     },
     "queue.empty.find": {
       "hash": "7d1b0dbcae5ba964",
@@ -9892,9 +11559,13 @@
       "meaning": "26bc9c7d0828d699"
     },
     "queue.empty.needsYou": {
-      "hash": "dba7c5e5a39e1dbe",
+      "hash": "40ad97204bd5f380",
+      "meaning": "5f926b198e8f4068",
+      "terms": {
+        "download": "завантаження"
+      },
       "review": "ok",
-      "meaning": "b5c12d423118eeff"
+      "back": "No downloads require your attention."
     },
     "queue.selection": {
       "hash": "28307c071541bd14",
@@ -10216,9 +11887,13 @@
       "meaning": "e01bc9fa734550a0"
     },
     "done.empty.none": {
-      "hash": "92e4ea40ddb33004",
+      "hash": "04674bee8471786b",
+      "meaning": "dcf00e4db746b11d",
+      "terms": {
+        "download": "завантаження"
+      },
       "review": "ok",
-      "meaning": "6a983818fa979fb1"
+      "back": "Completed and canceled downloads appear here."
     },
     "done.empty.find": {
       "hash": "7ba066218cec5871",
@@ -10499,11 +12174,6 @@
       "review": "ok",
       "meaning": "7c3af220667ee76a"
     },
-    "add.hintNarrow": {
-      "hash": "0a20767cbf5dc1e4",
-      "review": "ok",
-      "meaning": "8e9c2665fc5f17e0"
-    },
     "add.paste": {
       "hash": "87a6035f84793054",
       "review": "ok",
@@ -10524,27 +12194,28 @@
       "review": "ok",
       "meaning": "0087df9ccc1e83ad"
     },
-    "add.hint": {
-      "hash": "b1128bcd753bf727",
-      "review": "ok",
-      "meaning": "b370d1f8acf82f02"
-    },
     "add.scope": {
       "hash": "65cce0b41f1d1169",
       "review": "ok",
       "meaning": "eabbbd3503ffc1bf"
     },
     "add.lookingUpKind": {
-      "hash": "63008341e44303b3",
-      "meaning": "5ef83a540eef85db",
+      "hash": "f7dfb248a1dc2170",
+      "meaning": "aa94a8a7600b5867",
       "terms": {
         "playlist": "плейлист",
         "channel": "канал",
+        "list": "список",
+        "video": "відео",
         "link": "посилання",
+        "post": "допис",
+        "search results": "результати пошуку",
         "mix": "мікс"
       },
       "review": "ok",
-      "back": "Looking up the mix / channel / album / playlist / link…"
+      "back": "Checking {kind, select, playlist {the playlist} album {the album} mix {the Mix} uploads {the channel} liked {the liked videos} watch_later {the list of videos to watch later} channel {the channel} tab {the channel} search {the search results} show {the show} feed {the feed} gallery {the gallery} pos",
+      "notes": "Use «список „Переглянути пізніше“» to make the watch-later branch read more naturally.",
+      "polished": true
     },
     "add.closeChoices": {
       "hash": "9a88a5f61079ec81",
@@ -10561,11 +12232,6 @@
       "review": "ok",
       "meaning": "97da026a4e8fe6d3"
     },
-    "add.clear": {
-      "hash": "8732c7f9f6905115",
-      "review": "ok",
-      "meaning": "4bf0830ac30f3dc5"
-    },
     "add.lookingUp": {
       "hash": "47d4fb03cb9fea35",
       "review": "ok",
@@ -10575,15 +12241,6 @@
       "hash": "47c1642c12c6da76",
       "review": "ok",
       "meaning": "f438db0df9c7a692"
-    },
-    "add.nothingToLookUp": {
-      "hash": "3ed439630a645014",
-      "meaning": "2935b46d97a5b4c4",
-      "terms": {
-        "look up": "перевірити"
-      },
-      "review": "ok",
-      "back": "Nothing to look up"
     },
     "add.alsoAs": {
       "hash": "5117c0a8eebf2b6b",
@@ -10596,15 +12253,19 @@
       "meaning": "b4ea82cc6449ec3d"
     },
     "add.listKind": {
-      "hash": "6a61620a44212cc4",
-      "meaning": "2b061f5dcf89354b",
+      "hash": "6882bb735cfb4281",
+      "meaning": "4a477739bd698fa2",
       "terms": {
         "playlist": "плейлист",
         "channel": "канал",
+        "list": "список",
+        "video": "відео",
+        "post": "допис",
+        "search results": "результати пошуку",
         "mix": "мікс"
       },
       "review": "ok",
-      "back": "Channel / Album / Feed / Mix / Playlist"
+      "back": "{kind, select, playlist {Playlist} album {Album} mix {Mix} uploads {Channel} liked {Liked videos} watch_later {View later} channel {Channel} tab {Channel} search {Search results} show {Show} feed {Feed} gallery {Gallery} post {Post} other {List}}"
     },
     "add.haveIt": {
       "hash": "0c9f6d898ab654fe",
@@ -10636,10 +12297,16 @@
       "review": "ok",
       "meaning": "2a0aff288bb55e5e"
     },
-    "add.openList": {
-      "hash": "54f14f7bdfb836e6",
-      "meaning": "59476f279d0e9610",
+    "add.downloadVideo": {
+      "hash": "6202be1446c4972c",
+      "review": "ok",
+      "meaning": "572ae8404e900449"
+    },
+    "add.downloadVideoHint": {
+      "hash": "bdffc7ae802216f1",
+      "meaning": "db400ab43c9c1a86",
       "terms": {
+        "download": "завантаження",
         "playlist": "плейлист",
         "channel": "канал",
         "list": "список",
@@ -10649,22 +12316,7 @@
         "mix": "мікс"
       },
       "review": "ok",
-      "back": "Open the playlist / album / mix / channel / liked videos / list of videos to watch later / search results / show / feed / gallery / post"
-    },
-    "add.pickFormats": {
-      "hash": "efb8f3185dfbd501",
-      "review": "ok",
-      "meaning": "a447e3169e00a9af"
-    },
-    "add.downloadVideo": {
-      "hash": "6202be1446c4972c",
-      "review": "ok",
-      "meaning": "572ae8404e900449"
-    },
-    "add.downloadVideoHint": {
-      "hash": "7fed65afe3b6a6d5",
-      "review": "ok",
-      "meaning": "d526df09b5df2420"
+      "back": "Download this video only, leaving out the rest of the playlist, album, Mix, channel (uploads, channel, or tab), liked videos, watch-later list, search results, show, feed, gallery or post (fallback: playlist)."
     },
     "add.listFacts": {
       "hash": "f15ea79eb69693e8",
@@ -10698,11 +12350,6 @@
       "review": "ok",
       "back": "Changes every time you open it · N videos/tracks/posts/items this time, you have #"
     },
-    "add.downloadAll": {
-      "hash": "c4d1eed2ef5b3462",
-      "review": "ok",
-      "meaning": "668c44e9971a36c4"
-    },
     "add.moreWaysVideo": {
       "hash": "68f6407ce227b771",
       "review": "ok",
@@ -10725,11 +12372,6 @@
       "review": "ok",
       "back": "A page · 1 video/track/post/item (embedded from {host})"
     },
-    "add.moreWaysAll": {
-      "hash": "af7e25e160242235",
-      "review": "ok",
-      "meaning": "68d0892583e793f1"
-    },
     "add.pausedVideoHint": {
       "hash": "3ee6544ffb31f38c",
       "meaning": "61e07007e120a50f",
@@ -10740,11 +12382,6 @@
       "review": "ok",
       "back": "Adds it paused; the Resume button starts it"
     },
-    "add.pausedAll": {
-      "hash": "4c3f3d39b64485cf",
-      "review": "ok",
-      "meaning": "c8fc291f5ead8861"
-    },
     "add.pausedAllHint": {
       "hash": "a167eb9030e07144",
       "terms": {
@@ -10754,19 +12391,6 @@
       },
       "review": "ok",
       "meaning": "4948f4212ab2ed39"
-    },
-    "add.chooseHint": {
-      "hash": "2ffa12a3b58d434b",
-      "terms": {
-        "download": "завантаження",
-        "profile": "профіль",
-        "format": "формат",
-        "subtitles": "субтитри",
-        "link": "посилання",
-        "details": "відомості"
-      },
-      "review": "ok",
-      "meaning": "8f7800c43b8d9714"
     },
     "add.noSite": {
       "hash": "4a47c26aab3869bf",
@@ -10792,20 +12416,6 @@
       "hash": "aa6f14c13dc09b75",
       "review": "ok",
       "meaning": "e7b3c67eaee935e4"
-    },
-    "add.lookUp": {
-      "hash": "62faa9a0c0449122",
-      "meaning": "20fdd3d4334eabde",
-      "terms": {
-        "look up": "перевірити"
-      },
-      "review": "ok",
-      "back": "Look up"
-    },
-    "add.lookUpHint": {
-      "hash": "04603c4a17a30f64",
-      "review": "ok",
-      "meaning": "f47bab2636a00c7e"
     },
     "add.pasteLabel": {
       "hash": "796a8c7e30de08ee",
@@ -10977,28 +12587,6 @@
       "review": "ok",
       "meaning": "48e66842f4d4793f"
     },
-    "add.site.whyYours": {
-      "hash": "e663b354f375b16b",
-      "review": "ok",
-      "meaning": "3a5c9a99b15073ac"
-    },
-    "add.site.embedFollows": {
-      "hash": "88f82ee0ff0e2b94",
-      "meaning": "e2a23a9fbadad001",
-      "terms": {
-        "item": "елемент",
-        "video": "відео",
-        "track": "трек",
-        "post": "допис"
-      },
-      "review": "ok",
-      "back": "This is a page of the site {page}; the video/track/post/item from {host} on it gets the same profile as the page."
-    },
-    "add.site.whyYoursMany": {
-      "hash": "567960e091c9b489",
-      "review": "ok",
-      "meaning": "76ca202d13297262"
-    },
     "add.site.whySite": {
       "hash": "b0c890b71cd49848",
       "review": "ok",
@@ -11009,31 +12597,6 @@
       "review": "ok",
       "meaning": "f2f550b820a8163d"
     },
-    "add.site.whyDownload": {
-      "hash": "8a0a56512397c857",
-      "review": "ok",
-      "meaning": "5f3a6ce58ba4e8c4"
-    },
-    "add.site.whyDownloadMany": {
-      "hash": "d93ba1b037bcf252",
-      "review": "ok",
-      "meaning": "02600b27fac25e9e"
-    },
-    "add.site.whyDownloadNoSite": {
-      "hash": "fb09430eeb91ec3d",
-      "review": "ok",
-      "meaning": "fb13fcf33c96d011"
-    },
-    "add.site.whyException": {
-      "hash": "3769576b614e0e7c",
-      "review": "ok",
-      "meaning": "8d63fbfb6352b427"
-    },
-    "add.site.whyExceptionKept": {
-      "hash": "9dfeab3fb69cd8e1",
-      "review": "ok",
-      "meaning": "8f0d48b623059f31"
-    },
     "add.site.whyPerSite": {
       "hash": "48b60813e72f516a",
       "review": "ok",
@@ -11043,15 +12606,6 @@
       "hash": "040ed8e691577725",
       "review": "ok",
       "meaning": "c9816f7a394f7021"
-    },
-    "add.site.setInProfiles": {
-      "hash": "0b26b74639c46670",
-      "terms": {
-        "profile": "профіль",
-        "Profiles": "Профілі"
-      },
-      "review": "ok",
-      "meaning": "7b0e73650eec51aa"
     },
     "add.once.title": {
       "hash": "b156ef0113ecead7",
@@ -11139,16 +12693,21 @@
       "meaning": "67bd4c4e7a21e770"
     },
     "pastePane.doorName": {
-      "hash": "5d655a0aabf3fd4e",
-      "meaning": "6953e709b3a9ecc2",
+      "hash": "89616bf4db1eb515",
+      "meaning": "fb2fbddf20abce61",
       "terms": {
         "playlist": "плейлист",
         "channel": "канал",
+        "list": "список",
+        "video": "відео",
+        "post": "допис",
         "search results": "результати пошуку",
         "mix": "мікс"
       },
       "review": "ok",
-      "back": "Choose from the mix/channel/playlist/album/search results/show/feed/gallery \"{title}\": {figure}"
+      "back": "Choose from {kind, select, playlist {the playlist} album {the album} mix {the Mix} uploads {the channel} liked {the liked videos} watch_later {the list of videos to watch later} channel {the channel} tab {the channel} search {the search results} show {the show} feed {the feed} gallery {the gallery} ",
+      "notes": "Use «список „Переглянути пізніше“» to make the watch-later branch read more naturally.",
+      "polished": true
     },
     "pastePane.door": {
       "hash": "a310f970ead1ec59",
@@ -11751,28 +13310,37 @@
     },
     "choices.rowHint.split.chapters": {
       "hash": "51f9601f390518d5",
+      "meaning": "2b7f20fee4334f42",
+      "terms": {
+        "quality": "якість",
+        "chapter": "розділ"
+      },
       "review": "ok",
-      "meaning": "2b7f20fee4334f42"
+      "back": "Copies each chapter into a separate numbered file, named and tagged after the chapter title. No quality is lost."
     },
     "choices.rowHint.cover.shape": {
       "hash": "c88a81399ff9d4da",
+      "meaning": "40a589181e1c5f49",
       "terms": {
         "video": "відео",
         "thumbnail": "мініатюра",
         "player": "програвач"
       },
       "review": "ok",
-      "meaning": "40a589181e1c5f49"
+      "back": "Players show a music or podcast cover as a square. The video thumbnail is wide, so it will appear with bars."
     },
     "choices.rowHint.convert.quality": {
       "hash": "25d7a6986e3b489b",
+      "meaning": "186975db8d6e4ddd",
       "review": "ok",
-      "meaning": "186975db8d6e4ddd"
+      "back": "Arroxy turns this value into the relevant encoder's setting, so it means the same thing on both the graphics card and the processor.",
+      "polished": true
     },
     "choices.rowHint.convert.speed": {
       "hash": "3aaa43968cfc0d40",
+      "meaning": "bdbcc48dd1b93b15",
       "review": "ok",
-      "meaning": "bdbcc48dd1b93b15"
+      "back": "The slower it is, the smaller the files on the processor. The graphics card is fast at any setting."
     },
     "choices.mixed": {
       "hash": "94c76b6e18fbd349",
@@ -12873,7 +14441,7 @@
       "meaning": "efb0177a2892abbf"
     },
     "question.missing.entriesTitle": {
-      "hash": "1931bc12da77a7d1",
+      "hash": "72ce1b26f59f8177",
       "review": "ok",
       "meaning": "7296a354ac1f7bb3"
     },
@@ -13158,11 +14726,6 @@
       "review": "ok",
       "meaning": "f14ca484db1c3f8d"
     },
-    "question.asks": {
-      "hash": "59b3579d525919ae",
-      "review": "ok",
-      "meaning": "62da3cb65514b75f"
-    },
     "question.repickedBy": {
       "hash": "464d9ddcfecdd435",
       "review": "ok",
@@ -13177,26 +14740,6 @@
       "hash": "aace5338f947023c",
       "review": "ok",
       "meaning": "93df5926e4a2ab13"
-    },
-    "question.progress.name": {
-      "hash": "4c2e59366a222488",
-      "review": "ok",
-      "meaning": "8a7fab9ec6a9100e"
-    },
-    "question.progress.at": {
-      "hash": "c291cf624636ffd9",
-      "review": "ok",
-      "meaning": "2d884fe71809c76a"
-    },
-    "question.progress.total": {
-      "hash": "7788026af75945f4",
-      "review": "ok",
-      "meaning": "b59d3def1071abbe"
-    },
-    "question.progress.changed": {
-      "hash": "43c2d999d466d750",
-      "review": "ok",
-      "meaning": "6414ded824b72bec"
     },
     "set.pause": {
       "hash": "74078c3efa15db89",
@@ -13750,11 +15293,6 @@
       "review": "ok",
       "meaning": "39d6870ce2995950"
     },
-    "profiles.yourRule": {
-      "hash": "ba636469fcc0ca43",
-      "review": "ok",
-      "meaning": "8011cb3517a7eb04"
-    },
     "profiles.removeSitesTitleDelete": {
       "hash": "fd9a7696d7878510",
       "review": "ok",
@@ -13781,15 +15319,14 @@
       "meaning": "8f2c968491f72c2b"
     },
     "profiles.versions": {
-      "hash": "83674ce06b2b54c7",
+      "hash": "8ed05bd547a25c14",
+      "meaning": "10826c4b0e452869",
       "terms": {
         "download": "завантаження",
-        "choice": "параметр",
-        "list": "список",
-        "tab": "вкладка"
+        "choice": "параметр"
       },
       "review": "ok",
-      "meaning": "5d9670c58f3f868f"
+      "back": "Downloads already added keep their settings."
     },
     "profiles.action.reset_profile": {
       "hash": "8a91d20a368331b6",
@@ -13911,9 +15448,10 @@
       "meaning": "c63ed4ac7fb1a519"
     },
     "settings.zoomHint": {
-      "hash": "6422f5fec9448636",
+      "hash": "211f816b52b8b589",
+      "meaning": "e9ef5244fabd119c",
       "review": "ok",
-      "meaning": "746a36f0854e2fa3"
+      "back": "{primary} with + and − changes the text size anywhere in Arroxy."
     },
     "settings.languageSystem": {
       "hash": "cec75d3509474445",
@@ -14286,9 +15824,15 @@
       "meaning": "8ec1f4340c838eb9"
     },
     "settings.connectionHint": {
-      "hash": "9ec1e5e7a24cb20b",
+      "hash": "b3eecc31955dab02",
+      "meaning": "57e6e822f029b344",
+      "terms": {
+        "download": "завантаження",
+        "sign-in": "вхід",
+        "update": "оновлення"
+      },
       "review": "ok",
-      "meaning": "b7b14cf8f5e56e2e"
+      "back": "For downloads, signing in and updates."
     },
     "settings.direct": {
       "hash": "8d8378f955c8c183",
@@ -14369,20 +15913,16 @@
       "review": "ok",
       "back": "Close Arroxy, then run this in a terminal on the computer where Arroxy runs:"
     },
-    "settings.upToDate": {
-      "hash": "3b9fbcdc376bb592",
-      "review": "ok",
-      "meaning": "469753e8f9476ea1"
-    },
     "settings.tools": {
       "hash": "f14bf4942895cfc6",
       "review": "ok",
       "meaning": "2fea89a231a32252"
     },
     "settings.toolsHint": {
-      "hash": "4fa915e6408b60c5",
+      "hash": "6358e511f1bd4485",
+      "meaning": "3730f1cf98af4c0c",
       "review": "ok",
-      "meaning": "dcebe4e17d745d06"
+      "back": "Arroxy updates them automatically unless you choose your own."
     },
     "settings.toolVersion": {
       "hash": "445696df2addfe5c",
@@ -14644,14 +16184,15 @@
       "meaning": "9445c3f68e6d41a3"
     },
     "settings.askVote": {
-      "hash": "0006f3236fcc8a5f",
+      "hash": "30cedb2c5ab9d624",
       "review": "ok",
       "meaning": "a171407b119138ab"
     },
     "settings.askVoteHint": {
-      "hash": "dedca1b072b7c491",
+      "hash": "4ee320018d1f339b",
+      "meaning": "e62a30dae3881502",
       "review": "ok",
-      "meaning": "47372469b3fa8889"
+      "back": "Off: the vote is sent right away with one press."
     },
     "settings.siteKeySet": {
       "hash": "b37702d7acf895d4",
@@ -14673,30 +16214,10 @@
       "review": "ok",
       "meaning": "903366bedb3e7136"
     },
-    "sites.intro": {
-      "hash": "909e3ccfc1f43945",
-      "review": "ok",
-      "meaning": "322df50dae05cb21"
-    },
-    "sites.yourProfile": {
-      "hash": "97090a370f34cc5d",
-      "review": "ok",
-      "meaning": "1478573be8a16c3d"
-    },
     "sites.profileFor": {
       "hash": "db53716c1a9dbcda",
       "review": "ok",
       "meaning": "3a1214778b6f432f"
-    },
-    "sites.forget": {
-      "hash": "686114314d77e4e5",
-      "review": "ok",
-      "meaning": "14bab89659184af3"
-    },
-    "sites.profileCaption": {
-      "hash": "0746a901f2b84001",
-      "review": "ok",
-      "meaning": "1f32e5bec5d54398"
     },
     "sites.forgetFor": {
       "hash": "000a02fc095ed865",
@@ -14723,20 +16244,23 @@
       "review": "ok",
       "meaning": "289580453886bac8"
     },
-    "sites.noSignIn": {
-      "hash": "7a66bea7584d7e7b",
-      "review": "ok",
-      "meaning": "5af6541767909305"
-    },
     "sites.setFor": {
-      "hash": "d67fa264b32eac11",
+      "hash": "1236bd5f9d302963",
+      "meaning": "740e66ae2aa96ca9",
+      "terms": {
+        "profile": "профіль"
+      },
       "review": "ok",
-      "meaning": "868c2edee1a882fb"
+      "back": "Assign a profile to a website…"
     },
     "sites.setTitle": {
-      "hash": "d75ff0a124eed3d2",
+      "hash": "ccf78ae42a8ea1cc",
+      "meaning": "87eabe9092426155",
+      "terms": {
+        "profile": "профіль"
+      },
       "review": "ok",
-      "meaning": "9a3d54bec49eeb0a"
+      "back": "Assign a profile to a website"
     },
     "sites.setHint": {
       "hash": "acc5ca4009aef0b2",
@@ -14762,11 +16286,6 @@
       "hash": "7c15f29a505a1231",
       "review": "ok",
       "meaning": "84cd0a0680454513"
-    },
-    "sites.footnote": {
-      "hash": "4469f88c685da06e",
-      "review": "ok",
-      "meaning": "9929d06a1b466879"
     },
     "signIns.title": {
       "hash": "171f1e8adaed085a",
@@ -14902,35 +16421,27 @@
       "meaning": "8f37f03870ce5a11"
     },
     "signIns.sources": {
-      "hash": "eab816444b705a5a",
+      "hash": "5024a9e1093a0ff6",
+      "meaning": "224aa49e41dbae51",
+      "terms": {
+        "sign-in": "вхід"
+      },
       "review": "ok",
-      "meaning": "b72417fdeed8ba70"
+      "back": "Sign-in settings…"
     },
     "signIns.sourcesTitle": {
-      "hash": "7597a60505a95181",
+      "hash": "deb41853cd80cae4",
+      "meaning": "431aba64742e14e0",
+      "terms": {
+        "sign-in": "вхід"
+      },
       "review": "ok",
-      "meaning": "d516dd0b1193e364"
+      "back": "Sign-in settings"
     },
     "signIns.sourcesHint": {
       "hash": "479534e7a1bd538e",
       "review": "ok",
       "meaning": "2ba3d3c2994b8cc5"
-    },
-    "signIns.intro": {
-      "hash": "5cee1e229d72a70c",
-      "meaning": "2c1aff05284370b8",
-      "terms": {
-        "download": "завантаження",
-        "video": "відео",
-        "account": "обліковий запис"
-      },
-      "review": "ok",
-      "back": "Some videos download only when you are signed in. Sign in once and Arroxy will use this sign-in for that site. Where possible, use a spare account: a site may block an account that downloads a lot."
-    },
-    "signIns.none": {
-      "hash": "131adb92baed64c1",
-      "review": "ok",
-      "meaning": "9771e110fc2fb014"
     },
     "signIns.another": {
       "hash": "3dbe57bb0a1d0699",
@@ -14971,11 +16482,6 @@
       "hash": "d20754bc7bb2c8f6",
       "review": "ok",
       "meaning": "8ae7ecdde2f4a2cc"
-    },
-    "signIns.likeEverySite": {
-      "hash": "c576a51130e6a90f",
-      "review": "ok",
-      "meaning": "667ff147847ff4a0"
     },
     "signIns.useTitle": {
       "hash": "726140b1dfd78185",
@@ -15026,11 +16532,6 @@
       "review": "ok",
       "back": "A site may limit or block an account from which a lot is downloaded. Arroxy pauses between all requests made on behalf of the account.",
       "polished": true
-    },
-    "signIns.use.likeEverySite": {
-      "hash": "326a853bf23c6c7d",
-      "review": "ok",
-      "meaning": "888d93ded1e450ae"
     },
     "signIns.use.short.needed": {
       "hash": "6aab10414964bd21",
@@ -15265,14 +16766,6 @@
       "hash": "768e150c8caf59ed",
       "review": "ok",
       "meaning": "41b44fae8b37675d"
-    },
-    "explore.saidDetails": {
-      "hash": "349d8d99af800498",
-      "terms": {
-        "details": "відомості"
-      },
-      "review": "ok",
-      "meaning": "60d48de2cab0dbeb"
     },
     "explore.signingIn": {
       "hash": "4c62bce7ea793b51",
@@ -16335,15 +17828,11 @@
       "review": "ok",
       "meaning": "76e1302805ff02f8"
     },
-    "picker.picked.line": {
-      "hash": "c37e18aa89466808",
-      "review": "ok",
-      "meaning": "a7ecfc5bac43186c"
-    },
     "picker.picked.nothing": {
-      "hash": "a28194acf2a3d414",
+      "hash": "935171fdd6a6d7c2",
+      "meaning": "2daa4bd9c5eb793a",
       "review": "ok",
-      "meaning": "b1bc87fdf38024d1"
+      "back": "Nothing selected"
     },
     "picker.picked.sound": {
       "hash": "1ca516b9b0626e8a",
@@ -16480,16 +17969,21 @@
       "meaning": "b3b304192a40dd53"
     },
     "chooser.paneOfList": {
-      "hash": "33128db781cd71ae",
-      "meaning": "44e397cde225e3c7",
+      "hash": "8fc756a89424eb0f",
+      "meaning": "0ec033a21d43650c",
       "terms": {
         "playlist": "плейлист",
         "channel": "канал",
+        "list": "список",
+        "video": "відео",
+        "post": "допис",
         "search results": "результати пошуку",
         "mix": "мікс"
       },
       "review": "ok",
-      "back": "Choose from the mix / channel / playlist / album / search results / show / feed / gallery"
+      "back": "Pick from {kind, select, playlist {the playlist} album {the album} mix {the Mix} uploads {the channel} liked {the liked videos} watch_later {the list of videos to watch later} channel {the channel} tab {the channel} search {the search results} show {the show} feed {the feed} gallery {the gallery} po",
+      "notes": "Use «список „Переглянути пізніше“» to make the watch-later branch read more naturally.",
+      "polished": true
     },
     "chooser.paneOfVideo": {
       "hash": "5949600601cf8e7d",
@@ -16497,16 +17991,21 @@
       "meaning": "572ae8404e900449"
     },
     "chooser.lookingUpList": {
-      "hash": "94a523d93680452d",
-      "meaning": "4d3a2dddf0290026",
+      "hash": "a826fbb8114c50ae",
+      "meaning": "1fedb9b460712540",
       "terms": {
         "playlist": "плейлист",
         "channel": "канал",
+        "list": "список",
+        "video": "відео",
+        "post": "допис",
         "search results": "результати пошуку",
         "mix": "мікс"
       },
       "review": "ok",
-      "back": "Checking the mix / channel / playlist / album / search results / show / feed / gallery…"
+      "back": "Checking {kind, select, playlist {the playlist} album {the album} mix {the Mix} uploads {the channel} liked {the liked videos} watch_later {the list of videos to watch later} channel {the channel} tab {the channel} search {the search results} show {the show} feed {the feed} gallery {the gallery} pos",
+      "notes": "Use «список „Переглянути пізніше“» to make the watch-later branch read more naturally.",
+      "polished": true
     },
     "chooser.countingList": {
       "hash": "dc4b4405da9f1e77",
@@ -16972,41 +18471,18 @@
       "review": "ok",
       "meaning": "25c065c361d54b6f"
     },
-    "coming.fold": {
-      "hash": "7689a78176ad5aaa",
-      "review": "ok",
-      "meaning": "70d710cc54a393d0",
-      "terms": {
-        "list": "список",
-        "Coming": "Майбутнє"
-      }
-    },
-    "coming.unfold": {
-      "hash": "c2fe408df8535746",
-      "review": "ok",
-      "meaning": "cd799546131f0dc5",
-      "terms": {
-        "list": "список",
-        "Coming": "Майбутнє"
-      }
-    },
-    "coming.menuLabel": {
-      "hash": "7b6171797c13c95f",
-      "review": "ok",
-      "meaning": "e7f05ded75b86d0d"
-    },
     "coming.stage.soon": {
-      "hash": "7a1503a8150f3a68",
+      "hash": "8d1a6f287c5de2e5",
       "review": "ok",
       "meaning": "350fccdc964d341b"
     },
     "coming.stage.planned": {
-      "hash": "8d950cc05d147cc4",
+      "hash": "bf8944895b7da475",
       "review": "ok",
       "meaning": "9dcd5c6bea12fa89"
     },
     "coming.stage.later": {
-      "hash": "efa2e439e23bf7eb",
+      "hash": "1422ad9e629f8412",
       "review": "ok",
       "meaning": "7c75bb1ad55dc222"
     },
@@ -17076,7 +18552,7 @@
       "meaning": "d9e2a4ba9084b2e8"
     },
     "coming.vote.chip": {
-      "hash": "2fa5f4cef0528fbb",
+      "hash": "5f2165371c927822",
       "review": "ok",
       "meaning": "606d51171d6ad9a3"
     },
@@ -17799,8 +19275,8 @@
       "meaning": "6d1765c828aa0aa5"
     },
     "firstStart.reportsWhat": {
-      "hash": "abe7235aebffa922",
-      "meaning": "e2dd4adfe9f8082f",
+      "hash": "4ad042f725d165a7",
+      "meaning": "5b313fd8c0b4fc23",
       "terms": {
         "download": "завантаження",
         "sign-in": "вхід",
@@ -17812,8 +19288,7 @@
         "Downloads": "Завантаження"
       },
       "review": "ok",
-      "back": "Once a day Arroxy sends its version, your system and language, how the setup of its tools went and, for each site, whether each downloader worked. Your links, files and sign-in data are never sent. The reports show which sites stopped working, so they get fixed faster. Nothing is sent until you answ",
-      "polished": true
+      "back": "Once daily Arroxy sends its version, your system and language and whether each downloader succeeded per site. When installing a tool it reports that installation started and how it ended. It never sends your links, files or sign-in data. Reports show which sites stopped working so they’ll be fixed f"
     },
     "firstStart.allowReports": {
       "hash": "149bb4286e0af624",
@@ -18259,6 +19734,26 @@
       "review": "ok",
       "back": "This computer uses the proxy server {address}."
     },
+    "question.missing.entriesHas": {
+      "hash": "55cb8770f4abc65c",
+      "meaning": "8a17ff288db16d6e",
+      "review": "ok",
+      "back": "{count, plural, =1 {It has {has}.} one {They have {has}.} few {They have {has}.} many {They have {has}.} other {They have {has}.}}"
+    },
+    "settings.languageUnfetched": {
+      "hash": "26c8e7647bd8b765",
+      "meaning": "e9c978e04b48e53f",
+      "review": "ok",
+      "back": "Arroxy could not get the translation for the language “{language}”, so the language “{shown}” is displayed.",
+      "notes": "Use «інтерфейс показано мовою «{shown}»» to make the fallback language sound natural.",
+      "polished": true
+    },
+    "settings.languageRetry": {
+      "hash": "940cbf75544b10ad",
+      "meaning": "b4597e1024ea2cf7",
+      "review": "ok",
+      "back": "Try again"
+    },
     "upgradeImport.kept": {
       "hash": "1cdc03390086fe61",
       "meaning": "dbb127f3f76084d9",
@@ -18574,8 +20069,8 @@
         "retry": "повторити"
       },
       "review": "ok",
-      "back": "one: Retry # failed download; few/many/other: Retry all # failed downloads",
-      "notes": "The one branch also serves 21, 31…, where 'всі' would match the English 'all'."
+      "back": "{count, plural, =1 {Retry # download with an error} one {Retry all # downloads with errors} few {Retry all # downloads with errors} many {Retry all # downloads with errors} other {Retry all # downloads with errors}}",
+      "polished": true
     },
     "queue.retrySomeFailed": {
       "hash": "88aa21a223f84da6",
@@ -18622,6 +20117,2078 @@
       },
       "review": "ok",
       "back": "# download(s) restarted"
+    },
+    "step.output.subtitles": {
+      "hash": "6ebfdf9e5eb2e8ba",
+      "meaning": "fd9d7ee23dc9b41e",
+      "terms": {
+        "subtitles": "субтитри"
+      },
+      "review": "ok",
+      "back": "Write subtitle files"
+    },
+    "step.output.thumbnail": {
+      "hash": "ba57a0b63d0ca6a9",
+      "meaning": "83ccfd7be89b11b7",
+      "terms": {
+        "thumbnail": "мініатюра"
+      },
+      "review": "ok",
+      "back": "Create a thumbnail"
+    },
+    "step.output.description": {
+      "hash": "f3974f9f46abc034",
+      "meaning": "f2eadad758a4684d",
+      "terms": {
+        "description": "опис"
+      },
+      "review": "ok",
+      "back": "Write the description"
+    },
+    "step.output.metadata": {
+      "hash": "93ab89398f477830",
+      "meaning": "b84befa2343e7b86",
+      "review": "ok",
+      "back": "Write an information file for media servers"
+    },
+    "step.output.list_files": {
+      "hash": "d3e9bf78b2ce8ab2",
+      "meaning": "2d069ebe4b8ec441",
+      "terms": {
+        "list": "список"
+      },
+      "review": "ok",
+      "back": "Create the list's own files"
+    },
+    "step.output.list_nfo": {
+      "hash": "a95c6e5bebbfc2f6",
+      "meaning": "51bca98bd30bd696",
+      "terms": {
+        "list": "список"
+      },
+      "review": "ok",
+      "back": "Write the list's information file"
+    },
+    "step.output.list_image": {
+      "hash": "3b477ed76ceea9b8",
+      "meaning": "e8668a9e706442d3",
+      "terms": {
+        "list": "список",
+        "image": "зображення"
+      },
+      "review": "ok",
+      "back": "Create the image for the list."
+    },
+    "settings.section.library": {
+      "hash": "31b89792bbec2d8b",
+      "meaning": "ff7051ddb67e2b82",
+      "terms": {
+        "library": "бібліотека"
+      },
+      "review": "ok",
+      "back": "Library"
+    },
+    "settings.movedFiles": {
+      "hash": "b0dd2209aaa544d2",
+      "meaning": "8b704868e5073758",
+      "review": "ok",
+      "back": "Moved files"
+    },
+    "settings.lookInHint": {
+      "hash": "f04c6b57ecca034d",
+      "meaning": "ca80943b926fe42b",
+      "terms": {
+        "download": "завантаження",
+        "folder": "папка"
+      },
+      "review": "ok",
+      "back": "If a file created by Arroxy is moved or renamed, Arroxy looks for it in these folders and in the folders it downloads files into. When you use Specify file for a moved file, its folder will be added here.",
+      "notes": "Use «у папках, куди завантажує файли» for a more natural phrasing.",
+      "polished": true
+    },
+    "settings.lookInAdd": {
+      "hash": "14cded3d3343ea5a",
+      "meaning": "306530b357782bfb",
+      "terms": {
+        "folder": "папка"
+      },
+      "review": "ok",
+      "back": "Add folder…"
+    },
+    "settings.lookInAddTitle": {
+      "hash": "1891065a9d94ca38",
+      "meaning": "34adbfe176930856",
+      "terms": {
+        "folder": "папка"
+      },
+      "review": "ok",
+      "back": "Add a folder to search"
+    },
+    "settings.lookInNone": {
+      "hash": "fd10457bbdff8aac",
+      "meaning": "3a2ddd1714f6b1a4",
+      "terms": {
+        "folder": "папка"
+      },
+      "review": "ok",
+      "back": "There are no folders yet."
+    },
+    "settings.lookInRemoveShort": {
+      "hash": "6d9502b72e5b3e99",
+      "meaning": "5ab83d83e77d1fd9",
+      "review": "ok",
+      "back": "Remove"
+    },
+    "settings.lookInRemove": {
+      "hash": "75c9acb0b1991c58",
+      "meaning": "28c655f53f4061a8",
+      "review": "ok",
+      "back": "Remove {folder}"
+    },
+    "explore.view.label": {
+      "hash": "15c50258b0aad811",
+      "meaning": "83359446e80c2460",
+      "review": "ok",
+      "back": "View"
+    },
+    "explore.view.original": {
+      "hash": "471e436f5c050fed",
+      "meaning": "dbc7a2c2c4fbe828",
+      "review": "ok",
+      "back": "Original"
+    },
+    "explore.view.arroxyHint": {
+      "hash": "465e8d7a96baee8a",
+      "meaning": "e71e7bf14542739e",
+      "review": "ok",
+      "back": "Show this page in Arroxy's own view"
+    },
+    "explore.view.originalHint": {
+      "hash": "849ecd72f04a80a2",
+      "meaning": "1e27acf23801d8c6",
+      "review": "ok",
+      "back": "Show the site's own page"
+    },
+    "explore.view.none": {
+      "hash": "b0b2c31517aa1cba",
+      "meaning": "01e909c49e031d2b",
+      "review": "ok",
+      "back": "This page has no Arroxy view"
+    },
+    "explore.view.following": {
+      "hash": "3d3658aecf49ddb6",
+      "meaning": "f70f6b577fe07601",
+      "review": "ok",
+      "back": "Followed"
+    },
+    "explore.view.followingEmpty": {
+      "hash": "28c04a440c4202ab",
+      "meaning": "5e073aa3e3874453",
+      "terms": {
+        "channel": "канал",
+        "video": "відео"
+      },
+      "review": "ok",
+      "back": "Follow channels to see their new videos here"
+    },
+    "explore.view.railLabel": {
+      "hash": "454375a10c5852ee",
+      "meaning": "a72499dd28fc80eb",
+      "review": "ok",
+      "back": "Arroxy view"
+    },
+    "explore.view.search": {
+      "hash": "d7489340ce6b9e66",
+      "meaning": "6458e49baa5ac97f",
+      "review": "ok",
+      "back": "Search"
+    },
+    "explore.view.channels": {
+      "hash": "2ba1a894c3abfb47",
+      "meaning": "ae2d1d823429aca9",
+      "terms": {
+        "channel": "канал"
+      },
+      "review": "ok",
+      "back": "Channels"
+    },
+    "explore.view.gone": {
+      "hash": "d010628b6cbd494e",
+      "meaning": "1a4ef5ae6c43e4a8",
+      "review": "ok",
+      "back": "It is no longer on the site",
+      "refused": "read as a different meaning: The label says the channel was deleted, while the source only says it is no longer on the site. (read back as: Deleted) / The status reports that the channel was deleted, whereas the source leaves the cause of its absence open. (read back as: Deleted)"
+    },
+    "explore.view.checked": {
+      "hash": "7e09f4fd654ddb82",
+      "meaning": "547bb12c6b91f96a",
+      "review": "ok",
+      "back": "Checked {time}"
+    },
+    "explore.view.refresh": {
+      "hash": "041828af59530c29",
+      "meaning": "cdcc53c1d944dc0b",
+      "review": "ok",
+      "back": "Refresh"
+    },
+    "explore.view.showMore": {
+      "hash": "12dcc05e29bfca1b",
+      "meaning": "3e815dab33a6c83e",
+      "review": "ok",
+      "back": "Show more"
+    },
+    "explore.view.loading": {
+      "hash": "96f04fb6f00269fb",
+      "meaning": "818d77509ead6004",
+      "review": "ok",
+      "back": "Retrieving the video list…",
+      "polished": true
+    },
+    "explore.view.nothing": {
+      "hash": "7e99f6b2392a889d",
+      "meaning": "6bef7ecb264eb0ee",
+      "review": "ok",
+      "back": "There is nothing here."
+    },
+    "explore.view.results": {
+      "hash": "6cccdffce694f2d5",
+      "meaning": "8b504794c751e37b",
+      "review": "ok",
+      "back": "Results for “{words}”"
+    },
+    "explore.view.estimated": {
+      "hash": "92e61869b1b40ea1",
+      "meaning": "a85c46ae3cc9a868",
+      "review": "ok",
+      "back": "{count, plural, one {About # result(s)} few {About # results} many {About # results} other {About # results}}"
+    },
+    "explore.view.subscribers": {
+      "hash": "e059f61d7a16dc9c",
+      "meaning": "b5242cb822ba58a3",
+      "review": "ok",
+      "back": "{count, plural, one {# subscriber(s)} few {# subscribers} many {# subscribers} other {# subscribers}}"
+    },
+    "explore.view.videos": {
+      "hash": "ded497b7068917ba",
+      "meaning": "dfe6fc854f4da2cc",
+      "terms": {
+        "video": "відео"
+      },
+      "review": "ok",
+      "back": "{count, plural, one {# video(s)} few {# videos} many {# videos} other {# videos}}"
+    },
+    "explore.view.views": {
+      "hash": "742ab0454c55c1a6",
+      "meaning": "abba164848e397fa",
+      "review": "ok",
+      "back": "{count, plural, one {# view(s)} few {# views} many {# views} other {# views}}"
+    },
+    "explore.view.tab.videos": {
+      "hash": "c752a0ccb43cf72f",
+      "meaning": "d348015064a3babf",
+      "terms": {
+        "video": "відео"
+      },
+      "review": "ok",
+      "back": "Videos"
+    },
+    "explore.view.resultsList": {
+      "hash": "0fddd913d30711a4",
+      "meaning": "74ee0365d0dbe7dc",
+      "review": "ok",
+      "back": "Results"
+    },
+    "explore.view.videosList": {
+      "hash": "5b1e310bd2305d02",
+      "meaning": "d348015064a3babf",
+      "terms": {
+        "video": "відео"
+      },
+      "review": "ok",
+      "back": "Videos"
+    },
+    "explore.view.live": {
+      "hash": "45502da921eda788",
+      "meaning": "957abb322520908b",
+      "review": "ok",
+      "back": "Live"
+    },
+    "explore.view.upcoming": {
+      "hash": "8fbb138c62f72cef",
+      "meaning": "c280f4df834366df",
+      "review": "ok",
+      "back": "Soon"
+    },
+    "explore.view.haveIt": {
+      "hash": "35952e892a598eb7",
+      "meaning": "46336456f97300dd",
+      "review": "ok",
+      "back": "Already have it"
+    },
+    "explore.view.rowMenu": {
+      "hash": "7b677f30f038e9a4",
+      "meaning": "b4540834e584a7d6",
+      "review": "ok",
+      "back": "Actions for {title}"
+    },
+    "explore.view.download": {
+      "hash": "1426e57a00090b77",
+      "meaning": "c990b065c5976626",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "Download"
+    },
+    "explore.view.copyLink": {
+      "hash": "091892e77b9fd55c",
+      "meaning": "4c97c1ef4d515109",
+      "terms": {
+        "link": "посилання"
+      },
+      "review": "ok",
+      "back": "Copy link"
+    },
+    "explore.view.openOriginal": {
+      "hash": "2bdbe6f2bb85a0aa",
+      "meaning": "abd531e5367e26aa",
+      "review": "ok",
+      "back": "Open in Original mode",
+      "polished": true
+    },
+    "explore.view.notDownloadable": {
+      "hash": "387ff1f48cb7e0a2",
+      "meaning": "ee93383ac48ada32",
+      "terms": {
+        "download": "завантаження",
+        "link": "посилання"
+      },
+      "review": "ok",
+      "back": "Arroxy cannot download this link."
+    },
+    "explore.view.notFollowed": {
+      "hash": "6e8819259f9052a6",
+      "meaning": "3c9de9a52dd085b9",
+      "review": "ok",
+      "back": "It failed. Try again."
+    },
+    "explore.view.reload": {
+      "hash": "15dad20eb96e40e3",
+      "meaning": "5013290314add515",
+      "review": "ok",
+      "back": "Reload"
+    },
+    "explore.view.lookUp": {
+      "hash": "bd8fe91fe0204c81",
+      "meaning": "4452674314735d91",
+      "review": "ok",
+      "back": "Look up"
+    },
+    "explore.view.problem.private": {
+      "hash": "3c40b26c34583813",
+      "meaning": "149a68bf6bf68f8d",
+      "review": "ok",
+      "back": "This page is private or does not exist."
+    },
+    "explore.view.problem.empty": {
+      "hash": "59e2069f1708eb31",
+      "meaning": "50eaf071cf5122c0",
+      "review": "ok",
+      "back": "The site returned nothing for this page. It may be limiting requests. Reload the page in a moment.",
+      "notes": "«Оновіть сторінку за мить» reads more naturally in browser UI.",
+      "polished": true
+    },
+    "explore.view.problem.unreadable": {
+      "hash": "a09dd4a134a35fd3",
+      "meaning": "7903280d1d7f71fe",
+      "terms": {
+        "update": "оновлення"
+      },
+      "review": "ok",
+      "back": "Arroxy cannot read this page right now. The site changed it; an Arroxy update will fix that."
+    },
+    "explore.view.problem.route": {
+      "hash": "3b4891ac1bf072a5",
+      "meaning": "8c5356b31b40055a",
+      "terms": {
+        "connection": "підключення"
+      },
+      "review": "ok",
+      "back": "Arroxy was unable to contact the site. Check the connection, then reload the page.",
+      "notes": "Use «оновіть сторінку» for the browser’s reload instruction.",
+      "polished": true
+    },
+    "explore.view.problem.partly": {
+      "hash": "3121a8aee20f6597",
+      "meaning": "c91728b85ae513f6",
+      "review": "ok",
+      "back": "Part of this page could not be read."
+    },
+    "explore.view.searchUnavailable": {
+      "hash": "87468172ee46dffb",
+      "meaning": "6bda3149af94ccee",
+      "review": "ok",
+      "back": "Search is not available here yet"
+    },
+    "explore.watch.toolbarHint": {
+      "hash": "70af94b927af5fe3",
+      "meaning": "2556a8f14854f0c6",
+      "terms": {
+        "download": "завантаження",
+        "choice": "параметр",
+        "video": "відео",
+        "player": "програвач"
+      },
+      "review": "ok",
+      "back": "Download this video with the options below the player"
+    },
+    "explore.watch.player": {
+      "hash": "8c0c12295fdbc38c",
+      "meaning": "4410d264b4987090",
+      "terms": {
+        "video": "відео",
+        "player": "програвач"
+      },
+      "review": "ok",
+      "back": "Video player"
+    },
+    "explore.watch.gettingVideo": {
+      "hash": "c124b142db3199e0",
+      "meaning": "6e5b133bc2d78aff",
+      "terms": {
+        "video": "відео"
+      },
+      "review": "ok",
+      "back": "Retrieving the video…"
+    },
+    "explore.watch.starts": {
+      "hash": "087d3be03ae59ed4",
+      "meaning": "3b315ad2f8307d0f",
+      "review": "ok",
+      "back": "Start: {time}"
+    },
+    "explore.watch.notLookedUp": {
+      "hash": "5eeb67dbdb97a233",
+      "meaning": "12e14dd78d902c36",
+      "terms": {
+        "video": "відео"
+      },
+      "review": "ok",
+      "back": "Arroxy could not retrieve this video."
+    },
+    "explore.watch.cantPlay": {
+      "hash": "8b59f16cfcc4d17e",
+      "meaning": "78e09da1110c3d4d",
+      "terms": {
+        "video": "відео"
+      },
+      "review": "ok",
+      "back": "Arroxy cannot play this video here."
+    },
+    "explore.watch.cantPlayHint": {
+      "hash": "bbb0a3255d7448a1",
+      "meaning": "ac88a760914b85ed",
+      "terms": {
+        "download": "завантаження",
+        "player": "програвач"
+      },
+      "review": "ok",
+      "back": "Download it to watch it in your own player."
+    },
+    "explore.watch.play": {
+      "hash": "51b4f5b96bfcee28",
+      "meaning": "491e6a774b6f6f71",
+      "review": "ok",
+      "back": "Play"
+    },
+    "explore.watch.pause": {
+      "hash": "381e1063e232dd98",
+      "meaning": "73bddc1dd518d4cf",
+      "review": "ok",
+      "back": "Pause"
+    },
+    "explore.watch.seek": {
+      "hash": "6c38fc4a42b42cdc",
+      "meaning": "f6552c8dcb23ad16",
+      "terms": {
+        "video": "відео"
+      },
+      "review": "ok",
+      "back": "Position in the video"
+    },
+    "explore.watch.live": {
+      "hash": "ee18bc32e574a69a",
+      "meaning": "957abb322520908b",
+      "review": "ok",
+      "back": "Live"
+    },
+    "explore.watch.behindLive": {
+      "hash": "aa69eafb3ec6ec9d",
+      "meaning": "5ddd349a443ead39",
+      "review": "ok",
+      "back": "Delay behind the live stream: {behind}"
+    },
+    "explore.watch.goToLive": {
+      "hash": "20b7ae6ecc7fe441",
+      "meaning": "6b427b5b07508ca0",
+      "review": "ok",
+      "back": "Go to the live broadcast",
+      "polished": true
+    },
+    "explore.watch.speed": {
+      "hash": "027f6d9bfab321c7",
+      "meaning": "c813bd691b9ff687",
+      "review": "ok",
+      "back": "Speed: {value}"
+    },
+    "explore.watch.speedHeading": {
+      "hash": "9915ad8ad76c3bbe",
+      "meaning": "3ccff4fd207e3e67",
+      "review": "ok",
+      "back": "Speed"
+    },
+    "explore.watch.speedNormal": {
+      "hash": "cc5e4eec85ba020e",
+      "meaning": "411f4a29159ddcfd",
+      "review": "ok",
+      "back": "Usual"
+    },
+    "explore.watch.captions": {
+      "hash": "4b77a8a9fc148a7e",
+      "meaning": "6d1459a981a93e51",
+      "review": "ok",
+      "back": "Subtitles: {value}"
+    },
+    "explore.watch.captionsHeading": {
+      "hash": "eeede505a21a78f2",
+      "meaning": "f4ecd5a9c40dea64",
+      "review": "ok",
+      "back": "Subtitles"
+    },
+    "explore.watch.captionsOff": {
+      "hash": "d9d3ec5e12b02736",
+      "meaning": "47b5cc9919b18a33",
+      "review": "ok",
+      "back": "Off"
+    },
+    "explore.watch.quality": {
+      "hash": "a0063dca4644fe73",
+      "meaning": "0b64334699bb5711",
+      "terms": {
+        "quality": "якість"
+      },
+      "review": "ok",
+      "back": "Quality: {value}"
+    },
+    "explore.watch.qualityHeading": {
+      "hash": "0c4cdb47ce1ecb77",
+      "meaning": "11b6f2b4a62774f9",
+      "terms": {
+        "quality": "якість"
+      },
+      "review": "ok",
+      "back": "Quality"
+    },
+    "explore.watch.qualityAuto": {
+      "hash": "3ecc1b9f87adb363",
+      "meaning": "29524d548653be18",
+      "review": "ok",
+      "back": "Auto"
+    },
+    "explore.watch.height": {
+      "hash": "49a41d6c7a48cbdf",
+      "meaning": "9b3f516e33f736b9",
+      "review": "ok",
+      "back": "{height}p"
+    },
+    "explore.watch.pip": {
+      "hash": "3be663434ae64deb",
+      "meaning": "75aee0623acf3fef",
+      "terms": {
+        "picture": "зображення"
+      },
+      "review": "ok",
+      "back": "Picture in picture",
+      "notes": "Use «Увімкнути режим «картинка в картинці»» for the action button.",
+      "polished": true
+    },
+    "explore.watch.pipOff": {
+      "hash": "0115c41a5e5be42e",
+      "meaning": "ddabde82114d8283",
+      "terms": {
+        "picture": "зображення"
+      },
+      "review": "ok",
+      "back": "Exit picture-in-picture mode"
+    },
+    "explore.watch.full": {
+      "hash": "f56c27f22ec8cb28",
+      "meaning": "6a5982302cca034c",
+      "review": "ok",
+      "back": "To full screen",
+      "notes": "Use «Розгорнути на весь екран» for the action button.",
+      "polished": true
+    },
+    "explore.watch.fullOff": {
+      "hash": "95ce987a3b94a167",
+      "meaning": "f441923c6d3c41c9",
+      "review": "ok",
+      "back": "Exit full-screen mode"
+    },
+    "explore.watch.download": {
+      "hash": "78ce7cb7469a0804",
+      "meaning": "f8f7a777b75c50a2",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "Download options"
+    },
+    "explore.watch.more": {
+      "hash": "b9065ae56c87ca51",
+      "meaning": "3e815dab33a6c83e",
+      "review": "ok",
+      "back": "Show more"
+    },
+    "explore.watch.less": {
+      "hash": "a5afb0df39c7a8da",
+      "meaning": "e94d8c45dd9a38a5",
+      "review": "ok",
+      "back": "Show less"
+    },
+    "explore.watch.chapters": {
+      "hash": "015f00592eafa4ab",
+      "meaning": "c887136b5727f9da",
+      "terms": {
+        "chapter": "розділ"
+      },
+      "review": "ok",
+      "back": "Chapters"
+    },
+    "explore.watch.related": {
+      "hash": "e78ab561ab7cea34",
+      "meaning": "243e4b7fc50d942c",
+      "terms": {
+        "video": "відео"
+      },
+      "review": "ok",
+      "back": "Similar videos"
+    },
+    "explore.watch.playFailed": {
+      "hash": "1f7a5d3dfbc40774",
+      "meaning": "62d6c060969a6834",
+      "terms": {
+        "video": "відео"
+      },
+      "review": "ok",
+      "back": "Arroxy could not start the video."
+    },
+    "explore.watch.tryAgain": {
+      "hash": "f46214a9cc361e07",
+      "meaning": "b4597e1024ea2cf7",
+      "review": "ok",
+      "back": "Try again"
+    },
+    "explore.watch.comments.show": {
+      "hash": "16f4753bb5a94f93",
+      "meaning": "8214ecadcfaaf45d",
+      "review": "ok",
+      "back": "Show comments"
+    },
+    "explore.watch.comments.hide": {
+      "hash": "6cae6e109c95ff8d",
+      "meaning": "8a1c40502650f5fd",
+      "review": "ok",
+      "back": "Hide comments"
+    },
+    "explore.watch.comments.heading": {
+      "hash": "0d3c02f44e5784f6",
+      "meaning": "3e40b4d7a03f021e",
+      "review": "ok",
+      "back": "Comments"
+    },
+    "explore.watch.comments.order": {
+      "hash": "54da17dbeb358244",
+      "meaning": "5adf51903c76a1df",
+      "review": "ok",
+      "back": "Comment order"
+    },
+    "explore.watch.comments.top": {
+      "hash": "f35f1a052a3bb03b",
+      "meaning": "5406fe2edb84ba89",
+      "review": "ok",
+      "back": "Popular comments"
+    },
+    "explore.watch.comments.newest": {
+      "hash": "8973f7af83f5ae6a",
+      "meaning": "21f295531eb583da",
+      "review": "ok",
+      "back": "Newest first",
+      "polished": true
+    },
+    "explore.watch.comments.off": {
+      "hash": "ee371d274375ac39",
+      "meaning": "6c750a4335dbd7c9",
+      "review": "ok",
+      "back": "Comments are disabled"
+    },
+    "explore.watch.comments.none": {
+      "hash": "5cd011f5fc2a6f17",
+      "meaning": "38b6b0e52cbb17df",
+      "review": "ok",
+      "back": "No comments yet"
+    },
+    "explore.watch.comments.tryNow": {
+      "hash": "9d89d7e2a736484e",
+      "meaning": "3b40cbb2b87d7591",
+      "review": "ok",
+      "back": "Try now"
+    },
+    "explore.watch.comments.count": {
+      "hash": "3c7004dfab4c5e8b",
+      "meaning": "192d8cddc1d072f5",
+      "review": "ok",
+      "back": "{count, plural, one {# comment(s)} few {# comments} many {# comments} other {# comments}}"
+    },
+    "explore.watch.comments.likes": {
+      "hash": "401fa6b4a282d56c",
+      "meaning": "11aa7ca8eac0a5a3",
+      "review": "ok",
+      "back": "{count, plural, one {# like(s)} few {# likes} many {# likes} other {# likes}}"
+    },
+    "explore.watch.comments.replies": {
+      "hash": "b668084a66e6258a",
+      "meaning": "c5e7428aa6524cbe",
+      "review": "ok",
+      "back": "{count, plural, one {# reply/replies} few {# replies} many {# replies} other {# replies}}"
+    },
+    "explore.watch.comments.pinned": {
+      "hash": "72c2140e279443c3",
+      "meaning": "50b2306a5607fa5f",
+      "review": "ok",
+      "back": "Pinned"
+    },
+    "explore.watch.comments.hearted": {
+      "hash": "80233eb20c8a5fb9",
+      "meaning": "0c76a2ed5e24abb4",
+      "terms": {
+        "channel": "канал"
+      },
+      "review": "ok",
+      "back": "The channel marked the comment with a heart",
+      "polished": true
+    },
+    "explore.watch.comments.loading": {
+      "hash": "5962f05bf6bbb9fd",
+      "meaning": "55b24548c80f8618",
+      "review": "ok",
+      "back": "Retrieving comments…",
+      "polished": true
+    },
+    "queue.leftOut": {
+      "hash": "89be24138ea45d6e",
+      "meaning": "b86dc5564fbb6d91",
+      "review": "ok",
+      "back": "Exactly 1: # skipped because a different reworking of its file hasn't finished. One-category counts other than 1, few, many and other: # skipped because different reworkings of their files haven't finished."
+    },
+    "add.inDownloads": {
+      "hash": "1c2fc5c651b0330c",
+      "meaning": "cb73c7282e14d82c",
+      "terms": {
+        "download": "завантаження",
+        "Downloads": "Завантаження"
+      },
+      "review": "ok",
+      "back": "It’s already on the Downloads screen.",
+      "polished": true
+    },
+    "add.show": {
+      "hash": "ca606beac751affe",
+      "meaning": "b0a73073ba608f4e",
+      "review": "ok",
+      "back": "Show"
+    },
+    "add.showInDownloads": {
+      "hash": "21b2016b96190243",
+      "meaning": "aa6073e77e546eba",
+      "terms": {
+        "download": "завантаження",
+        "Downloads": "Завантаження"
+      },
+      "review": "ok",
+      "back": "Show the copy on the Downloads screen.",
+      "polished": true
+    },
+    "add.site.whyOnce": {
+      "hash": "5c970523ebd6ce2b",
+      "meaning": "83e06c9899c479b2",
+      "terms": {
+        "profile": "профіль"
+      },
+      "review": "ok",
+      "back": "Your profile is still {yours}."
+    },
+    "add.site.whyOnceSite": {
+      "hash": "6435ef27a77f6aeb",
+      "meaning": "78dfa366b285445c",
+      "review": "ok",
+      "back": "{kept} is still saved for {site}; check the box to remember {profile} for it."
+    },
+    "add.site.whyOnceSiteKept": {
+      "hash": "c43b40b1b49345f3",
+      "meaning": "313c2254f95086a9",
+      "review": "ok",
+      "back": "{kept} is still remembered for {site}."
+    },
+    "add.site.embedSameProfile": {
+      "hash": "892d0e3cfdf73fe8",
+      "meaning": "657025431b75f659",
+      "terms": {
+        "profile": "профіль",
+        "item": "елемент",
+        "video": "відео",
+        "track": "трек",
+        "post": "допис"
+      },
+      "review": "ok",
+      "back": "The page is hosted on {page}, so the video, track, post or item embedded from {host} is assigned the same profile as the page."
+    },
+    "actionPane.label": {
+      "hash": "787eb162fda67da7",
+      "meaning": "020b62d6a2067e0f",
+      "review": "ok",
+      "back": "File action"
+    },
+    "actionPane.close": {
+      "hash": "071039c2dabe8fb2",
+      "meaning": "b539b71b98c3530f",
+      "review": "ok",
+      "back": "Close"
+    },
+    "actionPane.changeThisFile": {
+      "hash": "361e8df106582a65",
+      "meaning": "ca9d4028eb9be721",
+      "review": "ok",
+      "back": "Edit this file"
+    },
+    "actionPane.makeCopy": {
+      "hash": "f196fa84ebb90b69",
+      "meaning": "7a9ae25622a3d2da",
+      "review": "ok",
+      "back": "Create a copy"
+    },
+    "actionPane.changeFile": {
+      "hash": "00a7d5321b300c84",
+      "meaning": "0ea055c099c38f9f",
+      "review": "ok",
+      "back": "Edit the file"
+    },
+    "actionPane.copyNote": {
+      "hash": "5d3edec6e37ed0ba",
+      "meaning": "03d77534a023a7f1",
+      "review": "ok",
+      "back": "Creates a copy next to {file}; {file} is unchanged."
+    },
+    "actionPane.inPlaceNote": {
+      "hash": "89f5064146361120",
+      "meaning": "71a51cc2239d7a2e",
+      "review": "ok",
+      "back": "Edits this file; the old one is moved to the trash."
+    },
+    "actionPane.nothing": {
+      "hash": "9659a954313d06a1",
+      "meaning": "bdf2d30ace5b6aab",
+      "review": "ok",
+      "back": "Nothing to change: the file is already the way this action would make it."
+    },
+    "actionPane.notNow.being_made": {
+      "hash": "014f270b9ca08072",
+      "meaning": "929905cc5514b2fa",
+      "review": "ok",
+      "back": "Another task is still changing this file.",
+      "polished": true
+    },
+    "actionPane.notNow.offline": {
+      "hash": "0c5b477d46f6c0d8",
+      "meaning": "c75a68623ae4c0fd",
+      "terms": {
+        "drive": "диск"
+      },
+      "review": "ok",
+      "back": "The drive that holds this file is not connected."
+    },
+    "actionPane.notNow.not_found": {
+      "hash": "af4b3358e18b7af8",
+      "meaning": "6a9a6cac19fa4a77",
+      "review": "ok",
+      "back": "This file was not found where it was saved."
+    },
+    "actionPane.notNow.deleted": {
+      "hash": "172dcbcfa8db1785",
+      "meaning": "0516e650d127b51d",
+      "review": "ok",
+      "back": "This file has been deleted."
+    },
+    "actionPane.notNow.removed": {
+      "hash": "155746e710f58986",
+      "meaning": "23f28963fe6835e4",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "This download has been taken off the list."
+    },
+    "actionPane.notNow.not_offered": {
+      "hash": "bf85e93e166e90f6",
+      "meaning": "ff5624bf821e1749",
+      "review": "ok",
+      "back": "This action is no longer suitable for this file.",
+      "polished": true
+    },
+    "actionPane.notNow.any": {
+      "hash": "a51ab96fedefa52c",
+      "meaning": "640a82e5cdc1df6a",
+      "review": "ok",
+      "back": "This can't be done to the file right now."
+    },
+    "actionPane.alsoLabel": {
+      "hash": "52fb47dfe6752237",
+      "meaning": "5f5b86f3f470faf6",
+      "review": "ok",
+      "back": "Also applies to the copy."
+    },
+    "actionPane.from": {
+      "hash": "abb47b92acaadfcb",
+      "meaning": "4378bcd9a3f30a9b",
+      "review": "ok",
+      "back": "Source: {layer}"
+    },
+    "actionPane.turnOff": {
+      "hash": "0b64a39838e10d65",
+      "meaning": "8dd1a8315ec2c23b",
+      "review": "ok",
+      "back": "Disable"
+    },
+    "actionPane.moreChoices": {
+      "hash": "2dd8eceb33c1d148",
+      "meaning": "ba84dc82796b2284",
+      "terms": {
+        "choice": "параметр"
+      },
+      "review": "ok",
+      "back": "More options"
+    },
+    "actionPane.pass.cut": {
+      "hash": "78c5b85c0f2ee895",
+      "meaning": "48d4ef0e157b8bd7",
+      "review": "ok",
+      "back": "Keeps the selected section.",
+      "polished": true
+    },
+    "actionPane.pass.audio": {
+      "hash": "d8082a71f5fc1dfe",
+      "meaning": "46dce79f1412dd40",
+      "terms": {
+        "sound": "звук"
+      },
+      "review": "ok",
+      "back": "Keeps only the sound."
+    },
+    "actionPane.pass.convert": {
+      "hash": "49c2c074c0c9a0ab",
+      "meaning": "4f6096f7f7903268",
+      "terms": {
+        "sound": "звук",
+        "picture": "зображення",
+        "convert": "конвертувати"
+      },
+      "review": "ok",
+      "back": "Converts the picture or sound."
+    },
+    "actionPane.pass.loudness": {
+      "hash": "d2f47a1f6ba65c70",
+      "meaning": "7828ea219a3d18d2",
+      "terms": {
+        "loudness": "гучність"
+      },
+      "review": "ok",
+      "back": "Levels the volume."
+    },
+    "actionPane.pass.split": {
+      "hash": "7b72f658642c1c73",
+      "meaning": "e243eb8d3ab87fb9",
+      "terms": {
+        "chapter": "розділ"
+      },
+      "review": "ok",
+      "back": "Divides the file by chapter."
+    },
+    "actionPane.pass.embed": {
+      "hash": "67d689b7d0abe6d8",
+      "meaning": "5d65df1abeec4e3a",
+      "terms": {
+        "subtitles": "субтитри"
+      },
+      "review": "ok",
+      "back": "Embeds tags, subtitles or cover art."
+    },
+    "actionPane.part": {
+      "hash": "45306e08cf3dd816",
+      "meaning": "80e78bf5a436151f",
+      "terms": {
+        "part": "частина"
+      },
+      "review": "ok",
+      "back": "Segment that will remain.",
+      "polished": true
+    },
+    "actionPane.turnOn": {
+      "hash": "046e46c2c39ff0af",
+      "meaning": "da6b2e77307fe069",
+      "review": "ok",
+      "back": "Enable"
+    },
+    "actionPane.offHere": {
+      "hash": "371eaeb0db4f13fc",
+      "meaning": "5c55cedc3061ce99",
+      "review": "ok",
+      "back": "Disabled for this copy."
+    },
+    "actionPane.turnOffNamed": {
+      "hash": "04ced302b3fc4c9a",
+      "meaning": "63a996575f05d2b7",
+      "review": "ok",
+      "back": "Disable: {pass}"
+    },
+    "actionPane.turnOnNamed": {
+      "hash": "539c219a09e385f8",
+      "meaning": "8f476ffadd8465fc",
+      "review": "ok",
+      "back": "Enable: {pass}"
+    },
+    "actionPane.notBuiltAny": {
+      "hash": "a71f07ce23fe867b",
+      "meaning": "cdc9d4fc087c1457",
+      "terms": {
+        "choice": "параметр"
+      },
+      "review": "ok",
+      "back": "The file itself cannot yet be changed. Change the choices to continue.",
+      "polished": true
+    },
+    "actionPane.notBuiltWhy.untag_loudness": {
+      "hash": "f187e4771ef11014",
+      "meaning": "ab5fb63fb784bec7",
+      "terms": {
+        "loudness": "гучність"
+      },
+      "review": "ok",
+      "back": "Loudness tags cannot yet be removed from the file itself. Leave the tags to continue.",
+      "polished": true
+    },
+    "actionPane.notBuiltWhy.embed_subtitles": {
+      "hash": "8dc459b53a017693",
+      "meaning": "9bc21b9f8999cfdf",
+      "terms": {
+        "subtitles": "субтитри"
+      },
+      "review": "ok",
+      "back": "Subtitles cannot yet be added directly to this file. Turn off subtitles to continue.",
+      "polished": true
+    },
+    "actionPane.notBuiltWhy.embed_cover": {
+      "hash": "1e3f59403feab753",
+      "meaning": "f4d2a37cb83b64e5",
+      "review": "ok",
+      "back": "Cover art cannot yet be added directly to this file. Turn off cover art to continue.",
+      "polished": true
+    },
+    "actionPane.notBuiltWhy.embed_chapters": {
+      "hash": "1dfabd6ea00b443f",
+      "meaning": "64914f491f8b95cd",
+      "terms": {
+        "chapter": "розділ"
+      },
+      "review": "ok",
+      "back": "Chapters cannot yet be added directly to this file. Turn off chapters to continue.",
+      "polished": true
+    },
+    "actionPane.notBuiltWhy.unsquare_cover": {
+      "hash": "bb7fe55a367fd123",
+      "meaning": "7fd99dbf43ae0d4c",
+      "review": "ok",
+      "back": "The square cover cannot yet be restored to its original shape in the file itself. Leave the square cover to continue.",
+      "polished": true
+    },
+    "actionPane.notBuiltWhy.repack": {
+      "hash": "f1d48698a249369e",
+      "meaning": "bed188cb8ec2ce3a",
+      "review": "ok",
+      "back": "The file itself cannot yet be switched to the selected container: one of its streams would have to be re-encoded or discarded. Choose another container to continue.",
+      "notes": "«Вилучити» is more idiomatic than «відкинути» for a stream.",
+      "polished": true
+    },
+    "askLanguage.ask": {
+      "hash": "56f5256afc03fc86",
+      "meaning": "42c8d485ee321fda",
+      "terms": {
+        "language": "мова"
+      },
+      "review": "ok",
+      "back": "Tell Arroxy's developers that you want to get it in the language “{language}”? Only that language's code, your version of Arroxy, your system, and the language you use in Arroxy will be sent.",
+      "notes": "Use «хочете користуватися програмою мовою…» in place of «хочете отримати його мовою…».",
+      "polished": true
+    },
+    "askLanguage.asked": {
+      "hash": "0571cc18af7b57c6",
+      "meaning": "060728b5ae02d87b",
+      "review": "ok",
+      "back": "Request sent"
+    },
+    "action.revealIn": {
+      "hash": "b43f9c1b25903c06",
+      "meaning": "70a5a89dcbcc973c",
+      "review": "ok",
+      "back": "Display in {folder}"
+    },
+    "several.had": {
+      "hash": "7c42d3c71a130e6f",
+      "meaning": "04cea8fe8b300c11",
+      "review": "ok",
+      "back": "You already have {count, plural, one {# of them} few {# of them} many {# of them} other {# of them}}"
+    },
+    "several.inDownloads": {
+      "hash": "ce28bebe55505eff",
+      "meaning": "a142258569db80c3",
+      "terms": {
+        "download": "завантаження",
+        "Downloads": "Завантаження"
+      },
+      "review": "ok",
+      "back": "{count, plural, one {# already on the Downloads screen} few {# already on the Downloads screen} many {# already on the Downloads screen} other {# already on the Downloads screen}}"
+    },
+    "chooser.invert": {
+      "hash": "3ed8e898263c08d4",
+      "meaning": "ed20232b1b751bcc",
+      "review": "ok",
+      "back": "Invert the checkmarks except for the ones already downloaded"
+    },
+    "chooser.invertShown": {
+      "hash": "381708c2bbe03e77",
+      "meaning": "789fbb3aa739bebe",
+      "review": "ok",
+      "back": "{count, plural, one {Invert the checkmarks among the shown entries (#), except for the ones already downloaded} few {Invert the checkmarks among the shown entries (#), except for the ones already downloaded} many {Invert the checkmarks among the shown entries (#), except for the ones already downloa"
+    },
+    "chooser.restUpTo": {
+      "hash": "df6c903a71a8062a",
+      "meaning": "1c2fc5548a0544a0",
+      "terms": {
+        "item": "елемент",
+        "video": "відео",
+        "track": "трек",
+        "post": "допис"
+      },
+      "review": "ok",
+      "back": "Up to {kept, number} from the other videos, tracks, posts or items ({count, number} in total)"
+    },
+    "chooser.restFromUpTo": {
+      "hash": "4909d5e38a420074",
+      "meaning": "ba6b06f96379f987",
+      "terms": {
+        "item": "елемент",
+        "video": "відео",
+        "track": "трек",
+        "post": "допис"
+      },
+      "review": "ok",
+      "back": "{from}–{to}: up to {kept, number} from the other videos, tracks, posts or items ({count, number} in total)"
+    },
+    "chooser.restUnknownUpTo": {
+      "hash": "18b563ad04c26cd3",
+      "meaning": "b646e02f93fa4d55",
+      "terms": {
+        "list": "список"
+      },
+      "review": "ok",
+      "back": "Up to {kept, number} from the rest of the list"
+    },
+    "common.show": {
+      "hash": "544e17763b26b6de",
+      "meaning": "b0a73073ba608f4e",
+      "review": "ok",
+      "back": "Show"
+    },
+    "add.pressReplaced": {
+      "hash": "9f878fa4b41f5ec6",
+      "meaning": "804120a3099b8869",
+      "terms": {
+        "download": "завантаження",
+        "link": "посилання"
+      },
+      "review": "ok",
+      "back": "Nothing started. A link pasted in another window replaced the link in the field before its lookup was complete. Press again to download what's now in the field.",
+      "notes": "Avoid repeating «посилання» by referring to the original link as «попереднє».",
+      "polished": true
+    },
+    "add.sizeAsksAway": {
+      "hash": "8c89bfd76ca4ef70",
+      "meaning": "0b620d9a5b7295c5",
+      "terms": {
+        "download": "завантаження",
+        "Downloads": "Завантаження"
+      },
+      "review": "ok",
+      "back": "Nothing has started yet. Before starting that many downloads, Arroxy asks on the Downloads screen."
+    },
+    "add.pressAgain": {
+      "hash": "6118f3cd90b2753b",
+      "meaning": "fbd017e7afb3700e",
+      "terms": {
+        "link": "посилання"
+      },
+      "review": "ok",
+      "back": "Nothing started. This action isn't available for this link at exactly one, or for these links at other counts. Try a different button.",
+      "polished": true
+    },
+    "add.bar.download": {
+      "hash": "a02c9eb3b1c2157f",
+      "meaning": "c990b065c5976626",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "Download"
+    },
+    "add.bar.downloadAgain": {
+      "hash": "4d0ed1ac05ef39ee",
+      "meaning": "6acc62ff1ae91804",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "Download again"
+    },
+    "add.bar.thisOne": {
+      "hash": "d5ce4b2c3904bdfa",
+      "meaning": "f2ce9cabb8553b56",
+      "terms": {
+        "item": "елемент",
+        "video": "відео",
+        "track": "трек",
+        "post": "допис"
+      },
+      "review": "ok",
+      "back": "This track, post, item, or video"
+    },
+    "add.bar.theList": {
+      "hash": "f8e355fdf1e0666d",
+      "meaning": "28ff45c4143a474d",
+      "terms": {
+        "playlist": "плейлист",
+        "channel": "канал",
+        "list": "список",
+        "video": "відео",
+        "post": "допис",
+        "search results": "результати пошуку",
+        "mix": "мікс"
+      },
+      "review": "ok",
+      "back": "The whole playlist / album / Mix / channel / liked videos / Watch Later list / channel / channel / search results / show / feed / gallery / post / playlist."
+    },
+    "add.bar.oneItem": {
+      "hash": "88d840d7bb3c3eb3",
+      "meaning": "2ac4f44332a1a200",
+      "terms": {
+        "item": "елемент",
+        "video": "відео"
+      },
+      "review": "ok",
+      "back": "One item for images or one video otherwise"
+    },
+    "add.bar.aList": {
+      "hash": "cebc05fe03b114bc",
+      "meaning": "77fa47b90ee65626",
+      "terms": {
+        "playlist": "плейлист"
+      },
+      "review": "ok",
+      "back": "Gallery for images or playlist otherwise"
+    },
+    "add.bar.firstOne": {
+      "hash": "e3d2033a8adfdb60",
+      "meaning": "61bafc3460c8798a",
+      "terms": {
+        "item": "елемент",
+        "video": "відео",
+        "track": "трек",
+        "post": "допис"
+      },
+      "review": "ok",
+      "back": "First track, post, item, or video"
+    },
+    "add.bar.notAList": {
+      "hash": "51e3609124cc8327",
+      "meaning": "505f2e1e76266ae8",
+      "terms": {
+        "list": "список",
+        "video": "відео"
+      },
+      "review": "ok",
+      "back": "One video. It is not a list."
+    },
+    "add.bar.all": {
+      "hash": "337718ba122e4ce4",
+      "meaning": "d24a279dbbad5c28",
+      "review": "ok",
+      "back": "All"
+    },
+    "add.bar.allN": {
+      "hash": "216effa73b260d94",
+      "meaning": "64fa1982129e3d54",
+      "review": "ok",
+      "back": "All of the stated number"
+    },
+    "add.bar.firstN": {
+      "hash": "48f194587f8425a0",
+      "meaning": "d8a832c11647e1d8",
+      "review": "ok",
+      "back": "The first stated number"
+    },
+    "add.bar.more": {
+      "hash": "382595e033b4f783",
+      "meaning": "1d548d314e884bab",
+      "review": "ok",
+      "back": "Other ways for the named tile"
+    },
+    "add.bar.howMany": {
+      "hash": "6d1998d16e788982",
+      "meaning": "ea10185c836d27d7",
+      "terms": {
+        "playlist": "плейлист",
+        "channel": "канал",
+        "list": "список",
+        "video": "відео",
+        "post": "допис",
+        "search results": "результати пошуку",
+        "mix": "мікс"
+      },
+      "review": "ok",
+      "back": "How many to download from this playlist, album, Mix, channel, liked videos, the Watch later list, search results, show, feed, gallery, or post, defaulting to playlist"
+    },
+    "add.bar.sizeKnown": {
+      "hash": "63faaa97d3048ed3",
+      "meaning": "1685d81bc460357d",
+      "terms": {
+        "item": "елемент",
+        "video": "відео",
+        "track": "трек",
+        "post": "допис"
+      },
+      "review": "ok",
+      "back": "The stated count of tracks, posts, items, or videos in total, with the form appropriate to the count"
+    },
+    "add.bar.sizeUnknown": {
+      "hash": "faea44a18adb874f",
+      "meaning": "8bb8ac29cbaf18a8",
+      "review": "ok",
+      "back": "The count isn't known yet.",
+      "polished": true
+    },
+    "add.bar.anyNumber": {
+      "hash": "6ab6b714979bacd4",
+      "meaning": "62c850711e5e617d",
+      "review": "ok",
+      "back": "Any quantity"
+    },
+    "add.bar.howManyLabel": {
+      "hash": "da8669dbf77c6dac",
+      "meaning": "71224e5919033cc6",
+      "terms": {
+        "item": "елемент",
+        "video": "відео",
+        "track": "трек",
+        "post": "допис"
+      },
+      "review": "ok",
+      "back": "How many tracks, posts, items, or videos"
+    },
+    "add.bar.chooseFirst": {
+      "hash": "f4ee1cd458debd19",
+      "meaning": "2a5310642a897049",
+      "review": "ok",
+      "back": "Choose first…"
+    },
+    "add.bar.chooseFirstHint": {
+      "hash": "76fed7201818a127",
+      "meaning": "3dc369cabff75285",
+      "terms": {
+        "download": "завантаження",
+        "format": "формат"
+      },
+      "review": "ok",
+      "back": "Before starting, choose what to download, in which formats, and which files. Pressing Enter in the field gives the same result.",
+      "notes": "Use parallel phrasing for the content, formats, and files in the first sentence.",
+      "polished": true
+    },
+    "add.bar.itsFormats": {
+      "hash": "344355e0d9883fcb",
+      "meaning": "708cf0dd79d2fe4d",
+      "terms": {
+        "item": "елемент",
+        "format": "формат",
+        "video": "відео",
+        "track": "трек",
+        "post": "допис"
+      },
+      "review": "ok",
+      "back": "Formats for this track, post, item, or video"
+    },
+    "add.bar.itsFormatsHint": {
+      "hash": "e28fa13f9234a26f",
+      "meaning": "1fa2b53f51f47f03",
+      "terms": {
+        "quality": "якість",
+        "sound": "звук"
+      },
+      "review": "ok",
+      "back": "Quality, sound, and files"
+    },
+    "add.bar.pickFrom": {
+      "hash": "a823dc663d3aa739",
+      "meaning": "eaa1537c67d0e3ca",
+      "terms": {
+        "playlist": "плейлист",
+        "channel": "канал",
+        "list": "список",
+        "video": "відео",
+        "post": "допис",
+        "search results": "результати пошуку",
+        "mix": "мікс"
+      },
+      "review": "ok",
+      "back": "Choose from the playlist, album, Mix, channel, liked videos, Watch later list, search results, show, feed, gallery, or post, defaulting to playlist"
+    },
+    "add.bar.pickFromHint": {
+      "hash": "24044c86516705f6",
+      "meaning": "b105010a5e1817ab",
+      "terms": {
+        "download": "завантаження",
+        "item": "елемент",
+        "video": "відео",
+        "track": "трек",
+        "post": "допис"
+      },
+      "review": "ok",
+      "back": "Mark which tracks, posts, items, or videos to download"
+    },
+    "add.does.item": {
+      "hash": "e98d86e845feeab5",
+      "meaning": "0567b8be1c036928",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "Download only this one"
+    },
+    "add.does.had": {
+      "hash": "08ca684e6f1368bd",
+      "meaning": "a3b14e14eb603686",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "You already have it. ‘Download again’ creates one more copy.",
+      "polished": true
+    },
+    "add.does.inDownloads": {
+      "hash": "1b78c80d9d21c972",
+      "meaning": "e94f50365505f970",
+      "terms": {
+        "download": "завантаження",
+        "Downloads": "Завантаження"
+      },
+      "review": "ok",
+      "back": "It’s already on the Downloads screen, and choosing “Download again” adds another copy.",
+      "polished": true
+    },
+    "add.does.list": {
+      "hash": "9090e6a72b8e7fe0",
+      "meaning": "7f3327562579b931",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "Download the indicated selection"
+    },
+    "add.does.listAll": {
+      "hash": "14146f07bd1fb277",
+      "meaning": "3e0bf9b3c1755d02",
+      "review": "ok",
+      "back": "All of the stated total"
+    },
+    "add.does.listFirstOf": {
+      "hash": "74af3928be048df1",
+      "meaning": "334e24bc3e54217a",
+      "review": "ok",
+      "back": "the first {kept} out of {total} (all {total} in the ▾ menu)",
+      "polished": true
+    },
+    "add.does.listFirst": {
+      "hash": "8ea0a64aa9c9d943",
+      "meaning": "3ba42859d5657dd6",
+      "review": "ok",
+      "back": "The first specified number"
+    },
+    "add.does.listFirstSome": {
+      "hash": "c815a213881dc1d2",
+      "meaning": "fc5a9a9d405556ad",
+      "terms": {
+        "item": "елемент",
+        "video": "відео",
+        "track": "трек",
+        "post": "допис"
+      },
+      "review": "ok",
+      "back": "The first tracks, posts, items, or videos"
+    },
+    "add.does.listUpTo": {
+      "hash": "092adcc947120b7d",
+      "meaning": "43e0dca8b44dfb8f",
+      "review": "ok",
+      "back": "No more than the first stated number"
+    },
+    "add.does.listWhole": {
+      "hash": "c81fbc8463aa773f",
+      "meaning": "03f84b1272d1068e",
+      "terms": {
+        "list": "список"
+      },
+      "review": "ok",
+      "back": "The entire list"
+    },
+    "add.does.both": {
+      "hash": "87db2f27dbb8eed1",
+      "meaning": "1095aff73d001b4e",
+      "terms": {
+        "item": "елемент",
+        "video": "відео",
+        "track": "трек",
+        "post": "допис"
+      },
+      "review": "ok",
+      "back": "This track, post, item, or video takes only this one, and the named list tile takes the indicated selection."
+    },
+    "add.does.unsaid": {
+      "hash": "873af2288fc06c3f",
+      "meaning": "8d8ff5bf96c36ec7",
+      "terms": {
+        "playlist": "плейлист",
+        "list": "список",
+        "item": "елемент",
+        "video": "відео"
+      },
+      "review": "ok",
+      "back": "It’s not yet clear whether this is a list. “One item” downloads one (the first in the gallery), and “Gallery” downloads everything, at most the first {limit}, or entries from the beginning (the number is still unknown). “One video” downloads one (the first on the list), and “Playlist” downloads the ",
+      "notes": "Use “до {limit, number} записів із початку списку” to make the upper limit read more naturally.",
+      "refused": "read as a different meaning: The unknown-count branch says a few items are downloaded, implying a small count the source does not specify. (read back as: It's still unclear whether it's a list. ‘One item’ downloads one (the gallery's first) or ‘One video’ downloads one (the firs / When the number is still unknown, the second tile promises only a few entries. (read back as: It’s still unclear whether this is a list. “One item” downloads one (the first in the gallery), or “One video” downloads one (the first if it’s a list). “Ga",
+      "polished": true
+    },
+    "add.does.unsaidList": {
+      "hash": "9440f89922b13d5f",
+      "meaning": "aec19cf47417b6e4",
+      "terms": {
+        "list": "список"
+      },
+      "review": "ok",
+      "back": "It's a list. The first tile downloads one item; the second downloads {does}.",
+      "polished": true
+    },
+    "add.does.unsaidItem": {
+      "hash": "0ea881200224903d",
+      "meaning": "0db2419909abf2ab",
+      "terms": {
+        "download": "завантаження",
+        "video": "відео"
+      },
+      "review": "ok",
+      "back": "One video. Both tiles download it."
+    },
+    "add.does.several": {
+      "hash": "13bf5b9ed4a1a6ce",
+      "meaning": "f60ea16b07ce1497",
+      "terms": {
+        "download": "завантаження",
+        "link": "посилання"
+      },
+      "review": "ok",
+      "back": "‘Download’ checks this link at exactly one, or {count} links otherwise, and starts them.",
+      "notes": "Use a singular continuation at exactly one so «їх» does not refer back to a single link.",
+      "polished": true
+    },
+    "add.does.missing": {
+      "hash": "840cb0a517e468d3",
+      "meaning": "bcdd0cc7f24c4332",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "Download leaves it in Needs you until you decide what to do with it."
+    },
+    "add.card.label": {
+      "hash": "f421a11f723f9124",
+      "meaning": "57490e10094d7c7f",
+      "terms": {
+        "link": "посилання"
+      },
+      "review": "ok",
+      "back": "Pasted link"
+    },
+    "add.card.inList": {
+      "hash": "5a55175d0b984220",
+      "meaning": "2b917455b5161caf",
+      "terms": {
+        "playlist": "плейлист",
+        "channel": "канал",
+        "list": "список",
+        "item": "елемент",
+        "video": "відео",
+        "track": "трек",
+        "post": "допис",
+        "search results": "результати пошуку",
+        "mix": "мікс"
+      },
+      "review": "ok",
+      "back": "In the named playlist, album, Mix, channel, liked videos, Watch later list, search results, show, feed, gallery, or post, defaulting to playlist. If the total is known, shows the count of tracks, posts, items, or videos. If you have any, shows that you have all of the stated number or how many you a"
+    },
+    "add.card.useProfile": {
+      "hash": "3e66a38bf0fcfd08",
+      "meaning": "9185a67e2cea7ddb",
+      "review": "ok",
+      "back": "Use the named profile"
+    },
+    "add.card.useKind": {
+      "hash": "fae6be8698a6dab4",
+      "meaning": "3411d6f425d1e9fb",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "Download the stated kind instead"
+    },
+    "add.inDownloadsCount": {
+      "hash": "fd08a6cada66f6b1",
+      "meaning": "948838f618d87059",
+      "terms": {
+        "download": "завантаження",
+        "Downloads": "Завантаження"
+      },
+      "review": "ok",
+      "back": "{count, plural, one {# of them are already on the Downloads screen} few {# of them are already on the Downloads screen} many {# of them are already on the Downloads screen} other {# of them are already on the Downloads screen}}",
+      "polished": true
+    },
+    "add.addAgain": {
+      "hash": "bad62da5d7bb0db3",
+      "meaning": "77e5a156aaf43c51",
+      "review": "ok",
+      "back": "{count, plural, =1 {Add it again} one {Add them again} few {Add them again} many {Add them again} other {Add them again}}"
+    },
+    "add.downloadEachHint": {
+      "hash": "84552172ad6e6ad3",
+      "meaning": "fbdefa9dd87e116e",
+      "terms": {
+        "download": "завантаження",
+        "profile": "профіль",
+        "link": "посилання"
+      },
+      "review": "ok",
+      "back": "Download each link using the corresponding profile. It only asks what is specified in that profile.",
+      "notes": "Use «Програма поставить лише запитання, передбачені цим профілем» to make the second sentence’s subject clear.",
+      "polished": true
+    },
+    "add.inDownloadsAway": {
+      "hash": "9d15c89940af6c39",
+      "meaning": "4c4d19772df3847e",
+      "terms": {
+        "download": "завантаження",
+        "link": "посилання",
+        "Downloads": "Завантаження"
+      },
+      "review": "ok",
+      "back": "{count, plural, =1 {Didn’t start because the link is already on the Downloads screen.} one {Didn’t start because # links are already on the Downloads screen.} few {Didn’t start because # links are already on the Downloads screen.} many {Didn’t start because # links are already on the Downloads scree",
+      "notes": "Use «Завантаження не розпочато» to make the opening read naturally on its own.",
+      "polished": true
+    },
+    "action.signInOnSites": {
+      "hash": "36a48a69b6ee20ab",
+      "meaning": "eecf3646285ddbc4",
+      "terms": {
+        "Sites": "Сайти"
+      },
+      "review": "ok",
+      "back": "Log in from the Sites section"
+    },
+    "upgradeImport.own": {
+      "hash": "16a8c0be2daad637",
+      "meaning": "30d3875be8a45207",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "When downloading with this profile, its own value for “{what}” is used: {value}.",
+      "notes": "Add «параметра» before the quoted setting name so it reads more naturally.",
+      "polished": true
+    },
+    "add.card.inMix": {
+      "hash": "eae6bf0006da87f1",
+      "meaning": "a6d325efbe1a3208",
+      "terms": {
+        "item": "елемент",
+        "video": "відео",
+        "track": "трек",
+        "post": "допис"
+      },
+      "review": "ok",
+      "back": "In “{title}” · {total} track(s), post(s), item(s), or video(s), if the total is shown. If you have any, you have all {had} or you already have {had}.",
+      "notes": "Use “у вас є весь список ({had, number})” to keep the completion phrase natural with counts such as 1 and 21.",
+      "polished": true
+    },
+    "toast.inDownloads": {
+      "hash": "8a24a05477382d20",
+      "meaning": "e2b6bc388daa523f",
+      "terms": {
+        "download": "завантаження",
+        "video": "відео",
+        "Downloads": "Завантаження"
+      },
+      "review": "ok",
+      "back": "The change wasn’t made because this video is already on the Downloads screen.",
+      "notes": "Use «Зміну не застосовано» for a more idiomatic toast.",
+      "polished": true
+    },
+    "set.resume_add": {
+      "hash": "cbee8b12208b041e",
+      "meaning": "c41e294bd9337302",
+      "terms": {
+        "resume": "відновити"
+      },
+      "review": "ok",
+      "back": "{count, plural, =1 {Resume} one {Resume # download added at the same time} few {Resume # downloads added at the same time} many {Resume # downloads added at the same time} other {Resume # downloads added at the same time}}",
+      "polished": true
+    },
+    "queue.keepsPaused": {
+      "hash": "4643d6fa74f9967c",
+      "meaning": "49e7cb70f3602fd6",
+      "terms": {
+        "paused": "призупинено",
+        "resume": "відновити"
+      },
+      "review": "ok",
+      "back": "They stay paused after resuming."
+    },
+    "add.clearBox": {
+      "hash": "6bc5578452e5fa1c",
+      "meaning": "44489b14e16f8e55",
+      "review": "ok",
+      "back": "Clear the field."
+    },
+    "settings.notificationsMacAsks": {
+      "hash": "94dd9ed1bb2814f4",
+      "meaning": "2d51b89f16fd3497",
+      "review": "ok",
+      "back": "macOS asks permission at the first notification. If you declined, allow Arroxy in System Settings.",
+      "notes": "Use «дозвольте сповіщення для Arroxy» for natural phrasing.",
+      "polished": true
+    },
+    "add.pausedFirstN": {
+      "hash": "26c33ba2eaf3c960",
+      "meaning": "a92eded3d5df89f3",
+      "review": "ok",
+      "back": "Add the first entry without starting it / Add the first # without starting them."
+    },
+    "add.pausedAgainFirstN": {
+      "hash": "c5799f4158f24712",
+      "meaning": "b15aadbc5a1aedca",
+      "review": "ok",
+      "back": "Add the first entry again without starting it / Add the first # again without starting them."
+    },
+    "size.paused.known": {
+      "hash": "2f917742c1301432",
+      "meaning": "fc27577d6977b037",
+      "terms": {
+        "download": "завантаження",
+        "paused": "призупинено"
+      },
+      "review": "ok",
+      "back": "Add # paused download(s)?"
+    },
+    "size.paused.upTo": {
+      "hash": "054ff975d9be8f3f",
+      "meaning": "f753ac6b21764580",
+      "terms": {
+        "download": "завантаження",
+        "paused": "призупинено"
+      },
+      "review": "ok",
+      "back": "Add no more than # paused download(s)?"
+    },
+    "size.paused.unknown": {
+      "hash": "f270376c75ce07f6",
+      "meaning": "b6ff7f2ef59158a5",
+      "terms": {
+        "download": "завантаження",
+        "paused": "призупинено"
+      },
+      "review": "ok",
+      "back": "Add an unknown number of paused downloads?"
+    },
+    "size.paused.knownFrom": {
+      "hash": "2499dc7b12514fe4",
+      "meaning": "b7b6551b1340d6a1",
+      "terms": {
+        "download": "завантаження",
+        "paused": "призупинено"
+      },
+      "review": "ok",
+      "back": "Add # paused download(s) from {about}?"
+    },
+    "size.paused.upToFrom": {
+      "hash": "be11a1b71b92c200",
+      "meaning": "036ec8e91aadab9d",
+      "terms": {
+        "download": "завантаження",
+        "paused": "призупинено"
+      },
+      "review": "ok",
+      "back": "Add at most # paused download(s) from {about}?"
+    },
+    "size.paused.unknownFrom": {
+      "hash": "dd05a8e0688a4120",
+      "meaning": "a112971e663fc47b",
+      "terms": {
+        "download": "завантаження",
+        "paused": "призупинено"
+      },
+      "review": "ok",
+      "back": "Add an unknown number of paused downloads from {about}?"
+    },
+    "size.paused.many": {
+      "hash": "707116dd251ee3ba",
+      "meaning": "1a8b83b9c68e844e",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "Arroxy asks before adding that many downloads at the same time."
+    },
+    "size.paused.notCounted": {
+      "hash": "7be14ef790fc5bab",
+      "meaning": "50dd567f78ba3196",
+      "review": "ok",
+      "back": "Arroxy cannot count them before adding them."
+    },
+    "size.paused.listTitle": {
+      "hash": "8af27b5cda8eccd3",
+      "meaning": "74b2a761896e8f78",
+      "terms": {
+        "item": "елемент",
+        "video": "відео",
+        "paused": "призупинено",
+        "track": "трек",
+        "post": "допис"
+      },
+      "review": "ok",
+      "back": "# video(s), track(s), post(s), or item(s) mean days of downloading. Add them all in a paused state?"
+    },
+    "size.paused.all": {
+      "hash": "92d7791487dd5495",
+      "meaning": "8d407f77a6778071",
+      "terms": {
+        "paused": "призупинено"
+      },
+      "review": "ok",
+      "back": "Add all of them in a paused state ({count})."
+    },
+    "size.paused.yes": {
+      "hash": "792e02504e7b24a3",
+      "meaning": "7f924a2be6dc7a75",
+      "terms": {
+        "paused": "призупинено"
+      },
+      "review": "ok",
+      "back": "Add in a paused state."
+    },
+    "settings.cliState.by_package": {
+      "hash": "dc80e969831c4ea2",
+      "meaning": "968100f148755c70",
+      "review": "ok",
+      "back": "The terminal runs this copy of Arroxy’s {arroxy} command from {where}. The package you installed Arroxy with added it there, and it will also be removed after Arroxy is uninstalled.",
+      "notes": "Use «цієї інсталяції Arroxy» to make «цього Arroxy» read more naturally.",
+      "polished": true
+    },
+    "profiles.what.av1": {
+      "hash": "1a1e38e0ad48e996",
+      "meaning": "c25d248ba3ec87f1",
+      "review": "ok",
+      "back": "Smaller files in AV1 at the default video height. If the site has no AV1, the video is converted, and that takes some time. Some devices do not play AV1.",
+      "polished": true
+    },
+    "nav.figureDownloading": {
+      "hash": "6f034f1c2d74ea4c",
+      "meaning": "de72dc4b6ec39ae1",
+      "review": "ok",
+      "back": "Download · {figure}"
+    },
+    "nav.figurePaused": {
+      "hash": "1686900e1b018f9a",
+      "meaning": "909665ba8147b3ab",
+      "terms": {
+        "paused": "призупинено"
+      },
+      "review": "ok",
+      "back": "Paused · {figure}"
+    },
+    "question.pickQuality": {
+      "hash": "381f751c69e8ea58",
+      "meaning": "e05b59c5bc689cff",
+      "terms": {
+        "download": "завантаження",
+        "quality": "якість"
+      },
+      "review": "ok",
+      "back": "Choose a quality and then press Download."
+    },
+    "question.checkChoices": {
+      "hash": "5edb0af132217457",
+      "meaning": "dd14cf672dd26b1c",
+      "terms": {
+        "download": "завантаження",
+        "choice": "параметр"
+      },
+      "review": "ok",
+      "back": "Check the settings, then press Download."
+    },
+    "sites.default": {
+      "hash": "1f7a50e20b968c20",
+      "meaning": "ac751ff456a541b3",
+      "review": "ok",
+      "back": "By default ({value})"
+    },
+    "signIns.signInTo": {
+      "hash": "4b4d9ae3f82ab881",
+      "meaning": "537f3ce96ea8df13",
+      "review": "ok",
+      "back": "Log in to a website…"
+    },
+    "signIns.signInToTitle": {
+      "hash": "13d253759ac5c8ab",
+      "meaning": "033531f47e73c38e",
+      "review": "ok",
+      "back": "Log in to a website"
+    },
+    "signIns.spareAccount": {
+      "hash": "c0abc19f93ae4a33",
+      "meaning": "a5811016abfdf100",
+      "terms": {
+        "download": "завантаження",
+        "account": "обліковий запис"
+      },
+      "review": "ok",
+      "back": "Whenever possible, use a backup account: a website may block an account used for many downloads."
+    },
+    "signIns.findSite": {
+      "hash": "ec7bbf53f44e78d5",
+      "meaning": "94aaf663a2be1214",
+      "review": "ok",
+      "back": "Find a website"
+    },
+    "signIns.noSiteMatches": {
+      "hash": "c38b022e2935e204",
+      "meaning": "5b63326c2354831a",
+      "review": "ok",
+      "back": "There are no matching websites."
+    },
+    "signIns.empty": {
+      "hash": "352be8668d845dc9",
+      "meaning": "facb8b863073c929",
+      "terms": {
+        "profile": "профіль",
+        "sign-in": "вхід"
+      },
+      "review": "ok",
+      "back": "No website has its own sign-in or profile"
+    },
+    "signIns.emptyHint": {
+      "hash": "959a3f1aceb28a1d",
+      "meaning": "cf560b03448391a1",
+      "terms": {
+        "download": "завантаження",
+        "profile": "профіль",
+        "video": "відео",
+        "account": "обліковий запис"
+      },
+      "review": "ok",
+      "back": "Log in to the site if the video requires an account. Assign the site its own profile to download from it differently."
+    },
+    "signIns.optionsFor": {
+      "hash": "8b90cda99b07bbbc",
+      "meaning": "2b1871477d426889",
+      "review": "ok",
+      "back": "Settings for the website {site}"
+    },
+    "signIns.siteSource": {
+      "hash": "6cbd5be309911744",
+      "meaning": "4d7b8973bee80dbd",
+      "terms": {
+        "sign-in": "вхід"
+      },
+      "review": "ok",
+      "back": "Sign-in source"
+    },
+    "signIns.ownSource": {
+      "hash": "8870a6e361e419e4",
+      "meaning": "8e4752b944265eb3",
+      "terms": {
+        "sign-in": "вхід"
+      },
+      "review": "ok",
+      "back": "sign-in: {source}"
+    },
+    "picker.sound.withPicture": {
+      "hash": "63280e4f037b2432",
+      "meaning": "b0d60c4334468909",
+      "terms": {
+        "sound": "звук",
+        "picture": "зображення"
+      },
+      "review": "ok",
+      "back": "The sound goes along with the picture."
+    },
+    "nav.figureUnsized": {
+      "hash": "94c69eb1eaa45261",
+      "meaning": "1edc6b5eb2393934",
+      "review": "ok",
+      "back": "{figure} · # more download(s) with a size not known yet"
+    },
+    "queue.listRowPart": {
+      "hash": "09bfdf59a28766bf",
+      "meaning": "bd7b11bec8e6c6cc",
+      "terms": {
+        "download": "завантаження"
+      },
+      "review": "ok",
+      "back": "{count} out of {total} downloads · {status} (genitive singular after 1, 21, 31… and fractions; genitive plural after 2–4 and 5–20)"
+    },
+    "queue.listRowPartOf": {
+      "hash": "93c57c84d60a3f7e",
+      "meaning": "f80ced8a74664416",
+      "terms": {
+        "item": "елемент",
+        "video": "відео",
+        "track": "трек",
+        "post": "допис"
+      },
+      "review": "ok",
+      "back": "{count} out of {total} videos / tracks / posts / items · {status} (genitive singular after 1, 21, 31… and fractions; genitive plural otherwise; 'відео' unchanged)"
     }
   },
   "core": {
@@ -18763,8 +22330,9 @@
         "app": "програма"
       },
       "review": "ok",
-      "back": "Add Arroxy in one click on the new \"Agents\" screen to an agent app that supports MCP, such as Claude Desktop, Grok Build, VS Code, LM Studio or Kiro, or give your programming agent, such as Claude Code or Codex, the prompt from the \"Agents\" screen. Then the agent will be able to download links and p",
-      "notes": "\"призупиняти чи повторювати\" has no object; \"призупиняти чи повторювати їх\" would read more naturally."
+      "back": "With one click on the new Agents screen, add Arroxy to an app for agents that supports MCP, such as Claude Desktop, Grok Build, VS Code, LM Studio or Kiro, or give your programming agent, such as Claude Code or Codex, the prompt from the Agents screen. The agent can then download links and playlists",
+      "notes": "Use «відстежувати завантаження до появи готових файлів» for a smoother tracking phrase.",
+      "polished": true
     },
     "notes.v1_0_0.mcp-questions": {
       "hash": "e3019aa4eefffc49",
@@ -18809,13 +22377,14 @@
         "Downloads": "Завантаження"
       },
       "review": "ok",
-      "back": "When many downloads are waiting or end with an error for the same reason, the Downloads screen shows them on one line that gives the reason and the count, and the proposed solution, for example “Try now” or “Choose a folder,” applies to all of them. A button in the “Waiting for you” heading retries ",
-      "notes": "Replace «де вказано, чому і скільки їх» with «де вказано причину й кількість завантажень»."
+      "back": "When many downloads are waiting or end in an error for the same reason, the Downloads screen shows them in one row with the reason and the number of downloads, and the proposed solution, such as Try now or Pick a folder, applies to all of them. A button in the Waiting for you heading retries your do",
+      "notes": "Use «однією дією» to make the retry sentence flow more naturally.",
+      "polished": true
     }
   },
   "models": {
     "translate": "default",
-    "review": "gpt-6.2-sol"
+    "review": "exchange"
   },
   "glossary": {
     "download": "завантаження",

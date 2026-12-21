@@ -1,5 +1,6 @@
-// The sidebar in every language the window ships: each screen's and each
-// Coming entry's name fits whole. A name the sidebar cuts with an ellipsis
+// The sidebar in every language the window ships: each screen's name and
+// Coming soon's fit whole (the features' names are in its menu, which takes
+// their width). A name the sidebar cuts with an ellipsis
 // hides what the entry is, and the sidebar has no tooltip to show the rest,
 // so a translation too long for it fails here, before a person meets it.
 // The pseudo-locales, whose words are padded on purpose, are left out:
@@ -38,7 +39,7 @@ const shipped = languages.filter((l) => !(pseudoLocales as ReadonlyArray<string>
 test.each(shipped)("in %s, every name in the sidebar fits whole", async (lang) => {
   const { page } = await journey(browser, "fresh", { locale: lang });
   const sidebar = page.locator("[data-slot=sidebar]").first();
-  await sidebar.locator("[data-sidebar=menu-button][data-coming]").first().waitFor();
+  await sidebar.locator("[data-coming-menu]").waitFor();
   expect(await page.evaluate(() => document.documentElement.lang)).toBe(lang);
   // Measured in the window's own fonts, not the narrower fallback shown while they load.
   await page.evaluate(() => document.fonts.ready);

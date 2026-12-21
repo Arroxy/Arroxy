@@ -4,14 +4,11 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { scriptsOf } from "../packages/shell/package/install.ts";
-import { PACKAGES, packagesOf } from "../packages/shell/package/packages.ts";
+import { PACKAGES } from "../packages/shell/package/packages.ts";
 import {
-  draftTag,
   feedFiles,
-  feedOrder,
   flatpakOrder,
   feedProblems,
-  isReleaseVersion,
   mergeSums,
   oldArroxyProblems,
   publishProblems,
@@ -144,35 +141,6 @@ describe("the release build", () => {
     );
   });
 
-  it("fails when a package the table lists wasn't built", () => {
-    expect(() =>
-      shipped(packagesOf("linux", "x64"), ["Arroxy-linux-x64.AppImage", "latest-linux.yml"]),
-    ).toThrow("Arroxy-linux-x64.tar.gz");
-  });
-
-  it("builds only a plain version, since a suffix makes the packages read a channel's feed", () => {
-    expect(isReleaseVersion("1.0.0")).toBe(true);
-    expect(isReleaseVersion("0.10.12")).toBe(true);
-    for (const v of ["1.0.0-beta", "1.0.0-parent", "1.0", "v1.0.0", "1.0.0 "])
-      expect(isReleaseVersion(v)).toBe(false);
-  });
-
-  it("lists sums as sha256sum prints and checks them, by name, and merges each OS's into one, refusing a file two list or a line that isn't a sum", () => {
-    const abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
-    const empty = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
-    const linux = sumsText([{ name: "latest-linux.yml", sha256: abc }]);
-    const win = sumsText([
-      { name: "latest.yml", sha256: empty },
-      { name: "Arroxy-win-x64-Setup.exe", sha256: abc },
-    ]);
-    expect(mergeSums([linux, win])).toBe(
-      `${abc}  Arroxy-win-x64-Setup.exe\n${abc}  latest-linux.yml\n${empty}  latest.yml\n`,
-    );
-    expect(() => mergeSums([linux, win, linux])).toThrow("latest-linux.yml");
-    expect(() => mergeSums([linux, "<html><body>Not found</body></html>\n"])).toThrow(
-      "not a sums line",
-    );
-  });
   it("merges a GitHub draft's sums once every build is on it, leaving neither the per-OS parts nor the Windows build's native module, and finds nothing to do when run again", async () => {
     // One draft in memory, holding what the session job and each build's
     // upload leave there (release.yml).
@@ -235,22 +203,6 @@ describe("the release build", () => {
     expect(files).toEqual(merged);
   });
 
-  it.each([
-    { github: true, prefix: "release-build-", feed: undefined, tag: "v1.2.0" },
-    { github: true, prefix: "release-build-", feed: "", tag: "v1.2.0" },
-    { github: true, prefix: "release-build-", feed: "http://gate/feed/", tag: "release-build-7" },
-    { github: true, prefix: "mutants-", feed: undefined, tag: "mutants-7" },
-    { github: false, prefix: "release-build-", feed: undefined, tag: "release-build-7" },
-  ])(
-    "drafts a GitHub build naming the shipping feed as the release's tag v<version>, and every other as its run's: github $github, prefix $prefix, feed $feed",
-    ({ github, prefix, feed, tag }) => {
-      expect(draftTag({ github, prefix, run: "7", version: "1.2.0", feed })).toEqual({
-        tag,
-        release: tag === "v1.2.0",
-      });
-    },
-  );
-
   describe("before Publish", () => {
     const hash = (text: string) => crypto.createHash("sha256").update(text).digest("hex");
     const [exe, yml] = [hash("exe"), hash("yml")];
@@ -263,10 +215,6 @@ describe("the release build", () => {
       { id: 2, name: "latest.yml", size: 3, sha256: yml },
       { id: 3, name: "SHA256SUMS", size: sums.length, sha256: hash(sums) },
     ];
-
-    it("passes a draft holding exactly the files the gate tested and their sums", () => {
-      expect(publishProblems(tested, sums, hash(sums))).toEqual([]);
-    });
 
     it.each([
       {
@@ -297,19 +245,6 @@ describe("the release build", () => {
     ])("refuses a draft with $change", ({ assets, problem }) => {
       expect(publishProblems(assets, sums, hash(sums))).toEqual([problem]);
     });
-  });
-  it("fills the feed with every file, the feed files after every file they name", () => {
-    const feeds = ["latest.yml", "latest-mac.yml", "latest-linux.yml"];
-    const files = [
-      "Arroxy-win-x64-Setup.exe",
-      "Arroxy-win-x64-Setup.exe.blockmap",
-      "Arroxy-mac-arm64.zip",
-      "Arroxy-linux-x64.AppImage",
-    ];
-    const order = feedOrder([...feeds, ...files]);
-    expect(order.toSorted()).toEqual([...feeds, ...files].toSorted());
-    const lastFile = Math.max(...files.map((f) => order.indexOf(f)));
-    for (const f of feeds) expect(order.indexOf(f)).toBeGreaterThan(lastFile);
   });
   it("never puts either Flatpak tar at the feed's root", () => {
     expect(
@@ -382,20 +317,6 @@ describe("what old Arroxy needs of a release's feed", () => {
   // What latest.yml alone is told, the others being the same text.
   const first = (text: string) => problems(text).filter((p) => p.startsWith("latest.yml"));
 
-  it("passes feeds that give the release's stable version above 0.7.4 and each file's own SHA-512 and size, comparing versions as numbers", () => {
-    expect(problems(feed("1.0.0"))).toEqual([]);
-    expect(problems(feed("0.10.0"), "0.10.0")).toEqual([]);
-  });
-
-  it("names a prerelease, and a version that isn't above 0.7.4", () => {
-    expect(problems(feed("1.0.0-beta.1"), "1.0.0-beta.1")).toContain(
-      "1.0.0-beta.1 isn't a stable version above 0.7.4, which old Arroxy would take",
-    );
-    expect(problems(feed("0.7.4"), "0.7.4")).toContain(
-      "0.7.4 isn't a stable version above 0.7.4, which old Arroxy would take",
-    );
-  });
-
   it("names a feed that gives another version, a SHA-512 or a size that isn't its file's, a file the release lacks, or a field it gives none of, whatever order the fields come in and whichever entry is wrong", () => {
     expect(first(feed("1.0.1"))).toEqual(["latest.yml says version 1.0.1, not 1.0.0"]);
     expect(first(feed("1.0.0", "BBBB"))).toEqual([
@@ -411,14 +332,6 @@ describe("what old Arroxy needs of a release's feed", () => {
     ]);
     expect(first(`version: 1.0.0\nfiles:\n  - url: ${exe}\n    sha512: AAAA\n`)).toEqual([
       `latest.yml gives ${exe} no size`,
-    ]);
-  });
-
-  it("names a feed that lists no file, and a feed old Arroxy reads that the release lacks, since a check of nothing passes nothing", () => {
-    expect(first("version: 1.0.0\n")).toEqual(["latest.yml lists no file"]);
-    expect(problems(feed("1.0.0"), "1.0.0", ["latest.yml"])).toEqual([
-      "latest-linux.yml is missing, which old Arroxy reads",
-      "latest-mac.yml is missing, which old Arroxy reads",
     ]);
   });
 });

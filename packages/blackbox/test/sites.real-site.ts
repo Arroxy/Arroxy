@@ -53,10 +53,8 @@ const REFUSALS: ReadonlyArray<readonly [RegExp, string]> = [
   [/turned_away/, "a connection the site turned away"],
   [/"(answer|code)":"sign_in"/, "a sign-in wall"],
 ];
-// A signed-in task ended as an expired session: the sign-in hold's own
-// `why`, or a `sign_in_failed` with no refusal among its tries.
-const expiredSignIn = (state: string, refusal: string | undefined) =>
-  /"why":"expired"/.test(state) || (refusal === undefined && /sign_in_failed/.test(state));
+// A signed-in task ended as an expired session: the sign-in hold's own `why`.
+const expiredSignIn = (state: string) => /"why":"expired"/.test(state);
 
 // Longer than a fetch of one small item takes, and shorter than the suite's
 // own limit, so a task that never ends is reported as what it was doing.
@@ -147,7 +145,7 @@ const fetchOne = (
         })),
       });
       const refusal = REFUSALS.find(([re]) => re.test(state))?.[1];
-      if (file !== undefined && expiredSignIn(state, refusal)) {
+      if (file !== undefined && expiredSignIn(state)) {
         say(`${site}: case skipped: the ${site} account's sign-in has expired: ${state}`);
         ctx.skip(`the ${site} account's sign-in has expired`);
       }

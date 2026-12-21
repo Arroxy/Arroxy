@@ -181,7 +181,7 @@ export function FolderField({
             variant="outline"
             aria-label={`${label}: ${text}. ${x.t("folder.choose")}`}
             aria-describedby={describedBy}
-            className="h-8 w-72 min-w-0 justify-start gap-2 rounded-full border-field bg-transparent px-3 font-normal dark:bg-input/30 choices-narrow:w-auto choices-narrow:flex-1"
+            className="h-8 w-72 min-w-0 justify-start gap-2 rounded-md border-field bg-transparent px-3 font-normal dark:bg-input/30 choices-narrow:w-auto choices-narrow:flex-1"
           />
         }
       >
@@ -203,9 +203,7 @@ export function FolderField({
         <Folder className="size-4 shrink-0 text-muted-foreground" aria-hidden />
       </PopoverTrigger>
       <PopoverContent align="end" capped className="w-[min(34rem,calc(100vw-2rem))] gap-2 p-3">
-        <PopoverTitle className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-          {saveTo}
-        </PopoverTitle>
+        <PopoverTitle className="text-xs font-medium text-muted-foreground">{saveTo}</PopoverTitle>
         <div
           role="group"
           aria-label={saveTo}

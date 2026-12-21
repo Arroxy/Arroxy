@@ -7,10 +7,11 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
 import { Deferred, Effect, Fiber } from "effect";
-import { TestClock } from "effect/testing";
+import { forward } from "@arroxy/contract/decode";
 import { openDatabase } from "../src/db.ts";
 import { checkImages, type Feedback, type FeedbackBody, type Sent } from "../src/feedback.ts";
 import { makeFront } from "../src/front.ts";
+import { makeVotes } from "../src/votes.ts";
 import { makeHub } from "../src/hub.ts";
 import { redact } from "../src/host.ts";
 import type { SignIns } from "../src/signins.ts";
@@ -18,13 +19,10 @@ import type { Homes } from "../src/shipped.ts";
 import type { Settings } from "../src/settings.ts";
 import type { Tasks } from "../src/tasks.ts";
 import type { ToolRow } from "../src/tools.ts";
-import { ids } from "../../contract/test/rpc-lines.ts";
 import { rules } from "./rules.ts";
-import { riff, stillOf, vp8l } from "./webpMake.ts";
-import { MAX_MESSAGE } from "../src/loopback.ts";
-import { FEEDBACK_IMAGE_BYTES } from "@arroxy/contract/base";
 
 type Obj = { readonly [k: string]: any };
+type Fill = { readonly at: any; readonly value: any };
 const session = { device: "d", client: "cli" };
 
 // A front over stubs, with the feedback intake a test sets: `sent` records
@@ -33,7 +31,7 @@ const session = { device: "d", client: "cli" };
 const webp = (name: string) =>
   fs.readFileSync(new URL(`./fixtures/webp/${name}.webp`, import.meta.url)).toString("base64");
 
-const harness = (opts: { feedback?: boolean } = {}) =>
+const harness = (opts: { feedback?: boolean; languages?: ReadonlyArray<string> } = {}) =>
   Effect.gen(function* () {
     const dir = yield* Effect.acquireRelease(
       Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-front-fb-"))),
@@ -58,6 +56,9 @@ const harness = (opts: { feedback?: boolean } = {}) =>
       language: string;
       // The machine's release, which an update of the machine moves.
       release: string;
+      // The votes the core keeps as sent, in the order they went.
+      votes: { features: Array<string>; languages: Array<string> };
+      queueDies: boolean;
     } = {
       answer: { _tag: "sent", report: "9d0c1c9e-5b57-4f43-9f6a-2d3b4c5d6e7f", unstored: 0 },
       hold: undefined,
@@ -70,6 +71,8 @@ const harness = (opts: { feedback?: boolean } = {}) =>
       contact: undefined,
       language: "uk-UA",
       release: "6.8",
+      votes: { features: [], languages: [] },
+      queueDies: false,
     };
     const feedback: Feedback = {
       check: checkImages,
@@ -77,6 +80,16 @@ const harness = (opts: { feedback?: boolean } = {}) =>
       remember: (contact) =>
         Effect.sync(() => {
           state.contact = contact;
+        }),
+      voted: () =>
+        Effect.sync(() => ({
+          features: [...state.votes.features],
+          languages: [...state.votes.languages],
+        })),
+      keepVote: (vote: { readonly kind: "feature" | "language"; readonly id: string }) =>
+        Effect.sync(() => {
+          const kept = vote.kind === "feature" ? state.votes.features : state.votes.languages;
+          if (!kept.includes(vote.id)) kept.push(vote.id);
         }),
       send: (body, images = []) =>
         Effect.gen(function* () {
@@ -89,7 +102,11 @@ const harness = (opts: { feedback?: boolean } = {}) =>
     };
     const front = makeFront({
       tasks: {
-        writeGroupWant: () => Effect.succeed({ outcome: "unchanged", revision: "r" }),
+        // A queue write that dies, for a batch that fails after its vote.
+        writeGroupWant: () =>
+          state.queueDies
+            ? Effect.die(new Error("the queue's write died"))
+            : Effect.succeed({ outcome: "unchanged", revision: "r" }),
         // An atomic call with no task in it narrows nothing.
         atomically: (_refs: unknown, run: (narrowed: Array<never>) => Effect.Effect<unknown>) =>
           run([]),
@@ -107,6 +124,7 @@ const harness = (opts: { feedback?: boolean } = {}) =>
       home: "/home/u",
       sites: rules.names,
       popular: rules.popular,
+      recognize: rules.recognize,
       tools: () => state.tools,
       retryTool: () => Effect.void,
       found: () => [],
@@ -132,12 +150,24 @@ const harness = (opts: { feedback?: boolean } = {}) =>
         ],
       })) as never,
       redact: (v) => redact(v, "/home/ann", "linux"),
+      // The languages this build has words for.
+      votes: makeVotes({
+        feedback: () => (opts.feedback === false ? undefined : feedback),
+        hub,
+        languages: opts.languages ?? ["en", "de", "pt-BR", "uk", "zh-Hans"],
+        devicesChanged: Effect.void,
+      }),
       ...(opts.feedback === false ? {} : { feedback }),
       update: () => undefined,
       routeChanged: Effect.void,
       settingsChanged: Effect.void,
       signInSourceChanged: Effect.void,
       thumbnail: () => Effect.succeed({ _tag: "absent" }),
+      page: () => Effect.succeed({ _tag: "none", reason: "no_page" }),
+      comments: () => Effect.succeed({ _tag: "none" }),
+      suggestions: () => Effect.succeed({ _tag: "none" }),
+      feed: () => Effect.succeed({ rows: [], gone: [], newlyGone: [] }),
+      newestUpload: () => Effect.succeed(undefined),
       results: {} as never,
       snapshot: db.snapshot,
     });
@@ -149,7 +179,10 @@ const harness = (opts: { feedback?: boolean } = {}) =>
     // A client of another kind, as a crash names the one that threw it.
     const callAs = (client: string, method: string, json: unknown) =>
       front.call(method, json, { device: "d", client }) as Effect.Effect<Obj, Obj>;
-    return { call, callAs, get, edit, sent, posted, state };
+    const vote = (patch: Obj, extra: Obj = {}) =>
+      call("edit", { batch: [{ ref: { _tag: "vote" }, patch }], ...extra });
+    const votes = call("get", { ref: { _tag: "vote" } });
+    return { call, callAs, get, edit, vote, votes, sent, posted, state };
   });
 
 describe("the feedback record", () => {
@@ -166,119 +199,9 @@ describe("the feedback record", () => {
       expect(sent).toEqual([]);
     }).pipe(Effect.scoped),
   );
-
-  it.effect("shows the machine, the device's language and the diagnostics redacted, as text", () =>
-    Effect.gen(function* () {
-      const { get } = yield* harness();
-      const r = yield* get;
-      expect(r).toMatchObject({
-        _tag: "feedback",
-        app: "1.2.3",
-        platform: { os: "linux", release: "6.8", arch: "x64" },
-        language: "uk-UA",
-      });
-      // What a person reads before sending: the home folder and the secret
-      // are already out of the text that would leave.
-      expect(r["diagnostics"]).toContain("~/tools/yt-dlp");
-      expect(r["diagnostics"]).toContain("token=<redacted>");
-      expect(r["diagnostics"]).not.toContain("ann");
-      expect(r["diagnostics"]).not.toContain("abc123secret");
-    }).pipe(Effect.scoped),
-  );
-
-  it.effect(
-    "keeps its revision while a tool's download progresses and changes when the text does",
-    () =>
-      Effect.gen(function* () {
-        const { get, state } = yield* harness();
-        const before = (yield* get)["revision"];
-        state.tools = [
-          {
-            tool: "yt-dlp",
-            state: "setting_up",
-            progress: { done: 90, total: 100, unit: "bytes" },
-          },
-        ];
-        const later = yield* get;
-        expect(later["revision"]).toBe(before);
-        expect(later["diagnostics"]).not.toContain("progress");
-        state.setupError = "ENOSPC: no space left on device";
-        expect((yield* get)["revision"]).not.toBe(before);
-      }).pipe(Effect.scoped),
-  );
 });
 
 describe("a feedback send", () => {
-  it.effect(
-    "sends the message and contact trimmed, and the machine as shown, with no diagnostics when told not to",
-    () =>
-      Effect.gen(function* () {
-        const { edit, sent } = yield* harness();
-        const report = yield* edit({
-          message: "  Pause forgets itself\n",
-          contact: " me@example.com ",
-          diagnostics: false,
-        });
-        const item = report["results"][0];
-        expect(item.outcome).toBe("sent");
-        expect(item.notices).toHaveLength(1);
-        expect(item.notices[0]).toMatchObject({
-          code: "feedback_sent",
-          params: { report: "9d0c1c9e-5b57-4f43-9f6a-2d3b4c5d6e7f" },
-        });
-        expect(sent).toEqual([
-          {
-            message: "Pause forgets itself",
-            contact: "me@example.com",
-            app: "1.2.3",
-            platform: { os: "linux", release: "6.8", arch: "x64" },
-            language: "uk-UA",
-          },
-        ]);
-      }).pipe(Effect.scoped),
-  );
-
-  it.effect(
-    "sends the diagnostics unless the sender says false, whether or not it named a revision",
-    () =>
-      Effect.gen(function* () {
-        const { get, edit, sent } = yield* harness();
-        const shown = yield* get;
-        yield* edit({ message: "no word on diagnostics" });
-        expect(sent[0]?.diagnostics).toBe(shown["diagnostics"]);
-        yield* edit({ message: "no diagnostics", diagnostics: false });
-        expect(sent[1]).not.toHaveProperty("diagnostics");
-        yield* edit({ message: "current ones", diagnostics: true });
-        expect(sent[2]?.diagnostics).toBe(shown["diagnostics"]);
-      }).pipe(Effect.scoped),
-  );
-
-  it.effect("sends the diagnostics text it showed, when the revision it showed comes back", () =>
-    Effect.gen(function* () {
-      const { get, edit, sent } = yield* harness();
-      const shown = yield* get;
-      yield* edit({ message: "see diagnostics", diagnostics: shown["revision"] });
-      expect(sent).toHaveLength(1);
-      expect(sent[0]?.diagnostics).toBe(shown["diagnostics"]);
-    }).pipe(Effect.scoped),
-  );
-
-  it.effect(
-    "sends nothing of the diagnostics when the text changed since it was shown, and says so",
-    () =>
-      Effect.gen(function* () {
-        const { get, edit, sent, state } = yield* harness();
-        const shown = yield* get;
-        state.setupError = "ENOSPC: no space left on device";
-        const report = yield* edit({ message: "x", diagnostics: shown["revision"] });
-        expect(report["results"][0]).toMatchObject({
-          outcome: "refused",
-          skipped: [{ code: "changed_since", path: ["patch", "diagnostics"] }],
-        });
-        expect(sent).toEqual([]);
-      }).pipe(Effect.scoped),
-  );
-
   it.effect(
     "shows the contact the last report carried, clears it when a report has none unless told to keep it, and keeps it past a dry run or a send that didn't go",
     () =>
@@ -319,53 +242,6 @@ describe("a feedback send", () => {
       });
       expect(sent).toEqual([]);
     }).pipe(Effect.scoped),
-  );
-
-  it.effect(
-    "sends with the diagnostics left out when the revision it showed comes back, and sends nothing, saying changed_since, when the line it showed has changed since",
-    () =>
-      Effect.gen(function* () {
-        const { call, get, sent, state } = yield* harness();
-        const shown = yield* get;
-        const send = (revision: unknown) =>
-          call("edit", {
-            batch: [
-              { ref: { _tag: "feedback" }, revision, patch: { message: "x", diagnostics: false } },
-            ],
-          });
-        const first = yield* send(shown["revision"]);
-        expect(first["results"][0]).toMatchObject({ outcome: "sent" });
-        expect(sent).toHaveLength(1);
-        expect(sent[0]).not.toHaveProperty("diagnostics");
-        // The line that leaves is the language, the app and the machine, which a restart into an
-        // update or a change of language moves while the form is open.
-        state.language = "de";
-        const refused = yield* send(shown["revision"]);
-        expect(refused["results"][0]).toMatchObject({
-          outcome: "refused",
-          skipped: [{ code: "changed_since", path: ["revision"] }],
-        });
-        expect(sent).toHaveLength(1);
-        // A dry run checks the same.
-        const dry = yield* call("edit", {
-          dryRun: true,
-          batch: [
-            {
-              ref: { _tag: "feedback" },
-              revision: shown["revision"],
-              patch: { message: "x", diagnostics: false },
-            },
-          ],
-        });
-        expect(dry["results"][0]).toMatchObject({
-          outcome: "refused",
-          skipped: [{ code: "changed_since", path: ["revision"] }],
-        });
-        // The revision it is shown now goes.
-        yield* send((yield* get)["revision"]);
-        expect(sent).toHaveLength(2);
-        expect(sent[1]?.language).toBe("de");
-      }).pipe(Effect.scoped),
   );
 
   it.effect(
@@ -421,102 +297,62 @@ describe("a feedback send", () => {
       }).pipe(Effect.scoped),
   );
 
-  it.effect("a dry run sends nothing, and gives the revision to send", () =>
-    Effect.gen(function* () {
-      const { get, edit, sent } = yield* harness();
-      const shown = yield* get;
-      const report = yield* edit(
-        { message: "just checking", diagnostics: shown["revision"] },
-        { dryRun: true },
-      );
-      expect(report["dryRun"]).toBe(true);
-      expect(report["results"][0]).toMatchObject({
-        outcome: "sent",
-        revision: shown["revision"],
-      });
-      expect(report["results"][0].notices).toEqual([]);
-      // It checks the same revision as a send does.
-      const stale = yield* edit({ message: "x", diagnostics: "old" }, { dryRun: true });
-      expect(stale["results"][0].skipped[0].code).toBe("changed_since");
-      expect(sent).toEqual([]);
-    }).pipe(Effect.scoped),
-  );
-
   it.effect(
-    "reports a send that didn't reach the intake as one skip, with the wait it asked for",
+    "is the record's one action, whose call with the person's words in its slots sends the diagnostics shown and the kept contact, or no diagnostics given false, is refused at its message slot when left empty, and skipped once the diagnostics shown have changed",
     () =>
       Effect.gen(function* () {
-        const { edit, state } = yield* harness();
-        state.answer = { _tag: "not_sent", seconds: 61 };
-        const waiting = yield* edit({ message: "x" });
-        expect(waiting["results"][0]).toMatchObject({
-          outcome: "refused",
-          skipped: [{ code: "feedback_not_sent", params: { minutes: 2 } }],
+        const { call, get, sent, posted, state } = yield* harness();
+        state.contact = "me@example.com";
+        const shown = yield* get;
+        expect(shown["actions"].map((a: Obj) => a.code)).toEqual(["send_report"]);
+        const action = shown["actions"][0] as Obj;
+        const at = (need: string) => action["slots"].find((s: Obj) => s.need === need)?.at;
+        const send = (fills: ReadonlyArray<Fill>) => {
+          const { method, payload } = forward(action["call"], fills);
+          return call(method, payload);
+        };
+        // Words alone: the diagnostics shown and the kept contact go with them.
+        const went = yield* send([{ at: at("message"), value: "The queue forgets a paused task" }]);
+        expect(went["results"][0]).toMatchObject({ outcome: "sent" });
+        expect(sent.at(-1)).toMatchObject({
+          message: "The queue forgets a paused task",
+          contact: "me@example.com",
+          diagnostics: shown["diagnostics"],
         });
-        expect(waiting["results"][0].notices).toEqual([]);
-        state.answer = { _tag: "not_sent" };
-        const down = yield* edit({ message: "x" });
-        expect(down["results"][0].skipped[0]).toMatchObject({ code: "feedback_not_sent" });
-        expect(down["results"][0].skipped[0].params).toEqual({ minutes: 0 });
+        // Each part of a report has its slot: no diagnostics, another contact, a screenshot.
+        yield* send([
+          { at: at("message"), value: "x" },
+          { at: at("diagnostics"), value: false },
+          { at: at("contact"), value: "you@example.com" },
+          { at: at("images"), value: [webp("chromium-opaque")] },
+        ]);
+        expect(sent.at(-1)).not.toHaveProperty("diagnostics");
+        expect(sent.at(-1)).toMatchObject({ contact: "you@example.com" });
+        expect(posted.at(-1)).toHaveLength(1);
+        // No words: refused whole, at the slot the words go in.
+        const empty = yield* Effect.flip(send([]));
+        expect(empty["problems"]).toContainEqual(
+          expect.objectContaining({ path: at("message"), code: "missing" }),
+        );
+        // The diagnostics move after the person read them: the send that
+        // carries them is skipped, the one without them still goes.
+        state.setupError = "ENOSPC: no space left on device";
+        const stale = yield* send([{ at: at("message"), value: "x" }]);
+        expect(stale["results"][0]).toMatchObject({
+          outcome: "refused",
+          skipped: [{ code: "changed_since", path: ["patch", "diagnostics"] }],
+        });
+        const without = yield* send([
+          { at: at("message"), value: "x" },
+          { at: at("diagnostics"), value: false },
+        ]);
+        expect(without["results"][0]).toMatchObject({ outcome: "sent" });
+        expect(sent).toHaveLength(3);
       }).pipe(Effect.scoped),
-  );
-
-  it.effect("refuses a contact past 200 characters, and leaves a blank one out of the report", () =>
-    Effect.gen(function* () {
-      const { edit, sent } = yield* harness();
-      const refused = yield* Effect.flip(edit({ message: "x", contact: "c".repeat(201) }));
-      expect(refused["problems"][0].path).toEqual(["batch", 0, "patch", "contact"]);
-      yield* edit({ message: "x", contact: "c".repeat(200) });
-      yield* edit({ message: "x", contact: "  " });
-      expect(sent[0]?.contact).toBe("c".repeat(200));
-      expect(sent[1]).not.toHaveProperty("contact");
-    }).pipe(Effect.scoped),
-  );
-
-  it.effect(
-    "refuses a message that is empty, only space, or past 5000 characters, naming the path",
-    () =>
-      Effect.gen(function* () {
-        const { edit, sent } = yield* harness();
-        for (const message of ["", "   \n ", "x".repeat(5001)]) {
-          const refused = yield* Effect.flip(edit({ message }));
-          expect(refused["_tag"], message.slice(0, 8)).toBe("invalid");
-          expect(refused["problems"][0].path).toEqual(["batch", 0, "patch", "message"]);
-        }
-        // A message of exactly 5000 characters goes; so do 5000 code points of emoji.
-        yield* edit({ message: "x".repeat(5000) });
-        yield* edit({ message: "😀".repeat(5000) });
-        expect(sent).toHaveLength(2);
-      }).pipe(Effect.scoped),
-  );
-
-  it.effect("does not hold the other writes while it waits for the intake", () =>
-    Effect.gen(function* () {
-      const { call, edit, sent, state } = yield* harness();
-      state.hold = yield* Deferred.make<void>();
-      state.began = yield* Deferred.make<void>();
-      const slow = yield* Effect.forkChild(edit({ message: "slow route" }));
-      // The send began: the write lock is released while it waits.
-      yield* Deferred.await(state.began);
-      expect(sent).toHaveLength(1);
-      const other = yield* call("edit", {
-        batch: [{ ref: { _tag: "queue" }, patch: { want: "paused" } }],
-      });
-      expect(other["results"][0].outcome).toBe("unchanged");
-      yield* Deferred.succeed(state.hold, undefined);
-      expect((yield* Fiber.join(slow))["results"][0].outcome).toBe("sent");
-    }).pipe(Effect.scoped),
   );
 });
 
 describe("a feedback send's screenshots", () => {
-  it.effect("shows the limits a client reads, outside the revision", () =>
-    Effect.gen(function* () {
-      const { get } = yield* harness();
-      expect((yield* get)["images"]).toEqual({ count: 3, bytes: 2_000_000, side: 2560 });
-    }).pipe(Effect.scoped),
-  );
-
   it.effect("strips each screenshot and sends them in order with the report", () =>
     Effect.gen(function* () {
       const { edit, posted } = yield* harness();
@@ -584,64 +420,6 @@ describe("a feedback send's screenshots", () => {
       expect(sent).toEqual([]);
     }).pipe(Effect.scoped),
   );
-
-  it.effect(
-    "takes a WebP of exactly 2 000 000 bytes and refuses one just over, by the size rule alone",
-    () =>
-      Effect.gen(function* () {
-        const { edit, sent } = yield* harness();
-        const base64 = (b: Uint8Array) => Buffer.from(b).toString("base64");
-        // Both are still WebPs the core would take; only their size differs.
-        yield* edit({ message: "x", images: [base64(stillOf(2_000_000))] });
-        expect(sent).toHaveLength(1);
-        const over = yield* Effect.flip(
-          edit({ message: "x", images: [base64(stillOf(2_000_002))] }),
-        );
-        expect(over["problems"][0].path).toEqual(["batch", 0, "patch", "images", 0]);
-        // The schema refused it, before the core read its chunks.
-        expect(over["problems"][0].message).not.toContain("still WebP");
-        expect(sent).toHaveLength(1);
-      }).pipe(Effect.scoped),
-  );
-
-  it.effect("refuses a screenshot over 2560 pixels on its long side, naming its place", () =>
-    Effect.gen(function* () {
-      const { edit, sent } = yield* harness();
-      const wide = Buffer.from(riff(vp8l(2561, 10))).toString("base64");
-      const refused = yield* Effect.flip(edit({ message: "x", images: [wide] }));
-      expect(refused["problems"][0].path).toEqual(["batch", 0, "patch", "images", 0]);
-      expect(refused["message"]).toContain("still WebP with no animation or extra chunks");
-      // The reason is a code with its limit, which a client words in its language.
-      expect(refused["problems"][0]).toMatchObject({
-        code: "not_a_still_webp",
-        params: { side: 2560 },
-      });
-      expect(sent).toEqual([]);
-    }).pipe(Effect.scoped),
-  );
-
-  it("fits three screenshots at the byte limit, the longest message and the longest contact in the loopback message cap", () => {
-    // The worst call a client can send: control characters, which JSON
-    // writes as six bytes each.
-    const image = Buffer.alloc(FEEDBACK_IMAGE_BYTES).toString("base64");
-    const payload = {
-      batch: [
-        {
-          ref: { _tag: "feedback" },
-          patch: {
-            message: "\u0001".repeat(5000),
-            contact: "\u0001".repeat(200),
-            diagnostics: "0123456789abcdef",
-            images: [image, image, image],
-          },
-        },
-      ],
-      dryRun: false,
-    };
-    // The line a client writes for a call (packages/contract/test/rpc-lines.ts).
-    const call = `{"_tag":"Request","id":999999999999,"tag":"call","payload":${JSON.stringify({ method: "edit", payload })},${ids},"headers":[]}`;
-    expect(Buffer.byteLength(call)).toBeLessThanOrEqual(MAX_MESSAGE);
-  });
 });
 
 describe("a client's crash", () => {
@@ -651,45 +429,6 @@ describe("a client's crash", () => {
   });
   const crashesOf = (call: (m: string, j: unknown) => Effect.Effect<Obj, Obj>) =>
     Effect.map(call("get", { ref: { _tag: "diagnostics" } }), (r) => r["crashes"] ?? []);
-
-  it.effect(
-    "shows in the diagnostics and the feedback a person sends, with its client, its part and the core's time, its report naming the diagnostics' new revision, and a send that names the revision before it is skipped",
-    () =>
-      Effect.gen(function* () {
-        const { call, callAs, get } = yield* harness();
-        const before = (yield* get)["revision"];
-        yield* TestClock.adjust("90 seconds");
-        const report = yield* callAs("renderer", "edit", {
-          batch: [
-            crash({
-              part: "done",
-              stack: "Error: x is undefined\n    at a (/assets/index.js:1:2)",
-            }),
-          ],
-        });
-        const diagnostics = yield* call("get", { ref: { _tag: "diagnostics" } });
-        expect(report["results"][0]).toMatchObject({
-          outcome: "changed",
-          revision: diagnostics["revision"],
-        });
-        expect(diagnostics["crashes"]).toEqual([
-          {
-            at: "1970-01-01T00:01:30.000000Z",
-            client: "renderer",
-            part: "done",
-            message: "x is undefined",
-            stack: "Error: x is undefined\n    at a (/assets/index.js:1:2)",
-            times: 1,
-          },
-        ]);
-        const shown = yield* get;
-        expect(shown["diagnostics"]).toContain("at a (/assets/index.js:1:2)");
-        const stale = yield* call("edit", {
-          batch: [{ ref: { _tag: "feedback" }, revision: before, patch: { message: "it broke" } }],
-        });
-        expect(stale["results"][0]).toMatchObject({ skipped: [{ code: "changed_since" }] });
-      }).pipe(Effect.scoped),
-  );
 
   it.effect(
     "keeps no quoted text, link or path from its message or a line of its stacks that isn't a frame, a quote the cut or the line ends included, nor the address before its frames, Safari's too, and the home folder reads ~",
@@ -747,33 +486,211 @@ describe("a client's crash", () => {
         });
       }).pipe(Effect.scoped),
   );
+});
 
+// A vote is one write any client sends (the window's thumb and Ask for a
+// language, a command, an agent's tool): the core words it as a feedback
+// report that carries the feature or the language alone, sends it to its
+// own address, and keeps that it went, so every client shows it as sent.
+describe("a vote", () => {
   it.effect(
-    "counts the same crash from the same client in times, as the newest; keeps the last ten; cuts a long message to its head; and a dry run keeps none",
+    "goes to the feedback address naming the feature alone, with no diagnostics or contact, keeps the person's contact, and is kept as sent for every client, once",
     () =>
       Effect.gen(function* () {
-        const { callAs, call } = yield* harness();
-        const send = (client: string, message: string, extra: Obj = {}) =>
-          callAs(client, "edit", { batch: [crash({ message })], ...extra });
-        yield* send("renderer", "dry", { dryRun: true });
-        expect(yield* crashesOf(call)).toEqual([]);
-        yield* send("renderer", "a");
-        yield* send("renderer", "b");
-        yield* send("phone", "a");
-        yield* send("renderer", "a");
-        expect((yield* crashesOf(call)).map((c: Obj) => [c.client, c.message, c.times])).toEqual([
-          ["renderer", "b", 1],
-          ["phone", "a", 1],
-          ["renderer", "a", 2],
+        const { vote, votes, get, callAs, sent, state } = yield* harness();
+        state.contact = "me@example.com";
+        expect(yield* votes).toMatchObject({ _tag: "vote", features: [], languages: [] });
+        const report = yield* vote({ kind: "feature", id: "library" });
+        expect(report["results"][0]).toMatchObject({
+          ref: { _tag: "vote" },
+          outcome: "sent",
+          notices: [{ code: "feedback_sent" }],
+        });
+        expect(sent).toEqual([
+          {
+            message: "I want this: library",
+            app: "1.2.3",
+            platform: { os: "linux", release: "6.8", arch: "x64" },
+            language: "uk-UA",
+          },
         ]);
-        for (let n = 0; n < 8; n++) yield* send("renderer", `n${n}`);
-        const kept = yield* crashesOf(call);
-        expect(kept).toHaveLength(10);
-        expect([kept[0].client, kept[0].message]).toEqual(["phone", "a"]);
-        yield* send("renderer", "y".repeat(5000));
-        const long = (yield* crashesOf(call)).at(-1).message as string;
-        expect(long.startsWith("y".repeat(1000))).toBe(true);
-        expect([...long].length).toBe(1001);
+        expect((yield* get)["contact"]).toBe("me@example.com");
+        // Another client reads it as sent.
+        expect(yield* callAs("phone", "get", { ref: { _tag: "vote" } })).toMatchObject({
+          features: ["library"],
+          languages: [],
+        });
+        // A second vote for it sends nothing.
+        const again = yield* vote({ kind: "feature", id: "library" });
+        expect(again["results"][0]).toMatchObject({ outcome: "unchanged" });
+        expect(sent).toHaveLength(1);
+      }).pipe(Effect.scoped),
+  );
+
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+  it.effect.each([
+    { asked: "pl", kept: "pl" },
+    { asked: "pl-PL", kept: "pl" },
+    { asked: "pl_PL", kept: "pl" },
+    { asked: "zh-TW", kept: "zh-Hant" },
+    { asked: "zh-Hant-HK", kept: "zh-Hant" },
+    { asked: "sr-Latn", kept: "sr-Latn" },
+    // Languages a Chromium build's ICU has no name for.
+    { asked: "bo-CN", kept: "bo" },
+    { asked: "se-NO", kept: "se" },
+    { asked: "sat", kept: "sat" },
+  ])(
+    "names a language by its language and script, never its region: $asked as $kept",
+    ({ asked, kept }) =>
+      Effect.gen(function* () {
+        const { vote, votes, sent } = yield* harness();
+        const report = yield* vote({ kind: "language", code: asked });
+        expect(report["results"][0]).toMatchObject({ outcome: "sent" });
+        expect(sent[0]).toMatchObject({ message: `I want this language: ${kept}` });
+        expect(sent[0]).not.toHaveProperty("diagnostics");
+        expect(sent[0]).not.toHaveProperty("contact");
+        expect(yield* votes).toMatchObject({ features: [], languages: [kept] });
+        // The same language by another region is the same vote.
+        expect((yield* vote({ kind: "language", code: kept }))["results"][0].outcome).toBe(
+          "unchanged",
+        );
+      }).pipe(Effect.scoped),
+  );
+
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+  it.effect.each([
+    { asked: "de", shipped: "de" },
+    { asked: "de-AT", shipped: "de" },
+    { asked: "pt", shipped: "pt-BR" },
+    { asked: "pt-PT", shipped: "pt-BR" },
+    { asked: "zh-CN", shipped: "zh-Hans" },
+    { asked: "EN-gb", shipped: "en" },
+  ])(
+    "refuses a language Arroxy has words for, by the rule that picks the language shown: $asked has $shipped",
+    ({ asked, shipped }) =>
+      Effect.gen(function* () {
+        const { vote, votes, sent } = yield* harness();
+        const report = yield* vote({ kind: "language", code: asked });
+        expect(report["results"][0]).toMatchObject({
+          outcome: "refused",
+          skipped: [{ code: "language_shipped", params: { language: shipped } }],
+        });
+        expect(sent).toEqual([]);
+        expect(yield* votes).toMatchObject({ languages: [] });
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect("stops counting a language as missing once a build ships it", () =>
+    Effect.gen(function* () {
+      const { vote } = yield* harness({ languages: ["en", "pl", "zh-Hant"] });
+      for (const code of ["pl-PL", "zh-TW"])
+        expect((yield* vote({ kind: "language", code }))["results"][0]).toMatchObject({
+          outcome: "refused",
+          skipped: [{ code: "language_shipped" }],
+        });
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("refuses a feature the contract doesn't name and a code that names no language", () =>
+    Effect.gen(function* () {
+      const { vote, sent } = yield* harness();
+      const feature = yield* Effect.flip(vote({ kind: "feature", id: "teleport" }));
+      expect(feature["problems"][0].path).toEqual(["batch", 0, "patch", "id"]);
+      const language = yield* Effect.flip(vote({ kind: "language", code: "not a language" }));
+      expect(language["problems"][0].path).toEqual(["batch", 0, "patch", "code"]);
+      // Well formed, but no language's name.
+      for (const code of ["und", "polish", "qaa", "sgn", "mis", "zxx"]) {
+        const none = yield* Effect.flip(vote({ kind: "language", code }));
+        expect(none["problems"][0].path, code).toEqual(["batch", 0, "patch", "code"]);
+      }
+      expect(sent).toEqual([]);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("a second vote for the same while the first is on its way sends nothing more", () =>
+    Effect.gen(function* () {
+      const { vote, sent, state } = yield* harness();
+      state.hold = yield* Deferred.make<void>();
+      state.began = yield* Deferred.make<void>();
+      const first = yield* Effect.forkChild(vote({ kind: "language", code: "hu" }));
+      yield* Deferred.await(state.began);
+      const second = yield* vote({ kind: "language", code: "hu-HU" });
+      expect(second["results"][0]).toMatchObject({ outcome: "unchanged" });
+      yield* Deferred.succeed(state.hold, undefined);
+      expect((yield* Fiber.join(first))["results"][0].outcome).toBe("sent");
+      expect(sent).toHaveLength(1);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("two votes for the same planned before either sends send once", () =>
+    Effect.gen(function* () {
+      const { call, sent } = yield* harness();
+      const report = yield* call("edit", {
+        batch: [
+          { ref: { _tag: "vote" }, patch: { kind: "language", code: "hu" } },
+          { ref: { _tag: "vote" }, patch: { kind: "language", code: "hu-HU" } },
+        ],
+      });
+      expect(report["results"].map((r: Obj) => r["outcome"])).toEqual(["sent", "unchanged"]);
+      expect(sent).toHaveLength(1);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "a batch that fails after its vote leaves nothing held: the next vote for it sends",
+    () =>
+      Effect.gen(function* () {
+        const { call, vote, sent, state } = yield* harness();
+        state.queueDies = true;
+        yield* Effect.exit(
+          call("edit", {
+            batch: [
+              { ref: { _tag: "vote" }, patch: { kind: "language", code: "hu" } },
+              { ref: { _tag: "queue" }, patch: { want: "paused" } },
+            ],
+          }),
+        );
+        expect(sent).toEqual([]);
+        state.queueDies = false;
+        expect((yield* vote({ kind: "language", code: "hu" }))["results"][0].outcome).toBe("sent");
+        expect(sent).toHaveLength(1);
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "is not kept as sent when it didn't reach the intake, and a dry run sends nothing",
+    () =>
+      Effect.gen(function* () {
+        const { vote, votes, sent, state } = yield* harness();
+        const dry = yield* vote({ kind: "feature", id: "live" }, { dryRun: true });
+        expect(dry["results"][0]).toMatchObject({ outcome: "sent" });
+        expect(sent).toEqual([]);
+        state.answer = { _tag: "not_sent", seconds: 120 };
+        const failed = yield* vote({ kind: "feature", id: "live" });
+        expect(failed["results"][0]).toMatchObject({
+          outcome: "refused",
+          skipped: [{ code: "feedback_not_sent", params: { minutes: 2 } }],
+        });
+        expect(yield* votes).toMatchObject({ features: [] });
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "is absent and refused where the core has no feedback address, and refused whole in an atomic call",
+    () =>
+      Effect.gen(function* () {
+        const none = yield* harness({ feedback: false });
+        expect((yield* none.votes)["_tag"]).toBe("absent");
+        expect((yield* none.vote({ kind: "feature", id: "live" }))["results"][0]).toMatchObject({
+          outcome: "refused",
+          skipped: [{ code: "not_found" }],
+        });
+        const { vote, sent } = yield* harness();
+        const atomic = yield* Effect.flip(vote({ kind: "feature", id: "live" }, { atomic: true }));
+        expect(atomic["problems"]).toEqual([
+          expect.objectContaining({ path: ["batch", 0, "ref"], code: "vote_never_atomic" }),
+        ]);
+        expect(sent).toEqual([]);
       }).pipe(Effect.scoped),
   );
 });

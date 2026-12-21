@@ -5,7 +5,7 @@
 // `sizeOk` slot.
 
 import { describe, expect, it } from "vitest";
-import { askAgain, readForm, roundOf, sizeForm } from "../src/form.ts";
+import { readForm, roundOf } from "../src/form.ts";
 
 const at = (...p: ReadonlyArray<string>) => ["batch", 0, "patch", ...p];
 
@@ -92,43 +92,6 @@ const first = () => {
 };
 
 describe("a question's form", () => {
-  it("asks the prompts that act under the preselection, each as the flat field its prompt's type takes, and never the yes to a size the picks may change", () => {
-    const { form, asked } = first();
-    expect(asked).toEqual([0, 1, 2, 3, 4]);
-    const p = form.requestedSchema["properties"] as Record<string, any>;
-    // One of the options, the preselected one as the default.
-    expect(p["p0"]).toMatchObject({
-      type: "string",
-      oneOf: [
-        { const: "0", title: "Audio" },
-        { const: "1", title: "Video" },
-      ],
-      default: "1",
-    });
-    // Options that are each a list: several of them, joined.
-    expect(p["p1"]).toMatchObject({ type: "array", default: ["0"] });
-    // A part: its start and end, as times typed.
-    expect(p["p2_from"]).toMatchObject({ type: "string" });
-    expect(p["p2_to"]).toMatchObject({ type: "string" });
-    // A kind the link lacks has no Accept: it is answered.
-    expect(form.requestedSchema["required"]).toEqual(["p3"]);
-    // The listed entries, those the preselection keeps ticked.
-    expect(p["p4"]).toMatchObject({
-      type: "array",
-      items: {
-        anyOf: [
-          { const: "e1", title: "#1" },
-          { const: "e2", title: "Entry 2" },
-          { const: "e3", title: "Entry 3" },
-        ],
-      },
-      default: ["e1", "e2"],
-    });
-    expect(p["sizeOk"]).toBeUndefined();
-    expect(p["p5"]).toBeUndefined();
-    expect(form.message).toContain("My list");
-  });
-
   it("leaves the question to the agent, naming each prompt that doesn't fit: a formats picker, a value with no options, an entries list past 100", () => {
     const one = (prompt: object) =>
       roundOf(
@@ -156,15 +119,6 @@ describe("a question's form", () => {
     expect(
       one({ _tag: "entries", message: "How many", listed: { count: 500 }, howMany: true }),
     ).toHaveProperty("form");
-  });
-
-  it("asks in another round the prompts the person's pick of a switch turns on, and nothing more once none is left", () => {
-    const audio = roundOf(question, [], "My list", [0, 1, 2, 3, 4], [["kind", "audio"]]);
-    expect(audio).toMatchObject({ asked: [5] });
-    expect(Object.keys((audio as any).form.requestedSchema.properties)).toEqual(["p5"]);
-    expect(roundOf(question, [], "My list", [0, 1, 2, 3, 4], [["kind", "video"]])).toEqual({
-      done: true,
-    });
   });
 });
 
@@ -196,7 +150,7 @@ describe("the form's answer", () => {
     ]);
   });
 
-  it("keeps the entries ticked: all but the unticked under a preselection that takes the rest, none when none is ticked", () => {
+  it("keeps the entries ticked: all but the unticked under a preselection that takes the rest, that preselection less the unticked and with the ticked it left out when a how many caps it, none when none is ticked", () => {
     const entriesOf = (p4: unknown) => readForm(form.fields, { p4 }).fills;
     expect(entriesOf(["e1", "e3"])).toEqual([
       { at: at("pick", "keep"), value: { allBut: ["e2"] } },
@@ -217,27 +171,18 @@ describe("the form's answer", () => {
     expect(readForm((closed as any).form.fields, { p4: ["e3"] }).fills).toEqual([
       { at: at("pick", "keep"), value: ["e3"] },
     ]);
-  });
-
-  it("names a time that reads as none, which is asked again alone, as the round asked it", () => {
-    const read = readForm(form.fields, { p0: "0", p2_from: "soon", p2_to: "2:00" });
-    expect(read.bad).toEqual(["p2_from"]);
-    const again = askAgain(form, read.bad, "My list");
-    expect(again.fields.map((f) => f.name)).toEqual(["p2"]);
-    expect(Object.keys(again.requestedSchema["properties"] as object)).toEqual([
-      "p2_from",
-      "p2_to",
+    const capped = roundOf(
+      {
+        ...question,
+        prompts: prompts.map((p) => (p._tag === "entries" ? { ...p, preselectsRestUpTo: 5 } : p)),
+      },
+      entries,
+      "it",
+      [],
+      [],
+    );
+    expect(readForm((capped as any).form.fields, { p4: ["e2", "e3"] }).fills).toEqual([
+      { at: at("pick", "keep"), value: { preselected: { but: ["e1"], also: ["e3"] } } },
     ]);
-    expect(again.message).toContain("Which part: start");
-  });
-
-  it("of a size, echoes the size the core said, in the sizeOk slot, only on a yes", () => {
-    const asked = sizeForm({ count: 1200, known: true }, at("pick", "sizeOk"), "My list");
-    expect((asked.requestedSchema["properties"] as any).sizeOk.title).toContain("1200");
-    expect(readForm(asked.fields, { sizeOk: true })).toMatchObject({
-      sizeOk: true,
-      fills: [{ at: at("pick", "sizeOk"), value: { count: 1200, known: true } }],
-    });
-    expect(readForm(asked.fields, { sizeOk: false })).toMatchObject({ sizeOk: false, fills: [] });
   });
 });

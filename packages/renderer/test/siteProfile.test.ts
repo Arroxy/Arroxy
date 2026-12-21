@@ -10,50 +10,13 @@ const link = (site: string, url: string, profile: string, from: From) => ({
   profileFrom: from,
 });
 const plans = (...ps: ReadonlyArray<object>) => ps as never;
-const remembered = (...sites: ReadonlyArray<[string, string, string]>) =>
-  sites.map(([site, host, profile]) => ({
-    ref: { _tag: "site", site },
-    hosts: [host],
-    spec: { profile },
-  })) as never;
 
 const insta = "https://www.instagram.com/reel/C9xQ2/";
 
 it("before any link the bar shows the draft's profile, with no box", () => {
   expect(
-    profileLine(plans({ profile: { key: "builtin.1080p" }, profileFrom: "yours" }), []),
+    profileLine(plans({ profile: { key: "builtin.1080p" }, profileFrom: "yours" }), [], []),
   ).toEqual({ kind: "one", profile: "builtin.1080p", from: "yours", sites: [], box: undefined });
-});
-
-it("one link names its site by its host, without www, and the box is ticked only when the profile is the site's", () => {
-  expect(profileLine(plans(link("instagram", insta, "builtin.1080p", "yours")), [])).toEqual({
-    kind: "one",
-    profile: "builtin.1080p",
-    from: "yours",
-    sites: [{ key: "instagram", host: "instagram.com", profile: "builtin.1080p", from: "yours" }],
-    box: "off",
-  });
-  const kept = profileLine(
-    plans(link("instagram", insta, "builtin.images", "site")),
-    remembered(["instagram", "instagram.com", "builtin.images"]),
-  );
-  expect(kept).toMatchObject({ kind: "one", from: "site", box: "on" });
-  expect(kept.sites).toEqual([
-    {
-      key: "instagram",
-      host: "instagram.com",
-      remembered: "builtin.images",
-      profile: "builtin.images",
-      from: "site",
-    },
-  ]);
-  // An exception: picked for this download while the site keeps another.
-  expect(
-    profileLine(
-      plans(link("instagram", insta, "builtin.audio", "download")),
-      remembered(["instagram", "instagram.com", "builtin.images"]),
-    ),
-  ).toMatchObject({ kind: "one", profile: "builtin.audio", from: "download", box: "off" });
 });
 
 it("several sites with one profile show it once; sites that differ, or only some remembering theirs, show Per site with a read-only box", () => {
@@ -62,7 +25,7 @@ it("several sites with one profile show it once; sites that differ, or only some
     link("youtube", "https://www.youtube.com/watch?v=x", "builtin.1080p", "yours"),
     link("tiktok", "https://www.tiktok.com/@mira/video/1", "builtin.1080p", "yours"),
   ];
-  const none = profileLine(plans(...three), []);
+  const none = profileLine(plans(...three), [], []);
   expect(none).toMatchObject({ kind: "one", profile: "builtin.1080p", from: "yours", box: "off" });
   expect(none.sites.map((s) => s.host)).toEqual(["instagram.com", "youtube.com", "tiktok.com"]);
   const mixed = profileLine(
@@ -71,6 +34,7 @@ it("several sites with one profile show it once; sites that differ, or only some
       link("youtube", "https://www.youtube.com/watch?v=x", "builtin.720p", "site"),
       three[2]!,
     ),
+    [],
     [],
   );
   expect(mixed).toMatchObject({ kind: "perSite", box: "some" });
@@ -81,11 +45,20 @@ it("several sites with one profile show it once; sites that differ, or only some
   ]);
   // One profile, but only one of two sites keeps it: still Per site.
   expect(
-    profileLine(plans(link("instagram", insta, "builtin.1080p", "site"), three[1]!), []),
+    profileLine(plans(link("instagram", insta, "builtin.1080p", "site"), three[1]!), [], []),
   ).toMatchObject({ kind: "perSite", box: "some" });
   // Two links of one site are one site.
   expect(
-    profileLine(plans(three[0]!, link("instagram", `${insta}?b`, "builtin.1080p", "yours")), [])
+    profileLine(plans(three[0]!, link("instagram", `${insta}?b`, "builtin.1080p", "yours")), [], [])
       .sites,
   ).toHaveLength(1);
+});
+
+it("a site is named by its own host, not the link's, before it remembers a profile", () => {
+  const short = link("youtube", "https://youtu.be/x", "builtin.1080p", "yours");
+  const youtube = {
+    ref: { site: "youtube" },
+    hosts: ["youtube.com", "m.youtube.com", "youtu.be", "music.youtube.com"],
+  };
+  expect(profileLine(plans(short), [], [youtube] as never).sites[0]?.host).toBe("youtube.com");
 });

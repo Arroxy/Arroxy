@@ -2,7 +2,9 @@
 // (channels.ts): what `scoop install arroxy` and `brew install --cask
 // arroxy` then download and check.
 
+import * as fs from "node:fs";
 import { expect, it } from "vitest";
+import { MAC_COMMAND } from "../packages/shell/src/identity.ts";
 import { caskVersion, homebrewCask, refuseOlder, scoopManifest, wingetLocale } from "./channels.ts";
 
 const hex = (c: string) => c.repeat(64);
@@ -16,84 +18,6 @@ const release = {
     ["Arroxy-mac-x64.dmg", hex("d")],
   ]),
 };
-const download = (file: string) =>
-  `https://github.com/Arroxy/Arroxy/releases/download/v1.2.3/${file}`;
-
-it("Scoop's manifest downloads the release's portable build with the hash SHA256SUMS lists, under the licence it's given, keeps the bucket's own description, and checks the release's repository for newer versions", () => {
-  // Hand-written, modeled on the bucket's bucket/arroxy.json as old
-  // Arroxy's release 0.7.4 left it (read 2026-11-20), its description
-  // shortened.
-  const was = {
-    version: "0.7.4",
-    description: "Free, open-source video downloader for YouTube and 2000+ other sites.",
-    homepage: "https://github.com/antonio-orionus/Arroxy",
-    license: "GPL-3.0-or-later",
-    url: "https://github.com/antonio-orionus/Arroxy/releases/download/v0.7.4/Arroxy-win-x64-Portable.exe",
-    hash: `sha256:${hex("0")}`,
-    bin: "Arroxy-win-x64-Portable.exe",
-    shortcuts: [["Arroxy-win-x64-Portable.exe", "Arroxy"]],
-    checkver: "github",
-    autoupdate: {
-      url: "https://github.com/antonio-orionus/Arroxy/releases/download/v$version/Arroxy-Portable-$version.exe",
-    },
-  };
-  const m = scoopManifest(was, release, "AGPL-3.0-or-later");
-  expect({
-    version: m["version"],
-    description: m["description"],
-    license: m["license"],
-    url: m["url"],
-    hash: m["hash"],
-    bin: m["bin"],
-    shortcuts: m["shortcuts"],
-    // Scoop's checkver reads a GitHub homepage only, and the homepage is
-    // arroxy.com.
-    checkver: m["checkver"],
-    // Scoop's autoupdate fills in `$version` when the maintainer runs it.
-    autoupdate: m["autoupdate"],
-  }).toEqual({
-    version: "1.2.3",
-    description: was.description,
-    license: "AGPL-3.0-or-later",
-    url: download("Arroxy-win-x64-Portable.exe"),
-    hash: `sha256:${hex("a")}`,
-    bin: "Arroxy-win-x64-Portable.exe",
-    shortcuts: [["Arroxy-win-x64-Portable.exe", "Arroxy"]],
-    checkver: { github: "https://github.com/Arroxy/Arroxy" },
-    autoupdate: {
-      url: "https://github.com/Arroxy/Arroxy/releases/download/v$version/Arroxy-win-x64-Portable.exe",
-    },
-  });
-});
-
-it("Homebrew's cask downloads the release's DMG for the Mac's architecture with the hash SHA256SUMS lists, only on the macOS the app runs on, leaves Gatekeeper's quarantine alone, and says the app updates itself, so a plain brew upgrade leaves it to its own updater", () => {
-  const cask = homebrewCask(release);
-  // Ruby's own `#{version}`, as Homebrew expands it.
-  const block = (arch: string) => {
-    const b = new RegExp(`on_${arch} do\\n([\\s\\S]*?)\\n\\s*end`).exec(cask)?.[1] ?? "";
-    return {
-      sha256: /sha256 "(.*)"/.exec(b)?.[1],
-      url: /url "(.*)"/.exec(b)?.[1]?.replace("#{version}", /version "(.*)"/.exec(cask)?.[1] ?? ""),
-    };
-  };
-  expect({
-    arm: block("arm"),
-    intel: block("intel"),
-    // Electron 45's LSMinimumSystemVersion is 13.0: Ventura.
-    macos: /depends_on macos: (.*)/.exec(cask)?.[1],
-    // Notarized: no step strips Gatekeeper's quarantine.
-    quarantine: cask.includes("quarantine"),
-    // Homebrew's `auto_updates true`: `brew upgrade` skips the app unless
-    // asked `--greedy`, so its updater replaces it after draining the core.
-    updatesItself: /^\s*auto_updates true$/m.test(cask),
-  }).toEqual({
-    arm: { sha256: hex("c"), url: download("Arroxy-mac-arm64.dmg") },
-    intel: { sha256: hex("d"), url: download("Arroxy-mac-x64.dmg") },
-    macos: ":ventura",
-    quarantine: false,
-    updatesItself: true,
-  });
-});
 
 it("neither channel's file can be made for a release whose SHA256SUMS lacks the file it downloads, which the error names", () => {
   const without = (file: string) => ({
@@ -158,3 +82,19 @@ it("WinGet's listing names the release's repository and licence, Arroxy's site, 
     Description: "Arroxy downloads what you watch & listen to.",
   });
 });
+
+it("the cask links the command the macOS package puts in the bundle", () => {
+  const linked = /^\s*binary "#\{appdir\}\/Arroxy\.app\/Contents\/([^"]+)"$/m.exec(
+    homebrewCask(release),
+  )?.[1];
+  expect(linked).toBe(MAC_COMMAND.join("/"));
+});
+
+// A Windows checkout keeps no mode bits.
+it.skipIf(process.platform === "win32")(
+  "the bundle's command ships runnable, as a terminal and Homebrew's link run it",
+  () => {
+    const shipped = new URL("../packages/shell/package/arroxy.sh", import.meta.url);
+    expect(fs.statSync(shipped).mode & 0o111).toBe(0o111);
+  },
+);

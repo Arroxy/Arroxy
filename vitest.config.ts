@@ -1,10 +1,10 @@
-// Groups by what a test file runs.  A file that starts real
-// processes, such as a daemon, a tool, PowerShell or taskkill, gets 30 s per
-// test and per hook: vitest's 5 s default is a hang guard sized for code in
-// process, and a process start on a loaded Windows runner alone can take
-// seconds.  A file run in process keeps the default; each group below says
-// where its limits differ.  The limit belongs to the group, never to one
-// test.
+// Groups by what a test file runs.  Each group's time limit, per test and
+// per hook, guards against a hang, well past what a loaded runner takes: 60 s
+// in process, 120 s for a file that starts real processes, such as a daemon,
+// a tool, a browser, PowerShell or taskkill, and 300 s for the packaged app,
+// whose tests install it for real.  A limit fails a run only for a test that
+// hangs; a slow one is measured against its group's budget (`budgets`) and
+// fails nothing.  The limit belongs to the group, never to one test.
 
 import os from "node:os";
 import path from "node:path";
@@ -40,7 +40,6 @@ export const slowestFirst = [
   "scripts/land-queue.test.ts",
   "scripts/land-queue-blame.test.ts",
   "scripts/land-queue-next.test.ts",
-  "scripts/land-queue-headroom.test.ts",
   "packages/dev/test/scenarios.test.ts",
   "packages/dev/test/scenarios.more.test.ts",
   "packages/renderer/test/screens/settings.test.ts",
@@ -163,12 +162,15 @@ const screensPicked = ((): ReadonlyArray<string> | undefined => {
   return list as ReadonlyArray<string>;
 })();
 const realTools = "packages/*/test/**/*.tools.test.ts";
+// The screens journeys that run the real tools: real-tools tests that need
+// the screens project's renderer build and browser, a project of their own.
+const screensTools = "packages/renderer/test/screens/**/*.tools.test.ts";
 // Conversions on a real graphics card: named `.cards.ts`, never in the
 // gate, whose machines have no card, so the checks would observe nothing;
 // a manual run on a machine with one asks for them.
 const realCards = "packages/*/test/**/*.cards.ts";
-// The real-tool journeys whose tests run past the 30 s the other groups
-// that start processes have: a group of their own until each fits.
+// The real-tool journeys whose tests take past the 30 s budget the other
+// groups that start processes have: a group of their own until each fits.
 const realToolsAt120 = [
   "packages/blackbox/test/media.tools.test.ts",
   "packages/blackbox/test/media.partway.tools.test.ts",
@@ -183,11 +185,19 @@ const realToolsAt120 = [
   "packages/engine-ytdlp/test/siteproof.tools.test.ts",
 ];
 
+/**
+ * Test files no run on Windows takes: `pnpm land`'s own, since land runs on
+ * macOS and Linux, never on Windows.  There, where git and process starts are
+ * several times slower, they were most of the suite's time.
+ */
+export const notOnWindows = ["scripts/land*.test.ts"];
+
 // The black-box suite and each in-process file that starts a process of
 // its own.
 const startsProcesses = [
   "packages/blackbox/test/**/*.test.ts",
   "packages/core/test/spawner.test.ts",
+  "packages/core/test/exit.test.ts",
   "packages/core/test/host-search.test.ts",
   "packages/core/test/host-windows.test.ts",
   "packages/core/test/recycle.test.ts",
@@ -208,6 +218,7 @@ const startsProcesses = [
   "packages/shell/test/install.test.ts",
   "packages/shell/test/installTerminal.test.ts",
   "scripts/release-build.load.test.ts",
+  "scripts/tools/build.test.ts",
   "scripts/ci-artifact.test.ts",
   "scripts/ci-evidence.test.ts",
   "scripts/ci-retry.test.ts",
@@ -251,6 +262,7 @@ export const globsUncached = {
  * renderer build) lists it first: they are heavy work too.
  */
 const HEAVY = "scripts/heavy.setup.ts";
+const PROGRESS = "./scripts/vitest-progress.ts";
 
 /**
  * A Linux machine with under 12 GB, as the CI's Linux runners (8 GB), where
@@ -259,6 +271,27 @@ const HEAVY = "scripts/heavy.setup.ts";
  * ran out, and their suite step is the tighter on time.
  */
 const tightLinux = process.platform === "linux" && os.totalmem() < 12 * 2 ** 30;
+
+/** A hang guard for a group whose tests start processes, browsers or the real tools. */
+const STARTS = 120_000;
+
+/**
+ * Each project's budget for one test, by the name its runs print: what a
+ * test should take at most on the gate's slowest runner, far under its hang
+ * guard.  `pnpm land --status` names each test past 40% of its budget
+ * (scripts/headroom.ts), which fails no run.  A project without one is
+ * measured against its limit.
+ */
+export const budgets: Readonly<Record<string, number>> = {
+  "in process": 5_000,
+  processes: 30_000,
+  "real tools": 30_000,
+  "real tools, 120 s": 120_000,
+  packages: 120_000,
+  "shell journeys": 30_000,
+  screens: 45_000,
+  "screens, real tools": 45_000,
+};
 
 export default defineConfig({
   plugins: [globsUncached],
@@ -271,6 +304,8 @@ export default defineConfig({
     // that minute peaked 0.5 GB lower at six and 0.8 GB lower at five, which
     // took under a minute more: five leaves the guest about 1 GB.
     ...(tightLinux ? { maxWorkers: 5 } : {}),
+    testTimeout: 60_000,
+    hookTimeout: 60_000,
     // A title keeps the whole of a row's `$name`: vitest cuts it at 40
     // characters by default, so a pattern written from the row's full value
     // (`-t`, a flake check's) matched no test, and rows that differ after their
@@ -283,6 +318,9 @@ export default defineConfig({
     teardownTimeout: 75_000,
     globalSetup: [HEAVY],
     sequence: { sequencer: SlowestFirst },
+    // In CI, each file's start and end are marked in the log, so a run killed
+    // midway still names the files it was running (scripts/vitest-progress.ts).
+    reporters: process.env["CI"] === "true" ? ["default", PROGRESS] : ["default"],
     projects: [
       {
         extends: true,
@@ -303,15 +341,19 @@ export default defineConfig({
         extends: true,
         test: {
           name: "processes",
-          include: [...startsProcesses, `!${realTools}`],
-          testTimeout: 30_000,
-          hookTimeout: 30_000,
+          include: [
+            ...startsProcesses,
+            `!${realTools}`,
+            ...(process.platform === "win32" ? notOnWindows.map((f) => `!${f}`) : []),
+          ],
+          testTimeout: STARTS,
+          hookTimeout: STARTS,
         },
       },
       // The journeys that run the real tools, such as yt-dlp merging with
-      // FFmpeg.  A hook gets 120 s: the first to set a tool up downloads and
-      // unpacks it (about 85 MB for the daemon's), which on a loaded Windows
-      // runner takes more than 30 s.
+      // FFmpeg.  The first hook to set a tool up downloads and unpacks it
+      // (about 85 MB for the daemon's), which on a loaded Windows runner takes
+      // more than 30 s.
       {
         extends: true,
         test: {
@@ -319,9 +361,9 @@ export default defineConfig({
           // Negated, here and in "processes", rather than in `exclude`, which
           // in a project replaces the root's, and with it the CLI's
           // `--exclude` (test:local's).
-          include: [realTools, ...realToolsAt120.map((f) => `!${f}`)],
-          testTimeout: 30_000,
-          hookTimeout: 120_000,
+          include: [realTools, ...realToolsAt120.map((f) => `!${f}`), `!${screensTools}`],
+          testTimeout: STARTS,
+          hookTimeout: STARTS,
         },
       },
       {
@@ -329,11 +371,12 @@ export default defineConfig({
         test: {
           name: "real tools, 120 s",
           include: realToolsAt120,
-          testTimeout: 120_000,
-          hookTimeout: 120_000,
+          testTimeout: STARTS,
+          hookTimeout: STARTS,
         },
       },
-      // A package installs, runs and updates itself: slower than a process.
+      // A package installs, runs and updates itself: slower than a process,
+      // its slowest test 80 s on a loaded Windows runner.
       // One file at a time: on Windows a packaged app reaches the real
       // user's PATH, Run key and default data folder whatever home a test
       // gives it, since Electron finds AppData through the OS.
@@ -345,8 +388,8 @@ export default defineConfig({
           name: "packages",
           include: packaged,
           globalSetup: [HEAVY, "packages/shell/test/package.setup.ts"],
-          testTimeout: 120_000,
-          hookTimeout: 120_000,
+          testTimeout: 300_000,
+          hookTimeout: 300_000,
           fileParallelism: false,
         },
       },
@@ -359,8 +402,8 @@ export default defineConfig({
           include: journeys,
           globalSetup: [HEAVY, "packages/shell/test/journey.setup.ts"],
           fileParallelism: false,
-          testTimeout: 30_000,
-          hookTimeout: 30_000,
+          testTimeout: STARTS,
+          hookTimeout: STARTS,
         },
       },
       // The renderer's screen checks and journeys: one build served to
@@ -378,10 +421,9 @@ export default defineConfig({
       // runners' eight cores (an 18-core Mac, 2026-12-10), four peaked at
       // 8.2 GB against 6.5 GB before this group; three at 6.9 GB, 2.7
       // minutes slower; with two the run's peak came before it, 7.6 minutes
-      // slower.  A test gets 45 s, not the 30 s of the groups above: each
-      // journey starts a daemon, a fixture site and a browser context before
-      // it acts, about 7 s on a loaded Windows runner, so with 30 s the 40%
-      // that headroom allows left a test 5 s of its own.
+      // slower.  A test's budget is 45 s, not the 30 s of the groups above:
+      // each journey starts a daemon, a fixture site and a browser context
+      // before it acts, about 7 s on a loaded Windows runner.
       ...(screensPicked?.length === 0
         ? []
         : [
@@ -389,7 +431,7 @@ export default defineConfig({
               extends: true as const,
               test: {
                 name: "screens",
-                include: screensPicked === undefined ? [screens] : [...screensPicked],
+                include: [...(screensPicked ?? [screens]), `!${screensTools}`],
                 globalSetup: [
                   HEAVY,
                   "packages/renderer/test/screens/serve.ts",
@@ -397,11 +439,31 @@ export default defineConfig({
                 ],
                 maxWorkers: tightLinux ? 3 : 4,
                 sequence: { groupOrder: 1 },
-                testTimeout: 45_000,
-                hookTimeout: 60_000,
+                testTimeout: STARTS,
+                hookTimeout: STARTS,
               },
             },
           ]),
+      // The screens journeys on the real tools: the screens project's build
+      // and browser, a tool's first unpacking in a hook, and one file at a
+      // time in a group of their own.  CI runs them in Linux's journeys job
+      // alone (check.yml), whose runner has Chromium.
+      {
+        extends: true,
+        test: {
+          name: "screens, real tools",
+          include: [screensTools],
+          globalSetup: [
+            HEAVY,
+            "packages/renderer/test/screens/serve.ts",
+            "packages/renderer/test/screens/journeys.setup.ts",
+          ],
+          maxWorkers: 1,
+          sequence: { groupOrder: 2 },
+          testTimeout: STARTS,
+          hookTimeout: STARTS,
+        },
+      },
       ...(process.env["ARROXY_REAL_CARDS"] === "1"
         ? [
             {

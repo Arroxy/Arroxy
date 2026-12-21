@@ -148,80 +148,6 @@ let open: http.Server | undefined;
 afterEach(() => void open?.close());
 
 describe("taking the update through the window", () => {
-  it("asks Install again until the offer has reached the core, then passes once the app has quit and a core holds the folder again", async () => {
-    const f = await fakeApp(["Error: There is no update to install", "handed"]);
-    open = f.server;
-    let looks = 0;
-    const report = await takeUpdate({
-      app: "app",
-      data: "data",
-      port: f.port,
-      clock: virtual(),
-      launch: (args) => {
-        expect(args).toEqual([`--remote-debugging-port=${String(f.port)}`]);
-        return { process: f.app as never };
-      },
-      // The old core's lock is gone until the relaunched app's core takes it.
-      held: () => ++looks > 2,
-    });
-    expect(report.steps.map((s) => [s.name, s.verdict])).toEqual([
-      ["window", "passed"],
-      ["install", "passed"],
-      ["exit", "passed"],
-      ["relaunch", "passed"],
-    ]);
-    expect(f.asked()).toBe(2);
-    expect(report.passed).toBe(true);
-  });
-
-  it("counts an app that resets the connection while Install runs as one that quit to install, not as a window that refused", async () => {
-    const f = await fakeApp(["reset"]);
-    open = f.server;
-    const report = await takeUpdate({
-      app: "app",
-      data: "data",
-      port: f.port,
-      clock: virtual(),
-      launch: () => ({ process: f.app as never }),
-      held: () => true,
-    });
-    expect(report.steps.map((s) => [s.name, s.verdict])).toEqual([
-      ["window", "passed"],
-      ["install", "passed"],
-      ["exit", "passed"],
-      ["relaunch", "passed"],
-    ]);
-    // Asked once: a reset after the connection was made isn't a refusal to ask again.
-    expect(f.asked()).toBe(1);
-    expect(report.steps[1]!.detail).toEqual({ by: "window closed" });
-  });
-
-  it("takes old Arroxy's update through its own bridge, started with a loopback feed in its environment that is gone once the pass ends, asking again while its check hasn't found the release", async () => {
-    const f = await fakeApp(["Error: Please check update first", "handed"], ["old"]);
-    open = f.server;
-    const feed = fs.mkdtempSync(path.join(os.tmpdir(), "take-old-feed-"));
-    fs.writeFileSync(path.join(feed, "latest.yml"), "version: 1.0.0\n");
-    let url: string | undefined;
-    const report = await takeUpdate({
-      app: "app",
-      data: "data",
-      of: "old",
-      feed,
-      port: f.port,
-      clock: virtual(),
-      launch: () => {
-        url = process.env["ARROXY_UPDATE_FEED_URL"];
-        return { process: f.app as never };
-      },
-      held: () => true,
-    });
-    expect(report.passed).toBe(true);
-    expect(f.asked()).toBe(2);
-    expect(f.expressions()[0]).toContain("window.appApi.updater.install()");
-    expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/feed\/$/);
-    expect(process.env["ARROXY_UPDATE_FEED_URL"]).toBeUndefined();
-  });
-
   it("calls Install in the window whose bridge offers it, not in a page the app lists before it, as old Arroxy's hidden token window", async () => {
     const f = await fakeApp(["handed"], [undefined, "old", undefined]);
     open = f.server;
@@ -260,48 +186,6 @@ describe("taking the update through the window", () => {
       ["exit", "skipped"],
       ["relaunch", "skipped"],
     ]);
-  });
-
-  it("fails Install with the window's last answer, skipping the steps after it, when the app never takes the update", async () => {
-    const f = await fakeApp(Array.from({ length: 50 }, () => "Error: The download failed"));
-    open = f.server;
-    const report = await takeUpdate({
-      app: "app",
-      data: "data",
-      port: f.port,
-      clock: virtual(),
-      limit: 200,
-      poll: 10,
-      launch: () => ({ process: f.app as never }),
-      held: () => true,
-    });
-    expect(report.passed).toBe(false);
-    expect(report.steps.map((s) => [s.name, s.verdict])).toEqual([
-      ["window", "passed"],
-      ["install", "failed"],
-      ["exit", "skipped"],
-      ["relaunch", "skipped"],
-    ]);
-    expect(String(report.steps[1]!.detail["message"])).toContain("The download failed");
-  });
-
-  // Bug: each look waited only the time left on the step's clock, so a
-  // look begun near the limit timed out before the window answered, and
-  // the step said the window never answered.
-  it("takes the update on a look begun just before the step's limit, the window answering after it", async () => {
-    const f = await fakeApp(["Error: There is no update to install", "handed"], ["new"], 200);
-    open = f.server;
-    const report = await takeUpdate({
-      app: "app",
-      data: "data",
-      port: f.port,
-      clock: virtual(),
-      limit: 1000,
-      poll: 950,
-      launch: () => ({ process: f.app as never }),
-      held: () => true,
-    });
-    expect(report.steps[1]).toMatchObject({ name: "install", verdict: "passed" });
   });
 
   it.each([

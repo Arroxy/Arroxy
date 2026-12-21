@@ -4,7 +4,7 @@
 // The core decides every link's profile (ARCHITECTURE.md, Adds and
 // subscriptions, "Which profile a link gets"); this only groups what its
 // plan says for the bar.
-import type { Plan, Site } from "@/store";
+import type { Plan, SignIn, Site } from "@/store";
 
 type Planned = Plan["planned"][number];
 export type ProfileFrom = NonNullable<Planned["profileFrom"]>;
@@ -55,12 +55,16 @@ const hostOf = (link: string | undefined) => {
 
 /**
  * The bar's profile line from `plans`, the plan of the paste's links, or
- * of the bar's draft alone before any link, and `remembered`, the sites
- * that remember a profile.
+ * of the bar's draft alone before any link, `remembered`, the sites
+ * that remember a profile, and `known`, the sign-in records, which list
+ * every site the core knows with its hosts: a site is named by its own
+ * first host (youtube.com for a youtu.be link), the link's only when the
+ * core has listed neither.
  */
 export function profileLine(
   plans: ReadonlyArray<Planned>,
   remembered: ReadonlyArray<Site>,
+  known: ReadonlyArray<SignIn>,
 ): ProfileLine {
   const linked = plans.filter(
     (p) => p.input !== undefined && p.profile !== null && p.profileFrom !== undefined,
@@ -82,7 +86,11 @@ export function profileLine(
     const kept = remembered.find((r) => r.ref.site === key);
     sites.set(key, {
       key,
-      host: kept?.hosts[0] ?? hostOf(p.input?.cleaned) ?? key,
+      host:
+        kept?.hosts[0] ??
+        known.find((r) => r.ref.site === key)?.hosts[0] ??
+        hostOf(p.input?.cleaned) ??
+        key,
       ...(kept?.spec.profile === undefined ? {} : { remembered: kept.spec.profile }),
       profile: p.profile!.key,
       from: p.profileFrom!,

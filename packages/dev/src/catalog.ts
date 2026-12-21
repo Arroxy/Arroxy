@@ -346,8 +346,19 @@ export const catalog = (): {
       ...partItems(),
       // A video with subtitles, chapters and two thumbnails: a row's picture.
       fixture.subtitled(),
+      // The same, as the first video the fixture site's channel `watch` lists
+      // (@arroxy/pages/fixture), so a row of a page Explore shows plays in its
+      // Watch screen. Its third to sixth videos, and its fourteenth, on the
+      // second read of its rows, are plain files, so a row can say what Arroxy
+      // has of its video; the channel's others are not served.
+      { ...fixture.subtitled("watch-0"), title: "Video 1 of watch" },
+      ...["watch-2", "watch-3", "watch-4", "watch-5", "watch-13"].map(small),
       // A video with seven sound languages, Stable volume twins and 13 subtitle tracks.
       fixture.dubbedMany(),
+      // A live stream, which only its Watch screen plays, as a moving playlist.
+      fixture.live(),
+      // A video served only with picture and sound together, as archive.org serves one.
+      fixture.muxedOnly(),
       // Plain files, which download whole with no pass.
       fixture.item("file"),
       ...numbered("q", 4).map((id) => fixture.item(id)),
@@ -369,6 +380,8 @@ export const catalog = (): {
       { ...fixture.item("members"), signIn: true },
       // The same behind a wall that names no reason, so a sign-in is only Arroxy's guess.
       { ...fixture.item("quiet-members"), signIn: true, quietWall: true },
+      // A live stream that has ended, its recording still being made.
+      { ...fixture.item("ended-live"), recording: "processing" as const },
       ...membersOnly.map((id) => ({
         ...small(id),
         title: `Members-only ${id}`,

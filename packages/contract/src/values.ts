@@ -18,6 +18,8 @@ import {
   PartId,
   Path,
   Port,
+  ResultId,
+  Revision,
 } from "./base.ts";
 import {
   annotate,
@@ -34,7 +36,6 @@ import {
   vtagged,
   Yes,
   type In,
-  oldValue,
   OwnText,
   SiteText,
 } from "./codec.ts";
@@ -138,8 +139,7 @@ export const Hdr = enumOf("Hdr", {
 });
 // Which codec to pick from what the site serves, a preference that never
 // converts by itself; `convert.missing` converts the picture to it where
-// the site serves another.  An older core's `compatible` is its own value
-// below (`OldCodecPreference`).
+// the site serves another.
 export const CodecPreference = enumOf("CodecPreference", {
   any: "Whatever the best format is",
   av1: "Prefer AV1, the smallest",
@@ -147,12 +147,6 @@ export const CodecPreference = enumOf("CodecPreference", {
   h264: "Prefer H.264, which plays everywhere",
   h265: "Prefer H.265",
 });
-// `compatible`, an older core's codec value: H.264 with Convert on.
-export const OldCodecPreference = oldValue(
-  "OldCodecPreference",
-  "compatible",
-  "H.264 with Convert on: an older name, read as those two choices",
-);
 // The shape of the cover inside an audio file: as the site serves it, or
 // cropped square to the middle, as music and podcast players show a cover.
 export const CoverShape = enumOf("CoverShape", {
@@ -388,9 +382,9 @@ export const Cut = enumOf("Cut", {
   exact: "Exactly, re-encoding where it must",
 });
 
-// The fields a template may name.  The list fields read the list an entry
-// lands under (ARCHITECTURE.md, Library types): absent for an item added
-// alone, or one whose lists fill none of its library type's levels.
+// The fields a template may name.  The list fields read the nearest list on
+// an entry's origin, whether or not it lands under that list's folder
+// (ARCHITECTURE.md, Library types): absent for an item added alone.
 const nameFieldMessages = {
   title: "The title",
   id: "The site's id",
@@ -409,7 +403,7 @@ const nameFieldMessages = {
   list: "The list's title",
   list_id: "The list's id at its site",
   place:
-    "The entry's place in the list, or, where its library type numbers by place, its date number (20260102, 20260102.2 for a day's second) on a list its site lists newest first",
+    "The entry's place in the list, or its date number (20260102, 20260102.2 for a day's second) on a list its site lists newest first",
 } as const;
 export const NameField = enumOf("NameField", nameFieldMessages);
 export type NameFieldName = keyof typeof nameFieldMessages;
@@ -653,9 +647,20 @@ export const ListTab = annotate(
 // Which entries: all, or `ask`.  An answer records entry decisions instead.
 export const WhichEntries = enumOf("WhichEntries", { all: "Every entry the filters keep" });
 
-// A link, or a file on the core's machine.
+// A link, a file on the core's machine, or a result Arroxy already made: an
+// add of a result is an action on that finished download, which the core
+// sorts into a copy beside it or the result's own file remade
+// (ARCHITECTURE.md, Library).  A result's `revision` is the one it was read
+// at: the add is skipped `changed_since` once the result has moved past it,
+// so an action that remakes the file in place, sent twice, remakes it once.
+// A remake of a result while another remake of it hasn't ended is skipped
+// `remake_underway` when its revision is current or none is given.
 export const Input = annotate(
-  oneOf([vtagged("link", { url: SiteText }), vtagged("file", { path: Path })]),
+  oneOf([
+    vtagged("link", { url: SiteText }),
+    vtagged("file", { path: Path }),
+    vtagged("result", { id: ResultId, revision: opt(Revision) }),
+  ]),
   {
     identifier: "Input",
   },
@@ -689,6 +694,22 @@ export const Catalog = Schema.Struct({
   uploader: Schema.optionalKey(catalogFields.uploader),
   category: Schema.optionalKey(catalogFields.category),
 }).annotate({ identifier: "Catalog" });
+// The catalog fields a results filter names: a value matches exactly, and
+// null matches an item that has no value for the field, which a group of
+// results missing that field is narrowed by.
+export const CatalogWhere = Schema.Struct({
+  title: Schema.optionalKey(Schema.NullOr(catalogFields.title)),
+  artist: Schema.optionalKey(Schema.NullOr(catalogFields.artist)),
+  album: Schema.optionalKey(Schema.NullOr(catalogFields.album)),
+  track: Schema.optionalKey(Schema.NullOr(catalogFields.track)),
+  show: Schema.optionalKey(Schema.NullOr(catalogFields.show)),
+  season: Schema.optionalKey(Schema.NullOr(catalogFields.season)),
+  episode: Schema.optionalKey(Schema.NullOr(catalogFields.episode)),
+  year: Schema.optionalKey(Schema.NullOr(catalogFields.year)),
+  date: Schema.optionalKey(Schema.NullOr(catalogFields.date)),
+  uploader: Schema.optionalKey(Schema.NullOr(catalogFields.uploader)),
+  category: Schema.optionalKey(Schema.NullOr(catalogFields.category)),
+}).annotate({ identifier: "CatalogWhere" });
 
 export const OutputCode = annotate(
   enumOf("OutputCode", {
@@ -724,6 +745,7 @@ export const BuiltInCode = annotate(
     "1080p": "1080p video",
     "720p": "720p video",
     "480p": "480p video",
+    av1: "AV1 video",
     tv_1080p: "1080p for TVs",
     tv_720p: "720p for TVs",
     tv_480p: "480p for TVs",
@@ -837,7 +859,7 @@ export const ComputerProxy = oneOf([
 ]);
 /**
  * Why a proxy address can't be used: the core refuses saving one
- * (`route_address`), and holds every request on one an older core saved.
+ * (`route_address`).
  */
 export const RouteAddressRefusal = enumOf("RouteAddressRefusal", {
   socks4: "SOCKS4 isn't supported",
@@ -887,7 +909,8 @@ export const Browser = vstruct({
   ),
 });
 // Gentle downloads: a scale over each site rule's spacing between site
-// requests, anonymous ones included (Off is the rule's own floor); never
+// requests, anonymous ones included (Off is the rule's own floor), but a
+// look-up's own, which a person waits on and which keeps Off's; never
 // absolute values that override a rule.
 export const Gentle = anyOf([
   enumOf("GentleLevel", {
@@ -904,7 +927,8 @@ export const Gentle = anyOf([
 export const settingFields = {
   load_limit: Count, // entries a list's walk or question takes at a time
   // Bytes per second for downloads together, each taking an equal share per
-  // network slot; link lookups don't count.
+  // network slot; link lookups and a download's thumbnail and subtitles
+  // don't count.
   speed_limit: Count,
   route: Route, // for every site and Host's own downloads
   gentle: Gentle,
@@ -927,6 +951,9 @@ export const settingFields = {
   // Remove finished downloads: while on, a done download without a
   // notice leaves the list 5 s after it ends.
   remove_done: Schema.Boolean,
+  // A watch page in the Arroxy view of a site (ARCHITECTURE.md, Site pages)
+  // lists the videos the site relates to it.
+  related_videos: Schema.Boolean,
   incoming_port: Port,
   // The core's daily anonymous heartbeat, its reports of tool setups and
   // its daily counts of each downloader's answers per site, all by this one
@@ -950,6 +977,15 @@ export const settingFields = {
     cpu: "The processor only",
   }),
   encoders: EncoderNumbers, // this computer's encoders' numbers per word
+  // The look-in folders Find it searches beside those Arroxy downloads
+  // into, which it learns from the results and lists themselves and never
+  // stores: each folder the user added, or a file the user picked was in.
+  // The core stores each folder resolved (a `~` one as written), once
+  // however it was spelled: a slash or a `..` the same place, and on a
+  // computer whose folders ignore case, another case too; the first spelling
+  // is kept.  A client that sets the list whole decides nothing about what
+  // is there already, and what it reads back is what it removes.
+  "library.look_in": arr(Path),
 } as const;
 // The tools a user may run their own file of, each the `tools.<tool>`
 // setting's, by their name for people: the core's tools table names them
@@ -961,32 +997,44 @@ export const ownToolWords = {
 } as const;
 const ownToolMessage = (tool: keyof typeof ownToolWords) =>
   `Your own ${ownToolWords[tool]}, run instead of Arroxy's`;
+/**
+ * What usage reports send and when, in the core's words: the
+ * `usage_reports` setting's message and the notices that ask and tell
+ * about it (codes.ts, `usage_reports_unanswered`, `usage_reports_on`) each
+ * name it in these words, so a change to what goes out changes them all.
+ * The heartbeat and the per-site answers go once a day; a tool setup's
+ * reports go as a setup begins and as it ends (reports.ts).
+ */
+export const usageReportsSend =
+  "Once a day Arroxy sends its version, your system and language and, for each site, whether each downloader worked; when it sets up a tool, that the setup began and how it went. Never your links, files or sign-ins";
 export const settingKeyMessages = {
   load_limit: "How many entries a list's walk or question takes at a time",
   speed_limit: "The download speed limit, in bytes per second",
   route: "The route every site goes out on",
-  gentle: "Gentle downloads: how much slower than the site rules requests go",
+  gentle: "Go easy on sites: how much slower than the site rules requests go",
   sign_in_mode: "Which sign-in source sites use",
   sign_in_use:
     "When downloads use the sign-in: only when a site requires it, also for a better file, or always",
   cookies_file: "The cookies.txt file the File source reads",
   browser: "The browser and profile the Browser source reads",
   "slots.network": "How many downloads run at once",
-  "slots.probe": "How many link lookups run at once",
+  "slots.probe": "How many link lookups, and downloads' thumbnails and subtitles, run at once",
   "slots.cpu": "How many conversions run at once on the CPU",
   "slots.gpu": "How many steps run at once on the GPU",
   "slots.upload": "How many torrents seed at once",
   connections: "Download connections: pieces of one file fetched at once",
   start_at_login: "Start Arroxy at login",
   remove_done: "Remove finished downloads from Done 5 seconds after they finish",
+  related_videos: "List the videos a site relates to a video on its page: a watch page's rows",
   incoming_port: "The port torrents listen on",
-  usage_reports: "Send anonymous heartbeat and setup reports",
+  usage_reports: `Send anonymous usage reports. ${usageReportsSend}`,
   "tools.yt-dlp": ownToolMessage("yt-dlp"),
   "tools.gallery-dl": ownToolMessage("gallery-dl"),
   "tools.ffmpeg": ownToolMessage("ffmpeg"),
   "site_key.tumblr": "Your own Tumblr key, used instead of the one gallery-dl shares",
   encoder: "Whether pictures convert on the graphics card",
   encoders: "What each Conversion quality and speed word means on this computer's encoders",
+  "library.look_in": "Folders Arroxy looks in for moved files",
 } as const satisfies { readonly [K in keyof typeof settingFields]: string };
 export const SettingKey = enumOf("SettingKey", settingKeyMessages);
 

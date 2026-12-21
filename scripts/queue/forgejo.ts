@@ -15,11 +15,13 @@ import {
   type Forgejo,
   forgejoApi,
   OutOfReach,
+  Refused,
   type Run,
   type Status,
   type Verdict,
   verdict,
 } from "../ci-wait.ts";
+import { execFileSync } from "node:child_process";
 import { git } from "../git.ts";
 import type { StackVerdict } from "./decide.ts";
 
@@ -79,17 +81,65 @@ export const remoteHeads = (
 // Commits known to be in a clone, which stay there: asked once per process.
 const had = new Set<string>();
 
-/** Makes sure this clone has commit `sha`, fetching it from `forgejo` with no ref written. */
-export const haveCommit = (cwd: string, sha: string): void => {
-  const key = `${cwd}\0${sha}`;
-  if (had.has(key)) return;
-  try {
-    git(["cat-file", "-e", `${sha}^{commit}`], cwd);
-  } catch {
-    forgejoGit(["fetch", "--quiet", "--no-write-fetch-head", REMOTE, sha], cwd);
-  }
-  had.add(key);
+// Commits Forgejo answered it doesn't serve, asked no more by this process.
+const unserved = new Set<string>();
+
+/** Those of `shas` this clone lacks, by one `git cat-file`. */
+const lacking = (cwd: string, shas: ReadonlyArray<string>): ReadonlyArray<string> => {
+  const asked = [...new Set(shas)].filter((sha) => !had.has(`${cwd}\0${sha}`));
+  if (asked.length === 0) return [];
+  const out = execFileSync("git", ["cat-file", "--batch-check=%(objecttype)"], {
+    cwd,
+    input: `${asked.map((sha) => `${sha}^{commit}`).join("\n")}\n`,
+    encoding: "utf8",
+  }).split("\n");
+  asked.forEach((sha, i) => {
+    if (out[i] === "commit") had.add(`${cwd}\0${sha}`);
+  });
+  return asked.filter((_, i) => out[i] !== "commit");
 };
+
+/**
+ * Makes sure this clone has every commit of `needed` (fetching the missing
+ * ones from `forgejo` in one go), and of `wanted` as far as Forgejo serves
+ * them.  The queue's state is shared by every machine, so it names commits
+ * another machine joined, which this clone may never have fetched.  Throws
+ * `OutOfReach` when Forgejo is, and `Refused`, naming them, when it answered
+ * that it doesn't serve one of `needed`, as when a force-push left it on no
+ * branch and Forgejo collected it.
+ */
+export const haveCommits = (
+  cwd: string,
+  needed: ReadonlyArray<string>,
+  wanted: ReadonlyArray<string> = [],
+): void => {
+  const missing = lacking(cwd, needed);
+  if (missing.length > 0) {
+    try {
+      forgejoGit(["fetch", "--quiet", "--no-write-fetch-head", REMOTE, ...missing], cwd);
+    } catch (e) {
+      if (e instanceof OutOfReach) throw e;
+      throw new Refused(
+        `forgejo doesn't serve ${missing.map((m) => m.slice(0, 10)).join(", ")}, which the landing queue's state names for a waiting branch: ${(e as Error).message.trim()}`,
+      );
+    }
+    for (const sha of missing) had.add(`${cwd}\0${sha}`);
+  }
+  // One a time, so one Forgejo won't serve doesn't keep the rest out.
+  for (const sha of lacking(cwd, wanted)) {
+    if (unserved.has(`${cwd}\0${sha}`)) continue;
+    try {
+      forgejoGit(["fetch", "--quiet", "--no-write-fetch-head", REMOTE, sha], cwd);
+      had.add(`${cwd}\0${sha}`);
+    } catch (e) {
+      if (e instanceof OutOfReach) return;
+      unserved.add(`${cwd}\0${sha}`);
+    }
+  }
+};
+
+/** Makes sure this clone has commit `sha`, fetching it from `forgejo` with no ref written. */
+export const haveCommit = (cwd: string, sha: string): void => haveCommits(cwd, [sha]);
 
 /**
  * Pushes commit `sha` to `branch` on `forgejo`: a fast-forward, or, with

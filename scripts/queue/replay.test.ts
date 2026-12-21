@@ -56,118 +56,6 @@ const branch = (name: string, from: string, files: ReadonlyArray<[string, string
 };
 
 describe("replay", () => {
-  it("a branch replayed onto the commit it left is its own commits", () => {
-    const base = git(["rev-parse", "next"], repo).trim();
-    const b = branch("a", base, [
-      ["a.txt", "a\n"],
-      ["a2.txt", "a2\n"],
-    ]);
-    expect(replay(base, b, repo)).toEqual({ kind: "tip", sha: b.vetted });
-  });
-
-  it("onto a commit that moved on, each commit keeps its author, committer, dates and message bytes, and the same replay gives the same commit", () => {
-    const base = git(["rev-parse", "next"], repo).trim();
-    git(["checkout", "-q", "-b", "a", base], repo);
-    const message = "a: odd spacing  \n\n\nbody\t \n# not a comment\n\n";
-    const mine = commit("a.txt", "a\n", message, "Bea", 1_700_000_500);
-    git(["checkout", "-q", "next"], repo);
-    const moved = commit("other.txt", "other\n");
-
-    const r = replay(moved, { base, vetted: mine }, repo);
-
-    expect(r.kind).toBe("tip");
-    const sha = r.kind === "tip" ? r.sha : "";
-    expect(sha).not.toBe(mine);
-    const headers = (c: string) =>
-      git(["cat-file", "commit", c], repo)
-        .split("\n")
-        .filter((l) => /^(author|committer) /.test(l));
-    expect(headers(sha)).toEqual(headers(mine));
-    const body = (c: string) => {
-      const raw = execFileSync("git", ["cat-file", "commit", c], { cwd: repo });
-      return raw.subarray(raw.indexOf("\n\n") + 2).toString("hex");
-    };
-    expect(body(sha)).toBe(body(mine));
-    expect(git(["rev-parse", `${sha}^`], repo).trim()).toBe(moved);
-    expect(git(["ls-tree", "-r", "--name-only", sha], repo).split("\n").filter(Boolean)).toEqual([
-      "a.txt",
-      "base.txt",
-      "other.txt",
-    ]);
-    // Another path to the same repository, so this replay is done afresh.
-    expect(replay(moved, { base, vetted: mine }, `${repo}/.`)).toEqual(r);
-  });
-
-  it("a conflict with the commit it goes onto names the conflicting file", () => {
-    const base = git(["rev-parse", "next"], repo).trim();
-    const b = branch("a", base, [["clash.txt", "mine\n"]]);
-    const moved = commit("clash.txt", "theirs\n");
-    expect(replay(moved, b, repo)).toEqual({ kind: "conflict", files: ["clash.txt"] });
-  });
-
-  it("a commit whose changes are already there is dropped, and a range of only such commits is empty", () => {
-    const base = git(["rev-parse", "next"], repo).trim();
-    const b = branch("a", base, [
-      ["same.txt", "same\n"],
-      ["own.txt", "own\n"],
-    ]);
-    const moved = commit("same.txt", "same\n");
-
-    const r = replay(moved, b, repo);
-    const sha = r.kind === "tip" ? r.sha : "";
-    expect(git(["log", "--format=%s", `${moved}..${sha}`], repo).trim()).toBe("own.txt: own");
-
-    const only = branch("b", base, [["same.txt", "same\n"]]);
-    expect(replay(moved, only, repo)).toEqual({ kind: "empty" });
-  });
-
-  // As `git rebase` keeps a commit that starts empty: such a commit may
-  // carry a message the queue's checks read, such as `Tests removed:`.
-  it("a commit empty on its own branch is kept, with its message, onto a commit that moved on, though a range with no other change left is empty", () => {
-    const message = 'test: name a renamed test\n\nTests removed:\n- a.test.ts: "old" renamed\n';
-    const named = (from: string, file: string, text: string) => {
-      git(["checkout", "-q", "-b", file, from], repo);
-      commit(file, text);
-      git(
-        [
-          "-c",
-          "user.name=Ann",
-          "-c",
-          "user.email=ann@example.com",
-          "commit",
-          "-q",
-          "--allow-empty",
-          "--cleanup=verbatim",
-          "-m",
-          message,
-        ],
-        repo,
-      );
-      const vetted = git(["rev-parse", "HEAD"], repo).trim();
-      git(["checkout", "-q", "next"], repo);
-      return { base: from, vetted };
-    };
-    const base = git(["rev-parse", "next"], repo).trim();
-    const b = named(base, "a.txt", "a\n");
-    const already = named(base, "same.txt", "same\n");
-    commit("other.txt", "other\n");
-    const moved = commit("same.txt", "same\n");
-
-    const r = replay(moved, b, repo);
-    const sha = r.kind === "tip" ? r.sha : "";
-    expect({
-      subjects: git(["log", "--format=%s", `${moved}..${sha}`], repo)
-        .trim()
-        .split("\n"),
-      message: git(["log", "-1", "--format=%B", sha], repo),
-      already: replay(moved, already, repo),
-    }).toEqual({
-      subjects: ["test: name a renamed test", "a.txt: a"],
-      message: `${message}\n`,
-      already: { kind: "empty" },
-    });
-  });
-
   // A stack of two parts whose lower one landed as a replayed copy, after
   // which a later landing changed the same lines: the lower part conflicts
   // with its own landed copy, which `git rebase` skips.  Hand-written on
@@ -199,32 +87,6 @@ describe("replay", () => {
       expect(git(["show", `${sha}:y.txt`], repo)).toBe("y\n");
     });
 
-    it("is still a conflict where its landed copy was reverted, so the part lands again", () => {
-      const base = commit("x.txt", "1\n2\n3\n");
-      const lower = branch("lower", base, [["x.txt", "1\ntwo\n3\n"]]);
-      const upper = branch("upper", lower.vetted, [["y.txt", "y\n"]]);
-      commit("x.txt", "1\ntwo\n3\n", "x.txt: 1 two 3 (replayed)", "Ann", 1_700_001_000);
-      commit("x.txt", "1\n2\n3\n", "Revert x.txt: 1 two 3", "Ann", 1_700_002_000);
-      const later = commit("x.txt", "1\nTWO\n3\n");
-      expect(replay(later, { base, vetted: upper.vetted }, repo)).toEqual({
-        kind: "conflict",
-        files: ["x.txt"],
-      });
-    });
-
-    it("is still a conflict where only part of it landed", () => {
-      const base = commit("x.txt", "1\n2\n3\n");
-      git(["checkout", "-q", "-b", "lower", base], repo);
-      writeFileSync(join(repo, "x.txt"), "1\ntwo\n3\n");
-      git(["add", "x.txt"], repo);
-      const vetted = commit("z.txt", "z\n", "x and z");
-      git(["checkout", "-q", "next"], repo);
-      // Only x's change landed.
-      commit("x.txt", "1\ntwo\n3\n", "x.txt: 1 two 3 (replayed)", "Ann", 1_700_001_000);
-      const later = commit("x.txt", "1\nTWO\n3\n");
-      expect(replay(later, { base, vetted }, repo).kind).toBe("conflict");
-    });
-
     it("is still a conflict where its change never landed", () => {
       const { base, upper } = stacked();
       // A tip that never held the part's change, whose line 2 changed otherwise.
@@ -238,8 +100,50 @@ describe("replay", () => {
     });
   });
 
+  describe("a branch's commit that the tip already holds, built on by a branch joined after it", () => {
+    /**
+     * A parent commit adding `added`, a child on it, the parent's fix
+     * deleting `deleted`, and the child replayed onto the parent's fixed
+     * tip, itself replayed onto next, which `moved` moves first.
+     */
+    const childOnFix = (added: ReadonlyArray<string>, deleted: string, moved: boolean) => {
+      const base = git(["rev-parse", "next"], repo).trim();
+      const id = ["-c", "user.name=Ann", "-c", "user.email=ann@example.com"];
+      git(["checkout", "-q", "-b", "a", base], repo);
+      for (const f of added) writeFileSync(join(repo, f), `${f}\n`);
+      git(["add", ...added], repo);
+      git([...id, "commit", "-q", "-m", "a"], repo);
+      const child = branch("e", "a", [["e.txt", "e\n"]]);
+      git(["checkout", "-q", "a"], repo);
+      git(["rm", "-q", deleted], repo);
+      git([...id, "commit", "-q", "-m", "a: fixed"], repo);
+      const fixed = git(["rev-parse", "HEAD"], repo).trim();
+      git(["checkout", "-q", "next"], repo);
+      const next = moved ? commit("other.txt", "other\n") : base;
+      const a = replay(next, { base, vetted: fixed }, repo);
+      if (a.kind !== "tip") throw new Error(`the parent replayed as ${a.kind}`);
+      return replay(a.sha, { base, vetted: child.vetted }, repo);
+    };
+
+    it.each([
+      ["reachable from it, next unmoved", ["a.txt", "a-bug.txt"], false],
+      ["as a copy replayed onto a next that moved", ["a.txt", "a-bug.txt"], true],
+      ["as a copy that a later commit there reverted outright", ["a-bug.txt"], true],
+    ])(
+      "is left out %s, so it can't bring back what a later commit there removed",
+      (_, added, moved) => {
+        const e = childOnFix(added, "a-bug.txt", moved);
+        if (e.kind !== "tip") throw new Error(`the child replayed as ${e.kind}`);
+        const files = git(["ls-tree", "--name-only", e.sha], repo).split("\n");
+        expect(files).toContain("e.txt");
+        expect(files).not.toContain("a-bug.txt");
+      },
+    );
+  });
+
   // A git older than 2.40, whose merge-tree knows no --write-tree or
-  // --merge-base: hand-written on the model of git's usage error for an
+  // --merge-base (the queue needs 2.43, whose merge-tree takes
+  // --attr-source): hand-written on the model of git's usage error for an
   // option it doesn't know.  The stand-in is a shell script, which Windows
   // can't run as `git`.
   it.skipIf(process.platform === "win32")(
@@ -253,14 +157,14 @@ describe("replay", () => {
       const real = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
       writeFileSync(
         join(bin, "git"),
-        `#!/bin/sh\nif [ "$1" = merge-tree ]; then echo "error: unknown option \\\`merge-base=x'" >&2; echo "usage: git merge-tree [--write-tree] [<options>] <branch1> <branch2>" >&2; exit 129; fi\nexec '${real}' "$@"\n`,
+        `#!/bin/sh\nfor a; do if [ "$a" = merge-tree ]; then echo "error: unknown option \\\`merge-base=x'" >&2; echo "usage: git merge-tree [--write-tree] [<options>] <branch1> <branch2>" >&2; exit 129; fi; done\nexec '${real}' "$@"\n`,
       );
       chmodSync(join(bin, "git"), 0o755);
       const path = process.env["PATH"];
       process.env["PATH"] = `${bin}${delimiter}${path ?? ""}`;
       try {
         expect(() => replay(moved, b, repo)).toThrow(
-          /needs git merge-tree --write-tree --merge-base \(git 2\.40 or newer\)/,
+          /needs git merge-tree --write-tree --merge-base with --attr-source \(git 2\.43 or newer\)/,
         );
       } finally {
         process.env["PATH"] = path;

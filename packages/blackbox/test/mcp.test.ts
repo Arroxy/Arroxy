@@ -256,7 +256,7 @@ describe("waits and questions through the adapter", () => {
 
   beforeAll(async () => {
     site = await fixture.start(
-      ["d1", "d2", "d3", ...ten, ...many].map((id) => fixture.item(id, 16 * 1024)),
+      ["d1", "d2", "d3", "got", ...ten, ...many].map((id) => fixture.item(id, 16 * 1024)),
       {
         lists: [
           {
@@ -335,6 +335,30 @@ describe("waits and questions through the adapter", () => {
     expect(await h.close()).toBe(0);
   });
 
+  it("gets a downloaded task in one result, leaving out its biggest fields until it fits, each named with the get that reads it alone", async () => {
+    const h = host(data);
+    await h.open();
+    const added = await add(h, "one", fixture.link("got"), {});
+    expect(added.error).toBe(false);
+    const ref = added.value["tasks"][0].ref;
+    await follow(h, ref);
+    // The server's instructions' jobs read a task's state, actions and files from get.
+    const got = await h.tool("get", { ref });
+    expect(got.error).toBe(false);
+    expect(got.value["state"]["_tag"]).toBe("done");
+    expect((got.value["actions"] as ReadonlyArray<any>).map((a) => a.code)).toContain("remove");
+    expect(unmarked(got.value["outputs"]).flatMap((o: any) => o.files).length).toBeGreaterThan(0);
+    const omitted = got.value["omitted"] as ReadonlyArray<any>;
+    expect(omitted.map((o) => o.field)).toContain("resolved");
+    for (const o of omitted) {
+      expect(got.value[o.field]).toBeUndefined();
+      const part = await h.tool(o.read.tool, o.read.arguments);
+      expect(part.error).toBe(false);
+      expect(Object.keys(part.value["fields"])).toEqual([o.field]);
+    }
+    expect(await h.close()).toBe(0);
+  });
+
   it("asks the person a download's question through the host's form, downloads what they picked, and removes the task they declined", async () => {
     const asked: Array<any> = [];
     let reply: (m: Message) => object = () => ({ action: "decline" });
@@ -373,7 +397,10 @@ describe("waits and questions through the adapter", () => {
     reply = () => ({ action: "decline" });
     await add(h, "declined", fixture.link("d2"), { kind: "ask" });
     const declined = await h.tool("wait", { ref: { _tag: "add", key: "declined" } });
-    expect(declined.value).toMatchObject({ asked: { outcome: "discarded" } });
+    expect(declined.value).toMatchObject({
+      asked: { outcome: "discarded" },
+      next: { tool: "find" },
+    });
     const gone = await h.tool("find", {
       of: { _tag: "task", where: { ids: [declined.value["asked"].task.id] } },
       fields: ["state"],
@@ -382,13 +409,29 @@ describe("waits and questions through the adapter", () => {
     expect(await h.close()).toBe(0);
   });
 
-  it("hands the question to the agent on a host without forms, and the agent.s write answers it", async () => {
+  it("hands the question to the agent on a host without forms, the call it names next reading the asking task in one result, and the agent.s write answers it", async () => {
     const h = host(data);
     await h.open();
     await add(h, "agent", fixture.link("d3"), { kind: "ask" });
     const w = await h.tool("wait", { ref: { _tag: "add", key: "agent" } });
     expect(w.value["next"]).toEqual({ tool: "find", arguments: { of: w.value["onPerson"].of } });
     expect(w.value["asked"]).toMatchObject({ outcome: "agent" });
+    // The call it names reads the asking task in one result.
+    const asking = await h.tool(w.value["next"].tool, w.value["next"].arguments);
+    expect(asking.error).toBe(false);
+    const [record] = asking.value["records"];
+    expect(record.ref).toEqual({ _tag: "task", id: w.value["asked"].task.id });
+    // Its question's plan passes the limit: the state stays, with its tag and the question's prompts, and get reads the plan.
+    expect(record.state._tag).toBeDefined();
+    expect(record.state.question.prompts).toBeDefined();
+    const plan = record.omitted.find((o: any) => o.field === "state.question.plan");
+    expect(plan.read).toEqual({
+      tool: "get",
+      arguments: { ref: record.ref, fields: ["state.question.plan"] },
+    });
+    const read = await h.tool(plan.read.tool, plan.read.arguments);
+    expect(read.error).toBe(false);
+    expect(Object.keys(read.value["fields"])).toEqual(["state.question.plan"]);
     const q = w.value["asked"].question;
     const slot = q.answer.slots.find((s: any) => s.prompt === 0);
     const sent = await h.tool("write", {
@@ -430,7 +473,7 @@ describe("waits and questions through the adapter", () => {
     expect(still.value["asked"]).toMatchObject({ task: no.value["asked"].task, outcome: "agent" });
     const q = still.value["asked"].question;
     const skipped = await agent.tool("write", { call: q.answer.call });
-    expect(skipped.value["askPerson"]).toEqual({ sizeOk: { known: false } });
+    expect(skipped.value["askPerson"]).toEqual({ sizeOk: { known: false, paused: false } });
     const slot = q.answer.slots.find((s: any) => s.need === "sizeOk");
     const yes = await agent.tool("write", {
       call: q.answer.call,

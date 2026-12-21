@@ -7,18 +7,20 @@
 // hides the lanes' order, the turns' rotation and the give-back of a turn
 // that came to nothing, and when each held step is offered again.
 //
-// It offers the now lane first, then the question lane, its steps that
-// open a question before those that fill one in, then turns, rotating over
-// turn keys (a task's add), which it never reads: the key whose last turn
-// is oldest first, one that never had a turn counting as oldest, so a new
-// add takes the next turn, and within one key by each step's order: its
-// add's inputs in the order they were given, a list's entries at their
-// list's input, by their place in the walk's listing (Tasks,
-// `turnOrderOf`).  A turn that came to
+// It offers the now lane first, then the question lane's steps that open
+// a question, then turns, rotating over turn keys (a task's add), which it
+// never reads: the key whose last turn is oldest first, one that never had
+// a turn counting as oldest, so a new add takes the next turn, and within
+// one key by each step's order: its add's inputs in the order they were
+// given, a list's entries at their list's input, by their place in the
+// walk's listing (Tasks, `turnOrderOf`).  The question lane's steps that
+// fill in an open question take turns too, as one more key per turn key,
+// though no turn key's waiting step holds them back.  A turn that came to
 // nothing, as a fetch whose links expired, is given back: the step that
 // redoes it takes none, and the key gets back its place.  Why: one big add
-// never starves the rest, and a download whose links expired never waits
-// behind adds made after it.
+// never starves the rest, a list's look-ups filling in its question never
+// hold back a link added meanwhile nor wait out another add's burst, and a
+// download whose links expired never waits behind adds made after it.
 //
 // A held step is offered again, in turn order, at its hold's time or when
 // an event matches one of its keys, which it only compares, stopping at
@@ -44,6 +46,18 @@
 // arms it again.  Electron's power events can't tell the daemon, which
 // runs without the shell, and miss a clock set by hand.
 //
+// An offer may answer that its owner works on the step elsewhere (`wait`),
+// as Tasks does while it looks at a step's drive or its task is busy: the
+// step is offered again when a key wakes, or its owner answers for it later
+// through the offer's `reply`, as the offer would have.  Until the step
+// answers otherwise, the keys of the hold it shows stay spent ("kept") and,
+// in the turn lane, its turn key offers none of its steps ordered after it;
+// the keys a pass runs with meanwhile, woken or given back, are kept for
+// that turn key ("missed") and run with once it goes on, as are the kept
+// keys its answer doesn't name again.  Why: the offer never waits on that work, while a
+// woken key still lifts one step at a time, no step held on a key misses
+// its wake, and a key's steps still go in order.
+//
 // A hold is recorded by the effect it passes `held`, which the step's
 // owner runs inside its own marks, since the offer has let the step's lock
 // go, and whose record then shows it; so is its lifting, once the step is
@@ -54,22 +68,58 @@ import { type Hold, type StepRef, stepId } from "./model.ts";
 import { now } from "./time.ts";
 
 export type Lane = "now" | "question" | "turn";
+/**
+ * What an offer answers.  `wait`: its owner works on the step away from the
+ * Dispatcher's fiber, as a look at a drive, or its task is busy; the step
+ * stays ready, showing the hold it had, and is offered again once `key`
+ * wakes or, without one, once its owner answers for it (`Answer`).  Until
+ * it answers again, the keys of the hold it shows stay spent, so a woken
+ * key lifts one step at a time, and in the turn lane the steps of its turn
+ * key ordered after it wait behind it, so its order holds.
+ */
 export type Offered =
   | { readonly _tag: "started" }
   | { readonly _tag: "ended" }
-  | { readonly _tag: "hold"; readonly hold: Hold };
+  // `found`: what the offer was given, which its owner keeps across this
+  // hold: the step's next offer is given it again.  An owner's later answer
+  // may keep it the same way.
+  | { readonly _tag: "hold"; readonly hold: Hold; readonly found?: unknown }
+  | { readonly _tag: "wait"; readonly key?: string };
+/**
+ * What an owner answers later, through an offer's `reply`, for a step whose
+ * offer answered `wait` without a key: what its offer would have, or
+ * `again`, to be offered again with `found`, which that offer alone is
+ * given, unless it answers a hold that keeps it.  A reply counts only for the offer it came with: a step withdrawn,
+ * readied again or offered again since takes none, and `found` goes with it.
+ */
+export type Answer =
+  | Exclude<Offered, { readonly _tag: "wait" }>
+  | { readonly _tag: "again"; readonly found: unknown };
+export type Reply = (a: Answer) => Effect.Effect<void>;
 
 interface Entry {
   readonly step: StepRef;
   readonly turn: string;
   readonly lane: Lane;
   readonly order: number; // within its turn key, lowest first
-  readonly fills: boolean; // in the question lane: fills in a question already open
+  // The key it takes turns by: its turn key in the turn lane, its turn
+  // key's fill-in key when it fills in an open question; none otherwise.
+  readonly rotates?: string;
   readonly redo: boolean; // redoes a turn its key already took: starting takes none
   readonly seq: number;
   held?: Hold;
   again?: true; // offered again in the next pass, its hold still shown
   timer?: Fiber.Fiber<void>;
+  // Until it is offered again: the key its `wait` answer named, or `true`
+  // for its owner's answer.
+  waiting?: string | true;
+  askedAt?: number; // the wake count when its last `wait` offer began
+  asked?: number; // which offer its owner's reply counts for
+  early?: Answer; // that reply, given before its offer's answer was taken
+  found?: unknown; // for its next offer, from an `again` answer
+  // The keys it keeps spent from its `wait` answer until it answers again.
+  keeps?: ReadonlyArray<string>;
+  keptAt?: number; // the wake count when it began keeping them
 }
 
 const laneOrder: Readonly<Record<Lane, number>> = { now: 0, question: 1, turn: 2 };
@@ -81,7 +131,9 @@ const JUMP = 5_000_000; // µs
 const monotonic = Effect.map(Clock.monotonicTimeNanos, (ns) => Number(ns / 1000n));
 
 export const makeDispatcher = Effect.fn(function* (
-  offer: (s: StepRef) => Effect.Effect<Offered>,
+  // `found`: what its owner's last `again` answer gave, if anything.
+  // `reply`: its owner's later answer, for a `wait` without a key.
+  offer: (s: StepRef, found: unknown, reply: Reply) => Effect.Effect<Offered>,
   held: (s: StepRef, record: Effect.Effect<void>) => Effect.Effect<void> = (_, record) => record,
 ) {
   const entries = new Map<string, Entry>();
@@ -102,13 +154,42 @@ export const makeDispatcher = Effect.fn(function* (
   const wakes = yield* Queue.unbounded<string | undefined>();
   let seq = 0;
   let turns = 0;
+  // The keys steps that answered `wait` keep spent, each with how many; by
+  // turn key, those steps in the turn lane, which hold back the steps of
+  // theirs ordered after them; and by wait key, the steps waiting on it.
+  const kept = new Map<string, number>();
+  const waitingIn = new Map<string, Set<Entry>>();
+  // By turn key held back, the keys a pass ran with meanwhile, woken or
+  // replayed, which its steps held on them couldn't take: a pass runs with
+  // them once it goes on.
+  const missed = new Map<string, Set<string>>();
+  const miss = (turns: Iterable<string>, ks: Iterable<string>) => {
+    for (const turn of turns) {
+      const m = missed.get(turn) ?? new Set<string>();
+      for (const k of ks) m.add(k);
+      missed.set(turn, m);
+    }
+  };
+  const waiters = new Map<string, Set<Entry>>();
+  const count = (k: string, by: number) => {
+    const n = (kept.get(k) ?? 0) + by;
+    if (n > 0) kept.set(k, n);
+    else kept.delete(k);
+  };
+  const inSet = <K>(m: Map<K, Set<Entry>>, k: K, e: Entry, add: boolean) => {
+    const s = m.get(k) ?? new Set<Entry>();
+    if (add) s.add(e);
+    else s.delete(e);
+    if (s.size > 0) m.set(k, s);
+    else m.delete(k);
+  };
 
+  const rank = (e: Entry) => (e.rotates === undefined ? laneOrder[e.lane] : laneOrder.turn);
   const inOrder = (a: Entry, b: Entry) =>
-    laneOrder[a.lane] - laneOrder[b.lane] ||
-    Number(a.fills) - Number(b.fills) ||
-    (a.lane === "turn"
-      ? (lastTurn.get(a.turn) ?? -1) - (lastTurn.get(b.turn) ?? -1) ||
-        (arrived.get(a.turn) ?? 0) - (arrived.get(b.turn) ?? 0) ||
+    rank(a) - rank(b) ||
+    (a.rotates !== undefined && b.rotates !== undefined
+      ? (lastTurn.get(a.rotates) ?? -1) - (lastTurn.get(b.rotates) ?? -1) ||
+        (arrived.get(a.rotates) ?? 0) - (arrived.get(b.rotates) ?? 0) ||
         a.order - b.order
       : 0) ||
     a.seq - b.seq;
@@ -125,14 +206,16 @@ export const makeDispatcher = Effect.fn(function* (
     return lo;
   };
 
+  // A key steps take turns by (`Entry.rotates`): a turn key, or a turn
+  // key's fill-in key, which no step ever waits in.
   interface TurnKey {
-    readonly turn: string;
+    readonly key: string;
     readonly steps: Entry[]; // by order, then seq
     at: number; // its first step the pass may still offer
   }
   const keyOrder = (a: TurnKey, b: TurnKey) =>
-    (lastTurn.get(a.turn) ?? -1) - (lastTurn.get(b.turn) ?? -1) ||
-    (arrived.get(a.turn) ?? 0) - (arrived.get(b.turn) ?? 0);
+    (lastTurn.get(a.key) ?? -1) - (lastTurn.get(b.key) ?? -1) ||
+    (arrived.get(a.key) ?? 0) - (arrived.get(b.key) ?? 0);
 
   // A pass's order, sorted once when it starts: the steps outside the turn
   // lane, then each turn key's steps, keys in turn order, each list behind
@@ -143,16 +226,16 @@ export const makeDispatcher = Effect.fn(function* (
   // a new sort would.
   const passOrder = (ready: ReadonlyArray<Entry>, offerable: (e: Entry) => boolean) => {
     const sorted = [...ready].sort(inOrder);
-    const fixed = sorted.filter((x) => x.lane !== "turn");
+    const fixed = sorted.filter((x) => x.rotates === undefined);
     const byTurn = new Map<string, TurnKey>();
     const keys: Array<TurnKey> = [];
     for (const x of sorted)
-      if (x.lane === "turn") {
-        const k = byTurn.get(x.turn);
+      if (x.rotates !== undefined) {
+        const k = byTurn.get(x.rotates);
         if (k !== undefined) k.steps.push(x);
         else {
-          const n: TurnKey = { turn: x.turn, steps: [x], at: 0 };
-          byTurn.set(x.turn, n);
+          const n: TurnKey = { key: x.rotates, steps: [x], at: 0 };
+          byTurn.set(x.rotates, n);
           keys.push(n);
         }
       }
@@ -167,9 +250,22 @@ export const makeDispatcher = Effect.fn(function* (
     return {
       first: (): Entry | undefined => {
         for (; fi < fixed.length; fi++) if (offerable(fixed[fi]!)) return fixed[fi];
-        for (; ki < keys.length; ki++) {
-          const k = keys[ki]!;
+        for (let i = ki; i < keys.length; i++) {
+          const k = keys[i]!;
+          // A key a step of which waits offers its steps up to the first
+          // that waits, and the steps that wait once woken: none after.
+          // Only a turn key's steps wait in it.
+          const waiting = waitingIn.get(k.key);
+          if (waiting !== undefined) {
+            const head = [...waiting].sort(inOrder)[0]!;
+            for (let j = k.at; j < k.steps.length && inOrder(k.steps[j]!, head) <= 0; j++)
+              if (offerable(k.steps[j]!)) return k.steps[j];
+            const due = [...waiting].filter(offerable).sort(inOrder)[0];
+            if (due !== undefined) return due;
+            continue;
+          }
           for (; k.at < k.steps.length; k.at++) if (offerable(k.steps[k.at]!)) return k.steps[k.at];
+          if (i === ki) ki++;
         }
         return undefined;
       },
@@ -180,16 +276,16 @@ export const makeDispatcher = Effect.fn(function* (
       },
       // A step readied or reoffered while the pass runs.
       place: (e: Entry) => {
-        if (e.lane !== "turn") {
+        if (e.rotates === undefined) {
           const i = placeOf(fixed, e, inOrder, 0);
           if (fixed[i] !== e) fixed.splice(i, 0, e);
           fi = Math.min(fi, i);
           return;
         }
-        let k = byTurn.get(e.turn);
+        let k = byTurn.get(e.rotates);
         if (k === undefined) {
-          k = { turn: e.turn, steps: [], at: 0 };
-          byTurn.set(e.turn, k);
+          k = { key: e.rotates, steps: [], at: 0 };
+          byTurn.set(e.rotates, k);
         }
         seat(k);
         const i = placeOf(k.steps, e, inOrder, 0);
@@ -199,12 +295,94 @@ export const makeDispatcher = Effect.fn(function* (
     };
   };
   let running:
-    | (ReturnType<typeof passOrder> & { readonly woke: (key: string) => void })
+    | (ReturnType<typeof passOrder> & {
+        readonly woke: (key: string) => void;
+        readonly retry: (e: Entry) => void;
+        readonly spend: (key: string) => void;
+        readonly keys: ReadonlySet<string | undefined>;
+      })
     | undefined;
+  let offers = 0;
   // How many wakes were made, and the count at each key's last: an offer
   // that began before a wake of its hold's key answers a hold already lifted.
   let wakeCount = 0;
   const keyWoke = new Map<string, number>();
+
+  // `e` answered `wait` on `key`, or on its owner's answer, to an offer
+  // begun at `asked` wakes: from its first such answer until it answers
+  // otherwise, it keeps the keys of the hold it shows spent and, in the turn
+  // lane, holds back its turn key's steps ordered after it.
+  const startWait = (e: Entry, key: string | undefined, asked: number) => {
+    e.waiting = key ?? true;
+    e.askedAt = asked;
+    delete e.again;
+    if (key !== undefined) inSet(waiters, key, e, true);
+    if (e.keeps !== undefined) return;
+    e.keeps = e.held?.keys ?? [];
+    e.keptAt = wakeCount;
+    for (const k of e.keeps) count(k, 1);
+    if (e.lane === "turn") {
+      // The rest of the pass's keys, which its turn's other steps can't
+      // take now; those it keeps it frees when it answers.
+      if (!waitingIn.has(e.turn))
+        miss(
+          [e.turn],
+          [...(running?.keys ?? [])].filter(
+            (k): k is string => k !== undefined && !e.keeps!.includes(k),
+          ),
+        );
+      inSet(waitingIn, e.turn, e, true);
+    }
+  };
+  // Its wait key woke, or its owner answered `again`: offered again, the
+  // keys still kept.
+  const endWaiting = (e: Entry) => {
+    if (e.waiting === undefined) return;
+    if (e.waiting !== true) inSet(waiters, e.waiting, e, false);
+    delete e.waiting;
+    e.again = true;
+  };
+  // `e` answered otherwise, with `hold` if a hold, or went: the keys it
+  // kept that `hold` doesn't name again, or that woke meanwhile, wake, so
+  // the steps held on them are offered; its turn key goes on.
+  const endWait = (e: Entry, hold: Hold | undefined) =>
+    Effect.suspend(() => {
+      endWaiting(e);
+      delete e.again;
+      const keeps = e.keeps;
+      if (keeps === undefined) return Effect.void;
+      delete e.keeps;
+      for (const k of keeps) count(k, -1);
+      const goesOn: ReadonlyArray<string> = [];
+      if (e.lane === "turn") {
+        inSet(waitingIn, e.turn, e, false);
+        if (!waitingIn.has(e.turn)) {
+          (goesOn as Array<string>).push(...(missed.get(e.turn) ?? []));
+          missed.delete(e.turn);
+        }
+      }
+      const freed = keeps.filter(
+        (k) => hold?.keys.includes(k) !== true || (keyWoke.get(k) ?? 0) > (e.keptAt ?? 0),
+      );
+      return Effect.andThen(
+        Effect.forEach(freed, (k) => wake(k), { discard: true }),
+        Queue.offerAll(wakes, [undefined, ...goesOn]),
+      );
+    });
+
+  // An event key: lifts the steps held on it and the steps waiting on it.
+  const wake = (key: string) =>
+    Effect.flatMap(now, (at) => {
+      lastWake.set(key, at);
+      keyWoke.set(key, ++wakeCount);
+      miss(waitingIn.keys(), [key]);
+      for (const e of waiters.get(key) ?? []) {
+        endWaiting(e);
+        running?.retry(e);
+      }
+      running?.woke(key);
+      return Queue.offer(wakes, key);
+    });
   // Every write of a key's last turn, so the running pass moves the key.
   const setTurn = (turn: string, last: number | undefined) => {
     if (last === undefined) lastTurn.delete(turn);
@@ -227,6 +405,10 @@ export const makeDispatcher = Effect.fn(function* (
   const pass = (initial: ReadonlySet<string | undefined>) =>
     Effect.gen(function* () {
       const keys = new Set(initial);
+      miss(
+        waitingIn.keys(),
+        [...keys].filter((k): k is string => k !== undefined),
+      );
       const at = yield* now;
       const tried = new Set<string>();
       const spent = new Set<string>();
@@ -234,11 +416,14 @@ export const makeDispatcher = Effect.fn(function* (
       // stay, `spent` only grows and a hold lands only on the step just
       // offered.  A ready or a reoffer, which may lift one, places it in
       // `order` again.
-      const lifted = ({ held: h, again }: Entry) =>
-        again === true ||
-        h === undefined ||
-        (h.until !== undefined && h.until <= at) ||
-        (h.keys.some((k) => keys.has(k)) && !h.keys.every((k) => spent.has(k)));
+      // A step that waits isn't, until its wait key wakes; a key a waiting
+      // step keeps counts as spent.
+      const lifted = ({ held: h, again, waiting }: Entry) =>
+        waiting === undefined &&
+        (again === true ||
+          h === undefined ||
+          (h.until !== undefined && h.until <= at) ||
+          (h.keys.some((k) => keys.has(k)) && !h.keys.every((k) => spent.has(k) || kept.has(k))));
       const order = passOrder([...entries.values()], (x) => {
         const id = stepId(x.step);
         return entries.get(id) === x && !tried.has(id) && lifted(x);
@@ -255,16 +440,52 @@ export const makeDispatcher = Effect.fn(function* (
             order.place(x);
           }
       };
-      running = Object.assign(order, { woke });
+      const retry = (e: Entry) => {
+        tried.delete(stepId(e.step));
+        order.place(e);
+      };
+      const spend = (k: string) => void spent.add(k);
+      running = Object.assign(order, { woke, retry, spend, keys });
       for (;;) {
         const e = order.first();
         if (e === undefined) return;
         const id = stepId(e.step);
         tried.add(id);
         const wakesBefore = wakeCount;
-        const r = yield* offer(e.step);
+        const found = e.found;
+        delete e.found;
+        delete e.early;
+        const asked = ++offers;
+        e.asked = asked;
+        // Taken at once while it waits on it, else when its offer answers;
+        // a withdrawn entry waits on nothing and is offered no more.
+        const reply: Reply = (a) =>
+          Effect.suspend(() => {
+            if (e.asked !== asked) return Effect.void;
+            if (e.waiting === true) return answerTo(e, a);
+            if (e.waiting === undefined) e.early = a;
+            return Effect.void;
+          });
+        const r = yield* offer(e.step, found, reply);
+        const early = e.early;
+        delete e.early;
         // Unless the step was withdrawn or readied again while it was offered.
         const current = entries.get(id) === e;
+        if (r._tag === "wait") {
+          if (!current) continue;
+          // Kept for the offer its key wakes.
+          if (r.key !== undefined && found !== undefined) e.found = found;
+          startWait(e, r.key, wakesBefore);
+          // Its owner answered, or its key woke, since the offer began.
+          if (r.key === undefined) {
+            if (early !== undefined) yield* answerTo(e, early);
+          } else if ((keyWoke.get(r.key) ?? 0) > wakesBefore) {
+            endWaiting(e);
+            retry(e);
+          }
+          continue;
+        }
+        if (current) yield* endWait(e, r._tag === "hold" ? r.hold : undefined);
         if (r._tag === "hold") {
           // A key woken since the offer began lifted this hold before it
           // landed: the step is offered again, and the key spends nothing.
@@ -273,6 +494,7 @@ export const makeDispatcher = Effect.fn(function* (
           // carry a Try now that passes it, which the Dispatcher can't see.
           if (!r.hold.tryNow) for (const k of r.hold.keys) if (!lifted.includes(k)) spent.add(k);
           if (current) yield* hold(e, r.hold);
+          if (current && r.found !== undefined) e.found = r.found;
           if (current && lifted.length > 0) {
             for (const k of lifted) keys.add(k);
             tried.delete(id);
@@ -280,20 +502,52 @@ export const makeDispatcher = Effect.fn(function* (
           }
           continue;
         }
-        if (current) entries.delete(id);
-        // Its hold, if any, is lifted: recorded as a hold is, so the
-        // owner's record stops showing it with the owner's next event.
-        if (!entries.has(id) && lastHolds.has(id))
-          yield* held(
-            e.step,
-            Effect.sync(() => void lastHolds.delete(id)),
-          );
-        if (e.timer !== undefined) yield* Fiber.interrupt(e.timer);
-        if (r._tag === "started" && e.lane === "turn" && !e.redo) {
-          const before = lastTurn.get(e.turn);
-          lastStart.set(e.turn, { step: id, ...(before === undefined ? {} : { before }) });
-          setTurn(e.turn, ++turns);
-        }
+        yield* gone(e, r._tag === "started");
+      }
+    });
+
+  // `e` started, taking its turn key's turn, or ended: no longer ready,
+  // and its hold, if any, lifted: recorded as a hold is, so the owner's
+  // record stops showing it with the owner's next event.
+  const gone = (e: Entry, started: boolean) =>
+    Effect.gen(function* () {
+      const id = stepId(e.step);
+      if (entries.get(id) === e) entries.delete(id);
+      if (!entries.has(id) && lastHolds.has(id))
+        yield* held(
+          e.step,
+          Effect.sync(() => void lastHolds.delete(id)),
+        );
+      if (e.timer !== undefined) yield* Fiber.interrupt(e.timer);
+      if (started && e.rotates !== undefined && !e.redo) {
+        const before = lastTurn.get(e.rotates);
+        lastStart.set(e.rotates, { step: id, ...(before === undefined ? {} : { before }) });
+        setTurn(e.rotates, ++turns);
+      }
+    });
+
+  // Its owner's answer for `e`, which waits on it, taken as its offer's
+  // would have been, the wakes made since that offer began included.
+  const answerTo = (e: Entry, a: Answer) =>
+    Effect.gen(function* () {
+      if (a._tag === "again") {
+        e.found = a.found;
+        endWaiting(e);
+        running?.retry(e);
+        return yield* Queue.offer(wakes, undefined);
+      }
+      yield* endWait(e, a._tag === "hold" ? a.hold : undefined);
+      if (a._tag !== "hold") return yield* gone(e, a._tag === "started");
+      const h = a.hold;
+      if (a.found !== undefined) e.found = a.found;
+      const lifted = h.keys.filter((k) => (keyWoke.get(k) ?? 0) > (e.askedAt ?? 0));
+      if (!h.tryNow) for (const k of h.keys) if (!lifted.includes(k)) running?.spend(k);
+      yield* hold(e, h);
+      // Lifted before it landed: offered again, still showing it.
+      if (lifted.length > 0) {
+        e.again = true;
+        running?.retry(e);
+        yield* Queue.offer(wakes, undefined);
       }
     });
 
@@ -335,6 +589,7 @@ export const makeDispatcher = Effect.fn(function* (
       entries.delete(id);
       if (e?.timer !== undefined) yield* Fiber.interrupt(e.timer);
       lastHolds.delete(id);
+      if (e !== undefined) yield* endWait(e, undefined);
     });
 
   // Wakes batch: everything queued by the time a pass starts goes into it.
@@ -356,7 +611,7 @@ export const makeDispatcher = Effect.fn(function* (
   // shown, as `reoffer` does one.
   const reofferHeld = Effect.suspend(() => {
     for (const e of entries.values())
-      if (e.held !== undefined) {
+      if (e.held !== undefined && e.waiting === undefined) {
         e.again = true;
         running?.place(e);
       }
@@ -384,7 +639,7 @@ export const makeDispatcher = Effect.fn(function* (
     // still under, so neither is escaped that way.
     // `order`: its place among the steps of its turn key, 0 when absent.
     // `fills`: in the question lane, a step that fills in an open question,
-    // such as an entry's probe, which waits behind the steps that open one.
+    // such as an entry's probe, which takes turns with the turn keys.
     // `redoes`: a started step whose turn came to nothing, such as a fetch
     // whose links expired, which this one redoes: its key gets back the
     // place it had before that turn, while no later step of it took one,
@@ -404,18 +659,29 @@ export const makeDispatcher = Effect.fn(function* (
         const id = stepId(step);
         const old = entries.get(id);
         if (old?.timer !== undefined) yield* Fiber.interrupt(old.timer);
-        if (!arrived.has(o.turn)) arrived.set(o.turn, ++seq);
-        const took = lastStart.get(o.turn);
+        if (old !== undefined) {
+          entries.delete(id);
+          yield* endWait(old, o.hold);
+        }
+        const rotates =
+          o.lane === "turn"
+            ? o.turn
+            : o.lane === "question" && o.fills === true
+              ? `${o.turn}\0fills`
+              : undefined;
+        const key = rotates ?? o.turn;
+        if (!arrived.has(key)) arrived.set(key, ++seq);
+        const took = lastStart.get(key);
         if (o.redoes !== undefined && took?.step === stepId(o.redoes)) {
-          setTurn(o.turn, took.before);
-          lastStart.delete(o.turn);
+          setTurn(key, took.before);
+          lastStart.delete(key);
         }
         const e: Entry = {
           step,
           turn: o.turn,
           lane: o.lane,
           order: o.order ?? 0,
-          fills: o.lane === "question" && o.fills === true,
+          ...(rotates === undefined ? {} : { rotates }),
           redo: o.redoes !== undefined,
           seq: old?.seq ?? ++seq,
         };
@@ -435,7 +701,7 @@ export const makeDispatcher = Effect.fn(function* (
     reoffer: (step: StepRef) =>
       Effect.gen(function* () {
         const e = entries.get(stepId(step));
-        if (e?.held === undefined) return;
+        if (e?.held === undefined || e.waiting !== undefined) return;
         e.again = true;
         running?.place(e);
         yield* Queue.offer(wakes, undefined);
@@ -453,13 +719,7 @@ export const makeDispatcher = Effect.fn(function* (
     readyOf: (task: string): ReadonlyArray<StepRef> =>
       [...entries.values()].filter((e) => e.step.task === task).map((e) => e.step),
     // An event key, such as a resource's slot.
-    wake: (key: string) =>
-      Effect.flatMap(now, (at) => {
-        lastWake.set(key, at);
-        keyWoke.set(key, ++wakeCount);
-        running?.woke(key);
-        return Queue.offer(wakes, key);
-      }),
+    wake,
     lastHold: (step: StepRef) =>
       entries.has(stepId(step)) ? lastHolds.get(stepId(step)) : undefined,
     // Its place among the ready steps of its lane, from 1.

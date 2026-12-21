@@ -3,7 +3,7 @@
 // Shows: details, queue.
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";
-import { journey, pasteRow } from "./journey.ts";
+import { journey, pasteRow, pasteLinks } from "./journey.ts";
 import { expect, launch } from "./window.ts";
 
 let browser: Browser;
@@ -12,17 +12,17 @@ beforeAll(async () => {
 });
 afterAll(() => browser?.close());
 
-test("a link pasted again while its row waits for Download is looked up afresh, the new paste replacing the waiting one: typed again it offers Look up, and looked up beside a new link the bar shows the new paste's rows alone", async () => {
+test("a link pasted again while its card waits for Download is looked up afresh, the new paste replacing the waiting one: pasted again its card shows it once more, and looked up beside a new link the bar shows the new paste's rows alone", async () => {
   const { page, a11y } = await journey(browser, "fresh");
   const box = page.getByRole("textbox", { name: "Links to download" });
   const rows = page.getByRole("list", { name: "Pasted links" }).getByRole("listitem");
-  await box.fill("http://fixture.test/item/q001");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/q001");
   await expect(pasteRow(page, "Fixture q001")).toContainText("Looked up, ready to download");
 
-  await box.fill("http://fixture.test/item/q001");
-  await expect(page.getByRole("button", { name: "Look up" })).toBeEnabled();
-  await a11y("a link already pasted, typed again");
+  await pasteLinks(page, "http://fixture.test/item/q001");
+  await expect(pasteRow(page, "Fixture q001")).toContainText("Looked up, ready to download");
+  await expect(box).toHaveValue("http://fixture.test/item/q001");
+  await a11y("a link already pasted, pasted again");
 
   await box.fill("http://fixture.test/item/q001\nhttp://fixture.test/item/q002");
   await box.press("Enter");
@@ -74,14 +74,12 @@ test("a row's Choose… in the paste's pane opens the paste's questions at its l
   await expect(pasteRow(page, "Fixture q001")).toContainText("Looked up, ready to download");
 });
 
-test("a pasted video's Pick formats and files… pane has Add without starting on its Download's arrow, which adds the video paused", async () => {
+test("a pasted video's Choose first… pane has Add without starting on its Download's arrow, which adds the video paused", async () => {
   const { page } = await journey(browser, "fresh");
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("http://fixture.test/item/video");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/video");
   const row = pasteRow(page, "Fixture");
   await expect(row).toContainText("Looked up, ready to download");
-  await row.getByRole("button", { name: "Pick formats and files…", disabled: false }).click();
+  await page.getByRole("button", { name: "Choose first…", disabled: false }).click();
   const pane = page.getByRole("complementary", {
     name: /^(Download details|Choose from the |Download this video)/,
   });
@@ -93,13 +91,9 @@ test("a pasted video's Pick formats and files… pane has Add without starting o
 
 test("a pasted list's chooser keeps only Add without starting on its arrow, and Cmd or Ctrl+Enter from its rows downloads what is ticked, never with nothing ticked", async () => {
   const { page } = await journey(browser, "fresh");
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("http://fixture.test/list/playlist");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/list/playlist");
   await expect(pasteRow(page, "Fixture playlist")).toContainText("Looked up, ready to download");
-  await pasteRow(page, "Fixture playlist")
-    .getByRole("button", { name: /^Open the playlist/ })
-    .click();
+  await page.getByRole("button", { name: "Choose first…" }).click();
   const details = page.getByRole("complementary", {
     name: /^(Download details|Choose from the |Download this video)/,
   });

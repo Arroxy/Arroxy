@@ -1,5 +1,6 @@
-// What a person sends to get help or gives feedback with leaves out the
-// secrets a tool's output carries.  Host's `redact` applies these
+// What a person sends to get help or gives feedback with, and a tool's own
+// words a record keeps (`saidOf`), leave out the secrets a tool's output
+// carries.  Host's `redact` applies these
 // rules to every string of the diagnostics record, after it has read the
 // home folder as `~`; the rules here need no knowledge of this machine.
 //
@@ -176,4 +177,19 @@ export const machineNames = (who: { readonly user?: string; readonly host?: stri
     const named = userAt === undefined ? text : text.replace(userAt, "<user>");
     return hostAt === undefined ? named : named.replace(hostAt, "<host>");
   };
+};
+
+const SAID_CHARS = 300;
+/**
+ * What a record keeps of a tool's own words for an error (an engine error's
+ * `said`), which a site or a file may have put anything in: one line, its
+ * secrets left out (`redactSecrets`), cut to the contract's 300 characters,
+ * counted in code points, so no character's halves are parted.  Nothing
+ * where it passed none on.
+ */
+export const saidOf = (said: string | undefined): string | undefined => {
+  if (said === undefined) return undefined;
+  const words = [...redactSecrets(said).replace(/\s+/g, " ").trim()];
+  if (words.length === 0) return undefined;
+  return words.length > SAID_CHARS ? `${words.slice(0, SAID_CHARS - 1).join("")}…` : words.join("");
 };

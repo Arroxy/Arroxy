@@ -13,16 +13,16 @@ import { tempFolder } from "../src/temp.ts";
 const src = (file: string) =>
   JSON.stringify(pathToFileURL(path.join(import.meta.dirname, "../src", file)).href);
 
-// What the reaper of `folder` says once it is done, by then every daemon it
-// stopped having exited.
+// What the reaper of `folder` says first, by then every daemon it stopped
+// having exited.
 const reaperSays = (folder: string) =>
   new Promise<unknown>((done) => {
     const log = path.join(folder, "reaper.log");
     const check = () => {
-      const line = fs.existsSync(log) ? fs.readFileSync(log, "utf8") : "";
-      if (!line.endsWith("\n")) return;
+      const text = fs.existsSync(log) ? fs.readFileSync(log, "utf8") : "";
+      if (!text.includes("\n")) return;
       watcher.close();
-      done(JSON.parse(line));
+      done(JSON.parse(text.slice(0, text.indexOf("\n"))));
     };
     const watcher = fs.watch(folder, check);
     check();
@@ -75,6 +75,44 @@ it("stops each dev daemon in a reaped folder, a start still under way included, 
   // Asked to stop, so each drained; a killed daemon says neither.
   for (const data of [ready, starting])
     expect(events(data).slice(-2)).toEqual(["stopping", "stopped"]);
+});
+
+// Bug: a start under way in another process the owner started, such as a
+// test's stand-in for the app, took its folder after the reaper had looked,
+// and its daemon ran on after the run.
+it("stops a dev daemon that takes its folder in a reaped folder after the process that tied it is gone", async () => {
+  const folder = tempFolder("reaped-late");
+  const late = path.join(folder, "late", "data");
+  onTestFinished(async () => void (await stopDaemon(late)));
+  // The owner, and a process of its own that starts the daemon only once
+  // the owner is gone, which the pipe from it closing says.
+  const groups = process.platform !== "win32";
+  const owner = spawn(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `import { spawn } from "node:child_process";
+       import { reaped } from ${src("reaper.ts")};
+       reaped(${JSON.stringify(folder)});
+       spawn(process.execPath, ["--input-type=module", "-e", ${JSON.stringify(
+         `import { startDaemon } from ${src("daemon.ts")};
+          process.stdin.once("close", () => void startDaemon(${JSON.stringify(late)}));
+          process.stdin.resume();`,
+       )}], { stdio: ["pipe", "ignore", "inherit"], detached: true }).unref();
+       process.stdout.write("tied\\n");
+       process.stdin.resume();`,
+    ],
+    { stdio: ["pipe", "pipe", "inherit"], detached: groups },
+  );
+  await once(owner.stdout!, "data");
+  if (groups) process.kill(-owner.pid!, "SIGKILL");
+  else owner.kill("SIGKILL");
+  expect(await reaperSays(folder)).toEqual({
+    event: "reaped",
+    stopped: [{ data: late, stopped: "stopped" }],
+  });
+  expect(events(late).slice(-2)).toEqual(["stopping", "stopped"]);
 });
 
 it("says a data folder whose lock can't be read in its log, and stops nothing there", async () => {

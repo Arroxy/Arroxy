@@ -13,7 +13,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "@effect/vitest";
-import { Effect, Stream } from "effect";
+import { Deferred, Effect, Exit, Fiber, Scope, Stream } from "effect";
 import { connect } from "@arroxy/client/node/connect";
 import * as fixture from "@arroxy/fixture-site/site";
 import { type Daemon, startDaemon, tempFolder } from "./daemon.ts";
@@ -29,6 +29,27 @@ const episode = "e1";
 const filtered = ["f1", "f2", "f3"];
 const asked = ["q1", "q2", "q3", "q4", "q5"];
 const paged = ["k1", "k2", "k3", "k4"];
+// A channel's uploads on its Videos and its Shorts tab, newest first,
+// each of its own day.
+const lectures = {
+  videos: [
+    ["lv1", "2026-01-03"],
+    ["lv2", "2026-01-02"],
+    ["lv3", "2026-01-01"],
+  ],
+  shorts: [
+    ["ls1", "2026-02-03"],
+    ["ls2", "2026-02-02"],
+    ["ls3", "2026-02-01"],
+  ],
+} as const;
+// A creator's own uploads at a site whose listing is a playlist, newest
+// first, as a Twitch channel's videos: each of its own day, by one uploader.
+const uploads = [
+  ["u1", "2026-03-03"],
+  ["u2", "2026-03-02"],
+  ["u3", "2026-03-01"],
+] as const;
 let site: fixture.Site;
 let daemon: Daemon;
 let data: string;
@@ -85,6 +106,14 @@ beforeAll(async () => {
       ...filtered.map((id) => ({ ...fixture.item(id), probeStalls: id === "f3" })),
       ...asked,
       ...paged,
+      ...uploads.map(([id, date]) => ({
+        ...fixture.item(id),
+        catalog: { date, uploader: "Creator" },
+      })),
+      ...[...lectures.videos, ...lectures.shorts].map(([id, date]) => ({
+        ...fixture.item(id),
+        catalog: { date },
+      })),
     ].map((x) => (typeof x === "string" ? fixture.item(x) : x)),
     {
       lists: [
@@ -96,6 +125,23 @@ beforeAll(async () => {
           entries: playlist.map((item) => ({ item })),
         },
         ...fixture.channel("ch", { videos: videos.map((item) => ({ item })) }),
+        {
+          id: "up",
+          kind: "playlist",
+          title: "Creator - All Videos sorted by Date",
+          newestFirst: true,
+          entries: uploads.map(([item, date]) => ({ item, date })),
+        },
+        // Its Videos tab lists each row's date, as a feed-like listing does;
+        // its Shorts tab, as YouTube's tabs do through yt-dlp, none.
+        ...fixture.channel(
+          "lec",
+          {
+            videos: lectures.videos.map(([item, date]) => ({ item, date })),
+            shorts: lectures.shorts.map(([item]) => ({ item })),
+          },
+          "Lectures",
+        ),
         {
           id: "rs",
           kind: "playlist",
@@ -317,6 +363,54 @@ describe("a list", () => {
     }),
   );
 
+  // Bug: a channel tab's entries rendered `{place}` empty under Channels,
+  // the type a tab picks, since its level took only a channel's root.
+  it.live(
+    "names a channel's Videos and Shorts tabs' newest entries' {place} by their date numbers, both in one folder named for the channel, not its tabs",
+    () =>
+      Effect.gen(function* () {
+        const folder = tempFolder("lec");
+        for (const tab of ["videos", "shorts"]) {
+          const task = yield* add(fixture.listLink(`lec-${tab}`), {
+            folder,
+            "names.item": "{place:03} - {title} [{id}]",
+            howMany: 2,
+          });
+          expect(yield* settled(task)).toEqual({ done: 3 });
+        }
+        // The tabs' own titles are "Lectures - Videos" and "Lectures - Shorts".
+        expect(fs.readdirSync(folder, { recursive: true }).toSorted()).toEqual([
+          "Lectures",
+          path.join("Lectures", "20260102 - Fixture lv2 [lv2].mp4"),
+          path.join("Lectures", "20260103 - Fixture lv1 [lv1].mp4"),
+          path.join("Lectures", "20260202 - Fixture ls2 [ls2].mp4"),
+          path.join("Lectures", "20260203 - Fixture ls1 [ls1].mp4"),
+        ]);
+      }),
+  );
+
+  // Bug: a creator's uploads listed as a newest-first playlist, which no
+  // level of Channels files under, named its entries with no place.
+  it.live(
+    "names a newest-first playlist's newest entries' {place} by their date numbers under Channels, in their uploader's folder as before",
+    () =>
+      Effect.gen(function* () {
+        const folder = tempFolder("up");
+        const task = yield* add(fixture.listLink("up"), {
+          folder,
+          libraryType: "channels",
+          "names.item": "{place:03} - {title} [{id}]",
+          howMany: 2,
+        });
+        expect(yield* settled(task)).toEqual({ done: 3 });
+        expect(fs.readdirSync(folder, { recursive: true }).toSorted()).toEqual([
+          "Creator",
+          path.join("Creator", "20260302 - Fixture u2 [u2].mp4"),
+          path.join("Creator", "20260303 - Fixture u1 [u1].mp4"),
+        ]);
+      }),
+  );
+
   it.live("walks on across a daemon restart", () =>
     Effect.gen(function* () {
       // A date filter its listing can't judge: each entry gets an entry probe.
@@ -476,6 +570,43 @@ describe("a list's question", () => {
       expect(listings()).toBe(listed);
       yield* answer(after, { keep: [{ from: 1, to: 3 }] }, "cli");
       expect(yield* settled(task)).toEqual({ done: 4 });
+    }),
+  );
+});
+
+describe("a watch look-up", () => {
+  it.live("goes with the connection that made it, which another connection sees leave", () =>
+    Effect.gen(function* () {
+      const window = yield* Scope.make();
+      const watcher = yield* Scope.make();
+      const sees = yield* Deferred.make<void>();
+      const left = yield* Deferred.make<void>();
+      const a = yield* connect(data, "renderer").pipe(Scope.provide(window));
+      const added = (yield* a.call("add", {
+        inputs: [{ _tag: "link", url: fixture.link("q1") }],
+        choices: { itemOrList: "ask", "*": "ask" },
+        facts: { lookUp: true, holder: "watch" },
+      })) as Obj;
+      const ref = added["tasks"][0].ref as Obj;
+      const b = yield* connect(data, "cli").pipe(Scope.provide(watcher));
+      const reading = yield* Effect.forkChild(
+        b.watch({ of: ref }).pipe(
+          Stream.runForEach((e) => {
+            const event = e as Obj;
+            return event["_tag"] === "record"
+              ? Deferred.succeed(sees, undefined)
+              : event["_tag"] === "left"
+                ? Deferred.succeed(left, undefined)
+                : Effect.void;
+          }),
+        ),
+      );
+      yield* Deferred.await(sees);
+      yield* Scope.close(window, Exit.void);
+      yield* Deferred.await(left);
+      expect(yield* Deferred.isDone(left)).toBe(true);
+      yield* Fiber.interrupt(reading);
+      yield* Scope.close(watcher, Exit.void);
     }),
   );
 });

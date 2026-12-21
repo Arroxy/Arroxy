@@ -1,6 +1,6 @@
 // A coming feature's preview page: what it will do, when, and the ways on.
 // It is a page like any screen's, never a disabled one. "I want this" sends
-// the person's vote to Arroxy's makers as a feedback report (view/votes.ts),
+// the person's vote to Arroxy's makers, which the core sends (view/votes.ts),
 // and only after they have said yes to what the vote carries (its feature's
 // name beside the app and machine line every report has, no diagnostics, no
 // contact), here or once for all with "Don't ask again"; it then says it was
@@ -16,7 +16,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useText } from "@/i18n";
 import { COMING, comingOf, inStage } from "@/view/coming";
 import type { At, Screen } from "@/view/nav";
-import { setAskBefore, useSendVote, useVotes, useVoting } from "@/view/votes";
+import { setAskBefore, useSendVote, useVotes, useVoting, voteKey } from "@/view/votes";
 
 type Vote = "idle" | "asking" | "sending" | "failed";
 
@@ -55,13 +55,13 @@ function WantThis({
   }, [vote]);
   const go_ = (stop: boolean) => {
     setVote("sending");
-    void send(id).then((went) => {
-      if (went && stop) setAskBefore(false);
-      if (live.current && !went) setVote("failed");
+    void send({ kind: "feature", id }).then((end) => {
+      if (end === "went" && stop) setAskBefore(false);
+      if (live.current && end !== "went") setVote("failed");
     });
   };
   if (!voting) return null;
-  if (sent.includes(id))
+  if (sent.includes(voteKey({ kind: "feature", id })))
     return (
       <div className="flex flex-col gap-2">
         <p role="status" className="flex items-center gap-2 text-sm">
@@ -69,13 +69,9 @@ function WantThis({
           {x.t("coming.vote.noted")}
         </p>
         {ask ? null : (
-          <p className="flex flex-col items-start gap-1 border-s ps-3 text-xs text-muted-foreground">
+          <p className="flex flex-col items-start gap-2 border-s ps-3 text-xs text-muted-foreground">
             {x.t("coming.vote.offNote")}
-            <Button
-              variant="link"
-              className="h-auto p-0 text-xs font-normal text-inherit underline"
-              onClick={() => go("settings")}
-            >
+            <Button variant="outline" size="xs" onClick={() => go("settings")}>
               {x.t("coming.vote.openSettings")}
             </Button>
           </p>
@@ -88,7 +84,7 @@ function WantThis({
         <Button
           ref={want}
           variant="outline"
-          disabled={vote === "sending" || sending.includes(id)}
+          disabled={vote === "sending" || sending.includes(voteKey({ kind: "feature", id }))}
           onClick={() => {
             if (ask) {
               asked.current = true;

@@ -39,6 +39,8 @@
 // height picked and converts it, never a lower stream in the codec; and
 // H.264's AAC makes no notice: the planner converts a sound that isn't.
 //
+// The height cap holds a picture's size (`pictureSize`), its shorter side.
+//
 // Why: saving a task's values as a profile never changes its file, a TV
 // that plays no HDR gets SDR, `auto` avoids HDR on a screen Arroxy can't
 // see without costing any height, and the explanation can't drift from the
@@ -105,6 +107,18 @@ interface Criterion {
   readonly outsideRule?: true;
 }
 
+/**
+ * A picture's size, the height a cap holds it to and `{n}p` names: its
+ * shorter side, as players name it, so a 720 by 1280 portrait video is
+ * 720p and fits a 1080 cap as a 1280 by 720 one does.  Its height where it
+ * doesn't say its width; none where it doesn't say its height.
+ */
+export const pictureSize = (p: {
+  readonly width?: number | undefined;
+  readonly height?: number | undefined;
+}): number | undefined =>
+  p.height === undefined || p.width === undefined ? p.height : Math.min(p.width, p.height);
+
 const within = (v: number | undefined, cap: number, unknown: number) =>
   v === undefined ? unknown : v <= cap ? 1 : 0;
 // At or under the cap, the highest; above it, the closest; unknown, last.
@@ -155,8 +169,8 @@ const picture = (rule: Rule, target: Container | undefined): ReadonlyArray<Crite
         {
           code: "height_cap" as const,
           choice: "quality.height",
-          score: (f: Format) => within(f.height, rule.height!, 0),
-          reads: (f: Format) => f.height,
+          score: (f: Format) => within(pictureSize(f), rule.height!, 0),
+          reads: (f: Format) => pictureSize(f),
           full: 1,
           ...honored(rule, "quality.height", "always"),
         },
@@ -164,8 +178,8 @@ const picture = (rule: Rule, target: Container | undefined): ReadonlyArray<Crite
   {
     code: "height" as const,
     choice: "quality.height",
-    score: (f) => toward(f.height, rule.height),
-    reads: (f) => f.height,
+    score: (f) => toward(pictureSize(f), rule.height),
+    reads: (f) => pictureSize(f),
     ...(rule.height === undefined ? {} : honored(rule, "quality.height", "under_cap")),
   },
   ...(rule.hdr === "prefer"

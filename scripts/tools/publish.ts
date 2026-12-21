@@ -34,6 +34,7 @@
 import { spawn } from "node:child_process";
 import * as crypto from "node:crypto";
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import { decodeList, fileOf, type Manifest } from "../../packages/manifest/src/manifest.ts";
@@ -352,9 +353,14 @@ if (import.meta.main) {
             ],
             {
               stdio: "inherit",
-              env: Object.fromEntries(
-                Object.entries(process.env).filter(([k]) => BUILD_ENV.test(k)),
-              ),
+              env: {
+                ...Object.fromEntries(
+                  Object.entries(process.env).filter(([k]) => BUILD_ENV.test(k)),
+                ),
+                // A thread for each archive build.ts packs at once, one per
+                // core, and a few for its file reads; libuv starts 4.
+                UV_THREADPOOL_SIZE: String(os.availableParallelism() + 4),
+              },
             },
           );
           build.on("error", reject);

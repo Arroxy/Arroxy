@@ -28,11 +28,27 @@ export const reachOf = (): Reach => {
       prover: shell.prover,
       translated: shell.translated,
       client: "renderer",
+      language: navigator.language,
     };
   const scheme = location.protocol === "https:" ? "wss:" : "ws:";
   return {
     endpoint: async () => `${scheme}//${location.host}/core/socket`,
     prover: sameOriginProver,
     client: "renderer",
+    language: navigator.language,
   };
+};
+
+/**
+ * Where this window reads the core's playback paths (`/play/…`) from: beside
+ * the endpoint it reaches the core at, over HTTP: the daemon's own loopback
+ * server in the desktop app, and the dev server's same-origin `/core/` in a
+ * browser (`dev/core.ts`); none while the app's daemon names no endpoint.
+ */
+export const playBase = async (): Promise<URL | undefined> => {
+  const at = await reachOf().endpoint();
+  if (typeof at !== "string") return undefined;
+  const u = new URL(".", at);
+  u.protocol = u.protocol === "wss:" ? "https:" : "http:";
+  return u;
 };

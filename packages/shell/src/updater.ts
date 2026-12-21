@@ -17,7 +17,8 @@ import type { WriteReport } from "@arroxy/contract/calls";
 import type { Read } from "@arroxy/contract/codec";
 import { actions, type notices } from "@arroxy/contract/codes";
 import type { QueueRecord, updateStates } from "@arroxy/contract/records";
-import { say } from "./say.ts";
+import { text } from "@arroxy/client/text";
+import { say, translate } from "./say.ts";
 
 /** The part of electron-updater's `AppUpdater` the shell uses. */
 export interface AutoUpdater {
@@ -220,7 +221,8 @@ export const makeUpdater = (
         else if (began && u.state === offered) {
           // Back to offered: the core's notice says why it failed.
           const failed = q.notices.find((n) => n.code === notDownloaded);
-          if (failed !== undefined) done(() => reject(new Error(failed.message)));
+          if (failed !== undefined)
+            done(() => reject(new Error(text(translate(), "notice", failed))));
           else stoppedNow();
         }
       };

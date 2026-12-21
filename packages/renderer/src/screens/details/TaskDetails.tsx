@@ -49,7 +49,10 @@ import {
   titleOf,
   waitOf,
 } from "@/view/task";
-import { useAct, useActionText, useReveal } from "@/view/action";
+import { useAct, useActionText, useOpenFile, useReveal, useTellReport } from "@/view/action";
+import { useDoubleClick } from "@/components/list-grid";
+import { unsavedBy, unsavedToast, useUnsavedText } from "@/view/refused";
+import { describedByHeld, heldWhy, heldWhyId, isHeld } from "@/view/held";
 import { siteLinkOf } from "@/view/link";
 import { NoticeLine } from "@/components/notice";
 import { CodedText, PathEnd, PathText, PlaceText, TaskTitle } from "@/components/coded";
@@ -210,19 +213,25 @@ export function TaskDetails({
     <>
       {a.code === "show_folder" ? <FolderOpen aria-hidden /> : null}
       {a.code === "open_file" ? <Play aria-hidden /> : null}
-      {a.reach && a.code === "resume_add"
-        ? x.t("queue.resumeReaches", { label: label(a), count: a.reach.count })
-        : label(a)}
+      {label(a)}
     </>
   );
   const more = (as: ReadonlyArray<Action>): More[] =>
-    as.map((a) => ({ key: a.code, label: named(a), onClick: () => act(a), ends: !!a.deletes }));
+    as.map((a) => ({
+      key: a.code,
+      label: named(a),
+      onClick: () => act(a),
+      ends: !!a.deletes,
+      disabled: isHeld(a),
+    }));
   const ownFoot: PaneFoot | undefined = main
     ? {
         actions: (
           <SplitButton
             label={named(main)}
             onClick={() => act(main)}
+            disabled={isHeld(main)}
+            describedBy={describedByHeld(main)}
             quiet={!!main.deletes || fix !== undefined}
             moreLabel={x.t("pane.more")}
             more={more(rest)}
@@ -391,13 +400,17 @@ export function TaskDetails({
                 <CodedText kind="failure" c={t.state.failure} />
               </bdi>
             </p>
-            {failureHelp ? <p className="text-muted-foreground">{failureHelp}</p> : null}
+            {failureHelp ? (
+              <p className="text-muted-foreground [overflow-wrap:anywhere]">{failureHelp}</p>
+            ) : null}
             {triedList}
             {cardFix ? (
               <div>
                 <SplitButton
                   label={named(cardFix)}
                   onClick={() => act(cardFix)}
+                  disabled={isHeld(cardFix)}
+                  describedBy={describedByHeld(cardFix)}
                   moreLabel={x.t("pane.more")}
                   more={more(otherCardFixes)}
                 />
@@ -428,6 +441,8 @@ export function TaskDetails({
                 <SplitButton
                   label={named(fix)}
                   onClick={() => act(fix)}
+                  disabled={isHeld(fix)}
+                  describedBy={describedByHeld(fix)}
                   moreLabel={x.t("pane.more")}
                   more={more(otherFixes)}
                 />
@@ -456,6 +471,13 @@ export function TaskDetails({
               place: origin.numbers.place,
               list: list ? titleOf(list) : x.t("queue.aList"),
             })}
+          </p>
+        ) : null}
+        {[...ordered, ...cardFixes, ...holdActions, ...t.notices.flatMap((n) => n.actions)].some(
+          isHeld,
+        ) ? (
+          <p id={heldWhyId} className="text-xs text-muted-foreground">
+            {x.code("skip", heldWhy)}
           </p>
         ) : null}
         {t.notices.map((n) => (
@@ -513,22 +535,41 @@ export function TaskDetails({
 function Files({ t }: { t: Task }) {
   const x = useText();
   const reveal = useReveal();
-  if (t.summary?.list)
-    return <p className="text-xs text-muted-foreground">{x.t("details.listFiles")}</p>;
-  if (!t.outputs.length)
-    return <p className="text-xs text-muted-foreground">{x.t("details.noFiles")}</p>;
-  const names = new Intl.DisplayNames([x.lang], { type: "language" });
+  const file = useOpenFile();
   // Where the core no longer finds the main output's files, its row says so,
   // with its whole path and nothing to show in a folder. The state is the
   // result's, which its main output decides, so extras keep theirs.
   const gone = filesGone(t);
+  const lostOf = (o: Task["outputs"][number]) =>
+    o.state === "delivered" && o.required && gone !== undefined;
+  // A file's row double-clicked answers as its download's row does: the main
+  // file, the one the download's Open and Show in folder are for; an extra,
+  // such as subtitles, shows in its folder, its one action, with Cmd/Ctrl or not.
+  const double = useDoubleClick((mod, at) => {
+    const o = t.outputs[Number(at.closest<HTMLElement>("[data-output]")?.dataset["output"])];
+    const path = o?.files[0];
+    if (o === undefined || o.state !== "delivered" || path === undefined) return;
+    if (o.required) file.open(t, mod ? "folder" : "file");
+    else void reveal(path);
+  });
+  if (t.summary?.list)
+    return <p className="text-xs text-muted-foreground">{x.t("details.listFiles")}</p>;
+  if (!t.outputs.length)
+    return <p className="text-xs text-muted-foreground">{x.t("details.noFiles")}</p>;
   return (
-    <ul className="flex flex-col gap-1 text-sm">
-      {t.outputs.map((o) => {
-        const lost = o.state === "delivered" && o.required && gone !== undefined;
+    <ul
+      className="flex flex-col gap-1 text-sm"
+      {...double}
+      // A double-click opens a file rather than selecting a word of its path,
+      // which a drag or a triple-click still selects.
+      onMouseDown={(e) => e.detail === 2 && e.preventDefault()}
+    >
+      {t.outputs.map((o, i) => {
+        const lost = lostOf(o);
         return (
           <li
             key={`${o.output}-${o.part ?? ""}-${o.language ?? ""}`}
+            data-output={i}
             className="flex items-start gap-2 rounded-md px-2 py-1.5 hover:bg-muted/60"
           >
             {lost ? (
@@ -543,7 +584,7 @@ function Files({ t }: { t: Task }) {
             )}
             <span className="min-w-0 flex-1">
               <span>
-                {outputText(x.t, o.output, o.language ? (names.of(o.language) ?? o.language) : "")}
+                {outputText(x.t, o.output, o.language ? x.name.language(o.language) : "")}
               </span>
               {!o.required ? (
                 <span className="ms-1.5 text-xs text-muted-foreground">{x.t("details.extra")}</span>
@@ -663,10 +704,18 @@ function Choices({ t, onChange, back }: { t: Task; onChange: () => void; back: b
   const name = (k: Key) => x.t(codeKey("value", `ChoiceKey.${k}`), { defaultValue: k });
   // Clear takes its own button away: focus goes on to Change.
   const changeRef = useRef<HTMLButtonElement>(null);
+  const tell = useTellReport();
   const clear = (k: Key) =>
     void s
       .edit([{ ref: t.ref, patch: { choices: { [k]: null } }, revision: t.revision } as never])
-      .then(() => changeRef.current?.focus());
+      .then(
+        (r) => {
+          const told = tell(r);
+          if (told === "made") changeRef.current?.focus();
+          else if (told !== "offered") s.toast(unsavedToast(told));
+        },
+        (e: unknown) => s.toast(unsavedToast(unsavedBy(e))),
+      );
   return (
     <div className="flex flex-col gap-2">
       <SaveOffer
@@ -685,9 +734,9 @@ function Choices({ t, onChange, back }: { t: Task; onChange: () => void; back: b
               </span>
               {inheritProfile ? (
                 <Button
-                  variant="link"
+                  variant="outline"
                   size="xs"
-                  className="px-0"
+                  className="mt-1"
                   onClick={() => void run(inheritProfile, [])}
                 >
                   {label(inheritProfile)}
@@ -796,6 +845,9 @@ function ChoicesEditor({
 }) {
   const x = useText();
   const s = useStore();
+  const tell = useTellReport();
+  const unsavedText = useUnsavedText();
+  const [problem, setProblem] = useState<ReactNode>();
   const layerName = useLayerName(s.profiles.find((r) => r.ref.key === t.readsProfile));
   const makeDefault = useMakeDefault(t.profileActions);
   // The download's own values as the editor opened, so a change made
@@ -863,11 +915,17 @@ function ChoicesEditor({
     </div>,
     {
       // The scope stays in sight while the editor scrolls.
-      note: [
-        ...(changeCount ? [x.t("details.changes", { count: changeCount })] : []),
-        x.t(codeKey("value", `ChoicesReach.${t.choicesReach}`)),
-        ...costs,
-      ].join(" · "),
+      note: problem ? (
+        <span role="alert" className="text-destructive">
+          {problem}
+        </span>
+      ) : (
+        [
+          ...(changeCount ? [x.t("details.changes", { count: changeCount })] : []),
+          x.t(codeKey("value", `ChoicesReach.${t.choicesReach}`)),
+          ...costs,
+        ].join(" · ")
+      ),
       actions: (
         <>
           <Button variant="outline" onClick={onDone}>
@@ -875,7 +933,19 @@ function ChoicesEditor({
           </Button>
           <Button
             disabled={changeCount === 0}
-            onClick={() => void s.edit([change as never]).then(onDone)}
+            // One not made says why under the change, which stays open, unless
+            // a toast offers to make it all the same.
+            onClick={() => {
+              setProblem(undefined);
+              void s.edit([change as never]).then(
+                (r) => {
+                  const told = tell(r);
+                  if (told === "made" || told === "offered") onDone();
+                  else setProblem(unsavedText(told));
+                },
+                (e: unknown) => setProblem(unsavedText(unsavedBy(e))),
+              );
+            }}
           >
             {x.t("common.apply")}
           </Button>

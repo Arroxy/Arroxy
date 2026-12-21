@@ -8,8 +8,8 @@
 // needs no entry; then the English the core serves, then the key, so
 // an older client names a newer core's sites.  The core serves them on its
 // schema record, which `namesQuery` asks for alone; the sites Explore's
-// Home offers, which an older core refuses, `popularQuery` asks for on its
-// own, so that refusal costs only them.  Browser-safe.
+// Home offers, which only Explore needs, `popularQuery` asks for on its
+// own.  Browser-safe.
 
 import { BUILT_IN_PREFIX } from "@arroxy/contract/base";
 import { Effect } from "effect";
@@ -28,6 +28,11 @@ export type Names = {
   readonly places: ReadonlyMap<string, string>;
   /** The core user's home folder as the core's computer writes it; none from a core that serves none. */
   readonly home?: string;
+  /**
+   * The areas the core turns off (`@arroxy/contract/areas`), whose screens a
+   * client leaves out; unknown, so every one left out, until a core answers.
+   */
+  readonly off?: ReadonlySet<string>;
   /**
    * What each profile is named by, by key (`profileNames`), which
    * `Namer.profile` words when it is shown.  The schema serves none, so a
@@ -49,7 +54,7 @@ export const noNames: Names = {
 /** The `find` that asks a core for its names alone (about 1 KB, not the whole schema). */
 export const namesQuery = {
   of: { _tag: "schema" },
-  fields: ["sites", "tools", "engines", "places", "home"],
+  fields: ["sites", "tools", "engines", "places", "home", "off"],
 } as const;
 
 /**
@@ -99,6 +104,7 @@ export const names = (answer: unknown): Names => {
       list("places").flatMap((s) => (strings(s, "place", "path") ? [[s["place"], s["path"]]] : [])),
     ) as Names["places"],
     ...(isObj(from) && typeof from["home"] === "string" ? { home: from["home"] } : {}),
+    off: new Set(list("off").filter((a): a is string => typeof a === "string")),
     profiles: new Map(),
   };
 };
@@ -186,8 +192,8 @@ export type HomeSite = { readonly site: string; readonly name: string; readonly 
 export const popularQuery = { of: { _tag: "schema" }, fields: ["popular"] } as const;
 
 /**
- * The sites in `popularQuery`'s answer, in the core's order; none from a
- * core that serves none, and an entry it can't read is left out.
+ * The sites in `popularQuery`'s answer, in the core's order; none from an
+ * answer without them, and an entry it can't read is left out.
  */
 export const popular = (answer: unknown): ReadonlyArray<HomeSite> => {
   const page =
@@ -207,7 +213,7 @@ export const usesQuery = { of: { _tag: "schema" }, fields: ["uses"] } as const;
 /**
  * The choices that can act on what each kind makes, from `usesQuery`'s
  * answer: a kind's choice set, absent for a kind the core lists none for,
- * and for every kind from a core older than the field, which shows every choice.
+ * which shows every choice.
  */
 export const kindUses = (answer: unknown): ReadonlyMap<string, ReadonlySet<string>> => {
   const page =
@@ -231,8 +237,7 @@ export type Namer = {
    * The page that visits a site: the core's for a site with a rule, the
    * root of a generic site's host, which its key is (`nas.` for a host of
    * one label); none for a site no person visits, as SponsorBlock's API, a
-   * key with no dot that no rule has, as BitTorrent's, or a site with a rule
-   * an older core serves no home for.
+   * key with no dot that no rule has, as BitTorrent's.
    */
   readonly home: (key: string) => string | undefined;
   /**
@@ -264,7 +269,11 @@ export type Namer = {
   readonly place: (place: string) => string;
   /** The usual places the core serves a folder for, in its order: what a place picker lists. */
   readonly places: ReadonlyArray<string>;
-  /** A language by its BCP 47 tag, such as `en`, as English; a tag it can't name, as itself. */
+  /**
+   * A language by its BCP 47 tag, such as `en`, as English; one the
+   * runtime has no name for (`knownLanguage`) in words that show its tag:
+   * Language "mfe"; a tag that isn't well-formed, as itself (`languageWords`).
+   */
   readonly language: (tag: string) => string;
   /** Words as one list, such as "English and French". */
   readonly list: (words: ReadonlyArray<string>) => string;
@@ -274,6 +283,47 @@ export type Namer = {
   readonly bytes: (n: number) => string;
   /** A subtitle track by its language and who made it: "German by people", "English made automatically". */
   readonly track: (track: { readonly language?: string; readonly automatic?: boolean }) => string;
+};
+
+/**
+ * A language's name in `lang`'s words, by its BCP 47 tag, as the runtime's
+ * `Intl` holds it; undefined for a tag it has no name for, as the desktop
+ * app's trimmed ICU has none for `aa` or `mfe`, and for one that isn't
+ * well-formed.
+ */
+export const knownLanguage = (lang: string): ((tag: string) => string | undefined) => {
+  const names = new Intl.DisplayNames([lang], { type: "language", fallback: "none" });
+  return (tag) => {
+    try {
+      return names.of(tag);
+    } catch {
+      return undefined;
+    }
+  };
+};
+
+const wellFormed = (tag: string): boolean => {
+  try {
+    Intl.getCanonicalLocales(tag);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * How every client words a language, by its BCP 47 tag, in `lang` through
+ * `t`: its name (`knownLanguage`); one the runtime has no name for in words
+ * that show its tag, Language "mfe"; a tag that isn't well-formed, which
+ * names no language, as itself.
+ */
+export const languageWords = (t: Translate, lang: string): ((tag: string) => string) => {
+  const known = knownLanguage(lang);
+  return (tag) =>
+    known(tag) ??
+    (wellFormed(tag)
+      ? t("code.language.unnamed", { code: tag, defaultValue: `Language \u201c${tag}\u201d` })
+      : tag);
 };
 
 /** `n`'s names through `t`, whose words are in `lang`, the language lists and languages read in. */
@@ -291,18 +341,11 @@ export const namer = (t: Translate, n: Names, lang = "en"): Namer => {
       : key;
   };
   const browserOf = (id: string) => t(`code.browser.${id}`, { defaultValue: id });
-  const languages = new Intl.DisplayNames([lang], { type: "language", fallback: "code" });
+  const languageOf = languageWords(t, lang);
   const lists = new Intl.ListFormat(lang, { type: "conjunction" });
   const alternatives = new Intl.ListFormat(lang, { type: "disjunction" });
   return {
-    language: (tag) => {
-      try {
-        return languages.of(tag) ?? tag;
-      } catch {
-        // Not a well-formed tag.
-        return tag;
-      }
-    },
+    language: languageOf,
     list: (words) => lists.format(words),
     either: (words) => alternatives.format(words),
     bytes: (n) => formatBytes(lang, n),
@@ -310,13 +353,7 @@ export const namer = (t: Translate, n: Names, lang = "en"): Namer => {
       const named =
         language === undefined
           ? t("code.subtitle_track.unknown", { defaultValue: "a language the site doesn't name" })
-          : (() => {
-              try {
-                return languages.of(language) ?? language;
-              } catch {
-                return language;
-              }
-            })();
+          : languageOf(language);
       return automatic === true
         ? t("code.subtitle_track.automatic", {
             language: named,

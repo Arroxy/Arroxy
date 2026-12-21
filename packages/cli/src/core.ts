@@ -8,7 +8,7 @@
 // Daemon, "Lifetime"); run from a checkout or a server, it only reports.
 
 import * as path from "node:path";
-import { Effect } from "effect";
+import { Context, Effect } from "effect";
 import {
   appExecutable,
   connect,
@@ -19,10 +19,10 @@ import {
 } from "@arroxy/client/node/connect";
 import { commandLine, shellWord } from "@arroxy/os/commandLine";
 import { checkout, defaultDataFolder, userDataFolder } from "@arroxy/os/dataFolder";
-import { bootFailureText, type ConnectError } from "@arroxy/client/session";
+import { bootFailureText, type ConnectError, connectFailureText } from "@arroxy/client/session";
 import { emit, Exit, exitCodes, stderr } from "./out.ts";
 import { say, wordsFor } from "./say.ts";
-import { plainWording } from "./words.ts";
+import { catalogWords } from "@arroxy/client/text";
 
 export const dataFolder = () => defaultDataFolder(checkout);
 
@@ -67,21 +67,25 @@ export const cliCommand = (root: string, folder: string, args: ReadonlyArray<str
     : `ARROXY_DATA=${shellWord(data)} ${cli}`;
 };
 
-// The app starts only this user's daemon; a checkout starts any.
-const startHint = (folder: string) =>
-  checkout !== undefined
-    ? say("core.startDevDaemon", { command: devCommand(checkout, "start", folder) })
-    : path.resolve(folder) === userDataFolder()
-      ? say("core.openApp")
-      : say("core.startCoreForFolder", { folder });
+// How to start a core for `folder`.  The app starts only this user's
+// daemon; a checkout starts any; a run that opens the app when no core runs,
+// and so far only looked (`startsOnCommand`), starts one with a command.
+const startHint = (folder: string, startsOnCommand: boolean) =>
+  startsOnCommand
+    ? say("core.commandStarts", { command: "arroxy task list", help: "arroxy --help" })
+    : checkout !== undefined
+      ? say("core.startDevDaemon", { command: devCommand(checkout, "start", folder) })
+      : path.resolve(folder) === userDataFolder()
+        ? say("core.openApp")
+        : say("core.startCoreForFolder", { folder });
 
 // How out of a core whose start failed, once its cause is fixed: a new
 // start where it ended, else the user's Restart, or a stop and a new
 // start.  The CLI never replaces a failed core itself (ARCHITECTURE.md,
 // Daemon, "Startup state"), and only a newer Arroxy replaces a newer one's.
-const restartHint = (e: ConnectError, folder: string) =>
+const restartHint = (e: ConnectError, folder: string, startsOnCommand: boolean) =>
   e.code !== "refused"
-    ? say("core.fixThenStart", { hint: startHint(folder) })
+    ? say("core.fixThenStart", { hint: startHint(folder, startsOnCommand) })
     : offersFor(e) === "newer"
       ? say("core.newerStarted")
       : checkout !== undefined
@@ -96,37 +100,39 @@ const restartHint = (e: ConnectError, folder: string) =>
 const lines = (...parts: ReadonlyArray<string>) => parts.join("\n");
 
 // Why no core answered, and what to do about it, for a person.
-const why = (e: ConnectError, folder: string) =>
+const why = (e: ConnectError, folder: string, startsOnCommand: boolean) =>
   e.failure !== undefined
     ? lines(
-        say("core.couldntStart", { cause: bootFailureText(wordsFor(), e.failure) }),
-        restartHint(e, folder),
+        say("core.couldntStart", { cause: bootFailureText(e.failure, catalogWords(wordsFor())) }),
+        restartHint(e, folder, startsOnCommand),
       )
     : e.code === "not_started" && e.noDisplay === true
       ? lines(say("core.noDisplay"), say("core.openApp"))
-      : e.code === "not_started"
-        ? lines(say("core.notStarted", { message: e.message }), say("core.openToSee"))
-        : e.code === "none_running" || e.code === "unreachable"
-          ? lines(say("core.noneRunning"), startHint(folder))
-          : e.refused?.code === "not_ready" && e.refused.params?.["state"] === "stopping"
-            ? lines(say("core.stopping"), say("core.onceStopped", { hint: startHint(folder) }))
-            : e.code === "not_answering"
-              ? lines(say("core.notAnswering", { message: e.message }), say("core.forceStopHint"))
-              : e.code === "closed"
-                ? say("core.closed", { message: e.message })
-                : e.code === "unreadable_frame"
-                  ? say("core.unreadableFrame")
-                  : e.code === "unexpected_frame"
-                    ? lines(
-                        say("core.unexpectedFrame", { message: e.message }),
-                        say("core.forceStopHint"),
-                      )
-                    : say("core.noSession", {
-                        reason:
-                          e.refused === undefined
-                            ? e.message
-                            : plainWording.code("handshake_refusal", e.refused),
-                      });
+      : e.code === "not_started" && e.quarantined === true
+        ? say("core.quarantined")
+        : e.code === "not_started"
+          ? lines(connectFailureText(wordsFor(), e), say("core.openToSee"))
+          : e.code === "none_running" || e.code === "unreachable"
+            ? lines(say("core.noneRunning"), startHint(folder, startsOnCommand))
+            : e.refused?.code === "contract_mismatch"
+              ? lines(
+                  connectFailureText(wordsFor(), e),
+                  say(e.refused.older === "client" ? "core.olderCommand" : "core.olderCore"),
+                )
+              : e.refused?.code === "not_ready" && e.refused.params?.["state"] === "stopping"
+                ? lines(
+                    say("core.stopping"),
+                    say("core.onceStopped", { hint: startHint(folder, startsOnCommand) }),
+                  )
+                : e.code === "not_answering"
+                  ? lines(connectFailureText(wordsFor(), e), say("core.forceStopHint"))
+                  : e.code === "closed"
+                    ? connectFailureText(wordsFor(), e)
+                    : e.code === "unreadable_frame"
+                      ? say("core.unreadableFrame")
+                      : e.code === "unexpected_frame"
+                        ? lines(connectFailureText(wordsFor(), e), say("core.forceStopHint"))
+                        : say("core.noSession", { reason: connectFailureText(wordsFor(), e) });
 
 // Prints why no core answered and ends with exit 4.
 export const noCore = (e: ConnectError, folder: string) =>
@@ -141,7 +147,7 @@ export const noCore = (e: ConnectError, folder: string) =>
       },
       () =>
         lines(
-          why(e, folder),
+          why(e, folder, false),
           say("core.whatWorks", {
             command: checkout !== undefined ? helpCommand(checkout, folder) : "arroxy --help",
           }),
@@ -151,19 +157,28 @@ export const noCore = (e: ConnectError, folder: string) =>
   );
 
 // Prints that the core was stopped, as it said before it closed the
-// session, with how to start one, and ends with exit 4.
+// session, with how to start one, and ends with exit 4.  From the app, any
+// command starts it again hidden, so the hint names one.
 export const coreStopped = (folder: string) =>
-  Effect.andThen(
-    emit("error", { code: "stopped", message: "Arroxy was stopped" }, () =>
-      lines(say("core.stopped"), startHint(folder)),
+  Effect.flatMap(OpensApp, (opens) =>
+    Effect.andThen(
+      emit("error", { code: "stopped", message: "Arroxy was stopped" }, () =>
+        lines(
+          say("core.stopped"),
+          opens
+            ? say("core.commandRestarts", { command: "arroxy task list" })
+            : startHint(folder, false),
+        ),
+      ),
+      Effect.fail(new Exit({ code: exitCodes.noCore })),
     ),
-    Effect.fail(new Exit({ code: exitCodes.noCore })),
   );
 
 // For the help a run without a core shows: the commands it lacks come from
-// the core, and why none answered.
-export const commandsNeedCore = (e: ConnectError, folder: string) =>
-  lines(say("core.needCore"), why(e, folder));
+// the core, and why none answered.  `startsOnCommand`: this run opens the
+// app when no core runs and only looked, so a command would start one.
+export const commandsNeedCore = (e: ConnectError, folder: string, startsOnCommand: boolean) =>
+  lines(say("core.needCore"), why(e, folder, startsOnCommand));
 
 /**
  * What a run says on its error output about the core, at most once whatever
@@ -180,6 +195,18 @@ export const saidOnce = (json: boolean) => {
       return stderr(`${say(key)}\n`);
     });
 };
+
+/** How a run opens the app when no core runs: none on plain Node or from a checkout. */
+export const appStart: Start | undefined =
+  appExecutable === undefined ? undefined : openApp(appExecutable);
+
+/**
+ * Whether this run opens the app when no core runs, so that a command
+ * starts one: `main.ts` provides it from its `start`; none elsewhere.
+ */
+export const OpensApp = Context.Reference<boolean>("arroxy/cli/OpensApp", {
+  defaultValue: () => false,
+});
 
 /**
  * A session with the core of `folder`.  From the app, a command opens the
@@ -198,7 +225,7 @@ export const saidOnce = (json: boolean) => {
 export const openSession = (
   folder: string,
   { look, json }: { readonly look: boolean; readonly json: boolean },
-  start: Start | undefined = appExecutable === undefined ? undefined : openApp(appExecutable),
+  start: Start | undefined = appStart,
 ) =>
   Effect.suspend(() => {
     // `ensure` may start twice, when a drain began after its first look.

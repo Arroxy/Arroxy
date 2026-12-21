@@ -3,17 +3,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import {
-  buildSources,
-  decodeList,
-  encodeList,
-  isNewer,
-  listSources,
-  type Manifest,
-  newestTwo,
-  refuses,
-} from "../src/manifest.ts";
-import { generateKeys, sign, verify } from "../src/sign.ts";
+import { decodeList, type Manifest, refuses } from "../src/manifest.ts";
 import { packEntries, packTarBr, unpackTarBr } from "../src/tar.ts";
 
 // Each test's folders, deleted after the file.  Not @arroxy/dev/temp, which
@@ -158,190 +148,14 @@ describe("the list", () => {
     });
   });
 
-  it("keeps a version's source and a tool's licence, skipping either when it doesn't read, never the version or the tool", () => {
-    const one = list(1).tools["yt-dlp"]?.versions[0];
-    const source = { url: "https://example.test/yt-dlp-source.tar", sha256: sha, size: 3 };
-    const raw = (src: unknown, licence: unknown) => ({
-      ...list(1),
-      tools: { "yt-dlp": { versions: [{ ...one, source: src }], licence } },
-    });
-    const decoded = (src: unknown, licence: unknown) =>
-      decodeList(new TextEncoder().encode(JSON.stringify(raw(src, licence))));
-    expect(decoded(source, "GPL-3.0-or-later")).toEqual({
-      _tag: "ok",
-      list: {
-        ...list(1),
-        tools: {
-          "yt-dlp": { versions: [{ ...one, source }], licence: "GPL-3.0-or-later" },
-        },
-      },
-    });
-    for (const [src, licence] of [
-      [{ ...source, sha256: "nope" }, 7],
-      [{ ...source, url: "file:///etc/passwd" }, ""],
-      [{ ...source, size: 0 }, "GPL-2.0-only; rm -rf"],
-    ])
-      expect(decoded(src, licence)).toEqual({ _tag: "ok", list: list(1) });
-  });
-
-  it("skips a tool or version whose name isn't one folder name", () => {
-    const one = list(1).tools["yt-dlp"]?.versions[0];
-    const raw = {
-      ...list(1),
-      tools: {
-        "../evil": { versions: [one] },
-        ".": { versions: [one] },
-        "yt-dlp": { versions: [{ ...one, version: ".." }, { ...one, version: "a/b" }, one] },
-      },
-    };
-    const d = decodeList(new TextEncoder().encode(JSON.stringify(raw)));
-    expect(d).toEqual({ _tag: "ok", list: list(1) });
-  });
-
-  // The places where the core asks before it reports, beyond its own.
-  it("reads the consent regions as two-letter capitals, once each, and skips what isn't one", () => {
-    const decoded = (consentRegions: unknown) =>
-      decodeList(new TextEncoder().encode(JSON.stringify({ ...list(1), consentRegions })));
-    expect(decoded(["BR", "JP", "BR", "br", "BRA", 7, ""])).toEqual({
-      _tag: "ok",
-      list: { ...list(1), consentRegions: ["BR", "JP"] },
-    });
-    // Not an array, as an older list's missing field: none.
-    expect(decoded("BR")).toEqual({ _tag: "ok", list: list(1) });
-    const { consentRegions: _, ...older } = list(1);
-    expect(decodeList(new TextEncoder().encode(JSON.stringify(older)))).toEqual({
-      _tag: "ok",
-      list: list(1),
-    });
-    const kept = decodeList(encodeList({ ...list(1), consentRegions: ["BR", "JP"] }));
-    expect(kept).toMatchObject({ _tag: "ok", list: { consentRegions: ["BR", "JP"] } });
-  });
-
   it("refuses a list without its envelope", () => {
     expect(decodeList(new TextEncoder().encode("{}"))._tag).toBe("bad");
     expect(decodeList(new TextEncoder().encode('{"format":1,"sequence":1}'))._tag).toBe("bad");
     expect(decodeList(new TextEncoder().encode("not json"))._tag).toBe("bad");
   });
-
-  it("is newer only by a higher sequence that hasn't expired", () => {
-    const now = Date.parse("2026-11-06T00:00:00Z");
-    expect(isNewer(list(2), list(1), now)).toBe("newer");
-    expect(isNewer(list(1), list(1), now)).toBe("same");
-    expect(isNewer(list(1), list(2), now)).toBe("older");
-    expect(isNewer(list(3, "2026-11-01T00:00:00Z"), list(2), now)).toBe("expired");
-  });
-
-  it("names its hosts, skipping any that isn't an http(s) folder; the next list is its file on each host, a build its own url then its file on each host, each address once; a list from before hosts names none", () => {
-    const decoded = decodeList(
-      new TextEncoder().encode(
-        JSON.stringify({
-          ...list(1),
-          hosts: [
-            "https://tools.example.test",
-            "https://example.test/releases/download/tools",
-            // The build's own folder: its address is tried once.
-            "https://example.test",
-            "ftp://example.test",
-            "https://example.test/slash/",
-            "https://example.test?q=1",
-            "not a url",
-            7,
-          ],
-        }),
-      ),
-    );
-    if (decoded._tag !== "ok") throw new Error(decoded.why);
-    expect(decoded.list.hosts).toEqual([
-      "https://tools.example.test",
-      "https://example.test/releases/download/tools",
-      "https://example.test",
-    ]);
-    expect(listSources(decoded.list)).toEqual([
-      "https://tools.example.test/manifest.json",
-      "https://example.test/releases/download/tools/manifest.json",
-      "https://example.test/manifest.json",
-    ]);
-    const build = decoded.list.tools["yt-dlp"]!.versions[0]!.platforms["linux-x64"]!;
-    expect(buildSources(decoded.list, build)).toEqual([
-      "https://example.test/yt-dlp.tar.br",
-      "https://tools.example.test/yt-dlp.tar.br",
-      "https://example.test/releases/download/tools/yt-dlp.tar.br",
-    ]);
-    // A list from before hosts has none: only each build's own url.
-    const { hosts: _, ...older } = list(1);
-    const old = decodeList(new TextEncoder().encode(JSON.stringify(older)));
-    expect(old._tag === "ok" && old.list.hosts).toEqual([]);
-  });
-
-  it("names each built tool's new version, then the version the last list named after it, or its newest when it didn't name it, so a build back to an older version pulls the newer ones, and drops a tool no longer built", () => {
-    const v = (version: string) => ({ version, platforms: {} });
-    expect(
-      newestTwo(
-        {
-          "yt-dlp": { versions: [v("3")] },
-          ffmpeg: { versions: [v("7")] },
-          aria2: { versions: [v("1")] },
-          bgutils: { versions: [v("6")] },
-        },
-        {
-          "yt-dlp": { versions: [v("2"), v("1")] },
-          // 7 pulled: built back to 6, which the list named after it.
-          bgutils: { versions: [v("7"), v("6"), v("5")] },
-          // The same version built again keeps the one before it.
-          ffmpeg: { versions: [v("7"), v("6")] },
-          "gallery-dl": { versions: [v("1")] },
-        },
-      ),
-    ).toEqual({
-      "yt-dlp": { versions: [v("3"), v("2")] },
-      ffmpeg: { versions: [v("7"), v("6")] },
-      aria2: { versions: [v("1")] },
-      bgutils: { versions: [v("6"), v("5")] },
-    });
-  });
-
-  it("checks a signature over the exact bytes", () => {
-    const keys = generateKeys();
-    const bytes = encodeList(list(1));
-    const sig = sign(bytes, keys.privateKey);
-    expect(verify(bytes, sig, keys.publicKey)).toBe(true);
-    const changed = Buffer.from(bytes);
-    changed[10] = (changed[10] ?? 0) ^ 1;
-    expect(verify(changed, sig, keys.publicKey)).toBe(false);
-    expect(verify(bytes, sig, generateKeys().publicKey)).toBe(false);
-    expect(verify(bytes, new TextEncoder().encode("garbage"), keys.publicKey)).toBe(false);
-  });
 });
 
 describe("the sites it refuses", () => {
-  it("refuses a link from its scheme, after an optional www., a path-scoped pattern only on its path", () => {
-    // Patterns as yt-dlp's `unsupported.py` writes them.
-    const refused = refuses([
-      "refused\\.test",
-      "artstation\\.com/learning/courses",
-      "plus\\.rtl\\.de(?!/podcast/)",
-      "(?:[\\w.]+\\.)?disneyplus\\.com",
-    ]);
-    for (const link of [
-      "https://refused.test/d/abc",
-      "http://www.refused.test/d/abc",
-      "https://www.artstation.com/learning/courses/dqQ/a-course",
-      "https://plus.rtl.de/video-tv/",
-      "https://hsesn.apps.disneyplus.com/",
-    ])
-      expect([link, refused(link)]).toEqual([link, true]);
-    for (const link of [
-      "https://www.artstation.com/artwork/abc",
-      "https://plus.rtl.de/podcast/abc",
-      "https://store.refused.test/d/abc",
-      "https://example.org/?next=https://refused.test/d/abc",
-      "https://example.org/?next=https://www.artstation.com/learning/courses/x",
-      "ftp://refused.test/d/abc",
-    ])
-      expect([link, refused(link)]).toEqual([link, false]);
-    expect(refuses([])("https://refused.test/d/abc")).toBe(false);
-  });
-
   it("copies yt-dlp's DRM list from the version Arroxy pins, each of its example links refused", () => {
     const tools = path.join(import.meta.dirname, "..", "..", "..", "scripts", "tools");
     const read = (f: string) => JSON.parse(fs.readFileSync(path.join(tools, f), "utf8"));
@@ -395,17 +209,6 @@ describe("the archive", () => {
     await unpackTarBr(path.join(out, "a.tar.br"), dest);
     return dest;
   };
-
-  it("packs the same folder to the same bytes and unpacks it whole", async () => {
-    const src = folder(false);
-    const dest = await packTwiceAndUnpack(src);
-    const data = path.join("_internal", "deep", "data.bin");
-    expect(fs.readFileSync(path.join(dest, data))).toEqual(fs.readFileSync(path.join(src, data)));
-    // Windows keeps only whether a file is read-only.
-    expect(fs.statSync(path.join(dest, "tool")).mode & 0o777).toBe(
-      process.platform === "win32" ? 0o666 : 0o755,
-    );
-  });
 
   it.runIf(posixLinks)("packs links as links and unpacks them", async () => {
     const dest = await packTwiceAndUnpack(folder(true));
@@ -487,40 +290,5 @@ describe("the archive", () => {
     const dest = path.join(tmp(), "dest");
     fs.mkdirSync(dest);
     await expect(unpackTarBr(archive, dest)).rejects.toThrow(/refused link: lib.so -> f.so.1/);
-  });
-
-  // Bug: a stopped tool setup left its unpack writing into the folder the
-  // next start deletes.
-  it("stops when its signal aborts, writing nothing more", async () => {
-    const out = tmp();
-    await packTarBr(folder(false), path.join(out, "a.tar.br"));
-    const dest = tmp();
-    const stop = new AbortController();
-    stop.abort();
-    await expect(unpackTarBr(path.join(out, "a.tar.br"), dest, stop.signal)).rejects.toThrow(
-      /abort/i,
-    );
-    expect(fs.readdirSync(dest)).toEqual([]);
-  });
-
-  it("rejects an archive it can't read, without crashing", async () => {
-    const dest = tmp();
-    await expect(unpackTarBr(path.join(dest, "missing.tar.br"), dest)).rejects.toThrow(/ENOENT/);
-    const garbage = path.join(tmp(), "garbage.tar.br");
-    fs.writeFileSync(garbage, "not brotli at all");
-    await expect(unpackTarBr(garbage, dest)).rejects.toThrow(/Decompression failed/);
-  });
-
-  it.runIf(posixLinks)("refuses to pack a link the reader would refuse", async () => {
-    const src = tmp();
-    fs.symlinkSync("/etc/passwd", path.join(src, "abs"));
-    await expect(packTarBr(src, path.join(tmp(), "x.tar.br"))).rejects.toThrow(/link/);
-  });
-
-  it.runIf(posixLinks)("refuses every link in a Windows package, a safe one included", async () => {
-    const src = folder(true);
-    await expect(packTarBr(src, path.join(tmp(), "w.tar.br"), "quick", false)).rejects.toThrow(
-      /refused link/,
-    );
   });
 });

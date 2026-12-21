@@ -10,7 +10,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { WriteReport as WriteReportDef } from "@arroxy/contract/calls";
+import { FindPage, WriteReport as WriteReportDef } from "@arroxy/contract/calls";
 import { forward, read } from "@arroxy/contract/decode";
 import { PlanAnswer } from "@arroxy/contract/plan";
 import {
@@ -19,6 +19,8 @@ import {
   GoBackRecord,
   ImportRecord,
   NotesRecord,
+  SitePageRecord,
+  ResultRecord,
   TaskRecord,
 } from "@arroxy/contract/records";
 import { live, type Live, type LiveState, refKey } from "@arroxy/client/live";
@@ -41,21 +43,27 @@ import type {
   Connection,
   Defaults,
   Device,
+  Followed,
   FeedbackRead,
+  VoteRead,
   ImportRead,
   GoBackRead,
   Listed,
   NotesRead,
   Plan,
   Pref,
+  PageRows,
+  Comments,
   Prefs,
   Profile,
   ProfileGroup,
   Queue,
+  Result,
   Setting,
   Shell,
   SignIn,
   Site,
+  SitePage,
   Store,
   Task,
   Toast,
@@ -64,9 +72,10 @@ import type {
 import { toast as sonner } from "sonner";
 import { bridge } from "./bridge";
 import { liveExplore } from "./explore";
-import { reachOf } from "./reach";
+import { playBase, reachOf } from "./reach";
 import { sendAdd } from "../view/added";
-import { unsaved, unsavedToast } from "../view/refused";
+import { skipsOf, unsaved, unsavedToast } from "../view/refused";
+import { heldPrefs } from "./heldPrefs";
 import { lastShown } from "../view/theme";
 
 // The watches every window keeps: each record type a screen reads, all of it.
@@ -76,12 +85,16 @@ const base = {
   // Removed profiles too: Profiles shows them on request and restores them.
   profiles: { _tag: "profile", where: { state: ["active", "removed"] } },
   profileGroups: { _tag: "profile_group", where: {} },
+  // The sites the user set, which Sites lists.
   signIns: { _tag: "signin", where: {} },
+  allSignIns: { _tag: "signin", where: { every: true } },
   // The sites that remember a profile.
   sites: { _tag: "site", where: {} },
   settings: { _tag: "setting", where: {} },
   defaults: { _tag: "defaults", where: {} },
   devices: { _tag: "device", where: {} },
+  // None where the core has no feedback address.
+  votes: { _tag: "vote" },
 } as const;
 
 const records = <T,>(s: LiveState, name: keyof typeof base) =>
@@ -102,6 +115,7 @@ const noQueue = {
   tasks: [],
   sections: [],
   needsPerson: { count: 0, of: { _tag: "task", where: { needsPerson: true } } },
+  needsYou: 0,
 } as unknown as Queue;
 const noDefaults = { ref: { _tag: "defaults" }, spec: {}, actions: [] } as unknown as Defaults;
 
@@ -171,9 +185,11 @@ const reportOf = (answer: unknown): WriteReport | undefined => {
   }
 };
 
-// What the window keeps beside the core's records: its toasts and Explore's
-// search engine, a convenience of this window kept across starts.
+// What the window keeps beside the core's records: its toasts, Explore's
+// search engine, a convenience of this window kept across starts, and the
+// preference changes it holds until it has its device record.
 type Own = {
+  readonly prefs: ReturnType<typeof heldPrefs>;
   readonly toasts: ReadonlyArray<Toast>;
   readonly setToasts: React.Dispatch<React.SetStateAction<ReadonlyArray<Toast>>>;
   readonly engine: string | null;
@@ -260,14 +276,41 @@ export function LiveStoreProvider({ children }: { children: React.ReactNode }) {
   // of the page lives, so a copy made while another screen shows isn't lost.
   const [copied, setCopied] = useState<ReadonlyArray<string>>(none);
   useEffect(() => shellBridge?.clipboard.on(setCopied), []);
+  const [prefs] = useState(() =>
+    heldPrefs(
+      () => deviceOf(core().get()),
+      (device, patch, o) => {
+        // A stale revision isn't a refusal: the report says the item wasn't changed, and why.
+        void unsaved(
+          core()
+            .call("edit", { batch: [{ ref: device.ref, patch, revision: device.revision }] })
+            .then(reportOf),
+        ).then((u) => {
+          if (u === undefined || o?.refused?.(u)) return;
+          setToasts((ts) => [...ts, { id: nextToast++, ...unsavedToast(u) }]);
+        });
+      },
+    ),
+  );
+  useEffect(() => {
+    prefs.arrived();
+    return core().subscribe(prefs.arrived);
+  }, [prefs]);
   const value = useMemo(
-    () => ({ core: core(), own: { toasts, setToasts, engine, setEngine, copied, setCopied } }),
-    [toasts, engine, copied],
+    () => ({
+      core: core(),
+      own: { prefs, toasts, setToasts, engine, setEngine, copied, setCopied },
+    }),
+    [prefs, toasts, engine, copied],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
 let nextToast = 1;
+
+// This window's device record, once the core's snapshot holds it.
+const deviceOf = (s: LiveState) =>
+  records<Device>(s, "devices").find((d) => (d.ref as { id?: string }).id === s.device);
 const none: ReadonlyArray<string> = [];
 
 // The window's connection: ready only once every base watch has its first
@@ -309,15 +352,15 @@ export function useLiveStore(): Store {
   const c = useContext(Ctx);
   if (!c) throw new Error("useStore outside StoreProvider");
   const { core: l, own } = c;
-  const { toasts, setToasts, engine, setEngine, copied, setCopied } = own;
+  const { prefs: held, toasts, setToasts, engine, setEngine, copied, setCopied } = own;
   const explore = liveExplore();
   const s = useSyncExternalStore(l.subscribe, l.get);
-  const devices = records<Device>(s, "devices");
-  const device = devices.find((d) => (d.ref as { id?: string }).id === s.device);
+  const device = deviceOf(s);
+  const votes = records<VoteRead>(s, "votes")[0];
   return useMemo((): Store => {
     const call = (method: string, payload: unknown) => l.call(method, payload);
-    const adding = (payload: unknown, quiet: boolean) =>
-      sendAdd((p) => call("add", p), payload as AddPayload, quiet);
+    const adding = (payload: unknown, quiet: boolean, shows?: ReadonlyArray<string>) =>
+      sendAdd((p) => call("add", p), payload as AddPayload, quiet, new Set(shows));
     const tasks = [...records<Task>(s, "tasks")].sort((a, b) =>
       String(b.added.at).localeCompare(String(a.added.at)),
     );
@@ -327,11 +370,13 @@ export function useLiveStore(): Store {
       profiles: records<Profile>(s, "profiles"),
       profileGroups: records<ProfileGroup>(s, "profileGroups"),
       signIns: records<SignIn>(s, "signIns"),
+      allSignIns: records<SignIn>(s, "allSignIns"),
       sites: records<Site>(s, "sites"),
       settings: records<Setting>(s, "settings"),
       defaults: records<Defaults>(s, "defaults")[0] ?? noDefaults,
       prefs: prefsOf(device, engine),
       ...(device === undefined ? {} : { device }),
+      ...(votes === undefined ? {} : { votes }),
       connection: connectionOf(s),
       ...(shell === undefined ? {} : { shell }),
       ...(explore === undefined ? {} : { explore }),
@@ -350,13 +395,15 @@ export function useLiveStore(): Store {
         const payload = o?.dryRun ? { ...sent, dryRun: true } : sent;
         if (method === "add") {
           const quiet = o?.quiet ?? false;
-          const { ids, said } = await adding(payload, quiet);
+          const { ids, add, skipped, said } = await adding(payload, quiet, o?.shows);
           if (said && !quiet) setToasts((ts) => [...ts, { id: nextToast++, ...said }]);
           return {
             dryRun: false,
             results: [],
             notices: [],
             added: ids,
+            ...(add === undefined ? {} : { add }),
+            skipped: skipped as never,
             ...(said && quiet ? { said } : {}),
           };
         }
@@ -397,8 +444,92 @@ export function useLiveStore(): Store {
         read(NotesRecord, await call("get", { ref: { _tag: "notes", language } })) as NotesRead,
       getTask: async (id) =>
         read(TaskRecord, await call("get", { ref: { _tag: "task", id } })) as Task,
-      getAdd: async (key) =>
-        read(AddRecord, await call("get", { ref: { _tag: "add", key } })) as Add,
+      getAdd: async (key) => {
+        const r = await call("get", { ref: { _tag: "add", key } });
+        if ((r as { _tag?: unknown })._tag === "absent") throw new AddGone(key);
+        return read(AddRecord, r) as Add;
+      },
+      sitePage: async (address, o) =>
+        read(
+          SitePageRecord,
+          await call("get", {
+            ref: {
+              _tag: "site_page",
+              address,
+              ...(o?.recognize ? { recognize: true } : {}),
+            },
+          }),
+        ) as SitePage,
+      pageRows: async (of, after) => {
+        const found = read(
+          FindPage,
+          await call("find", {
+            of: { _tag: "site_page_row", where: of },
+            ...(after === undefined ? {} : { page: { after } }),
+          }),
+        );
+        if (found._tag !== "records")
+          throw new Error("The core's answer to a page's rows wasn't a list of records");
+        return {
+          rows: found.records.flatMap((r) => (r._tag === "site_page_row" ? [r] : [])),
+          next: found.next,
+          problem: found.problem,
+          checked: found.checked,
+        } as PageRows;
+      },
+      comments: async (page, order, after) => {
+        const found = read(
+          FindPage,
+          await call("find", {
+            of: { _tag: "site_comment", where: { page, order } },
+            ...(after === undefined ? {} : { page: { after } }),
+          }),
+        );
+        if (found._tag !== "records")
+          throw new Error("The core's answer to a video's comments wasn't a list of records");
+        return {
+          comments: found.records.flatMap((r) => (r._tag === "site_comment" ? [r] : [])),
+          next: found.next,
+          problem: found.problem,
+          siteCount: found.siteCount,
+        } as Comments;
+      },
+      watchLookUp: async (link) => {
+        const { ids, said } = await adding(
+          {
+            inputs: [{ _tag: "link", url: link }],
+            facts: { lookUp: true, holder: "watch" },
+          },
+          true,
+        );
+        return { ...(ids[0] === undefined ? {} : { task: ids[0] }), ...(said ? { said } : {}) };
+      },
+      play: async (task) => {
+        const r = reportOf(
+          await call("edit", {
+            batch: [{ ref: { _tag: "task", id: task }, patch: { play: true } }],
+          }),
+        );
+        const paths = r?.results[0]?.playback;
+        if (paths === undefined) return { refused: skipsOf(r?.results[0]?.skipped ?? []) };
+        const base = await playBase();
+        if (base === undefined) throw new Error("The core names no address to play from");
+        // The core's paths are from its server's root; they are read beside the endpoint.
+        const url = (path: string) => new URL(path.replace(/^\//, ""), base).href;
+        return {
+          ...(paths.manifest === undefined ? {} : { manifest: url(paths.manifest) }),
+          ...(paths.media === undefined ? {} : { media: url(paths.media) }),
+          duration: paths.duration,
+          ...(paths.live === true ? { live: true as const } : {}),
+          captions: paths.captions.map((c) => ({
+            language: c.language,
+            label: c.label,
+            url: url(c.path),
+          })),
+        };
+      },
+      getResult: async (id) =>
+        read(ResultRecord, await call("get", { ref: { _tag: "result", id } })) as Result,
       plan: async (p) => read(PlanAnswer, await call("plan", p)) as Plan,
       edit: async (items, o) => {
         const r = reportOf(
@@ -418,30 +549,21 @@ export function useLiveStore(): Store {
           }
         }
         const { searchEngine: _local, ...rest } = p;
-        const patch: Record<string, unknown> = { ...rest };
-        if (Object.keys(patch).length === 0 || device === undefined) return;
-        // A stale revision isn't a refusal: the report says the item wasn't changed, and why.
-        void unsaved(
-          call("edit", { batch: [{ ref: device.ref, patch, revision: device.revision }] }).then(
-            reportOf,
-          ),
-        ).then((u) => {
-          if (u === undefined || ("lines" in u && o?.refused?.(u.lines))) return;
-          setToasts((ts) => [...ts, { id: nextToast++, ...unsavedToast(u) }]);
-        });
+        if (Object.keys(rest).length > 0) held.change(rest, o);
       },
       toast: (t) => {
         const id = nextToast++;
         setToasts((ts) => [...ts, { id, ...t }]);
         return () => {
           setToasts((ts) => ts.filter((k) => k.id !== id));
-          // Shown already, it is Sonner's (App's `Toasts`).
+          // The window's copy, if it shows there (App's `Toasts`); the
+          // layer over Explore's page drops it as the store does.
           sonner.dismiss(id);
         };
       },
       dismiss: (id) => setToasts((ts) => ts.filter((t) => t.id !== id)),
     };
-  }, [s, l, toasts, setToasts, engine, setEngine, copied, setCopied, device]);
+  }, [s, l, held, toasts, setToasts, engine, setEngine, copied, setCopied, device, votes]);
 }
 
 // Relative times read the wall clock, read again each minute and on every
@@ -746,8 +868,7 @@ export function useTally(
 /**
  * The sites Explore's Home offers past the ones you download from, as the
  * core serves them, read once when the caller mounts: undefined until the
- * core answers, and none from a core that serves none or refuses the
- * field, as an older one does.
+ * core answers, and none when the find is refused.
  */
 export function usePopular(): ReadonlyArray<HomeSite> | undefined {
   const c = useContext(Ctx);
@@ -772,9 +893,17 @@ export function usePopular(): ReadonlyArray<HomeSite> | undefined {
 }
 
 /**
+ * The areas the core turns off, whose screens the window leaves out, as
+ * each session asks with its names: undefined until a core first answers.
+ */
+export function useOff(): ReadonlySet<string> | undefined {
+  return useLiveNames().off;
+}
+
+/**
  * The choices that can act on what each kind makes, as the core serves them,
  * read once when the caller mounts: undefined until the core answers, and
- * empty from a core that serves none, so nothing is narrowed.
+ * empty when the find is refused, so nothing is narrowed.
  */
 export function useKindUses(): ReadonlyMap<string, ReadonlySet<string>> | undefined {
   const c = useContext(Ctx);
@@ -825,6 +954,27 @@ export function useEnumMessages(
     };
   }, [l, needed]);
   return got;
+}
+
+/**
+ * The lists the person follows, kept current while the calling component
+ * shows them, so a Follow channel made anywhere shows at once; undefined
+ * until the core's first snapshot.
+ */
+export function useFollowed(): ReadonlyArray<Followed> | undefined {
+  const c = useContext(Ctx);
+  if (!c) throw new Error("useFollowed outside StoreProvider");
+  const l = c.core;
+  const name = "followed";
+  useEffect(() => l.follow(name, { _tag: "item", where: { following: true } }), [l]);
+  const set = useSyncExternalStore(l.subscribe, () => l.get().sets[name]);
+  return useMemo(
+    () =>
+      set === undefined || set.refused !== undefined
+        ? undefined
+        : ([...set.records.values()] as unknown as ReadonlyArray<Followed>),
+    [set],
+  );
 }
 
 /**
@@ -928,6 +1078,25 @@ export function useListed(of: unknown): ReadonlyArray<Listed> | undefined {
 }
 
 /**
+ * The result `id` names as the core holds it now, followed while the calling
+ * component shows it: undefined until the watch's first snapshot is live, or
+ * when the core refuses the watch; null once the result isn't there.
+ */
+export function useResultNow(id: string): Result | null | undefined {
+  const c = useContext(Ctx);
+  if (!c) throw new Error("useResultNow outside StoreProvider");
+  const l = c.core;
+  const of = { _tag: "result", id };
+  const name = `result ${refKey(of)}`;
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- `name` stands for `id`
+  useEffect(() => l.follow(name, of), [l, name]);
+  const set = useSyncExternalStore(l.subscribe, () => l.get().sets[name]);
+  return set === undefined || set.refused !== undefined
+    ? undefined
+    : (([...set.records.values()][0] as unknown as Result | undefined) ?? null);
+}
+
+/**
  * The add records `keys` name, followed while the calling component shows
  * them; undefined until the core's first snapshot, or with no key. Their
  * actions are the core's, as the CLI and MCP get them.
@@ -952,11 +1121,20 @@ export function useAdds(keys: ReadonlyArray<string>): ReadonlyArray<Add> | undef
   );
 }
 
+/** What `getAdd` rejects with for an add the core doesn't have: removed, or never made. */
+export class AddGone extends Error {
+  readonly key: string;
+  constructor(key: string) {
+    super(`No such add: ${key}`);
+    this.key = key;
+  }
+}
+
 /**
- * This device's paste: its look-up adds still waiting for
- * their Download, oldest first, followed while the calling screen shows
- * them, so a reload, a second window and a Download from anywhere show the
- * same paste; empty until the core's first snapshot.
+ * This device's paste: its look-up adds still waiting for their Download,
+ * oldest first, followed while the caller is mounted, so a reload, a second
+ * window and a Download from anywhere show the same paste; empty until the
+ * core's first snapshot.
  */
 export function usePaste(): ReadonlyArray<Add> {
   const c = useContext(Ctx);

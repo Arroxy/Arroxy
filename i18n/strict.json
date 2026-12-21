@@ -5,7 +5,6 @@
   "client:action_on.signin.remove",
   "client:editable.at_retry_discarding",
   "renderer:add.site.forget",
-  "renderer:sites.forget",
   "renderer:sites.forgetFor",
   "renderer:sites.forgetAll",
   "renderer:sites.forgetAllTitle",

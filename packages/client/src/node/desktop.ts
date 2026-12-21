@@ -6,22 +6,17 @@
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { displayVariables } from "@arroxy/os/environment";
 
 type Env = { readonly [name: string]: string | undefined };
 
-// What places a program in the desktop session: its display (X11's or
-// Wayland's), X11's cookie file, which GDM keeps in the runtime folder, the
-// runtime folder, its session bus, and which of X11 or Wayland it is, by which
-// Electron picks its display.  The package install harness takes the same
-// list (packages/shell/package/install.ts, SESSION): a change here belongs there.
-const SESSION = [
-  "DISPLAY",
-  "WAYLAND_DISPLAY",
-  "XAUTHORITY",
-  "XDG_RUNTIME_DIR",
-  "DBUS_SESSION_BUS_ADDRESS",
-  "XDG_SESSION_TYPE",
-];
+// What places a program in the desktop session: its display, as the core
+// opens files on it (`displayVariables`: X11's or Wayland's, X11's cookie
+// file, which GDM keeps in the runtime folder, and which of X11 or Wayland it
+// is, by which Electron picks its display), the runtime folder and its session
+// bus.  The package install harness takes the same list
+// (packages/shell/package/install.ts, SESSION): a change here belongs there.
+const SESSION = [...displayVariables, "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS"];
 
 const hasDisplay = (env: Env) =>
   (env["DISPLAY"] ?? "") !== "" || (env["WAYLAND_DISPLAY"] ?? "") !== "";

@@ -16,6 +16,7 @@ import { createPortal } from "react-dom";
 import { usePanelRef } from "react-resizable-panels";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { PaneForm } from "@/components/pane";
+import { Covered } from "@/components/cover";
 import { rowKeyOf, rowOf } from "@/components/list-grid";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -81,6 +82,10 @@ export type Form = "closed" | "beside" | "page";
  * `home()`, such as the row the page showed, as does focus left in a popup
  * that is closing as the page does. Focus anywhere else, such as on the
  * sidebar or a find field that opened the page, stays.
+ *
+ * Wrap the main area's content in `Covered.Provider value={cover}`: as a page
+ * covers it, every popup opened from it (a popover or a menu) closes, its
+ * focus going to `page()` instead of back to its trigger, now out of reach.
  */
 export function useCover({
   mainMin,
@@ -118,7 +123,10 @@ export function useCover({
   });
   const covered = form === "page";
   const mainProps = { ref: main, inert: covered, className: covered ? "invisible" : "" };
-  return { ref, width, beside, form, mainProps };
+  const pageNow = useRef(page);
+  pageNow.current = page;
+  const cover = useMemo(() => (covered ? () => pageNow.current() : undefined), [covered]);
+  return { ref, width, beside, form, mainProps, cover };
 }
 
 /**
@@ -181,7 +189,7 @@ export function Split({
   }, [node]);
   // The main area's last focus, and its row's key in case the row is redrawn.
   const home = useRef<{ el: HTMLElement; key: string | undefined }>(undefined);
-  const { ref, width, form, mainProps } = useCover({
+  const { ref, width, form, mainProps, cover } = useCover({
     mainMin,
     open: !!side,
     page: () => node,
@@ -220,7 +228,7 @@ export function Split({
         >
           {/* Under a page, the main area waits as it was: laid out, scrolled, out of reach. */}
           <div {...mainProps} className={cn("flex min-w-0 flex-1", mainProps.className)}>
-            {main}
+            <Covered.Provider value={cover}>{main}</Covered.Provider>
           </div>
         </ResizablePanel>
         {form === "beside" ? (

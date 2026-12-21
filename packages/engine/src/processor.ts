@@ -56,6 +56,13 @@ export interface Inspected {
   // shows here and nowhere else: the file doesn't say where the item's 0 is.
   readonly pictureStart?: number;
 }
+// What a file's tags say of the item it holds: Arroxy's key for it
+// (`Tags.item`), and its page as a link, as `Tags.link` writes it or
+// yt-dlp's `purl` does.  Absent where no tag says.
+export interface About {
+  readonly item?: string;
+  readonly link?: string;
+}
 
 // The containers a pass can write, by Arroxy's names.  `m4a` holds only AAC
 // or ALAC; a processor maps each to its own muxer.
@@ -70,7 +77,11 @@ export interface Chapter {
 
 // Tags written into a file, in Arroxy's terms; the processor maps each to
 // the container's own key.  `date` is an RFC 3339 full-date or a year;
-// `link` is the item's own page.
+// `link` is the item's own page.  `item` is Arroxy's key for the item, in a
+// tag of Arroxy's own that `about` reads back, so a
+// file another app moved and retagged is still known as the item's.  MP4
+// and M4A carry the item only as `link`: a tag of Arroxy's own there would
+// cost a copy of the whole file after the pass.  WAV keeps neither.
 export interface Tags {
   readonly title?: string;
   readonly artist?: string;
@@ -84,6 +95,7 @@ export interface Tags {
   readonly genre?: string;
   readonly description?: string;
   readonly link?: string;
+  readonly item?: string;
 }
 
 // A stretch of media kept, in milliseconds; `to` absent runs to the end.
@@ -108,6 +120,11 @@ export interface Encode {
   readonly encoder?: string;
   readonly quality: number;
   readonly speed?: string;
+  // In bits/s, the rate the whole picture comes out at no more than, held
+  // each encoder's own way, which may spend less than `quality` would even
+  // where the whole would come out under it: some hold it as a peak, and
+  // some (AMD's, Intel's) as an average that drops or bounds the quality.
+  readonly maxRate?: number;
   readonly depth: 8 | 10;
   readonly sdr?: true;
   readonly frameRate?: number;
@@ -175,8 +192,8 @@ export interface Make {
   readonly loudness?:
     | { readonly measured: ReadonlyArray<Loudness | undefined>; readonly adjust?: true }
     | "left_out";
-  // The output's chapters; absent, none.
-  readonly chapters?: ReadonlyArray<Chapter>;
+  // The output's chapters; absent, none; `own`, the first input's, as they are.
+  readonly chapters?: ReadonlyArray<Chapter> | "own";
   // A JPEG embedded as the cover, where the container holds one.
   readonly cover?: string;
   readonly output: string;
@@ -244,8 +261,16 @@ export interface ProcessorInstance {
     readonly path: string;
     readonly run: ProcessorRun;
   }) => Effect.Effect<Inspected, ProcessorError, Scope.Scope>;
-  // A failure naming an input the tool found corrupt has code `corrupt_input`
-  // and `params.path`, so the fetch can make that file again.
+  // What `path`'s tags say of its item, from its tags alone, so it costs a
+  // look at the file's header, not its media.  Fails `final` with code
+  // `unreadable` on a file the tool can't read.
+  readonly about: (a: {
+    readonly path: string;
+    readonly run: ProcessorRun;
+  }) => Effect.Effect<About, ProcessorError, Scope.Scope>;
+  // A failure on an input the tool found corrupt has code `corrupt_input`,
+  // and `params.path`, the file of `make`'s it is, when the tool's words say
+  // which, so the fetch can make that file again.
   readonly make: (a: {
     readonly make: Make;
     readonly run: ProcessorRun;

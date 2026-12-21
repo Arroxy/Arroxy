@@ -13,6 +13,7 @@ import {
   pasteRow,
   settingsLine,
   usePlainProfile,
+  pasteLinks,
 } from "./journey.ts";
 import { expect, launch } from "./window.ts";
 
@@ -24,9 +25,7 @@ afterAll(() => browser?.close());
 
 test("All choices… opens the paste's choices in the side pane, its title saying how many downloads they reach: the everyday choices first and the rest folded by group right under them, with no pick that needs the look-up and a pinned Done that closes it; Escape closes it too, and so does the paste's Download", async () => {
   const { page } = await journey(browser, "fresh");
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("http://fixture.test/item/q001 http://fixture.test/item/q002");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/q001 http://fixture.test/item/q002");
   await expect(pasteRow(page, "q002")).toContainText("Looked up, ready to download");
   const pane = page.locator("[data-pane]");
   // The paste of several links shows in the pane; the choices take its place.
@@ -39,10 +38,9 @@ test("All choices… opens the paste's choices in the side pane, its title sayin
   await expect(pane.getByText("Subtitle languages")).toBeVisible();
   // The rest follows folded, with no toggle, and a pick about one link's look-up isn't among it.
   await expect(pane.getByRole("button", { name: "All options" })).toHaveCount(0);
-  await expect(pane.getByText("Folder, List folder, File name")).toBeVisible();
-  // Folded by group, as Settings' defaults are: each group is one row naming its choices.
+  // Folded by group, as Settings' defaults are: each group is one row, its title, never a list of its choices.
   await expect(pane.getByText("Where files go", { exact: true })).toBeVisible();
-  await expect(pane.getByText("Folder, List folder, File name")).toBeVisible();
+  await expect(pane.getByText(/Folder, List folder/)).toHaveCount(0);
   await expect(pane.getByRole("combobox", { name: "Folder" })).toHaveCount(0);
   await expect(pane.getByText("Formats", { exact: true })).toHaveCount(0);
   await expect(pane).not.toContainText("Only for these downloads");
@@ -51,8 +49,7 @@ test("All choices… opens the paste's choices in the side pane, its title sayin
   await expect(pane).toHaveCount(0);
   await expect(settingsLine(page).getByRole("button", { name: /^Profile: / })).toBeFocused();
   // One link: the same pane, saying "This download".
-  await box.fill("http://fixture.test/item/q002");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/q002");
   await expect(pasteRow(page, "q002")).toContainText("Looked up, ready to download");
   await allChoices(page);
   await expect(pane.getByRole("heading", { name: "This download" })).toBeVisible();
@@ -62,12 +59,9 @@ test("All choices… opens the paste's choices in the side pane, its title sayin
   await expect(pane).toHaveCount(0);
   await allChoices(page);
   // The paste's Download takes the pane with it: the next paste's button is closed.
-  await pasteRow(page, "q002")
-    .getByRole("button", { name: "Download", exact: true, disabled: false })
-    .click();
+  await page.getByRole("button", { name: "Download", exact: true, disabled: false }).click();
   await page.getByText("Started 1 download").waitFor();
-  await box.fill("http://fixture.test/item/q003");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/q003");
   await expect(pasteRow(page, "q003")).toContainText("Looked up, ready to download");
   await expect(pane).toHaveCount(0);
 });
@@ -76,9 +70,7 @@ test("All choices… opens the paste's choices in the side pane, its title sayin
 // layers below) reached the pane as a value, so a list's row broke the whole pane.
 test("All choices… reads the options a paste's add left as preselected as the layers below give them, a list's included, never as a value", async () => {
   const { page, scenario } = await journey(browser, "fresh");
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("http://fixture.test/item/q001 http://fixture.test/item/q002");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/q001 http://fixture.test/item/q002");
   await expect(pasteRow(page, "q002")).toContainText("Looked up, ready to download");
   const pane = page.locator("[data-pane]");
   const rows = () => pane.getByRole("combobox").evaluateAll((all) => all.map((e) => e.textContent));
@@ -104,8 +96,7 @@ test("All choices… reads the options a paste's add left as preselected as the 
   // A link pasted on goes on with what the paste left as preselected, which the core reads as
   // an answer, as it doesn't an unset choice.
   await page.keyboard.press("Escape");
-  await box.fill("http://fixture.test/item/q003");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/q003");
   await expect(pasteRow(page, "q003")).toContainText("Looked up, ready to download");
   expect(await choicesOfAddWith(scenario.data, "http://fixture.test/item/q003")).toMatchObject({
     "subtitles.languages": "accepted",
@@ -115,9 +106,7 @@ test("All choices… reads the options a paste's add left as preselected as the 
 
 test("the paste pane's banner says how many downloads its changes reach", async () => {
   const { page } = await journey(browser, "fresh");
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("http://fixture.test/item/q001 http://fixture.test/item/q002");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/q001 http://fixture.test/item/q002");
   await expect(pasteRow(page, "q002")).toContainText("Looked up, ready to download");
   await allChoices(page);
   const pane = page.locator("[data-pane]");
@@ -131,9 +120,7 @@ test("the paste pane's banner says how many downloads its changes reach", async 
 test("a paste's changed row offers Make its value your default, naming it, which saves it to your defaults", async () => {
   const { page, scenario } = await journey(browser, "fresh");
   await usePlainProfile(scenario.data);
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("http://fixture.test/item/q001");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/q001");
   await expect(pasteRow(page, "q001")).toContainText("Looked up, ready to download");
   await allChoices(page);
   const pane = page.locator("[data-pane]");
@@ -178,9 +165,7 @@ test("a paste's changed row offers Make its value your default, naming it, which
 test("a paste's row made your default reads from your defaults at once: no mark as changed here, and its value stays", async () => {
   const { page, scenario } = await journey(browser, "fresh");
   await usePlainProfile(scenario.data);
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("http://fixture.test/item/q001");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/q001");
   await expect(pasteRow(page, "q001")).toContainText("Looked up, ready to download");
   await allChoices(page);
   const pane = page.locator("[data-pane]");
@@ -196,9 +181,7 @@ test("a paste's row made your default reads from your defaults at once: no mark 
 
 test("a paste's changed Folder, too long to read in a button, offers Make this your default, naming no value", async () => {
   const { page } = await journey(browser, "fresh", { width: 1280, height: 1000 });
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("http://fixture.test/item/q001");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/q001");
   await expect(pasteRow(page, "q001")).toContainText("Looked up, ready to download");
   await allChoices(page);
   const pane = page.locator("[data-pane]");
@@ -214,12 +197,8 @@ test("a paste's changed Folder, too long to read in a button, offers Make this y
 
 test("a download's toast offers Pause only while something of it can be paused: once it has finished the offer goes, though the toast stays", async () => {
   const { page } = await journey(browser, "fresh", { everything: true });
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("http://fixture.test/item/p001");
-  await box.press("Enter");
-  await pasteRow(page, "Fixture p001")
-    .getByRole("button", { name: "Download", exact: true, disabled: false })
-    .click();
+  await pasteLinks(page, "http://fixture.test/item/p001");
+  await page.getByRole("button", { name: "Download", exact: true, disabled: false }).click();
   const toast = page.locator("[data-sonner-toast]").filter({ hasText: "Started 1 download" });
   await expect(toast).toBeVisible();
   await expect(page.getByText("1 download finished.")).toBeVisible();
@@ -230,9 +209,7 @@ test("a download's toast offers Pause only while something of it can be paused: 
 test("Make this your default's toast offers Undo, which puts your defaults back as they were", async () => {
   const { page, scenario } = await journey(browser, "fresh");
   await usePlainProfile(scenario.data);
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("http://fixture.test/item/q001");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/q001");
   await expect(pasteRow(page, "q001")).toContainText("Looked up, ready to download");
   await allChoices(page);
   const pane = page.locator("[data-pane]");
@@ -254,15 +231,10 @@ test("Make this your default's toast offers Undo, which puts your defaults back 
 
 test("a download's details take the place of the paste's choices in the side pane", async () => {
   const { page } = await journey(browser, "fresh");
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("http://fixture.test/item/subtitled");
-  await box.press("Enter");
-  await page
-    .getByRole("button", { name: "Download this video", exact: true, disabled: false })
-    .click();
+  await pasteLinks(page, "http://fixture.test/item/subtitled");
+  await page.getByRole("button", { name: "Download", exact: true, disabled: false }).click();
   await page.getByText("Started 1 download").waitFor();
-  await box.fill("http://fixture.test/item/q002");
-  await box.press("Enter");
+  await pasteLinks(page, "http://fixture.test/item/q002");
   await expect(pasteRow(page, "q002")).toContainText("Looked up, ready to download");
   await allChoices(page);
   await expect(
@@ -292,7 +264,12 @@ test("a profile picked in the bar is for that download only: after a reload the 
 });
 
 test("a download that asks its Folder takes the answer in the Save to field, with its places, never a text box", async () => {
-  const { page, scenario } = await journey(browser, "fresh", { width: 1280, height: 1000 });
+  // Everything fits the fixture's item, which has no video, so its Folder is the one question.
+  const { page, scenario } = await journey(browser, "fresh", {
+    width: 1280,
+    height: 1000,
+    everything: true,
+  });
   await addAsking(scenario.data, "http://fixture.test/item/q001", { "*": "ask", folder: "ask" });
   const row = (
     await openDetails(page, page.locator("[role=row][data-key]").filter({ hasText: "q001" }))

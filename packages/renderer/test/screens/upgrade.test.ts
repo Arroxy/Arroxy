@@ -4,7 +4,7 @@
 // Shows: settings, upgrade.
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";
-import { journey, routeCore, usePlainProfile } from "./journey.ts";
+import { journey, routeCore, setDeviceLanguage, usePlainProfile } from "./journey.ts";
 import { bringEverythingOver } from "./oldArroxy.ts";
 import { answer } from "./shell.ts";
 import { expect, launch } from "./window.ts";
@@ -45,11 +45,19 @@ test("after an earlier Arroxy, What's new asks in place of Dismiss, its Choose o
   ).toBeVisible();
   await expect(pane.getByText("Shown, as it was")).toBeVisible();
   await expect(pane.getByRole("checkbox", { name: "Lectures" })).toBeChecked();
+  // Settings bring the uploader's folder, while Lectures' downloads, as in
+  // the earlier Arroxy, use its own file name, which its row says.
+  await expect(pane.getByText("File name: ‹uploader›/‹title› [‹site id›]")).toBeVisible();
+  await expect(
+    pane.getByText(
+      "Its downloads use its own File name: ‹place in the list› - ‹title› [‹site id›]",
+    ),
+  ).toBeVisible();
   await expect(pane.getByText(/^Speed limit: /)).toBeVisible();
-  // The old pick, Polish, has no words in this window yet, which the language line says as Settings' box does.
+  // The old pick, Hungarian, has no words in this window yet, which the language line says as Settings' box does.
   const language = pane.getByRole("listitem").filter({ hasText: /^Language: / });
   await expect(language).toContainText(
-    /Arroxy has no \u2068?Polish\u2069? words yet, so it shows English\./,
+    /Arroxy has no \u2068?Hungarian\u2069? words yet, so it shows English\./,
   );
   await expect(pane.getByText(/^your queue, your download history/)).toBeVisible();
   await expect(
@@ -360,3 +368,34 @@ test("the import's question keeps what is unticked through a change of the windo
   asked.release();
   await expect(lectures).not.toBeChecked();
 });
+
+// The import's line and its Ask read the core's verdict on old Arroxy's
+// language, as Settings' do; the language it says the window falls back to is
+// this window's, from its own system's languages.
+test.each([
+  { name: "following an English system", locale: "en-US", set: undefined, shows: "English" },
+  { name: "set to English on a German system", locale: "de-DE", set: "en", shows: "German" },
+])(
+  "after an earlier Arroxy whose language has no words, the import's language line says so beside Ask for it, naming the language this window will fall back to: $name",
+  async ({ locale, set, shows }) => {
+    const { page: p, scenario } = await journey(browser, "upgrade", { locale });
+    if (set !== undefined) {
+      await setDeviceLanguage(scenario.data, set);
+      await p.reload();
+    }
+    const notice = p
+      .getByText(/^Arroxy .+ is installed(\.|$)/)
+      .locator("xpath=ancestor::*[.//button][1]");
+    await notice.getByRole("button", { name: "Choose what comes over…" }).click();
+    const language = p
+      .locator("[data-pane]")
+      .getByRole("listitem")
+      .filter({ hasText: /^Language: / });
+    await expect(language).toContainText(
+      new RegExp(
+        `Arroxy has no \u2068?Hungarian\u2069? words yet, so it shows \u2068?${shows}\u2069?\\.`,
+      ),
+    );
+    await expect(language.getByRole("button", { name: "Ask for Hungarian" })).toBeVisible();
+  },
+);

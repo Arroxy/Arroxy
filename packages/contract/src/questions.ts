@@ -120,6 +120,15 @@ export const Prompt = oneOf([
     // list's how many, less what the add kept, outlasts the listed entries
     // the filters leave in (a how many within what is listed does not).
     preselectsRest: opt(Yes),
+    // With `preselectsRest`, the most entries not listed yet that the
+    // preselection takes: the places the list's how many leaves once the
+    // listed entries it keeps have theirs, so a client counts the smaller
+    // of this and the rest, not the whole rest.  Absent, no how many caps
+    // the rest and the preselection takes all of it.  It counts places, not
+    // downloads: an entry not listed yet that the filters leave out takes
+    // none, and the rest may hold fewer.  A client that ignores it counts
+    // the whole rest, which only overstates what the preselection keeps.
+    preselectsRestUpTo: opt(Tallied),
     // How many `list` intents (List more, List all, Stop listing, List
     // again) the core has taken on this question's list in this attempt
     // epoch: 0 before any and in a restart's new epoch, kept when the list

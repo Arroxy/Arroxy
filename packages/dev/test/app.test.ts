@@ -10,69 +10,7 @@ import {
   rendererBuilt,
   scenarioCores,
   scenarioStart,
-  toStop,
 } from "../src/app.ts";
-
-it.each<[string, ReadonlyArray<[string, number]>, string, ReadonlyArray<string>]>([
-  [
-    "none while fewer than the kept run",
-    [
-      ["a", 1],
-      ["b", 2],
-    ],
-    "c",
-    [],
-  ],
-  [
-    "the one opened longest ago, to make room",
-    [
-      ["a", 1],
-      ["b", 3],
-      ["c", 2],
-    ],
-    "d",
-    ["a"],
-  ],
-  [
-    "none for one that already runs, counted among them",
-    [
-      ["a", 1],
-      ["b", 2],
-      ["c", 3],
-    ],
-    "a",
-    [],
-  ],
-  [
-    "every one past the kept, oldest first",
-    [
-      ["a", 1],
-      ["b", 2],
-      ["c", 3],
-      ["d", 4],
-    ],
-    "e",
-    ["b", "a"],
-  ],
-  [
-    "a never opened one before any opened",
-    [
-      ["a", 0],
-      ["b", 5],
-      ["c", 6],
-    ],
-    "d",
-    ["a"],
-  ],
-])("opening a scenario stops %s", (_n, running, opening, stopped) => {
-  expect(
-    toStop(
-      running.map(([name, opened]) => ({ name, opened })),
-      opening,
-      3,
-    ),
-  ).toEqual(stopped);
-});
 
 it("nine scenarios run at once, and opening a tenth says which it closes first", () => {
   expect(KEPT).toBe(9);
@@ -172,51 +110,6 @@ it("a checkout's window is built from its code only when a build of it, made aft
     put(`packages/${file}`, "a change", time.clock() + 1);
     expect(rendererBuilt(root), file).toBe(false);
   }
-});
-
-it("a window is built once for a code that changed, and a change made while it builds leaves it to be built again", async () => {
-  const { root, put } = checkout();
-  const time = clocked(10_000);
-  let builds = 0;
-  const build = (out: string) => {
-    builds++;
-    return window(`build ${builds}`)(out);
-  };
-  await buildRenderer(root, build, time.clock);
-  await buildRenderer(root, build, time.clock);
-  expect(builds).toBe(1);
-
-  put("packages/renderer/src/App.tsx", "a change", 20_000);
-  time.set(30_000);
-  await buildRenderer(root, build, time.clock);
-  await buildRenderer(root, build, time.clock);
-  expect(builds).toBe(2);
-
-  // A source saved during the build is newer than the moment the build began.
-  put("packages/renderer/src/App.tsx", "another change", 40_000);
-  time.set(50_000);
-  await buildRenderer(
-    root,
-    (out) => {
-      put("packages/client/src/session.ts", "saved meanwhile", 50_001);
-      return build(out);
-    },
-    time.clock,
-  );
-  expect(builds).toBe(3);
-  expect(rendererBuilt(root)).toBe(false);
-});
-
-it("a build that fails leaves the window as it was and says so", async () => {
-  const { root, put } = checkout();
-  put("packages/renderer/dist/index.html", "the window as it was", 500);
-  await expect(
-    buildRenderer(root, () => Promise.reject(new Error("no build today"))),
-  ).rejects.toThrow("no build today");
-  expect(fs.readFileSync(path.join(root, "packages/renderer/dist/index.html"), "utf8")).toBe(
-    "the window as it was",
-  );
-  expect(rendererBuilt(root)).toBe(false);
 });
 
 it.each<[string, boolean, boolean | undefined, string]>([

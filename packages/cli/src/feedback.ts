@@ -1,5 +1,6 @@
 // `arroxy feedback send`: a report to Arroxy's maintainers from a
-// terminal or an agent, through the same one write the app's form sends:
+// terminal or an agent, through the feedback record's `send_report`, the
+// action the app's form sends too:
 // the person's words and, unless `--no-diagnostics`, the redacted
 // diagnostics text the core shows in `arroxy feedback show`, and the contact
 // the last report carried unless `--contact` says another.  The command reads
@@ -12,7 +13,8 @@ import * as fs from "node:fs";
 import { Effect, Option } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 import { APP_LINKS } from "@arroxy/client/appLinks";
-import { read } from "@arroxy/contract/decode";
+import { forward, read } from "@arroxy/contract/decode";
+import { fillSlots } from "@arroxy/client/slots";
 import { WriteReport } from "@arroxy/contract/calls";
 import { Core, refused } from "./fixed.ts";
 import { emit, exitCodes, Exit } from "./out.ts";
@@ -128,22 +130,31 @@ export const feedbackSend = Command.make(
         if (!isWebp(bytes)) return yield* usageSay("feedback.notWebp", { file, help: HELP });
         images.push(bytes.toString("base64"));
       }
-      const patch = {
-        message,
-        ...(contact === undefined || contact === "" ? {} : { contact }),
-        diagnostics: input.noDiagnostics ? false : record["revision"],
-        ...(images.length === 0 ? {} : { images }),
-      };
-      const answer = yield* core.call("edit", {
-        batch: [
-          {
-            ref: { _tag: "feedback" },
-            revision: input.noDiagnostics ? record["lineRevision"] : record["revision"],
-            patch,
-          },
-        ],
+      // The record's send, as the core composed it, with these values in its slots.
+      const action = ((record["actions"] as ReadonlyArray<Obj> | undefined) ?? []).find(
+        (a) => a["code"] === "send_report",
+      );
+      if (action === undefined) {
+        yield* emit("error", { code: "no_feedback" }, () => noAddress);
+        return yield* new Exit({ code: exitCodes.failed });
+      }
+      const filled = fillSlots(
+        action,
+        {
+          message,
+          ...(contact === undefined ? {} : { contact }),
+          diagnostics: !input.noDiagnostics,
+          images,
+        },
+        (p) => p,
+      );
+      if (!("fills" in filled)) return yield* Effect.die(new Error("unfillable feedback send"));
+      const sent = forward(action["call"] as never, filled.fills as never);
+      const answer = yield* core.call(sent.method, {
+        ...sent.payload,
         ...(input.dryRun ? { dryRun: true } : {}),
       });
+      const sentContact = contact === undefined || contact === "" ? undefined : contact;
       const { results } = read(WriteReport, answer);
       if (results.some((r) => r.outcome === "refused")) return yield* reportWrite(answer);
       const w = yield* Wording;
@@ -152,9 +163,9 @@ export const feedbackSend = Command.make(
           ? [
               say("feedback.dryRun"),
               `  ${say("feedback.dryMessage", { message: message.trim() })}`,
-              ...(patch.contact === undefined
+              ...(sentContact === undefined
                 ? []
-                : [`  ${say("feedback.dryContact", { contact: patch.contact })}`]),
+                : [`  ${say("feedback.dryContact", { contact: sentContact })}`]),
               ...(images.length === 0
                 ? []
                 : [`  ${say("feedback.dryScreenshots", { count: images.length })}`]),

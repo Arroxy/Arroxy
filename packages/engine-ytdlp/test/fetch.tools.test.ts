@@ -527,6 +527,8 @@ const partOf = (
   link: string,
   picks: "all" | "one" = "all",
   range: Range = { from: 5_000, to: 8_000 },
+  // Fields the kept info gets at its top level, as another site's -J has.
+  top: object = {},
 ) =>
   Effect.gen(function* () {
     const inst = yield* ytdlp.open({
@@ -535,7 +537,8 @@ const partOf = (
     });
     const probed = yield* inst.probe({ link, run: runOf(), report: quiet });
     if (probed._tag !== "probed") throw new Error(`probed ${probed._tag}`);
-    const { offer, data } = probed.probed;
+    const { offer } = probed.probed;
+    const data = { ...(probed.probed.data as object), ...top } as typeof probed.probed.data;
     const formats = picks === "all" ? offer.formats : offer.formats.slice(0, 1);
     const folder = tempFolder("part");
     const before = site.requests.length;
@@ -568,6 +571,20 @@ it.live("fetches a part of a fragmented MP4 by byte ranges only, as long as aske
     expect(asked.reduce((a, b) => a + b, 0)).toBeLessThan(
       fs.statSync(path.join(mediaDir, "frag.mp4")).size,
     );
+    expect(site.denied).toEqual([]);
+  }),
+);
+
+// YouTube's -J repeats its best format's chunk size at the info's top level
+// (captured/youtube-clip.json), which yt-dlp gives every format it
+// downloads: the part's head read must still read only its Range.
+it.live("fetches a part whose info repeats a chunk size at its top, as YouTube's does", () =>
+  Effect.gen(function* () {
+    const { fetched } = yield* partOf(fixture.mediaLink("frag.mp4"), "all", undefined, {
+      downloader_options: { http_chunk_size: 10_485_760 },
+    });
+    expect(fetched).toHaveLength(1);
+    expect(lengthOf(fetched[0]!.path)).toBeCloseTo(8 - fetched[0]!.starts! / 1000, 0);
     expect(site.denied).toEqual([]);
   }),
 );
@@ -941,7 +958,7 @@ it.live.each([
             },
           ],
         } as never,
-        tools["yt-dlp"].version,
+        { version: tools["yt-dlp"].version, signedIn: false },
       );
       const exit = yield* Effect.exit(
         inst.fetch({

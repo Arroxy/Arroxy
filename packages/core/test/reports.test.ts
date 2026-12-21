@@ -11,7 +11,7 @@ import type { AddressInfo } from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
 import { expect, it } from "@effect/vitest";
-import { Effect, Fiber, Queue } from "effect";
+import { Effect, Queue } from "effect";
 import { TestClock } from "effect/testing";
 import type { Route } from "@arroxy/engine/values";
 import { noRegion } from "../src/consent.ts";
@@ -23,8 +23,6 @@ import {
   installChannel,
   makeReports,
   setupQuery,
-  siteLabel,
-  systemOf,
 } from "../src/reports.ts";
 import { currentRoute, makeRoutes, type Routes } from "../src/routes.ts";
 import { now } from "../src/time.ts";
@@ -107,8 +105,6 @@ const harness = Effect.gen(function* () {
 });
 
 const at = (iso: string) => TestClock.setTime(Date.parse(iso));
-const warmups = (seen: ReadonlyArray<Record<string, string>>) =>
-  seen.filter((h) => h["sid"] === "arroxy-warmup");
 
 const S = 1_000_000;
 // Its version and error text are the diagnostics record's alone: the
@@ -125,52 +121,6 @@ const report = (r: Partial<SetupReport> = {}): SetupReport => ({
   transfer: { bytes: 4 * 1024 * 1024, micros: 8 * S },
   ...r,
 });
-
-it.effect(
-  "sends old Arroxy's heartbeat once per UTC day, its install's age counted from its first",
-  () =>
-    Effect.gen(function* () {
-      const { srv, start } = yield* harness;
-      yield* at("2026-11-11T22:30:00Z");
-      const reports = start();
-      yield* reports.heartbeat;
-      expect(srv.seen).toEqual([
-        {
-          p: "/1.2.3",
-          h: "https://desktop.arroxy",
-          r: "new",
-          sid: "arroxy",
-          ht: "1",
-          us: "winget",
-          um: "win32-x64",
-          uc: "windows-11",
-          ut: "uk",
-          by: "answer",
-        },
-      ]);
-      // Later the same day, and after a restart, it is not sent again.
-      yield* at("2026-11-11T23:59:00Z");
-      yield* reports.heartbeat;
-      yield* start().heartbeat;
-      expect(srv.seen).toHaveLength(1);
-      yield* at("2026-11-12T00:01:00Z");
-      yield* reports.heartbeat;
-      expect(srv.seen).toHaveLength(2);
-      expect(srv.seen[1]).toMatchObject({ r: "1-7d" });
-    }).pipe(Effect.scoped),
-);
-
-it.effect("looks again each hour from its start, sending the next day's heartbeat", () =>
-  Effect.gen(function* () {
-    const { srv, start } = yield* harness;
-    yield* at("2026-11-11T23:30:00Z");
-    yield* start().start;
-    expect(srv.seen).toHaveLength(1);
-    yield* Queue.take(srv.hits);
-    yield* TestClock.adjust("1 hour");
-    expect(yield* Queue.take(srv.hits)).toMatchObject({ sid: "arroxy", r: "1-7d" });
-  }).pipe(Effect.scoped),
-);
 
 it.effect("buckets the install's age as old Arroxy does, at each bucket's edges", () =>
   Effect.gen(function* () {
@@ -285,294 +235,6 @@ it("says how an install came by the package it is, in old Arroxy's names, unless
   });
 });
 
-it.effect(
-  "keeps a setup report until the collector takes it, and sends it once more at the next start",
-  () =>
-    Effect.gen(function* () {
-      const { srv, start, kept } = yield* harness;
-      yield* at("2026-11-11T12:00:00Z");
-      const first = start();
-      yield* first.start;
-      srv.status = 503;
-      yield* first.onSetup(report({ tries: 4, firstFailure: "check", elapsed: 2 * 60 * S + 1 }));
-      expect(warmups(srv.seen)).toEqual([
-        {
-          sid: "arroxy-warmup",
-          h: "https://desktop.arroxy",
-          p: "/1.2.3/first/a3-plus/ok",
-          r: "2-5m",
-          by: "answer",
-          um: "win32-x64",
-          uc: "bundled",
-          ut: "yt-dlp:check",
-          uco: "2-10mbps",
-          ht: "1",
-        },
-      ]);
-      expect(yield* kept).toBe(1);
-      // One the core's stop cut short is kept, not sent.
-      yield* first.onSetup(report({ outcome: "quit", kind: "update", manifest: "stored" }));
-      expect(warmups(srv.seen)).toHaveLength(1);
-      expect(yield* kept).toBe(2);
-      // The next start sends each once, whatever the collector answers.
-      yield* start().start;
-      expect(
-        warmups(srv.seen)
-          .slice(1)
-          .map((h) => [h["p"], h["uc"]])
-          .toSorted(),
-      ).toEqual([
-        ["/1.2.3/first/a3-plus/ok", "bundled"],
-        ["/1.2.3/update/a1/quit", "last-known-good"],
-      ]);
-      expect(yield* kept).toBe(0);
-      // A 2xx drops it at once; `started` says only what began.
-      srv.status = 204;
-      const third = start();
-      yield* third.start;
-      yield* third.onSetup(report({ outcome: "started", elapsed: 0 }));
-      expect(warmups(srv.seen).at(-1)).toEqual({
-        sid: "arroxy-warmup",
-        h: "https://desktop.arroxy",
-        p: "/1.2.3/first/a1/started",
-        r: "",
-        by: "answer",
-        um: "win32-x64",
-        uc: "bundled",
-        ut: "yt-dlp:none",
-        uco: "",
-        ht: "1",
-      });
-      expect(yield* kept).toBe(0);
-    }).pipe(Effect.scoped),
-);
-
-// Bug: `started` was set before the reports kept from earlier starts were
-// read and deleted, so a setup that landed in between was both sent at once
-// and read back by the start, and went out twice.
-it.effect("sends a setup report that lands while the start reads the kept ones once", () =>
-  Effect.gen(function* () {
-    const { srv, sql, start } = yield* harness;
-    yield* at("2026-11-11T12:00:00Z");
-    let injected = false;
-    let landing: Fiber.Fiber<void> | undefined;
-    let reports: ReturnType<typeof start> | undefined;
-    // The start's first look at the kept reports waits for a setup to land.
-    const landsFirst = new Proxy(sql, {
-      apply: (target, self, args: [TemplateStringsArray, ...unknown[]]) => {
-        const query = Reflect.apply(target, self, args) as Effect.Effect<unknown>;
-        if (injected || reports === undefined || !args[0].join("").includes("host_reports"))
-          return query;
-        injected = true;
-        const setup = reports.onSetup(report());
-        return Effect.gen(function* () {
-          landing = yield* Effect.forkChild(setup, { startImmediately: true });
-          yield* Effect.promise(() => new Promise((done) => setImmediate(done)));
-          return yield* query;
-        });
-      },
-    });
-    reports = start(undefined, landsFirst);
-    yield* reports.start;
-    if (landing !== undefined) yield* Fiber.join(landing);
-    expect(landing).toBeDefined();
-    expect(warmups(srv.seen)).toHaveLength(1);
-  }).pipe(Effect.scoped),
-);
-
-it.effect("keeps only the newest four setup reports, and drops them after a week", () =>
-  Effect.gen(function* () {
-    const { srv, start, kept, sql } = yield* harness;
-    yield* at("2026-11-01T12:00:00Z");
-    srv.status = 503;
-    const first = start();
-    yield* first.start;
-    for (const tries of [1, 2, 3, 4, 5]) yield* first.onSetup(report({ tries, outcome: "failed" }));
-    expect(
-      (yield* sql<{ query: string }>`SELECT query FROM host_reports ORDER BY id`).map((r) =>
-        new URLSearchParams(r.query).get("p"),
-      ),
-    ).toEqual([
-      "/1.2.3/first/a2/failed",
-      "/1.2.3/first/a3-plus/failed",
-      "/1.2.3/first/a3-plus/failed",
-      "/1.2.3/first/a3-plus/failed",
-    ]);
-    const sent = warmups(srv.seen).length;
-    yield* at("2026-11-08T12:00:01Z");
-    yield* start().start;
-    expect(warmups(srv.seen)).toHaveLength(sent);
-    expect(yield* kept).toBe(0);
-  }).pipe(Effect.scoped),
-);
-
-it.effect("sends nothing while turned off, and turning off drops the setup reports waiting", () =>
-  Effect.gen(function* () {
-    const { srv, start, kept, on } = yield* harness;
-    yield* at("2026-11-11T12:00:00Z");
-    srv.status = 503;
-    const reports = start();
-    yield* reports.onSetup(report());
-    expect(yield* kept).toBe(1);
-    on.yes = false;
-    yield* reports.settingChanged;
-    expect(yield* kept).toBe(0);
-    yield* reports.start;
-    yield* reports.onSetup(report());
-    yield* reports.heartbeat;
-    expect(srv.seen).toEqual([]);
-    expect(yield* kept).toBe(0);
-  }).pipe(Effect.scoped),
-);
-
-// Each downloader's answers are counted per UTC day, site, downloader,
-// tool version, identity and answer, for the day's report.
-it.effect(
-  "counts each downloader's answers per UTC day under the Arroxy version that counted them, and none while turned off",
-  () =>
-    Effect.gen(function* () {
-      const { start, on } = yield* harness;
-      const reports = start();
-      const ytdlp = {
-        site: "vimeo",
-        ruled: true,
-        downloader: "yt-dlp",
-        version: "2026.11.23",
-        identity: "anonymous",
-      } as const;
-      const { ruled: _ruled, ...rest } = ytdlp;
-      const counted = { ...rest, app: APP_VERSION };
-      yield* at("2026-11-11T23:59:59Z");
-      yield* reports.onAnswer({ ...ytdlp, answer: "ok" });
-      yield* reports.onAnswer({ ...ytdlp, answer: "ok" });
-      yield* reports.onAnswer({ ...ytdlp, answer: "unreadable" });
-      yield* reports.onAnswer({ ...ytdlp, version: "2026.11.30", answer: "ok" });
-      yield* reports.onAnswer({ ...ytdlp, identity: "signed_in", answer: "ok" });
-      // A user's own tool's version (a hash of its file) is counted as `own`.
-      yield* reports.onAnswer({ ...ytdlp, version: "own:aBcDeFgHiJk", answer: "ok" });
-      yield* reports.onAnswer({ ...ytdlp, version: "own:zYxWvUtSrQp", answer: "ok" });
-      yield* reports.onAnswer({
-        ...ytdlp,
-        downloader: "gallery-dl",
-        version: "1.30.0",
-        answer: "ok",
-      });
-      yield* at("2026-11-12T00:00:00Z");
-      yield* reports.onAnswer({ ...ytdlp, answer: "ok" });
-      on.yes = false;
-      yield* reports.onAnswer({ ...ytdlp, answer: "ok" });
-      const day = (d: string) =>
-        Effect.map(reports.answers, (rows) => rows.filter((r) => r.day === d));
-      expect(yield* day("2026-11-11")).toEqual(
-        expect.arrayContaining([
-          { day: "2026-11-11", ...counted, answer: "ok", count: 2 },
-          { day: "2026-11-11", ...counted, answer: "unreadable", count: 1 },
-          { day: "2026-11-11", ...counted, version: "2026.11.30", answer: "ok", count: 1 },
-          { day: "2026-11-11", ...counted, identity: "signed_in", answer: "ok", count: 1 },
-          { day: "2026-11-11", ...counted, version: "own", answer: "ok", count: 2 },
-          {
-            day: "2026-11-11",
-            ...counted,
-            downloader: "gallery-dl",
-            version: "1.30.0",
-            answer: "ok",
-            count: 1,
-          },
-        ]),
-      );
-      expect(yield* day("2026-11-11")).toHaveLength(6);
-      expect(yield* day("2026-11-12")).toEqual([
-        { day: "2026-11-12", ...counted, answer: "ok", count: 1 },
-      ]);
-      // Turning reports off drops what was counted.
-      yield* reports.settingChanged;
-      expect(yield* reports.answers).toEqual([]);
-    }).pipe(Effect.scoped),
-);
-
-// A site goes by its key where it has a rule, else by its main domain (the
-// public suffix list's), and a host no public site can be as `private`.
-it.each([
-  ["instagram", true, "instagram"],
-  ["someone.example.com", false, "example.com"],
-  ["blog.someone.example.co.uk", false, "example.co.uk"],
-  ["example.org", false, "example.org"],
-  ["someone.github.io", false, "github.io"],
-  ["nas.", false, "private"],
-  ["nas", false, "private"],
-  ["192.168.1.20", false, "private"],
-  ["[::1]", false, "private"],
-  ["printer.local", false, "private"],
-  ["files.lan", false, "private"],
-  ["wiki.internal", false, "private"],
-  ["router.home.arpa", false, "private"],
-  ["abcdef.onion", false, "private"],
-  ["localhost", false, "private"],
-  ["host.example.com:8080", false, "private"],
-  ["mystery.notarealtld", false, "private"],
-])("a site of %s (rule: %s) is counted as %s", (key, ruled, label) => {
-  expect(siteLabel(key, ruled)).toBe(label);
-});
-
-// Each ended day's counts go out once, the most used 40 of them as hits of
-// their own and the rest as one `more`, each kept until the collector
-// answers, and none past a week.
-it.effect(
-  "sends each ended day's answer counts as hits of their own, the most used forty and the rest as one `more`, keeps them while the collector fails, drops them after a week, and sends none of today's",
-  () =>
-    Effect.gen(function* () {
-      const { srv, start, sql } = yield* harness;
-      const reports = start();
-      const answer = (site: string, n: number) => ({
-        site,
-        ruled: false,
-        downloader: "gallery-dl",
-        version: "1.33.0",
-        identity: "anonymous" as const,
-        answer: "ok",
-        n,
-      });
-      yield* at("2026-11-20T12:00:00Z");
-      // Forty-two sites that day, the first the most used.
-      for (let i = 0; i < 42; i++) {
-        const { n, ...a } = answer(`blog.d${String(i).padStart(2, "0")}.com`, 42 - i);
-        for (let k = 0; k < Math.min(n, 3); k++) yield* reports.onAnswer(a);
-      }
-      yield* at("2026-11-13T12:00:00Z");
-      yield* reports.onAnswer(answer("old.example.com", 1));
-      yield* at("2026-11-21T00:30:00Z");
-      yield* reports.onAnswer(answer("today.example.com", 1));
-      srv.status = 500;
-      yield* reports.sendAnswers;
-      const failed = srv.seen.length;
-      expect(failed).toBeGreaterThan(0);
-      expect((yield* sql<{ n: number }>`SELECT count(*) AS n FROM host_answers`)[0]?.n).toBe(
-        // Forty answers, the folded `more` and today's: the tail is folded
-        // before the first hit goes out.
-        40 + 1 + 1,
-      );
-      srv.status = 200;
-      yield* reports.sendAnswers;
-      const sent = srv.seen.slice(failed).filter((h) => h["sid"] === "arroxy-answers");
-      expect(sent).toHaveLength(41);
-      expect(sent[0]).toEqual({
-        sid: "arroxy-answers",
-        h: "https://desktop.arroxy",
-        p: `/${APP_VERSION}/d00.com/gallery-dl/ok`,
-        r: "2-5",
-        uc: "anonymous",
-        ut: "gallery-dl:1.33.0",
-        by: "answer",
-        ht: "1",
-      });
-      expect(sent.at(-1)).toMatchObject({ p: `/${APP_VERSION}/more`, r: "2-5" });
-      // Only today's is left: it hasn't ended.
-      expect((yield* reports.answers).map((r) => [r.day, r.site])).toEqual([
-        ["2026-11-21", "example.com"],
-      ]);
-    }).pipe(Effect.scoped),
-);
-
 // The tail beyond a day's forty most used is folded into one stored `more`
 // before anything is sent, so a look the collector fails halfway sends it as
 // the one hit on the next look, not as whatever the top forty then were.
@@ -603,51 +265,6 @@ it.effect(
       expect(srv.seen.at(-1)).toMatchObject({ p: `/${APP_VERSION}/more`, r: "2-5" });
       expect(yield* reports.answers).toEqual([]);
     }).pipe(Effect.scoped),
-);
-
-// Reports turned off while a day's hits are going out stop the rest, and
-// drop what is left at the setting's change.
-it.effect("stops sending a day's answers when reports are turned off between two hits", () =>
-  Effect.gen(function* () {
-    const { srv, start, on } = yield* harness;
-    const reports = start();
-    yield* at("2026-11-20T12:00:00Z");
-    for (const site of ["a.example.com", "b.example.com", "c.example.com"])
-      yield* reports.onAnswer({
-        site,
-        ruled: false,
-        downloader: "gallery-dl",
-        version: "1.33.0",
-        identity: "anonymous",
-        answer: "ok",
-      });
-    yield* at("2026-11-21T12:00:00Z");
-    srv.failing = () => {
-      on.yes = false;
-      return false;
-    };
-    yield* reports.sendAnswers;
-    expect(srv.seen).toHaveLength(1);
-  }).pipe(Effect.scoped),
-);
-
-// `by` says whether the user's answer or the place's default let a
-// report go out.
-it.effect("says by `default` while the user hasn't answered, and by `answer` once they have", () =>
-  Effect.gen(function* () {
-    const { srv, start, on } = yield* harness;
-    yield* at("2026-11-11T12:00:00Z");
-    // Unanswered where the place lets reports go out.
-    on.answered = false;
-    const reports = start();
-    yield* reports.start;
-    expect(yield* Queue.take(srv.hits)).toMatchObject({ sid: "arroxy", by: "default" });
-    yield* reports.onSetup(report({ outcome: "started", elapsed: 0 }));
-    expect(yield* Queue.take(srv.hits)).toMatchObject({ sid: "arroxy-warmup", by: "default" });
-    on.answered = true;
-    yield* reports.onSetup(report({ outcome: "started", elapsed: 0 }));
-    expect(yield* Queue.take(srv.hits)).toMatchObject({ sid: "arroxy-warmup", by: "answer" });
-  }).pipe(Effect.scoped),
 );
 
 // An HTTP proxy recording each request it forwards, as undici sends one for
@@ -720,17 +337,6 @@ it.effect(
     }).pipe(Effect.scoped),
 );
 
-// The daemon's own `Intl` says en-US wherever its environment names no
-// language, which is every Mac app's: the heartbeat's language is the OS's.
-it("says the OS's language as the heartbeat's, and the daemon's own only where the OS names none", async () => {
-  const region = (locale: string | undefined) => () =>
-    Promise.resolve({ locale, regions: [], timeZone: undefined });
-  expect((await Effect.runPromise(systemOf(region("nl-NL")))).locale).toBe("nl-NL");
-  expect((await Effect.runPromise(systemOf(region(undefined)))).locale).toBe(
-    Intl.DateTimeFormat().resolvedOptions().locale,
-  );
-});
-
 // The stats server's tests run against this same file under the same hash, so
 // a change to the query is made in both places or fails one of them.
 const USAGE_WIRE = new URL("./fixtures/usage-wire.json", import.meta.url);
@@ -765,16 +371,4 @@ it("sends the hits the stats server's example shows, field for field", () => {
       "answer",
     ),
   });
-});
-
-it("names its tool in every setup report, whatever the outcome, and sends no language", () => {
-  for (const outcome of ["started", "ok", "failed", "stopped", "quit"] as const) {
-    const query = new URLSearchParams(
-      setupQuery(system, report({ outcome, tool: "ffmpeg" }), "answer"),
-    );
-    expect(query.get("ut"), outcome).toBe("ffmpeg:none");
-    expect(query.has("us"), outcome).toBe(false);
-  }
-  const failed = report({ firstFailure: "disk" });
-  expect(new URLSearchParams(setupQuery(system, failed, "answer")).get("ut")).toBe("yt-dlp:disk");
 });

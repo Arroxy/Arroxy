@@ -15,11 +15,14 @@ import { HttpClientRequest, type HttpClientResponse } from "effect/http";
 import {
   type Downloader,
   type Instance,
+  type Playable,
+  type PlayableFile,
+  type PlayableList,
   type ProbeReport,
   requestCount,
   subtitlePartId,
 } from "@arroxy/engine/downloader";
-import { audioCodec, languageTag, partId, videoCodec } from "@arroxy/engine/media";
+import { audioCodec, kindOfPart, languageTag, partId, videoCodec } from "@arroxy/engine/media";
 import type {
   Catalog,
   Chapter,
@@ -76,9 +79,14 @@ const listPath = /^\/list\/([A-Za-z0-9_-]+)$/;
 const listId = /^[A-Za-z0-9_-]+$/;
 const EMBED_HOST = "open.test";
 const embedPath = /^\/embed\/([A-Za-z0-9_-]+)$/;
+// `/v/<id>`, a short link to the item `/item/<id>`, which only the downloader reads, as a
+// site's short links are (hand-written, modeled on youtu.be): the core can't tell from the link
+// alone that it is the same item as `/item/<id>`, so the probe finds it, and a paste holding
+// both keeps one of them.
+const shortPath = /^\/v\/([A-Za-z0-9_-]+)$/;
 
-// What a link names: an item, a list, or an item and a list it is in
-// (`/item/<id>?list=<list>`), and the host of its site's API.
+// What a link names: an item (`/item/<id>`, `/v/<id>`), a list, or an item and a list it is
+// in (`/item/<id>?list=<list>`), and the host of its site's API.
 const targetOf = (
   link: string,
 ): { item?: string; list?: string; readonly host: string } | undefined => {
@@ -90,6 +98,8 @@ const targetOf = (
     }
     const host = apiHosts.get(u.hostname);
     if (host === undefined) return undefined;
+    const short = shortPath.exec(u.pathname)?.[1];
+    if (short !== undefined) return { item: short, host };
     const item = itemPath.exec(u.pathname)?.[1];
     const inList = u.searchParams.get("list") ?? undefined;
     if (item !== undefined)
@@ -143,16 +153,41 @@ const refused = (
 ): Effect.Effect<DownloaderError> =>
   Effect.gen(function* () {
     if (res.status === 404) return { _tag: "gone" } as const;
+    // An ended live stream whose recording the site is still making, which
+    // the site serves later: modeled on yt-dlp's "This live stream recording
+    // is not available." for YouTube's post_live.
+    if (res.status === 425)
+      return {
+        _tag: "engine_error",
+        code: "live_processing",
+        class: { _tag: "not_yet", liveRecording: true },
+      } as const;
+    // A refusal with no reason passes on what the site's page said, where
+    // it said something other than JSON: modeled on a tool's line for a
+    // refusal, such as yt-dlp's for a 401, which no real tool takes from a
+    // page.
     if (res.status === 403) {
-      const said = yield* res.json.pipe(Effect.orElseSucceed((): unknown => undefined));
+      const body = yield* res.text.pipe(Effect.orElseSucceed(() => ""));
+      const json = yield* Effect.try(() => JSON.parse(body) as unknown).pipe(
+        Effect.orElseSucceed((): unknown => undefined),
+      );
       const wall =
-        typeof said === "object" &&
-        said !== null &&
-        (said as { readonly error?: unknown }).error === "sign_in";
+        typeof json === "object" &&
+        json !== null &&
+        (json as { readonly error?: unknown }).error === "sign_in";
+      if (wall)
+        return {
+          _tag: "engine_error",
+          code: "sign_in",
+          class: { _tag: "wall", reason: "sign_in" },
+        } as const;
       return {
         _tag: "engine_error",
         code: "sign_in",
-        class: wall ? { _tag: "wall", reason: "sign_in" } : { _tag: "downloader", why: "refused" },
+        class: { _tag: "downloader", why: "refused" },
+        ...(json === undefined && body.trim() !== ""
+          ? { raw: body.trim(), said: body.trim().split("\n")[0]!.trim() }
+          : {}),
       } as const;
     }
     if (res.status === 429) {
@@ -218,11 +253,17 @@ interface KeptFile {
   readonly size: number;
   readonly url: string;
   readonly subtitle?: string; // the subtitle part a subtitle format carries
+  // A picture's size, which playing it names.
+  readonly width?: number;
+  readonly height?: number;
 }
 interface Kept {
   readonly id: string;
   readonly host?: string; // its site's API host, when not `HOST`
+  readonly duration?: number; // seconds, as the site says
   readonly sections?: boolean; // the site serves a format's stretch
+  readonly expiresPlay?: true; // its first played read fails as an expired URL
+  readonly live?: true; // a live stream: its formats play as moving playlists
   readonly formats: ReadonlyArray<KeptFile>;
   readonly thumbnails?: ReadonlyArray<KeptFile>;
 }
@@ -397,7 +438,9 @@ const probedOf = (
         spatialAudio: audio?.["spatial"] === true ? true : undefined,
       }),
     );
-    kept.push({ id: fid, ext, size, url });
+    const width = video === undefined ? undefined : int(video, "width");
+    const height = video === undefined ? undefined : int(video, "height");
+    kept.push(compact<KeptFile>({ id: fid, ext, size, url, width, height }));
   }
   const media = parts.size > 0;
   const subtitles = subtitlesOf(subtitleTracks);
@@ -457,11 +500,15 @@ const probedOf = (
       duration: ms(num(body, "duration")),
       chapters: chaptersOf(body),
       thumbnails: thumbnails.length === 0 ? undefined : thumbnails,
+      live: body["live"] === true ? "live" : undefined,
     }),
     data: compact<Kept>({
       id,
       host: host === HOST ? undefined : host,
+      duration: num(body, "duration"),
       sections: body["sections"] === true ? true : undefined,
+      expiresPlay: body["expiresPlay"] === true ? true : undefined,
+      live: body["live"] === true ? true : undefined,
       formats: kept,
       thumbnails: keptThumbnails.length === 0 ? undefined : keptThumbnails,
     }),
@@ -713,6 +760,7 @@ const listing = (
         const answer = yield* report.entries(
           kept.map(({ id: _id, ...e }) => e),
           { position: last.position, id: last.id },
+          next === undefined || next > range.to,
         );
         if (answer === "enough") return result;
       }
@@ -723,11 +771,66 @@ const listing = (
     }
   });
 
+// ---- Playing an item.
+//
+// Hand-written, modeled on no real file: its bytes are no media a player
+// reads, only bytes a test can check at any offset, and its index is made up
+// to match.  Each picked media format plays as a file of an `init` of 16
+// bytes and five entries of 1024 bytes, 2 s each (so 16 + 5 * 1024 bytes),
+// the same for every item, with `duration` the item's own or 10 s.  Byte
+// `i` of a file is `(i * 7 + salt) mod 251`, the salt 17 for a format
+// carrying the picture and 91 for any other.  A picture plays at its
+// format's own size, so a player's ladder lists the item's heights.
+
+//
+// A live item's formats play as HLS media playlists instead, with no end:
+// a window of `LIVE_WINDOW` segments of `PLAY_ENTRY_BYTES` bytes and 2 s
+// each, at `liveUri`, which moves on by one segment at each read of the
+// playlist (its media sequence the reads so far), so a test sees it move
+// without waiting.
+
+export const PLAY_SALT = { picture: 17, sound: 91 } as const;
+const PLAY_INIT = 16;
+const PLAY_ENTRIES = 5;
+const PLAY_ENTRY_BYTES = 1024;
+const PLAY_ENTRY_SECONDS = 2;
+const PLAY_SIZE = PLAY_INIT + PLAY_ENTRIES * PLAY_ENTRY_BYTES;
+
+const LIVE_WINDOW = 3;
+/** The URI of a live item's format's segment `n`, as its playlist names it. */
+export const liveUri = (item: string, format: string, n: number) =>
+  `http://${HOST}/item/${item}/live/${format}/${n}.ts`;
+
+/** Byte `at` of a played file with this salt. */
+export const playByte = (salt: number, at: number) => (at * 7 + salt) % 251;
+
+// What a test controls of the reads a played file answers, and sees of them.
+// Shared by every instance in the process: a test resets it first.
+let reads = 0;
+let failing: number | undefined;
+// The items whose first played read an `expiresPlay` item failed.
+const expired = new Set<string>();
+export const playControl = {
+  /** How many `read` streams have started since the last reset. */
+  reads: () => reads,
+  /**
+   * The `n`th read from now on (1 is the next) fails once with the `reprobe`
+   * class, as a site refusing an expired URL does; the read after it works.
+   */
+  failRead: (n: number) => {
+    failing = reads + n;
+  },
+  reset: () => {
+    reads = 0;
+    failing = undefined;
+  },
+};
+
 const instance = (fs: FileSystem.FileSystem): Instance => ({
   // A link that names a list is listed only when the probe is given a
   // walk; without one, an item link (one naming a list too included) gives
   // its item, and a list link the list's offer with nothing listed.
-  probe: ({ link, walk, run, report }) =>
+  probe: ({ link, walk, watching, run, report }) =>
     Effect.gen(function* () {
       const target = targetOf(link);
       // Read before any request, so no request went out.
@@ -753,6 +856,12 @@ const instance = (fs: FileSystem.FileSystem): Instance => ({
           const probed = probedOf(id, body, target.host);
           if (probed === undefined)
             return yield* Effect.fail(unreadable("bad_item", JSON.stringify(body)));
+          if (probed.offer.live === "live" && watching !== true)
+            return yield* Effect.fail<DownloaderError>({
+              _tag: "engine_error",
+              code: "live_not_supported_yet",
+              class: { _tag: "final" },
+            });
           return probed;
         });
       const alone = Effect.gen(function* () {
@@ -816,6 +925,12 @@ const instance = (fs: FileSystem.FileSystem): Instance => ({
   fetch: ({ data, picks, folder, range, run, report }) =>
     Effect.gen(function* () {
       if (!isKept(data)) return yield* Effect.fail(unreadable("bad_data", JSON.stringify(data)));
+      if (data.live === true)
+        return yield* Effect.fail<DownloaderError>({
+          _tag: "engine_error",
+          code: "live_not_supported_yet",
+          class: { _tag: "final" },
+        });
       const wanted = new Map<string, Set<string>>();
       const thumbnails: Array<KeptFile> = [];
       for (const p of picks) {
@@ -949,6 +1064,124 @@ const instance = (fs: FileSystem.FileSystem): Instance => ({
       }
       return downloads.map((d) => d.fetched);
     }),
+
+  // A media format of the item, each as a made-up file (see "Playing an
+  // item" above); a subtitle format has none.
+  play: ({ data, picks }) =>
+    Effect.gen(function* () {
+      if (!isKept(data)) return yield* Effect.fail(unreadable("bad_data", JSON.stringify(data)));
+      const found = picks.map((p) => ({
+        pick: p,
+        file: data.formats.find((f) => f.id === p.format),
+      }));
+      if (found.some((x) => x.file === undefined))
+        return yield* Effect.fail(unreadable("bad_pick", JSON.stringify(picks)));
+      if (found.some((x) => x.file?.subtitle !== undefined))
+        return yield* Effect.fail<DownloaderError>({
+          _tag: "engine_error",
+          code: "play_unsupported",
+          class: { _tag: "downloader", why: "nothing" },
+        });
+      return found.map(({ pick, file }): Playable => {
+        const picture = pick.parts.some((p) => kindOfPart(p) === "picture");
+        const salt = picture ? PLAY_SALT.picture : PLAY_SALT.sound;
+        const language = pick.parts.find((p) => kindOfPart(p) === "sound")?.split(":")[1];
+        if (data.live === true) {
+          let read = 0;
+          return compact<PlayableList>({
+            _tag: "list",
+            format: pick.format,
+            parts: pick.parts,
+            mime: "video/mp2t",
+            codecs: "avc1.42E01E,mp4a.40.2",
+            bandwidth: (file?.height ?? 360) * 3000,
+            width: file?.width,
+            height: file?.height,
+            fps: 30,
+            duration: 0,
+            playlist: Effect.sync(() => {
+              const first = read++;
+              return [
+                "#EXTM3U",
+                "#EXT-X-VERSION:3",
+                `#EXT-X-TARGETDURATION:${PLAY_ENTRY_SECONDS}`,
+                `#EXT-X-MEDIA-SEQUENCE:${first}`,
+                ...Array.from({ length: LIVE_WINDOW }, (_, i) => [
+                  `#EXTINF:${PLAY_ENTRY_SECONDS}.000,`,
+                  liveUri(data.id, pick.format, first + i),
+                ]).flat(),
+                "",
+              ].join("\n");
+            }),
+            fetch: ({ from, to }) =>
+              Stream.suspend(() => {
+                reads++;
+                const start = from ?? 0;
+                const end = Math.min(to ?? PLAY_ENTRY_BYTES - 1, PLAY_ENTRY_BYTES - 1);
+                return Stream.succeed(
+                  Uint8Array.from({ length: Math.max(0, end - start + 1) }, (_, k) =>
+                    playByte(salt, start + k),
+                  ),
+                );
+              }),
+          });
+        }
+        return compact<PlayableFile>({
+          _tag: "file",
+          format: pick.format,
+          parts: pick.parts,
+          mime: picture ? "video/mp4" : "audio/mp4",
+          codecs: picture
+            ? pick.parts.some((p) => kindOfPart(p) === "sound")
+              ? "avc1.42E01E,mp4a.40.2"
+              : "avc1.42E01E"
+            : "mp4a.40.2",
+          bandwidth: picture ? 1_000_000 : 128_000,
+          width: picture ? (file?.width ?? 640) : undefined,
+          height: picture ? (file?.height ?? 360) : undefined,
+          fps: picture ? 30 : undefined,
+          language: language === undefined || language === "und" ? undefined : language,
+          duration: data.duration ?? 10,
+          size: PLAY_SIZE,
+          index: {
+            _tag: "pieces",
+            init: PLAY_INIT,
+            entries: Array.from({ length: PLAY_ENTRIES }, (_, i) => ({
+              start: PLAY_INIT + i * PLAY_ENTRY_BYTES,
+              size: PLAY_ENTRY_BYTES,
+              time: i * PLAY_ENTRY_SECONDS,
+              duration: PLAY_ENTRY_SECONDS,
+            })),
+          },
+          read: ({ from, to }) =>
+            Stream.suspend(() => {
+              const n = ++reads;
+              if (data.expiresPlay === true && !expired.has(data.id)) {
+                expired.add(data.id);
+                return Stream.fail<DownloaderError>({
+                  _tag: "engine_error",
+                  code: "url_expired",
+                  class: { _tag: "reprobe" },
+                });
+              }
+              if (n === failing) {
+                failing = undefined;
+                return Stream.fail<DownloaderError>({
+                  _tag: "engine_error",
+                  code: "url_expired",
+                  class: { _tag: "reprobe" },
+                });
+              }
+              const end = Math.min(to, PLAY_SIZE - 1);
+              return Stream.succeed(
+                Uint8Array.from({ length: Math.max(0, end - from + 1) }, (_, k) =>
+                  playByte(salt, from + k),
+                ),
+              );
+            }),
+        });
+      });
+    }),
 });
 
 export const fixture: Downloader = {
@@ -957,6 +1190,7 @@ export const fixture: Downloader = {
   routes: ["direct", "http_proxy"],
   tools: { probe: [], fetch: [] },
   live: { rate: false, spacing: false },
+  plays: true,
   seeds: false,
   filtersAtSite: ["position"],
   open: () =>

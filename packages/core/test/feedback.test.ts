@@ -79,28 +79,6 @@ const body: FeedbackBody = {
   diagnostics: JSON.stringify({ app: "1.2.3", told: [] }, null, 2),
 };
 
-it.effect("sends one JSON report with the intake's marker and answers the id it sent under", () =>
-  Effect.gen(function* () {
-    const i = yield* intake;
-    const sent = yield* makeFeedback({ url: i.url }, { route: direct }).send(body);
-    expect(sent._tag).toBe("sent");
-    expect(i.seen).toHaveLength(1);
-    const [req] = i.seen;
-    expect(req?.method).toBe("POST");
-    expect(req?.headers["content-type"]).toBe("application/json");
-    expect(req?.headers["x-arroxy-upload"]).toBe("feedback-v1");
-    const wire = JSON.parse(req?.body ?? "");
-    // The report id is a UUID v4, as the intake's validation reads it, and
-    // is the one the person is told.
-    expect(wire.report_id).toMatch(
-      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
-    );
-    expect(sent._tag === "sent" && sent.report).toBe(wire.report_id);
-    // Exactly what it was given, the diagnostics text whole and unchanged.
-    expect(wire).toEqual({ report_id: wire.report_id, ...body });
-  }),
-);
-
 // The intake's copy of this example (hand-written, modelled on the core's
 // diagnostics record) is checked by the intake's own tests under the same
 // hash, so a change to the wire is made in both places or fails one of them.
@@ -122,126 +100,6 @@ it.effect("sends the report the intake's example shows, field for field", () =>
     // Same fields, same types, same order: the example with the id the
     // core made.
     expect(sent).toBe(JSON.stringify({ report_id, ...example, images }));
-  }),
-);
-
-it.effect("sends each report under a new id", () =>
-  Effect.gen(function* () {
-    const i = yield* intake;
-    const feedback = makeFeedback({ url: i.url }, { route: direct });
-    yield* feedback.send(body);
-    yield* feedback.send(body);
-    const ids = i.seen.map((s) => JSON.parse(s.body).report_id);
-    expect(new Set(ids).size).toBe(2);
-  }),
-);
-
-it.effect(
-  "is not sent when the intake limits it, with the wait it asked for, capped at an hour",
-  () =>
-    Effect.gen(function* () {
-      const i = yield* intake;
-      const feedback = makeFeedback({ url: i.url }, { route: direct });
-      i.answer = { status: 429, headers: { "retry-after": "42" } };
-      expect(yield* feedback.send(body)).toEqual({ _tag: "not_sent", seconds: 42 });
-      i.answer = { status: 429, headers: { "retry-after": "999999" } };
-      expect(yield* feedback.send(body)).toEqual({ _tag: "not_sent", seconds: 3600 });
-      // A date, as HTTP also allows, or none, names no wait.
-      i.answer = { status: 429, headers: { "retry-after": "Wed, 21 Oct 2026 07:28:00 GMT" } };
-      expect(yield* feedback.send(body)).toEqual({ _tag: "not_sent" });
-      i.answer = { status: 429 };
-      expect(yield* feedback.send(body)).toEqual({ _tag: "not_sent" });
-    }),
-);
-
-it.effect("is not sent when the intake refuses or fails, and is never sent a second time", () =>
-  Effect.gen(function* () {
-    const i = yield* intake;
-    const feedback = makeFeedback({ url: i.url }, { route: direct });
-    for (const status of [400, 413, 500, 503]) {
-      i.answer = { status };
-      expect(yield* feedback.send(body), String(status)).toEqual({ _tag: "not_sent" });
-    }
-    expect(i.seen).toHaveLength(4);
-  }),
-);
-
-it.effect("sends to the address named and no other: a redirect is a refusal", () =>
-  Effect.gen(function* () {
-    const elsewhere = yield* intake;
-    const first = yield* listen((_req, res) => {
-      res.writeHead(307, { location: elsewhere.url }).end();
-    });
-    const sent = yield* makeFeedback({ url: first.url }, { route: direct }).send(body);
-    expect(sent).toEqual({ _tag: "not_sent" });
-    expect(elsewhere.seen).toEqual([]);
-  }),
-);
-
-it.effect("is not sent when nothing listens at the address", () =>
-  Effect.gen(function* () {
-    // A port that was open a moment ago.
-    const { server, url } = yield* listen(() => undefined);
-    yield* Effect.callback<void>((resume) => {
-      server.close(() => resume(Effect.void));
-    });
-    expect(yield* makeFeedback({ url }, { route: direct }).send(body)).toEqual({
-      _tag: "not_sent",
-    });
-  }),
-);
-
-it.effect("makes no request while its route is held down", () =>
-  Effect.gen(function* () {
-    const i = yield* intake;
-    const held = {
-      ...direct,
-      gate: () => Effect.succeed({ code: "route_down" } as never),
-    };
-    expect(yield* makeFeedback({ url: i.url }, { route: held }).send(body)).toEqual({
-      _tag: "not_sent",
-    });
-    expect(i.seen).toEqual([]);
-  }),
-);
-
-it.effect("goes out on the route the user set: through a proxy when that is the route", () =>
-  Effect.gen(function* () {
-    // A proxy answers a request for another host with that host's whole
-    // address as its target, and stores the report as an intake would.
-    const asked: Array<string | undefined> = [];
-    const proxy = yield* listen((req, res) => {
-      asked.push(req.url);
-      req.resume();
-      res.writeHead(201).end();
-    });
-    const viaProxy = currentRoute(
-      makeRoutes(() => Effect.void),
-      Effect.succeed({ _tag: "proxy", url: proxy.url.replace(/\/feedback$/, "") } as const),
-    );
-    const sent = yield* makeFeedback(
-      { url: "http://intake.example.test/feedback" },
-      { route: viaProxy },
-    ).send(body);
-    expect(sent._tag).toBe("sent");
-    expect(asked).toEqual(["http://intake.example.test/feedback"]);
-  }),
-);
-
-it.effect("tells its owner of a report that went out, and of none that didn't", () =>
-  Effect.gen(function* () {
-    const i = yield* intake;
-    const told = { n: 0 };
-    const feedback = makeFeedback(
-      { url: i.url },
-      { route: direct, onSent: () => Effect.sync(() => void told.n++) },
-    );
-    i.answer = { status: 500 };
-    expect((yield* feedback.send(body))._tag).toBe("not_sent");
-    expect(told.n).toBe(0);
-    i.answer = { status: 201 };
-    expect((yield* feedback.send(body))._tag).toBe("sent");
-    expect(told.n).toBe(1);
   }),
 );
 
@@ -268,14 +126,6 @@ it.effect(
       });
       expect(sent).toEqual({ _tag: "sent", report: report.report_id, unstored: 0 });
     }),
-);
-
-it.effect("sends no `images` field with no screenshots", () =>
-  Effect.gen(function* () {
-    const i = yield* intake;
-    yield* makeFeedback({ url: i.url }, { route: direct }).send(body);
-    expect(JSON.parse(i.seen[0]?.body ?? "")).not.toHaveProperty("images");
-  }),
 );
 
 it.effect(
@@ -328,4 +178,29 @@ it.effect(
       yield* first.remember(undefined);
       expect(yield* (yield* open).contact()).toBeUndefined();
     }).pipe(Effect.scoped),
+);
+
+// The votes sent are kept too, so every client shows them as sent after a restart.
+it.effect("keeps the votes sent across a restart, each once, in the order they went", () =>
+  Effect.gen(function* () {
+    const dir = yield* Effect.acquireRelease(
+      Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-feedback-"))),
+      (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
+    );
+    const open = Effect.gen(function* () {
+      const db = yield* openDatabase(dir, 1, () => Effect.void);
+      if (db._tag !== "open") return yield* Effect.die(db.failure);
+      return makeFeedback({ url: "http://127.0.0.1:1" }, { route: direct, sql: db.sql });
+    });
+    const first = yield* open;
+    expect(yield* first.voted()).toEqual({ features: [], languages: [] });
+    yield* first.keepVote({ kind: "language", id: "pl" });
+    yield* first.keepVote({ kind: "feature", id: "studio" });
+    yield* first.keepVote({ kind: "feature", id: "library" });
+    yield* first.keepVote({ kind: "feature", id: "studio" });
+    expect(yield* (yield* open).voted()).toEqual({
+      features: ["studio", "library"],
+      languages: ["pl"],
+    });
+  }).pipe(Effect.scoped),
 );

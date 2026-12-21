@@ -16,6 +16,7 @@ import type {
   EightBit,
   Encode,
   HardwareEncoder,
+  About,
   Inspected,
   Loudness,
   Make,
@@ -45,7 +46,11 @@ type Spawn = (c: Command) => Effect.Effect<Running, SpawnError, Scope.Scope>;
 
 const final = (
   code: string,
-  extra: { readonly params?: { readonly [k: string]: Json }; readonly raw?: string } = {},
+  extra: {
+    readonly params?: { readonly [k: string]: Json };
+    readonly raw?: string;
+    readonly said?: string;
+  } = {},
 ): ProcessorError => ({ _tag: "engine_error", code, class: { _tag: "final" }, ...extra });
 
 // Drops the keys whose value is undefined, as exactOptionalPropertyTypes asks.
@@ -104,7 +109,7 @@ interface Probed {
     readonly pix_fmt?: string;
     readonly bit_rate?: string;
     readonly channels?: number;
-    readonly tags?: { readonly language?: string; readonly title?: string };
+    readonly tags?: { readonly language?: string; readonly title?: string } & TagsRead;
     readonly disposition?: { readonly attached_pic?: number };
   }>;
   readonly format?: {
@@ -112,8 +117,32 @@ interface Probed {
     readonly duration?: string;
     readonly start_time?: string;
     readonly bit_rate?: string;
+    readonly tags?: TagsRead;
   };
 }
+// A file's or stream's tags as ffprobe prints them, by the container's own key.
+type TagsRead = Readonly<Record<string, string | undefined>>;
+
+// The tag of Arroxy's own holding its key for the item (`Tags.item`).
+const ITEM_TAG = "ARROXY_ITEM";
+// What `p`'s tags say of its item (`About`), by any case of
+// a key: the container's tags first, then each stream's, where Ogg keeps
+// them.  A comment counts as the item's link only when it is one.
+const aboutOf = (p: Probed): About => {
+  const all = [p.format?.tags, ...(p.streams ?? []).map((x) => x.tags)];
+  const read = (key: string) => {
+    for (const t of all)
+      for (const [k, v] of Object.entries(t ?? {}))
+        if (k.toLowerCase() === key && typeof v === "string" && v.trim() !== "") return v.trim();
+    return undefined;
+  };
+  const isLink = (v: string | undefined) =>
+    v !== undefined && /^https?:\/\/\S+$/i.test(v) ? v : undefined;
+  return present<About>({
+    item: read(ITEM_TAG.toLowerCase()),
+    link: isLink(read("purl")) ?? isLink(read("comment")),
+  });
+};
 
 const numberOf = (v: unknown): number | undefined => {
   const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
@@ -350,7 +379,15 @@ const probeStreams = (spawn: Spawn, tool: ToolRef, path: string) =>
       (l) => Effect.sync(() => void stdout.push(l)),
     );
     const text = stdout.join("\n");
-    if (exit !== 0) return yield* Effect.fail(final("unreadable", { raw: stderr.join("\n") }));
+    if (exit !== 0) {
+      const last = stderr.findLast((l) => l.trim() !== "");
+      return yield* Effect.fail(
+        final("unreadable", {
+          raw: stderr.join("\n"),
+          ...(last === undefined ? {} : { said: saidLine(last, [path], path) }),
+        }),
+      );
+    }
     let probed: Probed | undefined;
     let parsed: Inspected | undefined;
     try {
@@ -360,8 +397,45 @@ const probeStreams = (spawn: Spawn, tool: ToolRef, path: string) =>
       parsed = undefined;
     }
     if (parsed === undefined) return yield* Effect.fail(final("unreadable", { raw: text }));
-    return { parsed, start: numberOf(probed?.format?.start_time) ?? 0 };
+    return {
+      parsed,
+      start: numberOf(probed?.format?.start_time) ?? 0,
+      about: aboutOf(probed!),
+    };
   });
+
+// The chapters ffprobe reads in `path`, in milliseconds.
+const probeChapters = (spawn: Spawn, tool: ToolRef, path: string) =>
+  Effect.gen(function* () {
+    const stdout: Array<string> = [];
+    const { exit, stderr } = yield* execute(
+      spawn,
+      {
+        tool,
+        file: "ffprobe",
+        args: ["-v", "error", "-print_format", "json", "-show_chapters", `file:${path}`],
+        cwd: folderOf(path),
+      },
+      (l) => Effect.sync(() => void stdout.push(l)),
+    );
+    if (exit !== 0) return yield* Effect.fail(final("unreadable", { raw: stderr.join("\n") }));
+    let got: { chapters?: ReadonlyArray<ProbedChapter> } | undefined;
+    try {
+      got = JSON.parse(stdout.join("\n")) as typeof got;
+    } catch {
+      return yield* Effect.fail(final("unreadable", { raw: stdout.join("\n") }));
+    }
+    return (got?.chapters ?? []).map((ch): Chapter => ({
+      start: (numberOf(ch.start_time) ?? 0) * 1000,
+      end: (numberOf(ch.end_time) ?? 0) * 1000,
+      title: ch.tags?.title ?? "",
+    }));
+  });
+interface ProbedChapter {
+  readonly start_time?: string;
+  readonly end_time?: string;
+  readonly tags?: { readonly title?: string };
+}
 
 // `probeStreams` and, for each picture, whether its frames come at varying times.
 const inspect = (spawn: Spawn, path: string, run: ProcessorRun) =>
@@ -639,11 +713,17 @@ const dropHdr10 = [
   "sidedata=mode=delete:type=CONTENT_LIGHT_LEVEL",
 ];
 
-// BT.709's primaries, transfer and matrix, as each encoder takes them.
-const bt709Tags: Readonly<Record<Encode["codec"], ReadonlyArray<string>>> = {
-  h264: ["-x264-params:v:0", "colorprim=bt709:transfer=bt709:colormatrix=bt709"],
-  hevc: ["-x265-params:v:0", "colorprim=bt709:transfer=bt709:colormatrix=bt709"],
-  av1: ["-svtav1-params:v:0", "color-primaries=1:transfer-characteristics=1:matrix-coefficients=1"],
+// BT.709's primaries, transfer and matrix, as each encoder's own
+// parameters take them.
+const bt709Params: Readonly<Record<Encode["codec"], string>> = {
+  h264: "colorprim=bt709:transfer=bt709:colormatrix=bt709",
+  hevc: "colorprim=bt709:transfer=bt709:colormatrix=bt709",
+  av1: "color-primaries=1:transfer-characteristics=1:matrix-coefficients=1",
+};
+const ownParams: Readonly<Record<Encode["codec"], string>> = {
+  h264: "-x264-params:v:0",
+  hevc: "-x265-params:v:0",
+  av1: "-svtav1-params:v:0",
 };
 
 // The filters of a conversion's picture: even sizes, and SDR when asked.
@@ -663,41 +743,115 @@ export const convertArgs = (e: Encode, c: Container, filtered = false): Readonly
     String(e.quality),
     "-preset:v:0",
     e.speed ?? enc.preset,
+    // A CRF capped by the encoder's VBV (x264, x265) or its maximum rate
+    // (SVT-AV1's capped CRF).
+    ...capArgs(e.maxRate),
     // 4:2:0 takes only even sizes: an odd edge loses its last pixel.
     ...(filtered ? [] : ["-filter:v:0", convertFilter(e)]),
-    ...(e.sdr === true
-      ? // Each encoder writes BT.709 into its stream itself.
-        bt709Tags[e.codec]
-      : ["-pix_fmt:v:0", e.depth === 10 ? "yuv420p10le" : "yuv420p"]),
+    ...(e.sdr === true ? [] : ["-pix_fmt:v:0", e.depth === 10 ? "yuv420p10le" : "yuv420p"]),
+    ...ownArgs(e),
     ...(e.frameRate === undefined ? [] : ["-fps_mode:v:0", "cfr", "-r:v:0", String(e.frameRate)]),
     ...(e.codec === "hevc" && (c === "mp4" || c === "m4a") ? ["-tag:v:0", "hvc1"] : []),
   ];
 };
 
+// The processor's encoder's own parameters: BT.709 written into its stream
+// for an SDR picture made of HDR, and for SVT-AV1's capped CRF no overshoot
+// of the cap, which by default it lets the picture pass by a quarter.
+const ownArgs = (e: Encode): ReadonlyArray<string> => {
+  const params = [
+    ...(e.sdr === true ? [bt709Params[e.codec]] : []),
+    ...(e.codec === "av1" && e.maxRate !== undefined ? ["mbr-overshoot-pct=0"] : []),
+  ];
+  return params.length === 0 ? [] : [ownParams[e.codec], params.join(":")];
+};
+
+// What an encoder is asked for under `Encode.maxRate`: `share` of it, 97 %
+// unless its family says less, since rate control lands near what it is
+// asked, not under it (x264 and x265 up to 0.1 % over with `capArgs`'
+// buffer, SVT-AV1 without overshoot under), and a picture a few bytes larger
+// than the download's is still larger.
+const aimed = (maxRate: number, share = 0.97): number => Math.round(maxRate * share);
+
+// A peak rate of `aimed(maxRate)`, with a buffer of two seconds of it that
+// starts half full: a full one lets x264 and x265 spend about one more
+// second of it.  NVENC's constant quality and SVT-AV1 keep only the peak.
+const capArgs = (maxRate: number | undefined, share?: number): ReadonlyArray<string> => {
+  if (maxRate === undefined) return [];
+  const r = aimed(maxRate, share);
+  return [
+    "-maxrate:v:0",
+    String(r),
+    "-bufsize:v:0",
+    String(2 * r),
+    "-rc_init_occupancy:v:0",
+    String(r),
+  ];
+};
+
 // A graphics card's encoder family, by the suffix of FFmpeg's name for it,
-// with how it takes a quality number and a preset.
+// with how it takes a quality number, a preset and a cap.
 type Family = "videotoolbox" | "nvenc" | "qsv" | "amf";
-const families: Readonly<Record<Family, (q: string, speed?: string) => ReadonlyArray<string>>> = {
-  // VideoToolbox has no preset; `-allow_sw 0` keeps it on the card.
-  videotoolbox: (q) => ["-q:v:0", q, "-allow_sw:v:0", "0"],
-  nvenc: (q: string, speed?: string) => [
+const families: Readonly<
+  Record<Family, (q: string, speed?: string, maxRate?: number) => ReadonlyArray<string>>
+> = {
+  // VideoToolbox has no preset; `-allow_sw 0` keeps it on the card.  Its cap
+  // is a data rate limit over one second.
+  videotoolbox: (q, _speed, maxRate) => [
+    "-q:v:0",
+    q,
+    "-allow_sw:v:0",
+    "0",
+    ...(maxRate === undefined ? [] : ["-maxrate:v:0", String(aimed(maxRate))]),
+  ],
+  // Constant quality in VBR, which keeps only the peak of a cap and passes
+  // it by up to 4 %, so NVENC aims 7 % under.
+  nvenc: (q, speed, maxRate) => [
     "-rc:v:0",
     "vbr",
     "-cq:v:0",
     q,
     "-b:v:0",
     "0",
+    ...capArgs(maxRate, 0.93),
     "-preset:v:0",
     speed ?? "p4",
   ],
-  qsv: (q: string, speed?: string) => ["-global_quality:v:0", q, "-preset:v:0", speed ?? "medium"],
-  amf: (q: string, speed?: string) => [
-    "-rc:v:0",
-    "cqp",
-    "-qp_i:v:0",
+  // ICQ, or with a cap QVBR, which keeps the same quality scale and holds
+  // the average at the target: QSV picks QVBR for a quality with a rate
+  // whose maximum differs from it.
+  qsv: (q, speed, maxRate) => [
+    "-global_quality:v:0",
     q,
-    "-qp_p:v:0",
-    q,
+    ...(maxRate === undefined
+      ? []
+      : [
+          "-b:v:0",
+          String(aimed(maxRate)),
+          "-maxrate:v:0",
+          String(2 * aimed(maxRate)),
+          "-bufsize:v:0",
+          String(2 * aimed(maxRate)),
+        ]),
+    "-preset:v:0",
+    speed ?? "medium",
+  ],
+  // A constant QP; with a cap, peak-constrained VBR, its average at the cap,
+  // which drops the quality number: QVBR's quality level runs 1-51, while
+  // AV1's quantizer runs 0-255.
+  amf: (q, speed, maxRate) => [
+    ...(maxRate === undefined
+      ? ["-rc:v:0", "cqp", "-qp_i:v:0", q, "-qp_p:v:0", q]
+      : [
+          "-rc:v:0",
+          "vbr_peak",
+          "-b:v:0",
+          String(aimed(maxRate)),
+          "-maxrate:v:0",
+          String(2 * aimed(maxRate)),
+          "-bufsize:v:0",
+          String(2 * aimed(maxRate)),
+        ]),
     "-quality:v:0",
     speed ?? "balanced",
   ],
@@ -716,7 +870,7 @@ const hardwareArgs = (
 ): ReadonlyArray<string> => [
   "-c:v:0",
   encoder,
-  ...families[familyOf(encoder) ?? "nvenc"](String(e.quality), e.speed),
+  ...families[familyOf(encoder) ?? "nvenc"](String(e.quality), e.speed, e.maxRate),
   ...(filtered ? [] : ["-filter:v:0", convertFilter(e)]),
   ...(e.sdr === true
     ? ["-color_primaries:v:0", "bt709", "-color_trc:v:0", "bt709", "-colorspace:v:0", "bt709"]
@@ -774,7 +928,11 @@ export const trialArgs = (e: HardwareEncoder): ReadonlyArray<ReadonlyArray<strin
     "-i",
     "testsrc2=size=256x144:rate=30:duration=1",
     ...hardwareArgs(
-      { codec: e.codec, quality: trialQuality[familyOf(e.encoder) ?? "nvenc"], depth },
+      {
+        codec: e.codec,
+        quality: trialQuality[familyOf(e.encoder) ?? "nvenc"],
+        depth,
+      },
       e.encoder,
       "mkv",
     ),
@@ -972,6 +1130,8 @@ const tagPairs = (t: Tags, c: Container): ReadonlyArray<readonly [string, string
     ["description", t.description],
     ...(mp4 ? ([["synopsis", t.description]] as const) : []),
     ["comment", t.link],
+    // MP4's muxer drops a key it doesn't know (`Tags.item`).
+    ...(mp4 ? [] : ([[ITEM_TAG, t.item]] as const)),
   ];
   return pairs.flatMap(([k, v]) => (v === undefined || v === "" ? [] : [[k, String(v)] as const]));
 };
@@ -1236,7 +1396,13 @@ export const makeArgs = (make: Make, run: ProcessorRun, prepared: Prepared = {})
   // milliseconds are 500 or more.
   args.push(
     "-map_chapters",
-    !isOgg(c) && meta !== undefined && (make.chapters?.length ?? 0) > 0 ? String(meta) : "-1",
+    // A file's own chapters are its first input's, except in Ogg, where they
+    // come from the FFMETADATA file as tags like any others (`make`).
+    make.chapters === "own" && !isOgg(c)
+      ? "0"
+      : !isOgg(c) && meta !== undefined && (make.chapters?.length ?? 0) > 0
+        ? String(meta)
+        : "-1",
   );
   if (cover !== undefined && c === "mp3") args.push("-id3v2_version", "3");
   if (c === "mp4" || c === "m4a") args.push("-movflags", "+faststart");
@@ -1307,34 +1473,106 @@ const names = (line: string, path: string): boolean => {
   return false;
 };
 
-// The input a corrupt-input error is about: the one a line names by path,
-// else by FFmpeg's input number (`in#1`, `aist#1:0`), else the first.
-const corruptInput = (stderr: ReadonlyArray<string>, make: Make): string => {
-  const paths = make.inputs.map((i) => i.path).sort((a, b) => b.length - a.length);
+// The files a command reads, in the order FFmpeg numbers them: each `-i`'s.
+const inputsOf = (args: ReadonlyArray<string>): ReadonlyArray<string> =>
+  args.flatMap((a, i) => (args[i - 1] === "-i" ? [a.replace(/^file:/, "")] : []));
+
+// The ffconcat `make` writes of the pieces it cut of a kind from input `i`,
+// or, with no `i`, of the picture an exact cut makes of its picture input.
+const cutList = (m: Make, kind: "picture" | "sound" | "subtitle", i?: number): string =>
+  i === undefined ? `${m.output}.picture.ffconcat` : `${m.output}.${i}.${kind}.ffconcat`;
+
+// The file of `make`'s inputs that `file`, which a command read, stands
+// for: an ffconcat of `make`'s own (`cutList`) stands for the input its
+// pieces were cut from, which a piece of a corrupt input is corrupt in.
+const inputOf = (m: Make, file: string): string => {
+  const cut = (["picture", "sound", "subtitle"] as const).flatMap((kind) =>
+    m.inputs.flatMap((input, i) => (cutList(m, kind, i) === file ? [input.path] : [])),
+  )[0];
+  const picture = m.inputs[firstPicture(m)]?.path;
+  return cut ?? (file === cutList(m, "picture") && picture !== undefined ? picture : file);
+};
+
+// The input a corrupt-input error is about, of the command's `inputs`: the
+// one a line names by path, else by FFmpeg's input number (`in#1`,
+// `aist#1:0`), else the only one; none when several could be.  A number
+// counts the command's own inputs, a cut input's lists and a piece's
+// single input included, never `make`'s, which `inputOf` maps them to.
+const corruptInput = (
+  stderr: ReadonlyArray<string>,
+  inputs: ReadonlyArray<string>,
+): string | undefined => {
+  const paths = [...inputs].sort((a, b) => b.length - a.length);
   for (const line of stderr) {
     const named = paths.find((p) => names(line, p));
     if (named !== undefined) return named;
   }
   for (const line of stderr) {
     const n = /(?:^|\[)(?:in|[a-z]?ist)#(\d+)/.exec(line)?.[1];
-    const input = n === undefined ? undefined : make.inputs[Number(n)];
-    if (input !== undefined) return input.path;
+    const input = n === undefined ? undefined : inputs[Number(n)];
+    if (input !== undefined) return input;
   }
-  return make.inputs[0]?.path ?? "";
+  return inputs.length === 1 ? inputs[0] : undefined;
 };
 
-// The error a failed `make` ends with, from ffmpeg's stderr.
-export const classify = (stderr: ReadonlyArray<string>, make: Make): ProcessorError => {
+// `line` with any file in the folder of one of `paths` named by its name
+// alone (the files `make` writes beside its output included), so a record
+// keeps no folder of the person's.
+const namesAlone = (line: string, paths: ReadonlyArray<string>): string =>
+  [...new Set(paths.map((p) => p.slice(0, folderOf(p).length + 1)))]
+    .sort((a, b) => b.length - a.length)
+    .reduce((l, f) => l.split(f).join(""), line);
+
+// A failure of `make`'s that Arroxy doesn't recognize, with the tool's or
+// the file system's own words, `lines`, each file in them by its name alone.
+const unrecognized = (m: Make, lines: ReadonlyArray<string>): ProcessorError =>
+  final("ffmpeg", { raw: lines.map((l) => namesAlone(l, pathsOf(m))).join("\n") });
+
+// FFmpeg's line for an error, as a person reads it: without its
+// `[muxer @ 0x…]` tags, files by their names alone (`namesAlone`), and a
+// line naming none of `paths` led by the name of `about`, as FFmpeg 6 led it.
+const saidLine = (line: string, paths: ReadonlyArray<string>, about?: string): string => {
+  const named = namesAlone(line.replace(/^(?:\[[^\]]*\]\s*)+/, "").replace(/^file:/, ""), paths);
+  return about === undefined || paths.some((p) => names(line, p))
+    ? named
+    : `${baseName(about)}: ${named}`;
+};
+// The files `make` reads and writes.
+const pathsOf = (make: Make): ReadonlyArray<string> => [
+  ...make.inputs.map((i) => i.path),
+  ...(make.cover === undefined ? [] : [make.cover]),
+  make.output,
+];
+const baseName = (p: string): string =>
+  p.slice(Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\")) + 1);
+
+// The error a failed command of `make`'s ends with, from ffmpeg's stderr
+// and the command's `args`; `said`, the line that told it.
+export const classify = (
+  stderr: ReadonlyArray<string>,
+  make: Make,
+  args: ReadonlyArray<string>,
+): ProcessorError => {
   const hit = ffmpegErrors.find((e) => stderr.some((l) => e.pattern.test(l)));
+  const line = hit === undefined ? undefined : stderr.find((l) => hit.pattern.test(l));
   switch (hit?.code) {
     case "no_space":
       return final("no_space");
     case "container":
-      return final("container", { params: { container: make.container } });
-    case "corrupt_input":
-      return final("corrupt_input", { params: { path: corruptInput(stderr, make) } });
+      return final("container", {
+        params: { container: make.container },
+        said: saidLine(line!, pathsOf(make)),
+      });
+    case "corrupt_input": {
+      const read = corruptInput(stderr, inputsOf(args));
+      const path = read === undefined ? undefined : inputOf(make, read);
+      return final("corrupt_input", {
+        ...(path === undefined ? {} : { params: { path } }),
+        said: saidLine(line!, pathsOf(make), path),
+      });
+    }
     case undefined:
-      return final("ffmpeg", { raw: stderr.join("\n") });
+      return unrecognized(make, stderr);
   }
 };
 
@@ -1895,14 +2133,14 @@ const exactPicture = (
               `file:${file}`,
             ];
       const r = yield* execute(spawn, { tool, file: "ffmpeg", args, cwd }, () => Effect.void);
-      if (r.exit !== 0) return yield* Effect.fail(classify(r.stderr, m));
+      if (r.exit !== 0) return yield* Effect.fail(classify(r.stderr, m, args));
     }
     // A stretch's pieces stand for as long as the stretch does, so each
     // stretch starts in the sound's own step: the time before its first
     // frame goes to its last piece.
     const stretchOf = joins ? pieces.flatMap((ps, j) => ps.map(() => j)) : keep.map((_, j) => j);
     const lead = keep.map((k) => (firstFrame(frames, k) ?? k.from) - k.from);
-    const list = `${m.output}.picture.ffconcat`;
+    const list = cutList(m, "picture");
     temps.push(list);
     yield* fsys
       .writeFileString(
@@ -1920,7 +2158,7 @@ const exactPicture = (
           }),
         ),
       )
-      .pipe(Effect.mapError((e) => final("ffmpeg", { raw: String(e) })));
+      .pipe(Effect.mapError((e) => unrecognized(m, [String(e)])));
     return { _tag: "joined", list, ...said } as const;
   });
 
@@ -1941,13 +2179,20 @@ const make = (
         discard: true,
       }),
     );
-    const written = (e: unknown) => final("ffmpeg", { raw: String(e) });
+    const written = (e: unknown) => unrecognized(m, [String(e)]);
     const write = (path: string, text: string) => {
       temps.push(path);
       return fsys.writeFileString(path, text).pipe(Effect.mapError(written));
     };
     const c = m.container;
-    const chapters = m.chapters ?? [];
+    // Ogg's own chapters are read and written again as its tags, since
+    // FFmpeg's own Ogg writer would put each one late (`metadataFile`).
+    const chapters =
+      m.chapters !== "own"
+        ? (m.chapters ?? [])
+        : isOgg(c) && m.inputs[0] !== undefined
+          ? yield* probeChapters(spawn, tool, m.inputs[0].path)
+          : [];
     const oggCover =
       m.cover !== undefined && (c === "ogg" || c === "opus")
         ? flacPicture(yield* fsys.readFile(m.cover).pipe(Effect.mapError(written)))
@@ -2006,7 +2251,7 @@ const make = (
           { tool, file: "ffmpeg", args: [...base, ...args], cwd: folderOf(m.output) },
           () => Effect.void,
         );
-        if (r.exit !== 0) return yield* Effect.fail(classify(r.stderr, m));
+        if (r.exit !== 0) return yield* Effect.fail(classify(r.stderr, m, args));
       });
     for (const [i, input] of m.inputs.entries()) {
       const keep = input.keep;
@@ -2075,7 +2320,7 @@ const make = (
             }
           }
         }
-        const name = `${m.output}.${i}.${kind}.ffconcat`;
+        const name = cutList(m, kind, i);
         if (entries.length > 0) yield* write(name, concatList(entries));
         if (kind === "sound") lists.sound = { list: name, offset: late };
         else if (entries.length === 0) lists.subtitles = { _tag: "none" };
@@ -2127,7 +2372,7 @@ const make = (
               `file:${file}`,
             ]);
           }
-          const name = `${m.output}.${i}.picture.ffconcat`;
+          const name = cutList(m, "picture", i);
           yield* write(name, concatList(entries));
           lists.picture = { list: name, ...(before === undefined ? {} : { before }) };
         }
@@ -2135,12 +2380,13 @@ const make = (
       cuts[i] = lists;
     }
     if (Object.keys(cuts).length > 0) prepared = { ...prepared, cut: cuts };
+    const args = makeArgs(m, run, prepared);
     const { exit, stderr } = yield* execute(
       spawn,
-      { tool, file: "ffmpeg", args: makeArgs(m, run, prepared), cwd: folderOf(m.output) },
+      { tool, file: "ffmpeg", args, cwd: folderOf(m.output) },
       progressReader(m.duration, report),
     );
-    if (exit !== 0) return yield* Effect.fail(classify(stderr, m));
+    if (exit !== 0) return yield* Effect.fail(classify(stderr, m, args));
     const depth: MakeDone =
       prepared.picture?._tag === "encode" || prepared.picture?._tag === "joined"
         ? prepared.picture.eightBit === undefined
@@ -2397,6 +2643,10 @@ export const ffmpeg: Processor = {
       const fsys = yield* FileSystem.FileSystem;
       return {
         inspect: ({ path, run }) => inspect(spawn, path, run),
+        about: ({ path, run }) =>
+          Effect.flatMap(toolOf(run), (tool) =>
+            Effect.map(probeStreams(spawn, tool, path), (p) => p.about),
+          ),
         make: ({ make: m, run, report }) => make(spawn, fsys, m, run, report),
         still: ({ still: s, run }) => still(spawn, s, run),
         loudness: ({ path, stream, keep, run }) => loudness(spawn, path, stream, keep, run),

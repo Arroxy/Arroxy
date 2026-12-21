@@ -83,7 +83,13 @@ it.live(
           code: "sign_in",
           params: { site: "fixture", why: "sign_in" },
           movedBy: "person",
-          actions: [{ code: "sign_in", params: { site: "fixture" } }],
+          // Sign in, and beside it the ways in that need no Explore, as a
+          // client on the core's computer is offered them.
+          actions: [
+            { code: "sign_in", params: { site: "fixture" } },
+            { code: "pick_cookies_file" },
+            { code: "sign_in_in_window", params: { site: "fixture" } },
+          ],
         },
       });
 
@@ -205,7 +211,12 @@ it.live(
         }),
       );
       yield* Effect.promise(() => plain.next("ready"));
-      const signIns = yield* call("find", { of: { _tag: "signin", where: {} } }, "cli", own);
+      const signIns = yield* call(
+        "find",
+        { of: { _tag: "signin", where: { every: true } } },
+        "cli",
+        own,
+      );
       const sites = signIns["records"].map((r: Obj) => r["ref"]["site"]);
       expect(sites).toContain("youtube");
       expect(sites).not.toContain("fixture");

@@ -8,7 +8,7 @@
 import { Cause, Effect, Exit } from "effect";
 import type { AppAnswer } from "@arroxy/client/bridge";
 import { offersFor, type Standing } from "@arroxy/client/node/connect";
-import { bootFailureText, ConnectError } from "@arroxy/client/session";
+import { ConnectError, connectFailureText } from "@arroxy/client/session";
 import { whyNoSession } from "./daemon.ts";
 import { say, translate } from "./say.ts";
 
@@ -132,10 +132,11 @@ const restartAfter = async (e: unknown, host: LifeHost) => {
           : offers === "hung"
             ? say("core.notAnswering")
             : say("core.couldNotStart"),
+      // Without a failed boot's own words, the core's log says what happened.
       detail:
         e.failure === undefined
-          ? `${e.refused?.code ?? e.code}: ${e.message}`
-          : bootFailureText(translate(), e.failure),
+          ? `${connectFailureText(translate(), e)}\n${say("core.log", { file: host.log })}`
+          : connectFailureText(translate(), e),
     },
     offers === "hung"
       ? ["force_stop", "quit"]

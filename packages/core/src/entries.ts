@@ -61,6 +61,24 @@ import { type Micros, rfc3339 } from "./time.ts";
 
 type Obj = { readonly [k: string]: unknown };
 
+// Follow channel and Unfollow channel, as an item's record and a channel
+// page's offer them: one edit of the item, at the revision it was read at
+// (the time the person began following, "0" while they don't).
+const followEdit = (item: ItemKey, patch: Obj, revision: string) => ({
+  _tag: "edit",
+  batch: [{ ref: { _tag: "item", site: item.site, id: item.id }, patch, revision }],
+});
+export const followAction = (item: ItemKey, link: string, title: string | undefined) => ({
+  code: "follow_channel",
+  message: actions["follow_channel"].message,
+  call: followEdit(item, { follow: { link, ...(title === undefined ? {} : { title }) } }, "0"),
+});
+export const unfollowAction = (item: ItemKey, since: Micros) => ({
+  code: "unfollow_channel",
+  message: actions["unfollow_channel"].message,
+  call: followEdit(item, { unfollow: true }, String(since)),
+});
+
 export type EntryWhere = typeof EntryWhereSchema.strict.Type;
 export type ItemWhere = typeof ItemWhereSchema.strict.Type;
 
@@ -403,6 +421,7 @@ export const makeEntries = (deps: EntriesDeps) => {
             pin,
             ...(Object.keys(choices).length === 0 ? {} : { choices }),
             facts: { entry: d.entry },
+            again: true,
           },
         },
       ];
@@ -785,16 +804,27 @@ export const makeEntries = (deps: EntriesDeps) => {
               folders: yield* library.listFolders(key),
             };
       const tasks = yield* deps.itemTasks(key);
+      const ref = { _tag: "item", site: key.site, id: key.id };
+      // The one thing of an item a person writes is following it: its
+      // revision is the time they began, "0" while they don't.
+      const revision = String(i.followingSince ?? 0);
+      const following =
+        i.followingSince !== undefined
+          ? [unfollowAction(key, i.followingSince)]
+          : l?.kind === "channel"
+            ? [followAction(key, i.link, title === key.id ? undefined : title)]
+            : [];
       const record = {
         _tag: "item",
-        ref: { _tag: "item", site: key.site, id: key.id },
-        revision: "0", // placeholder: nothing of an item is writable
+        ref,
+        revision,
         message: title,
         notices: [],
-        actions: [],
+        actions: following,
         link: i.link,
         catalog: i.catalog,
         gone: i.gone,
+        ...(i.followingSince === undefined ? {} : { followingSince: rfc3339(i.followingSince) }),
         results: i.results.map((r) => ({
           kind: r.kind,
           state: r.state,
@@ -820,6 +850,7 @@ export const makeEntries = (deps: EntriesDeps) => {
         if (i === undefined) continue;
         if (w.isList !== undefined && i.isList !== w.isList) continue;
         if (w.gone !== undefined && i.gone !== w.gone) continue;
+        if (w.following !== undefined && (i.followingSince !== undefined) !== w.following) continue;
         if (w.kind !== undefined && !i.results.some((r) => has(w.kind, r.kind))) continue;
         if (
           w.result !== undefined &&
@@ -1101,12 +1132,25 @@ export const makeEntries = (deps: EntriesDeps) => {
     shown,
     entryRecord,
     resolve,
+    // The items these lists hold, nested lists included (Library's
+    // `where.list`).
+    heldBy: (roots: ReadonlyArray<ItemKey>): Effect.Effect<ReadonlyArray<ItemKey>, unknown> =>
+      Effect.map(expand(roots), (x) => [
+        ...new Map(x.entries.map((e) => [keyStr(e.leadsTo), e.leadsTo])).values(),
+      ]),
     select,
     selectPlaced,
     itemRecord,
     selectItems,
     selectItemsPlaced,
     ofAdd,
+    // Following, as Library keeps it (the front's Follow channel, and the
+    // feed Following shows).
+    follow: library.follow,
+    unfollow: library.unfollow,
+    following: library.following,
+    markGone: library.markGone,
+    followingSince: (key: ItemKey) => Effect.map(library.item(key), (i) => i?.followingSince),
   };
 };
 export type Entries = ReturnType<typeof makeEntries>;

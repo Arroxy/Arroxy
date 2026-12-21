@@ -43,5 +43,7 @@ export const liveExplore = (): Explore | undefined => {
     place: (where) => p.place(where),
     shot: () => p.shot(),
     cookies: () => p.cookies(),
+    toasts: (t) => p.toasts(t),
+    onToast: (f) => p.onToast(f),
   });
 };

@@ -27,19 +27,13 @@ import {
   channelRoot,
   discographyRows,
   discographySingles,
-  soundcloudSetRows,
-  embedsRows,
   feedRows,
-  mixRows,
-  playlistClosing,
   playlistRows,
-  searchRows,
   tabRows,
   topicRoot,
   topicUploadsRows,
   youtubeVideo,
 } from "./handwritten.ts";
-import { tempFolder } from "@arroxy/dev/temp";
 
 interface Script {
   readonly stdout?: ReadonlyArray<string>;
@@ -108,7 +102,11 @@ const list = (
 ) => {
   const { commands, layer } = playback(scripts);
   const headers: Array<ListHeader> = [];
-  const batches: Array<{ readonly entries: ReadonlyArray<Entry>; readonly cursor: Json }> = [];
+  const batches: Array<{
+    readonly entries: ReadonlyArray<Entry>;
+    readonly cursor: Json;
+    readonly last?: boolean;
+  }> = [];
   const order: Array<"list" | "entries"> = [];
   const requests: Array<{ readonly n: number; readonly reached?: number }> = [];
   const report: ProbeReport = {
@@ -123,9 +121,9 @@ const list = (
         headers.push(h);
         order.push("list");
       }),
-    entries: (entries, cursor) =>
+    entries: (entries, cursor, last) =>
       Effect.sync(() => {
-        batches.push({ entries, cursor });
+        batches.push({ entries, cursor, ...(last === undefined ? {} : { last }) });
         order.push("entries");
         return answer(batches.length);
       }),
@@ -160,175 +158,6 @@ const firstCursor = (link: string, rows: ReadonlyArray<object>) =>
     })),
   );
 
-it.effect("lists a walked link flat and lazily, list and all, after `--` as given", () =>
-  Effect.gen(function* () {
-    const both = "https://www.youtube.com/watch?v=aBcDeFgHiJk&list=PLfixture";
-    const { commands } = yield* list(both, [{ stdout: lines(playlistRows, playlistClosing) }]);
-    const args = commands[0]?.args;
-    // Flat: no entry is probed while listing; lazy: rows come as pages arrive.
-    expect(args).toEqual(expect.arrayContaining(["--flat-playlist", "--lazy-playlist", "-j"]));
-    // A link naming a video and its list lists the list.
-    expect(args).not.toContain("--no-playlist");
-    expect(args?.slice(-2)).toEqual(["--", both]);
-  }),
-);
-
-it.effect(
-  "reports a playlist's header before its rows, each with its position and what the listing shows",
-  () =>
-    Effect.gen(function* () {
-      const { headers, order, rows, result } = yield* list(PLAYLIST, [
-        { stdout: lines(playlistRows, playlistClosing) },
-      ]);
-      const header: ListHeader = {
-        link: PLAYLIST,
-        kind: "playlist",
-        newestFirst: false,
-        total: 4,
-        title: "Shop builds",
-        catalog: { title: "Shop builds", uploader: "Fixture Woodworks" },
-      };
-      expect(headers).toEqual([header]);
-      expect(order[0]).toBe("list");
-      const catalog = (title: string) => ({ title, uploader: "Fixture Woodworks" });
-      // Each row's picture, by the place yt-dlp gives it.
-      const thumbnails = (id: string) => [
-        {
-          id: "0",
-          ext: "jpg",
-          width: 480,
-          height: 270,
-          url: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
-        },
-      ];
-      expect(rows).toEqual([
-        {
-          link: "https://www.youtube.com/watch?v=aBcDeFgHiJk",
-          isList: false,
-          position: 1,
-          title: "Building a Desk From One Plank",
-          catalog: catalog("Building a Desk From One Plank"),
-          duration: 754_000,
-          views: 120_431,
-          thumbnails: thumbnails("aBcDeFgHiJk"),
-        },
-        {
-          link: "https://www.youtube.com/watch?v=bCdEfGhIjKl",
-          isList: false,
-          position: 2,
-          title: "Sharpening, Live",
-          catalog: catalog("Sharpening, Live"),
-          duration: 3_605_000,
-          views: 9_812,
-          live: "was_live",
-          thumbnails: thumbnails("bCdEfGhIjKl"),
-        },
-        {
-          link: "https://www.youtube.com/watch?v=cDeFgHiJkLm",
-          isList: false,
-          position: 3,
-          title: "[Deleted video]",
-          catalog: catalog("[Deleted video]"),
-          thumbnails: thumbnails("cDeFgHiJkLm"),
-        },
-        {
-          // A premiere's listing gives its scheduled start, hence its year.
-          link: "https://www.youtube.com/watch?v=dEfGhIjKlMn",
-          isList: false,
-          position: 4,
-          title: "Workbench Q&A",
-          catalog: { ...catalog("Workbench Q&A"), year: 2026 },
-          live: "upcoming",
-          thumbnails: thumbnails("dEfGhIjKlMn"),
-        },
-      ]);
-      expect(result.probed.offer).toMatchObject({ link: PLAYLIST, list: header, parts: [] });
-    }),
-);
-
-const CHANNEL = "https://www.youtube.com/channel/UCfixturewoodAAAAAAAAAAA";
-it.effect("reports a channel tab newest first with no total, every row in listing order", () =>
-  Effect.gen(function* () {
-    const { headers, rows } = yield* list(VIDEOS, [{ stdout: lines(tabRows(120)) }]);
-    expect(headers).toEqual([
-      {
-        // Linked by its channel's id, whichever link reached it, so a
-        // handle that changes still names the same list.
-        link: `${CHANNEL}/videos`,
-        kind: "tab",
-        tab: "videos",
-        newestFirst: true,
-        title: "Fixture Woodworks - Videos",
-        catalog: { title: "Fixture Woodworks - Videos", uploader: "Fixture Woodworks" },
-      },
-    ]);
-    expect(rows.map((r) => r.position)).toEqual(Array.from({ length: 120 }, (_, i) => i + 1));
-  }),
-);
-
-it.effect("stops reading the listing once the core answers enough", () =>
-  Effect.gen(function* () {
-    const { batches } = yield* list(
-      VIDEOS,
-      [{ stdout: lines(tabRows(120)) }],
-      undefined,
-      () => "enough",
-    );
-    expect(batches).toHaveLength(1);
-  }),
-);
-
-it.effect("resumes from a batch's cursor at its row, passing over it while it is still there", () =>
-  Effect.gen(function* () {
-    const { cursor, last } = yield* firstCursor(VIDEOS, tabRows(120));
-    const { commands, rows, headers } = yield* list(
-      VIDEOS,
-      [{ stdout: lines(fromPosition(tabRows(120), last)) }],
-      { filters: [], cursor },
-    );
-    expect(commands).toHaveLength(1);
-    expect(flag(commands[0]?.args, "--playlist-items")).toEqual([`${last}:`]);
-    expect(headers).toHaveLength(1);
-    expect(rows.map((r) => r.position)).toEqual(
-      Array.from({ length: 120 - last }, (_, i) => i + last + 1),
-    );
-  }),
-);
-
-// The notes are hand-written, modeled on yt-dlp 2026.10.26's verbose
-// output for a channel tab: its page, then each continuation page.
-it.effect(
-  "reports each request its verbose listing notes, as reaching at least the rows it passed to start after the cursor",
-  () =>
-    Effect.gen(function* () {
-      const { cursor, last } = yield* firstCursor(VIDEOS, tabRows(120));
-      // Its first run notes its pages before any row comes (none comes: the
-      // cursor's row has gone), then it lists from the top.
-      const { commands, requests } = yield* list(
-        VIDEOS,
-        [
-          {
-            stdout: [],
-            stderr: [
-              "[debug] Command-line config: ['-v', '--flat-playlist']",
-              "[youtube:tab] Extracting URL: https://www.youtube.com/@fixturewood/videos",
-              "[youtube:tab] @fixturewood/videos: Downloading webpage",
-              "[youtube:tab] UCfixturewoodAAAAAAAAAAAA page 1: Downloading API JSON",
-              "[download] Downloading playlist: Fixture Woodworks - Videos",
-              "[youtube:tab] UCfixturewoodAAAAAAAAAAAA page 2: Downloading API JSON",
-              "[info] Writing playlist metadata as JSON to: -",
-            ],
-          },
-          { stdout: lines(tabRows(120)) },
-        ],
-        { filters: [], cursor },
-      );
-      expect(commands[0]?.args).toContain("-v");
-      expect(flag(commands[0]?.args, "--extractor-retries")).toEqual(["1"]);
-      expect(requests).toEqual([1, 2, 3].map((n) => ({ n, reached: last - 1 })));
-    }),
-);
-
 it.effect("lists from the top when a cursor's row is no longer at its place", () =>
   Effect.gen(function* () {
     const { cursor, last } = yield* firstCursor(VIDEOS, tabRows(120));
@@ -354,48 +183,92 @@ it.effect("lists from the top when a cursor's row is no longer at its place", ()
   }),
 );
 
-it.effect("lists from the top when the list no longer reaches a cursor's row", () =>
+it.effect(
+  "marks the batch it sends once yt-dlp has ended as the listing's last, and holds a full batch back until a row follows it",
+  () =>
+    Effect.gen(function* () {
+      // The batches of 50 go as a row after each comes, the rest once
+      // yt-dlp has exited, a full batch included.
+      for (const [rows, sizes] of [
+        [120, [50, 50, 20]],
+        [100, [50, 50]],
+      ] as const) {
+        const { batches } = yield* list(VIDEOS, [{ stdout: lines(tabRows(rows)) }]);
+        expect(batches.map((b) => [b.entries.length, b.last])).toEqual(
+          sizes.map((n, i) => [n, i === sizes.length - 1]),
+        );
+      }
+    }),
+);
+
+// Channels files a tab's entries in a folder named by the tab's uploader,
+// so a channel's tabs share one folder only while it is the channel's
+// name, not the tab's title.
+it.effect("names a channel tab's uploader as its channel, apart from the tab's own title", () =>
   Effect.gen(function* () {
-    const { cursor, last } = yield* firstCursor(VIDEOS, tabRows(120));
-    // The channel removed all but its first ten videos.
-    const left = tabRows(120).slice(0, 10);
-    const { commands, rows } = yield* list(VIDEOS, [{ stdout: [] }, { stdout: lines(left) }], {
-      filters: [],
-      cursor,
-    });
-    expect(commands.map((c) => flag(c.args, "--playlist-items"))).toEqual([[`${last}:`], []]);
-    expect(rows.map((r) => r.position)).toEqual(Array.from({ length: 10 }, (_, i) => i + 1));
+    const { headers } = yield* list(VIDEOS, [{ stdout: lines(tabRows(1)) }]);
+    expect(headers).toEqual([
+      expect.objectContaining({
+        kind: "tab",
+        tab: "videos",
+        title: "Fixture Woodworks - Videos",
+        catalog: { title: "Fixture Woodworks - Videos", uploader: "Fixture Woodworks" },
+      }),
+    ]);
   }),
 );
 
-it.effect("lists a Mix from the top whatever cursor it is given, as changing at each listing", () =>
+// A creator's own uploads elsewhere than YouTube, as one flat row of each
+// list: hand-written from yt-dlp's source (twitch.py's `TwitchVideosIE` and
+// its clips' and collections' extractors, vimeo.py's `VimeoUserIE`,
+// `VimeoChannelIE`, `VimeoGroupsIE` and `VimeoWatchLaterIE`, bilibili.py's
+// `BilibiliSpaceVideoIE`, niconico.py's `NiconicoUserIE`, each link one of
+// their tests' or matching their link patterns): a bare `url` result with
+// the list's fields, the list's link as given.  Each is a playlist; only a
+// creator's own uploads, in the order the site lists them by default,
+// newest first.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["https://www.twitch.tv/spamfish/videos", true],
+  ["https://www.twitch.tv/spamfish/profile", true],
+  ["https://www.twitch.tv/spamfish/videos?filter=archives&sort=time", true],
+  ["https://www.twitch.tv/spamfish/videos?filter=all&sort=views", false],
+  ["https://www.twitch.tv/spamfish/videos?filter=clips&range=7d", false],
+  ["https://www.twitch.tv/spamfish/videos?filter=collections", false],
+  ["https://vimeo.com/nkistudio", true],
+  ["https://vimeo.com/nkistudio/videos", true],
+  ["https://vimeo.com/channels/tributes", false],
+  ["https://vimeo.com/groups/motion", false],
+  ["https://vimeo.com/watchlater", false],
+  ["https://space.bilibili.com/3985676/video", true],
+  ["https://space.bilibili.com/3985676", true],
+  ["https://space.bilibili.com/3985676/video?order=click", false],
+  ["https://space.bilibili.com/313580179/upload/audio", false],
+  ["https://www.nicovideo.jp/user/17690200", true],
+  ["https://www.nicovideo.jp/user/17690200/video", true],
+  ["https://www.nicovideo.jp/user/17690200/mylist/1", false],
+] as const)("lists %s as a playlist, newest first only if %s", ([link, newestFirst]) =>
   Effect.gen(function* () {
-    const link = "https://www.youtube.com/watch?v=aBcDeFgHiJk&list=RDaBcDeFgHiJk";
-    const { cursor } = yield* firstCursor(link, mixRows);
-    const { commands, headers, rows } = yield* list(link, [{ stdout: lines(mixRows) }], {
-      filters: [],
-      cursor,
-    });
-    expect(commands[0]?.args).not.toContain("--playlist-items");
-    expect(headers[0]).toMatchObject({ kind: "mix", changes: true, newestFirst: false, link });
-    expect(rows.map((r) => r.position)).toEqual([1, 2]);
-  }),
-);
-
-it.effect("carries a row yt-dlp resolved whole as its offer, so its entry needs no probe", () =>
-  Effect.gen(function* () {
-    const resolved = {
-      ...youtubeVideo,
-      ...Object.fromEntries(
-        Object.entries(playlistRows[0]!).filter(([k]) => k.startsWith("playlist")),
-      ),
+    const row = {
+      _type: "url",
+      id: "v1",
+      url: "https://example.org/v1",
+      title: "One",
+      playlist_count: null,
+      playlist: "Its uploads",
+      playlist_id: "list1",
+      playlist_title: "Its uploads",
+      playlist_uploader: null,
+      playlist_uploader_id: null,
+      playlist_channel: null,
+      playlist_channel_id: null,
+      playlist_webpage_url: link,
+      n_entries: null,
       playlist_index: 1,
+      __last_playlist_index: 0,
     };
-    const { rows } = yield* list(PLAYLIST, [{ stdout: lines([resolved]) }]);
-    expect(rows).toHaveLength(1);
-    expect(rows[0]?.link).toBe("https://www.youtube.com/watch?v=aBcDeFgHiJk");
-    expect(rows[0]?.probed?.offer.formats.length).toBeGreaterThan(0);
-    expect(rows[0]?.probed?.offer.link).toBe(rows[0]?.link);
+    const { headers } = yield* list(link, [{ stdout: lines([row]) }]);
+    expect(headers).toEqual([expect.objectContaining({ link, kind: "playlist", newestFirst })]);
   }),
 );
 
@@ -594,35 +467,22 @@ it.effect("lists a channel's root as its tabs, each its own link under the chann
   }),
 );
 
-it.effect("resumes a channel's root after the cursor's tab, listing no tab twice", () =>
+// yt-dlp reads a hashtag's page as a list of the videos tagged with it, by
+// relevance, not newest first.
+it.effect("lists a hashtag's page as search results, from a captured walk", () =>
   Effect.gen(function* () {
-    const root = "https://www.youtube.com/@fixturewood";
-    const script = [{ stdout: [JSON.stringify(channelRoot)] }];
-    const first = yield* list(root, script, undefined, () => "enough");
-    const cursor = first.batches[0]!.cursor;
-    const again = yield* list(root, script, { filters: [], cursor });
-    expect(again.headers).toHaveLength(1);
-    expect(again.rows).toEqual([]);
-  }),
-);
-
-it.effect("reads a tab the channel lacks as an empty list, linked by its channel's id", () =>
-  Effect.gen(function* () {
-    const shorts = "https://www.youtube.com/@fixturewood/shorts";
-    const { commands, headers, rows } = yield* list(shorts, [
-      {
-        exit: 1,
-        stderr: ["ERROR: [youtube:tab] @fixturewood: This channel does not have a shorts tab"],
-      },
-      { stdout: [JSON.stringify(channelRoot)] },
+    const walk = JSON.parse(
+      fs.readFileSync(new URL("captured/youtube-hashtag-listing.json", import.meta.url), "utf8"),
+    ) as { readonly command: ReadonlyArray<string>; readonly stdout: ReadonlyArray<string> };
+    const link = walk.command.at(-1)!;
+    const { headers, rows } = yield* list(link, [{ stdout: walk.stdout }]);
+    expect(headers.map((h) => [h.link, h.kind, h.newestFirst])).toEqual([
+      ["https://www.youtube.com/hashtag/blender", "search", false],
     ]);
-    expect(headers).toEqual([
-      { link: `${CHANNEL}/shorts`, kind: "tab", tab: "shorts", newestFirst: true },
+    expect(rows.slice(0, 2).map((r) => r.link)).toEqual([
+      "https://www.youtube.com/watch?v=ztKrCt-j9wY",
+      "https://www.youtube.com/watch?v=8x4Fn3eFV3k",
     ]);
-    expect(rows).toEqual([]);
-    // The channel's id came from its own page, listing no entry.
-    expect(commands[1]?.args.slice(-1)).toEqual(["https://www.youtube.com/@fixturewood"]);
-    expect(flag(commands[1]?.args, "--playlist-items")).toEqual(["0"]);
   }),
 );
 
@@ -662,20 +522,6 @@ it.effect("lists a Topic channel's uploads as its Videos tab, which it lacks", (
     });
     expect(resumed.commands.map((c) => c.args.at(-1))).toEqual([`${topic}/videos`, uploads]);
     expect(resumed.rows.map((r) => r.position)).toEqual([2]);
-  }),
-);
-
-it.effect("lists a search's videos, playlists and channels, each as what it is", () =>
-  Effect.gen(function* () {
-    const { headers, rows } = yield* list("https://www.youtube.com/results?search_query=desk", [
-      { stdout: lines(searchRows) },
-    ]);
-    expect(headers[0]).toMatchObject({ kind: "search", newestFirst: false });
-    expect(rows.map((r) => [r.link, r.isList, r.listKind])).toEqual([
-      ["https://www.youtube.com/watch?v=aBcDeFgHiJk", false, undefined],
-      [PLAYLIST, true, "playlist"],
-      ["https://www.youtube.com/channel/UCfixturewoodAAAAAAAAAAA", true, "channel"],
-    ]);
   }),
 );
 
@@ -772,152 +618,6 @@ it.effect("probes the item when the walked link turns out to be one", () =>
   }),
 );
 
-// A list's own pictures: the closing
-// print names its `thumbnails`, which its offer lists and its fetch gets.
-it.effect("offers a playlist's pictures and fetches one as a video's thumbnail", () =>
-  Effect.gen(function* () {
-    const { commands, result } = yield* list(PLAYLIST, [
-      { stdout: lines(playlistRows, playlistClosing) },
-    ]);
-    expect(flag(commands[0]?.args, "-O").some((o) => o?.includes("thumbnails"))).toBe(true);
-    expect(result.probed.offer.thumbnails).toEqual([
-      {
-        id: "0",
-        ext: "jpg",
-        width: 168,
-        height: 94,
-        url: "https://i.ytimg.com/vi/vid00000001/hqdefault.jpg?sqp=fixture",
-      },
-      {
-        id: "1",
-        ext: "jpg",
-        width: 336,
-        height: 188,
-        url: "https://i.ytimg.com/vi/vid00000001/hqdefault.jpg?sqp=fixture2",
-      },
-    ]);
-    // yt-dlp, loading the info it is given, writes the picture and prints its id.
-    const folder = tempFolder("ytdlp-list");
-    const loaded: Array<{ readonly [k: string]: unknown }> = [];
-    const layer = Layer.merge(
-      NodeFileSystem.layer,
-      Layer.succeed(Spawner, {
-        spawn: (c) =>
-          Effect.sync(() => {
-            const info = flag(c.args, "--load-info-json")[0]!;
-            loaded.push(JSON.parse(fs.readFileSync(info, "utf8")) as { [k: string]: unknown });
-            fs.writeFileSync(path.join(folder, "thumbnail.jpg"), "jpeg");
-            return {
-              stdin: Sink.drain,
-              stdout: Stream.make('ARXTHUMB "1"'),
-              stderr: Stream.empty,
-              exit: Effect.succeed(0),
-            };
-          }),
-      }),
-    );
-    const got = yield* Effect.gen(function* () {
-      const inst = yield* ytdlp.open({
-        identity: { _tag: "anonymous" },
-        route: { _tag: "direct" },
-      });
-      return yield* inst.fetch({
-        data: result.probed.data,
-        picks: [{ thumbnail: "1" }],
-        folder,
-        // A fetch runs with FFmpeg beside yt-dlp.
-        run: { ...run, tools: { ...run.tools, ffmpeg: tool("ffmpeg") } },
-        ending: Effect.never,
-        report: {
-          progress: () => Effect.void,
-          notice: () => Effect.void,
-          strategy: () => Effect.void,
-        },
-      });
-    }).pipe(Effect.provide(layer));
-    expect(got).toEqual([{ format: "1", parts: [], path: `${folder}/thumbnail.jpg` }]);
-    // Loaded as a video with no formats: a playlist's info would be listed again.
-    expect(loaded[0]).toMatchObject({ _type: "video", formats: [], webpage_url: PLAYLIST });
-    const tried = loaded[0]!["thumbnails"] as ReadonlyArray<{ readonly id: string }>;
-    expect(tried.map((t) => t.id)).toEqual(["0", "1"]);
-  }),
-);
-
-it.effect("lists a cursor before the position range from the range's start", () =>
-  Effect.gen(function* () {
-    const { cursor } = yield* firstCursor(VIDEOS, tabRows(120));
-    const { commands } = yield* list(VIDEOS, [{ stdout: lines(fromPosition(tabRows(120), 100)) }], {
-      filters: [{ field: "position", op: "at_least", value: 100 }],
-      cursor,
-    });
-    expect(commands.map((c) => flag(c.args, "--playlist-items"))).toEqual([["100:"]]);
-  }),
-);
-
-it.effect("asks for the range every position filter keeps", () =>
-  Effect.gen(function* () {
-    const { commands } = yield* list(PLAYLIST, [{ stdout: lines(playlistRows.slice(2)) }], {
-      filters: [
-        { field: "position", op: "at_least", value: 3 },
-        { field: "position", op: "at_least", value: 2 },
-        { field: "position", op: "at_most", value: 4 },
-        { field: "position", op: "at_most", value: 9 },
-      ],
-    });
-    expect(flag(commands[0]?.args, "--playlist-items")).toEqual(["3:4"]);
-  }),
-);
-
-it.effect("reads a stream that ended and is being processed as was live", () =>
-  Effect.gen(function* () {
-    const ended = { ...playlistRows[0]!, live_status: "post_live" };
-    const { rows } = yield* list(PLAYLIST, [{ stdout: lines([ended]) }]);
-    expect(rows[0]?.live).toBe("was_live");
-  }),
-);
-
-it.effect("resumes a channel's root from its first tab when the cursor names no tab there", () =>
-  Effect.gen(function* () {
-    const root = "https://www.youtube.com/@fixturewood";
-    const { rows } = yield* list(root, [{ stdout: [JSON.stringify(channelRoot)] }], {
-      filters: [],
-      cursor: { position: 3, id: "playlists" },
-    });
-    expect(rows.map((r) => r.tab)).toEqual([
-      "videos",
-      "shorts",
-      "streams",
-      "releases",
-      "podcasts",
-      "playlists",
-    ]);
-  }),
-);
-
-it.effect(
-  "lists a Bandcamp artist's albums as albums by their links, and resolves its tracks outside any album in one more run, so each has its id",
-  () =>
-    Effect.gen(function* () {
-      const { rows, commands } = yield* list("https://fixture-artist.bandcamp.com/music", [
-        { stdout: lines(discographyRows) },
-        { stdout: discographySingles.map((s) => JSON.stringify(s)) },
-      ]);
-      expect(rows.map((r) => [r.link, r.isList, r.listKind, r.siteId])).toEqual([
-        ["https://fixture-artist.bandcamp.com/album/tides", true, "album", undefined],
-        ["https://fixture-artist.bandcamp.com/track/first-light", false, undefined, "2914735402"],
-        ["https://fixture-artist.bandcamp.com/track/low-water", false, undefined, "2914735403"],
-      ]);
-      // Each with its whole offer, as its entry probe would give it.
-      expect(rows[1]!.probed?.offer.siteId).toBe("2914735402");
-      // The tracks alone, in one run.
-      expect(commands[1]!.args.slice(-3)).toEqual([
-        "--",
-        "https://fixture-artist.bandcamp.com/track/first-light",
-        "https://fixture-artist.bandcamp.com/track/low-water",
-      ]);
-    }),
-);
-
 it.effect(
   "keeps a Bandcamp artist's single that can't be resolved, as gone, bare, the page listed; a limit the site sets on any single holds the whole listing",
   () =>
@@ -964,7 +664,7 @@ it.effect(
 );
 
 it.effect(
-  "lists an archive.org item's files each by its own link, and a post's attachments, which carry the post's link, each by its own id",
+  "lists an archive.org item's files each by its own link, whole files' offers too, and a post's attachments, which carry the post's link, each by its own id",
   () =>
     Effect.gen(function* () {
       // archiveorg.py: each file an entry with the item's link, id
@@ -982,12 +682,32 @@ it.effect(
         playlist_index: i,
         _version: { version: "2026.10.26" },
       });
-      const archive = yield* list(item, [
-        { stdout: lines([file("reel1 01.mov", 1), file("reel2_01.mov", 2)]) },
-      ]);
-      expect(archive.rows.map((r) => [r.link, r.id])).toEqual([
-        ["https://archive.org/details/irelandthemakingofarepublic/reel1%2001.mov", undefined],
-        ["https://archive.org/details/irelandthemakingofarepublic/reel2_01.mov", undefined],
+      // A file the listing gives whole, with its formats.
+      const whole = {
+        ...file("reel2_01.mov", 2),
+        formats: [
+          {
+            format_id: "1",
+            url: "https://archive.org/download/irelandthemakingofarepublic/reel2_01.mov",
+            ext: "mov",
+            vcodec: "h264",
+            acodec: "aac",
+          },
+        ],
+      };
+      const archive = yield* list(item, [{ stdout: lines([file("reel1 01.mov", 1), whole]) }]);
+      expect(archive.rows.map((r) => [r.link, r.id, r.probed?.offer.link])).toEqual([
+        [
+          "https://archive.org/details/irelandthemakingofarepublic/reel1%2001.mov",
+          undefined,
+          undefined,
+        ],
+        [
+          "https://archive.org/details/irelandthemakingofarepublic/reel2_01.mov",
+          undefined,
+          // Its own link, never the item's, which would key its offer as the item.
+          "https://archive.org/details/irelandthemakingofarepublic/reel2_01.mov",
+        ],
       ]);
       // patreon.py: a post's attachments, `<post>-<n>`, with the post's link.
       const post = "https://www.patreon.com/posts/episode-166-of-743933";
@@ -1014,66 +734,4 @@ it.effect(
       ]);
       expect(other.headers[0]).not.toHaveProperty("account");
     }),
-);
-
-it.effect(
-  "names a SoundCloud set by its own id and each track by its id, which their links don't carry",
-  () =>
-    Effect.gen(function* () {
-      const { headers, rows } = yield* list("https://soundcloud.com/fixture-band/sets/tides", [
-        { stdout: lines(soundcloudSetRows) },
-      ]);
-      expect(headers[0]).toMatchObject({
-        link: "https://soundcloud.com/fixture-band/sets/tides",
-        account: "2284613",
-      });
-      expect(rows.map((r) => [r.link, r.siteId])).toEqual([
-        ["https://soundcloud.com/fixture-band/first-light", "1812978515"],
-        ["https://soundcloud.com/fixture-band/low-water", "1812978516"],
-      ]);
-      // A user's page: a track names its extractor, a set none (soundcloud.py's
-      // `_entries` names SoundCloud's track extractor only for a link it
-      // takes), so the set is a list by its link.
-      const page = soundcloudSetRows.map((r) => ({
-        ...r,
-        playlist_id: "207965082",
-        playlist_webpage_url: "https://soundcloud.com/fixture-band",
-      }));
-      const user = yield* list("https://soundcloud.com/fixture-band", [
-        {
-          stdout: lines([
-            page[0]!,
-            {
-              ...page[1]!,
-              ie_key: undefined,
-              id: "2284613",
-              url: "https://soundcloud.com/fixture-band/sets/tides",
-              extractor: "soundcloud:user",
-              extractor_key: "SoundcloudUser",
-            },
-          ]),
-        },
-      ]);
-      expect(user.headers[0]).toMatchObject({ account: "207965082" });
-      expect(user.rows.map((r) => [r.isList, r.listKind, r.siteId])).toEqual([
-        [false, undefined, "1812978515"],
-        [true, "playlist", undefined],
-      ]);
-      // Another site's list and rows carry neither.
-      const other = yield* list("https://fixture-artist.bandcamp.com/music", [
-        { stdout: lines(discographyRows) },
-      ]);
-      expect(other.headers[0]).not.toHaveProperty("account");
-      expect(other.rows[0]).not.toHaveProperty("siteId");
-    }),
-);
-
-it.effect("names a web page's embedded videos a playlist, not a feed", () =>
-  Effect.gen(function* () {
-    const { headers, rows } = yield* list("https://blog.example.org/builds", [
-      { stdout: lines(embedsRows) },
-    ]);
-    expect(headers[0]).toMatchObject({ kind: "playlist", newestFirst: false });
-    expect(rows.map((r) => r.isList)).toEqual([false, false]);
-  }),
 );

@@ -9,33 +9,25 @@ import {
   redText,
   verdictContext,
   verdicts,
-  jobOfVerdict,
   WINDOWS,
+  yieldsToQueue,
 } from "./screens-run.ts";
 
 describe("the full screens run on next", () => {
-  it("runs Linux at a firing when the commit has no verdict yet, Windows too at the night's, and a dispatch whatever the commit holds", () => {
+  it("a firing's Linux run waits while a queue run is going, unless Linux last ran three hours ago or no run is found; Windows and a dispatch never wait", () => {
+    const hour = 60 * 60_000;
+    expect(yieldsToQueue({ queueBusy: true, sinceLinux: 2 * hour })).toBe(true);
+    expect(yieldsToQueue({ queueBusy: false, sinceLinux: 2 * hour })).toBe(false);
+    expect(yieldsToQueue({ queueBusy: true, sinceLinux: 3 * hour })).toBe(false);
+    expect(yieldsToQueue({ queueBusy: true, sinceLinux: undefined })).toBe(false);
     const none = new Set<string>();
-    expect(planRows({ event: "schedule", hour: 14, done: none })).toEqual([LINUX]);
-    expect(planRows({ event: "schedule", hour: NIGHT_HOUR, done: none })).toEqual([LINUX, WINDOWS]);
-    // next didn't move since: nothing, not even the night's Windows run of a commit it already ran.
-    expect(planRows({ event: "schedule", hour: 14, done: new Set([LINUX.job]) })).toEqual([]);
+    expect(planRows({ event: "schedule", hour: 14, done: none, yields: true })).toEqual([]);
+    expect(planRows({ event: "schedule", hour: NIGHT_HOUR, done: none, yields: true })).toEqual([
+      WINDOWS,
+    ]);
     expect(
-      planRows({ event: "schedule", hour: NIGHT_HOUR, done: new Set([LINUX.job, WINDOWS.job]) }),
-    ).toEqual([]);
-    expect(planRows({ event: "schedule", hour: NIGHT_HOUR, done: new Set([LINUX.job]) })).toEqual([
-      WINDOWS,
-    ]);
-    const done = new Set([LINUX.job, WINDOWS.job]);
-    expect(planRows({ event: "workflow_dispatch", hour: 14, asked: "windows", done })).toEqual([
-      WINDOWS,
-    ]);
-    expect(planRows({ event: "workflow_dispatch", hour: 14, asked: "both", done })).toEqual([
-      LINUX,
-      WINDOWS,
-    ]);
-    expect(jobOfVerdict(verdictContext(LINUX.job))).toBe(LINUX.job);
-    expect(jobOfVerdict("failures / screens linux")).toBeUndefined();
+      planRows({ event: "workflow_dispatch", hour: 14, asked: "linux", done: none, yields: true }),
+    ).toEqual([LINUX]);
   });
 
   it("blames a red on the landings from the last green run to the first red one, the oldest first, not those after the first red", () => {

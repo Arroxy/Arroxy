@@ -25,21 +25,14 @@ import {
   SidebarProvider,
   SidebarSeparator,
 } from "@/components/ui/sidebar";
+import { activeProfileOf, downloadHint } from "@/view/profile";
 import { useText } from "@/i18n";
-import {
-  AddBox,
-  AddHint,
-  LinkField,
-  OneLinkActions,
-  PanelFrame,
-  PasteButton,
-  PasteList,
-} from "@/screens/queue/PasteBar";
-import { ReadingLinks } from "@/screens/queue/PasteOfSeveral";
-import { PasteRow } from "@/screens/queue/PasteRow";
+import { ClipboardList, SlidersHorizontal } from "lucide-react";
+import { AddFrame, DoesLine, LinkField, PasteButton, TilesRow } from "@/screens/queue/PasteBar";
+import { AddCard } from "@/screens/queue/AddCard";
+import { DownloadTile, RowTile } from "@/screens/queue/AddTiles";
 import { QuickSettings } from "@/screens/queue/QuickSettings";
 import { FilterLine, QueueEmpty } from "@/screens/queue/QueueScreen";
-import { SeveralLinksButton } from "@/screens/queue/SeveralLinks";
 import { ScreensNav, SettingsEntry } from "@/screens/nav/ScreensNav";
 import { type Action, type Task, useStore } from "@/store";
 import { profileLine } from "@/view/siteProfile";
@@ -49,7 +42,6 @@ const LOOP = 10_000;
 /** The frame reduced motion shows: the download finished. */
 const FINISHED = 9_500;
 const none = () => undefined;
-const noRef = { current: null };
 
 const reducedQuery = "(prefers-reduced-motion: reduce)";
 const useReducedMotion = () =>
@@ -243,12 +235,13 @@ export function DoneDemo() {
               </Sidebar>
               <SidebarInset className="flex min-h-0 min-w-0 flex-col overflow-hidden">
                 <ScreenBar title={x.t("nav.queue")} />
-                <AddBox
+                <AddFrame
                   field={
                     <LinkField
                       readOnly
                       tabIndex={-1}
                       rows={1}
+                      value={shown === "reading" || shown === "pasted" ? LINK : ""}
                       placeholder={x.t("add.placeholder")}
                       onChange={none}
                     />
@@ -257,72 +250,70 @@ export function DoneDemo() {
                     <>
                       {pasting ? <KeysPill keys="Mod+V" /> : null}
                       <PasteButton onClick={none} />
-                      <SeveralLinksButton pressed={false} onClick={none} />
                     </>
                   }
-                  settings={
-                    <QuickSettings
-                      saving={false}
-                      values={{}}
-                      onChange={none}
-                      resolved={undefined}
-                      folders={1}
-                      saves={[]}
-                      downloads={1}
-                      profile={{
-                        line: profileLine([], s.sites),
-                        enabled: false,
-                        onPick: none,
-                        onRemember: none,
-                        onForget: none,
-                        onSite: none,
-                      }}
-                      onAllChoices={none}
-                      onPicker={none}
-                    />
-                  }
-                  hint={<AddHint narrow={false} />}
                 >
-                  {shown === "reading" ? (
-                    <PanelFrame busy>
-                      <ReadingLinks />
-                    </PanelFrame>
-                  ) : shown === "pasted" ? (
-                    <PanelFrame>
-                      <PasteList>
-                        <PasteRow
-                          t={lookedUp}
-                          repeats={[]}
-                          on={false}
-                          remove={undefined}
-                          choose={undefined}
-                          kind={undefined}
-                          actions={
-                            <OneLinkActions
-                              t={lookedUp}
-                              names={undefined}
-                              kind={undefined}
-                              word="videos"
-                              offered={(code) => code === "accept"}
-                              asks={false}
-                              ready
-                              itemReady
-                              waiting={false}
-                              haveAll={false}
-                              count={1}
-                              kept={1}
-                              main="default"
-                              run={none}
-                              open={none}
-                              openRef={noRef}
-                              download={noRef}
-                            />
-                          }
-                        />
-                      </PasteList>
-                    </PanelFrame>
+                  {shown === "reading" || shown === "pasted" ? (
+                    <AddCard
+                      t={shown === "pasted" ? lookedUp : undefined}
+                      link={LINK}
+                      kind={undefined}
+                      verdict={undefined}
+                      show={() => {}}
+                    />
                   ) : null}
-                </AddBox>
+                  <TilesRow
+                    tiles={
+                      <DownloadTile
+                        title={x.t("add.bar.download")}
+                        hint={downloadHint(x.t, activeProfileOf(s.profiles, s.prefs.activeProfile))}
+                        main
+                        disabled={shown !== "reading" && shown !== "pasted"}
+                        onClick={none}
+                        more={x.t("add.bar.more", { tile: x.t("add.bar.download") })}
+                        menu={() => null}
+                      />
+                    }
+                    profile={
+                      <QuickSettings
+                        card
+                        saving={false}
+                        values={{}}
+                        onChange={none}
+                        resolved={undefined}
+                        folders={1}
+                        saves={[]}
+                        downloads={1}
+                        profile={{
+                          line: profileLine([], s.sites, s.allSignIns),
+                          enabled: false,
+                          onPick: none,
+                          onRemember: none,
+                          onForget: none,
+                          onSite: none,
+                        }}
+                        onAllChoices={none}
+                        onPicker={none}
+                      />
+                    }
+                  />
+                  {shown === "reading" || shown === "pasted" ? (
+                    <DoesLine>{x.t("add.does.item")}</DoesLine>
+                  ) : null}
+                  <div className="flex gap-2">
+                    <RowTile
+                      icon={SlidersHorizontal}
+                      title={x.t("add.bar.chooseFirst")}
+                      hint={x.t("add.bar.chooseFirstHint")}
+                      disabled={shown !== "reading" && shown !== "pasted"}
+                    />
+                    <RowTile
+                      icon={ClipboardList}
+                      title={x.t("several.button")}
+                      hint={x.t("several.buttonHint")}
+                    />
+                  </div>
+                </AddFrame>
                 <FilterLine
                   filter="all"
                   onFilter={none}

@@ -11,11 +11,11 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **The core is nine modules behind a thin front, each owning its tables and the knowledge below.**
   A call that does work answers at once with a hold, `had` (Library's `begin`) or `started` with a way to stop it, after which Tasks keeps or deletes the work folder.
   A started call reports progress and notices and ends `done`, `hold`, `gone` or `failed` with a code and actions, or, for a fetch, `replaced` with a fresh offer.
-- **Sites** (`packages/core/src/sites.ts`): how sites serve media and how to ask without getting banned.
+- **Sites** (`packages/core/src/sites.ts`): how sites serve media and their pages, and how to ask without getting banned.
 - **Sign-ins** (`packages/core/src/signins.ts`): where an account's credentials come from.
 - **Media** (`packages/core/src/media.ts`): how a file is built and read, with no network request.
 - **Planner** (`packages/core/src/planner.ts`): pure, what the user wants met with what is known.
-- **Library** (`packages/core/src/library.ts`): what exists.
+- **Library** (`packages/core/src/library.ts`): what exists, and which lists the user follows.
 - **Tasks** (`packages/core/src/tasks.ts`): what the user asked for and what's happening.
 - **Dispatcher** (`packages/core/src/dispatcher.ts`): which ready step is offered next.
 - **Settings** (`packages/core/src/settings.ts`): what the user keeps between tasks: every user layer, the built-in profiles as data, the core's settings and each device's preferences.
@@ -27,6 +27,11 @@ A few rules describe features designed but not built yet, such as subscriptions,
 ## Tasks
 
 - **Steps are worked out, never stored:** the planner derives a task's outputs and steps (probe; for a list, its listing and its entry probes; fetch) from the choices, the outcomes so far and what each engine declares, and Media's `passes` turns the outputs into pass steps, so an edit leaves nothing stored to go stale.
+- **Media declares how each output is made, and Tasks runs one `output` step per planned output** (`media-outputs.ts`):
+  the planner decides whether an output is made and what it reads, Media's entry holds the code that makes it, what it reads, what it lands and how its files are named, and Tasks decides when it runs.
+  Each `output` step is ready when its inputs are, and holds, reports progress, fails and stops on its own; whether its failure ends the task is whether its output is required.
+  The subtitle files of every track are one output.
+  Why: an output's recipe spread over four modules made each new output a change to all four, and one step for several outputs couldn't hold or stop one of them.
 - **Wants are stored on their own records,** the task's, its add's and the queue's, apart from where the task is; a record with no want reads as go.
   Each write to a want or a task's layer is stamped with its session (a check's `retry` as the core's own) at the core's stamp time (`clock.ts`).
   How Tasks writes a stamp is in `tasks.ts` ("Wants are written on tasks").
@@ -65,6 +70,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A binding kind, one whose source is user-set or a picked built-in's, directly or through a binding library type, and an offer with no part of it but with parts of other kinds never fails and never falls back on its own: the task waits on a question, a `missing` prompt, that names what the item has and offers what can make it.
   When a profile or Your defaults set the kind, it offers the profiles whose kind fits, the built-ins first, the answer changing the task's profile for this task alone; when the add or the task set it, it offers the kinds the item has, the answer changing the task's kind.
   Nothing takes it for the person, so it has no Accept and `Needs you` holds it, and an add's paste-wide Download leaves it open.
+  It is asked before any choice a layer asks, so a look-up says it before its Download, and its answer, a profile or a kind with no pick, decides nothing: a look-up stays quiet, asking on under what the answer set.
   A list's which-entries question holds the shown item entries that the profile's or Your defaults' kind leaves none of and asks about them once, in a `missing` prompt that counts them:
   the answer is a profile they read (`pick.missing`, which the core turns into a `profiles` row beneath any row the answer names itself), and left unanswered they are turned away `wrong_kind` as before;
   a kind the add or the task set asks nothing about them.
@@ -88,9 +94,14 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: a client that held its own list of what a kind uses would drift from the plan, and a value kept for another kind comes back when a one-time change or an answer makes that the task's kind.
 - The quality rule ranks its fields in one fixed order, whatever layer set each, and meets what it can't get with the closest stream, never a failure, explaining each pick (`ranking.ts`, "Quality ranking").
 - **Each of six layers leaves a choice unset or sets it,** bottom to top: Arroxy's shipped values (the library type's over General's, and the planner's picks for this top-level task), the user's defaults, their defaults for this library type, the profile, the add, and the task (answers and edits); the values a started step read sit on top as the layer `started`.
+  Where an offer names a stretch of its item, as a YouTube clip's link names a stretch of its video (`Offer.section`), the planner picks that stretch as the section, cut exactly, so a clip downloads as a part copy and setting the section to `none` gives the whole item.
   A picked built-in profile's own values sit in the profile layer, under the user's changes to it, and the user gives one way to the layers below by setting it to `inherit`.
   The library type is resolved first, from every layer but the per-type one, which can't set it.
   The highest layer that sets a choice replaces the ones below whole, lists and filters included, so no layer brings an Automatic value back over a user layer: a user who wants Arroxy's pick unsets their default.
+  A task's own values (an add of one input's, where that task's edits land) may set a choice whose off is having no value (an entry filter, a section or exact subtitle tracks) to `none`, which turns it off for that task whatever the layers below set, and is cleared like any value.
+  A fix that turns one of them off writes it, and one that turns off a choice with an off value of its own writes that value, since unsetting the task's value would only bring back what a list, add or profile below gives.
+  The planner reads `none` as the value of the layer that holds it, which gives no value, so no reader of a resolved choice knows of it; no profile or default holds one, so Save as new profile, Make default and the change list leave out the value it hides.
+  A `none` over layers that set nothing is stored, and the record shows it, but the choice resolves to no value as before, so the write reports the task unchanged.
   Every client shows a resolved choice's source, user-set, built-in or Automatic (`GLOSSARY.md`, choice); a user-set or built-in choice is binding, an Automatic one only steers.
   An add with one input has no task layer on its top-level task (`tasks.ts`, "An add of one input").
   Why: one merge serves every layer, a picked 720p is 720p whatever the user's defaults say while leaving them every field it doesn't name (`docs/adr/0009-choices-in-layers-kept-in-the-core.md`).
@@ -167,30 +178,33 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Automatic, it means the list for a subscription and otherwise the item, with a notice whose action is `{itemOrList: list, retry}` on its task once that task has ended.
   An item with both parts and entries, such as a post with an embedded video, takes both (see Lists).
   Why: a pasted video link gets the video, and its playlist is one action away.
-- **Automatic, how many is all for a subscription, for a list whose question asks which entries or that lies below a list the add answered which entries of, and under a user-set position range with an end, and otherwise the load limit, a setting:**
+- **Automatic, how many is all for a subscription, for a list whose question a person answers by naming entries or all but some, or that lies below such a list, and under a user-set position range with an end, and otherwise the load limit, a setting:**
   an add keeps that many entries of each list, the first, or the newest for a list its downloader reports newest first (`lists.ts`, "Each list of an add keeps at most its budget"), with the notice "kept the first N" ("of M" only when the site reports a total).
+  So a look-up's list whose answer keeps the preselection, edited or not, as its Download does, keeps the load limit (`lists.ts`, `preselecting`), and that Download's size is bounded, asking no yes even before the list is listed (`lists.ts`, `capped`); an interactive add's preselection, which a person chose to see, still takes the list whole.
+  The lists below such an answer keep the load limit too, even after Download the rest of its list, since the answer records that it bounds them (`lists.ts`, `boundsBelow`).
   Its action, Download the rest, `rest` with `retry` on the list's task naming that list, walks it whole past the entries the add decided, leaving other lists' counts as they are; past 1,000 entries it needs the person's yes (Contract and handshake).
   `order`, list order or reversed, sets only the turns kept entries take, never which are kept or their numbers (`lists.ts`, "Under `order: reversed`").
-  Why: a question that asks which entries, or a position range with an end, names what the user wants; getting the rest is one restart of the same add, which never takes an entry twice; and a channel downloads oldest first and still keeps its newest 100.
+  Why: naming entries, or a position range with an end, says what the user wants, and a Download pressed without choosing keeps what a plain add of the link would and starts at once; getting the rest is one restart of the same add, which never takes an entry twice; and a channel downloads oldest first and still keeps its newest 100.
 - A list's walk asks which entries or how many at the first list with a choice to make, and its answer settles the lists around it (`lists.ts`, "A list asks while").
 - **A question holds back only the step that uses its answer, and any client can answer it.**
   That step waits outside the Dispatcher and is then readied in its normal lane.
-  A step that opens or fills in a question, such as an interactive add's probe or a list's entry probes, runs in the question lane, which neither the queue's pause nor the turn holds, when its add's schedule is once, and in its normal lane for a subscription.
+  A step that opens or fills in a question, such as an interactive add's probe or a list's entry probes, runs in the question lane, which the queue's pause doesn't hold, when its add's schedule is once, and in its normal lane for a subscription.
+  The Dispatcher offers the question lane's steps that open a question before every turn, and those that fill one in, as a list's entry look-ups, take turns with the turn keys as one more key per add, which no waiting step of its add holds back, so where a site's spacing allows one start, a new add's step goes next and the fill-ins take their turn as one more add would (`dispatcher.ts`).
   A question about item or list, which opens only where a layer sets it to `ask`, opens before the probe, from what `recognize` names, and holds the probe, since its answer decides what the probe gets; that answer leaves Interactive standing, so an interactive add asks on once probed.
   An edit of item or list on a task that nothing decided, unended and not started, that changes where its look-up goes, stops that look-up however far it got, a listing still running included, and looks its link up again as the edit now says, from any client.
-  Why: the user at the screen gets the question at once, while a subscription's never runs past Pause downloads.
+  Why: the user at the screen gets the question at once, while a subscription's never runs past Pause downloads, and a list left waiting for its answer never holds back a link added meanwhile, nor waits out another add's burst to fill in its page.
 - **A question's Discard, before any answer beyond item or list and before any output started, removes its task, and its add once no task of it is left;** after either, and on a subscription's list task, it is the answer that leaves every prompt as preselected, drops the asked extras and, on a list, keeps none of the page.
   A closed window is never Discard.
   Why: another client can finish a question a window left, and the core, not each client, decides what Discard removes, so a subscription survives a dismissed check.
 - **A list's question shows the load limit's entries, and more only as a person asks:**
-  List more lists to a position, a page past what is listed or a List more still listing already asks for, unless a client names another, List all to the end, and Stop listing no further;
+  List more lists to a position, a page past what is shown or a List more still listing already asks for, unless a client names another, List all to the end, and Stop listing no further;
   while List all lists the question offers no List more, and one sent then, read before it, leaves it listing to the end;
   each is the `list` intent, which decides nothing and changes no revision, so an answer read before it still lands (the entries prompt counts those the core took, so a client tells when one was:
   `looked`, `contract/src/questions.ts`), and the question stays answerable while it lists.
   Entry probes fill in what a person picks by (`lists.ts`, "While a page asks which entries"), and a page that fails stops the listing or fails the task as the walk says (`lists.ts`, "A which-entries page grows").
   The entries it shows are records of their own, its walk's listed rows (`listed`, by walk and entry, never the library's entry, which every add shares), which its prompt names with their count, how many the library has and the list that asks (`contract/src/questions.ts`, "Which entries or how many");
   each says whether the preselection keeps it:
-  in listing order, the entries its filters leave in, as many as the list's how many leaves room for, a user-set count holding, and the prompt says whether the preselection also takes the entries not listed yet (`preselectsRest`).
+  in listing order, the entries its filters leave in, as many as the list's how many leaves room for, a user-set count holding, and the prompt says whether the preselection also takes the entries not listed yet, and how many of them at most, so a client counts what it keeps (`preselectsRest`, `preselectsRestUpTo`).
   While a which-entries question is open its page decides nothing (`lists.ts`, "The asking list holds one page").
   `find` pages them in listing order, and `watch` sends again only those whose row changed, and has each leave once the answer decides it, starting over rather than resuming from a cursor; a row holds the library's verdict on its item (`lists.ts`, "A shown item row holds"), and the prompt's count of what the library has counts those verdicts.
   What an answer keeps, turns away and refuses, and which profile and choices its entries read, are the walk's (`lists.ts`, "The answer decides the page";
@@ -226,7 +240,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Follow on a link of an add of several that named no profile takes it back to what a link with no pick of its own gets, its site's profile where the site remembers one, at once and named so, and it follows from then on as such a link does (`tasks.ts`, `sitePickOf`).
   Why: a site's links get the same profile from every client, the hotkey, tray and extension included, with no work of their own; the box beside the bar's picker can't half-apply; and what a paste shows is what its Download starts.
   Ruled out: a seventh layer of choices per site, which would explain a choice by two profiles at once; the site's profile on its sign-in, which signing out would forget.
-- **A look-up is an add marked so in its facts, which a client makes to show a pasted link before any choice, and which the core reads as interactive (`"*": "ask"`, and a list for a link naming both an item and a list) under the choices its client set, none of which ends its asking but an answer's `"*"`;
+- **A look-up is an add marked so in its facts, which a client makes to show what a link holds before any choice, and which the core reads as interactive (`"*": "ask"`, and a list for a link naming both an item and a list) under the choices its client set, none of which ends its asking but an answer's `"*"`;
   the add stores only what its client set, so no client restates the look-up's own:**
   its list is listed at once, its first page in the question lane, while its task stays queued, waiting `looked_up` rather than on its question, outside Needs you and notifying no device, even failed or held, until its question's first answer beyond item or list (Download, from any client) starts it or Remove, which it offers from the start, clears it from the paste,
   taking the add along with its last task as any trial add's removal does.
@@ -234,15 +248,26 @@ A few rules describe features designed but not built yet, such as subscriptions,
   The add offers Clear while any of its tasks is looked up quietly, one call the core composes (`tasks.ts`, "The add's Clear"), so a paste empties in one press and no client keeps its own list of which tasks Clear may touch.
   An answer with no pick that writes `itemOrList` alone decides nothing: it closes its round without answering the walk's question, asks no size and starts nothing, whatever the task, and any pick beside it is answered as for any list question.
   A switch of its profile writes the add's (or the task's own, where it has a layer), which makes the composed answer stale.
-  Only a paste a person sees starts one: the clipboard watch only fills the paste box, with what was copied when it is nothing but links, read as the window gains focus; the hotkey and the browser extension add a list link as a plain add.
+  Of the app's ways in, only a paste a person sees starts one, and `arroxy plan --look-up` or an agent starts a caller's (below): the clipboard watch only fills the paste box, with what was copied when it is nothing but links, read as the window gains focus; the hotkey and the browser extension add a list link as a plain add.
   Why: the paste row shows a list's name, count and what the user has before they choose, a list nobody chose yet never calls every device back, and no client copies the quiet rule to place a row.
+- **A look-up has one holder: the paste, the player, or a caller that shows no paste,** its facts' `holder` (absent for the paste, `watch` for one link, `caller`).
+  The player asks for `watch`; the core decides the rest by the session's client: the paste's for the window and the phone, a person's paste, and the caller's for every other client, such as the CLI and an agent, so no client's call can take the person's paste (`tasks.ts`, `keepsPaste`, an allow-list since client kinds are open).
+  A device keeps one paste, and each of its sessions one watch look-up and one caller's look-up, so a new paste never clears another holder's and a new watch or caller's look-up clears only its own session's old one of that holder.
+  Only the paste has the ticks, the set-aside, Undo and the paste bar's figures.
+  The core stamps a watch or caller's look-up with the session that made it and removes it, quiet task and add, when that session ends, so no client has to;
+  a task its Download covered stays, as any covered task does.
+  A start removes the watch and caller's look-ups a stop or a crash left, since no session of the new run holds them.
+  A watch or caller's look-up has no Clear or Undo.
 - **A paste is one look-up add of its links,** which leaves out with its reason each one any add would, and which `plan` over the pasted links offers as its Look up once a downloader takes one of them, or over an add's draft holding them, starting then with the profile and choices a client set beside them, which its questions preselect,
   taking the list where a link names both unless the draft sets item or list, so the row names the list, its kind and count before anything is asked, and the item, by its title as Library knows it or as the list's listing gives it, which the task's summary carries as `named`;
   while the add's one task is such a link taken as its list, the add also offers its item alone, the switch alone or the list kept, and once switched the way back, each one call the core composes (`tasks.ts`, "The add's Download and Add without starting").
-  The task keeps what Library knows of its list (`rememberedList`): while it can be switched back, its summary is the list's, with the video it names, so its row reads as the list did, and these two count the list as it was last listed, else, never listed here, as unknown, which asks the person's yes first, enforced by the core when the Download is taken, never by the client alone (`taskSize`).
+  While its one link doesn't say whether it is an item or a list (`plan`'s `unsaid`), the add also offers one item, its Download with a how many of one, the list's first if it turns out to be one, so the person who knows what they pasted says so in one call.
+  The task keeps what Library knows of its list (`rememberedList`): while it can be switched back, its summary is the list's, with the video it names, so its row reads as the list did, and these two count the list as it was last listed, else, never listed here, as unknown,
+  which, under a how many of all, asks the person's yes first, enforced by the core when the Download is taken, never by the client alone (`taskSize`).
   A pane opened on the video is still named for it, by its offer.
   Which way a task can be switched is one rule in Tasks (`tasks.ts`, "Which way a look-up's one link").
-  Its Download is the add's `accept` and its Add without starting the same with the add's pause (`writes.ts`, "The add's Download"), each on the add's record while the add has a task still looked up (a top-level task that no answer beyond item or list decided) that no Download covered; an add that isn't a look-up has none, its questions each waiting in Needs you.
+  Its Download is the add's `accept`, whose how many, First N or All, is the add's how many written in the same write,
+  and its Add without starting the same with the add's pause (`writes.ts`, "The add's Download"), each on the add's record while the add has a task still looked up (a top-level task that no answer beyond item or list decided) that no Download covered; an add that isn't a look-up has none, its questions each waiting in Needs you.
   An open question gets its own Accept at once, as that row's Download sends; one pending or not asked yet, such as a list still listing its first page or a video not probed yet, gets it when it opens (`tasks.ts`, "A task's mark once its add's Download").
   Covered, a task is no longer a quiet look-up: its failures need a person, one that failed before the Download included, and so does an Accept refused when its question opens, which stays the person's to answer and is never run again.
   A task answered by hand is never touched, and nothing beyond what each Accept writes, the ticks and the saved answers below is stored, so a Retry that finds a new tab still asks.
@@ -254,9 +279,10 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Its question can save its answer without answering (`savedAnswer`, on the task and on its question):
   kept on the open round, it is what that question's answer and Accept are composed from, so the Download sends it, judged then as any answer is, with its size counted from it;
   it goes with its round, a new attempt epoch included, and nothing is decided before the Download, so entry decisions stay final (`questions.ts`, "A saved answer is a deferred answer").
-  An entry of a pasted list that another ticked link of the paste leads to alone isn't preselected, its listed record naming that link (`pastedAs`), and takes no place of the list's how many, so its item is made once whatever the profiles; one the walk lists past the page is turned away as `pasted_as`.
-  It is worked out when read, never stored, so unticking that link preselects the entry again; an answer that keeps the entry, by naming it, by naming it to download again, or by an all-but that leaves it in on the page, keeps it all the same, the duplicates choice deciding (`lists.ts`, `overlapsOf`).
-  The add's record carries every figure its pane, bar row and toasts show (`paste`: links, ticked, still looking up, waiting for a sign-in, not added, what Download starts and each list's share, the biggest, and the word for what they are), and its Download's report says what it started and how many unticked links it removed (`paste_downloading`), so no client sums its rows.
+  An entry of a pasted list that another ticked link of the paste leads to alone isn't preselected, its listed record naming that link (`pastedAs`), and takes no place of the list's how many, so its item is made once whatever the profiles; one the walk lists past the page is turned away as `pasted_as`, unless an all-but answer took the list.
+  It is worked out when read, never stored, so unticking that link preselects the entry again; an answer that keeps the entry, by naming it, by naming it to download again, or by an all-but that doesn't name it, wherever the walk lists it, keeps it all the same, the duplicates choice deciding (`lists.ts`, `overlapsOf`).
+  The add's record carries every figure its pane, bar row and toasts show (`paste`: links, ticked, still looking up, waiting for a sign-in, not added and which inputs those are, what Download starts and each list's share, the biggest, and the word for what they are),
+  and its Download's report says what it started and how many unticked links it removed (`paste_downloading`), so no client sums its rows.
   A client finds and watches the pastes still waiting for their Download through the add filter `offersDownload`, true while it has a link still looked up that no Download covered, ticked or not, its Download offered while one of those is ticked, with `device` for those its own device made.
   A device's open paste is those adds, and a Look up it makes replaces it: once the new add is made, each task of the device's other look-up adds still looked up quietly goes, as their Clear removes it, each add going with its last task, while what a Download covered or started stays; so the bar holds one paste, and a link pasted again is looked up afresh.
   A paste the person changed (a link unticked, an answer saved) isn't removed by a new paste or by its own Clear but set aside:
@@ -278,7 +304,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   That folder's names are rendered from the list's own fields alone when it is first placed, and a list's item record names each such folder (`library.ts`, "A list's folder").
   Why: a list outlives its task, a channel the site or the user renames keeps one folder, the same list gets the same folder whichever entry is delivered first, and a subscription keeps its type through updates.
 - **An entry's numbers are fixed the first time Arroxy records it,** never read again from its position: the site's own, the date with a same-day count, and, on a list its downloader doesn't report newest first, its place among the list's item entries.
-  A library type that numbers by place numbers a newest-first list's entries by date.
+  A newest-first list's entries take their date numbers as their places, whatever the library type.
   The list's question and `get` on an entry show them.
   Why: lessons 5 to 8 tried before subscribing stay 5 to 8, and a newest-first list has no stable place to count from until a full walk reaches its oldest end.
 - Entry decisions live in Tasks, one per add and entry, final for that add (`lists.ts`, "An add decides an entry once").
@@ -296,6 +322,13 @@ A few rules describe features designed but not built yet, such as subscriptions,
   An entry its listing can't judge, by a filter or the binding kind, gets an entry probe, a probe step of the list's task that Sites runs like any probe, and the screen decides it once that probe ends, unless the walk keeps it without an offer (`lists.ts`, "An entry probe that ends").
   Why: one vocabulary reaches every level whichever engine runs, a filter at the site saves walking a busy account, and what a listing doesn't show is still screened.
   Ruled out: refusing an edit of a site filter while a link's first listing runs, since the core can't tell an item from a list until its header comes and every link gets a walk, so it refused every link; reopen if a downloader's first page becomes costly.
+- **An answer may name entries its question doesn't show:** the core applies what it says of each when the walk lists it, kept, left out or downloaded again, a kept one still turned away by its filters, and the edited preselection's places worked out then as for the page (`lists.ts`, `RowData.unshown`).
+  After a filter change or a profile switch lists the list again from its top, the walk lists on for the entries an answer keeps as far as the listings before it reached, whatever the budget; a name past that waits, kept if the walk ever lists it.
+  Why: a client keeps the person's picks across a relisting, a saved answer reopened included, instead of dropping the ones the new page doesn't show, and a name the new filter leaves out for good refuses nothing.
+  Ruled out: refusing such an answer, which lost those picks or, once the filter left a named entry out, refused Download for a row the person couldn't see to untick;
+  the core carrying an answer's names across a relisting so the question still shows them, which shows rows the new filters don't list;
+  listing on to the list's end for a name, which could walk a whole channel for one entry the site no longer lists;
+  applying names only where the walk lists anyway, which loses the picks of an answer that closes the list.
 - A list task its filters left with nothing gets one `nothing_kept` notice (`lists.ts`, "The walk is complete: it ends").
 
 ## Waits
@@ -309,17 +342,25 @@ A few rules describe features designed but not built yet, such as subscriptions,
   and progress.
   Host holds for a slot, a tool being set up or its download getting no answer, a route down, a site's host gone quiet on its route, or a folder offline or without room, a hold its `folderState`, `ensureTool` or route calls return whole and Library, Sites and Media pass up unchanged.
   Library holds for another task whose result would make this one had, for the task's own earlier attempt epoch's delivery, which it finishes by itself, and for the day a delivery's name waits on (`library.ts`, "The day a delivery's name waits on").
-  Sites holds for a sign-in, an item not available yet, a cooldown, pacing, a backoff, or another step's probe of the same item, whose end answers it; Media for a backoff.
+  Sites holds for a sign-in, an item not available yet, a cooldown or a block, pacing, a backoff, or another step's probe of the same item, whose end answers it; Media for a backoff.
   Sites and Media lease their own slots from Host.
   Why: a check made before a call can disagree with the call, so no module asks another whether a step would be held, orders reasons across owners or leases a slot for another.
+- **An offer never waits on a step's look at its work folder: that look, Library's `begin` included, runs away from the offer, before its site or tool is asked for a slot** (`tasks.ts`, "Looks"; `dispatcher.ts`, `wait`).
+  The offer begins the look and answers `wait`; the look answers for the step as the offer would have, a hold or its end, or with the folder it found, which the step's next offer takes and then goes to Sites or Media as any offer does.
+  Held for a minute or less, as by its site's spacing, the step keeps that folder for the offer at its turn, a main step with its empty work folder, its claim and the values it started with; a longer hold may outlast the drive's state, so it settles them, as a pause does, and the step looks again (`tasks.ts`, `offerIn`).
+  While a step waits, the keys of the hold it shows stay spent and its add's steps ordered after it wait behind it, while those before it, as its list's walk, go on; and an offer whose task a look holds waits too.
+  Why: the Dispatcher offers one step at a time, so a drive slow to answer held every ready step, other drives' downloads and a list's new entries included; a folder looked at before the slot shows a folder full, offline or too long at once, even with every slot taken; and a download spaced out never spends its turn on a look while a step that needs none, such as a list's look-up, takes it.
 - **A task with no step running waits on one reason at a time, the first that holds it** (`tasks.ts`, "A task with no step running waits on the first of").
   A waiting step holds no slot, shows a time or progress when known, and goes on by itself.
   Every wait and failure says who moves it next: Arroxy, by time or an event it watches, or a person, which `find` filters and groups by; a hold waiting on another task takes that task's, so a task behind a paused one waits on a person.
   What a task's state, queued or active, says is Tasks' (`tasks.ts`, "A task's state: queued").
   Why: one rule explains every task that isn't moving, and "what's stuck?" reads only what waits on a person.
+- **A task whose only running steps are look-ups its site has stopped answering waits on that site (`quiet`), since its last report;** a look-up is quiet once its tool has said nothing, no row, progress or word, for 20 s past the spacing it keeps and any wait it announced (`sites.ts`, "A probe's ceilings"), and stops being so at its next report.
+  It goes on by itself: the site answers, or the silence ceiling stops the look-up, which backs off as a hold.
+  Why: a person watching a list's look-up whose next pages never come is told it waits on the site, while a slow site that still answers, or one the person's pacing spaces out, says nothing new; Sites alone hears its tool, so only it can tell the two apart.
 - **A task needs a person when it failed, asks a question, or waits on a hold of its own that only a person lifts; a pause never makes it need one, nor does a hold on another task, nor anything a look-up's task meets before its answer, nor a question its add's Download answers as it opens, unless that Accept is refused (see Adds and subscriptions).**
   Its record says so (`needsPerson`), `find` filters by it, and the queue's record counts these tasks (`needsPerson`).
-  The core's own notices that only a person can get past carry `needsPerson` too (`Notice`), and the queue's record adds them to those tasks in one total, `needsYou`, which its own line says ("3 need you") and every client shows as Needs you, never a sum of its own; against an older core with no total, a client shows the task count.
+  The core's own notices that only a person can get past carry `needsPerson` too (`Notice`), and the queue's record adds them to those tasks in one total, `needsYou`, which its own line says ("3 need you") and every client shows as Needs you, never a sum of its own.
   The CLI and MCP mark such a notice as needing the user.
   Why:
   one rule decides what calls the user back, so the window, the tray, the CLI and an agent never disagree, and the core can later stop counting one thing twice (a task failed for a tool beside that tool's notice), in the module that owns it, with every client following;
@@ -328,9 +369,14 @@ A few rules describe features designed but not built yet, such as subscriptions,
   The task count stays apart, since a count leads to the records it counts and its ref lists tasks only.
 - **The core puts each task in one section of Downloads: Needs you when it needs a person, else Done once ended, Paused while a pause holds it, Downloading once started (active, `tasks.ts`, "A task's state: queued"), else In line; a look-up's task waiting quietly is in none, nor is a list's task done once its walk kept an entry as a task, since those tasks stand for it.**
   Its record says which (`section`), `find` filters by it, and the queue's record counts each section's tasks (`sections`, whose comment says how); so `sections` counts the rows Downloads shows, and may total fewer than the counts by state.
-  The window's sections, the tray's "downloading" and the CLI show these and decide no section themselves; against an older core with no `sections`, the tray counts the started tasks.
+  The window's sections, the tray's "downloading" and the CLI show these and decide no section themselves.
   A list's entry decisions, final for its add, decide it, so removing the entries' tasks never brings it back.
   Why: the window and the tray never disagree, as a started task asking a question would read as downloading in one and Needs you in the other; and a finished list's own task would count one more in Done than the window shows, which lists its entries in its place.
+- **A list's task its entries' tasks stand for stays done, and its record counts the downloads under it that haven't ended, at any depth, the lists under it left out, and how many downloads its own entries have in all (`going`), so every client says the list goes on while one does, never Finished, and each section's row of the list says how many of those it holds.**
+  Its record's end is when the last task under it ended, at any depth, where that is later than its walk's end, which stays the task's stored end, so `find`'s `ended` filter and order read the walk's.
+  Why: one link's downloads, split across sections or still running after its walk, read as one list that hasn't finished, and then finished when its last download did, on every surface alike.
+  Ruled out: the list's task staying unended until its entries end, a tree of tasks whose state comes from the tasks under it, with pauses, retries and Done's history to follow; and one row per list across sections, which breaks each section holding its own tasks;
+  and writing the last end into the list's task's stored end, which a list that ended before it would need a migration for.
 - **The core counts each section's held and failed tasks by trouble, the same hold or failure about the same site, tool, folder, route or resource** (`tasks.ts`, `Trouble`), on the queue's record (`troubles`), each with when the soonest of them lifts and the ref that lists them, as `find` filters and groups by it.
   A task paused, asking or waiting for its turn has none.
   Each task's record carries its own trouble (`trouble`), worked out on each read as the counts are, so a client folds a count's tasks by that key the moment a task's record changes; clients show these counts and keys and decide no grouping themselves.
@@ -349,16 +395,30 @@ A few rules describe features designed but not built yet, such as subscriptions,
   No engine waits inside a call: an upcoming premiere is a hold, with no engine running.
   Why: neither a restart nor a pause escapes a cooldown, sleep doesn't stretch one, a clock that steps back never makes an older Try now look newer than a hold, an account's rate limit never holds anonymous steps, and clearing a proxy frees what waited on it.
 - **Try now is `tryAt`, a stamp time on a task.**
-  It passes a backoff or a cooldown on a step that goes out anonymous, and a processor's backoff, letting through once, one at a time, a step whose `tryAt` is newer than the hold's start: success ends the hold for every step on it; failure starts it again, longer, spending every earlier Try now; a trial that ends any other way, as when a pause stops it, passes to the next such step.
+  It passes a backoff or a cooldown on a step that goes out anonymous, and a processor's backoff, letting through once, one at a time, a step whose `tryAt` is newer than the hold's start: success ends the hold for every step on it;
+  a site that asks to slow down again starts it again, longer, and an error or no answer leaves it as long, either spending every earlier Try now, so the step waits out its own wait and then the hold instead of going out again on the same press;
+  a trial that ends any other way, as when a pause stops it, passes to the next such step.
   While one step is a cooldown's trial, every other step Try now let up holds `after_trial`, which says it follows if the trial gets through, so Try now on 80 downloads never reads as doing nothing for 79.
+  It also passes the wait for an ended live stream's recording (`live_processing`), which holds nothing else: each task pressed asks its site again at once.
+  The hold a failed trial starts names the trial's turn in its `tried`, the site's answer to it (asked to slow down again, refused this network again, gave no answer, answered with an error), whether the trial was past a cooldown or a backoff and whether it now waits on a cooldown, a backoff or a quiet host,
+  which every client words first, as "Try now didn't get through: …", so a wait that grew after a Try now says why.
+  A step on the same cooldown under another identity, which wasn't tried, names no turn; Sites keeps the turn in memory alone, so after a restart the hold reads as one no try started.
   It never passes a backoff or a cooldown on a signed-in step.
   Why: one trial tests the site for every task bound there, and a site that told an account to stop never gets a request from it until the cooldown ends.
 - **Start now jumps the queue but never risks an account:** its lane passes the queue's pause and the turn, Sites lifts the site's request cap, and Host lets it run up to 3 past each of the network's and the probe's slots but only into the next free CPU or GPU slot.
-  A step in the question lane runs the same way, within the same 3. Neither passes a cooldown, any spacing or a signed-in account's hourly budget.
-  Why: running past the CPU's or GPU's slots would only slow the others, and nothing a user or an agent starts can get an account banned.
-- **Each resource has slots of its own: a probe takes a probe slot, never a download's, and a step that only copies streams, such as merging, takes none;** how many each has is a setting, unset meaning Host's default (`host.ts`, "What each resource takes when its setting is unset").
-  Why: a transcription never waits for downloads, and a pasted link is looked up while downloads fill their slots.
-- **Sites paces each site's requests, probes included:** a request cap on how many run at once and a spacing between starts, from the site rules or a default for a site without one, which Gentle downloads scales (`sites.ts`, "Gentle downloads' factor"); signed in, the account's own spacing and hourly budget apply on top.
+  A step in the question lane runs the same way, within the same 3, though one that fills in a question takes turns with the turn keys (see A question holds back only the step that uses its answer).
+  Such a step runs past the slots first, taking a slot only once 3 run past them, stays past them until it ends or Back in line moves it into its turn, and until then never counts under the cap, so a slot or a place under the cap that frees is the queue's (`host.ts`, `lease`; `sites.ts`, `pacing`).
+  Back in line moves each of the task's own steps running past the slots that its turn would hold, so neither a look-up that opens a question nor a list's walk's look-ups, into a slot and under the cap while both have room, and otherwise stops it and readies it in its turn, where it goes on from what it wrote (`tasks.ts`, `sendBack`).
+  Two kinds of request someone waits on pass the site's request cap too, a look-up's own probe (a person waits on it) and a task's extra, such as a download's thumbnail or a list's own picture (its delivery waits on it), while fewer than 3 such requests run past it, but no slot, each staying past the cap until it ends, Back in line moving it only into a slot (`sites.ts`, `WAITED_ON_PAST`).
+  None of them passes a cooldown, any spacing or a signed-in account's hourly budget.
+  Why: running past the CPU's or GPU's slots would only slow the others, and nothing a user or an agent starts can get an account banned;
+  a download started now never holds back the one ahead of it, nor do long downloads filling a site's cap hold a pasted link's look-up or a finished file's thumbnail;
+  and one sent back waits for its turn rather than running beside the one ahead.
+- **Each resource has slots of its own: a probe, SponsorBlock's segments and a download's extras (its thumbnail and subtitles beside the main file) take a probe slot, never a download's, and no share of the speed limit, and a step that only copies streams, such as merging, takes none;**
+  How many each has is a setting, unset meaning Host's default (`host.ts`, "What each resource takes when its setting is unset").
+  Why: a transcription never waits for downloads, a pasted link is looked up while downloads fill their slots, and a download's small extras never wait behind the next download's turn.
+- **Sites paces each site's requests, probes included:** a request cap on how many run at once, which Start now, the question lane and a request someone waits on pass (see Start now jumps the queue), and a spacing between starts, from the site rules or a default for a site without one;
+  Gentle downloads scales the spacing for every request but a look-up's own probe, which a person waits on (`sites.ts`, "Gentle downloads' factor"); signed in, the account's own spacing and hourly budget apply on top.
   Each attempt, a probe's or a fetch's, carries the spacing, which the downloader applies to its tool's own requests, and the download connections setting, capped by the site rules and at one signed in.
   One exception: gallery-dl spaces every TikTok request at most 4 s apart, a post's, a profile's walk's and a list's, signed in too, since it answers TikTok's challenge with a cookie that lives 5 s and asks for the page again only after the spacing, so a page read under a longer one comes back empty (`gallerydl.ts`, TikTok's spacing).
   Why: a gallery's listing is spaced like its downloads, adapters never read the site rules, and no setting or total can hammer one site or risk an account.
@@ -376,7 +436,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **Retry all failed: the queue's record offers Retry while any download failed, reaching every failed task the verb takes, those removed at their site left out, as Retry on each would** (`tasks.ts`, `retryFailed`).
   Why: after a fix, a person retries hundreds of failures in one action on any surface, never one per task or a filter and a selection first.
 - **Only a sign-in getting past it makes a wait, never a failure: a site refusing the signed-in account, wanting a sign-in from a browser it knows, or whose sign-in is Off waits for a sign-in (`sign_in`), which goes on by itself once one comes.**
-  The failures that said so before (`no_access`, `sign_in_failed`, `needs_user_agent`, `sign_in_off`, and `age_restricted` and `members_only` after an account tried) stay in the contract, since a database an older core wrote keeps them: such a task reads and retries as it did, and no newer core makes one.
+  The failures that said so before (`age_restricted` and `members_only` after an account tried) stay in the contract, since a database an older core wrote keeps them: such a task reads and retries as it did, and no newer core makes one.
   Why: a person who signs in, or turns a site's sign-in on, has nothing more to do, however many downloads waited on it.
 - **A tool's fix retries every task that tool failed: Set up again, Use Arroxy's own and Use your tool each retry every task failed with a failure naming that tool, and the write's report says how many** (`tasks.ts`, `failedOnTool`).
   Why: the tool is every task's, so fixing it from one failed row leaves none of the others failed for it.
@@ -417,7 +477,8 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: the core can't tell this computer offline from a network that blocks a server, which a user in a country that blocks sites otherwise meets as a retry without end and no reason;
   one passing timeout says nothing, so a step's first backoff stays plain.
 - **A host whose steps get no answer goes quiet on its route, and every step bound there waits on it together, starting no tool, until a check finds it answering and one step's first bytes, or any word of the site's own, wake the rest** (`routes.ts`, host liveness).
-  The first step offered once the wait since the last check is over checks the host with one request through the route, and a check that passes lets that step out alone as the host's trial; its silence makes the next wait longer (10 s, 30 s, then each minute), a failed check doesn't, and Try now brings the check forward.
+  The first step offered once the wait since the last check is over checks the host with one request through the route, and a check that passes lets that step out alone as the host's trial, as does a direct check that fails on a link host the name servers say doesn't exist, whose tool then fails it as not found;
+  its silence makes the next wait longer (10 s, 30 s, then each minute), a failed check doesn't, and Try now brings the check forward.
   Why: the network coming back moves every download within seconds with no one acting, an offline computer runs no tool, and a site the network blocks by name costs one try a minute, never one per download.
   Ruled out: an OS online event, which Node lacks and the daemon can't take from Electron, and which no router or VPN coming back raises; and waking on any request answered alone, which never comes while every step waits.
 - **A task's main output is required; extras are optional.**
@@ -438,7 +499,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A recorded result whose files weren't found isn't present, and the task downloads with a notice.
   Why: Arroxy never re-downloads behind the user's back nor refuses what the user asked for.
 - **A result has a kind when it holds that kind's main output, made from exactly the parts it needs that the site still serves and the plan judging it keeps:** the picture and sound for video, the sound for audio only or a transcript, the images for images, the documents for documents, every media part for as served, and for subtitles the tracks its languages pick.
-  A task that sets a choice about its one input, such as a section or some files, makes a part copy: it is never had, and `begin` never answers its task `had`.
+  A task that sets a choice about its one input, such as a section or some files, or whose plan picks a clip's stretch as its section, makes a part copy: it is never had, and `begin` never answers its task `had`.
   A list is never had.
   An images-only task downloads a post's images again that an as-served result holds.
   Parts are what the item holds, never how its site packages them: each format says which parts it carries, a stream with both picture and sound carrying both, so a video is had alike whether it came as one stream, two, or over SABR.
@@ -447,7 +508,66 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: having is one comparison of what a result holds against what its plan kept, a transcript is never had through its audio, and Arroxy can't have what the site no longer serves; a converted copy sits beside the earlier one, so a subscription under a TV built-in costs disk and CPU for videos already had in another codec, which its duplicates choice and the subscription's rule still govern.
 - **Arroxy records every result per item, and a new result never replaces an earlier one** (`library.ts`, "Arroxy records every result per item"), and Library's `state` says an item's state for a kind (`library.ts`, `state`).
   A result below its quality choice gets the notice of a choice the result couldn't honor.
+- **Library keeps every transcript Arroxy makes, one row per transcript, indexed whole** (`transcripts.ts`, "Library keeps every transcript Arroxy makes"):
+  one module turns text into what is indexed, a user's words into a query and the index's marks into hits; nothing else writes a `MATCH` or chooses a hit.
+  Search answers results, each with the hits the core chose, and reading answers passages, the paragraphs every client breaks a transcript into the same way (`media-transcript.ts`).
+  Why: rows per cue lose phrases across a cue break and answer a common word thirty times slower, measured, and user words are never query syntax.
+- **No transcript is an outcome recorded on the result, never an error:**
+  a site with no captions, none in the spoken language, or captions it didn't send leave a reason and its time, which a person or a later check can ask again.
+  Why: most sites serve no captions, a fresh upload's automatic captions come hours later, and a refused caption request must never cost the download.
 - Arroxy never touches a result's file after delivering it unless the user asks (`library.ts`, "Arroxy never touches a result's file").
+- **Library stores each recorded file's last check, which records read, and checks refresh it, never a timer** (`library.ts`, `check`):
+  every check writes what it found, so a record and an act never disagree, and an act on a file checks it first.
+  Checks run over every recorded file at the start, over a volume's files when it mounts, over a result's files when a client reads its record and they were last checked over a minute ago, before every act on a file, and over the files at or under a path a folder watch tells of.
+  A file at its recorded path is seen whatever its size; whether it changed is rework's and Remove's rule.
+  Offline is read live from Host's mount table.
+  Why: a stat per file per read can't page or count a large library and wakes a network drive's disks, while a timer finds nothing an event wouldn't.
+- **A missing media file is searched for in the look-in folders, never onto a file another result records or a delivery is placing, and relocated when it is the same file; a name alone is only a candidate** (`library.ts`, `search` and `locate`):
+  the look-in folders are every folder choice a result was delivered under, each list's folders, and each folder the user added or pointed Find it at, the last kept in the setting `library.look_in` as given and resolved as a folder choice is; the rest are learned from the results and lists, never stored.
+  Library's search fiber, apart from its checks, searches when a check finds a media file newly missing, at the start for every one not found on a mounted volume, and after a mount change or a watch's event; Find it searches at once.
+  A search reads an index of every file under the look-in folders by size, file ID and name, kept in memory while the core runs: each folder is walked, names and one stat per file, hidden folders, the trash and macOS's Library passed over, once per start or mount, and a watch's event walks only the path it names, none in a folder passed over; Find it walks every folder again.
+  A file the index holds is read again before it is taken, so one moved away since, with another saved at its path, is never taken for it.
+  The file ID within its volume, confirmed by the same size and modified time, relocates a file with no read;
+  else its hash decides, and another hash relocates it as changed, a retag then a move, only for a file of its extension made no later than Arroxy last saw it, since the OS gives a deleted file's ID to new files.
+  Otherwise the same size and hash relocate it, the copy nearest its old place first.
+  Otherwise the item a file's tags name relocates it as changed, a retag then a move, the nearest first: Arroxy's key for the item, which tagging writes only where tags are embedded, and not in MP4 or M4A, where a tag of Arroxy's own would cost a copy of the file;
+  else the item's link there as the site's rules key it, so files tagged before the key existed, and every MP4, are known too.
+  Only files of its kind modified since Arroxy last saw it have their tags read, by Media, which the daemon hands Library as `LibraryHost.keyOf`, so Library depends on no Media.
+  No file under 1 KiB is matched.
+  A file the user points at is relocated to as it is when its hash is the delivered one, else as changed, said to hold the item's key when its tags name the item, also over a file Arroxy relocated, so a wrong relocation is undone;
+  then every other result's missing media file under the same old folder is tried at the same place under the new one, by the search fiber once the pick is written, so the answer never waits on it;
+  the ask is recorded until the pass ends, so a core that quits meanwhile does it at its next start.
+  A relocation moves the file's record to its new volume and path with its size and time, keeps its delivered hash as its identity, takes the extras that kept their names beside it, moves its result's stem, and writes its lists' `.m3u` again; rework and a remove without a trash refuse a file relocated as changed.
+  The write itself is refused while another result, a removed one included, records the place or the file, a delivery is placing one there, or the result is being reworked.
+  A volume that stops answering leaves what wasn't found unknown, never not there.
+  Why: users' apps move and retag files, a content hash finds any moved file of any kind, two items can share a title, and Download again makes a second copy with the same hash, which removing one result would then trash.
+- **A folder watch is a hint, never the truth** (`host.ts`, `watchFolders`): on macOS alone, Host watches the look-in folders and those tasks begin in, on local volumes only; an event that names no file, or a watch that fails, tells the whole folder changed, and a watch that fails or can't start leaves its folder to the other checks until Library watches again, at the next mount change.
+  Linux has no watch, since an error in Node's watch of a tree there can end the process; nor has Windows, since its watch holds the folder open, which stops the user renaming a folder above it.
+  Why: no OS reports changes made while Arroxy wasn't running, or on a share from another machine, and macOS can drop events without a sign, so only the checks can say what's there.
+- **An action on a finished download is an add whose input is a result, which the core sorts by what it does to the user's file:**
+  when every choice that changes it only changes packaging, carrying each picture and sound stream over whole (container, embeds, tags, chapters, cover shape, SponsorBlock, loudness as tags), it remakes the result's file in place;
+  when any choice cuts, drops or re-encodes a stream (a section, audio only, Convert, loudness that rewrites the sound), it makes a new result beside it.
+  Which choices are packaging is declared once, in `kindUses.ts` beside each choice's line.
+  The sort reads the plan the add's choices resolve to over the result's own record, layers included, and is fixed when the add is made: anything the plan does that cuts, drops or re-encodes a stream makes a copy, so a profile that converts never makes a remake that re-encodes, and only the add's own packaging choices ever start a remake.
+  Its task reads no site: the probe checks the result's file through Library and makes the offer from what Library records, so a copy fetches nothing from a site and its file is the source's, read where it is now and checked again before the pass.
+  A copy takes the source's library type, the folder its file is in, and its file's stem as it is now (a trim's range after it), unless the add sets the type or the folder; a file not found fails the task `source_not_found` at once, and one on a drive not mounted holds it on the folder.
+  A copy records the results it was made from and the choices it set, and is counted toward having its item as the same choices would at add time; removing a copy never touches its source, nor the source its copies.
+  Why: one call keeps the sort out of every client, an agent's additive tool is never made to remake a file, and having can't sort them, since it ignores the container and SponsorBlock on purpose.
+- **Results are browsed by their library type's levels, one level a call, as its folders are** (`shipped.ts`, `groupLevelsOf`; `library.ts`, `groupResults`):
+  `find` counting results by `levels` answers one group per value of the first level of each type that the set's own `where` has not fixed, each group's ref that `where` narrowed to the group, so it finds exactly its results and the next call goes one level down.
+  Music is artist, then album; Shows show, then season, else the year it first aired; Channels by uploader, Podcasts by show, Courses by show, else uploader, Manga and Books by show, else title, Pictures by uploader, and General by site; Films have no level and are listed directly.
+  A result missing a level's value is a group of its own, with a null value that a client words as "Unknown artist", and its ref names the field as null (`where.catalog`).
+  A value that came from the second field of a level is a group apart from the same value from the first, a season 2019 beside the year 2019.
+  Values group exactly as stored, never case-folded, and groups are newest first by their newest result.
+  Why: a group's ref must find exactly the results it counted, whoever reads it, so no client maps a level to catalog fields itself.
+- **`where.list` finds the results of the items the named lists hold, nested lists included,** one rule that Entries resolves (`entries.ts`, `heldBy`) and the daemon hands Library, which sits below the walks that know which lists a list holds.
+- **A remake makes the new file from the file itself, asks no site, and sends the old file to the OS trash once the new one is delivered:**
+  it fails `source_not_found` when the file isn't found or its result was removed, `result_split` for a result split into chapters, and `source_changed` for a file the user changed since Arroxy delivered it, which Arroxy never rewrites.
+  Where the trash refuses the old file or its volume has none, the old file stays beside the new one under a free name, with a notice, and is never deleted for good.
+  It is a task of its own: it fails or is cancelled like any, leaves the old file in place, and a Retry remakes it again.
+  Its sort is fixed when its add is made: until it is done, every choice outside packaging, and the folder, is `fixed: outcome`, and an edit of the task or of its add that would change one, or set loudness to rewrite the sound, has its choices refused whole as `outcome_fixed`, so a remake never becomes a cut of the file; another action makes that.
+  What needs a fetch from the site (subtitles, a thumbnail, segments) isn't made by a remake.
+  Why: Arroxy never rewrites a file the user changed nor loses one they kept.
 - **Rework remakes a delivered output from the result's own file, downloading nothing it has:** `{retry, rework: [outputs]}`, a new epoch that moves no pin, whose plan is the result's recorded embedding and cut state plus what the task's container, embedding and SponsorBlock choices now change, fetching only what that needs, such as segments or subtitles.
   It works beside the file where it is now, its new files taking that file's stem, and is refused, with Download again, when the file is not found, its result deleted or its hash changed since, as is a cut of a result already cut, or a result another task made; Library puts the remade file in place (`library.ts`, `replace`).
   A rework that fails leaves its task done, with a notice; one cancelled leaves it done, its want go again.
@@ -466,6 +586,10 @@ A few rules describe features designed but not built yet, such as subscriptions,
   On a site where a private item can look missing, the task's own probe tries once signed in before it ends `gone` (`sites.ts`, "A private item reads anonymously").
   Why: a subscription decides each entry once, so a private video isn't retried at every check, while a restored channel is one Retry away, and its own code keeps any client from offering it as a fix that should work.
 - Removing a result keeps its record as deleted (`library.ts`, "Removes a result"); an extra that arrives for a removed result isn't made.
+
+- **A person may follow a list's item record (`followingSince`);** Library creates the record of a list they follow from the Follow's link and title when no task found it, and Subscriptions join the same list by its key.
+  The mark is on the record, keyed by the site's id (`docs/adr/0010-items-keyed-by-site-id.md`), so a renamed channel stays followed, and `find` of items with `following` is the Following list.
+  Why: a follow is a mark on a list Arroxy knows, kept as long as that list's record; Settings would keep a second copy of each list's key and name.
 
 ## Library types
 
@@ -495,6 +619,9 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: stored completeness would go stale, one private video never leaves a channel incomplete, and a list still being walked has entries nobody has judged.
 - **Each level a library type names, its folders' and the item's file, is a choice of its own, `names.<level>`, listed in the contract,** so every client names it as any other choice and a library type names only listed levels.
   Renaming or removing a level needs a migration of the layers that store it: a stored value under a key the contract no longer lists still loads, but applies to nothing and no client shows it.
+- **An entry's name reads the list fields (`{list}`, `{list_id}`, `{place}`) of the nearest list on its origin, whether or not that list fills one of its library type's levels;** where none fills one, the entry goes where it would alone.
+  So a playlist's tracks with no track number take its places under Music (`{track|place:02}`), as old Arroxy's `%(playlist_index)` numbered them, and a creator's uploads that a site lists as a newest-first playlist take their date numbers under Channels.
+  Why: `{place}` is the entry's number in the list it came from, which the folder it lands in doesn't change.
 
 ## Engines
 
@@ -502,24 +629,26 @@ A few rules describe features designed but not built yet, such as subscriptions,
   The fetch gets what the planner picked from the offer, as the site serves it, repairing only a stream the site served broken, such as with yt-dlp's fixups.
   Every change to the files, from merging to tags, is a Media pass, which makes no network request, caps its threads and re-encodes the picture only for Convert or a cut made exactly.
   Convert re-encodes the whole picture into the codec the user picked, only where the site served another or, for H.264, one not every app plays (8-bit 4:2:0 at a constant frame rate, SDR), in the words Conversion quality and speed set, which Media turns into each encoder's own numbers on the core's computer.
+  A quality word aims at the same look on every encoder of a codec: the processor's numbers are the anchors, and each card's are matched to them by measurement where the card was at hand (`media.ts`, `encoderSpecs`).
+  Below Higher, a conversion into a codec no less efficient than the download's whose picture came out at a higher rate than the download's runs once more, held to that rate, and the smaller file stands, so a picture that didn't grow is never capped (`media.ts`, `encodeOf` and the pass).
   It runs on a graphics card's encoder when the `encoder` setting allows it and that encoder passed Arroxy's trial on this computer, kept until FFmpeg or the OS changes or a person tests it again, in a GPU slot; a card that fails one picture is marked failed and the processor converts that picture, with a notice.
   An exact cut without Convert re-encodes only as much as the codec needs.
   Media decides where a copied cut lands, by the product rules (`media.ts`, "A copied picture is cut on its keyframes"), because it needs the landed ends before the run, to shift chapters, cut subtitles and record what the library kept; the processor decides how to copy cleanly, and any later processor honors the same rule for where a copy ends (`processor.ts`, "Unless `exact`").
-  A cut on keyframes starts where its copied picture does, on the keyframe at or before the start asked, and its sound starts there too, so a cut never opens with picture and no sound; the library records that start, and every later cut of the file (chapters, subtitles) is placed from it.
+  A cut on keyframes starts where its copied picture does: a section on the keyframe at or before the start asked, SponsorBlock's stretches as `snapKept` (`media-cuts.ts`) moves them, and its sound starts there too, so a cut never opens with picture and no sound; the library records that start, and every later cut of the file (chapters, subtitles) is placed from it.
   A sound that starts more than a packet after its first stretch's start keeps its place in the picture's time.
   A new processing feature is a new choice and a processor that honors it.
-  Why: every downloader and every file on disk gets the same processing, a fallback to another downloader can't change the result, only a conversion or an exact cut the user asked for costs picture quality, a profile means the same on every computer whatever its encoders, and no copied cut runs on past its end (`docs/adr/0006-downloaders-only-download.md`).
+  Why: every downloader and every file on disk gets the same processing, a fallback to another downloader can't change the result, only a conversion or an exact cut the user asked for, or a clip's own stretch, costs picture quality, a profile means the same on every computer whatever its encoders, and no copied cut runs on past its end (`docs/adr/0006-downloaders-only-download.md`).
 - **A part of an item is fetched as only the pieces of each format that cover it, by the downloader's own transfer, and never as the whole, not even as a fallback.**
   The pieces come from the format's own index: an MP4's `sidx`, a WebM's Cues, an HLS playlist or a DASH fragment list.
   The speed limit, the route, the site's proofs and the progress then hold as for any download, since only the downloader's own transfer carries them.
-  A format with no index of its pieces (`Format.noPart`) is left out of a plan for a part, and a part that none of an item's formats can make is refused, with the reason.
+  A format with no index of its pieces (`Format.noPart`) is left out of a plan for a part, and a part that none of an item's formats can make is refused, with the reason: an edit setting it is refused `no_part_format`, and a task whose probe learns it fails `section_no_part`, fetching nothing.
   The downloader joins the pieces and starts every file on one keyframe, the picture's at or before the part's start, and says where it is in the item (`Fetched.starts`); Media cuts the rest as it cuts a whole file, the stretch shifted by it.
   Where a segment starts in the item is the playlist's own lengths added up, except for MPEG-TS and fragmented MP4 segments, whose own first timestamps say it (`clock.ts`): a packager may round its lengths, so the sum drifts further the later the part starts, and a stream's clock starts where its encoder put it.
   The first bytes of a few segments, and of an fMP4 playlist's init, are read for that, never the whole of any; a playlist that has a discontinuity or an AES-128 key, or whose first bytes carry no timestamp or can't be read, goes by its lengths.
   A DASH fragment's length is the manifest's own count in the media's timescale, so its sum stands.
   Why: a part is small and the whole is large, and FFmpeg fetching it ignored the speed limit, showed no progress, left an `https://` or SOCKS route and refused streams the downloader's own HLS transfer takes.
   Ruled out: FFmpeg fetching the part, and patching each of those; downloading the whole and cutting it; one extra segment before the part as a margin for the drift, which grows with the start, so no fixed margin holds; a sparse file with the pieces at their original offsets, which the downloader's own transfer can't write, and NTFS allocates unless flagged.
-- **The engine interface is a package of its own, `engine`,** depending only on Effect: `core` imports it, and each engine package imports `engine` and no other package of Arroxy's, nor any module that starts a process; lint enforces both.
+- **The engine interface is a package of its own, `engine`,** depending only on Effect: `core` imports it, and each engine package imports `engine` and `youtube-links` (a site's link shapes, which Sites and its engine both read) and no other package of Arroxy's, nor any module that starts a process; lint enforces both.
   Why: an internal interface tied to the wire would put every engine change through the contract-change check.
 - **Engines own no task's state between calls but their resume notes;** Tasks keeps each task's state and work folder.
   A downloader's resume notes are its own files in the work folder, beside the partial files they describe: created, moved and deleted with them, ignored when the downloader can't read them, and written so that a crash mid-write never loses a note already made.
@@ -532,7 +661,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A site's order names the downloaders that have a turn at its links, best first, by what a link names (an item, a list, or anything else) and by the identity the step goes out as, each row with the measurement behind it (`scripts/tools/orders.json`, read as `orders.ts` says).
   It is data beside the pins, kept by hand from the census's measurements (`pnpm census`, `packages/core/test/census/`), which probes a sample of links with each downloader and reports where a row and what it measured disagree, but never rewrites a row, since a generated order has no reason a reader can find.
   The signed tools list carries it as `orders`, so a changed order reaches an installed Arroxy with the next list and needs no release.
-  The core reads it entry by entry and never fails the list for it: a site or shape it doesn't know is never asked for, a downloader it lacks is skipped, and a list left empty gives no order, so that link goes down the claims; a core from before the ladder ignores the field.
+  The core reads it entry by entry and never fails the list for it: a site or shape it doesn't know is never asked for, a downloader it lacks is skipped, and a list left empty gives no order, so that link goes down the claims.
   A list that changes the order, or a tool's newest version, wakes every wait the core holds, as one that changes the refused sites does, so a sign-in wait whose cause was inferred asks again with the new evidence.
   At a site with an order, a link that names neither an item nor a list goes to a downloader that claims it as its own, as X's Spaces go to yt-dlp.
   A link at a site with no order goes down the claims, a downloader at a time (`engine/src/values.ts`, `Claim`): those that read it for sure, then those that may (gallery-dl for any web link), then the catch-alls (yt-dlp's generic reader, last).
@@ -594,6 +723,59 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **Every thumbnail a client shows comes from the core, never from the site:** `get` of an item's thumbnail is Sites' `thumbnail`, which serves it from a cache in the data folder or fetches it with one anonymous GET on the route, never from this machine or a private address (`sites.ts`, "Thumbnails for clients").
   Why: every request goes out on the user's route (`docs/adr/0011-every-request-on-the-users-route.md`), and a link a site or a crafted listing gives can't reach the user's network.
 
+## Site pages
+
+- **A site page is a read of what a site shows at an address, never an add:** `get` of a `site_page` ref gives its kind, header and first rows, and `find` of its `site_page_row`s pages the rest with `find`'s own `page.after`.
+  A page read finds out no offer: what a person downloads or plays from it goes through a look-up, whose probe is a task's (`docs/adr/0004-every-add-is-a-task.md`, `docs/adr/0016-a-site-page-is-a-read.md`).
+  Pages are not stored: reads are cached in memory per address and page token, and a token never outlives the daemon's start.
+  An address no reader takes is `viewable: false` with a reason, a normal answer.
+  A video's comments (`find` of `site_comment`) and a search box's suggestions (`get` of `search_suggestions`) are reads of the same kind, on the same pacing and cooldown as the site's pages; a newer suggestions ask replaces one still waiting for its turn, so typing never queues requests ahead of a page.
+  A watch page's rows are the videos its site relates to it; while `related_videos` is off the core gives none, and no page after them, to every client alike.
+  Why: a look-up per page would write an add, a task and its entries for every click and wait a downloader's process start per page.
+  Ruled out: a page reader as a lister in a site's downloader order, which would make browsing write list tasks.
+- **Sites reads pages through one reader per site (`packages/pages`), anonymous, on the route, under its own pacing of two at once 250 ms apart and the site's cooldowns.**
+  A reader's `recognize` says, with no request, whether an address has a page and its canonical form; its `read` gets the route's client only, never a sign-in.
+  A page that needs an account offers Look it up, which the downloader's identity ladder serves.
+  Why: an account spent on browsing can be blocked at the site, and a site's "confirm you're not a bot" marks the connection, so answering it with the account risks the account from a flagged address.
+- **A site's link shapes are parsed once, in `packages/youtube-links` for YouTube, which Sites, the yt-dlp adapter and the reader all import.**
+  Why: three parsers of one site's links disagree sooner or later, and a link one reads as a list another read as a video.
+- **YouTube's reader is the only package that imports YouTube.js (`packages/pages-youtube`); it runs in the daemon and evaluates no site code:** its sessions make no request at creation, the library's JS evaluator stays the one that throws, and its platform `fetch` fails, so every request goes through the reader's own.
+  Why: the spawner runs tools because they execute code Arroxy doesn't control; a parser of JSON doesn't, and its responses are capped at 8 MB, which bounds a parse.
+  Ruled out: a worker thread per reader, which would need its own route clients for a risk the cap already bounds.
+- **A reader maps a site's nodes to rows from an allow-list of node types:** a node it doesn't map, such as a new ad slot, is dropped, and only a mapped node that fails to parse makes the read partly read.
+  Shorts and ads are never rows, but a channel's Shorts tab lists its Shorts.
+  A page it can't read at all is `unreadable`; the site's refusals (HTTP 429 or 403) are the site's cooldown, which downloads share, and an empty answer the site didn't mark backs off that read alone, once, and is never the site's cooldown.
+- **The front builds Following from Library's followed lists and Sites' cache of each one's newest uploads, which a refresh reads within a budget.**
+  `find` of site page rows with `following` gives the newest videos of the followed channels, newest first, and its next pages read only what the first page's check kept.
+  A refresh reads at most 50 channels, never checked first and then the least recently checked, three at once as page pacing allows, when Following opens and its newest check is over 30 minutes old, or when the person asks; a refusal stops the rest and the answer says when it goes on.
+  A channel that reads as missing is marked gone on its record and stays followed, to be unfollowed.
+  The cache (`sites_channel_rows`) holds nothing the site wouldn't give again, so a migration may drop it; a page read writes no Library record, and only the Follow edit does.
+  Why: one list for every followed channel needs no account, and a bounded refresh keeps Following from becoming a crawl of the site.
+- **Playback is the core's: a downloader that can play gives the formats' indexes and reads, and the daemon serves them to the session that asked.**
+  A downloader may implement `play`, which gives each picked format's index (its first bytes and its entries, or `whole` for a file with none) and `read(from, to)`, and keeps the site's transport rules itself: requests of at most 4 MiB, the format's headers, the attempt's route and identity.
+  A read the site refuses as expired fails with the `reprobe` class.
+  Sites runs `play` as a step of the watch look-up's task, with no download slot, no place in the site's request cap and outside the speed limit, since it plays in real time, and keeps the engine's scope open as long as the playback lasts.
+  `edit` with `play` on that task, from the session that holds it, answers that session alone with paths under `/play/<id>/`: a DASH manifest written from the indexes, each format's file with correct `Range` answers, and captions as WebVTT; or the one muxed file, to play whole.
+  The ladder is the offer's separate pictures, one per height with H.264 first, and one sound; where the offer has none, the muxed file nearest 360p.
+  Where it has neither, its formats the site serves as HLS play as HLS, those that carry picture and sound one per height, else its pictures one per height beside one sound, which the master playlist names as their audio rendition: the daemon serves a master playlist and each media playlist rewritten to its own `seg/<token>` paths, and fetches each segment through the engine on the user's route.
+  A live stream plays only as HLS, and only from a watch look-up: its task's probe goes out `watching`, the one probe that turns a live stream into an offer, marked `live`, while every other look-up of it fails `live_not_supported_yet` as before.
+  That offer is never kept as a fresh offer, so no other probe is answered with it, and an add's Download of it is skipped `live_download_later`, starting nothing, until live recording is built.
+  A watch look-up a Download covered before its offer came probes as any download does, and an engine never fetches a live offer's data, failing `live_not_supported_yet`, so no race between the two turns a watch into a recording.
+  The play answer marks it `live`, with a length of 0, and its media playlists move as the site serves them, so a player seeks only within the window they hold.
+  Why: a stream still going on has no index to read and no end to download, and only the person watching it asked for it as it happens.
+  When a read fails `reprobe`, Sites forgets the item's fresh offer and the task probes again, at most once per 15 seconds, and playback goes on from the new offer under the same id; a second failure ends it.
+  The id is never in a record, and playback ends with its session, its task or a restart.
+  A playback's retries are its own, so a failed play never holds the task's download.
+  Formats with no single-file index that the site doesn't serve as HLS (DASH fragments) are not played, only downloaded.
+  Why: URLs are signed to the route that resolved them and expire, so only the core, on the user's route, can fetch them; and a client that played them itself would copy the transport rules and break with them.
+- **A client reads the playback's paths beside the endpoint it reaches the core at, over HTTP:** the renderer takes its WebSocket endpoint's folder as the base, the daemon's loopback server in the app and the dev server's `/core/` in a browser, so no host or port is built into it.
+  The dev server's `/core/play/…` sends a GET or HEAD of its own page on to the daemon's `/play/…`, at the daemon's loopback `Host`, with no `Origin`, as a media element's request, and streams the answer back; nothing else of the daemon is reachable through it.
+  A browser sends no `Origin` with a same-origin GET, so that path alone takes its page's `Sec-Fetch-Site: same-origin` as the page's own; the socket and the proof still want the page's `Origin`.
+  Why: the daemon answers CORS only for the app's origin, so the dev renderer, served from another origin, reads a playback only through its own server; as the rest of the dev core path, it serves only a page on this computer, so a phone's page can't play through it.
+- **A video's page offers Follow channel for the channel its header names,** by the key the site rules give that channel's link, as the channel's own page does.
+- **Page reads run at most two at once on a route, 250 ms apart.**
+  Why: a page read is a request to the site like any, and a person's clicks must not become a burst.
+
 ## Sign-ins
 
 - **Sign-ins live in the core, one per site, fed by sources:** Off, Explore (pushed by the desktop app), a local Browser, read only for the sites the user picks it for, and a cookies.txt File (never rewritten).
@@ -619,7 +801,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   It names every such folder, since from inside the sandbox Arroxy can't see which holds the profile.
   Where no share can help, none is asked for.
   A read that found the store had its folder, so only the keyring can be missing; a browser shared that still fails, or that fails for any reason but finding no store with its keyring shared, is `browser_unreadable` with yt-dlp's reason.
-  Inside the Flatpak each of them offers Explore and a cookies.txt file beside Dismiss.
+  Inside the Flatpak each of them offers Explore beside Dismiss, and the record beside it a cookies.txt file.
   Which folders and keyring a browser needs, and where no share helps, is the yt-dlp adapter's to say (`linuxBrowserNeeds`), what the sandbox shares, `~/.var/app` included, and the override's form `@arroxy/os`'s (`flatpak.ts`), and the read (`browserReader`) returns what's missing.
   Why: only the user can share them; the keyring unlocks every secret saved in it, so the words say so before the user shares it, and are never shown where sharing it can't help.
 - **Only a session of the core's own computer points Arroxy at its browser or a cookies file:** sets the `browser` or `cookies_file` setting, or a site's sign-in mode to `browser`; a paired device is refused `this_device_only`, naming the `arroxy` command to run on that computer, as for a tool's own file, and any device may unset any of them or turn a site's sign-in off.
@@ -628,9 +810,11 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **Explore hands over its whole jar:** a push to the set of every sign-in (`where: {}`) replaces Explore's cookies (`signins.ts`, "Each source is one jar").
   The shell leaves out the cookies Chromium keeps for one top-level site (partitioned, CHIPS), which would otherwise reach every downloader of their host as ordinary ones.
   Electron's cookie API doesn't say which they are, so the shell reads them from the session's cookie database (`partitionedCookies.ts`), where a cookie that ends with the session isn't kept, and a database it can't read leaves the jar whole.
+  On Windows, Chromium locks that database from the session's first use of its cookies until the app exits, so the shell reads it when the session opens and, while it is locked, takes that read less every cookie changed since: a cookie partitioned after the start passes as ordinary until the next start.
   A source signs a site in only while it holds one of the session cookies the site's rule names, since every visitor gets a site's other cookies; a site whose rule names none signs in on any of its cookies.
   "Site signed in" rises only for a site whose working sign-in changed.
-  The list of sign-ins shows the sites a rule names and those a write named or a download asked for, never every domain a jar holds; any site's record answers by its key.
+  The list of sign-ins shows the sites the user set: signed in, signed out by the site, or with a source, a use or a profile of its own, so signing out of a site with nothing else set takes it off once Explore holds none of its cookies; any site's record answers by its key.
+  Its `every` lists every site Arroxy knows a sign-in for, the sites a rule names and those a write named, a download asked for or a profile of its own names, never every domain a jar holds.
   A sign-in's record offers Sign in (with another account once signed in) on the page the site's rule names, else its home, and Remove while Explore signed it in.
   Where the site's account spans more hosts than the site, Sign in with another account in Explore names them (`clear`, `account`: the contract's `signInParams`, whose comment says what each means), and the shell removes every cookie of them from Explore's session before it opens the page, then pushes, so the core's copy follows; a Browser or File sign-in is untouched.
   Removing a sign-in, or turning its own mode Off, drops the pushed sources' cookies for its hosts and leaves Explore a pending clear, shown on the record (`clearing`):
@@ -638,7 +822,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   The shell pushes on every cookie change, and right after it sends a removal or an Off itself.
   The global sign-in mode Off clears nothing.
   Every change to a jar holds one lock from its read to its store.
-  Why: which cookies are a site's is decided once, in the core; the shell learns what to clear from its own push's answer, whichever client removed the sign-in, and keeps no state of its own; a crash before it clears only repeats the answer; and a list of every tracker domain the user's browsing met would hide the sign-ins that matter.
+  Why: which cookies are a site's is decided once, in the core; the shell learns what to clear from its own push's answer, whichever client removed the sign-in, and keeps no state of its own; a crash before it clears only repeats the answer; a list of every tracker domain the user's browsing met would hide the sign-ins that matter, and so would a list of every site a rule names.
 - **Explore's data is the user's to see and clear.**
   The jar reaches the core for every site, so a site with no rule, a bank, shows in no sign-ins list and only Explore can remove its cookies.
   Sign-ins › Explore's data (desktop app only: the CLI and MCP have no Explore) lists the session's cookies by site, names only, never a value, with Remove for a site or one cookie, and Clear Explore's data removes cookies, storage and cache.
@@ -647,11 +831,15 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Signing in at Explore changes only an Explore sign-in, so the fixes `sign_in`, `sign_in_other_account`, `get_access` and `confirm_at_site` carry a `source` (the contract's `FixSource`, whose comment says what it names).
   Sign-ins works it out (`fixSourceOf`: the source of the site's working or expired sign-in, else the one its mode reads first) and each client words it, the CLI included, so a Browser or File sign-in's fix says where to do it, such as "Confirm it's you at YouTube in Firefox (Work)", or, for a file, to sign in at a browser and export the file again.
   No client opens Explore for a fix of another source, and a terminal says what to do.
-  A client words what follows by where the fix sits: on a failure's fix, which only a task an older core failed still has (`no_access`, `sign_in_failed`, `age_restricted`, `members_only`), the person's Retry of the task; on a hold's fix for a browser sign-in that Arroxy checks again by itself; nothing for Explore's or a file's hold.
+  A client words what follows by where the fix sits: on a failure's fix, which only a task an older core failed still has (`age_restricted`, `members_only`), the person's Retry of the task; on a hold's fix for a browser sign-in that Arroxy checks again by itself; nothing for Explore's or a file's hold.
   The tasks whose fix names a source are told again when the site's mode or the `browser` or `cookies_file` setting changes.
   The `user_agent` wait's fix stays Explore's whatever the source, since Sites holds a step on it exactly while its File or Browser sign-in has no user agent (see Each run gets a fresh copy of its sign-in).
   An `account_check` hold on a browser sign-in is asked again sooner than the hour (`sites.ts`, "An `account_check` hold on a browser sign-in").
   Why: a fix that opened Explore for a Browser or File sign-in would change nothing, and its task would wait out the hour.
+- **Every sign-in prompt offers the ways in that need no Explore,** on a sign-in's record and on each hold or failure a sign-in lifts, but the `user_agent` wait (`tasks.ts`, `holdFixes`), and none for a site whose sign-in is Off (`signins.ts`, `offersOf`).
+  One is a cookies.txt file: picked into the `cookies_file` setting while none is set or the site reads the one set, which it then replaces, else the site pointed at the one set; the other is the site's sign-in in Arroxy's window, which the app opens at the site's row in Sites and a client with no window names.
+  A cookies file Settings refuses leaves the site's mode as it was: one edit carries both, and Settings' items are judged first (`front.ts`).
+  Why: the CLI, the MCP adapter and a phone can't open Explore, and the core decides the offers so every client shows the same ones.
 - **Each run gets a fresh copy of its sign-in,** scoped to the site's hosts, with the user agent its cookies came with when the source knows it, written in the data folder, readable only by the user and deleted after the run; a tool's write-back is discarded.
   A site's challenge, which an engine's error class marks as refusing the client rather than the account, holds a step whose sign-in carries no user agent, such as a cookies.txt file's, waiting for one that does (`user_agent`), whose fix is a source that knows it, and does so at once from an anonymous attempt rather than sending the sign-in to meet it too.
   An anonymous attempt meets a challenge first by trying once more as a browser inside its engine (yt-dlp's impersonation, gallery-dl's `browser`), and reports it only if that fails too; a signed-in attempt never does.
@@ -705,18 +893,25 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A daemon that finds the lock held exits with code 3; `connect()` then proves the one that holds it and reports it hung, as above, if none proves itself in time (`connect.ts`, "The hello of the daemon a start left running").
   Why: a start failure that repeats on every start otherwise becomes a restart loop the user can't see.
 - A database another program holds for more than 5 s shows in the core's record as `database_held` (`db.ts`, "How long a statement waits").
+- **A session is answered once its opening is written:** what the opening changes on its device, its app's locale and a person's window starting first start, is read without a write and written only when it changes, and the `session` frame comes after that write.
+  So a session's first read of its device has its own opening, and an edit at that revision is made.
+  While another program holds the database, only a session whose opening changes the device waits, such as a window's first open on a device or one after its OS locale changed; every other session is answered at once.
+  One that waits is answered anyway once a handshake's time passes, its write going on, so it can show `database_held` rather than wait without a word.
+  Why: answered before the write, a window's first edit of its device could be refused as changed since it was read; answered after a write every opening made, a hold kept every new session from opening.
 - **A core that sends nothing for a start's time ends the session,** failing its calls `not_answering` (`session.ts`, `rpcOver`).
   A translated client waits `startSeconds`' minute for it, since a translated core's first calls can stall as its start can.
   Each client then takes its path for a session that ended: the app says hello again and, once that hello's own wait passes, asks Force stop or Quit, 20 to 25 s into the hang (more than a minute more translated); the window shows its startup screen with that question's answers and has no Force stop of its own, and the CLI says the core doesn't answer.
   Why: one owner of "is the core hung?", and no client waits forever on a hung core.
   A core stalled over that time by something slow but not stuck reads as hung, as a slow start does; so does a link that takes over that time to carry one whole frame, since only a whole frame counts, which a remote transport must weigh.
 - **Lifetime:** on a computer, only the app starts the daemon: a client that finds none, and start at login, open the app as a user would, starting in the tray where the OS shows one.
+  On macOS a client running on the app's own binary first takes a download's quarantine off that bundle, and only that bundle, so macOS's question whether to open an app downloaded from the internet doesn't hold a hidden start unseen, and where it can't,
+  the start's failure says macOS asks (`quarantined`): the bundle's code is already running, and Apple checked it when it notarized it (`node/connect.ts`, `clearOwnQuarantine`).
   Quit, and `stop` from any client, drain the daemon and end the app, even a stop that lands while the app is still opening its first session, which the app tells from a crash by the discovery file a clean stop removes; closing the window leaves the app in the tray while close to tray is on, its default, and the OS shows a tray, and is Quit otherwise.
   The OS ending the session is Quit without its question, which the app holds until the daemon has drained where the OS lets it wait (`sessionEnd.ts`, "The OS ending the session is Quit").
   The CLI's top-level help (`arroxy --help`, bare `arroxy`) only looks, unlike every command the core serves, a command's own help included: it waits for a core that is starting, and with none says how to start one at once, with the commands it lacks, since an app's start takes a minute under Rosetta and the top level can answer without one.
   A core from an older app is still replaced by that help, as by every client, so help never answers from a stale one.
   On a server, whatever runs the daemon starts it, and `stop`, SIGTERM or SIGINT drains it, as they do on a computer.
-  A drained daemon exits 0, or ends itself by SIGKILL when a request the OS never answers still holds it after a grace (`main.ts`, "Node's exit waits for every thread"), so a supervisor sees it killed, never a hang, and should count that as a clean stop (systemd's `SuccessExitStatus=SIGKILL`);
+  A drained daemon exits 0, or ends itself by SIGKILL when a request the OS never answers still holds it after a grace (`exit.ts`), so a supervisor sees it killed, never a hang, and should count that as a clean stop (systemd's `SuccessExitStatus=SIGKILL`);
   in a container it runs under an init, such as Docker's `--init`, since the kernel drops a SIGKILL a namespace's first process sends itself.
   The daemon never exits by itself (one whose files are gone drains when a client meets it, above), and draining kills what still runs after a short grace, since a killed download resumes.
   Why: every daemon on a computer has a Quit the user can reach, and runs with the app's identity, environment and folder permissions, whichever client needed it (`docs/adr/0001-one-daemon-per-user.md`).
@@ -749,15 +944,22 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: the setup log old Arroxy kept in a file is the core's to tell every client, and a stored log would be a table only support reads.
 - **Feedback is one ref, `feedback`, which the core writes to its own address:** the daemon's `--feedback-url` names the maintainers' intake, as `--reports-url` names the collector, and a core given none, as in development, tests and source runs, has no feedback: `get` on the ref answers absent and `edit` skips it as `not_found`.
   `get` is what a report carries beside the person's words (the contract's `FeedbackRecord`, whose comment says what it holds), its diagnostics less each tool's download progress; `edit`'s patch is the send (the contract's `FeedbackSend`, whose comment says what each field means).
+  The record offers the send as its one action, `send_report`, whose slots take the words, the contact, `false` for no diagnostics and the screenshots, so the window, the CLI and an agent all send its call filled and none composes the patch or picks its revision.
   The send (`feedback.ts`) runs once `edit`'s lock is released: a slow route holds no other write.
   A report carries the diagnostics unless its patch says `false`, so a client that names nothing sends them and the window's tick starts on.
   The app, the machine and the language leave with every report, so any client that sends feedback names the revision of what it showed, as the item's `revision`.
-  That is the record's `revision` when the diagnostics go, and its `lineRevision` (the line alone) when they don't, so the diagnostics moving never refuses a send that doesn't carry them.
+  That is the record's `revision`, or its `lineRevision` (the line alone) when the diagnostics don't go or `diagnostics` names the revision they were shown at, as `send_report`'s call does, so the diagnostics moving never refuses a send that doesn't carry them and never lets a changed text go unseen.
   The core skips a send whose revision is no longer current as `changed_since`: an update restart or a change of language between the read and the send never sends a line the person didn't see.
   A client that shows nothing, such as a vote, names none and sends the current line.
   The core keeps the contact the last report that went carried, shows it in the record (`contact`) and clears it when a report goes with none unless the send says `keepContact` (a vote, which carries nothing of the person), so every client's form opens with it; a dry run and a send that didn't go change nothing.
   It ends `sent` with a `feedback_sent` notice carrying the report's id, a UUID the core made and shows once, or as one skip, `feedback_not_sent`, whatever the cause.
   Why: every client reaches it through the contract, and the CLI and MCP send feedback as the window does.
+- **A vote is one write, `vote`, which the core sends through its feedback address and remembers:** `{kind: "feature", id}` for a coming feature, `{kind: "language", code}` for a language Arroxy has no words for (the contract's `VoteSend`, whose comment says what each means).
+  The core words it as a feedback send of its id or code alone (`I want this: library`, `I want this language: pl`), with no diagnostics, keeping the person's contact, and keeps that it went (`feedback.ts`), which the `vote` record shows every client, so a second vote for the same sends nothing.
+  It counts a language by its language and script, and skips one Arroxy has words for, by the rule that picks the language shown (Languages), as `language_shipped`; `votes.ts` holds that rule, which language a person lacks and which votes are on their way, so a second vote for the same while the first is on its way sends nothing.
+  Asking before a vote goes is the device's own convenience (the window's Settings, Privacy); in the CLI and MCP, running the command is the yes.
+  Why: votes composed in a window reached neither the CLI nor an agent, showed as sent only on the device that sent them, and left each client to decide which language is missing.
+  Ruled out: a write for language requests alone, which keeps two vote paths, and moving the ask-first setting into the core.
 - **Feedback screenshots:** a send carries up to 3, each a base64 WebP of at most 2,000,000 bytes and 2560 pixels on its long side; the `feedback` record says all three limits, so no client keeps its own copy.
   The core alone decides what is a screenshot (`webp.ts`), and refuses one it doesn't take as an invalid patch naming the image's place; the CLI and agents send what they like, so the renderer's resize is a courtesy, not the rule.
   When the intake stores fewer screenshots than a send posted (`feedback.ts`), the report's notices add `feedback_sent_without_images` with the count not stored.
@@ -801,14 +1003,32 @@ A few rules describe features designed but not built yet, such as subscriptions,
   `dryRun` changes nothing and asks no site, and returns each item's revision to send.
   An item's `revision` is the one its record was read at;
   a stale one leaves that item unapplied, reported per ref as changed since it was read, unless the call says `atomic`, as the apply of a reviewed dry run does, when a stale item refuses the whole call, naming each record that changed, and every task its refs name is held from its check to its writes, parents before their lists' tasks, so no engine change splits it.
+  An `atomic` call whose add's Download would be left out as already in Downloads, judged with the choices its earlier items write, writes none of its items: the add reports why, the others are unchanged, so a switch sent with that Download (Download this video) never stands without it, and its Download again is the same call again.
   A revision counts changes to what a user can write and a task's ending or restart, never progress, holds or details filled in.
   A result's revision also says where its files are while one is offline or not found, so a call made while a file was missing is refused once it is back.
   Why: a reviewed change lands only as reviewed, no client offers an update for what no release has built, Cancel on 30 selected tasks cancels the 29 still running when another device ended one, no client believes a change was made that wasn't, and progress never makes a button stale.
+- **A release serves the areas it turns on:** an area is a part of Arroxy a release can turn off whole, and `@arroxy/contract/areas` lists the refs, choices, settings, fields, group keys and actions each owns.
+  A core started as a user's turns off the release's set; dev and test cores turn every area on, except the dev `released` scenario's.
+  The served schema leaves out what an off area owns, so no CLI command names it and MCP's `describe`, which answers from the release's set with no core, lists none of it.
+  The schema record names the off areas, so a client hides a control that calls no ref of its own, such as Explore's view switch.
+  The core refuses a call that names anything an off area owns as `not_built`, at its path, and leaves its choices and actions out of every answer and event.
+  What an area keeps is stored whether it is on or off.
+  Why: work for a later release lands before it ships without reaching users, turning an area on is a one-line change with no migration, and every client hides the same parts because the core decides.
+  Ruled out: a build-time flag, which leaves the release's set untested in dev builds and puts release policy in every package's build; and a core setting with no screen, which any client can find, and which `describe`, answering with no core, can't read.
 - **An action is a code and one call, with its arguments and the `revision` of the record it was read from:** a view's button, or a notice's or failure's fix.
   Each client writes its own label; buttons, CLI commands and MCP tools keep their own verbs and send the matching action's call, and none builds a patch for a verb.
   A client forwards the call unread, as the core wrote it, filling only the slots it names (the contract's `Action` and `Slot`, whose comments say what each field means), and may add the call-level `noDelete`.
-  `noDelete` on an `edit` or `remove` refuses the whole call as `would_delete`, naming each path, when any part of it deletes something that can't come back; it is no confirmation, and any client may send it.
-  Which writes delete is one judgment in the core (`deletes.ts`), from which every verb's and every action's `deletes` is derived, so no client and no action keeps a table of its own.
+  `noDelete` on an `edit`, `remove` or `add` refuses the whole call as `would_delete`, naming each path, when any part of it deletes something that can't come back; it is no confirmation, and any client may send it.
+  An `add` deletes where its sort makes an input a remake of a result in place, which sends the old file to the trash, and an `edit` where it runs such a remake again, as a Retry does.
+  A listed remake names its result at the `revision` the result was read at, and an `add` whose result has moved past it is skipped `changed_since`, so a host that sends the same remake twice remakes the file once.
+  While a remake of a result hasn't ended, the result's record lists the actions that remake it `unavailable: being_made`, and tells its watchers when it ends, so a client that honors it queues no second remake; a copy is still offered. The core refuses it too, whatever the client honors:
+  an add of a remake of a result while another remake of it hasn't ended is refused `remake_underway`, in the transaction that checks and moves the result's revision, so two adds landing together can't both pass.
+  A call built from a record read before an added remake began is refused `changed_since` first; one built after it, or with no revision, is refused `remake_underway`.
+  So is a Retry or Start over of an ended remake while another remake of its result hasn't ended: it is judged when it is checked and again in the write that starts the next epoch, which writes nothing when another remake began meanwhile, so the task stays ended with the files that restart had cleared gone, and it moves no revision of the result.
+  The remake's own Retry, Check again and Download again, and each fix of its failure that runs it again, are listed `unavailable: being_made` meanwhile, as the result's remakes are, and its watchers hear when another remake of the result begins or ends.
+  A set's Retry, Check again and Download again leave it out instead: no button counts a task the core would refuse, and the window shows a listed one disabled, with the refusal's words beside it.
+  The check and the remake's creation are one step in Tasks, which moves the result's revision as it creates the remake, so a retry sent while the first is still running is refused too.
+  Which writes delete is one judgment in the core (`deletes.ts`), given the facts a payload doesn't hold (which tasks are remakes, and which of an add's inputs its sort makes one), from which every verb's and every action's `deletes` is derived, so no client and no action keeps a table of its own.
   Why: a client that must not delete through a call, such as an agent's tool the host has not asked the person about, needs the core to hold it to that, whatever the agent sends.
   A set has actions too: `find` answers on a set's first page, and `watch` whenever a count changes, the set's total and the actions that apply to some of its records, each with its `reach` and one call over the records it lists; every client asks before an action marked `confirm`.
   Which verb applies to which task is one table in Tasks, which a task's own actions read too (`verbs.ts`, "Which verb applies").
@@ -831,7 +1051,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: Download on a 5,000-video channel is one click, every client agrees on when it asks, only the core knows how big the list is, and a yes holds only for what the person saw, since a list can grow between the click and its Accept.
 - **`watch` is `find` kept live,** resuming from an opaque cursor.
   A cursor from another start of the daemon, or older than its oldest event, gets a reset, then a snapshot of the matching records, never the rest of the history or the library.
-  A watch of tasks, whatever its filters, snapshots the matching tasks outside Done and those that ended at or after the time its cursor carries, none of Done's on a watch with no cursor (a cursor from a core before cursors carried a time counts from the start of time), so a failure, which waits in Needs you or with its paste, always comes;
+  A watch of tasks, whatever its filters, snapshots the matching tasks outside Done and those that ended at or after the time its cursor carries, none of Done's on a watch with no cursor, so a failure, which waits in Needs you or with its paste, always comes;
   a set that names its tasks or its adds (`ids`, `add`) holds every one it names, ended or not.
   A client that shows Done's history, as History does, pages it with `find` and watches the same set for what changes; a start counts every member of the set as held by the client, sent or not, so a task the client paged hears it leave.
   Records that never end, such as sign-ins, all match; with `groupBy` it sends changed counts.
@@ -856,8 +1076,10 @@ A few rules describe features designed but not built yet, such as subscriptions,
   an agent watching a 10,000-task add reads counts, a client that slept through a task's end sees it done, not stuck, a burst of changes, such as a list's next entries, costs a round trip per batch rather than per record, and a stalled client costs the daemon at most a batch per watch.
 - **Everything the core names is a code with parameters:** each error, notice, hold, action and wait reason, and each state and record type it sends.
   Clients write the text from catalogs in the `client` package; a code's English message is shown only by a client that doesn't know the code, and nothing parses it; an engine's raw output travels only as a parameter of the `engine_error` code.
+  A site's words for turning a downloader away, which the engine picks from its output, travel as the turn's `said`, cut short and without secrets by the core, and clients show them as plain text after their own sentence.
   What a refused field takes (a problem's `expected`) and a refusal as a whole (its `_tag`) are codes too, so no text the core wrote in English reaches a user while the client has the code.
-  The core serves its whole contract as JSON Schema from `get` on its schema ref, every code with its parameters and English message and the choices included, with every code and `where` field it accepts as closed values, so a misspelled one is refused with what is allowed, and each action code lists the record types that offer it (`on`), so no client keeps a table of it.
+  The core serves its whole contract as JSON Schema from `get` on its schema ref, every code with its parameters and English message and the choices included, with every code and `where` field it accepts as closed values, so a misspelled one is refused with what is allowed,
+  and each action code lists the record types that offer it (`on`), and those that offer it only on their notices (`onNotice`, the queue's notices being a place of their own), so no client keeps a table of it.
   A failure, notice or hold code that takes no parameters accepts any it is sent, so an older client still reads a code a later core gave one.
   A site's, a tool's and an engine's names for people are the core's too:
   its site rules and tools table carry them, as its English does for the engines that are no tool and no site, the work Arroxy does itself;
@@ -873,8 +1095,23 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A contract test fails for any string the core sends that is neither, so a field added later can't slip through unmarked.
   Why: a site's text can carry instructions, and only the core knows which fields came from a site, so a client that must treat it as data, such as an agent's adapter, keeps no list of its own.
 - **Only the core says what a link is:** `plan` returns, without asking the site, each link's site, whether a downloader takes it, whether it names an item, a list or both, which links of a paste repeat an earlier one, leading to the same download before any answer, and, for a link whose item `recognize` names, that item's state in the library and its unended tasks.
-  A client finds the links in a text itself and sends only them.
-  Why: a re-pasted link shows as queued or had before it becomes a task, and the rest of a copied text, a password included, never leaves the device.
+  It adds the verdict a client shows for such a link: already in Downloads, naming that copy, or had (`InputPlan.verdict`).
+  A client finds the links in a text itself and sends only them, and shows the verdict as the core gives it, never working one out from the item's state.
+  Why: a re-pasted link shows as in Downloads or had before it becomes a task, the same in every client, with the asking paste's own look-up never counted as a copy, and the rest of a copied text, a password included, never leaves the device.
+- **An add of a link the verdict calls already in Downloads asks first, and adding a repeated link again makes another copy:** `add` leaves it out, and each copy of it in the call, and a look-up's Download leaves its task looked up, each with the skip `in_downloads` naming that copy, unless the call says `again` (Add it again);
+  the verdict is about a link's item, so a link naming both asks only when the add takes its item, as its own choice or its task's plan says, and a list never asks;
+  one whose add sets no item or list is judged once its task is made, by that task's plan, and is added when the plan asks which it takes, its answer deciding, which asks first in turn:
+  any write that makes a task start making a video another add's task in Downloads makes (its or its add's choices or profile, a fallback to one, its or its add's Use current versions, the answer that decides a look-up, a Retry or Start over of a task that ended) writes nothing and is skipped `in_downloads` naming that task,
+  unless the nearer of the layer its edits write and its add's that sets duplicates says to download again, as `again` does;
+  the report of such a write offers Download again (Add again without starting for one adding it paused), the same write with duplicates `again`, built by the core, so no client composes it, except where that write wouldn't pass: one clearing choices, or an add's whose task's own layer sets duplicates;
+  one judge in Tasks decides it for the add, every such write, as written, and a look-up's Download (`copiesInDownloads`);
+  a task of a link naming both that takes its list or still asks which counts as no copy of the video;
+  a paste's look-up, which starts nothing, never asks, and the actions whose point is to add a link again (Download again, Add it again, a list added again under its edited filter) send `again` themselves.
+  `again` on a link whose item the verdict calls in Downloads or had sets its task's own duplicates choice to download again, in the layer that task's own edits write, so the add makes another copy, as an entry's Add it again does;
+  with `again`, a link naming both whose add sets no item or list is copied while its task's plan takes its item or asks which it takes;
+  on a link that repeats nothing it changes nothing, and a list's entries keep their list's duplicates choice, unless the copy's task later takes its list, whose entries you have are then copied too.
+  A look-up's add of one link offers its Download again (`download_again`, `download_again_paused`) beside its Download while the verdict calls its item in Downloads or had: a client words the answer as a button of the core's, never its plain Download, which still asks, or for a link you have, ends as its duplicates choice says.
+  Why: a person who pressed Download three times got three downloads of one video, and one who pressed Download again on a video they had got none; every client, the CLI's `--again` and an agent's tool argument included, gets the same question from the core, whose verdict is the one `plan` already shows.
 - **What a person pieces together from a screen comes back from one core query,** such as why an entry is where it is, whether a list is complete, or why an entry no check has recorded wasn't reached (`notReached` on the entry record).
   Why: an agent has no screen, and clients that each wrote the same joins would drift apart.
 
@@ -887,7 +1124,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Each tool's input schema names the payload's top-level fields and the core is the validator, whose refusal names each bad path and what it allows.
   Why: one tool per command would need a running core to list, change with every feature and fill an agent's context.
   Ruled out: tools built at run time from the schema, as the CLI's commands are.
-- **A tool's annotations say whether it reads, adds or destroys, and only `delete` destroys:** `write` sends `noDelete`, and the core refuses any part of such a call that would delete something that can't come back, as `would_delete`, by the one judgment of which writes delete, from which every action's `deletes` is derived.
+- **A tool's annotations say whether it reads, adds or destroys, and only `delete` destroys:** `add` and `write` send `noDelete`, and the core refuses any part of such a call that would delete something that can't come back, as `would_delete`, by the one judgment of which writes delete, from which every action's `deletes` is derived.
   Why: the agent host asks the person before a destructive tool, from its annotations alone, so a destructive write through a tool marked additive would skip the person's yes.
   Ruled out: marking every write destructive, which has the host ask before every Pause, and a table of deleting writes in the adapter, which would drift from the core's.
 - **The MCP adapter starts nothing until a tool is called:** it lists its tools and answers `describe` from its own code, and its first call that needs the core opens a session through `connect()`, which starts the app as for any client.
@@ -903,7 +1140,11 @@ A few rules describe features designed but not built yet, such as subscriptions,
   The adapter is one bundled file that imports nothing but Node's own modules, so an update that replaces the app's files under a running adapter never mixes two builds in it.
   Why: an agent host starts its servers with its own start, often while Arroxy isn't running, more than once and pins one that dies within seconds, and keeps them running across Arroxy's updates.
 - **A result is JSON that fits 20,000 characters, never cut:** a page of records is asked again at half its size until it fits, an add asks for a page of its tasks, and has its skips grouped by reason and link (Adds, above),
-  a record that alone passes it is read in parts, by dotted paths in `find`'s `fields` (`state.question.prompts`; objects only, never an array's entries; the core answers each keyed by its path, and leaves out a part the record lacks),
+  a record that alone passes it comes from `get`, or as `find`'s page of one, without its biggest parts, biggest first, until it fits, each named in its `omitted` with the `get` that reads it:
+  a field, or, inside a field too big to read alone that a dotted path splits, a part of it by its path,
+  so an asking download whose question passes the limit keeps its state's tag and its question's prompts, and an agent reads a download's state, actions and files in one call;
+  a part too big to read alone that no path splits (an array, a site's text) is named all the same, and its `get` answers `too_big`,
+  a part is read by dotted paths in `get`'s or `find`'s `fields` (`state.question.prompts`; objects only, never an array's entries; the core answers each keyed by its path, and leaves out a part the record lacks), `get`'s reaching a field only `get` reads, such as a download's offer,
   a wait ends within 50 seconds, and the schema is read through `describe`, in parts, never whole.
   Why: agent hosts cap a tool's output and end a call after about a minute, and a cut record is a wrong one.
 - **A site's text reaches an agent through MCP marked as data:** the adapter sends each value the served schema marks `x-site-text` as `{"untrusted": …}`, by the marks alone, and writes a code's message made from site text from the code's own words, its placeholders left beside the params (`packages/mcp/src/untrusted.ts`).
@@ -951,7 +1192,9 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A language's catalog is held to English's params, tags, select options and plural forms, and to its own script, by `catalogCheck.ts`, which runs on every `locales/*.json`, so a language added later is held to it with no edit.
 - **The language shown is the best match for the preferred languages among the shipped ones** (`contract/src/language.ts`, which the client wraps with its own shipped languages and the core uses for the notes): the same language in the same script in any region matches, another script doesn't, and English is the fallback.
   The window and the shell take the device's Language setting when it has words, else the system's list in order, so a setting with none, such as one old Arroxy kept, gives way to the system's languages rather than to English; the CLI takes `LC_ALL`, then `LC_MESSAGES`, then `LANG`, with `C` and `POSIX` meaning English.
-  `languageShown` decides it for every client and also names the language asked for that has no words, which the window says under its Language setting: the setting's, or while it follows the system and none of the system's languages has words, the system's first.
+  `languageShown` decides it for every client and also names the language asked for that has no words: the setting's, or while it follows the system and none of the system's languages has words, the system's first.
+  The core alone says which language that is, on a device's record (`lacking`), from its Language setting and the locale its window reports as its session opens, and on the import's language line; a client's "no words" line and its Ask button show only where the core names one, so they come together and a language that ships stops counting as missing with no client's edit.
+  The core offers to ask for it (`ask_for_language`, a vote) until a vote for it went, and once on first start as an offer of its own.
   Why: it needs no table per language, and a language added later is matched with no edit.
   Ruled out: a table of each OS tag to a shipped language, which every new language would edit.
 - **The CLI words its own messages in that language, and keeps command names, flags, the help built from the core's schema and `--json` output in English.**
@@ -988,7 +1231,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   `install_tool` is a no-call action: the desktop app opens a visible terminal that runs it at once and stays open, where the user answers any prompt, and the CLI prints it with where to run it.
   Arroxy never runs it (`install-commands.ts`, "Arroxy never runs a package manager itself").
   Why: the user who just installed a tool in the terminal the app opened finds it offered when they come back.
-- **Open starts the computer's own opener on a done task's file, for a client on the core's own computer only:** the edit's `open` on a task, offered as `open_file` (in the contract's `ownComputerOnly`), is answered `not_opened` with its reason from any other device, and for a task that isn't done or whose file isn't there.
+- **Open starts the computer's own opener on a done task's file, for a client on the core's own computer only:** the edit's `open` on a task, or on a result, whose file it opens once its task is removed, offered as `open_file` (in the contract's `ownComputerOnly`), is answered `not_opened` with its reason from any other device, and for a task that isn't done or a file that isn't there.
   The core decides what is opened, never the client: `@arroxy/os/opening` opens only a file, by its real path, of a kind on an allow-list that an app only shows or plays, and never a network path; a folder, a program or any other kind is revealed in the file manager instead,
   which selects it and never runs it, even a package kind such as `.pkg` (`not_opened` as `shown`), and nothing that runs is ever started.
   Host starts the system's own launcher (`open`, `xdg-open`, Windows' shell) and reads its exit: a file no app takes is revealed, and a dry run asks the same policy through an opener that starts nothing.
@@ -1007,7 +1250,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **Host knows a drive by a key of its own, and the core records every path on a user's drive as that key and a path within it** (`host.ts`, "Folders and volumes").
   A folder choice under a point a volume was seen mounted at, with nothing mounted there now, follows that volume to where it is mounted now, as its results' files do (Library); so do a task's work folder and the paths Library's journals record, so a drive mounted again elsewhere keeps its partial downloads and pending deliveries.
   A folder choice, a work folder or a journal on a volume that isn't mounted is offline, held and kept, never read as gone, and nothing is made on the volume under it.
-  Library always waits on a drive change: a change, or a volume that answers again, wakes every step held on an offline folder and every delivery Library holds for its drive, even one that came between the delivery's attempt and its wait; and Library tells whatever shows a result on a volume that came, went or moved that it changed (`library.ts`, "While the core runs").
+  Library always waits on a drive change: a change, or a volume that answers again, wakes every step held on an offline folder and every delivery Library holds for its drive, even one that came between the delivery's attempt and its wait; and Library tells whatever shows a result on a volume that came, went or moved that it changed (`library.ts`, `runChecks`).
   Why: a drive mounted again elsewhere keeps its results present and its folder choices, another disk at its old mount point never makes them not found, a stale mount-point folder never takes a download onto the system disk, and a returning drive's downloads go on within seconds (a mapped drive or folder mount's within a minute), on every OS alike.
 - Each task has its own work folder, hidden inside the folder it delivers to, which Tasks deletes once nothing needs it (`tasks.ts`, "A task's work folder, hidden").
 
@@ -1016,6 +1259,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **The core's record reports the available update to every client,** from Host's update check of the feed the install names (`update.ts`), on the queue's record, in the hello and in the answer to `update`.
   Which package the install is says how it takes what the feed lists, decided by one function in `@arroxy/os` (`installKind`) from the daemon's own binary, files and environment, which the `arroxy` command and start at login read too.
   A package takes it from the app, by its manager's command, by moving Arroxy into Applications or by the download link (`update.ts`), and a client shows one step: the command, else the move, else the link.
+  While none is offered, the queue's `updateCheck` says what the latest look found, a feed listing nothing newer or no feed answering, so no client reads a missing offer as up to date on a network that blocks the feeds; the core looks again within the hour and at once when the route changes, so there is no button to check now.
   The same offer is a notice, `update_available`, on the core's record for every client, with the update's own actions and Dismiss; the core keeps the version dismissed, so a dismissal reaches every client and holds across starts, and a newer version is offered again.
   Why: every package reads the feed, so its users hear of a new release, as old Arroxy's did, yet only some can replace themselves, and one function means the update, the command and the login item never tell the packages apart differently.
 - **Host reads a list of feeds in order: GitHub's latest release, then the shipping feed on our host (`RELEASE_FEEDS` in `packages/core/src/feeds.ts`), and takes the release's file from the feed that answered.**
@@ -1023,6 +1267,8 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Any other install, such as a CI, dev or test build's, reads its own feed alone, so it never reaches the real releases.
   Host moves on only while a feed can't be reached or lists no file for this OS, a 404 for a release GitHub took down included; one that lists a version settles the look, even one older than the next feed would list, and a feed other than the one the offer came from never lowers it.
   A later release can add a feed to the list or change its order.
+  Install reads GitHub's file from the listed version's tag folder (`releases/download/v<version>/`), since its latest-release folder, like our host's unversioned file names, serves whichever release is newest when asked.
+  A copy that fails its check has the feeds looked at again before its next try, so a release published since the look is offered rather than the download ending damaged.
   Why: GitHub serves the files at no cost to the project, while our host's bandwidth is paid for; our host keeps updates coming when GitHub can't serve them, as after a takedown, and its CDN, which some countries' providers throttle, is no longer the only way in.
   Moving on past an older version, or taking it from another feed, would let a lagging feed downgrade the offer, make it flap and delete the copy downloaded for it.
 - **What's new shows the notes the build ships, for every release the person missed, on every client, in the person's language.**
@@ -1048,19 +1294,22 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **The import from old Arroxy waits for the user's answer, and only reads old Arroxy's data folder.**
   Creating the core's database brings nothing over but one setting: the hook the daemon passes `openDatabase` for a new database records old Arroxy's folder and the install's age in Host's upgrade record, within a time limit, so it can't stop the core starting, and keeps usage reports off where old Arroxy had them off, whatever the answer, since a user who said no there never said yes here.
   Only a user's app on the user's own data folder asks for it (`--old-arroxy`), and the core then looks in old Arroxy's usual folders, which it computes itself, the daemon's environment keeping the user's config folders for it; a dev or test core is never asked, so it never reads a real user's old Arroxy.
-  Until the user answers, the core runs on its own defaults and What's new asks, with Start fresh in place of Dismiss; the `import` record shows what old Arroxy's file would bring now, by groups of settings and by profile, and one `edit` of it answers with what the user ticked.
+  Until the user answers, the core runs on its own defaults and What's new asks, with Bring over everything and Start fresh in place of Dismiss; the `import` record shows what old Arroxy's file would bring now, by groups of settings and by profile, and one `edit` of it answers with what the user ticked.
   The answer reads the file again, then writes what is ticked and the record of the answer in one transaction, which finds the question still open or writes nothing, so it runs at most once, from any number of clients.
   What the user already changed here stays theirs.
   What it writes and leaves behind is in `old-arroxy.ts`.
   The question opens only where Host's upgrade record kept old Arroxy's folder, so wherever it is open the `rollback` record is too, and every client says beside it that old Arroxy's settings stay as they were, the CLI naming `arroxy rollback show` for going back; a change that narrows `rollback` narrows the question with it.
   Why: the new profiles differ enough from old Arroxy's that a user should see what each becomes before anything is written, and choose; a question kept in Host's record asks again after a restart and never twice once answered.
-- **First start is the core's: a `welcome` notice on a device's record lists the steps its window walks, and the core's own first start closes once any device finishes.**
-  A person's window (the app's renderer, later the phone web app) opening on a device whose first start was never opened starts it, once; the CLI's and an agent's sessions start nothing, and a database from before first start has none open, so an update shows no one a wizard.
-  The core's own first start is open from the database's creation and closes when any device's `welcome` is dismissed, so a device whose window opens later is asked only its own choices (language, look, its profile, the tray, copied links, the shortcut, notifications), never the core's.
+- **First start is the core's: its own questions stand on the queue's record for every client until one answers each, and a `welcome` notice on a device's record lists the steps its window walks.**
+  The core's own questions (`first-start.ts`, `coreQuestions`) are the import from old Arroxy, where downloads go and whether a login starts Arroxy, where one can: each a notice of the queue's record whose actions answer it, an agent's call as a person's, and unanswered each keeps its default, so nothing waits on them.
+  Each stands until a client answers it, and all end once any device's `welcome` is dismissed.
+  A person's window (the app's renderer, later the phone web app) opening on a device whose first start was never opened starts that device's first start, once; the CLI's and an agent's sessions start none.
+  A window asks the core's questions that stood when its first start opened, so an answer given there, or by another client meanwhile, never takes a step from under the person, and a device whose window opens after they ended is asked only its own choices (language, look, its profile, the tray, copied links, the shortcut, notifications).
   The notice's params list the steps in order and the core's own choices asked within them (`first-start.ts`): an open import is the only step until it is answered, Bring over leaves what is new plus a step for each group of settings left unticked, Start fresh walks the whole list, and a usage reports step stands only while the question waits for an answer.
-  While the import's question is open it is the one first-start question: the reports question, not the notice where reports already go out, is held back and arrives in the same record as the import's answer, which may settle it, since the import carries old Arroxy's reports choice.
+  While the import's question is open it is the one first-start question: the others and the reports question, not the notice where reports already go out, are held back and arrive in the same record as the import's answer, which may settle them, since the import carries old Arroxy's download folder and reports choice.
+  Usage reports are asked apart from the core's first-start questions, since theirs can come again long after first start (`consent.ts`), so the welcome's privacy step stands while it waits, on any device.
   Dismissing the `welcome` also ends What's new when nothing but Dismiss is left on it, since Done showed its report; one that still offers to choose the sites that read a browser's sign-ins stays.
-  Why: every client lists the same steps, and a step the user can't take, such as starting at login where no user can lift what stops it, never shows.
+  Why: every client lists the same steps and asks the same questions, so an agent sets Arroxy up with no window and a window never asks again what an agent answered; and a step the user can't take, such as starting at login where no user can lift what stops it, never shows.
 - **Going back to old Arroxy is explained, never done.**
   Where the core's database was built beside old Arroxy's folder, the `rollback` record gives the steps for this install's kind (`go-back.ts`), which every client shows the same:
   what stays as it was, what to undo here first (Start at login, the `arroxy` command), the file of old Arroxy's last release, 0.7.4, for this kind with what keeps a package manager from bringing this release back, the 0.7.4 banner's trap, and how to remove this Arroxy.
@@ -1068,7 +1317,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: old Arroxy installs where this one is, under the same app id, so what this one set up that names its path would start old Arroxy, and running an installer for the user is a step no one asked Arroxy to take.
 - **Packaging:** Windows is x64 only, so updates from old Arroxy stay x64 to x64.
   Release 1 must install over old Arroxy: its updater reads this repo's releases and follows their channels by version, and an Electron build packaged with electron-builder is what it installs as is.
-  Release 1's macOS build is signed with a Developer ID Application certificate and notarized, which replaces the ad hoc signature, so Gatekeeper doesn't warn and its disk image can update itself; old Arroxy's builds stay as they are.
+  Release 1's macOS build is signed with a Developer ID Application certificate and notarized, which replaces the ad hoc signature, so Gatekeeper opens it after its one question for an app downloaded from the internet, and its disk image can update itself; old Arroxy's builds stay as they are.
   Windows stays unsigned.
 - **gallery-dl is one of the core's two downloaders, on in every package,** set up from the manifest like any tool where it lists a build: macOS on Apple silicon, Windows x64 and Linux x64, from gallery-dl's nightly standalone builds.
   An Intel Mac and Linux on arm64 have none, so there it fails `no_tool_for_platform` and the core offers to install the user's own (`install-commands.ts`).
@@ -1092,3 +1341,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   The shell computes its webview's proofs, so the token never enters a page; any other browser, on this computer or another, uses the remote transport, whose stable address keeps its origin, pairing and installed app across starts.
   Every other local client uses the socket or pipe.
   Why: a browser gets the same proof, startup state and `stop` as every client; loopback is open to every account on the computer, so no page may carry the token; a port picked per start lets each user's daemon, and a dev daemon, run side by side; and only the shell's webview, which learns the port from the shell, sees it change.
+- **Playback is served on the same loopback server under `/play/<id>/`,** where the id is 128 random bits given only to the session that asked, ending with that session or its look-up; the server takes only a loopback `Host` and answers CORS for the renderer's own `Origin` alone.
+  A leaked id plays one video, which may be one the signed-in account can see, to any local process or web page that also knows the port, until its session ends, and reaches nothing else.
+  A playback answers at most 12 requests at once and cuts a response that stalls for a minute, so a leaked id cannot flood the site with reads that skip its limits.
+  A session may play a task again only every 2 seconds (`play_too_soon`), so one session can't restart the same playback in a loop of index reads outside the site's own request limits.

@@ -9,9 +9,13 @@
 // come from the local config (`config.ts`).
 //
 //   pnpm gate open <commit> --version x.y.z --dry-run [--parent <sha>]
-//   pnpm gate open <commit> --version x.y.z --cut <sha> --parent <sha> [--without-forgejo]
+//   pnpm gate open <commit> --version x.y.z --cut <sha> --parent <sha>
+//       [--without-forgejo] [--branch release-<n>]
 //       opens the record of a commit `next` held, which has its own run on
-//       `queue`.  A dry run's record says so and never becomes a release's;
+//       `queue`; with `--branch`, of the tip of a release's own branch on
+//       Forgejo, which takes chosen fixes without next's newer work, and
+//       whose green check.yml run there on Linux and Windows stands in for
+//       the queue's (`releaseBranchRefusal`).  A dry run's record says so and never becomes a release's;
 //       its parent is the commit's own, unless named.  A release's candidate
 //       is that Forgejo commit and the tag names the cut, GitHub's one first
 //       commit made from it (on GitHub's `main`, fetched here), which
@@ -248,7 +252,7 @@ import type { Report } from "../../packages/journey/src/journey.ts";
 import type { TakeReport } from "../../packages/journey/src/take.ts";
 import { devSignIn } from "../../packages/dev/src/cookies.ts";
 import { type Config, type MachineConfig, readConfig } from "./config.ts";
-import { openCut, openOptions, openParentCut } from "./cut.ts";
+import { openCut, openOptions, openParentCut, releaseBranchRefusal } from "./cut.ts";
 import { type GateForgejo, gateForgejo, type GateRun } from "./forgejo.ts";
 import { type GateGitHub, gateGitHubOf, gitHubAccess, judgeGitHub } from "./github.ts";
 import { isGoing, type Judged, judgeCommit, RELEASE_WORKFLOW, SCREENS_WORKFLOW } from "./judge.ts";
@@ -813,8 +817,8 @@ const mutantCounts = (file: string): string => {
 /**
  * Each journey step's limit on a clean machine, in seconds: under its own
  * limits, so a hung step fails in the report rather than leave SSH
- * waiting, and above CI's 20, since a first start there waits on the
- * machine's scan of the new files.
+ * waiting, and well past a first start, which there waits on the machine's
+ * scan of the new files.
  */
 const STEP_LIMIT = "60";
 /**
@@ -1140,16 +1144,35 @@ export const commands: globalThis.Record<
     const given = openOptions(args);
     if ("usage" in given) throw new Usage(given.usage);
     const { dryRun: dry, version } = given;
-    git(["fetch", "-q", "forgejo"], ROOT);
+    // Pruned, so a release branch deleted on Forgejo doesn't linger here as its tip.
+    git(["fetch", "-q", "--prune", "forgejo"], ROOT);
     const commit = git(["rev-parse", "--verify", `${given.commit}^{commit}`], ROOT).trim();
-    if (!gitOk(["merge-base", "--is-ancestor", commit, "forgejo/next"], ROOT))
-      throw new Error(`${commit} isn't on next`);
-    if (
-      !(await f.runs(commit)).some((run) => run.workflow_id === CHECK && run.prettyref === "queue")
-    )
-      throw new Error(
-        `${commit} has no run of its own on queue: a candidate is a commit next held as its tip`,
-      );
+    if (given.branch !== undefined) {
+      const runs = (await f.runs(commit)).filter((run) => run.workflow_id === CHECK);
+      const named = /^release-[0-9]+$/.test(given.branch);
+      const refused = releaseBranchRefusal({
+        commit,
+        branch: given.branch,
+        tip:
+          named && gitOk(["rev-parse", "--verify", "-q", `forgejo/${given.branch}^{commit}`], ROOT)
+            ? git(["rev-parse", `forgejo/${given.branch}^{commit}`], ROOT).trim()
+            : undefined,
+        runs,
+        jobs: await f.tasks(runs),
+      });
+      if (refused !== undefined) throw new Error(refused);
+    } else {
+      if (!gitOk(["merge-base", "--is-ancestor", commit, "forgejo/next"], ROOT))
+        throw new Error(`${commit} isn't on next`);
+      if (
+        !(await f.runs(commit)).some(
+          (run) => run.workflow_id === CHECK && run.prettyref === "queue",
+        )
+      )
+        throw new Error(
+          `${commit} has no run of its own on queue: a candidate is a commit next held as its tip`,
+        );
+    }
     const ok = admit(commit, version, dry, records(c), releases());
     if ("refused" in ok) throw new Error(ok.refused);
     const runner = git(["rev-parse", "HEAD"], ROOT).trim();

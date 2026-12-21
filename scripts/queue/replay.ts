@@ -8,25 +8,32 @@
 // A commit whose parent is the commit it goes onto is kept as it is
 // (rebase's rule), so a branch replayed onto the `next` it left is its own
 // commits.  Any other commit is merged onto the tip with its parent as the
-// merge base (`git merge-tree --write-tree --merge-base`) and committed with
+// merge base (`git merge-tree --write-tree --merge-base`; the words' JSON
+// files by key, scripts/i18n/merge.ts, with the tip's attributes) and committed with
 // `git commit-tree`, keeping its author, committer, their dates and its
 // message's exact bytes.  A commit whose changes are already in the tip
 // replays empty and is dropped, unless it was empty on its branch too, as
 // `git rebase` keeps one: it may carry only a message the queue's checks
 // read, such as `Tests removed:` (a message on a commit dropped as already
 // in the tip goes with it).  A range none of whose changes are left once
-// replayed is empty, whatever empty commits it keeps.  A commit that
-// conflicts is skipped when a commit with its patch-id (`git cherry`: it
-// ignores whitespace and compares the context lines, so a copy landed
-// beside different lines goes unmatched and stays a conflict) is on the
-// tip's side, reachable from it but not from the range, and nothing there
-// reverted it, as `git rebase` would: a branch stacked on parts that landed as replayed
-// copies conflicts with its own landed copy once a later landing changed the
-// same lines.  A part whose landed copy was reverted (a commit there with the
-// patch-id of its reverse) stays a conflict, so it lands again.  Objects go into the repository's shared object database and no ref names them until a push does.
+// replayed is empty, whatever empty commits it keeps.
+//
+// A commit the commit it goes onto already holds is left out before any
+// replays, as `git rebase` leaves out what its upstream has: one reachable
+// from it, or one with its patch-id there (`git cherry`: it ignores
+// whitespace and compares the context lines, so a copy landed beside
+// different lines goes unmatched).  Replayed again, such a commit could
+// undo what came after it there: a branch joined after a parent carries
+// the parent's commits, and one the parent's later fix undid would bring
+// back what the fix removed.  And a branch stacked on parts that landed as
+// replayed copies would conflict with its own landed copy once a later
+// landing changed the same lines.  That holds for a copy a later commit
+// there reverted, such as a parent's fix deleting what its earlier commit
+// added: replayed, it would undo the revert.  Objects go into the repository's shared object database and no ref names them until a push does.
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { git } from "../git.ts";
+import { driverArgs } from "../i18n/merge.ts";
 
 /** A branch's range: its commits after `base`, up to `vetted`, none of them a merge. */
 export interface Range {
@@ -43,54 +50,30 @@ export type Replayed =
 // Replay is deterministic, so a step done once in this process is never
 // done again: keyed by repository, tip and commit.
 const steps = new Map<string, string | { readonly files: ReadonlyArray<string> }>();
-const ranges = new Map<string, ReadonlyArray<string>>();
 const empties = new Map<string, boolean>();
-const landedSets = new Map<string, ReadonlySet<string>>();
+const pendings = new Map<string, ReadonlyArray<string>>();
 
-// The commits of the range `base..vetted` that a commit with their patch-id
-// on `onto` (since `base`) already holds, and which no commit there reverted:
-// `git cherry` marks the first `-`, and a reverted one is one whose reverse's
-// patch-id a commit in `base..onto` has.  It depends on `onto` and the
-// range's base, so it is kept apart from `steps`.
-const landed = (onto: string, range: Range, cwd: string): ReadonlySet<string> => {
+// The commits of the range `base..vetted` still to replay onto `onto`, in
+// order, those `onto` can't reach, less the copies a commit with their
+// patch-id on `onto` (since `base`) already holds: `git cherry` marks them
+// `-`.  It depends on `onto`, so it is kept apart from `steps`.
+const pending = (onto: string, range: Range, cwd: string): ReadonlyArray<string> => {
   const k = `${cwd}\0${onto}\0${range.base}..${range.vetted}`;
-  let set = landedSets.get(k);
-  if (set === undefined) {
-    const copies = git(["cherry", onto, range.vetted, range.base], cwd)
+  let list = pendings.get(k);
+  if (list === undefined) {
+    const fresh = git(["rev-list", "--reverse", range.vetted, `^${range.base}`, `^${onto}`], cwd)
       .split("\n")
-      .flatMap((l) => (l.startsWith("- ") ? [l.slice(2).trim()] : []));
-    // Computed only when some copy landed, so most replays never read the log.
-    const since =
-      copies.length === 0
-        ? new Set<string>()
-        : patchIds(git(["log", "-p", "--no-merges", `${range.base}..${onto}`], cwd), cwd);
-    set = new Set(
-      copies.filter(
-        (c) =>
-          !since.has(
-            patchIds(git(["diff", c, `${c}^`], cwd), cwd)
-              .values()
-              .next().value ?? "",
-          ),
-      ),
-    );
-    landedSets.set(k, set);
+      .filter((c) => c !== "");
+    // A commit empty on its branch has no patch to match: it is always replayed.
+    const copies = (fresh.length === 0 ? "" : git(["cherry", onto, range.vetted, range.base], cwd))
+      .split("\n")
+      .flatMap((l) => (l.startsWith("- ") ? [l.slice(2).trim()] : []))
+      .filter((c) => !emptyOnBranch(c, cwd));
+    list = fresh.filter((c) => !copies.includes(c));
+    pendings.set(k, list);
   }
-  return set;
+  return list;
 };
-
-// The patch-ids (`git patch-id --stable`) of the patches in `diff`, a diff or a log with patches.
-const patchIds = (diff: string, cwd: string): Set<string> =>
-  new Set(
-    spawnSync("git", ["patch-id", "--stable"], {
-      cwd,
-      input: diff,
-      encoding: "utf8",
-      maxBuffer: 256 * 1024 * 1024,
-    })
-      .stdout.split("\n")
-      .flatMap((l) => (l === "" ? [] : [l.split(" ")[0] ?? ""])),
-  );
 
 // Whether commit `c` changes nothing on its own branch.
 const emptyOnBranch = (c: string, cwd: string) => {
@@ -108,27 +91,16 @@ const emptyOnBranch = (c: string, cwd: string) => {
 
 /** Replays `range` onto the commit `onto` in the repository at `cwd`. */
 export const replay = (onto: string, range: Range, cwd: string): Replayed => {
-  const key = `${cwd}\0${range.base}..${range.vetted}`;
-  let commits = ranges.get(key);
-  if (commits === undefined) {
-    commits = git(["rev-list", "--reverse", `${range.base}..${range.vetted}`], cwd)
-      .split("\n")
-      .filter((c) => c !== "");
-    ranges.set(key, commits);
-  }
   let tip = onto;
   let changed = false;
-  for (const c of commits) {
+  for (const c of pending(onto, range, cwd)) {
     const k = `${cwd}\0${tip}\0${c}`;
     let r = steps.get(k);
     if (r === undefined) {
       r = step(tip, c, cwd);
       steps.set(k, r);
     }
-    if (typeof r !== "string") {
-      if (!landed(onto, range, cwd).has(c)) return { kind: "conflict", files: r.files };
-      continue;
-    }
+    if (typeof r !== "string") return { kind: "conflict", files: r.files };
     if (r !== tip && !emptyOnBranch(c, cwd)) changed = true;
     tip = r;
   }
@@ -151,6 +123,7 @@ const step = (
   const merged = spawnSync(
     "git",
     [
+      ...driverArgs(tip),
       "merge-tree",
       "--write-tree",
       "--name-only",
@@ -166,7 +139,7 @@ const step = (
   if (merged.status !== 0) {
     if (/unknown option|usage: git merge-tree/.test(merged.stderr ?? ""))
       throw new Error(
-        `this git can't replay branches: the landing queue needs git merge-tree --write-tree --merge-base (git 2.40 or newer): ${git(["--version"], cwd).trim()}`,
+        `this git can't replay branches: the landing queue needs git merge-tree --write-tree --merge-base with --attr-source (git 2.43 or newer): ${git(["--version"], cwd).trim()}`,
       );
     throw new Error(`git merge-tree failed: ${(merged.stderr ?? "").trim()}`);
   }

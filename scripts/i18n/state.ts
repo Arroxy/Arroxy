@@ -34,7 +34,7 @@ import { leaves, type Located, type Source } from "../../packages/client/src/cat
 import { jsonText, localesOf, PACKAGES } from "../i18n.ts";
 import { answers, hashOf, meaningOf } from "./hash.ts";
 import { isNameOnly } from "./names.ts";
-import { loadScreens, namesLabeled, type Labels, screenProblems } from "./screens.ts";
+import { loadScreens, namesLabeled, type Labels, screenProblems, settingNames } from "./screens.ts";
 import { loadWrong, wrongRenderings } from "./wrongRenderings.ts";
 
 export { hashOf, meaningOf };
@@ -255,6 +255,7 @@ export const openProject = (base: string, lang: string): Project => {
       state[pkg][l.path] = { hash: "", meaning: meaningOf(l.leaf), prior: refused, refused };
     }
   const labels: Record<string, Project["labels"][string]> = {};
+  const settings = settingNames(source.client.map((l) => ({ path: l.path, text: l.leaf.text })));
   for (const [name, screen] of Object.entries(loadScreens(base))) {
     const [pkg, key] = screen.label.split(":") as [Pkg, string];
     const label = words[pkg]?.get(key);
@@ -262,6 +263,7 @@ export const openProject = (base: string, lang: string): Project => {
       labels[name] = {
         label,
         everyday: screen.everyday === true,
+        settings,
         at: screen.label,
         names: screen.names ?? [],
       };

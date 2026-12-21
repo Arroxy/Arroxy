@@ -21,6 +21,8 @@ import {
   type CodeKind,
   type Translate,
   choiceValueText,
+  settingHintText,
+  settingValueText,
   codeKey,
   importedText,
   takesText,
@@ -90,11 +92,17 @@ export type Wording = {
   /**
    * The queue's one figure from its record's `progress`, as the window's
    * sidebar says it: the downloads' sizes, how far the work is (its `share`,
-   * else the sizes' ratio) and when it ends; or that the sizes aren't known yet.
+   * else the sizes' ratio) and when it ends, then how many downloads it
+   * leaves out for their sizes (the record's `unsized`); or that the sizes
+   * aren't known yet.
    */
-  readonly figure: (progress: Obj) => string;
+  readonly figure: (progress: Obj, unsized?: number) => string;
   /** A setting by the name every client gives it, else `fallback`, the core's message. */
   readonly setting: (key: string, fallback: string) => string;
+  /** A setting's value in the words Settings shows it in, where it shows words (`settingValueText`). */
+  readonly settingValue: (key: string, value: unknown) => string | undefined;
+  /** The line Settings shows under a setting record's name, if any (`settingHintText`). */
+  readonly settingHint: (r: Obj) => string | undefined;
   /** One value a choice offers, in the catalog's words, else the core's `message` (`choiceValueText`). */
   readonly option: (choice: string, value: unknown, message: string) => string;
   /**
@@ -171,6 +179,8 @@ export const wordingOf = (names: Names, choices: ReadonlyArray<Field> = []): Wor
     value: (enumId, value, fallback) =>
       en(codeKey("value", `${enumId}.${value}`), { defaultValue: fallback ?? value }),
     setting: (key, fallback) => en(codeKey("setting", key), { defaultValue: fallback }),
+    settingValue: (key, value) => settingValueText(en, language(), key, value),
+    settingHint: (r) => settingHintText(en, r as Parameters<typeof settingHintText>[1]),
     queue: (queue, fallback) => {
       try {
         return queueLineText(en, queue as Parameters<typeof queueLineText>[1], fallback);
@@ -179,7 +189,7 @@ export const wordingOf = (names: Names, choices: ReadonlyArray<Field> = []): Wor
         return fallback;
       }
     },
-    figure: (p) => {
+    figure: (p, unsized) => {
       const lang = language();
       const { done, total, share, eta } = p;
       if (typeof done !== "number" || typeof total !== "number" || total <= 0)
@@ -203,6 +213,7 @@ export const wordingOf = (names: Names, choices: ReadonlyArray<Field> = []): Wor
         typeof eta === "string"
           ? say("tree.figureEta", { eta: formatDue(lang, eta, Date.now()) })
           : "",
+        unsized !== undefined && unsized > 0 ? say("tree.figureUnsized", { count: unsized }) : "",
       ]
         .filter((part) => part !== "")
         .join(" · ");
@@ -273,13 +284,45 @@ export const plainWording: Wording = wordingOf(noNames);
 const taskTitle = (t: Obj): string | undefined =>
   typeof t["name"] === "string" && t["name"] !== "" ? t["name"] : undefined;
 
+/** An input of a request as the person gave it: its link, its file's path, or the result it remakes. */
+export const inputText = (input: Obj): string =>
+  input["_tag"] === "link"
+    ? String(input["url"])
+    : input["_tag"] === "file"
+      ? String(input["path"])
+      : input["_tag"] === "result"
+        ? say("words.resultInput", { id: String(input["id"]) })
+        : JSON.stringify(input);
+
+// A request by what was added, how many downloads it made and when, which
+// tell one from another: the core's message only counts its tasks.  None
+// for a record shaped as no client here knows.
+const requestName = (r: Obj): string | undefined => {
+  const inputs = (r["spec"] as Obj | undefined)?.["inputs"];
+  const at = (r["added"] as Obj | undefined)?.["at"];
+  const groups = r["tasks"];
+  if (!Array.isArray(inputs) || inputs.length === 0 || typeof at !== "string") return undefined;
+  if (!Array.isArray(groups)) return undefined;
+  return say("words.request", {
+    input: inputText(inputs[0] as Obj),
+    more: inputs.length - 1,
+    count: (groups as ReadonlyArray<Obj>).reduce(
+      (n, g) => n + (typeof g["count"] === "number" ? g["count"] : 0),
+      0,
+    ),
+    at: formatDateTime(language(), at),
+  });
+};
+
 /**
  * A record's name as every client words it: a profile or a starting
  * group by the name its user gave it, else by the catalog's words for the
  * one Arroxy ships, else by the core's message, which is its English name;
- * any other record by the core's message.
+ * a task by its title and status, a request by what was added, how many
+ * downloads it made and when; any other record by the core's message.
  */
 export const recordName = (r: Obj, w: Wording = plainWording): string => {
+  if (r["_tag"] === "add") return requestName(r) ?? String(r["message"]);
   if (r["_tag"] === "task") {
     // The core's message names the task itself; a status worded here doesn't.
     const status = w.status(r);
@@ -303,6 +346,47 @@ export const recordName = (r: Obj, w: Wording = plainWording): string => {
 };
 
 /**
+ * A sign-in's line in `signin list`, in the words Sites uses for its row:
+ * the site, then why it is listed, which the core decides (signins.ts,
+ * `holds`): its sign-in's state, the source and use it has of its own, and
+ * `profile`, the profile of its own its site record holds. A site no
+ * cookie signs in (no `modes`) says only its profile.
+ */
+export const signInLine = (r: Obj, profile: string | undefined, w: Wording): string => {
+  const site = w.name.site(String((r["ref"] as Obj | undefined)?.["site"] ?? ""));
+  const spec = (r["spec"] as Obj | undefined) ?? {};
+  const takes = Array.isArray(r["modes"]) && r["modes"].length > 0;
+  const mode = (m: string) => w.option("sign_in_mode", m, m);
+  const state = !takes
+    ? undefined
+    : r["state"] === "signed_in"
+      ? say("signin.signedIn", {
+          when:
+            typeof r["changed"] === "string"
+              ? formatRelative(language(), r["changed"], Date.now())
+              : "",
+          source: mode(typeof r["source"] === "string" ? r["source"] : "auto"),
+        })
+      : r["state"] === "expired"
+        ? say("signin.expired", { site })
+        : say("signin.notSignedIn");
+  const own = [
+    typeof spec["mode"] !== "string" || !takes
+      ? undefined
+      : spec["mode"] === "off"
+        ? mode("off")
+        : say("signin.ownSource", { source: mode(spec["mode"]) }),
+    typeof spec["use"] !== "string" || !takes
+      ? undefined
+      : say("signin.ownUse", { use: spec["use"] }),
+    profile === undefined ? undefined : say("signin.profile", { profile: w.name.profile(profile) }),
+  ].filter((t) => t !== undefined);
+  const why = [state, ...own].filter((t) => t !== undefined).join(" · ");
+  // An expired sign-in's words name the site themselves.
+  return why === "" ? site : r["state"] === "expired" && takes ? why : `${site}: ${why}`;
+};
+
+/**
  * The wording a command prints with: its core's, which `main.ts` provides
  * once it has read the schema; else, as for `daemon` commands, which run
  * before any schema, `plainWording`.
@@ -320,6 +404,29 @@ export const Offered = Context.Reference<((record: Obj, action: Obj) => string) 
   "arroxy/cli/Offered",
   { defaultValue: () => undefined },
 );
+
+/**
+ * A record in one line, as a list's row says it after its ref: its name,
+ * and a setting's value; `main.ts` provides the commands' own, which word a
+ * setting's value, else its name alone.
+ */
+export const Headline = Context.Reference<(record: Obj, w: Wording) => string>(
+  "arroxy/cli/Headline",
+  { defaultValue: () => (record, w) => recordName(record, w) },
+);
+
+/**
+ * What a write changed in a record, as `show` prints those fields, by the
+ * paths its report names in the record's spec; `main.ts` provides the
+ * commands' own, none before any schema is read.
+ */
+export const ChangedLines = Context.Reference<
+  (
+    record: Obj,
+    changed: ReadonlyArray<ReadonlyArray<string | number>>,
+    w: Wording,
+  ) => ReadonlyArray<string>
+>("arroxy/cli/ChangedLines", { defaultValue: () => () => [] });
 
 /**
  * A notice as its lines: its words, marked when only a person gets past it

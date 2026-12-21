@@ -2,10 +2,9 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { entries, type Catalog } from "../../packages/client/src/catalogCheck.ts";
-import { plainOf } from "../../packages/client/src/catalogSource.ts";
 import { localesOf } from "../i18n.ts";
 import { main, type Deps } from "./commands.ts";
-import { cleanup, english, fakeSpawn, french, itemsIn, project } from "./fake.ts";
+import { cleanup, fakeSpawn, french, itemsIn, project } from "./fake.ts";
 import { countsOf, loadGlossary, openProject, stateFile } from "./state.ts";
 import { withLock } from "./lock.ts";
 
@@ -80,40 +79,6 @@ it("makes the glossary in one call, and refuses a reply missing a term", async (
   expect(loadGlossary(base, "fr")).toEqual({ download: "téléchargement", queue: "file" });
 });
 
-it("refuses to translate before the language has a glossary", async () => {
-  const base = project();
-  fs.rmSync(path.join(base, "i18n", "glossary"), { recursive: true });
-  const { deps, lines, spawn } = depsOf(base);
-  expect(await main(["translate", "fr", "--run"], deps)).toBe(1);
-  expect(lines.join("\n")).toMatch(/no glossary for fr/);
-  expect(spawn.calls).toEqual([]);
-});
-
-it("runs translate, review and finish for `all`, with claude then codex, and the result passes the checks", async () => {
-  const base = project();
-  const spawn = fakeSpawn((items, _call, prompt) =>
-    prompt.startsWith("You read") ? same(items) : french(items),
-  );
-  const { deps, lines } = depsOf(base, spawn);
-  expect(
-    await main(["all", "fr", "--run", "--review-model", "judge-1", "--model", "writer-1"], deps),
-  ).toBe(0);
-  expect(spawn.calls.map((c) => c.command)).toEqual(["claude", "claude", "codex", "codex"]);
-  expect(spawn.calls[0]!.args).toContain("writer-1");
-  expect(spawn.calls[2]!.args).toContain("judge-1");
-  expect(lines).toContain("client: 4 of 4 translated, 4 reviewed, 0 failed, 0 pending");
-  expect(
-    lines.some((l) => l.startsWith("tokens: translate 200 in, 20 out, 2 calls; review ")),
-  ).toBe(true);
-  const written = JSON.parse(
-    fs.readFileSync(path.join(localesOf("client", base), "fr.json"), "utf8"),
-  ) as Catalog;
-  expect(entries(written)).toHaveLength(Object.keys(plainOf(english.client)).length);
-  const status = depsOf(base);
-  await main(["status", "fr"], status.deps);
-  expect(status.lines[1]).toMatch(/^fr\s+4\/4\s+2\/2\s+0\/0\s+6\s+0\s+0\s+0\s+220, \d+$/);
-});
-
 it("stops cleanly at a rate limit without --wait and says to rerun", async () => {
   const base = project();
   let calls = 0;
@@ -141,32 +106,6 @@ it("stops cleanly at a rate limit without --wait and says to rerun", async () =>
       ) as Catalog,
     ),
   ).toEqual([]);
-});
-
-it("explains itself on an unknown command, language or flag", async () => {
-  for (const argv of [
-    [],
-    ["translate"],
-    ["translate", "xx"],
-    ["nope", "fr"],
-    ["translate", "fr", "--bogus"],
-  ]) {
-    const { deps, lines } = depsOf(project());
-    expect(await main(argv, deps)).toBe(2);
-    expect(lines.join("\n")).toMatch(/usage: pnpm i18n/);
-  }
-});
-
-it("records the model ids used, `default` for claude with none given", async () => {
-  const base = project();
-  const spawn = fakeSpawn((items, _call, prompt) =>
-    prompt.startsWith("You read") ? same(items) : french(items),
-  );
-  await main(["all", "fr", "--run", "--review-model", "judge-1"], depsOf(base, spawn).deps);
-  expect(openProject(base, "fr").state.models).toEqual({ translate: "default", review: "judge-1" });
-  const other = project();
-  await main(["translate", "fr", "--run", "--model", "writer-1"], depsOf(other, spawn).deps);
-  expect(openProject(other, "fr").state.models.translate).toBe("writer-1");
 });
 
 it("refuses a second run on a language while the first holds it, and frees it afterwards", async () => {

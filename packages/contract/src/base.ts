@@ -236,8 +236,8 @@ export const Progress = annotate(
     rate: opt(Schema.Finite), // units per second
     eta: opt(Instant),
     // How far the work is, from 0 to 1, where that isn't `done` over
-    // `total`: the queue's figure, whose merges and conversions read the
-    // downloads' bytes again.  A bar shows it; absent, `done` over `total`.
+    // `total`: the queue's figure while a merge or conversion is still to
+    // run.  A bar shows it; absent, `done` over `total`.
     share: opt(Schema.Finite),
     // `total` is an estimate, such as a bitrate's over a part's length or a
     // download's approximate size, which moves as the work goes on; a client

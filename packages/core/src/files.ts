@@ -230,17 +230,33 @@ export interface FileStat {
   readonly uid: number;
   readonly ino: number;
   readonly dev: number;
+  // The file's identity, `dev:ino` exactly as the OS gives them, which
+  // `ino` and `dev` may round: it stays with the file through a rename or a
+  // move on its volume, never to another volume, and the OS may give it to
+  // another file once this one is deleted.
+  readonly id: string;
+  // When the file was made, in whole milliseconds, where the drive keeps
+  // that; absent where it doesn't.
+  readonly birth?: number;
 }
-const statOf = (s: fs.Stats): FileStat => ({
-  size: s.size,
-  mtime: Math.trunc(s.mtimeMs),
+// A time in whole milliseconds as Node's number stat gives it, its seconds
+// and nanoseconds added in floating point, which a fraction just under the
+// next millisecond rounds up: what older cores recorded, so a file they
+// recorded still reads unchanged.
+const msOf = (ns: bigint) =>
+  Math.trunc(Number(ns / 1_000_000_000n) * 1e3 + Number(ns % 1_000_000_000n) / 1e6);
+const statOf = (s: fs.BigIntStats): FileStat => ({
+  size: Number(s.size),
+  mtime: msOf(s.mtimeNs),
   dir: s.isDirectory(),
   file: s.isFile(),
   link: s.isSymbolicLink(),
-  mode: s.mode,
-  uid: s.uid,
-  ino: s.ino,
-  dev: s.dev,
+  mode: Number(s.mode),
+  uid: Number(s.uid),
+  ino: Number(s.ino),
+  dev: Number(s.dev),
+  id: `${s.dev}:${s.ino}`,
+  ...(s.birthtimeNs > 0n ? { birth: msOf(s.birthtimeNs) } : {}),
 });
 
 // One name in a folder, and what it is.
@@ -323,6 +339,22 @@ export const watchDir = (
     });
 export type WatchDir = typeof watchDir;
 
+// Calls `changed` with the path from `dir` of each entry that changes in
+// it or any folder under it (`null` when the OS doesn't say, as Windows
+// does when it dropped events), and `failed` once the watch fails, after
+// which it reports nothing.  Host uses it on macOS alone (host.ts,
+// `watchFolders`).  It throws when `dir` doesn't exist, and opens it as
+// `watchDir` does.
+export const watchTree = (
+  dir: string,
+  changed: (name: string | null) => void,
+  failed: () => void,
+): { close(): void } =>
+  fs
+    .watch(dir, { persistent: false, recursive: true }, (_e, name) => changed(name))
+    .on("error", failed);
+export type WatchTree = typeof watchTree;
+
 // Runs a call on `p`, as Host guards it; the call may say it is still
 // answering, as a long read does, through `alive`.
 export type Guard = <A>(
@@ -395,7 +427,7 @@ export const makeFiles = (
     checked(
       [p],
       (s) => s === undefined,
-      on(p, () => fs.promises.stat(p).then(statOf, orAbsent<FileStat>)),
+      on(p, () => fs.promises.stat(p, { bigint: true }).then(statOf, orAbsent<FileStat>)),
     );
 
   const mkdirFirst = (
@@ -423,7 +455,7 @@ export const makeFiles = (
       checked(
         [p],
         (s) => s === undefined,
-        on(p, () => fs.promises.lstat(p).then(statOf, orAbsent<FileStat>)),
+        on(p, () => fs.promises.lstat(p, { bigint: true }).then(statOf, orAbsent<FileStat>)),
       ),
     exists: (p: string): Effect.Effect<boolean, unknown> =>
       Effect.map(stat(p), (s) => s !== undefined),
@@ -503,16 +535,27 @@ export const makeFiles = (
         ),
       ),
     // A file's bytes, or its first `bytes` of them; undefined when nothing
-    // is there.
+    // is there, or a FIFO or a device, which it never reads: a read of one
+    // may never end.  What it opened is what it judges, so one put at the
+    // path after a look at it is never read either.  A folder fails EISDIR,
+    // and a socket, which no open reaches, fails too.
     read: (p: string, bytes?: number): Effect.Effect<Buffer | undefined, unknown> =>
       checked(
         [p],
         (b) => b === undefined,
         on(p, async () => {
           try {
-            if (bytes === undefined) return await fs.promises.readFile(p);
-            const h = await fs.promises.open(p, "r");
+            // Not blocking, an open of a FIFO answers at once; and a
+            // terminal never becomes the daemon's own.  Windows has neither
+            // flag, nor a FIFO a path opens.
+            const h = await fs.promises.open(
+              p,
+              fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0) | (fs.constants.O_NOCTTY ?? 0),
+            );
             try {
+              const st = await h.stat();
+              if (!st.isFile() && !st.isDirectory()) return undefined;
+              if (bytes === undefined) return await h.readFile();
               const b = Buffer.alloc(bytes);
               const { bytesRead } = await h.read(b, 0, bytes, 0);
               return b.subarray(0, bytesRead);

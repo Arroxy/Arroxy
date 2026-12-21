@@ -4,18 +4,22 @@
 // and caches them: a feature that adds fields, refs or actions adds no tool.
 // A tool holds no product rule.  It sends the call the agent composed or the
 // action's call the core composed, and the core is the validator; the one
-// choice an agent makes is whether a write destroys, and `write` holds it to
-// that choice by sending `noDelete`, which the core refuses any part of that
-// would delete something that can't come back (ARCHITECTURE.md, Agents).
+// choice an agent makes is whether a write destroys, and `add` and `write`
+// hold it to that choice by sending `noDelete`, which the core refuses any
+// part of that would delete something that can't come back, a remake of a
+// downloaded file in place included (ARCHITECTURE.md, Agents).
 
 import { readSchema, type SchemaView } from "@arroxy/client/schema";
 import { forward } from "@arroxy/contract/decode";
 import { catalog } from "@arroxy/contract/codes";
 import { served } from "@arroxy/contract/served";
+import { isPartKey } from "@arroxy/contract/calls";
+import { offInRelease } from "@arroxy/contract/areas";
 import type { CallToolResult, ToolAnnotations } from "@modelcontextprotocol/server";
 import { CallFailed, type Core } from "./core.ts";
 import { describeCode, describeType, index } from "./describe.ts";
-import { shallow } from "./schemas.ts";
+import { sizeSkip, sizeWorded } from "./form.ts";
+import { enumWords, payloadWords, shallow } from "./schemas.ts";
 import { RESULT_LIMIT, WAIT_LIMIT_MS } from "./limits.ts";
 import { answerOf, unwrap, wrap } from "./untrusted.ts";
 import { Ask, type Host, waitRun } from "./wait.ts";
@@ -49,8 +53,9 @@ const object = (v: unknown, what: string): Obj => {
 
 let schemaView: SchemaView | undefined;
 // The served schema this adapter ships with, read once: `describe` answers
-// with no core, from the contract version this adapter was built with.
-const schema = (): SchemaView => (schemaView ??= readSchema(served() as never));
+// with no core, from the contract version this adapter was built with, as
+// the release's core serves it, without the areas it turns off.
+const schema = (): SchemaView => (schemaView ??= readSchema(served(offInRelease) as never));
 
 /**
  * The add the server's instructions and describe's jobs show an agent,
@@ -61,8 +66,23 @@ export const ADD_EXAMPLE = JSON.stringify({
   inputs: [{ _tag: "link", url: "https://example.com/watch?v=1" }],
 });
 
+/** A plan of one link, written as plan takes it. */
+export const PLAN_EXAMPLE = JSON.stringify({
+  of: { _tag: "links", inputs: [{ _tag: "link", url: "https://example.com/watch?v=1" }] },
+});
+
+/** The same add keeping a list's first 5 entries. */
+const FIRST_N_EXAMPLE = JSON.stringify({
+  key: "another-key-of-yours",
+  inputs: [{ _tag: "link", url: "https://example.com/playlist?list=1" }],
+  choices: { howMany: 5 },
+});
+
 const JOBS = [
+  `See what a link would download, without adding it: plan ${PLAN_EXAMPLE}.`,
+  "See what a link holds, its title and a list's size, without downloading it: write plan's look_up action, wait on its add, then get its task. The look-up is this session's: a second replaces it, and it goes when the session ends.",
   `Download a link or a playlist: add ${ADD_EXAMPLE}, then wait {ref} until it settles.`,
+  `Download a list's first N, or all of it: add ${FIRST_N_EXAMPLE}, then wait as above; howMany takes a number or all. For a link that doesn't say whether it is a list (plan's names: unsaid), howMany 1 takes just one item. A paste's Download, its add's accept action, takes it in its howMany slot.`,
   "Answer what a download asks: get its task, then write the question's answer action with its slots filled.",
   "Find out why something is stuck or failed: find tasks, or get one task.",
   "Fix what holds many downloads at once: get the queue and read its troubles, each a hold or failure about one site, tool or folder with how many it holds; find a trouble's of, then write the fix action that set offers, which reaches every download in it. Retry all failed is the queue's own retry action.",
@@ -83,7 +103,7 @@ const describeTool: Tool = {
         type: "array",
         items: { type: "string" },
         description:
-          "With `type`, narrows to one part: `filters`, `fields` or `actions`, then its key, then its parts.",
+          "With `type`, narrows to one part: `filters`, `fields` or `actions`, all it holds, or then its key, then its parts.",
       },
       code: { type: "string", description: "A code an answer named, to read its words." },
     },
@@ -128,7 +148,7 @@ const read = (
   name: string,
   method: string,
   description: string,
-  o: { readonly required?: ReadonlyArray<string> } = {},
+  o: Parameters<typeof shallow>[1] = {},
 ): Tool => ({
   name,
   description,
@@ -140,31 +160,134 @@ const read = (
 const plan: Tool = read(
   "plan",
   "plan",
-  "Read what links are and what adding them would download, without adding anything: a dry run of add for a link, a video, a playlist or a channel.",
+  `Read what links are and what adding them would download, without adding anything: a dry run of add for a link, a video, a playlist or a channel. Each link's input says what it names (unsaid: the link doesn't say whether it is one video or a list, known once looked up) and its verdict: the person has it, or it is already in Downloads, where its actions offer Download again, which makes another copy. For one link: plan ${PLAN_EXAMPLE}.`,
+);
+
+// A record's fields a fitted answer always keeps: what names it.
+const NAMING = new Set(["_tag", "ref", "revision", "message"]);
+
+/** The get that reads `path`, a field or a dotted part of one, of the record `ref` names. */
+const readOf = (ref: unknown, path: string): Obj => ({
+  tool: "get",
+  arguments: { ref, fields: [path] },
+});
+
+const size = (v: unknown) => JSON.stringify(v).length;
+// Whether a dotted path reaches every part of `v`, as the core's projection
+// does: an object's keys a path can name, never an array's entries or a
+// site's text, which the adapter wraps whole as `{untrusted}`.
+const openable = (v: unknown): v is { [k: string]: unknown } =>
+  typeof v === "object" &&
+  v !== null &&
+  !Array.isArray(v) &&
+  Object.keys(v).length > 0 &&
+  !("untrusted" in v && Object.keys(v).length === 1) &&
+  Object.keys(v).every(isPartKey);
+
+/**
+ * A record that fits `room` characters (one result's, by default): whole
+ * when it does or has no ref to read the rest by; else without its biggest
+ * parts, biggest first, until it fits, each named in `omitted` with the
+ * get that reads it.  A part is a field, or, inside a field too big to read
+ * alone that a dotted path splits, a part of it by its path: the field
+ * stays, opened, so an asking download whose question passes the limit
+ * keeps its state's tag and its question's prompts.  A part too big to read
+ * alone that no path splits (an array, a site's text) is named all the
+ * same, and its get answers too_big.  Never cut: a download's choices take
+ * most of the limit once it is looked up, and its question more, and an
+ * agent that reads its actions or files needs none of them.
+ */
+const fitted = (record: Obj, room = RESULT_LIMIT): Obj => {
+  const ref = record["ref"];
+  if (ref === undefined || size(record) <= room) return record;
+  const kept = structuredClone(record) as { [k: string]: unknown };
+  const omitted: Array<Obj> = [];
+  const opened = new Set<string>();
+  // What a get of one part answers beside the part itself.
+  const envelope = size({
+    _tag: "projected",
+    type: record["_tag"],
+    ref,
+    revision: record["revision"],
+    fields: {},
+  });
+  type Part = { parent: { [k: string]: unknown }; key: string; path: string; n: number };
+  // The parts it could leave out: every field but what names it, and inside
+  // an opened one, its parts.
+  const parts = (parent: { [k: string]: unknown }, at: string): Array<Part> =>
+    Object.keys(parent)
+      .filter((k) => at !== "" || !NAMING.has(k))
+      .flatMap((key) => {
+        const path = at === "" ? key : `${at}.${key}`;
+        return opened.has(path)
+          ? parts(parent[key] as { [k: string]: unknown }, path)
+          : [{ parent, key, path, n: size(parent[key]) }];
+      });
+  while (size({ ...kept, omitted }) > room) {
+    const [top] = parts(kept, "").sort((a, b) => b.n - a.n);
+    if (top === undefined) break;
+    const alone = envelope + top.path.length + 3 + top.n <= RESULT_LIMIT;
+    const value = top.parent[top.key];
+    if (!alone && openable(value)) {
+      opened.add(top.path);
+      continue;
+    }
+    delete top.parent[top.key];
+    omitted.push({ field: top.path, read: readOf(ref, top.path) });
+  }
+  return { ...kept, omitted };
+};
+
+const getRead = read(
+  "get",
+  "get",
+  "Get one record: a download's state, why it waits, is stuck or failed, its question, its notices, its files and the actions that apply now. A record too big for one result comes without its biggest parts, each named in omitted with the get of its field or dotted path that reads it.",
+  { required: ["ref"] },
 );
 
 // The schema is `describe`'s, never a result: it is 930 KB.
 const get: Tool = {
-  ...read(
-    "get",
-    "get",
-    "Get one record: a download's state, why it waits, is stuck or failed, its question, its notices and the actions that apply now.",
-  ),
+  ...getRead,
+  inputSchema: {
+    ...getRead.inputSchema,
+    properties: {
+      ...(getRead.inputSchema["properties"] as Obj),
+      fields: {
+        description:
+          "Only these fields of the record, or parts of them by a dotted path such as state.question.prompts: how an omitted part is read.",
+      },
+    },
+  },
   run: async (args, core, { signal }) => {
     const ref = args["ref"];
     if (typeof ref === "object" && ref !== null && (ref as Obj)["_tag"] === "schema")
       throw new Bad("the schema is too big to read whole: call describe");
-    return answer(core, "get", args, signal);
+    const got = await answer(core, "get", args, signal);
+    // The agent's own pick of fields comes whole or too big.
+    return args["fields"] === undefined ? fitted(got) : got;
   },
 };
 
+// A page whose one record passes the limit, with the record fitted in the
+// room the rest of the page leaves; a projection's fields are the agent's
+// own pick, and come whole or too big (its page holds `projected`, never
+// `records`).  Still over when the record has no ref or the rest of the
+// page alone passes the limit.
+const fittedPage = (a: Obj): Obj => {
+  const records = a["records"];
+  if (!Array.isArray(records) || records.length !== 1) return a;
+  const room = RESULT_LIMIT - JSON.stringify({ ...a, records: [] }).length;
+  return { ...a, records: [fitted(records[0] as Obj, room)] };
+};
+
 // A page of records that fits one result, by its size, never cut: when the
-// answer is over the limit, the same page is asked again at half its size.
+// answer is over the limit, the same page is asked again at half its size,
+// and a page of one record over it has the record fitted as get fits it.
 const find: Tool = {
   ...read(
     "find",
     "find",
-    "Find a page of records by any filter, with counts by group: which downloads are stuck, failed, done, added since, or from which site; the queue, the library, profiles and settings. A record too big for one result is read in parts: name a part of a field by a dotted path in fields, such as state.question.prompts.",
+    "Find a page of records by any filter, with counts by group: which downloads are stuck, failed, done, added since, or from which site; the queue, the library, profiles and settings. A record too big for one result comes as a page of one without its biggest parts, as get's does; read a part of a field by a dotted path in fields, such as state.question.prompts.",
   ),
   run: async (args, core, { signal }) => {
     // The schema's own query takes no page; every record's does.
@@ -177,10 +300,11 @@ const find: Tool = {
     let limit = typeof page["limit"] === "number" ? Math.min(page["limit"], 50) : PAGE;
     for (;;) {
       const a = await answer(core, "find", { ...args, page: { ...page, limit } }, signal);
-      if (limit === 1 || JSON.stringify(a).length <= RESULT_LIMIT) return a;
+      if (JSON.stringify(a).length <= RESULT_LIMIT) return a;
       // A last page holds fewer records than its limit: halve what it holds.
-      const held = Array.isArray(a["records"]) ? a["records"].length : limit;
-      if (held <= 1) return a;
+      const records = a["records"];
+      const held = Array.isArray(records) ? records.length : limit;
+      if (held <= 1 || limit === 1) return fittedPage(a);
       limit = Math.max(1, Math.floor(Math.min(limit, held) / 2));
     }
   },
@@ -192,8 +316,14 @@ const wait: Tool = {
   ...read(
     "wait",
     "wait",
-    "Wait for a download, or for the downloads of an add, to settle: done, failed or asking you something. Returns within 50 seconds, settled or not, naming the next call.",
-    { required: ["ref"] },
+    `Wait for a download, or for the downloads of an add, to settle: done, failed or asking you something. Returns within ${WAIT_LIMIT_MS / 1000} seconds, settled or not, naming the next call.`,
+    {
+      required: ["ref"],
+      // The cap is this tool's own, under a host's tool timeout.
+      say: {
+        timeout: `Milliseconds to wait before answering, settled or not: at most ${WAIT_LIMIT_MS}, which is also the default.`,
+      },
+    },
   ),
   run: waitRun,
 };
@@ -203,30 +333,39 @@ const wait: Tool = {
 const add: Tool = {
   name: "add",
   description:
-    "Download links: add one or more links, or a playlist or channel, to Arroxy's queue. A key is required, so a retried call never adds twice. A big add answers its first tasks, and made.of lists all of them through find.",
+    "Download links: add one or more links, or a playlist or channel, to Arroxy's queue. A key is required, so a retried call never adds twice. A big add answers its first tasks, and made.of lists all of them through find. An action on a downloaded file (a result's trim, extract audio, convert) is an add too: one that would change the file itself, sending the old one to the OS trash, is refused would_delete: send that action's call through delete.",
   annotations: {
     readOnlyHint: false,
     destructiveHint: false,
     idempotentHint: true,
     openWorldHint: true,
   },
-  inputSchema: shallow("add", { required: ["key"] }),
+  inputSchema: shallow("add", {
+    required: ["key"],
+    omit: ["noDelete"],
+    say: {
+      // This tool requires the key the contract lets a client leave out.
+      key: "Your own key for this add: the same key again never adds twice",
+      choices: 'The download\'s choices: describe {"type": "choices"} says each',
+    },
+  }),
   // The answer of an add can't be asked again, so the page is asked for in
   // the call: a task list past one result would be the agent's only refs.
+  // An additive tool can't destroy: a remake of a file in place is refused.
   run: (args, core, { signal }) => {
+    const guarded = { ...args, noDelete: true };
     const page = (args["page"] ?? {}) as Obj;
     // A limit that is no number goes to the core as it is, which refuses it.
     if (page["limit"] !== undefined && typeof page["limit"] !== "number")
-      return answer(core, "add", args, signal);
+      return answer(core, "add", guarded, signal);
     const limit = typeof page["limit"] === "number" ? Math.min(page["limit"], 50) : PAGE;
-    return answer(core, "add", { ...args, page: { limit } }, signal);
+    return answer(core, "add", { ...guarded, page: { limit } }, signal);
   },
 };
 
 const FILL = {
   type: "array",
-  description:
-    "A value for each slot the action named: [{at, value}], `at` being the slot's own path.",
+  description: `A value for each slot the action named: [{at, value}], \`at\` being the slot's own path. A slot left out keeps what the call holds there. What each slot's need takes: ${enumWords("SlotNeed")}.`,
   items: {
     type: "object",
     properties: { at: { type: "array", items: { type: ["string", "integer"] } }, value: {} },
@@ -263,12 +402,6 @@ const composed = (args: Obj, destroys: boolean): { method: string; payload: Obj 
   return { method: which, payload: object(args[which], which) };
 };
 
-// The size the core skipped a write for, until the person says yes (`size_unconfirmed`).
-const sizeSkip = (report: Obj): unknown =>
-  ((report["results"] as ReadonlyArray<Obj> | undefined) ?? [])
-    .flatMap((r) => (r["skipped"] as ReadonlyArray<Obj> | undefined) ?? [])
-    .find((s) => s["code"] === "size_unconfirmed")?.["params"];
-
 const writes =
   (destroys: boolean): Tool["run"] =>
   async (args, core, { signal }) => {
@@ -276,7 +409,7 @@ const writes =
     // The core refuses a whole call, naming each ref, when any part of it
     // deletes something that can't come back: an additive tool can't destroy.
     const guarded =
-      !destroys && (method === "edit" || method === "remove")
+      !destroys && (method === "edit" || method === "remove" || method === "add")
         ? { ...payload, noDelete: true }
         : payload;
     // A record's offered add, such as a channel's videos, is still an add,
@@ -287,13 +420,13 @@ const writes =
     // Past 1,000 downloads, or an unknown number, the yes is the person's,
     // never the agent's: the size to put to them, as data.
     const size = sizeSkip(report);
-    return size === undefined ? report : { ...report, askPerson: { sizeOk: size } };
+    return size === undefined ? report : { ...sizeWorded(report), askPerson: { sizeOk: size } };
   };
 
 const write: Tool = {
   name: "write",
   description:
-    "Do what a record offers or change what you may change: pause, resume, retry, a fix or a question's answer, settings, profiles, your defaults, a download's choices. Never deletes: use delete for that.",
+    "Do what a record offers or change what you may change: pause, resume, retry, a fix or a question's answer, settings, profiles, your defaults, a download's choices, a vote to Arroxy's makers for a coming feature or a language Arroxy has no words for (the vote ref). Never deletes: use delete for that.",
   annotations: {
     readOnlyHint: false,
     destructiveHint: false,
@@ -305,7 +438,7 @@ const write: Tool = {
     properties: {
       call: { type: "object", description: "An action's call, exactly as the record offered it." },
       fill: FILL,
-      edit: { type: "object", description: "An edit's payload: see describe." },
+      edit: { type: "object", description: `An edit's payload. ${payloadWords("edit")}` },
     },
     required: [],
   },
@@ -315,7 +448,7 @@ const write: Tool = {
 const del: Tool = {
   name: "delete",
   description:
-    "Delete what can't come back: cancel a download and its partial files, remove a record, a sign-in's cookies, a result's files. Your agent host asks first.",
+    "Delete what can't come back: cancel a download and its partial files, remove a record, a sign-in's cookies, a result's files, or change a downloaded file itself (an action such as change container, loudness tags or embed, whose old file goes to the OS trash). Your agent host asks first.",
   annotations: {
     readOnlyHint: false,
     destructiveHint: true,
@@ -327,8 +460,8 @@ const del: Tool = {
     properties: {
       call: { type: "object", description: "An action's call, exactly as the record offered it." },
       fill: FILL,
-      edit: { type: "object", description: "An edit's payload: see describe." },
-      remove: { type: "object", description: "A remove's payload: see describe." },
+      edit: { type: "object", description: `An edit's payload. ${payloadWords("edit")}` },
+      remove: { type: "object", description: `A remove's payload. ${payloadWords("remove")}` },
     },
     required: [],
   },
@@ -361,14 +494,14 @@ export const call = async (
   try {
     const answered = await tool.run(unwrap(args) as Obj, core, host);
     if (answered instanceof Ask) return { result: answered, outdated: false };
-    // A result no page size can shrink (one record over the limit) is said, never cut by a host.
+    // A result nothing shrinks (a record with no ref, a projection over the limit) is said, never cut by a host.
     // Only a read: an add or a write has taken effect, and its answer is the agent's only refs to it.
     if (tool.annotations.readOnlyHint === true && JSON.stringify(answered).length > RESULT_LIMIT)
       return {
         result: result(
           {
             code: "too_big",
-            message: `This answer is over ${RESULT_LIMIT} characters, more than one result holds, and can't be made smaller: ask for a narrower record, or a part of it by a dotted path in find's fields, such as state.question.prompts.`,
+            message: `This answer is over ${RESULT_LIMIT} characters, more than one result holds, and can't be made smaller: ask for a narrower record, get the record by its ref, which leaves out its biggest parts, or read a part of it by a dotted path in get's or find's fields, such as state.question.prompts.`,
           },
           true,
         ),

@@ -1,0 +1,21 @@
+{
+  "name": "@arroxy/pages-youtube",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "node ../../scripts/heavy.ts run --label typecheck -- tsc -p ."
+  },
+  "dependencies": {
+    "@arroxy/pages": "workspace:*",
+    "@arroxy/youtube-links": "workspace:*",
+    "effect": "catalog:",
+    "youtubei.js": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:"
+  }
+}

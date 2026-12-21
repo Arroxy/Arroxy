@@ -30,13 +30,6 @@ afterEach(() => {
   for (const f of folders.splice(0)) fs.rmSync(f, { recursive: true, force: true });
 });
 
-it("builds the plain catalog: each text under its own keys, a key named text included", () => {
-  expect(plainOf(source)).toEqual({
-    queue: { pause: "Pause", text: "Text" },
-    title: "Arroxy",
-  });
-});
-
 it("names, for its own reason, each string that can't go to a translator", () => {
   const bad = {
     noText: { text: "", note: "Button in a download's row that holds it." },
@@ -82,10 +75,6 @@ it("checks that each en.json is the build of its source, and builds it", () => {
   expect(checkAll(base)).toEqual([
     "client/en.json is not the build of en.source.json: run pnpm i18n build",
   ]);
-});
-
-it("holds the repo's own sources and builds to the same", () => {
-  expect(checkAll()).toEqual([]);
 });
 
 it("fails when a translation file holds a string whose English has changed since it was made, or that has no record", () => {

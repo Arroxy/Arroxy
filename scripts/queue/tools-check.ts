@@ -8,7 +8,9 @@
 // related tests ran on), once on a Linux runner and, for a change that
 // touches what Windows does differently (windows-matters.ts), once on the
 // Windows runner of the queue's journeys, after Linux's passed, and refuses
-// with the failures when they fail.  The Linux run also takes the screens
+// with the failures when they fail on Linux; Windows' run goes on while the
+// branch is in the queue, and its failures are reported, as the queue's own
+// run on Windows judges the branch.  The Linux run also takes the screens
 // test files a branch's changes call for (join-tests.ts, `screensTests`),
 // which `manual.yml` runs as any file.  Whatever else goes wrong, a runner that is down, a run that never
 // shows, Forgejo out of reach, the branch goes on without the check, and says
@@ -24,10 +26,12 @@ import {
   verdict,
 } from "../ci-wait.ts";
 import { failingTests } from "./decide.ts";
-import { slowIn, slowOfRun } from "./slow-own.ts";
 import { PROBE_WORKFLOW } from "./forgejo.ts";
 
-/** How long a check may take, from its dispatch to its verdict, before the branch joins without it. */
+/**
+ * How long a check may take, from its dispatch to its verdict, before the
+ * branch goes on without it, unless its caller gives a later `until`.
+ */
 export const TOOLS_WAIT_MS = 25 * 60_000;
 /**
  * The limit, in minutes, the check's run gets for itself (manual.yml's
@@ -35,11 +39,12 @@ export const TOOLS_WAIT_MS = 25 * 60_000;
  * gave up on holds its runner until its own limit.  Well past the 2.3 minutes
  * all of the real-tool tests took on a quiet runner (a Linux run that also holds
  * screens tests takes minutes more; one past this limit ends without a verdict,
- * and the branch joins without the check), and short enough that a
- * run started within the first ten minutes of the wait is over by its end; one
- * that starts later keeps its runner up to this long past the give-up, unless
- * it starts after it, when it does nothing (manual.yml's `deadline`).  The
- * limit counts from the job's start, and a job it stops records no report.
+ * and the branch goes on without the check), and short enough that a
+ * run started within the first ten minutes of a 25-minute wait is over by its
+ * end; one that starts later keeps its runner up to this long past the
+ * give-up, unless it starts after it, when it does nothing (manual.yml's
+ * `deadline`).  The limit counts from the job's start, and a job it stops
+ * records no report.
  */
 export const TOOLS_RUN_LIMIT_MIN = 15;
 /** How long its run may take to show after the dispatch. */
@@ -50,8 +55,6 @@ export type ToolsCheck =
       readonly kind: "passed";
       readonly ms: number;
       readonly link: string;
-      /** The tests its run saw past 40% of their limit (slow-own.ts), on a Windows run; none from Linux's. */
-      readonly slow?: ReadonlyArray<string>;
     }
   | {
       readonly kind: "failed";
@@ -85,7 +88,7 @@ export const checkBranchAt = (branch: string): number | undefined => {
   return m?.[1] === undefined ? undefined : parseInt(m[1], 36);
 };
 
-/** How old a check's branch is when it is no live check's: well past `TOOLS_WAIT_MS`, so its caller died. */
+/** How old a check's branch is when it is no live check's: well past the latest `until` a landing gives (land.ts, `FOLLOW_MS`), so its caller died. */
 export const CHECK_ABANDONED_MS = 3 * 60 * 60_000;
 
 /** Forgejo as a check meets it. */
@@ -121,9 +124,28 @@ export const toolsCheck = async (
     readonly repeat?: number;
     /** Only the tests whose name matches this pattern (vitest's `-t`). */
     readonly name?: string;
+    /** Runs them as the gate's suite step does (manual.yml's `like: suite`), not as its journeys. */
+    readonly suite?: true;
+    /** The daemon on Electron in Node mode; always so on Windows, as the queue's Windows jobs run it. */
+    readonly runtime?: "electron";
+    /**
+     * When (ms) it gives up for no verdict, and a run not started by then does
+     * nothing: `TOOLS_WAIT_MS` from its start when not given.  The run's own
+     * limit counts from its job's start, so a later one waits out a busy runner.
+     */
+    readonly until?: number;
+    /**
+     * Past `TOOLS_WAIT_MS`, it waits on to `until` only while this holds, and
+     * gives up without a verdict once it doesn't: a caller's wait that is
+     * worth it only under some condition, such as a loaded queue
+     * (queue/loaded.ts).  A run that starts after the give-up but before
+     * `until` still runs, holding its runner, as Forgejo can't cancel it.
+     */
+    readonly holds?: () => boolean;
   },
 ): Promise<ToolsCheck> => {
   const start = env.now();
+  const until = a.until ?? start + TOOLS_WAIT_MS;
   const runner = a.runner ?? "docker";
   const branch = checkBranch(a.sha, start, runner);
   const skip = (reason: string): ToolsCheck => ({ kind: "skipped", reason });
@@ -136,8 +158,9 @@ export const toolsCheck = async (
       minutes: String(TOOLS_RUN_LIMIT_MIN),
       ...(a.repeat === undefined ? {} : { repeat: String(a.repeat) }),
       ...(a.name === undefined ? {} : { name: a.name }),
-      deadline: String(Math.floor((start + TOOLS_WAIT_MS) / 1000)),
-      ...(runner === "windows" ? { runtime: "electron" } : {}),
+      deadline: String(Math.floor(until / 1000)),
+      ...(runner === "windows" || a.runtime === "electron" ? { runtime: "electron" } : {}),
+      ...(a.suite === true ? { like: "suite" } : {}),
     });
     for (;;) {
       await env.sleep(env.pollMs ?? POLL_MS);
@@ -155,7 +178,6 @@ export const toolsCheck = async (
             kind: "passed",
             ms: now - start,
             link: run.html_url,
-            ...(runner === "windows" ? slowIn(await slowTests(api, a.sha, run.html_url)) : {}),
           };
         case "failed": {
           const lines = failuresOf(run, await api.forgejo.statuses(a.sha));
@@ -179,8 +201,8 @@ export const toolsCheck = async (
             `its run was cancelled, by hand or by its ${TOOLS_RUN_LIMIT_MIN} min limit (${run.html_url})`,
           );
         default:
-          if (now - start >= TOOLS_WAIT_MS)
-            return skip(`no verdict in ${minutes(TOOLS_WAIT_MS)} (${run.html_url})`);
+          if (now >= until || (a.holds !== undefined && now - start >= TOOLS_WAIT_MS && !a.holds()))
+            return skip(`no verdict in ${minutes(Math.min(now, until) - start)} (${run.html_url})`);
       }
     }
   } catch (e) {
@@ -188,19 +210,6 @@ export const toolsCheck = async (
     throw e;
   } finally {
     api.remove(branch);
-  }
-};
-
-/** The slow tests the run at `link` recorded on `sha`; none when Forgejo can't say, as a pass never depends on it. */
-const slowTests = async (
-  api: ToolsApi,
-  sha: string,
-  link: string,
-): Promise<ReadonlyArray<string>> => {
-  try {
-    return slowOfRun(await api.forgejo.statuses(sha), link);
-  } catch {
-    return [];
   }
 };
 

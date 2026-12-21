@@ -2,11 +2,12 @@
 // a source line or Why this pick? show for it.
 import type { TFunction } from "i18next";
 import { formatBytes } from "@arroxy/client/bytes";
+import { languageWords } from "@arroxy/client/names";
 import { lengthText } from "@arroxy/client/length";
 import { leadWords } from "@arroxy/client/formats";
 import { choiceValueText, codeKey } from "@arroxy/client/text";
 import { parsePlace } from "@arroxy/contract/base";
-import { choiceOptions } from "@arroxy/contract/choices";
+import { choiceOptions, takesNone } from "@arroxy/contract/choices";
 import { isNamesKey, parseTemplate } from "@arroxy/contract/values";
 import type { Key } from "./choices";
 import { type RangeUnit, ranges } from "./range";
@@ -40,10 +41,14 @@ export const bareWords = (x: ValueWords): ValueWords => ({
 
 export const valueText = (x: ValueWords, key: Key, v: unknown): string => {
   const names = (ls: ReadonlyArray<string>) => {
-    const of = new Intl.DisplayNames([x.lang], { type: "language" });
-    return new Intl.ListFormat(x.lang).format(ls.map((l) => of.of(l) ?? l));
+    const of = languageWords(x.t, x.lang);
+    return new Intl.ListFormat(x.lang).format(ls.map(of));
   };
   if (v === "ask") return x.t("code.choice.ask");
+  // A download's none: the choice is off for it, whatever the layers below
+  // set; a section off is the whole item.
+  if (v === "none" && takesNone(key))
+    return x.t(key === "section.range" ? "code.choice.section.whole" : "code.choice.off");
   if (key === "section.range") {
     const { from, to } = (v ?? {}) as { from?: number; to?: number };
     if (from === undefined && to === undefined) return x.t("code.choice.section.whole");

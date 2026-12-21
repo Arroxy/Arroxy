@@ -4,6 +4,7 @@
 import { Effect } from "effect";
 import type { Scenario } from "../build.ts";
 import { reportingFrom } from "./usageReports.ts";
+import { intake } from "./feedbackIntake.ts";
 
 // A first start is a packaged app's on the user's own data folder, where
 // Start at login applies.
@@ -33,11 +34,12 @@ export const firstStartBritain: Scenario = {
   build: () => Effect.succeed({ refs: [] }),
 };
 
-export const firstStartPolish: Scenario = {
+export const firstStartHungarian: Scenario = {
   about:
-    "a first start on a computer whose language is Polish, which Arroxy has no words for: the window shows English and says why under Language",
+    "a first start on a computer whose language is Hungarian, which no release has words for: the window shows English, says why under Language, and offers once to ask for Hungarian",
   firstStart: true,
-  locale: "pl-PL",
-  daemon: () => asTheApp,
+  locale: "hu-HU",
+  // A packaged app's daemon has a feedback address, where the ask goes.
+  daemon: () => [...asTheApp, ...intake],
   build: () => Effect.succeed({ refs: [] }),
 };

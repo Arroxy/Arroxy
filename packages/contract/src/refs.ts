@@ -29,6 +29,7 @@ import {
   ItemId,
   ItemKey,
   Mover,
+  Offset,
   Owner,
   PausedBy,
   TaskSection,
@@ -55,11 +56,13 @@ import {
   type Field,
   type Fields,
   OwnJsonObject,
+  SiteJson,
   lit,
   opaque,
   oneOf,
   opt,
   optDescribed,
+  Yes,
   reqDescribed,
   struct,
   tagged,
@@ -68,11 +71,25 @@ import {
   SiteText,
 } from "./codec.ts";
 import { FailureCode, HoldCode, NoticeCode, TurnedAwayCode, WaitCode } from "./codes.ts";
-import { Catalog, catalogFields, Kind, LibraryType, SettingKey, SignInMode } from "./values.ts";
+import {
+  Catalog,
+  CatalogWhere,
+  catalogFields,
+  Kind,
+  LibraryType,
+  SettingKey,
+  SignInMode,
+} from "./values.ts";
 
 // One walk of a list task: its first walk, a walk on for more entries, or a
 // subscription's check, each a restart in a new attempt epoch.
-export const WalkKey = Schema.Struct({ task: TaskId, epoch: Schema.Int }).annotate({
+export const WalkKey = Schema.Struct({
+  task: TaskId.annotateKey({ description: "The list's task" }),
+  epoch: Schema.Int.annotateKey({
+    description:
+      "Which of its walks, 1 for its first and one more at each restart, such as a Retry",
+  }),
+}).annotate({
   identifier: "WalkKey",
 });
 
@@ -280,19 +297,24 @@ export const EntryWhere = where("Entry", EntryId, {
   counts: optDescribed(Schema.Boolean, "Counts toward its add being complete"),
   kind: ofKind,
   number: opt(Numbered),
-  catalog: opt(Catalog),
+  catalog: optDescribed(Catalog, "Whose catalog field is exactly this, as read from its site"),
 });
 
 export const ItemWhere = where("Item", ItemKey, {
   site: atSites,
   isList: optDescribed(Schema.Boolean, "Lists only, or none of them"),
   gone: optDescribed(Schema.Boolean, "Removed at its site"),
+  following: optDescribed(Schema.Boolean, "Followed by the person, or not"),
   result: filesIn,
   kind: optDescribed(arr(Kind), "Having a result of this kind"),
-  catalog: opt(Catalog),
+  catalog: optDescribed(Catalog, "Whose catalog field is exactly this, as read from its site"),
 });
 
 export const ResultWhere = where("Result", ResultId, {
+  text: optDescribed(
+    OwnText,
+    "Whose title, artist, album or other catalog field, key or link contains this, or whose transcript says these words",
+  ),
   item: opt(arr(ItemKey)),
   site: optDescribed(
     arr(SiteKey),
@@ -302,8 +324,13 @@ export const ResultWhere = where("Result", ResultId, {
   kind: ofKind,
   libraryType: forLibraryType,
   gone: itemGone,
-  catalog: opt(Catalog),
+  catalog: optDescribed(
+    CatalogWhere,
+    "Whose catalog field is exactly this, or null for those without it",
+  ),
   made: optDescribed(Between, "Made in this span"),
+  from: optDescribed(arr(ResultId), "Made by an action on one of these results"),
+  list: optDescribed(arr(ItemKey), "Of items these lists hold, nested lists included"),
 });
 
 export const ProfileWhere = where("Profile", ProfileKey, {
@@ -317,7 +344,14 @@ export const ProfileWhere = where("Profile", ProfileKey, {
 export const ProfileGroupWhere = where("ProfileGroup", ProfileGroupId, { managedBy });
 export const DefaultsWhere = where("Defaults", LibraryType, { managedBy });
 export const SettingWhere = where("Setting", SettingKey, { managedBy });
+// With no `ids`, the sites you set: signed in, signed out by the site, or
+// with a source, a use or a profile of their own; `every` adds every other
+// site Arroxy knows a sign-in for.  `ids` names any site, set or not.
 export const SignInWhere = where("SignIn", SiteKey, {
+  every: optDescribed(
+    Schema.Boolean,
+    "Every site Arroxy knows a sign-in for, not only the ones you set",
+  ),
   state: optDescribed(arr(SignInState), "In this state"),
   source: optDescribed(arr(SignInMode), "Where its cookies come from"),
   managedBy,
@@ -326,6 +360,28 @@ export const SignInWhere = where("SignIn", SiteKey, {
 // key whether or not it has one).
 export const SiteWhere = where("Site", SiteKey, {
   profile: optDescribed(arr(ProfileKey), "Whose profile is one of these"),
+});
+// The rows of one site page, paged by `find`'s own `page.after`, which is
+// the token the page's last answer gave.
+// Or, with `following`, the newest videos of the channels the person
+// follows, newest first (ARCHITECTURE.md, Site pages): the first page checks
+// the channels whose last check is over 30 minutes old, and `refresh` checks
+// them now.
+export const CommentOrder = enumOf("CommentOrder", {
+  top: "Top comments",
+  newest: "Newest first",
+});
+// A watch page's comments, read only when asked; top first unless `order`
+// says newest (a search's filters name their order alike; `sort` is find's
+// own).  Paged by find's `page.after`, as a page's rows are.
+export const SiteCommentWhere = struct({
+  page: reqDescribed(OwnText, "The video's page, as any link to it may be written"),
+  order: optDescribed(CommentOrder, "Top comments first, or the newest"),
+});
+export const SitePageRowWhere = struct({
+  page: optDescribed(OwnText, "The site page, as any link to it may be written"),
+  following: optDescribed(Yes, "The followed channels' newest videos"),
+  refresh: optDescribed(Yes, "Check the followed channels now"),
 });
 export const DeviceWhere = where("Device", DeviceId, {
   profile: optDescribed(arr(ProfileKey), "Using this profile"),
@@ -354,6 +410,8 @@ export const EntryOne = tagged("entry", { list: ItemKey, at: EntryAt, add: opt(A
 export const ListedOne = tagged("listed", { walk: WalkKey, entry: EntryId });
 export const ItemOne = tagged("item", { site: SiteKey, id: ItemId });
 export const ResultOne = tagged("result", { id: ResultId });
+// One passage of a result's current transcript, by when it starts.
+export const PassageOne = tagged("passage", { result: ResultId, at: Offset });
 export const ProfileOne = tagged("profile", { key: ProfileKey });
 export const ProfileGroupOne = tagged("profile_group", { key: ProfileGroupId });
 // Without libraryType, the user's global defaults.
@@ -366,6 +424,23 @@ export const SignInOne = tagged("signin", { site: SiteKey });
 // record").
 export const SiteOne = tagged("site", { site: SiteKey });
 export const DeviceOne = tagged("device", { id: DeviceId });
+// What a site shows at an address, as the core reads it (ARCHITECTURE.md,
+// Site pages): the address any link to it may be written as, which the
+// record's canonical form keys.  Only `get` takes it, and a read writes
+// nothing.
+// `recognize`: only whether the address has a page and which kind, with no
+// request to the site and no rows (what a switch between views asks).
+export const SitePageOne = tagged("site_page", { address: OwnText, recognize: opt(Yes) });
+// One row of a site page, by the page's canonical address and the row's link.
+export const SitePageRowOne = tagged("site_page_row", { page: OwnText, link: OwnText });
+// A comment of a watch page, by the site's own id for it: its record's ref
+// alone, since a comment is found with its page's, never got by itself.
+export const SiteCommentOne = tagged("site_comment", { page: OwnText, id: OwnText });
+// The search box's suggestions for what a person has typed so far.
+export const SearchSuggestionsOne = tagged("search_suggestions", {
+  site: SiteKey,
+  words: OwnText,
+});
 // The whole contract as JSON Schema, codes and choices included (served.ts).
 export const SchemaOne = tagged("schema", {});
 // An item's thumbnail, the picture a client shows for it, which the core
@@ -383,6 +458,11 @@ export const DiagnosticsOne = tagged("diagnostics", {});
 // only the contact it carried.
 // Never found or removed.
 export const FeedbackOne = tagged("feedback", {});
+// The votes this core sent to Arroxy's maintainers through its feedback
+// address, and the one write that sends another (writes.ts, `VoteSend`).
+// `get` shows what went, from any client, absent where this core has no
+// feedback address; `edit` sends one.  Never found, watched or removed.
+export const VoteOne = tagged("vote", {});
 // What old Arroxy's settings and profiles would become in this core, read
 // from its file as it is when asked, and the one write that answers which
 // of them come over.  `get` shows it while the question is open, absent
@@ -403,10 +483,28 @@ export const AddMany = tagged("add", { where: AddWhere });
 export const EntryMany = tagged("entry", { where: EntryWhere });
 // The entries a walk's which-entries question lists, in listing order.
 export const ListedMany = tagged("listed", {
-  where: annotate(struct({ walk: WalkKey }), { identifier: "ListedWhere" }),
+  where: annotate(
+    struct({ walk: WalkKey.annotateKey({ description: "The walk that listed them" }) }),
+    { identifier: "ListedWhere" },
+  ),
 });
 export const ItemMany = tagged("item", { where: ItemWhere });
 export const ResultMany = tagged("result", { where: ResultWhere });
+// The passages of the named results' current transcripts, each result's in
+// time order, in the order the results are named.  `from` and `to` keep
+// the passages that overlap that stretch; `text` keeps those that say the
+// words, as a search of results does (ResultWhere's `text`), each with
+// where they are marked.
+export const PassageWhere = annotate(
+  struct({
+    result: reqDescribed(arr(ResultId), "Of these results' transcripts"),
+    from: optDescribed(Offset, "Ending after this time, in milliseconds from the start"),
+    to: optDescribed(Offset, "Starting before this time, in milliseconds from the start"),
+    text: optDescribed(OwnText, "Saying these words"),
+  }),
+  { identifier: "PassageWhere" },
+);
+export const PassageMany = tagged("passage", { where: PassageWhere });
 export const ProfileMany = tagged("profile", { where: ProfileWhere });
 // In the groups' order, the starting groups shipped before the user's.
 export const ProfileGroupMany = tagged("profile_group", { where: ProfileGroupWhere });
@@ -415,6 +513,8 @@ export const SettingMany = tagged("setting", { where: SettingWhere });
 export const SignInMany = tagged("signin", { where: SignInWhere });
 export const SiteMany = tagged("site", { where: SiteWhere });
 export const DeviceMany = tagged("device", { where: DeviceWhere });
+export const SitePageRowMany = tagged("site_page_row", { where: SitePageRowWhere });
+export const SiteCommentMany = tagged("site_comment", { where: SiteCommentWhere });
 
 export const OneRef = annotate(
   oneOf([
@@ -425,6 +525,7 @@ export const OneRef = annotate(
     ListedOne,
     ItemOne,
     ResultOne,
+    PassageOne,
     ProfileOne,
     ProfileGroupOne,
     DefaultsOne,
@@ -432,10 +533,13 @@ export const OneRef = annotate(
     SignInOne,
     SiteOne,
     DeviceOne,
+    SitePageOne,
+    SearchSuggestionsOne,
     SchemaOne,
     ThumbnailOne,
     DiagnosticsOne,
     FeedbackOne,
+    VoteOne,
     ImportOne,
     GoBackOne,
     NotesOne,
@@ -452,6 +556,7 @@ export const Ref = annotate(
     ListedMany,
     ItemMany,
     ResultMany,
+    PassageMany,
     ProfileMany,
     ProfileGroupMany,
     DefaultsMany,
@@ -459,6 +564,8 @@ export const Ref = annotate(
     SignInMany,
     SiteMany,
     DeviceMany,
+    SitePageRowMany,
+    SiteCommentMany,
     TaskOne,
     AddOne,
     QueueOne,
@@ -466,6 +573,7 @@ export const Ref = annotate(
     ListedOne,
     ItemOne,
     ResultOne,
+    PassageOne,
     ProfileOne,
     ProfileGroupOne,
     DefaultsOne,
@@ -473,9 +581,12 @@ export const Ref = annotate(
     SignInOne,
     SiteOne,
     DeviceOne,
+    SitePageOne,
+    SearchSuggestionsOne,
     SchemaOne,
     DiagnosticsOne,
     FeedbackOne,
+    VoteOne,
     ImportOne,
     GoBackOne,
     NotesOne,
@@ -511,8 +622,8 @@ export const RemovableRef = oneOf([
 export const WaitableRef = oneOf([TaskMany, AddMany, TaskOne, AddOne]);
 
 // ---- groupBy, per record type.  `levels` is the library type's own levels
-// (show, season, episode; artist, album, track; …), which the core resolves
-// per library type, so the library view needs no client knowledge.
+// (show, season; artist, album; …), which the core resolves per library
+// type, so the library view needs no client knowledge.
 const by = (what: string) => `Group by ${what}`;
 const catalogKeys = Object.fromEntries(
   Object.keys(catalogFields).map((k) => [`catalog.${k}`, by(`the catalog field ${k}`)]),
@@ -520,7 +631,7 @@ const catalogKeys = Object.fromEntries(
   readonly [K in `catalog.${keyof typeof catalogFields}`]: string;
 };
 const levels = {
-  levels: "Group by the library type's own levels, such as show, season and episode",
+  levels: "Group by the library type's own next level, such as artist, then album",
 };
 export const TaskGroupKey = enumOf("TaskGroupKey", {
   state: by("state"),
@@ -613,12 +724,17 @@ export const CoreRef = opaque(Ref);
 // A count with the ref of its records, so every count leads to them.
 export const Tally = annotate(struct({ count: Tallied, of: CoreRef }), { identifier: "Tally" });
 // The records of a set that share `key` (group field to value).
-// With `groupBy: levels`, `levels` holds the library type's levels in order
-// (show, season; artist, album), each with this group's value, and `key`
-// the other group fields.  `latest`, for tasks: the group's task that
+// With `groupBy: levels` of results, a group is of one library type's next
+// level: the first of its levels (artist, album; show, season) that the
+// set's own `where` has not fixed, and `levels` names that level with this
+// group's value, `null` when its results have none, such as an album with
+// no artist.  A type with no level left, such as Films, has no group.
+// `key` holds the other group fields.  `latest`, for tasks: the group's task that
 // ended last, such as a site's latest finished download; absent while none
 // has ended.  `until`, on the queue's record's `troubles`: when the
 // soonest of the group's holds lifts by time, absent when none says.
+// `newest`, for results: the group's result made last, whose item's
+// thumbnail a client shows for the group.
 export const LevelsKey = annotate(
   struct({
     libraryType: LibraryType,
@@ -626,14 +742,25 @@ export const LevelsKey = annotate(
   }),
   { identifier: "LevelsKey" },
 );
+// A group's key: each value the core's own (a state, a site, a code), but a
+// catalog field's, such as an artist, which is the site's text.
+const GroupKeyValues = Schema.StructWithRest(
+  Schema.Struct(
+    Object.fromEntries(Object.keys(catalogKeys).map((k) => [k, Schema.optionalKey(SiteJson)])),
+  ),
+  [OwnJsonObject],
+  // Typed as the record of JSON values it decodes, as every other key is
+  // read: the named keys differ only in their mark.
+) as unknown as typeof OwnJsonObject;
 export const Group = annotate(
   struct({
-    key: OwnJsonObject,
+    key: GroupKeyValues,
     levels: opt(LevelsKey),
     count: Tallied,
     of: CoreRef,
     latest: opt(struct({ task: TaskId, ended: Instant })),
     until: opt(Instant),
+    newest: opt(struct({ result: ResultId, item: ItemKey, made: Instant })),
   }),
   { identifier: "Group" },
 );

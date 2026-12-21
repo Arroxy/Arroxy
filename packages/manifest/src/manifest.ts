@@ -81,8 +81,7 @@ export interface Manifest {
   // ARCHITECTURE.md, Engines, "The resolver inside Sites").  Kept as the
   // list gave it, an object or empty: the core reads it entry by entry and
   // skips what it doesn't know (`readOrders`), so a newer list's site, shape
-  // or downloader never fails the list.  A core from before the ladder
-  // ignores the field whole.
+  // or downloader never fails the list.
   readonly orders: { readonly [site: string]: unknown };
   // The places, ISO 3166-1 alpha-2 codes, where the core asks before it
   // sends a usage report, beyond the ones it is built with.  A list only
@@ -261,8 +260,8 @@ export const listSources = (list: Manifest): ReadonlyArray<string> =>
   list.hosts.map((h) => `${h}/manifest.json`);
 
 /**
- * Where `build` is fetched from, in turn: its own `url`, which an older
- * core knows alone, then its file on each host of `list`.
+ * Where `build` is fetched from, in turn: its own `url`, then its file on
+ * each host of `list`.
  */
 export const buildSources = (list: Manifest, build: Build): ReadonlyArray<string> => [
   ...new Set([build.url, ...list.hosts.map((h) => `${h}/${fileOf(build.url)}`)]),

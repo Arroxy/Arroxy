@@ -17,7 +17,6 @@ import { unpackDevTool } from "@arroxy/dev/tools";
 import { openDatabase } from "../src/db.ts";
 import { makeHost } from "../src/host.ts";
 import {
-  type FilesInput,
   type Made,
   makeMedia,
   type PassEnded,
@@ -26,6 +25,7 @@ import {
   type Split,
   type SplitInput,
 } from "../src/media.ts";
+import type { OutputInput } from "../src/media-outputs.ts";
 import type { Ended } from "../src/model.ts";
 import { makeSpawner, SpawnScope } from "../src/spawner.ts";
 import { now } from "../src/time.ts";
@@ -188,6 +188,9 @@ beforeAll(async () => {
     at("picture.mp4"),
   ]);
   run([...tone, "-c:a", "aac", at("sound.m4a")]);
+  // The same picture squeezed hard, as a site that already compressed it
+  // well serves it: a re-encode at Automatic's quality alone spends more.
+  run([...picture, "-c:v", "libx264", "-crf", "40", "-pix_fmt", "yuv420p", at("squeezed.mp4")]);
   run(["-i", at("picture.mp4"), "-i", at("sound.m4a"), "-c", "copy", at("clip.mp4")]);
   // The same in Matroska, which gives its packets no decoding time.
   run(["-i", at("clip.mp4"), "-c", "copy", at("clip.mkv")]);
@@ -372,6 +375,8 @@ beforeAll(async () => {
     "REPLAYGAIN_TRACK_GAIN=-3.00 dB",
     at("silent-middle.flac"),
   ]);
+  // Silence throughout: no loudness to measure.
+  run([...tone, "-af", "volume=0", "-c:a", "flac", at("silent.flac")]);
   // AAC in fragmented MP4, as YouTube's DASH serves an M4A.
   run([
     ...tone,
@@ -508,6 +513,11 @@ beforeAll(async () => {
     at("subtitle.de.srt"),
     "1\n00:00:01,000 --> 00:00:03,000\nHallo\n\n2\n00:00:07,000 --> 00:00:08,000\nWelt\n",
   );
+  // Hand-written: a picture file whose bytes are no media at all.
+  fs.writeFileSync(at("broken.mp4"), "not a video");
+  // Hand-written, as YouTube served a trailer's English track (2026-12-16):
+  // one cue whose text is a single space.
+  fs.writeFileSync(at("blank.en.srt"), "1\n00:00:01,000 --> 00:00:03,000\n \n\n");
   // A delivered MP4 holding a subtitle track in MP4's own text format.
   run([
     "-i",
@@ -569,7 +579,8 @@ const media = mediaWith((c) => c);
 const step = { task: "t1", epoch: 1, kind: "pass" } as const;
 const s = (f: string) => path.join(src, f);
 
-const pass = (more: Partial<PassInput>, using = media) =>
+// How a pass ends, with the work folder it ran in.
+const passEnd = (more: Partial<PassInput>, using = media) =>
   Effect.gen(function* () {
     const m = yield* using;
     const work = tempFolder("work");
@@ -593,12 +604,16 @@ const pass = (more: Partial<PassInput>, using = media) =>
       (e) => Deferred.succeed(ended, e),
     );
     expect(started).toEqual({ _tag: "started" });
-    const e = yield* Deferred.await(ended);
+    return { e: yield* Deferred.await(ended), work };
+  }).pipe(Effect.scoped);
+const pass = (more: Partial<PassInput>, using = media) =>
+  Effect.gen(function* () {
+    const { e, work } = yield* passEnd(more, using);
     if (e._tag !== "done") throw new Error(`the pass ended ${JSON.stringify(e)}`);
     // Only the output is left in the work folder.
     expect(fs.readdirSync(work)).toEqual([path.basename(e.value.path)]);
     return e.value;
-  }).pipe(Effect.scoped);
+  });
 
 // Chapters at 0, 5 and 9 s of the 12 s clip, whose keyframes are every 2 s.
 const chapters = [
@@ -636,12 +651,15 @@ const splitInto = (more: Partial<SplitInput>) =>
   }).pipe(Effect.scoped);
 const seconds = (file: string) => Number(probe(file)["format"]["duration"]);
 
-const files = (input: (work: string) => FilesInput) =>
+const files = (input: (work: string) => OutputInput) =>
   Effect.gen(function* () {
     const m = yield* media;
     const work = tempFolder("work");
     const ended = yield* Deferred.make<Ended<Made>>();
-    yield* m.files(step, input(work), (e) => Deferred.succeed(ended, e));
+    const made = input(work);
+    yield* m.makeOutput({ ...step, kind: "output", output: made.output }, made, (e) =>
+      Deferred.succeed(ended, e),
+    );
     const e = yield* Deferred.await(ended);
     if (e._tag !== "done") throw new Error(`the file ended ${JSON.stringify(e)}`);
     return e.value;
@@ -669,6 +687,15 @@ const tags = (p: Obj): Obj =>
   );
 
 const catalog = { title: "Clip", uploader: "Channel", date: "2024-05-01" };
+const item = { site: "example", id: "v/1" };
+// The item a file's tags name, as Media reads them back; its link keys
+// `item` only when `linked`, so a key read without it is Arroxy's own tag.
+const keyIn = (file: string, linked = false) =>
+  Effect.scoped(
+    Effect.flatMap(media, (m) =>
+      m.keyOf(file, (link) => (linked && link === "https://example.test/v/1" ? item : undefined)),
+    ),
+  );
 
 describe("Media with the real FFmpeg", () => {
   it.live("runs FFmpeg under the pass's own step", () =>
@@ -692,7 +719,7 @@ describe("Media with the real FFmpeg", () => {
             { start: 0, title: "Intro" },
             { start: 6_000, title: "Main" },
           ],
-          tags: { catalog, description: "About it", link: "https://example.test/v/1" },
+          tags: { catalog, description: "About it", link: "https://example.test/v/1", item },
           cover: { path: s("thumbnail.webp") },
         },
       });
@@ -717,29 +744,98 @@ describe("Media with the real FFmpeg", () => {
       ]);
       expect(chapterTitles(p)).toEqual(["Intro", "Main"]);
       expect(tags(p)).toMatchObject({ title: "Clip", artist: "Channel", date: "2024-05-01" });
+      // MP4 carries the item as its link alone.
+      expect(yield* keyIn(out.path)).toBeUndefined();
+      expect(yield* keyIn(out.path, true)).toEqual(item);
       expect(decodeErrors(out.path)).toBe("");
     }),
   );
 
-  it.live("makes an Automatic container Matroska for a styled track, attaching the cover", () =>
-    Effect.gen(function* () {
-      const out = yield* pass({
-        embed: {
-          subtitles: [{ path: s("subtitle.ja.ass"), language: "ja", automatic: false }],
-          cover: { path: s("thumbnail.webp") },
-        },
-      });
-      expect(out.container).toBe("mkv");
-      expect(out.notices).toEqual([
-        { code: "container_forced", params: { container: "mkv", kind: "styled" } },
-      ]);
-      expect(streams(probe(out.path))).toEqual([
-        { type: "video", codec: "h264" },
-        { type: "audio", codec: "aac", language: "eng" },
-        { type: "subtitle", codec: "ass", language: "jpn" },
-        { type: "video", codec: "mjpeg", cover: true },
-      ]);
-    }),
+  it.live(
+    "makes an Automatic container Matroska for a styled track, attaching the cover, tagged with Arroxy's key",
+    () =>
+      Effect.gen(function* () {
+        const out = yield* pass({
+          embed: {
+            subtitles: [{ path: s("subtitle.ja.ass"), language: "ja", automatic: false }],
+            cover: { path: s("thumbnail.webp") },
+            tags: { catalog, item },
+          },
+        });
+        expect(yield* keyIn(out.path)).toEqual(item);
+        expect(out.container).toBe("mkv");
+        expect(out.notices).toEqual([
+          { code: "container_forced", params: { container: "mkv", kind: "styled" } },
+        ]);
+        expect(streams(probe(out.path))).toEqual([
+          { type: "video", codec: "h264" },
+          { type: "audio", codec: "aac", language: "eng" },
+          { type: "subtitle", codec: "ass", language: "jpn" },
+          { type: "video", codec: "mjpeg", cover: true },
+        ]);
+      }),
+  );
+
+  it.live(
+    "embeds the subtitles that hold words into Matroska with the cover, chapters and tags, leaving out a track with no words and saying so",
+    () =>
+      Effect.gen(function* () {
+        const out = yield* pass({
+          container: { video: "mkv" },
+          embed: {
+            subtitles: [
+              { path: s("blank.en.srt"), language: "en", automatic: false },
+              { path: s("subtitle.de.srt"), language: "de", automatic: false },
+            ],
+            chapters: [
+              { start: 0, title: "Intro" },
+              { start: 6_000, title: "Main" },
+            ],
+            tags: { catalog, item },
+            cover: { path: s("thumbnail.webp") },
+          },
+        });
+        expect(out.embedded.subtitles).toEqual([{ language: "de", automatic: false }]);
+        expect(out.notices).toEqual([
+          { code: "subtitle_left_out", params: { language: "en", why: "no_words" } },
+        ]);
+        const p = probe(out.path);
+        expect(streams(p)).toEqual([
+          { type: "video", codec: "h264" },
+          { type: "audio", codec: "aac", language: "eng" },
+          { type: "subtitle", codec: "subrip", language: "ger" },
+          { type: "video", codec: "mjpeg", cover: true },
+        ]);
+        expect(chapterTitles(p)).toEqual(["Intro", "Main"]);
+        expect(tags(p)).toMatchObject({ title: "Clip", artist: "Channel" });
+      }),
+  );
+
+  it.live(
+    "ends a pass whose input FFmpeg can't read as that input's, with FFmpeg's words for it naming the file alone",
+    () =>
+      Effect.gen(function* () {
+        const { e } = yield* passEnd({
+          files: [
+            { path: s("broken.mp4"), parts: ["picture"] },
+            { path: s("sound.m4a"), parts: ["sound:en"] },
+          ],
+        });
+        expect(e).toEqual({
+          _tag: "corrupt",
+          path: s("broken.mp4"),
+          failure: {
+            code: "pass_failed",
+            params: {
+              tool: "ffmpeg",
+              output: "media",
+              said: expect.stringMatching(
+                /^broken\.mp4: .*Invalid data found when processing input$/,
+              ),
+            },
+          },
+        });
+      }),
   );
 
   it.live("keeps a set MP4, dropping the styles of an ASS track", () =>
@@ -757,7 +853,7 @@ describe("Media with the real FFmpeg", () => {
   );
 
   it.each(["m4a", "mp3", "opus", "flac"] as const)(
-    "embeds the cover and tags into %s audio",
+    "embeds the cover and tags into %s audio, Arroxy's key among them, or only the item's link in M4A",
     (audio) =>
       Effect.gen(function* () {
         const out = yield* pass({
@@ -766,7 +862,11 @@ describe("Media with the real FFmpeg", () => {
           parts: ["sound:en"],
           container: { audio },
           embed: {
-            tags: { catalog: { ...catalog, artist: "Band", album: "LP", track: 2 } },
+            tags: {
+              catalog: { ...catalog, artist: "Band", album: "LP", track: 2 },
+              link: "https://example.test/v/1",
+              item,
+            },
             cover: { path: s("thumbnail.webp") },
             chapters: [{ start: 0, title: "Only" }],
           },
@@ -775,7 +875,13 @@ describe("Media with the real FFmpeg", () => {
         expect(out.embedded).toMatchObject({ tags: true, cover: true });
         const p = probe(out.path);
         expect(streams(p).filter((x) => x.cover === true)).toHaveLength(1);
-        expect(tags(p)).toMatchObject({ title: "Clip", artist: "Band", album: "LP" });
+        expect(tags(p)).toMatchObject({
+          title: "Clip",
+          artist: "Band",
+          album: "LP",
+          comment: "https://example.test/v/1",
+        });
+        expect(yield* keyIn(out.path, audio === "m4a")).toEqual(item);
         expect(decodeErrors(out.path)).toBe("");
       }).pipe(Effect.scoped, Effect.runPromise),
   );
@@ -871,6 +977,39 @@ describe("Media with the real FFmpeg", () => {
       }),
   );
 
+  // A remake with embedding tags off, of a file that already holds the
+  // tags: measured again, in the new container's form, the old form gone.
+  it.live(
+    "a remake of an MP3 with loudness tags into Opus, embedding tags off, holds them as Opus's track gain only",
+    () =>
+      Effect.gen(function* () {
+        const made = yield* pass({
+          files: [{ path: s("dash.m4a"), parts: ["sound:en"] }],
+          made: "audio",
+          parts: ["sound:en"],
+          container: { audio: "mp3" },
+          loudness: "tags",
+        });
+        expect(made.embedded.loudness).toBe(true);
+        const before = loudnessOfFile(made.path)!;
+        const out = yield* pass({
+          files: [{ path: made.path, parts: ["sound:en"] }],
+          made: "audio",
+          parts: ["sound:en"],
+          container: { audio: "opus" },
+          loudness: "tags",
+          embed: {},
+        });
+        expect(out.embedded.loudness).toBe(true);
+        const held = tags(probe(out.path));
+        expect(Number.parseFloat(String(held["r128_track_gain"]))).toBeCloseTo(
+          (-23 - before.integrated) * 256,
+          -1,
+        );
+        expect(held).not.toHaveProperty("replaygain_track_gain");
+      }),
+  );
+
   // Opus can't go into M4A as copied, so it is converted to AAC: adjusted,
   // and so given no freeform items either.
   // Bug: the whole download's loudness was measured, whatever the pass keeps.
@@ -945,6 +1084,26 @@ describe("Media with the real FFmpeg", () => {
           params: { container: "m4a" },
         });
         expect(out.embedded.loudness).toBe(false);
+        // Asked for and not written, unlike a sound it adjusted.
+        expect(out.embedded).toMatchObject({ loudnessNotTagged: true });
+      }),
+  );
+
+  // Bug: it was marked as tags its container couldn't hold, so a remake into
+  // another container offered to change it, changing nothing.
+  it.live(
+    "marks a sound too quiet to measure neither tagged nor as tags its file couldn't hold",
+    () =>
+      Effect.gen(function* () {
+        const out = yield* pass({
+          files: [{ path: s("silent.flac"), parts: ["sound:en"] }],
+          made: "audio",
+          parts: ["sound:en"],
+          container: { audio: "flac" },
+          loudness: "tags",
+        });
+        expect(out.embedded.loudness).toBe(false);
+        expect(out.embedded).not.toHaveProperty("loudnessNotTagged");
       }),
   );
 
@@ -963,6 +1122,7 @@ describe("Media with the real FFmpeg", () => {
         expect(Math.abs(loudnessOfFile(out.path)!.integrated + 18)).toBeLessThan(1);
         expect(tags(probe(out.path))["replaygain_track_gain"]).toBeUndefined();
         expect(out.embedded.loudness).toBe(false);
+        expect(out.embedded).not.toHaveProperty("loudnessNotTagged");
       }),
   );
 
@@ -1385,6 +1545,57 @@ describe("Media with the real FFmpeg", () => {
     }),
   );
 
+  // A remake: the file's own chapters, titles and starts to the millisecond,
+  // carried into another container with the catalog's tags off, or into its
+  // own with them written again, which makes the pass write the file anew.
+  // Ogg's own writer would put a start of 500 ms or more past a second late.
+  it.each([
+    ["an MP4 into Matroska", { video: "mp4" }, { video: "mkv" }, undefined],
+    ["an M4A, its tags written again", { audio: "m4a" }, { audio: "m4a" }, "sound.m4a"],
+    ["an Opus file into Ogg", { audio: "opus" }, { audio: "ogg" }, "sound.webm"],
+  ] as const)("carries the chapters of %s as they are", (_, first, then, sound) =>
+    Effect.gen(function* () {
+      const audio = sound !== undefined;
+      const one = audio
+        ? {
+            files: [{ path: s(sound), parts: ["sound:en"] }],
+            made: "audio" as const,
+            parts: ["sound:en"],
+          }
+        : {};
+      const made = yield* pass({
+        ...one,
+        container: first,
+        embed: {
+          chapters: [
+            { start: 0, title: "Intro" },
+            { start: 3_700, title: "Main" },
+          ],
+        },
+      });
+      const out = yield* pass({
+        ...one,
+        files: [{ path: made.path, parts: audio ? ["sound:en"] : ["picture", "sound:en"] }],
+        container: then,
+        embed: {
+          chapters: "own",
+          ...(audio ? { tags: { catalog, link: "https://example.test/v/1" } } : {}),
+        },
+      });
+      expect(out.embedded.chapters).toBe(true);
+      const chaptersOf = (file: string) =>
+        (probe(file)["chapters"] as ReadonlyArray<Obj>).map((c) => [
+          c["tags"]?.["title"],
+          c["start_time"],
+        ]);
+      expect(chaptersOf(made.path)).toEqual([
+        ["Intro", "0.000000"],
+        ["Main", "3.700000"],
+      ]);
+      expect(chaptersOf(out.path)).toEqual(chaptersOf(made.path));
+    }).pipe(Effect.scoped, Effect.runPromise),
+  );
+
   it.live("marks SponsorBlock's segments as chapters", () =>
     Effect.gen(function* () {
       const out = yield* pass({
@@ -1717,6 +1928,41 @@ describe("Media with the real FFmpeg", () => {
     }),
   );
 
+  // Bug: "AV1 video", whose line promises smaller files, made a 2.5 MB
+  // download 5 MB at Automatic.
+  it.live(
+    "converts a picture the site squeezed hard to AV1 and H.265 at Automatic no larger than the download's",
+    () =>
+      Effect.gen(function* () {
+        // The picture's bytes, its packets' sizes added up: Matroska names no
+        // stream's rate.
+        const bytes = (file: string) =>
+          execFileSync(
+            bin("ffprobe"),
+            [
+              "-v",
+              "error",
+              "-select_streams",
+              "v:0",
+              "-show_entries",
+              "packet=size",
+              "-of",
+              "csv=p=0",
+              file,
+            ],
+            { env: { PATH: "/usr/bin:/bin", ...env }, encoding: "utf8" },
+          )
+            .split("\n")
+            .reduce((sum, l) => sum + (Number(l) || 0), 0);
+        const source = bytes(s("squeezed.mp4"));
+        for (const to of ["av1", "hevc"] as const) {
+          const made = yield* convertTo(to, "squeezed.mp4");
+          expect(probe(made.path)["streams"][0]["codec_name"]).toBe(to);
+          expect(bytes(made.path)).toBeLessThanOrEqual(source);
+        }
+      }),
+  );
+
   it.live("makes an HDR VP9 SDR in H.264, and keeps it HDR at 10 bits in AV1 and H.265", () =>
     Effect.gen(function* () {
       const sdr = yield* convertTo("h264", "vp9-hdr.webm");
@@ -1897,6 +2143,25 @@ describe("Media with the real FFmpeg", () => {
         expect(out.notices).toEqual([]);
         expect(subtitlesOf(out.files[0]!.path)).toBe("1\n00:00:01,000 --> 00:00:03,000\nHallo\n\n");
         expect(subtitlesOf(out.files[1]!.path)).toBe("1\n00:00:03,000 --> 00:00:04,000\nWelt\n\n");
+      }),
+  );
+
+  it.live(
+    "leaves a subtitle track out of a chapter's file where it has no words, Welt ending at 8 s as End's file starts",
+    () =>
+      Effect.gen(function* () {
+        const out = yield* splitInto({
+          path: s("subbed.mkv"),
+          container: "mkv",
+          subtitles: [{ path: s("subtitle.de.srt"), language: "de", automatic: false }],
+        });
+        expect(
+          out.files.map((f) => streams(probe(f.path)).filter((x) => x.type === "subtitle")),
+        ).toEqual([
+          [{ type: "subtitle", codec: "subrip", language: "ger" }],
+          [{ type: "subtitle", codec: "subrip", language: "ger" }],
+          [],
+        ]);
       }),
   );
 

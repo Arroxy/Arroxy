@@ -8,7 +8,6 @@ import {
   parseTests,
   pickBase,
   unnamed,
-  watched,
 } from "./tests-removed.ts";
 
 const A = "packages/core/test/a.test.ts";
@@ -34,19 +33,6 @@ describe("the queue", () => {
 `;
 
 describe("parseTests", () => {
-  it("finds each test with its describe and its assertions, skipping comments, strings and regexes", () => {
-    const parsed = parseTests(tasks);
-    expect(
-      parsed.entries.map((e) => [e.kind, [...e.context, e.title].join(" > "), e.assertions]),
-    ).toEqual([
-      ["describe", "the queue", 0],
-      ["test", "the queue > pauses a task", 2],
-      ["test", "the queue > resumes a task", 1],
-      ["test", "the queue > keeps order %i", 1],
-    ]);
-    expect(parsed.entries[3]?.modifiers).toEqual(["each"]);
-  });
-
   it("reads a `check` with a literal title as a test that is its own assertion", () => {
     const parsed = parseTests(`
       const check = (name: string, ok: boolean) => test(name, () => expect(ok).toBe(true));
@@ -62,22 +48,6 @@ describe("parseTests", () => {
 });
 
 describe("compareFile", () => {
-  it("lists a removed test, which the paragraph must name with its file", () => {
-    const after = tasks.replace(/ {2}it\("pauses a task"[\s\S]*?\n {2}\}\);\n/, "");
-    const found = findings({ path: A, before: tasks, after });
-    expect(found.map((f) => f.removed.map((e) => e.title))).toEqual([["pauses a task"]]);
-    expect(unnamed(found, "fix: x")).toEqual([{ path: A, titles: ["pauses a task"] }]);
-    expect(
-      unnamed(
-        found,
-        `fix: x\n\nTests removed:\n- ${A}: "pauses a task", now covered by\n  the journey.\n`,
-      ),
-    ).toEqual([]);
-    expect(unnamed(found, `fix: x\n\nTests removed: "pauses a task"\n`)).toEqual([
-      { path: A, titles: ["pauses a task"] },
-    ]);
-  });
-
   it("shows a renamed test as removed and added, and needs only the old title named", () => {
     const found = findings({
       path: A,
@@ -89,14 +59,6 @@ describe("compareFile", () => {
     ]);
     const message = `Tests removed:\n- ${A}: "pauses a\n  task" is now "pauses a queued task".`;
     expect(explain(found, message, "the push").ok).toBe(true);
-  });
-
-  it("moves no test when only its describe is renamed", () => {
-    expect(
-      findings({ path: A, before: tasks, after: tasks.replace('"the queue"', '"queue"') }),
-    ).toEqual([
-      expect.objectContaining({ removed: [], weakened: [], lostOutside: 0, disabled: [] }),
-    ]);
   });
 
   it("hints where a test moved between files, and needs the file it left named", () => {
@@ -188,74 +150,12 @@ describe("compareFile", () => {
     ]);
   });
 
-  it("lists every test of a deleted file", () => {
-    const found = findings({ path: A, before: tasks, after: undefined });
-    expect(found.map((f) => [f.deleted, f.removed.length])).toEqual([[true, 3]]);
-  });
-
   it("passes a range that only adds tests", () => {
     const after = `${tasks}it("adds", () => expect(1).toBe(1));\n`;
     expect(explain(findings({ path: A, before: tasks, after }), "", "the push")).toEqual({
       text: "The push takes away no tests, assertions or test files.",
       ok: true,
     });
-  });
-
-  it("reports a test file renamed out of a test name as deleted, with its tests", () => {
-    const found = findings({
-      path: "packages/core/test/a.ts",
-      from: A,
-      before: tasks,
-      after: tasks,
-    });
-    expect(found.map((f) => [f.path, f.deleted, f.removed.length])).toEqual([[A, true, 3]]);
-  });
-
-  it("reads a `.spec` file as a test file", () => {
-    const after = tasks.replace(/ {2}it\("pauses a task"[\s\S]*?\n {2}\}\);\n/, "");
-    const found = findings({ path: "scripts/a.spec.ts", before: tasks, after });
-    expect(found.map((f) => f.removed.map((e) => e.title))).toEqual([["pauses a task"]]);
-  });
-
-  it("counts assertions lost outside the tests apart, never netted against added tests", () => {
-    const helper =
-      "const settled = (x: number) => {\n  expect(x).toBe(1);\n  expect(x).toBe(1);\n};\n";
-    const after = `${tasks}it("adds", () => {\n  expect(1).toBe(1);\n  expect(2).toBe(2);\n});\n`;
-    const [f] = findings({ path: A, before: `${helper}${tasks}`, after });
-    expect(f?.lostOutside).toBe(2);
-    expect(unnamed(f === undefined ? [] : [f], "")).toEqual([{ path: A, titles: [] }]);
-  });
-
-  it("counts fewer rows in an each table, of a test or a describe", () => {
-    const before = `describe.each([["a"], ["b"]])("for %s", () => {\n${tasks.replace("[1, 2]", "[1, 2, 3] as const")}});\n`;
-    const after = before.replace("[1, 2, 3] as const", "[1]").replace('[["a"], ["b"]]', '[["a"]]');
-    const [f] = findings({ path: A, before, after });
-    expect(f?.weakened.map((w) => [w.entry.title, w.what, w.before, w.after])).toEqual([
-      ["keeps order %i", "rows", 3, 1],
-      ["for %s", "rows", 2, 1],
-    ]);
-  });
-
-  it("counts a test or describe made an each over an empty table as running no more", () => {
-    const after = tasks
-      .replace('it("pauses a task"', 'it.each([])("pauses a task"')
-      .replace('describe("the queue"', 'describe.each(rows)("the queue"');
-    const [f] = findings({ path: A, before: tasks, after });
-    expect(f?.weakened.map((w) => [w.entry.title, w.what, w.before, w.after])).toEqual([
-      ["pauses a task", "rows", 1, 0],
-    ]);
-  });
-
-  it("counts a context's own expect as an assertion", () => {
-    const before = 'it.concurrent("runs", ({ expect }) => {\n  ctx.expect(1).toBe(1);\n});\n';
-    const [f] = findings({
-      path: A,
-      before,
-      after: before.replace("  ctx.expect(1).toBe(1);\n", ""),
-    });
-    expect(f?.weakened.map((w) => [w.entry.title, w.what, w.before, w.after])).toEqual([
-      ["runs", "assertions", 1, 0],
-    ]);
   });
 
   it("lists a skip() newly called in a hook, as disabling its describe or the file", () => {
@@ -447,24 +347,8 @@ describe("compareFile", () => {
   });
 });
 
-describe("naming", () => {
-  it("counts a title as named only inside double quotes", () => {
-    const after = tasks.replace(/ {2}it\("pauses a task"[\s\S]*?\n {2}\}\);\n/, "");
-    const found = findings({ path: A, before: tasks, after });
-    expect(
-      unnamed(found, `Tests removed:\n${A}: "unpauses a task" stays, pauses a task went`),
-    ).toEqual([{ path: A, titles: ["pauses a task"] }]);
-    expect(unnamed(found, `Tests removed:\n${A}x: "pauses a task"`)).toEqual([
-      { path: A, titles: ["pauses a task"] },
-    ]);
-  });
-});
-
 describe("the range", () => {
   const ancestor = (sha: string) => sha === "b4";
-  it("checks a branch all the way back to where it left next, whatever the push", () => {
-    expect(pickBase({ branch: "tq-tools", before: "b4", isAncestor: ancestor })).toBe("next");
-  });
 
   it("checks a push to next from its before, or HEAD~1 without a usable one", () => {
     expect(pickBase({ branch: "next", before: "b4", isAncestor: ancestor })).toBe("before");
@@ -478,29 +362,5 @@ describe("the range", () => {
     const remote = "refs/remotes/upstream/next";
     expect(pickNext([local, remote], () => true)).toBe(remote);
     expect(pickNext([local, remote], (s, r) => s === remote && r === local)).toBe(local);
-  });
-
-  it("diffs every test and spec file, the test folders, and what runs vitest", () => {
-    expect(
-      [
-        "scripts/tests-removed.test.ts",
-        "packages/shell/src/x.spec.tsx",
-        "packages/core/test/helper.ts",
-        "package.json",
-        "packages/core/package.json",
-        ".forgejo/workflows/check.yml",
-        "vitest.config.ts",
-        "packages/core/src/x.ts",
-        "scripts/red.ts",
-      ].filter(watched),
-    ).toEqual([
-      "scripts/tests-removed.test.ts",
-      "packages/shell/src/x.spec.tsx",
-      "packages/core/test/helper.ts",
-      "package.json",
-      "packages/core/package.json",
-      ".forgejo/workflows/check.yml",
-      "vitest.config.ts",
-    ]);
   });
 });

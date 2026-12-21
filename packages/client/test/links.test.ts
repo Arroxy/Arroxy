@@ -1,37 +1,7 @@
 // What a client takes as a link in copied text: what a user copies from an
 // address bar or a chat, with or without its scheme.
 import { expect, it } from "vitest";
-import { copiedLinks, linksFoundIn, linksIn } from "../src/links.ts";
-
-it("takes links with or without https://, and magnet links, and leaves plain words, bare hosts and file paths", () => {
-  expect(
-    linksIn(
-      "see HTTPS://youtu.be/a1 and www.youtube.com/watch?v=b2 or youtube.com/@chan, WWW.site.com, e.g. this. done " +
-        "magnet:?xt=urn:btih:c12fe1c06bba254a9dc9f519b335aa7c1367a88a node.js /Users/me/a.torrent C:\\a.mp4",
-    ),
-  ).toEqual([
-    "HTTPS://youtu.be/a1",
-    "https://www.youtube.com/watch?v=b2",
-    "https://youtube.com/@chan",
-    "https://WWW.site.com",
-    "magnet:?xt=urn:btih:c12fe1c06bba254a9dc9f519b335aa7c1367a88a",
-  ]);
-});
-
-it.each([
-  { copied: "https://youtu.be/a1", offers: ["https://youtu.be/a1"] },
-  {
-    copied: " youtu.be/a1\nwww.site.com/b \n",
-    offers: ["https://youtu.be/a1", "https://www.site.com/b"],
-  },
-  { copied: "watch this https://youtu.be/a1", offers: [] },
-  { copied: "https://youtu.be/a1\nhunter2", offers: [] },
-])(
-  "the clipboard watch offers a copy only when it is nothing but links ($copied)",
-  ({ copied, offers }) => {
-    expect(copiedLinks(copied)).toEqual(offers);
-  },
-);
+import { linksFoundIn, typedLink } from "../src/links.ts";
 
 // Hand-written, modeled on Firefox's bookmarks export (Netscape bookmark
 // file format, with its ICON_URI attributes), a CSV of links in either
@@ -106,4 +76,27 @@ it.each([
   },
 ])("finds every link in $of once, in order, wherever it sits", ({ text, found }) => {
   expect(linksFoundIn(text)).toEqual(found);
+});
+
+// A command's argument, as the add bar reads the same text.
+it.each([
+  ["www.youtube.com/watch?v=a1", "https://www.youtube.com/watch?v=a1"],
+  // Typed, an address keeps its last character, as one with its scheme does.
+  ["en.wikipedia.org/wiki/Apple_Inc.", "https://en.wikipedia.org/wiki/Apple_Inc."],
+  // A host's port is no scheme; a host in any script is a host, its
+  // letters' marks included, and a dotted word in one is a word.
+  ["site.test:8080/v", "https://site.test:8080/v"],
+  ["пример.com/a", "https://пример.com/a"],
+  ["новини.укр/відео", "https://новини.укр/відео"],
+  ["उदाहरण.भारत/x", "https://उदाहरण.भारत/x"],
+  ["ตัวอย่าง.ไทย/x", "https://ตัวอย่าง.ไทย/x"],
+  ["приклад.укр", undefined],
+  ["site.test:8080", undefined],
+  ["http://site.test/a", "http://site.test/a"],
+  ["magnet:?xt=urn:btih:abc", "magnet:?xt=urn:btih:abc"],
+  ["youtube/a1", undefined],
+  ["node.js", undefined],
+  ["see www.youtube.com/watch?v=a1", undefined],
+])("a word typed as %j is the link %j", (word, link) => {
+  expect(typedLink(word)).toBe(link);
 });

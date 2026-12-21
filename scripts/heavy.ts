@@ -1,4 +1,5 @@
-// A machine-wide limit on heavy local work on a Mac: type checks, test runs
+// A machine-wide limit on heavy local work on a Mac, or a machine that opts
+// in (below): type checks, test runs
 // and VM starts.  However many agent sessions wake at once (a lid opened,
 // a reboot), at most `ARROXY_HEAVY_SLOTS` (2) such jobs run, and a job
 // starts only while the 1-minute load average is at most `ARROXY_HEAVY_LOAD`
@@ -15,8 +16,13 @@
 // outside the repo that boot a VM through `take` and `give`.
 //
 // What callers rely on:
-// - Off the Mac it does nothing: on Linux, on Windows, in CI (`CI` set) and
-//   inside a macOS VM, so a runner's throughput never changes.
+// - Off a Mac's own system it does nothing (on Linux, on Windows, inside a
+//   VM), unless the machine opts in with a file named `on` in its tickets'
+//   folder: one where several agent sessions share the CPUs, such as a Linux
+//   VM agents code on.  In CI (`CI` set) it does nothing even then, so a
+//   runner's throughput never changes.  A file, not a variable, as the opt-in:
+//   it holds for every process on the machine, whatever environment the
+//   agent's harness gives its shells, and a runner, built fresh, never has it.
 // - Re-entrant: a job's children (`pnpm land` → `pnpm check:static` → `tsc`)
 //   find its ticket in `ARROXY_HEAVY_HOLDER` and run in its slot.
 // - A slot whose holder died (a crash, `kill`, a reboot) is free: a ticket
@@ -24,7 +30,8 @@
 //   or started at another time is removed by whoever reads it next.
 // - Slots go first come, first served.
 //
-// The tickets are files in ~/.local/state/arroxy-heavy.  Taking one follows
+// The tickets are files in ~/.local/state/arroxy-heavy (`ARROXY_HEAVY_DIR`),
+// beside the opt-in.  Taking one follows
 // Lamport's bakery: a taker raises a flag in `choosing/`, numbers its ticket
 // one past the highest in `tickets/`, then lowers the flag; a waiter reads
 // the flags first, waits while one is raised, and only then counts the
@@ -95,12 +102,19 @@ interface Ticket {
   readonly since: number;
 }
 
+/** How far, in seconds, a holder's start as ps reads it now may be from its ticket's and still be it. */
+const START_SLACK_S = 2;
+
 /** `<number>-<taker pid>-<taker start>`, then `-<holder pid>-<holder start>` once passed. */
 const NAME = /^(\d+)-(\d+)-(\d+)(?:-(\d+)-(\d+))?$/;
 
-/** Whether the limit is off here: anywhere but a Mac's own system. */
+/** The file in the tickets' folder by which a machine other than a Mac's own system opts in to the limit. */
+export const OPT_IN = "on";
+
+/** Whether the limit is off here: in CI, and anywhere but a Mac's own system that hasn't opted in (`OPT_IN`). */
 export const off = (w: World): boolean =>
-  w.platform !== "darwin" || (w.env["CI"] ?? "") !== "" || w.inVm();
+  (w.env["CI"] ?? "") !== "" ||
+  ((w.platform !== "darwin" || w.inVm()) && !fs.existsSync(join(w.dir, OPT_IN)));
 
 const setting = (w: World, name: string, fallback: number): number => {
   const raw = w.env[name];
@@ -152,7 +166,10 @@ const live = (w: World, folder: string): Ticket[] => {
   const all = readTickets(w, folder);
   const starts = w.starts([...new Set(all.map((t) => t.pid))]);
   return all.filter((t) => {
-    if (starts.get(t.pid) === t.start) return true;
+    // Within a second or two: on Linux ps derives a start from the boot time,
+    // which moves when the clock is stepped (NTP, a VM resumed).
+    const s = starts.get(t.pid);
+    if (s !== undefined && Math.abs(s - t.start) <= START_SLACK_S) return true;
     fs.rmSync(join(w.dir, folder, t.name), { force: true });
     return false;
   });
@@ -242,7 +259,7 @@ export const take = async (w: World, label: string): Promise<Slot | undefined> =
       const load = w.load();
       if (load <= maxLoad) break;
       kind = "load";
-      why = `${label} waits for the Mac's load to fall: its 1-minute load average is ${load.toFixed(1)}, over ${maxLoad} (ARROXY_HEAVY_LOAD)`;
+      why = `${label} waits for this machine's load to fall: its 1-minute load average is ${load.toFixed(1)}, over ${maxLoad} (ARROXY_HEAVY_LOAD)`;
     }
     if (kind !== said || w.now() - saidAt >= REPEAT_MS) {
       w.say(why);
@@ -293,7 +310,10 @@ export const give = (w: World, name: string): void => {
 
 /** Who holds the slots and who waits, in order, as lines. */
 export const status = (w: World): ReadonlyArray<string> => {
-  if (off(w)) return ["the heavy-work limit is off here (not a Mac's own system, or CI)"];
+  if (off(w))
+    return [
+      "the heavy-work limit is off here (CI, or neither a Mac's own system nor a machine that opted in)",
+    ];
   const slots = Math.floor(setting(w, "ARROXY_HEAVY_SLOTS", 2));
   const all = live(w, "tickets").sort((a, b) => (before(a, b) ? -1 : 1));
   if (all.length === 0) return [`no heavy work: ${slots} slots free`];

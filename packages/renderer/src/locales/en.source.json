@@ -67,24 +67,36 @@
     },
     "figure": {
       "text": "{done} of {total}",
-      "note": "Overall progress line under the sidebar: amount downloaded so far out of the total size of all downloads. Both {done} and {total} are sizes such as 1.2 GB. {total} may read as an estimate."
+      "note": "The figure of the overall progress line under the sidebar, after a status word: 'Downloading · {figure}' or 'Paused · {figure}' (nav.figureDownloading, nav.figurePaused). Amount downloaded so far out of the total size of all downloads; both {done} and {total} are sizes such as 1.2 GB, and {total} may read as an estimate. Lowercase start unless the language needs otherwise."
     },
     "figureEta": {
       "text": "{done} of {total} · done {eta}",
-      "note": "Overall progress line under the sidebar: sizes downloaded out of total, then when everything should be finished. {done} and {total} are sizes; {eta} is a relative time such as in 5 minutes."
+      "note": "The figure of the overall progress line under the sidebar, after a status word: 'Downloading · {figure}' or 'Paused · {figure}' (nav.figureDownloading, nav.figurePaused). Sizes downloaded out of total, then when everything should be finished. {done} and {total} are sizes; {eta} is a relative time such as in 5 minutes."
     },
     "figureUnknown": {
       "text": "Finding out the sizes…",
       "note": "Overall progress line under the sidebar while the total size of the downloads is not yet known, because the sizes are still being looked up."
+    },
+    "figureUnsized": {
+      "text": "{figure} · {count, plural, one {# more, size not known yet} other {# more, sizes not known yet}}",
+      "note": "Overall progress line under the sidebar when some downloads aren't counted in it because their size can't be known yet while they wait (held by a site, waiting for a sign-in, paused). {figure} is the line before it, such as 'Downloading · 91 MB of 1.6 GB · done in 3 hours'; {count} is how many more downloads it leaves out, at least one."
     },
     "figureLabel": {
       "text": "All downloads",
       "note": "Accessible label (spoken only) for the overall progress bar under the sidebar, which covers every download together."
     },
     "coming": {
-      "text": "Coming",
-      "note": "Name of the sidebar group, and of the one icon that stands for it when the sidebar is collapsed to icons, that lists features Arroxy does not have yet but plans to. Also the name of the screen those features' preview pages show on. Not a command. The group's name must differ from the labels of its stages shown under it, Soon, Planned and Later (coming.stage.*).",
+      "text": "Coming soon",
+      "note": "Name of the one sidebar entry, and of its icon when the sidebar is collapsed to icons, that opens a menu of the features Arroxy does not have yet but plans to. Also the name of the screen those features' preview pages show on. Not a command. Must differ from the labels of its stages in that menu, Soon, Planned and Later (coming.stage.*).",
       "limit": 15
+    },
+    "figureDownloading": {
+      "text": "Downloading · {figure}",
+      "note": "Overall progress line under the sidebar while downloads run: says what the figure counts, then the figure itself. {figure} is the amount done out of the total, such as '1 kB of 1.1 MB', possibly followed by when all should be done."
+    },
+    "figurePaused": {
+      "text": "Paused · {figure}",
+      "note": "Overall progress line under the sidebar while the downloads are paused: says they are paused, then how far they got. {figure} is the amount done out of the total, such as '1 kB of 1.1 MB', possibly followed by when all should be done."
     }
   },
   "agents": {
@@ -527,6 +539,10 @@
       "text": "The answer didn't go through: {why}",
       "note": "Error shown when sending the answer failed. {why} is a short explanation of the reason."
     },
+    "own": {
+      "text": "Its downloads use its own {what}: {value}",
+      "note": "Item in the import list under a profile: this profile sets one of the settings listed above to another value, and downloads made with it use the profile's value, not the one above. {what} is the setting's name, such as File name, and {value} the profile's value."
+    },
     "percent": {
       "text": "{value}%",
       "note": "A percentage value (such as a zoom level) shown in the import list. {value} is a number; the percent sign is part of the format."
@@ -806,7 +822,7 @@
       "note": "Line above two settings (notifications and opening at login) that the earlier Arroxy did not have, on the first-start screen for someone who came from it. A report of what came over may precede it."
     },
     "reportsWhat": {
-      "text": "Once a day Arroxy sends its version, your system and language, how setting up its tools went and, for each site, whether each downloader worked. Never your links, files or sign-ins. They show which sites broke, so they get fixed sooner. Nothing is sent until you answer, and you can answer later in Downloads.",
+      "text": "Once a day Arroxy sends its version, your system and language and, for each site, whether each downloader worked; when it sets up a tool, that the setup began and how it went. Never your links, files or sign-ins. They show which sites broke, so they get fixed sooner. Nothing is sent until you answer, and you can answer later in Downloads.",
       "note": "Text on the first-start screen that asks whether anonymous usage reports may be sent. It says what a report holds and that nothing is sent before the answer."
     },
     "allowReports": {
@@ -989,6 +1005,10 @@
       "text": "Dismiss",
       "note": "Button that closes a notice or message without acting on it."
     },
+    "show": {
+      "text": "Show",
+      "note": "Button on a toast notification that opens the screen where what the toast reports is waiting."
+    },
     "undo": {
       "text": "Undo",
       "note": "Button on a toast notification that reverses the action just taken."
@@ -1081,15 +1101,15 @@
         "note": "Empty-state message on the downloads screen when everything has finished. {count} is how many downloads finished; they can be found on the Done screen. Plural by count."
       },
       "pasted": {
-        "text": "Start what you pasted with the buttons above.",
-        "note": "Empty-state message when the person pasted links that are ready but not yet started: use the buttons above the list to start them."
+        "text": "Press Download to start what you pasted.",
+        "note": "Empty-state message when the person pasted links that are ready but not yet started: Download is the button above the list that starts them."
       },
       "find": {
         "text": "No download matches.",
         "note": "Message shown when the search or filter matches no download in the list."
       },
       "needsYou": {
-        "text": "Nothing needs you.",
+        "text": "No download needs you.",
         "note": "Message shown when the Needs you filter is chosen and no download needs the person's attention."
       }
     },
@@ -1129,6 +1149,10 @@
       "text": "{names} and {count, plural, other {# more}}",
       "note": "Names the downloads an action will affect. {names} is a list of download titles and {count} how many further ones are not named. Plural by count."
     },
+    "leftOut": {
+      "text": "{count, plural, one {# left out: another remake of its file hasn't ended yet} other {# left out: other remakes of their files haven't ended yet}}",
+      "note": "Hint of a selection-bar action (Retry, Check again, Download again) that leaves out some of the selected downloads because another remake of their file hasn't ended yet. {count} is how many it leaves out; the plural picks 'its file hasn't' for one and 'their files haven't' for several."
+    },
     "showEntries": {
       "text": "Show its downloads",
       "note": "Tooltip and accessible label of the button that expands a list (playlist, channel) row to show the downloads inside it."
@@ -1149,6 +1173,14 @@
       "text": "{count, plural, one {# download} other {# downloads}} · {status}",
       "note": "Second line of a list row: how many downloads the list holds, then its overall state. {count} is a number; {status} is a state word such as Downloading or Paused."
     },
+    "listRowPart": {
+      "text": "{count} of {total, plural, one {# download} other {# downloads}} · {status}",
+      "note": "Second line of a list row when only some of the list's downloads are in this part of the queue (the others are under other headings, such as In line or Done): how many are here out of how many downloads the list has in all, then their state. {count} is how many are here, {total} how many the list has, always more than {count}; {status} is a state word such as Downloading."
+    },
+    "listRowPartOf": {
+      "text": "{count} of {total, plural, one {# {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}}} other {# {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}}}} · {status}",
+      "note": "Second line of a list row when only some of the list's entries are in this part of the queue (the others are under other headings, such as In line or Done), as in '1 of 2 videos · Downloading'. {count} is how many are here, {total} how many the list has downloaded or is downloading in all, always more than {count}; {status} is a state word. {entryWord} picks the noun for what the list holds (videos, tracks, posts, items), worded in the form {total} needs."
+    },
     "listRowOf": {
       "text": "{count, plural, one {# {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}}} other {# {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}}}} · {status}",
       "note": "Second line of a list row: how many entries it holds, then its state. {count} is how many entries; {status} its state. {entryWord} picks the noun for what the list holds (videos, tracks, posts, items), worded inside this sentence; each branch words it in the form {count} needs."
@@ -1160,6 +1192,10 @@
     "pauseThisOne": {
       "text": "Pause this one",
       "note": "Menu item that pauses just this one download, as opposed to a bulk pause for the whole list."
+    },
+    "keepsPaused": {
+      "text": "Keeps them paused when you resume",
+      "note": "Small line under the Pause item in the menu of a list whose downloads are already paused because they were added without starting: pausing them this way keeps them paused when the person later presses Resume for the downloads added together."
     },
     "resumeReaches": {
       "text": "{label} ({count, plural, one {# download} other {# downloads}})",
@@ -1362,8 +1398,8 @@
     },
     "empty": {
       "none": {
-        "text": "Downloads show here once they finish or you cancel them.",
-        "note": "Empty-state message on the Done screen: downloads will appear here after they finish or the person cancels them."
+        "text": "Finished and cancelled downloads show here.",
+        "note": "Empty-state message on the Done screen: downloads appear here once they finish or the person cancels them."
       },
       "find": {
         "text": "Nothing in Done matches.",
@@ -1507,6 +1543,10 @@
       "text": "Show in folder",
       "note": "Menu item that shows a finished download's file highlighted in the computer's file manager. Same English as the other 'Show in folder' item; this one is for a file."
     },
+    "revealIn": {
+      "text": "Show in {folder}",
+      "note": "Hint on a finished download's Show in folder button, naming the folder its file is in. {folder} is that folder's path, with the person's home folder shortened to ~, such as ~/Videos."
+    },
     "cantHere": {
       "text": "This window can't do “{action}” yet.",
       "note": "Toast shown when the person chooses an action that the current window (such as a browser on a phone) cannot do. {action} is the action's name in quotes."
@@ -1554,6 +1594,10 @@
     "openFile": {
       "text": "Open",
       "note": "Menu item and button on a finished download that opens its file in the app the computer uses for that kind of file, such as a video player. Beside it, Show in folder shows the file in the file manager."
+    },
+    "signInOnSites": {
+      "text": "Sign in on Sites",
+      "note": "Button beside a site's sign-in, such as on a download waiting for one: opens the Sites screen at that site's row, where the person picks where its sign-in comes from and signs in. Sites is the sidebar screen's name."
     }
   },
   "notice": {
@@ -1575,10 +1619,6 @@
       "text": "Paste links",
       "note": "Grey hint text inside the empty paste box while a side pane is open beside the queue and the box is narrow. A shorter form of the box's usual hint."
     },
-    "hintNarrow": {
-      "text": "{keys} anywhere pastes",
-      "note": "Hint under the paste box while a side pane is open and the box is narrow. {keys} is a keyboard shortcut such as Ctrl+V. A shorter form of the usual hint."
-    },
     "paste": {
       "text": "Paste",
       "note": "Button that reads the clipboard and pastes the copied links into the box."
@@ -1591,17 +1631,13 @@
       "text": "Arroxy can't read the clipboard here. Press {keys} to paste.",
       "note": "Message shown when the app cannot read the clipboard by itself. {keys} is a keyboard shortcut such as Ctrl+V."
     },
-    "hint": {
-      "text": "Or press {keys} anywhere in the window. Several links takes a list or a file of them.",
-      "note": "Hint under the paste box. {keys} is a keyboard shortcut. The last sentence says that many links can be pasted as a list or given as a file."
-    },
     "scope": {
       "text": "{of, select, list {These downloads} other {{count, plural, one {This download} other {These # downloads}}}}",
       "note": "Heading naming what the open choices apply to. {of} is 'list' when it is a playlist's entries; otherwise {count} is how many downloads. Singular and plural forms."
     },
     "lookingUpKind": {
-      "text": "Looking up the {kind, select, mix {Mix} channel {channel} uploads {channel} tab {channel} album {album} playlist {playlist} other {link}}…",
-      "note": "Progress message while a pasted link is being read. {kind} is what the link points to: Mix, channel, album, playlist; any other is 'link'. Ends with an ellipsis."
+      "text": "Looking up the {kind, select, playlist {playlist} album {album} mix {Mix} uploads {channel} liked {liked videos} watch_later {list of videos to watch later} channel {channel} tab {channel} search {search results} show {show} feed {feed} gallery {gallery} post {post} link {link} other {playlist}}…",
+      "note": "Progress message while a pasted link is being read. {kind} is what the link points to, a type of list (playlist, album, Mix, channel, liked videos, search results, show, gallery and so on), worded as in 'Open the …'; a link not known to be a list is 'link'. Ends with an ellipsis."
     },
     "closeChoices": {
       "text": "Close the choices",
@@ -1615,9 +1651,9 @@
       "text": "{count, plural, =0 {Download} one {Download} other {Download #}}{changes, plural, =0 {} one { + # change} other { + # changes}}",
       "note": "Main button that starts the pasted links. {count} is how many downloads (number added after the word when above 1); {changes} is how many one-time setting changes are added, as in ' + 2 changes'."
     },
-    "clear": {
-      "text": "Clear the links",
-      "note": "Button or menu item that empties the paste box and removes all pasted links."
+    "clearBox": {
+      "text": "Clear the box",
+      "note": "Tooltip or accessible name of a button that empties the paste box while it holds links that aren't pasted yet; the links already pasted below it stay."
     },
     "lookingUp": {
       "text": "Reading the links…",
@@ -1626,10 +1662,6 @@
     "repeat": {
       "text": "Same as link {n}",
       "note": "Note on a pasted link that duplicates an earlier one in the same paste. {n} is the number of that earlier link in the list."
-    },
-    "nothingToLookUp": {
-      "text": "Nothing to look up",
-      "note": "Message shown when the paste box has no link to look up."
     },
     "alsoAs": {
       "text": "Also pasted as {link}",
@@ -1640,16 +1672,44 @@
       "note": "Note on a pasted link that the app cannot download, with no more specific reason known."
     },
     "listKind": {
-      "text": "{kind, select, channel {Channel} album {Album} uploads {Channel} tab {Channel} feed {Feed} mix {Mix} other {Playlist}}",
-      "note": "Label naming what kind of list a pasted link is, such as Channel, Album, Feed, Mix or Playlist. Some kinds share the same word."
+      "text": "{kind, select, playlist {Playlist} album {Album} mix {Mix} uploads {Channel} liked {Liked videos} watch_later {Watch later} channel {Channel} tab {Channel} search {Search results} show {Show} feed {Feed} gallery {Gallery} post {Post} other {List}}",
+      "note": "Label naming what kind of list a pasted link is, such as Channel, Album, Liked videos, Search results, Mix or Playlist, worded as at the start of a list's description line. Some kinds share the same word."
     },
     "haveIt": {
       "text": "You have it",
       "note": "Small green tag or tooltip saying the person has already downloaded this item before."
     },
+    "inDownloads": {
+      "text": "Already in Downloads",
+      "note": "Short line under a pasted link: the same video is already in the Downloads list (waiting, downloading or paused), so downloading it again would add a second copy. A Show button follows it."
+    },
+    "show": {
+      "text": "Show",
+      "note": "Small link-style button after 'Already in Downloads': opens the copy that is already in the Downloads list."
+    },
+    "inDownloadsCount": {
+      "text": "{count, plural, one {# of them is already in Downloads} other {# of them are already in Downloads}}",
+      "note": "Short line under the add bar after Download: {count} of the pasted links were not started because the same video is already in the Downloads list (waiting, downloading or paused). An 'Add them again' button follows."
+    },
+    "addAgain": {
+      "text": "{count, plural, one {Add it again} other {Add them again}}",
+      "note": "Small link-style button after 'Already in Downloads': starts the download anyway, as a second copy of the one already in the Downloads list. {count} is how many links it adds again."
+    },
+    "showInDownloads": {
+      "text": "Show the copy in Downloads",
+      "note": "Accessible name of the Show button after 'Already in Downloads': it opens the copy of this video that is already in the Downloads list."
+    },
     "paused": {
       "text": "Add without starting",
       "note": "Button or menu item that adds the pasted links to Downloads without starting them. The same words appear as a menu item with a hint line under it."
+    },
+    "pausedFirstN": {
+      "text": "{count, plural, =1 {Add the first one without starting} other {Add the first # without starting}}",
+      "note": "Item under How many's number field, once the person typed a number there: adds that many of the list's entries to the queue paused. {count} is the number typed."
+    },
+    "pausedAgainFirstN": {
+      "text": "{count, plural, =1 {Add the first one again without starting} other {Add the first # again without starting}}",
+      "note": "Like Add again without starting, under How many's number field once the person typed a number there: adds a second copy of that many of the list's entries, paused. {count} is the number typed."
     },
     "done": {
       "text": "Done",
@@ -1659,6 +1719,26 @@
       "text": "Download with {profile}. Asks only what the profile says to ask.",
       "note": "Tooltip of the Download button. {profile} is the name of a saved settings preset (profile). The second sentence says only questions the profile requires are asked."
     },
+    "downloadEachHint": {
+      "text": "Download each link with its own profile. Asks only what that profile says to ask.",
+      "note": "Tooltip of the Download button when the links it starts don't all read the same profile (a saved, named set of choices), or the profile isn't known yet. The second sentence says only questions the profile requires are asked."
+    },
+    "pressReplaced": {
+      "text": "Nothing started: a link pasted in another window replaced this one before its look-up finished. Press again to download what's in the box now.",
+      "note": "Said under the link box when a button pressed while a link was being looked up started nothing, because before that look-up finished, a link pasted in another Arroxy window on this computer replaced it. The box now shows that newer link, and the person can press a button again for it."
+    },
+    "sizeAsksAway": {
+      "text": "Nothing started yet: Arroxy asks in Downloads before starting this many downloads.",
+      "note": "Toast shown on another screen after the person pressed Download (or chose how many of a list to download) for a pasted link and left the Downloads screen before it started: so many downloads would start, or an unknown number, that the app asks first, and that question waits on the Downloads screen. A Show button beside it opens Downloads, where the question is. Nothing has started until the person answers."
+    },
+    "inDownloadsAway": {
+      "text": "{count, plural, one {Not started: the link is already in Downloads.} other {Not started: # links are already in Downloads.}}",
+      "note": "Toast shown on another screen after the person pressed Download for pasted links and left the Downloads screen before it was sent: the app did not start {count} of them because the same video is already in the Downloads list (waiting, downloading or paused). A Show button beside it opens Downloads, where a line under the add bar offers 'Add it again'."
+    },
+    "pressAgain": {
+      "text": "Nothing started: {count, plural, one {this link doesn't} other {these links don't}} offer that. Try another button.",
+      "note": "Said under the link box when a button pressed while links were being looked up started nothing, because, once looked up, the links don't offer what that button starts: another link was pasted meanwhile, for example, or the link turned out to be something else. {count} is how many links were looked up. The person presses another of the bar's buttons."
+    },
     "choose": {
       "text": "Choose…",
       "note": "Button that opens a panel to choose what to download from the pasted links. Ends with an ellipsis meaning more options follow."
@@ -1667,21 +1747,13 @@
       "text": "Choose what to download from {link}",
       "note": "Tooltip or accessible name of a button to pick what to download from one link. {link} is the web address, shown as is."
     },
-    "openList": {
-      "text": "Open the {kind, select, playlist {playlist} album {album} mix {Mix} uploads {channel} liked {liked videos} watch_later {list of videos to watch later} channel {channel} tab {channel} search {search results} show {show} feed {feed} gallery {gallery} post {post} other {playlist}}",
-      "note": "Button or menu item that opens a list found behind a link. {kind} is the type of list: playlist, album, channel, search results, liked videos, a show, gallery and so on; the word follows 'Open the'."
-    },
-    "pickFormats": {
-      "text": "Pick formats and files…",
-      "note": "Menu item that opens the details of a download, to choose formats and which files to take. Ends with an ellipsis."
-    },
     "downloadVideo": {
       "text": "Download this video",
       "note": "Button that downloads only the single video of a link that also belongs to a playlist."
     },
     "downloadVideoHint": {
-      "text": "Download only this video, not the rest of its playlist",
-      "note": "Tooltip of the single-video download button: the rest of the playlist the video belongs to is not downloaded."
+      "text": "Download only this video, not the rest of the {kind, select, playlist {playlist} album {album} mix {Mix} uploads {channel} liked {liked videos} watch_later {list of videos to watch later} channel {channel} tab {channel} search {search results} show {show} feed {feed} gallery {gallery} post {post} other {playlist}}",
+      "note": "Tooltip of the single-video download button: the rest of the list the video belongs to is not downloaded. {kind} is that list's kind, worded as on the list's own button beside it: playlist, album, Mix (YouTube's endless list made for the viewer), channel, liked videos, list of videos to watch later, search results and so on; the word follows 'the rest of the'."
     },
     "listFacts": {
       "text": "{kind, select, playlist {Playlist} album {Album} mix {Mix} uploads {Channel} liked {Liked videos} watch_later {Watch later} channel {Channel} tab {Channel} search {Search results} show {Show} feed {Feed} gallery {Gallery} post {Post} other {Playlist}}{hasBy, select, yes { by {by}} other {}}{tab, select, videos {, its Videos tab} shorts {, its Shorts tab} streams {, its past live streams} podcasts {, its Podcasts tab} releases {, its Releases tab} playlists {, its Playlists tab} other {}}{hasTotal, select, yes { · {word, select, videos {{total, plural, one {# video} other {# videos}}} tracks {{total, plural, one {# track} other {# tracks}}} posts {{total, plural, one {# post} other {# posts}}} other {{total, plural, one {# item} other {# items}}}}} other {}}{had, plural, =0 {} other {{all, select, yes {, you have all {had, number}} other {, you have {had, number}}}}}",
@@ -1690,10 +1762,6 @@
     "listMixFacts": {
       "text": "It changes every time you open it{hasTotal, select, yes { · {word, select, videos {{total, plural, one {# video} other {# videos}}} tracks {{total, plural, one {# track} other {# tracks}}} posts {{total, plural, one {# post} other {# posts}}} other {{total, plural, one {# item} other {# items}}}} this time} other {}}{had, plural, =0 {} other {, you have #}}",
       "note": "Description of a Mix (an automatic playlist that differs each time it is opened). {total} is the number of items found this time; # after 'you have' is how many the person already has."
-    },
-    "downloadAll": {
-      "text": "{known, select, yes {Download all {count, number}} other {Download all}}",
-      "note": "Button that downloads every item of a list. {count} is how many items, shown when known."
     },
     "moreWaysVideo": {
       "text": "More ways to download this video",
@@ -1707,25 +1775,13 @@
       "text": "A page · 1 {word, select, videos {video} tracks {track} posts {post} other {item}} (embedded from {host})",
       "note": "Second line of a looked-up link's row in the add bar, when the link is a web page whose one video or track is embedded from another website. {host} is that other website's address, such as youtube.com. {word} is what that website calls its media: videos, tracks, posts, or items when unknown."
     },
-    "moreWaysAll": {
-      "text": "More ways to download all the {word}",
-      "note": "Tooltip or accessible name of a menu button with other ways to download all items of a list. {word} is the plural item name, such as videos or tracks."
-    },
     "pausedVideoHint": {
       "text": "Adds it paused; Resume starts it",
       "note": "Hint line under the menu item that adds a single video without starting it. Resume is the button name in Downloads that starts a paused download."
     },
-    "pausedAll": {
-      "text": "{known, select, yes {Add all {count, number} without starting} other {Add all without starting}}",
-      "note": "Menu item that adds all items of a list to Downloads without starting them. {count} is the number of items when known."
-    },
     "pausedAllHint": {
       "text": "They wait, paused, in Downloads",
       "note": "Hint line under the add-without-starting menu item: the items wait in a paused state in the Downloads screen."
-    },
-    "chooseHint": {
-      "text": "Choose the formats, subtitles and the rest for each link, one at a time in the download's details, starting from your profile.",
-      "note": "Explanation under the Choose button: the person sets formats, subtitles and more for each link one by one in the download's details, starting from the chosen profile (settings preset)."
     },
     "noSite": {
       "text": "No site",
@@ -1742,14 +1798,6 @@
     "moreWays": {
       "text": "More ways to add",
       "note": "Tooltip or accessible name of a small menu button next to Download that offers other ways to add the links."
-    },
-    "lookUp": {
-      "text": "Look up",
-      "note": "Button that reads the typed or pasted links to find what they point to, without downloading yet."
-    },
-    "lookUpHint": {
-      "text": "Or press Enter",
-      "note": "Short hint next to the Look up button: the Enter key does the same."
     },
     "pasteLabel": {
       "text": "Pasted links",
@@ -1894,18 +1942,6 @@
         "text": "{of, select, list {Use one profile for all of them} other {{count, plural, one {Use one profile for it} other {Use one profile for all #}}}}",
         "note": "Menu button in the Per site popover: pick one profile for every download of this paste. {count} is how many. {of} is list for a playlist's or channel's link, whose downloads aren't counted yet."
       },
-      "whyYours": {
-        "text": "{profile} because it is your profile.",
-        "note": "Line under the add bar saying which profile applies and why: the person's own. {profile} is the profile's name, shown bold."
-      },
-      "embedFollows": {
-        "text": "The page is {page}; the {word, select, videos {video} tracks {track} posts {post} other {item}} it embeds from {host} follows the page.",
-        "note": "Sentence added after the line under the add bar when the pasted page's video or track is embedded from another website: the page's website decides which profile applies. {page} is the page's website, such as saltyshots.blog; {host} is the other website's address, such as youtube.com; {word} is what that website calls its media: videos, tracks, posts, or items when unknown."
-      },
-      "whyYoursMany": {
-        "text": "Each link takes its own site's profile; none is remembered, so {of, select, list {they all use} other {{count, plural, one {it uses} other {all # use}}}} {profile}, your profile.",
-        "note": "Line under the add bar when several links are pasted and no website keeps a profile. {count} is how many downloads; {profile} the person's own profile, shown bold. {of} is list for a playlist's or channel's link, whose downloads aren't counted yet."
-      },
       "whySite": {
         "text": "{profile} because {site} remembers it. Untick to forget it.",
         "note": "Line under the add bar: the website keeps this profile. {site} is the website; {profile} the profile's name, shown bold."
@@ -1913,26 +1949,6 @@
       "whySiteMany": {
         "text": "{profile}: each of the {count, plural, one {# site} other {# sites}} remembers it. Untick to forget it for all of them.",
         "note": "Line under the add bar: every pasted link's website keeps this profile. {count} is how many websites; {profile} the profile, shown bold."
-      },
-      "whyDownload": {
-        "text": "{profile} for {of, select, list {these downloads} other {{count, plural, one {this download} other {these # downloads}}}} only. {site} and your profile ({yours}) are unchanged.",
-        "note": "Line under the add bar after a profile was picked for this paste, whose links are of one website. {count} is how many downloads the pick covers; {site} is the website; {yours} the person's own profile; {profile} the picked one, shown bold. {of} is list for a playlist's or channel's link, whose downloads aren't counted yet."
-      },
-      "whyDownloadMany": {
-        "text": "{profile} for {of, select, list {these downloads} other {{count, plural, one {this download} other {these # downloads}}}} only. Their sites and your profile ({yours}) are unchanged.",
-        "note": "Line under the add bar after a profile was picked for links of several websites. {count} is how many downloads the pick covers; {yours} the person's own profile; {profile} the picked one, shown bold. {of} is list for a playlist's or channel's link, whose downloads aren't counted yet."
-      },
-      "whyDownloadNoSite": {
-        "text": "{profile} for {of, select, list {these downloads} other {{count, plural, one {this download} other {these # downloads}}}} only. Your profile ({yours}) is unchanged.",
-        "note": "Line under the add bar when the person picked a profile for this paste, before any link names a site. {profile} is the picked profile's name, {yours} the profile the device uses for new downloads; {count} is how many downloads the pick covers. {of} is list for a playlist's or channel's link, whose downloads aren't counted yet."
-      },
-      "whyException": {
-        "text": "{profile} for {of, select, list {these downloads} other {{count, plural, one {this download} other {these # downloads}}}} only. {site} keeps {kept}; tick the box to change it to {profile}.",
-        "note": "Line under the add bar when a profile was picked for this download while the website keeps another. {count} is how many downloads the pick covers; {site} is the website; {kept} its profile; {profile} the picked one, shown bold where it starts the sentence. {of} is list for a playlist's or channel's link, whose downloads aren't counted yet."
-      },
-      "whyExceptionKept": {
-        "text": "{profile} for {of, select, list {these downloads} other {{count, plural, one {this download} other {these # downloads}}}} only. {site} keeps {kept}.",
-        "note": "Same line as whyException while the Remember box can't be ticked, such as when links are typed over the paste: it says what the site keeps, without pointing to the box. {of} is list for a playlist's or channel's link, whose downloads aren't counted yet."
       },
       "whyPerSite": {
         "text": "Each link takes its own site's profile: {sites}.",
@@ -1946,9 +1962,21 @@
         "text": "{site}: {profile} (your profile)",
         "note": "One item of the Per site line: a website that keeps no profile, so it gets the person's own."
       },
-      "setInProfiles": {
-        "text": "Set it in Profiles",
-        "note": "Link after the add bar's line, opening Profiles, where the person's own profile is set."
+      "whyOnce": {
+        "text": "Your profile stays {yours}.",
+        "note": "Line under the add bar after a profile was picked for this paste only; the profile row above it already names the pick and says it is for this download. It says what didn't change: the person's own profile, which new downloads get. {yours} is that profile's name, shown bold."
+      },
+      "whyOnceSite": {
+        "text": "{site} keeps {kept}; tick the box to give it {profile}.",
+        "note": "Line under the add bar after a profile was picked for this paste only, while the website remembers another profile; the row above already names the pick. {site} is the website; {kept} the profile it keeps, shown bold; {profile} the picked one. The box is the Remember checkbox beside the profile picker."
+      },
+      "whyOnceSiteKept": {
+        "text": "{site} keeps {kept}.",
+        "note": "Same line as whyOnceSite while the Remember box can't be ticked, such as when links are typed over the paste: it says which profile the website keeps ({kept}, shown bold), without pointing to the box."
+      },
+      "embedSameProfile": {
+        "text": "The page is on {page}, so the {word, select, videos {video} tracks {track} posts {post} other {item}} it embeds from {host} gets the same profile as the page.",
+        "note": "Line under the add bar, alone or after another sentence there, when the pasted page's video or track is embedded from another website: the page's website decides which profile applies. {page} is the page's website, such as saltyshots.blog; {host} is the other website's address, such as youtube.com; {word} is what that website calls its media: videos, tracks, posts, or items when unknown."
       }
     },
     "once": {
@@ -1971,6 +1999,188 @@
       "all": {
         "text": "All choices…",
         "note": "Button that opens the full list of settings to change for this download. Ends with an ellipsis."
+      }
+    },
+    "bar": {
+      "download": {
+        "text": "Download",
+        "note": "The add bar's main tile: downloads the link in the box with the profile beside it. Verb."
+      },
+      "downloadAgain": {
+        "text": "Download again",
+        "note": "The add bar's main tile when the library already has the video in the box: downloading makes another copy."
+      },
+      "thisOne": {
+        "text": "This {word, select, tracks {track} posts {post} items {item} other {video}}",
+        "note": "Tile on the add bar for a link to a video inside a playlist: downloads only that video, not the rest of the list. {word} is what the list's site calls its entries."
+      },
+      "theList": {
+        "text": "The {kind, select, playlist {playlist} album {album} mix {Mix} uploads {channel} liked {liked videos} watch_later {list of videos to watch later} channel {channel} tab {channel} search {search results} show {show} feed {feed} gallery {gallery} post {post} other {playlist}}",
+        "note": "Tile on the add bar for a link to a video inside a list: downloads the list it is in. {kind} is the list's type."
+      },
+      "oneItem": {
+        "text": "{images, select, yes {One item} other {One video}}",
+        "note": "Tile on the add bar for a link that doesn't say whether it is one video or a list: downloads it as one video (a list's first). {images} is yes where the link reads as a gallery of images."
+      },
+      "aList": {
+        "text": "{images, select, yes {A gallery} other {A playlist}}",
+        "note": "Tile beside One video, for a link that doesn't say whether it is one video or a list: downloads it as a list. {images} is yes where the link reads as a gallery of images."
+      },
+      "firstOne": {
+        "text": "First {word, select, tracks {track} posts {post} items {item} other {video}}",
+        "note": "The One video tile once the look-up found the link is a list: it downloads only the list's first entry. {word} is what the site calls the entries."
+      },
+      "notAList": {
+        "text": "One video: it's not a list",
+        "note": "The A playlist tile once the look-up found the link is one video: it downloads that video, as the other tile does."
+      },
+      "all": {
+        "text": "All",
+        "note": "Option of a list's How many: download every entry of a list whose size isn't known yet."
+      },
+      "allN": {
+        "text": "All {count, number}",
+        "note": "Option or tile title: download every entry of a list. {count} is how many it has."
+      },
+      "firstN": {
+        "text": "First {count, number}",
+        "note": "Option or tile title: download the list's first {count} entries."
+      },
+      "more": {
+        "text": "More ways: {tile}",
+        "note": "Name, for screen readers, of the ▾ beside a tile of the add bar, which opens How many and Add without starting. {tile} is the tile's own title."
+      },
+      "howMany": {
+        "text": "How many from this {kind, select, playlist {playlist} album {album} mix {Mix} uploads {channel} liked {liked videos} watch_later {list of videos to watch later} channel {channel} tab {channel} search {search results} show {show} feed {feed} gallery {gallery} post {post} other {playlist}}",
+        "note": "Title of the popover that asks how many entries of a list to download. {kind} is the list's type."
+      },
+      "sizeKnown": {
+        "text": "It has {count, plural, one {# {word, select, tracks {track} posts {post} items {item} other {video}}} other {# {word, select, tracks {tracks} posts {posts} items {items} other {videos}}}}.",
+        "note": "Line under How many: how many entries the list has. {word} is what its site calls them."
+      },
+      "sizeUnknown": {
+        "text": "Its size isn't known yet.",
+        "note": "Line under How many while the list's look-up hasn't counted it."
+      },
+      "anyNumber": {
+        "text": "Any number",
+        "note": "Placeholder of the field in How many where the person types how many entries to download."
+      },
+      "howManyLabel": {
+        "text": "How many {word, select, tracks {tracks} posts {posts} items {items} other {videos}}",
+        "note": "Name, for screen readers, of How many's number field. {word} is what the list's site calls its entries."
+      },
+      "chooseFirst": {
+        "text": "Choose first…",
+        "note": "Tile under the add bar's download tiles: opens the link's choices (a list's entries, a video's formats) in the side pane before anything starts."
+      },
+      "chooseFirstHint": {
+        "text": "Pick what to download, its formats and files, before anything starts. Enter in the box does it too.",
+        "note": "Hint of Choose first…, naming that Enter in the link box opens it as well."
+      },
+      "itsFormats": {
+        "text": "This {word, select, tracks {track} posts {post} items {item} other {video}}'s formats",
+        "note": "Option of Choose first… on a link to a video inside a list: choose the video's own quality, sound and files."
+      },
+      "itsFormatsHint": {
+        "text": "Its quality, sound and files",
+        "note": "Line under This video's formats."
+      },
+      "pickFrom": {
+        "text": "Pick from the {kind, select, playlist {playlist} album {album} mix {Mix} uploads {channel} liked {liked videos} watch_later {list of videos to watch later} channel {channel} tab {channel} search {search results} show {show} feed {feed} gallery {gallery} post {post} other {playlist}}",
+        "note": "Option of Choose first… on a link to a video inside a list: open the list to tick which entries to download. {kind} is the list's type."
+      },
+      "pickFromHint": {
+        "text": "Tick which of its {word, select, tracks {tracks} posts {posts} items {items} other {videos}} to download",
+        "note": "Line under Pick from the playlist. {word} is what the list's site calls its entries."
+      }
+    },
+    "does": {
+      "item": {
+        "text": "Download: this one",
+        "note": "Line under the add bar's tiles saying what Download will do: download the one video or file the link is."
+      },
+      "had": {
+        "text": "You have it: Download again makes another copy",
+        "note": "Line under the tiles when the library already has the link's video."
+      },
+      "inDownloads": {
+        "text": "Already in Downloads: Download again adds another copy",
+        "note": "Line under the tiles when the link's video is already in the Downloads list (waiting, downloading or paused): the Download again button adds a second copy."
+      },
+      "list": {
+        "text": "Download: {does}",
+        "note": "Line under the tiles for a list: what Download will take of it. {does} is one of the list phrases, such as 'the first 100 of 300 (All 300 in its ▾)'."
+      },
+      "listAll": {
+        "text": "all {total, number}",
+        "note": "Phrase inside the line under the tiles: Download takes every entry of the list. Starts lowercase; it follows 'Download:'."
+      },
+      "listFirstOf": {
+        "text": "the first {kept, number} of {total, number} (All {total, number} in its ▾)",
+        "note": "Phrase inside the line under the tiles: Download keeps the list's first entries, up to the load limit, and the ▾ beside it offers all of them. Starts lowercase; ▾ is the arrow beside the tile."
+      },
+      "listFirst": {
+        "text": "the first {kept, number}",
+        "note": "Phrase inside the line under the tiles: Download keeps the list's first {kept} entries; its size isn't known."
+      },
+      "listFirstSome": {
+        "text": "its first {word, select, tracks {tracks} posts {posts} items {items} other {videos}}",
+        "note": "Phrase inside the line under the tiles before the link is looked up, when how many of the list Download keeps isn't known yet: it keeps the list's first entries. {word} is what the list holds. Starts lowercase; follows 'Download: '."
+      },
+      "listUpTo": {
+        "text": "up to the first {limit, number}",
+        "note": "Phrase inside the line under the tiles before the list's look-up has counted it: Download keeps at most its first {limit} entries."
+      },
+      "listWhole": {
+        "text": "the whole list",
+        "note": "Phrase inside the line under the tiles, where the person's how many takes every entry."
+      },
+      "both": {
+        "text": "This {word, select, tracks {track} posts {post} items {item} other {video}}: just this one · {list}: {does}",
+        "note": "Line under the two tiles of a link to a video inside a list: what each tile takes. {list} is the second tile's title, such as 'The playlist'; {does} a list phrase, such as 'the first 100 of 300 (All 300 in its ▾)'."
+      },
+      "unsaid": {
+        "text": "Not known yet if it's a list: {images, select, yes {One item takes one (a gallery's first) · A gallery takes} other {One video takes one (a list's first) · A playlist takes}} {all, select, yes {all of it} no {up to the first {limit, number}} other {its first ones}}",
+        "note": "Line under the two tiles of a link that doesn't say whether it is a video or a list, before its look-up answers. {images} is yes when the link looks like a gallery of images, which then reads 'item' and 'gallery'. {all} is yes when the second tile takes every entry, no when it takes up to the first {limit}, and unknown before the paste is looked up, when how many isn't known yet."
+      },
+      "unsaidList": {
+        "text": "It's a list: the first tile takes one · the second {does}",
+        "note": "Line under the two tiles once the look-up found the link is a list. {does} is a list phrase, such as 'all 24'."
+      },
+      "unsaidItem": {
+        "text": "One video: both tiles download it",
+        "note": "Line under the two tiles once the look-up found the link is one video."
+      },
+      "several": {
+        "text": "Download looks up these {count, plural, one {# link} other {# links}} and starts them",
+        "note": "Line under the tiles when several links are typed in the box."
+      },
+      "missing": {
+        "text": "Download leaves it in Needs you until you pick what to make of it",
+        "note": "Line under the tiles when the look-up found the link has none of what the profile makes, such as no video; the card above offers the fix."
+      }
+    },
+    "card": {
+      "label": {
+        "text": "Pasted link",
+        "note": "Name, for screen readers, of the card above the add bar's tiles that shows what the pasted link is."
+      },
+      "inList": {
+        "text": "In the {kind, select, playlist {playlist} album {album} mix {Mix} uploads {channel} liked {liked videos} watch_later {list of videos to watch later} channel {channel} tab {channel} search {search results} show {show} feed {feed} gallery {gallery} post {post} other {playlist}} {title}{hasTotal, select, yes { · {total, plural, one {# {word, select, tracks {track} posts {post} items {item} other {video}}} other {# {word, select, tracks {tracks} posts {posts} items {items} other {videos}}}}} other {}}{had, plural, =0 {} other {{all, select, yes {, you have all {had, number}} other {, you have {had, number}}}}}",
+        "note": "Line on the card of a link to a video inside a list: the list it is in, its title and size, and how many of it the person already has."
+      },
+      "inMix": {
+        "text": "In {title}{hasTotal, select, yes { · {total, plural, one {# {word, select, tracks {track} posts {post} items {item} other {video}}} other {# {word, select, tracks {tracks} posts {posts} items {items} other {videos}}}}} other {}}{had, plural, =0 {} other {{all, select, yes {, you have all {had, number}} other {, you have {had, number}}}}}",
+        "note": "Line on the card of a link to a video inside a Mix, a list the site builds from that video, whose title already says Mix, such as \"Mix - Rick Astley - Never Gonna Give You Up\": the Mix's title, its size, and how many of it the person already has. Keep the title as given, which may also be \"My Mix\"; don't add the word Mix."
+      },
+      "useProfile": {
+        "text": "Use {profile}",
+        "note": "Button on the card when the link has none of what the profile makes: switch this download to the profile named, which fits what it has. Starts nothing."
+      },
+      "useKind": {
+        "text": "Download {kind} instead",
+        "note": "Button on the card when the link has none of the kind the download asks for: download what it has instead, such as sound. Starts nothing."
       }
     }
   },
@@ -2028,8 +2238,8 @@
       "note": "Accessible name of the checkbox of one pasted link, to untick it. {link} is the link's web address or title."
     },
     "doorName": {
-      "text": "Choose from the {kind, select, mix {Mix} uploads {channel} channel {channel} tab {channel} playlist {playlist} album {album} search {search results} show {show} feed {feed} gallery {gallery} other {playlist}} “{title}”: {figure}",
-      "note": "Accessible name (read by screen readers) of the small figure button on a pasted list's row, which opens the list to choose its entries. {kind} is the type of list (Mix, channel, playlist, album, search results, show, feed, gallery), {title} the list's title, and {figure} the figure the button shows, such as '20 of 24' or 'All 24'."
+      "text": "Choose from the {kind, select, playlist {playlist} album {album} mix {Mix} uploads {channel} liked {liked videos} watch_later {list of videos to watch later} channel {channel} tab {channel} search {search results} show {show} feed {feed} gallery {gallery} post {post} other {playlist}} “{title}”: {figure}",
+      "note": "Accessible name (read by screen readers) of the small figure button on a pasted list's row, which opens the list to choose its entries. {kind} is the type of list (Mix, channel, playlist, album, liked videos, search results, show, feed, gallery, post and so on), worded as in 'Open the …', {title} the list's title, and {figure} the figure the button shows, such as '20 of 24' or 'All 24'."
     },
     "door": {
       "text": "{all, select, yes {All {of, number}} other {{takes, number} of {of, number}}}",
@@ -2218,6 +2428,14 @@
       "text": "{count, plural, one {# line has no link} other {# lines have no link}}",
       "note": "Warning that some lines of the pasted text contain no link and are ignored. {count} is the number of such lines."
     },
+    "had": {
+      "text": "you have {count, plural, one {# of them} other {# of them}}",
+      "note": "Part of the Several links window's summary line, after the count of links found: how many of those links lead to something the person has already downloaded. {count} is how many. Starts lowercase: it follows a middle dot."
+    },
+    "inDownloads": {
+      "text": "{count, plural, one {# already in Downloads} other {# already in Downloads}}",
+      "note": "Part of the Several links window's summary line: how many of the links found are already in the Downloads list (waiting, downloading or paused). {count} is how many."
+    },
     "sorting": {
       "text": "Finding the site of each link…",
       "note": "Progress message shown while the app works out which website each link belongs to, so it can group them. Ends with an ellipsis."
@@ -2312,6 +2530,10 @@
     }
   },
   "toast": {
+    "inDownloads": {
+      "text": "Not changed: that video is already in Downloads",
+      "note": "Brief pop-up when a change to a download, such as its profile or whether it takes a video or its whole list, was not made because the download would then make a second copy of a video another download in the Downloads list already makes. A Show button beside it opens that other download; a Download again button makes the second copy all the same."
+    },
     "added": {
       "text": "{count, plural, one {Added # download} other {Added # downloads}}",
       "note": "Brief pop-up confirming downloads were added to the queue. {count} is the number of downloads."
@@ -3156,6 +3378,36 @@
         "note": "Name of a generic step in a download's list of steps: some other processing of the downloaded files, when no more exact name applies."
       }
     },
+    "output": {
+      "subtitles": {
+        "text": "Write the subtitle files",
+        "note": "Name of one step in a download's list of steps: a download's subtitles are written as separate files beside the media."
+      },
+      "thumbnail": {
+        "text": "Make the thumbnail",
+        "note": "Name of one step in a download's list of steps: the download's cover picture is made as a JPEG file beside the media."
+      },
+      "description": {
+        "text": "Write the description",
+        "note": "Name of one step in a download's list of steps: the item's description is written as a text file beside the media."
+      },
+      "metadata": {
+        "text": "Write the info file for media servers",
+        "note": "Name of one step in a download's list of steps: an NFO file with the item's details, which media servers read, is written beside the media."
+      },
+      "list_files": {
+        "text": "Make the list's own files",
+        "note": "Name of one step in a download's list of steps: the files that belong to a whole list, such as its info file or its picture, are made."
+      },
+      "list_nfo": {
+        "text": "Write the list's info file",
+        "note": "Name of one step in a download's list of steps: the NFO file with a whole list's details, which media servers read, is written in the list's folder."
+      },
+      "list_image": {
+        "text": "Make the list's image",
+        "note": "Name of one step in a download's list of steps: the image that belongs to a whole list is made as a JPEG file in the list's folder."
+      }
+    },
     "convertPictureTo": {
       "text": "Convert the picture to {to}",
       "note": "Name of one step in a download's list of steps: the video picture is converted to a codec. {to} is a codec name such as H.264 or AV1."
@@ -3405,13 +3657,17 @@
         "text": "It has {has}.",
         "note": "Second line of the question asked when a link has none of the kind the download asks for. {has} lists what the link does have, such as sound only or images and files."
       },
+      "entriesHas": {
+        "text": "{count, plural, one {It has {has}.} other {They have {has}.}}",
+        "note": "Second line of the question asked once about a list's entries that have none of the kind the download asks for, under \"3 of these have no sound\". {count} is how many entries; {has} lists what they do have, such as a picture, or images and files."
+      },
       "asksProfile": {
         "text": "Download it with another profile:",
         "note": "Third part of the line under a question asked when a link has none of the kind the download's profile asks for: the person picks another profile, for this download only."
       },
       "entriesTitle": {
         "text": "{count, plural, one {# of these has} other {# of these have}} no {kind}",
-        "note": "Title of the question asked once about a list's entries that have none of the kind the download's profile asks for. {count} is how many entries; {kind} is the kind, such as video or sound."
+        "note": "Title of the question asked once about a list's entries that have none of the kind the download's profile asks for. {count} is how many entries; {kind} is what they lack, such as video, or sound for videos with no sound."
       },
       "asksEntries": {
         "text": "Download them with another profile, or skip them:",
@@ -3578,9 +3834,13 @@
       "text": "Add without starting",
       "note": "Menu item that adds the download to the list without starting it, leaving it paused."
     },
-    "asks": {
-      "text": "This download asks {count, plural, one {# choice} other {# choices}}. {count, plural, one {It is filled with its suggestion: change it} other {Each is filled with its suggestion: change any}}, then Download.",
-      "note": "Intro sentence of a download review: how many options need a choice. # is a count. Says each is prefilled with a suggestion and can be changed, then to press the Download button."
+    "pickQuality": {
+      "text": "Pick a quality, then Download.",
+      "note": "The one line at the top of a download's question when it shows the quality grid: pick a format in it, then press the Download button. Every other choice is already filled with a suggestion."
+    },
+    "checkChoices": {
+      "text": "Check the choices, then Download.",
+      "note": "The one line at the top of a download's question that shows no quality grid: look over the choices below, each already filled with a suggestion, then press the Download button."
     },
     "repickedBy": {
       "text": "{name} changed, so the formats were picked again",
@@ -3593,24 +3853,6 @@
     "backToPaste": {
       "text": "Back to the paste",
       "note": "Button returning to the screen where the person pasted several links."
-    },
-    "progress": {
-      "name": {
-        "text": "Where you are in this download's choices",
-        "note": "Accessible name of the progress bar pinned above the choices of a download that asks several things; a screen reader says it with the value text. The bar shows how far the person is through the choices asked."
-      },
-      "at": {
-        "text": "Choice {n} of {total}",
-        "note": "Spoken and shown position in the pinned progress bar of a download's asked choices. {n} is the choice the person is on, counting from 1; {total} how many choices are asked."
-      },
-      "total": {
-        "text": "{total} choices",
-        "note": "Position text of the pinned progress bar when the person is on no choice yet. {total} is how many choices are asked."
-      },
-      "changed": {
-        "text": "{count, plural, =0 {none changed} other {# changed}}",
-        "note": "Second part of the progress bar's text, after a middle dot: how many of the asked choices the person has changed from the suggestion. {count} is that number; none changed when it is 0."
-      }
     }
   },
   "set": {
@@ -3621,6 +3863,10 @@
     "resume": {
       "text": "{count, plural, other {Resume #}}",
       "note": "Button or menu item that continues a group of paused downloads. # is how many downloads it affects."
+    },
+    "resume_add": {
+      "text": "{count, plural, one {Resume} other {Resume the # added together}}",
+      "note": "Button on a download paused together with the other downloads added in the same step (pasted together, or a list's entries); starts all of them. {count} is how many it starts, this one included: with one, it is a plain Resume."
     },
     "start_now": {
       "text": "{count, plural, other {Start # now}}",
@@ -3699,6 +3945,52 @@
     "back": {
       "text": "Back",
       "note": "Button that closes the question about starting downloads without starting them and returns to the previous screen."
+    },
+    "paused": {
+      "known": {
+        "text": "{count, plural, one {Add # download paused?} other {Add # downloads paused?}}",
+        "note": "Question title in a confirmation before adding downloads that will wait paused, without starting (as Add without starting does). # is the exact number of downloads about to be added."
+      },
+      "upTo": {
+        "text": "{count, plural, one {Add up to # download paused?} other {Add up to # downloads paused?}}",
+        "note": "Question title in a confirmation before adding downloads that will wait paused, without starting. # is the largest number of downloads that could be added; the real number may be lower."
+      },
+      "unknown": {
+        "text": "Add an unknown number of downloads paused?",
+        "note": "Question title in a confirmation before adding downloads that will wait paused, without starting, when the app cannot tell how many."
+      },
+      "knownFrom": {
+        "text": "{count, plural, one {Add # download from {about} paused?} other {Add # downloads from {about} paused?}}",
+        "note": "Question title in a confirmation before adding downloads from one source that will wait paused, without starting. # is the number of downloads; {about} is the name of the link or video they come from."
+      },
+      "upToFrom": {
+        "text": "{count, plural, one {Add up to # download from {about} paused?} other {Add up to # downloads from {about} paused?}}",
+        "note": "Question title in a confirmation before adding downloads from one source that will wait paused, without starting. # is the largest possible number; {about} is the name of the link or video they come from."
+      },
+      "unknownFrom": {
+        "text": "Add an unknown number of downloads from {about} paused?",
+        "note": "Question title in a confirmation before adding downloads from one source that will wait paused, when the number is not known. {about} is the name of the link or video they come from."
+      },
+      "many": {
+        "text": "Arroxy asks before adding this many downloads at once.",
+        "note": "Explanation under a confirmation question: the app always asks first when a very large number of downloads would be added at once, even paused."
+      },
+      "notCounted": {
+        "text": "Arroxy can't count them before they're added.",
+        "note": "Explanation under a confirmation question: the app cannot know the number of downloads before they are added, so it asks first."
+      },
+      "listTitle": {
+        "text": "{count, plural, one {# {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}} is days of downloading. Add all of them paused?} other {# {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}} is days of downloading. Add all of them paused?}}",
+        "note": "Question heading before adding a very large list whose downloads will wait paused, without starting. {count} is the number of entries. Ends with a question asking to add all of them paused. {entryWord} picks the noun for what the list holds (videos, tracks, posts, items), worded inside this sentence; each branch words it in the form {count} needs."
+      },
+      "all": {
+        "text": "Add all {count, number} paused",
+        "note": "Button in the confirmation for a huge list whose downloads will wait paused: add every entry without starting it. {count} is the number of entries."
+      },
+      "yes": {
+        "text": "Add them paused",
+        "note": "Button that confirms the question about adding several downloads that will wait paused: yes, add them without starting them."
+      }
     }
   },
   "confirm": {
@@ -3900,6 +4192,10 @@
       "no_sound": {
         "text": "The best picture the site serves, with no sound.",
         "note": "Line under the name of the built-in profile Video without sound in Profiles, saying what it makes."
+      },
+      "av1": {
+        "text": "Smaller files in AV1, at your default height. Converted where the site has none, which takes a while. Some devices can't play AV1.",
+        "note": "Line under the name of the built-in profile AV1 video in Profiles, saying what it makes: the video in the AV1 format, converted into it when the site doesn't offer it, which makes smaller files that not every device plays. AV1 is a video format's name and stays as written."
       }
     },
     "whatEdited": {
@@ -3964,10 +4260,6 @@
       "text": "{count, plural, one {Remembered for # site: {sites}} other {Remembered for # sites: {sites}}}",
       "note": "Line on a profile's page saying which websites keep this profile for their links. {sites} lists the websites, such as instagram.com and pinterest.com."
     },
-    "yourRule": {
-      "text": "New downloads use your profile, unless the add bar picks one for them or their site remembers one.",
-      "note": "Line on the page of the person's own profile, the one new downloads use: a profile picked on the add bar, or one a website keeps, comes first."
-    },
     "removeSitesTitleDelete": {
       "text": "Delete {name}?",
       "note": "Title of the dialog that asks before deleting a profile some websites keep. {name} is the profile's name."
@@ -3989,8 +4281,8 @@
       "note": "Line saying how many of the person's devices use this profile for new downloads, for example a phone and a computer. # is a count."
     },
     "versions": {
-      "text": "Downloads already in the list keep the choices they started with. A download's Choices tab can move it to these.",
-      "note": "Explanation that downloads already in the list keep their original options; a download's Choices tab can switch it to the profile's current ones."
+      "text": "Downloads already added keep their choices.",
+      "note": "Line under a profile's choices: downloads already in the list keep the choices they started with when the profile changes."
     },
     "action": {
       "reset_profile": {
@@ -4058,6 +4350,11 @@
         "note": "Name of the Settings section in the side navigation for options about downloading, such as profile, speed and conversion.",
         "limit": 15
       },
+      "library": {
+        "text": "Library",
+        "note": "Name of the Settings section in the side navigation for options about the library: everything Arroxy has downloaded, kept after it leaves the download list. Holds the folders Arroxy looks in for moved files.",
+        "limit": 15
+      },
       "network": {
         "text": "Network",
         "note": "Name of the Settings section in the side navigation for how the app connects to the internet: direct or proxy, torrents."
@@ -4091,13 +4388,21 @@
       }
     },
     "zoomHint": {
-      "text": "Ctrl or ⌘ with + and − changes it anywhere in Arroxy.",
-      "note": "Explanatory line under the text-size option. It says keyboard zoom keys work in every screen. Ctrl or the Command key plus the plus and minus keys."
+      "text": "{primary} with + and − changes it anywhere in Arroxy.",
+      "note": "Explanatory line under the text-size option. It says keyboard zoom keys work in every screen. {primary} is the main modifier key as this computer names it: Ctrl, or ⌘ (Command) on a Mac; hold it and press the plus or minus key."
     },
     "languageSystem": {
       "text": "Like the system",
       "note": "Choice in the language list: use the same language as the operating system. Same words as the theme choice but about language.",
       "limit": 25
+    },
+    "languageUnfetched": {
+      "text": "Arroxy couldn't fetch its {language} words, so it shows {shown}.",
+      "note": "Note under the Language setting, in Settings and on the first-start screen, when the app has a translation for the language asked for but couldn't download it (for example the phone web app on a poor network). {language} is that language's name, for example German; {shown} is the language shown instead, usually English. A Try again button follows it."
+    },
+    "languageRetry": {
+      "text": "Try again",
+      "note": "Link-style button after the note that the language's words couldn't be fetched: it fetches them again and, if they arrive, shows the app in that language."
     },
     "languageUnsupported": {
       "text": "Arroxy has no {language} words yet, so it shows {shown}.",
@@ -4193,6 +4498,10 @@
       "text": "A system notification when a download waits for your answer or a fix, or a tool can't be set up.",
       "note": "Explanatory line under the notifications switch. Lists when a notification appears: a download waits for an answer or a fix, or a helper tool fails to set up."
     },
+    "notificationsMacAsks": {
+      "text": "macOS asks you to allow them the first time; if you said no, allow Arroxy in System Settings.",
+      "note": "Sentence after the notifications switch's explanatory line on macOS, above an Open System Settings button: macOS asks permission at the first notification, and System Settings is where to allow it after refusing. System Settings is the name of macOS's settings app."
+    },
     "clipboardWatchHint": {
       "text": "A link you copy in another app is put in the box for new downloads, ready to look up.",
       "note": "Explanatory line under the copied-links switch. The copied link is put in the box for new downloads, ready to be looked up."
@@ -4225,6 +4534,10 @@
       "elsewhere": {
         "text": "A terminal runs another {arroxy} first, at {where}, which Arroxy leaves alone. To use this Arroxy's command instead, remove that one, then open Settings again and choose Install.",
         "note": "Status: another program with the same command name {arroxy} comes first in the terminal, at {where} (a path). The app leaves it alone; the person must remove it, reopen Settings and press Install."
+      },
+      "by_package": {
+        "text": "A terminal runs this Arroxy's {arroxy} from {where}. The package you installed Arroxy with put it there, and uninstalling Arroxy removes it.",
+        "note": "Status of the terminal command: a package manager, such as Homebrew, put this app's own command {arroxy} at {where} (a path) when it installed the app, and removes it when it uninstalls the app. The app offers no Install or Remove for it."
       },
       "unknown": {
         "text": "Arroxy can't tell whether a new terminal finds it.",
@@ -4346,8 +4659,8 @@
       "note": "Heading of the Settings group about how the app reaches the internet, direct or through a proxy."
     },
     "connectionHint": {
-      "text": "Every site, sign-ins and Arroxy's own updates go the same way.",
-      "note": "Explanatory line under the connection heading: every site, sign-ins and the app's own updates all use the chosen route."
+      "text": "For downloads, sign-ins and updates.",
+      "note": "Explanatory line under the connection heading: the chosen route is used for downloads, sign-ins and the app's own updates."
     },
     "system": {
       "text": "Like this computer",
@@ -4419,17 +4732,13 @@
         "note": "Same as the update command lead-in, but first asks to quit the app. Introduces a terminal command shown right after."
       }
     },
-    "upToDate": {
-      "text": "Up to date.",
-      "note": "Status line: the app is already the newest version."
-    },
     "tools": {
       "text": "Tools Arroxy uses",
       "note": "Heading of the Settings group listing helper programs the app uses for downloading and converting, such as yt-dlp and FFmpeg."
     },
     "toolsHint": {
-      "text": "Arroxy sets these up and keeps them up to date by itself, unless you run your own.",
-      "note": "Explanatory line under the tools heading: the app sets up and updates these itself, unless the person uses their own copies."
+      "text": "Arroxy keeps these up to date unless you choose your own.",
+      "note": "Explanatory line under the tools heading: the app keeps these tools up to date itself, unless the person picks their own copies."
     },
     "toolVersion": {
       "text": "Version {version}",
@@ -4494,6 +4803,34 @@
     "other": {
       "text": "Other",
       "note": "Heading of a Settings group for options that fit no other group."
+    },
+    "movedFiles": {
+      "text": "Moved files",
+      "note": "Heading of a Settings group about finding downloaded files again after the person, or another app, moved or renamed them."
+    },
+    "lookInHint": {
+      "text": "When a file Arroxy made is moved or renamed, Arroxy looks for it in these folders and in the folders it downloads into. When you use Point at the file on a moved file, its folder is added here.",
+      "note": "Line under the setting listing the folders Arroxy looks in for moved files. \"Point at the file\" is the button on a missing file that lets the person pick where it is now: write it as the app labels that button."
+    },
+    "lookInAdd": {
+      "text": "Add folder…",
+      "note": "Button that opens a folder picker to add a folder Arroxy looks in for moved files."
+    },
+    "lookInAddTitle": {
+      "text": "Add a folder to look in",
+      "note": "Title of the folder picker opened by the Add folder button for moved files; in a browser, also the label of its confirm button."
+    },
+    "lookInNone": {
+      "text": "No folders yet.",
+      "note": "Shown in place of the list of folders Arroxy looks in for moved files while the person has added none."
+    },
+    "lookInRemoveShort": {
+      "text": "Remove",
+      "note": "Button beside one folder in the list of folders Arroxy looks in for moved files: stops looking there. The folder and its files are untouched."
+    },
+    "lookInRemove": {
+      "text": "Remove {folder}",
+      "note": "Screen-reader name of the Remove button beside a folder Arroxy looks in for moved files. {folder} is the folder's path or name. Not visible."
     },
     "notBuilt": {
       "text": "Coming in a later version.",
@@ -4655,11 +4992,11 @@
     },
     "askVote": {
       "text": "Ask before sending a vote",
-      "note": "Name of a switch in Settings, in the Privacy group. On, a vote for a coming feature is sent only after the person says yes to what it carries; off, a click on a thumb sends the vote at once."
+      "note": "Name of a switch in Settings, in the Privacy group. On, a vote for a coming feature, or a request for a translation into a language the app lacks, is sent only after the person says yes to what it carries; off, one click sends it at once."
     },
     "askVoteHint": {
-      "text": "On: a vote for a coming feature is sent only after you say yes to what it carries. Off: a click on its thumb sends the vote at once.",
-      "note": "Hint under the Ask before sending a vote switch in Settings, in the Privacy group. Explains what the switch does when it is on and when it is off."
+      "text": "Off: one click sends a vote at once.",
+      "note": "Hint under the Ask before sending a vote switch in Settings, in the Privacy group. The switch's name says what On does; this says what Off does: a vote for a coming feature or a language goes with one click, without asking first."
     },
     "siteKeySet": {
       "text": "Set",
@@ -4679,25 +5016,9 @@
     }
   },
   "sites": {
-    "intro": {
-      "text": "What Arroxy keeps for each site. A site's profile is its own setting: it is not part of the sign-in, so signing out never forgets it and forgetting it never signs out.",
-      "note": "First paragraph of the Sites screen. A profile is a saved set of download settings; a website can keep one for its links."
-    },
-    "yourProfile": {
-      "text": "Your profile · {profile}",
-      "note": "Choice in a website's profile menu: the website keeps no profile, so its links get the person's own. {profile} is that profile's name."
-    },
     "profileFor": {
       "text": "Profile for {site}",
       "note": "Accessible name of the menu that picks the profile a website's links get. {site} is the website's name."
-    },
-    "forget": {
-      "text": "Forget",
-      "note": "Button beside a website's profile: the website stops keeping it, so its links get the person's own profile."
-    },
-    "profileCaption": {
-      "text": "Profile",
-      "note": "Small label before a website's profile picker on the Sites screen, apart from its sign-in."
     },
     "forgetFor": {
       "text": "Forget the profile for {site}",
@@ -4719,16 +5040,12 @@
       "text": "{count, plural, one {{sites} forgot its profile} other {# sites forgot their profiles}}",
       "note": "Toast after websites forget the profile they kept, with an Undo action. {sites} names the website when there is one; {count} is how many."
     },
-    "noSignIn": {
-      "text": "no sign-in",
-      "note": "Small status under a website that keeps a profile but has no sign-in."
-    },
     "setFor": {
-      "text": "Set a profile for a site…",
-      "note": "Button under the Sites list that opens a small form to pick the profile a website's links get. The ellipsis means a form follows."
+      "text": "Give a site a profile…",
+      "note": "Button on the Sites screen that opens a small form to pick the profile a website's links get. The ellipsis means a form follows."
     },
     "setTitle": {
-      "text": "Set a profile for a site",
+      "text": "Give a site a profile",
       "note": "Title of the small form that picks the profile a website's links get."
     },
     "setHint": {
@@ -4751,9 +5068,9 @@
       "text": "No site Arroxy knows by that name or link.",
       "note": "Error under the form's field when what was typed names no website."
     },
-    "footnote": {
-      "text": "A row is a site with a sign-in or a profile. Set a profile for a site takes a link or a site's name. Sign in to another site in Explore.",
-      "note": "Small note under the Sites list."
+    "default": {
+      "text": "Default ({value})",
+      "note": "First option in a website's pickers on the Sites screen (its profile, where its sign-in comes from, when its downloads use it): the website follows what applies to every site. {value} is that value, such as a profile's name or Explore."
     }
   },
   "signIns": {
@@ -4844,24 +5161,16 @@
       }
     },
     "sources": {
-      "text": "Where sign-ins come from…",
-      "note": "Button on the Sign-ins screen that opens settings for where sign-ins come from, for all sites. The ellipsis means a dialog follows."
+      "text": "Sign-in options…",
+      "note": "Button at the top of the Sites screen that opens the settings for every site's sign-in: where sign-ins come from and when downloads use them. The ellipsis means a dialog follows."
     },
     "sourcesTitle": {
-      "text": "Where sign-ins come from",
-      "note": "Title of the dialog choosing where sign-ins come from (Explore browser, cookies file, browser profile...). Same words as the button that opens it, without the ellipsis."
+      "text": "Sign-in options",
+      "note": "Title of the dialog with the settings for every site's sign-in (where sign-ins come from, when downloads use them). Same words as the button that opens it, without the ellipsis. Also heads Sites' settings in Settings' search results."
     },
     "sourcesHint": {
       "text": "For every site, unless you pick otherwise for one.",
       "note": "Short description under the dialog title: the choice applies to every site unless the person picks a different source for a single site."
-    },
-    "intro": {
-      "text": "Some videos download only when you're signed in. Sign in once and Arroxy uses it for that site. Use a spare account where you can: a site may block an account that downloads a lot.",
-      "note": "Paragraph on the Sites screen about sign-ins, after the screen's first paragraph: some videos need an account, one sign-in is reused for that site, and a spare account is advised because sites may block heavy downloaders."
-    },
-    "none": {
-      "text": "No sign-ins or site profiles yet.",
-      "note": "Empty-state line in the Sites list when the person has not signed in to any site and no site keeps a profile."
     },
     "another": {
       "text": "Sign in to another site…",
@@ -4890,10 +5199,6 @@
     "signedOut": {
       "text": "Signed out of {site}",
       "note": "Toast confirming the person has been signed out of a site; {site} is the website's name."
-    },
-    "likeEverySite": {
-      "text": "Same as every site: {mode}",
-      "note": "Option in a per-site source picker meaning 'use the global choice'. {mode} is the current global source name, e.g. Explore or Never sign in."
     },
     "useTitle": {
       "text": "Use your sign-in",
@@ -4927,10 +5232,6 @@
       "risk": {
         "text": "A site can limit or ban an account that downloads a lot. Arroxy spaces every signed-in request.",
         "note": "Warning under the choices of when the app uses the person's sign-in: websites may limit or ban an account that downloads a lot; the app spaces out signed-in requests."
-      },
-      "likeEverySite": {
-        "text": "Same as every site: {use}",
-        "note": "Option in a per-site picker meaning 'use the choice made for every site'. {use} is that choice in short words, e.g. only when required."
       },
       "short": {
         "needed": {
@@ -5029,6 +5330,46 @@
         "text": "Sign out",
         "note": "Button on a signed-in site row that removes the saved sign-in for that site."
       }
+    },
+    "signInTo": {
+      "text": "Sign in to a site…",
+      "note": "Button on the Sites screen that opens a searchable list of every website Arroxy can sign in to, each with its ways to sign in. The ellipsis means a list follows."
+    },
+    "signInToTitle": {
+      "text": "Sign in to a site",
+      "note": "Title of the searchable list of every website Arroxy can sign in to."
+    },
+    "spareAccount": {
+      "text": "Use a spare account where you can: a site may block an account that downloads a lot.",
+      "note": "Line under that list's title, before the person signs in: advice to sign in with a second account rather than their main one."
+    },
+    "findSite": {
+      "text": "Find a site",
+      "note": "Placeholder and accessible name of the search box in that list; it filters websites by name or address."
+    },
+    "noSiteMatches": {
+      "text": "No site matches.",
+      "note": "Shown in that list when the search matches no website."
+    },
+    "empty": {
+      "text": "No site has a sign-in or a profile of its own",
+      "note": "Empty-state heading on the Sites screen when the person has signed in to no website and gave no website its own source, sign-in use or profile."
+    },
+    "emptyHint": {
+      "text": "Sign in where a video needs an account. Give a site its own profile to download it differently.",
+      "note": "Line under that heading saying what the two buttons below it are for."
+    },
+    "optionsFor": {
+      "text": "Options for {site}",
+      "note": "Accessible name of the … button on a website's row on the Sites screen, which opens its sign-in options and its sign in and sign out buttons. {site} is the website's name."
+    },
+    "siteSource": {
+      "text": "Sign-in comes from",
+      "note": "Label above the picker, in a website's options on the Sites screen, choosing where that website's sign-in comes from; the chosen source reads after it."
+    },
+    "ownSource": {
+      "text": "sign-in from {source}",
+      "note": "Lowercase part of the small status line under a website on the Sites screen, after its sign-in state and a middle dot, when the person picked where that website's sign-in comes from. {source} is that source, such as Explore or cookies.txt file."
     }
   },
   "explore": {
@@ -5117,10 +5458,6 @@
       "text": "Download this page with {profile}",
       "note": "Tooltip on the Explore download button; {profile} is the name of the download profile (preset of options) used."
     },
-    "saidDetails": {
-      "text": "Details",
-      "note": "Small button or link beside a page problem message that reveals more technical details."
-    },
     "signingIn": {
       "text": "Sign in to {site} on this page. Arroxy picks up the sign-in by itself.",
       "note": "Banner shown while the person signs in to a site in Explore; {site} is the website's name. The app detects the sign-in without further action."
@@ -5186,6 +5523,388 @@
     "withChanges": {
       "text": "with one-time changes",
       "note": "Accessible label of a small dot on the download button telling that this download has one-time changes to the profile's options applied."
+    },
+    "view": {
+      "label": {
+        "text": "View",
+        "note": "Accessible name of the two-choice switch in the browser toolbar that picks how a page shows: in Arroxy's own view or as the site shows it."
+      },
+      "arroxy": {
+        "text": "Arroxy",
+        "note": "Name of the choice in the browser toolbar's view switch that shows a page in Arroxy's own view, with Arroxy's lists and controls. Arroxy is the app's name."
+      },
+      "original": {
+        "text": "Original",
+        "note": "Name of the choice in the browser toolbar's view switch that shows a page as the website itself draws it."
+      },
+      "arroxyHint": {
+        "text": "Show this page in Arroxy's own view",
+        "note": "Tooltip of the Arroxy choice in the browser toolbar's view switch."
+      },
+      "originalHint": {
+        "text": "Show the site's own page",
+        "note": "Tooltip of the Original choice in the browser toolbar's view switch."
+      },
+      "none": {
+        "text": "No Arroxy view of this page",
+        "note": "Accessible name and tooltip of the view switch in the browser toolbar while it is disabled because Arroxy has no view of the page being shown, such as a sign-up or account page."
+      },
+      "following": {
+        "text": "Following",
+        "note": "Name of the screen that lists the newest videos of the channels the person follows, in the rail of Arroxy's view and in the browser's home menu. Also its hidden heading."
+      },
+      "followingEmpty": {
+        "text": "Follow channels to see their new videos here",
+        "note": "Message on the empty Following screen, shown when the person follows no channel yet."
+      },
+      "railLabel": {
+        "text": "Arroxy view",
+        "note": "Accessible name of the navigation rail on the left of Arroxy's view of a site's pages, which holds Following, the followed channels and a search box."
+      },
+      "search": {
+        "text": "Search",
+        "note": "Accessible name and placeholder of the search box in the rail of Arroxy's view, which is disabled for now."
+      },
+      "channels": {
+        "text": "Channels",
+        "note": "Heading in the rail of Arroxy's view above the list of channels the person follows."
+      },
+      "gone": {
+        "text": "Gone",
+        "note": "Short word beside a followed channel in the rail that says the website no longer has that channel."
+      },
+      "checked": {
+        "text": "Checked {time}",
+        "note": "Line on the Following screen saying when the followed channels were last checked for new videos; {time} is a relative time such as '4 min ago'."
+      },
+      "refresh": {
+        "text": "Refresh",
+        "note": "Button on the Following screen that checks the followed channels for new videos now."
+      },
+      "showMore": {
+        "text": "Show more",
+        "note": "Button under a list of videos that reads the next rows from the website."
+      },
+      "loading": {
+        "text": "Loading…",
+        "note": "Hidden status read to screen reader users while a list of videos is being read from the website."
+      },
+      "nothing": {
+        "text": "Nothing to show here.",
+        "note": "Message under a page's header when the website shows no videos or results on it."
+      },
+      "results": {
+        "text": "Results for “{words}”",
+        "note": "Heading of a search results page in Arroxy's view; {words} is what was searched for."
+      },
+      "estimated": {
+        "text": "{count, plural, one {About # result} other {About # results}}",
+        "note": "Line under a search results heading: the website's estimate of how many results there are; # is that number."
+      },
+      "subscribers": {
+        "text": "{count, plural, one {# subscriber} other {# subscribers}}",
+        "note": "How many people subscribe to a channel; # is that number."
+      },
+      "videos": {
+        "text": "{count, plural, one {# video} other {# videos}}",
+        "note": "How many videos a playlist or channel holds; # is that number."
+      },
+      "views": {
+        "text": "{count, plural, one {# view} other {# views}}",
+        "note": "How many times a video was watched, in a row of a list of videos; # is that number."
+      },
+      "tab": {
+        "videos": {
+          "text": "Videos",
+          "note": "Name of the channel page shown under its header, in words (the channel's Videos page)."
+        }
+      },
+      "resultsList": {
+        "text": "Results",
+        "note": "Accessible name of the list of search results in Arroxy's view."
+      },
+      "videosList": {
+        "text": "Videos",
+        "note": "Accessible name of the list of a channel's or playlist's videos in Arroxy's view."
+      },
+      "live": {
+        "text": "Live",
+        "note": "Mark on the picture of a video that is a live stream right now."
+      },
+      "upcoming": {
+        "text": "Upcoming",
+        "note": "Word before the title of a video or stream that has not started yet."
+      },
+      "haveIt": {
+        "text": "Have it",
+        "note": "Mark at the start of a video's row in a list of a website's videos: Arroxy has already downloaded this video. Other rows say Downloading, In line or Paused there."
+      },
+      "rowMenu": {
+        "text": "Actions for {title}",
+        "note": "Accessible name of the menu button at the end of a video's row; {title} is the video's title."
+      },
+      "download": {
+        "text": "Download",
+        "note": "Menu item on a video's row in Arroxy's view that downloads the video."
+      },
+      "copyLink": {
+        "text": "Copy link",
+        "note": "Menu item on a video's row that copies the video's link to the clipboard."
+      },
+      "openOriginal": {
+        "text": "Open in Original",
+        "note": "Menu item or button that shows the link in the browser's Original view, the website's own page, instead of Arroxy's view."
+      },
+      "notDownloadable": {
+        "text": "Arroxy can't download this link.",
+        "note": "Short notice shown after the person picks Download on a row whose link Arroxy has nothing to download from."
+      },
+      "notFollowed": {
+        "text": "That didn't work. Try again.",
+        "note": "Short notice shown when following or unfollowing a channel failed."
+      },
+      "reload": {
+        "text": "Reload",
+        "note": "Button in a problem bar of Arroxy's view that reads the page from the website again."
+      },
+      "lookUp": {
+        "text": "Look it up",
+        "note": "Button in a problem bar of Arroxy's view that asks the downloader to look at the page's address, as the toolbar's Download does, when Arroxy can't read the page itself."
+      },
+      "problem": {
+        "private": {
+          "text": "This page is private or doesn't exist.",
+          "note": "Message in Arroxy's view when the website says a page, such as a playlist, does not exist or is private; Arroxy cannot tell which without signing in."
+        },
+        "empty": {
+          "text": "The site returned nothing for this page. It may be limiting requests; reload in a moment.",
+          "note": "Message in Arroxy's view when the website answered a page request with no content and Arroxy cannot tell why."
+        },
+        "unreadable": {
+          "text": "Arroxy can't read this page right now. The site changed it; an Arroxy update will fix it.",
+          "note": "Message in Arroxy's view when the website's page has changed in a way Arroxy's reader does not understand yet."
+        },
+        "route": {
+          "text": "Arroxy couldn't reach the site. Check the connection, then reload.",
+          "note": "Message in Arroxy's view when the request for a page failed because the computer or its proxy could not reach the website."
+        },
+        "partly": {
+          "text": "Some of this page couldn't be read.",
+          "note": "Quiet line above a list in Arroxy's view when some of the page was read and some of its items were not."
+        }
+      },
+      "searchUnavailable": {
+        "text": "Search isn't available here yet",
+        "note": "Short line under the disabled search box in the rail of Arroxy's view, saying why it can't be used: the app has no way to search the website from there yet."
+      }
+    },
+    "watch": {
+      "toolbarHint": {
+        "text": "Download this video with the choices under its player",
+        "note": "Tooltip on the Explore toolbar's Download button while a video's page shows in Arroxy's view: the button downloads the video with the choices made in the download options under the video player."
+      },
+      "player": {
+        "text": "Video player",
+        "note": "Name of the area of Arroxy's Watch screen where a video plays, for screen readers."
+      },
+      "gettingVideo": {
+        "text": "Getting the video…",
+        "note": "Shown over a video's picture on Arroxy's Watch screen while Arroxy asks the website for the video, before it can play."
+      },
+      "starts": {
+        "text": "Starts {time}",
+        "note": "Shown over a video's picture when it is a premiere or live stream that hasn't started; {time} is the website's own words for when, such as 'Tomorrow at 10:00'."
+      },
+      "notLookedUp": {
+        "text": "Arroxy couldn't get this video.",
+        "note": "Shown in place of a video's player on Arroxy's Watch screen when Arroxy could not ask for the video at all; the reasons follow, with Try again."
+      },
+      "cantPlay": {
+        "text": "Arroxy can't play this video here.",
+        "note": "Shown over a video's player when the video can't be played inside Arroxy, such as a live stream or a format the player can't read."
+      },
+      "cantPlayHint": {
+        "text": "Download it to watch it in your own player.",
+        "note": "Under 'Arroxy can't play this video here.': the Download button under the player still works."
+      },
+      "play": {
+        "text": "Play",
+        "note": "Button of the video player that starts the video."
+      },
+      "pause": {
+        "text": "Pause",
+        "note": "Button of the video player that pauses the video."
+      },
+      "seek": {
+        "text": "Position in the video",
+        "note": "Name of the video player's seek bar, for screen readers."
+      },
+      "live": {
+        "text": "Live",
+        "note": "Badge on the video player's bar while it plays a live stream; also what a screen reader hears of the seek bar at the live edge."
+      },
+      "behindLive": {
+        "text": "{behind} behind live",
+        "note": "The video player's time while a live stream plays behind its live edge: {behind} is how far behind, as minutes:seconds."
+      },
+      "goToLive": {
+        "text": "Go to live",
+        "note": "Button on the video player's bar, shown when a live stream plays behind its live edge: jumps to the live edge."
+      },
+      "time": {
+        "text": "{time} / {length}",
+        "note": "The video player's time: {time} is where the video is now and {length} how long it is, both as minutes:seconds."
+      },
+      "speed": {
+        "text": "Speed: {value}",
+        "note": "Name and hint of the video player's speed button; {value} is the speed chosen, such as 'Normal' or '1.5×'."
+      },
+      "speedHeading": {
+        "text": "Speed",
+        "note": "Heading of the video player's menu of playback speeds."
+      },
+      "speedNormal": {
+        "text": "Normal",
+        "note": "The video player's usual speed, in its speed menu."
+      },
+      "speedValue": {
+        "text": "{speed, number}×",
+        "note": "A playback speed in the video player's speed menu; {speed} is a number such as 1.5, × meaning 'times as fast'."
+      },
+      "captions": {
+        "text": "Captions: {value}",
+        "note": "Name and hint of the video player's captions button; {value} is the captions shown, such as 'Off' or 'English (auto-generated)'."
+      },
+      "captionsHeading": {
+        "text": "Captions",
+        "note": "Heading of the video player's menu of captions (subtitles) to show."
+      },
+      "captionsOff": {
+        "text": "Off",
+        "note": "In the video player's captions menu: show no captions."
+      },
+      "quality": {
+        "text": "Quality: {value}",
+        "note": "Name and hint of the video player's quality button; {value} is the quality chosen, such as 'Auto' or '720p'."
+      },
+      "qualityHeading": {
+        "text": "Quality",
+        "note": "Heading of the video player's menu of picture qualities."
+      },
+      "qualityAuto": {
+        "text": "Auto",
+        "note": "In the video player's quality menu: let the player choose the picture quality the connection allows."
+      },
+      "height": {
+        "text": "{height}p",
+        "note": "A picture quality in the video player's quality menu, by its height in pixels; {height} is a number such as 1080."
+      },
+      "pip": {
+        "text": "Picture in picture",
+        "note": "Button of the video player that plays the video in a small window that stays on top of others."
+      },
+      "pipOff": {
+        "text": "Leave picture in picture",
+        "note": "Button of the video player that brings the video back from its small window on top."
+      },
+      "full": {
+        "text": "Full screen",
+        "note": "Button of the video player that fills the screen with the video."
+      },
+      "fullOff": {
+        "text": "Leave full screen",
+        "note": "Button of the video player that ends full screen."
+      },
+      "download": {
+        "text": "Download options",
+        "note": "Name of the area under a video's player that holds Download, the profile it downloads with and how the download goes, for screen readers."
+      },
+      "more": {
+        "text": "Show more",
+        "note": "Button under a video's shortened description that shows all of it."
+      },
+      "less": {
+        "text": "Show less",
+        "note": "Button under a video's full description that shortens it again."
+      },
+      "chapters": {
+        "text": "Chapters",
+        "note": "Heading of a video's list of chapters on Arroxy's Watch screen; each moves the player to the chapter's start."
+      },
+      "related": {
+        "text": "Related videos",
+        "note": "Heading and name of the list of videos the website shows beside a video."
+      },
+      "playFailed": {
+        "text": "Arroxy couldn't start the video.",
+        "note": "Shown in place of a video's player when asking Arroxy's background service to play the video failed, such as when the connection to it dropped; Try again follows."
+      },
+      "tryAgain": {
+        "text": "Try again",
+        "note": "Button on Arroxy's Watch screen that asks for the video, or to play it, again after that failed."
+      },
+      "comments": {
+        "show": {
+          "text": "Show comments",
+          "note": "Button under a video's description on Arroxy's Watch screen that reads the video's comments from the website and shows them."
+        },
+        "hide": {
+          "text": "Hide comments",
+          "note": "Button on Arroxy's Watch screen that hides the video's comments shown under its description."
+        },
+        "heading": {
+          "text": "Comments",
+          "note": "Heading and name of the list of a video's comments on Arroxy's Watch screen."
+        },
+        "order": {
+          "text": "Order of comments",
+          "note": "Name, for screen readers, of the pair of buttons that choose the order of a video's comments: Top comments or Newest first."
+        },
+        "top": {
+          "text": "Top comments",
+          "note": "Button that shows a video's comments the website ranks highest first."
+        },
+        "newest": {
+          "text": "Newest first",
+          "note": "Button that shows a video's comments newest first."
+        },
+        "off": {
+          "text": "Comments are turned off",
+          "note": "Shown in place of a video's comments when the video's channel turned its comments off."
+        },
+        "none": {
+          "text": "No comments yet",
+          "note": "Shown in place of a video's comments when the website gave none."
+        },
+        "tryNow": {
+          "text": "Try now",
+          "note": "Button beside the reason a video's comments couldn't be read while the website asks Arroxy to wait before reading from it again; reads them again now."
+        },
+        "count": {
+          "text": "{count, plural, one {# comment} other {# comments}}",
+          "note": "How many comments a video has, as the website counts them, replies included; shown beside the choice of their order. # is that number."
+        },
+        "likes": {
+          "text": "{count, plural, one {# like} other {# likes}}",
+          "note": "How many people liked a comment; # is that number."
+        },
+        "replies": {
+          "text": "{count, plural, one {# reply} other {# replies}}",
+          "note": "How many replies a comment has; the replies themselves are not shown. # is that number."
+        },
+        "pinned": {
+          "text": "Pinned",
+          "note": "Small mark on a comment the video's channel pinned to the top."
+        },
+        "hearted": {
+          "text": "Hearted by the channel",
+          "note": "Small mark on a comment the video's channel gave a heart, its sign that it liked the comment."
+        },
+        "loading": {
+          "text": "Reading comments…",
+          "note": "Said to screen readers while a video's comments are read from the website."
+        }
+      }
     }
   },
   "startup": {
@@ -5850,6 +6569,10 @@
         "text": "No sound: tick a language.",
         "note": "Help text shown when no sound language is ticked, telling the person to tick at least one language to get audio."
       },
+      "withPicture": {
+        "text": "The sound comes with the picture.",
+        "note": "Help text in the Sound section of the format picker when the site serves the sound only inside the same file as the video picture, so there is no separate sound quality to pick here. Reassures that the download will have sound."
+      },
       "several": {
         "text": "Tick several to get each as its own sound track in one file.",
         "note": "Help sentence under the sound language list: ticking several languages puts each one as a separate selectable audio track inside a single file."
@@ -5942,12 +6665,12 @@
     },
     "picked": {
       "line": {
-        "text": "Picked: {what}{sized, select, yes { · {size}} other {}}",
-        "note": "Summary line of what is chosen to download. {what} is a description of the choice; if {sized} is yes, a dot and the estimated {size} follow. Starts the sentence."
+        "text": "{what}{sized, select, yes { · {size}} other {}}",
+        "note": "What Download will make, at the start of the question's footer beside the Download button, such as '1080p VP9, 1 sound track (Opus) · 57 kB'. {what} describes the picture, sound and subtitles picked; if {sized} is yes, a dot and the estimated {size} follow."
       },
       "nothing": {
-        "text": "Picked: nothing",
-        "note": "Summary line shown when nothing is chosen to download yet. Same start as the other 'Picked:' summary line."
+        "text": "Nothing picked",
+        "note": "Shown at the start of the question's footer, where it says what Download will make, when no picture, sound or subtitles are picked."
       },
       "sound": {
         "text": "{count, plural, one {# sound track} other {# sound tracks}} ({codec}{stable, select, yes {, stable volume} other {}})",
@@ -6058,16 +6781,16 @@
   },
   "chooser": {
     "paneOfList": {
-      "text": "Choose from the {kind, select, mix {Mix} uploads {channel} channel {channel} tab {channel} playlist {playlist} album {album} search {search results} show {show} feed {feed} gallery {gallery} other {playlist}}",
-      "note": "Title of the side pane for choosing entries from a list. {kind} is the type of list (Mix, channel, playlist, album, search results, show, feed, gallery). Reads 'Choose from the playlist'."
+      "text": "Choose from the {kind, select, playlist {playlist} album {album} mix {Mix} uploads {channel} liked {liked videos} watch_later {list of videos to watch later} channel {channel} tab {channel} search {search results} show {show} feed {feed} gallery {gallery} post {post} other {playlist}}",
+      "note": "Title of the side pane for choosing entries from a list. {kind} is the type of list (Mix, channel, playlist, album, liked videos, search results, show, feed, gallery, post and so on), worded as in 'Open the …'. Reads 'Choose from the playlist'."
     },
     "paneOfVideo": {
       "text": "Download this video",
       "note": "Title of the side pane for a single video's download choices."
     },
     "lookingUpList": {
-      "text": "Looking up the {kind, select, mix {Mix} uploads {channel} channel {channel} tab {channel} playlist {playlist} album {album} search {search results} show {show} feed {feed} gallery {gallery} other {playlist}}…",
-      "note": "Status shown while the site is being asked about a list. {kind} is the type of list (Mix, channel, playlist, album, search results, etc.). Ends with an ellipsis."
+      "text": "Looking up the {kind, select, playlist {playlist} album {album} mix {Mix} uploads {channel} liked {liked videos} watch_later {list of videos to watch later} channel {channel} tab {channel} search {search results} show {show} feed {feed} gallery {gallery} post {post} other {playlist}}…",
+      "note": "Status shown while the site is being asked about a list. {kind} is the type of list (Mix, channel, playlist, album, liked videos, search results and so on), worded as in 'Open the …'. Ends with an ellipsis."
     },
     "countingList": {
       "text": "Counting its {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}}",
@@ -6133,6 +6856,14 @@
       "text": "{count, plural, other {Untick the # shown}}",
       "note": "Menu item that unticks only the entries currently visible after filtering. {count} is how many are visible."
     },
+    "invert": {
+      "text": "Invert ticks, but the ones you have",
+      "note": "Menu item that ticks every unticked entry in the list and unticks every ticked one, the entries not listed yet included, leaving those already downloaded as they are."
+    },
+    "invertShown": {
+      "text": "{count, plural, other {Invert the # shown, but the ones you have}}",
+      "note": "Menu item that ticks the unticked and unticks the ticked among only the entries currently visible after filtering, leaving those already downloaded as they are. {count} is how many are visible."
+    },
     "rest": {
       "text": "{count, plural, one {The other {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}}} other {The other # {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}}}}",
       "note": "Row label for the group of entries not yet listed. {count} is how many. Reads 'The other 20 videos'. {entryWord} picks the noun for what the list holds (videos, tracks, posts, items), worded inside this sentence; each branch words it in the form {count} needs."
@@ -6144,6 +6875,18 @@
     "restUnknown": {
       "text": "The rest of the list",
       "note": "Row label for the unloaded remainder of a list whose size is not known yet."
+    },
+    "restUpTo": {
+      "text": "Up to {kept, number} of the other {count, number} {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}}",
+      "note": "Row label for the group of entries not yet listed when a how many keeps only some of them. {kept} is the most kept, {count} how many there are. Reads 'Up to 15 of the other 290 videos'. {entryWord} picks the noun for what the list holds (videos, tracks, posts, items), worded inside this sentence."
+    },
+    "restFromUpTo": {
+      "text": "{from}–{to}: up to {kept, number} of the other {count, number} {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}}",
+      "note": "Row label for a range of unlisted entries by position when a how many keeps only some of them. {from} and {to} are position numbers; {kept} the most kept; {count} how many there are. Reads '11–300: up to 15 of the other 290 videos'. {entryWord} picks the noun for what the list holds (videos, tracks, posts, items), worded inside this sentence."
+    },
+    "restUnknownUpTo": {
+      "text": "Up to {kept, number} of the rest of the list",
+      "note": "Row label for the unloaded remainder of a list whose size is not known yet, when a how many keeps only some of it. {kept} is the most kept."
     },
     "notListed": {
       "text": "not listed yet",
@@ -6392,33 +7135,20 @@
     }
   },
   "coming": {
-    "fold": {
-      "text": "Hide the Coming list",
-      "note": "Tooltip and accessible label of the Coming group's button while the group is open; pressing it folds the group."
-    },
-    "unfold": {
-      "text": "Show the Coming list",
-      "note": "Tooltip and accessible label of the Coming group's button while the group is folded; pressing it opens the group."
-    },
-    "menuLabel": {
-      "text": "Coming",
-      "note": "Accessible name of the menu that lists the planned features, opened from the sidebar's Coming icon while the sidebar is collapsed to icons.",
-      "limit": 15
-    },
     "stage": {
       "soon": {
         "text": "Soon",
-        "note": "Small label above the sidebar entries of one stage of the Coming group, and the name of that stage in the menu the collapsed sidebar's Coming icon opens. Features due in the release after this one. Short; a label, not a sentence. Must differ from the group's own name above it, Coming (nav.coming), and from the other stages, Planned and Later (coming.stage.*).",
+        "note": "Name of one stage in the menu the sidebar's Coming soon entry opens, above that stage's features. Features due in the release after this one. Short; a label, not a sentence. Must differ from the menu's own name, Coming soon (nav.coming), and from the other stages, Planned and Later (coming.stage.*).",
         "limit": 15
       },
       "planned": {
         "text": "Planned",
-        "note": "Small label above the sidebar entries of one stage of the Coming group, and the name of that stage in the menu the collapsed sidebar's Coming icon opens. Features committed for a later release than the next one. Short; a label, not a sentence. Must differ from the group's own name above it, Coming (nav.coming), and from the other stages, Soon and Later (coming.stage.*).",
+        "note": "Name of one stage in the menu the sidebar's Coming soon entry opens, above that stage's features. Features committed for a later release than the next one. Short; a label, not a sentence. Must differ from the menu's own name, Coming soon (nav.coming), and from the other stages, Soon and Later (coming.stage.*).",
         "limit": 15
       },
       "later": {
         "text": "Later",
-        "note": "Small label above the sidebar entries of one stage of the Coming group, and the name of that stage in the menu the collapsed sidebar's Coming icon opens. Features decided but with no release set. Short; a label, not a sentence. Must differ from the group's own name above it, Coming (nav.coming), and from the other stages, Soon and Planned (coming.stage.*).",
+        "note": "Name of one stage in the menu the sidebar's Coming soon entry opens, above that stage's features. Features decided but with no release set. Short; a label, not a sentence. Must differ from the menu's own name, Coming soon (nav.coming), and from the other stages, Soon and Planned (coming.stage.*).",
         "limit": 15
       }
     },
@@ -6485,7 +7215,7 @@
       },
       "chip": {
         "text": "Noted",
-        "note": "Brief confirmation that appears beside a coming feature in the sidebar for a few seconds after the person's vote for it was sent; the feature page's longer line is \"Noted. Thank you.\".",
+        "note": "Brief confirmation that appears for a few seconds after the person's vote was sent: beside a coming feature in the sidebar, or in place of the Ask for {language} button beside the note that the app has no translation into a language yet; the feature page's longer line is \"Noted. Thank you.\".",
         "limit": 12
       },
       "failed": {
@@ -6795,6 +7525,173 @@
     "filtered": {
       "text": "Filtered: “{query}”",
       "note": "Accessible name and hint of a closed search circle on a phone, where the list is filtered by what the person typed. {query} is that text, as typed."
+    }
+  },
+  "actionPane": {
+    "label": {
+      "text": "Act on a file",
+      "note": "Accessible name of the side pane where the person sets up an action on a downloaded file, such as trimming it or changing its file format."
+    },
+    "close": {
+      "text": "Close",
+      "note": "Accessible name of the button that closes the side pane of an action on a downloaded file, without doing the action."
+    },
+    "changeThisFile": {
+      "text": "Change this file",
+      "note": "Heading of a group in a finished download's menu: the actions under it change the downloaded file itself (the old file goes to the trash), unlike those above it, which make a new copy beside it."
+    },
+    "makeCopy": {
+      "text": "Make copy",
+      "note": "Main button of the side pane of an action on a downloaded file, when the action makes a new file beside the original and leaves the original as it is. A verb."
+    },
+    "changeFile": {
+      "text": "Change file",
+      "note": "Main button of the side pane of an action on a downloaded file, when the action changes the file itself and sends the old file to the trash. A verb."
+    },
+    "copyNote": {
+      "text": "Makes a copy beside {file}; {file} stays as it is.",
+      "note": "Footer line of the side pane of an action on a downloaded file: the action makes a new file next to the original. {file} is the original file's name."
+    },
+    "inPlaceNote": {
+      "text": "Changes this file; the old one goes to the trash.",
+      "note": "Footer line of the side pane of an action on a downloaded file: the action remakes the file itself, and the previous version is moved to the system's trash, where it can be restored."
+    },
+    "nothing": {
+      "text": "Nothing to change: the file already is what this makes.",
+      "note": "Shown in the side pane of an action on a downloaded file when the choices made would change nothing, so the main button is disabled."
+    },
+    "notNow": {
+      "being_made": {
+        "text": "Another change to this file is still being made.",
+        "note": "Footer line of the side pane of an action on a downloaded file, in place of what the action does, when the file changed since the pane opened and the main button is disabled: another task is remaking this same file right now."
+      },
+      "offline": {
+        "text": "The drive this file is on isn't connected.",
+        "note": "Footer line of the side pane of an action on a downloaded file, in place of what the action does, when the file changed since the pane opened and the main button is disabled: the file is on a drive or network location that is currently not connected."
+      },
+      "not_found": {
+        "text": "This file can't be found where it was saved.",
+        "note": "Footer line of the side pane of an action on a downloaded file, in place of what the action does, when the file changed since the pane opened and the main button is disabled: the saved file was moved or deleted outside the app."
+      },
+      "deleted": {
+        "text": "This file was removed.",
+        "note": "Footer line of the side pane of an action on a downloaded file, in place of what the action does, when the file changed since the pane opened and the main button is disabled: the file was removed on purpose, for example from within the app."
+      },
+      "removed": {
+        "text": "This download was removed.",
+        "note": "Footer line of the side pane of an action on a downloaded file, in place of what the action does, when the file changed since the pane opened and the main button is disabled: the finished download itself was removed from the app's list."
+      },
+      "not_offered": {
+        "text": "This no longer applies to the file.",
+        "note": "Footer line of the side pane of an action on a downloaded file, in place of what the action does, when the file changed since the pane opened and the main button is disabled: the file changed so this action (such as Trim or Change container) is no longer offered for it."
+      },
+      "any": {
+        "text": "This can't be done to the file now.",
+        "note": "Footer line of the side pane of an action on a downloaded file, in place of what the action does, when the file changed since the pane opened and the main button is disabled: any other reason."
+      }
+    },
+    "alsoLabel": {
+      "text": "Also done to the copy",
+      "note": "Heading over a list of extra steps that other settings (a profile, or the person's own defaults) add to the copy this action makes, each with a button to turn it off for this copy alone."
+    },
+    "from": {
+      "text": "From {layer}",
+      "note": "Under an extra step of an action's copy: where the step comes from. {layer} names a settings layer, such as 'Your defaults' or a profile's name."
+    },
+    "turnOff": {
+      "text": "Turn off",
+      "note": "Button beside an extra step an action's copy would also get: leaves that step out for this copy only, changing no saved setting. A verb."
+    },
+    "moreChoices": {
+      "text": "More choices",
+      "note": "Button in the side pane of an action on a downloaded file that shows or hides every other choice that applies to it."
+    },
+    "pass": {
+      "cut": {
+        "text": "Cuts a section",
+        "note": "An extra step a copy gets: only part of the media is kept."
+      },
+      "audio": {
+        "text": "Keeps the sound alone",
+        "note": "An extra step a copy gets: the picture is dropped and only the audio is kept."
+      },
+      "convert": {
+        "text": "Converts the picture or sound",
+        "note": "An extra step a copy gets: the video or audio is re-encoded to another format."
+      },
+      "loudness": {
+        "text": "Evens the loudness",
+        "note": "An extra step a copy gets: the volume is levelled, as tags players read or by adjusting the sound."
+      },
+      "split": {
+        "text": "Splits at the chapters",
+        "note": "An extra step a copy gets: one file per chapter."
+      },
+      "embed": {
+        "text": "Embeds tags, subtitles or a cover",
+        "note": "An extra step a copy gets: tags, subtitles, chapters or a cover picture are put inside the file."
+      }
+    },
+    "part": {
+      "text": "Part to keep",
+      "note": "Heading of the time range input in the Trim action's side pane: the start and end of the stretch of the downloaded video or audio that the copy keeps."
+    },
+    "turnOn": {
+      "text": "Turn on",
+      "note": "Button beside an extra step of an action's copy that the person turned off in this pane: puts the step back. A verb."
+    },
+    "offHere": {
+      "text": "Off for this copy",
+      "note": "Under an extra step of an action's copy that the person turned off in this pane: it is left out of this copy only; the saved setting it came from is unchanged."
+    },
+    "turnOffNamed": {
+      "text": "Turn off {pass}",
+      "note": "Spoken name of a Turn off button beside an extra step of an action's copy; {pass} is the step's own words, such as 'Evens the loudness'. Starts with the button's visible words."
+    },
+    "turnOnNamed": {
+      "text": "Turn on {pass}",
+      "note": "Spoken name of a Turn on button beside an extra step the person turned off in an action's pane; {pass} is the step's own words. Starts with the button's visible words."
+    },
+    "notBuiltAny": {
+      "text": "Can't change this file in place yet. Change your choices to go on.",
+      "note": "Side pane of an action on a downloaded file; the main button is disabled. The choices need a change to the file this version can't make in place."
+    },
+    "notBuiltWhy": {
+      "untag_loudness": {
+        "text": "Can't take the loudness tags out of this file in place yet. Keep the tags to go on.",
+        "note": "Side pane of an action on a downloaded file; the main button is disabled. The choices remove the loudness tags written into the file."
+      },
+      "embed_subtitles": {
+        "text": "Can't add subtitles to this file in place yet. Turn subtitles off to go on.",
+        "note": "Side pane of an action on a downloaded file; the main button is disabled. The choices embed subtitles the file doesn't hold."
+      },
+      "embed_cover": {
+        "text": "Can't add a cover to this file in place yet. Turn the cover off to go on.",
+        "note": "Side pane of an action on a downloaded file; the main button is disabled. The choices embed a cover image the file doesn't hold."
+      },
+      "embed_chapters": {
+        "text": "Can't add chapters to this file in place yet. Turn chapters off to go on.",
+        "note": "Side pane of an action on a downloaded file; the main button is disabled. The choices embed chapter marks the file doesn't hold."
+      },
+      "unsquare_cover": {
+        "text": "Can't turn this file's square cover back to its original shape in place yet. Keep the square cover to go on.",
+        "note": "Side pane of an action on a downloaded file; the main button is disabled. The file's cover was cropped square; the choices ask for the cover as the site served it."
+      },
+      "repack": {
+        "text": "Can't put this file in that container in place yet: it would re-encode or drop one of its streams. Pick another container to go on.",
+        "note": "Side pane of an action on a downloaded file; the main button is disabled. The chosen container can't hold the file's video, audio or cover as they are."
+      }
+    }
+  },
+  "askLanguage": {
+    "ask": {
+      "text": "Tell Arroxy's makers you want Arroxy in {language}? It sends {language}'s code, your Arroxy version, your system and the language you use Arroxy in, and nothing else.",
+      "note": "Question in a small popup opened by the Ask for {language} button, shown beside the note that the app has no translation into a language yet (in Settings, on the first-start screen and in the preview of what comes over from an earlier Arroxy). Its buttons are Send my vote and Not now. {language} is that language's name, for example Polish. Say exactly what is sent."
+    },
+    "asked": {
+      "text": "Asked",
+      "note": "Short status shown in place of the Ask for {language} button once the request for that translation was sent, from this or another device. No count follows.",
+      "limit": 20
     }
   }
 }

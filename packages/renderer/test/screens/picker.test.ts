@@ -115,7 +115,8 @@ async function tickSound(page: Page, details: Locator, ...names: ReadonlyArray<s
 }
 const subtitleBox = (details: Locator, name: string) =>
   regionOf(details, "Subtitle tracks").getByRole("checkbox", { name, exact: true });
-const picked = (details: Locator) => details.getByText(/^Picked: /);
+// What Download makes, as the footer says it beside Download.
+const picked = (details: Locator) => details.locator("footer [aria-live=polite]");
 const failedPlanNote = "Arroxy couldn't check this answer, so it can't offer to save it yet.";
 const editorOf = (details: Locator) =>
   details.getByRole("region", { name: /^This download's choices/ });
@@ -159,7 +160,7 @@ test("the picker opens on the original sound track in its own codec grid, the st
   await expect(subtitles.getByText("Automatic (1)")).toBeVisible();
   await expect(subtitles.getByRole("checkbox")).toHaveCount(13);
   await expect(subtitles.getByRole("checkbox", { checked: true })).toHaveCount(0);
-  await expect(picked(details)).toHaveText("Picked: 1080p VP9, 1 sound track (AAC) · 74 kB");
+  await expect(picked(details)).toHaveText("1080p VP9, 1 sound track (AAC) · 74 kB");
   await a11y("the picker open on a dubbed video");
   const { task, picks } = await read(scenario.data);
   expect(recorded(task.spec.choices)).toEqual({});
@@ -237,7 +238,7 @@ test("German and Spanish ticked with Opus 130 and Stable volume picked give each
     .click();
   await expect(regionOf(details, "Sound")).toContainText("German 125");
   await expect(picked(details)).toHaveText(
-    "Picked: 1080p VP9, 3 sound tracks (Opus, stable volume) · 74 kB",
+    "1080p VP9, 3 sound tracks (Opus, stable volume) · 74 kB",
   );
   const editor = editorOf(details);
   await unfoldAll(editor);
@@ -314,7 +315,7 @@ test("unticking the original for German takes German alone, the codec it was giv
   const details = await openDetails(page);
   await tickSound(page, details, "German", "English");
   await expect(trigger(details)).toHaveAccessibleName("Sound languages: German");
-  await expect(picked(details)).toHaveText("Picked: 1080p VP9, 1 sound track (AAC) · 57 kB");
+  await expect(picked(details)).toHaveText("1080p VP9, 1 sound track (AAC) · 57 kB");
   await trigger(details).click();
   await expect(
     page.getByRole("group", { name: "Sound languages" }).getByRole("checkbox", { name: "German" }),
@@ -332,7 +333,7 @@ test("under a profile taking German and French, the picker opens on them, and ti
   });
   const details = await openDetails(page);
   await expect(trigger(details)).toHaveAccessibleName("Sound languages: German + 1");
-  await expect(picked(details)).toHaveText("Picked: 1080p VP9, 2 sound tracks (AAC) · 66 kB");
+  await expect(picked(details)).toHaveText("1080p VP9, 2 sound tracks (AAC) · 66 kB");
   await tickSound(page, details, "Spanish", "French");
   await expect(trigger(details)).toHaveAccessibleName("Sound languages: German + 1");
   await download(details);
@@ -348,7 +349,7 @@ test("under a profile taking every sound track, the picker opens on all seven, a
   const { page, scenario } = await dubbedUnder("Every language", { soundTracks: { _tag: "all" } });
   const details = await openDetails(page);
   await expect(trigger(details)).toHaveAccessibleName("Sound languages: English · Original + 6");
-  await expect(picked(details)).toHaveText(/^Picked: 1080p VP9, 7 sound tracks \(AAC\) · /);
+  await expect(picked(details)).toHaveText(/^1080p VP9, 7 sound tracks \(AAC\) · /);
   await trigger(details).click();
   await expect(page.getByRole("group", { name: "Sound languages" }).locator("label")).toHaveText([
     /^English\s*Original$/,
@@ -393,7 +394,7 @@ test("ticking automatic English and German by people takes exactly those two, th
   await subtitles.getByRole("group", { name: "As" }).getByRole("button", { name: "VTT" }).click();
   await expect(subtitles.getByRole("heading")).toHaveText("Subtitles · 2 picked");
   await expect(picked(details)).toHaveText(
-    /^Picked: 1080p VP9, 1 sound track \(AAC\), 2 subtitles inside and as VTT · /,
+    /^1080p VP9, 1 sound track \(AAC\), 2 subtitles inside and as VTT · /,
   );
   const editor = editorOf(details);
   await unfoldAll(editor);
@@ -532,9 +533,43 @@ test("under an audio only profile the picker shows the sound alone", async () =>
   await expect(regionOf(details, "Sound")).toBeVisible();
   await expect(regionOf(details, "Picture")).toHaveCount(0);
   await expect(regionOf(details, "Subtitle tracks")).toHaveCount(0);
-  await expect(picked(details)).toHaveText("Picked: 1 sound track (AAC) · 25 kB");
+  await expect(picked(details)).toHaveText("1 sound track (AAC) · 25 kB");
   const { picks } = await read(scenario.data);
   expect(picksText(picks)).toBe("sound:en=380-en");
+});
+
+/** A journey whose one download is the muxed-only video's question, added with `choices`. */
+async function muxedWith(choices: Readonly<Record<string, unknown>>) {
+  const j = await journey(browser, "fresh");
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const s = yield* connect(j.scenario.data, "cli");
+        const added = (yield* s.call("add", {
+          inputs: [{ _tag: "link", url: "http://fixture.test/item/muxed-only" }],
+          choices: { "*": "ask", ...choices },
+        } as never)) as { readonly tasks: ReadonlyArray<{ readonly ref: unknown }> };
+        yield* s.call("wait", { ref: added.tasks[0]!.ref } as never);
+      }),
+    ),
+  );
+  return j;
+}
+
+test("on a site that serves picture and sound only together, the Sound section says the sound comes with the picture, not that there is none", async () => {
+  const details = await openDetails((await muxedWith({})).page);
+  const sound = regionOf(details, "Sound");
+  await expect(sound).toContainText("The sound comes with the picture.");
+  await expect(sound).not.toContainText("No sound");
+});
+
+test("on a site that serves picture and sound only together, under audio only the Sound section says neither that the sound comes with a picture nor that there is none", async () => {
+  const details = await openDetails((await muxedWith({ kind: "audio" })).page);
+  await expect(picked(details)).toContainText("1 sound track");
+  const sound = regionOf(details, "Sound");
+  await expect(sound).toBeVisible();
+  await expect(sound).not.toContainText("comes with the picture");
+  await expect(sound).not.toContainText("No sound");
 });
 
 test("under a subtitles only profile the picker shows the subtitles alone, with only their format to choose and no None, and takes exactly the tracks ticked", async () => {
@@ -552,7 +587,7 @@ test("under a subtitles only profile the picker shows the subtitles alone, with 
   await expect(subtitles.getByRole("group", { name: "Put them" })).toHaveCount(0);
   await expect(subtitles.getByRole("group", { name: "Where" })).toHaveCount(0);
   await expect(subtitles.getByRole("button", { name: "None" })).toHaveCount(0);
-  await expect(picked(details)).toHaveText(/^Picked: 3 subtitles as SRT · /);
+  await expect(picked(details)).toHaveText(/^3 subtitles as SRT · /);
   await download(details);
   const { task, picks } = await read(scenario.data);
   expect(recorded(task.spec.choices)["subtitles.tracks"]).toEqual([
@@ -574,7 +609,7 @@ test("720p set in the side pane after ticks picks the picture again but keeps th
   await tile(details, "66 kbit/s").click();
   await subtitleBox(details, "English").click();
   await expect(picked(details)).toHaveText(
-    /^Picked: 1080p VP9, 2 sound tracks \(Opus\), 1 subtitle as SRT · /,
+    /^1080p VP9, 2 sound tracks \(Opus\), 1 subtitle as SRT · /,
   );
   const editor = editorOf(details);
   await unfoldAll(editor);
@@ -584,7 +619,7 @@ test("720p set in the side pane after ticks picks the picture again but keeps th
     editor.getByText("Quality changed to 720p, so the formats were picked again"),
   ).toBeVisible();
   await expect(picked(details)).toHaveText(
-    /^Picked: 720p VP9, 2 sound tracks \(Opus\), 1 subtitle as SRT · /,
+    /^720p VP9, 2 sound tracks \(Opus\), 1 subtitle as SRT · /,
   );
   await expect(trigger(details)).toHaveAccessibleName("Sound languages: English · Original + 1");
   await expect(tile(details, "66 kbit/s")).toBeChecked();
@@ -599,7 +634,7 @@ test("720p set in the side pane after ticks picks the picture again but keeps th
   await page.getByRole("option", { name: /^Audio only/ }).click();
   await expect(regionOf(details, "Picture")).toHaveCount(0);
   await expect(regionOf(details, "Subtitle tracks")).toHaveCount(0);
-  await expect(picked(details)).toHaveText(/^Picked: 2 sound tracks \(Opus\) · /);
+  await expect(picked(details)).toHaveText(/^2 sound tracks \(Opus\) · /);
   await download(details);
   const { task, picks } = await read(scenario.data);
   const choices = recorded(task.spec.choices);
@@ -610,7 +645,7 @@ test("720p set in the side pane after ticks picks the picture again but keeps th
   expect(picksText(picks)).toBe("sound:en=250-en sound:de=250-de");
 });
 
-test("the Picked line's size is the core's for what will be fetched, the subtitle files included, and none while the last pick is planned", async () => {
+test("the footer's line of what Download makes has the core's size for what will be fetched, the subtitle files included, and none while the last pick is planned", async () => {
   const { page, scenario } = await journey(browser, "dubbed-question");
   const core = await routeCore(page);
   const details = await openDetails(page);
@@ -622,11 +657,11 @@ test("the Picked line's size is the core's for what will be fetched, the subtitl
   const plans = core.hold((p) => p.includes('"method":"plan"'));
   await subtitleBox(details, "Korean").click();
   await expect(picked(details)).toHaveText(
-    /^Picked: 1080p VP9, 3 sound tracks \(AAC\), 2 subtitles as SRT$/,
+    /^1080p VP9, 3 sound tracks \(AAC\), 2 subtitles as SRT$/,
   );
   plans.release();
   await expect(picked(details)).toHaveText(
-    /^Picked: 1080p VP9, 3 sound tracks \(AAC\), 2 subtitles as SRT · \d+ kB$/,
+    /^1080p VP9, 3 sound tracks \(AAC\), 2 subtitles as SRT · \d+ kB$/,
   );
   const shown = (await picked(details).innerText()).replace(/^.* · /, "");
   await download(details);
@@ -649,11 +684,11 @@ test("the Picked line's size is the core's for what will be fetched, the subtitl
   expect(shown).toBe(`${Math.round(size / 1000)} kB`);
 });
 
-test("a change to your defaults leaves the Picked line without a size until the core has planned the answer again", async () => {
+test("a change to your defaults leaves the footer's line of what Download makes without a size until the core has planned the answer again", async () => {
   const { page, scenario } = await journey(browser, "dubbed-question");
   const core = await routeCore(page);
   const details = await openDetails(page);
-  await expect(picked(details)).toHaveText(/^Picked: 1080p VP9, 1 sound track \(AAC\) · \d+ kB$/);
+  await expect(picked(details)).toHaveText(/^1080p VP9, 1 sound track \(AAC\) · \d+ kB$/);
   const plans = core.hold((p) => p.includes('"method":"plan"'));
   await Effect.runPromise(
     Effect.scoped(
@@ -665,12 +700,12 @@ test("a change to your defaults leaves the Picked line without a size until the 
       }),
     ),
   );
-  await expect(picked(details)).toHaveText(/^Picked: 1080p VP9, 1 sound track \(AAC\)$/);
+  await expect(picked(details)).toHaveText(/^1080p VP9, 1 sound track \(AAC\)$/);
   plans.release();
-  await expect(picked(details)).toHaveText(/^Picked: 1080p VP9, 1 sound track \(AAC\) · \d+ kB$/);
+  await expect(picked(details)).toHaveText(/^1080p VP9, 1 sound track \(AAC\) · \d+ kB$/);
 });
 
-test("a failed plan leaves no save offer of the answer before, which a press would send, and no count of its changes, with Undo, the footer saying why, and Ask again planning the answer as it stands", async () => {
+test("a failed plan leaves no save offer of the answer before, which a press would send, and no count of its changes, with Undo, the footer saying why under what Download makes, and Ask again planning the answer as it stands", async () => {
   const { page } = await journey(browser, "dubbed-question");
   const core = await routeCore(page);
   const details = await openDetails(page);
@@ -692,8 +727,10 @@ test("a failed plan leaves no save offer of the answer before, which a press wou
   await expect(details.getByRole("button", { name: /^Save as new profile/ })).toHaveCount(0);
   // The way back to the profile's own choices doesn't need a plan.
   await expect(details.getByRole("button", { name: "Undo changes" })).toBeVisible();
-  // The footer says why there is no offer, and no count of changes is read from the answer before.
+  // The footer says why there is no offer, under what Download makes, which has no size without a
+  // plan; and no count of changes is read from the answer before.
   await expect(details.getByText(failedPlanNote)).toBeVisible();
+  await expect(picked(details)).toHaveText(/^1080p VP9, \d sound tracks \(.+\)$/);
   await expect(details.getByText("1 choice changed", { exact: true })).toHaveCount(0);
   await expect(details.getByText("1 changed", { exact: true })).toHaveCount(0);
   // Ask again plans the answer as it stands, and the offers come back with the note gone.
@@ -779,7 +816,7 @@ test("Audio only picked where no layer sets the height leaves the Picture sectio
   await expect(regionOf(details, "Picture")).toBeVisible();
   await rowOf(editorOf(details), "What to download").getByRole("combobox").click();
   await page.getByRole("option", { name: "Audio only", exact: true }).click();
-  await expect(picked(details)).toHaveText("Picked: 1 sound track (AAC) · 25 kB");
+  await expect(picked(details)).toHaveText("1 sound track (AAC) · 25 kB");
   await expect(regionOf(details, "Picture")).toHaveCount(0);
   const height = rowOf(editorOf(details), "Highest quality");
   await expect(height).toContainText("Not used for audio only");
@@ -806,7 +843,7 @@ test("the sound grid is one Tab stop and the arrow keys move the pick between it
   const now = grid.getByRole("radio", { checked: true });
   await expect(now).toBeFocused();
   await expect(now).toHaveText(/^129 kbit\/s/);
-  await expect(picked(details)).toHaveText(/^Picked: 1080p VP9, 1 sound track \(AAC\) · 57 kB$/);
+  await expect(picked(details)).toHaveText(/^1080p VP9, 1 sound track \(AAC\) · 57 kB$/);
 });
 
 test("at a phone's width the picker's sections fit the pane, with no sideways scroll", async () => {
@@ -833,5 +870,5 @@ test("a question that asks only for the formats still shows the sound, by what t
   await expect(tile(details, "384 kbit/s")).toBeChecked();
   await expect(regionOf(details, "Subtitle tracks")).toHaveCount(0);
   await tickSound(page, details, "German");
-  await expect(picked(details)).toHaveText(/^Picked: 1080p VP9, 2 sound tracks \(AAC\) · /);
+  await expect(picked(details)).toHaveText(/^1080p VP9, 2 sound tracks \(AAC\) · /);
 });

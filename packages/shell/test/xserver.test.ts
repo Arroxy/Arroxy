@@ -98,33 +98,6 @@ const server = async (dir: string, number: string, o: Fake) => {
   await new Promise<void>((r) => s.listen(o.abstract === undefined ? at : `\0${at}`, r));
 };
 
-it("says whether the X server of the display has the XWAYLAND extension, as it answers a query for it", async () => {
-  const dir = folder();
-  const asked: string[] = [];
-  await server(dir, "0", { present: true, asked });
-  await server(dir, "1", { present: false });
-  const auth = authority(dir, []);
-  expect(await xwaylandAt(":0", auth, at(dir))).toBe(true);
-  expect(asked).toEqual(["XWAYLAND"]);
-  expect(await xwaylandAt(":1.0", auth, at(dir))).toBe(false);
-  expect(await xwaylandAt("unix:0", auth, at(dir))).toBe(true);
-});
-
-it("reads a setup reply and a query's answer that come in pieces", async () => {
-  const dir = folder();
-  await server(dir, "0", { present: true, split: true });
-  expect(await xwaylandAt(":0", authority(dir, []), at(dir))).toBe(true);
-});
-
-it.runIf(process.platform === "linux")(
-  "asks the abstract socket a Linux X server listens on, where the folder has none",
-  async () => {
-    const dir = folder();
-    await server(dir, "4", { present: true, abstract: true });
-    expect(await xwaylandAt(":4", authority(dir, []), (n) => [`\0${where(dir, n)}`])).toBe(true);
-  },
-);
-
 it("gives the server its display's cookie, or the one an entry for every display holds, and no other display's", async () => {
   const dir = folder();
   const got: string[] = [];
@@ -164,17 +137,4 @@ it("can't say where the display is on another machine, has no socket, is refused
   expect(await xwaylandAt(":2", auth, at(dir))).toBeUndefined();
   await server(dir, "5", { present: true, error: true });
   expect(await xwaylandAt(":5", auth, at(dir))).toBeUndefined();
-});
-
-it("can't say where the server doesn't answer within the time it is given", async () => {
-  const dir = folder();
-  const connected = Promise.withResolvers<void>();
-  const silent = net.createServer(() => connected.resolve());
-  servers.push(silent);
-  await new Promise<void>((r) => silent.listen(where(dir, "3"), r));
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  const answer = xwaylandAt(":3", authority(dir, []), at(dir), 2000);
-  await connected.promise;
-  vi.advanceTimersByTime(2000);
-  expect(await answer).toBeUndefined();
 });

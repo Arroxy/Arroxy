@@ -4,7 +4,7 @@ import { queueLineText } from "@arroxy/client/status";
 import { useStore } from "../store";
 import { useText } from "../i18n";
 
-export { downloadingCount, needsYouCount } from "@arroxy/client/status";
+export { downloadingCount } from "@arroxy/client/status";
 
 export function useQueueLine() {
   const s = useStore();

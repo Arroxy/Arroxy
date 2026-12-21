@@ -1,0 +1,77 @@
+# Hunts flaky tests on the slowest Windows runner while it has nothing else
+# to do, since a flaky test is a bug best found where it flakes: one pass of the tests that flake there, on the commit it is
+# dispatched on (next's tip, or a branch that lifts a quarantine to try it),
+# then it ends.  It is meant to be dispatched only by a timer on the CI host,
+# which takes the passes in turn and dispatches only while no Windows job
+# waits and the runner is idle, so a real job waits behind at most one pass.
+# Its jobs run on `windows-hunt`, a label only that runner has.  It decides
+# nothing: none of `pnpm ci-wait`, `pnpm land`, check.yml's `prior` and the
+# release gate (scripts/gate/judge.ts) reads its runs.  A red pass keeps
+# its evidence as the run's artifact `evidence-hunt-<pass>`
+# (scripts/ci-evidence.ts).
+on:
+  workflow_dispatch:
+    inputs:
+      pass:
+        description: "What this run tests"
+        type: choice
+        options: [screens 1/3, screens 2/3, screens 3/3, shell journeys, real tools]
+        default: screens 1/3
+      seed:
+        description: "The order to run in, from the log of the pass to repeat; empty for a new one"
+        type: string
+        default: ""
+jobs:
+  hunt:
+    runs-on: windows-hunt
+    # A pass takes about five minutes after a four-minute install; the limit
+    # stops a hung one from keeping the runner from real jobs.
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: checkout
+        env:
+          TOKEN: ${{ github.token }}
+        # As check.yml: the dispatched commit, bytes as the repository holds them.
+        run: |
+          git init -q src
+          git -C src config core.autocrlf false
+          git -C src remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git -C src -c http.extraHeader="Authorization: Basic $(printf 'x:%s' "$TOKEN" | base64 | tr -d '\n')" \
+            fetch -q --depth 1 origin "$GITHUB_SHA"
+          git -C src checkout -q --detach FETCH_HEAD
+      # The daemon runs on Electron's executable in Node mode, as the app runs it.
+      - name: install and tools cache
+        working-directory: src
+        run: |
+          bash scripts/ci-prepare.sh "${RUNNER_TEMP:-/tmp}/arroxy-tools"
+          echo "ARROXY_BLACKBOX_RUNTIME=$(cd packages/shell && node -p 'require("electron")')" >> "$GITHUB_ENV"
+      # A job past its limit runs no later step, so no evidence step; a test step
+      # past its own limit, which a pass stays well within, fails and keeps it.
+      - name: test
+        timeout-minutes: 12
+        working-directory: src
+        env:
+          PASS: ${{ inputs.pass }}
+          SEED: ${{ inputs.seed || github.run_number }}
+        # Unlike the gate's fixed order, the files and the tests in each run
+        # in an order the seed picks, so a test that passes only after
+        # another, or fails after one that leaks, shows up.  The same seed
+        # repeats the order: `--sequence.shuffle --sequence.seed=<seed>`.
+        run: |
+          echo "order: --sequence.shuffle --sequence.seed=$SEED"
+          order=(--sequence.shuffle --sequence.seed="$SEED")
+          case "$PASS" in
+            "screens "*) pnpm exec vitest run --project screens --shard="${PASS#screens }" "${order[@]}" ;;
+            "shell journeys") npx vitest run --project "shell journeys" "${order[@]}" ;;
+            "real tools") ARROXY_DEV_TOOLS="${RUNNER_TEMP:-/tmp}/arroxy-tools" npx vitest run .tools.test. "${order[@]}" ;;
+            *) echo "hunt.yml has no pass $PASS" && exit 1 ;;
+          esac
+      - name: evidence
+        if: ${{ failure() }}
+        working-directory: src
+        env:
+          PASS: ${{ inputs.pass }}
+        run: node scripts/ci-evidence.ts upload "hunt-$(printf '%s' "$PASS" | tr ' /' '--')"

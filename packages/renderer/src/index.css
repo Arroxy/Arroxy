@@ -170,13 +170,12 @@
 }
 
 /* Where toasts show (DESIGN.md, Layout): the bottom of the main area's start, beside the
-   sidebar as it stands (`Toasts` reads these), so a pane's footer, whose main action sits at
-   its end, is never under one; they rise above a footer at the main area's foot, a page's or
-   a list's, but not the beside pane's. 767px is the sidebar's own switch to a sheet
-   (`useIsMobile`). */
+   sidebar as it stands (`Toasts` reads this), so a pane's footer, whose main action sits at
+   its end, is never under one; how far they rise above a foot at the main area's foot, a
+   page's or a list's, `Toasts` takes from those feet (components/main-foot.tsx). 767px is the
+   sidebar's own switch to a sheet (`useIsMobile`). */
 [data-slot="sidebar-wrapper"] {
   --toast-start: calc(var(--sidebar-width) + 1rem);
-  --toast-bottom: 1rem;
 }
 [data-slot="sidebar-wrapper"]:has([data-slot="sidebar"][data-collapsible="icon"]) {
   --toast-start: calc(var(--sidebar-width-icon) + 1rem);
@@ -185,9 +184,6 @@
   [data-slot="sidebar-wrapper"] {
     --toast-start: 1rem;
   }
-}
-[data-slot="sidebar-wrapper"]:has([data-slot="sidebar-inset"] footer:not(aside footer)) {
-  --toast-bottom: calc(var(--spacing) * 12 + 1rem);
 }
 
 /*
@@ -216,6 +212,11 @@
   --font-ui:
     "Inter Variable", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC",
     "Noto Sans SC", system-ui, sans-serif;
+}
+:lang(zh-Hant) {
+  --font-ui:
+    "Inter Variable", "PingFang TC", "Microsoft JhengHei UI", "Microsoft JhengHei",
+    "Noto Sans CJK TC", "Noto Sans TC", system-ui, sans-serif;
 }
 :lang(ar) {
   --font-ui:

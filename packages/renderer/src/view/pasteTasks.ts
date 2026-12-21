@@ -6,8 +6,8 @@ import { pasteRows } from "./paste";
  * The paste's rows, the ended ones too, such as a link that failed: what the
  * window holds of them at once, and once the paste's own watch answers what
  * that holds, which has the links ended before the window opened. `known`:
- * it has answered, so a link with no row is one the add left out. `reading`:
- * no row has come yet and it has not answered.
+ * it has answered, so the rows are all of the add's tasks the core kept.
+ * `reading`: no row has come yet and it has not answered.
  */
 export function usePasteTasks(paste: ReadonlyArray<Add>): {
   readonly rows: ReadonlyArray<Task>;

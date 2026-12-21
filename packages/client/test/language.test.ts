@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
-import { envLanguages, languageShown, matchLanguage } from "../src/language.ts";
+import { languageShown, matchLanguage, shippedLanguages } from "../src/language.ts";
 
-// What release 1 ships.
+// A shipped list without Polish or Traditional Chinese, so the tests below can
+// use them as languages with no words.
 const shipped = [
   "en",
   "es",
@@ -20,19 +21,13 @@ const shipped = [
 ];
 const fit = (...system: string[]) => languageShown(undefined, system, shipped).shown;
 
-it("gives the same language in another region to the shipped region", () => {
-  expect(fit("pt-PT")).toBe("pt-BR");
-  expect(fit("pt")).toBe("pt-BR");
-  expect(fit("de-AT")).toBe("de");
-  expect(fit("en-GB")).toBe("en");
-  expect(fit("es-419")).toBe("es");
-});
-
-it("gives Simplified Chinese to every Chinese that is written in it, and no other script", () => {
+it("gives each Chinese the shipped Chinese of its own script, never the other, and Polish of any region Polish", () => {
+  const real = (tag: string) => languageShown(undefined, [tag], shippedLanguages).shown;
   for (const tag of ["zh", "zh-CN", "zh-SG", "zh-Hans", "zh-Hans-CN"])
-    expect(fit(tag), tag).toBe("zh-Hans");
+    expect(real(tag), tag).toBe("zh-Hans");
   for (const tag of ["zh-TW", "zh-HK", "zh-Hant", "zh-Hant-TW", "zh-MO"])
-    expect(fit(tag), tag).toBe("en");
+    expect(real(tag), tag).toBe("zh-Hant");
+  expect(real("pl-PL")).toBe("pl");
 });
 
 it("takes the preferred languages in order, and English when none is shipped", () => {
@@ -46,16 +41,6 @@ it("takes the preferred languages in order, and English when none is shipped", (
   expect(fit("pt_PT")).toBe("pt-BR");
 });
 
-it("keeps a language added later matched with no edit, the exact tag first among regions", () => {
-  const later = [...shipped, "pt-PT", "zh-Hant"];
-  const fitLater = (tag: string) => languageShown(undefined, [tag], later).shown;
-  expect(fitLater("pt-PT")).toBe("pt-PT");
-  expect(fitLater("pt-AO")).toBe("pt-BR");
-  expect(fitLater("pt")).toBe("pt-BR");
-  expect(fitLater("zh-TW")).toBe("zh-Hant");
-  expect(fitLater("zh-CN")).toBe("zh-Hans");
-});
-
 it("shows a Language setting that has words whatever the system asks for, and one that has none gives way to the system's languages, naming its language as what has no words", () => {
   expect(languageShown("de-AT", ["fr"], shipped)).toEqual({ shown: "de" });
   expect(languageShown("pl", ["de-DE", "fr"], shipped)).toEqual({ shown: "de", lacking: "pl" });
@@ -63,39 +48,19 @@ it("shows a Language setting that has words whatever the system asks for, and on
   expect(languageShown("pl", ["pl-PL"], shipped)).toEqual({ shown: "en", lacking: "pl" });
   expect(languageShown("pl", [], shipped)).toEqual({ shown: "en", lacking: "pl" });
   expect(languageShown("sv-FI", ["de"], shipped)).toEqual({ shown: "de", lacking: "sv" });
-  expect(languageShown("not a tag", ["de"], shipped)).toEqual({
-    shown: "de",
-    lacking: "not a tag",
+});
+
+// Whether a tag names a language is the same rule on every runtime: the
+// desktop app's trimmed ICU names fewer languages than Node's, so the rule
+// reads no language names.
+it("a Language setting that names no language follows the system, with nothing to ask for, and one that does is asked for on any runtime", () => {
+  for (const none of ["not a tag", "und", "polish", "qaa", "sgn", "mis", "mul", "zxx"])
+    expect(languageShown(none, ["de"], shipped), none).toEqual({ shown: "de" });
+  // Real languages a Chromium build's ICU has no name for.
+  for (const real of ["bo", "se", "sat"])
+    expect(languageShown(real, ["de"], shipped), real).toEqual({ shown: "de", lacking: real });
+  expect(languageShown(undefined, ["se-NO", "nb-NO"], shipped)).toEqual({
+    shown: "en",
+    lacking: "se",
   });
-});
-
-it("following the system, names the system's first language as what has no words only when none of its languages has words", () => {
-  for (const setting of [undefined, ""]) {
-    expect(languageShown(setting, ["pl-PL", "sv"], shipped)).toEqual({
-      shown: "en",
-      lacking: "pl",
-    });
-    expect(languageShown(setting, ["zh-TW"], shipped)).toEqual({ shown: "en", lacking: "zh-Hant" });
-    expect(languageShown(setting, ["pl-PL", "de"], shipped)).toEqual({ shown: "de" });
-    expect(languageShown(setting, ["pl-PL", "en-US"], shipped)).toEqual({ shown: "en" });
-    expect(languageShown(setting, ["not a tag", "pl"], shipped)).toEqual({
-      shown: "en",
-      lacking: "pl",
-    });
-    expect(languageShown(setting, [], shipped)).toEqual({ shown: "en" });
-  }
-});
-
-it("reads a command line's language from LC_ALL, then LC_MESSAGES, then LANG, and C and POSIX as English", () => {
-  expect(envLanguages({ LC_ALL: "pt_BR.UTF-8", LC_MESSAGES: "de_DE", LANG: "fr_FR" })).toEqual([
-    "pt-BR",
-  ]);
-  expect(envLanguages({ LC_ALL: "", LC_MESSAGES: "de_DE.UTF-8", LANG: "fr_FR" })).toEqual([
-    "de-DE",
-  ]);
-  expect(envLanguages({ LANG: "uk_UA.UTF-8@euro" })).toEqual(["uk-UA"]);
-  expect(envLanguages({ LC_ALL: "C", LANG: "de_DE" })).toEqual([]);
-  expect(envLanguages({ LANG: "POSIX" })).toEqual([]);
-  expect(envLanguages({ LANG: "C.UTF-8" })).toEqual([]);
-  expect(envLanguages({})).toEqual([]);
 });

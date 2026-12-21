@@ -74,6 +74,10 @@ export const parts = (k: Keys, p: Platform = platform): ReadonlyArray<string> =>
   // Any one chord; the cast only picks the overload for a chord over a sequence.
   formatForDisplay(k as "A", { platform: tanstack(p), parts: true });
 
+/** The keys as `aria-keyshortcuts` names them on this platform, such as `Meta+O` on macOS. */
+export const ariaKeys = (k: Keys, p: Platform = platform) =>
+  k.replace(/\bMod\b/, p === "mac" ? "Meta" : "Control");
+
 /** The contract's global hotkey as the table's keys, so a command can be checked against it. */
 export const ofHotkey = (h: Hotkey): Keys =>
   [

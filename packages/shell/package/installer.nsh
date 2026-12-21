@@ -40,6 +40,13 @@
     DeleteRegValue HKCU "${WINGET_KEY}" "${LOGIN_KEPT}"
   ${endIf}
   ClearErrors
+  ; The `arroxy` command, as the app's start puts it on the PATH
+  ; (`command.ts`), so an agent finds it before the app ever opens.
+  System::Call 'Kernel32::SetEnvironmentVariable(t "ELECTRON_RUN_AS_NODE", t "1")'
+  nsExec::Exec `"$INSTDIR\${APP_EXECUTABLE_FILENAME}" "$INSTDIR\resources\app\dist\install.js"`
+  Pop $R0
+  DetailPrint "Adding the arroxy command: $R0"
+  System::Call 'Kernel32::SetEnvironmentVariable(t "ELECTRON_RUN_AS_NODE", n)'
   Pop $R1
   Pop $R0
 !macroend

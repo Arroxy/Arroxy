@@ -7,6 +7,7 @@ import * as path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, expect, it } from "vitest";
 import { createVitest } from "vitest/node";
+import { notOnWindows } from "../vitest.config.ts";
 
 const root = path.join(import.meta.dirname, "..");
 const planted: Array<string> = [];
@@ -16,7 +17,7 @@ afterAll(() => {
 
 // Bug: a Stryker run killed midway left its sandbox in `.stryker-tmp/`,
 // and the next root run ran the stale copies of the tests in it too.
-it("runs every test file the checkout holds, and none a killed Stryker run left in .stryker-tmp", async () => {
+it("runs every test file the checkout holds, less pnpm land's own on Windows, and none a killed Stryker run left in .stryker-tmp", async () => {
   const sandbox = path.join(root, ".stryker-tmp", `sandbox-suite-${process.pid}`);
   planted.push(sandbox);
   for (const name of ["stale.test.ts", "stale.tools.test.ts"]) {
@@ -36,6 +37,9 @@ it("runs every test file the checkout holds, and none a killed Stryker run left 
   )
     .split("\0")
     .filter((f) => f !== "" && fs.existsSync(path.join(root, f)))
+    .filter(
+      (f) => process.platform !== "win32" || !notOnWindows.some((g) => path.matchesGlob(f, g)),
+    )
     .map((f) => path.join(root, f));
   const vitest = await createVitest("test", { root, watch: false });
   try {

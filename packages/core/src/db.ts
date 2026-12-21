@@ -48,11 +48,14 @@ import { STARTING_PROFILE } from "./shipped.ts";
 import type { Micros } from "./time.ts";
 import { dataFolderFiles as files } from "./files.ts";
 
-// Each migration's statements, in order; append only.  A database holds
-// the first `user_version` of them.  **A migration a release shipped never
-// changes:** a user's database ran it as it was, so fix a mistake with a new
+// Each migration's statements, in order.  A database holds the first
+// `user_version` of them.  **A migration a release shipped never changes:**
+// a user's database ran it as it was, so fix a mistake with a new
 // migration; test/captured/databases holds each release's database and the
-// hash of each migration it ran, which fail an edit.
+// hash of each migration it ran, which fail an edit.  Before the first
+// release no user holds an older schema, so `first` is edited rather than
+// appended to; saved-databases.test.ts holds the list to it until a
+// release's database is saved, which a release saves before its tag.
 export const migrations: ReadonlyArray<ReadonlyArray<string>> = [first];
 export const SCHEMA = migrations.length;
 const KEEP_BACKUPS = 3;
@@ -330,8 +333,6 @@ const seed = (sql: SqlClient.SqlClient, at: number) =>
     yield* sql`INSERT INTO core_clock (one, last_stamp) VALUES (1, ${at})`;
     yield* sql`INSERT INTO tasks_queue (one) VALUES (1)`;
     yield* sql`INSERT INTO settings_devices (id, name, active_profile) VALUES (${randomId("d")}, 'This computer', ${STARTING_PROFILE})`;
-    // The core's first start is open until a device finishes its own.
-    yield* sql`UPDATE host_heartbeat SET first_start = 1`;
   });
 
 /**

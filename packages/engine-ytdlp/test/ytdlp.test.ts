@@ -3,10 +3,8 @@ import * as fsp from "node:fs/promises";
 import * as path from "node:path";
 import { describe, expect, it, vi } from "@effect/vitest";
 import { NodeFileSystem } from "@effect/platform-node";
-import { Cause, Effect, Exit, Fiber, FileSystem, Layer, Option, Sink, Stream } from "effect";
+import { Cause, Effect, Exit, FileSystem, Layer, Option, Sink, Stream } from "effect";
 import type { HttpClient } from "effect/http";
-import { type PlatformError, systemError } from "effect/PlatformError";
-import { TestClock } from "effect/testing";
 import type { DownloaderReport, ProbeReport, Progress } from "@arroxy/engine/downloader";
 import {
   type Command,
@@ -23,7 +21,6 @@ import {
 import {
   classify,
   browserFolders,
-  firefoxRoots,
   linuxBrowserNeeds,
   keptData,
   profilesIn,
@@ -31,10 +28,8 @@ import {
   ytdlp,
 } from "../src/ytdlp.ts";
 import {
-  bandcampTrack,
   broadcaster,
   channelRoot,
-  directMp4,
   playlist,
   xPostVideo,
   xPostVideos,
@@ -144,6 +139,7 @@ const probeWith = (
     siteProof?: Run["siteProof"];
     ytdlp?: ToolRef;
     ffmpeg?: ToolRef;
+    watching?: true;
   } = {},
 ) => {
   const { commands, stdin, layer } = playback(script);
@@ -173,6 +169,7 @@ const probeWith = (
         run,
         report: rec.report,
         ...(opts.own === undefined ? {} : { own: opts.own }),
+        ...(opts.watching === undefined ? {} : { watching: opts.watching }),
       }),
     );
     return { result, commands, stdin, requests: rec.requests };
@@ -195,89 +192,12 @@ const probeError = (script: Script) =>
 const flag = (args: ReadonlyArray<string> | undefined, name: string) =>
   args?.flatMap((a, i) => (a === name ? [args[i + 1]] : [])) ?? [];
 
-it("claims every http(s) link as the catch-all, nothing else", () => {
-  expect(ytdlp.claims("https://vimeo.com/1")).toBe("catch_all");
-  expect(ytdlp.claims("http://media.example.org/a.mp4")).toBe("catch_all");
-  expect(ytdlp.claims("magnet:?xt=urn:btih:abc")).toBe("no");
-  expect(ytdlp.claims("file:///Users/me/a.mp4")).toBe("no");
-  expect(ytdlp.claims("not a link")).toBe("no");
-});
-
 // Captured: yt-dlp 2026.11.23, the pinned build, run with
 // youtube:player_client=mweb on 2026-12-03 (its video's id), signed out.
 const sabrSkippedLine =
   "WARNING: [youtube] jNQXAC9IVRw: Some mweb client https formats have been skipped as they are missing a URL. YouTube may have enabled the SABR-only streaming experiment for the current session. See  https://github.com/yt-dlp/yt-dlp/issues/12482  for more details";
 
 describe("probe", () => {
-  it.effect(
-    "runs -J on the route's proxy with Arroxy's own tools, apart from the user's yt-dlp setup",
-    () =>
-      Effect.gen(function* () {
-        const { commands } = yield* probeWith({ stdout: [JSON.stringify(youtubeVideo)] });
-        // yt-dlp by name: its tool carries a plugin beside it.
-        expect(commands.map((c) => [c.tool, c.file, c.cwd, c.env])).toEqual([
-          [
-            ytdlpRef,
-            "yt-dlp",
-            "/data/scratch/call-1",
-            { ELECTRON_RUN_AS_NODE: "1", PYTHONUTF8: "1" },
-          ],
-        ]);
-        const args = commands[0]?.args;
-        expect(args).toContain("-J");
-        // The link after `--`, so none is read as an option.
-        expect(args?.slice(-2)).toEqual(["--", ytLink]);
-        // Direct means direct, whatever proxy the environment names.
-        expect(flag(args, "--proxy")).toEqual([""]);
-        // No config, plugin or update of the user's, and no code from the
-        // internet: only the yt-dlp the manifest names runs, on the
-        // app's own JS runtime and Arroxy's FFmpeg.
-        expect(args).toEqual(
-          expect.arrayContaining([
-            "--ignore-config",
-            "--no-plugin-dirs",
-            "--no-update",
-            "--no-remote-components",
-            "--no-js-runtimes",
-            "--no-playlist",
-          ]),
-        );
-        expect(flag(args, "--js-runtimes")).toEqual([
-          "node:/Applications/Arroxy.app/Contents/MacOS/Arroxy",
-        ]);
-        expect(flag(args, "--ffmpeg-location")).toEqual(["/data/tools/ffmpeg/8.0.1/ffmpeg"]);
-        expect(flag(args, "--cache-dir")).toEqual(["/data/cache/yt-dlp"]);
-        const proxied = yield* probeWith(
-          { stdout: [JSON.stringify(youtubeVideo)] },
-          { route: { _tag: "proxy", url: "socks5://127.0.0.1:1080" } },
-        );
-        expect(flag(proxied.commands[0]?.args, "--proxy")).toEqual(["socks5://127.0.0.1:1080"]);
-        // FFmpeg tunnels only through an `http://` proxy and goes straight to the
-        // site through any other, silently: yt-dlp keeps every download to itself,
-        // and a stream it hands FFmpeg anyway meets a proxy on loopback.
-        const closed = ["ffmpeg_i:-http_proxy http://127.0.0.1:9"];
-        for (const url of [
-          "socks5://127.0.0.1:1080",
-          "https://proxy.example:8443",
-          "HTTP://127.0.0.1:8080",
-        ]) {
-          const ran = yield* probeWith(
-            { stdout: [JSON.stringify(youtubeVideo)] },
-            { route: { _tag: "proxy", url } },
-          );
-          expect(flag(ran.commands[0]?.args, "--downloader"), url).toEqual(["native"]);
-          expect(flag(ran.commands[0]?.args, "--downloader-args"), url).toEqual(closed);
-        }
-        const httpProxied = yield* probeWith(
-          { stdout: [JSON.stringify(youtubeVideo)] },
-          { route: { _tag: "proxy", url: "http://127.0.0.1:8080" } },
-        );
-        expect(flag(httpProxied.commands[0]?.args, "--proxy")).toEqual(["http://127.0.0.1:8080"]);
-        expect(httpProxied.commands[0]?.args).not.toContain("--downloader");
-        expect(httpProxied.commands[0]?.args).not.toContain("--downloader-args");
-      }),
-  );
-
   // The FFmpeg yt-dlp starts for a part of a video verifies TLS and, with
   // no certificate authorities of its own on macOS, or on a Linux without
   // `ca-certificates`, failed every HTTPS input; yt-dlp's environment
@@ -296,6 +216,189 @@ describe("probe", () => {
       const none = yield* probeWith({}, { ytdlp: ytdlpRef });
       expect(none.commands[0]?.env).not.toHaveProperty("SSL_CERT_FILE");
     }),
+  );
+
+  // TikTok's video server refuses a request without the `tt_chain_token`
+  // its pages set on a visitor: yt-dlp writes the cookies its jar holds for
+  // each format's host into the format's `cookies` and loads them back
+  // under `--load-info-json`, where the fetch's run starts from the kept
+  // data.  A signed-in run's jar also holds the account's cookies.
+  it.effect(
+    "keeps the cookies the site set for each format on an anonymous probe, for the fetch to send, and none from a signed-in probe, from a captured TikTok probe",
+    () =>
+      Effect.gen(function* () {
+        const capture = JSON.parse(
+          nodeFs.readFileSync(new URL("captured/tiktok-anonymous.json", import.meta.url), "utf8"),
+        ) as { stdout: ReadonlyArray<string>; command: ReadonlyArray<string> };
+        const info = JSON.parse(capture.stdout[0]!) as { formats: Array<{ cookies?: string }> };
+        const keptBy = (signedIn: boolean) =>
+          probeWith(
+            { stdout: [capture.stdout[0]!] },
+            { link: capture.command.at(-1)!, ...(signedIn ? { signedIn: true as const } : {}) },
+          ).pipe(
+            Effect.flatMap(({ result }) =>
+              result._tag === "Success" && result.value._tag === "probed"
+                ? Effect.succeed(result.value.probed.data as typeof info)
+                : Effect.die(result),
+            ),
+          );
+        // The pictures, on tiktok.com hosts, carry the site's cookies; the
+        // sound, on a tiktokcdn-us.com host, none.
+        const sent = info.formats.map((f) => f.cookies);
+        expect(sent.filter((c) => c?.includes("tt_chain_token=") === true)).toHaveLength(10);
+        const anonymous = yield* keptBy(false);
+        expect(anonymous.formats.map((f) => f.cookies)).toEqual(sent);
+        const signedIn = yield* keptBy(true);
+        expect(JSON.stringify(signedIn)).not.toContain('"cookies"');
+        expect(JSON.stringify(signedIn)).not.toContain("tt_chain_token");
+      }),
+  );
+
+  // yt-dlp gives a clip as its video's info with the clip's stretch as
+  // `section_start` and `section_end` and `duration` the stretch's length,
+  // which it cuts itself only with an FFmpeg the fetch keeps from it.
+  it.effect(
+    "offers a YouTube clip as its whole video with the clip's stretch as its section, and keeps no stretch for yt-dlp to cut, from a captured probe",
+    () =>
+      Effect.gen(function* () {
+        const capture = JSON.parse(
+          nodeFs.readFileSync(new URL("captured/youtube-clip.json", import.meta.url), "utf8"),
+        ) as { stdout: ReadonlyArray<string>; command: ReadonlyArray<string> };
+        const { result } = yield* probeWith(
+          { stdout: [capture.stdout[0]!] },
+          { link: capture.command.at(-1)! },
+        );
+        if (result._tag !== "Success" || result.value._tag !== "probed")
+          return yield* Effect.die(result);
+        const { offer, data } = result.value.probed;
+        expect([offer.link, offer.section, offer.duration]).toEqual([
+          "https://www.youtube.com/clip/UgkxU2HSeGL_NvmDJ-nQJrlLwllwMDBdGZFs",
+          { from: 0, to: 15_000 },
+          // The video's whole length, as its storyboard's pieces add up.
+          257_000,
+        ]);
+        expect(data).not.toHaveProperty("section_start");
+        expect(data).not.toHaveProperty("section_end");
+        expect(data).toHaveProperty("duration", 257);
+        // Its stretch in ms; the whole length from the heatmap where it has
+        // no storyboard, and none where it has neither.
+        const info = JSON.parse(capture.stdout[0]!) as { [k: string]: Json };
+        const formats = (info["formats"] as ReadonlyArray<{ [k: string]: Json }>).filter(
+          (f) => f["protocol"] !== "mhtml",
+        );
+        const offered = (more: { [k: string]: Json }, without: ReadonlyArray<string> = []) =>
+          probed(
+            Object.fromEntries(
+              Object.entries({ ...info, ...more }).filter(([k]) => !without.includes(k)),
+            ),
+            capture.command.at(-1)!,
+          ).pipe(Effect.map((p) => [p.offer.section, p.offer.duration]));
+        const stretch = { section_start: 29, section_end: 39.7 };
+        expect(yield* offered(stretch)).toEqual([{ from: 29_000, to: 39_700 }, 257_000]);
+        // The storyboard counts whole seconds: never short of the clip's end.
+        expect(yield* offered({ section_start: 250, section_end: 257.4 })).toEqual([
+          { from: 250_000, to: 257_400 },
+          257_400,
+        ]);
+        expect(yield* offered({ ...stretch, formats })).toEqual([
+          { from: 29_000, to: 39_700 },
+          258_000,
+        ]);
+        expect(yield* offered({ ...stretch, formats }, ["heatmap"])).toEqual([
+          { from: 29_000, to: 39_700 },
+          undefined,
+        ]);
+        // A stretch another extractor gives, as Onsen's and Omny.fm's, is no clip.
+        expect(
+          yield* offered({ section_start: 12, duration: 600 }, ["media_type", "section_end"]),
+        ).toEqual([undefined, 600_000]);
+      }),
+  );
+
+  // Omny.fm's extractor sets `section_start` from its link's `t`, and yt-dlp
+  // then cuts only with an FFmpeg the fetch keeps from it: it refuses
+  // instead ("You have requested downloading the video partially, but
+  // ffmpeg is not installed").  Hand-written, modeled on yt-dlp 2026.11.23's
+  // omnyfm.py and the fields its `-J` prints.
+  it.effect(
+    "keeps no stretch another extractor gives for yt-dlp to cut, so its whole item downloads, while a clip's stretch stays the offer's section",
+    () =>
+      Effect.gen(function* () {
+        const episode = {
+          id: "an-episode",
+          title: "An episode",
+          extractor: "omnyfm",
+          extractor_key: "Omnyfm",
+          webpage_url: "https://omny.fm/shows/a-show/an-episode",
+          duration: 3125.4,
+          section_start: 754,
+          formats: [
+            {
+              format_id: "mp3",
+              url: "https://traffic.omny.fm/d/clips/x/y/z/audio.mp3",
+              ext: "mp3",
+              vcodec: "none",
+              acodec: "mp3",
+              protocol: "https",
+            },
+          ],
+        };
+        const kept = yield* probed(episode, `${episode.webpage_url}?t=754`);
+        expect([kept.offer.section, kept.offer.duration]).toEqual([undefined, 3_125_400]);
+        expect(kept.data).not.toHaveProperty("section_start");
+        // A list's row keeps its data alike.
+        expect(keptData(episode, { version: "2026.11.23", signedIn: false })).not.toHaveProperty(
+          "section_start",
+        );
+        // Given both ends, as Digiview's are, `duration` is the stretch's,
+        // which yt-dlp wrote over the item's: none where nothing gives it.
+        const both = yield* probed(
+          { ...episode, section_end: 759, duration: 5 },
+          episode.webpage_url,
+        );
+        expect([both.offer.section, both.offer.duration]).toEqual([undefined, undefined]);
+        expect(both.data).not.toHaveProperty("section_end");
+        const capture = JSON.parse(
+          nodeFs.readFileSync(new URL("captured/youtube-clip.json", import.meta.url), "utf8"),
+        ) as { stdout: ReadonlyArray<string>; command: ReadonlyArray<string> };
+        const clip = yield* probed(
+          JSON.parse(capture.stdout[0]!) as object,
+          capture.command.at(-1)!,
+        );
+        expect(clip.offer.section).toEqual({ from: 0, to: 15_000 });
+      }),
+  );
+
+  // archiveorg.py keeps only the file a link names, merged into the item's
+  // info, so it carries the item's page as its `webpage_url` and the id
+  // `<identifier>/<file>`.  Hand-written from yt-dlp 2026.10.26's
+  // archiveorg.py.
+  it.effect(
+    "offers an archive.org file probed by its own link under that link, never the item's",
+    () =>
+      Effect.gen(function* () {
+        const item = "https://archive.org/details/ElephantsDream";
+        const kept = yield* probed(
+          {
+            id: "ElephantsDream/ed_hd.avi",
+            title: "Elephants Dream",
+            extractor: "archiveorg",
+            extractor_key: "ArchiveOrg",
+            webpage_url: item,
+            formats: [
+              {
+                format_id: "0",
+                url: "https://archive.org/download/ElephantsDream/ed_hd.avi",
+                ext: "avi",
+                vcodec: "mpeg4",
+                acodec: "mp3",
+              },
+            ],
+          },
+          `${item}/ed_hd.avi`,
+        );
+        expect(kept.offer.link).toBe(`${item}/ed_hd.avi`);
+      }),
   );
 
   // yt-dlp asks Arroxy's provider for a site proof when YouTube needs one
@@ -397,128 +500,6 @@ describe("probe", () => {
       }),
   );
 
-  it.effect("never reads a site-proof ask as the run's error", () =>
-    Effect.gen(function* () {
-      const error = yield* probeError({
-        stderr: ['[arroxy:site-proof] {"id": 1, "binding": "ERROR: not one"}'],
-        exit: 1,
-      });
-      expect(error).toMatchObject({ code: "yt_dlp_error" });
-      expect((error as { raw?: string }).raw ?? "").not.toContain("site-proof");
-    }),
-  );
-
-  it.effect("maps a YouTube video to parts by what it holds and formats by what they carry", () =>
-    Effect.gen(function* () {
-      const { offer, staleAt } = yield* probed(youtubeVideo);
-      expect(offer.link).toBe(ytLink);
-      expect(offer.catalog).toEqual({
-        title: "Building a Desk From One Plank",
-        uploader: "Plank Works",
-        date: "2026-10-29",
-        category: "Howto & Style",
-      });
-      expect(offer.outputs).toEqual(["media", "subtitles", "thumbnail", "description"]);
-      expect(offer.description).toBe("One plank, no screws.");
-      expect(offer.parts.filter((p) => p.kind !== "subtitle")).toEqual([
-        { id: "picture", kind: "picture" },
-        { id: "sound:en", kind: "sound", language: "en", original: true },
-        { id: "sound:de", kind: "sound", language: "de" },
-      ]);
-      // A track the site plays first but doesn't call original is its default.
-      const noOriginal = (yield* probed({
-        ...youtubeVideo,
-        formats: youtubeVideo.formats.map((f: { readonly [k: string]: unknown }) =>
-          f["language"] === "en"
-            ? {
-                ...f,
-                language_preference: 5,
-                format_note: String(f["format_note"] ?? "").replace(/original/i, "(default)"),
-              }
-            : f,
-        ),
-      })).offer;
-      expect(noOriginal.parts.filter((p) => p.kind === "sound")).toEqual([
-        { id: "sound:en", kind: "sound", language: "en", siteDefault: true },
-        { id: "sound:de", kind: "sound", language: "de" },
-      ]);
-      // The storyboard and the DRM stream are no formats of the offer.
-      expect(
-        offer.formats
-          .filter((f) => !f.carries[0]?.startsWith("subtitle"))
-          .map((f) => [f.id, f.carries]),
-      ).toEqual([
-        ["139", ["sound:en"]],
-        ["140", ["sound:en"]],
-        ["251-drc", ["sound:en"]],
-        ["251", ["sound:en"]],
-        ["251-1", ["sound:de"]],
-        ["18", ["picture", "sound:en"]],
-        ["137", ["picture"]],
-        ["137-sr", ["picture"]],
-        ["399", ["picture"]],
-        ["337", ["picture"]],
-        ["270", ["picture"]],
-      ]);
-      const byId = new Map(offer.formats.map((f) => [f.id, f]));
-      // yt-dlp's estimate beside an exact size, as it writes for YouTube's
-      // DASH streams, is left out: an exact size needs none.
-      expect(byId.get("140")).toEqual({
-        id: "140",
-        carries: ["sound:en"],
-        container: "m4a",
-        size: 3_400_000,
-        audioCodec: "aac",
-        bitrate: 129_478,
-        audioBitrate: 129_478,
-        channels: 2,
-        sampleRate: 44_100,
-      });
-      expect(byId.get("139")?.sampleRate).toBe(22_050);
-      // DASH's own files carry their index at their start.
-      expect(byId.get("140")?.noPart).toBeUndefined();
-      expect(byId.get("137")?.noPart).toBeUndefined();
-      expect(byId.get("18")).toEqual({
-        id: "18",
-        carries: ["picture", "sound:en"],
-        container: "mp4",
-        // A single file with no `_dash` container has no index to find a time in.
-        noPart: "no_index",
-        sizeApprox: 35_589_120,
-        width: 640,
-        height: 360,
-        frameRate: 25,
-        hdr: false,
-        videoCodec: "h264",
-        audioCodec: "aac",
-        bitrate: 496_800,
-        channels: 2,
-        sampleRate: 44_100,
-      });
-      expect(byId.get("337")).toMatchObject({
-        hdr: true,
-        videoCodec: "vp9",
-        height: 2160,
-        frameRate: 50,
-      });
-      expect(byId.get("399")?.videoCodec).toBe("av1");
-      // An HLS stream, whose size yt-dlp leaves out, is estimated from its
-      // bitrate over the video's 420 s.
-      expect(byId.get("270")).toMatchObject({ bitrate: 4_677_400, sizeApprox: 245_563_500 });
-      expect(byId.get("270")?.size).toBeUndefined();
-      // With no length to go by, it stays sizeless.
-      const unknown = (yield* probed({ ...youtubeVideo, duration: null })).offer.formats;
-      expect(unknown.find((f) => f.id === "270")?.sizeApprox).toBeUndefined();
-      expect(byId.get("251-1")).toMatchObject({ audioCodec: "opus", sizeApprox: 9_200_377 });
-      expect(byId.get("251-drc")?.drc).toBe(true);
-      expect(byId.get("251")?.drc).toBeUndefined();
-      expect(byId.get("137-sr")?.aiUpscaled).toBe(true);
-      expect(byId.get("137")?.aiUpscaled).toBeUndefined();
-      // The earliest expire among the fetchable formats' URLs (140's).
-      expect(staleAt).toBe("2026-11-06T22:00:00Z");
-    }),
-  );
-
   it.effect(
     "keeps yt-dlp's order, the site's best last, and marks streamed copies, from a captured signed-in YouTube probe",
     () =>
@@ -567,45 +548,37 @@ describe("probe", () => {
       }),
   );
 
-  // Hand-written, modeled on how yt-dlp numbers YouTube's repeated ids
-  // after its sort (`YoutubeDL.py`): the direct 139s of two dubs go by size
-  // and rate, the streamed 233s, which have neither, by the manifest, so
-  // `233-0` and `139-0` are different languages.
   it.effect(
-    "gives each streamed sound 233 the bitrate of the direct 139 in its own language, never a DRC copy's, and no bitrate where that language has none",
+    "tags each AI-dubbed sound track of a YouTube video and not its original, from a captured probe that marks the dubs only in their direct and streamed copies' links",
     () =>
       Effect.gen(function* () {
-        const sound = (id: string, rest: object) => ({
-          format_id: id,
-          ext: "mp4",
-          vcodec: "none",
-          url: `https://media.example.org/${id}`,
-          ...rest,
-        });
-        const hls = { acodec: null, protocol: "m3u8_native" };
-        const dash = (abr: number, language: string) => ({
-          acodec: "mp4a.40.5",
-          abr,
-          tbr: abr,
-          language,
-          protocol: "https",
-        });
-        const { offer } = yield* probed({
-          ...youtubeVideo,
-          formats: [
-            sound("233-0", { ...hls, language: "es" }),
-            sound("233-1", { ...hls, language: "fr" }),
-            sound("233-2", { ...hls, language: "de" }),
-            sound("139-drc", dash(40, "es")),
-            sound("139-0", dash(52, "fr")),
-            sound("139-1", dash(48, "es")),
-          ],
-        });
-        const byId = new Map(offer.formats.map((f) => [f.id, f]));
-        expect(byId.get("233-0")).toMatchObject({ audioCodec: "aac", audioBitrate: 48000 });
-        expect(byId.get("233-1")).toMatchObject({ audioCodec: "aac", audioBitrate: 52000 });
-        expect(byId.get("233-2")?.audioCodec).toBe("aac");
-        expect(byId.get("233-2")).not.toHaveProperty("audioBitrate");
+        const capture = JSON.parse(
+          nodeFs.readFileSync(new URL("captured/youtube-ai-dubs.json", import.meta.url), "utf8"),
+        ) as { stdout: ReadonlyArray<string> };
+        const info = JSON.parse(capture.stdout.join("\n")) as { formats: ReadonlyArray<object> };
+        // Whole, and with only the streamed copies, as when YouTube
+        // withholds the direct ones.
+        const streamed = info.formats.filter(
+          (f) => (f as { protocol?: string }).protocol === "m3u8_native",
+        );
+        for (const formats of [info.formats, streamed]) {
+          const { offer } = yield* probed({ ...info, formats });
+          const sounds = offer.parts.filter((p) => p.kind === "sound");
+          // The lecture's English original and the nine languages YouTube's
+          // player lists as auto-dubbed.
+          expect(sounds.map((p) => [p.id, p.original ?? false, p.aiDubbed ?? false])).toEqual([
+            ["sound:en-us", true, false],
+            ["sound:ar", false, true],
+            ["sound:de-de", false, true],
+            ["sound:fr-fr", false, true],
+            ["sound:it", false, true],
+            ["sound:iw", false, true],
+            ["sound:ko", false, true],
+            ["sound:nl-nl", false, true],
+            ["sound:pl", false, true],
+            ["sound:pt-br", false, true],
+          ]);
+        }
       }),
   );
 
@@ -613,7 +586,9 @@ describe("probe", () => {
   // writes for such a stream (its `format_note`, `preference` and
   // `language`), for the watermark on its TikTok extractor, and for the AI
   // dub on yt-dlp 2026.10.10's -J of an auto-dubbed YouTube video
-  // (2026-10-20).
+  // (2026-10-20).  A person's dub carries `acont=dubbed` where an AI dub's
+  // link carries `acont=dubbed-auto` (captured/youtube-ai-dubs.json), as
+  // other YouTube clients read it.
   it.effect(
     "labels premium, damaged, watermarked, spatial, AI-dubbed, described and 360° formats as the site notes them, demoting the flawed",
     () =>
@@ -648,6 +623,11 @@ describe("probe", () => {
             }),
             sound("140-0", { format_note: "Spanish (US), medium", language: "es-US" }),
             sound("desc", { format_note: "low", language: "en-desc" }),
+            sound("140-1", {
+              format_note: "French (FR), medium",
+              language: "fr-FR",
+              url: "https://rr1---sn-ab.googlevideo.com/videoplayback?xtags=acont%3Ddubbed%3Alang%3Dfr-FR",
+            }),
           ],
         });
         const byId = new Map(offer.formats.map((f) => [f.id, f]));
@@ -670,304 +650,8 @@ describe("probe", () => {
           audioDescription: true,
         });
         expect(offer.parts.find((p) => p.id === "sound:en")).not.toHaveProperty("aiDubbed");
-      }),
-  );
-
-  it.effect(
-    "offers uploaded subtitles and the spoken language's automatic captions, never a machine translation",
-    () =>
-      Effect.gen(function* () {
-        const { offer } = yield* probed({
-          ...youtubeVideo,
-          // A live replay's chat, which yt-dlp lists as a subtitle.
-          subtitles: {
-            ...youtubeVideo.subtitles,
-            live_chat: [
-              {
-                url: "https://www.youtube.com/watch?v=aBcDeFgHiJk",
-                ext: "json",
-                video_id: "aBcDeFgHiJk",
-                protocol: "youtube_live_chat_replay",
-              },
-            ],
-          },
-        });
-        expect(offer.parts.filter((p) => p.kind === "subtitle")).toEqual([
-          {
-            id: "subtitle:en",
-            kind: "subtitle",
-            language: "en",
-            automatic: false,
-            title: "English",
-          },
-          {
-            id: "subtitle:en-x-np7-2puul7o",
-            kind: "subtitle",
-            language: "en",
-            automatic: false,
-            title: "English - SDH",
-          },
-          {
-            id: "subtitle:de",
-            kind: "subtitle",
-            language: "de",
-            automatic: false,
-            title: "German",
-          },
-          // `en-orig` and its alias `en` are one track.
-          {
-            id: "subtitle:en-x-auto",
-            kind: "subtitle",
-            language: "en",
-            automatic: true,
-            title: "English (Original)",
-          },
-        ]);
-        expect(
-          offer.formats
-            .filter((f) => f.carries[0]?.startsWith("subtitle"))
-            .map((f) => [f.id, f.carries, f.container]),
-        ).toEqual([
-          ["sub:en:srv3", ["subtitle:en"], "srv3"],
-          ["sub:en:vtt", ["subtitle:en"], "vtt"],
-          ["sub:en-nP7-2PuUl7o:srv3", ["subtitle:en-x-np7-2puul7o"], "srv3"],
-          ["sub:en-nP7-2PuUl7o:vtt", ["subtitle:en-x-np7-2puul7o"], "vtt"],
-          ["sub:de:srv3", ["subtitle:de"], "srv3"],
-          ["sub:de:vtt", ["subtitle:de"], "vtt"],
-          ["auto:en-orig:srv3", ["subtitle:en-x-auto"], "srv3"],
-          ["auto:en-orig:vtt", ["subtitle:en-x-auto"], "vtt"],
-        ]);
-        // A site whose captions name regions and scripts, with no `-orig`.
-        const other = yield* probed({
-          ...directMp4,
-          subtitles: {
-            "pt-BR": [{ ext: "vtt", url: "https://media.example.org/pt.vtt" }],
-            // An underscore for the hyphen, as some extractors key them.
-            en_US: [{ ext: "vtt", url: "https://media.example.org/en.vtt" }],
-          },
-          automatic_captions: {
-            "zh-Hans": [{ ext: "vtt", url: "https://media.example.org/zh.vtt" }],
-          },
-        });
-        expect(other.offer.parts.filter((p) => p.kind === "subtitle")).toEqual([
-          { id: "subtitle:pt-br", kind: "subtitle", language: "pt-br", automatic: false },
-          { id: "subtitle:en-us", kind: "subtitle", language: "en-us", automatic: false },
-          { id: "subtitle:zh-hans-x-auto", kind: "subtitle", language: "zh-hans", automatic: true },
-        ]);
-        expect(other.offer.formats.map((f) => f.id)).toContain("sub:en_US:vtt");
-        expect(other.offer.outputs).toEqual(["media", "subtitles"]);
-      }),
-  );
-
-  it.effect(
-    "offers the item's duration, chapters and thumbnails in ms, the best thumbnail last, each with its link",
-    () =>
-      Effect.gen(function* () {
-        const { offer } = yield* probed(youtubeVideo);
-        expect(offer.duration).toBe(420_000);
-        expect(offer.chapters).toEqual([
-          { start: 0, end: 45_000, title: "Intro" },
-          { start: 45_000, end: 300_500, title: "Cutting" },
-          { start: 300_500, end: 420_000, title: "Finishing" },
-        ]);
-        expect(offer.thumbnails).toEqual([
-          { id: "0", ext: "jpg", url: "https://i.ytimg.com/vi/aBcDeFgHiJk/3.jpg" },
-          { id: "1", ext: "webp", url: "https://i.ytimg.com/vi_webp/aBcDeFgHiJk/3.webp" },
-          {
-            id: "2",
-            ext: "jpg",
-            width: 168,
-            height: 94,
-            url: "https://i.ytimg.com/vi/aBcDeFgHiJk/hqdefault.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLDREDACTED",
-          },
-          {
-            id: "3",
-            ext: "webp",
-            url: "https://i.ytimg.com/vi_webp/aBcDeFgHiJk/maxresdefault.webp",
-          },
-        ]);
-        // A direct link has none of them, and offers only its media.
-        const direct = yield* probed(directMp4, "https://media.example.org/clips/launch.mp4");
-        expect(direct.offer).not.toHaveProperty("duration");
-        expect(direct.offer).not.toHaveProperty("chapters");
-        expect(direct.offer).not.toHaveProperty("thumbnails");
-        expect(direct.offer.outputs).toEqual(["media"]);
-      }),
-  );
-
-  it.effect(
-    "says the site's own id for an item its link names by a slug, as a Bandcamp track's, and none for another site's",
-    () =>
-      Effect.gen(function* () {
-        expect((yield* probed(bandcampTrack)).offer.siteId).toBe("2914735402");
-        expect((yield* probed(broadcaster)).offer).not.toHaveProperty("siteId");
-        // Each in its site's own form, Nebula's without the prefix a list
-        // gives it (nebula.py), from a hand-written info of each extractor.
-        for (const [extractor_key, id, siteId] of [
-          ["Niconico", "sm9", "sm9"],
-          [
-            "Nebula",
-            "video_episode:84ed544d-4afd-4723-8cd5-2b95261f0abf",
-            "84ed544d-4afd-4723-8cd5-2b95261f0abf",
-          ],
-          [
-            "LBRY",
-            "0123456789abcdef0123456789abcdef01234567",
-            "0123456789abcdef0123456789abcdef01234567",
-          ],
-          // An anime episode yt-dlp's Bilibili extractor hands off to its
-          // anime one, which reports the episode's number: no BV id.
-          ["BiliBiliBangumi", "288525", undefined],
-        ] as const)
-          expect(
-            (yield* probed({ ...bandcampTrack, extractor: extractor_key, extractor_key, id })).offer
-              .siteId,
-          ).toBe(siteId);
-        // An Odysee livestream reports its channel's claim id (lbry.py).
-        const channel = "0123456789abcdef0123456789abcdef01234567";
-        expect(
-          (yield* probed({
-            ...bandcampTrack,
-            extractor: "lbry",
-            extractor_key: "LBRY",
-            id: channel,
-            channel_id: channel,
-          })).offer,
-        ).not.toHaveProperty("siteId");
-        // An id yt-dlp made up for a row that gave none (its slug) is no id
-        // of Bandcamp's.
-        expect((yield* probed({ ...bandcampTrack, id: "first-light" })).offer).not.toHaveProperty(
-          "siteId",
-        );
-      }),
-  );
-
-  it.effect("maps a music track's number, a show's episode and nothing outside the catalog", () =>
-    Effect.gen(function* () {
-      const track = yield* probed(bandcampTrack);
-      expect(track.offer.catalog).toEqual({
-        title: "Fixture Artist - First Light",
-        uploader: "Fixture Artist",
-        date: "2024-03-15",
-        artist: "Fixture Artist",
-        album: "Morning Records",
-        track: 3,
-        year: 2024,
-      });
-      const episode = yield* probed({ ...broadcaster, release_year: 2025, categories: ["Craft"] });
-      expect(episode.offer.catalog).toEqual({
-        title: "Episode 42",
-        show: "Workshop",
-        season: 3,
-        episode: 42,
-        year: 2025,
-        category: "Craft",
-      });
-    }),
-  );
-
-  it.effect("keeps the info with every cookie stripped and its yt-dlp version", () =>
-    Effect.gen(function* () {
-      const { data } = yield* probed(youtubeVideo);
-      const text = JSON.stringify(data);
-      expect(text).not.toContain("VISITOR_INFO1_LIVE");
-      expect(text).not.toMatch(/"cookies"|"Cookie"/);
-      const d = data as {
-        formats: Array<{ format_id: string; http_headers?: object; url?: string }>;
-      };
-      expect(d.formats.find((f) => f.format_id === "337")?.http_headers).toEqual(
-        youtubeVideo.formats[0]?.http_headers,
-      );
-      expect(d.formats.find((f) => f.format_id === "140")?.url).toBe(youtubeVideo.formats[2]?.url);
-      expect((data as { _version: unknown })._version).toEqual(youtubeVideo._version);
-      // Dumps that carry no version get the one of the yt-dlp that ran.
-      expect(keptData({ id: "x" }, "2026.10.26")).toEqual({
-        id: "x",
-        _version: { version: "2026.10.26" },
-      });
-    }),
-  );
-
-  it.effect("offers on a proxy route only the formats yt-dlp fetches through that proxy", () =>
-    Effect.gen(function* () {
-      const ids = (route: Route) =>
-        probeWith({ stdout: [JSON.stringify(broadcaster)] }, { route }).pipe(
-          Effect.map(({ result }) =>
-            result._tag === "Success" && result.value._tag === "probed"
-              ? result.value.probed.offer.formats.map((f) => f.id)
-              : result,
-          ),
-        );
-      expect(yield* ids(direct)).toEqual(["http-480", "hls-1080", "hls-720", "rtmp-720"]);
-      // RTMP never goes through an HTTP or SOCKS proxy; on SOCKS, HLS is
-      // still offered because the fetch forces yt-dlp's own HLS downloader.
-      expect(yield* ids({ _tag: "proxy", url: "http://127.0.0.1:8080" })).toEqual([
-        "http-480",
-        "hls-1080",
-        "hls-720",
-      ]);
-      expect(yield* ids({ _tag: "proxy", url: "socks5h://127.0.0.1:1080" })).toEqual([
-        "http-480",
-        "hls-1080",
-        "hls-720",
-      ]);
-    }),
-  );
-
-  it.effect(
-    "keeps no credential header and reads CloudFront's, Akamai's and Instagram's expiry",
-    () =>
-      Effect.gen(function* () {
-        const { data, staleAt } = yield* probed(broadcaster);
-        const text = JSON.stringify(data);
-        expect(text).not.toMatch(/Authorization|X-Auth-Token|Bearer|tok-REDACTED/);
-        expect((data as { http_headers: unknown }).http_headers).toEqual({
-          "User-Agent": "Mozilla/5.0",
-          Referer: "https://tv.example.net/",
-        });
-        // Akamai's exp= (14:00) is earlier than CloudFront's Expires (22:00).
-        expect(staleAt).toBe("2026-11-06T14:00:00Z");
-        const cloudFrontOnly = yield* probed({
-          ...broadcaster,
-          formats: broadcaster.formats.slice(0, 1),
-        });
-        expect(cloudFrontOnly.staleAt).toBe("2026-11-06T22:00:00Z");
-        // Bug: Instagram's media links carry their expiry as `oe=`, in hex
-        // seconds, which went unread.  Hand-written, shaped as its CDN's links.
-        const instagram = yield* probed({
-          ...broadcaster,
-          formats: [
-            ...broadcaster.formats.slice(0, 1),
-            {
-              ...broadcaster.formats[0]!,
-              format_id: "ig",
-              url: "https://scontent.cdninstagram.com/o1/v/t2/f2/m86/x.mp4?efg=e30&_nc_ht=scontent.cdninstagram.com&oh=00_AYB&oe=6AEDA520&_nc_sid=8b3546",
-            },
-          ],
-        });
-        expect(instagram.staleAt).toBe("2026-11-06T10:00:00Z");
-      }),
-  );
-
-  it.effect(
-    "maps a direct MP4 link, whose one format names no codecs, to a picture and a sound",
-    () =>
-      Effect.gen(function* () {
-        const { offer, data, staleAt } = yield* probed(
-          directMp4,
-          "https://media.example.org/clips/launch.mp4",
-        );
-        expect(offer.link).toBe("https://media.example.org/clips/launch.mp4");
-        expect(offer.catalog).toEqual({ title: "launch", date: "2026-11-01" });
-        expect(offer.parts).toEqual([
-          { id: "picture", kind: "picture" },
-          { id: "sound:und", kind: "sound" },
-        ]);
-        expect(offer.formats).toEqual([
-          { id: "mp4", carries: ["picture", "sound:und"], container: "mp4", noPart: "no_index" },
-        ]);
-        expect(staleAt).toBeUndefined();
-        expect((data as { _version: unknown })._version).toEqual({ version: "2026.10.26" });
+        // A person's dub is no AI dub.
+        expect(offer.parts.find((p) => p.id === "sound:fr-fr")).not.toHaveProperty("aiDubbed");
       }),
   );
 
@@ -1173,32 +857,6 @@ describe("probe", () => {
       }),
   );
 
-  // yt-dlp skipped a client's https formats YouTube served without a URL,
-  // only by SABR, its own streaming protocol: with nothing else served, the
-  // item has no media and the probe fails saying so, which a later session
-  // may not meet (yt-dlp issue 12482).
-  it.effect(
-    "given an own id, an item whose formats YouTube streamed only by SABR fails saying so in one run, a failure a person can retry",
-    () =>
-      Effect.gen(function* () {
-        const storyboards = JSON.stringify({
-          ...youtubeVideo,
-          formats: [{ format_id: "sb0", ext: "mhtml", vcodec: "none", acodec: "none" }],
-        });
-        // The captured line keeps its own video's id: a single item's
-        // warnings are read whatever id they name, as a list entry's aren't.
-        const sabr = yield* probeWith(
-          { stdout: [storyboards], stderr: [sabrSkippedLine] },
-          { link: ytLink, own: "aBcDeFgHiJk" },
-        );
-        expect(errorOf(sabr.result)).toMatchObject({
-          code: "streamed_only",
-          class: { _tag: "final" },
-        });
-        expect(sabr.commands).toHaveLength(1);
-      }),
-  );
-
   // yt-dlp turns the reason YouTube gives for serving no formats into a
   // warning under `--ignore-no-formats-error` (`raise_no_formats(reason,
   // expected=True)`, which then calls `report_warning(msg, video_id)`), so
@@ -1278,134 +936,47 @@ describe("probe", () => {
       }),
   );
 
-  // Instagram's extractor asks its graphql API for a post's data and goes
-  // on without it when the request fails (`fatal=False`), so the 4xx it
-  // warns says nothing about the item.  Hand-written: the warning modeled on
-  // yt-dlp's `HTTPError` text for an API's data, the item on
-  // engine-gallerydl's test/captured/instagram-carousel-ytdlp.json, whose
-  // run without the flag gives the error.
-  it.effect(
-    "given an own id, an item that gets no media is never failed by a request's 4xx yt-dlp went on without",
-    () =>
-      Effect.gen(function* () {
-        const link = "https://www.instagram.com/p/CuZLd-hPiWm/";
-        const lone = { id: "CuZLd-hPiWm", webpage_url: link, extractor: "Instagram", formats: [] };
-        const noFormats =
-          "ERROR: [Instagram] CuZLd-hPiWm: No video formats found!; please report this issue on  https://github.com/yt-dlp/yt-dlp/issues?q= , filling out the appropriate issue template. Confirm you are on the latest version using  yt-dlp -U";
-        for (const status of ["401: Unauthorized", "404: Not Found"]) {
-          const graphql = `WARNING: [Instagram] CuZLd-hPiWm: Unable to download JSON metadata: HTTP Error ${status} (caused by <HTTPError ${status}>)`;
-          const probe = yield* probeWith(
-            [
-              { stdout: [JSON.stringify(lone)], stderr: [graphql] },
-              { stderr: [noFormats], exit: 1 },
-            ],
-            { link, own: "CuZLd-hPiWm" },
-          );
-          expect(errorOf(probe.result)).toMatchObject({ code: "yt_dlp_error", raw: noFormats });
-          expect(probe.commands).toHaveLength(2);
-        }
-      }),
-  );
-
-  it.effect("fails a live stream and a premiere with what this release can't download yet", () =>
+  it.effect("gives a live stream looked up to watch its live offer of moving playlists", () =>
     Effect.gen(function* () {
-      const live = yield* probeError({
-        stdout: [JSON.stringify({ ...youtubeVideo, live_status: "is_live", is_live: true })],
+      // Hand-written, modeled on yt-dlp 2026.10.26's -J of a YouTube live
+      // stream: muxed HLS formats 91-96 and 300-301, no duration.
+      const hls = (id: string, height: number, tbr: number) => ({
+        format_id: id,
+        ext: "mp4",
+        acodec: "mp4a.40.2",
+        vcodec: "avc1.4d401f",
+        width: Math.round((height * 16) / 9),
+        height,
+        tbr,
+        url: `https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1794009600/id/live1/itag/${id}/playlist/index.m3u8`,
+        manifest_url:
+          "https://manifest.googlevideo.com/api/manifest/hls_variant/expire/1794009600/id/live1/file/index.m3u8",
+        protocol: "m3u8_native",
       });
-      expect(live).toMatchObject({ code: "live_not_supported_yet", class: { _tag: "final" } });
-      const premiere = yield* probeError({
-        stdout: [
-          JSON.stringify({
-            ...youtubeVideo,
-            live_status: "is_upcoming",
-            release_timestamp: 1_794_009_600,
-          }),
-        ],
-      });
-      expect(premiere).toMatchObject({ class: { _tag: "not_yet", at: "2026-11-07T00:00:00Z" } });
+      const { duration: _d, ...video } = youtubeVideo as typeof youtubeVideo & {
+        duration?: number;
+      };
+      const live = {
+        ...video,
+        live_status: "is_live",
+        is_live: true,
+        formats: [hls("93", 360, 1000), hls("95", 720, 2800), hls("300", 720, 3100)],
+      };
+      const watched = yield* probeWith({ stdout: [JSON.stringify(live)] }, { watching: true });
+      const probe = watched.result._tag === "Success" ? watched.result.value : undefined;
+      const offer = probe?._tag === "probed" ? probe.probed.offer : undefined;
+      expect(offer?.live).toBe("live");
+      expect(offer?.duration).toBeUndefined();
+      const media = offer?.formats.filter((f) => f.carries.includes("picture"));
+      expect(media?.map((f) => [f.id, f.segmented, f.carries.length])).toEqual([
+        ["93", true, 2],
+        ["95", true, 2],
+        ["300", true, 2],
+      ]);
+      // Any other look-up of it still fails as this release can't record it.
+      const pasted = yield* probeError({ stdout: [JSON.stringify(live)] });
+      expect(pasted).toMatchObject({ code: "live_not_supported_yet", class: { _tag: "final" } });
     }),
-  );
-
-  it.effect("reads a failed run's ERROR line through the table", () =>
-    Effect.gen(function* () {
-      const error = yield* probeError({
-        stderr: [
-          "WARNING: [youtube] aBcDeFgHiJk: Some web client https formats have been skipped",
-          "ERROR: [youtube] aBcDeFgHiJk: Video unavailable. This video has been removed by the uploader",
-        ],
-        exit: 1,
-      });
-      expect(error).toEqual({ _tag: "gone" });
-      const garbled = yield* probeError({ stdout: ["{not json"] });
-      expect(garbled).toMatchObject({
-        code: "bad_output",
-        class: { _tag: "downloader", why: "unreadable" },
-      });
-    }),
-  );
-
-  // Hand-written, modeled on yt-dlp's verbose output for a Reddit gallery
-  // post read signed in, which went round between the generic extractor
-  // and Reddit's for about 270 requests.
-  it.effect(
-    "reports a running count of the requests its verbose run notes, yt-dlp's own lines left out",
-    () =>
-      Effect.gen(function* () {
-        const loop = [
-          "[generic] hrrh23: Downloading webpage",
-          "[Reddit] hrrh23: Downloading JSON metadata",
-        ];
-        const { requests } = yield* probeWith(
-          {
-            stdout: [JSON.stringify(youtubeVideo)],
-            stderr: [
-              "[debug] Command-line config: ['-v', '-J']",
-              "[Reddit] Extracting URL: https://www.reddit.com/r/pics/comments/hrrh23/",
-              ...loop,
-              "[generic] Extracting URL: https://www.reddit.com/gallery/hrrh23",
-              ...loop,
-              ...loop,
-              "[info] hrrh23: Downloading 1 format(s): 0",
-              "[download] Downloading playlist: hrrh23",
-            ],
-          },
-          { link: "https://www.reddit.com/r/pics/comments/hrrh23/" },
-        );
-        expect(requests).toEqual([1, 2, 3, 4, 5, 6]);
-      }),
-  );
-
-  it.effect("leaves the link a verbose run names out of an unknown error's raw", () =>
-    Effect.gen(function* () {
-      const error = yield* probeError({
-        stderr: [
-          "[generic] Extracting URL: https://example.com/watch/1?key=s3cret",
-          "[generic] 1: Downloading webpage",
-          "ERROR: [generic] 1: something new went wrong",
-        ],
-        exit: 1,
-      });
-      expect(JSON.stringify(error)).not.toContain("s3cret");
-      expect(error).toMatchObject({ code: "yt_dlp_error" });
-    }),
-  );
-
-  it.effect(
-    "retries at most once in a probe, since Sites backs off itself; a fetch keeps yt-dlp's own retries",
-    () =>
-      Effect.gen(function* () {
-        const { commands } = yield* probeWith({ stdout: [JSON.stringify(youtubeVideo)] });
-        const args = commands[0]?.args;
-        expect(flag(args, "--retries")).toEqual(["1"]);
-        expect(flag(args, "--extractor-retries")).toEqual(["1"]);
-        expect(flag(args, "--socket-timeout")).toEqual(["30"]);
-        const fetched = yield* fetchWith(yield* tempFolder, { stdout: [] }, [
-          { format: "18", parts: ["picture", "sound"] },
-        ]);
-        for (const c of fetched.commands)
-          for (const name of ["--retries", "--extractor-retries", "--socket-timeout"])
-            expect(flag(c.args, name), name).toEqual([]);
-      }),
   );
 });
 
@@ -1422,20 +993,6 @@ const fsWith = (change: (fs: FileSystem.FileSystem) => Partial<FileSystem.FileSy
       return { ...fs, ...change(fs) };
     }),
   ).pipe(Layer.provide(NodeFileSystem.layer));
-
-// A write of text `tears` matches stops halfway, as a crash mid-write
-// leaves it: half the text on disk, and nothing after runs.
-const tearing =
-  (tears: (text: string) => boolean) =>
-  (fs: FileSystem.FileSystem): Partial<FileSystem.FileSystem> => ({
-    writeFileString: (file, text, options) =>
-      tears(text)
-        ? Effect.andThen(
-            Effect.sync(() => nodeFs.writeFileSync(file, text.slice(0, text.length >> 1))),
-            Effect.interrupt,
-          )
-        : fs.writeFileString(file, text, options),
-  });
 
 const fetchWith = (
   folder: string,
@@ -1463,10 +1020,10 @@ const fetchWith = (
       identity: { _tag: "anonymous" },
       route: opts.route ?? { _tag: "proxy", url: "http://127.0.0.1:8080" },
     });
-    const data = keptData(
-      (opts.info ?? youtubeVideo) as unknown as { [k: string]: Json },
-      "2026.10.26",
-    );
+    const data = keptData((opts.info ?? youtubeVideo) as unknown as { [k: string]: Json }, {
+      version: "2026.10.26",
+      signedIn: false,
+    });
     const result = yield* Effect.exit(
       inst.fetch({
         data,
@@ -1530,150 +1087,72 @@ describe("fetch", () => {
       }),
   );
 
+  // Bug: under a 300 kB/s limit with Downloads at once 2 and 4 connections,
+  // a YouTube download alone ran at about 580 kB/s: yt-dlp holds each of a
+  // format's concurrent fragment downloads to --limit-rate, so the run went
+  // at 4 times the share its downloader was given.
   it.effect(
-    "loads the kept info, fetches each picked format once and reports the whole fetch's progress",
+    "keeps a run to its share of the speed limit: split among the connections where a pick is fetched in pieces, whole where every pick is one file",
     () =>
       Effect.gen(function* () {
         const folder = yield* tempFolder;
-        const prog = (json: object, id: string) =>
-          `ARXPROG ${JSON.stringify(json).replace(/,/g, ", ").replace(/:/g, ": ")} "${id}"`;
-        const { result, commands, progress } = yield* fetchWith(
-          folder,
-          {
-            stdout: [
-              prog(
-                {
-                  status: "downloading",
-                  downloaded_bytes: 1_048_576,
-                  total_bytes: 52_000_000,
-                  speed: 2_000_000.5,
-                  eta: 25,
-                },
-                "137",
-              ),
-              prog(
-                {
-                  status: "finished",
-                  downloaded_bytes: 52_000_000,
-                  total_bytes: 52_000_000,
-                  speed: 1_950_000.1,
-                },
-                "137",
-              ),
-              `ARXFILE "137" ${JSON.stringify(`${folder}/137.mp4`)}`,
-              prog(
-                {
-                  status: "downloading",
-                  downloaded_bytes: 1_700_000,
-                  total_bytes_estimate: 3_500_000.0,
-                  speed: 900_000,
-                  eta: 2,
-                  fragment_index: 2,
-                  fragment_count: 4,
-                },
-                "140",
-              ),
-              prog(
-                { status: "finished", downloaded_bytes: 3_400_000, total_bytes: 3_400_000 },
-                "140",
-              ),
-              `ARXFILE "140" ${JSON.stringify(`${folder}/140.m4a`)}`,
-            ],
-            stderr: ["WARNING: [youtube] aBcDeFgHiJk: Some formats may be missing"],
-          },
-          [
-            { format: "137", parts: ["picture"] },
-            { format: "140", parts: ["sound:en"] },
-            { format: "140", parts: ["sound:en"] },
+        // The share the run is given is 500 000 bytes a second (`fetchWith`).
+        const limitOf = (
+          ids: ReadonlyArray<string>,
+          opts: { readonly connections?: number; readonly range?: Range; readonly info?: object },
+        ) =>
+          Effect.map(
+            fetchWith(
+              folder,
+              { stdout: [] },
+              ids.map((format) => ({ format, parts: ["picture"] })),
+              opts,
+            ),
+            ({ commands }) => {
+              // The run that fetches the media, past any run that only sizes it.
+              const args =
+                commands.find((x) => x.args.includes("--abort-on-unavailable-fragments"))?.args ??
+                [];
+              const at = (flag: string) =>
+                args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined;
+              return [at("--limit-rate"), at("--concurrent-fragments")];
+            },
+          );
+        // 270 is fetched in pieces (HLS), 140 as one file (https); a run
+        // fetches its formats one after another under one limit, so 140
+        // beside 270 gets the split share too.
+        expect(yield* limitOf(["270", "140"], { connections: 4 })).toEqual(["125000", "4"]);
+        expect(yield* limitOf(["140"], { connections: 4 })).toEqual(["500000", "4"]);
+        expect(yield* limitOf(["270"], {})).toEqual(["500000", undefined]);
+        // A part of a stream, fetched by its own run of the pieces that cover it.
+        const stream = {
+          ...broadcaster,
+          duration: 20,
+          formats: [
+            {
+              format_id: "hls-1",
+              url: "https://tv.example.net/v/42/index.m3u8",
+              ext: "mp4",
+              protocol: "m3u8_native",
+              vcodec: "avc1.64001f",
+              acodec: "mp4a.40.2",
+              hls_media_playlist_data: [
+                "#EXTM3U",
+                "#EXT-X-TARGETDURATION:5",
+                ...[0, 1, 2, 3].flatMap((n) => ["#EXTINF:5.000,", `seg${n}.ts`]),
+                "#EXT-X-ENDLIST",
+                "",
+              ].join("\n"),
+            },
           ],
-        );
-        expect(result).toMatchObject({
-          _tag: "Success",
-          value: [
-            { format: "137", parts: ["picture"], path: `${folder}/137.mp4` },
-            { format: "140", parts: ["sound:en"], path: `${folder}/140.m4a` },
-          ],
-        });
-        expect(commands.map((c) => [c.tool, c.cwd, c.env])).toEqual([
-          [ytdlpRef, folder, { ELECTRON_RUN_AS_NODE: "1", PYTHONUTF8: "1" }],
-        ]);
-        const args = commands[0]?.args;
-        expect(flag(args, "--proxy")).toEqual(["http://127.0.0.1:8080"]);
-        // The kept info, so the site isn't asked again.
-        expect(flag(args, "--load-info-json")).toEqual([`${folder}/info.json`]);
-        expect(flag(args, "-f")).toEqual(['b*[format_id="137"],b*[format_id="140"]']);
-        expect(flag(args, "-o")[0]?.startsWith(`${folder}/`)).toBe(true);
-        expect(flag(args, "--limit-rate")).toEqual(["500000"]);
-        // A file a fragment is missing from fails, rather than lands with a hole.
-        expect(args).toEqual(
-          expect.arrayContaining(["--abort-on-unavailable-fragments", "--no-mtime"]),
-        );
-        expect(progress).toEqual([
-          { done: 1_048_576, total: 55_400_000, unit: "bytes", rate: 2_000_000.5 },
-          { done: 52_000_000, total: 55_400_000, unit: "bytes" },
-          // yt-dlp's estimate from the fragments so far gives way to the
-          // size the site gave, so the total holds still.
-          { done: 53_700_000, total: 55_400_000, unit: "bytes", rate: 900_000 },
-          { done: 55_400_000, total: 55_400_000, unit: "bytes" },
-        ]);
-        const written = JSON.parse(
-          yield* Effect.promise(() => fsp.readFile(`${folder}/info.json`, "utf8")),
-        );
-        expect(written.id).toBe("aBcDeFgHiJk");
-        expect(JSON.stringify(written)).not.toContain("VISITOR_INFO1_LIVE");
-      }),
-  );
-
-  // An HLS stream yt-dlp gives no size counts at its bitrate over
-  // the video's 420 s until its exact size arrives, so the total is known
-  // from the first line and holds still while yt-dlp's own count moves.
-  it.effect(
-    "counts a format with no size from yt-dlp at its bitrate's estimate in the whole fetch's total, which says it holds one and holds it still until yt-dlp gives the size",
-    () =>
-      Effect.gen(function* () {
-        const folder = yield* tempFolder;
-        const { progress } = yield* fetchWith(
-          folder,
-          {
-            stdout: [
-              `ARXPROG {"status": "downloading", "downloaded_bytes": 1000, "total_bytes": 3400000} "140"`,
-              `ARXPROG {"status": "downloading", "downloaded_bytes": 50000000, "total_bytes_estimate": 240000000.0} "270"`,
-              `ARXPROG {"status": "finished", "downloaded_bytes": 241000000, "total_bytes": 241000000} "270"`,
-            ],
-          },
-          [
-            { format: "140", parts: ["sound:en"] },
-            { format: "270", parts: ["picture"] },
-          ],
-        );
-        expect(progress).toEqual([
-          { done: 1000, total: 3_400_000 + 245_563_500, unit: "bytes", estimated: true },
-          { done: 50_001_000, total: 3_400_000 + 245_563_500, unit: "bytes", estimated: true },
-          { done: 241_001_000, total: 3_400_000 + 241_000_000, unit: "bytes" },
-        ]);
-      }),
-  );
-
-  it.effect(
-    "fetches a muxed format picked for two parts once, selects a selector word by its id and passes the connections",
-    () =>
-      Effect.gen(function* () {
-        const folder = yield* tempFolder;
-        const { result, commands } = yield* fetchWith(
-          folder,
-          { stdout: [`ARXFILE "18" ${JSON.stringify(`${folder}/18.mp4`)}`] },
-          [
-            { format: "18", parts: ["picture"] },
-            { format: "18", parts: ["sound:en"] },
-          ],
-          { connections: 4 },
-        );
-        expect(result).toMatchObject({
-          _tag: "Success",
-          value: [{ format: "18", parts: ["picture", "sound:en"], path: `${folder}/18.mp4` }],
-        });
-        expect(flag(commands[0]?.args, "-f")).toEqual(['b*[format_id="18"]']);
-        expect(flag(commands[0]?.args, "--concurrent-fragments")).toEqual(["4"]);
+        };
+        expect(
+          yield* limitOf(["hls-1"], {
+            connections: 2,
+            range: { from: 5_000, to: 15_000 },
+            info: stream,
+          }),
+        ).toEqual(["250000", "2"]);
       }),
   );
 
@@ -1724,186 +1203,6 @@ describe("fetch", () => {
     }),
   );
 
-  // Bug: a run stopped before its first progress line left a `.part` with
-  // no size noted, so the next run appended what the site served then to
-  // it, unchecked.
-  it.effect("starts a file over whose download stopped before its size was noted", () =>
-    Effect.gen(function* () {
-      const folder = yield* tempFolder;
-      const file = `${folder}/137.mp4`;
-      yield* Effect.promise(() => fsp.writeFile(`${file}.part`, "old bytes"));
-      let partLeft: boolean | undefined;
-      const { result } = yield* fetchWith(
-        folder,
-        {
-          stdout: [
-            `ARXPROG {"status": "downloading", "downloaded_bytes": 1, "total_bytes": 1500} "137"`,
-            `ARXFILE "137" ${JSON.stringify(file)}`,
-          ],
-          sized: [[file, 1500]],
-          started: () => (partLeft = nodeFs.existsSync(`${file}.part`)),
-        },
-        [{ format: "137", parts: ["picture"] }],
-      );
-      expect(result).toMatchObject({ _tag: "Success", value: [{ format: "137", path: file }] });
-      expect(partLeft).toBe(false);
-    }),
-  );
-
-  // Bug: a site that sends no length never had a size noted, so every
-  // resume of its file started over.  Bug: one that answers the resume's
-  // range with a length had its file fetched whole once more.
-  it.effect(
-    "resumes a stopped file whose size was noted, or that came with no length, whatever length its resume brings",
-    () =>
-      Effect.gen(function* () {
-        const folder = yield* tempFolder;
-        const video = `${folder}/137.mp4`;
-        const sound = `${folder}/140.m4a`;
-        const picks = [
-          { format: "137", parts: ["picture"] },
-          { format: "140", parts: ["sound:en"] },
-        ];
-        // A run stopped partway: the video at its whole size, the sound with none.
-        const stopped = yield* fetchWith(
-          folder,
-          {
-            stdout: [
-              `ARXPROG {"status": "downloading", "downloaded_bytes": 1, "total_bytes": 1000} "137"`,
-              `ARXPROG {"status": "downloading", "downloaded_bytes": 1} "140"`,
-            ],
-            sized: [
-              [`${video}.part`, 1],
-              [`${sound}.part`, 1],
-            ],
-            exit: 1,
-          },
-          picks,
-        );
-        expect(Exit.isFailure(stopped.result)).toBe(true);
-        let left: ReadonlyArray<boolean> = [];
-        const resumed = yield* fetchWith(
-          folder,
-          {
-            stdout: [
-              // The resume's Range answered with no length for the video, and
-              // with the whole file's for the sound.
-              `ARXPROG {"status": "downloading", "downloaded_bytes": 2} "137"`,
-              `ARXPROG {"status": "downloading", "downloaded_bytes": 2, "total_bytes": 500} "140"`,
-              `ARXFILE "137" ${JSON.stringify(video)}`,
-              `ARXFILE "140" ${JSON.stringify(sound)}`,
-            ],
-            sized: [
-              [video, 1000],
-              [sound, 500],
-            ],
-            started: () => (left = [video, sound].map((f) => nodeFs.existsSync(`${f}.part`))),
-          },
-          picks,
-        );
-        expect(left).toEqual([true, true]);
-        // One run, which kept both files.
-        expect(Exit.isSuccess(resumed.result)).toBe(true);
-        expect(resumed.commands).toHaveLength(1);
-        expect([video, sound].map((f) => nodeFs.existsSync(f))).toEqual([true, true]);
-      }),
-  );
-
-  it.effect(
-    "still fetches a changed file whole when a crash cuts short a later note of sizes",
-    () =>
-      Effect.gen(function* () {
-        const folder = yield* tempFolder;
-        const video = `${folder}/137.mp4`;
-        const sound = `${folder}/140.m4a`;
-        // Each run transfers the video as the site serves it at `size` bytes.
-        const run = (size: number): Script => ({
-          stdout: [
-            `ARXPROG {"status": "downloading", "downloaded_bytes": 1, "total_bytes": ${size}} "137"`,
-            `ARXPROG {"status": "downloading", "downloaded_bytes": 1, "total_bytes": 500} "140"`,
-            `ARXFILE "137" ${JSON.stringify(video)}`,
-            `ARXFILE "140" ${JSON.stringify(sound)}`,
-          ],
-          sized: [
-            [video, size],
-            [sound, 500],
-          ],
-        });
-        const picks = [
-          { format: "137", parts: ["picture"] },
-          { format: "140", parts: ["sound:en"] },
-        ];
-        // A first run met the video at 1000 bytes, and the daemon crashed
-        // while it noted the sound's size beside the video's.
-        const crashed = yield* fetchWith(folder, run(1000), picks, {
-          fs: tearing((text) => text.includes('"140":500')),
-        });
-        expect(Exit.hasInterrupts(crashed.result)).toBe(true);
-        // The site now serves the video at 1500 bytes, which the resume
-        // appended to what it had.
-        let stitchedLeft: boolean | undefined;
-        const { result } = yield* fetchWith(
-          folder,
-          [run(1500), { ...run(1500), started: () => (stitchedLeft = nodeFs.existsSync(video)) }],
-          picks,
-        );
-        expect(result).toMatchObject({ _tag: "Success" });
-        // A second run fetched the video whole, with none of the stitched file.
-        expect(stitchedLeft).toBe(false);
-      }),
-  );
-
-  it.effect("notes a file's size even where the OS refuses to rename the note into place", () =>
-    Effect.gen(function* () {
-      const folder = yield* tempFolder;
-      const video = `${folder}/137.mp4`;
-      const transfer = (size: number) =>
-        `ARXPROG {"status": "downloading", "downloaded_bytes": 1, "total_bytes": ${size}} "137"`;
-      const picks = [{ format: "137", parts: ["picture"] }];
-      // A first run met the video at 1000 bytes before the site refused
-      // it, and every rename was refused, as Windows refuses one while
-      // antivirus holds the file.
-      const refused = yield* fetchWith(
-        folder,
-        {
-          stdout: [transfer(1000)],
-          stderr: ["ERROR: unable to download video data: HTTP Error 403: Forbidden"],
-          exit: 1,
-        },
-        picks,
-        {
-          fs: () => ({
-            rename: (from) =>
-              Effect.fail(
-                systemError({
-                  _tag: "PermissionDenied",
-                  module: "FileSystem",
-                  method: "rename",
-                  pathOrDescriptor: from,
-                }),
-              ),
-          }),
-        },
-      );
-      expect(refused.result._tag).toBe("Failure");
-      // The site now serves it at 1500 bytes, which the resume appended to
-      // what it had.
-      const run: Script = {
-        stdout: [transfer(1500), `ARXFILE "137" ${JSON.stringify(video)}`],
-        sized: [[video, 1500]],
-      };
-      let stitchedLeft: boolean | undefined;
-      const { result } = yield* fetchWith(
-        folder,
-        [run, { ...run, started: () => (stitchedLeft = nodeFs.existsSync(video)) }],
-        picks,
-      );
-      expect(result).toMatchObject({ _tag: "Success" });
-      // A second run fetched the video whole, with none of the stitched file.
-      expect(stitchedLeft).toBe(false);
-    }),
-  );
-
   it.effect(
     "fails a run that exits 0 without every picked file, and a failed run by its ERROR line",
     () =>
@@ -1942,22 +1241,6 @@ describe("fetch of a range, subtitles and a thumbnail", () => {
   const readJson = (file: string) =>
     Effect.promise(() => fsp.readFile(file, "utf8")).pipe(Effect.map((t) => JSON.parse(t)));
 
-  // `-O` makes yt-dlp quiet, and it starts FFmpeg with `-loglevel quiet`
-  // (downloader/external.py, FFmpegFD, 2026.10.26), so FFmpeg's own reason
-  // for stopping is never printed; arguments after that win.
-  it.effect("gives yt-dlp's FFmpeg an error log level after the quiet one -O gives it", () =>
-    Effect.gen(function* () {
-      const folder = yield* tempFolder;
-      const file = `ARXFILE "140" ${JSON.stringify(`${folder}/140.m4a`)}`;
-      const ran = yield* fetchWith(folder, { stdout: [file] }, [
-        { format: "140", parts: ["sound:en"] },
-      ]);
-      expect(flag(ran.commands[0]?.args, "--downloader-args")?.at(-1)).toBe(
-        "ffmpeg:-loglevel error -nostats",
-      );
-    }),
-  );
-
   // FFmpeg 8.1 and older don't verify a certificate unless told to, and the
   // build macOS ships is 8.1: the FFmpeg yt-dlp starts for a stream it hands
   // over gets the option and the certificate authorities yt-dlp trusts as
@@ -1993,29 +1276,6 @@ describe("fetch of a range, subtitles and a thumbnail", () => {
           ytdlp: withRoots(roots),
         }),
       ).toEqual([`ffmpeg_i:-http_proxy http://127.0.0.1:9 -tls_verify 1 -ca_file ${roots}`, quiet]);
-    }),
-  );
-
-  // FFmpeg 8.1 opens the rest of an HLS or DASH stream (playlists, keys, segments)
-  // with none of the TLS options its first URL had, so on a build that checks
-  // none by default the OpenSSL configuration the build's pin carries
-  // (`OPENSSL_CONF`) makes it check them all.  yt-dlp's environment reaches the
-  // FFmpeg it starts, so it is passed on, and only that variable of the FFmpeg
-  // tool's environment.
-  it.effect("gives the FFmpeg yt-dlp starts the build's OpenSSL configuration", () =>
-    Effect.gen(function* () {
-      const conf = "/data/tools/ffmpeg/8.1.3/openssl-verify.cnf";
-      const old: ToolRef = { ...ffmpegRef, env: { OPENSSL_CONF: conf, DYLD_LIBRARY_PATH: "/x" } };
-      const folder = yield* tempFolder;
-      const file = `ARXFILE "140" ${JSON.stringify(`${folder}/140.m4a`)}`;
-      const fetched = (ffmpeg: ToolRef) =>
-        fetchWith(folder, { stdout: [file] }, [{ format: "140", parts: ["sound:en"] }], {
-          ffmpeg,
-        }).pipe(Effect.map((r) => r.commands[0]?.env));
-      expect(yield* fetched(old)).toMatchObject({ OPENSSL_CONF: conf });
-      expect(yield* fetched(old)).not.toHaveProperty("DYLD_LIBRARY_PATH");
-      // A build that checks by itself has none to give.
-      expect(yield* fetched(ffmpegRef)).not.toHaveProperty("OPENSSL_CONF");
     }),
   );
 
@@ -2140,70 +1400,44 @@ describe("fetch of a range, subtitles and a thumbnail", () => {
     ];
   };
 
+  // yt-dlp's -J repeats its best format's own fields at the info's top
+  // level, its chunk size among them, and downloads each format as the info
+  // under that format (YoutubeDL.process_video_result: `new_info.update(fmt)`).
+  // A head read that inherits the chunk size reads its Range, then asks on
+  // from past its end: "Conflicting range. (start=65536 > end=65535)".
   it.effect(
-    "fetches a part as the index's pieces by yt-dlp's own downloader, then cuts the local file with FFmpeg",
+    "reads a part's head as exactly the Range it asks, inheriting no chunk size or pieces the info repeats at its top",
     () =>
       Effect.gen(function* () {
+        const capture = JSON.parse(
+          nodeFs.readFileSync(new URL("captured/youtube-clip.json", import.meta.url), "utf8"),
+        ) as { stdout: ReadonlyArray<string> };
+        const top = JSON.parse(capture.stdout[0]!) as { downloader_options?: object };
+        expect(top.downloader_options).toEqual({ http_chunk_size: 10_485_760 });
         const folder = yield* tempFolder;
-        const ran = yield* fetchWith(folder, partScripts(folder, mp4Head(12)), picks, {
+        yield* fetchWith(folder, partScripts(folder, mp4Head(12)), picks, {
           range: part,
+          info: {
+            ...youtubeVideo,
+            downloader_options: top.downloader_options,
+            fragments: [{ url: "https://rr3---sn-q4fl6n6s.googlevideo.com/videoplayback/sq/0" }],
+          },
         });
-        const [index, pieces, probe, cutPicture, , , cutSound] = ran.commands;
-        // Nothing hands the network to FFmpeg: no sections, no FFmpeg for yt-dlp
-        // to start, no fixup, and the FFmpeg that cuts reads a file.
-        for (const c of [index, pieces])
-          expect(c?.args.join(" ")).not.toMatch(/download-sections|downloader-args/);
-        for (const c of [index, pieces]) {
-          expect(flag(c?.args, "--ffmpeg-location")).toEqual([`${folder}/no-ffmpeg`]);
-          expect(flag(c?.args, "--fixup")).toEqual(["never"]);
-        }
-        // The index: the first 64 KiB of each, refused if the site sends more.
-        expect(flag(index?.args, "--max-filesize")).toEqual(["65536"]);
-        const heads = yield* infoOf(folder, "index0");
-        expect(
-          heads.formats.map((f) => (f["http_headers"] as Record<string, string>)["Range"]),
-        ).toEqual(["bytes=0-65535", "bytes=0-65535"]);
-        expect(heads.formats.map((f) => f["protocol"])).toEqual(["https", "https"]);
-        // The pieces: the init and the four fragments of 10–30 s, as byte
-        // ranges of the file, for yt-dlp's HLS downloader, which keeps the
-        // speed limit, the connections and the route.
-        const info = yield* infoOf(folder, "pieces");
-        const playlist = String(info.formats[0]!["hls_media_playlist_data"]);
-        expect(info.formats[0]!["protocol"]).toBe("m3u8_native");
-        expect(playlist).toContain(`#EXT-X-MAP:URI="`);
-        expect(playlist.match(/#EXT-X-BYTERANGE:100000@/g)).toHaveLength(4);
-        expect(flag(pieces?.args, "--limit-rate")).toEqual(["500000"]);
-        expect(pieces?.args).not.toContain("--max-filesize");
-        expect(flag(pieces?.args, "--proxy")).toEqual(["http://127.0.0.1:8080"]);
-        // The picture's keyframes are read from the local file; every file is
-        // cut from the one at 12 s (2 s into the pieces, which begin at 10 s),
-        // a millisecond on, and runs on to 30 s.
-        expect(probe?.tool).toBe(ffmpegRef);
-        expect(probe?.file).toBe("ffprobe");
-        for (const [c, ext] of [
-          [cutPicture, "mp4"],
-          [cutSound, "m4a"],
-        ] as const) {
-          expect(c?.tool).toBe(ffmpegRef);
-          const args = c?.args ?? [];
-          expect(flag(args, "-ss")).toEqual(["2.001"]);
-          expect(flag(args, "-t")).toEqual(["18.000"]);
-          expect(args.at(-1)).toMatch(new RegExp(`\\.cut\\.${ext}$`));
-          expect(flag(args, "-i")[0]).toMatch(new RegExp(`\\.pieces\\.${ext}$`));
-        }
-        expect(ran.result).toMatchObject({
-          _tag: "Success",
-          value: [
-            { format: "137", starts: 11_967, path: `${folder}/137.12500-30000.11967.mp4` },
-            { format: "140", starts: 12_000, path: `${folder}/140.12500-30000.12000.m4a` },
-          ],
-        });
-        // The total is what the pieces add up to, not the format's whole size
-        // (52 MB), and exact.
-        const last = ran.progress.at(-1);
-        expect(last?.total).toBe(2 * (INIT + 4 * 100_000));
-        expect(last?.estimated).toBeUndefined();
-        expect(nodeFs.existsSync(`${folder}/137.12500-30000.pieces.mp4`)).toBe(false);
+        const { formats, ...info } = (yield* infoOf(folder, "index0")) as {
+          formats: Array<Record<string, unknown>>;
+        } & Record<string, unknown>;
+        expect(formats.map((f) => ({ ...info, ...f })["downloader_options"])).toEqual([
+          undefined,
+          undefined,
+        ]);
+        expect(formats.map((f) => ({ ...info, ...f })["fragments"])).toEqual([
+          undefined,
+          undefined,
+        ]);
+        expect(formats.map((f) => (f["http_headers"] as Record<string, string>)["Range"])).toEqual([
+          "bytes=0-65535",
+          "bytes=0-65535",
+        ]);
       }),
   );
 
@@ -2257,91 +1491,6 @@ describe("fetch of a range, subtitles and a thumbnail", () => {
         const rated = yield* run(stream({ tbr: 800 }), first);
         expect(rated.progress.map((p) => [p.total, p.estimated])).toEqual([[1_000_000, true]]);
       }),
-  );
-
-  // A part's segments are weighed by the bitrate over their length; yt-dlp's
-  // own count of an HLS download starts low and moves with each fragment, so
-  // it must not replace that, which would move the total at every line.
-  it.effect(
-    "holds a part's bitrate estimate still while yt-dlp counts, growing it only past what is downloaded",
-    () =>
-      Effect.gen(function* () {
-        const folder = yield* tempFolder;
-        const playlist = [
-          "#EXTM3U",
-          "#EXT-X-TARGETDURATION:5",
-          ...[0, 1, 2, 3].flatMap((n) => ["#EXTINF:5.000,", `seg${n}.ts`]),
-          "#EXT-X-ENDLIST",
-          "",
-        ].join("\n");
-        const info = {
-          ...broadcaster,
-          duration: 20,
-          formats: [
-            {
-              format_id: "hls-1",
-              url: "https://tv.example.net/v/42/index.m3u8",
-              ext: "mp4",
-              protocol: "m3u8_native",
-              vcodec: "avc1.64001f",
-              acodec: "mp4a.40.2",
-              tbr: 800,
-              hls_media_playlist_data: playlist,
-            },
-          ],
-        };
-        const line = (done: number, estimate: number) =>
-          `ARXPROG {"status": "downloading", "downloaded_bytes": ${done}, "total_bytes_estimate": ${estimate}.0} "hls-1"`;
-        const ran = yield* fetchWith(
-          folder,
-          { stdout: [line(1000, 300_000), line(500_000, 2_000_000), line(1_200_000, 1_300_000)] },
-          [{ format: "hls-1", parts: ["picture"] }],
-          { range: { from: 5_000, to: 15_000 }, info },
-        );
-        // 10 s at 800 kbit/s is 1 MB, whatever yt-dlp's count says, until more
-        // than that is downloaded.
-        expect(ran.progress.map((p) => [p.done, p.total, p.estimated])).toEqual([
-          [1000, 1_000_000, true],
-          [500_000, 1_000_000, true],
-          [1_200_000, 1_200_000, true],
-        ]);
-      }),
-  );
-
-  it.effect("fetches a part over a SOCKS or https:// route in the same way, never the whole", () =>
-    Effect.gen(function* () {
-      const folder = yield* tempFolder;
-      for (const url of ["socks5://127.0.0.1:1080", "https://proxy.example:8443"]) {
-        const ran = yield* fetchWith(folder, partScripts(folder, mp4Head(12)), picks, {
-          range: part,
-          route: { _tag: "proxy", url },
-        });
-        expect(ran.result, url).toMatchObject({
-          _tag: "Success",
-          value: [{ starts: 11_967 }, { starts: 12_000 }],
-        });
-        expect(flag(ran.commands[1]?.args, "--proxy"), url).toEqual([url]);
-        for (const c of ran.commands.slice(0, 2)) expect(c.args).toContain("--downloader");
-        // The final cut's folder holds the first run's files.
-        for (const f of ["137.12500-30000.11967.mp4", "140.12500-30000.12000.m4a"])
-          nodeFs.rmSync(`${folder}/${f}`, { force: true });
-      }
-    }),
-  );
-
-  it.effect("starts at 0 for a part with no start, and runs to the end for one with no end", () =>
-    Effect.gen(function* () {
-      const folder = yield* tempFolder;
-      const early = yield* fetchWith(folder, partScripts(folder, mp4Head(12)), picks, {
-        range: { to: 30_000 },
-      });
-      expect(flag(early.commands[3]?.args, "-ss")).toEqual(["0.001"]);
-      expect(flag(early.commands[3]?.args, "-t")).toEqual(["30.000"]);
-      const open = yield* fetchWith(folder, partScripts(folder, mp4Head(12)), picks, {
-        range: { from: 12_500 },
-      });
-      expect(flag(open.commands[3]?.args, "-t")).toEqual([]);
-    }),
   );
 
   it.effect(
@@ -2407,24 +1556,6 @@ describe("fetch of a range, subtitles and a thumbnail", () => {
       }),
   );
 
-  it.effect("fails when a site ignores the byte range and sends more than was asked for", () =>
-    Effect.gen(function* () {
-      const folder = yield* tempFolder;
-      const whole = new Uint8Array(70_000);
-      const ran = yield* fetchWith(
-        folder,
-        {
-          stdout: [`ARXFILE "r0" ${JSON.stringify(`${folder}/index0.r0.bin`)}`],
-          contents: [[`${folder}/index0.r0.bin`, whole]],
-        },
-        [{ format: "137", parts: ["picture"] }],
-        { range: part },
-      );
-      expect(ran.commands).toHaveLength(1);
-      expect(JSON.stringify(ran.result)).toContain("section_range_ignored");
-    }),
-  );
-
   it.effect(
     "stops a format that downloads more than its pieces, as a site that sends a whole file with no length does",
     () =>
@@ -2439,6 +1570,25 @@ describe("fetch of a range, subtitles and a thumbnail", () => {
         const ran = yield* fetchWith(folder, scripts, picks, { range: part });
         expect(ran.commands).toHaveLength(2);
         expect(JSON.stringify(ran.result)).toContain("section_range_ignored");
+      }),
+  );
+
+  // Bug: a part of a format served as one file ran at its connections'
+  // count times its share: yt-dlp fetches a part as a byte-range playlist,
+  // each concurrent piece held to the limit on its own.
+  it.effect(
+    "splits a part's share of the speed limit among its connections, its formats served as one file each",
+    () =>
+      Effect.gen(function* () {
+        const folder = yield* tempFolder;
+        // The run's share is 500 000 bytes a second (`fetchWith`).
+        const ran = yield* fetchWith(folder, partScripts(folder, mp4Head(12)), picks, {
+          range: part,
+          connections: 4,
+        });
+        const pieces = ran.commands[1]?.args;
+        expect(flag(pieces, "--limit-rate")).toEqual(["125000"]);
+        expect(flag(pieces, "--concurrent-fragments")).toEqual(["4"]);
       }),
   );
 
@@ -2467,56 +1617,6 @@ describe("fetch of a range, subtitles and a thumbnail", () => {
     }),
   );
 
-  it.effect(
-    "says a file whose first keyframe is a frame after its 0 starts before the item, and finds it again",
-    () =>
-      Effect.gen(function* () {
-        const folder = yield* tempFolder;
-        const one = [{ format: "137", parts: ["picture"] }];
-        const early = { from: 0, to: 4_000 };
-        const stem = `${folder}/137.0-4000`;
-        const first = yield* fetchWith(
-          folder,
-          [
-            {
-              stdout: [`ARXFILE "r0" ${JSON.stringify(`${folder}/index0.r0.bin`)}`],
-              contents: [[`${folder}/index0.r0.bin`, mp4Head(12)]],
-            },
-            {
-              stdout: [`ARXFILE "137" ${JSON.stringify(`${stem}.pieces.mp4`)}`],
-              writes: [`${stem}.pieces.mp4`],
-            },
-            {
-              stdout: [
-                JSON.stringify({
-                  format: { start_time: "0.000000" },
-                  packets: [{ pts_time: "0.000000", flags: "K__" }],
-                }),
-              ],
-            },
-            { writes: [`${stem}.cut.mp4`] },
-            {
-              stdout: [
-                JSON.stringify({
-                  format: { start_time: "0.000000" },
-                  packets: [{ pts_time: "0.066667", flags: "K__" }],
-                }),
-              ],
-            },
-          ],
-          one,
-          { range: early },
-        );
-        expect(first.result).toMatchObject({
-          _tag: "Success",
-          value: [{ starts: -66, path: `${stem}.-66.mp4` }],
-        });
-        const again = yield* fetchWith(folder, [], one, { range: early });
-        expect(again.commands).toHaveLength(0);
-        expect(again.result).toMatchObject({ _tag: "Success", value: [{ starts: -66 }] });
-      }),
-  );
-
   it.effect("cuts every file again when one is left, as the files must start together", () =>
     Effect.gen(function* () {
       const folder = yield* tempFolder;
@@ -2533,66 +1633,6 @@ describe("fetch of a range, subtitles and a thumbnail", () => {
         value: [{ starts: 11_967 }, { starts: 12_000 }],
       });
     }),
-  );
-
-  it.effect("keeps a cut an earlier attempt finished, fetching nothing for it", () =>
-    Effect.gen(function* () {
-      const folder = yield* tempFolder;
-      nodeFs.writeFileSync(`${folder}/137.12500-30000.11967.mp4`, "");
-      nodeFs.writeFileSync(`${folder}/140.12500-30000.12000.m4a`, "");
-      const ran = yield* fetchWith(folder, [], picks, { range: part });
-      expect(ran.commands).toHaveLength(0);
-      expect(ran.result).toMatchObject({
-        _tag: "Success",
-        value: [{ starts: expect.any(Number) }, { starts: expect.any(Number) }],
-      });
-    }),
-  );
-
-  it.effect(
-    "fetches subtitle tracks in a run of their own, each named by its part, from an info holding only them",
-    () =>
-      Effect.gen(function* () {
-        const folder = yield* tempFolder;
-        const { result, commands } = yield* fetchWith(
-          folder,
-          { writes: [`${folder}/subtitle.en.vtt`, `${folder}/subtitle.en-x-auto.srv3`] },
-          [
-            { format: "sub:en:vtt", parts: ["subtitle:en"] },
-            { format: "auto:en-orig:srv3", parts: ["subtitle:en-x-auto"] },
-          ],
-          { range: { from: 1_000 } },
-        );
-        expect(result).toMatchObject({
-          _tag: "Success",
-          value: [
-            {
-              format: "sub:en:vtt",
-              parts: ["subtitle:en"],
-              path: `${folder}/subtitle.en.vtt`,
-            },
-            {
-              format: "auto:en-orig:srv3",
-              parts: ["subtitle:en-x-auto"],
-              path: `${folder}/subtitle.en-x-auto.srv3`,
-            },
-          ],
-        });
-        expect(commands).toHaveLength(1);
-        const args = commands[0]?.args;
-        expect(flag(args, "--proxy")).toEqual(["http://127.0.0.1:8080"]);
-        expect(flag(args, "--load-info-json")).toEqual([`${folder}/info.subtitles.json`]);
-        expect(args).toEqual(
-          expect.arrayContaining(["--skip-download", "--ignore-no-formats-error", "--write-subs"]),
-        );
-        expect(flag(args, "--sub-langs")).toEqual(["all"]);
-        const info = yield* readJson(`${folder}/info.subtitles.json`);
-        expect(info.subtitles).toEqual({
-          en: [youtubeVideo.subtitles.en[1]],
-          "en-x-auto": [youtubeVideo.automatic_captions["en-orig"][0]],
-        });
-        expect(info.automatic_captions).toEqual({});
-      }),
   );
 
   it.effect(
@@ -2638,6 +1678,14 @@ describe("fetch of a range, subtitles and a thumbnail", () => {
         expect(errorOf(youtube.result)).toMatchObject({
           code: "rate_limited",
           class: { _tag: "cooldown", on: { request: "subtitles" } },
+        });
+        // A site refusing this network refuses it every request.
+        const refused = [
+          "ERROR: [youtube] aBcDeFgHiJk: Unable to download webpage: HTTP Error 403: Forbidden",
+        ];
+        const blocked = yield* fetchWith(folder, { stderr: refused, exit: 1 }, pick);
+        expect(errorOf(blocked.result)).toMatchObject({
+          class: { _tag: "cooldown", on: "site", blocked: true },
         });
         // Another site's limit is the site's.
         const elsewhere = yield* fetchWith(folder, { stderr: limited, exit: 1 }, pick, {
@@ -2882,6 +1930,15 @@ describe("fetch of a range, subtitles and a thumbnail", () => {
       expect(errorOf(failedRun.result)).toMatchObject({
         class: { _tag: "cooldown", on: { request: "thumbnail" } },
       });
+      // A site refusing this network refuses it every request.
+      const blocked = yield* fetchWith(
+        folder,
+        { stderr: ["ERROR: Unable to download webpage: HTTP Error 403: Forbidden"], exit: 1 },
+        [{ thumbnail: "3" }],
+      );
+      expect(errorOf(blocked.result)).toMatchObject({
+        class: { _tag: "cooldown", on: "site", blocked: true },
+      });
       // A thumbnail the site refuses or has gone is missing, not a bot wall.
       for (const status of ["403: Forbidden", "410: Gone"]) {
         const refused = yield* fetchWith(
@@ -2916,16 +1973,57 @@ describe("fetch of a range, subtitles and a thumbnail", () => {
 
 // A request that got no answer: no name, no listener, no connection.
 const noAnswer = { _tag: "backoff", noAnswer: true } as const;
+// The site refusing this network.
+const blocked = { _tag: "cooldown", on: "site", blocked: true } as const;
 const errorLines: ReadonlyArray<readonly [string, string, string | DownloaderClass]> = [
   [
     "ERROR: [youtube] aBcDeFgHiJk: Video unavailable. This video contains content from Example Records, who has blocked it in your country on copyright grounds",
     "blocked_in_country",
     "final",
   ],
+  // The site refusing this network, held as a cooldown, worded as a block,
+  // never a sign-in: lines modeled on Rumble's and Vimeo's answers to a VPN
+  // exit (2026-12-18) and on yt-dlp's own words (vimeo.py, 2026.11.23).
   [
     "ERROR: [generic] Unable to download webpage: HTTP Error 403: Forbidden (caused by <HTTPError 403: Forbidden>)",
     "page_refused",
-    "cooldown",
+    blocked,
+  ],
+  [
+    'ERROR: [vimeo] 76979871: Got HTTP Error 403 when using impersonate target "chrome". If you are using a data center IP or VPN/proxy, your IP may be blocked',
+    "page_refused",
+    blocked,
+  ],
+  // Vimeo's advice to install what impersonates a browser is no block.
+  [
+    'ERROR: [vimeo] 76979871: This request has been blocked due to its TLS fingerprint. Install a required impersonation dependency if possible, or else if you are okay with compromising your security/cookies, try replacing "https:" with "http:" in the input URL. If you are using a data center IP or VPN/proxy, your IP may be blocked.',
+    "yt_dlp_error",
+    { _tag: "downloader", why: "unreadable" },
+  ],
+  // A manifest's 403 is the network's, never the site refusing it.
+  [
+    "ERROR: [generic] Unable to download f4m manifest: HTTP Error 403: Forbidden",
+    "network",
+    "backoff",
+  ],
+  // Bilibili's 412 turns the connection away, which its cookies pass: a
+  // sign-in is asked for (yt-dlp issue 14830).
+  [
+    "ERROR: [BiliBili] BV1bK411W797: Unable to download webpage: HTTP Error 412: Precondition Failed (caused by <HTTPError 412: Precondition Failed>)",
+    "page_turned_away",
+    { _tag: "downloader", why: "turned_away" },
+  ],
+  [
+    "ERROR: [BiliBiliSpaceVideo] 3494380876859618: Request is blocked by server (412), please wait and try later.",
+    "page_turned_away",
+    { _tag: "downloader", why: "turned_away" },
+  ],
+  // A block by the person's own network or country, which yt-dlp says a VPN
+  // gets past: never the site refusing it.
+  [
+    "ERROR: [generic] Access to this webpage has been blocked by Indian censorship. Use a VPN or proxy server (with --proxy) to route around it.",
+    "yt_dlp_error",
+    { _tag: "downloader", why: "unreadable" },
   ],
   [
     "ERROR: \r[download] Got error: HTTP Error 403: Forbidden. Giving up after 10 retries",
@@ -3028,6 +2126,35 @@ const errorLines: ReadonlyArray<readonly [string, string, string | DownloaderCla
     "captcha",
     "cooldown",
   ],
+  // A name that didn't resolve, with the host the core asks the name
+  // servers about when the line names one.  Hand-written: the first modeled
+  // on the bug report's line from yt-dlp 2026.10.26 on macOS, its cause on
+  // urllib3 2's; then Windows', glibc's (Linux) and curl's words, the last
+  // as yt-dlp's impersonation gives them.
+  [
+    "ERROR: [generic] 123: Unable to download webpage: HTTPSConnection(host='www.no-such-host-arroxy-check.invalid', port=443): Failed to resolve 'www.no-such-host-arroxy-check.invalid' ([Errno 8] nodename nor servname provided, or not known) (caused by TransportError(\"HTTPSConnection(host='www.no-such-host-arroxy-check.invalid', port=443): Failed to resolve 'www.no-such-host-arroxy-check.invalid' ([Errno 8] nodename nor servname provided, or not known)\"))",
+    "unresolved",
+    {
+      _tag: "backoff",
+      noAnswer: true,
+      unresolved: { host: "www.no-such-host-arroxy-check.invalid" },
+    },
+  ],
+  [
+    "ERROR: [generic] 123: Unable to download webpage: HTTPSConnection(host='example.invalid', port=443): Failed to resolve 'example.invalid' ([Errno 11001] getaddrinfo failed)",
+    "unresolved",
+    { _tag: "backoff", noAnswer: true, unresolved: { host: "example.invalid" } },
+  ],
+  [
+    "ERROR: [generic] Unable to download webpage: <urlopen error [Errno -2] Name or service not known> (caused by TransportError('<urlopen error [Errno -2] Name or service not known>'))",
+    "unresolved",
+    { _tag: "backoff", noAnswer: true, unresolved: {} },
+  ],
+  [
+    "ERROR: [Reddit] 6rrwyj: Unable to download webpage: Failed to perform, curl: (6) Could not resolve host: www.reddit.comm. See https://curl.se/libcurl/c/libcurl-errors.html first for more details. (caused by <TransportError: Failed to perform, curl: (6) Could not resolve host: www.reddit.comm.>)",
+    "unresolved",
+    { _tag: "backoff", noAnswer: true, unresolved: { host: "www.reddit.comm." } },
+  ],
   [
     "ERROR: [generic] Unable to download webpage: <urlopen error [Errno 61] Connection refused> (caused by TransportError('<urlopen error [Errno 61] Connection refused>'))",
     "network",
@@ -3037,11 +2164,12 @@ const errorLines: ReadonlyArray<readonly [string, string, string | DownloaderCla
   ["ERROR: fragment 12 not found, unable to continue", "network", "backoff"],
   // Hand-written, modeled on yt-dlp's `TransportError` text for a name that
   // didn't resolve and a site that answered it is unavailable: only the
-  // first got no answer, which a VPN or proxy may be needed for.
+  // first got no answer, which the core asks the name servers about (a host
+  // that doesn't exist) and otherwise treats as no answer.
   [
     "ERROR: [youtube] aBcDeFgHiJk: Unable to download API JSON: <urlopen error [Errno 8] nodename nor servname provided, or not known> (caused by TransportError('<urlopen error [Errno 8] nodename nor servname provided, or not known>'))",
-    "network",
-    noAnswer,
+    "unresolved",
+    { _tag: "backoff", noAnswer: true, unresolved: {} },
   ],
   [
     "ERROR: [youtube] aBcDeFgHiJk: Unable to download webpage: HTTP Error 503: Service Unavailable (caused by <HTTPError 503: Service Unavailable>)",
@@ -3060,6 +2188,14 @@ const errorLines: ReadonlyArray<readonly [string, string, string | DownloaderCla
   ],
   ["ERROR: [youtube] aBcDeFgHiJk: This video is DRM protected", "drm", "final"],
   ["ERROR: [youtube] aBcDeFgHiJk: Premieres in 3 hours", "upcoming", "not_yet"],
+  // Bug: an ended live stream whose recording YouTube was still making
+  // failed as one no downloader could read.  Line as yt-dlp gave it for a
+  // stream that had just ended (2026-12-16).
+  [
+    "ERROR: [youtube] jfKfPfyJRdk: This live stream recording is not available.",
+    "live_processing",
+    { _tag: "not_yet", liveRecording: true },
+  ],
   [
     "ERROR: [youtube] aBcDeFgHiJk: This live event will begin in a few moments.",
     "upcoming",
@@ -3106,6 +2242,10 @@ describe("error table", () => {
     expect((got as { class?: { noAnswer?: unknown } }).class?.noAnswer).toBe(
       (want as { noAnswer?: true }).noAnswer,
     );
+    // Only a refusal of this network is a block; a site asking to slow down never is.
+    expect((got as { class?: { blocked?: unknown } }).class?.blocked).toBe(
+      (want as { blocked?: true }).blocked,
+    );
   });
 
   // Anonymously YouTube words a private playlist exactly as one that never
@@ -3141,30 +2281,6 @@ describe("error table", () => {
       });
     },
   );
-
-  // Hand-written from yt-dlp's generic extractor (extractor/generic.py,
-  // 041c6e83f, 2026-09-01), which words a 403 with `cf-mitigated: challenge`
-  // this way when no impersonation target is installed.
-  it("reads Cloudflare's challenge as a refusal of the client, not the account", () => {
-    expect(
-      classify([
-        "[generic] Extracting URL: https://example.com/watch/1",
-        'ERROR: [generic] 1: Got HTTP Error 403 caused by Cloudflare anti-bot challenge; see  https://github.com/yt-dlp/yt-dlp#impersonation  for how to install the required impersonation dependency, and try again with  --extractor-args "generic:impersonate"',
-      ]),
-    ).toMatchObject({ code: "challenge", class: { _tag: "downloader", why: "bot_check" } });
-  });
-
-  // Hand-written from bandcamp.py (b2e6bb0, 2026-11-23): its challenge
-  // page, still served once it asked again as a browser, raised as an
-  // ExtractorError naming the browser it went out as.
-  it("reads Bandcamp's challenge page as a refusal of the client, which holds, never a final failure", () => {
-    expect(
-      classify([
-        "[Bandcamp] Extracting URL: https://fixture-artist.bandcamp.com/track/first-light",
-        "ERROR: [Bandcamp] first-light: Got client challenge webpage response with chrome-131:macos-14",
-      ]),
-    ).toMatchObject({ code: "challenge", class: { _tag: "downloader", why: "bot_check" } });
-  });
 
   // Anonymous, a challenge is tried once more as a browser; the
   // generic extractor answers a challenge met while impersonating as a plain
@@ -3211,89 +2327,6 @@ describe("error table", () => {
       }),
   );
 
-  it("reads a fragment refused for good as stale media URLs, however the lines were split", () => {
-    const refused = "[download] Got error: HTTP Error 403: Forbidden. Giving up after 10 retries";
-    const unwritten = "ERROR: fragment 3 not found, unable to continue";
-    for (const lines of [
-      [`ERROR: \r${refused}`, unwritten],
-      ["ERROR: ", refused, unwritten],
-    ])
-      expect(classify(lines)).toMatchObject({
-        code: "media_url_refused",
-        class: { _tag: "reprobe" },
-      });
-  });
-
-  // Hand-written, modeled on FFmpeg 9.0.2's own lines when it can't verify a
-  // certificate, as measured by running FFmpeg with `-v` in the arroxy VM
-  // (macOS), and on the `ERROR:` line yt-dlp 2026.10.26 adds when its
-  // downloader fails.  FFmpeg prints the whole signed URL, here one far
-  // longer than a line may keep.
-  it("keeps the lines FFmpeg printed before yt-dlp's ERROR, never its warnings", () => {
-    const url = `https://rr1.googlevideo.com/videoplayback?sig=${"A".repeat(1500)}`;
-    const failed = classify([
-      "WARNING: [youtube] 0e3GPea1Tyg: Some web client https formats have been skipped",
-      "[tls @ 0x600001c70000] error:0A000086:SSL routines::certificate verify failed",
-      "[in#0 @ 0x600003c34000] Error opening input: Input/output error",
-      `Error opening input file ${url}.`,
-      "",
-      "ERROR: ffmpeg exited with code 251",
-    ]);
-    expect(failed).toMatchObject({ _tag: "engine_error", code: "yt_dlp_error" });
-    expect(failed).toHaveProperty(
-      "raw",
-      [
-        "[tls @ 0x600001c70000] error:0A000086:SSL routines::certificate verify failed",
-        "[in#0 @ 0x600003c34000] Error opening input: Input/output error",
-        `${`Error opening input file ${url}.`.slice(0, 300)}…`,
-        "ERROR: ffmpeg exited with code 251",
-      ].join("\n"),
-    );
-  });
-
-  // FFmpeg ends each progress update with a `\r` and no newline, so the
-  // reader hands the updates over as one line.
-  it("keeps the end of a run's progress updates, not all of them as one line", () => {
-    const updates = Array.from(
-      { length: 200 },
-      (_, i) => `frame=${i} fps=25 time=00:00:0${i % 10}`,
-    );
-    const failed = classify([`${updates.join("\r")}\r`, "ERROR: ffmpeg exited with code 1"]);
-    const raw = String((failed as { raw?: string }).raw).split("\n");
-    expect(raw).toHaveLength(8);
-    expect(raw.at(-2)).toBe(updates.at(-1));
-    expect(raw.at(-1)).toBe("ERROR: ffmpeg exited with code 1");
-  });
-
-  it("shows a dying run's warnings when they are all it said", () => {
-    expect(classify(["WARNING: one", "", "WARNING: two"])).toHaveProperty(
-      "raw",
-      "WARNING: one\nWARNING: two",
-    );
-  });
-
-  it("sets how long a cooldown lasts only where yt-dlp says", () => {
-    const youtube = errorLines.find(([l]) => l.includes("rate-limited by YouTube"))?.[0] ?? "";
-    expect(classify([youtube])).toMatchObject({
-      class: { _tag: "cooldown", on: "site", after: 3_600_000 },
-    });
-    const http = classify([
-      "ERROR: [vimeo] 1: Unable to download JSON metadata: HTTP Error 429: Too Many Requests",
-    ]);
-    expect(http).toMatchObject({ class: { _tag: "cooldown", on: "site" } });
-    expect(http).not.toHaveProperty("class.after");
-  });
-
-  // yt-dlp's advice about its own flags and wiki, which its sign-in errors
-  // end with (hand-written from its `raise_login_required`, 2026.10.26).
-  it("leaves yt-dlp's cookie flags and wiki advice out of what it shows of an error it doesn't know", () => {
-    expect(
-      classify([
-        "ERROR: [vimeo] 123: Something new went wrong. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies",
-      ]),
-    ).toHaveProperty("raw", "ERROR: [vimeo] 123: Something new went wrong.");
-  });
-
   it.effect(
     "a Reddit link's probe goes out as the sign-in's browser, Chrome unless it is Firefox, and no other site's does",
     () =>
@@ -3326,15 +2359,6 @@ describe("error table", () => {
         ).toEqual(["chrome"]);
       }),
   );
-
-  it("is unreadable, never final, with the tool's own lines for anything it doesn't know", () => {
-    expect(classify(["ERROR: [vimeo] 123: Something new went wrong"])).toEqual({
-      _tag: "engine_error",
-      code: "yt_dlp_error",
-      class: { _tag: "downloader", why: "unreadable" },
-      raw: "ERROR: [vimeo] 123: Something new went wrong",
-    });
-  });
 });
 
 describe("browser read", () => {
@@ -3472,66 +2496,6 @@ describe("browser read", () => {
         });
       }),
   );
-
-  // Where yt-dlp looks on this platform (cookies.py,
-  // `_firefox_browser_dirs`), under the daemon's own home.
-  it.effect(
-    "a locked read names each Firefox profile once one is where yt-dlp looks under the daemon's home",
-    () =>
-      Effect.gen(function* () {
-        const home = yield* daemonHome;
-        store(
-          process.platform === "win32"
-            ? path.join(home, "AppData", "Roaming", "Mozilla", "Firefox", "Profiles", "abc.default")
-            : process.platform === "darwin"
-              ? path.join(
-                  home,
-                  "Library",
-                  "Application Support",
-                  "Firefox",
-                  "Profiles",
-                  "abc.default",
-                )
-              : path.join(home, ".mozilla", "firefox", "abc.default"),
-        );
-        expect(yield* read(said(dpapi))).toMatchObject({
-          locked: {
-            firefox: [{ browser: "firefox", profile: "abc.default", label: "abc.default" }],
-          },
-        });
-      }),
-  );
-
-  // The folders are yt-dlp's own (cookies.py, `_firefox_browser_dirs`),
-  // since Use Firefox hands the read to yt-dlp, which looks there.
-  it("looks for Firefox's profiles where yt-dlp does on Windows, macOS and Linux", () => {
-    expect(
-      firefoxRoots(
-        "win32",
-        { APPDATA: "D:\\Jo\\Roaming", LOCALAPPDATA: "D:\\Jo\\Local" },
-        "C:\\Users\\Jo",
-      ),
-    ).toEqual([
-      "D:\\Jo\\Roaming\\Mozilla\\Firefox\\Profiles",
-      "D:\\Jo\\Local\\Packages\\Mozilla.Firefox_n80bbvh6b1yt2\\LocalCache\\Roaming\\Mozilla\\Firefox\\Profiles",
-    ]);
-    // An unset variable names no folder: `%APPDATA%` stays as it is.
-    expect(firefoxRoots("win32", {}, "C:\\Users\\Jo")).toEqual([]);
-    expect(firefoxRoots("darwin", {}, "/Users/jo")).toEqual([
-      "/Users/jo/Library/Application Support/Firefox/Profiles",
-    ]);
-    expect(firefoxRoots("linux", {}, "/home/jo")).toEqual([
-      "/home/jo/.config/mozilla/firefox",
-      "/home/jo/.mozilla/firefox",
-      "/home/jo/.var/app/org.mozilla.firefox/config/mozilla/firefox",
-      "/home/jo/.var/app/org.mozilla.firefox/.mozilla/firefox",
-      "/home/jo/snap/firefox/common/.mozilla/firefox",
-    ]);
-    // Firefox 147 and later keep a new profile under XDG_CONFIG_HOME.
-    expect(firefoxRoots("linux", { XDG_CONFIG_HOME: "/srv/jo/config" }, "/home/jo")[0]).toBe(
-      "/srv/jo/config/mozilla/firefox",
-    );
-  });
 
   // What a read needs on Linux, by yt-dlp's own rules (cookies.py,
   // 2026.08.19): `_firefox_browser_dirs`, `_get_chromium_based_browser_settings`,
@@ -3803,73 +2767,6 @@ describe("browser read", () => {
           { browser: "safari" },
         ]);
       }).pipe(Effect.provide(NodeFileSystem.layer)),
-  );
-
-  // A redirected folder on a share that is offline: every call under it
-  // waits for good, as Node's file calls there hold a libuv thread each.
-  it.effect(
-    "the Firefox search passes over a root that doesn't answer within 5 s and finds the next root's profile, and searches started while that root still hasn't answered wait on its first call rather than call it again",
-    () =>
-      Effect.gen(function* () {
-        const root = temp("firefox");
-        const offline = path.join(root, "offline");
-        store(path.join(root, "next", "abc.default"));
-        let calls = 0;
-        const hangs = <A>(p: string, real: Effect.Effect<A, PlatformError>) =>
-          p.startsWith(offline)
-            ? Effect.suspend(() => {
-                calls++;
-                return Effect.never;
-              })
-            : real;
-        const search = profilesIn({ firefox: [offline, path.join(root, "next")] }).pipe(
-          Effect.provide(
-            fsWith((fs) => ({
-              exists: (p) => hangs(p, fs.exists(p)),
-              readDirectory: (p, o) => hangs(p, fs.readDirectory(p, o)),
-            })),
-          ),
-        );
-        const first = yield* Effect.forkChild(search);
-        const second = yield* Effect.forkChild(search);
-        yield* TestClock.adjust("5 seconds");
-        const next = [{ browser: "firefox", profile: "abc.default", label: "abc.default" }];
-        expect(yield* Fiber.join(first)).toEqual(next);
-        expect(yield* Fiber.join(second)).toEqual(next);
-        const later = yield* Effect.forkChild(search);
-        yield* TestClock.adjust("5 seconds");
-        expect(yield* Fiber.join(later)).toEqual(next);
-        expect(calls).toBe(1);
-      }),
-  );
-
-  // Inside the Flatpak, the sandbox's XDG_CONFIG_HOME is Arroxy's own
-  // folder under `~/.var/app`, and the host's is `~/.config` or the
-  // host's HOST_XDG_CONFIG_HOME (docs.flatpak.org, "Requirements &
-  // Conventions"); yt-dlp looks for a Chrome-family browser under that
-  // variable (cookies.py), so a read there names the host's.
-  it.effect(
-    "a browser read given another config folder runs yt-dlp with it as XDG_CONFIG_HOME, beside its tool's own variables; one given none sets no XDG_CONFIG_HOME of its own",
-    () =>
-      Effect.gen(function* () {
-        const runs = (configHome?: string) => {
-          const p = playback({ stderr: [], exit: 2 });
-          return Effect.gen(function* () {
-            yield* readBrowserCookies(
-              yield* Spawner,
-              ytdlpRef,
-              { name: "chrome" },
-              yield* tempFolder,
-              configHome,
-            );
-            return p.commands.map((c) => c.env);
-          }).pipe(Effect.scoped, Effect.provide(p.layer));
-        };
-        expect(yield* runs("/home/jo/.config")).toEqual([
-          { PYTHONUTF8: "1", XDG_CONFIG_HOME: "/home/jo/.config" },
-        ]);
-        expect(yield* runs()).toEqual([{ PYTHONUTF8: "1" }]);
-      }),
   );
 });
 

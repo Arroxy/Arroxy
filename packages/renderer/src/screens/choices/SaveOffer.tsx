@@ -117,7 +117,7 @@ export function SaveOffer({
       <>
         <DropdownMenu>
           <DropdownMenuTrigger
-            render={<Button ref={opener} size="sm" variant="ghost" className="shrink-0" />}
+            render={<Button ref={opener} size="sm" variant="outline" className="shrink-0" />}
           >
             <Save aria-hidden />
             {x.t("save.menu")}

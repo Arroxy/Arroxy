@@ -1,7 +1,8 @@
 // The older half of a new tools list: each tool's version the last
 // list named after the new one (`newestTwo`), with its archives, so the
 // hosts keep serving what a computer that can't set the new version up
-// still runs, and its source.
+// still runs, and its source; and the files of the newer half the hosts
+// already serve, which a build takes rather than builds (`servedFiles`).
 
 import * as crypto from "node:crypto";
 import * as fs from "node:fs";
@@ -26,6 +27,45 @@ const signedList = (dir: string, publicKey: string): Manifest => {
   const decoded = decodeList(bytes);
   if (decoded._tag === "bad") throw new Error(`${dir}: its list is ${decoded.why}`);
   return decoded.list;
+};
+
+/**
+ * The files a new build takes from `dir` (as `withPrevious` takes it)
+ * rather than build.  `take(name)` copies the file `name` into `out` and
+ * answers its hash and size when `dir`'s list, signed by `publicKey`, names
+ * a file of that name and `dir` holds it with the hash listed; otherwise it
+ * copies nothing and answers undefined.  `listed(name)` is the hash that
+ * list gives the name, if any.  A name stands for what the file is built
+ * from (`inputs.ts`), so a listed one is the file a build of the same
+ * inputs makes.  Throws unless that list is signed by `publicKey`.
+ */
+export const servedFiles = (
+  dir: string,
+  publicKey: string,
+  out: string,
+): {
+  readonly take: (name: string) => { readonly sha256: string; readonly size: number } | undefined;
+  readonly listed: (name: string) => string | undefined;
+} => {
+  const listed = new Map(
+    Object.values(signedList(dir, publicKey).tools).flatMap((t) =>
+      t.versions.flatMap((v) =>
+        [...Object.values(v.platforms), ...(v.source === undefined ? [] : [v.source])].map(
+          (f) => [fileOf(f.url), f.sha256] as const,
+        ),
+      ),
+    ),
+  );
+  return {
+    take: (name) => {
+      const from = path.join(dir, name);
+      const hash = listed.get(name);
+      if (hash === undefined || !fs.existsSync(from) || sha256(from) !== hash) return undefined;
+      fs.copyFileSync(from, path.join(out, name));
+      return { sha256: hash, size: fs.statSync(from).size };
+    },
+    listed: (name) => listed.get(name),
+  };
 };
 
 /**

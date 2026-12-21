@@ -2,7 +2,8 @@
 // core's answers, apart from Electron so it runs in tests: its cookies as
 // a push to Sign-ins and the cookies a push's report asks it to remove
 // (ARCHITECTURE.md, Sign-ins, "Explore hands over its whole jar"), the
-// spacing of those pushes, the route its requests take, and its link menu.
+// spacing of those pushes, the route its requests take, its link menu, and
+// where the layer of toasts over its page lies.
 
 import type { CookieKey } from "./partitionedCookies.ts";
 import { say } from "./say.ts";
@@ -12,7 +13,12 @@ import type { WriteReport } from "@arroxy/contract/calls";
 import type { Read } from "@arroxy/contract/codec";
 import { readProxyAddress } from "@arroxy/core/proxyAddress";
 import type { SignInRecord } from "@arroxy/contract/records";
-import type { ExploreCookie, ExploreCookieId, ExploreProblem } from "@arroxy/client/explore";
+import type {
+  Bounds,
+  ExploreCookie,
+  ExploreCookieId,
+  ExploreProblem,
+} from "@arroxy/client/explore";
 
 /** A cookie as Electron's session holds it. */
 export interface JarCookie {
@@ -357,3 +363,26 @@ export const loadProblem = (code: number): ExploreProblem =>
       : code <= -200 && code > -300
         ? { code: "certificate" }
         : { code: "load_failed", fix: "reload" };
+
+/**
+ * Where the layer of toasts over Explore's page lies, in the window's
+ * pixels: on the bottom edge of `stack`, the box the window leaves the
+ * toasts (in its CSS pixels, which `zoom` scales), `height` tall, the
+ * stack's own height, never taller than `stack` and never outside the
+ * window's content (`size`), since every pixel of the layer takes the
+ * page's clicks. Undefined when nothing of it would show.
+ */
+export const layerBounds = (
+  stack: Bounds,
+  height: number,
+  zoom: number,
+  size: { readonly width: number; readonly height: number },
+): Bounds | undefined => {
+  const h = Math.min(Math.max(0, height), stack.height);
+  const left = Math.max(0, Math.round(stack.x * zoom));
+  const right = Math.min(size.width, Math.round((stack.x + stack.width) * zoom));
+  const bottom = Math.min(size.height, Math.round((stack.y + stack.height) * zoom));
+  const top = Math.max(0, Math.round((stack.y + stack.height - h) * zoom));
+  if (right <= left || bottom <= top) return undefined;
+  return { x: left, y: top, width: right - left, height: bottom - top };
+};

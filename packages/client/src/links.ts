@@ -6,8 +6,13 @@
 // a pasted path names a file on the core's computer only when the client
 // runs there, and a client adds files as files.  Browser-safe.
 
-// A host and maybe a path, with no scheme: "www.site.com" or "site.com/path".
-const bare = /^(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?:\/\S*)?$/i;
+// A host and maybe its port and a path, with no scheme: "www.site.com",
+// "site.com/path", "site.test:8080/v", or a host in any script, as an
+// address bar shows it, "новини.укр/відео".
+// A label's letters may carry combining marks, as Devanagari's and Thai's
+// vowel signs do.
+const bare =
+  /^(?:www\.)?[\p{L}\p{N}][\p{L}\p{M}\p{N}-]*(?:\.[\p{L}\p{N}][\p{L}\p{M}\p{N}-]*)*\.\p{L}[\p{L}\p{M}]+(?::\d{1,5})?(?:\/\S*)?$/iu;
 
 /** Each word of `text` that is a link, in order, with `https://` added where it had none. */
 export const linksIn = (text: string): string[] =>
@@ -21,6 +26,21 @@ export const linksIn = (text: string): string[] =>
           ? [`https://${w}`]
           : [],
     );
+
+/**
+ * One word typed as a link, such as a command's argument or what Explore's
+ * address bar holds: as typed when it has a scheme (`…://` or `magnet:?`;
+ * `site.test:8080` is a host and its port), else with `https://` when it
+ * has no space and `linksIn` reads one link in it, else undefined.  Typed,
+ * an address keeps its last character, as `…/wiki/Apple_Inc.` does, where
+ * text a person wrote around links ends a sentence there.
+ */
+export const typedLink = (word: string): string | undefined =>
+  /^(?:[a-z][a-z0-9+.-]*:\/\/|magnet:\?)/i.test(word)
+    ? word
+    : !/\s/.test(word) && linksIn(word).length === 1
+      ? `https://${word}`
+      : undefined;
 
 /**
  * The links in copied text that is nothing but links, else none: what the

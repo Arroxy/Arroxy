@@ -2,10 +2,17 @@
 // Its stdin is a pipe from the process it outlives, which writes nothing:
 // once the pipe closes, it waits for each start still under way in
 // <folder>, stops every dev daemon running there, as on Quit, says what it
-// stopped in `<folder>/reaper.log` if anything ran, and exits.
+// stopped in `<folder>/reaper.log` if anything ran, and keeps looking until
+// no daemon has taken a folder there, nor started to, for `QUIET_MS`
+// (`LINGER_MS` at most), stopping each that does and saying so in a line
+// of its own, then exits: a start that left
+// no starting marker (`startingOf`), such as the shell's own start of a
+// daemon, under way in another process the owner started, takes its folder
+// only a moment later.
 
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { lockHeldSettled } from "@arroxy/os/lock";
 import { startingOf, startSettled, stopDaemon } from "./daemon.ts";
 
@@ -45,13 +52,21 @@ const look = (
   return found;
 };
 
-const reap = async (folder: string) => {
-  const { starting } = look(folder);
-  await Promise.all(starting.map(startSettled));
-  // Each stop gets its chance, whatever another's does.
-  const { held, unreadable } = look(folder);
+// How long the reaper keeps looking after the last daemon it found, and
+// at most in all: far longer than a start takes to take its folder.
+const QUIET_MS = 10_000;
+const LINGER_MS = 60_000;
+const LOOK_MS = 200;
+
+// Stops the daemons of `held`, each getting its chance whatever another's
+// does, and says so in the log, with `unreadable`.  Resolves to the folders
+// a stop didn't free, which a later look leaves alone.
+const stopAll = async (
+  folder: string,
+  held: ReadonlyArray<string>,
+  unreadable: ReadonlyArray<string>,
+) => {
   const stopped = await Promise.allSettled(held.map(stopDaemon));
-  if (held.length === 0 && unreadable.length === 0 && starting.length === 0) return;
   const line = {
     event: "reaped",
     stopped: held.map((data, i) => {
@@ -64,6 +79,32 @@ const reap = async (folder: string) => {
     fs.appendFileSync(path.join(folder, "reaper.log"), `${JSON.stringify(line)}\n`);
   } catch {
     // The folder is gone, and with it whoever would read this.
+  }
+  return held.filter((_, i) => {
+    const s = stopped[i]!;
+    return s.status === "rejected" || (s.value._tag !== "stopped" && s.value._tag !== "none");
+  });
+};
+
+const reap = async (folder: string) => {
+  const { starting } = look(folder);
+  await Promise.all(starting.map(startSettled));
+  const { held, unreadable } = look(folder);
+  const kept = new Set(
+    held.length > 0 || unreadable.length > 0 || starting.length > 0
+      ? await stopAll(folder, held, unreadable)
+      : [],
+  );
+  const end = Date.now() + LINGER_MS;
+  for (let quiet = Date.now() + QUIET_MS; Date.now() < Math.min(quiet, end);) {
+    await delay(LOOK_MS);
+    const now = look(folder);
+    // A start under way takes its folder only once its code has loaded.
+    if (now.starting.length > 0) quiet = Date.now() + QUIET_MS;
+    const late = now.held.filter((data) => !kept.has(data));
+    if (late.length === 0) continue;
+    for (const data of await stopAll(folder, late, [])) kept.add(data);
+    quiet = Date.now() + QUIET_MS;
   }
 };
 

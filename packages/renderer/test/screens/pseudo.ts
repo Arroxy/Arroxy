@@ -19,7 +19,10 @@ import { launch } from "./window.ts";
  * reaches past an ancestor that clips it (`overflow` hidden or clip) with no
  * ellipsis on the way, a scroller that scrolls sideways, and the page itself
  * when it does.  Each comes with the text it spills.  A clipping box of a
- * pixel or none is screen-reader text, hidden on purpose.
+ * pixel or none is screen-reader text, and text wrapped wholly above or below
+ * its clipping box is out of sight, each hidden on purpose; that holds while
+ * nothing positioned escapes the box that clips it, as nothing in the window
+ * does (an absolute child sits under a relative one inside it).
  *
  * A placeholder is no text node, so each empty field's is measured in its own
  * font against the field's content box, and one wider than its box spills,
@@ -60,6 +63,14 @@ export const spills = (page: Page, placeholders = false) =>
           }
         } else if (/hidden|clip/.test(style.overflowX)) {
           if (box.width <= 1) break;
+          // Wrapped wholly past its top or bottom, it is out of sight on
+          // purpose, as a row's uploader that doesn't fit is.
+          if (
+            /hidden|clip/.test(style.overflowY) &&
+            (at.top >= box.top + a.clientTop + a.clientHeight - 1 ||
+              at.bottom <= box.top + a.clientTop + 1)
+          )
+            break;
           if (ellipsis) continue;
           const left = box.left + a.clientLeft;
           if (at.right > left + a.clientWidth + 1 || at.left < left - 1) {
@@ -415,11 +426,11 @@ const closePane = async (page: Page) => {
 /** At most this many downloads' panes per scenario: the first ones the list shows. */
 const PANES = 4;
 
-/** The window's sidebar and its screens' buttons, the Coming group's left out, once they are drawn. */
+/** The window's sidebar and its screens' buttons, Coming soon's left out, once they are drawn. */
 const sidebarOf = async (page: Page) => {
   await page.locator("#main").waitFor();
   const sidebar = page.locator("[data-slot=sidebar]").first();
-  const buttons = sidebar.locator("[data-sidebar=menu-button]:not([data-coming])");
+  const buttons = sidebar.locator("[data-sidebar=menu-button]:not([data-coming-menu])");
   await buttons.first().waitFor();
   return { sidebar, buttons };
 };
@@ -447,7 +458,7 @@ const walkSections = async (page: Page, step: (where: string) => Promise<void>, 
 /**
  * Walks every sidebar screen of the window `page` shows but the first,
  * calling `at` once each is settled with where it is, and each section of
- * Settings; with `coming`, the Coming group's screens too.  The first screen
+ * Settings; with `coming`, the pages of Coming soon's menu too.  The first screen
  * is `walkFirstScreen`'s.
  */
 export async function walkScreens(
@@ -468,15 +479,21 @@ export async function walkScreens(
     if ((await page.locator("#main [data-section]").count()) > 0)
       await walkSections(page, step, `screen ${i + 1}`);
   }
-  // The Coming group's entries are walked only where `coming` says (their pages
-  // read the same in every scenario), so no scenario pays for eleven more screens.
+  // Coming soon's pages are walked only where `coming` says (they read the same
+  // in every scenario), so no scenario pays for eleven more screens.
   if (coming) {
     await closePane(page);
-    const entries = sidebar.locator("[data-sidebar=menu-button][data-coming]");
+    const menu = sidebar.locator("[data-coming-menu]");
+    const entries = page.getByRole("menu").locator("[data-coming]");
+    await menu.click();
     const entryCount = await entries.count();
+    await page.keyboard.press("Escape");
     for (let i = 0; i < entryCount; i++) {
-      await entries.nth(i).click();
-      await entries.nth(i).locator("xpath=self::*[@data-active]").waitFor();
+      await menu.click();
+      const entry = entries.nth(i);
+      await entry.click();
+      await page.getByRole("menu").waitFor({ state: "detached" });
+      await menu.locator("xpath=self::*[@data-active]").waitFor();
       await step(`coming ${i + 1}`);
     }
   }
@@ -515,7 +532,7 @@ export async function walkFirstScreen(
  * Registers the locale's journeys for one shard of `SCENARIOS`: each
  * scenario's window, walked in the locale in two tests, its first screen
  * with its panes and then the rest, since a whole walk took a loaded runner
- * past 40% of the limit.
+ * past 40% of the screens budget.
  */
 export function pseudoJourney(locale: "en-XA" | "ar-XB", shard: number) {
   let browser: Browser;

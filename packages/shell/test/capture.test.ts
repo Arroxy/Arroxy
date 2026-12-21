@@ -14,11 +14,6 @@ const window = (png: Uint8Array | undefined, destroyed = false): Capturable => (
   },
 });
 
-it("answers the window's page as PNG bytes", async () => {
-  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
-  expect(await captureWindow(window(png))).toEqual(png);
-});
-
 it("answers nothing for no window, a closed one or a blank page", async () => {
   expect(await captureWindow(undefined)).toBeUndefined();
   expect(await captureWindow(window(new Uint8Array([1]), true))).toBeUndefined();

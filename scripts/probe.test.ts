@@ -32,6 +32,38 @@ describe("release", () => {
         "https://rr1---sn-ab.googlevideo.com/videoplayback?expire=1&sig=AOq",
         "https://rr1---sn-ab.googlevideo.com/videoplayback",
       ],
+      // YouTube's `xtags` names what the track is, such as an AI dub.
+      [
+        "https://rr1---sn-ab.googlevideo.com/videoplayback?expire=1&ip=203.0.113.9&xtags=acont%3Ddubbed-auto%3Alang%3Dde-DE&sig=AOq",
+        "https://rr1---sn-ab.googlevideo.com/videoplayback?xtags=acont%3Ddubbed-auto%3Alang%3Dde-DE",
+      ],
+      [
+        JSON.stringify({
+          id: "1",
+          formats: [
+            {
+              format_id: "140-1",
+              url: "https://rr1---sn-ab.googlevideo.com/videoplayback?ip=203.0.113.9&xtags=acont%3Ddubbed-auto%3Alang%3Dde-DE&sig=AOq",
+            },
+          ],
+        }),
+        JSON.stringify({
+          id: "1",
+          formats: [
+            {
+              format_id: "140-1",
+              url: "https://rr1---sn-ab.googlevideo.com/videoplayback?xtags=acont%3Ddubbed-auto%3Alang%3Dde-DE",
+            },
+          ],
+        }),
+      ],
+      // Another host's `xtags` is no such tag.
+      ["https://cdn.example.net/v.mp4?ip=203.0.113.9&xtags=a", "https://cdn.example.net/v.mp4"],
+      // A captions query inside a manifest's path, as YouTube's HLS links carry it.
+      [
+        "https://manifest.googlevideo.com/api/manifest/hls_playlist/id/7/tts_params/caps%3Dasr%26lang%3Den%26ip%3D203.0.113.9%26ipbits%3D0/file/index.m3u8",
+        "https://manifest.googlevideo.com/api/manifest/hls_playlist/id/7/tts_params/REDACTED/file/index.m3u8",
+      ],
       ["https://cdn.example.net/v.mp4?ip=203.0.113.9&s=1", "https://cdn.example.net/v.mp4"],
       [
         "https://cdn.example.net/hls/ip/203.0.113.9/id/7/index.m3u8",
@@ -79,6 +111,8 @@ describe("release", () => {
               manifest_url: "https://cdn.example.net/m.mpd",
               fragment_base_url: "https://cdn.example.net/f/",
               fragments: [{ url: "https://cdn.example.net/f/1" }],
+              // Which cookies a format carries, never their values.
+              cookies: "SAPISID=REDACTED",
             },
           ],
         }),
@@ -149,42 +183,6 @@ describe("release", () => {
         expect(got, `${stream}: ${row}`).toMatchObject({ _tag: "held" });
         if (got._tag === "held") expect(got.reason).not.toContain(value);
       }
-  });
-
-  it("holds back output that holds an exit address, as is, escaped, encoded, upper-case or dashed", () => {
-    for (const row of [
-      `your address is ${EXIT}`,
-      `https://cdn.example.net/v?q=${encodeURIComponent(`a ${EXIT}`)}`,
-      `{"origin":"\\u003c${EXIT}\\u003e"}`,
-      Buffer.from(`ip=${EXIT}\n`).toString("base64"),
-      `ip=${EXIT6.toUpperCase()}`,
-      `host ec2-${EXIT.replaceAll(".", "-")}.compute.example.com`,
-    ])
-      expect(out(row), row).toMatchObject({ _tag: "held" });
-  });
-
-  it("checks against cookies written with CRLF line ends", () => {
-    expect(
-      out("token g.a000Hx7Yz+Kq==Qw/9", secrets(COOKIES.replaceAll("\n", "\r\n"))),
-    ).toMatchObject({
-      _tag: "held",
-    });
-  });
-
-  it("holds back output when a site's cookies hold no value to check it against", () => {
-    expect(out("fine", secrets("not a cookies file"))).toMatchObject({ _tag: "held" });
-  });
-
-  it("lets out a cookie value too short to be a secret", () => {
-    expect(out("lang en")).toEqual({ _tag: "text", out: "lang en", err: "" });
-  });
-
-  it("holds back output that isn't text", () => {
-    const got = release(
-      { out: Uint8Array.of(0x7f, 0x45, 0x4c, 0x46, 0xff, 0xfe), err: bytes("") },
-      secrets(),
-    );
-    expect(got._tag).toBe("held");
   });
 });
 

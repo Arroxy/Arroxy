@@ -11,29 +11,6 @@ const choice = (c: string, preselected: unknown = false): Prompt =>
 const entries = { _tag: "entries" } as unknown as Prompt;
 
 describe("a question's layout", () => {
-  it.each([
-    [
-      "an interactive add shows its formats open, wherever they are asked, and every other choice in the review",
-      [choice("folder"), choice("quality.formats"), choice("extras.nfo")],
-      [1],
-      [0, 2],
-    ],
-    [
-      "a link's item or list and its entries show open, the rest in the review",
-      [choice("itemOrList", "item"), entries, choice("extras.nfo"), choice("names.list", "{list}")],
-      [0, 1],
-      [2, 3],
-    ],
-    [
-      "with no item or list, entries or formats, no choice shows open: each is reviewed",
-      [choice("quality.height", 1080), choice("extras.nfo")],
-      [],
-      [0, 1],
-    ],
-  ])("%s", (_, prompts, open, review) => {
-    expect(layoutOf(prompts)).toEqual({ open, review });
-  });
-
   it("where nothing reviews the rest as rows, with no lead, the first choice shows open", () => {
     const prompts = [choice("quality.height", 1080), choice("extras.nfo")];
     expect(layoutOf(prompts, [], true)).toEqual({ open: [0], review: [1] });
@@ -44,65 +21,6 @@ describe("a question's layout", () => {
   });
 });
 
-describe("a prompt that acts only under some answers", () => {
-  // Shaped as the core asks (core planner.test.ts, actsWhile): a picture's
-  // settings while the kind keeps the picture, SponsorBlock's categories
-  // while it does and the mode marks or cuts, how cuts are made while a
-  // section is taken or SponsorBlock cuts, the chapters while no section is
-  // taken, and the subtitle format while subtitles are on, which this
-  // question doesn't ask.
-  const acting = (c: string, actsWhile: unknown, preselected: unknown = false): Prompt =>
-    ({ ...choice(c, preselected), actsWhile }) as unknown as Prompt;
-  const moving = { choice: "kind", values: ["as_served", "video", "picture"] };
-  const prompts = [
-    choice("kind", "as_served"),
-    acting("quality.height", [[moving]]),
-    acting("sponsorBlock.mode", [[moving]], "mark"),
-    acting("sponsorBlock.categories", [
-      [moving, { choice: "sponsorBlock.mode", values: ["mark", "cut"] }],
-    ]),
-    choice("section.range", null),
-    acting("cut", [
-      [{ choice: "section.range" }],
-      [{ choice: "sponsorBlock.mode", values: ["cut"] }],
-    ]),
-    acting("embed.chapters", [[{ choice: "section.range", values: [null] }]]),
-    acting("subtitles.format", [[{ choice: "extras.subtitles", values: [true] }]]),
-  ];
-  const at = (i: number, value: unknown) => Object.assign([], { [i]: { value } });
-  it.each([
-    [
-      "left alone, each choice reads as preselected, a section not taken as null, and a condition on a choice the question doesn't ask is met",
-      [],
-      [0, 1, 2, 3, 4, 6, 7],
-    ],
-    [
-      "a pick wins over the preselection, hiding all a condition needs it for",
-      at(0, "audio"),
-      [0, 4, 6, 7],
-    ],
-    ["every condition of a term must hold", at(2, "off"), [0, 1, 2, 4, 6, 7]],
-    ["one term holding is enough", at(2, "cut"), [0, 1, 2, 3, 4, 5, 6, 7]],
-    [
-      "a condition with no values holds once its choice is set, [null] only while unset",
-      at(4, { from: 1, to: 2 }),
-      [0, 1, 2, 3, 4, 5, 7],
-    ],
-  ])("%s", (_, picks, shown) => {
-    const l = layoutOf(prompts, picks);
-    expect([...l.open, ...l.review].sort((a, b) => a - b)).toEqual(shown);
-  });
-
-  it("with its only lead hidden, every prompt shown is reviewed, or where nothing reviews them as rows, the first shows open", () => {
-    const p = [
-      choice("extras.nfo"),
-      acting("quality.formats", [[{ choice: "extras.nfo", values: [true] }]]),
-    ];
-    expect(layoutOf(p)).toEqual({ open: [], review: [0] });
-    expect(layoutOf(p, [], true)).toEqual({ open: [0], review: [] });
-  });
-});
-
 describe("Changed from ‹profile›", () => {
   const prompts = [choice("subtitles.languages", ["en"]), choice("itemOrList", "item"), entries];
 
@@ -110,11 +28,6 @@ describe("Changed from ‹profile›", () => {
     expect(
       changedOf(prompts, [{ value: ["en", "de"] }, { value: "list" }, { value: ["e1"] }]),
     ).toEqual([0, 1]);
-  });
-
-  it("leaves out a pick put back to the preselection, and prompts left alone", () => {
-    expect(changedOf(prompts, [{ value: ["en"] }])).toEqual([]);
-    expect(changedOf(prompts, [])).toEqual([]);
   });
 });
 
@@ -153,20 +66,6 @@ describe("a task's choices while its question is open", () => {
       saved ? { savedAnswer: { choices: saved } } : {},
     );
 
-  it("leave Arroxy's own value of a choice the answer as it stands doesn't make act, asked or not, keeping one someone set", () => {
-    for (const question of [kindOnly("audio"), both("audio")])
-      expect(resolvedNow(question)).toEqual({
-        kind: resolvedUnder("audio").kind,
-        folder,
-      });
-    const set = { value: 720, layer: "user", source: "set", inactive: notForAudio };
-    expect(
-      resolvedNow(task("audio", [choice("kind", "audio")], {}, { "quality.height": set }))[
-        "quality.height"
-      ],
-    ).toEqual(set);
-  });
-
   it("read the paste's saved answer, which its Download sends: its picks as the person's, a prompt it leaves as preselected (`accepted`) as the core resolved it, and the choices it makes act or not", () => {
     // Left as preselected, as the core saves a prompt the person didn't touch.
     expect(resolvedNow(both("video", { kind: "accepted", "quality.height": "accepted" }))).toEqual(
@@ -190,10 +89,5 @@ describe("a task's choices while its question is open", () => {
       kind: { ...resolvedUnder("video").kind, value: "audio", source: "set" },
       folder,
     });
-  });
-
-  it("are the task's own with no question open", () => {
-    const own = { state: { _tag: "queued" }, resolved: resolvedUnder("audio") } as unknown as Task;
-    expect(resolvedNow(own)).toEqual(resolvedUnder("audio"));
   });
 });

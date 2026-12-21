@@ -17,15 +17,19 @@ import {
   Workflow,
   type LucideIcon,
 } from "lucide-react";
+import type { ComingFeature } from "@arroxy/contract/writes";
 
 /** How near an entry is: `soon` is the release after this one, `planned` a later one, `later` has no date. */
 export type Stage = "soon" | "planned" | "later";
 
 export const STAGES: ReadonlyArray<Stage> = ["soon", "planned", "later"];
 
+/** A coming feature's id, as the contract's vote names it. */
+export type ComingFeatureId = (typeof ComingFeature.strict)["Type"];
+
 export interface Coming {
   /** Also the vote's name, and the catalog's `coming.<id>`; never changes once released. */
-  readonly id: string;
+  readonly id: ComingFeatureId;
   readonly stage: Stage;
   readonly icon: LucideIcon;
 }
@@ -45,6 +49,9 @@ export const COMING = [
 ] as const satisfies ReadonlyArray<Coming>;
 
 export type ComingId = (typeof COMING)[number]["id"];
+// Every feature the contract can vote for is on the list, and only those.
+const _everyFeature: ComingFeatureId extends ComingId ? true : never = true;
+void _everyFeature;
 
 export const comingOf = (id: string): Coming | undefined => COMING.find((c) => c.id === id);
 

@@ -1,7 +1,7 @@
 // Questions over the wire (ARCHITECTURE.md, Questions): only what crosses
 // the process boundary, an answer from another session, Accept making the
 // file a plain add makes, and a daemon restart.  The rules themselves are
-// tested in process (core/test/questions.test.ts, tasks.test.ts).  A daemon
+// tested in process (core/test/tasks.test.ts, planner.test.ts).  A daemon
 // of its own, since a journey restarts it.
 
 import * as fs from "node:fs";

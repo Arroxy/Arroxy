@@ -1,10 +1,12 @@
 // A layer of choices an editor writes as each change is made, a profile's,
 // the user's defaults' or a paste's adds', with no Apply.
 import { useEffect, useRef, useState } from "react";
-import { type EditItem, useStore } from "@/store";
+import { type EditItem, type Toast, useStore } from "@/store";
+import { inDownloadsToast } from "./again";
+import { useGo } from "./nav";
 import { layerPatch } from "./choices";
 import { usePlanWait } from "./plan";
-import { problemsOf, skipsOf, type Unsaved, unsavedBy, unsavedToast } from "./refused";
+import { problemsOf, skipsOf, unsavedBy, unsavedToast } from "./refused";
 
 type Values = { readonly [k: string]: unknown };
 /** A record the layer writes, as last shown. */
@@ -60,6 +62,7 @@ export function useLayerWrites<V extends Values>(
   o?: { readonly planned?: boolean },
 ) {
   const s = useStore();
+  const go = useGo();
   // The overlay belongs to the record whose values show.
   const at = targets[0] ? keyOf(targets[0].ref) : "";
   // Laid over `own`, by choice: a value, or null for one unset.
@@ -109,7 +112,7 @@ export function useLayerWrites<V extends Values>(
             },
       );
   });
-  const drop = (w: Write, keys: ReadonlyArray<string>, why: Unsaved) => {
+  const drop = (w: Write, keys: ReadonlyArray<string>, told: Omit<Toast, "id">) => {
     if (!keys.length) return;
     const sent = w.patch.choices ?? {};
     setOver((o) =>
@@ -124,7 +127,7 @@ export function useLayerWrites<V extends Values>(
             ),
           },
     );
-    s.toast(unsavedToast(why));
+    s.toast(told);
   };
   const send = (w: Write) => {
     const l = line.current;
@@ -178,9 +181,12 @@ export function useLayerWrites<V extends Values>(
         });
         const skips = r.results.flatMap((one) => one.skipped);
         const named = skips.map((k) => choiceOf(k.path, false));
-        const why = { lines: skipsOf(skips) };
-        drop(w, named.includes(undefined) ? keys : keys.filter((k) => named.includes(k)), why);
-        if (!keys.length && skips.length) s.toast(unsavedToast(why));
+        // One that would download again a video in Downloads names that copy and offers the core's Download again.
+        const told =
+          inDownloadsToast(r, (task) => go("queue", { task })) ??
+          unsavedToast({ lines: skipsOf(skips) });
+        drop(w, named.includes(undefined) ? keys : keys.filter((k) => named.includes(k)), told);
+        if (!keys.length && skips.length) s.toast(told);
       })
       .catch((e: unknown) => {
         // A value the core refuses stays where its editor's plan says why,
@@ -200,8 +206,8 @@ export function useLayerWrites<V extends Values>(
             },
           });
         if (named.size) {
-          if (!o?.planned) drop(w, [...named], why);
-        } else if (keys.length) drop(w, keys, why);
+          if (!o?.planned) drop(w, [...named], unsavedToast(why));
+        } else if (keys.length) drop(w, keys, unsavedToast(why));
         else s.toast(unsavedToast(why));
       })
       .finally(() => {

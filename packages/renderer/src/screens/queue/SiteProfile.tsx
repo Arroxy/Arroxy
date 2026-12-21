@@ -30,7 +30,6 @@ import {
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { type Profile, useStore } from "@/store";
-import { useGo } from "@/view/nav";
 import { activeProfileOf, profileName, shownProfilesOf } from "@/view/profile";
 import type { PasteSite, ProfileLine } from "@/view/siteProfile";
 import { profileIcon } from "@/screens/profiles/ProfileSwitcher";
@@ -148,17 +147,18 @@ export function RememberBox({
 }
 
 /**
- * The line under the bar: which profile applies and why. `yours`: the
- * device's profile, which Profiles sets. Sites are counted where the line
- * is about sites, downloads where it is about what a pick covers. It
- * points to the box only while the box can be ticked (`canRemember`).
- * `embeddedFrom`: where a one-site paste's page embeds its media from,
- * which the line says follows the page.
+ * The line under the bar, shown only where it says what the picker's row
+ * doesn't: which site remembers the profile, what a pick for this paste
+ * leaves unchanged, or each site's profile where they differ.  With only
+ * the device's own profile in play the row already says "your profile",
+ * so there is no line, unless the page embeds its media from another site.
+ * `yours`: the device's profile.  It points to the box only while the box
+ * can be ticked (`canRemember`).  `embeddedFrom`: where a one-site paste's
+ * page embeds its media from, which takes the page's profile.
  */
 export function ProfileWhy({
   line,
   yours,
-  downloads,
   canRemember,
   embeddedFrom,
 }: {
@@ -168,23 +168,24 @@ export function ProfileWhy({
   embeddedFrom?:
     | { readonly host: string; readonly entryWord: string; readonly page: string }
     | undefined;
-  /** The downloads the paste's profile covers, as the picker counts them. */
-  downloads: Covers;
 }) {
   const x = useText();
-  const go = useGo();
   const nameOf = useNameOf();
   if (line.kind === "one" && line.profile === undefined) return null;
   const strong = (text: string) => <span className="font-medium text-foreground">{text}</span>;
-  const say = (key: string, values: Record<string, unknown>, profile?: string): ReactNode => {
-    // The profile's name is drawn bold where the catalog puts it.
-    const parts = x.t(key, { ...values, profile: "\u0001" }).split("\u0001");
+  // The profile `bold` names is drawn bold where the catalog puts it.
+  const say = (
+    key: string,
+    values: Record<string, unknown>,
+    bold: string,
+    name: string,
+  ): ReactNode => {
+    const parts = x.t(key, { ...values, [bold]: "\u0001" }).split("\u0001");
     return parts.flatMap((part, i) =>
-      i === 0 ? [part] : [<span key={i}>{strong(profile ?? "")}</span>, part],
+      i === 0 ? [part] : [<span key={i}>{strong(name)}</span>, part],
     );
   };
   let text: ReactNode;
-  let toProfiles = false;
   if (line.kind === "perSite")
     text = x.t("add.site.whyPerSite", {
       sites: new Intl.ListFormat(x.lang, { type: "unit" }).format(
@@ -200,50 +201,41 @@ export function ProfileWhy({
     const name = nameOf(line.profile);
     const one = line.sites.length === 1 ? line.sites[0] : undefined;
     const sites = line.sites.length;
-    const count = coversValues(downloads);
-    if (line.from === "yours") {
-      toProfiles = true;
-      text =
-        sites > 1 ? say("add.site.whyYoursMany", count, name) : say("add.site.whyYours", {}, name);
-    } else if (line.from === "site")
+    if (line.from === "yours") text = undefined;
+    else if (line.from === "site")
       text =
         sites > 1
-          ? say("add.site.whySiteMany", { count: sites }, name)
-          : say("add.site.whySite", { site: one?.host ?? "" }, name);
+          ? say("add.site.whySiteMany", { count: sites }, "profile", name)
+          : say("add.site.whySite", { site: one?.host ?? "" }, "profile", name);
     else if (one?.remembered !== undefined && one.remembered !== line.profile)
       text = say(
-        canRemember ? "add.site.whyException" : "add.site.whyExceptionKept",
-        { ...count, site: one.host, kept: nameOf(one.remembered) },
-        name,
+        canRemember ? "add.site.whyOnceSite" : "add.site.whyOnceSiteKept",
+        { site: one.host, profile: name },
+        "kept",
+        nameOf(one.remembered),
       );
-    else
-      text = say(
-        sites > 1
-          ? "add.site.whyDownloadMany"
-          : sites === 1
-            ? "add.site.whyDownload"
-            : "add.site.whyDownloadNoSite",
-        { ...count, site: one?.host ?? "", yours: nameOf(yours) },
-        name,
-      );
+    else text = say("add.site.whyOnce", {}, "yours", nameOf(yours));
   }
   const page = line.kind === "one" && line.sites.length === 1 ? embeddedFrom?.page : undefined;
+  const embed =
+    page !== undefined && embeddedFrom !== undefined
+      ? x.t("add.site.embedSameProfile", {
+          page,
+          host: embeddedFrom.host,
+          word: embeddedFrom.entryWord,
+        })
+      : undefined;
+  if (text === undefined && embed === undefined) return null;
   return (
-    <p className="flex items-start gap-1.5 border-t px-3 py-1.5 text-xs text-muted-foreground">
+    <p
+      role="note"
+      className="flex items-start gap-1.5 border-t px-3 py-1.5 text-xs text-muted-foreground"
+    >
       <Info aria-hidden className="mt-0.5 size-3.5 shrink-0 text-primary" />
       <span>
         {text}
-        {page !== undefined && embeddedFrom !== undefined
-          ? ` ${x.t("add.site.embedFollows", { page, host: embeddedFrom.host, word: embeddedFrom.entryWord })}`
-          : null}
-        {toProfiles ? (
-          <>
-            {" "}
-            <Button variant="link" className="h-auto p-0 text-xs" onClick={() => go("profiles")}>
-              {x.t("add.site.setInProfiles")}
-            </Button>
-          </>
-        ) : null}
+        {text !== undefined && embed !== undefined ? " " : null}
+        {embed}
       </span>
     </p>
   );
@@ -363,7 +355,7 @@ export function PerSitePicker({
               {site.from === "site" ? (
                 <Button
                   size="xs"
-                  variant="ghost"
+                  variant="outline"
                   aria-label={x.t("sites.forgetFor", { site: site.host })}
                   onClick={() => onSite(site, null)}
                 >

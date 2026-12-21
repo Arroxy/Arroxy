@@ -11,7 +11,7 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { Effect, Exit, Fiber } from "effect";
 import { TestClock } from "effect/testing";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterAll, afterEach, expect, it, vi } from "vitest";
 import {
   connect,
   ended,
@@ -25,6 +25,7 @@ import {
   stop,
 } from "@arroxy/client/node/connect";
 import { DAEMON_EXIT, readLifecycle } from "@arroxy/contract/handshake";
+import { reaped } from "@arroxy/dev/reaper";
 import { discoveryPath } from "@arroxy/os/discovery";
 import { startDaemon, whyNoSession } from "../src/daemon.ts";
 
@@ -61,8 +62,17 @@ afterEach(async () => {
     await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10 });
   }
 });
+// The file's folder, whose daemons end with this process however it ends:
+// a run killed before `afterEach`, or a test whose start outlived its time
+// limit and so the hook, leaves none running.  Deleted at the end once
+// empty.
+const run = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-shell-"));
+reaped(run);
+afterAll(() => {
+  if (fs.readdirSync(run).length === 0) fs.rmdirSync(run);
+});
 const folder = () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-shell-"));
+  const dir = fs.mkdtempSync(path.join(run, "test-"));
   folders.push(dir);
   return { data: path.join(dir, "data"), home: path.join(dir, "home") };
 };
@@ -157,14 +167,25 @@ it("once the app's session closes, a daemon still serving reads as running and o
 });
 
 // The app: a process that starts the daemon of the folder it is given, as
-// the shell does, says so, then waits to be killed.
+// the shell does, says so, then waits to be killed.  Once the test's process
+// has ended, which its stdin closing tells it, it ends too, as soon as its
+// start has: a test that never killed it leaves it running no longer than
+// the run, and its daemon to the reaper.
 const app = `
 import { Effect } from "effect";
 import { startDaemon } from ${JSON.stringify(new URL("../src/daemon.ts", import.meta.url).href)};
 const [data, home, entry, ...args] = process.argv.slice(1);
+let started = false;
+let orphaned = false;
+process.stdin.once("close", () => {
+  orphaned = true;
+  if (started) process.exit(0);
+});
+process.stdin.resume();
 await Effect.runPromise(startDaemon({ runtime: process.execPath, entry, home, args })(data));
 console.log("started");
-setInterval(() => {}, 1e6);
+started = true;
+if (orphaned) process.exit(0);
 `;
 
 it("a launch after the app crashed adopts the daemon it left running", async () => {
@@ -172,7 +193,7 @@ it("a launch after the app crashed adopts the daemon it left running", async () 
   const crashing = spawn(
     process.execPath,
     ["--input-type=module", "-e", app, f.data, f.home, entry, ...args],
-    { cwd: import.meta.dirname, detached: true, stdio: ["ignore", "pipe", "inherit"] },
+    { cwd: import.meta.dirname, detached: true, stdio: ["pipe", "pipe", "inherit"] },
   );
   await new Promise((resolve, reject) => {
     crashing.stdout.once("data", resolve);

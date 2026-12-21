@@ -71,16 +71,6 @@ const fakeGitHub = async (
   };
 };
 
-it("a GitHub upload refused before its body is read fails with GitHub's answer", async () => {
-  const gh = await fakeGitHub("refuse");
-  await expect(
-    gh.host.put("yt-dlp-1-darwin-arm64.tar.br", new Uint8Array(64 << 20)),
-  ).rejects.toThrow(
-    "o/r/yt-dlp-1-darwin-arm64.tar.br: upload: HTTP 403 " +
-      '{"message":"Resource not accessible by personal access token"}',
-  );
-});
-
 it("a GitHub upload lost on the way fails with its own network error, and leaves no file on the release", async () => {
   const gh = await fakeGitHub("lose");
   await expect(

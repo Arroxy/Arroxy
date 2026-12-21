@@ -9,6 +9,7 @@ import {
   callerOf,
   emptyState,
   history,
+  HOST,
   isAlive,
   psLocalStart,
   psStart,
@@ -279,8 +280,8 @@ describe("the queue's state", () => {
       () => NOW,
       pause,
       (s) => ({
-        state: { ...s, version: 4 },
-        lines: ["v4"],
+        state: { ...s, version: 99 },
+        lines: ["v99"],
         result: 0,
       }),
     );
@@ -292,10 +293,10 @@ describe("the queue's state", () => {
         pause,
         (s) => bump(s),
       ),
-    ).rejects.toThrow(/version 4/);
+    ).rejects.toThrow(/version 99/);
   });
 
-  it("a version 1 state reads as version 3: no landing waits for its own run, no entry carries `kept`, and a withdrawn one was withdrawn on request", async () => {
+  it("a version 1 state reads as the current version: no landing waits for its own run, no entry carries `kept`, and a withdrawn one was withdrawn on request", async () => {
     const caller = { pid: 1, start: null };
     const entry = { id: 1, branch: "a", base: "b", vetted: "v", caller, joined: NOW, kept: true };
     // Version 1 withdrew an entry whose caller was gone, with no cause.
@@ -314,24 +315,44 @@ describe("the queue's state", () => {
 
     const { kept: _kept, ...entryNow } = entry;
     const { kept: _goneKept, ...goneNow } = gone;
+    const here = { ...caller, host: HOST };
     expect(readState(repo).state).toEqual({
       ...emptyState,
       seq: 2,
-      entries: [entryNow, { ...goneNow, outcome: { ...gone.outcome, by: "request" } }],
+      entries: [
+        { ...entryNow, caller: here },
+        { ...goneNow, caller: here, outcome: { ...gone.outcome, by: "request" } },
+      ],
     });
   });
 
-  it("a version 2 state reads as version 3 unchanged", async () => {
-    await transact(
-      repo,
-      () => NOW,
-      pause,
-      (s) => ({ state: { ...s, version: 2, seq: 5 }, lines: ["v2"], result: 0 }),
-    );
-    expect(readState(repo).state).toEqual({ ...emptyState, version: VERSION, seq: 5 });
-  });
+  it.each([2, 3])(
+    "a version %i state reads as the current version, each caller it names this machine's, as only this clone wrote it",
+    async (version) => {
+      const caller = { pid: 1, start: null };
+      const entry = { id: 1, branch: "a", base: "b", vetted: "v", caller, joined: NOW };
+      await transact(
+        repo,
+        () => NOW,
+        pause,
+        (s) => ({
+          state: { ...s, version, seq: 5, entries: [entry], drivers: [caller] },
+          lines: ["old"],
+          result: 0,
+        }),
+      );
+      const here = { ...caller, host: HOST };
+      expect(readState(repo).state).toEqual({
+        ...emptyState,
+        version: VERSION,
+        seq: 5,
+        entries: [{ ...entry, caller: here }],
+        drivers: [here],
+      });
+    },
+  );
 
-  it("an entry that left the queue a day ago is dropped with the next change, and a waiting one stays", async () => {
+  it("an entry that left the queue a day ago is dropped with the next change, unless it is the newest of a branch a waiting entry joined after, and a waiting one stays", async () => {
     const caller = { pid: 1, start: null };
     await transact(
       repo,
@@ -351,6 +372,25 @@ describe("the queue's state", () => {
               outcome: { kind: "withdrawn", at: NOW, by: "request" },
             },
             { id: 2, branch: "b", base: "b", vetted: "v", caller, joined: NOW },
+            {
+              id: 3,
+              branch: "p",
+              base: "b",
+              vetted: "v",
+              caller,
+              joined: NOW,
+              outcome: { kind: "withdrawn", at: NOW, by: "request" },
+            },
+            { id: 5, branch: "c", base: "b", vetted: "v", caller, joined: NOW, after: "p" },
+            {
+              id: 4,
+              branch: "p",
+              base: "b",
+              vetted: "v2",
+              caller,
+              joined: NOW,
+              outcome: { kind: "withdrawn", at: NOW, by: "request" },
+            },
           ],
         },
         lines: ["two"],
@@ -363,7 +403,7 @@ describe("the queue's state", () => {
       pause,
       (s) => bump(s),
     );
-    expect(readState(repo).state.entries.map((e) => e.branch)).toEqual(["b"]);
+    expect(readState(repo).state.entries.map((e) => e.id)).toEqual([2, 5, 4]);
   });
 
   it("two processes changing it at once lose none of each other's changes", async () => {
@@ -383,6 +423,85 @@ for (let i = 0; i < 15; i++)
     expect(await Promise.all([run(), run()])).toEqual([0, 0]);
     expect(readState(repo).state.seq).toBe(30);
     expect(git(["rev-list", "--count", STATE_REF], repo).trim()).toBe("30");
+  });
+});
+
+describe("the queue's state on Forgejo", () => {
+  let forgejo: string;
+  const clone = (name: string): string => {
+    const dir = join(repo, name);
+    git(["init", "-q", "-b", "next", dir]);
+    git(["remote", "add", "forgejo", forgejo], dir);
+    return dir;
+  };
+  beforeEach(() => {
+    forgejo = join(repo, "forgejo.git");
+    git(["init", "-q", "--bare", forgejo]);
+  });
+
+  it("is one state for every clone: a change one clone makes is under the next another makes, and neither is lost", async () => {
+    const mac = clone("mac");
+    const vm = clone("vm");
+    await transact(
+      mac,
+      () => NOW,
+      pause,
+      (s) => bump(s, "join a"),
+    );
+    await transact(
+      vm,
+      () => NOW,
+      pause,
+      (s) => bump(s, "join b"),
+    );
+    // The mac's copy is older than Forgejo's: its lease loses, and it decides again on b's state.
+    const c = await transact(
+      mac,
+      () => NOW,
+      pause,
+      (s) => bump(s, "join c"),
+    );
+
+    expect(c.state.seq).toBe(3);
+    expect(git(["log", "--format=%s", STATE_REF], forgejo).trim().split("\n")).toEqual([
+      "join c",
+      "join b",
+      "join a",
+    ]);
+  });
+
+  it("starts on Forgejo from the history of the clone that writes first, which a clone that had kept its state to itself goes on from", async () => {
+    const alone = join(repo, "alone");
+    git(["init", "-q", "-b", "next", alone]);
+    await transact(
+      alone,
+      () => NOW,
+      pause,
+      (s) => bump(s, "join a"),
+    );
+    const mac = clone("mac");
+    git(["fetch", "-q", alone, `${STATE_REF}:${STATE_REF}`], mac);
+
+    await transact(
+      mac,
+      () => NOW,
+      pause,
+      (s) => bump(s, "join b"),
+    );
+    const vm = clone("vm");
+    const c = await transact(
+      vm,
+      () => NOW,
+      pause,
+      (s) => bump(s, "join c"),
+    );
+
+    expect(c.state.seq).toBe(3);
+    expect(git(["log", "--format=%s", STATE_REF], forgejo).trim().split("\n")).toEqual([
+      "join c",
+      "join b",
+      "join a",
+    ]);
   });
 });
 
@@ -412,7 +531,12 @@ describe("callers", () => {
       callerOf(42, () => {
         throw new Error("no ps");
       }),
-    ).toEqual({ pid: 42, start: null });
+    ).toEqual({ host: HOST, pid: 42, start: null });
+  });
+
+  it("a caller on another machine is alive, whatever this machine's processes say: only its own machine can tell it gone", () => {
+    expect(isAlive({ host: `not-${HOST}`, pid: 42, start: "x" }, () => undefined)).toBe(true);
+    expect(isAlive({ host: HOST, pid: 42, start: "x" }, () => undefined)).toBe(false);
   });
 
   it("a caller recorded in local time, as older code did, is alive while its process's local start matches, and one recorded in UTC is read in UTC", () => {

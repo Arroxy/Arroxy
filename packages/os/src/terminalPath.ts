@@ -12,7 +12,10 @@
 import { execFile } from "node:child_process";
 import { osProgram } from "./processes.ts";
 
-/** The new terminal's search path on Windows; rejects when PowerShell fails. */
+/**
+ * The new terminal's search path on Windows; rejects when PowerShell fails
+ * or takes over 30 seconds, so the installer that waits on it never hangs.
+ */
 export const windowsTerminalPath = (): Promise<ReadonlyArray<string>> =>
   new Promise((resolve, reject) =>
     execFile(
@@ -26,7 +29,7 @@ export const windowsTerminalPath = (): Promise<ReadonlyArray<string>> =>
           '$v = [Environment]::ExpandEnvironmentVariables("$m;$u"); ' +
           "[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($v))",
       ],
-      { windowsHide: true },
+      { windowsHide: true, timeout: 30_000 },
       (e, out) =>
         e === null
           ? resolve(

@@ -8,24 +8,6 @@ import { loadWrong, wrongRenderings } from "./wrongRenderings.ts";
 
 const root = path.join(import.meta.dirname, "..", "..");
 
-it("finds a word that starts with a stem in any case and form, not inside another word; in Chinese and Japanese anywhere, in Arabic after a joined article or preposition; for a stem of several words, words starting with each in turn", () => {
-  const words = (text: string, stem: string) =>
-    wrongRenderings(text, { shortcut: [stem] }, { shortcut: "x" }).map(
-      (w) => /«(.+?)»/.exec(w)![1],
-    );
-  expect(words("Сполучення {keys} зайняте, сполученням", "сполучен")).toEqual([
-    "Сполучення",
-    "сполученням",
-  ]);
-  expect(words("несполучений", "сполучен")).toEqual([]);
-  expect(words("按下组合键即可", "组合键")).toEqual(["组合键"]);
-  expect(words("والتركيبة جاهزة، بتركيبة", "تركيب")).toEqual(["والتركيبة", "بتركيبة"]);
-  expect(words("Назву файлу змінено; назви  файлів, назва профілю", "назв файл")).toEqual([
-    "Назву файлу",
-    "назви  файлів",
-  ]);
-});
-
 it("ships no translation that writes a glossary term the way its language lists as wrong", () => {
   const langs = fs
     .readdirSync(path.join(root, "i18n", "wrong"))

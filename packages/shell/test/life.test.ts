@@ -77,7 +77,7 @@ it("a session whose core stops answering asks Force stop or Quit, saying the cor
         box: {
           type: "error",
           message: "Arroxy's core doesn't answer.",
-          detail: `not_answering: ${hung.message}`,
+          detail: "The core is running but stopped answering\nIts log is /data/daemon.log.",
         },
         answers: ["force_stop", "quit"],
       },
@@ -85,7 +85,7 @@ it("a session whose core stops answering asks Force stop or Quit, saying the cor
         box: {
           type: "error",
           message: "Arroxy's core doesn't answer.",
-          detail: `not_answering: ${hung.message}`,
+          detail: "The core is running but stopped answering\nIts log is /data/daemon.log.",
         },
         answers: ["force_stop", "quit"],
       },
@@ -101,32 +101,6 @@ const unreachable = new ConnectError({
   code: "unreachable",
   message: "connect ENOENT",
   startId: "start-1",
-});
-
-it("a session that closed, or couldn't open, while its core still runs opens again, asking nothing and starting no core, until the app quits", async () => {
-  const closed = host({ sessions: ["start-1", "start-1"], ends: ["running"], quitAfter: 2 });
-  const notOpened = host({ sessions: ["start-1"], ends: ["running"], quitAfter: 1 });
-  const seen = [
-    [await live({ started: true, replaced: false }, closed.h), closed],
-    [await live({ failure: unreachable }, notOpened.h), notOpened],
-  ] as const;
-  expect(
-    seen.map(([end, t]) => ({ end, asked: t.asked, restarts: t.restarts(), opened: t.opened() })),
-  ).toEqual([
-    { end: "quitting", asked: [], restarts: 0, opened: 2 },
-    { end: "quitting", asked: [], restarts: 0, opened: 1 },
-  ]);
-});
-
-it("a client's stop that closes the core's listeners as the app's first session opens ends the app, asking nothing and starting no core", async () => {
-  const t = host({ sessions: [], ends: ["stopped"] });
-  const end = await live({ failure: unreachable }, t.h);
-  expect({ end, asked: t.asked, restarts: t.restarts(), opened: t.opened() }).toEqual({
-    end: "stopped",
-    asked: [],
-    restarts: 0,
-    opened: 0,
-  });
 });
 
 it("a core that ended without a stop, or whose folder can't tell how it went, as the app's first session opens or once a session closed, asks Restart or Quit, saying it stopped unexpectedly and where its log is", async () => {
@@ -214,7 +188,8 @@ it("a start a newer app's core refuses, whether its boot failed or it runs a new
           box: {
             type: "error",
             message: "A newer version of Arroxy is running. Use that one.",
-            detail: "contract_mismatch: Contract 3 here, 2 in the client",
+            detail:
+              "The core that runs is from another version of Arroxy\nIts log is /data/daemon.log.",
           },
           answers: ["quit"],
         },

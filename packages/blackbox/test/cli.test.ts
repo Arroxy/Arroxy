@@ -327,6 +327,24 @@ describe("the CLI sends feedback", () => {
     expect(JSON.parse(site.feedback[2]!)).toMatchObject({ contact: "ann@example.com" });
   });
 
+  it("asks for a language through the intake once, which vote show lists, and refuses one Arroxy has words for", async () => {
+    const before = site.feedback.length;
+    const asked = await arroxy(data, "vote", "language", "hu-HU");
+    expect(asked.code).toBe(0);
+    expect(site.feedback).toHaveLength(before + 1);
+    const wire = JSON.parse(site.feedback.at(-1)!);
+    expect(wire).toMatchObject({ message: "I want this language: hu" });
+    expect(wire).not.toHaveProperty("diagnostics");
+    expect(wire).not.toHaveProperty("contact");
+    // Once: a second ask sends nothing.
+    expect((await arroxy(data, "vote", "language", "hu")).stdout).toContain("Already sent");
+    const shipped = await arroxy(data, "vote", "language", "de-AT");
+    expect(shipped.code).toBe(1);
+    expect(shipped.stdout).toContain("Arroxy has German words already");
+    expect(site.feedback).toHaveLength(before + 1);
+    expect((await arroxy(data, "vote", "show")).stdout).toContain("1 language: hu");
+  });
+
   it("exits 1 saying nothing was sent when the intake limits it", async () => {
     const before = site.feedback.length;
     site.feedbackIntake("limits", 90);

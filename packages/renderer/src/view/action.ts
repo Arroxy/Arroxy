@@ -1,13 +1,15 @@
 // Actions as every screen runs them: one label, and one way to carry each
 // out, whatever the action is.
-import { type Action, type Fill, type WriteReport, useStore } from "@/store";
+import { type Action, type Fill, type Task, type WriteReport, useStore } from "@/store";
 import { fixAfterText } from "@arroxy/client/text";
 import { useText } from "@/i18n";
 import { useFeedbackPane, useGo, useImportPane, useNotesPane } from "./nav";
 import { usePick } from "./pick";
+import { inDownloadsToast } from "./again";
 import { skipsOf, type Unsaved, unsavedBy, unsavedIn, unsavedToast } from "./refused";
 import { retriedBy } from "./retried";
 import { sizeSkipped } from "./size";
+import { filesGone } from "./task";
 import { openPicks, slotValue, standingFills, type Suggestion } from "./slots";
 
 /** A name the core suggests, in the window's words. */
@@ -26,7 +28,10 @@ export function useActionText() {
         ? x.t("action.reveal")
         : a.code === "open_file"
           ? x.t("action.openFile")
-          : x.action(a);
+          : // The window is where it leads, so the label names the screen.
+            a.code === "sign_in_in_window"
+            ? x.t("action.signInOnSites")
+            : x.action(a);
     // One that asks the person first says so.
     return a.confirm ? x.t("common.asksFirst", { label: text }) : text;
   };
@@ -47,9 +52,56 @@ export function useReveal() {
   };
 }
 
+/**
+ * A finished download's file opened (`file`) or shown in its folder
+ * (`folder`), as its row's double-click and Cmd/Ctrl+double-click and the
+ * list's keys do: by the download's own Open or Show in folder, which the
+ * core offers for its main file. Where the core finds the files away, it says
+ * so instead: a drive not connected, or else that the file isn't there
+ * anymore. `offers` says whether either applies, so a download not finished
+ * yet leaves the gesture to whatever else takes it.
+ */
+export function useOpenFile() {
+  const s = useStore();
+  const act = useAct();
+  const what = (t: Task, where: "file" | "folder") => {
+    const a = t.actions.find((a) => a.code === (where === "file" ? "open_file" : "show_folder"));
+    const away = filesGone(t);
+    const path = t.outputs.find((o) => o.required && o.state === "delivered")?.files[0];
+    return a ?? (away !== undefined && path !== undefined ? { away, path } : undefined);
+  };
+  return {
+    offers: (t: Task, where: "file" | "folder") => what(t, where) !== undefined,
+    open: (t: Task, where: "file" | "folder") => {
+      const w = what(t, where);
+      if (w === undefined) return;
+      if (!("away" in w)) return void act(w);
+      if (w.away === "offline") s.toast({ key: "done.result.offline" });
+      else s.toast({ key: "action.notThere", values: { path: w.path } });
+    },
+  };
+}
+
 // The actions a person does at the site, which carry no call: the desktop
 // app opens Explore at the page the action names.
 const atSite = new Set(["sign_in", "sign_in_other_account", "get_access", "confirm_at_site"]);
+
+/**
+ * What a write's report comes to: `made`; `offered` where it would download
+ * again a video in Downloads, whose toast names that copy with the core's
+ * Download again (`inDownloadsToast`); else why it wasn't made, for the
+ * caller to say where the person is looking.
+ */
+export function useTellReport() {
+  const s = useStore();
+  const go = useGo();
+  return (r: WriteReport): "made" | "offered" | Unsaved => {
+    const copy = inDownloadsToast(r, (task) => go("queue", { task }));
+    if (copy) s.toast(copy);
+    if (copy?.actions?.length) return "offered";
+    return unsavedIn(r) ?? "made";
+  };
+}
 
 /**
  * Carries an action out: a sign-in in Explore, a folder in the file
@@ -63,9 +115,11 @@ const atSite = new Set(["sign_in", "sign_in_other_account", "get_access", "confi
  * profile a Duplicate made; undefined for a call that fails. A toast says
  * why a call failed, and why the core refused a write, whose report is
  * still returned; `tell` takes that telling over for a call that goes
- * through `said`, for a caller that sends many and says them together. A
+ * through `said`, for a caller that sends many and says them together,
+ * except one that would download again a video in Downloads, whose own
+ * toast names that copy (`inDownloadsToast`). A
  * write that retried more than one task says how many (`retriedBy`) in a
- * toast. Choose sites opens Sites, Send feedback the form in the
+ * toast. Choose sites opens Sites, Sign in on Sites the site's row there, Send feedback the form in the
  * side pane, and Star on GitHub its page before its call.
  */
 export function useAct() {
@@ -94,6 +148,12 @@ export function useAct() {
   ) => {
     try {
       const r = await sent;
+      // One that would download again a video in Downloads names that copy and offers the core's Download again.
+      const copy = reports ? inDownloadsToast(r, (task) => go("queue", { task })) : undefined;
+      if (copy) {
+        s.toast(copy);
+        return r;
+      }
       const no = reports && sizeSkipped(r) === undefined ? unsavedIn(r) : undefined;
       if (no) tell(no);
       return r;
@@ -196,7 +256,11 @@ export function useAct() {
       });
     // Where each site's sign-in mode is set, such as to the browser whose
     // sign-ins came over from old Arroxy.
-    if (a.code === "choose_sites") return void go("signIns");
+    if (a.code === "choose_sites") return void go("signIns", { search: true });
+    // A site's sign-in, at its row in Sites.
+    const site = (a.params as { site?: unknown } | undefined)?.site;
+    if (a.code === "sign_in_in_window" && typeof site === "string")
+      return void go("signIns", { site });
     // The downloaded update, which only the desktop app installs, on the
     // core's own computer (see docs/adr/0011-every-request-on-the-users-route.md).
     if (a.code === "restart_to_update") {
@@ -204,7 +268,7 @@ export function useAct() {
       return void (await s.shell
         .restartToUpdate()
         .catch((e: unknown) =>
-          s.toast({ key: "action.notUpdated", values: { reason: (e as Error).message } }),
+          s.toast({ key: "action.notUpdated", values: { reason: x.failure(e) } }),
         ));
     }
     // One only a person can do that this window doesn't know how to carry out.
@@ -215,8 +279,10 @@ export function useAct() {
     // anywhere else, or when the file can't be opened, its reason shows.
     if (a.code === "open_file") {
       const r = await said(s.send(a, standing), undefined, false);
-      const why = (r?.results ?? []).flatMap((k) => k.skipped);
-      if (why.length > 0) s.toast({ key: "toast.notOpened", lines: skipsOf(why) });
+      const why = skipsOf((r?.results ?? []).flatMap((k) => k.skipped));
+      // The core's one reason already says Not opened, so it is the heading.
+      if (why.length === 1) s.toast({ key: "toast.notOpened", heading: why[0]! });
+      else if (why.length > 1) s.toast({ key: "toast.notOpened", lines: why });
       return r;
     }
     // A folder or a file on the core's computer the person picks, such as

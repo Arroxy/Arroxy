@@ -62,6 +62,7 @@ import {
   requestCount,
 } from "@arroxy/engine/downloader";
 import { staleAtOfUrls } from "@arroxy/engine/expiry";
+import { unresolvedIn } from "@arroxy/engine/unresolved";
 import { partId } from "@arroxy/engine/media";
 import {
   type Catalog,
@@ -274,6 +275,9 @@ const extOfFile = (m: Message) => {
 // - Imgur: its `id`, with `has_sound`, a field of Imgur's API that
 //   gallery-dl passes on unnamed (`_prepare`; seen in a capture,
 //   2026-11-16).
+// - Pinterest: a video pin's `ytdl:` file, its HLS playlist, handed off at
+//   the pin's `/pin/<id>/` link by the pin's id, as yt-dlp ids it; a story
+//   pin's videos by their `media_id`, with no hand-off.
 // - TikTok: a video post's id, yt-dlp's id for its one video, handed off at
 //   the post's link.  Elsewhere: the file's name, else its number in the
 //   post.
@@ -334,6 +338,19 @@ const videoOf = (m: Message, index: number): Video => {
         id: code ?? fallback,
         sound: true,
         ...(code === undefined || link === undefined ? {} : { handOff: { link, id: code } }),
+      };
+    }
+    case "pinterest": {
+      const pin = idOf(k, "id");
+      // A story pin's videos each have their own `media_id`, which yt-dlp,
+      // answering a pin with its first video alone, can't name: no hand-off.
+      const media = idOf(k, "media_id");
+      if (!m.url!.startsWith("ytdl:") || pin === undefined || media !== undefined)
+        return { id: media ?? fallback, sound: true };
+      return {
+        id: pin,
+        sound: true,
+        handOff: { link: `https://www.pinterest.com/pin/${pin}/`, id: pin },
       };
     }
     case "imgur":
@@ -563,12 +580,14 @@ const engineError = (
   cls: DownloaderClass,
   raw?: string,
   params?: Coded["params"],
+  said?: string,
 ): DownloaderError => ({
   _tag: "engine_error",
   code,
   class: cls,
   ...(raw === undefined ? {} : { raw }),
   ...(params === undefined ? {} : { params }),
+  ...(said === undefined || said === "" ? {} : { said }),
 });
 
 // What an HTTP status the site answered means: removed, a refusal with no
@@ -622,7 +641,17 @@ export const classify = (
   // for most of Reddit, not all (`refusedLink`), whatever user agent it came
   // with, so it isn't `bot_check`, which a sign-in passes only with its own.
   if (error === "AbortExtraction" && /blocked by network security/i.test(message))
-    return engineError("sign_in", { _tag: "downloader", why: "turned_away" }, raw);
+    return engineError(
+      "sign_in",
+      { _tag: "downloader", why: "turned_away" },
+      raw,
+      undefined,
+      // The site's words, which gallery-dl quotes.
+      message
+        .split("\n")[0]
+        ?.trim()
+        .replace(/^"(.*)"$/, "$1"),
+    );
   // Tumblr's daily limit, which the API key gallery-dl carries, shared by
   // everyone who uses it, runs out of: the key's allowance, not the site's
   // limit on the user, which only waiting for the reset lifts.
@@ -672,6 +701,9 @@ export const classify = (
     return engineError("challenge", { _tag: "downloader", why: "bot_check" }, raw);
   const status = /'(\d{3}) /.exec(message)?.[1];
   if (status !== undefined) return byStatus(Number(status), raw);
+  // A name that didn't resolve: a host that doesn't exist, or no network.
+  const unresolved = unresolvedIn(raw);
+  if (unresolved !== undefined) return engineError("unresolved", unresolved, raw);
   if (
     /ConnectionError|ConnectTimeout|ReadTimeout|timed out|Connection (?:reset|aborted)/i.test(raw)
   )
@@ -1295,9 +1327,9 @@ const itemOf = (asked: string, messages: ReadonlyArray<Message>, own?: string) =
     const images = offerOf(link, messages, (f) => f.kind !== "video");
     // gallery-dl read the post and found no file, or none Arroxy can make
     // anything of: its own answer, which says nothing sure about the site
-    // (yt-dlp reads Pinterest's video pins, and TikTok's posts while TikTok's
-    // challenge gives gallery-dl nothing), so the next downloader has its
-    // turn; the code names the failure where none reads the post.
+    // (yt-dlp reads TikTok's posts while TikTok's challenge gives gallery-dl
+    // nothing), so the next downloader has its turn; the code names the
+    // failure where none reads the post.
     if (images.offer.formats.length === 0) {
       const skipped = images.offer.skipped ?? [];
       return yield* Effect.fail(
@@ -1657,12 +1689,15 @@ const probeList = (
     };
     const send = (force: boolean) =>
       Effect.gen(function* () {
-        if (rows.length === 0 || (!force && rows.length < BATCH)) return;
-        const batch = rows.splice(0);
-        const answer = yield* report.entries(batch, {
-          position: batch.at(-1)!.position,
-          ...(listing === undefined ? {} : { listing }),
-        });
+        // A full batch waits for the row after it, so the last is known.
+        if (rows.length === 0 || (!force && rows.length <= BATCH)) return;
+        const batch = rows.splice(0, force ? rows.length : BATCH);
+        // Forced once the tool has ended: no row follows the batch.
+        const answer = yield* report.entries(
+          batch,
+          { position: batch.at(-1)!.position, ...(listing === undefined ? {} : { listing }) },
+          force,
+        );
         if (answer === "enough") return yield* Effect.fail(new Enough());
       });
     const begin = (k: Obj) =>
@@ -1834,7 +1869,7 @@ const probeList = (
     if (one !== undefined) {
       const { list, probed, entries } = postListOf(ownLinkOf(link, one), one);
       yield* report.list(list);
-      if (entries.length > 0) yield* report.entries(entries, { position: entries.length });
+      if (entries.length > 0) yield* report.entries(entries, { position: entries.length }, true);
       return { _tag: "probed" as const, probed, appliedAtSite: [] };
     }
     const h = reported ?? header({}, undefined);
@@ -1950,9 +1985,11 @@ const instance = (
         return yield* Effect.fail(
           engineError("files_missing", backoff, ran.stderr.slice(-5).join("\n")),
         );
+      // A file it says it wrote that isn't there is its own failure, as
+      // yt-dlp's is: no wait brings it, so it is never the site's backoff.
       for (const p of paths)
         if (!(yield* fs.exists(p).pipe(Effect.orElseSucceed(() => false))))
-          return yield* Effect.fail(engineError("files_missing", backoff, p));
+          return yield* Effect.fail(engineError("files_missing", unreadable, p));
       return indexes.map((index, i): Fetched => {
         const format = String(index);
         const parts = picks

@@ -1,5 +1,5 @@
 // Vitest's global setup for every project: a run waits for a slot of the
-// Mac's limit on heavy local work (heavy.ts) before any test file starts, and
+// machine's limit on heavy local work (heavy.ts) before any test file starts, and
 // frees it at the run's end.  A run started inside a slot, such as `pnpm
 // land`'s related tests, runs in that slot.  A watch session takes none: it
 // would hold a slot for as long as it stays open.

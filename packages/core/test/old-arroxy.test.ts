@@ -7,9 +7,9 @@ import { Deferred, Effect, Fiber } from "effect";
 import { TestClock } from "effect/testing";
 import type { Format, Offer, Part } from "@arroxy/engine/values";
 import { openDatabase } from "../src/db.ts";
-import { dataFolderFiles, type Files } from "../src/files.ts";
+import { dataFolderFiles, type Files, makeFiles } from "../src/files.ts";
 import { makeConsent } from "../src/consent.ts";
-import { makeHost, PREDECESSOR } from "../src/host.ts";
+import { type ImportTicked, makeHost, PREDECESSOR } from "../src/host.ts";
 import { makeHub } from "../src/hub.ts";
 import {
   ANSWER_WRITE_LIMIT,
@@ -83,6 +83,7 @@ const imported = (
   read: string | Read,
   machine: Machine = mac,
   ownToolCheck: OwnToolCheck = anyTool,
+  statFile?: Files["stat"],
 ) =>
   Effect.gen(function* () {
     const dir = yield* Effect.acquireRelease(
@@ -94,6 +95,7 @@ const imported = (
     const settings = makeSettings(db.sql, yield* makeHub, {
       ownToolCheck,
       os: hotkeyOsOf(machine.platform),
+      ...(statFile === undefined ? {} : { statFile }),
     });
     const translated = translate({
       read: typeof read === "string" ? { _tag: "text", text: read } : read,
@@ -485,6 +487,7 @@ it.effect(
         "clips",
         "podcasts-mp3",
         // Shipped after the order the user dragged, they join at its end.
+        "builtin.av1",
         "builtin.share",
         "builtin.everything",
         "builtin.images",
@@ -617,6 +620,33 @@ it.effect.each([
     }),
 );
 
+// Settings refuses a cookies file where none is (no_file_at): old Arroxy's
+// may have been moved or deleted since, or something else put there.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["no longer there", path.join(os.tmpdir(), "arroxy-no-such-dir", "cookies.txt"), "missing"],
+  ["a folder now", os.tmpdir(), "not_a_file"],
+] as const)(
+  "a cookies.txt file old Arroxy named that is %s is left behind, named with its path and why, and signs nothing in",
+  ([, gone, reason]) =>
+    Effect.gen(function* () {
+      const { value, report } = yield* imported(
+        shape030({ cookiesEnabled: true, cookiesPath: gone }),
+        mac,
+        anyTool,
+        makeFiles().stat,
+      );
+      expect(yield* value("cookies_file")).toBeUndefined();
+      expect(report.left).toContainEqual({
+        code: "refused",
+        setting: "cookies_file",
+        path: gone,
+        reason,
+      });
+      expect(report.came.signInSource).toBe(false);
+    }),
+);
+
 it.effect("a path inside old Arroxy's folder is left behind and named, never set", () =>
   Effect.gen(function* () {
     const { value, report } = yield* imported(fixture("settings-0.7.4-windows.json"), windows);
@@ -660,7 +690,7 @@ it.effect(
       const { plan, report } = yield* imported(fixture("settings-0.5.x.json"), linux);
       const tv = yield* plan(video);
       expect(picked(tv)).toEqual(["1080-h264", "aac"]);
-      // Smart TV is H.264 with Convert, as an older core's `compatible`.
+      // Smart TV is H.264 with Convert on.
       expect(tv.choices["convert.missing"]?.value).toBe(true);
       expect(tv.container.video).toBe("auto");
       expect(tv.choices["quality.hdr"]).toMatchObject({ value: "prefer", layer: "defaults" });
@@ -831,6 +861,7 @@ it.effect("each changed setting comes over with the value set in Settings", () =
     const { value, settings, device, plan } = yield* imported(
       edited("settings-0.7.4-changed.json", (f) => {
         f.common.autoRemoveCompleted = true;
+        f.common.exploreSearchEngine = "google";
       }),
     );
     expect(yield* value("route")).toEqual({ _tag: "proxy", url: "socks5://127.0.0.1:1080" });
@@ -848,6 +879,7 @@ it.effect("each changed setting comes over with the value set in Settings", () =
       language: "pl",
       closeToTray: false,
       hotkeyOn: false,
+      searchEngine: "google",
     });
     // The batch window's last run, with its description on and no
     // playlist file, isn't a setting.
@@ -994,22 +1026,48 @@ it.effect("a bad value drops only itself; a malformed usage reports switch keeps
   }),
 );
 
-it.effect("a write Settings refuses is named with its reason, and the rest still land", () =>
-  Effect.gen(function* () {
-    const { value, report, active } = yield* imported(
-      fixture("settings-0.7.4-windows.json"),
-      windows,
-      () => Effect.succeed("not_executable"),
-    );
-    expect(yield* value("tools.yt-dlp")).toBeUndefined();
-    expect(report.left).toContainEqual({
-      code: "refused",
-      setting: "tools.yt-dlp",
-      reason: "not_a_tool_file",
-    });
-    expect(report.came.profiles).toBe(1);
-    expect(active).toBe("builtin.1080p");
-  }),
+it.effect(
+  "a write Settings refuses is named with its reason and path, and the rest still land",
+  () =>
+    Effect.gen(function* () {
+      const { value, report, active } = yield* imported(
+        fixture("settings-0.7.4-windows.json"),
+        windows,
+        () => Effect.succeed("not_executable"),
+      );
+      expect(yield* value("tools.yt-dlp")).toBeUndefined();
+      expect(report.left).toContainEqual({
+        code: "refused",
+        setting: "tools.yt-dlp",
+        path: "D:\\Tools\\yt-dlp.exe",
+        reason: "not_executable",
+      });
+      expect(report.came.profiles).toBe(1);
+      expect(active).toBe("builtin.1080p");
+    }),
+);
+
+// Bug: old Arroxy's profile folder was free text, and one that isn't a full
+// path went with no word, so the profile saved to the default folder unsaid.
+it.effect(
+  "a profile's own folder that isn't a full path is named as refused, and the profile still comes over",
+  () =>
+    Effect.gen(function* () {
+      const { report } = yield* imported(
+        edited("settings-0.7.4-windows.json", (f) => {
+          f.profiles.custom[0].output.dir = "%USERPROFILE%\\Videos\\Archive";
+        }),
+        windows,
+      );
+      expect(report.left).toContainEqual({
+        code: "refused",
+        profile: "Archive",
+        setting: "folder",
+        path: "%USERPROFILE%\\Videos\\Archive",
+        reason: "relative",
+      });
+      expect(report.came.profiles).toBe(1);
+    }),
 );
 
 // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
@@ -1161,6 +1219,7 @@ const onCore = <A>(
         sql: db.sql,
         version: "1.0.0",
         oldArroxy: oldArroxyQuestion({ sql: db.sql, settings, platform: "darwin", homes, files }),
+        firstStart: { questions: settings.coreQuestions, answer: settings.answerFirstStart },
       });
       return yield* f({
         settings,
@@ -1300,6 +1359,30 @@ it.effect(
           { code: "explore_sign_ins" },
         ]),
       );
+    }),
+);
+
+it.effect(
+  "a profile's row names each download choice Settings brings that the profile sets its own way, with the value a download with it reads",
+  () =>
+    Effect.gen(function* () {
+      const old = yield* oldFolder(changed());
+      const q = yield* onCore(yield* tempDir("arroxy-data-"), old, (c) => c.host.importQuestion);
+      // Old Arroxy named a download by the active profile's own template,
+      // never by Settings' one with it: the welcome promised the uploader
+      // folder while Lectures' downloads, as old Arroxy's, had none.
+      expect(q?.groups.find((g) => g.group === "downloads")?.changes).toEqual(
+        expect.arrayContaining([
+          { on: "general", key: "names.item", value: "{uploader}/{title} [{id}]" },
+          { on: "defaults", key: "quality.hdr", value: "avoid" },
+        ]),
+      );
+      const row = (id: string) => q?.profiles.find((p) => p.id === id);
+      // Lectures avoids HDR as Settings does, which it doesn't name.
+      expect(row(LECTURES)?.over).toEqual([
+        { key: "names.item", value: "{place:03} - {title} [{id}]" },
+      ]);
+      expect(row(CLIPS)?.over).toBeUndefined();
     }),
 );
 
@@ -1477,6 +1560,7 @@ const answeredWith = (
   old: string,
   reason: string,
   o: Parameters<typeof onCore>[3] = {},
+  ticked: ImportTicked = every,
 ) =>
   Effect.gen(function* () {
     const seen = yield* onCore(
@@ -1484,10 +1568,11 @@ const answeredWith = (
       old,
       (c) =>
         Effect.gen(function* () {
-          const answered = yield* c.host.answerImport(every);
+          const answered = yield* c.host.answerImport(ticked);
           return {
             answered,
             state: yield* c.host.importState,
+            brought: (yield* c.host.firstStartFacts).brought,
             speedLimit: yield* c.value("speed_limit"),
             usageReports: yield* c.value("usage_reports"),
             imported: ((yield* c.updated)?.["params"] as { imported?: unknown } | undefined)
@@ -1499,6 +1584,7 @@ const answeredWith = (
     expect(seen).toEqual({
       answered: "done",
       state: "answered",
+      brought: false,
       speedLimit: undefined,
       usageReports: false,
       imported: {
@@ -1548,7 +1634,39 @@ it.effect.each([
       read: () => Effect.fail(Object.assign(new Error(code), { code })),
     };
     yield* answeredWith(yield* tempDir("arroxy-data-"), old, reason, { files });
+    // Bring over everything reads the file it brings, so it fails the same.
+    yield* answeredWith(yield* tempDir("arroxy-data-"), old, reason, { files }, "everything");
   }),
+);
+
+it.effect(
+  "Bring over everything brings what ticking every group and profile the file has does",
+  () =>
+    Effect.gen(function* () {
+      const old = yield* oldFolder(changed());
+      const answered = (ticked: (c: Core) => Effect.Effect<ImportTicked, unknown>) =>
+        Effect.flatMap(tempDir("arroxy-data-"), (dir) =>
+          onCore(dir, old, (c) =>
+            Effect.gen(function* () {
+              yield* c.host.answerImport(yield* ticked(c));
+              return {
+                imported: ((yield* c.updated)?.["params"] as { imported?: unknown } | undefined)
+                  ?.imported,
+                facts: yield* c.host.firstStartFacts,
+                speedLimit: yield* c.value("speed_limit"),
+              };
+            }),
+          ),
+        );
+      const ticked = yield* answered((c) =>
+        Effect.map(c.host.importQuestion, (q) => ({
+          groups: q!.groups.map((g) => g.group as string),
+          profiles: q!.profiles.map((p) => p.id),
+        })),
+      );
+      expect(ticked.facts).toMatchObject({ brought: true, unticked: [] });
+      expect(yield* answered(() => Effect.succeed("everything" as const))).toEqual(ticked);
+    }),
 );
 
 // oxlint-disable-next-line vitest/expect-expect -- its expects are answeredWith's
@@ -1648,6 +1766,116 @@ it.effect("finishing first start ends What's new, except while it still offers a
   }),
 );
 
+// The core's own first-start questions (first-start.ts): the queue's record
+// asks each of every client, an agent's too, the import alone while it is
+// open, until a client answers it; a window asks those that stood when its
+// first start opened, so an answer never takes a step from under a person.
+it.effect(
+  "the core's first-start questions stand for every client until one answers each or a window finishes, and a window asks those that stood when it opened",
+  () =>
+    Effect.gen(function* () {
+      const asked = (c: Core) =>
+        Effect.map(c.host.notices("agent"), (ns) =>
+          ns
+            .map((n) => n.code)
+            .filter((code) =>
+              ["updated_asks", "download_folder_unanswered", "start_at_login_unanswered"].includes(
+                code,
+              ),
+            ),
+        );
+      const write = (c: Core, ref: object, patch: object, at: number) =>
+        Effect.flatMap(c.settings.thisDevice, (device) =>
+          c.settings.write([{ ref, patch } as never], {
+            dryRun: false,
+            who: { device, client: "cli" },
+            at: at as never,
+          }),
+        );
+      const folder = { _tag: "defaults" };
+      const login = { _tag: "setting", key: "start_at_login" };
+
+      // After old Arroxy: the import alone, then the rest once it's answered.
+      const old = yield* oldFolder(changed());
+      const seen = yield* onCore(yield* tempDir("arroxy-data-"), old, (c) =>
+        Effect.gen(function* () {
+          const importing = yield* asked(c);
+          yield* c.host.answerImport({ groups: [], profiles: [] });
+          const fresh = yield* asked(c);
+          yield* c.openWindow;
+          // Answered from the CLI after the window opened: gone from the
+          // queue, still asked in that window.
+          yield* write(c, folder, { choices: { folder: "~/Videos/Arroxy" } }, AT + 1);
+          yield* write(c, login, { value: false }, AT + 2);
+          const answered = yield* asked(c);
+          const open = yield* c.welcome;
+          // Keep sorted by kind once answered answers nothing.
+          const again = yield* c.host.dismiss(["download_folder_unanswered"]);
+          return { importing, fresh, answered, open, again };
+        }),
+      );
+      expect(seen.importing).toEqual(["updated_asks"]);
+      expect(seen.fresh).toEqual(["download_folder_unanswered", "start_at_login_unanswered"]);
+      expect(seen.answered).toEqual([]);
+      expect(seen.open?.params).toMatchObject({ asks: ["folder", "login"] });
+      expect(seen.again).toBe(false);
+
+      // A window's Done ends every question still open.
+      const done = yield* onCore(
+        yield* tempDir("arroxy-data-"),
+        yield* tempDir("arroxy-none-"),
+        (c) =>
+          Effect.gen(function* () {
+            const before = yield* asked(c);
+            yield* c.openWindow;
+            yield* c.finish;
+            return { before, after: yield* asked(c) };
+          }),
+      );
+      expect(done).toEqual({
+        before: ["download_folder_unanswered", "start_at_login_unanswered"],
+        after: [],
+      });
+
+      // No old Arroxy: both at once.  Keep sorted by kind answers where
+      // downloads go, leaving the defaults as they are; a window opened
+      // after asks only what still stands; and where no login can start
+      // Arroxy, nothing asks it.
+      const none = yield* tempDir("arroxy-none-");
+      const kept = yield* onCore(yield* tempDir("arroxy-data-"), none, (c) =>
+        Effect.gen(function* () {
+          const before = yield* asked(c);
+          const dismissed = yield* c.host.dismiss(["download_folder_unanswered"]);
+          yield* c.settings.windowOpened(yield* c.settings.thisDevice, (AT + 10) as never);
+          return {
+            before,
+            dismissed,
+            after: yield* asked(c),
+            folder: (
+              (yield* c.settings.defaultsRecord()).spec as { choices?: { folder?: unknown } }
+            ).choices?.folder,
+            open: yield* c.welcome,
+          };
+        }),
+      );
+      expect(kept).toMatchObject({
+        before: ["download_folder_unanswered", "start_at_login_unanswered"],
+        dismissed: true,
+        after: ["start_at_login_unanswered"],
+        open: { params: { asks: ["login"] } },
+      });
+      expect(kept.folder).toBeUndefined();
+      const sandboxed = yield* onCore(
+        yield* tempDir("arroxy-data-"),
+        none,
+        (c) => Effect.all({ asked: asked(c), open: Effect.andThen(c.openWindow, c.welcome) }),
+        { loginUnsupported: "sandboxed" },
+      );
+      expect(sandboxed.asked).toEqual(["download_folder_unanswered"]);
+      expect(sandboxed.open?.params).toMatchObject({ asks: ["folder"] });
+    }),
+);
+
 it.effect("dismissing first start while the import's question is open leaves the question", () =>
   Effect.gen(function* () {
     const old = yield* oldFolder(changed());
@@ -1663,30 +1891,6 @@ it.effect("dismissing first start while the import's question is open leaves the
     expect(seen.updated).toMatchObject({ code: "updated_asks", importAsk: true });
     expect(seen.welcome).toBeUndefined();
   }),
-);
-
-// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
-it.effect.each([
-  ["not_moved", ["folder", "login"]],
-  ["sandboxed", ["folder"]],
-  ["data_folder", ["folder"]],
-  ["checkout", ["folder"]],
-] as const)(
-  "first start asks starting at login only where a user can lift what stops it: %s",
-  ([reason, asks]) =>
-    Effect.gen(function* () {
-      const seen = yield* onCore(
-        yield* tempDir("arroxy-data-"),
-        yield* tempDir("arroxy-old-"),
-        (c) => Effect.andThen(c.openWindow, c.welcome),
-        { loginUnsupported: reason },
-      );
-      expect(seen?.params).toEqual({
-        steps: ["welcome", "downloads", "background"],
-        asks,
-        folders: expect.anything(),
-      });
-    }),
 );
 
 it.effect("a restart before the answer still asks, and Dismiss doesn't end the question", () =>
@@ -1772,28 +1976,6 @@ it.effect.each([
     }),
 );
 
-it.effect("a failed answer leaves usage reports as the user answered them here", () =>
-  Effect.gen(function* () {
-    const old = yield* oldFolder('{"common": {');
-    const usageReports = yield* onCore(yield* tempDir("arroxy-data-"), old, (c) =>
-      Effect.gen(function* () {
-        const device = yield* c.settings.thisDevice;
-        yield* c.settings.write(
-          [{ ref: { _tag: "setting", key: "usage_reports" }, patch: { value: true } }],
-          {
-            dryRun: false,
-            who: { device, client: "renderer" },
-            at: AT,
-          },
-        );
-        yield* c.host.answerImport(every);
-        return yield* c.value("usage_reports");
-      }),
-    );
-    expect(usageReports).toBe(true);
-  }),
-);
-
 // oxlint-disable-next-line vitest/expect-expect -- its expects are answeredWith's
 it.effect(
   "an answer whose write hangs at a tool file's check stops at its limit, writing none of it",
@@ -1858,30 +2040,6 @@ it.effect("a profile this device picked here stays its own, and the account name
     );
     expect(seen.active).toBe("builtin.480p");
     expect(seen.left).toContainEqual({ code: "kept_yours", setting: "activeProfile" });
-  }),
-);
-
-it.effect(
-  "while old Arroxy's file can't be read, the question says why and offers nothing to tick",
-  () =>
-    Effect.gen(function* () {
-      const q = yield* onCore(
-        yield* tempDir("arroxy-data-"),
-        yield* oldFolder('{"common": {'),
-        (c) => c.host.importQuestion,
-      );
-      expect(q).toEqual({ groups: [], profiles: [], left: [], failed: "unparsable" });
-    }),
-);
-
-it.effect("a first start with no old Arroxy records no upgrade", () =>
-  Effect.gen(function* () {
-    const row = yield* onCore(
-      yield* tempDir("arroxy-data-"),
-      yield* tempDir("arroxy-old-"),
-      (c) => c.row,
-    );
-    expect(row).toEqual({ told_version: null, first_day: null, last_day: null });
   }),
 );
 

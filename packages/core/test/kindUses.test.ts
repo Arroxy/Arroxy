@@ -3,71 +3,44 @@
 // never hides a choice the plan would act on.
 
 import { describe, expect, it } from "@effect/vitest";
-import { choiceMessages } from "@arroxy/contract/values";
-import { madeKinds, partKindsOf, uses } from "../src/kindUses.ts";
-import { type Acts, actsOn } from "../src/planner.ts";
+import { alsoOf } from "../src/kindUses.ts";
 
-const keys = Object.keys(choiceMessages);
-// An offer and switches that let every choice act that any offer could.
-const everything = (kind: (typeof madeKinds)[number]): Acts => ({
-  section: true,
-  sponsorBlock: true,
-  sponsorBlockOn: true,
-  sponsorBlockCuts: true,
-  subtitleFiles: true,
-  embedSubtitles: true,
-  exactTracks: false,
-  subtitles: true,
-  convertible: true,
-  converting: true,
-  embedCover: true,
-  chapters: true,
-  splitting: true,
-  takes: partKindsOf[kind],
-});
-// An offer with nothing of any: no section, no chapters, every switch off.
-const nothing = (kind: (typeof madeKinds)[number]): Acts => ({
-  ...everything(kind),
-  section: false,
-  sponsorBlock: false,
-  sponsorBlockOn: false,
-  sponsorBlockCuts: false,
-  subtitleFiles: false,
-  embedSubtitles: false,
-  subtitles: false,
-  convertible: false,
-  converting: false,
-  embedCover: false,
-  chapters: false,
-  splitting: false,
-});
-
-describe("the choices an explicit kind uses", () => {
-  it.each(madeKinds)(
-    "%s: the plan acts on exactly the choices it lists when the offer gives every switch, and on none outside them whatever the offer gives",
-    (kind) => {
-      const listed = new Set(uses(kind, keys));
-      for (const key of keys) {
-        expect(actsOn(key, kind, everything(kind)), `${key} under a full offer`).toBe(
-          listed.has(key),
-        );
-        // Under a bare offer a choice acts only if the kind itself makes it act.
-        expect(actsOn(key, kind, nothing(kind)) && !listed.has(key), `${key} under none`).toBe(
-          false,
-        );
-      }
-    },
-  );
-
-  it("lists what a user would expect of each kind: sound's choices for audio, the picture's for video, neither for documents", () => {
-    const has = (kind: (typeof madeKinds)[number], key: string) => uses(kind, keys).includes(key);
-    expect(has("audio", "quality.sound")).toBe(true);
-    expect(has("audio", "quality.height")).toBe(false);
-    expect(has("video", "quality.height")).toBe(true);
-    expect(has("video", "quality.sound")).toBe(true);
-    expect(has("documents", "quality.height")).toBe(false);
-    expect(has("documents", "quality.sound")).toBe(false);
-    expect(has("documents", "container.documents")).toBe(true);
-    expect(has("documents", "folder")).toBe(true);
+// Spec, The task of an action: the preview names every pass a layer adds
+// beyond the action ("also from the profile").
+describe("alsoOf", () => {
+  // A pass turned on again in an action's pane stays a row, so it can be turned off again.
+  it("names an add's value that repeats a layer beneath it as that layer's, a range whose keys come in another order too", () => {
+    const under = (layer: string, value: unknown, below: unknown) => ({
+      layer: "add",
+      value,
+      beneath: { layer, value: below },
+    });
+    expect(
+      alsoOf({
+        "convert.missing": under("defaults", true, true),
+        kind: under("profile", "audio", "audio"),
+        loudness: under("defaults", "adjust", "tags"),
+      }),
+    ).toEqual([
+      { pass: "audio", from: "profile", choices: ["kind"], off: { kind: "as_served" } },
+      {
+        pass: "convert",
+        from: "defaults",
+        choices: ["convert.missing"],
+        off: { "convert.missing": false },
+      },
+    ]);
+    expect(
+      alsoOf({
+        "section.range": under("defaults", { to: 5, from: 0 }, { from: 0, to: 5 }),
+      }),
+    ).toEqual([
+      {
+        pass: "cut",
+        from: "defaults",
+        choices: ["section.range"],
+        off: { "section.range": null },
+      },
+    ]);
   });
 });

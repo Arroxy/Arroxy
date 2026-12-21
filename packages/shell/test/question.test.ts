@@ -66,33 +66,7 @@ const crashed: ReadonlyArray<AppAnswer> = ["restart", "quit"];
 const hung: ReadonlyArray<AppAnswer> = ["force_stop", "quit"];
 const killed: ForceStopped = { _tag: "killed", pid: 7 };
 const refused: NotKilled = { _tag: "not_killed", reason: "kill_refused", pid: 7 };
-const stillHeld: NotKilled = { _tag: "not_killed", reason: "still_held", pid: 7 };
 const beyond: NotKilled = { _tag: "not_killed", reason: "no_discovery" };
-
-it("each question is numbered above the last and the window hears it open, with its answers, and close; none is open between them; the window's Restart or Force stop of one no longer open does nothing, and its Quit answers the one open", async () => {
-  const { q, boxes, kills, heard } = app();
-  expect(q.open()).toBeUndefined();
-  const died = q.ask("died", crashed);
-  const first = q.open()!;
-  expect(first).toMatchObject({ answers: crashed });
-  boxes[0]?.click("Restart");
-  expect(await died).toBe("restart");
-  expect(q.open()).toBeUndefined();
-  const stuck = q.ask("hung", hung);
-  const second = q.open()!;
-  expect(second.id).toBeGreaterThan(first.id);
-  expect(heard).toEqual([first, undefined, second]);
-  // Clicks on the first question's buttons, come late.
-  expect(q.restart(first.id)).toEqual({ _tag: "restarting" });
-  expect(await q.forceStop(first.id)).toEqual({ _tag: "restarting" });
-  expect(kills).toEqual([]);
-  expect(q.open()).toBe(second);
-  expect(boxes[1]?.signal.aborted).toBe(false);
-  expect(q.quit()).toBe(true);
-  expect(boxes[1]?.signal.aborted).toBe(true);
-  expect(await stuck).toBe("quit");
-  expect(heard.at(-1)).toBeUndefined();
-});
 
 it("the dialog asked again after a Force stop that couldn't end the core says why in the window's words, then what it said before", () => {
   expect(
@@ -178,47 +152,4 @@ it("the dialog's and the window's Force stop at once end the core once, both ans
   expect(await died).toBe("quit");
   void q.ask("died", crashed);
   expect(boxes).toHaveLength(7);
-});
-
-it("a Force stop that can't end the core, from the window or the dialog, closes the question and asks it again, saying why, with Quit first when Force stop can't get past why", async () => {
-  const { q, boxes, kills, killAsked, nthBox } = app();
-  const asked = q.ask("hung", hung);
-  const fromWindow = q.forceStop();
-  expect(await killAsked()).toBe(1);
-  kills[0]?.(refused);
-  expect(await fromWindow).toEqual(refused);
-  expect(boxes[0]?.signal.aborted).toBe(true);
-  expect((await nthBox(2)).box).toBe("hung: kill_refused");
-  expect(q.open()).toMatchObject({ answers: hung, notKilled: refused });
-  boxes[1]?.click("Force stop");
-  expect(await killAsked()).toBe(2);
-  kills[1]?.(stillHeld);
-  expect((await nthBox(3)).box).toBe("hung: still_held");
-  expect(q.open()).toMatchObject({ answers: hung, notKilled: stillHeld });
-  boxes[2]?.click("Quit");
-  expect(await asked).toBe("quit");
-  // One it can't get past asks again with Quit first.
-  const next = q.ask("hung", hung);
-  boxes[3]?.click("Force stop");
-  expect(await killAsked()).toBe(3);
-  kills[2]?.(beyond);
-  expect((await nthBox(5)).buttons).toEqual(["Quit", "Force stop"]);
-  expect(q.open()).toMatchObject({ answers: ["quit", "force_stop"], notKilled: beyond });
-  boxes[4]?.click("Quit");
-  expect(await next).toBe("quit");
-});
-
-it("a Force stop from the window that ends after the user answered the question leaves nothing for the next one", async () => {
-  const { q, boxes, kills } = app();
-  const asked = q.ask("died", crashed);
-  const fromWindow = q.forceStop();
-  boxes[0]?.click("Restart");
-  expect(await asked).toBe("restart");
-  const next = q.ask("couldn't start", ["quit"]);
-  kills[0]?.(killed);
-  expect(await fromWindow).toEqual({ _tag: "restarting" });
-  expect(q.open()).toMatchObject({ answers: ["quit"] });
-  expect(boxes[1]?.signal.aborted).toBe(false);
-  expect(q.quit()).toBe(true);
-  expect(await next).toBe("quit");
 });

@@ -58,6 +58,8 @@ export const SYSTEM_OF_RUNNER: Readonly<Record<string, System>> = {
   queue: "linux",
   windows: "windows",
   "windows-suite": "windows",
+  "windows-screens": "windows",
+  "windows-hunt": "windows",
   macos: "macos",
 };
 

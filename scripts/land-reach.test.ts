@@ -11,29 +11,36 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { git } from "./git.ts";
+import { isQueueCode } from "./queue/decide.ts";
 import {
   busyFolder,
   land,
   landFiles,
   LANDED,
+  lockedRef,
   NO_VERDICT,
   outOfReach,
+  REFUSED,
   removedTestGuard,
   rerunFromNext,
+  runCommand,
   staleBy,
+  STILL_WAITING,
 } from "./land.ts";
 import {
   branchWith,
   commit,
   type Fake,
   fake,
-  logPush,
   main,
+  MINUTE,
   moveNext,
   nextLog,
   remote,
@@ -41,6 +48,7 @@ import {
   repos,
   root,
   RUN_MS,
+  T0,
 } from "./land.fake.ts";
 import { readState } from "./queue/store.ts";
 repos();
@@ -92,6 +100,35 @@ describe("rerunFromNext", () => {
   });
 });
 
+describe("rerunFromNext's copies", () => {
+  it("keeps the copy of an older next that a run may still use, so its words' merge driver stays, and removes one no run used for hours", () => {
+    const dir = join(root, "rerun-copies");
+    git(["init", "-q", "-b", "next", dir]);
+    mkdirSync(join(dir, "scripts"));
+    const older = commit(dir, "scripts/land.ts", "process.exit(0);\n");
+    const newer = commit(dir, "scripts/land.ts", "process.exit(1);\n");
+    const copies = join(dir, ".git", "land-queue");
+    const saved = process.env["LAND_FROM_NEXT"];
+    delete process.env["LAND_FROM_NEXT"];
+    try {
+      expect(rerunFromNext(dir, older, "x", [], () => {}, 1234)).toBe(0);
+      // A landing of next later, another checkout's command runs the newer copy.
+      expect(rerunFromNext(dir, newer, "x", [], () => {}, 1234)).toBe(1);
+      expect(readdirSync(copies).toSorted()).toEqual(
+        [`next-${older.slice(0, 12)}`, `next-${newer.slice(0, 12)}`].toSorted(),
+      );
+      // Unused for three hours: no run can still be on it.
+      const hoursAgo = new Date(Date.now() - 3 * 3_600_000);
+      utimesSync(join(copies, `next-${older.slice(0, 12)}`), hoursAgo, hoursAgo);
+      expect(rerunFromNext(dir, newer, "x", [], () => {}, 1234)).toBe(1);
+      expect(readdirSync(copies)).toEqual([`next-${newer.slice(0, 12)}`]);
+    } finally {
+      if (saved === undefined) delete process.env["LAND_FROM_NEXT"];
+      else process.env["LAND_FROM_NEXT"] = saved;
+    }
+  });
+});
+
 describe("staleBy", () => {
   it("names next's newest change to pnpm land's own files that the checkout lacks, from any folder of it, leaving their tests, copies of the same change and everything else aside", () => {
     const dir = join(root, "stale");
@@ -125,8 +162,8 @@ describe("staleBy", () => {
     expect(staleBy(join(behind, "scripts"), newest)).toBe(
       `${short(newest)} scripts/queue/decide.ts: 1`,
     );
-    // A commit git can't find never stops a landing.
-    expect(staleBy(scripts, "0".repeat(40))).toBeUndefined();
+    // A commit git can't find leaves it unknown, which is not "not older".
+    expect(() => staleBy(scripts, "0".repeat(40))).toThrow();
   });
 
   it("pnpm land's own files are land.ts, the modules it loads, through each other, and the scripts it starts", () => {
@@ -144,7 +181,54 @@ describe("staleBy", () => {
       files.filter((f) => !/^scripts\/[\w/-]+\.ts$/.test(f) || f.endsWith(".test.ts")),
     ).toEqual([]);
   });
+
+  it.each([
+    [["scripts/ci-gate.ts"], true],
+    [["README.md", "scripts/queue/store.ts"], true],
+    [[".forgejo/workflows/check.yml"], true],
+    [[".forgejo/workflows/manual.yml"], true],
+    [["scripts/queue/decide.test.ts", "scripts/land-queue.test.ts"], false],
+    [[".forgejo/workflows/screens.yml", ".forgejo/workflows/hunt.yml"], false],
+    [["packages/core/src/tasks.ts"], false],
+  ])("a change to %j is queue code: %s", (changed, is) => {
+    const land = new Set(landFiles(fileURLToPath(new URL("..", import.meta.url))));
+    expect(isQueueCode(changed, land)).toBe(is);
+  });
 });
+
+/**
+ * A checkout holding this tree's own land files, as a clone of the repo
+ * does, on `next`, whose `forgejo` remote is `forgejo`.
+ */
+const checkout = (forgejo: string): string => {
+  const repo = fileURLToPath(new URL("..", import.meta.url));
+  const dir = join(root, "old");
+  git(["init", "-q", "-b", "next", dir]);
+  for (const file of landFiles(repo)) {
+    if (!existsSync(join(repo, file))) continue;
+    mkdirSync(join(dir, dirname(file)), { recursive: true });
+    writeFileSync(join(dir, file), readFileSync(join(repo, file)));
+  }
+  writeFileSync(join(dir, "package.json"), '{ "type": "module" }\n');
+  writeFileSync(join(dir, ".gitignore"), "node_modules\n");
+  symlinkSync(join(repo, "node_modules"), join(dir, "node_modules"));
+  git(["add", "-A"], dir);
+  commit(dir, "base.txt", "base");
+  git(["remote", "add", "forgejo", forgejo], dir);
+  return dir;
+};
+
+/** `node scripts/land.ts <args>` run from the checkout at `dir`, as a person runs it. */
+const landIn = (dir: string, ...args: ReadonlyArray<string>) => {
+  const env = { ...process.env };
+  delete env["LAND_FROM_NEXT"];
+  delete env["LAND_UNTIL"];
+  return spawnSync(process.execPath, [join(dir, "scripts", "land.ts"), ...args], {
+    cwd: dir,
+    env,
+    encoding: "utf8",
+  });
+};
 
 describe("pnpm land: Forgejo out of reach", () => {
   it.each([
@@ -157,11 +241,146 @@ describe("pnpm land: Forgejo out of reach", () => {
     f.pollMs = RUN_MS;
     when(f);
 
-    expect(await land("part", { keep: true }, dir, f.deps)).toBe(LANDED);
+    expect(await land("part", { hold: true, keep: true }, dir, f.deps)).toBe(LANDED);
 
     expect(remoteRef("refs/heads/next")).toBe(sha);
     expect(f.minutes()).toBeGreaterThanOrEqual(20);
   });
+
+  // Captured from git fetch with a lock file left on the remote-tracking
+  // ref: Apple git 2.54.0 on macOS, and git 2.53.0 on Linux, 2026-12-13,
+  // `git fetch origin` in a clone whose `refs/remotes/origin/main.lock` exists;
+  // the older wording's ref and path are shortened stand-ins.
+  it.each([
+    [
+      "before git 2.53",
+      "error: cannot lock ref 'refs/remotes/forgejo/next': Unable to create '/repo/.git/refs/remotes/forgejo/next.lock': File exists.",
+    ],
+    [
+      "since git 2.53",
+      "error: fetching ref refs/remotes/origin/main failed: reference already exists",
+    ],
+  ])(
+    "a ref another fetch holds locked is told apart from a refusal, in git's wording %s",
+    (_when, message) => {
+      expect(lockedRef(message)).toBe(true);
+      expect(lockedRef("fatal: couldn't find remote ref refs/heads/gone")).toBe(false);
+    },
+  );
+
+  it("20 minutes of it at the start of a command from a checkout older than next's are ridden out, and next's runs in its place, stopping to follow when this one would have", async () => {
+    const f = fake();
+    f.pollMs = RUN_MS;
+    f.stale = "1a2b3c4d5 fix(scripts): a newer rule for the queue";
+    const ran: Array<string> = [];
+    f.rerun = (_next, stale, until) => {
+      ran.push(`${stale} until ${(until - T0) / MINUTE}`);
+      return 6;
+    };
+    f.outage(20);
+
+    expect(await runCommand({ kind: "wait", branch: "part" }, main, f.deps)).toBe(6);
+
+    expect(ran).toEqual(["1a2b3c4d5 fix(scripts): a newer rule for the queue until 110"]);
+    expect(f.minutes()).toBeGreaterThanOrEqual(20);
+  });
+
+  it("20 minutes of it at the start of a --wait count toward its 110 minutes", async () => {
+    const dir = branchWith("part");
+    const f = fake();
+    f.drives = false;
+    f.pollMs = 5 * MINUTE;
+    expect(
+      await runCommand({ kind: "land", branch: "part", opts: { keep: false } }, dir, f.deps),
+    ).toBe(LANDED);
+    f.outage(20);
+
+    expect(await runCommand({ kind: "wait", branch: "part" }, dir, f.deps)).toBe(STILL_WAITING);
+
+    expect(f.minutes()).toBeGreaterThanOrEqual(110);
+    expect(f.minutes()).toBeLessThan(116);
+  });
+
+  it.each([
+    [
+      "past 30 minutes of it",
+      (f: Fake) => f.outage(45),
+      /^refused: next's head is unknown, as Forgejo is out of reach after 30 minutes \(fatal: unable to access .*\), and nothing ran: run it again once Forgejo answers$/,
+    ],
+    [
+      "git failing to compare this checkout with next",
+      (f: Fake) => (f.stale = new Error("fatal: bad object")),
+      /^refused: whether this checkout's pnpm land is older than next's is unknown, as git couldn't compare them \(fatal: bad object\), and nothing ran: fix what it says, then run it again$/,
+    ],
+  ] as const)(
+    "%s at the start of --wait refuses (3) saying why, and nothing runs in its place or here",
+    async (_n, when, refusal) => {
+      const f = fake();
+      f.pollMs = RUN_MS;
+      f.stale = "1a2b3c4d5 fix(scripts): a newer rule for the queue";
+      const ran: Array<string> = [];
+      f.rerun = (_next, stale) => {
+        ran.push(String(stale));
+        return 0;
+      };
+      when(f);
+
+      expect(await runCommand({ kind: "wait", branch: "part" }, main, f.deps)).toBe(REFUSED);
+
+      expect(ran).toEqual([]);
+      expect(f.lines).toEqual([]);
+      expect(f.errors.filter((l) => l.startsWith("refused"))).toEqual([
+        expect.stringMatching(refusal),
+      ]);
+    },
+  );
+
+  it("at the start of --status, which changes nothing, it waits for nothing: the queue shows, after a line saying this checkout's may be older than next's and why", async () => {
+    const f = fake();
+    f.pollMs = RUN_MS;
+    f.stale = "1a2b3c4d5 fix(scripts): a newer rule for the queue";
+    f.outage(45);
+
+    expect(await runCommand({ kind: "status" }, main, f.deps)).toBe(0);
+
+    expect(f.minutes()).toBe(0);
+    expect(f.lines[0]).toMatch(
+      /^this checkout's pnpm land answers, not next's, and may be older: next's head is unknown, as Forgejo is out of reach \(/,
+    );
+    expect(f.lines).toContain("no entry waits");
+  });
+
+  it("a Forgejo that answers next's head with an error, not an outage, makes pnpm land --wait refuse (3), saying so, before this checkout's copy does anything", () => {
+    const dir = checkout(join(root, "gone.git"));
+    const r = landIn(dir, "--wait", "part");
+
+    expect(r.status).toBe(3);
+    expect(r.stderr).toMatch(
+      /^refused: next's head is unknown, as reading it from Forgejo failed with an error that is no outage \(fatal: .*does not appear to be a git repository.*\), and nothing ran: fix what it says, then run it again$/m,
+    );
+    expect(`${r.stdout}${r.stderr}`).not.toMatch(/no landing of part/);
+  });
+
+  it.each([["--drive"], ["--help"]])(
+    "%s, which this checkout's pnpm land may not know, runs next's in its place when this one is older, with the same arguments",
+    (flag) => {
+      const forgejo = join(root, "old-forgejo.git");
+      const dir = checkout(forgejo);
+      const old = git(["rev-parse", "HEAD"], dir).trim();
+      commit(
+        dir,
+        "scripts/land.ts",
+        'console.log(`next\'s pnpm land ran: ${process.argv.slice(2).join(" ")}`);\n',
+      );
+      git(["clone", "-q", "--bare", dir, forgejo]);
+      git(["reset", "-q", "--hard", old], dir);
+
+      const r = landIn(dir, flag);
+
+      expect(r.status).toBe(0);
+      expect(r.stdout).toContain(`next's pnpm land ran: ${flag}`);
+    },
+  );
 
   it("a fetch that finds a ref locked by another fetch is tried again, not taken for a refusal", async () => {
     const dir = branchWith("part");
@@ -171,9 +390,10 @@ describe("pnpm land: Forgejo out of reach", () => {
     const f = fake();
     f.onSleep = () => rmSync(lock, { force: true });
 
-    expect(await land("part", { keep: true }, dir, f.deps)).toBe(LANDED);
+    expect(await land("part", { hold: true, keep: true }, dir, f.deps)).toBe(LANDED);
 
-    expect(f.errors.join("\n")).toContain("cannot lock ref");
+    expect(f.errors.join("\n")).toContain("git fetch forgejo failed; trying again for 30 minutes");
+    expect(f.errors.join("\n")).toContain("refs/remotes/forgejo/next");
     expect(f.errors.join("\n")).not.toContain("refused");
     expect(nextLog()).toEqual(["part.txt: part", "other.txt: other", "base.txt: base"]);
   });
@@ -186,7 +406,8 @@ describe("pnpm land: Forgejo out of reach", () => {
     f.pollMs = RUN_MS;
     f.onFirstAsk = () => f.outage(45);
 
-    expect(await land("part", { keep: false }, dir, f.deps)).toBe(NO_VERDICT);
+    expect(await land("part", { keep: false }, dir, f.deps)).toBe(LANDED);
+    expect(await f.driverOf(f)).toBe(NO_VERDICT);
 
     expect(f.minutes()).toBeGreaterThanOrEqual(30);
     expect(f.minutes()).toBeLessThan(31);
@@ -210,11 +431,12 @@ describe("pnpm land: Forgejo out of reach", () => {
       return false;
     };
 
-    expect(await land("part", { keep: false }, dir, f.deps)).toBe(NO_VERDICT);
+    expect(await land("part", { keep: false }, dir, f.deps)).toBe(LANDED);
+    expect(await f.driverOf(f)).toBe(NO_VERDICT);
 
     expect(f.minutes() - outageAt).toBeGreaterThanOrEqual(30);
     expect(f.minutes() - outageAt).toBeLessThanOrEqual(31);
-    expect(f.errors.join("\n")).toContain("part's entry stays in the queue");
+    expect(f.errors.join("\n")).toContain("the waiting entries stay in the queue");
     expect(readState(main).state.entries[0]?.outcome).toBeUndefined();
   });
 
@@ -264,25 +486,24 @@ describe("pnpm land: Forgejo out of reach", () => {
 });
 
 // A push Forgejo carried out but whose answer never came back: the remote's
-// receive-pack dies right after it moved `ref`, once.  Git for Windows'
-// shell can't signal its parent this way, so these run elsewhere.
+// receive-pack dies right after it moved `ref`, once.
 const loseAnswerOnce = (ref: string) => {
   const hook = join(remote, "hooks", "post-receive");
   writeFileSync(
     hook,
-    `#!/bin/sh\nwhile read o n r; do ${logPush}; [ "$r" = ${ref} ] || continue; [ -e lost ] && exit 0; : > lost; kill -9 $PPID; done\n`,
+    `#!/bin/sh\nwhile read o n r; do [ "$r" = ${ref} ] || continue; [ -e lost ] && exit 0; : > lost; kill -9 $PPID; done\n`,
   );
   chmodSync(hook, 0o755);
 };
 
-describe.skipIf(process.platform === "win32")("pnpm land: a push whose answer was lost", () => {
+describe("pnpm land: a push whose answer was lost", () => {
   it("the push to next went through, and the branch lands", async () => {
     const dir = branchWith("part");
     const sha = git(["rev-parse", "HEAD"], dir).trim();
     loseAnswerOnce("refs/heads/next");
     const f = fake();
 
-    expect(await land("part", { keep: true }, dir, f.deps)).toBe(LANDED);
+    expect(await land("part", { hold: true, keep: true }, dir, f.deps)).toBe(LANDED);
 
     expect(existsSync(join(remote, "lost"))).toBe(true);
     expect(remoteRef("refs/heads/next")).toBe(sha);
@@ -294,7 +515,7 @@ describe.skipIf(process.platform === "win32")("pnpm land: a push whose answer wa
     loseAnswerOnce("refs/heads/queue");
     const f = fake();
 
-    expect(await land("part", { keep: true }, dir, f.deps)).toBe(LANDED);
+    expect(await land("part", { hold: true, keep: true }, dir, f.deps)).toBe(LANDED);
 
     expect(existsSync(join(remote, "lost"))).toBe(true);
     expect(f.queue()).toHaveLength(1);

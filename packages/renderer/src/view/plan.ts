@@ -1,6 +1,6 @@
 // `plan` as a screen reads it: the core's answer for what it shows now, and
 // how long the window has waited for it.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type Plan, type PlanPayload, useStore } from "@/store";
 import { problemsOf } from "./refused";
 import { type Got, planState, type Refusal } from "./shown-plan";
@@ -27,12 +27,18 @@ export type PlanWait = ReturnType<typeof planState> & { readonly retry: () => vo
 
 /**
  * `usePlan`, and how its answer for this payload stands (`PlanWait`). With
- * no payload it asks nothing: no answer, none on its way.
+ * no payload it asks nothing: no answer, none on its way. `follow`: the
+ * answer's verdicts (`InputPlan.verdict`) follow Downloads while the screen
+ * shows them: once a task of an item the answer names starts, ends, goes or
+ * stops being a look-up, as the window's tasks show, it asks again, the
+ * answer before standing in meanwhile.  What the window holds no task of,
+ * such as a result forgotten from the library, it doesn't follow.
  */
 export function usePlanWait(
   p: PlanPayload | undefined,
   also?: string,
   keep?: boolean | string,
+  o: { readonly follow?: boolean } = {},
 ): PlanWait {
   const s = useStore();
   // A plan reads the layers beneath what it plans, your defaults among them,
@@ -43,6 +49,35 @@ export function usePlanWait(
   const [got, setGot] = useState<Got>();
   const [refused, setRefused] = useState<Refusal>();
   const [tries, setTries] = useState(0);
+  // The tasks of the items the answer names, as the window holds them, by what may move a
+  // verdict; and those the answer came under, so only a change since asks again.
+  const items = new Set(
+    o.follow
+      ? (got?.plan.planned ?? []).flatMap((x) =>
+          x.input?.item === undefined ? [] : [JSON.stringify(x.input.item.key)],
+        )
+      : [],
+  );
+  const itemTasks = JSON.stringify(
+    items.size === 0
+      ? []
+      : s.tasks.flatMap((t) =>
+          t.item !== undefined && items.has(JSON.stringify(t.item))
+            ? [[t.ref.id, t.state._tag, t.quietLookUp ?? false]]
+            : [],
+        ),
+  );
+  const seen = useRef<{ readonly got: Got; readonly tasks: string }>(undefined);
+  const [moved, setMoved] = useState(0);
+  useEffect(() => {
+    if (got === undefined || items.size === 0) return;
+    if (seen.current?.got !== got) seen.current = { got, tasks: itemTasks };
+    else if (seen.current.tasks !== itemTasks) {
+      seen.current = { got, tasks: itemTasks };
+      setMoved((n) => n + 1);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [got, itemTasks]);
   useEffect(() => {
     if (key === "") return;
     let live = true;
@@ -55,7 +90,7 @@ export function usePlanWait(
     };
     // `s` changes with every record; the answer depends on the payload alone.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, tries]);
+  }, [key, tries, moved]);
   if (key === "") return { plan: undefined, waiting: false, failed: undefined, retry: () => {} };
   return {
     ...planState(got, refused, key, keep),

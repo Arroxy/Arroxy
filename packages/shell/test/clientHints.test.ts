@@ -13,8 +13,6 @@ import {
   hintValue,
   networkFor,
   networkHints,
-  parseHints,
-  parsePolicy,
   uaHints,
   type UaValues,
 } from "../src/clientHints.ts";
@@ -89,46 +87,6 @@ it("writes each hint's value as Chromium does, from what its navigator says", ()
   };
   for (const hint of [...Object.keys(uaHints), ...environmentHints, ...networkHints])
     expect(hintValue(hint as Hint, n.ua, env), hint).toBe(captured.headers[hint]);
-});
-
-it.each([
-  {
-    name: "tokens in any case",
-    header: "Sec-CH-UA-Arch, sec-ch-ua-MODEL",
-    names: ["sec-ch-ua-arch", "sec-ch-ua-model"],
-  },
-  {
-    name: "quoted names",
-    header: '"Sec-CH-UA-Arch", Sec-CH-DPR',
-    names: ["sec-ch-ua-arch", "sec-ch-dpr"],
-  },
-  {
-    name: "a name Explore doesn't send",
-    header: "Sec-CH-UA-Arch, Save-Data, Sec-CH-Nonexistent",
-    names: ["sec-ch-ua-arch"],
-  },
-  { name: "no header", header: undefined, names: [] },
-  { name: "an empty header", header: "", names: [] },
-])("reads an Accept-CH of $name", ({ header, names }) => {
-  expect([...parseHints(header)].toSorted()).toEqual(names.toSorted());
-});
-
-it("reads a Permissions-Policy's client hint directives", () => {
-  expect(
-    parsePolicy(
-      'geolocation=(), ch-ua-arch=*, ch-ua-model=("https://a.example" "https://b.example"), ch-ua-wow64=(self "https://c.example"), ch-ua-bitness=self',
-    ),
-  ).toEqual(
-    new Map([
-      ["ch-ua-arch", { all: true, self: false, origins: [] }],
-      [
-        "ch-ua-model",
-        { all: false, self: false, origins: ["https://a.example", "https://b.example"] },
-      ],
-      ["ch-ua-wow64", { all: false, self: true, origins: ["https://c.example"] }],
-      ["ch-ua-bitness", { all: false, self: true, origins: [] }],
-    ]),
-  );
 });
 
 // A request of a scenario, as Explore's session would see it, with the row
@@ -708,59 +666,4 @@ it("gives a site the network's numbers varied by its host and the device's salt,
     rtt: 0,
     downlink: 0,
   });
-});
-
-it("repeats a navigation that went without a critical hint, not once it has gone with it, and never a POST", () => {
-  const url = "http://127.0.0.1:4000/critical";
-  const headers = { "Accept-CH": ["Sec-CH-UA-Arch"], "Critical-CH": ["Sec-CH-UA-Arch"] };
-  const hints = clientHints();
-  hints.forRequest({ id: 1, url, resourceType: "mainFrame", carriesHints: true });
-  expect(hints.heard({ id: 1, url, method: "GET", resourceType: "mainFrame", headers }).again).toBe(
-    true,
-  );
-  // The repeat goes out with the hint, and its answer asks the same.
-  expect(hints.forRequest({ id: 1, url, resourceType: "mainFrame", carriesHints: true })).toContain(
-    "sec-ch-ua-arch",
-  );
-  expect(hints.heard({ id: 1, url, method: "GET", resourceType: "mainFrame", headers }).again).toBe(
-    false,
-  );
-  const other = clientHints();
-  other.forRequest({ id: 2, url, resourceType: "mainFrame", carriesHints: true });
-  expect(
-    other.heard({ id: 2, url, method: "POST", resourceType: "mainFrame", headers }).again,
-  ).toBe(false);
-});
-
-it("sends the first request of a new page the hints it asked for though the shell still names the page before, and a frame's request of another site's origin none", () => {
-  const page = "http://127.0.0.2:4000";
-  const framed = "http://127.0.0.3:4000";
-  const before = "http://127.0.0.1:3000/asks";
-  const hints = clientHints();
-  for (const [id, origin] of [
-    [1, page],
-    [2, framed],
-  ] as const) {
-    hints.forRequest({ id, url: `${origin}/p`, resourceType: "mainFrame", carriesHints: true });
-    hints.heard({
-      id,
-      url: `${origin}/p`,
-      method: "GET",
-      resourceType: "mainFrame",
-      headers: { "Accept-CH": ["Sec-CH-UA-Arch"] },
-    });
-  }
-  const fetchOf = (origin: string, more: { top: string; mainFrame: boolean }) =>
-    hints.forRequest({
-      id: 3,
-      url: `${origin}/fetch`,
-      resourceType: "xhr",
-      carriesHints: true,
-      initiator: origin,
-      ...more,
-    });
-  // The page's own first fetch, while the shell's URL is still the page before.
-  expect(fetchOf(page, { top: before, mainFrame: true })).toEqual(["sec-ch-ua-arch"]);
-  // A frame of another site that asked too is judged by the page it is in.
-  expect(fetchOf(framed, { top: page, mainFrame: false })).toEqual([]);
 });

@@ -8,15 +8,6 @@ import { connect } from "@arroxy/client/node/connect";
 // oxlint-disable-next-line typescript/no-explicit-any -- the contract's records, read as JSON
 type Rec = any;
 
-/**
- * Whether this run skips the journeys on the scenario: on Windows, whose
- * gate runner is the slowest, where at about 300 downloads building them
- * alone took each journey past 40% of its limit.  What they check (how troubles group, their
- * fixes, how many actions a job takes, the words) doesn't depend on the OS,
- * and the other screens tests cover Edge and the Windows daemon.
- */
-export const skipAtScale = process.platform === "win32";
-
 /** The Downloads list. */
 export const downloads = (page: Page) => page.getByRole("grid", { name: "Downloads" });
 

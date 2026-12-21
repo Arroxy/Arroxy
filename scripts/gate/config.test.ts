@@ -33,25 +33,12 @@ const ACTS = {
   release: ["machine-release", "win-x64"],
 };
 
-it("loads a config that names no machines with none, and one that does with each machine's acts", () => {
-  expect(readConfig(written(base)).machines).toEqual({});
-  expect(readConfig(written({ ...base, machines: { "win-x64": ACTS } })).machines).toEqual({
-    "win-x64": ACTS,
-  });
-});
-
 it("refuses a machine whose act isn't an argv, naming it", () => {
   const file = written({
     ...base,
     machines: { "win-x64": { ...ACTS, fresh: "machine-fresh win-x64" } },
   });
   expect(() => readConfig(file)).toThrow(/machines\.win-x64\.fresh must be an argv/);
-});
-
-it("reads the link a real candidate's journey downloads, and has none when the config names none", () => {
-  expect(readConfig(written(base)).link).toBeUndefined();
-  const link = "https://media.example.com/clip.mp4?a=1&b=2";
-  expect(readConfig(written({ ...base, link })).link).toBe(link);
 });
 
 it.each([

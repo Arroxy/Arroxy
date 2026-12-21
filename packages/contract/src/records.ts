@@ -4,7 +4,8 @@
 //
 // Every record has the same envelope: its ref, its revision (ARCHITECTURE.md,
 // Contract and handshake, "A revision counts changes to what a user can
-// write"), the core's one-line English message, the notices it carries and
+// write"), its one-line message (a site's text or the core's own words, as
+// each record type declares it at `record`), the notices it carries and
 // the actions that apply now.  A writable record adds its `spec`
 // (writes.ts) and, where it has one, its own want.  The rest is read-only
 // status, worked out when asked where the notes say so (completeness, a
@@ -33,6 +34,7 @@ import {
   Duration,
   Offset,
   Owner,
+  PageToken,
   PartId,
   Path,
   Pin,
@@ -56,7 +58,7 @@ import {
   ProfileFrom,
   SitePath,
 } from "./base.ts";
-import { DefaultsLayer, ProfileResolved, ResolvedChoices } from "./choices.ts";
+import { DefaultsLayer, PlainLayer, ProfileResolved, ResolvedChoices } from "./choices.ts";
 import {
   annotate,
   arr,
@@ -85,6 +87,7 @@ import {
   updateHow,
   UpdateHowCode,
   actionOn,
+  noticePlaces,
   goBack,
   GoBackCode,
   ImportFailed,
@@ -104,6 +107,7 @@ import {
   Group,
   ItemOne,
   ListedOne,
+  PassageOne,
   ProfileGroupOne,
   ProfileOne,
   QueueOne,
@@ -116,8 +120,13 @@ import {
   ImportOne,
   GoBackOne,
   NotesOne,
+  VoteOne,
   SignInOne,
   SiteOne,
+  SitePageOne,
+  SitePageRowOne,
+  SiteCommentOne,
+  SearchSuggestionsOne,
   Tally,
   TaskOne,
   Trouble,
@@ -164,19 +173,16 @@ import {
   TypeDefaultsW,
   SavedLayer,
   Size,
+  ComingFeature,
 } from "./writes.ts";
+import { Area } from "./areas.ts";
 
-const envelope = {
-  revision: Revision,
-  message: SiteText,
-  notices: arr(Notice),
-  actions: arr(Action),
-};
 // Every action code a record carries, its own or on a notice, failure, hold
 // or question of its (a question's composed answer too), with the record
 // type it sits on; a nested record's actions are its own, an entry's
 // decision's `taskState` carries its task's (a failure's fixes call the
-// task), and an action outside any record (a report's Undo) is left out.
+// task), the notices of a type in `noticePlaces` sit on its place, and an action outside
+// any record (a report's Undo) is left out.
 const carried = (
   tag: string | undefined,
   v: unknown,
@@ -196,7 +202,16 @@ const carried = (
     } else if (k === "answer" && "prompts" in o) {
       const code = (x as { readonly code?: unknown } | undefined)?.code;
       if (here !== undefined && typeof code === "string") out.push([code, here]);
-    } else carried(k === "taskState" ? "task" : here, x, out);
+    } else
+      carried(
+        k === "taskState"
+          ? "task"
+          : k === "notices" && here !== undefined && here in noticePlaces
+            ? noticePlaces[here as keyof typeof noticePlaces]
+            : here,
+        x,
+        out,
+      );
   return out;
 };
 
@@ -269,11 +284,29 @@ export const withoutActions = (answer: unknown, drop: ReadonlySet<string>): unkn
   return changed ? out : answer;
 };
 
-const record = <const T extends string, R extends Field, const F extends Fields>(
+// `message` is `SiteText` where the core makes a record's message from a
+// site's text, such as a task's title, and `OwnText` where it is the core's
+// own words or the person's, such as a setting's or a profile's name
+// (ARCHITECTURE.md, Contract and handshake, "Every string the core sends").
+const record = <
+  const T extends string,
+  M extends typeof SiteText | typeof OwnText,
+  R extends Field,
+  const F extends Fields,
+>(
   tag: T,
+  message: M,
   ref: R,
   fields: F,
-) => tagged(tag, { ref, ...envelope, ...fields });
+) =>
+  tagged(tag, {
+    ref,
+    revision: Revision,
+    message,
+    notices: arr(Notice),
+    actions: arr(Action),
+    ...fields,
+  });
 
 const Identity = enumOf("Identity", {
   anonymous: "Anonymous",
@@ -290,6 +323,13 @@ export const Step = struct({
   kind: StepKind,
   state: StepState,
   outputs: arr(OutputCode),
+  // Of a pass that makes files of their own, which of the output's parts
+  // it makes: a list's `nfo` or `image`, a subtitle track, the tracks of a
+  // subtitles-only task included, whose output is its media.  A pass making
+  // several tracks names the first, which tells a client what kind of file
+  // it makes, not that it makes only that one.  Absent for a step that
+  // makes none of these.
+  part: opt(PartId),
   resource: opt(Resource),
   // What a pass does, once Media has read its inputs, and once it has
   // ended, what it did; kept while the daemon runs, as `encoder` is.
@@ -458,7 +498,9 @@ const OlderLayer = struct({
 // them), so a row says "you have M" without an open question. The item's key and whether it is live
 // stay the record's own fields, which a task has whether or not a row
 // shows them. `named`: on a list's row whose link also names an item in it
-// (a video in a playlist), that item's title once a listing has named it.
+// (a video in a playlist), that item: its key, whose thumbnail ref gives its
+// picture, and its title, who made it and how long it runs, as Library knows
+// them or a listing of the list gave them, each once known.
 // `embeddedFrom`: where the media's own link is at another site than the
 // link pasted, as a page's embedded video is, that site, its host as a
 // person reads it and what it calls its media, and the pasted page's own
@@ -476,9 +518,31 @@ export const TaskSummary = annotate(
         had: opt(Schema.Int),
       }),
     ),
-    named: opt(struct({ title: SiteText })),
+    named: opt(
+      struct({
+        item: ItemKey,
+        title: opt(SiteText),
+        by: opt(SiteText),
+        duration: opt(Offset),
+      }),
+    ),
     embeddedFrom: opt(
       struct({ site: SiteKey, host: SiteText, entryWord: EntryWord, page: SiteText }),
+    ),
+    // The results an action's task acts on; `did` says what it does to them.
+    of: opt(arr(ResultOne)),
+    // What the action does to them, in the order a title names it ("Trim of
+    // Title"), which a client says in its own words.
+    did: opt(
+      arr(
+        enumOf("ActionDid", {
+          trim: "Cuts a stretch of the media",
+          extract_audio: "Keeps the sound alone",
+          convert: "Converts the picture to another codec",
+          loudness: "Evens the loudness by adjusting the sound",
+          split: "Splits it into a file for each chapter",
+        }),
+      ),
     ),
   }),
   { identifier: "TaskSummary" },
@@ -496,7 +560,7 @@ export const ChoicesReach = enumOf("ChoicesReach", {
 // takes the current versions or a Retry; its row is its own until then.
 export const Handed = struct({ choice: ChoiceKey, to: SavedLayer, waits: opt(Yes) });
 
-export const TaskRecord = record("task", TaskOne, {
+export const TaskRecord = record("task", SiteText, TaskOne, {
   // `choices`: the layer this task's own answers, actions and edits write,
   // as stored, which is its add's when it is its add's only task
   // (writes.ts, TaskW).  Composing an edit from it round-trips.
@@ -522,6 +586,10 @@ export const TaskRecord = record("task", TaskOne, {
   origin: arr(OriginLevel), // outermost list first; empty when added directly
   live: opt(LiveKind), // a live recording or premiere, as its offer marks it
   decision: opt(Decision), // its entry decision, for a task a list added
+  // On a done list's task its entries' tasks stand for, `ended` is when the
+  // last task under it ended, at any depth, once that is later than its
+  // walk's end: the list is done when its last download is.  `find`'s
+  // `ended` filter and order read its walk's end.
   state: TaskStateForm,
   // Whether a person must act on it (ARCHITECTURE.md, Waits, "A task needs
   // a person").
@@ -530,6 +598,14 @@ export const TaskRecord = record("task", TaskOne, {
   // task in one section"); absent where no section shows it, and
   // `quietLookUp` tells which of the two cases that is.
   section: opt(TaskSection),
+  // On a list's task that ended done, its entries' tasks standing for it:
+  // the downloads under it, at any depth, that haven't ended, the lists
+  // under it left out, with the ref that lists them; and `own`, how many
+  // downloads its own entries have, ended ones too, which its rows in
+  // Downloads, one per section, hold between them.  Absent once no download
+  // is left.  A client says the list goes on while it is present, never
+  // Finished, and each row how many of `own` it holds.
+  going: opt(struct({ count: Tallied, own: Tallied, of: CoreRef })),
   // Its trouble (GLOSSARY.md, trouble): on a held task, the hold it waits
   // on, and on a failed one, the failure it ended with, each with the one
   // thing it is about, as `TaskWhere.trouble` matches it and the queue's
@@ -553,11 +629,11 @@ export const TaskRecord = record("task", TaskOne, {
   // which may change after it ended; absent for a task that made none, such
   // as one that ended as a duplicate.  `size`: the bytes of the result's
   // files as Library records them, extras included (a later task's too),
-  // kept after the files are deleted or removed; absent from an older core.
+  // kept after the files are deleted or removed.
   // `images`: how many of its main output's files are each one image, as
   // a post's are, its attached files and videos aside, which a client says
   // with `imagesSize`, their bytes, not `size`'s; absent below two, where
-  // the size alone says it, and from an older core.
+  // the size alone says it.
   result: opt(
     struct({
       ref: ResultOne,
@@ -568,7 +644,7 @@ export const TaskRecord = record("task", TaskOne, {
       // The one media file the result holds, as it arrived, read from the
       // file itself: its bytes, its picture's height and its codec; absent
       // for a result of several files, such as a post's images or a split's
-      // chapters, and from an older core.
+      // chapters.
       media: opt(struct({ size: Bytes, height: opt(Schema.Int), codec: opt(VideoCodec) })),
     }),
   ),
@@ -642,18 +718,24 @@ export const SubscriptionStatus = struct({
 // pasted, those not added included; `ticked`, `lookingUp`, `signIn`: of
 // its links still looked up, those ticked, those whose look-up hasn't
 // ended (one waiting for a sign-in left out) and those waiting for a
-// sign-in; `notAdded`: the links the add
-// left out (a repeat, a link Arroxy doesn't download).  `downloads`: what
+// sign-in; `notAdded`: how many links the add
+// left out (a repeat, a link Arroxy doesn't download), and `notAddedInputs`:
+// which ones, by their index in its `spec.inputs`, in order, so a client
+// lists those, never the links it holds no row of.  `downloads`: what
 // its Download starts, as that action's size says; `biggest`, the list that
 // gives the most of them; `word`, what they are, for "videos and tracks".
 // `lists`: per link that is a list, what Download takes of it (`takes`) of
 // how many it has (`of`, when known), for its row's "20 of 24" or "All 312".
+// `keeps`: how many of each list its Download keeps, its first, the same
+// for every link: the load limit unless a how many was set; absent when it
+// keeps every entry, or its links keep different numbers.
 export const PasteFigures = struct({
   links: Tallied,
   ticked: Tallied,
   lookingUp: Tallied,
   signIn: Tallied,
   notAdded: Tallied,
+  notAddedInputs: arr(Tallied),
   downloads: Size,
   biggest: opt(struct({ task: TaskId, count: Tallied })),
   word: enumOf("PasteWord", {
@@ -663,9 +745,10 @@ export const PasteFigures = struct({
     downloads: "Downloads of any other kind",
   }),
   lists: arr(struct({ task: TaskId, takes: Size, of: opt(Tallied) })),
+  keeps: opt(Tallied),
 });
 
-export const AddRecord = record("add", AddOne, {
+export const AddRecord = record("add", OwnText, AddOne, {
   spec: AddW.spec,
   // The `spec.choices` keys handed to another layer, as a task's `handed`.
   handed: opt(arr(Handed)),
@@ -746,7 +829,7 @@ const ToolRow = struct({
 // moves with the queue's want and what its tasks' writes change, never
 // with the core's own notices, which stand and lift as a hold does; a
 // client reads those from each record a watch sends, not by revision.
-export const QueueRecord = record("queue", QueueOne, {
+export const QueueRecord = record("queue", OwnText, QueueOne, {
   want: GroupWant,
   daemon: struct({
     app: OwnText,
@@ -767,14 +850,30 @@ export const QueueRecord = record("queue", QueueOne, {
   sections: arr(Group),
   // Needs you: the tasks that need a person plus the core's own notices
   // that do (ARCHITECTURE.md, Waits, "A task needs a person").
-  needsYou: opt(Tallied),
+  needsYou: Tallied,
   // The tray's and the taskbar's one figure: bytes downloaded over every
-  // task added since the queue was last idle, finished ones counting as
-  // done.  Its `share` and, while a download runs, its `eta` also count
-  // the passes still to run, such as merges and conversions.
-  // Absent while idle; `done` and `total` absent while it is unknown, which
-  // a client shows as indeterminate.
+  // task added since the queue was last idle, or since none of its
+  // unfinished tasks went on, each paused or waiting on a person, finished
+  // ones counting as done and cancelled or failed ones left out, a paused
+  // one with the bytes it has.  Its `eta`, while a download runs, is the bytes left over the
+  // speed.  Its `share` stops at 0.99 while a pass, such as a merge or a
+  // conversion, is still to run, so it never reads finished before them.
+  // Absent while idle, and while every unended download is left out of it
+  // (progress.ts); `done` and `total` absent while it is unknown, which a
+  // client shows as indeterminate.
   progress: opt(Progress),
+  // How many downloads `progress` leaves out because their size isn't known
+  // while they wait, on a person or on a hold that may last, which a
+  // client says after the figure; present only beside a figure with its
+  // `total`, and absent when it leaves none out.
+  unsized: opt(Tallied),
+  // Why nothing in the queue goes on, while none of its unfinished
+  // downloads does: `paused` when each is paused, by its own button, its
+  // add's or Pause downloads, `you` when each waits and some need a person.
+  // Absent while one goes on, or none is unfinished.  `progress`'s batch ends
+  // by the same rule, so a client that says Paused beside it says it of the
+  // downloads it counts.
+  waiting: opt(enumOf("QueueWaiting", { paused: "All paused", you: "Waiting for you" })),
   // Each section's held and failed tasks counted by trouble, keyed
   // `{section, trouble}`, with when the soonest lifts and the ref that
   // lists them, so hundreds held by one site's cooldown read as one line:
@@ -795,6 +894,20 @@ export const QueueRecord = record("queue", QueueOne, {
       hold: opt(Hold),
     }),
   ),
+  // What the core's latest finished look at its update feeds found while
+  // `update` offers nothing: `current`, a feed answered with nothing newer
+  // for this computer; `unanswered`, none answered, as on a network that
+  // blocks them, so no client can say this is the newest version.  The
+  // core looks again within the hour, and at once when the route changes;
+  // while the route is held, the last look's answer stands.  Absent before
+  // the first look ends, and for an install that reads no feed, such as a
+  // checkout's or a server's.
+  updateCheck: opt(
+    enumOf("UpdateCheck", {
+      current: "Up to date",
+      unanswered: "No update feed answered",
+    }),
+  ),
   // What a `stop` would cost now, which Quit shows first: checks that stop
   // until Arroxy runs again, live recordings that get a gap, ….
   ifStopped: arr(coded("IfStoppedCode", ifStopped, IfStoppedCode, { onUpdate: Schema.Boolean })),
@@ -802,7 +915,7 @@ export const QueueRecord = record("queue", QueueOne, {
 
 // ---- The library.
 
-export const EntryRecord = record("entry", EntryOne, {
+export const EntryRecord = record("entry", SiteText, EntryOne, {
   list: ItemKey,
   numbers: EntryNumbers,
   leadsTo: ItemKey,
@@ -831,7 +944,7 @@ export const EntryRecord = record("entry", EntryOne, {
 // profiles, `Screened.preselected` says it instead).  Its revision is its
 // task's, which stays put while a probe fills the entry in: `watch` sends
 // each change.  Its thumbnail is `get` on the `thumbnail` ref of `leadsTo`.
-export const ListedRecord = record("listed", ListedOne, {
+export const ListedRecord = record("listed", SiteText, ListedOne, {
   list: ItemKey,
   numbers: EntryNumbers,
   position: Count,
@@ -853,10 +966,16 @@ export const ListedRecord = record("listed", ListedOne, {
   pastedAs: opt(struct({ input: Schema.Int })),
 });
 
-export const ItemRecord = record("item", ItemOne, {
+export const ItemRecord = record("item", SiteText, ItemOne, {
   link: SiteText,
   catalog: Catalog,
   gone: Schema.Boolean,
+  // When the person followed it (Follow channel); absent when they don't.
+  followingSince: opt(Instant),
+  // When the newest video its feed kept was put up, as far as the site's
+  // words tell: given where the followed are listed, so Following's rail
+  // can show the channel with the newest upload first.
+  newestUpload: opt(Instant),
   results: arr(struct({ kind: Kind, state: ResultState, results: arr(ResultOne) })),
   tasks: arr(TaskOne), // unended
   list: opt(
@@ -892,7 +1011,50 @@ export const Arrived = struct({
   duration: opt(Schema.Finite),
 });
 
-export const ResultRecord = record("result", ResultOne, {
+// ---- Transcripts (core, transcripts.ts): what an item says, as text with
+// when each line was said, kept by the library.
+
+export const TranscriptSource = enumOf("TranscriptSource", {
+  uploaded: "The uploader's captions",
+  automatic: "The site's automatic captions",
+});
+// Why a result has no transcript: an outcome, never an error, which
+// making a transcript again asks the site about anew.
+export const TranscriptMissing = enumOf("TranscriptMissing", {
+  no_captions: "The site has no captions for this item",
+  no_spoken_captions: "No captions in the language it's spoken in",
+  captions_not_sent: "The site didn't send its captions; try again later",
+});
+// One transcript a result has.  `current` is the one search and passages
+// read: the uploader's captions before the site's automatic ones.
+// `inSpokenLanguage`: its downloader said its track is in the language the
+// item is spoken in; false when it was the item's one track and no one
+// said.  `duration`, in milliseconds, runs to its last line's end.
+export const Transcript = struct({
+  source: TranscriptSource,
+  language: opt(SiteText),
+  inSpokenLanguage: Schema.Boolean,
+  made: Instant,
+  current: Schema.Boolean,
+  duration: Offset,
+});
+// Where a text found something: `from` and `to` count UTF-16 code units
+// in `text`, `to` not included.
+const Marked = struct({ from: Tallied, to: Tallied });
+// A moment a transcript says what a search asked: from its first line's
+// start to its last line's end, in milliseconds, with the words around it.
+export const Hit = struct({
+  at: Offset,
+  end: Offset,
+  text: SiteText,
+  matches: arr(Marked),
+});
+// How many moments a result's current transcript says the words in, and
+// the first few in time order, those a few seconds apart told as one: the
+// core chooses them, so every client shows the same.
+export const Hits = struct({ count: Tallied, top: arr(Hit) });
+
+export const ResultRecord = record("result", SiteText, ResultOne, {
   item: ItemKey,
   kind: opt(Kind), // absent until it holds a main output
   parts: arr(PartId),
@@ -907,15 +1069,53 @@ export const ResultRecord = record("result", ResultOne, {
       volume: OwnText,
       size: Bytes,
       hash: OwnText,
+      // As the core last checked it: Library checks a file at the start, when
+      // its drive mounts, before every act on it, and at a read of its
+      // record once its last check is a minute old, so a file changed
+      // meanwhile shows at the next of those.
       state: ResultState,
       arrived: opt(Arrived), // read from the file once delivered
+      seen: opt(Instant), // last seen at its path, to within an hour; absent: never checked
+      notFoundSince: opt(Instant), // missing from its path since; absent: not missing
+      relocated: opt(Instant), // when Arroxy relocated it to this path; absent: never moved
+      // Relocated by Arroxy's key in it, by the user's pick, or by its file
+      // ID with another hash: rework and Remove treat it as changed since
+      // Arroxy made it, as they do a file whose size or modified time moved.
+      changed: opt(Yes),
     }),
   ),
   formats: arr(struct({ output: OutputCode, formats: arr(Format) })), // each with its properties
+  // The item's chapters as delivered, in ms of the media file's own time:
+  // shifted and trimmed by any cut, each with its end, in the offer's
+  // shape, which Trim offers as parts.  Absent for an item with none and
+  // for a result delivered before they were kept.
+  chapters: opt(arr(struct({ title: opt(SiteText), start: Offset, end: Offset }))),
   fetched: opt(struct({ engine: OwnText, identity: Identity })), // absent: a file on disk needing no pass
   leftOut: arr(PartId),
   made: Instant,
   task: opt(TaskOne),
+  // The results an action made this from and the choices it set; absent for
+  // one a link's download made.  A list of results, so that merging several
+  // needs no new field.
+  from: opt(struct({ results: arr(ResultOne), set: PlainLayer })),
+  transcripts: arr(Transcript),
+  // Why it has none, and when that was found; absent once one is made.
+  transcriptChecked: opt(struct({ reason: TranscriptMissing, at: Instant })),
+  // On a `find` whose `where.text` its current transcript says.
+  hits: opt(Hits),
+});
+
+// A paragraph of a result's current transcript: from its first line's
+// start to its last line's end, in milliseconds, broken where the speaker
+// pauses.  `matches`, on a `find` whose `where.text`
+// it says, marks the words in `text`.  Its revision changes when the
+// transcript it was read from is replaced.
+export const PassageRecord = record("passage", SiteText, PassageOne, {
+  result: ResultOne,
+  at: Offset,
+  end: Offset,
+  text: SiteText,
+  matches: opt(arr(Marked)),
 });
 
 // ---- What the user keeps between tasks.
@@ -923,7 +1123,7 @@ export const ResultRecord = record("result", ResultOne, {
 // A layer's latest version: its place in the one sequence, and when it was made.
 export const Version = annotate(struct({ seq: Pin, at: Instant }), { identifier: "Version" });
 
-export const ProfileRecord = record("profile", ProfileOne, {
+export const ProfileRecord = record("profile", OwnText, ProfileOne, {
   spec: ProfileW.spec,
   managedBy: opt(Owner),
   state: ProfileState,
@@ -947,7 +1147,7 @@ export const ProfileRecord = record("profile", ProfileOne, {
 // A named group of profiles (settings.ts, "Profile groups"); which
 // profiles it holds is theirs to say (`ProfileWhere.group`).  A group has
 // a revision and no version: nothing a task reads lives in it.
-export const ProfileGroupRecord = record("profile_group", ProfileGroupOne, {
+export const ProfileGroupRecord = record("profile_group", OwnText, ProfileGroupOne, {
   spec: ProfileGroupW.spec,
   managedBy: opt(Owner),
   starting: opt(StartingGroupCode), // absent: the user's own
@@ -956,19 +1156,21 @@ export const ProfileGroupRecord = record("profile_group", ProfileGroupOne, {
   order: OwnText,
 });
 
-export const DefaultsRecord = record("defaults", DefaultsGlobal, {
+// The rows of a defaults record's `spec.choices` that the profile of the
+// session's device sets too, so its downloads never read these defaults'
+// value for them; `value` is the profile's.  Absent where none is.
+const Overridden = opt(arr(struct({ choice: ChoiceKey, profile: ProfileKey, value: OwnJson })));
+export const DefaultsRecord = record("defaults", OwnText, DefaultsGlobal, {
   spec: DefaultsW.spec,
   managedBy: opt(Owner),
   version: Version,
-  // The rows of `spec.choices` that the profile of the session's device sets
-  // too, so its downloads never read your defaults' value for them;
-  // `value` is the profile's.  Absent where none is.
-  overridden: opt(arr(struct({ choice: ChoiceKey, profile: ProfileKey, value: OwnJson }))),
+  overridden: Overridden,
 });
-export const TypeDefaultsRecord = record("defaults", DefaultsTyped, {
+export const TypeDefaultsRecord = record("defaults", OwnText, DefaultsTyped, {
   spec: TypeDefaultsW.spec,
   managedBy: opt(Owner),
   version: Version,
+  overridden: Overridden,
 });
 
 // Why the app can't apply a setting on this computer, which the core
@@ -994,31 +1196,36 @@ const UnsetMeaning = enumOf("UnsetMeaning", {
 
 type SK = keyof typeof settingFields;
 const settingRecord = <K extends SK>(k: K) =>
-  record("setting", tagged("setting", { key: literal("SettingKey", k, settingKeyMessages[k]) }), {
-    spec: SettingW[k].spec,
-    managedBy: opt(Owner),
-    shipped: opt(settingFields[k]), // absent: ships unset, such as no speed limit
-    // What leaving it unset means where `shipped` doesn't say it, or not
-    // all of it: present on each setting Arroxy ships unset, whatever the
-    // user set, and on usage reports that ship off until the user answers
-    // (`unanswered`, gone once they do).  A setting this core doesn't act
-    // on (`notBuilt`) has neither.
-    unset: opt(UnsetMeaning),
-    userSet: Schema.Boolean,
-    notBuilt: opt(Yes), // this core knows the setting but doesn't act on it yet
-    // Why the app can't apply it on this computer.
-    unsupported: opt(SettingUnsupported),
-    // The route's: the proxy this computer is set to use now, which the
-    // `system` route follows.
-    computer: opt(ComputerProxy),
-    // What the record offers isn't known yet; its actions may change when it
-    // is, as the browser profiles before the core's first look ends.
-    pending: opt(Yes),
-    // What it may be set to, in the order a client lists them, where the
-    // core offers a closed list a newer core may grow: sign_in_mode's
-    // sources, as a site record's `modes` are its own.
-    values: opt(arr(settingFields[k])),
-  });
+  record(
+    "setting",
+    OwnText,
+    tagged("setting", { key: literal("SettingKey", k, settingKeyMessages[k]) }),
+    {
+      spec: SettingW[k].spec,
+      managedBy: opt(Owner),
+      shipped: opt(settingFields[k]), // absent: ships unset, such as no speed limit
+      // What leaving it unset means where `shipped` doesn't say it, or not
+      // all of it: present on each setting Arroxy ships unset, whatever the
+      // user set, and on usage reports that ship off until the user answers
+      // (`unanswered`, gone once they do).  A setting this core doesn't act
+      // on (`notBuilt`) has neither.
+      unset: opt(UnsetMeaning),
+      userSet: Schema.Boolean,
+      notBuilt: opt(Yes), // this core knows the setting but doesn't act on it yet
+      // Why the app can't apply it on this computer.
+      unsupported: opt(SettingUnsupported),
+      // The route's: the proxy this computer is set to use now, which the
+      // `system` route follows.
+      computer: opt(ComputerProxy),
+      // What the record offers isn't known yet; its actions may change when it
+      // is, as the browser profiles before the core's first look ends.
+      pending: opt(Yes),
+      // What it may be set to, in the order a client lists them, where the
+      // core offers a closed list a newer core may grow: sign_in_mode's
+      // sources, as a site record's `modes` are its own.
+      values: opt(arr(settingFields[k])),
+    },
+  );
 export const SettingRecords = (Object.keys(settingFields) as Array<SK>).map(settingRecord) as Array<
   { [K in SK]: ReturnType<typeof settingRecord<K>> }[SK]
 >;
@@ -1026,13 +1233,13 @@ export const SettingRecords = (Object.keys(settingFields) as Array<SK>).map(sett
 // A site's own settings (writes.ts, `SiteW`), with the hosts its rule
 // gives, the first the one a person knows it by.  Any site's record
 // answers by its key, with no profile when it has none.
-export const SiteRecord = record("site", SiteOne, {
+export const SiteRecord = record("site", OwnText, SiteOne, {
   spec: SiteW.spec,
   hosts: arr(OwnText),
 });
 
 // Never the sign-in's values.
-export const SignInRecord = record("signin", SignInOne, {
+export const SignInRecord = record("signin", OwnText, SignInOne, {
   spec: SignInW.spec,
   hosts: arr(OwnText), // the site's hosts, whose cookies a push carries
   managedBy: opt(Owner),
@@ -1049,7 +1256,7 @@ export const SignInRecord = record("signin", SignInOne, {
   clearing: opt(arr(PushSource)),
 });
 
-export const DeviceRecord = record("device", DeviceOne, {
+export const DeviceRecord = record("device", OwnText, DeviceOne, {
   spec: DeviceW.spec,
   // What each preference the spec leaves unset is: Arroxy's shipped value.
   shipped: DeviceShipped,
@@ -1057,6 +1264,13 @@ export const DeviceRecord = record("device", DeviceOne, {
   thisSession: Schema.Boolean,
   paired: Schema.Boolean,
   lastSeen: opt(Instant),
+  // The language this device's person asked for that Arroxy has no words
+  // for, by the rule that picks the language shown (language.ts): its
+  // Language when set, else the locale its app reports; by its language
+  // and script alone (`pl`, `zh-Hant`).  Absent when Arroxy has words for
+  // it, or nothing names a language.  While no vote for it went and this
+  // core has a feedback address, the record offers `ask_for_language`.
+  lacking: opt(OwnText),
 });
 
 // One code of the catalog (codes.ts) as served.
@@ -1073,6 +1287,9 @@ export const CodeInfo = struct({
     }),
   ), // actions only
   on: opt(arr(OwnText)), // actions only: the record types that offer it
+  // Actions only: those of `on` that offer it only on their notices, never
+  // as their own action (`noticePlaces`).
+  onNotice: opt(arr(OwnText)),
   message: OwnText,
   params: OwnJson, // the parameters' JSON Schema
 });
@@ -1084,20 +1301,23 @@ export const CodeInfo = struct({
 // the shipped values per library type; beside it, this core's sites',
 // tools' and own engines' names for people.  The record is built once per core, so those
 // names stay fixed per build.
-export const SchemaRecord = record("schema", SchemaOne, {
+export const SchemaRecord = record("schema", OwnText, SchemaOne, {
   contract: Schema.Int,
   jsonSchema: OwnJson,
   codes: arr(CodeInfo),
   shipped: arr(struct({ libraryType: LibraryType, choices: DefaultsLayer })),
   // What this core knows but doesn't act on yet, which it answers `not_built`.
   notBuilt: struct({ choices: arr(ChoiceKey), settings: arr(SettingKey) }),
+  // The areas this core turns off (areas.ts), whose screens a client
+  // leaves out; what they own is already missing from the rest of this
+  // record.
+  off: opt(arr(Area)),
   // The choices that can act on what each explicit kind makes, by the kind
   // alone, which a profile's editor narrows to: a choice not listed for a
   // kind never acts on its output. One entry per kind a profile can name
   // that makes one kind of output; Everything, an unset kind and Ask have
-  // none, since they show every choice. Absent from a core older than the
-  // field, which shows every choice.
-  uses: opt(arr(struct({ kind: Kind, choices: arr(ChoiceKey) }))),
+  // none, since they show every choice.
+  uses: arr(struct({ kind: Kind, choices: arr(ChoiceKey) })),
   // The sites with a rule of their own; the generic site's key is its
   // host, already its name, and its home that host's root.  `home`: the
   // page a client opens to visit the site, absent for a key no person
@@ -1105,9 +1325,8 @@ export const SchemaRecord = record("schema", SchemaOne, {
   sites: arr(struct({ site: SiteKey, name: OwnText, home: opt(OwnText) })),
   // The sites Explore's Home offers past the ones a person downloads from,
   // in order, each keyed as a link at its host is; a site without a rule
-  // of its own is among them with its name for people.  Absent from a core
-  // older than the field, which refuses a `find` that asks for it.
-  popular: opt(arr(struct({ site: SiteKey, name: OwnText, home: OwnText }))),
+  // of its own is among them with its name for people.
+  popular: arr(struct({ site: SiteKey, name: OwnText, home: OwnText })),
   // `about`: what the tool does for the user.
   tools: arr(struct({ tool: OwnText, name: OwnText, about: OwnText })),
   // The engines that are no tool and no site, the work Arroxy does itself,
@@ -1133,7 +1352,7 @@ export const SchemaRecord = record("schema", SchemaOne, {
 // An item's thumbnail as served (see docs/adr/0011-every-request-on-the-users-route.md): its bytes, base64, and their
 // content type.  Its revision is the bytes' SHA-256, so two answers with
 // the same revision hold the same picture.
-export const ThumbnailRecord = record("thumbnail", ThumbnailOne, {
+export const ThumbnailRecord = record("thumbnail", OwnText, ThumbnailOne, {
   type: enumOf("ThumbnailType", {
     "image/jpeg": "A JPEG image",
     "image/png": "A PNG image",
@@ -1144,13 +1363,193 @@ export const ThumbnailRecord = record("thumbnail", ThumbnailOne, {
   bytes: OwnText,
 });
 
+// ---- Site pages (ARCHITECTURE.md, Site pages).
+
+export const SitePageKind = enumOf("SitePageKind", {
+  search: "Search results",
+  channel: "A channel's tab",
+  playlist: "A playlist",
+  watch: "A video's page",
+});
+// Why an address has no page: a normal answer, not an error.
+export const NoPageReason = enumOf("NoPageReason", {
+  no_page: "The address names no page Arroxy reads",
+  music: "A YouTube Music page",
+  short: "A Short's own page",
+});
+export const SitePageRowKind = enumOf("SitePageRowKind", {
+  video: "A video",
+  live: "A live stream",
+  upcoming: "A premiere or stream that hasn't started",
+  channel: "A channel",
+  playlist: "A playlist",
+});
+export const SearchFilters = struct({
+  type: opt(enumOf("SearchType", { video: "Videos", channel: "Channels", playlist: "Playlists" })),
+  uploaded: opt(
+    enumOf("SearchUploaded", {
+      today: "Today",
+      week: "This week",
+      month: "This month",
+      year: "This year",
+    }),
+  ),
+  duration: opt(
+    enumOf("SearchDuration", {
+      under_3: "Under 3 minutes",
+      "3_to_20": "3 to 20 minutes",
+      over_20: "Over 20 minutes",
+    }),
+  ),
+  features: opt(
+    arr(
+      enumOf("SearchFeature", {
+        live: "Live",
+        "4k": "4K",
+        hd: "HD",
+        subtitles: "Subtitles",
+        creative_commons: "Creative Commons",
+        hdr: "HDR",
+      }),
+    ),
+  ),
+  order: opt(enumOf("SearchOrder", { relevance: "By relevance", popularity: "By popularity" })),
+});
+const PageNamed = struct({ name: SiteText, link: opt(SiteText) });
+// What Arroxy already has of a row's item, from the library and the tasks
+// the core keeps, never asked of the site. A task on its way outranks a
+// result, and a moving task a paused one: `downloading`, a task of it is
+// active; `queued`, one waits its turn; `paused`, one is paused, by itself,
+// its add or the whole queue; `downloaded`, the library has a result of it,
+// as the shipped duplicates choice counts one; `none`, neither. Quiet
+// look-ups (paste and watch) are no download and count for nothing; a
+// cancelling task counts until it ends; a task not yet looked up has no
+// item to match; and a list's row never reads `downloaded`, since a list
+// has no result of its own.
+export const RowHave = enumOf("RowHave", {
+  downloaded: "The library has a result of it",
+  downloading: "A task of it is downloading",
+  queued: "A task of it waits its turn",
+  paused: "A task of it is paused",
+  none: "Neither",
+});
+// A row is a link with what the site shows of it, never an offer.  `item`
+// keys it by the site's id where the site rules know the link, which a
+// thumbnail ref takes; `have` is absent on a row with no `item`, which
+// Arroxy can't match.
+const pageRow = {
+  kind: SitePageRowKind,
+  link: SiteText,
+  item: opt(ItemKey),
+  title: SiteText,
+  channel: opt(PageNamed),
+  length: opt(Schema.Finite), // seconds
+  published: opt(SiteText), // the site's words, such as "3 weeks ago"
+  views: opt(Schema.Int),
+  count: opt(Schema.Int), // a playlist's videos, a channel's subscribers
+  description: opt(SiteText),
+  have: opt(RowHave),
+};
+export const SitePageRow = struct(pageRow);
+export const SitePageHeader = oneOf([
+  tagged("search", {
+    words: OwnText,
+    filters: SearchFilters,
+    estimated: opt(Schema.Int),
+  }),
+  tagged("channel", {
+    title: SiteText,
+    link: SiteText, // its own address, by its id: what Follow channel keeps
+    handle: opt(SiteText),
+    subscribers: opt(Schema.Int),
+    description: opt(SiteText),
+    tab: OwnText,
+    tabs: arr(OwnText),
+  }),
+  tagged("playlist", {
+    title: SiteText,
+    owner: opt(PageNamed),
+    count: opt(Schema.Int),
+    updated: opt(SiteText),
+    description: opt(SiteText),
+  }),
+  tagged("watch", {
+    title: SiteText,
+    channel: opt(PageNamed),
+    published: opt(SiteText),
+    views: opt(Schema.Int),
+    description: opt(SiteText),
+    chapters: arr(struct({ title: SiteText, start: Schema.Finite })),
+    live: Schema.Boolean,
+    starts: opt(SiteText),
+  }),
+]);
+// Why a read gave no page.  `unreadable`: the site changed it, with the
+// reader's version; `gone`: the page's own alert, `private` where an
+// anonymous read can't tell a private page from a missing one; `held`: the
+// site's cooldown or the pacing, with its hold; `empty`: an answer the
+// site didn't mark that held nothing, which backs off that read alone;
+// `route`: the route is down; `comments_off`: a video whose
+// channel turned its comments off has none to read.
+export const SitePageProblem = oneOf([
+  tagged("comments_off", {}),
+  tagged("unreadable", { version: OwnText }),
+  tagged("gone", { text: SiteText, private: Schema.Boolean }),
+  tagged("held", { hold: Hold }),
+  tagged("empty", {}),
+  tagged("route", {}),
+]);
+// `get` of a page: its kind, header and first rows, the token for the
+// rest (`find` of its rows takes it), and why it is no page when it isn't.
+// `unread`: mapped nodes that failed to parse, which makes it a page
+// partly read.
+export const SitePageRecord = record("site_page", OwnText, SitePageOne, {
+  viewable: Schema.Boolean,
+  reason: opt(NoPageReason),
+  kind: opt(SitePageKind),
+  canonical: opt(OwnText),
+  header: opt(SitePageHeader),
+  // The item a channel's page is of, and when the person followed it
+  // (absent when they don't); the record offers Follow channel or
+  // Unfollow channel.  A video's page offers them for the channel its
+  // header names, which the action's own item says.
+  item: opt(ItemKey),
+  followingSince: opt(Instant),
+  rows: arr(SitePageRow),
+  next: opt(PageToken),
+  unread: Schema.Int,
+  problem: opt(SitePageProblem),
+});
+export const SitePageRowRecord = record("site_page_row", OwnText, SitePageRowOne, pageRow);
+// A comment as the site shows it, every text the site's: `link` opens the
+// video at the comment; `published` is the site's words ("3 days ago");
+// `replies`, how many it has, which this record doesn't carry; `pinned`
+// by the video's channel, `hearted` by it.
+export const SiteCommentRecord = record("site_comment", OwnText, SiteCommentOne, {
+  link: SiteText,
+  author: PageNamed,
+  text: SiteText,
+  published: opt(SiteText),
+  likes: opt(Schema.Int),
+  replies: opt(Schema.Int),
+  pinned: opt(Yes),
+  hearted: opt(Yes),
+});
+// `get` of what a site suggests for the words typed so far, cached per
+// words as pages are; `problem` when the site held or refused the read,
+// with no suggestions.
+export const SearchSuggestionsRecord = record("search_suggestions", OwnText, SearchSuggestionsOne, {
+  suggestions: arr(SiteText),
+  problem: opt(SitePageProblem),
+});
+
 // What a person sends to get help (ARCHITECTURE.md, Daemon, "The
 // diagnostics record"), redacted: the home folder reads `~` and a link's
 // password is left out.  `told`: the core record's notices, in words.
 // `setups`: Host's recent tool setups, oldest first, each as it started and
 // as it ended, with the last error its downloads met; kept in memory, so a
 // restart starts them afresh.
-export const DiagnosticsRecord = record("diagnostics", DiagnosticsOne, {
+export const DiagnosticsRecord = record("diagnostics", OwnText, DiagnosticsOne, {
   app: OwnText,
   contract: Schema.Int,
   // `release`: the OS's version, macOS's product version and Linux's kernel.
@@ -1226,7 +1625,7 @@ export const DiagnosticsRecord = record("diagnostics", DiagnosticsOne, {
 // `contact`: the contact the last report carried, which a form opens with;
 // absent when that report had none or none was sent.  Neither it nor `images`
 // is part of the revision.
-export const FeedbackRecord = record("feedback", FeedbackOne, {
+export const FeedbackRecord = record("feedback", OwnText, FeedbackOne, {
   app: OwnText,
   platform: struct({ os: OwnText, release: OwnText, arch: OwnText }),
   language: OwnText,
@@ -1234,6 +1633,15 @@ export const FeedbackRecord = record("feedback", FeedbackOne, {
   lineRevision: Revision,
   contact: opt(OwnText),
   images: struct({ count: Schema.Int, bytes: Schema.Int, side: Schema.Int }),
+});
+
+// The votes this core sent to Arroxy's maintainers (writes.ts, `VoteSend`),
+// whichever client sent them, so every client shows the same ones as sent:
+// the coming features by id, and the languages by their language and script
+// (`pl`, `zh-Hant`), each in the order it went.
+export const VoteRecord = record("vote", OwnText, VoteOne, {
+  features: arr(ComingFeature),
+  languages: arr(OwnText),
 });
 
 // What old Arroxy's settings and profiles become here, read from its file
@@ -1244,10 +1652,13 @@ export const FeedbackRecord = record("feedback", FeedbackOne, {
 // something to bring, by its old id, as the user knew it (`name`): the
 // profile it changes or makes (`made`), whether it ends hidden, and
 // whether old Arroxy downloaded with it (`active`), which makes it this
-// device's only if it comes over; with its own lines left behind.  `left`:
+// device's only if it comes over; with its own lines left behind.  Its
+// `over`: each download choice the groups bring that the profile sets
+// otherwise, with the profile's value, which a download with it reads;
+// absent where none is.  `left`:
 // what stays behind whatever is ticked.  `failed`: why old Arroxy's file
 // can't be read now, with nothing to tick; Start fresh still answers.
-export const ImportRecord = record("import", ImportOne, {
+export const ImportRecord = record("import", OwnText, ImportOne, {
   groups: arr(
     struct({
       group: ImportGroup,
@@ -1261,6 +1672,11 @@ export const ImportRecord = record("import", ImportOne, {
           }),
           key: OwnText,
           value: OwnJson,
+          // On the device's `language`: the language it names that Arroxy
+          // has no words for, as a device's `lacking` says it, and `asked`
+          // once a vote for it went.
+          lacking: opt(OwnText),
+          asked: opt(Yes),
         }),
       ),
       left: arr(ImportLeftLine),
@@ -1279,6 +1695,7 @@ export const ImportRecord = record("import", ImportOne, {
       hidden: Schema.Boolean,
       shown: Schema.Boolean,
       active: Schema.Boolean,
+      over: opt(arr(struct({ key: OwnText, value: OwnJson }))),
       left: arr(ImportLeftLine),
     }),
   ),
@@ -1290,7 +1707,7 @@ export const ImportRecord = record("import", ImportOne, {
 // codes a client words (codes.ts, `goBack`), with what each names.  None
 // is done for the person; the record's actions are the controls of this
 // core that the steps name, such as Don't start at login.
-export const GoBackRecord = record("rollback", GoBackOne, {
+export const GoBackRecord = record("rollback", OwnText, GoBackOne, {
   steps: arr(coded("RollbackCode", goBack, GoBackCode)),
 });
 
@@ -1315,7 +1732,7 @@ export const NotesRelease = struct({
     }),
   ),
 });
-export const NotesRecord = record("notes", NotesOne, {
+export const NotesRecord = record("notes", OwnText, NotesOne, {
   version: OwnText,
   // The language whose catalog the notes are worded from: the best the build has for the one asked, else English. A note that catalog lacks is English's.
   language: OwnText,
@@ -1337,6 +1754,7 @@ const known = [
   ListedRecord,
   ItemRecord,
   ResultRecord,
+  PassageRecord,
   ProfileRecord,
   ProfileGroupRecord,
   // A library type's defaults before the global ones: both are tagged
@@ -1350,8 +1768,13 @@ const known = [
   DeviceRecord,
   SchemaRecord,
   ThumbnailRecord,
+  SitePageRecord,
+  SitePageRowRecord,
+  SiteCommentRecord,
+  SearchSuggestionsRecord,
   DiagnosticsRecord,
   FeedbackRecord,
+  VoteRecord,
   ImportRecord,
   GoBackRecord,
   NotesRecord,
@@ -1386,6 +1809,18 @@ export const SignInField = fieldsOf("SignInField", SignInRecord);
 export const SiteField = fieldsOf("SiteField", SiteRecord);
 export const DeviceField = fieldsOf("DeviceField", DeviceRecord);
 export const SchemaField = fieldsOf("SchemaField", SchemaRecord);
+// The fields `get` alone may name, of the records `find` doesn't list.
+export const ListedField = fieldsOf("ListedField", ListedRecord);
+export const PassageField = fieldsOf("PassageField", PassageRecord);
+export const SitePageField = fieldsOf("SitePageField", SitePageRecord);
+export const SearchSuggestionsField = fieldsOf("SearchSuggestionsField", SearchSuggestionsRecord);
+export const ThumbnailField = fieldsOf("ThumbnailField", ThumbnailRecord);
+export const DiagnosticsField = fieldsOf("DiagnosticsField", DiagnosticsRecord);
+export const FeedbackField = fieldsOf("FeedbackField", FeedbackRecord);
+export const VoteField = fieldsOf("VoteField", VoteRecord);
+export const ImportField = fieldsOf("ImportField", ImportRecord);
+export const GoBackField = fieldsOf("GoBackField", GoBackRecord);
+export const NotesField = fieldsOf("NotesField", NotesRecord);
 
 export const recordTypes = {
   task: [TaskRecord],
@@ -1395,6 +1830,7 @@ export const recordTypes = {
   listed: [ListedRecord],
   item: [ItemRecord],
   result: [ResultRecord],
+  passage: [PassageRecord],
   profile: [ProfileRecord],
   profile_group: [ProfileGroupRecord],
   defaults: [TypeDefaultsRecord, DefaultsRecord], // in this order, as in `known`
@@ -1403,6 +1839,17 @@ export const recordTypes = {
   site: [SiteRecord],
   device: [DeviceRecord],
   schema: [SchemaRecord],
+  site_page: [SitePageRecord],
+  site_page_row: [SitePageRowRecord],
+  site_comment: [SiteCommentRecord],
+  search_suggestions: [SearchSuggestionsRecord],
+  thumbnail: [ThumbnailRecord],
+  diagnostics: [DiagnosticsRecord],
+  feedback: [FeedbackRecord],
+  vote: [VoteRecord],
+  import: [ImportRecord],
+  rollback: [GoBackRecord],
+  notes: [NotesRecord],
 } as const;
 export const RecordType = enumOf("RecordType", {
   task: "A task",
@@ -1412,6 +1859,7 @@ export const RecordType = enumOf("RecordType", {
   listed: "An entry a question lists",
   item: "An item",
   result: "A result",
+  passage: "A passage of a transcript",
   profile: "A profile",
   profile_group: "A group of profiles",
   defaults: "The user's defaults",
@@ -1420,13 +1868,29 @@ export const RecordType = enumOf("RecordType", {
   site: "A site's own settings",
   device: "A device",
   schema: "The served contract",
+  site_page: "A page a site shows at an address",
+  site_page_row: "A row of a site page",
+  site_comment: "A comment on a video's page",
+  search_suggestions: "What a site's search box suggests",
+  thumbnail: "An item's thumbnail",
+  diagnostics: "What a person sends to get help",
+  feedback: "What a feedback report may carry",
+  vote: "The votes this core sent",
+  import: "What old Arroxy's data would bring over",
+  rollback: "How to go back to old Arroxy",
+  notes: "The release notes",
 } satisfies { readonly [K in keyof typeof recordTypes]: string });
 
 // A record cut to the fields a `find` named, beside its type and envelope;
 // `readProjected` (decode.ts) reads each value with its record type's codec.
-export const Projected = struct({
+const projection = {
   type: RecordType,
   ref: Ref,
   revision: Revision,
   fields: SiteJsonObject,
-});
+};
+export const Projected = struct(projection);
+
+// `get` with `fields`: its one record cut as a `find` with fields cuts each,
+// a get-only field such as a download's offer included.
+export const GotProjected = tagged("projected", projection);

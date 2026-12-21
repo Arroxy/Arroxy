@@ -5,6 +5,7 @@
 // pane is beside the main area or a page over it; as a page, Back
 // stands where close was.
 import { createContext, type ReactNode, type Ref, useContext, useId } from "react";
+import { createPortal } from "react-dom";
 import { ChevronDown, ChevronLeft, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
@@ -21,9 +22,34 @@ import type { CommandId } from "@/commands/table";
 import { Hinted } from "@/components/hint";
 import type { Keys } from "@/commands/keys";
 import { cn } from "@/lib/utils";
+import { Covered } from "@/components/cover";
+import { useMainFoot } from "@/components/main-foot";
 
 /** Where `Split` shows the pane now: as a page, with `back` naming where Back leads. */
 export const PaneForm = createContext<{ page: boolean; back: string }>({ page: false, back: "" });
+
+/**
+ * Draws `children` into the pane's `slot` from a screen whose own area the
+ * pane may cover: they take the form the pane shows in, and, being the
+ * pane's, are never covered by its page, so a popup opened in them keeps
+ * its focus when it closes, and stays open as the pane turns into a page.
+ */
+export function InPane({
+  slot,
+  form,
+  children,
+}: {
+  slot: HTMLElement;
+  form: { page: boolean; back: string };
+  children: ReactNode;
+}) {
+  return createPortal(
+    <Covered.Provider value={undefined}>
+      <PaneForm.Provider value={form}>{children}</PaneForm.Provider>
+    </Covered.Provider>,
+    slot,
+  );
+}
 
 /** The pane's area, for a command that works anywhere in it, such as Find's `/`; none outside one. */
 export const PaneArea = createContext<Area | undefined>(undefined);
@@ -58,10 +84,16 @@ export const escapeIsFree = () =>
 /** A pane's footer: its start says only what the pane says nowhere else; its end, the main action. */
 export type PaneFoot = { note?: ReactNode; actions?: ReactNode };
 
-/** The footer's row, pinned by `Pane` or sticky under a question outside one. */
+/**
+ * The footer's row, pinned by `Pane` or sticky under a question outside one. On a pane that is
+ * a page it is the main area's foot, so toasts rise above it, by its height (`useMainFoot`);
+ * beside the main area it is the pane's own, and toasts don't move.
+ */
 export function PaneFooter({ note, actions, className }: PaneFoot & { className?: string }) {
+  const foot = useMainFoot<HTMLElement>(useContext(PaneForm).page);
   return (
     <footer
+      ref={foot}
       className={cn(
         "flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-t px-3 py-2",
         className,
@@ -140,7 +172,7 @@ export function Pane({
         ) : backTo ? (
           <Button
             size="sm"
-            variant="ghost"
+            variant="outline"
             className="max-w-[45%] shrink-0"
             onClick={backTo.onClick}
           >
@@ -257,12 +289,15 @@ export function SplitButton({
   more,
   moreLabel,
   hint,
+  describedBy,
 }: {
   label: ReactNode;
   onClick: () => void;
   /** What the main button does, and its shortcut, shown in its tooltip. */
   hint?: { readonly text: string; readonly keys: Keys };
   disabled?: boolean;
+  /** The id of the line that says why the main button is disabled. */
+  describedBy?: string | undefined;
   /** The main action is on its way: off, keeping focus, and marked busy. */
   busy?: boolean;
   quiet?: boolean;
@@ -289,6 +324,7 @@ export function SplitButton({
       disabled={(disabled ?? false) || busy}
       focusableWhenDisabled={busy}
       aria-busy={busy || undefined}
+      aria-describedby={describedBy}
       aria-keyshortcuts={hint?.keys}
       onClick={onClick}
     />
@@ -306,6 +342,7 @@ export function SplitButton({
           disabled={(disabled ?? false) || busy}
           focusableWhenDisabled={busy}
           aria-busy={busy || undefined}
+          aria-describedby={describedBy}
           onClick={onClick}
         >
           {label}

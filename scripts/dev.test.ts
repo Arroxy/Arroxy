@@ -2,7 +2,8 @@
 // no-core message gives, reached by the CLI, and stopped so it drains.  Each
 // test's data folder is its own.
 
-import { spawn, spawnSync } from "node:child_process";
+import { type SpawnOptions, spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -66,15 +67,37 @@ afterAll(() => {
   fs.rmSync(run, { recursive: true, force: true });
 });
 
-it("starts the core the CLI's no-core message names, only once, and stops it so it drains, saying when none runs", async () => {
+it("starts the core the CLI's no-core message names, only once, and stops it so it drains, saying when none runs", async ({
+  signal,
+}) => {
   const dir = temp();
   const data = path.join(dir, "data");
   const none = arroxy(data, "daemon", "status");
   expect(none.status).toBe(4);
   const hint = /dev daemon: (node .+)$/m.exec(none.stderr)?.[1];
-  // Pasted as printed, in another folder and a shell without ARROXY_DATA.
-  const started = spawnSync(hint ?? "", { shell: true, cwd: os.tmpdir(), env: bare });
-  expect(started.status).toBe(0);
+  expect(hint, none.stderr).toBeDefined();
+  // Pasted as printed, in another folder and a shell without ARROXY_DATA:
+  // on Windows PowerShell, the shell it is written for (cmd reads its `'` as
+  // a letter, so a quoted path with a space falls apart).  Its output goes to
+  // a file, not a pipe: on Windows the daemon it starts keeps the shell's
+  // pipes open while it runs.  Awaited, not run sync, so the file's time
+  // limit stops a hang.
+  const said = path.join(dir, "start.log");
+  const out = fs.openSync(said, "w");
+  const options: SpawnOptions = {
+    cwd: os.tmpdir(),
+    env: bare,
+    stdio: ["ignore", out, out],
+    windowsHide: true,
+    signal,
+  };
+  const shell =
+    process.platform === "win32"
+      ? spawn("powershell.exe", ["-NoProfile", "-Command", hint ?? ""], options)
+      : spawn(hint ?? "", { ...options, shell: true });
+  fs.closeSync(out);
+  const [code] = await once(shell, "exit");
+  expect(code, fs.readFileSync(said, "utf8")).toBe(0);
   // Neither changes the core, so they go together: a spawn costs about a
   // second on a Windows runner.
   const [status, again] = await Promise.all([

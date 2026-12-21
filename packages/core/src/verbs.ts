@@ -11,6 +11,8 @@
 // quietly, so the History view's Remove clears the history and a paste
 // row's Remove clears its row.  Tick and Untick take a look-up's tasks
 // still waiting quietly, by whether their paste's Download leaves them out.
+// Start now takes a task with something to move ahead of the queue: never
+// a started one already running in its turn (`ownStepRuns`).
 
 import { deletingParts, type WriteCall } from "./deletes.ts";
 
@@ -25,21 +27,34 @@ export interface Want {
   readonly want: string | null;
   readonly at: number | null;
 }
+// A task's want, with `rest`, the stamp of the person's last ask to walk
+// its list since it last ended, if any: Download the rest, or a Retry that
+// walks a list, as Walk it again and Download the list send.
+export interface TaskWantNow extends Want {
+  readonly rest?: number | null;
+}
 
-// One pause rule.  A task is paused by its own want when that is paused;
-// by its add's when the add is paused, unless the task's own want is a now
-// newer than that pause; and by the queue's in the same way, the first of
-// the three naming it.  It covers every step; what pausing does to them is
-// Tasks' (tasks.ts, `pausedOf`).  `queue` absent: a step in the question
-// lane (ARCHITECTURE.md, Questions, "A question holds back only the step
-// that uses its answer").
+// One pause rule.  A task is paused by its own want when that is paused,
+// unless it is a list's task the person asked to walk after that pause
+// (`rest`); else by its add's when the add is paused, unless the task's own
+// want is a now newer than that pause, or the person asked its list to walk
+// after it (`rest`); else by the queue's when that is paused, unless the
+// task's own want is a now newer than it.  `rest` passes a pause until the
+// task ends, and only for its probes, which list or look up and never
+// download (tasks.ts, `pausedOf`); the entries they add copy the pause.  The
+// rule covers every step; what pausing does to them is Tasks' (tasks.ts,
+// `pausedOf`).  `queue` absent: a step in the question lane (ARCHITECTURE.md,
+// Questions, "A question holds back only the step that uses its answer").
 // Why: a paused night or a paused add holds links added later, Resume or
-// Retry on one task of a paused add doesn't slip past the add, and Start
-// now, which runs beside the turns, is the one way past either.
-export const pausedBy = (task: Want, add: Want, queue?: Want): PausedBy | undefined => {
-  if (task.want === "paused") return "task";
+// Retry on one download of a paused add doesn't slip past the add, and
+// Start now, which runs beside the turns, is the one way past either; an ask
+// to walk a list lists it, which its add's pause, holding the downloads the
+// walk adds, still honors.
+export const pausedBy = (task: TaskWantNow, add: Want, queue?: Want): PausedBy | undefined => {
+  if (task.want === "paused" && !((task.rest ?? -1) > (task.at ?? 0))) return "task";
   const passes = (pause: Want) => task.want === "now" && (task.at ?? -1) > (pause.at ?? 0);
-  if (add.want === "paused" && !passes(add)) return "add";
+  const restAfter = (task.rest ?? -1) > (add.at ?? 0);
+  if (add.want === "paused" && !passes(add) && !restAfter) return "add";
   if (queue?.want === "paused" && !passes(queue)) return "queue";
   return undefined;
 };
@@ -56,6 +71,9 @@ export interface Facts {
   // The hold its waiting step meets is one Try now passes (a backoff or a
   // cooldown on an anonymous step); worked out only where a verb needs it.
   readonly tryable?: boolean;
+  // Started, a step of its own running: it runs in its turn, and Start now
+  // has nothing to move ahead; worked out only where a verb needs it.
+  readonly ownStepRuns?: boolean;
   // A list's task, which makes no output of its own to make again.
   readonly list?: boolean;
   // A look-up's task still waiting quietly for Download:
@@ -65,6 +83,10 @@ export interface Facts {
   readonly unticked?: boolean;
   // It reads a profile of its own in place of its add's.
   readonly ownProfile?: boolean;
+  // A remake of a result whose other remake hasn't ended: it can't go
+  // again meanwhile, so no set counts it for Retry or Download again; worked
+  // out only where a set reads the verbs.
+  readonly held?: boolean;
 }
 
 export const isEnded = (s: TaskState) => s === "done" || s === "failed" || s === "cancelled";
@@ -123,7 +145,10 @@ const defs = [
     code: "start_now",
     write: want("now"),
     moves: true,
-    applies: (f) => live(f) && (f.want !== "now" || f.pausedBy === "add" || f.pausedBy === "queue"),
+    applies: (f) =>
+      live(f) &&
+      f.ownStepRuns !== true &&
+      (f.want !== "now" || f.pausedBy === "add" || f.pausedBy === "queue"),
   },
   {
     code: "back_in_line",
@@ -146,18 +171,20 @@ const defs = [
   {
     code: "retry",
     write: { _tag: "retry" },
-    applies: (f) => (f.state === "failed" && f.failure !== "gone") || f.state === "cancelled",
+    applies: (f) =>
+      f.held !== true &&
+      ((f.state === "failed" && f.failure !== "gone") || f.state === "cancelled"),
   },
   {
     code: "check_again",
     write: { _tag: "retry" },
-    applies: (f) => f.state === "failed" && f.failure === "gone",
+    applies: (f) => f.held !== true && f.state === "failed" && f.failure === "gone",
   },
   // What a done task made is fixed as delivered; this makes it again.
   {
     code: "download_again",
     write: { _tag: "again" },
-    applies: (f) => f.state === "done" && f.list !== true,
+    applies: (f) => f.held !== true && f.state === "done" && f.list !== true,
   },
   {
     code: "current_versions",

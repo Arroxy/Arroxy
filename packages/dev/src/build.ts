@@ -50,6 +50,10 @@ export interface Scenario {
   // Set where the scenario is a core whose first start is still open, which
   // the app's window opens on; every other one ends it as a window does.
   readonly firstStart?: true;
+  // Set where it builds a paste: its build then speaks as the app's window,
+  // since the core holds a look-up any other client makes for that client's
+  // session alone, and removes it when the build's session ends.
+  readonly window?: true;
   // Where its window shows what sets it apart from the other scenarios, for
   // the contact sheet's card (renderer/dev/catalog/sheet.ts) to show.
   readonly shows?: Shows;
@@ -63,6 +67,9 @@ export interface Scenario {
   // answers the flags that point the daemon at it; the files the fixture
   // site serves under `/tools/` go in `toolsSiteFolder(folder)`.
   readonly daemon?: (folder: string) => ReadonlyArray<string> | Promise<ReadonlyArray<string>>;
+  // Set for a core that turns off the areas a release does (areas.ts),
+  // where every other dev core has them on.
+  readonly releaseAreas?: true;
   // Set when those flags make the daemon reach for the fixture site as it
   // starts, as an update feed or a tools list does: it then starts with
   // them only once a first start without them pointed its route at the

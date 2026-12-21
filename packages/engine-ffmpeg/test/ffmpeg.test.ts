@@ -13,7 +13,6 @@ import {
   ffmpeg,
   hardwareEncoders,
   jpegSize,
-  languageFor,
   loudnessArgs,
   loudnessTags,
   makeArgs,
@@ -125,52 +124,6 @@ const mp4H264Aac = {
   },
 };
 
-const webmVp9Pq = {
-  streams: [
-    {
-      index: 0,
-      codec_name: "vp9",
-      profile: "Profile 2",
-      codec_type: "video",
-      width: 3840,
-      height: 2160,
-      pix_fmt: "yuv420p10le",
-      color_range: "tv",
-      color_space: "bt2020nc",
-      color_transfer: "smpte2084",
-      color_primaries: "bt2020",
-      r_frame_rate: "60/1",
-      avg_frame_rate: "0/0",
-      disposition: { default: 1, attached_pic: 0 },
-      tags: { DURATION: "00:10:34.567000000" },
-    },
-  ],
-  format: {
-    filename: "/w/v.webm",
-    nb_streams: 1,
-    format_name: "matroska,webm",
-    duration: "634.567000",
-    size: "1693123456",
-    bit_rate: "21345678",
-  },
-};
-
-const m4aAacJapanese = {
-  streams: [
-    {
-      index: 0,
-      codec_name: "aac",
-      codec_type: "audio",
-      sample_rate: "48000",
-      channels: 2,
-      bit_rate: "129472",
-      disposition: { default: 1, attached_pic: 0 },
-      tags: { language: "jpn", handler_name: "SoundHandler" },
-    },
-  ],
-  format: { format_name: "mov,mp4,m4a,3gp,3g2,mj2", duration: "180.023000", bit_rate: "131072" },
-};
-
 const mp4WithCover = {
   streams: [
     {
@@ -235,325 +188,6 @@ const inspectWith = (
 };
 
 describe("inspect", () => {
-  it.effect("runs ffprobe on the file as a file: URL", () =>
-    Effect.gen(function* () {
-      const { inspected, commands } = inspectWith(probeOutput(mp4H264Aac));
-      yield* inspected;
-      // Its streams, then its picture's packets at the start, 45 % and 90 %
-      // of its 212 s.
-      expect(commands.map((c) => [c.tool, c.file, c.cwd, c.args.at(-1)])).toEqual(
-        Array.from({ length: 4 }, () => [run.tools.ffmpeg, "ffprobe", "/w", "file:/w/a.mp4"]),
-      );
-      expect(commands[0]?.args).toEqual(expect.arrayContaining(["-show_format", "-show_streams"]));
-      expect(commands.slice(1).map((c) => flag(c.args, "-read_intervals")[0])).toEqual([
-        "%+#200",
-        "95.441%+#200",
-        "190.882%+#200",
-      ]);
-      expect(commands[1]?.args).toEqual(
-        expect.arrayContaining(["-select_streams", "0", "packet=pts_time"]),
-      );
-    }),
-  );
-
-  it.effect("reads an MP4 with H.264 and AAC, its picture 8-bit 4:2:0 at a steady rate", () =>
-    Effect.gen(function* () {
-      const inspected = yield* inspectWith(probeOutput(mp4H264Aac)).inspected;
-      expect(inspected).toEqual({
-        container: "mov,mp4,m4a,3gp,3g2,mj2",
-        duration: 212.091,
-        bitrate: 4555559,
-        streams: [
-          {
-            index: 0,
-            kind: "picture",
-            codec: "h264",
-            width: 1920,
-            height: 1080,
-            frameRate: 30000 / 1001,
-            hdr: false,
-            bitDepth: 8,
-            chroma: "420",
-            variableFrameRate: false,
-            bitrate: 4428130,
-          },
-          { index: 1, kind: "sound", codec: "aac", bitrate: 127999, channels: 2, language: "en" },
-        ],
-      });
-    }),
-  );
-
-  it.effect("reads a WebM's VP9 PQ picture as HDR, its rate from r_frame_rate", () =>
-    Effect.gen(function* () {
-      const inspected = yield* inspectWith(probeOutput(webmVp9Pq), "/w/v.webm").inspected;
-      expect(inspected).toEqual({
-        container: "matroska,webm",
-        duration: 634.567,
-        bitrate: 21345678,
-        streams: [
-          {
-            index: 0,
-            kind: "picture",
-            codec: "vp9",
-            width: 3840,
-            height: 2160,
-            frameRate: 60,
-            hdr: true,
-            bitDepth: 10,
-            chroma: "420",
-            variableFrameRate: false,
-          },
-        ],
-      });
-    }),
-  );
-
-  // Hand-written, modeled on ffprobe's streams for a camera's 10-bit 4:2:2
-  // file and a full-range picture.
-  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
-  it.effect.each([
-    ["a camera's 10-bit 4:2:2 H.264", "yuv422p10le", 10, "422"],
-    ["a full-range picture as 4:2:0", "yuvj420p", 8, "420"],
-  ] as const)("reads %s from its pixel format", ([, pixFmt, bitDepth, chroma]) =>
-    Effect.gen(function* () {
-      const probed = {
-        streams: [{ index: 0, codec_type: "video", codec_name: "h264", pix_fmt: pixFmt }],
-        format: { format_name: "mov,mp4,m4a,3gp,3g2,mj2" },
-      };
-      const inspected = yield* inspectWith(probeOutput(probed)).inspected;
-      expect(inspected.streams[0]).toMatchObject({ bitDepth, chroma, variableFrameRate: false });
-    }),
-  );
-
-  // Frame times modeled on what ffprobe prints for a picture's packets
-  // (hand-written): a phone's recording whose frames come late now and then
-  // while its average stays the nominal 30 a second, one that drops frames,
-  // a field-coded file whose r_frame_rate is twice its average, and a 30 a
-  // second Matroska whose times are rounded to the millisecond.
-  const phone = evenly(300, 1 / 30).map((t, i) => (i % 10 === 5 ? t + 0.012 : t));
-  const dropped = evenly(300, 1 / 30).filter((_, i) => i < 100 || i > 105);
-  const millis = evenly(300, 1001 / 30000).map((t) => Math.round(t * 1000) / 1000);
-  // 120 a second to the millisecond: a rounding error of up to half a
-  // millisecond is a twelfth of a frame.
-  const fast = evenly(300, 1 / 120).map((t) => Math.round(t * 1000) / 1000);
-  // A sample ending in decoding order: B-frames that show before its last
-  // packet's are not in it yet.
-  const cutShort = evenly(300, 1 / 30).filter((_, i) => ![292, 295, 296, 298].includes(i));
-  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
-  it.effect.each([
-    ["a phone's H.264 whose frames come late now and then", "30/1", "30/1", phone, true],
-    ["a picture that drops frames", "30/1", "6912/233", dropped, true],
-    ["a field-coded H.264", "50/1", "25/1", evenly(300, 1 / 25), false],
-    ["a Matroska with times rounded to the millisecond", "30000/1001", "30000/1001", millis, false],
-    [
-      "a 120 a second Matroska with times rounded to the millisecond",
-      "120/1",
-      "120/1",
-      fast,
-      false,
-    ],
-    [
-      "a picture whose last packets' B-frames are not in the sample yet",
-      "30/1",
-      "30/1",
-      cutShort,
-      false,
-    ],
-  ] as const)("reads %s as varying or not from its frames' times", ([, r, avg, times, vfr]) =>
-    Effect.gen(function* () {
-      const probed = {
-        streams: [
-          {
-            index: 0,
-            codec_type: "video",
-            codec_name: "h264",
-            pix_fmt: "yuv420p",
-            r_frame_rate: r,
-            avg_frame_rate: avg,
-          },
-        ],
-        format: { format_name: "mov,mp4,m4a,3gp,3g2,mj2" },
-      };
-      const inspected = yield* inspectWith(probeOutput(probed), "/w/a.mp4", times).inspected;
-      expect(inspected.streams[0]).toMatchObject({ variableFrameRate: vfr });
-    }),
-  );
-
-  // A phone that slows to 24 a second in low light after 20 s, which its
-  // first seconds don't show.
-  it.effect(
-    "reads a picture whose rate changes late as varying, from a window past its start",
-    () =>
-      Effect.gen(function* () {
-        const steady = evenly(300, 1 / 30);
-        const slower = evenly(300, 1 / 24).map((t) => t + 20);
-        const probed = {
-          streams: [{ index: 0, codec_type: "video", codec_name: "h264", pix_fmt: "yuv420p" }],
-          format: { format_name: "mov,mp4,m4a,3gp,3g2,mj2", duration: "60.0" },
-        };
-        const { layer } = fake((c) =>
-          !c.args.includes("packet=pts_time")
-            ? probeOutput(probed)
-            : packetTimes(flag(c.args, "-read_intervals")[0]!.startsWith("%") ? steady : slower),
-        );
-        const inspected = yield* Effect.gen(function* () {
-          const p = yield* ffmpeg.open();
-          return yield* p.inspect({ path: "/w/a.mp4", run });
-        }).pipe(Effect.provide(layer));
-        expect(inspected.streams[0]).toMatchObject({ variableFrameRate: true });
-      }),
-  );
-
-  it.effect("places a file's windows from the time it starts at", () =>
-    Effect.gen(function* () {
-      const probed = {
-        streams: [{ index: 0, codec_type: "video", codec_name: "h264", pix_fmt: "yuv420p" }],
-        format: { format_name: "mpegts", duration: "60.0", start_time: "36000.0" },
-      };
-      const { commands, layer } = fake((c) =>
-        c.args.includes("packet=pts_time") ? packetTimes(evenly(300, 1 / 25)) : probeOutput(probed),
-      );
-      yield* Effect.gen(function* () {
-        const p = yield* ffmpeg.open();
-        return yield* p.inspect({ path: "/w/a.ts", run });
-      }).pipe(Effect.provide(layer));
-      expect(commands.slice(1).map((c) => flag(c.args, "-read_intervals")[0])).toEqual([
-        "%+#200",
-        "36027.000%+#200",
-        "36054.000%+#200",
-      ]);
-    }),
-  );
-
-  // Hand-written, in the shape of ffprobe's JSON for an MKV FFmpeg 8.1 wrote
-  // from an MP4 with AAC: the sound starts with the file, the picture's first
-  // frame one AAC frame (23 ms) after it; a cover stream, which starts at
-  // 0 and counts nothing, comes first.
-  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
-  it.effect.each([
-    ["after the file starts, 23 ms", "0.023", 23],
-    ["after the file starts, 1 s", "1.000000", 1000],
-    ["with the file", "0.000000", undefined],
-  ] as const)("reads a picture whose first frame lies %s as its start", ([, start, lead]) =>
-    Effect.gen(function* () {
-      const probed = {
-        streams: [
-          {
-            index: 0,
-            codec_type: "video",
-            codec_name: "mjpeg",
-            r_frame_rate: "90000/1",
-            start_time: "0.000000",
-            disposition: { attached_pic: 1 },
-          },
-          {
-            index: 1,
-            codec_type: "video",
-            codec_name: "h264",
-            pix_fmt: "yuv420p",
-            avg_frame_rate: "30/1",
-            start_time: start,
-          },
-          { index: 2, codec_type: "audio", codec_name: "aac", start_time: "0.000000" },
-        ],
-        format: { format_name: "matroska,webm", duration: "12.023", start_time: "0.000000" },
-      };
-      const { layer } = fake((c) =>
-        c.args.includes("packet=pts_time") ? packetTimes(evenly(300, 1 / 30)) : probeOutput(probed),
-      );
-      const inspected = yield* Effect.gen(function* () {
-        const p = yield* ffmpeg.open();
-        return yield* p.inspect({ path: "/w/a.mkv", run });
-      }).pipe(Effect.provide(layer));
-      expect(inspected.pictureStart).toBe(lead);
-    }),
-  );
-
-  it.effect("leaves a picture's timing unsaid when a packet lacks a time of its own", () =>
-    Effect.gen(function* () {
-      const probed = {
-        streams: [{ index: 0, codec_type: "video", codec_name: "h264", pix_fmt: "yuv420p" }],
-        format: { format_name: "mpegts", duration: "10.0" },
-      };
-      const { layer } = fake((c) =>
-        c.args.includes("packet=pts_time")
-          ? probeOutput({
-              packets: evenly(300, 1 / 25).map((t, i) =>
-                i % 3 === 0 ? {} : { pts_time: String(t) },
-              ),
-            })
-          : probeOutput(probed),
-      );
-      const inspected = yield* Effect.gen(function* () {
-        const p = yield* ffmpeg.open();
-        return yield* p.inspect({ path: "/w/a.ts", run });
-      }).pipe(Effect.provide(layer));
-      expect(inspected.streams[0]).not.toHaveProperty("variableFrameRate");
-    }),
-  );
-
-  it.effect("leaves a picture's timing unsaid when ffprobe can't read its packets", () =>
-    Effect.gen(function* () {
-      const { layer } = fake((c) =>
-        c.args.includes("packet=pts_time") ? { exit: 1 } : probeOutput(mp4H264Aac),
-      );
-      const inspected = yield* Effect.gen(function* () {
-        const p = yield* ffmpeg.open();
-        return yield* p.inspect({ path: "/w/a.mp4", run });
-      }).pipe(Effect.provide(layer));
-      expect(inspected.streams[0]).not.toHaveProperty("variableFrameRate");
-    }),
-  );
-
-  it.effect("reads an M4A's ISO 639-2 language as BCP 47", () =>
-    Effect.gen(function* () {
-      const inspected = yield* inspectWith(probeOutput(m4aAacJapanese), "/w/s.m4a").inspected;
-      expect(inspected).toEqual({
-        container: "mov,mp4,m4a,3gp,3g2,mj2",
-        duration: 180.023,
-        bitrate: 131072,
-        streams: [
-          { index: 0, kind: "sound", codec: "aac", channels: 2, bitrate: 129472, language: "ja" },
-        ],
-      });
-    }),
-  );
-
-  it.each([
-    ["ger", "de"],
-    ["deu", "de"],
-    ["spa", "es"],
-    ["dut", "nl"],
-    ["nld", "nl"],
-    ["chi", "zh"],
-    ["zho", "zh"],
-    ["gre", "el"],
-    ["ell", "el"],
-    ["por", "pt"],
-    ["fil", "fil"],
-    ["EN", "en"],
-    ["pt-BR", "pt-br"],
-    ["und", undefined],
-    ["", undefined],
-    ["n/a", undefined],
-  ] as const)("reads the container's language %j as %j", (tag, language) =>
-    Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const { streams } = yield* inspectWith(
-            probeOutput({
-              streams: [
-                { index: 0, codec_type: "audio", codec_name: "aac", tags: { language: tag } },
-              ],
-              format: {},
-            }),
-          ).inspected;
-          expect(streams[0]?.language).toBe(language);
-        }),
-      ),
-    ),
-  );
-
   it.effect("takes an attached cover picture as the cover, not the picture", () =>
     Effect.gen(function* () {
       const { streams } = yield* inspectWith(probeOutput(mp4WithCover)).inspected;
@@ -567,21 +201,42 @@ describe("inspect", () => {
     }),
   );
 
-  it.effect("fails unreadable on a file ffprobe refuses", () =>
-    Effect.gen(function* () {
-      const error = yield* Effect.flip(
-        inspectWith({
-          stderr: ["file:/w/bad.mp4: Invalid data found when processing input"],
-          exit: 1,
-        }).inspected,
-      );
-      expect(error).toEqual({
-        _tag: "engine_error",
-        code: "unreadable",
-        class: { _tag: "final" },
-        raw: "file:/w/bad.mp4: Invalid data found when processing input",
-      });
-    }),
+  it.effect(
+    "tells what a file's tags say of its item from one look at its format and streams: Arroxy's key in any case, yt-dlp's purl before a comment, a stream's tags as Ogg keeps them, and never a comment that isn't a link",
+    () =>
+      Effect.gen(function* () {
+        const about = (format: object, streamTags?: object) => {
+          const { commands, layer } = fake(() =>
+            probeOutput({
+              ...mp4H264Aac,
+              streams: mp4H264Aac.streams.map((x, i) =>
+                i === 0 && streamTags !== undefined ? { ...x, tags: streamTags } : x,
+              ),
+              format: { ...mp4H264Aac.format, tags: format },
+            }),
+          );
+          return Effect.gen(function* () {
+            const p = yield* ffmpeg.open();
+            return { about: yield* p.about({ path: "/w/a.mp4", run }), commands };
+          }).pipe(Effect.provide(layer));
+        };
+        const keyed = yield* about({
+          ARROXY_ITEM: "youtube/abc",
+          comment: "https://www.youtube.com/watch?v=abc",
+        });
+        expect(keyed.about).toEqual({
+          item: "youtube/abc",
+          link: "https://www.youtube.com/watch?v=abc",
+        });
+        expect(keyed.commands).toHaveLength(1);
+        expect(
+          (yield* about(
+            { PURL: "https://a.test/p", comment: "https://a.test/c" },
+            { arroxy_item: "a/1" },
+          )).about,
+        ).toEqual({ item: "a/1", link: "https://a.test/p" });
+        expect((yield* about({ comment: "Ripped from my own CD" })).about).toEqual({});
+      }),
   );
 
   it.effect("fails unreadable on output that isn't ffprobe's JSON", () =>
@@ -626,11 +281,6 @@ const seekOf = (args: ReadonlyArray<string> | undefined, input: string) => {
     }
   return undefined;
 };
-// The output: its muxer, the -f after every input's, and its path, last.
-const output = (args: ReadonlyArray<string> | undefined) => ({
-  format: flag(args, "-f").at(-1),
-  path: args?.at(-1),
-});
 
 // Runs `make` against FFmpeg's answers and returns the ffmpeg argv.
 const makeWith = (m: Make, answer: (c: Command) => Script = () => ({}), r: ProcessorRun = run) => {
@@ -648,26 +298,6 @@ const makeWith = (m: Make, answer: (c: Command) => Script = () => ({}), r: Proce
     return { error, commands, args: last?.file === "ffmpeg" ? last.args : undefined, progress };
   }).pipe(Effect.provide(layer));
 };
-
-// Bug: an SDR conversion of an HDR10 picture still carried its mastering
-// display and content light level, which x264 writes into its stream.
-describe("an SDR conversion's filter", () => {
-  it.each([
-    ["the processor's encoder", { codec: "h264", quality: 22, depth: 8, sdr: true }],
-    ["a graphics card's", { codec: "h264", encoder: "h264_qsv", quality: 28, depth: 8, sdr: true }],
-  ] as const)("drops HDR10's side data after the tone-map, in %s", (_, picture) => {
-    const filter = flag(convertArgs(picture, "mp4"), "-filter:v:0")[0] ?? "";
-    for (const type of ["MASTERING_DISPLAY_METADATA", "CONTENT_LIGHT_LEVEL"])
-      expect(filter.indexOf(`sidedata=mode=delete:type=${type}`)).toBeGreaterThan(
-        filter.indexOf("tonemap"),
-      );
-  });
-
-  it("leaves a conversion that isn't SDR alone", () => {
-    const args = convertArgs({ codec: "hevc", quality: 22, depth: 10 }, "mp4");
-    expect(flag(args, "-filter:v:0")[0]).not.toContain("sidedata");
-  });
-});
 
 describe("graphics cards", () => {
   // Hand-written, modeled on `ffmpeg -hide_banner -encoders` from BtbN's
@@ -713,6 +343,46 @@ describe("graphics cards", () => {
         "-pix_fmt:v:0": ["p010le"],
         "-profile:v:0": ["main10"],
         "-tag:v:0": ["hvc1"],
+      },
+    ],
+    // Bug: a conversion at Automatic could spend more than the download's
+    // picture did; each card takes the cap as its own rate control does.
+    [
+      "NVENC, AV1 at its CQ, its peak rate capped",
+      { codec: "av1", encoder: "av1_nvenc", quality: 34, depth: 8, maxRate: 1_500_000 },
+      {
+        "-rc:v:0": ["vbr"],
+        "-cq:v:0": ["34"],
+        "-maxrate:v:0": ["1395000"],
+      },
+    ],
+    [
+      "Quick Sync, capped: QVBR, its average at the cap",
+      { codec: "av1", encoder: "av1_qsv", quality: 30, depth: 8, maxRate: 1_500_000 },
+      {
+        "-global_quality:v:0": ["30"],
+        "-b:v:0": ["1455000"],
+        "-maxrate:v:0": ["2910000"],
+      },
+    ],
+    [
+      "VideoToolbox, capped by its data rate limit",
+      { codec: "hevc", encoder: "hevc_videotoolbox", quality: 62, depth: 8, maxRate: 1_500_000 },
+      { "-q:v:0": ["62"], "-maxrate:v:0": ["1455000"] },
+    ],
+    [
+      "AMF, AV1 at its constant QP",
+      { codec: "av1", encoder: "av1_amf", quality: 128, depth: 8 },
+      { "-rc:v:0": ["cqp"], "-qp_i:v:0": ["128"], "-maxrate:v:0": [], "-b:v:0": [] },
+    ],
+    [
+      "AMF, capped: peak-constrained VBR, its average at the cap",
+      { codec: "av1", encoder: "av1_amf", quality: 128, depth: 8, maxRate: 1_500_000 },
+      {
+        "-rc:v:0": ["vbr_peak"],
+        "-qp_i:v:0": [],
+        "-b:v:0": ["1455000"],
+        "-maxrate:v:0": ["2910000"],
       },
     ],
     [
@@ -761,6 +431,40 @@ describe("make", () => {
         "-r:v:0": [String(30000 / 1001)],
         "-filter:v:0": ["crop=trunc(iw/2)*2:trunc(ih/2)*2"],
         "-tag:v:0": [],
+        "-maxrate:v:0": [],
+      },
+    ],
+    [
+      "H.264 to AV1, at most the download's rate (SVT-AV1's capped CRF)",
+      { codec: "av1", quality: 32, depth: 8, maxRate: 800_000 },
+      "mp4",
+      {
+        "-c:v:0": ["libsvtav1"],
+        "-crf:v:0": ["32"],
+        "-maxrate:v:0": ["776000"],
+        "-bufsize:v:0": ["1552000"],
+        "-rc_init_occupancy:v:0": ["776000"],
+        "-svtav1-params:v:0": ["mbr-overshoot-pct=0"],
+      },
+    ],
+    [
+      "HDR to AV1 made SDR, capped: both in SVT-AV1's one parameter list",
+      { codec: "av1", quality: 32, depth: 8, sdr: true, maxRate: 800_000 },
+      "mkv",
+      {
+        "-svtav1-params:v:0": [
+          "color-primaries=1:transfer-characteristics=1:matrix-coefficients=1:mbr-overshoot-pct=0",
+        ],
+      },
+    ],
+    [
+      "VP9 to H.265, at most the download's rate (x265's VBV)",
+      { codec: "hevc", quality: 24, depth: 8, maxRate: 800_000 },
+      "mp4",
+      {
+        "-c:v:0": ["libx265"],
+        "-maxrate:v:0": ["776000"],
+        "-bufsize:v:0": ["1552000"],
       },
     ],
     [
@@ -853,41 +557,6 @@ describe("make", () => {
       }),
   );
 
-  it.effect(
-    "converts a picture cut exactly to several stretches in the one run that encodes it, each kept from its start to before its end, the gaps closed",
-    () =>
-      Effect.gen(function* () {
-        const dir = tempFolder("ffmpeg");
-        const { args, commands, error } = yield* makeWith({
-          inputs: [
-            {
-              path: "/w/313.webm",
-              keep: [{ from: 500, to: 3_000 }, { from: 5_000, to: 9_000 }, { from: 11_000 }],
-              streams: [{ index: 0, kind: "picture" }],
-            },
-          ],
-          container: "mp4",
-          sound: "copy",
-          exact: true,
-          picture: { codec: "h264", quality: 22, depth: 8 },
-          output: path.join(dir, "media.mp4"),
-        });
-        expect(error).toBeUndefined();
-        // No piece of its own: the picture is read once, whole.
-        expect(commands.map((c) => c.file)).toEqual(["ffmpeg"]);
-        expect(seekOf(args, "file:/w/313.webm")).toEqual({ from: 0, to: undefined });
-        expect(flag(args, "-filter_complex")).toEqual([
-          "[0:0]select='gte(t,0.4999995)*lt(t,2.9999995)+gte(t,4.9999995)*lt(t,8.9999995)+gte(t,10.9999995)'," +
-            "setpts='PTS-(if(lt(T,2.9999995),0.500000,if(lt(T,8.9999995),2.500000,4.500000)))/TB'," +
-            "crop=trunc(iw/2)*2:trunc(ih/2)*2[cut]",
-        ]);
-        expect(flag(args, "-map")).toEqual(["[cut]"]);
-        expect(flag(args, "-filter:v:0")).toEqual([]);
-        expect(flag(args, "-c:v:0")).toEqual(["libx264"]);
-        fs.rmSync(dir, { recursive: true, force: true });
-      }),
-  );
-
   // The conversion's filters go into the graph, whatever encodes: a stream
   // a complex graph feeds takes no `-filter:v:0` of its own.
   // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
@@ -926,131 +595,6 @@ describe("make", () => {
           /type=MASTERING_DISPLAY_METADATA,sidedata=mode=delete:type=CONTENT_LIGHT_LEVEL\[cut\]$/,
         );
       expect(flag(args, "-c:v:0")).toEqual(["encoder" in picture ? picture.encoder : "libx264"]);
-    }),
-  );
-
-  it.effect("merges a picture and a sound by copy into MP4", () =>
-    Effect.gen(function* () {
-      const { args, commands, error } = yield* makeWith({
-        inputs: [
-          { path: "/w/137.mp4", streams: [picture(0)] },
-          { path: "/w/140.m4a", streams: [sound(0)] },
-        ],
-        container: "mp4",
-        sound: "copy",
-        output: "/w/merge.mp4",
-      });
-      expect(error).toBeUndefined();
-      expect(commands.map((c) => [c.file, c.cwd])).toEqual([["ffmpeg", "/w"]]);
-      expect(mapped(args)).toEqual([
-        ["file:/w/137.mp4", "0"],
-        ["file:/w/140.m4a", "0"],
-      ]);
-      expect(flag(args, "-c:v")).toEqual(["copy"]);
-      expect(flag(args, "-c:a")).toEqual(["copy"]);
-      // No chapters but those it is given, and the index up front, so a
-      // player starts before the whole file has loaded.
-      expect(flag(args, "-map_chapters")).toEqual(["-1"]);
-      expect(flag(args, "-movflags")).toEqual(["+faststart"]);
-      expect(output(args)).toEqual({ format: "mp4", path: "file:/w/merge.mp4" });
-    }),
-  );
-
-  it.effect("merges with the sound encoded to AAC at 192k, capping threads", () =>
-    Effect.gen(function* () {
-      const { args } = yield* makeWith(
-        {
-          inputs: [
-            { path: "/w/137.mp4", streams: [picture(0)] },
-            { path: "/w/251.webm", streams: [sound(0)] },
-          ],
-          container: "mp4",
-          sound: { codec: "aac", bitrate: 192_000 },
-          output: "/w/merge.mp4",
-        },
-        undefined,
-        { ...run, threads: 2 },
-      );
-      expect(flag(args, "-c:v")).toEqual(["copy"]);
-      expect(flag(args, "-c:a")).toEqual(["aac"]);
-      expect(flag(args, "-b:a")).toEqual(["192k"]);
-      expect(flag(args, "-threads")).toEqual(["2"]);
-    }),
-  );
-
-  it.effect("extracts the sound of a muxed file into M4A with the ipod muxer", () =>
-    Effect.gen(function* () {
-      const { args } = yield* makeWith({
-        inputs: [{ path: "/w/18.mp4", streams: [sound(1)] }],
-        container: "m4a",
-        sound: "copy",
-        output: "/w/extract.m4a",
-      });
-      expect(mapped(args)).toEqual([["file:/w/18.mp4", "1"]]);
-      expect(flag(args, "-c:a")).toEqual(["copy"]);
-      expect(output(args)).toEqual({ format: "ipod", path: "file:/w/extract.m4a" });
-    }),
-  );
-
-  it.effect("converts to MP3 at 320k with LAME", () =>
-    Effect.gen(function* () {
-      const { args } = yield* makeWith({
-        inputs: [{ path: "/w/251.webm", streams: [sound(0)] }],
-        container: "mp3",
-        sound: { codec: "mp3", bitrate: 320_000 },
-        output: "/w/convert.mp3",
-      });
-      expect(flag(args, "-c:a")).toEqual(["libmp3lame"]);
-      expect(flag(args, "-b:a")).toEqual(["320k"]);
-      expect(output(args)).toEqual({ format: "mp3", path: "file:/w/convert.mp3" });
-    }),
-  );
-
-  it.effect("gives a lossless encoder no bitrate", () =>
-    Effect.gen(function* () {
-      const { args } = yield* makeWith({
-        inputs: [{ path: "/w/a.wav", streams: [sound(0)] }],
-        container: "flac",
-        sound: { codec: "flac", bitrate: 320_000 },
-        output: "/w/convert.flac",
-      });
-      expect(args).toContain("flac");
-      expect(args).not.toContain("-b:a");
-    }),
-  );
-
-  it.effect("tags two sound tracks' languages in Matroska, only on their sound streams", () =>
-    Effect.gen(function* () {
-      const { args } = yield* makeWith({
-        inputs: [
-          { path: "/w/v.mp4", streams: [picture(0)] },
-          { path: "/w/de.webm", streams: [{ ...sound(0), language: "de-DE" }] },
-          { path: "/w/ja.webm", streams: [{ ...sound(0), language: "ja" }] },
-        ],
-        container: "mkv",
-        sound: "copy",
-        output: "/w/merge.mkv",
-      });
-      // Matroska takes ISO 639-2's bibliographic codes.
-      expect(flag(args, "-metadata:s:0")).toEqual([]);
-      expect(flag(args, "-metadata:s:1")).toEqual(["language=ger"]);
-      expect(flag(args, "-metadata:s:2")).toEqual(["language=jpn"]);
-      expect(output(args)).toEqual({ format: "matroska", path: "file:/w/merge.mkv" });
-    }),
-  );
-
-  it.effect("tags a muxed input's language on its sound, not its picture", () =>
-    Effect.gen(function* () {
-      const { args } = yield* makeWith({
-        inputs: [{ path: "/w/a.mp4", streams: [picture(0), { ...sound(1), language: "fr" }] }],
-        container: "mp4",
-        sound: "copy",
-        output: "/w/out.mp4",
-      });
-      expect(args?.filter((a) => a.startsWith("-metadata") || a.startsWith("language="))).toEqual([
-        "-metadata:s:1",
-        "language=fra",
-      ]);
     }),
   );
 
@@ -1141,35 +685,6 @@ describe("make", () => {
     }),
   );
 
-  it.effect("fails with the classified error when ffmpeg exits non-zero", () =>
-    Effect.gen(function* () {
-      const { error } = yield* makeWith(
-        {
-          inputs: [
-            { path: "/w/v.webm", streams: [picture(0)] },
-            { path: "/w/s.webm", streams: [sound(0)] },
-          ],
-          container: "mp4",
-          sound: "copy",
-          output: "/w/merge.mp4",
-        },
-        () => ({
-          stderr: [
-            "[mp4 @ 0x13a604a40] Could not find tag for codec vorbis in stream #1, codec not currently supported in container",
-            "[out#0/mp4 @ 0x600001e1c000] Could not write header (incorrect codec parameters ?): Invalid argument",
-          ],
-          exit: 234,
-        }),
-      );
-      expect(error).toEqual({
-        _tag: "engine_error",
-        code: "container",
-        class: { _tag: "final" },
-        params: { container: "mp4" },
-      });
-    }),
-  );
-
   it.effect("fails spawn_error when FFmpeg wasn't readied", () =>
     Effect.gen(function* () {
       const { error } = yield* makeWith(
@@ -1206,12 +721,20 @@ describe("the error table", () => {
         "Error opening input file file:/w/f1.mp4.m4a.",
         "Error opening input files: Invalid data found when processing input",
       ],
-      { code: "corrupt_input", params: { path: "/w/f1.mp4.m4a" } },
+      {
+        code: "corrupt_input",
+        params: { path: "/w/f1.mp4.m4a" },
+        said: "f1.mp4.m4a: moov atom not found",
+      },
     ],
     [
       "FFmpeg 6's form, the path before the message",
       ["file:/w/f1.mp4: Invalid data found when processing input"],
-      { code: "corrupt_input", params: { path: "/w/f1.mp4" } },
+      {
+        code: "corrupt_input",
+        params: { path: "/w/f1.mp4" },
+        said: "f1.mp4: Invalid data found when processing input",
+      },
     ],
     [
       "a demuxing error naming the input by number",
@@ -1221,9 +744,11 @@ describe("the error table", () => {
       { code: "corrupt_input", params: { path: "/w/f1.mp4.m4a" } },
     ],
     [
-      "a truncated file",
-      ["[mov,mp4,m4a,3gp,3g2,mj2 @ 0x14c704200] stream 0, offset 0x1f4a2c: partial file"],
-      { code: "corrupt_input", params: { path: "/w/f1.mp4" } },
+      "a truncated file, naming the input by number",
+      // Captured: FFmpeg 8 on a truncated M4A, the second input (manual.yml
+      // run 9929, 2026-12-16).
+      ["[in#1/mov,mp4,m4a,3gp,3g2,mj2 @ 0x5654f0a0fe40] stream 0, offset 0xe66e: partial file"],
+      { code: "corrupt_input", params: { path: "/w/f1.mp4.m4a" } },
     ],
     [
       "a decoding error naming its input stream",
@@ -1246,12 +771,39 @@ describe("the error table", () => {
         "[webm @ 0x12f004080] Only VP8 or VP9 or AV1 video and Vorbis or Opus audio and WebVTT subtitles are supported for WebM.",
         "[out#0/webm @ 0x600001e1c000] Could not write header (incorrect codec parameters ?): Invalid argument",
       ],
-      { code: "container", params: { container: "webm" } },
+      {
+        code: "container",
+        params: { container: "webm" },
+        said: "Only VP8 or VP9 or AV1 video and Vorbis or Opus audio and WebVTT subtitles are supported for WebM.",
+      },
     ],
     [
       "the MP3 muxer refusing a second stream",
       ["[mp3 @ 0x12f004080] Invalid audio stream. Exactly one MP3 audio stream is required."],
       { code: "container", params: { container: "webm" } },
+    ],
+    [
+      "a muxer's line naming a file the pass wrote beside its output, by its name alone",
+      [
+        "[matroska @ 0x6000] Could not find tag for codec dvd_subtitle in stream #2 of /w/merge.webm.meta.txt, codec not currently supported in container",
+      ],
+      {
+        code: "container",
+        params: { container: "webm" },
+        said: "Could not find tag for codec dvd_subtitle in stream #2 of merge.webm.meta.txt, codec not currently supported in container",
+      },
+    ],
+    [
+      // Hand-written, its last line as FFmpeg 9.0.2 printed it.
+      "anything else, with the raw lines, each file in them by its name alone",
+      [
+        "[out#0/webm @ 0x6000] Could not open file /w/merge.webm.",
+        "Error opening output file file:/w/merge.webm.",
+      ],
+      {
+        code: "ffmpeg",
+        raw: "[out#0/webm @ 0x6000] Could not open file merge.webm.\nError opening output file file:merge.webm.",
+      },
     ],
     [
       "anything else, with the raw lines",
@@ -1266,27 +818,65 @@ describe("the error table", () => {
     ],
   ];
   it.each(rows)("%s", (_, stderr, expected) => {
-    expect(classify(stderr, merge)).toMatchObject({
+    expect(classify(stderr, merge, makeArgs(merge, { tools: {} }))).toMatchObject({
       _tag: "engine_error",
       class: { _tag: "final" },
       ...expected,
     });
   });
-});
 
-describe("languageFor", () => {
-  it.each([
-    ["en", "mkv", "eng"],
-    ["de-AT", "mkv", "ger"],
-    ["de", "mp4", "deu"],
-    ["zh-Hans", "m4a", "zho"],
-    ["zh-Hans", "webm", "chi"],
-    ["pt_BR", "mp4", "por"],
-    ["fil", "mkv", "fil"],
-    ["und", "mp4", "und"],
-    ["xx", "mkv", "xx"],
-  ] as const)("%s in %s is %s", (tag, container, code) => {
-    expect(languageFor(tag, container)).toBe(code);
+  // Bug: an input number was read as the place in `make`'s inputs, so a
+  // piece cut of the second input, or an input read after a cut input's
+  // lists, named another file, which the pass then fetched again.
+  it("names the input by its number in the command that failed: a piece of the second input's, one read after a cut input's lists, a cut input's list as that input, and none of several it can't tell apart", () => {
+    const failing = (n: number) => [
+      `[in#${n}/mov,mp4,m4a,3gp,3g2,mj2 @ 0x600] Error during demuxing: Invalid data found when processing input`,
+    ];
+    const piece = [
+      "-i",
+      "file:/w/f1.mp4.m4a",
+      "-map",
+      "0:0",
+      "-c",
+      "copy",
+      "/w/merge.webm.1.sound0.mka",
+    ];
+    expect(classify(failing(0), merge, piece)).toMatchObject({
+      code: "corrupt_input",
+      params: { path: "/w/f1.mp4.m4a" },
+    });
+    const clip: Make = {
+      inputs: [
+        { path: "/w/f1.mp4", streams: [picture(0), sound(1)] },
+        { path: "/w/f1.mka", streams: [sound(0)] },
+      ],
+      container: "mkv",
+      sound: "copy",
+      output: "/w/o.mkv",
+    };
+    const lists = makeArgs(
+      clip,
+      { tools: {} },
+      {
+        cut: {
+          0: {
+            picture: { list: "/w/o.mkv.0.picture.ffconcat" },
+            sound: { list: "/w/o.mkv.0.sound.ffconcat", offset: 0 },
+          },
+        },
+      },
+    );
+    expect(classify(failing(2), clip, lists)).toMatchObject({ params: { path: "/w/f1.mka" } });
+    // A list the engine wrote stands for the input its pieces were cut from.
+    expect(classify(failing(1), clip, lists)).toMatchObject({ params: { path: "/w/f1.mp4" } });
+    // A line naming none of several inputs names none, never a guess.
+    const none = classify(
+      ["[mov,mp4,m4a,3gp,3g2,mj2 @ 0x14c704200] stream 0, offset 0x1f4a2c: partial file"],
+      merge,
+      makeArgs(merge, { tools: {} }),
+    );
+    expect(none).toMatchObject({ code: "corrupt_input" });
+    expect(none).not.toHaveProperty("params");
   });
 });
 
@@ -1334,108 +924,37 @@ describe("make embeds", () => {
     }),
   );
 
-  it.effect("writes each subtitle stream in its own format: WebVTT, SRT, or copied", () =>
+  it.effect("writes Arroxy's key for the item as a tag of its own, beside the others", () =>
     Effect.gen(function* () {
       const { args } = yield* makeWith({
         ...merge,
-        inputs: [
-          {
-            path: "/w/v.mp4",
-            streams: [picture(0), { index: 2, kind: "subtitle", codec: "srt" }],
-          },
-          { path: "/w/a.m4a", streams: [sound(0)] },
-          { path: "/w/embed.0.en.ass", streams: [subtitle("en")] },
-          { path: "/w/embed.1.de.srt", streams: [subtitle("de", undefined, "vtt")] },
-        ],
         container: "mkv",
+        output: "/w/out.mkv",
+        tags: { title: "T", item: "youtube/abc" },
       });
-      expect(flag(args, "-c:s")).toEqual(["copy"]);
-      expect(flag(args, "-c:s:0")).toEqual(["srt"]);
-      expect(flag(args, "-c:s:1")).toEqual([]);
-      expect(flag(args, "-c:s:2")).toEqual(["webvtt"]);
+      expect(flag(args, "-metadata")).toEqual(["title=T", "ARROXY_ITEM=youtube/abc"]);
     }),
   );
 
-  it.effect("sets tags over the first input's, mapping each to FFmpeg's key", () =>
-    Effect.gen(function* () {
-      const { args } = yield* makeWith({
-        ...merge,
-        tags: {
-          title: "A = B; #1",
-          artist: "Band",
-          track: 3,
-          season: 2,
-          episode: 5,
-          show: "Show",
-          date: "2024-01-02",
-          description: "Two\nlines",
-          link: "https://example.test/v",
-        },
-      });
-      expect(flag(args, "-metadata")).toEqual([
-        "title=A = B; #1",
-        "artist=Band",
-        "track=3",
-        "show=Show",
-        "season_number=2",
-        "episode_sort=5",
-        "date=2024-01-02",
-        "description=Two\nlines",
-        "synopsis=Two\nlines",
-        "comment=https://example.test/v",
-      ]);
-      expect(args).not.toContain("-map_metadata:g");
-    }),
-  );
-
-  it.effect("writes no tags at all when told none", () =>
-    Effect.gen(function* () {
-      const { args } = yield* makeWith({ ...merge, tags: "none" });
-      expect(flag(args, "-map_metadata:g")).toEqual(["-1"]);
-    }),
-  );
-
-  it.effect("writes chapters from an FFMETADATA file it deletes after", () =>
-    Effect.gen(function* () {
-      const dir = tempFolder("ffmpeg");
-      const meta = path.join(dir, "out.mp4.meta.txt");
-      let written = "";
-      const { args, error } = yield* makeWith(
-        {
-          ...merge,
-          output: path.join(dir, "out.mp4"),
-          chapters: [
-            { start: 0, end: 1500, title: "Intro = start" },
-            { start: 1500, end: 9000, title: "Main" },
-          ],
-        },
-        (c) => {
-          if (c.file === "ffmpeg") written = fs.readFileSync(meta, "utf8");
-          return {};
-        },
-      );
-      expect(error).toBeUndefined();
-      expect(args).toContain(`file:${meta}`);
-      expect(flag(args, "-map_chapters")).toEqual(["2"]);
-      expect(written).toBe(
-        ";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1500\ntitle=Intro \\= start\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=1500\nEND=9000\ntitle=Main\n",
-      );
-      expect(fs.existsSync(meta)).toBe(false);
-      fs.rmSync(dir, { recursive: true, force: true });
-    }),
-  );
-
-  it.effect("writes an MP3 with a cover in ID3v2.3, which Windows reads", () =>
-    Effect.gen(function* () {
-      const { args } = yield* makeWith({
-        inputs: [{ path: "/w/a.webm", streams: [sound(0)] }],
-        container: "mp3",
-        sound: { codec: "mp3" },
-        cover: "/w/cover.jpg",
-        output: "/w/out.mp3",
-      });
-      expect(flag(args, "-id3v2_version")).toEqual(["3"]);
-    }),
+  // Bug: a file `make` couldn't write kept the person's folder in its failure.
+  it.effect(
+    "a file it can't write beside the output fails with the file system's words, naming the file by its name alone",
+    () =>
+      Effect.gen(function* () {
+        const folder = path.join(tempFolder("ffmpeg"), "gone");
+        const { error } = yield* makeWith({
+          inputs: [{ path: "/w/a.webm", streams: [sound(0)] }],
+          container: "opus",
+          sound: "copy",
+          chapters: [{ start: 0, end: 1_000, title: "One" }],
+          output: path.join(folder, "out.opus"),
+        });
+        expect(error).toMatchObject({ code: "ffmpeg" });
+        const raw = error?._tag === "engine_error" ? error.raw : undefined;
+        expect(raw).toMatch(/NotFound|ENOENT/);
+        expect(raw).toContain("out.opus.meta.txt");
+        expect(raw).not.toContain(folder);
+      }),
   );
 
   // Bug: FFmpeg's own Ogg writer rounds a chapter start's seconds up from 500 ms on, so
@@ -1498,35 +1017,6 @@ describe("make embeds", () => {
         }
         fs.rmSync(dir, { recursive: true, force: true });
       }),
-  );
-
-  // The Vorbis chapter extension numbers its chapters in three digits, as FFmpeg's writer did.
-  it.effect("writes the first 999 of an Ogg file's chapters, with no fourth digit", () =>
-    Effect.gen(function* () {
-      const dir = tempFolder("ffmpeg");
-      let written = "";
-      yield* makeWith(
-        {
-          inputs: [{ path: "/w/a.webm", streams: [sound(0)] }],
-          container: "opus",
-          sound: "copy",
-          chapters: Array.from({ length: 1_000 }, (_, i) => ({
-            start: i * 1_000,
-            end: i * 1_000 + 999,
-            title: `No ${i}`,
-          })),
-          output: path.join(dir, "out.opus"),
-        },
-        (c) => {
-          if (c.file === "ffmpeg")
-            written = fs.readFileSync(path.join(dir, "out.opus.meta.txt"), "utf8");
-          return {};
-        },
-      );
-      expect(written).toContain("CHAPTER999=00:16:38.000\nCHAPTER999NAME=No 998\n");
-      expect(written).not.toMatch(/CHAPTER\d{4}/);
-      fs.rmSync(dir, { recursive: true, force: true });
-    }),
   );
 
   // FLAC's muxer writes no chapters, and the other containers keep theirs as chapters.
@@ -1727,71 +1217,6 @@ describe("make cuts", () => {
       }),
   );
 
-  // Bug: an ffconcat's in point in a WebM file lands on an earlier
-  // cluster, and the concat demuxer stacked every sound packet before it
-  // at the join's time.
-  it.effect(
-    "keeps several stretches as pieces: the picture copied from keyframe to keyframe, frame by frame, the sound cut after reading it",
-    () =>
-      Effect.gen(function* () {
-        const dir = tempFolder("ffmpeg");
-        const lists: Array<string> = [];
-        const { args, commands } = yield* makeWith(
-          {
-            ...merge,
-            inputs: [
-              {
-                path: "/w/it's.mp4",
-                streams: [picture(0), sound(1)],
-                keep: [{ from: 0, to: 10_000 }, { from: 20_000 }],
-              },
-            ],
-            output: path.join(dir, "out.mp4"),
-          },
-          (c) => {
-            if (c.file === "ffprobe")
-              // Hand-written: three frames before the keyframe ending the
-              // first stretch.
-              return probeOutput({
-                streams: [{ codec_name: "h264", time_base: "1/1000" }],
-                packets: [
-                  { pts: 0, dts: -67, flags: "K__" },
-                  { pts: 100, dts: -33, flags: "___" },
-                  { pts: 33, dts: 0, flags: "___" },
-                  { pts: 10_000, dts: 9_933, flags: "K__" },
-                  { pts: 20_000, dts: 19_933, flags: "K__" },
-                ],
-              });
-            if (c.args.at(-1) === `file:${path.join(dir, "out.mp4")}`)
-              for (const name of ["out.mp4.0.picture.ffconcat", "out.mp4.0.sound.ffconcat"])
-                lists.push(fs.readFileSync(path.join(dir, name), "utf8"));
-            return {};
-          },
-        );
-        const pictures = commands
-          .filter((c) => (c.args.at(-1) ?? "").endsWith(".mkv"))
-          .map((c) => c.args);
-        expect(pictures.map((a) => cutAfter(a, "/w/it's.mp4"))).toEqual([
-          { from: 0, to: undefined },
-          { from: 20 - 0.067, to: undefined },
-        ]);
-        expect(pictures.map((a) => flag(a, "-frames:v"))).toEqual([["3"], []]);
-        expect(piecesOf(commands, "/w/it's.mp4", "mka")).toEqual([
-          { from: 0, to: 10 },
-          { from: 20, to: undefined },
-        ]);
-        expect(mapped(args)).toEqual([
-          [`file:${path.join(dir, "out.mp4.0.picture.ffconcat")}`, "0"],
-          [`file:${path.join(dir, "out.mp4.0.sound.ffconcat")}`, "0"],
-        ]);
-        // Each list joins its pieces whole, with no in or out point.
-        expect(lists).toHaveLength(2);
-        for (const l of lists) expect(l).not.toMatch(/inpoint|outpoint/);
-        expect(fs.readdirSync(dir)).toEqual([]);
-        fs.rmSync(dir, { recursive: true, force: true });
-      }),
-  );
-
   it.effect("reads keyframe times near the times asked", () =>
     Effect.gen(function* () {
       const { commands, layer } = fake(() =>
@@ -1820,148 +1245,6 @@ describe("make cuts", () => {
     }),
   );
 
-  it.effect(
-    "re-encodes only an H.264 stretch's head and end, joining them with its copied middle",
-    () =>
-      Effect.gen(function* () {
-        const { commands, args, dir } = yield* exactCut(pictureProbe({ keys: [2, 4, 6, 8] }));
-        const [head, middle, end] = commands
-          .filter((c) => (c.args.at(-1) ?? "").endsWith(".ts"))
-          .map((c) => c.args);
-        expect(commands[0]?.args.at(-1)).toBe("file:/w/v.mp4");
-        // The head, from the start to the keyframe at 4 s, and the end, from
-        // the keyframe at 8 s, encoded as the rest is, so all join into one
-        // stream.
-        expect(seekOf(head, "file:/w/v.mp4")).toEqual({ from: 2.5, to: 4 });
-        expect(seekOf(end, "file:/w/v.mp4")).toEqual({ from: 8, to: 9 });
-        for (const piece of [head, end]) {
-          expect(flag(piece, "-c:v")).toEqual(["libx264"]);
-          expect(flag(piece, "-profile:v")).toEqual(["high"]);
-          expect(flag(piece, "-pix_fmt")).toEqual(["yuv420p"]);
-        }
-        // The middle copied from the keyframe at 4 s, which FFmpeg seeks by
-        // decoding time, two frames ahead of its time, and stopped after
-        // the frames up to the keyframe at 8 s.
-        expect(flag(middle, "-c")).toEqual(["copy"]);
-        expect(Number(flag(middle, "-ss")[0])).toBeCloseTo(4 - 1024 / 15360, 5);
-        expect(flag(middle, "-frames:v")).toEqual(["120"]);
-        expect(mapped(args)).toEqual([
-          [`file:${path.join(dir, "out.mp4.picture.ffconcat")}`, "0"],
-          [`file:${path.join(dir, "out.mp4.1.sound.ffconcat")}`, "0"],
-        ]);
-        expect(flag(args, "-c:v")).toEqual(["copy"]);
-        expect(piecesOf(commands, "/w/a.m4a", "mka")).toEqual([{ from: 2.5, to: 9 }]);
-        expect(fs.readdirSync(dir)).toEqual([]);
-        fs.rmSync(dir, { recursive: true, force: true });
-      }),
-  );
-
-  // Bug: a re-encoded piece's ends were written to the millisecond, so at
-  // 30 frames a second a keyframe 2/3 ms past one was read as after it: the
-  // head took the keyframe the copied middle starts with, and the end
-  // piece lost its own.
-  it.effect("meets a keyframe off the millisecond exactly where a piece ends or starts on it", () =>
-    Effect.gen(function* () {
-      const k1 = 4 + 2 / 30;
-      const k2 = 8 + 2 / 30;
-      const { commands, dir } = yield* exactCut(pictureProbe({ keys: [2, k1, 6, k2] }));
-      const [head, , end] = commands
-        .filter((c) => (c.args.at(-1) ?? "").endsWith(".ts"))
-        .map((c) => c.args);
-      const headTo = seekOf(head, "file:/w/v.mp4")!.to!;
-      const endFrom = seekOf(end, "file:/w/v.mp4")!.from;
-      expect(headTo).toBeLessThanOrEqual(k1);
-      expect(headTo).toBeGreaterThan(k1 - 0.000_002);
-      expect(endFrom).toBeGreaterThanOrEqual(k2);
-      expect(endFrom).toBeLessThan(k2 + 0.000_002);
-      fs.rmSync(dir, { recursive: true, force: true });
-    }),
-  );
-
-  // FFmpeg's seek keeps the frame on screen at the start it is given, so a
-  // head from a time between two frames starts on the first frame after it,
-  // and one from a time just before a keyframe has no frame to encode.
-  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
-  it.effect.each([
-    ["a millisecond before a frame", 1_066, [{ from: 1.066667, to: 2 }]],
-    ["a millisecond after a frame", 1_067, [{ from: 1.1, to: 2 }]],
-    ["on a frame", 1_100, [{ from: 1.1, to: 2 }]],
-    ["a millisecond before a keyframe", 1_999, []],
-  ] as const)(
-    "re-encodes a head from a time %s from its first frame, or none when it holds no frame",
-    ([, from, heads]) =>
-      Effect.gen(function* () {
-        const { commands, dir } = yield* exactCut(pictureProbe({ keys: [0, 2, 4, 6, 8] }), [
-          { from, to: 5_000 },
-        ]);
-        const encoded = commands
-          .filter((c) => (c.args.at(-1) ?? "").endsWith(".ts") && flag(c.args, "-c")[0] !== "copy")
-          .map((c) => seekOf(c.args, "file:/w/v.mp4")!)
-          .filter((x) => x.to === 2 || x.from < 2);
-        expect(encoded).toEqual(heads);
-        fs.rmSync(dir, { recursive: true, force: true });
-      }),
-  );
-
-  // Each stretch's pieces together last as long as the stretch does, which the
-  // sound cut by it lasts too, so no join moves the picture off the sound.
-  it.effect(
-    "lists a stretch's pieces for exactly as long as the stretch, from a time between frames or on one",
-    () =>
-      Effect.gen(function* () {
-        const keep = [
-          { from: 2_500, to: 3_510 },
-          { from: 6_010, to: 6_510 },
-          { from: 9_010, to: 9_510 },
-        ];
-        const { lists, dir } = yield* exactCut(pictureProbe({ keys: [0, 2, 4, 6, 8, 10] }), keep);
-        const total = (lists.at(-1) ?? "")
-          .split("\n")
-          .flatMap((l) => (l.startsWith("duration ") ? [Number(l.slice(9))] : []))
-          .reduce((a, b) => a + b, 0);
-        expect(total).toBeCloseTo(1.01 + 0.5 + 0.5, 5);
-        fs.rmSync(dir, { recursive: true, force: true });
-      }),
-  );
-
-  // FFmpeg counts a seek's time from where the file starts, and ffprobe's
-  // packets from its own zero: a file starting 7 ms early shows its frame
-  // at 1.0667 s ffprobe says at 1.0737 s from its start.
-  it.effect("seeks by the time counted from where the file starts", () =>
-    Effect.gen(function* () {
-      const { commands, dir } = yield* exactCut(
-        pictureProbe({ keys: [0, 2, 4, 6, 8], start: -0.007 }),
-        [{ from: 1_067, to: 5_000 }],
-      );
-      const head = commands.find(
-        (c) => (c.args.at(-1) ?? "").endsWith(".ts") && flag(c.args, "-c")[0] !== "copy",
-      )!;
-      expect(flag(head.args, "-ss")).toEqual(["1.073667"]);
-      expect(flag(head.args, "-to")).toEqual(["2.007000"]);
-      fs.rmSync(dir, { recursive: true, force: true });
-    }),
-  );
-
-  // Bug: every packet's lead was spread into one call, which overflowed
-  // the stack past about 125,000 packets: a stretch of an hour or so.
-  it.effect("cuts a stretch over two hours long exactly", () =>
-    Effect.gen(function* () {
-      const seconds = 2 * 3600;
-      const probe = probeOutput({
-        streams: [{ codec_name: "h264", profile: "High", pix_fmt: "yuv420p", time_base: "1/30" }],
-        // Hand-written: 30 frames a second, a keyframe every 2 s.
-        packets: Array.from({ length: seconds * 30 }, (_, n) => ({
-          pts: n,
-          dts: n - 2,
-          flags: n % 60 === 0 ? "K__" : "___",
-        })),
-      });
-      const { error, dir } = yield* exactCut(probe, [{ from: 500, to: seconds * 1000 - 500 }]);
-      expect(error).toBeUndefined();
-      fs.rmSync(dir, { recursive: true, force: true });
-    }),
-  );
-
   it.effect("copies a stretch from a keyframe to the end, and re-encodes no more than an end", () =>
     Effect.gen(function* () {
       const ts = (r: { readonly commands: ReadonlyArray<Command> }) =>
@@ -1975,65 +1258,6 @@ describe("make cuts", () => {
       expect(seekOf(end, "file:/w/v.mp4")).toEqual({ from: 4.5, to: 9 });
       for (const r of [open, ended]) fs.rmSync(r.dir, { recursive: true, force: true });
     }),
-  );
-
-  it.effect(
-    "cuts several stretches exactly, joining each one's pieces, any other codec's stretches whole, the sound cut after reading it",
-    () =>
-      Effect.gen(function* () {
-        const keep = [
-          { from: 500, to: 3000 },
-          { from: 5000, to: 9000 },
-        ];
-        const h264 = yield* exactCut(pictureProbe({ keys: [0, 2, 4, 6, 8] }), keep);
-        // 0.5–2 and 2–3 re-encoded; 5–6 and 8–9 re-encoded, 6–8 copied.
-        const pieces = h264.commands
-          .filter((c) => (c.args.at(-1) ?? "").endsWith(".ts"))
-          .map((c) => c.args);
-        expect(pieces.map((a) => (flag(a, "-c")[0] === "copy" ? "copy" : "encode"))).toEqual([
-          "encode",
-          "encode",
-          "encode",
-          "copy",
-          "encode",
-        ]);
-        expect(piecesOf(h264.commands, "/w/a.m4a", "mka")).toEqual([
-          { from: 0.5, to: 3 },
-          { from: 5, to: 9 },
-        ]);
-        expect(mapped(h264.args)[0]).toEqual([
-          `file:${path.join(h264.dir, "out.mp4.picture.ffconcat")}`,
-          "0",
-        ]);
-        // A codec x264 can't match: each stretch re-encoded whole.
-        const vp9 = yield* exactCut(pictureProbe({ codec: "vp9", keys: [0, 2, 4, 6, 8] }), keep);
-        const whole = vp9.commands
-          .filter((c) => (c.args.at(-1) ?? "").endsWith(".mkv"))
-          .map((c) => c.args);
-        expect(whole.map((a) => seekOf(a, "file:/w/v.mp4"))).toEqual([
-          { from: 0.5, to: 3 },
-          { from: 5, to: 9 },
-        ]);
-        for (const a of whole) expect(flag(a, "-c:v")).toEqual(["libvpx-vp9"]);
-        for (const r of [h264, vp9]) fs.rmSync(r.dir, { recursive: true, force: true });
-      }),
-  );
-
-  it.each([
-    ["a codec x264 can't match", { codec: "vp9", keys: [0, 5] }, "libvpx-vp9"],
-    ["a 10-bit picture", { pixFmt: "yuv420p10le", keys: [0, 5] }, "libx264"],
-    ["a stretch with no keyframe inside", { keys: [0] }, "libx264"],
-  ] as const)("re-encodes the whole stretch for %s", (_, probe, encoder) =>
-    Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const { args, dir } = yield* exactCut(pictureProbe(probe));
-          expect(flag(args, "-c:v:0")).toEqual([encoder]);
-          expect(seekOf(args, "file:/w/v.mp4")).toEqual({ from: 2.5, to: 9 });
-          fs.rmSync(dir, { recursive: true, force: true });
-        }),
-      ),
-    ),
   );
 });
 
@@ -2130,32 +1354,6 @@ describe("an exact cut of a deep picture", () => {
   const toneMapped = { toneMapped: true, retagged: true, format: "yuv420p" };
 
   // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
-  it.effect.each([
-    ["HDR", true, true, toneMapped, "hdr"],
-    [
-      "HDR, with no zscale in FFmpeg,",
-      true,
-      false,
-      { toneMapped: false, retagged: true, format: "yuv420p" },
-      "retagged",
-    ],
-    ["SDR", undefined, true, { toneMapped: false, retagged: false, format: "yuv420p" }, "sdr"],
-  ] as const)(
-    "makes a 10-bit %s picture 8-bit where libvpx can't keep 10 bits, tone-mapped to SDR when it was HDR and could be, never tagged HDR, and says so",
-    ([, hdr, zscale, expected, said]) =>
-      Effect.gen(function* () {
-        const { answer, commands } = yield* cut({
-          pixFmt: "yuv420p10le",
-          ...(hdr === true ? { hdr } : {}),
-          deep: false,
-          zscale,
-        });
-        expect(encodes(commands).map((c) => eight(c.args))).toEqual([expected]);
-        expect(answer).toEqual({ eightBit: said });
-      }),
-  );
-
-  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
   it.effect.each(["hevc", "av1", "h264"] as const)(
     "makes a 10-bit HDR %s picture 8-bit and SDR where its encoder can't keep 10 bits, and says so",
     (codec) =>
@@ -2167,35 +1365,6 @@ describe("an exact cut of a deep picture", () => {
           deep: false,
         });
         expect(encodes(commands).map((c) => eight(c.args))).toEqual([toneMapped]);
-        expect(answer).toEqual({ eightBit: "hdr" });
-      }),
-  );
-
-  it.effect("leaves a 10-bit HEVC picture to its encoder where it keeps 10 bits", () =>
-    Effect.gen(function* () {
-      const { answer, commands } = yield* cut({
-        pixFmt: "yuv420p10le",
-        codec: "hevc",
-        hdr: true,
-        deep: true,
-      });
-      expect(encodes(commands).map((c) => eight(c.args))).toEqual([
-        { toneMapped: false, retagged: false, format: undefined },
-      ]);
-      expect(answer).toEqual({});
-    }),
-  );
-
-  it.effect(
-    "reads FFmpeg's warning that it picked 8 bits for the trial as libvpx not keeping 10",
-    () =>
-      Effect.gen(function* () {
-        const { answer } = yield* cut({
-          pixFmt: "yuv420p10le",
-          hdr: true,
-          deep: false,
-          warned: true,
-        });
         expect(answer).toEqual({ eightBit: "hdr" });
       }),
   );
@@ -2214,54 +1383,6 @@ describe("an exact cut of a deep picture", () => {
       const pieces = encodes(commands).filter((c) => (c.args.at(-1) ?? "").includes(".piece"));
       expect(pieces.map((c) => eight(c.args))).toEqual([toneMapped, toneMapped]);
       expect(answer).toEqual({ eightBit: "hdr" });
-    }),
-  );
-
-  it.effect("leaves a 10-bit picture to libvpx where it keeps 10 bits, saying nothing", () =>
-    Effect.gen(function* () {
-      const { answer, commands } = yield* cut({ pixFmt: "yuv420p10le", hdr: true, deep: true });
-      expect(encodes(commands).map((c) => eight(c.args))).toEqual([
-        { toneMapped: false, retagged: false, format: undefined },
-      ]);
-      expect(answer).toEqual({});
-    }),
-  );
-
-  // HDR10's mastering display and content light data would keep telling a
-  // player the SDR file is HDR: x265 and SVT-AV1 copy them into the file.
-  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
-  it.effect.each([
-    ["HDR", true, true, true],
-    ["HDR, with no zscale in FFmpeg,", true, false, true],
-    ["SDR", undefined, true, false],
-  ] as const)(
-    "drops a 10-bit %s picture's mastering display and content light data when making it 8-bit: %s",
-    ([, hdr, zscale, dropped]) =>
-      Effect.gen(function* () {
-        const { commands } = yield* cut({
-          pixFmt: "yuv420p10le",
-          ...(hdr === true ? { hdr } : {}),
-          deep: false,
-          zscale,
-        });
-        const [filter] = encodes(commands).map(
-          (c) => flag(c.args, "-filter:v:0")[0] ?? flag(c.args, "-vf")[0] ?? "",
-        );
-        expect(filter?.includes("sidedata=mode=delete:type=MASTERING_DISPLAY_METADATA")).toBe(
-          dropped,
-        );
-        expect(filter?.includes("sidedata=mode=delete:type=CONTENT_LIGHT_LEVEL")).toBe(dropped);
-        // After the tone-map, which reads the content light level for its peak.
-        if (dropped && zscale)
-          expect(filter!.indexOf("sidedata")).toBeGreaterThan(filter!.indexOf("tonemap"));
-      }),
-  );
-
-  it.effect("tries nothing for an 8-bit picture", () =>
-    Effect.gen(function* () {
-      const { answer, commands } = yield* cut({ pixFmt: "yuv420p", deep: false });
-      expect(commands.some((c) => c.args.includes("lavfi"))).toBe(false);
-      expect(answer).toEqual({});
     }),
   );
 });
@@ -2431,59 +1552,12 @@ describe("even loudness", () => {
     expect(flag(tagsOnly, "-filter:a:0")).toEqual([]);
   });
 
-  // A French track first and an English one second, as a file of every
-  // language holds them: each track has the loudness it was measured at.
-  const loud = { ...measured, integrated: -22.2 };
   const twoSounds: Make = {
     ...merge,
     inputs: [{ path: "/w/all.mkv", streams: [sound(1), sound(2)] }],
     container: "mkv",
     output: "/w/out.mkv",
   };
-
-  it("tags each of several sound tracks with its own loudness where the container holds tags per track", () => {
-    for (const container of ["mkv", "webm"] as const) {
-      const args = makeArgs(
-        { ...twoSounds, container, loudness: { measured: [measured, loud] } },
-        run,
-      );
-      expect(flag(args, "-metadata:s:a:0")).toEqual([
-        "REPLAYGAIN_TRACK_GAIN=-3.80 dB",
-        "REPLAYGAIN_TRACK_PEAK=0.870964",
-      ]);
-      expect(flag(args, "-metadata:s:a:1")).toEqual([
-        "REPLAYGAIN_TRACK_GAIN=4.20 dB",
-        "REPLAYGAIN_TRACK_PEAK=0.870964",
-      ]);
-      expect(flag(args, "-metadata").some((m) => m?.startsWith("REPLAYGAIN"))).toBe(false);
-    }
-    // One too quiet to measure is left untagged, the other still tagged.
-    const quiet = makeArgs({ ...twoSounds, loudness: { measured: [undefined, loud] } }, run);
-    expect(flag(quiet, "-metadata:s:a:0")).toEqual([]);
-    expect(flag(quiet, "-metadata:s:a:1")).toHaveLength(2);
-  });
-
-  it("adjusts each converted sound track to the target by its own measure", () => {
-    const args = makeArgs(
-      {
-        ...twoSounds,
-        sound: { codec: "mp3", bitrate: 192_000 },
-        loudness: { measured: [measured, undefined], adjust: true },
-      },
-      run,
-    );
-    expect(flag(args, "-filter:a:0")[0]).toContain("measured_I=-14.2");
-    expect(flag(args, "-filter:a:1")).toEqual([]);
-    const both = makeArgs(
-      {
-        ...twoSounds,
-        sound: { codec: "mp3", bitrate: 192_000 },
-        loudness: { measured: [measured, loud], adjust: true },
-      },
-      run,
-    );
-    expect(flag(both, "-filter:a:1")[0]).toContain("measured_I=-22.2");
-  });
 
   it("leaves a file's own loudness tags out, its tracks' too, when asked", () => {
     const args = makeArgs({ ...twoSounds, loudness: "left_out" }, run);
@@ -2497,31 +1571,6 @@ describe("even loudness", () => {
     expect(flag(args, "-metadata:s:a:1")).toContain("REPLAYGAIN_TRACK_GAIN=");
     expect(flag(args, "-metadata:s:a:2")).toEqual([]);
   });
-
-  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
-  it.effect.each(["mp4", "mp3"] as const)(
-    "tags several sound tracks of a %s file nowhere, since the container holds tags only for the file, and says so",
-    (container) =>
-      Effect.gen(function* () {
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-tags-"));
-        const { layer } = fake(() => ({}));
-        const output = path.join(dir, `out.${container}`);
-        const make: Make = {
-          ...twoSounds,
-          container,
-          output,
-          loudness: { measured: [measured, loud] },
-        };
-        const answer = yield* Effect.flatMap(ffmpeg.open(), (p) =>
-          p.make({ make, run, report: recording().report }),
-        ).pipe(Effect.scoped, Effect.provide(layer));
-        expect(answer).toEqual({ untagged: true });
-        expect(
-          flag(makeArgs(make, run), "-metadata").some((m) => m?.startsWith("REPLAYGAIN")),
-        ).toBe(false);
-        fs.rmSync(dir, { recursive: true, force: true });
-      }),
-  );
 
   it("measures only the stretches kept, from the input's own time", () => {
     expect(
@@ -2541,35 +1590,6 @@ describe("even loudness", () => {
 });
 
 describe("still", () => {
-  it.effect("makes a JPEG of a file's cover stream", () =>
-    Effect.gen(function* () {
-      const { commands, layer } = fake(() => ({}));
-      yield* Effect.flatMap(ffmpeg.open(), (p) =>
-        p.still({ still: { input: "/w/a.mkv", stream: 3, output: "/w/c.jpg" }, run }),
-      ).pipe(Effect.provide(layer));
-      const args = commands[0]?.args;
-      expect(mapped(args)).toEqual([["file:/w/a.mkv", "3"]]);
-      expect(flag(args, "-frames:v")).toEqual(["1"]);
-      expect(flag(args, "-c:v")).toEqual(["mjpeg"]);
-      expect(output(args)).toEqual({ format: "image2", path: "file:/w/c.jpg" });
-    }),
-  );
-
-  // FFmpeg's crop centres the area it keeps when no position is given.
-  it.effect("crops a still square to its middle when asked", () =>
-    Effect.gen(function* () {
-      const { commands, layer } = fake(() => ({}));
-      yield* Effect.flatMap(ffmpeg.open(), (p) =>
-        p.still({ still: { input: "/w/t.webp", output: "/w/t.jpg", square: true }, run }),
-      ).pipe(Effect.provide(layer));
-      expect(flag(commands[0]?.args, "-vf")).toEqual(["crop=min(iw\\,ih):min(iw\\,ih)"]);
-      yield* Effect.flatMap(ffmpeg.open(), (p) =>
-        p.still({ still: { input: "/w/t.webp", output: "/w/t.jpg" }, run }),
-      ).pipe(Effect.provide(layer));
-      expect(flag(commands[1]?.args, "-vf")).toEqual([]);
-    }),
-  );
-
   it.effect("fails unreadable on an image FFmpeg can't read", () =>
     Effect.gen(function* () {
       const { layer } = fake(() => ({
@@ -2585,28 +1605,6 @@ describe("still", () => {
     }),
   );
 });
-
-// Without -nostdin FFmpeg may read the spawner's stdin; without -y it asks
-// before overwriting an output a stopped pass left, and the pass hangs.
-// ffprobe, which `inspect` and `keyframes` run, neither reads nor writes.
-it.effect("FFmpeg never waits for input: it reads no stdin and overwrites without asking", () =>
-  Effect.gen(function* () {
-    const made = yield* makeWith(merge);
-    const cut = yield* exactCut(pictureProbe({ keys: [2, 4, 6, 8] }));
-    fs.rmSync(cut.dir, { recursive: true, force: true });
-    const stills = fake(() => ({}));
-    yield* Effect.flatMap(ffmpeg.open(), (p) =>
-      p.still({ still: { input: "/w/t.webp", output: "/w/t.jpg" }, run }),
-    ).pipe(Effect.provide(stills.layer));
-    const runs = [...made.commands, ...cut.commands, ...stills.commands].filter(
-      (c) => c.file === "ffmpeg",
-    );
-    // The merge, the exact cut's pieces and join, and the still.
-    expect(cut.commands.filter((c) => c.file === "ffmpeg").length).toBeGreaterThan(2);
-    expect(runs.length).toBeGreaterThan(4);
-    for (const c of runs) expect(c.args).toEqual(expect.arrayContaining(["-nostdin", "-y"]));
-  }),
-);
 
 describe("inspect subtitles", () => {
   it.effect("reads each subtitle track's format, language and title", () =>

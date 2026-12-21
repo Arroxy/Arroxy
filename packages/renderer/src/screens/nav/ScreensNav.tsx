@@ -86,8 +86,8 @@ export function ScreensNav({
                   <SidebarMenuBadge
                     className={cn(
                       warn
-                        ? "bg-warning text-warning-foreground peer-data-active/menu-button:text-warning-foreground"
-                        : "bg-muted text-foreground peer-data-active/menu-button:text-foreground group-data-[collapsible=icon]:ring-1 group-data-[collapsible=icon]:ring-muted-foreground",
+                        ? "bg-warning text-warning-foreground peer-hover/menu-button:text-warning-foreground peer-data-active/menu-button:text-warning-foreground"
+                        : "bg-muted text-foreground peer-hover/menu-button:text-foreground peer-data-active/menu-button:text-foreground group-data-[collapsible=icon]:ring-1 group-data-[collapsible=icon]:ring-muted-foreground",
                       "group-data-[collapsible=icon]:-top-0.5 group-data-[collapsible=icon]:end-0 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:h-4 group-data-[collapsible=icon]:min-w-4 group-data-[collapsible=icon]:px-0.5 group-data-[collapsible=icon]:text-[11px]",
                     )}
                     aria-hidden

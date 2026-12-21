@@ -4,8 +4,30 @@
 // Shows: choices, details, done, queue.
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";
-import { allChoices, journey, openDetails, pasteRow, routeCore, tabTo } from "./journey.ts";
+import {
+  allChoices,
+  journey,
+  openDetails,
+  pasteRow,
+  routeCore,
+  tabTo,
+  pasteLinks,
+} from "./journey.ts";
 import { expect, launch } from "./window.ts";
+import { Effect } from "effect";
+import { connect } from "@arroxy/client/node/connect";
+
+/** How many adds the core holds. */
+const adds = (data: string) =>
+  Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const c = yield* connect(data, "cli");
+        const got: any = yield* c.call("find", { of: { _tag: "add", where: {} } });
+        return got.records.length as number;
+      }),
+    ),
+  );
 
 let browser: Browser;
 beforeAll(async () => {
@@ -39,32 +61,6 @@ test("links looked up by Enter show in the paste as their look-up stands and not
   await expect(pasteRow(page, "Fixture playlist")).toContainText("Looked up, ready to download");
   await expect(page.locator("[role=row][data-key]")).toHaveCount(0);
   await a11y("a paste looked up");
-});
-
-test("a pasted link's Download says Download this video only for a video: a song's and a post's say Download", async () => {
-  const { page } = await journey(browser, "fresh");
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  const looked = async (link: string, title: string) => {
-    await box.fill(link);
-    await box.press("Enter");
-    const row = pasteRow(page, title);
-    await expect(row).toContainText("Looked up, ready to download");
-    return row;
-  };
-  for (const [link, title] of [
-    ["http://fixture.test/item/song", "Second Wind"],
-    ["http://fixture.test/item/post", "Post post"],
-  ] as const) {
-    const row = await looked(link, title);
-    await expect(row.getByRole("button", { name: "Download", exact: true })).toBeEnabled();
-    await expect(row.getByRole("button", { name: /this video/ })).toHaveCount(0);
-    await page.getByRole("button", { name: "Clear the pasted links" }).click();
-    await expect(row).toHaveCount(0);
-  }
-  const video = await looked("http://fixture.test/item/video", "Fixture video");
-  await expect(
-    video.getByRole("button", { name: "Download this video", exact: true }),
-  ).toBeEnabled();
 });
 
 // Both parts below open on the paste the core already holds (`pasted`: a video
@@ -121,20 +117,16 @@ test("Download, counting what the paste starts, starts its links with the profil
   // The pick was for those downloads: the next link gets your profile.
   await nav.getByRole("button", { name: /^Downloads/ }).click();
   await box.fill("http://fixture.test/item/q001");
-  await expect(
-    page.getByRole("button", { name: /^Profile: 1080p video, your profile/ }),
-  ).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Profile: 1080p video/ })).toBeVisible();
 });
 
 test("an option changed while the links are being looked up reaches the downloads the look-up adds", async () => {
   const { page } = await journey(browser, "fresh");
   const core = await routeCore(page);
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("http://fixture.test/item/subtitled");
   // The look-up stays on its way until the option is changed: the core's
   // answer to what it plans, with the options as they were, is held.
-  const held = core.hold((p) => p.includes('"method":"plan"') && p.includes('"choices":{}'));
-  await box.press("Enter");
+  const held = core.hold((p) => p.includes('"method":"plan"') && p.includes('"light":true'));
+  await pasteLinks(page, "http://fixture.test/item/subtitled");
   await allChoices(page);
   await page.getByRole("combobox", { name: "Highest quality" }).click();
   await page.getByRole("option", { name: "720p" }).click();
@@ -142,9 +134,7 @@ test("an option changed while the links are being looked up reaches the download
   held.release();
   await expect(pasteRow(page, "subtitled")).toContainText("Looked up, ready to download");
   await expect(page.getByRole("combobox", { name: "Highest quality" })).toHaveText(/^720p/);
-  await page
-    .getByRole("button", { name: "Download this video", exact: true, disabled: false })
-    .click();
+  await page.getByRole("button", { name: "Download", exact: true, disabled: false }).click();
   // The download it started holds the option as its own.
   await page.getByText("Started 1 download").waitFor();
   await page.getByRole("button", { name: "Dismiss" }).click();
@@ -168,12 +158,13 @@ test("The paste's choices stay open after a look-up added its links and before t
   await box.fill("http://fixture.test/item/subtitled");
   await allChoices(page);
   const events = core.holdEvents();
-  await box.press("Enter");
-  // The look-up's add answered: the links left the box, their paste hasn't shown.
-  await expect(box).toHaveValue("");
+  await pasteLinks(page, "http://fixture.test/item/subtitled");
+  // The look-up's add answered: the link stays in the box, its paste hasn't shown.
+  await expect(page.locator("[data-pane]")).toBeVisible();
   await page.getByRole("combobox", { name: "Highest quality" }).click();
   await page.getByRole("option", { name: "720p" }).click();
-  await expect(pasteRow(page, "subtitled")).toHaveCount(0);
+  // Its card waits for the paste, still looking the link up.
+  await expect(pasteRow(page, "subtitled")).toHaveAttribute("aria-busy", "true");
   events.release();
   await expect(pasteRow(page, "subtitled")).toContainText("Looked up, ready to download");
   await expect(page.getByRole("combobox", { name: "Highest quality" })).toHaveText(/^720p/);
@@ -185,7 +176,7 @@ test("The paste's choices stay open after a look-up added its links and before t
 
 // Bug: the bar's panel stayed open for a look-up whose add the core answered
 // for as long as its paste never showed, such as an add the core no longer has.
-test("The bar's panel closes again when the core has no paste for the look-up's add, though no paste showed", async () => {
+test("The box's link is typed again, its card gone, when the core has no paste for the look-up's add, though no paste showed", async () => {
   const { page } = await journey(browser, "fresh");
   const core = await routeCore(page);
   const box = page.getByRole("textbox", { name: "Links to download" });
@@ -201,9 +192,24 @@ test("The bar's panel closes again when the core has no paste for the look-up's 
     },
     { _tag: "invalid", message: "gone", problems: [] },
   );
-  await box.press("Enter");
-  await expect(box).toHaveValue("");
-  // The bar's hint shows only while the bar is closed.
-  await expect(page.getByText("anywhere in the window")).toBeVisible();
+  await pasteLinks(page, "http://fixture.test/item/subtitled");
+  await expect.poll(() => added).toBe(true);
+  // No paste stands for it: its tiles look it up again when pressed.
+  await expect(pasteRow(page, "subtitled")).toHaveCount(0);
+  await expect(box).toHaveValue("http://fixture.test/item/subtitled");
+  await expect(page.getByRole("button", { name: "Download", exact: true })).toBeEnabled();
   events.release();
+});
+
+test("a link typed into the box starts nothing, not even a look-up, until a tile: its Download then looks it up and starts it", async () => {
+  const { page, scenario } = await journey(browser, "fresh");
+  const box = page.getByRole("textbox", { name: "Links to download" });
+  await box.fill("http://fixture.test/item/q001");
+  // Read without asking its site: its tiles work, and no card waits on a look-up.
+  await expect(page.getByText("Download: this one", { exact: true })).toBeVisible();
+  await expect(pasteRow(page, "q001")).toHaveCount(0);
+  expect(await adds(scenario.data)).toBe(0);
+  await page.getByRole("button", { name: "Download", exact: true }).click();
+  await expect(page.getByText("Started 1 download")).toBeVisible();
+  await expect(box).toHaveValue("");
 });

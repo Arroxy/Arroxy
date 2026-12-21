@@ -392,6 +392,9 @@ export const makeSignIns = Effect.fn(function* (deps: {
   // reads a token, so no cookie signs it in and none of its settings applies.
   readonly takesSignIn: (site: string) => boolean;
   readonly sites: ReadonlyArray<string>;
+  // The sites with a profile of their own (Settings), which the list of
+  // sign-ins holds as sites the user set (`select`).
+  readonly profiled: Effect.Effect<ReadonlyArray<string>>;
   readonly onKey: (key: string) => Effect.Effect<void>;
   // A site's sign-in mode may have changed: a site's own, or, with none,
   // the setting every site without its own follows.
@@ -460,8 +463,11 @@ export const makeSignIns = Effect.fn(function* (deps: {
     });
   // The cookies.txt file, never rewritten, as its stat last showed it: read
   // again only when its size, time or inode changed.  A missing or
-  // unreadable one holds none; one on a drive that doesn't answer holds
-  // what the last look read, and is read again at the next.
+  // unreadable one holds none, and so does anything at its path but a file,
+  // such as a FIFO or a device put there after Settings took the path,
+  // which is never read: a read of one may never end.  One on a drive that
+  // doesn't answer holds what the last look read, and is read again at the
+  // next.
   type FileView = {
     readonly file: string;
     readonly stamp: string;
@@ -484,9 +490,9 @@ export const makeSignIns = Effect.fn(function* (deps: {
       };
       const st = yield* lookAt(deps.files.stat(file));
       if (st === "offline") return quiet;
-      const stamp = st === undefined ? "missing" : `${st.size}:${st.mtime}:${st.ino}`;
+      const stamp = st === undefined || !st.file ? "missing" : `${st.size}:${st.mtime}:${st.ino}`;
       if (fileView?.file === file && fileView.stamp === stamp) return fileView;
-      const raw = yield* lookAt(deps.files.read(file));
+      const raw = stamp === "missing" ? undefined : yield* lookAt(deps.files.read(file));
       if (raw === "offline") return quiet;
       let cookies: ReadonlyArray<Cookie> = [];
       try {
@@ -951,6 +957,48 @@ export const makeSignIns = Effect.fn(function* (deps: {
     };
   };
 
+  // The ways in beside every sign-in prompt that need no Explore
+  // (contract `pick_cookies_file`, `sign_in_in_window`): a cookies.txt
+  // file for the site, picked into the `cookies_file` setting while none
+  // is set or the site reads the one set, which then replaces it, else
+  // the site pointed at the one set; and the site's sign-in in Arroxy's
+  // window.  None for a site whose sign-in is Off, which the person turned
+  // off.  The file's are the own computer's alone (`ownComputerOnly`).
+  const offersOf = (typed: string) =>
+    Effect.map(waysInOf(typed), (w) => (w === undefined ? [] : [w.cookiesFile, w.inWindow]));
+  const waysInOf = (typed: string) =>
+    Effect.gen(function* () {
+      const site = canon(typed);
+      const mode = yield* modeOf(site);
+      if (mode === "off") return undefined;
+      const fileMode = { ref: { _tag: "signin", site }, patch: { mode: "file" } };
+      const file = yield* setting(settings.cookiesFile);
+      const cookiesFile =
+        file === undefined || candidates(mode).includes("file")
+          ? {
+              code: "pick_cookies_file",
+              message: actions.pick_cookies_file.message,
+              call: {
+                _tag: "edit",
+                batch: [{ ref: { _tag: "setting", key: "cookies_file" }, patch: {} }, fileMode],
+              },
+              slots: [{ at: ["batch", 0, "patch", "value"], need: "file" }],
+            }
+          : {
+              code: "use_cookies_file",
+              message: actions.use_cookies_file.message,
+              call: { _tag: "edit", batch: [fileMode] },
+            };
+      return {
+        cookiesFile,
+        inWindow: {
+          code: "sign_in_in_window",
+          params: { site },
+          message: english(actions.sign_in_in_window.message, { site }),
+        },
+      };
+    });
+
   // ---- Records.
 
   // A failure to read the browser, or to read all its cookies, is one
@@ -1029,6 +1077,7 @@ export const makeSignIns = Effect.fn(function* (deps: {
       const clearing = yield* clearingOf(site);
       const ref = { _tag: "signin", site };
       const pushed = source === "explore";
+      const waysIn = yield* waysInOf(site);
       // The way in, which follows where the site's sign-in comes from:
       // only an Explore one opens Explore, at the page the site's
       // rule names.  `explore`: the way past a browser that can't be read,
@@ -1058,36 +1107,16 @@ export const makeSignIns = Effect.fn(function* (deps: {
       };
       // The ways past a browser Arroxy can't read on Windows, or
       // that the Flatpak doesn't share: Explore; each Firefox
-      // profile yt-dlp on Windows would find; and a cookies.txt file,
-      // which the client picks into the `cookies_file` setting while none
-      // is set (its slot is the setting's absent `value`, so a pick sent
-      // without a file, or read before another client set one, never
-      // unsets it), and which the site then reads.  The last two are the
-      // own computer's alone (`ownComputerOnly`).
+      // profile yt-dlp on Windows would find, the own computer's alone
+      // (`ownComputerOnly`).  A cookies.txt file is the record's own offer
+      // (`waysInOf`), which a site whose mode reads the browser always has,
+      // so it isn't offered twice.
       const waysPast = (firefox: ReadonlyArray<BrowserProfile>) =>
         Effect.gen(function* () {
           const revision = yield* setting(settings.browserRevision);
-          const fileMode = { ref, patch: { mode: "file" } };
-          const cookiesFile =
-            (yield* setting(settings.cookiesFile)) === undefined
-              ? {
-                  code: "pick_cookies_file",
-                  message: actions.pick_cookies_file.message,
-                  call: {
-                    _tag: "edit",
-                    batch: [{ ref: { _tag: "setting", key: "cookies_file" }, patch: {} }, fileMode],
-                  },
-                  slots: [{ at: ["batch", 0, "patch", "value"], need: "file" }],
-                }
-              : {
-                  code: "use_cookies_file",
-                  message: actions.use_cookies_file.message,
-                  call: { _tag: "edit", batch: [fileMode] },
-                };
           return [
             signIn("sign_in", { _tag: "explore" }),
             ...firefox.map((p) => useBrowser(p, revision)),
-            cookiesFile,
             dismiss,
           ];
         });
@@ -1136,28 +1165,32 @@ export const makeSignIns = Effect.fn(function* (deps: {
           { site },
         ),
         notices: shownNotices,
-        // The way in, and the way out of what a pushed source signed in.
-        actions: [
-          signIn(state._tag === "signed_in" ? "sign_in_other_account" : "sign_in"),
-          ...(pushed
-            ? [
-                (() => {
-                  const call = { _tag: "remove", batch: [{ ref }] };
-                  return {
-                    code: "remove",
-                    message: actions.remove.message,
-                    ...deletesMark(call),
-                    call,
-                  };
-                })(),
-              ]
-            : []),
-        ],
+        // The ways in, and the way out of what a pushed source signed in;
+        // none for a site no cookie signs in, which has no mode to pick.
+        actions: !deps.takesSignIn(site)
+          ? []
+          : [
+              signIn(state._tag === "signed_in" ? "sign_in_other_account" : "sign_in"),
+              ...(waysIn === undefined ? [] : [waysIn.cookiesFile, waysIn.inWindow]),
+              ...(pushed
+                ? [
+                    (() => {
+                      const call = { _tag: "remove", batch: [{ ref }] };
+                      return {
+                        code: "remove",
+                        message: actions.remove.message,
+                        ...deletesMark(call),
+                        call,
+                      };
+                    })(),
+                  ]
+                : []),
+            ],
         spec,
         hosts: [...hostsOf(site)],
         state: state._tag,
         ...(source === undefined ? {} : { source }),
-        modes: MODES,
+        modes: deps.takesSignIn(site) ? MODES : [],
         ...(row?.changed == null ? {} : { changed: rfc3339(row.changed) }),
         ...(clearing.length === 0 ? {} : { clearing }),
       };
@@ -1479,14 +1512,49 @@ export const makeSignIns = Effect.fn(function* (deps: {
       }),
     );
 
+  // The sites a `where` may hold, in the list's order: those `ids` names,
+  // else every site a list covers (`siteKeys`) and then, by key, each other
+  // site with a profile of its own.
+  const placesOf = (where: Obj) =>
+    Effect.gen(function* () {
+      const ids = idsOf(where);
+      // `ids` names its sites, set or not, so it needs no profiles.
+      if (ids !== undefined) return { sites: ids, profiled: new Set<string>() };
+      const profiled = new Set((yield* deps.profiled).map(canon));
+      const keys = yield* siteKeys;
+      const known = new Set(keys);
+      return {
+        sites: [...keys, ...[...profiled].filter((site) => !known.has(site)).toSorted()],
+        profiled,
+      };
+    });
+  // Whether a `where` holds a record among its places, by its state, source
+  // and owner.  A list that names no `ids` holds only the sites the user
+  // set unless it asks for `every`: one signed in, or signed out by the
+  // site, or with a source, a use or a profile of its own, so signing out
+  // of a site with nothing else set takes it off the list, once Explore no
+  // longer holds its cookies (`clearing`).  Why: Sites lists what the user
+  // set, and the rest is a search away in `every`'s.
+  const holds = (
+    where: Obj,
+    r: Effect.Success<ReturnType<typeof recordOf>>,
+    profiled: ReadonlySet<string>,
+  ) =>
+    matches(where, r) &&
+    (where["ids"] !== undefined ||
+      where["every"] === true ||
+      r.state !== "none" ||
+      r.clearing !== undefined ||
+      Object.keys(r.spec).length > 0 ||
+      profiled.has(r.ref.site));
+
   // The records in the set a `find` or `watch` of sign-ins names by its
-  // `where`: its sites among `ids`, else among the sites a list covers
-  // (`siteKeys`), by their state, source and owner.
+  // `where`, in the list's order (`placesOf`, `holds`).
   const select = (where: Obj) =>
     Effect.gen(function* () {
-      const sites = idsOf(where) ?? (yield* siteKeys);
+      const { sites, profiled } = yield* placesOf(where);
       const records = yield* Effect.forEach(sites, recordOf);
-      return records.filter((r) => matches(where, r));
+      return records.filter((r) => holds(where, r, profiled));
     });
 
   // A site's sign-in as an attempt starting now uses it, after a look at
@@ -1569,6 +1637,9 @@ export const makeSignIns = Effect.fn(function* (deps: {
     // first, Explore where none is named.  Pure, as a record's state is.
     fixSourceOf: (site: string): Effect.Effect<FixSource> =>
       Effect.flatMap(stateOf(site), (s) => fixSourceFrom(s.state, s.mode)),
+    // The ways in beside a sign-in's fix that need no Explore, as its
+    // record offers them.
+    offersOf,
     // The one sign-in a typed site names, however it is spelled.
     siteKey: canon,
     // Whether the site's sign-in is Off, its own mode or else the setting's.
@@ -1590,9 +1661,17 @@ export const makeSignIns = Effect.fn(function* (deps: {
     // Whether one site's record is in a `where`'s set, as `select` reads it.
     inSet: (where: Obj, site: string) =>
       Effect.gen(function* () {
-        const ids = idsOf(where) ?? (yield* siteKeys);
-        return ids.includes(canon(site)) && matches(where, yield* recordOf(site));
+        const { sites, profiled } = yield* placesOf(where);
+        return sites.includes(canon(site)) && holds(where, yield* recordOf(site), profiled);
       }),
+    // The sites a `where` may hold, in the list's order, which a page of
+    // its records is placed by.
+    orderOf: (where: Obj) => Effect.map(placesOf(where), (p) => p.sites),
+    // The site whose place in a list of sign-ins a hub change may move: a
+    // sign-in's own, or a site's whose profile changed, since a profile of
+    // its own puts a site on the list (`holds`).
+    moved: (c: { readonly type: string; readonly key: string }) =>
+      c.type === "signin" || c.type === "site" ? c.key : undefined,
     write,
     pushSet,
     remove,

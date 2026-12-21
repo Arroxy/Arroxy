@@ -6,6 +6,7 @@
 // resets one.  What it shows follows the core's answers: after the import
 // is answered the list changes, and a step the user is on stays until they
 // leave it, so answering the usage reports question never takes it away.
+import { useMainFoot } from "@/components/main-foot";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   ArrowRight,
@@ -38,6 +39,8 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { type Keys, ofHotkey } from "@/commands/keys";
 import { cn } from "@/lib/utils";
 import { useText } from "@/i18n";
+import { useLanguageHint } from "@/components/language-hint";
+import { AskLanguage } from "@/components/ask-language";
 import { languages, wordsFor } from "@/lib/i18n";
 import { type Device, type Shell, type Action, useStore } from "@/store";
 import { languageName } from "@/view/language";
@@ -96,6 +99,8 @@ export function FirstStart({
   onWhatsNew: (open: boolean) => void;
 }) {
   const s = useStore();
+  // The footer, at the window's foot, which toasts rise above.
+  const foot = useMainFoot<HTMLDivElement>();
   const x = useText();
   const dismiss = notice.actions.find((a) => a.code === "dismiss");
   const [key, setKey] = useState<Step | "done">(welcome.steps[0] ?? "done");
@@ -184,6 +189,7 @@ export function FirstStart({
           className={cn("flex w-full flex-col gap-5", done ? "max-w-[37rem]" : "max-w-lg")}
         >
           <Heading step={key} id={titleId} />
+          {done ? null : <LanguageLine />}
           <div ref={body} role="group" aria-labelledby={titleId} className="contents">
             {key === "import" ? (
               <ImportStep q={imp} />
@@ -203,7 +209,7 @@ export function FirstStart({
           </div>
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2 border-t px-6 py-3">
+      <div ref={foot} className="flex flex-wrap items-center gap-2 border-t px-6 py-3">
         {key === "import" && imp.loaded._tag === "ready" ? (
           <KeptNotice className="flex-[1_1_18rem]" />
         ) : null}
@@ -245,6 +251,49 @@ export function FirstStart({
   );
 }
 
+/**
+ * First start's one offer to ask for the language the person asked for that
+ * Arroxy has no words for, which the Language row says, while the device's
+ * record has it (`language_offer`): Ask for the language, and Dismiss, which
+ * ends it for good, as a vote does.
+ */
+function LanguageLine() {
+  const s = useStore();
+  const x = useText();
+  const [leaving, setLeaving] = useState(false);
+  const notice = s.device?.notices.find((n) => n.code === "language_offer");
+  if (notice === undefined) return null;
+  const language = (notice.params as { readonly language?: unknown }).language;
+  const ask = notice.actions.find((a) => a.code === "ask_for_language");
+  const dismiss = notice.actions.find((a) => a.code === "dismiss");
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-card px-4 py-3 text-sm">
+      <Info className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+      <span className="min-w-0 flex-1">{x.code("notice", notice)}</span>
+      <div className="flex items-center gap-2">
+        {typeof language === "string" ? <AskLanguage language={language} action={ask} /> : null}
+        {dismiss === undefined ? null : (
+          <Button
+            variant="outline"
+            size="xs"
+            disabled={leaving}
+            onClick={() => {
+              setLeaving(true);
+              void s
+                .send(dismiss, undefined, { quiet: true })
+                // The line stays where its Dismiss didn't reach the core, to try again.
+                .catch(() => undefined)
+                .finally(() => setLeaving(false));
+            }}
+          >
+            {x.action(dismiss)}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function Heading({ step, id }: { step: Step | "done"; id: string }) {
   const x = useText();
   const pose =
@@ -276,6 +325,9 @@ function LanguageAndLook() {
   const s = useStore();
   const x = useText();
   const current = s.prefs.language;
+  // First start's offer (`LanguageLine`) asks for the language while it stands.
+  const offered = s.device?.notices.some((n) => n.code === "language_offer") === true;
+  const languageHint = useLanguageHint(current, !offered);
   const words = current === "" ? undefined : wordsFor(current);
   const options = current === "" || words !== undefined ? languages : [...languages, current];
   const label = x.pref("language");
@@ -286,7 +338,7 @@ function LanguageAndLook() {
       <Item
         icon={<Globe aria-hidden />}
         label={label}
-        hint={x.languageNote(current) ?? x.t("firstStart.languageHint")}
+        hint={languageHint ?? x.t("firstStart.languageHint")}
       >
         <Select
           value={current === "" ? system : (words ?? current)}

@@ -5,13 +5,11 @@ import * as path from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { crc32 } from "node:zlib";
 import {
-  hostApps,
   hostBundle,
   hostCommand,
   hostConfig,
   hostLine,
   hostLink,
-  hostPrompt,
   type HostCommand,
   type HostFacts,
 } from "../src/hostCommand.ts";
@@ -315,15 +313,6 @@ it("Claude Desktop's install file is an MCPB bundle with the app's icon, whose s
   });
 });
 
-it("the prompt for a coding agent carries the host's entry, the command line and the variables it needs", () => {
-  const prompt = hostPrompt(odd, "darwin");
-  expect({
-    entry: prompt.includes(JSON.stringify(entryOf(odd), null, 2)),
-    line: prompt.includes(hostLine(odd, "darwin")),
-    vars: prompt.includes('with the variables in "env" set'),
-  }).toEqual({ entry: true, line: true, vars: true });
-});
-
 // The row says what a host runs, and a host starts a program without a
 // shell: on Windows it reads the line as a program's command line, so a path
 // with a space is in double quotes, not PowerShell's call operator.
@@ -337,17 +326,5 @@ it("the command line a host runs, on Windows, puts a path with a space in double
     spaced: '"C:\\Users\\Jo Smith\\Arroxy\\arroxy.exe" mcp',
     plain: "C:\\Arroxy\\arroxy.exe mcp",
     posix: "'/Users/jo/My Apps/arroxy' mcp",
-  });
-});
-
-it("Claude Desktop is offered where it has a build, macOS and Windows; Grok Build, VS Code, LM Studio and Kiro everywhere", () => {
-  expect({
-    darwin: hostApps("darwin"),
-    win32: hostApps("win32"),
-    linux: hostApps("linux"),
-  }).toEqual({
-    darwin: ["claude", "cursor", "vscode", "lmstudio", "kiro"],
-    win32: ["claude", "cursor", "vscode", "lmstudio", "kiro"],
-    linux: ["cursor", "vscode", "lmstudio", "kiro"],
   });
 });

@@ -122,8 +122,7 @@ export const environment = (c: Command, ownBinary = false): Record<string, strin
 };
 
 // A tool's row holds when the daemon started it as `<ms>..<ms>`
-// (`host_processes.started_at`).  Anything else, such as a row an older
-// core wrote, is never a leftover.
+// (`host_processes.started_at`).  Anything else is never a leftover.
 const span = (before: number, after: number) => `${before}..${after}`;
 const spanOf = (recorded: string) => {
   const m = /^(\d+)\.\.(\d+)$/.exec(recorded);

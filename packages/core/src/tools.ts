@@ -17,8 +17,8 @@
 // of its own (manifest's tar.ts), from the hosts the list names, which
 // nothing trusts (manifest.ts, `hosts`).
 // From them Host fetches the next list and each build in turn, a build's
-// own `url` first, as an older core knows it alone, so moving hosts is a
-// list update, never a release.  Any network failure of a setup leaves
+// own `url` first, then its file on each host, so moving hosts is a list
+// update, never a release.  Any network failure of a setup leaves
 // its build unserved, so when every host fails a second try in a row and
 // no version runs, the tool is unreachable, with the install of the
 // user's own (found-tools.ts); never on the first, so one passing outage

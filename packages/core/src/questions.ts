@@ -41,7 +41,7 @@ import { Effect } from "effect";
 import type { SqlClient } from "effect/sql";
 import { actions } from "@arroxy/contract/codes";
 import type { EntriesAsked, Looks, Size } from "./lists.ts";
-import type { StepKind } from "./model.ts";
+import type { StepKey } from "./model.ts";
 import { actsOnEveryItem, type Plan, type Prompt, type Reader } from "./planner.ts";
 import type { Micros } from "./time.ts";
 
@@ -65,7 +65,7 @@ export interface QuestionFacts {
   readonly started: (reader: Reader) => boolean;
   // The earliest planned steps that read any of these, in Tasks' order of
   // steps: what the question holds back.
-  readonly heldBy: (readers: ReadonlyArray<Reader>) => ReadonlyArray<StepKind>;
+  readonly heldBy: (readers: ReadonlyArray<Reader>) => ReadonlyArray<StepKey>;
   // Whether its answer may be saved without answering: a quiet look-up's.
   readonly saves: boolean;
   // The answer saved in the open round, if any.
@@ -104,7 +104,7 @@ export interface Asked {
   readonly unasked?: Plan["unasked"];
   // Instead of `prompts`: the one question of a kind the link lacks.
   readonly missing?: Missing;
-  readonly holds: ReadonlyArray<StepKind>;
+  readonly holds: ReadonlyArray<StepKey>;
   readonly answer?: Obj;
   // The choices `answer` writes as composed, before a client fills a slot.
   readonly draft?: Obj;
@@ -271,7 +271,7 @@ export const questionOf = (f: QuestionFacts, plan: Plan, offered: boolean): Aske
 export const missingOf = (
   f: Pick<QuestionFacts, "task" | "revision">,
   m: Missing,
-  holds: ReadonlyArray<StepKind>,
+  holds: ReadonlyArray<StepKey>,
   // Where a profile is set: the add's, when the add's one task has no layer of its own.
   profileAt?: { readonly ref: Obj; readonly revision: string },
 ): Asked => {
@@ -322,6 +322,9 @@ export interface ListQuestionFacts {
   // saved, keeps; absent where the caller shows no question, which never
   // needs it.
   readonly size?: Size;
+  // What the answer adds waits paused without Add without starting too: a
+  // pause of the list's task or its add holds it (`Size.paused`).
+  readonly held?: boolean;
   readonly saves: boolean;
   readonly saved?: SavedAnswer;
 }
@@ -334,7 +337,7 @@ export interface ListQuestionFacts {
 // kept entries' own profiles (`pick.profiles`) and Download again
 // (`pick.again`).  Seeing more
 // of the list is a look beside the answer, deciding nothing: List more,
-// whose slot holds the position a page past what is listed, and List all
+// whose slot holds the position a page past what is shown, and List all
 // while more can be listed; Stop listing while it lists; List again, on
 // to the same place, after a page failed.
 // Its choices are written as an item's are, but `"*": "ask"` stays: a
@@ -381,7 +384,9 @@ export const listQuestionOf = (f: ListQuestionFacts): Asked => {
   const at = (...rest: ReadonlyArray<string>) => ["batch", 0, "patch", ...rest];
   const prompt = f.prompts.length;
   const sizeOk = { at: at("pick", "sizeOk"), need: "sizeOk" };
-  const size = f.size === undefined ? {} : { size: f.size };
+  const size =
+    f.size === undefined ? {} : { size: f.held ? { ...f.size, paused: true as const } : f.size };
+  const pausedSize = f.size === undefined ? {} : { size: { ...f.size, paused: true as const } };
   const slots = [
     ...f.prompts.map((p, i) => ({ at: at("choices", p.key), need: "answer", prompt: i })),
     ...(f.entries === undefined
@@ -429,7 +434,7 @@ export const listQuestionOf = (f: ListQuestionFacts): Asked => {
     draft: choices,
     answer: action("answer", call, { slots, ...size }),
     accept: action("accept", call, { slots: [sizeOk], ...size }),
-    paused: action("answer_paused", paused, { slots, ...size }),
+    paused: action("answer_paused", paused, { slots, ...pausedSize }),
     ...(f.saves ? { save: saveOf(call, slots) } : {}),
     ...(saved === undefined ? {} : { saved }),
     looks,
@@ -445,6 +450,8 @@ export const decidedWhere = (task: string) =>
 
 // Whether an answer that wrote the choices `keys` decides the task: only an
 // answer of item or list alone does not (`decidedWhere` says the same in SQL).
+// A clear of the task's layer writes `"*"` besides, every choice, so it
+// decides whatever the layer held.
 export const decidesTask = (keys: ReadonlyArray<string>) =>
   keys.length !== 1 || keys[0] !== "itemOrList";
 

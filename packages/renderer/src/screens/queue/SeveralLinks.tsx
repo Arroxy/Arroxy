@@ -2,8 +2,10 @@
 // pane, where a person pastes or types any text, or opens or drops files of
 // links, sees the links found grouped by the site that claims each, ticks
 // what to look up, and looks the ticked ones up as one paste. The links no
-// known site claims start unticked, as the core marks them. Nothing is
-// looked up before Look up; until then the draft is the window's own.
+// known site claims start unticked, as the core marks them; a link you
+// have, or one already in Downloads, says so, as a pasted link does.
+// Nothing is looked up before Look up; until then the draft is the
+// window's own.
 import { type DragEvent, useEffect, useId, useRef, useState } from "react";
 import { ChevronRight, ClipboardList, FileUp, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -15,6 +17,7 @@ import { Hinted } from "@/components/hint";
 import { Shortcut } from "@/components/shortcut";
 import { Pane } from "@/components/pane";
 import { type Plan, type PlanPayload, useStore } from "@/store";
+import { type Verdict, VerdictNote } from "@/screens/queue/PasteRow";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import {
@@ -72,14 +75,37 @@ export function SeveralLinksButton({
 // the window's life: a link's site is the same whichever text it came in,
 // so a draft growing a link at a time asks only about the new ones.
 const known = new Map<string, InputPlan>();
+// What a new add of each link would repeat, as the core last said, and the
+// generation it was asked at: one more each time the window opens and each
+// time a task joins Downloads or ends, either of which may change it, so a
+// link asked at an older generation is asked again.
+const verdicts = new Map<string, Verdict>();
+const askedAt = new Map<string, number>();
+let generation = 0;
+const keep = (a: Plan, at: number) => {
+  for (const ip of a.inputs ?? [])
+    if (ip.input._tag === "link") {
+      known.set(ip.input.url, ip);
+      askedAt.set(ip.input.url, at);
+      if (ip.verdict) verdicts.set(ip.input.url, ip.verdict);
+      else verdicts.delete(ip.input.url);
+    }
+};
+const lightOf = (links: ReadonlyArray<string>) =>
+  ({
+    of: { _tag: "links", inputs: links.map((url) => ({ _tag: "link" as const, url })) },
+    light: true,
+  }) as PlanPayload;
 
 /**
  * The light plan's answer for each of `links`, asking the core only about
- * those it hasn't answered for, and whether the last ask failed, with a way
- * to ask again.
+ * those it hasn't answered for, and again about those it answered for at
+ * an older generation; and whether the last first ask failed, with
+ * a way to ask again.
  */
 function useSitePlans(links: ReadonlyArray<string>): {
   plans: SitePlans;
+  verdicts: ReadonlyMap<string, Verdict>;
   failed: boolean;
   retry: () => void;
 } {
@@ -88,17 +114,26 @@ function useSitePlans(links: ReadonlyArray<string>): {
   const [failed, setFailed] = useState(false);
   const [tries, setTries] = useState(0);
   const asked = useRef(new Set<string>());
+  // The tasks Downloads holds unended, by id.
+  const queue = JSON.stringify(
+    s.tasks.flatMap((t) =>
+      t.state._tag === "queued" || t.state._tag === "active" ? [t.ref.id] : [],
+    ),
+  );
+  const [gen, setGen] = useState(-1);
+  useEffect(() => {
+    generation += 1;
+    setGen(generation);
+  }, [queue]);
   const missing = links.filter((l) => !known.has(l) && !asked.current.has(l));
   const key = missing.join("\n");
   useEffect(() => {
     if (!missing.length) return;
     for (const l of missing) asked.current.add(l);
-    s.plan({
-      of: { _tag: "links", inputs: missing.map((url) => ({ _tag: "link" as const, url })) },
-      light: true,
-    } as PlanPayload).then(
+    const at = generation;
+    s.plan(lightOf(missing)).then(
       (a) => {
-        for (const ip of a.inputs ?? []) if (ip.input._tag === "link") known.set(ip.input.url, ip);
+        keep(a, at);
         for (const l of missing) asked.current.delete(l);
         setFailed(false);
         setAnswered((n) => n + 1);
@@ -111,8 +146,31 @@ function useSitePlans(links: ReadonlyArray<string>): {
     // `s` changes with every record; the ask depends on the links alone.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, tries]);
+  // An answer asked at an older generation is asked again, one that came
+  // back after the queue changed included; a failed one waits for the next.
+  const stale = gen < 0 ? [] : links.filter((l) => known.has(l) && askedAt.get(l) !== gen);
+  const staleKey = stale.length ? JSON.stringify([gen, stale]) : "";
+  useEffect(() => {
+    if (!stale.length) return;
+    let live = true;
+    const at = generation;
+    s.plan(lightOf(stale)).then(
+      (a) => {
+        if (!live) return;
+        keep(a, at);
+        setAnswered((n) => n + 1);
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+    // `s` changes with every record; the ask depends on the links and the generation alone.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [staleKey]);
   return {
     plans: known,
+    verdicts,
     failed,
     retry: () => {
       setFailed(false);
@@ -125,7 +183,7 @@ function useSitePlans(links: ReadonlyArray<string>): {
  * The composer, drawn into the side pane. `waiting`: how many links the
  * paste waiting in the bar holds, which Look up replaces. `onLookUp` looks
  * the ticked links up as one paste, and owns the draft and the pane from
- * then on (PasteBar's `lookUpTicked`). `looking`: a look-up is on its way,
+ * then on (`useAddFlow`'s `lookUpSeveral`). `looking`: a look-up is on its way,
  * this composer's or an earlier one's, so Look up waits.
  */
 export function SeveralLinksPane({
@@ -135,6 +193,7 @@ export function SeveralLinksPane({
   looking,
   onLookUp,
   onClose,
+  show,
 }: {
   draft: SeveralDraft;
   setDraft: (d: SeveralDraft) => void;
@@ -142,10 +201,14 @@ export function SeveralLinksPane({
   looking: boolean;
   onLookUp: (links: ReadonlyArray<string>) => Promise<void>;
   onClose: () => void;
+  /** Opens a task in Downloads, as a verdict's Show does. */
+  show: (task: string) => void;
 }) {
   const x = useText();
   const found = foundIn(draft);
-  const { plans, failed, retry } = useSitePlans(found.links);
+  const { plans, verdicts, failed, retry } = useSitePlans(found.links);
+  const had = found.links.filter((l) => verdicts.get(l)?._tag === "had").length;
+  const inDownloads = found.links.filter((l) => verdicts.get(l)?._tag === "in_downloads").length;
   const groups = groupsOf(draft, found.links, plans);
   const sorting = unsorted(found.links, plans);
   const ticked = tickedLinks(draft, found.links, plans);
@@ -182,6 +245,8 @@ export function SeveralLinksPane({
         ]
       : []),
     ...(found.noLink ? [x.t("several.noLink", { count: found.noLink })] : []),
+    ...(had ? [x.t("several.had", { count: had })] : []),
+    ...(inDownloads ? [x.t("several.inDownloads", { count: inDownloads })] : []),
   ].join(" · ");
   const note = !found.links.length
     ? x.t("several.empty")
@@ -374,6 +439,11 @@ export function SeveralLinksPane({
                           <bdi dir="ltr" className="min-w-0 truncate font-mono text-xs">
                             {link}
                           </bdi>
+                          {verdicts.get(link) ? (
+                            <span className="ms-auto shrink-0 text-xs text-muted-foreground">
+                              <VerdictNote v={verdicts.get(link)!} show={show} />
+                            </span>
+                          ) : null}
                         </li>
                       ))}
                     </ul>

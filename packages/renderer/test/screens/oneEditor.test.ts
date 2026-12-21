@@ -58,7 +58,7 @@ async function unfoldAll(editor: Locator) {
   while ((await folded.count()) > 0) await folded.first().click();
 }
 
-test("a download's question shows each choice it asks once, as an amber row of This download's choices, open, with no second Choices list and none open above it, and says how many it asks", async () => {
+test("a download's question shows each choice it asks once, as an amber row of This download's choices, open, with no second Choices list and none open above it, and asks in one line to pick a quality", async () => {
   const { page, a11y } = await journey(browser, "item-question");
   const details = await openDetails(page);
   const editor = editorOf(details);
@@ -89,41 +89,12 @@ test("a download's question shows each choice it asks once, as an amber row of T
   await expect(rowOf(editor, "Library type")).not.toHaveAttribute("data-asked");
   await expect(asked.first()).toContainText("Asked · suggested:");
   await expect(editor.getByText("Asked: your answer", { exact: true })).toBeVisible();
-  // It counts every choice it shows: the rows, and the formats and the part to download, open
-  // above. The video codec is the formats picker's own, so it is no choice of its own.
+  // The video codec is the formats picker's own, so it is no row of its own.
   await expect(rowOf(editor, "Video codec")).toHaveCount(0);
-  const rows = await asked.count();
-  await expect(details.getByText(/^This download asks \d+ choices\./)).toHaveText(
-    `This download asks ${rows + 2} choices. Each is filled with its suggestion: change any, then Download.`,
-  );
+  // What to do, never how many choices it holds: every one is filled already.
+  await expect(details.getByText("Pick a quality, then Download.", { exact: true })).toBeVisible();
+  await expect(details.getByText(/choices?\b.*\bchanged|asks \d+ choices/)).toHaveCount(0);
   await a11y("a download's question in the one editor");
-});
-
-test("a question asking several choices shows, pinned above them, how many it asks and how many are changed, and which one the person is on once they enter one, in the order the pane shows them", async () => {
-  const { page } = await journey(browser, "item-question");
-  const details = await openDetails(page);
-  const editor = editorOf(details);
-  const progress = details.getByRole("progressbar", {
-    name: "Where you are in this download's choices",
-  });
-  await expect(progress).toContainText("26 choices · none changed");
-  await unfoldAll(editor);
-  // The formats picker and the part to download are open above and come first, then the editor's rows in its order.
-  await editor.getByRole("combobox", { name: "What to download" }).focus();
-  await expect(progress).toContainText("Choice 3 of 26 · none changed");
-  await editor.getByRole("combobox", { name: "Highest quality" }).focus();
-  await expect(progress).toContainText("Choice 4 of 26 · none changed");
-  await editor.getByRole("combobox", { name: "Highest quality" }).focus();
-  await pick(page, editor, "Highest quality", "720p");
-  await expect(progress).toContainText("Choice 4 of 26 · 1 changed");
-  await pick(page, editor, "Highest quality", "1080p");
-  await expect(progress).toContainText("Choice 4 of 26 · none changed");
-  // The codec, which the formats picker holds, is no stop of its own, yet its change is counted.
-  const codec = details.getByRole("group", { name: "Video codec" });
-  await codec.getByRole("button", { name: "H.264", exact: true }).click();
-  await expect(progress).toContainText("Choice 1 of 26 · 1 changed");
-  await codec.getByRole("button", { name: "Best", exact: true }).click();
-  await expect(progress).toContainText("none changed");
 });
 
 test("an asked row reads the core's suggestion and says where it comes from", async () => {
@@ -325,6 +296,16 @@ test("a row the question doesn't ask changes the download at once, before Downlo
     .poll(async () => (await task(scenario.data)).spec.choices["libraryType"])
     .toBe("music");
   expect((await task(scenario.data)).state.question).toBeDefined();
+});
+
+test("a question with no quality grid, as a list's, says in one line to check its choices, then Download", async () => {
+  const { page } = await journey(browser, "list-question");
+  const details = await openDetails(page);
+  await expect(details.getByRole("heading", { name: /^Which / })).toBeVisible();
+  await expect(
+    details.getByText("Check the choices, then Download.", { exact: true }),
+  ).toBeVisible();
+  await expect(details.getByText("Pick a quality, then Download.", { exact: true })).toHaveCount(0);
 });
 
 test("a list's question shows its entries open, then These downloads' choices with its asked rows offering the question's own values, and a height answered there is the list task's own, which every kept entry reads", async () => {

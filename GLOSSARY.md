@@ -45,6 +45,9 @@ The desktop app's native part (Electron): windows, tray, hotkey, clipboard watch
 **Explore**:
 The shell's built-in browser, where a user browses sites and signs in to them.
 
+**Watch screen**:
+Explore's own page of one video: what its site page says of it, Arroxy's player of its watch look-up, and that look-up's Download.
+
 **tray**:
 The app's icon in the Windows notification area, the macOS menu bar or a Linux status area.
 
@@ -58,7 +61,7 @@ The phone's UI, an installable web app with its own layout, built on the same `c
 The sidebar's group of features Arroxy plans but has not built, each opening a preview page, in stages that say how near it is: Soon (the release after this one), Planned (a later release) and Later (decided, no date).
 
 **vote**:
-A user's thumb or "I want this" on a coming feature: one report to the maintainers sent as feedback, naming the feature, only after the user's yes, which they may give once for all votes.
+A user's thumb or "I want this" on a coming feature, or "Ask for {language}" for a language Arroxy has no words for: one report to the maintainers that the core sends as feedback, naming the feature or the language alone, once, only after the user's yes, which they may give once for all votes on a device; in the CLI and MCP, running the command is the yes.
 
 **app**:
 The desktop app as shipped: shell, renderer and the daemon, which it starts or adopts.
@@ -89,10 +92,22 @@ A code and one contract call, with the `revision` of the record it was read from
 **event**:
 A sequenced change the core emits on `watch`.
 
+**area**:
+A part of Arroxy a release can turn off whole: the media library's browsing, transcripts, or the YouTube frontend's Arroxy view. One that is off reaches no client; what it keeps is still stored. _Avoid_: feature, which an area holds several of.
+
 ## Sites and what they serve
 
 **site**:
 A service Arroxy downloads from, such as YouTube or Bandcamp, with all its hosts; a link no known site claims belongs to the generic site for its host. Arroxy's own sites are the fixture site, the fake one tests and dev cores use; the local site, for files on disk that come from no known site; and BitTorrent.
+
+**site page**:
+What a site shows at one address for a person to browse, such as a channel's videos or a search's results, as Arroxy reads it: rows of links, never an offer.
+
+**following**:
+The lists a person keeps up with, each marked by Follow channel; Subscriptions join the same list. _Avoid_: followed, which names a moved file Library found in its new place; Follow alone where a profile's Follow could be meant.
+
+**reader**:
+The code in Sites that reads a site's pages, one per site, anonymous. _Avoid_: engine, which gets or makes files.
 
 **sign-in**:
 A site's account cookies and tokens as the core keeps them.
@@ -161,7 +176,7 @@ One try at a step with one engine, ending in success or an error; a downloader's
 A task's attempts from its add or a restart (a Retry, a subscription's check, Start over) until the next restart.
 
 **resource**:
-What a step uses up while it runs: the network, link lookups (probes), the CPU, the GPU or upload.
+What a step uses up while it runs: the network, link lookups (probes, and a download's thumbnail and subtitles), the CPU, the GPU or upload.
 
 **slot**:
 The place a running step takes in its resource; a resource's slots limit how many of its steps run at once.
@@ -174,11 +189,20 @@ The limits Arroxy puts on its requests to a site: how many run at once and how f
 **add**:
 One stored request that gives the core one or more inputs, each of which becomes a task, with a profile, the choices it sets, its client's facts, a want and a schedule (once, unless it is a subscription).
 
+**caller's look-up**:
+The look-up a client that shows no paste makes, such as `arroxy plan --look-up` or an agent, held by the session that made it: the core removes it when that session ends, and a second one replaces only that session's first.
+
 **look-up**:
-An add, marked so in its facts, that a client makes to show a pasted link before any choice.
+An add, marked so in its facts, that a client makes to show what a link holds before any choice.
 
 **paste**:
 One look-up add of the links a user pasted together.
+
+**watch look-up**:
+The look-up of the one video Arroxy's own player plays, which the core removes when the session that plays it ends; a device keeps one for each of its sessions beside its paste.
+
+**live stream**:
+A video its site is still broadcasting.
 
 **interactive add**:
 An add that sets `"*": "ask"`, or a look-up.
@@ -214,11 +238,38 @@ One thing a task makes, such as an item's media, a subtitle track, a thumbnail o
 **result**:
 The files that hold one copy of an item, such as a video with its subtitles, as the library records them.
 
+**copy**:
+A new result an action on a finished download makes beside its source, from the source's file, when the action cuts, drops or re-encodes a stream; it records the results it was made from, and the source stays as it was.
+
+**remake**:
+An action on a finished download that changes only how its streams are packaged (container, embeds, tags, cover, chapters, SponsorBlock), making the result's own file again and sending the old file to the OS trash.
+
 **library**:
 What Arroxy records beyond the task history: each item's results, every list a task found, and what it learned about each, such as an item's catalog fields or that it was removed at its site.
 
+**transcript**:
+What an item says, as text with the time each line was said, made from the site's captions in the spoken language. The library keeps every transcript Arroxy makes, so a search finds the moment something was said.
+
+**passage**:
+A paragraph of a transcript with when it starts and ends, broken where the speaker pauses: what reading a transcript answers with.
+
+**spoken language**:
+The language an item's sound is in, as its downloader knows it; the one language a transcript is made in.
+
 **duplicate**:
 A task whose item already has a result of the kind it wants, in a state its duplicates choice or its subscription's rule skips.
+
+**Add it again**:
+What a user answers when Arroxy says a link they add is already in Downloads, another task waiting for it or downloading it: the add goes ahead as another download, which makes another copy whatever its duplicates choice says. Without it, Arroxy leaves the link out and points to the task already there. An entry's Add it again, for a video its list left out, makes a copy too.
+
+**Find it**:
+Asking Arroxy to find a result's file that isn't where it recorded it: the core searches for it now, or the user points at the file.
+
+**relocate**:
+What Arroxy does when a result's file left the place it recorded: it records the file at the place it now is.
+
+**look-in folder**:
+A folder Arroxy searches for a result's file that left its place: a folder a result was delivered under, a list's own folder, or one the user added.
 
 ## Choices
 
@@ -255,16 +306,28 @@ What a task asks a user, or their agent, about a choice set to `ask`: whether a 
 **answer**:
 A reply to a question.
 
+**how many**:
+How many of a list's entries a download keeps, a number or all; the first ones in the list's order, each taking a place.
+
+**preselection**:
+What a question's answer is before anyone changes it, the suggested one; for a list, the entries its filters leave in, as many as its how many has places for, those not listed yet included.
+
+**also keep**:
+An entry of a list an answer keeps beside its preselection, taking none of the how many's places; the opposite of leaving out a preselected entry, which still takes its place (`--also` and `--but`).
+
 ## Waiting and ending
 
 **want**:
 What the user wants of a task (go, paused, now or cancelled), of an add or of the queue (go or paused).
 
 **wait**:
-Why a task isn't moving, one reason at a time: an open question, its want (paused by itself, its add or the queue), its step's hold, or its turn.
+Why a task isn't moving, one reason at a time: an open question, its want (paused by itself, its add or the queue), its step's hold, or its turn; or, while its look-up runs, that the site has stopped answering it.
 
 **hold**:
 What the module running a step answers when the step can't start or go on, such as a cooldown, a missing sign-in, a folder offline or full, or no free slot: a code, when it lifts, and what gets past it.
+
+**cooldown**, **block**:
+The hold on every step at a site on one route after the site turns Arroxy's requests away until it lets up: a cooldown when it asked Arroxy to slow down, a block when it refused the network itself, as many sites refuse a VPN's, a proxy's or a data centre's address. Waiting or Try now's trial may get past either; a block also lifts on another network, and never by signing in.
 
 **trouble**:
 What holds a waiting task, or what a failed one failed with, about the one site, tool, folder, route or resource it names: tasks with the same trouble wait on the same thing and take the same fix, so Downloads says it once.
@@ -307,7 +370,7 @@ A code with parameters for something that didn't succeed: an attempt, or a call 
 How a step ends when no attempt or hold is left, so a person must act: a code with parameters and the actions that fix it.
 
 **first start**:
-The steps a new device's window walks a user through once, and the core's own first-start questions (the import from old Arroxy, the download folder, starting at login, usage reports), which are asked only while no device has finished its first start.
+The steps a new device's window walks a user through once, and the core's own first-start questions (the import from old Arroxy, the download folder, starting at login), which any client answers, an agent's too, and which stand until answered or until a device has finished its first start.
 The core lists a device's steps in its `welcome` notice; finishing or skipping dismisses it.
 
 **notice**:

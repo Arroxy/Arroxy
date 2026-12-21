@@ -38,7 +38,10 @@ export const scriptCommand = (shell: Script["shell"]): ReadonlyArray<string> =>
     ? ["bash"]
     : ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"];
 
-/** One package's scripts, run in this order on one machine. */
+/**
+ * One package's scripts, run in this order on one machine.  What each prints
+ * on stdout to a pipe or a file is UTF-8, every letter whole in any code page.
+ */
 export interface Scripts {
   // `<package file> <folder>`: installs the package into the folder as its
   // user does, making the folder if it isn't there.  The last line on
@@ -170,7 +173,7 @@ const installBody = (d: Dialect, p: Package, install: ByHand) => {
       // Unattended, the folder last and unquoted, as NSIS reads `/D=`.
       return [
         ...waitRun("$package", `${d.literal([...install.silent, "/D="].join(" "))} + $folder`),
-        `Write-Output ${at(install.app)}`,
+        d.print(at(install.app)),
       ].join("\n");
     case "copying_from_disk_image":
       d.only("bash", p);
@@ -430,7 +433,7 @@ const leftBody = (d: Dialect, p: Package, install: ByHand) => {
     lines.push(
       "$norm = { param($e) $e.TrimEnd('\\', '/').Replace('/', '\\').ToLowerInvariant() }",
       "$userPath = (Get-Item -LiteralPath 'HKCU:\\Environment').GetValue('Path', '', 'DoNotExpandEnvironmentNames')",
-      `if ($userPath.Split(';') | Where-Object { (& $norm $_) -eq (& $norm ${bin}) }) { Write-Output 'HKCU:\\Environment\\Path' }`,
+      `if ($userPath.Split(';') | Where-Object { (& $norm $_) -eq (& $norm ${bin}) }) { ${d.print(d.literal("HKCU:\\Environment\\Path"))} }`,
       registryValue(RUN_KEY, RUN_VALUE),
     );
   }
@@ -439,7 +442,7 @@ const leftBody = (d: Dialect, p: Package, install: ByHand) => {
       // The installed apps' entry electron-builder's installer writes and
       // its uninstaller deletes (`templates/nsis/multiUser.nsh`,
       // `UNINSTALL_REGISTRY_KEY`), under the app's GUID.
-      `if (Test-Path -LiteralPath ${d.literal(`HKCU:\\${UNINSTALL_KEY}`)}) { Write-Output ${d.literal(`HKCU:\\${UNINSTALL_KEY}`)} }`,
+      `if (Test-Path -LiteralPath ${d.literal(`HKCU:\\${UNINSTALL_KEY}`)}) { ${d.print(d.literal(`HKCU:\\${UNINSTALL_KEY}`))} }`,
       // WinGet's mark, and start at login as an update keeps it, which the
       // repo's `customUnInstall` deletes.
       registryValue(nsisDefine("WINGET_KEY"), nsisDefine("WINGET_VALUE")),
@@ -454,7 +457,7 @@ const leftBody = (d: Dialect, p: Package, install: ByHand) => {
 const registryValue = (key: string, name: string) => {
   const k = powershell.literal(`HKCU:\\${key}`);
   const n = powershell.literal(name);
-  return `if ((Test-Path -LiteralPath ${k}) -and $null -ne (Get-Item -LiteralPath ${k}).GetValue(${n}, $null)) { Write-Output (${k} + '\\' + ${n}) }`;
+  return `if ((Test-Path -LiteralPath ${k}) -and $null -ne (Get-Item -LiteralPath ${k}).GetValue(${n}, $null)) { ${powershell.print(`(${k} + '\\' + ${n})`)} }`;
 };
 
 // The value of `!define <name> "<value>"` in the repo's NSIS include.
@@ -598,6 +601,14 @@ const powershell: Dialect = {
     [
       `param(${names.map((n) => `[Parameter(Mandatory = $true)][string]$${n}`).join(", ")})`,
       "$ErrorActionPreference = 'Stop'",
+      // Windows PowerShell writes a pipe or a file in the console's code
+      // page, a `?` for each letter it lacks, so a line printed there is
+      // written as UTF-8 bytes instead; a console shows it whole as it is.
+      "function Write-Line([string]$line) {",
+      "  if (-not [Console]::IsOutputRedirected) { Write-Output $line; return }",
+      '  $bytes = [Text.UTF8Encoding]::new($false).GetBytes($line + "`r`n")',
+      "  $out = [Console]::OpenStandardOutput(); $out.Write($bytes, 0, $bytes.Length); $out.Flush()",
+      "}",
       ...names.map((n) => `$${n} = [IO.Path]::GetFullPath($${n})`),
       ...(makeFolder ? ["New-Item -ItemType Directory -Force -Path $folder | Out-Null"] : []),
       "",
@@ -623,8 +634,8 @@ const powershell: Dialect = {
   copy: (from, to) => `Copy-Item -LiteralPath $${from} -Destination ${to}`,
   remove: (w) =>
     `if (Test-Path -LiteralPath ${w}) { Remove-Item -LiteralPath ${w} -Recurse -Force }`,
-  print: (w) => `Write-Output ${w}`,
+  print: (w) => `Write-Line ${w}`,
   printExisting: (words) =>
-    `foreach ($f in @(${words.join(", ")})) { if (Test-Path -LiteralPath $f) { Write-Output $f } }`,
+    `foreach ($f in @(${words.join(", ")})) { if (Test-Path -LiteralPath $f) { Write-Line $f } }`,
   only: only("powershell"),
 };

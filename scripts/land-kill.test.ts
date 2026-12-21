@@ -13,7 +13,7 @@ describe("pnpm land: callers that go away", () => {
   it("two callers landing at once trace the points the sweep kills at", async () => {
     const { f, traced } = await landTwo(undefined, undefined);
     expect(f.dead.size).toBe(0);
-    expect(traced).toBe(16);
+    expect(traced).toBe(14);
   });
 
   it.each(Array.from({ length: 8 }, (_, i) => i + 1))(

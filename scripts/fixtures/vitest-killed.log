@@ -1,0 +1,7 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.0.5 [39m[90m/checkout[39m
+
+▷ started 2026-12-12T16:48:02.668Z scripts/zz-quick.test.ts
+▷ started 2026-12-12T16:48:02.668Z scripts/zz-hang.test.ts
+ [32m✓[39m [30m[45m in process [49m[39m scripts/zz-quick.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 1[2mms[22m[39m
+▷ ended 2026-12-12T16:48:02.669Z scripts/zz-quick.test.ts

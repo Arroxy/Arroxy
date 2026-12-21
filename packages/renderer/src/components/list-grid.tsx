@@ -31,6 +31,29 @@ export const selectedRowOf = (root: ParentNode | null | undefined) =>
 export const howOf = (e: React.MouseEvent | React.KeyboardEvent): How =>
   e.shiftKey ? "range" : e.metaKey || e.ctrlKey ? "toggle" : "plain";
 
+/**
+ * A row's double-click from a mouse or pen: `then`, told whether Cmd or Ctrl
+ * was held and the element it was on, for a list that takes its rows' as one.
+ * One on the row's buttons, links or checkbox is theirs, as is one in a menu
+ * the row opened, whose events reach it through the portal; a touch screen's
+ * double-tap is two taps, as on a phone, and does nothing more. Spread its
+ * props on the row or list, calling `onPointerDownCapture` from its own.
+ */
+export function useDoubleClick(then: (mod: boolean, at: HTMLElement) => void) {
+  const touch = useRef(false);
+  return {
+    onPointerDownCapture: (e: React.PointerEvent) =>
+      void (touch.current = e.pointerType === "touch"),
+    onDoubleClick: (e: React.MouseEvent) => {
+      if (touch.current) return;
+      const at = e.target as HTMLElement;
+      if (!e.currentTarget.contains(at)) return;
+      if (at.closest("button, a, [role=menuitem], [role=checkbox]")) return;
+      then(e.metaKey || e.ctrlKey, at);
+    },
+  };
+}
+
 type Ctx = {
   readonly focus: string | undefined;
   readonly kind: "grid" | "listbox";

@@ -19,6 +19,8 @@ import {
 } from "electron";
 import type { HotkeyState } from "@arroxy/client/bridge";
 import { linksIn } from "@arroxy/client/links";
+import { callFailureText } from "@arroxy/client/live";
+import { Refused } from "@arroxy/client/session";
 import {
   gateOf,
   hotkeyHolder,
@@ -27,7 +29,8 @@ import {
   portalPresent,
   kwinKeys,
 } from "./hotkey.ts";
-import { say, spoken } from "./say.ts";
+import { notifier } from "./notifications.ts";
+import { say, spoken, translate } from "./say.ts";
 import {
   type Action,
   type AddSeen,
@@ -116,23 +119,18 @@ export const presence = (opts: {
   let queueSeen: QueueSeen = {};
   let status = trayStatus(queueSeen);
   let menu = "";
-  // Each shown notification, kept so its click still reaches `show`.
-  const notes = new Set<Notification>();
   let starting: "starting" | "migrating" = "starting";
   const windows = new Set<BrowserWindow>();
 
   if (opts.balloons) tray?.on("balloon-click", opts.show);
+  const toast = notifier({
+    platform: process.platform,
+    clicked: opts.show,
+    make: (title, body) => new Notification({ title, body }),
+  });
   const notify = (title: string, body: string) => {
     if (opts.balloons) return tray?.displayBalloon({ title, content: body });
-    if (!Notification.isSupported()) return;
-    const n = new Notification({ title, body });
-    notes.add(n);
-    n.on("click", () => {
-      notes.delete(n);
-      opts.show();
-    });
-    n.on("close", () => notes.delete(n));
-    n.show();
+    if (Notification.isSupported()) toast.notify(title, body);
   };
 
   // An add's payload, told in a notification.
@@ -145,7 +143,7 @@ export const presence = (opts: {
       const t = addedText(links, report);
       notify(t.title, t.body);
     } catch (e) {
-      notify(say("notice.nothingAdded"), messageOf(e));
+      notify(say("notice.nothingAdded"), callFailureText(translate(), e));
     }
   };
 
@@ -184,7 +182,7 @@ export const presence = (opts: {
     } catch (e) {
       // Changed since the dry run: the queue's next record brings the
       // current offer.
-      if (!isStale(e)) dialog.showErrorBox(failed, messageOf(e));
+      if (!isStale(e)) dialog.showErrorBox(failed, callFailureText(translate(), e));
     }
   };
 
@@ -231,7 +229,9 @@ export const presence = (opts: {
                   click: () =>
                     void opts
                       .restartToUpdate()
-                      .catch((e: unknown) => dialog.showErrorBox(couldNot(restart), messageOf(e))),
+                      .catch((e: unknown) =>
+                        dialog.showErrorBox(couldNot(restart), callFailureText(translate(), e)),
+                      ),
                 },
               ]),
           { type: "separator" },
@@ -351,15 +351,7 @@ const portalFiles: PortalFiles = {
 const couldNot = (label: string) =>
   say("tray.couldNot", { label: label.toLocaleLowerCase(spoken()) });
 
-const isRefusal = (e: unknown) => (e as { readonly _tag?: unknown } | null)?._tag === "Refused";
-const isStale = (e: unknown) =>
-  isRefusal(e) && (e as { readonly refusal: { readonly _tag?: unknown } }).refusal._tag === "stale";
-const messageOf = (e: unknown) =>
-  isRefusal(e)
-    ? String((e as { readonly refusal: { readonly message?: unknown } }).refusal.message ?? "")
-    : e instanceof Error
-      ? e.message
-      : String(e);
+const isStale = (e: unknown) => e instanceof Refused && e.refusal["_tag"] === "stale";
 
 /**
  * Whether this Linux desktop shows tray icons: a StatusNotifierItem host,

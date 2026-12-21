@@ -215,12 +215,13 @@ interface Json3 {
     readonly segs?: ReadonlyArray<{ readonly utf8?: string }>;
   }>;
 }
-const readJson3 = (text: string): ReadonlyArray<Cue> => {
+// Undefined for text that isn't JSON.
+const readJson3 = (text: string): ReadonlyArray<Cue> | undefined => {
   let j: Json3;
   try {
     j = JSON.parse(text) as Json3;
   } catch {
-    return [];
+    return undefined;
   }
   return (j.events ?? []).flatMap((e) => {
     if (e.aAppend === 1 || e.segs === undefined || typeof e.tStartMs !== "number") return [];
@@ -300,15 +301,17 @@ const readTtml = (text: string): ReadonlyArray<Cue> => {
 };
 
 // A served file's cues; undefined for a bitmap track, which no text
-// format can carry.
+// format can carry, or a JSON3 file that isn't JSON.
 export const readSubtitles = (served: Served, text: string): Parsed | undefined => {
   switch (served) {
     case "bitmap":
       return undefined;
     case "ass":
       return readAss(text);
-    case "json3":
-      return { cues: readJson3(text) };
+    case "json3": {
+      const cues = readJson3(text);
+      return cues === undefined ? undefined : { cues };
+    }
     case "srv3":
       return { cues: readSrv3(text) };
     case "ttml":
@@ -322,6 +325,12 @@ export const readSubtitles = (served: Served, text: string): Parsed | undefined 
 // ---- automatic captions
 
 const plain = (line: string): string => line.replace(/<\/?[ibu]>/g, "").trim();
+// Whether a cue's text shows anything once its markup and any invisible
+// characters (zero-width, soft hyphens, direction marks) are gone.
+const shows = (text: string): boolean =>
+  plain(text)
+    .replace(/[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, "")
+    .trim() !== "";
 
 // Rolling automatic captions, as YouTube's are, show each line again in
 // the next cue below the one that follows it, with a few milliseconds'
@@ -434,7 +443,11 @@ const write = (format: SubtitleFormat, cues: ReadonlyArray<Cue>): string => {
 
 // An ASS file written again with its own styles, its events moved as the
 // media is cut.
-const writeAss = (ass: Ass, kept: ReadonlyArray<Kept> | undefined): string => {
+// `words`: whether a Dialogue event that shows any text is left.
+const writeAss = (
+  ass: Ass,
+  kept: ReadonlyArray<Kept> | undefined,
+): { readonly text: string; readonly words: boolean } => {
   const s = ass.format.indexOf("Start");
   const e = ass.format.indexOf("End");
   const events = ass.events.flatMap((ev) => {
@@ -443,9 +456,26 @@ const writeAss = (ass: Ass, kept: ReadonlyArray<Kept> | undefined): string => {
     const fields = ev.fields.map((f, i) =>
       i === s ? assStamp(span.start) : i === e ? assStamp(span.end) : f,
     );
-    return [`${ev.kind}: ${fields.join(",")}`];
+    return [
+      {
+        kind: ev.kind,
+        line: `${ev.kind}: ${fields.join(",")}`,
+        shows:
+          ev.kind === "Dialogue" && shows(assText(ev.fields[ass.format.indexOf("Text")] ?? "")),
+      },
+    ];
   });
-  return [ass.head, "", "[Events]", `Format: ${ass.format.join(", ")}`, ...events, ""].join("\n");
+  return {
+    text: [
+      ass.head,
+      "",
+      "[Events]",
+      `Format: ${ass.format.join(", ")}`,
+      ...events.map((ev) => ev.line),
+      "",
+    ].join("\n"),
+    words: events.some((ev) => ev.shows),
+  };
 };
 
 // Cues moved as the media is cut, those cut whole dropped.
@@ -461,21 +491,28 @@ export const cutCues = (
       });
 
 // A served subtitle file as `format`: an automatic track de-duplicated,
-// every track cut as the media is.  `styled` when an ASS track's styles
-// were dropped on the way.  Undefined for a bitmap track.
+// every track cut as the media is.  `stylesDropped` when an ASS track's
+// styles were dropped on the way.  `words`: whether any line is left to
+// show, which a file with none, such as one cue of a space or of markup
+// alone, or every cue cut out, lacks: such a track shows nothing, and
+// FFmpeg can't read one of no cues at all.  Undefined for a bitmap track or
+// a file `readSubtitles` can't read.
 export const convertSubtitles = (
   served: Served,
   text: string,
   format: SubtitleFormat,
   options: { readonly automatic: boolean; readonly kept?: ReadonlyArray<Kept> | undefined },
-): { readonly text: string; readonly stylesDropped: boolean } | undefined => {
+):
+  | { readonly text: string; readonly stylesDropped: boolean; readonly words: boolean }
+  | undefined => {
   const parsed = readSubtitles(served, text);
   if (parsed === undefined) return undefined;
   if (format === "ass" && parsed.ass !== undefined)
-    return { text: writeAss(parsed.ass, options.kept), stylesDropped: false };
-  const cues = options.automatic ? dedupeRolling(parsed.cues) : parsed.cues;
+    return { ...writeAss(parsed.ass, options.kept), stylesDropped: false };
+  const cues = cutCues(options.automatic ? dedupeRolling(parsed.cues) : parsed.cues, options.kept);
   return {
-    text: write(format, cutCues(cues, options.kept)),
+    text: write(format, cues),
     stylesDropped: parsed.ass !== undefined,
+    words: cues.some((c) => shows(c.text)),
   };
 };

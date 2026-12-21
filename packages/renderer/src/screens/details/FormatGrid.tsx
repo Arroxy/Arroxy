@@ -92,7 +92,7 @@ export function FormatCard({
         .filter(Boolean)
         .join(" · ")}
       className={cn(
-        "relative w-full min-w-20 flex-col items-start gap-0 rounded-lg px-2.5 py-1.5 text-start hover:border-primary/60 hover:bg-primary/5",
+        "relative w-full min-w-20 flex-col items-start gap-0 rounded-lg px-2 py-1.5 text-start hover:border-primary/60 hover:bg-primary/5",
         picked && "border-primary bg-primary/10 ring-1 ring-primary",
         // Focus shows apart from the pick: an outline outside the card.
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
@@ -337,7 +337,7 @@ function ConvertedGrid({
                 <th
                   key={String(hdr)}
                   scope="col"
-                  className="ps-[11px] text-start text-xs font-medium text-muted-foreground"
+                  className="ps-[9px] text-start text-xs font-medium text-muted-foreground"
                 >
                   {hdr ? "HDR" : "SDR"}
                 </th>
@@ -432,7 +432,7 @@ function PictureGrid({
                   <th
                     key={String(hdr)}
                     colSpan={colsOf(hdr).length}
-                    className="ps-[11px] text-start text-xs font-medium text-muted-foreground"
+                    className="ps-[9px] text-start text-xs font-medium text-muted-foreground"
                   >
                     {hdr ? "HDR" : "SDR"}
                   </th>
@@ -452,7 +452,7 @@ function PictureGrid({
                       }) || undefined
                     }
                     // The cell's border and padding, so a codec's name starts where its cells' words do.
-                    className="ps-[11px] text-start text-xs font-medium text-muted-foreground"
+                    className="ps-[9px] text-start text-xs font-medium text-muted-foreground"
                   >
                     {c}
                   </th>
@@ -488,9 +488,12 @@ function PictureGrid({
                               sizeOf(f),
                               <>
                                 {f.frameRate && f.frameRate > 30 ? (
-                                  <span className="me-1 inline-flex items-center gap-0.5">
+                                  // "60 fps" never breaks inside a card; in a narrow one it goes under its icon.
+                                  <span className="me-1 inline-flex flex-wrap items-center gap-0.5">
                                     <Gauge className="size-3" aria-hidden />
-                                    {x.t("code.choice.fps", { n: f.frameRate })}
+                                    <span className="whitespace-nowrap">
+                                      {x.t("code.choice.fps", { n: f.frameRate })}
+                                    </span>
                                   </span>
                                 ) : null}
                                 {fileTypeWords(f.container)}

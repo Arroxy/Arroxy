@@ -4,7 +4,7 @@
 // Interrupting the effect stops the call (ARCHITECTURE.md, Engines,
 // "Engines own no task's state").
 
-import { Effect, type FileSystem, type Scope } from "effect";
+import { Effect, type FileSystem, type Scope, type Stream } from "effect";
 import { languageTag, partId } from "./media.ts";
 import type {
   Coded,
@@ -52,7 +52,10 @@ export interface ProbeReport extends DownloaderReport {
   // the walk keeps and the entries the add decided, none of which the
   // engine sees.  `enough` stops the listing: the probe returns at once.
   // A probe that returns after answering `more` to its last batch listed
-  // the list to its end.
+  // the list to its end.  `last` says no row follows the batch, as when
+  // its tool has already ended, so an `enough` to it stops nothing and the
+  // list is listed to its end all the same.  Left out, the core takes an
+  // `enough` to the batch as a stop, so the list just counts no end.
   //
   // `cursor` names the batch's last row (its position and the site's own
   // identity for it), so a later call given it as `walk.cursor` lists on
@@ -60,7 +63,11 @@ export interface ProbeReport extends DownloaderReport {
   // a call lists again after it fell back to the top come again, and the
   // core passes over them.
   readonly list: (h: ListHeader) => Effect.Effect<void>;
-  readonly entries: (es: ReadonlyArray<Entry>, cursor: Json) => Effect.Effect<"more" | "enough">;
+  readonly entries: (
+    es: ReadonlyArray<Entry>,
+    cursor: Json,
+    last?: boolean,
+  ) => Effect.Effect<"more" | "enough">;
   // At least `n` requests have gone out in this call: a running total the
   // adapter raises as its tool's output shows them, a lower bound where it
   // shows only some.  `reached`, in a listing: the furthest position from
@@ -109,6 +116,12 @@ export interface Instance {
     // that answers one item answers it whatever its id, since a site may id
     // it otherwise, as Reddit's video post by its `v.redd.it` id.
     readonly own?: string;
+    // The item is looked up to be played now, not downloaded: a live stream
+    // answers with its live offer (`Offer.live` "live"), its formats the
+    // site's moving playlists, where any other probe of it fails
+    // `live_not_supported_yet`.  `fetch` of that offer's data fails the
+    // same, running nothing, until live recording is built.
+    readonly watching?: true;
     readonly run: Run;
     readonly report: ProbeReport;
   }) => Effect.Effect<Probe, DownloaderError, Scope.Scope>;
@@ -130,6 +143,16 @@ export interface Instance {
     readonly ending: Effect.Effect<void>;
     readonly report: DownloaderReport;
   }) => Effect.Effect<ReadonlyArray<Fetched>, DownloaderError, Scope.Scope>;
+  // Only for a downloader that can show an item as it plays: what a player
+  // needs of each picked format, so Sites can serve it without a file
+  // (ARCHITECTURE.md, Site pages, "Playback").  A downloader without it, or
+  // for a format it can't index, fails with a `downloader` class of
+  // `nothing`, and the item is only downloaded.
+  readonly play?: (a: {
+    readonly data: Json; // from its own probe
+    readonly picks: ReadonlyArray<Pick>;
+    readonly run: Run;
+  }) => Effect.Effect<ReadonlyArray<Playable>, DownloaderError, Scope.Scope>;
   // Only when `seeds`: runs until interrupted.
   readonly seed?: (a: {
     readonly data: Json;
@@ -140,6 +163,79 @@ export interface Instance {
     readonly report: SeedReport;
   }) => Effect.Effect<never, DownloaderError, Scope.Scope>;
 }
+
+// What every picked format has as a player plays it.
+interface PlayableCommon {
+  readonly format: string;
+  readonly parts: ReadonlyArray<string>;
+  readonly mime: string; // `video/mp4`, `audio/webm`
+  readonly codecs: string; // RFC 6381, as `avc1.640028` or `opus`
+  readonly bandwidth: number; // bits/s
+  readonly width?: number;
+  readonly height?: number;
+  readonly fps?: number;
+  readonly language?: string;
+  readonly duration: number; // seconds
+}
+
+// One picked format as a player plays it: a single file the player reads by
+// ranges, or a list of segments the site serves as HLS.
+export type Playable = PlayableFile | PlayableList;
+
+// A single file, with the index that tells where its pieces are.
+export interface PlayableFile extends PlayableCommon {
+  readonly _tag: "file";
+  readonly size: number; // bytes of the whole file
+  readonly index: PlayIndex;
+  // The file's bytes `from` to `to`, both included and up to the file's
+  // end, as one stream of exactly those bytes: a site's answer that ends
+  // short fails as a dropped connection does.  The engine keeps the site's transport rules on
+  // the run's own route and identity: its request size, its headers and the
+  // wait before an item the site serves later.  It fails with a `reprobe`
+  // class when the site refuses the URL as expired, so Sites probes again.
+  readonly read: (r: {
+    readonly from: number;
+    readonly to: number;
+  }) => Stream.Stream<Uint8Array, DownloaderError>;
+}
+
+// A format the site serves as an HLS media playlist, live or not.  The core
+// rewrites the playlist to its own paths and has `fetch` serve each URI the
+// playlist names, so the engine keeps the site's transport rules (route,
+// identity, headers) and the core knows nothing of the site's URLs.
+export interface PlayableList extends PlayableCommon {
+  readonly _tag: "list";
+  // The playlist as the site serves it now, every URI in it absolute
+  // (segment lines, and the `URI="…"` of `#EXT-X-MAP` and `#EXT-X-KEY`).
+  // Each call reads it again, since a live playlist moves.  Fails as `read`
+  // does, with the `reprobe` class when the site refuses it as expired.
+  readonly playlist: Effect.Effect<string, DownloaderError>;
+  // The bytes of one URI the playlist named, or of its bytes `from` to `to`
+  // (both included) when a range is given, as one stream of exactly those
+  // bytes, failing as `PlayableFile.read` does, a refusal as expired with
+  // the `reprobe` class.
+  readonly fetch: (r: {
+    readonly uri: string;
+    readonly from?: number;
+    readonly to?: number;
+  }) => Stream.Stream<Uint8Array, DownloaderError>;
+}
+// Where a file's pieces are: its first `init` bytes (the header every
+// piece needs) and its entries one after another, each a fragment of the
+// file for `duration` seconds from `time`; or none, a file played as it
+// is (the muxed floor).
+export type PlayIndex =
+  | {
+      readonly _tag: "pieces";
+      readonly init: number;
+      readonly entries: ReadonlyArray<{
+        readonly start: number;
+        readonly size: number;
+        readonly time: number;
+        readonly duration: number;
+      }>;
+    }
+  | { readonly _tag: "whole" };
 
 export interface Downloader extends Declared {
   // An instance writes files only through FileSystem, inside the folders it is given.

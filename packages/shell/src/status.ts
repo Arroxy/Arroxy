@@ -20,11 +20,12 @@ export interface QueueSeen {
     readonly key: { readonly section?: string };
     readonly count: number;
   }>;
-  // How many tasks need a person: Needs you from an older core.
-  readonly needsPerson?: { readonly count: number };
   // Needs you as the core counts it: its tasks and its own notices
   // that need a person.
   readonly needsYou?: number;
+  // Why nothing goes on, while none of the unfinished downloads does:
+  // `paused` when each is paused, `you` when some wait on a person.
+  readonly waiting?: string;
   // Absent while idle; `done` and `total` absent while unknown; `estimate`
   // while the total is one; `share`, how far the work is, where that isn't
   // `done` over `total`.
@@ -98,7 +99,8 @@ const downloadingSection: typeof TaskSection.strict.Type = "downloading";
 
 /** The queue as the tray shows it. */
 export const trayStatus = (q: QueueSeen): TrayStatus => {
-  const paused = q.want === "paused";
+  // Paused as the queue, or as all it has left, each by its own button.
+  const paused = q.want === "paused" || q.waiting === "paused";
   const downloading = q.sections?.find((g) => g.key.section === downloadingSection)?.count ?? 0;
   const p = q.progress;
   const progress =
@@ -107,7 +109,7 @@ export const trayStatus = (q: QueueSeen): TrayStatus => {
       : p.done !== undefined && p.total !== undefined && p.total > 0
         ? Math.min(1, p.share ?? p.done / p.total)
         : "indeterminate";
-  const need = q.needsYou ?? q.needsPerson?.count ?? 0;
+  const need = q.needsYou ?? 0;
   const toggle = q.actions?.find(
     (a) => a.code === "pause_downloads" || a.code === "resume_downloads",
   );

@@ -59,7 +59,7 @@ export function useStatusText() {
  * none, such as before the probe or while its site is held, the task's next
  * change asks again; a picture once shown is kept for the window's life.
  */
-function useThumbnail(t: Task): string | undefined {
+export function useThumbnail(t: Task): string | undefined {
   const s = useStore();
   const [url, setUrl] = useState<{ of: string; url: string }>();
   const item = t.item;
@@ -104,7 +104,12 @@ export function Thumb({ t, className }: { t: Task; className?: string }) {
     >
       {Icon ? <Icon className="size-4 text-white/85" /> : null}
       {picture ? (
-        <img src={picture} alt="" className="absolute inset-0 size-full object-cover" />
+        <img
+          src={picture}
+          alt=""
+          draggable={false}
+          className="absolute inset-0 size-full object-cover"
+        />
       ) : null}
       {list && t.summary?.list?.total ? (
         <span className="absolute end-0.5 bottom-0.5 rounded-sm bg-black/70 px-1 text-[11px] leading-4 text-white tabular-nums">

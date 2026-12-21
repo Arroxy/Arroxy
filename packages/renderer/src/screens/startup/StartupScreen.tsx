@@ -107,9 +107,7 @@ export function StartupScreen({ c }: { c: NotReady }) {
     void answered
       .then(
         (r) => r && still() && setSaid({ ...at, ...r }),
-        (e: unknown) =>
-          still() &&
-          setSaid({ ...at, _tag: "refused", reason: e instanceof Error ? e.message : String(e) }),
+        (e: unknown) => still() && setSaid({ ...at, _tag: "refused", reason: x.failure(e) }),
       )
       .finally(() =>
         setDoing((d) => {

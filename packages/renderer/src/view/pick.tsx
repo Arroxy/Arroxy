@@ -55,6 +55,7 @@ const Ask = createContext<
  */
 export function usePick(): Pick {
   const s = useStore();
+  const x = useText();
   const ask = useContext(Ask);
   return async <T,>(
     need: Need,
@@ -65,7 +66,7 @@ export function usePick(): Pick {
       const paths = await s.pick(need, title, at).catch((e: unknown) => {
         s.toast({
           key: "pick.failed",
-          values: { reason: e instanceof Error ? e.message : String(e) },
+          values: { reason: x.failure(e) },
         });
         return [];
       });

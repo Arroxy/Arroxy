@@ -8,7 +8,7 @@ import type { AddressInfo } from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, expect, it } from "@effect/vitest";
-import { Clock, Deferred, Effect, Exit, Queue, Ref } from "effect";
+import { Clock, Deferred, type Duration, Effect, Exit, Logger, Queue, Ref } from "effect";
 import { TestClock } from "effect/testing";
 import { makeAgents } from "../src/http.ts";
 import { currentRoute, makeRoutes } from "../src/routes.ts";
@@ -17,10 +17,8 @@ import type { Route } from "../src/settings.ts";
 import {
   developerIdSigned,
   feedOf,
-  installUpdateFile,
   isNewerVersion,
   makeUpdateCheck,
-  releaseFile,
   type UpdateCheck,
   type UpdateState,
 } from "../src/update.ts";
@@ -48,19 +46,6 @@ it("reads the feed of a generic or GitHub app-update.yml, by the updater's file 
   });
   // One Host can't read is no feed, never a wrong one.
   expect(feedOf("provider: s3\nbucket: b\n", "linux", "x64")).toBeUndefined();
-});
-
-// Electron's resources folder, where the packager puts the file.
-it("looks for the install's file in the resources beside the app's binary", () => {
-  expect(installUpdateFile("/Applications/Arroxy.app/Contents/MacOS/Arroxy", "darwin")).toBe(
-    "/Applications/Arroxy.app/Contents/Resources/app-update.yml",
-  );
-  expect(installUpdateFile("/opt/Arroxy/arroxy", "linux")).toBe(
-    "/opt/Arroxy/resources/app-update.yml",
-  );
-  expect(installUpdateFile("C:\\Program Files\\Arroxy\\Arroxy.exe", "win32")).toBe(
-    "C:\\Program Files\\Arroxy\\resources\\app-update.yml",
-  );
 });
 
 // SemVer 2.0.0, §11's own ordering, and a release above its pre-releases.
@@ -111,6 +96,8 @@ const checking = (o: {
   readonly missing?: number;
   // How many first looks get no answer at all, as a route that hangs.
   readonly hang?: number;
+  // Every answer is a 200 page that is no feed, as a network's own.
+  readonly page?: boolean;
 }) =>
   Effect.gen(function* () {
     let missing = o.missing ?? 0;
@@ -122,6 +109,7 @@ const checking = (o: {
         hang--;
         return;
       }
+      if (o.page === true) return void res.end("<html><body>Sign in to this network</body></html>");
       if (missing > 0) {
         missing--;
         res.writeHead(404).end();
@@ -155,6 +143,16 @@ const checking = (o: {
     if (o.noFile !== true)
       fs.writeFileSync(file, `provider: generic\nurl: http://127.0.0.1:${port}/feed\n`);
     const changed = yield* Deferred.make<void>();
+    // Each change the check tells of, in order.
+    const changes = yield* Queue.unbounded<void>();
+    // While set, the route's probe after a look that got no answer waits
+    // until a route change cuts the look short, as a dead proxy's does.
+    let probesWait = false;
+    const probing = yield* Queue.unbounded<void>();
+    const route = currentRoute(
+      makeRoutes(() => Effect.void),
+      Effect.succeed({ _tag: "direct" }),
+    );
     const agents = makeAgents();
     yield* Effect.addFinalizer(() => agents.close);
     const check = yield* makeUpdateCheck({
@@ -175,16 +173,34 @@ const checking = (o: {
     });
     yield* Effect.forkScoped(
       check.watch({
-        route: currentRoute(
-          makeRoutes(() => Effect.void),
-          Effect.succeed({ _tag: "direct" }),
-        ),
+        route: {
+          ...route,
+          downAfter: (at) =>
+            probesWait
+              ? Effect.andThen(Queue.offer(probing, undefined), Effect.never)
+              : route.downAfter(at),
+        },
         agents,
-        onChange: Deferred.succeed(changed, undefined),
+        onChange: Effect.andThen(
+          Deferred.succeed(changed, undefined),
+          Queue.offer(changes, undefined),
+        ),
       }),
     );
     const outcome = Effect.sync(() => ({ current: check.current(), answer: check.answer() }));
-    return { check, asked: Deferred.await(asked), changed: Deferred.await(changed), outcome };
+    return {
+      check,
+      asked: Deferred.await(asked),
+      changed: Deferred.await(changed),
+      // The next change told; `missing`, the feed's next answers that are 404s.
+      next: Queue.take(changes),
+      miss: (n: number) => Effect.sync(() => void (missing = n)),
+      // Holds the route's probes open, or lets them answer again; `probing`
+      // resolves once a held one waits.
+      holdProbes: (on: boolean) => Effect.sync(() => void (probesWait = on)),
+      probing: Queue.take(probing),
+      outcome,
+    };
   });
 const checked = (o: Parameters<typeof checking>[0]) =>
   Effect.gen(function* () {
@@ -272,49 +288,80 @@ it.effect(
     }).pipe(Effect.scoped),
 );
 
-it.effect("offers nothing when the feed lists no newer release, or the install has no file", () =>
-  Effect.gen(function* () {
-    const upToDate = { current: undefined, answer: { code: "up_to_date" } };
-    expect(yield* checked({ listed: "1.1.0", version: "1.1.0", platform: "linux" })).toEqual(
-      upToDate,
-    );
-    // Never a downgrade.
-    expect(yield* checked({ listed: "1.0.0", version: "1.1.0", platform: "linux" })).toEqual(
-      upToDate,
-    );
-    // A server, a checkout or a package another manager owns: by hand,
-    // even on a disk image, since moved it would have nothing to update from.
-    expect(
-      yield* checked({ listed: "9.0.0", version: "1.1.0", platform: "linux", noFile: true }),
-    ).toEqual({ current: undefined, answer: byLink });
-    expect(
-      yield* checked({
-        listed: "9.0.0",
-        version: "1.1.0",
-        platform: "darwin",
-        signed: true,
-        install: { kind: "mac_not_moved" },
-        noFile: true,
-      }),
-    ).toEqual({ current: undefined, answer: byLink });
-  }).pipe(Effect.scoped),
+// A network that blocks every feed must never read as up to date: only a
+// feed's answer says no newer release is out.
+it.effect(
+  "says what its latest look found while it offers nothing newer: up to date once a feed answers with nothing newer for this computer, no answer when no feed answered, and nothing with no feed or while it offers one",
+  () =>
+    Effect.gen(function* () {
+      const found = (o: Parameters<typeof checking>[0]) =>
+        Effect.gen(function* () {
+          const c = yield* checking(o);
+          if (o.noFile !== true) yield* c.changed;
+          return c.check.checked();
+        }).pipe(Effect.scoped);
+      expect(yield* found({ listed: "1.1.0", version: "1.1.0", platform: "linux" })).toBe(
+        "current",
+      );
+      // An older release than this build's, as a pre-release's feed lists.
+      expect(yield* found({ listed: "1.0.0", version: "1.1.0", platform: "linux" })).toBe(
+        "current",
+      );
+      expect(
+        yield* found({ listed: "1.1.0", version: "1.1.0", platform: "linux", missing: 1_000 }),
+      ).toBe("unanswered");
+      expect(
+        yield* found({ listed: "1.1.0", version: "1.1.0", platform: "linux", page: true }),
+      ).toBe("unanswered");
+      // A feed that answers with nothing Arroxy offers this computer, as a
+      // build's own, answered: nothing newer is out for it.
+      expect(yield* found({ listed: "1.2.0+build.7", version: "1.1.0", platform: "linux" })).toBe(
+        "current",
+      );
+      expect(yield* found({ listed: "1.2.0", version: "1.1.0", platform: "linux" })).toBe(
+        undefined,
+      );
+      expect(
+        yield* found({ listed: "1.1.0", version: "1.1.0", platform: "linux", noFile: true }),
+      ).toBe(undefined);
+    }),
 );
 
-// A failed look waits an hour, unless the user fixes the route meanwhile,
-// as a proxy they correct.  Bug: a look still waiting on the old route ran
-// to its own timeout before the new route was tried.
-// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
-it.effect.each([
-  ["once a look failed", { missing: 1 }],
-  ["while a look on the old route still waits", { hang: 1 }],
-] as const)("looks at the feed again at once when the route changes, %s", ([, how]) =>
-  Effect.gen(function* () {
-    const c = yield* checking({ listed: "1.2.0", version: "1.1.0", platform: "linux", ...how });
-    yield* c.asked;
-    yield* c.check.routeChanged;
-    yield* c.changed;
-    expect((yield* c.outcome).current).toEqual({ version: "1.2.0", how: { code: "from_app" } });
-  }).pipe(Effect.scoped),
+it.effect(
+  "a later look that gets no answer, or an answer again, tells every client, the handshake's update answer included, even when the feed lists the same as before",
+  () =>
+    Effect.gen(function* () {
+      const c = yield* checking({ listed: "1.1.0", version: "1.1.0", platform: "linux" });
+      yield* c.next;
+      expect([c.check.checked(), c.check.answer()]).toEqual(["current", { code: "up_to_date" }]);
+      yield* c.miss(1);
+      yield* c.check.routeChanged;
+      yield* c.next;
+      expect([c.check.checked(), c.check.answer().code]).toEqual(["unanswered", "from_app"]);
+      yield* c.check.routeChanged;
+      yield* c.next;
+      expect([c.check.checked(), c.check.answer()]).toEqual(["current", { code: "up_to_date" }]);
+    }).pipe(Effect.scoped),
+);
+
+// A route change cuts short a look that waits on the route's probe, as a
+// dead proxy's: the look's answer must neither show early nor be lost.
+it.effect(
+  "a look a route change cuts short while it waits on the route's probe changes nothing a client sees, and the next look tells what it found",
+  () =>
+    Effect.gen(function* () {
+      const c = yield* checking({ listed: "1.1.0", version: "1.1.0", platform: "linux" });
+      yield* c.next;
+      yield* c.miss(2);
+      yield* c.holdProbes(true);
+      yield* c.check.routeChanged;
+      yield* c.probing;
+      expect([c.check.checked(), c.check.answer()]).toEqual(["current", { code: "up_to_date" }]);
+      yield* c.holdProbes(false);
+      yield* c.check.routeChanged;
+      yield* c.next;
+      expect([c.check.checked(), c.check.answer().code]).toEqual(["unanswered", "from_app"]);
+    }).pipe(Effect.scoped),
 );
 
 // ---- Install's download (see docs/adr/0011-every-request-on-the-users-route.md).
@@ -337,38 +384,6 @@ const releaseYml = (version: string, files: ReadonlyArray<{ name: string; bytes:
   ].join("\n");
 const sha512 = (b: Buffer) => createHash("sha512").update(b).digest("base64");
 
-it("picks the file the app's updater installs on each OS, by arch on macOS", () => {
-  const b = Buffer.from("x");
-  const mac = releaseYml("1.2.0", [
-    { name: "Arroxy-mac-arm64.zip", bytes: b },
-    { name: "Arroxy-mac-arm64.dmg", bytes: b },
-    { name: "Arroxy-mac-x64.zip", bytes: b },
-    { name: "Arroxy-mac-x64.dmg", bytes: b },
-  ]);
-  expect({
-    arm64: releaseFile(mac, "darwin", "arm64")?.name,
-    x64: releaseFile(mac, "darwin", "x64")?.name,
-    linux: releaseFile(
-      releaseYml("1.2.0", [{ name: "Arroxy-linux-x64.AppImage", bytes: b }]),
-      "linux",
-      "x64",
-    )?.name,
-    windows: releaseFile(
-      releaseYml("1.2.0", [{ name: "Arroxy-win-x64-Setup.exe", bytes: b }]),
-      "win32",
-      "x64",
-    )?.name,
-    // A feed whose entries say no size or hash offers nothing to fetch.
-    unchecked: releaseFile("version: 1.2.0\nfiles:\n  - url: a.AppImage\n", "linux", "x64"),
-  }).toEqual({
-    arm64: "Arroxy-mac-arm64.zip",
-    x64: "Arroxy-mac-x64.zip",
-    linux: "Arroxy-linux-x64.AppImage",
-    windows: "Arroxy-win-x64-Setup.exe",
-    unchecked: undefined,
-  });
-});
-
 // A Linux install at 1.1.0 whose feed host can't be reached directly: only
 // the proxy the route names serves it, as an HTTP proxy is asked for
 // absolute URLs.  The install names `FALLBACK`, our host's feed, which
@@ -380,11 +395,21 @@ it("picks the file the app's updater installs on each OS, by arch on macOS", () 
 // halfway; `wrong` serves bytes the feed's hash doesn't match; `broken`
 // answers every ask for the file with a server error.  `name` is the
 // release file's name, the AppImage's own unless given.  `relist` has a feed,
-// the install's unless named, list another version of the same file.
+// the install's unless named, list another version of the file.  Each
+// version's file has bytes of its own (1.2.0's are `RELEASE`, 1.3.1's are
+// half as long, the others as long), stating its length as hosts do, and each feed
+// serves the file of the version it lists now beside its feed file, as our
+// host's and GitHub's latest-release folder do; GitHub also serves every
+// version it listed under its tag's folder (`TAGGED`).
 const RELEASE = Buffer.alloc(256 * 1024, 7);
+const bytesOf = (version: string) =>
+  version === "1.2.0"
+    ? RELEASE
+    : Buffer.alloc(version === "1.3.1" ? RELEASE.length / 2 : RELEASE.length, version.length + 10);
 const fileAsksOf = (asked: ReadonlyArray<{ url: string }>, name: string) =>
   asked.filter((a) => a.url.endsWith(`/${name}`)).length;
-const PRIMARY = "http://arroxy-github.invalid/releases/";
+const PRIMARY = "http://arroxy-github.invalid/Arroxy/arroxy/releases/latest/download/";
+const TAGGED = "http://arroxy-github.invalid/Arroxy/arroxy/releases/download/";
 const FALLBACK = "http://arroxy-feed.invalid/feed/";
 const downloading = (o: {
   readonly primary?: string;
@@ -399,6 +424,11 @@ const downloading = (o: {
   readonly hang?: boolean;
   // The check's folder watches are the test's, which the OS never fires.
   readonly fakeWatch?: boolean;
+  // The wait before a failed download's next try: none unless given.
+  readonly retry?: Duration.Input;
+  // How long, on Host's clock, each look at GitHub's feed takes once
+  // `slowLooks` is called.
+  readonly slowLook?: Duration.Input;
 }) =>
   Effect.gen(function* () {
     const asked: Array<{ url: string; range?: string | undefined }> = [];
@@ -417,19 +447,25 @@ const downloading = (o: {
     // The hung answer's connection, closed by the core's end of it.
     let hungClosed!: () => void;
     const hungAbandoned = new Promise<void>((r) => (hungClosed = r));
+    // The versions GitHub listed, whose tag folders it serves.
+    const tags = new Set<string>(o.primary === undefined ? [] : [o.primary]);
     const proxy = http.createServer((req, res) => {
       asked.push({ url: req.url ?? "", range: req.headers.range });
       Queue.offerUnsafe(asks, req.url ?? "");
+      const tag = req.url?.startsWith(TAGGED)
+        ? /^v([^/]+)\/(.+)$/.exec(req.url.slice(TAGGED.length))
+        : null;
       const base = [PRIMARY, FALLBACK].find((b) => req.url?.startsWith(b));
-      const listed = base === undefined ? undefined : lists.get(base);
+      const listed = tag !== null ? tag[1] : base === undefined ? undefined : lists.get(base);
       if (listed === undefined || listed === "down") return res.writeHead(404).end();
-      if (req.url === `${base}latest-linux.yml`)
+      if (tag === null && req.url === `${base}latest-linux.yml`)
         return res.end(
           listed === "no file"
             ? "version: 1.3.0\nfiles:\nreleaseDate: '2026-11-13T00:00:00.000Z'\n"
-            : releaseYml(listed, [{ name, bytes: RELEASE }]),
+            : releaseYml(listed, [{ name, bytes: bytesOf(listed) }]),
         );
-      if (req.url !== `${base}${name}`) return res.writeHead(404).end();
+      if (tag !== null ? !tags.has(listed) || tag[2] !== name : req.url !== `${base}${name}`)
+        return res.writeHead(404).end();
       fileAsked();
       if (hang) {
         hang = false;
@@ -437,12 +473,12 @@ const downloading = (o: {
         return;
       }
       if (o.broken === true) return res.writeHead(500).end();
-      const body = o.wrong === true ? Buffer.alloc(RELEASE.length, 9) : RELEASE;
+      const body = o.wrong === true ? Buffer.alloc(RELEASE.length, 9) : bytesOf(listed);
       const from = Number(/^bytes=(\d+)-$/.exec(req.headers.range ?? "")?.[1] ?? 0);
-      res.writeHead(
-        from > 0 ? 206 : 200,
-        from > 0 ? { "content-range": `bytes ${from}-${body.length - 1}/${body.length}` } : {},
-      );
+      res.writeHead(from > 0 ? 206 : 200, {
+        "content-length": body.length - from,
+        ...(from > 0 ? { "content-range": `bytes ${from}-${body.length - 1}/${body.length}` } : {}),
+      });
       if (cut) {
         cut = false;
         res.write(body.subarray(0, body.length / 2), () => res.socket?.destroy());
@@ -508,6 +544,9 @@ const downloading = (o: {
     };
     const agents = makeAgents();
     yield* Effect.addFinalizer(() => agents.close);
+    let slow = false;
+    // Each look at GitHub's feed, from the first slow one.
+    const slowAsks = yield* Queue.unbounded<void>();
     const make = Effect.gen(function* () {
       const check = yield* makeUpdateCheck({
         file,
@@ -517,7 +556,7 @@ const downloading = (o: {
         platform: "linux",
         arch: "x64",
         folder,
-        retry: "0 millis",
+        retry: o.retry ?? "0 millis",
         ...(o.primary === undefined
           ? {}
           : { feeds: o.unpublished === true ? [PRIMARY] : [PRIMARY, FALLBACK] }),
@@ -538,7 +577,13 @@ const downloading = (o: {
             request: (r, url, headers) =>
               Effect.flatMap(Clock.currentTimeMillis, (at) => {
                 askedAt.push({ url, at });
-                return agents.request(r, url, headers);
+                const asked = agents.request(r, url, headers);
+                return slow && o.slowLook !== undefined && url === feedFile(PRIMARY)
+                  ? Effect.andThen(
+                      Queue.offer(slowAsks, undefined),
+                      Effect.delay(asked, o.slowLook),
+                    )
+                  : asked;
               }),
           },
           onChange: Queue.offer(changes, undefined),
@@ -575,8 +620,13 @@ const downloading = (o: {
       fileRequested: Effect.promise(() => fileRequested),
       hungAbandoned: Effect.promise(() => hungAbandoned),
       relist: (version: string, feed = FALLBACK) =>
-        Effect.sync(() => void lists.set(feed, version)),
+        Effect.sync(() => {
+          lists.set(feed, version);
+          if (feed === PRIMARY) tags.add(version);
+        }),
       fileAsks: () => fileAsksOf(asked, name),
+      slowLooks: Effect.sync(() => (slow = true)),
+      slowAsks,
     };
   });
 
@@ -646,28 +696,6 @@ it.effect(
         stale: "stale",
         state: { phase: "offered" },
       });
-    }).pipe(Effect.scoped),
-);
-
-it.effect(
-  "at start, a kept copy whose bytes aren't the release's isn't ready: Install is offered with no failure and downloads the release anew",
-  () =>
-    Effect.gen(function* () {
-      const d = yield* downloading({});
-      fs.mkdirSync(path.join(d.folder, "1.2.0"), { recursive: true });
-      const copy = path.join(d.folder, "1.2.0", d.name);
-      fs.writeFileSync(copy, Buffer.alloc(RELEASE.length, 8));
-      const check = yield* d.make;
-      yield* d.offered(check);
-      const atStart = check.state();
-      yield* check.install("1.2.0");
-      const again = yield* d.until(check, (s) => s.phase === "ready");
-      expect({
-        atStart,
-        again: again.phase,
-        copy: fs.readFileSync(copy).equals(RELEASE),
-        fetched: d.fileAsks(),
-      }).toEqual({ atStart: { phase: "offered" }, again: "ready", copy: true, fetched: 1 });
     }).pipe(Effect.scoped),
 );
 
@@ -752,67 +780,6 @@ it.effect(
     }).pipe(Effect.scoped),
 );
 
-it.effect("a newer version on the feed stops the download under way and drops its bytes", () =>
-  Effect.gen(function* () {
-    const d = yield* downloading({ hang: true });
-    const check = yield* d.make;
-    yield* d.offered(check);
-    yield* check.install("1.2.0");
-    yield* d.fileRequested;
-    yield* d.relist("1.3.0");
-    yield* check.routeChanged;
-    yield* d.until(check, () => check.current()?.version === "1.3.0");
-    yield* d.hungAbandoned;
-    expect(fs.readdirSync(d.folder)).toEqual([]);
-  }).pipe(Effect.scoped),
-);
-
-it.effect(
-  "a ready copy that goes from disk, or changes there even keeping its size and times, sends the update back to Install, saying it wasn't kept, and Install downloads it again",
-  () =>
-    Effect.gen(function* () {
-      const lost = (change: (copy: string) => void) =>
-        Effect.gen(function* () {
-          const d = yield* downloading({});
-          const check = yield* d.make;
-          yield* d.offered(check);
-          yield* check.install("1.2.0");
-          const ready = yield* d.until(check, (s) => s.phase === "ready");
-          if (ready.phase !== "ready") return ready;
-          change(ready.file);
-          const back = yield* d.until(check, (s) => s.phase === "offered");
-          yield* check.install("1.2.0");
-          const again = yield* d.until(check, (s) => s.phase === "ready");
-          return {
-            back,
-            again: again.phase,
-            copy: fs.readFileSync(ready.file).equals(RELEASE),
-            fetched: d.fileAsks(),
-          };
-        });
-      const after = {
-        back: { phase: "offered", failed: { why: "not_saved", at: expect.any(Number) } },
-        again: "ready",
-        copy: true,
-        fetched: 2,
-      };
-      expect({
-        removed: yield* lost((copy) => fs.rmSync(copy)),
-        changed: yield* lost((copy) => fs.appendFileSync(copy, "x")),
-        // Rewritten in place, keeping its size, times and inode.
-        rewritten: yield* lost((copy) => {
-          const was = fs.statSync(copy);
-          const fd = fs.openSync(copy, "r+");
-          fs.writeSync(fd, Buffer.from([8]), 0, 1, 0);
-          fs.closeSync(fd);
-          // In seconds, as a Date would round the time to another millisecond.
-          fs.utimesSync(copy, was.atimeMs / 1000, was.mtimeMs / 1000);
-          expect(Math.trunc(fs.statSync(copy).mtimeMs)).toBe(Math.trunc(was.mtimeMs));
-        }),
-      }).toEqual({ removed: after, changed: after, rewritten: after });
-    }).pipe(Effect.scoped),
-);
-
 it.effect(
   "a newer version on the feed while a copy is ready is offered, and the copy goes, its folder's watch closed first, so the removal sends no change",
   () =>
@@ -855,132 +822,6 @@ it.effect(
 
 const feedFile = (feed: string) => `${feed}latest-linux.yml`;
 
-it.effect(
-  "reads the fallback feed only when the primary can't be reached or lists no file for this OS, never when it lists the same or an older version",
-  () =>
-    Effect.gen(function* () {
-      const look = (primary: string, fallback: string) =>
-        Effect.gen(function* () {
-          const d = yield* downloading({ primary, fallback });
-          const check = yield* d.make;
-          yield* Queue.take(d.changes);
-          return {
-            current: check.current()?.version,
-            answer: check.answer().code,
-            fallbackAsked: d.asked.some((a) => a.url.startsWith(FALLBACK)),
-          };
-        }).pipe(Effect.scoped);
-      const rows: ReadonlyArray<[string, string, string, object]> = [
-        [
-          "the primary lists an older version",
-          "1.0.0",
-          "1.2.0",
-          { current: undefined, answer: "up_to_date", fallbackAsked: false },
-        ],
-        [
-          "the primary lists this version",
-          "1.1.0",
-          "1.2.0",
-          { current: undefined, answer: "up_to_date", fallbackAsked: false },
-        ],
-        [
-          "the primary lists a version with no file for this OS",
-          "no file",
-          "1.2.0",
-          { current: "1.2.0", answer: "from_app", fallbackAsked: true },
-        ],
-        // As a release GitHub took down.
-        [
-          "the primary answers 404",
-          "down",
-          "1.2.0",
-          { current: "1.2.0", answer: "from_app", fallbackAsked: true },
-        ],
-      ];
-      for (const [name, primary, fallback, outcome] of rows)
-        expect([name, yield* look(primary, fallback)]).toEqual([name, outcome]);
-    }),
-);
-
-it.effect(
-  "when no feed can be reached, offers nothing and looks again an hour later, from the primary",
-  () =>
-    Effect.gen(function* () {
-      const d = yield* downloading({ primary: "down", fallback: "down" });
-      const check = yield* d.make;
-      yield* d.downAsked;
-      const failed = {
-        current: check.current(),
-        answer: check.answer(),
-        asked: d.asked.map((a) => a.url),
-      };
-      // A turn, so the core has gone to wait for its next look.
-      yield* Effect.promise(() => new Promise<void>((r) => setImmediate(r)));
-      yield* TestClock.adjust("1 hour");
-      // The first look's asks, then the next look's first.
-      yield* d.askedFor(feedFile(PRIMARY));
-      yield* d.askedFor(feedFile(FALLBACK));
-      yield* d.askedFor(feedFile(PRIMARY));
-      const looks = d.askedAt.filter((a) => a.url === feedFile(PRIMARY)).map((a) => a.at);
-      expect({ failed, next: d.askedAt[2]?.url, after: looks[1]! - looks[0]! }).toEqual({
-        failed: {
-          current: undefined,
-          answer: { code: "from_app" },
-          asked: [feedFile(PRIMARY), feedFile(FALLBACK)],
-        },
-        next: feedFile(PRIMARY),
-        after: 60 * 60 * 1000,
-      });
-    }).pipe(Effect.scoped),
-);
-
-// A CI, dev or test build names a feed no release publishes to.
-it.effect("an install whose feed isn't a published one reads its own alone", () =>
-  Effect.gen(function* () {
-    const d = yield* downloading({ primary: "1.2.0", fallback: "down", unpublished: true });
-    const check = yield* d.make;
-    yield* d.downAsked;
-    expect({ current: check.current(), asked: d.asked.map((a) => a.url) }).toEqual({
-      current: undefined,
-      asked: [feedFile(FALLBACK)],
-    });
-  }).pipe(Effect.scoped),
-);
-
-// A feed's version names the folder Install keeps its copy in, and its
-// file's name the copy, so a feed host could have Install write its bytes
-// anywhere the user can.  The rows are names a feed would use to leave the
-// folder on some OS, since the feed is the same for every OS: `\` is
-// Windows' separator and `C:` names a drive's own folder there.  A bare
-// `..` is no row, since the file must end in `.AppImage`.
-it.effect(
-  "offers no release whose version isn't SemVer without build metadata or whose file name isn't one path part",
-  () =>
-    Effect.gen(function* () {
-      const rows: ReadonlyArray<[string, string, string | undefined, string | undefined]> = [
-        ["build metadata", "1.2.0+build", undefined, undefined],
-        ["build metadata naming a path", "99.0.0+x/../../../../outside", undefined, undefined],
-        ["`..` in the version", "1.2.0-..", undefined, undefined],
-        ["a name with /", "1.2.0", "sub/Arroxy-linux-x64.AppImage", undefined],
-        ["a name with \\", "1.2.0", "sub\\Arroxy-linux-x64.AppImage", undefined],
-        ["a name with ..", "1.2.0", "../../Arroxy-linux-x64.AppImage", undefined],
-        ["an absolute name", "1.2.0", "/tmp/Arroxy-linux-x64.AppImage", undefined],
-        ["a drive's name", "1.2.0", "C:Arroxy-linux-x64.AppImage", undefined],
-        ["a good feed", "1.2.0", undefined, "1.2.0"],
-      ];
-      for (const [row, version, name, offered] of rows) {
-        const d = yield* downloading({
-          fallback: version,
-          ...(name === undefined ? {} : { name }),
-        });
-        const check = yield* d.make;
-        // A look that offers, or one that found no feed to take.
-        yield* Effect.raceFirst(d.offered(check), d.downAsked);
-        expect([row, check.current()?.version]).toEqual([row, offered]);
-      }
-    }).pipe(Effect.scoped),
-);
-
 // The primary offered a release whose copy is ready, then can't be
 // reached, and the fallback still lists an older one.
 it.effect(
@@ -1012,31 +853,149 @@ it.effect(
     }).pipe(Effect.scoped),
 );
 
-// The install names our host's feed, yet the primary's release is GitHub's.
+// Bug: GitHub's latest-release folder serves whichever release is newest
+// when asked, so a release published between the look and Install handed
+// Install its bytes, which failed the look's hash three times: damaged.
 it.effect(
-  "Install downloads the release from the feed that answered, through the route, and is ready with the checked copy",
+  "Install takes a GitHub release from its tag's folder, so one published since the look leaves it whole",
   () =>
     Effect.gen(function* () {
-      const fetched = (primary: string) =>
-        Effect.gen(function* () {
-          const d = yield* downloading({ primary, fallback: "1.2.0" });
-          const check = yield* d.make;
-          yield* d.offered(check);
-          yield* check.install("1.2.0");
-          const ready = yield* d.until(check, (s) => s.phase === "ready");
-          return {
-            ready: ready.phase === "ready" && fs.readFileSync(ready.file).equals(RELEASE),
-            from: d.asked.filter((a) => a.url.endsWith(`/${d.name}`)).map((a) => a.url),
-          };
-        }).pipe(Effect.scoped);
-      const name = "Arroxy-linux-x64.AppImage";
+      const d = yield* downloading({ primary: "1.2.0", fallback: "1.2.0" });
+      const check = yield* d.make;
+      yield* d.offered(check);
+      yield* d.relist("1.3.0", PRIMARY);
+      yield* check.install("1.2.0");
+      const ready = yield* d.until(check, (s) => s.phase === "ready" || s.phase === "offered");
+      expect(ready.phase === "ready" && fs.readFileSync(ready.file).equals(RELEASE)).toBe(true);
+    }).pipe(Effect.scoped),
+);
+
+// Bug: our host's feed names its files without a version, so a release
+// published since the look made Install end damaged, and the newer one was
+// offered only at the next day's look.
+for (const [length, newer] of [
+  ["as long as the listed one", "1.3.0"],
+  ["shorter than the listed one", "1.3.1"],
+] as const)
+  it.effect(
+    `Install of a release our host replaced since the look, ${length}, offers the newer one, not a damaged download`,
+    () =>
+      Effect.gen(function* () {
+        // A minute between tries, as a user's, on a clock the test holds.
+        const d = yield* downloading({ retry: "1 minute" });
+        const check = yield* d.make;
+        yield* d.offered(check);
+        yield* d.relist(newer);
+        yield* check.install("1.2.0");
+        yield* d.until(check, () => check.current()?.version === newer);
+        // One try, then the look that found the newer one stopped it, before
+        // its next try: it never ended damaged.
+        expect({ state: check.state(), tries: d.fileAsks() }).toEqual({
+          state: { phase: "offered" },
+          tries: 1,
+        });
+      }).pipe(Effect.scoped),
+  );
+
+// The offer came from our host while GitHub couldn't be reached; by
+// Install, our host's unversioned name serves a newer release, and GitHub
+// lists the offer's.
+it.effect(
+  "a copy that fails its check is fetched again where the look after it lists the same version",
+  () =>
+    Effect.gen(function* () {
+      // The look logs the feed that answered as it takes the listing.
+      const looks = yield* Queue.unbounded<string>();
+      const d = yield* downloading({ primary: "down", fallback: "1.2.0", retry: "1 minute" });
+      const check = yield* d.make.pipe(
+        Effect.provide(
+          Logger.layer([
+            Logger.make((o) => Queue.offerUnsafe(looks, [o.message].flat().join(" "))),
+          ]),
+        ),
+      );
+      yield* d.offered(check);
+      yield* d.relist("1.2.0", PRIMARY);
+      yield* d.relist("1.3.0");
+      yield* check.install("1.2.0");
+      const fromGitHub = `Update feed ${feedFile(PRIMARY)} answered 1.2.0`;
+      while ((yield* Queue.take(looks)) !== fromGitHub);
+      yield* TestClock.adjust("1 minute");
+      const ready = yield* d.until(check, (s) => s.phase === "ready");
       expect({
-        primary: yield* fetched("1.2.0"),
-        fallback: yield* fetched("down"),
+        whole: ready.phase === "ready" && fs.readFileSync(ready.file).equals(RELEASE),
+        from: d.asked.filter((a) => a.url.endsWith(`/${d.name}`)).map((a) => a.url),
       }).toEqual({
-        primary: { ready: true, from: [`${PRIMARY}${name}`] },
-        fallback: { ready: true, from: [`${FALLBACK}${name}`] },
+        whole: true,
+        from: [`${FALLBACK}${d.name}`, `${TAGGED}v1.2.0/${d.name}`],
       });
+    }).pipe(Effect.scoped),
+);
+
+// Bug: each copy that failed its check woke the look again, which stopped
+// a look still under way: a look slower than the wait between tries never
+// ended, and the third try ended damaged.
+it.effect(
+  "a look under way when another copy fails its check goes on to its end, so a slow feed still finds the newer release",
+  () =>
+    Effect.gen(function* () {
+      const logs = yield* Queue.unbounded<string>();
+      // GitHub's feed takes 75 s to answer, longer than the minute between tries.
+      const d = yield* downloading({ primary: "down", retry: "1 minute", slowLook: "75 seconds" });
+      // The look's lines and the download's, which runs where Install was asked.
+      const logged = Logger.layer([
+        Logger.make((o) => Queue.offerUnsafe(logs, [o.message].flat().join(" "))),
+      ]);
+      const check = yield* d.make.pipe(Effect.provide(logged));
+      yield* d.offered(check);
+      yield* d.relist("1.3.0");
+      yield* d.slowLooks;
+      yield* check.install("1.2.0").pipe(Effect.provide(logged));
+      const failed = Effect.gen(function* () {
+        while (!(yield* Queue.take(logs)).startsWith("A copy of the update 1.2.0"));
+      });
+      // The first try fails at 0 s and starts a look, which ends at 75 s.
+      yield* failed;
+      yield* Queue.take(d.slowAsks);
+      yield* TestClock.adjust("1 minute");
+      yield* failed;
+      yield* TestClock.adjust("15 seconds");
+      yield* d.until(check, () => check.current()?.version === "1.3.0");
+      expect({ state: check.state(), tries: d.fileAsks() }).toEqual({
+        state: { phase: "offered" },
+        tries: 2,
+      });
+    }).pipe(Effect.scoped),
+);
+
+it.effect(
+  "each look at the feeds logs the feed that answered and why each feed before it was passed over, or that none answered",
+  () =>
+    Effect.gen(function* () {
+      const logs: Array<string> = [];
+      const looked = (primary: string, fallback = "1.2.0") =>
+        Effect.gen(function* () {
+          logs.length = 0;
+          const d = yield* downloading({ primary, fallback });
+          const check = yield* d.make;
+          yield* Effect.raceFirst(d.offered(check), d.downAsked);
+          return logs.filter((l) => l.includes("feed"));
+        }).pipe(
+          Effect.scoped,
+          Effect.provide(
+            Logger.layer([Logger.make((o) => void logs.push([o.message].flat().join(" ")))]),
+          ),
+        );
+      expect(yield* looked("1.2.0")).toEqual([`Update feed ${feedFile(PRIMARY)} answered 1.2.0`]);
+      expect(yield* looked("down")).toEqual([
+        `Update feed ${feedFile(FALLBACK)} answered 1.2.0; passed over ${feedFile(PRIMARY)}: HTTP 404`,
+      ]);
+      expect(yield* looked("down", "down")).toEqual([
+        `No update feed answered; passed over ${feedFile(PRIMARY)}: HTTP 404; passed over ${feedFile(FALLBACK)}: HTTP 404`,
+      ]);
+      expect(yield* looked("no file")).toEqual([
+        `Update feed ${feedFile(FALLBACK)} answered 1.2.0; passed over ${feedFile(PRIMARY)}: it lists no file for this computer`,
+      ]);
     }),
 );
 

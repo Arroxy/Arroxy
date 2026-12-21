@@ -151,7 +151,8 @@ const arroxyShell = {
   // page goes, in the window's CSS pixels, or that it is covered or left;
   // `shot` is a picture of it; `do` sends a toolbar verb; `state` and `on`
   // give its page as the toolbar shows it, `on` answering a function that
-  // stops listening.
+  // stops listening; `toasts` shows the window's toasts over its page, and
+  // `onToast` hears what became of each.
   explore: {
     state: () => invoke("arroxy:explore", "state"),
     place: (where) => invoke("arroxy:explore", "place", where),
@@ -159,6 +160,8 @@ const arroxyShell = {
     cookies: () => invoke("arroxy:explore", "cookies"),
     do: (verb) => invoke("arroxy:explore", "do", verb),
     on: (f) => listen("arroxy:explore-state", f),
+    toasts: (t) => invoke("arroxy:explore", "toasts", t),
+    onToast: (f) => listen("arroxy:explore-toast", f),
   },
 };
 

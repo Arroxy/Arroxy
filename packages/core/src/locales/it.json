@@ -17,7 +17,7 @@
       "mcp-questions": "Quando un download fa una domanda, ad esempio che tipo creare o quali elementi di una playlist prendere, un'app per agenti IA che mostra moduli te la pone lì se si adatta a un modulo, e rifiutarla equivale a Non scaricare in Arroxy; altrimenti l'agente riceve la domanda per rispondere o per chiederla a te.",
       "mcp-site-text-marked": "Il testo che proviene da un sito web, come il titolo di un video o il nome di chi lo ha caricato, arriva al tuo agente IA tramite MCP contrassegnato come proprio del sito, così una pagina non può far passare le sue parole per tue istruzioni.",
       "queue-troubles_lead": "Una riga e una soluzione per molti download",
-      "queue-troubles": "Quando molti download restano in attesa o finiscono in errore per lo stesso motivo, la schermata Download li mostra in un'unica riga che indica perché e quanti sono, e la soluzione proposta, come “Riprova ora” o “Scegli una cartella”, vale per tutti. Un pulsante sull'intestazione “Da gestire” riprova i tuoi download con errore in un'unica azione, indicando quanti sono e, se ne esclude qualcuno, perché, e i download in attesa di un accesso riprendono da soli appena accedi."
+      "queue-troubles": "Quando molti download restano in attesa o finiscono in errore per lo stesso motivo, la schermata Download li mostra in un'unica riga che indica il motivo e il numero di download, e la soluzione proposta, come “Riprova ora” o “Scegli una cartella”, vale per tutti. Un pulsante sull'intestazione “Da gestire” riprova i tuoi download con errore in un'unica azione, indicando quanti sono e, se ne esclude qualcuno, perché, e i download in attesa di un accesso riprendono da soli appena accedi."
     }
   }
 }

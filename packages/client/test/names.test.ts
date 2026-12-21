@@ -2,19 +2,9 @@
 // first, then the English the core serves, then the key; and what it reads
 // them from, the names' own `find` or a whole schema record.
 import { expect, it } from "vitest";
-import { Effect } from "effect";
-import {
-  enumMessages,
-  everyProfileName,
-  names,
-  namer,
-  noNames,
-  popular,
-  profileName,
-  profileNames,
-} from "../src/names.ts";
+import { enumMessages, names, namer, noNames, popular } from "../src/names.ts";
 import { catalogs } from "../src/catalogs.ts";
-import { text, type Translate, translator } from "../src/text.ts";
+import { type Translate, translator } from "../src/text.ts";
 
 // The core's answer to `namesQuery` (hand-written, modeled on
 // `find { of: schema, fields: [sites, tools, places] }`).
@@ -129,7 +119,7 @@ it("names a site and a tool from its own catalog first, then the core's English,
   ]);
 });
 
-it("a site's home is the core's for a site with a rule, its host's root for a generic site, and none for a site no person visits or one an older core serves no home for", () => {
+it("a site's home is the core's for a site with a rule, its host's root for a generic site, and none for a site no person visits", () => {
   const n = namer(
     translator("en", catalogs),
     names({
@@ -144,11 +134,9 @@ it("a site's home is the core's for a site with a rule, its host's root for a ge
   expect(
     ["youtube", "vimeo.com", "nas.", "sponsorblock", "bittorrent"].map((k) => n.home(k)),
   ).toEqual(["https://youtube.com/", "https://vimeo.com/", "https://nas/", undefined, undefined]);
-  // `served` is an older core's answer, which names YouTube but serves no home.
-  expect(namer(translator("en", catalogs), names(served)).home("youtube")).toBeUndefined();
 });
 
-it("reads the popular sites from their own find in the core's order, and none from a core that serves none or an entry it can't read", () => {
+it("reads the popular sites from their own find in the core's order, and none from an answer without them or an entry it can't read", () => {
   // The core's answer to `popularQuery` (hand-written, modeled on
   // `find { of: schema, fields: [popular] }`).
   const answer = (list: unknown) => ({
@@ -203,57 +191,8 @@ it("reads the names from their own find or a whole schema record, leaving out an
   expect(core.places).toEqual(["videos", "pictures"]);
   expect(namer(translator("en", catalogs), noNames).placeFolder("videos")).toBeUndefined();
   expect(namer(translator("en", catalogs), noNames).places).toEqual([]);
-  expect(names({ _tag: "records", records: [] })).toEqual(noNames);
-});
-
-it("a code's site, tool and engine read by name in the client's words, an engine that is no tool by the core's name for it, else by its site's", () => {
-  const t = translator("en", catalogs);
-  const n = namer(t, names(served));
-  expect(
-    text(
-      t,
-      "hold",
-      { code: "sign_in", message: "", params: { site: "youtube", why: "unknown", tried: [] } },
-      undefined,
-      n,
-    ),
-  ).toBe("Waiting for a sign-in to YouTube");
-  expect(
-    text(
-      t,
-      "action",
-      { code: "retry_tool", message: "", params: { tool: "ffmpeg" } },
-      undefined,
-      n,
-    ),
-  ).toBe("Set up FFmpeg again");
-  expect(
-    text(
-      t,
-      "failure",
-      { code: "engine_error", message: "", params: { engine: "ffmpeg", output: "" } },
-      undefined,
-      n,
-    ),
-  ).toBe("FFmpeg failed");
-  expect(
-    text(
-      t,
-      "failure",
-      { code: "engine_error", message: "", params: { engine: "share", output: "" } },
-      undefined,
-      n,
-    ),
-  ).toBe("Arroxy failed");
-  expect(
-    text(
-      t,
-      "failure",
-      { code: "engine_error", message: "", params: { engine: "youtube", output: "" } },
-      undefined,
-      n,
-    ),
-  ).toBe("YouTube failed");
+  // A core that serves no `off` turns no area off.
+  expect(names({ _tag: "records", records: [] })).toEqual({ ...noNames, off: new Set() });
 });
 
 it("names the videos place Movies where its served folder is called that, and Videos where it isn't, for every client", () => {
@@ -276,58 +215,13 @@ it("names the videos place Movies where its served folder is called that, and Vi
   expect(on("/Users/ann/Movies").place("music")).toBe("Music");
 });
 
-// A profile record as a `find` of profiles returns it (hand-written,
-// modeled on the core's profile record).
-const profile = (key: string, more: object) => ({
-  _tag: "profile",
-  ref: { _tag: "profile", key },
-  message: "the core's English",
-  ...more,
-});
-
-// Bug: a newer core's built-in read by its key where a client named it by
-// key.
-it.each([
-  { case: "a user's own profile", r: profile("mine", { spec: { name: "Mine" } }), shown: "Mine" },
-  {
-    case: "a shipped built-in",
-    r: profile("builtin.best", { builtIn: "best" }),
-    shown: "Best quality",
-  },
-  {
-    case: "a built-in its user renamed",
-    r: profile("builtin.best", { builtIn: "best", spec: { name: "Top" } }),
-    shown: "Top",
-  },
-  {
-    case: "a newer core's built-in",
-    r: profile("builtin.future", { builtIn: "future", message: "Future picks" }),
-    shown: "Future picks",
-  },
-  {
-    case: "a user's profile an older core kept with no name",
-    r: profile("p2", { message: "New profile" }),
-    shown: "New profile",
-  },
-])("names $case the same by its record and by its key", ({ r, shown }) => {
-  const t = translator("en", catalogs);
-  expect(profileName(r, t)).toBe(shown);
-  const byKey = namer(t, { ...noNames, profiles: profileNames({ records: [r] }) });
-  expect(byKey.profile(r.ref.key)).toBe(shown);
-});
-
-// Bug: the CLI read the first page of profiles alone, so a profile past it
-// read by its key.
-it("names every profile a core has, past its first page", async () => {
-  const pages: Record<string, object> = {
-    first: { _tag: "records", records: [profile("a", { spec: { name: "A" } })], next: "p2" },
-    p2: { _tag: "records", records: [profile("b", { spec: { name: "B" } })] },
-  };
-  const got = await Effect.runPromise(
-    everyProfileName((q: { readonly page?: { readonly after?: string } }) =>
-      Effect.succeed(pages[q.page?.after ?? "first"]),
-    ),
+it("names a language the runtime has no name for in words that show its tag, alone and as a subtitle track's", () => {
+  // `xyz` is well-formed but named by no ICU, as `mfe` is by the desktop
+  // app's trimmed one.
+  const n = namer(translator("en", catalogs), noNames, "en");
+  expect(n.language("de")).toBe("German");
+  expect(n.language("xyz")).toBe("Language \u201cxyz\u201d");
+  expect(n.track({ language: "xyz", automatic: true })).toBe(
+    "Language \u201cxyz\u201d made automatically",
   );
-  const n = namer(translator("en", catalogs), { ...noNames, profiles: got });
-  expect([n.profile("a"), n.profile("b")]).toEqual(["A", "B"]);
 });

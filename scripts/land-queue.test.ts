@@ -5,15 +5,22 @@
 // go away or give up in land-queue-callers.test.ts, a caller that waits long and a
 // stack with no verdict in land-queue-wait.test.ts.  The fake Forgejo is land.fake.ts.
 
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { git } from "./git.ts";
+import { POLL_MS } from "./ci-wait.ts";
+import { git, gitOk } from "./git.ts";
 import { drive, EJECTED, land, LANDED, NO_VERDICT, withdrawLanding } from "./land.ts";
 import {
+  after,
   branchWith,
   branchWithFiles,
   commitOnNext,
   fake,
+  fulfilled,
+  heldRun,
   main,
+  MINUTE,
   nextLog,
   remote,
   remoteRef,
@@ -21,49 +28,70 @@ import {
   RUN_MS,
   sharing,
   whileRunGoes,
+  writeStateNow,
 } from "./land.fake.ts";
-import { STATE_REF } from "./queue/store.ts";
+import { readState, STATE_REF } from "./queue/store.ts";
+import { checkBranch } from "./queue/tools-check.ts";
 repos();
 describe("pnpm land: the queue", () => {
-  it("branches that join while a run on queue is going are tested together in the next stack, with one run, and land together", async () => {
+  it("a stack whose run is going lands when that run passes, though its entries' order in the queue changed meanwhile, and no other stack goes", async () => {
     const f = fake();
-    // Not apart: both callers look on the same ticks and decide the same
-    // moves at once, so one of each pair of writes loses the race to the
-    // state and decides again.
+    let swapped = false;
+    // Once the stack of both is pushed, its entries change order, as one whose
+    // check on Windows ended does, keeping its place ahead of them.
+    f.onSleep = () => {
+      const { state } = readState(main);
+      if (swapped || !state.stacks.some((st) => st.ids.length === 2 && st.pushed !== undefined))
+        return;
+      swapped = true;
+      writeStateNow((s) => ({ ...s, entries: s.entries.toReversed() }), "entries swapped");
+    };
     const { results } = await whileRunGoes(f, ["a", "b"]);
 
     expect(results).toEqual([LANDED, LANDED]);
-    // The held run, then the stack of both.
+    expect(swapped).toBe(true);
+    // The held run, then the stack of both, once.
     expect(f.queue()).toHaveLength(2);
     expect(remoteRef("refs/heads/next")).toBe(f.queue()[1]?.sha);
-    expect(f.violations()).toEqual([]);
-    expect(nextLog()).toEqual(["b.test.ts: b", "a.test.ts: a", "base.txt: base"]);
   });
 
-  // The search's rule, a stack halved, is decide.test.ts's; this is land
-  // carrying it out: the pushes, the ejection and what each caller says.
-  it("a red stack of 2 is searched: the branch that breaks it is ejected with 8, its failures and the search said, and the rest land as a stack of their own", async () => {
+  it("a push that leaves behind a stack whose run passed, its entries still waiting, says so in the queue's log", async () => {
     const f = fake();
-    f.breaks = [{ files: ["a.test.ts"], test: "shared.test.ts" }];
-    const { results, callers } = await whileRunGoes(f, ["a", "b"], true, sharing);
+    let moved = false;
+    // An entry of the pushed stack takes another commit, which nothing does
+    // to a stacked entry: what the line is for.
+    f.onSleep = () => {
+      const { state } = readState(main);
+      const st = state.stacks.find((x) => x.ids.length === 2 && x.pushed !== undefined);
+      if (moved || st === undefined) return;
+      moved = true;
+      const dir = branchWithFiles("b2", { "b2.txt": "b2" });
+      const sha = git(["rev-parse", "HEAD"], dir).trim();
+      writeStateNow(
+        (s) => ({
+          ...s,
+          entries: s.entries.map((e) => (e.id === st.ids[1] ? { ...e, vetted: sha } : e)),
+        }),
+        "an entry takes another commit",
+      );
+    };
+    const { results } = await whileRunGoes(f, ["a", "b"]);
+    expect(results.every((r) => r === LANDED)).toBe(true);
+    const log = git(["log", "--format=%B", STATE_REF], main);
+    expect(log).toMatch(
+      /[0-9a-f]{10} \(a, b\) passed on queue, but its entries no longer make a prefix of the waiting ones \(a, b\), so next doesn't move to it: \S+/,
+    );
+    expect(log.match(/passed on queue, but/g)).toHaveLength(1);
+  });
 
-    expect(results).toEqual([EJECTED, LANDED]);
-    // The held run, the stack's, its search's and b's own stack after a left.
-    expect(f.queue()).toHaveLength(4);
-    expect(f.violations()).toEqual([]);
-    expect(nextLog()).not.toContain("a.test.ts: a");
-    expect(nextLog()).toContain("b.test.ts: b");
-    const a = callers.find((x) => x.n === "a")?.c;
-    expect(a?.errors.join("\n")).toContain("FAIL  |in process| shared.test.ts > breaks");
-    // Its place, its stack, the stack's run link and each step of the search.
-    const said = a?.lines.join("\n") ?? "";
-    expect(said).toMatch(/^place \d of \d: /m);
-    expect(said).toMatch(
-      /waiting for the run of [0-9a-f]{10} \(a, b\) on queue: https:\/\/forgejo\.example\/run\/\d+$/m,
-    );
-    expect(said).toMatch(
-      /[0-9a-f]{10} \(a\) on queue(: https:\/\/forgejo\.example\/run\/\d+)?; [0-9a-f]{10}, the first 2, failed: searching$/m,
-    );
+  it("a stack pushed after the one before it landed leaves no passed run behind in the queue's log", async () => {
+    const f = fake();
+    const { results } = await whileRunGoes(f, ["a", "b"]);
+    expect(results).toEqual([LANDED, LANDED]);
+    const caller = f.caller(30);
+    expect(await land("c", { hold: true, keep: false }, branchWith("c"), caller.deps)).toBe(LANDED);
+    expect(f.queue()).toHaveLength(3);
+    expect(git(["log", "--format=%B", STATE_REF], main)).not.toContain("passed on queue, but");
   });
 
   it("a red stack no one entry's files explain runs its failing test alone on each tip, ejects the first entry to fail it with 8 and no halving, and the rest land as a stack of their own", async () => {
@@ -93,19 +121,28 @@ describe("pnpm land: the queue", () => {
   });
 
   it.each([
-    ["windows suite", "windows-suite", "electron"],
-    ["linux suite", "docker", ""],
+    ["windows suite", "", "windows-suite", "electron", "suite"],
+    ["linux suite", "", "queue", "", "suite"],
+    ["linux journeys", " in its Electron pass", "queue", "electron", ""],
   ])(
-    "a red stack's failing test runs alone on the runner kind of the job that failed it: a %s job, on %s",
-    async (job, runner, runtime) => {
+    "a red stack's failing test runs alone as the job that failed it ran it: a %s job's failure%s, on %s, asking for runtime '%s' and like '%s'",
+    async (job, where, runner, runtime, like) => {
+      const electron = where !== "";
       const f = fake();
       f.probes = true;
-      f.breaks = [{ files: ["b.test.ts"], test: "shared.test.ts", job }];
+      f.breaks = [
+        {
+          files: ["b.test.ts"],
+          test: "shared.test.ts",
+          job,
+          ...(electron ? { electron: true as const } : {}),
+        },
+      ];
       const { results } = await whileRunGoes(f, ["a", "b"], true, sharing);
 
       expect(results).toEqual([LANDED, EJECTED]);
-      expect(f.probeDispatches.map((d) => [d.runner, d.runtime])).toEqual(
-        Array(2).fill([runner, runtime]),
+      expect(f.probeDispatches.map((d) => [d.runner, d.runtime, d.like])).toEqual(
+        Array(2).fill([runner, runtime, like]),
       );
       // The whole stack's tip is the first dispatched, as it decides and a Windows
       // runner takes the tips in turn.
@@ -114,56 +151,6 @@ describe("pnpm land: the queue", () => {
       expect(f.probeDispatches[0]?.branch).toContain(`probe/${whole}`);
     },
   );
-
-  it("a red stack whose failing file can't run alone, a packaged journey, gets no probe: the halving finds the entry that breaks it, which is ejected", async () => {
-    const f = fake();
-    f.probes = true;
-    f.breaks = [{ files: ["b.test.ts"], test: "shared.package.test.ts" }];
-    // a and b both change the journey the stack fails in, so the red points at both.
-    const { results } = await whileRunGoes(f, ["a", "b"], true, (n) =>
-      branchWithFiles(n, { [`${n}.test.ts`]: n, "shared.package.test.ts": "shared" }),
-    );
-
-    expect(results).toEqual([LANDED, EJECTED]);
-    expect(f.probeDispatches).toEqual([]);
-  });
-
-  it("a red stack whose failing test passes alone on every tip, as a flake does, gets one more run of its own: when that passes both land, and the log files the flake with the red run and the green one", async () => {
-    const f = fake();
-    f.probes = true;
-    f.flake = { test: "shared.test.ts", when: ["a.test.ts", "b.test.ts"], times: 1 };
-    const { results } = await whileRunGoes(f, ["a", "b"], true, sharing);
-
-    expect(results).toEqual([LANDED, LANDED]);
-    expect(f.probeDispatches).toHaveLength(2);
-    // The held run, the stack's red one and the one more it was given.
-    expect(f.queue()).toHaveLength(3);
-    expect(f.violations()).toEqual([]);
-    const said = git(["log", "--reverse", "--format=%B", STATE_REF], main);
-    expect(said).toMatch(
-      /^run check\.yml on queue again for [0-9a-f]{10} \(a, b\): shared\.test\.ts passed alone on its stack's own tip/m,
-    );
-    expect(said).toMatch(
-      /^flake in [^\n:]+: shared\.test\.ts > [^\n]+: red https:\/\/forgejo\.example\/run\/\d+; green https:\/\/forgejo\.example\/run\/\d+$/m,
-    );
-    expect(said).not.toMatch(/^ejected /m);
-  });
-
-  it("a red stack whose failing test passes alone on every tip and fails its second run too is halved after the probes, with no third run: the half that passes lands, and the one left is ejected by elimination, and no flake is filed", async () => {
-    const f = fake();
-    f.probes = true;
-    f.flake = { test: "shared.test.ts", when: ["a.test.ts", "b.test.ts"], times: 2 };
-    const { results } = await whileRunGoes(f, ["a", "b"], true, sharing);
-
-    expect(results).toEqual([LANDED, EJECTED]);
-    expect(f.probeDispatches).toHaveLength(2);
-    expect(f.violations()).toEqual([]);
-    const said = git(["log", "--reverse", "--format=%B", STATE_REF], main);
-    // The held run, the red one, the one more and a's half: no third run of the stack.
-    expect(f.queue()).toHaveLength(4);
-    expect(said.match(/^run check\.yml on queue again for /gm)).toHaveLength(1);
-    expect(said).not.toMatch(/^flake in /m);
-  });
 
   it("while the queue is stopped, the branch that causes the stop after all is withdrawn by its owner from the stopped stack, and the other lands without it", async () => {
     const f = fake();
@@ -176,7 +163,9 @@ describe("pnpm land: the queue", () => {
       { files: ["e.txt"], test: "z.test.ts" },
       { files: ["b.txt"], test: "z.test.ts" },
     ];
-    expect(await land("e", { keep: true }, branchWith("e"), f.caller(9).deps)).toBe(EJECTED);
+    expect(await land("e", { hold: true, keep: true }, branchWith("e"), f.caller(9).deps)).toBe(
+      EJECTED,
+    );
     // The held run of whileRunGoes, on a queue e's stack left behind next.
     git(["push", "-q", "--force", "forgejo", "next:queue"], main);
     const { results, callers } = await whileRunGoes(f, ["a", "b"], false, (n) => branchWith(n));
@@ -198,19 +187,82 @@ describe("pnpm land: the queue", () => {
     expect(f.violations()).toEqual([]);
   });
 
-  it("two branches that break only together: the later one is ejected without a run of its own, and the earlier lands", async () => {
+  it("dispatches a probe only with inputs manual.yml declares and a runner it offers, as Forgejo takes a dispatch", async () => {
     const f = fake();
-    f.breaks = [{ files: ["a.test.ts", "b.test.ts"], test: "b.test.ts" }];
-    const { results } = await whileRunGoes(f, ["a", "b"]);
+    f.probes = true;
+    git(["push", "-q", "forgejo", "next:probe/x"], main);
+    const dispatch = (inputs: Record<string, string>) =>
+      f.deps.forgejo.dispatch("manual.yml", "probe/x", inputs);
 
-    expect(results).toEqual([LANDED, EJECTED]);
-    // The held run, the stack of both, and a alone; b alone on a is the stack of both.
-    expect(f.queue()).toHaveLength(3);
-    expect(git(["log", "--format=%B", STATE_REF], main)).toMatch(
-      /^push [0-9a-f]+ to queue \(a, b\)/m,
-    );
-    expect(f.violations()).toEqual([]);
-    expect(nextLog()).toContain("a.test.ts: a");
-    expect(nextLog()).not.toContain("b.test.ts: b");
+    await expect(dispatch({ runner: "windows-suite", file: "a.test.ts" })).resolves.toBeUndefined();
+    await expect(dispatch({ runner: "nonesuch" })).rejects.toThrow("422");
+    await expect(dispatch({ file: "a.test.ts", surprise: "1" })).rejects.toThrow("422");
+    await expect(dispatch({ headroom: "alone" })).rejects.toThrow("422");
+    await expect(dispatch({ tests: "a.test.ts" })).rejects.toThrow("422");
+    expect(f.probeDispatches.map((d) => d.runner)).toEqual(["windows-suite"]);
+  });
+
+  it.each([
+    [
+      "of a lone entry, which only tells whether next is red, takes the newer commit's place at once, and the newer commit lands",
+      [] as ReadonlyArray<string>,
+      true,
+    ],
+    [
+      "on the tips of a stack of two, which may still clear it, waits while the cleared stack's run of its own lands the older commit, and the newer one stays on the branch for its next landing",
+      ["b"],
+      false,
+    ],
+  ])(
+    "a newer commit of an entry's branch while a run alone of its red stack goes %s, and no probe branch is left behind",
+    async (_, others, newerLands) => {
+      const f = fake();
+      f.probes = true;
+      f.aloneMs = 10 * MINUTE;
+      f.pollMs = RUN_MS;
+      commitOnNext("probe.test.ts", "slow");
+      f.breaks = [{ files: ["a.txt"], test: "probe.test.ts", times: 1, queueOnly: true }];
+      const dir = branchWith("a");
+      const first = f.caller(10);
+      const second = f.caller(11);
+      const rest = others.map((n, i) => ({ n, dir: branchWith(n), c: f.caller(12 + i) }));
+      // Every entry joins while this run goes, so they make one stack.
+      await heldRun();
+      const results = await f.together([
+        () => land("a", { hold: true, keep: true }, dir, first.deps),
+        ...rest.map(
+          ({ n, dir: d, c }) =>
+            () =>
+              after(c, POLL_MS, () => land(n, { hold: true, keep: true }, d, c.deps)),
+        ),
+        () =>
+          after(second, 5 * RUN_MS, () => {
+            writeFileSync(join(dir, "a2.txt"), "newer");
+            git(["add", "."], dir);
+            git(["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "a2"], dir);
+            git(["push", "-q", "forgejo", "a"], dir);
+            return land("a", { hold: true, keep: true }, dir, second.deps);
+          }),
+      ]);
+      expect(fulfilled(results)).toEqual(Array(2 + others.length).fill(LANDED));
+      const log = git(["log", "--format=%B", STATE_REF], main);
+      expect(log).toMatch(/^run probe\.test\.ts alone /m);
+      expect(/^renew a: /m.test(log)).toBe(newerLands);
+      expect(gitOk(["cat-file", "-e", "next:a2.txt"], remote)).toBe(newerLands);
+      expect(git(["branch", "--list", "probe/*"], remote).trim()).toBe("");
+      expect(f.violations()).toEqual([]);
+    },
+  );
+
+  it("sweeps an abandoned real-tool check branch after hours and keeps a live one", async () => {
+    const f = fake();
+    const old = checkBranch("0123456789ab", f.clock.now - 4 * 60 * MINUTE);
+    const live = checkBranch("0123456789ab", f.clock.now - 20 * MINUTE);
+    git(["push", "-q", "forgejo", `next:${old}`], main);
+    git(["push", "-q", "forgejo", `next:${live}`], main);
+    const c = f.caller(10);
+    expect(await land("a", { hold: true, keep: true }, branchWith("a"), c.deps)).toBe(LANDED);
+
+    expect(git(["branch", "--list", "check/*"], remote).trim()).toBe(live);
   });
 });

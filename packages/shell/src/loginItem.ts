@@ -5,6 +5,7 @@
 // entry, written here.  Node only, so tests run it with a config folder of
 // their own.
 
+import { execFile } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import {
@@ -46,8 +47,8 @@ export const loginItem = (h: {
   });
   const reason = loginUnsupported({ ...h, install });
   if (reason !== undefined) return { _tag: "none", reason };
-  // A login item on macOS takes no arguments; main.ts reads
-  // `wasOpenedAtLogin`.
+  // A login item on macOS takes no arguments; main.ts asks who launched
+  // the app (`launchedByLoginWindow`).
   if (h.platform === "darwin") return { _tag: "item", args: [] };
   // A portable build and an AppImage start as the file the user has, never
   // the copy that runs.
@@ -100,4 +101,34 @@ export const linuxAutostart = (configHome: string, exec: string | undefined) => 
 export const configHome = (env: NodeJS.ProcessEnv, home: string) => {
   const xdg = env["XDG_CONFIG_HOME"];
   return xdg !== undefined && path.isAbsolute(xdg) ? xdg : path.join(home, ".config");
+};
+
+// `lsappinfo`'s answer to `args`, or undefined where it gives none.  By its
+// full path, so no folder on the PATH stands in for it.
+const lsappinfo = (args: ReadonlyArray<string>) =>
+  new Promise<string | undefined>((resolve) =>
+    execFile("/usr/bin/lsappinfo", args, { timeout: 2000 }, (e, out) =>
+      resolve(e === null ? out : undefined),
+    ),
+  );
+
+/**
+ * Whether macOS's loginwindow launched process `pid`, as it launches a login
+ * item and an app it reopens at login: LaunchServices records the app that
+ * asked for each launch (`lsappinfo`'s `LSParentASN`), and a person's open
+ * from Finder, the Dock or `open` records another or none.  Electron's
+ * `wasOpenedAtLogin` reads the launch's Apple event instead, which the
+ * SMAppService login item it registers carries at only some logins.  False
+ * when `lsappinfo` doesn't answer, so the window shows.
+ */
+export const launchedByLoginWindow = async (
+  pid: number,
+  ask: (args: ReadonlyArray<string>) => Promise<string | undefined> = lsappinfo,
+): Promise<boolean> => {
+  const parent = /"LSParentASN"=(ASN:0x[0-9a-f]+-0x[0-9a-f]+:)/i.exec(
+    (await ask(["info", "-long", String(pid)])) ?? "",
+  )?.[1];
+  if (parent === undefined) return false;
+  const app = await ask(["info", "-only", "bundleID", parent]);
+  return /\bbundleID="com\.apple\.loginwindow"/.test(app ?? "");
 };

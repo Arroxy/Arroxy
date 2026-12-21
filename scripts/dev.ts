@@ -219,7 +219,11 @@ const start = async (
       return 1;
     }
   }
-  return told(data, await startDaemon(data, withDevTools(flags, process.env, fromCaller("."))));
+  // A dev core has every area on (areas.ts), as only the `released` scenario's hasn't.
+  return told(
+    data,
+    await startDaemon(data, withDevTools(["--all-areas", ...flags], process.env, fromCaller("."))),
+  );
 };
 
 const startScenario = async (name: string): Promise<number> => {

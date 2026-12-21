@@ -10,6 +10,7 @@ import { bytesText, statusOf, type Words as StatusWords, waitOf } from "@arroxy/
 export type Words = Omit<StatusWords, "t"> & { readonly t: TFunction };
 export {
   bytesText,
+  listRowStatusOf,
   questionOf,
   type Status,
   statusOf,
@@ -55,9 +56,15 @@ const rowNotices: ReadonlySet<string> = new Set(["nothing_kept", "entries_wrong_
 /** The notice a finished task's row says under its state, if it has one. */
 export const rowNoticeOf = (t: Task) =>
   t.state._tag === "done" ? t.notices.find((n) => rowNotices.has(n.code)) : undefined;
-/** An input as it reads: a link, a file's path, or a newer core's own message for a kind this client doesn't know. */
+/** An input as it reads: a link, a file's path, a result's id, or a newer core's own message for a kind this client doesn't know. */
 export const inputText = (i: Task["input"]): string =>
-  i._tag === "link" ? i.url : i._tag === "file" ? i.path : (i.message ?? i.tag);
+  i._tag === "link"
+    ? i.url
+    : i._tag === "file"
+      ? i.path
+      : i._tag === "result"
+        ? i.id
+        : (i.message ?? i.tag);
 /** The title a row shows: the core's name for the download. */
 export const titleOf = (t: Task) => t.name;
 export const hasTitle = (t: Task) => t.summary?.title !== undefined;
@@ -80,6 +87,8 @@ export const stepText = (
     readonly op?: string | undefined;
     readonly to?: string | undefined;
     readonly into?: string | undefined;
+    readonly outputs?: ReadonlyArray<string> | undefined;
+    readonly part?: string | undefined;
   },
 ) => {
   if (s.kind !== "pass") return t(`step.${s.kind}`, { defaultValue: t("step.unknown") });
@@ -92,7 +101,24 @@ export const stepText = (
         })
       : t("step.convertPictureTo", { to });
   }
+  // One of Media's files of their own: the step is named by the file it makes.
+  const own = s.op === undefined ? ownOutputOf(s) : undefined;
+  if (own !== undefined) return t(`step.output.${own}`);
   return t(`step.pass.${s.op ?? "other"}`, { defaultValue: t("step.pass.other") });
+};
+const ownOutputs = ["subtitles", "thumbnail", "description", "metadata", "list_files"];
+// The key of the words for a pass that makes one file of its own: a list's
+// two files read apart by their part, and a subtitles-only task's tracks,
+// whose output is its media, by theirs.
+const ownOutputOf = (s: {
+  readonly outputs?: ReadonlyArray<string> | undefined;
+  readonly part?: string | undefined;
+}) => {
+  const output = s.outputs?.length === 1 ? s.outputs[0] : undefined;
+  if (output === "media") return s.part?.startsWith("subtitle:") ? "subtitles" : undefined;
+  if (output === "list_files")
+    return s.part === "nfo" ? "list_nfo" : s.part === "image" ? "list_image" : "list_files";
+  return output !== undefined && ownOutputs.includes(output) ? output : undefined;
 };
 
 /**

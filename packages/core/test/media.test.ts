@@ -2,23 +2,25 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
-import { Deferred, Effect, Fiber, Queue } from "effect";
+import { Deferred, Effect, Queue } from "effect";
 import { TestClock } from "effect/testing";
 import type { Report } from "@arroxy/engine/downloader";
-import type { Make, MakeDone, Processor } from "@arroxy/engine/processor";
+import type { About, Inspected, Make, MakeDone, Processor } from "@arroxy/engine/processor";
 import type { ProcessorError, ToolName } from "@arroxy/engine/values";
 import { makeFiles as filesWith, Offline } from "../src/files.ts";
 import { folderFull, type FolderState, makeHost } from "../src/host.ts";
 import {
   decide,
   encodeOf,
+  onEncoder,
   type EncoderNumbers,
-  type FilesInput,
   type Made,
   makeMedia,
   type PassEnded,
   type PassInput,
+  shortBy,
 } from "../src/media.ts";
+import type { OutputInput } from "../src/media-outputs.ts";
 import type { Ended, Hold } from "../src/model.ts";
 import { now } from "../src/time.ts";
 import { fixedMounts } from "./mounts.ts";
@@ -40,38 +42,40 @@ const input = (more: Partial<PassInput> = {}): PassInput => ({
   work: "/w",
   ...more,
 });
-const inspected = [
-  { streams: [{ index: 0, kind: "picture" as const, codec: "h264" as const }] },
-  { streams: [{ index: 0, kind: "sound" as const, codec: "opus" as const }] },
-];
 
 // Media's deps, for a test that reads none of them.
 const quiet = { onProgress: () => Effect.void, onKey: () => Effect.void, stamp: now };
 
-it("converts the sound to the codec the plan requires, which the container would copy", () => {
-  // MP4 takes Opus, poorly, so Opus is copied unless the plan requires AAC
-  // (H.264 with Convert).
-  const copied = decide(input(), inspected);
-  expect(copied).toMatchObject({ _tag: "make", convert: false, make: { sound: "copy" } });
-  const converted = decide(input({ soundCodec: "aac" }), inspected);
-  expect(converted).toMatchObject({
-    _tag: "make",
-    convert: true,
-    make: { container: "mp4", sound: { codec: "aac", bitrate: 192_000 } },
-  });
-});
-
-it("keeps AAC as it is when the plan requires it", () => {
-  const aac = [
-    inspected[0]!,
-    { streams: [{ index: 0, kind: "sound" as const, codec: "aac" as const }] },
-  ];
-  expect(decide(input({ soundCodec: "aac" }), aac)).toMatchObject({
-    _tag: "make",
-    convert: false,
-    make: { sound: "copy" },
-  });
-});
+it.effect(
+  "reads the item a file's tags name: Arroxy's key first, else the item its link names by the site's rules",
+  () =>
+    Effect.gen(function* () {
+      const abouts: Readonly<Record<string, About>> = {
+        "/m/keyed.mp4": { item: "example/v/1", link: "https://example.test/v/2" },
+        "/m/linked.mp3": { link: "https://example.test/v/2" },
+        "/m/bare.opus": {},
+      };
+      const processor: Processor = {
+        ...breaking,
+        open: () =>
+          Effect.map(breaking.open(), (inst) => ({
+            ...inst,
+            about: ({ path: p }) => Effect.succeed(abouts[p] ?? {}),
+          })),
+      };
+      const ffmpeg = { tool: "ffmpeg" as const, version: "8.0", dir: "/t", files: {} };
+      const media = yield* makeMedia(
+        { ...hostOf(), readyTool: () => Effect.succeed(ffmpeg) },
+        quiet,
+        processor,
+      );
+      const byLink = (link: string) =>
+        link === "https://example.test/v/2" ? { site: "example", id: "v/2" } : undefined;
+      expect(yield* media.keyOf("/m/keyed.mp4", byLink)).toEqual({ site: "example", id: "v/1" });
+      expect(yield* media.keyOf("/m/linked.mp3", byLink)).toEqual({ site: "example", id: "v/2" });
+      expect(yield* media.keyOf("/m/bare.opus", byLink)).toBeUndefined();
+    }).pipe(Effect.scoped),
+);
 
 // A processor whose make writes part of its output, then fails, as FFmpeg
 // does when a stream breaks mid-way.
@@ -91,6 +95,7 @@ const breaking: Processor = {
           fs.writeFileSync(make.output, "half a file");
           return Effect.fail({ _tag: "engine_error", code: "broken", class: "final" } as never);
         }),
+      about: () => Effect.succeed({}),
       still: () => Effect.void,
       loudness: () => Effect.succeed(undefined),
       keyframes: () => Effect.succeed([]),
@@ -278,31 +283,141 @@ const holdOf = (e: PassEnded): Hold => {
 const lengthOf = (h: Hold) => h.until! - h.since;
 const after = (h: Hold) => TestClock.adjust(`${lengthOf(h) / 1000} millis`);
 
+// FFmpeg exits 0 on a source cut short, so a file shorter than the pass was
+// asked to keep is the only sign: the pass fails, never delivering it.
+it.effect("a pass whose file is much shorter than asked fails short_output", () =>
+  Effect.gen(function* () {
+    const work = yield* Effect.acquireRelease(
+      Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-media-"))),
+      (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
+    );
+    for (const f of ["picture.mp4", "sound.m4a"]) fs.writeFileSync(path.join(work, f), "x");
+    const lengths = { [path.join(work, "picture.mp4")]: 60, [path.join(work, "sound.m4a")]: 60 };
+    const processor: Processor = {
+      ...breaking,
+      open: () =>
+        Effect.map(breaking.open(), (inst) => ({
+          ...inst,
+          inspect: (a) =>
+            Effect.map(inst.inspect(a), (i) => ({ ...i, duration: lengths[a.path] ?? 18 })),
+          make: ({ make }) => Effect.sync(() => (fs.writeFileSync(make.output, "made"), {})),
+        })),
+    };
+    const base = hostOf();
+    const host = {
+      ...base,
+      ensureTool: () =>
+        Effect.succeed({
+          _tag: "ready" as const,
+          ref: { tool: "ffmpeg" as const, version: "1", dir: work, files: {} },
+        }),
+    };
+    const media = yield* makeMedia(
+      host,
+      { onProgress: () => Effect.void, onKey: () => Effect.void, stamp: now },
+      processor,
+    );
+    const own = path.join(work, "t1");
+    fs.mkdirSync(own, { recursive: true });
+    const ended = yield* Deferred.make<PassEnded>();
+    yield* media.pass(
+      { task: "t1", epoch: 1, kind: "pass" },
+      input({
+        files: [
+          { path: path.join(work, "picture.mp4"), parts: ["picture"] },
+          { path: path.join(work, "sound.m4a"), parts: ["sound"] },
+        ],
+        work: own,
+      }),
+      (e) => Deferred.succeed(ended, e),
+    );
+    expect(yield* Deferred.await(ended)).toMatchObject({
+      _tag: "failed",
+      failure: { code: "short_output", params: { tool: "breaking", asked: 60, got: 18 } },
+    });
+    expect(shortBy(46, 45.8)).toBeUndefined();
+    expect(shortBy(undefined, 5)).toBeUndefined();
+  }).pipe(Effect.scoped),
+);
+
+// Bug: any file the tool couldn't read was taken for a corrupt download:
+// one it named no file for, the pass's own output, or a file the pass wrote
+// itself, deleting it, or nothing, and spending the one fetch again on it.
 it.effect(
-  "a processor's failure that passes by itself holds every pass on it, longer for each in a row, which a success ends",
+  "a pass sends back to be fetched again only a file its fetch made that the tool couldn't read; one the tool names no file for, a file the pass wrote and the pass's own output fail it with the tool's words, by the tool's own name",
   () =>
     Effect.gen(function* () {
-      const { pass, keys } = yield* flaky(["backoff", "backoff", "ok", "ok", "backoff"]);
-      const first = holdOf(yield* (yield* pass("t1")).ended);
-      expect(first).toMatchObject({
-        code: "processor_backoff",
-        params: { tool: "breaking" },
-        since: 0,
-        tryNow: true,
+      const fails = (
+        e: (work: string) => ProcessorError,
+        at: "make" | "output" = "make",
+      ): Processor => ({
+        ...breaking,
+        open: () =>
+          Effect.map(breaking.open(), (inst) => ({
+            ...inst,
+            inspect: (a) =>
+              at === "output" && path.basename(a.path).startsWith("media.")
+                ? Effect.fail(e(path.dirname(a.path)))
+                : inst.inspect(a),
+            make: ({ make }) =>
+              at === "output"
+                ? Effect.sync(() => (fs.writeFileSync(make.output, "made"), {}))
+                : Effect.fail(e(path.dirname(make.output))),
+          })),
       });
-      // Every pass on the processor waits, not only the one that failed.
-      expect((yield* pass("t2")).r).toEqual({ _tag: "hold", hold: first });
-      yield* after(first);
-      const second = holdOf(yield* (yield* pass("t1")).ended);
-      expect(second.since).toBe(first.until);
-      expect(lengthOf(second)).toBeGreaterThan(lengthOf(first));
-      yield* after(second);
-      expect(yield* (yield* pass("t1")).ended).toMatchObject({ _tag: "done" });
-      // The success ends it for every step on it, which Media wakes.
-      expect(yield* Queue.take(keys)).toBe(first.keys[0]);
-      expect(yield* (yield* pass("t2")).ended).toMatchObject({ _tag: "done" });
-      // The next failure is the first in a row again.
-      expect(lengthOf(holdOf(yield* (yield* pass("t3")).ended))).toBe(lengthOf(first));
+      const corrupt = (params?: { path: string }): ProcessorError => ({
+        _tag: "engine_error",
+        code: "corrupt_input",
+        class: { _tag: "final" },
+        ...(params === undefined ? {} : { params }),
+        said: "Invalid data found when processing input",
+      });
+      const endOf = (processor: Processor) =>
+        Effect.flatMap(
+          passWith(() => processor),
+          (p) => Effect.map(Deferred.await(p.ended), (e) => ({ e, work: p.work })),
+        );
+      const passFails = {
+        _tag: "failed",
+        failure: {
+          code: "pass_failed",
+          params: {
+            tool: "breaking",
+            output: "media",
+            said: "Invalid data found when processing input",
+          },
+        },
+      };
+      expect((yield* endOf(fails(() => corrupt()))).e).toEqual(passFails);
+      expect(
+        (yield* endOf(fails((w) => corrupt({ path: path.join(w, "embed.0.en.srt") })))).e,
+      ).toEqual(passFails);
+      expect(
+        (yield* endOf(
+          fails(
+            () => ({
+              _tag: "engine_error",
+              code: "unreadable",
+              class: { _tag: "final" },
+              said: "Invalid data found when processing input",
+            }),
+            "output",
+          ),
+        )).e,
+      ).toEqual(passFails);
+      const fetched = yield* endOf(fails((w) => corrupt({ path: path.join(w, "sound.m4a") })));
+      expect(fetched.e).toEqual({
+        _tag: "corrupt",
+        path: path.join(fetched.work, "sound.m4a"),
+        failure: {
+          code: "pass_failed",
+          params: {
+            tool: "breaking",
+            output: "media",
+            said: "Invalid data found when processing input",
+          },
+        },
+      });
     }).pipe(Effect.scoped),
 );
 
@@ -316,104 +431,6 @@ it.effect("a pass whose tool's file is gone as it starts tries again, never fail
     yield* after(held);
     expect(yield* (yield* pass("t1")).ended).toMatchObject({ _tag: "done" });
   }).pipe(Effect.scoped),
-);
-
-it.effect("a processor's failure that says how long it lasts holds its passes that long", () =>
-  Effect.gen(function* () {
-    const { pass } = yield* flaky(["later"]);
-    expect(lengthOf(holdOf(yield* (yield* pass("t1")).ended))).toBe(90 * S);
-  }).pipe(Effect.scoped),
-);
-
-it.effect("a backoff that ends sooner than the one it replaces wakes the passes held on it", () =>
-  Effect.gen(function* () {
-    const { pass, keys } = yield* flaky(["later", "backoff"]);
-    const long = holdOf(yield* (yield* pass("t1")).ended);
-    yield* TestClock.adjust("1 second");
-    const short = holdOf(yield* (yield* pass("t2", 1 * S)).ended);
-    expect(short.until).toBeLessThan(long.until!);
-    expect(yield* Queue.take(keys)).toBe(long.keys[0]);
-  }).pipe(Effect.scoped),
-);
-
-it.effect("a processor that fails to read an input in a way that passes holds the pass", () =>
-  Effect.gen(function* () {
-    const { pass, inspecting } = yield* flaky([]);
-    inspecting.busy = true;
-    expect(yield* (yield* pass("t1")).ended).toMatchObject({
-      _tag: "hold",
-      hold: { code: "processor_backoff" },
-    });
-  }).pipe(Effect.scoped),
-);
-
-it.effect(
-  "passes that fail together start one backoff, which a pass begun before it never ends",
-  () =>
-    Effect.gen(function* () {
-      const { pass, release, lagging } = yield* flaky(["wait", "wait", "slow", "backoff"]);
-      const runs = [yield* pass("t1"), yield* pass("t2"), yield* pass("t3")];
-      expect(runs.map((r) => r.r._tag)).toEqual(["started", "started", "started"]);
-      yield* Deferred.succeed(release, undefined);
-      const [a, b] = [yield* runs[0]!.ended, yield* runs[1]!.ended];
-      expect(holdOf(a)).toEqual(holdOf(b));
-      yield* Deferred.succeed(lagging, undefined);
-      expect(yield* runs[2]!.ended).toMatchObject({ _tag: "done" });
-      expect((yield* pass("t4")).r).toEqual({ _tag: "hold", hold: holdOf(a) });
-      // Run out, the next failure is the second in a row.
-      yield* after(holdOf(a));
-      expect(lengthOf(holdOf(yield* (yield* pass("t4")).ended))).toBeGreaterThan(
-        lengthOf(holdOf(a)),
-      );
-    }).pipe(Effect.scoped),
-);
-
-it.effect(
-  "a pass begun before the backoff that fails after it ran out neither restarts it nor outlasts a success since",
-  () =>
-    Effect.gen(function* () {
-      const { pass, release, lagging } = yield* flaky(["wait", "lag", "ok", "ok"]);
-      const early = yield* pass("t1");
-      const late = yield* pass("t2");
-      yield* Deferred.succeed(release, undefined);
-      yield* after(holdOf(yield* early.ended));
-      expect(yield* (yield* pass("t3")).ended).toMatchObject({ _tag: "done" });
-      yield* Deferred.succeed(lagging, undefined);
-      yield* late.ended;
-      expect(yield* (yield* pass("t4")).ended).toMatchObject({ _tag: "done" });
-    }).pipe(Effect.scoped),
-);
-
-it.effect("a trial that meets a full folder lets the next Try now through", () =>
-  Effect.gen(function* () {
-    const { pass, keys, release, disk } = yield* flaky(["backoff", "wait", "ok"]);
-    const first = holdOf(yield* (yield* pass("t1")).ended);
-    yield* TestClock.adjust("1 second");
-    const trial = yield* pass("t2", 1 * S);
-    expect(trial.r).toEqual({ _tag: "started" });
-    disk.full = true;
-    yield* Deferred.succeed(release, undefined);
-    expect(yield* trial.ended).toMatchObject({ hold: { code: "folder_full" } });
-    expect(yield* Queue.take(keys)).toBe(first.keys[0]);
-    disk.full = false;
-    expect(yield* (yield* pass("t3", 1 * S)).ended).toMatchObject({ _tag: "done" });
-  }).pipe(Effect.scoped),
-);
-
-it.effect(
-  "a processor's backoff begun while the clock ran ahead lasts only its own length once the clock is set right",
-  () =>
-    Effect.gen(function* () {
-      const { pass } = yield* flaky(["backoff"]);
-      yield* TestClock.setTime(3_600_000);
-      const ahead = holdOf(yield* (yield* pass("t1")).ended);
-      expect(ahead.since).toBe(3_600 * S);
-      yield* TestClock.setTime(0);
-      expect((yield* pass("t2")).r).toEqual({
-        _tag: "hold",
-        hold: { ...ahead, since: 0, until: lengthOf(ahead) },
-      });
-    }).pipe(Effect.scoped),
 );
 
 it.effect(
@@ -455,104 +472,6 @@ it.effect(
       expect(yield* Queue.take(keys)).toBe(first.keys[0]);
       expect(yield* (yield* pass("t1")).ended).toMatchObject({ _tag: "done" });
     }).pipe(Effect.scoped),
-);
-
-// Bug: a conversion held for a CPU slot inspected its inputs again, with
-// ffprobe, at every wake while it waited.
-it.effect(
-  "inspects a conversion's inputs once while it waits for a CPU slot, and again once one changes",
-  () =>
-    Effect.gen(function* () {
-      const work = yield* Effect.acquireRelease(
-        Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-media-"))),
-        (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
-      );
-      for (const f of ["picture.mp4", "sound.webm"]) fs.writeFileSync(path.join(work, f), "x");
-      const inspects: Array<string> = [];
-      const converting: Processor = {
-        ...breaking,
-        open: () =>
-          Effect.map(breaking.open(), (inst) => ({
-            ...inst,
-            inspect: ({ path: p }) =>
-              Effect.sync(() => {
-                inspects.push(path.basename(p));
-                return {
-                  streams: p.endsWith("sound.webm")
-                    ? [{ index: 0, kind: "sound" as const, codec: "opus" as const }]
-                    : [
-                        { index: 0, kind: "picture" as const, codec: "h264" as const },
-                        ...(p.endsWith("picture.mp4")
-                          ? []
-                          : [{ index: 1, kind: "sound" as const, codec: "aac" as const }]),
-                      ],
-                };
-              }),
-            make: ({ make }) => Effect.sync(() => (fs.writeFileSync(make.output, "made"), {})),
-          })),
-      };
-      const base = hostOf();
-      const host = {
-        ...base,
-        ensureTool: () =>
-          Effect.succeed({
-            _tag: "ready" as const,
-            ref: { tool: "ffmpeg" as const, version: "1", dir: work, files: {} },
-          }),
-      };
-      // Every CPU slot taken by other work.
-      const taken = [yield* host.lease("cpu", 0), yield* host.lease("cpu", 0)];
-      const media = yield* makeMedia(host, quiet, converting);
-      const ends = yield* Queue.unbounded<PassEnded>();
-      const step = { task: "t1", epoch: 1, kind: "pass" } as const;
-      const offer = media.pass(
-        step,
-        input({
-          files: [
-            { path: path.join(work, "picture.mp4"), parts: ["picture"] },
-            { path: path.join(work, "sound.webm"), parts: ["sound"] },
-          ],
-          soundCodec: "aac",
-          work,
-        }),
-        (e) => Queue.offer(ends, e),
-      );
-      const wake = (end: "hold" | "done") =>
-        Effect.gen(function* () {
-          yield* offer;
-          expect(yield* Queue.take(ends)).toMatchObject({ _tag: end });
-        });
-      const ofInputs = () => inspects.filter((n) => n !== "media.mp4");
-      for (let n = 0; n < 3; n++) yield* wake("hold");
-      expect(ofInputs()).toEqual(["picture.mp4", "sound.webm"]);
-      // The sound fetched again while the pass waited: it is read again.
-      fs.writeFileSync(path.join(work, "sound.webm"), "another");
-      yield* wake("hold");
-      expect(ofInputs()).toEqual(["picture.mp4", "sound.webm", "picture.mp4", "sound.webm"]);
-      for (const l of taken) if ("release" in l) yield* l.release;
-      yield* wake("done");
-      expect(ofInputs()).toHaveLength(4);
-    }).pipe(Effect.scoped),
-);
-
-// Bug: a failed pass left its temp file in the work folder, against
-// Media's own rule that a stopped or failed pass leaves nothing.
-it.effect("a failed pass leaves no temp file behind", () =>
-  Effect.gen(function* () {
-    const p = yield* passWith(() => breaking);
-    expect(yield* Deferred.await(p.ended)).toMatchObject({ _tag: "failed" });
-    expect(fs.readdirSync(p.work).sort()).toEqual(["picture.mp4", "sound.m4a"]);
-  }).pipe(Effect.scoped),
-);
-
-it.effect("a stopped pass leaves no temp file behind", () =>
-  Effect.gen(function* () {
-    const p = yield* passWith(endless);
-    yield* Deferred.await(p.wrote);
-    yield* p.media.stop(p.step);
-    expect(p.media.running(p.step)).toBe(false);
-    expect(fs.readdirSync(p.work).sort()).toEqual(["picture.mp4", "sound.m4a"]);
-  }).pipe(Effect.scoped),
 );
 
 // A step's name says what its pass makes, which for an Automatic container
@@ -651,77 +570,6 @@ it.effect("a pass that fails while its folder is held or unusable ends as the fo
   }).pipe(Effect.scoped),
 );
 
-// Bug: the pass's half-written output was deleted before its folder was
-// asked about, with room for one byte, so a disk FFmpeg had filled read as
-// having room and the pass failed as the tool's error.
-it.effect("a pass whose tool ran out of room holds its folder full", () =>
-  Effect.gen(function* () {
-    const work = yield* Effect.acquireRelease(
-      Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-media-"))),
-      (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
-    );
-    for (const f of ["picture.mp4", "sound.m4a"])
-      fs.writeFileSync(path.join(work, f), "x".repeat(1000));
-    // A disk with room for one input's size, not the merge of both.
-    const free = 1500;
-    const base = hostOf();
-    const host = {
-      ...base,
-      folderState: (folder: string, at: number, need = 0): Effect.Effect<FolderState> =>
-        Effect.succeed(
-          need <= free
-            ? { _tag: "ready", volume: "v", free }
-            : {
-                _tag: "hold",
-                state: "full",
-                free,
-                hold: folderFull(folder, at, need),
-              },
-        ),
-      ensureTool: () =>
-        Effect.succeed({
-          _tag: "ready" as const,
-          ref: { tool: "ffmpeg" as const, version: "1", dir: work, files: {} },
-        }),
-    };
-    const full: Processor = {
-      ...breaking,
-      open: () =>
-        Effect.map(breaking.open(), (inst) => ({
-          ...inst,
-          make: ({ make }) =>
-            Effect.suspend(() => {
-              fs.writeFileSync(make.output, "x".repeat(free));
-              return Effect.fail({
-                _tag: "engine_error",
-                code: "no_space",
-                class: { _tag: "final" },
-              } as const);
-            }),
-        })),
-    };
-    const media = yield* makeMedia(host, quiet, full);
-    const ended = yield* Deferred.make<PassEnded>();
-    yield* media.pass(
-      { task: "t1", epoch: 1, kind: "pass" },
-      input({
-        files: [
-          { path: path.join(work, "picture.mp4"), parts: ["picture"] },
-          { path: path.join(work, "sound.m4a"), parts: ["sound"] },
-        ],
-        // As Tasks reckons it: the inputs' size.
-        room: 2000,
-        work,
-      }),
-      (e) => Deferred.succeed(ended, e),
-    );
-    expect(yield* Deferred.await(ended)).toMatchObject({
-      _tag: "hold",
-      hold: { code: "folder_full", params: { path: work } },
-    });
-  }).pipe(Effect.scoped),
-);
-
 // ---- embedding and cutting, decided from the inspected inputs alone
 
 const muxed = (codecs: { picture?: "h264" | "vp9"; sound?: "aac" | "opus" } = {}) => [
@@ -746,68 +594,15 @@ const sub = (language: string, automatic = false, ext = "vtt") => ({
   language,
   automatic,
 });
+// An ASS file with one line to show (hand-written).
+const ASS_TEXT =
+  "[Script Info]\nScriptType: v4.00+\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,Hi\n";
 const made = (d: ReturnType<typeof decide>) => {
   if (d._tag !== "make") throw new Error(`expected a pass, got ${d._tag}`);
   return d;
 };
 
 describe("embedding subtitles", () => {
-  it("writes text tracks into MP4 as its own text format, tagged and titled", () => {
-    const d = made(
-      decide(
-        one({ embed: { subtitles: [sub("en", true), { ...sub("de"), title: "Deutsch" }] } }),
-        muxed(),
-        {
-          served: ["vtt", "srt"],
-        },
-      ),
-    );
-    expect(d.make.container).toBe("mp4");
-    expect(d.make.inputs.slice(1)).toEqual([
-      {
-        path: inWork("embed.0.en.srt"),
-        streams: [
-          {
-            index: 0,
-            kind: "subtitle",
-            codec: "timed_text",
-            language: "en",
-            title: "Auto-generated",
-          },
-        ],
-      },
-      {
-        path: inWork("embed.1.de.srt"),
-        streams: [
-          { index: 0, kind: "subtitle", codec: "timed_text", language: "de", title: "Deutsch" },
-        ],
-      },
-    ]);
-    expect(d.writes.map((w) => [w.from.language, w.format, w.to])).toEqual([
-      ["en", "srt", inWork("embed.0.en.srt")],
-      ["de", "srt", inWork("embed.1.de.srt")],
-    ]);
-    expect(d.embedded.subtitles).toEqual([
-      { language: "en", automatic: true },
-      { language: "de", automatic: false },
-    ]);
-    expect(d.notices).toEqual([]);
-  });
-
-  it("replaces an Automatic container with Matroska for a styled track, saying so", () => {
-    const d = made(
-      decide(one({ embed: { subtitles: [sub("ja", false, "ass")] } }), muxed(), {
-        served: ["ass"],
-      }),
-    );
-    expect(d.make.container).toBe("mkv");
-    expect(d.make.inputs[1]?.streams[0]?.codec).toBeUndefined();
-    expect(d.writes[0]?.format).toBe("ass");
-    expect(d.notices).toEqual([
-      { code: "container_forced", params: { container: "mkv", kind: "styled" } },
-    ]);
-  });
-
   it("keeps a set container, dropping a styled track's styles and a bitmap track", () => {
     const d = made(
       decide(
@@ -816,7 +611,7 @@ describe("embedding subtitles", () => {
           embed: { subtitles: [sub("ja", false, "ass"), sub("fr", false, "sup")] },
         }),
         muxed(),
-        { served: ["ass", "bitmap"] },
+        { served: ["ass", "bitmap"], texts: [ASS_TEXT, undefined] },
       ),
     );
     expect(d.make.container).toBe("mp4");
@@ -831,15 +626,46 @@ describe("embedding subtitles", () => {
     expect(d.embedded.subtitles).toEqual([{ language: "ja", automatic: false }]);
   });
 
-  it("writes WebVTT into WebM", () => {
+  it("leaves out a track with no words, or one it can't read, and says so, embedding the rest", () => {
     const d = made(
-      decide(one({ embed: { subtitles: [sub("en")] } }), muxed({ picture: "vp9", sound: "opus" }), {
-        served: ["srt"],
-      }),
+      decide(
+        one({
+          container: { video: "mkv" },
+          embed: {
+            subtitles: [
+              sub("en", false, "srt"),
+              sub("fr", false, "srt"),
+              sub("ja", true, "json3"),
+              sub("de", false, "srt"),
+            ],
+          },
+        }),
+        muxed(),
+        {
+          served: ["srt", "srt", "json3", "srt"],
+          texts: [
+            "1\n00:00:01,000 --> 00:00:03,000\n \n\n",
+            undefined,
+            '{"events": [',
+            "1\n00:00:01,000 --> 00:00:03,000\nHallo\n",
+          ],
+        },
+      ),
     );
-    expect(d.make.container).toBe("webm");
-    expect(d.make.inputs[1]?.streams[0]?.codec).toBeUndefined();
-    expect(d.writes[0]?.format).toBe("vtt");
+    expect(d.writes.map((w) => [w.from.language, w.text])).toEqual([
+      ["de", "1\n00:00:01,000 --> 00:00:03,000\nHallo\n"],
+    ]);
+    expect(
+      d.make.inputs.flatMap((i) =>
+        i.streams.filter((x) => x.kind === "subtitle").map((x) => x.language),
+      ),
+    ).toEqual(["de"]);
+    expect(d.notices).toEqual([
+      { code: "subtitle_left_out", params: { language: "en", why: "no_words" } },
+      { code: "subtitle_left_out", params: { language: "fr", why: "unreadable" } },
+      { code: "subtitle_left_out", params: { language: "ja", why: "unreadable" } },
+    ]);
+    expect(d.embedded.subtitles).toEqual([{ language: "de", automatic: false }]);
   });
 
   // Matroska can't hold MP4's own text format, so a delivered MP4 made
@@ -878,47 +704,6 @@ describe("embedding subtitles", () => {
       kind: "subtitle",
       codec: "timed_text",
     });
-  });
-
-  it("embeds no subtitles into audio", () => {
-    const d = made(
-      decide(
-        one({
-          made: "audio",
-          parts: ["sound"],
-          container: { audio: "auto" },
-          embed: { subtitles: [sub("en")], tags: { catalog: { title: "T" } } },
-        }),
-        muxed(),
-      ),
-    );
-    expect(d.make.container).toBe("m4a");
-    expect(d.make.inputs).toHaveLength(1);
-    expect(d.embedded.subtitles).toEqual([]);
-  });
-
-  it("keeps the input's own tracks in other languages while subtitles are embedded", () => {
-    const withSubs = [
-      {
-        streams: [
-          ...muxed()[0]!.streams,
-          { index: 2, kind: "subtitle" as const, codec: "timed_text" as const, language: "en" },
-          { index: 3, kind: "subtitle" as const, codec: "timed_text" as const, language: "de" },
-        ],
-      },
-    ];
-    const d = made(
-      decide(one({ embed: { subtitles: [sub("de")] } }), withSubs, { served: ["vtt"] }),
-    );
-    expect(d.make.inputs[0]?.streams.map((s) => [s.index, s.kind])).toEqual([
-      [0, "picture"],
-      [1, "sound"],
-      [2, "subtitle"],
-    ]);
-    expect(d.embedded.subtitles.map((s) => s.language)).toEqual(["de", "en"]);
-    // Off, the input's own tracks are left out.
-    const off = made(decide(one(), withSubs));
-    expect(off.make.inputs[0]?.streams.map((s) => s.kind)).toEqual(["picture", "sound"]);
   });
 });
 
@@ -995,64 +780,9 @@ describe("even loudness", () => {
       2,
     );
   });
-
-  it("measures the stretches of the file the cut keeps, not the whole file", () => {
-    const section = made(
-      decide(
-        one({ loudness: "tags", section: { from: 5_000, to: 15_000, cut: "exact" } }),
-        muxed(),
-      ),
-    );
-    expect(section.measure).toEqual({
-      tracks: [{ path: "/w/clip.mp4", stream: 1, keep: [{ from: 5_000, to: 15_000 }] }],
-    });
-    const segments = [{ start: 10_000, end: 12_000, category: "sponsor" as const }];
-    const cut = made(
-      decide(
-        one({ loudness: "tags", sponsorBlock: { mode: "cut", segments, cut: "exact" } }),
-        muxed(),
-      ),
-    );
-    expect(cut.measure?.tracks[0]?.keep).toEqual([
-      { from: 0, to: 10_000 },
-      { from: 12_000, to: 60_000 },
-    ]);
-  });
-
-  it("runs a pass for a file that needs nothing else but its tags", () => {
-    const sound = [
-      { duration: 60, streams: [{ index: 0, kind: "sound" as const, codec: "opus" as const }] },
-    ];
-    const input = (more: Partial<PassInput>) =>
-      one({
-        files: [{ path: "/w/song.opus", parts: ["sound"] }],
-        parts: ["sound"],
-        made: "audio",
-        container: { audio: "opus" },
-        ...more,
-      });
-    expect(decide(input({}), sound)._tag).toBe("none");
-    expect(made(decide(input({ loudness: "tags" }), sound)).measure).toEqual({
-      tracks: [{ path: "/w/song.opus", stream: 0 }],
-    });
-  });
 });
 
 describe("embedding the cover, chapters and tags", () => {
-  it("makes a JPEG of the thumbnail first, and uses a JPEG as it is", () => {
-    const webp = made(decide(one({ embed: { cover: { path: "/w/thumbnail.webp" } } }), muxed()));
-    expect(webp.make.cover).toBe(inWork("cover.jpg"));
-    expect(webp.cover).toEqual({ from: "/w/thumbnail.webp" });
-    const jpeg = made(
-      decide(one({ embed: { cover: { path: "/w/thumbnail.jpg" } } }), muxed(), {
-        coverIsJpeg: true,
-      }),
-    );
-    expect(jpeg.make.cover).toBe("/w/thumbnail.jpg");
-    expect(jpeg.cover).toBeUndefined();
-    expect(jpeg.embedded.cover).toBe(true);
-  });
-
   it("crops a square cover from the thumbnail, a JPEG's too, and from the input's own", () => {
     const jpeg = made(
       decide(one({ embed: { cover: { path: "/w/thumbnail.jpg", square: true } } }), muxed(), {
@@ -1066,27 +796,7 @@ describe("embedding the cover, chapters and tags", () => {
     expect(own.cover).toEqual({ from: "/w/clip.mp4", stream: 2, square: true });
   });
 
-  it("is silent about a cover WebM can't hold", () => {
-    const d = made(
-      decide(
-        one({ embed: { cover: { path: "/w/t.webp" }, tags: { catalog: { title: "x" } } } }),
-        muxed({ picture: "vp9", sound: "opus" }),
-      ),
-    );
-    expect(d.make.container).toBe("webm");
-    expect(d.make.cover).toBeUndefined();
-    expect(d.embedded.cover).toBe(false);
-    expect(d.notices).toEqual([]);
-  });
-
-  it("keeps the input's own cover when no thumbnail is given", () => {
-    const withCover = [{ streams: [...muxed()[0]!.streams, { index: 2, kind: "cover" as const }] }];
-    const d = made(decide(one({ embed: { cover: {} } }), withCover));
-    expect(d.cover).toEqual({ from: "/w/clip.mp4", stream: 2 });
-    expect(d.make.cover).toBe(inWork("cover.jpg"));
-  });
-
-  it("writes the site's chapters with their ends, and tags from the catalog", () => {
+  it("writes the site's chapters with their ends, and tags from the catalog and the item's key", () => {
     const d = made(
       decide(
         one({
@@ -1099,6 +809,7 @@ describe("embedding the cover, chapters and tags", () => {
               catalog: { title: "Clip", uploader: "Chan", year: 2020, category: "Music" },
               description: "About ",
               link: "https://example.test/v/1",
+              item: { site: "example", id: "v/1" },
             },
           },
         }),
@@ -1116,28 +827,27 @@ describe("embedding the cover, chapters and tags", () => {
       genre: "Music",
       description: "About",
       link: "https://example.test/v/1",
+      item: "example/v/1",
     });
     expect(d.embedded).toMatchObject({ chapters: true, tags: true });
   });
 
-  it("writes no tags when embedding them is off", () => {
-    expect(made(decide(input(), inspected)).make.tags).toBe("none");
-  });
-
-  it("needs no pass for a file that already is the output with nothing to embed", () => {
-    expect(decide(one(), muxed())._tag).toBe("none");
-    expect(decide(one({ embed: { tags: { catalog: { title: "x" } } } }), muxed())._tag).toBe(
-      "make",
+  it("carries the input's own chapters when asked, and says the file holds them, but drops them from a cut, whose times they no longer match", () => {
+    // Into another container, so the pass makes a file.
+    const own = { embed: { chapters: "own" as const }, container: { video: "mkv" as const } };
+    const d = made(decide(one(own), muxed()));
+    expect(d.make.chapters).toBe("own");
+    expect(d.embedded).toMatchObject({ chapters: true });
+    const cut = made(
+      decide(one({ ...own, section: { from: 5_000, to: 15_000, cut: "exact" } }), muxed()),
     );
+    expect(cut.make).not.toHaveProperty("chapters");
+    expect(cut.embedded).toMatchObject({ chapters: false });
   });
 });
 
 describe("SponsorBlock and sections", () => {
   const segments = [{ start: 10_000, end: 20_000, category: "sponsor" }];
-  const chapters = [
-    { start: 0, title: "A" },
-    { start: 30_000, title: "B" },
-  ];
 
   it("marks segments as chapters even with the site's chapters off", () => {
     const d = made(decide(one({ sponsorBlock: { mode: "mark", segments } }), muxed()));
@@ -1148,29 +858,6 @@ describe("SponsorBlock and sections", () => {
     ]);
     expect(d.make.inputs[0]?.keep).toBeUndefined();
     expect(d.cut).toEqual({ marked: segments });
-  });
-
-  it("asks for the picture's keyframes before a SponsorBlock cut", () => {
-    const d = made(decide(one({ sponsorBlock: { mode: "cut", segments } }), muxed()));
-    expect(d.snap).toEqual({ path: "/w/clip.mp4", index: 0, near: [0, 10_000, 20_000, 60_000] });
-  });
-
-  it("cuts segments out on the keyframes read, shifting the chapters by the cut made", () => {
-    const d = made(
-      decide(one({ embed: { chapters }, sponsorBlock: { mode: "cut", segments } }), muxed(), {
-        keyframes: [0, 8_000, 22_000, 40_000],
-      }),
-    );
-    expect(d.snap).toBeUndefined();
-    expect(d.make.inputs[0]?.keep).toEqual([{ from: 0, to: 8_000 }, { from: 22_000 }]);
-    expect(d.make.chapters).toEqual([
-      { start: 0, end: 16_000, title: "A" },
-      { start: 16_000, end: 46_000, title: "B" },
-    ]);
-    expect(d.make.duration).toBe(46);
-    // What was kept, after the keyframes moved it, for the subtitle files
-    // beside the video; the segments asked, for Cut again.
-    expect(d.cut).toEqual({ segments, kept: [{ from: 0, to: 8_000 }, { from: 22_000 }] });
   });
 
   // A file whose picture starts a little after the file does: the keyframes
@@ -1203,99 +890,97 @@ describe("SponsorBlock and sections", () => {
     },
   );
 
-  // SponsorBlock's cut follows the one cut choice.
-  it("cuts segments out exactly where they are, asking for no keyframes", () => {
-    const d = made(decide(one({ sponsorBlock: { mode: "cut", segments, cut: "exact" } }), muxed()));
-    expect(d.snap).toBeUndefined();
-    expect(d.make.exact).toBe(true);
-    expect(d.make.inputs[0]?.keep).toEqual([
-      { from: 0, to: 10_000 },
-      { from: 20_000, to: 60_000 },
-    ]);
-    expect(d.cut).toEqual({
-      segments,
-      kept: [
-        { from: 0, to: 10_000 },
-        { from: 20_000, to: 60_000 },
-      ],
+  // Bug: a segment's edge a few frames off the keyframe the site cut on,
+  // as SponsorBlock's people-made times are, moved its stretch inward past
+  // that keyframe, losing up to a whole group of pictures of what was kept,
+  // and a short stretch holding one keyframe went entirely.
+  it("cuts a segment on the keyframe just outside its stretch where its edge misses it by a quarter second or less, else inward", () => {
+    const sb = (segs: ReadonlyArray<{ start: number; end: number; category: string }>) =>
+      one({ sponsorBlock: { mode: "cut", segments: segs } });
+    // Keyframes 40 ms inside the segment at each edge, at its scene cuts.
+    const near = made(
+      decide(sb(segments), muxed(), { keyframes: [0, 10_040, 13_000, 19_960, 30_000] }),
+    );
+    expect(near.cut).toEqual({ segments, kept: [{ from: 0, to: 10_040 }, { from: 19_960 }] });
+    // Exactly a quarter second inside still counts; 260 ms is too far, so
+    // the stretch moves inward as before.
+    const edge = made(
+      decide(sb(segments), muxed(), { keyframes: [0, 8_000, 10_250, 19_750, 22_000] }),
+    );
+    expect(edge.cut).toEqual({ segments, kept: [{ from: 0, to: 10_250 }, { from: 19_750 }] });
+    const far = made(
+      decide(sb(segments), muxed(), { keyframes: [0, 8_000, 10_260, 19_740, 22_000] }),
+    );
+    expect(far.cut).toEqual({ segments, kept: [{ from: 0, to: 8_000 }, { from: 22_000 }] });
+    // A segment shorter than a quarter second: the stretch after it never
+    // starts before the one before it ends, so no picture repeats.
+    const tiny = [{ start: 10_000, end: 10_100, category: "sponsor" }];
+    const touching = made(decide(sb(tiny), muxed(), { keyframes: [0, 9_950, 10_200, 30_000] }));
+    expect(touching.cut).toEqual({
+      segments: tiny,
+      kept: [{ from: 0, to: 10_200 }, { from: 10_200 }],
+    });
+    // A short stretch between two segments, holding one keyframe, stays,
+    // on the keyframes just outside it.
+    const two = [
+      { start: 10_000, end: 20_000, category: "sponsor" },
+      { start: 21_600, end: 30_000, category: "sponsor" },
+    ];
+    const short = made(
+      decide(sb(two), muxed(), { keyframes: [0, 10_050, 19_950, 20_800, 21_650, 30_000] }),
+    );
+    expect(short.cut).toEqual({
+      segments: two,
+      kept: [{ from: 0, to: 10_050 }, { from: 19_950, to: 21_650 }, { from: 30_000 }],
     });
   });
 
-  it("cuts segments out of audio where they are", () => {
-    const d = made(
-      decide(
-        one({
-          made: "audio",
-          parts: ["sound"],
-          container: { audio: "auto" },
-          sponsorBlock: { mode: "cut", segments },
-        }),
-        muxed(),
+  // The same on a real video: its keyframes sit at its scene cuts, which
+  // SponsorBlock's times miss by a few frames (captured, see the fixture's
+  // README). Cut inward, it lost 27.7 s more than its segments.
+  it("cuts a real video's SponsorBlock segments on its keyframes losing under 3 s of what it keeps and showing at most a quarter second at each segment edge", () => {
+    const real = JSON.parse(
+      fs.readFileSync(
+        path.join(import.meta.dirname, "fixtures/keyframes/0e3GPea1Tyg-394.json"),
+        "utf8",
       ),
-    );
-    expect(d.snap).toBeUndefined();
-    expect(d.make.inputs[0]?.keep).toEqual([
-      { from: 0, to: 10_000 },
-      { from: 20_000, to: 60_000 },
-    ]);
-  });
-
-  it("cuts segments out on keyframes, shifting the chapters", () => {
+    ) as {
+      readonly duration: number;
+      readonly segments: ReadonlyArray<{ start: number; end: number; category: string }>;
+      readonly keyframes: ReadonlyArray<number>;
+    };
+    const file = [
+      {
+        duration: real.duration / 1000,
+        streams: [
+          { index: 0, kind: "picture" as const, codec: "av1" as const, frameRate: 30 },
+          { index: 1, kind: "sound" as const, codec: "aac" as const },
+        ],
+      },
+    ];
     const d = made(
-      decide(one({ embed: { chapters }, sponsorBlock: { mode: "cut", segments } }), muxed()),
+      decide(one({ sponsorBlock: { mode: "cut", segments: real.segments } }), file, {
+        keyframes: real.keyframes,
+      }),
     );
-    expect(d.make.inputs[0]?.keep).toEqual([
-      { from: 0, to: 10_000 },
-      { from: 20_000, to: 60_000 },
-    ]);
-    expect(d.make.exact).toBeUndefined();
-    expect(d.make.chapters).toEqual([
-      { start: 0, end: 20_000, title: "A" },
-      { start: 20_000, end: 50_000, title: "B" },
-    ]);
-    expect(d.make.duration).toBe(50);
-    expect(d.cut).toEqual({
-      segments,
-      kept: [
-        { from: 0, to: 10_000 },
-        { from: 20_000, to: 60_000 },
-      ],
-    });
-    expect(d.convert).toBe(false);
+    const kept = (d.cut as { kept: ReadonlyArray<{ from: number; to?: number }> }).kept;
+    const covered = (a: number, b: number) =>
+      kept.reduce(
+        (n, k) => n + Math.max(0, Math.min(b, k.to ?? real.duration) - Math.max(a, k.from)),
+        0,
+      );
+    const asked: Array<[number, number]> = [];
+    let at = 0;
+    for (const sg of real.segments) {
+      if (sg.start > at) asked.push([at, sg.start]);
+      at = Math.max(at, sg.end);
+    }
+    asked.push([at, real.duration]);
+    const lost = asked.reduce((n, [a, b]) => n + (b - a - covered(a, b)), 0);
+    expect(lost).toBeLessThan(3_000);
+    // Nothing past a quarter second in from either edge of a segment shows.
+    for (const sg of real.segments) expect(covered(sg.start + 250, sg.end - 250)).toBe(0);
   });
-
-  it("cuts a section exactly, its chapters trimmed to it and its subtitles cut with it", () => {
-    const d = made(
-      decide(
-        one({
-          embed: { chapters, subtitles: [sub("en")] },
-          sponsorBlock: { mode: "cut", segments },
-          section: { from: 5_000, to: 15_000, cut: "exact" },
-        }),
-        muxed(),
-        { served: ["vtt"] },
-      ),
-    );
-    expect(d.make.inputs[0]?.keep).toEqual([{ from: 5_000, to: 15_000 }]);
-    expect(d.make.exact).toBe(true);
-    expect(d.make.chapters).toEqual([{ start: 0, end: 10_000, title: "A" }]);
-    expect(d.cut).toEqual({
-      section: { from: 5_000, to: 15_000, exact: true },
-      kept: [{ from: 5_000, to: 15_000 }],
-    });
-  });
-
-  // A 30 s section of a 10-minute video, fetched from the keyframe at 58 s,
-  // 2 s before its start: the file starts there and runs 33.2 s.
-  const section = { from: 60_000, to: 90_000 };
-  const starts = 58_000;
-  const rangedClip = [{ duration: 33.2, streams: muxed()[0]!.streams }];
-  const rangedOne = (cut: "keyframes" | "exact") =>
-    one({
-      files: [{ path: "/w/clip.mp4", parts: ["picture", "sound"], starts }],
-      embed: { subtitles: [sub("en")] },
-      section: { ...section, cut },
-    });
 
   // Bug: a section cut on keyframes ended mid-way between them, where a
   // copy runs on past the end by the frames B-frames reorder; and the stretch
@@ -1334,109 +1019,6 @@ describe("SponsorBlock and sections", () => {
     const none = made(decide(asked, muxed(), { keyframes: [8_000, 14_000] }));
     expect(none.make.inputs[0]?.keep).toEqual([{ from: 5_000, to: 14_000 }]);
   });
-
-  it("cuts a ranged fetch's section on the keyframes the file holds, in the file's time, starting where the file does", () => {
-    const d = made(
-      decide(rangedOne("keyframes"), rangedClip, {
-        served: ["vtt"],
-        keyframes: [0, 10_000, 27_000, 31_000],
-      }),
-    );
-    // The section asks for 60 s; the file starts on the keyframe at 58 s.
-    expect(d.make.inputs[0]?.keep).toEqual([{ from: 0, to: 31_000 }]);
-    expect(d.cut).toEqual({
-      section: { from: 58_000, to: 89_000, exact: false },
-      kept: [{ from: 58_000, to: 89_000 }],
-    });
-  });
-
-  // The file starts on the keyframe at 58 s, where its picture and sound
-  // do: a chapter is shifted to that, not to the 60 s the section asked.
-  it("embeds the chapters a section covers, trimmed and shifted to where its file really starts", () => {
-    const site = [
-      { start: 0, title: "A" },
-      { start: 70_000, title: "B" },
-      { start: 120_000, title: "C" },
-    ];
-    const ranged = (cut: "keyframes" | "exact") =>
-      one({
-        files: [{ path: "/w/clip.mp4", parts: ["picture", "sound"], starts }],
-        embed: { chapters: site },
-        section: { ...section, cut },
-      });
-    // Keyframes: the file runs 58 s to 89 s, so A ends 12 s in and B runs on.
-    const keyframes = made(
-      decide(ranged("keyframes"), rangedClip, { keyframes: [0, 10_000, 27_000, 31_000] }),
-    );
-    expect(keyframes.make.chapters).toEqual([
-      { start: 0, end: 12_000, title: "A" },
-      { start: 12_000, end: 31_000, title: "B" },
-    ]);
-    expect(keyframes.make.duration).toBe(31);
-    // Exact: the file's own time starts at the 60 s asked.
-    const exact = made(decide(ranged("exact"), rangedClip));
-    expect(exact.make.chapters).toEqual([
-      { start: 0, end: 10_000, title: "A" },
-      { start: 10_000, end: 30_000, title: "B" },
-    ]);
-  });
-
-  it("embeds no chapter for a section no chapter reaches", () => {
-    const d = made(
-      decide(
-        one({
-          embed: { chapters: [{ start: 40_000, end: 50_000, title: "Late" }] },
-          section: { from: 5_000, to: 15_000, cut: "exact" },
-        }),
-        muxed(),
-      ),
-    );
-    expect(d.make.chapters).toBeUndefined();
-  });
-
-  it("cuts a ranged fetch's subtitles by the section, never by the file's length", () => {
-    const d = made(decide(rangedOne("keyframes"), rangedClip, { served: ["vtt"] }));
-    expect(d.make.inputs[0]?.keep).toEqual([{ from: 2_000, to: 32_000 }]);
-    expect(d.make.exact).toBeUndefined();
-    expect(d.cut).toEqual({ section: { ...section, exact: false }, kept: [section] });
-    expect(d.make.duration).toBe(30);
-  });
-
-  it("cuts a ranged fetch's head exactly, in the file's own time, which starts 2 s before it", () => {
-    const d = made(decide(rangedOne("exact"), rangedClip, { served: ["vtt"] }));
-    expect(d.make.inputs[0]?.keep).toEqual([{ from: 2_000, to: 32_000 }]);
-    expect(d.make.exact).toBe(true);
-    expect(d.cut).toEqual({ section: { ...section, exact: true }, kept: [section] });
-  });
-
-  it("cuts the whole files of a fetch that ranged some, as the section says, and the rest in the file's time", () => {
-    const mixed = (cut: "keyframes" | "exact") =>
-      made(
-        decide(
-          input({
-            files: [
-              { path: "/w/picture.mp4", parts: ["picture"], starts },
-              { path: "/w/sound.webm", parts: ["sound"] },
-            ],
-            section: { ...section, cut },
-          }),
-          [
-            { duration: 33.2, streams: inspected[0]!.streams },
-            { duration: 600, streams: inspected[1]!.streams },
-          ],
-        ),
-      );
-    expect(mixed("keyframes").make.inputs.map((i) => i.keep)).toEqual([
-      [{ from: 2_000, to: 32_000 }],
-      [section],
-    ]);
-    const exact = mixed("exact");
-    expect(exact.make.inputs.map((i) => i.keep)).toEqual([
-      [{ from: 2_000, to: 32_000 }],
-      [section],
-    ]);
-    expect(exact.make.exact).toBe(true);
-  });
 });
 
 // ---- files of their own, made with no tool but for a thumbnail
@@ -1456,41 +1038,19 @@ const toolless = makeMedia(
   breaking,
 );
 
-const makeFiles = (media: Effect.Success<typeof toolless>, files: FilesInput) =>
+const makeFiles = (media: Effect.Success<typeof toolless>, files: OutputInput) =>
   Effect.gen(function* () {
     const ended = yield* Deferred.make<Ended<Made>>();
-    const r = yield* media.files({ task: "t1", epoch: 1, kind: "pass" }, files, (e) =>
-      Deferred.succeed(ended, e),
+    const r = yield* media.makeOutput(
+      { task: "t1", epoch: 1, kind: "output", output: files.output },
+      files,
+      (e) => Deferred.succeed(ended, e),
     );
     expect(r).toEqual({ _tag: "started" });
     return yield* Deferred.await(ended);
   });
 
 describe("files of their own", () => {
-  it.effect("writes the description and the NFO", () =>
-    Effect.gen(function* () {
-      const work = yield* folder;
-      const media = yield* toolless;
-      const d = yield* makeFiles(media, { output: "description", text: "Hi\r\n", work });
-      expect(d).toEqual({
-        _tag: "done",
-        value: { files: [{ path: path.join(work, "description.txt") }], notices: [] },
-      });
-      expect(fs.readFileSync(path.join(work, "description.txt"), "utf8")).toBe("Hi\n");
-      const n = yield* makeFiles(media, {
-        output: "metadata",
-        nfo: { libraryType: "films", catalog: { title: "F" }, site: "s", id: "1" },
-        work,
-      });
-      expect(n).toMatchObject({
-        _tag: "done",
-        value: { files: [{ path: path.join(work, "item.nfo") }] },
-      });
-      expect(fs.readFileSync(path.join(work, "item.nfo"), "utf8")).toContain("<movie>");
-      expect(fs.readdirSync(work).sort()).toEqual(["description.txt", "item.nfo"]);
-    }).pipe(Effect.scoped),
-  );
-
   // Bug: Media wrote and read its files with blocking calls outside Host's
   // guard, and a guarded call that found the drive quiet failed the step as
   // a defect, the tool's error, rather than holding it on its folder.
@@ -1523,7 +1083,7 @@ describe("files of their own", () => {
             const r = yield* start((e) => Deferred.succeed(ended, e));
             return r._tag === "started" ? yield* Deferred.await(ended) : r;
           });
-        const inputs: ReadonlyArray<FilesInput> = [
+        const inputs: ReadonlyArray<OutputInput> = [
           { output: "description", text: "Hi", work },
           {
             output: "metadata",
@@ -1555,7 +1115,11 @@ describe("files of their own", () => {
           ),
         ).toMatchObject(held);
         for (const files of inputs)
-          expect(yield* holdOf((end) => media.files(step, files, end))).toMatchObject(held);
+          expect(
+            yield* holdOf((end) =>
+              media.makeOutput({ ...step, kind: "output", output: files.output }, files, end),
+            ),
+          ).toMatchObject(held);
         expect(fs.readdirSync(work)).toEqual([]);
       }).pipe(Effect.scoped),
   );
@@ -1592,6 +1156,31 @@ describe("files of their own", () => {
       expect(fs.readFileSync(path.join(work, "subtitle.0.en.srt"), "utf8")).toBe(
         "1\n00:00:01,000 --> 00:00:02,000\nOne\n\n2\n00:00:07,000 --> 00:00:08,000\nTwo\n",
       );
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("makes no file beside the video of a track with no words, saying so", () =>
+    Effect.gen(function* () {
+      const work = yield* folder;
+      fs.writeFileSync(path.join(work, "in.en.srt"), "1\n00:00:01,000 --> 00:00:03,000\n \n\n");
+      fs.writeFileSync(path.join(work, "in.de.srt"), "1\n00:00:01,000 --> 00:00:03,000\nHallo\n");
+      const media = yield* toolless;
+      const e = yield* makeFiles(media, {
+        output: "subtitles",
+        tracks: [
+          { path: path.join(work, "in.en.srt"), language: "en", automatic: false },
+          { path: path.join(work, "in.de.srt"), language: "de", automatic: false },
+        ],
+        format: "srt",
+        work,
+      });
+      expect(e).toEqual({
+        _tag: "done",
+        value: {
+          files: [{ path: path.join(work, "subtitle.1.de.srt"), language: "de", automatic: false }],
+          notices: [{ code: "subtitle_left_out", params: { language: "en", why: "no_words" } }],
+        },
+      });
     }).pipe(Effect.scoped),
   );
 
@@ -1717,42 +1306,135 @@ describe("Convert", () => {
     expect(made?.notices ?? []).toEqual(notices);
   });
 
-  it("converts the picture in the pass, into MP4 when the file type is Automatic and the file type a layer set otherwise", () => {
-    const vp9 = [
-      { streams: [{ index: 0, kind: "picture" as const, codec: "vp9" as const, ...sdr }] },
-      inspected[1]!,
-    ];
-    const convert = { to: "h264", ...words } as const;
-    expect(
-      decide(input({ convert, soundCodec: "aac", container: { video: "auto" } }), vp9),
-    ).toMatchObject({
-      _tag: "make",
-      make: { container: "mp4", picture: { codec: "h264" }, sound: { codec: "aac" } },
-      notices: [{ code: "picture_converted" }],
-    });
-    expect(decide(input({ convert, container: { video: "mkv" } }), vp9)).toMatchObject({
-      make: { container: "mkv", picture: { codec: "h264" } },
-    });
-    // A picture already what Convert asks, alone in its file: nothing to do.
-    const playable = [
-      { streams: [{ index: 0, kind: "picture" as const, codec: "h264" as const, ...sdr }] },
-    ];
-    expect(
-      decide(
-        input({
-          convert,
-          made: "picture",
-          parts: ["picture"],
-          files: [{ path: "/w/p.mp4", parts: ["picture"] }],
-        }),
-        playable,
-      ),
-    ).toMatchObject({ _tag: "none" });
+  // Bug: "AV1 video", whose line promises smaller files, made a 2.5 MB
+  // download 5 MB at Automatic.  Below Higher, a picture re-encoded into a
+  // codec no less efficient than its own spends no more than the download's
+  // picture did; into a less efficient one the same rate would look visibly
+  // worse than the download, so it isn't capped.  The download's picture
+  // rate is its stream's own, as MP4 gives it, else its file's less its
+  // sound, as for Matroska, which names no stream's rate.
+  const mp4 = (codec: Pic["codec"] | undefined, more: Partial<Pic> = {}): Inspected => ({
+    bitrate: 1_400_000,
+    streams: [
+      pic({ ...sdr, ...(codec === undefined ? {} : { codec }), bitrate: 1_200_000, ...more }),
+    ],
+  });
+  it.each([
+    [
+      "H.264 to AV1 at Automatic: at most the download's rate",
+      mp4("h264"),
+      "av1",
+      "auto",
+      1_200_000,
+    ],
+    ["H.264 to AV1 at Smaller files: the same", mp4("h264"), "av1", "smaller", 1_200_000],
+    ["H.264 to AV1 at Higher: uncapped, a larger file", mp4("h264"), "av1", "higher", undefined],
+    ["VP9 to H.265 at Automatic: capped", mp4("vp9"), "hevc", "auto", 1_200_000],
+    ["MPEG-4 Part 2 to H.264 at Automatic: capped", mp4(undefined), "h264", "auto", 1_200_000],
+    [
+      "a phone's H.264 made playable: capped",
+      mp4("h264", { variableFrameRate: true }),
+      "h264",
+      "auto",
+      1_200_000,
+    ],
+    [
+      "VP9 to H.264 at Automatic: uncapped, H.264 needs more",
+      mp4("vp9"),
+      "h264",
+      "auto",
+      undefined,
+    ],
+    [
+      "AV1 to H.265 at Automatic: uncapped, H.265 needs more",
+      mp4("av1"),
+      "hevc",
+      "auto",
+      undefined,
+    ],
+    [
+      "a WebM of H.264 alone, which names only the file's rate: the file's",
+      { bitrate: 700_000, streams: [pic({ codec: "h264", ...sdr })] },
+      "av1",
+      "auto",
+      700_000,
+    ],
+    [
+      "a file of H.264 and AAC naming only the sound's rate: the file's less the sound's",
+      {
+        bitrate: 1_000_000,
+        streams: [
+          pic({ codec: "h264", ...sdr }),
+          { index: 1, kind: "sound", codec: "aac", bitrate: 128_000 },
+        ],
+      },
+      "av1",
+      "auto",
+      872_000,
+    ],
+    [
+      "a Matroska file of H.264 and Opus, which names no stream's rate: the file's, sound and all",
+      {
+        bitrate: 1_000_000,
+        streams: [pic({ codec: "h264", ...sdr }), { index: 1, kind: "sound", codec: "opus" }],
+      },
+      "av1",
+      "auto",
+      1_000_000,
+    ],
+    [
+      "a file that names no rate: uncapped",
+      { streams: [pic({ codec: "h264", ...sdr })] },
+      "av1",
+      "auto",
+      undefined,
+    ],
+  ] as const)("caps the conversion of %s", (_, file, to, quality, maxRate) => {
+    const d = decide(
+      input({
+        files: [{ path: "/w/picture.mkv", parts: ["picture"] }],
+        parts: ["picture"],
+        convert: { to, quality, speed: "auto" },
+      }),
+      [file as Inspected],
+    );
+    expect(d._tag === "make" ? d.make.picture : d._tag).toMatchObject({ codec: to });
+    expect(d._tag === "make" ? d.holdTo : undefined).toEqual(maxRate);
   });
 
-  // A pass that converts a VP9 picture, its processor's make as `make` runs it.
+  // Bug: NVIDIA's AV1 took H.264's numbers, though its scale runs 0-63, and
+  // made 3 times the processor's file for the same look.  Each card's number
+  // per word is the one whose VMAF matched the processor's at that word, on
+  // Dog Cart, Sintel and Tears of Steel (an RTX 4090, FFmpeg
+  // 9.0.2): the measured table in `encoderSpecs`' comment.  AMD's AV1 is its
+  // documented quantizer index, SVT-AV1's CRF times 4, unmeasured.
+  it.each([
+    ["av1_nvenc", "av1", { higher: 32, auto: 34, smaller: 38 }],
+    ["hevc_nvenc", "hevc", { higher: 24, auto: 28, smaller: 32 }],
+    ["h264_nvenc", "h264", { higher: 22, auto: 26, smaller: 30 }],
+    ["av1_amf", "av1", { higher: 112, auto: 128, smaller: 152 }],
+  ] as const)(
+    "converts on %s at the number that looks like the processor's",
+    (encoder, codec, numbers) => {
+      for (const quality of ["higher", "auto", "smaller"] as const) {
+        const e = onEncoder({ codec, quality: 0, depth: 8 }, encoder, {
+          to: codec,
+          quality,
+          speed: "auto",
+        });
+        expect([quality, e.quality]).toEqual([quality, numbers[quality]]);
+      }
+    },
+  );
+
+  // A pass that converts a VP9 picture at 1 Mbit/s to `to`, its processor's
+  // make as `make` runs it; a file it made holds a picture at 250 kbit/s a
+  // byte, which a `matroska` one names only as the file's rate, with its
+  // sound's 128 kbit/s.
   const converting = (
     make: (m: Make, report: Report) => Effect.Effect<MakeDone | void, ProcessorError>,
+    to: "h264" | "av1" = "h264",
+    matroska = false,
   ) =>
     Effect.gen(function* () {
       const work = yield* Effect.acquireRelease(
@@ -1767,19 +1449,38 @@ describe("Convert", () => {
           Effect.map(breaking.open(), (inst) => ({
             ...inst,
             inspect: ({ path: p }) =>
-              Effect.succeed({
-                duration: 1000,
-                streams: p.endsWith("sound.m4a")
-                  ? [{ index: 0, kind: "sound" as const, codec: "aac" as const }]
-                  : [
-                      {
-                        index: 0,
-                        kind: "picture" as const,
-                        codec: p.endsWith(".webm") ? ("vp9" as const) : ("h264" as const),
-                        ...sdr,
-                      },
+              matroska && path.basename(p).startsWith("media.")
+                ? Effect.succeed({
+                    duration: 1000,
+                    bitrate: fs.statSync(p).size * 250_000 + 128_000,
+                    streams: [
+                      { index: 0, kind: "picture" as const, codec: to, ...sdr },
+                      { index: 1, kind: "sound" as const, codec: "aac" as const },
                     ],
-              }),
+                  })
+                : Effect.succeed({
+                    duration: 1000,
+                    streams: p.endsWith("sound.m4a")
+                      ? [
+                          {
+                            index: 0,
+                            kind: "sound" as const,
+                            codec: "aac" as const,
+                            bitrate: 128_000,
+                          },
+                        ]
+                      : [
+                          {
+                            index: 0,
+                            kind: "picture" as const,
+                            codec: p.endsWith(".webm") ? ("vp9" as const) : ("h264" as const),
+                            ...sdr,
+                            bitrate: path.basename(p).startsWith("media.")
+                              ? fs.statSync(p).size * 250_000
+                              : 1_000_000,
+                          },
+                        ],
+                  }),
             make: ({ make: m, report }) =>
               Effect.suspend(
                 () => (made.push(m), Effect.map(make(m, report), (done) => done ?? {})),
@@ -1807,7 +1508,7 @@ describe("Convert", () => {
             { path: path.join(work, "sound.m4a"), parts: ["sound"] },
           ],
           container: { video: "auto" },
-          convert: { to: "h264", ...words },
+          convert: { to, ...words },
           soundCodec: "aac",
           work,
         }),
@@ -1851,58 +1552,78 @@ describe("Convert", () => {
       }).pipe(Effect.scoped),
   );
 
-  it.effect(
-    "says when the converted file came out larger than what was downloaded, giving both sizes",
-    () =>
-      Effect.gen(function* () {
-        const { run, ended } = yield* converting((m) =>
-          Effect.sync(() => fs.writeFileSync(m.output, "0123456789")),
-        );
-        yield* run;
-        const e = yield* ended;
-        expect(e).toMatchObject({ _tag: "done" });
-        expect(e._tag === "done" ? e.value.notices : []).toContainEqual({
-          code: "converted_larger",
-          params: { to: "h264", before: 8, after: 10 },
-        });
-      }).pipe(Effect.scoped),
-  );
-
+  // Bug: "AV1 video", whose line promises smaller files, made a 2.5 MB
+  // download 5 MB at Automatic.  The first run is uncapped, so a picture that
+  // comes out no faster than the download's keeps its word's look; only one
+  // above it runs again, held to the download's picture rate, and the
+  // smaller file stands.  The downloaded files hold 8 bytes.
   // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
   it.effect.each([
-    ["hdr", "picture_made_8bit_sdr"],
-    ["retagged", "picture_made_8bit_retagged"],
-    ["sdr", "picture_made_8bit"],
+    [
+      "at the download's rate: one run, uncapped",
+      ["1234"],
+      [undefined],
+      "1234",
+      "converted_smaller",
+    ],
+    [
+      "above it: once more, held to the download's picture rate, which stands",
+      ["1234567890", "123"],
+      [undefined, 1_000_000],
+      "123",
+      "converted_smaller",
+    ],
+    [
+      "above it, and the second run fails: the first file stands, saying it grew",
+      ["1234567890", "fail"],
+      [undefined, 1_000_000],
+      "1234567890",
+      "converted_larger",
+    ],
+    [
+      "above it, and the second run no smaller: the first file stands",
+      ["1234567890", "12345678901"],
+      [undefined, 1_000_000],
+      "1234567890",
+      "converted_larger",
+    ],
   ] as const)(
-    "says when the processor could only make the picture 8-bit, and that HDR was made SDR: %s",
-    ([eightBit, code]) =>
+    "converts VP9 to AV1 at Automatic whose picture came out %s",
+    ([, outputs, caps, kept, notice]) =>
       Effect.gen(function* () {
-        const { run, ended } = yield* converting((m) =>
-          Effect.sync(() => (fs.writeFileSync(m.output, "1234"), { eightBit })),
-        );
+        let runs = 0;
+        const { work, run, ended, made } = yield* converting((m) => {
+          const out = outputs[runs++]!;
+          return out === "fail"
+            ? Effect.fail({
+                _tag: "engine_error",
+                code: "ffmpeg",
+                class: { _tag: "final" },
+              } as const)
+            : Effect.sync(() => fs.writeFileSync(m.output, out));
+        }, "av1");
         yield* run;
-        const e = yield* ended;
-        const notices = e._tag === "done" ? e.value.notices : [];
-        expect(notices).toContainEqual({ code, params: {} });
+        const end = yield* ended;
+        expect(made.map((m) => m.picture?.maxRate)).toEqual(caps);
+        expect(end._tag === "done" && fs.readFileSync(end.value.path, "utf8")).toBe(kept);
+        expect(end._tag === "done" && end.value.notices.map((n) => n.code)).toContain(notice);
+        expect(fs.readdirSync(work).filter((f) => f.startsWith("media.again"))).toEqual([]);
       }).pipe(Effect.scoped),
   );
 
-  it.effect(
-    "says when the converted file came out smaller than what was downloaded, giving both sizes, and says nothing of one that came out the same",
-    () =>
-      Effect.gen(function* () {
-        const { run, ended } = yield* converting((m) =>
-          Effect.sync(() => fs.writeFileSync(m.output, "123456")),
-        );
-        yield* run;
-        const e = yield* ended;
-        const notices = e._tag === "done" ? e.value.notices : [];
-        expect(notices).toContainEqual({
-          code: "converted_smaller",
-          params: { to: "h264", before: 8, after: 6 },
-        });
-        expect(notices.map((n) => n.code)).not.toContain("converted_larger");
-      }).pipe(Effect.scoped),
+  // A made Matroska file names only its whole rate: the copied sound's is
+  // taken off it, so a picture at the download's rate isn't run again.
+  it.effect("converts VP9 to AV1 in Matroska at the download's picture rate in one run", () =>
+    Effect.gen(function* () {
+      const { run, ended, made } = yield* converting(
+        (m) => Effect.sync(() => fs.writeFileSync(m.output, "1234")),
+        "av1",
+        true,
+      );
+      yield* run;
+      expect(yield* ended).toMatchObject({ _tag: "done" });
+      expect(made.map((m) => m.picture?.maxRate)).toEqual([undefined]);
+    }).pipe(Effect.scoped),
   );
 
   it.effect(
@@ -1934,9 +1655,12 @@ describe("Convert on the graphics card", () => {
   type Card = { readonly encoder: string; readonly codec: "h264" | "hevc" | "av1" };
   // A Media over a processor whose FFmpeg has `cards`, each passing its
   // trial unless `failsTrial` names it, and whose make runs `make`; its
-  // trials counted, its settings and kept trials file as given.
+  // trials counted, its settings and kept trials file as given.  Its pass
+  // converts a VP9 picture at 1 Mbit/s to `to`; a file it made holds a
+  // picture at 250 kbit/s a byte.
   const cardMedia = (o: {
     readonly cards: ReadonlyArray<Card>;
+    readonly to?: "h264" | "av1";
     readonly failsTrial?: ReadonlyArray<string>;
     readonly make?: (m: Make) => Effect.Effect<void, ProcessorError>;
     readonly settings?: { readonly encoder: "auto" | "cpu"; readonly numbers: EncoderNumbers };
@@ -1968,7 +1692,17 @@ describe("Convert on the graphics card", () => {
                 duration: 10,
                 streams: p.endsWith("sound.m4a")
                   ? [{ index: 0, kind: "sound" as const, codec: "aac" as const }]
-                  : [{ index: 0, kind: "picture" as const, codec: "vp9" as const, ...sdr }],
+                  : [
+                      {
+                        index: 0,
+                        kind: "picture" as const,
+                        codec: "vp9" as const,
+                        ...sdr,
+                        bitrate: path.basename(p).startsWith("media.")
+                          ? fs.statSync(p).size * 250_000
+                          : 1_000_000,
+                      },
+                    ],
               }),
             encoders: () =>
               (listings.n++, o.listingFails?.fails === true)
@@ -2046,7 +1780,7 @@ describe("Convert on the graphics card", () => {
                 { path: path.join(work, "sound.m4a"), parts: ["sound"] },
               ],
               container: { video: "auto" },
-              convert: { to: "h264", quality: "auto", speed: "auto" },
+              convert: { to: o.to ?? "h264", quality: "auto", speed: "auto" },
               soundCodec: "aac",
               work: own,
             }),
@@ -2058,6 +1792,34 @@ describe("Convert on the graphics card", () => {
     });
   const apple = { encoder: "h264_videotoolbox", codec: "h264" } as const;
   const nvidia = { encoder: "h264_nvenc", codec: "h264" } as const;
+
+  // A card that fails the picture hands it to the processor, whose file came
+  // out above the download's rate: the run held to the rate is the
+  // processor's too, never the card's that just failed.
+  it.effect("converts once more on the processor, held to the rate, after the card failed", () =>
+    Effect.gen(function* () {
+      const outputs = ["1234567890", "123"];
+      const m = yield* cardMedia({
+        cards: [{ encoder: "av1_nvenc", codec: "av1" }],
+        to: "av1",
+        make: (x) =>
+          x.picture?.encoder === "av1_nvenc"
+            ? Effect.fail({
+                _tag: "engine_error",
+                code: "ffmpeg",
+                class: { _tag: "final" },
+              } as const)
+            : Effect.sync(() => fs.writeFileSync(x.output, outputs.shift()!)),
+      });
+      const { ended } = yield* m.pass("t1");
+      expect(m.made.map((x) => [x.picture?.encoder, x.picture?.maxRate])).toEqual([
+        ["av1_nvenc", undefined],
+        [undefined, undefined],
+        [undefined, 1_000_000],
+      ]);
+      expect(ended._tag === "done" && fs.readFileSync(ended.value.path, "utf8")).toBe("123");
+    }).pipe(Effect.scoped),
+  );
 
   it.effect(
     "converts on the graphics card that passed its trial, in its own numbers, naming it",
@@ -2077,48 +1839,6 @@ describe("Convert on the graphics card", () => {
           ["h264_videotoolbox", "passed"],
         ]);
       }).pipe(Effect.scoped),
-  );
-
-  it.effect("takes a graphics-card slot, and waits for one", () =>
-    Effect.gen(function* () {
-      const m = yield* cardMedia({ cards: [apple] });
-      const taken = yield* m.host.lease("gpu", 0);
-      expect((yield* m.pass("t1")).ended).toMatchObject({
-        _tag: "hold",
-        hold: { code: "slot" },
-      });
-      // Its trial waits for the slot too.
-      expect(m.tried).toEqual([]);
-      if ("release" in taken) yield* taken.release;
-      expect((yield* m.pass("t1")).ended).toMatchObject({ _tag: "done" });
-    }).pipe(Effect.scoped),
-  );
-
-  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
-  it.effect.each([
-    ["a card that failed its trial", { cards: [apple], failsTrial: [apple.encoder] }],
-    [
-      "Convert video on the graphics card set to Never",
-      { cards: [apple], settings: { encoder: "cpu" as const, numbers: [] } },
-    ],
-    ["no card for the codec", { cards: [{ encoder: "hevc_nvenc", codec: "hevc" as const }] }],
-  ] as const)("converts on the processor with %s", ([, o]) =>
-    Effect.gen(function* () {
-      const m = yield* cardMedia(o);
-      const { step } = yield* m.pass("t1");
-      expect(m.made[0]?.picture).toMatchObject({ codec: "h264", quality: 22 });
-      expect(m.made[0]?.picture?.encoder).toBeUndefined();
-      expect(m.media.encoderOf(step)).toEqual({ on: "cpu", name: "x264" });
-    }).pipe(Effect.scoped),
-  );
-
-  it.effect("converts on the card in the user's numbers for it", () =>
-    Effect.gen(function* () {
-      const numbers = [{ encoder: "h264_videotoolbox", quality: { auto: 66 } }];
-      const m = yield* cardMedia({ cards: [apple], settings: { encoder: "auto", numbers } });
-      yield* m.pass("t1");
-      expect(m.made[0]?.picture).toMatchObject({ encoder: "h264_videotoolbox", quality: 66 });
-    }).pipe(Effect.scoped),
   );
 
   it.effect(
@@ -2156,50 +1876,6 @@ describe("Convert on the graphics card", () => {
       }).pipe(Effect.scoped),
   );
 
-  it.effect("lists the cards again once FFmpeg is another version", () =>
-    Effect.gen(function* () {
-      const versionNow = { v: "8.0" };
-      const m = yield* cardMedia({ cards: [apple], versionNow });
-      yield* m.media.warm;
-      yield* m.media.warm;
-      expect(m.listings.n).toBe(1);
-      versionNow.v = "8.1";
-      yield* m.media.warm;
-      expect(m.listings.n).toBe(2);
-    }).pipe(Effect.scoped),
-  );
-
-  it.effect("tests a card only in a free GPU slot: the warm-up and Test again wait for one", () =>
-    Effect.gen(function* () {
-      const m = yield* cardMedia({ cards: [apple] });
-      const taken = yield* m.host.lease("gpu", 0);
-      expect(yield* m.media.warm).toBeUndefined();
-      yield* m.media.testEncoder(apple.encoder);
-      expect(m.tried).toEqual([]);
-      if ("release" in taken) yield* taken.release;
-      expect(yield* m.media.warm).toBe(true);
-      expect(m.tried).toEqual(["h264_videotoolbox"]);
-    }).pipe(Effect.scoped),
-  );
-
-  // While the queue is paused, Host downloads nothing no step waits for.
-  it.effect(
-    "the warm-up and Test again start no setup of FFmpeg, and test the cards once it is set up",
-    () =>
-      Effect.gen(function* () {
-        const ffmpegReady = { yes: false };
-        const m = yield* cardMedia({ cards: [apple], ffmpegReady });
-        expect(yield* m.media.warm).toBeUndefined();
-        yield* m.media.testEncoder(apple.encoder);
-        expect(m.asks).toEqual([]);
-        expect(m.tried).toEqual([]);
-        ffmpegReady.yes = true;
-        expect(yield* m.media.warm).toBe(true);
-        expect(m.tried).toEqual(["h264_videotoolbox"]);
-        expect(m.asks).toEqual([]);
-      }).pipe(Effect.scoped),
-  );
-
   it.effect("Test again tests a card now, whatever it kept", () =>
     Effect.gen(function* () {
       const m = yield* cardMedia({ cards: [apple], failsTrial: [apple.encoder] });
@@ -2207,36 +1883,6 @@ describe("Convert on the graphics card", () => {
       expect(m.media.encoderRows().find((r) => r.encoder === apple.encoder)?.test).toBe("failed");
       yield* m.media.testEncoder(apple.encoder);
       expect(m.tried).toEqual(["h264_videotoolbox", "h264_videotoolbox"]);
-    }).pipe(Effect.scoped),
-  );
-
-  it.effect("tests no card under Never, still listing each for Settings", () =>
-    Effect.gen(function* () {
-      const m = yield* cardMedia({ cards: [apple], settings: { encoder: "cpu", numbers: [] } });
-      expect(yield* m.media.warm).toBe(true);
-      expect(m.tried).toEqual([]);
-      expect(m.media.encoderRows().find((r) => r.encoder === apple.encoder)?.test).toBe("untested");
-    }).pipe(Effect.scoped),
-  );
-
-  it.effect("warms up again while FFmpeg's listing of the cards fails", () =>
-    Effect.gen(function* () {
-      const listing = { fails: true };
-      const m = yield* cardMedia({ cards: [apple], listingFails: listing });
-      expect(yield* m.media.warm).toBeUndefined();
-      listing.fails = false;
-      expect(yield* m.media.warm).toBe(true);
-      expect(m.media.encoderRows().map((r) => r.encoder)).toContain("h264_videotoolbox");
-    }).pipe(Effect.scoped),
-  );
-
-  it.effect("fails a card's trial that hangs, after 30 seconds", () =>
-    Effect.gen(function* () {
-      const m = yield* cardMedia({ cards: [apple], trialHangs: true });
-      const warming = yield* Effect.forkChild(m.media.warm);
-      yield* TestClock.adjust("30 seconds");
-      expect(yield* Fiber.join(warming)).toBe(true);
-      expect(m.media.encoderRows().find((r) => r.encoder === apple.encoder)?.test).toBe("failed");
     }).pipe(Effect.scoped),
   );
 

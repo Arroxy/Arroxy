@@ -2,45 +2,87 @@
 // move `next`, so `next` only ever holds a commit whose run on `queue`
 // passed on Linux and Windows.
 //
-//   node scripts/land.ts <branch> [--keep] [--front|--after <parent>] [--closes <item>]... [--unreviewed "<why>"]   land a branch
-//   node scripts/land.ts                    move the queue until no entry waits; 3 with the usage when none waits at the start
-//   node scripts/land.ts --status           show the queue; changes nothing
+//   node scripts/land.ts <branch> [--keep] [--front|--after <parent>] [--closes <item>]... [--unreviewed "<why>"] [--hold]   land a branch
+//   node scripts/land.ts --verdict <branch>  how the branch's landing ended, or 6 while it waits; never waits
+//   node scripts/land.ts --wait <branch>    wait for that verdict and exit with it
+//   node scripts/land.ts --status           show the queue and its drivers
+//   node scripts/land.ts                    make sure a driver moves the queue (--resume-gone: the same)
 //   node scripts/land.ts --withdraw <branch>  withdraw a landing that waits
-//   node scripts/land.ts --wait <branch>    follow a landing, not owning it
-//   node scripts/land.ts --resume-gone      land the entries whose callers are gone
+//   node scripts/land.ts --stop <why> | --go  hold the queue, or let it move again
+//   node scripts/land.ts --drive            the driver itself, which the others start
+//   node scripts/land.ts --help             print the usage
 //   pnpm land …                             the same
 //
-// Run `land <branch>` once, in the background, as the whole command, as
+// `land <branch>` checks the branch and joins it to the queue, makes sure a
+// driver runs, waits for its check on Windows if that still runs, and exits
+// 0, printing `joined <branch> at <sha>, place N of M; its verdict: pnpm
+// land --verdict <branch>`.  The driver, a
+// detached process, lands the entry or ejects it and finishes it (step 4),
+// and writes its verdict; `--verdict <branch>` prints it, and `--wait
+// <branch>` waits for it, run in the background as the whole command, as
 // `ci-wait`: its exit code is the verdict, and a pipe or a command chained
-// after it replaces it.  Run it from the branch's own worktree or from any
-// other folder of the repo.  Don't rebase the branch because `next` moved:
-// the queue replays it onto `next`.
+// after it replaces it.  `--hold` is a `--wait` in the foreground with no
+// time limit, for a person at a terminal: it moves nothing either.  Run
+// `land` from the branch's own worktree or from any other folder of the
+// repo.  Don't rebase the branch because `next` moved: the queue replays it
+// onto `next`.
 //
-// The landing runs in the process that was started, and needs no other to
-// live: killing it, or its shell, pauses the landing.  Its entry stays in the
-// queue; `pnpm land <branch>` resumes it, and `--status` names each whose
-// caller is gone.  `pnpm land --resume-gone`, which the watch job runs when
-// `--status` names one, takes over every entry whose caller is gone and
-// follows each, in join order, to its landing or ejection in one process,
-// finishing each as its caller would (step 4, or --keep's reset: an entry
-// remembers `--keep`); it exits 0 when all landed, else with the first other
-// code, and 0 when no entry's caller is gone.  `pnpm land --wait <branch>`
-// follows the branch's entry, or reports how its entry left, without
-// joining, checking or withdrawing, so a caller that must end can reattach
-// to it later; it finishes the landing as above and exits as `land` would
-// (2 when the queue's records hold no landing of the branch).  The records
-// and logs are in the clone's `land-queue` folder of its git folder.
+// The driver.  `land --drive` alone moves the queue, as the next paragraphs
+// say, and alone finishes entries: for every entry of its machine that
+// leaves the queue it does step 4, or --keep's reset (an entry remembers
+// `--keep`), and writes its verdict.  Nothing else cleans up or writes a
+// verdict.  One runs per machine (its pid, start and machine are the state's
+// `drivers`; a second one that finds a live one there exits at once, and two
+// are safe anyway).  It runs next's own copy of these files (see "The
+// state"), started through a process that exits at once so it outlives its
+// caller, with its output in the clone's `land-queue/driver.log`, and exits
+// once no entry waits.  A move that throws past what the queue's rules
+// expect is said in the log, and the driver goes on.  Moves that break
+// with the same error (paths, shas and numbers aside) 3 times in a row,
+// the same entry first in line each time, withdraw that entry (its verdict
+// says why, 2); when a stack holds it, or the error outlasts a change of
+// the entry first in line and so is no entry's, they hold the queue with
+// the reason instead, withdrawing nothing more, and so do 5 moves in a row
+// that break whatever their errors (`--go` lets it go).  Between moves,
+// never within one, it exits once next's `pnpm land` files move past its
+// copy, starting a fresh driver, which runs next's new copy.  A stopped
+// queue, which needs a person, ends it (2), as do Forgejo out of reach 30
+// minutes (2) and a push Forgejo refuses (5), each said in its log.  Every
+// command that touches the queue, the driver aside, starts one when an
+// entry waits, or one of this machine left it unfinished, and no
+// live driver of this machine is recorded: a state read and a liveness
+// check; `--wait` and `--hold` again every 5 minutes of their wait.  So a
+// driver that died is replaced by the next command, such as a watch's
+// `--status`.  When none can start, the command says so in one line, with
+// `pnpm land`, which starts one.
+//
+// The verdict.  The driver that finishes an entry writes
+// `land-queue/verdicts/<branch>.json` in the git folder of the clone the
+// branch joined from (the entry records its machine and main checkout),
+// when that clone is on the driver's machine and still there, else in the
+// driver's own clone (queue/verdicts.ts): how it left the queue, the exit
+// code below, its commit, `next`'s commit and the run's link for a landing,
+// what finishing it printed, and when.  A newer join of the branch removes
+// it.  `--verdict` and `--wait` read it in the clone they run in; for an
+// entry whose verdict goes to another clone they read how it left the queue
+// from the state.  `--wait` never moves the queue: once the state shows the
+// entry, each look is one read of that file, and it gives up after 110
+// minutes (6).  `LandDeps.verdictWritten` is told of each
+// verdict written, the place for a hook that tells someone.  The records and
+// logs are in the clone's `land-queue` folder of its git folder.
+//
+// Every merge the queue makes merges the words' JSON files by key
+// (scripts/i18n/merge.ts), so two branches that change different strings
+// never conflict there; any run of `land` also writes that merge's
+// definition into the clone's git config, for the merges and rebases
+// people run in its checkouts.
 //
 // `land <branch>`, in order:
 //  1. Refuses unless the branch is held by a worktree other than the main
 //     checkout, that worktree has nothing uncommitted, the branch is pushed to
 //     `forgejo` with nothing local beyond it, has commits beyond `next`, and
-//     none of them is a merge.  A checkout that lacks a change `next` made to
-//     `pnpm land`'s own files (`landFiles`) follows rules the queue and CI no
-//     longer do, so `land` runs next's `scripts/` in its place, unpacked into
-//     the clone's `land-queue/next-<sha>`, with the same arguments, and ends
-//     with its exit code; only when that can't be set up does it refuse, saying
-//     to fast-forward that checkout, or rebase the branch, first.
+//     none of them is a merge.  A checkout older than next's runs next's in
+//     its place before any of this (see "The state" below).
 //     Refuses (3), before anything is run, a branch none of whose commits
 //     beyond `next` carries a `Reviewed: <the review>` trailer, unless it
 //     changes only docs and tests (`docsOrTest`): a fresh reviewer read the
@@ -48,11 +90,20 @@
 //     lands it anyway and writes `unreviewed <branch> at <commit>: <why>` to
 //     the queue's log, which `--status` lists for the last day and the flow's
 //     digest counts; `--front` is no exception.
+//     Refuses (3) first a branch whose commits beyond `next`, or beyond its
+//     waiting parent's commit, would publish what may not go public
+//     (queue/public-scan.ts, `publicScan`), and every branch while there is
+//     no private pattern to check with: once landed, a commit is public as
+//     written and can't be changed, so it is amended before it joins;
+//     neither `--unreviewed` nor `--front` passes it, and an entry already
+//     waiting at the same commit isn't checked again.
 //     Runs the removed-test guard (`pnpm
 //     tests-removed`) on the branch, as the gate's first step does, and stops
-//     with 7 when it fails, before joining.  On a Mac, check:static and the
-//     related tests below each wait for a slot of its heavy-work limit
-//     (heavy.ts) first.  Then `pnpm check:static` there,
+//     with 7 when it fails, before joining; behind a waiting parent
+//     (`--after`), on the branch's own commits from the parent's, as the
+//     queue's run judges them once the parent has landed.  On a Mac, or a
+//     machine that opted in, check:static and the related tests below each
+//     wait for a slot of its heavy-work limit (heavy.ts) first.  Then `pnpm check:static` there,
 //     which refuses (3) with its output when it fails: a typecheck, lint or
 //     format error found in the queue would cost every branch in the stack
 //     its run; and then `vitest related` for the files the branch changed, in
@@ -68,7 +119,14 @@
 //     quarantine (removes a `// quarantine:` comment and its skip from a test
 //     file), that test ten times in a row on the runner kind it was skipped on,
 //     through manual.yml (queue/quarantine-lift.ts), which refuses (3) when one
-//     fails or the ten can't be run, the queue idle or not; and then the
+//     fails or the ten can't be run, the queue idle or not; and then, for a
+//     branch whose newest entry, in the state's last day, the queue ejected
+//     for its own changes in failing tests (not a maybe-flake, nor slow tests
+//     alone), those files `REJOIN_PASSES` times in a row on the runner kind
+//     that failed them, and on Linux and Windows both for a file an earlier
+//     ejection of the branch named too (queue/rejoin.ts), which refuses (3)
+//     when one fails and joins, saying why, when they give no verdict or a
+//     file can't run alone; not for --front; and then the
 //     real-tool tests
 //     (`*.tools.test.ts`) that reach the branch's changes, which only the
 //     gate's runners can run: through manual.yml on the tree the related
@@ -77,10 +135,15 @@
 //     change touches what Windows does differently (the rule is
 //     queue/windows-matters.ts's; any other branch says "its change touches
 //     nothing Windows does differently"), one on the Windows runner of the
-//     queue's journeys, once Linux's passes (queue/tools-check.ts); it
-//     refuses (3) with the failures when a test failed on either (on Windows
-//     a test past its limit is one: the queue's run holds the tests to it
-//     there), except for the tests `next` fails too: the failing files run
+//     queue's journeys, started once Linux's passes and run while the branch
+//     joins and waits (step 2) (queue/tools-check.ts), each
+//     check of a rejoin running only the files that what changed since the
+//     branch's last pass on that runner reaches, and saying which it kept
+//     (queue/tools-passed.ts); it
+//     refuses (3) with the failures when a test failed on Linux, and reports
+//     them when one failed on Windows (a test past its limit is one there:
+//     the queue's run holds the tests to it), except for the tests `next`
+//     fails too: the failing files run
 //     again on next's tree on that runner, and a test that fails there as
 //     well is next's, named with who last changed its file; a rerun with no
 //     verdict leaves every failing test the branch's; the Linux check also
@@ -88,34 +151,45 @@
 //     folder it changes or reached through imports, when they are few
 //     (queue/join-tests.ts, `screensTests`: the others are counted and left
 //     to the queue's run), and joins the branch without a check that has no
-//     verdict in 25 minutes or can't run, saying why; not for a branch landed
+//     verdict (Linux's in 25 minutes, or, while four or more entries wait,
+//     in up to an hour, queue/loaded.ts; Windows' 15 minutes before this landing
+//     stops following, `CHECK_MARGIN_MS`) or can't run, saying why; not for a branch landed
 //     with --front, nor while the queue is idle, where a red ejects only the
 //     branch (a join that finds the queue busy after all runs them first);
 //     behind a waiting parent (`--after`) the related tests take only the
-//     branch's own diff from the parent's vetted commit.  A passed Windows
-//     run that recorded a test of the branch's own files past 40% of its
-//     limit, which the queue's run ejects a branch for, refuses (3) with the
-//     time (queue/slow-own.ts); Linux's run is not judged.
-//     Before it joins it names each waiting entry its changes conflict with
-//     (not for --front), and says to base the branch on that entry and land
-//     it with `--after`: the later of two that conflict is ejected with 4
-//     once the other lands.  The queue itself never puts two that conflict in
-//     one stack.
+//     branch's own diff from the parent's vetted commit.
+//     A branch whose changes conflict with those of a waiting entry the queue
+//     would stack ahead of it is refused (9): before its checks, before its
+//     check on Windows, and at the join, for an entry that joined meanwhile.
+//     The queue never puts two that conflict in one stack, so it would be
+//     ejected with 4 once that entry lands, its checks and its wait wasted.
+//     The refusal names each entry and the files, and the ways on: base the
+//     branch on that entry and land it with `--after` it, or wait for the
+//     entry to land and rebase on next.  Not for --front, a branch that
+//     already waits at that commit, an entry it carries, or its parent.
 //  2. Joins the queue at once with that commit: one entry per branch, in join
 //     order, whose range runs from where the branch left `next` to that
 //     commit.  Only the run on `queue` gates a landing: the branch's
-//     own run, if any, is not waited for.
-//  3. Waits in the queue until its entry lands or leaves it, printing its
-//     place, its stack, the stack's run link and each step of a search.
-//  4. Landed, without --keep: deletes the branch, locally and on `forgejo`,
-//     and removes its worktree unless a process other than the landing, its
-//     caller, their parents and an idle shell runs from it (`lsof +D`); then it says so,
-//     and the caller removes it later with `git worktree remove <folder>`
-//     from outside it.  A worktree that stays is detached, since git can't
-//     delete a checked-out branch.  A caller running from a removed worktree
-//     must `cd` out of it: its folder is gone.
+//     own run, if any, is not waited for, nor is its check on Windows: the
+//     entry goes into stacks at once, as their own runs test it on Windows
+//     anyway, so one runner's line of checks under a burst of joins holds no
+//     branch back.  The check's verdict goes into the queue's log when it
+//     comes; a red is said to the caller and in `--status`, and withdraws
+//     nothing: the stack's run judges the entry.
+//  3. Makes sure a driver runs, says the entry's place and exits 0; with
+//     --hold, waits for the verdict as `--wait` does, with no limit, and
+//     exits with it.  Either way it first waits for its check on Windows,
+//     if that still runs, so the queue's log has its verdict.
+//  4. The driver, once the entry has landed, without --keep: deletes the branch, locally and on `forgejo`,
+//     and removes its worktree unless a process other than the finisher, its
+//     parents and an idle shell runs from it (`lsof +D`); then it says so,
+//     and the branch's owner removes it later with `git worktree remove
+//     <folder>` from outside it.  A worktree that stays is detached, since
+//     git can't delete a checked-out branch.  A shell in a removed worktree
+//     must `cd` out of it: its folder is gone.  Then it writes the verdict.
 //
-// The queue.  Up to 4 waiting entries, in join order, are replayed onto
+// The queue.  Up to 8 waiting entries, in join order, or 4 when any of them
+// changes queue code (queue/decide.ts, `isQueueCode` and `stackOf`), are replayed onto
 // `next` one after another (scripts/queue/replay.ts): a commit whose parent
 // is unchanged is kept, so a lone branch on the `next` it left is its own
 // commit; the others become new commits with the same author, committer,
@@ -134,16 +208,16 @@
 // commit that had a `queue` run: a red commit stays red.  A pushed tip whose
 // run doesn't show within 3 minutes, or ended with nothing tested (cancelled
 // with no failure, or skipped), gets one dispatch of `check.yml` on `queue`;
-// if that gives no verdict either, or a run is still going an hour after a
-// runner last took it up (a run waiting for a runner, before its first job or
+// if that gives no verdict either, or a run has had a job running for
+// `DEADLINE_MS` without a break (ci-wait.ts; a run waiting for a runner, before its first job or
 // between jobs, is waited for, up to 6 hours), the queue stops, saying what a person must do to move it again.  An entry that conflicts with `next` is
 // ejected (4); one that conflicts only with an entry ahead of it waits for
 // that one to land.  An entry none of whose changes is left once replayed has its
 // changes on `next` already (0).
 //
 // A red run.  The first move that sees a stack red records its run and what
-// its jobs recorded, and says, in the state's log, to the callers of its
-// entries and to drivers, who each failing test file points at: the
+// its jobs recorded, and says, in the state's log and to drivers, who each
+// failing test file points at: the
 // stack's branches whose changes touch it; or none, so it fails on `next`
 // itself or flaked, with who last changed it on `next` (the branch whose
 // landing brought that commit, or the commit); or, when it also failed in
@@ -155,26 +229,6 @@
 // smallest red stack failed in such a test, the queue stops rather than
 // eject every branch in turn, naming the test and who last changed it.
 // Its fix or quarantine lands with --front.
-//
-// A test slower than 40% of its limit in a stack's run fails the run when a
-// branch of the stack added or retitled it (its title is in the lines the branch
-// added, or its file is new) and none of the
-// job's latest 5 queue runs saw it that slow (scripts/ci-gate.ts): the report
-// names it as a failing test, so the branch that wrote it is blamed as for any
-// other, at once when the test is in a file one entry of the stack changed:
-// a run alone on a quiet runner is not the load of a queue run, so it clears
-// nothing.  Before anyone is ejected for it, when every failing line of the
-// red stack is a headroom line in one test file that points at no one entry
-// (several entries changed it, or none), that file runs alone (manual.yml,
-// `headroom: alone`) on the tip of the red stack, on the kind of runner it was
-// slow on (the Windows suite's own, the Windows journeys' or Linux's) with the
-// daemon on what the gate ran it on, bar the Linux journeys' second pass on
-// Electron, which it runs on Node: still past 40% there, the search halves
-// as for any red; under it, the run was loaded, nobody is ejected, and
-// the stack gets one more run of its own (a dispatch of check.yml on `queue`),
-// whose red is blamed as any red.  A stack whose slow tests are in several
-// files, or in one that can't run alone (`runsAlone`), is blamed with no such
-// run.
 //
 // Each red stack's report, in the callers' lines and in `--status`, also names each
 // failing test with the job that failed it and the first line of its error
@@ -227,32 +281,45 @@
 // A changed file that nearly every test beside the failing one imports, such
 // as the folder's harness, names no one: any failure there would.
 //
-// Nothing drives the queue and nothing locks it: every `land` moves it the
-// same way, deciding from the state, `next`, `queue` and their runs (one
+// Nothing locks the queue: every driver moves it the same way, deciding from the state, `next`, `queue` and their runs (one
 // pure function, scripts/queue/decide.ts), recording the decision by
 // compare-and-swap and then carrying it out.  Each effect is safe to repeat,
-// so the queue moves while any caller waits, and a caller that dies midway
-// leaves nothing the next can't finish.  `pnpm land` with no branch moves it
-// until no entry waits, for a queue whose callers are gone ("stalled" in
-// `--status`), and exits 0.  An entry whose caller is gone (by PID and start
-// time) stays and lands or is ejected without it, its branch and worktree
-// staying for later; `pnpm land <branch>` takes it over.  Only
-// `--withdraw` ends an entry that no stack holds.
+// so two drivers never undo each other, and one that dies midway leaves
+// nothing the next can't finish.  An entry lands or is ejected whether its
+// caller still runs or not.  Only `--withdraw` ends an
+// entry that no stack pins: one in no stack whose run can still land it
+// (queue/decide.ts, `canLand`).
 //
 // The state is a commit at `refs/land-queue/state` in this clone, with a
 // version: a `land.ts` of another version refuses (3), except that version 2
-// reads version 1, and that `--wait` and `--status` of a checkout older than
-// next's run next's `land.ts` in its place, which reads it.  Its log, `git log
-// -p refs/land-queue/state`, records every join, push, `next` move, landing
-// and ejection (scripts/queue/store.ts).
+// reads version 1.  A checkout that lacks a change `next` made to `pnpm
+// land`'s own files (`landFiles`) would read or move the queue by rules the
+// queue and CI no longer follow, such as merging the words' files without
+// their driver, which ejects branches with 4, and would not know options
+// added since.  So every command, a new one too, `--help` and a usage error
+// included, first passes one gate (`fromNext`): from such a checkout it runs
+// next's `scripts/`, unpacked into the clone's `land-queue/next-<sha>`, with
+// the same arguments and the same time to stop following, and ends with its
+// exit code, its refusals included, whatever the state's version.  A command
+// that may move the queue reads next's head riding out Forgejo out of reach
+// as below, and when that head, or how this checkout compares with it, is
+// still unknown, or next's can't be set up, refuses (3) saying which, and
+// nothing runs.  `--status`, `--verdict`, `--help` and a usage error, which change
+// nothing, try once, and then do their own work after a line saying why this
+// checkout's may be older than next's.  The follow limit (`FOLLOW_MS`)
+// counts from the command's start, the gate's wait included.  A driver runs
+// next's copy whether its checkout's is older or not, so it outlives any
+// worktree.  The state's log, `git log -p refs/land-queue/state`, records
+// every join, push, `next` move, landing and ejection, each write ending
+// with its writer: `by <machine> pid <pid> land <hash of its land files>`
+// (scripts/queue/store.ts).
 //
-// `land <branch>` again (after a kill, say): a branch whose commit landed exits 0 with its link,
-// doing step 5 (one that landed as its own commit is found in the state's
+// `land <branch>` again: a branch whose commit landed exits 0 with its link,
+// doing step 4 (one that landed as its own commit is found in the state's
 // log once its entry has left the state); one whose entry waits takes the
-// entry over; one with a newer commit than its waiting entry's puts it in
-// place of the entry's, keeping its place, and the caller following the old
-// commit gives up (2); unless the entry is in a stack: then it follows the
-// stack, and the newer commit waits on the entry.  A stack holding the older
+// entry over, keeping its place; one with a newer commit than its waiting
+// entry's puts it in place of the entry's, keeping its place; unless the
+// entry is in a stack: then the newer commit waits on the entry.  A stack holding the older
 // commit that passes lands it, and the newer commits stay, on the branch and
 // on `forgejo`, for the next landing; once every stack holding it has
 // failed, the newer commit takes its place, keeping its place, and is tried
@@ -267,68 +334,94 @@
 // that commit, and the branch and its worktree stay.
 //
 // --withdraw <branch>: ends a landing that waits, and kills no process: the
-// branch's waiting entry, if no stack holds it, is withdrawn (its caller, if
-// running, says so and exits 2); so is a `starting` record that an older
+// branch's waiting entry, if no stack pins it, is withdrawn (its verdict,
+// 2, says so), from any red stack that holds it too, and the others are
+// tested without it; so is a `starting` record that an older
 // `land` left, from when a landing waited for its branch's own run, which
 // nothing writes now.
-// An entry in a stack under test is refused (3): it lands or is ejected with
-// the stack; but while the queue is stopped, which lands no stack until it
-// moves again, the entry is withdrawn from its stack too, so a branch known
-// to cause the stop leaves without a quarantine, and once the queue moves
-// again the others are tested without it.  Nothing waiting for the branch is refused
-// (3).  Exits 0 when it withdrew.
+// A pinned entry is refused (3): it lands or is ejected with the stack; but
+// while the queue is stopped, which lands no stack until it moves again, the
+// entry is withdrawn from its stack too, so a branch known to cause the stop
+// leaves without a quarantine, and once the queue moves again the others are
+// tested without it.  Nothing waiting for the branch is refused (3).  Exits
+// 0 when it withdrew.
+//
+// --stop <why>: holds the queue on every machine, for work that needs
+// `queue` and `next` still, such as replacing `next`: no stack is pushed or
+// lands, and every driver waits rather than ends, until --go.  A run already
+// going ends on its own; --status shows when none is.  The queue holds
+// itself, with the same way out, when `queue` holds a run it never pushed:
+// another land queue, or a person, pushes `queue`.
+// --go: lets a held queue move again.  Both exit 0.
 //
 // --front: the entry goes first, for the fix or quarantine of a test that
 // fails whoever is in a stack (CONTRIBUTING.md, Tests): once no stack's run
-// is under way and no red stack is being searched, it moves ahead of every
-// other waiting entry, so a stack in flight that passes still lands first,
-// and a search ends with its ejection rather than starting over with the
-// entry in every stack.  The state's log says who asked.  An entry already
-// in a stack can't be moved: --front then refuses (3) and changes nothing, so
-// the caller never mistakes a landing that follows the old entry for one that
-// goes first.  `--status` marks an entry asked to go first with "front".
+// is under way and no red stack is being searched, it moves ahead, so a
+// stack in flight that passes still lands first, and a search ends with its
+// ejection rather than starting over with the entry in every stack; the
+// order and how long it stays first are scripts/queue/decide.ts's, `ahead`.
+// The state's log says who asked.  A pinned entry can't be moved: --front
+// then refuses (3), before any check, and changes nothing, so the caller
+// never mistakes a landing that follows the old entry for one that goes
+// first; one only red stacks hold is marked at once.
+// `--status` marks an entry asked to go first with "front".
 //
 // --after <parent>: for a branch that carries another's commits and lands
 // behind it.  Its entry joins now, right behind the parent's entry, and goes
 // into a stack only after the parent's: it never lands the parent's commits
 // by itself.  When the parent lands, the queue rebases the entry onto the new
 // `next` as it does any waiting entry; when the parent's entry leaves the
-// queue without landing (ejected, conflict, withdrawn), the entry is ejected
-// with it (8), saying so.  Nothing waiting for the parent: it joins as
-// usual.  Not with --front.
+// queue without landing (ejected, conflict, withdrawn), the entry waits, in
+// no stack, as `--status` says, until the parent joins again, and then goes
+// right behind the parent's new entry; it stays withdrawable meanwhile.  A
+// parent pushed to `forgejo`, carried by the branch and not on `next`, that
+// hasn't joined yet is still in its own checks: the branch runs its checks at once, from the parent's pushed
+// commit, then waits up to `PARENT_WAIT_MS` for the parent to join, and joins
+// behind it; one whose parent lands first joins as usual, and one whose
+// parent joins at a commit that doesn't hold the one it was checked from, or
+// leaves the queue unlanded, or never joins, is refused (3).  So a
+// chain's parts check side by side, started together.  A branch that
+// carries an older version of an unlanded parent out of the queue (a commit
+// the parent was at before, or the same patch as one of its commits) but not
+// its pushed commit, as when the parent was rebased after an ejection, is
+// refused (3) before any check: alone it would land the parent's old commits
+// as copies, which the parent and every branch built on it would conflict with.  Nothing
+// waiting for the parent and no such parent: it joins as usual.  Not with
+// --front.
 //
 // --closes <item>, once per item: the tracker items the landing finishes,
 // each one word as the tracker writes it.  Commits name no item; the state's
 // log line for the landing ends `; closes <item>, …`, and whoever keeps the
 // tracker closes them from there.  Landing again adds to them.
 //
-// --status prints, one item a line:
+// --status prints, one item a line, after making sure a driver runs:
 //   next <sha>, queue <sha>|none
 //   (a checkout whose land lacks a change next made to land's own files runs next's copy of --status in its place, or refuses with the command to update)
 //   waiting:  (or "no entry waits"), in about the order stacks take them (queue/decide.ts, `lineup`): the stack last pushed, then those asked to go first, then the rest
-//     <place>. <branch> <commit> [(then <newer commit>)], joined <time>[, front, asked by <who>: goes ahead of ... once ...][, after <parent>][, parked since <time> until next moves: <stack> failed in <files>, which no branch of its stack changed], caller <pid> running|gone: pnpm land <branch> resumes it
+//     <place>. <branch> <commit> [(then <newer commit>)], joined <time>[, front, asked by <who>: goes first once ...][, after <parent>[, out of stacks until <parent> joins again: <parent>'s entry left the queue without landing (<how>); pnpm land <parent> lands it again]][, parked since <time> until next moves: <stack> failed in <files>, which no branch of its stack changed][, queue code]
 //   starting:                               an older `land` waiting for its branch's own run (none now)
 //     <branch> <commit>, waiting for its own run since <time>, caller <pid> running|gone: pnpm land <branch> resumes it
 //   in flight: <tip> (<branches>) on queue: <no run yet|going|passed|red|cancelled> [<link>]
 //   red: <tip> (<branches>): <link>          each failed prefix still queued
 //     <file>: <who it points at>            each failing test of a red one
 //   stopped: <why>                          the queue can't move on its own, and what to do
-//   stalled: no live caller: run `pnpm land` to drive it
+//   held: <why>; pnpm land --go moves it again   the queue moves nothing until --go (--stop, or a run it never pushed)
+//   drivers:                                (or "drivers: none recorded")
+//     <machine> pid <pid>, started <time>: running|gone   each driver the state records
+//   started a driver for the queue; its log: <file>      or what else `ensureDriven` found
 //   last day:
 //     <time> <how an entry left the queue>  from the state's log
 //   unreviewed landings, last day:          each branch that joined with --unreviewed, and why
 //     <time> unreviewed <branch> at <commit>: <why>
-//   join refusals, last day:                each test that refused a join, whose branches were never queued
-//     [triage today: ]<file> > <test>: <n> branches (<names>)   "triage today" when two or more branches' joins it refused
-//   headroom: tests past 40% of their limit, and slow files that start late, in next's runs
+//   failed join checks, last day:           each test that failed a join's check: refused the join, or, on Windows, reported it
+//     [triage today: ]<file> > <test>: <n> branches (<names>)   "triage today" when it failed two or more branches' checks
+//   headroom: tests past 40% of their budget, and slow files that start late, in next's runs
 //     <time> of <limit>: <test> (<job>); <who last changed its file>
 //     <time>, not on vitest.config.ts's slowestFirst: <file> (<job>); <who last changed it>
 //     <job>: unreadable: <why>               its logs' tests couldn't be read
 //     <job>: <n> more not shown, as its status is cut short; the whole list is in its job's log: <link>
 //   slow for good: tests past 40% in 3 or more of their job's last 5 queue runs, which fail no run; each is an item for its owner, due in 3 days
 //     <test> (<job>): past 40% in <n> of its job's last <m> queue runs; <who last changed its file>
-//   exempt list (scripts/headroom-exempt.ts): each entry whose test was under 40% in 3 of its job's last 5 queue runs
-//     <test> (<job>): can leave the exempt list: under 40% in <n> of its job's last <m> queue runs
 // Times are UTC.
 //
 // Forgejo out of reach (git can't connect, or its API fails), and in step 1
@@ -336,30 +429,24 @@
 // (`ci-wait`'s `OUTAGE_MS`) before a landing gives up; any other failure
 // stops it at once.
 //
+// `land <branch>` without --hold exits 0 once joined, 3 for a refusal before
+// it or its check on Windows, 7 for the removed-test guard.  The codes below
+// are a verdict's, which `--verdict`, `--wait` and `land --hold` exit with;
+// a driver's own exit is in its log.
 // Exit 0: landed, or its changes were on `next` already; the landed commit
 // and its run's link are printed last.
-// Exit 2: no verdict.  Its message says whether the entry stays in the
-// queue: yes for Forgejo out of reach or refusing the token after
-// joining, and for a stopped queue, which tells only the callers of the stack
-// it stopped on (the others wait on, as it moves again once a person has done
-// what it says).  An entry that stays lands with whoever moves the queue
-// next; land it again, or run `pnpm land`, to follow it.  Anything else that
-// goes wrong after joining, such as git failing, says so, and the caller
-// withdraws its entry unless it is in a stack, so one entry that breaks every
-// move can't hold the queue up.  Also a landing withdrawn (`--withdraw`), or
-// taken over by a newer `land` of the branch with a newer commit.
-// Exit 3: refused before anything changed: step 1, a usage error, a state
+// Exit 2: withdrawn: by `--withdraw`, or by the driver because moves
+// broke with it first in line, the error said.  Also a `--verdict` or
+// `--wait` that finds no landing of the branch in the queue's records.
+// Exit 3: refused before anything changed: the gate, step 1, a usage error, a state
 // of another version, `--withdraw` with nothing to withdraw, or anything
 // going wrong before joining.
 // Exit 4: the branch conflicts with `next`: rebase it on `forgejo/next`,
 // push it and land it again.  The branch is as it was.
-// Exit 5: Forgejo refused a push of `next` or `queue` for a reason other
-// than its having moved; the entry stays.
-// Exit 6: still waiting: `land <branch>` and `--wait <branch>` stop
-// following after 110 minutes (`FOLLOW_MS`), before an agent's 2-hour
-// background limit ends them.  The entry stays and lands without the
-// caller, which a watch's `--resume-gone` takes over; follow it with
-// `pnpm land --wait <branch>`, which may exit 6 again.
+// Exit 6: still waiting: `--verdict` while the entry waits or its verdict
+// is being written; `--wait <branch>` after 110 minutes (`FOLLOW_MS`),
+// before an agent's 2-hour background limit ends it.  The entry stays and lands with the driver; run `pnpm land --wait
+// <branch>` again, which may exit 6 again.
 // Exit 7: the removed-test guard failed or couldn't run, before any wait;
 // what it printed says which, and its findings are what the branch's
 // commit messages must name.
@@ -382,11 +469,25 @@
 // failing test is fixed or quarantined (CONTRIBUTING.md, Tests), or after
 // amending the branch.  It prints the command for a Windows run on request
 // (manual.yml).
+// Exit 9: refused before joining: the branch conflicts with a waiting
+// entry (step 1).  Rebase it on that entry, push it and land it with
+// `--after` the entry; or wait for the entry to land (`pnpm land --wait`),
+// then rebase it on `forgejo/next`, push it and land it again.
 // Trouble in step 4 is printed and never changes exit 0.
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
-import { basename, dirname, join, posix, resolve } from "node:path";
+import { createHash } from "node:crypto";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  utimesSync,
+} from "node:fs";
+import { dirname, join, posix, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -399,9 +500,8 @@ import {
   type Run,
   type Status,
 } from "./ci-wait.ts";
-import { exempt } from "./headroom-exempt.ts";
 import { recentSeen, type Seen } from "./headroom-history.ts";
-import { jobOfVerdict } from "./screens-run.ts";
+import { jobOfVerdict, SCREENS_ROWS } from "./screens-run.ts";
 import { diffNames, git, gitOk } from "./git.ts";
 import { pnpmSync } from "./launch.ts";
 import { realWorld, take } from "./heavy.ts";
@@ -414,7 +514,6 @@ import {
   readUnlisted,
   RECENT_RUNS,
   seenContext,
-  seenCut,
   seenKey,
   SHARE,
   UNREADABLE,
@@ -425,12 +524,10 @@ import {
   mayGoAhead,
   blame,
   broughtBy,
-  concerns,
   decide,
   type Ejection,
   PARK_MS,
   type Probe,
-  confirmed,
   probed,
   searchStart,
   failedAlone,
@@ -438,15 +535,23 @@ import {
   failureHeadlines,
   failingFiles,
   failingTests,
-  headroomRed,
   isOutcomeLine,
-  runsAlone,
+  outcomeLine,
   idleQueue,
   joinTakingOver,
+  stackedBehind,
   lineup,
   mayBeFlake,
+  go,
+  hold,
+  lostPush,
+  newest,
   noteRed,
-  type Confirm,
+  leftReds,
+  clearedLines,
+  endSearch,
+  foundBy,
+  searchOf,
   type Prefix,
   record,
   type Red,
@@ -456,9 +561,16 @@ import {
   renew,
   settle,
   soleSuspect,
+  namesNoTest,
+  redIn,
   aloneFirst,
   type StackVerdict,
   stackOf,
+  pinned,
+  leftParent,
+  rebaseOn,
+  stackOrder,
+  isQueueCode,
   staked,
   withdraw,
   withdrawUnstaked,
@@ -469,6 +581,7 @@ import {
   forgejoApi,
   forgejoGit,
   haveCommit,
+  haveCommits,
   OutOfReach,
   PROBE_WORKFLOW,
   isProbeBranch,
@@ -483,46 +596,63 @@ import {
   windowsRunCommand,
   WORKFLOW,
 } from "./queue/forgejo.ts";
-import {
-  importClosure,
-  RENDERER_SOURCE_SCANS,
-  runsRenderer,
-  screensTest,
-  sharedBeside,
-} from "./queue/imports.ts";
+import { importsOf, RENDERER_SOURCE_SCANS, screensTest } from "./queue/imports.ts";
+import { publicScan, type ScanResult } from "./queue/public-scan.ts";
 import { replay } from "./queue/replay.ts";
+import { driverArgs, ensureDriver } from "./i18n/merge.ts";
 import { NOT_RELEVANT, touchesWindows } from "./queue/windows-matters.ts";
+import { loadedWait } from "./queue/loaded.ts";
 import {
   CHECK_ABANDONED_MS,
   checkBranchAt,
+  TOOLS_WAIT_MS,
   type ToolsCheck,
   toolsCheck,
   type ToolsRunner,
 } from "./queue/tools-check.ts";
 import { asPattern, type Lift, LIFT_PASSES, liftedQuarantines } from "./queue/quarantine-lift.ts";
-import { judgeSlow } from "./queue/slow-own.ts";
-import { authoredTests } from "./ci-gate.ts";
+import { REJOIN_PASSES, type Rejoin, rejoinProofs } from "./queue/rejoin.ts";
 import {
+  reachedBy,
   SCREENS_REACHED_MAX,
   type ScreensSet,
   screensTests,
+  pointsAt,
+  reaches,
   readingTests,
   toolsTests,
+  type Tree,
+  treeOf,
 } from "./queue/join-tests.ts";
+import { lastPass, recordPass, stillCovered } from "./queue/tools-passed.ts";
 import {
   type Caller,
   callerOf,
+  type Change,
   type Entry,
   history,
+  type Outcome,
+  HOST,
   isAlive,
   psLocalStart,
   psStart,
+  probeLabel,
   readState,
   STATE_REF,
   type State,
   transact,
   VersionMismatch,
+  ownEjection,
+  writtenBy,
 } from "./queue/store.ts";
+import {
+  dropVerdict,
+  homeOf,
+  queueFolder,
+  readVerdict,
+  type Verdict,
+  writeVerdict,
+} from "./queue/verdicts.ts";
 
 export { outOfReach } from "./queue/forgejo.ts";
 
@@ -561,29 +691,32 @@ export const landFiles = (root: string): ReadonlyArray<string> => {
  * the checkout at `dir`, any folder of it (`landFiles`, their tests aside)
  * and that the checkout at `dir`, any folder of it, lacks, as its short hash
  * and title; a copy of the same change, as the queue's replay makes, counts
- * as had.  Undefined when it lacks none, or when git can't tell, which never
- * stops a landing.
+ * as had.  Undefined when it lacks none; throws git's error when git can't
+ * tell, as for a commit the clone lacks, since "can't tell" is not "not older".
+ * For a copy of next's scripts (`rerunFromNext`), `own` is the commit it was
+ * copied from and `root` the copy's folder, in place of `dir`'s HEAD and top.
  */
-export const staleBy = (dir: string, next: string): string | undefined => {
-  try {
-    const line = git(
-      [
-        "log",
-        "-1",
-        "--format=%h %s",
-        "--cherry-pick",
-        "--right-only",
-        `HEAD...${next}`,
-        "--",
-        ...landFiles(git(["rev-parse", "--show-toplevel"], dir).trim()).map((f) => `:(top)${f}`),
-        ":(top,exclude)*.test.ts",
-      ],
-      dir,
-    ).trim();
-    return line === "" ? undefined : line;
-  } catch {
-    return undefined;
-  }
+export const staleBy = (
+  dir: string,
+  next: string,
+  own = "HEAD",
+  root = git(["rev-parse", "--show-toplevel"], dir).trim(),
+): string | undefined => {
+  const line = git(
+    [
+      "log",
+      "-1",
+      "--format=%h %s",
+      "--cherry-pick",
+      "--right-only",
+      `${own}...${next}`,
+      "--",
+      ...landFiles(root).map((f) => `:(top)${f}`),
+      ":(top,exclude)*.test.ts",
+    ],
+    dir,
+  ).trim();
+  return line === "" ? undefined : line;
 };
 
 /**
@@ -599,7 +732,8 @@ export const staleBy = (dir: string, next: string): string | undefined => {
 export const rerunFromNext = (
   cwd: string,
   next: string,
-  stale: string,
+  /** What next's has that this lacks (`staleBy`); undefined for a driver, which runs next's whatever this is. */
+  stale: string | undefined,
   argv: ReadonlyArray<string>,
   out: (line: string) => void,
   /** When this landing stops following (`LandDeps.until`), which next's keeps. */
@@ -607,33 +741,10 @@ export const rerunFromNext = (
 ): number | undefined => {
   if (process.env["LAND_FROM_NEXT"] !== undefined) return undefined;
   try {
-    const folder = join(
-      resolve(cwd, git(["rev-parse", "--git-common-dir"], cwd).trim()),
-      "land-queue",
-    );
     const sha = git(["rev-parse", `${next}^{commit}`], cwd).trim();
-    const dir = join(folder, `next-${sha.slice(0, 12)}`);
-    if (!existsSync(join(dir, "scripts", "land.ts"))) {
-      mkdirSync(folder, { recursive: true });
-      const part = `${dir}.${process.pid}`;
-      rmSync(part, { recursive: true, force: true });
-      // Git writes the files itself, from a throwaway index: no tar, whose
-      // `C:` a Windows path starts with reads as a host.
-      const index = `${part}.index`;
-      const env = { ...process.env, GIT_INDEX_FILE: index };
-      try {
-        git(["read-tree", "--prefix=scripts/", `${sha}:scripts`], cwd, env);
-        git(["checkout-index", "-a", `--prefix=${part.replaceAll("\\", "/")}/`], cwd, env);
-      } finally {
-        rmSync(index, { force: true });
-      }
-      renameSync(part, dir);
-      for (const old of readdirSync(folder))
-        if (old.startsWith("next-") && join(folder, old) !== dir)
-          rmSync(join(folder, old), { recursive: true, force: true });
-    }
+    const dir = nextCopy(cwd, sha);
     out(
-      `this checkout's pnpm land is older than next's (${stale}): running next's, ${sha.slice(0, 10)}, in its place`,
+      `${stale === undefined ? "a driver runs next's pnpm land" : `this checkout's pnpm land is older than next's (${stale})`}: running next's, ${sha.slice(0, 10)}, in its place`,
     );
     const run = spawnSync(
       process.execPath,
@@ -650,6 +761,69 @@ export const rerunFromNext = (
   }
 };
 
+/**
+ * The folder, `land-queue/next-<sha>` in `cwd`'s clone, holding the
+ * `scripts/` of commit `sha`, unpacked once; each use marks it, and copies
+ * no use marked for `COPY_KEPT_MS` are swept.  Throws git's error.
+ */
+const nextCopy = (cwd: string, sha: string): string => {
+  const folder = queueFolder(cwd);
+  const dir = join(folder, `next-${sha.slice(0, 12)}`);
+  if (!existsSync(join(dir, "scripts", "land.ts"))) {
+    mkdirSync(folder, { recursive: true });
+    const part = `${dir}.${process.pid}`;
+    rmSync(part, { recursive: true, force: true });
+    // Git writes the files itself, from a throwaway index: no tar, whose
+    // `C:` a Windows path starts with reads as a host.
+    const index = `${part}.index`;
+    const env = { ...process.env, GIT_INDEX_FILE: index };
+    try {
+      git(["read-tree", "--prefix=scripts/", `${sha}:scripts`], cwd, env);
+      git(["checkout-index", "-a", `--prefix=${part.replaceAll("\\", "/")}/`], cwd, env);
+    } finally {
+      rmSync(index, { force: true });
+    }
+    renameSync(part, dir);
+  }
+  // A copy runs from its folder for as long as it follows, its words'
+  // merge driver too: each use marks the folder, and only one no copy
+  // can still run from goes.
+  const now = new Date();
+  utimesSync(dir, now, now);
+  for (const old of readdirSync(folder)) {
+    const path = join(folder, old);
+    if (!old.startsWith("next-") || path === dir) continue;
+    try {
+      if (now.getTime() - statSync(path).mtimeMs > COPY_KEPT_MS)
+        rmSync(path, { recursive: true, force: true });
+    } catch {
+      // Gone already, or another sweep's: the next one sees to it.
+    }
+  }
+  return dir;
+};
+
+/**
+ * A short hash of the `pnpm land` files at `root` (`landFiles`), paths and
+ * contents: which copy of them a process runs, as each state write names it
+ * (store.ts, `writtenBy`).
+ */
+export const landHash = (root: string): string => {
+  const h = createHash("sha1");
+  for (const f of landFiles(root).toSorted()) {
+    h.update(`${f}\0`);
+    try {
+      h.update(readFileSync(join(root, f)));
+    } catch {
+      // A file an import names that this copy lacks: its name alone counts.
+    }
+    h.update("\0");
+  }
+  return h.digest("hex").slice(0, 10);
+};
+
+writtenBy(landHash(dirname(dirname(fileURLToPath(import.meta.url)))));
+
 export const LANDED = 0;
 export const NO_VERDICT = 2;
 export const REFUSED = 3;
@@ -658,14 +832,263 @@ export const PUSH_REFUSED = 5;
 export const STILL_WAITING = 6;
 export const TESTS_REMOVED = 7;
 export const EJECTED = 8;
+export const CONFLICTS_WAITING = 9;
 
 /**
- * How long one `land <branch>` or `--wait <branch>` follows its entry
- * before it exits STILL_WAITING, the entry staying: an agent's background
+ * How long one `--wait <branch>` waits for the verdict before it exits
+ * STILL_WAITING, the entry staying: an agent's background
  * command is ended at 2 hours, and a caller ended there costs a wake and a
  * reattach, where one that exits says how to follow on.
  */
 export const FOLLOW_MS = 110 * 60_000;
+
+/** How long a copy of next's scripts stays after its last use (`rerunFromNext`): past any run from it. */
+const COPY_KEPT_MS = FOLLOW_MS + 30 * 60_000;
+
+/**
+ * How long a branch landed `--after` a parent that hasn't joined yet waits,
+ * its own checks done, for the parent to join: a parent's checks before it
+ * joins take up to about an hour (the real-tool tests on Linux, 25 minutes, or
+ * an hour while the queue is loaded, queue/loaded.ts).  Never past
+ * `FOLLOW_MS` from the landing's start, so its caller exits before its own
+ * limit.
+ */
+export const PARENT_WAIT_MS = 90 * 60_000;
+
+/** A parent on its way to the queue: its branch, and its commit on `forgejo` that this branch carries. */
+interface Coming {
+  readonly branch: string;
+  readonly sha: string;
+}
+
+/**
+ * The parent `parent` when `next` holds neither its commit nor copies of all
+ * its commits.  Its current commits are its waiting entry's (`waiting`: the
+ * commit its stack lands, and a newer one waiting on it), or, out of the
+ * queue, its branch on `forgejo` (after this landing's fetch), which is
+ * `Coming` when this branch holds it: the parent's own checks still run.
+ * Refused when this branch holds none of them and carries an older parent
+ * instead: a commit the parent was pushed or joined at before (`former`,
+ * from this clone's reflog of its branch and the queue's entries of it), a
+ * commit of its branch now, or a commit with the same patch as one of it; as
+ * when the parent was rebased after an ejection.  Not when every older
+ * commit it carries landed (`landed`): their copies are on `next`, whatever
+ * `next` did to their context.  Undefined otherwise.
+ */
+const parentAhead = (
+  main: string,
+  parent: string,
+  local: string,
+  next: string,
+  former: ReadonlyArray<string>,
+  waiting: ReadonlyArray<string> | undefined,
+  landed: (carried: string) => boolean,
+): Coming | { readonly refused: string } | undefined => {
+  let current: ReadonlyArray<string>;
+  try {
+    current = waiting ?? [
+      git(["rev-parse", "--verify", "--quiet", `refs/remotes/${REMOTE}/${parent}`], main).trim(),
+    ];
+  } catch {
+    return undefined;
+  }
+  const sha = current.at(-1) ?? "";
+  if (sha === "" || current.includes(local)) return undefined;
+  const holds = (c: string) =>
+    current.some((x) => gitOk(["merge-base", "--is-ancestor", x, c], main));
+  if (holds(next)) return undefined;
+  // Landed as copies: every commit of it has its patch on `next` (`git cherry`'s `-`).
+  const marks = git(["cherry", next, sha], main)
+    .split("\n")
+    .filter((l) => l !== "");
+  if (marks.every((l) => l.startsWith("- "))) return undefined;
+  if (holds(local)) return waiting === undefined ? { branch: parent, sha } : undefined;
+  const unlanded = (c: string) =>
+    gitOk(["merge-base", "--is-ancestor", c, local], main) &&
+    !gitOk(["merge-base", "--is-ancestor", c, next], main);
+  const shared = (() => {
+    try {
+      return git(["merge-base", local, sha], main).trim();
+    } catch {
+      return "";
+    }
+  })();
+  const carried = [...former.filter((c) => !current.includes(c)), shared].filter(
+    (c) => c !== "" && unlanded(c),
+  );
+  if (carried.length > 0 && carried.every(landed)) return undefined;
+  const older =
+    carried.length > 0 ||
+    git(["cherry", sha, local, next], main)
+      .split("\n")
+      .some((l) => l.startsWith("- "));
+  if (!older) return undefined;
+  return {
+    refused:
+      waiting === undefined
+        ? `carries an older ${parent} than forgejo's ${short(sha)}, and ${parent} isn't in the queue: joined alone it would land ${parent}'s old commits as copies, and ${parent} and every branch built on it would then conflict with them (4). Rebase it on ${parent}, push it, and land it with --after ${parent}; if it doesn't build on ${parent}, rebase it on forgejo/next and land it without --after`
+        : `carries an older ${parent} than the queue's ${current.map(short).join(" or ")}, which waits to land: behind it, its old copies of ${parent}'s commits would conflict with the landed ones and it would be ejected (4). Rebase it on ${parent}, push it, and land it with --after ${parent}`,
+  };
+};
+
+/**
+ * Whether every commit `c` has beyond `next` has a copy on `next`: the queue
+ * replays a branch keeping each commit's author, committer, both dates and
+ * message, so a copy is told by those (an amend changes its committer date), however `next` changed its context first (which
+ * `git cherry`'s patch ids miss).
+ */
+const copiedOnNext = (main: string, c: string, next: string): boolean => {
+  const said = (range: string) =>
+    git(["log", "--format=%an%x00%ae%x00%at%x00%cn%x00%ce%x00%ct%x00%B%x01", range], main)
+      .split("\x01")
+      .map((x) => x.trim())
+      .filter((x) => x !== "");
+  try {
+    const base = git(["merge-base", c, next], main).trim();
+    const mine = said(`${base}..${c}`);
+    const theirs = new Set(said(`${base}..${next}`));
+    return mine.length > 0 && mine.every((x) => theirs.has(x));
+  } catch {
+    return false;
+  }
+};
+
+/** The commits `parent`'s branch on `forgejo` was at, as this clone fetched them: its reflog; none when it has none. */
+const fetchedAt = (main: string, parent: string): ReadonlyArray<string> => {
+  try {
+    return git(["reflog", "show", "--format=%H", `refs/remotes/${REMOTE}/${parent}`], main)
+      .split("\n")
+      .filter((l) => l !== "");
+  } catch {
+    return [];
+  }
+};
+
+/** A waiting entry a branch's changes conflict with, and the files they both change. */
+interface Clash {
+  readonly entry: Entry;
+  readonly files: ReadonlyArray<string>;
+}
+
+/**
+ * The entries `ahead` of a joining branch (`stackedBehind`) whose changes
+ * conflict with the branch's `from`..`local`, each replayed onto `next`
+ * under the branch's waiting parent `parent` (the branch's range from
+ * `base` when none waits, so the commits of a parent still on its way are
+ * the branch's own).  Not an entry the branch carries, nor one its parent
+ * on its way (`coming`) conflicts with by itself: that parent is refused at
+ * its own join.  An entry that conflicts with `next` alone is ejected
+ * whatever the branch holds, and one whose commits can't be read here says
+ * nothing.
+ */
+const clashes = (
+  main: string,
+  ahead: ReadonlyArray<Entry>,
+  next: string,
+  range: { readonly base: string; readonly from: string; readonly local: string },
+  parent: Entry | undefined,
+  coming: Coming | undefined,
+): ReadonlyArray<Clash> =>
+  ahead.flatMap((e) => {
+    if (e.branch === parent?.branch) return [];
+    if (
+      [e.vetted, e.newer?.vetted].some((c) => c !== undefined && isAncestor(main, c, range.local))
+    )
+      return [];
+    try {
+      const onto = replay(next, e.newer ?? e, main);
+      if (onto.kind !== "tip") return [];
+      if (
+        coming !== undefined &&
+        replay(onto.sha, { base: range.base, vetted: coming.sha }, main).kind === "conflict"
+      )
+        return [];
+      const under = parent === undefined ? onto : replay(onto.sha, parent.newer ?? parent, main);
+      if (under.kind !== "tip") return [];
+      const r = replay(
+        under.sha,
+        { base: parent === undefined ? range.base : range.from, vetted: range.local },
+        main,
+      );
+      return r.kind === "conflict" ? [{ entry: e, files: r.files }] : [];
+    } catch {
+      return [];
+    }
+  });
+
+/**
+ * Why `branch` doesn't join ahead of `found`'s entries: the queue never
+ * stacks two that conflict, so it is ejected (4) once they land, and checks
+ * again.  Says the ways on: landing behind the entry (unless it already
+ * lands behind a parent, `after`), or waiting for it to land.
+ */
+const clashSaid = (
+  branch: string,
+  found: ReadonlyArray<Clash>,
+  after: string | undefined,
+): string => {
+  const files = (f: ReadonlyArray<string>) =>
+    `${f.slice(0, 3).join(", ")}${f.length > 3 ? ` and ${f.length - 3} more` : ""}`;
+  const each = found
+    .map(
+      (c) =>
+        `${branch} conflicts with ${c.entry.branch}, which waits in the queue ahead of it, in ${files(c.files)}`,
+    )
+    .join("; ");
+  const names = found.map((c) => c.entry.branch);
+  const waits = names.map((n) => `pnpm land --wait ${n}`).join(", ");
+  const only = names.length === 1 && after === undefined ? names[0] : undefined;
+  const again = after === undefined ? "" : ` --after ${after}`;
+  return `${each}. The queue never stacks two branches that conflict, so ${branch} would be ejected with 4 once ${names.length === 1 ? "it lands" : "they land"}, and check again: it doesn't join. ${
+    only === undefined
+      ? `Wait for ${names.join(" and ")} to land (${waits})`
+      : `Either rebase ${branch} on ${only}, push it and land it with pnpm land ${branch} --after ${only}; or wait for ${only} to land (${waits})`
+  }, then rebase ${branch} on forgejo/next, push it and land it again with pnpm land ${branch}${again}`;
+};
+
+/**
+ * Waits, reading the queue's state every poll, for `coming` to join: the
+ * entry of its branch that joined after the state's `since` (its `seq` when
+ * this landing began, so an older entry of the parent, ejected or withdrawn
+ * earlier, never counts).  Returns the state to join on once that entry
+ * waits, or landed, or found its changes on `next`; or why the branch can't
+ * join behind it: the entry doesn't hold the commit the branch was checked
+ * from (the parent was rewritten), it left the queue otherwise, or none
+ * joined by `deadline`.
+ */
+const awaitParent = async (
+  main: string,
+  coming: Coming,
+  since: number,
+  deadline: number,
+  d: LandDeps,
+): Promise<{ readonly state: State } | { readonly refused: string }> => {
+  for (;;) {
+    const state = readState(main).state;
+    const p = newest(state.entries, (e) => e.branch === coming.branch && e.id > since);
+    if (p !== undefined) {
+      // The commit that will land: its newer one, when it has one.
+      const holds = gitOk(
+        ["merge-base", "--is-ancestor", coming.sha, p.newer?.vetted ?? p.vetted],
+        main,
+      );
+      if (!holds)
+        return {
+          refused: `${coming.branch} joined at ${short(p.newer?.vetted ?? p.vetted)}, which doesn't hold ${short(coming.sha)}, the commit it was checked from: rebase it on ${coming.branch} and land it again`,
+        };
+      if (p.outcome === undefined || p.outcome.kind === "landed" || p.outcome.kind === "on-next")
+        return { state };
+      return {
+        refused: `${coming.branch} left the queue without landing (${p.outcome.kind}): land it again once ${coming.branch} lands`,
+      };
+    }
+    if (d.now() >= deadline)
+      return {
+        refused: `${coming.branch} hadn't joined the queue by the end of this landing's wait: run pnpm land again with --after ${coming.branch} once it has`,
+      };
+    await d.sleep(d.pollMs);
+  }
+};
 
 /** What a landing reads and writes beyond git: Forgejo's API, the process table, the terminal. */
 export interface LandDeps {
@@ -673,13 +1096,23 @@ export interface LandDeps {
   /** Whether a process other than this one, its parents and an idle shell runs from `folder`. */
   readonly busy: (folder: string) => boolean;
   /** The removed-test guard's verdict on `branch`, checked out in `folder`, and what it printed. */
-  readonly testsRemoved: (folder: string, branch: string) => { ok: boolean; text: string };
+  /**
+   * The removed-test guard on `branch` in `folder`, from where it left `next`,
+   * or from `base` when given: the commit of the waiting parent it lands behind.
+   */
+  readonly testsRemoved: (
+    folder: string,
+    branch: string,
+    base?: string,
+  ) => { ok: boolean; text: string };
   /** The `Reviewed:` trailers of the commits `base..tip`, in the checkout `folder`: what each names. */
   readonly reviews: (folder: string, base: string, tip: string) => ReadonlyArray<string>;
+  /** What the commits `base..tip`, in the checkout `folder`, would publish that may not go public (queue/public-scan.ts). */
+  readonly privateHits: (folder: string, base: string, tip: string) => ScanResult;
   /** `pnpm check:static` in `folder`, the branch's worktree: whether it passed, and what it printed. */
   readonly staticCheck: (folder: string) => { ok: boolean; text: string };
   /**
-   * Waits for a slot of the Mac's limit on heavy local work (heavy.ts) and
+   * Waits for a slot of the machine's limit on heavy local work (heavy.ts) and
    * returns how to free it; the checks run in it start no slot of their own.
    */
   readonly heavySlot: (label: string) => Promise<() => void>;
@@ -731,6 +1164,14 @@ export interface LandDeps {
    */
   readonly readingTests: (folder: string, files: ReadonlyArray<string>) => ReadonlyArray<string>;
   /**
+   * The test files that changes to `files` reach in `folder`
+   * (queue/join-tests.ts, `reachedBy`); undefined when that can't be told.
+   */
+  readonly reached: (
+    folder: string,
+    files: ReadonlyArray<string>,
+  ) => ReadonlyArray<string> | undefined;
+  /**
    * Runs the real-tool test files `files` on a runner of kind `runner` at
    * commit `sha`, which `main` holds (queue/tools-check.ts); never refuses a
    * branch for anything but a failed test.
@@ -743,15 +1184,37 @@ export interface LandDeps {
     readonly repeat?: number;
     /** Only the tests whose name matches (vitest's `-t`). */
     readonly name?: string;
+    /** As the gate's suite step runs them, not its journeys. */
+    readonly suite?: true;
+    /** The daemon on Electron in Node mode. */
+    readonly runtime?: "electron";
+    /** When it gives up for no verdict (queue/tools-check.ts, `toolsCheck`). */
+    readonly until?: number;
+    /** Past `TOOLS_WAIT_MS` it waits on to `until` only while this holds (`toolsCheck`). */
+    readonly holds?: () => boolean;
   }) => Promise<ToolsCheck>;
-  /** `staleBy` for the checkout this `land.ts` runs from. */
+  /**
+   * `staleBy` for the `land.ts` this process runs, a checkout's or a copy
+   * of next's; throws when git can't tell.
+   */
   readonly staleBy: (next: string) => string | undefined;
   /**
    * What a stale checkout runs instead: `next`'s own `pnpm land`, with this
    * one's arguments, ending with its exit code; undefined when it can't be
-   * set up, which refuses.  `stale` is `staleBy`'s answer.
+   * set up, which refuses.  `stale` is `staleBy`'s answer, undefined for a
+   * driver, which always runs next's.
    */
-  readonly rerun: (next: string, stale: string, until: number) => number | undefined;
+  readonly rerun: (next: string, stale: string | undefined, until: number) => number | undefined;
+  /**
+   * Starts a driver (`land --drive`) from the main checkout `main`, detached
+   * from this process, so it outlives it; returns the file it logs to.
+   */
+  readonly startDriver: (main: string) => string;
+  /**
+   * Told of each verdict just after its file is written (queue/verdicts.ts):
+   * the place for a hook that tells someone a landing ended.
+   */
+  readonly verdictWritten?: (file: string, v: Verdict) => void;
   /**
    * When a landing an older checkout's `pnpm land` handed over stops
    * following (`LAND_UNTIL`), so the time it spent counts; undefined:
@@ -850,8 +1313,18 @@ type Reached<T> =
   | { readonly ok: false; readonly message: string };
 
 /**
+ * Whether git refused a ref update because another process holds its lock:
+ * "cannot lock ref" or "Unable to create '….lock'" before git 2.53, and
+ * "fetching ref … failed: reference already exists" since.
+ */
+export const lockedRef = (message: string): boolean =>
+  /cannot lock ref|Unable to create '.*\.lock'|fetching ref \S+ failed: reference already exists/.test(
+    message,
+  );
+
+/**
  * Runs a call that talks to Forgejo, again and again while Forgejo is out of
- * reach or another fetch holds a ref's lock, for up to `OUTAGE_MS`.
+ * reach or another fetch holds a ref's lock (`lockedRef`), for up to `OUTAGE_MS`.
  */
 const reaching = async <T>(what: string, call: () => T, d: LandDeps): Promise<Reached<T>> => {
   const outage = outageClock(d.now);
@@ -862,11 +1335,7 @@ const reaching = async <T>(what: string, call: () => T, d: LandDeps): Promise<Re
       return { ok: true, value };
     } catch (e) {
       const message = (e as Error).message.trim();
-      if (
-        !(e instanceof OutOfReach) &&
-        !/cannot lock ref|Unable to create '.*\.lock'/.test(message)
-      )
-        return { ok: false, message };
+      if (!(e instanceof OutOfReach) && !lockedRef(message)) return { ok: false, message };
       const first = !outage.down();
       if (outage.failed()) {
         d.err(`${what} still failing after ${OUTAGE_MS / 60_000} minutes`);
@@ -881,8 +1350,9 @@ const reaching = async <T>(what: string, call: () => T, d: LandDeps): Promise<Re
 
 /**
  * Records in the queue's log that `branch`'s join at `sha` was refused for
- * `failures`, the failing tests found `where`, so a test that refuses joins
- * shows in `--status` though no entry was ever made.  A log that can't be
+ * `failures`, the failing tests found `where`, or, `reported`, that a check
+ * that only reports found them, so a test that fails joins' checks shows in
+ * `--status` though no entry was ever made for some.  A log that can't be
  * written doesn't change the refusal.
  */
 const refused = async (
@@ -892,11 +1362,12 @@ const refused = async (
   sha: string,
   where: RefusedWhere,
   failures: ReadonlyArray<string>,
+  reported = false,
 ): Promise<void> => {
   try {
     await transact(main, d.now, d.sleep, (s) => ({
       state: s,
-      lines: refusedLines(branch, sha, where, failures),
+      lines: refusedLines(branch, sha, where, failures, reported),
       result: undefined,
     }));
   } catch (e) {
@@ -951,6 +1422,25 @@ const reviewGap = (
   return line;
 };
 
+/** Where `next`'s history before release 1 is kept once `next` was joined onto a new root. */
+const ARCHIVE = "archive/pre-release-1";
+
+/**
+ * For a branch on `next`'s history from before it was joined onto a new root
+ * (`ARCHIVE` holds it), the commands that move its own commits onto `next`;
+ * nothing for any other branch.  A plain rebase onto `next` would replay the
+ * whole old history.
+ */
+const archivedSay = (main: string, local: string, branch: string): string => {
+  const archived = gitOk(
+    ["rev-parse", "--verify", "--quiet", `refs/remotes/${REMOTE}/${ARCHIVE}`],
+    main,
+  );
+  if (!archived || !gitOk(["merge-base", local, `refs/remotes/${REMOTE}/${ARCHIVE}`], main))
+    return "";
+  return `: it is on next's history from before release 1, now ${REMOTE}/${ARCHIVE}. In its worktree run git fetch ${REMOTE} && git rebase --onto ${REMOTE}/next ${REMOTE}/${ARCHIVE}, then git push --force-with-lease ${REMOTE} HEAD:${branch}, and land it again; never a plain git rebase ${REMOTE}/next, which replays the whole old history. A branch built on another unlanded one: move that one first, then this one with git rebase --onto ${REMOTE}/<that branch> <its tip before the move>`;
+};
+
 /** Lands `branch` as the header says; resolves to the exit code. */
 export const land = async (
   branch: string,
@@ -961,6 +1451,8 @@ export const land = async (
     readonly closes?: ReadonlyArray<string>;
     /** Lands a branch no review is recorded for, saying why; it is logged. */
     readonly unreviewed?: string;
+    /** Follows the entry to its verdict and exits with it, rather than returning once joined. */
+    readonly hold?: boolean;
   },
   cwd: string,
   d: LandDeps,
@@ -1006,14 +1498,6 @@ export const land = async (
     return refuse(`${branch} and forgejo/${branch} differ: push or reset until they match`);
   const next = looked.value.get("next");
   if (next === undefined) return refuse("forgejo has no next");
-  const stale = d.staleBy(next);
-  if (stale !== undefined) {
-    const code = d.rerun(next, stale, until);
-    if (code !== undefined) return code;
-    return refuse(
-      `this checkout's pnpm land is older than next's (${stale}), and next's couldn't be set up: run git merge --ff-only forgejo/next in a checkout of next, or rebase ${branch} on forgejo/next and push it, then land again`,
-    );
-  }
   let state: State;
   try {
     state = readState(main).state;
@@ -1021,26 +1505,38 @@ export const land = async (
     if (e instanceof VersionMismatch) return refuse(e.message);
     throw e;
   }
-  const finishing = { branch, folder: holder.path, main, keep: opts.keep };
-  const landed = state.entries.findLast(
+  // Landed already: the driver finishes it (one that hasn't yet is started).
+  const landedAlready = (e: Entry): number => {
+    d.out(`${branch} at ${short(local)} has landed already`);
+    if (e.outcome?.kind === "landed") d.out(`landed ${e.outcome.tip}: ${e.outcome.link}`);
+    sayDriven(ensureDriven(main, d), d);
+    return LANDED;
+  };
+  const landed = newest(
+    state.entries,
     (e) => e.branch === branch && e.vetted === local && e.outcome?.kind === "landed",
   );
-  if (landed !== undefined) {
-    d.out(`${branch} at ${short(local)} has landed already`);
-    return finish(landed, finishing, d);
+  if (landed !== undefined) return landedAlready(landed);
+  const frontStaked = `${branch}'s entry is in a stack already, so --front can't move it, and the stack lands it: pnpm land --wait ${branch} follows it; to land a fix ahead of that stack, put it on a branch of its own and land that with --front`;
+  // Refused before any check, which would only lead to the same refusal; the
+  // join checks again, for a stack pushed meanwhile.
+  if (opts.front === true) {
+    const w = state.entries.find((e) => e.branch === branch && e.outcome === undefined);
+    if (w !== undefined && pinned(state, w.id)) return refuse(frontStaked);
   }
   let base: string;
   try {
     base = git(["merge-base", local, next], main).trim();
   } catch {
-    return refuse(`${branch} shares no history with forgejo/next`);
+    return refuse(
+      `${branch} shares no history with forgejo/next${archivedSay(main, local, branch)}`,
+    );
   }
   if (base === local) {
     // Landed as its own commit, with its entry gone from the state a day later.
     const before = landedAs(main, branch, local);
     if (before === undefined) return refuse(`${branch} has nothing beyond forgejo/next`);
-    d.out(`${branch} at ${short(local)} has landed already`);
-    return finish(before, finishing, d);
+    return landedAlready(before);
   }
   const merges = git(["rev-list", "--merges", `${base}..${local}`], main).trim();
   if (merges !== "")
@@ -1054,20 +1550,93 @@ export const land = async (
     opts.after === undefined
       ? undefined
       : state.entries.find((e) => e.branch === opts.after && e.outcome === undefined);
-  const from =
-    [above?.newer?.vetted, above?.vetted].find(
-      (c) => c !== undefined && gitOk(["merge-base", "--is-ancestor", c, local], main),
-    ) ?? base;
+  // A parent pushed, carried by this branch and not on `next`, that hasn't
+  // joined yet, is still in its own pre-checks: this branch checks now, from
+  // the parent's pushed commit, and joins behind it once it joins, rather than
+  // its caller starting it only then.
   // An entry already waiting at this commit joined past the gate.
   const already = state.entries.find((e) => e.branch === branch && e.outcome === undefined);
+  const after = opts.after;
+  const ahead =
+    after === undefined || already !== undefined
+      ? undefined
+      : parentAhead(
+          main,
+          after,
+          local,
+          next,
+          [
+            ...fetchedAt(main, after),
+            ...state.entries
+              .filter((e) => e.branch === after)
+              .flatMap((e) => [e.vetted, ...(e.newer === undefined ? [] : [e.newer.vetted])]),
+          ],
+          above === undefined
+            ? undefined
+            : [above.vetted, ...(above.newer === undefined ? [] : [above.newer.vetted])],
+          (c) =>
+            copiedOnNext(main, c, next) ||
+            git(["cherry", next, c], main)
+              .split("\n")
+              .every((l) => l === "" || l.startsWith("- ")),
+        );
+  if (ahead !== undefined && "refused" in ahead) return refuse(`${branch} ${ahead.refused}`);
+  const coming = ahead;
+  const from =
+    [above?.newer?.vetted, above?.vetted, coming?.sha].find(
+      (c) => c !== undefined && gitOk(["merge-base", "--is-ancestor", c, local], main),
+    ) ?? base;
+  if (coming !== undefined)
+    d.out(
+      `${coming.branch} hasn't joined the queue yet: checking ${branch} now, from ${coming.branch}'s commit ${short(coming.sha)}, to join behind it once it joins`,
+    );
+  const since = state.seq;
   const waits = already?.vetted === local || already?.newer?.vetted === local;
+  // A branch that conflicts with a waiting entry ahead of it is refused before
+  // its checks, which that entry's landing would make stale, before its check
+  // on Windows, and at the join, for an entry that joined meanwhile.
+  const clash = (s: State): number | undefined => {
+    if (opts.front === true || waits) return undefined;
+    const parent =
+      opts.after === undefined
+        ? undefined
+        : s.entries.find((e) => e.branch === opts.after && e.outcome === undefined);
+    const ahead = stackedBehind(s, {
+      branch,
+      base,
+      vetted: local,
+      caller: d.self,
+      now: d.now(),
+      ...(parent === undefined ? {} : { after: parent.branch }),
+    });
+    try {
+      haveStateCommits(main, s);
+    } catch {
+      // Out of reach, or gone from Forgejo: an entry it can't read is passed over.
+    }
+    const found = clashes(main, ahead, next, { base, from, local }, parent, coming);
+    if (found.length === 0) return undefined;
+    d.err(`refused: ${clashSaid(branch, found, opts.after)}`);
+    return CONFLICTS_WAITING;
+  };
+  const clashed = clash(state);
+  if (clashed !== undefined) return clashed;
   if (waits && opts.unreviewed !== undefined)
     d.out(`--unreviewed isn't needed: ${branch} already waits in the queue at ${short(local)}`);
+  // Behind a waiting parent, only the branch's own commits: the parent's are its.
+  const leaks = waits ? { hits: [] } : d.privateHits(holder.path, from, local);
+  if ("unchecked" in leaks)
+    return refuse(`${branch} can't be checked for what may not go public: ${leaks.unchecked}`);
+  if (leaks.hits.length > 0)
+    return refuse(
+      `${branch}'s commits would publish what may not go public once they land:\n${leaks.hits.map((l) => `  ${l}`).join("\n")}\namend or reword those commits (a message names a review or a cause in words), push and land again`,
+    );
   const unreviewed = waits
     ? undefined
     : reviewGap(branch, from, local, main, holder.path, opts.unreviewed, d);
   if (typeof unreviewed === "number") return unreviewed;
-  const guard = d.testsRemoved(holder.path, branch);
+  // Behind a waiting parent, from the parent's commit (step 1 of the header).
+  const guard = d.testsRemoved(holder.path, branch, from === base ? undefined : from);
   if (!guard.ok) {
     d.err(guard.text.trim());
     return TESTS_REMOVED;
@@ -1102,6 +1671,8 @@ export const land = async (
   let relatedOn: string | undefined;
   // What the real-tool tests took on Linux and Windows, for the same log.
   const toolsLines: { docker?: string; windows?: string } = {};
+  /** What each rejoin repeat said, for the same log. */
+  const rejoinLines: Array<string> = [];
   const toolsLine = (): string | undefined =>
     [toolsLines.docker, toolsLines.windows].filter((l) => l !== undefined).join("; ") || undefined;
   // The real-tool tests the branch's changes reach, and the commit they run
@@ -1114,13 +1685,41 @@ export const land = async (
         readonly screens: ReadonlyArray<string>;
         /** Whether the branch's change touches what Windows does differently, so they run there too. */
         readonly windows: boolean;
+        /** Each runner's last pass for this branch, by its commit, and the files of the check it still covers (queue/tools-passed.ts). */
+        readonly covered: Readonly<
+          Record<
+            ToolsRunner,
+            { readonly before: string; readonly files: ReadonlyArray<string> } | undefined
+          >
+        >;
       }
     | undefined;
   let toolsIdle = false;
   /**
+   * What a report of Windows' check says of the entry, by where it is when
+   * the verdict comes: still waiting, its stack's run judges it; gone, how.
+   * With `fix`, it ends with what to do of a red.
+   */
+  const judgedBy = (fix = false): string => {
+    let e: Entry | undefined;
+    try {
+      e = newest(readState(main).state.entries, (x) => x.branch === branch && x.vetted === local);
+    } catch {
+      // Unreadable now: it is in the queue, as far as this landing knows.
+    }
+    if (e?.outcome === undefined)
+      return `it stays in the queue, whose own run on Windows judges it and ejects it if they fail there too${fix ? ": fix them, push and land again" : ""}`;
+    if (e.outcome.kind === "landed")
+      return `it ${leftAs(e.outcome)} before this verdict came, so the verdict is only on record${fix ? ": fix them on a branch and land that" : ""}`;
+    return `it ${leftAs(e.outcome)} before this verdict came, so the verdict is only on record${fix ? ": fix them, push and land again" : ""}`;
+  };
+  /**
    * Runs the real-tool tests on a runner of kind `runner`, as the queue's run
    * would, and the screens tests on Linux too: the refusal's code, or
-   * undefined when the branch goes on.
+   * undefined when the branch goes on.  Windows' check runs once the branch
+   * is in the queue, so what it finds is reported, to the caller and the
+   * queue's log, and never refuses: the queue's own run on Windows judges
+   * the entry.
    */
   const toolsChecked = async (runner: ToolsRunner): Promise<number | undefined> => {
     if (toolsPlan === undefined) return undefined;
@@ -1134,11 +1733,27 @@ export const land = async (
         : "real-tool";
     const count = (files: ReadonlyArray<string>) =>
       `${files.length} file${files.length === 1 ? "" : "s"}`;
-    const files = runner === "docker" ? [...plan.files, ...plan.screens] : plan.files;
-    if (files.length === 0 || (runner === "windows" && !plan.windows)) return undefined;
+    const all = runner === "docker" ? [...plan.files, ...plan.screens] : plan.files;
+    if (all.length === 0 || (runner === "windows" && !plan.windows)) return undefined;
     const where: RefusedWhere =
       runner === "docker" ? "real tools on Linux" : "real tools on Windows";
     const place = runner === "docker" ? "on Linux" : "on Windows";
+    // A rejoin runs only what changed since its last pass reaches.
+    const before = plan.covered[runner];
+    const kept = (before?.files ?? []).filter((f) => all.includes(f));
+    const files = all.filter((f) => !kept.includes(f));
+    const keptSay =
+      before === undefined || kept.length === 0
+        ? ""
+        : `${count(kept)} passed at ${short(before.before)}, an earlier join of ${branch}, and nothing changed since reaches them`;
+    const passed = () =>
+      recordPass(main, branch, runner, { sha: plan.sha, files: all, at: d.now() });
+    if (files.length === 0) {
+      passed();
+      toolsLines[runner] = `skipped ${place}, ${keptSay}`;
+      d.out(`joining without the ${what(runner)} tests ${place}: ${keptSay}`);
+      return undefined;
+    }
     /** A runner's red whose failing tests `next` fails too: they are named, not the branch's. */
     type OnNext = { readonly kind: "on next"; readonly said: string };
     /** A runner's red with tests the branch brings, and the ones `next` has too. */
@@ -1169,6 +1784,7 @@ export const land = async (
             ).trim(),
             files: failingFiles(lines),
             runner,
+            ...(runner === "windows" ? { until: until - VERDICT_WRITE_MS } : {}),
           });
         } catch {
           return undefined;
@@ -1194,8 +1810,25 @@ export const land = async (
             shared: shared.length,
           };
     };
-    const t = await d.toolsCheck({ sha: plan.sha, files, runner });
+    // Windows' check ends after the join, leaving time before this landing
+    // stops following for a red's rerun on next and the write of its verdict.
+    // Linux's, before the join, waits longer while the queue is loaded.
+    const t = await d.toolsCheck({
+      sha: plan.sha,
+      files,
+      runner,
+      ...(runner === "windows"
+        ? { until: until - CHECK_MARGIN_MS }
+        : loadedWait(
+            () => readState(main).state,
+            branch,
+            d.now(),
+            // Windows' check, after the join, keeps its own wait.
+            until - CHECK_MARGIN_MS - TOOLS_WAIT_MS,
+          )),
+    });
     const v = t.kind === "failed" ? await judge(t) : t;
+    const reports = runner === "windows";
     if (v.kind === "brought") {
       await refused(
         main,
@@ -1204,58 +1837,77 @@ export const land = async (
         local,
         where,
         v.mine.length === 0 ? v.t.text.split("\n") : v.mine.map((x) => `FAIL  ${x}`),
+        reports,
       );
-      return refuse(
-        `${branch} fails the ${what(runner)} tests its changes reach (${count(files)}) ${place}, ${v.t.link}, which would fail its stack's run: fix them, push and land again\n${v.t.text.trim()}${v.shared > 0 ? `\n${v.shared} of them fail on next itself, not the branch's: ${v.said}` : ""}`,
-      );
+      const found = `${branch} fails the ${what(runner)} tests its changes reach (${count(files)}) ${place}, ${v.t.link}`;
+      const failures = `\n${v.t.text.trim()}${v.shared > 0 ? `\n${v.shared} of them fail on next itself, not the branch's: ${v.said}` : ""}`;
+      if (!reports)
+        return refuse(
+          `${found}, which would fail its stack's run: fix them, push and land again${failures}`,
+        );
+      toolsLines[runner] = `failed ${place}, ${count(files)}: ${v.t.link}`;
+      d.err(`${found}: ${judgedBy(true)}${failures}`);
+      return undefined;
     }
-    // A test it wrote that took past 40% of its limit on Windows, which the queue's run would
-    // eject it for: the run on the queue's journeys runner judges it.
-    if (runner === "windows" && v.kind === "passed") {
-      const refusal = slowJudged(where, v);
-      if (refusal !== undefined) return refusal;
-    }
+    if (v.kind === "passed") passed();
     toolsLines[runner] =
       v.kind === "passed"
-        ? `passed ${place}, ${count(files)} in ${(v.ms / 60_000).toFixed(1)} min`
+        ? `passed ${place}, ${count(files)} in ${(v.ms / 60_000).toFixed(1)} min${keptSay === "" ? "" : `; ${keptSay}`}`
         : v.kind === "on next"
           ? `failing on next itself ${place}, ${v.said}`
           : `skipped ${place}, ${v.reason}`;
+    // Windows' ends once the branch is in the queue.
+    const goes = reports ? "in the queue" : "joining";
     d.out(
       v.kind === "passed"
-        ? `its ${what(runner)} tests passed ${place} (${v.link})`
+        ? `its ${what(runner)} tests passed ${place} (${v.link})${keptSay === "" ? "" : `; the other ${keptSay}`}`
         : v.kind === "on next"
-          ? `its ${what(runner)} tests that fail ${place} fail on next itself, so they are not the branch's: ${v.said}: joining`
-          : `joining without the ${what(runner)} tests ${place}: ${v.reason}`,
+          ? `its ${what(runner)} tests that fail ${place} fail on next itself, so they are not the branch's: ${v.said}${reports ? "" : `: ${goes}`}`
+          : `${goes} without the ${what(runner)} tests ${place}: ${v.reason}`,
     );
     return undefined;
   };
   /**
-   * The refusal's code for tests the branch wrote, in the files it changed,
-   * that a passed check `where` recorded past 40% of their limit.  Never
-   * refuses when what the branch wrote can't be told.
+   * Runs each file of `proofs` `REJOIN_PASSES` times in a row on its runner
+   * kind, one at a time: the refusal's code when one fails, else undefined.
+   * A run with no verdict lets the branch join, saying so, as the real-tool
+   * check's does.
    */
-  const slowJudged = (
-    where: string,
-    c: { readonly link: string; readonly slow?: ReadonlyArray<string> },
-  ): number | undefined => {
-    const own = judgeSlow(
-      c.slow ?? [],
-      new Set(touched),
-      (tests) => {
-        try {
-          return authoredTests(tests, from, main, local);
-        } catch {
-          return new Set();
-        }
-      },
-      exempt.map((e) => e.test),
-    );
-    return own.length === 0
-      ? undefined
-      : refuse(
-          `${branch} wrote tests past 40% of their limit in ${where} (${c.link}), which the queue's run ejects a branch for: make them faster or split them, and never raise a limit, then push and land again\n${own.join("\n")}`,
-        );
+  const rejoinProven = async (r: Rejoin | undefined, sha: string): Promise<number | undefined> => {
+    if (r === undefined) return undefined;
+    if (r.unproven.length > 0)
+      d.out(
+        `${branch} was ejected for ${r.unproven.join(", ")} (${r.link}), which can't run alone, so no repeats prove ${r.unproven.length === 1 ? "it" : "them"}: joining without`,
+      );
+    for (const p of r.proofs) {
+      const where = p.runner === "windows" ? "Windows" : "Linux";
+      const files = p.files.join(", ");
+      const v = await d.toolsCheck({
+        sha,
+        files: p.files,
+        runner: p.runner,
+        repeat: REJOIN_PASSES,
+        ...(p.suite === true ? { suite: true as const } : {}),
+        ...(p.runtime === undefined ? {} : { runtime: p.runtime }),
+      });
+      const says = `${branch} was ejected for ${files} (${r.link}), so it joins again once ${p.files.length === 1 ? "that file passes" : "those files pass"} ${REJOIN_PASSES} times in a row on ${where}`;
+      rejoinLines.push(
+        `${files} on ${where}: ${v.kind === "passed" ? `passed ${REJOIN_PASSES} times` : v.kind === "skipped" ? `no verdict, ${v.reason}` : "failed"}`,
+      );
+      if (v.kind === "passed") {
+        d.out(`${files} passed ${REJOIN_PASSES} times in a row on ${where} (${v.link})`);
+        continue;
+      }
+      if (v.kind === "skipped") {
+        d.out(`${says}, and they couldn't be run: ${v.reason}: joining without them`);
+        continue;
+      }
+      await refused(main, d, branch, local, `rejoin repeats on ${where}`, v.text.split("\n"));
+      return refuse(
+        `${says}, and ${p.files.length === 1 ? "it" : "they"} failed again: ${v.link}: fix it (a flaky test is fixed or quarantined, CONTRIBUTING.md, Tests), push it and land again\n${v.text.trim()}`,
+      );
+    }
+    return undefined;
   };
   /**
    * Runs the tests of the lifted quarantines `LIFT_PASSES` times each on their
@@ -1314,29 +1966,80 @@ export const land = async (
     return undefined;
   };
   /**
-   * The real-tool tests on Linux and then, for a change that touches what
-   * Windows does differently, on Windows: the refusal's code, or undefined
+   * Windows' check, started by `toolsRun`, which ends with its verdict in
+   * `toolsLines.windows`; one that breaks ends as a check with no verdict does.
+   */
+  let windowsCheck: Promise<void> | undefined;
+  /**
+   * The real-tool tests on Linux, then, for a change that touches what
+   * Windows does differently, starts them on Windows (`windowsCheck`), which
+   * runs while the branch joins and waits: the refusal's code, or undefined
    * when the branch goes on.  A red on Linux refuses before Windows' runner
    * is asked.
    */
-  const toolsRun = async (): Promise<number | undefined> =>
-    (await toolsChecked("docker")) ?? (await toolsChecked("windows"));
+  const toolsRun = async (): Promise<number | undefined> => {
+    const linux = await toolsChecked("docker");
+    if (linux !== undefined) return linux;
+    // An entry in a stack at this very commit: a stack's run tests it on Windows.
+    const s = readState(main).state;
+    const w = s.entries.find((e) => e.branch === branch && e.outcome === undefined);
+    if (w !== undefined && w.vetted === local && staked(s, w.id)) {
+      toolsLines.windows = "skipped on Windows, its stack's run tests it there";
+      return undefined;
+    }
+    if (toolsPlan !== undefined && toolsPlan.files.length > 0 && toolsPlan.windows) {
+      const clashed = clash(readState(main).state);
+      if (clashed !== undefined) return clashed;
+      toolsLines.windows = WINDOWS_RUNNING;
+      windowsCheck = toolsChecked("windows").then(
+        () => undefined,
+        (e: unknown) => {
+          toolsLines.windows = `skipped on Windows, its check broke: ${(e as Error).message}`;
+          d.err(
+            `in the queue without the real-tool tests on Windows: its check broke: ${(e as Error).message}`,
+          );
+        },
+      );
+    }
+    return undefined;
+  };
   if (asked.length > 0) {
     // On next as it is now, which may hold tests the branch's base didn't,
     // such as one a change of the branch's breaks.
     const free = await d.heavySlot(`pnpm land ${branch}: related tests`);
     const merged = base === next ? undefined : d.onNext(main, local, next);
-    const { related, toolsFiles, screens } = (() => {
+    const { related, toolsFiles, screens, covered } = (() => {
       try {
         const folder = merged?.folder ?? holder.path;
         const r = d.relatedTests(folder, [
           ...new Set([...asked, ...d.readingTests(folder, touched)]),
         ]);
+        // Not for a branch asked to go first: the check would hold it back.
+        const tools = r.ok && opts.front !== true ? d.toolsTests(folder, touched) : undefined;
+        const shown = r.ok && opts.front !== true ? d.screensTests(folder, touched) : undefined;
+        const coveredOn = (runner: ToolsRunner, files: ReadonlyArray<string>) => {
+          const pass = lastPass(main, branch, runner);
+          return pass === undefined || files.length === 0
+            ? undefined
+            : {
+                before: pass.sha,
+                files: stillCovered({
+                  pass,
+                  files,
+                  sha: merged?.commit ?? local,
+                  main,
+                  reached: (paths) => d.reached(folder, paths),
+                }),
+              };
+        };
         return {
           related: r,
-          // Not for a branch asked to go first: the check would hold it back.
-          toolsFiles: r.ok && opts.front !== true ? d.toolsTests(folder, touched) : undefined,
-          screens: r.ok && opts.front !== true ? d.screensTests(folder, touched) : undefined,
+          toolsFiles: tools,
+          screens: shown,
+          covered: {
+            docker: coveredOn("docker", [...(tools ?? []), ...(shown?.run ?? [])]),
+            windows: coveredOn("windows", tools ?? []),
+          },
         };
       } finally {
         merged?.done();
@@ -1381,6 +2084,15 @@ export const land = async (
       const refusal = await liftsProven(lifted, merged?.commit ?? local);
       if (refusal !== undefined) return refusal;
     }
+    // A test file the queue last ejected it for: REJOIN_PASSES passes in a row
+    // where it failed, as one pass of a fix doesn't tell it fixed.
+    if (!waits && opts.front !== true) {
+      const refusal = await rejoinProven(
+        rejoinProofs(readState(main).state.entries, branch),
+        merged?.commit ?? local,
+      );
+      if (refusal !== undefined) return refusal;
+    }
     if (screens !== undefined && screens.left > 0)
       d.out(
         `${screens.left} screens tests its changes reach (more than ${SCREENS_REACHED_MAX}) are left to the queue's run`,
@@ -1393,6 +2105,7 @@ export const land = async (
         files: toolsFiles ?? [],
         screens: screens?.run ?? [],
         windows: matters,
+        covered,
       };
       if (toolsPlan.files.length > 0 && !matters) {
         toolsLines.windows = `skipped on Windows, ${NOT_RELEVANT}`;
@@ -1416,6 +2129,17 @@ export const land = async (
     }
   }
 
+  if (coming !== undefined) {
+    const waited = await awaitParent(
+      main,
+      coming,
+      since,
+      Math.min(until, d.now() + PARENT_WAIT_MS),
+      d,
+    );
+    if ("refused" in waited) return refuse(`${branch} doesn't join: ${waited.refused}`);
+    state = waited.state;
+  }
   const waiting = state.entries.find((e) => e.branch === branch && e.outcome === undefined);
   const parent =
     opts.after === undefined
@@ -1425,26 +2149,13 @@ export const land = async (
     return refuse(`${branch} can't be landed after itself`);
   if (opts.after !== undefined && parent === undefined)
     d.out(
-      `nothing waits for ${opts.after}, so ${branch} joins as any branch does: put it behind a parent only while the parent's landing waits`,
+      coming === undefined
+        ? `nothing waits for ${opts.after}, so ${branch} joins as any branch does: put it behind a parent only while the parent's landing waits`
+        : `${opts.after} landed while ${branch} was checked, so ${branch} joins as any branch does`,
     );
-  // A waiting entry this branch's changes conflict with: the one that goes second is ejected
-  // with 4 when the other lands, and must be pushed and landed again.  Not for a branch asked to
-  // go first, nor for an entry the branch already carries or that carries it.
-  if (opts.front !== true)
-    for (const e of readState(main).state.entries) {
-      if (e.outcome !== undefined || e.branch === branch || e.after === branch) continue;
-      if (e.branch === opts.after || isAncestor(main, e.vetted, local)) continue;
-      let r: ReturnType<typeof replay> | undefined;
-      try {
-        r = replay(e.newer?.vetted ?? e.vetted, { base: from, vetted: local }, main);
-      } catch {
-        // Its commits can't be read here: nothing to say of it.
-      }
-      if (r?.kind === "conflict")
-        d.out(
-          `${branch} conflicts with ${e.branch}, which waits in the queue, in ${r.files.slice(0, 3).join(", ")}${r.files.length > 3 ? ` and ${r.files.length - 3} more` : ""}: the one that goes second is ejected with 4 when the other lands and must be pushed and landed again; to land ${branch} behind it, base ${branch} on ${e.branch} and land it with --after ${e.branch}`,
-        );
-    }
+  // One that joined while this branch was checked.
+  const late = clash(readState(main).state);
+  if (late !== undefined) return late;
   const joining = {
     branch,
     base,
@@ -1452,10 +2163,13 @@ export const land = async (
     caller: d.self,
     ...(opts.front === true ? { front: `${d.self.pid} in ${cwd}` } : {}),
     ...(opts.keep ? { keep: true } : {}),
+    clone: { host: HOST, main },
     ...(parent === undefined || opts.after === undefined ? {} : { after: opts.after }),
+    ...(parent === undefined || opts.after === undefined || from === base ? {} : { on: from }),
     ...(opts.closes === undefined || opts.closes.length === 0 ? {} : { closes: opts.closes }),
   };
   let joined: { readonly id: number; readonly followed: boolean };
+  let joinedState: State = state;
   try {
     // Checks skipped for an idle queue hold only while the join finds it
     // idle, in the same compare-and-swap, so two lands racing never stack
@@ -1464,7 +2178,7 @@ export const land = async (
       transact(main, d.now, d.sleep, (s) => {
         if (opts.front === true) {
           const w = s.entries.find((e) => e.branch === branch && e.outcome === undefined);
-          if (w !== undefined && staked(s, w.id)) throw new FrontStaked();
+          if (w !== undefined && pinned(s, w.id)) throw new FrontStaked();
         }
         if (toolsIdle && !idleQueue(s)) throw new NotIdle();
         return joinOnce(s);
@@ -1482,6 +2196,9 @@ export const land = async (
           ...(toolsLine() === undefined
             ? []
             : [`real-tool tests ${branch} at ${short(local)}: ${toolsLine()}`]),
+          ...(rejoinLines.length === 0
+            ? []
+            : [`rejoin repeats ${branch} at ${short(local)}: ${rejoinLines.join("; ")}`]),
           ...(unreviewed === undefined
             ? []
             : [`unreviewed ${branch} at ${short(local)}: ${unreviewed}`]),
@@ -1489,228 +2206,613 @@ export const land = async (
         result: r,
       };
     };
-    let j: Awaited<ReturnType<typeof joinNow>>;
-    try {
-      d.trace?.("between: the idle check and the join");
-      j = await joinNow();
-    } catch (e) {
-      if (!(e instanceof NotIdle)) throw e;
-      toolsIdle = false;
-      const refusal = await toolsRun();
-      if (refusal !== undefined) return refusal;
-      j = await joinNow();
+    let j: Awaited<ReturnType<typeof joinNow>> | undefined;
+    let unreachableSince: number | undefined;
+    d.trace?.("between: the idle check and the join");
+    while (j === undefined) {
+      try {
+        j = await joinNow();
+      } catch (e) {
+        if (e instanceof NotIdle) {
+          toolsIdle = false;
+          const refusal = await toolsRun();
+          if (refusal !== undefined) return refusal;
+        } else if (e instanceof OutOfReach) {
+          // The state's home is Forgejo: the join waits out an outage as a move does.
+          unreachableSince ??= d.now();
+          if (d.now() - unreachableSince >= OUTAGE_MS)
+            return refuse(`${UNREACHABLE_STATE}: ${e.message}`);
+          await d.sleep(d.pollMs);
+        } else throw e;
+      }
     }
     if (j.written) d.trace?.("wrote the state: joined");
     joined = j.result;
+    joinedState = j.state;
+    dropVerdict(main, branch);
   } catch (e) {
     if (e instanceof VersionMismatch) return refuse(e.message);
-    if (e instanceof FrontStaked)
-      return refuse(
-        `${branch}'s entry is in a stack already, so --front can't move it, and the stack lands it: pnpm land --wait ${branch} follows it; to land a fix ahead of that stack, put it on a branch of its own and land that with --front`,
-      );
+    if (e instanceof FrontStaked) return refuse(frontStaked);
     throw e;
   }
   if (joined.followed)
     d.out(
       `${branch}'s entry is in a stack: it follows the stack with ${short(waiting?.vetted)}, which lands it if it passes; ${short(local)} takes its place once every stack holding it has failed`,
     );
-  const r = await follow(main, d, joined.id, branch, { until, branch });
-  return "entry" in r ? finish(r.entry, finishing, d) : r.code;
+  // Windows' verdict goes into the queue's log as soon as it comes, whatever
+  // the entry's fate by then; this landing waits for it before it leaves.
+  let ended = windowsCheck === undefined;
+  void windowsCheck?.then(async () => {
+    try {
+      await transact(main, d.now, d.sleep, (s) => ({
+        state: s,
+        lines: [
+          `real-tool tests ${branch} at ${short(local)}: ${toolsLines.windows ?? "skipped on Windows"}`,
+        ],
+        result: undefined,
+      }));
+    } catch (e) {
+      d.err(
+        `the verdict of ${branch}'s real-tool tests on Windows is not in the queue's log: ${(e as Error).message.trim()}`,
+      );
+    } finally {
+      ended = true;
+    }
+  });
+  sayDriven(ensureDriven(main, d), d);
+  if (!ended) {
+    d.out(
+      `waiting for ${branch}'s real-tool tests on Windows to end, so the queue has their verdict`,
+    );
+    // On the landing's clock, as every wait of it is.
+    while (!ended) await d.sleep(d.pollMs);
+  }
+  let now: State;
+  try {
+    now = readState(main).state;
+  } catch {
+    now = joinedState;
+  }
+  const e =
+    now.entries.find((x) => x.id === joined.id) ?? now.entries.find((x) => x.took === joined.id);
+  const line = lineup(now);
+  const place = line.findIndex((x) => x.id === e?.id) + 1;
+  d.out(
+    `joined ${branch} at ${short(local)}, place ${place > 0 ? place : line.length} of ${line.length}; its verdict: pnpm land --verdict ${branch}`,
+  );
+  if (opts.hold !== true) return LANDED;
+  return awaitVerdict(branch, main, e?.id ?? joined.id, true, undefined, d);
 };
 
-/** Moves the queue until no entry waits (`pnpm land` with no branch); resolves to the exit code. */
+/**
+ * `land --drive`, the queue's one finisher: moves the queue until no entry
+ * waits (`follow`), finishing each entry of this machine that leaves it,
+ * step 4 or --keep's reset, and writing its verdict (`finishable`).  It
+ * records itself in the state's `drivers`, and leaves at once, exiting 0,
+ * when a live driver of this machine is recorded already.  Between moves,
+ * never in one, once next's `pnpm land` files have moved past the ones it
+ * runs (`LandDeps.staleBy`), it leaves and starts a fresh driver, which runs
+ * next's.  Resolves to `follow`'s code; its first and last lines name it.
+ */
 export const drive = async (cwd: string, d: LandDeps): Promise<number> => {
   const main = mainOf(cwd);
+  d.out(
+    `driver ${d.self.pid} starts from ${fileURLToPath(import.meta.url)} (next ${process.env["LAND_FROM_NEXT"] ?? "none"}, until ${process.env["LAND_UNTIL"] ?? "none"}), parent ${process.ppid}`,
+  );
+  const code = await driving(main, d);
+  d.out(`driver ${d.self.pid} ends with ${code}, parent ${process.ppid}`);
+  return code;
+};
+
+const driving = async (main: string, d: LandDeps): Promise<number> => {
   const same = (c: Caller) => c.pid === d.self.pid && c.start === d.self.start;
   const drivers = (change: (s: State) => State) =>
     transact(main, d.now, d.sleep, (s) => {
       const n = change(s);
       return {
         state: n,
-        lines: n.drivers.length === s.drivers.length ? [] : [`driver ${d.self.pid}`],
+        lines:
+          n.drivers.length === s.drivers.length
+            ? []
+            : [`driver ${d.self.pid} ${n.drivers.length > s.drivers.length ? "starts" : "leaves"}`],
         result: undefined,
       };
     });
+  let other: Caller | undefined;
   try {
-    // Nothing waits: no branch was given, not a queue to move.
-    const { state } = readState(main);
-    if (state.entries.every((e) => e.outcome !== undefined) && state.starting.length === 0) {
-      d.err(`no entry waits in the queue, so there is nothing to move. ${USAGE}`);
-      return REFUSED;
-    }
-    await drivers((s) => (s.drivers.some(same) ? s : { ...s, drivers: [...s.drivers, d.self] }));
+    await drivers((s) => {
+      other = s.drivers.find((c) => !same(c) && ofThisMachine(c) && d.alive(c));
+      return other !== undefined || s.drivers.some(same)
+        ? s
+        : { ...s, drivers: [...s.drivers, d.self] };
+    });
   } catch (e) {
     if (e instanceof VersionMismatch) {
       d.err(`refused: ${e.message}`);
       return REFUSED;
     }
-    throw e;
+    // Unnamed in the state, it still moves the queue, riding the outage out as every move does.
+    if (!(e instanceof OutOfReach)) throw e;
   }
+  if (other !== undefined) {
+    d.out(`driver ${other.pid} of this machine moves the queue: leaving it to that one`);
+    return LANDED;
+  }
+  let fresh: string | undefined;
+  // A driver that throws ends its process: its record stays, and is read as gone.
+  const code = await follow(main, d, (m) => {
+    for (const [e, home] of finishable(m.state, main)) {
+      try {
+        finishAndRecord(e, finishingOf(home, e), d);
+      } catch (x) {
+        d.err(
+          `finishing ${e.branch} failed: ${(x as Error).message.trim()}: the next move tries again`,
+        );
+      }
+    }
+    if (process.env["LAND_FROM_NEXT"] !== undefined) {
+      // A copy of next's runs from its folder while it drives: kept from the sweep.
+      const now = new Date();
+      utimesSync(dirname(dirname(fileURLToPath(import.meta.url))), now, now);
+    }
+    try {
+      fresh = d.staleBy(m.next);
+    } catch {
+      // Git can't tell now: the next move asks again.
+    }
+    return fresh !== undefined;
+  });
+  await drivers((s) => ({ ...s, drivers: s.drivers.filter((c) => !same(c)) })).catch(() => {});
+  if (fresh !== undefined) {
+    d.out(`next's pnpm land has moved on (${fresh}): this driver leaves to a fresh one`);
+    // Whatever the state says: an extra driver leaves on its own.
+    try {
+      d.out(`started a driver for the queue; its log: ${d.startDriver(main)}`);
+    } catch (e) {
+      d.err(`${NO_DRIVER}: ${said(e)}`);
+    }
+  }
+  return code;
+};
+
+/** Whether `c` runs on this machine: a record with no machine is from when only one wrote the state. */
+const ofThisMachine = (c: Caller): boolean => (c.host ?? HOST) === HOST;
+
+/**
+ * The entries of `s` a driver of this machine finishes, each with the main
+ * checkout whose clone its verdict and clean-up go to: those that left the
+ * queue, joined from this machine, are their branch's newest, and have no
+ * verdict yet; not one an older `land.ts` joined, whose caller finishes it.
+ * The verdict goes to the clone it joined from while that is still here,
+ * else to `main`'s (verdicts.ts).
+ */
+const finishable = (s: State, main: string): ReadonlyArray<readonly [Entry, string]> =>
+  s.entries.flatMap((e) => {
+    if (e.outcome === undefined || e.clone === undefined || e.clone.host !== HOST) return [];
+    if (entryOf(s, e.branch)?.id !== e.id) return [];
+    const home = homeOf(e) ?? main;
+    const v = readVerdict(home, e.branch);
+    return v !== undefined && v.id >= e.id ? [] : [[e, home] as const];
+  });
+
+/**
+ * `finish`, and then the verdict written to `f.main`'s clone with what it
+ * printed (queue/verdicts.ts), and `LandDeps.verdictWritten` told.
+ */
+const finishAndRecord = (e: Entry, f: Finishing, d: LandDeps): number => {
+  const lines: Array<string> = [];
+  const code = finish(e, f, {
+    ...d,
+    out: (l) => {
+      lines.push(l);
+      d.out(l);
+    },
+    err: (l) => {
+      lines.push(l);
+      d.err(l);
+    },
+  });
+  const o = e.outcome;
+  const v: Verdict = {
+    id: e.id,
+    branch: e.branch,
+    outcome: o?.kind ?? "waiting",
+    code,
+    sha: e.vetted,
+    ...(o?.kind === "landed" ? { next: o.next, link: o.link } : {}),
+    ...(o?.kind === "ejected" && o.link !== "" ? { link: o.link } : {}),
+    lines,
+    at: d.now(),
+  };
+  const file = writeVerdict(f.main, v);
+  d.verdictWritten?.(file, v);
+  return code;
+};
+
+/** What a driver of this machine is doing now, as `ensureDriven` found or made it. */
+type Driven = (
+  | { readonly kind: "running"; readonly driver: Caller }
+  | { readonly kind: "started"; readonly log: string }
+  | { readonly kind: "idle" }
+  | { readonly kind: "unknown"; readonly why: string }
+) & {
+  /** Why the queue is stopped or held, when it is. */
+  readonly stopped?: string;
+};
+
+/** How to start a driver by hand, when none could start. */
+const NO_DRIVER = "no driver could start: run pnpm land to start one";
+
+/**
+ * Starts a driver (`LandDeps.startDriver`) from `cwd`'s main checkout when
+ * the queue has work for one and no live driver of this machine is
+ * recorded: an entry waits, or one that joined from this machine left the
+ * queue unfinished (`finishable`).  Costs a state read and a liveness check.
+ * Never throws: a state it can't read, or a driver that can't start, starts
+ * nothing, saying why.
+ */
+export const ensureDriven = (cwd: string, d: LandDeps): Driven => {
+  const main = mainOf(cwd);
+  let state: State;
   try {
-    const r = await follow(main, d, undefined, undefined);
-    return "code" in r ? r.code : LANDED;
-  } finally {
-    await drivers((s) => ({ ...s, drivers: s.drivers.filter((c) => !same(c)) })).catch(() => {});
+    state = readState(main).state;
+  } catch (e) {
+    return { kind: "unknown", why: said(e) };
   }
+  const stopped = state.stopped === undefined ? {} : { stopped: state.stopped.why };
+  const live = state.drivers.find((c) => ofThisMachine(c) && d.alive(c));
+  if (live !== undefined) return { kind: "running", driver: live, ...stopped };
+  if (state.entries.every((e) => e.outcome !== undefined) && finishable(state, main).length === 0)
+    return { kind: "idle", ...stopped };
+  try {
+    return { kind: "started", log: d.startDriver(main), ...stopped };
+  } catch (e) {
+    return { kind: "unknown", why: said(e), ...stopped };
+  }
+};
+
+/** `ensureDriven`'s answer, one line. */
+const drivenLine = (r: Driven): string => {
+  switch (r.kind) {
+    case "running":
+      return `the queue's driver here is pid ${r.driver.pid}, started ${r.driver.start ?? "at an unknown time"}`;
+    case "started":
+      return `started a driver for the queue; its log: ${r.log}`;
+    case "idle":
+      return "no entry waits and none is left to finish: no driver needed";
+    case "unknown":
+      return `${NO_DRIVER} (${r.why})`;
+  }
+};
+
+/** Says `ensureDriven`'s answer when it started a driver or none could start; quiet otherwise. */
+const sayDriven = (r: Driven, d: LandDeps): void => {
+  if (r.kind === "started") d.out(drivenLine(r));
+  if (r.kind === "unknown") d.err(drivenLine(r));
+};
+
+/**
+ * `pnpm land` with no branch, and `--resume-gone`: makes sure a driver
+ * moves the queue (`ensureDriven`), says where it is, and exits 0.
+ */
+export const ensureCommand = (cwd: string, d: LandDeps): number => {
+  const r = ensureDriven(cwd, d);
+  (r.kind === "unknown" ? d.err : d.out)(drivenLine(r));
+  return LANDED;
 };
 
 /** The entry the state holds for `branch`: the one waiting, else the newest that left. */
 const entryOf = (s: State, branch: string): Entry | undefined =>
-  s.entries.findLast((e) => e.branch === branch && e.outcome === undefined) ??
-  s.entries.findLast((e) => e.branch === branch);
+  newest(s.entries, (e) => e.branch === branch && e.outcome === undefined) ??
+  newest(s.entries, (e) => e.branch === branch);
 
-/**
- * What finishing `e`'s landing needs, from where its branch and worktree are
- * now.  A follower that finds the branch gone already (another one finished
- * the landing first) also names `cwd`'s worktree when it was left detached at
- * the commit that joined, which that follower's own cleaning-up kept because
- * a process ran from it.
- */
-const finishingOf = (main: string, e: Entry, cwd?: string): Finishing => {
+/** What finishing `e`'s landing needs, from where its branch and worktree are now in `main`'s clone. */
+const finishingOf = (main: string, e: Entry): Finishing => {
   const holder = worktrees(main).find((w) => w.branch === e.branch);
   const gone = revOf(`refs/heads/${e.branch}`, main) === undefined;
-  let left: string | undefined;
-  if (gone && cwd !== undefined) {
-    try {
-      const top = git(["rev-parse", "--show-toplevel"], cwd).trim();
-      // Never the land watch's worktree, which stays detached at next.
-      left = worktrees(main).find(
-        (w) =>
-          w.path === top &&
-          w.path !== main &&
-          w.branch === undefined &&
-          w.head === e.vetted &&
-          basename(w.path) !== "arroxy-land-watch",
-      )?.path;
-    } catch {
-      // Not in a worktree.
-    }
-  }
   return {
     branch: e.branch,
     folder: holder?.path === undefined || holder.path === main ? "" : holder.path,
     main,
     keep: e.keep === true,
     ...(gone ? { clean: false as const } : {}),
-    ...(left === undefined ? {} : { left }),
   };
 };
 
 /**
- * `pnpm land --wait <branch>`: follows the branch's landing to its end,
- * moving the queue as any `land` does, and ends with the exit code of
- * landing it, step 5 included, for a landing whose caller ended or never
- * stays: joins nothing, checks nothing, withdraws nothing, whoever's it is.
+ * What this clone knows of `branch`'s landing: its verdict, written here and
+ * no older than the state's newest entry of the branch; that entry, waiting
+ * or left with its verdict written elsewhere or not yet; or nothing.
+ */
+type Known =
+  | { readonly kind: "verdict"; readonly verdict: Verdict }
+  | { readonly kind: "waiting"; readonly entry: Entry }
+  | { readonly kind: "left"; readonly entry: Entry; readonly here: boolean }
+  | { readonly kind: "none" };
+
+const known = (branch: string, main: string): Known => {
+  const v = readVerdict(main, branch);
+  const e = entryOf(readState(main).state, branch);
+  if (v !== undefined && (e === undefined || v.id >= e.id)) return { kind: "verdict", verdict: v };
+  if (e === undefined) return { kind: "none" };
+  if (e.outcome === undefined) return { kind: "waiting", entry: e };
+  return { kind: "left", entry: e, here: homeOf(e) === main };
+};
+
+/** Prints `v` as its finisher did and returns its exit code. */
+const sayVerdict = (v: Verdict, d: LandDeps): number => {
+  for (const l of v.lines) (v.code === LANDED ? d.out : d.err)(l);
+  return v.code;
+};
+
+/** The exit code a landing that left the queue so gets (the header's codes). */
+const codeOf = (o: Outcome): number => {
+  switch (o.kind) {
+    case "landed":
+    case "on-next":
+      return LANDED;
+    case "conflict":
+      return CONFLICT;
+    case "ejected":
+      return EJECTED;
+    case "withdrawn":
+      return o.by === "check" ? REFUSED : NO_VERDICT;
+  }
+};
+
+/**
+ * An answer `known` gives without waiting: the verdict's code; for an entry
+ * whose verdict is another clone's, how it left the queue, from the state,
+ * and its code; for one an older `land.ts` wrote, which records no clone and
+ * got no verdict, what finishing it would say, with nothing cleaned up;
+ * NO_VERDICT for a branch the records hold no landing of.  Undefined while
+ * one is still to come here.  `main` is this clone's main checkout.
+ */
+const answer = (k: Known, branch: string, main: string, d: LandDeps): number | undefined => {
+  switch (k.kind) {
+    case "verdict":
+      return sayVerdict(k.verdict, d);
+    case "none":
+      d.err(`no landing of ${branch} is in the queue's records: land it with pnpm land ${branch}`);
+      return NO_VERDICT;
+    case "left": {
+      const o = k.entry.outcome;
+      if (k.here || o === undefined) return undefined;
+      if (k.entry.clone === undefined)
+        return finish(k.entry, { branch, folder: "", main, keep: true, clean: false }, d);
+      const code = codeOf(o);
+      (code === LANDED ? d.out : d.err)(
+        `${outcomeLine(k.entry, o)} (its verdict is in the clone it joined from)`,
+      );
+      return code;
+    }
+    case "waiting":
+      return undefined;
+  }
+};
+
+/** A state of another version, or one Forgejo's outage hides, refuses (3) with why; anything else throws. */
+const stateRefusal = (e: unknown, d: LandDeps): number => {
+  if (e instanceof VersionMismatch) {
+    d.err(`refused: ${e.message}`);
+    return REFUSED;
+  }
+  if (e instanceof OutOfReach) {
+    d.err(`refused: ${UNREACHABLE_STATE}: ${e.message}`);
+    return REFUSED;
+  }
+  throw e;
+};
+
+/**
+ * `pnpm land --verdict <branch>`: how the branch's newest landing ended, as
+ * its verdict file says (queue/verdicts.ts), printed with its exit code; or
+ * STILL_WAITING while it waits or its verdict is still being written.  Never
+ * waits, and never moves the queue.
+ */
+export const verdictOf = (branch: string, cwd: string, d: LandDeps): number => {
+  const main = mainOf(cwd);
+  let k: Known;
+  try {
+    k = known(branch, main);
+  } catch (e) {
+    return stateRefusal(e, d);
+  }
+  const code = answer(k, branch, main, d);
+  if (code !== undefined) return code;
+  d.err(
+    k.kind === "waiting"
+      ? `still waiting: ${branch} at ${short(k.entry.vetted)} is place ${placeOf(k.entry.id, main)} in the queue: run pnpm land --wait ${branch} or pnpm land --verdict ${branch} again`
+      : `still waiting: ${branch} has left the queue and its driver is writing its verdict: run pnpm land --wait ${branch} or pnpm land --verdict ${branch} again`,
+  );
+  return STILL_WAITING;
+};
+
+/** Entry `id`'s place in the queue's lineup, "?" when it isn't in it. */
+const placeOf = (id: number, main: string): string => {
+  const line = lineup(readState(main).state);
+  const i = line.findIndex((e) => e.id === id);
+  return i < 0 ? "?" : `${i + 1} of ${line.length}`;
+};
+
+/** How often a wait makes sure a driver still runs: one state read. */
+export const REENSURE_MS = 5 * 60_000;
+
+/**
+ * Waits for the verdict of `branch`'s entry `id` and returns its code: with
+ * `here`, each look is one read of this clone's verdict file; otherwise the
+ * state's record of how it left (`answer`).  Every `REENSURE_MS` it makes
+ * sure a driver runs, and says once why the queue is stopped, if it is.  With
+ * `until`, gives up then with STILL_WAITING, saying to run --wait again.
+ */
+const awaitVerdict = async (
+  branch: string,
+  main: string,
+  id: number,
+  here: boolean,
+  until: number | undefined,
+  d: LandDeps,
+): Promise<number> => {
+  let ensured = d.now();
+  let stop: string | undefined;
+  for (;;) {
+    if (here) {
+      const v = readVerdict(main, branch);
+      if (v !== undefined && v.id >= id) return sayVerdict(v, d);
+    } else {
+      try {
+        const code = answer(known(branch, main), branch, main, d);
+        if (code !== undefined) return code;
+      } catch {
+        // The state can't be read now: the next look tries again.
+      }
+    }
+    if (until !== undefined && d.now() >= until) {
+      d.err(
+        `still waiting, run pnpm land --wait ${branch} again: ${branch}'s entry stays and its verdict comes without this wait, which stops after ${FOLLOW_MS / 60_000} minutes, before an agent's 2-hour background limit would end it`,
+      );
+      return STILL_WAITING;
+    }
+    if (d.now() - ensured >= REENSURE_MS) {
+      ensured = d.now();
+      const r = ensureDriven(main, d);
+      sayDriven(r, d);
+      if (r.stopped !== undefined && r.stopped !== stop)
+        d.err(`the queue is stopped: ${r.stopped}; pnpm land --status shows it`);
+      stop = r.stopped;
+    }
+    await d.sleep(d.pollMs);
+  }
+};
+
+/**
+ * `pnpm land --wait <branch>`: waits for the verdict `--verdict` would give
+ * and exits with it, never moving the queue (`awaitVerdict`).  Gives up
+ * with STILL_WAITING after FOLLOW_MS (or `LandDeps.until`).
  */
 export const waitFor = async (branch: string, cwd: string, d: LandDeps): Promise<number> => {
   const until = d.until ?? d.now() + FOLLOW_MS;
   const main = mainOf(cwd);
-  let state: State;
+  let k: Known;
   try {
-    state = readState(main).state;
+    k = known(branch, main);
   } catch (e) {
-    if (e instanceof VersionMismatch) {
-      const code = olderThanNext(main, d, until, `pnpm land --wait ${branch}`);
-      if (code !== undefined) return code;
-      d.err(`refused: ${e.message}`);
-      return REFUSED;
-    }
-    throw e;
+    return stateRefusal(e, d);
   }
-  const e = entryOf(state, branch);
-  if (e === undefined) {
-    d.err(`no landing of ${branch} is in the queue's records: land it with pnpm land ${branch}`);
-    return NO_VERDICT;
-  }
-  if (e.outcome !== undefined) return finish(e, finishingOf(main, e, cwd), d);
-  d.out(`waiting for ${branch}'s entry at ${short(e.vetted)}, not its caller`);
-  const r = await follow(main, d, e.id, undefined, { until, branch });
-  if (!("entry" in r)) return r.code;
-  return finish(r.entry, finishingOf(main, r.entry, cwd), d);
+  const first = answer(k, branch, main, d);
+  if (first !== undefined) return first;
+  if (k.kind !== "waiting" && k.kind !== "left") return NO_VERDICT;
+  d.out(`waiting for the verdict of ${branch} at ${short(k.entry.vetted)}`);
+  const here = k.entry.clone !== undefined && homeOf(k.entry) === main;
+  return awaitVerdict(branch, main, k.entry.id, here, until, d);
 };
 
 /**
- * What `--wait` and `--status` do when the queue's state is of a version this
- * checkout can't read: that is what a checkout older than next's meets once
- * next's `pnpm land` has moved the state on, so next's runs in its place
- * (`rerunFromNext`) and its exit code is the answer.  Refuses (3) when this
- * checkout is older but next's can't be set up, naming `again` to run from a
- * checkout of next; undefined when this checkout isn't older than next's, or
- * next isn't known (Forgejo failing too), and the mismatch is the refusal.
+ * What the gate (`fromNext`) found: this checkout's `pnpm land` is next's
+ * own or as new; next's ran in its place and ended with `code`; or it
+ * can't say, `why` in its own words and `todo` what the person can do.
  */
-const olderThanNext = (
-  main: string,
+type Gate =
+  | { readonly kind: "current" }
+  | { readonly kind: "ran"; readonly code: number }
+  | { readonly kind: "unknown"; readonly why: string; readonly todo: string };
+
+/**
+ * The gate every command passes first (`runCommand`): when this checkout's
+ * `pnpm land` is older than next's (`staleBy`), next's runs in its place
+ * with the same arguments and `d.until` (`LandDeps.rerun`).  Next's head is
+ * read, and its commit fetched, riding out Forgejo out of reach for up to
+ * `OUTAGE_MS` (`reaching`), or with one try only (`once`).  Unknown when
+ * that head, or how this checkout compares with it, can't be learnt, or
+ * next's can't be set up.
+ */
+const fromNext = async (
+  cwd: string,
   d: LandDeps,
-  until: number,
-  again: string,
-): number | undefined => {
+  once: boolean,
+  /** Runs next's whether this checkout's is older or not, as a driver does. */
+  always = false,
+): Promise<Gate> => {
+  // Next's own copy, run in an older one's place, is next's.
+  if (process.env["LAND_FROM_NEXT"] !== undefined) return { kind: "current" };
+  const main = mainOf(cwd);
+  let failure: unknown;
+  const read = (): string => {
+    try {
+      const next = remoteHeads(main, ["next"]).get("next");
+      if (next === undefined) throw new NoNext();
+      haveCommit(main, next);
+      return next;
+    } catch (e) {
+      failure = e;
+      throw e;
+    }
+  };
   let next: string | undefined;
-  try {
-    next = remoteHeads(main, ["next"]).get("next");
-  } catch {
-    return undefined;
+  if (once) {
+    try {
+      next = read();
+    } catch {
+      // Told apart below, from `failure`.
+    }
+  } else {
+    const looked = await reaching("git ls-remote forgejo next", read, d);
+    if (looked.ok) next = looked.value;
   }
-  if (next === undefined) return undefined;
-  try {
-    haveCommit(main, next);
-  } catch {
-    // Not fetched: `staleBy` then can't tell, and says nothing.
+  if (next === undefined) {
+    const message = said(failure);
+    if (failure instanceof OutOfReach)
+      return {
+        kind: "unknown",
+        why: `next's head is unknown, as Forgejo is out of reach${once ? "" : ` after ${OUTAGE_MS / 60_000} minutes`} (${message})`,
+        todo: "run it again once Forgejo answers",
+      };
+    if (failure instanceof NoNext)
+      return {
+        kind: "unknown",
+        why: "next's head is unknown, as Forgejo has no next",
+        todo: `check that the ${REMOTE} remote is the landing queue's repository, then run it again`,
+      };
+    return {
+      kind: "unknown",
+      why: `next's head is unknown, as reading it from Forgejo failed with an error that is no outage (${message})`,
+      todo: "fix what it says, then run it again",
+    };
   }
-  const stale = d.staleBy(next);
-  if (stale === undefined) return undefined;
-  const code = d.rerun(next, stale, until);
-  if (code !== undefined) return code;
-  d.err(
-    `refused: this checkout's pnpm land is older than next's (${stale}), and next's couldn't be set up: run git merge --ff-only forgejo/next in a checkout of next, or ${again} from one`,
-  );
-  return REFUSED;
+  let stale: string | undefined;
+  try {
+    stale = d.staleBy(next);
+  } catch (e) {
+    // A driver runs next's whatever this is: only the line's wording is lost.
+    if (!always)
+      return {
+        kind: "unknown",
+        why: `whether this checkout's pnpm land is older than next's is unknown, as git couldn't compare them (${said(e)})`,
+        todo: "fix what it says, then run it again",
+      };
+  }
+  if (stale === undefined && !always) return { kind: "current" };
+  const code = d.rerun(next, stale, d.until ?? d.now() + FOLLOW_MS);
+  if (code !== undefined) return { kind: "ran", code };
+  return {
+    kind: "unknown",
+    why:
+      stale === undefined
+        ? "a driver runs next's pnpm land, and next's couldn't be set up"
+        : `this checkout's pnpm land is older than next's (${stale}), and next's couldn't be set up`,
+    todo: "run git merge --ff-only forgejo/next in a checkout of next, or rebase this one's branch on forgejo/next and push it, then run it again",
+  };
 };
 
-/**
- * `pnpm land --resume-gone`: takes over every waiting entry whose caller is
- * gone and follows them in join order, which moves the queue until each has
- * landed or left it, finishing each as its caller would (step 5, or --keep's
- * reset).  Exits 0 when every one landed, else with the first other code.
- * Nothing to take over: says so, exits 0.
- */
-export const resumeGoneEntries = async (cwd: string, d: LandDeps): Promise<number> => {
-  const main = mainOf(cwd);
-  let taken: ReadonlyArray<Entry> = [];
-  try {
-    await transact(main, d.now, d.sleep, (s) => {
-      const gone = s.entries.filter((e) => e.outcome === undefined && !d.alive(e.caller));
-      taken = gone;
-      return {
-        state: {
-          ...s,
-          entries: s.entries.map((e) =>
-            gone.some((g) => g.id === e.id) ? { ...e, caller: d.self } : e,
-          ),
-        },
-        lines: gone.map((e) => `${e.branch} is waited on by ${d.self.pid}`),
-        result: undefined,
-      };
-    });
-  } catch (e) {
-    if (e instanceof VersionMismatch) {
-      d.err(`refused: ${e.message}`);
-      return REFUSED;
-    }
-    throw e;
-  }
-  if (taken.length === 0) {
-    d.out("no waiting entry's caller is gone");
-    return LANDED;
-  }
-  d.out(`resuming ${taken.map((e) => e.branch).join(", ")}: their callers are gone`);
-  let code = LANDED;
-  for (const e of taken) {
-    const r = await follow(main, d, e.id, undefined);
-    const c = "entry" in r ? finish(r.entry, finishingOf(main, r.entry), d) : r.code;
-    if (code === LANDED) code = c;
-  }
-  return code;
+/** What a failed git command said, on one line: its `fatal:` and `error:` lines, else its last. */
+const said = (e: unknown): string => {
+  const lines = (e as Error).message.trim().split("\n");
+  const own = lines.filter((l) => /^(fatal|error):/.test(l));
+  return (own.length > 0 ? own : lines.slice(-1)).join("; ");
 };
+
+/** Forgejo answered, and has no `next`. */
+class NoNext extends Error {}
 
 // Ancestry never changes: asked once per process.
 const ancestry = new Map<string, boolean>();
@@ -1731,10 +2833,40 @@ const changedFiles = (main: string, e: Entry): ReadonlyArray<string> => {
   const key = `${main}\0${e.base}\0${e.vetted}`;
   let files = changes.get(key);
   if (files === undefined) {
-    files = git(["diff", "--name-only", e.base, e.vetted], main)
+    // Unrenamed: a rename's old path is a deletion, which reach counts.
+    files = git(["diff", "--name-only", "--no-renames", e.base, e.vetted], main)
       .split("\n")
       .filter((f) => f !== "");
     changes.set(key, files);
+  }
+  return files;
+};
+
+/**
+ * The files entry `e`'s own commits touch, which blame reads: for an entry
+ * joined `--after` a parent, those since the parent's newest entry whose
+ * commit its own holds, since the range it carries holds the parent's
+ * commits too, whose failing tests are the parent's (none for a child with
+ * no commit of its own); else `changedFiles`.
+ */
+const ownFiles = (main: string, s: State, e: Entry): ReadonlyArray<string> => {
+  const parent =
+    e.after === undefined
+      ? undefined
+      : s.entries.findLast((x) => x.branch === e.after && isAncestor(main, x.vetted, e.vetted));
+  return parent === undefined
+    ? changedFiles(main, e)
+    : changedFiles(main, { ...e, base: parent.vetted });
+};
+
+// The files `pnpm land` runs don't change while it runs: read once per checkout.
+const landCodes = new Map<string, ReadonlySet<string>>();
+/** `landFiles` of the checkout `main`, as `isQueueCode` takes them. */
+const landCode = (main: string): ReadonlySet<string> => {
+  let files = landCodes.get(main);
+  if (files === undefined) {
+    files = new Set(landFiles(main));
+    landCodes.set(main, files);
   }
   return files;
 };
@@ -1761,38 +2893,16 @@ const sourcesAt = (main: string, sha: string): ReadonlyMap<string, string> => {
   return out;
 };
 
-interface Sources {
-  readonly texts: ReadonlyMap<string, string>;
-  readonly closures: Map<string, ReadonlySet<string>>;
-}
-const sources = new Map<string, Sources>();
-const sourcesOf = (main: string, sha: string): Sources => {
+const trees = new Map<string, Tree>();
+/** The sources of commit `sha` (`sourcesAt`) as a `Tree`, read once per process. */
+const treeAt = (main: string, sha: string): Tree => {
   const key = `${main}\0${sha}`;
-  let known = sources.get(key);
+  let known = trees.get(key);
   if (known === undefined) {
-    known = { texts: sourcesAt(main, sha), closures: new Map() };
-    sources.set(key, known);
+    known = treeOf(sourcesAt(main, sha));
+    trees.set(key, known);
   }
   return known;
-};
-
-/**
- * Whether a change to `changed` can be what fails test file `file` at commit
- * `sha`: `file` imports it, directly or through other files, and it isn't a
- * harness that nearly every test beside `file` imports as well (`sharedBeside`):
- * any failure there would name whoever changed it.
- */
-const reachesAt = (main: string, sha: string, file: string, changed: string): boolean => {
-  const src = sourcesOf(main, sha);
-  const closureOf = (test: string): ReadonlySet<string> => {
-    let reached = src.closures.get(test);
-    if (reached === undefined) {
-      reached = importClosure(test, (path) => src.texts.get(path));
-      src.closures.set(test, reached);
-    }
-    return reached;
-  };
-  return closureOf(file).has(changed) && !sharedBeside(file, changed, src.texts.keys(), closureOf);
 };
 
 /** The red `queue` runs since `next` last moved: recorded on their stacks, or on the entries ejected from them. */
@@ -1853,6 +2963,45 @@ const lastChanged = (main: string, next: string, file: string, now: number): str
 };
 
 /**
+ * The one entry of prefix `p` whose changes are each of `files`, or that each
+ * of `files` imports directly, for `decide`'s `View.hung`; undefined when none
+ * or several are, or git fails.
+ */
+const hungOn = (
+  main: string,
+  s: State,
+  p: Prefix,
+  files: ReadonlyArray<string>,
+): { readonly id: number; readonly through?: true } | undefined => {
+  try {
+    const texts = treeAt(main, p.sha).texts;
+    const changes = new Map(
+      p.ids.map((id) => {
+        const e = s.entries.find((x) => x.id === id);
+        return [id, e === undefined ? [] : ownFiles(main, s, e)] as const;
+      }),
+    );
+    const ids = new Set<number>();
+    let through = false;
+    for (const file of files) {
+      const own = p.ids.filter((id) => changes.get(id)?.includes(file) === true);
+      const imported = importsOf(file, (path) => texts.get(path));
+      const direct = p.ids.filter((id) => changes.get(id)?.some((c) => imported.includes(c)));
+      const suspects = own.length > 0 ? own : direct;
+      if (suspects.length === 0) return undefined;
+      through ||= own.length === 0;
+      for (const id of suspects) ids.add(id);
+    }
+    const [id] = [...ids];
+    return ids.size === 1 && id !== undefined
+      ? { id, ...(through ? { through: true as const } : {}) }
+      : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
  * Who each failing test of `red` points at, a line each, and the ones that
  * fail on `next` itself, for `decide`'s `brokenOnNext`.  Best effort: git
  * failing here leaves the lines saying so and the queue searching as
@@ -1881,14 +3030,12 @@ const explain = (
   const branchOf = (id: number) => s.entries.find((e) => e.id === id)?.branch ?? `#${id}`;
   const touches = (id: number, file: string) => {
     const e = s.entries.find((x) => x.id === id);
-    return e !== undefined && changedFiles(main, e).includes(file);
+    return e !== undefined && ownFiles(main, s, e).includes(file);
   };
   const reaches = (id: number, file: string) => {
     const e = s.entries.find((x) => x.id === id);
     if (e === undefined) return false;
-    return changedFiles(main, e).some(
-      (f) => runsRenderer(file, f) || reachesAt(main, red.sha, file, f),
-    );
+    return ownFiles(main, s, e).some((f) => pointsAt(treeAt(main, red.sha), file, f));
   };
   try {
     const reds = redsOn(main, s, next);
@@ -1918,7 +3065,13 @@ const explain = (
       .map((b) => `${b.file} (${owner(b.file)})`);
     return {
       lines: [
-        ...(lines.length > 0 ? lines : ["  no failing test named: read the run's log"]),
+        ...(lines.length > 0
+          ? lines
+          : [
+              namesNoTest(red.failures)
+                ? "  no failing test named, cut short or its runners lost, which says nothing of any branch: the stack runs again before anyone is blamed"
+                : "  no failing test named: read the run's log",
+            ]),
         ...failureHeadlines(red.failures).map((h) => `  failed in ${h}`),
       ],
       broken: broken.length > 0 ? broken.join("; ") : undefined,
@@ -1947,12 +3100,22 @@ interface Judged {
   readonly run: Run | undefined;
 }
 
+/** A move's plan: the waiting entries, the prefixes they make, the decision, and each prefix's red run. */
+interface Planned {
+  readonly waiting: ReadonlyArray<Entry>;
+  readonly prefixes: ReadonlyArray<Prefix>;
+  readonly action: Action;
+  readonly redOf: (p: Prefix) => Red | undefined;
+}
+
 /** One move of the queue: the state written, the decision and what it read. */
 interface Moved {
   readonly state: State;
   readonly action: Action;
   readonly prefixes: ReadonlyArray<Prefix>;
   readonly judged: ReadonlyMap<string, Judged>;
+  /** `next`'s head the move read. */
+  readonly next: string;
   /** What Forgejo answered when it refused the decision's push. */
   readonly refused?: string;
   /** The smallest red prefix: its entries, and its run's link and who each failing test points at, to print. */
@@ -1969,21 +3132,44 @@ const probeBranches = (probe: NonNullable<State["stacks"][number]["probe"]>): Ar
     probeBranch(tip, probe.at),
   );
 
-/** Whether a probe's runs have ended or given up, by the wait its kind has (`probed`, `confirmed`). */
+/** Whether the search ended or the probe came from an obsolete timing check. */
 const probeOver = (
   probe: NonNullable<State["stacks"][number]["probe"]>,
   runs: (tip: string) => ReturnType<typeof probeVerdict>,
   now: number,
-): boolean =>
-  probe.confirm === true
-    ? confirmed(probe, runs, now) !== "going"
-    : probed(probe, runs, now)?.kind !== "going";
+): boolean => probe.confirm === true || probed(probe, runs, now)?.kind !== "going";
 
 /** A tip's `queue` run and verdict, asking for the jobs' records only for a cancelled run. */
 const judge = async (forgejo: Forgejo, sha: string): Promise<Judged> => {
   const run = queueRun(await forgejo.runs(sha));
   const statuses = run?.status === "cancelled" ? await forgejo.statuses(sha) : [];
   return { verdict: stackVerdict(run, statuses), run };
+};
+
+/**
+ * Makes sure this clone has the commits the shared state names: every
+ * waiting entry's, which a move replays (`haveCommits`' needed), and, as far
+ * as Forgejo still serves them, those of the entries that left it and of the
+ * stacks, which blame and --status read.  Another machine may have joined or
+ * built any of them.  Without `wanted`, the waiting entries' alone.
+ */
+const haveStateCommits = (main: string, s: State, wanted = true): void => {
+  const own = (e: Entry) => [
+    e.base,
+    e.vetted,
+    ...(e.newer === undefined ? [] : [e.newer.base, e.newer.vetted]),
+  ];
+  haveCommits(
+    main,
+    s.entries.filter((e) => e.outcome === undefined).flatMap(own),
+    wanted
+      ? [
+          ...s.entries.filter((e) => e.outcome !== undefined).flatMap(own),
+          ...s.stacks.flatMap((st) => [st.sha, ...st.tips]),
+          ...s.entries.flatMap((e) => (e.outcome?.kind === "ejected" ? [e.outcome.sha] : [])),
+        ]
+      : [],
+  );
 };
 
 /** Anything else that went wrong moving the queue, such as git failing: no one can tell whether trying again helps. */
@@ -2019,12 +3205,15 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
       if (next === undefined) throw new Error("forgejo has no next");
       const queueTip = heads.get(QUEUE);
       haveCommit(main, next);
+      // The ones a move needs only: the rest are fetched after the write.
+      haveStateCommits(main, s, false);
       const now = d.now();
       const settled = settle(s, {
         now,
         alive: d.alive,
         onNext: (sha) => isAncestor(main, sha, next),
         alone: (e) => replay(next, e, main),
+        holds: (ancestor, sha) => isAncestor(main, ancestor, sha),
       });
       let state = settled.state;
       const lines = [...settled.lines];
@@ -2037,23 +3226,45 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
           .split("\n")
           .map((f) => `${f} (${lastChanged(main, next, f, now)})`)
           .join("; ")}; next's tip: ${lastChanged(main, next, ".", now)}`;
-      const plan = async () => {
-        const waiting = state.entries.filter((e) => e.outcome === undefined);
+      /**
+       * Whether `tip`, on queue, is no stack this queue pushed: none the
+       * state holds, nor one its log of the last day says it pushed, as a
+       * stack the state dropped once its entries left may still be running.
+       */
+      const foreign = (tip: string): boolean =>
+        !state.stacks.some((st) => st.sha === tip) &&
+        !history(main, now, 24 * 60 * 60_000).some((c) =>
+          c.lines.some((l) => l.startsWith(`push ${short(tip)} to queue`)),
+        );
+      const plan = async (): Promise<Planned> => {
+        const ordered = stackOrder(state);
+        const waiting = ordered.filter((e) => e.outcome === undefined);
         const skipped: Array<Entry> = [];
-        const prefixes = stackOf(next, waiting, (onto, e) => replay(onto, e, main), {
-          skipped,
-        });
+        // A red stack's search, while it lasts, is made of its suspects alone (`searchOf`).
+        const search = searchOf(state, (sha) => sha !== next && isAncestor(main, next, sha));
+        const prefixes = stackOf(
+          next,
+          ordered,
+          (onto, e) => replay(onto, e, main),
+          (e) => isQueueCode(changedFiles(main, e), landCode(main)),
+          { skipped, ...(search === undefined ? {} : { search }) },
+        );
         for (const sha of [
           ...prefixes.map((p) => p.sha),
           ...(queueTip === undefined ? [] : [queueTip]),
         ])
           if (!judged.has(sha)) judged.set(sha, await judge(d.forgejo, sha));
-        // Each red prefix's run is recorded once, with who its failing tests point at.
-        for (const p of prefixes) {
+        // Each red prefix's run is recorded once, with who its failing tests
+        // point at; so is the run of the stack `queue` holds when the order
+        // changed under it, which no prefix is any more (`View.stale`).
+        const held = state.stacks.find(
+          (st) =>
+            st.sha === queueTip && st.ids.length > 0 && !prefixes.some((p) => p.sha === st.sha),
+        );
+        for (const p of [...prefixes, ...(held === undefined ? [] : [held])]) {
           const run = judged.get(p.sha)?.run;
           if (judged.get(p.sha)?.verdict !== "red" || run === undefined) continue;
-          // Once per stack, but for the run dispatched again after a
-          // confirmation: until it shows, the newest run is the one noted.
+          // Until a rerun shows, the newest run is the one already noted.
           const here = state.stacks.find((st) => st.sha === p.sha);
           const known = here?.failed;
           // A record an older land wrote has no run: it is the one run's, unless a rerun is recorded.
@@ -2069,10 +3280,25 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
             p,
             { link: run.html_url, failures, run: run.id },
             explain(main, state, next, red, now).lines,
+            (id, file) => {
+              const e = state.entries.find((x) => x.id === id);
+              try {
+                return (
+                  e === undefined ||
+                  changedFiles(main, e).some((f) => reaches(treeAt(main, p.sha), file, f))
+                );
+              } catch {
+                // Unknown, so it may: it stays in the search.
+                return true;
+              }
+            },
           );
           state = n.state;
           lines.push(...n.lines);
         }
+        // A red just noted that cleared entries starts its search on this move.
+        if (search === undefined && searchOf(state, (sha) => prefixes.some((p) => p.sha === sha)))
+          return plan();
         // The runs of each probed red stack's tips, which its failing test ran alone on.
         const probeRuns = probeRunsOf;
         probeRuns.clear();
@@ -2119,7 +3345,7 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
             try {
               const changed = state.entries
                 .filter((e) => ids.includes(e.id))
-                .flatMap((e) => changedFiles(main, e));
+                .flatMap((e) => ownFiles(main, state, e));
               return (
                 mayBeFlake(red.failures, changed) &&
                 !explain(main, state, next, red, now).held.includes(entry.branch)
@@ -2128,6 +3354,13 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
               return false;
             }
           },
+          ...(state.stopped?.held === true ? { held: state.stopped.why } : {}),
+          ...(queueTip !== undefined && foreign(queueTip) ? { foreignTip: true as const } : {}),
+          reds: leftReds(
+            state,
+            prefixes.map((p) => p.sha),
+            (sha) => sha !== next && isAncestor(main, next, sha),
+          ),
           parkedEntries: skipped.flatMap((e) =>
             e.parked === undefined
               ? []
@@ -2141,11 +3374,13 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
                 ],
           ),
           culprit: (sha) => {
-            const p = prefixes.find((x) => x.sha === sha);
+            const p =
+              prefixes.find((x) => x.sha === sha) ?? state.stacks.find((x) => x.sha === sha);
             const red = p === undefined ? undefined : redOf(p);
             if (red === undefined || red.ids.length < 2) return undefined;
             const { sole, aloneFirst } = explain(main, state, next, red, now);
             if (sole === undefined || !red.ids.includes(sole.id)) return undefined;
+            if (!waiting.some((e) => e.id === sole.id)) return undefined;
             return aloneFirst ? { ...sole, aloneFirst: true as const } : sole;
           },
           probe: (sha): Probe | undefined => {
@@ -2159,10 +3394,8 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
             const { unexplained, aloneFirst } = explain(main, state, next, red, now);
             if (lone && !unexplained) return undefined;
             const probe = state.stacks.find((x) => x.sha === sha)?.probe;
-            // A slow test passes alone, so no run of it on each tip finds an entry
-            // for it; any other red is searched, whatever ran alone before it.
-            if (headroomRed(red.failures) !== undefined) return undefined;
-            if (probe === undefined || probe.confirm === true) {
+            // A run again for no verdict ran nothing alone on the tips.
+            if (probe === undefined || probe.confirm === true || probe.noVerdict !== undefined) {
               const start = searchStart(red.failures, state.stacks, sha);
               return start?.kind === "start"
                 ? {
@@ -2177,38 +3410,28 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
             if (said === undefined || said.kind === "going" || said.kind === "green") return said;
             if (said.kind === "next")
               return { kind: "next", file: probe.file, who: whoNext(probe.file) };
-            const id = prefixes[said.count - 1]?.ids.at(-1);
+            const id = foundBy(prefixes, said.count, search);
             return id === undefined ? undefined : { kind: "found", id, file: probe.file };
           },
-          confirm: (sha): Confirm | undefined => {
+          hung: (sha, files) => {
             const p = prefixes.find((x) => x.sha === sha);
-            const red = p === undefined ? undefined : redOf(p);
-            const slow = red === undefined ? undefined : headroomRed(red.failures);
-            if (slow === undefined || red === undefined || !runsAlone(slow.file, slow.runner))
-              return undefined;
-            // A file one entry changed is that entry's to make fast under a
-            // queue run's load, which a run alone on a quiet runner is not:
-            // it is blamed at once, as any failing test is.
-            if (explain(main, state, next, red, now).sole !== undefined) return undefined;
-            const probe = state.stacks.find((x) => x.sha === sha)?.probe;
-            if (probe === undefined) return { kind: "start", ...slow };
-            // Another kind of probe ran on this stack: not this one's to read.
-            if (probe.confirm !== true) return undefined;
-            const said = confirmed(
-              probe,
-              (tip) => probeRuns.get(`${tip} ${probe.at}`) ?? "none",
-              now,
-            );
-            if (said === "going") return { kind: "going" };
-            return said === "quiet" ? { kind: "cleared" } : { kind: "confirmed" };
+            return p === undefined ? undefined : hungOn(main, state, p, files);
           },
           brokenOnNext: (sha) => {
-            const p = prefixes.find((x) => x.sha === sha);
+            const p =
+              prefixes.find((x) => x.sha === sha) ?? state.stacks.find((x) => x.sha === sha);
             const red = p === undefined ? undefined : redOf(p);
             return red === undefined ? undefined : explain(main, state, next, red, now).broken;
           },
           now,
         });
+        // A stop ends the search: what it asks for, a fix landed --front, stacks as usual.
+        if (action.kind === "stop" && search !== undefined) {
+          const ended = endSearch(state, search.red.sha);
+          state = ended.state;
+          lines.push(...ended.lines);
+          return plan();
+        }
         return { waiting, prefixes, action, redOf };
       };
       let planned = await plan();
@@ -2238,19 +3461,25 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
       const { waiting, prefixes, action, redOf } = planned;
       let ejection: Ejection | undefined;
       if (action.kind === "eject" || action.kind === "park") {
-        const first = prefixes[(action.kind === "eject" ? (action.count ?? 1) : 1) - 1];
-        const run = first === undefined ? undefined : judged.get(first.sha)?.run;
+        const first =
+          action.kind === "eject" && action.sha !== undefined
+            ? state.stacks.find((st) => st.sha === action.sha)
+            : prefixes[(action.kind === "eject" ? (action.count ?? 1) : 1) - 1];
+        const link =
+          first === undefined
+            ? undefined
+            : (judged.get(first.sha)?.run?.html_url ?? failedOf(first.sha)?.link);
         const entry = waiting.find(
           (e) => e.id === (action.kind === "eject" ? (action.id ?? first?.ids[0]) : first?.ids[0]),
         );
-        if (first !== undefined && run !== undefined && entry !== undefined) {
+        if (first !== undefined && link !== undefined && entry !== undefined) {
           const failures = failedOf(first.sha)?.failures ?? [];
           ejection = {
-            link: run.html_url,
+            link,
             failures,
             flake:
               !(action.kind === "eject" && action.alone === true) &&
-              mayBeFlake(failures, changedFiles(main, entry)) &&
+              mayBeFlake(failures, ownFiles(main, state, entry)) &&
               !(() => {
                 const said = explain(
                   main,
@@ -2277,6 +3506,29 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
                 ...explain(main, state, next, red, now).lines,
               ],
             };
+      // A passed stack, every entry of it still waiting (a stack of none,
+      // such as a run held by hand, leaves no entry behind), that this push
+      // leaves behind: `stackOrder` keeps it first, so this says what broke
+      // that, as a green run with no advance is never silent.
+      const passedAside =
+        action.kind === "push" &&
+        queueTip !== undefined &&
+        judged.get(queueTip)?.verdict === "passed" &&
+        !prefixes.some((p) => p.sha === queueTip)
+          ? state.stacks.find(
+              (st) =>
+                st.sha === queueTip &&
+                st.ids.length > 0 &&
+                st.ids.every((id) => waiting.some((e) => e.id === id)),
+            )
+          : undefined;
+      if (passedAside !== undefined) {
+        const named = (ids: ReadonlyArray<number>) =>
+          ids.map((id) => state.entries.find((e) => e.id === id)?.branch ?? `#${id}`).join(", ");
+        lines.push(
+          `${short(queueTip)} (${named(passedAside.ids)}) passed on queue, but its entries no longer make a prefix of the waiting ones (${named(prefixes.at(-1)?.ids ?? [])}), so next doesn't move to it: ${judged.get(queueTip ?? "")?.run?.html_url ?? "its run"}`,
+        );
+      }
       const advanceTo = action.kind === "advance" ? prefixes[action.count - 1] : undefined;
       const linked = advanceTo?.sha ?? (action.kind === "wait" ? action.sha : undefined);
       const link = linked === undefined ? undefined : judged.get(linked)?.run?.html_url;
@@ -2312,6 +3564,13 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
     }),
   );
   if (t.written) d.trace?.(`wrote the state: ${t.result.action.kind}`);
+  // What blame and --status read beyond the move's own commits, fetched after
+  // the write, so fetching never holds a write open while other machines write.
+  try {
+    haveStateCommits(main, t.state);
+  } catch {
+    // Out of reach, or gone from Forgejo: the next move asks again.
+  }
   const { action, prefixes, judged, next, queueTip, red, listed, abandoned } = t.result;
   // Besides the probes that ended, the probe branches on Forgejo that the state
   // written names no more: a search took the place of a run alone, a write
@@ -2328,7 +3587,14 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
   const ended = [
     ...new Set([...t.result.ended, ...listed.filter((b) => !named.has(b)), ...abandoned]),
   ];
-  const moved = { state: t.state, action, prefixes, judged, ...(red === undefined ? {} : { red }) };
+  const moved = {
+    state: t.state,
+    action,
+    prefixes,
+    judged,
+    next,
+    ...(red === undefined ? {} : { red }),
+  };
   const tip = (count: number): string => prefixes[count - 1]?.sha ?? "";
   if (action.kind === "advance") {
     d.trace?.("before pushing next");
@@ -2345,11 +3611,19 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
     d.trace?.("before pushing queue");
     const refused = await surely(() => push(main, tip(action.count), QUEUE, queueTip ?? null));
     d.trace?.("after pushing queue");
-    if (
-      refused !== undefined &&
-      (await surely(() => remoteHeads(main, [QUEUE]).get(QUEUE))) === queueTip
-    )
-      return { ...moved, refused: `Forgejo refused the push to queue: ${refused}` };
+    if (refused !== undefined) {
+      const holder = await surely(() => remoteHeads(main, [QUEUE]).get(QUEUE));
+      if (holder === queueTip)
+        return { ...moved, refused: `Forgejo refused the push to queue: ${refused}` };
+      // Another driver's push came first: no run of this stack is coming.
+      if (holder !== undefined && holder !== tip(action.count))
+        await surely(() =>
+          transact(main, d.now, d.sleep, (s) => ({
+            ...lostPush(s, tip(action.count), holder),
+            result: undefined,
+          })),
+        );
+    }
   } else if (action.kind === "dispatch" || action.kind === "rerun") {
     d.trace?.("before dispatching");
     await surely(() => d.forgejo.dispatch(WORKFLOW, QUEUE));
@@ -2358,13 +3632,8 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
     // Each tip on a branch of its own, the failing test dispatched on it.  A
     // tip that can't be started shows no run, which `probed` gives up on.
     const at = t.state.stacks.find((st) => st.sha === tip(action.count))?.probe?.at ?? 0;
-    // A confirmation runs on the one tip that was red, the others on each.
     const tips =
-      action.confirm !== undefined
-        ? [tip(action.count)]
-        : action.controlOnly === true
-          ? []
-          : prefixes.slice(0, action.count).map((p) => p.sha);
+      action.controlOnly === true ? [] : prefixes.slice(0, action.count).map((p) => p.sha);
     // Next's own tip, the control, first: it names no entry, and a failure of
     // it makes the tips' runs worthless.  Then the whole stack's tip, which
     // decides, a Windows runner taking them in turn.  No run carries a
@@ -2376,19 +3645,10 @@ const moveOnce = async (main: string, d: LandDeps): Promise<Moved> => {
         const refused = push(main, sha, probeBranch(sha, at));
         if (refused === undefined)
           await d.forgejo.dispatch(PROBE_WORKFLOW, probeBranch(sha, at), {
-            runner: action.confirm?.runner ?? action.runner ?? "docker",
+            runner: probeLabel(action.runner ?? "docker"),
             file: action.file,
-            ...(action.confirm === undefined
-              ? // The daemon on Electron, as the gate runs it on Windows.
-                action.runner === undefined
-                ? {}
-                : { runtime: "electron" }
-              : {
-                  headroom: "alone",
-                  tests: JSON.stringify(action.confirm.tests),
-                  // What the gate's job ran the daemon on.
-                  runtime: action.confirm.runtime,
-                }),
+            ...(action.runtime === undefined ? {} : { runtime: action.runtime }),
+            ...(action.suite === true ? { like: "suite" } : {}),
           });
       } catch {
         // Nothing waits for a probe that did not start: the search halves.
@@ -2418,107 +3678,102 @@ const endProbes = (main: string, branches: ReadonlyArray<string>): void => {
   }
 };
 
-/** What a caller prints of a move; printed when it differs from the last. */
-const describe = (m: Moved, mine: number | undefined): string => {
+/**
+ * How a waiting entry joined `--after` a branch whose newest entry left the
+ * queue unlanded waits (queue/decide.ts, `leftParent`), with the command that
+ * frees it; undefined for any other entry.
+ */
+const heldForParent = (entries: ReadonlyArray<Entry>, e: Entry): string | undefined => {
+  const p = leftParent(entries, e);
+  return p?.outcome === undefined
+    ? undefined
+    : `out of stacks until ${p.branch} joins again: ${p.branch}'s entry left the queue without landing (${p.outcome.kind}); pnpm land ${p.branch} lands it again`;
+};
+
+/** What a driver prints of a move; printed when it differs from the last. */
+const describe = (m: Moved): string => {
   const waiting = m.state.entries.filter((e) => e.outcome === undefined);
   const branches = (p: Prefix | undefined) =>
     (p?.ids ?? []).map((id) => waiting.find((e) => e.id === id)?.branch ?? `#${id}`).join(", ");
+  /** Entry `id`'s branch, whether it waits or has left: an ejection names one that just left. */
+  const branchOf = (id: number) => m.state.entries.find((e) => e.id === id)?.branch ?? `#${id}`;
   const red = m.prefixes.findIndex((p) => m.judged.get(p.sha)?.verdict === "red") + 1;
   const searching =
     red > 1 ? `; ${short(m.prefixes[red - 1]?.sha)}, the first ${red}, failed: searching` : "";
-  const place =
-    mine === undefined
-      ? ""
-      : `place ${lineup(m.state).findIndex((e) => e.id === mine) + 1} of ${waiting.length}: `;
   const a = m.action;
   const p = (count: number) => m.prefixes[count - 1];
   switch (a.kind) {
     case "idle":
-      return `${place}no entry waits`;
+      return `no entry waits`;
     case "advance":
-      return `${place}${short(p(a.count)?.sha)} (${branches(p(a.count))}) passed on queue: next moves to it`;
+      return `${short(p(a.count)?.sha)} (${branches(p(a.count))}) passed on queue: next moves to it`;
     case "eject":
+      if (a.sha !== undefined) {
+        const st = m.state.stacks.find((x) => x.sha === a.sha);
+        const all = (st?.ids ?? []).map(branchOf).join(", ");
+        const only = a.through === true ? "imports code that only" : "only";
+        return `${short(a.sha)} (${all}) failed on queue in ${(a.blame ?? []).join(", ")}, which ${only} ${a.id === undefined ? "one branch" : branchOf(a.id)} changed; the queue's order changed since, but its commit is the same: ejecting it on blame`;
+      }
       if (a.alone === true && a.blame !== undefined)
-        return `${place}${short(p(a.count ?? 1)?.sha)} (${branches(p(a.count ?? 1))}) failed on queue in ${a.blame.join(", ")}, which fails alone on the tip of ${waiting.find((e) => e.id === a.id)?.branch ?? "one branch"} and passes alone on the one before it: ejecting it on blame, with no search`;
+        return `${short(p(a.count ?? 1)?.sha)} (${branches(p(a.count ?? 1))}) failed on queue in ${a.blame.join(", ")}, which fails alone on the tip of ${waiting.find((e) => e.id === a.id)?.branch ?? "one branch"} and passes alone on the one before it: ejecting it on blame, with no search`;
       return a.blame === undefined
-        ? `${place}${short(p(1)?.sha)} (${branches(p(1))}) failed on queue: ejecting its first branch`
-        : `${place}${short(p(a.count ?? 1)?.sha)} (${branches(p(a.count ?? 1))}) failed on queue in ${a.blame.join(", ")}, which ${a.through === true ? "imports code that only" : "only"} ${waiting.find((e) => e.id === a.id)?.branch ?? "one branch"} changed: ejecting it on blame, with no search`;
+        ? `${short(p(1)?.sha)} (${branches(p(1))}) failed on queue: ejecting its first branch`
+        : `${short(p(a.count ?? 1)?.sha)} (${branches(p(a.count ?? 1))}) failed on queue in ${a.blame.join(", ")}, which ${a.through === true ? "imports code that only" : "only"} ${waiting.find((e) => e.id === a.id)?.branch ?? "one branch"} changed: ejecting it on blame, with no search`;
     case "park":
-      return `${place}${short(p(1)?.sha)} (${branches(p(1))}) failed on queue in tests no branch of it changed: parking its first branch until next moves`;
+      return `${short(p(1)?.sha)} (${branches(p(1))}) failed on queue in tests no branch of it changed: parking its first branch until next moves`;
     case "parked":
-      return `${place}waiting for next to move: ${waiting
+      return `waiting for next to move: ${waiting
         .filter((e) => e.parked !== undefined)
         .map((e) => e.branch)
         .join(", ")} parked after a red no branch caused`;
     case "push":
-      return `${place}testing ${short(p(a.count)?.sha)} (${branches(p(a.count))}) on queue${searching}`;
+      return `testing ${short(p(a.count)?.sha)} (${branches(p(a.count))}) on queue${searching}`;
     case "probe":
       if (a.controlOnly === true)
-        return `${place}${short(p(a.count)?.sha)} (${branches(p(a.count))}) failed in ${fileList(a.file)}, which none of its entries changed: running it alone${a.runner === undefined ? "" : ` on ${a.runner}`} on next's tip first, to tell whether next itself is red before ejecting anyone for it`;
-      return a.confirm === undefined
-        ? `${place}${short(p(a.count)?.sha)} (${branches(p(a.count))}) failed in ${fileList(a.file)}: running it alone${a.runner === undefined ? "" : ` on ${a.runner}`} on each tip${a.base === undefined ? "" : " and on next's"}, to find the entry that breaks it${searching}`
-        : `${place}${short(p(a.count)?.sha)} (${branches(p(a.count))}) failed only on the headroom rule, in ${a.file}: running it alone on ${a.confirm.runner} to see whether it is still past 40% of its limit there before ejecting anyone${searching}`;
+        return `${short(p(a.count)?.sha)} (${branches(p(a.count))}) failed in ${fileList(a.file)}, which none of its entries changed: running it alone${a.runner === undefined ? "" : ` on ${a.runner}`} on next's tip first, to tell whether next itself is red before ejecting anyone for it`;
+      return `${short(p(a.count)?.sha)} (${branches(p(a.count))}) failed in ${fileList(a.file)}: running it alone${a.runner === undefined ? "" : ` on ${a.runner}`} on each tip${a.base === undefined ? "" : " and on next's"}, to find the entry that breaks it${searching}`;
     case "rerun":
-      return a.alone === true
-        ? `${place}${short(p(a.count)?.sha)} (${branches(p(a.count))}) failed in a test that passed alone on its own tip: no entry breaks it, so ejecting no one and dispatching check.yml on queue for it again, once`
-        : `${place}${short(p(a.count)?.sha)} (${branches(p(a.count))}) failed only on the headroom rule, and its slow test ran quiet alone: it was a loaded run, so ejecting no one and dispatching check.yml on queue for it again`;
+      if (a.unnamed === true)
+        return `${short(p(a.count)?.sha)} (${branches(p(a.count))}) failed with no failing test named (cut short, or its runners lost), which says nothing of any branch: ejecting no one and dispatching check.yml on queue for it again, once`;
+      return `${short(p(a.count)?.sha)} (${branches(p(a.count))}) failed in a test that passed alone on its own tip: no entry breaks it, so ejecting no one and dispatching check.yml on queue for it again, once`;
     case "dispatch":
-      return `${place}no run of ${short(p(a.count)?.sha)} showed: dispatching check.yml on queue`;
+      return `no run of ${short(p(a.count)?.sha)} showed: dispatching check.yml on queue`;
     case "wait": {
       const run = m.judged.get(a.sha)?.run;
       const pr = m.prefixes.find((x) => x.sha === a.sha);
       const what = pr === undefined ? "" : ` (${branches(pr)})`;
       if (a.probing === true)
-        return `${place}waiting for the failing test of ${short(a.sha)}${what}, run alone on each tip and on next's${searching}`;
-      return `${place}waiting for the run of ${short(a.sha)}${what} on queue${run === undefined ? "" : `: ${run.html_url}`}${searching}`;
+        return `waiting for the failing test of ${short(a.sha)}${what}, run alone on each tip and on next's${searching}`;
+      return `waiting for the run of ${short(a.sha)}${what} on queue${run === undefined ? "" : `: ${run.html_url}`}${searching}`;
     }
     case "stop":
-      return `${place}the queue stopped: ${a.why}`;
+      return `the queue stopped: ${a.why}`;
+    case "held":
+      return `the queue is held: ${a.why}`;
   }
 };
 
 /**
- * Moves the queue again and again: until entry `mine` leaves it (the entry
- * is the result), or, with no entry of its own, until no entry waits (exit
- * 0); or until it can't go on (the exit code).  A caller that gives up
- * while its entry waits leaves the entry in the queue, as it says.
+ * A driver's moves of the queue, one after another, until no entry waits
+ * (exit 0), waiting out a held queue; or until it can't go on: 2 for a
+ * stopped queue (a person must act) or Forgejo out of reach 30 minutes, 5
+ * for a push Forgejo refused, 3 for a state of another version.  Moves that break (`Broken`) are settled by `settleBroken`, so
+ * neither one entry that breaks every move nor an error that is no entry's
+ * holds the queue up or empties it.  `each` is told
+ * of every move, and true from it ends the moves (exit 0); a throw from it
+ * is said and the driver goes on.
  */
-const follow = async (
-  main: string,
-  d: LandDeps,
-  mine: number | undefined,
-  branch: string | undefined,
-  /** When a caller following `branch`'s entry gives up, STILL_WAITING, the entry staying. */
-  limit?: { readonly until: number; readonly branch: string },
-): Promise<{ readonly entry: Entry } | { readonly code: number }> => {
+const follow = async (main: string, d: LandDeps, each: (m: Moved) => boolean): Promise<number> => {
   const stays =
-    branch === undefined
-      ? "the waiting entries stay in the queue: run pnpm land to move it again"
-      : `${branch}'s entry stays in the queue and lands with whoever moves it next: run pnpm land ${branch} again to follow it`;
-  /** Gives up with `code`, the entry staying in the queue. */
-  const leave = (code: number, why: string) => {
+    "the waiting entries stay in the queue: the next pnpm land command starts a driver again";
+  const leave = (code: number, why: string): number => {
     d.err(`${why}: ${stays}`);
-    return { code };
-  };
-  /**
-   * Sleeps until the next look, or gives up with STILL_WAITING once `limit`
-   * has passed.  Asked only before a sleep: a move that skips it, such as
-   * an advance that the next move's settle records as the landing, is
-   * never cut off before that.
-   */
-  const pause = async (): Promise<{ readonly code: number } | undefined> => {
-    if (limit === undefined || d.now() < limit.until) {
-      await d.sleep(d.pollMs);
-      return undefined;
-    }
-    d.err(
-      `still waiting in the queue: follow it with pnpm land --wait ${limit.branch}.  ${limit.branch}'s entry stays and lands without this caller; this caller stops after ${FOLLOW_MS / 60_000} minutes, before an agent's 2-hour background limit would end it`,
-    );
-    return { code: STILL_WAITING };
+    return code;
   };
   const outage = outageClock(d.now);
   let said = "";
   let last = "";
+  let brokeWith: Strikes | undefined;
   const told = new Set<string>();
   for (;;) {
     let m: Moved;
@@ -2526,6 +3781,7 @@ const follow = async (
       m = await moveOnce(main, d);
       if (outage.down()) d.out("Forgejo answers again");
       outage.answered();
+      brokeWith = undefined;
     } catch (e) {
       if (e instanceof OutOfReach) {
         const first = !outage.down();
@@ -2538,88 +3794,51 @@ const follow = async (
           d.err(
             `Forgejo is out of reach; trying again for ${OUTAGE_MS / 60_000} minutes: ${e.message}`,
           );
-        const gaveUp = await pause();
-        if (gaveUp !== undefined) return gaveUp;
+        await d.sleep(d.pollMs);
         continue;
       }
       if (e instanceof Refused) return leave(NO_VERDICT, `no verdict: ${e.message}`);
       if (e instanceof VersionMismatch) {
         d.err(`refused: ${e.message}`);
-        return { code: REFUSED };
+        return REFUSED;
       }
-      if (e instanceof Broken) {
-        // An entry that breaks every move must not hold up the queue for good:
-        // its caller withdraws it unless a stack holds it.
-        if (branch === undefined) {
-          d.err(
-            `no verdict: ${e.message}: the waiting entries stay in the queue: run pnpm land again once that is fixed`,
-          );
-          return { code: NO_VERDICT };
-        }
-        // Only an entry this process is still the caller of: a newer land
-        // that took it over, or an end it already reached, is none of its business.
-        type Fate = "withdrawn" | "in a stack" | "not its entry" | "write failed";
-        let fate: Fate = "not its entry";
-        if (mine !== undefined) {
-          const id = mine;
-          try {
-            const t = await transact<Fate>(main, d.now, d.sleep, (s) => {
-              const x = s.entries.find((y) => y.id === id && y.outcome === undefined);
-              if (x === undefined || x.caller.pid !== d.self.pid || x.caller.start !== d.self.start)
-                return { state: s, lines: [], result: "not its entry" };
-              if (staked(s, id)) return { state: s, lines: [], result: "in a stack" };
-              return { ...withdrawUnstaked(s, id, d.now(), "broken"), result: "withdrawn" };
-            });
-            fate = t.result;
-            if (t.written) d.trace?.("wrote the state: withdrawn");
-          } catch (w) {
-            fate = "write failed";
-            d.err(`withdrawing the entry failed: ${(w as Error).message.trim()}`);
-          }
-        }
-        const says: Record<Fate, string> = {
-          withdrawn: `${branch}'s entry is withdrawn, so it can't hold up the queue: land it again once that is fixed`,
-          "in a stack": `${branch}'s entry is in a stack, so it stays in the queue: land it again once that is fixed`,
-          "not its entry": `${branch}'s entry is no longer this landing's (taken over or ended): this one leaves it alone`,
-          "write failed": `${branch}'s entry stays in the queue: pnpm land --withdraw ${branch} withdraws it`,
-        };
-        d.err(`no verdict: ${e.message}: ${says[fate]}`);
-        return { code: NO_VERDICT };
-      }
-      throw e;
+      if (!(e instanceof Broken)) throw e;
+      if (errorKind(e.message) !== brokeWith?.kind)
+        d.err(`a move of the queue broke: ${e.message}`);
+      brokeWith = await settleBroken(main, d, e.message, brokeWith);
+      await d.sleep(d.pollMs);
+      continue;
+    }
+    try {
+      if (each(m)) return LANDED;
+    } catch (e) {
+      d.err(`after a move: ${(e as Error).message.trim()}: the driver goes on`);
     }
     if (m.refused !== undefined) return leave(PUSH_REFUSED, m.refused);
-    // A red run is told, once, to the callers of its stack and to drivers.
-    if (
-      m.red !== undefined &&
-      !told.has(m.red.sha) &&
-      (mine === undefined || m.red.ids.includes(mine))
-    ) {
+    // A red run is told once.
+    if (m.red !== undefined && !told.has(m.red.sha)) {
       told.add(m.red.sha);
       for (const l of m.red.lines) d.out(l);
     }
-    if (mine !== undefined) {
-      const took = m.state.entries.find((x) => x.took === mine);
-      if (took !== undefined) mine = took.id;
-      const e = m.state.entries.find((x) => x.id === mine);
-      if (e === undefined) {
-        d.err(
-          `a newer pnpm land ${branch} put the branch's newer commit in this entry's place, and follows it now`,
-        );
-        return { code: NO_VERDICT };
-      }
-      if (e.outcome !== undefined) return { entry: e };
-    } else if (m.action.kind === "idle") {
-      d.out("no entry waits in the queue");
-      return { code: LANDED };
+    if (m.action.kind === "idle") {
+      const held = m.state.entries.flatMap((e) => {
+        const why = e.outcome === undefined ? heldForParent(m.state.entries, e) : undefined;
+        return why === undefined ? [] : [`${e.branch} is ${why}`];
+      });
+      d.out(
+        held.length === 0
+          ? "no entry waits in the queue"
+          : `no entry the queue can stack waits: ${held.join("; ")}`,
+      );
+      return LANDED;
     }
-    if (m.action.kind === "stop" && (mine === undefined || concerns(m.action, mine))) {
+    if (m.action.kind === "stop") {
       d.err(
         `the queue stopped: ${m.action.why}: ${stays}; pnpm land --status shows it, and while it is stopped pnpm land --withdraw <branch> takes a branch known to cause it out of its stack`,
       );
-      return { code: NO_VERDICT };
+      return NO_VERDICT;
     }
-    const line = describe(m, mine);
+    const line = describe(m);
     if (line !== said) d.out(line);
     said = line;
     // A `next` move or an ejection changes what the next move sees at once;
@@ -2628,11 +3847,125 @@ const follow = async (
     if (
       (m.action.kind !== "advance" && m.action.kind !== "eject" && m.action.kind !== "park") ||
       key === last
-    ) {
-      const gaveUp = await pause();
-      if (gaveUp !== undefined) return gaveUp;
-    }
+    )
+      await d.sleep(d.pollMs);
     last = key;
+  }
+};
+
+/** How many moves in a row, with the same entry first in line, break with the same error before the driver withdraws that entry. */
+const BROKEN_MOVES = 3;
+
+/** How many moves in a row, whatever their errors, break before the driver holds the queue. */
+const BROKEN_ANY = 5;
+
+/**
+ * `why` with what changes from one try to the next blanked: absolute paths,
+ * hex runs of 7 or more characters, such as a sha, and numbers, such as a
+ * pid; so the same failure counts as the same error each time.
+ */
+const errorKind = (why: string): string =>
+  why
+    .replace(/(?<![\w.])(?:[A-Za-z]:)?[\\/][^\s'"():]+/g, "<path>")
+    .replace(/\b[0-9a-f]{7,}\b/gi, "<hex>")
+    .replace(/\d+/g, "<n>");
+
+/**
+ * The moves in a row that broke: `inRow` of them whatever their errors, the
+ * last `count` with the same error (`kind`, by `errorKind`) and entry
+ * `first` first in line.
+ */
+interface Strikes {
+  readonly kind: string;
+  readonly first: number;
+  readonly count: number;
+  readonly inRow: number;
+}
+
+/**
+ * After a move broke with `why`, `before` being the moves before it that
+ * broke in a row: returns those moves with this one.  The error is the
+ * entry first in line's once `BROKEN_MOVES` moves broke with it first, and
+ * withdraws it; when a stack holds that entry, or the error is no entry's
+ * because it outlasted a change of the entry first in line (a withdrawal
+ * that didn't clear it included), it holds the queue with `why` instead, and
+ * `--go` lets it move again.  `BROKEN_ANY` moves in a row that break, their
+ * errors differing, hold it too.  A held queue counts nothing.  A write that
+ * fails is said; the next move tries again.
+ */
+const settleBroken = async (
+  main: string,
+  d: LandDeps,
+  why: string,
+  before: Strikes | undefined,
+): Promise<Strikes | undefined> => {
+  const held = "so the queue is held until a person fixes it and runs pnpm land --go";
+  try {
+    const t = await transact(
+      main,
+      d.now,
+      d.sleep,
+      (s): Change<{ readonly said: string; readonly strikes: Strikes | undefined }> => {
+        const first = lineup(s)[0];
+        if (first === undefined || s.stopped?.held === true)
+          return { state: s, lines: [], result: { said: "", strikes: undefined } };
+        const kind = errorKind(why);
+        const again = before?.kind === kind;
+        if (again && before.first !== first.id)
+          return {
+            ...hold(
+              s,
+              `moves of the queue keep breaking whichever entry is first in line, so no entry is withdrawn for it: ${why}`,
+              d.now(),
+            ),
+            result: {
+              said: `the error outlasted a change of the entry first in line, so it is no entry's, ${held}`,
+              strikes: undefined,
+            },
+          };
+        const strikes = {
+          kind,
+          first: first.id,
+          count: again ? before.count + 1 : 1,
+          inRow: (before?.inRow ?? 0) + 1,
+        };
+        if (strikes.count < BROKEN_MOVES && strikes.inRow >= BROKEN_ANY)
+          return {
+            ...hold(
+              s,
+              `moves of the queue broke ${BROKEN_ANY} times in a row, with errors that differ, the last: ${why}`,
+              d.now(),
+            ),
+            result: { said: `no one error repeats, ${held}`, strikes: undefined },
+          };
+        if (strikes.count < BROKEN_MOVES)
+          return { state: s, lines: [], result: { said: "", strikes } };
+        if (!staked(s, first.id))
+          return {
+            ...withdrawUnstaked(s, first.id, d.now(), "broken", why),
+            result: {
+              said: `${first.branch}'s entry is withdrawn, so it can't hold up the queue: land it again once that is fixed`,
+              strikes,
+            },
+          };
+        return {
+          ...hold(
+            s,
+            `moves of the queue keep breaking, and ${first.branch}, first in line, is in a stack: ${why}`,
+            d.now(),
+          ),
+          result: { said: `${first.branch}'s entry is in a stack, ${held}`, strikes: undefined },
+        };
+      },
+    );
+    if (t.written) {
+      d.trace?.("wrote the state: settled a broken move");
+      d.err(t.result.said);
+    }
+    return t.result.strikes;
+  } catch (e) {
+    d.err(`settling the broken move failed: ${(e as Error).message.trim()}`);
+    return before;
   }
 };
 
@@ -2643,14 +3976,12 @@ interface Finishing {
   readonly folder: string;
   readonly main: string;
   readonly keep: boolean;
-  /** False when the branch is gone already: step 5 has nothing to do. */
+  /** False when the branch is gone already, or no clean-up is wanted: step 4 has nothing to do. */
   readonly clean?: false;
-  /** With `clean: false`, a worktree another follower left detached at the commit that joined. */
-  readonly left?: string;
 }
 
 /**
- * The exit code for how `e` left the queue, after step 5 for a landed one,
+ * The exit code for how `e` left the queue, after step 4 for a landed one,
  * whose branch is judged against the commit that joined (`e.vetted`), not
  * against a newer one the caller may hold.
  */
@@ -2660,13 +3991,11 @@ const finish = (e: Entry, f: Finishing, d: LandDeps): number => {
     case "landed":
       d.out(`next has ${f.branch} in ${short(o.next)}`);
       if (f.clean !== false) cleanUp(f, e.vetted, o.tip, d);
-      else if (f.left !== undefined) removeWorktree(f.left, f.main, d);
       d.out(`landed ${o.tip}: ${o.link}`);
       return LANDED;
     case "on-next":
       d.out(`${f.branch}'s changes were already on next: nothing to land`);
       if (f.clean !== false) cleanUp(f, e.vetted, undefined, d);
-      else if (f.left !== undefined) removeWorktree(f.left, f.main, d);
       return LANDED;
     case "conflict":
       d.err(
@@ -2674,10 +4003,8 @@ const finish = (e: Entry, f: Finishing, d: LandDeps): number => {
       );
       return CONFLICT;
     case "ejected":
-      if (o.parent !== undefined) {
-        d.err(
-          `ejected: ${f.branch} was landed after ${o.parent}, whose entry left the queue without landing (ejected, in conflict or withdrawn): once ${o.parent} lands, land ${f.branch} again, rebased on next if it carries ${o.parent}'s commits`,
-        );
+      if (o.rewritten !== undefined) {
+        d.err(`ejected: ${rebaseOn(f.branch, o.rewritten)}`);
         return EJECTED;
       }
       d.err(
@@ -2685,7 +4012,7 @@ const finish = (e: Entry, f: Finishing, d: LandDeps): number => {
           ? `ejected: the stack ${short(o.sha)}, with ${f.branch} first, failed: ${o.link}`
           : o.alone === true
             ? `ejected: the stack ${short(o.sha)} failed in ${o.blame.join(", ")}, which fails alone on ${f.branch}'s tip and passes alone on the tip before it: ${o.link}`
-            : `ejected on blame, with no search: the stack ${short(o.sha)} failed in ${o.blame.join(", ")}, and ${f.branch} is the only branch of that stack whose changes ${o.through === true ? `${o.blame.length === 1 ? "it imports" : "they import"}, directly or through other files` : `touch ${o.blame.length === 1 ? "it" : "them"}`}: ${o.link}`,
+            : `ejected on blame, with no search: the stack ${short(o.sha)} ${redIn(o.failures, o.blame)}, and ${f.branch} is the only branch of that stack whose changes ${o.through === true ? `${o.blame.length === 1 ? "it imports" : "they import"}, directly or through other files` : `touch ${o.blame.length === 1 ? "it" : "them"}`}: ${o.link}`,
       );
       for (const line of o.failures.length > 0
         ? o.failures
@@ -2694,13 +4021,13 @@ const finish = (e: Entry, f: Finishing, d: LandDeps): number => {
       {
         // Whether the branch touched each failing file tells a flake from a
         // break, so no one reruns a stack to find out.
-        const touched = new Set(changedFiles(f.main, e));
+        const touched = new Set(ownFiles(f.main, readState(f.main).state, e));
         for (const file of failingFiles(o.failures))
           d.err(
             `  ${file}: ${touched.has(file) ? `${f.branch} changes it` : `${f.branch} changes none of it`}`,
           );
       }
-      if (o.flake && o.through === undefined)
+      if (!ownEjection(o))
         d.err(`${f.branch} changes none of the failing tests' files: the failure may be a flake`);
       if (o.blame !== undefined)
         d.err(
@@ -2712,9 +4039,15 @@ const finish = (e: Entry, f: Finishing, d: LandDeps): number => {
       d.err(`A Windows run of ${f.branch} on request: ${windowsRunCommand(f.branch, f.main)}`);
       return EJECTED;
     case "withdrawn":
+      if (o.by === "check") {
+        d.err(
+          `${f.branch}'s entry was withdrawn before any stack took it: its real-tool tests on Windows refused it (the landing that ran them says why): fix them, push and land it again`,
+        );
+        return REFUSED;
+      }
       d.err(
         o.by === "broken"
-          ? `${f.branch}'s entry was withdrawn because its moves of the queue kept breaking: land it again to rejoin`
+          ? `${f.branch}'s entry was withdrawn because its moves of the queue kept breaking${o.why === undefined ? "" : `: ${o.why}`}: land it again once that is fixed`
           : `${f.branch}'s entry was withdrawn (land --withdraw): land it again to rejoin`,
       );
       return NO_VERDICT;
@@ -2724,7 +4057,7 @@ const finish = (e: Entry, f: Finishing, d: LandDeps): number => {
 };
 
 /**
- * Removes the worktree `folder` unless a process runs from it, as step 5
+ * Removes the worktree `folder` unless a process runs from it, as step 4
  * does, and says what happened; whether it is gone.
  */
 const removeWorktree = (folder: string, main: string, d: LandDeps): boolean => {
@@ -2827,12 +4160,15 @@ export const status = async (cwd: string, d: LandDeps): Promise<number> => {
     state = readState(main).state;
   } catch (e) {
     if (e instanceof VersionMismatch) {
-      const code = olderThanNext(main, d, d.now() + FOLLOW_MS, "pnpm land --status");
-      if (code !== undefined) return code;
       d.err(`refused: ${e.message}`);
       return REFUSED;
     }
     throw e;
+  }
+  try {
+    haveStateCommits(main, state);
+  } catch {
+    // Out of reach: what it shows of a red stack's blame may be short.
   }
   let heads: ReadonlyMap<string, string> | undefined;
   try {
@@ -2850,35 +4186,26 @@ export const status = async (cwd: string, d: LandDeps): Promise<number> => {
   };
   const head = (b: string) =>
     heads === undefined ? "unknown" : heads.has(b) ? short(heads.get(b)) : "none";
-  const staleNext = heads?.get("next");
-  if (staleNext !== undefined) {
-    try {
-      haveCommit(main, staleNext);
-    } catch {
-      // Not fetched: `staleBy` then can't tell, and says nothing.
-    }
-    const stale = d.staleBy(staleNext);
-    if (stale !== undefined) {
-      const code = d.rerun(staleNext, stale, d.now() + FOLLOW_MS);
-      if (code !== undefined) return code;
-      d.err(
-        `refused: this checkout's pnpm land is older than next's (${stale}), so this status may lack what next's shows, and next's couldn't be set up: run git merge --ff-only forgejo/next in this checkout, or pnpm land --status from a checkout of next`,
-      );
-      return REFUSED;
-    }
-  }
   d.out(`next ${head("next")}, queue ${head(QUEUE)}`);
   const waiting = lineup(state);
   const ids = new Set(waiting.map((e) => e.id));
   const branches = (list: ReadonlyArray<number>) =>
     list.map((id) => state.entries.find((e) => e.id === id)?.branch ?? `#${id}`).join(", ");
   const asked = askedFirst(main, d.now(), waiting);
+  // An entry whose commits can't be read here is not marked.
+  const queueCode = (e: Entry): boolean => {
+    try {
+      return isQueueCode(changedFiles(main, e), landCode(main));
+    } catch {
+      return false;
+    }
+  };
   if (waiting.length === 0) d.out("no entry waits");
   else {
     d.out("waiting:");
     waiting.forEach((e, i) =>
       d.out(
-        `  ${i + 1}. ${e.branch} ${short(e.vetted)}${e.newer === undefined ? "" : ` (then ${short(e.newer.vetted)})`}, joined ${clock(e.joined)}${e.front === true ? `, front, asked by ${asked.get(e.branch) ?? "an earlier land"}: goes ahead of the branches that joined before it once no stack's run is under way and no red stack is being searched` : ""}${e.after === undefined ? "" : `, after ${e.after}`}${e.parked === undefined ? "" : `, parked since ${clock(e.parked.at)} until next moves: ${short(e.parked.sha)} failed in ${e.parked.files.join(", ")}, which no branch of its stack changed`}, caller ${e.caller.pid} ${d.alive(e.caller) ? "running" : `gone: pnpm land ${e.branch} resumes it`}`,
+        `  ${i + 1}. ${e.branch} ${short(e.vetted)}${e.newer === undefined ? "" : ` (then ${short(e.newer.vetted)})`}, joined ${clock(e.joined)}${e.front === true ? `, front, asked by ${asked.get(e.branch) ?? "an earlier land"}: goes first once no stack's run is under way and no red stack is being searched` : ""}${e.after === undefined ? "" : `, after ${e.after}`}${((h) => (h === undefined ? "" : `, ${h}`))(heldForParent(state.entries, e))}${e.parked === undefined ? "" : `, parked since ${clock(e.parked.at)} until next moves: ${short(e.parked.sha)} failed in ${e.parked.files.join(", ")}, which no branch of its stack changed`}${queueCode(e) ? ", queue code" : ""}`,
       ),
     );
   }
@@ -2904,6 +4231,7 @@ export const status = async (cwd: string, d: LandDeps): Promise<number> => {
     for (const l of explain(main, state, next, { sha: st.sha, ids: st.ids, failures }, d.now())
       .lines)
       d.out(l);
+    for (const l of clearedLines(state, st)) d.out(l);
   };
   const queued = state.stacks.filter((st) => st.ids.some((id) => ids.has(id)));
   let inFlight: (typeof queued)[number] | undefined;
@@ -2925,13 +4253,21 @@ export const status = async (cwd: string, d: LandDeps): Promise<number> => {
       await pointed(st, j);
     }
   }
-  if (state.stopped !== undefined) d.out(`stopped: ${state.stopped.why}`);
-  if (
-    waiting.length > 0 &&
-    !waiting.some((e) => d.alive(e.caller)) &&
-    !state.drivers.some((c) => d.alive(c))
-  )
-    d.out("stalled: no live caller: run `pnpm land` to drive it");
+  if (state.stopped !== undefined)
+    d.out(
+      state.stopped.held === true
+        ? `held: ${state.stopped.why}; pnpm land --go moves it again`
+        : `stopped: ${state.stopped.why}`,
+    );
+  if (state.drivers.length === 0) d.out("drivers: none recorded");
+  else {
+    d.out("drivers:");
+    for (const c of state.drivers)
+      d.out(
+        `  ${c.host ?? HOST} pid ${c.pid}, started ${c.start ?? "at an unknown time"}: ${d.alive(c) ? "running" : "gone"}`,
+      );
+  }
+  d.out(drivenLine(ensureDriven(main, d)));
   const left = history(main, d.now(), 24 * 60 * 60_000).flatMap((c) =>
     c.lines.filter(isOutcomeLine).map((l) => `  ${clock(c.at)} ${l}`),
   );
@@ -2948,7 +4284,7 @@ export const status = async (cwd: string, d: LandDeps): Promise<number> => {
   }
   const refusals = refusalsOf(history(main, d.now(), 24 * 60 * 60_000).flatMap((c) => c.lines));
   if (refusals.length > 0) {
-    d.out("join refusals, last day:");
+    d.out("failed join checks, last day:");
     for (const r of refusals)
       d.out(
         `  ${r.branches.length >= 2 ? "triage today: " : ""}${r.test}: ${r.branches.length} branch${r.branches.length === 1 ? "" : "es"} (${r.branches.join(", ")})`,
@@ -2958,11 +4294,6 @@ export const status = async (cwd: string, d: LandDeps): Promise<number> => {
   const timer = await timerVerdicts(d);
   for (const l of screensOnNext(timer)) d.out(l);
   if (next !== undefined) for (const l of await slowForGood(main, next, d, timer)) d.out(l);
-  const leaving = await canLeaveExempt(d);
-  if (leaving.length > 0) {
-    d.out("exempt list (scripts/headroom-exempt.ts), entries that can leave it:");
-    for (const l of leaving) d.out(l);
-  }
   return 0;
 };
 
@@ -2993,50 +4324,12 @@ const askedFirst = (
 };
 
 /**
- * Each entry of the headroom exempt list whose test was under `SHARE` of its
- * limit in at least `FAILING_RUNS` of its job's latest `RECENT_RUNS` queue
- * runs (the runs' records, `recentSeen`), which is when its line can go; a
- * run whose record was cut short says nothing of a test.  None when Forgejo
- * can't say.
- */
-const canLeaveExempt = async (d: LandDeps): Promise<ReadonlyArray<string>> => {
-  const statuses = new Map<string, ReturnType<typeof d.forgejo.statuses>>();
-  const source = {
-    pushRuns: (page: number) => d.forgejo.pushRuns(page),
-    statuses: (sha: string) => {
-      const known = statuses.get(sha) ?? d.forgejo.statuses(sha);
-      statuses.set(sha, known);
-      return known;
-    },
-  };
-  const lines: Array<string> = [];
-  try {
-    for (const job of new Set(exempt.map((e) => e.job))) {
-      const recent = await recentSeen(job, source, {
-        count: RECENT_RUNS,
-        skip: new Set(),
-        failed: () => {},
-      });
-      for (const e of exempt.filter((x) => x.job === job)) {
-        const key = seenKey(e.test);
-        const under = recent.filter((r) => !r.cut && !r.keys.has(key)).length;
-        if (under >= FAILING_RUNS)
-          lines.push(
-            `  ${e.test} (${job}): can leave the exempt list: under ${SHARE * 100}% in ${under} of its job's last ${recent.length} queue runs`,
-          );
-      }
-    }
-  } catch {
-    return [];
-  }
-  return lines;
-};
-
-/**
- * The tests past `SHARE` of their limit in `FAILING_RUNS` or more of their
+ * The tests past `SHARE` of their budget in `FAILING_RUNS` or more of their
  * job's latest `RECENT_RUNS` queue runs, for each job `next`'s run recorded
- * headroom for, the exempt list's aside: no one branch made them slow, so
- * they fail no run, and each is an item for whoever last changed its file.
+ * headroom for. These tests fail no run,
+ * and each is an item for whoever last changed its file.
+ * Not one that no run saw past it since its file last changed on next:
+ * that change may have split, renamed or sped it up.
  * Each is named from those runs' headroom statuses, the most often slow
  * first, with that person; none when Forgejo can't say.
  */
@@ -3058,10 +4351,15 @@ const slowForGood = async (
             if (f !== undefined) named.set(f.test, f.file);
           }
     for (const [test, file] of named) {
-      if (exempt.some((e) => e.job === job && e.test === test)) continue;
-      // A branch's own slow test, ejected with it, leaves no file on next.
+      // A test from a branch that never landed may have no file on next.
       if (!gitOk(["cat-file", "-e", `${next}:${file}`], main)) continue;
-      const times = recent.filter((r) => r.keys.has(seenKey(test))).length;
+      const seen = recent.filter((r) => r.keys.has(seenKey(test)));
+      // Left out until a run that holds its file's last change sees it slow,
+      // as that change may have split, renamed or sped it up: an old name
+      // never comes back.  Once one does, every run that saw it counts.
+      const change = git(["log", "-1", "--format=%H", next, "--", file], main).trim();
+      if (!seen.some((r) => holds(main, r.commit, change))) continue;
+      const times = seen.length;
       if (times >= FAILING_RUNS)
         slow.push({
           times,
@@ -3082,7 +4380,7 @@ const slowForGood = async (
         await recentSeen(
           job,
           { pushRuns: (page) => d.forgejo.pushRuns(page), statuses: read },
-          { count: RECENT_RUNS, skip: new Set(), failed: () => {} },
+          { count: RECENT_RUNS, failed: () => {} },
         ),
         "queue runs",
       );
@@ -3098,12 +4396,21 @@ const slowForGood = async (
   }
   if (slow.length === 0) return [];
   return [
-    `slow for good: tests past ${SHARE * 100}% of their limit in ${FAILING_RUNS} or more of their job's last ${RECENT_RUNS} queue runs, which fails no run; each is an item for its owner, due in 3 days (CONTRIBUTING.md, Tests):`,
+    `slow for good: tests past ${SHARE * 100}% of their budget in ${FAILING_RUNS} or more of their job's last ${RECENT_RUNS} queue runs, which fails no run; each is an item for its owner, due in 3 days (CONTRIBUTING.md, Tests):`,
     ...slow
       .toSorted((a, b) => b.times - a.times || a.line.localeCompare(b.line))
       .map((n) => n.line),
   ];
 };
+
+/**
+ * Whether commit `run`, a run's, holds commit `change`; true when this
+ * checkout lacks `run`, so a run it can't place still counts.
+ */
+const holds = (main: string, run: string, change: string): boolean =>
+  change === "" ||
+  !gitOk(["cat-file", "-e", `${run}^{commit}`], main) ||
+  gitOk(["merge-base", "--is-ancestor", change, run], main);
 
 /** `d.forgejo.statuses`, each commit's asked once per status. */
 const cachedStatuses = (d: LandDeps) => {
@@ -3122,45 +4429,61 @@ interface TimerVerdict {
   readonly seen?: Seen;
 }
 
+/**
+ * How many pages of screens.yml's runs `timerVerdicts` reads at most: 150
+ * runs, six days or more of hourly runs, so six nights or more; each run's
+ * statuses are one more call, so a job with no verdicts costs 150.
+ */
+const TIMER_PAGES = 3;
+
 /** Each job of the full screens run on next, with its verdicts, the newest first. */
 type TimerVerdicts = ReadonlyMap<string, ReadonlyArray<TimerVerdict>>;
 
 /**
- * The verdicts of the full screens runs on `next` among its latest runs
- * (screens.yml, the timer's and any dispatch there), by job, the newest first; a commit whose
- * run is still going says nothing.  None when Forgejo can't say.
+ * The verdicts of the full screens runs on `next` (screens.yml, the timer's
+ * and any dispatch there), by job, the newest first; a commit whose run is
+ * still going says nothing.  Read page by page until each job has
+ * `RECENT_RUNS` verdicts with what they saw, which `slowForGood` counts, or
+ * `TIMER_PAGES` pages are read: Linux runs hourly and Windows nightly, so
+ * Windows' fifth night is some 100 runs back.  None when Forgejo can't say.
  */
 const timerVerdicts = async (d: LandDeps): Promise<TimerVerdicts> => {
   const read = cachedStatuses(d);
   const byJob = new Map<string, Array<TimerVerdict>>();
-  try {
-    const shas = [
-      ...new Set(
-        (await d.forgejo.workflowRuns("screens.yml"))
-          .filter((r) => r.prettyref === "next")
-          .map((r) => r.commit_sha),
-      ),
-    ];
-    for (const sha of shas) {
-      const all = await read(sha);
-      for (const status of all) {
-        const job = jobOfVerdict(status.context);
-        if (job === undefined || status.status === "pending") continue;
-        const record = all.find((s) => s.context === seenContext(job));
-        const keys = record === undefined ? undefined : decodeSeen(record.description);
-        const list = byJob.get(job) ?? [];
-        list.push({
-          sha,
-          status,
-          ...(record === undefined || keys === undefined
-            ? {}
-            : { seen: { keys, cut: seenCut(record.description), commit: sha } }),
-        });
-        byJob.set(job, list);
+  const enough = () =>
+    SCREENS_ROWS.every(
+      ({ job }) => (byJob.get(job) ?? []).filter((v) => v.seen !== undefined).length >= RECENT_RUNS,
+    );
+  const done = new Set<string>();
+  for (let page = 1; page <= TIMER_PAGES && !enough(); page++) {
+    try {
+      const runs = await d.forgejo.workflowRuns("screens.yml", page);
+      if (runs.length === 0) break;
+      for (const r of runs) {
+        const sha = r.commit_sha;
+        if (r.prettyref !== "next" || done.has(sha)) continue;
+        done.add(sha);
+        const all = await read(sha);
+        for (const status of all) {
+          const job = jobOfVerdict(status.context);
+          if (job === undefined || status.status === "pending") continue;
+          const record = all.find((s) => s.context === seenContext(job));
+          const keys = record === undefined ? undefined : decodeSeen(record.description);
+          const list = byJob.get(job) ?? [];
+          list.push({
+            sha,
+            status,
+            ...(record === undefined || keys === undefined ? {} : { seen: { keys, commit: sha } }),
+          });
+          byJob.set(job, list);
+        }
+        if (enough()) break;
       }
+    } catch {
+      // A later page Forgejo couldn't give keeps the verdicts read before it.
+      if (page === 1) return new Map();
+      break;
     }
-  } catch {
-    return new Map();
   }
   return byJob;
 };
@@ -3190,7 +4513,7 @@ const screensOnNext = (timer: TimerVerdicts): ReadonlyArray<string> => {
 };
 
 /**
- * The tests past `SHARE` of their limit in `next`'s runs, the worst
+ * The tests past `SHARE` of their budget in `next`'s runs, the worst
  * job's time for each, then the files past `SLOW_FILE_MS` that
  * vitest.config.ts doesn't start first, the slowest first, each with
  * whoever last changed its file, each job whose logs couldn't be read for
@@ -3229,7 +4552,7 @@ const headroomOn = async (
         late.set(u.file, { line: line.trim(), job, ms: u.ms });
       const f = readFlagged(line);
       if (f === undefined) continue;
-      const share = f.ms / f.limit;
+      const share = f.ms / f.budget;
       const was = worst.get(f.test);
       if (was === undefined || share > was.share)
         worst.set(f.test, { line: line.trim(), job, share, file: f.file });
@@ -3237,7 +4560,7 @@ const headroomOn = async (
   }
   if (worst.size === 0 && late.size === 0 && unread.length === 0) return [];
   return [
-    `headroom: tests past ${SHARE * 100}% of their limit, and slow files that start late, in next's runs:`,
+    `headroom: tests past ${SHARE * 100}% of their budget, and slow files that start late, in next's runs:`,
     ...[...worst.values()]
       .toSorted((a, b) => b.share - a.share)
       .map((w) => `  ${w.line} (${w.job}); ${lastChanged(main, next, w.file, d.now())}`),
@@ -3272,6 +4595,40 @@ export const withdrawLanding = async (
   } catch (e) {
     if (e instanceof VersionMismatch) {
       d.err(`refused: ${e.message}`);
+      return REFUSED;
+    }
+    if (e instanceof OutOfReach) {
+      d.err(`refused: ${UNREACHABLE_STATE}: ${e.message}`);
+      return REFUSED;
+    }
+    throw e;
+  }
+};
+
+/** `land --stop <why>` with `why`, `land --go` without. */
+export const holdQueue = async (
+  cwd: string,
+  why: string | undefined,
+  d: LandDeps,
+): Promise<number> => {
+  try {
+    const t = await transact(mainOf(cwd), d.now, d.sleep, (s) => ({
+      ...(why === undefined ? go(s) : hold(s, `by hand: ${why}`, d.now())),
+      result: undefined,
+    }));
+    d.out(
+      t.state.stopped?.held === true
+        ? `the queue is held: ${t.state.stopped.why}; pnpm land --go moves it again`
+        : "the queue isn't held",
+    );
+    return LANDED;
+  } catch (e) {
+    if (e instanceof VersionMismatch) {
+      d.err(`refused: ${e.message}`);
+      return REFUSED;
+    }
+    if (e instanceof OutOfReach) {
+      d.err(`refused: ${UNREACHABLE_STATE}: ${e.message}`);
       return REFUSED;
     }
     throw e;
@@ -3385,7 +4742,9 @@ export const onNextCheckout = (
 ): { readonly folder: string; readonly commit: string; readonly done: () => void } | undefined => {
   let tree: string;
   try {
-    tree = git(["merge-tree", "--write-tree", next, local], main).trim().split("\n")[0]!;
+    tree = git([...driverArgs(next), "merge-tree", "--write-tree", next, local], main)
+      .trim()
+      .split("\n")[0]!;
   } catch {
     return undefined;
   }
@@ -3446,8 +4805,31 @@ const IDLE = "the queue was idle";
 // The queue stopped being idle between the look that skipped the real-tool
 // tests and the join.
 class NotIdle extends Error {}
+/**
+ * How long before a landing stops following its check on Windows gives up:
+ * time for a red's rerun on next's tree, which gives up `VERDICT_WRITE_MS`
+ * before the end, so the verdict reaches the queue's log before the landing
+ * ends.
+ */
+export const CHECK_MARGIN_MS = 15 * 60_000;
+/** How long before a landing stops following a red's rerun on next gives up: time to write the verdict. */
+const VERDICT_WRITE_MS = 2 * 60_000;
 
-/** `--front` on an entry already in a stack, which it can't move. */
+/** How an entry that left the queue left it, as a report of it says (`judgedBy`). */
+const leftAs = (o: Outcome): string =>
+  o.kind === "landed"
+    ? "already landed"
+    : o.kind === "ejected"
+      ? "was already ejected"
+      : o.kind === "conflict"
+        ? "was already ejected for a conflict with next"
+        : o.kind === "on-next"
+          ? "already left the queue, its changes being on next"
+          : "was already withdrawn";
+/** What the join's log line says of a check on Windows still running. */
+const WINDOWS_RUNNING = "on Windows beside the queue, reported once it ends";
+
+/** `--front` on a pinned entry (queue/decide.ts, `pinned`), which it can't move. */
 class FrontStaked extends Error {}
 
 /** The `Reviewed:` trailers of the commits `base..tip` of the checkout `folder`. */
@@ -3458,10 +4840,19 @@ export const reviewTrailers = (folder: string, base: string, tip: string): Reado
     .filter((l) => l !== "");
 
 /** Runs this checkout's removed-test guard on `branch` from `folder`, as `pnpm tests-removed` does. */
-export const removedTestGuard = (folder: string, branch: string): { ok: boolean; text: string } => {
+export const removedTestGuard = (
+  folder: string,
+  branch: string,
+  base?: string,
+): { ok: boolean; text: string } => {
   const r = spawnSync(
     process.execPath,
-    [join(import.meta.dirname, "tests-removed.ts"), "--branch", branch],
+    [
+      join(import.meta.dirname, "tests-removed.ts"),
+      "--branch",
+      branch,
+      ...(base === undefined ? [] : ["--base", base]),
+    ],
     { cwd: folder, encoding: "utf8" },
   );
   const text = `${r.stdout ?? ""}${r.stderr ?? ""}`;
@@ -3475,12 +4866,43 @@ export const removedTestGuard = (folder: string, branch: string): { ok: boolean;
   };
 };
 
-const USAGE =
-  "usage: pnpm land <branch> [--keep] [--front | --after <parent>] [--closes <item>]... [--unreviewed <why>] | pnpm land | pnpm land --status | pnpm land --wait <branch> | pnpm land --resume-gone | pnpm land --withdraw <branch>";
+/** Why a command that only changes the queue's state refuses while Forgejo, its home, is out of reach. */
+const UNREACHABLE_STATE =
+  "Forgejo, which holds the landing queue's state, is out of reach, so nothing changed: run it again once Forgejo answers";
 
-const main = async (): Promise<number> => {
+const USAGE =
+  "usage: pnpm land <branch> [--keep] [--front | --after <parent>] [--closes <item>]... [--unreviewed <why>] [--hold] | pnpm land --verdict <branch> | pnpm land --wait <branch> | pnpm land --status | pnpm land | pnpm land --withdraw <branch> | pnpm land --stop <why> | pnpm land --go | pnpm land --help";
+
+/** A command of the header's usage, as `parseCommand` reads it from the arguments. */
+export type Command =
+  | { readonly kind: "help" }
+  /** Arguments the usage doesn't allow, `message` saying why. */
+  | { readonly kind: "usage"; readonly message: string }
+  | { readonly kind: "land"; readonly branch: string; readonly opts: Parameters<typeof land>[1] }
+  /** `--drive`: the driver itself, which `ensureDriven` starts. */
+  | { readonly kind: "drive" }
+  /** `pnpm land` with no branch, and `--resume-gone`. */
+  | { readonly kind: "ensure" }
+  | { readonly kind: "status" }
+  | { readonly kind: "verdict"; readonly branch: string }
+  | { readonly kind: "wait"; readonly branch: string }
+  | { readonly kind: "withdraw"; readonly branch: string }
+  | { readonly kind: "hold"; readonly stop: string | undefined };
+
+/** The command `args` names; `usage` for arguments the header's usage doesn't allow. */
+const parseCommand = (args: ReadonlyArray<string>): Command => {
+  try {
+    return parsed(args);
+  } catch (e) {
+    return { kind: "usage", message: (e as Error).message };
+  }
+};
+
+const parsed = (args: ReadonlyArray<string>): Command => {
   const { values, positionals } = parseArgs({
+    args: [...args],
     options: {
+      help: { type: "boolean", short: "h", default: false },
       keep: { type: "boolean", default: false },
       front: { type: "boolean", default: false },
       after: { type: "string" },
@@ -3489,13 +4911,30 @@ const main = async (): Promise<number> => {
       status: { type: "boolean", default: false },
       withdraw: { type: "boolean", default: false },
       wait: { type: "boolean", default: false },
+      verdict: { type: "boolean", default: false },
+      hold: { type: "boolean", default: false },
+      drive: { type: "boolean", default: false },
       "resume-gone": { type: "boolean", default: false },
+      stop: { type: "string" },
+      go: { type: "boolean", default: false },
     },
     allowPositionals: true,
   });
   const [branch] = positionals;
   const resumeGone = values["resume-gone"];
-  const alone = [values.status, values.withdraw, values.wait, resumeGone].filter(Boolean).length;
+  const holding = values.stop !== undefined || values.go;
+  const alone = [
+    values.status,
+    values.withdraw,
+    values.wait,
+    values.verdict,
+    values.drive,
+    resumeGone,
+    values.stop !== undefined,
+    values.go,
+  ].filter(Boolean).length;
+  if (values.stop !== undefined && values.stop.trim() === "")
+    throw new Error(`--stop takes why the queue is held, which every caller prints\n${USAGE}`);
   const closes = values.closes ?? [];
   if (
     closes.some((c) => !/^[^\s,;]+$/.test(c)) ||
@@ -3515,20 +4954,177 @@ const main = async (): Promise<number> => {
     positionals.length > 1 ||
     alone > 1 ||
     (values.front && values.after !== undefined) ||
-    ((values.status || resumeGone) &&
+    ((values.status || resumeGone || holding || values.drive) &&
       (branch !== undefined || values.keep || values.front || values.after !== undefined)) ||
-    ((values.withdraw || values.wait) &&
+    ((values.withdraw || values.wait || values.verdict) &&
       (branch === undefined || values.keep || values.front || values.after !== undefined)) ||
+    (values.hold && (branch === undefined || alone > 0)) ||
     (branch === undefined && (values.keep || values.front || values.after !== undefined))
   )
     throw new Error(USAGE);
-  const cwd = resolve(git(["rev-parse", "--show-toplevel"]).trim());
+  if (values.help) return { kind: "help" };
+  if (values.status) return { kind: "status" };
+  if (holding) return { kind: "hold", stop: values.stop };
+  if (values.drive) return { kind: "drive" };
+  if (resumeGone) return { kind: "ensure" };
+  if (values.wait) return { kind: "wait", branch: branch ?? "" };
+  if (values.verdict) return { kind: "verdict", branch: branch ?? "" };
+  if (branch === undefined) return { kind: "ensure" };
+  if (values.withdraw) return { kind: "withdraw", branch };
+  return {
+    kind: "land",
+    branch,
+    opts: {
+      keep: values.keep,
+      front: values.front,
+      ...(values.after === undefined ? {} : { after: values.after }),
+      ...(closes.length === 0 ? {} : { closes }),
+      ...(values.unreviewed === undefined ? {} : { unreviewed: values.unreviewed }),
+      ...(values.hold ? { hold: true } : {}),
+    },
+  };
+};
+
+/**
+ * Runs `c` from `cwd`, resolving to its exit code.  Its follow limit
+ * (`LandDeps.until`) starts here, so the gate's wait counts.  Every command
+ * first passes the gate (`fromNext`), so a checkout older than next's runs
+ * next's in its place, with an option only next's knows too; a driver runs
+ * next's always.  One that moves the queue or waits rides out an outage, and
+ * refuses (3) when the gate can't say, running nothing.  One that changes
+ * nothing (`--status`, `--verdict`, `--help`, a usage error) tries once,
+ * and when the gate can't say, does its own work after a line saying why it
+ * may be older than next's.  Every command that touches the queue, but the
+ * driver itself, makes sure a driver moves it (`ensureDriven`): `land
+ * <branch>` once it has joined, `--status` within its view, the others first.
+ */
+export const runCommand = async (c: Command, cwd: string, d: LandDeps): Promise<number> => {
+  const e: LandDeps = { ...d, until: d.until ?? d.now() + FOLLOW_MS };
+  const looks =
+    c.kind === "status" || c.kind === "verdict" || c.kind === "help" || c.kind === "usage";
+  const gate = await fromNext(cwd, e, looks, c.kind === "drive");
+  if (gate.kind === "ran") return gate.code;
+  if (gate.kind === "unknown") {
+    if (!looks) {
+      e.err(`refused: ${gate.why}, and nothing ran: ${gate.todo}`);
+      return REFUSED;
+    }
+    (c.kind === "usage" ? e.err : e.out)(
+      `this checkout's pnpm land answers, not next's, and may be older: ${gate.why}`,
+    );
+  }
+  /** Makes sure a driver runs, saying so only when it starts one or can't tell. */
+  const ensure = () => {
+    const r = ensureDriven(cwd, e);
+    if (r.kind === "started" || r.kind === "unknown") e.out(drivenLine(r));
+  };
+  switch (c.kind) {
+    case "help":
+      e.out(USAGE);
+      return 0;
+    case "usage":
+      e.err(c.message);
+      return REFUSED;
+    case "status":
+      return status(cwd, e);
+    case "hold":
+      ensure();
+      return holdQueue(cwd, c.stop, e);
+    case "ensure":
+      return ensureCommand(cwd, e);
+    case "verdict":
+      ensure();
+      return verdictOf(c.branch, cwd, e);
+    case "wait":
+      ensure();
+      return waitFor(c.branch, cwd, e);
+    case "drive":
+      return drive(cwd, e);
+    case "withdraw":
+      ensure();
+      return withdrawLanding(cwd, c.branch, e);
+    case "land":
+      return land(c.branch, c.opts, cwd, e);
+  }
+};
+
+/**
+ * The real `LandDeps.startDriver`: `land.ts --drive` of next's own copy
+ * (`nextCopy`, which outlives any worktree), from `main`, its output appended
+ * to the clone's `land-queue/driver.log`, started by a short-lived process
+ * that exits at once, so the driver's parent is the system's and killing the
+ * caller's process tree, as an agent's end does, never takes it down, even
+ * where the driver can't get a session of its own.  It runs as next's copy
+ * (`LAND_FROM_NEXT` names next's commit), with no `LAND_UNTIL`.  Returns the
+ * log; throws when next can't be read or the starter fails.
+ */
+export const startDriver = (main: string): string => {
+  const folder = queueFolder(main);
+  mkdirSync(folder, { recursive: true });
+  const log = join(folder, "driver.log");
+  const next = remoteHeads(main, ["next"]).get("next");
+  if (next === undefined) throw new Error("forgejo has no next");
+  haveCommit(main, next);
+  const copy = nextCopy(main, next);
+  const { LAND_FROM_NEXT: _from, LAND_UNTIL: _until, ...env } = process.env;
+  const plan = JSON.stringify({
+    node: process.execPath,
+    // None of this process's own node flags: an `-e` among them would run
+    // its code again in the driver.
+    args: [join(copy, "scripts", "land.ts"), "--drive"],
+    cwd: main,
+    log,
+  });
+  const starter = spawnSync(process.execPath, ["-e", STARTER], {
+    cwd: main,
+    env: { ...env, LAND_FROM_NEXT: next, LAND_DRIVER_PLAN: plan },
+    stdio: ["ignore", "ignore", "pipe"],
+    encoding: "utf8",
+    timeout: 30_000,
+    windowsHide: true,
+  });
+  if (starter.status !== 0)
+    throw new Error(
+      `the driver's starter failed: ${starter.error?.message ?? starter.stderr.trim()}`,
+    );
+  return log;
+};
+
+/** What the starter runs: the driver, detached, its output to the log, and nothing more. */
+const STARTER = `
+const { spawn } = require("node:child_process");
+const { openSync, appendFileSync } = require("node:fs");
+const plan = JSON.parse(process.env.LAND_DRIVER_PLAN);
+const env = { ...process.env };
+delete env.LAND_DRIVER_PLAN;
+appendFileSync(plan.log, "starter " + process.pid + "\\n");
+const fd = openSync(plan.log, "a");
+spawn(plan.node, plan.args, { cwd: plan.cwd, detached: true, stdio: ["ignore", fd, fd], env, windowsHide: true }).unref();
+`;
+
+const main = async (): Promise<number> => {
+  const command = parseCommand(process.argv.slice(2));
+  let top: string;
+  try {
+    top = git(["rev-parse", "--show-toplevel"]).trim();
+  } catch (e) {
+    // Outside the repo no gate can run, and the usage needs none.
+    if (command.kind === "help") {
+      console.log(USAGE);
+      return 0;
+    }
+    if (command.kind === "usage") throw new Error(command.message);
+    throw e;
+  }
+  const cwd = resolve(top);
+  ensureDriver(cwd);
   const forgejo = forgejoApi(cwd);
   const deps: LandDeps = {
     forgejo,
     busy: busyFolder,
     testsRemoved: removedTestGuard,
     reviews: reviewTrailers,
+    privateHits: (folder, base, tip) => publicScan(folder, base, tip),
     staticCheck,
     heavySlot: async (label) => {
       const slot = await take(realWorld(), label);
@@ -3539,6 +5135,7 @@ const main = async (): Promise<number> => {
     toolsTests,
     screensTests,
     readingTests,
+    reached: reachedBy,
     lifts: (main, from, local) => {
       // Renames included: a file renamed in the lift is read at its old path.
       const changed = git(["diff", "--name-status", "-M", from, local, "--", "*.test.ts"], main)
@@ -3576,9 +5173,14 @@ const main = async (): Promise<number> => {
         { now: Date.now, sleep: (ms) => sleep(ms) },
         a,
       ),
-    staleBy: (next) => staleBy(dirname(fileURLToPath(import.meta.url)), next),
+    staleBy: (next) => {
+      const own = process.env["LAND_FROM_NEXT"];
+      const scripts = dirname(fileURLToPath(import.meta.url));
+      return own === undefined ? staleBy(scripts, next) : staleBy(cwd, next, own, dirname(scripts));
+    },
     rerun: (next, stale, until) =>
       rerunFromNext(cwd, next, stale, process.argv.slice(2), console.log, until),
+    startDriver,
     ...(Number(process.env["LAND_UNTIL"]) > 0 ? { until: Number(process.env["LAND_UNTIL"]) } : {}),
     self: callerOf(process.pid, psStart),
     alive: (c) => isAlive(c, psStart, psLocalStart),
@@ -3588,23 +5190,7 @@ const main = async (): Promise<number> => {
     out: (line) => console.log(line),
     err: (line) => console.error(line),
   };
-  if (values.status) return status(cwd, deps);
-  if (resumeGone) return resumeGoneEntries(cwd, deps);
-  if (values.wait) return waitFor(branch ?? "", cwd, deps);
-  if (branch === undefined) return drive(cwd, deps);
-  if (values.withdraw) return withdrawLanding(cwd, branch, deps);
-  return land(
-    branch,
-    {
-      keep: values.keep,
-      front: values.front,
-      ...(values.after === undefined ? {} : { after: values.after }),
-      ...(closes.length === 0 ? {} : { closes }),
-      ...(values.unreviewed === undefined ? {} : { unreviewed: values.unreviewed }),
-    },
-    cwd,
-    deps,
-  );
+  return runCommand(command, cwd, deps);
 };
 
 if (import.meta.main) {

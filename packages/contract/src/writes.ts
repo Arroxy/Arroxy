@@ -25,6 +25,7 @@ import {
   NoticeId,
   Now,
   Owner,
+  Path,
   Pin,
   ProfileGroupId,
   ProfileKey,
@@ -38,6 +39,7 @@ import {
   DefaultsLayerPatch,
   Layer,
   LayerPatch,
+  PlainLayerPatch,
   ProfileLayer,
   ProfileLayerPatch,
   TypeLayer,
@@ -72,15 +74,18 @@ import {
   AddOne,
   DefaultsMany,
   DeviceOne,
+  ItemOne,
   DiagnosticsOne,
   FeedbackOne,
   ImportOne,
+  VoteOne,
   ProfileGroupMany,
   ProfileGroupOne,
   ProfileMany,
   ProfileOne,
   QueueOne,
   RemovableRef,
+  ResultOne,
   SignInMany,
   SignInOne,
   SiteOne,
@@ -180,9 +185,18 @@ export const Schedule = oneOf([vtagged("once", {}), vtagged("repeat", { every: o
 // `skipped`.  `known`: the count is exact, every entry it counts already
 // listed, none counted from a site's total, a list's recorded total or a
 // how many.  `ask`: the write needs the person's yes in its `sizeOk` slot
-// (`SizeOk`).
+// (`SizeOk`).  `paused`: true when the downloads it adds wait paused
+// rather than start, as the core judges what the yes does (Add without
+// starting, or a pause of their add or list that holds them), so a client
+// asks to add them, not to start them; absent or false, they start.
 export const Size = annotate(
-  struct({ count: opt(Tallied), skipped: opt(Tallied), known: Schema.Boolean, ask: opt(Yes) }),
+  struct({
+    count: opt(Tallied),
+    skipped: opt(Tallied),
+    known: Schema.Boolean,
+    ask: opt(Yes),
+    paused: opt(Schema.Boolean),
+  }),
   { identifier: "Size" },
 );
 
@@ -197,23 +211,32 @@ export const SizeOk = anyOf([Yes, Size]);
 // walk's listing, `from` and `to` inclusive, which the core resolves over
 // the entries its question shows.  A range is refused past the listing
 // and on a list whose positions change at each listing, such as a Mix or
-// a channel (`pick_refused`).
+// a channel (`pick_refused`).  An id may name an entry the question doesn't
+// show, such as one a filter change listed past the page: the core applies
+// what the answer says of it when the walk lists it, its filters still
+// turning it away as any kept entry's, and lists on for the entries it keeps
+// as far as the listings before that change reached, so a client keeps its
+// names across a relisting instead of dropping them.
 export const PickEntries = arr(anyOf([EntryId, struct({ from: Count, to: Count })]));
 
 // An answer about which entries and how many.  Which entries are recorded
 // as entry decisions, never as a choice a restart would carry; how many
-// sets the `howMany` choice, which every list of the walk reads.  `keep`:
-// absent, the preselection, every shown entry, and the list keeps what its
-// how many resolves to; `{allBut}`, every entry but those named, entries
-// listed later included, the list open past the page; a list of entries,
-// only those, the list closed; `none`, none of them.  The entries it
+// sets the `howMany` choice, which every list of the walk reads.  `keep` is
+// a starting point and the entries turned from it, the entries not listed
+// yet following the starting point.  The preselection: absent, or
+// `{preselected}`, less `but`, which still take their places of the how
+// many, and with `also`, kept outside them; the core works the
+// preselection out again as the list is listed, so its how many caps the
+// entries listed later, and naming one entry in both is refused.
+// Everything: `{allBut}`, every entry but those named, with no how many.
+// Nothing: a list of entries, only those, or `none`.  The entries it
 // doesn't keep are "not picked".  `again`: kept entries to download again
 // though the library has them, whose tasks take `duplicates: again` in
 // their own layer; naming one the answer doesn't keep is refused.
 // `howMany` answers a question that asks how many, the count left as
 // prefilled where absent.  `profile` is the profile every entry the answer
 // keeps reads, one for all of them: those entries, the ones listed later
-// under `{allBut}` too, have tasks that read it in place of their add's,
+// too, have tasks that read it in place of their add's,
 // whichever list the add's other tasks belong to, and are screened by it;
 // absent changes nothing.
 // `profiles` gives shown entries another profile than that, the unticked
@@ -232,6 +255,7 @@ export const Pick = struct({
     anyOf([
       PickEntries,
       struct({ allBut: PickEntries }),
+      struct({ preselected: struct({ but: opt(PickEntries), also: opt(PickEntries) }) }),
       enumOf("PickKeep", { none: "None of them" }),
     ]),
   ),
@@ -249,11 +273,23 @@ export const AddFacts = vstruct({
   // Add it again: the entry it came from, whose list's folder and library
   // type pick its task takes.
   entry: opt(EntryId),
-  // A look-up: a pasted link looked up at once to show what it holds
+  // A look-up: a link looked up at once to show what it holds
   // before any choice, an interactive add whose tasks wait quietly until
   // their question's first answer (ARCHITECTURE.md, Adds and
   // subscriptions, "A look-up is an add marked so").
   lookUp: opt(Yes),
+  // Who a look-up is for: the pasted links (absent), the one video the
+  // player plays, or a caller that shows no paste, such as the CLI or an
+  // agent; the core removes the last two when their session ends
+  // (ARCHITECTURE.md, Adds and subscriptions, "A look-up has one holder").
+  // A client asks only for `watch`: the core decides between the paste and
+  // the caller's by the session's client.
+  holder: opt(
+    enumOf("LookUpHolder", {
+      watch: "The look-up of a video the player plays",
+      caller: "The look-up of a caller that shows no paste, such as the CLI or an agent",
+    }),
+  ),
 });
 
 // The add's Download, on a look-up add (ARCHITECTURE.md, Adds and
@@ -269,7 +305,14 @@ export const AddFacts = vstruct({
 // its question opens, leaves that task's question to the person, in Needs
 // you: now, the task's skip in the report.  With no such task, it is
 // skipped `no_question`, and a write that changes nothing else is refused.
-const AddAccept = struct({ sizeOk: opt(SizeOk) });
+// `howMany`: how many entries each list it takes keeps, its first, or all,
+// written as the add's how many in the same write, so every list of it,
+// one whose question opens later included, keeps that many; absent, each
+// keeps what its question preselects.  `again`: as an add's, a look-up
+// whose item a task in Downloads already makes starts too, and one whose
+// item is in Downloads or had makes another copy; absent, the first is
+// skipped `in_downloads` and stays looked up.
+const AddAccept = struct({ sizeOk: opt(SizeOk), howMany: opt(HowMany), again: opt(Yes) });
 
 // Back to ‹profile›: unsets, in the layer this record's edits
 // write, the choices of the action's change list, less those in `omit`.
@@ -317,6 +360,15 @@ export const TaskW = writable(
     // Start over: on a task holding files, stops it, discards its files and
     // restarts it in a new epoch, in the folder its choices now give.
     startOver: Yes,
+    // Play: the task's item, looked up and not yet fetched, played by the
+    // core on its loopback server for the session that asks; the report
+    // gives that session alone its playback's paths (`RefReport.playback`).
+    // Only a task the player holds is playable; any other is skipped with
+    // the reason: `play_not_watched`, `play_covered`, `play_lookup_failed`,
+    // `play_not_a_video`, `play_no_format`, `play_not_ready` or
+    // `play_too_soon`; `not_settable` where it comes beside another change
+    // or from a session with no id.
+    play: Yes,
     // Inherit its profile: the task reads its list's profile again, else its
     // add's, in place of the profile of its own it was given (`profile`),
     // so a later change to either reaches it.  No
@@ -361,7 +413,7 @@ export const TaskW = writable(
     // and subscriptions, "A paste is one look-up add").  Nothing is decided:
     // the add's Download sends it as the answer, judged then, so it reads no
     // revision and changes none.  Beside another intent, `not_settable`.
-    savedAnswer: struct({ choices: opt(LayerPatch), pick: opt(Pick) }),
+    savedAnswer: struct({ choices: opt(PlainLayerPatch), pick: opt(Pick) }),
     // A quiet look-up's tick in its paste: false leaves it out of its add's
     // Download, which removes it as Clear does.  On any other task,
     // `not_settable`.
@@ -388,7 +440,8 @@ export const TaskW = writable(
     // answer and before any output started, it removes the task, and its
     // add once no task of it is left; after either, it is the answer that
     // leaves every prompt as preselected, turns the asked extras off and,
-    // on a list, keeps none of the page.
+    // on a list, keeps none of the page.  Beside another intent,
+    // `not_settable`.
     discard: Yes,
     versions: UseCurrent,
     back: Back,
@@ -396,9 +449,36 @@ export const TaskW = writable(
   },
 );
 
+// A result's writable side: no spec, since what it holds is what Arroxy
+// delivered and relocated, only intents.
+export const ResultW = writable(
+  {},
+  {
+    // Find it, on a result whose file isn't where Arroxy recorded it:
+    // without `file`, the core searches the folders it looks in now
+    // (`find_it`); with one, the file on the core's computer the user
+    // points at (`pick_result_file`) or picks from the candidates
+    // (`use_this_file`), which the core checks and relocates the result's
+    // missing media file to, and whose folder it looks in from then on
+    // (`look_in_added`).  A file is taken from a session of the core's own
+    // computer only (`this_device_only`).  The report answers each file it
+    // relocated with `file_relocated`, how it matched, and `file_differs`
+    // beside a file that matched only the user's pick; one it didn't with
+    // `not_located`, its name's candidates or why it couldn't look, and
+    // offers `pick_result_file` and a `use_this_file` per candidate.
+    // Refused in an atomic call: a relocation writes outside its rollback.
+    locate: struct({ file: opt(Path) }),
+    // Open: the result's media file in its app, as `TaskW`'s `open` opens a
+    // done task's, so a result whose task was removed still opens; on the
+    // core's own computer only, with `not_opened` and its reason otherwise.
+    // Beside another intent, or in an atomic call, it is refused.
+    open: Yes,
+  },
+);
+
 export const AddW = writable(
   {
-    inputs: req(arr(Input)), // never changed once created
+    inputs: req(arr(Input), "The links, files or library results to download"), // never changed once created
     // The profile the add resolved when it was made; `add` without one
     // gives each link its site's profile, else the session device's
     // (ARCHITECTURE.md, Adds and subscriptions, "Which profile a link
@@ -409,7 +489,10 @@ export const AddW = writable(
       patch: optDescribed(ProfileKey, addProfile),
     },
     choices: layer(Layer, LayerPatch),
-    schedule: unsettable(Schedule), // absent or null: once
+    schedule: unsettable(
+      Schedule,
+      "Once, or repeat: a subscription, checked every `every` milliseconds, or at a pace the core adapts",
+    ), // absent or null: once
     // Absent: when it became a subscription.
     start: fixed(Instant, "A subscription's start: entries from before it are left out"),
   },
@@ -674,28 +757,65 @@ export const SiteW = writable(
 // the session device's active one.
 const { profile: _profile, ...addSpec } = AddW.specFields;
 export const addPayload = {
-  key: opt(AddKey), // absent: generated
+  key: optDescribed(
+    AddKey,
+    "Your own key for this add: the same key again never adds twice; absent, the core makes one",
+  ),
   ...addSpec,
   profile: opt(ProfileKey),
-  want: opt(GroupWant), // the add's own
-  taskWant: opt(Now), // written on each task it creates: Download now in one call
-  facts: opt(AddFacts),
+  want: optDescribed(GroupWant, "Whether its downloads run or wait paused; absent: run"), // the add's own
+  // Written on each task it creates: Download now in one call.
+  taskWant: optDescribed(Now, "now: each download it makes starts at once, beside the queue"),
+  facts: optDescribed(
+    AddFacts,
+    "What the client knows of its links: the page they came from, a list's entry, or that it is a look-up and whose",
+  ),
   // Remember for its sites, as the add's edit takes it: the add's profile
   // becomes each of its links' sites' own, in the same call.
-  remember: opt(Yes),
+  remember: optDescribed(Yes, "true: each link's site keeps the add's profile as its own"),
   // The pin `plan` showed, so the add reads what the card showed; at most
   // current.  Absent: current.
-  pin: opt(Pin),
+  pin: optDescribed(
+    Pin,
+    "The pin plan showed, so the add reads profiles and defaults as the plan did; absent: current",
+  ),
   // For an action's add (Add it again, Add the earlier entries): the
   // revision of the record it was read from, so a stale button is refused.
-  revision: opt(Revision),
+  revision: optDescribed(
+    Revision,
+    "For an action's add: the revision of the record it was read from, so a stale one is refused",
+  ),
+  // Add it again: a link whose item a task in Downloads already makes
+  // (`InputPlan.verdict`'s `in_downloads`) is added all the same; absent,
+  // such a link is skipped `in_downloads`, naming that task, unless the add
+  // is a look-up, which starts nothing.  A link whose item is in Downloads
+  // or had gets its own duplicates choice `again`, so its task makes another
+  // copy, a link naming both while its task's plan takes its item or asks
+  // which; a list's entries keep theirs.
+  again: optDescribed(
+    Yes,
+    "true: a link a download in Downloads already makes, or that you have, is downloaded again as another copy; absent, one in Downloads is skipped and one you have follows the duplicates choice. A list's entries follow the duplicates choice either way: set duplicates to again to copy them all, or set entries to ask and name some in the again of the list question's answer",
+  ),
+  // As `edit`'s: refused whole, as `would_delete` at each input, when the
+  // add remakes a downloaded file in place, sending the old one to the
+  // trash (an action on a result the core sorts in place).  A copy goes.
+  noDelete: optDescribed(
+    Yes,
+    "true: refused whole, as would_delete, if the add changes a downloaded file in place",
+  ),
 } as const;
 // `page`: a client that can't take every task of a big add asks for its
 // first `limit` (the MCP adapter, whose result is kept small), in `find`'s
 // words.  The answer's `made` then counts them all and gives the ref that
 // lists them.  Without `page` the answer holds every task, since the CLI,
 // the tray and Paste follow each one of them, and nothing changes for them.
-export const AddPayload = struct({ ...addPayload, page: opt(struct({ limit: Count })) });
+export const AddPayload = struct({
+  ...addPayload,
+  page: optDescribed(
+    struct({ limit: Count }),
+    "Answer only its first limit downloads; made counts them all, with the ref that lists them",
+  ),
+});
 export const AddCall = tagged("add", addPayload);
 
 // ---- Profiles and the defaults: written after the add, since a profile
@@ -718,7 +838,7 @@ export const GroupPlace = placeAmong(ProfileGroupId);
 // version.  Duplicate (`profile`): a copy of that profile's current
 // version, a built-in's own values and its asks included.
 const downloadCopy = [
-  struct({ task: TaskId, draft: opt(LayerPatch), omit: opt(arr(ChoiceKey)) }),
+  struct({ task: TaskId, draft: opt(PlainLayerPatch), omit: opt(arr(ChoiceKey)) }),
   struct({ add: AddCall, omit: opt(arr(ChoiceKey)) }),
 ] as const;
 export const CopyOf = anyOf([...downloadCopy, struct({ profile: ProfileKey })]);
@@ -821,15 +941,19 @@ const item = <R extends Field, P extends Field>(ref: R, patch: P) =>
   struct({ ref, patch, revision: opt(Revision), review: opt(arr(Reviewed)) });
 
 // The send of a report to Arroxy's maintainers: not a patch of a
-// stored record but one act, so `message` is required.  `diagnostics` is the
+// stored record but one act, so `message` is required: the core refuses a
+// send without one as `missing` at its path.  The schema leaves it optional
+// only so the record's `send_report` can offer the call before the person
+// has written a word.  `diagnostics` is the
 // revision of the feedback record the person was shown, which sends its
 // redacted diagnostics beside the message, or `false`, which sends none, or
 // `true`, which sends the current ones; absent, the current diagnostics go,
 // as a report carries them unless the person says no.  The app, the machine
 // and the language leave with every report, so a client that showed them
 // names the revision it showed as the item's `revision`: the record's
-// `revision` for a send that includes the diagnostics (which may name it as
-// `diagnostics` instead), the record's `lineRevision` for one without them.  A revision
+// `revision`, or its `lineRevision` for a send without the diagnostics or
+// one whose `diagnostics` names the revision they were shown at, as the
+// record's `send_report` action composes it.  A revision
 // that is no longer current skips the send as `changed_since`, so text the
 // person was shown is never sent changed, and `dryRun` checks the same.  `contact` is kept as the next form's contact;
 // a send with none clears it, unless `keepContact` is true, which leaves the
@@ -855,9 +979,11 @@ const FeedbackImage = OwnText.check(
   ),
 );
 export const FeedbackSend = vstruct({
-  message: OwnText.check(
-    Schema.isPattern(/\S/, takesNote("message_with_text")),
-    Schema.isMaxCodePoints(5000, takesNote("message_at_most_characters", { max: 5000 })),
+  message: opt(
+    OwnText.check(
+      Schema.isPattern(/\S/, takesNote("message_with_text")),
+      Schema.isMaxCodePoints(5000, takesNote("message_at_most_characters", { max: 5000 })),
+    ),
   ),
   contact: opt(
     OwnText.check(
@@ -876,6 +1002,50 @@ export const FeedbackSend = vstruct({
   ),
 });
 
+// The features Arroxy plans, which the window lists as Coming, by the id a
+// vote names; an id never changes once released, so a maintainer counts one
+// feature's votes across versions.
+export const ComingFeature = enumOf("ComingFeature", {
+  library: "Library",
+  subscriptions: "Subscriptions",
+  live: "Live",
+  remoteAccess: "Remote access",
+  selfHosting: "Self-hosting",
+  browserExtension: "Browser extension",
+  studio: "Studio",
+  automations: "Automations",
+  plugins: "Plugins",
+  vocalSeparation: "Vocal separation",
+  songIdentification: "Song identification",
+});
+
+// A vote to Arroxy's maintainers: for a coming feature, by its id, or for a
+// language Arroxy has no words for, by its BCP 47 tag (`pl`, `zh-Hant`).
+// Not a patch of a stored record but one act, as a feedback send is: the
+// core sends it through its feedback address carrying the id or the
+// language alone, beside the app and machine line every report has, with
+// no diagnostics and no contact, and leaves the contact the feedback form
+// remembers as it is.  The core keeps that it went (VoteRecord), so a
+// second vote for the same is `unchanged` and sends nothing.  A language
+// counts by its language and script, never its region (`pl-PL` is `pl`),
+// and one Arroxy has words for, by the rule that picks the language shown
+// (language.ts), is skipped as `language_shipped`.  Running the write is
+// the person's yes: asking first is each client's (a window asks per
+// device; a command line or an agent's tool asks nothing more).  Never
+// `atomic`, as a feedback send isn't.
+export const VoteSend = anyOf([
+  vstruct({
+    kind: literal("VoteKind", "feature", "A coming feature"),
+    id: ComingFeature,
+  }),
+  vstruct({
+    kind: literal("VoteKind", "language", "A language Arroxy has no words for"),
+    // The core refuses one that names no language, by the one rule a
+    // language vote is counted by (core, votes.ts).
+    code: OwnText,
+  }),
+]);
+
 // A client's crash, which the core keeps among the diagnostics' recent
 // crashes (DiagnosticsRecord, `crashes`) for a person to send with
 // feedback: what a client couldn't draw or run, as it was thrown.  `part`
@@ -893,12 +1063,23 @@ export const CrashReport = vstruct({
 // report's revision is the diagnostics' after it.
 export const DiagnosticsW = writable({}, { crash: CrashReport });
 
+// An item the person follows or stops following (Follow channel, Unfollow
+// channel): `follow` carries the link and name the person saw, from which
+// the core makes the item's record when no task found it yet; the page read
+// that showed them wrote nothing.
+export const FollowItem = vstruct({ link: OwnText, title: opt(OwnText) });
+export const ItemW = writable({}, { follow: FollowItem, unfollow: Yes });
+
 // The answer to the import's question (ImportRecord): the groups and the
-// old profiles, by their old ids, to bring over; neither starts fresh.  Not
-// a patch of a stored record but one act, read against old Arroxy's file
-// as it is when it comes, so a group or profile the file no longer has
-// brings nothing.
-export const ImportAnswer = vstruct({ groups: arr(ImportGroup), profiles: arr(OwnText) });
+// old profiles, by their old ids, to bring over, or `everything`, every one
+// the file has, whatever the two lists say; none of them starts fresh.  Not a patch of a stored record
+// but one act, read against old Arroxy's file as it is when it comes, so a
+// group or profile the file no longer has brings nothing.
+export const ImportAnswer = vstruct({
+  groups: opt(arr(ImportGroup)),
+  profiles: opt(arr(OwnText)),
+  everything: opt(Yes),
+});
 
 // Creating under a generated key: a profile, a profile group, or pairing a device.
 export const ProfileNew = tagged("profile", {});
@@ -922,6 +1103,7 @@ export const EditItem = annotate(
   anyOf([
     item(TaskOne, TaskW.patch),
     item(TaskMany, TaskW.patch),
+    item(ResultOne, ResultW.patch),
     item(AddOne, AddW.patch),
     item(AddMany, AddW.patch),
     item(QueueOne, QueueW.patch),
@@ -940,40 +1122,60 @@ export const EditItem = annotate(
     item(SiteOne, SiteW.patch),
     item(DeviceOne, DeviceW.patch),
     item(DeviceNew, DeviceW.patch),
+    item(ItemOne, ItemW.patch),
     item(DiagnosticsOne, DiagnosticsW.patch),
     item(FeedbackOne, FeedbackSend),
+    item(VoteOne, VoteSend),
     item(ImportOne, ImportAnswer),
   ]),
   { identifier: "EditItem" },
 );
 
 export const editPayload = {
-  batch: arr(EditItem),
+  batch: reqDescribed(
+    arr(EditItem),
+    "Each record to change: its ref, the revision it was read at, and its patch",
+  ),
   // Changes nothing and asks no site; each item's report carries the revision to send.
-  dryRun: opt(Schema.Boolean),
+  dryRun: optDescribed(Schema.Boolean, "true: say what it would change, changing nothing"),
   // Configuration as code: creates what it names, changes only what it
   // names, never writes wants, and reports what it owns but no longer names.
-  managedBy: opt(Owner),
+  managedBy: optDescribed(
+    Owner,
+    "Configuration as code: creates and changes only what it names, and reports what it owns but no longer names",
+  ),
   // All or nothing (ARCHITECTURE.md, Contract and handshake, "`edit` takes
   // a batch"): an item that would be skipped as changed since it was read
-  // refuses the whole call `stale`.  Without it each such item is skipped
-  // and the rest apply.
-  atomic: opt(Yes),
+  // refuses the whole call `stale`, and an add's Download left out as
+  // already in Downloads, judged with the choices the call's earlier items
+  // write, leaves every item unwritten: that add says why, the rest are
+  // `unchanged`.  Without it each such item is skipped and the rest apply.
+  atomic: optDescribed(
+    Yes,
+    "true: all or nothing; an item changed since it was read refuses the whole call, and a Download left out as already in Downloads leaves every item unwritten",
+  ),
   // Refused whole, as `would_delete`, when any part of the call deletes
   // something that can't come back (a cancel, a start over, a clear, a
   // removal): for a client that must not delete through this call, such as an
   // agent's tool the host has not asked the person about.  It is no
   // confirmation and tells a person from nobody (ARCHITECTURE.md, Contract
   // and handshake, "An action is a code and one call").
-  noDelete: opt(Yes),
+  noDelete: optDescribed(
+    Yes,
+    "true: refused whole, as would_delete, if any part deletes what can't come back",
+  ),
 } as const;
 export const EditPayload = struct(editPayload);
 
 export const removePayload = {
-  batch: arr(struct({ ref: RemovableRef, revision: opt(Revision) })),
-  dryRun: opt(Schema.Boolean),
-  atomic: opt(Yes), // as `edit`'s
-  noDelete: opt(Yes), // as `edit`'s: every removal deletes, so it refuses them all
+  batch: reqDescribed(
+    arr(struct({ ref: RemovableRef, revision: opt(Revision) })),
+    "Each record to remove: its ref and the revision it was read at",
+  ),
+  dryRun: editPayload.dryRun,
+  atomic: editPayload.atomic,
+  // As `edit`'s: every removal deletes, so it refuses them all.
+  noDelete: editPayload.noDelete,
 } as const;
 export const RemovePayload = struct(removePayload);
 

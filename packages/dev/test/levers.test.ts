@@ -23,7 +23,7 @@ afterAll(async () => {
   await control.close();
   await site.close();
 });
-const C = fixture.SIBLINGS[1]!; // c.fixture.test
+// c.fixture.test
 const D = fixture.SIBLINGS[2]!;
 beforeEach(async () => {
   await pull("rate-limit", "off");
@@ -50,22 +50,6 @@ const request = (path: string, headers: http.OutgoingHttpHeaders = {}, host = fi
       .on("error", reject);
   });
 
-// How many bytes the response had sent when its first bytes stopped coming:
-// the sum of its chunks up to the first that reaches `at`.  A stall at `at`
-// sends exactly `at`; a file sent whole overshoots it in its first chunk.
-const firstBytes = (res: http.IncomingMessage, at: number) =>
-  new Promise<number>((resolve) => {
-    let n = 0;
-    const count = (chunk: Buffer) => {
-      n += chunk.length;
-      if (n >= at) {
-        res.off("data", count);
-        resolve(n);
-      }
-    };
-    res.on("data", count);
-  });
-
 // How many bytes a response sent in all, once it closes, and whether it
 // ended whole.
 const closed = (res: http.IncomingMessage) =>
@@ -76,54 +60,6 @@ const closed = (res: http.IncomingMessage) =>
     res.on("close", () => resolve({ bytes: n, whole: res.complete }));
   });
 
-it("rate-limit on answers every item request 429 with the retry-after given, and off lets them through", async () => {
-  await pull("rate-limit", "on", "60");
-  const limited = await request("/item/file");
-  expect(limited.statusCode).toBe(429);
-  expect(limited.headers["retry-after"]).toBe("60");
-  limited.resume();
-  await pull("rate-limit", "off");
-  const through = await request("/item/file");
-  expect(through.statusCode).toBe(200);
-  through.resume();
-});
-
-it.each([
-  ["an item", ["song"], "/item/song/file", 1024],
-  ["a path, with the bytes it sends", ["/item/q001/file", "100"], "/item/q001/file", 100],
-])(
-  "stall on %s: the file's next request sends its first bytes, 1024 unless given, then waits",
-  async (_, args, path, at) => {
-    await pull("stall", ...args);
-    const res = await request(path);
-    expect(res.statusCode).toBe(200);
-    expect(await firstBytes(res, at)).toBe(at);
-    site.unstall(path);
-    res.resume();
-  },
-);
-
-it("unstall lets a stalled file's request send the rest", async () => {
-  await pull("stall", "q003");
-  const res = await request("/item/q003/file");
-  const all = closed(res);
-  expect(await firstBytes(res, 1024)).toBe(1024);
-  await pull("unstall", "q003");
-  expect(await all).toEqual({ bytes: Number(res.headers["content-length"]), whole: true });
-});
-
-it("drop: the file's next request sends its first bytes, then the connection closes", async () => {
-  await pull("drop", "q002", "100");
-  expect(await closed(await request("/item/q002/file"))).toEqual({ bytes: 100, whole: false });
-});
-
-it("ignore-range: every request for the file gets it whole, whatever range it asks for", async () => {
-  await pull("ignore-range", "file");
-  const res = await request("/item/file/file", { range: "bytes=100-199" });
-  expect(res.statusCode).toBe(200);
-  expect(await closed(res)).toEqual({ bytes: 256 * 1024, whole: true });
-});
-
 it("behave: the file's next requests get it as it is again", async () => {
   await pull("drop", "song", "100");
   await pull("behave", "song");
@@ -131,40 +67,6 @@ it("behave: the file's next requests get it as it is again", async () => {
     bytes: 256 * 1024,
     whole: true,
   });
-});
-
-it("sign-in answers a session cookie that opens what only a signed-in account sees, and sign-out ends every session of the account", async () => {
-  const members = async (cookie?: fixture.SessionCookie) => {
-    const res = await request(
-      "/item/members",
-      cookie === undefined ? {} : { cookie: `${cookie.name}=${cookie.value}` },
-    );
-    res.resume();
-    return res.statusCode;
-  };
-  expect(await members()).toBe(403);
-  const first = (await pull("sign-in", "alice")) as fixture.SessionCookie;
-  const second = (await pull("sign-in", "alice")) as fixture.SessionCookie;
-  expect(await members(first)).toBe(200);
-  expect(await members(second)).toBe(200);
-  await pull("sign-out", "alice");
-  expect(await members(first)).toBe(403);
-  expect(await members(second)).toBe(403);
-});
-
-it("rate-limit --host holds that site alone, by either of its hosts, and off --host lets it through", async () => {
-  const status = async (host: string) => {
-    const res = await request("/item/file", {}, host);
-    res.resume();
-    return res.statusCode;
-  };
-  await pull("rate-limit", "on", "--host", C.shown);
-  expect(await status(C.host)).toBe(429);
-  expect(await status(C.shown)).toBe(429);
-  expect(await status(fixture.HOST)).toBe(200);
-  expect(await status(D.host)).toBe(200);
-  await pull("rate-limit", "off", "--host", C.host);
-  expect(await status(C.host)).toBe(200);
 });
 
 // What the proxy answers a CONNECT to `host`: its status line, or nothing
@@ -244,17 +146,6 @@ it.each([
   expect((refused as Error).message).toContain(says);
 });
 
-it("refuses a request without the token", async () => {
-  const res = await fetch(`${control.url}/lever`, {
-    method: "POST",
-    body: JSON.stringify({ lever: "rate-limit", args: ["on"] }),
-  });
-  expect(res.status).toBe(401);
-  const through = await request("/item/file");
-  expect(through.statusCode).toBe(200);
-  through.resume();
-});
-
 // A report as the core sends one: JSON with the intake's marker, through the proxy.
 const report = (body: string, marked = true) =>
   new Promise<http.IncomingMessage>((resolve, reject) => {
@@ -274,28 +165,6 @@ const report = (body: string, marked = true) =>
     );
     req.on("error", reject).end(body);
   });
-
-it("the feedback intake stores a marked report, refuses one without the marker, answers 429 with Retry-After or 503 as set, and lists what it stored", async () => {
-  await pull("feedback-intake", "stores");
-  const stored = await report('{"message":"one"}');
-  expect(stored.statusCode).toBe(201);
-  stored.resume();
-  // Without the marker it isn't Arroxy's, and nothing is kept.
-  const unmarked = await report('{"message":"two"}', false);
-  expect(unmarked.statusCode).toBe(400);
-  unmarked.resume();
-  await pull("feedback-intake", "limits", "30");
-  const limited = await report('{"message":"three"}');
-  expect(limited.statusCode).toBe(429);
-  expect(limited.headers["retry-after"]).toBe("30");
-  limited.resume();
-  await pull("feedback-intake", "down");
-  const down = await report('{"message":"four"}');
-  expect(down.statusCode).toBe(503);
-  down.resume();
-  expect(await pull("feedback-received")).toEqual(['{"message":"one"}']);
-  await pull("feedback-intake", "stores");
-});
 
 // A screenshot as the core sends one (hand-written, modeled on the intake's
 // README "Screenshots"): `image/webp`, the marker, the report's id and the

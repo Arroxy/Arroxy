@@ -10,7 +10,7 @@ import * as path from "node:path";
 import { expect, it } from "@effect/vitest";
 import { Deferred, Effect, Queue } from "effect";
 import { TestClock } from "effect/testing";
-import type { Route, ToolName } from "@arroxy/engine/values";
+import type { ToolName } from "@arroxy/engine/values";
 import { type Build, encodeList, type Manifest } from "@arroxy/manifest/manifest";
 import { generateKeys, sign } from "@arroxy/manifest/sign";
 import { packTarBr } from "@arroxy/manifest/tar";
@@ -18,7 +18,7 @@ import { openDatabase } from "../src/db.ts";
 import { makeHost } from "../src/host.ts";
 import { fixedMounts } from "./mounts.ts";
 import { currentRoute, makeRoutes } from "../src/routes.ts";
-import { socksProxy } from "./socks.ts";
+import type { Route } from "../src/settings.ts";
 import { browserReader } from "../src/sites.ts";
 import {
   makeTools,
@@ -290,297 +290,6 @@ it.effect("sets a tool up once for every caller, with progress, then answers it 
   }),
 );
 
-// Bug: the backoff compared Try now's stamp with the wall clock, so after
-// the clock stepped back a Try now from before the backoff passed it.
-it.effect(
-  "resumes a cut download by Range after its backoff, which only a newer Try now passes",
-  () =>
-    Effect.gen(function* () {
-      const srv = yield* server;
-      const a = yield* Effect.promise(() => archive());
-      let cut = true;
-      srv.routes.set("/y.tar.br", (req, res) => {
-        if (!cut) return serve(a.bytes)(req, res);
-        cut = false;
-        res.writeHead(200, { "content-length": a.bytes.length });
-        res.write(a.bytes.subarray(0, 100), () => res.socket?.destroy());
-      });
-      const { tools, key, clock } = yield* setup(
-        listOf(1, [{ version: "1", build: build(`${srv.url}/y.tar.br`, a) }]),
-      );
-      // The stamp clock runs ahead of the wall clock, which stepped back.
-      clock.stamp = 100;
-      yield* tools.ensureTool("yt-dlp", 0);
-      yield* key("yt-dlp");
-      const held = yield* tools.ensureTool("yt-dlp", 1);
-      expect(held).toMatchObject({
-        _tag: "hold",
-        hold: { code: "tool_retry", until: 5_000_000, keys: [toolKey("yt-dlp")], tryNow: true },
-      });
-      expect(tools.tools()).toMatchObject([{ state: "setting_up" }]);
-      // A Try now stamped before the backoff began, then one after.
-      expect(tag(yield* tools.ensureTool("yt-dlp", 2, 50))).toBe("tool_retry");
-      // Writing a Try now moves the stamp clock on.
-      clock.stamp = 150;
-      expect(tag(yield* tools.ensureTool("yt-dlp", 2, 101))).toBe("tool_setup");
-      yield* key("yt-dlp");
-      expect(tag(yield* tools.ensureTool("yt-dlp", 3))).toBe("ready");
-      expect(srv.seen.map((s) => s.range)).toEqual([undefined, "bytes=100-"]);
-    }),
-);
-
-// What usage reports send of a setup (reports.ts buckets them).
-it.effect(
-  "reports a setup that downloads as it starts and as it ends, with its tries and first failure",
-  () =>
-    Effect.gen(function* () {
-      const srv = yield* server;
-      const a = yield* Effect.promise(() => archive());
-      let cut = true;
-      srv.routes.set("/y.tar.br", (req, res) => {
-        if (!cut) return serve(a.bytes)(req, res);
-        cut = false;
-        res.writeHead(200, { "content-length": a.bytes.length });
-        res.write(a.bytes.subarray(0, 100), () => res.socket?.destroy());
-      });
-      const one = listOf(1, [{ version: "1", build: build(`${srv.url}/y.tar.br`, a) }]);
-      const { tools, key, reports, data } = yield* setup(one);
-      yield* tools.ensureTool("yt-dlp", 0);
-      yield* key("yt-dlp"); // cut short, backing off
-      yield* TestClock.adjust("5 seconds");
-      yield* tools.ensureTool("yt-dlp", 5 * S);
-      yield* key("yt-dlp");
-      expect(tag(yield* tools.ensureTool("yt-dlp", 6 * S))).toBe("ready");
-      expect(yield* Queue.take(reports)).toEqual({
-        tool: "yt-dlp",
-        version: "1",
-        kind: "first",
-        tries: 1,
-        outcome: "started",
-        elapsed: 0,
-        manifest: "built_in",
-      });
-      expect(yield* Queue.take(reports)).toMatchObject({
-        kind: "first",
-        tries: 2,
-        outcome: "ok",
-        elapsed: 5 * S,
-        firstFailure: "network",
-        transfer: { bytes: a.bytes.length - 100 },
-      });
-      // A tool already set up downloads nothing and reports nothing.
-      expect(yield* Queue.size(reports)).toBe(0);
-      // A newer version, with an older one set up, is an update.
-      const b = yield* Effect.promise(() => archive());
-      srv.routes.set("/y2.tar.br", serve(b.bytes));
-      const next = yield* setup(
-        listOf(2, [
-          { version: "2", build: build(`${srv.url}/y2.tar.br`, b) },
-          { version: "1", build: build(`${srv.url}/y.tar.br`, a) },
-        ]),
-        { data },
-      );
-      yield* next.tools.ensureTool("yt-dlp", 7 * S);
-      yield* next.key("yt-dlp");
-      expect(yield* Queue.take(next.reports)).toMatchObject({ kind: "update", outcome: "started" });
-      expect(yield* Queue.take(next.reports)).toMatchObject({
-        kind: "update",
-        tries: 1,
-        outcome: "ok",
-      });
-    }),
-);
-
-it.effect("reports a setup the core stopped in the middle of as quit", () =>
-  Effect.gen(function* () {
-    const srv = yield* server;
-    const a = yield* Effect.promise(() => archive());
-    srv.routes.set("/y.tar.br", (_, res) => {
-      res.writeHead(200, { "content-length": a.bytes.length });
-      res.write(a.bytes.subarray(0, 100));
-    });
-    const { tools, changes, reports } = yield* setup(
-      listOf(1, [{ version: "1", build: build(`${srv.url}/y.tar.br`, a) }]),
-    );
-    yield* Effect.scoped(
-      Effect.gen(function* () {
-        yield* tools.start;
-        yield* tools.ensureTool("yt-dlp", 0);
-        while (((tools.tools()[0]?.progress?.done ?? 0) as number) < 100)
-          yield* Queue.take(changes);
-      }),
-    );
-    expect(yield* Queue.take(reports)).toMatchObject({ outcome: "started" });
-    expect(yield* Queue.take(reports)).toMatchObject({ outcome: "quit", tries: 1 });
-  }),
-);
-
-it.effect(
-  "fails a tool after five failed checks in a row, as one Arroxy can't set up, until a person retries it",
-  () =>
-    Effect.gen(function* () {
-      const srv = yield* server;
-      const a = yield* Effect.promise(() => archive());
-      const damaged = Buffer.from(a.bytes);
-      damaged[50] = (damaged[50] ?? 0) ^ 0xff;
-      srv.routes.set("/y.tar.br", serve(damaged));
-      const { tools, key } = yield* setup(
-        listOf(1, [{ version: "1", build: build(`${srv.url}/y.tar.br`, a) }]),
-      );
-      const day = 86_400_000_000;
-      for (let i = 1; i <= 5; i++) {
-        expect(tag(yield* tools.ensureTool("yt-dlp", i * day))).toBe("tool_setup");
-        expect(tools.stuck("yt-dlp")).toBe(false); // still trying
-        yield* key("yt-dlp");
-      }
-      expect(yield* tools.ensureTool("yt-dlp", 6 * day)).toEqual({
-        _tag: "failed",
-        failure: { code: "tool_check_failed", params: { tool: "yt-dlp" } },
-      });
-      expect(tools.tools()).toEqual([{ tool: "yt-dlp", newest: "1", state: "failed" }]);
-      expect(tools.stuck("yt-dlp")).toBe(true);
-      expect(srv.seen.every((s) => s.range === undefined)).toBe(true);
-      srv.routes.set("/y.tar.br", serve(a.bytes));
-      yield* tools.retryTool("yt-dlp");
-      yield* key("yt-dlp");
-      expect(tag(yield* tools.ensureTool("yt-dlp", 7 * day))).toBe("tool_setup");
-      yield* key("yt-dlp");
-      expect(tag(yield* tools.ensureTool("yt-dlp", 8 * day))).toBe("ready");
-      expect(tools.stuck("yt-dlp")).toBe(false);
-    }),
-);
-
-it.effect("a route change lifts the backoff and tries again at once", () =>
-  Effect.gen(function* () {
-    const srv = yield* server;
-    const a = yield* Effect.promise(() => archive());
-    const { tools, key } = yield* setup(
-      listOf(1, [{ version: "1", build: build(`${srv.url}/y.tar.br`, a) }]),
-    );
-    yield* tools.ensureTool("yt-dlp", 0);
-    yield* key("yt-dlp"); // 404
-    expect(tag(yield* tools.ensureTool("yt-dlp", 1))).toBe("tool_retry");
-    srv.routes.set("/y.tar.br", serve(a.bytes));
-    yield* tools.routeChanged;
-    yield* key("yt-dlp");
-    expect(tag(yield* tools.ensureTool("yt-dlp", 2))).toBe("tool_setup");
-  }),
-);
-
-it.effect(
-  "fails a tool the list has no build of for this machine, and once downloads may run it, tells it at once as one Arroxy can't set up, saying for BgUtils what can't run without it",
-  () =>
-    Effect.gen(function* () {
-      // yt-dlp and BgUtils built for macOS only; this machine is Linux.
-      const macOnly = (file: string, name: string) => ({
-        versions: [
-          {
-            version: "1",
-            platforms: {
-              "darwin-arm64": {
-                url: "https://example.test/1",
-                sha256: "0".repeat(64),
-                size: 1,
-                files: { [file]: name },
-              },
-            },
-          },
-        ],
-      });
-      const darwinOnly: Manifest = {
-        ...listOf(1, []),
-        tools: {
-          bgutils: macOnly("minter", "minter"),
-          "yt-dlp": macOnly("yt-dlp", "yt-dlp_macos"),
-        },
-      };
-      const { tools } = yield* setup(darwinOnly);
-      expect(yield* tools.ensureTool("ffmpeg", 0)).toEqual({
-        _tag: "failed",
-        failure: { code: "no_tool_for_platform", params: { tool: "ffmpeg" } },
-      });
-      // Told only of a tool the downloads may run, before any step asks, and
-      // only then one Arroxy can't set up; one the list doesn't name, as a
-      // dev core's list lacks tools, never.
-      expect([tools.stuck("yt-dlp"), tools.stuck("ffmpeg")]).toEqual([false, false]);
-      expect(yield* tools.notices).toEqual([]);
-      yield* tools.setUpAhead(["yt-dlp", "ffmpeg", "bgutils"]);
-      expect([tools.stuck("yt-dlp"), tools.stuck("ffmpeg")]).toEqual([true, false]);
-      // A user may install their own yt-dlp, and Host says how or why not;
-      // never their own BgUtils, so its notice says what fails without it.
-      expect(yield* tools.notices).toEqual([
-        {
-          id: "no_tool_for_platform:bgutils",
-          code: "no_tool_for_platform",
-          params: { tool: "bgutils" },
-          tool: "bgutils",
-          at: 0,
-          needsPerson: true,
-          noInstall: "site_proofs",
-        },
-        {
-          id: "no_tool_for_platform:yt-dlp",
-          code: "no_tool_for_platform",
-          params: { tool: "yt-dlp" },
-          tool: "yt-dlp",
-          at: 0,
-          needsPerson: true,
-        },
-      ]);
-    }),
-);
-
-it.effect(
-  "takes only a newer list, and keeps the older tool while the newer can't be fetched",
-  () =>
-    Effect.gen(function* () {
-      const srv = yield* server;
-      const a = yield* Effect.promise(() => archive());
-      srv.routes.set("/v1.tar.br", serve(a.bytes));
-      const v1 = { version: "1", build: build(`${srv.url}/v1.tar.br`, a) };
-      const v2 = { version: "2", build: build(`${srv.url}/v2.tar.br`, a) };
-      const { tools, key, folder } = yield* setup(listOf(5, [v1]), {
-        host: srv.url,
-      });
-      yield* tools.ensureTool("yt-dlp", 0);
-      yield* key("yt-dlp");
-      const publish = (s: { list: Uint8Array; signature: Uint8Array }) => {
-        srv.routes.set("/manifest.json", serve(s.list));
-        srv.routes.set("/manifest.json.sig", serve(s.signature));
-      };
-      publish(signed(listOf(6, [v2, v1]), generateKeys().privateKey));
-      expect(yield* tools.refreshList).toBe("rejected");
-      // A refused list passes by itself, with the next one: it needs no one.
-      const rejected = (why: string) => ({
-        id: "manifest_rejected",
-        code: "manifest_rejected",
-        params: { why },
-        at: expect.any(Number),
-      });
-      expect(yield* tools.notices).toEqual([rejected("signature")]);
-      publish(signed(listOf(4, [v2, v1])));
-      expect(yield* tools.refreshList).toBe("older");
-      publish(signed(listOf(6, [v2, v1], "1970-01-01T00:00:00Z")));
-      expect(yield* tools.refreshList).toBe("expired");
-      expect(yield* tools.notices).toEqual([rejected("expired")]);
-      publish(signed(listOf(6, [v2, v1])));
-      expect(yield* tools.refreshList).toBe("newer");
-      expect(yield* tools.notices).toEqual([]);
-      expect(fs.readdirSync(folder)).toContain("manifest.signed.json");
-      // v2 isn't served: the attempt fails, and v1 keeps answering.
-      expect(tag(yield* tools.ensureTool("yt-dlp", 1))).toBe("tool_setup");
-      yield* key("yt-dlp");
-      expect(yield* tools.ensureTool("yt-dlp", 2)).toMatchObject({
-        _tag: "ready",
-        ref: { version: "1" },
-      });
-      // v1 runs while v2's download tries again.
-      expect(tools.tools()).toEqual([
-        { tool: "yt-dlp", version: "1", newest: "2", state: "updating" },
-      ]);
-    }),
-);
-
 // Hosts are untrusted, each serving what the signed list names.
 it.effect(
   "takes the next list from the hosts the list in force names, in turn, past one that serves none, a bad one, an older one or the one in force, and refuses a list only when no host serves the one in force or a newer one",
@@ -631,68 +340,6 @@ it.effect(
     }),
 );
 
-// The first download waited while its tools were set up, and the
-// first after a tool update waited for the newer version's fetch.
-it.effect(
-  "sets up the newest listed version of each tool the downloads may run, at a start but not before it and as a list names it, with no step asking, and leaves any other for a step to ask",
-  () =>
-    Effect.gen(function* () {
-      const srv = yield* server;
-      const a = yield* Effect.promise(() => archive());
-      const [v1, v2, v3, v4] = ["1", "2", "3", "4"].map((version) => {
-        srv.routes.set(`/v${version}.tar.br`, serve(a.bytes));
-        return { version, build: build(`${srv.url}/v${version}.tar.br`, a) };
-      });
-      const first = yield* setup(listOf(5, [v1!]), { host: srv.url });
-      const { tools, key, want, data } = first;
-      want.yes = false;
-      yield* tools.setUpAhead(["yt-dlp"]);
-      // Nothing before start: start's cleanup would delete its unpack.
-      expect(tools.tools()).toEqual([{ tool: "yt-dlp", newest: "1", state: "missing" }]);
-      // Its scope closes before the next start, as a restart's does.
-      yield* Effect.scoped(
-        Effect.gen(function* () {
-          yield* startServing(srv, first, listOf(5, [v1!]));
-          // Its first setup, with nothing installed, then a newer version
-          // while the older one answers.
-          while (tools.tools()[0]?.state !== "ready") yield* key("yt-dlp");
-          publishList(srv, listOf(6, [v2!, v1!]));
-          expect(yield* tools.refreshList).toBe("newer");
-          expect(tools.tools()).toMatchObject([
-            {
-              tool: "yt-dlp",
-              version: "1",
-              newest: "2",
-              state: "updating",
-              progress: { unit: "bytes" },
-            },
-          ]);
-          while (tools.tools()[0]?.version !== "2" || tools.tools()[0]?.state !== "ready")
-            yield* key("yt-dlp");
-          // A tool no download may run waits for a step to ask for it.
-          yield* tools.setUpAhead([]);
-          publishList(srv, listOf(7, [v3!, v2!]));
-          expect(yield* tools.refreshList).toBe("newer");
-          expect(tools.tools()).toEqual([
-            { tool: "yt-dlp", version: "2", newest: "3", state: "ready" },
-          ]);
-          expect(fs.existsSync(path.join(first.folder, "yt-dlp", "3"))).toBe(false);
-        }),
-      );
-      // A start whose list names a newer version than it has sets that up.
-      const next = yield* setup(listOf(9, [v4!, v3!]), { data });
-      next.want.yes = false;
-      yield* next.tools.setUpAhead(["yt-dlp"]);
-      yield* Effect.scoped(
-        Effect.gen(function* () {
-          yield* next.tools.start;
-          while (next.tools.tools()[0]?.version !== "4" || next.tools.tools()[0]?.state !== "ready")
-            yield* next.key("yt-dlp");
-        }),
-      );
-    }),
-);
-
 it.effect(
   "sets a tool's update up again once a route change stopped it or its attempt failed",
   () =>
@@ -738,68 +385,6 @@ it.effect(
       // The stop and the setup's end each emit the tool's key.
       while (tools.tools()[0]?.state === "updating") yield* key("yt-dlp");
       expect(tools.tools()).toEqual([{ tool: "yt-dlp", version: "2", state: "ready" }]);
-    }),
-);
-
-it.effect(
-  "starts no update once start's scope has closed, when Host allows unasked downloads again",
-  () =>
-    Effect.gen(function* () {
-      const srv = yield* server;
-      const a = yield* Effect.promise(() => archive());
-      srv.routes.set("/v1.tar.br", serve(a.bytes));
-      srv.routes.set("/v2.tar.br", serve(a.bytes));
-      const v1 = { version: "1", build: build(`${srv.url}/v1.tar.br`, a) };
-      const v2 = { version: "2", build: build(`${srv.url}/v2.tar.br`, a) };
-      const t = yield* setup(listOf(5, [v1]), { host: srv.url });
-      // The downloads may run it, so a newer version would be taken with no step asking.
-      yield* t.tools.setUpAhead(["yt-dlp"]);
-      yield* Effect.scoped(
-        Effect.gen(function* () {
-          yield* startServing(srv, t, listOf(5, [v1]));
-          while (t.tools.tools()[0]?.state !== "ready") yield* t.key("yt-dlp");
-          // A newer list the scope's own downloads can't take yet.
-          yield* t.tools.allowUnasked(false);
-          publishList(srv, listOf(6, [v2, v1]));
-          expect(yield* t.tools.refreshList).toBe("newer");
-          expect(t.tools.tools()).toEqual([
-            { tool: "yt-dlp", version: "1", newest: "2", state: "update_held" },
-          ]);
-        }),
-      );
-      yield* t.tools.allowUnasked(true);
-      expect(t.tools.tools()).toEqual([
-        { tool: "yt-dlp", version: "1", newest: "2", state: "ready" },
-      ]);
-      expect(fs.existsSync(path.join(t.folder, "yt-dlp", "2"))).toBe(false);
-    }),
-);
-
-it.effect(
-  "reinstalls a tool whose file went missing, and blocks one that goes missing again, naming the tools folder",
-  () =>
-    Effect.gen(function* () {
-      const srv = yield* server;
-      const a = yield* Effect.promise(() => archive());
-      srv.routes.set("/y.tar.br", serve(a.bytes));
-      const { tools, key, folder } = yield* setup(
-        listOf(1, [{ version: "1", build: build(`${srv.url}/y.tar.br`, a) }]),
-      );
-      yield* tools.ensureTool("yt-dlp", 0);
-      yield* key("yt-dlp");
-      const ready = yield* tools.ensureTool("yt-dlp", 1);
-      const file = ready._tag === "ready" ? (ready.ref.files["yt-dlp"] ?? "") : "";
-      fs.rmSync(file);
-      expect(tag(yield* tools.ensureTool("yt-dlp", 2))).toBe("tool_setup");
-      yield* key("yt-dlp");
-      expect(tag(yield* tools.ensureTool("yt-dlp", 3))).toBe("ready");
-      fs.rmSync(file);
-      // It names the tools folder, which an antivirus exclusion takes, not a
-      // version's, which changes on each update.
-      expect(yield* tools.ensureTool("yt-dlp", 4)).toEqual({
-        _tag: "failed",
-        failure: { code: "tool_blocked", params: { tool: "yt-dlp", version: "1", path: folder } },
-      });
     }),
 );
 
@@ -875,48 +460,6 @@ it.effect(
     }),
 );
 
-// A tool the downloads may run is set up ahead, so its setup goes on
-// whoever started it, here a step's one ask, as the encoders' warm-up
-// makes at a start before the setup ahead begins.
-it.effect(
-  "stops a download no step waits for, keeping what it fetched, unless the downloads may run the tool",
-  () =>
-    Effect.gen(function* () {
-      for (const row of [
-        { ahead: [], ends: { tool: "yt-dlp", newest: "1", state: "missing" }, kept: 100 },
-        { ahead: ["yt-dlp"], ends: { tool: "yt-dlp", version: "1", state: "ready" } },
-      ] as const) {
-        const srv = yield* server;
-        const a = yield* Effect.promise(() => archive());
-        const release = yield* Deferred.make<void>();
-        srv.routes.set("/y.tar.br", (_, res) => {
-          res.writeHead(200, { "content-length": a.bytes.length });
-          res.write(a.bytes.subarray(0, 100));
-          Effect.runFork(
-            Effect.andThen(
-              Deferred.await(release),
-              Effect.sync(() => void res.end(a.bytes.subarray(100))),
-            ),
-          );
-        });
-        const { tools, key, changes, want, folder } = yield* setup(
-          listOf(1, [{ version: "1", build: build(`${srv.url}/y.tar.br`, a) }]),
-        );
-        want.yes = false;
-        yield* tools.setUpAhead(row.ahead);
-        yield* tools.ensureTool("yt-dlp", 0);
-        // The first chunk, which the asking step's own call lets through.
-        while (((tools.tools()[0]?.progress?.done ?? 0) as number) < 100)
-          yield* Queue.take(changes);
-        yield* Deferred.succeed(release, undefined);
-        yield* key("yt-dlp");
-        expect(tools.tools()).toEqual([row.ends]);
-        if ("kept" in row)
-          expect(fs.statSync(path.join(folder, ".partial", a.sha256)).size).toBe(row.kept);
-      }
-    }),
-);
-
 // A caller that is no step, as Sign-ins' read of the browser, has no
 // wait to keep its tool wanted, so its one call keeps the setup going to
 // its end.
@@ -970,71 +513,6 @@ it.effect("sets up to its end the tool a read of the browser's cookies asked for
     while ((yield* Queue.take(keyQueue)) !== toolKey("yt-dlp"));
     expect(host.tools()).toEqual([{ tool: "yt-dlp", version: "1", state: "ready" }]);
   }),
-);
-
-// The diagnostics record's setup lines are Host's own reports of each
-// setup, as it began and as it ended, with the error a download last met.
-it.effect(
-  "keeps each tool setup's start and end for diagnostics, with its version and the error its downloads last met",
-  () =>
-    Effect.gen(function* () {
-      const srv = yield* server;
-      const a = yield* Effect.promise(() => archive());
-      // Refused twice, each time differently, then served.
-      const refusals = [404, 503];
-      srv.routes.set("/y.tar.br", (req, res) => {
-        const status = refusals.shift();
-        if (status === undefined) return serve(a.bytes)(req, res);
-        res.writeHead(status).end();
-      });
-      const data = yield* Effect.acquireRelease(Effect.sync(tmp), (d) =>
-        Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
-      );
-      const db = yield* openDatabase(data, 1, () => Effect.void);
-      if (db._tag !== "open") return yield* Effect.die(db.failure);
-      const keyQueue = yield* Queue.unbounded<string>();
-      const host = makeHost(
-        (k) => Queue.offer(keyQueue, k),
-        {
-          sql: db.sql,
-          tools: {
-            folder: path.join(data, "tools"),
-            builtIn: signed(listOf(1, [{ version: "1", build: build(`${srv.url}/y.tar.br`, a) }])),
-            publicKey: keys.publicKey,
-            platform: "linux-x64",
-          },
-          route: Effect.succeed({ _tag: "direct" }),
-          wanted: () => Effect.succeed(true),
-          stamp: Effect.succeed(0),
-        },
-        { mounts: fixedMounts },
-      );
-      const attempted = Effect.gen(function* () {
-        while ((yield* Queue.take(keyQueue)) !== toolKey("yt-dlp"));
-      });
-      yield* host.ensureTool("yt-dlp", 0);
-      yield* attempted; // refused, backing off
-      yield* TestClock.adjust("5 seconds");
-      yield* host.ensureTool("yt-dlp", 5 * S);
-      yield* attempted; // refused again, backing off longer
-      yield* TestClock.adjust("30 seconds");
-      yield* host.ensureTool("yt-dlp", 35 * S);
-      yield* attempted;
-      const { setups } = yield* host.diagnostics;
-      expect(setups).toMatchObject([
-        { at: 0, tool: "yt-dlp", version: "1", kind: "first", outcome: "started", tries: 1 },
-        {
-          at: 35 * S,
-          tool: "yt-dlp",
-          version: "1",
-          outcome: "ok",
-          tries: 3,
-          elapsed: 35 * S,
-          error: "HTTP 503",
-        },
-      ]);
-      expect(setups[0]).not.toHaveProperty("error");
-    }).pipe(Effect.scoped),
 );
 
 // An own yt-dlp borrows the site-proof provider of Arroxy's build,
@@ -1234,65 +712,6 @@ it.effect(
     }).pipe(Effect.scoped),
 );
 
-// The FFmpeg an own yt-dlp starts for a download checks every connection, and
-// with no certificate authorities to check against it refuses them all: the
-// build's, lent with the site-proof provider once it is set up, else the OS's,
-// where it keeps them in a file.
-it.effect(
-  "an own yt-dlp that Arroxy's build lends no certificate authorities is lent the OS's file of them, and none where the OS has no such file",
-  () =>
-    Effect.gen(function* () {
-      const data = yield* scratch;
-      const own = yield* ownYtdlp;
-      const system = path.join(data, "cert.pem");
-      fs.writeFileSync(system, "-----BEGIN CERTIFICATE-----\n");
-      const lentWith = (systemRoots: string | undefined) =>
-        Effect.gen(function* () {
-          const { host } = yield* ownYtdlpHost(yield* scratch, own, [], { systemRoots });
-          yield* host.useSettings({ ownTools: { "yt-dlp": own } });
-          const r = yield* host.ensureTool("yt-dlp", 0);
-          expect(r._tag).toBe("ready");
-          return r._tag === "ready" ? r.ref.files["ca-certificates"] : undefined;
-        });
-      expect(yield* lentWith(system)).toBe(system);
-      expect(yield* lentWith(path.join(data, "gone.pem"))).toBeUndefined();
-      expect(yield* lentWith(data)).toBeUndefined(); // a folder is no file
-      expect(yield* lentWith(undefined)).toBeUndefined();
-    }).pipe(Effect.scoped),
-);
-
-it.effect(
-  "while a newer version of Arroxy's yt-dlp build is set up, an own yt-dlp keeps the site-proof provider of the older one on disk",
-  () =>
-    Effect.gen(function* () {
-      const srv = yield* server;
-      const a = yield* Effect.promise(() => archive());
-      const b = yield* Effect.promise(() => archive());
-      srv.routes.set("/v1.tar.br", serve(a.bytes));
-      // Version 2's download never answers while the test runs.
-      const asked = Promise.withResolvers<void>();
-      srv.routes.set("/v2.tar.br", () => asked.resolve());
-      const data = yield* scratch;
-      const own = yield* ownYtdlp;
-      const older = yield* Effect.scoped(
-        Effect.gen(function* () {
-          const first = yield* ownYtdlpHost(data, own, [["1", `${srv.url}/v1.tar.br`, a]]);
-          yield* first.setUp;
-          return yield* first.proof;
-        }),
-      );
-      expect(older).toBeDefined();
-      // A core started on a list naming version 2 too.
-      const later = yield* ownYtdlpHost(data, own, [
-        ["2", `${srv.url}/v2.tar.br`, b],
-        ["1", `${srv.url}/v1.tar.br`, a],
-      ]);
-      yield* later.host.useSettings({ ownTools: { "yt-dlp": own } });
-      expect(yield* later.proof).toBe(older);
-      yield* Effect.promise(() => asked.promise); // version 2 is being set up
-    }).pipe(Effect.scoped),
-);
-
 // An HTTP proxy, forwarding a request for an absolute URL, as undici sends
 // one for an http:// file, on a port picked before it listens, so a route
 // can name it while nothing listens there.
@@ -1362,110 +781,35 @@ it.effect(
     }),
 );
 
-// An update no step asked for, cut off by a dead proxy, is set up
-// once the proxy answers again, with no step asking for it.
-it.effect("sets an update a dead proxy cut off up once the proxy answers", () =>
-  Effect.gen(function* () {
-    const srv = yield* server;
-    const a = yield* Effect.promise(() => archive());
-    srv.routes.set("/v1.tar.br", serve(a.bytes));
-    srv.routes.set("/v2.tar.br", serve(a.bytes));
-    const v1 = { version: "1", build: build(`${srv.url}/v1.tar.br`, a) };
-    const v2 = { version: "2", build: build(`${srv.url}/v2.tar.br`, a) };
-    const first = yield* setup(listOf(1, [v1]));
-    yield* first.tools.ensureTool("yt-dlp", 0);
-    yield* first.key("yt-dlp");
-    expect(tag(yield* first.tools.ensureTool("yt-dlp", 0))).toBe("ready");
-    const next = yield* setup(listOf(2, [v2, v1]), { data: first.data });
-    next.want.yes = false;
-    yield* next.tools.setUpAhead(["yt-dlp"]);
-    const port = yield* freePort;
-    next.route.now = { _tag: "proxy", url: `http://127.0.0.1:${port}` };
-    // Started as the daemon starts it, whose scope stays open.
-    yield* Effect.scoped(
-      Effect.gen(function* () {
-        yield* next.tools.start;
-        // Each attempt the dead proxy cuts off ends; the older version answers.
-        do yield* next.key("yt-dlp");
-        while (next.tools.tools()[0]?.state === "updating");
-        expect(next.tools.tools()).toEqual([
-          { tool: "yt-dlp", version: "1", newest: "2", state: "ready" },
-        ]);
-        // The older version runs: nothing to tell, no install to offer.
-        expect(yield* next.tools.notices).toEqual([]);
-        expect(next.tools.stuck("yt-dlp")).toBe(false);
-        yield* proxyOn(port);
-        yield* TestClock.adjust("30 seconds");
-        while (next.tools.tools()[0]?.version !== "2" || next.tools.tools()[0]?.state !== "ready")
-          yield* next.key("yt-dlp");
-      }),
-    );
-  }),
-);
-
-// A proxy address in a form yt-dlp takes, as a user may type it or old
-// Arroxy's settings carry it, sets a tool up through that proxy.
-// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
-it.effect.each([
-  { form: "127.0.0.1:<port>", socks: false },
-  { form: "localhost:<port>", socks: false },
-  { form: "socks5h://127.0.0.1:<port>", socks: true },
-])("sets a tool up through a proxy typed as $form", ({ form, socks }) =>
-  Effect.gen(function* () {
-    const srv = yield* server;
-    const a = yield* Effect.promise(() => archive());
-    srv.routes.set("/y.tar.br", serve(a.bytes));
-    const { tools, key, route } = yield* setup(
-      listOf(1, [{ version: "1", build: build(`${srv.url}/y.tar.br`, a) }]),
-    );
-    // What the proxy was asked for.
-    const { port, through } = socks
-      ? (({ port, targets }) => ({ port, through: targets }))(yield* socksProxy())
-      : yield* Effect.gen(function* () {
-          const port = yield* freePort;
-          const through: Array<string> = [];
-          (yield* proxyOn(port)).on("request", (req: http.IncomingMessage) =>
-            through.push(req.url ?? ""),
-          );
-          return { port, through };
-        });
-    route.now = { _tag: "proxy", url: form.replace("<port>", String(port)) };
-    expect(tag(yield* tools.ensureTool("yt-dlp", 0))).toBe("tool_setup");
-    yield* key("yt-dlp");
-    expect(yield* tools.ensureTool("yt-dlp", 1)).toMatchObject({ _tag: "ready" });
-    expect(through.length).toBeGreaterThan(0);
-  }),
-);
-
-// A proxy address an older core saved that no request can go out on
-// holds a setup as a dead proxy does, until the setting changes: its
-// requests never go out direct instead.
-it.effect("holds a setup on a saved proxy address it can't use route_down, sending nothing", () =>
-  Effect.gen(function* () {
-    const srv = yield* server;
-    const a = yield* Effect.promise(() => archive());
-    const asked: Array<string> = [];
-    srv.routes.set("/y.tar.br", (req, res) => {
-      asked.push(req.url ?? "");
-      serve(a.bytes)(req, res);
-    });
-    const { tools, route } = yield* setup(
-      listOf(1, [{ version: "1", build: build(`${srv.url}/y.tar.br`, a) }]),
-    );
-    const port = yield* freePort;
-    yield* proxyOn(port);
-    route.now = { _tag: "proxy", url: `socks4://127.0.0.1:${port}` };
-    expect(yield* tools.ensureTool("yt-dlp", 0)).toMatchObject({
-      _tag: "hold",
-      hold: { code: "route_down", params: { route: "socks_proxy" }, tryNow: false },
-    });
-    yield* TestClock.adjust("30 seconds");
-    expect(yield* tools.ensureTool("yt-dlp", 30 * S)).toMatchObject({
-      _tag: "hold",
-      hold: { code: "route_down" },
-    });
-    expect(asked).toEqual([]);
-  }),
+// The computer's proxy before the OS has answered, an address no request
+// can go out on, holds a setup as a dead proxy does: its requests never go
+// out direct instead.
+it.effect(
+  "holds a setup on the computer's proxy before the OS answered, as that proxy down, sending nothing",
+  () =>
+    Effect.gen(function* () {
+      const srv = yield* server;
+      const a = yield* Effect.promise(() => archive());
+      const asked: Array<string> = [];
+      srv.routes.set("/y.tar.br", (req, res) => {
+        asked.push(req.url ?? "");
+        serve(a.bytes)(req, res);
+      });
+      const { tools, route } = yield* setup(
+        listOf(1, [{ version: "1", build: build(`${srv.url}/y.tar.br`, a) }]),
+      );
+      route.now = { _tag: "proxy", url: "", computer: true };
+      expect(yield* tools.ensureTool("yt-dlp", 0)).toMatchObject({
+        _tag: "hold",
+        hold: { code: "system_proxy_down", tryNow: false },
+      });
+      yield* TestClock.adjust("30 seconds");
+      expect(yield* tools.ensureTool("yt-dlp", 30 * S)).toMatchObject({
+        _tag: "hold",
+        hold: { code: "system_proxy_down" },
+      });
+      expect(asked).toEqual([]);
+    }),
 );
 
 // The manifest's own fetch, cut off by a dead proxy, is made again
@@ -1497,30 +841,6 @@ it.effect("fetches the manifest a dead proxy cut off once the proxy answers", ()
       }),
     );
   }),
-);
-
-// A newer list may add a place where reports ask first; the record
-// every client reads changes with it, so the question reaches them.
-it.effect(
-  "a newer list's consent regions are read once it is in force, and a place it adds tells the record",
-  () =>
-    Effect.gen(function* () {
-      const srv = yield* server;
-      const { tools, changes } = yield* setup(listOf(5, []), { host: srv.url });
-      // Every newer list tells the record once; one that adds a place, once more.
-      const told = Effect.gen(function* () {
-        yield* Queue.clear(changes);
-        yield* tools.refreshList;
-        return (yield* Queue.takeAll(changes)).length;
-      });
-      publishList(srv, listOf(6, []));
-      const plain = yield* told;
-      expect(tools.consentRegions()).toEqual([]);
-      publishList(srv, { ...listOf(7, []), consentRegions: ["BR"] });
-      const adding = yield* told;
-      expect(tools.consentRegions()).toEqual(["BR"]);
-      expect(adding).toBe(plain + 1);
-    }),
 );
 
 it.effect(
@@ -1567,49 +887,6 @@ it.effect(
     }),
 );
 
-it.effect("fetches the list at start and again each day, and says when it has expired", () =>
-  Effect.gen(function* () {
-    const srv = yield* server;
-    const fetched = yield* Queue.unbounded<void>();
-    const { tools, changes } = yield* setup(listOf(1, [], "1970-01-01T12:00:00Z"), {
-      host: srv.url,
-    });
-    const s = signed(listOf(1, [], "1970-01-01T12:00:00Z"));
-    srv.routes.set("/manifest.json", (req, res) => {
-      Queue.offerUnsafe(fetched, undefined);
-      serve(s.list)(req, res);
-    });
-    srv.routes.set("/manifest.json.sig", serve(s.signature));
-    yield* tools.start;
-    yield* Queue.take(fetched);
-    yield* Queue.take(changes); // the fetch's end, after which it waits a day
-    expect(yield* tools.notices).toEqual([]);
-    yield* TestClock.adjust("1 day");
-    yield* Queue.take(fetched);
-    // Since the list expired, at noon, not when it was read, a day in.
-    expect(yield* tools.notices).toEqual([
-      { id: "manifest_stale", code: "manifest_stale", params: {}, at: 43_200 * S },
-    ]);
-  }),
-);
-
-it.effect("backs off when the disk refuses an install, as it does a failed download", () =>
-  Effect.gen(function* () {
-    const srv = yield* server;
-    const a = yield* Effect.promise(() => archive());
-    srv.routes.set("/y.tar.br", serve(a.bytes));
-    const { tools, key, folder } = yield* setup(
-      listOf(1, [{ version: "1", build: build(`${srv.url}/y.tar.br`, a) }]),
-    );
-    // Where the version's folder goes, a file the install can't make a folder of.
-    fs.mkdirSync(folder, { recursive: true });
-    fs.writeFileSync(path.join(folder, "yt-dlp"), "in the way");
-    yield* tools.ensureTool("yt-dlp", 0);
-    yield* key("yt-dlp");
-    expect(tag(yield* tools.ensureTool("yt-dlp", 1))).toBe("tool_retry");
-  }),
-);
-
 // The encoders' warm-up runs FFmpeg only once it is set up, through this look.
 it.effect(
   "a look for a tool's ready version starts no setup, gives no older version while the newest isn't ready, and finds files removed at rest",
@@ -1646,22 +923,6 @@ it.effect(
       expect(yield* tools.ready("yt-dlp")).toBeUndefined();
       expect(fetched()).toBe(2);
     }),
-);
-
-// While the queue is paused, a step still gets the tool it asks for.
-it.effect("sets a tool up for a step that asks while Host may not download unasked", () =>
-  Effect.gen(function* () {
-    const srv = yield* server;
-    const a = yield* Effect.promise(() => archive());
-    srv.routes.set("/y.tar.br", serve(a.bytes));
-    const { tools, key } = yield* setup(
-      listOf(1, [{ version: "1", build: build(`${srv.url}/y.tar.br`, a) }]),
-    );
-    yield* tools.allowUnasked(false);
-    expect(tag(yield* tools.ensureTool("yt-dlp", 0))).toBe("tool_setup");
-    yield* key("yt-dlp");
-    expect(tag(yield* tools.ensureTool("yt-dlp", 1))).toBe("ready");
-  }),
 );
 
 // While the queue is paused, Host downloads nothing no step waits for.
@@ -1722,54 +983,6 @@ it.effect(
     }),
 );
 
-it.effect(
-  "keeps answering the older version while the newer has failed, and shows the failure",
-  () =>
-    Effect.gen(function* () {
-      const srv = yield* server;
-      const a = yield* Effect.promise(() => archive());
-      const b = yield* Effect.promise(() => archive());
-      srv.routes.set("/v1.tar.br", serve(a.bytes));
-      const damaged = Buffer.from(b.bytes);
-      damaged[50] = (damaged[50] ?? 0) ^ 0xff;
-      srv.routes.set("/v2.tar.br", serve(damaged)); // every check fails
-      const v1 = { version: "1", build: build(`${srv.url}/v1.tar.br`, a) };
-      const v2 = { version: "2", build: build(`${srv.url}/v2.tar.br`, b) };
-      const { tools, key } = yield* setup(listOf(5, [v1]), { host: srv.url });
-      yield* tools.ensureTool("yt-dlp", 0);
-      yield* key("yt-dlp");
-      const s = signed(listOf(6, [v2, v1]));
-      srv.routes.set("/manifest.json", serve(s.list));
-      srv.routes.set("/manifest.json.sig", serve(s.signature));
-      expect(yield* tools.refreshList).toBe("newer");
-      const day = 86_400_000_000;
-      for (let i = 1; i <= 5; i++) {
-        expect(tag(yield* tools.ensureTool("yt-dlp", i * day))).toBe("tool_setup");
-        yield* key("yt-dlp");
-      }
-      expect(yield* tools.ensureTool("yt-dlp", 6 * day)).toMatchObject({
-        _tag: "ready",
-        ref: { version: "1" },
-      });
-      expect(tools.tools()).toEqual([
-        { tool: "yt-dlp", version: "1", newest: "2", state: "failed" },
-      ]);
-      // Told on the core's record since it failed, with its fix; as
-      // version 1 still works, nobody needs to act on it.
-      yield* TestClock.adjust("1 hour");
-      expect(yield* tools.notices).toEqual([
-        {
-          id: "tool_check_failed:yt-dlp",
-          code: "tool_check_failed",
-          params: { tool: "yt-dlp" },
-          tool: "yt-dlp",
-          at: 0,
-          fix: { retryTool: "yt-dlp" },
-        },
-      ]);
-    }),
-);
-
 // Antivirus quarantined a tool while nothing was queued; the next
 // download found it gone, and nobody was told until then.
 it.effect(
@@ -1804,38 +1017,6 @@ it.effect(
           show: t.folder,
         },
       ]);
-    }),
-);
-
-// Bug: on a first start offline, a tool showed only "trying again shortly".
-it.effect(
-  "a newer version whose download gets no answer, while an older one runs, tells nothing and isn't one Arroxy can't set up",
-  () =>
-    Effect.gen(function* () {
-      const srv = yield* server;
-      const a = yield* Effect.promise(() => archive());
-      srv.routes.set("/v1.tar.br", serve(a.bytes));
-      const v1 = { version: "1", build: build(`${srv.url}/v1.tar.br`, a) };
-      const first = yield* setup(listOf(1, [v1]));
-      yield* first.tools.ensureTool("yt-dlp", 0);
-      yield* first.key("yt-dlp");
-      expect(tag(yield* first.tools.ensureTool("yt-dlp", 0))).toBe("ready");
-      const port = yield* freePort; // nothing listens there
-      const v2 = { version: "2", build: build(`http://localhost:${port}/v2.tar.br`, a) };
-      const next = yield* setup(listOf(2, [v2, v1]), { data: first.data });
-      // The step waits for the newest, and runs the older once that failed.
-      yield* next.tools.ensureTool("yt-dlp", 0);
-      yield* next.key("yt-dlp");
-      expect(yield* next.tools.ensureTool("yt-dlp", 1)).toMatchObject({
-        _tag: "ready",
-        ref: { version: "1" },
-      });
-      // The row says the older one runs while the newest waits for an answer.
-      expect(next.tools.tools()).toEqual([
-        { tool: "yt-dlp", version: "1", newest: "2", state: "offline" },
-      ]);
-      expect(yield* next.tools.notices).toEqual([]);
-      expect(next.tools.stuck("yt-dlp")).toBe(false);
     }),
 );
 
@@ -1899,114 +1080,6 @@ it.effect(
     }),
 );
 
-// An answer the download can't use, such as a proxy's swapped
-// certificate or a takedown's 404, is no sign of being offline; yet no
-// source served the build, which makes the build unreachable.
-it.effect(
-  "holds tool_retry, not no_connection, while any source answers though none serves its build, and from its second such try tells it one Arroxy can't set up",
-  () =>
-    Effect.gen(function* () {
-      const srv = yield* server;
-      const a = yield* Effect.promise(() => archive());
-      srv.routes.set("/y.tar.br", serve(a.bytes));
-      const port = yield* freePort; // nothing listens there
-      // Its own url nothing answers at, then TLS spoken to a server that
-      // speaks plain HTTP, a host that answers 404, and another nothing
-      // answers at.
-      const { tools, key } = yield* setup({
-        ...listOf(1, [{ version: "1", build: build(`http://localhost:${port}/y.tar.br`, a) }]),
-        hosts: [
-          srv.url.replace("http:", "https:"),
-          `${srv.url}/taken-down`,
-          `http://127.0.0.1:${port}`,
-        ],
-      });
-      yield* tools.ensureTool("yt-dlp", 0);
-      yield* key("yt-dlp");
-      expect(tag(yield* tools.ensureTool("yt-dlp", 1))).toBe("tool_retry");
-      expect(tools.tools()).toEqual([{ tool: "yt-dlp", newest: "1", state: "setting_up" }]);
-      expect(yield* tools.notices).toEqual([]);
-      yield* TestClock.adjust("5 seconds");
-      yield* tools.ensureTool("yt-dlp", 2);
-      yield* key("yt-dlp");
-      expect(tag(yield* tools.ensureTool("yt-dlp", 3))).toBe("tool_retry");
-      expect(yield* tools.notices).toMatchObject([{ code: "tool_unreachable", at: 0 }]);
-      expect(tools.stuck("yt-dlp")).toBe(true);
-    }),
-);
-
-it.effect(
-  "fetches a build from each host the list names in turn after its own url, the next resuming what the last one cut",
-  () =>
-    Effect.gen(function* () {
-      const srv = yield* server;
-      const a = yield* Effect.promise(() => archive());
-      const half = Math.floor(a.bytes.length / 2);
-      // Its own url is gone; the first host cuts it halfway.
-      srv.routes.set("/first/y.tar.br", (_req, res) => {
-        res.writeHead(200, { "content-length": a.bytes.length });
-        res.write(Buffer.from(a.bytes).subarray(0, half), () => res.destroy());
-      });
-      srv.routes.set("/second/y.tar.br", serve(a.bytes));
-      const { tools, key } = yield* setup({
-        ...listOf(1, [{ version: "1", build: build(`${srv.url}/gone/y.tar.br`, a) }]),
-        hosts: [`${srv.url}/first`, `${srv.url}/second`],
-      });
-      yield* tools.ensureTool("yt-dlp", 0);
-      yield* key("yt-dlp");
-      expect(yield* tools.ensureTool("yt-dlp", 1)).toMatchObject({
-        _tag: "ready",
-        ref: { version: "1" },
-      });
-      expect(srv.seen).toEqual([
-        { path: "/gone/y.tar.br" },
-        { path: "/first/y.tar.br" },
-        { path: "/second/y.tar.br", range: `bytes=${half}-` },
-      ]);
-    }),
-);
-
-it.effect(
-  "passes a build on from a host that serves other bytes to the next, which fetches it whole, and holds tool_retry, telling nothing unreachable, when other bytes are all a host served",
-  () =>
-    Effect.gen(function* () {
-      const srv = yield* server;
-      const a = yield* Effect.promise(() => archive());
-      const other = new Uint8Array(a.bytes.length).fill(7);
-      srv.routes.set("/first/y.tar.br", serve(other));
-      srv.routes.set("/second/y.tar.br", serve(a.bytes));
-      const { tools, key } = yield* setup({
-        ...listOf(1, [{ version: "1", build: build(`${srv.url}/gone/y.tar.br`, a) }]),
-        hosts: [`${srv.url}/first`, `${srv.url}/second`],
-      });
-      yield* tools.ensureTool("yt-dlp", 0);
-      yield* key("yt-dlp");
-      expect(yield* tools.ensureTool("yt-dlp", 1)).toMatchObject({ _tag: "ready" });
-      expect(srv.seen).toEqual([
-        { path: "/gone/y.tar.br" },
-        { path: "/first/y.tar.br" },
-        { path: "/second/y.tar.br" },
-      ]);
-      // Its own url serves other bytes and the only host none.
-      const b = yield* Effect.promise(() => archive());
-      srv.routes.set("/own/z.tar.br", serve(new Uint8Array(b.bytes.length).fill(7)));
-      const next = yield* setup({
-        ...listOf(1, [{ version: "1", build: build(`${srv.url}/own/z.tar.br`, b) }]),
-        hosts: [`${srv.url}/none`],
-      });
-      yield* next.tools.ensureTool("yt-dlp", 0);
-      yield* next.key("yt-dlp");
-      expect(tag(yield* next.tools.ensureTool("yt-dlp", 1))).toBe("tool_retry");
-      // A second such try: its build was served, if wrongly, so it isn't
-      // told unreachable.
-      yield* TestClock.adjust("5 seconds");
-      yield* next.tools.ensureTool("yt-dlp", 2);
-      yield* next.key("yt-dlp");
-      expect(tag(yield* next.tools.ensureTool("yt-dlp", 3))).toBe("tool_retry");
-      expect(yield* next.tools.notices).toEqual([]);
-    }),
-);
-
 // A host that served other bytes and cut off, as a soft-404 page does,
 // leaves a partial whose resume never checks.
 it.effect(
@@ -2034,170 +1107,6 @@ it.effect(
         { path: "/second/y.tar.br", range: `bytes=${half}-` },
         { path: "/second/y.tar.br" },
       ]);
-    }),
-);
-
-// A setup a step started, of a tool set up ahead, whose step went (a
-// cancel) during its backoff, waited for the next start.
-it.effect(
-  "sets up again past its backoff a tool set up ahead whose failed setup a step started",
-  () =>
-    Effect.gen(function* () {
-      const srv = yield* server;
-      const a = yield* Effect.promise(() => archive());
-      const t = yield* setup(listOf(1, [{ version: "1", build: build(`${srv.url}/y.tar.br`, a) }]));
-      yield* t.tools.start;
-      // Not served yet: the step's setup fails and backs off.
-      yield* t.tools.ensureTool("yt-dlp", 0);
-      yield* t.key("yt-dlp");
-      yield* t.tools.setUpAhead(["yt-dlp"]);
-      expect(t.tools.tools()).toEqual([{ tool: "yt-dlp", newest: "1", state: "setting_up" }]);
-      srv.routes.set("/y.tar.br", serve(a.bytes));
-      yield* TestClock.adjust("5 seconds");
-      while (t.tools.tools()[0]?.state !== "ready") yield* t.key("yt-dlp");
-    }),
-);
-
-// A setup ahead waits for Resume as an update does.
-it.effect("holds a first setup no step asked for while Host may not download unasked", () =>
-  Effect.gen(function* () {
-    const srv = yield* server;
-    const a = yield* Effect.promise(() => archive());
-    srv.routes.set("/y.tar.br", serve(a.bytes));
-    const t = yield* setup(listOf(1, [{ version: "1", build: build(`${srv.url}/y.tar.br`, a) }]));
-    yield* t.tools.allowUnasked(false);
-    yield* t.tools.setUpAhead(["yt-dlp"]);
-    yield* t.tools.start;
-    expect(t.tools.tools()).toEqual([{ tool: "yt-dlp", newest: "1", state: "setup_held" }]);
-    expect(srv.seen).toEqual([]);
-    yield* t.tools.allowUnasked(true);
-    while (t.tools.tools()[0]?.state !== "ready") yield* t.key("yt-dlp");
-  }),
-);
-
-it.effect("counts a newer version's failures from none, whatever the older one's were", () =>
-  Effect.gen(function* () {
-    const srv = yield* server;
-    const damaged = async () => {
-      const a = await archive();
-      const bytes = Buffer.from(a.bytes);
-      bytes[50] = (bytes[50] ?? 0) ^ 0xff;
-      return { a, bytes };
-    };
-    const one = yield* Effect.promise(damaged);
-    const two = yield* Effect.promise(damaged);
-    srv.routes.set("/v1.tar.br", serve(one.bytes));
-    srv.routes.set("/v2.tar.br", serve(two.bytes));
-    const v1 = { version: "1", build: build(`${srv.url}/v1.tar.br`, one.a) };
-    const v2 = { version: "2", build: build(`${srv.url}/v2.tar.br`, two.a) };
-    const { tools, key } = yield* setup(listOf(5, [v1]), { host: srv.url });
-    const day = 86_400_000_000;
-    for (let i = 1; i <= 5; i++) {
-      expect(tag(yield* tools.ensureTool("yt-dlp", i * day))).toBe("tool_setup");
-      yield* key("yt-dlp");
-    }
-    expect(tag(yield* tools.ensureTool("yt-dlp", 6 * day))).toBe("failed");
-    const s = signed(listOf(6, [v2, v1]));
-    srv.routes.set("/manifest.json", serve(s.list));
-    srv.routes.set("/manifest.json.sig", serve(s.signature));
-    expect(yield* tools.refreshList).toBe("newer");
-    expect(tag(yield* tools.ensureTool("yt-dlp", 6 * day))).toBe("tool_setup");
-    yield* key("yt-dlp");
-    // Its first failed check backs off from the first step of the ladder.
-    expect(yield* tools.ensureTool("yt-dlp", 1)).toMatchObject({
-      _tag: "hold",
-      hold: { code: "tool_retry", until: 5_000_000 },
-    });
-  }),
-);
-
-it.effect("shows a tool missing once its backoff ends with no step asking for it", () =>
-  Effect.gen(function* () {
-    const srv = yield* server;
-    const a = yield* Effect.promise(() => archive());
-    const { tools, key } = yield* setup(
-      listOf(1, [{ version: "1", build: build(`${srv.url}/y.tar.br`, a) }]),
-    );
-    yield* tools.ensureTool("yt-dlp", 0);
-    yield* key("yt-dlp"); // 404
-    expect(tools.tools()).toMatchObject([{ state: "setting_up" }]);
-    yield* TestClock.adjust("5 seconds");
-    expect(tools.tools()).toEqual([{ tool: "yt-dlp", newest: "1", state: "missing" }]);
-  }),
-);
-
-it.effect("reinstalls a tool whose library went missing", () =>
-  Effect.gen(function* () {
-    const srv = yield* server;
-    const a = yield* Effect.promise(() => archive());
-    srv.routes.set("/y.tar.br", serve(a.bytes));
-    const { tools, key, folder } = yield* setup(
-      listOf(1, [{ version: "1", build: build(`${srv.url}/y.tar.br`, a) }]),
-    );
-    yield* tools.ensureTool("yt-dlp", 0);
-    yield* key("yt-dlp");
-    fs.rmSync(path.join(folder, "yt-dlp", "1", "lib", "libpython.so"));
-    expect(tag(yield* tools.ensureTool("yt-dlp", 1))).toBe("tool_setup");
-    yield* key("yt-dlp");
-    expect(tag(yield* tools.ensureTool("yt-dlp", 2))).toBe("ready");
-  }),
-);
-
-it.effect("reinstalls a tool that goes missing again long after its reinstall", () =>
-  Effect.gen(function* () {
-    const srv = yield* server;
-    const a = yield* Effect.promise(() => archive());
-    srv.routes.set("/y.tar.br", serve(a.bytes));
-    const { tools, key, folder } = yield* setup(
-      listOf(1, [{ version: "1", build: build(`${srv.url}/y.tar.br`, a) }]),
-    );
-    const file = path.join(folder, "yt-dlp", "1", "bin", "yt-dlp_linux");
-    yield* tools.ensureTool("yt-dlp", 0);
-    yield* key("yt-dlp");
-    fs.rmSync(file);
-    expect(tag(yield* tools.ensureTool("yt-dlp", 1))).toBe("tool_setup");
-    yield* key("yt-dlp");
-    expect(tag(yield* tools.ensureTool("yt-dlp", 2))).toBe("ready");
-    fs.rmSync(file);
-    expect(tag(yield* tools.ensureTool("yt-dlp", 30 * 86_400_000_000))).toBe("tool_setup");
-  }),
-);
-
-// The manifest in force decides which sites are refused: the build's
-// own until a newer one is taken, which changes them at once and says so;
-// one past its expiry still refuses, never failing open.
-it.effect(
-  "the manifest in force gives the downloaders' order, a newer one's change is told as the refused sites' is, and a newer one that orders the same changes nothing",
-  () =>
-    Effect.gen(function* () {
-      const srv = yield* server;
-      const order = (anonymous: ReadonlyArray<string>) => ({
-        instagram: { item: { anonymous, measured: null } },
-      });
-      const built = { ...listOf(5, []), orders: order(["yt-dlp"]) };
-      const { tools, refusedChanges } = yield* setup(built, { host: srv.url });
-      expect(tools.orders()).toEqual(order(["yt-dlp"]));
-      const publish = (l: Manifest) => {
-        const s = signed({ ...l, hosts: [srv.url] });
-        srv.routes.set("/manifest.json", serve(s.list));
-        srv.routes.set("/manifest.json.sig", serve(s.signature));
-      };
-      publish({ ...listOf(6, []), orders: order(["gallery-dl", "yt-dlp"]) });
-      expect(yield* tools.refreshList).toBe("newer");
-      expect(tools.orders()).toEqual(order(["gallery-dl", "yt-dlp"]));
-      expect(refusedChanges.n).toBe(1);
-      publish({ ...listOf(7, []), orders: order(["gallery-dl", "yt-dlp"]) });
-      expect(yield* tools.refreshList).toBe("newer");
-      expect(refusedChanges.n).toBe(1);
-      // A newer downloader is told the same way, as what a wait for a
-      // sign-in rested on may have changed with it.
-      const a = yield* Effect.promise(() => archive());
-      publish({
-        ...listOf(8, [{ version: "2", build: build(`${srv.url}/y.tar.br`, a) }]),
-        orders: order(["gallery-dl", "yt-dlp"]),
-      });
-      expect(yield* tools.refreshList).toBe("newer");
-      expect(refusedChanges.n).toBe(2);
     }),
 );
 

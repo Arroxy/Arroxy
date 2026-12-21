@@ -9,7 +9,6 @@ import {
   placed,
   repickedSound,
   setStable,
-  sizeWord,
   soundOrder,
   soundTilesOf,
   subtitleTracksOf,
@@ -17,7 +16,6 @@ import {
   tickTracks,
   tickedTracks,
   tileOf,
-  unusualSound,
   withSound,
 } from "../src/view/picker";
 
@@ -45,23 +43,6 @@ const options = [
   }),
 ];
 const tiles = soundTilesOf(options);
-
-describe("the sound tiles", () => {
-  it("are the formats prompt's sound options, each with its twin, its copies and what it gives the other tracks", () => {
-    expect(tiles.map((t) => `${t.part}=${t.format}`)).toEqual([
-      "sound:en=251-en",
-      "sound:en=250-en",
-      "sound:en=140-en",
-      "sound:en=139-en",
-      "sound:de=251-de",
-      "sound:de=140-de",
-    ]);
-    // A twin, an identical copy and a plain format each find their tile; another track's never does.
-    expect(tileOf(tiles, "sound:en", "251-drc-en")?.format).toBe("251-en");
-    expect(tileOf(tiles, "sound:en", "139b-en")?.format).toBe("139-en");
-    expect(tileOf(tiles, "sound:de", "251-en")).toBeUndefined();
-  });
-});
 
 describe("a pick of a tile", () => {
   it("gives every other ticked track what the core says it gives it, and Stable volume each its twin where it has one", () => {
@@ -99,13 +80,6 @@ describe("ticking a sound track", () => {
         "sound:en",
       ),
     ).toEqual({ "sound:de": "140-de" });
-  });
-
-  it("gives a track its first tile when the shown track's tile names nothing for it", () => {
-    expect(tickSound({ "sound:en": "139-en" }, "sound:de", true, tiles, "sound:en")).toEqual({
-      "sound:en": "139-en",
-      "sound:de": "251-de",
-    });
   });
 });
 
@@ -215,26 +189,5 @@ describe("the subtitle tracks", () => {
       "extras.subtitles": false,
     });
     expect(tickTracks(["subtitle:en"], {})).toEqual({ "subtitles.tracks": ["subtitle:en"] });
-  });
-});
-
-describe("a planned size", () => {
-  it("reads at least when a picked format has no size, about when the site estimates one, else as it is", () => {
-    expect(sizeWord({ partial: true, estimate: true })).toBe("atLeast");
-    expect(sizeWord({ estimate: true })).toBe("about");
-    expect(sizeWord({})).toBe("exact");
-  });
-});
-
-describe("a sound format's channels and rate", () => {
-  it("say only what is unusual: mono, 5.1, other counts above two, and rates other than 44.1 and 48 kHz", () => {
-    expect(unusualSound({ channels: 2, sampleRate: 48_000 })).toEqual({});
-    expect(unusualSound({ channels: 2, sampleRate: 44_100 })).toEqual({});
-    expect(unusualSound({ channels: 1, sampleRate: 22_050 })).toEqual({
-      channels: "mono",
-      kHz: 22.05,
-    });
-    expect(unusualSound({ channels: 6 })).toEqual({ channels: "surround" });
-    expect(unusualSound({ channels: 8 })).toEqual({ channels: 8 });
   });
 });

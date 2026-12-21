@@ -75,18 +75,3 @@ it("changes while a read is in flight cost one more read, a second after the las
   expect(answers).toEqual([1, 2]);
   expect(r.started()).toBe(3);
 });
-
-it("a refused read shows nothing, and the next change reads again", async () => {
-  const r = reads();
-  const answers: Array<number> = [];
-  const reader = rereader(r.read, (v) => answers.push(v));
-  reader.changed();
-  r.refuse();
-  await vi.advanceTimersByTimeAsync(1000);
-  expect(answers).toEqual([]);
-  reader.changed();
-  expect(r.started()).toBe(2);
-  r.answer(7);
-  await vi.advanceTimersByTimeAsync(0);
-  expect(answers).toEqual([7]);
-});

@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -8,23 +9,14 @@ import type { HotkeyOs } from "@arroxy/contract/writes";
 import { expect, it } from "@effect/vitest";
 import { Effect, Result, Stream } from "effect";
 import { openDatabase } from "../src/db.ts";
+import { makeFiles } from "../src/files.ts";
 import { makeHub } from "../src/hub.ts";
-import { between } from "../src/order.ts";
 import { cachedComputerProxy, type ComputerProxy, FRESH } from "../src/computerProxy.ts";
 import type { Micros } from "../src/time.ts";
 import { siteOfWord, siteRules } from "../src/sites.ts";
-import {
-  applyPatch,
-  builtIns,
-  type Item,
-  makeSettings,
-  notBuiltSettings,
-  type Obj,
-  type Report,
-  resolveProfile,
-  settingKeys,
-  type Written,
-} from "../src/settings.ts";
+import type { Feedback } from "../src/feedback.ts";
+import { makeVotes } from "../src/votes.ts";
+import { type Item, makeSettings, type Obj, type Report, type Written } from "../src/settings.ts";
 
 // Settings on a real database in a temp data folder, its migration run, the
 // hub's events recorded.  Writes go through `write` and `remove` as the
@@ -53,6 +45,7 @@ const setupOn = (
       ...(reportsOnByDefault === undefined ? {} : { usageReportsOnByDefault: reportsOnByDefault }),
       ...(siteKeyChanged === undefined ? {} : { siteKeyChanged }),
       computerProxy: () => Effect.sync(() => computer.proxy),
+      statFile: makeFiles().stat,
       ...follow,
     });
     const device = yield* settings.thisDevice;
@@ -168,6 +161,7 @@ const setupOn = (
         : Effect.map(settings.remove(call.batch, opts()), done);
     };
     return {
+      dir,
       settings,
       device,
       write,
@@ -190,7 +184,35 @@ const setupOn = (
   });
 const setup = setupOn("other");
 
-const keys = (r: { layer: object }) => Object.keys(r.layer).sort();
+// A cookies.txt file set where none is gives no sign-in and no word why,
+// so the write says so at once.  A FIFO or a device is no file either, and
+// the File source's read of one may never end; the refusal says which, so
+// a person with something at that path isn't told nothing is there.
+it.effect(
+  "a cookies_file set to a path where nothing is is refused as nothing there, and a folder, a FIFO or a device as not a file, naming the path, keeping the file set before; a file there is taken",
+  () =>
+    Effect.gen(function* () {
+      const { dir, one, setting } = yield* setup;
+      const set = (value: string) =>
+        one([{ ref: { _tag: "setting", key: "cookies_file" }, patch: { value } as never }]);
+      const file = path.join(dir, "cookies.txt");
+      fs.writeFileSync(file, "# Netscape HTTP Cookie File\n");
+      expect((yield* set(file)).outcome).toBe("changed");
+      // `mkfifo` and `/dev/zero` are POSIX's.
+      const posix = process.platform === "win32" ? [] : [path.join(dir, "fifo"), "/dev/zero"];
+      if (posix.length > 0) execFileSync("mkfifo", [posix[0]!]);
+      for (const [there, why] of [
+        [path.join(dir, "no-such.txt"), "missing"],
+        [dir, "not_a_file"],
+        ...posix.map((p) => [p, "not_a_file"] as const),
+      ] as const)
+        expect(yield* set(there)).toMatchObject({
+          outcome: "refused",
+          skipped: [{ code: "no_file_at", params: { path: there, why }, path: ["patch", "value"] }],
+        });
+      expect((yield* setting("cookies_file"))["spec"]).toEqual({ value: file });
+    }),
+);
 
 // A profile record's Make this your default actions, with their rows.
 interface Offered {
@@ -205,27 +227,6 @@ interface Offered {
 }
 const makeDefaults = (r: { actions: ReadonlyArray<Record<string, unknown>> }) =>
   r.actions.filter((a) => a["code"] === "make_default") as ReadonlyArray<Offered>;
-
-it("between always finds a key strictly between two others", () => {
-  let lo = "";
-  let hi: string | undefined;
-  const seen: Array<string> = [];
-  for (let i = 0; i < 200; i++) {
-    const k = between(lo, hi);
-    expect(k > lo).toBe(true);
-    expect(hi === undefined || k < hi).toBe(true);
-    expect(k.endsWith("0")).toBe(false);
-    seen.push(k);
-    if (i % 2 === 0) hi = k;
-    else lo = k;
-  }
-  expect(new Set(seen).size).toBe(seen.length);
-});
-
-it("refuses a key between two that aren't in order", () => {
-  expect(() => between("b", "a")).toThrow("no key between b and a");
-  expect(() => between("a", "a")).toThrow("no key between a and a");
-});
 
 // Bug: each place beside the same neighbour grew the key, without bound.
 it.effect("keeps order keys short, writing them all evenly again when one grows long", () =>
@@ -252,34 +253,6 @@ it.effect("keeps order keys short, writing them all evenly again when one grows 
     );
     for (const o of ords) expect(o.length).toBeLessThanOrEqual(24);
     for (let i = 1; i < ords.length; i++) expect(ords[i]! > ords[i - 1]!).toBe(true);
-  }),
-);
-
-it.effect("numbers versions from one sequence across layers, only when choices change", () =>
-  Effect.gen(function* () {
-    const { settings, profile, one } = yield* setup;
-    expect(yield* settings.currentPin).toBe(0);
-    const made = yield* profile("mine", { new: true, name: "Mine", choices: { kind: "audio" } });
-    expect(made.outcome).toBe("created");
-    expect(yield* settings.currentPin).toBe(1);
-    yield* one([{ ref: { _tag: "defaults" }, patch: { choices: { folder: "~/Videos" } } }]);
-    yield* one([
-      { ref: { _tag: "defaults", libraryType: "music" }, patch: { choices: { folder: "~/M" } } },
-    ]);
-    expect(yield* settings.currentPin).toBe(3);
-    // An equal value makes no version; a rename, an icon or a place bumps
-    // only the revision.
-    const same = yield* profile("mine", { choices: { kind: "audio" } });
-    expect(same.outcome).toBe("unchanged");
-    const renamed = yield* profile("mine", { name: "Mine 2", icon: "music", place: "first" });
-    expect(renamed.outcome).toBe("changed");
-    expect(Number(renamed.revision)).toBe(Number(made.revision) + 1);
-    expect(yield* settings.currentPin).toBe(3);
-    yield* profile("mine", { choices: { kind: "video" } });
-    expect(yield* settings.currentPin).toBe(4);
-    const rec = yield* settings.profileRecord("mine");
-    expect(rec?.version.seq).toBe(4);
-    expect((yield* settings.defaultsRecord("music")).version.seq).toBe(3);
   }),
 );
 
@@ -319,258 +292,6 @@ it.effect("reads each layer at its latest version at or below the pin", () =>
     expect(yield* settings.newest("mine")).toBe(5);
     expect(yield* settings.used("mine", 2)).toEqual({ key: "mine", version: 1, state: "active" });
   }),
-);
-
-// One test per seed: each opens its own database, and four in one test came
-// close to vitest's limit on a runner whose disk syncs slowly.
-it.each([1, 2, 3, 4])(
-  "reads every layer at its latest version at or below any pin, by property, seed %i",
-  (seed) =>
-    Effect.gen(function* () {
-      // mulberry32: a small seeded generator, so a failure replays from its seed.
-      const rng = (seed: number) => () => {
-        seed = (seed + 0x6d2b79f5) | 0;
-        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-      };
-      const pools: { readonly [k: string]: ReadonlyArray<unknown> } = {
-        "quality.height": [480, 720, 1080, null],
-        folder: ["~/a", "~/b", null],
-        kind: ["audio", "video", null],
-      };
-      const shipped = ["builtin.720p", "builtin.audio"];
-      const types = ["music", "shows"];
-      {
-        const r = rng(seed);
-        const one_ = <A>(xs: ReadonlyArray<A>) => xs[Math.floor(r() * xs.length)]!;
-        const patch = () => {
-          const o: Record<string, unknown> = {};
-          for (const [k, vs] of Object.entries(pools)) if (r() < 0.5) o[k] = one_(vs);
-          return o;
-        };
-        const { settings, one } = yield* setup;
-        // Each layer's versions as the model keeps them: its sequence and choices.
-        const versions = new Map<string, Array<{ seq: number; choices: Obj }>>();
-        const latest = (layer: string) => versions.get(layer)?.at(-1)?.choices ?? {};
-        const users: Array<string> = [];
-        for (let step = 0; step < 24; step++) {
-          const x = r();
-          const choices = patch();
-          let layer: string;
-          let item: Item;
-          if (x < 0.2 || users.length === 0) {
-            const key = `u${users.length}`;
-            users.push(key);
-            layer = `profile:${key}`;
-            item = { ref: { _tag: "profile", key }, patch: { new: true, name: key, choices } };
-          } else if (x < 0.45) {
-            const key = one_(r() < 0.5 ? users : shipped);
-            layer = `profile:${key}`;
-            item = { ref: { _tag: "profile", key }, patch: { choices } };
-          } else if (x < 0.7) {
-            layer = "defaults";
-            item = { ref: { _tag: "defaults" }, patch: { choices } };
-          } else {
-            const type = one_(types);
-            layer = `defaults:${type}`;
-            item = { ref: { _tag: "defaults", libraryType: type }, patch: { choices } };
-          }
-          const before = yield* settings.currentPin;
-          const creating = item.patch["new"] === true;
-          const after = applyPatch(creating ? {} : latest(layer), choices);
-          yield* one([item]);
-          const seq = yield* settings.currentPin;
-          // Creating a profile always makes its first version.
-          expect(seq > before || !creating, `seed ${seed}, step ${step}`).toBe(true);
-          if (seq > before)
-            versions.set(layer, [...(versions.get(layer) ?? []), { seq, choices: after }]);
-        }
-        const current = yield* settings.currentPin;
-        // The version a pin reads: its latest at or below the pin, a user's
-        // profile made later at its first.
-        const at = (layer: string, pin: number, floored: boolean) => {
-          const vs = versions.get(layer) ?? [];
-          return (vs.filter((v) => v.seq <= pin).at(-1) ?? (floored ? vs[0] : undefined))?.choices;
-        };
-        for (let pin = 0; pin <= current; pin++)
-          for (const key of [null, ...users, ...shipped]) {
-            const why = `seed ${seed}, pin ${pin}, ${key}`;
-            const defaults = at("defaults", pin, false) ?? {};
-            const byType = Object.fromEntries(
-              types.flatMap((t) => {
-                const c = at(`defaults:${t}`, pin, false) ?? {};
-                return Object.keys(c).length === 0 ? [] : [[t, c]];
-              }),
-            );
-            const user = (k: string) => at(`profile:${k}`, pin, users.includes(k)) ?? {};
-            expect(yield* settings.layers(key, pin), why).toEqual({
-              ...(key === null ? {} : { profile: resolveProfile(builtIns.get(key), user(key)) }),
-              ...(Object.keys(defaults).length === 0 ? {} : { defaults }),
-              types: byType,
-            });
-          }
-      }
-    }).pipe(Effect.scoped, Effect.runPromise),
-);
-
-it.effect(
-  "floors a pin below a user profile's first version; built-ins and defaults read empty",
-  () =>
-    Effect.gen(function* () {
-      const { settings, profile, one } = yield* setup;
-      yield* one([{ ref: { _tag: "defaults" }, patch: { choices: { folder: "~/A" } } }]); // 1
-      yield* profile("later", { new: true, name: "Later", choices: { kind: "audio" } }); // 2
-      yield* profile("builtin.1080p", { choices: { "container.video": "mp4" } }); // 3
-      // A user's profile made after the pin reads its first version.
-      expect((yield* settings.layers("later", 0)).profile?.values).toEqual({ kind: "audio" });
-      expect(yield* settings.used("later", 0)).toMatchObject({ version: 2 });
-      // A built-in's first edit, like the defaults' first, never reaches an
-      // older pin: below it the user layer is empty.
-      expect((yield* settings.layers("builtin.1080p", 2)).profile?.values).toEqual({
-        kind: "video",
-        "quality.height": 1080,
-      });
-      expect((yield* settings.layers("builtin.1080p", 0)).defaults).toBeUndefined();
-      expect(yield* settings.used("builtin.1080p", 2)).toMatchObject({ version: 0 });
-    }),
-);
-
-// An older core's `compatible`, which an agent may still send, is H.264
-// with Convert on wherever a profile or the defaults hold it.
-it.effect(
-  "reads a stored quality.codec compatible back as H.264 with Convert on in a profile's record and the defaults', so Make this your default compares and shows those values, and an edit of another choice keeps it stored as it was for the planner to read",
-  () =>
-    Effect.gen(function* () {
-      const { settings, profile, one, record } = yield* setup;
-      yield* profile("mine", {
-        new: true,
-        name: "Mine",
-        choices: { "quality.codec": "compatible" },
-      });
-      yield* profile("av1", { new: true, name: "AV1", choices: { "quality.codec": "av1" } });
-      yield* one([
-        { ref: { _tag: "defaults" }, patch: { choices: { "quality.codec": "compatible" } } },
-      ]);
-      const read = { "quality.codec": "h264", "convert.missing": true };
-      expect((yield* record("mine")).spec.choices).toEqual(read);
-      expect((yield* settings.defaultsRecord()).spec.choices).toEqual(read);
-      // Your defaults hold what the profile gives, and what the TV built-in
-      // gives for the codec and Convert, so neither offers those rows.
-      expect(makeDefaults(yield* record("mine"))).toEqual([]);
-      expect(
-        makeDefaults(yield* record("builtin.tv_1080p"))
-          .filter((a) => a.params?.["choice"] !== undefined)
-          .map((a) => a.params?.["choice"])
-          .sort(),
-      ).toEqual(["container.video", "kind", "quality.height"]);
-      // A row's before is your defaults' value as read, never the old one;
-      // a codec named above it meant that codec, unconverted.
-      expect(
-        makeDefaults(yield* record("av1")).find((a) => a.params?.["choice"] === undefined)!.changes,
-      ).toEqual([
-        { choice: "quality.codec", before: { value: "h264", source: "set" }, after: "av1" },
-        { choice: "convert.missing", before: { value: true, source: "set" }, after: false },
-      ]);
-      // An edit of another choice writes the stored value back as it was,
-      // for the planner to read in its layers' order.
-      yield* one([{ ref: { _tag: "defaults" }, patch: { choices: { "embed.chapters": false } } }]);
-      yield* profile("mine", { choices: { "embed.tags": false } });
-      const l = yield* settings.layers("mine", yield* settings.currentPin);
-      expect(l.profile?.values).toEqual({ "quality.codec": "compatible", "embed.tags": false });
-      expect(l.defaults).toEqual({ "quality.codec": "compatible", "embed.chapters": false });
-    }),
-);
-
-it.effect(
-  "resolves a built-in's own values under the user's changes, inherit dropping one, which its record shows as given way",
-  () =>
-    Effect.gen(function* () {
-      const { settings, profile, record } = yield* setup;
-      const tv = yield* settings.layers("builtin.tv_1080p", 0);
-      expect(tv.profile?.values).toEqual({
-        kind: "video",
-        "quality.height": 1080,
-        "quality.codec": "h264",
-        "convert.missing": true,
-        "container.video": "mp4",
-      });
-      expect([...(tv.profile?.builtIn ?? [])].sort()).toEqual([
-        "container.video",
-        "convert.missing",
-        "kind",
-        "quality.codec",
-        "quality.height",
-      ]);
-
-      yield* profile("builtin.tv_1080p", {
-        choices: { "quality.height": 720, "container.video": "inherit", kind: "video" },
-      });
-      const pin = yield* settings.currentPin;
-      const after = yield* settings.layers("builtin.tv_1080p", pin);
-      expect(after.profile?.values).toEqual({
-        "quality.height": 720,
-        "quality.codec": "h264",
-        "convert.missing": true,
-        kind: "video",
-      });
-      expect([...(after.profile?.builtIn ?? [])]).toEqual(["quality.codec", "convert.missing"]);
-
-      const rec = yield* record("builtin.tv_1080p");
-      expect(rec.builtIn).toBe("tv_1080p");
-      expect(rec.modified).toBe(true);
-      expect(rec.message).toBe("1080p for TVs");
-      expect(rec.layer).toEqual({
-        "quality.height": { value: 720, source: "set" },
-        "quality.codec": { value: "h264", source: "built_in" },
-        "convert.missing": { value: true, source: "built_in" },
-        kind: { value: "video", source: "set" },
-        // Use my default: the row follows the layers below.
-        "container.video": { value: "inherit", source: "set" },
-      });
-      expect(keys(yield* record("builtin.audio"))).toEqual(["kind"]);
-      expect((yield* record("builtin.audio")).modified).toBe(false);
-    }),
-);
-
-it.effect(
-  "suggests a rename when an edit changes a value a built-in's name names, and not when its own value gives way to your defaults that hold it or an older core's value means the same",
-  () =>
-    Effect.gen(function* () {
-      const { profile, record, run } = yield* setup;
-      const codes = (r: Report) => r.notices.map((n) => n["code"]);
-      expect(codes(yield* profile("builtin.tv_1080p", { choices: { folder: "~/TV" } }))).toEqual(
-        [],
-      );
-      // An older core's `compatible` is the H.264 with Convert it names.
-      expect(
-        codes(yield* profile("builtin.tv_1080p", { choices: { "quality.codec": "compatible" } })),
-      ).toEqual([]);
-      expect(
-        (yield* profile("builtin.tv_1080p", { choices: { "quality.height": 720 } })).notices,
-      ).toMatchObject([
-        {
-          code: "rename_suggested",
-          params: { profile: "builtin.tv_1080p" },
-          message: expect.stringContaining("1080p for TVs"),
-        },
-      ]);
-      // Bug: Make this your default on 720p's own height suggested a rename,
-      // though the profile still gives 720, now through your defaults.
-      const [height] = makeDefaults(yield* record("builtin.720p")).filter(
-        (a) => a.params?.["choice"] === "quality.height",
-      );
-      expect((yield* run(height)).flatMap((r) => r.notices.map((n) => n["code"]))).toEqual([]);
-      // Giving way to your defaults that hold another value does change it.
-      expect(
-        codes(yield* profile("builtin.1080p", { choices: { "quality.height": "inherit" } })),
-      ).toEqual(["rename_suggested"]);
-      // Not once the user has named it.
-      yield* profile("builtin.tv_1080p", { name: "Bedroom TV" });
-      expect(
-        codes(yield* profile("builtin.tv_1080p", { choices: { "quality.height": 480 } })),
-      ).toEqual([]);
-    }),
 );
 
 it.effect("takes inherit only on a built-in, for a key it sets, refusing the batch whole", () =>
@@ -616,131 +337,6 @@ it.effect("refuses a new profile or profile group under the built-ins' prefix", 
   }),
 );
 
-it.effect("applies a draft as an edit would, over what the pin reads", () =>
-  Effect.gen(function* () {
-    const { settings } = yield* setup;
-    const draft = yield* settings.layers("builtin.audio", 0, {
-      layer: "profile",
-      patch: { kind: "inherit", "quality.height": "inherit", folder: "~/a" },
-    });
-    expect(draft.profile?.values).toEqual({ folder: "~/a" });
-    expect(draft.invalid).toEqual(["quality.height"]);
-    const fresh = yield* settings.layers(null, 0, { layer: "profile", patch: { kind: "audio" } });
-    expect(fresh.profile?.values).toEqual({ kind: "audio" });
-    // Bug: a draft for a new profile under a key of its own was dropped.
-    const keyed = yield* settings.layers("brand_new", 0, {
-      layer: "profile",
-      patch: { kind: "audio" },
-    });
-    expect(keyed.profile?.values).toEqual({ kind: "audio" });
-    const typed = yield* settings.layers(null, 0, {
-      layer: "type_defaults",
-      libraryType: "music",
-      patch: { folder: "~/M" },
-    });
-    expect(typed.types).toEqual({ music: { folder: "~/M" } });
-  }),
-);
-
-it.effect(
-  "ships the built-ins, For sharing among them, 240p and 144p removed, in their order before the user's",
-  () =>
-    Effect.gen(function* () {
-      const { settings, profile } = yield* setup;
-      yield* profile("mine", { new: true, name: "Mine" });
-      expect(yield* settings.profileKeys()).toEqual([
-        "builtin.best",
-        "builtin.2160p",
-        "builtin.1440p",
-        "builtin.1080p",
-        "builtin.720p",
-        "builtin.480p",
-        "builtin.tv_1080p",
-        "builtin.tv_720p",
-        "builtin.tv_480p",
-        "builtin.share",
-        "builtin.audio",
-        "builtin.subtitles",
-        "builtin.everything",
-        "builtin.images",
-        "builtin.documents",
-        "mine",
-      ]);
-      expect(yield* settings.profileKeys({ state: ["removed"] })).toEqual([
-        "builtin.no_sound",
-        "builtin.240p",
-        "builtin.144p",
-      ]);
-      expect(yield* settings.profileKeys({ text: "720p for" })).toEqual(["builtin.tv_720p"]);
-      expect(yield* settings.profileKeys({ builtIn: false })).toEqual(["mine"]);
-      expect((yield* settings.layers("builtin.best", 0)).profile?.values).toEqual({
-        kind: "video",
-        "quality.height": "any",
-      });
-      // One built-in per kind the video ones leave out; Video without sound
-      // ships hidden, as 240p does.
-      for (const [code, kind] of [
-        ["everything", "as_served"],
-        ["images", "images"],
-        ["documents", "documents"],
-        ["no_sound", "picture"],
-      ] as const)
-        expect((yield* settings.layers(`builtin.${code}`, 0)).profile?.values).toEqual({ kind });
-      // For sharing: a 720p H.264 MP4, converted smaller, its sound evened.
-      expect((yield* settings.layers("builtin.share", 0)).profile?.values).toEqual({
-        kind: "video",
-        "quality.height": 720,
-        "quality.codec": "h264",
-        "convert.missing": true,
-        "container.video": "mp4",
-        "convert.quality": "smaller",
-        loudness: "adjust",
-      });
-    }),
-);
-
-it.effect("creates a profile under a key of its own or a generated one, refusing a taken key", () =>
-  Effect.gen(function* () {
-    const { profile, one, record } = yield* setup;
-    const generated = yield* one([{ ref: { _tag: "profile" }, patch: { name: "Gen" } }]);
-    expect(generated.outcome).toBe("created");
-    const key = (generated.created as { key: string }).key;
-    expect((yield* record(key)).message).toBe("Gen");
-    expect((yield* profile("mine", { new: true, name: "A" })).outcome).toBe("created");
-    expect(yield* profile("mine", { new: true, name: "B" })).toMatchObject({
-      outcome: "refused",
-      skipped: [{ code: "exists" }],
-    });
-    expect(yield* profile("builtin.720p", { new: true })).toMatchObject({
-      skipped: [{ code: "exists" }],
-    });
-  }),
-);
-
-// Bug: `musik` offered best, 720p and 480p, never the profile named Music.
-it.effect(
-  "refuses an edit to a profile that doesn't exist, naming the nearest by key, built-in code or name, case aside",
-  () =>
-    Effect.gen(function* () {
-      const { profile } = yield* setup;
-      yield* profile("mine", { new: true, name: "A" });
-      yield* profile("p_x7", { new: true, name: "Music" });
-      for (const [asked, nearest] of [
-        ["mien", "mine"],
-        ["musik", "p_x7"],
-        ["Audio onyl", "builtin.audio"],
-        ["AUDIO", "builtin.audio"],
-      ] as const) {
-        const missing = yield* profile(asked, { name: "x" });
-        expect(missing.skipped).toMatchObject([{ code: "not_found" }]);
-        expect((missing.skipped[0]!["nearest"] as Array<unknown>)[0], asked).toEqual({
-          _tag: "profile",
-          key: nearest,
-        });
-      }
-    }),
-);
-
 it.effect(
   "names a user's new profile made with no name as a new group is named, keeps a user's profile named, and a built-in's name falls back to its own",
   () =>
@@ -768,7 +364,14 @@ it.effect("Duplicate makes a new profile only, from one that exists", () =>
     expect(
       yield* profile("copy", { new: true, name: "C", copyOf: { profile: "nope" } }),
     ).toMatchObject({
-      skipped: [{ code: "not_found", path: ["patch", "copyOf", "profile"] }],
+      skipped: [
+        {
+          code: "not_found",
+          path: ["patch", "copyOf", "profile"],
+          of: { _tag: "profile", key: "copy" },
+          missing: { _tag: "profile", key: "nope" },
+        },
+      ],
     });
     expect(yield* profile("builtin.audio", { copyOf: { profile: "builtin.720p" } })).toMatchObject({
       skipped: [{ code: "not_settable", path: ["patch", "copyOf", "profile"] }],
@@ -793,39 +396,6 @@ it.effect(
         skipped: [{ code: "not_built" }],
       });
     }),
-);
-
-it.effect("refuses an edit read at a stale revision, or the whole batch when atomic", () =>
-  Effect.gen(function* () {
-    const { profile, write, settings } = yield* setup;
-    const made = yield* profile("mine", { new: true, name: "A" });
-    yield* profile("mine", { name: "B" });
-    expect(yield* profile("mine", { name: "C" }, made.revision)).toMatchObject({
-      outcome: "refused",
-      skipped: [{ code: "changed_since" }],
-    });
-    // Writing back what was read is never stale.
-    expect((yield* profile("mine", { name: "B" }, made.revision)).outcome).toBe("unchanged");
-    const pin = yield* settings.currentPin;
-    expect(
-      yield* write(
-        [
-          { ref: { _tag: "defaults" }, patch: { choices: { folder: "~/x" } } },
-          { ref: { _tag: "profile", key: "mine" }, patch: { name: "D" }, revision: made.revision! },
-        ],
-        { atomic: true },
-      ),
-    ).toMatchObject({ _tag: "stale", changed: [{ ref: { _tag: "profile", key: "mine" } }] });
-    // Nothing of the refused batch landed.
-    expect(yield* settings.currentPin).toBe(pin);
-    // A dry run changes nothing and returns the revision to send.
-    const now = (yield* settings.profileRecord("mine"))!.revision;
-    const dry = yield* write([{ ref: { _tag: "profile", key: "mine" }, patch: { name: "E" } }], {
-      dryRun: true,
-    });
-    expect(dry).toMatchObject({ _tag: "done", results: [{ outcome: "changed", revision: now }] });
-    expect((yield* settings.profileRecord("mine"))!.message).toBe("B");
-  }),
 );
 
 // ARCHITECTURE.md, Contract and handshake: an item's `revision` is the one
@@ -919,7 +489,14 @@ it.effect("places profiles before, after, first and last, and refuses a removed 
     const refused = yield* profile("a", { place: { after: "b" } });
     expect(refused).toMatchObject({
       outcome: "refused",
-      skipped: [{ code: "profile_removed", params: { key: "b" } }],
+      skipped: [
+        {
+          code: "profile_removed",
+          params: { key: "b" },
+          of: { _tag: "profile", key: "a" },
+          removed: { _tag: "profile", key: "b" },
+        },
+      ],
       actions: [{ code: "restore_profile" }],
     });
     // A place beside no profile is about the profile placed, at its patch's
@@ -931,29 +508,10 @@ it.effect("places profiles before, after, first and last, and refuses a removed 
           params: { key: "zz" },
           path: ["patch", "place"],
           of: { _tag: "profile", key: "a" },
+          missing: { _tag: "profile", key: "zz" },
         },
       ],
     });
-  }),
-);
-
-it.effect("two places beside the same profile, from two clients at once, both land", () =>
-  Effect.gen(function* () {
-    const { settings, profile, write } = yield* setup;
-    for (const k of ["a", "b", "x", "y"]) yield* profile(k, { new: true, name: k });
-    const place = (key: string) =>
-      write([{ ref: { _tag: "profile", key }, patch: { place: { after: "a" } } }]);
-    const [px, py] = yield* Effect.all([place("x"), place("y")], { concurrency: "unbounded" });
-    expect(px._tag).toBe("done");
-    expect(py._tag).toBe("done");
-    const order = yield* settings.profileKeys({ builtIn: false });
-    expect(order[0]).toBe("a");
-    expect(order.slice(1, 3).sort()).toEqual(["x", "y"]);
-    expect(order[3]).toBe("b");
-    const ords = yield* Effect.forEach(order, (k) =>
-      Effect.map(settings.profileRecord(k), (r) => r!.order),
-    );
-    expect(new Set(ords).size).toBe(4);
   }),
 );
 
@@ -1063,7 +621,11 @@ it.effect(
       const refused = yield* site("youtube", "gone");
       expect(refused.outcome).toBe("refused");
       expect(refused.skipped).toMatchObject([
-        { code: "profile_removed", path: ["patch", "profile"] },
+        {
+          code: "profile_removed",
+          path: ["patch", "profile"],
+          removed: { _tag: "profile", key: "gone" },
+        },
       ]);
       expect(refused.actions?.map((a) => a["code"])).toEqual(["restore_profile"]);
       const forgot = yield* site("instagram", null);
@@ -1145,7 +707,13 @@ it.effect("a removed profile still reads for its tasks, and can't be made active
     expect(yield* settings.used("mine", 0)).toMatchObject({ state: "removed" });
     expect(yield* setActive("mine")).toMatchObject({
       outcome: "refused",
-      skipped: [{ code: "profile_removed", params: { key: "mine" } }],
+      skipped: [
+        {
+          code: "profile_removed",
+          params: { key: "mine" },
+          removed: { _tag: "profile", key: "mine" },
+        },
+      ],
       actions: [{ code: "restore_profile" }],
     });
   }),
@@ -1173,250 +741,6 @@ it.effect(
       expect(yield* remove("builtin.1080p")).toMatchObject({
         outcome: "refused",
         skipped: [{ code: "last_profile" }],
-      });
-    }),
-);
-
-it.effect(
-  "a remove's Undo skips a device changed since; Restore alone leaves the device on 1080p video and goes last",
-  () =>
-    Effect.gen(function* () {
-      const { settings, device, profile, remove, setActive, run, write } = yield* setup;
-      yield* profile("mine", { new: true, name: "Mine" });
-      yield* profile("other", { new: true, name: "Other" });
-      yield* setActive("mine");
-      const removed = yield* remove("mine");
-      yield* setActive("other");
-      const skipped = yield* run(removed.actions![0]);
-      expect(skipped.map((r) => r.outcome)).toEqual(["changed", "refused"]);
-      expect(skipped[1]!.skipped).toMatchObject([{ code: "changed_since" }]);
-      expect(yield* settings.activeProfile(device)).toBe("other");
-      yield* setActive("mine");
-      yield* remove("mine");
-      const restored = yield* write([
-        { ref: { _tag: "profile", key: "mine" }, patch: { restore: true } },
-      ]);
-      expect(restored._tag).toBe("done");
-      expect(yield* settings.activeProfile(device)).toBe("builtin.1080p");
-      // Restored, it goes last.
-      expect(yield* settings.profileKeys({ builtIn: false })).toEqual(["other", "mine"]);
-    }),
-);
-
-it.effect("removes and restores a built-in, keeping its changes", () =>
-  Effect.gen(function* () {
-    const { settings, profile, remove, record } = yield* setup;
-    yield* profile("builtin.720p", { choices: { "container.video": "mp4" } });
-    yield* remove("builtin.720p");
-    expect(yield* settings.profileKeys()).not.toContain("builtin.720p");
-    yield* profile("builtin.720p", { restore: true });
-    expect((yield* record("builtin.720p")).spec).toEqual({
-      choices: { "container.video": "mp4" },
-    });
-    // A built-in shipped removed is restorable, and a reset keeps it removed.
-    yield* profile("builtin.240p", { name: "Tiny" });
-    yield* profile("builtin.240p", { reset: true });
-    expect((yield* record("builtin.240p")).state).toBe("removed");
-    yield* profile("builtin.240p", { restore: true });
-    expect(yield* settings.profileKeys()).toContain("builtin.240p");
-  }),
-);
-
-it.effect(
-  "a profile's record shows the icon it has: a built-in's own until the user picks one, a user's profile only its own",
-  () =>
-    Effect.gen(function* () {
-      const { profile, record } = yield* setup;
-      // Built-ins show their shipped icon.
-      expect((yield* record("builtin.audio")).icon).toBe("audio");
-      yield* profile("builtin.audio", { icon: "podcast" });
-      const picked = yield* record("builtin.audio");
-      expect([picked.icon, picked.spec.icon]).toEqual(["podcast", "podcast"]);
-      yield* profile("builtin.audio", { reset: true });
-      const reset = yield* record("builtin.audio");
-      // Never the user's own, so configuration as code doesn't export it.
-      expect([reset.icon, reset.spec.icon]).toEqual(["audio", undefined]);
-      yield* profile("mine", { new: true, name: "Mine", choices: { kind: "audio" } });
-      expect((yield* record("mine")).icon).toBeUndefined();
-    }),
-);
-
-it.effect(
-  "Reset clears a built-in's changes; its Undo brings them back unless it changed since",
-  () =>
-    Effect.gen(function* () {
-      const { profile, record, run } = yield* setup;
-      yield* profile("builtin.1080p", {
-        name: "Big",
-        icon: "clip",
-        choices: { "quality.height": 1440, folder: "~/V" },
-      });
-      expect((yield* record("builtin.1080p")).actions.map((a) => a.code)).toEqual([
-        "remove",
-        "reset_profile",
-        "move_up",
-        "move_down",
-        "make_default",
-        "make_default",
-        "make_default",
-        "make_default",
-        "duplicate_profile",
-      ]);
-      const reset = yield* profile("builtin.1080p", { reset: true });
-      const rec = yield* record("builtin.1080p");
-      expect(rec).toMatchObject({ modified: false, message: "1080p video", spec: {} });
-      expect(rec.layer).toEqual({
-        kind: { value: "video", source: "built_in" },
-        "quality.height": { value: 1080, source: "built_in" },
-      });
-      expect((yield* profile("builtin.1080p", { reset: true })).outcome).toBe("unchanged");
-
-      const [undone] = yield* run(reset.actions![0]);
-      expect(undone!.outcome).toBe("changed");
-      expect((yield* record("builtin.1080p")).spec).toEqual({
-        name: "Big",
-        icon: "clip",
-        choices: { "quality.height": 1440, folder: "~/V" },
-      });
-
-      const second = yield* profile("builtin.1080p", { reset: true });
-      yield* profile("builtin.1080p", { icon: "video" });
-      const [skipped] = yield* run(second.actions![0]);
-      expect(skipped!.skipped).toMatchObject([{ code: "changed_since" }]);
-      expect((yield* record("builtin.1080p")).spec).toEqual({ icon: "video" });
-    }),
-);
-
-// Make this your default on a profile's row.
-it.effect(
-  "Make this your default on a profile offers each value your defaults don't hold already, one action per row and one for all, and writes the value to your defaults and unsets it in the profile in one atomic call",
-  () =>
-    Effect.gen(function* () {
-      const { settings, profile, record, run, one, write } = yield* setup;
-      yield* profile("mine", {
-        new: true,
-        name: "Mine",
-        choices: { "quality.height": 720, "quality.frameRate": 30, folder: "~/V" },
-      });
-      yield* one([
-        {
-          ref: { _tag: "defaults" },
-          patch: { choices: { "quality.frameRate": 30, "quality.height": 480 } },
-        },
-      ]);
-      const offers = () => Effect.map(record("mine"), makeDefaults);
-      const rows = (yield* offers()).map((a) => a.changes!.map((c) => c.choice).sort());
-      // The frame rate is in your defaults already; one action carries both rows.
-      expect(rows.map((r) => r.join()).sort()).toEqual([
-        "folder",
-        "folder,quality.height",
-        "quality.height",
-      ]);
-      const height = (yield* offers()).find((a) => a.params?.["choice"] === "quality.height")!;
-      // Before: your defaults' own value; Automatic where they hold none.
-      expect(height.changes).toEqual([
-        { choice: "quality.height", before: { value: 480, source: "set" }, after: 720 },
-      ]);
-      expect(
-        (yield* offers()).find((a) => a.params?.["choice"] === "folder")!.changes![0]!.before,
-      ).toEqual({ source: "automatic" });
-      // Sent unread, atomic, to your defaults and the profile.
-      expect((height.call as { atomic?: boolean }).atomic).toBe(true);
-      yield* run(height);
-      expect((yield* settings.defaultsRecord()).spec.choices).toEqual({
-        "quality.frameRate": 30,
-        "quality.height": 720,
-      });
-      expect((yield* record("mine")).spec.choices).toEqual({
-        "quality.frameRate": 30,
-        folder: "~/V",
-      });
-      // The one row left offers no action for all.
-      expect((yield* offers()).map((a) => a.params)).toEqual([{ choice: "folder" }]);
-      // It doesn't go through once your defaults changed since it was read.
-      const [again] = yield* offers();
-      yield* one([{ ref: { _tag: "defaults" }, patch: { choices: { "quality.codec": "av1" } } }]);
-      const sent = again!.call as { batch: Array<never>; atomic?: boolean };
-      expect((yield* write(sent.batch, { atomic: sent.atomic ?? false }))._tag).toBe("stale");
-      // It takes the profile's value as it is when it runs, a change since
-      // it was read included.
-      const [folder] = yield* offers();
-      yield* profile("mine", { choices: { folder: "~/W" } });
-      const call = folder!.call as { batch: Array<never>; atomic?: boolean };
-      const w = yield* write(call.batch, { atomic: call.atomic ?? false });
-      expect(w._tag).toBe("done");
-      expect((yield* settings.defaultsRecord()).spec.choices).toMatchObject({ folder: "~/W" });
-      expect((yield* record("mine")).spec.choices).not.toHaveProperty("folder");
-    }),
-);
-
-it.effect(
-  "Make this your default on a built-in's own value sets it to inherit in the profile, so it follows your defaults",
-  () =>
-    Effect.gen(function* () {
-      const { settings, record, run } = yield* setup;
-      const height = makeDefaults(yield* record("builtin.720p")).find((a) =>
-        a.changes?.some((c) => c.choice === "quality.height"),
-      );
-      expect(height!.changes!.map((c) => [c.choice, c.after])).toEqual([["quality.height", 720]]);
-      yield* run(height);
-      expect((yield* settings.defaultsRecord()).spec.choices).toEqual({ "quality.height": 720 });
-      const rec = yield* record("builtin.720p");
-      expect(rec.spec.choices).toEqual({ "quality.height": "inherit" });
-      expect(rec.layer["quality.height"]).toEqual({ value: "inherit", source: "set" });
-      // It follows your defaults now, which hold the value: nothing left to offer for it.
-      expect(
-        makeDefaults(rec).filter((a) => a.changes?.some((c) => c.choice === "quality.height")),
-      ).toEqual([]);
-    }),
-);
-
-// Bug: the call's report named only your defaults' choices, and a dry run
-// not even the profile's, so an agent couldn't see what the profile would
-// give up.
-it.effect(
-  "Make this your default names the choices the profile gives up in its report, in a dry run too",
-  () =>
-    Effect.gen(function* () {
-      const { settings, record, one, run } = yield* setup;
-      const height = makeDefaults(yield* record("builtin.720p")).find((a) =>
-        a.changes?.some((c) => c.choice === "quality.height"),
-      );
-      const batch = (height as unknown as { call: { batch: never } }).call.batch;
-      const dry = yield* one(batch, { dryRun: true });
-      expect(dry.changed).toEqual([
-        ["choices", "quality.height"],
-        ["copyOf", "profile", "quality.height"],
-      ]);
-      expect((yield* record("builtin.720p")).spec.choices).toBeUndefined();
-      expect((yield* run(height))[0]!.changed).toEqual(dry.changed);
-      expect((yield* settings.defaultsRecord()).spec.choices).toEqual({ "quality.height": 720 });
-    }),
-);
-
-it.effect(
-  "Make this your default sets a user's change over a built-in's own value to inherit, and unsets a change the built-in has no value under",
-  () =>
-    Effect.gen(function* () {
-      const { settings, profile, record, run } = yield* setup;
-      yield* profile("builtin.1080p", { choices: { "quality.height": 1440, folder: "~/V" } });
-      const row = (choice: string) =>
-        Effect.map(record("builtin.1080p"), (r) =>
-          makeDefaults(r).find((a) => a.params?.["choice"] === choice),
-        );
-      yield* run((yield* row("quality.height"))!);
-      // The built-in's own 1080 would show again if the 1440 were just unset.
-      expect((yield* record("builtin.1080p")).spec.choices).toEqual({
-        "quality.height": "inherit",
-        folder: "~/V",
-      });
-      yield* run((yield* row("folder"))!);
-      expect((yield* record("builtin.1080p")).spec.choices).toEqual({
-        "quality.height": "inherit",
-      });
-      expect((yield* settings.defaultsRecord()).spec.choices).toEqual({
-        "quality.height": 1440,
-        folder: "~/V",
       });
     }),
 );
@@ -1461,257 +785,8 @@ it.effect(
     }),
 );
 
-// Bug: a row read while no library type's defaults set its choice, run
-// after shows' defaults set it, unset the profile's value, so shows
-// downloads silently read the other value.
-it.effect(
-  "Make this your default is judged when it is written: a library type's defaults set since the row was read keep the profile's value",
-  () =>
-    Effect.gen(function* () {
-      const { settings, profile, one, record, run } = yield* setup;
-      yield* profile("mine", { new: true, name: "Mine", choices: { "quality.height": 720 } });
-      const [height] = makeDefaults(yield* record("mine"));
-      expect(height!.changes!.map((c) => [c.choice, c.stays])).toEqual([
-        ["quality.height", undefined],
-      ]);
-      yield* one([
-        {
-          ref: { _tag: "defaults", libraryType: "shows" },
-          patch: { choices: { "quality.height": 480 } },
-        },
-      ]);
-      yield* run(height);
-      expect((yield* settings.defaultsRecord()).spec.choices).toEqual({ "quality.height": 720 });
-      expect((yield* record("mine")).spec.choices).toEqual({ "quality.height": 720 });
-    }),
-);
-
-it.effect(
-  "A row's own Make this your default moves only its choice, even when it was the profile's one row and the profile has gained another since",
-  () =>
-    Effect.gen(function* () {
-      const { settings, profile, record, run } = yield* setup;
-      yield* profile("mine", { new: true, name: "Mine", choices: { folder: "~/V" } });
-      const [folder] = makeDefaults(yield* record("mine"));
-      expect(folder!.params).toEqual({ choice: "folder" });
-      yield* profile("mine", { choices: { "quality.height": 720 } });
-      yield* run(folder);
-      expect((yield* settings.defaultsRecord()).spec.choices).toEqual({ folder: "~/V" });
-      expect((yield* record("mine")).spec.choices).toEqual({ "quality.height": 720 });
-    }),
-);
-
-it.effect(
-  "Make this your default offers nothing for a removed profile, a profile with no values, an ask or the library type",
-  () =>
-    Effect.gen(function* () {
-      const { profile, remove, record } = yield* setup;
-      yield* profile("empty", { new: true, name: "Empty" });
-      yield* profile("odd", {
-        new: true,
-        name: "Odd",
-        choices: { "quality.height": "ask", libraryType: "music" },
-      });
-      yield* profile("gone", { new: true, name: "Gone", choices: { "quality.height": 720 } });
-      expect(makeDefaults(yield* record("gone")).length).toBe(1);
-      yield* remove("gone");
-      for (const key of ["empty", "odd", "gone"])
-        expect([key, makeDefaults(yield* record(key))]).toEqual([key, []]);
-    }),
-);
-
-it.effect(
-  "Make this your default on a profile's value keeps it in the profile, with `stays`, where a library type's defaults read another, and writes your defaults all the same",
-  () =>
-    Effect.gen(function* () {
-      const { settings, profile, one, record, run } = yield* setup;
-      yield* profile("mine", { new: true, name: "Mine", choices: { "quality.height": 720 } });
-      yield* one([
-        {
-          ref: { _tag: "defaults", libraryType: "shows" },
-          patch: { choices: { "quality.height": 480 } },
-        },
-      ]);
-      const [height] = makeDefaults(yield* record("mine"));
-      expect(height!.changes).toEqual([
-        {
-          choice: "quality.height",
-          before: { source: "automatic" },
-          after: 720,
-          stays: "type_defaults",
-        },
-      ]);
-      expect((height!.call as { batch: Array<{ ref: unknown }> }).batch.map((i) => i.ref)).toEqual([
-        { _tag: "defaults" },
-      ]);
-      yield* run(height);
-      expect((yield* settings.defaultsRecord()).spec.choices).toEqual({ "quality.height": 720 });
-      expect((yield* record("mine")).spec.choices).toEqual({ "quality.height": 720 });
-    }),
-);
-
-it.effect(
-  "Update writes a diff onto the current version; its Undo restores it as a new version",
-  () =>
-    Effect.gen(function* () {
-      const { settings, profile, run, record } = yield* setup;
-      yield* profile("builtin.tv_720p", { choices: { folder: "~/TV" } }); // 1
-      // Equal to the built-in's own: unchanged.  A different value: set.
-      const update = yield* profile("builtin.tv_720p", { copyOf: { task: "t1" } }, undefined, {
-        "quality.height": 480,
-        "quality.codec": "h264",
-        "convert.missing": true,
-        kind: "video",
-      }); // 2
-      expect(update.changed).toEqual([["choices", "quality.height"]]);
-      expect((yield* record("builtin.tv_720p")).spec.choices).toEqual({
-        folder: "~/TV",
-        "quality.height": 480,
-      });
-      expect(
-        (yield* profile("builtin.tv_720p", { copyOf: { task: "t1" } }, undefined, {
-          "quality.height": 480,
-        })).outcome,
-      ).toBe("unchanged");
-
-      const [undone] = yield* run(update.actions![0]); // 3
-      expect(undone!.outcome).toBe("changed");
-      expect(yield* settings.currentPin).toBe(3);
-      expect((yield* settings.layers("builtin.tv_720p", 3)).profile?.values).toMatchObject({
-        folder: "~/TV",
-      });
-      expect((yield* settings.layers("builtin.tv_720p", 3)).profile?.values).toMatchObject({
-        "quality.height": 720,
-      });
-      // The version Update made stays readable at its pin.
-      expect((yield* settings.layers("builtin.tv_720p", 2)).profile?.values).toHaveProperty(
-        "quality.height",
-        480,
-      );
-
-      const second = yield* profile("builtin.tv_720p", { copyOf: { task: "t1" } }, undefined, {
-        folder: "~/Other",
-      });
-      yield* profile("builtin.tv_720p", { name: "Mine" });
-      const [skipped] = yield* run(second.actions![0]);
-      expect(skipped!.skipped).toMatchObject([{ code: "changed_since" }]);
-
-      // Save as new takes the copied layer whole.
-      const saved = yield* profile(
-        "fresh",
-        { new: true, name: "Fresh", copyOf: { task: "t1" } },
-        undefined,
-        {
-          kind: "audio",
-          folder: "~/A",
-        },
-      );
-      expect(saved.outcome).toBe("created");
-      expect((yield* record("fresh")).spec.choices).toEqual({ kind: "audio", folder: "~/A" });
-    }),
-);
-
-it.effect("keeps the user's defaults, global and per library type, versioned", () =>
-  Effect.gen(function* () {
-    const { settings, one } = yield* setup;
-    const set = yield* one([
-      {
-        ref: { _tag: "defaults", libraryType: "music" },
-        patch: { choices: { folder: "~/Music" } },
-      },
-    ]);
-    expect(set).toMatchObject({ outcome: "changed", layer: "type_defaults" });
-    expect(
-      (yield* one([
-        {
-          ref: { _tag: "defaults", libraryType: "music" },
-          patch: { choices: { folder: "~/Music" } },
-        },
-      ])).outcome,
-    ).toBe("unchanged");
-    yield* one([{ ref: { _tag: "defaults" }, patch: { choices: { "quality.height": 1080 } } }]);
-    const rec = yield* settings.defaultsRecord("music");
-    expect(Result.isSuccess(decodeStrict(AnyRecord, rec))).toBe(true);
-    expect(rec).toMatchObject({ spec: { choices: { folder: "~/Music" } }, version: { seq: 1 } });
-    yield* one([{ ref: { _tag: "defaults" }, patch: { choices: null } }]);
-    const pin = yield* settings.currentPin;
-    expect((yield* settings.layers(null, pin)).defaults).toBeUndefined();
-    expect((yield* settings.layers(null, pin - 1)).defaults).toEqual({ "quality.height": 1080 });
-    expect(Result.isSuccess(decodeStrict(AnyRecord, yield* settings.defaultsRecord()))).toBe(true);
-  }),
-);
-
 const clash: ComputerProxy = { _tag: "proxy", url: "http://127.0.0.1:7890", bypass: [] };
 const viaClash = { _tag: "proxy", url: "http://127.0.0.1:7890", computer: true };
-
-it.effect(
-  "acts on the route it stores, and unset follows this computer's proxy, read at each request",
-  () =>
-    Effect.gen(function* () {
-      const computer: { proxy: ComputerProxy } = { proxy: clash };
-      const { settings, one, setting } = yield* setupOn("other", undefined, undefined, computer);
-      const proxy = { _tag: "proxy", url: "http://127.0.0.1:9" };
-      const route = (value: unknown) =>
-        one([{ ref: { _tag: "setting", key: "route" }, patch: { value } }]);
-      // As shipped: the computer's proxy, and none once it is turned off.
-      expect(yield* settings.route).toEqual(viaClash);
-      computer.proxy = { _tag: "none" };
-      expect(yield* settings.route).toEqual({ _tag: "direct" });
-      expect((yield* route(proxy)).outcome).toBe("changed");
-      expect(yield* settings.route).toEqual(proxy);
-      expect(yield* setting("route")).toMatchObject({ spec: { value: proxy }, userSet: true });
-      expect((yield* route({ _tag: "direct" })).outcome).toBe("changed");
-      computer.proxy = clash;
-      expect(yield* settings.route).toEqual({ _tag: "direct" });
-      expect((yield* route(null)).outcome).toBe("changed");
-      expect(yield* settings.route).toEqual(viaClash);
-      expect(yield* setting("route")).toMatchObject({
-        spec: {},
-        shipped: { _tag: "system" },
-        userSet: false,
-      });
-      // Set by a script, which Arroxy can't follow: directly.
-      computer.proxy = { _tag: "script" };
-      expect(yield* settings.route).toEqual({ _tag: "direct" });
-      // Never read: the computer's proxy with no address, held as down,
-      // never directly.
-      computer.proxy = { _tag: "unread" };
-      expect(yield* settings.route).toEqual({ _tag: "proxy", url: "", computer: true });
-    }),
-);
-
-it.effect(
-  "the route's record says how this computer goes out, never its proxy's account or the hosts it sends around it",
-  () =>
-    Effect.gen(function* () {
-      const computer: { proxy: ComputerProxy } = {
-        proxy: { _tag: "proxy", url: "http://u:pw@127.0.0.1:7890", bypass: ["*.lan"] },
-      };
-      const { setting } = yield* setupOn("other", undefined, undefined, computer);
-      const shown = (p: ComputerProxy) =>
-        Effect.map(
-          Effect.suspend(() => {
-            computer.proxy = p;
-            return setting("route");
-          }),
-          (r) => r["computer"],
-        );
-      expect(yield* shown(computer.proxy)).toEqual({ _tag: "proxy", url: "http://127.0.0.1:7890" });
-      expect(yield* shown({ _tag: "script" })).toEqual({ _tag: "script" });
-      expect(yield* shown({ _tag: "none" })).toEqual({ _tag: "direct" });
-      expect(yield* shown({ _tag: "unread" })).toBeUndefined();
-    }),
-);
-
-it.effect("a link to a host this computer sends around its proxy goes directly", () =>
-  Effect.gen(function* () {
-    const { settings } = yield* setupOn("other", undefined, undefined, {
-      proxy: { ...clash, bypass: ["*.lan"] },
-    });
-    expect(yield* settings.routeTo("http://nas.lan/videos/1")).toEqual({ _tag: "direct" });
-    expect(yield* settings.routeTo("https://www.youtube.com/watch?v=x")).toEqual(viaClash);
-  }),
-);
 
 // A proxy address the core's own requests or the tools can't go out on
 // would hold every download: saving it is refused, saying why and which
@@ -1809,81 +884,6 @@ it.effect(
     }),
 );
 
-it.effect(
-  "a setting the user set offers Unset, which puts it back to what Arroxy ships, unless the setting changed since it was read",
-  () =>
-    Effect.gen(function* () {
-      const { one, setting, run } = yield* setup;
-      expect((yield* setting("load_limit")).actions).toEqual([]);
-      yield* one([{ ref: { _tag: "setting", key: "load_limit" }, patch: { value: 7 } }]);
-      const stale = yield* setting("load_limit");
-      expect(stale.actions.map((a) => a.code)).toEqual(["unset"]);
-      // Read before another change: it puts back nothing.
-      yield* one([{ ref: { _tag: "setting", key: "load_limit" }, patch: { value: 9 } }]);
-      expect((yield* run(stale.actions[0]))[0]).toMatchObject({
-        outcome: "refused",
-        skipped: [{ code: "changed_since" }],
-      });
-      expect(yield* setting("load_limit")).toMatchObject({ spec: { value: 9 } });
-      const set = yield* setting("load_limit");
-      expect((yield* run(set.actions[0]))[0]?.outcome).toBe("changed");
-      expect(yield* setting("load_limit")).toMatchObject({ spec: {}, userSet: false, actions: [] });
-    }),
-);
-
-it.effect("refuses a write read before a setting was unset and set again", () =>
-  Effect.gen(function* () {
-    const { one } = yield* setup;
-    const route = (url: string, revision?: string) =>
-      one([
-        {
-          ref: { _tag: "setting", key: "route" },
-          patch: { value: { _tag: "proxy", url } },
-          ...(revision === undefined ? {} : { revision }),
-        },
-      ]);
-    const read = yield* route("http://127.0.0.1:9");
-    yield* one([{ ref: { _tag: "setting", key: "route" }, patch: { value: null } }]);
-    yield* route("http://127.0.0.1:10");
-    expect(yield* route("http://127.0.0.1:11", read.revision)).toMatchObject({
-      outcome: "refused",
-      skipped: [{ code: "changed_since" }],
-    });
-  }),
-);
-
-it.effect(
-  "hands Host the slots, the speed limit and usage reports, a slot left unset as it ships",
-  () =>
-    Effect.gen(function* () {
-      const { settings, one, setting } = yield* setup;
-      const set = (key: string, value: number | boolean) =>
-        one([{ ref: { _tag: "setting", key }, patch: { value } }]);
-      expect((yield* set("slots.network", 3)).outcome).toBe("changed");
-      expect((yield* set("speed_limit", 1_000_000)).outcome).toBe("changed");
-      // A slot with no shipped value is left out, for Host's automatic;
-      // usage reports ship unset, and Host reads only the user's answer:
-      // none, until one is written.
-      expect(yield* settings.host).toEqual({
-        slots: { network: 3, probe: 2 },
-        speedLimit: 1_000_000,
-        ownTools: {},
-        ownToolsSince: {},
-      });
-      expect(yield* setting("usage_reports")).toMatchObject({ userSet: false });
-      expect(yield* setting("usage_reports")).not.toHaveProperty("shipped");
-      expect((yield* set("usage_reports", false)).outcome).toBe("changed");
-      expect(yield* settings.host).toMatchObject({ usageReports: false });
-      expect((yield* set("usage_reports", true)).outcome).toBe("changed");
-      expect(yield* settings.host).toMatchObject({ usageReports: true });
-      yield* one([{ ref: { _tag: "setting", key: "usage_reports" }, patch: { value: null } }]);
-      expect(yield* settings.host).not.toHaveProperty("usageReports");
-      expect(yield* setting("slots.probe")).toMatchObject({ shipped: 2, userSet: false });
-      // The load limit ships as old Arroxy's.
-      expect(yield* setting("load_limit")).toMatchObject({ shipped: 100, userSet: false });
-    }),
-);
-
 // A user's own key for a site is a secret: any client reads whether it is
 // set and nothing of it, and setting or unsetting it tells Sites, which ends
 // the shared key's spent allowances, once the change is saved.
@@ -1924,154 +924,6 @@ it.effect(
 );
 
 it.effect(
-  "shows usage reports as on or off by what the place does until the user answers, then by the answer",
-  () =>
-    Effect.gen(function* () {
-      let onByDefault = false;
-      const { one, setting } = yield* setupOn("other", () => onByDefault);
-      const answer = (value: boolean | null) =>
-        one([{ ref: { _tag: "setting", key: "usage_reports" }, patch: { value } }]);
-      // A place that asks: the switch reads off, not answered.
-      expect(yield* setting("usage_reports")).toMatchObject({ shipped: false, userSet: false });
-      // The place changes, as when a newer list or the OS read says so.
-      onByDefault = true;
-      expect(yield* setting("usage_reports")).toMatchObject({ shipped: true, userSet: false });
-      // An answer is the user's, whatever the place does.
-      yield* answer(false);
-      expect(yield* setting("usage_reports")).toMatchObject({
-        userSet: true,
-        spec: { value: false },
-      });
-      yield* answer(null);
-      expect(yield* setting("usage_reports")).toMatchObject({ shipped: true, userSet: false });
-    }),
-);
-
-// Bug: a setting Arroxy ships unset said nothing of what unset means, so
-// each client worded it itself: the window "No limit" or "Automatic", the
-// command line "not set".
-it.effect(
-  "says what each setting left unset means, as its shipped value or in words where none says it, and usage reports as not answered where the place asks",
-  () =>
-    Effect.gen(function* () {
-      let onByDefault = false;
-      const { one, setting } = yield* setupOn("other", () => onByDefault);
-      // What the core does with each left unset (values.ts' comments, host.ts'
-      // automatic slots, sites.ts' each tool's own connections and the
-      // downloader's shared key, signins.ts reading no browser).
-      for (const [key, unset] of [
-        ["speed_limit", "no_limit"],
-        ["slots.network", "automatic"],
-        ["slots.cpu", "automatic"],
-        ["slots.gpu", "automatic"],
-        ["slots.upload", "automatic"],
-        ["connections", "automatic"],
-        ["tools.ffmpeg", "arroxys"],
-        ["tools.yt-dlp", "arroxys"],
-        ["encoders", "arroxys"],
-        ["site_key.tumblr", "shared"],
-        ["cookies_file", "none"],
-        ["browser", "none"],
-      ] as const) {
-        const r = yield* setting(key);
-        expect([key, r["unset"], r["shipped"]]).toEqual([key, unset, undefined]);
-      }
-      // The encoder ships Automatic, as Convert reads it unset.
-      expect(yield* setting("encoder")).toMatchObject({ shipped: "auto" });
-      expect(yield* setting("encoder")).not.toHaveProperty("unset");
-      // A setting this core doesn't act on means nothing yet.
-      expect(yield* setting("incoming_port")).not.toHaveProperty("unset");
-      // Every other setting says it by its shipped value, so each one a
-      // client shows says one or the other.
-      for (const key of ["route", "gentle", "slots.probe", "load_limit", "remove_done"] as const)
-        expect(yield* setting(key)).not.toHaveProperty("unset");
-      for (const key of settingKeys.filter((k) => !notBuiltSettings.has(k))) {
-        const r = yield* setting(key);
-        expect([key, r["shipped"] !== undefined || r["unset"] !== undefined]).toEqual([key, true]);
-      }
-      // Usage reports where the place asks: off, and not answered.
-      expect(yield* setting("usage_reports")).toMatchObject({
-        shipped: false,
-        unset: "unanswered",
-      });
-      onByDefault = true;
-      expect(yield* setting("usage_reports")).not.toHaveProperty("unset");
-      // An answer ends `unanswered`; any other meaning stays beside the
-      // user's value.
-      onByDefault = false;
-      yield* one([{ ref: { _tag: "setting", key: "usage_reports" }, patch: { value: false } }]);
-      yield* one([{ ref: { _tag: "setting", key: "speed_limit" }, patch: { value: 1_000_000 } }]);
-      expect(yield* setting("usage_reports")).not.toHaveProperty("unset");
-      expect(yield* setting("speed_limit")).toMatchObject({ unset: "no_limit" });
-    }),
-);
-
-it.effect(
-  "a tool's own file is set only from the core's computer and only to a file that runs, its write telling what it costs first; anyone may unset it",
-  () =>
-    Effect.gen(function* () {
-      const { settings, one } = yield* setup;
-      const ref = { _tag: "setting", key: "tools.yt-dlp" } as const;
-      const file = path.join(os.tmpdir(), "own", "yt-dlp");
-      const fromPhone = (value: string | null) =>
-        Effect.map(
-          settings.write([{ ref, patch: { value } }], {
-            dryRun: false,
-            who: { device: "d_phone", client: "phone" },
-            at: 9_000_000,
-          }),
-          (w) => (w._tag === "done" ? w.results[0] : w),
-        );
-      // A paired device can't point the core at a program to run, and is
-      // told the command that sets it on the core's computer.
-      expect(yield* fromPhone("/opt/own/yt-dlp")).toMatchObject({
-        outcome: "refused",
-        skipped: [
-          {
-            code: "this_device_only",
-            params: { command: "arroxy setting set tools.yt-dlp --value /opt/own/yt-dlp" },
-          },
-        ],
-      });
-      expect(yield* one([{ ref, patch: { value: "yt-dlp" } }])).toMatchObject({
-        outcome: "refused",
-        skipped: [{ code: "not_a_tool_file", params: { path: "yt-dlp", why: "relative" } }],
-      });
-      // A dry run tells the cost before anything changes, offering no way
-      // back from what it didn't set; the write offers it.
-      const told = yield* one([{ ref, patch: { value: file } }], { dryRun: true });
-      expect(told).toMatchObject({
-        outcome: "changed",
-        notices: [{ code: "own_tool", params: { tool: "yt-dlp", path: file }, actions: [] }],
-      });
-      expect(told.notices[0]?.message).toContain("doesn't update");
-      expect((yield* settings.host).ownTools).toEqual({});
-      expect(yield* one([{ ref, patch: { value: file } }])).toMatchObject({
-        outcome: "changed",
-        notices: [
-          {
-            code: "own_tool",
-            actions: [
-              {
-                code: "reset_tool",
-                call: { _tag: "edit", batch: [{ ref, patch: { value: null } }] },
-              },
-            ],
-          },
-        ],
-      });
-      // Host tells since when, a later start included.
-      expect(yield* settings.host).toMatchObject({
-        ownTools: { "yt-dlp": file },
-        // The write that set it, the test's fourth on its clock.
-        ownToolsSince: { "yt-dlp": 4_000_000 },
-      });
-      expect(yield* fromPhone(null)).toMatchObject({ outcome: "changed" });
-      expect((yield* settings.host).ownTools).toEqual({});
-    }),
-);
-
-it.effect(
   "refuses a setting not built, and says so in its record, whose Unset clears a value a newer Arroxy left on it",
   () =>
     Effect.gen(function* () {
@@ -2090,82 +942,6 @@ it.effect(
       expect(left.actions.map((a) => a.code)).toEqual(["unset"]);
       expect((yield* run(left.actions[0]))[0]?.outcome).toBe("changed");
       expect(yield* setting("incoming_port")).toMatchObject({ notBuilt: true, spec: {} });
-    }),
-);
-
-// What another module offers on a setting's record may not be known
-// yet, as the browser profiles before Sign-ins' first look ends.
-it.effect(
-  "a setting's record says its offer is pending while the module that offers on it says so, beside what it offers",
-  () =>
-    Effect.gen(function* () {
-      const dir = yield* Effect.acquireRelease(
-        Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-settings-"))),
-        (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
-      );
-      const db = yield* openDatabase(dir, 1, () => Effect.void);
-      if (db._tag !== "open") return yield* Effect.die(db.failure);
-      const pick = { code: "use_browser", params: { browser: "safari" }, message: "Use Safari" };
-      const settings = makeSettings(db.sql, yield* makeHub, {
-        offered: (key) =>
-          Effect.succeed(key === "browser" ? { actions: [pick], pending: true } : { actions: [] }),
-      });
-      const browser = yield* settings.settingRecord("browser");
-      expect(Result.isSuccess(decodeStrict(AnyRecord, browser))).toBe(true);
-      expect(browser).toMatchObject({ pending: true, actions: [pick] });
-      expect(yield* settings.settingRecord("cookies_file")).not.toHaveProperty("pending");
-    }),
-);
-
-// Sign-ins shows what every site follows unless one is set for it.
-it.effect(
-  "the sign-in mode every site follows ships as Automatic and downloads use the sign-in only when a site requires it, which their records show, the mode's listing what every site may share: the best source, Explore, the cookies file and Never, never the local browser",
-  () =>
-    Effect.gen(function* () {
-      const { setting } = yield* setup;
-      expect(yield* setting("sign_in_mode")).toMatchObject({
-        shipped: "auto",
-        userSet: false,
-        values: ["auto", "explore", "file", "off"],
-      });
-      expect(yield* setting("sign_in_use")).toMatchObject({ shipped: "needed", userSet: false });
-    }),
-);
-
-// Start at login is the core's, so every client shows the same value.
-it.effect("start at login ships off and keeps what's set", () =>
-  Effect.gen(function* () {
-    const { one, setting } = yield* setup;
-    expect(yield* setting("start_at_login")).toMatchObject({ shipped: false, userSet: false });
-    expect(
-      yield* one([{ ref: { _tag: "setting", key: "start_at_login" }, patch: { value: true } }]),
-    ).toMatchObject({ outcome: "changed" });
-    expect(yield* setting("start_at_login")).toMatchObject({
-      spec: { value: true },
-      userSet: true,
-    });
-  }),
-);
-
-// The core says why the app can't apply Start at login, so every
-// client shows it; the app applies it wherever none is given.
-it.effect(
-  "start at login's record says why the app can't apply it on this computer, and no other setting's does",
-  () =>
-    Effect.gen(function* () {
-      const dir = yield* Effect.acquireRelease(
-        Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-settings-"))),
-        (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
-      );
-      const db = yield* openDatabase(dir, 1, () => Effect.void);
-      if (db._tag !== "open") return yield* Effect.die(db.failure);
-      const settings = makeSettings(db.sql, yield* makeHub, { loginUnsupported: "sandboxed" });
-      const login = yield* settings.settingRecord("start_at_login");
-      expect(Result.isSuccess(decodeStrict(AnyRecord, login))).toBe(true);
-      expect(login).toMatchObject({ unsupported: "sandboxed" });
-      expect(yield* settings.settingRecord("sign_in_use")).not.toHaveProperty("unsupported");
-      const { setting } = yield* setup;
-      expect(yield* setting("start_at_login")).not.toHaveProperty("unsupported");
     }),
 );
 
@@ -2212,82 +988,183 @@ it.effect("keeps a device's preferences and locale, and the language an add reso
   }),
 );
 
-// A session's open reports its app's locale every time; only a new one
-// changes the device's record, so only then do clients read it again.
-it.effect("tells the hub of a device's reported locale only when it changed", () =>
+// Settings on a real database whose build has words for `languages` and
+// whose core keeps the votes in `asked`, sent where `voting` is true.
+const languageSetup = (
+  languages: ReadonlyArray<string>,
+  o: { readonly voting?: boolean; readonly asked?: Array<string> } = {},
+) =>
   Effect.gen(function* () {
-    const { hub, settings, device } = yield* setup;
-    const from = hub.current();
-    yield* settings.localeReported(device, "pl-PL");
-    yield* settings.localeReported(device, "pl-PL");
-    expect(hub.current() - from).toBe(1);
-    const got = yield* Stream.runCollect(Stream.take((yield* hub.since(from))!, 1));
-    expect(
-      [...got].map((e) => ("change" in e ? `${e.change.type}:${e.change.key}` : e._tag)),
-    ).toEqual([`device:${device}`]);
-  }),
+    const dir = yield* Effect.acquireRelease(
+      Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-settings-"))),
+      (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
+    );
+    const db = yield* openDatabase(dir, 1, () => Effect.void);
+    if (db._tag !== "open") return yield* Effect.die(db.failure);
+    const asked = o.asked ?? [];
+    const hub = yield* makeHub;
+    // A feedback address that keeps the votes in `asked`.
+    const feedback = {
+      voted: () => Effect.sync(() => ({ features: [], languages: [...asked] })),
+      keepVote: (v: { readonly id: string }) => Effect.sync(() => void asked.push(v.id)),
+    } as unknown as Feedback;
+    const settings: ReturnType<typeof makeSettings> = makeSettings(db.sql, hub, {
+      votes: makeVotes({
+        feedback: () => (o.voting === false ? undefined : feedback),
+        hub,
+        languages,
+        devicesChanged: Effect.suspend(() => settings.votesChanged),
+      }),
+    });
+    const device = yield* settings.thisDevice;
+    const set = (patch: object) =>
+      settings.write([{ ref: { _tag: "device", id: device }, patch: patch as never }], {
+        dryRun: false,
+        who: { device, client: "renderer" },
+        at: 1_000_000,
+      });
+    const record = Effect.map(settings.deviceRecord(device, device), (r) => {
+      expect(Result.isSuccess(decodeStrict(AnyRecord, r))).toBe(true);
+      return r as unknown as {
+        lacking?: string;
+        actions: ReadonlyArray<Obj>;
+        notices: ReadonlyArray<Obj>;
+      };
+    });
+    return { settings, device, set, record, asked, hub, feedback, sql: db.sql };
+  });
+
+// The core says which language a device's person asked for and Arroxy has
+// no words for, by the same rule every client shows a language by, so no
+// client decides it; the record offers asking for it until a vote went.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+it.effect.each([
+  { name: "a Language with no words", language: "hu", locale: "de-DE", lacking: "hu" },
+  { name: "a Language by its region", language: "hu-HU", locale: undefined, lacking: "hu" },
+  { name: "the system's, following it", language: undefined, locale: "vi-VN", lacking: "vi" },
+  { name: "another script", language: undefined, locale: "zh-TW", lacking: "zh-Hant" },
+  { name: "a Language with words over the system's", language: "de", locale: "hu-HU" },
+  { name: "the system's with words", language: undefined, locale: "pt-PT" },
+  { name: "nothing named", language: undefined, locale: undefined },
+  { name: "a C locale", language: undefined, locale: "C.UTF-8" },
+  { name: "a Language that names no language", language: "und", locale: undefined },
+  {
+    name: "a Language that is no language's name, following the system",
+    language: "polish",
+    locale: "hu-HU",
+    lacking: "hu",
+  },
+])(
+  "a device's record names the language its person asked for that has no words, and offers to ask for it: $name",
+  ({ language, locale, lacking }) =>
+    Effect.gen(function* () {
+      const { set, record } = yield* languageSetup(["en", "de", "pt-BR", "zh-Hans"]);
+      yield* set({ language: language ?? null, locale: locale ?? null });
+      const r = yield* record;
+      expect(r.lacking).toBe(lacking);
+      const ask = r.actions.filter((a) => a["code"] === "ask_for_language");
+      expect(ask).toEqual(
+        lacking === undefined
+          ? []
+          : [
+              expect.objectContaining({
+                params: { language: lacking },
+                call: {
+                  _tag: "edit",
+                  batch: [{ ref: { _tag: "vote" }, patch: { kind: "language", code: lacking } }],
+                },
+              }),
+            ],
+      );
+    }).pipe(Effect.scoped),
 );
 
-// A client shows a preference no one set as Arroxy ships it, which
-// only the core says, as old Arroxy ships them.
 it.effect(
-  "shows a device's unset preferences as shipped, keeps a typed hotkey, and reads a stored one the contract now refuses as unset",
+  "a device's record offers no ask for its language once a vote for it went, or where the core takes no votes, and stops naming it once a build ships it",
   () =>
     Effect.gen(function* () {
-      const { settings, device, one, sql } = yield* setup;
-      const before = yield* settings.deviceRecord(device, device);
-      expect(before).toMatchObject({
-        spec: {},
-        shipped: {
-          theme: "system",
-          clipboardWatch: true,
-          closeToTray: true,
-          hotkeyOn: true,
-          hotkey: { key: "D", modifiers: ["primary", "shift"] },
-          zoom: 100,
-          notifications: true,
-          searchEngine: "duckduckgo",
-        },
+      const a = yield* languageSetup(["en"], { asked: ["hu"] });
+      yield* a.set({ language: "hu" });
+      expect(yield* a.record).toMatchObject({ lacking: "hu" });
+      expect((yield* a.record).actions.map((x) => x["code"])).not.toContain("ask_for_language");
+      const none = yield* languageSetup(["en"], { voting: false });
+      yield* none.set({ language: "hu" });
+      expect(yield* none.record).toMatchObject({ lacking: "hu" });
+      expect((yield* none.record).actions.map((x) => x["code"])).not.toContain("ask_for_language");
+      const shipped = yield* languageSetup(["en", "pl", "zh-Hant"]);
+      for (const locale of ["pl-PL", "zh-TW"]) {
+        yield* shipped.set({ locale });
+        expect(yield* shipped.record).not.toHaveProperty("lacking");
+      }
+    }).pipe(Effect.scoped),
+);
+
+// A vote for a language changes what every device's record offers, so its
+// going reaches every client's records as well as the vote record.
+it.effect("a language vote that went republishes the vote record and every device's record", () =>
+  Effect.gen(function* () {
+    const { settings, device, hub, sql, feedback } = yield* languageSetup(["en"]);
+    yield* sql`INSERT INTO settings_devices (id, name, active_profile) VALUES ('d_phone', 'Phone', 'builtin.1080p')`;
+    const votes = makeVotes({
+      feedback: () => feedback,
+      hub,
+      languages: ["en"],
+      devicesChanged: settings.votesChanged,
+    });
+    const plan = yield* votes.plan<string>({ kind: "language", code: "hu-HU" });
+    if (plan._tag !== "send") throw new Error(plan._tag);
+    const from = hub.current();
+    yield* plan.send(Effect.succeed({ report: "sent", went: true }), "on its way");
+    const got = yield* Stream.runCollect(
+      Stream.take((yield* hub.since(from))!, hub.current() - from),
+    );
+    expect(
+      [...got].map((e) => ("change" in e ? `${e.change.type}:${e.change.key}` : e._tag)).toSorted(),
+    ).toEqual([`device:${device}`, "device:d_phone", "vote:"].toSorted());
+  }).pipe(Effect.scoped),
+);
+
+// First start says it once: a line while the device's first start is open,
+// which its Dismiss or a vote for the language ends for good.
+it.effect(
+  "while a device's first start is open, a language it lacks has a notice with Ask and Dismiss, which a dismiss or a vote ends for good",
+  () =>
+    Effect.gen(function* () {
+      const { settings, device, set, record, asked, sql } = yield* languageSetup(["en"]);
+      const lacking = Effect.map(record, (r) =>
+        r.notices.filter((n) => n["code"] === "language_offer"),
+      );
+      yield* settings.localeReported(device, "hu-HU");
+      // Not before first start opens.
+      expect(yield* lacking).toEqual([]);
+      yield* settings.windowOpened(device, 1_000_000 as Micros);
+      const [line] = yield* lacking;
+      expect(line).toMatchObject({ params: { language: "hu" } });
+      expect((line!["actions"] as ReadonlyArray<Obj>).map((a) => a["code"])).toEqual([
+        "ask_for_language",
+        "dismiss",
+      ]);
+      // A vote for it ends it.
+      asked.push("hu");
+      expect(yield* lacking).toEqual([]);
+      asked.pop();
+      // Its Dismiss ends it for good, even past a restart of first start.
+      const dismiss = (line!["actions"] as ReadonlyArray<Obj>).find((a) => a["code"] === "dismiss");
+      const call = dismiss!["call"] as { batch: ReadonlyArray<Item> };
+      yield* settings.write(call.batch, {
+        dryRun: false,
+        who: { device, client: "renderer" },
+        at: 2_000_000,
       });
-      const ref = { _tag: "device", id: device };
-      const hotkey = { key: "K", modifiers: ["primary", "alt"] };
-      expect(
-        yield* one([
-          {
-            ref,
-            patch: {
-              hotkey,
-              zoom: 125,
-              notifications: false,
-              hotkeyOn: false,
-              searchEngine: "brave",
-            },
-          },
-        ]),
-      ).toMatchObject({ outcome: "changed" });
-      const rec = yield* settings.deviceRecord(device, device);
-      expect(rec).toMatchObject({
-        spec: {
-          hotkey: { key: "K", modifiers: ["alt", "primary"] },
-          zoom: 125,
-          notifications: false,
-          hotkeyOn: false,
-          searchEngine: "brave",
-        },
-      });
-      expect(Result.isSuccess(decodeStrict(AnyRecord, rec))).toBe(true);
-      // The same shortcut, its modifiers in another order, changes nothing.
-      expect(yield* one([{ ref, patch: { hotkey } }])).toMatchObject({ outcome: "unchanged" });
-      // Unset, it is the shipped one again.
-      yield* one([{ ref, patch: { hotkey: null } }]);
-      expect((yield* settings.deviceRecord(device, device))?.spec).not.toHaveProperty("hotkey");
-      // Option and K, which an older core took and the core now refuses as
-      // keys other apps need: Arroxy's keys again.
-      yield* sql`UPDATE settings_devices SET hotkey = '{"key":"K","modifiers":["alt"]}'`;
-      const old = yield* settings.deviceRecord(device, device);
-      expect(old?.spec).not.toHaveProperty("hotkey");
-      expect(Result.isSuccess(decodeStrict(AnyRecord, old))).toBe(true);
-    }),
+      expect(yield* lacking).toEqual([]);
+      expect(yield* record).toMatchObject({ lacking: "hu" });
+      // The welcome itself stays open.
+      expect((yield* record).notices.map((n) => n["code"])).toContain("welcome");
+      yield* set({ dismiss: ["welcome"] });
+      yield* sql`UPDATE settings_devices SET welcome = NULL, welcome_at = NULL`;
+      yield* settings.windowOpened(device, 3_000_000 as Micros);
+      expect(yield* lacking).toEqual([]);
+    }).pipe(Effect.scoped),
 );
 
 // What only one OS refuses of a shortcut is the core's, by its own
@@ -2347,53 +1224,35 @@ it.effect(
     }).pipe(Effect.scoped),
 );
 
-// Which preferences Restore puts back is the core's, so every client
-// restores the same ones; the device's name, its profile and the locale its
-// app reports stay.
 it.effect(
-  "a device's Restore, offered while a preference is set, puts them all back at the revision read, keeping its name, profile and locale",
+  "a site's profile or a group's place naming a record that isn't there is skipped as not found, the site or group skipped and that record missing",
   () =>
     Effect.gen(function* () {
-      const { settings, device, one, run, setActive } = yield* setup;
-      const ref = { _tag: "device", id: device };
-      const restoreOf = Effect.map(settings.deviceRecord(device, device), (d) => {
-        expect(Result.isSuccess(decodeStrict(AnyRecord, d))).toBe(true);
-        expect(strayActions(d)).toEqual([]);
-        return d!.actions.find((a) => a.code === "unset");
+      const { site, group } = yield* setup;
+      expect(yield* site("youtube", "nope")).toMatchObject({
+        outcome: "refused",
+        skipped: [
+          {
+            code: "not_found",
+            path: ["patch", "profile"],
+            of: { _tag: "site", site: "youtube" },
+            missing: { _tag: "profile", key: "nope" },
+          },
+        ],
       });
-      yield* setActive("builtin.1080p");
-      yield* one([{ ref, patch: { name: "Desk", locale: "pl-PL" } }]);
-      expect(yield* restoreOf).toBeUndefined();
-      const prefs = {
-        theme: "dark",
-        language: "uk",
-        clipboardWatch: false,
-        closeToTray: false,
-        hotkeyOn: false,
-        hotkey: { key: "K", modifiers: ["alt", "primary"] },
-        zoom: 150,
-        notifications: false,
-        searchEngine: "youtube",
-      };
-      yield* one([{ ref, patch: prefs }]);
-      const restore = yield* restoreOf;
-      expect(restore).toBeDefined();
-
-      // Read before a change, it puts back nothing: the change wasn't seen.
-      yield* one([{ ref, patch: { zoom: 175 } }]);
-      expect(yield* run(restore)).toMatchObject([{ skipped: [{ code: "changed_since" }] }]);
-      expect((yield* settings.deviceRecord(device, device))?.spec).toMatchObject({
-        ...prefs,
-        zoom: 175,
+      yield* group("a", { new: true, name: "A" });
+      expect(yield* group("a", { place: { after: "zz" } })).toMatchObject({
+        outcome: "refused",
+        skipped: [
+          {
+            code: "not_found",
+            params: { key: "zz" },
+            path: ["patch", "place"],
+            of: { _tag: "profile_group", key: "a" },
+            missing: { _tag: "profile_group", key: "zz" },
+          },
+        ],
       });
-
-      expect(yield* run(yield* restoreOf)).toMatchObject([{ outcome: "changed" }]);
-      expect((yield* settings.deviceRecord(device, device))?.spec).toEqual({
-        name: "Desk",
-        activeProfile: "builtin.1080p",
-        locale: "pl-PL",
-      });
-      expect(yield* restoreOf).toBeUndefined();
     }),
 );
 
@@ -2402,7 +1261,15 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const { settings, device, setActive } = yield* setup;
-      expect(yield* setActive("nope")).toMatchObject({ skipped: [{ code: "not_found" }] });
+      expect(yield* setActive("nope")).toMatchObject({
+        skipped: [
+          {
+            code: "not_found",
+            of: { _tag: "device", id: device },
+            missing: { _tag: "profile", key: "nope" },
+          },
+        ],
+      });
       expect(yield* settings.activeProfile(device)).toBe("builtin.1080p");
       expect((yield* setActive("builtin.1080p")).outcome).toBe("unchanged");
       expect((yield* setActive("builtin.720p")).outcome).toBe("changed");
@@ -2412,37 +1279,50 @@ it.effect(
     }),
 );
 
-it.effect("your defaults' record names the rows the device's profile sets too", () =>
-  Effect.gen(function* () {
-    const { settings, device, one, profile, setActive } = yield* setup;
-    yield* one([
-      {
-        ref: { _tag: "defaults" },
-        patch: { choices: { "quality.height": 480, "quality.frameRate": 30 } },
-      },
-    ]);
-    // 1080p video sets the height only.
-    expect((yield* settings.defaultsRecord(undefined, device)).overridden).toEqual([
-      { choice: "quality.height", profile: "builtin.1080p", value: 1080 },
-    ]);
-    // Another device, a library type's defaults and a call with no device name none.
-    expect((yield* settings.defaultsRecord()).overridden).toBeUndefined();
-    yield* profile("mine", { new: true, name: "Mine", choices: { "quality.frameRate": 60 } });
-    yield* setActive("mine");
-    expect((yield* settings.defaultsRecord(undefined, device)).overridden).toEqual([
-      { choice: "quality.frameRate", profile: "mine", value: 60 },
-    ]);
-    // An older core's `compatible`, in either, is H.264 with Convert on.
-    yield* one([
-      { ref: { _tag: "defaults" }, patch: { choices: { "quality.codec": "compatible" } } },
-    ]);
-    yield* profile("old", { new: true, name: "Old", choices: { "quality.codec": "compatible" } });
-    yield* setActive("old");
-    expect((yield* settings.defaultsRecord(undefined, device)).overridden).toEqual([
-      { choice: "quality.codec", profile: "old", value: "h264" },
-      { choice: "convert.missing", profile: "old", value: true },
-    ]);
-  }),
+it.effect(
+  "your defaults' record, and each library type's, names the rows the device's profile sets too, and another active profile changes each",
+  () =>
+    Effect.gen(function* () {
+      const { settings, device, one, profile, setActive, hub } = yield* setup;
+      yield* one([
+        {
+          ref: { _tag: "defaults" },
+          patch: { choices: { "quality.height": 480, "quality.frameRate": 30 } },
+        },
+        {
+          ref: { _tag: "defaults", libraryType: "general" },
+          patch: { choices: { "quality.height": 720, "names.item": "{title}" } },
+        },
+      ]);
+      // 1080p video sets the height only, over General's too: a profile sits
+      // above a library type's defaults.
+      expect((yield* settings.defaultsRecord(undefined, device)).overridden).toEqual([
+        { choice: "quality.height", profile: "builtin.1080p", value: 1080 },
+      ]);
+      expect((yield* settings.defaultsRecord("general", device)).overridden).toEqual([
+        { choice: "quality.height", profile: "builtin.1080p", value: 1080 },
+      ]);
+      // A call with no device names none.
+      expect((yield* settings.defaultsRecord()).overridden).toBeUndefined();
+      expect((yield* settings.defaultsRecord("general")).overridden).toBeUndefined();
+      yield* profile("mine", { new: true, name: "Mine", choices: { "quality.frameRate": 60 } });
+      // A watch of any of them hears it; the setting logged after ends the read.
+      const from = hub.current();
+      yield* setActive("mine");
+      yield* hub.publish({ type: "setting", key: "route" });
+      const told = yield* Stream.runCollect(
+        Stream.takeUntil(
+          (yield* hub.since(from))!,
+          (e) => "change" in e && e.change.type === "setting",
+        ),
+      );
+      expect(
+        [...told].flatMap((e) => ("change" in e ? [`${e.change.type}:${e.change.key}`] : [])),
+      ).toEqual(expect.arrayContaining(["defaults:", "defaults:general", "defaults:music"]));
+      expect((yield* settings.defaultsRecord(undefined, device)).overridden).toEqual([
+        { choice: "quality.frameRate", profile: "mine", value: 60 },
+      ]);
+    }),
 );
 
 it.effect("refuses an edit to a device it doesn't know, naming the nearest", () =>
@@ -2456,133 +1336,10 @@ it.effect("refuses an edit to a device it doesn't know, naming the nearest", () 
   }),
 );
 
-it.effect("tells the hub what changed, once the batch commits", () =>
-  Effect.gen(function* () {
-    const { hub, device, profile, one, remove, setActive } = yield* setup;
-    const from = hub.current();
-    yield* profile("mine", { new: true, name: "Mine" });
-    yield* one([
-      { ref: { _tag: "defaults", libraryType: "music" }, patch: { choices: { kind: "audio" } } },
-    ]);
-    yield* one([{ ref: { _tag: "setting", key: "route" }, patch: { value: { _tag: "direct" } } }]);
-    yield* setActive("mine");
-    yield* remove("mine");
-    yield* one([{ ref: { _tag: "defaults" }, patch: { choices: { kind: "audio" } } }], {
-      dryRun: true,
-    });
-    const count = hub.current() - from;
-    const got = yield* Stream.runCollect(Stream.take((yield* hub.since(from))!, count));
-    const told = [...got].map((e) => ("change" in e ? `${e.change.type}:${e.change.key}` : e._tag));
-    // A defaults write tells every profile again: its Make this your default
-    // rows read the defaults, and the profile's own record doesn't change.
-    const afterDefaults = told.indexOf("setting:route");
-    expect(told.slice(0, 2)).toEqual(["profile:mine", "defaults:music"]);
-    const retold = told.slice(2, afterDefaults);
-    expect(retold.every((e) => e.startsWith("profile:"))).toBe(true);
-    expect(retold).toEqual(expect.arrayContaining(["profile:mine", "profile:builtin.720p"]));
-    expect(told.slice(afterDefaults)).toEqual([
-      "setting:route",
-      // A device's profile change, and the removal that moves it, tell your defaults
-      // too: their record names the rows the device's profile sets.
-      `device:${device}`,
-      "defaults:",
-      `device:${device}`,
-      "defaults:",
-      "profile:mine",
-    ]);
-  }),
-);
-
 // ---- Profile groups (settings.ts, "Profile groups").
 
 const video = "builtin.video";
 const yours = "builtin.yours";
-
-it.effect(
-  "a fresh core lists the built-ins in Video, For TVs and Other, by what they make, and a new profile in Yours",
-  () =>
-    Effect.gen(function* () {
-      const { settings, profile, record, groups } = yield* setup;
-      expect(yield* groups()).toEqual([
-        "builtin.video Video",
-        "builtin.tvs For TVs",
-        "builtin.other Other",
-        "builtin.yours Yours",
-      ]);
-      const inGroup = (group: string, state = ["active"]) =>
-        settings.profileKeys({ group: [group], state });
-      expect(yield* inGroup(video)).toEqual([
-        "builtin.best",
-        "builtin.2160p",
-        "builtin.1440p",
-        "builtin.1080p",
-        "builtin.720p",
-        "builtin.480p",
-      ]);
-      expect(yield* inGroup(video, ["removed"])).toEqual(["builtin.240p", "builtin.144p"]);
-      expect(yield* inGroup("builtin.tvs")).toEqual([
-        "builtin.tv_1080p",
-        "builtin.tv_720p",
-        "builtin.tv_480p",
-      ]);
-      expect(yield* inGroup("builtin.other")).toEqual([
-        "builtin.share",
-        "builtin.audio",
-        "builtin.subtitles",
-        "builtin.everything",
-        "builtin.images",
-        "builtin.documents",
-      ]);
-      expect(yield* inGroup("builtin.other", ["removed"])).toEqual(["builtin.no_sound"]);
-      yield* profile("mine", { new: true, name: "Mine" });
-      expect(yield* inGroup(yours)).toEqual(["mine"]);
-      // The group it is in, always said; its spec names none while it is
-      // where it started.
-      expect(yield* record("mine")).toMatchObject({ group: yours, spec: { name: "Mine" } });
-      expect((yield* record("mine")).spec).not.toHaveProperty("group");
-      expect((yield* record("builtin.tv_720p")).group).toBe("builtin.tvs");
-    }),
-);
-
-it.effect(
-  "removing a user's group sends its profiles back to their starting groups, bumping their revisions, and its Undo puts the group and its profiles back",
-  () =>
-    Effect.gen(function* () {
-      const { group, profile, record, removeGroup, groups, run } = yield* setup;
-      yield* group("kids", { new: true, name: "Kids", place: { after: "builtin.tvs" } });
-      yield* profile("mine", { new: true, name: "Mine" });
-      yield* profile("mine", { group: "kids" });
-      yield* profile("builtin.720p", { group: "kids" });
-      const before = {
-        mine: Number((yield* record("mine")).revision),
-        tv: Number((yield* record("builtin.720p")).revision),
-      };
-      const removed = yield* removeGroup("kids");
-      expect(removed.outcome).toBe("removed");
-      expect(yield* groups()).not.toContain("kids Kids");
-      expect(yield* record("mine")).toMatchObject({
-        group: yours,
-        revision: String(before.mine + 1),
-      });
-      expect(yield* record("builtin.720p")).toMatchObject({
-        group: video,
-        revision: String(before.tv + 1),
-      });
-      const [again, placed, ...back] = yield* run(removed.actions![0]);
-      expect(again!.outcome).toBe("created");
-      expect(placed!.outcome).toBe("changed");
-      expect(back.map((r) => r!.outcome)).toEqual(["changed", "changed"]);
-      expect(yield* groups()).toEqual([
-        "builtin.video Video",
-        "builtin.tvs For TVs",
-        "kids Kids",
-        "builtin.other Other",
-        "builtin.yours Yours",
-      ]);
-      expect((yield* record("mine")).group).toBe("kids");
-      expect((yield* record("builtin.720p")).group).toBe("kids");
-    }),
-);
 
 it.effect(
   "a group removal's Undo leaves a profile changed since where it is, places the group last when the group it stood after is gone, and is refused while another group has its name",
@@ -2612,19 +1369,6 @@ it.effect(
     }),
 );
 
-it.effect("a starting group can't be removed, and offers no Remove", () =>
-  Effect.gen(function* () {
-    const { group, groupRecord, removeGroup } = yield* setup;
-    expect(yield* removeGroup(yours)).toMatchObject({
-      outcome: "refused",
-      skipped: [{ code: "starting_group_kept" }],
-    });
-    expect((yield* groupRecord(yours)).actions.map((a) => a.code)).not.toContain("remove");
-    yield* group("kids", { new: true, name: "Kids" });
-    expect((yield* groupRecord("kids")).actions.map((a) => a.code)).toContain("remove");
-  }),
-);
-
 it.effect(
   "refuses a group name another group shows, case and spaces aside, a starting group's own name included, and names a new group itself",
   () =>
@@ -2652,51 +1396,6 @@ it.effect(
         "New group 2",
       ]);
     }),
-);
-
-it.effect("places groups before, after, first and last, and Move up and down step among them", () =>
-  Effect.gen(function* () {
-    const { group, groupRecord, groups, run } = yield* setup;
-    yield* group("a", { new: true, name: "A" });
-    yield* group("b", { new: true, name: "B", place: "first" });
-    const order = () => Effect.map(groups(), (g) => g.map((x) => x.split(" ")[0]).join(" "));
-    const v = video,
-      t = "builtin.tvs",
-      o = "builtin.other",
-      y = yours;
-    expect(yield* order()).toBe(`b ${v} ${t} ${o} ${y} a`);
-    yield* group("a", { place: { before: t } });
-    expect(yield* order()).toBe(`b ${v} a ${t} ${o} ${y}`);
-    yield* group(y, { place: { after: "b" } });
-    expect(yield* order()).toBe(`b ${y} ${v} a ${t} ${o}`);
-    yield* group("b", { place: "last" });
-    expect(yield* order()).toBe(`${y} ${v} a ${t} ${o} b`);
-    expect(yield* group("a", { place: { after: "zz" } })).toMatchObject({
-      skipped: [{ code: "not_found", params: { key: "zz" }, path: ["patch", "place"] }],
-    });
-    const codes = (key: string) =>
-      Effect.map(groupRecord(key), (r) =>
-        r.actions.map((x) => x.code).filter((c) => c.startsWith("move")),
-      );
-    expect(yield* codes(y)).toEqual(["move_down"]);
-    expect(yield* codes("b")).toEqual(["move_up"]);
-    const up = (yield* groupRecord(o)).actions.find((x) => x.code === "move_up");
-    yield* run(up);
-    expect(yield* order()).toBe(`${y} ${v} a ${o} ${t} b`);
-  }),
-);
-
-it.effect("a removed profile keeps its group, and comes back in it", () =>
-  Effect.gen(function* () {
-    const { settings, group, profile, record, remove } = yield* setup;
-    yield* group("kids", { new: true, name: "Kids" });
-    yield* profile("mine", { new: true, name: "Mine", group: "kids" });
-    yield* remove("mine");
-    expect((yield* record("mine")).group).toBe("kids");
-    expect(yield* settings.profileKeys({ group: ["kids"], state: ["removed"] })).toEqual(["mine"]);
-    yield* profile("mine", { restore: true });
-    expect((yield* record("mine")).group).toBe("kids");
-  }),
 );
 
 it.effect(
@@ -2733,65 +1432,14 @@ it.effect(
       expect(yield* record("builtin.720p")).toMatchObject({ group: video });
       expect((yield* record("builtin.720p")).spec).not.toHaveProperty("group");
       expect(yield* profile("builtin.720p", { group: "nope" })).toMatchObject({
-        skipped: [{ code: "not_found", params: { key: "nope" }, path: ["patch", "group"] }],
+        skipped: [
+          {
+            code: "not_found",
+            params: { key: "nope" },
+            path: ["patch", "group"],
+            missing: { _tag: "profile_group", key: "nope" },
+          },
+        ],
       });
     }),
-);
-
-it.effect(
-  "Move up and Move down move a profile within its group, stopping at its ends and stepping past hidden profiles",
-  () =>
-    Effect.gen(function* () {
-      const { settings, record, remove, run } = yield* setup;
-      const moves = (key: string) =>
-        Effect.map(record(key), (r) => r.actions.filter((a) => String(a.code).startsWith("move")));
-      const inVideo = () =>
-        Effect.map(settings.profileKeys({ group: [video] }), (k) => k.join(" "));
-      // Each end of a group stops there, though another group's profile
-      // comes next in the one order.
-      expect((yield* moves("builtin.best")).map((a) => a.code)).toEqual(["move_down"]);
-      expect((yield* moves("builtin.480p")).map((a) => a.code)).toEqual(["move_up"]);
-      expect((yield* moves("builtin.tv_480p")).map((a) => a.code)).toEqual(["move_up"]);
-      expect((yield* moves("builtin.share")).map((a) => a.code)).toEqual(["move_down"]);
-      expect(yield* moves("builtin.240p")).toEqual([]);
-      yield* run((yield* moves("builtin.1080p"))[0]);
-      expect(yield* inVideo()).toBe(
-        "builtin.best builtin.2160p builtin.1080p builtin.1440p builtin.720p builtin.480p",
-      );
-      yield* remove("builtin.720p");
-      yield* run((yield* moves("builtin.1440p")).find((a) => a.code === "move_down"));
-      expect(yield* inVideo()).toBe(
-        "builtin.best builtin.2160p builtin.1080p builtin.480p builtin.1440p",
-      );
-    }),
-);
-
-it.effect("a group's move tells of each other group whose Move up or Move down it changed", () =>
-  Effect.gen(function* () {
-    const { hub, group } = yield* setup;
-    const from = hub.current();
-    yield* group("builtin.other", { place: { before: "builtin.tvs" } });
-    const count = hub.current() - from;
-    const got = yield* Stream.runCollect(Stream.take((yield* hub.since(from))!, count));
-    const told = [...got].map((e) => ("change" in e ? `${e.change.type}:${e.change.key}` : e._tag));
-    expect(told.sort()).toEqual(
-      ["video", "tvs", "other", "yours"].map((k) => `profile_group:builtin.${k}`).sort(),
-    );
-  }),
-);
-
-it.effect("a move tells of each other profile whose Move up or Move down it changed", () =>
-  Effect.gen(function* () {
-    const { hub, profile } = yield* setup;
-    const from = hub.current();
-    yield* profile("builtin.1080p", { place: { before: "builtin.1440p" } });
-    const count = hub.current() - from;
-    const got = yield* Stream.runCollect(Stream.take((yield* hub.since(from))!, count));
-    const told = [...got].map((e) => ("change" in e ? `${e.change.type}:${e.change.key}` : e._tag));
-    expect(told.sort()).toEqual(
-      ["builtin.2160p", "builtin.1440p", "builtin.1080p", "builtin.720p"]
-        .map((k) => `profile:${k}`)
-        .sort(),
-    );
-  }),
 );

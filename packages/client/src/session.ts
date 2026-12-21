@@ -26,27 +26,45 @@ import {
   startSeconds,
 } from "@arroxy/contract/handshake";
 import { proofMac, randomToken, sameMac } from "@arroxy/contract/proof";
-import { text, type Translate } from "./text.ts";
+import {
+  catalogWords,
+  type Coded,
+  type CodedWords,
+  type CodeKind,
+  type Translate,
+} from "./text.ts";
 
-export class ConnectError extends Data.TaggedError("ConnectError")<{
+/**
+ * Every reason a client has no session with a core: a `ConnectError`'s
+ * code, or `no_display`, a start that found no desktop to show the app in,
+ * or `quarantined`, one macOS held to ask whether to open the app.
+ * Each has the catalog's words under `connect_failure`, which a test holds
+ * it to, so a new one never reaches a person as the client's English.
+ */
+export const connectFailureCodes = [
   // `none_running` and `not_started` come only from a client that reads a
   // data folder: no daemon wrote its discovery file, or the one started
   // for it ended without proving itself.
-  readonly code:
-    | "none_running"
-    | "not_started"
-    | "unreachable"
-    | "not_answering"
-    | "proof_failed"
-    | "refused"
-    // The daemon sent a frame out of turn, one the client can't read, or a
-    // line too long to be one: a broken peer, which no wait mends.
-    // `closed` means only that the connection ended.
-    | "unexpected_frame"
-    // A frame the contract can't decode, after the handshake: the daemon and
-    // this client don't agree, and the session ended on it.
-    | "unreadable_frame"
-    | "closed";
+  "none_running",
+  "not_started",
+  "unreachable",
+  "not_answering",
+  "proof_failed",
+  "refused",
+  // The daemon sent a frame out of turn, one the client can't read, or a
+  // line too long to be one: a broken peer, which no wait mends.
+  // `closed` means only that the connection ended.
+  "unexpected_frame",
+  // A frame the contract can't decode, after the handshake: the daemon and
+  // this client don't agree, and the session ended on it.
+  "unreadable_frame",
+  "closed",
+  "no_display",
+  "quarantined",
+] as const;
+
+export class ConnectError extends Data.TaggedError("ConnectError")<{
+  readonly code: Exclude<(typeof connectFailureCodes)[number], "no_display" | "quarantined">;
   readonly message: string;
   readonly refused?: {
     readonly code: string;
@@ -61,6 +79,10 @@ export class ConnectError extends Data.TaggedError("ConnectError")<{
   // itself on, as on a Linux computer with no desktop session, so the person
   // must open Arroxy themselves.
   readonly noDisplay?: true;
+  // On `not_started` from opening the app on macOS: the app still carries
+  // the quarantine of a download, so macOS asks whether to open it, in a
+  // window of its own, before the app starts.
+  readonly quarantined?: true;
   // On a `not_ready` refusal, the refusing daemon's app version, which
   // `open` always sets from its hello.
   readonly appVersion?: string;
@@ -70,12 +92,6 @@ export class ConnectError extends Data.TaggedError("ConnectError")<{
   readonly startId?: string;
 }> {}
 
-/**
- * A failed boot, for a person: its code's words in `t`'s catalog (a code
- * this client doesn't know, as the daemon's message), then each parameter
- * whose value those words don't already say, such as a failed migration's
- * backup, one per line.
- */
 // Whether `message` says `value` as a whole word, not inside a longer one.
 const says = (message: string, value: string) =>
   value !== "" &&
@@ -83,15 +99,56 @@ const says = (message: string, value: string) =>
     `(?<![\\p{L}\\p{N}])${value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`,
     "u",
   ).test(message);
-export const bootFailureText = (t: Translate, failure: BootFailure): string => {
-  const words = text(t, "boot_failure", failure);
+/**
+ * A failed boot, for a person: its code's words as `words` word it, then
+ * each parameter whose value those words don't already say, such as a
+ * failed migration's backup, one per line.
+ */
+export const bootFailureText = (failure: Coded, words: CodedWords): string => {
+  const said = words("boot_failure", failure);
   return [
-    words,
-    ...Object.entries(failure.params ?? {})
-      .filter(([, value]) => !says(words, String(value)))
+    said,
+    ...Object.entries((failure.params ?? {}) as object)
+      .filter(([, value]) => !says(said, String(value)))
       .map(([name, value]) => `${name}: ${String(value)}`),
   ].join("\n");
 };
+
+/**
+ * Why a client has no session with a core, as one coded line under its
+ * catalog kind, which a client words (`text`) where it shows it: a failed
+ * boot's, a handshake refusal's, a start that found no desktop to show the
+ * app in or that macOS held to ask about it, else the connection's code; a
+ * code the catalog doesn't word reads as its message.  A failed boot's
+ * details beyond its words, such as a failed migration's backup, are
+ * `failureLineText`'s.
+ */
+export const connectFailureLine = (
+  e: ConnectError,
+): Coded & { readonly kind: "boot_failure" | "handshake_refusal" | "connect_failure" } =>
+  e.failure !== undefined
+    ? { kind: "boot_failure", ...e.failure }
+    : e.refused !== undefined
+      ? { kind: "handshake_refusal", ...e.refused }
+      : {
+          kind: "connect_failure",
+          code:
+            e.noDisplay === true ? "no_display" : e.quarantined === true ? "quarantined" : e.code,
+          message: e.message,
+        };
+
+/**
+ * A coded line of why something failed, as `words` word it: a failed boot's
+ * with each detail its words don't already say (`bootFailureText`).
+ */
+export const failureLineText = (
+  l: Coded & { readonly kind: CodeKind },
+  words: CodedWords,
+): string => (l.kind === "boot_failure" ? bootFailureText(l, words) : words(l.kind, l));
+
+/** Why a client has no session with a core, for a person: its line (`connectFailureLine`) in `t`'s words (`failureLineText`). */
+export const connectFailureText = (t: Translate, e: ConnectError): string =>
+  failureLineText(connectFailureLine(e), catalogWords(t));
 
 /** How a channel's `next` fails once it cut off a daemon's over-long line. */
 export const lineTooLong = () =>
@@ -311,15 +368,19 @@ export class Refused extends Data.TaggedError("Refused")<{
 // A session over the channel `channel` opens, for the scope.  A daemon
 // whose boot failed refuses it `not_ready`, with the failure its hello named;
 // one that never answers it is `not_answering` after a handshake's wait.
+// `language`: the locale of the app or browser that opens it, which becomes
+// its device's `locale` (contract handshake.ts); a command line or an
+// agent's tool names none.
 export const open = <R>(
   channel: Effect.Effect<FrameChannel, ConnectError, R>,
   prover: Prover,
   client: string,
   translated = false,
+  language?: string,
 ): Effect.Effect<Session, ConnectError, Scope.Scope | R> =>
   Effect.gen(function* () {
     const g = yield* greet(channel, prover, client, translated);
-    yield* g.send({ _tag: "session" });
+    yield* g.send(language === undefined ? { _tag: "session" } : { _tag: "session", language });
     const reason = g.hello.state.code === "failed" ? g.hello.state.params?.["reason"] : undefined;
     const failure = Schema.is(BootFailure)(reason) ? reason : undefined;
     const session = yield* Effect.mapError(g.expect("session"), (e) =>

@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { Effect } from "effect";
 import type { Obj, Scenario } from "../build.ts";
 import { reportingFrom } from "./usageReports.ts";
+import { intake } from "./feedbackIntake.ts";
 
 // Hand-written, modeled on old Arroxy 0.7.4's settings.json, with custom
 // profiles, a speed limit and a download folder (packages/core/test/old-arroxy/README.md).
@@ -19,24 +20,31 @@ const settings = fileURLToPath(
   new URL("../../../core/test/old-arroxy/settings-0.7.4-changed.json", import.meta.url),
 );
 
+// Where old Arroxy kept its folder under the dev daemon's home (daemon.ts).
+const oldFolder = (folder: string) =>
+  path.join(
+    folder,
+    "home",
+    ...(process.platform === "win32"
+      ? ["AppData", "Roaming"]
+      : process.platform === "darwin"
+        ? ["Library", "Application Support"]
+        : [".config"]),
+    "arroxy",
+  );
+
 export const upgrade: Scenario = {
   about:
-    "a core's first start after old Arroxy, asking what comes over (its settings by group, its profiles and its browser's sign-ins, its language Polish, which Arroxy has no words for) beside the question about usage reports; answered in the app, What's new tells what came over and what didn't",
+    "a core's first start after old Arroxy, asking what comes over (its settings by group, its profiles and its browser's sign-ins, its language Hungarian, which Arroxy has no words for) beside the question about usage reports; answered in the app, What's new tells what came over and what didn't",
   daemon: (folder) => {
     // The dev daemon's home (daemon.ts), where old Arroxy kept its folder.
     const home = path.join(folder, "home");
-    const old = path.join(
-      home,
-      ...(process.platform === "win32"
-        ? ["AppData", "Roaming"]
-        : process.platform === "darwin"
-          ? ["Library", "Application Support"]
-          : [".config"]),
-      "arroxy",
-    );
+    const old = oldFolder(folder);
     fs.mkdirSync(old, { recursive: true });
     const file = JSON.parse(fs.readFileSync(settings, "utf8"));
     file.common.cookiesMode = "browser";
+    // A language no release ships, so the import and Settings say it has no words.
+    file.common.language = "hu";
     // A download shortcut of the user's own, which comes over with the
     // preferences on every OS (Windows takes no Ctrl with Alt, its AltGr).
     file.common.hotkeyAccelerator = "CommandOrControl+Shift+K";
@@ -64,7 +72,8 @@ export const upgrade: Scenario = {
         ],
       },
     ];
-    return ["--old-arroxy", "--notes", JSON.stringify(notes), ...reportingFrom("DE")];
+    // A packaged app's daemon has a feedback address, where a vote goes.
+    return ["--old-arroxy", "--notes", JSON.stringify(notes), ...reportingFrom("DE"), ...intake];
   },
   build: (ctx) =>
     Effect.gen(function* () {
@@ -78,13 +87,13 @@ export const upgrade: Scenario = {
 };
 
 /**
- * The same core on a computer whose language is German: the Polish setting
+ * The same core on a computer whose language is German: the Hungarian setting
  * that comes over has no words, so the window keeps to German and says so.
  */
 export const upgradeGerman: Scenario = {
   ...upgrade,
   about:
-    "a core's first start after old Arroxy, whose language Polish has no words, on a computer in German: once it comes over, the window stays German and Settings says why",
+    "a core's first start after old Arroxy, whose language Hungarian has no words, on a computer in German: once it comes over, the window stays German and Settings says why",
   locale: "de-DE",
 };
 

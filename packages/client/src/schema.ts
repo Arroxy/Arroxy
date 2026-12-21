@@ -34,6 +34,10 @@ export interface Field {
   // For a list of the contract's troubles (`Trouble`), which a person types
   // as a code and what it is about: each code's `of`, hold or failure.
   readonly troubleOf?: { readonly [code: string]: string };
+  // A choice that takes `none`, its off for one download (contract `None`),
+  // beside its own values: a client lets a person type it, never lists it
+  // as one of them.
+  readonly off?: true;
   readonly description?: string;
   // A `json` field's own fields, when it takes an object (or a choice's
   // markers) and each of them is simple: its value is the object of those
@@ -54,6 +58,9 @@ export interface ActionInfo {
   readonly message: string;
   readonly carries: string;
   readonly params: ReadonlyArray<Field>;
+  // Offered only on one of the record's notices, never as its own action
+  // (the schema's `onNotice`).
+  readonly onNotice?: true;
 }
 
 // One shape a type's records take: a setting's value differs by key, so each
@@ -96,12 +103,14 @@ interface CodeInfo {
   readonly kind: string;
   readonly carries?: string;
   readonly on?: ReadonlyArray<string>;
+  readonly onNotice?: ReadonlyArray<string>; // those of `on` that offer it only on their notices
   readonly message: string;
   readonly params: Node;
 }
 
-// A choice's own markers, which every choice takes beside its values.
-const markers = new Set(["AskValue", "Accepted"]);
+// A choice's own markers, which a choice takes beside its values: `ask` and
+// `accepted` every choice, `none` those whose off is no value (`off`).
+const markers = new Set(["AskValue", "Accepted", "NoneValue"]);
 
 const words = (n: Node): ReadonlyArray<string> | undefined =>
   Array.isArray(n["enum"]) && n["enum"].every((w) => typeof w === "string")
@@ -136,9 +145,6 @@ export const readSchema = (record: Node): SchemaView => {
     const t = typed(n);
     return typeof t["$ref"] === "string" ? t["$ref"].replace("#/$defs/", "") : undefined;
   };
-  // An older core's value, which a choice still takes and never offers: the
-  // contract marks it `x-old` (its `oldValue`), and no list shows it.
-  const old = (n: Node) => resolve(n)["x-old"] === true;
   const resolve = (n: Node): Node => {
     const name = refName(n);
     return name === undefined ? typed(n) : resolve(defs[name] ?? {});
@@ -183,7 +189,7 @@ export const readSchema = (record: Node): SchemaView => {
       };
     const any = r["anyOf"];
     if (!Array.isArray(any)) return undefined;
-    const parts = (any as ReadonlyArray<Node>).filter((a) => !old(a)).map(simple);
+    const parts = (any as ReadonlyArray<Node>).map(simple);
     if (parts.some((p) => p === undefined)) return undefined;
     return {
       takes: [...new Set(parts.flatMap((p) => p!.takes))],
@@ -217,12 +223,15 @@ export const readSchema = (record: Node): SchemaView => {
     const description = describe(n) ?? (s?.length === true ? undefined : describe(r));
     // The object it takes, beside a choice's markers.
     const values = Array.isArray(r["anyOf"])
-      ? (r["anyOf"] as ReadonlyArray<Node>).filter((a) => !markers.has(refName(a) ?? "") && !old(a))
+      ? (r["anyOf"] as ReadonlyArray<Node>).filter((a) => !markers.has(refName(a) ?? ""))
       : [r];
     const object = values.length === 1 ? resolve(values[0]!) : undefined;
     const parts =
       s === undefined && object?.["type"] === "object" ? fieldsOf(object, ["_tag"]) : [];
     const union = s === undefined && values.length > 1 ? membersOf(values) : undefined;
+    const off =
+      Array.isArray(r["anyOf"]) &&
+      (r["anyOf"] as ReadonlyArray<Node>).some((a) => refName(a) === "NoneValue");
     return {
       key,
       takes: s === undefined || s.takes.length === 0 ? ["json"] : s.takes,
@@ -233,6 +242,7 @@ export const readSchema = (record: Node): SchemaView => {
       ...(s?.instant === true ? { instant: true as const } : {}),
       ...(s?.length === true ? { length: true as const } : {}),
       ...(troubles === undefined ? {} : { list: true, troubleOf: troubles }),
+      ...(off ? { off: true as const } : {}),
       ...(description === undefined ? {} : { description }),
       ...(parts.length > 0 && parts.every((p) => !p.takes.includes("json")) ? { parts } : {}),
       ...(union === undefined ? {} : { tagged: union.tagged }),
@@ -339,6 +349,7 @@ export const readSchema = (record: Node): SchemaView => {
         message: c.message,
         carries: c.carries ?? "call",
         params: fieldsOf(c.params),
+        ...((c.onNotice ?? []).includes(type) ? { onNotice: true as const } : {}),
       }));
   // The types whose edit takes the `new` intent, which creates a record.
   const creating = new Set(

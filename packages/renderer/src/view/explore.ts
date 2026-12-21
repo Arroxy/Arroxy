@@ -1,5 +1,6 @@
 // Explore's address bar: what a person types, as the page it opens; and
 // its Home menu, the pages to start from.
+import { typedLink } from "@arroxy/client/links";
 import type { HomeSite } from "@arroxy/client/names";
 import { finishedOf, inDone } from "./done.ts";
 
@@ -13,16 +14,17 @@ export const engines: Readonly<Record<string, string>> = {
 };
 
 /**
- * Where the address bar's text leads: a link as typed; a host with a path,
- * one starting `www.`, or one of `hosts`, over https; anything else, a
- * dotted word such as `node.js` included, a search with the user's engine.
- * `hosts` are those of the sites the core knows, as its sign-in records list
- * them: the client keeps no list of its own.
+ * Where the address bar's text leads: a web link as typed; a link without
+ * its scheme as the add bar reads one (`typedLink`), or one of `hosts`, over
+ * https; anything else, a dotted word such as `node.js` included, a search
+ * with the user's engine.  `hosts` are those of the sites the core knows,
+ * as its sign-in records list them: the client keeps no list of its own.
  */
 export const addressOf = (text: string, engine: string, hosts: ReadonlyArray<string>) => {
   const t = text.trim();
   if (/^https?:\/\//i.test(t)) return t;
-  if (/^(www\.[^\s/]+\.[a-z]{2,}(\/\S*)?|[^\s/]+\.[a-z]{2,}\/\S*)$/i.test(t)) return `https://${t}`;
+  const link = typedLink(t);
+  if (link?.startsWith("https://")) return link;
   if (hosts.includes(t.toLowerCase())) return `https://${t}`;
   return (engines[engine] ?? engines.duckduckgo!) + encodeURIComponent(t);
 };

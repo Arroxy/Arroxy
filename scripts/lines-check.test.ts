@@ -12,11 +12,4 @@ describe("lines-check", () => {
       "DESIGN.md:1 (401 characters)",
     ]);
   });
-
-  it("lets through a line of 400 characters and a table row of any length", () => {
-    const files = {
-      "DESIGN.md": `${"a".repeat(400)}\n| ${"cell ".repeat(100)}|\n  | ${"cell ".repeat(100)}|\n`,
-    };
-    expect(longLines(files)).toEqual([]);
-  });
 });

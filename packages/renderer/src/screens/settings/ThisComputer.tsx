@@ -1,7 +1,8 @@
 // Settings' This computer: what the desktop app does on the computer it
 // runs on, which its shell carries out and a browser window has none of.
 // Keeping downloads after the window closes, where the desktop shows the
-// tray icon; the OS notifications; the download shortcut, whose keys are
+// tray icon; the OS notifications, which on macOS start on before macOS has
+// asked, so the row says macOS asks at the first one; the download shortcut, whose keys are
 // recorded here; filling in copied links, which the shell watches for; and the `arroxy` command on the PATH,
 // as the shell says it stands, with Install or Remove where they change it.
 //
@@ -44,6 +45,29 @@ import { cn } from "@/lib/utils";
 import { useLineText } from "@/view/refused";
 import { usePrefReset } from "./device";
 
+/** A notifications hint with the button that opens macOS's Notifications pane. */
+export function SystemSettingsHint({
+  shell,
+  children,
+}: {
+  shell: Shell | undefined;
+  children: ReactNode;
+}) {
+  const x = useText();
+  return (
+    <span className="flex flex-col items-start gap-1.5">
+      <span>{children}</span>
+      <Button
+        size="xs"
+        variant="outline"
+        onClick={() => void shell?.notifications.openSettings().catch(() => false)}
+      >
+        {x.t("firstStart.openSystemSettings")}
+      </Button>
+    </span>
+  );
+}
+
 /** `children`: the core's settings that belong here, such as start at login. */
 export function ThisComputer({ shell, children }: { shell: Shell; children: ReactNode }) {
   const s = useStore();
@@ -84,7 +108,15 @@ export function ThisComputer({ shell, children }: { shell: Shell; children: Reac
       <Group title={x.t("settings.notificationsTitle")}>
         <Row
           label={x.pref("notifications")}
-          hint={x.t("settings.notificationsHint")}
+          hint={
+            platform === "mac" ? (
+              <SystemSettingsHint shell={shell}>
+                {x.t("settings.notificationsHint")} {x.t("settings.notificationsMacAsks")}
+              </SystemSettingsHint>
+            ) : (
+              x.t("settings.notificationsHint")
+            )
+          }
           reset={notifyReset}
         >
           <Switch
@@ -252,7 +284,10 @@ export function useKeyRecorder(shell: Shell) {
         {
           refused: (why) => {
             askFor(undefined);
-            const core = why.find((w) => w.kind === "problem" && w.code === "hotkey_os_keys");
+            const core =
+              "lines" in why
+                ? why.lines.find((w) => w.kind === "problem" && w.code === "hotkey_os_keys")
+                : undefined;
             if (core === undefined || document.activeElement !== target) return false;
             setRecording(true);
             setRefused({ core });
@@ -276,19 +311,10 @@ function HotkeyRow({ shell }: { shell: Shell }) {
   const x = useText();
   const { state: held, failed: cantTell } = useHotkeyReading(shell);
   const askFor = useAskWhenHeld(shell);
-  const taken =
-    held !== undefined &&
-    held._tag === "taken" &&
-    s.prefs.hotkeyOn &&
-    s.prefs.hotkey !== undefined &&
-    ofHotkey(held.keys) === ofHotkey(s.prefs.hotkey);
+  const forShown = s.prefs.hotkeyOn ? heldFor(held, s.prefs.hotkey) : undefined;
+  const taken = forShown?._tag === "taken";
   // Keys the desktop shows other apps only with a modifier held, set while it did so.
-  const needsModifier =
-    held !== undefined &&
-    held._tag === "needs_modifier" &&
-    s.prefs.hotkeyOn &&
-    s.prefs.hotkey !== undefined &&
-    ofHotkey(held.keys) === ofHotkey(s.prefs.hotkey);
+  const needsModifier = forShown?._tag === "needs_modifier";
   const reset = usePrefReset("hotkeyOn", "hotkey");
   const { recording, refused, hint: recordingHint, button } = useKeyRecorder(shell);
   const shown = (k: Keys) => parts(k).join(platform === "mac" ? "" : "+");
@@ -299,9 +325,9 @@ function HotkeyRow({ shell }: { shell: Shell }) {
   // The same where the shell can't say how the shortcut stands.
   const noShortcut = unavailable !== undefined || cantTell;
   const idle = taken
-    ? x.t("settings.hotkeyTaken", { keys: shown(ofHotkey(held.keys)) })
+    ? x.t("settings.hotkeyTaken", { keys: shown(ofHotkey(forShown.keys)) })
     : needsModifier
-      ? x.t("firstStart.shortcutNeedsModifierKde5", { keys: shown(ofHotkey(held.keys)) })
+      ? x.t("firstStart.shortcutNeedsModifierKde5", { keys: shown(ofHotkey(forShown.keys)) })
       : unavailable
         ? x.t(unavailableKey(unavailable))
         : cantTell
@@ -375,6 +401,19 @@ function HotkeyRow({ shell }: { shell: Shell }) {
 }
 
 /**
+ * `held` when it is about `hotkey`, the keys the window shows; undefined for
+ * a state about other keys, such as the ones before Change, which says
+ * nothing of the new ones until the shell tells.  A state with no keys is
+ * about whatever keys are set.
+ */
+export const heldFor = (held: HotkeyState | undefined, hotkey: Hotkey | undefined) =>
+  held === undefined ||
+  !("keys" in held) ||
+  (hotkey !== undefined && ofHotkey(held.keys) === ofHotkey(hotkey))
+    ? held
+    : undefined;
+
+/**
  * How the OS holds the shortcut, as the shell says, until the row goes;
  * undefined until it answers, or if it can't.
  */
@@ -433,7 +472,7 @@ export function CommandRow({ shell }: { shell: Shell }) {
     let shown = true;
     shell.command.state().then(
       (c) => shown && setState(c),
-      (e: unknown) => shown && setUnread(e instanceof Error ? e.message : String(e)),
+      (e: unknown) => shown && setUnread(x.failure(e)),
     );
     return () => void (shown = false);
   }, [shell]);
@@ -457,7 +496,7 @@ export function CommandRow({ shell }: { shell: Shell }) {
       .then(setState, (e: unknown) =>
         s.toast({
           key: "settings.cliNotChanged",
-          values: { reason: e instanceof Error ? e.message : String(e) },
+          values: { reason: x.failure(e) },
         }),
       )
       .finally(() => {

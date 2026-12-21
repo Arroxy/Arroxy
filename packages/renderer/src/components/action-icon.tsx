@@ -1,0 +1,58 @@
+// One icon per verb, wherever the verb shows: an action's button, a row's
+// quick button and its ⋯ menu (DESIGN.md, Shapes).  Keyed by the action's
+// code; `copy_link` and `open_at_site` are the menu's own verbs, which carry
+// no call.
+import {
+  ArrowRightLeft,
+  AudioLines,
+  Copy,
+  Download,
+  ExternalLink,
+  File,
+  FileType,
+  FolderOpen,
+  Layers,
+  MessageSquare,
+  Pause,
+  Play,
+  RotateCcw,
+  Scissors,
+  ShieldBan,
+  Star,
+  Trash,
+  Volume2,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
+
+export const actionIcons: Readonly<Record<string, LucideIcon>> = {
+  pause: Pause,
+  resume: Play,
+  resume_add: Play,
+  resume_downloads: Play,
+  retry: RotateCcw,
+  try_now: Zap,
+  start_now: Zap,
+  open_file: File,
+  show_folder: FolderOpen,
+  download_again: Download,
+  remove: Trash,
+  copy_link: Copy,
+  open_at_site: ExternalLink,
+  send_feedback: MessageSquare,
+  star_on_github: Star,
+  // The actions on a downloaded file, each its choices section's icon where it has one.
+  trim: Scissors,
+  extract_audio: AudioLines,
+  convert: ArrowRightLeft,
+  loudness: Volume2,
+  change_container: FileType,
+  embed: Layers,
+  sponsorblock: ShieldBan,
+};
+
+/** The icon of the verb `code`, decorative beside its words; none for a verb without one. */
+export function ActionIcon({ code, className }: { code: string; className?: string }) {
+  const Icon = actionIcons[code];
+  return Icon ? <Icon className={className} aria-hidden /> : null;
+}

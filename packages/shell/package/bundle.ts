@@ -7,9 +7,9 @@
 //
 // Layout, by whose paths the app, its installer script and the packaged
 // journeys find files: `dist/main.js` (the app's main process),
-// `dist/core.js` (the daemon's entry), `dist/cli.js` (the `arroxy` command's), `dist/uninstall.js` (the Windows
-// uninstaller's: it takes the command away), `dist/mcp.js` (the MCP adapter, which `arroxy mcp` loads),
-// `dist/preload.cjs`, `dist/look/` (Explore's extension), `assets/`, `renderer/`.
+// `dist/core.js` (the daemon's entry), `dist/cli.js` (the `arroxy` command's), `dist/install.js` and `dist/uninstall.js` (the Windows
+// installer's and uninstaller's: they put the command on the PATH and take it away), `dist/mcp.js` (the MCP adapter, which `arroxy mcp` loads),
+// `dist/preload.cjs` and `dist/toastsPreload.cjs`, `dist/look/` (Explore's extension), `assets/`, `renderer/`.
 
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -89,6 +89,7 @@ export const bundle = async (
           main: path.join(shell, "src", "main.ts"),
           core: path.join(root, "packages", "core", "src", "main.ts"),
           cli: path.join(root, "packages", "cli", "src", "main.ts"),
+          install: path.join(shell, "src", "installCommand.ts"),
           uninstall: path.join(shell, "src", "uninstallCommand.ts"),
         },
         output: {
@@ -130,7 +131,8 @@ export const bundle = async (
   ).resolve("@ghostery/adblocker-electron-preload");
   fs.copyFileSync(adblocker, path.join(out, "dist", "adblocker-preload.cjs"));
   read.add(adblocker);
-  fs.copyFileSync(path.join(shell, "src", "preload.cjs"), path.join(out, "dist", "preload.cjs"));
+  for (const p of ["preload.cjs", "toastsPreload.cjs"])
+    fs.copyFileSync(path.join(shell, "src", p), path.join(out, "dist", p));
   fs.cpSync(path.join(shell, "src", "look"), path.join(out, "dist", "look"), { recursive: true });
   fs.cpSync(path.join(shell, "assets"), path.join(out, "assets"), { recursive: true });
   // Straight into the stage: the renderer's own `dist`, which a shell run

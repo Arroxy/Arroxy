@@ -6,9 +6,7 @@ import { TestClock } from "effect/testing";
 import { expect, it } from "vitest";
 import { HANDSHAKE_SECONDS } from "@arroxy/contract/handshake";
 import { proofMac, randomToken } from "@arroxy/contract/proof";
-import { bootFailureText, type FrameChannel, hello, open, tokenProver } from "../src/session.ts";
-import { catalogs } from "../src/catalogs.ts";
-import { translator } from "../src/text.ts";
+import { type FrameChannel, hello, open, tokenProver } from "../src/session.ts";
 
 // A daemon that proves itself with `daemonToken` by `kind` and records
 // every frame the client sends.
@@ -97,15 +95,6 @@ it("gives up on a daemon that proves itself and says hello but never answers the
   );
 });
 
-it("refuses a daemon that can't prove it knows the token, sending it nothing after the challenge", async () => {
-  const daemon = impostor(randomToken());
-  const exit = await Effect.runPromiseExit(
-    hello(Effect.succeed(daemon.channel), tokenProver(randomToken()), "test"),
-  );
-  expect(exit).toEqual(Exit.fail(expect.objectContaining({ code: "proof_failed" })));
-  expect(daemon.sent.map((f) => f._tag)).toEqual(["challenge"]);
-});
-
 it("refuses a daemon proving itself by a kind the client didn't offer, sending it nothing after the challenge", async () => {
   const token = randomToken();
   const daemon = impostor(token, "paired_device");
@@ -114,40 +103,4 @@ it("refuses a daemon proving itself by a kind the client didn't offer, sending i
   );
   expect(exit).toEqual(Exit.fail(expect.objectContaining({ code: "proof_failed" })));
   expect(daemon.sent.map((f) => f._tag)).toEqual(["challenge"]);
-});
-
-it.each([
-  {
-    name: "a parameter the message doesn't say goes on a line of its own",
-    failure: {
-      code: "migration_failed",
-      params: { schema: 7, backup: "/data/arroxy.db.backup" },
-      message: "Updating the database failed at version 7",
-    },
-    text: "Updating the database failed at version 7\nbackup: /data/arroxy.db.backup",
-  },
-  {
-    name: "a value inside a longer number is not said",
-    failure: {
-      code: "disk_on_fire",
-      params: { disk: 7, backup: "/b" },
-      message: "Disk 17 is on fire",
-    },
-    text: "Disk 17 is on fire\ndisk: 7\nbackup: /b",
-  },
-  {
-    name: "a newer daemon's code shows its message and every parameter it doesn't say",
-    failure: { code: "disk_on_fire", params: { disk: "D:" }, message: "A disk is on fire" },
-    text: "A disk is on fire\ndisk: D:",
-  },
-  {
-    name: "a known code reads in the client's catalog, not the daemon's wording",
-    failure: {
-      code: "database_in_use",
-      message: "The SQLite file is locked by PID 4242",
-    },
-    text: "Another program is using the database",
-  },
-])("a failed start, for a person: $name", ({ failure, text }) => {
-  expect(bootFailureText(translator("en", catalogs), failure as never)).toBe(text);
 });

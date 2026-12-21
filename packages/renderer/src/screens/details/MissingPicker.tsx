@@ -65,6 +65,9 @@ export function MissingPicker({
       ) : null}
     </Label>
   );
+  // What the entries lack, as the core's reason names it, such as the sound
+  // of silent clips asked as video.
+  const lacks = String(p.why.params?.["kind"] ?? p.kind);
   return (
     <fieldset className="flex flex-col gap-2" aria-labelledby={legend}>
       <legend id={legend} className="flex flex-col gap-1 text-sm">
@@ -74,12 +77,13 @@ export function MissingPicker({
           ) : (
             x.t("question.missing.entriesTitle", {
               count: p.entries,
-              kind: x.t(`question.missing.kinds.${p.kind}`, { defaultValue: p.kind }),
+              kind: x.t(`question.missing.kinds.${lacks}`, { defaultValue: lacks }),
             })
           )}
         </span>
         <span className="text-muted-foreground">
-          {x.t("question.missing.has", {
+          {x.t(p.entries === undefined ? "question.missing.has" : "question.missing.entriesHas", {
+            ...(p.entries === undefined ? {} : { count: p.entries }),
             has: new Intl.ListFormat(x.lang).format(
               p.has.map((k) => x.t(`question.missing.kinds.${k}`, { defaultValue: k })),
             ),
@@ -111,10 +115,7 @@ export function MissingPicker({
             className="flex flex-col gap-1"
           >
             {g.group ? (
-              <p
-                aria-hidden
-                className="px-1 text-[11px] font-medium tracking-wider text-muted-foreground uppercase"
-              >
+              <p aria-hidden className="px-1 text-xs font-medium text-muted-foreground">
                 {groupName(x.t, g.group)}
               </p>
             ) : null}

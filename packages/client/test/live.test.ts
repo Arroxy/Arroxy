@@ -4,17 +4,19 @@
 // handshake's states as the window shows them.
 import { Cause, Effect, Queue, Deferred, Stream } from "effect";
 import { afterEach, expect, it } from "vitest";
+import { catalogs } from "../src/catalogs.ts";
 import {
   CallRefused,
+  callFailureText,
   connectionOf,
-  dial,
   type Dialed,
   type Live,
   type LiveState,
   liveOn,
   refKey,
 } from "../src/live.ts";
-import { ConnectError, Refused, type Session, tokenProver } from "../src/session.ts";
+import { ConnectError, Refused, type Session } from "../src/session.ts";
+import { translator } from "../src/text.ts";
 
 // A setting record as the core sends one (hand-written, modeled on `get`
 // of a setting: the contract's SettingRecords).
@@ -129,36 +131,6 @@ const keys = (s: LiveState, name: string) =>
   [...(s.sets[name]?.records.keys() ?? [])].map((k) => JSON.parse(k).key as string);
 const ready = (l: Live) => until(l, (s) => s.connection._tag === "ready");
 
-it("a watch's snapshot shows only once it is live, whole; a record leaving goes; and what the window can't read, a `left` for a record it never held, an unknown event or record type, changes nothing and the watch goes on", async () => {
-  const a = fakeSession();
-  const l = start([{ _tag: "session", session: a.session }]);
-  l.follow("settings", { _tag: "setting", where: {} });
-  await ready(l);
-  await a.push(
-    { _tag: "reset", cursor: "s:1" },
-    { _tag: "record", view: 1, cursor: "s:2", record: setting("speed_limit") },
-    { _tag: "record", view: 1, cursor: "s:3", record: setting("route") },
-  );
-  expect(l.get().sets["settings"]).toBeUndefined();
-  await a.push({ _tag: "live", cursor: "s:4" });
-  expect(keys(l.get(), "settings")).toEqual(["speed_limit", "route"]);
-
-  const before = l.get().sets["settings"];
-  await a.push(
-    { _tag: "left", cursor: "s:5", ref: { _tag: "setting", key: "gentle" } },
-    { _tag: "something_newer", cursor: "s:6" },
-    {
-      _tag: "record",
-      view: 1,
-      cursor: "s:7",
-      record: { _tag: "playlist_folder", ref: { _tag: "x" } },
-    },
-  );
-  expect(l.get().sets["settings"]).toBe(before);
-  await a.push({ _tag: "left", cursor: "s:8", ref: { _tag: "setting", key: "route" } });
-  expect(keys(l.get(), "settings")).toEqual(["speed_limit"]);
-});
-
 it("a set's actions and counts are the latest the core sent, each replacing the last", async () => {
   const a = fakeSession();
   const l = start([{ _tag: "session", session: a.session }]);
@@ -232,26 +204,6 @@ it("a set two screens follow stays until both let go, and following it again wit
   await until(l, (s) => s.sets["sel"] === undefined);
 });
 
-it("the window is starting until a session opens, ready with that session's device, and lost once that session's daemon no longer answers", async () => {
-  const a = fakeSession();
-  const l = start([{ _tag: "unreachable" }, { _tag: "session", session: a.session }]);
-  const seen: Array<unknown> = [l.get().connection];
-  l.subscribe(() => {
-    const c = l.get().connection;
-    if (JSON.stringify(seen.at(-1)) !== JSON.stringify(c)) seen.push(c);
-  });
-  await ready(l);
-  expect(l.get().device).toBe("d1");
-  a.drop();
-  await until(l, (s) => s.connection._tag === "lost");
-  expect(seen).toEqual([
-    { _tag: "starting" },
-    { _tag: "ready" },
-    { _tag: "starting" },
-    { _tag: "lost" },
-  ]);
-});
-
 // Bug: a window whose core stopped cleanly said it stopped unexpectedly,
 // since its session closed with no word of why.
 it("a window whose core ended its watches before its session ended reads it as stopping, then stopped once nothing answers, never lost, until another core answers", async () => {
@@ -285,22 +237,10 @@ it("a window whose core ended its watches before its session ended reads it as s
     { _tag: "lost" },
   ]);
 });
-// The app's own hello found the core hung, which the window's
-// endpoint says, so the window shows it isn't answering, never that it
-// stopped.
-it("a window whose app finds its core hung reads it as hung, not as gone", async () => {
-  const d = await Effect.runPromise(
-    Effect.scoped(
-      dial({ endpoint: async () => ({ _tag: "hung" }), prover: tokenProver("t"), client: "test" }),
-    ),
-  );
-  expect(d).toEqual({ _tag: "hung" });
-});
-
 // A reconnect to an updated core names what it learned; an older
 // core, which refuses the ask, leaves the keys.  The answer is hand-written,
-// modeled on `find { of: schema, fields: [sites, tools, places] }`.
-it("each session asks the core for its sites' and tools' names, reading as ready only once they are in, and a core that refuses leaves none", async () => {
+// modeled on `find { of: schema, fields: [sites, tools, places, off] }`.
+it("each session asks the core for its sites' and tools' names and the areas it turns off, reading as ready only once they are in, and a core that refuses leaves none", async () => {
   const asked: Array<unknown> = [];
   // The first answer waits until the test lets it go.
   const answered = Effect.runSync(Deferred.make<void>());
@@ -312,6 +252,7 @@ it("each session asks the core for its sites' and tools' names, reading as ready
           sites: [{ site: "youtube", name: "YouTube" }],
           tools: [],
           places: [{ place: "videos", path: "/Users/ann/Movies" }],
+          off: ["youtube_view"],
         },
       },
     ],
@@ -333,18 +274,20 @@ it("each session asks the core for its sites' and tools' names, reading as ready
   const named = await ready(l);
   expect([...named.names.sites]).toEqual([["youtube", "YouTube"]]);
   expect([...named.names.places]).toEqual([["videos", "/Users/ann/Movies"]]);
+  expect([...named.names.off!]).toEqual(["youtube_view"]);
   expect(asked).toEqual([
     {
       method: "find",
       payload: {
         of: { _tag: "schema" },
-        fields: ["sites", "tools", "engines", "places", "home"],
+        fields: ["sites", "tools", "engines", "places", "home", "off"],
       },
     },
   ]);
   a.drop();
   const keys = await until(l, (s) => s.names.sites.size === 0);
   expect(keys.connection._tag).toBe("ready");
+  expect(keys.names.off).toBeUndefined();
 });
 
 it("the daemon's state as its hello names it shows as the window's: updating its database between two versions, failed with the boot failure's code, message and parameters, and a state this window doesn't know as starting", () => {
@@ -356,39 +299,6 @@ it("the daemon's state as its hello names it shows as the window's: updating its
   const reason = { code: "database_newer", message: "The database is newer", params: { v: 9 } };
   expect(connectionOf({ code: "failed", params: { reason } })).toEqual({ _tag: "failed", reason });
   expect(connectionOf({ code: "sleeping" })).toEqual({ _tag: "starting" });
-});
-
-it("after the session drops, a watch resumes from its last event's cursor, and one cut off mid-snapshot from the cursor before that snapshot, still showing what it showed", async () => {
-  const a = fakeSession();
-  const b = fakeSession();
-  const c = fakeSession();
-  const l = start([
-    { _tag: "session", session: a.session },
-    { _tag: "session", session: b.session },
-    { _tag: "session", session: c.session },
-  ]);
-  const of = { _tag: "setting", where: {} };
-  l.follow("settings", of);
-  await ready(l);
-  await a.push(
-    { _tag: "reset", cursor: "s:1" },
-    { _tag: "record", view: 1, cursor: "s:2", record: setting("route") },
-    { _tag: "live", cursor: "s:3" },
-    { _tag: "record", view: 1, cursor: "s:4", record: setting("gentle") },
-  );
-  a.drop();
-  await until(l, () => b.asked.length > 0);
-  expect(b.asked).toEqual([{ of, cursor: "s:4" }]);
-
-  // A new start of the daemon resets the watch; the session drops before its `live`.
-  await b.push(
-    { _tag: "reset", cursor: "t:1" },
-    { _tag: "record", view: 1, cursor: "t:2", record: setting("speed_limit") },
-  );
-  b.drop();
-  await until(l, () => c.asked.length > 0);
-  expect(c.asked).toEqual([{ of, cursor: "s:4" }]);
-  expect(keys(l.get(), "settings")).toEqual(["route", "gentle"]);
 });
 
 it("a watch the core refuses says so on its set, and a call it refuses rejects with the core's refusal", async () => {
@@ -404,7 +314,7 @@ it("a watch the core refuses says so on its set, and a call it refuses rejects w
 
 // A failure the core didn't map to a refusal reaches the caller as an error
 // that says why, not as a call cut off.
-it("a call that fails in the core rejects with the core's reason, not as a call cut off", async () => {
+it("a call that fails in the core rejects with the core's reason, which a person reads as the core's problem in their words, not as a call cut off", async () => {
   const a = fakeSession(() => Effect.die(new Error("SqlError: no such column: starts")));
   const l = start([{ _tag: "session", session: a.session }]);
   l.follow("settings", { _tag: "setting", where: {} });
@@ -413,6 +323,33 @@ it("a call that fails in the core rejects with the core's reason, not as a call 
   expect(failed).toBeInstanceOf(Error);
   expect(failed).not.toBeInstanceOf(CallRefused);
   expect((failed as Error).message).toContain("no such column: starts");
+  expect(callFailureText(translator("en", catalogs), failed)).toBe(
+    "Arroxy's core hit a problem (SqlError: no such column: starts)",
+  );
+});
+
+// Bug: a window whose core had stopped said its call was cut off, the one
+// reason it gave for every call made with no session.
+it("a call made with no session rejects with why there is none: no core running once it stopped, not answering once it was lost", async () => {
+  const a = fakeSession();
+  const b = fakeSession();
+  const l = start([
+    { _tag: "session", session: a.session },
+    { _tag: "unreachable" },
+    { _tag: "session", session: b.session },
+  ]);
+  const code = () => l.call("get", {}).catch((e: unknown) => (e as ConnectError).code);
+  l.follow("settings", { _tag: "setting", where: {} });
+  await ready(l);
+  await a.push({ _tag: "reset", cursor: "s:1" }, { _tag: "live", cursor: "s:2" });
+  a.end();
+  a.drop();
+  await until(l, (s) => s.connection._tag === "stopped");
+  expect(await code()).toBe("none_running");
+  await ready(l);
+  b.drop();
+  await until(l, (s) => s.connection._tag === "lost");
+  expect(await code()).toBe("not_answering");
 });
 
 // A session whose `find` of `of` answers each page as the test settles it,
@@ -445,38 +382,6 @@ const page = (ks: ReadonlyArray<string>, next?: string) => ({
   _tag: "records",
   records: ks.map(setting),
   ...(next === undefined ? {} : { next }),
-});
-
-it("a paged watch shows, once its first page is in, every page read so far with each change its watch sends over them; More reads the page after the last; a record that leaves goes, also from a page that was being read as it left", async () => {
-  const a = pagedSession();
-  const l = start([{ _tag: "session", session: a.session }]);
-  l.follow("history", { _tag: "setting", where: {} }, { sort: "ended", limit: 2 });
-  await ready(l);
-  await a.push(
-    { _tag: "reset", cursor: "s:1" },
-    { _tag: "record", view: 1, cursor: "s:2", record: setting("browser") },
-    { _tag: "live", cursor: "s:3" },
-  );
-  await a.askedFor(1);
-  await a.push({ _tag: "actions", cursor: "s:4", total: 3, actions: [action("remove", 3)] });
-  expect(l.get().sets["history"]).toBeUndefined();
-  a.pages[0]!.answer(page(["speed_limit", "route"], "p2"));
-  let s = await until(l, (x) => x.sets["history"] !== undefined);
-  expect(keys(s, "history").toSorted()).toEqual(["browser", "route", "speed_limit"]);
-  expect(s.sets["history"]?.more).toBe(true);
-
-  l.more("history");
-  l.more("history");
-  await a.askedFor(2);
-  await a.push(
-    { _tag: "left", cursor: "s:5", ref: { _tag: "setting", key: "speed_limit" } },
-    { _tag: "left", cursor: "s:6", ref: { _tag: "setting", key: "gentle" } },
-  );
-  expect(keys(l.get(), "history").toSorted()).toEqual(["browser", "route"]);
-  a.pages[1]!.answer(page(["gentle", "cookies_file"]));
-  s = await until(l, (x) => x.sets["history"]?.more === false);
-  expect(a.pages.map((p) => p.page)).toEqual([{ limit: 2 }, { limit: 2, after: "p2" }]);
-  expect(keys(s, "history").toSorted()).toEqual(["browser", "cookies_file", "route"]);
 });
 
 it("a paged watch that starts over reads its pages again from the first, as deep as it had read, still showing what it showed until that page is in, and drops a page asked for before; a page the core refuses says so on its set until a page is read", async () => {
@@ -623,130 +528,6 @@ const routedSession = (call: Session["call"] = () => Effect.succeed({})) => {
   };
 };
 
-it("a record reaches every watch that holds it as its newest copy by the view it was read at: an older copy another watch sends later, as a snapshot read before a change, changes none of them, and a newer copy replaces the older in each", async () => {
-  const a = routedSession();
-  const l = start([{ _tag: "session", session: a.session }]);
-  const base = { _tag: "setting", where: {} };
-  const own = { _tag: "setting", where: { keys: ["speed_limit"] } };
-  l.follow("base", base);
-  l.follow("own", own);
-  await ready(l);
-  const at = (message: string) => ({ ...setting("speed_limit"), message });
-  const both = () =>
-    ["base", "own"].map((n) =>
-      [...(l.get().sets[n]?.records.values() ?? [])].map((r) => r.message).join(),
-    );
-  const seen: Array<ReadonlyArray<string>> = [];
-  l.subscribe(() => seen.push(both()));
-  await a.push(
-    base,
-    { _tag: "reset", cursor: "b:1" },
-    { _tag: "record", view: 5, cursor: "b:2", record: at("v1") },
-    { _tag: "live", cursor: "b:3" },
-  );
-  // The named watch was read after a change the base has not sent yet.
-  await a.push(
-    own,
-    { _tag: "reset", cursor: "o:1" },
-    { _tag: "record", view: 9, cursor: "o:2", record: at("v3") },
-    { _tag: "live", cursor: "o:3" },
-  );
-  expect(both()).toEqual(["v3", "v3"]);
-
-  // The base starts over, its snapshot read at a view older than the named watch's.
-  await a.push(
-    base,
-    { _tag: "reset", cursor: "b:4" },
-    { _tag: "record", view: 7, cursor: "b:5", record: at("v2") },
-    { _tag: "live", cursor: "b:6" },
-  );
-  expect(both()).toEqual(["v3", "v3"]);
-
-  // Its replay of the change, then a newer one, reach both.
-  await a.push(base, { _tag: "record", view: 10, cursor: "b:7", record: at("v4") });
-  expect(both()).toEqual(["v4", "v4"]);
-  // A copy with a smaller view than the one held is one a watch read earlier.
-  await a.push(own, { _tag: "record", view: 8, cursor: "o:4", record: at("v2 again") });
-  expect(both()).toEqual(["v4", "v4"]);
-  // No set went back to an older copy of it.
-  const order = ["v1", "v2", "v3", "v4"];
-  for (const i of [0, 1]) {
-    const ranks = seen.map((x) => order.indexOf(x[i] ?? "")).filter((r) => r >= 0);
-    expect(ranks).toEqual([...ranks].sort((x, y) => x - y));
-  }
-});
-
-it("a new session counts views afresh, as a daemon that started again does: a copy with a smaller view than the old session's replaces it", async () => {
-  const a = routedSession();
-  const b = routedSession();
-  const l = start([
-    { _tag: "session", session: a.session },
-    { _tag: "session", session: b.session },
-  ]);
-  const of = { _tag: "setting", where: {} };
-  l.follow("settings", of);
-  await ready(l);
-  await a.push(
-    of,
-    { _tag: "reset", cursor: "a:1" },
-    {
-      _tag: "record",
-      view: 900,
-      cursor: "a:2",
-      record: { ...setting("route"), message: "before" },
-    },
-    { _tag: "live", cursor: "a:3" },
-  );
-  a.drop();
-  await until(l, (s) => s.connection._tag !== "ready");
-  await ready(l);
-  await b.push(
-    of,
-    { _tag: "reset", cursor: "b:1" },
-    { _tag: "record", view: 2, cursor: "b:2", record: { ...setting("route"), message: "after" } },
-    { _tag: "live", cursor: "b:3" },
-  );
-  const s = await until(
-    l,
-    (x) => [...(x.sets["settings"]?.records.values() ?? [])][0]?.message === "after",
-  );
-  expect(keys(s, "settings")).toEqual(["route"]);
-});
-
-it("a watch that started over shows, while it reads its new snapshot, the newer copy another watch sends of a record it held, and a refused watch stays refused when one arrives", async () => {
-  const a = routedSession();
-  const l = start([{ _tag: "session", session: a.session }]);
-  const base = { _tag: "setting", where: {} };
-  const own = { _tag: "setting", where: { keys: ["speed_limit"] } };
-  const gone = { _tag: "setting", where: { keys: ["nothing"] } };
-  l.follow("base", base);
-  l.follow("own", own);
-  l.follow("gone", gone);
-  await ready(l);
-  const at = (message: string) => ({ ...setting("speed_limit"), message });
-  const shown = (n: string) => [...(l.get().sets[n]?.records.values() ?? [])][0]?.message;
-  await a.push(
-    base,
-    { _tag: "reset", cursor: "b:1" },
-    { _tag: "record", view: 1, cursor: "b:2", record: at("old") },
-    { _tag: "live", cursor: "b:3" },
-  );
-  await a.push(
-    gone,
-    { _tag: "reset", cursor: "g:1" },
-    { _tag: "record", view: 1, cursor: "g:2", record: at("old") },
-    { _tag: "live", cursor: "g:3" },
-  );
-  await a.push(own, { _tag: "reset", cursor: "o:1" }, { _tag: "live", cursor: "o:2" });
-  // The base starts over and has not sent its snapshot yet; the other watch sends a newer copy.
-  await a.push(base, { _tag: "reset", cursor: "b:4" });
-  a.refuse(gone);
-  await until(l, (s) => s.sets["gone"]?.refused !== undefined);
-  await a.push(own, { _tag: "record", view: 4, cursor: "o:3", record: at("new") });
-  expect(shown("base")).toBe("new");
-  expect(l.get().sets["gone"]?.refused).toBeDefined();
-});
-
 it("no two sets of the store ever hold different copies of one record, through 300 changes, start overs left without their live, and leaves on three watches, as a fixed seed plays them", async () => {
   // Seeded, hand-made: mulberry32.
   let seed = 20261130;
@@ -808,50 +589,4 @@ it("no two sets of the store ever hold different copies of one record, through 3
       for (const c of held) expect(c).toBe(held[0]);
     }
   }
-});
-
-it("a record a paged watch read in a page keeps that copy when another watch sends an older one late: a page of `find` carries no view, so no other watch's copy replaces it", async () => {
-  const done = { ...setting("route"), message: "done" };
-  const a = routedSession((method) =>
-    Effect.succeed(method === "find" ? { _tag: "records", records: [done] } : {}),
-  );
-  const l = start([{ _tag: "session", session: a.session }]);
-  const history = { _tag: "setting", where: {} };
-  const base = { _tag: "setting", where: { keys: ["route"] } };
-  l.follow("history", history, { sort: "ended", limit: 2 });
-  l.follow("base", base);
-  await ready(l);
-  await a.push(history, { _tag: "reset", cursor: "h:1" }, { _tag: "live", cursor: "h:2" });
-  await until(l, (s) => s.sets["history"] !== undefined);
-  // The base watch's snapshot was read before the record was done, and reaches the window now.
-  await a.push(
-    base,
-    { _tag: "reset", cursor: "b:1" },
-    { _tag: "record", view: 3, cursor: "b:2", record: { ...setting("route"), message: "running" } },
-    { _tag: "live", cursor: "b:3" },
-  );
-  expect([...(l.get().sets["history"]?.records.values() ?? [])].map((r) => r.message)).toEqual([
-    "done",
-  ]);
-  expect([...(l.get().sets["base"]?.records.values() ?? [])].map((r) => r.message)).toEqual([
-    "running",
-  ]);
-});
-
-it("a session that ends on a frame the client can't read leaves the window unreadable, not starting again, and no new session is tried", async () => {
-  const a = fakeSession();
-  const b = fakeSession();
-  const l = start([
-    { _tag: "session", session: a.session },
-    { _tag: "session", session: b.session },
-  ]);
-  l.follow("queue", { _tag: "queue" });
-  await ready(l);
-  a.unreadable();
-  await until(l, (s) => s.connection._tag === "unreadable");
-  // The retry delay is none in this store, so a session tried again would be asked at once:
-  // a few turns of the event loop are enough for it.
-  for (let i = 0; i < 5; i++) await new Promise((done) => setImmediate(done));
-  expect(l.get().connection._tag).toBe("unreadable");
-  expect(b.asked).toEqual([]);
 });

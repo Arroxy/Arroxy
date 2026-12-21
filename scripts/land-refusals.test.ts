@@ -3,7 +3,8 @@
 // are in land-prechecks.test.ts.  The fake Forgejo is land.fake.ts.
 
 import { describe, expect, it } from "vitest";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { git } from "./git.ts";
 import { CONFLICT, land, LANDED, REFUSED } from "./land.ts";
@@ -18,7 +19,7 @@ import {
   repos,
   root,
 } from "./land.fake.ts";
-import { readState, STATE_REF } from "./queue/store.ts";
+import { STATE_REF } from "./queue/store.ts";
 repos();
 
 /** The queue's whole log: each state change's message, which the flow collector reads. */
@@ -103,141 +104,47 @@ describe("pnpm land: refusals", () => {
     const before = remoteRef("refs/heads/next");
     const f = fake();
 
-    expect(await land("part", { keep: false }, dir, f.deps)).toBe(REFUSED);
+    expect(await land("part", { hold: true, keep: false }, dir, f.deps)).toBe(REFUSED);
 
     expect(f.errors.join("\n")).toContain(why);
     expect(f.asked).toEqual([]);
     expect(remoteRef("refs/heads/next")).toBe(before);
   });
 
-  it.each(["main", "queue"])(
-    "%s is not a branch to land, even in a worktree of its own, ahead of next and pushed",
-    async (name) => {
-      const dir = join(root, `${name}-wt`);
-      git(["worktree", "add", "-q", "-b", name, dir, "forgejo/next"], main);
-      commit(dir, "a.txt", "a");
-      git(["push", "-q", "forgejo", name], dir);
-      const f = fake();
-
-      expect(await land(name, { keep: false }, dir, f.deps)).toBe(REFUSED);
-
-      expect(f.errors.join("\n")).toContain("not a branch to land");
-      expect(f.asked).toEqual([]);
-    },
-  );
-
-  it("a branch whose related in-process tests fail is refused with 3 and the failures, and never joins the queue; the tests are asked about the files it changed, not those it deleted", async () => {
-    const dir = branchWith("part");
-    commit(dir, "two.txt", "2");
-    git(["rm", "-q", "base.txt"], dir);
-    git(["commit", "-q", "-m", "drop base"], dir);
+  it("a branch on the history next had before it was joined onto a new root is refused with the rebase that moves it, and lands once it ran", async () => {
+    // Two commits, the first landed as a copy before the join, from a commit of next older than its tip.
+    commitFilesOnNext({ "old.txt": "old" });
+    const dir = join(root, "part");
+    git(["worktree", "add", "-q", "-b", "part", dir, "forgejo/next~1"], main);
+    commit(dir, "landed.txt", "landed");
+    commitFilesOnNext({ "landed.txt": "landed" });
+    commit(dir, "part.txt", "part");
     git(["push", "-q", "forgejo", "part"], dir);
+    // The join: next becomes a commit of next's tree on a new root; the old next is archived.
+    const old = git(["rev-parse", "forgejo/next"], main).trim();
+    git(["push", "-q", "forgejo", `${old}:refs/heads/archive/pre-release-1`], main);
+    const root2 = git(["commit-tree", "-m", "the new root", `${old}^{tree}`], main).trim();
+    const joined = git(["commit-tree", "-p", root2, "-m", "join", `${old}^{tree}`], main).trim();
+    git(["push", "-q", "-f", "forgejo", `${joined}:refs/heads/next`], main);
     const f = fake();
-    f.relatedTests = () => ({
-      ok: false,
-      text: "FAIL  |in process| packages/core/test/tasks.test.ts > a task starts\nAssertionError: expected 1 to be 2\n",
-    });
 
-    expect(await land("part", { keep: false }, dir, f.deps)).toBe(REFUSED);
+    expect(await land("part", { hold: true, keep: false }, dir, f.deps)).toBe(REFUSED);
 
-    expect(f.relatedCalls).toEqual([["part.txt", "two.txt"]]);
-    expect(f.errors.join("\n")).toContain("part fails tests related to its changes");
-    expect(f.errors.join("\n")).toContain(
-      "FAIL  |in process| packages/core/test/tasks.test.ts > a task starts",
+    const said = f.errors.join("\n");
+    const rebase =
+      "git fetch forgejo && git rebase --onto forgejo/next forgejo/archive/pre-release-1";
+    const push = "git push --force-with-lease forgejo HEAD:part";
+    expect(said).toContain(`${rebase}, then ${push}`);
+    expect(said).toContain("never a plain git rebase forgejo/next");
+    expect(f.asked).toEqual([]);
+
+    // What it says to run, run in the branch's worktree, lands it.
+    for (const cmd of [rebase, push])
+      expect(spawnSync("sh", ["-c", cmd], { cwd: dir }).status).toBe(0);
+    expect(git(["log", "--format=%s", "forgejo/next..part"], main).trim().split("\n")).toHaveLength(
+      1,
     );
-    expect(readState(main).state.entries).toEqual([]);
-    expect(f.queue()).toEqual([]);
-  });
-
-  it("a branch's related tests also ask for the tests that scan the renderer's source, which no import names, and the one that scans fails the branch", async () => {
-    const scan = "packages/renderer/test/controls.test.ts";
-    const dir = branchWith("part");
-    const f = fake();
-    f.readingTests = (_folder, files) => (files.includes("part.txt") ? [scan] : []);
-    f.relatedTests = (_folder, files) =>
-      files.includes(scan)
-        ? {
-            ok: false,
-            text: `FAIL  |in process| ${scan} > no screen draws a raw button, input, select, textarea or label outside components/ui`,
-          }
-        : { ok: true, text: "" };
-
-    expect(await land("part", { keep: false }, dir, f.deps)).toBe(REFUSED);
-
-    expect(f.relatedCalls).toEqual([["part.txt", scan]]);
-    expect(f.errors.join("\n")).toContain("part fails tests related to its changes");
-    expect(f.errors.join("\n")).toContain(`${scan} > no screen draws a raw button`);
-    expect(readState(main).state.entries).toEqual([]);
-  });
-
-  it("a branch that deletes a test file also runs the tests of vitest.config.ts's lists, which a missing file breaks, though no test is related to a deleted file", async () => {
-    commitFilesOnNext({ "gone.test.ts": "export {};\n" });
-    const dir = branchWith("part");
-    git(["rm", "-q", "gone.test.ts"], dir);
-    git(["commit", "-q", "-m", "drop gone.test.ts"], dir);
-    git(["push", "-q", "forgejo", "part"], dir);
-    const f = fake();
-
-    expect(await land("part", { keep: false }, dir, f.deps)).toBe(LANDED);
-
-    expect(f.relatedCalls).toEqual([
-      ["part.txt", "scripts/slowest-first.test.ts", "scripts/headroom.test.ts"],
-    ]);
-  });
-
-  it("a branch that renames a test file runs them too, and one that only edits a test file doesn't", async () => {
-    commitFilesOnNext({ "old.test.ts": "export {};\n", "same.test.ts": "export {};\n" });
-    const dir = branchWith("part");
-    git(["mv", "old.test.ts", "new.test.ts"], dir);
-    git(["commit", "-q", "-m", "rename old.test.ts"], dir);
-    git(["push", "-q", "forgejo", "part"], dir);
-    const f = fake();
-    expect(await land("part", { keep: false }, dir, f.deps)).toBe(LANDED);
-    expect(f.relatedCalls).toEqual([
-      ["new.test.ts", "part.txt", "scripts/slowest-first.test.ts", "scripts/headroom.test.ts"],
-    ]);
-
-    const edit = branchWith("edit");
-    commit(edit, "same.test.ts", "export const a = 1;\n");
-    git(["push", "-q", "forgejo", "edit"], edit);
-    f.relatedCalls.length = 0;
-    expect(await land("edit", { keep: false }, edit, f.deps)).toBe(LANDED);
-    expect(f.relatedCalls).toEqual([["edit.txt", "same.test.ts"]]);
-  });
-
-  it("a branch whose related in-process tests pass joins, with the tree they ran on in the queue's log, and a branch with no change asks for none", async () => {
-    const dir = branchWith("part");
-    const sha = git(["rev-parse", "HEAD"], dir).trim();
-    const next = git(["rev-parse", "forgejo/next"], main).trim();
-    const f = fake();
-
-    expect(await land("part", { keep: false }, dir, f.deps)).toBe(LANDED);
-
-    expect(f.relatedCalls).toEqual([["part.txt"]]);
-    expect(stateLog()).toContain(
-      `related tests part at ${sha.slice(0, 10)}: passed on its own tree, which starts at next ${next.slice(0, 10)}`,
-    );
-  });
-
-  it("a branch whose base next has moved past runs its related tests on itself merged onto next, which holds what next gained since, that checkout goes after, and the queue's log names that tree", async () => {
-    const dir = branchWith("part");
-    const sha = git(["rev-parse", "HEAD"], dir).trim();
-    const next = moveNext("gained.test.ts", "a test next gained");
-    const f = fake();
-    const held: Array<ReadonlyArray<string>> = [];
-    f.relatedTests = (folder) => {
-      held.push(readdirSync(folder).filter((n) => !n.startsWith(".")));
-      return { ok: true, text: "" };
-    };
-
-    expect(await land("part", { keep: false }, dir, f.deps)).toBe(LANDED);
-
-    expect(held).toEqual([expect.arrayContaining(["gained.test.ts", "part.txt"])]);
-    expect(f.relatedFolders[0]).not.toBe(dir);
-    expect(existsSync(f.relatedFolders[0]!)).toBe(false);
-    expect(stateLog()).toContain(
-      `related tests part at ${sha.slice(0, 10)}: passed on part merged onto next ${next.slice(0, 10)}`,
-    );
+    expect(await land("part", { hold: true, keep: false }, dir, f.deps)).toBe(LANDED);
   });
 
   it("a branch that doesn't merge onto next as it is now runs its related tests on its own tree, and the queue's log says so", async () => {
@@ -251,7 +158,7 @@ describe("pnpm land: refusals", () => {
       return { ok: true, text: "" };
     };
 
-    expect(await land("part", { keep: false }, dir, f.deps)).toBe(CONFLICT);
+    expect(await land("part", { hold: true, keep: false }, dir, f.deps)).toBe(CONFLICT);
 
     expect(held).toEqual(["the branch's line"]);
     expect(stateLog()).toContain(

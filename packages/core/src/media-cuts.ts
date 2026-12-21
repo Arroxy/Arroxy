@@ -167,27 +167,51 @@ export const markSegments = (
   ].sort((a, b) => a.start - b.start);
 };
 
+// How far outside a kept stretch a keyframe may lie and still start or end
+// it, in ms.  SponsorBlock's times are people's, a few frames off the scene
+// cut the site's encoder put a keyframe on: that keyframe, just inside the
+// segment, is the cut they meant, and moving inward past it would drop up
+// to a whole group of pictures of what they kept.
+const SNAP_REACH = 250;
+
 // Kept stretches moved onto the picture's keyframes, `keyframes` in order,
-// so that a copied picture neither shows any of a cut segment nor repeats
-// a frame where two stretches meet: each starts at the first keyframe at or
-// after its start and ends at the last at or before its end; one that runs
-// to the media's end stays open, and one left empty goes.  Unmoved when no
-// keyframe is known.
+// so that a copied picture repeats no frame where two stretches meet and
+// shows at most a quarter second at each edge of a cut segment, where that
+// edge misses the keyframe the site cut on (a segment under half a second
+// may show whole): each starts at the last keyframe at most
+// `SNAP_REACH` before its start, else the first at or after it, and ends at
+// the first at most `SNAP_REACH` after its end, else the last at or before
+// it; one that runs to the media's end stays open, and one left empty goes.
+// Unmoved when no keyframe is known.
 export const snapKept = (
   kept: ReadonlyArray<Kept>,
   keyframes: ReadonlyArray<number>,
   duration?: number,
 ): ReadonlyArray<Kept> => {
   if (keyframes.length === 0) return kept;
-  return kept.flatMap((k) => {
-    const from = k.from <= 0 ? 0 : keyframes.find((t) => t >= k.from - 0.001);
-    if (from === undefined) return [];
+  const out: Array<Kept> = [];
+  for (const k of kept) {
+    // Never back into the stretch before, which ends on a keyframe.
+    const floor = out.at(-1)?.to ?? 0;
+    const from =
+      k.from <= 0
+        ? 0
+        : (keyframes.findLast(
+            (t) => t <= k.from + 0.001 && t >= k.from - SNAP_REACH && t >= floor,
+          ) ?? keyframes.find((t) => t >= k.from - 0.001));
+    if (from === undefined) continue;
     const end =
       k.to === undefined || (duration !== undefined && k.to >= duration) ? undefined : k.to;
-    if (end === undefined) return [{ from }];
-    const to = keyframes.findLast((t) => t <= end + 0.001);
-    return to === undefined || to <= from ? [] : [{ from, to }];
-  });
+    if (end === undefined) {
+      out.push({ from });
+      continue;
+    }
+    const to =
+      keyframes.find((t) => t >= end - 0.001 && t <= end + SNAP_REACH) ??
+      keyframes.findLast((t) => t <= end + 0.001);
+    if (to !== undefined && to > from) out.push({ from, to });
+  }
+  return out;
 };
 
 // The keyframe of `keyframes` nearest `t` among those more than a

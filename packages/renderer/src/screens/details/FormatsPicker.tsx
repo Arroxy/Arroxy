@@ -1,5 +1,6 @@
 // "Pick formats and files…": the picture's formats, the sound tracks and the
-// subtitle tracks of one download, and what they come to. It holds no picks
+// subtitle tracks of one download, and what they come to (`pickedLine`, which
+// the question's footer says). It holds no picks
 // of its own: every tick and tile writes the question's answer, one value
 // per choice (`onChoices`), and where the answer sets nothing it shows the
 // core's plan of the answer as it stands, so it always shows what Download
@@ -13,14 +14,13 @@
 // the download gets. Subtitles: the item's own tracks, by people and
 // automatic, each tick exactly that track, and where they go.
 import { PartTitle } from "./PartTitle";
-import { useId, useMemo, useState } from "react";
+import { useId, useState } from "react";
 import { codeKey } from "@arroxy/client/text";
 import { ButtonsField, buttonWords } from "@/screens/choices/ChoiceEditor";
 import { ChevronDown } from "lucide-react";
 import type { Profile } from "@/store";
 import type { questionOf } from "@/view/task";
 import { useText } from "@/i18n";
-import { cn } from "@/lib/utils";
 import {
   columnOf,
   exactOf,
@@ -54,6 +54,7 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { RadioGroup } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { FormatCard, PictureFormats, kindOf, useSizeOf } from "./FormatGrid";
 import { WhyPick } from "./WhyPick";
 
@@ -82,7 +83,7 @@ function CodecLead({
   set,
 }: NonNullable<Parameters<typeof FormatsPicker>[0]["codec"]>) {
   const x = useText();
-  const codec = value === undefined || value === "compatible" ? (value ?? "any") : value;
+  const codec = value ?? "any";
   const words = buttonWords(x, "quality.codec", codec);
   const named = buttonWords(x, "quality.codec", codec).short;
   const boxId = useId();
@@ -117,21 +118,8 @@ function CodecLead({
   );
 }
 
-export function FormatsPicker({
-  p,
-  tracks,
-  offer,
-  planned,
-  profile,
-  dots,
-  drafted,
-  size,
-  value,
-  slot,
-  acts,
-  onChoices,
-  codec,
-}: {
+/** The formats picker's props: the question's formats prompt and offer, and the answer as it stands. */
+export type FormatsPickerProps = {
   /** The formats prompt, whose options hold each sound track's tiles. */
   p: ChoicePrompt;
   /** The exact subtitle tracks' prompt, whose options list the tracks; absent, no Subtitles section. */
@@ -166,12 +154,16 @@ export function FormatsPicker({
     readonly convertActs: boolean;
     readonly set: (c: Readonly<Record<string, unknown>>) => void;
   };
-}) {
-  const x = useText();
-  const sizeOf = useSizeOf();
-  const names = useMemo(() => new Intl.DisplayNames([x.lang], { type: "language" }), [x.lang]);
-  const nameOf = (language: string | undefined) =>
-    language === undefined ? x.t("picker.unknownLanguage") : (names.of(language) ?? language);
+};
+
+/**
+ * The picker's answer as it stands, as the core plans it: the formats it sends
+ * per part, which sections show, and the words that say what Download makes.
+ */
+function answerOf(
+  x: ReturnType<typeof useText>,
+  { p, tracks, offer, planned, drafted, value, slot, acts }: FormatsPickerProps,
+) {
   const { formats, parts } = offer;
   const byId = (id: string | undefined) => formats.find((f) => f.id === id);
   const sounds = soundOrder(
@@ -204,25 +196,12 @@ export function FormatsPicker({
   const shown = ticked[0];
   const shownFormat = shown && byId(sound[shown.id]);
   const stable = shown !== undefined && isTwin(tiles, shown.id, sound[shown.id]);
-  // Every pick rewrites the exact formats whole: the picture's and one per
-  // ticked sound track, each only while its section shows.
-  const write = (next: Picks) => {
-    const sent = Object.fromEntries(
-      Object.entries(next).filter(([k]) => (soundIds.includes(k) ? showSound : showPicture)),
-    );
-    const v = exactOf(sent, formats);
-    onChoices({ "quality.formats": v.length ? v : undefined });
-  };
-  const carries = (id: string) => byId(id)?.carries;
-  const writeSound = (next: Readonly<Record<string, string>>) =>
-    write(withSound(now, next, soundIds, carries, dots));
-
   // ---- Subtitles: the item's own tracks, a machine translation never.
   const subtitles = subtitlesOf({ tracks, planned, drafted, value, slot, acts });
-  const { places, shown: showSubs, ticked: subsTicked } = subtitles;
+  const { places, ticked: subsTicked } = subtitles;
   const subsFormat = String(value("subtitles.format") ?? "srt").toUpperCase();
 
-  // ---- The Picked line, as the core plans the answer.
+  // ---- What Download makes, as the core plans the answer.
   const picture = showPicture ? byId(now["picture"]) : undefined;
   const codecName = (kind: "video" | "audio", f: Format | undefined) =>
     columnOf(x.t, kind, kind === "video" ? f?.videoCodec : f?.audioCodec, f?.container).name;
@@ -259,6 +238,80 @@ export function FormatsPicker({
       ? x.t("picker.picked.subtitles", { count: subsTicked.length, where })
       : undefined,
   ].filter((w): w is string => w !== undefined);
+  return {
+    formats,
+    parts,
+    byId,
+    sounds,
+    soundIds,
+    tiles,
+    showPicture,
+    showSound,
+    e,
+    now,
+    sound,
+    ticked,
+    shown,
+    shownFormat,
+    stable,
+    subtitles,
+    said,
+  };
+}
+
+/**
+ * What Download makes with the picker's answer as it stands, in one line, such
+ * as "1080p VP9, 1 sound track (Opus) · 57 kB", with the size once the core
+ * has it, for the question's footer to say.
+ */
+export function pickedLine(x: ReturnType<typeof useText>, props: FormatsPickerProps): string {
+  const { said } = answerOf(x, props);
+  return said.length
+    ? x.t("picker.picked.line", {
+        what: said.join(", "),
+        size: props.size === undefined ? "" : sizeText(x, props.size),
+        sized: props.size === undefined ? "no" : "yes",
+      })
+    : x.t("picker.picked.nothing");
+}
+
+export function FormatsPicker(props: FormatsPickerProps) {
+  const { offer, planned, profile, dots, drafted, value, acts, onChoices, codec } = props;
+  const x = useText();
+  const sizeOf = useSizeOf();
+  const nameOf = (language: string | undefined) =>
+    language === undefined ? x.t("picker.unknownLanguage") : x.name.language(language);
+  const {
+    formats,
+    parts,
+    byId,
+    sounds,
+    soundIds,
+    tiles,
+    showPicture,
+    showSound,
+    e,
+    now,
+    sound,
+    ticked,
+    shown,
+    stable,
+    subtitles,
+  } = answerOf(x, props);
+  // Every pick rewrites the exact formats whole: the picture's and one per
+  // ticked sound track, each only while its section shows.
+  const write = (next: Picks) => {
+    const sent = Object.fromEntries(
+      Object.entries(next).filter(([k]) => (soundIds.includes(k) ? showSound : showPicture)),
+    );
+    const v = exactOf(sent, formats);
+    onChoices({ "quality.formats": v.length ? v : undefined });
+  };
+  const carries = (id: string) => byId(id)?.carries;
+  const writeSound = (next: Readonly<Record<string, string>>) =>
+    write(withSound(now, next, soundIds, carries, dots));
+
+  const { shown: showSubs } = subtitles;
   // A picture's pick sends the sound tracks' exact formats only where they
   // already are, or where its format carries sound too: the plan's sound is
   // no pick of the person's.
@@ -319,6 +372,12 @@ export function FormatsPicker({
           onTick={(part, on) => writeSound(tickSound(sound, part, on, tiles, shown?.id))}
           onTile={(t) => writeSound(pickTile(sound, t, stable))}
           onStable={(on) => writeSound(setStable(sound, tiles, on))}
+          withPicture={
+            showPicture &&
+            shown !== undefined &&
+            now["picture"] !== undefined &&
+            sound[shown.id] === now["picture"]
+          }
         />
       ) : null}
       {showPicture ? picturePart("both") : null}
@@ -331,15 +390,6 @@ export function FormatsPicker({
           onChoices={onChoices}
         />
       ) : null}
-      <p className="border-t pt-2 text-xs text-muted-foreground" aria-live="polite">
-        {said.length
-          ? x.t("picker.picked.line", {
-              what: said.join(", "),
-              size: size === undefined ? "" : sizeText(x, size),
-              sized: size === undefined ? "no" : "yes",
-            })
-          : x.t("picker.picked.nothing")}
-      </p>
     </div>
   );
 }
@@ -438,9 +488,8 @@ export function TracksPicker({
   ...props
 }: SubtitlesProps & { onChoices: (c: Readonly<Record<string, unknown>>) => void }) {
   const x = useText();
-  const names = useMemo(() => new Intl.DisplayNames([x.lang], { type: "language" }), [x.lang]);
   const nameOf = (language: string | undefined) =>
-    language === undefined ? x.t("picker.unknownLanguage") : (names.of(language) ?? language);
+    language === undefined ? x.t("picker.unknownLanguage") : x.name.language(language);
   return (
     <SubtitlesOf
       subtitles={subtitlesOf(props)}
@@ -465,6 +514,7 @@ function SoundSection({
   onTick,
   onTile,
   onStable,
+  withPicture,
 }: {
   /** The item's sound tracks, in the menu's order. */
   sounds: ReadonlyArray<Part>;
@@ -479,6 +529,8 @@ function SoundSection({
   onTick: (part: string, on: boolean) => void;
   onTile: (t: SoundTile) => void;
   onStable: (on: boolean) => void;
+  /** The shown track comes in the picture's own file, so it has no sound-only format to pick. */
+  withPicture: boolean;
 }) {
   const x = useText();
   const tagsOf = useTags();
@@ -663,9 +715,11 @@ function SoundSection({
             </Label>
           ) : null}
         </>
-      ) : (
+      ) : shown === undefined ? (
         <p className="text-sm text-muted-foreground">{x.t("picker.sound.noneHint")}</p>
-      )}
+      ) : withPicture ? (
+        <p className="text-sm text-muted-foreground">{x.t("picker.sound.withPicture")}</p>
+      ) : null}
     </div>
   );
 }
@@ -741,24 +795,19 @@ function SubtitlesSection({
   ) => (
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-xs text-muted-foreground">{label}</span>
-      <div
-        role="group"
+      <ToggleGroup
+        value={typeof current === "string" ? [current] : []}
+        onValueChange={(v) => v[0] && set(v[0])}
+        size="sm"
+        variant="outline"
         aria-label={label}
-        className="inline-flex flex-wrap overflow-hidden rounded-lg border"
       >
         {options.map(([v, words]) => (
-          <Button
-            key={v}
-            size="sm"
-            variant="ghost"
-            aria-pressed={current === v}
-            className={cn("rounded-none border-0", current === v && "bg-muted font-semibold")}
-            onClick={() => set(v)}
-          >
+          <ToggleGroupItem key={v} value={v}>
             {words}
-          </Button>
+          </ToggleGroupItem>
         ))}
-      </div>
+      </ToggleGroup>
     </div>
   );
   const box = (label: string, on: boolean, locked: boolean, set: (v: boolean) => void) => (
@@ -790,7 +839,7 @@ function SubtitlesSection({
         </h4>
         {/* Subtitles only takes some track: there, None would do nothing. */}
         {ticked.length && choosable ? (
-          <Button variant="link" size="xs" className="px-0" onClick={() => onTick([])}>
+          <Button variant="outline" size="xs" onClick={() => onTick([])}>
             {x.t("picker.subtitles.none")}
           </Button>
         ) : null}

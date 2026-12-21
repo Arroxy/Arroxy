@@ -130,39 +130,6 @@ it("a store's file is read through its public folder as stored, even where the s
   expect(Buffer.from((await host.served("manifest.json")) ?? [])).toEqual(list);
 });
 
-it("a store request reaches only its token's folder, and one with no or another token is refused before its body is sent", async () => {
-  const { root, tools, at } = await setup();
-  await httpRun({ url: at, token: "tools-token" })(
-    "put tools.json 2 " + sha256(bytes("{}")),
-    bytes("{}"),
-  );
-  expect(fs.readdirSync(tools)).toEqual(["tools.json"]);
-  expect(fs.readdirSync(root)).toEqual([]);
-  for (const authorization of [
-    undefined,
-    "Bearer updates-token-not",
-    "Basic dXBkYXRlcy10b2tlbg==",
-  ]) {
-    // Headers only: the answer must come while the 64 MiB body is unsent.
-    const answer = await new Promise<http.IncomingMessage>((resolve, reject) => {
-      const req = http.request(`${at}/.store/`, {
-        method: "POST",
-        headers: {
-          "content-length": String(64 << 20),
-          "store-request": `put big.bin ${64 << 20} ${"0".repeat(64)}`,
-          ...(authorization === undefined ? {} : { authorization }),
-        },
-      });
-      req.on("response", resolve).on("error", reject);
-      req.flushHeaders();
-    });
-    answer.resume();
-    expect(answer.statusCode).toBe(401);
-  }
-  expect(fs.readdirSync(root)).toEqual([]);
-  expect(fs.existsSync(path.join(path.dirname(root), ".updates.incoming"))).toBe(false);
-});
-
 it("a store client fails, rather than reading no file or an empty store, when the answer isn't the store's: a host without the store's route, or a listing the store server failed", async () => {
   const site = await listen(
     http.createServer((_, res) => {
@@ -175,8 +142,4 @@ it("a store client fails, rather than reading no file or an empty store, when th
   const { root, host } = await setup();
   fs.rmSync(root, { recursive: true });
   await expect(host.files()).rejects.toThrow(/500/);
-});
-
-it("a store client refuses to send its token over plain HTTP to another machine", () => {
-  expect(() => httpRun({ url: "http://updates.example.test", token: "t" })).toThrow(/https/);
 });

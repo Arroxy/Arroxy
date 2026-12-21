@@ -24,7 +24,10 @@ export const scopes = {
 export type Scope = keyof typeof scopes;
 
 type Command = {
-  /** The `command.*` text naming it in a menu. */
+  /**
+   * The text naming it in a menu: its `command.*` one, or the action's own
+   * words where it runs a row's action, as `action.*`.
+   */
   readonly label: string;
   readonly keys: Keys;
   readonly scope: Scope;
@@ -35,6 +38,11 @@ export const commands = {
   "add.choose": { label: "command.addChoose", keys: "Mod+Shift+Enter", scope: "paste" },
   "add.paused": { label: "command.addPaused", keys: "Mod+Alt+Enter", scope: "paste" },
   "list.all": { label: "command.selectAll", keys: "Mod+A", scope: "list" },
+  // The focused row's finished download: its file opened, as a double-click
+  // does, or shown in its folder, as Cmd/Ctrl+double-click does. Enter stays
+  // the list's own, opening the details as a click does.
+  "row.open": { label: "action.openFile", keys: "Mod+O", scope: "list" },
+  "row.reveal": { label: "action.reveal", keys: "Mod+Enter", scope: "list" },
   // The search of the screen shown, such as Settings' or Done's.
   find: { label: "command.find", keys: "Mod+F", scope: "window" },
   "sidebar.toggle": { label: "command.toggleSidebar", keys: "Mod+B", scope: "window" },

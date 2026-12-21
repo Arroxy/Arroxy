@@ -134,7 +134,7 @@ export function StatusLine({
  * first, and its last name; a path ending in a separator keeps its last
  * folder as its name.
  */
-const pathCut = (path: string) => {
+export const pathCut = (path: string) => {
   const body = path.replace(/[\\/]+$/, "");
   const at = body ? Math.max(body.lastIndexOf("/"), body.lastIndexOf("\\")) + 1 : 0;
   return { folders: path.slice(0, at), name: path.slice(at) };
@@ -196,11 +196,15 @@ export function PathText({ path, copy: copyable = true }: { path: string; copy?:
  */
 export function PathEnd({ path, className }: { path: string; className?: string }) {
   return (
-    // The outer span lays out in the page's direction, so `ms-auto` and the
-    // start it aligns to mean what they say; the inner one cuts the start,
-    // right to left, and aligns as the outer does (`match-parent`).
-    <span title={path} className={cn("min-w-0 text-start font-mono", className)}>
-      <span dir="rtl" className="block truncate [text-align:match-parent]">
+    // The outer span lays out in the page's direction, so `ms-auto` means
+    // what it says, and names the page's start side; the inner one cuts the
+    // start, right to left, and aligns a path that fits to that side, which
+    // Chromium's `match-parent` would put at the inner span's own start.
+    <span
+      title={path}
+      className={cn("min-w-0 font-mono [--path-start:left] rtl:[--path-start:right]", className)}
+    >
+      <span dir="rtl" className="block truncate [text-align:var(--path-start)]">
         <bdi dir="ltr">{path}</bdi>
       </span>
     </span>

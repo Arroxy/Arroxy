@@ -14,7 +14,8 @@ import { Schema } from "effect";
 import { CONTRACT_VERSION, methods, Refusal } from "./calls.ts";
 import { Layer } from "./choices.ts";
 import { literalOf, registry } from "./codec.ts";
-import { actionOn, catalog } from "./codes.ts";
+import { actionOn, catalog, noticePlaces } from "./codes.ts";
+import { type OffParts, type Area, partsOff } from "./areas.ts";
 
 const strictMethods = Object.fromEntries(
   Object.entries(methods).map(([name, m]) => [
@@ -38,13 +39,24 @@ const Contract = Schema.Struct({
 export const contractJsonSchema = (): { readonly [k: string]: unknown } => {
   const doc = Schema.toJsonSchemaDocument(Contract, {
     onExcessProperty: "error",
-    includeAnnotationKey: (k) => k === "x-values" || k === "x-old" || k === "x-site-text",
+    includeAnnotationKey: (k) => k === "x-values" || k === "x-site-text",
   });
   return {
     $schema: "https://json-schema.org/draft/2020-12/schema",
     ...doc.schema,
     $defs: doc.definitions,
   };
+};
+
+// An action's places as the schema serves them: `on`, every record type
+// that offers it, its own or on its notices, and `onNotice`, those that
+// offer it only on their notices.
+const servedOn = (places: ReadonlyArray<string>) => {
+  const noticeOf = Object.entries(noticePlaces).map(([type, place]) => [place, type] as const);
+  const typeOf = new Map<string, string>(noticeOf);
+  const on = [...new Set(places.map((p) => typeOf.get(p) ?? p))];
+  const onNotice = on.filter((t) => !places.includes(t));
+  return { on, ...(onNotice.length === 0 ? {} : { onNotice }) };
 };
 
 export const codeInfos = () =>
@@ -61,7 +73,7 @@ export const codeInfos = () =>
       kind,
       ...("cause" in entry ? { cause: entry.cause as string } : {}),
       ...("carries" in entry ? { carries: entry.carries as string } : {}),
-      ...(kind === "action" ? { on: actionOn[code as keyof typeof actionOn] } : {}),
+      ...(kind === "action" ? servedOn(actionOn[code as keyof typeof actionOn]) : {}),
       message: entry.message,
       params: Schema.toJsonSchemaDocument(Schema.Struct(entry.params), {
         includeAnnotationKey: (k) => k === "x-site-text",
@@ -126,8 +138,147 @@ export const enumInfos = () =>
     })),
   }));
 
-export const served = () => ({
-  contract: CONTRACT_VERSION,
-  jsonSchema: contractJsonSchema(),
-  codes: [...codeInfos(), ...valueInfos()],
-});
+type Node = { [k: string]: unknown };
+const isNode = (v: unknown): v is Node => typeof v === "object" && v !== null && !Array.isArray(v);
+const pascal = (tag: string) =>
+  tag
+    .split("_")
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join("");
+// The values an enum of the served document loses with `off`, by the enum's
+// name: a ref's tag where records are named, a setting's key, a group key.
+const offValues = (name: string, off: OffParts): ReadonlySet<string> =>
+  name === "RecordType" || name === "Tag"
+    ? off.refs
+    : name === "SettingKey"
+      ? off.settings
+      : name === "ChoiceKey"
+        ? off.choices
+        : name.endsWith("GroupKey")
+          ? off.groupBy
+          : name === "ActionCode"
+            ? off.actions
+            : new Set();
+// The one value a member's property `prop` takes, as a union member of a
+// tagged union names its tag.
+const only = (m: unknown, prop: string): string | undefined => {
+  const e = isNode(m) && isNode(m["properties"]) ? m["properties"][prop] : undefined;
+  const values = isNode(e) ? e["enum"] : undefined;
+  return Array.isArray(values) && values.length === 1 ? String(values[0]) : undefined;
+};
+const onlyTag = (m: unknown) => only(m, "_tag");
+// A union member that is all an off area's: one of its refs or records,
+// a call on one (its `of` or `ref`), a setting's edit or record, or an action.
+const isOff = (m: unknown, off: OffParts): boolean => {
+  if (!isNode(m) || !isNode(m["properties"])) return false;
+  const p = m["properties"];
+  const tag = onlyTag(m) ?? "";
+  if (off.refs.has(tag) || off.actions.has(only(m, "code") ?? "")) return true;
+  return [p["of"], p["ref"]].some(
+    (r) =>
+      off.refs.has(onlyTag(r) ?? "") ||
+      (onlyTag(r) === "setting" && off.settings.has(only(r, "key") ?? "")),
+  );
+};
+// `node` without what `off` owns, within the definition named `name`: each
+// union member of an off ref, each property of an off choice or setting, an
+// off field of a ref's `where` or of its edit's patch, and an off value of
+// the enums `offValues` names.
+const strip = (node: unknown, off: OffParts, name: string): unknown => {
+  if (Array.isArray(node)) return node.map((x) => strip(x, off, name));
+  if (!isNode(node)) return node;
+  const out: Node = {};
+  const fields = name.endsWith("Where")
+    ? new Set([...off.where].flatMap(([tag, fs]) => (`${pascal(tag)}Where` === name ? fs : [])))
+    : new Set<string>();
+  for (const [k, v] of Object.entries(node)) {
+    if (k === "anyOf" && Array.isArray(v)) {
+      out[k] = v
+        .filter((m) => !isOff(m, off))
+        .map((m) => strip(withoutPatchFields(m, off), off, name));
+    } else if (k === "properties" && isNode(v)) {
+      out[k] = Object.fromEntries(
+        Object.entries(v)
+          .filter(([p]) => !off.choices.has(p) && !off.settings.has(p) && !fields.has(p))
+          .map(([p, x]) => [p, strip(x, off, name)]),
+      );
+    } else if (k === "required" && Array.isArray(v)) {
+      out[k] = v.filter((p) => !off.choices.has(p) && !off.settings.has(p) && !fields.has(p));
+    } else if ((k === "enum" || k === "x-values") && offValues(name, off).size > 0) {
+      const gone = offValues(name, off);
+      out[k] = Array.isArray(v)
+        ? v.filter((x) => !gone.has(String(x)))
+        : isNode(v)
+          ? Object.fromEntries(Object.entries(v).filter(([x]) => !gone.has(x)))
+          : v;
+    } else out[k] = strip(v, off, name);
+  }
+  return out;
+};
+// An edit item of a ref whose patch has fields `off` owns, without them.
+const withoutPatchFields = (m: unknown, off: OffParts): unknown => {
+  if (!isNode(m) || !isNode(m["properties"])) return m;
+  const ref = m["properties"]["ref"];
+  const patch = m["properties"]["patch"];
+  const gone = off.patch.get(onlyTag(ref) ?? "");
+  if (gone === undefined || !isNode(patch) || !isNode(patch["properties"])) return m;
+  const props = Object.fromEntries(
+    Object.entries(patch["properties"]).filter(([p]) => !gone.includes(p)),
+  );
+  return { ...m, properties: { ...m["properties"], patch: { ...patch, properties: props } } };
+};
+// The definitions the document still refers to, from its root: one only an
+// off area used goes with it.
+const reachable = (doc: Node, defs: Node): Node => {
+  const kept = new Set<string>();
+  const visit = (v: unknown): void => {
+    if (Array.isArray(v)) return v.forEach(visit);
+    if (!isNode(v)) return;
+    const ref = v["$ref"];
+    if (typeof ref === "string" && ref.startsWith("#/$defs/")) {
+      const def = ref.slice("#/$defs/".length);
+      if (!kept.has(def)) {
+        kept.add(def);
+        visit(defs[def]);
+      }
+    }
+    for (const [k, x] of Object.entries(v)) if (k !== "$defs") visit(x);
+  };
+  visit(doc);
+  return Object.fromEntries(Object.entries(defs).filter(([k]) => kept.has(k)));
+};
+// The whole document, built once: building it takes a while, and every
+// caller gets a copy of its own.
+let whole: Node | undefined;
+const servedSchema = (off: OffParts) => {
+  const doc = (whole ??= contractJsonSchema() as Node);
+  if (off.none) return JSON.parse(JSON.stringify(doc)) as Node;
+  const defs = Object.fromEntries(
+    Object.entries(doc["$defs"] as Node).map(([name, d]) => [name, strip(d, off, name)]),
+  );
+  const root = strip({ ...doc, $defs: undefined }, off, "") as Node;
+  return { ...root, $defs: reachable(root, defs) };
+};
+// The catalog without an off area's actions, ref tags and enum values.
+const servedCodes = (off: OffParts) =>
+  [...codeInfos(), ...valueInfos()].filter((c) =>
+    c.kind === "action"
+      ? !off.actions.has(c.code)
+      : c.kind === "tag"
+        ? !off.refs.has(c.code)
+        : !("enum" in c && offValues(String(c.enum), off).has(c.code)),
+  );
+
+/**
+ * The whole contract as a core serves it with the areas `off` turned
+ * off (areas.ts): without what they own, so no client built from it
+ * names any of it.
+ */
+export const served = (off: ReadonlyArray<Area> = []) => {
+  const parts = partsOff(off);
+  return {
+    contract: CONTRACT_VERSION,
+    jsonSchema: servedSchema(parts),
+    codes: servedCodes(parts),
+  };
+};

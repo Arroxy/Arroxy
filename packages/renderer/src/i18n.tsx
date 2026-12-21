@@ -5,6 +5,8 @@
 // core's own English message (`@arroxy/client/text`).
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { callFailureText } from "@arroxy/client/live";
+import { failureLineText } from "@arroxy/client/session";
 import { namer } from "@arroxy/client/names";
 import {
   type Coded,
@@ -29,7 +31,7 @@ import {
   formatDateTime,
   formatTime,
 } from "./lib/format";
-import { actionLabel, dirOf, i18n, paramWords, windowLanguage, withProfiles } from "./lib/i18n";
+import { actionLabel, dirOf, i18n, paramWords, withProfiles } from "./lib/i18n";
 import { windowName } from "./view/language";
 import { useClock, useNames, useProfileRecords } from "./store";
 
@@ -52,6 +54,8 @@ export function useText() {
     () => namer(t, withProfiles(names, profiles.values()), lang),
     [t, names, profiles, lang],
   );
+  const code = (kind: CodeKind, c: Coded, shown?: Record<string, unknown>) =>
+    text(t, kind, c, { ...paramWords(lang, now, c.params), ...shown }, name);
   return {
     t,
     lang,
@@ -60,30 +64,30 @@ export function useText() {
     /** A device preference's name (`theme`): its row's label in Settings, which the import's report names it by too. */
     pref: (key: string) => devicePrefName(t, key) ?? key,
     /**
-     * Why the window shows another language than its Language setting
-     * (`""`: the system's) asks for, naming both, as the Language row says
-     * it; none when it shows the one asked for.  The language named as shown
-     * is the one the window shows now, which is English where that
-     * language's words couldn't be fetched; `willShow` names the setting's
-     * own instead, for a setting not yet made (the import's line).
+     * The line that says Arroxy has no words for `lacking`, the language the
+     * core names as asked for and missing (a device's or the import line's
+     * `lacking`), and the language the window shows in its place: `shown`,
+     * for a setting not yet made (the import's line), else the one its
+     * catalog shows now; none without one.
      */
-    languageNote: (setting: string, willShow = false): string | undefined => {
-      const { shown, lacking } = windowLanguage(setting);
-      return lacking === undefined
+    languageNote: (lacking: string | undefined, shown: string = lang): string | undefined =>
+      lacking === undefined
         ? undefined
         : t("settings.languageUnsupported", {
             language: windowName(lacking, lang),
-            shown: windowName(willShow ? shown : lang, lang),
-          });
-    },
+            shown: windowName(shown, lang),
+          }),
     /** Whether the catalog has this key, so a code a newer core sends falls back to its message. */
     has: (key: string) => inst.exists(key),
     /**
      * A coded thing the core sent, in the catalog's words, its params as
      * `paramWords` words them; `shown` overrides params the same way.
      */
-    code: (kind: CodeKind, c: Coded, shown?: Record<string, unknown>) =>
-      text(t, kind, c, { ...paramWords(lang, now, c.params), ...shown }, name),
+    code,
+    /** A coded line as `code` words it, a failed boot's with its details (`failureLineText`). */
+    line: (l: Coded & { readonly kind: CodeKind }) => failureLineText(l, code),
+    /** Why a call failed, its lines as `line` words them (`callFailureText`). */
+    failure: (e: unknown) => callFailureText(t, e, code),
     /** What a field takes, as alternatives in words; none when the core named none. */
     takes: (expected: ReadonlyArray<Coded> | undefined) => takesText(t, expected, name),
     /** What a person does about a hold only they can lift, and what follows, where it has such words. */

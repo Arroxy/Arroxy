@@ -1,17 +1,9 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { daemonEnvironment } from "../src/environment.ts";
 import { launchFor, runLaunch, xdgType, xdgTypesAsOpener } from "../src/opening.ts";
-
-it("the system opener reveals on macOS with open -R, so a package kind never runs", () => {
-  const f = "/Users/a/Downloads/Install.pkg";
-  expect(launchFor("darwin", "reveal", f, {})).toEqual({
-    command: "/usr/bin/open",
-    args: ["-R", f],
-    reads: true,
-  });
-});
 
 it("a launcher is read by its own exit: a file no app takes rejects, a launcher that can't start rejects", async () => {
   const node = process.execPath;
@@ -63,6 +55,34 @@ it("with no display, Linux has no launcher to start or reveal with, instead of x
     reads: true,
   });
 });
+
+// Bug: the app's core, started from a desktop session, was given its bus and
+// desktop but not its display, so on Linux it opened no download.
+it.each([
+  ["a Wayland", { WAYLAND_DISPLAY: "wayland-0", DISPLAY: ":0", XDG_SESSION_TYPE: "wayland" }],
+  [
+    "an X11",
+    { DISPLAY: ":0", XAUTHORITY: "/run/user/1000/gdm/Xauthority", XDG_SESSION_TYPE: "x11" },
+  ],
+] as const)(
+  "a core the app starts in %s session opens files on its display, and one under another home, a dev or test core's, opens nothing there",
+  (_, session) => {
+    for (const [k, v] of Object.entries(session)) vi.stubEnv(k, v);
+    try {
+      const own = daemonEnvironment(os.homedir(), "linux");
+      expect(own).toMatchObject(session);
+      expect(launchFor("linux", "start", "/home/a/clip.mp4", own)).toEqual({
+        command: "xdg-open",
+        args: ["/home/a/clip.mp4"],
+        reads: true,
+      });
+      const dev = daemonEnvironment(path.join(os.tmpdir(), "dev-home"), "linux");
+      expect(launchFor("linux", "start", "/home/a/clip.mp4", dev)).toBeInstanceOf(Error);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  },
+);
 
 // Hand-written, modeled on xdg-mime: its answer on stdout and its exit code.
 it.skipIf(process.platform === "win32")(

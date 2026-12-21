@@ -9,7 +9,8 @@
 // which the core offers none;
 // `--mount-parent`, a folder where drives mount beside the OS's own, as
 // tests mark one; `--fixture-site`, a dev or test core, which has Arroxy's
-// fixture site among its sites; `--app-update <file>`, the install's
+// fixture site among its sites; `--all-areas`, a dev or test core, which
+// turns on every area a release turns off (areas.ts); `--app-update <file>`, the install's
 // `app-update.yml` in place of the one beside the runtime (update.ts), as
 // a dev core names one; `--install <kind>`, the package this core takes
 // its install for (`@arroxy/os/installKind`) in place of the one it runs
@@ -40,6 +41,7 @@ import { Clock, Effect } from "effect";
 import type { Install } from "@arroxy/os/installKind";
 import { oldArroxyPlaces } from "@arroxy/os/oldArroxy";
 import { runDaemon } from "./daemon.ts";
+import { exitStopped } from "./exit.ts";
 import { shiftedClock } from "./clock.ts";
 import { decodeReleases, plainNotes } from "./release-notes.ts";
 
@@ -119,34 +121,6 @@ if (dataFolder === undefined) {
   process.exit(2);
 }
 
-// Node's exit waits for every thread of its pool, so one held by a request
-// the OS never answers, such as a lookup with no DNS, an open of a FIFO no
-// one writes to or a close on a dead network drive, would hold the stopped
-// daemon forever.  Once no such request is pending it exits 0 as
-// usual; one still pending after the grace ends it by a signal no handler
-// can catch: SIGKILL, which Windows carries out as TerminateProcess, exit
-// code 1, and which a supervisor counts as a clean stop (ARCHITECTURE.md,
-// Daemon, "Lifetime").  The pool's CPU work, such as zlib's and crypto's,
-// always ends, and Node doesn't list it.  Only a drained daemon gets this:
-// one that exits before it listens keeps its code, which the app reads.
-const POOL_REQUESTS: ReadonlySet<string> = new Set([
-  "FSReqCallback",
-  "FSReqPromise",
-  "CloseReq",
-  "GetAddrInfoReqWrap",
-  "GetNameInfoReqWrap",
-]);
-const EXIT_GRACE_MS = 1_000;
-const exitStopped = () => {
-  const until = Date.now() + EXIT_GRACE_MS;
-  const attempt = () => {
-    if (!process.getActiveResourcesInfo().some((r) => POOL_REQUESTS.has(r))) process.exit(0);
-    else if (Date.now() >= until) process.kill(process.pid, "SIGKILL");
-    else setTimeout(attempt, 50);
-  };
-  attempt();
-};
-
 const daemon = runDaemon(
   dataFolder,
   toolsFolder === undefined ? undefined : { folder: toolsFolder },
@@ -155,6 +129,7 @@ const daemon = runDaemon(
     // The file this daemon runs from, which it checks is still there.
     ...(process.argv[1] === undefined ? {} : { script: process.argv[1] }),
     fixtureSite: args.includes("--fixture-site"),
+    allAreas: args.includes("--all-areas"),
     ...(appUpdate === undefined ? {} : { appUpdate }),
     ...(install === undefined ? {} : install),
     ...(oldArroxy === undefined ? {} : { oldArroxy }),

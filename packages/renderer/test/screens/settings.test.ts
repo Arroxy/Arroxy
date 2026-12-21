@@ -5,7 +5,7 @@ import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { Browser, Page } from "playwright";
 import { Effect } from "effect";
-import { afterAll, beforeAll, test } from "vitest";
+import { afterAll, beforeAll, onTestFinished, test } from "vitest";
 import { connect } from "@arroxy/client/node/connect";
 import { editPane, journey, routeCore } from "./journey.ts";
 import { answer, hotkeyAsked, hotkeyPaused, installs, restartedToUpdate } from "./shell.ts";
@@ -37,24 +37,131 @@ const german = (pkg: "client" | "renderer", group: string, key: string): string 
 };
 
 test("Settings, following a system in a language Arroxy has no words for, says why the window is English under Language, naming the system's language", async () => {
-  const { page: p } = await journey(browser, "fresh", { locale: "pl-PL" });
+  const { page: p } = await journey(browser, "fresh", { locale: "hu-HU" });
   await p.getByRole("button", { name: "Settings" }).first().click();
   await expect(p.getByRole("combobox", { name: "Language" })).toHaveText(/^Like the system/);
   await expect(
     p.getByText(
-      /^Arroxy has no \u2068?Polish\u2069? words yet, so it shows \u2068?English\u2069?\.$/,
+      /^Arroxy has no \u2068?Hungarian\u2069? words yet, so it shows \u2068?English\u2069?\.$/,
     ),
   ).toBeVisible();
 });
 
-test("Polish brought over from an earlier Arroxy, which has no words, leaves a German system's window in German, and the import's line and Settings name both", async () => {
-  // Old Arroxy's language in the scenario is Polish (dev/src/scenarios/upgrade.ts).
+// A request for a language is a vote: asked once, then sent by the core with
+// the language's code alone, and shown as asked on every client.
+test("Settings, following a system in a language Arroxy has no words for, asks for it beside the line: the first ask says what it sends and sends only after the yes, then the button reads Asked, after a reload too", async () => {
+  const {
+    page: p,
+    scenario,
+    a11y,
+  } = await journey(browser, "feedback-intake", {
+    locale: "hu-HU",
+  });
+  const reports = async () => (await scenario.pull("feedback-received")) as Array<string>;
+  await p.getByRole("button", { name: "Settings" }).first().click();
+  const ask = p.getByRole("button", { name: "Ask for Hungarian" });
+  await ask.click();
+  const dialog = p.getByRole("dialog");
+  await expect(
+    dialog.getByText(
+      /^Tell Arroxy's makers you want Arroxy in \u2068?Hungarian\u2069?\? It sends \u2068?Hungarian\u2069?'s code, your Arroxy version, your system and the language you use Arroxy in, and nothing else\.$/,
+    ),
+  ).toBeVisible();
+  await a11y("asking for a language");
+  expect(await reports()).toEqual([]);
+  await dialog.getByRole("button", { name: "Not now" }).click();
+  expect(await reports()).toEqual([]);
+  await ask.click();
+  await dialog.getByRole("button", { name: "Send my vote" }).click();
+  await expect(p.getByRole("status").filter({ hasText: /^Noted$/ })).toBeVisible();
+  const sent = await reports();
+  expect(sent).toHaveLength(1);
+  const wire = JSON.parse(sent[0] ?? "{}");
+  expect(wire).toMatchObject({ message: "I want this language: hu" });
+  expect(wire).not.toHaveProperty("diagnostics");
+  expect(wire).not.toHaveProperty("contact");
+  await p.reload();
+  await p.getByRole("button", { name: "Settings" }).first().click();
+  await expect(p.getByRole("status").filter({ hasText: /^Asked$/ })).toBeVisible();
+  await expect(p.getByRole("button", { name: "Ask for Hungarian" })).toHaveCount(0);
+  expect(await reports()).toHaveLength(1);
+});
+
+// The line and its Ask read the core's verdict on the language asked for, so
+// they come together, whatever else the system's list holds.
+test("Settings, on a system whose first language Arroxy has no words for and whose next it has, says so under Language beside Ask for it, as the core names it", async () => {
+  const { page: p } = await journey(browser, "feedback-intake", { locale: "hu-HU" });
+  await p.addInitScript({
+    content: `Object.defineProperty(navigator, "languages", { get: () => ["hu-HU", "en-US"] });`,
+  });
+  await p.reload();
+  await p.getByRole("button", { name: "Settings" }).first().click();
+  await expect(p.getByRole("button", { name: "Ask for Hungarian" })).toBeVisible();
+  await expect(
+    p.getByText(
+      /^Arroxy has no \u2068?Hungarian\u2069? words yet, so it shows \u2068?English\u2069?\.$/,
+    ),
+  ).toBeVisible();
+});
+
+// A core that has the language after all (a newer one, say) skips the ask:
+// nothing failed, so nothing says so, and the Ask goes.
+test("Settings, where the core answers an Ask that it has words for the language, says nothing failed and shows no Ask", async () => {
+  const { page: p } = await journey(browser, "feedback-intake", { locale: "hu-HU" });
+  const core = await routeCore(p, undefined, (frame) =>
+    frame.includes('"_tag":"vote"') && frame.includes('"outcome":"sent"')
+      ? frame
+          .replace('"outcome":"sent"', '"outcome":"refused"')
+          .replace(
+            '"skipped":[]',
+            '"skipped":[{"code":"language_shipped","message":"Arroxy has hu words already","params":{"language":"hu"},"count":1,"of":{"_tag":"vote"}}]',
+          )
+      : frame,
+  );
+  await p.getByRole("button", { name: "Settings" }).first().click();
+  const ask = p.getByRole("button", { name: "Ask for Hungarian" });
+  await expect(ask).toBeVisible();
+  // The record of the votes sent stays as it was, so only the answer moves the button.
+  core.holdEvents((frame) => frame.includes('"features"'));
+  await ask.click();
+  await p.getByRole("dialog").getByRole("button", { name: "Send my vote" }).click();
+  await expect(p.getByRole("button", { name: "Ask for Hungarian" })).toHaveCount(0);
+  await expect(p.getByText("Your vote wasn't sent. Try again once Arroxy is running.")).toHaveCount(
+    0,
+  );
+});
+
+// The phone web app on a flaky network, say: the window stays English, and Language says why.
+test("Settings, picking a language whose words can't be fetched, says so under Language and offers to try again, which shows the window in it once they arrive", async () => {
+  // A browser that remembers a module it failed to load, as Chromium before
+  // 156 and Safari do (whatwg/html issue 6768): Chromium with the feature
+  // that forgets them turned off.
+  const remembers = await launch(["--disable-features=ModuleMapDoNotCacheFailedFetch"]);
+  onTestFinished(() => remembers.close());
+  const { page: p } = await journey(remembers, "fresh");
+  await p.getByRole("button", { name: "Settings" }).first().click();
+  const words = /\/assets\/de-[^/]*$/;
+  await p.route(words, (r) => r.abort());
+  await p.getByRole("combobox", { name: "Language" }).click();
+  await p.getByRole("option", { name: /German|Deutsch/ }).click();
+  const note = p.getByText(
+    /^Arroxy couldn't fetch its \u2068?German\u2069? words, so it shows \u2068?English\u2069?\.$/,
+  );
+  await expect(note).toBeVisible();
+  await p.unroute(words);
+  await p.getByRole("button", { name: "Try again" }).click();
+  await expect(p.locator("html")).toHaveAttribute("lang", "de");
+  await expect(note).toHaveCount(0);
+});
+
+test("a language with no words brought over from an earlier Arroxy leaves a German system's window in German, and the import's line and Settings name both", async () => {
+  // Old Arroxy's language in the scenario is Hungarian (dev/src/scenarios/upgrade.ts).
   const { page: p } = await journey(browser, "upgrade", { locale: "de-DE" });
   await expect(p.locator("html")).toHaveAttribute("lang", "de");
   await p.getByRole("button", { name: german("client", "action", "preview_import") }).click();
   const pane = p.locator("[data-pane]");
   // The window's names for them, in German, as the note's params give them.
-  await expect(pane.getByText(/Polnisch.*Deutsch/)).toBeVisible();
+  await expect(pane.getByText(/Ungarisch.*Deutsch/)).toBeVisible();
   await pane
     .getByRole("button", { name: german("renderer", "upgradeImport", "bring"), exact: true })
     .click();
@@ -63,7 +170,7 @@ test("Polish brought over from an earlier Arroxy, which has no words, leaves a G
     .getByRole("button", { name: german("renderer", "nav", "settings") })
     .first()
     .click();
-  await expect(p.getByText(/Polnisch.*Deutsch/)).toBeVisible();
+  await expect(p.getByText(/Ungarisch.*Deutsch/)).toBeVisible();
   await expect(p.locator("html")).toHaveAttribute("lang", "de");
 });
 
@@ -108,7 +215,9 @@ test("Converting video holds the graphics card's use and the conversions' slots,
     "true",
   );
   await expect(group.getByRole("textbox", { name: "Conversions at once" })).toBeVisible();
-  await expect(group.getByRole("textbox", { name: "Graphics-card work at once" })).toBeVisible();
+  await expect(
+    group.getByRole("textbox", { name: "Conversions on the graphics card at once" }),
+  ).toBeVisible();
   await p.getByRole("button", { name: "More settings" }).click();
   await expect(p.getByRole("textbox", { name: "Conversions at once" })).toHaveCount(1);
   await use.getByRole("button", { name: "Never: the processor only" }).click();
@@ -189,7 +298,7 @@ test("an empty count's, cookies file's or browser's field says what the core say
     "No limit",
   );
   await p.getByRole("button", { name: "Sites" }).first().click();
-  await p.getByRole("button", { name: /Where sign-ins come from/ }).click();
+  await p.getByRole("button", { name: "Sign-in options…" }).click();
   const sources = p.getByRole("dialog");
   await expect(sources.getByRole("textbox", { name: "cookies.txt file" })).toHaveAttribute(
     "placeholder",
@@ -213,6 +322,44 @@ test("Downloads' two groups of choices, while the core hasn't said what the defa
   held.release();
   await expect(p.getByRole("region", { name: /^Loading/ })).toHaveCount(0);
   await expect(p.getByRole("textbox", { name: "Speed limit" })).toBeVisible();
+});
+
+test("a theme picked before the window has its device record is kept, and applies once the record arrives", async () => {
+  const { page: p, scenario } = await journey(browser, "fresh");
+  // The core's frames reach the window without this device's record until `strip` ends.
+  let strip = true;
+  let device: unknown;
+  const withoutDevice = (frame: string) => {
+    if (!strip || !frame.startsWith('{"_tag":"Chunk"')) return frame;
+    const f = JSON.parse(frame) as {
+      values: Array<{ _tag?: string; record?: { _tag?: string; ref?: unknown } }>;
+    };
+    const values = f.values.filter((v) => {
+      if (v._tag !== "record" || v.record?._tag !== "device") return true;
+      device = v.record.ref;
+      return false;
+    });
+    return `${JSON.stringify({ ...f, values })}\n`;
+  };
+  await routeCore(p, undefined, withoutDevice);
+  await p.getByRole("button", { name: "Settings" }).first().click();
+  await p
+    .getByRole("listbox", { name: "Settings sections" })
+    .getByRole("option", { name: "General" })
+    .click();
+  await p.getByRole("button", { name: "Dark" }).click();
+  expect(device).toBeDefined();
+  // The record arrives as it does once it changes: here another client sets the device's text size.
+  strip = false;
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const c = yield* connect(scenario.data, "cli");
+        yield* c.call("edit", { batch: [{ ref: device, patch: { zoom: 125 } }] } as never);
+      }),
+    ),
+  );
+  await expect(p.locator("html")).toHaveClass(/\bdark\b/);
 });
 
 test("a changed theme or text size offers Reset beside its name, and Restore this device's settings names what it puts back, puts all of it back, and leaves the shared settings", async () => {
@@ -397,6 +544,18 @@ test.skipIf(process.platform === "darwin")(
     await expect(row.getByRole("button", { name: "Restart to update" })).toHaveCount(0);
   },
 );
+
+// On a network that blocks the update feeds, a person must not be told
+// they have the newest version.
+test("when no update feed answered, Settings says the check got no answer, never that Arroxy is up to date", async () => {
+  const { page: p } = await journey(browser, "update-unanswered");
+  await updatesAndTools(p);
+  const row = p.locator('[data-found^="Version "]');
+  await expect(row).toContainText(
+    "Couldn't check for updates: no update server answered. If you're online, a VPN or proxy may be needed; Arroxy tries again by itself.",
+  );
+  await expect(row).not.toContainText("Up to date");
+});
 
 // An install the app can't update yet says what a person does, one
 // step: a signed Mac app still on its disk image moves into Applications
@@ -618,9 +777,9 @@ test("where the law asks first, Downloads asks about usage reports and Settings 
 
 test("where the law only asks that the user is told, Downloads says reports are on and Turn usage reports off answers with the switch off", async () => {
   const { page: p } = await journey(browser, "usage-reports-told");
-  await expect(p.getByText(/^Arroxy sends anonymous usage reports:/)).toBeVisible();
+  await expect(p.getByText(/^Anonymous usage reports are on\./)).toBeVisible();
   await p.getByRole("button", { name: "Turn usage reports off" }).click();
-  await expect(p.getByText(/^Arroxy sends anonymous usage reports:/)).toHaveCount(0);
+  await expect(p.getByText(/^Anonymous usage reports are on\./)).toHaveCount(0);
   await p.getByRole("button", { name: "Settings" }).first().click();
   await p
     .getByRole("listbox", { name: "Settings sections" })
@@ -1405,15 +1564,15 @@ test("Settings' picker offers no second way to edit your defaults, and edits a p
   await expect(p.getByRole("heading", { name: "Your defaults" })).toBeVisible();
 });
 
-test("Settings' Downloads folds the rest of your defaults by group, each naming its choices in full on a line under its title and saying how many it has changed only once it has, opens a group that sets one, and Find opens every group it searches", async () => {
+test("Settings' Downloads folds the rest of your defaults by group, each its title alone, never a list of its choices, saying how many it has changed only once it has, opens a group that sets one, and Find opens every group it searches", async () => {
   const { page: p, a11y } = await journey(browser, "fresh");
   await downloads(p);
   const fold = (title: string) =>
     p.locator("[data-defaults] [data-slot=collapsible-trigger]", { hasText: title });
   const subtitles = fold("Subtitles");
-  // Closed: its choices' names, none of its rows, and no count while it holds no change.
+  // Closed: its title alone, none of its rows, and no count while it holds no change.
   await expect(subtitles).toHaveAttribute("aria-expanded", "false");
-  await expect(subtitles).toContainText("Subtitles as separate files");
+  await expect(subtitles).toHaveText("Subtitles");
   await expect(subtitles).not.toContainText("changed");
   await expect(subtitles).not.toContainText("None set");
   await expect(p.getByRole("group", { name: "Subtitles as separate files" })).toHaveCount(0);
@@ -1533,4 +1692,47 @@ test("a site's own key stays in its field until the core saves it, and a refused
   await expect(p.getByRole("button", { name: "Replace", exact: true })).toBeVisible();
   await expect(field).toHaveValue("");
   await expect(p.getByText("Not a value this core accepts")).toHaveCount(0);
+});
+
+// The folders Arroxy looks in for moved files (ARCHITECTURE.md, Library):
+// the user's own list, which Find it also adds to, perhaps while the window
+// is picking one.
+test("Settings' Library lists the folders Arroxy looks in for moved files: Add folder adds a typed one beside one Find it added while the dialog was open, and Remove takes one away, focus going to Add folder, the core's setting holding what the list shows", async () => {
+  const { page: p, scenario } = await journey(browser, "fresh");
+  // Full paths as this computer writes them, which the core keeps as given.
+  const films = path.resolve("/srv/media/Films");
+  const music = path.resolve("/srv/media/Music");
+  const lookIn = Effect.fn(function* (set?: ReadonlyArray<string>) {
+    const c = yield* connect(scenario.data, "cli");
+    if (set)
+      yield* c.call("edit", {
+        batch: [{ ref: { _tag: "setting", key: "library.look_in" }, patch: { value: set } }],
+      } as never);
+    const r = (yield* c.call("get", {
+      ref: { _tag: "setting", key: "library.look_in" },
+    } as never)) as { readonly spec: { readonly value?: ReadonlyArray<string> } };
+    return r.spec.value ?? [];
+  });
+  const core = (set?: ReadonlyArray<string>) => Effect.runPromise(Effect.scoped(lookIn(set)));
+  await p.getByRole("button", { name: "Settings" }).first().click();
+  await p
+    .getByRole("listbox", { name: "Settings sections" })
+    .getByRole("option", { name: "Library" })
+    .click();
+  await expect(p.getByText("No folders yet.")).toBeVisible();
+  await p.getByRole("button", { name: "Add folder…" }).click();
+  const dialog = p.getByRole("dialog", { name: "Add a folder to look in" });
+  await dialog.getByRole("textbox", { name: "Folder path" }).fill(music);
+  // Find it adds a folder while the dialog is open.
+  await core([films]);
+  await expect(p.getByText(films, { exact: true })).toBeAttached();
+  await dialog.getByRole("button", { name: "Add a folder to look in" }).click();
+  await expect(dialog).toBeHidden();
+  const list = p.getByRole("list", { name: "Folders Arroxy looks in for moved files" });
+  await expect(list.getByRole("listitem")).toHaveText([`${films}Remove`, `${music}Remove`]);
+  expect(await core()).toEqual([films, music]);
+  await list.getByRole("button", { name: `Remove ${films}` }).click();
+  await expect(list.getByRole("listitem")).toHaveText([`${music}Remove`]);
+  await expect(p.getByRole("button", { name: "Add folder…" })).toBeFocused();
+  expect(await core()).toEqual([music]);
 });

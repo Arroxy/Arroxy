@@ -31,22 +31,26 @@ export type CommandUnsupported =
  * `installed` at `where`; `off_path`, written at `where` in a folder no new
  * terminal searches; `elsewhere`, when a terminal finds another `arroxy`
  * first, which an installer or the user put at `where` and this app leaves
- * alone; `unknown` when the app can't learn a new terminal's PATH (`where`:
- * this app's command, if it wrote one); `removed` by the user, so no start
- * adds it back; `missing` when none is there, such as one someone deleted;
- * `unsupported` where this install has none.
+ * alone; `by_package`, when a terminal finds this app's own command at
+ * `where` as its package put it there, such as Homebrew's link to the macOS
+ * bundle's, which uninstalling the package takes away; `unknown` when the
+ * app can't learn a new terminal's PATH (`where`: this app's command, if it
+ * wrote one); `removed` by the user, so no start adds it back; `missing`
+ * when none is there, such as one someone deleted; `unsupported` where this
+ * install has none.
  *
  * Install puts it where a new terminal looks, or tries again where it sits
  * off the PATH; Remove takes this app's own away until the user's next
  * Install. So Install changes `removed`, `missing`, `off_path` and an
  * `unknown` with no `where`; Remove changes `installed`, `off_path` and an
- * `unknown` at a `where`; neither changes `elsewhere`, which isn't this
- * app's, nor `unsupported`.
+ * `unknown` at a `where`; the window offers neither for `elsewhere`, which
+ * isn't this app's, `by_package`, which is its package's, nor `unsupported`.
  */
 export type CommandState =
   | { readonly _tag: "installed"; readonly where: string }
   | { readonly _tag: "off_path"; readonly where: string }
   | { readonly _tag: "elsewhere"; readonly where: string }
+  | { readonly _tag: "by_package"; readonly where: string }
   | { readonly _tag: "unknown"; readonly where?: string }
   | { readonly _tag: "removed" }
   | { readonly _tag: "missing" }

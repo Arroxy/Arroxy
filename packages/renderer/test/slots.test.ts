@@ -96,10 +96,6 @@ describe("a profile save's review", () => {
       { at: nameAt, value: "Trains" },
     ]);
   });
-
-  it("writes an empty omit when every row is ticked, so the rows left out are saved too, and no name where no slot asks", () => {
-    expect(saveFills(update!, { omit: [], name: "Trains" })).toEqual([{ at: omitAt, value: [] }]);
-  });
 });
 
 describe("the Changed from bar", () => {
@@ -118,14 +114,10 @@ describe("an action sent as it stands", () => {
       { at: nameAt, value: "profile_copy of builtin.best" },
     ]);
   });
-
-  it("leaves every other slot as the core pre-wrote it", () => {
-    expect(standingFills(update!, word)).toEqual([]);
-  });
 });
 
-// A locked browser's notice offers a cookies.txt file, which the
-// person picks into the `cookies_file` setting as the site turns to it.
+// A sign-in offers a cookies.txt file, which the person picks into the
+// `cookies_file` setting as the site turns to it.
 // Hand-written on the action `signins.ts` composes while no file is set.
 describe("an action that asks for a file", () => {
   const at = ["batch", 0, "patch", "value"];

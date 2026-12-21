@@ -22,16 +22,18 @@ import { proxyVariables } from "./systemProxy.ts";
  * own settings, such as the folders `user-dirs.dirs` names, and finds the
  * user's trash, and, in the Flatpak, HOST_XDG_CONFIG_HOME, the host's
  * config folder where the host set one (flatpak.ts), and the desktop
- * session's variables (`desktopSession`), its language
- * (`languageVariables`) and its proxy (`proxyVariables`), which the
- * `system` route follows on Linux and the tools never get,
+ * session's variables (`desktopSession`), its display
+ * (`displayVariables`), its language (`languageVariables`) and its proxy
+ * (`proxyVariables`), which the `system` route follows on Linux and the
+ * tools never get,
  * and Windows' APPDATA, where Firefox keeps its profiles,
  * and LOCALAPPDATA, where Chrome keeps its and WinGet links the tools it
  * installs.  Under any other home, a dev or test daemon's, Linux's are
  * left out, so they fall under that home, and Windows' are that home's
  * `AppData` folders, so such a daemon never reads the person's settings
  * or profiles, nor finds the tools WinGet linked for the person (a dev
- * core takes its tools from the dev tools list).
+ * core takes its tools from the dev tools list), nor, on Linux, opens
+ * anything on the person's screen.
  * It also keeps the variables a package's runtime sets that say which
  * package the app is (installKind.ts), so the daemon decides how its
  * install updates from its own facts, and, whatever the home, what a
@@ -67,6 +69,7 @@ export const daemonEnvironment = (
           HOST_XDG_CONFIG_HOME: process.env["HOST_XDG_CONFIG_HOME"],
           ...Object.fromEntries(languageVariables.map((k) => [k, process.env[k]])),
           ...Object.fromEntries(desktopSession.map((k) => [k, process.env[k]])),
+          ...Object.fromEntries(displayVariables.map((k) => [k, process.env[k]])),
           ...Object.fromEntries(proxyVariables.map((k) => [k, process.env[k]])),
         }
       : {}),
@@ -119,6 +122,21 @@ export const desktopSession = [
   "GNOME_DESKTOP_SESSION_ID",
   "KDE_FULL_SESSION",
   "KDE_SESSION_VERSION",
+] as const;
+
+/**
+ * The variables that place a program on the user's Linux display: X11's or
+ * Wayland's, X11's cookie file, and which of the two the session is, by
+ * which a toolkit picks its backend.  The daemon opens a download in its app
+ * through `xdg-open`, which, and whose app, needs them (`launchFor`); its
+ * tools never get them (`fixedEnv`).  The client's `launchEnvironment`
+ * places the app on the display by the same list.
+ */
+export const displayVariables = [
+  "DISPLAY",
+  "WAYLAND_DISPLAY",
+  "XAUTHORITY",
+  "XDG_SESSION_TYPE",
 ] as const;
 
 // The account's home is the one this process's OS calls its home, which a

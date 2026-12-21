@@ -38,31 +38,73 @@ export const loadScreens = (base: string): Readonly<Record<string, Screen>> => {
 
 /** A language's label for each screen whose label is translated, by the screen's English name; `named` when the string at hand is the screen's name, whatever its English says. */
 export type Labels = Readonly<
-  Record<string, { readonly label: string; readonly everyday: boolean; readonly named?: boolean }>
+  Record<
+    string,
+    {
+      readonly label: string;
+      readonly everyday: boolean;
+      readonly named?: boolean;
+      /** The English setting names (`settingNames`), which name no screen though they hold its name. */
+      readonly settings?: ReadonlyArray<string>;
+    }
+  >
 >;
+
+/**
+ * The app's setting names in English: the client catalog's strings under
+ * `setting.` that are a name, not a hint or a sentence ("Downloads at once").
+ */
+export const settingNames = (
+  english: ReadonlyArray<{ readonly path: string; readonly text: string }>,
+): ReadonlyArray<string> =>
+  english
+    .filter(
+      (e) =>
+        e.path.startsWith("setting.") &&
+        !e.path.endsWith("Hint") &&
+        !/[.!?{]/.test(e.text) &&
+        e.text.includes(" "),
+    )
+    .map((e) => e.text);
 
 const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
- * Whether `text` names the screen `name`, written as it is.  An everyday
- * word names it only after a word in lower case (not at a sentence's start,
- * where it is a button's or a heading's word, nor inside a longer name such
- * as macOS's System Settings) and not as a folder's name (your Downloads
- * folder); any other name wherever it stands as a word.
+ * Whether `text` names the screen `name`, written as it is, other than as
+ * part of one of `settings`' names.  An everyday word names it only after a word in lower
+ * case (not at a sentence's start, where it is a button's or a heading's
+ * word, nor inside a longer name such as macOS's System Settings) and not as
+ * a folder's name (your Downloads folder); any other name wherever it stands
+ * as a word.
  */
-export const namesScreen = (text: string, name: string, everyday = true): boolean =>
-  new RegExp(
-    everyday
-      ? `(?<=(?:^|[\\s(«"“{}])\\p{Ll}[\\p{Ll}'’-]*[,;:]?\\s+)${escaped(name)}(?![\\p{L}\\p{N}-])(?!\\s+folder)`
-      : `(?<![\\p{L}\\p{N}])${escaped(name)}(?![\\p{L}\\p{N}-])`,
-    "u",
-  ).test(text);
+export const namesScreen = (
+  text: string,
+  name: string,
+  everyday = true,
+  settings: ReadonlyArray<string> = [],
+): boolean => {
+  const word = (s: string) => `(?<![\\p{L}\\p{N}])${escaped(s)}(?![\\p{L}\\p{N}])`;
+  const inSetting = settings.flatMap((s) =>
+    [...text.matchAll(new RegExp(word(s), "gu"))].map((m) => [m.index, m.index + s.length]),
+  );
+  return [
+    ...text.matchAll(
+      new RegExp(
+        everyday
+          ? `(?<=(?:^|[\\s(«"“{}])\\p{Ll}[\\p{Ll}'’-]*[,;:]?\\s+)${escaped(name)}(?![\\p{L}\\p{N}-])(?!\\s+folder)`
+          : `(?<![\\p{L}\\p{N}])${escaped(name)}(?![\\p{L}\\p{N}-])`,
+        "gu",
+      ),
+    ),
+  ].some((m) => !inSetting.some(([from, to]) => m.index >= from! && m.index < to!));
+};
 
 /** Whether `text` names the screen `name` of `labels`: it is the screen's name, or says it as `namesScreen` reads. */
 export const namesLabeled = (text: string, name: string, labels: Labels): boolean => {
   const screen = labels[name];
   return (
-    screen !== undefined && (screen.named === true || namesScreen(text, name, screen.everyday))
+    screen !== undefined &&
+    (screen.named === true || namesScreen(text, name, screen.everyday, screen.settings))
   );
 };
 

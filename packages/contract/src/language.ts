@@ -6,22 +6,30 @@
 //
 // A language matches when it is the same language in the same script, in any
 // region: `pt` and `pt-PT` get `pt-BR`; `zh`, `zh-CN` and `zh-SG` get
-// Simplified Chinese.  Another script is no match: `zh-TW`, `zh-HK` and
-// `zh-Hant` match no shipped language, since a different script isn't the
-// language their system asked for, so they read English unless another of
-// the person's languages has words.  A language added later matches with no edit here.
+// Simplified Chinese, and `zh-TW`, `zh-HK` and `zh-MO` Traditional Chinese.
+// Another script is no match, since a different script isn't the language
+// the system asked for: `zh-TW` never gets Simplified Chinese, and a
+// language shipped in one script only reads English to a system that asks
+// for the other, unless another of the person's languages has words.  A
+// language added later matches with no edit here.
 // Node and browser safe.
 
 type Parts = { readonly language: string; readonly script: string; readonly region: string };
 
-/** A tag's language, script and region, the script and region filled in as the language usually has them (`zh` is `zh-Hans-CN`). */
+/** A tag's language, script and region, the script and region filled in as the language usually has them (`zh` is `zh-Hans-CN`); undefined for a tag that names no language. */
 const partsOf = (tag: string): Parts | undefined => {
   try {
     // A system's own spelling (`pt_BR`) is a tag too; `und` is no language.
     const given = new Intl.Locale(tag.replaceAll("_", "-"));
     if (!given.language || given.language === "und") return undefined;
     const m = given.maximize();
-    return { language: m.language, script: m.script ?? "", region: m.region ?? "" };
+    // A well-formed tag may name no language: `polish`, `qaa` (private use),
+    // `sgn`, `mul`, `zxx`.  Such a tag has no likely script, while every
+    // language does; a language's name would do too, but how many names a
+    // runtime's ICU holds differs (the desktop app's trimmed one lacks `bo`
+    // and `se`), and the rule must be the same in Node and every browser.
+    if (m.script === undefined) return undefined;
+    return { language: m.language, script: m.script, region: m.region ?? "" };
   } catch {
     return undefined;
   }
@@ -79,18 +87,20 @@ export const languageShown = (
   system: ReadonlyArray<string>,
   shipped: ReadonlyArray<string>,
 ): Shown => {
-  const asked = setting === undefined || setting === "" ? undefined : setting;
+  // A setting that names no language, as `und` or one old Arroxy kept that
+  // isn't one, follows the system.
+  const asked = setting === undefined || partsOf(setting) === undefined ? undefined : setting;
   const own = asked === undefined ? undefined : matchLanguage([asked], shipped);
   if (own !== undefined) return { shown: own };
   const fromSystem = matchLanguage(system, shipped);
   const tag =
     asked ?? (fromSystem === undefined ? system.find((t) => partsOf(t) !== undefined) : undefined);
-  const lacking = tag === undefined ? undefined : (languageOnly(tag) ?? tag);
+  const lacking = tag === undefined ? undefined : languageOnly(tag);
   return { shown: fromSystem ?? "en", ...(lacking === undefined ? {} : { lacking }) };
 };
 
-/** A tag's language without its region, and with its script only where the language usually has another (`pl-PL` is `pl`, `zh-TW` is `zh-Hant`). */
-const languageOnly = (tag: string): string | undefined => {
+/** A tag's language without its region, and with its script only where the language usually has another (`pl-PL` is `pl`, `zh-TW` is `zh-Hant`); undefined for a tag that names no language. */
+export const languageOnly = (tag: string): string | undefined => {
   const p = partsOf(tag);
   if (p === undefined) return undefined;
   return p.script === "" || partsOf(p.language)?.script === p.script

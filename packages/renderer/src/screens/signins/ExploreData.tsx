@@ -175,7 +175,7 @@ function Cookies({ explore }: { explore: Explore }) {
                     {x.t("signIns.data.count", { count: g.cookies.length })}
                   </span>
                   <Button
-                    variant="ghost"
+                    variant="outline"
                     size="sm"
                     data-remove
                     aria-label={x.t("signIns.data.removeSite", { site: g.site })}
@@ -202,7 +202,7 @@ function Cookies({ explore }: { explore: Explore }) {
                           </p>
                         </div>
                         <Button
-                          variant="ghost"
+                          variant="outline"
                           size="sm"
                           data-remove
                           aria-label={x.t("signIns.data.removeCookie", { name: c.name })}

@@ -1,0 +1,150 @@
+# The release build's keyless dry run (the release gate's), until the
+# history rewrite moves it to GitHub's release.yml, which signs with keys
+# that live only in GitHub's environments:
+# every package a release lists, built from the dispatched commit on each
+# OS's runner, unsigned, with no key on this Forgejo, its files
+# waiting as attachments of a draft release, `release-build-<run number>`,
+# for the gate runner to download and delete (scripts/release-build.ts says
+# what goes there).  It never tags and never publishes.  The gate dispatches
+# it with a commit as its ref, never a branch, so the files are that
+# commit's.  Each runner's sums stay apart on the draft (`SHA256SUMS.<os>`),
+# which the gate merges: Forgejo (15.0.11) serves a draft's files to no job,
+# since its attachment route checks an Actions token without the job's own
+# access, so GitHub's `sums` job can't run here.  The macOS job runs only while the
+# Mac's runner loop runs; `without_mac` leaves it out, for a dry run while
+# that runner is down.  The Windows packages carry the shell's native
+# module (a Windows-only addon that holds a shutdown until the daemon
+# drains), which the `session` job builds on Linux, the one runner with
+# Rust and MinGW and the crates Cargo.lock names, and hands the Windows
+# build as an artifact of the run (scripts/ci-artifact.ts).  A matrix's
+# jobs share their `needs`, so a module that doesn't build fails only the
+# Windows build, which can't get it; the others go on.
+# No `uses:` actions, as in check.yml.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The version the packages are built as, x.y.z"
+        required: true
+      feed:
+        description: "The feed every package names; empty: one no one serves"
+        required: false
+        default: ""
+      test_feed:
+        description: "Also build every package naming this feed, for the gate's update answers (optional)"
+        required: false
+        default: ""
+      without_mac:
+        description: "yes: a dry run's build with no Mac job, while the Mac's runner is down; the gate records the Mac skipped (optional)"
+        required: false
+        default: ""
+jobs:
+  draft:
+    runs-on: docker
+    timeout-minutes: 5
+    outputs:
+      id: ${{ steps.draft.outputs.id }}
+      include: ${{ steps.matrix.outputs.include }}
+    steps:
+      # The build's matrix, as this job's output: a job skipped by its `if`
+      # still waits for a runner of its kind (check.yml's plan).
+      - name: matrix
+        id: matrix
+        env:
+          WITHOUT_MAC: ${{ inputs.without_mac }}
+        run: |
+          runners='{"runner":"docker"},{"runner":"windows"}'
+          [ "$WITHOUT_MAC" = yes ] || runners="$runners,{\"runner\":\"macos\"}"
+          echo "include=[$runners]" >>"$GITHUB_OUTPUT"
+      - name: checkout
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q src
+          git -C src remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git -C src -c http.extraHeader="Authorization: Basic $(printf 'x:%s' "$TOKEN" | base64 | tr -d '\n')" \
+            fetch -q --depth 1 origin "$GITHUB_SHA"
+          git -C src checkout -q --detach FETCH_HEAD
+      - name: draft
+        id: draft
+        working-directory: src
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/release-build.ts draft
+  session:
+    runs-on: docker
+    timeout-minutes: 15
+    steps:
+      - name: checkout
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q src
+          git -C src remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git -C src -c http.extraHeader="Authorization: Basic $(printf 'x:%s' "$TOKEN" | base64 | tr -d '\n')" \
+            fetch -q --depth 1 origin "$GITHUB_SHA"
+          git -C src checkout -q --detach FETCH_HEAD
+      # Names what's missing on an image without Rust, and uploads nothing.
+      - name: build
+        continue-on-error: true
+        working-directory: src
+        run: |
+          node packages/shell/native/build.ts "${RUNNER_TEMP:-/tmp}/session.node"
+          node scripts/ci-artifact.ts upload session-module "${RUNNER_TEMP:-/tmp}/session.node"
+  build:
+    needs: [draft, session]
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.draft.outputs.include) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: checkout
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q src
+          git -C src config core.autocrlf false
+          git -C src remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git -C src -c http.extraHeader="Authorization: Basic $(printf 'x:%s' "$TOKEN" | base64 | tr -d '\n')" \
+            fetch -q --depth 1 origin "$GITHUB_SHA"
+          git -C src checkout -q --detach FETCH_HEAD
+      - name: install
+        working-directory: src
+        run: bash scripts/ci-install.sh
+      # The Flatpak's build needs flatpak and Flathub's runtimes.
+      - name: flatpak
+        if: matrix.runner == 'docker'
+        working-directory: src
+        run: bash scripts/ci-flatpak.sh
+      - name: session
+        if: matrix.runner == 'windows'
+        working-directory: src
+        run: |
+          node scripts/ci-artifact.ts download session-module "${RUNNER_TEMP:-/tmp}/session.node" || {
+            echo "no native module to package: the session job's build says why" >&2
+            exit 1
+          }
+          echo "SESSION=${RUNNER_TEMP:-/tmp}/session.node" >>"$GITHUB_ENV"
+      - name: build
+        working-directory: src
+        # Through the environment, never pasted into the script: the inputs
+        # are data, whatever they hold.
+        env:
+          VERSION: ${{ inputs.version }}
+          FEED: ${{ inputs.feed }}
+          TEST_FEED: ${{ inputs.test_feed }}
+        run: |
+          node scripts/release-build.ts build --version "$VERSION" \
+            ${FEED:+--feed "$FEED"} ${TEST_FEED:+--test-feed "$TEST_FEED"} \
+            ${SESSION:+--session "$SESSION"} --out "${RUNNER_TEMP:-/tmp}/release"
+      - name: upload
+        working-directory: src
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ needs.draft.outputs.id }}
+        run: node scripts/release-build.ts upload "${RUNNER_TEMP:-/tmp}/release/draft"

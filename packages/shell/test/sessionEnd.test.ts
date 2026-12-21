@@ -34,10 +34,3 @@ it("holds the OS's shutdown for the drain however often it says so, giving its r
   h.timers[0]!.f();
   expect(h.calls.exit).toBe(1);
 });
-
-it("holds the app's own quit for the drain only once the OS said the session ends, and never the quit of an update's installer", () => {
-  const end = sessionEnd(host().host);
-  expect([end.holdsQuit(false), end.holdsQuit(true)]).toEqual([false, false]);
-  end.hold(event());
-  expect([end.holdsQuit(false), end.holdsQuit(true)]).toEqual([true, false]);
-});

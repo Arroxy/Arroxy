@@ -11,6 +11,7 @@ import { promisify } from "node:util";
 import { Effect } from "effect";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { ensure, stop } from "@arroxy/client/node/connect";
+import { reaped } from "@arroxy/dev/reaper";
 import { bundle } from "../package/bundle.ts";
 import { RELEASE_FEED } from "../package/config.ts";
 import { startDaemon } from "../src/daemon.ts";
@@ -23,6 +24,8 @@ let released = "";
 // `released` is staged as a release that names the shipping feed.
 beforeAll(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-bundle-"));
+  // The daemon a test starts here ends with this process however it ends.
+  reaped(dir);
   const checkout = path.join(dir, "checkout");
   app = path.join(checkout, "out", "app");
   // Three folders above every bundled file, `dist/chunks/` included.

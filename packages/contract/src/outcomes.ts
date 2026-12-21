@@ -12,6 +12,8 @@ import {
   NoticeId,
   PausedBy,
   Progress,
+  ResultState,
+  SiteKey,
   Stamp,
   StepId,
 } from "./base.ts";
@@ -78,14 +80,30 @@ export const Slot = annotate(
         // the person said yes, the size they were shown, the action's `size`
         // or a `size_unconfirmed` skip's (`SizeOk`).
         sizeOk: "A yes to the number of downloads the action's size gives",
+        // An add's Download: how many entries each list it takes keeps.
+        howMany: "How many entries each list keeps, its first: a number, or all",
         // The choices of the action's `changes` to leave out; the
         // core pre-writes exactly the rows marked `leftOut`.
         omit: "A subset of the listed choices, those to leave out",
         name: "A name",
+        // An action on a result: the call's `choices`, the action's own
+        // already in it; a dialog fills the rest, after `plan` previews them.
+        choices: "The choices the action makes, to add to",
+        // A feedback send's parts (writes.ts, `FeedbackSend`).
+        message: "The person's words, which a report needs",
+        contact:
+          "How the maintainers may reach the person; as written, the contact the record shows, if any; empty sends none",
+        diagnostics:
+          "false sends no diagnostics; as written, the diagnostics the record shows go with the report",
+        images: "Screenshots, each a base64 WebP within the record's images limits",
       }),
     ),
     prompt: opt(Schema.Int), // for an answer: the prompt's index in the question
     suggested: opt(coded("SuggestionCode", suggestions, SuggestionCode)),
+    // For `choices`: the choices this action is about, which a client offers
+    // first, in this order; every other choice that fits the result stays
+    // one step away.
+    keys: opt(arr(ChoiceKey)),
   }),
   { identifier: "Slot" },
 );
@@ -129,6 +147,11 @@ export const ChoiceChange = annotate(
 // the set's records it applies to, with the ref that lists them, which its
 // call writes to.  A download's Resume its add has it too: how many of the
 // add's downloads that call lets go, with the ref that lists them.
+// `leftOut`: on a set's Retry, Check again or Download again, how many of the
+// set's tasks it leaves out because another remake of their result hasn't ended
+// (`remake_underway`), with the ref that lists them; absent when it leaves out
+// none.  Such an action is listed, `unavailable` as `being_made` and with a
+// `reach` of 0, when every task it would reach is left out.
 // `confirm`: the call deletes and reaches more than one task, so it comes
 // only on an action marked `deletes`.  `deletes`: the call deletes
 // something that can't come back, such as a download's unfinished files,
@@ -142,10 +165,25 @@ export const Action = annotate(
     call: opt(opaque(Call)),
     slots: opt(arr(Slot)),
     reach: opt(Tally),
+    leftOut: opt(Tally),
     size: opt(Size),
     confirm: opt(Yes),
     deletes: opt(Yes),
     changes: opt(arr(ChoiceChange)),
+    // On a result's action: what the core would make of it as listed, a copy
+    // beside the file or the file remade in place; `plan` answers it again
+    // for the choices a dialog adds (plan.ts, `outcome`).
+    outcome: opt(
+      enumOf("ActionSort", {
+        copy: "A copy made beside the file",
+        in_place: "The file remade in place, the old one sent to the trash",
+      }),
+    ),
+    // On a result's action: the file's state that keeps it from acting now.
+    // The result's own actions (Find it) are its fixes.  On a remake task's
+    // Retry, Check again or Download again, or a fix of its failure that runs it again: `being_made`, while another remake of its
+    // result hasn't ended; on a set's one of them, when that leaves it nothing to reach.
+    unavailable: opt(ResultState),
   }),
   { identifier: "Action" },
 );
@@ -222,7 +260,8 @@ export const Hold = annotate(
 
 // Why a task isn't moving: the first of an open question, its want, the hold
 // its first waiting step last got (a required output's before an extra's),
-// and that step's turn.  Each says who moves it next and its cause; a held
+// and that step's turn; or, with a look-up running, that its site has gone
+// quiet.  Each says who moves it next and its cause; a held
 // wait says them once, in its hold.  A pause is moved by a person too, so
 // "what needs me?" is the task's own `needsPerson`, not `movedBy`.
 export const Wait = annotate(
@@ -257,6 +296,20 @@ export const Wait = annotate(
       // card: how many conversions run or wait for it ahead of this one;
       // absent when none does, and on any other hold.
       ahead: opt(Schema.Int),
+    }),
+    // A look-up running whose site has stopped answering it: its tool has
+    // said nothing since `since`, well past the spacing it keeps and any
+    // wait it announced (core, sites.ts, "A probe's ceilings"), so it is a
+    // stalled listing, never a slow site that still answers.  It goes on
+    // by itself when the site answers again, else the look-up is stopped
+    // and tried again later, as a hold says.
+    tagged("quiet", {
+      message: SiteText,
+      movedBy: lit("ArroxyMoves", "arroxy", "Goes on by itself"),
+      cause: lit("NetworkCause", "network", "The route or the connection"),
+      step: StepId,
+      site: SiteKey,
+      since: Instant,
     }),
     // `position` is filled on `get` only, never sent as an event, so one
     // step starting doesn't move 10,000 records.

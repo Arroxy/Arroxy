@@ -35,13 +35,3 @@ it("README's What's coming lists each stage's entries as the app's Coming group 
   }));
   expect(listed).toEqual(app);
 });
-
-it("every entry of the Coming group has its words, and each stage its line", () => {
-  for (const { id } of COMING)
-    for (const part of ["name", "heading", "body", "point1", "point2"])
-      expect(i18n.exists(`coming.${id}.${part}`, { lng: "en" }), `${id}.${part}`).toBe(true);
-  for (const stage of STAGES) {
-    expect(i18n.exists(`coming.line.${stage}`, { lng: "en" })).toBe(true);
-    expect(i18n.exists(`coming.also.${stage}`, { lng: "en" })).toBe(true);
-  }
-});

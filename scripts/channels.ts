@@ -90,7 +90,10 @@ export const scoopManifest = (
  * the updater drains the daemon first, so no download is lost, while
  * Homebrew would replace the app under a running daemon.  `zap` names the
  * folders the app and old Arroxy keep (`dataFolder.ts`, `identity.ts`)
- * and its updater's (`updater.ts`, Squirrel's ShipIt).
+ * and its updater's (`updater.ts`, Squirrel's ShipIt).  `binary` links the
+ * bundle's own `arroxy` command (packages/shell/package/arroxy.sh) into
+ * Homebrew's bin folder, so a terminal and an agent have it before the app
+ * ever opens; uninstalling the cask takes the link away.
  */
 export const homebrewCask = (r: Published): string => `cask "arroxy" do
   version "${r.version}"
@@ -113,6 +116,7 @@ export const homebrewCask = (r: Published): string => `cask "arroxy" do
   depends_on macos: :ventura
 
   app "Arroxy.app"
+  binary "#{appdir}/Arroxy.app/Contents/Resources/arroxy"
 
   zap trash: [
     "~/Library/Application Support/Arroxy",

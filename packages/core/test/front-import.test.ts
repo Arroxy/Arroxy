@@ -11,6 +11,8 @@ import { describe, expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { openDatabase } from "../src/db.ts";
 import { makeFront } from "../src/front.ts";
+import { makeVotes } from "../src/votes.ts";
+import type { Feedback } from "../src/feedback.ts";
 import type { GoBackStep } from "../src/go-back.ts";
 import type { ReleaseNotes } from "../src/release-notes.ts";
 import type { ImportQuestion } from "../src/host.ts";
@@ -54,6 +56,9 @@ const question: ImportQuestion = {
 // changed.
 const harness = (state: {
   open: "not_asked" | "asking" | "answered";
+  question?: ImportQuestion;
+  // The languages the core's votes went for; none where it takes no votes.
+  voted?: ReadonlyArray<string>;
   goBack?: { steps: ReadonlyArray<GoBackStep>; startsAtLogin: boolean };
   notes?: (language: string | undefined) => {
     language: string;
@@ -67,7 +72,8 @@ const harness = (state: {
     );
     const db = yield* openDatabase(dir, 1, () => Effect.void);
     if (db._tag !== "open") return yield* Effect.die(db.failure);
-    const answers: Array<Obj> = [];
+    const hub = yield* makeHub;
+    const answers: Array<unknown> = [];
     const took: Array<string> = [];
     const told = (what: string) => Effect.sync(() => void took.push(what));
     const front = makeFront({
@@ -83,7 +89,19 @@ const harness = (state: {
         profileKeys: () => Effect.succeed([]),
       } as unknown as Settings,
       signIns: {} as SignIns,
-      hub: yield* makeHub,
+      hub,
+      // A fixed list of the languages a build has words for, so no release that adds one moves these.
+      votes: makeVotes({
+        feedback: () =>
+          state.voted === undefined
+            ? undefined
+            : ({
+                voted: () => Effect.succeed({ features: [], languages: state.voted ?? [] }),
+              } as unknown as Feedback),
+        hub,
+        languages: ["en", "de", "pt-BR", "zh-Hans"],
+        devicesChanged: Effect.void,
+      }),
       startId: "s",
       app: "1.2.3",
       contract: 1,
@@ -91,6 +109,7 @@ const harness = (state: {
       home: "/home/u",
       sites: rules.names,
       popular: rules.popular,
+      recognize: rules.recognize,
       tools: () => [],
       retryTool: () => Effect.void,
       found: () => [],
@@ -103,7 +122,9 @@ const harness = (state: {
       ...(state.goBack === undefined ? {} : { goBack: Effect.succeed(state.goBack) }),
       upgradeImport: {
         state: Effect.sync(() => state.open),
-        question: Effect.sync(() => (state.open === "asking" ? question : undefined)),
+        question: Effect.sync(() =>
+          state.open === "asking" ? (state.question ?? question) : undefined,
+        ),
         answer: (ticked) =>
           Effect.sync(() => {
             if (state.open !== "asking") return state.open;
@@ -122,6 +143,11 @@ const harness = (state: {
       settingsChanged: told("settings"),
       signInSourceChanged: told("signIns"),
       thumbnail: () => Effect.succeed({ _tag: "absent" }),
+      page: () => Effect.succeed({ _tag: "none", reason: "no_page" }),
+      comments: () => Effect.succeed({ _tag: "none" }),
+      suggestions: () => Effect.succeed({ _tag: "none" }),
+      feed: () => Effect.succeed({ rows: [], gone: [], newlyGone: [] }),
+      newestUpload: () => Effect.succeed(undefined),
       results: {} as never,
       snapshot: db.snapshot,
     });
@@ -135,42 +161,87 @@ const harness = (state: {
 const all = { groups: ["network"], profiles: ["3f6c2a9e"] };
 
 describe("the import record", () => {
-  it.effect(
-    "is absent with no question open, and while one is shows it with Start fresh, whose call answers with nothing ticked",
-    () =>
+  it.effect("says on old Arroxy's language that a vote for it went, once one did", () =>
+    Effect.gen(function* () {
+      const line = (voted: ReadonlyArray<string>) =>
+        Effect.gen(function* () {
+          const h = yield* harness({
+            open: "asking",
+            voted,
+            question: {
+              ...question,
+              groups: [
+                {
+                  group: "preferences",
+                  changes: [{ on: "device", key: "language", value: "hu-HU" }],
+                  left: [],
+                },
+              ],
+            },
+          });
+          return (yield* h.call("get", { ref: { _tag: "import" } }))["groups"][0]["changes"][0];
+        });
+      expect(yield* line(["hu"])).toMatchObject({ lacking: "hu", asked: true });
+      const before = yield* line([]);
+      expect(before).toMatchObject({ lacking: "hu" });
+      expect(before).not.toHaveProperty("asked");
+    }),
+  );
+
+  // The preview's language line and its Ask for the language read this, so
+  // no client decides whether Arroxy has words for old Arroxy's language.
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+  it.effect.each([
+    { value: "hu-HU", lacking: "hu" },
+    { value: "vi-VN", lacking: "vi" },
+    { value: "pt-PT", lacking: undefined },
+    { value: "", lacking: undefined },
+  ])(
+    "names on the language old Arroxy had the language Arroxy has no words for, as a device's record names it: $value",
+    ({ value, lacking }) =>
       Effect.gen(function* () {
-        const none = yield* harness({ open: "not_asked" });
-        expect((yield* none.call("get", { ref: { _tag: "import" } }))["_tag"]).toBe("absent");
-        const h = yield* harness({ open: "asking" });
+        const h = yield* harness({
+          open: "asking",
+          question: {
+            ...question,
+            groups: [
+              {
+                group: "preferences",
+                changes: [
+                  { on: "device", key: "language", value },
+                  { on: "device", key: "theme", value: "pl" },
+                ],
+                left: [],
+              },
+            ],
+          },
+        });
         const r = yield* h.call("get", { ref: { _tag: "import" } });
-        expect(r).toMatchObject({ _tag: "import", ...question });
-        const fresh = (r["actions"] as ReadonlyArray<Obj>).find((a) => a["code"] === "start_fresh");
-        const { _tag, ...payload } = (fresh?.["call"] ?? {}) as Obj;
-        const sent = yield* h.call(_tag, payload);
-        expect(sent["results"][0]["outcome"]).toBe("changed");
-        expect(h.answers).toEqual([{ groups: [], profiles: [] }]);
+        const [language, theme] = r["groups"][0]["changes"];
+        expect(language["lacking"]).toBe(lacking);
+        expect(theme).not.toHaveProperty("lacking");
       }),
   );
 
   it.effect(
-    "an answer reaches the modules that read what it ticked once it is written, and none when it is refused",
+    "is absent with no question open, and while one is shows it with Bring over everything and Start fresh, whose calls answer with everything and with nothing ticked",
     () =>
       Effect.gen(function* () {
-        const h = yield* harness({ open: "asking" });
-        yield* h.answer(all);
-        // The network group moves the route; no sign-in source was ticked.
-        expect(h.took.toSorted()).toEqual(["route", "settings", "tasks"]);
-        const again = yield* h.answer(all);
-        expect(again["results"][0]).toMatchObject({
-          outcome: "refused",
-          skipped: [{ code: "import_answered" }],
-        });
-        expect(h.took).toHaveLength(3);
-        // A sign-in source ticked moves the sign-ins; no route was.
-        const signIn = yield* harness({ open: "asking" });
-        yield* signIn.answer({ groups: ["sign_in"], profiles: [] });
-        expect(signIn.took.toSorted()).toEqual(["settings", "signIns", "tasks"]);
-        expect(h.answers).toEqual([all]);
+        const none = yield* harness({ open: "not_asked" });
+        expect((yield* none.call("get", { ref: { _tag: "import" } }))["_tag"]).toBe("absent");
+        const answerBy = (code: string) =>
+          Effect.gen(function* () {
+            const h = yield* harness({ open: "asking" });
+            const r = yield* h.call("get", { ref: { _tag: "import" } });
+            expect(r).toMatchObject({ _tag: "import", ...question });
+            const action = (r["actions"] as ReadonlyArray<Obj>).find((a) => a["code"] === code);
+            const { _tag, ...payload } = (action?.["call"] ?? {}) as Obj;
+            const sent = yield* h.call(_tag, payload);
+            expect(sent["results"][0]["outcome"]).toBe("changed");
+            return h.answers;
+          });
+        expect(yield* answerBy("bring_over_everything")).toEqual(["everything"]);
+        expect(yield* answerBy("start_fresh")).toEqual([{ groups: [], profiles: [] }]);
       }),
   );
 

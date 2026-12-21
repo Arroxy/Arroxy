@@ -11,6 +11,7 @@ import type { Obj, Scenario } from "../build.ts";
 export const pasted: Scenario = {
   about:
     "a paste of a video, a playlist and a removed video, looked up and waiting for its Download, the removed one failed",
+  window: true,
   build: (ctx) =>
     Effect.gen(function* () {
       const inputs = [

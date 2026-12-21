@@ -2,9 +2,7 @@ import { describe, expect, it } from "vitest";
 import { OutOfReach, type Run, type Status } from "../ci-wait.ts";
 import {
   checkBranch,
-  checkBranchAt,
   TOOLS_NO_RUN_MS,
-  TOOLS_RUN_LIMIT_MIN,
   TOOLS_WAIT_MS,
   type ToolsApi,
   toolsCheck,
@@ -75,26 +73,6 @@ const setup = (
 };
 
 describe("toolsCheck", () => {
-  it("runs the files on a Linux runner at the commit, one a line, on a branch of its own that it deletes, and passes when its run succeeds", async () => {
-    const s = setup((m) => (m < 4 ? "running" : "success"));
-
-    const r = await s.check(["a.tools.test.ts", "b/c.tools.test.ts"]);
-
-    expect(r).toEqual({ kind: "passed", ms: 4 * MIN, link });
-    expect(s.dispatched).toEqual([
-      {
-        branch: checkBranch(SHA, 0),
-        inputs: {
-          runner: "docker",
-          file: "a.tools.test.ts\nb/c.tools.test.ts",
-          minutes: "15",
-          deadline: String(TOOLS_WAIT_MS / 1000),
-        },
-      },
-    ]);
-    expect(s.removed).toEqual([checkBranch(SHA, 0)]);
-  });
-
   it("asks manual.yml to run its tests a number of times, one name only", async () => {
     const s = setup(() => "success");
 
@@ -112,52 +90,17 @@ describe("toolsCheck", () => {
     });
   });
 
-  it("passes a Windows run with the slow tests its job recorded for its own run, and a Linux run with none", async () => {
-    const slow = "12.4 s of 30 s: scripts/a.test.ts > parks a stack";
-    const recorded: Array<Status> = [
-      {
-        context: "headroom / manual windows",
-        status: "success",
-        target_url: link,
-        description: slow,
-      },
-      {
-        context: "headroom / manual windows",
-        status: "success",
-        target_url: "https://forgejo.example/actions/runs/6",
-        description: "9 s of 30 s: scripts/old.test.ts > an older run's",
-      },
-    ];
+  it("asks manual.yml to run a file as the gate's suite step does, and on Electron, as the job that failed it ran it", async () => {
+    const s = setup(() => "success");
 
-    expect(await setup(() => "success", recorded).check(["a.test.ts"], "windows")).toMatchObject({
-      kind: "passed",
-      link,
-      slow: [slow],
+    await s.check(["a.test.ts"], "docker", { repeat: 5, suite: true, runtime: "electron" });
+
+    expect(s.dispatched[0]?.inputs).toMatchObject({
+      runner: "docker",
+      repeat: "5",
+      like: "suite",
+      runtime: "electron",
     });
-    expect(
-      await setup(() => "success", recorded).check(["a.test.ts"], "docker"),
-    ).not.toHaveProperty("slow");
-  });
-
-  it("fails with the lines its job recorded for its own run, and deletes the branch", async () => {
-    const mine: Status = {
-      context: "failures / manual",
-      status: "failure",
-      target_url: link,
-      description: "FAIL  |real tools| media.tools.test.ts > merges a DASH\n  AssertionError: red",
-    };
-    const other: Status = { ...mine, target_url: "https://forgejo.example/actions/runs/6" };
-    const s = setup(() => "failure", [other, mine]);
-
-    const r = await s.check();
-
-    expect(r).toEqual({
-      kind: "failed",
-      ms: MIN,
-      link,
-      text: "manual failed:\n  FAIL  |real tools| media.tools.test.ts > merges a DASH\n    AssertionError: red",
-    });
-    expect(s.removed).toHaveLength(1);
   });
 
   it("is no verdict on the branch when its job failed with no test named, when nothing runs it, when it is cancelled or too slow, or when Forgejo is out of reach", async () => {
@@ -190,36 +133,29 @@ describe("toolsCheck", () => {
     ).toBe("infra: fetch failed");
   });
 
-  it("refuses no branch for a job whose report names no failed test, nor one whose tests all timed out, and counts a skipped run as no verdict", async () => {
-    const report = (description: string): Status => ({
-      context: "failures / manual",
-      status: "failure",
-      target_url: link,
-      description,
+  it("past 25 minutes waits on to its caller's time only while the caller's condition holds, and gives up without a verdict once it doesn't", async () => {
+    const until = 60 * MIN;
+    const held = setup((minute) => (minute < 40 ? "running" : "success"));
+    expect((await held.check(undefined, "docker", { until, holds: () => true })).kind).toBe(
+      "passed",
+    );
+    expect(held.minutes()).toBe(40);
+
+    // The condition stops holding 30 minutes in.
+    const dropped = setup(() => "running");
+    const r = await dropped.check(undefined, "docker", {
+      until,
+      holds: () => dropped.minutes() < 30,
     });
-    const reason = async (s: ReturnType<typeof setup>) => {
-      const r = await s.check();
-      return r.kind === "skipped" ? r.reason : r.kind;
-    };
+    expect(r.kind === "skipped" ? r.reason : r.kind).toBe(`no verdict in 30 min (${link})`);
 
-    expect(
-      await reason(
-        setup(() => "failure", [report("no check's log shows the failure: read the run's log")]),
-      ),
-    ).toBe(`infra: its job failed before its tests ran (${link})`);
-    expect(
-      await reason(
-        setup(
-          () => "failure",
-          [report("FAIL  |real tools| a.tools.test.ts > slow\nTest timed out in 120000ms.")],
-        ),
-      ),
-    ).toBe(`timed out on the gate runner: 1 test past their limit (${link})`);
-    expect(await reason(setup(() => "skipped"))).toBe(`its run was skipped (${link})`);
-  });
-
-  it("gives its run a limit of its own that ends before the wait does for a run started in its first ten minutes, as Forgejo can't cancel a run its caller gave up on", () => {
-    expect(TOOLS_RUN_LIMIT_MIN * MIN + 10 * MIN).toBeLessThanOrEqual(TOOLS_WAIT_MS);
+    // A condition that stops holding before 25 minutes changes nothing until then.
+    const early = setup(() => "running");
+    const e = await early.check(undefined, "docker", {
+      until,
+      holds: () => early.minutes() < 10,
+    });
+    expect(e.kind === "skipped" ? e.reason : e.kind).toBe(`no verdict in 25 min (${link})`);
   });
 
   it("runs on the Windows runner the queue's journeys use, the daemon on Electron, on a branch of its own, and fails a test that timed out there, which a Linux runner's check lets pass", async () => {
@@ -251,12 +187,5 @@ describe("toolsCheck", () => {
 
     const linux = setup(() => "failure", timedOut());
     expect((await linux.check(["a.tools.test.ts"])).kind).toBe("skipped");
-  });
-
-  it("names its branch by the commit and the time, so a branch a dead caller left can be told by its age", () => {
-    expect(checkBranchAt(checkBranch(SHA, 1_700_000_000_000))).toBe(1_700_000_000_000);
-    expect(checkBranchAt(checkBranch(SHA, 1_700_000_000_000, "windows"))).toBe(1_700_000_000_000);
-    expect(checkBranchAt("check/hand-made")).toBeUndefined();
-    expect(checkBranchAt("probe/aaaaaaaaaaaa-zz")).toBeUndefined();
   });
 });

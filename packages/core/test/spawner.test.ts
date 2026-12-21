@@ -438,32 +438,18 @@ describe("the spawner", () => {
         ended.kill();
         yield* Deferred.await(ended.ended);
         // The rest recorded by hand.  The stranger got the PID of a tool that
-        // started four seconds before it, the next runs another file, and the
-        // last two were recorded by older cores: the OS's raw token, and a
-        // token still pending.
+        // started four seconds before it, and the next runs another file.
         const before = Date.now();
         const stranger = start();
         const elsewhere = start();
-        const older = start();
-        const pending = start();
         const at = `${before}..${Date.now()}`;
         const image = fs.realpathSync.native(process.execPath);
-        // Hand-written, as older cores kept the OS's raw token on each OS:
-        // /proc's field 22, `ToFileTimeUtc()` and `ps -o lstart`.
-        const token =
-          process.platform === "linux"
-            ? "4815162"
-            : isWindows
-              ? "134385244412463310"
-              : "Sat Nov  7 13:26:09 2026";
         yield* sql`INSERT INTO host_processes (pid, started_at, image, scope) VALUES
         (${ended.pid}, ${at}, ${image}, 'task:a'),
         (${stranger.pid}, ${`${before - 4_000}..${before - 4_000}`}, ${image}, 'task:b'),
-        (${elsewhere.pid}, ${at}, ${path.join(path.dirname(image), "other")}, 'task:c'),
-        (${older.pid}, ${token}, ${image}, 'task:d'),
-        (${pending.pid}, ${"pending:3f0c"}, ${image}, 'task:e')`;
+        (${elsewhere.pid}, ${at}, ${path.join(path.dirname(image), "other")}, 'task:c')`;
         const reading = yield* Effect.promise(() =>
-          startsOf([stranger.pid, elsewhere.pid, older.pid, pending.pid].map((p) => p!)),
+          startsOf([stranger.pid, elsewhere.pid].map((p) => p!)),
         );
         const seenOf = (p: number | undefined) => {
           const x = reading.get(p!)!;
@@ -483,19 +469,12 @@ describe("the spawner", () => {
               seen: seenOf(stranger.pid),
             },
             { scope: "task:c", why: "other_file", recorded: at, seen: seenOf(elsewhere.pid) },
-            { scope: "task:d", why: "other_start", recorded: token, seen: seenOf(older.pid) },
-            {
-              scope: "task:e",
-              why: "other_start",
-              recorded: "pending:3f0c",
-              seen: seenOf(pending.pid),
-            },
           ],
         });
         // SIGKILL, or on Windows taskkill, which leaves exit code 1.
         expect(yield* leftover.exit).toBe(isWindows ? 1 : 128 + os.constants.signals.SIGKILL);
         // Had any been killed, the reap would have reached it before its SIGTERM.
-        for (const p of [stranger, elsewhere, older, pending]) {
+        for (const p of [stranger, elsewhere]) {
           p.kill();
           expect(yield* Deferred.await(p.ended)).toMatchObject({ signal: "SIGTERM" });
         }

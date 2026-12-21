@@ -11,7 +11,8 @@ import * as path from "node:path";
 /**
  * What starting the system's opener needs: `start` hands `target`, a file,
  * to the computer's own opener (`open`, `xdg-open`, Windows' shell) and
- * rejects when no app takes it or none could be started; `reveal` shows
+ * rejects when no app takes it (`NotTaken`), when the computer has no display
+ * to open it on (`NoDisplay`), or when none could be started; `reveal` shows
  * `target`, a file or a folder, in the computer's file manager, selecting it
  * where the manager can, and never runs it, whatever its kind.
  * `systemOpener` is the real one, a test's is a stand-in.
@@ -31,6 +32,16 @@ export interface Opener {
    */
   readonly typeOf?: (target: string) => Promise<string>;
 }
+
+/** There is no display to open a file on, as on a Linux server. */
+export class NoDisplay extends Error {
+  constructor() {
+    super("This computer has no display to open it on");
+  }
+}
+
+/** The opener ran and said no app took the file, by its exit code. */
+export class NotTaken extends Error {}
 
 /** A command line for the computer's opener. */
 export interface Launch {
@@ -84,7 +95,7 @@ export const launchFor = (
         };
   }
   if ((env["DISPLAY"] ?? "") === "" && (env["WAYLAND_DISPLAY"] ?? "") === "")
-    return new Error("This computer has no display to open it on");
+    return new NoDisplay();
   return {
     command: "xdg-open",
     args: [verb === "reveal" ? path.dirname(target) : target],
@@ -116,7 +127,7 @@ export const runLaunch = (launch: Launch | Error): Promise<void> =>
         child.once("close", (code) => {
           clearTimeout(timer);
           if (code === 0 || !launch.reads) resolve();
-          else reject(new Error(`${launch.command} exited ${code}`));
+          else reject(new NotTaken(`${launch.command} exited ${code}`));
         });
       });
 
@@ -243,12 +254,20 @@ export const inertOpener: Opener = {
 
 /**
  * What `openFile` did: `opened` in its app; `shown` revealed in its folder
- * instead, because the file is not a kind that only an app shows or plays
- * (or no app took it); `missing` nothing is there; `refused` a path this
- * computer may not look up; `failed` neither the opener nor the file manager
- * could be started, such as on a Linux computer with no display.
+ * instead, because the file is not a kind that only an app shows or plays;
+ * `no_app` revealed instead, because no app took it; `missing` nothing is
+ * there; `refused` a path this computer may not look up; `no_display` there
+ * is no display to open or show it on, as on a Linux server; `failed`
+ * neither the opener nor the file manager could be started.
  */
-export type Opened = "opened" | "shown" | "missing" | "refused" | "failed";
+export type Opened =
+  | "opened"
+  | "shown"
+  | "no_app"
+  | "missing"
+  | "refused"
+  | "no_display"
+  | "failed";
 
 // The path a client gave, as one this computer looks up: absolute, with a
 // leading `~` at this user's home (the core's user).  Never a network path,
@@ -342,20 +361,23 @@ export const openFile = async (given: unknown, to: Opener): Promise<Opened> => {
     return "missing";
   }
   if (localPath(real) === undefined) return "refused";
+  let notTaken = false;
   if (isFile && viewOnly.has(path.extname(real).slice(1).toLowerCase())) {
     try {
       // A type that isn't only shown, or none, reveals the file below.
       if (to.typeOf !== undefined && !isShown(await to.typeOf(real))) throw new Error("type");
       await to.start(real);
       return "opened";
-    } catch {
+    } catch (e) {
+      if (e instanceof NoDisplay) return "no_display";
+      notTaken = e instanceof NotTaken;
       // Revealed below.
     }
   }
   try {
     await to.reveal(file);
-    return "shown";
-  } catch {
-    return "failed";
+    return notTaken ? "no_app" : "shown";
+  } catch (e) {
+    return e instanceof NoDisplay ? "no_display" : "failed";
   }
 };

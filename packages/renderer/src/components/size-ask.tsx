@@ -39,25 +39,28 @@ type Ask = {
 /** The yes a size asks, in the window's words: its question, and why Arroxy asks. */
 function useSizeText() {
   const x = useText();
-  return (s: Size, about?: string, list?: string, alert?: boolean) => ({
-    title:
-      list && s.count !== undefined
-        ? x.t(alert ? "size.listRow" : "size.listTitle", {
-            count: s.count,
-            entryWord: list,
-          })
-        : about
-          ? s.count === undefined
-            ? x.t("size.unknownFrom", { about })
-            : x.t(s.known ? "size.knownFrom" : "size.upToFrom", { count: s.count, about })
-          : s.count === undefined
-            ? x.t("size.unknown")
-            : x.t(s.known ? "size.known" : "size.upTo", { count: s.count }),
-    why:
-      list && s.count !== undefined
-        ? undefined
-        : x.t(s.count === undefined ? "size.notCounted" : "size.many"),
-  });
+  return (s: Size, about?: string, list?: string, alert?: boolean) => {
+    // What the yes does, as the core says (`Size.paused`): start them, or add them paused.
+    const k = s.paused ? ("size.paused." as const) : ("size." as const);
+    return {
+      title:
+        list && s.count !== undefined
+          ? alert
+            ? x.t("size.listRow", { count: s.count, entryWord: list })
+            : x.t(`${k}listTitle`, { count: s.count, entryWord: list })
+          : about
+            ? s.count === undefined
+              ? x.t(`${k}unknownFrom`, { about })
+              : x.t(s.known ? `${k}knownFrom` : `${k}upToFrom`, { count: s.count, about })
+            : s.count === undefined
+              ? x.t(`${k}unknown`)
+              : x.t(s.known ? `${k}known` : `${k}upTo`, { count: s.count }),
+      why:
+        list && s.count !== undefined
+          ? undefined
+          : x.t(s.count === undefined ? `${k}notCounted` : `${k}many`),
+    };
+  };
 }
 
 /**
@@ -149,8 +152,8 @@ export function useSizeAsk({
         >
           {busy ? <Spinner aria-hidden className="size-3" /> : null}
           {list && size.count !== undefined
-            ? x.t("size.startAll", { count: size.count })
-            : x.t("size.yes")}
+            ? x.t(size.paused ? "size.paused.all" : "size.startAll", { count: size.count })
+            : x.t(size.paused ? "size.paused.yes" : "size.yes")}
         </Button>
         <Button
           size={button}

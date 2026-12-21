@@ -1,0 +1,1982 @@
+{
+  "shell": {
+    "menu": {
+      "about": "關於 {name}",
+      "settings": "設定…",
+      "quit": "結束 {name}",
+      "edit": "編輯",
+      "feedback": "意見回饋",
+      "whatsNew": "新功能"
+    },
+    "tray": {
+      "line": "{mode, select, paused {下載已暫停} idle {沒有正在下載的項目} other {{count, number} 個正在下載{progress, select, none {} estimate { · 約 {percent, number}%} other { · {percent, number}%}}}}{need, plural, =0 {} other { · # 個需要您處理}}",
+      "starting": "正在啟動…",
+      "updatingDatabase": "正在更新資料庫…",
+      "open": "開啟 Arroxy",
+      "downloadCopied": "下載複製的連結",
+      "quit": "結束 Arroxy",
+      "couldNot": "無法{label}",
+      "confirm": "要{action}嗎？",
+      "shortcutTakenTitle": "Arroxy 的快速鍵已被佔用",
+      "shortcutTaken": "{keys} 無法使用：可能有其他應用程式正在使用。請在「設定」中選擇其他按鍵。",
+      "testNotificationTitle": "通知已開啟",
+      "testNotificationBody": "當有下載需要您處理時，Arroxy 會在這裡通知您。"
+    },
+    "notice": {
+      "nothingAdded": "未加入任何項目",
+      "stillStarting": "Arroxy 仍在啟動中。請稍後再試。",
+      "noLinkTitle": "沒有可下載的連結",
+      "noLinkBody": "請複製連結，然後再試一次。",
+      "alreadySubscribed": "已訂閱",
+      "added": "{count, plural, other {已加入 # 個下載}}",
+      "manyNeedYou": "{count, plural, other {# 個下載需要您處理}}",
+      "openToSee": "請開啟 Arroxy 查看。",
+      "oneNeedsYou": "有一個下載需要您處理",
+      "appNeedsYou": "Arroxy 需要您處理"
+    },
+    "dialog": {
+      "cancel": "取消",
+      "quitTitle": "要結束 Arroxy 嗎？",
+      "quit": "結束"
+    },
+    "question": {
+      "restart": "重新啟動",
+      "forceStop": "強制停止",
+      "quit": "結束"
+    },
+    "core": {
+      "stoppedUnexpectedly": "Arroxy 的核心意外停止。",
+      "log": "其記錄檔為 {file}。",
+      "couldNotStart": "Arroxy 無法啟動。",
+      "newerRunning": "較新版本的 Arroxy 正在執行。請使用該版本。",
+      "newerFailed": "較新版本的 Arroxy 嘗試啟動 Arroxy 的核心，但核心無法啟動。請從該版本重新啟動。",
+      "notAnswering": "Arroxy 的核心沒有回應。"
+    },
+    "update": {
+      "notOffered": "已不再提供該更新",
+      "stopped": "更新的下載已停止",
+      "nothingToInstall": "沒有此應用程式可安裝的更新",
+      "noNewer": "沒有列出較新的版本",
+      "damaged": "下載的更新已損毀。請結束並重新開啟 Arroxy，然後按「安裝」重新下載。",
+      "coreNotRunning": "Arroxy 的核心未在執行",
+      "noToolInstall": "Arroxy 目前無法安裝 {tool}"
+    },
+    "explore": {
+      "saveImage": "另存圖片…",
+      "copyImageAddress": "複製圖片位址",
+      "copyLink": "複製連結",
+      "cannotDownload": "Arroxy 無法從此連結下載"
+    },
+    "quit": {
+      "shutdownReason": "Arroxy 正在暫停下載，以便下次繼續。",
+      "mayStop": "下載可能會停止，並在下次啟動時繼續"
+    },
+    "command": {
+      "gone": "Arroxy 已不在 {runtime}。請開啟 Arroxy 一次，讓 arroxy 指令重新指向它，或刪除 {file} 以移除此指令。",
+      "goneFolder": "Arroxy 已不在 {runtime}。請開啟 Arroxy 一次，讓 arroxy 指令重新指向它，或刪除資料夾 {folder} 以移除此指令。"
+    }
+  },
+  "notice": {
+    "browser_unreadable": "Arroxy 無法讀取 {browser} 的 Cookie",
+    "browser_locked": "在 Windows 上，Arroxy 無法讀取 {browser} 的登入資料",
+    "browser_not_shared": "Arroxy 的 Flatpak 無法讀取 {browser} 的登入資料。請在 Flatseal 中將 {files} 加入 Arroxy 的「Other files」並重新啟動 Arroxy，或執行以下指令後重新啟動：{command}",
+    "browser_keyring_not_shared": "Arroxy 的 Flatpak 無法讀取 {browser} 的登入資料。共用金鑰圈會讓 Arroxy 能存取其中儲存的所有機密資料，而不只是 {browser} 的。請在 Flatseal 中將 {files} 加入 Arroxy 的「Other files」，並將 org.freedesktop.secrets 加入其工作階段匯流排的「Talks」，然後重新啟動 Arroxy，或執行以下指令後重新啟動：{command}",
+    "duplicate": "此項目已存在，因此以重複項目結束",
+    "paste_downloading": "{known, select, true {正在下載 {count, number} 個} other {正在下載}}{leftOut, plural, =0 {} other { · 略過 # 個連結}}",
+    "kept_first": "{count, plural, =1 {已保留第一{entryWord, select, videos {部影片} tracks {首曲目} posts {則貼文} items {個項目} other {個項目}}} other {已保留前 # {entryWord, select, videos {部影片} tracks {首曲目} posts {則貼文} items {個項目} other {個項目}}}}",
+    "list_not_walked": "內含一個未展開的清單",
+    "sites_refused": "{count, plural, other {有 # {entryWord, select, videos {部影片} tracks {首曲目} posts {則貼文} items {個項目} other {個項目}}位於 Arroxy 不下載的網站}}",
+    "entries_unrecognized": "{count, plural, other {有 # {entryWord, select, videos {部影片} tracks {首曲目} posts {則貼文} items {個項目} other {個項目}}連往 Arroxy 不下載的頁面}}",
+    "nothing_kept": "{count, plural, other {沒有保留任何要下載的內容：{filters} 排除了 # {entryWord, select, videos {部影片} tracks {首曲目} posts {則貼文} items {個項目} other {個項目}}}}",
+    "entries_wrong_kind": "{count, plural, other {有 # {entryWord, select, videos {部影片} tracks {首曲目} posts {則貼文} items {個項目} other {個項目}}沒有{kind, select, as_served {媒體} video {影片} audio {音訊} picture {畫面} images {圖片} documents {文件} subtitles {字幕} transcript {音訊} other {{kind}}}部分，因此未下載}}",
+    "better_signed_in": "{what, select, quality {{site} 為已登入者提供更高品質的版本} original {{site} 為已登入者提供此內容的原始檔案} files {{site} 為已登入者提供此貼文的更多檔案} formats {{site} 為已登入者提供此內容的更多格式} other {{site} 為已登入者提供更多此內容}}",
+    "site_proof_missing": "未取得 {site} 的網站驗證權杖，仍繼續下載。可能缺少部分格式或字幕",
+    "formats_streamed_only": "{site} 以下載器目前還無法讀取的形式傳送部分格式，因此可能有所缺漏；請稍後再試",
+    "files_skipped": "{count, plural, =1 {已略過此貼文中 1 個 Arroxy 無法下載的檔案：{names}} other {已略過此貼文中 # 個 Arroxy 無法下載的檔案，包括：{names}}}",
+    "took_item": "此連結也指向一個清單；已只取該項目",
+    "not_honored": "沒有下載器能為此項目套用「{choice}」",
+    "container_forced": "已製作為 {container} 格式，以嵌入{kind, select, text {文字字幕} styled {含樣式的字幕} bitmap {圖像式字幕} other {{kind} 字幕}}",
+    "taken_as_served": "此項目沒有{kind, select, as_served {媒體} video {影片} audio {音訊} picture {畫面} images {圖片} documents {文件} subtitles {字幕} transcript {音訊} other {{kind}}}部分，因此 Arroxy 照原樣取得",
+    "wrong_kind": "清單本身的項目沒有{kind, select, as_served {媒體} video {影片} audio {音訊} picture {畫面} images {圖片} documents {文件} subtitles {字幕} transcript {音訊} other {{kind}}}部分",
+    "extra_not_made": "{output, select, media {未產生下載內容} subtitles {未產生字幕} thumbnail {未產生縮圖} description {未產生說明} metadata {未產生資訊檔} transcript {未產生轉錄稿} list_files {未產生清單本身的檔案} playlist {未產生播放清單檔案} other {{output}}}",
+    "name_taken": "已另存為 {name}：原名稱已被使用",
+    "output_missing": "{output, select, media {找不到下載內容，已重新產生} subtitles {找不到字幕，已重新產生} thumbnail {找不到縮圖，已重新產生} description {找不到說明，已重新產生} metadata {找不到資訊檔，已重新產生} transcript {找不到轉錄稿，已重新產生} list_files {找不到清單本身的檔案，已重新產生} playlist {找不到播放清單檔案，已重新產生} other {{output}}}",
+    "file_relocated": "在 {path} 找到：{by, select, id {同一個檔案，已在其磁碟機上移動} hash {內容相同} key {檔案中有 Arroxy 為此項目留下的標記} pick {由您選擇} other {{by}}}",
+    "file_differs": "此檔案與 Arroxy 產生的檔案不同",
+    "look_in_added": "Arroxy 現在會在 {folder} 中尋找已移動的檔案",
+    "rework_not_made": "{output, select, media {未重新產生下載內容} subtitles {未重新產生字幕} thumbnail {未重新產生縮圖} description {未重新產生說明} metadata {未重新產生資訊檔} transcript {未重新產生轉錄稿} list_files {未重新產生清單本身的檔案} playlist {未重新產生播放清單檔案} other {{output}}}",
+    "old_file_kept": "舊檔案仍在 {path}：無法移至垃圾桶",
+    "result_not_found": "找不到先前下載的檔案；正在重新下載",
+    "older_versions": "已讀取舊版的預設集或預設值",
+    "path_too_long": "{count, plural, other {# 個工作保留了原本的名稱，因為未超出長度限制}}",
+    "name_shortened": "名稱已縮短以符合長度限制：{name}",
+    "segments_missing": "未經剪輯即完成：沒有 SponsorBlock 片段",
+    "subtitles_missing": "沒有{languages}字幕",
+    "subtitles_not_embedded": "未嵌入字幕",
+    "track_dropped": "已略過一條{kind, select, text {文字} styled {含樣式} bitmap {圖像式} other {{kind}}}字幕軌：{container} 無法容納",
+    "subtitle_left_out": "未加入{language}字幕：{why, select, no_words {字幕中沒有文字} unreadable {無法讀取字幕} other {{why}}}",
+    "styles_dropped": "{language}字幕在 {container} 中失去了樣式",
+    "rename_suggested": "名稱已不再符合「{profile}」的設定",
+    "live_gap": "錄製內容缺少 {from} 到 {to} 的部分",
+    "live_gap_ahead": "{count, plural, other {暫停會使 # 個直播錄製內容出現中斷}}",
+    "part_gone": "其中一個部分已在網站上被移除",
+    "quality_below": "實際取得 {arrived}，低於所選的 {picked}",
+    "picture_converted": "已將畫面轉換為 {to, select, h264 {H.264，以便在任何地方播放} hevc {H.265} av1 {AV1} other {{to}}}：網站只以 {from} 提供此影片",
+    "encoder_fallback": "顯示卡無法轉換此影片，因此改由處理器轉換；花費的時間較長",
+    "picture_made_playable": "已將畫面轉換為固定影格速率和 8 位元色彩，讓所有應用程式都能播放",
+    "made_sdr": "已將 HDR 轉為 SDR：H.264 播放器無法顯示 HDR。色彩相近，但不完全相同",
+    "picture_made_8bit": "已將畫面製作為 8 位元：此 FFmpeg 的編碼器無法保留 10 位元",
+    "picture_made_8bit_sdr": "已將 HDR 轉為 8 位元 SDR：此 FFmpeg 的編碼器無法保留 10 位元。色彩相近，但不完全相同",
+    "picture_made_8bit_retagged": "已將 HDR 轉為 8 位元 SDR，但未轉換其色彩：此 FFmpeg 無法保留 10 位元，也無法轉換色彩，因此色彩看起來會偏淡",
+    "converted_larger": "已將畫面轉換為 {to, select, h264 {H.264} hevc {H.265} av1 {AV1} other {{to}}}：{after}，比網站已妥善壓縮的 {before} 下載檔案更大",
+    "converted_smaller": "已將畫面轉換為 {to, select, h264 {H.264} hevc {H.265} av1 {AV1} other {{to}}}：{after}，原本為 {before}",
+    "no_h264": "網站未提供此影片的 H.264 畫面，因此在某些電視上可能無法播放",
+    "container_may_not_play": "已製作為 {container}，並非所有應用程式都能播放；MP4 則到處都能播放",
+    "loudness_not_tagged": "無法將響度標籤加入此 {container} 檔案；檔案將以原有響度播放",
+    "not_split": "未依章節分割：保留的部分少於兩個章節",
+    "container_replaced": "已製作為 {used}：畫面必須重新編碼才能放入 {asked}",
+    "manifest_stale": "Arroxy 無法檢查是否有較新的工具",
+    "database_held": "另一個程式正佔用 Arroxy 的資料庫；釋放後下載就會繼續",
+    "tool_blocked": "這台電腦上有程式會將 {tool} 從 {path} 移除",
+    "tool_changed": "這台電腦上有程式不斷變更 {path} 中的 {tool}",
+    "tool_check_failed": "每次收到的 {tool} 都已損壞",
+    "no_tool_for_platform": "{tool} 沒有適用於這台電腦的版本",
+    "manifest_rejected": "Arroxy 拒絕了一項工具更新：{why, select, signature {其簽章不符} older {它比目前使用的版本還舊} expired {它已過期} other {{why}}}",
+    "seeding": "做種中：{problem, select, port_closed {正在下載的人無法連到這台電腦} tracker_error {追蹤器傳回錯誤} no_peers {還沒有人要求任何內容} disk_error {無法讀取檔案} other {{problem}}}",
+    "seeding_stopped": "移除其結果後已停止做種",
+    "change_not_made": "「{choice}」未套用至已完成的{output, select, media {下載內容} subtitles {字幕} thumbnail {縮圖} description {說明} metadata {資訊檔} transcript {轉錄稿} list_files {清單本身的檔案} playlist {播放清單檔案} other {{output}}}",
+    "unmanaged": "由「{owner}」建立，但已不在其批次中",
+    "subscription_exists": "已訂閱此清單與此類型",
+    "start_at_login_on": "Arroxy 現在會在登入時啟動，以便執行檢查",
+    "start_at_login_left_on": "已沒有任何訂閱；Arroxy 仍會在登入時啟動",
+    "usage_reports_unanswered": "要允許傳送匿名使用情況報告嗎？Arroxy 每天會傳送一次版本、您的系統和語言，以及每個網站上各下載器是否正常運作；安裝工具時，則會傳送安裝已開始的通知及安裝結果。絕不傳送您的連結、檔案或登入資料。在您回答前不會傳送任何內容",
+    "feedback_ask": "喜歡 Arroxy 嗎？您已完成 {milestone} 個下載。告訴我們哪些地方好用、哪些不好用。",
+    "star_ask": "喜歡 Arroxy 嗎？在 GitHub 上為它加上星號，能幫助其他人找到它。",
+    "usage_reports_on": "匿名使用情況報告已開啟。Arroxy 每天會傳送一次版本、您的系統和語言，以及每個網站上各下載器是否正常運作；安裝工具時，則會傳送安裝已開始的通知及安裝結果。絕不傳送您的連結、檔案或登入資料",
+    "download_folder_unanswered": "下載內容要儲存到哪裡？在您回答之前，各項下載會依類型存到您平常使用的資料夾：影片、音樂、圖片、文件或下載",
+    "start_at_login_unanswered": "登入時開啟 Arroxy 嗎？這樣即使您沒有手動開啟 Arroxy，它也會繼續下載並檢查訂閱。在您回答之前，它不會在登入時啟動",
+    "profile_removed_active": "{count, plural, other {# 台裝置原本使用此預設集，現在改用「{profile}」}}",
+    "profile_removed_sites": "{count, plural, other {# 個網站原本記住此預設集，現已清除該設定}}",
+    "device_profile_removed": "其預設集「{profile}」已被移除，因此改用「{now}」",
+    "language_offer": "想使用{language}版的 Arroxy 嗎？",
+    "earlier_entries": "編輯從今天起生效；較早的項目可以加入一次",
+    "filter_edited": "已決定的項目維持不變；可以再次加入此清單",
+    "choice_retired": "已不再支援「{choice}」",
+    "entry_removed": "其工作已被移除，沒有產生結果",
+    "left_out_of_export": "未納入可攜式匯出：它必須依賴 {path} 這個位置",
+    "updated": "已安裝 Arroxy {version}",
+    "welcome": "此裝置尚未完成首次啟動",
+    "updated_asks": "已安裝 Arroxy {version}。舊版 Arroxy 的設定和預設集尚未移轉：請選擇要移轉的項目，或重新開始",
+    "feedback_sent": "謝謝您。您的報告編號為 {report}",
+    "feedback_sent_without_images": "報告已送出，但缺少其中 {count} 張螢幕截圖：意見回饋服務未能儲存它們",
+    "update_available": "Arroxy {version} 已推出；您目前使用的是 {current}",
+    "update_not_downloaded": "Arroxy {version} 未能下載：{why, select, fetch_failed {無法取得} corrupt {檔案與發行版本不符} not_saved {無法儲存在這台電腦上} other {{why}}}",
+    "own_tool": "Arroxy 正在執行您自己的 {tool}，它未經 Arroxy 測試，也不會由 Arroxy 更新：網站變更可能會導致下載失敗，直到您更新它為止",
+    "own_tool_missing": "您自己的 {tool} 不在 {path}",
+    "tool_unreachable": "無法安裝 {tool}：Arroxy 無法下載它，會持續重試。如果您已連上網路，可能需要使用 VPN 或 Proxy：請開啟其系統 Proxy 或 TUN 模式，或在 Arroxy 的「設定」中設定 Proxy。",
+    "subtitle_tracks_gone": "您選擇的部分字幕軌已不在網站上：{tracks}",
+    "only_dubbed_sound": "所有音軌都是 AI 配音或口述影像，因此 Arroxy 選用了第一條"
+  },
+  "hold": {
+    "slot": "正在等待可用的{resource, select, network {下載} probe {查詢} cpu { CPU } gpu { GPU } upload {上傳} other { {resource} }}名額",
+    "tool_setup": "準備中",
+    "tool_retry": "準備失敗，即將重試",
+    "no_connection": "正在等待網際網路連線",
+    "folder_offline": "資料夾目前離線",
+    "folder_full": "空間不足：{path}",
+    "same_parts": "另一項工作正在產生相同的結果",
+    "earlier_delivery": "正在等待先前的檔案搬移完成",
+    "replace_unfinished": "正在等待整理完此檔案先前的副本",
+    "day_open": "正在等待列出 {day} 的所有項目",
+    "route_down": "連線路徑無法運作",
+    "system_proxy_down": "這台電腦的 Proxy 沒有回應",
+    "sign_in": "{why, select, sign_in {正在等待 {site} 的登入} age {正在等待 {site} 的登入} members {正在等待 {site} 的登入} private {正在等待 {site} 的登入} unknown {正在等待 {site} 的登入} connection {正在等待 {site} 的登入} expired {正在等待 {site} 的新登入} chosen {正在等待 {site} 的登入} own_list {正在等待 {site} 的登入} refused {正在等待 {site} 的另一次登入} no_access {正在等待 {site} 的另一個帳戶} account_age {正在等待 {site} 的另一個帳戶} account_members {正在等待 {site} 的另一個帳戶} user_agent {正在等待 {site} 的登入，須來自登入時所用的瀏覽器} other {正在等待 {site} 的登入}}",
+    "account_check": "{site} 要求您確認是本人",
+    "not_yet": "{at} 前無法取得",
+    "not_yet_untimed": "尚未推出；{site} 未說明推出時間",
+    "live_processing": "{site} 尚未提供這場直播的錄製內容",
+    "cooldown": "{site} 要求 Arroxy 放慢速度",
+    "blocked": "{proof, select, true {{site} 拒絕了 Arroxy 的請求} other {{site} 拒絕了這個網路}}",
+    "quota": "{site} 的此項額度已用完，要等到 {at} 才會重設",
+    "pacing": "{cap, select, true {正在等待來自 {site} 的另一項下載完成} other {正在分次向 {site} 傳送請求，每次間隔一段時間}}",
+    "after_trial": "正在等待一項下載嘗試連線至 {site}；若成功，這項下載會接著進行",
+    "looking_up": "正在等待 {site} 上同一項目的另一次查詢",
+    "backoff": "即將重試 {site}",
+    "no_answer": "{site} 沒有回應",
+    "processor_backoff": "即將重試 {tool}",
+    "allowance": "{own, select, true {您的 {site} 金鑰額度已用完，要等到 {at} 才會重設} other {{engine} 在 {site} 的額度已用完，要等到 {at} 才會重設}}"
+  },
+  "trouble": {
+    "after_trial": "{count, plural, =1 {一項下載正在嘗試 {site}；若成功，另一項會接著進行} other {一項下載正在嘗試 {site}；若成功，其他 # 項會接著進行}}"
+  },
+  "failure": {
+    "wrong_kind": "此項目沒有{kind, select, as_served {媒體} video {影片} audio {音訊} picture {畫面} images {圖片} documents {文件} subtitles {字幕} transcript {音訊} other {{kind}}}部分",
+    "filtered_out": "篩選條件排除了它的所有部分",
+    "gone": "已從 {site} 移除",
+    "unsupported_link": "沒有任何下載器在此連結找到內容",
+    "not_read": "沒有任何下載器能讀取 {site} 上的這個頁面",
+    "host_not_found": "找不到 {site}：請檢查連結",
+    "already_subscribed": "另一個訂閱已包含此清單和類型",
+    "pick_folder": "這台電腦無法使用此資料夾",
+    "no_downloader_on_route": "沒有任何下載器能透過 {route} 連線",
+    "age_restricted": "{site} 只向達到年齡限制的帳戶顯示此內容",
+    "members_only": "{site} 只向頻道會員顯示此內容",
+    "tool_blocked": "這台電腦上的某個程式會從 {path} 移除 {tool}",
+    "tool_changed": "這台電腦上的某個程式不斷變更 {path} 中的 {tool}",
+    "tool_check_failed": "下載的 {tool} 每次都損毀",
+    "no_tool_for_platform": "{tool} 沒有適用於這台電腦的版本",
+    "live_not_supported_yet": "這是直播，Arroxy 目前還無法錄製",
+    "geo_restricted": "{site} 不會在這台電腦連線所在的國家/地區顯示此內容",
+    "blocked_in_country": "版權擁有者已在這台電腦連線所在的國家/地區封鎖 {site} 上的此內容",
+    "drm": "{site} 只提供含防拷保護的版本，Arroxy 無法下載",
+    "streamed_only": "{site} 只以下載器目前還無法讀取的形式傳送此項目；請稍後再試",
+    "token_sign_in_not_supported_yet": "此版本不支援 {site} 的登入：{site} 不接受 Arroxy 用來登入的 Cookie",
+    "reddit_list_refused": "即使登入，Reddit 也不會顯示此清單。其 Top 和 Best 清單可以使用",
+    "share_not_followed": "此分享連結並未指向貼文或個人檔案",
+    "no_files": "此連結沒有可下載的內容",
+    "files_unsupported": "{count, plural, =1 {Arroxy 無法下載此貼文的檔案：{names}} other {Arroxy 無法下載此貼文的檔案，例如 {names}}}",
+    "site_refused": "Arroxy 不從 {site} 下載",
+    "pass_failed": "{tool} 無法產生檔案",
+    "conversion_failed": "無法轉換畫面：{tool} 已停止。已保留下載的檔案",
+    "short_output": "{tool} 產生的檔案比要求的短（{got} 秒，而非 {asked} 秒）：來源可能已損壞",
+    "source_not_found": "找不到要處理的檔案",
+    "action_no_change": "這些選項會讓檔案維持原樣；若要修改，請改選其他選項",
+    "source_changed": "此檔案在 Arroxy 儲存後已被變更",
+    "result_split": "此結果已按章節分割",
+    "path_too_long": "檔案名稱太長，無法放入 {path}",
+    "subtitles_missing": "沒有所要求語言的字幕",
+    "section_past_end": "片段的開始時間晚於項目的結尾",
+    "section_no_part": "這個片段無法單獨下載：{reason, select, no_index {網站以單一檔案提供此內容，下載時無法擷取其中一段} unsupported {網站提供內容的方式不允許只下載其中一部分} other {{reason}}}",
+    "engine_error": "{engine} 失敗",
+    "own_tool_missing": "您自己的 {tool} 不在 {path}",
+    "subtitle_tracks_gone": "您選取的字幕軌已從網站上消失：{tracks}"
+  },
+  "extra_end": {
+    "dropped": "您在製作完成前就關閉了這個選項",
+    "had": "主要檔案先前已下載過",
+    "deleted": "主要檔案已被刪除"
+  },
+  "turned_away": {
+    "filter": "已被「{filter}」篩除",
+    "before_start": "日期早於訂閱的開始日期",
+    "wrong_kind": "沒有{kind, select, as_served {媒體} video {影片} audio {音訊} picture {畫面} images {圖片} documents {文件} subtitles {字幕} transcript {音訊} other {{kind}}}部分",
+    "not_picked": "未選取",
+    "pasted_as": "此項目會由貼上內容中的另一個連結下載"
+  },
+  "draft_turned_away": {
+    "filter": "已被「{filter}」篩除",
+    "before_start": "日期早於訂閱的開始日期",
+    "wrong_kind": "沒有{kind, select, as_served {媒體} video {影片} audio {音訊} picture {畫面} images {圖片} documents {文件} subtitles {字幕} transcript {音訊} other {{kind}}}部分",
+    "not_picked": "未選取",
+    "pasted_as": "此項目會由貼上內容中的另一個連結下載"
+  },
+  "wait": {
+    "question": "正在等待回答",
+    "looked_up": "已查詢，尚未開始",
+    "paused": "{by, select, task {已暫停} add {已隨一起新增的下載一同暫停} queue {已隨所有下載一起暫停} other {{by}}}",
+    "held": "受阻",
+    "turn": "正在排隊等候",
+    "quiet": "尚未收到 {site} 的回應"
+  },
+  "action": {
+    "pause": "暫停",
+    "resume": "繼續",
+    "resume_add": "繼續此下載及一起新增的下載",
+    "start_now": "立即開始",
+    "back_in_line": "回到排隊位置",
+    "try_now": "立即嘗試",
+    "cancel": "取消",
+    "retry": "重試",
+    "check_again": "再次檢查",
+    "follow_channel": "追蹤頻道",
+    "unfollow_channel": "取消追蹤頻道",
+    "pause_downloads": "暫停下載",
+    "resume_downloads": "繼續下載",
+    "resume_all": "全部繼續",
+    "check_now": "立即檢查",
+    "download_again": "重新下載",
+    "download_again_paused": "重新新增但不開始",
+    "seed_again": "重新做種",
+    "stop_seeding": "停止做種",
+    "end_recording": "立即結束錄製",
+    "drop_extra": "不要產生{output, select, media {下載內容} subtitles {字幕} thumbnail {縮圖} description {說明} metadata {資訊檔案} transcript {轉錄稿} list_files {清單本身的檔案} playlist {播放清單檔案} other {{output}}}",
+    "discard": "移除",
+    "accept": "使用建議的選項",
+    "answer": "選擇",
+    "answer_paused": "新增但不開始",
+    "look_up": "查詢",
+    "clear": "清除",
+    "restore_paste": "復原",
+    "save_answer": "儲存",
+    "tick": "勾選",
+    "untick": "取消勾選",
+    "list_more": "列出更多",
+    "list_all": "全部列出",
+    "stop_listing": "停止列出",
+    "list_again": "重新列出",
+    "get_it_signed_in": "登入後下載",
+    "always_for_site": "一律套用於 {site}",
+    "take_list": "下載清單",
+    "take_rest": "下載其餘項目",
+    "walk_again": "重新讀取清單",
+    "take_kind": "{kind, select, as_served {下載全部內容} video {下載影片} audio {僅下載音訊} picture {下載無音訊的影片} images {下載圖片} documents {下載文件} subtitles {僅下載字幕} transcript {製作轉錄稿} other {{kind}}}",
+    "unset_filters": "不套用這些篩選條件下載",
+    "download_whole": "下載整個項目",
+    "take_languages": "下載 {languages} 字幕",
+    "retry_tool": "重新設定 {tool}",
+    "show_folder": "顯示 {path}",
+    "open_file": "開啟",
+    "find_it": "找出檔案",
+    "pick_result_file": "指定檔案位置",
+    "use_this_file": "使用 {path}",
+    "convert_it": "轉換",
+    "trim": "修剪",
+    "extract_audio": "擷取音訊",
+    "convert": "轉換",
+    "loudness": "響度",
+    "change_container": "變更容器格式",
+    "embed": "內嵌",
+    "show_setting": "設定",
+    "set_up_again": "重新設定 {tool} 並重試",
+    "use_container": "以 {container} 格式產生",
+    "make_extra": "產生{output, select, media {下載內容} subtitles {字幕} thumbnail {縮圖} description {說明} metadata {資訊檔案} transcript {轉錄稿} list_files {清單本身的檔案} playlist {播放清單檔案} other {{output}}}",
+    "current_versions": "使用目前版本",
+    "inherit_profile": "依循所屬清單、網站或同批新增的預設集",
+    "follow_profile": "依循 {profile}",
+    "start_over": "從頭開始",
+    "rework": "重新製作{output, select, media {下載內容} subtitles {字幕} thumbnail {縮圖} description {說明} metadata {資訊檔案} transcript {轉錄稿} list_files {清單本身的檔案} playlist {播放清單檔案} other {{output}}}",
+    "undo": "復原",
+    "apply_choices": "套用新選項",
+    "save_as_profile": "另存為新預設集",
+    "update_profile": "更新 {profile}",
+    "make_default": "設為預設",
+    "back_to_profile": "恢復為 {profile}",
+    "duplicate_profile": "建立複本",
+    "use_for_new_downloads": "用於新下載",
+    "place_profile": "在預設集清單中移動",
+    "restore_profile": "還原已移除的預設集",
+    "reset_profile": "重設為 Arroxy 內建的值",
+    "move_up": "上移",
+    "move_down": "下移",
+    "remove": "移除",
+    "unset": "取消設定：恢復為 Arroxy 內建的值",
+    "add_item_again": "重新新增",
+    "add_list_again": "以新的篩選條件重新新增清單",
+    "add_channel_videos": "新增頻道的影片",
+    "add_earlier_entries": "新增較早的項目",
+    "turn_off_start_at_login": "登入時不要啟動",
+    "start_at_login": "登入時啟動",
+    "keep_sorted_by_kind": "依類型分開存放",
+    "choose_download_folder": "將所有下載放在同一個資料夾",
+    "allow_usage_reports": "允許傳送使用情況報告",
+    "keep_usage_reports": "保持開啟",
+    "decline_usage_reports": "不允許",
+    "turn_off_usage_reports": "關閉使用情況報告",
+    "dismiss": "忽略",
+    "ask_for_language": "要求提供{language}版",
+    "send_report": "傳送報告",
+    "send_feedback": "傳送意見回饋",
+    "not_now": "以後再說",
+    "star_on_github": "在 GitHub 上加上星號",
+    "pick_folder": "選擇資料夾",
+    "sign_in": "登入",
+    "sign_in_other_account": "使用其他帳戶登入",
+    "get_access": "為目前登入的帳戶取得存取權",
+    "confirm_at_site": "確認是您本人",
+    "turn_on_sign_in": "啟用 {site} 登入並重試",
+    "keep_unconverted": "保留未轉換的檔案",
+    "test_encoder": "重新測試",
+    "restore_encoder": "還原 Arroxy 的數值",
+    "update": "下載更新",
+    "cancel_update": "停止下載更新",
+    "restart_to_update": "重新啟動以更新",
+    "download": "下載",
+    "download_item": "下載此項目",
+    "download_item_paused": "新增此項目但不開始",
+    "download_one": "下載一個項目",
+    "download_one_paused": "新增一個項目但不開始",
+    "choose_item": "先選擇再下載…",
+    "keep_list": "保留為清單",
+    "download_list": "下載{kind, select, playlist {播放清單} album {專輯} mix {合輯} uploads {頻道} liked {喜歡的影片} watch_later {稍後觀看清單} channel {頻道} tab {頻道} search {搜尋結果} show {節目} feed {動態消息} gallery {圖庫} post {貼文} other {{kind}}}",
+    "download_list_paused": "新增{kind, select, playlist {播放清單} album {專輯} mix {合輯} uploads {頻道} liked {喜歡的影片} watch_later {稍後觀看清單} channel {頻道} tab {頻道} search {搜尋結果} show {節目} feed {動態消息} gallery {圖庫} post {貼文} other {{kind}}}，但不開始",
+    "choose_list": "開啟{kind, select, playlist {播放清單} album {專輯} mix {合輯} uploads {頻道} liked {喜歡的影片} watch_later {稍後觀看清單} channel {頻道} tab {頻道} search {搜尋結果} show {節目} feed {動態消息} gallery {圖庫} post {貼文} other {{kind}}}",
+    "download_ask": "先選擇，再下載",
+    "download_paused": "以暫停狀態新增",
+    "release_notes": "查看新功能",
+    "preview_import": "選擇要匯入的內容…",
+    "start_fresh": "全新開始",
+    "bring_over_everything": "全部匯入",
+    "choose_sites": "選擇哪些網站可使用 {browser} 的登入資訊",
+    "use_browser": "使用 {browser} 的登入資訊",
+    "use_browser_profile": "使用 {browser} 設定檔「{label}」的登入資訊",
+    "pick_cookies_file": "使用 cookies.txt 檔案",
+    "use_cookies_file": "使用您的 cookies.txt 檔案",
+    "sign_in_in_window": "在 Arroxy 視窗的「網站」中登入 {site}",
+    "reset_tool": "使用 Arroxy 內建的 {tool}",
+    "use_found_tool": "使用位於 {path} 的 {tool}",
+    "install_tool": "使用 {manager, select, homebrew {Homebrew} winget {WinGet} pipx {pipx} apt {APT} dnf {DNF} pacman {pacman} other {{manager}}} 安裝 {tool}",
+    "reset_tool_and_retry": "使用 Arroxy 內建的 {tool} 並重試",
+    "use_found_tool_and_retry": "使用位於 {path} 的 {tool} 並重試",
+    "pick_tracks_again": "重新選擇字幕",
+    "use_track_languages": "改用 {languages} 字幕",
+    "use_own_key": "使用您自己的 {site} 金鑰"
+  },
+  "action_on": {
+    "add": {
+      "accept": "下載"
+    },
+    "task": {
+      "remove": "從清單中移除"
+    },
+    "profile": {
+      "remove": "隱藏",
+      "restore_profile": "重新顯示"
+    },
+    "own_profile": {
+      "remove": "刪除",
+      "restore_profile": "還原"
+    },
+    "profile_group": {
+      "remove": "取消群組"
+    },
+    "result": {
+      "remove": "移到垃圾桶"
+    },
+    "signin": {
+      "remove": "登出"
+    }
+  },
+  "skip": {
+    "not_found": "沒有此記錄",
+    "owned": "屬於 {owner}",
+    "user_made": "由使用者建立",
+    "generated_key": "managedBy 批次只能在它自己指定的鍵下建立記錄",
+    "key_taken": "鍵 {key} 已被使用",
+    "exists": "已有使用此鍵的記錄",
+    "profile_removed": "預設集 {key} 已被移除",
+    "last_profile": "這是最後一個顯示的預設集，裝置上一定要保留一個",
+    "group_name_taken": "已有另一個群組名為 {name}",
+    "starting_group_kept": "Arroxy 內建的群組會保留，只有您建立的群組可以移除",
+    "path_too_long": "資料夾路徑加上檔案名稱超出系統長度限制",
+    "not_built": "此核心尚未實作",
+    "already_subscribed": "已以 {key} 訂閱",
+    "one_input": "定期排程只接受一個輸入",
+    "not_a_list": "訂閱的輸入必須是清單",
+    "ignored_input": "不是 Arroxy 可下載的連結",
+    "repeat": "與前面某個連結是同一個下載",
+    "start_fixed": "訂閱的起點永遠不會變動",
+    "inputs_fixed": "該次新增的輸入永遠不會變更",
+    "outcome_fixed": "重新製作會對檔案做哪些處理，在新增時就已確定",
+    "remake_underway": "此檔案的另一項重新製作作業尚未結束",
+    "ended": "已結束",
+    "not_ended": "尚未結束",
+    "question_pending": "仍在查詢這個提問",
+    "no_question": "沒有待回答的提問",
+    "live_download_later": "Arroxy 的後續版本才會支援下載直播",
+    "in_downloads": "已在「下載」中",
+    "play_too_soon": "剛剛才要求播放這部影片，請稍後再試",
+    "play_not_watched": "Arroxy 只播放您在「探索」中開啟的影片；若要觀看，請到「探索」開啟影片",
+    "play_covered": "這部影片已移至「下載」或已關閉，因此無法在這裡播放；若要觀看，請重新開啟影片",
+    "play_lookup_failed": "查詢這部影片失敗，因此無法播放",
+    "play_not_a_video": "這是清單，不是單一影片，因此無法播放",
+    "play_no_format": "Arroxy 沒有這部影片可在這裡播放的格式",
+    "play_not_ready": "影片尚未準備好播放",
+    "undo_expired": "來不及復原：暫存的貼上內容已捨棄",
+    "changed_since": "讀取後已有變更",
+    "import_answered": "關於您先前使用的 Arroxy 的提問已有回答",
+    "feedback_not_sent": "意見回饋未送出，也未保留任何內容。{minutes, plural, =0 {請檢查連線後再試一次} other {請等待約 # 分鐘後再試}}",
+    "language_shipped": "Arroxy 已經有{language}翻譯",
+    "not_trashed": "{path} 無法移到垃圾桶：{why, select, offline {它所在的磁碟機未連接} refused {垃圾桶拒絕了它} changed {它在 Arroxy 建立後已有變更，且此磁碟機沒有垃圾桶} other {{why}}}",
+    "no_longer_applies": "不再適用",
+    "expired": "請重新載入：Arroxy 已重新啟動，不再保有那組資料",
+    "started": "其步驟已開始",
+    "pick_refused": "回答無法指定這些項目：{why, select, past_listing {範圍超出目前已列出的內容，請先列出更多} range_reversed {範圍順序顛倒（例如 3-1），請寫成 1-3} positions_change {這份清單中項目的位置在每次列出時都會改變，請改用 ID 指定項目} again_not_kept {「重新下載」指定了回答未保留的項目} again_list {「重新下載」指定了清單，請改為指定其中的項目} other {{why}}}",
+    "pick_both": "回答將同一個項目同時指定為要略過和要額外保留：請只指定一次",
+    "size_unconfirmed": "{paused, select, true {{known, select, true {這會以暫停狀態新增 {count, number} 個下載} other {這會以暫停狀態新增大量或數量不明的下載}}} other {{known, select, true {這會開始 {count, number} 個下載} other {這會開始大量或數量不明的下載}}}}：請先確認",
+    "rework_refused": "無法從已交付的檔案重新製作：{why, select, not_found {檔案不在 Arroxy 放置的位置} deleted {其結果已被移除} changed {檔案之後已有變更} cut {檔案已經剪輯過} nothing {沒有可重新製作的內容} other_task {該檔案是由另一個下載製作的} split {它已依章節分割} other {{why}}}",
+    "not_settable": "無法在此設定",
+    "want_in_batch": "managedBy 批次永遠不會寫入下載意願",
+    "with_add_only": "只能隨建立它的那次新增一併移除",
+    "cleared_here": "已在 Arroxy 中登出 {site}：「探索」會清除其 Cookie",
+    "token_sign_in_not_supported_yet": "此版本不支援 {site} 登入：它不接受 Arroxy 用來登入的 Cookie",
+    "not_located": "找不到 {path}：{why, select, not_found {Arroxy 搜尋的資料夾中都沒有它} offline {它所在的磁碟機未連接} folder_offline {Arroxy 搜尋的某個資料夾沒有回應} unreadable {無法讀取 {file}} missing {{file} 這個位置沒有檔案} taken {{file} 是另一個下載的檔案} other {{why}}}",
+    "not_opened": "未開啟：{why, select, not_here {只有執行 Arroxy 的電腦上的用戶端才能開啟檔案} not_done {下載尚未完成} no_file {找不到檔案} offline {檔案所在的磁碟機未連接} refused {這台電腦不會開啟該路徑} shown {已改為顯示檔案所在的資料夾} no_app {這台電腦上沒有能開啟這類檔案的應用程式，因此顯示了檔案所在的資料夾} no_display {執行 Arroxy 的電腦沒有可用來開啟它的螢幕} failed {無法啟動電腦上用來開啟檔案的程式} other {{why}}}",
+    "this_device_only": "只能在執行 Arroxy 的電腦上設定：請在那台電腦上執行 {command}",
+    "no_file_at": "Arroxy 無法從 {path} 讀取 Cookie：{why, select, missing {那裡什麼都沒有} not_a_file {它不是檔案} other {{why}}}",
+    "not_a_tool_file": "{path} 不是 Arroxy 可執行的檔案：{why, select, missing {那裡什麼都沒有} not_a_file {它不是檔案} not_executable {它無法執行} relative {它不是完整路徑} no_ffprobe {它旁邊沒有 ffprobe} other {{why}}}",
+    "part_past_end": "該部分超出影片的結尾",
+    "no_part_format": "這部影片沒有可部分擷取的格式：{reason, select, no_index {檔案沒有可依時間找出位元組位置的索引} unsupported {其協定或下載器不支援只擷取一部分} other {{reason}}}",
+    "no_sound_track": "下載若要包含音訊，至少要選擇一種音訊語言"
+  },
+  "problem": {
+    "unsupported": "此核心不認得這個名稱",
+    "invalid": "此核心不接受這個值",
+    "missing": "必填",
+    "conflict": "不能同時指定",
+    "not_built": "此核心認得但尚未實作",
+    "file_not_built": "Arroxy 目前還無法從磁碟取用檔案，請提供連結",
+    "hotkey_os_keys": "這台電腦的快速鍵不能使用這些按鍵：{why, select, typing {打字需要用到搭配 Shift 或不搭配修飾鍵的按鍵} primaryAlone {其他應用程式會用 Cmd 或 Ctrl 加單一按鍵執行自己的指令} altAlone {不搭配 Cmd 或 Ctrl 的 Alt 或 Option 會輸入字元或開啟選單} redo {其他應用程式用 Cmd 或 Ctrl、Shift 和 Z 來重做} screenshot {macOS 用 Cmd、Shift 和 3、4 或 5 拍攝螢幕截圖} reopenTab {瀏覽器用 Cmd 或 Ctrl、Shift 和 T 重新開啟已關閉的分頁} plainPaste {其他應用程式用 Cmd 或 Ctrl、Shift 和 V 貼上純文字} altGr {在 Windows 上同時按 Ctrl 和 Alt 會像 AltGr 一樣輸入字元} other {{why}}}",
+    "route_address": "不是 Arroxy 可以使用的 Proxy 位址（{why, select, socks4 {不支援 SOCKS4} kind {不是 Arroxy 使用的 Proxy 類型} unreadable {不是位址} other {{why}}}）；請輸入例如 http://host:8080、socks5://host:1080 或 host:8080 的位址",
+    "not_a_still_webp": "不是長邊不超過 {side} 像素、沒有動畫或額外區塊的靜態 WebP",
+    "not_the_verb_counted": "不是計算此影響範圍時所用的動詞",
+    "feedback_never_atomic": "傳送意見回饋不能納入全有或全無（原子性）的變更中",
+    "vote_never_atomic": "送出投票不能納入全有或全無（原子性）的變更中；請單獨送出",
+    "import_never_atomic": "回答關於您先前使用的 Arroxy 的提問不能納入全有或全無（原子性）的變更中",
+    "open_never_atomic": "開啟檔案不能納入全有或全無（原子性）的變更中",
+    "would_delete": "會刪除無法復原的內容：請使用刪除工具",
+    "locate_never_atomic": "「找出檔案」不能納入全有或全無（原子性）的變更中：無法復原這項操作記錄的檔案位置",
+    "named_twice": "指定了兩次",
+    "not_with_own_profile": "工作只能沿用其新增的預設集或使用自己的預設集，不能兩者皆是",
+    "counts_take_no_sort_or_page": "計數不接受排序或分頁",
+    "not_a_page_given": "不是這組結果提供的頁面",
+    "not_found": "沒有這筆記錄",
+    "not_a_video_page": "Arroxy 只讀取影片頁面的留言",
+    "no_site_reader": "Arroxy 無法搜尋此網站",
+    "built_in_group_key": "以 {prefix} 開頭的鍵保留給 Arroxy 的起始群組",
+    "built_in_profile_key": "以 {prefix} 開頭的鍵保留給 Arroxy 的內建預設集",
+    "inherit_needs_built_in_value": "inherit 只會沿用內建預設集所設定的值",
+    "none_one_link": "none 只能為單一連結的下載關閉選項，不能用於一次新增多個連結",
+    "template_unmatched_close": "不成對的 '}'",
+    "template_unmatched_open": "不成對的 '{'",
+    "template_illegal_character": "{character}，檔案名稱不能包含此字元",
+    "template_padding": "{part}：補零應寫成 :02",
+    "template_no_field": "{part}：沒有 {field} 欄位",
+    "template_empty_folder": "空白的資料夾名稱，或只由點組成的名稱",
+    "template_no_title_or_id": "檔案名稱中既沒有 '{title}' 也沒有 '{id}'"
+  },
+  "ignored": {
+    "not_media": "不是 Arroxy 可下載的頁面",
+    "unsupported_scheme": "Arroxy 不會開啟 {scheme} 連結",
+    "local_unreachable": "核心無法存取此檔案",
+    "site_refused": "Arroxy 不支援從 {site} 下載",
+    "not_taken": "Arroxy 的下載器都無法處理此連結",
+    "nothing_to_change": "這些選項會讓檔案維持原樣；若要修改，請改選其他選項"
+  },
+  "rollback": {
+    "kept": "您舊版 Arroxy 在 {folder} 中的設定、預設集、佇列、記錄和登入，都與安裝此版本前相同：此版只讀取了它們",
+    "kept_somewhere": "您舊版 Arroxy 的設定、預設集、佇列、記錄和登入，都與安裝此版本前相同：此版只讀取了它們",
+    "own_data": "此版 Arroxy 自己的設定保留在 {folder}，您的舊版 Arroxy 從不讀取該處",
+    "turn_off_start_at_login": "請先在這裡關閉「登入時開啟 Arroxy」。這樣在您返回舊版後，登入時既不會啟動此版 Arroxy，也不會改為啟動舊版",
+    "remove_command": "請先在這裡移除 arroxy 指令，這樣在您返回舊版後，它既不會執行此版 Arroxy，也不會執行舊版的程式",
+    "quit_this": "從選單列或通知區域中的圖示結束此版 Arroxy，以免它與舊版同時執行",
+    "run_installer": "下載並執行 {file}：它會將舊版 Arroxy 覆蓋安裝在此版之上，並保留兩份設定資料夾",
+    "winget_pin": "接著執行 {command}，否則 WinGet 的升級會把此版裝回來",
+    "scoop_uninstall": "執行 {command}，以免 Scoop 的更新把此版裝回來",
+    "download_portable": "下載 {file}，並改為執行該檔案，而非此版",
+    "brew_uninstall": "請先執行 {command}，否則 Homebrew 的升級會把此版裝回來",
+    "replace_app": "下載 {file}，開啟後將 Arroxy 拖到「應用程式」資料夾，取代此版",
+    "replace_appimage": "下載 {file}，並改用該檔案取代此版的檔案",
+    "unpack_tarball": "下載 {file}，刪除此版 Arroxy 的資料夾，然後將檔案解壓縮到原本的位置",
+    "flatpak_uninstall": "執行 {command}：它會移除此版 Arroxy 的 Flatpak，並保留其儲存的所有內容",
+    "flatpak_install": "將 {file} 下載到您的「下載」資料夾，然後執行 {command}",
+    "flatpak_mask": "接著執行 {command}，否則 flatpak update 會把此版裝回來",
+    "download": "從 {link} 下載適用於這台電腦的舊版 Arroxy",
+    "banner": "舊版 Arroxy 每次啟動時都會提示新版本：請關閉更新提示，不要按「安裝」，否則會把此版裝回來",
+    "remove_this": "舊版 Arroxy 能正常執行後，您就能刪除 {folder}，那是此版 Arroxy 存放自身設定的地方；您的下載會保留"
+  },
+  "reason": {
+    "layer": "來自{layer}",
+    "library_type": "此媒體櫃類型的預設值",
+    "kind_missing": "此連結沒有{kind, select, as_served {媒體} video {影片} audio {音訊} picture {畫面} images {圖片} documents {檔案} subtitles {字幕} transcript {音訊} other {{kind}}}",
+    "planner_pick": "Arroxy 為此項目的選擇",
+    "beside_source": "與來源檔案放在一起",
+    "built_in": "內建預設集的預設值",
+    "offer_lacks": "此項目未提供",
+    "not_honored": "沒有下載器能將這個選項套用至此項目",
+    "not_built": "尚未推出"
+  },
+  "inactive": {
+    "not_for_kind": "不適用於{kind, select, as_served {全部內容} video {影片} audio {僅音訊} picture {僅畫面} images {圖片} documents {文件} subtitles {僅字幕} transcript {轉錄稿} other {{kind}}}",
+    "needs_choice": "僅在開啟「{choice}」時使用",
+    "replaced": "已由「{choice}」取代",
+    "subtitles_off": "僅在開啟字幕時使用",
+    "no_subtitles": "此影片沒有字幕",
+    "no_chapters": "此影片沒有章節",
+    "not_covered": "SponsorBlock 未涵蓋此網站",
+    "on_a_part": "只下載影片的一部分時不適用",
+    "no_cut": "僅在剪出部分內容或剪除 SponsorBlock 片段時使用",
+    "no_convert_codec": "僅在影片編解碼器為 AV1、H.264 或 H.265 時使用"
+  },
+  "editable": {
+    "changes_now": "立即變更",
+    "stops_step": "立即變更，並停止目前的{step, select, probe {查詢} entry_probe {項目查詢} screen {篩選} fetch {下載} segments {贊助片段查詢} pass {處理} deliver {移入資料夾} seed {分享} other {{step}}}步驟",
+    "at_retry": "在「重試」時套用",
+    "at_retry_discarding": "在「重試」時套用，並捨棄已下載的部分",
+    "rework": "重新製作已完成的檔案",
+    "fixed": "無法變更：{why, select, started {已開始} downloaded_part {已下載部分內容} delivered {已完成} outcome {它對檔案的處理方式在加入時就已決定} other {{why}}}"
+  },
+  "kind": {
+    "as_served": {
+      "name": "全部內容",
+      "makes": "影片、音訊、圖片或檔案，依連結提供的形式"
+    },
+    "video": {
+      "name": "影片",
+      "makes": "畫面和音訊"
+    },
+    "audio": {
+      "name": "僅音訊",
+      "makes": "音訊，儲存為音訊檔案"
+    },
+    "picture": {
+      "name": "無聲影片",
+      "makes": "只有畫面"
+    },
+    "images": {
+      "name": "圖片",
+      "makes": "貼文的圖片"
+    },
+    "documents": {
+      "name": "文件",
+      "makes": "書籍或貼文的檔案"
+    },
+    "subtitles": {
+      "name": "僅字幕",
+      "makes": "只有字幕，不含影片"
+    },
+    "transcript": {
+      "name": "轉錄稿",
+      "makes": "從音訊產生的文字"
+    }
+  },
+  "need": {
+    "probe": "查詢連結",
+    "answer": "回答「{choice}」",
+    "sign_in": "登入 {site}",
+    "folder": "這台電腦可使用的資料夾",
+    "tool": "{tool}（由 Arroxy 安裝）"
+  },
+  "folder_state": {
+    "ready": "就緒",
+    "offline": "離線",
+    "full": "空間不足",
+    "never_seen": "位於此核心從未偵測到掛接的磁碟區",
+    "invalid": "這台電腦的作業系統無法使用此路徑"
+  },
+  "if_stopped": {
+    "checks_stop": "{count, plural, other {Arroxy 再次執行前，會暫停檢查 # 個訂閱}}",
+    "live_gap": "{count, plural, other {# 個直播錄製內容會有一段漏錄}}",
+    "running": "{count, plural, other {# 個下載會停止，並在下次啟動時繼續}}"
+  },
+  "update_how": {
+    "through_core": "Arroxy 會自行更新",
+    "from_app": "從應用程式更新",
+    "steps": "手動更新"
+  },
+  "rank_reason": {
+    "not_demoted": "不是網站標示為較差的格式",
+    "compatible": "AAC 音訊，可在所有裝置上搭配 H.264 播放",
+    "not_ai_upscaled": "未經 AI 放大",
+    "sdr_avoiding_hdr": "SDR，因為設定為避免 HDR",
+    "height_cap": "不超過高度限制",
+    "height": "畫面高度最高，或最接近限制",
+    "hdr": "HDR，因為設定為偏好 HDR",
+    "sdr": "相同高度時，SDR 優先於 HDR",
+    "frame_rate_cap": "不超過影格速率限制",
+    "frame_rate": "影格速率最高，或最接近限制",
+    "codec": "偏好的編解碼器",
+    "container_fit": "無須轉換即可放入指定的檔案格式",
+    "no_drc": "未經動態範圍壓縮",
+    "channels": "偏好的聲道",
+    "lossless": "無損音訊",
+    "sound_bitrate": "最高的音訊位元速率",
+    "sound_smallest": "檔案最小的音訊",
+    "shared": "已為其他部分取得",
+    "fewer_parts": "不含任何不需要的內容",
+    "sound_track": "「音軌」選項要求的音軌",
+    "subtitle_language": "符合要求的字幕語言",
+    "subtitle_source": "來自偏好的字幕來源",
+    "largest": "最大的一個",
+    "site_best": "網站排名最高的一個",
+    "converts_best": "在網站提供的格式中，Arroxy 轉換效果最佳的格式"
+  },
+  "suggestion": {
+    "profile_edited": "{profile}（已編輯）",
+    "profile_copy": "{profile}（副本）",
+    "new_group": "新群組",
+    "new_group_n": "新群組 {n}",
+    "new_profile": "新預設集",
+    "new_profile_n": "新預設集 {n}"
+  },
+  "daemon_state": {
+    "starting": "啟動中",
+    "migrating": "正在更新資料庫",
+    "ready": "就緒",
+    "failed": "啟動失敗",
+    "stopping": "停止中"
+  },
+  "boot_failure": {
+    "database_newer": "資料庫來自較新版的 Arroxy（資料庫版本 {schema}）",
+    "migration_failed": "更新資料庫時在版本 {schema} 失敗",
+    "network_filesystem": "存放資料的資料夾位於網路磁碟機上",
+    "data_folder_unwritable": "無法寫入存放資料的資料夾",
+    "database_corrupt": "資料庫已損毀",
+    "database_in_use": "另一個程式正在使用資料庫",
+    "install_broken": "目前安裝的 Arroxy 已損毀",
+    "start_failed": "非預期的錯誤：{cause}"
+  },
+  "handshake_refusal": {
+    "contract_mismatch": "正在執行的核心來自另一個版本的 Arroxy",
+    "not_ready": "{state, select, starting {核心仍在啟動中} migrating {核心仍在更新資料庫} stopping {核心正在停止} other {核心尚未就緒}}",
+    "proof_failed": "正在執行的核心無法辨識此應用程式"
+  },
+  "connect_failure": {
+    "none_running": "沒有正在執行的核心",
+    "not_started": "核心在啟動完成前就停止了",
+    "no_display": "找不到可顯示 Arroxy 的桌面工作階段",
+    "quarantined": "macOS 正在詢問是否開啟從網際網路下載的應用程式 Arroxy，而它尚未開啟",
+    "unreachable": "無法連線至核心",
+    "not_answering": "核心正在執行，但已停止回應",
+    "proof_failed": "Arroxy 無法確認這個核心是否屬於自己",
+    "refused": "核心拒絕了連線",
+    "unexpected_frame": "核心傳送內容的時機不對",
+    "unreadable_frame": "核心傳送了此版本 Arroxy 無法讀取的內容",
+    "closed": "核心關閉了連線"
+  },
+  "call_failure": {
+    "core_failed": "Arroxy 的核心發生問題（{why}）",
+    "access_denied": "Arroxy 沒有使用 {path} 的權限",
+    "read_only": "{path} 位於無法寫入的磁碟機上",
+    "disk_full": "{path} 所在的磁碟機已滿",
+    "not_found": "找不到 {path}",
+    "busy": "{path} 正由其他程式使用"
+  },
+  "handshake_update": {
+    "installing": "正在安裝 {version}",
+    "from_app": "從應用程式更新",
+    "steps": "手動更新",
+    "up_to_date": "已是最新版本",
+    "failed": "更新失敗"
+  },
+  "handshake_update_how": {
+    "through_core": "Arroxy 會自行更新",
+    "from_app": "從應用程式更新",
+    "steps": "手動更新"
+  },
+  "not_killed": {
+    "lock_unreadable": "「強制停止」無法判斷是哪個程式正在使用存放 Arroxy 資料的資料夾，因此未結束任何程式。請重新啟動電腦，然後開啟 Arroxy。",
+    "no_discovery": "有程式正在使用 Arroxy 存放資料的資料夾，但「強制停止」無法判斷是哪一個，因此未結束任何程式。請重新啟動電腦，然後開啟 Arroxy。",
+    "not_daemon": "處理程序 {pid} 已不是 Arroxy，因此「強制停止」未結束它，但仍有程式佔用 Arroxy 存放資料的資料夾。請重新啟動電腦，然後開啟 Arroxy。",
+    "kill_refused": "您的電腦不允許「強制停止」結束 Arroxy（處理程序 {pid}）。請在系統的工作管理員中自行結束該處理程序，然後再次選擇「強制停止」。",
+    "still_held": "Arroxy（處理程序 {pid}）已結束，但仍佔用其存放資料的資料夾。請稍候再次選擇「強制停止」；若仍被佔用，請重新啟動電腦。"
+  },
+  "imported": {
+    "new": "這是全新打造的 Arroxy，因此部分功能的運作方式有所不同。",
+    "failed": "無法從舊版 Arroxy 移轉您的設定：{reason}",
+    "came": "已從舊版 Arroxy 移轉：{parts}",
+    "settings": "您的設定",
+    "profiles": "{count, plural, other {# 個預設集}}",
+    "sign_in_source": "您的登入資訊來源",
+    "folder": "下載內容仍會儲存到 {folder}",
+    "own_folders": "現在每種下載內容都有各自的資料夾",
+    "no_subfolder": "預設集不再新增子資料夾，例如「Balanced 720p」",
+    "no_subfolder_named": "預設集不再新增子資料夾：{profiles}{count, plural, other {，現在會直接儲存到下載資料夾}}",
+    "left": "未移轉：{what}",
+    "about": "{what}（{about}）",
+    "profile": "預設集「{profile}」",
+    "kept_yours_setting": "{name}（已在此處變更，保留您的設定）",
+    "kept_yours_profile": "預設集「{profile}」（您已在這裡變更過，會保留您的變更）",
+    "refused": "{name}：{why, select, missing {該處沒有任何內容} not_a_file {它不是檔案} not_executable {它無法執行} relative {它不是完整路徑} no_ffprobe {旁邊沒有 ffprobe} other {Arroxy 拒絕了它}}",
+    "refused_about": "{name}（{about}）：{why, select, missing {該處沒有任何內容} not_a_file {它不是檔案} not_executable {它無法執行} relative {它不是完整路徑} no_ffprobe {旁邊沒有 ffprobe} other {Arroxy 拒絕了它}}"
+  },
+  "subtitle_track": {
+    "people": "{language}（人工撰寫）",
+    "automatic": "{language}（自動產生）",
+    "unknown": "網站未標明的語言"
+  },
+  "language": {
+    "unnamed": "語言「{code}」"
+  },
+  "source": {
+    "explore": "探索",
+    "browser_profile": "{browser}（{profile}）",
+    "browser_none": "您可在「設定」中選擇的瀏覽器",
+    "file": "您的 Cookie 檔案"
+  },
+  "action_removed": {
+    "back_to_profile": "回到 {profile}（已移除）",
+    "follow_profile": "依循 {profile}（已移除）"
+  },
+  "action_clears": {
+    "sign_in_other_account": "使用其他帳戶登入（會先在此登出 {account}）"
+  },
+  "action_from": {
+    "browser": {
+      "sign_in": "在 {source} 中登入 {site}",
+      "sign_in_other_account": "在 {source} 中使用其他帳戶登入 {site}",
+      "get_access": "在 {source} 中取得 {site} 的存取權",
+      "confirm_at_site": "在 {source} 中前往 {site} 驗證身分"
+    },
+    "file": {
+      "sign_in": "在瀏覽器中登入 {site}，然後匯出您的 Cookie 檔案",
+      "sign_in_other_account": "在瀏覽器中使用其他帳戶登入 {site}，然後匯出您的 Cookie 檔案",
+      "get_access": "在瀏覽器中取得 {site} 的存取權，然後匯出您的 Cookie 檔案",
+      "confirm_at_site": "在瀏覽器中前往 {site} 驗證身分，然後匯出您的 Cookie 檔案"
+    }
+  },
+  "hold_help": {
+    "sign_in": {
+      "sign_in": "{site} 只向已登入的使用者顯示此內容。登入 {site} 後，下載會自動繼續。",
+      "age": "{site} 只向符合最低年齡要求的帳戶顯示此內容。使用符合條件的帳戶登入 {site} 後，下載會自動繼續。",
+      "members": "{site} 只向擁有者允許的帳戶顯示此內容。使用這類帳戶登入 {site} 後，下載會自動繼續。",
+      "private": "{site} 只向擁有者允許的帳戶顯示此內容。使用這類帳戶登入 {site} 後，下載會自動繼續。",
+      "unknown": "Arroxy 未登入時無法從 {site} 取得此內容。{site} 可能只向已登入的使用者顯示。登入 {site} 後，下載會自動繼續。",
+      "connection": "{site} 拒絕這台電腦在未登入狀態下的連線。登入 {site} 後，下載會自動繼續。",
+      "expired": "您在 {site} 的登入已過期。請重新登入，下載會自動繼續。",
+      "chosen": "您選擇以登入狀態從 {site} 下載，但 Arroxy 沒有 {site} 的登入資訊。請登入，或讓這項下載在未登入的情況下嘗試。",
+      "own_list": "這是您在 {site} 上的個人清單，{site} 只向您顯示。登入 {site} 後，下載會自動繼續。",
+      "refused": "{site} 拒絕了您的登入。請重新登入，下載會自動繼續。",
+      "no_access": "您用來登入 {site} 的帳戶無法查看此內容。使用其他帳戶登入後，下載會自動繼續。",
+      "account_age": "{site} 只向符合最低年齡要求的帳戶顯示此內容，而您的帳戶不符合。使用符合條件的帳戶登入後，下載會自動繼續。",
+      "account_members": "{site} 只向頻道會員顯示此內容，而您的帳戶不是會員。使用會員帳戶登入後，下載會自動繼續。",
+      "user_agent": "{site} 要求登入資訊必須來自它能辨識的瀏覽器。請透過「探索」登入，下載會自動繼續。"
+    },
+    "allowance": {
+      "shared": "{engine} 讀取 {site} 時，使用的是所有使用者共用的金鑰。額度重設後，下載會自動繼續。若使用您自己的 {site} 金鑰，即可立即繼續。",
+      "unkeyed": "{engine} 讀取 {site} 時，使用的是所有使用者共用的金鑰。額度重設後，下載會自動繼續。",
+      "own": "額度重設後，下載會自動繼續。"
+    },
+    "no_connection": "{tool} 的下載伺服器沒有回應。如果您已連上網路，可能需要使用 VPN 或 Proxy：請開啟其系統 Proxy 或 TUN 模式，或在 Arroxy 的設定中設定 Proxy。",
+    "blocked": "{proof, select, true {{site} 可能會拒絕來自 VPN、Proxy、資料中心或部分國家/地區的存取，以及無法驗證是否來自真實觀眾的請求。Arroxy 會自動重試；如果持續遭到拒絕，請嘗試其他網路，或關閉 VPN 或變更其位置。} other {{site} 可能會拒絕來自 VPN、Proxy、資料中心或部分國家/地區的存取。請嘗試其他網路，或關閉 VPN 或變更其位置；Arroxy 會自動重試。}}",
+    "no_answer": "如果您已連上網路，可能需要使用 VPN 或 Proxy 才能連線到 {site}：請開啟其系統 Proxy 或 TUN 模式，或在 Arroxy 的設定中設定 Proxy。"
+  },
+  "hold_tried": {
+    "slow_down": "「立即嘗試」未成功：{site} 再次要求 Arroxy 放慢速度",
+    "blocked": "{proof, select, true {「立即嘗試」未成功：{site} 再次拒絕了 Arroxy 的請求} other {「立即嘗試」未成功：{site} 再次拒絕了這個網路}}",
+    "no_answer": "「立即嘗試」未成功：{site} 沒有回應",
+    "server_error": "「立即嘗試」未成功：{site} 傳回錯誤"
+  },
+  "failure_help": {
+    "not_read": "此頁面可能已經變更。Arroxy 會在新版下載器推出時取得更新。"
+  },
+  "tried": {
+    "refused": "{identity, select, signed_in {已登入時，{engine} 遭到拒絕。} other {未登入時，{engine} 遭到拒絕。}}",
+    "bot_check": "{identity, select, signed_in {已登入時，{engine} 被當成機器人而遭到拒絕。} other {未登入時，{engine} 被當成機器人而遭到拒絕。}}",
+    "turned_away": "{identity, select, signed_in {已登入時，{engine} 遭到 {site} 拒絕。} other {未登入時，{engine} 遭到 {site} 拒絕。}}",
+    "nothing": "{identity, select, signed_in {已登入時，{engine} 找不到可下載的內容。} other {未登入時，{engine} 找不到可下載的內容。}}",
+    "unreadable": "{identity, select, signed_in {已登入時，{engine} 無法讀取 {site} 的頁面。} other {未登入時，{engine} 無法讀取 {site} 的頁面。}}",
+    "allowance": "{identity, select, signed_in {已登入時，{engine} 已用完 {site} 給它的額度。} other {未登入時，{engine} 已用完 {site} 給它的額度。}}",
+    "no_reader": "{identity, select, signed_in {已登入時，{engine} 無法讀取這類連結。} other {未登入時，{engine} 無法讀取這類連結。}}",
+    "too_many": "{identity, select, signed_in {已登入時，{engine} 因要求次數過多而被停止。} other {未登入時，{engine} 因要求次數過多而被停止。}}",
+    "too_slow": "{identity, select, signed_in {已登入時，{engine} 未及時回應。} other {未登入時，{engine} 未及時回應。}}",
+    "slow_down": "{identity, select, signed_in {已登入時，{site} 再次要求 {engine} 放慢速度。} other {未登入時，{site} 再次要求 {engine} 放慢速度。}}",
+    "blocked": "{identity, select, signed_in {已登入：{site} 再次拒絕了 {engine}。} other {未登入：{site} 再次拒絕了 {engine}。}}",
+    "no_answer": "{identity, select, signed_in {已登入時，{engine} 沒有收到 {site} 的回應。} other {未登入時，{engine} 沒有收到 {site} 的回應。}}",
+    "server_error": "{identity, select, signed_in {已登入時，{engine} 收到 {site} 傳回的錯誤。} other {未登入時，{engine} 收到 {site} 傳回的錯誤。}}",
+    "gone": "{identity, select, signed_in {已登入時，{engine} 在此連結找不到任何內容。} other {未登入時，{engine} 在此連結找不到任何內容。}}",
+    "sign_in": "{identity, select, signed_in {已登入時，{site} 要求 {engine} 登入。} other {未登入時，{site} 要求 {engine} 登入。}}",
+    "age": "{identity, select, signed_in {已登入時，{site} 告知 {engine} 此內容有年齡限制。} other {未登入時，{site} 告知 {engine} 此內容有年齡限制。}}",
+    "members": "{identity, select, signed_in {已登入時，{site} 告知 {engine} 此內容僅供擁有者允許的帳戶觀看。} other {未登入時，{site} 告知 {engine} 此內容僅供擁有者允許的帳戶觀看。}}",
+    "private": "{identity, select, signed_in {已登入時，{site} 告知 {engine} 此內容僅供擁有者允許的帳戶觀看。} other {未登入時，{site} 告知 {engine} 此內容僅供擁有者允許的帳戶觀看。}}"
+  },
+  "failure_said": "{tool} 回報：「{said}」",
+  "tried_said": "{turn}{engine} 表示：「{said}」",
+  "fix_after": {
+    "hold": "Arroxy 會自動重新檢查",
+    "failure": "然後重試下載"
+  },
+  "place": {
+    "downloads": "下載",
+    "music": "音樂",
+    "videos": "影片",
+    "movies": "影片",
+    "desktop": "桌面",
+    "documents": "文件",
+    "pictures": "圖片",
+    "home": "個人資料夾"
+  },
+  "tool": {
+    "yt-dlp": {
+      "about": "從 YouTube 和許多其他網站下載影片和音訊"
+    },
+    "gallery-dl": {
+      "about": "從圖庫和社群網站下載圖片和貼文"
+    },
+    "ffmpeg": {
+      "about": "合併、轉換及剪輯影片和音訊"
+    },
+    "aria2": {
+      "about": "透過多個連線下載種子和大型檔案"
+    },
+    "bgutils": {
+      "about": "產生 YouTube 要求的網站驗證權杖"
+    },
+    "js-runtime": {
+      "name": "JavaScript 執行環境",
+      "about": "執行 YouTube 播放器和網站驗證權杖所需的指令碼"
+    },
+    "vibe-server": {
+      "about": "將語音轉為轉錄稿"
+    }
+  },
+  "value": {
+    "BuiltInCode": {
+      "best": "最佳品質",
+      "2160p": "4K 影片",
+      "1440p": "1440p 影片",
+      "1080p": "1080p 影片",
+      "720p": "720p 影片",
+      "480p": "480p 影片",
+      "av1": "AV1 影片",
+      "tv_1080p": "1080p（適用於電視）",
+      "tv_720p": "720p（適用於電視）",
+      "tv_480p": "480p（適用於電視）",
+      "share": "分享用",
+      "audio": "僅音訊",
+      "subtitles": "僅字幕",
+      "everything": "全部",
+      "images": "圖片",
+      "documents": "文件",
+      "no_sound": "無音訊影片",
+      "240p": "240p 影片",
+      "144p": "144p 影片"
+    },
+    "StartingGroupCode": {
+      "video": "影片",
+      "tvs": "適用於電視",
+      "other": "其他",
+      "yours": "您的預設集"
+    },
+    "LayerCode": {
+      "defaults": "您的預設值",
+      "profile": "預設集",
+      "add": "此下載",
+      "task": "此下載",
+      "started": "此下載開始時的設定",
+      "list": "清單",
+      "type_defaults": "您對這類媒體櫃的預設值"
+    },
+    "ChoicesReach": {
+      "task": "僅限此下載",
+      "entries": "此清單及其新增的每項下載",
+      "unknown": "此下載；若其連結是清單，也包括清單新增的每項下載"
+    },
+    "ChoiceKey": {
+      "kind": "下載內容",
+      "quality": {
+        "height": "最高品質",
+        "formats": "格式",
+        "codec": "影片編解碼器",
+        "frameRate": "最高影格速率",
+        "sound": "音訊品質",
+        "aiUpscaled": "AI 放大的畫面",
+        "channels": "音訊聲道"
+      },
+      "convert": {
+        "missing": "網站未提供時進行轉換",
+        "quality": "轉換品質",
+        "speed": "轉換速度"
+      },
+      "soundTracks": "音軌",
+      "itemOrList": "清單中的影片",
+      "subtitles": {
+        "languages": "字幕語言",
+        "sources": "字幕製作者",
+        "format": "字幕格式",
+        "place": "字幕檔案儲存位置",
+        "tracks": "字幕軌"
+      },
+      "embed": {
+        "subtitles": "將字幕內嵌於影片檔案",
+        "chapters": "將章節寫入檔案",
+        "tags": "將標籤寫入檔案",
+        "cover": "將封面寫入檔案"
+      },
+      "cover": {
+        "shape": "封面形狀"
+      },
+      "loudness": "均衡響度",
+      "split": {
+        "chapters": "依章節分割",
+        "keepWhole": "同時保留完整檔案"
+      },
+      "extras": {
+        "subtitles": "字幕另存為檔案",
+        "thumbnail": "縮圖另存為檔案",
+        "description": "說明另存為檔案",
+        "nfo": "媒體伺服器用的資訊檔（.nfo）",
+        "playlist": "播放清單檔案（.m3u）",
+        "transcript": "從音訊產生的轉錄稿",
+        "listFiles": "清單本身的檔案"
+      },
+      "folder": "資料夾",
+      "names": {
+        "item": "檔案名稱",
+        "list": "清單資料夾",
+        "channel": "頻道資料夾",
+        "album": "專輯資料夾",
+        "show": "節目資料夾",
+        "season": "季資料夾",
+        "course": "課程資料夾",
+        "series": "系列資料夾",
+        "uploader": "上傳者資料夾"
+      },
+      "entries": "哪些項目",
+      "howMany": "數量",
+      "order": "順序",
+      "duplicates": "已下載過的項目",
+      "filter": {
+        "title": "標題包含",
+        "live": "直播",
+        "duration": "長度",
+        "date": "日期",
+        "views": "觀看次數",
+        "media": "要保留的部分",
+        "size": "大小",
+        "language": "語言",
+        "position": "清單中的位置",
+        "tab": "頻道分頁"
+      },
+      "container": {
+        "video": "影片檔案類型",
+        "audio": "音訊檔案類型",
+        "images": "圖片檔案類型",
+        "documents": "文件檔案類型"
+      },
+      "audioBitrate": "轉換時的位元速率",
+      "sponsorBlock": {
+        "mode": "贊助片段",
+        "categories": "贊助片段類型"
+      },
+      "libraryType": "媒體櫃類型",
+      "files": "哪些檔案",
+      "section": {
+        "range": "要下載的部分"
+      },
+      "cut": "剪輯方式",
+      "liveEnd": "何時停止錄製直播",
+      "seedLimit": "分享多久"
+    },
+    "UpdateCheck": {
+      "current": "已是最新版本",
+      "unanswered": "無法檢查更新：沒有任何更新伺服器回應。如果您已連上網路，可能需要使用 VPN 或 Proxy；Arroxy 會自動重試。"
+    },
+    "ToolState": {
+      "ready": "就緒",
+      "update_held": "將在下載繼續時更新",
+      "setup_held": "將在下載繼續時設定",
+      "setting_up": "正在設定",
+      "updating": "正在更新",
+      "offline": "正在等候網際網路連線",
+      "missing": "未安裝",
+      "failed": "設定失敗"
+    },
+    "NoInstall": {
+      "no_manager": "執行 Arroxy 的電腦上沒有可用來安裝它的套件管理工具",
+      "not_shipped": "執行 Arroxy 的電腦上沒有任何套件管理工具提供它的最新版本；Homebrew 或 pipx 則有提供",
+      "sandboxed": "Arroxy 在沙箱中執行，因此無法使用電腦的套件管理工具來安裝它",
+      "site_proofs": "Arroxy 只會執行自己的 BgUtils；沒有它，YouTube 等網站可能會拒絕下載"
+    },
+    "ImportLeft": {
+      "queue": "您的佇列",
+      "history": "您的下載記錄",
+      "explore_sign_ins": "在「探索」中的登入",
+      "browser_sites": "哪些網站讀取您瀏覽器的登入",
+      "custom_pacing": "您自訂的請求間隔",
+      "socks4_proxy": "SOCKS4 Proxy 伺服器",
+      "proxy_unfit": "Arroxy 無法使用的 Proxy 位址",
+      "retry_count": "重試次數，因為 Arroxy 現在會自動重試",
+      "ffprobe_only": "您自己的 ffprobe（未搭配您自己的 FFmpeg）",
+      "hotkey_unfit": "Arroxy 無法使用的下載快速鍵",
+      "template_unfit": "Arroxy 無法使用的檔案名稱範本",
+      "profile_subfolder": "預設集的子資料夾",
+      "icon_unfit": "預設集的圖示",
+      "inside_old_folder": "位於您先前 Arroxy 資料夾內的檔案",
+      "refused": "Arroxy 拒絕的設定",
+      "kept_yours": "您已在這裡變更過的設定，會保留目前的值"
+    },
+    "ImportGroup": {
+      "downloads": "下載資料夾、檔案名稱和下載偏好設定",
+      "network": "Proxy、速度限制、請求間隔和連線",
+      "preferences": "外觀、語言、快速鍵、複製的連結、關閉視窗和已完成的下載",
+      "sign_in": "登入的來源",
+      "tools": "您自己的 yt-dlp 和 FFmpeg"
+    },
+    "ImportFailed": {
+      "permission": "Arroxy 沒有讀取權限",
+      "io": "無法讀取",
+      "not_a_file": "設定檔並非一般檔案",
+      "timed_out": "讀取時間過長",
+      "too_large": "設定檔太大",
+      "unparsable": "設定檔已損毀",
+      "interrupted": "Arroxy 在完成前就停止了",
+      "error": "Arroxy 發生錯誤",
+      "gone": "已不存在"
+    },
+    "UnsetMeaning": {
+      "no_limit": "無限制",
+      "automatic": "自動",
+      "arroxys": "Arroxy 內建",
+      "shared": "共用金鑰",
+      "none": "無",
+      "unanswered": "尚未回答"
+    },
+    "SettingUnsupported": {
+      "checkout": "Arroxy 在這裡是從原始碼執行的，登入時無法啟動",
+      "not_moved": "請將 Arroxy 移到「應用程式」資料夾並從那裡開啟，登入時才能啟動它",
+      "sandboxed": "在 Flatpak 或 Snap 中，Arroxy 無法將自己加入登入時啟動的項目",
+      "data_folder": "這個 Arroxy 將資料存放在另一個資料夾，登入時不會開啟該資料夾：請以預設的資料夾開啟 Arroxy，才能在登入時啟動它"
+    },
+    "VideoCodec": {
+      "other": "其他編解碼器"
+    },
+    "AudioCodec": {
+      "other": "其他編解碼器"
+    },
+    "PassOp": {
+      "merge": "合併畫面和音訊",
+      "extract": "擷取音訊或畫面",
+      "convert": "轉換音訊",
+      "convert_picture": "轉換畫面",
+      "embed": "加入字幕、章節和標籤",
+      "cut": "剪輯",
+      "split": "依章節分割",
+      "inspect": "檢查檔案"
+    },
+    "StepState": {
+      "planned": "稍後",
+      "waiting": "等候中",
+      "running": "進行中",
+      "done": "已完成",
+      "failed": "失敗",
+      "skipped": "不需要"
+    },
+    "EncoderPlace": {
+      "cpu": "處理器",
+      "gpu": "顯示卡"
+    },
+    "EncoderTest": {
+      "passed": "已通過 Arroxy 的測試",
+      "failed": "未通過 Arroxy 的測試，因此改由處理器轉換",
+      "untested": "尚未測試"
+    },
+    "EncoderId": {
+      "libx264": "處理器，H.264（x264）",
+      "libx265": "處理器，H.265（x265）",
+      "libsvtav1": "處理器，AV1（SVT-AV1）",
+      "h264_videotoolbox": "Apple 顯示卡，H.264",
+      "hevc_videotoolbox": "Apple 顯示卡，H.265",
+      "h264_nvenc": "NVIDIA 顯示卡，H.264",
+      "hevc_nvenc": "NVIDIA 顯示卡，H.265",
+      "av1_nvenc": "NVIDIA 顯示卡，AV1",
+      "h264_qsv": "Intel 顯示卡，H.264",
+      "hevc_qsv": "Intel 顯示卡，H.265",
+      "av1_qsv": "Intel 顯示卡，AV1",
+      "h264_amf": "AMD 顯示卡，H.264",
+      "hevc_amf": "AMD 顯示卡，H.265",
+      "av1_amf": "AMD 顯示卡，AV1"
+    },
+    "AddOutcome": {
+      "created": "已建立",
+      "partial": "部分完成",
+      "existing": "已存在",
+      "refused": "已拒絕"
+    },
+    "NoteKind": {
+      "highlight": "重點",
+      "fix": "修正",
+      "note": "值得一提"
+    },
+    "DevicePref": {
+      "theme": "主題",
+      "zoom": "文字和控制項大小",
+      "language": "語言",
+      "searchEngine": "搜尋引擎",
+      "notifications": "Arroxy 需要我處理時通知我",
+      "clipboardWatch": "自動填入我複製的連結",
+      "hotkeyOn": "下載快速鍵",
+      "closeToTray": "關閉視窗後繼續下載",
+      "activeProfile": "新下載使用的預設集"
+    },
+    "RemakeNotBuilt": {
+      "untag_loudness": "移除其響度標籤",
+      "embed_subtitles": "加入檔案中沒有的字幕",
+      "embed_cover": "加入檔案中沒有的封面",
+      "embed_chapters": "加入檔案中沒有的章節",
+      "unsquare_cover": "將正方形封面還原為網站提供的原始形狀",
+      "repack": "將其重新封裝到另一種容器格式，但該格式需要重新編碼或捨棄其中一個串流"
+    }
+  },
+  "choice": {
+    "section": {
+      "whole": "完整內容",
+      "from": "從 {from} 開始",
+      "to": "到 {to} 為止",
+      "both": "{from} 至 {to}"
+    },
+    "soundTracks": {
+      "auto": "優先使用您的語言，沒有時則用原始音軌",
+      "single": "僅原始音軌",
+      "selected": "您選擇的語言",
+      "all": "全部音軌"
+    },
+    "seedLimit": {
+      "ratio": "{ratio, plural, =1 {直到分享量達到下載大小} other {直到分享量達到下載大小的 {ratio, number} 倍}}",
+      "seeded": "持續 {hours, plural, other {# 小時}}",
+      "days": "持續 {days, plural, other {# 天}}"
+    },
+    "ask": "每次詢問",
+    "on": "開啟",
+    "off": "關閉",
+    "any": "不限",
+    "all": "全部",
+    "height": "{n}p",
+    "fps": "{n} fps",
+    "itemOrList": {
+      "item": "僅此影片",
+      "list": "整個清單"
+    },
+    "subtitles": {
+      "languages": {
+        "auto": "與下載內容相同的語言"
+      },
+      "sources": {
+        "uploaded_first": "優先使用人工字幕，沒有時則用自動字幕",
+        "both": "人工與自動字幕",
+        "uploaded": "僅人工字幕",
+        "automatic": "僅自動字幕"
+      }
+    },
+    "order": {
+      "list": "依清單順序",
+      "reversed": "依相反順序"
+    },
+    "duplicates": {
+      "skip_present": "已有檔案就略過",
+      "skip_ever_had": "曾經下載過就略過",
+      "again": "重新下載"
+    },
+    "filter": {
+      "live": {
+        "include": "包含",
+        "exclude": "排除",
+        "only": "僅直播"
+      },
+      "media": {
+        "video": "影片",
+        "audio": "音訊",
+        "image": "圖片",
+        "document": "文件"
+      },
+      "tab": {
+        "videos": "影片",
+        "streams": "過去的直播",
+        "podcasts": "Podcast 節目",
+        "playlists": "播放清單",
+        "releases": "發行作品",
+        "channels": "頻道"
+      }
+    },
+    "container": {
+      "video": {
+        "auto": "最佳搭配"
+      },
+      "audio": {
+        "auto": "維持網站提供的格式"
+      }
+    },
+    "audioBitrate": {
+      "128": "128 kbit/s",
+      "192": "192 kbit/s",
+      "256": "256 kbit/s",
+      "320": "320 kbit/s"
+    },
+    "quality": {
+      "codec": {
+        "any": "最適合所選品質",
+        "av1": "AV1，檔案最小",
+        "h264": "H.264，到處都能播放"
+      },
+      "hdr": {
+        "auto": "有 SDR 時選 SDR",
+        "prefer": "優先 HDR",
+        "avoid": "避免 HDR"
+      },
+      "sound": {
+        "best": "最佳",
+        "smallest": "最小檔案",
+        "lossless": "無損"
+      }
+    },
+    "cover": {
+      "shape": {
+        "served": "維持原樣",
+        "square": "置中裁成正方形"
+      }
+    },
+    "loudness": {
+      "off": "關閉",
+      "tags": "只寫入標籤：由播放器平衡音量",
+      "adjust": "轉換時調整音量"
+    },
+    "convert": {
+      "quality": {
+        "auto": "看起來與下載內容相同",
+        "higher": "較高：檔案較大",
+        "smaller": "較小的檔案：可看出畫質損失"
+      },
+      "speed": {
+        "auto": "平衡",
+        "faster": "較快：檔案較大",
+        "slower": "較慢：檔案較小"
+      }
+    },
+    "sponsorBlock": {
+      "mode": {
+        "off": "保留",
+        "mark": "標示為章節",
+        "cut": "剪除"
+      },
+      "categories": {
+        "sponsor": "贊助內容",
+        "intro": "片頭",
+        "outro": "片尾",
+        "selfpromo": "自我宣傳",
+        "music_offtopic": "非音樂部分",
+        "preview": "預告與回顧",
+        "filler": "離題內容"
+      }
+    },
+    "libraryType": {
+      "general": "一般",
+      "channels": "頻道",
+      "music": "音樂",
+      "podcasts": "Podcast 節目",
+      "shows": "節目",
+      "films": "電影",
+      "courses": "課程",
+      "manga": "漫畫",
+      "books": "書籍與有聲書",
+      "pictures": "圖片"
+    },
+    "entries": {
+      "all": "全部"
+    },
+    "none": "無",
+    "gentle": {
+      "off": "關閉",
+      "balanced": "溫和",
+      "careful": "非常溫和"
+    },
+    "inherit": "沿用較一般的設定",
+    "place": {
+      "downloads": "下載資料夾",
+      "music": "音樂資料夾",
+      "videos": "影片資料夾",
+      "pictures": "圖片資料夾",
+      "documents": "文件資料夾",
+      "desktop": "桌面資料夾"
+    },
+    "encoder": {
+      "auto": "自動",
+      "cpu": "永不：僅用處理器"
+    },
+    "range": {
+      "any": {
+        "min": "至少 {min}",
+        "max": "最多 {max}",
+        "both": "{min} 至 {max}"
+      },
+      "day": {
+        "min": "從 {min} 起",
+        "max": "至 {max} 為止",
+        "both": "{min} 至 {max}"
+      },
+      "place": {
+        "min": "從第 {min} 個起",
+        "max": "至第 {max} 個為止",
+        "both": "第 {min} 至 {max} 個"
+      }
+    },
+    "sign_in_mode": {
+      "auto": "任何可用的來源",
+      "explore": "探索",
+      "file": "cookies.txt 檔案",
+      "browser": "瀏覽器設定檔",
+      "off": "永不登入"
+    },
+    "sign_in_use": {
+      "needed": "僅在網站要求時",
+      "better": "也用於取得更好的檔案",
+      "always": "用於每次下載"
+    },
+    "route": {
+      "system": "與這台電腦相同",
+      "direct": "直接連線",
+      "proxy": "透過 Proxy {url}"
+    }
+  },
+  "format": {
+    "kbps": "{n} kbit/s",
+    "aboutSize": "約 {size}"
+  },
+  "status": {
+    "done": "完成於 {ended}",
+    "listGoing": "{count, plural, other {還剩 # 項下載}}",
+    "conversionFailed": "畫面轉換失敗",
+    "doneMade": "完成於 {ended} · {height}p {to}，{size}",
+    "doneMadeSdr": "完成於 {ended} · {height}p {to} SDR，{size}",
+    "doneSized": "完成於 {ended} · {size}",
+    "cancelled": "取消於 {ended}",
+    "failed": "失敗：{reason}",
+    "paused": "已暫停",
+    "pausedAt": "已暫停，進度 {done} / {total}",
+    "pausedWithOthers": "{others, plural, =1 {已隨一起新增的另 1 個下載一同暫停} other {已隨一起新增的其他 # 個下載一同暫停}}",
+    "pausedAll": "已隨所有下載一起暫停",
+    "quiet": "{reason}（上次回應：{since}）",
+    "heldUntil": "{reason}（{until}重試）",
+    "inLine": "排隊中",
+    "fetching": "{done}，共 {total} · {rate}/秒",
+    "fetchingEta": "{done} / {total} · {rate}/s · 剩餘 {eta}",
+    "fetchingNoRate": "{done}，共 {total}",
+    "fetchingSoFar": "已下載 {done} · {rate}/s",
+    "fetchingSoFarNoRate": "已下載 {done}",
+    "downloading": "正在下載",
+    "pass": {
+      "merge": "正在合併畫面和音訊",
+      "extract": "正在擷取音訊",
+      "convert": "正在轉換音訊",
+      "convert_picture": "正在轉換畫面",
+      "embed": "正在加入字幕和標籤",
+      "cut": "正在剪輯",
+      "split": "正在依章節分割",
+      "inspect": "正在檢查檔案",
+      "other": "正在處理檔案"
+    },
+    "convertingTo": "正在將畫面轉換為 {to}",
+    "passingLeft": "{what} · {percent} · 約剩 {left}",
+    "delivering": "正在移至其資料夾",
+    "seeding": "正在與其他人分享",
+    "segments": "正在尋找贊助片段",
+    "lookingUp": "正在查詢連結",
+    "lookedUp": "查詢完成，可以下載",
+    "lookedUpLive": "正在直播：立即觀看",
+    "ask": {
+      "entries": "請選擇要下載的項目",
+      "howMany": "請指定要下載的數量",
+      "quality": {
+        "formats": "請選擇品質"
+      },
+      "itemOrList": "請選擇單一影片或整個清單",
+      "files": "請選擇檔案",
+      "section": {
+        "range": "請選擇要下載的部分"
+      },
+      "other": "正在等候您選擇"
+    },
+    "inLineAfter": "排隊中 · 前面還有 {count, plural, other {# 項轉換}}",
+    "inLineAt": "排隊中，第 {position, number} 位",
+    "queue": {
+      "allPaused": "所有下載皆已暫停",
+      "downloading": "{count, plural, =0 {沒有正在下載的項目} other {# 項正在下載}}",
+      "needYou": "{count, plural, other {# 項需要您處理}}"
+    }
+  },
+  "setting": {
+    "load_limit": "每次查詢的清單項目數",
+    "load_limitHint": "提問或讀取清單時，每次顯示或取用的播放清單影片數。",
+    "speed_limit": "速度限制",
+    "speed_limitHint": "每項下載可用的速度為限制值除以「同時下載數」。",
+    "route": "連線方式",
+    "gentle": "減輕網站負擔",
+    "gentleHint": "延長請求間隔，網站較不容易封鎖您。",
+    "sign_in_mode": "登入資訊來源",
+    "sign_in_use": "使用您的登入資訊",
+    "cookies_file": "cookies.txt 檔案",
+    "browser": "瀏覽器設定檔",
+    "slots": {
+      "network": "同時下載數",
+      "probe": "同時查詢的連結數",
+      "cpu": "同時轉換數",
+      "gpu": "顯示卡同時轉換數",
+      "upload": "同時做種的 Torrent 數",
+      "cpuHint": "在處理器上轉換；每項轉換都會佔用處理器大部分的效能。"
+    },
+    "connections": "每個檔案的連線數",
+    "start_at_login": "登入時開啟 Arroxy",
+    "start_at_loginHint": "Arroxy 會在選單列或通知區域中待命，讓下載快速鍵登入後即可使用。",
+    "remove_done": "移除已完成的下載",
+    "remove_doneHint": "下載完成 5 秒後，將其從「已完成」中移除。檔案會保留。",
+    "related_videos": "顯示相關影片",
+    "related_videosHint": "關閉後，只會看到影片本身，旁邊不會顯示其他內容。",
+    "usage_reports": "傳送匿名使用情況報告",
+    "usage_reportsHint": "每天一次：Arroxy 的版本、您的系統和語言，以及每個網站上各下載器是否正常運作；Arroxy 安裝工具時，則傳送安裝已開始的通知及安裝結果。絕不傳送您的連結、檔案或登入資料。",
+    "usage_reportsUnanswered": "尚未回答，因此不會傳送任何內容。每天一次：Arroxy 的版本、您的系統和語言，以及每個網站上各下載器是否正常運作；Arroxy 安裝工具時，則傳送安裝已開始的通知及安裝結果。絕不傳送您的連結、檔案或登入資料。",
+    "incoming_port": "連入連接埠",
+    "cookies_fileHint": "從瀏覽器匯出，套用於設定為使用此檔案的網站。",
+    "browserHint": "非日常使用的瀏覽器設定檔，套用於您設定為使用它的網站。",
+    "encoder": "使用顯示卡轉換影片",
+    "encoderHint": "「自動」會在顯示卡通過 Arroxy 的測試時使用顯示卡。",
+    "tools": {
+      "yt-dlp": "以您自己的 yt-dlp 取代 Arroxy 內建版本",
+      "gallery-dl": "以您自己的 gallery-dl 取代 Arroxy 內建版本",
+      "ffmpeg": "以您自己的 FFmpeg 取代 Arroxy 內建版本"
+    },
+    "encoders": "「轉換品質」和「轉換速度」的各個選項在這部電腦的編碼器上代表的數值",
+    "site_key": {
+      "tumblr": "您自己的 Tumblr 金鑰",
+      "tumblrHint": "gallery-dl 讓所有使用者共用同一組 Tumblr 金鑰，而 Tumblr 大多數日子都會停止回應使用這組共用金鑰的要求。使用您自己的金鑰，Tumblr 下載就不必等候。請至 tumblr.com/oauth/apps 取得。"
+    },
+    "library": {
+      "look_in": "Arroxy 尋找已移動檔案的資料夾"
+    }
+  },
+  "cli": {
+    "tree": {
+      "computerDirect": "直接連線，不使用 Proxy",
+      "computerProxy": "透過其 Proxy {address}",
+      "computerScript": "直接連線：其 Proxy 由 Arroxy 無法遵循的指令碼設定；若要使用，請執行 {command}",
+      "embeddedFrom": "內嵌自：{host}；依循頁面所屬網站 {page} 的預設集",
+      "entryFlagsNeedList": "{flags} 指定的是清單中的條目：請先指定清單",
+      "entryOneOf": "請使用 --at、--id 或 --item 其中之一指定條目",
+      "refJson": "--ref 的值須為協定 ref 的 JSON",
+      "nameFromList": "請依 arroxy {noun} list 顯示的名稱指定 {words}",
+      "listedNeedsTask": "請指定列出這些條目的提問所屬的工作：arroxy listed list '<task>'",
+      "listedWatchNeedsTask": "請指定列出這些條目的提問所屬的工作：arroxy listed watch '<task>'",
+      "noListing": "工作 {task} 沒有列出條目的提問",
+      "listedWords": "請依 arroxy listed list 顯示的格式 '<task>/<entry>' 指定列出的條目",
+      "nameIt": "請指定 {words}",
+      "namedWithRef": "{words} 須以 --ref 指定",
+      "severalActions": "有多個 {verb} 動作適用；請選擇一個：",
+      "needsYes": "{label} 需要確認：請加上 --yes",
+      "addsAsk": "{label} 將以暫停狀態新增 {size}。要新增嗎？",
+      "addsYes": "{label} 將以暫停狀態新增 {size}：請加上 --yes",
+      "startsAsk": "{label} 將開始 {size}。要開始嗎？",
+      "remakeAsk": "{label} 會直接重新製作該檔案，並將舊檔案移到垃圾桶。要繼續嗎？",
+      "remakeNotBuilt": "{label} 目前還無法直接變更這個檔案：{why}",
+      "startsYes": "{label} 將開始 {size}：請加上 --yes",
+      "howManyBad": "--how-many 需要條目數量（至少 1）或 all，而不是 {given}",
+      "needsFlag": "{label} 需要 --{flag}",
+      "choiceTaken": "{action}：{flags} 在這裡{count, plural, other {是選項}}，須以 --set 寫入：--set {first}='<'JSON value'>'",
+      "cantSupply": "{label} 需要這個 CLI 無法提供的值（{missing}）：請更新 CLI",
+      "nothingToSet": "沒有要設定的內容",
+      "nameTwice": "{words} 的名稱只需提供一次：作為 new 後面的字詞，或使用 --name",
+      "noKey": "{words} 不接受鍵：Arroxy 會自動產生",
+      "nameOrFilter": "請指定 {words}，或用篩選條件選出一組項目",
+      "noMatch": "沒有符合的 {words}",
+      "noTroubleMatch": "若要查看下載目前遇到的問題：{command}",
+      "noSiteMatch": "若要查看下載來源網站：{command}",
+      "fromNothing": "--from {from}：那裡沒有內容",
+      "sayWhere": "請使用 --first、--last、--before 或 --after 其中之一指定位置",
+      "needsSplit": "（{tasks, plural, other {# 項下載}}、{notices, plural, other {# 則提示}}，見下方）",
+      "figureUnsized": "{count, plural, other {另有 # 項下載，尚無法得知大小}}",
+      "figureEta": "預計{eta}完成",
+      "figureUnknown": "正在計算大小…",
+      "setupLine": "{at} {tool} {version}（{kind}）：{outcome}，{tries, plural, other {下載 # 次}}，{seconds} 秒{error, select, none {} other {；上次錯誤：{error}}}",
+      "held": "（目前無法：{why}）",
+      "leftOut": "（{count, plural, =1 {略過 1 項下載：其檔案的另一項重新製作作業尚未結束} other {略過 # 項下載：其檔案的其他重新製作作業尚未結束}}）",
+      "reachesNone": "{verb} 目前不會作用於任何下載。",
+      "passOutput": {
+        "subtitles": "寫入字幕檔案",
+        "thumbnail": "製作縮圖",
+        "description": "寫入說明",
+        "metadata": "寫入媒體伺服器用的資訊檔",
+        "list_files": "製作清單本身的檔案",
+        "list_nfo": "寫入清單的資訊檔",
+        "list_image": "製作清單的圖片"
+      },
+      "profileSets": "（預設集 {profile} 也設定了此項；使用它下載時會採用 {value}）",
+      "reach": "（作用於 {count, plural, other {# 項下載}}{stay, plural, =0 {} other {；# 項維持暫停}}）",
+      "takesNoValues": "{verb} 在這裡不接受這些值。",
+      "notOfferedFrom": "{verb} 無法在 --from {from} 使用。",
+      "doesntApply": "{verb} 目前不適用於此 {what}。",
+      "changeNumber": "變更數值：{command}",
+      "encodersOwn": "這是您目前的數值：可以變更或新增；未列出的編碼器或選項會採用 Arroxy 的數值",
+      "encodersExample": "這是範例：您的數值會取代先前設定的所有數值；未列出的編碼器或選項會採用 Arroxy 的數值",
+      "encodersOrder": "--set 所用的編碼器名稱，順序同上：{encoders}",
+      "nameItemAs": "請以 {form} 或其連結指定項目",
+      "nameListAs": "請以 {form} 或其連結指定清單",
+      "coreNamesNo": "核心無法從 {word} 找到 {want}{why, select, none {} other {：{why}}}",
+      "needsApp": "{label} 需要 Arroxy 應用程式：必須在應用程式中由使用者操作",
+      "doesntApplySet": "{verb} 目前不適用於這組項目。",
+      "keyPrompt": "請輸入 {key} 的金鑰（輸入時不會顯示）：",
+      "keyFromStdin": "從 stdin 讀取金鑰，而不詢問",
+      "keyNone": "未提供金鑰：請在提示處輸入，或用 --stdin 以管道傳入",
+      "keyOnCommandLine": "金鑰絕不能放在命令列上，因為 shell 的歷史記錄和處理程序清單會保留它：請以管道傳入，或在提示處輸入：{command}",
+      "ownKey": "或使用您自己的金鑰：{command}"
+    },
+    "core": {
+      "startDevDaemon": "啟動這份原始碼的開發用常駐程式：{command}",
+      "opening": "正在開啟 Arroxy 以啟動其核心，第一次可能需要一分鐘。",
+      "starting": "正在等候 Arroxy 的核心啟動，可能需要一分鐘。",
+      "openApp": "請開啟 Arroxy 應用程式，然後再試一次。",
+      "commandStarts": "{command} 等指令會在背景啟動核心，不顯示任何視窗；之後，{help} 會列出所有指令。",
+      "commandRestarts": "{command} 等指令會在背景重新啟動 Arroxy，不顯示任何視窗。",
+      "startCoreForFolder": "請啟動將資料存放在 {folder} 的 Arroxy 核心。",
+      "fixThenStart": "修正後，請再次啟動。{hint}",
+      "newerStarted": "它是由較新版本的 Arroxy 啟動的：請修正後，從該版本重新啟動。",
+      "fixThenRestartDev": "修正後，請重新啟動這份原始碼的開發用常駐程式：先執行 {stop}，再執行 {start}",
+      "fixThenRestartApp": "修正後，請在 Arroxy 應用程式中選擇「重新啟動」或「重試」，或執行 arroxy daemon stop 後再次開啟 Arroxy。",
+      "fixThenRestartOther": "修正後，請執行 arroxy daemon stop，然後再次啟動將資料存放在 {folder} 的 Arroxy 核心。",
+      "couldntStart": "Arroxy 核心無法啟動：{cause}",
+      "quarantined": "首次開啟 Arroxy 時，和其他從網際網路下載的應用程式一樣，macOS 會詢問是否打開它，而 Arroxy 尚未開啟。請在 macOS 的提問中選擇「打開」，或自行開啟 Arroxy，然後再試一次。",
+      "noDisplay": "Arroxy 無法在這裡開啟：找不到可顯示它的桌面工作階段。",
+      "openToSee": "請開啟 Arroxy 查看原因。",
+      "noneRunning": "沒有執行中的 Arroxy 核心。",
+      "stopping": "Arroxy 核心正在停止。",
+      "onceStopped": "停止後：{hint}",
+      "forceStopHint": "如果持續如此，arroxy daemon force-stop 會結束它。",
+      "unreadableFrame": "Arroxy 的核心傳送了這個指令無法讀取的內容，表示兩者版本不相符。請更新 Arroxy，讓兩者版本相同。",
+      "noSession": "Arroxy 核心沒有開啟工作階段：{reason}",
+      "whatWorks": "沒有核心時仍可使用：{command}",
+      "stopped": "Arroxy 已停止。",
+      "needCore": "大多數指令來自核心，因此下方缺少這些指令。",
+      "withData": "設定 ARROXY_DATA={data} 後，{command}",
+      "olderCommand": "這個指令比正在執行的 Arroxy 核心舊：請更新 Arroxy，或使用新版本的 arroxy 指令。",
+      "olderCore": "正在執行的 Arroxy 核心比這個指令舊：請結束 Arroxy 後再次開啟，讓核心與指令的版本一致。"
+    },
+    "fixed": {
+      "keyOnCommandLine": "網站的金鑰絕不能放在命令列上，因為 shell 的歷史記錄和處理程序清單會保留它：請改從 stdin 傳送這次呼叫的 JSON：{command}",
+      "notJson": "這不是有效的 JSON：在第 {line} 行第 {column} 欄出錯",
+      "notJsonNested": "這不是有效的 JSON，而且巢狀層數太深，無法指出在哪裡出錯",
+      "emptyJson": "沒有可傳送的 JSON：內容是空的",
+      "problemOf": "{field}：{problem}",
+      "takesOneOf": "（須為 {allowed} 其中之一）",
+      "takesOneOfOr": "（須為 {allowed} 其中之一，或{expected}）",
+      "takesType": "（須為{expected}）",
+      "addFlag": "（請加上 --{flag}）",
+      "stateWithCode": "{state}（{code}）",
+      "statusLine": "Arroxy {app}，協定 {contract}，pid {pid}，啟動於 {since}",
+      "coreOlder": "核心比這個 CLI 舊（協定 {theirs}，這裡是 {ours}）：請更新核心",
+      "cliOlder": "這個 CLI 比核心舊（協定 {ours}，核心是 {theirs}）：請更新 CLI",
+      "stoppingNow": "現在停止會中斷：",
+      "stopAnyway": "仍要停止嗎？",
+      "notStopped": "未停止：請加上 --yes",
+      "stoppingStatus": "正在停止",
+      "noCoreRunning": "沒有執行中的核心",
+      "killed": "已結束 pid {pid}",
+      "notKilledNotDaemon": "未結束：pid {pid} 已不再是其探索檔案所指的核心；請手動結束它",
+      "notKilledRefused": "未結束：作業系統拒絕結束 pid {pid}；請手動結束它",
+      "notKilledStillHeld": "未結束：pid {pid} 已被結束，但仍佔用存放資料的資料夾；請手動結束它",
+      "notKilledLockUnreadable": "未結束：無法讀取存放資料之資料夾的鎖定檔；請手動結束它",
+      "notKilledNoDiscovery": "未結束：有處理程序佔用存放資料的資料夾，但沒有寫入探索檔案；請手動結束它"
+    },
+    "questions": {
+      "noQuestionLeft": "請求 {key} 已沒有待回答的提問",
+      "downloadOrRequest": "請指定一項下載或 --request '<'key'>'，不能兩者都指定",
+      "requestPreselected": "--request 會以預選的答案回答：只能搭配 --paused 和 --yes",
+      "nameDownload": "請指定要回答的下載，或使用 --request '<'key'>' 指定請求",
+      "cantAddWithoutStarting": "工作 {id} 的提問沒有「只加入、不開始」的回答",
+      "doesntAskFlag": "工作 {id} 沒有詢問 {flag}",
+      "doesntAskInstead": "工作 {id} 沒有詢問要改為製作什麼",
+      "insteadUnknown": "工作 {id} 沒有提供 {given}；它的提問提供的是 {offered}",
+      "keepOrAllBut": "--keep 和 --all-but 是兩種回答：請只給一種",
+      "keepOrEdits": "--but 和 --also 會變更預選的內容：請勿與 --keep 或 --all-but 一起使用",
+      "doesntAskEntries": "工作 {id} 沒有詢問要哪些條目",
+      "asksHowMany": "工作 {id} 詢問的是條目數量：請使用 --how-many",
+      "asksWhichEntriesOr": "工作 {id} 詢問要選取哪些條目：請使用 --keep、--all-but、--but 或 --also",
+      "butNotPreselected": "--but 指定的 {entries}{count, plural, other {未標示為（預選）}}，因此不會有任何變更：請指定標示為（預選）的條目",
+      "alsoFilteredOut": "--also 指定的 {entries}{count, plural, other {仍會被其篩選條件排除}}，因此不會有任何變更：請變更旁邊的篩選條件，或指定其他條目",
+      "alsoHave": "--also 指定的 {entries} 您已經有了，因此不會有任何變更：若要重新下載，請同時以 --again 指定{count, plural, =1 {它} other {它們}}",
+      "alsoPreselected": "--also 指定的 {entries}{count, plural, other {已是預選}}，因此不會有任何變更：請指定未標示為（預選）的條目",
+      "noSlotEntries": "工作 {id} 沒有詢問要哪些條目：不能使用 --{flag}",
+      "noSlotEntriesOrCount": "工作 {id} 沒有詢問要哪些條目或多少條目：不能使用 --{flag}",
+      "profileTakes": "--profile 的值應為 '<'entries'>'='<'profile'>'，而不是 {given}"
+    },
+    "feedback": {
+      "showHeading": "feedback：除了您寫的內容之外，報告還會附上哪些資訊",
+      "showPlatform": "Arroxy {app}，{os} {release} {arch}，語言 {language}",
+      "showDiagnostics": "診斷資訊，除非使用 arroxy feedback send --no-diagnostics，否則會一併傳送：",
+      "noAddress": "這個 Arroxy 無法自行傳送意見回饋。請改到 GitHub 回報（需要帳戶）：{link}",
+      "writeSomething": "請寫下您想告訴我們的內容",
+      "tooManyScreenshots": "一份報告最多只能附上 {max, plural, other {# 張螢幕截圖}}，而不是 {given} 張。請參閱 {help}",
+      "cantRead": "無法讀取 {file}。請參閱 {help}",
+      "tooBig": "{file} 超過 {bytes} 位元組。可用以下指令製作較小的檔案：cwebp -q 70 -resize 1600 0 in.png -o out.webp。請參閱 {help}",
+      "notWebp": "{file} 不是 WebP 圖片。可用以下指令轉換：cwebp -metadata none in.png -o out.webp。請參閱 {help}",
+      "dryRun": "未傳送（--dry-run）。報告會包含：",
+      "dryMessage": "訊息：{message}",
+      "dryContact": "聯絡方式：{contact}",
+      "dryScreenshots": "螢幕截圖：{count}",
+      "showContact": "上一份報告的聯絡方式，除非 --contact 指定其他的，否則會再次傳送：{contact}"
+    },
+    "main": {
+      "noCommand": "{command} 沒有「{name}」這個指令。",
+      "noFlag": "{command} 沒有 {flag} 這個旗標。",
+      "didYouMean": "您是指 {names} 嗎？",
+      "everythingItTakes": "所有可用的參數：{command}",
+      "schemaUnreadable": "{message}，但其協定版本與這個 CLI 相同：這是核心的錯誤，因此無法據以建立任何指令"
+    },
+    "mcp": {
+      "about": "透過 MCP 將 Arroxy 提供給 AI 代理；由代理主機啟動",
+      "help": "{command} 透過標準輸入和輸出，以 MCP 將 Arroxy 提供給 AI 代理。將 Arroxy 加入代理主機的 MCP 伺服器後，主機就會啟動它。大多數主機的設定都接受這個項目：\n\n{config}",
+      "line": "要求填入命令列的主機可使用：{line}",
+      "lineWith": "要求填入命令列的主機可使用 {line}，並設定 {env}。",
+      "permissions": "主機的個別工具權限可以讓 write 不經詢問就執行，並讓 delete 每次都先詢問。",
+      "unsupported": {
+        "portable": "可攜版每次啟動都會解壓縮到新的資料夾，因此代理主機無法保留它的指令。請安裝 Arroxy，才能將它加入主機。",
+        "not_moved": "Arroxy 仍從其磁碟映像檔執行，而該位置會在結束後消失。請將它移到「應用程式」資料夾並從那裡開啟，才能將它加入代理主機。"
+      },
+      "noArguments": "{command} 不接受任何引數，但收到了 {argument}。",
+      "terminal": "{command} 是供代理主機啟動的，不是在終端機中使用的。"
+    },
+    "why": {
+      "met": "符合",
+      "lostTo": "由「{reason}」優先決定",
+      "notOffered": "沒有任何格式符合此要求",
+      "unknown": "格式未說明",
+      "thumbnail": "縮圖",
+      "pickedNoFormat": "{what}：依序根據以下條件選擇：",
+      "pickedFormatByYou": "{what}：格式 {format}，您選擇的格式",
+      "pickedFormatMatched": "{what}：格式 {format}，依據顯示給您的資訊，與您選擇的格式比對而得",
+      "pickedFormatByRules": "{what}：格式 {format}，依序根據以下條件選擇：",
+      "withFlag": "{reason}（{flag}）",
+      "withVerdict": "{reason}：{verdict}",
+      "decided": "決定了選擇結果"
+    },
+    "flags": {
+      "timeExpected": "時間，例如 90、1:30 或 1:02:05",
+      "troubleExpected": "問題代碼，例如 sign_in、cooldown 或 folder_full，再加上冒號和相關的網站、工具或資料夾；arroxy task list --count-by trouble 會列出每一項"
+    },
+    "goBack": {
+      "noWayBack": "這個 Arroxy 不是安裝在較早版本之上，因此沒有可以返回的版本。",
+      "intro": "rollback：如何返回您先前的 Arroxy。Arroxy 不會替您執行任何步驟。",
+      "removeCommand": "在 Arroxy 的視窗中：依序點選「設定」、「這部電腦」，然後點選 arroxy 指令旁的「移除」"
+    },
+    "notes": {
+      "title": "{version} 的新功能",
+      "otherLanguage": "Arroxy 沒有{asked}的版本說明，因此改以{shown}顯示。",
+      "none": "這個 Arroxy 沒有 {version} 專屬的版本說明。",
+      "page": "完整的版本頁面：{page}"
+    },
+    "vote": {
+      "showHeading": "votes：這個 Arroxy 已向開發者提出的要求",
+      "showFeatures": "{count, plural, =0 {沒有即將推出的功能} other {# 項即將推出的功能：{features}}}",
+      "showLanguages": "{count, plural, =0 {沒有語言} other {# 種語言：{languages}}}",
+      "already": "已經傳送過：每項投票只會傳送一次",
+      "lacking": "language：Arroxy 目前還沒有{language}的翻譯。若要提出翻譯需求：{command}",
+      "lackingAsked": "language：Arroxy 目前還沒有{language}的翻譯。已提出翻譯需求",
+      "askFor": "若要向 Arroxy 的開發者提出{language}翻譯需求：{command}",
+      "askedFor": "已向 Arroxy 的開發者提出{language}翻譯需求"
+    },
+    "import": {
+      "noQuestion": "沒有關於您先前 Arroxy 的提問：已經回答過了，或這個 Arroxy 沒有找到先前的版本。",
+      "question": "import：要帶入您在先前 Arroxy 中的內容嗎？",
+      "howToAnswer": "在您回答之前，不會帶入任何內容：arroxy import bring --all 會帶入下列所有內容，\n--group 和 --profile 只帶入它們指定的內容，arroxy import start-fresh 則什麼都不帶入。",
+      "cantRead": "目前無法讀取您先前 Arroxy 的設定：{reason}。",
+      "groupsHeading": "設定，依群組（--group）：",
+      "profilesHeading": "預設集（--profile，依 ID）：",
+      "staysBehind": "不會帶入：{what}",
+      "staysBehindAlways": "無論您如何選擇，以下內容一律不會帶入：{what}",
+      "wayBack": "您先前 Arroxy 的設定會維持原樣。若要返回該版本，請執行 arroxy rollback show。",
+      "profile": "{id}：{name}，{made, select, true {新預設集「{profile}」} other {{changes, select, true {變更內建的「{profile}」} other {內建的「{profile}」}}}}{hidden, select, true {，隱藏} other {}}{shown, select, true {，顯示} other {}}{active, select, true {，您下載時使用的預設集，將成為這部電腦的預設集} other {}}",
+      "nameWhat": "請用 --group 或 --profile 指定要帶入的內容，或用 --all 帶入全部；arroxy import start-fresh 則什麼都不帶入",
+      "listsNo": "提問中沒有 {what}；arroxy import show 會列出其中的內容",
+      "answered": "已回答。arroxy queue show 會顯示帶入了哪些內容。",
+      "own": "使用此預設集下載時，會採用該預設集的 {key} 設定值：{value}",
+      "languageUnsupported": "Arroxy 目前還沒有{language}的翻譯，因此會顯示系統語言；如果系統語言也沒有翻譯，則顯示英文。"
+    },
+    "words": {
+      "notice": "提示：{words}{needsPerson, select, true {（需要您處理）} other {}}",
+      "why": "原因：{reason}",
+      "resultInput": "結果 {id}",
+      "request": "{input}{more, plural, =0 {} other { 另有 # 項}}：{count, plural, other {# 項下載}}，新增於 {at}"
+    },
+    "report": {
+      "notFoundBeside": "找不到{noun} {key}，無法放在其旁邊",
+      "notFoundBesideUnnamed": "沒有可放在其旁邊的{noun}",
+      "notFoundNames": "{field}指向的{kind}在 Arroxy 中不存在",
+      "notFoundKind": "沒有這種{kind}",
+      "notFoundRecord": "沒有{record}",
+      "notFoundNone": "沒有這筆記錄",
+      "didYouMean": "您是指以下其中一項嗎？",
+      "absent": "沒有{record}",
+      "seeThem": "查看現有項目：{command}",
+      "sizeUnknown": "數量未知的下載",
+      "size": "{known, select, true {} other {最多 }}{count, plural, other {# 項下載}}{skipped, plural, =0 {} other {（媒體櫃中已有 # 項，已略過）}}",
+      "outcome": "{what}：{outcome, select, refused {未變更} other {{outcome}}}",
+      "set": "{count, plural, other {# 項下載}}",
+      "setOther": "所有符合的{noun}",
+      "skipped": "已略過：{why}",
+      "inDownloads": "「下載」中的副本：{show}",
+      "remakeUnderway": "仍在進行的重新製作作業：{show}",
+      "readAgain": "請重新讀取：{command}",
+      "addAnyway": "若仍要以暫停狀態新增，請加上 --yes 再執行一次",
+      "startAnyway": "若仍要開始，請加上 --yes 再執行一次",
+      "actionRun": "{action}：{command}",
+      "now": "目前：{now}",
+      "actionInApp": "{action}：在 Arroxy 應用程式中",
+      "runInTerminal": "請在執行 Arroxy 的電腦上，於終端機中執行：\n  {command}",
+      "signInInWindow": "{label}：在視窗的側邊欄開啟「網站」，然後從該網站所在列登入。",
+      "readBrowserSignIns": "若要讓網站讀取 {browser} 的登入資訊，請將 youtube 換成該網站的代碼後執行此命令（`arroxy signin list --every` 會顯示每個網站的代碼）：\n  {command}",
+      "previewImport": "查看會帶入哪些內容，然後回答：\n  {command}",
+      "showSetting": "查看此設定：\n  {command}",
+      "releaseNotes": "查看新功能：\n  {command}",
+      "signInSource": "{label}。",
+      "signInSourceThen": "{label}。{after}。",
+      "updateQuitRun": "{intro, select, no {} other {{version} 版已推出。}}若要更新，請結束 Arroxy，然後在執行 Arroxy 的電腦上，於終端機中執行：",
+      "updateRun": "{intro, select, no {} other {{version} 版已推出。}}若要更新，請在執行 Arroxy 的電腦上，於終端機中執行：",
+      "updateMove": "{intro, select, no {} other {{version} 版已推出。}}若要更新，請在執行 Arroxy 的電腦上，將 Arroxy 移到「應用程式」資料夾，然後從那裡開啟。",
+      "updateDownload": "{intro, select, no {} other {{version} 版已推出。}}若要更新，請從 {link} 下載",
+      "updateOther": "{intro, select, no {} other {{version} 版已推出。}}{how}"
+    },
+    "follow": {
+      "taskNeedsYou": "工作 {id}{titled, select, true {「{title}」} other {}} 需要您處理{waiting, select, true {：{why}} other {}}",
+      "seeNeeds": "查看需要做什麼：{command}",
+      "taskNotice": "工作 {id}{titled, select, true {「{title}」} other {}}：{words}",
+      "stillGoing": "仍在進行：等待逾時",
+      "doneTask": "{had, select, true {{title}：此項目已存在，因此未重新下載} other {{title}}}",
+      "moreFiles": "{count, plural, other {另有 # 個檔案}}",
+      "allDone": "{listed, select, yes {{count, plural, other {共完成 # 項：{command}}}} other {{count, plural, other {共完成 # 項}}}}",
+      "taskRef": "工作 {id}",
+      "sameItemAs": "{why}，與條目 {entry} 相同",
+      "notSet": "未設定",
+      "isSet": "{name}已設定",
+      "isValue": "{name}為{values}",
+      "either": "{first}或{second}",
+      "both": "{first}且{second}",
+      "orWhile": "{first}，或當{second}時",
+      "onlyWhile": "僅當{condition}時",
+      "builtIn": "內建於「{profile}」",
+      "builtInOwn": "內建於其預設集",
+      "automatic": "自動",
+      "fromDefaults": "來自您的預設值",
+      "fromProfile": "來自 {profile}",
+      "fromOwn": "來自該下載的預設集",
+      "suggested": "建議：{shown}",
+      "suggestedFrom": "建議：{shown}，{from}",
+      "suggestedMark": "（建議）",
+      "missingHas": "此連結包含{has}。",
+      "missingEntriesHas": "{count, plural, =1 {這個條目包含{has}。} other {這些條目包含{has}。}}",
+      "missingEntriesTitle": "{count, plural, other {其中 # 個}}沒有{kind}",
+      "missingEntriesSkip": "若不處理，這些條目會被略過；若使用 --instead，則會以指定的預設集下載。",
+      "missingKind": "{kind, select, audio {音訊} images {圖片} documents {檔案} subtitles {字幕} picture {畫面} video {影片} transcript {轉錄稿} as_served {所有內容} other {{kind}}}",
+      "nothingToLookUp": "Arroxy 無法查詢這些連結：沒有任何下載器能處理它們。",
+      "listKind": "{kind, select, playlist {播放清單} album {專輯} mix {合輯} uploads {頻道} liked {喜歡的影片} watch_later {稍後觀看清單} channel {頻道} tab {頻道} search {搜尋結果} show {節目} feed {動態消息} gallery {圖庫} post {貼文} other {清單}}",
+      "overTab": "（涵蓋頻道的{tab, select, videos {「影片」分頁} shorts {「Shorts」分頁} streams {過往直播} podcasts {「Podcast」分頁} releases {「發行作品」分頁} playlists {「播放清單」分頁} other {}}）",
+      "entryCount": "（{held, plural, other {# {entryWord, select, videos {部影片} tracks {首曲目} posts {則貼文} other {個項目}}}}{partial, select, true {，目前已列出} other {}}{had, plural, =0 {} other {，您已有 # 個}}{hadRest, plural, =0 {} other {{had, plural, =0 {，您已有尚未列出的} other {，以及尚未列出的}} # 個}}）",
+      "listingMore": "（正在列出清單的更多內容）",
+      "listingStopped": "（已停止列出：{why}）",
+      "haveIt": "（已擁有）",
+      "preselectedMark": "（預選）",
+      "restPreselected": "{how, select, upTo {{known, select, true {{count, plural, other {尚未列出的其餘 # {entryWord, select, videos {部影片} tracks {首曲目} posts {則貼文} other {個項目}}}}中，最多有 {kept, number} 項已預選} other {清單中尚未列出的其餘部分，最多有 {kept, number} 項已預選}}} all {{known, select, true {{count, plural, other {尚未列出的其餘 # {entryWord, select, videos {部影片} tracks {首曲目} posts {則貼文} other {個項目}}皆已預選}}} other {清單中尚未列出的其餘部分皆已預選}}} other {{known, select, true {{count, plural, other {尚未列出的其餘 # {entryWord, select, videos {部影片} tracks {首曲目} posts {則貼文} other {個項目}}皆未預選}}} other {清單中尚未列出的其餘部分皆未預選}}}}",
+      "answeringAdds": "依目前的回答將以暫停狀態新增 {size}{ask, select, true {：請加上 --yes} other {}}",
+      "answeringStarts": "依目前的回答將開始 {size}{ask, select, true {：請加上 --yes} other {}}",
+      "asks": "工作 {id} 提問：",
+      "asksNothing": "工作 {id} 沒有提問",
+      "lookingUp": "工作 {id}：正在查詢，完成後才能提問",
+      "whichEntries": "要下載哪些{entryWord, select, videos {影片} tracks {曲目} posts {貼文} other {項目}}",
+      "howManyEntries": "要下載幾項",
+      "channels": "{count, plural, other {# 聲道}}",
+      "kHz": "{kHz, number} kHz",
+      "stableVolume": "穩定音量",
+      "streamed": "串流",
+      "wholeOnly": "僅限完整下載",
+      "enhancedBitrate": "增強位元速率",
+      "spatialAudio": "空間音訊",
+      "aiUpscaled": "AI 放大",
+      "aboutSize": "約 {size}",
+      "twinCopy": "（穩定音量版本 {twin}：僅能透過 --set 選取）",
+      "twinSuggested": "（建議使用其穩定音量版本）",
+      "pictureAndSound": "畫面和音訊",
+      "picture": "畫面",
+      "sound": "音訊",
+      "soundIn": "音訊 {language}",
+      "original": "原始",
+      "aiDubbed": "AI 配音",
+      "audioDescription": "口述影像",
+      "other": "其他",
+      "subtitles": "字幕",
+      "madeAutomatically": "自動產生",
+      "formatsHint": "（在終端機中，輸入要選取的編號，例如 {example}；使用 --set 時，請提供清單：{shape}）",
+      "linkStarts": "（此連結會從 {time} 開始播放：{command} 可讓這一部分從該處開始）",
+      "lengthUnknown": "（長度不明：請輸入時間；若要一直到結尾，請不要填寫 `to`）",
+      "runs": "（長度為 {length}{chapters, plural, =0 {，沒有章節} other {，共 # 個章節}}）",
+      "chapter": "第 {n} 章",
+      "span": "{from} 至 {to}",
+      "askTime": "{name}，{end, select, from {開始} other {結束}}（時間，例如 90、1:30 或 1:02:05；留空表示{end, select, from {從頭開始} other {到結尾}}）： ",
+      "askTimeAgain": "{name}，{end, select, from {開始} other {結束}}（「{typed}」不是時間；請輸入時間，例如 90、1:30 或 1:02:05；留空表示{end, select, from {從頭開始} other {到結尾}}）： ",
+      "answerAdds": "此回答將以暫停狀態新增 {size}。要新增嗎？",
+      "answerStarts": "此回答將開始 {size}。要開始嗎？",
+      "listMoreFirst": "要先列出更多條目嗎？[y/N] ",
+      "pipeLinks": "--from - 會讀取以管道傳入的連結，例如：cat links.txt | arroxy add --from -",
+      "cantReadFile": "無法讀取 {from}：請指定包含連結的檔案，或使用 - 讀取以管道傳入的連結",
+      "hostsMore": "{hosts}，{count, plural, other {以及另外 # 個網站}}",
+      "timeoutExpected": "時間長度，例如 30s、10m 或 1h30m",
+      "allSitesNeedsFrom": "--all-sites 須搭配 --from 使用，--from 用來指定包含連結的檔案",
+      "nameToAdd": "請指定要新增的連結，或使用 --from 指定包含連結的檔案",
+      "everyLinkElsewhere": "{from} 中的每個連結都位於其他網站（{hosts}）：加上 --all-sites 即可傳送{count, plural, =1 {該連結} other {這些連結}}",
+      "noneDownloadable": "{from} 中沒有任何 Arroxy 可以下載的連結",
+      "noLinks": "{from} 中沒有連結",
+      "leftOut": "已略過其他網站上的 {count, plural, other {# 個連結}}（{hosts}），這些網站的大多數頁面沒有可下載的內容：使用 --all-sites 也會一併傳送",
+      "skippedLinks": "已略過 {count, plural, other {# 個連結}}：Arroxy 無法下載這些連結，或這些連結與先前的連結重複",
+      "hadLinks": "您已有{count, plural, other {這些連結中 # 個連結}}所指向的內容",
+      "inDownloadsLinks": "{count, plural, =1 {其中 # 個連結已在「下載」中：{command}，或使用 --again 重新新增} other {其中 # 個連結已在「下載」中，第一個：{command}，或使用 --again 重新新增}}",
+      "addedOutcome": "{outcome, select, partial {{count, plural, other {已新增 # 項下載；其餘已略過}}} existing {已是訂閱項目：選項已更新} refused {未新增任何內容} other {{count, plural, other {已新增 # 項下載}}}}",
+      "profile": "預設集：{profile}（{from, select, download {為此下載選擇} site {{site} 的預設集} other {您的預設集}}）",
+      "output": "{output, select, media {下載內容} metadata {資訊檔案} list_files {清單本身的檔案} playlist {播放清單檔案} other {{fallback}}}：{path}",
+      "unreadUnknown": "{fields}：Arroxy 查詢連結後才會知道",
+      "unsaid": "連結：無法判斷是{images, select, yes {單一項目還是圖庫} other {單一影片還是清單}}，Arroxy 查詢後即可得知",
+      "unsaidOne": "{images, select, yes {僅單一項目，即圖庫的第一個} other {僅單一影片，如果是清單則為第一個}}：{command}",
+      "unsaidAll": "{images, select, yes {整個圖庫} other {整份清單（如果是清單）}}：{command}",
+      "unreadMissing": "{fields}：網站未提供",
+      "needs": "尚需：{what}",
+      "verdict": "{verdict, select, had {您已有這部影片} other {已在「下載」中，詳見 {command}}}",
+      "again": "重新下載：{command}",
+      "addedPaused": "已暫停：使用 {command} 開始這些下載",
+      "inDownloads": "使用 {show} 查看，或使用 --again 重新新增",
+      "remakeUnderway": "使用 {show} 查看"
+    },
+    "values": {
+      "setTakes": "--set 需要 {form}，而不是 {given}",
+      "setNotJson": "--set {key}：不是 JSON"
+    },
+    "signin": {
+      "none": "沒有網站有自己的登入或預設集",
+      "every": "如要查看 Arroxy 可登入的所有網站：{command}",
+      "signedIn": "{when}登入，來源：{source}",
+      "expired": "{site} 已將 Arroxy 登出。請重新登入。",
+      "notSignedIn": "未登入",
+      "ownSource": "登入來源：{source}",
+      "ownUse": "{use, select, needed {僅在必要時} better {也用於取得更好的檔案} always {每次下載都使用} other {{use}}}",
+      "profile": "預設集 {profile}"
+    }
+  },
+  "refusal": {
+    "unsupported": "此核心無法辨識部分名稱：核心版本較舊，或名稱拼錯",
+    "invalid": "此核心不接受部分值",
+    "not_built": "此核心尚未提供這項功能",
+    "stale": "讀取後已有變更"
+  },
+  "takes": {
+    "number": "數字",
+    "text": "文字",
+    "true_or_false": "true 或 false",
+    "null": "空值（null）",
+    "object": "物件",
+    "list": "清單",
+    "value": "值",
+    "ordered": "{low}，最多 {high}",
+    "rfc3339_time": "RFC 3339 時間",
+    "rfc3339_date": "RFC 3339 日期",
+    "positive_milliseconds": "大於 0 的毫秒數",
+    "milliseconds": "毫秒數，不可為負數",
+    "bytes": "位元組數，不可為負數",
+    "count_one_or_more": "1 以上的數量",
+    "count": "數量，不可為負數",
+    "sequence_number": "版本序號，不可為負數",
+    "number_above_zero": "大於 0 的數字",
+    "number_one_or_more": "1 以上的數字",
+    "list_not_empty": "至少有一個條目的清單",
+    "port": "連接埠，1 至 65535",
+    "path": "絕對路徑，或 ~/ 下的路徑",
+    "folder": "常用資料夾 downloads、music、videos、pictures、documents 或 desktop 之一，或其下的子資料夾，例如 videos/Channels；或是路徑，須為絕對路徑或位於 ~/ 下",
+    "name_template": "名稱範本，由純文字、資料夾之間的 /，以及欄位組成：'{field}'、'{field:02}'、'{a|b}'；可用欄位：{fields}",
+    "item_name_template": "名稱範本，由純文字、資料夾之間的 / 和欄位（'{field}'、'{field:02}'、'{a|b}'）組成，其檔案名稱須包含 '{title}' 或 '{id}'；可用欄位：{fields}",
+    "part_end_after_start": "結束時間晚於開始時間的部分",
+    "profile_folder": "預設集的資料夾名稱，或資料夾的絕對路徑",
+    "cause_of_code": "其回報代碼的原因",
+    "hotkey_key": "A–Z、0–9、F1–F24 或 {keys} 之一",
+    "hotkey": "字母、數字或具名按鍵，搭配主要輔助鍵及 Shift 或 Alt，但不可使用其他應用程式會用到的組合鍵，例如重做；F1–F24 可單獨使用；核心在其作業系統上還會拒絕更多組合",
+    "zoom_percent": "縮放百分比，{min} 至 {max}",
+    "name_with_text": "含有文字的名稱",
+    "saved_layer": "profile:'<key>' 或 defaults",
+    "base64_picture": "以 base64 編碼的圖片",
+    "picture_at_most_bytes": "最多 {max} 位元組的圖片",
+    "message_with_text": "含有文字的訊息",
+    "message_at_most_characters": "最多 {max} 個字元的訊息",
+    "contact_at_most_characters": "最多 {max} 個字元的聯絡方式",
+    "at_most_screenshots": "最多 {max} 張螢幕截圖",
+    "at_most_one_of": "{names} 中最多一個",
+    "field_or_part": "{fields} 之一，或以點分隔路徑指定其中一部分，例如 {example}"
+  }
+}

@@ -3,7 +3,7 @@
 // the source of the builds `pins.json` pins, each pinned (a git commit, a
 // tarball's SHA-256 or a Subversion revision), with the version it is the
 // source of, and `packSource` fetches them into one uncompressed
-// `<tool>-<version>-source.tar` with a SOURCES.txt that says what each part
+// `<tool>-<version>-source-<key>.tar` with a SOURCES.txt that says what each part
 // is, where it came from and which builds it is the source of.  build.ts
 // lists that tar as the version's `source`, and publish.ts serves it beside
 // the builds.  It runs git and svn on what they fetch, never anything
@@ -18,15 +18,16 @@
 // What it can't pin from the text (a tag, a Subversion revision, a download
 // a script makes beyond its repository) goes to stderr, for pinning by hand.
 
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { pipeline } from "node:stream/promises";
-import { parseArgs } from "node:util";
+import { parseArgs, promisify } from "node:util";
 import * as zlib from "node:zlib";
 import { type Platform, platforms } from "../../packages/manifest/src/manifest.ts";
 import { packTar } from "../../packages/manifest/src/tar.ts";
+import { inputsName, treeHash } from "./inputs.ts";
 
 interface Part {
   readonly path: string;
@@ -47,7 +48,8 @@ export interface GitItem extends Part {
  * submodules (all when `submodules` is true, else the ones named, each with
  * all of its own) as parts of their own that unpack into it, or only the
  * files and folders `paths` names, when the build uses only them; a tarball kept
- * as it is, named `path` (one file name); or a Subversion tree at a
+ * as it is, named `path` (one file name), fetched from a host that serves
+ * it itself (`Asset`); or a Subversion tree at a
  * revision, packed the way a repository is, as `<path>.tar`; or crates
  * (`CratesItem`).  `platforms`
  * names the builds it is the source of; without it, every build.
@@ -71,7 +73,9 @@ export interface CratesItem extends Part {
 
 /**
  * One upstream part of a build, unpacked into the build's folder `into`
- * (its root when absent): a file pinned by its SHA-256, or the files and
+ * (its root when absent): a file pinned by its SHA-256, fetched from a host
+ * that serves it itself, never a redirector that draws a mirror per fetch
+ * (one drawn mirror can fail the build), or the files and
  * folders `paths` names of a git repository at a full commit, as the
  * commit holds them.
  */
@@ -170,12 +174,12 @@ const gzip = async (from: string, to: string) => {
   }
 };
 
-const git = (cwd: string, args: ReadonlyArray<string>, quiet = false) =>
+const git = (cwd: string, args: ReadonlyArray<string>) =>
   execFileSync("git", ["-c", "advice.detachedHead=false", ...args], {
     cwd,
     encoding: "utf8",
     maxBuffer: 1 << 28,
-    stdio: ["ignore", "pipe", quiet ? "ignore" : "inherit"],
+    stdio: ["ignore", "pipe", "inherit"],
     env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
   });
 
@@ -220,47 +224,129 @@ const submodulesOf = (repo: string, commit: string, url: string) => {
 };
 
 // Runs `attempt` and returns what it returns; one that throws is tried
-// twice more, a while apart, as servers and networks fail now and then
-// (BtbN's builds retry too), and the third failure is thrown.
-const inRounds = <T>(failed: string, log: (l: string) => void, attempt: () => T): T => {
+// again, `rounds` times in all, `pause` ms times the round apart, as
+// servers and networks fail now and then (BtbN's builds retry too), and the
+// last failure is thrown.
+const inRounds = <T>(
+  failed: string,
+  log: (l: string) => void,
+  attempt: () => T,
+  rounds = 3,
+  pause = 15_000,
+): T => {
   for (let round = 1; ; round++) {
     try {
       return attempt();
     } catch (e) {
-      if (round === 3) throw e;
-      log(`  ${failed}; trying again`);
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 15_000 * round);
+      if (round >= rounds) throw e;
+      const why = (e instanceof Error ? e.message : String(e))
+        .split("\n")
+        .filter((l) => l.trim() !== "")
+        .pop();
+      log(`  ${failed} (${why?.trim()}); trying again`);
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, pause * round);
     }
   }
 };
 
 /**
+ * How long `fetchCommit` lets git fetch: over http(s) git gives up on a
+ * server that sends less than a byte a second for `stallSeconds`, any
+ * fetch is killed past `callMs` whatever its transport, and a failed fetch
+ * is tried `rounds` times in all, `pauseMs` times the round apart.
+ */
+export interface FetchLimits {
+  readonly stallSeconds: number;
+  readonly callMs: number;
+  readonly rounds: number;
+  readonly pauseMs: number;
+}
+// A publish's: a stall of a minute, as svn's; a call of 10 minutes, as
+// svn's, which a commit alone fetches well within and the fall-back's whole
+// repository too on a runner's network; three rounds.
+const FETCH_LIMITS: FetchLimits = {
+  stallSeconds: 60,
+  callMs: 10 * 60_000,
+  rounds: 3,
+  pauseMs: 15_000,
+};
+
+/**
  * Fetches `commit` from `url` into a new repository in `work` and returns
  * its folder: by its id alone, as most servers allow, else everything the
- * server has, in rounds (`inRounds`).  Throws when the server has no such
- * commit.
+ * server has, in rounds, each into a repository of its own, within
+ * `limits`.  A fetch stopped by them isn't followed by the fetch of
+ * everything, which would stop the same way.  Throws when the server has no
+ * such commit, or the last round fails.
  */
 export const fetchCommit = (
   work: string,
   url: string,
   commit: string,
   log: (l: string) => void,
+  limits: FetchLimits = FETCH_LIMITS,
 ) => {
   if (!isCommit(commit)) throw new Error(`${url}: ${commit} isn't a full commit`);
-  const repo = fs.mkdtempSync(path.join(work, "git-"));
-  git(repo, ["init", "-q"]);
-  inRounds(`${url}: fetch failed`, log, () => {
+  let repo = "";
+  const fetch = (args: ReadonlyArray<string>) => {
     try {
-      git(repo, ["fetch", "-q", "--depth", "1", "--no-tags", url, commit], true);
-    } catch {
-      log(`  ${url} didn't send ${commit} alone; fetching all of it`);
-      git(repo, ["fetch", "-q", "--no-tags", url, "+refs/*:refs/fetched/*"]);
+      execFileSync(
+        "git",
+        [
+          "-c",
+          "http.lowSpeedLimit=1",
+          "-c",
+          `http.lowSpeedTime=${limits.stallSeconds}`,
+          "fetch",
+          "-q",
+          "--no-tags",
+          ...args,
+        ],
+        {
+          cwd: repo,
+          stdio: ["ignore", "ignore", "pipe"],
+          timeout: limits.callMs,
+          killSignal: "SIGKILL",
+          env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+        },
+      );
+    } catch (e) {
+      const { stderr, signal } = e as { stderr?: unknown; signal?: unknown };
+      if (signal !== null && signal !== undefined)
+        throw new Stopped(`${url}: the fetch ran past ${limits.callMs / 1000} s`);
+      if (/too slow/i.test(String(stderr)))
+        throw new Stopped(
+          `${url}: the server sent less than a byte a second for ${limits.stallSeconds} s`,
+        );
+      throw e;
     }
-  });
+  };
+  inRounds(
+    `${url}: fetch failed`,
+    log,
+    () => {
+      // A round stopped partway leaves git's lock files behind.
+      if (repo !== "") fs.rmSync(repo, { recursive: true, force: true });
+      repo = fs.mkdtempSync(path.join(work, "git-"));
+      git(repo, ["init", "-q"]);
+      try {
+        fetch(["--depth", "1", url, commit]);
+      } catch (e) {
+        if (e instanceof Stopped) throw e;
+        log(`  ${url} didn't send ${commit} alone; fetching all of it`);
+        fetch([url, "+refs/*:refs/fetched/*"]);
+      }
+    },
+    limits.rounds,
+    limits.pauseMs,
+  );
   if (git(repo, ["cat-file", "-t", commit]).trim() !== "commit")
     throw new Error(`${url}: ${commit} isn't a commit`);
   return repo;
 };
+
+// A fetch `FetchLimits` stopped.
+class Stopped extends Error {}
 
 /**
  * Writes `commit` of the fetched `repo` (`fetchCommit`) to `tar`, each path
@@ -305,15 +391,14 @@ export const archiveCommit = (
   ]);
 };
 
-// Runs svn once on a public repository and returns what it prints.  Some
+// svn's arguments and options for one call on a public repository.  Some
 // public servers ask every client for a login and take `anonymous` with no
 // password (svn.xvid.org): svn sends that login only to a server that asks
 // for one, and keeps none.  The call fails when an http(s) server sends
 // nothing for a minute, and is killed past ten minutes, so a stalled server
 // can't hold the job; keywords ($Date$) are filled in alike on any machine.
-const svn = (args: ReadonlyArray<string>) =>
-  execFileSync(
-    "svn",
+const svnCall = (args: ReadonlyArray<string>) =>
+  [
     [
       "--non-interactive",
       "--username",
@@ -330,10 +415,15 @@ const svn = (args: ReadonlyArray<string>) =>
       maxBuffer: 1 << 28,
       timeout: 10 * 60_000,
       killSignal: "SIGKILL",
-      stdio: ["ignore", "pipe", "inherit"],
       env: { ...process.env, TZ: "UTC", LC_ALL: "C" },
     },
-  );
+  ] as const;
+
+// Runs svn once (`svnCall`) and returns what it prints.
+const svn = (args: ReadonlyArray<string>) => {
+  const [argv, options] = svnCall(args);
+  return execFileSync("svn", argv, { ...options, stdio: ["ignore", "pipe", "inherit"] });
+};
 
 interface Packed {
   readonly file: string;
@@ -343,16 +433,18 @@ interface Packed {
   readonly bestMatch?: string;
 }
 
-/**
- * Fetches each part of `pin` into `work`, then packs them and a SOURCES.txt
- * into `<out>/<tool>-<version>-source.tar`, deterministically, and returns
- * its name, SHA-256 and size.  `own` is a folder of Arroxy's own source,
- * packed first as `<tool>.tar`, for a tool Arroxy writes.  Throws, writing
- * no tar, when a part isn't pinned, a tarball or crate isn't the one
- * pinned, a commit isn't on its server, or the tar would reach
- * `MAX_SOURCE_BYTES`.
- */
-export const packSource = async (o: {
+// A crate `<name> <version> <sha256>` (`CratesItem`): its file and where
+// crates.io serves it.
+const crateOf = (tool: string, crate: string) => {
+  const m = /^([A-Za-z0-9_-]+) ([0-9A-Za-z.+-]+) ([0-9a-f]{64})$/.exec(crate);
+  if (m?.[1] === undefined || m[2] === undefined || m[3] === undefined)
+    throw new Error(`${tool}: crate ${crate} isn't <name> <version> <sha256>`);
+  const file = `${m[1]}-${m[2]}.crate`;
+  return { file, url: `https://static.crates.io/crates/${m[1]}/${file}`, sha256: m[3] };
+};
+
+/** What a tool's source file is packed from (`packSource`). */
+export interface SourceOf {
   readonly tool: string;
   readonly version: string;
   readonly licence?: string;
@@ -360,11 +452,39 @@ export const packSource = async (o: {
   readonly builds: { readonly [P in Platform]?: BuildOf };
   readonly recipe: string; // where Arroxy's own build recipe is
   readonly own?: { readonly folder: string; readonly what: string };
-  readonly work: string;
-  readonly out: string;
-  readonly download: (url: string, to: string) => Promise<void>;
-  readonly log?: (line: string) => void;
-}): Promise<{ readonly name: string; readonly sha256: string; readonly size: number }> => {
+}
+
+/**
+ * The name `packSource` gives the source file of `o`:
+ * `<tool>-<version>-source-<key>.tar`, keyed by all it is packed from
+ * (`inputsName`).
+ */
+export const sourceName = (o: SourceOf): string =>
+  inputsName(`${o.tool}-${o.version}-source`, ".tar", {
+    licence: o.licence,
+    pin: o.pin,
+    builds: o.builds,
+    recipe: o.recipe,
+    own: o.own === undefined ? undefined : { what: o.own.what, tree: treeHash(o.own.folder) },
+  });
+
+/**
+ * Fetches each part of `pin` into `work`, then packs them and a SOURCES.txt
+ * into `<out>/<name>`, `sourceName`'s, deterministically, and returns
+ * its name, SHA-256 and size.  `own` is a folder of Arroxy's own source,
+ * packed first as `<tool>.tar`, for a tool Arroxy writes.  Throws, writing
+ * no tar, when a part isn't pinned, a tarball or crate isn't the one
+ * pinned, a commit isn't on its server, or the tar would reach
+ * `MAX_SOURCE_BYTES`.
+ */
+export const packSource = async (
+  o: SourceOf & {
+    readonly work: string;
+    readonly out: string;
+    readonly download: (url: string, to: string) => Promise<void>;
+    readonly log?: (line: string) => void;
+  },
+): Promise<{ readonly name: string; readonly sha256: string; readonly size: number }> => {
   const log = o.log ?? (() => {});
   const stage = path.join(o.work, "stage");
   fs.mkdirSync(stage, { recursive: true });
@@ -468,16 +588,12 @@ export const packSource = async (o: {
       fs.mkdirSync(tree);
       const lines: Array<string> = [];
       for (const crate of item.crates) {
-        const m = /^([A-Za-z0-9_-]+) ([0-9A-Za-z.+-]+) ([0-9a-f]{64})$/.exec(crate);
-        if (m?.[1] === undefined || m[2] === undefined || m[3] === undefined)
-          throw new Error(`${o.tool}: crate ${crate} isn't <name> <version> <sha256>`);
-        const file = `${m[1]}-${m[2]}.crate`;
-        const url = `https://static.crates.io/crates/${m[1]}/${file}`;
+        const { file, url, sha256 } = crateOf(o.tool, crate);
         const to = path.join(tree, file);
         await o.download(url, to);
         const got = await sha256Of(to);
-        if (got !== m[3]) throw new Error(`${url}: SHA-256 ${got}, pinned ${m[3]}`);
-        lines.push(`    ${file} ${m[3]}`);
+        if (got !== sha256) throw new Error(`${url}: SHA-256 ${got}, pinned ${sha256}`);
+        lines.push(`    ${file} ${sha256}`);
       }
       const file = `${base}.tar`;
       add({
@@ -584,7 +700,7 @@ export const packSource = async (o: {
     "",
   ].join("\n");
   fs.writeFileSync(path.join(stage, "SOURCES.txt"), text);
-  const name = `${o.tool}-${o.version}-source.tar`;
+  const name = sourceName(o);
   const tar = path.join(o.work, name);
   await packTar(stage, tar);
   const size = fs.statSync(tar).size;
@@ -595,22 +711,101 @@ export const packSource = async (o: {
   return { name, sha256: await sha256Of(path.join(o.out, name)), size };
 };
 
+const execFileAsync = promisify(execFile);
+
+/**
+ * Checks that each part of `pin` can be fetched, so a source that can't
+ * fails a publish before its builds rather than after them: a repository's
+ * server answers for it (`git ls-remote`; only the fetch finds whether it
+ * still has the commit), a Subversion tree has the revision pinned, asked
+ * with the login `packSource` uses, and `reach`, which throws when it
+ * can't, gets each tarball and crate.  Up to 16 parts are checked at once,
+ * and the parts that fail are checked again after the rest, up to three
+ * times in all, as servers and networks fail now and then.  Throws naming
+ * every part that can't be fetched.
+ */
+export const checkParts = async (o: {
+  readonly tool: string;
+  readonly pin: SourcePin;
+  readonly reach: (url: string) => Promise<void>;
+}): Promise<void> => {
+  const git = (url: string) => () =>
+    execFileAsync("git", ["ls-remote", url, "HEAD"], {
+      timeout: 2 * 60_000,
+      killSignal: "SIGKILL",
+      env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+    });
+  const svnInfo = (url: string, rev: string) => () => {
+    const [argv, options] = svnCall(["info", "-r", rev, `${url}@${rev}`]);
+    return execFileAsync("svn", argv, { ...options, timeout: 2 * 60_000 });
+  };
+  const checks = o.pin.items.flatMap(
+    (item): ReadonlyArray<{ part: string; check: () => Promise<unknown> }> => {
+      if ("git" in item) return [{ part: `${item.path}: ${item.git}`, check: git(item.git) }];
+      if ("url" in item)
+        return [{ part: `${item.path}: ${item.url}`, check: () => o.reach(item.url) }];
+      if ("crates" in item)
+        return item.crates.map((crate) => ({
+          part: `${item.path}: crate ${crate}`,
+          check: () => o.reach(crateOf(o.tool, crate).url),
+        }));
+      return [
+        {
+          part: `${item.path}: Subversion ${item.svn} r${item.rev}`,
+          check: svnInfo(item.svn, item.rev),
+        },
+      ];
+    },
+  );
+  const why: Array<string | undefined> = [];
+  let left = checks.map((c, i) => ({ ...c, i }));
+  for (let pass = 1; pass <= 3 && left.length > 0; pass++) {
+    const failed: typeof left = [];
+    let next = 0;
+    const worker = async () => {
+      for (let k = next++; k < left.length; k = next++) {
+        const c = left[k]!;
+        try {
+          await c.check();
+          why[c.i] = undefined;
+        } catch (e) {
+          const { stderr: said, killed } = e as { stderr?: unknown; killed?: unknown };
+          const text =
+            killed === true
+              ? "no answer in 2 minutes"
+              : typeof said === "string" && said.trim() !== ""
+                ? said
+                : e instanceof Error
+                  ? e.message
+                  : String(e);
+          why[c.i] = `${c.part}: ${text.trim().replace(/\s*\n\s*/g, " / ")}`;
+          failed.push(c);
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: 16 }, worker));
+    left = failed;
+  }
+  const lines = why.filter((w) => w !== undefined);
+  if (lines.length > 0)
+    throw new Error(`${o.tool}'s source can't be fetched:\n  ${lines.join("\n  ")}`);
+};
+
 /**
  * The builds SOURCES.txt names for a tool's pins: every platform they pin,
  * whichever a run builds, in the list's platform order rather than the
  * pins', as the source file is one per version and a run of some platforms,
  * or of pins written in another order, must pack the same bytes.  Each is
- * `<tool>-<version>-<platform>.tar.br`, repacked from its assets.
+ * the archive `archiveOf` names for its platform, repacked from its assets.
  */
 export const buildsOf = (
-  tool: string,
-  version: string,
   pins: {
     readonly [P in Platform]?: {
       readonly assets: ReadonlyArray<Asset>;
       readonly add?: { readonly [inTool: string]: string };
     };
   },
+  archiveOf: (platform: Platform) => string,
 ): { [P in Platform]?: BuildOf } =>
   Object.fromEntries(
     platforms.flatMap((platform) => {
@@ -621,7 +816,7 @@ export const buildsOf = (
             [
               platform,
               {
-                archive: `${tool}-${version}-${platform}.tar.br`,
+                archive: archiveOf(platform),
                 assets: pin.assets.map((a) =>
                   "url" in a
                     ? a.url
@@ -655,9 +850,11 @@ const VALUED = new Set([
  * item for each repository it pins to a full commit, once per repository
  * and commit, named for its script (and its number, for a script's second
  * or third repository), with the submodules its download fetches.  A
- * repository's mirror is used where the script names one, as the build
- * fetched it from there: the commit pins the content either way.  Every tag, Subversion revision and other download is
- * left to `byHand`.
+ * repository's mirror is used where the script names an https one, as the
+ * build fetched it from there (the commit pins the content either way); any
+ * other, such as git://, which a network that lets only HTTPS out can't
+ * reach, gives way to the repository.  Every tag, Subversion revision and
+ * other download is left to `byHand`.
  */
 export const btbnItems = (checkout: string, platforms?: ReadonlyArray<Platform>): Btbn => {
   const root = path.join(checkout, "scripts.d");
@@ -677,7 +874,7 @@ export const btbnItems = (checkout: string, platforms?: ReadonlyArray<Platform>)
       const repo = vars.get(`REPO${n}`);
       if (repo === undefined) continue;
       const mirror = vars.get(`MIRROR${n}`);
-      const url = mirror ?? repo;
+      const url = mirror?.startsWith("https://") === true ? mirror : repo;
       const rev = vars.get(`REV${n}`);
       const commit = vars.get(`COMMIT${n}`) ?? "";
       if (rev !== undefined) {

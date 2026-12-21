@@ -23,6 +23,8 @@ import {
   readForm,
   roundOf,
   sizeForm,
+  sizeSkip,
+  sizeWorded,
 } from "./form.ts";
 import { RESULT_LIMIT, WAIT_LIMIT_MS } from "./limits.ts";
 import { answerOf, wrap } from "./untrusted.ts";
@@ -127,12 +129,6 @@ const sent = async (core: Core, action: Obj, fills: ReadonlyArray<Fill>, signal?
 const questionOf = (record: Obj): Obj | undefined =>
   (record["state"] as Obj | undefined)?.["question"] as Obj | undefined;
 
-// The size the core skipped an answer for, waiting on the person's yes (`size_unconfirmed`).
-const sizeSkip = (report: Obj): Obj | undefined =>
-  ((report["results"] as ReadonlyArray<Obj> | undefined) ?? [])
-    .flatMap((r) => (r["skipped"] as ReadonlyArray<Obj> | undefined) ?? [])
-    .find((s) => s["code"] === "size_unconfirmed")?.["params"] as Obj | undefined;
-
 // An answer that ended the question names `wait` next; one that left it
 // open names the tasks on a person, never `wait`, which would ask again.
 const outcome = (s: State, what: string, more: Obj = {}, open = false): Obj => ({
@@ -225,7 +221,9 @@ const answered = async (core: Core, host: Host, s: State, r: Response): Promise<
   if (r.action === "decline") {
     // A no to the size sends nothing; a no to the question is its Discard.
     if (s.stage === "size" || s.discard === undefined) return outcome(s, "not_sent", {}, true);
-    return outcome(s, "discarded", { report: await sent(core, s.discard, [], host.signal) });
+    // Discard may remove the task, which a wait would then be refused, so
+    // the next call finds it: its record if it stays, none if it went.
+    return outcome(s, "discarded", { report: await sent(core, s.discard, [], host.signal) }, true);
   }
   const read = readForm(s.form.fields, (r.action === "accept" ? r.content : undefined) ?? {});
   if (read.sizeOk === false) return outcome(s, "not_sent", {}, true);
@@ -295,7 +293,7 @@ const answered = async (core: Core, host: Host, s: State, r: Response): Promise<
   const skipped = ((report["results"] as ReadonlyArray<Obj> | undefined) ?? []).some(
     (r) => ((r["skipped"] as ReadonlyArray<unknown> | undefined) ?? []).length > 0,
   );
-  return outcome(s, skipped ? "skipped" : "answered", { report }, skipped);
+  return outcome(s, skipped ? "skipped" : "answered", { report: sizeWorded(report) }, skipped);
 };
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);

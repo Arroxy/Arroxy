@@ -9,6 +9,8 @@ import { tempFolder } from "../../packages/dev/src/temp.ts";
 import {
   btbnItems,
   buildsOf,
+  checkParts,
+  fetchCommit,
   isCopyleft,
   packSource,
   type GitItem,
@@ -49,7 +51,7 @@ it("pins each repository a BtbN script pins to a commit, once, with the submodul
   const linux = ["linux-x64"];
   expect(items).toEqual([
     {
-      git: "git://git.git.savannah.gnu.org/libiconv.git",
+      git: "https://git.savannah.gnu.org/git/libiconv.git",
       commit: "b".repeat(40),
       path: "libiconv",
       platforms: linux,
@@ -253,8 +255,8 @@ it("packs each part at its pin, a repository with its submodules unpacking into 
   const { dir, lib, libCommit, subCommit, tarballSha256, crateSha256, pin } = shared;
   const out = tempFolder("out");
   const packed = await pack(dir, pin, out);
-  expect(packed.name).toBe("tool-1.0-source.tar");
-  expect(fs.readdirSync(out)).toEqual(["tool-1.0-source.tar"]);
+  expect(packed.name).toMatch(/^tool-1\.0-source-[0-9a-f]{16}\.tar$/);
+  expect(fs.readdirSync(out)).toEqual([packed.name]);
   const tar = path.join(out, packed.name);
   expect(packed.size).toBe(fs.statSync(tar).size);
   expect(packed.sha256).toBe(
@@ -429,6 +431,107 @@ it.skipIf(process.platform !== "linux")(
   },
 );
 
+// Subversion rows only where build.ts runs, on Linux (as above).
+it("checks each part a source would fetch and names every one that can't be: a repository no server has, a tarball and a crate the site lacks, and a Subversion revision its server lacks", async () => {
+  const { dir, plainGitItem, tarballItem, crateItem } = shared;
+  const linux = process.platform === "linux";
+  const server = linux ? await svnServer() : undefined;
+  try {
+    const gone = `demo 9.9.9 ${"0".repeat(64)}`;
+    const said = await checkParts({
+      tool: "tool",
+      pin: only(
+        plainGitItem,
+        { git: pathToFileURL(path.join(dir, "gone")).href, commit: "a".repeat(40), path: "gone" },
+        tarballItem,
+        { ...tarballItem, url: "https://downloads.example.test/gone.tar.gz", path: "gone.tar.gz" },
+        { ...crateItem, crates: [...crateItem.crates, gone] },
+        ...(server === undefined
+          ? []
+          : [
+              { svn: server.url, rev: "1", path: "svn-at-pin" },
+              { svn: server.url, rev: "9", path: "svn-gone" },
+            ]),
+      ),
+      // As the site would answer: the file of that name in `dir`, or none.
+      reach: async (url) => {
+        if (!fs.existsSync(path.join(dir, path.basename(url)))) throw new Error("HTTP 404");
+      },
+    }).then(
+      () => "",
+      (e: Error) => e.message,
+    );
+    const named = said
+      .split("\n")
+      .slice(1)
+      .map((line) => line.trim().split(":")[0]);
+    expect(named).toEqual([
+      "gone",
+      "gone.tar.gz",
+      "crates",
+      ...(server === undefined ? [] : ["svn-gone"]),
+    ]);
+    expect(said).toContain(gone);
+  } finally {
+    await server?.close();
+  }
+});
+
+// A git server on 127.0.0.1 that misbehaves, in a process of its own since
+// a fetch waits synchronously: `silent` answers no request, `trickle`
+// answers each with a byte every 200 ms and never ends.  It ends itself
+// after 20 s, so a fetch it holds with no limit fails too, only later.
+const misbehaving = `
+const server = require("node:http").createServer((req, res) => {
+  if (process.argv[1] !== "trickle") return;
+  res.writeHead(200, { "content-type": "text/plain" });
+  const drip = setInterval(() => res.write("#"), 200);
+  res.on("close", () => clearInterval(drip));
+});
+server.listen(0, "127.0.0.1", () => console.log(server.address().port));
+setTimeout(() => process.exit(0), 20_000);
+`;
+
+// A hung fetch would hold a tools publish, as a stalled svn server did.
+// Fetches run only where build.ts runs, on Linux; a Mac's git behaves alike.
+it.skipIf(process.platform === "win32").each([
+  {
+    case: "sends nothing for its stall limit",
+    mode: "silent",
+    limits: { stallSeconds: 1, callMs: 60_000 },
+    error: /less than a byte a second for 1 s/,
+  },
+  {
+    case: "keeps on sending past its call limit",
+    mode: "trickle",
+    limits: { stallSeconds: 30, callMs: 500 },
+    error: /the fetch ran past 0.5 s/,
+  },
+])(
+  "stops fetching from a git server that $case, and fetches no more",
+  async ({ mode, limits, error }) => {
+    const server = spawn(process.execPath, ["-e", misbehaving, mode], {
+      stdio: ["ignore", "pipe", "inherit"],
+    });
+    try {
+      const [port] = (await once(server.stdout, "data")) as [Buffer];
+      const logged: Array<string> = [];
+      expect(() =>
+        fetchCommit(
+          tempFolder("work"),
+          `http://127.0.0.1:${port.toString().trim()}/lib.git`,
+          "a".repeat(40),
+          (line) => logged.push(line),
+          { ...limits, rounds: 1, pauseMs: 0 },
+        ),
+      ).toThrow(error);
+      expect(logged.join("\n")).not.toContain("fetching all of it");
+    } finally {
+      server.kill();
+    }
+  },
+);
+
 // A source file is published once under its name, so the machine that
 // packs it, its git config included, mustn't change a byte.
 it("packs the same pins to the same bytes, whatever the machine's git config says about line endings and modes", async () => {
@@ -537,33 +640,37 @@ it.each([
 it("names every build a tool's pins have, each archive repacked from its assets, a commit's by its repository, commit and paths, with Arroxy's added files, in the same order however the pins are written", () => {
   const linux = { assets: [{ url: "https://example.test/linux.zip", sha256: "1" }] };
   const mac = { assets: [{ url: "https://example.test/mac.zip", sha256: "2" }] };
-  expect(Object.keys(buildsOf("tool", "1.0", { "linux-x64": linux, "darwin-arm64": mac }))).toEqual(
-    Object.keys(buildsOf("tool", "1.0", { "darwin-arm64": mac, "linux-x64": linux })),
+  const archiveOf = (platform: string) => `tool-1.0-${platform}-0123456789abcdef.tar.br`;
+  expect(Object.keys(buildsOf({ "linux-x64": linux, "darwin-arm64": mac }, archiveOf))).toEqual(
+    Object.keys(buildsOf({ "darwin-arm64": mac, "linux-x64": linux }, archiveOf)),
   );
   expect(
-    buildsOf("tool", "1.0", {
-      "linux-x64": { assets: [{ url: "https://example.test/linux.zip", sha256: "1" }] },
-      "darwin-arm64": {
-        assets: [
-          { url: "https://example.test/mac.zip", sha256: "2" },
-          {
-            git: "https://example.test/pkg.git",
-            commit: "a".repeat(40),
-            paths: ["pkg", "LICENSE"],
-            into: "lib",
-          },
-        ],
-        add: { "plugins/own": "packages/own" },
+    buildsOf(
+      {
+        "linux-x64": { assets: [{ url: "https://example.test/linux.zip", sha256: "1" }] },
+        "darwin-arm64": {
+          assets: [
+            { url: "https://example.test/mac.zip", sha256: "2" },
+            {
+              git: "https://example.test/pkg.git",
+              commit: "a".repeat(40),
+              paths: ["pkg", "LICENSE"],
+              into: "lib",
+            },
+          ],
+          add: { "plugins/own": "packages/own" },
+        },
       },
-    }),
+      archiveOf,
+    ),
   ).toEqual({
     "linux-x64": {
-      archive: "tool-1.0-linux-x64.tar.br",
+      archive: "tool-1.0-linux-x64-0123456789abcdef.tar.br",
       assets: ["https://example.test/linux.zip"],
       added: {},
     },
     "darwin-arm64": {
-      archive: "tool-1.0-darwin-arm64.tar.br",
+      archive: "tool-1.0-darwin-arm64-0123456789abcdef.tar.br",
       assets: [
         "https://example.test/mac.zip",
         `git repository https://example.test/pkg.git, commit ${"a".repeat(40)}, only pkg, LICENSE`,

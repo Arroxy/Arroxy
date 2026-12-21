@@ -5,17 +5,20 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { Effect, Option, Stream } from "effect";
+import { Effect, Option, Schema, Stream } from "effect";
 import { Argument, Command, Flag, type GlobalFlag } from "effect/cli";
 import { formatBytes } from "@arroxy/client/bytes";
+import { typedLink } from "@arroxy/client/links";
 import { type Fill, fillSlots, type SlotValues } from "@arroxy/client/slots";
 import type { ActionInfo, Field, SchemaView, TypeInfo } from "@arroxy/client/schema";
 import { troubleFixes } from "@arroxy/client/status";
 import type { Coded } from "@arroxy/client/text";
 import { FindPage } from "@arroxy/contract/calls";
 import { placeNames, recordedStates } from "@arroxy/contract/base";
+import { skips } from "@arroxy/contract/codes";
 import { noInstallReasons } from "@arroxy/contract/outcomes";
 import { toolStates } from "@arroxy/contract/records";
+import { HowMany } from "@arroxy/contract/values";
 import { forward, read } from "@arroxy/contract/decode";
 import { PlanAnswer } from "@arroxy/contract/plan";
 import { commandLine, shellWord } from "@arroxy/os/commandLine";
@@ -24,10 +27,11 @@ import { decidedLegend, picksText } from "./why.ts";
 import { coreStopped, dataFolder } from "./core.ts";
 import { Core, refused } from "./fixed.ts";
 import { feedbackSend, feedbackText, noAddress } from "./feedback.ts";
+import { askCommand, voteFeature, voteLanguage, voteText } from "./vote.ts";
 import { importBring, importText, noQuestion } from "./import.ts";
 import { goBackText, noWayBack } from "./go-back.ts";
 import { notesText } from "./notes.ts";
-import { exitOf, reportAdded, settle, timeoutFlag } from "./follow.ts";
+import { exitOf, notFound, reportAdded, settle, timeoutFlag } from "./follow.ts";
 import { confirmed, emit, exact, Exit, exitCodes, Json, secret, stdout } from "./out.ts";
 import {
   actionHelp,
@@ -47,8 +51,16 @@ import {
   updateLines,
 } from "./report.ts";
 import { language, say } from "./say.ts";
-import { setPairs, stateOf, usage, usageSay } from "./values.ts";
-import { noticeLines, plainWording, recordName, type TaskWait, Wording } from "./words.ts";
+import { howManyValue, setPairs, stateOf, usage, usageSay } from "./values.ts";
+import {
+  inputText,
+  noticeLines,
+  plainWording,
+  recordName,
+  signInLine,
+  type TaskWait,
+  Wording,
+} from "./words.ts";
 
 type Obj = { readonly [k: string]: unknown };
 type Needs =
@@ -80,14 +92,18 @@ const takesLanguage = (t: TypeInfo) =>
 // A type named by the type alone: the queue, or the global defaults beside
 // each library type's.
 const byType = (t: TypeInfo) => t.variants.some((v) => v.ref.every((f) => !f.required));
-const isLink = (word: string) => /^[a-z][a-z0-9+.-]*:\/\//i.test(word);
-
-// An item's key, `<site>/<id>` or a link, which the core resolves as
-// `plan` does, asking no site: what it names, its list first for `list`.
+// An item's key, `<site>/<id>`, or a link typed as `add` takes one
+// (`typedLink`), which the core resolves as `plan` does, asking no site:
+// what it names, its list first for `list`.  A generic site's key is its
+// host and its id the link's path, so `example.com//clip.mp4`, as Arroxy
+// prints it: a key, though it reads as a link without its scheme.
 const itemKeyOf = (word: string, want: "item" | "list") =>
   Effect.gen(function* () {
-    if (!isLink(word)) {
-      const i = word.indexOf("/");
+    const i = word.indexOf("/");
+    // `https://…` is a link: its scheme ends where its slashes start.
+    const generic = i > 0 && word[i + 1] === "/" && !word.slice(0, i).endsWith(":");
+    const url = generic ? undefined : typedLink(word);
+    if (url === undefined) {
       if (i > 0) return { site: word.slice(0, i), id: word.slice(i + 1) } as Obj;
       return yield* usageSay(want === "list" ? "tree.nameListAs" : "tree.nameItemAs", {
         form: "<site>/<id>",
@@ -95,7 +111,7 @@ const itemKeyOf = (word: string, want: "item" | "list") =>
     }
     const answer = yield* send({
       _tag: "plan",
-      of: { _tag: "add", inputs: [{ _tag: "link", url: word }] },
+      of: { _tag: "add", inputs: [{ _tag: "link", url }] },
     });
     const input = read(PlanAnswer, answer).planned[0]?.input;
     const sent = read(PlanAnswer, exact(answer)).planned[0]?.input;
@@ -173,6 +189,7 @@ const refOf = (t: TypeInfo, word: string | undefined, json: string | undefined, 
         ? usageSay("tree.nameFromList", { words: wordsOf(nounOf(t.type)), noun: nounOf(t.type) })
         : usageSay("tree.nameIt", { words: wordsOf(nounOf(t.type)) });
   if (t.type === "entry") return entryRef(word, input);
+  if (t.type === "listed") return listedRef(word);
   // A ref made of an item's key (`site` and `id`), such as an item's own:
   // `<site>/<id>`, or a link the core resolves.
   if (fields.length === 2 && fields[0]!.key === "site" && fields[1]!.key === "id")
@@ -189,6 +206,35 @@ const refOf = (t: TypeInfo, word: string | undefined, json: string | undefined, 
       [fields[1]!.key]: word.slice(i + 1),
     } as Obj);
   return usageSay("tree.namedWithRef", { words: wordsOf(nounOf(t.type)) });
+};
+
+// What a task's question lists, as `find` takes it: its entries prompt's
+// own set, whose walk is the listing the question shows now.
+const listingOf = (task: string) =>
+  Effect.gen(function* () {
+    const record = yield* send({ _tag: "get", ref: { _tag: "task", id: task } });
+    if (record["_tag"] === "absent")
+      return yield* emit("record", record, () => absentText("task", record, true)).pipe(
+        Effect.andThen(Effect.fail(new Exit({ code: exitCodes.failed }))),
+      );
+    const prompts = (stateOf(record).fields["question"] as Obj | undefined)?.["prompts"];
+    const of = ((prompts as ReadonlyArray<Obj> | undefined) ?? []).find(
+      (p) => p["_tag"] === "entries",
+    )?.["listed"] as Obj | undefined;
+    const listed = of?.["of"] as Obj | undefined;
+    if (listed === undefined) return yield* usageSay("tree.noListing", { task });
+    return listed;
+  });
+// A listed entry as `refWords` names it, `<task>/<entry>`, in the listing
+// the task's question shows now.
+const listedRef = (word: string) => {
+  const i = word.indexOf("/");
+  if (i <= 0) return usageSay("tree.listedWords");
+  return Effect.map(listingOf(word.slice(0, i)), (of) => ({
+    _tag: "listed",
+    walk: (of["where"] as Obj)["walk"],
+    entry: word.slice(i + 1),
+  }));
 };
 
 const send = (call: Obj) =>
@@ -234,7 +280,8 @@ const actionsAt = (record: Obj, from: string | undefined): ReadonlyArray<Placed>
 
 // What an action's slots take from the flags: `--folder` and `--file`,
 // resolved against the working directory while the core is local, except a
-// folder the core takes as typed, such as a place; `--name`;
+// folder the core takes as typed, such as a place, and a path under `~`,
+// which the core reads under its own home; `--name`; `--how-many`;
 // and `--omit` and `--include`, which move rows of a change list in or out
 // of the choices the call leaves out (the rows marked `leftOut`, plus
 // `--omit`, less `--include`).  The slot walk is `client`'s (`fillSlots`);
@@ -259,7 +306,10 @@ const fillsFor = (
       ...(o.omit === undefined ? {} : { omit: o.omit.map(keyOf) }),
       ...(o.include === undefined ? {} : { include: o.include.map(keyOf) }),
     },
-    (p) => path.resolve(p),
+    // A path under `~` goes as typed: the core reads it under its own
+    // home, which may not be this command's.  Any other is made whole
+    // against the folder this command runs in.
+    (p) => (/^~(?:[\\/]|$)/.test(p) ? p : path.resolve(p)),
   );
   if (!("bad" in f)) return f;
   const b = f.bad;
@@ -273,7 +323,11 @@ const fillsFor = (
             ? "takes no --name"
             : b.need === "to"
               ? "takes no --to"
-              : "takes no --omit or --include",
+              : b.need === "choices"
+                ? "takes no choices"
+                : b.need === "howMany"
+                  ? "takes no --how-many"
+                  : "takes no --omit or --include",
   };
 };
 
@@ -291,6 +345,7 @@ const actionFixed = (t: TypeInfo) => [
   "omit",
   "include",
   ...(t.type === "entry" ? entryFlagNames : []),
+  ...(t.type === "add" ? ["how-many"] : []),
 ];
 
 // The flags every `list` command has; the filters' come after them.
@@ -494,14 +549,25 @@ const commandText = (
   const from = p.from ?? (sends(keys) === 1 ? undefined : "own");
   if (sends(keys, from) > 1 && p.action["call"] !== undefined)
     return callCommand(p.action["call"] as Obj);
-  return commandLine([
-    "arroxy",
-    noun,
-    n.verb(code),
-    ...targetWords(ref, n.filterFlagsOf(code)),
-    ...n.paramFlagsOf(code).words(given(keys)).flat(),
-    ...(from === undefined ? [] : ["--from", from]),
-  ]);
+  // A file or a folder the action asks for is the person's to give: its
+  // flag is shown with a placeholder, so the command shown is one that runs.
+  const asks = [
+    ...new Set(
+      ((p.action["slots"] ?? []) as ReadonlyArray<Obj>)
+        .map((s) => s["need"])
+        .filter((need): need is "file" | "folder" => need === "file" || need === "folder"),
+    ),
+  ];
+  return (
+    commandLine([
+      "arroxy",
+      noun,
+      n.verb(code),
+      ...targetWords(ref, n.filterFlagsOf(code)),
+      ...n.paramFlagsOf(code).words(given(keys)).flat(),
+      ...(from === undefined ? [] : ["--from", from]),
+    ]) + asks.map((need) => ` --${need} <${need}>`).join("")
+  );
 };
 
 /**
@@ -524,11 +590,25 @@ export const offeredCommand = (view: SchemaView, record: Obj, action: Obj): stri
 const reachText = (a: Obj, paused: number | undefined) => {
   const reach = a["reach"] as Obj | undefined;
   const count = reach?.["count"];
-  if (typeof count !== "number") return "";
+  // The tasks it leaves out for another remake of their result that hasn't ended.
+  const leftOut = (a["leftOut"] as Obj | undefined)?.["count"];
+  const left = typeof leftOut === "number" ? ` ${say("tree.leftOut", { count: leftOut })}` : "";
+  if (typeof count !== "number") return left;
   const stay =
     a["code"] === "resume_downloads" && paused !== undefined ? Math.max(0, paused - count) : 0;
-  return ` ${say("tree.reach", { count, stay })}`;
+  return ` ${say("tree.reach", { count, stay })}${left}`;
 };
+
+// An action's label.  An add's `accept` is always its paste's Download
+// (ARCHITECTURE.md, Adds and subscriptions, "A paste is one look-up add"),
+// which the catalog's `accept`, a question's, words as using the suggestion.
+const labelOf = (ref: Obj, a: Obj, w: Wording) =>
+  w.code(
+    "action",
+    (ref["_tag"] === "add" && a["code"] === "accept"
+      ? { code: "download", message: "Download" }
+      : a) as Coded,
+  );
 
 // One offered action's line: the command that sends it, then its words and
 // `tail`; or its words and where it is done when only the app does it.
@@ -542,13 +622,31 @@ const actionLine = (
   tail = "",
 ) => {
   const a = p.action;
-  const label = w.code("action", a as Coded);
+  const label = labelOf(ref, a, w);
   if (appOnly(a)) return `${label}: in the Arroxy app`;
   const command =
     n.own.has(n.verb(String(a["code"]))) && a["call"] !== undefined
       ? callCommand(a["call"] as Obj)
       : commandText(noun, ref, n, p, all);
   return `${command}  ${label}${tail}`;
+};
+
+// Why the core lists an action unavailable, as its tail: `being_made` is a
+// second remake the core would refuse (`remake_underway`, the words the
+// window shows); any other state is the file's own.
+const heldText = (a: Obj, w: Wording) => {
+  const state = a["unavailable"];
+  // A set's action that leaves tasks out says why in its `leftOut` tail.
+  if (typeof state !== "string" || a["leftOut"] !== undefined) return "";
+  const why =
+    state === "being_made"
+      ? w.code("skip", { code: "remake_underway", message: skips.remake_underway.message })
+      : w.value(
+          "RecordedState",
+          state,
+          (recordedStates as { readonly [k: string]: string })[state],
+        );
+  return ` ${say("tree.held", { why })}`;
 };
 
 const offeredText = (
@@ -571,7 +669,7 @@ const offeredText = (
         (x, y) => Number(x.action["deletes"] === true) - Number(y.action["deletes"] === true),
       )
       .flatMap((p) => [
-        `  ${actionLine(noun, ref, n, w, p, all, reachText(p.action, paused))}`,
+        `  ${actionLine(noun, ref, n, w, p, all, reachText(p.action, paused))}${heldText(p.action, w)}`,
         ...changeLines(p.action),
       ]),
   ].join("\n");
@@ -588,13 +686,20 @@ const run = (
   o: {
     readonly yes: boolean;
     readonly at?: { readonly from: string; readonly all: ReadonlyArray<Placed> } | undefined;
+    // An action that is an add, followed as `arroxy add` follows one.
+    readonly noWait?: boolean;
+    readonly timeout?: number | undefined;
   } & Fills,
 ) =>
   Effect.gen(function* () {
     const w = yield* Wording;
     // One action the record carries in two places, such as a tool's Set up
     // again on the record and on its notice, is one choice: the record's own.
-    const matchingPlaced = picked(acts, code, params);
+    // An action with nothing to reach, as a set's Retry is when every task it
+    // would reach waits for another remake, is named but not sent.
+    const reachesNone = (a: Obj) =>
+      a["unavailable"] !== undefined && (a["reach"] as Obj | undefined)?.["count"] === 0;
+    const matchingPlaced = picked(acts, code, params).filter((p) => !reachesNone(p.action));
     const matching = matchingPlaced.map((p) => p.action);
     if (matching.length === 0) {
       const verb = n.verb(code);
@@ -602,13 +707,15 @@ const run = (
       // the record offers is told whole, each with its own place.
       const elsewhere = o.at?.all.filter((p) => p.action["code"] === code) ?? [];
       const shown = o.at === undefined ? acts : elsewhere.length > 0 ? elsewhere : o.at.all;
-      const why = acts.some((p) => p.action["code"] === code)
-        ? say("tree.takesNoValues", { verb })
-        : elsewhere.length > 0
-          ? say("tree.notOfferedFrom", { verb, from: o.at!.from })
-          : "where" in ref
-            ? say("tree.doesntApplySet", { verb })
-            : say("tree.doesntApply", { verb, what: wordsOf(noun) });
+      const why = picked(acts, code, params).some((p) => reachesNone(p.action))
+        ? say("tree.reachesNone", { verb })
+        : acts.some((p) => p.action["code"] === code)
+          ? say("tree.takesNoValues", { verb })
+          : elsewhere.length > 0
+            ? say("tree.notOfferedFrom", { verb, from: o.at!.from })
+            : "where" in ref
+              ? say("tree.doesntApplySet", { verb })
+              : say("tree.doesntApply", { verb, what: wordsOf(noun) });
       yield* emit(
         "error",
         {
@@ -627,13 +734,13 @@ const run = (
           say("tree.severalActions", { verb: n.verb(code) }),
           ...matchingPlaced.map(
             (p) =>
-              `  ${commandText(noun, ref, n, p, o.at?.all ?? acts)}  ${w.code("action", p.action as Coded)}`,
+              `  ${commandText(noun, ref, n, p, o.at?.all ?? acts)}  ${labelOf(ref, p.action, w)}`,
           ),
         ].join("\n");
       return yield* usage(text);
     }
     const action = matching[0]!;
-    const label = () => w.code("action", action as Coded);
+    const label = () => labelOf(ref, action, w);
     const from = matchingPlaced[0]!.from;
     const shown = shownInTerminal(
       action,
@@ -654,15 +761,26 @@ const run = (
     // When its size asks (contract `Size`), a list's answer or Download
     // the rest needs the person's yes (contract `SizeOk`): the size it
     // showed, or `true` with `--yes`.
+    // It says whether its yes starts them or adds them paused (`Size.paused`).
     const size = action["size"] as Obj | undefined;
+    const paused = size?.["paused"] === true;
     const sizeOk = o.yes
       ? (true as const)
       : size?.["ask"] === true &&
-          (yield* confirmed(say("tree.startsAsk", { label: label(), size: sizeText(size) }), false))
+          (yield* confirmed(
+            say(paused ? "tree.addsAsk" : "tree.startsAsk", {
+              label: label(),
+              size: sizeText(size),
+            }),
+            false,
+          ))
         ? size
         : undefined;
     if (size?.["ask"] === true && sizeOk === undefined)
-      return yield* usageSay("tree.startsYes", () => ({ label: label(), size: sizeText(size) }));
+      return yield* usageSay(paused ? "tree.addsYes" : "tree.startsYes", () => ({
+        label: label(),
+        size: sizeText(size),
+      }));
     const f = fillsFor(action, { ...o, ...(sizeOk === undefined ? {} : { sizeOk }) });
     if ("bad" in f) return yield* usage(() => `${label()}: ${f.bad}`);
     if ("missing" in f && (f.missing === "folder" || f.missing === "file"))
@@ -674,12 +792,51 @@ const run = (
     }
     const core = yield* Core;
     const { method, payload } = forward(exact(action)["call"] as never, f.fills as never);
-    // An offered add, such as a notice's fix, answers as `add` does, not as a
-    // write, and as every verb returns once it is sent: its tasks are
-    // followed with `arroxy task wait`.
+    // An action on a result is an add, which the core sorts by the choices
+    // it ends with: a remake in place sends the old file to the trash, so
+    // it asks first.
+    const onResult =
+      method === "add" &&
+      ((payload as Obj)["inputs"] as ReadonlyArray<Obj> | undefined)?.some(
+        (i) => i["_tag"] === "result",
+      ) === true;
+    if (onResult) {
+      // Only the sort is read: what else the plan holds is the screens'.
+      const plan = (yield* core.call("plan", { of: { _tag: "add", ...payload } })) as {
+        readonly planned?: ReadonlyArray<{
+          readonly outcome?: unknown;
+          readonly notBuilt?: unknown;
+        }>;
+      };
+      const sorted = plan.planned?.[0];
+      // One this core can't make yet says why, where `add` would only refuse it.
+      if (sorted?.outcome === "not_built") {
+        const why = say("tree.remakeNotBuilt", {
+          label: label(),
+          why: w.value("RemakeNotBuilt", String(sorted.notBuilt ?? "")),
+        });
+        yield* emit("error", { code: "not_built", notBuilt: sorted.notBuilt }, () => why);
+        return yield* new Exit({ code: exitCodes.failed });
+      }
+      // A plan that names no sort is read as the action's own, never as a copy.
+      if (
+        (sorted?.outcome ?? action["outcome"]) === "in_place" &&
+        !(yield* confirmed(say("tree.remakeAsk", { label: label() }), o.yes))
+      )
+        return yield* usageSay("tree.needsYes", () => ({ label: label() }));
+    }
     const answer = yield* core.call(method, payload);
+    // An offered add answers as `add` does, not as a write.  An action on a
+    // result is followed as `arroxy add` follows one; any other, such as a
+    // notice's fix, returns once it is sent, as every verb does: its tasks
+    // are followed with `arroxy task wait`.
     yield* method === "add"
-      ? reportAdded(answer, { noWait: true, timeout: undefined })
+      ? reportAdded(
+          answer,
+          onResult
+            ? { noWait: o.noWait === true, timeout: o.timeout }
+            : { noWait: true, timeout: undefined },
+        )
       : reportWrite(answer);
     // Try now on a set says what it let go: the one trial and those that follow.
     if (code === "try_now" && "where" in ref && !(yield* Json)) yield* triedNow(answer as Obj, w);
@@ -741,6 +898,42 @@ const troubleWords = (groups: ReadonlyArray<Obj>, w: Wording, view?: SchemaView)
           },
         ),
   );
+
+// A page of sign-ins' lines (`signInLine`), with each listed site's own
+// profile read from its site record, and, for the list of the sites you set
+// with nothing in it, Sites' empty words and the command that lists every
+// site.
+const signInLines = (json: Obj, where: Obj, w: Wording) =>
+  Effect.gen(function* () {
+    const records = (json["records"] as ReadonlyArray<Obj> | undefined) ?? [];
+    const ids = records.map((r) => String((r["ref"] as Obj)["site"]));
+    const sites =
+      ids.length === 0
+        ? {}
+        : yield* send({
+            _tag: "find",
+            of: { _tag: "site", where: { ids } },
+            page: { limit: ids.length },
+          });
+    const profiles = new Map(
+      ((sites["records"] as ReadonlyArray<Obj> | undefined) ?? []).flatMap((s) => {
+        const p = (s["spec"] as Obj | undefined)?.["profile"];
+        return typeof p === "string" ? [[String((s["ref"] as Obj)["site"]), p] as const] : [];
+      }),
+    );
+    const setOnly = Object.keys(where).length === 0;
+    return {
+      of: (r: Obj) => signInLine(r, profiles.get(String((r["ref"] as Obj)["site"])), w),
+      ...(setOnly
+        ? {
+            none: [
+              say("signin.none"),
+              say("signin.every", { command: "arroxy signin list --every" }),
+            ],
+          }
+        : {}),
+    };
+  });
 
 // What follows "No task matches" for a set its --trouble or --site named:
 // the command that lists the troubles or the sites its type's records have
@@ -842,12 +1035,27 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
           ),
         }
       : {};
+  // Only some of a record, as the core's get with fields answers it: for a
+  // script, or a record too long to read whole.
+  const fieldFlag = Flag.String("field").pipe(
+    Flag.withDescription("Only this field, or a part of it as field.key; repeat for more"),
+    Flag.atLeast(0),
+  );
   const show = Command.make(
     "show",
-    { ref: refArg, refJson: refFlag, ...refFlags, ...outFlag },
+    { ref: refArg, refJson: refFlag, ...refFlags, ...outFlag, field: fieldFlag },
     (input) =>
       Effect.gen(function* () {
-        const record = yield* get(yield* pick(input as Obj));
+        const fields = (input as Obj)["field"] as ReadonlyArray<string>;
+        const ref = yield* pick(input as Obj);
+        const record =
+          fields.length > 0 ? yield* send({ _tag: "get", ref, fields }) : yield* get(ref);
+        if (record["_tag"] === "projected")
+          return yield* emit("record", record, () =>
+            Object.entries(record["fields"] as Obj)
+              .map(([k, v]) => `${k}: ${typeof v === "string" ? v : JSON.stringify(v, null, 2)}`)
+              .join("\n"),
+          );
         if (record["_tag"] === "thumbnail") {
           const out = Option.getOrUndefined((input as Obj)["out"] as Option.Option<string>);
           const bytes = Buffer.from(String(record["bytes"]), "base64");
@@ -904,7 +1112,7 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
           recordText(noun, n, record, w, listOf(view), profileName, valueLines, troubles),
         );
         if (record["_tag"] === "absent") return yield* new Exit({ code: exitCodes.failed });
-      }).pipe(Effect.catchTag("Refused", refused)),
+      }).pipe(Effect.catchTag("Refused", (r) => refused(r, { fields: "field" }))),
   ).pipe(Command.withDescription(byType(t) ? "Show it" : "Show one"));
 
   const commands: Array<Built> = [show];
@@ -915,6 +1123,17 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
       Command.make(
         "list",
         {
+          // A listed entry's list is the task whose question lists it.
+          ...(t.type === "listed"
+            ? {
+                task: Argument.String("task").pipe(
+                  Argument.withDescription(
+                    "The task whose question lists them, as arroxy task list shows it",
+                  ),
+                  Argument.optional,
+                ),
+              }
+            : {}),
           ...flags.flags,
           set: setFlag,
           sort: Flag.String("sort").pipe(
@@ -937,7 +1156,16 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
           Effect.gen(function* () {
             const i = input as Obj;
             const w = yield* Wording;
-            const where = yield* withSet(flags.values(i), i);
+            const typed = yield* withSet(flags.values(i), i);
+            const task = Option.getOrUndefined(
+              (i["task"] as Option.Option<string> | undefined) ?? Option.none(),
+            );
+            if (t.type === "listed" && task === undefined && typed["walk"] === undefined)
+              return yield* usageSay("tree.listedNeedsTask");
+            const where =
+              task === undefined
+                ? typed
+                : { ...((yield* listingOf(task))["where"] as Obj), ...typed };
             const sort = Option.getOrUndefined(i["sort"] as Option.Option<string>);
             const limit = Option.getOrUndefined(i["limit"] as Option.Option<number>);
             const after = Option.getOrUndefined(i["after"] as Option.Option<string>);
@@ -969,6 +1197,13 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
                       ),
                   )
                 : undefined;
+            // A sign-in's line says why its site is listed, as Sites does,
+            // its site's own profile included; an empty list of the sites
+            // you set says so and how to see every site.
+            const signIns =
+              t.type === "signin" && json["_tag"] === "records" && !(yield* Json)
+                ? yield* signInLines(json, where, w)
+                : undefined;
             // Counts by trouble say each in one of its tasks' words.
             const troubles =
               json["_tag"] === "groups" && countBy.includes("trouble") && !(yield* Json)
@@ -979,7 +1214,7 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
                 ?.length === 0;
             yield* emit("page", json, () =>
               [
-                pageText(noun, json, next, listOf(view), w, groups, troubles),
+                pageText(noun, json, next, listOf(view), w, groups, troubles, signIns),
                 ...(none ? unmatched(noun, where) : []),
               ].join("\n"),
             );
@@ -993,7 +1228,23 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
     commands.push(
       Command.make(
         "watch",
-        { ref: refArg, refJson: refFlag, ...refFlags, ...flags.flags, set: setFlag },
+        {
+          // The task is the one name a person has for the walk its
+          // question lists, as `list` takes it.
+          ref:
+            t.type === "listed"
+              ? Argument.String("task").pipe(
+                  Argument.withDescription(
+                    "The task whose question lists them, as arroxy task list shows it, or one of them as <task>/<entry>, as arroxy listed list shows it",
+                  ),
+                  Argument.optional,
+                )
+              : refArg,
+          refJson: refFlag,
+          ...refFlags,
+          ...flags.flags,
+          set: setFlag,
+        },
         (input) =>
           Effect.gen(function* () {
             const i = input as Obj;
@@ -1002,11 +1253,27 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
             const w = yield* Wording;
             const where = yield* withSet(flags.values(i), i);
             const singleton = byType(t);
+            const task =
+              t.type === "listed" && json === undefined && word?.includes("/") === false
+                ? word
+                : undefined;
             if (word === undefined && json === undefined) yield* strayEntryFlags(t, i);
+            if (
+              t.type === "listed" &&
+              word === undefined &&
+              json === undefined &&
+              where["walk"] === undefined
+            )
+              return yield* usageSay("tree.listedWatchNeedsTask");
             const of =
-              word === undefined && json === undefined && !singleton
-                ? { _tag: t.type, where }
-                : yield* pick(i);
+              task !== undefined
+                ? {
+                    _tag: t.type,
+                    where: { ...((yield* listingOf(task))["where"] as Obj), ...where },
+                  }
+                : word === undefined && json === undefined && !singleton
+                  ? { _tag: t.type, where }
+                  : yield* pick(i);
             const core = yield* Core;
             yield* core
               .watch({ of })
@@ -1014,7 +1281,13 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
             // A watch ends only when its core stops.
             return yield* coreStopped(dataFolder());
           }).pipe(Effect.catchTag("Refused", refused)),
-      ).pipe(Command.withDescription("Follow them as they change, until Ctrl-C")),
+      ).pipe(
+        Command.withDescription(
+          byType(t)
+            ? "Follow it as it changes, until Ctrl-C"
+            : "Follow them as they change, until Ctrl-C",
+        ),
+      ),
     );
   }
 
@@ -1201,17 +1474,31 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
     );
     // A record made from scratch, under the key given or one the core
     // makes up.  Not an add: the `add` verb already makes one, from inputs
-    // `new` has no flags for.
+    // `new` has no flags for.  A record with a name takes it as the one
+    // word after `new`, as a person names what they make, and its key, which
+    // scripts name, as `--key`.
     const keyField = t.variants[0]?.ref.find((f) => f.required)?.key;
+    const named = t.variants[0]?.spec.some((f) => f.key === "name") === true;
+    const keyWhat = "Its key; without one, Arroxy makes one up";
     if (t.creates && t.type !== "add")
       commands.push(
         Command.make(
           "new",
           {
-            key: Argument.String("key").pipe(
-              Argument.withDescription("Its key; without one, Arroxy makes one up"),
-              Argument.optional,
-            ),
+            ...(named
+              ? {
+                  nameWord: Argument.String("name").pipe(
+                    Argument.withDescription("Its name, such as Small 360"),
+                    Argument.optional,
+                  ),
+                  key: Flag.String("key").pipe(Flag.withDescription(keyWhat), Flag.optional),
+                }
+              : {
+                  key: Argument.String("key").pipe(
+                    Argument.withDescription(keyWhat),
+                    Argument.optional,
+                  ),
+                }),
             ...patchFlags(["key", "set"]).flags,
             set: setFlag,
           },
@@ -1219,13 +1506,19 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
             Effect.gen(function* () {
               const i = input as Obj;
               const key = Option.getOrUndefined(i["key"] as Option.Option<string>);
+              const name = named
+                ? Option.getOrUndefined(i["nameWord"] as Option.Option<string>)
+                : undefined;
               if (key !== undefined && keyField === undefined)
                 return yield* usageSay("tree.noKey", { words });
               const ref: Obj =
                 key === undefined || keyField === undefined
                   ? { _tag: t.type }
                   : { _tag: t.type, [keyField]: key };
-              const patch = yield* patchOf(i, patchFlags(["key", "set"], ref));
+              const flagged = yield* patchOf(i, patchFlags(["key", "set"], ref));
+              if (name !== undefined && flagged["name"] !== undefined)
+                return yield* usageSay("tree.nameTwice", { words });
+              const patch = name === undefined ? flagged : { name, ...flagged };
               yield* reportWrite(
                 yield* send({ _tag: "edit", batch: [{ ref, patch: { ...patch, new: true } }] }),
               );
@@ -1258,6 +1551,17 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
             const wait = yield* settle(
               ref,
               Option.getOrUndefined(i["timeout"] as Option.Option<number>),
+            ).pipe(
+              // A task the core has none of is said as `show` says it.
+              Effect.catchTag("Refused", (r) =>
+                Effect.gen(function* () {
+                  if (!notFound(r)) return yield* r;
+                  yield* emit("refusal", r.refusal, () =>
+                    absentText(noun, { ref }, n.own.has("list")),
+                  );
+                  return yield* new Exit({ code: exitCodes.failed });
+                }),
+              ),
             );
             const code = exitOf(wait);
             if (code !== 0) return yield* new Exit({ code });
@@ -1273,18 +1577,39 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
   // A profile's place in the list is a write of its own, which no record
   // offers as an action: `move` writes it, as the app's drag does.
   if (t.type === "feedback") commands.push(feedbackSend);
+  // A vote names a feature or a language, which `feature` and `language` take.
+  if (t.type === "vote") commands.push(voteFeature, voteLanguage);
   // The import's answer names groups and profiles, which `bring` takes.
   if (t.type === "import") commands.push(importBring);
   const own = ownSubcommands(t);
   const clashing: Array<string> = [];
+  // What only the record's notices offer, which its help lists apart, as
+  // offered by a notice it has.
+  const fromNotices: Array<Built> = [];
   for (const a of t.actions) {
     if (a.code === "answer" || a.code === "save_answer") continue;
+    // The feedback record's send is `feedback send`, which fills its slots.
+    if (a.code === "send_report") continue;
     if (t.type === "profile" && a.code === "place_profile") {
       commands.push(moveCommand(a, refArg, refFlag, pick, get));
       continue;
     }
     if (own.has(n.verb(a.code))) clashing.push(n.verb(a.code));
-    else commands.push(actionCommand(t, n, a, noun, refArg, refFlag, setFlag, pick, refFlags));
+    else
+      (a.onNotice === true ? fromNotices : commands).push(
+        actionCommand(
+          t,
+          t.type === "result" ? view.choices : [],
+          n,
+          a,
+          noun,
+          refArg,
+          refFlag,
+          setFlag,
+          pick,
+          refFlags,
+        ),
+      );
   }
   const also =
     clashing.length === 0
@@ -1292,12 +1617,23 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
       : ` (${clashing.join(", ")}: an action, not this command's own; send it with arroxy call, from what show prints)`;
   return Command.make(noun).pipe(
     Command.withDescription(`${nounHelp[t.type] ?? t.description ?? noun}${also}`),
-    Command.withSubcommands(commands),
+    Command.withSubcommands(
+      fromNotices.length === 0
+        ? commands
+        : [
+            ...commands,
+            {
+              group: `From the ${noun}'s notices (arroxy ${noun} show lists those it has)`,
+              commands: fromNotices,
+            },
+          ],
+    ),
   ) as Built;
 };
 
 const actionCommand = (
   t: TypeInfo,
+  choiceFields: ReadonlyArray<Field>,
   n: NounCommands,
   a: ActionInfo,
   noun: string,
@@ -1308,6 +1644,13 @@ const actionCommand = (
   refFlags: typeof entryFlags | {},
 ) => {
   const flags = actionFlags(t, a.params);
+  // A result's action takes the choices of an add, past what the core wrote in
+  // its call: a section to trim, a codec to convert to.
+  const choiceFlags = fieldFlags(
+    choiceFields,
+    [...actionFixed(t), ...flags.own.names, ...flags.filters.names],
+    { ask: true },
+  );
   return Command.make(
     n.verb(a.code),
     {
@@ -1316,12 +1659,23 @@ const actionCommand = (
       ...refFlags,
       ...flags.own.flags,
       ...flags.filters.flags,
+      ...choiceFlags.flags,
       set: setFlag,
       from: Flag.String("from").pipe(
         Flag.withDescription("Where the action sits: notice:<id>, failure, hold or question"),
         Flag.optional,
       ),
       yes: Flag.Boolean("yes").pipe(Flag.withDescription("Confirm it"), Flag.withDefault(false)),
+      // A result's action is an add, followed as `arroxy add` follows one.
+      ...(choiceFields.length === 0
+        ? {}
+        : {
+            noWait: Flag.Boolean("no-wait").pipe(
+              Flag.withDescription("Return once added, without following"),
+              Flag.withDefault(false),
+            ),
+            timeout: timeoutFlag,
+          }),
       folder: Flag.String("folder").pipe(
         Flag.withDescription(
           `A folder on the core's machine, for an action that asks for one: a path, or one of its usual folders, in any case, ${placeNames.slice(0, -1).join(", ")} or ${placeNames.at(-1)} (videos is Movies on a Mac), optionally with folders under it like videos/Talks or Videos\\Talks. ./videos is a folder in the one you run this from`,
@@ -1348,28 +1702,73 @@ const actionCommand = (
         Flag.withDescription("A choice the change list leaves out by default, to write"),
         Flag.atLeast(0),
       ),
+      // An add's Download, as a paste offers it, keeps each list's first N.
+      ...(t.type === "add"
+        ? {
+            howMany: Flag.String("how-many").pipe(
+              Flag.withDescription(
+                "For Download: how many of each list's entries to keep, its first: a number, or all",
+              ),
+              Flag.optional,
+            ),
+          }
+        : {}),
     },
     (input) =>
       Effect.gen(function* () {
         const i = input as Obj;
+        const howMany = Option.getOrUndefined(
+          (i["howMany"] ?? Option.none()) as Option.Option<string>,
+        );
+        const counted = howMany === undefined ? undefined : howManyValue(howMany);
+        if (howMany !== undefined && !Schema.is(HowMany.strict)(counted))
+          return yield* usageSay("tree.howManyBad", { given: howMany });
         const params = flags.own.values(i);
         const where: Mutable = flags.filters.values(i);
+        const choices: Mutable = choiceFlags.values(i);
         for (const [k, v] of yield* setPairs(i["set"] as ReadonlyArray<string>)) {
           if (a.params.some((p) => p.key === k)) params[k] = overFlags(params[k], v);
+          else if (choiceFields.some((f) => f.key === k) && !(k in where))
+            choices[k] = overFlags(choices[k], v);
           else where[k] = overFlags(where[k], v);
+        }
+        const word = Option.getOrUndefined(i["ref"] as Option.Option<string>);
+        const json = Option.getOrUndefined(i["refJson"] as Option.Option<string>);
+        const from = Option.getOrUndefined(i["from"] as Option.Option<string>);
+        // On a named result the filters name nothing to find, and a choice
+        // whose flag a filter's or the folder slot's name took first would be
+        // dropped or misread (`--kind` reads a list): it is refused with the
+        // way to write the choice.
+        if (choiceFields.length > 0 && (word !== undefined || json !== undefined)) {
+          const taken = [
+            ...Object.keys(where).filter((k) => choiceFields.some((f) => f.key === k)),
+            ...(Option.isSome(i["folder"] as Option.Option<string>) ? ["folder"] : []),
+          ];
+          if (taken.length > 0)
+            return yield* usageSay("tree.choiceTaken", () => ({
+              action: n.verb(a.code),
+              flags: taken.map(flagName).join(", "),
+              count: taken.length,
+              first: taken[0],
+            }));
         }
         const o = {
           yes: i["yes"] as boolean,
+          ...(choiceFields.length === 0
+            ? {}
+            : {
+                noWait: i["noWait"] === true,
+                timeout: Option.getOrUndefined(i["timeout"] as Option.Option<number>),
+              }),
           ...optionalField("to", i),
           ...optionalField("folder", i),
           ...optionalField("file", i),
           ...optionalField("name", i),
           ...listField("omit", i),
           ...listField("include", i),
+          ...(counted === undefined ? {} : { howMany: counted as number | "all" }),
+          ...(Object.keys(choices).length === 0 ? {} : { choices }),
         };
-        const word = Option.getOrUndefined(i["ref"] as Option.Option<string>);
-        const json = Option.getOrUndefined(i["refJson"] as Option.Option<string>);
-        const from = Option.getOrUndefined(i["from"] as Option.Option<string>);
         const singleton = byType(t);
         // A set: the tasks or records a filter names, and its own action.
         if (word === undefined && json === undefined && !singleton) {
@@ -1519,7 +1918,24 @@ const unsetValue = (r: Obj, w: Wording) => {
   const means =
     typeof r["unset"] === "string" ? w.value("UnsetMeaning", r["unset"], r["unset"]) : undefined;
   if (r["shipped"] === undefined) return means ?? "not set";
-  return `${valueText(r["shipped"])} (${means ?? "what Arroxy ships"})`;
+  const key = (r["ref"] as Obj | undefined)?.["key"];
+  const words = typeof key === "string" ? settingWords(key, r["shipped"], w) : undefined;
+  return words === undefined
+    ? `${valueText(r["shipped"])} (${means ?? "what Arroxy ships"})`
+    : `${words}, ${means ?? "what Arroxy ships"}`;
+};
+// A setting's value in the words Settings shows it in, with the value
+// `setting set` takes beside it; undefined where Settings shows no words.
+const settingWords = (key: string, value: unknown, w: Wording) => {
+  const words = w.settingValue(key, value);
+  return words === undefined ? undefined : `${words} (${valueText(value)})`;
+};
+// A setting record's value as `setting show` and `setting list` say it:
+// the user's, else what leaving it unset means.
+const settingValueOf = (r: Obj, w: Wording) => {
+  const value = (r["spec"] as Obj | undefined)?.["value"];
+  if (value === undefined) return unsetValue(r, w);
+  return settingWords(String((r["ref"] as Obj)["key"]), value, w) ?? valueText(value);
 };
 
 // A recorded result's or file's state in the contract's words.
@@ -1547,7 +1963,7 @@ const recordText = (
   // as SponsorBlock's or Arroxy's own work.
   const engine = (key: string) => (w.name.tool(key) !== key ? tool(key) : w.name.engine(key));
   if (r["_tag"] === "absent")
-    return noun === "feedback"
+    return noun === "feedback" || noun === "vote"
       ? noAddress
       : noun === "import"
         ? noQuestion
@@ -1555,17 +1971,32 @@ const recordText = (
           ? noWayBack
           : absentText(noun, r, n.own.has("list"));
   if (r["_tag"] === "feedback") return feedbackText(r);
-  if (r["_tag"] === "import") return importText(r);
+  if (r["_tag"] === "vote") return voteText(r);
+  if (r["_tag"] === "import") return importText(r, w);
   if (r["_tag"] === "rollback") return goBackText(r);
   if (r["_tag"] === "notes") return notesText(r);
   const acts = placesOf(r);
   const lines = [`${named(noun, r["ref"] as Obj)}: ${recordName(r, w)}`];
+  // What Settings says under the setting's name.
+  const hint = r["_tag"] === "setting" ? w.settingHint(r) : undefined;
+  if (hint !== undefined) lines.push(`  ${hint}`);
   const state = stateOf(r);
   if (state.name !== undefined) lines.push(`  state: ${state.name}`);
   if (typeof r["want"] === "string") lines.push(`  want: ${r["want"]}`);
   // What it offers isn't known yet, so its actions below may change.
   if (r["pending"] === true)
     lines.push("  still looking for what it offers: the actions below may change");
+  // A device whose person asked for a language Arroxy has no words for: the
+  // command that asks the maintainers for it, while it hasn't been asked.
+  if (r["_tag"] === "device" && typeof r["lacking"] === "string") {
+    const language = w.name.language(r["lacking"]);
+    const offered = ((r["actions"] ?? []) as ReadonlyArray<Obj>).some(
+      (a) => a["code"] === "ask_for_language",
+    );
+    lines.push(
+      `  ${say(offered ? "vote.lacking" : "vote.lackingAsked", { language, command: askCommand(r["lacking"]) })}`,
+    );
+  }
   // An entry's numbers, fixed when Arroxy first listed it: the site's own
   // one is what `--at` takes.
   const numbers = r["numbers"] as Obj | undefined;
@@ -1643,6 +2074,14 @@ const recordText = (
     lines.push(
       `  result: ${refText(result["ref"] as Obj)}, ${w.value("RecordedState", state, words)}${images}${size}`,
     );
+    // Where its file is, which Show in folder names (contract `show_folder`:
+    // a client that can't show it names its path), as `result show` says it.
+    const shown = ((r["actions"] ?? []) as ReadonlyArray<Obj>).find(
+      (a) => a["code"] === "show_folder",
+    );
+    const at = (shown?.["params"] as Obj | undefined)?.["path"];
+    if (typeof at === "string")
+      lines.push(`    ${say("follow.output", { output: "media", fallback: "media", path: at })}`);
   }
   // A result's files where they are, since its task may be gone, each by
   // its kind as `plan` names it; one not there says why.
@@ -1668,8 +2107,17 @@ const recordText = (
       const of = (c: string) => handed.find((h) => h["choice"] === c);
       const own = Object.entries(v).filter(([c]) => of(c) === undefined);
       if (own.length > 0 || handed.length === 0) lines.push("  choices:");
-      for (const [c, x] of own)
-        lines.push(`    ${flagName(c)}: ${w.lengths(c, x) ?? valueText(x)}`);
+      // A default the session's profile sets too: its downloads read the
+      // profile's value, as the window's defaults say.
+      const overridden = (r["overridden"] as ReadonlyArray<Obj> | undefined) ?? [];
+      for (const [c, x] of own) {
+        const o = overridden.find((y) => y["choice"] === c);
+        const sets =
+          o === undefined
+            ? ""
+            : `  ${say("tree.profileSets", { profile: String(o["profile"]), value: w.lengths(c, o["value"]) ?? valueText(o["value"]) })}`;
+        lines.push(`    ${flagName(c)}: ${w.lengths(c, x) ?? valueText(x)}${sets}`);
+      }
       for (const to of new Set(handed.map((h) => h["to"]))) {
         lines.push(`  from ${layerWords(to)}:`);
         for (const [c, x] of Object.entries(v)) {
@@ -1680,8 +2128,11 @@ const recordText = (
           lines.push(`    ${flagName(c)}: ${w.lengths(c, x) ?? valueText(x)}${waits}`);
         }
       }
-    } else if (k !== "value" || valueLines === undefined)
-      lines.push(`  ${flagName(k)}: ${valueText(v)}`);
+    } else if (r["_tag"] === "setting" && k === "value") {
+      if (valueLines === undefined) lines.push(`  value: ${settingValueOf(r, w)}`);
+    } else if (k === "inputs" && r["_tag"] === "add" && Array.isArray(v))
+      lines.push("  inputs:", ...(v as ReadonlyArray<Obj>).map((x) => `    ${inputText(x)}`));
+    else lines.push(`  ${flagName(k)}: ${valueText(v)}`);
   // A setting with no value in its spec, and each preference a device's
   // leaves unset, by what `unsetValue` says of it.
   if (
@@ -1689,7 +2140,7 @@ const recordText = (
     valueLines === undefined &&
     (r["spec"] as Obj | undefined)?.["value"] === undefined
   )
-    lines.push(`  value: ${unsetValue(r, w)}`);
+    lines.push(`  value: ${settingValueOf(r, w)}`);
   if (r["_tag"] === "device")
     for (const [k, v] of Object.entries((r["shipped"] as Obj | undefined) ?? {}))
       if ((r["spec"] as Obj | undefined)?.[k] === undefined)
@@ -1723,9 +2174,9 @@ const recordText = (
   const updateNotices: ReadonlySet<string> = new Set(["update_available", "update_not_downloaded"]);
   // The queue's Needs you, every client's one figure: its tasks that
   // need a person and its own notices below that do; then its tasks by
-  // section of Downloads, in its order, or from an older core by
-  // state, each counted with the command that lists it, and under each,
-  // its held and failed tasks by trouble, counted the same way.
+  // section of Downloads, in its order, each counted with the command
+  // that lists it, and under each, its held and failed tasks by trouble,
+  // counted the same way.
   if (r["_tag"] === "queue") {
     const troubles = (r["troubles"] as ReadonlyArray<Obj> | undefined) ?? [];
     const troublesIn = (section: string, indent: string) =>
@@ -1740,21 +2191,22 @@ const recordText = (
         ];
       });
     const figure = r["progress"] as Obj | undefined;
-    if (figure !== undefined) lines.push(`  progress: ${w.figure(figure)}`);
+    if (figure !== undefined)
+      lines.push(`  progress: ${w.figure(figure, r["unsized"] as number | undefined)}`);
     const tally = r["needsPerson"] as Obj | undefined;
     const tasks = Number(tally?.["count"] ?? 0);
-    const all = typeof r["needsYou"] === "number" ? r["needsYou"] : tasks;
+    const all = Number(r["needsYou"] ?? 0);
     const notices = all - tasks;
     const split = notices > 0 ? say("tree.needsSplit", { tasks, notices }) : "";
     if (tally !== undefined) {
       lines.push(`  needs you: ${all}${split}  ${list(tally["of"] as Obj)}`);
       lines.push(...troublesIn("needsYou", "    "));
     }
-    const groups = (r["sections"] ?? r["tasks"]) as ReadonlyArray<Obj> | undefined;
+    const groups = r["sections"] as ReadonlyArray<Obj> | undefined;
     if (groups !== undefined && groups.length > 0) {
       lines.push("  tasks:");
       for (const g of groups) {
-        const key = String(Object.values((g["key"] as Obj | undefined) ?? {})[0]);
+        const key = String(((g["key"] as Obj | undefined) ?? {})["section"]);
         if (key === "needsYou") continue;
         const words = key.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`);
         lines.push(`    ${words}: ${String(g["count"])}  ${list(g["of"] as Obj)}`);
@@ -1773,6 +2225,12 @@ const recordText = (
     const [first, ...rest] = updateLines(update, "update_how", w);
     lines.push(`  update: ${first}`, ...rest.map((l) => `  ${l}`));
   }
+  // While none is offered, what the core's last look at the update feeds
+  // found: up to date, or that no feed answered, which never reads as the
+  // newest version.
+  const checked = r["updateCheck"];
+  if (update === undefined && typeof checked === "string")
+    lines.push(`  update: ${w.value("UpdateCheck", checked)}`);
   // A setting the app can't apply on this computer, and why.
   if (typeof r["unsupported"] === "string")
     lines.push(`  can't apply here: ${w.value("SettingUnsupported", r["unsupported"])}`);
@@ -1946,7 +2404,7 @@ const encoderLines = (
   if (key === "encoder") {
     const cards = rows.filter((row) => row["on"] === "gpu");
     return [
-      `value: ${value === undefined ? unsetValue(setting, w) : valueText(value)}`,
+      `value: ${settingValueOf(setting, w)}`,
       ...(cards.length === 0
         ? ["graphics cards: none Arroxy can convert on was found, so the processor converts"]
         : ["graphics cards:", ...cards.map((row) => `  ${tested(row)}`)]),
@@ -2012,13 +2470,33 @@ const timeLeft = (seconds: number) => {
   const m = Math.round(s / 60);
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 === 0 ? "" : ` ${m % 60} min`}`;
 };
+// Media's files of their own, each the output of a pass of its own.
+const ownOutputs = ["subtitles", "thumbnail", "description", "metadata", "list_files"];
+// The key of the words for a pass that makes one file of its own: a list's
+// two files read apart by their part, and a subtitles-only task's tracks,
+// whose output is its media, by theirs.
+const ownOutputOf = (step: Obj) => {
+  const outputs = step["outputs"] as ReadonlyArray<string> | undefined;
+  const part = typeof step["part"] === "string" ? step["part"] : undefined;
+  const output = outputs?.length === 1 ? outputs[0] : undefined;
+  if (output === "media") return part?.startsWith("subtitle:") ? "subtitles" : undefined;
+  if (output === "list_files")
+    return part === "nfo" ? "list_nfo" : part === "image" ? "list_image" : "list_files";
+  return output !== undefined && ownOutputs.includes(output) ? output : undefined;
+};
 // A pass, as the window's details list it: what it does, its state, where
 // a conversion runs and with which encoder, and while it runs how far it
 // is and, at a known rate, the time left.  A pass Media hasn't read yet,
 // or an op this CLI doesn't know, works on the files.
 const passText = (step: Obj, w: Wording) => {
   const op = typeof step["op"] === "string" ? step["op"] : undefined;
-  const what = op === undefined ? "Work on the files" : w.value("PassOp", op, "Work on the files");
+  const own = op === undefined ? ownOutputOf(step) : undefined;
+  const what =
+    own !== undefined
+      ? say(`tree.passOutput.${own}`)
+      : op === undefined
+        ? "Work on the files"
+        : w.value("PassOp", op, "Work on the files");
   const encoder = step["encoder"] as Obj | undefined;
   const p = (step["progress"] ?? {}) as Obj;
   const { done, total, rate } = p;
@@ -2080,7 +2558,8 @@ const eventText = (noun: string, e: Obj, w: Wording) => {
 // token of the next page; or its counts, each by its values with their
 // flags' names and the command that lists what it counts.
 // `groupNames`: the name each profile group shows, by its key, which a
-// profile's line gives after its own.
+// profile's line gives after its own; `lines`: a record type's own line
+// for each record, and what an empty page says, where the type has them.
 const pageText = (
   noun: string,
   json: Obj,
@@ -2090,6 +2569,7 @@ const pageText = (
   groupNames?: ReadonlyMap<string, string>,
   // Counts by trouble: each group's trouble in words and its fixes, in their order.
   troubles?: ReadonlyArray<TroubleText | undefined>,
+  lines?: { readonly of?: (r: Obj) => string; readonly none?: ReadonlyArray<string> },
 ) => {
   if (json["_tag"] === "groups") {
     const groups = json["groups"] as ReadonlyArray<Obj>;
@@ -2110,15 +2590,58 @@ const pageText = (
       .join("\n");
   }
   const records = (json["records"] as ReadonlyArray<Obj> | undefined) ?? [];
-  const lines = records.map((r) => {
+  const out = records.map((r) => {
     const group =
       typeof r["group"] === "string" ? (groupNames?.get(r["group"]) ?? r["group"]) : undefined;
-    return `${refText(r["ref"] as Obj)}  ${recordName(r, w)}${group === undefined ? "" : `  (in ${group})`}`;
+    const text = lines?.of?.(r) ?? headline(r, w);
+    const row = `${refText(r["ref"] as Obj)}  ${text}${group === undefined ? "" : `  (in ${group})`}`;
+    // A setting's row, with what Settings says under its name.
+    const hint = r["_tag"] === "setting" ? w.settingHint(r) : undefined;
+    return hint === undefined ? row : `${row}\n  ${hint}`;
   });
-  if (records.length === 0) lines.push(`No ${wordsOf(noun)} matches`);
-  if (next !== undefined) lines.push(`More: --after ${next}`);
-  return lines.join("\n");
+  if (records.length === 0) out.push(...(lines?.none ?? [`No ${wordsOf(noun)} matches`]));
+  if (next !== undefined) out.push(`More: --after ${next}`);
+  return out.join("\n");
 };
+
+/**
+ * The fields a write changed, each as `show` prints it: a choice by its
+ * flag's name and value, or as not set once unset; any other field of the
+ * record type's spec likewise, an unset one as `unsetValue` says it.  A
+ * setting's change is its headline's already, and a field outside the
+ * spec, such as a task's want, is what its headline says.
+ */
+export const changedLines = (
+  view: SchemaView,
+  r: Obj,
+  changed: ReadonlyArray<ReadonlyArray<string | number>>,
+  w: Wording,
+): ReadonlyArray<string> => {
+  if (r["_tag"] === "setting") return [];
+  const spec = (r["spec"] as Obj | undefined) ?? {};
+  const fields = new Set(
+    view.types
+      .filter((t) => t.type === r["_tag"])
+      .flatMap((t) => t.variants.flatMap((v) => v.spec.map((f) => f.key))),
+  );
+  return changed.flatMap((p) => {
+    const [field, choice] = p;
+    if (p.length === 2 && field === "choices" && typeof choice === "string") {
+      const x = (spec["choices"] as Obj | undefined)?.[choice];
+      return [
+        `${flagName(choice)}: ${x === undefined ? say("follow.notSet") : (w.lengths(choice, x) ?? valueText(x))}`,
+      ];
+    }
+    if (p.length !== 1 || typeof field !== "string" || !fields.has(field)) return [];
+    const x = spec[field];
+    const shipped = (r["shipped"] as Obj | undefined)?.[field];
+    return [`${flagName(field)}: ${x === undefined ? unsetValue({ shipped }, w) : valueText(x)}`];
+  });
+};
+
+/** A record in one line: its name, and a setting's value beside it, so one list shows what is set. */
+export const headline = (r: Obj, w: Wording) =>
+  `${recordName(r, w)}${r["_tag"] === "setting" ? `: ${settingValueOf(r, w)}` : ""}`;
 
 // One command per record type the core serves.
 export const fromSchema = (view: SchemaView): ReadonlyArray<Built> =>

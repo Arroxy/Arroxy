@@ -1,20 +1,26 @@
 // The landing queue's state: one JSON document in a commit at
-// `refs/land-queue/state`, whose parent is the state before it.  The ref
-// lives in the repository's shared git dir, so every worktree of this clone
-// sees the same queue, and `git log -p refs/land-queue/state` is its history:
-// each commit's message says what changed (a join, a push, a landing, an
-// ejection), which is how whoever coordinates the batches hears of them.
+// `refs/land-queue/state`, whose parent is the state before it.  Its home is
+// that ref on Forgejo, so every machine's landings share one queue: two
+// queues would each push `queue` and `next` over the other's stacks.  Each
+// clone keeps a copy in its shared git dir, so every worktree sees it, and
+// `git log -p refs/land-queue/state` is its history: each commit's message
+// says what changed (a join, a push, a landing, an ejection), which is how
+// whoever coordinates the batches hears of them, and ends with who wrote it
+// (`writerLine`).  A clone with no `forgejo`
+// remote, as a test's, keeps its state to itself.
 //
-// The state changes only by compare-and-swap (`transact`): a writer that
-// lost a race reads the new state and decides again, so no writer waits on a
-// lock and none undoes another's change.  It records only what can't be
+// The state changes only by compare-and-swap (`transact`): on Forgejo a push
+// leased on the commit it was read from, in a clone alone a ref update.  A
+// writer that lost a race reads the new state and decides again, so no
+// writer waits on a lock and none undoes another's change.  It records only what can't be
 // read again from git or Forgejo: the entries, the stacks pushed to `queue`
 // and when, the run seen going on one and since when, and why the queue
 // stopped.  "Landed" is never written before
 // `next` shows it (decide.ts, `settle`).
 //
-// Callers are known by PID and start time, so a PID the system reuses for
-// another process doesn't keep a gone caller's entry alive.
+// Callers are known by machine, PID and start time, so a PID the system
+// reuses for another process doesn't keep a gone caller's entry alive.  Only
+// a caller's own machine can tell it gone.
 
 import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
@@ -30,9 +36,11 @@ import {
   writeSync,
   writeFileSync,
 } from "node:fs";
+import { hostname } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { deflateSync } from "node:zlib";
 import { git } from "../git.ts";
+import { forgejoGit, OutOfReach, REMOTE } from "./forgejo.ts";
 
 export const STATE_REF = "refs/land-queue/state";
 
@@ -41,17 +49,62 @@ export const STATE_REF = "refs/land-queue/state";
  * would misread: a `land.ts` that finds another version refuses, rather than
  * guess at a queue that other checkouts' scripts are moving.
  */
-export const VERSION = 3;
+export const VERSION = 4;
 
 /**
- * What a run alone of a slow test runs on (manual.yml's `runner`): Linux, the
- * Windows machine kept for hunts (the journeys' kind), or the one the gate's
- * Windows suite runs on.
+ * What a run alone of a failing test runs on (manual.yml's `runner`): Linux,
+ * the Windows machine kept for hunts (the journeys' kind), or the one the
+ * gate's Windows suite runs on.
  */
 export type Runner = "docker" | "windows" | "windows-suite";
 
+/**
+ * Whether ejection `o` points at the entry's own changes: a failing test
+ * file is among them, or they reach one through what it imports (`through`).
+ * Otherwise the queue says the failure may be a flake.
+ */
+export const ownEjection = (o: Outcome | undefined): boolean =>
+  o?.kind === "ejected" && (!o.flake || o.through === true);
+
+/**
+ * This machine, as a caller's `host` names it: the id the OS keeps for it
+ * (systemd's machine-id, the Mac's platform UUID), which, unlike its host
+ * name, no network change renames; the host name where there is none.
+ */
+export const HOST = ((): string => {
+  try {
+    const id = readFileSync("/etc/machine-id", "utf8").trim();
+    if (id !== "") return id;
+  } catch {
+    // Not systemd's Linux.
+  }
+  if (process.platform === "darwin")
+    try {
+      const out = execFileSync("ioreg", ["-rd1", "-c", "IOPlatformExpertDevice"], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      });
+      const uuid = /"IOPlatformUUID" = "([^"]+)"/.exec(out)?.[1];
+      if (uuid !== undefined) return uuid;
+    } catch {
+      // No ioreg: the host name serves.
+    }
+  return hostname();
+})();
+
+/**
+ * The runner label a run alone asks `manual.yml` for.  `docker`, the kind,
+ * means Linux; as a label it is the one Linux runner branches' pre-checks
+ * take, and the queue's own Linux runners have `queue`, so a run alone of a
+ * red stack never waits behind the pre-checks of branches that joined
+ * meanwhile.  Windows' kinds are their own labels.
+ */
+export const probeLabel = (runner: Runner): string => (runner === "docker" ? "queue" : runner);
+
 /** A process waiting on the queue. */
 export interface Caller {
+  /** The machine it runs on; absent in a record from before the state was shared, which only one machine wrote. */
+  readonly host?: string;
   readonly pid: number;
   /**
    * When it started, as `ps -o lstart=` prints it in UTC (`psStart`; a
@@ -87,7 +140,7 @@ export type Outcome =
       readonly flake: boolean;
       /**
        * Ejected from a larger stack on blame, with no search: these are the
-       * stack's failing test files, and this entry is the only one of its
+       * stack's failing test files, or those still running in two runs cut short (decide.ts, `View.hung`), and this entry is the only one of its
        * entries whose changes touch any of them.  The others stay.
        */
       readonly blame?: ReadonlyArray<string>;
@@ -95,8 +148,19 @@ export type Outcome =
       readonly through?: true;
       /** On blame, found by running the failing test alone on each tip of the stack's prefixes (`Stack.probe`), not by whose files changed. */
       readonly alone?: true;
-      /** Ejected with its parent, the branch it was joined `--after`, which left the queue without landing. */
+      /**
+       * Ejected with its parent, the branch it was joined `--after`, which left
+       * the queue without landing.  Only an older land.ts wrote it: such an
+       * entry now waits for its parent to join again (decide.ts,
+       * `leftParent`).  Kept so its state still reads.
+       */
       readonly parent?: string;
+      /**
+       * Ejected as its parent (`Entry.after`) waits at `at`, a commit that
+       * doesn't hold `on`, the one this entry was built on (`Entry.on`): it
+       * carries the parent's old commits.
+       */
+      readonly rewritten?: { readonly parent: string; readonly at: string; readonly on: string };
       /**
        * Written only by an older land.ts, which ejected an entry for its
        * related tests failing on Windows while it waited: `sha` is the
@@ -107,10 +171,18 @@ export type Outcome =
   /**
    * Taken out of the queue, before it was in any stack or while the queue
    * was stopped: `by` "request" is `land --withdraw`,
-   * "broken" its own caller, whose moves of the queue kept failing.  A version
-   * 1 state's withdrawn outcome reads as "request" (`upgraded`).
+   * "broken" its own caller, whose moves of the queue kept failing, and
+   * "check" an older `land.ts`'s caller, whose check on Windows failed
+   * before any stack took the entry (`checking`); nothing withdraws for that
+   * now.  A version 1 state's withdrawn outcome reads as "request" (`upgraded`).
+   * `why`, for "broken", is the error the moves kept hitting.
    */
-  | { readonly kind: "withdrawn"; readonly at: number; readonly by: "request" | "broken" };
+  | {
+      readonly kind: "withdrawn";
+      readonly at: number;
+      readonly by: "request" | "broken" | "check";
+      readonly why?: string;
+    };
 
 /** One branch in the queue. */
 export interface Entry {
@@ -125,24 +197,33 @@ export interface Entry {
   readonly joined: number;
   /**
    * It joined to go first (`land --front`), as a fix or quarantine of a test
-   * that fails whoever is in a stack does: it moves ahead of the other
-   * waiting entries once no stack's run is under way (decide.ts, `ahead`).
+   * that fails whoever is in a stack does: decide.ts, `ahead`, says where it
+   * goes and how long it keeps the mark.
    */
   readonly front?: true;
   /**
-   * It joined with `land --keep`: whoever finishes the landing, the caller or
-   * `--wait` and `--resume-gone` for a caller that is gone, leaves the
-   * worktree and resets the branch instead of deleting them.
+   * It joined with `land --keep`: whoever finishes the landing, a driver or
+   * its `--hold` caller, leaves the worktree and resets the branch instead of
+   * deleting them.
    */
   readonly keep?: true;
   /**
    * The branch this one is stacked on (`land <branch> --after <parent>`): it
    * sits right behind it in the queue, goes into a stack only after its
-   * parent's entry in that stack, and is ejected when its parent's entry
-   * leaves the queue without landing.  Gone from the rules once the parent
-   * has landed.
+   * parent's entry in that stack, and waits in no stack while its parent's
+   * newest entry is out of the queue unlanded (decide.ts, `leftParent`).
+   * Gone, with `on`, once an entry of the parent that holds `on` has landed:
+   * the entry's `base` becomes `on` (decide.ts, `settle`).
    */
   readonly after?: string;
+  /**
+   * With `after`, the parent's commit this branch was built on and checked
+   * from: a waiting parent entry whose commit doesn't hold it, such as one
+   * rewritten and joined again, ejects this one (decide.ts, `settle`).  Absent
+   * in an entry an older land.ts wrote, which follows its parent whatever its
+   * commit.
+   */
+  readonly on?: string;
   /**
    * A newer commit of the branch that joined while
    * this entry was in a stack: it takes the entry's place once no stack
@@ -169,11 +250,27 @@ export interface Entry {
     readonly files: ReadonlyArray<string>;
   };
   /**
+   * Written by an older `land.ts` while its caller's real-tool check on
+   * Windows ran, which kept the entry out of stacks until `until` (ms).
+   * Nothing writes it now and nothing reads it: the check runs beside the
+   * queue and only reports, so the entry is stacked at once.  Needs no
+   * `VERSION` bump either way: a state that carries it reads as one without
+   * it, and an older `land.ts` reading a state without it stacks the entry
+   * as it did any entry whose check had ended.
+   */
+  readonly checking?: { readonly until: number };
+  /**
    * The tracker items it finishes (`land --closes`), as given: the state's
    * log line for its landing names them (decide.ts, `outcomeLine`), which is
    * where whoever keeps the tracker reads what to close.
    */
   readonly closes?: ReadonlyArray<string>;
+  /**
+   * The clone it joined from: its machine (`HOST`) and main checkout.  Its
+   * verdict and clean-up belong there (queue/verdicts.ts, `homeOf`).  Absent
+   * in an entry an older `land.ts` joined, which no driver finishes.
+   */
+  readonly clone?: { readonly host: string; readonly main: string };
   /** Absent while it waits. */
   readonly outcome?: Outcome;
 }
@@ -194,9 +291,9 @@ export interface Stack {
    * The `queue` run last seen going for it and when the queue first saw it,
    * in ms; with, while a job of it runs, when the queue saw a runner take it
    * up (`started`), or, once it waits for a runner again between jobs or in a
-   * rerun, when it began waiting (`waiting`, else `seen`).  A run's hour
-   * limit counts from `started`, so a run waiting for a runner isn't timed
-   * out and a run a person starts by hand gets its own hour; its 6 hours
+   * rerun, when it began waiting (`waiting`, else `seen`).  A run's deadline
+   * (`DEADLINE_MS`) counts from `started`, so a run waiting for a runner isn't
+   * timed out and a run a person starts by hand gets its own; its 6 hours
    * with no runner count from when it began waiting.  All are the queue's
    * own observations, not Forgejo's clock, which may differ from this Mac's.
    */
@@ -212,17 +309,24 @@ export interface Stack {
   readonly failed?: {
     readonly link: string;
     readonly failures: ReadonlyArray<string>;
-    /** The red run's id; a run dispatched again after a confirmation (`probe.rerun`) is red on its own account. */
+    /** The red run's id; a run dispatched again (`probe.rerun`) is red on its own account. */
     readonly run?: number;
   };
+  /**
+   * The entries its red run cleared from its search, for reaching none of
+   * its failing test files (decide.ts, `noteRed`): while the others, its
+   * suspects, all wait, the search is made of them alone (`searchOf`).
+   * Needs no `VERSION` bump: a `land.ts` older than this field searches
+   * the whole stack, as every search did before it.
+   */
+  readonly cleared?: ReadonlyArray<number>;
   /**
    * Its failing test `file` run alone (`manual.yml`): on each prefix's tip,
    * `tips[j - 1]` the tip of its first `j` entries, started at `at` (ms), on
    * the runner kind of the job that failed it (`runner`, Linux's when absent),
-   * to name the entry that breaks it when no entry's changes do (`probed`); or,
-   * with `confirm`, once on the red tip only.  A search takes the place of a
-   * confirmation that ended, never the other way round.  `file` is one file,
-   * or several, one a line, run in the one run.
+   * to name the entry that breaks it when no entry's changes do (`probed`).
+   * `file` is one file, or several, one a line, run in the one run; empty,
+   * with no `tips`, for a `noVerdict` probe.
    */
   readonly probe?: {
     readonly file: string;
@@ -236,20 +340,24 @@ export interface Stack {
      */
     readonly base?: string;
     /**
-     * A confirmation, not a search: `file` is the slow test a headroom-only
-     * red named, run alone on `runner` on the red prefix's tip, the only one
-     * in `tips`, to see whether it is still past 40% of its limit there
-     * (`View.confirm`).
+     * Not a search: an older `land.ts` ran `file`, a slow test, alone on the
+     * red tip to see whether it was slow there.  Nothing writes one now; a
+     * search takes its place, and no search reads it as its own.
      */
     readonly confirm?: true;
     readonly runner?: Runner;
     /**
-     * Once the run alone found the test quiet, or a search found it passing on
-     * the whole stack's tip: when the stack's red run was run again, in ms, and the id of
-     * the red run that rerun replaces, which is still the newest until the new
-     * one shows.
+     * Once a search found the test passing on the whole stack's tip: when the
+     * stack's red run was run again, in ms, and the id of the red run that
+     * rerun replaces, which is still the newest until the new one shows.
      */
     readonly rerun?: { readonly at: number; readonly run?: number };
+    /**
+     * Not a search: nothing ran alone, and the probe records only the `rerun`
+     * of a red whose record said nothing of its code (decide.ts,
+     * `namesNoTest`), and that record, which the rerun's is compared with.
+     */
+    readonly noVerdict?: { readonly failures: ReadonlyArray<string> };
   };
 }
 
@@ -272,15 +380,31 @@ export interface State {
   readonly version: number;
   /** The last entry id handed out. */
   readonly seq: number;
-  /** In join order. */
+  /**
+   * The waiting entries in queue order, ahead of those that left: a later
+   * id, not a later place, is the later join (`newest`).
+   */
   readonly entries: ReadonlyArray<Entry>;
   readonly stacks: ReadonlyArray<Stack>;
-  /** The processes running `pnpm land` with no branch. */
+  /**
+   * The drivers moving the queue (`land --drive`), each named by its
+   * machine, PID and start; one per machine is enough, and two are safe.
+   */
   readonly drivers: ReadonlyArray<Caller>;
   /** Legacy, see `Starting`: one per branch, until a `land` of the branch joins or `land --withdraw` ends it. */
   readonly starting: ReadonlyArray<Starting>;
-  /** Why the queue can't move on its own, until its next move clears it. */
-  readonly stopped?: { readonly at: number; readonly sha: string; readonly why: string };
+  /**
+   * Why the queue can't move on its own, until its next move clears it; or,
+   * `held`, why it moves nothing at all until `land --go` clears it: a
+   * person asked (`land --stop`), or `queue` holds a run this state never
+   * pushed (decide.ts, `held`).  `sha` is empty when no stack is concerned.
+   */
+  readonly stopped?: {
+    readonly at: number;
+    readonly sha: string;
+    readonly why: string;
+    readonly held?: true;
+  };
 }
 
 export const emptyState: State = {
@@ -392,21 +516,32 @@ const remember = (oid: string, state: State): void => {
 };
 
 /**
- * `written` as version 3: a version 2 state reads as it is (version 3 added
- * what a confirmation of a slow test records on a stack's probe, which an
- * older `land.ts` would misread as a search for an entry); a version 1 state
- * has no `starting`, and its entries may carry `kept`, which every entry now
- * is.  Any other version throws `VersionMismatch`.
+ * `written` as version 4: a version 2 or 3 state reads as it is (version 4
+ * added each caller's `host`, whose absence an older `land.ts` would misread
+ * on another machine as a gone caller; version 3, what a confirmation of a
+ * slow test records on a stack's probe, which an older `land.ts` would
+ * misread as a search for an entry); a version 1 state has no `starting`,
+ * and its entries may carry `kept`, which every entry now is.  Any other
+ * version throws `VersionMismatch`.
  */
 const upgraded = (written: State): State => {
   if (written.version === VERSION) return written;
-  if (written.version === 2) return { ...written, version: VERSION };
-  if (written.version !== 1) throw new VersionMismatch(written.version);
-  return {
+  if (written.version !== 1 && written.version !== 2 && written.version !== 3)
+    throw new VersionMismatch(written.version);
+  // Before version 4 only this clone wrote its state: its callers are this machine's.
+  const here = (c: Caller): Caller => ({ ...c, host: HOST });
+  const local: State = {
     ...written,
     version: VERSION,
+    entries: written.entries.map((e) => ({ ...e, caller: here(e.caller) })),
+    drivers: written.drivers.map(here),
+    starting: (written.starting ?? []).map((x) => ({ ...x, caller: here(x.caller) })),
+  };
+  if (written.version !== 1) return local;
+  return {
+    ...local,
     starting: [],
-    entries: written.entries.map((e) => {
+    entries: local.entries.map((e) => {
       const { kept: _kept, ...rest } = e as Entry & { kept?: true };
       return rest.outcome?.kind === "withdrawn" && rest.outcome.by === undefined
         ? { ...rest, outcome: { ...rest.outcome, by: "request" } }
@@ -415,10 +550,103 @@ const upgraded = (written: State): State => {
   };
 };
 
+/** How long a copy one process of this clone fetched serves the others before they fetch again. */
+const FRESH_MS = 5_000;
+
+const homes = new Map<string, boolean>();
+/** Whether `cwd`'s clone has a `forgejo` remote, which then holds the state. */
+const onForgejo = (cwd: string): boolean => {
+  let has = homes.get(cwd);
+  if (has === undefined) {
+    try {
+      git(["config", "--get", `remote.${REMOTE}.url`], cwd);
+      has = true;
+    } catch {
+      has = false;
+    }
+    homes.set(cwd, has);
+  }
+  return has;
+};
+
+// The clones whose Forgejo, when last asked, held no state yet: the first
+// write there starts it from this clone's own history.
+const unstarted = new Set<string>();
+
+/**
+ * Copies the state Forgejo holds into this clone's ref, over whatever it
+ * held, unless a process of this clone did so within `FRESH_MS`; `force`
+ * fetches regardless.  A copy a few seconds old only makes a write lose its
+ * lease and decide again.  Forgejo out of reach, or holding no state yet,
+ * leaves the copy as it was: reads go on from it, and a write finds out.
+ */
+const refresh = (cwd: string, force = false): void => {
+  if (!onForgejo(cwd)) return;
+  const dir = sharedGitDir(cwd);
+  const stamp = dir === undefined ? undefined : join(dir, "land-queue-fetched");
+  if (!force && stamp !== undefined) {
+    const at = statSync(stamp, { throwIfNoEntry: false })?.mtimeMs;
+    if (at !== undefined && Date.now() - at < FRESH_MS) return;
+  }
+  try {
+    forgejoGit(
+      [
+        "fetch",
+        "--quiet",
+        "--no-tags",
+        "--no-write-fetch-head",
+        REMOTE,
+        `+${STATE_REF}:${STATE_REF}`,
+      ],
+      cwd,
+    );
+    unstarted.delete(cwd);
+  } catch (e) {
+    // Any other failure, such as a ref another process held locked, leaves
+    // the copy too: a write leased on a stale copy loses and fetches again.
+    // An outage is stamped like a fetch, so the reads of one move don't each
+    // wait for it to fail.
+    if (e instanceof OutOfReach) {
+      if (stamp !== undefined) writeFileSync(stamp, "");
+      return;
+    }
+    if (!/couldn't find remote ref/i.test((e as Error).message)) return;
+    unstarted.add(cwd);
+  }
+  if (stamp !== undefined) writeFileSync(stamp, "");
+};
+
+/**
+ * Puts `commit`, made on `old`, on Forgejo with a lease on `old` (on no
+ * state at all when Forgejo holds none yet), then in this clone's copy when
+ * the copy is still at `old`; a copy another process moved meanwhile is the
+ * next fetch's.  Throws `OutOfReach`, or git's refusal of a lease lost.
+ */
+const publish = (cwd: string, commit: string, old: string | undefined): void => {
+  const expect = unstarted.has(cwd) ? "" : (old ?? "");
+  forgejoGit(
+    [
+      "push",
+      "--quiet",
+      `--force-with-lease=${STATE_REF}:${expect}`,
+      REMOTE,
+      `${commit}:${STATE_REF}`,
+    ],
+    cwd,
+  );
+  unstarted.delete(cwd);
+  try {
+    moveRef(cwd, commit, old);
+  } catch {
+    // Moved or locked by another process of this clone: the next read fetches.
+  }
+};
+
 /** The state and the commit holding it; no commit before the first write. */
 export const readState = (
   cwd: string,
 ): { readonly oid: string | undefined; readonly state: State } => {
+  refresh(cwd);
   const loose = looseStateOid(cwd);
   const kept = loose === undefined ? undefined : read.get(loose);
   if (loose !== undefined && kept !== undefined)
@@ -453,12 +681,23 @@ const DAY_MS = 24 * 60 * 60_000;
 
 /**
  * What a write keeps: an entry that left the queue more than a day ago goes
- * (the log still has it), and so does every stack none of the remaining
- * waiting entries is in, but the last one pushed, whose push time the next
- * decision needs.
+ * (the log still has it), unless it is the newest of a branch a waiting
+ * entry joined `--after`, which says whether that entry waits for its parent
+ * to join again (decide.ts, `leftParent`); and so does every stack none of
+ * the remaining waiting entries is in, but the last one pushed, whose push
+ * time the next decision needs.
  */
 const pruned = (s: State, now: number): State => {
-  const entries = s.entries.filter((e) => e.outcome === undefined || now - e.outcome.at < DAY_MS);
+  const followed = new Set(
+    s.entries.flatMap((e) => (e.outcome === undefined && e.after !== undefined ? [e.after] : [])),
+  );
+  // Each followed branch's newest entry: the one last given an id.
+  const parents = new Set(
+    [...followed].map((b) => Math.max(...s.entries.filter((e) => e.branch === b).map((e) => e.id))),
+  );
+  const entries = s.entries.filter(
+    (e) => e.outcome === undefined || now - e.outcome.at < DAY_MS || parents.has(e.id),
+  );
   const waiting = new Set(entries.filter((e) => e.outcome === undefined).map((e) => e.id));
   const last = s.stacks.reduce<Stack | undefined>(
     (l, st) => (st.pushed !== undefined && (l?.pushed ?? -1) <= st.pushed ? st : l),
@@ -636,6 +875,22 @@ export interface Change<T> {
   readonly result: T;
 }
 
+let landVersion = "unknown";
+
+/**
+ * Names the `pnpm land` files this process runs, by a short hash of them,
+ * in the line that ends each state write's message (`transact`):
+ * `by <host> pid <pid> land <hash>`, so the log shows which copy wrote what.
+ */
+export const writtenBy = (land: string): void => {
+  landVersion = land;
+};
+
+const WRITER = /^by \S+ pid \d+ land \S+$/;
+
+/** The last line of every state write's message: its machine, process and `pnpm land` files. */
+const writerLine = (): string => `by ${HOST} pid ${process.pid} land ${landVersion}`;
+
 /** How many failed writes in a row, with the ref unmoved, before `transact` gives up. */
 const STUCK_WRITES = 300;
 const RETRY_MS = 100;
@@ -645,10 +900,12 @@ const RETRY_MS = 100;
  * compare-and-swap, calling `change` again on the newer state whenever
  * another writer got there first or git couldn't lock the ref; returns the
  * state written (or read, when nothing changed), `change`'s result from the
- * call that counted, and whether it wrote.  `change` may observe the world (git, Forgejo) and
+ * call that counted, and whether it wrote.  The commit's message is
+ * `change`'s lines and then, after a blank line, `writerLine`.  `change` may observe the world (git, Forgejo) and
  * may throw, which ends the transaction with nothing written.  Throws
- * `VersionMismatch` for a state of another version, and git's message after
- * `STUCK_WRITES` failed writes in a row on an unmoved ref.
+ * `VersionMismatch` for a state of another version, `OutOfReach` when
+ * Forgejo, the state's home, is, and git's message after `STUCK_WRITES`
+ * failed writes in a row on an unmoved state.
  */
 export const transact = async <T>(
   cwd: string,
@@ -667,27 +924,35 @@ export const transact = async <T>(
     if (stateOid(cwd) !== oid) continue;
     const at = now();
     const next = pruned(c.state, at);
-    const commit = stateCommit(cwd, oid, next, c.lines.join("\n"), at);
+    const commit = stateCommit(cwd, oid, next, `${c.lines.join("\n")}\n\n${writerLine()}`, at);
+    const unknownStart = !unstarted.has(cwd);
     try {
-      moveRef(cwd, commit, oid);
+      if (onForgejo(cwd)) publish(cwd, commit, oid);
+      else moveRef(cwd, commit, oid);
       remember(commit, next);
       return { state: next, result: c.result, written: true };
     } catch (e) {
-      // Another writer moved the ref: decide again on its state at once.
+      if (e instanceof OutOfReach) throw e;
+      // Another writer moved the state: decide again on its state at once.
       // Unmoved, git couldn't lock it ("cannot lock ref"): try again shortly.
+      if (onForgejo(cwd)) refresh(cwd, true);
       if (readState(cwd).oid !== oid) continue;
+      // A Forgejo with no state yet refused a lease on this clone's own:
+      // the next try asks for none.
+      if (onForgejo(cwd) && unknownStart && unstarted.has(cwd)) continue;
       if (++stuck >= STUCK_WRITES) throw e;
       await pause(RETRY_MS);
     }
   }
 };
 
-/** Each change of the last `ms` before `now`, newest first: when, and its message's lines. */
+/** Each change of the last `ms` before `now`, newest first: when, and its message's lines, but its writer's. */
 export const history = (
   cwd: string,
   now: number,
   ms: number,
 ): ReadonlyArray<{ readonly at: number; readonly lines: ReadonlyArray<string> }> => {
+  refresh(cwd);
   let log: string;
   try {
     log = git(["log", "-n", "1000", "--format=%ct%x00%B%x01", STATE_REF], cwd);
@@ -700,7 +965,10 @@ export const history = (
     .filter((c) => c !== "")
     .map((c) => {
       const [time = "0", body = ""] = c.split("\0");
-      return { at: Number(time) * 1000, lines: body.split("\n").filter((l) => l !== "") };
+      return {
+        at: Number(time) * 1000,
+        lines: body.split("\n").filter((l) => l !== "" && !WRITER.test(l)),
+      };
     })
     .filter((c) => now - c.at <= ms);
 };
@@ -760,15 +1028,16 @@ export const psLocalStart = (pid: number): string | undefined => {
 /** Process `pid` as the state names it; its start time is null when `probe` fails. */
 export const callerOf = (pid: number, probe: (pid: number) => string | undefined): Caller => {
   try {
-    return { pid, start: probe(pid) || null };
+    return { host: HOST, pid, start: probe(pid) || null };
   } catch {
-    return { pid, start: null };
+    return { host: HOST, pid, start: null };
   }
 };
 
 /**
- * Whether `caller` still runs: its PID runs, started when it did.  A probe
- * that fails answers yes, never no: a caller wrongly taken for gone loses
+ * Whether `caller` still runs: its PID runs, started when it did.  A caller
+ * on another machine is alive, as only its own machine can tell (its own
+ * driver finishes that machine's entries).  A probe that fails answers yes, never no: a caller wrongly taken for gone loses
  * its place, one wrongly taken for alive only keeps it.  A start recorded
  * in local time (an older record) is read by `legacy`, which `probe`
  * stands in for where it says the same.
@@ -778,6 +1047,7 @@ export const isAlive = (
   probe: (pid: number) => string | undefined,
   legacy: (pid: number) => string | undefined = probe,
 ): boolean => {
+  if (caller.host !== undefined && caller.host !== HOST) return true;
   let start: string | undefined;
   try {
     start = (caller.start !== null && !caller.start.endsWith(UTC) ? legacy : probe)(caller.pid);

@@ -417,7 +417,7 @@
           "gallery-dl": "2026.10.31"
         }
       },
-      "why": "Every Pinterest link reads as an item. gallery-dl reads image pins; it ends a video pin as files it can't use, a final answer, while yt-dlp reads video pins at up to 1920 pixels but answers a removed pin with a network error Arroxy backs off from without end, so yt-dlp has no turn until either is fixed. Signed in is not measured: no throwaway account."
+      "why": "Every Pinterest link reads as an item. gallery-dl reads image pins, and hands a video pin's video to the site's video downloader (the video order); yt-dlp reads video pins at up to 1920 pixels but answers a removed pin with a network error Arroxy backs off from without end, so it has no turn at a pin gallery-dl hasn't read. Signed in is not measured: no throwaway account."
     },
     "list": {
       "anonymous": ["gallery-dl"],
@@ -432,8 +432,8 @@
       "why": "Signed in is not measured: no throwaway account."
     },
     "video": {
-      "anonymous": ["gallery-dl"],
-      "signed_in": ["gallery-dl"],
+      "anonymous": ["yt-dlp", "gallery-dl"],
+      "signed_in": ["yt-dlp", "gallery-dl"],
       "measured": {
         "date": "2026-12-01",
         "tools": {
@@ -441,7 +441,7 @@
           "gallery-dl": "2026.10.31"
         }
       },
-      "why": "Signed in is not measured: no throwaway account."
+      "why": "A video pin's one file is a `ytdl:` link to its HLS playlist, which gallery-dl hands to the site's video downloader (its own ytdl downloader is off), so yt-dlp, which reads video pins at up to 1920 pixels, takes it. Only a pin gallery-dl already read is handed off, so a removed pin never reaches yt-dlp. The hand-off itself was not measured by the census: it follows from both tools' answers for the same pin. Signed in is not measured: no throwaway account."
     }
   },
   "scrolller": {

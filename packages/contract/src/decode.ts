@@ -6,7 +6,7 @@
 import { Result, Schema, SchemaAST, SchemaIssue, SchemaParser } from "effect";
 import { methods, type MethodName, Refusal } from "./calls.ts";
 import { refusals } from "./codes.ts";
-import { type Def, type In, isOld, type Read } from "./codec.ts";
+import { type Def, type In, type Read } from "./codec.ts";
 import { Projected, recordTypes } from "./records.ts";
 import { taken, type Taken, type TakesName, type Why } from "./takes.ts";
 import { Call } from "./writes.ts";
@@ -22,7 +22,6 @@ const literalsOf = (ast: SchemaAST.AST): Array<Lit> | undefined => {
   if (SchemaAST.isUnion(ast)) {
     const out: Array<Lit> = [];
     for (const t of ast.types) {
-      if (isOld(t)) continue;
       const l = literalsOf(t);
       if (l === undefined) return undefined;
       out.push(...l);

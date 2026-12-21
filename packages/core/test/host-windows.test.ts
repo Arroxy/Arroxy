@@ -1,13 +1,13 @@
-// Host's known folders as Windows names them, read from the registry
-// through Windows' own tools, and what those tools print.  It starts real
-// processes (reg.exe, cmd.exe, PowerShell), on Windows only, under a key of
-// its own that it removes.
+// Host's known folders and mount table as Windows names them, read
+// through Windows' own tools.  It starts real processes (reg.exe,
+// PowerShell), on Windows only, under a registry key of its own that it
+// removes.
 
 import { execFileSync } from "node:child_process";
 import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
 import { Effect } from "effect";
-import { homesOf, readRegistryText, toolOutput } from "../src/host.ts";
+import { homesOf, readRegistryText, wholeMounts } from "../src/host.ts";
 
 const reg = path.win32.join(process.env["SystemRoot"] ?? "C:\\Windows", "System32", "reg.exe");
 
@@ -47,20 +47,18 @@ describe.runIf(process.platform === "win32")("Windows known folders", () => {
   );
 });
 
-// Bug: Windows' tools print in the console's OEM code page, which Host
-// read as UTF-8, so a share or folder named with a letter past ASCII,
-// such as `\\nas\Müsik`, read garbled and could take a second key.
-// `cmd`'s echo prints in the same code page `net use` and `mountvol` do,
-// checked on Windows 11 at code page 437 (a test machine, 2026-11-11).
-describe.runIf(process.platform === "win32")("Windows drives", () => {
-  it.effect("reads what Windows' own tools print in the console's code page", () =>
+// The mount table's whole read, which `mountvol` and `net use` fall back on
+// where their code page lost a letter: on this machine it names at least
+// the system drive's root and the volume mounted there.
+describe.runIf(process.platform === "win32")("Windows mount table", () => {
+  it.effect("is read whole through PowerShell, the system drive's root with its volume", () =>
     Effect.gen(function* () {
-      const cmd = path.win32.join(
-        process.env["SystemRoot"] ?? "C:\\Windows",
-        "System32",
-        "cmd.exe",
-      );
-      expect((yield* toolOutput(cmd, ["/d", "/c", "echo M\u00fcsik"])).trim()).toBe("M\u00fcsik");
+      const root = `${(process.env["SystemDrive"] ?? "C:").toUpperCase()}\\`;
+      expect(yield* wholeMounts).toContainEqual({
+        point: root,
+        type: "local",
+        source: expect.stringMatching(/^\\\\\?\\Volume\{[0-9a-f-]+\}\\$/i),
+      });
     }),
   );
 });

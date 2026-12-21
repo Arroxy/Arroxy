@@ -49,15 +49,7 @@ export const savedPath = path.join(
 );
 
 // Keywords that only describe; never compared.
-const notes = new Set([
-  "description",
-  "title",
-  "x-values",
-  "x-old",
-  "examples",
-  "default",
-  "$schema",
-]);
+const notes = new Set(["description", "title", "x-values", "examples", "default", "$schema"]);
 // Keywords the walk compares by their meaning; any other must stay equal.
 const read = new Set([
   "type",

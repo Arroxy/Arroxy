@@ -20,8 +20,10 @@ import { connect } from "@arroxy/client/node/connect";
 import { endScenario, keepLogs, type OpenScenario, openScenario } from "@arroxy/dev/journey";
 import { finishFirstStart, scenarios } from "@arroxy/dev/scenarios";
 import { corePath } from "../../dev/core.ts";
+import { bareTextButtons } from "./bareText.ts";
 import { standInScript } from "./shell.ts";
 import { expect } from "./window.ts";
+import { unformattable } from "../../src/lib/unformattable.ts";
 
 // WCAG 2.2 AA, every level up to it, and axe's best practices.
 const tags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
@@ -110,7 +112,8 @@ export type Journey<S extends Opened = OpenScenario> = {
   readonly scenario: S;
   /**
    * Fails on any accessibility violation in what the window shows now,
-   * WCAG 2.2 AA and axe's best practices, naming `state` and each rule.
+   * WCAG 2.2 AA and axe's best practices, naming `state` and each rule,
+   * and on any button there that is bare text (`bareText.ts`).
    */
   readonly a11y: (state: string) => Promise<void>;
 };
@@ -131,6 +134,8 @@ type Size = {
    * and a video profile asks what to make of them.
    */
   everything?: boolean;
+  /** A phone's screen: touch, no hover and no fine pointer, as a phone's browser reports them. */
+  touch?: boolean;
 };
 
 /**
@@ -168,6 +173,7 @@ export async function journey(
     locale,
     platform,
     everything = false,
+    touch = false,
   }: Size = {},
 ): Promise<Journey<Opened>> {
   const name = typeof which === "string" ? which : which.name;
@@ -184,10 +190,14 @@ export async function journey(
   let traced = false;
   let server: PreviewServer | undefined;
   const errors: Array<string> = [];
+  // What the window logged as an error, such as a crash its guard caught, which
+  // throws nothing the page reports.
+  const logged: Array<string> = [];
   let opening: Promise<unknown> = Promise.resolve();
   onTestFinished(async ({ task }) => {
     await opening.catch(() => {});
-    const failed = task.result?.state === "fail";
+    // The window's own errors fail it too, once it ends, so they keep its evidence.
+    const failed = task.result?.state === "fail" || errors.length > 0;
     try {
       try {
         try {
@@ -198,6 +208,8 @@ export async function journey(
               console.error(
                 `The window at the failure:\n${(await page.locator("body").innerText({ timeout: 2000 }).catch(String)).slice(0, 4000)}`,
               );
+          if (failed && logged.length)
+            console.error(`The window's errors:\n${logged.join("\n").slice(0, 4000)}`);
           if (failed && scenario !== undefined)
             console.error(
               `The core's tasks at the failure: ${JSON.stringify(await tasksAt(scenario.data))}`,
@@ -259,6 +271,7 @@ export async function journey(
       viewport: { width, height },
       reducedMotion: "reduce",
       permissions: [...permissions],
+      ...(touch ? { hasTouch: true, isMobile: true } : {}),
       ...(language === undefined ? {} : { locale: language }),
     });
     await context.tracing.start({ screenshots: true, snapshots: true });
@@ -272,6 +285,13 @@ export async function journey(
     const page = await context.newPage();
     page.setDefaultTimeout(10_000);
     page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (m) => {
+      if (m.type() !== "error") return;
+      logged.push(m.text());
+      // A message the window couldn't format fails the journey wherever it shows,
+      // even in a part the test never reads.
+      if (m.text().includes(unformattable)) errors.push(m.text());
+    });
     const url = server.resolvedUrls?.local[0];
     if (!url) throw new Error("The journey's renderer has no address");
     await page.goto(url);
@@ -279,7 +299,10 @@ export async function journey(
       page,
       scenario: up,
       a11y: async (state) => {
-        const axe = () => new AxeBuilder({ page }).withTags(tags);
+        // axe.run in the window itself: the default mode finishes each check in
+        // a blank page it opens and loads axe into, over half the check's time.
+        // It checks no cross-origin frame, and no screen a journey checks has one.
+        const axe = () => new AxeBuilder({ page }).withTags(tags).setLegacyMode();
         // Popups (tooltips, menus, dialogs) sit in portals outside the landmarks,
         // as everywhere: checked for every rule but that one.
         const popups = page.locator(portal);
@@ -303,6 +326,11 @@ export async function journey(
                     .join("\n")}`,
               )
               .join("\n")}`,
+          );
+        const bare = await bareTextButtons(page);
+        if (bare.length)
+          throw new Error(
+            `Bare-text buttons, ${state} (DESIGN.md: outline it, or keep it in a line of text):\n${bare.map((b) => `- ${b}`).join("\n")}`,
           );
       },
     };
@@ -360,9 +388,36 @@ export async function allChoices(page: Page) {
   await (await openPicker(page)).getByRole("button", { name: "All choices…" }).click();
 }
 
-/** The paste's line for a link, by its title once looked up, else its link. */
+/**
+ * The paste's line for a link, by its title once looked up, else its link:
+ * the add bar's card for a paste of one link, a row of the paste's pane for
+ * a paste of several.
+ */
 export const pasteRow = (page: Page, text: string | RegExp) =>
-  page.getByRole("list", { name: "Pasted links" }).getByRole("listitem").filter({ hasText: text });
+  page
+    .getByRole("list", { name: "Pasted links" })
+    .getByRole("listitem")
+    .or(page.getByRole("group", { name: "Pasted link" }))
+    .filter({ hasText: text });
+
+/** The add bar's box for links. */
+export const linkBox = (page: Page) => page.getByRole("textbox", { name: "Links to download" });
+
+/**
+ * Pastes `text` into the add bar's box, as Cmd+V there does: one link fills
+ * the box and is looked up at once, several are looked up as one paste.
+ */
+export async function pasteLinks(page: Page, text: string) {
+  const box = linkBox(page);
+  await box.focus();
+  await box.evaluate((el, t) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", t);
+    el.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }),
+    );
+  }, text);
+}
 
 /**
  * The core's answers, or its watches' events, a journey holds back, until it
@@ -383,7 +438,8 @@ export type Hold = {
  * those to requests whose payload `asks` picks; `holdEvents`, the events of
  * every watch, which `asked` then counts; `holdWatch`, the events of the
  * watches already open whose payload `asks` picks (with a filter, just the frames it matches),
- * which `asked` counts. `refuse` answers the next
+ * which `asked` counts; `holdRecord`, the records `match` picks out of the frames no other hold
+ * keeps, the rest of each frame going on, which `asked` counts. `refuse` answers the next
  * request `asks` picks, never sent to the core, with `refusal` as the core
  * refuses a call, in the frame the core sends one (captured from a dev core
  * refusing a relative folder, 2026-11-18); with `always`, every request it picks
@@ -407,6 +463,20 @@ export async function routeCore(
     open: boolean;
   };
   const holds: Held[] = [];
+  // `holdRecord`'s holds: what each picks, and the values it kept, by watch, in order, with the
+  // refs of the records among them.
+  type RecordHold = {
+    match: (record: unknown) => boolean;
+    open: boolean;
+    kept: Map<number, Array<unknown>>;
+    refs: Map<number, Set<string>>;
+  };
+  const recordHolds: RecordHold[] = [];
+  // The core sends a watch's next frame once the window acks the last, so a frame `holdRecord`
+  // keeps whole the route acks itself, and drops the window's ack of it when it goes out late:
+  // by request, how many such acks are still to come.
+  const ackedFor = new Map<number, number>();
+  let toCore: (m: string) => void = () => {};
   // Each request the window sent, by its id, for `holdWatch`.
   const sent = new Map<number, string>();
   let refusing:
@@ -416,16 +486,31 @@ export async function routeCore(
   // The window's pings the core hasn't answered to it yet, and who waits for none.
   let pings = 0;
   let quiet: Array<() => void> = [];
+  // The connection open now, which `drop` ends.
+  let current: { readonly end: () => Promise<void> } | undefined;
   await page.routeWebSocket(/\/core\/socket/, (ws) => {
     const core = ws.connectToServer();
+    current = { end: () => Promise.all([ws.close(), core.close()]).then(() => {}) };
     toPage = (m) => ws.send(m);
+    toCore = (m) => core.send(m);
     // A ping a closed connection never answers is no longer waited for.
     ws.onClose(() => {
       pings = 0;
       for (const done of quiet.splice(0)) done();
+      // The window's next connection asks its watches again, under new request ids.
+      ackedFor.clear();
+      for (const h of recordHolds) {
+        h.kept.clear();
+        h.refs.clear();
+      }
     });
     ws.onMessage((m) => {
-      const f = JSON.parse(String(m)) as { _tag: string; id?: number; payload?: unknown };
+      const f = JSON.parse(String(m)) as {
+        _tag: string;
+        id?: number;
+        requestId?: number;
+        payload?: unknown;
+      };
       if (f._tag === "Request" && refusing?.asks(JSON.stringify(f.payload))) {
         const exit = { _tag: "Failure", cause: [{ _tag: "Fail", error: refusing.refusal }] };
         const { seen } = refusing;
@@ -434,6 +519,9 @@ export async function routeCore(
         ws.send(`${JSON.stringify({ _tag: "Exit", requestId: f.id, exit })}\n`);
         return seen();
       }
+      // The window's ack of a frame `holdRecord` sent late, which the route acked for it.
+      const owed = f._tag === "Ack" ? (ackedFor.get(f.requestId!) ?? 0) : 0;
+      if (owed > 0) return void ackedFor.set(f.requestId!, owed - 1);
       if (f._tag === "Ping") pings++;
       if (f._tag === "Request") sent.set(f.id!, JSON.stringify(f.payload));
       if (f._tag === "Request")
@@ -459,7 +547,10 @@ export async function routeCore(
         };
         if (latency) setTimeout(answer, latency.pongMs);
         else answer();
-      } else ws.send(rewrite === undefined ? m : rewrite(String(m)));
+      } else {
+        const out = keepRecords(m);
+        if (out !== undefined) ws.send(rewrite === undefined ? out : rewrite(String(out)));
+      }
     });
   });
   await page.reload();
@@ -489,6 +580,11 @@ export async function routeCore(
       if (pings > 0) await new Promise<void>((done) => quiet.push(done));
       await page.evaluate(() => 0);
     },
+    /**
+     * Ends the window's connection on both sides, as a network that drops it does: the core ends
+     * that session, and the window connects again in a new one.
+     */
+    drop: () => current?.end() ?? Promise.resolve(),
     /** The requests the window has sent, as the core received them, in order. */
     requests: (): ReadonlyArray<string> => [...sent.values()],
     hold(asks?: (payload: string) => boolean): Hold {
@@ -504,12 +600,73 @@ export async function routeCore(
         open: true,
       });
     },
+    /**
+     * Holds back each record `match` picks, of any watch, until `release`, which sends them on in
+     * the order the core sent them; the frame's other values go on, as when the core sends one
+     * set's records in separate frames. A record's `left` is kept with it, after it, once the
+     * hold has kept that record from that watch, so the window never reads a removed record as
+     * back. A watch's `live` is never kept: a record kept from a watch's first answer would leave
+     * that answer short, so hold such a watch with `hold`. What a connection that ended had kept
+     * goes with it, as the frames it would have sent do.
+     */
+    holdRecord(match: (record: unknown) => boolean): Hold {
+      const h: RecordHold = { match, open: true, kept: new Map(), refs: new Map() };
+      recordHolds.push(h);
+      return {
+        get asked() {
+          return [...h.kept.values()].reduce((n, v) => n + v.length, 0);
+        },
+        describe() {
+          return `records held by watch: ${[...h.kept].map(([id, v]) => `#${id}×${v.length}`).join(" ")}`;
+        },
+        release() {
+          h.open = false;
+          for (const [requestId, values] of h.kept) {
+            ackedFor.set(requestId, (ackedFor.get(requestId) ?? 0) + 1);
+            toPage(`${JSON.stringify({ _tag: "Chunk", requestId, values })}\n`);
+          }
+          h.kept.clear();
+          h.refs.clear();
+        },
+      };
+    },
     /** With `only`, holds just the frames of those watches it matches, such as the one that carries a change. */
     holdWatch(asks: (payload: string) => boolean, only?: (frame: string) => boolean): Hold {
       const ids = new Set([...sent].filter(([, p]) => asks(p)).map(([id]) => id));
       return held({ asks, watch: true, ...(only ? { only } : {}), ids, frames: [], open: true });
     },
   };
+  // What of a frame goes to the window now, `holdRecord`'s records taken out: none when it kept
+  // every value.
+  function keepRecords(m: string | Buffer): string | Buffer | undefined {
+    const open = recordHolds.filter((h) => h.open);
+    const line = String(m);
+    if (!open.length || !line.startsWith('{"_tag":"Chunk"')) return m;
+    const f = JSON.parse(line) as {
+      requestId: number;
+      values: Array<{ _tag?: string; record?: { ref?: unknown }; ref?: unknown }>;
+    };
+    const values = f.values.filter((v) => {
+      const ref = JSON.stringify(v._tag === "record" ? v.record?.ref : v.ref);
+      const h =
+        v._tag === "record"
+          ? open.find((x) => x.match(v.record))
+          : v._tag === "left"
+            ? open.find((x) => x.refs.get(f.requestId)?.has(ref))
+            : undefined;
+      if (h === undefined) return true;
+      h.kept.set(f.requestId, [...(h.kept.get(f.requestId) ?? []), v]);
+      if (v._tag === "record")
+        h.refs.set(f.requestId, (h.refs.get(f.requestId) ?? new Set()).add(ref));
+      return false;
+    });
+    if (values.length === f.values.length) return m;
+    if (!values.length) {
+      toCore(`${JSON.stringify({ _tag: "Ack", requestId: f.requestId })}\n`);
+      return undefined;
+    }
+    return `${JSON.stringify({ ...f, values })}${line.endsWith("\n") ? "\n" : ""}`;
+  }
   function held(h: Held): Hold {
     holds.push(h);
     return {

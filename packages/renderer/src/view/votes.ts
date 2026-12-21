@@ -1,13 +1,15 @@
-// The votes for coming features this device has sent, and whether a vote asks
-// first: both conveniences of this device, kept across starts like the
-// sidebar's fold, and shared by the sidebar's thumbs, the collapsed menu, each
-// entry's page and Settings' Privacy, which show the same state at once, as do
-// the votes on their way and the one just noted, which no remount of an entry
-// may forget. Where nothing can be kept, they hold for this window only.
-import { useCallback, useEffect, useSyncExternalStore } from "react";
-import { useStore } from "@/store";
+// The window's votes: for a coming feature, and for a language Arroxy has no
+// words for. The core sends each one and keeps that it went (the contract's
+// vote write and `vote` record), so a vote shows as sent on every client.
+// Whether a vote asks before it goes is a convenience of this device, kept
+// across starts like the sidebar's fold, and shared by every place that
+// votes and by Settings' Privacy, which show the same state at once, as do
+// the votes on their way and the one just noted, which no remount may
+// forget. Where nothing can be kept, asking holds for this window only.
+import { useCallback, useSyncExternalStore } from "react";
+import { type Action, useStore, type WriteReport } from "@/store";
+import type { ComingFeatureId } from "@/view/coming";
 
-const sentKey = "arroxy.coming.voted";
 const askKey = "arroxy.coming.askBefore";
 
 const read = (key: string): string | null => {
@@ -25,14 +27,26 @@ const write = (key: string, value: string) => {
   }
 };
 
-let sent: ReadonlyArray<string> | undefined;
+/** A vote: for a coming feature by its id, or for a language by its tag. */
+export type Vote =
+  | { readonly kind: "feature"; readonly id: string }
+  | { readonly kind: "language"; readonly code: string };
+
+/** The one key a vote is known by here: `feature:library`, `language:pl`. */
+export const voteKey = (v: Vote) =>
+  v.kind === "feature" ? `feature:${v.id}` : `language:${v.code}`;
+
 let asks: boolean | undefined;
 let version = 0;
-// The votes on their way, by feature: a second click joins the first's send.
-const flying = new Map<string, Promise<boolean>>();
+// The votes on their way, by key: a second click joins the first's send.
+const flying = new Map<string, Promise<"went" | "gone" | "failed">>();
+// The votes that went from this window, until the core's record says so too.
+const went = new Set<string>();
+// The languages the core answered it has words for: nothing to ask for.
+const gone = new Set<string>();
 let noted: string | undefined;
 let notedTimer: ReturnType<typeof setTimeout> | undefined;
-/** How long the chip beside an entry says Noted. */
+/** How long a vote says Noted. */
 const NOTED_FOR = 4000;
 const listeners = new Set<() => void>();
 const changed = () => {
@@ -40,24 +54,10 @@ const changed = () => {
   for (const listen of listeners) listen();
 };
 
-const parse = (raw: string | null): ReadonlyArray<string> => {
-  try {
-    const kept: unknown = JSON.parse(raw ?? "[]");
-    return Array.isArray(kept) ? kept.filter((k): k is string => typeof k === "string") : [];
-  } catch {
-    return [];
-  }
-};
-const load = () => {
-  sent ??= parse(read(sentKey));
-  asks ??= read(askKey) !== "0";
-};
-
 const subscribe = (listen: () => void) => {
   listeners.add(listen);
-  // Another window of this device changed them.
+  // Another window of this device changed whether a vote asks.
   const other = () => {
-    sent = undefined;
     asks = undefined;
     changed();
   };
@@ -69,23 +69,34 @@ const subscribe = (listen: () => void) => {
 };
 
 /**
- * The ids of the features this device has voted for, whether a vote asks before
- * it goes, the ids whose vote is on its way, and the one whose vote was just
- * noted, if any.
+ * The keys of the votes sent, from any client, whether a vote asks before it
+ * goes, the keys whose vote is on its way, and the one just noted, if any.
  */
 export function useVotes(): {
   readonly sent: ReadonlyArray<string>;
   readonly ask: boolean;
   readonly sending: ReadonlyArray<string>;
   readonly noted: string | undefined;
+  readonly gone: ReadonlyArray<string>;
 } {
+  const s = useStore();
   useSyncExternalStore(subscribe, () => version);
-  load();
-  return { sent: sent!, ask: asks!, sending: [...flying.keys()], noted };
+  asks ??= read(askKey) !== "0";
+  const kept = [
+    ...(s.votes?.features ?? []).map((id) => voteKey({ kind: "feature", id })),
+    ...(s.votes?.languages ?? []).map((code) => voteKey({ kind: "language", code })),
+  ];
+  return {
+    sent: [...new Set([...kept, ...went])],
+    ask: asks,
+    sending: [...flying.keys()],
+    noted,
+    gone: [...gone],
+  };
 }
 
-const note = (id: string) => {
-  noted = id;
+const note = (key: string) => {
+  noted = key;
   clearTimeout(notedTimer);
   notedTimer = setTimeout(() => {
     noted = undefined;
@@ -94,62 +105,51 @@ const note = (id: string) => {
   changed();
 };
 
-/** Whether the vote for `id` has gone, from this device. */
-export const voted = (id: string): boolean => {
-  load();
-  return sent!.includes(id);
-};
-
-/** Keeps that the vote for `id` went, so it is never sent twice. */
-export const keepVote = (id: string) => {
-  load();
-  sent = [...sent!.filter((k) => k !== id), id];
-  write(sentKey, JSON.stringify(sent));
-  changed();
-};
-
-/** Turns asking before a vote goes on or off; off, a click on a thumb sends it at once. */
+/** Turns asking before a vote goes on or off; off, a click sends it at once. */
 export const setAskBefore = (ask: boolean) => {
   asks = ask;
   write(askKey, ask ? "1" : "0");
   changed();
 };
 
+// How a vote ended: it went, now or before; the core has words for its
+// language, so there is nothing to ask for; or it failed.
+const endOf = (r: WriteReport | undefined): "went" | "gone" | "failed" => {
+  const result = r?.results[0];
+  if (result?.outcome === "sent" || result?.outcome === "unchanged") return "went";
+  return result?.skipped.some((s) => s.code === "language_shipped") === true ? "gone" : "failed";
+};
+
 /**
- * Sends the vote for the coming feature `id` to Arroxy's makers, as the
- * feedback report it is: its name beside the app and machine line every report
- * has, no diagnostics and no contact, and it leaves the contact the form
- * remembers as it is. Answers whether it went; a vote that went is kept.
+ * Sends `vote` through the core, by `action`'s call where the core offers
+ * one for it, else by the vote write. Answers whether it went.
  */
-export function useSendVote(): (id: string) => Promise<boolean> {
+export function useSendVote(): (
+  vote: Vote,
+  action?: Action | undefined,
+) => Promise<"went" | "gone" | "failed"> {
   const s = useStore();
   return useCallback(
-    (id: string) => {
-      const on = flying.get(id);
+    (vote: Vote, action?: Action) => {
+      const key = voteKey(vote);
+      const on = flying.get(key);
       if (on !== undefined) return on;
-      const sending = s
-        .edit([
-          {
-            ref: { _tag: "feedback" },
-            patch: { message: `I want this: ${id}`, diagnostics: false, keepContact: true },
-          },
-        ])
-        .then(
-          (r) => {
-            const result = r.results[0];
-            return (
-              result?.outcome === "sent" && result.notices.some((n) => n.code === "feedback_sent")
-            );
-          },
-          () => false,
-        )
-        .then((went) => {
-          if (went) keepVote(id);
-          flying.delete(id);
+      const patch =
+        vote.kind === "feature"
+          ? ({ kind: "feature", id: vote.id as ComingFeatureId } as const)
+          : ({ kind: "language", code: vote.code } as const);
+      const sending = (
+        action === undefined ? s.edit([{ ref: { _tag: "vote" }, patch }]) : s.send(action)
+      )
+        .then(endOf, () => "failed" as const)
+        .then((end) => {
+          if (end === "went") went.add(key);
+          if (end === "gone") gone.add(key);
+          flying.delete(key);
           changed();
-          return went;
+          return end;
         });
-      flying.set(id, sending);
+      flying.set(key, sending);
       changed();
       return sending;
     },
@@ -158,67 +158,45 @@ export function useSendVote(): (id: string) => Promise<boolean> {
 }
 
 /**
- * One click on a thumb: sends the vote for `id` and says it was noted, by the
- * entry, or in a toast that it wasn't. A click while the vote is on its way
- * does nothing. `stop`: the person ticked Don't ask again, which is kept only
- * once the vote has gone. Answers whether it went.
+ * One click on a vote: sends it and says it was noted, or in a toast that it
+ * wasn't. A click while it is on its way does nothing. `stop`: the person
+ * ticked Don't ask again, which is kept only once the vote has gone.
+ * Answers whether it went.
  */
-export function useVote(id: string): {
+export function useVote(
+  vote: Vote,
+  action?: Action | undefined,
+): {
   readonly busy: boolean;
   readonly vote: (stop: boolean) => Promise<boolean>;
 } {
   const s = useStore();
   const send = useSendVote();
-  const busy = useVotes().sending.includes(id);
-  const vote = useCallback(
+  const key = voteKey(vote);
+  const busy = useVotes().sending.includes(key);
+  const kind = vote.kind;
+  const id = vote.kind === "feature" ? vote.id : vote.code;
+  const go = useCallback(
     async (stop: boolean) => {
-      if (flying.has(id)) return false;
-      const went = await send(id);
-      if (went && stop) setAskBefore(false);
-      if (went) note(id);
-      else s.toast({ key: "coming.vote.failed" });
-      // The thumb that had focus is gone with the vote: it goes to the entry.
-      const now = document.activeElement;
-      if (went && (now === document.body || now?.closest("[data-sidebar=menu-action]") != null))
-        document.querySelector<HTMLElement>(`[data-coming="${id}"]`)?.focus();
-      return went;
+      if (flying.has(key)) return false;
+      const end = await send(
+        kind === "feature" ? { kind, id } : { kind: "language", code: id },
+        action,
+      );
+      const ok = end === "went";
+      if (ok && stop) setAskBefore(false);
+      if (ok) note(key);
+      // Nothing failed where the core has the language's words: the Ask just goes.
+      else if (end === "failed") s.toast({ key: "coming.vote.failed" });
+      return ok;
     },
-    [s, send, id],
+    [s, send, key, kind, id, action],
   );
-  return { busy, vote };
+  return { busy, vote: go };
 }
 
-// Whether this window's core takes feedback, asked once per connection.
-let asking: Promise<boolean> | undefined;
-let offered: boolean | undefined;
-
-/** Whether this core can send feedback at all: where it can't, no vote is offered. */
+/** Whether this core takes votes: where it has no feedback address, no vote is offered. */
 export function useVoting(): boolean {
   const s = useStore();
-  const ready = s.connection._tag === "ready";
-  useSyncExternalStore(subscribe, () => version);
-  useEffect(() => {
-    // A new connection asks again.
-    if (!ready) {
-      asking = undefined;
-      offered = undefined;
-      return;
-    }
-    if (asking !== undefined) return;
-    const answer = s.feedback().then((record) => record !== undefined);
-    asking = answer;
-    void answer.then(
-      (takes) => {
-        if (asking !== answer) return;
-        offered = takes;
-        changed();
-      },
-      () => {
-        // A refused ask is not an answer: the next entry to mount asks again.
-        if (asking === answer) asking = undefined;
-      },
-    );
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- once per connection
-  }, [ready]);
-  return ready && offered === true;
+  return s.connection._tag === "ready" && s.votes !== undefined;
 }

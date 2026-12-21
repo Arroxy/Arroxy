@@ -40,6 +40,7 @@ import {
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
 import {
   ArrowDownUp,
+  ArrowRightLeft,
   CheckCheck,
   ChevronDown,
   ChevronsDown,
@@ -104,12 +105,15 @@ import {
   answerOf,
   countOf,
   fresh,
+  invert,
   isTicked,
   untickedByYou,
   onlyFirst,
   profilesOf,
   rest,
   reset,
+  restCapped,
+  restCountOf,
   restTicked,
   tickedHidden,
   turn,
@@ -191,6 +195,9 @@ const columnsOf = (
 const rowHeight = 44;
 /** The least the list keeps of its pane, whatever else the pane holds: a few rows and the rest row. */
 const leastRoom = rowHeight * 5;
+
+// A joined toggle's half that shrinks with its track, its words wrapping.
+const shrinks = "h-auto min-h-7 min-w-0 shrink py-1 whitespace-normal";
 
 /** The nearest ancestor that scrolls, which the list reads the room it has from. */
 const scrollHostOf = (el: HTMLElement) => {
@@ -323,19 +330,17 @@ export function EntryList({
   const [show, setShow] = useState<ProfileKey>();
   // The rest of the list, while some isn't listed; the core says whether
   // its preselection takes it, which a how many that stops within what is
-  // listed doesn't.
+  // listed doesn't, and how many of it at most.
   const more = p.more || p.listing === true;
-  const restOf = useMemo(
-    (): Rest | undefined =>
-      more
-        ? {
-            count: p.total === undefined ? undefined : Math.max(0, p.total - p.listed.count),
-            preselected:
-              (screened?.preselected ? screened.preselectsRest : p.preselectsRest) === true,
-          }
-        : undefined,
-    [more, p.total, p.listed.count, p.preselectsRest, screened],
-  );
+  const restOf = useMemo((): Rest | undefined => {
+    if (!more) return undefined;
+    const pre = screened?.preselected ? screened : p;
+    return {
+      count: p.total === undefined ? undefined : Math.max(0, p.total - p.listed.count),
+      preselected: pre.preselectsRest === true,
+      ...(pre.preselectsRestUpTo === undefined ? {} : { upTo: pre.preselectsRestUpTo }),
+    };
+  }, [more, p, screened]);
   // The rest takes the download's profile, so Show of another hides its row.
   const restShown = restOf !== undefined && !(some && show !== undefined && show !== own);
   const count = countOf(ticks, entries, restOf);
@@ -429,7 +434,7 @@ export function EntryList({
       const ids = entries.flatMap((e) =>
         e.position >= reach.from && e.position <= reach.to ? [e.id] : [],
       );
-      setTicks((t) => turn(t, entries, ids, true));
+      setTicks((t) => turn(t, entries, ids, true, restOf));
       got = ids.length;
     }
     sent.current = undefined;
@@ -456,7 +461,7 @@ export function EntryList({
     }
     if (how !== "range") {
       setAnchor(key);
-      return set(turn(ticks, entries, [key], !on(key)));
+      return set(turn(ticks, entries, [key], !on(key), restOf));
     }
     const start = from ?? anchor ?? key;
     const a = rows.findIndex((r) => r.key === start);
@@ -469,6 +474,7 @@ export function EntryList({
         entries,
         rows.slice(Math.max(0, i), j + 1).flatMap((r) => r.ids),
         value,
+        restOf,
       ),
     );
   };
@@ -494,12 +500,18 @@ export function EntryList({
             entries,
             tickable.flatMap((r) => (value && r.original.had ? [] : [r.id])),
             value,
+            restOf,
           ),
         )
       : set(reset(value, entries));
+  // Invert turns the rows Tick all would act on: the shown ones with a filter on, else every row and the rest.
+  const inverted = filtered
+    ? tickable.map((r) => r.id)
+    : [...entries.map((e) => e.id), ...(restOf ? [rest] : [])];
+  const canInvert = (!filtered && restOf !== undefined) || tickable.some((r) => !r.original.had);
   const allOn =
     tickable.every((r) => r.original.had || isTicked(ticks, r.original, restOf)) &&
-    (filtered || !restOf || restTicked(ticks, restOf));
+    (filtered || !restOf || (restTicked(ticks, restOf) && !restCapped(ticks, restOf)));
   // Gives these rows a profile; the download's own takes them back.
   const give = (ids: ReadonlyArray<string>, key: ProfileKey) =>
     setGiven((g) => {
@@ -520,7 +532,7 @@ export function EntryList({
   // What Show offers: every profile a row takes, by the choices' order.
   const inUse = new Set(entries.map(profileOf));
   const showable = choices.filter((c) => inUse.has(c.key) || c.key === show);
-  const anyOn = count.listed > 0 || count.rest;
+  const anyOn = count.listed > 0 || count.rest || count.unlisted > 0;
   // What Untick all would act on: the rows shown with a filter on, else every row.
   const anyShownOn = filtered ? shownTicked.length > 0 : anyOn;
   const [focusAt, setFocusAt] = useState<string>();
@@ -604,11 +616,13 @@ export function EntryList({
   const paneArea = useContext(PaneArea);
   const ownArea = useArea("pane", rootRef);
   useCommand("pane.find", () => findRef.current?.focus(), { area: paneArea ?? ownArea });
+  // How many List more lists: its page, or what is left when fewer are.
+  // Without the list's count it says no number, since the page may run
+  // past the list's end.
   const pageMore = (() => {
     const to = looks.more && slotValue(looks.more, slotOf(looks.more, "to"));
-    if (typeof to !== "number") return undefined;
-    const n = Math.max(0, to - listedCount);
-    return restOf?.count === undefined ? n : Math.min(n, restOf.count);
+    if (typeof to !== "number" || restOf?.count === undefined) return undefined;
+    return Math.min(Math.max(0, to - listedCount), restOf.count);
   })();
   return (
     <div
@@ -706,6 +720,15 @@ export function EntryList({
                     {filtered
                       ? x.t("chooser.untickShown", { count: tickable.length })
                       : x.t("chooser.untickAll")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={!canInvert}
+                    onClick={() => set(invert(ticks, entries, inverted, restOf))}
+                  >
+                    <ArrowRightLeft aria-hidden />
+                    {filtered
+                      ? x.t("chooser.invertShown", { count: tickable.length })
+                      : x.t("chooser.invert")}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={() => setStrip("first")}>
@@ -911,6 +934,11 @@ export function EntryList({
                 word={p.list.entryWord}
                 ticked={restTicked(ticks, restOf)}
                 count={restOf.count}
+                kept={
+                  restCapped(ticks, restOf)
+                    ? (restCountOf(ticks, restOf) ?? restOf.upTo)
+                    : undefined
+                }
                 had={p.hadRest}
                 from={p.positions ? listedCount + 1 : undefined}
                 listing={p.listing === true}
@@ -990,7 +1018,7 @@ function EntryThumb({ e }: { e: Entry }) {
     >
       {url ? <img src={url} alt="" className="absolute inset-0 size-full object-cover" /> : null}
       {e.duration ? (
-        <span className="absolute end-0.5 bottom-0.5 rounded-sm bg-black/70 px-0.5 text-[10px] leading-3.5 text-white tabular-nums">
+        <span className="absolute end-0.5 bottom-0.5 rounded-sm bg-black/70 px-0.5 text-[11px] leading-3.5 text-white tabular-nums">
           {x.length(e.duration)}
         </span>
       ) : null}
@@ -1311,6 +1339,7 @@ function RestRow({
   word,
   ticked,
   count,
+  kept,
   had,
   from,
   listing,
@@ -1325,6 +1354,8 @@ function RestRow({
   word: string;
   ticked: boolean;
   count: number | undefined;
+  /** The most of them the answer keeps, when a how many keeps only some. */
+  kept: number | undefined;
   /** How many of them the library has, when the core knows. */
   had: number | undefined;
   /** Its first position, in a playlist, where positions stay put. */
@@ -1340,15 +1371,22 @@ function RestRow({
   const x = useText();
   const what =
     count === undefined
-      ? x.t("chooser.restUnknown")
+      ? kept === undefined
+        ? x.t("chooser.restUnknown")
+        : x.t("chooser.restUnknownUpTo", { kept })
       : from !== undefined && count > 0
-        ? x.t("chooser.restFrom", {
-            count,
-            from,
-            to: from + count - 1,
-            entryWord: word,
-          })
-        : x.t("chooser.rest", { count, entryWord: word });
+        ? kept === undefined
+          ? x.t("chooser.restFrom", { count, from, to: from + count - 1, entryWord: word })
+          : x.t("chooser.restFromUpTo", {
+              kept,
+              count,
+              from,
+              to: from + count - 1,
+              entryWord: word,
+            })
+        : kept === undefined
+          ? x.t("chooser.rest", { count, entryWord: word })
+          : x.t("chooser.restUpTo", { kept, count, entryWord: word });
   const look = (a: Action | undefined, label: string, icon?: React.ReactNode) =>
     a ? (
       <Button
@@ -1456,13 +1494,14 @@ function ProfileSection({
         onValueChange={(v: ReadonlyArray<string>) => v[0] && onProfiles(v[0] as Profiles)}
         aria-labelledby={headId}
         disabled={loading}
-        className="flex-wrap"
+        className="max-w-full"
       >
-        <ToggleGroupItem value="one">
+        {/* One track at any width: in less room each half's words wrap. */}
+        <ToggleGroupItem value="one" className={shrinks}>
           <Rows3 aria-hidden />
           {x.t("chooser.oneForAll")}
         </ToggleGroupItem>
-        <ToggleGroupItem value="some">
+        <ToggleGroupItem value="some" className={shrinks}>
           <ListTree aria-hidden />
           {x.t("chooser.someDiffer")}
         </ToggleGroupItem>

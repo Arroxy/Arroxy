@@ -6,7 +6,7 @@ import type { Browser, CDPSession, Locator, Page } from "playwright";
 import { Effect, Fiber, Stream } from "effect";
 import { afterAll, beforeAll, test } from "vitest";
 import { connect } from "@arroxy/client/node/connect";
-import { journey, openDetails, pasteRow, routeCore, tabTo } from "./journey.ts";
+import { journey, openDetails, pasteRow, routeCore, tabTo, pasteLinks } from "./journey.ts";
 import { expect, launch } from "./window.ts";
 
 let browser: Browser;
@@ -220,6 +220,35 @@ test("a list's choices name the scope the bar names: its legend and its change b
   ).toBeVisible();
 });
 
+test("under a How many of 25 set in its choices, the chooser counts what the core's preselection keeps, the rest only as far as the how many leaves room, which its row says, the header tick mixed; unticking one keeps its place, so 24 download; Tick all drops the how many", async () => {
+  const { page } = await journey(browser, "big-list-short-pages");
+  const details = await openDetails(page);
+  await expect(details.getByText("300 of 300 ticked")).toBeVisible();
+  const fold = details.locator("[data-slot=collapsible-trigger]", {
+    hasText: /^Playlists and channels/,
+  });
+  await fold.click();
+  await details.getByRole("combobox", { name: "How many" }).click();
+  await page.getByRole("option", { name: "25", exact: true }).click();
+  // 10 listed and ticked, and 15 of the 290 not listed yet.
+  await expect(details.getByText("25 of 300 ticked")).toBeVisible();
+  await expect(restOf(details)).toContainText("11–300: up to 15 of the other 290 videos");
+  await expect(restOf(details)).toHaveAttribute("aria-selected", "true");
+  const header = details.getByRole("checkbox", { name: "Tick every video" });
+  await expect(header).toHaveAttribute("aria-checked", "mixed");
+  await expect(details.getByRole("button", { name: "Download 25 videos" })).toBeVisible();
+  await listOf(details)
+    .getByRole("row", { name: /Fixture b001/ })
+    .click();
+  await expect(details.getByText("24 of 300 ticked")).toBeVisible();
+  await expect(details.getByRole("button", { name: "Download 24 videos" })).toBeVisible();
+  await details.getByRole("button", { name: "Tick", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Tick all, but the ones you have" }).click();
+  await expect(details.getByText("300 of 300 ticked")).toBeVisible();
+  await expect(restOf(details)).toContainText("11–300: the other 290 videos");
+  await expect(header).toHaveAttribute("aria-checked", "true");
+});
+
 test("after Untick all, which unticks the rest too, Download starts only the ones ticked by hand", async () => {
   const { page } = await journey(browser, "big-list-short-pages");
   const details = await openDetails(page);
@@ -251,6 +280,43 @@ test("after Untick all, which unticks the rest too, Download starts only the one
   ).toBeVisible();
 });
 
+test("Invert, in the Tick menu, ticks the videos unticked and unticks the ticked, the rest not listed yet included; with a find on, only the videos it shows", async () => {
+  const { page, a11y } = await journey(browser, "big-list-short-pages");
+  const details = await openDetails(page);
+  const list = listOf(details);
+  await list.getByRole("row", { name: /Fixture b001/ }).click();
+  await expect(details.getByText("299 of 300 ticked")).toBeVisible();
+  await details.getByRole("button", { name: "Tick", exact: true }).click();
+  const invert = page.getByRole("menuitem", { name: "Invert ticks, but the ones you have" });
+  await expect(invert).toBeVisible();
+  await a11y("the chooser's Tick menu");
+  await invert.click();
+  await expect(details.getByText(/^1 of 300 ticked/)).toBeVisible();
+  await expect(list.getByRole("row", { name: /Fixture b001/ })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(list.getByRole("row", { name: /Fixture b002/ })).toHaveAttribute(
+    "aria-selected",
+    "false",
+  );
+  await expect(restOf(details)).toHaveAttribute("aria-selected", "false");
+  await expect(details.getByRole("button", { name: "Download 1 video" })).toBeVisible();
+
+  await details.getByRole("searchbox", { name: "Find by title" }).fill("b00");
+  await details.getByRole("button", { name: "Tick", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Invert the 9 shown, but the ones you have" }).click();
+  await expect(details.getByText(/^8 of 300 ticked/)).toBeVisible();
+  await expect(list.getByRole("row", { name: /Fixture b001/ })).toHaveAttribute(
+    "aria-selected",
+    "false",
+  );
+  await expect(list.getByRole("row", { name: /Fixture b009/ })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+});
+
 test("a video unticked stays out while the videos of the ticked rest, listed later, come in ticked", async () => {
   const { page } = await journey(browser, "big-list-short-pages");
   const details = await openDetails(page);
@@ -267,6 +333,44 @@ test("a video unticked stays out while the videos of the ticked rest, listed lat
   await expect(await entryOf(details, "Fixture b015")).toHaveAttribute("aria-selected", "true");
   await expect(await entryOf(details, "Fixture b001")).toHaveAttribute("aria-selected", "false");
   await expect(restOf(details)).toHaveAttribute("aria-selected", "true");
+});
+
+test("the videos of the unticked rest, listed later, come in unticked and stay so when another video is ticked or unticked", async () => {
+  const { page } = await journey(browser, "big-list-short-pages");
+  const details = await openDetails(page);
+  const more = restOf(details).getByRole("button", { name: /^List \d+ more$/ });
+  await expect(details.getByText("300 of 300 ticked")).toBeVisible();
+  await restOf(details).click();
+  await expect(details.getByText(/^10 of 300 ticked/)).toBeVisible();
+  await more.click();
+  await expect(await entryOf(details, "Fixture b015")).toHaveAttribute("aria-selected", "false");
+  await (await entryOf(details, "Fixture b002")).click();
+  await expect(details.getByText(/^9 of 300 ticked/)).toBeVisible();
+  await expect(await entryOf(details, "Fixture b015")).toHaveAttribute("aria-selected", "false");
+  await more.click();
+  await expect(await entryOf(details, "Fixture b025")).toHaveAttribute("aria-selected", "false");
+});
+
+test("a find's Invert turns only the videos it shows, the unticked rest's videos listed later staying unticked", async () => {
+  const { page } = await journey(browser, "big-list-short-pages");
+  const details = await openDetails(page);
+  await restOf(details).click();
+  await expect(details.getByText(/^10 of 300 ticked/)).toBeVisible();
+  await restOf(details)
+    .getByRole("button", { name: /^List \d+ more$/ })
+    .click();
+  await (await entryOf(details, "Fixture b002")).click();
+  await expect(details.getByText(/^9 of 300 ticked/)).toBeVisible();
+  // Invert of the 9 a find shows: b002 ticked again, the eight others unticked, b010 and b015
+  // as they were.
+  await details.getByRole("searchbox", { name: "Find by title" }).fill("b00");
+  await details.getByRole("button", { name: "Tick", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Invert the 9 shown, but the ones you have" }).click();
+  await expect(details.getByText(/^2 of 300 ticked/)).toBeVisible();
+  await expect(details.getByRole("button", { name: "Download 2 videos" })).toBeVisible();
+  await details.getByRole("searchbox", { name: "Find by title" }).fill("");
+  await expect(await entryOf(details, "Fixture b010")).toHaveAttribute("aria-selected", "true");
+  await expect(await entryOf(details, "Fixture b015")).toHaveAttribute("aria-selected", "false");
 });
 
 // The choices, which open by themselves for the question's rows, folded to leave the list its
@@ -391,17 +495,16 @@ test("the rest row keeps its words together while it lists, its buttons wrapping
   expect(Math.max(...lines)).toBeLessThan(2);
 });
 
-test("a Mix longer than the load limit lists whole at once in its chooser: every video ticked, no rest row, no List more", async () => {
+test("a Mix longer than the load limit lists whole at once in its chooser, the load limit's first 100 ticked, as its Download keeps them: no rest row, no List more", async () => {
   const { page } = await journey(browser, "fresh");
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("http://fixture.test/list/mix-long");
-  await box.press("Enter");
-  await pasteRow(page, "Fixture long Mix").getByRole("button", { name: "Open the Mix" }).click();
+  await pasteLinks(page, "http://fixture.test/list/mix-long");
+  await expect(pasteRow(page, "Fixture long Mix")).toContainText("150 videos");
+  await page.getByRole("button", { name: "Choose first…" }).click();
   const details = page.getByRole("complementary", { name: /^Choose from the / });
-  await expect(details.getByText("150 of 150 ticked")).toBeVisible();
+  await expect(details.getByText("100 of 150 ticked")).toBeVisible();
   await expect(details.getByRole("row", { name: /not listed yet|The rest/ })).toHaveCount(0);
   await expect(details.getByRole("button", { name: /^List / })).toHaveCount(0);
-  await expect(details.getByRole("button", { name: "Download 150 videos" })).toBeVisible();
+  await expect(details.getByRole("button", { name: "Download 100 videos" })).toBeVisible();
 });
 
 test("a playlist's rest row says how many of the videos not listed yet you have, once an earlier look listed them", async () => {
@@ -448,13 +551,10 @@ test("a playlist's rest row says how many of the videos not listed yet you have,
       }),
     ),
   );
-  const box = page.getByRole("textbox", { name: "Links to download" });
   // Pasted again, the list is looked up afresh, its first page listed.
-  await box.fill("http://fixture.test/list/big-list");
-  await box.press("Enter");
-  await pasteRow(page, "Fixture playlist of 300")
-    .getByRole("button", { name: "Open the playlist" })
-    .click();
+  await pasteLinks(page, "http://fixture.test/list/big-list");
+  await expect(pasteRow(page, "Fixture playlist of 300")).toContainText("300 videos");
+  await page.getByRole("button", { name: "Choose first…" }).click();
   const details = page.getByRole("complementary", { name: /^Choose from the / });
   await expect(restOf(details)).toContainText(
     "101–300: the other 200 videos · not listed yet; you have 1 of them",
@@ -463,14 +563,12 @@ test("a playlist's rest row says how many of the videos not listed yet you have,
 
 test("a list of over a thousand reads every count with its thousands separator, and its rest row is readable whole", async () => {
   const { page } = await journey(browser, "fresh");
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("http://fixture.test/list/huge-list");
-  await box.press("Enter");
-  await pasteRow(page, "Fixture playlist of 1,100")
-    .getByRole("button", { name: /^Open the playlist/ })
-    .click();
+  await pasteLinks(page, "http://fixture.test/list/huge-list");
+  await expect(pasteRow(page, "Fixture playlist of 1,100")).toContainText("1,100 videos");
+  await page.getByRole("button", { name: "Choose first…" }).click();
   const details = page.getByRole("complementary", { name: /^Choose from the / });
-  await expect(details.getByText("1,100 of 1,100 ticked")).toBeVisible();
+  // The load limit's first 100, as the bar's Download takes them.
+  await expect(details.getByText("100 of 1,100 ticked")).toBeVisible();
   await expect(restOf(details)).toContainText("the other 1,000 videos · not listed yet");
   await expect(restOf(details).getByText("not listed yet")).toBeInViewport({ ratio: 1 });
 });
@@ -847,20 +945,30 @@ test("a channel's uploads, listed newest first, offer no Positions…; Oldest fi
   await expect(await entryOf(details, "Fixture b001")).toHaveAttribute("aria-selected", "false");
 });
 
-test("Add without starting, on Download's arrow, asks the yes to an unknown number of downloads as Download does, then adds them paused", async () => {
+test("Add without starting, on Download's arrow, asks the yes to an unknown number of downloads as Download does, worded as adding them paused, then adds them paused", async () => {
   const { page } = await journey(browser, "uncounted-question");
   const details = await openDetails(page);
   await details.getByRole("button", { name: "More ways to download" }).click();
   await page.getByRole("menuitem", { name: "Add without starting" }).click();
-  const ask = details.getByRole("group", { name: "Start an unknown number of downloads?" });
-  await ask.getByRole("button", { name: "Start them" }).click();
+  const ask = details.getByRole("group", { name: "Add an unknown number of downloads paused?" });
+  await ask.getByRole("button", { name: "Add them paused" }).click();
   await showsDetails(details);
   await expect(
     started(page, "Fixture uncounted playlist").getByText(/^\d+ videos · Paused/),
   ).toBeVisible();
 });
 
-test("a list's entry its filters would leave out shows why and no click or Tick all ticks it; Download keeps the ones ticked by hand", async () => {
+test("List more says how many it lists only when the list's count is known, never more than is left: a list its site doesn't count offers it with no number", async () => {
+  // 150 uploads, 100 listed: a page would be 100, but 50 are left.
+  const counted = await openDetails((await journey(browser, "uploads-question")).page);
+  await expect(restOf(counted).getByRole("button", { name: "List 50 more" })).toBeVisible();
+  const { page } = await journey(browser, "uncounted-question");
+  const details = await openDetails(page);
+  await expect(restOf(details).getByRole("button", { name: "List more" })).toBeVisible();
+  await expect(restOf(details).getByRole("button", { name: /^List \d+ more$/ })).toHaveCount(0);
+});
+
+test("a list's entry its filters would leave out shows why, and no click or Tick all ticks it", async () => {
   const { page, a11y } = await journey(browser, "list-question");
   const details = await openDetails(page);
   const list = listOf(details);
@@ -879,7 +987,16 @@ test("a list's entry its filters would leave out shows why and no click or Tick 
   await details.getByRole("checkbox", { name: "Tick every video" }).click();
   await expect(out).toHaveAttribute("aria-selected", "false");
   await expect(details.getByText("4 of 5 ticked")).toBeVisible();
+});
 
+test("with an entry its filters leave out, a list's Download keeps the ones ticked by hand", async () => {
+  const { page } = await journey(browser, "list-question");
+  const details = await openDetails(page);
+  const list = listOf(details);
+  await expect(list.getByRole("row", { name: /Fixture p004/ })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
   await list.getByRole("row", { name: /Fixture p002/ }).click();
   await details.getByRole("button", { name: "Download 3 videos" }).click();
   await showsDetails(details);

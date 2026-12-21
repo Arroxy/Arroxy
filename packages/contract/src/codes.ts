@@ -64,6 +64,7 @@ import {
   SettingKey,
   SignedInGives,
   SubtitleKind,
+  usageReportsSend,
   VideoCodec,
 } from "./values.ts";
 
@@ -135,11 +136,9 @@ const messagesOf = <T extends { readonly [k: string]: Entry }>(t: T) =>
 const site = { site: SiteKey };
 const siteReason = {
   site: SiteKey,
-  signedIn: Schema.optionalKey(
-    Schema.Boolean.annotateKey({
-      description: "Whether an account was tried for this item since the task last started",
-    }),
-  ),
+  signedIn: Schema.Boolean.annotateKey({
+    description: "Whether an account was tried for this item since the task last started",
+  }),
 };
 // Why an Install's download of the app's update ended without a copy (see docs/adr/0011-every-request-on-the-users-route.md).
 export const updateNotDownloaded = {
@@ -211,6 +210,15 @@ const encoder = {
 };
 // A count's ref, as `Tally.of` carries it: every count leads to its records.
 const counted = { count: Tallied, of: OwnJsonObject };
+// Why no format of an item can be fetched in part: `no_index`, a single
+// file with no fragments to find a time in; `unsupported`, a protocol or
+// downloader that fetches no part.
+const noPart = {
+  reason: enumOf("NoPartReason", {
+    no_index: "The site serves it as one file that can't be cut while downloading",
+    unsupported: "The way the site serves it doesn't let a part be downloaded",
+  }).strict,
+};
 // Subtitle tracks a person picked, each by its part id and the language and
 // maker that id says.
 const goneTracks = {
@@ -270,6 +278,12 @@ export const TryAnswer = enumOf("TryAnswer", {
   allowance: "The downloader has used up its own allowance at the site",
   too_many: "The downloader was stopped after too many requests",
   too_slow: "The downloader gave no answer in time",
+  // A Try now's trial past a cooldown or a backoff that didn't get through (`holds.cooldown`).
+  slow_down: "The site asked Arroxy to slow down again",
+  // A Try now's trial past a block that didn't get through (`holds.blocked`).
+  blocked: "The site refused Arroxy again",
+  no_answer: "The site gave no answer",
+  server_error: "The site answered with an error",
   gone: "The downloader found nothing at this link",
   sign_in: "The site told the downloader to sign in",
   age: "The site told the downloader that this is age-restricted",
@@ -300,7 +314,11 @@ export const SignInWhy = enumOf("SignInWhy", {
   account_members: "The signed-in account isn't a member who may see this",
   user_agent: "The site wants a sign-in from a source that knows its browser",
 });
-// One downloader's turn at a step, as a client lists it.
+// One downloader's turn at a step, as a client lists it.  `said`: the
+// site's or the downloader's own words for a refusal, such as YouTube's
+// "Sign in to confirm you're not a bot", where it gave some: a site's text,
+// one line of at most 300 characters (code points) with cookies, tokens
+// and signed links' secrets left out, which a client shows as plain text.
 export const Tried = struct({
   engine: OwnText,
   identity: enumOf("Identity", {
@@ -308,6 +326,7 @@ export const Tried = struct({
     signed_in: "With the site's sign-in",
   }),
   answer: TryAnswer,
+  said: Schema.optionalKey(SiteText),
 });
 // What a record says of the turns before it, kept with it.
 const tried = { tried: arr(Tried).strict };
@@ -375,8 +394,7 @@ export const holds = {
   system_proxy_down: h("network", "arroxy", "This computer's proxy isn't answering", {
     route: OwnText,
   }),
-  // `why` and the turns before it say why Arroxy asks for it; a core of
-  // before the ladder sent neither.
+  // `why` and the turns before it say why Arroxy asks for it.
   sign_in: h("sign_in", "person", "Waiting for a sign-in to {site}", {
     ...site,
     why: SignInWhy.strict,
@@ -388,7 +406,31 @@ export const holds = {
   not_yet: h("site", "arroxy", "Not available until {at}", { at: Instant }),
   // The site serves it later and doesn't say when.
   not_yet_untimed: h("site", "arroxy", "Not released yet; {site} hasn't said when", site),
-  cooldown: h("site", "arroxy", "{site} asked Arroxy to slow down", site),
+  // A live stream that has ended, whose recording the site is still making
+  // and gives no time for: tried again every so often, as `not_yet_untimed`.
+  live_processing: h(
+    "site",
+    "arroxy",
+    "{site} hasn't made this live stream's recording available yet",
+    site,
+  ),
+  // `tried`: the turn of a Try now that didn't get through, which started
+  // the hold again, longer (ARCHITECTURE.md, Waits, "Try now is `tryAt`"),
+  // here and on `backoff` and `no_answer`; none after a restart.
+  cooldown: h("site", "arroxy", "{site} asked Arroxy to slow down", { ...site, ...triedMaybe }),
+  // The site refused this network rather than asking it to slow down, as a
+  // site that turns away VPN, proxy or data-centre addresses does; held as
+  // a cooldown is, with its trial, and never waiting for a sign-in.  Its
+  // help says another network may get through, its fix shows the route.
+  // `proof`: the site also demands a site proof, as YouTube does, and its
+  // refusal reads the same whether it doubted the network or the request,
+  // so the words never say which; absent reads as false.
+  blocked: h(
+    "network",
+    "arroxy",
+    "{proof, select, true {{site} refused Arroxy's requests} other {{site} refused this network}}",
+    { ...site, proof: Schema.optionalKey(Schema.Boolean), ...triedMaybe },
+  ),
   // Try now let this step up to a cooldown whose one trial another step
   // is: the trial's end decides for both.
   after_trial: h(
@@ -415,15 +457,23 @@ export const holds = {
     own: Schema.Boolean,
     ...triedMaybe,
   }),
-  pacing: h("site", "arroxy", "Spacing requests to {site}", site),
+  // `cap`: the site's request cap holds it, which lifts when one of the
+  // site's requests ends and has no time; otherwise the spacing between the
+  // site's request starts, or a signed-in account's, which lifts at `until`.
+  pacing: h(
+    "site",
+    "arroxy",
+    "{cap, select, true {Waiting for another download from {site} to finish} other {Spacing requests to {site}}}",
+    { ...site, cap: Schema.Boolean },
+  ),
   // Another step is looking up the same item; its end answers this one.
   looking_up: h("site", "arroxy", "Waiting for another lookup of the same item on {site}", site),
-  backoff: h("site", "arroxy", "Trying {site} again shortly", site),
+  backoff: h("site", "arroxy", "Trying {site} again shortly", { ...site, ...triedMaybe }),
   // A backoff whose request got no answer, at its second in a row or
   // later: as when this computer is offline or its network blocks the
   // site, which the core can't tell apart.  Its help says a VPN or proxy
   // may be needed, its fix shows the route; tried again at `until`.
-  no_answer: h("network", "arroxy", "No answer from {site}", site),
+  no_answer: h("network", "arroxy", "No answer from {site}", { ...site, ...triedMaybe }),
   processor_backoff: h("tool", "arroxy", "Trying {tool} again shortly", { tool: OwnText }),
 };
 
@@ -441,6 +491,9 @@ export const failures = {
   // no sign-in can help: the site's sign-in is taken by none, or an
   // account already tried.  A Retry has every downloader try again.
   not_read: fl("site", "No downloader could read this page at {site}", { ...site, ...triedMaybe }),
+  // The link's host doesn't exist, as this computer's name servers say; a
+  // computer offline waits instead.  Retry tries the link again.
+  host_not_found: fl("site", "{site} wasn't found: check the link", site),
   already_subscribed: fl("choice", "Another subscription has this list and kind", {
     key: OwnText,
   }),
@@ -448,30 +501,9 @@ export const failures = {
   no_downloader_on_route: fl("network", "No downloader can go out on {route}", {
     route: OwnText,
   }),
-  // `no_access`, `sign_in_failed`, `needs_user_agent` and `sign_in_off`,
-  // and `age_restricted` and `members_only` after an account tried: kept
-  // for the tasks an older core failed so; a newer core waits for a
-  // sign-in instead (`sign_in`, with the account's `SignInWhy`).
-  no_access: fl("sign_in", "The signed-in account can't see this", { ...site, ...triedMaybe }),
-  // A site whose rules give no "still signed in?" request: expired or no access.
-  sign_in_failed: fl("sign_in", "{site} refused the sign-in", { ...site, ...triedMaybe }),
-  needs_user_agent: fl(
-    "sign_in",
-    "{site} wants a sign-in from a source that knows its browser",
-    site,
-  ),
-  // The site's sign-in is Off, so no sign-in can pass what refused the
-  // anonymous request; a refusal the site gave a reason for fails
-  // with that reason instead.
-  sign_in_off: fl("sign_in", "{site} needs a sign-in, and its sign-in is off", {
-    ...site,
-    why: Schema.optionalKey(SignInWhy.strict),
-    ...triedMaybe,
-  }),
   // The site shows it only to an account old enough, or only to a
   // channel's paying members, and no identity left could see it.
-  // `signedIn`: whether an account was tried for this item, which decides the fixes;
-  // absent on a row an older release wrote.
+  // `signedIn`: whether an account was tried for this item, which decides the fixes.
   age_restricted: fl("sign_in", "{site} shows this only to accounts old enough to see it", {
     ...siteReason,
     ...triedMaybe,
@@ -546,10 +578,14 @@ export const failures = {
   // no fix, and no reason given.
   site_refused: fl("site", "Arroxy doesn't download from {site}", site),
   // A processor refused the pass; `container` when the container caused it.
+  // `said`: the tool's own line for the error, where it gave one: one line
+  // of at most 300 characters (code points), each file Arroxy made or read
+  // named by its name alone, which a client shows as plain text.
   pass_failed: fl("tool", "{tool} couldn't make the file", {
     tool: OwnText,
     output: SiteText,
     container: Schema.optionalKey(OwnText),
+    said: Schema.optionalKey(SiteText),
   }),
   // The picture's conversion failed; the downloaded files stay in the
   // work folder, so its fixes are Retry and Keep it unconverted.  `at`:
@@ -558,6 +594,35 @@ export const failures = {
     tool: OwnText,
     at: Schema.optionalKey(Schema.Int),
   }),
+  // A pass's file is shorter than asked, which FFmpeg exits 0 on for a
+  // truncated source, so the file's length is the only sign; the source may
+  // be damaged.  `asked` and `got`: the length in seconds.
+  short_output: fl("tool", "{tool} made a shorter file than asked: the source may be damaged", {
+    tool: OwnText,
+    asked: Schema.Int,
+    got: Schema.Int,
+  }),
+  // The file an action was to read isn't where Arroxy recorded it, and its
+  // folders hold no file Arroxy knows for it; Find it looks again, and
+  // Download again makes the item anew.  `result`: the result it acts on;
+  // `link`: its item's own link, which Download again adds.
+  source_not_found: fl("library", "The file to act on wasn't found", {
+    result: OwnText,
+    link: SiteText,
+  }),
+  // An action whose pass had nothing to change: the file already is what its
+  // choices make, such as the sound alone of an audio file.
+  action_no_change: fl(
+    "choice",
+    "These choices leave the file as it is; pick other choices to change it",
+  ),
+  // A remake of a file the user changed since Arroxy delivered it (retagged,
+  // edited): Arroxy never rewrites such a file.
+  source_changed: fl("library", "The file changed since Arroxy delivered it", {
+    result: OwnText,
+  }),
+  // An action on a result split into chapters, whose files are the chapters'.
+  result_split: fl("library", "This result is split into chapters"),
   // The shortest rendering of the names can't fit the folder on this
   // machine's OS, found before any fetch.
   path_too_long: fl("folder", "The file names can't fit in {path}", { path: OwnText }),
@@ -573,6 +638,10 @@ export const failures = {
   section_past_end: fl("choice", "The section starts after the item ends", {
     duration: Duration,
   }),
+  // A section of an item that no format of it can be fetched in part for,
+  // which only the probe learned: a part is never fetched from the whole
+  // (`no_part_format`).
+  section_no_part: fl("choice", "This section can't be downloaded alone: {reason}", noPart),
   // An unrecognized error is final; the engine's raw output travels only here.
   engine_error: fl("tool", "{engine} failed", { engine: OwnText, output: SiteText }),
 };
@@ -662,8 +731,10 @@ export const SeedingProblem = enumOf("SeedingProblem", {
 // apart) and profiles (custom ones, and built-ins the user changed) came
 // over, and `folder`, the download folder that did.  `left`: what stayed
 // in old Arroxy's folder, each named once, with the profile, path or
-// setting it names and, for `refused`, Settings' reason; what the user
-// didn't tick isn't named.  `failed`: why nothing came over;
+// setting it names and, for `refused`, why: for a path Arroxy can't use,
+// a `NotAToolFile` value with that path (a profile's folder that isn't a
+// full path, `relative`), else the code Settings refused it with; what the
+// user didn't tick isn't named.  `failed`: why nothing came over;
 // `interrupted` is only in a database a core that imported as it built it
 // wrote, when its process ended first.
 export const ImportLeft = enumOf("ImportLeft", {
@@ -830,7 +901,7 @@ export const notices = {
   // while it runs.
   browser_locked: c("sign_in", "Arroxy can't read {browser}'s sign-ins on Windows", {
     browser: browserParam,
-  }), // actions sign_in, use_browser_profile (each Firefox profile), pick_cookies_file or use_cookies_file, dismiss
+  }), // actions sign_in, use_browser_profile (each Firefox profile), dismiss (the record beside it offers the cookies.txt file)
   // The same, inside the Flatpak, for a browser whose folder, or keyring,
   // its sandbox doesn't share (ARCHITECTURE.md, Sign-ins, "Inside the
   // Flatpak, a browser read says what the sandbox must share"): `files`,
@@ -842,12 +913,12 @@ export const notices = {
     "sign_in",
     "Arroxy's Flatpak can't read {browser}'s sign-ins. In Flatseal, add {files} to Arroxy's Other files and restart Arroxy, or run this and restart it: {command}",
     browserShare,
-  ), // actions sign_in, pick_cookies_file or use_cookies_file, dismiss
+  ), // actions sign_in, dismiss (the record beside it offers the cookies.txt file)
   browser_keyring_not_shared: c(
     "sign_in",
     "Arroxy's Flatpak can't read {browser}'s sign-ins. Sharing the keyring lets Arroxy reach every secret saved in it, not only {browser}'s. In Flatseal, add {files} to Arroxy's Other files and org.freedesktop.secrets to its session bus Talks and restart Arroxy, or run this and restart it: {command}",
     browserShare,
-  ), // actions sign_in, pick_cookies_file or use_cookies_file, dismiss
+  ), // actions sign_in, dismiss (the record beside it offers the cookies.txt file)
   duplicate: c("library", "Already had: ended as a duplicate", kind), // action download_again
   // `entry`: the nested list it stopped, absent for the task's own list.
   // `entryWord`: what the list's site calls its entries, which a client labels.
@@ -902,7 +973,9 @@ export const notices = {
   }), // action add_channel_videos
   // A list task's complete walk turned `count` entries away `wrong_kind`,
   // those of its incomplete walks before it included, whether or not it
-  // kept others: they have none of the binding `kind`.
+  // kept others: they have none of the binding kind.  `kind` names what
+  // they lack, such as `audio` for silent clips asked as video, or the kind
+  // asked where they lack different things.
   // `has`: the kinds those entries have, sorted.
   // `keptNone`: no walk of the task ever added a task.
   // Its fix, when `has` isn't empty and whether or not the walk kept others,
@@ -966,16 +1039,46 @@ export const notices = {
   }),
   taken_as_served: c("choice", "The item has no {kind}; taken as served", kind),
   wrong_kind: c("choice", "The list's own item has no {kind} part", { ...kind, ...has }),
-  extra_not_made: c("of_reason", "{output} wasn't made", {
+  extra_not_made: c("of_reason", "Didn't make {output}", {
     ...output,
     ...track,
     reason: ExtraReason,
   }), // action make_extra
   name_taken: c("folder", "Delivered as {name}: the name was taken", { name: SiteText }),
-  output_missing: c("library", "{output} wasn't found and was made again", output),
+  output_missing: c("library", "Made {output} again: not found where it was", output),
+  // Find it's report, per file it relocated (writes.ts, `ResultW`): its
+  // new path, the path the result's record showed before, which output of
+  // the result it is, and how Arroxy knew it was the file it made.  `of`
+  // names the result when it isn't the one Find it was asked of, as a file
+  // found beside the one the user picked.
+  file_relocated: c("library", "Found at {path}: {by}", {
+    path: SiteText,
+    from: SiteText.annotateKey({ description: "Where the record showed it before" }),
+    ...output,
+    by: enumOf("RelocatedBy", {
+      id: "the same file, moved on its drive",
+      hash: "the same contents",
+      key: "Arroxy's mark for this item is in it",
+      pick: "you picked it",
+    }).strict,
+    of: Schema.optionalKey(
+      OwnJsonObject.annotateKey({ description: "The result it belongs to, when another one's" }),
+    ),
+  }),
+  // Beside `file_relocated` for a file the user picked that held neither
+  // the contents Arroxy delivered nor its mark: relocated all the same, as
+  // changed since Arroxy made it, since the user said it is that file.
+  file_differs: c("library", "This file differs from the one Arroxy made", {
+    path: SiteText,
+  }),
+  // Find it with a file in a folder no look-in folder holds: the folder
+  // joined the setting `library.look_in`, so later searches look there.
+  look_in_added: c("library", "Arroxy now looks in {folder} for moved files", {
+    folder: OwnText,
+  }),
   // A rework that ended without making its output again, as one that
   // failed or was cancelled: the task is done, its delivered file as it was.
-  rework_not_made: c("of_reason", "{output} wasn't made again", {
+  rework_not_made: c("of_reason", "Didn't make {output} again", {
     ...output,
     reason: ReworkReason,
   }), // action rework, or download_again when refused
@@ -1018,6 +1121,16 @@ export const notices = {
     kind: SubtitleKind.strict,
     container: OwnText,
     language: Schema.optionalKey(SiteText),
+  }),
+  // A subtitle track left out of the file for what it holds: no words in
+  // the stretch kept, such as one cue of a space, or none Arroxy can read.
+  // The file is made with the other tracks.
+  subtitle_left_out: c("site", "The {language} subtitles were left out: {why}", {
+    language: SiteText,
+    why: enumOf("SubtitleLeftOut", {
+      no_words: "they hold no words",
+      unreadable: "they couldn't be read",
+    }).strict,
   }),
   // A styled track embedded or written as plain text: its words kept, its
   // fonts, colours and positions dropped, where `container` (or the
@@ -1189,14 +1302,23 @@ export const notices = {
   // `usage_reports` setting's value.
   usage_reports_unanswered: c(
     "config",
-    "Allow anonymous usage reports? Once a day Arroxy sends its version, your system and language, how setting up its tools went and, for each site, whether each downloader worked, never your links, files or sign-ins. Nothing is sent until you answer",
+    `Allow anonymous usage reports? ${usageReportsSend}. Nothing is sent until you answer`,
   ), // actions allow_usage_reports, decline_usage_reports
   // The core's record, where reports go out from the first start and the
   // law asks only that the user is told and may turn them off.
-  usage_reports_on: c(
+  usage_reports_on: c("config", `Anonymous usage reports are on. ${usageReportsSend}`), // actions keep_usage_reports, turn_off_usage_reports
+  // The core's record, while one of the core's own first-start questions
+  // stands (first-start.ts, `coreQuestions`): where downloads go, which no
+  // client answered yet.  Unanswered, each goes to its kind's folder.
+  download_folder_unanswered: c(
     "config",
-    "Arroxy sends anonymous usage reports: once a day its version, your system and language, how setting up its tools went and, for each site, whether each downloader worked, never your links, files or sign-ins",
-  ), // actions keep_usage_reports, turn_off_usage_reports
+    "Where should downloads go? Until you answer, each goes to your usual folder for its kind: videos, music, pictures, documents or downloads",
+  ), // actions keep_sorted_by_kind, choose_download_folder
+  // The same, where a login can start Arroxy: whether it should.
+  start_at_login_unanswered: c(
+    "config",
+    "Open Arroxy when you log in? It then goes on with downloads and checks subscriptions without you opening it. Until you answer, it doesn't start at login",
+  ), // actions start_at_login, turn_off_start_at_login
   profile_removed_active: c("choice", "{count} devices used this profile and now use {profile}", {
     ...counted,
     profile: ProfileKey,
@@ -1241,6 +1363,11 @@ export const notices = {
   // "Sorted by kind" sends each library type (a place, the types that land
   // there) and the place "All in one folder" suggests.  The one action is
   // Dismiss, which finishing or skipping sends.
+  // On a device's own record, while its window's first start is open and
+  // the language its person asked for has no words (its record's
+  // `lacking`), until a vote for that language went or a client dismissed
+  // it: the offer to ask for it.  The device's language by its name.
+  language_offer: c("config", "Want Arroxy in {language}?", { language: OwnText }), // actions ask_for_language, dismiss
   welcome: c("config", "This device hasn't finished first start", {
     steps: Schema.Array(FirstStartStep.strict),
     asks: Schema.Array(FirstStartAsk.strict),
@@ -1266,7 +1393,7 @@ export const notices = {
     "update",
     "Arroxy {version} is installed. Your settings and profiles from your earlier Arroxy haven't come over: choose what comes over, or start fresh",
     { version: OwnText },
-  ), // actions release_notes, preview_import, start_fresh
+  ), // actions release_notes, preview_import, bring_over_everything, start_fresh
   // The core's record: Arroxy `version`, newer than the `current` one that
   // runs, is offered, until a client dismisses it; its actions are the
   // update's (the queue's `update`, `cancel_update`, `restart_to_update`)
@@ -1311,12 +1438,9 @@ export const turnedAway = {
   pasted_as: e("Another link of the paste downloads it", { input: Schema.Int, ...same }),
 };
 // Why a draft answer to a list's question would turn an entry away
-// (`Planned.screened`): the screen's reasons, and `not_shown`, an
-// entry the draft gives a profile that the question doesn't show, which
-// the answer refuses.  No decision carries these.
+// (`Planned.screened`): the screen's reasons.  No decision carries these.
 export const draftTurnedAway = {
   ...turnedAway,
-  not_shown: e("Not among the entries the question shows"),
 };
 
 // A wait's own codes.  `held` reads as its hold: the wait carries the hold,
@@ -1327,6 +1451,7 @@ export const waits = {
   paused: c("want", "Paused by {by}", { by: PausedBy.strict }),
   held: c("of_reason", "Held"),
   turn: c("queue", "Waiting for its turn"),
+  quiet: c("network", "No answer from {site} yet", site),
 };
 
 // `carries`: `call`, sent unread; `input`, a call with a slot the client
@@ -1370,13 +1495,26 @@ export const actions = {
   cancel: a("Cancel"),
   retry: a("Retry"), // the `retry` intent: a new attempt epoch, making only what is missing
   check_again: a("Check again"), // gone: a Retry under its own code, since it may not work
+  follow_channel: a("Follow channel"), // a channel's item record or its site page: the person keeps up with its newest videos
+  unfollow_channel: a("Unfollow channel"), // the same, once followed
   // The queue's switch, which holds links added later too.
   pause_downloads: a("Pause downloads"),
   resume_downloads: a("Resume downloads"),
   // On the going queue: every pause an add or a download holds, lifted.
   resume_all: a("Resume all"),
   check_now: a("Check now"),
+  // On a done task or an entry, a new download of the same thing; on a
+  // look-up's add whose Download would skip its link as one Downloads
+  // already makes (`in_downloads`), that Download with `again`, started or
+  // added paused; on a link's plan whose verdict says an add would repeat
+  // it (`InputPlan.verdict`), that link's add with `again`, its item when
+  // it names both, so a Download offered before a look-up never ends as a
+  // duplicate (a live stream's look-up, whose Download starts nothing,
+  // offers none); on a write's report, a write skipped as `in_downloads`
+  // saying to download again (duplicates `again`), the paused one for a
+  // write that adds it paused.
   download_again: a("Download again"),
+  download_again_paused: a("Add again without starting"),
   seed_again: a("Seed again"), // a Retry on the done task: its new epoch seeds afresh
   stop_seeding: a("Stop seeding"), // the intent `{stop: seeding}`, stamped on the current epoch
   end_recording: a("End the recording now"), // `{stop: recording}`
@@ -1384,7 +1522,7 @@ export const actions = {
     output: OutputCode.strict.annotateKey({ description: "The extra not to make" }),
   }),
   discard: a("Discard"),
-  accept: a("Accept"), // a question's; on an add, its Download
+  accept: a("Accept"), // a question's; on an add, its paste's Download, sent with Download's words
   answer: a("Answer", {}, "input"), // a question's, with a slot per prompt
   // The same answer with `want: paused` beside it: its entries' tasks copy the pause.
   answer_paused: a("Add without starting", {}, "input"),
@@ -1424,6 +1562,8 @@ export const actions = {
   unset_filters: a("Download without those filters", {
     filters: Schema.Array(ChoiceKey.strict).annotateKey({ description: "The filters to unset" }),
   }),
+  // section_no_part's fix: turns the section off for the task, and retries.
+  download_whole: a("Download the whole item"),
   // subtitles_missing's fix: sets the subtitle languages to those offered, and retries.
   take_languages: a("Download the subtitles in {languages}", {
     languages: Schema.Array(SiteText).annotateKey({
@@ -1455,13 +1595,41 @@ export const actions = {
     },
     "none",
   ),
-  // A done download's main file opened in its app, on the computer the core
-  // runs on alone (`ownComputerOnly`): the edit's `open`, which refuses with
-  // `not_opened` and its reason when the file can't be opened.
+  // A done download's or a result's main file opened in its app, on the
+  // computer the core runs on alone (`ownComputerOnly`): the edit's `open`,
+  // which refuses with `not_opened` and its reason when the file can't be
+  // opened.
   open_file: a("Open it"),
+  // Find it, on a result whose media file is missing: the core searches the
+  // folders it looks in now (writes.ts, `ResultW`).  Offered beside
+  // `pick_result_file`, and its report offers that and `use_this_file`.
+  // Also on the failure of an action on such a result, `source_not_found`,
+  // beside `download_again`.
+  find_it: a("Find it"),
+  // Find it with the file the user points at, on the core's computer alone
+  // (`ownComputerOnly`): the edit's `locate` with the file in its slot.
+  // Offered on a result whose media file is missing or was relocated, so
+  // a wrong relocation is undone, and in Find it's report while the file
+  // wasn't found.
+  pick_result_file: a("Point at the file", {}, "input"),
+  // Find it with a file only its name matched (`not_located`'s
+  // candidates), which Arroxy never takes on its own; on the core's
+  // computer alone, as a pick.
+  use_this_file: a("Use {path}", {
+    path: SiteText.annotateKey({ description: "The file, on the core's machine" }),
+  }),
   // no_h264's fix: Convert on for H.264 on the task, and the delivered file
   // remade from itself, with nothing downloaded again.
   convert_it: a("Convert it"),
+  // A result's actions (outcomes.ts, `Action.outcome`): an add of the
+  // result with these choices set, which a dialog over `plan` completes.
+  trim: a("Trim"),
+  extract_audio: a("Extract audio"),
+  convert: a("Convert"),
+  loudness: a("Loudness"),
+  change_container: a("Change container"),
+  embed: a("Embed"),
+  sponsorblock: a("SponsorBlock"),
   // A setting a person looks at, such as where each encoder's numbers are
   // kept: the app opens Settings at it, and a client with no Settings names
   // where to read it.
@@ -1604,6 +1772,12 @@ export const actions = {
   add_channel_videos: a("Add the channel's videos"),
   add_earlier_entries: a("Add the earlier items"),
   turn_off_start_at_login: a("Don't start at login"),
+  // The `start_at_login` setting set to true: the yes to its first-start question.
+  start_at_login: a("Start at login"),
+  // The download folder's first-start question: keep each download in its
+  // kind's folder, or the defaults' folder set to the one in its slot.
+  keep_sorted_by_kind: a("Keep them sorted by kind"),
+  choose_download_folder: a("Put every download in one folder", {}, "input"),
   // The `usage_reports` setting set to true or false: an answer to the
   // unanswered notice, and the way to turn reports off where they are on.
   allow_usage_reports: a("Allow usage reports"),
@@ -1611,7 +1785,19 @@ export const actions = {
   decline_usage_reports: a("Don't allow"),
   turn_off_usage_reports: a("Turn usage reports off"),
   dismiss: a("Dismiss"),
-  // The asks' actions (packages/core/src/asks.ts).
+  // A vote for the language a device's record says Arroxy has no words for
+  // (`lacking`), as its call sends it; a client asks the person first where
+  // it asks before a vote.
+  ask_for_language: a("Ask for {language}", {
+    language: OwnText.annotateKey({ description: "The language, by its tag, such as pl" }),
+  }),
+  // The feedback record's send: an edit of the `feedback` ref whose slots
+  // take the person's words, their contact, `false` for no diagnostics and
+  // screenshots, pre-written with what goes when a slot is left as it is
+  // (writes.ts, `FeedbackSend`).
+  send_report: a("Send a report to Arroxy's maintainers"),
+  // The asks' actions (packages/core/src/asks.ts): the form a client opens,
+  // which sends the feedback record's `send_report`.
   send_feedback: a("Send feedback", {}, "none"),
   not_now: a("Not now"),
   // Opens `page`; its call dismisses `star_ask:starred`, which ends star asks
@@ -1626,8 +1812,8 @@ export const actions = {
   // account_check's fix: the site's page opened as the signed-in account,
   // where the person confirms it's them.
   confirm_at_site: a("Confirm it's you at {site}", signInParams, "none"),
-  // The fix of sign_in_off, and of a failure the site gave a reason for
-  // while its sign-in is Off: the mode back to Auto, and a Retry.
+  // The fix of a failure the site gave a reason for while its sign-in is
+  // Off: the mode back to Auto, and a Retry.
   turn_on_sign_in: a("Turn on sign-in to {site} and retry", siteParam),
   // conversion_failed's fix: Convert off on the task, and a Retry, which
   // delivers what was downloaded.
@@ -1669,6 +1855,12 @@ export const actions = {
   // On a look-up's add whose one link names an item in a list, listed as
   // its list: the item alone, downloaded now or added paused.
   download_item_paused: a("Add this item without starting"),
+  // On a look-up's add whose one link doesn't say whether it is an item or
+  // a list (plan.ts, `names: unsaid`): its Download taking one item, the
+  // list's first if the link turns out to be a list, offered beside the
+  // add's own Download, which takes it as whatever it turns out to be.
+  download_one: a("Download one item"),
+  download_one_paused: a("Add one item without starting"),
   // The same switch to the item with nothing started: its task looks the
   // item up and asks its own choices, which the person sets before
   // pressing Download.
@@ -1686,6 +1878,9 @@ export const actions = {
   // opens, ticking what comes over; and Start fresh, which brings nothing.
   preview_import: a("Choose what comes over from old Arroxy"),
   start_fresh: a("Start fresh"),
+  // The import's answer that ticks every group and profile old Arroxy's file
+  // has when it comes.
+  bring_over_everything: a("Bring over everything"),
   // Where old Arroxy read a browser's sign-ins, the import brought that
   // browser over but no site reads it until the user picks which:
   // a client shows where it sets a site's sign-in mode to `browser`.
@@ -1715,12 +1910,20 @@ export const actions = {
         "The profile as the browser names it, else its folder's name; with the folder added where two of the browser's profiles share a name",
     }),
   }),
-  // browser_locked's other fix: a cookies.txt file for the site:
-  // while the `cookies_file` setting is unset, one edit that sets it to the
-  // file the client picks into its slot and the site's sign-in mode to
-  // `file`, else the mode alone.
+  // A way in beside every sign-in prompt, a sign-in's record and a hold
+  // or failure a sign-in lifts: a cookies.txt file for the site.  pick_cookies_file, while no
+  // file is set or the site reads the one set: one edit that sets the
+  // `cookies_file` setting to the file the client picks into its slot (the
+  // setting's absent value, so one sent without a file never unsets or
+  // reverts it) and the site's sign-in mode to `file`, which a file
+  // Settings refuses (`no_file_at`) leaves as it was; use_cookies_file,
+  // while a file is set that the site doesn't read: the mode alone.
   pick_cookies_file: a("Use a cookies.txt file", {}, "input"),
   use_cookies_file: a("Use your cookies.txt file"),
+  // Beside it, the site's sign-in in the window, where the person picks
+  // its source and signs in: the app opens Sites at the site, and a client
+  // with no Sites names where it is.
+  sign_in_in_window: a("Sign in to {site} in Arroxy's window, under Sites", siteParam, "none"),
   // The running version's release notes, which a client shows from the
   // `notes` record: on the `updated` notice, and on the queue record, the
   // way back once it's dismissed.
@@ -1740,12 +1943,12 @@ export const actions = {
 export const listWords: { readonly [K in (typeof ListKind.strict)["Type"]]: string } = {
   playlist: "playlist",
   album: "album",
-  mix: "mix",
+  mix: "Mix",
   uploads: "channel",
   liked: "liked videos",
   watch_later: "list of videos to watch later",
   channel: "channel",
-  tab: "channel tab",
+  tab: "channel",
   search: "search results",
   show: "show",
   feed: "feed",
@@ -1753,17 +1956,23 @@ export const listWords: { readonly [K in (typeof ListKind.strict)["Type"]]: stri
   post: "post",
 };
 
-// The record types whose records can offer each action, as their own
-// action or on a notice, failure, hold or question of theirs; what a client
-// lists under each type.  `undo` is only ever a write report's.  The front's
-// strict encoding refuses a record carrying a code whose list lacks its type
-// (`strayActions`), counting a task's state shown on an entry as the task's.
+// The places that can offer each action: a record type, whose records
+// offer it as their own action or on a notice, failure, hold or question
+// of theirs, or a record type's notices where they are a place of their
+// own (`noticePlaces`).  `undo` is only ever a write report's.  The front's
+// strict encoding refuses a record carrying a code whose list lacks its
+// place (`strayActions`), counting a task's state shown on an entry as the
+// task's.  The schema serves each action's record types as `on`, and those
+// that offer it only on their notices as `onNotice`, which a client lists
+// apart from the record's own actions, as offered by a notice it has.
 type OnType =
   | "task"
   | "add"
   | "queue"
+  | "queue_notice"
   | "entry"
   | "item"
+  | "site_page"
   | "result"
   | "profile"
   | "profile_group"
@@ -1774,8 +1983,14 @@ type OnType =
   | "device"
   | "import"
   | "rollback"
+  | "feedback"
   | "link" // a link's plan (InputPlan), which no record carries, so nothing checks it
   | "paste"; // the plan of a paste's links (PlanAnswer), which no record carries either
+// The record types whose notices are a place of their own, each with its
+// place's name in `actionOn`.  The queue's: the core's own notices offer
+// what no queue command does, such as Dismiss or Star on GitHub.
+export const noticePlaces = { queue: "queue_notice" } as const;
+
 export const actionOn = {
   pause: ["task", "add"],
   resume: ["task", "add"],
@@ -1786,11 +2001,14 @@ export const actionOn = {
   cancel: ["task"],
   retry: ["task", "queue"],
   check_again: ["task"],
+  follow_channel: ["item", "site_page"],
+  unfollow_channel: ["item", "site_page"],
   pause_downloads: ["queue", "task"],
   resume_downloads: ["queue", "task"],
   resume_all: ["queue"],
   check_now: ["task", "add"],
-  download_again: ["task", "entry"],
+  download_again: ["task", "entry", "add", "link"],
+  download_again_paused: ["add", "link"],
   seed_again: ["task"],
   stop_seeding: ["task"],
   end_recording: ["task"],
@@ -1816,21 +2034,32 @@ export const actionOn = {
   walk_again: ["task"],
   take_kind: ["task"],
   unset_filters: ["task"],
+  download_whole: ["task"],
   take_languages: ["task"],
   pick_tracks_again: ["task"],
   use_track_languages: ["task"],
-  retry_tool: ["queue"],
+  retry_tool: ["queue_notice"],
   set_up_again: ["task"],
-  reset_tool: ["queue", "task"], // a task's on a hold on the tool's folder
+  reset_tool: ["queue_notice", "task"], // a task's on a hold on the tool's folder
   reset_tool_and_retry: ["task"],
   use_found_tool: ["queue"],
   use_found_tool_and_retry: ["task"],
-  install_tool: ["queue"],
-  show_folder: ["task", "queue"],
-  open_file: ["task"],
-  show_setting: ["task", "queue"],
+  install_tool: ["queue_notice"],
+  show_folder: ["task", "queue_notice"],
+  open_file: ["task", "result"],
+  find_it: ["result", "task"],
+  pick_result_file: ["result"],
+  use_this_file: ["result"],
+  show_setting: ["task", "queue_notice"],
   use_own_key: ["task"],
   convert_it: ["task"],
+  trim: ["result"],
+  extract_audio: ["result"],
+  convert: ["result"],
+  loudness: ["result"],
+  change_container: ["result"],
+  embed: ["result"],
+  sponsorblock: ["result"],
   use_container: ["task"],
   make_extra: ["task"],
   current_versions: ["task", "add"],
@@ -1857,15 +2086,20 @@ export const actionOn = {
   add_list_again: ["task"],
   add_channel_videos: ["task"],
   add_earlier_entries: ["task", "add"],
-  turn_off_start_at_login: ["queue", "setting", "rollback"],
-  allow_usage_reports: ["queue"],
-  keep_usage_reports: ["queue"],
-  decline_usage_reports: ["queue"],
-  turn_off_usage_reports: ["queue"],
-  dismiss: ["signin", "device", "queue"],
-  send_feedback: ["queue"],
-  not_now: ["queue"],
-  star_on_github: ["queue"],
+  turn_off_start_at_login: ["rollback", "queue_notice"],
+  start_at_login: ["queue_notice"],
+  keep_sorted_by_kind: ["queue_notice"],
+  choose_download_folder: ["queue_notice"],
+  allow_usage_reports: ["queue_notice"],
+  keep_usage_reports: ["queue_notice"],
+  decline_usage_reports: ["queue_notice"],
+  turn_off_usage_reports: ["queue_notice"],
+  dismiss: ["signin", "device", "queue_notice"],
+  ask_for_language: ["device"],
+  send_report: ["feedback"],
+  send_feedback: ["queue_notice"],
+  not_now: ["queue_notice"],
+  star_on_github: ["queue_notice"],
   pick_folder: ["task"],
   sign_in: ["task", "signin"],
   sign_in_other_account: ["task", "signin"],
@@ -1875,12 +2109,14 @@ export const actionOn = {
   keep_unconverted: ["task"],
   test_encoder: ["queue"],
   restore_encoder: ["queue"],
-  update: ["queue"],
-  cancel_update: ["queue"],
-  restart_to_update: ["queue"],
+  update: ["queue", "queue_notice"],
+  cancel_update: ["queue", "queue_notice"],
+  restart_to_update: ["queue", "queue_notice"],
   download: ["link"],
   download_item: ["link", "add"],
   download_item_paused: ["add"],
+  download_one: ["add"],
+  download_one_paused: ["add"],
   choose_item: ["add"],
   keep_list: ["add"],
   download_list: ["link", "add"],
@@ -1888,14 +2124,16 @@ export const actionOn = {
   choose_list: ["add"],
   download_ask: ["link"],
   download_paused: ["link"],
-  release_notes: ["queue"],
-  preview_import: ["queue"],
-  start_fresh: ["queue", "import"],
-  choose_sites: ["queue"],
+  release_notes: ["queue", "queue_notice"],
+  preview_import: ["queue_notice"],
+  start_fresh: ["queue_notice", "import"],
+  bring_over_everything: ["queue_notice", "import"],
+  choose_sites: ["queue_notice"],
   use_browser: ["setting", "signin"],
   use_browser_profile: ["setting", "signin"],
-  pick_cookies_file: ["signin"],
-  use_cookies_file: ["signin"],
+  pick_cookies_file: ["task", "signin"],
+  use_cookies_file: ["task", "signin"],
+  sign_in_in_window: ["task", "signin"],
 } as const satisfies { readonly [K in keyof typeof actions]: ReadonlyArray<OnType> };
 
 // What `recognize` says of an input no downloader takes (plan.ts, InputPlan).
@@ -1908,13 +2146,18 @@ export const ignored = {
   // A link of a site Arroxy knows that no downloader takes, which an add
   // skips rather than making a task that can only fail.
   not_taken: c("site", "No downloader Arroxy has takes this link"),
+  // An action on a result whose choices change nothing of it.
+  nothing_to_change: c(
+    "choice",
+    "These choices leave the file as it is; pick other choices to change it",
+  ),
 };
 
 /**
  * The actions only a session of the core's own computer is offered: those
  * that set a tool's file, which that computer alone may, those that
- * point Arroxy at that computer's browser or a cookies file on it,
- * and Restart to update, which only the app there carries out (see docs/adr/0011-every-request-on-the-users-route.md).  The core leaves
+ * point Arroxy at that computer's browser, a cookies file or a result's
+ * file on it, Open, and Restart to update, which only the app there carries out (see docs/adr/0011-every-request-on-the-users-route.md).  The core leaves
  * each of them out of everything it sends any other device, wherever it
  * stands.
  */
@@ -1928,6 +2171,8 @@ export const ownComputerOnly: ReadonlySet<keyof typeof actions> = new Set([
   "pick_cookies_file",
   "use_cookies_file",
   "open_file",
+  "pick_result_file",
+  "use_this_file",
 ]);
 
 const IgnoredReason = reasonOf("IgnoredReason", [ignored]);
@@ -1945,6 +2190,9 @@ export const skips = {
   feedback_not_sent: e("The feedback wasn't sent; try again, after the minutes given if any", {
     minutes: Schema.Int,
   }),
+  // A vote for a language Arroxy has words for, by the rule that picks the
+  // language shown: `language`, the one it has, by its tag.
+  language_shipped: e("Arroxy has {language} words already", { language: OwnText }),
   // The import's question has its answer: it is asked once.
   import_answered: e("Old Arroxy's question already has its answer"),
   owned: e("Owned by {owner}", { owner: OwnText }), // `adopt` takes it
@@ -1972,13 +2220,27 @@ export const skips = {
   // Its message is its reason's, such as "Arroxy doesn't download from {site}".
   ignored_input: e("Not a link Arroxy downloads", { reason: IgnoredReason }),
   // An add's input leading to the same download as an earlier input of the
-  // same add: the skip's `of` ref is the task that makes the download, and
+  // same add: the skip's `copy` is the task that makes the download, and
   // `params.of` that task's input's index in the add's inputs.
   repeat: e("The same download as an earlier link", { of: Schema.optionalKey(Schema.Int) }),
+  // An add's link, a look-up its Download covers, or a write that would
+  // have a task start making it, whose item a task in Downloads already
+  // makes (`InputPlan.verdict`'s `in_downloads`): left out, or not written,
+  // unless the call says `again` (for a write, duplicates set to download
+  // again); the skip's `copy` is that task.
+  in_downloads: e("Already in Downloads"),
   // A value equal to the stored one is unchanged, never refused: writing
   // back what was read draws neither of these.
   start_fixed: e("A subscription's start never moves"),
   inputs_fixed: e("An add's inputs never change"),
+  // A change to a remake's choices outside packaging (a cut, audio only, a
+  // conversion, the folder, quality…): the sort of a remake was fixed when it
+  // was added, so it stays a remake and another action makes the other.
+  outcome_fixed: e("What a remake does to the file was fixed when it was added"),
+  // An add of a remake of a result, or a Retry of an ended one, while another
+  // remake of it hasn't ended: the second would work on the file the first
+  // replaces.
+  remake_underway: e("Another remake of this file hasn't ended yet"),
   ended: e("Already ended"),
   not_ended: e("Hasn't ended"), // `retry` on a task still running or waiting
   // An answer to a question whose prompts aren't known yet: its probe runs.
@@ -1986,6 +2248,25 @@ export const skips = {
   // The `list` intent on a task with no which-entries question open, or
   // an add's Download with no task left to answer.
   no_question: e("No question is open"),
+  // An add's Download of a live stream, which only a watch look-up plays:
+  // recording one comes in a later release, so nothing starts.
+  live_download_later: e("Downloading a live stream comes in a later version of Arroxy"),
+  // `play` of a task the session asked to play a moment ago.
+  play_too_soon: e("Asked to play this video a moment ago; try again in a moment"),
+  // `play` of a task that is no watch look-up this session holds.
+  play_not_watched: e("Arroxy plays only a video you opened in Explore; open it there to watch it"),
+  // A Download took the look-up, or it ended.
+  play_covered: e(
+    "This video went to Downloads or was closed, so it can't be played here; open it again to watch it",
+  ),
+  // The look-up failed.
+  play_lookup_failed: e("Looking this video up failed, so it can't be played"),
+  // The look-up's offer is a list's, not one video's.
+  play_not_a_video: e("This is a list, not one video, so it can't be played"),
+  // The offer has no format the downloader plays here.
+  play_no_format: e("Arroxy has no format of this video that it can play here"),
+  // The look-up has no offer yet, or its playback's step ended as it opened.
+  play_not_ready: e("The video isn't ready to play yet"),
   undo_expired: e("Too late to undo: the paste set aside is gone"),
   // A list's answer naming what it can't: the walk's listing, the list's
   // positions and what the answer keeps decide.
@@ -1994,18 +2275,22 @@ export const skips = {
       past_listing: "A range reaches past what is listed: list more first",
       range_reversed: "A range counts backwards, such as 3-1: write it as 1-3",
       positions_change: "This list's positions change at each listing: name entries by id",
-      not_shown: "It names an entry the question doesn't show",
       again_not_kept: "Download again names an entry the answer doesn't keep",
       again_list: "Download again names a list: name its entries",
     }).strict,
   }),
+  // A list's answer naming one entry both to leave out of the preselection
+  // and to also keep (`Pick`).
+  pick_both: e("The answer names an entry both to leave out and to also keep: name it once"),
   // A list's answer, Download the rest or an add's Download whose size
   // asks a yes (`Size`) and whose `sizeOk` slot holds none that covers it
   // (`SizeOk`), such as a yes to a size the list has since grown past: the
-  // size it would keep now, its `count` absent when nothing bounds it.
-  size_unconfirmed: e("It starts many downloads, or an unknown number: confirm it first", {
+  // size it would keep now, its `count` absent when nothing bounds it, and
+  // `paused`, whether what it adds waits paused (`Size`).
+  size_unconfirmed: e("It adds many downloads, or an unknown number: confirm it first", {
     count: Schema.optionalKey(Tallied),
     known: Schema.Boolean,
+    paused: Schema.Boolean,
   }),
   // An edit or an answer setting a value the item can't take: a part that
   // runs past the item's end (its length in ms), once the offer says it, or
@@ -2013,14 +2298,8 @@ export const skips = {
   part_past_end: e("The part runs past the end of the video", { duration: Duration }),
   // A part of an item whose formats, for a part it takes, are all ones with
   // no index of their pieces: a part is never fetched from the whole, so
-  // none can be made.  `no_index`: a single file with no fragments to find a
-  // time in; `unsupported`: a protocol or downloader that fetches no part.
-  no_part_format: e("No format of this video can be fetched in part: {reason}", {
-    reason: enumOf("NoPartReason", {
-      no_index: "The file has no index to find the bytes of a time in",
-      unsupported: "Its protocol or downloader doesn't fetch a part",
-    }).strict,
-  }),
+  // none can be made.
+  no_part_format: e("No format of this video can be fetched in part: {reason}", noPart),
   no_sound_track: e("A download with sound takes at least one sound track"),
   // Changed since the call's revision or its set's reach was read: skipped,
   // never applied over a change the caller didn't see.  An `atomic` call is
@@ -2059,19 +2338,52 @@ export const skips = {
   this_device_only: e("Set only on the computer Arroxy runs on: there, run {command}", {
     command: OwnText,
   }),
-  // The edit's `open` on a task whose file wasn't opened in its app, and
-  // why: `not_here` a client that isn't on the computer the core runs on,
+  // Find it on a result's file that it didn't relocate: `not_found`, no
+  // file in the folders Arroxy looks in matched it, and `candidates` are
+  // those only its name matched, which Arroxy never relocates on its own;
+  // `offline`, the volume the file or the picked file is on isn't
+  // mounted or stopped answering as it was read again; `folder_offline`, a look-in folder's volume didn't answer,
+  // so the file may be there, or, as it was read again just before it was
+  // taken, one that stopped answering; for the picked `file`, `unreadable` it
+  // couldn't be read or changed as it was read,
+  // `missing` nothing is there or a folder is, and `taken` another result
+  // records it, so removing one would take the other's file.  `path`: the
+  // file, as Arroxy recorded it.
+  not_located: e("{path} wasn't found: {why}", {
+    path: SiteText,
+    why: enumOf("NotLocated", {
+      not_found: "None of the folders Arroxy looks in holds it",
+      offline: "Its drive isn't connected",
+      folder_offline: "A folder Arroxy looks in didn't answer",
+      unreadable: "The picked file couldn't be read",
+      missing: "No file is at the picked path",
+      taken: "The picked file is another download's",
+    }).strict,
+    file: Schema.optionalKey(SiteText.annotateKey({ description: "The file the user picked" })),
+    candidates: Schema.optionalKey(
+      Schema.Array(SiteText).annotateKey({
+        description: "Files with its name, which may be it; none was relocated",
+      }),
+    ),
+  }),
+  // The edit's `open` on a task or a result whose file wasn't opened in its
+  // app, and why: `not_here` a client that isn't on the computer the core runs on,
   // `not_done` no finished download, `no_file` its file isn't where Arroxy
-  // put it, `refused` a path the computer doesn't look up, `shown` a kind
+  // put it, `offline` its drive isn't connected, `refused` a path the computer doesn't look up, `shown` a kind
   // that isn't only shown or played, so it was revealed in its folder instead,
-  // `failed` the computer's opener couldn't be started, or there is no display.
+  // `no_app` no app on the computer takes its kind, so it was revealed instead,
+  // `no_display` the computer has no display to open it on, as a server hasn't,
+  // `failed` the computer's opener couldn't be started.
   not_opened: e("Not opened: {why}", {
     why: enumOf("NotOpened", {
       not_here: "Only a client on the computer Arroxy runs on can open a file",
       not_done: "The download isn't finished",
       no_file: "Its file isn't there",
+      offline: "Its drive isn't connected",
       refused: "This computer won't open that path",
       shown: "It was shown in its folder instead",
+      no_app: "No app on this computer opens this kind of file, so its folder was shown",
+      no_display: "The computer Arroxy runs on has no screen to open it on",
       failed: "The computer's opener couldn't be started",
     }).strict,
   }),
@@ -2083,6 +2395,16 @@ export const skips = {
       not_executable: "It can't be run",
       relative: "It isn't a full path",
       no_ffprobe: "No ffprobe is beside it",
+    }).strict,
+  }),
+  // A write of the `cookies_file` setting naming a path that holds no file:
+  // `path`, as the write gave it, and `why`: `missing`, nothing is there, or
+  // `not_a_file`, something is, such as a folder, a FIFO or a device.
+  no_file_at: e("Arroxy can't read cookies from {path}: {why}", {
+    path: OwnText,
+    why: enumOf("NoFileAt", {
+      missing: "Nothing is there",
+      not_a_file: "It isn't a file",
     }).strict,
   }),
   want_in_batch: e("A managedBy batch never writes wants"),
@@ -2113,16 +2435,27 @@ export const problems = {
     { side: Schema.Int },
   ),
   not_the_verb_counted: e("Not the verb this reach counted"),
-  feedback_never_atomic: e("A feedback send is never atomic"),
-  import_never_atomic: e("An import answer is never atomic"),
-  open_never_atomic: e("An open is never atomic"),
+  feedback_never_atomic: e("Sending feedback can't be part of an all-or-nothing (atomic) change"),
+  vote_never_atomic: e(
+    "Sending a vote can't be part of an all-or-nothing (atomic) change; send it on its own",
+  ),
+  import_never_atomic: e(
+    "Answering the question about your earlier Arroxy can't be part of an all-or-nothing (atomic) change",
+  ),
+  open_never_atomic: e("Opening a file can't be part of an all-or-nothing (atomic) change"),
   would_delete: e("Deletes something that can't come back: use the delete tool"),
+  locate_never_atomic: e(
+    "Find it can't be part of an all-or-nothing (atomic) change: the place it records for a file can't be undone",
+  ),
   named_twice: e("Named twice"),
   not_with_own_profile: e(
     "A task goes back to its add's profile or takes one of its own, not both",
   ),
   counts_take_no_sort_or_page: e("Counts take no sort or page"),
   not_a_page_given: e("Not a page this set gave out"),
+  not_found: e("No such record"),
+  not_a_video_page: e("Arroxy reads comments of a video's page only"),
+  no_site_reader: e("Arroxy has no search of this site"),
   built_in_group_key: e("Keys that start with {prefix} are Arroxy's starting groups", {
     prefix: OwnText,
   }),
@@ -2130,6 +2463,8 @@ export const problems = {
     prefix: OwnText,
   }),
   inherit_needs_built_in_value: e("inherit gives way only to a value the built-in profile sets"),
+  // `none` is one download's own: an add of several links has none.
+  none_one_link: e("none turns a choice off for one link's download, not an add of several"),
   ...whys,
   // Keys the contract takes for a global shortcut that the core's own OS
   // keeps, refused for the core's own device.
@@ -2164,6 +2499,9 @@ export const reasons = {
   not_honored: c("choice", "No downloader honors it for this item"),
   // Known to this core, not acted on yet: no value, so no client shows one.
   not_built: c("choice", "Not built in this core yet"),
+  // An action's folder and library type, the core's from the file it acts
+  // on, so its copy lands beside that file.
+  beside_source: c("choice", "Beside the file it is made from"),
   // A question about a kind the link has no part of (questions.ts, `missing`).
   kind_missing: c("choice", "This link has no {kind}", { kind: Kind.strict }),
 };
@@ -2240,6 +2578,7 @@ export const FixedWhy = enumOf("FixedWhy", {
   started: "Its step has started",
   downloaded_part: "The downloaded part holds it; Start over changes it",
   delivered: "Delivered; Download again changes it",
+  outcome: "A remake's outcome was fixed when it was added; another action makes another",
 });
 export const editability = {
   changes_now: e("Changes now"),

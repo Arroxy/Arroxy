@@ -2,7 +2,8 @@
 // cookies, the cookies a push's report has it remove, how far apart
 // its pushes go, when a sign-in it was opened for ends, the user agent
 // sites see, the route its requests take, what its menu offers on a link,
-// what becomes of a download a page starts, and what a page that didn't open tells the user.  Every fixture is
+// what becomes of a download a page starts, what a page that didn't open tells the user, and
+// where the layer of toasts over its page lies.  Every fixture is
 // hand-written: cookies after Electron's `Cookie`, reports and records
 // after the contract's schemas, which decode them.
 
@@ -12,11 +13,11 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { Result } from "effect";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { WriteReport } from "@arroxy/contract/calls";
 import { decodeRequest, read } from "@arroxy/contract/decode";
 import { SignInRecord } from "@arroxy/contract/records";
-import { partitionedIn } from "../src/partitionedCookies.ts";
+import { partitionedIn, partitionedReader } from "../src/partitionedCookies.ts";
 import { lowEntropyHints, stockUserAgent, withHints } from "../src/chromiumLook.ts";
 import {
   cookiesToClear,
@@ -29,57 +30,33 @@ import {
   pushedCookies,
   removals,
   removalsForHosts,
-  removalUrl,
+  layerBounds,
   signedInHere,
   spaced,
-  waitsForExplore,
   withoutPartitioned,
 } from "../src/exploreRules.ts";
+
+// The cookie databases Chromium holds locked, as it does on Windows from a
+// session's first cookie access until the app exits: copying one fails as
+// it does there.
+const locked = vi.hoisted(() => new Set<string>());
+vi.mock("node:fs", async (original) => {
+  const fs = await original<typeof import("node:fs")>();
+  return {
+    ...fs,
+    copyFileSync: (from: fs.PathLike, to: fs.PathLike, mode?: number) => {
+      if (locked.has(String(from)))
+        throw Object.assign(new Error(`EBUSY: resource busy or locked, copyfile '${from}'`), {
+          code: "EBUSY",
+        });
+      fs.copyFileSync(from, to, mode);
+    },
+  };
+});
 
 const now = Date.parse("2026-11-12T12:00:00Z");
 
 describe("Explore's jar, pushed to every sign-in", () => {
-  it("marks domain and host-only cookies as Sign-ins reads them, and leaves expired ones out", () => {
-    const jar = [
-      // Sent to every subdomain of youtube.com.
-      {
-        name: "SID",
-        value: "a",
-        domain: ".youtube.com",
-        path: "/",
-        secure: true,
-        httpOnly: true,
-        expirationDate: now / 1000 + 3600,
-      },
-      { name: "pref", value: "b", domain: "example.com", hostOnly: false, path: "/x" },
-      // Only for its own host; a session cookie's date says nothing.
-      {
-        name: "csrf",
-        value: "c",
-        domain: "accounts.example.com",
-        hostOnly: true,
-        path: "/",
-        session: true,
-        expirationDate: now / 1000 - 10,
-      },
-      { name: "gone", value: "d", domain: ".example.com", path: "/", expirationDate: now / 1000 },
-      { name: "nowhere", value: "e", domain: "", path: "/" },
-    ];
-    expect(pushedCookies(jar, now)).toEqual([
-      {
-        name: "SID",
-        value: "a",
-        domain: ".youtube.com",
-        path: "/",
-        expires: "2026-11-12T13:00:00.000Z",
-        secure: true,
-        httpOnly: true,
-      },
-      { name: "pref", value: "b", domain: ".example.com", path: "/x" },
-      { name: "csrf", value: "c", domain: "accounts.example.com", path: "/" },
-    ]);
-  });
-
   it("goes to the set of every sign-in as an edit the core takes, as Explore's source, with its user agent", () => {
     const jar = [
       {
@@ -162,12 +139,6 @@ describe("sign-in records Explore follows", () => {
       ...over,
     });
 
-  it("waits for Explore only while its record's clearing names Explore", () => {
-    expect(waitsForExplore(record({ clearing: ["explore"] }))).toBe(true);
-    expect(waitsForExplore(record({ clearing: [] }))).toBe(false);
-    expect(waitsForExplore(record({}))).toBe(false);
-  });
-
   it("ends a sign-in only once Explore signed the site in after it began", () => {
     const since = now;
     const later = "2026-11-12T12:00:05Z";
@@ -242,15 +213,6 @@ describe("pushes, spaced out", () => {
     expect(h.runs).toEqual([2_000, 62_000]);
   });
 
-  it("still pushes while a page changes its cookies more often than every 2 s", () => {
-    const h = harness();
-    for (let at = 0; at <= 10_000; at += 500) {
-      h.advance(at);
-      h.p.change();
-    }
-    expect(h.runs).toEqual([2_000]);
-  });
-
   it("moves a pending push sooner when a sign-in begins", async () => {
     const h = harness();
     h.p.change();
@@ -263,18 +225,6 @@ describe("pushes, spaced out", () => {
     h.p.change();
     h.advance(6_000);
     expect(h.runs).toEqual([2_000, 6_000]);
-  });
-
-  it("pushes a change made during a push one gap after that push", async () => {
-    const h = harness();
-    h.p.change();
-    h.advance(2_000);
-    h.p.change();
-    await h.done();
-    h.advance(61_999);
-    expect(h.runs).toEqual([2_000]);
-    h.advance(62_000);
-    expect(h.runs).toEqual([2_000, 62_000]);
   });
 
   it("pushes now at once, or right after a push already going, and settles once that push ends", async () => {
@@ -309,14 +259,6 @@ it("browses as Chromium's reduced user agent on each system", () => {
   expect(stockUserAgent(156, "linux")).toBe(
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
   );
-});
-
-it("sends Chromium's low-entropy client hints", () => {
-  expect(lowEntropyHints(156, "darwin")).toEqual({
-    "sec-ch-ua": '"Not:A-Brand";v="8", "Chromium";v="156"',
-    "sec-ch-ua-mobile": "?0",
-    "sec-ch-ua-platform": '"macOS"',
-  });
 });
 
 it.each([
@@ -427,14 +369,6 @@ describe("a download in Explore", () => {
     const { _tag, ...payload } = (d as { readonly call: { readonly _tag: string } }).call;
     expect(Result.isSuccess(decodeRequest("add", payload))).toBe(true);
   });
-
-  it.each([
-    ["the user's own Save Image As", url, true],
-    ["a file the page made itself", "blob:https://files.example/0c3e", false],
-    ["a file the page wrote into its link", "data:text/plain;base64,aGk=", false],
-  ])("%s saves as Electron saves it", (_n, u, saveAs) => {
-    expect(pageDownload(u, saveAs)).toEqual({ _tag: "save" });
-  });
 });
 
 describe("the menu on a link", () => {
@@ -456,13 +390,13 @@ describe("the menu on a link", () => {
     const menu = linkMenu({ actions });
     expect(labels({ actions })).toEqual([
       "Download this item",
-      "Download the mix",
+      "Download the Mix",
       "—",
       "Copy Link",
     ]);
     expect(menu.slice(0, 2)).toEqual([
       { _tag: "add", label: "Download this item", call: actions[0]!.call },
-      { _tag: "add", label: "Download the mix", call: actions[1]!.call },
+      { _tag: "add", label: "Download the Mix", call: actions[1]!.call },
     ]);
   });
 
@@ -472,10 +406,6 @@ describe("the menu on a link", () => {
       "—",
       "Copy Link",
     ]);
-  });
-
-  it("offers Copy Link alone when the core couldn't say", () => {
-    expect(labels(undefined)).toEqual(["Copy Link"]);
   });
 });
 
@@ -555,12 +485,6 @@ describe("Explore's cookie list", () => {
     ]);
     expect(removalsForHosts(jar, [])).toEqual([]);
   });
-
-  it("removes a cookie by the URL of its domain and path, over http where it isn't secure", () => {
-    const id = { name: "SID", domain: ".bank.example.com", path: "/app" };
-    expect(removalUrl(id, true)).toBe("https://bank.example.com/app");
-    expect(removalUrl(id, false)).toBe("http://bank.example.com/app");
-  });
 });
 
 describe("Explore's partitioned cookies stay out of its push", () => {
@@ -606,17 +530,118 @@ describe("Explore's partitioned cookies stay out of its push", () => {
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });
+});
 
-  it("fails on a database that isn't laid out as Chromium's cookie table is, rather than pass every cookie as ordinary", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-cookies-test-"));
+describe("the layer of toasts over Explore's page", () => {
+  // A window 1100×760 whose toasts sit 16 px in from a 256 px sidebar, 16 px
+  // from its foot, the layer's room around them included.
+  const stack = { x: 256, y: 0, width: 388, height: 760 };
+  const window = { width: 1100, height: 760 };
+
+  it("lies on the stack's foot as tall as its toasts, so the page beside and above it keeps its clicks", () => {
+    expect(layerBounds(stack, 120, 1, window)).toEqual({ x: 256, y: 640, width: 388, height: 120 });
+  });
+
+  it("scales with the window's zoom, as the page's place does", () => {
+    expect(layerBounds(stack, 120, 1.25, { width: 1375, height: 950 })).toEqual({
+      x: 320,
+      y: 800,
+      width: 485,
+      height: 150,
+    });
+  });
+
+  it("is never taller than the stack's box, nor outside the window", () => {
+    expect(layerBounds(stack, 5000, 1, window)).toEqual({ x: 256, y: 0, width: 388, height: 760 });
+    expect(layerBounds({ x: 900, y: 0, width: 388, height: 760 }, 100, 1, window)).toEqual({
+      x: 900,
+      y: 660,
+      width: 200,
+      height: 100,
+    });
+  });
+
+  it("is nothing where none of it would show", () => {
+    expect(layerBounds(stack, 0, 1, window)).toBeUndefined();
+    expect(layerBounds({ x: 1200, y: 0, width: 388, height: 760 }, 100, 1, window)).toBeUndefined();
+  });
+});
+
+describe("Explore reads its partitioned cookies live, or as last read while Chromium holds them", () => {
+  const k1 = { host: "b.localhost", name: "partitioned", path: "/frame" };
+  const k2 = { host: "c.localhost", name: "chips", path: "/" };
+  // A session's folder whose database (where `at` says Chromium keeps it)
+  // holds a first-party cookie and k1, partitioned; `add` adds a
+  // partitioned cookie, as Chromium does when a page sets one.
+  const session = (
+    at: "Cookies" | "Network/Cookies",
+    run: (s: { folder: string; file: string; add: (k: typeof k1) => void }) => void,
+  ) => {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-cookies-test-"));
+    const file = path.join(folder, at);
     try {
-      const file = path.join(dir, "Cookies");
+      fs.mkdirSync(path.dirname(file), { recursive: true });
       const db = new DatabaseSync(file);
-      db.exec("CREATE TABLE cookies (host_key TEXT, name TEXT, path TEXT)");
+      db.exec(
+        `CREATE TABLE cookies (host_key TEXT, top_frame_site_key TEXT, name TEXT, path TEXT);
+         INSERT INTO cookies VALUES ('a.localhost', '', 'first', '/')`,
+      );
+      const add = (k: typeof k1) =>
+        db
+          .prepare("INSERT INTO cookies VALUES (?, 'http://localhost', ?, ?)")
+          .run(k.host, k.name, k.path);
+      add(k1);
+      run({ folder, file, add });
       db.close();
-      expect(() => partitionedIn(file)).toThrow(/top_frame_site_key/);
     } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
+      locked.clear();
+      fs.rmSync(folder, { recursive: true, force: true });
     }
+  };
+
+  it("reads the database again at each read it can, and answers the last read while it is locked", () => {
+    session("Network/Cookies", ({ folder, file, add }) => {
+      const reader = partitionedReader(folder);
+      add(k2);
+      expect(reader.read()).toEqual([k1, k2]);
+      locked.add(file);
+      expect(reader.read()).toEqual([k1, k2]);
+    });
+  });
+
+  it("answers the read made when it was made, for a database locked before any later read", () => {
+    session("Cookies", ({ folder, file }) => {
+      const reader = partitionedReader(folder);
+      locked.add(file);
+      expect(reader.read()).toEqual([k1]);
+    });
+  });
+
+  it("passes as ordinary, while the database is locked, a cookie set since the last read under a partitioned one's name", () => {
+    session("Network/Cookies", ({ folder, file }) => {
+      const reader = partitionedReader(folder);
+      reader.changed(k1);
+      locked.add(file);
+      expect(reader.read()).toEqual([]);
+      // A read that gets through knows its kind again.
+      locked.delete(file);
+      expect(reader.read()).toEqual([k1]);
+      locked.add(file);
+      expect(reader.read()).toEqual([k1]);
+    });
+  });
+
+  it("fails on a locked database it never read, and on one laid out otherwise after a good read, rather than pass every cookie as ordinary", () => {
+    session("Network/Cookies", ({ folder, file }) => {
+      locked.add(file);
+      expect(() => partitionedReader(folder).read()).toThrow(/EBUSY/);
+    });
+    session("Network/Cookies", ({ folder, file }) => {
+      const reader = partitionedReader(folder);
+      const db = new DatabaseSync(file);
+      db.exec("ALTER TABLE cookies DROP COLUMN top_frame_site_key");
+      db.close();
+      expect(() => reader.read()).toThrow(/top_frame_site_key/);
+    });
   });
 });

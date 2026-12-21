@@ -1,0 +1,135 @@
+# Every screens test on next: the queue's run runs only those its stack
+# calls for (scripts/queue/screens.ts), so a break in a screen no change of
+# the stack touched lands, and this run finds it.  It gates no landing: none
+# of `pnpm ci-wait`, `pnpm land`'s gate and check.yml's `prior` reads its
+# runs.  The release gate's step 1 does: a candidate needs a green run of
+# it at its commit on Linux and Windows, which `pnpm gate step1` dispatches
+# (scripts/gate/judge.ts reads each job's verdict).  Its verdict goes on the commit it ran, with the
+# landings from the last green run to the first red one when red, and
+# `pnpm land --status` shows it (scripts/screens-run.ts).  No retries: a red
+# is a red.
+# Hourly, Linux when next moved since its last run, on `docker`, the Linux
+# runner branches' pre-checks take, never the queue's (check.yml's plan),
+# and only while no queue run is going, unless Linux last ran three hours
+# ago (scripts/screens-run.ts, `yieldsToQueue`);
+# nightly, Windows too, on `windows-hunt`, the Windows VM the queue's suite
+# doesn't need, though its journeys and runs of a test alone may then wait
+# (screens-run.ts, `NIGHT_HOUR`).  The clock dispatches on
+# next. A manual run or the release gate can still ask for any commit.
+on:
+  workflow_dispatch:
+    inputs:
+      system:
+        description: "Where to run every screens test (timer follows the hourly and nightly rules)"
+        type: choice
+        options: [linux, windows, both, timer]
+        default: linux
+jobs:
+  # On `queue`, as check.yml's plan, which three Linux runners have, so it
+  # starts within the hour it was fired in: the hour decides Windows.  It
+  # takes seconds.
+  plan:
+    runs-on: queue
+    timeout-minutes: 5
+    outputs:
+      include: ${{ steps.plan.outputs.include }}
+      run: ${{ steps.plan.outputs.run }}
+    steps:
+      - name: checkout
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q src
+          git -C src remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git -C src -c http.extraHeader="Authorization: Basic $(printf 'x:%s' "$TOKEN" | base64 | tr -d '\n')" \
+            fetch -q --depth 1 origin "$GITHUB_SHA"
+          git -C src checkout -q --detach FETCH_HEAD
+      - name: plan
+        id: plan
+        working-directory: src
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SYSTEM: ${{ inputs.system }}
+        # A tick from screens-clock.yml is a dispatch to Forgejo. To the
+        # planner it is a schedule, which respects prior verdicts and yields
+        # to the queue. Explicit platform requests always run.
+        run: |
+          if [ "$SYSTEM" = timer ]; then export GITHUB_EVENT_NAME=schedule; fi
+          node scripts/screens-run.ts plan
+  screens:
+    needs: plan
+    # A run with nothing to do still has one row, as an empty matrix can't
+    # be expanded: the job is skipped on a `docker` runner.
+    if: ${{ needs.plan.outputs.run == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.include) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ matrix.timeout }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # As check.yml: the commit itself, bytes as the repository holds them.
+      - name: checkout
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q src
+          git -C src config core.autocrlf false
+          git -C src remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git -C src -c http.extraHeader="Authorization: Basic $(printf 'x:%s' "$TOKEN" | base64 | tr -d '\n')" \
+            fetch -q --depth 1 origin "$GITHUB_SHA"
+          git -C src checkout -q --detach FETCH_HEAD
+      # As check.yml's: on Windows the daemon runs on Electron's executable in
+      # Node mode, as the app runs it.
+      - name: install and tools cache
+        id: prepare
+        working-directory: src
+        run: |
+          bash scripts/ci-prepare.sh "${RUNNER_TEMP:-/tmp}/arroxy-tools" 2>&1 |
+            tee "${RUNNER_TEMP:-/tmp}/prepare.log"
+          rm "${RUNNER_TEMP:-/tmp}/prepare.log"
+          [ "${{ startsWith(matrix.job, 'screens linux') }}" = true ] ||
+            echo "ARROXY_BLACKBOX_RUNTIME=$(cd packages/shell && node -p 'require("electron")')" >> "$GITHUB_ENV"
+      - name: screens
+        timeout-minutes: ${{ matrix.within }}
+        working-directory: src
+        run: |
+          echo "screens" >> "${RUNNER_TEMP:-/tmp}/checks-ran"
+          pnpm exec vitest run --project screens 2>&1 | tee "${RUNNER_TEMP:-/tmp}/screens.log"
+          mv "${RUNNER_TEMP:-/tmp}/screens.log" "${RUNNER_TEMP:-/tmp}/screens.passed.log"
+      # As check.yml's: a job that checked nothing must not pass.
+      - name: every check ran
+        run: |
+          list="${RUNNER_TEMP:-/tmp}/checks-ran"
+          touch "$list"
+          ran=$(wc -l < "$list" | tr -d ' ')
+          if [ "$ran" != 1 ]; then
+            { echo "This job ran $ran checks, not 1:" && cat "$list"; } |
+              tee "${RUNNER_TEMP:-/tmp}/checks-ran.log"
+            exit 1
+          fi
+      # The failures and the tests past 40% of their budget, as check.yml's
+      # report records them; then the verdict, with the blame of a red.
+      - name: report
+        if: ${{ !cancelled() }}
+        working-directory: src
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          JOB_STATUS: ${{ job.status }}
+          JOB_NAME: ${{ matrix.job }}
+        run: |
+          node scripts/ci-gate.ts report "${RUNNER_TEMP:-/tmp}/prepare.log" \
+            "${RUNNER_TEMP:-/tmp}/screens.log" "${RUNNER_TEMP:-/tmp}/checks-ran.log" || true
+          node scripts/screens-run.ts verdict "${RUNNER_TEMP:-/tmp}/screens.log"
+      - name: evidence
+        if: ${{ failure() }}
+        working-directory: src
+        env:
+          JOB_NAME: ${{ matrix.job }}
+        run: |
+          node scripts/ci-evidence.ts upload "$JOB_NAME" \
+            "${RUNNER_TEMP:-/tmp}/prepare.log" "${RUNNER_TEMP:-/tmp}/screens.log" \
+            "${RUNNER_TEMP:-/tmp}/checks-ran.log"

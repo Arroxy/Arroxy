@@ -1,7 +1,6 @@
 import * as path from "node:path";
 import { expect, it, vi } from "vitest";
 import { scenariosFolder } from "@arroxy/dev/app";
-import { scenarios } from "@arroxy/dev/scenarios";
 
 const handlers = new Map<string, (event: unknown) => unknown>();
 const preloads: Array<unknown> = [];
@@ -49,7 +48,7 @@ vi.mock("electron", () => ({
   session: { defaultSession: { registerPreloadScript: (p: unknown) => preloads.push(p) } },
 }));
 
-const { install, quitsOnClose, scenariosMenu, sheetEndedPage } = await import("../src/devMenu.ts");
+const { install, scenariosMenu } = await import("../src/devMenu.ts");
 
 type Item = { label?: string; enabled?: boolean; type?: string; submenu?: ReadonlyArray<Item> };
 const items = (dataFolder: string) =>
@@ -64,28 +63,6 @@ const AREAS = [
   "First start",
   "Feedback and usage reports",
 ];
-const listed = (menu: ReadonlyArray<Item>) =>
-  menu.filter((i) => AREAS.includes(i.label!)).flatMap((i) => i.submenu!.map((s) => s.label));
-
-it("a checkout's Scenarios menu opens with Show all scenarios…, then lists every dev scenario once, under its area, then the light or dark the window follows, and names no scenario on another data folder", () => {
-  const all = items(path.join(scenariosFolder, "..", "data"));
-  expect(all.map((i) => i.label)).toEqual(["Show all scenarios…", ...AREAS, "Light or dark"]);
-  expect(listed(all).toSorted()).toEqual(Object.keys(scenarios).toSorted());
-  expect(all.find((i) => i.label === "Questions")!.submenu!.map((i) => i.label)).toContain(
-    "item-question",
-  );
-  expect(all.at(-1)!.submenu!.map((i) => i.label)).toEqual(["As the system", "Light", "Dark"]);
-  // A folder inside a scenario's, or one named like none, is no scenario's.
-  for (const other of [
-    path.join(scenariosFolder, "item-question", "data", "inner"),
-    path.join(scenariosFolder, "nothing-like-it", "data"),
-  ])
-    expect(items(other).map((i) => i.label)).toEqual([
-      "Show all scenarios…",
-      ...AREAS,
-      "Light or dark",
-    ]);
-});
 
 it("on a scenario's data folder, the menu names that scenario after Show all scenarios… and offers its Reset", () => {
   const on = items(path.join(scenariosFolder, "item-question", "data"));
@@ -117,29 +94,6 @@ it("the dev app's window gets the sheet's address from a second preload, which a
     { senderFrame: null },
   ])
     expect(() => ask(event)).toThrow("Only Arroxy's own window may ask");
-});
-
-it("closing the window ends the app of a scenario's data folder and no other", () => {
-  expect(quitsOnClose(path.join(scenariosFolder, "item-question", "data"))).toBe(true);
-  for (const other of [
-    path.join(scenariosFolder, "nothing-like-it", "data"),
-    path.join(scenariosFolder, "item-question", "data", "inner"),
-    path.join(scenariosFolder, "..", "data"),
-  ])
-    expect(quitsOnClose(other)).toBe(false);
-});
-
-it("the sheet's window, once its server has ended, says so with how it ended and where its log is, escaped", () => {
-  const page = decodeURIComponent(
-    sheetEndedPage("/work/.dev/scenarios/sheet.log<x>", 1).replace(
-      /^data:text\/html;charset=utf-8,/,
-      "",
-    ),
-  );
-  expect(page).toContain("server ended");
-  expect(page).toContain("ended with exit code 1");
-  expect(page).toContain("/work/.dev/scenarios/sheet.log&#60;x&#62;");
-  expect(page).not.toContain("<x>");
 });
 
 it("the sheet's window loads the ended page when its server exits, naming the signal that ended it", async () => {

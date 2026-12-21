@@ -1,30 +1,8 @@
 import { Effect, Fiber } from "effect";
 import { TestClock } from "effect/testing";
 import { expect, it } from "vitest";
+import { speak, spoken } from "../src/say.ts";
 import { quitLosses } from "../src/stopLosses.ts";
-
-// Hand-written, modeled on the contract's `ifStopped` catalog (codes.ts):
-// `running` and `live_gap` also cost an update's restart, `checks_stop` doesn't.
-const queue = {
-  ifStopped: [
-    { code: "running", message: "2 downloads stop and resume at the next start", onUpdate: true },
-    {
-      code: "checks_stop",
-      message: "1 subscriptions stop being checked until Arroxy runs again",
-      onUpdate: false,
-    },
-  ],
-} as never;
-
-it("a Quit lists every loss, and one that installs an update lists only those the core marks onUpdate", async () => {
-  expect(await Effect.runPromise(quitLosses(Effect.succeed(queue), false))).toEqual([
-    "2 downloads stop and resume at the next start",
-    "1 subscriptions stop being checked until Arroxy runs again",
-  ]);
-  expect(await Effect.runPromise(quitLosses(Effect.succeed(queue), true))).toEqual([
-    "2 downloads stop and resume at the next start",
-  ]);
-});
 
 it("a core that can't be reached has nothing a drain would lose, and one too busy to answer in 2 seconds may be cut short", async () => {
   expect(await Effect.runPromise(quitLosses(Effect.fail("unreachable"), false))).toEqual([]);
@@ -36,4 +14,43 @@ it("a core that can't be reached has nothing a drain would lose, and one too bus
     }).pipe(Effect.provide(TestClock.layer())),
   );
   expect(busy).toEqual(["Downloads may stop and resume at the next start"]);
+});
+
+// A loss as the core sends it: its code and count, and the contract's
+// English, which reads "1 downloads" and is English in every language.
+const loss = (code: string, count: number, english: string, onUpdate: boolean) => ({
+  code,
+  params: { count },
+  message: english.replace("{count}", String(count)),
+  onUpdate,
+});
+const queue = Effect.succeed({
+  ifStopped: [
+    loss("running", 1, "{count} downloads stop and resume at the next start", true),
+    loss(
+      "checks_stop",
+      2,
+      "{count} subscriptions stop being checked until Arroxy runs again",
+      false,
+    ),
+  ],
+} as never);
+
+it("a Quit words what it costs in the app's language, one download as one, and a Quit that installs an update shows only what the core marks for it", async () => {
+  expect(await Effect.runPromise(quitLosses(queue, false))).toEqual([
+    "1 download stops and resumes at the next start",
+    "2 subscriptions stop being checked until Arroxy runs again",
+  ]);
+  expect(await Effect.runPromise(quitLosses(queue, true))).toEqual([
+    "1 download stops and resumes at the next start",
+  ]);
+  const was = spoken();
+  speak("de", []);
+  try {
+    expect(await Effect.runPromise(quitLosses(queue, true))).toEqual([
+      "1 Download wird gestoppt und beim nächsten Start fortgesetzt",
+    ]);
+  } finally {
+    speak(was, []);
+  }
 });

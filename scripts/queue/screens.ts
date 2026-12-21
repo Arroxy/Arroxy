@@ -19,7 +19,7 @@
 // as showing every screen, so a missing line costs time, never a check; a
 // test holds every file to having one.
 
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, posix, sep } from "node:path";
 
 /** Where the screens test files are, from the checkout's root. */
@@ -45,6 +45,7 @@ export const SHARED_WINDOW_CODE: ReadonlyArray<string> = [
   "packages/renderer/src/",
   "packages/renderer/dev/",
   "packages/renderer/index.html",
+  "packages/renderer/toasts.html",
   "packages/renderer/package.json",
   "packages/renderer/vite.config.ts",
   "packages/client/src/",
@@ -83,7 +84,7 @@ export const screenFolderOf = (path: string): string | undefined =>
 export const STRINGS = "strings";
 
 /** What `path` is shown as: its screen folder's name, `STRINGS` for the window's strings, else undefined. */
-const shownAs = (path: string): string | undefined =>
+export const shownAs = (path: string): string | undefined =>
   screenFolderOf(path) ?? (path.startsWith("packages/renderer/src/locales/") ? STRINGS : undefined);
 
 /** What a screens test file shows: the screen folders it names (and `STRINGS`), or every screen. */
@@ -102,18 +103,19 @@ export const showsOf = (text: string): Shows => {
   return said.split(",").map((s) => s.trim());
 };
 
-/** Each screens test file in `folder`'s checkout, as a path from its root, with what it shows. */
+/**
+ * Each screens test file in `folder`'s checkout, as a path from its root, with what it shows.
+ * A screens journey on the real tools (`*.tools.test.ts`) is a real-tools test, which the
+ * real-tool pre-check and the journeys jobs take, never the screens job.
+ */
 export const readShows = (folder: string): ReadonlyMap<string, Shows> =>
-  new Map(
-    readdirSync(join(folder, SCREENS_TESTS), { recursive: true, encoding: "utf8" })
-      .filter((f) => f.endsWith(".test.ts"))
-      .map((f) => f.split(sep).join(posix.sep))
-      .toSorted()
-      .map((f) => [
-        posix.join(SCREENS_TESTS, f),
-        showsOf(readFileSync(join(folder, SCREENS_TESTS, f), "utf8")),
-      ]),
-  );
+  new Map(testFilesIn(folder).map((f) => [f, showsOf(readFileSync(join(folder, f), "utf8"))]));
+
+const testFilesIn = (folder: string): ReadonlyArray<string> =>
+  readdirSync(join(folder, SCREENS_TESTS), { recursive: true, encoding: "utf8" })
+    .filter((f) => f.endsWith(".test.ts") && !f.endsWith(".tools.test.ts"))
+    .map((f) => posix.join(SCREENS_TESTS, f.split(sep).join(posix.sep)))
+    .toSorted();
 
 /** The screens test files a change calls for, and why, in a line for a run's log. */
 export interface ScreensChoice {
@@ -168,3 +170,161 @@ const listed = (paths: ReadonlyArray<string>) =>
   paths.length <= 3
     ? paths.join(", ")
     : `${paths.slice(0, 3).join(", ")} and ${paths.length - 3} more`;
+
+/**
+ * How much of the queue's screens work the rest of the suite is, which its
+ * suite job runs beside its share of the screens tests: the share of every
+ * screens file's weight (`weightIn`) that job starts with (`shardsOf`).  A
+ * green run's suite jobs (2026-12-13): on Linux, the source checks and the
+ * suite but the screens took about 5 minutes against 23 for every screens
+ * test; on Windows, 7 against 18.  Weight stands for time, so the same
+ * share holds for it.
+ */
+export const SUITE_SHARE = 0.3;
+
+// Block comments and whole-line `//` comments, which may quote an import.
+const COMMENTS = /\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm;
+// A module a file runs by a relative path: `import … from "./x"`, `import "./x"`,
+// `export … from "./x"` (not `import type`, which runs nothing) and `import("./x")`.
+const RELATIVE_IMPORT =
+  /^\s*(?:import|export)\s+(?!type\b)(?:[^"';]*?\sfrom\s*)?["'](\.{1,2}\/[^"']+)["']|\bimport\(\s*["'](\.{1,2}\/[^"']+)["']\s*\)/gm;
+
+/**
+ * What each screens test file of `folder`'s checkout weighs, as `shardsOf`
+ * reads it, a stand-in for its time: its size in bytes, and that of each
+ * module of the screens test folder it imports, directly or through others,
+ * that fewer than half the screens test files reach.  A file whose journeys
+ * live in a module it shares with a few others, such as one pseudo-locale
+ * walk's sixth, runs that module's code, so it weighs as much as the
+ * module; the journey harness, which nearly every file runs, would add the
+ * same to each and tell none apart.  Against per-file times from a local
+ * run of every screens file (2026-12-14), this weight correlates at 0.95
+ * (0.88 by rank), where size alone does at 0.84 (0.42 by rank), and its
+ * split ends both jobs within 3% of an even one.  Each file's time in the
+ * queue's own earlier runs would be truer, but no run keeps it where a
+ * later job can read it: a job's headroom status (headroom.ts) names only
+ * its tests past 40% of their limit, and only a red job keeps its logs.
+ *
+ * An import resolves as the bundler does: the path itself, with `.ts` or
+ * `.tsx`, or a folder's `index.ts` or `index.tsx`; a folder with no index,
+ * or a path outside the screens test folder, counts nothing.  Throws, on its
+ * first call, when a file can't be read or an import inside the folder
+ * resolves to nothing.  Every job of a run reads the same commit, so each
+ * weighs every file alike.
+ */
+export const weightIn = (folder: string): ((file: string) => number) => {
+  let weights: ReadonlyMap<string, number> | undefined;
+  const isFile = (path: string) => {
+    try {
+      return statSync(join(folder, path)).isFile();
+    } catch {
+      return false;
+    }
+  };
+  const resolve = (from: string, spec: string): string | undefined => {
+    const path = posix.join(posix.dirname(from), spec);
+    if (!path.startsWith(`${SCREENS_TESTS}/`)) return undefined;
+    const found = [path, `${path}.ts`, `${path}.tsx`, `${path}/index.ts`, `${path}/index.tsx`].find(
+      isFile,
+    );
+    if (found !== undefined) return found;
+    if (existsSync(join(folder, path))) return undefined;
+    throw new Error(`${from} imports ${spec}, which isn't there`);
+  };
+  const importsOf = (file: string): ReadonlyArray<string> =>
+    [...readFileSync(join(folder, file), "utf8").replace(COMMENTS, "").matchAll(RELATIVE_IMPORT)]
+      .map((m) => resolve(file, m[1] ?? m[2] ?? ""))
+      .filter((m) => m !== undefined);
+  const weigh = (): ReadonlyMap<string, number> => {
+    const files = testFilesIn(folder);
+    const imports = new Map<string, ReadonlyArray<string>>();
+    const reached = new Map(
+      files.map((file) => {
+        const seen = new Set([file]);
+        for (const f of seen) {
+          if (!imports.has(f)) imports.set(f, importsOf(f));
+          for (const m of imports.get(f) ?? []) seen.add(m);
+        }
+        return [file, seen] as const;
+      }),
+    );
+    const reachers = new Map<string, number>();
+    for (const seen of reached.values())
+      for (const m of seen) reachers.set(m, (reachers.get(m) ?? 0) + 1);
+    const size = (f: string) => statSync(join(folder, f)).size;
+    return new Map(
+      [...reached].map(([file, seen]) => [
+        file,
+        [...seen]
+          .filter((m) => m === file || (reachers.get(m) ?? 0) < files.length / 2)
+          .reduce((t, m) => t + size(m), 0),
+      ]),
+    );
+  };
+  return (file) => {
+    weights ??= weigh();
+    const w = weights.get(file);
+    if (w === undefined) throw new Error(`${file} is no screens test file`);
+    return w;
+  };
+};
+
+/**
+ * `files`, the screens test files a run calls for, split between its two
+ * jobs that run them: `a`, the suite's own job, and `b`, the one that runs
+ * only screens tests.  Heaviest first, each goes to the job with less work,
+ * a file's `weight` standing for its time (`weightIn`), where `a` starts with
+ * `SUITE_SHARE` of the weight of `every` screens test file, for the rest of
+ * the suite it runs.  So a few files all go to `b`.  The same files give the
+ * same split.  Asks `weight` once a file.
+ */
+export const shardsOf = (
+  files: ReadonlyArray<string>,
+  weight: (file: string) => number,
+  every: ReadonlyArray<string>,
+): { readonly a: ReadonlyArray<string>; readonly b: ReadonlyArray<string> } => {
+  const weights = new Map<string, number>();
+  const w = (f: string) => {
+    let found = weights.get(f);
+    if (found === undefined) weights.set(f, (found = weight(f)));
+    return found;
+  };
+  let a = SUITE_SHARE * every.reduce((t, f) => t + w(f), 0);
+  let b = 0;
+  const shards = { a: [] as Array<string>, b: [] as Array<string> };
+  for (const f of files.toSorted((x, y) => w(y) - w(x) || x.localeCompare(y))) {
+    if (a < b) {
+      shards.a.push(f);
+      a += w(f);
+    } else {
+      shards.b.push(f);
+      b += w(f);
+    }
+  }
+  return shards;
+};
+
+/**
+ * What one job of a run sets its screens tests to (check.yml's
+ * `ARROXY_SCREENS`): `chosen`, the files the run calls for, or undefined
+ * when they can't be read; in a job that runs one of the run's two shares
+ * (`shard` `a` or `b`), that share of them (`shardsOf`).  Each job reads
+ * the run's choice and weighs its files on its own, so a job that can't
+ * read the choice, or whose `weight` throws, runs every screens test
+ * whatever its share: when only one job fails to, the system's files still
+ * all run, some twice.  Undefined means every one.
+ */
+export const shareOf = (
+  chosen: ReadonlyArray<string> | undefined,
+  shard: string | undefined,
+  weight: (file: string) => number,
+  every: ReadonlyArray<string>,
+): ReadonlyArray<string> | undefined => {
+  if (chosen === undefined) return undefined;
+  if (shard !== "a" && shard !== "b") return chosen;
+  try {
+    return shardsOf(chosen, weight, every)[shard];
+  } catch {
+    return undefined;
+  }
+};
