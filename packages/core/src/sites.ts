@@ -4321,6 +4321,9 @@ export const makeSites = Effect.fn(function* (deps: {
   // line replaces it.  Only in memory: after a restart a paused step shows
   // none until it runs again.
   const progress = new Map<string, Progress>();
+  // The most each step's attempts reported, in their unit, while the step
+  // runs (see `progressOf`).
+  const shownMost = new Map<string, { readonly unit: Progress["unit"]; readonly done: number }>();
   // Since when each probe step running now has been quiet (`ceilinged`),
   // and the site it waits on.
   const quietSteps = new Map<string, { readonly since: Micros; readonly site: string }>();
@@ -4725,6 +4728,7 @@ export const makeSites = Effect.fn(function* (deps: {
                 reached.delete(stepId(step));
                 backToSignedOut.delete(stepId(step));
                 progress.delete(stepId(step));
+                shownMost.delete(stepId(step));
                 trailEnded(stepId(step));
               }),
               forgetRetries(step),
@@ -5658,21 +5662,20 @@ export const makeSites = Effect.fn(function* (deps: {
           reached.set(id, { unit: p.unit, done });
           backToSignedOut.delete(id);
         }
-        const { estimated, ...said } = p;
+        const { estimated, ...shown } = p;
         const estimate = estimated === true ? ({ estimate: true } as const) : {};
-        // An attempt that goes on from earlier than the step had, as HLS
-        // from its last whole piece, shows the step's bytes until it passes
-        // them: nothing was lost.  Tasks forgets them for other picks.
-        const had = progress.get(id)?.unit === said.unit ? progress.get(id)?.done : undefined;
-        const kept =
-          had !== undefined && had > done
-            ? {
-                done: had,
-                ...(said.total === undefined ? {} : { total: Math.max(said.total, had) }),
-              }
-            : {};
-        const shown = { ...said, ...kept };
-        progress.set(id, { ...shown, ...estimate, ...endsAt(said, at) });
+        progress.set(id, { ...shown, ...estimate, ...endsAt(shown, at) });
+        // The most the step had, which a later attempt that goes on from
+        // earlier keeps (`shownMost`); a total below it says the file is
+        // another, and starts it again.
+        const high = shownMost.get(id);
+        if (
+          high === undefined ||
+          high.unit !== shown.unit ||
+          done >= high.done ||
+          (shown.total !== undefined && shown.total < high.done)
+        )
+          shownMost.set(id, { unit: shown.unit, done });
         if (shown.unit === "bytes")
           if (shown.total !== undefined) sized.set(id, { bytes: shown.total, ...estimate });
           else sized.delete(id);
@@ -9291,7 +9294,20 @@ export const makeSites = Effect.fn(function* (deps: {
     forget: (fetchData: FetchData) => Effect.sync(() => forget(fetchData)),
     // The step's progress: its running attempt's, else, without a speed,
     // its last attempt's until the step or its task ends.
-    progressOf: (step: StepRef) => progress.get(stepId(step)),
+    // As the step had it at most: an attempt that goes on from earlier
+    // than the step had, as HLS from its last whole piece, shows the
+    // step's bytes until it passes them, since nothing was lost; Tasks
+    // forgets them for other picks (`forgetRun`).
+    progressOf: (step: StepRef) => {
+      const p = progress.get(stepId(step));
+      const most = shownMost.get(stepId(step));
+      return p !== undefined &&
+        most !== undefined &&
+        most.unit === p.unit &&
+        most.done > (p.done ?? 0)
+        ? { ...p, done: most.done }
+        : p;
+    },
     // Since when the step's probe, running now, has been quiet, silent past
     // its spacing and its announced waits (`ceilinged`), and its site.
     quietOf: (step: StepRef) => quietSteps.get(stepId(step)),
@@ -9304,6 +9320,7 @@ export const makeSites = Effect.fn(function* (deps: {
     forgetRun: (step: StepRef) => {
       sized.delete(stepId(step));
       progress.delete(stepId(step));
+      shownMost.delete(stepId(step));
     },
     // The step's attempt, running or last ended since the daemon started.
     attemptOf: (step: StepRef) => attempts.get(stepId(step)),
@@ -9377,6 +9394,7 @@ export const makeSites = Effect.fn(function* (deps: {
             reached,
             progress,
             backToSignedOut,
+            shownMost,
           ])
             for (const id of map.keys()) if (id.startsWith(`${task}.`)) map.delete(id);
         }),

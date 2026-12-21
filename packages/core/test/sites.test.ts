@@ -2471,6 +2471,9 @@ it.effect(
       yield* second.report.progress({ done: 20, total: 57, unit: "bytes", rate: 4 });
       const { eta: _, ...said } = sites.progressOf(fetchStep)!;
       expect(said).toEqual({ done: 20, total: 57, unit: "bytes", rate: 4 });
+      // A total below what it had says the file is another: its own figure.
+      yield* second.report.progress({ done: 5, total: 15, unit: "bytes" });
+      expect(sites.progressOf(fetchStep)).toEqual({ done: 5, total: 15, unit: "bytes" });
       yield* finish(second, { ok: [] });
       expect(sites.progressOf(fetchStep)).toBeUndefined();
       // A task that ends stopped, as one cancelled while paused, leaves none.
