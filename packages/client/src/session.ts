@@ -14,7 +14,7 @@
 // renderer and the phone web app run the same protocol code as the CLI,
 // and a webview never holds the token.
 
-import { Data, Deferred, Effect, Layer, Schema, type Scope, Stream } from "effect";
+import { Cause, Data, Deferred, Effect, Layer, Schema, type Scope, Stream } from "effect";
 import { RpcClient, RpcSerialization } from "effect/rpc";
 import { Socket } from "effect/socket";
 import { CONTRACT_VERSION, Contract } from "@arroxy/contract/calls";
@@ -553,6 +553,15 @@ export const rpcOver = (
     // as soon as the client is made.
     const services = yield* Layer.build(protocol);
     const rpc = yield* RpcClient.make(Contract).pipe(Effect.provide(services));
+    // The scope ending is the session ending: `effect/rpc` then resumes each
+    // request still waiting with an interruption, which is no caller's own,
+    // so `endedUnder` reads it as why the session ended.  Added after the
+    // client, so it runs before the client's finalizer.
+    yield* Effect.addFinalizer(() =>
+      ended(new ConnectError({ code: "closed", message: "The session ended" })),
+    );
+    const endedUnder = (cause: Cause.Cause<Refused | ConnectError>) =>
+      why !== undefined && Cause.hasInterruptsOnly(cause) ? why : undefined;
     // A dropped connection is no refusal: the core is gone, not saying no.
     // `effect/rpc` fails a broken read as an `RpcClientError`, but its
     // socket protocol dies on a write error (`orDie`), and the read that
@@ -590,6 +599,10 @@ export const rpcOver = (
                       ? Effect.flatMap(endUnreadable, Effect.fail)
                       : Effect.die(d),
                 ),
+                Effect.catchCause((c) => {
+                  const e = endedUnder(c);
+                  return e === undefined ? Effect.failCause(c) : Effect.fail(e);
+                }),
               ),
         ),
       watch: (payload) =>
@@ -611,6 +624,10 @@ export const rpcOver = (
                       ? Stream.unwrap(Effect.map(endUnreadable, Stream.fail))
                       : Stream.die(d),
                 ),
+                Stream.catchCause((c) => {
+                  const e = endedUnder(c);
+                  return e === undefined ? Stream.failCause(c) : Stream.fail(e);
+                }),
               ),
         ),
     };

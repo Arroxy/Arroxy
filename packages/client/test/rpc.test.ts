@@ -7,7 +7,7 @@ import * as net from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
 import { duplexPair, type Duplex } from "node:stream";
-import { Clock, Effect, Fiber, Stream } from "effect";
+import { Cause, Clock, Effect, Exit, Fiber, Scope, Stream } from "effect";
 import { TestClock } from "effect/testing";
 import { expect, it, onTestFinished } from "vitest";
 import { NodeSocket } from "@effect/platform-node";
@@ -236,4 +236,50 @@ it("a line that isn't JSON, or isn't a frame, ends the session as an unreadable 
       ),
     ).toMatchObject(ended);
   }
+});
+
+// Bug: an MCP `wait` open when the user quit the app answered "All fibers
+// interrupted without error": the adapter ends a session's scope once its
+// core closes, and `effect/rpc` resumes each request still waiting with an
+// interruption.  A session's scope ending is the session ending (`closed`),
+// so what was in flight fails as the core gone, as a call made after does.
+it("a call and a watch waiting when the session's scope ends, and a call made after, fail as the core gone, never as an interruption", async () => {
+  const [mine, core] = duplexPair();
+  let requests = 0;
+  const sent: Array<() => void> = [];
+  core.on("data", (d: Buffer) => {
+    requests += d
+      .toString("utf8")
+      .split("\n")
+      .filter((l) => l.includes('"_tag":"Request"')).length;
+    for (const heard of sent.splice(0)) heard();
+  });
+  const bothSent = Effect.promise(
+    () =>
+      new Promise<void>(function heard(done) {
+        if (requests >= 2) done();
+        else sent.push(() => heard(done));
+      }),
+  );
+  const seen = await Effect.runPromise(
+    Effect.gen(function* () {
+      const scope = yield* Scope.make();
+      const rpc = yield* rpcOver(over(mine)).pipe(Scope.provide(scope));
+      const call = yield* Effect.forkChild(
+        Effect.flip(rpc.call("wait", { ref: { _tag: "queue" } })),
+      );
+      const watch = yield* Effect.forkChild(
+        Effect.flip(Stream.runCollect(rpc.watch({ of: { _tag: "queue" } }))),
+      );
+      yield* bothSent;
+      yield* Scope.close(scope, Exit.void);
+      return {
+        call: yield* Fiber.join(call),
+        watch: yield* Fiber.join(watch),
+        after: yield* Effect.flip(rpc.call("get", { ref: { _tag: "queue" } })),
+      };
+    }).pipe(Effect.catchCause((c) => Effect.succeed({ cause: Cause.pretty(c) }))),
+  );
+  const gone = { _tag: "ConnectError", code: "closed" };
+  expect(seen).toMatchObject({ call: gone, watch: gone, after: gone });
 });
