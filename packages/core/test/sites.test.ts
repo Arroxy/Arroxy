@@ -2444,7 +2444,7 @@ it.effect(
 // figure, though its partial file held them: its attempt's progress went
 // with the attempt.
 it.effect(
-  "keeps a stopped fetch's bytes, without its speed, until its next attempt says more, the step or its task ends, or Tasks forgets them for a run of other picks",
+  "keeps a stopped fetch's bytes, without its speed, until its next attempt passes them, the step or its task ends, or Tasks forgets them for a run of other picks",
   () =>
     Effect.gen(function* () {
       const { sites, set, probe, fetch, call, finish, step } = yield* setup;
@@ -2464,6 +2464,10 @@ it.effect(
       yield* fetch("f", "example.org", data);
       const second = yield* call;
       expect(sites.progressOf(fetchStep)).toEqual({ done: 17, total: 57, unit: "bytes" });
+      // It goes on from earlier, as HLS does from its last whole piece
+      // (a download paused at 13 MB once read 8.2 MB when resumed).
+      yield* second.report.progress({ done: 12, total: 57, unit: "bytes", rate: 4 });
+      expect(sites.progressOf(fetchStep)).toEqual({ done: 17, total: 57, unit: "bytes", rate: 4 });
       yield* second.report.progress({ done: 20, total: 57, unit: "bytes", rate: 4 });
       const { eta: _, ...said } = sites.progressOf(fetchStep)!;
       expect(said).toEqual({ done: 20, total: 57, unit: "bytes", rate: 4 });

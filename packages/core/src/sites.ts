@@ -5658,9 +5658,21 @@ export const makeSites = Effect.fn(function* (deps: {
           reached.set(id, { unit: p.unit, done });
           backToSignedOut.delete(id);
         }
-        const { estimated, ...shown } = p;
+        const { estimated, ...said } = p;
         const estimate = estimated === true ? ({ estimate: true } as const) : {};
-        progress.set(id, { ...shown, ...estimate, ...endsAt(shown, at) });
+        // An attempt that goes on from earlier than the step had, as HLS
+        // from its last whole piece, shows the step's bytes until it passes
+        // them: nothing was lost.  Tasks forgets them for other picks.
+        const had = progress.get(id)?.unit === said.unit ? progress.get(id)?.done : undefined;
+        const kept =
+          had !== undefined && had > done
+            ? {
+                done: had,
+                ...(said.total === undefined ? {} : { total: Math.max(said.total, had) }),
+              }
+            : {};
+        const shown = { ...said, ...kept };
+        progress.set(id, { ...shown, ...estimate, ...endsAt(said, at) });
         if (shown.unit === "bytes")
           if (shown.total !== undefined) sized.set(id, { bytes: shown.total, ...estimate });
           else sized.delete(id);
