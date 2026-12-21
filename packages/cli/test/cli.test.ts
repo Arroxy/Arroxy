@@ -8034,7 +8034,7 @@ it("setting show and setting list say a setting's value line in the terminal's l
   expect(listed.printed).toContain(
     "usage_reports  Anonyme Nutzungsberichte senden: An (true), ⟦what Arroxy ships⟧\n",
   );
-  expect(listed.printed).toMatch(/\nspeed_limit {2}[^\n]*: nicht festgelegt\n/);
+  expect(listed.printed).toMatch(/\nspeed_limit {2}[^\n]*: ⟦not set⟧\n/);
   expect(listed.printed).toMatch(/\nsite_key\.tumblr {2}[^\n]*: ⟦set \(yours, not shown\)⟧\n/);
 });
 

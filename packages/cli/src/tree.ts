@@ -2040,7 +2040,7 @@ const unsetValue = (r: Obj, w: Wording) => {
   if (r["userSet"] === true) return say("tree.setHidden");
   const means =
     typeof r["unset"] === "string" ? w.value("UnsetMeaning", r["unset"], r["unset"]) : undefined;
-  if (r["shipped"] === undefined) return means ?? say("follow.notSet");
+  if (r["shipped"] === undefined) return means ?? say("tree.notSet");
   const key = (r["ref"] as Obj | undefined)?.["key"];
   const words = typeof key === "string" ? settingWords(key, r["shipped"], w) : undefined;
   const why = means ?? say("tree.shipped");

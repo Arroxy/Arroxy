@@ -1677,7 +1677,8 @@
       "takesNoOmit": "{label}: takes no --omit or --include",
       "valueTwice": "{key}: give its value once, after the key or as --value",
       "setAndUnset": "{flag} is both given a value and unset: give one of them",
-      "unsetChoice": "{choice} is a choice, not one of your defaults: to unset it, run {command}"
+      "unsetChoice": "{choice} is a choice, not one of your defaults: to unset it, run {command}",
+      "notSet": "not set"
     },
     "core": {
       "startDevDaemon": "Start this checkout's dev daemon: {command}",

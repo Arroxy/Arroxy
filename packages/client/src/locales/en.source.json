@@ -5642,6 +5642,10 @@
       "unsetChoice": {
         "text": "{choice} is a choice, not one of your defaults: to unset it, run {command}",
         "note": "Usage error of arroxy defaults unset when it is given a choice, such as filter.duration, where it takes which defaults (a library type, such as general). {choice} is the choice as typed; {command} is the command that unsets that choice, which stays as is."
+      },
+      "notSet": {
+        "text": "not set",
+        "note": "Value of a setting on the command line (arroxy setting show and setting list) that the person left unset and that Arroxy has no value of its own for, such as the speed limit."
       }
     },
     "core": {
