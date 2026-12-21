@@ -1764,10 +1764,8 @@
       "doesntAskEntries": "task {id} doesn't ask which entries",
       "asksHowMany": "task {id} asks how many entries: use --how-many",
       "asksWhichEntriesOr": "task {id} asks which entries: use --keep, --all-but, --but or --also",
-      "butNotPreselected": "--but names {entries}, which {count, plural, one {isn't} other {aren't}} marked (preselected), so it changes nothing: name entries marked (preselected)",
       "alsoFilteredOut": "--also names {entries}, which {count, plural, one {its filters turn} other {their filters turn}} away all the same, so it changes nothing: change the filter beside it, or name other entries",
       "alsoHave": "--also names {entries}, which you have already, so it changes nothing: name {count, plural, one {it} other {them}} with --again too to download {count, plural, one {it} other {them}} again",
-      "alsoPreselected": "--also names {entries}, which {count, plural, one {is} other {are}} preselected already, so it changes nothing: name entries not marked (preselected)",
       "noSlotEntries": "task {id} doesn't ask which entries: no --{flag}",
       "noSlotEntriesOrCount": "task {id} doesn't ask which entries or how many: no --{flag}",
       "profileTakes": "--profile takes '<'entries'>'='<'profile'>', not {given}"

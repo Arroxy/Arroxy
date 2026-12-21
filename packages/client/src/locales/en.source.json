@@ -5969,10 +5969,6 @@
         "text": "task {id} asks which entries: use --keep, --all-but, --but or --also",
         "note": "Usage error of arroxy answer when --how-many answered a question that asks which entries. {id} is the download's id; the flags stay as written."
       },
-      "butNotPreselected": {
-        "text": "--but names {entries}, which {count, plural, one {isn't} other {aren't}} marked (preselected), so it changes nothing: name entries marked (preselected)",
-        "note": "Usage error of arroxy answer when --but names entries the suggested answer doesn't keep. {entries} lists them by position or id; the flag and the mark stay as written."
-      },
       "alsoFilteredOut": {
         "text": "--also names {entries}, which {count, plural, one {its filters turn} other {their filters turn}} away all the same, so it changes nothing: change the filter beside it, or name other entries",
         "note": "Usage error of arroxy answer when --also names entries marked as left out by a filter. {entries} lists them by position or id; the flag stays as written."
@@ -5980,10 +5976,6 @@
       "alsoHave": {
         "text": "--also names {entries}, which you have already, so it changes nothing: name {count, plural, one {it} other {them}} with --again too to download {count, plural, one {it} other {them}} again",
         "note": "Usage error of arroxy answer when --also names entries the user already has, without --again. {entries} lists them by position or id; the flags stay as written."
-      },
-      "alsoPreselected": {
-        "text": "--also names {entries}, which {count, plural, one {is} other {are}} preselected already, so it changes nothing: name entries not marked (preselected)",
-        "note": "Usage error of arroxy answer when --also names entries the suggested answer already keeps. {entries} lists them by position or id; the flag and the mark stay as written."
       },
       "noSlotEntries": {
         "text": "task {id} doesn't ask which entries: no --{flag}",

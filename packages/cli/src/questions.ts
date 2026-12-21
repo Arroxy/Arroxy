@@ -12,7 +12,6 @@ import {
   exitOf,
   listedOf,
   insteadOf,
-  preselectedOf,
   pickOption,
   questionText,
   readsProfileName,
@@ -282,9 +281,11 @@ export const answerCommand = (view: SchemaView) => {
           if (keep !== undefined)
             fills.push({ at, value: keep === "none" ? keep : yield* ids(keep) });
           if (allBut !== undefined) fills.push({ at, value: { allBut: yield* ids(allBut) } });
-          // An edit that changes nothing is refused, so it can't be mistaken
-          // for one that does: --but of an entry not preselected, --also of
-          // one already preselected.
+          // An --also its filters or the library turn away all the same is
+          // refused, so it can't be mistaken for one that keeps the entry.
+          // What --but and --also do to the preselection is the core's:
+          // --also of an entry it keeps frees that entry's place, --but of
+          // one it doesn't changes nothing.
           if (edits) {
             const listed = yield* listing;
             const named = (text: string) => {
@@ -301,19 +302,7 @@ export const answerCommand = (view: SchemaView) => {
               );
             };
             const nameOf = (e: Obj) => String(e["position"] ?? (e["ref"] as Obj)["entry"]);
-            const idle = but === undefined ? [] : named(but).filter((e) => !preselectedOf(e));
-            if (idle.length > 0)
-              return yield* usageSay("questions.butNotPreselected", {
-                entries: idle.map(nameOf).join(", "),
-                count: idle.length,
-              });
             const alsoNamed = also === undefined ? [] : named(also);
-            const twice = alsoNamed.filter(preselectedOf);
-            if (twice.length > 0)
-              return yield* usageSay("questions.alsoPreselected", {
-                entries: twice.map(nameOf).join(", "),
-                count: twice.length,
-              });
             // One its filters leave out is turned away all the same, unless
             // the answer changes the choices beside it; one you have is
             // skipped as a duplicate unless Download again names it.

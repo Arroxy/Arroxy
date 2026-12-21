@@ -4715,8 +4715,7 @@ it("answers with everything but some entries, Download again, kept entries' own 
       },
     ],
   });
-  // --but and --also keep the preselection less those and with these, How many still holding;
-  // one that changes nothing, as --but of an entry not preselected, is a usage error.
+  // --but and --also keep the preselection less those and with these, How many still holding.
   const listing = (m: string) =>
     m === "find"
       ? { _tag: "records", records: [1, 2, 3].map((n) => listedEntry(n, n === 1)) }
@@ -4745,10 +4744,17 @@ it("answers with everything but some entries, Download again, kept entries' own 
   expect(own.calls.find((c) => c.method === "edit")?.payload["batch"]).toMatchObject([
     { patch: { pick: { profiles: [{ entries: ["e2", "e3"], profile: "small" }] } } },
   ]);
-  const idle = await run(["answer", "7", "--but", "1", "--no-wait"], listing);
-  expect([idle.code, idle.printed]).toEqual([
-    2,
-    expect.stringContaining("--but names 1, which isn't marked (preselected), so it changes"),
+  // The core takes --also of an entry preselected, which then costs no place, and --but of
+  // one that isn't, which changes nothing; the window's chooser sends such an also.
+  const fresh = (m: string) =>
+    m === "find"
+      ? { _tag: "records", records: [listedEntry(1, false), listedEntry(3, false)] }
+      : m === "get"
+        ? asking
+        : changed;
+  const either = await run(["answer", "7", "--also", "1", "--but", "3", "--no-wait"], fresh);
+  expect(either.calls.find((c) => c.method === "edit")?.payload["batch"]).toMatchObject([
+    { patch: { pick: { keep: { preselected: { but: ["e3"], also: ["e1"] } } } } },
   ]);
   // --also of one its filters leave out, or of one you have without --again, changes nothing.
   const filtered = await run(["answer", "7", "--also", "2", "--no-wait"], listing);
