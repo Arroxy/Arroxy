@@ -16,7 +16,7 @@ import { Effect, Stream } from "effect";
 import { expect, it, onTestFinished } from "vitest";
 import { connect, hello, released, stop } from "@arroxy/client/node/connect";
 import { readRegistryText } from "@arroxy/core/host";
-import { readLifecycle } from "@arroxy/contract/handshake";
+import { logGains } from "@arroxy/dev/logged";
 import { userDataFolder } from "@arroxy/os/dataFolder";
 import { lockHeld } from "@arroxy/os/lock";
 import { unpackedFolder } from "../package/config.ts";
@@ -58,28 +58,10 @@ const unpacked = () => {
 };
 
 // The hello of the daemon of `data` once its log gains a `ready` line past
-// its first `from` bytes (all of it, once a start moved the log aside),
-// read on each change the OS reports in the folder: an app's daemon takes a
-// moment to start.
+// its first `from` bytes (all of it, once a start moved the log aside): an
+// app's daemon takes a moment to start.
 const ready = async (data: string, from = 0) => {
-  fs.mkdirSync(data, { recursive: true, mode: 0o700 });
-  const file = path.join(data, "daemon.log");
-  await new Promise<void>((resolve) => {
-    const look = () => {
-      let text = "";
-      try {
-        const all = fs.readFileSync(file);
-        text = all.subarray(all.length < from ? 0 : from).toString("utf8");
-      } catch {
-        // Not written yet.
-      }
-      if (!text.split("\n").some((l) => readLifecycle(l)?.event === "ready")) return;
-      watcher.close();
-      resolve();
-    };
-    const watcher = fs.watch(data, look);
-    look();
-  });
+  await logGains(path.join(data, "daemon.log"), ["ready"], from);
   return Effect.runPromise(hello(data, "test"));
 };
 // How much the daemon log of `data` holds now.
