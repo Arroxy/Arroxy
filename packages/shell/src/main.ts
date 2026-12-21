@@ -477,6 +477,13 @@ const answerCommand = () => {
     platform: process.platform,
     version: app.getVersion(),
     icon: appIcon,
+    // In a Flatpak or a Snap, Electron sees only the sandbox's own apps,
+    // and on Windows a Store app, as Claude Desktop installs, may register
+    // its links where Electron doesn't look: there the OS's opener decides.
+    takes: (url) =>
+      ["flatpak", "snap"].includes(thisInstall().kind) ||
+      (process.platform === "win32" && url.startsWith("claude:")) ||
+      app.getApplicationNameForProtocol(url) !== "",
     open: {
       link: (url) =>
         shell.openExternal(url).then(

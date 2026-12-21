@@ -93,10 +93,11 @@ export type AgentApp = "claude" | "cursor" | "vscode" | "lmstudio" | "kiro";
 /**
  * Adding Arroxy to an agent app: `opened`, the app was opened at its own
  * prompt, which asks the person before it adds the server; `no_app`,
- * nothing on this computer opened it, as when the app isn't installed;
- * `unsupported`, as `AgentHost`'s.  Kiro's link is a web page on kiro.dev
- * that opens Kiro, so it is `opened` whenever a browser opened, never
- * `no_app`; the page offers a retry.
+ * nothing on this computer opened it, as when the app isn't installed, so
+ * nothing takes its links; `unsupported`, as `AgentHost`'s.  Kiro's link is
+ * a web page on kiro.dev that opens Kiro, so it is `opened` whenever a
+ * browser opened, and `no_app` only where no browser takes web links; the
+ * page offers a retry.
  */
 export type AddedTo =
   | { readonly _tag: "opened" }

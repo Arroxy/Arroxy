@@ -220,6 +220,9 @@ it("Add to an app opens the app's link to add the entry Settings shows, or for C
     folder: host.folder,
     platform: host.platform,
     version: "2.1.0",
+    // The apps it adds to, each by its own links; `takes` below is whether
+    // the app, though there, took what it was handed.
+    takes: (url) => /^(cursor|claude|vscode):/.test(url),
     open: {
       link: async (url) => opened.push(url) > 0 && takes,
       file: async (file) => opened.push(file) > 0 && takes,
@@ -249,6 +252,37 @@ it("Add to an app opens the app's link to add the entry Settings shows, or for C
     file: "Arroxy.mcpb",
     bundle: true,
     vscode: true,
+  });
+});
+
+// An OS given a link or a file no app takes shows its own box, as macOS's
+// "no application set to open", or nothing at all, as Linux's gio does
+// while Electron answers that it opened: Arroxy's own words are the only
+// ones the user should see.
+it("Add to an app hands the OS nothing when no app on this computer takes the app's links, Claude Desktop's included, and says no app opened", async () => {
+  const { host } = setup();
+  const command = serveCommand(host);
+  await command.atStart();
+  const opened: Array<string> = [];
+  const apps: AppsHost = {
+    folder: host.folder,
+    platform: host.platform,
+    version: "2.1.0",
+    // Only a browser: Kiro's link is a web page.
+    takes: (url) => url.startsWith("https:"),
+    open: {
+      link: async (url) => opened.push(url) > 0,
+      file: async (file) => opened.push(file) > 0,
+    },
+  };
+  const added = {
+    lmstudio: await addTo(await command.entry(), "lmstudio", apps),
+    claude: await addTo(await command.entry(), "claude", apps),
+    kiro: await addTo(await command.entry(), "kiro", apps),
+  };
+  expect({ added, opened: opened.map((u) => u.split(":")[0]) }).toEqual({
+    added: { lmstudio: { _tag: "no_app" }, claude: { _tag: "no_app" }, kiro: { _tag: "opened" } },
+    opened: ["https"],
   });
 });
 
