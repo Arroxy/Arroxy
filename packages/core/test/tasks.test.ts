@@ -16121,6 +16121,15 @@ it.effect(
         ref,
         message: "No thumbnail now. The route is down",
       });
+      h.thumbnails.set("youtube/vX", {
+        _tag: "failed",
+        failure: { code: "engine_error", params: { engine: "thumbnails", output: "HTTP 404" } },
+      } as never);
+      expect(yield* h.call("get", { ref })).toMatchObject({
+        _tag: "absent",
+        ref,
+        message: "No thumbnail: HTTP 404",
+      });
       h.thumbnails.delete("youtube/vX");
       expect(yield* h.call("get", { ref })).toMatchObject({ _tag: "absent", ref });
     }),

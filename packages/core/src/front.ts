@@ -1689,7 +1689,8 @@ export const makeFront = (deps: {
                 }
               : t._tag === "failed"
                 ? {
-                    message: `No thumbnail. ${english(failures[t.failure.code].message, t.failure.params ?? {})}`,
+                    // What its fetch met, as a site's 404, never "Arroxy failed".
+                    message: `No thumbnail: ${String((t.failure.params as { readonly output?: string } | undefined)?.output ?? english(failures[t.failure.code].message, t.failure.params ?? {}))}`,
                   }
                 : {}),
           },
