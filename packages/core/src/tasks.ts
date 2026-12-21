@@ -12281,6 +12281,11 @@ export const makeTasks = (
                   yield* env.queueWant(stored === "paused" ? "paused" : "go");
               }),
             );
+          // The want shows at once: aligning each unended task below waits
+          // for every running step it pauses to stop, a tool's grace each.
+          yield* hub.publish(
+            ref._tag === "add" ? { type: "add", key: ref.key } : { type: "queue", key: "" },
+          );
           const ids =
             ref._tag === "add"
               ? (yield* tasksOfAdd(ref.key)).filter((t) => t.ended === null).map((t) => t.id)

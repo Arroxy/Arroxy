@@ -482,6 +482,9 @@ const setup = Effect.gen(function* () {
   const past = new Set<string>();
   // Whether a slot and the site's cap have room for one moved into its turn.
   const roomInTurn = { value: false };
+  // While set, a stop of a running step ends once it is done, as a tool's
+  // stop waits for its process to end.
+  const stopGate: { value?: Deferred.Deferred<void> } = {};
   // Each task whose end the core told Sites of.
   const ended: Array<string> = [];
   // Each item Get it signed in sent to Sites, with the epoch it applies from.
@@ -606,10 +609,11 @@ const setup = Effect.gen(function* () {
     intoTurn: (step: StepRef) =>
       Effect.sync(() => !past.has(stepId(step)) || (roomInTurn.value && past.delete(stepId(step)))),
     stop: (step: StepRef) =>
-      Effect.sync(() => {
+      Effect.gen(function* () {
         if (running.delete(stepId(step))) stopped.push(stepId(step));
         // As Sites does, a step's try ends with it, held between requests or not.
         agains.delete(stepId(step));
+        if (stopGate.value !== undefined) yield* Deferred.await(stopGate.value);
       }),
     progressOf: (step: StepRef) => progress.get(stepId(step)),
     // As Sites does, the size a fetch's progress last gave, kept once it ends.
@@ -1769,6 +1773,7 @@ const setup = Effect.gen(function* () {
     fail,
     stopped,
     roomInTurn,
+    stopGate,
     ended,
     signedIn,
     homes,
@@ -15066,6 +15071,57 @@ it.effect("keeps asking about the pass when an extra fails before it", () =>
     // Discard is still the removal: no output was delivered.
     expect(r["state"]["_tag"]).toBe("active");
   }),
+);
+
+// Bug: another client's Pause downloads showed in the window about 15 s
+// late: the queue's record was sent only once every running download it
+// paused had stopped, each waiting for its tool to end.
+it.effect(
+  "a Pause downloads or an add's Pause reaches a watch of the queue or of the add before the downloads it pauses have stopped",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const t = yield* h.add();
+      yield* h.probe(separate);
+      yield* Queue.take(h.fetches);
+      yield* h.until(t.id, (r) => r["state"]["_tag"] === "active");
+      const recordOf = (next: Effect.Effect<Rec, unknown>) =>
+        Effect.map(
+          eventsUntil(next, (e) => e["_tag"] === "record"),
+          (es) => es.at(-1)!["record"] as Rec,
+        );
+      const paused = (ref: Rec, next: Effect.Effect<Rec, unknown>) =>
+        Effect.gen(function* () {
+          const gate = yield* Deferred.make<void>();
+          h.stopGate.value = gate;
+          const edit = yield* Effect.forkChild(
+            h.call("edit", { batch: [{ ref, patch: { want: "paused" } }] }),
+          );
+          const record = yield* recordOf(next);
+          expect(edit.pollUnsafe()).toBeUndefined();
+          yield* Deferred.succeed(gate, undefined);
+          yield* Fiber.join(edit);
+          delete h.stopGate.value;
+          return record;
+        });
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const queue = yield* h.watch({ of: { _tag: "queue" } });
+          yield* eventsUntil(queue, (e) => e["_tag"] === "live");
+          expect((yield* paused({ _tag: "queue" }, queue))["want"]).toBe("paused");
+        }),
+      );
+      yield* h.call("edit", { batch: [{ ref: { _tag: "queue" }, patch: { want: "go" } }] });
+      yield* Queue.take(h.fetches);
+      yield* h.until(t.id, (r) => r["state"]["_tag"] === "active");
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const add = yield* h.watch({ of: { _tag: "add", where: { ids: [t.key] } } });
+          yield* eventsUntil(add, (e) => e["_tag"] === "live");
+          expect((yield* paused({ _tag: "add", key: t.key }, add))["want"]).toBe("paused");
+        }),
+      );
+    }),
 );
 
 // The app's tray and its window follow the queue, this device, the
