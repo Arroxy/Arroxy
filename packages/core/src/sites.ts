@@ -7834,29 +7834,32 @@ export const makeSites = Effect.fn(function* (deps: {
       // the first's answer, and asks again itself only if the first was
       // stopped.
       const key = JSON.stringify([item.site, item.id, url]);
-      const going = thumbnailsGoing.get(key);
-      if (going !== undefined)
-        return yield* Deferred.await(going).pipe(
-          Effect.catchCause((c) =>
-            Cause.hasInterruptsOnly(c) ? thumbnail(item) : Effect.failCause(c),
-          ),
-        );
       const fetched = Effect.gen(function* () {
         const got = yield* fetchThumbnail(item.site, url);
         if (got._tag !== "fetched") return got;
         const revision = yield* keepThumbnail(item, url, got.type, got.bytes);
         return { _tag: "thumbnail", type: got.type, bytes: got.bytes, revision } as const;
       });
-      // Its entry and its end go in together, so no stop between them
-      // leaves the item's next ask waiting on an answer that never comes.
+      // The look for one going, its entry and its end go in together, so no
+      // stop between them leaves the item's next ask waiting on an answer
+      // that never comes, and no two asks both fetch.
       return yield* Effect.uninterruptibleMask((restore) =>
         Effect.gen(function* () {
+          const going = thumbnailsGoing.get(key);
+          if (going !== undefined)
+            return yield* restore(Deferred.await(going)).pipe(
+              Effect.catchCause((c) =>
+                Cause.hasInterruptsOnly(c) ? restore(thumbnail(item)) : Effect.failCause(c),
+              ),
+            );
           const answer = yield* Deferred.make<ThumbnailAnswer>();
           thumbnailsGoing.set(key, answer);
           return yield* restore(fetched).pipe(
             Effect.onExit((exit) =>
               Effect.andThen(
-                Effect.sync(() => thumbnailsGoing.delete(key)),
+                Effect.sync(() => {
+                  if (thumbnailsGoing.get(key) === answer) thumbnailsGoing.delete(key);
+                }),
                 Exit.isSuccess(exit)
                   ? Deferred.succeed(answer, exit.value)
                   : Cause.hasInterruptsOnly(exit.cause)
