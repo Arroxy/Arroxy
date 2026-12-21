@@ -148,7 +148,9 @@ export type TaskWait = Obj & {
 export const wordingOf = (names: Names, choices: ReadonlyArray<Field> = []): Wording => {
   // Looked up at each use, so what `inEnglish` asks for reaches every word.
   const en: Translate = (key, values) => wordsFor()(key, values);
-  const name = namer(en, names);
+  // Built at each use, as `en` is, so a language or a list is worded in the
+  // language the words around it are.
+  const named = (): Namer => namer(en, names, language());
   // A status as the window words it, in this terminal's language; none for
   // a record shaped as no client here knows.
   const line = (status: () => Status) => {
@@ -166,7 +168,8 @@ export const wordingOf = (names: Names, choices: ReadonlyArray<Field> = []): Wor
           percent: (ratio) => formatPercent(lang, ratio),
           timeOfDay: (iso) => formatTime(lang, iso, Date.parse(iso)),
           dateTime: (iso) => formatDateTime(lang, iso),
-          code: (kind, c) => text(en, kind, c, timeParams(language(), Date.now(), c.params), name),
+          code: (kind, c) =>
+            text(en, kind, c, timeParams(language(), Date.now(), c.params), named()),
         },
         status(),
         "relative",
@@ -177,9 +180,9 @@ export const wordingOf = (names: Names, choices: ReadonlyArray<Field> = []): Wor
     }
   };
   return {
-    code: (kind, c) => text(en, kind, c, timeParams(language(), Date.now(), c.params), name),
-    skip: (s) => skipText(en, s, name),
-    takes: (expected) => takesText(en, expected, name),
+    code: (kind, c) => text(en, kind, c, timeParams(language(), Date.now(), c.params), named()),
+    skip: (s) => skipText(en, s, named()),
+    takes: (expected) => takesText(en, expected, named()),
     value: (enumId, value, fallback) =>
       en(codeKey("value", `${enumId}.${value}`), { defaultValue: fallback ?? value }),
     setting: (key, fallback) => en(codeKey("setting", key), { defaultValue: fallback }),
@@ -276,18 +279,21 @@ export const wordingOf = (names: Names, choices: ReadonlyArray<Field> = []): Wor
         ? entries.map(([k, v]) => `${k} ${lengthText(v as number)}`).join("; ")
         : undefined;
     },
-    name,
-    imported: (report) => importedText(en, language(), report, name),
+    get name() {
+      return named();
+    },
+    imported: (report) => importedText(en, language(), report, named()),
     flag: (choice) => flagHint(choices, choice),
-    wait: (wait) => waitText(en, wait, name),
-    waitHelp: (wait) => (wait.hold === undefined ? undefined : holdHelpText(en, wait.hold, name)),
-    failureHelp: (failure) => failureHelpText(en, failure, name),
+    wait: (wait) => waitText(en, wait, named()),
+    waitHelp: (wait) =>
+      wait.hold === undefined ? undefined : holdHelpText(en, wait.hold, named()),
+    failureHelp: (failure) => failureHelpText(en, failure, named()),
     tried: (reason) =>
       triedText(
         en,
         String((reason.params as { readonly site?: unknown } | undefined)?.site ?? ""),
         triedOf(reason.params),
-        name,
+        named(),
       ),
   };
 };

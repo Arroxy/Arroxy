@@ -7489,7 +7489,7 @@ it("words each option of a choice from the client's catalog, a language by its n
   expect(shown.printed).toContain("  How many to download  (--how-many N");
 });
 
-it("says a format's row from what its detail gives, its frame rate beside a picture's height and codec only above 30, and a subtitle track as the window names it", async () => {
+it("says a format's row from what its detail gives, its frame rate beside a picture's height and codec only above 30, and a subtitle track as the window names it, in the terminal's language", async () => {
   // Hand-written, modeled on planner.ts' `formatOptions`: the core's own
   // English label is a code's, never what the row says.
   const picture = (id: string, frameRate: number) => ({
@@ -7533,6 +7533,10 @@ it("says a format's row from what its detail gives, its frame rate beside a pict
   // What it suggests is that row, said as the rows above it say it.
   expect(shown.printed).toContain("(suggested: 1080p H.264 31 fps MP4)");
   expect(shown.printed).toContain('1. English made automatically  ["en-auto"]');
+  // Its language is named in the terminal's language, as the words around it are.
+  vi.stubEnv("LC_ALL", "de_DE.UTF-8");
+  const german = await run(["answer", "7"], () => withOffer);
+  expect(german.printed).toContain('1. Englisch, automatisch erstellt  ["en-auto"]');
 });
 
 it("shows under a prompt the answers it acts under, and in a terminal asks it only once the picks before it make it act", async () => {
