@@ -28,6 +28,9 @@ export interface Field {
   readonly unsets?: true;
   // Whether it is a point in time, an RFC 3339 instant.
   readonly instant?: true;
+  // Whether its words are choices' keys (the contract's `ChoiceKey` or
+  // `FilterKey`), which a client may spell as it spells choices elsewhere.
+  readonly choice?: true;
   // Whether it is a place in the media, in milliseconds from its start (the
   // contract's `Offset`), which a person types as a time.
   readonly length?: true;
@@ -127,6 +130,8 @@ interface CodeInfo {
 // A choice's own markers, which a choice takes beside its values: `ask` and
 // `accepted` every choice, `none` those whose off is no value (`off`).
 const markers = new Set(["AskValue", "Accepted", "NoneValue"]);
+// The enums whose values are choices' keys.
+const choiceKeys = new Set(["ChoiceKey", "FilterKey"]);
 
 const words = (n: Node): ReadonlyArray<string> | undefined =>
   Array.isArray(n["enum"]) && n["enum"].every((w) => typeof w === "string")
@@ -175,6 +180,7 @@ export const readSchema = (record: Node): SchemaView => {
         unsets?: true;
         instant?: true;
         length?: true;
+        choice?: true;
       }
     | undefined => {
     if (markers.has(refName(n) ?? "")) return { takes: [], words: [] };
@@ -182,7 +188,12 @@ export const readSchema = (record: Node): SchemaView => {
     // `null`, which unsets, adds no kind of its own to a union.
     if (r["type"] === "null") return { takes: [], words: [], unsets: true };
     const ws = words(r);
-    if (ws !== undefined) return { takes: ["word"], words: [...ws] };
+    if (ws !== undefined)
+      return {
+        takes: ["word"],
+        words: [...ws],
+        ...(choiceKeys.has(refName(n) ?? "") ? { choice: true as const } : {}),
+      };
     if (r["type"] === "integer")
       return {
         takes: ["integer"],
@@ -213,6 +224,7 @@ export const readSchema = (record: Node): SchemaView => {
       ...(parts.some((p) => p!.unsets) ? { unsets: true as const } : {}),
       ...(parts.some((p) => p!.instant) ? { instant: true as const } : {}),
       ...(parts.some((p) => p!.length) ? { length: true as const } : {}),
+      ...(parts.some((p) => p!.choice) ? { choice: true as const } : {}),
     };
   };
   // Each trouble code's `of`, read from the members of the contract's `Trouble`.
@@ -257,6 +269,7 @@ export const readSchema = (record: Node): SchemaView => {
       ...(s?.unsets === true ? { unsets: true as const } : {}),
       ...(s?.instant === true ? { instant: true as const } : {}),
       ...(s?.length === true ? { length: true as const } : {}),
+      ...(s?.choice === true ? { choice: true as const } : {}),
       ...(troubles === undefined ? {} : { list: true, troubleOf: troubles }),
       ...(off ? { off: true as const } : {}),
       ...(description === undefined ? {} : { description }),

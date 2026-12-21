@@ -102,10 +102,12 @@ const troubleWords = (f: Field, v: unknown): string | undefined => {
 };
 
 // What a typed value sends: a number or a boolean where the field takes
-// one, `null` to unset, a trouble as `troubleTyped` reads it, else the
-// text.  The core judges it.
+// one, `null` to unset, a trouble as `troubleTyped` reads it, a choice's
+// key as its flag spells it or as the contract does, else the text.  The
+// core judges it.
 export const valueOf = (f: Field, text: string): unknown => {
   if (text === "null") return null;
+  if (f.choice === true) return keyOf(text);
   if (f.troubleOf !== undefined) return troubleTyped(f, text);
   if (f.instant === true) return instantOfDay(text, f.key === "before");
   if (f.length === true) return lengthOf(text);
@@ -274,8 +276,13 @@ export const fieldFlags = (
     flags: Object.fromEntries(
       kept.map((x) => {
         const { field: f, key, name } = x;
+        // A choice's key is spelled as its flag is.
         const said =
-          f.takes.includes("boolean") && f.words.length === 0 ? ["true", "false"] : f.words;
+          f.takes.includes("boolean") && f.words.length === 0
+            ? ["true", "false"]
+            : f.choice === true
+              ? f.words.map(flagName)
+              : f.words;
         const words = [
           ...said,
           ...(o.ask === true && typesWhole(x) ? ["ask"] : []),
@@ -348,7 +355,13 @@ export const fieldFlags = (
         const all = Array.isArray(v) ? v : [v];
         const whole = kept.find((x) => typesWhole(x) && x.field.key === k);
         if (whole !== undefined && all.every((x) => scalar(x) || x === null))
-          return all.map((x) => [`--${whole.name}`, String(x)] as const);
+          return all.map(
+            (x) =>
+              [
+                `--${whole.name}`,
+                whole.field.choice === true && typeof x === "string" ? flagName(x) : String(x),
+              ] as const,
+          );
         const troubles = whole?.field.troubleOf ? all.map((x) => troubleWords(whole.field, x)) : [];
         if (whole !== undefined && troubles.length > 0 && troubles.every((x) => x !== undefined))
           return troubles.map((x) => [`--${whole.name}`, x] as const);

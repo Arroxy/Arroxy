@@ -9578,6 +9578,39 @@ it("gets an item's thumbnail by <site>/<id>, saving the picture with --out, and 
   expect(none.code).toBe(1);
 });
 
+it("profile show spells a choice as its flag in its rows and in the command it offers for one row, which sends that row's action", async () => {
+  // Hand-written, modeled on outcomes.ts' Make this your default on a
+  // profile: one action for every row and one per row (`choice`).
+  const call = (choice?: string) => ({
+    _tag: "edit",
+    batch: [{ ref: { _tag: "profile", key: "clips" }, patch: choice ?? "all" }],
+  });
+  const profile = {
+    _tag: "profile",
+    ref: { _tag: "profile", key: "clips" },
+    spec: { name: "Clips", choices: { "sponsorBlock.mode": "cut" } },
+    message: "Clips",
+    actions: [
+      { code: "make_default", message: "Make this your default", call: call() },
+      {
+        code: "make_default",
+        message: "Make this your default",
+        params: { choice: "sponsorBlock.mode" },
+        call: call("sponsorBlock.mode"),
+      },
+    ],
+  };
+  const shown = await run(["profile", "show", "clips"], () => profile);
+  expect(shown.printed).toContain("    sponsor-block.mode: cut\n");
+  expect(shown.printed).toContain("arroxy profile make-default clips --choice sponsor-block.mode");
+  expect(shown.printed).not.toContain("sponsorBlock");
+  const sent = await run(
+    ["profile", "make-default", "clips", "--choice", "sponsor-block.mode"],
+    (m) => (m === "get" ? profile : changed),
+  );
+  expect(sent.calls[1]?.payload).toEqual({ batch: call("sponsorBlock.mode").batch });
+});
+
 it("profile list and show name a shipped profile and group a newer core sends by the core's own name, never its code", async () => {
   // Hand-written, modeled on settings.ts's records, with codes this catalog
   // doesn't hold, as a newer core sends.
