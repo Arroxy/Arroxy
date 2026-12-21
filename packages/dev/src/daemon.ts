@@ -214,14 +214,20 @@ export type Stopped =
 
 // Whether the daemon holding `data` listens, which its discovery file
 // says, waiting while it is still starting: a daemon takes its folder's
-// lock well before it listens.  `gone` once the folder is let go first,
-// `never` when it still isn't listening after a start's time.
+// lock well before it listens.  A file whose process no longer runs is one
+// a killed daemon left, which a start replaces only once it listens.
+// `gone` once the folder is let go first, `never` when it still isn't
+// listening after a start's time.
 const listening = async (data: string): Promise<"yes" | "gone" | "never"> => {
+  const listens = () => {
+    const d = readDiscovery(data);
+    return d !== undefined && runs(d.pid);
+  };
   for (const end = Date.now() + START_MS; Date.now() < end; await delay(POLL_MS)) {
-    if (readDiscovery(data) !== undefined) return "yes";
+    if (listens()) return "yes";
     if (lockHeld(data) === false) return "gone";
   }
-  return readDiscovery(data) !== undefined ? "yes" : lockHeld(data) === false ? "gone" : "never";
+  return listens() ? "yes" : lockHeld(data) === false ? "gone" : "never";
 };
 
 /**
