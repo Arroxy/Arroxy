@@ -22,7 +22,7 @@ import type { Catalog } from "./catalogCheck.ts";
 import { SchemaAST } from "effect";
 import { IntlMessageFormat } from "intl-messageformat";
 import en from "./locales/en.json" with { type: "json" };
-import { type Namer, namedParams, namer, noNames } from "./names.ts";
+import { type Namer, languageWords, namedParams, namer, noNames } from "./names.ts";
 
 /** English's catalog, whole: every code the core serves, and the words a key another language lacks reads as. */
 export const english = en;
@@ -800,15 +800,27 @@ export const settingValueText = (
  * One value of a choice in the catalog's words, for the values a choice
  * offers as plain words, numbers and switches; `message`, the core's
  * English, for a value this catalog has no words for, as a newer core sends.
- * A value built of parts (a range, a list of languages, a name template) is
- * the window's to word.
+ * Given `lang`, the language `t` words in, a value that names languages
+ * (a tagged one's `languages`, or the list `subtitles.languages` and
+ * `filter.language` hold) reads as their names (`languageWords`), an empty
+ * list of `subtitles.languages` or `filter.language` as none; without it,
+ * as `message`.  Any other value built of parts (a range, a name template)
+ * is the window's to word.
  */
 export const choiceValueText = (
   t: Translate,
   key: string,
   value: unknown,
   message: string,
+  lang?: string,
 ): string => {
+  const names =
+    lang === undefined
+      ? () => message
+      : (tags: ReadonlyArray<string>) =>
+          new Intl.ListFormat(lang).format(tags.map(languageWords(t, lang)));
+  const strings = (v: unknown): v is ReadonlyArray<string> =>
+    Array.isArray(v) && v.every((x) => typeof x === "string");
   const own = (path: string, values?: Record<string, unknown>) =>
     t(codeKey("choice", path), { ...values, defaultValue: message });
   if (value === "ask" || value === "inherit") return own(value);
@@ -824,10 +836,11 @@ export const choiceValueText = (
       readonly _tag?: unknown;
       readonly languages?: unknown;
     };
-    // The languages it names are the core's message's; no word of ours names them.
-    if (Array.isArray(languages) && languages.length > 0) return message;
+    if (strings(languages) && languages.length > 0) return names(languages);
     return typeof tag === "string" ? own(`${key}.${tag}`) : message;
   }
+  if ((key === "subtitles.languages" || key === "filter.language") && strings(value))
+    return value.length === 0 && lang !== undefined ? own("none") : names(value);
   if (typeof value !== "string" && typeof value !== "number") return message;
   // A kind by the name every client gives it.
   if (key === "kind") return t(codeKey("kind", `${value}.name`), { defaultValue: message });

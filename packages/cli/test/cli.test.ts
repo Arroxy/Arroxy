@@ -7465,6 +7465,7 @@ it("words each option of a choice from the client's catalog, a language by its n
           { value: { _tag: "auto" }, message: "Auto in the core's English" },
           { value: { _tag: "selected", languages: ["ar"] }, message: "ar" },
           { value: { _tag: "selected", languages: ["de"] }, message: "de" },
+          { value: { _tag: "selected", languages: [] }, message: "selected" },
         ],
       },
       {
@@ -7483,6 +7484,9 @@ it("words each option of a choice from the client's catalog, a language by its n
   // A tagged value is worded by its tag, one that names languages by their names.
   expect(shown.printed).toContain(
     '    1. Your language, else the original  {"_tag":"auto"}\n    2. Arabic  {"_tag":"selected","languages":["ar"]}\n    3. German  ',
+  );
+  expect(shown.printed).toContain(
+    '    4. The languages you pick  {"_tag":"selected","languages":[]}\n',
   );
   expect(shown.printed).toContain('    1. Simplified Chinese  ["zh-hans"]\n');
   expect(shown.printed).toContain("  Which tracks to download  (--keep");
