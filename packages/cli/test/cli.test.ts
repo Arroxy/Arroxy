@@ -6425,7 +6425,7 @@ it("a site page's rows list each by its link, its title and the channel, length 
 
 // Bug: a passage's ref printed as `r1/5000`, its start in milliseconds,
 // read back as the passage at 5000 seconds.
-it("a passage's ref as passage list prints it reads back to the same passage, while --at takes a time as a person types it", async () => {
+it("a passage's ref as passage list prints it reads back to the same passage, while --at or a word beside --result takes a time as a person types it", async () => {
   // Hand-written, modeled on records.ts, PassageRecord.
   const ref = { _tag: "passage", result: "r1", at: 5000 };
   const passage = {
@@ -6449,8 +6449,15 @@ it("a passage's ref as passage list prints it reads back to the same passage, wh
   const shown = await run(["passage", "show", word], () => passage);
   expect(shown.code).toBe(0);
   expect(shown.calls).toEqual([{ method: "get", payload: { ref } }]);
-  const typed = await run(["passage", "show", "--result", "r1", "--at", "0:05"], () => passage);
-  expect(typed.calls).toEqual([{ method: "get", payload: { ref } }]);
+  // A time a person types is a time, by flag or as the word beside one.
+  for (const args of [
+    ["--result", "r1", "--at", "0:05"],
+    ["--result", "r1", "--at", "5"],
+    ["--result", "r1", "5"],
+  ]) {
+    const typed = await run(["passage", "show", ...args], () => passage);
+    expect(typed.calls).toEqual([{ method: "get", payload: { ref } }]);
+  }
 });
 
 // Bug: site-page show printed only the core's words for the record ("What

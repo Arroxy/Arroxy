@@ -231,28 +231,26 @@ const refOf = (
 // A ref of several fields: its flags give any of them, and the word the last
 // required field they leave, such as a page's address or the words typed
 // into a search box.  With no flag, a word `<a>/<b>` gives two required
-// fields, as `refText` writes the ref.  The word reads back what `refWords`
-// writes: a number is its raw value, so a passage's start printed as
-// `r1/5000` is 5000 ms; any other word for a field that takes no text is
-// typed as its flag would type it, such as a passage's start as 1:30.
+// fields, as `refText` writes the ref, and reads back what `refWords`
+// writes there: a number is its raw value, so a passage printed as
+// `r1/5000` starts at 5000 ms.  Any other word, and a lone word beside the
+// flags, for a field that takes no text is typed as its flag would type it,
+// so `--result r1 90` starts at 90 s, as `--at 90` does.
 const flaggedRef = (t: TypeInfo, word: string | undefined, given: Obj) => {
   const required = refFields(t).filter((f) => f.required);
   const left = required.filter((f) => given[f.key] === undefined);
   const named = (more: Obj) => Effect.succeed({ _tag: t.type, ...given, ...more } as Obj);
-  const typed = (f: Field, text: string) =>
-    f.takes.includes("string")
-      ? text
-      : /^-?\d+(?:\.\d+)?$/.test(text)
-        ? Number(text)
-        : valueOf(f, text);
+  const typed = (f: Field, text: string) => (f.takes.includes("string") ? text : valueOf(f, text));
+  const printed = (f: Field, text: string) =>
+    !f.takes.includes("string") && /^-?\d+(?:\.\d+)?$/.test(text) ? Number(text) : typed(f, text);
   if (word === undefined && left.length === 0 && Object.keys(given).length > 0) return named({});
   if (word !== undefined && left.length === 1)
     return named({ [left[0]!.key]: typed(left[0]!, word) });
   const i = word?.indexOf("/") ?? -1;
   if (word !== undefined && left.length === 2 && Object.keys(given).length === 0 && i > 0)
     return named({
-      [left[0]!.key]: typed(left[0]!, word.slice(0, i)),
-      [left[1]!.key]: typed(left[1]!, word.slice(i + 1)),
+      [left[0]!.key]: printed(left[0]!, word.slice(0, i)),
+      [left[1]!.key]: printed(left[1]!, word.slice(i + 1)),
     });
   const last = required.at(-1);
   const form = [
