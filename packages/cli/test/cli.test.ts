@@ -969,6 +969,7 @@ it("sets a site's own key from stdin, never from the command line, and prints no
     0,
   );
   for (const [args, piped] of [
+    [["setting", "set", "site_key.tumblr", key], "arroxy setting set site_key.tumblr --stdin"],
     [["setting", "set", "site_key.tumblr", "--stdin", "--set", `value="${key}"`], "--stdin"],
     [["setting", "set", "site_key.tumblr", "--stdin", "--set", `value=${key}`], "--stdin"],
     [
@@ -7918,9 +7919,14 @@ it("a setting whose value is a word or a tagged value takes the word, or the tag
   expect(await sent("route", "direct")).toEqual({ value: { _tag: "direct" } });
   expect(await sent("remove_done", "true")).toEqual({ value: true });
   expect(await sent("connections", "null")).toEqual({ value: null });
-  const twice = await run(["setting", "set", "gentle", "careful", "--value", "off"], () => ({}));
-  expect([twice.code, twice.calls]).toEqual([2, []]);
-  expect(twice.printed).toContain("--value");
+  for (const given of [
+    ["--value", "off"],
+    ["--set", 'value="off"'],
+  ]) {
+    const twice = await run(["setting", "set", "gentle", "careful", ...given], () => ({}));
+    expect([twice.code, twice.calls]).toEqual([2, []]);
+    expect(twice.printed).toContain("gentle: give its value once, after the key or as --value");
+  }
 });
 
 // Bug: `setting show` of a setting left unset printed no value: neither

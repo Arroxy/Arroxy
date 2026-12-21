@@ -1455,13 +1455,20 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
                 // A site's own key is a secret, so it is typed at a prompt or
                 // piped with --stdin, never on the command line, where shell
                 // history and process lists keep it: no flag of its own takes
-                // it, and `--set value=…` is refused.
+                // it, and `--set value=…` and a key typed after the setting's
+                // are refused, rather than echoed back in a parse error.
                 if (key.startsWith("site_key.")) {
                   const own = patchFlags(["set"], ref, []);
                   return Command.make(
                     key,
                     {
                       ...own.flags,
+                      typedKey: Argument.String("value").pipe(
+                        Argument.withDescription(
+                          "Never taken: pipe the key in with --stdin, or type it at the prompt",
+                        ),
+                        Argument.optional,
+                      ),
                       set: setFlag,
                       stdin: Flag.Boolean("stdin").pipe(
                         Flag.withDescription(say("tree.keyFromStdin")),
@@ -1474,6 +1481,7 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
                         // as JSON, so an unquoted key is refused alike.
                         const pairs = ((input as Obj)["set"] as ReadonlyArray<string>) ?? [];
                         if (
+                          Option.isSome((input as Obj)["typedKey"] as Option.Option<string>) ||
                           pairs.some(
                             (p) => keyOf(p.slice(0, Math.max(0, p.indexOf("=")))) === "value",
                           )
@@ -1525,10 +1533,14 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
                       if (typedAs === undefined || word === undefined)
                         return yield* setTo(i, ref, flags);
                       const flagged = i[typedAs];
+                      const pairs = (i["set"] as ReadonlyArray<string> | undefined) ?? [];
                       if (
-                        Array.isArray(flagged)
+                        (Array.isArray(flagged)
                           ? flagged.length > 0
-                          : Option.isOption(flagged) && Option.isSome(flagged)
+                          : Option.isOption(flagged) && Option.isSome(flagged)) ||
+                        pairs.some(
+                          (p) => keyOf(p.slice(0, Math.max(0, p.indexOf("=")))) === "value",
+                        )
                       )
                         return yield* usageSay("tree.valueTwice", { key });
                       return yield* setTo(
