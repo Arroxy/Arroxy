@@ -1342,6 +1342,11 @@ const ownStepsOf = (plan: Plan): ReadonlyArray<StepKey> => {
 // The main output's step: its fetch, or a subtitles-only task's subtitles.
 export const mainStepOf = (plan: Plan): StepKey =>
   plan.steps?.find((x) => x.main)?.step ?? (plan.made === "subtitles" ? "subtitles" : "fetch");
+// The slot role a step's request takes (sites.ts, `resourceOf`): the main
+// output's step fetches as the main one, whatever the epoch, a rework's or
+// an action's included, so its hold and its record's `resource` agree.
+const roleOf = (plan: Plan, kind: StepKey): "main" | "extra" =>
+  kind === mainStepOf(plan) ? "main" : "extra";
 interface Moves {
   readonly actions: ReadonlyArray<Obj>;
   readonly movedBy: Mover;
@@ -7482,7 +7487,7 @@ export const makeTasks = (
           {
             ...(step.kind === "fetch" ? {} : { request: step.kind }),
             ...(range === undefined ? {} : { range }),
-            ...(isMain ? {} : { role: "extra" as const }),
+            ...(roleOf(w.plan, step.kind) === "main" ? {} : { role: "extra" as const }),
           },
         );
         if (r._tag === "started" && isMain) {
@@ -14559,7 +14564,7 @@ export const makeTasks = (
           kind === "fetch" ||
           kind === "subtitles" ||
           kind === "thumbnail"
-            ? { resource: resourceOf(kind, kind === mainStepOf(plan) ? "main" : "extra") }
+            ? { resource: resourceOf(kind, roleOf(plan, kind)) }
             : resource !== undefined && (kind === "pass" || kind === "split")
               ? { resource }
               : {}),
