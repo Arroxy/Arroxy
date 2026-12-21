@@ -6405,6 +6405,36 @@ it("a site page's rows list each by its link, its title and the channel, length 
   expect(comments.printed).not.toContain("A comment on a video's page");
 });
 
+// Bug: a passage's ref printed as `r1/5000`, its start in milliseconds,
+// read back as the passage at 5000 seconds.
+it("a passage's ref as passage list prints it reads back to the same passage, while --at takes a time as a person types it", async () => {
+  // Hand-written, modeled on records.ts, PassageRecord.
+  const ref = { _tag: "passage", result: "r1", at: 5000 };
+  const passage = {
+    _tag: "passage",
+    ref,
+    revision: "1",
+    message: "Hello there",
+    notices: [],
+    actions: [],
+    result: { _tag: "result", id: "r1" },
+    at: 5000,
+    end: 9000,
+    text: "Hello there",
+  };
+  const listed = await run(["passage", "list", "--result", "r1"], () => ({
+    _tag: "records",
+    records: [passage],
+  }));
+  expect(listed.code).toBe(0);
+  const word = listed.printed.split("\n")[0]!.split("  ")[0]!;
+  const shown = await run(["passage", "show", word], () => passage);
+  expect(shown.code).toBe(0);
+  expect(shown.calls).toEqual([{ method: "get", payload: { ref } }]);
+  const typed = await run(["passage", "show", "--result", "r1", "--at", "0:05"], () => passage);
+  expect(typed.calls).toEqual([{ method: "get", payload: { ref } }]);
+});
+
 // Bug: site-page show printed only the core's words for the record ("What
 // a site shows at an address"), none of the page.
 it("site-page show prints the page as the site shows it: its title and who made it, its first rows as the rows' list says them and the command that lists the rest, or why Arroxy reads no page there, never the record's message", async () => {

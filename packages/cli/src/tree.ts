@@ -231,13 +231,20 @@ const refOf = (
 // A ref of several fields: its flags give any of them, and the word the last
 // required field they leave, such as a page's address or the words typed
 // into a search box.  With no flag, a word `<a>/<b>` gives two required
-// fields, as `refText` writes the ref.  A word is typed as its field's flag
-// would type it, so a passage's start is a number; text stays text.
+// fields, as `refText` writes the ref.  The word reads back what `refWords`
+// writes: a number is its raw value, so a passage's start printed as
+// `r1/5000` is 5000 ms; any other word for a field that takes no text is
+// typed as its flag would type it, such as a passage's start as 1:30.
 const flaggedRef = (t: TypeInfo, word: string | undefined, given: Obj) => {
   const required = refFields(t).filter((f) => f.required);
   const left = required.filter((f) => given[f.key] === undefined);
   const named = (more: Obj) => Effect.succeed({ _tag: t.type, ...given, ...more } as Obj);
-  const typed = (f: Field, text: string) => (f.takes.includes("string") ? text : valueOf(f, text));
+  const typed = (f: Field, text: string) =>
+    f.takes.includes("string")
+      ? text
+      : /^-?\d+(?:\.\d+)?$/.test(text)
+        ? Number(text)
+        : valueOf(f, text);
   if (word === undefined && left.length === 0 && Object.keys(given).length > 0) return named({});
   if (word !== undefined && left.length === 1)
     return named({ [left[0]!.key]: typed(left[0]!, word) });
