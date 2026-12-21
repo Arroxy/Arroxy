@@ -417,6 +417,14 @@ export const flagOfPath = (path: ReadonlyArray<unknown>, renames: Renames = {}) 
   const named = namedBy(path, renames);
   return named.length > 0 ? named.map(flagName).join("-") : undefined;
 };
+// Whether a refused value's path names a field the command's flags type,
+// one past a key that holds fields, rather than a value of the call itself,
+// such as a ref.
+export const namesField = (path: ReadonlyArray<unknown>) => {
+  const keys = path.filter((x): x is string => typeof x === "string");
+  const holder = keys.findLastIndex((k) => holders.has(k));
+  return holder >= 0 && holder < keys.length - 1;
+};
 // Whether a refused value's path names a part of a field, whose flag is typed
 // beside its field's others, rather than a field of its own.
 export const isPartPath = (path: ReadonlyArray<unknown>, renames: Renames = {}) =>

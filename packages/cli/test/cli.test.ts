@@ -7067,7 +7067,7 @@ it("prints each problem of a refused call by the flag-named field it names, with
 // that names no member of a tagged choice (`"seedLimit": "2"`: the value
 // beside its `_tag` missing, decode.ts) and for an object with no `_tag`
 // (`soundTracks`: its `_tag` alone).
-it("names a tagged choice's missing _tag by the choice's own flag, with the words it takes, on one line per mistake", async () => {
+it("names a tagged choice's missing _tag by the choice's own flag, with the words it takes, on one line per mistake, and a ref's _tag as the core sent it", async () => {
   const r = await run(
     ["profile", "new", "cold", "--seed-limit", "2"],
     () =>
@@ -7110,6 +7110,33 @@ it("names a tagged choice's missing _tag by the choice's own flag, with the word
   expect(r.printed).not.toContain("_tag");
   expect(r.printed).not.toContain("an object");
   expect(r.printed.match(/seed-limit/g)?.length).toBe(1);
+  // A ref given as JSON is no choice a word flag types: its `_tag` stays
+  // named as the core sent it, beside the ref's own problem.
+  const ref = (json: string, problems: ReadonlyArray<object>) =>
+    run(
+      ["task", "show", "--ref", json],
+      () => new Refused({ refusal: { _tag: "invalid", message: "?", problems } }),
+    );
+  const tagOf = {
+    path: ["ref", "_tag"],
+    code: "missing",
+    message: "Required",
+    allowed: ["task", "setting"],
+  };
+  const bare = await ref('"t1"', [
+    {
+      path: ["ref"],
+      code: "invalid",
+      message: "Not a value this core accepts",
+      expected: [{ code: "object", message: "?" }],
+    },
+    tagOf,
+  ]);
+  expect(bare.printed).toContain("  ref: Not a value this core accepts (takes an object)\n");
+  expect(bare.printed).toContain("  _tag: Required (one of task, setting)\n");
+  const untagged = await ref('{"id":"t1"}', [tagOf]);
+  expect(untagged.printed).toContain("  _tag: Required (one of task, setting)\n");
+  expect(untagged.printed).not.toContain("ref: Required");
 });
 
 it("turns a choice off for a task given as none on set, whatever its kind of value, and its help names none only for a choice that takes it", async () => {

@@ -8,7 +8,7 @@ import type { Refused, Session } from "@arroxy/client/session";
 import { type Coded, type Problem, takesOf } from "@arroxy/client/text";
 import { CONTRACT_VERSION } from "@arroxy/contract/calls";
 import { coreStopped, dataFolder, noCore, saidOnce } from "./core.ts";
-import { flagOfPath, isPartPath, type Renames } from "./flags.ts";
+import { flagOfPath, isPartPath, namesField, type Renames } from "./flags.ts";
 import {
   confirmed,
   emit,
@@ -187,14 +187,17 @@ const refusalWords = (refusal: Obj) =>
 // A tagged field's `_tag` is typed as the field's own word flag (flags.ts,
 // `taggedFlags`), so a problem at it is the field's: its tags are words that
 // flag takes, joined to the field's own problem where the core sent one,
-// whose "an object" they spell out, so one mistake is one line.
+// whose "an object" they spell out, so one mistake is one line.  Only a
+// field's: a `_tag` of a value no word flag types, such as a ref given as
+// JSON, stays as the core sent it.
 const foldTags = (problems: ReadonlyArray<Obj>): Array<Obj> => {
   const pathOf = (p: Obj) => (Array.isArray(p["path"]) ? (p["path"] as Array<unknown>) : []);
   const key = (path: ReadonlyArray<unknown>) => JSON.stringify(path);
   const tags = new Map<string, Obj>();
   for (const p of problems) {
     const path = pathOf(p);
-    if (path.at(-1) === "_tag") tags.set(key(path.slice(0, -1)), p);
+    if (path.at(-1) === "_tag" && namesField(path.slice(0, -1)))
+      tags.set(key(path.slice(0, -1)), p);
   }
   const folded = new Set<Obj>();
   const out = problems.map((p): Obj => {
@@ -210,7 +213,11 @@ const foldTags = (problems: ReadonlyArray<Obj>): Array<Obj> => {
   });
   return out
     .filter((p) => !folded.has(p))
-    .map((p) => (pathOf(p).at(-1) === "_tag" ? { ...p, path: pathOf(p).slice(0, -1) } : p));
+    .map((p) =>
+      tags.has(key(pathOf(p).slice(0, -1))) && pathOf(p).at(-1) === "_tag"
+        ? { ...p, path: pathOf(p).slice(0, -1) }
+        : p,
+    );
 };
 const refusalText = (refusal: Obj, renames: Renames, typed: ReadonlyArray<string>) => {
   const problems = Array.isArray(refusal["problems"]) ? (refusal["problems"] as Array<Obj>) : [];
