@@ -1,1 +1,0 @@
-A new download or copy of a video whose name an earlier one in another codec already takes is named like Title - H.264.mp4, so Jellyfin shows it as a version of the same film, instead of Title (2).mp4.
