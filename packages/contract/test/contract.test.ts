@@ -974,18 +974,32 @@ check(
     r7.problems.some((x) => same(x.path, ["ref", "_tag"]) && (x.allowed ?? []).includes("task")),
   r7,
 );
+// Rows: a union whose members are tagged (an add's input), and values
+// where a member of one shape is tried first (find's `of` beside the
+// queue's one ref, an edit item's `ref`).
+const missingTag = (r: ReturnType<typeof refusal>, path: ReadonlyArray<string | number>) =>
+  r?._tag === "invalid" &&
+  r.problems.length === 1 &&
+  r.problems.some(
+    (x) => same(x.path, [...path, "_tag"]) && x.code === "missing" && x.allowed !== undefined,
+  );
 const untagged = refusal("add", { key: "k", inputs: [{ url: "https://example.com/v" }] });
+const untaggedOf = refusal("find", { of: {} });
+const untaggedRef = refusal("edit", {
+  batch: [{ ref: { id: "t1" }, patch: { want: "paused" }, revision: "r1" }],
+});
 check(
-  "an add's input with no _tag is refused as missing its _tag, naming the kinds it may be, such as link",
-  untagged?._tag === "invalid" &&
-    untagged.problems.length === 1 &&
-    untagged.problems.some(
-      (x) =>
-        same(x.path, ["inputs", 0, "_tag"]) &&
-        x.code === "missing" &&
-        same(x.allowed ?? [], ["link", "file", "result"]),
-    ),
-  untagged,
+  "a value with no _tag where a tagged one goes (an add's input, find's of, an edit's ref) is refused as missing its _tag, naming the kinds it may be",
+  missingTag(untagged, ["inputs", 0]) &&
+    untagged?._tag === "invalid" &&
+    same(untagged.problems[0]?.allowed, ["link", "file", "result"]) &&
+    missingTag(untaggedOf, ["of"]) &&
+    untaggedOf?._tag === "invalid" &&
+    ["task", "queue", "profile"].every((t) => untaggedOf.problems[0]?.allowed?.includes(t)) &&
+    missingTag(untaggedRef, ["batch", 0, "ref"]) &&
+    untaggedRef?._tag === "invalid" &&
+    ["task", "setting"].every((t) => untaggedRef.problems[0]?.allowed?.includes(t)),
+  { untagged, untaggedOf, untaggedRef },
 );
 // A choice's value is a tagged object beside its ask's words and null.
 const untaggedChoice = refusal("edit", {
@@ -1008,6 +1022,35 @@ check(
         (x.allowed ?? []).includes("seeded"),
     ),
   untaggedChoice,
+);
+// Rows: a union of tagged objects alone (an add's input, a ref), and one
+// beside words and null (a choice's value).
+const namesTags = (
+  r: ReturnType<typeof refusal>,
+  path: ReadonlyArray<string | number>,
+  tags: ReadonlyArray<string>,
+) =>
+  r?._tag === "invalid" &&
+  r.problems.some((x) => same(x.path, path) && x.expected?.some((e) => e.code === "object")) &&
+  r.problems.some(
+    (x) =>
+      same(x.path, [...path, "_tag"]) &&
+      x.code === "missing" &&
+      tags.every((t) => (x.allowed ?? []).includes(t)),
+  );
+const bareInput = refusal("add", { key: "k", inputs: ["https://example.com/v"] });
+const bareRef = refusal("get", { ref: "t1" });
+const bareChoice = refusal("edit", {
+  batch: [
+    { ref: { _tag: "task", id: "t1" }, patch: { choices: { seedLimit: 5 } }, revision: "r1" },
+  ],
+});
+check(
+  "a value that isn't an object where a tagged one goes is refused as taking an object, naming the kinds it may be",
+  namesTags(bareInput, ["inputs", 0], ["link", "file", "result"]) &&
+    namesTags(bareRef, ["ref"], ["task", "setting"]) &&
+    namesTags(bareChoice, ["batch", 0, "patch", "choices", "seedLimit"], ["seeded"]),
+  { bareInput, bareRef, bareChoice },
 );
 check("an unknown method is refused unsupported", refusal("explode", {})?._tag === "unsupported");
 

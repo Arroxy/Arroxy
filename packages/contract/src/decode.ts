@@ -40,16 +40,31 @@ const tagOf = (ast: SchemaAST.AST): string | undefined => {
 
 // Where a union member's own literals (its `_tag`, its ref's `_tag`, a
 // setting item's key) didn't match: a member that misses one is not the
-// member the caller meant, so its other problems aren't theirs.
+// member the caller meant, so its other problems aren't theirs.  Under a
+// discriminating key, a tagged value given with no `_tag` (`absent`), or
+// given as another kind of value than an object (`kind`, at the value's own
+// path), misses its tag too.
 interface Miss {
   readonly path: Path;
   readonly literal: Lit;
+  readonly how?: "absent" | "kind";
 }
 // A union inside a member that no candidate matched counts as a miss only
 // under a member's discriminating keys, `ref` and `of` (an edit item's
 // ref, a query's set): anywhere else it is an invalid value of the member
 // the caller meant.
 const discriminating = new Set<PropertyKey>(["ref", "of"]);
+const isObject = (v: unknown): v is object =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+// The misses of tagged members whose tags `input`, at `at`, didn't name.
+const tagMisses = (at: Path, tags: ReadonlyArray<string>, input: unknown): Array<Miss> =>
+  tags.map((literal) =>
+    !isObject(input)
+      ? { path: at, literal, how: "kind" }
+      : "_tag" in input
+        ? { path: [...at, "_tag"], literal }
+        : { path: [...at, "_tag"], literal, how: "absent" },
+  );
 const missesOf = (
   i: SchemaIssue.Issue,
   path: Path,
@@ -59,16 +74,34 @@ const missesOf = (
   if (i._tag === "Pointer") {
     const at = [...path, ...(i.path as Path)];
     const disc = under || i.path.some((k) => discriminating.has(k));
+    const own = i.issue._tag === "InvalidType" ? tagOf(i.issue.ast) : undefined;
     if (i.issue._tag === "InvalidType" && SchemaAST.isLiteral(i.issue.ast)) {
       const l = i.issue.ast.literal;
       out.push({ path: at, literal: typeof l === "bigint" ? String(l) : l });
-    } else if (disc && i.issue._tag === "AnyOf" && i.issue.issues.length === 0) {
-      for (const t of flat(i.issue.ast)) {
-        const tag = tagOf(t);
-        if (tag !== undefined) out.push({ path: [...at, "_tag"], literal: tag });
-      }
+    } else if (disc && own !== undefined) out.push(...tagMisses(at, [own], i.issue.input));
+    else if (disc && i.issue._tag === "AnyOf" && i.issue.issues.length === 0) {
+      const tags = flat(i.issue.ast).map(tagOf);
+      out.push(
+        ...tagMisses(
+          at,
+          tags.filter((t): t is string => t !== undefined),
+          i.issue.input,
+        ),
+      );
     } else missesOf(i.issue, at, out, disc);
-  } else if (i._tag === "Composite") i.issues.forEach((x) => missesOf(x, path, out, under));
+  } else if (i._tag === "Composite") {
+    const own = under ? tagOf(i.ast) : undefined;
+    for (const x of i.issues)
+      if (
+        own !== undefined &&
+        x._tag === "Pointer" &&
+        x.path.length === 1 &&
+        x.path[0] === "_tag" &&
+        x.issue._tag === "MissingKey"
+      )
+        out.push({ path: [...path, "_tag"], literal: own, how: "absent" });
+      else missesOf(x, path, out, under);
+  }
   return out;
 };
 
@@ -98,6 +131,14 @@ const invalid = (
   ...more,
 });
 
+// A tagged value that names no tag: its `_tag` is missing, with the tags it may be.
+const missingTag = (path: Path, allowed: ReadonlyArray<Lit>): Problem => ({
+  path,
+  code: "missing",
+  message: "Required",
+  allowed: [...allowed],
+});
+
 // A kind of value as `expected` names it for a person, like the filters'
 // own `expected`: a number, not the schema's `Number`.
 const kindCodes: { readonly [tag: string]: TakesName } = {
@@ -109,6 +150,7 @@ const kindCodes: { readonly [tag: string]: TakesName } = {
   Arrays: "list",
 };
 const kindOf = (ast: SchemaAST.AST) => taken(kindCodes[ast._tag] ?? "value") as Expected;
+const notAnObject = (path: Path) => invalid(path, { expected: [taken("object") as Expected] });
 
 const anyOf = (i: SchemaIssue.AnyOf, path: Path, out: Array<Problem>): void => {
   const all = literalsOf(i.ast);
@@ -134,20 +176,31 @@ const anyOf = (i: SchemaIssue.AnyOf, path: Path, out: Array<Problem>): void => {
   }
   // No member's literals matched.  Name what is allowed where the closest
   // members missed: a member that matched its `_tag` and missed a deeper
-  // literal, such as a setting's key, is closer than one that missed `_tag`.
+  // literal, such as a setting's key, is closer than one that missed its
+  // tag.  A tag missed is named as where no member was tried: a `_tag` left
+  // out as `missing`, and a value that isn't an object as taking one, its
+  // `_tag` named as missing too.
   const missed = tried.filter((t) => t.misses.length > 0).map((t) => t.misses);
   if (missed.length > 0) {
-    const offTag = missed.filter((ms) => ms.every((m) => m.path.at(-1) !== "_tag"));
+    const offTag = missed.filter((ms) =>
+      ms.every((m) => m.how !== "kind" && m.path.at(-1) !== "_tag"),
+    );
     const pool = (offTag.length > 0 ? offTag : missed).flat();
-    const byPath = new Map<string, { path: Path; allowed: Set<Lit> }>();
+    const byPath = new Map<string, { path: Path; allowed: Set<Lit>; how: Miss["how"] }>();
     for (const m of pool) {
       const k = JSON.stringify(m.path);
-      const g = byPath.get(k) ?? { path: m.path, allowed: new Set<Lit>() };
+      const g = byPath.get(k) ?? { path: m.path, allowed: new Set<Lit>(), how: m.how };
       g.allowed.add(m.literal);
       byPath.set(k, g);
     }
     return void out.push(
-      ...[...byPath.values()].map((g) => invalid(g.path, { allowed: [...g.allowed] })),
+      ...[...byPath.values()].flatMap((g) =>
+        g.how === "absent"
+          ? [missingTag(g.path, [...g.allowed])]
+          : g.how === "kind"
+            ? [notAnObject(g.path), missingTag([...g.path, "_tag"], [...g.allowed])]
+            : [invalid(g.path, { allowed: [...g.allowed] })],
+      ),
     );
   }
   // None was tried: an unknown `_tag`, or a value of none of the members' kinds.
@@ -164,13 +217,9 @@ const anyOf = (i: SchemaIssue.AnyOf, path: Path, out: Array<Problem>): void => {
   const object = typeof input === "object" && input !== null && !Array.isArray(input);
   const objects = types.filter((t) => literalsOf(t) === undefined && t._tag !== "Null");
   const objectTags = objects.map(tagOf).filter((t): t is string => t !== undefined);
-  if (object && objects.length > 0 && objectTags.length === objects.length)
-    return void out.push({
-      path: [...path, "_tag"],
-      code: "missing",
-      message: "Required",
-      allowed: [...new Set(objectTags)],
-    });
+  const onlyTagged = objects.length > 0 && objectTags.length === objects.length;
+  if (object && onlyTagged)
+    return void out.push(missingTag([...path, "_tag"], [...new Set(objectTags)]));
   const literals = types.flatMap((t) => literalsOf(t) ?? []);
   const kinds = [
     ...new Map(
@@ -186,6 +235,10 @@ const anyOf = (i: SchemaIssue.AnyOf, path: Path, out: Array<Problem>): void => {
       ...(kinds.length > 0 ? { expected: kinds } : {}),
     }),
   );
+  // Where only tagged objects take an object, a value that isn't one is
+  // also named as one missing its `_tag`, so the caller learns which
+  // objects it may send.
+  if (onlyTagged) out.push(missingTag([...path, "_tag"], [...new Set(objectTags)]));
 };
 
 const problemsOf = (i: SchemaIssue.Issue, path: Path, out: Array<Problem>): void => {
