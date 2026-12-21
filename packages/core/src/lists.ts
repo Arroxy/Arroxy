@@ -322,12 +322,13 @@ export interface WalkContext {
   // What its question asks: its choice prompts (the planner's
   // `listPrompts`) and their keys, which a page's screen leaves unset, and
   // whether it asks which entries (`entries: ask`, or Interactive) or how
-  // many (`howMany: ask`).
+  // many (`howMany: ask`), and which of the two a layer set to `ask` itself.
   readonly asks: {
     readonly prompts: ReadonlyArray<Prompt>;
     readonly keys: ReadonlySet<string>;
     readonly which: boolean;
     readonly howMany: boolean;
+    readonly entriesOwn: ReadonlyArray<"entries" | "howMany">;
   };
   // The task's own probe's outcome once it found a list, whose own parts
   // the list's own entry keeps.

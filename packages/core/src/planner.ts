@@ -420,8 +420,15 @@ export interface Choice {
   readonly beneath?: Resolved<unknown>;
   // A question asks it; the value, layer and source above are then its
   // preselection.  `layer`: the one that set `ask` or `"*": "ask"`; `why`,
-  // its reason, as the prompt says it.
-  readonly asked?: { readonly layer: LayerCode; readonly listTask?: string; readonly why: Reason };
+  // its reason, as the prompt says it; `own`: the highest layer naming the
+  // choice names `ask` (Ask every time), rather than Interactive covering
+  // it.  `own` is the core's alone: a served choice never carries it.
+  readonly asked?: {
+    readonly layer: LayerCode;
+    readonly listTask?: string;
+    readonly why: Reason;
+    readonly own?: true;
+  };
 }
 
 // ---- Questions (ARCHITECTURE.md, Questions).
@@ -478,6 +485,9 @@ export interface PromptOption {
 // an output started; absent for any other prompt, which Discard leaves as
 // preselected.  `actsWhile`: the answers it acts under, as the contract's
 // prompt carries them; absent when it acts under every answer.
+// `own`: the choice's own `ask` on a layer asks it (`Choice.asked.own`),
+// not Interactive covering it, so a look-up's Download leaves its question
+// to the person (questions.ts, `leftToPerson`); never served.
 export interface Prompt {
   readonly key: string;
   readonly preselected?: Resolved<unknown>;
@@ -486,6 +496,7 @@ export interface Prompt {
   readonly step: Reader;
   readonly decline?: { readonly [key: string]: unknown };
   readonly actsWhile?: ReadonlyArray<ReadonlyArray<ActsWhen>>;
+  readonly own?: true;
 }
 // One condition of an `actsWhile` term: an earlier prompt's choice and the
 // answers to it the prompt acts under; `values` absent: any that sets it.
@@ -2732,11 +2743,13 @@ const resolveAll = (layers: Layers, offer: Offer | undefined, known: Known): Pla
     l.source(key) === "built_in"
       ? { code: "built_in" }
       : { code: "layer", params: { layer: l.layer } };
-  const askedBy = (key: string, covered: boolean): Level | undefined => {
-    const top = levels.find((l) => {
+  const topOf = (key: string) =>
+    levels.find((l) => {
       const v = l.values?.[key];
       return v !== undefined && v !== "inherit";
     });
+  const askedBy = (key: string, covered: boolean): Level | undefined => {
+    const top = topOf(key);
     const v = top?.values?.[key];
     if (top?.layer === "started") return undefined;
     if (v === "ask") return top;
@@ -2754,7 +2767,8 @@ const resolveAll = (layers: Layers, offer: Offer | undefined, known: Known): Pla
       reason: why,
       step: readerOf(key)!,
     };
-    choices[key] = { ...c, asked: { layer: by.layer, ...listTask, why } };
+    const own = topOf(key)?.values?.[key] === "ask" ? { own: true as const } : {};
+    choices[key] = { ...c, asked: { layer: by.layer, ...listTask, why, ...own } };
   };
   const promptOf = (key: string, by: Level, options: ReadonlyArray<PromptOption> | undefined) => {
     const c = choices[key]!;
@@ -2773,6 +2787,7 @@ const resolveAll = (layers: Layers, offer: Offer | undefined, known: Known): Pla
       ...(options === undefined ? {} : { options }),
       why: whyOf(by, key),
       step: c.step,
+      ...(c.asked?.own === true ? { own: true as const } : {}),
     };
   };
   let prompts: Array<Prompt> | undefined;
@@ -4467,9 +4482,11 @@ export const oneInputKeys: ReadonlyArray<string> = [...oneInput];
 // input, then every choice its walk reads that a layer set to `ask`
 // itself (the entry filters, the order, the tabs, the position), each with
 // its preselection and options; which entries and how many are its entries
-// prompt, never a choice prompt.  `items` resolves over `sample`, `list`
-// over the list's own offer, or none before its probe: the plan that keeps
-// what a walk reads.
+// prompt, never a choice prompt.  Each says, as the plan does, whether a
+// layer's own `ask` raised it (`Prompt.own`), so a walk's choice, which
+// nothing but its own `ask` asks, always does.  `items` resolves over
+// `sample`, `list` over the list's own offer, or none before its probe: the
+// plan that keeps what a walk reads.
 export const listPrompts = (items: Plan, sample: Offer, list: Plan): ReadonlyArray<Prompt> => {
   // A prompt that acts only once a choice about one input is set, as the
   // cut of a part, is the item's to ask: the list's question never asks it.
@@ -4501,6 +4518,7 @@ export const listPrompts = (items: Plan, sample: Offer, list: Plan): ReadonlyArr
           ...(options === undefined ? {} : { options }),
           why: c.asked.why,
           step: c.step,
+          ...(c.asked.own === true ? { own: true as const } : {}),
         },
       ];
     });

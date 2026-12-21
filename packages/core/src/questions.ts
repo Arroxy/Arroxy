@@ -122,7 +122,31 @@ export interface Asked {
   readonly discard: Obj;
   readonly declined: Obj;
   readonly declinedPick: Obj;
+  // The choices of its prompts that a layer's own `ask` raised (`Prompt.own`),
+  // and of a list's, `entries` or `howMany` where one set to `ask` raised its
+  // entries prompt; absent when none (`leftToPerson`).  The core's alone.
+  readonly own?: ReadonlyArray<string>;
 }
+
+// Whether an open question waits for the person whatever an add's Download
+// says (ARCHITECTURE.md, Adds and subscriptions, "Its Download is the add's
+// `accept`"): it asks a choice a layer set to Ask every time, which asks to
+// choose at each download.  Interactive alone asks to see what would be
+// made, which the Download accepts.  `howMany`: the Download sends its own
+// how many, the person's pick of First N or All on the spot, which answers
+// a how many set to ask.  A pending question, whose prompts aren't known
+// yet, is never left.
+export const leftToPerson = (asked: Asked | undefined, howMany = false) =>
+  asked?.pending === false && (asked.own ?? []).some((k) => !(howMany && k === "howMany"));
+// `own` of a question with these prompts and, for a list's, these
+// choices its entries prompt asks for.
+const ownOf = (
+  prompts: ReadonlyArray<Prompt>,
+  entries: ReadonlyArray<string> = [],
+): { readonly own?: ReadonlyArray<string> } => {
+  const own = [...prompts.flatMap((p) => (p.own === true ? [p.key] : [])), ...entries];
+  return own.length === 0 ? {} : { own };
+};
 
 const action = (code: keyof typeof actions, call: Obj, more: Obj = {}) => ({
   code,
@@ -279,6 +303,7 @@ export const questionOf = (f: QuestionFacts, plan: Plan, offered: boolean): Aske
     discard,
     declined: answered(prompts, (p) => p.decline ?? {}),
     declinedPick: {},
+    ...ownOf(prompts),
   };
 };
 
@@ -333,6 +358,9 @@ export interface ListQuestionFacts {
   readonly looks: Looks; // the `list` intents that apply, as its walk says
   readonly prompts: ReadonlyArray<Prompt>;
   readonly entries?: EntriesAsked;
+  // Of `entries` and `howMany`, those a layer set to `ask` itself, which the
+  // entries prompt, when there is one, asks for (`Asked.own`).
+  readonly entriesOwn?: ReadonlyArray<"entries" | "howMany">;
   // The page holds entries its kind leaves none of (`ListQuestion.kindless`),
   // so the answer has a slot for the profile they read.
   readonly kindless?: boolean;
@@ -386,6 +414,7 @@ export const listQuestionOf = (f: ListQuestionFacts): Asked => {
     discard,
     declined: answered((p) => p.decline ?? {}),
     declinedPick: { keep: "none" },
+    ...ownOf(f.prompts, f.entries === undefined ? [] : f.entriesOwn),
   };
   if (f.pending) return base;
   const which = f.entries?._tag === "which";

@@ -4892,6 +4892,101 @@ const sendAdd = (h: Effect.Success<typeof setup>, a: Rec | undefined, sizeOk?: u
         : { ...item.patch, accept: { ...item.patch.accept, sizeOk } };
     return yield* h.tasks().writeAdd(item.ref.key, patch, item.revision, h.session, false);
   });
+// A list's question with a choice Your defaults set to Ask every time, as
+// an item's is in tasks.test: its Download starts nothing of it.
+it.effect(
+  "a paste's Download leaves a list's question open for the person when Your defaults set a choice it asks to Ask every time, its order, which entries, how many or an item's choice, its prompts as before, no entry added and none counted in the paste's figures; how many the Download sends itself answers how many",
+  () =>
+    Effect.gen(function* () {
+      // A pasted list of three, its question open, under these defaults.
+      const listedPaste = (defaults: Obj, choices: Obj = {}) =>
+        Effect.gen(function* () {
+          const h = yield* setup;
+          const set = yield* h.settings.write(
+            [{ ref: { _tag: "defaults" }, patch: { choices: defaults } }],
+            { dryRun: false, who: h.session, at: 2_000_000 },
+          );
+          if (set._tag !== "done") throw new Error(JSON.stringify(set));
+          const { key, ids } = yield* pasted(h, [linkOf("PL")], choices);
+          const pl = ids[0]!;
+          const c = yield* h.probeOf(pl);
+          yield* walk(c, "PL", header("PL"), [titled(1, 3)]);
+          yield* c.end(listed("PL", header("PL")));
+          return { h, key, pl, q: yield* openQuestion(h, pl) };
+        });
+      const asks = (q: Rec) =>
+        (q["prompts"] as ReadonlyArray<Rec>).map((p) =>
+          p["_tag"] === "entries" ? "entries" : p["choice"],
+        );
+      // Under Interactive, which entries the paste asks says how many too.
+      const rows: ReadonlyArray<readonly [Obj, Obj, string]> = [
+        [{ order: "ask" }, {}, "order"],
+        [{ entries: "ask" }, {}, "entries"],
+        [{ howMany: "ask" }, {}, "entries"],
+        [{ "container.audio": "ask" }, { kind: "audio" }, "container.audio"],
+      ];
+      for (const [defaults, choices, asked] of rows) {
+        const { h, key, pl, q } = yield* listedPaste(defaults, choices);
+        expect(asks(q)).toContain(asked);
+        const paste = (yield* h.tasks().addRecord(key))!["paste"] as Rec;
+        expect([paste["downloads"]["count"], paste["lists"][0]["takes"]["count"]]).toEqual([0, 0]);
+        expect((yield* sendAdd(h, yield* addActionOf(h, key, "accept"))).outcome).toBe("changed");
+        const waiting = yield* h.until(
+          pl,
+          (x) => x["needsPerson"] === true || x["state"]["question"] === undefined,
+        );
+        expect([waiting["needsPerson"], waiting["state"]["question"]?.["prompts"]]).toEqual([
+          true,
+          q["prompts"],
+        ]);
+        expect(yield* h.entryTasks(key, pl)).toEqual([]);
+      }
+      // First 2, picked with the Download: it says it starts two, and the
+      // list keeps its first two.
+      const { h, key, pl } = yield* listedPaste({ howMany: "ask" });
+      const sent = yield* h
+        .tasks()
+        .writeAdd(key, { accept: { howMany: 2 } }, undefined, h.session, false);
+      expect(sent.notices?.find((n) => n["code"] === "paste_downloading")?.["params"]).toEqual({
+        count: 2,
+        known: true,
+        leftOut: 0,
+      });
+      yield* h.until(pl, (x) => x["state"]["_tag"] === "done");
+      expect(linksOf(yield* h.entryTasks(key, pl))).toEqual(range(1, 2));
+    }),
+);
+
+// Item or list set to ask on the add, as a client may send it.
+it.effect(
+  "a paste's Download of a link naming both, whose add asks item or list itself, leaves that question to the person; their answer of the list is followed by the list's question, which the Download accepts",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { key, ids } = yield* pasted(h, ["http://fixture.test/item/x?list=L"]);
+      const id = ids[0]!;
+      const q = yield* openQuestion(h, id);
+      expect(promptsOf(q)).toEqual(["itemOrList"]);
+      expect((yield* sendAdd(h, yield* addActionOf(h, key, "accept"))).outcome).toBe("changed");
+      const waiting = yield* h.until(
+        id,
+        (x) => x["needsPerson"] === true || x["state"]["question"] === undefined,
+      );
+      expect([waiting["needsPerson"], promptsOf(waiting["state"]["question"])]).toEqual([
+        true,
+        ["itemOrList"],
+      ]);
+      const call = structuredClone(waiting["state"]["question"]["answer"]["call"]);
+      call.batch[0].patch.choices.itemOrList = "list";
+      yield* runBatch(h, { call });
+      const c = yield* h.probeOf(id);
+      yield* walk(c, "L", header("L"), [titled(1, 2)]);
+      yield* c.end(listed("L", header("L")));
+      yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+      expect(linksOf(yield* h.entryTasks(key, id))).toEqual(range(1, 2));
+    }),
+);
+
 const VA = "http://fixture.test/item/a";
 const VB = "http://fixture.test/item/b";
 

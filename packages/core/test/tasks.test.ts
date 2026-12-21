@@ -15669,6 +15669,48 @@ it.effect(
     }),
 );
 
+it.effect(
+  "a look-up's Download accepts its Interactive question at once, but one with a choice a layer sets to Ask every time waits for the person, its prompts preselected as before, nothing fetched",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      // An Audio look-up, Interactive on its add, asked and Downloaded:
+      // its question's prompts as they were before the Download.  Each
+      // finds its own item, so neither is the other's copy in Downloads.
+      const downloaded = (item: string) =>
+        Effect.gen(function* () {
+          const a = yield* h.add({
+            profile: "builtin.audio",
+            choices: { "*": "ask" },
+            facts: { lookUp: true },
+          });
+          yield* h.probe(soundOnly(), "fake", item);
+          const asked = yield* h.until(
+            a.id,
+            (r) => r["state"]["question"]?.["prompts"]?.length > 0,
+          );
+          const prompts = asked["state"]["question"]["prompts"] as ReadonlyArray<Rec>;
+          expect(prompts.map((p) => p["choice"])).toContain("container.audio");
+          yield* h.tasks.writeAdd(a.key, { accept: {} }, undefined, h.session, false);
+          return { id: a.id, prompts };
+        });
+      // Interactive alone: the Download accepts it, and its fetch starts.
+      const accepted = yield* downloaded("one");
+      expect((yield* Queue.take(h.fetches)).step.task).toBe(accepted.id);
+      // Your defaults set the audio format to Ask every time: the question
+      // stays open for the person, as it was.
+      yield* h.defaults({ "container.audio": "ask" });
+      const kept = yield* downloaded("two");
+      const waiting = yield* h.until(kept.id, (r) => r["state"]["wait"]?.["_tag"] !== "looked_up");
+      expect([
+        waiting["state"]["wait"]?.["_tag"],
+        waiting["needsPerson"],
+        waiting["state"]["question"]?.["prompts"],
+      ]).toEqual(["question", true, kept.prompts]);
+      expect(yield* Queue.size(h.fetches)).toBe(0);
+    }),
+);
+
 // A direct link's offer, whose codecs its downloader couldn't name: one
 // format taken to carry a picture and a sound.
 const directVideo = (): Offer => ({

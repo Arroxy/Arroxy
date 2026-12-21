@@ -260,6 +260,7 @@ import { type Entries, makeEntries } from "./entries.ts";
 import {
   type Asked,
   decidedWhere,
+  leftToPerson,
   decidesTask,
   listQuestionOf,
   makeRounds,
@@ -495,11 +496,13 @@ interface Covered {
 // question's own, while the mark stands unrefused.  Until it is sent, in
 // the write after its round opens, that question waits on no person.
 // None for a question with no Accept, as one asking for a kind the link
-// lacks, which waits for the person's answer.
+// lacks, nor for one left to the person (`leftToPerson`): each waits for
+// the person's answer.  The Download's own how many is on the add's layer
+// by then, so a how many it answered is no longer asked.
 const coveredAccept = (covered: string | null, asked: Asked | undefined) => {
   const mark = parse<Covered>(covered);
   if (mark === undefined || mark === null || mark.refused !== undefined) return undefined;
-  const accept = asked?.pending === false ? asked.accept : undefined;
+  const accept = asked?.pending === false && !leftToPerson(asked) ? asked.accept : undefined;
   return accept === undefined ? undefined : { mark, accept };
 };
 // An offer as it is without the parts its files turned out not to hold:
@@ -4134,6 +4137,7 @@ export const makeTasks = (
           looks: q.looks,
           prompts,
           ...(q.entries === undefined ? {} : { entries: q.entries }),
+          entriesOwn: c.asks.entriesOwn,
           ...(q.kindless === undefined ? {} : { kindless: true }),
           ...(addsPaused(t, a, false) ? { held: true } : {}),
           // The composed answer's size, only where the record shows it.
@@ -4245,6 +4249,13 @@ export const makeTasks = (
               ? (yield* rememberedList(t))?.list?.total
               : undefined;
           const tq = yield* questionOfTask(t, a, plan, true);
+          // The Download's how many, written on the add's layer, reaches the
+          // task where no layer above the add's names one.
+          const l = yield* layersOf(t, a);
+          const names = (o: Obj | undefined) =>
+            o?.["howMany"] !== undefined && o["howMany"] !== "inherit";
+          const answersHowMany =
+            howMany !== undefined && !names(l.task) && !(l.list ?? []).some((x) => names(x.values));
           // An open list question under the Download's own how many counts
           // as its answer would under it, lists of lists included.
           const c =
@@ -4258,16 +4269,13 @@ export const makeTasks = (
           return {
             t,
             tq,
+            answersHowMany,
             remembered: remembered === undefined ? undefined : sized(remembered, true),
             // Read with no offer: an item's drops what a walk reads, and a
             // link taken as its item still counts its list by it.
             cap:
               howMany ??
-              budgetOf(
-                resolve(yield* layersOf(t, a), undefined, knownOf(t, a)).choices,
-                yield* loadLimit,
-                false,
-              ),
+              budgetOf(resolve(l, undefined, knownOf(t, a)).choices, yield* loadLimit, false),
             ...(under === undefined ? {} : { under }),
           };
         }),
@@ -4283,21 +4291,25 @@ export const makeTasks = (
   // preselection, the load limit unless the person set one (`lists.ts`,
   // `preselecting`).  Under a number a list not listed yet asks no yes:
   // what it keeps is bounded as any plain add's list is, so a Download
-  // before the look-up answers goes at once.
+  // before the look-up answers goes at once.  None for a task whose open
+  // question the Download leaves to the person (`leftToPerson`), its own
+  // how many answering one that asks how many (`answersHowMany`).
   const taskSize = ({
     t,
     tq,
+    answersHowMany,
     remembered,
     cap,
     under,
   }: {
     readonly t: TaskFacts;
     readonly tq: TaskQuestion | undefined;
+    readonly answersHowMany?: boolean;
     readonly remembered?: Size | undefined;
     readonly cap: number | "all";
     readonly under?: Size;
   }): Size => {
-    if (t.ended !== null) return sized(0, true);
+    if (t.ended !== null || leftToPerson(tq?.asked, answersHowMany)) return sized(0, true);
     const unknown = capped(remembered ?? sized(undefined, false), cap);
     // `under`: an open list's answer size under the Download's own how many.
     if (under !== undefined) return under;
@@ -4317,6 +4329,7 @@ export const makeTasks = (
     covered: ReadonlyArray<{
       readonly t: TaskFacts;
       readonly tq: TaskQuestion | undefined;
+      readonly answersHowMany?: boolean;
       readonly remembered?: Size | undefined;
       readonly cap: number | "all";
       readonly under?: Size;
@@ -5540,8 +5553,10 @@ export const makeTasks = (
   // What a list task's question asks (ARCHITECTURE.md, Questions): the
   // choices about its items over its library type's sample offer and the
   // walk's own asked choices (`listPrompts`), and whether it asks which
-  // entries (`entries: ask`, or Interactive) or how many.  An entry's task
-  // that found a list asks nothing: its list's question asked for it.
+  // entries (`entries: ask`, or Interactive) or how many, and which of the
+  // two a layer set to `ask` itself (`entriesOwn`, `leftToPerson`).  An
+  // entry's task that found a list asks nothing: its list's question asked
+  // for it.
   // Once an answer beyond item or list decided the task, a prompt whose
   // preselection is the value of the layer answers land in asks no more:
   // that value is what the answer left or chose, which only `accepted`
@@ -5550,7 +5565,13 @@ export const makeTasks = (
   const listAsks = (t: TaskFacts, a: AddRow, plan: Plan) =>
     Effect.gen(function* () {
       if ((yield* lists.parentOf(t.id)) !== undefined)
-        return { keys: new Set<string>(), which: false, howMany: false, prompts: [] };
+        return {
+          keys: new Set<string>(),
+          which: false,
+          howMany: false,
+          entriesOwn: [],
+          prompts: [],
+        };
       // No list added it: its answers land on its add's layer when the add has one input
       // (`landsOnAdd`).
       const lands = oneInput(a) ? "add" : "task";
@@ -5562,6 +5583,9 @@ export const makeTasks = (
         keys: new Set(prompts.map((p) => p.key)),
         which: plan.choices["entries"]?.asked !== undefined || plan.interactive !== undefined,
         howMany: plan.choices["howMany"]?.asked !== undefined,
+        entriesOwn: (["entries", "howMany"] as const).filter(
+          (k) => plan.choices[k]?.asked?.own === true,
+        ),
         prompts,
       };
     });
