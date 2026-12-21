@@ -292,7 +292,8 @@ export const makeRoutes = (
     // offered checks the host again, and a check that passes lets that
     // step out alone, as the host's trial, as does a direct check that
     // fails on a link host the name servers say doesn't exist; the others
-    // wait on its end.  A
+    // wait on its end.  `"tried"`: the step goes as the trial because its
+    // Try now came before the wait was over, so its end is that try's.  A
     // step let out that doesn't go after all ends it with `none`.
     hostGate: (
       route: Route,
@@ -301,14 +302,15 @@ export const makeRoutes = (
       stamp: Micros,
       step: string,
       tryAt?: Micros,
-    ): Effect.Effect<QuietHold | undefined> =>
+    ): Effect.Effect<QuietHold | "tried" | undefined> =>
       Effect.gen(function* () {
         const key = quietKey(route, origin);
         const q = quiet.get(key);
         if (q === undefined || q.trial === step) return undefined;
         if (q.trial !== undefined) return quietHold(key, q);
-        const due = at >= q.checked + QUIET_WAITS[q.wait]! || (tryAt ?? -1) > q.stamp;
-        if (!due) return quietHold(key, q);
+        const waited = at >= q.checked + QUIET_WAITS[q.wait]!;
+        const tried = !waited && (tryAt ?? -1) > q.stamp;
+        if (!waited && !tried) return quietHold(key, q);
         // Marked checked first, so the steps offered meanwhile wait.
         q.checked = at;
         q.stamp = stamp;
@@ -321,7 +323,7 @@ export const makeRoutes = (
         )
           return quietHold(key, q);
         q.trial = step;
-        return undefined;
+        return tried ? "tried" : undefined;
       }),
     // A step's request ended (`HostEnd`): an answer wakes every step
     // waiting on the host; silence makes the host quiet from the step's

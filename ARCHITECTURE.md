@@ -445,7 +445,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   a trial that ends any other way, as when a pause stops it, the site says the item can't be had, or its step goes on to its next downloader, passes to the next such step.
   While one step is a cooldown's trial, every other step Try now let up holds `after_trial`, which says it follows if the trial gets through, so Try now on 80 downloads never reads as doing nothing for 79.
   It also passes the wait for an ended live stream's recording (`live_processing`), which holds nothing else: each task pressed asks its site again at once.
-  The hold a failed trial starts names the trial's turn in its `tried`, the site's answer to it (asked to slow down again, refused this network again, gave no answer, answered with an error), whether the trial was past a cooldown or a backoff and whether it now waits on a cooldown, a backoff or a quiet host,
+  The hold a failed trial starts names the trial's turn in its `tried`, the site's answer to it (asked to slow down again, refused this network again, gave no answer, answered with an error), whether the trial was past a cooldown, a backoff or a quiet host that Try now let it out past as the host's trial, and whether it now waits on a cooldown, a backoff or a quiet host,
   which every client words first, as "Try now didn't get through: …", so a wait that grew after a Try now says why.
   A step on the same cooldown under another identity, which wasn't tried, names no turn; Sites keeps the turn in memory alone, so after a restart the hold reads as one no try started.
   It never passes a backoff or a cooldown on a signed-in step.

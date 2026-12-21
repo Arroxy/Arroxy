@@ -1615,7 +1615,7 @@ it.effect(
 );
 
 it.effect(
-  "a Try now past a step's own backoff that the site doesn't answer again waits on the quiet host, naming the try each time the step is offered",
+  "a Try now past a step's own backoff, or past the quiet host it already waits on, that the site doesn't answer again waits on the quiet host, naming the try each time the step is offered, and never on a later quiet spell",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -1634,6 +1634,35 @@ it.effect(
       expect(yield* h.probe("q", q)).toMatchObject({
         hold: { code: "no_answer", params: tried },
       });
+      // Another step, already waiting on the quiet host: Try now lets it out
+      // as the host's trial, and its silence names the try too.
+      const r = "https://example.org/r";
+      const waiting = yield* h.probe("r", r);
+      expect(waiting).toMatchObject({ hold: { code: "no_answer" } });
+      expect((waiting as { readonly hold: Hold }).hold.params).toEqual({ site: "example.org" });
+      const pressed = () => Effect.map(Clock.currentTimeMillis, (ms) => Number(ms) * 1000);
+      expect(yield* h.probe("r", r, { tryAt: yield* pressed() })).toEqual({ _tag: "started" });
+      expect(
+        yield* h.finish(yield* h.call, { error: failing({ _tag: "backoff", noAnswer: true }) }),
+      ).toMatchObject({ e: { hold: { code: "no_answer", params: tried } } });
+      // The host answers a third step's try, and later turns quiet again
+      // from a fourth's silences: q's try was on the spell that ended.
+      yield* TestClock.adjust("3 seconds");
+      expect(yield* h.probe("s", "https://example.org/s", { tryAt: yield* pressed() })).toEqual({
+        _tag: "started",
+      });
+      const s = yield* h.call;
+      yield* (s.report as ProbeReport).progress({ unit: "bytes", done: 1, total: 10 });
+      yield* h.finish(s, { ok: probed(s.link) });
+      for (let i = 0; i < 2; i++) {
+        yield* TestClock.adjust("5 seconds");
+        expect(yield* h.probe("t", "https://example.org/t")).toEqual({ _tag: "started" });
+        yield* h.finish(yield* h.call, { error: failing({ _tag: "backoff", noAnswer: true }) });
+      }
+      yield* TestClock.adjust("3 seconds");
+      const later = yield* h.probe("q", q);
+      expect(later).toMatchObject({ hold: { code: "no_answer" } });
+      expect((later as { readonly hold: Hold }).hold.params).toEqual({ site: "example.org" });
     }),
 );
 

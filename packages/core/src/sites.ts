@@ -5648,13 +5648,11 @@ export const makeSites = Effect.fn(function* (deps: {
               ]
             : undefined;
         if (tried === undefined) failedTries.delete(id);
-        else {
-          failedTries.set(id, tried);
-          turns.set(id, tried);
-        }
+        else turns.set(id, tried);
         // The host's waits stand in for the step's own ladder, which goes
         // on where it was once the host answers.
         if (onHost !== undefined) {
+          if (tried !== undefined) failedTries.set(id, { tried, since: onHost.since });
           const { backoff: _, ...rest } = retries;
           // The site answered a check just before, so what is silent may be
           // the server its links name, as one of YouTube's media servers:
@@ -5668,6 +5666,7 @@ export const makeSites = Effect.fn(function* (deps: {
           } satisfies SiteEnded<never>;
         }
         const span = { since: at, until: at + wait, stamp: yield* stamped, route: a.route };
+        if (tried !== undefined) failedTries.set(id, { tried, since: span.since });
         yield* keepRetries(step, { ...retries, backoffs: n + 1, backoff: span }, at);
         return {
           _tag: "hold",
@@ -6458,16 +6457,11 @@ export const makeSites = Effect.fn(function* (deps: {
         if (b !== undefined && b.until > at && !triesPast(a, tryAt, b))
           return {
             _tag: "hold",
-            hold: backoffHold(
-              site,
-              b,
-              a,
-              silent.get(stepId(step)) ?? 0,
-              failedTries.get(stepId(step)),
-            ),
+            hold: backoffHold(site, b, a, silent.get(stepId(step)) ?? 0, triedOn(stepId(step), b)),
           } as const;
-        // Try now let it past its backoff, or a cooldown's gate below: a
-        // trial, until bytes come.
+        // Try now let it past its backoff, a cooldown's gate or its quiet
+        // host below: a trial, until bytes come, or past a cooldown until
+        // its attempt ends (`tryingNow`).
         let trying = b !== undefined && b.until > at;
         const routeDown = yield* host.routeGate(route, at);
         if (routeDown !== undefined) return { _tag: "hold", hold: routeDown } as const;
@@ -6553,9 +6547,10 @@ export const makeSites = Effect.fn(function* (deps: {
                 id,
                 a.identity === "anonymous" ? tryAt : undefined,
               );
-        if (hostQuiet !== undefined) {
+        if (hostQuiet === "tried") trying = true;
+        else if (hostQuiet !== undefined) {
           yield* lease.release;
-          return yield* held(quietHostHold(site, hostQuiet, a, failedTries.get(stepId(step))));
+          return yield* held(quietHostHold(site, hostQuiet, a, triedOn(stepId(step), hostQuiet)));
         }
         // Ended with its refusal when a newer manifest refuses its link
         // (`refusalsChanged`), from here on.
@@ -7130,8 +7125,17 @@ export const makeSites = Effect.fn(function* (deps: {
   const silent = new Map<string, number>();
   // The turn of each step's Try now that didn't get through, which started
   // its backoff again or its wait on the quiet host, in memory alone: after
-  // a restart its hold says only that it tries again.
-  const failedTries = new Map<string, ReadonlyArray<Tried>>();
+  // a restart its hold says only that it tries again.  Kept with the start
+  // of the wait it describes, its backoff's or its quiet host's spell
+  // (`since`), so a later wait never names it.
+  const failedTries = new Map<
+    string,
+    { readonly tried: ReadonlyArray<Tried>; readonly since: Micros }
+  >();
+  const triedOn = (id: string, wait: { readonly since: Micros }) => {
+    const f = failedTries.get(id);
+    return f !== undefined && f.since === wait.since ? f.tried : undefined;
+  };
   // The turn the site gave a step's trial in its attempt now ending, which
   // `settle` names on the limits it spends.
   const turns = new Map<string, ReadonlyArray<Tried>>();
