@@ -10,7 +10,10 @@
 // A view the user never clicked has no keyboard, so the toasts' shortcut
 // (Alt+T, as the window's own toasts take it), pressed in the window or the
 // page, gives the layer the keyboard and its toasts the focus; Escape there,
-// a press or a toast going gives it back to the window.
+// a press or a toast going gives it back to whichever had it before, the
+// page while it still shows, else the window.  In the page, Alt+T while
+// typing in a text field is the field's, on every system: Option+T types
+// "†" on macOS, and a site may take Alt+T in its own fields.
 
 import { fileURLToPath } from "node:url";
 import { Option, Schema } from "effect";
@@ -36,6 +39,12 @@ export const toastLayer = (opts: {
   let height = 0;
   // Whether Explore's page shows: the layer shows only over it.
   let over = false;
+  // Whether the layer has the keyboard, as it says when it gets and loses
+  // it: a window that isn't the OS's focused one has no focused view, yet
+  // its views still pass the keyboard between them.
+  let holds = false;
+  // The watched one, the window's or the page's, that last had the keyboard.
+  let from: WebContents | undefined;
 
   const lay = () => {
     const w = opts.window();
@@ -57,7 +66,6 @@ export const toastLayer = (opts: {
     if (attached !== w) {
       w.contentView.addChildView(view);
       attached = w;
-      watch(w.webContents);
     }
     view.webContents.setZoomFactor(zoom);
     view.setBounds(at);
@@ -77,28 +85,65 @@ export const toastLayer = (opts: {
     // It shows the toasts and nothing else: no page of its own opens.
     wc.setWindowOpenHandler(() => ({ action: "deny" }));
     wc.on("will-navigate", (e) => e.preventDefault());
+    wc.on("focus", () => (holds = true));
+    wc.on("blur", () => (holds = false));
     void wc.loadURL(`${RENDERER_ORIGIN}/toasts.html`);
     return v;
   };
   const fromLayer = (sender: Electron.WebContents) =>
     view !== undefined && sender === view.webContents;
-  // The keyboard back to the window, when the layer has it.
+  // The keyboard back to where it came from, when the layer has it.
   const giveBack = () => {
+    if (!holds) return;
     const w = opts.window();
-    if (view?.webContents.isFocused() && w !== undefined && !w.isDestroyed()) w.webContents.focus();
+    if (over && from !== undefined && !from.isDestroyed()) from.focus();
+    else if (w !== undefined && !w.isDestroyed()) w.webContents.focus();
   };
-  // The toasts' shortcut, pressed where the keyboard is: the window or the page.
+  // While the window isn't the OS's focused one, the layer holds no keyboard
+  // to give back: giving it back would bring the window to the front over
+  // the app the user went to, as a toast timing out there would.  Back in
+  // the window, it holds it again if it kept it.
+  const followed = new WeakSet<BrowserWindow>();
+  const follow = (w: BrowserWindow) => {
+    if (followed.has(w)) return;
+    followed.add(w);
+    w.on("blur", () => (holds = false));
+    w.on("focus", () => (holds = view?.webContents.isFocused() ?? false));
+    w.on("closed", () => (holds = false));
+  };
+  const take = () => {
+    if (view === undefined || !view.getVisible()) return;
+    view.webContents.focus();
+    view.webContents.send("arroxy:toast-layer-focus");
+  };
+  // The toasts' shortcut, pressed where the keyboard is: the window or the
+  // page.  `pressed` answers it.
   const watched = new WeakSet<WebContents>();
-  const watch = (wc: WebContents) => {
+  const watch = (wc: WebContents, pressed: (e: Electron.Event) => void) => {
     if (watched.has(wc)) return;
     watched.add(wc);
+    wc.on("focus", () => (from = wc));
     wc.on("before-input-event", (e, input) => {
       if (input.type !== "keyDown" || !input.alt || input.code !== "KeyT") return;
       if (view === undefined || !view.getVisible()) return;
-      e.preventDefault();
-      view.webContents.focus();
-      view.webContents.send("arroxy:toast-layer-focus");
+      from = wc;
+      pressed(e);
     });
+  };
+  // The window's own toasts take Alt+T wherever its keyboard is, text
+  // fields too, and so does the layer in the window.
+  const inWindow = (e: Electron.Event) => {
+    e.preventDefault();
+    take();
+  };
+  // A page's key can't be held while its page is asked where its keyboard
+  // is, so it goes on to the page, and the layer takes the keyboard after it
+  // only if no text field had it and the keyboard hasn't moved since.
+  const inPage = (wc: WebContents) => () => {
+    void (wc.focusedFrame ?? wc.mainFrame).executeJavaScript(typing).then(
+      (t) => t === false && from === wc && take(),
+      () => {},
+    );
   };
   ipcMain.on("arroxy:toast-layer-ready", (e) => {
     if (fromLayer(e.sender)) send();
@@ -131,6 +176,13 @@ export const toastLayer = (opts: {
     over: (shown: boolean) => {
       over = shown;
       if (!shown) giveBack();
+      // From before the first toast, so the keyboard goes back to the window
+      // when it had it last, not the page.
+      const w = opts.window();
+      if (shown && w !== undefined) {
+        watch(w.webContents, inWindow);
+        follow(w);
+      }
       lay();
     },
     /**
@@ -146,9 +198,19 @@ export const toastLayer = (opts: {
       lay();
     },
     /** Hears the toasts' shortcut in `wc` too, such as the page's. */
-    watch: (wc: WebContents) => watch(wc),
+    watch: (wc: WebContents) => watch(wc, inPage(wc)),
   };
 };
+
+// Whether a text field has the keyboard in the frame it runs in, one in an
+// open shadow root too, as a site's own search box may keep its field.
+const typing = `(() => {
+  let e = document.activeElement;
+  while (e?.shadowRoot?.activeElement) e = e.shadowRoot.activeElement;
+  if (e instanceof HTMLInputElement)
+    return !["button", "checkbox", "color", "file", "image", "radio", "range", "reset", "submit"].includes(e.type);
+  return e instanceof HTMLTextAreaElement || (e instanceof HTMLElement && e.isContentEditable);
+})()`;
 
 const sizeOf = (w: BrowserWindow) => {
   const [width = 0, height = 0] = w.getContentSize();
