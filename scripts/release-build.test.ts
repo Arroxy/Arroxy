@@ -17,6 +17,7 @@ import {
   stageGate,
   sums as sumsStep,
   sumsText,
+  writeSumsParts,
 } from "./release-build.ts";
 import type { Asset, ReleaseHost } from "./release-host.ts";
 
@@ -141,6 +142,29 @@ describe("the release build", () => {
     );
   });
 
+  // Bug: a parent's build has no test feed, so on macOS and Windows its gate
+  // part listed nothing and was a file of no bytes, which GitHub refuses
+  // ("422 Validation Failed"), failing the build's upload.
+  it.each([
+    ["a parent's macOS build with no test feed, whose gate part lists nothing", "mac", false],
+    ["a Linux build, whose gate part lists its journey", "linux", true],
+  ])("writes one OS's sums parts, leaving out a part that lists nothing: %s", (_, os_, gated) => {
+    const draft = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-parts-"));
+    onTestFinished(() => fs.rmSync(draft, { recursive: true, force: true }));
+    const pkg = { name: `Arroxy-${os_}.pkg`, sha256: "a".repeat(64) };
+    const journey = { name: "journey.mjs", sha256: "b".repeat(64) };
+    writeSumsParts(draft, os_, [pkg], gated ? [journey] : []);
+    const parts = {
+      [`SHA256SUMS.${os_}`]: sumsText([pkg]),
+      ...(gated ? { [`SHA256SUMS-gate.${os_}`]: sumsText([journey]) } : {}),
+    };
+    expect(
+      Object.fromEntries(
+        fs.readdirSync(draft).map((n) => [n, fs.readFileSync(path.join(draft, n), "utf8")]),
+      ),
+    ).toEqual(parts);
+  });
+
   it("merges a GitHub draft's sums once every build is on it, leaving neither the per-OS parts nor the Windows build's native module, and finds nothing to do when run again", async () => {
     // One draft in memory, holding what the session job and each build's
     // upload leave there (release.yml).
@@ -177,7 +201,8 @@ describe("the release build", () => {
     ] as const) {
       put(file, file);
       put(`SHA256SUMS.${os}`, sum(file));
-      put(`SHA256SUMS-gate.${os}`, os === "linux" ? sum("journey.mjs") : "");
+      // Only Linux has a gate part: a build with no test feed writes none on macOS or Windows.
+      if (os === "linux") put(`SHA256SUMS-gate.${os}`, sum("journey.mjs"));
     }
     put("journey.mjs", "journey.mjs");
     const left = [

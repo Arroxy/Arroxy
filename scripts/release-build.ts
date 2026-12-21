@@ -415,9 +415,27 @@ const build = async (argv: ReadonlyArray<string>) => {
       throw new Error("the journey bundle's build failed");
     gate.push(...(await stageGate(draft, path.join(journey, "journey.mjs"))));
   }
-  // One OS's part of each; `sums` merges them, or on Forgejo the gate.
-  fs.writeFileSync(path.join(draft, `${SUMS}.${os}`), sumsText(sums));
-  fs.writeFileSync(path.join(draft, `${GATE_SUMS}.${os}`), sumsText(gate));
+  writeSumsParts(draft, os, sums, gate);
+};
+
+/**
+ * Writes in `draft` one OS's part of `SUMS` and of `GATE_SUMS`, which
+ * `sums` merges (or, on Forgejo, the gate), leaving out a part that would
+ * list nothing, since GitHub refuses a file of no bytes: a build with no
+ * gate-only files, such as a parent's macOS or Windows build without a test
+ * feed, writes no gate part.  A missing part merges as an empty one.
+ */
+export const writeSumsParts = (
+  draft: string,
+  os: string,
+  sums: ReadonlyArray<{ readonly name: string; readonly sha256: string }>,
+  gate: ReadonlyArray<{ readonly name: string; readonly sha256: string }>,
+) => {
+  for (const [name, part] of [
+    [SUMS, sums],
+    [GATE_SUMS, gate],
+  ] as const)
+    if (part.length > 0) fs.writeFileSync(path.join(draft, `${name}.${os}`), sumsText(part));
 };
 
 // File `name` of the draft RELEASE_ID names, which the job `maker` put there.
