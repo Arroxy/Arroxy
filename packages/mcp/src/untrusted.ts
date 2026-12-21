@@ -20,11 +20,28 @@ const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !
 let doc: Obj | undefined;
 const schema = (): Obj => (doc ??= served().jsonSchema as Obj);
 
+// Keywords that only describe a schema, never shape its value.
+const describing = new Set(["description", "title", "examples", "default"]);
+const describes = (n: Node) => Object.keys(n).every((k) => describing.has(k));
+
+// The schema a node stands for: a `$ref`'s definition, and a field's schema
+// that is one schema beside its description (`allOf: [schema,
+// {description}]`, as a described field naming a definition is served)
+// that one schema, so its structure is walked as the definition's own.
 const resolve = (node: Node): Node => {
   for (let n = node; ;) {
     const ref = n["$ref"];
-    if (typeof ref !== "string") return n;
-    n = (schema()["$defs"] as Obj)[ref.replace("#/$defs/", "")] as Node;
+    if (typeof ref === "string") {
+      n = (schema()["$defs"] as Obj)[ref.replace("#/$defs/", "")] as Node;
+      continue;
+    }
+    const all = n["allOf"];
+    const shaping = Array.isArray(all)
+      ? (all as ReadonlyArray<Node>).filter((a) => !describes(a))
+      : [];
+    if (shaping.length !== 1 || !Object.keys(n).every((k) => k === "allOf" || describing.has(k)))
+      return n;
+    n = shaping[0]!;
   }
 };
 
