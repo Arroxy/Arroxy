@@ -18245,6 +18245,16 @@ export const makeTasks = (
         );
       }),
 
+    // Waits, at most `within`, until each ready step of tasks `ids` that
+    // shows no hold has been held, started, ended or withdrawn (Dispatcher
+    // `offered`), so each record shows the step running, ended or held.
+    offered: (ids: ReadonlyArray<string>, within: Duration.Input) =>
+      Effect.forEach(
+        ids.flatMap((id) => dispatcher().readyOf(id)),
+        (s) => dispatcher().offered(s, within),
+        { concurrency: "unbounded", discard: true },
+      ),
+
     // The remake of result `id` that hasn't ended, if one (an action's: an
     // edit's rework of the download that made it is none): its record lists
     // the actions that remake it unavailable meanwhile, so no second one

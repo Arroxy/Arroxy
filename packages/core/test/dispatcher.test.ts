@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { Clock, Effect, Queue } from "effect";
+import { Clock, Deferred, Effect, Fiber, Queue } from "effect";
 import { TestClock } from "effect/testing";
 import {
   type Answer,
@@ -438,5 +438,92 @@ it.effect(
       yield* d.wake("k");
       expect(yield* next(1)).toEqual(["s"]);
       expect(found.get("s")).toBeUndefined();
+    }),
+);
+
+// A write that readies a step answers after its offer (front.ts, `edit`),
+// and never waits on a dispatcher that doesn't offer it.
+it.effect(
+  "offered waits for a ready step's next answer, its owner's later one when its offer answers wait, and no longer than its limit, and returns at once for a step not ready or held",
+  () =>
+    Effect.gen(function* () {
+      const gate = yield* Deferred.make<void>();
+      const looking = yield* Deferred.make<Reply>();
+      const d = yield* makeDispatcher((s, _found, reply) =>
+        s.task === "first"
+          ? Effect.as(Deferred.await(gate), started)
+          : s.task === "looked"
+            ? Effect.as(Deferred.succeed(looking, reply), { _tag: "wait" } as const)
+            : Effect.succeed(started),
+      );
+      yield* d.offered(step("none"), "2 seconds");
+      yield* d.ready(step("held"), {
+        turn: "A",
+        lane: "turn",
+        hold: hold({ code: "same_parts", params: { task: "other" } }, { keys: ["go"] }),
+      });
+      yield* d.offered(step("held"), "2 seconds");
+      // The pass offers `first` and waits on it: `second`, readied behind
+      // it, isn't offered until it ends.
+      yield* d.ready(step("first"), { turn: "A", lane: "now" });
+      yield* d.ready(step("second"), { turn: "B", lane: "now" });
+      const waited = yield* Effect.forkChild(d.offered(step("second"), "2 seconds"));
+      yield* TestClock.adjust("1 second");
+      expect(waited.pollUnsafe()).toBeUndefined();
+      yield* TestClock.adjust("1 second");
+      yield* Fiber.join(waited);
+      // Offered, it is told at once.
+      const told = yield* Effect.forkChild(d.offered(step("second"), "1 minute"));
+      yield* Deferred.succeed(gate, undefined);
+      yield* Fiber.join(told);
+      expect(d.isReady(step("second"))).toBe(false);
+      // Its offer answered wait: told once its owner answers, here a hold.
+      yield* d.ready(step("looked"), { turn: "C", lane: "now" });
+      const looked = yield* Effect.forkChild(d.offered(step("looked"), "1 minute"));
+      const reply = yield* Deferred.await(looking);
+      yield* TestClock.adjust("30 seconds");
+      expect(looked.pollUnsafe()).toBeUndefined();
+      yield* reply({
+        _tag: "hold",
+        hold: hold({ code: "same_parts", params: { task: "other" } }, { keys: ["go"] }),
+      });
+      yield* Fiber.join(looked);
+    }),
+);
+
+it.effect(
+  "offered is told when its step is withdrawn while offered, and returns at once for a step behind one of its turn key whose offer answered wait",
+  () =>
+    Effect.gen(function* () {
+      const slow = yield* Deferred.make<void>();
+      const slowAsked = yield* Deferred.make<void>();
+      const later = yield* Deferred.make<void>();
+      const d = yield* makeDispatcher((s) =>
+        s.task === "slow"
+          ? Effect.as(
+              Effect.andThen(Deferred.succeed(slowAsked, undefined), Deferred.await(slow)),
+              started,
+            )
+          : s.task === "head"
+            ? Effect.succeed<Offered>({ _tag: "wait" })
+            : s.task === "later"
+              ? Effect.as(Deferred.succeed(later, undefined), started)
+              : Effect.succeed(started),
+      );
+      yield* d.ready(step("slow"), { turn: "D", lane: "now" });
+      yield* Deferred.await(slowAsked);
+      const withdrawn = yield* Effect.forkChild(d.offered(step("slow"), "1 minute"), {
+        startImmediately: true,
+      });
+      yield* d.withdraw(step("slow"));
+      yield* Fiber.join(withdrawn);
+      yield* Deferred.succeed(slow, undefined);
+      yield* d.ready(step("head"), { turn: "W", lane: "turn", order: 0 });
+      yield* d.ready(step("behind"), { turn: "W", lane: "turn", order: 1 });
+      // Another key's step, offered after the head's: its wait is recorded by then.
+      yield* d.ready(step("later"), { turn: "L", lane: "turn" });
+      yield* Deferred.await(later);
+      yield* d.offered(step("behind"), "1 minute");
+      expect(d.isReady(step("behind"))).toBe(true);
     }),
 );

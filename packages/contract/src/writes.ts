@@ -1186,6 +1186,11 @@ export const EditItem = annotate(
   { identifier: "EditItem" },
 );
 
+// An edit's batch.  One that names tasks by id answers once each step it
+// readied for them has been offered, or after a short limit when none is,
+// so a record read back after Start now, Resume or Try now says the
+// download runs, ended or what holds it, never its place in line; one over
+// a set (`where`) answers at once, never waiting on thousands of offers.
 export const editPayload = {
   batch: reqDescribed(
     arr(EditItem),

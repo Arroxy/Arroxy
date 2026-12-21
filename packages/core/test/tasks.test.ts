@@ -490,8 +490,9 @@ const setup = Effect.gen(function* () {
   // holds while it is set, as a cooldown on subtitles does.
   const fetchHolds: { next?: Hold; byKind?: { [kind: string]: Hold } } = {};
   // `next`: the next probe holds as it is offered.
-  // `room`: the next probe waits in line until this key wakes.
-  const probeHolds: { next?: Hold; room?: string } = {};
+  // `room`: the next probe waits in line until this key wakes, and `inLine`
+  // is told once it does.
+  const probeHolds: { next?: Hold; room?: string; inLine?: Deferred.Deferred<void> } = {};
   const track =
     <E>(step: StepRef, end: (e: E) => Effect.Effect<void>) =>
     (e: E) =>
@@ -524,6 +525,8 @@ const setup = Effect.gen(function* () {
         const { room } = probeHolds;
         if (room !== undefined) {
           delete probeHolds.room;
+          if (probeHolds.inLine !== undefined)
+            yield* Deferred.succeed(probeHolds.inLine, undefined);
           return { _tag: "wait", key: room } as const;
         }
         const hold = probeHolds.next;
@@ -3290,16 +3293,19 @@ it.effect(
       const tryNow = (r["actions"] as ReadonlyArray<Rec>).find((x) => x["code"] === "try_now")!;
       const { _tag: _edit, ...pressed } = tryNow["call"];
       h.probeHolds.room = "room";
-      yield* h.call("edit", pressed);
+      // Its answer waits for the slot too, for a while.
+      h.probeHolds.inLine = yield* Deferred.make<void>();
+      const press = yield* Effect.forkChild(h.call("edit", pressed));
+      yield* Deferred.await(h.probeHolds.inLine);
       const inLine = yield* h.record(waiting);
       expect(inLine["state"]["wait"]?.["hold"]).toBeUndefined();
       expect(inLine["steps"][0]).toMatchObject({
         state: "waiting",
         again: { code: "page_unread", actions: [{ code: "sign_in" }, {}, {}] },
       });
-      yield* h.until(list.id, () => h.probeHolds.room === undefined);
       yield* h.wake("room");
       const again = yield* Queue.take(h.probes);
+      yield* Fiber.join(press);
       yield* h.until(list.id, (x) => x["going"]?.["count"] === 1);
       const check = { last: 0, now: true } as const;
       h.agains.set(stepId(again.step), { ...unread({ signIn: true }), check });
@@ -15406,6 +15412,44 @@ it.effect(
       h.roomInTurn.value = true;
       yield* send(h, yield* actionOn(free.id, "back_in_line"));
       expect(h.stopped).toEqual([stepId(now.step)]);
+    }),
+);
+
+// A client reads a task back after Start now or Resume to say what it did
+// (the edit's interface comment): its step is offered before the edit
+// answers, so the record says it runs, not its place in line.
+it.effect(
+  "an edit naming a download by id answers once the step it readied was offered: after Start now its record says it runs, after Resume that it runs, never its place in line",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const slot: Hold = {
+        code: "slot",
+        params: { resource: "network" },
+        since: 1,
+        keys: ["slot:network"],
+        startNow: true,
+        tryNow: false,
+      };
+      const ahead = yield* h.add();
+      yield* h.probe(separate);
+      yield* Queue.take(h.fetches);
+      yield* h.until(ahead.id, (r) => r["state"]["_tag"] === "active");
+      const sent = yield* h.add();
+      yield* heldAt(h, sent.id, slot, "two");
+      const stateOf = (id: string) => Effect.map(h.record(id), (r) => r["state"] as Rec);
+      yield* h.call("edit", {
+        batch: [{ ref: { _tag: "task", id: sent.id }, patch: { want: "now" } }],
+      });
+      expect(yield* stateOf(sent.id)).toEqual({ _tag: "active" });
+      // Paused, then resumed in its turn, which the fake lets it take.
+      yield* h.write(sent.id, { want: "paused" });
+      expect(yield* stateOf(sent.id)).toMatchObject({ wait: { _tag: "paused" } });
+      h.roomInTurn.value = true;
+      yield* h.call("edit", {
+        batch: [{ ref: { _tag: "task", id: sent.id }, patch: { want: "go" } }],
+      });
+      expect(yield* stateOf(sent.id)).toEqual({ _tag: "active" });
     }),
 );
 

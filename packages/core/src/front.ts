@@ -370,6 +370,10 @@ const comparePlaces = (p: RowPlace, q: RowPlace) => {
     if (p[i] !== q[i]) return p[i]! < q[i]! ? -1 : 1;
   return p.length - q.length;
 };
+// How long an edit naming tasks waits for the steps it readied to be
+// offered before it answers with what their records say then: short, so a
+// dispatcher that never offers one can't hold the call.
+const OFFERED_WITHIN = "2 seconds";
 // How often a watch of the queue sends a change that only moved progress.
 const QUEUE_PROGRESS_EVERY = 1_000_000;
 const noReach = {
@@ -4156,6 +4160,20 @@ export const makeFront = (deps: {
 
   const DEFAULT_PAGE = 100;
 
+  // An edit's report.  Each step it readied of the tasks it names by id,
+  // never a set's thousands, is offered first, so a record read after
+  // Start now or Resume says the download runs or what holds it.
+  const edited = (p: Obj, session: Session) =>
+    Effect.gen(function* () {
+      const report = yield* write(p, session, false);
+      const named = ((p["batch"] as ReadonlyArray<Obj> | undefined) ?? []).flatMap((x) => {
+        const ref = x["ref"] as Obj;
+        return ref["_tag"] === "task" && typeof ref["id"] === "string" ? [ref["id"]] : [];
+      });
+      if (named.length > 0 && p["dryRun"] !== true) yield* tasks.offered(named, OFFERED_WITHIN);
+      return report;
+    });
+
   // A page is read in one snapshot, as `recordOf` reads one record; a task
   // set's first page carries its total and actions, read in the same one.
   // A site page's rows and a video's comments are read from the site, which
@@ -5159,7 +5177,7 @@ export const makeFront = (deps: {
         case "find":
           return yield* readAnswer(FindPage, yield* find(p, session));
         case "edit":
-          return yield* encode(WriteReport, yield* write(p, session, false));
+          return yield* encode(WriteReport, yield* edited(p, session));
         case "remove":
           return yield* encode(WriteReport, yield* write(p, session, true));
         case "wait":

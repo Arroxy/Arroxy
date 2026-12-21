@@ -64,7 +64,7 @@
 // go, and whose record then shows it; so is its lifting, once the step is
 // offered again and starts or ends.
 
-import { Clock, Duration, Effect, Fiber, Queue, References } from "effect";
+import { Clock, Deferred, Duration, Effect, Fiber, Queue, References } from "effect";
 import { type Hold, type StepRef, stepId } from "./model.ts";
 import { now } from "./time.ts";
 
@@ -180,6 +180,15 @@ export const makeDispatcher = Effect.fn(function* (
   // already lifted: no later wake may come for it.
   const lastWake = new Map<string, number>();
   const wakes = yield* Queue.unbounded<string | undefined>();
+  // Who waits for each step's next answer (`offered`): told once it is
+  // held, started, ended or withdrawn.
+  const waiting = new Map<string, Array<Deferred.Deferred<void>>>();
+  const settle = (id: string) =>
+    Effect.suspend(() => {
+      const ds = waiting.get(id) ?? [];
+      waiting.delete(id);
+      return Effect.forEach(ds, (d) => Deferred.succeed(d, undefined), { discard: true });
+    });
   let seq = 0;
   let turns = 0;
   // The holds the steps that answered `wait` show, which stay spent, each
@@ -581,6 +590,7 @@ export const makeDispatcher = Effect.fn(function* (
         lastStart.set(e.rotates, { step: id, ...(before === undefined ? {} : { before }) });
         setTurn(e.rotates, ++turns);
       }
+      yield* settle(id);
     });
 
   // Its owner's answer for `e`, which waits on it, taken as its offer's
@@ -618,6 +628,7 @@ export const makeDispatcher = Effect.fn(function* (
         e.step,
         Effect.sync(() => void lastHolds.set(stepId(e.step), h)),
       );
+      yield* settle(stepId(e.step));
       if (e.timer !== undefined) yield* Fiber.interrupt(e.timer);
       if (h.until !== undefined) {
         const wait = Math.max(0, h.until - (yield* now));
@@ -648,6 +659,7 @@ export const makeDispatcher = Effect.fn(function* (
       if (e?.timer !== undefined) yield* Fiber.interrupt(e.timer);
       yield* lift(step);
       if (e !== undefined) yield* endWait(e, undefined);
+      yield* settle(id);
     });
 
   // Wakes batch: everything queued by the time a pass starts goes into it.
@@ -776,6 +788,36 @@ export const makeDispatcher = Effect.fn(function* (
       [...(ofTask.get(task) ?? [])].map((e) => e.step),
     // An event key, such as a resource's slot.
     wake,
+    // Waits, at most `within`, until `step` is next held, started, ended or
+    // withdrawn, so its owner's record shows it running, ended or held; at
+    // once when it isn't ready, shows a hold no offer is lifting, or waits
+    // behind a step of its turn key whose offer answered wait.  A write
+    // that readies a step answers after it, so the record a client reads
+    // back says what the write did, never "in line" for a step about to
+    // start.
+    offered: (step: StepRef, within: Duration.Input) =>
+      Effect.gen(function* () {
+        const id = stepId(step);
+        const e = entries.get(id);
+        if (e === undefined || (e.held !== undefined && e.again !== true)) return;
+        // Behind a step of its turn key that waits, it is offered no sooner
+        // than that one answers.
+        const ahead = e.lane === "turn" ? waitingIn.get(e.turn) : undefined;
+        if (ahead !== undefined && !ahead.has(e) && [...ahead].some((w) => inOrder(e, w) > 0))
+          return;
+        const d = yield* Deferred.make<void>();
+        waiting.set(id, [...(waiting.get(id) ?? []), d]);
+        yield* Deferred.await(d).pipe(
+          Effect.timeoutOption(within),
+          Effect.ensuring(
+            Effect.sync(() => {
+              const rest = (waiting.get(id) ?? []).filter((x) => x !== d);
+              if (rest.length === 0) waiting.delete(id);
+              else waiting.set(id, rest);
+            }),
+          ),
+        );
+      }),
     lastHold: (step: StepRef) =>
       entries.has(stepId(step)) ? lastHolds.get(stepId(step)) : undefined,
     // The hold a ready step was offered again without, as by Try now, while
