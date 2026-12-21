@@ -25,6 +25,8 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+      # gh release verify reads the release's attestations (scripts/release-build.ts, ghVerify).
+      attestations: read
     # The fields of WinGet's default-locale manifest the release sets
     # (channels.ts `wingetLocale`), as JSON.
     outputs:

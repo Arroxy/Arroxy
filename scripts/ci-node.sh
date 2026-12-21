@@ -34,7 +34,9 @@ echo "$sum  $dir/$name" | sha256sum -c - >/dev/null 2>&1 ||
   { echo "ci-node: $name doesn't match its pinned hash" >&2; exit 1; }
 case "$name" in
   *.zip)
-    unzip -q "$dir/$name" -d "$dir"
+    # GitHub's Windows image carries 7-Zip, and its Git Bash no unzip.
+    sevenzip=$(command -v 7z || echo "/c/Program Files/7-Zip/7z.exe")
+    "$sevenzip" x -y -bd -o"$dir" "$dir/$name" >/dev/null
     bin=$dir/${name%.zip}
     ;;
   *)
