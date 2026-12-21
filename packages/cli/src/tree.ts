@@ -1183,21 +1183,31 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
             : {}),
           ...flags.flags,
           set: setFlag,
-          sort: Flag.String("sort").pipe(
-            Flag.withDescription(
-              t.sorts.length === 0 ? "The order" : `The order (${t.sorts.join(", ")})`,
-            ),
-            Flag.optional,
-          ),
+          // A sort and counts only where the type's find takes them: a
+          // site's rows are paged by the site alone.
+          ...(t.sorts.length === 0
+            ? {}
+            : {
+                sort: Flag.String("sort").pipe(
+                  Flag.withDescription(`The order (${t.sorts.join(", ")})`),
+                  Flag.optional,
+                ),
+              }),
           limit: Flag.Int("limit").pipe(Flag.withDescription("At most this many"), Flag.optional),
           after: Flag.String("after").pipe(
             Flag.withDescription("The next page, as the More: line gives it"),
             Flag.optional,
           ),
-          countBy: Flag.String("count-by").pipe(
-            Flag.withDescription("Count them by this, such as state, instead of listing them"),
-            Flag.atLeast(0),
-          ),
+          ...(t.groupKeys.length === 0
+            ? {}
+            : {
+                countBy: Flag.String("count-by").pipe(
+                  Flag.withDescription(
+                    `Count them by this instead of listing them; repeat for more (${t.groupKeys.join(", ")})`,
+                  ),
+                  Flag.atLeast(0),
+                ),
+              }),
         },
         (input) =>
           Effect.gen(function* () {
@@ -1213,10 +1223,12 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
               task === undefined
                 ? typed
                 : { ...((yield* listingOf(task))["where"] as Obj), ...typed };
-            const sort = Option.getOrUndefined(i["sort"] as Option.Option<string>);
+            const sort = Option.getOrUndefined(
+              (i["sort"] as Option.Option<string> | undefined) ?? Option.none(),
+            );
             const limit = Option.getOrUndefined(i["limit"] as Option.Option<number>);
             const after = Option.getOrUndefined(i["after"] as Option.Option<string>);
-            const countBy = i["countBy"] as ReadonlyArray<string>;
+            const countBy = (i["countBy"] as ReadonlyArray<string> | undefined) ?? [];
             const { json, page } = yield* findPage(t.type, where, {
               ...(sort === undefined ? {} : { sort }),
               ...(countBy.length === 0 ? {} : { groupBy: countBy }),

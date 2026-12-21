@@ -6245,6 +6245,36 @@ it("task list --count-by sends the set's counts query, prints each count with it
   expect(raw.printed).not.toMatch(/count-by/);
 });
 
+// Bug: every list offered --sort and --count-by, which a site page's rows
+// and a video's comments refuse, since the site pages them by its token
+// alone (calls.ts, `rowsFind`: no fields, groups, sort, export or watch).
+it("a list offers --sort and --count-by only where its find takes them: a site page's rows and a video's comments neither, a question's listed entries a sort, the downloads both, with the keys they count by", async () => {
+  const flags = async (noun: string) => {
+    const help = await helpOf([noun, "list", "--help"], newer());
+    expect(help.code).toBe(0);
+    return help.printed;
+  };
+  for (const noun of ["site-page-row", "site-comment"]) {
+    const help = await flags(noun);
+    expect(help).toMatch(/--page\b/);
+    expect(help).not.toMatch(/--sort\b/);
+    expect(help).not.toMatch(/--count-by\b/);
+  }
+  const listed = await flags("listed");
+  expect(listed).toMatch(/--sort\b/);
+  expect(listed).not.toMatch(/--count-by\b/);
+  const tasks = await flags("task");
+  expect(tasks).toMatch(/--sort\b/);
+  expect(tasks).toMatch(/--count-by\b.*\bstate\b.*\btrouble\b/);
+  const page = { _tag: "site_page_row", where: { page: "https://www.youtube.com/@v" } };
+  const read = await run(["site-page-row", "list", "--page", "https://www.youtube.com/@v"], () => ({
+    _tag: "records",
+    records: [],
+  }));
+  expect(read.code).toBe(0);
+  expect(read.calls).toEqual([{ method: "find", payload: { of: page } }]);
+});
+
 // A day on this computer; Kyiv's clocks went back on 2026-10-25, so
 // that day starts at +03:00 and the next one at +02:00.
 it("a span's end typed as a date is a day on this computer: --ended-after starts at its midnight, --ended-before includes its day", async () => {

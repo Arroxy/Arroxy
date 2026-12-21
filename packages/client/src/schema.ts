@@ -75,7 +75,9 @@ export interface TypeInfo {
   readonly description?: string;
   readonly variants: ReadonlyArray<Variant>;
   readonly filters: ReadonlyArray<Field> | undefined; // undefined: no `find`
-  readonly sorts: ReadonlyArray<string>;
+  readonly sorts: ReadonlyArray<string>; // none: its `find` takes no sort
+  // The keys its `find` counts records by; none: it takes no `groupBy`.
+  readonly groupKeys: ReadonlyArray<string>;
   readonly actions: ReadonlyArray<ActionInfo>;
   readonly creates: boolean; // an edit can create one from scratch
 }
@@ -334,6 +336,10 @@ export const readSchema = (record: Node): SchemaView => {
     const by = r["type"] === "array" ? resolve((r["items"] as Node) ?? {}) : r;
     return words(resolve(((by["properties"] as Node | undefined)?.["by"] as Node) ?? by)) ?? [];
   };
+  const groupKeysOf = (type: string) => {
+    const g = (queryOf(type)?.["properties"] as Node | undefined)?.["groupBy"] as Node | undefined;
+    return g === undefined ? [] : (words(resolve((resolve(g)["items"] as Node) ?? {})) ?? []);
+  };
 
   const order: Array<string> = [];
   const variants = new Map<string, Array<Variant>>();
@@ -393,6 +399,7 @@ export const readSchema = (record: Node): SchemaView => {
       variants: variants.get(type)!,
       filters: whereOf(type),
       sorts: sortsOf(type),
+      groupKeys: groupKeysOf(type),
       actions: actionsOn(type),
       creates: creating.has(type),
     })),
