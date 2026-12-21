@@ -4053,8 +4053,10 @@ const PAGE_RULE: ThumbnailRule = { requests: 2, spacing: [250, 250] };
 // How long a page read is kept for Back, in memory, and how many are.
 const PAGE_KEPT = 5 * 60 * 1_000_000;
 const PAGES_KEPT = 200;
-// How many page tokens are remembered, which a client holds the ids of.
+// How many page tokens are remembered, which a client holds the ids of, and
+// how many tokens for the rest of a read cut short, each holding its read.
 const PAGE_TOKENS = 2000;
+const CUT_TOKENS = 200;
 // An unmarked empty answer waits this long before its one more try.
 const EMPTY_WAIT = 2_000_000;
 /** How long one page read may take before it counts as an empty answer. */
@@ -7479,16 +7481,21 @@ export const makeSites = Effect.fn(function* (deps: {
   // What a client holds is an id this core made, of the page it came from;
   // the reader's own token stays here, so an id is no other page's and no
   // restart's, and no client ever hands the site a token of its own making.
-  // A `cut` id stands for a kept read from its `from`th record on, where an
-  // answer gave fewer than the read holds (`cutTo`).
-  const pageTokens = new Map<
-    string,
-    {
-      readonly canonical: string;
-      readonly token?: string;
-      readonly cut?: { readonly key: string; readonly read: object; readonly from: number };
-    }
-  >();
+  // A cut's id stands instead for one read from its `from`th record on,
+  // where an answer gave fewer than the read holds (`cutTo`): the read
+  // itself, held by the id, so the id never goes on into another read.
+  // Cuts hold whole reads, so fewer of them are remembered, one per read
+  // and place in it.
+  type PageId = {
+    readonly canonical: string;
+    readonly token?: string;
+    readonly cut?: { readonly read: object; readonly from: number };
+  };
+  const pageTokens = new Map<string, PageId>();
+  const cutTokens = new Map<string, PageId>();
+  const cutIds = new WeakMap<object, Map<number, string>>();
+  const tokenOf = (after: string | undefined) =>
+    after === undefined ? undefined : (cutTokens.get(after) ?? pageTokens.get(after));
   const rowOf = (row: Row): PageRow => {
     const r = recognize(row.link);
     const item = r._tag !== "link" ? undefined : (r.item ?? r.list?.key);
@@ -7610,22 +7617,31 @@ export const makeSites = Effect.fn(function* (deps: {
     });
   // A token a client can hold for `place` (a page, or its comments in one
   // order), standing for the reader's own `token`.
-  const tokenFor = (place: string, token: string | undefined) =>
-    token === undefined ? undefined : minted({ canonical: place, token });
-  const minted = (entry: Parameters<typeof pageTokens.set>[1]) => {
+  const tokenFor = (place: string, token: string | undefined) => {
+    if (token === undefined) return undefined;
     const id = randomUUID();
     if (pageTokens.size >= PAGE_TOKENS) pageTokens.delete(pageTokens.keys().next().value!);
-    pageTokens.set(id, entry);
+    pageTokens.set(id, { canonical: place, token });
     return id;
   };
-  // At most `limit` of a kept read's records from its `from`th, the read kept
-  // under `key` of `place`: past them, a token of this core's for the rest
-  // of that read, which asks the site nothing; at its end, the read's own
-  // token for the site's next read.  A cut's token is good only while that
-  // read is kept, so a token never offsets into another read.
+  // The id of `read` of `place` from its `from`th record, the same one each
+  // time that place is cut again while it is remembered.
+  const cutFor = (place: string, read: object, from: number) => {
+    const ids = cutIds.get(read) ?? new Map<number, string>();
+    cutIds.set(read, ids);
+    const had = ids.get(from);
+    if (had !== undefined && cutTokens.has(had)) return had;
+    const id = randomUUID();
+    if (cutTokens.size >= CUT_TOKENS) cutTokens.delete(cutTokens.keys().next().value!);
+    cutTokens.set(id, { canonical: place, cut: { read, from } });
+    ids.set(from, id);
+    return id;
+  };
+  // At most `limit` of a read's records from its `from`th: past them, a
+  // token of this core's for the rest of that read, which asks the site
+  // nothing; at its end, the read's own token for the site's next read.
   const cutTo = <R>(
     place: string,
-    key: string,
     read: object,
     records: ReadonlyArray<R>,
     next: string | undefined,
@@ -7633,14 +7649,13 @@ export const makeSites = Effect.fn(function* (deps: {
     limit: number | undefined,
   ) => {
     const end = limit === undefined ? records.length : Math.min(records.length, from + limit);
-    const after =
-      end < records.length ? minted({ canonical: place, cut: { key, read, from: end } }) : next;
+    const after = end < records.length ? cutFor(place, read, end) : next;
     return { records: records.slice(from, end), next: after };
   };
-  const pageCut = (key: string, answer: PageAnswer, from: number, limit: number | undefined) => {
+  const pageCut = (answer: PageAnswer, from: number, limit: number | undefined) => {
     if (answer._tag !== "page" || (from === 0 && limit === undefined)) return answer;
     const { next: _, ...rest } = answer;
-    const cut = cutTo(answer.canonical, key, answer, answer.rows, answer.next, from, limit);
+    const cut = cutTo(answer.canonical, answer, answer.rows, answer.next, from, limit);
     return { ...rest, rows: cut.records, ...(cut.next === undefined ? {} : { next: cut.next }) };
   };
   const pageOf = (
@@ -7660,21 +7675,16 @@ export const makeSites = Effect.fn(function* (deps: {
       };
       const { kind, canonical } = known;
       if (only === "recognize") return { _tag: "seen", kind, canonical } as const;
-      const given = after === undefined ? undefined : pageTokens.get(after);
+      const given = tokenOf(after);
       if (after !== undefined && given?.canonical !== canonical)
         return { _tag: "bad_token" } as const;
+      if (given?.cut !== undefined)
+        return pageCut(given.cut.read as PageAnswer, given.cut.from, limit);
       const at0 = yield* now;
-      if (given?.cut !== undefined) {
-        const { key, read, from } = given.cut;
-        const kept = pagesKept.get(key);
-        return kept?.answer === read && kept.until > at0
-          ? pageCut(key, kept.answer, from, limit)
-          : ({ _tag: "bad_token" } as const);
-      }
       const token = given?.token;
       const key = `${canonical}\0${after ?? ""}`;
       const kept = pagesKept.get(key);
-      if (kept !== undefined && kept.until > at0) return pageCut(key, kept.answer, 0, limit);
+      if (kept !== undefined && kept.until > at0) return pageCut(kept.answer, 0, limit);
       const went = yield* readPaced(site, canonical, (http) =>
         reading.read(canonical, token, http),
       );
@@ -7716,7 +7726,7 @@ export const makeSites = Effect.fn(function* (deps: {
       };
       if (pagesKept.size >= PAGES_KEPT) pagesKept.delete(pagesKept.keys().next().value!);
       pagesKept.set(key, { until: (yield* now) + PAGE_KEPT, answer });
-      return pageCut(key, answer, 0, limit);
+      return pageCut(answer, 0, limit);
     });
   // A video's comments, read only when asked, as its page is: kept a few
   // minutes per order and token, their tokens this core's own.
@@ -7736,13 +7746,13 @@ export const makeSites = Effect.fn(function* (deps: {
       const { site, reading } = found;
       const { canonical } = found.known;
       const place = `${canonical}\0comments\0${sort}`;
-      const given = after === undefined ? undefined : pageTokens.get(after);
+      const given = tokenOf(after);
       if (after !== undefined && given?.canonical !== place) return { _tag: "bad_token" } as const;
       // The site's count is on a read's first part alone.
-      const commentsCut = (key: string, answer: CommentsAnswer, from: number) => {
+      const commentsCut = (answer: CommentsAnswer, from: number) => {
         if (answer._tag !== "comments" || (from === 0 && limit === undefined)) return answer;
         const { next: _, count, ...rest } = answer;
-        const cut = cutTo(place, key, answer, answer.comments, answer.next, from, limit);
+        const cut = cutTo(place, answer, answer.comments, answer.next, from, limit);
         return {
           ...rest,
           comments: cut.records,
@@ -7750,16 +7760,11 @@ export const makeSites = Effect.fn(function* (deps: {
           ...(from === 0 && count !== undefined ? { count } : {}),
         };
       };
-      if (given?.cut !== undefined) {
-        const { key, read, from } = given.cut;
-        const kept = commentsKept.get(key);
-        return kept?.answer === read && kept.until > (yield* now)
-          ? commentsCut(key, kept.answer, from)
-          : ({ _tag: "bad_token" } as const);
-      }
+      if (given?.cut !== undefined)
+        return commentsCut(given.cut.read as CommentsAnswer, given.cut.from);
       const key = `${place}\0${after ?? ""}`;
       const kept = commentsKept.get(key);
-      if (kept !== undefined && kept.until > (yield* now)) return commentsCut(key, kept.answer, 0);
+      if (kept !== undefined && kept.until > (yield* now)) return commentsCut(kept.answer, 0);
       const went = yield* readPaced(site, canonical, (http) =>
         reading.comments(canonical, sort, given?.token, http),
       );
@@ -7783,7 +7788,7 @@ export const makeSites = Effect.fn(function* (deps: {
           };
       if (commentsKept.size >= PAGES_KEPT) commentsKept.delete(commentsKept.keys().next().value!);
       commentsKept.set(key, { until: (yield* now) + PAGE_KEPT, answer });
-      return commentsCut(key, answer, 0);
+      return commentsCut(answer, 0);
     });
   // What a site's search box suggests for the words typed so far, kept a
   // few minutes per words.  A person types faster than the site's pacing

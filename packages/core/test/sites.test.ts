@@ -82,6 +82,7 @@ import {
   browserReader,
   inFlatpak,
   makeSites,
+  type PageAnswer,
   type Probed,
   type SiteEnded,
   type SitesWalk,
@@ -6902,44 +6903,46 @@ it.effect(
 
 // Bug: a page's rows and a video's comments ignored a find's `page.limit`.
 it.effect(
-  "a page's rows and a video's comments give at most the limit asked of a read, then a token for the rest of that read, which asks the site nothing, is no other page's or order's, and ends with the read kept for Back, then the site's next read",
+  "a page's rows and a video's comments give at most the limit asked of a read, then a token for the rest of that read that asks the site nothing, is no other page's or order's, is the same each time that place is cut, and holds its read past its keeping for Back and a newer read of the page; the read's end gives the token for the site's next read",
   () =>
     Effect.gen(function* () {
       const links = ["a", "b", "c"].map((x) => `https://www.youtube.com/watch?v=${x.repeat(11)}`);
-      const { reader, log } = pagesBy(() => Effect.succeed({ ...pageRead(links), next: "SITE" }), {
-        comments: (token) =>
-          Effect.succeed(
-            token === undefined
-              ? {
-                  comments: ["c1", "c2", "c3"].map((id) => ({ ...aComment, id })),
-                  next: "SITE-TOKEN",
-                  count: 41,
-                  unread: 0,
-                  unknown: [],
-                }
-              : { comments: [], unread: 0, unknown: [] },
-          ),
-      });
+      const newer = "https://www.youtube.com/watch?v=ddddddddddd";
+      // The site's first read holds three rows and more after them; its next read, another row.
+      const { reader, log } = pagesBy(
+        (n) => Effect.succeed(n === 1 ? { ...pageRead(links), next: "SITE" } : pageRead([newer])),
+        {
+          comments: (token) =>
+            Effect.succeed(
+              token === undefined
+                ? {
+                    comments: ["c1", "c2", "c3"].map((id) => ({ ...aComment, id })),
+                    next: "SITE-TOKEN",
+                    count: 41,
+                    unread: 0,
+                    unknown: [],
+                  }
+                : { comments: [], unread: 0, unknown: [] },
+            ),
+        },
+      );
       const { sites } = yield* inPages(reader);
       const channel = "https://www.youtube.com/@some/videos";
+      const rowsOf = (a: PageAnswer) => (a._tag === "page" ? a.rows.map((r) => r.link) : a._tag);
+      const nextOf = (a: PageAnswer) => (a._tag === "page" ? a.next : undefined);
       const first = yield* sites.page(channel, undefined, undefined, 2);
-      expect(first).toMatchObject({
-        _tag: "page",
-        rows: links.slice(0, 2).map((link) => ({ link })),
-      });
-      const cut = first._tag === "page" ? first.next : undefined;
+      expect(rowsOf(first)).toEqual(links.slice(0, 2));
+      const cut = nextOf(first);
       expect(cut).toEqual(expect.any(String));
-      const rest = yield* sites.page(channel, cut, undefined, 2);
-      expect(rest).toMatchObject({ _tag: "page", rows: [{ link: links[2] }] });
-      const next = rest._tag === "page" ? rest.next : undefined;
-      expect(next).toEqual(expect.any(String));
-      expect(next).not.toBe(cut);
+      // Back to the first part: the kept read, the same token for its rest.
+      const back = yield* sites.page(channel, undefined, undefined, 2);
+      expect(rowsOf(back)).toEqual(links.slice(0, 2));
+      expect(nextOf(back)).toBe(cut);
+      expect(rowsOf(yield* sites.page(channel, cut, undefined, 2))).toEqual(links.slice(2));
       expect(log.reads).toBe(1);
       // A cut's token is its page's alone.
       expect(yield* sites.page("https://www.youtube.com/@other/videos", cut, undefined, 2)).toEqual(
-        {
-          _tag: "bad_token",
-        },
+        { _tag: "bad_token" },
       );
       const comments = yield* sites.comments(pageVideo, "top", undefined, 2);
       expect(comments).toMatchObject({
@@ -6949,16 +6952,24 @@ it.effect(
       });
       const more = comments._tag === "comments" ? comments.next : undefined;
       expect(yield* sites.comments(pageVideo, "newest", more, 2)).toEqual({ _tag: "bad_token" });
+      // Past the read's keeping for Back, and once a newer read of the page
+      // replaced it, a cut's token still gives the rest of its own read.
+      yield* TestClock.adjust("6 minutes");
+      expect(rowsOf(yield* sites.page(channel, undefined, undefined, 2))).toEqual([newer]);
+      expect(log.reads).toBe(2);
+      const rest = yield* sites.page(channel, cut, undefined, 2);
+      expect(rowsOf(rest)).toEqual(links.slice(2));
       const last = yield* sites.comments(pageVideo, "top", more, 2);
       expect(last).toMatchObject({ _tag: "comments", comments: [{ id: "c3" }] });
       expect(last).not.toHaveProperty("count");
       expect(log.comments).toEqual([undefined]);
-      // Once the read is no longer kept, the rest of it is gone with it.
-      const again = yield* sites.page(channel, undefined, undefined, 1);
-      const later = again._tag === "page" ? again.next : undefined;
-      yield* TestClock.adjust("6 minutes");
-      expect(yield* sites.page(channel, later, undefined, 1)).toEqual({ _tag: "bad_token" });
-      expect(yield* sites.comments(pageVideo, "top", more, 2)).toEqual({ _tag: "bad_token" });
+      // The read's end gives the token for the site's next read.
+      const next = nextOf(rest);
+      expect(next).toEqual(expect.any(String));
+      expect(next).not.toBe(cut);
+      yield* TestClock.adjust("1 second");
+      expect(rowsOf(yield* sites.page(channel, next, undefined, 2))).toEqual([newer]);
+      expect(log.reads).toBe(3);
     }),
 );
 
