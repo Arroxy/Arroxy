@@ -1416,6 +1416,35 @@ describe("Media with the real FFmpeg", () => {
     }),
   );
 
+  // Bug: YouTube gives Hebrew as `iw`, its old ISO 639-1 code, and
+  // each sound file came marked as its own default.
+  it.live(
+    "names every sound track's language in the file, an old code's too, and makes only the first the default",
+    () =>
+      Effect.gen(function* () {
+        const out = yield* pass({
+          files: [
+            { path: s("picture.mp4"), parts: ["picture"] },
+            { path: s("sound.m4a"), parts: ["sound:en"] },
+            { path: s("dash.m4a"), parts: ["sound:iw"] },
+          ],
+          parts: ["picture", "sound:en", "sound:iw"],
+          languages: { "sound:en": "en", "sound:iw": "iw" },
+          container: { video: "mp4" },
+        });
+        const p = probe(out.path);
+        const sounds = (p["streams"] as ReadonlyArray<Obj>).filter(
+          (x) => x["codec_type"] === "audio",
+        );
+        expect(sounds.map((x) => [x["tags"]?.["language"], x["disposition"]?.["default"]])).toEqual(
+          [
+            ["eng", 1],
+            ["heb", 0],
+          ],
+        );
+      }),
+  );
+
   it.live("adjusts each converted sound track to the target by its own loudness", () =>
     Effect.gen(function* () {
       const out = yield* pass({

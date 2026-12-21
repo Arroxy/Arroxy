@@ -575,6 +575,7 @@ const iso639b: Readonly<Record<string, string>> = {
   is: "ice",
   it: "ita",
   ja: "jpn",
+  jv: "jav",
   ka: "geo",
   kk: "kaz",
   ko: "kor",
@@ -605,6 +606,7 @@ const iso639b: Readonly<Record<string, string>> = {
   ur: "urd",
   uz: "uzb",
   vi: "vie",
+  yi: "yid",
   zh: "chi",
 };
 const iso639t: Readonly<Record<string, string>> = {
@@ -1446,6 +1448,11 @@ export const makeArgs = (make: Make, run: ProcessorRun, prepared: Prepared = {})
       subtitle++;
     }
   if (cover !== undefined) args.push(`-disposition:v:${pictures}`, "attached_pic");
+  // One default sound track, the first: each input's own is its default,
+  // which a copy keeps, so a player would find every track marked.
+  const sounds = make.inputs.flatMap((i) => i.streams).filter((x) => x.kind === "sound").length;
+  if (sounds > 1)
+    for (let n = 0; n < sounds; n++) args.push(`-disposition:a:${n}`, n === 0 ? "default" : "0");
 
   let out = 0;
   for (const input of make.inputs)
