@@ -248,7 +248,7 @@ describe("releaseBranchRefusal", () => {
           ...full(7),
           jobs: [
             {
-              name: "check (1, macos, suite and journeys, macos, 40, 30)",
+              name: "check (1, macos, suite and journeys, macos, 55, 45)",
               run_number: 7,
               status: "success",
             },

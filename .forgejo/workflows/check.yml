@@ -117,7 +117,8 @@ jobs:
           windows_screens='{"job":"windows screens","runner":"windows-screens","part":"screens","checks":1,"timeout":70,"within":60,"shard":"b"}'
           gate="$sharded_linux,$linux_screens,$linux_journeys,$sharded_suite,$windows_screens,$journeys"
           off_queue='{"job":"windows suite","runner":"windows-hunt","part":"suite","checks":1,"timeout":40,"within":30},{"job":"windows journeys","runner":"windows-hunt","part":"journeys","checks":4,"timeout":30,"within":20}'
-          macos='{"job":"macos","runner":"macos","part":"suite and journeys","checks":5,"timeout":40,"within":30}'
+          # The macOS job took 30 and 32.5 minutes, screens included, and its check step ran out of its 30: 45, a guard against a hang rather than a budget, its job ten more.
+          macos='{"job":"macos","runner":"macos","part":"suite and journeys","checks":5,"timeout":55,"within":45}'
           # A run that finds a pass skips check, and a skipped row still takes
           # a runner and resets it: one Linux row, so no Windows VM does, which
           # held the next queue run's Windows suite back for minutes.
@@ -161,9 +162,9 @@ jobs:
     # Linux's `checks and suite` alone.
     # macOS: one job, `suite and journeys`, every step but the source checks, on the Mac's
     # 4-core Tart VM, whose daemon runs on Electron as on Windows.
-    # Four runs took 10.4 to 12.5 minutes (2026-11-21 to 11-26), VM start and
-    # tool downloads included; a step's limit, 30 (the job's is ten more), stops a
-    # hung run.
+    # Its runs took 30 and 32.5 minutes (2026-12-21), VM start and tool
+    # downloads included, once the screens tests ran there too; a step's limit,
+    # 45 (the job's is ten more), stops a hung run.
     # A job past its limit runs no later step, so no evidence step either.  A
     # step that runs tests or builds a package is stopped at `within` (the
     # limits above), which fails it and keeps the evidence; the job's own
