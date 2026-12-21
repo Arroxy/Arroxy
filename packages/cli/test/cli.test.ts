@@ -6387,6 +6387,51 @@ it("a site page's rows list each by its link, its title and the channel, length 
   expect(comments.printed).not.toContain("A comment on a video's page");
 });
 
+// Bug: search suggestions, named by a site and the words typed, took only
+// --ref JSON, and a site page's address was cut at its first slash.
+it("a record named by more than one field takes a flag for each beside its word: search suggestions their words and --site, with an example in show's help, and a site page its whole address", async () => {
+  // Hand-written, modeled on records.ts, SearchSuggestionsRecord.
+  const ref = { _tag: "search_suggestions", site: "youtube", words: "veritasium" };
+  const record = {
+    _tag: "search_suggestions",
+    ref,
+    revision: "1",
+    message: "What a site's search box suggests",
+    notices: [],
+    actions: [],
+    suggestions: ["veritasium sky", "veritasium tidal"],
+  };
+  for (const args of [
+    ["search-suggestions", "show", "veritasium", "--site", "youtube"],
+    ["search-suggestions", "show", "--site", "youtube", "--words", "veritasium"],
+  ]) {
+    const r = await run(args, () => record);
+    expect(r.code).toBe(0);
+    expect(r.calls).toEqual([{ method: "get", payload: { ref } }]);
+    expect(r.printed).toContain("veritasium sky");
+    expect(r.printed).toContain("veritasium tidal");
+  }
+  const bare = await run(["search-suggestions", "show", "veritasium"], () => record);
+  expect(bare.code).toBe(2);
+  expect(bare.calls).toEqual([]);
+  expect(bare.printed).toMatch(/--site/);
+  const help = await helpOf(["search-suggestions", "show", "--help"], newer());
+  expect(help.printed).toContain("arroxy search-suggestions show veritasium --site youtube");
+  const address = "https://www.youtube.com/@veritasium";
+  const page = await run(["site-page", "show", address], () => ({
+    _tag: "site_page",
+    ref: { _tag: "site_page", address },
+    revision: "1",
+    message: "A page a site shows",
+    notices: [],
+    actions: [],
+    viewable: true,
+    rows: [],
+    unread: 0,
+  }));
+  expect(page.calls).toEqual([{ method: "get", payload: { ref: { _tag: "site_page", address } } }]);
+});
+
 // A day on this computer; Kyiv's clocks went back on 2026-10-25, so
 // that day starts at +03:00 and the next one at +02:00.
 it("a span's end typed as a date is a day on this computer: --ended-after starts at its midnight, --ended-before includes its day", async () => {

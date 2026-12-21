@@ -56,6 +56,22 @@ export const nounHelp: { readonly [type: string]: string } = {
   notes: "What's new: what changed in this Arroxy and in each release since the one you last saw",
 };
 
+// A `show`'s examples in its help, by type, where naming one record takes
+// more than a word: copyable, as a person types them.
+export const showExamples: {
+  readonly [type: string]: ReadonlyArray<{
+    readonly command: string;
+    readonly description: string;
+  }>;
+} = {
+  search_suggestions: [
+    {
+      command: "arroxy search-suggestions show veritasium --site youtube",
+      description: "What YouTube's search box suggests for veritasium",
+    },
+  ],
+};
+
 // An action's line in the help where its message, written for one record,
 // says less than the command does, by type and code, in a user's words:
 // help has no record to fill a message's `{path}` or `{output}` from.

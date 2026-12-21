@@ -22,7 +22,7 @@ import { HowMany } from "@arroxy/contract/values";
 import { forward, read } from "@arroxy/contract/decode";
 import { PlanAnswer } from "@arroxy/contract/plan";
 import { commandLine, shellWord } from "@arroxy/os/commandLine";
-import { type FieldFlags, fieldFlags, flagName, keyOf, overFlags } from "./flags.ts";
+import { type FieldFlags, fieldFlags, flagName, keyOf, overFlags, valueOf } from "./flags.ts";
 import { decidedLegend, picksText } from "./why.ts";
 import { coreStopped, dataFolder } from "./core.ts";
 import { Core, refused } from "./fixed.ts";
@@ -48,6 +48,7 @@ import {
   refWords,
   absentText,
   reportWrite,
+  showExamples,
   sizeText,
   updateLines,
 } from "./report.ts";
@@ -88,6 +89,18 @@ const refFields = (t: TypeInfo) => {
   const seen = new Map<string, Field>();
   for (const v of t.variants) for (const f of v.ref) if (!seen.has(f.key)) seen.set(f.key, f);
   return [...seen.values()];
+};
+// Whether a type's ref, of several fields, takes a flag per field beside its
+// word (`refOf`): not an entry, a listed entry or an item's key, which are
+// named their own way.
+const refFlagged = (t: TypeInfo) => {
+  const fields = refFields(t);
+  return (
+    t.type !== "entry" &&
+    t.type !== "listed" &&
+    fields.length > 1 &&
+    !(fields.length === 2 && fields[0]!.key === "site" && fields[1]!.key === "id")
+  );
 };
 // Whether the type's ref names the language its words come in.
 const takesLanguage = (t: TypeInfo) =>
@@ -173,12 +186,21 @@ const entryRef = (list: string, input: Obj) =>
     } as Obj;
   });
 
-const refOf = (t: TypeInfo, word: string | undefined, json: string | undefined, input: Obj) => {
+// A ref from `--ref`'s JSON, else from its word and, for a type whose ref
+// takes them (`refFlagged`), `given`, the fields its flags gave.
+const refOf = (
+  t: TypeInfo,
+  word: string | undefined,
+  json: string | undefined,
+  input: Obj,
+  given: Obj = {},
+) => {
   if (json !== undefined)
     return Effect.try({ try: () => JSON.parse(json) as Obj, catch: () => json }).pipe(
       Effect.catch(() => usageSay("tree.refJson")),
     );
   const fields = refFields(t);
+  if (refFlagged(t)) return flaggedRef(t, word, given);
   if (word === undefined)
     return byType(t)
       ? // A type whose ref takes a language is asked in the one this terminal shows, as the window
@@ -201,14 +223,34 @@ const refOf = (t: TypeInfo, word: string | undefined, json: string | undefined, 
   if (fields.length === 1 && fields[0]!.key === "item")
     return Effect.map(itemKeyOf(word, "item"), (item) => ({ _tag: t.type, item }) as Obj);
   if (fields.length === 1) return Effect.succeed({ _tag: t.type, [fields[0]!.key]: word } as Obj);
-  const i = word.indexOf("/");
-  if (fields.length === 2 && i > 0)
-    return Effect.succeed({
-      _tag: t.type,
-      [fields[0]!.key]: word.slice(0, i),
-      [fields[1]!.key]: word.slice(i + 1),
-    } as Obj);
   return usageSay("tree.namedWithRef", { words: wordsOf(nounOf(t.type)) });
+};
+
+// A ref of several fields: its flags give any of them, and the word the last
+// required field they leave, such as a page's address or the words typed
+// into a search box.  With no flag, a word `<a>/<b>` gives two required
+// fields, as `refText` writes the ref.  A word is typed as its field's flag
+// would type it, so a passage's start is a number; text stays text.
+const flaggedRef = (t: TypeInfo, word: string | undefined, given: Obj) => {
+  const required = refFields(t).filter((f) => f.required);
+  const left = required.filter((f) => given[f.key] === undefined);
+  const named = (more: Obj) => Effect.succeed({ _tag: t.type, ...given, ...more } as Obj);
+  const typed = (f: Field, text: string) => (f.takes.includes("string") ? text : valueOf(f, text));
+  if (word === undefined && left.length === 0 && Object.keys(given).length > 0) return named({});
+  if (word !== undefined && left.length === 1)
+    return named({ [left[0]!.key]: typed(left[0]!, word) });
+  const i = word?.indexOf("/") ?? -1;
+  if (word !== undefined && left.length === 2 && Object.keys(given).length === 0 && i > 0)
+    return named({
+      [left[0]!.key]: typed(left[0]!, word.slice(0, i)),
+      [left[1]!.key]: typed(left[1]!, word.slice(i + 1)),
+    });
+  const last = required.at(-1);
+  const form = [
+    ...(last === undefined ? [] : [`<${flagName(last.key)}>`]),
+    ...required.slice(0, -1).map((f) => `--${flagName(f.key)} <${flagName(f.key)}>`),
+  ].join(" ");
+  return usageSay("tree.refForm", { words: wordsOf(nounOf(t.type)), form });
 };
 
 // What a task's question lists, as `find` takes it: its entries prompt's
@@ -1062,12 +1104,18 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
   const unsetFlags: { readonly [key: string]: Flag.Flag<unknown> } = hasChoices
     ? { unset: unsetFlag }
     : {};
+  // A ref of several fields takes a flag per field beside its word, typed
+  // as the schema types each.
+  const refFieldFlags = refFlagged(t)
+    ? fieldFlags(refFields(t), ["ref", "field", "out", "set"])
+    : undefined;
   const pick = (input: Obj) =>
     refOf(
       t,
       Option.getOrUndefined(input["ref"] as Option.Option<string>),
       Option.getOrUndefined(input["refJson"] as Option.Option<string>),
       input,
+      refFieldFlags?.values(input),
     );
   // An entry is named in its list, by flags beside the list.
   const refFlags = t.type === "entry" ? entryFlags : {};
@@ -1092,7 +1140,14 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
   );
   const show = Command.make(
     "show",
-    { ref: refArg, refJson: refFlag, ...refFlags, ...outFlag, field: fieldFlag },
+    {
+      ref: refArg,
+      refJson: refFlag,
+      ...refFlags,
+      ...refFieldFlags?.flags,
+      ...outFlag,
+      field: fieldFlag,
+    },
     (input) =>
       Effect.gen(function* () {
         const fields = (input as Obj)["field"] as ReadonlyArray<string>;
@@ -1162,7 +1217,10 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
         );
         if (record["_tag"] === "absent") return yield* new Exit({ code: exitCodes.failed });
       }).pipe(Effect.catchTag("Refused", (r) => refused(r, { fields: "field" }))),
-  ).pipe(Command.withDescription(byType(t) ? "Show it" : "Show one"));
+  ).pipe(
+    Command.withDescription(byType(t) ? "Show it" : "Show one"),
+    Command.withExamples(showExamples[t.type] ?? []),
+  );
 
   const commands: Array<Built> = [show];
 
@@ -2113,6 +2171,12 @@ const recordText = (
   if (r["_tag"] === "notes") return notesText(r);
   const acts = placesOf(r);
   const lines = [`${named(noun, r["ref"] as Obj)}: ${recordName(r, w)}`];
+  // What a search box suggests, the site's words, or why the site gave none.
+  if (r["_tag"] === "search_suggestions") {
+    for (const x of (r["suggestions"] as ReadonlyArray<unknown> | undefined) ?? [])
+      lines.push(`  ${String(x)}`);
+    if (r["problem"] !== undefined) lines.push(`  ${pageProblemText(r["problem"] as Obj, w)}`);
+  }
   // What Settings says under the setting's name.
   const hint = r["_tag"] === "setting" ? w.settingHint(r) : undefined;
   if (hint !== undefined) lines.push(`  ${hint}`);

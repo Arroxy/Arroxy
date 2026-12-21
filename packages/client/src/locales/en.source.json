@@ -5417,6 +5417,10 @@
         "text": "Name the {words}",
         "note": "Usage error asking for the name of an item; {words} is the item's kind in English words."
       },
+      "refForm": {
+        "text": "Name the {words} as {form}",
+        "note": "Usage error when a command names a record of a kind that takes more than one word, such as search suggestions, which take the words typed and a site. {words} is the kind in English words; {form} is how to type it, such as <words> --site <site>, and stays as it is."
+      },
       "namedWithRef": {
         "text": "A {words} is named with --ref",
         "note": "Usage error for an item kind that can only be named with the --ref flag; {words} is the kind in English words; --ref stays as typed."
