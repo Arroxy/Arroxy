@@ -130,10 +130,13 @@
 //                         recorded, and while step 2 holds the machine.
 //                         Holds the machine, makes it fresh, installs and
 //                         runs as step 2 does, then releases it, whatever
-//                         the verdict.  The row ends green only when every
-//                         step passed (a dry run's download skipped for
-//                         want of a link, a real candidate's passed, as in
-//                         step 2), its note saying what came
+//                         the verdict.  The journey gets no link, on a
+//                         real candidate too: the staged settings set a
+//                         proxy, a cookies file and a folder no clean
+//                         machine has, so a download through them can't
+//                         pass; steps 2 and 3 prove the download.  The row
+//                         ends green only when every other step passed, its
+//                         note saying what came
 //                         over and what was left, whether the folder is
 //                         unchanged, and the session
 //   pnpm gate step3old <file>
@@ -937,6 +940,9 @@ const commandArgs = (packages: ReadonlyArray<PackageRow>, file: string) =>
     ? ["--expect-command", "yes"]
     : [];
 const SKIPPED = "download skipped: a dry run's packages carry no tools";
+/** Why a real candidate's step 4 runs no download (its command's comment). */
+const NOT_RUN_IN_STEP4 =
+  "download not run: step 4 gives its journey no link, steps 2 and 3 download";
 /**
  * What an update step's note says of downloads: a dry run's packages carry
  * no tools, so none was there to survive; a real candidate's updated app
@@ -1118,7 +1124,13 @@ const throwAll = (errors: ReadonlyArray<unknown>): void => {
  * one (`withOld`): a run without it skips them.  A real candidate's run
  * (`downloaded`) must have passed its download: skipped is failed there.
  */
-const judged = (report: Report, session: string, withOld = false, downloaded = false) => {
+const judged = (
+  report: Report,
+  session: string,
+  withOld = false,
+  downloaded = false,
+  skipped = SKIPPED,
+) => {
   const steps = report.steps.filter(
     (s) =>
       withOld || !(s.verdict === "skipped" && (s.name === "import" || s.name === "old_folder")),
@@ -1150,7 +1162,7 @@ const judged = (report: Report, session: string, withOld = false, downloaded = f
           return `${s.name} (${s.verdict}${typeof code === "string" ? ` ${code}` : ""})`;
         })
         .join(", ")}`;
-  const body = [said, ...(!downloaded && steps.some(noLink) ? [SKIPPED] : [])];
+  const body = [said, ...(!downloaded && steps.some(noLink) ? [skipped] : [])];
   return { green, body, note: [...body, session].join("; ") };
 };
 
@@ -1567,7 +1579,9 @@ export const commands: globalThis.Record<
     const [file] = args;
     if (file === undefined || args.length !== 1) throw new Usage("step4 <file>");
     const r = current(c);
-    const { link, limit } = downloading(c, r);
+    // A real candidate's tools set themselves up from its start, which its quit
+    // then stops: each step keeps its own limit, as when it downloads.
+    const limit = r.header.dryRun ? STEP_LIMIT : DOWNLOAD_STEP_LIMIT;
     if (r.rows.find((row) => row.key === "build/candidate")?.verdict !== "green")
       throw new Error("step 4 needs the candidate's build recorded green: pnpm gate build");
     const key = `4/${file}`;
@@ -1651,7 +1665,6 @@ export const commands: globalThis.Record<
         inWork(path.basename(fixture)),
         "--report",
         REPORT,
-        ...link,
         "--step-limit",
         limit,
         "--app-log",
@@ -1669,7 +1682,7 @@ export const commands: globalThis.Record<
         throw new Error(`the journey exited 1 and wrote no report${said}`);
       }
       const report = JSON.parse(text) as Report;
-      verdict = judged(report, session, true, link.length > 0);
+      verdict = judged(report, session, true, false, r.header.dryRun ? SKIPPED : NOT_RUN_IN_STEP4);
       fs.mkdirSync(path.dirname(saved), { recursive: true });
       fs.writeFileSync(saved, text);
       const step = (n: string) => report.steps.find((x) => x.name === n);

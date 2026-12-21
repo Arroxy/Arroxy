@@ -1180,6 +1180,23 @@ describe("step 2 and the uninstall on a clean machine", () => {
       },
     );
 
+    it("on a real candidate, whose other journeys download the config's link, its journey runs with none, at the download's step limit, and the skipped download ends it green, its note saying steps 2 and 3 download", async () => {
+      c = { ...c, link: "https://media.example.com/clip.mp4" };
+      candidate({ ...HEADER, dryRun: false });
+      const m = fakeMachine({ report: passingOld });
+      await run(m);
+      const argv = m.journeys[0] ?? [];
+      expect(argv).not.toContain("--link");
+      expect(argv[argv.indexOf("--step-limit") + 1]).toBe("900");
+      expect(ended("4/a.AppImage")).toMatchObject({
+        verdict: "green",
+        note: expect.stringContaining(
+          "download not run: step 4 gives its journey no link, steps 2 and 3 download",
+        ),
+      });
+      expect(ended("4/a.AppImage")?.note).not.toMatch(/dry run/);
+    });
+
     it("a folder the install changed ends 4/<file> red naming the entries, a run that skipped the import is no pass, and each releases the machine", async () => {
       candidate();
       const changed = fakeMachine({ report: changedOld });
