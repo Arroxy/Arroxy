@@ -9590,7 +9590,9 @@ it("a newer Arroxy's core, which refuses an older command's session, is named as
   expect(r.code).toBe(4);
   expect(r.printed).toContain("The core that runs is from another version of Arroxy");
   expect(r.printed).toContain("This command is older than Arroxy's core that runs: update Arroxy");
-  expect(r.printed).not.toMatch(/[Cc]ontract/);
+  // The words, without the paths the help command names (the data folder,
+  // the command's own file), which may hold any word a checkout's folder does.
+  expect(r.printed.replace(/(?:[A-Za-z]:)?[\\/]\S+/g, "")).not.toMatch(/[Cc]ontract/);
 });
 
 // A client that can't open a session still learns how to update.
