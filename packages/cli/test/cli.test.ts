@@ -6417,7 +6417,19 @@ it("a site page's rows list each by its link, its title and the channel, length 
     ["site-comment", "list", "--page", "https://www.youtube.com/watch?v=abc"],
     () => ({
       _tag: "records",
-      records: [{ ...comment, author: { name: "" }, published: undefined, text: "Just text" }],
+      records: [
+        {
+          _tag: "site_comment",
+          ref: comment.ref,
+          revision: "1",
+          message: comment.message,
+          notices: [],
+          actions: [],
+          link: comment.link,
+          author: { name: "" },
+          text: "Just text",
+        },
+      ],
     }),
   );
   expect(bare.printed.split("\n")[0]).toBe("Just text");
