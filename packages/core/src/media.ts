@@ -1600,10 +1600,10 @@ export const makeMedia = Effect.fn(function* (
   >();
   // The container a pass makes its file in, by its key, as it decided it
   // (Matroska for a styled subtitle an Automatic choice would put in MP4),
-  // kept while the daemon runs, as `ops` is.
+  // kept as `ops` is.
   const containers = new Map<string, Container>();
   // The encoder converting a pass's picture, by its key: the one that ran
-  // last, kept while the daemon runs, as a step's attempt is.
+  // last, kept as `ops` is.
   const encoders = new Map<string, { readonly on: "cpu" | "gpu"; readonly name: string }>();
   // A graphics card's encoder a pass's conversion fell back from, until
   // that pass delivers its notice.
@@ -2958,13 +2958,19 @@ export const makeMedia = Effect.fn(function* (
           }),
       ).length,
     // What a pass is doing, or last did, for the step's name: merging,
-    // converting, …; kept while the daemon runs, as its encoder is.
+    // converting, …; kept while the daemon runs and the task is there, as
+    // its encoder is.
     opOf: (step: StepRef) => ops.get(keyOf(step)),
     // The container a running pass makes its file in, for the step's name.
     containerOf: (step: StepRef) => containers.get(keyOf(step)),
     // What converts a running pass's picture: the processor or the
     // graphics card, and the encoder's name for people.
     encoderOf: (step: StepRef) => encoders.get(keyOf(step)),
+    // A removed task's: what its steps did, which no row reads any more.
+    forget: (task: string) => {
+      for (const m of [ops, containers, encoders, fellBack])
+        for (const k of m.keys()) if (k.startsWith(`${task}.`)) m.delete(k);
+    },
     // The item a file's tags say it holds: Arroxy's key, which tagging writes
     // (`TagSource.item`), else its link as `itemOfLink` keys it, so a file
     // tagged before the key was written is known by the link tagging wrote

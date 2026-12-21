@@ -422,6 +422,7 @@ const setup = Effect.gen(function* () {
     progressOf: () => undefined,
     opOf: () => undefined,
     encoderOf: () => undefined,
+    forget: () => {},
     containerOf: () => undefined,
   };
   const homes = homesOf("linux", path.join(dir, "home"));

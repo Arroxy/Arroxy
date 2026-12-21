@@ -1870,7 +1870,7 @@ describe("Convert", () => {
     });
 
   it.effect(
-    "runs as converting the picture on the processor's encoder, in a CPU slot, with when it should end at its speed, and still reads as converting the picture once done",
+    "runs as converting the picture on the processor's encoder, in a CPU slot, with when it should end at its speed, and still reads as converting the picture once done, until its task is removed",
     () =>
       Effect.gen(function* () {
         const going = yield* Deferred.make<void>();
@@ -1901,6 +1901,15 @@ describe("Convert", () => {
         expect(yield* ended).toMatchObject({ _tag: "done" });
         expect(media.opOf(step)).toBe("convert_picture");
         expect(media.encoderOf(step)).toEqual({ on: "cpu", name: "x264" });
+        // Another task's removal leaves it; its own forgets it.
+        media.forget("t");
+        expect(media.opOf(step)).toBe("convert_picture");
+        media.forget(step.task);
+        expect([media.opOf(step), media.encoderOf(step), media.containerOf(step)]).toEqual([
+          undefined,
+          undefined,
+          undefined,
+        ]);
       }).pipe(Effect.scoped),
   );
 
