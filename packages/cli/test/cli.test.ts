@@ -6439,8 +6439,8 @@ it("a passage's ref as passage list prints it reads back to the same passage, wh
 // a site shows at an address"), none of the page.
 it("site-page show prints the page as the site shows it: its title and who made it, its first rows as the rows' list says them and the command that lists the rest, or why Arroxy reads no page there, never the record's message", async () => {
   // Hand-written, modeled on records.ts, SitePageRecord.
-  const address = "https://www.youtube.com/@veritasium";
-  const canonical = "https://www.youtube.com/@veritasium/videos";
+  const address = "https://www.youtube.com/channel/UCHnyfMqiRRG1u-2MsSQLbXA";
+  const canonical = "https://www.youtube.com/channel/UCHnyfMqiRRG1u-2MsSQLbXA/videos";
   const message = "What a site shows at an address";
   const page = {
     _tag: "site_page",
@@ -6476,7 +6476,7 @@ it("site-page show prints the page as the site shows it: its title and who made 
   expect(shown.code).toBe(0);
   const lines = shown.printed.split("\n");
   expect(lines[0]).toContain("Veritasium");
-  expect(shown.printed).toContain("@veritasium");
+  expect(lines[1]!.trim()).toBe("@veritasium");
   expect(lines.find((l) => l.includes("https://www.youtube.com/watch?v=abc"))).toMatch(
     /Why the sky is blue.*12:34.*3 weeks ago/,
   );
