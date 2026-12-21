@@ -79,12 +79,20 @@ describe("pnpm land: refusals", () => {
   // promise is a test of its own.
   const repo = fileURLToPath(new URL("..", import.meta.url));
 
+  // A failure says the nested run's whole output: a toEqual diff of the
+  // result cuts it short, and a run that failed once under load is triaged from it.
+  const passes = (files: ReadonlyArray<string>) => {
+    const r = relatedTests(repo, files);
+    expect(r.ok, (r.failures ?? [r.text]).join("\n")).toBe(true);
+    expect(r.text).toBe("");
+  };
+
   it("pnpm's related tests are the in-process project's tests that import the files: a file with tests passes", () => {
-    expect(relatedTests(repo, ["scripts/queue/decide.ts"])).toEqual({ ok: true, text: "" });
+    passes(["scripts/queue/decide.ts"]);
   });
 
   it("pnpm's related tests of a file nothing imports pass with none run", () => {
-    expect(relatedTests(repo, ["ARCHITECTURE.md"])).toEqual({ ok: true, text: "" });
+    passes(["ARCHITECTURE.md"]);
   });
 
   it("a branch that fails pnpm check:static is refused with 3 and its output, and never joins the queue", async () => {
