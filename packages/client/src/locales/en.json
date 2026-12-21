@@ -1669,7 +1669,12 @@
       "ownKey": "or use a key of your own: {command}",
       "settingValue": "value: {value}",
       "shipped": "what Arroxy ships",
-      "setHidden": "set (yours, not shown)"
+      "setHidden": "set (yours, not shown)",
+      "toPosition": "{label}: --to takes a position, not {given}",
+      "notARow": "{label}: {row} is not one of the rows: {rows}",
+      "takesNo": "{label}: takes no {flag}",
+      "takesNoChoices": "{label}: takes no choices",
+      "takesNoOmit": "{label}: takes no --omit or --include"
     },
     "core": {
       "startDevDaemon": "Start this checkout's dev daemon: {command}",

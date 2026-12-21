@@ -4531,6 +4531,25 @@ it("Download the rest past 1,000 downloads sends its yes with --yes, and without
   ]);
 });
 
+// An action's refusal of a flag it has no slot for stayed English in every
+// language, unlike the refusals beside it.
+it("an action refuses a flag it has no slot for in the terminal's language, and in English with --json", async () => {
+  germanEverywhere();
+  for (const [flag, value, said] of [
+    ["--name", "x", "⟦Polish it: takes no --name⟧"],
+    ["--to", "5", "⟦Polish it: takes no --to⟧"],
+    ["--omit", "folder", "⟦Polish it: takes no --omit or --include⟧"],
+  ] as const) {
+    const r = await run(["task", "polish", "7", flag, value], () => task7);
+    expect([r.code, r.printed]).toEqual([2, expect.stringContaining(said)]);
+  }
+  const json = await run(["--json", "task", "polish", "7", "--name", "x"], () => task7);
+  expect(JSON.parse(json.printed.trim().split("\n")[0]!)).toEqual({
+    type: "error",
+    value: { code: "usage", message: "Polish it: takes no --name" },
+  });
+});
+
 // Hand-written, modeled on a look-up add's Download and Add without
 // starting (tasks.ts, the add's `accept` actions; writes.ts, `AddAccept`).
 const pasteRef = { _tag: "add", key: "a1" };

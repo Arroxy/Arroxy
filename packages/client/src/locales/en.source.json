@@ -5610,6 +5610,26 @@
       "setHidden": {
         "text": "set (yours, not shown)",
         "note": "Value of a setting on the command line that the person set but that is never shown, such as a site's own secret key."
+      },
+      "toPosition": {
+        "text": "{label}: --to takes a position, not {given}",
+        "note": "Usage error when the --to flag of an action that lists more is not a position in the list. {label} is the action; {given} is what was typed; --to stays as typed."
+      },
+      "notARow": {
+        "text": "{label}: {row} is not one of the rows: {rows}",
+        "note": "Usage error when --omit or --include names a choice that is not a row of the action's change list. {label} is the action; {row} is the choice as typed, such as quality.height; {rows} is a comma-separated list of the rows' names, which stay as typed."
+      },
+      "takesNo": {
+        "text": "{label}: takes no {flag}",
+        "note": "Usage error when a flag is given to an action that has no use for it. {label} is the action; {flag} is the flag, such as --name, --to or --how-many, which stays as typed."
+      },
+      "takesNoChoices": {
+        "text": "{label}: takes no choices",
+        "note": "Usage error when choice flags, such as --quality.height, are given to an action that takes no choices. {label} is the action."
+      },
+      "takesNoOmit": {
+        "text": "{label}: takes no --omit or --include",
+        "note": "Usage error when --omit or --include is given to an action that has no change list to leave rows out of. {label} is the action; --omit and --include stay as typed."
       }
     },
     "core": {

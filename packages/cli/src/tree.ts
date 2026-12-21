@@ -287,8 +287,9 @@ const actionsAt = (record: Obj, from: string | undefined): ReadonlyArray<Placed>
 // of the choices the call leaves out (the rows marked `leftOut`, plus
 // `--omit`, less `--include`).  The slot walk is `client`'s (`fillSlots`);
 // this words what it found in the flags' terms.  `missing`: the first slot
-// this CLI has nothing for, such as a kind a newer core added; `bad`: what a
-// flag's value got wrong.
+// this CLI has nothing for, such as a kind a newer core added; `bad`: the
+// catalog sentence that says what a flag's value got wrong, but for the
+// action's label.
 interface Fills extends Omit<SlotValues, "omit" | "include"> {
   readonly omit?: ReadonlyArray<string>;
   readonly include?: ReadonlyArray<string>;
@@ -299,7 +300,9 @@ const fillsFor = (
 ):
   | { readonly fills: ReadonlyArray<Fill> }
   | { readonly missing: string }
-  | { readonly bad: string } => {
+  | {
+      readonly bad: { readonly key: string; readonly values: Readonly<Record<string, string>> };
+    } => {
   const f = fillSlots(
     exact(action),
     {
@@ -314,22 +317,21 @@ const fillsFor = (
   );
   if (!("bad" in f)) return f;
   const b = f.bad;
-  return {
-    bad:
-      b.kind === "position"
-        ? `--to takes a position, not ${b.given}`
-        : b.kind === "row"
-          ? `${flagName(b.row)} is not one of the rows: ${b.rows.map(flagName).join(", ")}`
-          : b.need === "name"
-            ? "takes no --name"
-            : b.need === "to"
-              ? "takes no --to"
-              : b.need === "choices"
-                ? "takes no choices"
-                : b.need === "howMany"
-                  ? "takes no --how-many"
-                  : "takes no --omit or --include",
-  };
+  const takesNo = (flag: string) => ({ bad: { key: "tree.takesNo", values: { flag } } });
+  return b.kind === "position"
+    ? { bad: { key: "tree.toPosition", values: { given: b.given } } }
+    : b.kind === "row"
+      ? {
+          bad: {
+            key: "tree.notARow",
+            values: { row: flagName(b.row), rows: b.rows.map(flagName).join(", ") },
+          },
+        }
+      : b.need === "choices"
+        ? { bad: { key: "tree.takesNoChoices", values: {} } }
+        : b.need === "omit"
+          ? { bad: { key: "tree.takesNoOmit", values: {} } }
+          : takesNo(`--${flagName(b.need)}`);
 };
 
 // The flags every action command has; its params' and the filters' come
@@ -814,7 +816,7 @@ const run = (
         size: sizeText(size),
       }));
     const f = fillsFor(action, { ...o, ...(sizeOk === undefined ? {} : { sizeOk }) });
-    if ("bad" in f) return yield* usage(() => `${label()}: ${f.bad}`);
+    if ("bad" in f) return yield* usageSay(f.bad.key, () => ({ label: label(), ...f.bad.values }));
     if ("missing" in f && (f.missing === "folder" || f.missing === "file"))
       return yield* usageSay("tree.needsFlag", () => ({ label: label(), flag: f.missing }));
     if ("missing" in f) {
