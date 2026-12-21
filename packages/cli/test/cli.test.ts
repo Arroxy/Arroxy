@@ -6331,6 +6331,62 @@ it("a site page's rows or a video's comments the site gave none of say why, as t
   expect(more.findIndex((l) => l.includes("asked Arroxy to slow down"))).toBeGreaterThan(shown);
 });
 
+// Bug: a site page's rows and a video's comments printed each record's ref
+// and the core's own words for its kind ("A row of a site page"), with
+// nothing the site shows.
+it("a site page's rows list each by its link, its title and the channel, length and date the site shows, and a video's comments each by its author, date and text, never the core's words for the record", async () => {
+  // Hand-written, modeled on records.ts, SitePageRowRecord and SiteCommentRecord.
+  const page = "https://www.youtube.com/@v/videos";
+  const row = {
+    _tag: "site_page_row",
+    ref: { _tag: "site_page_row", page, link: "https://www.youtube.com/watch?v=abc" },
+    revision: "1",
+    message: "A row of a site page",
+    notices: [],
+    actions: [],
+    kind: "video",
+    link: "https://www.youtube.com/watch?v=abc",
+    title: "Why the sky is blue",
+    channel: { name: "Veritasium", link: "https://www.youtube.com/@veritasium" },
+    length: 754,
+    published: "3 weeks ago",
+  };
+  const rows = await run(["site-page-row", "list", "--page", page], () => ({
+    _tag: "records",
+    records: [row],
+    next: "n1",
+  }));
+  expect(rows.code).toBe(0);
+  const line = rows.printed.split("\n").find((l) => l.includes("Why the sky is blue"));
+  expect(line).toContain("https://www.youtube.com/watch?v=abc");
+  expect(line).toContain("Veritasium");
+  expect(line).toContain("12:34");
+  expect(line).toContain("3 weeks ago");
+  expect(rows.printed).toContain("--after n1");
+  expect(rows.printed).not.toContain("A row of a site page");
+  const comment = {
+    _tag: "site_comment",
+    ref: { _tag: "site_comment", page: "https://www.youtube.com/watch?v=abc", id: "c1" },
+    revision: "1",
+    message: "A comment on a video's page",
+    notices: [],
+    actions: [],
+    link: "https://www.youtube.com/watch?v=abc&lc=c1",
+    author: { name: "@someone" },
+    text: "Rayleigh scattering, finally explained",
+    published: "2 days ago",
+  };
+  const comments = await run(
+    ["site-comment", "list", "--page", "https://www.youtube.com/watch?v=abc"],
+    () => ({ _tag: "records", records: [comment] }),
+  );
+  expect(comments.code).toBe(0);
+  const said = comments.printed.split("\n").find((l) => l.includes("@someone"));
+  expect(said).toContain("2 days ago");
+  expect(said).toContain("Rayleigh scattering, finally explained");
+  expect(comments.printed).not.toContain("A comment on a video's page");
+});
+
 // A day on this computer; Kyiv's clocks went back on 2026-10-25, so
 // that day starts at +03:00 and the next one at +02:00.
 it("a span's end typed as a date is a day on this computer: --ended-after starts at its midnight, --ended-before includes its day", async () => {

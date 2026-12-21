@@ -345,6 +345,33 @@ export const recordName = (r: Obj, w: Wording = plainWording): string => {
 };
 
 /**
+ * A record read from a site as its line in a list: a page's row by its
+ * link, then its title and, as far as the site shows them, its channel,
+ * length and when it was published; a comment by its author, when it was
+ * written and its text.  Each word is the site's: the record's message
+ * names only its kind.  Undefined for any other record.
+ */
+export const siteRecordLine = (r: Obj): string | undefined => {
+  const text = (v: unknown) => (typeof v === "string" && v !== "" ? v : undefined);
+  if (r["_tag"] === "site_page_row") {
+    const length = r["length"];
+    const about = [
+      text((r["channel"] as Obj | undefined)?.["name"]),
+      typeof length === "number" ? lengthText(Math.round(length) * 1000) : undefined,
+      text(r["published"]),
+    ].filter((x) => x !== undefined);
+    return `${String(r["link"])}  ${String(r["title"])}${about.length === 0 ? "" : `  (${about.join(", ")})`}`;
+  }
+  if (r["_tag"] === "site_comment") {
+    const who = [text((r["author"] as Obj | undefined)?.["name"]), text(r["published"])].filter(
+      (x) => x !== undefined,
+    );
+    return `${who.join(", ")}: ${String(r["text"])}`;
+  }
+  return undefined;
+};
+
+/**
  * Why a read from a site gave no records, or stopped short of the next
  * page (contract `SitePageProblem`), in the words the window's bar says it:
  * a page gone in the site's own words, a hold in its status words.

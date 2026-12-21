@@ -59,6 +59,7 @@ import {
   pageProblemText,
   plainWording,
   recordName,
+  siteRecordLine,
   signInLine,
   type TaskWait,
   Wording,
@@ -2740,6 +2741,8 @@ const pageText = (
   }
   const records = (json["records"] as ReadonlyArray<Obj> | undefined) ?? [];
   const out = records.map((r) => {
+    const read = siteRecordLine(r);
+    if (read !== undefined) return read;
     const group =
       typeof r["group"] === "string" ? (groupNames?.get(r["group"]) ?? r["group"]) : undefined;
     const text = lines?.of?.(r) ?? headline(r, w);
