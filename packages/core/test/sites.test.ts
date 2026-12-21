@@ -6944,6 +6944,8 @@ it.effect(
       expect(yield* sites.page("https://www.youtube.com/@other/videos", cut, undefined, 2)).toEqual(
         { _tag: "bad_token" },
       );
+      // Past the site's spacing between reads.
+      yield* TestClock.adjust("1 second");
       const comments = yield* sites.comments(pageVideo, "top", undefined, 2);
       expect(comments).toMatchObject({
         _tag: "comments",
