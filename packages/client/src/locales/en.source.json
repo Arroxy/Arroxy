@@ -7279,6 +7279,10 @@
     "field_or_part": {
       "text": "one of {fields}, or a part of one by a dotted path, such as {example}",
       "note": "What a field takes, said after the word takes in a refusal that lists the field (for example a flag that got a wrong value). A phrase, no capital, no final period; several can be joined as alternatives. {fields} is the field names of the record, which stay as they are; {example} is a sample path, which stays as it is."
+    },
+    "exactly_one_of": {
+      "text": "exactly one of {names}",
+      "note": "What a field takes, said after the word takes in a refusal that lists the field (for example a value sent to Arroxy that left out a part it needs). A phrase, no capital, no final period; several can be joined as alternatives. {names} is the names, which stay as they are, of which one must be given: the value gave none of them."
     }
   }
 }

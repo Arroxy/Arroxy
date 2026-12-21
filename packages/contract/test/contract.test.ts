@@ -1052,6 +1052,26 @@ check(
     namesTags(bareChoice, ["batch", 0, "patch", "choices", "seedLimit"], ["seeded"]),
   { bareInput, bareRef, bareChoice },
 );
+// Rows: a type whose one record is named by key (a profile), and by id (a task).
+const eitherOf = (r: ReturnType<typeof refusal>, names: ReadonlyArray<string>) =>
+  r?._tag === "invalid" &&
+  r.problems.length === 1 &&
+  r.problems.some(
+    (x) =>
+      same(x.path, ["of"]) &&
+      (x.expected ?? []).some((e) =>
+        names.every((n) =>
+          String((e.params as { names?: unknown } | undefined)?.names).includes(n),
+        ),
+      ),
+  );
+const profileOf = refusal("find", { of: { _tag: "profile" } });
+const taskOf = refusal("find", { of: { _tag: "task" } });
+check(
+  "find's of with neither where nor its record's ref is refused once, saying it takes one of them",
+  eitherOf(profileOf, ["where", "key"]) && eitherOf(taskOf, ["where", "id"]),
+  { profileOf, taskOf },
+);
 check("an unknown method is refused unsupported", refusal("explode", {})?._tag === "unsupported");
 
 // What each call may name, and the bounds of every value.

@@ -131,6 +131,9 @@ const invalid = (
   ...more,
 });
 
+// Names in one English list, the last after `last`: "a, b and c".
+const listOf = (names: ReadonlyArray<string>, last: "and" | "or") =>
+  names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} ${last} ${names.at(-1)}`;
 // A tagged value that names no tag: its `_tag` is missing, with the tags it may be.
 const missingTag = (path: Path, allowed: ReadonlyArray<Lit>): Problem => ({
   path,
@@ -172,7 +175,26 @@ const anyOf = (i: SchemaIssue.AnyOf, path: Path, out: Array<Problem>): void => {
     const better = (a: readonly [number, number, number], b: readonly [number, number, number]) =>
       a[0] !== b[0] ? a[0] < b[0] : a[1] !== b[1] ? a[1] < b[1] : a[2] < b[2];
     const best = meant.reduce((b, m) => (better(m.score, b.score) ? m : b)).score;
-    return void out.push(...meant.filter((m) => same(m.score, best)).flatMap((m) => m.ps));
+    const fit = meant.filter((m) => same(m.score, best));
+    // Members that fit alike, each missing one key of its own, such as a
+    // query's where beside its one record's key: the caller gave neither,
+    // and one of them is what is needed, not each.
+    const keys = fit.map(({ ps: [p, ...rest] }) =>
+      rest.length === 0 &&
+      p?.code === "missing" &&
+      p.path.length === path.length + 1 &&
+      typeof p.path.at(-1) === "string"
+        ? (p.path.at(-1) as string)
+        : undefined,
+    );
+    const names = [...new Set(keys)];
+    if (fit.length > 1 && names.length === keys.length && names.every((k) => k !== undefined))
+      return void out.push(
+        invalid(path, {
+          expected: [taken("exactly_one_of", { names: listOf(names, "and") }) as Expected],
+        }),
+      );
+    return void out.push(...fit.flatMap((m) => m.ps));
   }
   // No member's literals matched.  Name what is allowed where the closest
   // members missed: a member that matched its `_tag` and missed a deeper

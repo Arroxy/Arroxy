@@ -2117,6 +2117,7 @@
     "contact_at_most_characters": "a contact of at most {max} characters",
     "at_most_screenshots": "at most {max} screenshots",
     "at_most_one_of": "at most one of {names}",
-    "field_or_part": "one of {fields}, or a part of one by a dotted path, such as {example}"
+    "field_or_part": "one of {fields}, or a part of one by a dotted path, such as {example}",
+    "exactly_one_of": "exactly one of {names}"
   }
 }

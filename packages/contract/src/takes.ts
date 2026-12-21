@@ -82,6 +82,8 @@ export const takes = {
     fields: OwnText,
     example: OwnText,
   }),
+  // `names`: the fields, in one list; the value has none of them.
+  exactly_one_of: e("exactly one of {names}", { names: OwnText }),
 } as const;
 
 export type TakesName = keyof typeof takes;
