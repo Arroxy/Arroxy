@@ -56,6 +56,7 @@ import { howManyValue, setPairs, stateOf, usage, usageSay } from "./values.ts";
 import {
   inputText,
   noticeLines,
+  pageProblemText,
   plainWording,
   recordName,
   signInLine,
@@ -1274,7 +1275,7 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
             yield* emit("page", json, () =>
               [
                 pageText(noun, json, next, listOf(view), w, groups, troubles, signIns),
-                ...(none ? unmatched(noun, where) : []),
+                ...(none && json["problem"] === undefined ? unmatched(noun, where) : []),
               ].join("\n"),
             );
           }).pipe(Effect.catchTag("Refused", (r) => refused(r, { groupBy: "countBy" }))),
@@ -2747,7 +2748,10 @@ const pageText = (
     const hint = r["_tag"] === "setting" ? w.settingHint(r) : undefined;
     return hint === undefined ? row : `${row}\n  ${hint}`;
   });
-  if (records.length === 0) out.push(...(lines?.none ?? [`No ${wordsOf(noun)} matches`]));
+  // A site read that gave none, or held its next page, says why, never that none matches.
+  const problem = json["problem"] as Obj | undefined;
+  if (problem !== undefined) out.push(pageProblemText(problem, w));
+  else if (records.length === 0) out.push(...(lines?.none ?? [`No ${wordsOf(noun)} matches`]));
   if (next !== undefined) out.push(`More: --after ${next}`);
   return out.join("\n");
 };

@@ -345,6 +345,24 @@ export const recordName = (r: Obj, w: Wording = plainWording): string => {
 };
 
 /**
+ * Why a read from a site gave no records, or stopped short of the next
+ * page (contract `SitePageProblem`), in the words the window's bar says it:
+ * a page gone in the site's own words, a hold in its status words.
+ */
+export const pageProblemText = (problem: Obj, w: Wording): string => {
+  const tag = problem["_tag"];
+  if (tag === "gone")
+    return problem["private"] === true
+      ? say("words.pagePrivate")
+      : say("words.pageGone", { text: String(problem["text"]) });
+  if (tag === "held") return w.code("hold", problem["hold"] as Coded);
+  if (tag === "empty") return say("words.pageEmpty");
+  if (tag === "route") return say("words.pageRoute");
+  if (tag === "comments_off") return say("words.commentsOff");
+  return say("words.pageUnreadable");
+};
+
+/**
  * A sign-in's line in `signin list`, in the words Sites uses for its row:
  * the site, then why it is listed, which the core decides (signins.ts,
  * `holds`): its sign-in's state, the source and use it has of its own, and

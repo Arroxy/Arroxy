@@ -6430,6 +6430,30 @@
       "request": {
         "text": "{input}{more, plural, =0 {} other { and # more}}: {count, plural, one {# download} other {# downloads}}, added {at}",
         "note": "A request (what the user added at once: one or more links) as a row of the request list in the terminal. {input} is the first link or file it was given, kept as typed; {more} counts the others; {count} is how many downloads it made; {at} is the day and time it was added, already formatted."
+      },
+      "pageGone": {
+        "text": "The site says: {text}",
+        "note": "Line in the terminal when a list of a website page's videos or a video's comments is empty because the website says the page is gone. {text} is the website's own message, such as This channel does not exist., in the website's language; it stays as it is."
+      },
+      "pagePrivate": {
+        "text": "The site says this page is private or doesn't exist.",
+        "note": "Line in the terminal when a list of a website page's videos is empty because the website says the page, such as a playlist, is private or does not exist; Arroxy cannot tell which without signing in."
+      },
+      "pageEmpty": {
+        "text": "The site returned nothing. It may be limiting requests; try again in a moment.",
+        "note": "Line in the terminal when the website answered a request for a page's videos or a video's comments with no content and Arroxy cannot tell why."
+      },
+      "pageUnreadable": {
+        "text": "Arroxy can't read this page right now. The site changed it; an Arroxy update will fix it.",
+        "note": "Line in the terminal when the website's page has changed in a way Arroxy's reader does not understand yet, so its videos or comments can't be listed."
+      },
+      "pageRoute": {
+        "text": "Arroxy couldn't reach the site. Check the connection, then try again.",
+        "note": "Line in the terminal when the request for a page's videos or a video's comments failed because the computer or its proxy could not reach the website."
+      },
+      "commentsOff": {
+        "text": "Comments are turned off for this video.",
+        "note": "Line in the terminal in place of a video's comments when the video's channel turned its comments off."
       }
     },
     "report": {

@@ -6275,6 +6275,62 @@ it("a list offers --sort and --count-by only where its find takes them: a site p
   expect(read.calls).toEqual([{ method: "find", payload: { of: page } }]);
 });
 
+// Bug: a site read the site held, or that found the page gone or the
+// comments off, printed "No … matches", as if the site had nothing.
+it("a site page's rows or a video's comments the site gave none of say why, as the window does, never that none matches; rows whose next page the site held end with why", async () => {
+  // Hand-written, modeled on FindPage's `problem` (calls.ts; records.ts, SitePageProblem).
+  const hold = {
+    code: "cooldown",
+    message: "cooldown",
+    params: { site: "youtube" },
+    cause: "site",
+    movedBy: "arroxy",
+    since: "2026-12-08T10:00:00Z",
+    passes: { startNow: false, tryNow: true },
+    actions: [],
+  };
+  const said = async (
+    args: ReadonlyArray<string>,
+    problem: Obj,
+    records: ReadonlyArray<Obj> = [],
+  ) => {
+    const r = await run(args, () => ({ _tag: "records", records, problem }));
+    expect(r.code).toBe(0);
+    expect(r.printed).not.toMatch(/matches/);
+    return r.printed;
+  };
+  const rows = ["site-page-row", "list", "--page", "https://www.youtube.com/@gone"];
+  const comments = ["site-comment", "list", "--page", "https://www.youtube.com/watch?v=abc"];
+  expect(
+    await said(rows, { _tag: "gone", text: "This channel does not exist.", private: false }),
+  ).toContain("This channel does not exist.");
+  expect(await said(rows, { _tag: "gone", text: "", private: true })).toMatch(
+    /private or doesn't exist/,
+  );
+  expect(await said(rows, { _tag: "route" })).toMatch(/couldn't reach the site/);
+  expect(await said(comments, { _tag: "comments_off" })).toMatch(/Comments are turned off/);
+  expect(await said(comments, { _tag: "held", hold })).toMatch(/asked Arroxy to slow down/);
+  const row = {
+    _tag: "site_page_row",
+    ref: {
+      _tag: "site_page_row",
+      page: "https://www.youtube.com/@v",
+      link: "https://www.youtube.com/watch?v=abc",
+    },
+    revision: "1",
+    message: "A row of a site page",
+    notices: [],
+    actions: [],
+    kind: "video",
+    link: "https://www.youtube.com/watch?v=abc",
+    title: "Why the sky is blue",
+  };
+  const more = (await said(rows, { _tag: "held", hold }, [row])).split("\n");
+  const shown = more.findIndex((l) => l.includes("watch?v=abc"));
+  expect(shown).toBeGreaterThanOrEqual(0);
+  expect(more.findIndex((l) => l.includes("asked Arroxy to slow down"))).toBeGreaterThan(shown);
+});
+
 // A day on this computer; Kyiv's clocks went back on 2026-10-25, so
 // that day starts at +03:00 and the next one at +02:00.
 it("a span's end typed as a date is a day on this computer: --ended-after starts at its midnight, --ended-before includes its day", async () => {

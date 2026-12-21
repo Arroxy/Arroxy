@@ -1895,7 +1895,13 @@
       "notice": "notice: {words}{needsPerson, select, true { (needs you)} other {}}",
       "why": "why: {reason}",
       "resultInput": "result {id}",
-      "request": "{input}{more, plural, =0 {} other { and # more}}: {count, plural, one {# download} other {# downloads}}, added {at}"
+      "request": "{input}{more, plural, =0 {} other { and # more}}: {count, plural, one {# download} other {# downloads}}, added {at}",
+      "pageGone": "The site says: {text}",
+      "pagePrivate": "The site says this page is private or doesn't exist.",
+      "pageEmpty": "The site returned nothing. It may be limiting requests; try again in a moment.",
+      "pageUnreadable": "Arroxy can't read this page right now. The site changed it; an Arroxy update will fix it.",
+      "pageRoute": "Arroxy couldn't reach the site. Check the connection, then try again.",
+      "commentsOff": "Comments are turned off for this video."
     },
     "report": {
       "notFoundBeside": "no {noun} {key} to place it beside",
