@@ -139,7 +139,7 @@ describe("fitting, by property", () => {
 
   // Any template, any fields: every name that fits is one Windows, macOS
   // and Linux all hold, within each limit, made of whole characters.
-  it("fits only names every OS holds, within every limit, NFC and of whole characters, and fits them again unchanged", () => {
+  it("fits only names every OS holds, within every limit, NFC and of whole characters, with no two spaces in a row the template didn't write, and fits them again unchanged", () => {
     const templates = [
       "{title}",
       "{title} [{id}]",
@@ -178,6 +178,8 @@ describe("fitting, by property", () => {
         if (c === "") why("an empty component");
         if ([...c].some(forbidden)) why(`a character no file name holds in ${JSON.stringify(c)}`);
         if (/^[. ]|[. ]$/.test(c)) why(`${JSON.stringify(c)} starts or ends with a dot or a space`);
+        // No template here writes two spaces in a row.
+        if (c.includes("  ")) why(`${JSON.stringify(c)} holds two spaces in a row`);
         if (isDevice(c)) why(`${JSON.stringify(c)} names a Windows device`);
         const torn = graphemes(c).find((g) => !allowed.has(g));
         if (torn !== undefined)

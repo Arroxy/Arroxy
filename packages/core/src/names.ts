@@ -5,7 +5,8 @@
 // them safe and short enough.  Pure: the volume's learned limit and the
 // platform come in.
 //
-// The rules, in order: a field's text loses what no file name holds on
+// The rules, in order: a field's runs of white space are one space, with
+// none at its ends, and its text loses what no file name holds on
 // Windows, on every OS (`@arroxy/contract/base`, `isIllegalNameChar`); a
 // level whose fields are all missing is dropped, literal text included; a
 // missing field's separators collapse into the run before it, brackets the
@@ -144,7 +145,7 @@ const levelsOf = (segments: ReadonlyArray<Segment>): Array<Array<Tok>> => {
       continue;
     }
     // An unknown field fits as a missing one: the shortest it can be.
-    const g = s.state === "present" ? split(clean(s.text)) : [];
+    const g = s.state === "present" ? split(clean(s.text.replace(/\s+/g, " ").trim())) : [];
     levels.at(-1)!.push({
       literal: false,
       field: s.field,
@@ -156,8 +157,11 @@ const levelsOf = (segments: ReadonlyArray<Segment>): Array<Array<Tok>> => {
   return levels;
 };
 
+// A shortened field ends with no space, as a whole one does.
 const textOf = (t: Tok) =>
-  t.keep === t.graphemes.length ? t.graphemes.join("") : t.graphemes.slice(0, t.keep).join("");
+  t.keep === t.graphemes.length
+    ? t.graphemes.join("")
+    : t.graphemes.slice(0, t.keep).join("").trimEnd();
 
 // One level's text, or undefined when every field in it is missing.
 const renderLevel = (toks: ReadonlyArray<Tok>): string | undefined => {
