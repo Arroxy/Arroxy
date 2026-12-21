@@ -6279,8 +6279,8 @@ it("a list offers --sort and --count-by only where its find takes them: a site p
 // the core refuses for a site page's rows and a video's comments (refs.ts,
 // OneRef; calls.ts, WatchPayload).
 it("a noun has show only where the core gets its records by ref and watch only where it watches them: a site page's rows and a video's comments are listed alone, search suggestions shown alone", async () => {
-  const verbs = async (noun: string) => {
-    const help = await helpOf([noun, "--help"], newer());
+  const verbs = async (noun: string, view = newer()) => {
+    const help = await helpOf([noun, "--help"], view);
     expect(help.code).toBe(0);
     return (help.printed.split("SUBCOMMANDS")[1] ?? "")
       .split("\n")
@@ -6291,6 +6291,15 @@ it("a noun has show only where the core gets its records by ref and watch only w
   expect(await verbs("site-comment")).toEqual(["list"]);
   expect(await verbs("search-suggestions")).toEqual(["show"]);
   expect(await verbs("task")).toEqual(expect.arrayContaining(["show", "list", "watch"]));
+  // A get or watch in a shape this CLI can't read drops no type's show or watch.
+  const odd = served() as unknown as { jsonSchema: { $defs: Record<string, unknown> } };
+  odd.jsonSchema.$defs["GetPayload"] = { anyOf: [{ type: "object" }] };
+  odd.jsonSchema.$defs["WatchPayload"] = { anyOf: [{ type: "object" }] };
+  const unread = readSchema(odd as never);
+  expect(await verbs("task", unread)).toEqual(expect.arrayContaining(["show", "list", "watch"]));
+  expect(await verbs("site-comment", unread)).toEqual(
+    expect.arrayContaining(["show", "list", "watch"]),
+  );
 });
 
 // Bug: a site read the site held, or that found the page gone or the

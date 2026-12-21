@@ -324,17 +324,18 @@ export const readSchema = (record: Node): SchemaView => {
       return alts.some((a) => tagOf(a) === type);
     });
   // The types a call's payload names by the `_tag`s of its `key` member's
-  // alternatives; every type where the served schema lacks the payload.
+  // alternatives; every type (undefined) where the served schema lacks the
+  // payload or names none in it, a shape this client can't read.
   const tagsIn = (payload: string, key: string) => {
     const members = defs[payload]?.["anyOf"] as ReadonlyArray<Node> | undefined;
-    if (members === undefined) return undefined;
-    return new Set(
-      members.flatMap((m) => {
+    const tags = new Set(
+      (members ?? []).flatMap((m) => {
         const at = resolve(((resolve(m)["properties"] as Node | undefined)?.[key] as Node) ?? {});
         const alts = (at["anyOf"] as ReadonlyArray<Node> | undefined) ?? [at];
         return alts.map((a) => tagOf(resolve(a))).filter((t) => t !== undefined);
       }),
     );
+    return tags.size === 0 ? undefined : tags;
   };
   const gettable = tagsIn("GetPayload", "ref");
   const watchable = tagsIn("WatchPayload", "of");
