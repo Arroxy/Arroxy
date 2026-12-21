@@ -6275,6 +6275,24 @@ it("a list offers --sort and --count-by only where its find takes them: a site p
   expect(read.calls).toEqual([{ method: "find", payload: { of: page } }]);
 });
 
+// Bug: every type got `show`, and every type with a find got `watch`, which
+// the core refuses for a site page's rows and a video's comments (refs.ts,
+// OneRef; calls.ts, WatchPayload).
+it("a noun has show only where the core gets its records by ref and watch only where it watches them: a site page's rows and a video's comments are listed alone, search suggestions shown alone", async () => {
+  const verbs = async (noun: string) => {
+    const help = await helpOf([noun, "--help"], newer());
+    expect(help.code).toBe(0);
+    return (help.printed.split("SUBCOMMANDS")[1] ?? "")
+      .split("\n")
+      .map((l) => l.trim().split(" ")[0])
+      .filter((v) => v !== "");
+  };
+  expect(await verbs("site-page-row")).toEqual(["list"]);
+  expect(await verbs("site-comment")).toEqual(["list"]);
+  expect(await verbs("search-suggestions")).toEqual(["show"]);
+  expect(await verbs("task")).toEqual(expect.arrayContaining(["show", "list", "watch"]));
+});
+
 // Bug: a site read the site held, or that found the page gone or the
 // comments off, printed "No … matches", as if the site had nothing.
 it("a site page's rows or a video's comments the site gave none of say why, as the window does, never that none matches; rows whose next page the site held end with why", async () => {

@@ -78,6 +78,8 @@ export interface TypeInfo {
   readonly sorts: ReadonlyArray<string>; // none: its `find` takes no sort
   // The keys its `find` counts records by; none: it takes no `groupBy`.
   readonly groupKeys: ReadonlyArray<string>;
+  readonly gets: boolean; // `get` takes one by its ref
+  readonly watches: boolean; // `watch` takes it, a set or one record
   readonly actions: ReadonlyArray<ActionInfo>;
   readonly creates: boolean; // an edit can create one from scratch
 }
@@ -321,6 +323,21 @@ export const readSchema = (record: Node): SchemaView => {
       const alts = (of["anyOf"] as ReadonlyArray<Node> | undefined) ?? [of];
       return alts.some((a) => tagOf(a) === type);
     });
+  // The types a call's payload names by the `_tag`s of its `key` member's
+  // alternatives; every type where the served schema lacks the payload.
+  const tagsIn = (payload: string, key: string) => {
+    const members = defs[payload]?.["anyOf"] as ReadonlyArray<Node> | undefined;
+    if (members === undefined) return undefined;
+    return new Set(
+      members.flatMap((m) => {
+        const at = resolve(((resolve(m)["properties"] as Node | undefined)?.[key] as Node) ?? {});
+        const alts = (at["anyOf"] as ReadonlyArray<Node> | undefined) ?? [at];
+        return alts.map((a) => tagOf(resolve(a))).filter((t) => t !== undefined);
+      }),
+    );
+  };
+  const gettable = tagsIn("GetPayload", "ref");
+  const watchable = tagsIn("WatchPayload", "of");
   const whereOf = (type: string) => {
     const q = queryOf(type);
     if (q === undefined) return undefined;
@@ -400,6 +417,8 @@ export const readSchema = (record: Node): SchemaView => {
       filters: whereOf(type),
       sorts: sortsOf(type),
       groupKeys: groupKeysOf(type),
+      gets: gettable?.has(type) ?? true,
+      watches: watchable?.has(type) ?? true,
       actions: actionsOn(type),
       creates: creating.has(type),
     })),

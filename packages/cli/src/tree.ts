@@ -446,9 +446,9 @@ const specialVerbs: { readonly [type: string]: { readonly [code: string]: string
 };
 const ownSubcommands = (t: TypeInfo): ReadonlySet<string> =>
   new Set([
-    "show",
+    ...(t.gets ? ["show"] : []),
     ...(t.filters !== undefined && t.type !== "queue" ? ["list"] : []),
-    ...(t.filters !== undefined ? ["watch"] : []),
+    ...(t.filters !== undefined && t.watches ? ["watch"] : []),
     ...(t.variants.some((v) => v.spec.length > 0) ? ["set"] : []),
     ...(t.type === "task" ? ["wait"] : []),
   ]);
@@ -1222,7 +1222,9 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
     Command.withExamples(showExamples[t.type] ?? []),
   );
 
-  const commands: Array<Built> = [show];
+  // Only the verbs the core's calls take for this type: a site page's rows
+  // are found, never got or watched.
+  const commands: Array<Built> = t.gets ? [show] : [];
 
   if (t.filters !== undefined && t.type !== "queue") {
     const flags = fieldFlags(filters, listFixed);
@@ -1342,7 +1344,7 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
     );
   }
 
-  if (t.filters !== undefined) {
+  if (t.filters !== undefined && t.watches) {
     const flags = fieldFlags(filters, ["ref", "set", ...refNames]);
     commands.push(
       Command.make(
