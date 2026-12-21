@@ -522,14 +522,22 @@ export const makeFront = (deps: {
   // An item's thumbnail, from Sites' cache or fetched on the route (see docs/adr/0011-every-request-on-the-users-route.md).
   readonly thumbnail: (item: ItemKey) => Effect.Effect<ThumbnailAnswer>;
   // What a site shows at an address, read by Sites' reader; the token is the
-  // one a page's answer gave for the rows after it.
-  readonly page: (address: string, token?: string, only?: "recognize") => Effect.Effect<PageAnswer>;
+  // one a page's answer gave for the rows after it, and `limit` the most
+  // rows the answer gives.
+  readonly page: (
+    address: string,
+    token?: string,
+    only?: "recognize",
+    limit?: number,
+  ) => Effect.Effect<PageAnswer>;
   // A video's comments, read by Sites' reader in `sort`'s order; the token
-  // is the one an answer gave for the comments after it.
+  // is the one an answer gave for the comments after it, and `limit` the
+  // most comments the answer gives.
   readonly comments: (
     address: string,
     sort: CommentSort,
     after?: string,
+    limit?: number,
   ) => Effect.Effect<CommentsAnswer>;
   // What a site's search box suggests for the words typed so far.
   readonly suggestions: (site: string, words: string) => Effect.Effect<SuggestionsAnswer>;
@@ -1487,9 +1495,10 @@ export const makeFront = (deps: {
         ...body,
       };
     });
-  // The rows of a page after a token (the page's first read when none), each
-  // keyed by the page's canonical address and its own link.
-  const sitePageRows = (address: string, after: string | undefined) =>
+  // The rows of a page after a token (the page's first read when none), at
+  // most `limit` of them, each keyed by the page's canonical address and its
+  // own link.
+  const sitePageRows = (address: string, after: string | undefined, limit: number) =>
     Effect.gen(function* () {
       // A later page of a watch page's related videos, while they are off,
       // has none, and the site isn't asked for it.
@@ -1498,7 +1507,7 @@ export const makeFront = (deps: {
         if (seen._tag === "seen" && seen.kind === "watch")
           return { rows: [] as ReadonlyArray<Obj> };
       }
-      const a = yield* Effect.flatMap(deps.page(address, after), shownPage);
+      const a = yield* Effect.flatMap(deps.page(address, after, undefined, limit), shownPage);
       if (a._tag === "none" || a._tag === "bad_token" || a._tag === "seen")
         return { bad: true as const };
       if (a._tag === "problem")
@@ -4127,29 +4136,6 @@ export const makeFront = (deps: {
   // holds no reader for the seconds a request takes and writes what it
   // learns (thumbnails, the followed channels' rows), so they are read
   // outside one.
-  // A site read is cut to the find's `limit`: the token after a cut is
-  // `<n>@<the read's own token>`, empty for a first read, and goes on from
-  // the read's nth record, which Sites keeps a few minutes per token, so the
-  // site is asked nothing again; the last part of a read gives the site's
-  // own token for the next read.  Sites' tokens hold no `@`.
-  const cutAt = (after: string | undefined) => {
-    const m = after === undefined ? null : /^(\d+)@(.*)$/s.exec(after);
-    return m === null
-      ? { from: 0, after }
-      : { from: Number(m[1]), after: m[2] === "" ? undefined : m[2] };
-  };
-  const cut = <R>(
-    rows: ReadonlyArray<R>,
-    at: { readonly from: number; readonly after: string | undefined },
-    limit: number,
-    next: string | undefined,
-  ) => {
-    const end = Math.min(rows.length, at.from + limit);
-    return {
-      rows: rows.slice(at.from, end),
-      next: end < rows.length ? `${end}@${at.after ?? ""}` : next,
-    };
-  };
   const find = (p: Obj, session: Session) =>
     ["site_page_row", "site_comment"].includes(String((p["of"] as Obj)["_tag"]))
       ? findIn(p, session)
@@ -4508,20 +4494,19 @@ export const makeFront = (deps: {
             problems: [{ path: ["of", "where", "page"], ...said(code) }],
           });
         if (typeof address !== "string") return yield* invalid("missing");
-        const at = cutAt(after);
         const read = yield* deps.comments(
           address,
           where?.["order"] === "newest" ? "newest" : "top",
-          at.after,
+          after,
+          limit,
         );
         if (read._tag === "bad_token") return yield* notAPage();
         if (read._tag === "none") return yield* invalid("not_a_video_page");
         if (read._tag === "problem") return page([], { problem: problemView(read.problem) });
-        const shown = cut(read.comments, at, limit, read.next);
         return page(
-          shown.rows.map((c) => commentRecord(read.canonical, c)),
-          read.count === undefined || at.from > 0 ? {} : { siteCount: read.count },
-          shown.next,
+          read.comments.map((c) => commentRecord(read.canonical, c)),
+          read.count === undefined ? {} : { siteCount: read.count },
+          read.next,
         );
       }
       if (of["_tag"] === "site_page_row") {
@@ -4532,8 +4517,7 @@ export const makeFront = (deps: {
             message: refusals.invalid.message,
             problems: [{ path: ["of", "where", "page"], ...said("missing") }],
           });
-        const at = cutAt(after);
-        const read = yield* sitePageRows(address, at.after);
+        const read = yield* sitePageRows(address, after, limit);
         if ("bad" in read)
           return after !== undefined
             ? yield* notAPage()
@@ -4542,8 +4526,11 @@ export const makeFront = (deps: {
                 message: refusals.invalid.message,
                 problems: [{ path: ["of", "where", "page"], ...said("not_a_page_given") }],
               });
-        const shown = cut(read.rows, at, limit, "next" in read ? read.next : undefined);
-        return page(shown.rows, "problem" in read ? { problem: read.problem } : {}, shown.next);
+        return page(
+          read.rows,
+          "problem" in read ? { problem: read.problem } : {},
+          "next" in read ? read.next : undefined,
+        );
       }
       return yield* refuse(notBuilt(["of"], `find of ${String(of["_tag"])}`));
     });

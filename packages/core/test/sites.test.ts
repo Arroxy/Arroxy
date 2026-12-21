@@ -6900,6 +6900,68 @@ it.effect(
     }),
 );
 
+// Bug: a page's rows and a video's comments ignored a find's `page.limit`.
+it.effect(
+  "a page's rows and a video's comments give at most the limit asked of a read, then a token for the rest of that read, which asks the site nothing, is no other page's or order's, and ends with the read kept for Back, then the site's next read",
+  () =>
+    Effect.gen(function* () {
+      const links = ["a", "b", "c"].map((x) => `https://www.youtube.com/watch?v=${x.repeat(11)}`);
+      const { reader, log } = pagesBy(() => Effect.succeed({ ...pageRead(links), next: "SITE" }), {
+        comments: (token) =>
+          Effect.succeed(
+            token === undefined
+              ? {
+                  comments: ["c1", "c2", "c3"].map((id) => ({ ...aComment, id })),
+                  next: "SITE-TOKEN",
+                  count: 41,
+                  unread: 0,
+                  unknown: [],
+                }
+              : { comments: [], unread: 0, unknown: [] },
+          ),
+      });
+      const { sites } = yield* inPages(reader);
+      const channel = "https://www.youtube.com/@some/videos";
+      const first = yield* sites.page(channel, undefined, undefined, 2);
+      expect(first).toMatchObject({
+        _tag: "page",
+        rows: links.slice(0, 2).map((link) => ({ link })),
+      });
+      const cut = first._tag === "page" ? first.next : undefined;
+      expect(cut).toEqual(expect.any(String));
+      const rest = yield* sites.page(channel, cut, undefined, 2);
+      expect(rest).toMatchObject({ _tag: "page", rows: [{ link: links[2] }] });
+      const next = rest._tag === "page" ? rest.next : undefined;
+      expect(next).toEqual(expect.any(String));
+      expect(next).not.toBe(cut);
+      expect(log.reads).toBe(1);
+      // A cut's token is its page's alone.
+      expect(yield* sites.page("https://www.youtube.com/@other/videos", cut, undefined, 2)).toEqual(
+        {
+          _tag: "bad_token",
+        },
+      );
+      const comments = yield* sites.comments(pageVideo, "top", undefined, 2);
+      expect(comments).toMatchObject({
+        _tag: "comments",
+        count: 41,
+        comments: [{ id: "c1" }, { id: "c2" }],
+      });
+      const more = comments._tag === "comments" ? comments.next : undefined;
+      expect(yield* sites.comments(pageVideo, "newest", more, 2)).toEqual({ _tag: "bad_token" });
+      const last = yield* sites.comments(pageVideo, "top", more, 2);
+      expect(last).toMatchObject({ _tag: "comments", comments: [{ id: "c3" }] });
+      expect(last).not.toHaveProperty("count");
+      expect(log.comments).toEqual([undefined]);
+      // Once the read is no longer kept, the rest of it is gone with it.
+      const again = yield* sites.page(channel, undefined, undefined, 1);
+      const later = again._tag === "page" ? again.next : undefined;
+      yield* TestClock.adjust("6 minutes");
+      expect(yield* sites.page(channel, later, undefined, 1)).toEqual({ _tag: "bad_token" });
+      expect(yield* sites.comments(pageVideo, "top", more, 2)).toEqual({ _tag: "bad_token" });
+    }),
+);
+
 it.effect(
   "a page and its comments are read on the route to the page, and suggestions on the route to the address that gives them, while the proxy of every other address is down",
   () =>

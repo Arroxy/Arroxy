@@ -934,9 +934,10 @@ export const runDaemon = (
         signInSourceChanged: Effect.suspend(() => tasks.signInModeChanged(undefined)),
         lookInChanged: library.lookInChanged,
         thumbnail: (item) => Effect.suspend(() => sites!.thumbnail(item)),
-        page: (address, token, only) => Effect.suspend(() => sites!.page(address, token, only)),
-        comments: (address, sort, after) =>
-          Effect.suspend(() => sites!.comments(address, sort, after)),
+        page: (address, token, only, limit) =>
+          Effect.suspend(() => sites!.page(address, token, only, limit)),
+        comments: (address, sort, after, limit) =>
+          Effect.suspend(() => sites!.comments(address, sort, after, limit)),
         suggestions: (site, words) => Effect.suspend(() => sites!.suggestions(site, words)),
         feed: (channels, refresh) => Effect.suspend(() => sites!.feed(channels, refresh)),
         newestUpload: (item) => Effect.suspend(() => sites!.newestUpload(item)).pipe(Effect.orDie),
