@@ -882,6 +882,38 @@ const listening = async (look: () => unknown, failed: () => string | undefined):
     }
   }
 };
+/** Each OS's feed file, as electron-builder names it. */
+const FEED_OF: { readonly [os: string]: string } = {
+  win: "latest.yml",
+  linux: "latest-linux.yml",
+  mac: "latest-mac.yml",
+};
+
+/**
+ * The files of `folder` that `os`'s feed file there names (its `url` and
+ * `path` entries): what an app on that OS downloads as an update from the
+ * app.  A Mac bundle updates from a zip, not from the disk image a person
+ * installs.  Throws, naming it, for a file the feed names that `folder`
+ * lacks or that isn't a plain file name, so step 3 fails saying so rather
+ * than as the app's "couldn't be fetched".
+ */
+const updateFiles = (folder: string, os: string): ReadonlyArray<string> => {
+  const feed = FEED_OF[os];
+  if (feed === undefined) throw new Error(`no feed file is known for ${os}`);
+  const text = fs.readFileSync(path.join(folder, feed), "utf8");
+  const named = [...text.matchAll(/^\s*(?:-\s+)?(?:url|path):\s*['"]?([^'"\s]+)['"]?\s*$/gm)].map(
+    (m) => m[1]!,
+  );
+  return [...new Set(named)].map((f) => {
+    const plain = path.basename(f) === f && f !== "." && f !== ".." && !/[\\:]/.test(f);
+    if (!plain) throw new Error(`${feed} names ${f}, which isn't a file name`);
+    const at = path.join(folder, f);
+    if (!fs.existsSync(at))
+      throw new Error(`${feed} names ${f}, which the candidate's build lacks`);
+    return at;
+  });
+};
+
 /** The Windows machines' feed server, a script beside this file, put on the machine by name. */
 const FEED_SERVER = "feed-server.ps1";
 const FEED_SERVER_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), FEED_SERVER);
@@ -1925,8 +1957,9 @@ export const commands: globalThis.Record<
     const scripts = (folder: string) =>
       (["install", "node", "uninstall", "left"] as const).map((n) => path.join(folder, script(n)));
     // What the machine serves as the feed the parent names: the candidate's
-    // feed files and package, and for the Flatpak its repo, which the
-    // machine unpacks under `flatpak/` where the parent's bundle looks.
+    // feed files and package, with what its OS's feed names for an update
+    // from the app, and for the Flatpak its repo, which the machine unpacks
+    // under `flatpak/` where the parent's bundle looks.
     const feedFiles = fs
       .readdirSync(candidateFolder)
       .filter((f) => /^latest.*\.yml$/.test(f))
@@ -2026,7 +2059,12 @@ export const commands: globalThis.Record<
         ...feedFiles,
         ...(typeof expected === "object"
           ? [path.join(candidateFolder, FLATPAK_REPO_TAR), unpack]
-          : [path.join(candidateFolder, file)]),
+          : [
+              ...new Set([
+                path.join(candidateFolder, file),
+                ...(expected === "from_app" ? updateFiles(candidateFolder, was.os) : []),
+              ]),
+            ]),
       ]);
       if (typeof expected === "object") m.run(inWork("unpack-repo.sh"), []);
       // Windows serves it with a script: the installer of the update ends

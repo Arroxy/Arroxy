@@ -2073,6 +2073,30 @@ describe("step 3, an update from the commit's parent", () => {
     expect(t.acts.at(-1)).toBe("release");
   });
 
+  it("serves beside a Mac bundle the zips its OS's feed names, which the app updates from, as well as the disk image, and ends the row red naming a zip the build lacks", async () => {
+    open();
+    const candidate = path.join(c.store, title(HEADER), "candidate");
+    // Hand-written, modeled on electron-builder's: each arch's zip, the first also as `path`.
+    fs.writeFileSync(
+      path.join(candidate, "latest-mac.yml"),
+      "version: 0.8.0\nfiles:\n  - url: b.zip\n    size: 1\n  - url: a.zip\n    size: 1\npath: b.zip\n",
+    );
+    for (const zip of ["a.zip", "b.zip"]) fs.writeFileSync(path.join(candidate, zip), zip);
+    const t = run();
+    await t.step3("a.dmg");
+    const feed = t.acts.find((a) => a.startsWith("put latest-linux.yml,"))?.split(",") ?? [];
+    expect(feed).toEqual(expect.arrayContaining(["a.dmg", "a.zip", "b.zip"]));
+    // A zip the feed names that the build lacks fails the row naming it, not as the app's fetch.
+    fs.rmSync(path.join(candidate, "b.zip"));
+    await run().step3("b.dmg");
+    expect(ended("3/b.dmg/from-parent")).toMatchObject({
+      verdict: "red",
+      note: expect.stringContaining(
+        "latest-mac.yml names b.zip, which the candidate's build lacks",
+      ),
+    });
+  });
+
   it("runs an x64 Mac package's installed parent once in Node mode before its journey, which Rosetta translates, and says so in the row; a native package has no warm-up", async () => {
     open();
     const x64 = run({ answer: LINK });
