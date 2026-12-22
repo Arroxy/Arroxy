@@ -2355,12 +2355,90 @@ describe("arroxy import", () => {
     );
   });
 
-  it("bring --all sends every group and profile the question lists, and --group and --profile only what they name", async () => {
+  // Hand-written, modeled on the core's record (records.ts, ImportRecord).
+  const oldData = (downloads: object, signIns: object, more: object) => ({
+    ...question,
+    profiles: [],
+    left: [],
+    groups: [
+      { group: "old_downloads", changes: [], left: [], downloads },
+      { group: "explore_sign_ins", changes: [], left: [], signIns },
+    ],
+    ...more,
+  });
+  const asksAgain = oldData(
+    { state: "offered", finished: 40, unfinished: 3, unreadable: 1 },
+    {
+      state: "offered",
+      sites: [
+        { site: "youtube", state: "brings" },
+        { site: "vimeo", state: "ended" },
+      ],
+    },
+    { second: true },
+  );
+
+  it("show counts the old downloads and names the sites whose sign-in can come over, and once answered says how each went", async () => {
+    const asked = await run(["import", "show"], () => asksAgain);
+    expect(asked.printed).toContain("import: bring over what stayed in your earlier Arroxy?");
+    expect(asked.printed).toContain(
+      "      40 finished, 3 unfinished, which come over paused, 1 that can't be read\n",
+    );
+    expect(asked.printed).toContain("      signed in to: youtube\n");
+    expect(asked.printed).toContain("      signed out already: vimeo\n");
+    expect(asked.printed).toContain("      --all leaves these out: add --group explore_sign_ins");
+    expect(asked.printed).toContain("arroxy import leave-behind brings nothing");
+    expect(asked.printed).not.toContain("start-fresh");
+    // A list that can't be read is still offered: nothing failed to come over yet.
+    const unread = await run(["import", "show"], () =>
+      oldData(
+        { state: "failed", finished: 0, unfinished: 0, unreadable: 0, failed: "permission" },
+        { state: "offered", sites: [] },
+        { second: true },
+      ),
+    );
+    expect(unread.printed).toContain("      can't be read now: ");
+    expect(unread.printed).not.toMatch(/couldn't come over|0 finished/);
+    const came = await run(["import", "show"], () =>
+      oldData(
+        {
+          state: "done",
+          finished: 40,
+          unfinished: 3,
+          unreadable: 1,
+          came: { finished: 40, unfinished: 3, missing: 5 },
+        },
+        { state: "failed", sites: [], failed: "gone" },
+        { answered: true },
+      ),
+    );
+    expect(came.printed).toContain(
+      "    40 finished downloads and 3 paused came over; the files of 5 are no longer there\n",
+    );
+    expect(came.printed).toContain("    couldn't come over: ");
+    expect(came.printed).not.toContain("bring --all");
+  });
+
+  it("bring --all leaves out Explore's sign-ins and names the command that brings them, unless --group names them too; once answered there's no question", async () => {
+    const named = "arroxy import bring --group explore_sign_ins brings them";
+    const without = await run(["import", "bring", "--all"], (m) =>
+      m === "get" ? asksAgain : answered,
+    );
+    expect(patchOf(without)).toEqual({ everything: true, groups: [] });
+    expect(without.printed).toContain(named);
+    const both = await run(["import", "bring", "--all", "--group", "explore_sign_ins"], (m) =>
+      m === "get" ? asksAgain : answered,
+    );
+    expect(patchOf(both)).toEqual({ everything: true, groups: ["explore_sign_ins"] });
+    expect(both.printed).not.toContain(named);
+    const late = await run(["import", "bring", "--all"], () => ({ ...asksAgain, answered: true }));
+    expect(late.printed).toContain("There's no question about your earlier Arroxy");
+    expect(late.calls.some((c) => c.method === "edit")).toBe(false);
+  });
+
+  it("bring --all brings everything the question lists, and --group and --profile only what they name", async () => {
     const all = await run(["import", "bring", "--all"], (m) => (m === "get" ? question : answered));
-    expect([all.code, patchOf(all)]).toEqual([
-      0,
-      { groups: ["network", "preferences"], profiles: ["3f6c2a9e"] },
-    ]);
+    expect([all.code, patchOf(all)]).toEqual([0, { everything: true, groups: [] }]);
     expect(all.printed).toContain("arroxy queue show tells what came over");
     const some = await run(
       ["import", "bring", "--group", "network", "--profile", "3f6c2a9e"],

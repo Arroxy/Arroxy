@@ -25,6 +25,7 @@ import {
   Clock,
   Duration,
   Effect,
+  Latch,
   Layer,
   Option,
   Schema,
@@ -42,6 +43,26 @@ import { folderAt, type Homes } from "./shipped.ts";
 import { makeAgents } from "./http.ts";
 import { type AskNotice, type Audience, makeAsks } from "./asks.ts";
 import { type CoreQuestion, questionNotice } from "./first-start.ts";
+import {
+  accountsAt,
+  decided,
+  decidedGroups,
+  dismissed,
+  DOWNLOADS,
+  ended,
+  lookFor,
+  mayPass,
+  newsStands,
+  offered,
+  type Offers,
+  offersSome,
+  type OldDataParts,
+  retried,
+  signInsIn,
+  SIGN_INS,
+  stillLeft,
+  undecided,
+} from "./old-data.ts";
 import { type Feedback, type FeedbackConfig, makeFeedback } from "./feedback.ts";
 import { machineNames, redactSecrets } from "./redaction.ts";
 import { type Answer, makeReports, type ReportsConfig, systemOf, utcDay } from "./reports.ts";
@@ -53,7 +74,7 @@ import { type Reap, reapLeftovers, SpawnScope, spawnerLayer } from "./spawner.ts
 import { type Micros, now } from "./time.ts";
 import { afterRead } from "./db.ts";
 import { APP_VERSION } from "@arroxy/contract/handshake";
-import { Imported as ImportedSchema } from "@arroxy/contract/codes";
+import { ImportDownloads, Imported as ImportedSchema, ImportSignIns } from "@arroxy/contract/codes";
 import { ImportRecord as ImportRecordSchema } from "@arroxy/contract/records";
 import {
   isOwnTool,
@@ -428,6 +449,9 @@ export interface HostOptions {
   // gives, which Host runs in its own transaction.  Without, Host asks
   // nothing and answers no question.
   readonly oldArroxy?: OldArroxyQuestion;
+  // How old downloads and Explore's sign-ins are found and brought over
+  // (old-data.ts): a group with none here is never offered.
+  readonly oldData?: OldDataParts;
   // The core's own first-start questions Settings keeps (first-start.ts):
   // those that stand now, which the queue's record asks, and the dismiss
   // that answers where downloads go with the defaults as they are.
@@ -478,6 +502,8 @@ export type HostNotice = Omit<ToolsNotice, "code"> & {
     | ToolsNotice["code"]
     | "updated"
     | "updated_asks"
+    | "old_data_asks"
+    | "old_data_came"
     | "update_available"
     | "own_tool"
     | "own_tool_missing"
@@ -501,8 +527,10 @@ export type HostNotice = Omit<ToolsNotice, "code"> & {
   // The offered update's actions: Install, Stop or Restart to update.
   readonly offersUpdate?: true;
   readonly dismiss?: true;
-  // The import's question, in place of Dismiss while it is open.
-  readonly importAsk?: true;
+  // The import's question, in place of Dismiss while it is open: the first
+  // or the second, with Explore's sign-ins among what it lists, alone there
+  // (`only`), or not.
+  readonly importAsk?: { readonly second: boolean; readonly signIns: boolean | "only" };
   readonly reset?: string;
   readonly noInstall?: NoInstall;
   // Choose sites: the browser no site reads yet.
@@ -528,10 +556,28 @@ const UpgradeRecord = Schema.Struct({
   folders: Schema.Array(Schema.String),
   brought: Schema.optionalKey(Schema.Boolean),
   unticked: Schema.optionalKey(Schema.Array(Schema.String)),
+  // Old downloads and Explore's sign-ins (old-data.ts, `OldData`).
+  data: Schema.optionalKey(
+    Schema.Struct({
+      downloads: Schema.optionalKey(ImportDownloads.strict),
+      signIns: Schema.optionalKey(ImportSignIns.strict),
+      accounts: Schema.optionalKey(
+        Schema.Struct({
+          downloads: Schema.optionalKey(Schema.Literals(["news", "own", "told"])),
+          signIns: Schema.optionalKey(Schema.Literals(["news", "own", "told"])),
+        }),
+      ),
+    }),
+  ),
 });
+type WithPlace = UpgradeRecord & { readonly place: string };
 // The question is open: old Arroxy was found and no answer is written.
-const asking = (u: UpgradeRecord | undefined): u is UpgradeRecord & { readonly place: string } =>
+const asking = (u: UpgradeRecord | undefined): u is WithPlace =>
   u?.place !== undefined && u.report === undefined;
+// The second question's notice, and the account of what it brought.
+const OLD_DATA = "old_data";
+const OLD_DATA_CAME = "old_data_came";
+const noHosts: Effect.Effect<ReadonlyArray<string>> = Effect.succeed([]);
 export type UpgradeRecord = typeof UpgradeRecord.Type;
 const UpgradeJson = Schema.fromJsonString(UpgradeRecord);
 const decodeUpgrade = Schema.decodeUnknownOption(UpgradeJson);
@@ -1014,6 +1060,18 @@ export const makeHost = (
   const updatedId = `updated:${version}`;
   const updateAvailableId = (offered: string) => `update_available:${offered}`;
   const sql = machine?.sql ?? options.sql;
+  const parts = options.oldData ?? {};
+  // What the last look found of old downloads and Explore's sign-ins still
+  // undecided, once the first question has its answer.  In memory: each
+  // start looks again (`lookForOldData`).
+  let unasked: Offers = {};
+  // The second question is open, about those alone (old-data.ts).  It
+  // settles nothing first start asks, so unlike the first it holds no other
+  // question back.
+  const askingAgain = (u: UpgradeRecord | undefined): u is WithPlace =>
+    u?.place !== undefined &&
+    u.report !== undefined &&
+    offersSome(undecided(unasked, u.data ?? {}));
   let seen:
     | {
         readonly version: string;
@@ -1089,7 +1147,7 @@ export const makeHost = (
               params: { version },
               at: t.at,
               releaseNotes: true,
-              importAsk: true,
+              importAsk: { second: false, signIns: parts.signIns !== undefined },
             },
           ];
     return [
@@ -1098,7 +1156,16 @@ export const makeHost = (
         code: "updated",
         params: {
           version,
-          ...(upgrade?.report === undefined ? {} : { imported: upgrade.report }),
+          ...(upgrade?.report === undefined
+            ? {}
+            : {
+                imported: {
+                  ...upgrade.report,
+                  // An answer given before this core could bring them named them left.
+                  left: stillLeft(parts, upgrade.report.left),
+                  ...accountsAt(upgrade.data, "news"),
+                },
+              }),
         },
         at: t.at,
         releaseNotes: true,
@@ -1111,6 +1178,78 @@ export const makeHost = (
       },
     ];
   });
+  // The second question, and the account of what it brought until
+  // dismissed.  Both stand apart from What's new, which a person who
+  // answered the first question may have dismissed long ago.
+  const oldDataNotices = Effect.map(toldNow, (t): ReadonlyArray<HostNotice> => {
+    const u = Option.getOrUndefined(t.upgrade);
+    if (options.oldArroxy === undefined) return [];
+    const own = accountsAt(u?.data, "own");
+    const imported: Imported = {
+      came: { settings: 0, profiles: 0, signInSource: false },
+      left: [],
+      ...own,
+    };
+    return [
+      ...(askingAgain(u)
+        ? [
+            {
+              id: OLD_DATA,
+              code: "old_data_asks" as const,
+              params: {},
+              at: t.at,
+              importAsk: { second: true, signIns: signInsIn(undecided(unasked, u.data ?? {})) },
+            },
+          ]
+        : []),
+      ...(Object.keys(own).length === 0
+        ? []
+        : [
+            {
+              id: OLD_DATA_CAME,
+              code: "old_data_came" as const,
+              params: { imported },
+              at: t.at,
+              dismiss: true as const,
+            },
+          ]),
+    ];
+  });
+  // Writes what `change` makes of the stored upgrade record, in one
+  // transaction with whatever else `change` writes; undefined writes
+  // nothing.  Answers whether it wrote.
+  const changeUpgrade = (
+    change: (stored: UpgradeRecord) => Effect.Effect<UpgradeRecord | undefined, unknown>,
+    // Runs once it is written, before anyone is told.
+    wrote: () => void = () => {},
+  ): Effect.Effect<boolean> =>
+    Effect.gen(function* () {
+      if (sql === undefined) return false;
+      const record = yield* sql
+        .withTransaction(
+          Effect.gen(function* () {
+            const [row] = yield* sql<{
+              upgrade: string | null;
+            }>`SELECT upgrade FROM host_heartbeat`;
+            const stored =
+              row?.upgrade == null ? undefined : Option.getOrUndefined(decodeUpgrade(row.upgrade));
+            const next = stored === undefined ? undefined : yield* change(stored);
+            if (next !== undefined)
+              yield* sql`UPDATE host_heartbeat SET upgrade = ${encodeUpgrade(next)}`;
+            return next;
+          }),
+        )
+        .pipe(Effect.orDie);
+      if (record === undefined) return false;
+      seen = { ...(yield* toldNow), upgrade: Option.some(record) };
+      wrote();
+      if (machine?.onChange !== undefined) yield* machine.onChange;
+      return true;
+    });
+  // Whether What's new still tells of the upgrade from old Arroxy.
+  const newsUp = Effect.map(toldNow, (t) => t.version === PREDECESSOR && t.version !== version);
+  // Open while old downloads may wait to be brought over (`oldData` below).
+  const toBring = Latch.makeUnsafe(true);
   const used: Record<Resource, number> = { network: 0, probe: 0, cpu: 0, gpu: 0, upload: 0 };
   // Of those, the leases taken past the slots (`lease`).
   const past: Record<Resource, number> = { network: 0, probe: 0, cpu: 0, gpu: 0, upload: 0 };
@@ -1863,8 +2002,9 @@ export const makeHost = (
         asks.notices(audience),
         updateNotice,
         firstStartNotices,
+        oldDataNotices,
       ]),
-      ([t, w, r, f, up, fs]): ReadonlyArray<HostNotice> => [
+      ([t, w, r, f, up, fs, od]): ReadonlyArray<HostNotice> => [
         ...heldNotice(),
         ...fs,
         ...r,
@@ -1888,6 +2028,7 @@ export const makeHost = (
         }),
         ...ownNotices(),
         ...w,
+        ...od,
       ],
     );
 
@@ -2281,26 +2422,33 @@ export const makeHost = (
           t.version !== version &&
           ids.includes(updatedId) &&
           !(t.version === PREDECESSOR && asking(Option.getOrUndefined(t.upgrade)));
-        const offered = machine?.update?.current()?.version;
+        const newer = machine?.update?.current()?.version;
         const updateTold =
-          offered !== undefined &&
-          ids.includes(updateAvailableId(offered)) &&
-          (yield* dismissedUpdate) !== offered;
+          newer !== undefined &&
+          ids.includes(updateAvailableId(newer)) &&
+          (yield* dismissedUpdate) !== newer;
+        const oldDataTold =
+          ids.includes(OLD_DATA_CAME) &&
+          Object.keys(accountsAt(Option.getOrUndefined(t.upgrade)?.data, "own")).length > 0 &&
+          (dryRun ||
+            (yield* changeUpgrade((u) =>
+              Effect.succeed(u.data === undefined ? undefined : { ...u, data: dismissed(u.data) }),
+            )));
         const asked = yield* asks.dismiss(ids, dryRun);
         const firstStartAnswered =
           options.firstStart === undefined ? false : yield* options.firstStart.answer(ids, dryRun);
-        const answered = asked || firstStartAnswered;
+        const answered = asked || firstStartAnswered || oldDataTold;
         if (!tells && !updateTold) return answered;
         if (dryRun) return true;
         if (tells) {
           if (sql !== undefined)
             yield* sql`UPDATE host_heartbeat SET told_version = ${version}`.pipe(Effect.orDie);
-          seen = { ...t, version };
+          seen = { ...(yield* toldNow), version };
         }
         if (updateTold) {
           if (sql !== undefined)
-            yield* sql`UPDATE host_heartbeat SET update_dismissed = ${offered}`.pipe(Effect.orDie);
-          updateDismissed = offered;
+            yield* sql`UPDATE host_heartbeat SET update_dismissed = ${newer}`.pipe(Effect.orDie);
+          updateDismissed = newer;
         }
         if (machine?.onChange !== undefined) yield* machine.onChange;
         return true;
@@ -2312,12 +2460,13 @@ export const makeHost = (
       const u = Option.getOrUndefined(t.upgrade);
       return u === undefined ? undefined : u.place === undefined ? {} : { old: u.place };
     }),
-    // Whether the import's question is open, answered, or never asked.
+    // Whether the import's question, the first or the second, is open,
+    // answered, or never asked.
     importState: Effect.map(toldNow, (t): "not_asked" | "asking" | "answered" => {
       const u = Option.getOrUndefined(t.upgrade);
       return options.oldArroxy === undefined || u?.place === undefined
         ? "not_asked"
-        : asking(u)
+        : asking(u) || askingAgain(u)
           ? "asking"
           : "answered";
     }),
@@ -2349,62 +2498,221 @@ export const makeHost = (
       const t = yield* toldNow;
       const u = Option.getOrUndefined(t.upgrade);
       if (t.version === version || asking(u) || u?.browser !== undefined) return;
+      // What is still coming over, or didn't, is told there.
+      if (newsStands(u?.data)) return;
       if (sql !== undefined)
         yield* sql`UPDATE host_heartbeat SET told_version = ${version}`.pipe(Effect.orDie);
       seen = { ...t, version };
       if (machine?.onChange !== undefined) yield* machine.onChange;
     }),
-    // The import's question while it is open: what old Arroxy's file would
-    // bring now; undefined once answered, or with no old Arroxy.
+    // The import's record: while its question is open, what old Arroxy's
+    // files would bring now; once answered, how old downloads and Explore's
+    // sign-ins went, where the answer covered either; undefined otherwise,
+    // or with no old Arroxy.  Sign-ins that wait carry what the desktop app
+    // needs to copy them, which only the core's own computer may be sent.
     importQuestion: Effect.gen(function* () {
       const u = Option.getOrUndefined((yield* toldNow).upgrade);
-      return asking(u) && options.oldArroxy !== undefined
-        ? yield* options.oldArroxy.preview(u.place)
-        : undefined;
-    }),
-    // Answers the import's question, once: the file is read first, then
+      if (options.oldArroxy === undefined || u?.place === undefined) return undefined;
+      const { place, data = {} } = u;
+      if (asking(u)) {
+        const q = yield* options.oldArroxy.preview(place);
+        const more = offered(yield* lookFor(parts, place, data));
+        return { ...q, groups: [...q.groups, ...more], left: stillLeft(parts, q.left) };
+      }
+      if (askingAgain(u))
+        return {
+          groups: offered(yield* lookFor(parts, place, data)),
+          profiles: [],
+          left: [],
+          second: true as const,
+        };
+      const groups = decidedGroups(data);
+      if (groups.length === 0) return undefined;
+      const keep =
+        data.signIns?.state !== "waiting" ? undefined : yield* parts.signIns?.keep ?? noHosts;
+      return {
+        groups: groups.map((g) =>
+          g.signIns === undefined || keep === undefined
+            ? g
+            : { ...g, signIns: { ...g.signIns, from: place, keep } },
+        ),
+        profiles: [],
+        left: [],
+        answered: true as const,
+      };
+    }).pipe((q): Effect.Effect<ImportQuestion | undefined> => q),
+    // Answers the import's question, once: the files are read first, then
     // what is ticked is written beside the record of the answer in one
-    // transaction, which finds the record still open or writes nothing, so
-    // two clients answering at once write it once.  `not_asked` with no
-    // open question, `answered` when one was answered first.
-    answerImport: (ticked: ImportTicked): Effect.Effect<"not_asked" | "answered" | "done"> =>
+    // transaction, which finds that question still open or writes nothing,
+    // so two clients answering at once write it once.  `beside`: the groups
+    // named beside everything, which Explore's sign-ins need (old-data.ts),
+    // and `own`: it came from the core's own computer, without which they
+    // stay undecided.
+    // Old downloads and sign-ins are only decided here and come over after.
+    // `not_asked` with no question ever, `answered` when none is open, and
+    // `unchanged` for one that leaves the second question as it was: all it
+    // asks about is sign-ins, on which the answer had no say.
+    answerImport: (
+      ticked: ImportTicked,
+      beside: ReadonlyArray<string> = [],
+      own = true,
+    ): Effect.Effect<"not_asked" | "answered" | "unchanged" | "done"> =>
       Effect.gen(function* () {
-        const t = yield* toldNow;
-        const u = Option.getOrUndefined(t.upgrade);
+        const u = Option.getOrUndefined((yield* toldNow).upgrade);
         if (sql === undefined || options.oldArroxy === undefined || u?.place === undefined)
           return "not_asked" as const;
-        if (!asking(u)) return "answered" as const;
-        const write = yield* options.oldArroxy.answer(u.place, ticked, yield* now);
-        const record = yield* sql
-          .withTransaction(
+        const { place } = u;
+        const second = askingAgain(u);
+        if (!second && !asking(u)) return "answered" as const;
+        const offers = yield* lookFor(parts, place, u.data ?? {});
+        const said = {
+          everything: ticked === "everything",
+          groups: ticked === "everything" ? beside : ticked.groups,
+          own,
+        };
+        if (second) {
+          // What this look found is what stays asked: the question ends
+          // with old Arroxy's folder gone since the start.
+          unasked = offers;
+          const wrote = yield* changeUpgrade((stored) => {
+            const data = stored.data ?? {};
+            const next = decided(data, offers, said, "own");
+            return Effect.succeed(
+              next.downloads === data.downloads && next.signIns === data.signIns
+                ? undefined
+                : { ...stored, data: next },
+            );
+          });
+          toBring.openUnsafe();
+          if (wrote) return "done" as const;
+          if (askingAgain(Option.getOrUndefined((yield* toldNow).upgrade)))
+            return "unchanged" as const;
+          if (machine?.onChange !== undefined) yield* machine.onChange;
+          return "answered" as const;
+        }
+        const settingsOnly =
+          ticked === "everything"
+            ? ticked
+            : {
+                groups: ticked.groups.filter((g) => g !== DOWNLOADS && g !== SIGN_INS),
+                profiles: ticked.profiles,
+              };
+        const write = yield* options.oldArroxy.answer(place, settingsOnly, yield* now);
+        const wrote = yield* changeUpgrade(
+          (stored) =>
             Effect.gen(function* () {
-              const [row] = yield* sql<{
-                upgrade: string | null;
-              }>`SELECT upgrade FROM host_heartbeat`;
-              const stored =
-                row?.upgrade == null
-                  ? undefined
-                  : Option.getOrUndefined(decodeUpgrade(row.upgrade));
               if (!asking(stored)) return undefined;
               const done = yield* write;
-              const answered: UpgradeRecord = {
+              const data = decided(stored.data ?? {}, offers, said, "news");
+              const took = [data.downloads?.state, data.signIns?.state].includes("waiting");
+              return {
                 place: stored.place,
-                report: done.report,
+                report: { ...done.report, left: stillLeft(parts, done.report.left) },
                 ...(done.browser === undefined ? {} : { browser: done.browser }),
                 folders: done.folders,
-                brought: done.brought,
+                brought: done.brought || took,
                 unticked: done.unticked ?? [],
+                data,
               };
-              yield* sql`UPDATE host_heartbeat SET upgrade = ${encodeUpgrade(answered)}`;
-              return answered;
             }),
-          )
-          .pipe(Effect.orDie);
-        if (record === undefined) return "answered" as const;
-        seen = { ...(yield* toldNow), upgrade: Option.some(record) };
-        if (machine?.onChange !== undefined) yield* machine.onChange;
-        return "done" as const;
+          () => void (unasked = offers),
+        );
+        toBring.openUnsafe();
+        return wrote ? ("done" as const) : ("answered" as const);
       }),
+    // The desktop app's word on how its copy of Explore's sign-ins ended.
+    // Answers whether it changed anything: only the first, while they wait.
+    signInsCopied: (failed?: NonNullable<Imported["failed"]>): Effect.Effect<boolean> =>
+      Effect.gen(function* () {
+        const before = Option.getOrUndefined((yield* toldNow).upgrade)?.data?.signIns;
+        if (before?.state !== "waiting") return false;
+        const { failed: _, ...kept } = before;
+        const sites =
+          failed === undefined && parts.signIns !== undefined
+            ? yield* parts.signIns.copied(before.sites)
+            : before.sites;
+        const news = yield* newsUp;
+        return yield* changeUpgrade(({ data, ...u }) =>
+          Effect.succeed(
+            data?.signIns?.state !== "waiting"
+              ? undefined
+              : {
+                  ...u,
+                  data: ended(
+                    data,
+                    {
+                      signIns: {
+                        ...kept,
+                        sites,
+                        ...(failed === undefined ? { state: "done" } : { state: "failed", failed }),
+                      },
+                    },
+                    news,
+                  ),
+                },
+          ),
+        );
+      }),
+    // Looks for what a person who already answered was never offered, which
+    // opens the second question, and has a failed copy of the sign-ins made
+    // again.  It and `bringOldData` run apart from the
+    // core's start, so an old list of any length holds up nothing.
+    lookForOldData: Effect.gen(function* () {
+      const u = Option.getOrUndefined((yield* toldNow).upgrade);
+      if (options.oldArroxy === undefined || u?.place === undefined) return;
+      if (u.report === undefined) return;
+      if (parts.signIns !== undefined)
+        yield* changeUpgrade((stored) => {
+          const data = retried(stored.data ?? {});
+          return Effect.succeed(data === undefined ? undefined : { ...stored, data });
+        });
+      unasked = yield* lookFor(parts, u.place, u.data ?? {});
+      if (offersSome(unasked) && machine?.onChange !== undefined) yield* machine.onChange;
+    }),
+    // Brings the old downloads over, for as long as the core runs: whenever
+    // an answer, or an earlier run cut short, left them waiting, and at its
+    // start where the last try may do better now.
+    bringOldData: Effect.gen(function* () {
+      const place = Option.getOrUndefined((yield* toldNow).upgrade)?.place;
+      const { downloads } = parts;
+      if (place === undefined || downloads === undefined) return;
+      for (let first = true; ; first = false) {
+        yield* toBring.await;
+        toBring.closeUnsafe();
+        const before = Option.getOrUndefined((yield* toldNow).upgrade)?.data?.downloads;
+        if (
+          before?.state !== "waiting" &&
+          !(first && before?.state === "failed" && mayPass(before.failed))
+        )
+          continue;
+        const r = yield* downloads
+          .bring(place)
+          .pipe(
+            Effect.catchCause((c) =>
+              Effect.as(Effect.logWarning("old_downloads_failed", c), { failed: "error" as const }),
+            ),
+          );
+        const { failed: _, ...kept } = before;
+        const news = yield* newsUp;
+        yield* changeUpgrade(({ data, ...u }) =>
+          Effect.succeed({
+            ...u,
+            data: ended(
+              data ?? {},
+              {
+                downloads: {
+                  ...kept,
+                  ...("came" in r
+                    ? { state: "done", came: r.came }
+                    : { state: "failed", failed: r.failed }),
+                },
+              },
+              news,
+            ),
+          }),
+        );
+      }
+    }),
     // What a person sends to get help, beside what the front adds:
     // this machine, Host's recent tool setups, oldest first, and what the
     // upgrade from old Arroxy brought, as codes and counts, after What's

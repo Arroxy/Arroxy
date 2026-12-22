@@ -1,0 +1,16 @@
+{
+  "provenance": "captured: Arroxy 1.0.0's core, 2026-12-22, at commit 3f962d092173b1fc4cb5f26e888eae88118617f4, by `node packages/core/test/capture-answered.ts <checkout> 1.0.0 <out file>`",
+  "place": "/old-arroxy",
+  "everything": {
+    "told_version": "predecessor",
+    "upgrade": "{\"place\":\"/old-arroxy\",\"report\":{\"came\":{\"settings\":15,\"profiles\":6,\"signInSource\":true,\"folder\":\"/Users/ann/Movies/Arroxy\"},\"left\":[{\"code\":\"queue\"},{\"code\":\"history\"},{\"code\":\"explore_sign_ins\"},{\"code\":\"profile_subfolder\",\"profile\":\"Lectures\"}]},\"folders\":[\"/Users/ann/Movies/Arroxy\",\"/Users/ann/Movies/Arroxy/Best available\",\"/Users/ann/Movies/Arroxy/4K UHD 2160p\",\"/Users/ann/Movies/Arroxy/QHD 1440p\",\"/Users/ann/Movies/Arroxy/Full HD 1080p\",\"/Users/ann/Movies/Arroxy/Balanced 720p\",\"/Users/ann/Movies/Arroxy/Small file 480p\",\"/Users/ann/Movies/Arroxy/Smart TV MP4 Full HD 1080p\",\"/Users/ann/Movies/Arroxy/Smart TV MP4 HD 720p\",\"/Users/ann/Movies/Arroxy/Smart TV MP4 SD 480p\",\"/Users/ann/Movies/Arroxy/Audio only\",\"/Users/ann/Movies/Arroxy/Subtitles only\",\"/Users/ann/Movies/Arroxy/Low data 240p\",\"/Users/ann/Movies/Arroxy/Lowest 144p\",\"/Users/ann/Movies/Arroxy/Lectures\"],\"brought\":true,\"unticked\":[]}"
+  },
+  "startFresh": {
+    "told_version": "predecessor",
+    "upgrade": "{\"place\":\"/old-arroxy\",\"report\":{\"came\":{\"settings\":0,\"profiles\":0,\"signInSource\":false},\"left\":[]},\"folders\":[],\"brought\":false,\"unticked\":[]}"
+  },
+  "unanswered": {
+    "told_version": "predecessor",
+    "upgrade": "{\"place\":\"/old-arroxy\",\"folders\":[]}"
+  }
+}

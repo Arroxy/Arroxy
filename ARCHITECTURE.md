@@ -1305,8 +1305,13 @@ A few rules describe features designed but not built yet, such as subscriptions,
   The answer reads the file again, then writes what is ticked and the record of the answer in one transaction, which finds the question still open or writes nothing, so it runs at most once, from any number of clients.
   What the user already changed here stays theirs.
   What it writes and leaves behind is in `old-arroxy.ts`.
+  Old downloads and the sign-ins made in old Explore are groups of the same question that the answer only decides: they come over after it, in the background, from a record that outlives a restart, and the `import` record then says how each went (`old-data.ts`).
+  A group is offered only by a core that can bring it.
+  Explore's sign-ins are live accounts on this computer, so only an answer from it decides them, and brings them only by name: any answer from another device, and one of everything that doesn't name them, leaves them undecided, to be asked about there.
+  A person who answered in a release that couldn't bring a group is asked a second time, once, about those groups alone, in a notice of its own that holds back nothing else; settings and profiles aren't asked about again, nor anything done since touched.
+  The desktop app copies the sign-ins from old Arroxy's folder into Explore, whose push takes them to the core, since a push from anywhere else would be replaced by Explore's next one.
   The question opens only where Host's upgrade record kept old Arroxy's folder, so wherever it is open the `rollback` record is too, and every client says beside it that old Arroxy's settings stay as they were, the CLI naming `arroxy rollback show` for going back; a change that narrows `rollback` narrows the question with it.
-  Why: the new profiles differ enough from old Arroxy's that a user should see what each becomes before anything is written, and choose; a question kept in Host's record asks again after a restart and never twice once answered.
+  Why: an old list can hold thousands of downloads, and no answer or start may wait for them; the new profiles differ enough from old Arroxy's that a user should see what each becomes before anything is written, and choose; a question kept in Host's record asks again after a restart and never twice once answered.
 - **First start is the core's: its own questions stand on the queue's record for every client until one answers each, and a `welcome` notice on a device's record lists the steps its window walks.**
   The core's own questions (`first-start.ts`, `coreQuestions`) are the import from old Arroxy, where downloads go and whether a login starts Arroxy, where one can: each a notice of the queue's record whose actions answer it, an agent's call as a person's, and unanswered each keeps its default, so nothing waits on them.
   Each stands until a client answers it, and all end once any device's `welcome` is dismissed.

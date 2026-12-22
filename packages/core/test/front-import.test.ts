@@ -15,7 +15,7 @@ import { makeVotes } from "../src/votes.ts";
 import type { Feedback } from "../src/feedback.ts";
 import type { GoBackStep } from "../src/go-back.ts";
 import type { ReleaseNotes } from "../src/release-notes.ts";
-import type { ImportQuestion } from "../src/host.ts";
+import type { HostNotice, ImportQuestion } from "../src/host.ts";
 import { makeHub } from "../src/hub.ts";
 import type { SignIns } from "../src/signins.ts";
 import type { Homes } from "../src/shipped.ts";
@@ -57,6 +57,12 @@ const question: ImportQuestion = {
 const harness = (state: {
   open: "not_asked" | "asking" | "answered";
   question?: ImportQuestion;
+  // The core's own device, where the session's isn't it.
+  computer?: string;
+  // Host's notices.
+  notices?: ReadonlyArray<HostNotice>;
+  // The question lists Explore's sign-ins alone.
+  onlySignIns?: true;
   // The languages the core's votes went for; none where it takes no votes.
   voted?: ReadonlyArray<string>;
   goBack?: { steps: ReadonlyArray<GoBackStep>; startsAtLogin: boolean };
@@ -79,14 +85,26 @@ const harness = (state: {
     const front = makeFront({
       tasks: {
         recheckVersions: told("tasks"),
+        // An empty queue.
+        queueView: Effect.succeed({
+          want: "go",
+          revision: "1",
+          actions: [],
+          tasks: [],
+          needsPerson: { count: 0, of: { _tag: "task", where: {} } },
+          sections: [],
+          troubles: [],
+          running: [],
+        }),
         atomically: (_refs: unknown, run: (narrowed: Array<never>) => Effect.Effect<unknown>) =>
           run([]),
       } as unknown as Tasks,
       settings: {
         languageOf: () => Effect.succeed("en-US"),
-        thisDevice: Effect.succeed("d"),
+        thisDevice: Effect.succeed(state.computer ?? "d"),
         deviceIds: () => Effect.succeed(["d"]),
         profileKeys: () => Effect.succeed([]),
+        ownToolActions: () => [],
       } as unknown as Settings,
       signIns: {} as SignIns,
       hub,
@@ -114,7 +132,7 @@ const harness = (state: {
       retryTool: () => Effect.void,
       found: () => [],
       installs: () => [],
-      notices: () => Effect.succeed([]),
+      notices: () => Effect.succeed(state.notices ?? []),
       releaseNotes: { version: "1.2.3", page: "https://example.test/notes/1.2.3" },
       notes: (language) =>
         Effect.succeed(state.notes?.(language) ?? { language: "en", releases: [] }),
@@ -125,13 +143,16 @@ const harness = (state: {
         question: Effect.sync(() =>
           state.open === "asking" ? (state.question ?? question) : undefined,
         ),
-        answer: (ticked) =>
+        answer: (ticked, beside, own) =>
           Effect.sync(() => {
             if (state.open !== "asking") return state.open;
-            answers.push(ticked);
+            if (state.onlySignIns && own === false) return "unchanged" as const;
+            answers.push(ticked, ...(ticked === "everything" ? (beside ?? []) : []));
+            if (own === false) answers.push("from another device");
             state.open = "answered";
             return "done" as const;
           }),
+        signInsCopied: (failed) => Effect.sync(() => answers.push(failed ?? "copied") === 1),
       },
       diagnostics: Effect.succeed({
         platform: { os: "linux", release: "6.8", arch: "x64", runtime: "node" },
@@ -244,6 +265,167 @@ describe("the import record", () => {
         expect(yield* answerBy("start_fresh")).toEqual([{ groups: [], profiles: [] }]);
       }),
   );
+
+  // Explore's sign-ins are the person's live accounts on the core's own
+  // computer (contract writes.ts, `ImportAnswer`).
+  describe("Explore's sign-ins", () => {
+    const signIns = (computer: string, more: object = {}, onlySignIns?: true) =>
+      harness({
+        open: "asking",
+        ...(onlySignIns === undefined ? {} : { onlySignIns }),
+        computer,
+        question: {
+          groups: [
+            {
+              group: "explore_sign_ins",
+              changes: [],
+              left: [],
+              signIns: { state: "waiting", sites: [], from: "/old", keep: ["vimeo.com"] },
+            },
+          ],
+          profiles: [],
+          left: [],
+          second: true,
+          ...more,
+        },
+      });
+    const bring = (r: Obj) =>
+      (r["actions"] as ReadonlyArray<Obj>).find((a) => a["code"] === "bring_over_everything")?.[
+        "call"
+      ]["batch"][0]["patch"] as Obj;
+
+    it.effect(
+      "are decided on the core's own computer only: Bring over everything names them, and an answer from another device says it is one, while naming them alone there is refused with the command to run here",
+      () =>
+        Effect.gen(function* () {
+          const here = yield* signIns("d");
+          const everything = bring(yield* here.call("get", { ref: { _tag: "import" } }));
+          expect(everything).toEqual({ everything: true, groups: ["explore_sign_ins"] });
+          yield* here.answer(everything);
+          expect(here.answers).toEqual(["everything", "explore_sign_ins"]);
+
+          const there = yield* signIns("another");
+          const refused = yield* there.answer({ groups: ["explore_sign_ins"], profiles: [] });
+          expect(refused["results"][0]).toMatchObject({
+            outcome: "refused",
+            skipped: [
+              {
+                code: "this_device_only",
+                params: { command: "arroxy import bring --group explore_sign_ins" },
+              },
+            ],
+          });
+          expect(there.answers).toEqual([]);
+          yield* there.answer(everything);
+          expect(there.answers).toEqual(["everything", "explore_sign_ins", "from another device"]);
+        }),
+    );
+
+    it.effect(
+      "asked about alone, offer another device no answer it can't give, in the notice as in the question",
+      () =>
+        Effect.gen(function* () {
+          const answers = (computer: string, signIns: true | "only") =>
+            Effect.gen(function* () {
+              const downloads = { state: "offered", finished: 1, unfinished: 0, unreadable: 0 };
+              const h = yield* harness({
+                open: "asking",
+                computer,
+                notices: [
+                  {
+                    id: "old_data",
+                    code: "old_data_asks",
+                    params: {},
+                    at: 1,
+                    importAsk: { second: true, signIns },
+                  },
+                ],
+                question: {
+                  groups: [
+                    ...(signIns === "only"
+                      ? []
+                      : [{ group: "old_downloads", changes: [], left: [], downloads } as const]),
+                    {
+                      group: "explore_sign_ins",
+                      changes: [],
+                      left: [],
+                      signIns: { state: "offered", sites: [] },
+                    },
+                  ],
+                  profiles: [],
+                  left: [],
+                  second: true,
+                } as ImportQuestion,
+              });
+              const codes = (r: Obj) => r["actions"].map((a: Obj) => a["code"]) as Array<string>;
+              return {
+                question: codes(yield* h.call("get", { ref: { _tag: "import" } })),
+                notice: codes((yield* h.call("get", { ref: { _tag: "queue" } }))["notices"][0]),
+              };
+            });
+          const both = ["bring_over_everything", "leave_behind"];
+          const every = { question: both, notice: ["preview_import", ...both] };
+          expect(yield* answers("d", "only")).toEqual(every);
+          expect(yield* answers("another", true)).toEqual(every);
+          expect(yield* answers("another", "only")).toEqual({
+            question: [],
+            notice: ["preview_import"],
+          });
+        }),
+    );
+
+    it.effect(
+      "tell only the core's own computer where the old ones are, and take only its word that they were copied, once",
+      () =>
+        Effect.gen(function* () {
+          const group = (r: Obj) => r["groups"][0]["signIns"] as Obj;
+          const here = yield* signIns("d", { answered: true });
+          const record = yield* here.call("get", { ref: { _tag: "import" } });
+          expect(group(record)).toMatchObject({ from: "/old", keep: ["vimeo.com"] });
+          expect(record["actions"]).toEqual([]);
+          const outcome = (r: Obj) => r["results"][0]["outcome"] as string;
+          expect(outcome(yield* here.answer({ signIns: { copied: true } }))).toBe("changed");
+          expect(outcome(yield* here.answer({ signIns: { copied: true } }))).toBe("unchanged");
+
+          const there = yield* signIns("another", { answered: true });
+          expect(group(yield* there.call("get", { ref: { _tag: "import" } }))).toEqual({
+            state: "waiting",
+            sites: [],
+          });
+          expect(outcome(yield* there.answer({ signIns: { copied: true } }))).toBe("refused");
+          expect(there.answers).toEqual([]);
+        }),
+    );
+
+    it.effect(
+      "asked about alone, aren't brought by Bring over everything from another device, which names the command to run on this computer",
+      () =>
+        Effect.gen(function* () {
+          const there = yield* signIns("another", {}, true);
+          const r = yield* there.answer({ everything: true, groups: ["explore_sign_ins"] });
+          expect(r["results"][0]).toMatchObject({
+            outcome: "refused",
+            skipped: [
+              {
+                code: "this_device_only",
+                params: { command: "arroxy import bring --group explore_sign_ins" },
+              },
+            ],
+          });
+        }),
+    );
+
+    it.effect("asked about again, are declined with Leave it behind in place of Start fresh", () =>
+      Effect.gen(function* () {
+        const h = yield* signIns("d");
+        const r = yield* h.call("get", { ref: { _tag: "import" } });
+        expect((r["actions"] as ReadonlyArray<Obj>).map((a) => a["code"])).toEqual([
+          "bring_over_everything",
+          "leave_behind",
+        ]);
+      }),
+    );
+  });
 
   it.effect(
     "an answer with no question open is not found, a dry run answers nothing, and one with a revision answers nothing",

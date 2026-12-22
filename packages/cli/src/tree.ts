@@ -28,7 +28,7 @@ import { coreStopped, dataFolder } from "./core.ts";
 import { Core, refused } from "./fixed.ts";
 import { feedbackSend, feedbackText, noAddress } from "./feedback.ts";
 import { askCommand, voteFeature, voteLanguage, voteText } from "./vote.ts";
-import { importBring, importText, noQuestion } from "./import.ts";
+import { importBring, importedParts, importText, noQuestion } from "./import.ts";
 import { goBackText, noWayBack } from "./go-back.ts";
 import { notesText } from "./notes.ts";
 import { exitOf, notFound, reportAdded, settle, timeoutFlag } from "./follow.ts";
@@ -2250,10 +2250,12 @@ const recordText = (
         lines.push(...updateLines(update, "update_how", w, false).map((l) => `    ${l}`));
       // What the upgrade from old Arroxy brought over, under its notice.
       const imported = (notice["params"] as Obj | undefined)?.["imported"];
-      if (typeof imported === "object" && imported !== null)
-        lines.push(
-          ...w.imported(imported as Parameters<Wording["imported"]>[0]).map((l) => `    ${l}`),
-        );
+      if (typeof imported === "object" && imported !== null) {
+        const report = imported as Parameters<Wording["imported"]>[0];
+        // The second question brought no settings, so only its two groups tell.
+        const said = notice["code"] === "old_data_came" ? [] : w.imported(report);
+        lines.push(...[...said, ...importedParts(report, w)].map((l) => `    ${l}`));
+      }
     }
   // The queue's: each tool Arroxy runs, with the version that runs, its
   // state and the newest listed when that isn't it, or the user's own

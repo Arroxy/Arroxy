@@ -14,6 +14,7 @@ import { makeHub } from "../src/hub.ts";
 import {
   ANSWER_WRITE_LIMIT,
   apply,
+  exploreWasOff,
   findOldArroxy,
   IMPORT_LIMIT,
   oldArroxyQuestion,
@@ -848,6 +849,35 @@ it.effect(
     }),
 );
 
+it.effect(
+  "whether Explore was turned off there is read from its settings, no where they can't be",
+  () =>
+    Effect.gen(function* () {
+      const off = (content: Parameters<typeof oldFolder>[0]) =>
+        Effect.flatMap(oldFolder(content), (old) => exploreWasOff(dataFolderFiles, old));
+      const set = (exploreEnabled: boolean) =>
+        edited("settings-0.7.4-changed.json", (f) => Object.assign(f.common, { exploreEnabled }));
+      expect(yield* off(set(false))).toBe(true);
+      expect(yield* off(set(true))).toBe(false);
+      expect(yield* off('{"common": {')).toBe(false);
+      expect(yield* off({ folder: true })).toBe(false);
+    }),
+);
+
+it("Explore turned off there is named among what stays behind, and only then", () => {
+  const left = (explore: object) =>
+    translate({
+      read: {
+        _tag: "text",
+        text: edited("settings-0.7.4-changed.json", (f) => Object.assign(f.common, explore)),
+      },
+      ...mac,
+    }).left.map((l) => l.code);
+  expect(left({ exploreEnabled: false })).toContain("explore_hidden");
+  expect(left({ exploreEnabled: true })).not.toContain("explore_hidden");
+  expect(left({})).not.toContain("explore_hidden");
+});
+
 it("old download folders inside old Arroxy's own folder aren't kept", () => {
   const text = edited("settings-0.7.4-untouched.json", (f) => {
     f.common.defaultOutputDir = "/Users/ann/Library/Application Support/arroxy/Downloads";
@@ -1293,7 +1323,11 @@ it.effect(
       );
       expect(seen).toMatchObject({
         state: "asking",
-        updated: { code: "updated_asks", params: { version: "1.0.0" }, importAsk: true },
+        updated: {
+          code: "updated_asks",
+          params: { version: "1.0.0" },
+          importAsk: { second: false, signIns: false },
+        },
         usageReports: undefined,
         profiles: [],
         row: { told_version: PREDECESSOR, first_day: "2026-09-14", last_day: "2026-11-02" },
@@ -1888,7 +1922,10 @@ it.effect("dismissing first start while the import's question is open leaves the
       }),
     );
     expect(seen.open?.params).toEqual({ steps: ["import"], asks: [], folders: expect.anything() });
-    expect(seen.updated).toMatchObject({ code: "updated_asks", importAsk: true });
+    expect(seen.updated).toMatchObject({
+      code: "updated_asks",
+      importAsk: { second: false, signIns: false },
+    });
     expect(seen.welcome).toBeUndefined();
   }),
 );
@@ -1901,7 +1938,10 @@ it.effect("a restart before the answer still asks, and Dismiss doesn't end the q
     const again = yield* onCore(dir, old, (c) =>
       Effect.all({ state: c.host.importState, updated: c.updated }),
     );
-    expect(again).toMatchObject({ state: "asking", updated: { importAsk: true } });
+    expect(again).toMatchObject({
+      state: "asking",
+      updated: { importAsk: { second: false, signIns: false } },
+    });
   }),
 );
 

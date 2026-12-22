@@ -88,6 +88,11 @@ export const actionHelp: {
     restore_encoder: "Give one of Convert's encoders back Arroxy's numbers",
     install_tool: "Install the tool with this computer's package manager",
     start_fresh: "Bring nothing over from old Arroxy",
+    leave_behind: "Leave behind what old Arroxy still holds",
+  },
+  import: {
+    bring_over_everything: "Bring everything over, sign-ins made in Explore included",
+    leave_behind: "Leave behind what old Arroxy still holds",
   },
   device: {
     dismiss: "Dismiss one of its notices",

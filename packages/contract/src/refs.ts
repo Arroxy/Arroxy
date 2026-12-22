@@ -465,8 +465,10 @@ export const FeedbackOne = tagged("feedback", {});
 export const VoteOne = tagged("vote", {});
 // What old Arroxy's settings and profiles would become in this core, read
 // from its file as it is when asked, and the one write that answers which
-// of them come over.  `get` shows it while the question is open, absent
-// otherwise; `edit` answers it, once.  Never found or removed.
+// of them come over.  `get` shows it while the question is open, and after
+// the answer as long as it covered old downloads or Explore's sign-ins, with
+// how each went; absent otherwise.  `edit` answers it, once.  Never found,
+// watched or removed.
 export const ImportOne = tagged("import", {});
 // How to go back to old Arroxy from this install, step by step: only `get`
 // takes it, absent unless this core's database was built beside old

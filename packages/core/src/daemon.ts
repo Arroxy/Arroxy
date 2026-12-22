@@ -869,6 +869,7 @@ export const runDaemon = (
           state: host.importState,
           question: host.importQuestion,
           answer: host.answerImport,
+          signInsCopied: host.signInsCopied,
         },
         diagnostics: host.diagnostics,
         ...(host.feedback === undefined ? {} : { feedback: host.feedback }),
@@ -905,6 +906,7 @@ export const runDaemon = (
       yield* Effect.forkIn(library.runChecks, core);
       yield* Effect.forkIn(tasks.followLibrary, core);
       yield* Effect.forkIn(tasks.removeFinished, core);
+      yield* Effect.forkIn(Effect.andThen(host.lookForOldData, host.bringOldData), core);
       yield* tasks.resumeAll.pipe(
         Effect.catchCause((c) => log("resume_failed", { cause: String(c) })),
       );

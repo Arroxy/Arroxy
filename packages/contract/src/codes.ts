@@ -754,6 +754,7 @@ export const ImportLeft = enumOf("ImportLeft", {
   inside_old_folder: "A file inside old Arroxy's folder",
   refused: "A setting Arroxy refused",
   kept_yours: "One you had already changed here, which stays as you set it",
+  explore_hidden: "Explore turned off: it always shows here",
 });
 export const ImportFailed = enumOf("ImportFailed", {
   permission: "Arroxy isn't allowed to read old Arroxy's settings",
@@ -773,6 +774,55 @@ export const ImportLeftLine = struct({
   setting: opt(OwnText),
   reason: opt(OwnText),
 });
+// The two groups of the import that hold what the person made rather than
+// what they set: old downloads and Explore's sign-ins.  Each is offered
+// only where old Arroxy left some, and comes over after the answer, so each
+// says how far it is.
+export const ImportState = enumOf("ImportState", {
+  offered: "Waits for the answer",
+  left: "Not picked, so it stays in old Arroxy's folder",
+  waiting: "Coming over",
+  done: "Came over",
+  failed: "Couldn't come over",
+});
+// `finished`, `unfinished` (failed ones too) and `unreadable`: the old
+// list's rows by what becomes of them.  `came`, once some have: how many
+// are here, `missing` those of the finished whose file isn't where it was.
+// Of each group, `failed` says why it couldn't come over, or while it is
+// `waiting`, why the last try didn't.
+export const ImportDownloads = struct({
+  state: ImportState,
+  finished: Schema.Int,
+  unfinished: Schema.Int,
+  unreadable: Schema.Int,
+  came: opt(struct({ finished: Schema.Int, unfinished: Schema.Int, missing: Schema.Int })),
+  failed: opt(ImportFailed),
+});
+// `sites`: each site old Explore was signed in to and what becomes of it,
+// by name only, never a cookie; `others`: it held cookies of sites Arroxy
+// knows no sign-in for, which are never named.  `from`, old Arroxy's folder,
+// and `keep`, the hosts whose cookies stay as they are here, are for the
+// desktop app, which copies the sign-ins: there only while `waiting`, and
+// only for a session on the core's own computer.
+export const ImportSignIns = struct({
+  state: ImportState,
+  sites: arr(
+    struct({
+      site: OwnText,
+      state: enumOf("ImportSiteState", {
+        brings: "Its sign-in can come over",
+        ended: "Its sign-in had already ended",
+        kept_yours: "Already signed in here, which stays",
+        came: "Signed in here now",
+        again: "Needs signing in again",
+      }),
+    }),
+  ),
+  others: opt(Yes),
+  from: opt(OwnText),
+  keep: opt(arr(OwnText)),
+  failed: opt(ImportFailed),
+});
 export const Imported = struct({
   came: struct({
     settings: Schema.Int,
@@ -782,6 +832,9 @@ export const Imported = struct({
   }),
   left: arr(ImportLeftLine),
   failed: opt(ImportFailed),
+  // What was made there, where the answer covered it, as it is now.
+  downloads: opt(ImportDownloads),
+  signIns: opt(ImportSignIns),
 });
 // The import's groups of settings, which its question ticks one by one.
 export const ImportGroup = enumOf("ImportGroup", {
@@ -790,6 +843,8 @@ export const ImportGroup = enumOf("ImportGroup", {
   preferences: "Look, language, shortcut, clipboard, tray and finished downloads",
   sign_in: "Where sign-ins come from: a cookies file or a browser",
   tools: "Your own yt-dlp and FFmpeg",
+  old_downloads: "Your downloads: the finished ones, and the others paused",
+  explore_sign_ins: "Sign-ins you made in Explore",
 });
 // The steps of first start a device's window walks through, in the order
 // the `welcome` notice lists them; the window adds the last, Done.
@@ -1394,6 +1449,18 @@ export const notices = {
     "Arroxy {version} is installed. Your settings and profiles from your earlier Arroxy haven't come over: choose what comes over, or start fresh",
     { version: OwnText },
   ), // actions release_notes, preview_import, bring_over_everything, start_fresh
+  // The core's record: the import's second question, for a person who
+  // answered the first in a release that couldn't bring over their old
+  // downloads or Explore's sign-ins; it lists only those (ImportRecord,
+  // `second`).
+  old_data_asks: c(
+    "update",
+    "Arroxy can now bring over more from your earlier Arroxy: choose what comes over, or leave it behind",
+  ), // actions preview_import, bring_over_everything, leave_behind
+  // Once the second question is answered: what became of each, until dismissed.
+  old_data_came: c("update", "From your earlier Arroxy", {
+    imported: Imported.strict,
+  }), // action dismiss
   // The core's record: Arroxy `version`, newer than the `current` one that
   // runs, is offered, until a client dismisses it; its actions are the
   // update's (the queue's `update`, `cancel_update`, `restart_to_update`)
@@ -1879,8 +1946,10 @@ export const actions = {
   preview_import: a("Choose what comes over from old Arroxy"),
   start_fresh: a("Start fresh"),
   // The import's answer that ticks every group and profile old Arroxy's file
-  // has when it comes.
+  // has when it comes, Explore's sign-ins named beside it where offered.
   bring_over_everything: a("Bring over everything"),
+  // Start fresh's answer to the second question, which changes nothing here.
+  leave_behind: a("Leave it behind"),
   // Where old Arroxy read a browser's sign-ins, the import brought that
   // browser over but no site reads it until the user picks which:
   // a client shows where it sets a site's sign-in mode to `browser`.
@@ -2128,6 +2197,7 @@ export const actionOn = {
   preview_import: ["queue_notice"],
   start_fresh: ["queue_notice", "import"],
   bring_over_everything: ["queue_notice", "import"],
+  leave_behind: ["queue_notice", "import"],
   choose_sites: ["queue_notice"],
   use_browser: ["setting", "signin"],
   use_browser_profile: ["setting", "signin"],

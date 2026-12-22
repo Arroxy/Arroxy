@@ -38,6 +38,7 @@ import {
   goBack as goBackTable,
   ifStopped,
   ignored,
+  type ImportFailed,
   notices,
   ownComputerOnly,
   problems as problemCodes,
@@ -140,6 +141,7 @@ import type { FoundTool } from "./found-tools.ts";
 import type { InstallCommand } from "./install-commands.ts";
 import { type Audience, isPersonsClient } from "./asks.ts";
 import type { HostNotice, ImportQuestion, ImportTicked, SetupLine } from "./host.ts";
+import { SIGN_INS } from "./old-data.ts";
 import type { GoBackStep } from "./go-back.ts";
 import type { ReleaseNotes } from "./release-notes.ts";
 import { makeVotes, type Votes } from "./votes.ts";
@@ -476,7 +478,12 @@ export const makeFront = (deps: {
   readonly upgradeImport?: {
     readonly state: Effect.Effect<"not_asked" | "asking" | "answered">;
     readonly question: Effect.Effect<ImportQuestion | undefined>;
-    readonly answer: (ticked: ImportTicked) => Effect.Effect<"not_asked" | "answered" | "done">;
+    readonly answer: (
+      ticked: ImportTicked,
+      beside?: ReadonlyArray<string>,
+      own?: boolean,
+    ) => Effect.Effect<"not_asked" | "answered" | "unchanged" | "done">;
+    readonly signInsCopied: (failed?: typeof ImportFailed.strict.Type) => Effect.Effect<boolean>;
   };
   // The newer Arroxy Host's update check found, and how this install takes it.
   readonly update: () => AppUpdate | undefined;
@@ -730,19 +737,39 @@ export const makeFront = (deps: {
     code: "preview_import",
     message: actions.preview_import.message,
   });
-  const bringOverEverythingAction = () => ({
+  // `signIns`: the question lists Explore's sign-ins, which everything
+  // brings only when they are named beside it.
+  const bringOverEverythingAction = (signIns: boolean) => ({
     code: "bring_over_everything",
     message: actions.bring_over_everything.message,
-    call: { _tag: "edit", batch: [{ ref: { _tag: "import" }, patch: { everything: true } }] },
-  });
-  const startFreshAction = () => ({
-    code: "start_fresh",
-    message: actions.start_fresh.message,
     call: {
       _tag: "edit",
-      batch: [{ ref: { _tag: "import" }, patch: { groups: [], profiles: [] } }],
+      batch: [
+        {
+          ref: { _tag: "import" },
+          patch: { everything: true, ...(signIns ? { groups: [SIGN_INS] } : {}) },
+        },
+      ],
     },
   });
+  // Nothing ticked: Start fresh, or to the second question Leave it behind.
+  const bringNothingAction = (second: boolean) => {
+    const code = second ? "leave_behind" : "start_fresh";
+    return {
+      code,
+      message: actions[code].message,
+      call: {
+        _tag: "edit",
+        batch: [{ ref: { _tag: "import" }, patch: { groups: [], profiles: [] } }],
+      },
+    };
+  };
+  // The answers this device may give in one step: none to a question about
+  // Explore's sign-ins alone (`only`), which the core's own computer decides.
+  const importAnswers = (second: boolean, signIns: boolean | "only", own: boolean) =>
+    signIns === "only" && !own
+      ? []
+      : [bringOverEverythingAction(signIns !== false), bringNothingAction(second)];
   // Choose sites: a browser whose sign-ins came over and no site
   // reads yet; only a client can open its Sign-ins, so it has no call.
   const chooseSitesAction = (params: { readonly browser: string }) => ({
@@ -772,8 +799,9 @@ export const makeFront = (deps: {
     message: english(actions.star_on_github.message, { page }),
     call: dismissCall(starred),
   });
-  // Host's notices as the core's record carries them.
-  const noticeView = (n: HostNotice, revision: string) => ({
+  // Host's notices as the core's record carries them to a device, the
+  // core's own computer or not (`own`).
+  const noticeView = (n: HostNotice, revision: string, own: boolean) => ({
     id: n.id,
     code: n.code,
     ...(Object.keys(n.params).length === 0 ? {} : { params: n.params }),
@@ -795,9 +823,9 @@ export const makeFront = (deps: {
               ? []
               : updateActions(u, deps.updateState?.() ?? offeredState, revision))(deps.update())
         : []),
-      ...(n.importAsk === true
-        ? [previewImportAction(), bringOverEverythingAction(), startFreshAction()]
-        : []),
+      ...(n.importAsk === undefined
+        ? []
+        : [previewImportAction(), ...importAnswers(n.importAsk.second, n.importAsk.signIns, own)]),
       ...(n.firstStartAsk === undefined ? [] : firstStartActions(n.firstStartAsk)),
       ...(n.chooseSites === undefined ? [] : [chooseSitesAction(n.chooseSites)]),
       ...(n.usageReports === "ask"
@@ -876,8 +904,9 @@ export const makeFront = (deps: {
         deps.notices(audienceOf(session)),
         Effect.succeed(settings.ownToolActions(deps.found(), deps.installs())),
         deps.encoderNumbers ?? Effect.succeed([] as EncoderNumbers),
+        Effect.map(settings.thisDevice, (d) => d === session.device),
       ]),
-      ([q, told, found, numbers]) => {
+      ([q, told, found, numbers, own]) => {
         const enc = deps.encoders === undefined ? undefined : encoderView(numbers, q.revision);
         const need = needsYou(q, told);
         return {
@@ -903,7 +932,7 @@ export const makeFront = (deps: {
                 );
               })
               .map((n) => {
-                const v = noticeView(n, q.revision);
+                const v = noticeView(n, q.revision, own);
                 const install = found.filter(
                   (a) => a.code === "install_tool" && a.params.tool === n.tool,
                 );
@@ -1502,19 +1531,42 @@ export const makeFront = (deps: {
     );
 
   // The import's question while it is open: what old Arroxy's file brings
-  // now, read on each `get`, and Start fresh; absent otherwise.  Its
+  // now, read on each `get`, and its answers; once answered, how old
+  // downloads and Explore's sign-ins went; absent otherwise.  Its
   // revision is its content's hash, though an answer carries none: it is
   // read against the file as it is when it comes.
-  const importRecord = Effect.gen(function* () {
-    const q = yield* deps.upgradeImport?.question ?? Effect.succeed(undefined);
-    if (q === undefined) return absent({ _tag: "import" }, "import");
+  const importRecord = Effect.fnUntraced(function* (session: Session) {
+    const all = yield* deps.upgradeImport?.question ?? Effect.succeed(undefined);
+    if (all === undefined) return absent({ _tag: "import" }, "import");
+    // Where old Arroxy's cookies are is for this computer alone.
+    const own = session.device === (yield* settings.thisDevice);
+    const q = own
+      ? all
+      : {
+          ...all,
+          groups: all.groups.map((g) => {
+            if (g.signIns === undefined) return g;
+            const { from: _, keep: __, ...signIns } = g.signIns;
+            return { ...g, signIns };
+          }),
+        };
     return {
       _tag: "import",
       ref: { _tag: "import" },
       revision: createHash("sha256").update(JSON.stringify(q)).digest("hex").slice(0, 16),
-      message: actions.preview_import.message,
+      message: q.answered === true ? notices.old_data_came.message : actions.preview_import.message,
       notices: [],
-      actions: [bringOverEverythingAction(), startFreshAction()],
+      actions:
+        q.answered === true
+          ? []
+          : importAnswers(
+              q.second === true,
+              q.groups.some((g) => g.group === SIGN_INS) &&
+                (q.second !== true ||
+                  q.groups.some((g) => g.downloads?.state === "offered") ||
+                  "only"),
+              own,
+            ),
       ...q,
       // The language old Arroxy had, where this build has no words for it,
       // as a device's record names it (votes.ts), and whether a vote for it went.
@@ -1613,7 +1665,7 @@ export const makeFront = (deps: {
     if (tag === "feedback")
       return Effect.map(feedbackRecord(session), (r) => r ?? absent(ref, "feedback"));
     if (tag === "vote") return Effect.map(voteRecord, (r) => r ?? absent(ref, "vote"));
-    if (tag === "import") return importRecord;
+    if (tag === "import") return importRecord(session);
     if (tag === "rollback") return goBackRecord;
     if (tag === "notes") return notesRecord(ref);
     if (tag === "schema") return Effect.sync(schemaRecord);
@@ -2335,15 +2387,15 @@ export const makeFront = (deps: {
   // revision, since it is read against the file as it is when it comes.
   // What it wrote reaches the modules that read settings as a settings
   // write's does, since it may write any of them.
-  const importItem = (item: Item, dryRun: boolean) =>
+  const importItem = (item: Item, dryRun: boolean, own: boolean) =>
     Effect.gen(function* () {
       const ref = item.ref;
-      const outcome = (o: "not_asked" | "answered" | "done" | "asking") =>
-        o === "done" || o === "asking"
+      const outcome = (o: "not_asked" | "answered" | "unchanged" | "done" | "asking") =>
+        o === "done" || o === "asking" || o === "unchanged"
           ? {
               ref,
-              outcome: "changed",
-              changed: [["groups"], ["profiles"]],
+              outcome: o === "unchanged" ? o : "changed",
+              changed: o === "unchanged" ? [] : [["groups"], ["profiles"]],
               skipped: [],
               reach: noReach,
               notices: [],
@@ -2368,20 +2420,61 @@ export const makeFront = (deps: {
             skipped: [skipEntry("not_built", {}, ["revision"], 1, ref)],
           },
         };
-      const state = answering === undefined ? "not_asked" : yield* answering.state;
-      if (answering === undefined || state !== "asking" || dryRun)
-        return { report: outcome(state) };
       const answer = item.patch as {
         readonly groups?: ReadonlyArray<string>;
         readonly profiles?: ReadonlyArray<string>;
         readonly everything?: true;
+        readonly signIns?: {
+          readonly copied?: true;
+          readonly failed?: typeof ImportFailed.strict.Type;
+        };
       };
+      // Explore's sign-ins are this computer's: another device neither
+      // takes them nor says they were copied.
+      const elsewhere = (args: ReadonlyArray<string>) => ({
+        report: {
+          ...outcome("not_asked"),
+          skipped: [
+            skipEntry("this_device_only", { command: commandLine(args) }, ["groups"], 1, ref),
+          ],
+        },
+      });
+      const { signIns } = answer;
+      if (signIns !== undefined) {
+        if (!own) return elsewhere(["arroxy", "import", "show"]);
+        const changed =
+          answering !== undefined &&
+          !dryRun &&
+          (yield* answering.signInsCopied(
+            signIns.copied === true ? undefined : (signIns.failed ?? "error"),
+          ));
+        return {
+          report: {
+            ...outcome("done"),
+            outcome: changed ? "changed" : "unchanged",
+            changed: changed ? [["signIns"]] : [],
+          },
+        };
+      }
+      const state = answering === undefined ? "not_asked" : yield* answering.state;
+      const named = answer.groups ?? [];
+      const bringHere = [
+        "arroxy",
+        "import",
+        "bring",
+        ...named.flatMap((g) => ["--group", g]),
+        ...(answer.profiles ?? []).flatMap((p) => ["--profile", p]),
+      ];
+      if (state === "asking" && !own && named.includes(SIGN_INS) && answer.everything !== true)
+        return elsewhere(bringHere);
+      if (answering === undefined || state !== "asking" || dryRun)
+        return { report: outcome(state) };
       // Everything: each group and profile old Arroxy's file has as the
       // answer reads it, which Host's answer resolves.
       const ticked: ImportTicked =
         answer.everything === true
           ? "everything"
-          : { groups: answer.groups ?? [], profiles: answer.profiles ?? [] };
+          : { groups: named, profiles: answer.profiles ?? [] };
       // Every task and sign-in is changing from before the answer commits
       // until the modules have taken what it wrote, as a settings write's;
       // the route and the sign-in source move only with their groups.
@@ -2413,8 +2506,18 @@ export const makeFront = (deps: {
           { type: "task" },
           hub.changing(
             { type: "signin" },
-            Effect.flatMap(answering.answer(ticked), (o) =>
-              Effect.as(o === "done" ? took : Effect.void, outcome(o)),
+            Effect.flatMap(answering.answer(ticked, named, own), (o) =>
+              Effect.as(
+                o === "done" ? took : Effect.void,
+                // All it asks about is decided on this computer alone.
+                o === "unchanged" && !own
+                  ? elsewhere(
+                      ticked === "everything"
+                        ? ["arroxy", "import", "bring", "--group", SIGN_INS]
+                        : ["arroxy", "import", "show"],
+                    ).report
+                  : outcome(o),
+              ),
             ),
           ),
         ) as Effect.Effect<Obj, unknown>,
@@ -3650,7 +3753,7 @@ export const makeFront = (deps: {
             continue;
           }
           if (x._tag === "import") {
-            const r = yield* importItem(x.item, dryRun);
+            const r = yield* importItem(x.item, dryRun, own);
             if (r.answer !== undefined) after.push({ n: results.length, run: r.answer });
             results.push({ ...r.report });
             continue;

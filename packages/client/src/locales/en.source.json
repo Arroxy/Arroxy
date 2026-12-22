@@ -606,6 +606,14 @@
       "text": "Arroxy {version} is installed. Your settings and profiles from your earlier Arroxy haven't come over: choose what comes over, or start fresh",
       "note": "Notice after an update from the earlier Arroxy, while the question of what comes over is unanswered. {version} is the version number. Ends with no full stop, like the other notices."
     },
+    "old_data_asks": {
+      "text": "Arroxy can now bring over more from your earlier Arroxy: choose what comes over, or leave it behind",
+      "note": "Notice for someone who already moved from the earlier Arroxy to this one, when an update adds what couldn't be brought over then: their old downloads list and the sign-ins made in Explore. It asks once. Ends with no full stop, like the other notices."
+    },
+    "old_data_came": {
+      "text": "From your earlier Arroxy",
+      "note": "Notice heading once the old downloads and sign-ins were asked for; lines under it say how each went. No full stop."
+    },
     "feedback_sent": {
       "text": "Thank you. Your report number is {report}",
       "note": "Confirmation after the person sends a feedback report. {report} is the report's reference number."
@@ -1514,6 +1522,10 @@
     "start_fresh": {
       "text": "Start fresh",
       "note": "Button on the same prompt that declines bringing over data from an older Arroxy and starts with nothing."
+    },
+    "leave_behind": {
+      "text": "Leave it behind",
+      "note": "Button answering the question whether to bring over old downloads and sign-ins from the earlier Arroxy: brings nothing and changes nothing here. 'It' is what the earlier version still holds."
     },
     "bring_over_everything": {
       "text": "Bring over everything",
@@ -3773,6 +3785,10 @@
       "kept_yours": {
         "text": "one you had already changed here, which stays as you set it",
         "note": "Item in a list of what was not carried over: a setting the person had already changed in the new version, so their newer choice stays. Fragment, lowercase."
+      },
+      "explore_hidden": {
+        "text": "Explore turned off (it always shows here)",
+        "note": "One item in a list of what did not come over from the earlier version: there the person could turn the Explore screen off, which this version has no switch for. Lowercase apart from the screen's name, no period."
       }
     },
     "ImportGroup": {
@@ -3795,6 +3811,14 @@
       "tools": {
         "text": "Your own yt-dlp and FFmpeg",
         "note": "Label of a group of settings in the import from the earlier version: the person's own copies of the yt-dlp and FFmpeg tools. Keep tool names."
+      },
+      "old_downloads": {
+        "text": "Your downloads: the finished ones, and the others paused",
+        "note": "Label of a group in the import from the earlier version: the list of downloads the person had there. Finished ones appear in Done; the others are added paused. Checkbox-style label."
+      },
+      "explore_sign_ins": {
+        "text": "Sign-ins you made in Explore",
+        "note": "Label of a group in the import from the earlier version: the sites the person signed in to in Explore, the app's built-in browser. Checkbox-style label. Explore is the name of a screen."
       }
     },
     "ImportFailed": {
@@ -6039,6 +6063,18 @@
         "text": "Nothing comes over until you answer: arroxy import bring --all brings everything below,\n--group and --profile bring only what they name, and arroxy import start-fresh brings nothing.",
         "note": "Two lines under the question of `arroxy import show`, indented by the program, saying how to answer it. Keep the command and flag names (arroxy import bring, --all, --group, --profile, arroxy import start-fresh) unchanged; the line break may move."
       },
+      "howToAnswerSecond": {
+        "text": "Nothing comes over until you answer: arroxy import bring --group brings what it names,\nand arroxy import leave-behind brings nothing. You are asked this once.",
+        "note": "Two lines under the question of `arroxy import show` when it is asked a second time, about old downloads and sign-ins only. Keep the command and flag names unchanged; the line break may move."
+      },
+      "signInsByName": {
+        "text": "--all leaves these out: add --group explore_sign_ins to bring them.",
+        "note": "Line under the old sign-ins in `arroxy import show`: `arroxy import bring --all` doesn't bring the sign-ins made in Explore unless this flag names them. Keep the flags unchanged."
+      },
+      "secondHeading": {
+        "text": "what you can bring (--group):",
+        "note": "Heading line of `arroxy import show` above the old downloads and sign-ins when the question is asked a second time. Keep the flag name --group unchanged."
+      },
       "cantRead": {
         "text": "Your earlier Arroxy's settings can't be read now: {reason}.",
         "note": "Line of `arroxy import show` when the earlier Arroxy's settings file could not be read. {reason} is a short phrase naming why, already in the user's language."
@@ -6071,6 +6107,10 @@
         "text": "Name what to bring with --group or --profile, or bring everything with --all; arroxy import start-fresh brings nothing",
         "note": "Error of `arroxy import bring` when it is given nothing to bring. Keep the flag and command names unchanged."
       },
+      "nameWhatSecond": {
+        "text": "Name what to bring with --group, or bring everything with --all; arroxy import leave-behind brings nothing",
+        "note": "Error of `arroxy import bring` when it is given nothing to bring and the question, asked a second time, is about old downloads and sign-ins only. Keep the flag and command names unchanged."
+      },
       "listsNo": {
         "text": "The question lists no {what}; arroxy import show lists what it has",
         "note": "Error of `arroxy import bring` when a group or profile it was given is not in the question. {what} is the list of the flags with the unknown values, such as \"--group x and --profile y\". Keep the command name unchanged."
@@ -6078,6 +6118,66 @@
       "answered": {
         "text": "Answered. arroxy queue show tells what came over.",
         "note": "Confirmation printed after `arroxy import bring` answered the question. Keep the command name unchanged."
+      },
+      "signInsNotNamed": {
+        "text": "Your sign-ins from Explore weren't included: arroxy import bring --group explore_sign_ins brings them.",
+        "note": "Line printed after `arroxy import bring --all` when the earlier Arroxy also held sign-ins made in Explore: --all leaves them out, and this command brings them. Keep the command unchanged."
+      },
+      "done": {
+        "text": "import: answered. What came from your earlier Arroxy:",
+        "note": "First line of `arroxy import show` once the question was answered, above how the old downloads and sign-ins went. It starts with the command's own label \"import:\"."
+      },
+      "second": {
+        "text": "import: bring over what stayed in your earlier Arroxy?",
+        "note": "First line of `arroxy import show` when the question is asked a second time, about old downloads and sign-ins only. It starts with the command's own label \"import:\"."
+      },
+      "downloadsFound": {
+        "text": "{finished, plural, one {# finished} other {# finished}}, {unfinished, plural, one {# unfinished, which comes over paused} other {# unfinished, which come over paused}}{unreadable, plural, =0 {} one {, # that can't be read} other {, # that can't be read}}",
+        "note": "Line under the old downloads in `arroxy import show`: how many downloads the earlier Arroxy's list holds. Each number is a count of downloads."
+      },
+      "downloadsCame": {
+        "text": "{finished, plural, one {# finished download} other {# finished downloads}} and {unfinished, plural, one {# paused} other {# paused}} came over{missing, plural, =0 {} one {; the file of # is no longer there} other {; the files of # are no longer there}}",
+        "note": "Line under the old downloads once they came over. {missing} counts finished downloads whose file is gone from the disk."
+      },
+      "sites": {
+        "text": "signed in to: {sites}",
+        "note": "Line under the old sign-ins in `arroxy import show`: the sites whose sign-in can come over. {sites} is a list of site names."
+      },
+      "sitesEnded": {
+        "text": "signed out already: {sites}",
+        "note": "Line under the old sign-ins in `arroxy import show`: sites whose old sign-in had ended, so nothing can come over. {sites} is a list of site names."
+      },
+      "sitesKept": {
+        "text": "already signed in here, which stays: {sites}",
+        "note": "Line under the old sign-ins: sites the person is already signed in to in this Arroxy, whose sign-in is left as it is. {sites} is a list of site names."
+      },
+      "sitesCame": {
+        "text": "signed in here now: {sites}",
+        "note": "Line under the old sign-ins once they came over. {sites} is a list of site names."
+      },
+      "sitesAgain": {
+        "text": "sign in again: {sites}",
+        "note": "Line under the old sign-ins once they came over: sites that no longer take the old sign-in. {sites} is a list of site names."
+      },
+      "sitesOthers": {
+        "text": "and cookies of sites Arroxy has no sign-in for",
+        "note": "Line under the old sign-ins in `arroxy import show`: the earlier Arroxy's browser also held cookies of other sites, which aren't named."
+      },
+      "partLeft": {
+        "text": "left behind, as you chose",
+        "note": "Line in `arroxy import show` under the old downloads or sign-ins the person chose not to bring."
+      },
+      "partWaiting": {
+        "text": "coming over now",
+        "note": "Line in `arroxy import show` under the old downloads or sign-ins while they are still being brought over."
+      },
+      "partUnread": {
+        "text": "can't be read now: {reason}",
+        "note": "Line in `arroxy import show` under the old downloads, while the question is open and the earlier Arroxy's list of them can't be read. {reason} is a short phrase naming why, already in the user's language."
+      },
+      "partFailed": {
+        "text": "couldn't come over: {reason}",
+        "note": "Line in `arroxy import show` under the old downloads or sign-ins. {reason} is a short phrase naming why, already in the user's language."
       },
       "own": {
         "text": "its downloads use its own {key}: {value}",

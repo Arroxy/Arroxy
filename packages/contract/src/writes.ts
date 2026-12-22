@@ -92,7 +92,7 @@ import {
   TaskMany,
   TaskOne,
 } from "./refs.ts";
-import { ImportGroup } from "./codes.ts";
+import { ImportFailed, ImportGroup } from "./codes.ts";
 import {
   ChoiceKey,
   type HotkeyRefusal,
@@ -1072,13 +1072,22 @@ export const ItemW = writable({}, { follow: FollowItem, unfollow: Yes });
 
 // The answer to the import's question (ImportRecord): the groups and the
 // old profiles, by their old ids, to bring over, or `everything`, every one
-// the file has, whatever the two lists say; none of them starts fresh.  Not a patch of a stored record
+// the file has, whatever the two lists say; none of them starts fresh.
+// Explore's sign-ins come over only where `groups` names them, beside
+// `everything` too, and only from the core's own computer
+// (`this_device_only`): an answer from another device, one that starts
+// fresh too, leaves them asked about.  Not a patch of a stored record
 // but one act, read against old Arroxy's file as it is when it comes, so a
 // group or profile the file no longer has brings nothing.
+//
+// `signIns` is no answer but the desktop app's word on how its copy of
+// Explore's sign-ins ended, while the record says they are `waiting`; sent
+// again after, it changes nothing.
 export const ImportAnswer = vstruct({
   groups: opt(arr(ImportGroup)),
   profiles: opt(arr(OwnText)),
   everything: opt(Yes),
+  signIns: opt(vstruct({ copied: opt(Yes), failed: opt(ImportFailed) })),
 });
 
 // Creating under a generated key: a profile, a profile group, or pairing a device.

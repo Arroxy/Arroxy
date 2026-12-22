@@ -90,10 +90,12 @@ import {
   noticePlaces,
   goBack,
   GoBackCode,
+  ImportDownloads,
   ImportFailed,
   ImportGroup,
   ImportLeft,
   ImportLeftLine,
+  ImportSignIns,
   Tried,
 } from "./codes.ts";
 import { Action, Failure, Hold, Notice, Wait } from "./outcomes.ts";
@@ -1658,6 +1660,13 @@ export const VoteRecord = record("vote", OwnText, VoteOne, {
 // absent where none is.  `left`:
 // what stays behind whatever is ticked.  `failed`: why old Arroxy's file
 // can't be read now, with nothing to tick; Start fresh still answers.
+// The groups `old_downloads` and `explore_sign_ins` have no `changes`: what
+// they bring is in `downloads` and `signIns`.  `unticked`: a client that
+// ticks for the person starts with this group off, as they had turned what
+// made it off.  `second`: the question asks
+// a person who answered it before those two could come over, and lists them
+// alone.  `answered`: nothing is asked any more; `groups` then holds those
+// two alone, as far as each is, so a client asks only while it is absent.
 export const ImportRecord = record("import", OwnText, ImportOne, {
   groups: arr(
     struct({
@@ -1680,6 +1689,9 @@ export const ImportRecord = record("import", OwnText, ImportOne, {
         }),
       ),
       left: arr(ImportLeftLine),
+      downloads: opt(ImportDownloads),
+      signIns: opt(ImportSignIns),
+      unticked: opt(Yes),
     }),
   ),
   profiles: arr(
@@ -1701,6 +1713,8 @@ export const ImportRecord = record("import", OwnText, ImportOne, {
   ),
   left: arr(ImportLeftLine),
   failed: opt(ImportFailed),
+  second: opt(Yes),
+  answered: opt(Yes),
 });
 
 // How to go back to old Arroxy from this install: its steps in order, as

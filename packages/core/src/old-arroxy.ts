@@ -25,17 +25,14 @@
 // this computer's device's when it comes over, and the sign-in source old Arroxy used,
 // cookies.txt or Browser, comes over.  What has no place is left behind
 // and named once on What's new, unless it belongs to old Arroxy's
-// interface: the queue, the history and Explore's sign-ins stay in the old
-// folder.  The diagnostics record keeps what came over as codes and
-// counts.  Old Arroxy's downloads don't count as had: a link pasted again
-// downloads once more, and the folders they went to are kept for a later
-// pass of the library.
+// interface.  The queue, the history and Explore's sign-ins are named as
+// left only by a core that can't bring them: they come over by themselves,
+// after the answer (old-data.ts).  The diagnostics record keeps what came
+// over as codes and counts.
 //
 // Why: library types still act for a user who changed nothing, and a
-// folder the user picked is theirs whatever the type; old Arroxy's queue
-// and history record no hashes and only sometimes an item's id, and
-// Explore's sign-ins sit in Electron's encrypted cookie file, which the
-// core never reads; and an upgraded user learns once what was left behind.
+// folder the user picked is theirs whatever the type; and an upgraded user
+// learns once what was left behind.
 //
 // The question groups the settings (`settingGroup`, `ImportGroup`) and
 // lists each old profile with something to bring, by its old id, which
@@ -1135,6 +1132,7 @@ export const translate = (input: {
   const first = day(common["firstHeartbeatDay"]);
   const last = day(common["lastHeartbeatDay"]);
   left.push({ code: "queue" }, { code: "history" }, { code: "explore_sign_ins" });
+  if (common["exploreEnabled"] === false) left.push({ code: "explore_hidden" });
   const seen = new Set<string>();
   return {
     writes: [...writes, ...profileWrites, ...placeWrites, ...removals],
@@ -1441,6 +1439,15 @@ export const picked = (t: Translated, pick: Ticked): Translated => {
 
 type Change = ImportQuestion["groups"][number]["changes"][number];
 
+// The groups of settings, in the order the question lists them.
+const groupOrder: ReadonlyArray<Group> = [
+  "downloads",
+  "network",
+  "preferences",
+  "sign_in",
+  "tools",
+];
+
 /** The import's question in the contract's terms (`ImportRecord`'s fields). */
 export const previewOf = (t: Translated): ImportQuestion => {
   const groups = new Map<Group, { changes: Array<Change>; left: Array<Left> }>();
@@ -1524,9 +1531,8 @@ export const previewOf = (t: Translated): ImportQuestion => {
   const shown = t.profiles.filter((p) => brought.has(p.id) || hidden.has(p.id) || p.key === lead);
   // A profile with nothing to bring names what it left among the rest.
   for (const p of t.profiles) if (!shown.includes(p)) left.push(...(profileLines.get(p.id) ?? []));
-  const order: ReadonlyArray<Group> = ["downloads", "network", "preferences", "sign_in", "tools"];
   return {
-    groups: order.flatMap((g) => {
+    groups: groupOrder.flatMap((g) => {
       const e = groups.get(g);
       return e === undefined || (e.changes.length === 0 && e.left.length === 0)
         ? []
@@ -1587,6 +1593,23 @@ const readSettings = (files: Pick<Files, "read">, file: string): Effect.Effect<R
             : "io";
       return Effect.succeed<Read>({ _tag: "unreadable", reason });
     }),
+  );
+
+/**
+ * Whether the person had turned Explore off in old Arroxy, whose folder is
+ * `place`; no where its settings can't be read or don't say.
+ */
+export const exploreWasOff = (files: Pick<Files, "read">, place: string): Effect.Effect<boolean> =>
+  readSettings(files, path.join(place, FILE)).pipe(
+    Effect.map((r) => {
+      if (r._tag !== "text") return false;
+      const enabled = Result.getOrUndefined(
+        Result.try((): unknown => obj(obj(JSON.parse(r.text))?.["common"])?.["exploreEnabled"]),
+      );
+      return enabled === false;
+    }),
+    Effect.timeoutOption(IMPORT_LIMIT),
+    Effect.map(Option.getOrElse(() => false)),
   );
 
 /**
@@ -1723,7 +1746,12 @@ export const oldArroxyQuestion = (o: {
     answer: (place, given, at) =>
       given !== "everything" && given.groups.length === 0 && given.profiles.length === 0
         ? Effect.succeed(
-            Effect.succeed({ report: { came: nothing, left: [] }, folders: [], brought: false }),
+            Effect.succeed({
+              report: { came: nothing, left: [] },
+              folders: [],
+              brought: false,
+              unticked: groupOrder,
+            }),
           )
         : Effect.map(read(place), (t): Effect.Effect<ImportAnswered, unknown> => {
             const failed = (why: Failed): Effect.Effect<ImportAnswered> =>
@@ -1731,6 +1759,7 @@ export const oldArroxyQuestion = (o: {
                 report: { came: nothing, left: [], failed: why },
                 folders: t.folders,
                 brought: false,
+                unticked: groupOrder,
               });
             if (t.failed !== undefined) return failed(t.failed);
             // Everything: each group and profile of the file this answer read.
