@@ -5159,6 +5159,7 @@ export const makeTasks = (
               FROM tasks_outputs WHERE task = ${id} AND epoch = (
                 SELECT max(epoch) FROM tasks_outputs WHERE task = ${id} AND epoch < ${before.epoch})`;
           }
+          // An older core's Download the rest stamp (lists.ts, `ListData.restAt`).
           yield* sql`
             UPDATE tasks_budgets SET rest_at = NULL
               WHERE add_key = (SELECT add_key FROM tasks_tasks WHERE id = ${id})
@@ -5464,7 +5465,7 @@ export const makeTasks = (
       if (step.kind !== "probe" || (a.want !== "paused" && t.want !== "paused")) return undefined;
       const own = t.rest_at ?? -1;
       return walkProbe(t, step)
-        ? Math.max(own, (yield* lists.restAtOf(step, a.key)) ?? -1)
+        ? Math.max(own, (yield* lists.restAtOf(step)) ?? -1)
         : own < 0
           ? undefined
           : own;
@@ -5544,12 +5545,7 @@ export const makeTasks = (
       const q = yield* queueRow;
       // A list of this walk asked Download the rest after its pause lists, so
       // the walk decides what it lists (`WalkStep.restAt`).
-      const [asked] = yield* sql<{ at: number | null }>`
-        SELECT max(b.rest_at) AS at FROM tasks_budgets b JOIN tasks_walked w
-          ON w.task = ${t.id} AND w.epoch = ${t.epoch} AND w.row = 'list'
-            AND w.list_site = b.list_site AND w.list_id = b.list_id
-        WHERE b.add_key = ${a.key}`;
-      const rest = Math.max(t.rest_at ?? -1, asked?.at ?? -1);
+      const rest = Math.max(t.rest_at ?? -1, (yield* lists.restAtOfWalk(t.id, t.epoch)) ?? -1);
       return {
         task: t.id,
         epoch: t.epoch,

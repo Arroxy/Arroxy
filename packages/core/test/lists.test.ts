@@ -1405,6 +1405,99 @@ it.effect.each(["its add's", "the list's own"] as const)(
     }),
 );
 
+// An older core kept Download the rest's stamp on the add's budget row for
+// the list (`tasks_budgets.rest_at`), not on the walk's row: a database it
+// left mid-walk still lists that list through the pause once a newer core
+// starts on it.
+it.effect(
+  "a walk whose Download the rest an older core stamped on the list's budget, under its add's pause, lists that list on through the pause once a core starts on its database, its other list still held",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id, key } = yield* h.add(linkOf("PL"));
+      const pl = header("PL");
+      const c = yield* h.probeOf(id);
+      // A tab and 120 items: the list stops at row 100, and the tab's own
+      // walk keeps the task going.
+      yield* walk(c, "PL", pl, [
+        [listRow("T", 1, { listKind: "tab", tab: "videos" }), ...items(2, 120)],
+      ]);
+      yield* h.until(id, (x) => notice(x, "kept_first") !== undefined);
+      yield* c.end(listed("PL", pl));
+      const [tab] = yield* h.library.entriesOf({ site: SITE, id: "PL" }, { isList: true });
+      yield* h.probeOf(id, tab!.id);
+      yield* h.tasks().writeAdd(key, { want: "paused" }, undefined, h.session, false);
+      yield* h.write(id, { rest: { sizeOk: true } });
+      // As the older core left it: the stamp on the budget row alone.
+      yield* h.sql`UPDATE tasks_budgets SET rest_at = (
+          SELECT json_extract(w.data, '$.restAt') FROM tasks_walked w
+          WHERE w.task = ${id} AND w.row = 'list' AND w.entry = '')
+        WHERE add_key = ${key} AND list_site = ${SITE} AND list_id = 'PL'`;
+      yield* h.sql`UPDATE tasks_walked SET data = json_remove(data, '$.restAt')
+        WHERE task = ${id} AND row = 'list'`;
+      yield* h.restart;
+      expect((yield* h.probeOf(id)).walk?.cursor).toBe("c1");
+      expect((yield* h.started).filter((x) => x.step.on === tab!.id)).toEqual([]);
+    }),
+);
+
+// Bug: two walks of one add that both list a list shared its Download the
+// rest, so asking it in one walk let the other list that list through the
+// add's pause too.
+it.effect(
+  "Download the rest of a list two links of one paste both walk lists it through the add's pause in the walk it was asked of alone, the other walk's listing of it held, and the other walk's end leaves it",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id, key } = yield* h.add(linkOf("A"), {
+        inputs: [linkOf("A"), linkOf("B")].map((url) => ({ _tag: "link", url })),
+      });
+      const [b] = yield* h.entryTasks(key, id);
+      const s = header("S");
+      // A lists S to its stop at row 100 and ends; B then walks S too, and
+      // is listing it when the add is paused.
+      const ca = yield* h.probeOf(id);
+      yield* walk(ca, "A", header("A"), [[listRow("S", 1)]]);
+      yield* ca.end(listed("A", header("A")));
+      const [sa] = yield* h.library.entriesOf({ site: SITE, id: "A" }, { isList: true });
+      const la = yield* h.probeOf(id, sa!.id);
+      yield* walk(la, "S", s, [items(1, 120)]);
+      yield* la.end(listed("S", s));
+      yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+      const cb = yield* h.probeOf(b!.id);
+      yield* walk(cb, "B", header("B"), [[listRow("S", 1)]]);
+      yield* cb.end(listed("B", header("B")));
+      const [sb] = yield* h.library.entriesOf({ site: SITE, id: "B" }, { isList: true });
+      const lb = yield* h.probeOf(b!.id, sb!.id);
+      yield* walk(lb, "S", s, [items(1, 10)]);
+      yield* h.tasks().writeAdd(key, { want: "paused" }, undefined, h.session, false);
+      expect(h.stopped).toContain(stepId(lb.step));
+      const bStarts = () =>
+        Effect.map(h.started, (all) => all.filter((x) => x.step.task === b!.id).length);
+      const before = yield* bStarts();
+      // Download the rest of S in A walks A again through the pause.
+      yield* h.write(id, { rest: { entry: sa!.id, sizeOk: true }, retry: true });
+      const again = yield* h.probeOf(id, undefined, 2);
+      // B's walk, readied again by its own pause and Resume, keeps S held.
+      const readyB = Effect.gen(function* () {
+        yield* h.write(b!.id, { want: "paused" });
+        yield* h.write(b!.id, { want: "go" });
+      });
+      yield* readyB;
+      expect(yield* bStarts()).toBe(before);
+      // Asked of B, S lists on in B, and still does once A's walk ends.
+      yield* h.write(b!.id, { rest: { entry: sb!.id, sizeOk: true } });
+      const listing = yield* h.probeOf(b!.id, sb!.id);
+      yield* walk(again, "A", header("A"), [[listRow("S", 1)]]);
+      yield* again.end(listed("A", header("A")));
+      const sa2 = yield* h.probeOf(id, sa!.id, 2);
+      yield* walk(sa2, "S", s, [items(1, 120)], true);
+      yield* sa2.end(listed("S", s));
+      yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+      expect(yield* walk(listing, "S", s, [items(1, 20)])).toEqual(["more"]);
+    }),
+);
+
 // An item's offer of sound alone, as an entry probe gets it.
 const heard = (id: string): SiteEnded<Probed> => {
   const p = itemProbed(id);

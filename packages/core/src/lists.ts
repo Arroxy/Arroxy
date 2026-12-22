@@ -543,7 +543,7 @@ export interface WalkStep {
   // ends, so a pause doesn't hold it (tasks.ts, "A paused list still
   // finishes").
   readonly answered?: true;
-  // When Download the rest was last asked of its list (`rest`), which passes
+  // When Download the rest was last asked of its list in this walk (`rest`), which passes
   // its add's pause asked before (tasks.ts, `pausedOf`).
   readonly restAt?: number;
   // An entry probe's place among its add's steps, its entry's own
@@ -721,6 +721,18 @@ interface ListData {
   readonly failed?: Failed;
   // A nested list the site says is gone: not walked, yet no failure to retry.
   readonly gone?: boolean;
+  // When the person last asked Download the rest of it of this walk
+  // (`rest`), until the walk's task ends: its listing and its rows' probes
+  // list through a pause asked before it (`WalkStep.restAt`), and no other
+  // walk of the add, which the person didn't ask, does.  An older core kept
+  // the stamp on the add's budget row for the list
+  // (`tasks_budgets.rest_at`), which every walk of the add reads, as that
+  // core did, until a walk that walks the list ends (tasks.ts, `end`).
+  readonly restAt?: number;
+  // On the task's own list's row: Download the rest asked of this walk of
+  // a list it has no row for yet, by the entry that leads to it, which
+  // stamps that list once the walk reaches it (`restsOf`).
+  readonly restsBelow?: { readonly [entry: string]: number };
   readonly bound?: number;
   // How many `list` intents its questions took in this epoch: the
   // contract's `looked`, which says what keeps it and what drops it.
@@ -1450,6 +1462,32 @@ export const makeLists = (deps: ListsDeps) => {
       (r) => r[0]!.n,
     );
   const listDataOf = (r: WalkedDb) => JSON.parse(r.data) as ListData;
+  // The Download the rest stamps of a walk (`ListData.restAt`), from its
+  // list rows `lists`: what a step reads, for the list it lists or whose
+  // row it probes (`site`, `id`) and the entry it reaches that by, the
+  // newest of that list's own, an older core's stamp for it on the add's
+  // budget row, and the walk's ask for that entry before it had a row
+  // (`ListData.restsBelow`); none when none was asked.
+  const restsOf = (add: string, lists: ReadonlyArray<WalkedDb>) =>
+    Effect.gen(function* () {
+      const asked = new Map<string, number>();
+      const ask = (k: string, at: number | undefined) => {
+        if (at !== undefined) asked.set(k, Math.max(at, asked.get(k) ?? at));
+      };
+      const below = lists.find((l) => l.entry === "");
+      const own = below === undefined ? {} : (listDataOf(below).restsBelow ?? {});
+      for (const l of lists) ask(`${l.list_site}\0${l.list_id}`, listDataOf(l).restAt);
+      if (lists.length > 0)
+        for (const r of yield* sql<{ site: string; id: string; at: number }>`
+          SELECT list_site AS site, list_id AS id, rest_at AS at FROM tasks_budgets
+          WHERE add_key = ${add} AND rest_at IS NOT NULL`)
+          ask(`${r.site}\0${r.id}`, r.at);
+      const of = (site: string, id: string, entry: string) => {
+        const at = Math.max(asked.get(`${site}\0${id}`) ?? -1, own[entry] ?? -1);
+        return at < 0 ? undefined : at;
+      };
+      return { of, newest: Math.max(-1, ...asked.values(), ...Object.values(own)) };
+    });
   // What a walked list's site calls its entries, by its kind and tab.  A
   // channel's own rows are its tabs and pages, never its videos: items.
   const entryWordOfList = (l: WalkedDb, data: ListData) =>
@@ -3067,16 +3105,12 @@ export const makeLists = (deps: ListsDeps) => {
       const asking = (yield* askingList(c)) ?? null;
       const lists = yield* listRowsOf(c.task, c.epoch);
       const near = yield* nearOf(c, lists);
-      // Each list's last Download the rest: its listing and its own rows'
-      // probes list through its add's pause, not the other lists of the
-      // walk, which the person didn't ask for.
-      const asked = new Map<string, number>();
-      for (const r of yield* sql<{ site: string; id: string; at: number }>`
-        SELECT list_site AS site, list_id AS id, rest_at AS at FROM tasks_budgets
-        WHERE add_key = ${c.add} AND rest_at IS NOT NULL`)
-        asked.set(`${r.site}\0${r.id}`, r.at);
-      const restAt = (site: string, id: string) => {
-        const at = asked.get(`${site}\0${id}`);
+      // Each list's last Download the rest of this walk: its listing and its
+      // own rows' probes list through its add's pause, not the other lists
+      // of the walk, which the person didn't ask for.
+      const rests = yield* restsOf(c.add, lists);
+      const restAt = (site: string, id: string, entry: string) => {
+        const at = rests.of(site, id, entry);
         return at === undefined ? {} : { restAt: at };
       };
       for (const l of lists)
@@ -3084,7 +3118,7 @@ export const makeLists = (deps: ListsDeps) => {
           steps.push({
             step: ref(l.entry),
             ...(asking !== null && sameRow(asking, l) ? { question: "opens" as const } : {}),
-            ...restAt(l.list_site, l.list_id),
+            ...restAt(l.list_site, l.list_id, l.entry),
           });
       if (c.probing) {
         const i = steps.findIndex((s) => s.step.on === undefined);
@@ -3107,7 +3141,7 @@ export const makeLists = (deps: ListsDeps) => {
           ...(r.state === "probing" && rowDataOf(r).answered === true
             ? { answered: true as const }
             : {}),
-          ...restAt(own.list_site, own.list_id),
+          ...restAt(own.list_site, own.list_id, r.entry),
         });
       }
       // Undecided: a row held for `reversed` or a question, one a paused
@@ -4627,16 +4661,21 @@ export const makeLists = (deps: ListsDeps) => {
     // in its question, for how a step readied on its own, after a hold or
     // by Try now, goes in its lane.
     readySteps: (c: WalkContext) => Effect.map(listSteps(c), (w) => w.steps),
-    // When Download the rest was last asked of the list `step` lists, or
-    // whose row it probes, for the add `add` (`WalkStep.restAt`).
-    restAtOf: (step: StepRef, add: string) =>
+    // When Download the rest was last asked, of `step`'s walk, of the list
+    // `step` lists, or whose row it probes (`WalkStep.restAt`).
+    restAtOf: (step: StepRef) =>
       Effect.gen(function* () {
         const s = yield* stepOf(step);
         if (s === undefined) return undefined;
-        const [b] = yield* sql<{ at: number | null }>`SELECT rest_at AS at FROM tasks_budgets
-          WHERE add_key = ${add} AND list_site = ${s.row.list_site}
-            AND list_id = ${s.row.list_id}`;
-        return b?.at ?? undefined;
+        const rests = yield* restsOf(s.row.add_key, yield* listRowsOf(step.task, step.epoch));
+        return rests.of(s.row.list_site, s.row.list_id, step.on ?? "");
+      }),
+    // The newest Download the rest asked of the walk, for any of its lists.
+    restAtOfWalk: (task: string, epoch: number) =>
+      Effect.gen(function* () {
+        const lists = yield* listRowsOf(task, epoch);
+        const newest = (yield* restsOf(lists[0]?.add_key ?? "", lists)).newest;
+        return newest < 0 ? undefined : newest;
       }),
     // Whether `step` is the entry probe of a row an answer kept.
     answeredProbe: (step: StepRef) =>
@@ -5081,8 +5120,10 @@ export const makeLists = (deps: ListsDeps) => {
     hasRest: (c: WalkContext, entry?: string) =>
       Effect.map(restTarget(c, entry), (t) => t !== undefined),
     // Download the rest of one list (its entry, or the task's own list),
-    // asked at `at`: the add's budget for it is lifted, and an unended walk
-    // lists it on, through an add's pause asked before (`WalkStep.restAt`).
+    // asked at `at`: the add's budget for it is lifted, and the walk lists
+    // it on, through a pause asked before (`ListData.restAt`), or, with no
+    // row for it yet, once it reaches it (`ListData.restsBelow`), since the
+    // person asked it of this walk whether or not the walk got there yet.
     rest: (c: WalkContext, at: number, entry?: string) =>
       writing(c.task, () =>
         Effect.gen(function* () {
@@ -5090,17 +5131,30 @@ export const makeLists = (deps: ListsDeps) => {
           if (t === undefined) return;
           const { l, list } = t;
           yield* sql`
-            INSERT INTO tasks_budgets (add_key, list_site, list_id, budget, rest_at)
-            VALUES (${c.add}, ${list.site}, ${list.id}, NULL, ${at})
-            ON CONFLICT (add_key, list_site, list_id) DO UPDATE SET budget = NULL, closed = 0,
-              rest_at = ${at}`;
-          if (l !== undefined && l.state === "stopped") {
-            yield* setListData(l, { ...listDataOf(l), noticed: false }, "open");
-            // Its kept_first goes as it lists on: the notice's own params.
+            INSERT INTO tasks_budgets (add_key, list_site, list_id, budget)
+            VALUES (${c.add}, ${list.site}, ${list.id}, NULL)
+            ON CONFLICT (add_key, list_site, list_id) DO UPDATE SET budget = NULL, closed = 0`;
+          if (l === undefined) {
+            const own = entry === undefined ? undefined : yield* listRowOf(c.task, c.epoch, "");
+            if (own === undefined) return;
+            const data = listDataOf(own);
+            yield* setListData(own, {
+              ...data,
+              restsBelow: { ...data.restsBelow, [entry!]: at },
+            });
+            return;
+          }
+          const stopped = l.state === "stopped";
+          yield* setListData(
+            l,
+            { ...listDataOf(l), restAt: at, ...(stopped ? { noticed: false } : {}) },
+            stopped ? "open" : undefined,
+          );
+          // Its kept_first goes as it lists on: the notice's own params.
+          if (stopped)
             yield* deps.dismiss(c.task, c.epoch, "kept_first", {
               entry: l.entry === "" ? undefined : l.entry,
             });
-          }
         }),
       ),
 
@@ -5163,8 +5217,15 @@ export const makeLists = (deps: ListsDeps) => {
       ),
 
     // The walk ended with its task: each list it walked counts its open
-    // days.
-    walkEnded: (task: string, epoch: number) => countDays(task, epoch),
+    // days, and its Download the rest passes no pause any more.
+    walkEnded: (task: string, epoch: number) =>
+      Effect.gen(function* () {
+        yield* countDays(task, epoch);
+        yield* sql`UPDATE tasks_walked SET data = json_remove(data, '$.restAt', '$.restsBelow')
+          WHERE task = ${task} AND epoch = ${epoch} AND row = 'list'
+            AND (json_extract(data, '$.restAt') IS NOT NULL
+              OR json_extract(data, '$.restsBelow') IS NOT NULL)`;
+      }),
     // An item entry whose listing gave it no date takes the one its own
     // task's look-up found, and its day's count at once: a listing that
     // dates no row (a channel's Shorts tab) can't order a day, and the walk
