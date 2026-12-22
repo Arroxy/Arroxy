@@ -86,7 +86,8 @@ export interface Presence {
 
 /**
  * The tray, where `icon` is given (the OS shows one), the progress and the
- * shortcut.  `show` opens the window; `quit` is Quit; `restartToUpdate`
+ * shortcut.  `show` opens the window, as a click on the icon does outside
+ * macOS; `quit` is Quit; `restartToUpdate`
  * installs the core's copy of the app's update through Quit, as the
  * window's Restart to update does, and throws why it couldn't.
  * `hotkeyChanged` hears each change of how the shortcut stands.
@@ -122,6 +123,9 @@ export const presence = (opts: {
   let starting: "starting" | "migrating" = "starting";
   const windows = new Set<BrowserWindow>();
 
+  // macOS opens the icon's menu on a click, which a window as well would cover.
+  // Windows opens it on a right click only, and Linux as its desktop does.
+  if (process.platform !== "darwin") tray?.on("click", opts.show);
   if (opts.balloons) tray?.on("balloon-click", opts.show);
   const toast = notifier({
     platform: process.platform,
