@@ -10,10 +10,11 @@
 // A flush has `FLUSH_MS` instead, since it says nothing until it is done.
 // Every volume is watched, a local disk too, and a call is keyed by the
 // volume it reaches through links.  Anything else fails with the error
-// Node gave, unless the drive it was on has left (below).  Two OS calls
+// Node gave, unless the drive it was on has left (below).  Three OS calls
 // stay outside the guard, each made only once a guarded call on the same
 // path answered: setting up a watch (`watchDir`), as of a sign-ins file,
-// and Windows' Recycle Bin (host.ts, `recycleBin`).
+// Windows' Recycle Bin (host.ts, `recycleBin`), and Windows' `attrib`,
+// which hides a dot-named folder `mkdir` made.
 //
 // Windows refuses to rename a file, or over one, that another program has
 // open, and antivirus and the search indexer open files just written or
@@ -22,6 +23,7 @@
 // rename fails now and then on a user's computer and never in a test on
 // POSIX, and one waited out by blocking froze every client and download.
 
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -466,22 +468,47 @@ export const makeFiles = (
       on(p, () => fs.promises.stat(p, { bigint: true }).then(statOf, orAbsent<FileStat>)),
     );
 
+  // A folder named with a dot, as a download's work folder, is hidden on
+  // Windows too, whose Explorer shows such names: other systems hide them.
+  // One it can't mark stays shown: on a share that keeps no attributes, or
+  // at a path longer than `attrib` takes (260 characters).
+  const hide = (dir: string) =>
+    Effect.promise(
+      () =>
+        new Promise<void>((done) =>
+          execFile(
+            path.join(process.env["SystemRoot"] ?? "C:\\Windows", "System32", "attrib.exe"),
+            ["+H", dir],
+            { windowsHide: true },
+            () => done(),
+          ),
+        ),
+    );
   const mkdirFirst = (
     dir: string,
     mode?: number,
   ): Effect.Effect<{ readonly first: string | undefined } | "too_long", unknown> =>
-    on(dir, async () => {
-      try {
-        const first = await fs.promises.mkdir(
-          dir,
-          mode === undefined ? { recursive: true } : { recursive: true, mode },
-        );
-        return { first: first === undefined || platform !== "win32" ? first : plainPath(first) };
-      } catch (e) {
-        if (tooLong(codeOf(e))) return "too_long" as const;
-        throw e;
-      }
-    });
+    Effect.tap(
+      on(dir, async () => {
+        try {
+          const first = await fs.promises.mkdir(
+            dir,
+            mode === undefined ? { recursive: true } : { recursive: true, mode },
+          );
+          return { first: first === undefined || platform !== "win32" ? first : plainPath(first) };
+        } catch (e) {
+          if (tooLong(codeOf(e))) return "too_long" as const;
+          throw e;
+        }
+      }),
+      (r) =>
+        r !== "too_long" &&
+        r.first !== undefined &&
+        platform === "win32" &&
+        path.basename(dir).startsWith(".")
+          ? hide(dir)
+          : Effect.void,
+    );
 
   return {
     // A file or folder, or undefined when nothing is there.
@@ -603,8 +630,10 @@ export const makeFiles = (
           }
         }),
       ),
-    // A folder and the folders above it; `mode`, those it makes.  Host's
-    // own `mkdir` replaces it, checking what it made.
+    // A folder and the folders above it; `mode`, those it makes.  On
+    // Windows a folder it makes whose name starts with a dot is hidden, as
+    // other systems hide it.  Host's own `mkdir` replaces it, checking what
+    // it made.
     mkdir: (dir: string, mode?: number): Effect.Effect<"made" | "too_long", unknown> =>
       Effect.map(mkdirFirst(dir, mode), (r) => (r === "too_long" ? r : ("made" as const))),
     // `mkdir`, answering the first folder it made, the highest of those it

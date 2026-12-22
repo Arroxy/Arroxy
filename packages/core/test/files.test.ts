@@ -205,6 +205,34 @@ it.effect(
     }),
 );
 
+// Explorer shows a dot name, which other systems hide, so a download's work
+// folder `.arroxy-<task>` would show beside the user's files.
+describe.runIf(process.platform === "win32")("on Windows", () => {
+  it.effect(
+    "a folder made on Windows whose name starts with a dot is hidden, as other systems hide it, and any other folder isn't",
+    () =>
+      Effect.gen(function* () {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-hidden-"));
+        try {
+          const files = makeFiles(undefined, "win32");
+          const work = path.join(dir, "Videos", ".arroxy-t_1");
+          yield* files.mkdirFirst(work);
+          // `attrib` prints a folder's attributes before its path: H for hidden.
+          const hidden = (p: string) => {
+            const out = execFileSync("attrib", [p], { encoding: "utf8" });
+            return out.slice(0, out.search(/[A-Za-z]:\\/)).includes("H");
+          };
+          expect({ work: hidden(work), above: hidden(path.dirname(work)) }).toEqual({
+            work: true,
+            above: false,
+          });
+        } finally {
+          fs.rmSync(dir, { recursive: true, force: true });
+        }
+      }),
+  );
+});
+
 // A read whose open of a FIFO no one writes to never ends holds a thread of
 // Node's pool for good, and a device's may never stop.  `mkfifo` and
 // `/dev/zero` are POSIX's.
