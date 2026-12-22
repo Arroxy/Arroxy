@@ -1,0 +1,391 @@
+{
+  "items": [
+    {
+      "id": "cb046d1a-4fa8-4f15-b92d-22411f600a7b",
+      "url": "https://samplelib.com/mp4/sample-5s.mp4",
+      "title": "sample-5s",
+      "thumbnail": "",
+      "outputDir": "/Users/admin/Downloads/Balanced 720p",
+      "formatLabel": "Up to 720p · Best picture",
+      "status": "done",
+      "lane": "normal",
+      "progressPercent": 100,
+      "progressDetail": null,
+      "lastStatus": {
+        "key": "complete"
+      },
+      "error": null,
+      "addedAt": "2026-12-22T18:49:44.390Z",
+      "finishedAt": "2026-12-22T18:50:03.316Z",
+      "writeM3u": false,
+      "retryCount": 0,
+      "artifacts": [
+        {
+          "id": "artifact:/Users/admin/Downloads/Balanced 720p/sample-5s [sample-5s].mp4",
+          "kind": "media",
+          "path": "/Users/admin/Downloads/Balanced 720p/sample-5s [sample-5s].mp4",
+          "fileName": "sample-5s [sample-5s].mp4",
+          "sizeBytes": 2848375,
+          "discoveredAt": "2026-12-22T18:50:03.133Z"
+        },
+        {
+          "id": "artifact:/Users/admin/Downloads/Balanced 720p/.arroxy-temp/41395b5d/_arroxy.info.json",
+          "kind": "companion",
+          "path": "/Users/admin/Downloads/Balanced 720p/.arroxy-temp/41395b5d/_arroxy.info.json",
+          "fileName": "_arroxy.info.json",
+          "sizeBytes": 1555,
+          "discoveredAt": "2026-12-22T18:50:03.371Z",
+          "internal": true
+        }
+      ],
+      "origin": {
+        "kind": "window",
+        "intakeId": "7f6ec519-c563-4951-af71-5ddc424a9b10"
+      },
+      "job": {
+        "kind": "ranged-format",
+        "extractor": "generic",
+        "extractorKey": "Generic",
+        "intent": {
+          "kind": "video-audio",
+          "goal": "best-picture",
+          "tier": "720",
+          "fileType": "auto",
+          "audio": {
+            "native": {
+              "kind": "default"
+            }
+          }
+        },
+        "formatSelector": "bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr]+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr]+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr]+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr]+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[language_preference>0][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr]+bestaudio[language_preference>0][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[format_note~='(?i)\\boriginal\\b'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr]+bestaudio[format_note~='(?i)\\boriginal\\b'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0]/bestvideo*[format_id!$=-sr][height>0]+bestaudio[language_preference>0]/bestvideo*[format_id!$=-sr]+bestaudio[language_preference>0]/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[format_note~='(?i)\\boriginal\\b']/bestvideo*[format_id!$=-sr]+bestaudio[format_note~='(?i)\\boriginal\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr]+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr]+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr]+bestaudio[format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio/bestvideo*[format_id!$=-sr][height>0]+bestaudio/bestvideo*[format_id!$=-sr]+bestaudio/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio/bestvideo*[format_id!$=-sr][height>0]+bestaudio/bestvideo*[format_id!$=-sr]+bestaudio/best[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']/best[height>0]/best/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[height>0]+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[height>0]+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[height>0]+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[height>0]+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[height>0]+bestaudio[language_preference>0][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*+bestaudio[language_preference>0][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[height>0]+bestaudio[format_note~='(?i)\\boriginal\\b'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*+bestaudio[format_note~='(?i)\\boriginal\\b'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0]/bestvideo*[height>0]+bestaudio[language_preference>0]/bestvideo*+bestaudio[language_preference>0]/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b']/bestvideo*[height>0]+bestaudio[format_note~='(?i)\\boriginal\\b']/bestvideo*+bestaudio[format_note~='(?i)\\boriginal\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[height>0]+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[height>0]+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[height>0]+bestaudio[format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*+bestaudio[format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio/bestvideo*[height>0]+bestaudio/bestvideo*+bestaudio/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio/bestvideo*[height>0]+bestaudio/bestvideo*+bestaudio/best[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']/best[height>0]/best",
+        "formatSort": "res:1047,fps,hdr:sdr",
+        "filenameTemplate": "sample-5s [sample-5s]",
+        "sponsorBlock": {
+          "mode": "off"
+        },
+        "embed": {
+          "chapters": true,
+          "metadata": true,
+          "thumbnail": false,
+          "description": false,
+          "thumbnailSidecar": false
+        }
+      }
+    },
+    {
+      "id": "ea1adcfc-2579-4f8e-b4ef-e36bc7359353",
+      "url": "https://samplelib.com/mp4/sample-10s.mp4",
+      "title": "sample-10s",
+      "thumbnail": "",
+      "outputDir": "/Users/admin/Downloads/Balanced 720p",
+      "formatLabel": "Up to 720p · Best picture",
+      "status": "done",
+      "lane": "normal",
+      "progressPercent": 100,
+      "progressDetail": null,
+      "lastStatus": {
+        "key": "complete"
+      },
+      "error": null,
+      "addedAt": "2026-12-22T18:50:09.560Z",
+      "finishedAt": "2026-12-22T18:50:28.437Z",
+      "writeM3u": false,
+      "retryCount": 0,
+      "artifacts": [
+        {
+          "id": "artifact:/Users/admin/Downloads/Balanced 720p/sample-10s [sample-10s].mp4",
+          "kind": "media",
+          "path": "/Users/admin/Downloads/Balanced 720p/sample-10s [sample-10s].mp4",
+          "fileName": "sample-10s [sample-10s].mp4",
+          "sizeBytes": 5486104,
+          "discoveredAt": "2026-12-22T18:50:28.267Z"
+        },
+        {
+          "id": "artifact:/Users/admin/Downloads/Balanced 720p/.arroxy-temp/bbd53fae/_arroxy.info.json",
+          "kind": "companion",
+          "path": "/Users/admin/Downloads/Balanced 720p/.arroxy-temp/bbd53fae/_arroxy.info.json",
+          "fileName": "_arroxy.info.json",
+          "sizeBytes": 1563,
+          "discoveredAt": "2026-12-22T18:50:28.524Z",
+          "internal": true
+        }
+      ],
+      "origin": {
+        "kind": "window",
+        "intakeId": "dd99b2d9-8eeb-4f06-8d87-8d14055d86f3"
+      },
+      "job": {
+        "kind": "ranged-format",
+        "extractor": "generic",
+        "extractorKey": "Generic",
+        "intent": {
+          "kind": "video-audio",
+          "goal": "best-picture",
+          "tier": "720",
+          "fileType": "auto",
+          "audio": {
+            "native": {
+              "kind": "default"
+            }
+          }
+        },
+        "formatSelector": "bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr]+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr]+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr]+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr]+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[language_preference>0][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr]+bestaudio[language_preference>0][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[format_note~='(?i)\\boriginal\\b'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr]+bestaudio[format_note~='(?i)\\boriginal\\b'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0]/bestvideo*[format_id!$=-sr][height>0]+bestaudio[language_preference>0]/bestvideo*[format_id!$=-sr]+bestaudio[language_preference>0]/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[format_note~='(?i)\\boriginal\\b']/bestvideo*[format_id!$=-sr]+bestaudio[format_note~='(?i)\\boriginal\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr]+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr]+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr]+bestaudio[format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio/bestvideo*[format_id!$=-sr][height>0]+bestaudio/bestvideo*[format_id!$=-sr]+bestaudio/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio/bestvideo*[format_id!$=-sr][height>0]+bestaudio/bestvideo*[format_id!$=-sr]+bestaudio/best[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']/best[height>0]/best/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[height>0]+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[height>0]+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[height>0]+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[height>0]+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[height>0]+bestaudio[language_preference>0][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*+bestaudio[language_preference>0][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[height>0]+bestaudio[format_note~='(?i)\\boriginal\\b'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*+bestaudio[format_note~='(?i)\\boriginal\\b'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0]/bestvideo*[height>0]+bestaudio[language_preference>0]/bestvideo*+bestaudio[language_preference>0]/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b']/bestvideo*[height>0]+bestaudio[format_note~='(?i)\\boriginal\\b']/bestvideo*+bestaudio[format_note~='(?i)\\boriginal\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[height>0]+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[height>0]+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[height>0]+bestaudio[format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*+bestaudio[format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio/bestvideo*[height>0]+bestaudio/bestvideo*+bestaudio/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio/bestvideo*[height>0]+bestaudio/bestvideo*+bestaudio/best[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']/best[height>0]/best",
+        "formatSort": "res:1047,fps,hdr:sdr",
+        "filenameTemplate": "sample-10s [sample-10s]",
+        "sponsorBlock": {
+          "mode": "off"
+        },
+        "embed": {
+          "chapters": true,
+          "metadata": true,
+          "thumbnail": false,
+          "description": false,
+          "thumbnailSidecar": false
+        }
+      }
+    },
+    {
+      "id": "5bfcca60-8a03-4930-8fb3-dd9706da3de2",
+      "url": "https://samplelib.com/mp4/sample-15s.mp4",
+      "title": "sample-15s",
+      "thumbnail": "",
+      "outputDir": "/Users/admin/Downloads/Balanced 720p",
+      "formatLabel": "Up to 720p · Best picture",
+      "status": "done",
+      "lane": "normal",
+      "progressPercent": 100,
+      "progressDetail": null,
+      "lastStatus": {
+        "key": "complete"
+      },
+      "error": null,
+      "addedAt": "2026-12-22T18:50:17.083Z",
+      "finishedAt": "2026-12-22T18:50:43.380Z",
+      "writeM3u": false,
+      "retryCount": 0,
+      "artifacts": [
+        {
+          "id": "artifact:/Users/admin/Downloads/Balanced 720p/sample-15s [sample-15s].mp4",
+          "kind": "media",
+          "path": "/Users/admin/Downloads/Balanced 720p/sample-15s [sample-15s].mp4",
+          "fileName": "sample-15s [sample-15s].mp4",
+          "sizeBytes": 11916695,
+          "discoveredAt": "2026-12-22T18:50:43.093Z"
+        },
+        {
+          "id": "artifact:/Users/admin/Downloads/Balanced 720p/.arroxy-temp/f88d4bb2/_arroxy.info.json",
+          "kind": "companion",
+          "path": "/Users/admin/Downloads/Balanced 720p/.arroxy-temp/f88d4bb2/_arroxy.info.json",
+          "fileName": "_arroxy.info.json",
+          "sizeBytes": 1563,
+          "discoveredAt": "2026-12-22T18:50:43.440Z",
+          "internal": true
+        }
+      ],
+      "origin": {
+        "kind": "window",
+        "intakeId": "728228ad-ab8d-47ee-9a0f-fcd2bec9900c"
+      },
+      "job": {
+        "kind": "ranged-format",
+        "extractor": "generic",
+        "extractorKey": "Generic",
+        "intent": {
+          "kind": "video-audio",
+          "goal": "best-picture",
+          "tier": "720",
+          "fileType": "auto",
+          "audio": {
+            "native": {
+              "kind": "default"
+            }
+          }
+        },
+        "formatSelector": "bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr]+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr]+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr]+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr]+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[language_preference>0][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr]+bestaudio[language_preference>0][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[format_note~='(?i)\\boriginal\\b'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr]+bestaudio[format_note~='(?i)\\boriginal\\b'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0]/bestvideo*[format_id!$=-sr][height>0]+bestaudio[language_preference>0]/bestvideo*[format_id!$=-sr]+bestaudio[language_preference>0]/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[format_note~='(?i)\\boriginal\\b']/bestvideo*[format_id!$=-sr]+bestaudio[format_note~='(?i)\\boriginal\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr]+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr]+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr]+bestaudio[format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio/bestvideo*[format_id!$=-sr][height>0]+bestaudio/bestvideo*[format_id!$=-sr]+bestaudio/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio/bestvideo*[format_id!$=-sr][height>0]+bestaudio/bestvideo*[format_id!$=-sr]+bestaudio/best[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']/best[height>0]/best/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[height>0]+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[height>0]+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[height>0]+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[height>0]+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[height>0]+bestaudio[language_preference>0][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*+bestaudio[language_preference>0][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[height>0]+bestaudio[format_note~='(?i)\\boriginal\\b'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*+bestaudio[format_note~='(?i)\\boriginal\\b'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0]/bestvideo*[height>0]+bestaudio[language_preference>0]/bestvideo*+bestaudio[language_preference>0]/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b']/bestvideo*[height>0]+bestaudio[format_note~='(?i)\\boriginal\\b']/bestvideo*+bestaudio[format_note~='(?i)\\boriginal\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[height>0]+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[height>0]+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[height>0]+bestaudio[format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*+bestaudio[format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio/bestvideo*[height>0]+bestaudio/bestvideo*+bestaudio/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio/bestvideo*[height>0]+bestaudio/bestvideo*+bestaudio/best[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']/best[height>0]/best",
+        "formatSort": "res:1047,fps,hdr:sdr",
+        "filenameTemplate": "sample-15s [sample-15s]",
+        "sponsorBlock": {
+          "mode": "off"
+        },
+        "embed": {
+          "chapters": true,
+          "metadata": true,
+          "thumbnail": false,
+          "description": false,
+          "thumbnailSidecar": false
+        }
+      }
+    },
+    {
+      "id": "0061fd48-aec4-46d5-b571-eabe69e2841a",
+      "url": "https://download.samplelib.com/mp4/no-such-file.mp4",
+      "title": "https://download.samplelib.com/mp4/no-such-file.mp4",
+      "thumbnail": "",
+      "outputDir": "/Users/admin/Downloads/Balanced 720p",
+      "formatLabel": "Up to 720p · Best picture",
+      "status": "error",
+      "lane": "normal",
+      "progressPercent": 0,
+      "progressDetail": null,
+      "lastStatus": null,
+      "error": {
+        "kind": "unknown",
+        "raw": "ERROR: [generic] no-such-file: Unable to download webpage: HTTP Error 403: Forbidden (caused by <HTTPError 403: Forbidden>)"
+      },
+      "addedAt": "2026-12-22T18:50:24.295Z",
+      "finishedAt": null,
+      "writeM3u": false,
+      "retryCount": 0,
+      "artifacts": [],
+      "probeMode": "auto",
+      "pinnedProfile": {
+        "ref": {
+          "kind": "builtin",
+          "id": "balanced"
+        },
+        "outputContext": {
+          "currentOutputDir": "/Users/admin/Downloads",
+          "defaultOutputDir": "/Users/admin/Downloads"
+        }
+      },
+      "origin": {
+        "kind": "window",
+        "intakeId": "dca76188-b7aa-448b-80b6-173ce3b0c827"
+      },
+      "job": {
+        "kind": "unresolved",
+        "extractor": "",
+        "extractorKey": ""
+      }
+    },
+    {
+      "id": "54158395-1c68-4f0a-a6f4-97e8f9a138ee",
+      "url": "https://samplelib.com/mp4/sample-20s.mp4",
+      "title": "sample-20s",
+      "thumbnail": "",
+      "outputDir": "/Users/admin/Downloads/Balanced 720p",
+      "formatLabel": "Up to 720p · Best picture",
+      "status": "done",
+      "lane": "normal",
+      "progressPercent": 100,
+      "progressDetail": null,
+      "lastStatus": {
+        "key": "complete"
+      },
+      "error": null,
+      "addedAt": "2026-12-22T18:53:55.140Z",
+      "finishedAt": "2026-12-22T18:54:12.300Z",
+      "writeM3u": false,
+      "retryCount": 0,
+      "artifacts": [
+        {
+          "id": "artifact:/Users/admin/Downloads/Balanced 720p/sample-20s [sample-20s].mp4",
+          "kind": "media",
+          "path": "/Users/admin/Downloads/Balanced 720p/sample-20s [sample-20s].mp4",
+          "fileName": "sample-20s [sample-20s].mp4",
+          "sizeBytes": 11815344,
+          "discoveredAt": "2026-12-22T18:54:12.180Z"
+        },
+        {
+          "id": "artifact:/Users/admin/Downloads/Balanced 720p/.arroxy-temp/fed45f3d/_arroxy.info.json",
+          "kind": "companion",
+          "path": "/Users/admin/Downloads/Balanced 720p/.arroxy-temp/fed45f3d/_arroxy.info.json",
+          "fileName": "_arroxy.info.json",
+          "sizeBytes": 1563,
+          "discoveredAt": "2026-12-22T18:54:12.337Z",
+          "internal": true
+        }
+      ],
+      "origin": {
+        "kind": "window",
+        "intakeId": "7f7450f8-2f39-422a-8953-0eaf90f383fc"
+      },
+      "job": {
+        "kind": "ranged-format",
+        "extractor": "generic",
+        "extractorKey": "Generic",
+        "intent": {
+          "kind": "video-audio",
+          "goal": "best-picture",
+          "tier": "720",
+          "fileType": "auto",
+          "audio": {
+            "native": {
+              "kind": "default"
+            }
+          }
+        },
+        "formatSelector": "bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr]+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr]+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr]+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr]+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[language_preference>0][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr]+bestaudio[language_preference>0][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[format_note~='(?i)\\boriginal\\b'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr]+bestaudio[format_note~='(?i)\\boriginal\\b'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0]/bestvideo*[format_id!$=-sr][height>0]+bestaudio[language_preference>0]/bestvideo*[format_id!$=-sr]+bestaudio[language_preference>0]/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[format_note~='(?i)\\boriginal\\b']/bestvideo*[format_id!$=-sr]+bestaudio[format_note~='(?i)\\boriginal\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr]+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr]+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr]+bestaudio[format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio/bestvideo*[format_id!$=-sr][height>0]+bestaudio/bestvideo*[format_id!$=-sr]+bestaudio/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio/bestvideo*[format_id!$=-sr][height>0]+bestaudio/bestvideo*[format_id!$=-sr]+bestaudio/best[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']/best[height>0]/best/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[height>0]+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[height>0]+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[height>0]+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[height>0]+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[height>0]+bestaudio[language_preference>0][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*+bestaudio[language_preference>0][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[height>0]+bestaudio[format_note~='(?i)\\boriginal\\b'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*+bestaudio[format_note~='(?i)\\boriginal\\b'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0]/bestvideo*[height>0]+bestaudio[language_preference>0]/bestvideo*+bestaudio[language_preference>0]/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b']/bestvideo*[height>0]+bestaudio[format_note~='(?i)\\boriginal\\b']/bestvideo*+bestaudio[format_note~='(?i)\\boriginal\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[height>0]+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[height>0]+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[height>0]+bestaudio[format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*+bestaudio[format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio/bestvideo*[height>0]+bestaudio/bestvideo*+bestaudio/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio/bestvideo*[height>0]+bestaudio/bestvideo*+bestaudio/best[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']/best[height>0]/best",
+        "formatSort": "res:1047,fps,hdr:sdr",
+        "filenameTemplate": "sample-20s [sample-20s]",
+        "sponsorBlock": {
+          "mode": "off"
+        },
+        "embed": {
+          "chapters": true,
+          "metadata": true,
+          "thumbnail": false,
+          "description": false,
+          "thumbnailSidecar": false
+        }
+      }
+    },
+    {
+      "id": "96c57843-111b-4f6f-9a5c-831c54c5f2f7",
+      "url": "https://samplelib.com/mp4/sample-30s.mp4",
+      "title": "sample-30s",
+      "thumbnail": "",
+      "outputDir": "/Users/admin/Downloads/Balanced 720p",
+      "formatLabel": "Up to 720p · Best picture",
+      "status": "paused-active",
+      "lane": "normal",
+      "progressPercent": 4.83680283025955,
+      "progressDetail": "2.56MiB/s • ETA 0:08",
+      "lastStatus": {
+        "key": "downloadingMedia"
+      },
+      "error": null,
+      "addedAt": "2026-12-22T18:53:58.263Z",
+      "finishedAt": null,
+      "writeM3u": false,
+      "tempDir": "/Users/admin/Downloads/Balanced 720p/.arroxy-temp/23d52200",
+      "lastJobId": "23d52200-8d24-490a-997e-0c10220e00b2",
+      "retryCount": 0,
+      "artifacts": [],
+      "origin": {
+        "kind": "window",
+        "intakeId": "9a406c3d-9844-4e3f-9a61-aa14e0fa257b"
+      },
+      "job": {
+        "kind": "ranged-format",
+        "extractor": "generic",
+        "extractorKey": "Generic",
+        "intent": {
+          "kind": "video-audio",
+          "goal": "best-picture",
+          "tier": "720",
+          "fileType": "auto",
+          "audio": {
+            "native": {
+              "kind": "default"
+            }
+          }
+        },
+        "formatSelector": "bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr]+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr]+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr]+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr]+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[language_preference>0][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr]+bestaudio[language_preference>0][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[format_note~='(?i)\\boriginal\\b'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr]+bestaudio[format_note~='(?i)\\boriginal\\b'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0]/bestvideo*[format_id!$=-sr][height>0]+bestaudio[language_preference>0]/bestvideo*[format_id!$=-sr]+bestaudio[language_preference>0]/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[format_note~='(?i)\\boriginal\\b']/bestvideo*[format_id!$=-sr]+bestaudio[format_note~='(?i)\\boriginal\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr]+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr]+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][height>0]+bestaudio[format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr]+bestaudio[format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio/bestvideo*[format_id!$=-sr][height>0]+bestaudio/bestvideo*[format_id!$=-sr]+bestaudio/bestvideo*[format_id!$=-sr][width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio/bestvideo*[format_id!$=-sr][height>0]+bestaudio/bestvideo*[format_id!$=-sr]+bestaudio/best[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']/best[height>0]/best/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[height>0]+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[height>0]+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[height>0]+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*+bestaudio[language_preference>0][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[height>0]+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*+bestaudio[format_note~='(?i)\\boriginal\\b'][acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[height>0]+bestaudio[language_preference>0][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*+bestaudio[language_preference>0][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[height>0]+bestaudio[format_note~='(?i)\\boriginal\\b'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*+bestaudio[format_note~='(?i)\\boriginal\\b'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[language_preference>0]/bestvideo*[height>0]+bestaudio[language_preference>0]/bestvideo*+bestaudio[language_preference>0]/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_note~='(?i)\\boriginal\\b']/bestvideo*[height>0]+bestaudio[format_note~='(?i)\\boriginal\\b']/bestvideo*+bestaudio[format_note~='(?i)\\boriginal\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[height>0]+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$'][format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[height>0]+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*+bestaudio[acodec!~=?'^(?:e-?ac-?3|ec-3|ac-?3)$']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio[format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[height>0]+bestaudio[format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*+bestaudio[format_id!~=?'(?i)(?:^|[-_\\s])drc(?:$|[-_\\s])'][format_note!~=?'(?i)\\bdrc\\b']/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio/bestvideo*[height>0]+bestaudio/bestvideo*+bestaudio/bestvideo*[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']+bestaudio/bestvideo*[height>0]+bestaudio/bestvideo*+bestaudio/best[width<=?1862][height<=1862][format_note!~=?'(?i)\\b(?:damaged|watermarked)\\b']/best[height>0]/best",
+        "formatSort": "res:1047,fps,hdr:sdr",
+        "filenameTemplate": "sample-30s [sample-30s]",
+        "sponsorBlock": {
+          "mode": "off"
+        },
+        "embed": {
+          "chapters": true,
+          "metadata": true,
+          "thumbnail": false,
+          "description": false,
+          "thumbnailSidecar": false
+        }
+      }
+    }
+  ],
+  "schedulerPaused": false
+}

@@ -63,19 +63,21 @@ export const savedAt = (commit: string, root: string): ReadonlyArray<string> =>
 
 /**
  * Writes `version`'s database and its note, as `commit` holds them, into the
- * folder `to`, and answers their paths, the database's first.
+ * folder `to`, with the rows its import question's answers left where the
+ * commit holds them (`answered-<version>.json`, capture-answered.ts), and
+ * answers their paths in that order.
  */
 export const writeSavedAt = (
   commit: string,
   version: string,
   to: string,
   root: string,
-): readonly [database: string, note: string] => {
+): readonly [database: string, note: string, answered?: string] => {
   fs.mkdirSync(to, { recursive: true });
-  const write = (name: string) => {
+  const write = (name: string, folder = inRepo) => {
     const file = path.join(to, name);
     // Bytes, which `git` would decode as text.
-    const held = execFileSync("git", ["show", `${commit}:${inRepo}/${name}`], {
+    const held = execFileSync("git", ["show", `${commit}:${folder}/${name}`], {
       cwd: root,
       maxBuffer: 256 * 1024 * 1024,
       stdio: ["ignore", "pipe", "pipe"],
@@ -83,7 +85,14 @@ export const writeSavedAt = (
     fs.writeFileSync(file, held);
     return file;
   };
-  return [write(`${version}.db`), write(`${version}.json`)];
+  const answered = `answered-${version}.json`;
+  const beside = path.posix.dirname(inRepo);
+  const held = git(["ls-tree", "--name-only", commit, "--", `${beside}/${answered}`], root);
+  return [
+    write(`${version}.db`),
+    write(`${version}.json`),
+    ...(held.trim() === "" ? ([] as const) : ([write(answered, beside)] as const)),
+  ];
 };
 
 export const readSaved = (version: string, folder = savedFolder): SavedDatabase =>

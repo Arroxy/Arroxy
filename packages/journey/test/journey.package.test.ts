@@ -27,6 +27,7 @@ import { UNPUBLISHED_FEED, unpackedFolder } from "../../shell/package/config.ts"
 import { FLATPAK_REPO } from "../../shell/package/flatpak.ts";
 import { type Package, packagesOf, type UpdateAnswer } from "../../shell/package/packages.ts";
 import { savedFolder, savedReleases } from "../../../scripts/saved-databases.ts";
+import { oldStore } from "../../os/test/oldStore.ts";
 import { keepUserPath } from "../../shell/test/userPath.ts";
 import { buildJourney } from "../build.ts";
 import { diagnostics, type Run, runJourney } from "./run.ts";
@@ -351,6 +352,81 @@ it("with --saved-database the packaged app starts on the oldest release's saved 
   });
   expect(code).toBe(0);
 });
+
+// Old Arroxy's data as the release gate gives it (scripts/gate/gate.ts), its
+// Explore signed in to one site with an invented cookie.
+const oldArroxy = path.resolve(import.meta.dirname, "../../core/test/old-arroxy");
+const withOldArroxy = (dir: string): ReadonlyArray<string> => [
+  "--old-arroxy",
+  path.join(
+    oldArroxy,
+    `settings-0.7.4-${process.platform === "win32" ? "windows" : "changed"}.json`,
+  ),
+  "--old-queue",
+  path.join(oldArroxy, "queue-0.7.4.json"),
+  "--old-cookies",
+  oldStore(path.join(dir, "old-cookies"), [
+    {
+      host: ".instagram.com",
+      name: "sessionid",
+      value: "invented",
+      expires: Math.floor(Date.now() / 1000) + 86_400,
+    },
+  ]),
+];
+
+it.each([
+  ["who starts it for the first time", undefined, { done: 4, downloads: 2, sites: 1 }],
+  ["who brought everything over in 1.0.0", "everything", { done: 7, downloads: 4, sites: 1 }],
+  ["who started fresh in 1.0.0", "startFresh", { done: 3, downloads: 2, sites: 0 }],
+] as const)(
+  "a user of old Arroxy %s is asked about their downloads and sign-ins once: the packaged app's window then shows them, or none once left behind, and old Arroxy's folder and files stay as they were",
+  async (_, answered, shown) => {
+    await keepUserPath();
+    const s = sandbox();
+    const { exe, env = {} } = await ways[0]!.app(s.dir);
+    const bundle = await buildJourney(path.join(s.dir, "journey"), "0.0.0");
+    const reportFile = path.join(s.dir, "report.json");
+    const saved = path.join(s.dir, "saved");
+    fs.mkdirSync(saved);
+    for (const file of [
+      path.join(savedFolder, "1.0.0.db"),
+      path.join(savedFolder, "1.0.0.json"),
+      path.join(savedFolder, "..", "answered-1.0.0.json"),
+    ])
+      fs.copyFileSync(file, path.join(saved, path.basename(file)));
+    const run = runJourney(
+      exe,
+      bundle,
+      [
+        "--step-limit",
+        STEP_LIMIT,
+        "--report",
+        reportFile,
+        ...withOldArroxy(s.dir),
+        ...(answered === undefined
+          ? []
+          : ["--saved-database", path.join(saved, "1.0.0.db"), "--answered", answered]),
+      ],
+      { ...s.env, ...env, ELECTRON_RUN_AS_NODE: "1" },
+    );
+    const code = await run.ended;
+    const report = JSON.parse(fs.readFileSync(reportFile, "utf8")) as Obj;
+    const steps = new Map(
+      (report["steps"] as ReadonlyArray<Obj>).map((x) => [x["name"] as string, x]),
+    );
+    expect(steps.get("import")).toMatchObject({
+      verdict: "passed",
+      detail:
+        answered === "startFresh"
+          ? { leftBehind: ["old_downloads", "explore_sign_ins"] }
+          : { downloads: { came: { finished: 4, unfinished: 2, missing: 1 } } },
+    });
+    expect(steps.get("window")).toMatchObject({ verdict: "passed", detail: shown });
+    expect(steps.get("old_folder")).toMatchObject({ verdict: "passed" });
+    expect(code).toBe(0);
+  },
+);
 
 // A keyfile's groups, each a map of its keys to their values: flatpak's
 // metadata.

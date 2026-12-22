@@ -5,7 +5,6 @@
 // answers (`/json` and a page's `webSocketDebuggerUrl`, checked on the Linux
 // test VM with the AppImage of 2026-12-03).
 
-import { createHash } from "node:crypto";
 import { EventEmitter } from "node:events";
 import * as fs from "node:fs";
 import * as http from "node:http";
@@ -14,32 +13,9 @@ import * as os from "node:os";
 import * as path from "node:path";
 import type { Duplex } from "node:stream";
 import { afterEach, describe, expect, it } from "vitest";
-import { type Clock, takeUpdate } from "../src/take.ts";
-
-const GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
-
-// One text frame, unmasked, as a server sends it.
-const frame = (text: string) => {
-  const body = Buffer.from(text);
-  const head =
-    body.length < 126
-      ? Buffer.from([0x81, body.length])
-      : Buffer.from([0x81, 126, body.length >> 8, body.length & 255]);
-  return Buffer.concat([head, body]);
-};
-
-// The text of one masked client frame.
-const unframe = (data: Buffer) => {
-  let length = data[1]! & 127;
-  let at = 2;
-  if (length === 126) {
-    length = data.readUInt16BE(2);
-    at = 4;
-  }
-  const mask = data.subarray(at, at + 4);
-  const body = data.subarray(at + 4, at + 4 + length);
-  return Buffer.from(body.map((b, i) => b ^ mask[i % 4]!)).toString();
-};
+import { takeUpdate } from "../src/take.ts";
+import type { Clock } from "../src/window.ts";
+import { accept, frame, unframe } from "./devtools.fake.ts";
 
 /** A clock the test sets: a wait moves it on at once, so no limit takes real time. */
 const virtual = (): Clock => {
@@ -86,12 +62,7 @@ const fakeApp = async (
   });
   server.on("upgrade", (req, socket: Duplex) => {
     const bridge = pages[Number(String(req.url).split("/").at(-1))];
-    const accept = createHash("sha1")
-      .update(`${String(req.headers["sec-websocket-key"])}${GUID}`)
-      .digest("base64");
-    socket.write(
-      `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`,
-    );
+    accept(req, socket);
     // A client that closes at once may reset the connection.
     socket.on("error", () => {});
     socket.on("data", (data: Buffer) => {

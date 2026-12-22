@@ -5,6 +5,7 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { expect, it, onTestFinished } from "vitest";
 import { readSaved, savedFolder } from "../../../scripts/saved-databases.ts";
 import { missing, stageSaved } from "../src/saved.ts";
@@ -21,6 +22,25 @@ it("a saved database becomes the data folder's own, and never replaces a folder 
   expect(stageSaved(database, data)).toEqual(readSaved("1.0.0").inventory);
   expect(fs.readFileSync(path.join(data, "arroxy.db"))).toEqual(fs.readFileSync(database));
   expect(() => stageSaved(database, data)).toThrow(/exists/);
+});
+
+it("a user of that release who came from old Arroxy has the answer the release itself stored, its What's new dismissed, and old Arroxy's folder where it is staged", () => {
+  const dir = temp();
+  for (const x of ["db", "json"])
+    fs.copyFileSync(path.join(savedFolder, `1.0.0.${x}`), path.join(dir, `1.0.0.${x}`));
+  const answers = path.join(savedFolder, "..", "answered-1.0.0.json");
+  fs.copyFileSync(answers, path.join(dir, "answered-1.0.0.json"));
+  const data = path.join(dir, "Arroxy");
+  stageSaved(path.join(dir, "1.0.0.db"), data, { with: "startFresh", folder: "/there/arroxy" });
+  const db = new DatabaseSync(path.join(data, "arroxy.db"));
+  onTestFinished(() => db.close());
+  const row = db.prepare("SELECT told_version, upgrade FROM host_heartbeat").get();
+  const stored = JSON.parse(fs.readFileSync(answers, "utf8")).startFresh.upgrade as string;
+  expect(row?.["told_version"]).toBe("1.0.0");
+  expect(JSON.parse(String(row?.["upgrade"]))).toEqual({
+    ...JSON.parse(stored),
+    place: "/there/arroxy",
+  });
 });
 
 it("a note that lists nothing of a kind is refused, since it would check nothing", () => {

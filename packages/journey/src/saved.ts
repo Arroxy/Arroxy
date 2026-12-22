@@ -4,6 +4,7 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { isDeepStrictEqual } from "node:util";
 
 type Obj = { readonly [k: string]: any };
@@ -16,14 +17,24 @@ export interface Inventory {
   readonly settings: Obj;
 }
 
+/** How that release's user, come from old Arroxy, answered its import question. */
+export type Answered = "everything" | "startFresh";
+
 /**
  * Makes `data` the data folder of a user of the release that `database`, a
  * `<version>.db`, was saved from, and reads what it holds from the
  * `<version>.json` beside it.  Throws when the folder exists, since a clean
  * machine has none and a user's would be written, or when the note lists
- * nothing of a kind, which would check nothing.
+ * nothing of a kind, which would check nothing.  With `answered`, that user
+ * had come from old Arroxy, whose folder is `folder`, and dismissed What's
+ * new after answering so: the row the release itself wrote for that answer
+ * (`answered-<version>.json` beside the database) is put in.
  */
-export const stageSaved = (database: string, data: string): Inventory => {
+export const stageSaved = (
+  database: string,
+  data: string,
+  answered?: { readonly with: Answered; readonly folder: string },
+): Inventory => {
   if (fs.lstatSync(data, { throwIfNoEntry: false }) !== undefined)
     throw new Error(`${data} exists: a clean machine has no data folder`);
   const note = JSON.parse(fs.readFileSync(database.replace(/\.db$/, ".json"), "utf8")) as {
@@ -33,7 +44,29 @@ export const stageSaved = (database: string, data: string): Inventory => {
     if (Object.keys(note.inventory[kind]).length === 0)
       throw new Error(`the note of ${path.basename(database)} lists no ${kind}`);
   fs.mkdirSync(data, { recursive: true });
-  fs.copyFileSync(database, path.join(data, "arroxy.db"));
+  const file = path.join(data, "arroxy.db");
+  fs.copyFileSync(database, file);
+  if (answered !== undefined) {
+    const rows = JSON.parse(
+      fs.readFileSync(
+        path.join(path.dirname(database), `answered-${path.basename(database, ".db")}.json`),
+        "utf8",
+      ),
+    ) as { readonly [a in Answered]: { readonly upgrade: string } };
+    const db = new DatabaseSync(file);
+    try {
+      const { changes } = db.prepare("UPDATE host_heartbeat SET told_version = ?, upgrade = ?").run(
+        path.basename(database, ".db"),
+        JSON.stringify({
+          ...(JSON.parse(rows[answered.with].upgrade) as object),
+          place: answered.folder,
+        }),
+      );
+      if (changes !== 1) throw new Error("the saved database has no heartbeat to answer in");
+    } finally {
+      db.close();
+    }
+  }
   return note.inventory;
 };
 

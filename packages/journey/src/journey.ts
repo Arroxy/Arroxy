@@ -6,6 +6,8 @@
 
 import { type ChildProcess, execFile } from "node:child_process";
 import * as fs from "node:fs";
+import type { AddressInfo } from "node:net";
+import * as net from "node:net";
 import { Cause, Data, Deferred, Duration, Effect, Exit, Option, Schedule, Stream } from "effect";
 import {
   connect,
@@ -27,8 +29,16 @@ import { ImportRecord, QueueRecord, TaskRecord } from "@arroxy/contract/records"
 import { lockHeld } from "@arroxy/os/lock";
 import { osProgram } from "@arroxy/os/processes";
 import { findCommand } from "./cold.ts";
-import { differing, fingerprint, type Staged, stage } from "./oldFolder.ts";
-import { type Inventory, missing, stageSaved } from "./saved.ts";
+import {
+  differing,
+  fingerprint,
+  type OldArroxy,
+  SIGNED_IN,
+  type Staged,
+  stage,
+} from "./oldFolder.ts";
+import { type Answered, type Inventory, missing, stageSaved } from "./saved.ts";
+import { type Expected, readScreens } from "./screens.ts";
 
 /** What a step found, or why it failed: plain JSON for the report. */
 export type Detail = { readonly [k: string]: unknown };
@@ -61,18 +71,28 @@ export interface Options {
   // The quit step is skipped, `left running`: the journey stops neither the
   // core nor waits for the app, so a later check finds the core up.
   readonly leaveRunning?: boolean;
-  // A settings.json to stage as old Arroxy's folder before the start (a
-  // clean machine has none): the import step answers the first-start
-  // question with everything, and `old_folder` checks the folder is as it
-  // was once the core has quit.  The journey fails the step, and starts
-  // nothing, when that folder already exists.
-  readonly oldArroxy?: string;
+  // What to stage as old Arroxy's folder before the start (a clean machine
+  // has none): the import step answers the first-start question with
+  // everything, and waits until the old downloads and sign-ins among it are
+  // here; `window` starts the app again, now with its window, and reads
+  // there what came, once; and `old_folder` checks the folder and the old
+  // downloads' files are as they were once the core has quit.  The journey
+  // fails the step, and starts nothing, when that folder already exists.
+  readonly oldArroxy?: OldArroxy;
   // A release's saved database, `<version>.db` with its note beside it: the
   // data folder is made with it before the start, and the `saved` step,
   // after ready, checks that the core serves everything the note lists.
   // The journey fails the step, and starts nothing, when the data folder
   // already exists.  The report has that step only with this set.
   readonly savedDatabase?: string;
+  // That database's user had come from old Arroxy and answered that
+  // release's import question so (`answered-<version>.json` beside it).
+  // With `oldArroxy`, the import step finds that nothing came before the
+  // person says so, and answers the one question left, about the old
+  // downloads and sign-ins alone: who had brought everything over brings
+  // them too, who had started fresh leaves them behind.  Its folder is then
+  // still where that release found it.
+  readonly answered?: Answered;
   // The package installs the `arroxy` command, which the app's start puts
   // on the PATH after its core answers: the `command` step, after ready,
   // waits until a new terminal finds it, as a user's terminal opened after
@@ -86,6 +106,7 @@ export type StepName =
   | "command"
   | "saved"
   | "import"
+  | "window"
   | "download"
   | "quit"
   | "old_folder";
@@ -138,6 +159,8 @@ const LIMITS: { readonly [s in StepName]: Duration.Input } = {
   command: "1 minute",
   saved: "1 minute",
   import: "2 minutes",
+  // A quit and a start, then the window's own.
+  window: "5 minutes",
   download: "15 minutes",
   quit: "3 minutes",
   old_folder: "1 minute",
@@ -270,12 +293,16 @@ export const deliveredOf = (t: Task): Effect.Effect<ReadonlyArray<File>, Failed>
     return files;
   });
 
-// Adds `link` and waits until the core says its task has settled: ended,
+// Puts the route back to Arroxy's own when `elsewhere`: a saved database
+// keeps the one to the test site it was made with, a proxy no longer there,
+// and the import step sets one that leads nowhere.  Then it
+// adds `link` and waits until the core says its task has settled: ended,
 // or waiting on a person, which no one in the journey is.
-const download = (data: string, link: string, wait: number) =>
+const download = (data: string, link: string, wait: number, elsewhere: boolean) =>
   Effect.scoped(
     Effect.gen(function* () {
       const s = yield* connect(data, CLIENT);
+      if (elsewhere) yield* routed(s, null);
       const added = read(
         AddReport,
         yield* s.call("add", { inputs: [{ _tag: "link", url: link }] }),
@@ -317,7 +344,14 @@ const download = (data: string, link: string, wait: number) =>
       if (t.state._tag !== "done")
         return yield* failed(`task_${t.state._tag}`, "The task didn't end done", endOf(t));
       const files = yield* deliveredOf(t);
-      return { ...endOf(t), files };
+      const { tools } = yield* queueOf(s);
+      return {
+        ...endOf(t),
+        files,
+        tools: Object.fromEntries(
+          tools.flatMap((x) => (x.version === undefined ? [] : [[x.tool, x.version]])),
+        ),
+      };
     }),
   );
 
@@ -346,21 +380,80 @@ const refusesDrm = (data: string) =>
     }),
   );
 
-// The queue's first-start notice, once the core has one.
-const firstStartNotice = (queue: Read<typeof QueueRecord>) =>
-  queue.notices.find((n) => n.code === "updated" || n.code === "updated_asks");
+type Queue = Read<typeof QueueRecord>;
+type Session = Effect.Success<ReturnType<typeof connect>>;
 
-// Answers the question about old Arroxy's settings with everything it
-// offers, and reads from the queue's notice what came over and what stayed
-// behind.  Fails unless the notice asked, the answer changed something and
-// the notice reports the queue, which old Arroxy keeps, left behind.
-const importAll = (data: string) =>
+// The queue's notice of one of `codes`, once the core has one.
+const noticeOf = (queue: Queue, codes: ReadonlyArray<string>) =>
+  queue.notices.find((n) => codes.includes(n.code));
+const queueOf = (s: Session) =>
+  Effect.map(s.call("get", { ref: { _tag: "queue" } }), (raw) => read(QueueRecord, raw));
+
+// The questions about old Arroxy, each by the notice that asks it and the
+// one that tells what came: `first` about all of it, `second` about what a
+// release that answered the first couldn't bring.
+const QUESTIONS = {
+  first: { asks: "updated_asks", told: "updated" },
+  second: { asks: "old_data_asks", told: "old_data_came" },
+} as const;
+const SECOND_GROUPS = ["old_downloads", "explore_sign_ins"];
+
+// A route no request leaves the machine by.
+const NOWHERE = "http://127.0.0.1:9";
+
+// Sets the core's route, `null` for Arroxy's own.
+const routed = (s: Session, value: unknown) =>
+  Effect.gen(function* () {
+    const { results } = read(
+      WriteReport,
+      yield* s.call("edit", {
+        batch: [{ ref: { _tag: "setting", key: "route" }, patch: { value } }],
+      }),
+    );
+    if (!["changed", "unchanged"].includes(results[0]?.outcome ?? "none"))
+      return yield* failed("not_changed", "The core's route wasn't set", {
+        outcome: results[0]?.outcome ?? "none",
+      });
+  });
+
+const tasksOf = (s: Session) =>
+  Effect.map(
+    s.call("find", { of: { _tag: "task", where: {} }, page: { limit: 100 } }),
+    (page) => (page as { records: ReadonlyArray<unknown> }).records.length,
+  );
+
+// Answers the question about old Arroxy, with everything it offers or, to
+// `leave` it behind, with nothing, and says what came over and what stayed
+// behind.  Fails unless the notice asked, the answer was taken, something
+// came, and of `staged`'s downloads and sign-ins all did.  It is the second
+// question where the user had `had` downloads by then: before the answer
+// they still have those alone and no sign-in, or it came unasked.
+const importAll = (data: string, staged: Staged, had: number | undefined, leave: boolean) =>
   Effect.scoped(
     Effect.gen(function* () {
       const s = yield* connect(data, CLIENT);
-      const asked = firstStartNotice(
-        read(QueueRecord, yield* s.call("get", { ref: { _tag: "queue" } })),
-      );
+      const which = had === undefined ? "first" : "second";
+      const { asks, told: tells } = QUESTIONS[which];
+      // The first stands from the core's start; the second once the core,
+      // which is ready before, has looked at what old Arroxy left.
+      const asked =
+        which === "first"
+          ? noticeOf(yield* queueOf(s), [asks])
+          : yield* s.watch({ of: { _tag: "queue" } }).pipe(
+              Stream.map((raw) => {
+                const e = read(WatchEvent, raw);
+                return e._tag === "record" && e.record._tag === "queue"
+                  ? noticeOf(e.record, [asks])
+                  : undefined;
+              }),
+              Stream.filter((n) => n !== undefined),
+              Stream.runHead,
+              Effect.map(Option.getOrUndefined),
+              Effect.timeoutOrElse({
+                duration: "30 seconds",
+                orElse: () => Effect.succeed(undefined),
+              }),
+            );
       const codes = (asked?.actions ?? []).map((a) => a.code);
       if (!codes.includes("preview_import"))
         return yield* failed("not_asked", "The queue's notice didn't ask about old Arroxy", {
@@ -368,16 +461,44 @@ const importAll = (data: string) =>
           actions: codes,
         });
       const question = read(ImportRecord, yield* s.call("get", { ref: { _tag: "import" } }));
+      const groups = question.groups.map((g) => g.group);
+      // Each kind staged is among what is asked, and in a second question nothing else is.
+      const unasked = [
+        ...(staged.downloads === undefined ? [] : ["old_downloads"]),
+        ...(staged.signIns ? ["explore_sign_ins"] : []),
+      ].filter((g) => !groups.some((x) => x === g));
+      const beside = which === "second" ? groups.filter((g) => !SECOND_GROUPS.includes(g)) : [];
+      if (unasked.length > 0 || beside.length > 0)
+        return yield* failed("asked_else", "The question isn't about what old Arroxy left", {
+          unasked,
+          beside,
+        });
+      if (had !== undefined) {
+        const tasks = yield* tasksOf(s);
+        const { state } = (yield* s.call("get", {
+          ref: { _tag: "signin", site: SIGNED_IN.site },
+        })) as { readonly state?: string };
+        if (tasks !== had || state === "signed_in")
+          return yield* failed("came_unasked", "Something came over before the answer", {
+            tasks,
+            had,
+            signIn: state,
+          });
+      }
+      // The core asks a site whether a sign-in brought from old Arroxy
+      // stands, and no test machine may reach a real one: the old settings
+      // bring a proxy that isn't there, or the core gets one before.
+      if (staged.signIns && !question.groups.some((g) => g.changes.some((c) => c.key === "route")))
+        yield* routed(s, { _tag: "proxy", url: NOWHERE });
       const answer = read(
         WriteReport,
         yield* s.call("edit", {
           batch: [
             {
               ref: { _tag: "import" },
-              patch: {
-                groups: question.groups.map((g) => g.group),
-                profiles: question.profiles.map((p) => p.id),
-              },
+              patch: leave
+                ? { groups: [], profiles: [] }
+                : { groups, profiles: question.profiles.map((p) => p.id) },
             },
           ],
         }),
@@ -388,36 +509,153 @@ const importAll = (data: string) =>
           outcome: result?.outcome ?? "none",
           skipped: result?.skipped ?? [],
         });
-      const told = firstStartNotice(
-        read(QueueRecord, yield* s.call("get", { ref: { _tag: "queue" } })),
+      if (leave) return { leftBehind: groups };
+      // The old downloads and sign-ins come over after the answer; the
+      // notice tells how far each is.
+      let last: Read<typeof Imported> | undefined;
+      const settled = yield* s.watch({ of: { _tag: "queue" } }).pipe(
+        Stream.map((raw) => {
+          const e = read(WatchEvent, raw);
+          if (e._tag !== "record" || e.record._tag !== "queue") return undefined;
+          const params = noticeOf(e.record, [tells])?.params?.["imported"];
+          if (params !== undefined) last = read(Imported, params);
+          return last?.downloads?.state === "waiting" || last?.signIns?.state === "waiting"
+            ? undefined
+            : last;
+        }),
+        Stream.filter((x) => x !== undefined),
+        Stream.runHead,
+        Effect.timeoutOrElse({
+          duration: "90 seconds",
+          orElse: () => Effect.succeed(Option.fromUndefinedOr(last)),
+        }),
       );
-      const raw = told?.code === "updated" ? told.params?.["imported"] : undefined;
-      if (raw === undefined)
-        return yield* failed("not_told", "The queue's notice doesn't say what came over", {
-          notice: told?.code ?? "none",
-        });
-      const { came, left, failed: broke } = read(Imported, raw);
+      if (Option.isNone(settled))
+        return yield* failed("not_told", "The queue's notice doesn't say what came over");
+      const { came, left, failed: broke, downloads, signIns } = settled.value;
       if (broke !== undefined)
         return yield* failed("import_failed", "The import ran into an error", {
           came,
           left,
           broke,
         });
-      if (came.profiles + came.settings === 0)
+      if (which === "first" && came.profiles + came.settings === 0)
         return yield* failed("nothing_came", "The import brought no profile and no setting", {
           came,
           left,
         });
       // A write Settings refused stays in `left`: what the import couldn't
       // bring, which it names, such as a tool file that isn't on this machine.
-      return { came, left };
+      const old = staged.downloads;
+      const allCame =
+        old === undefined ||
+        (downloads?.state === "done" &&
+          downloads.came?.finished === old.finished.length &&
+          downloads.came.unfinished === old.unfinished.length &&
+          downloads.came.missing === 1);
+      const signedIn =
+        !staged.signIns ||
+        (signIns?.state === "done" &&
+          signIns.sites.some((x) => x.site === SIGNED_IN.site && x.state === "came"));
+      const what = {
+        came,
+        left,
+        ...(downloads === undefined ? {} : { downloads }),
+        ...(signIns === undefined
+          ? {}
+          : { signIns: { state: signIns.state, sites: signIns.sites, failed: signIns.failed } }),
+      };
+      return allCame && signedIn
+        ? what
+        : yield* failed(
+            "not_all_came",
+            `Not all ${allCame ? "sign-ins" : "downloads"} came over`,
+            what,
+          );
     }),
   );
 
-// That the core serves all that `held`, a saved database's note, lists.  Then
-// it puts the route back to Arroxy's own: the database keeps the one to the
-// test site it was made with, a proxy no longer there, through which nothing
-// after this step could download.
+// What the window is to show of `staged` once it came over, or was `left`
+// behind, beside the finished downloads the user had already (`theirs`).
+const expectedOf = (
+  { downloads, signIns }: Staged,
+  theirs: ReadonlyArray<string>,
+  left: boolean,
+): Expected => {
+  const done = downloads?.finished ?? [];
+  const paused = (downloads?.unfinished ?? []).map((t) => t.slice(t.lastIndexOf("/") + 1));
+  const signedIn = signIns ? [SIGNED_IN.name] : [];
+  const had = theirs.map((title) => ({ title }));
+  return left
+    ? { done: had, paused: [], signedIn: [], absent: [...done, ...paused, ...signedIn] }
+    : {
+        done: [...had, ...done.map((title) => ({ title, missing: title === downloads?.missing }))],
+        paused,
+        signedIn,
+        absent: [],
+      };
+};
+
+// A port nothing listens on now.
+const freePort = Effect.callback<number>((resume) => {
+  const server = net.createServer().listen(0, "127.0.0.1", () => {
+    const { port } = server.address() as AddressInfo;
+    server.close(() => resume(Effect.succeed(port)));
+  });
+});
+
+// That the window of the app at debugging port `port` shows what is
+// `expected` within `limit` ms, its core started again on `data`, and that
+// this core asks nothing more about old Arroxy and has the `tasks` it had.
+// The core looks for old data once it is ready, beside what a client asks,
+// so those two are read after the window, which takes seconds.  Every
+// device's window is set to English, the language the screens are read in.
+const shows = (data: string, port: number, tasks: number, expected: Expected, limit: number) =>
+  Effect.gen(function* () {
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        const s = yield* connect(data, CLIENT);
+        const devices = (yield* s.call("find", { of: { _tag: "device", where: {} } })) as {
+          readonly records: ReadonlyArray<{ readonly ref: { readonly id: string } }>;
+        };
+        yield* s.call("edit", {
+          batch: devices.records.map((d) => ({
+            ref: { _tag: "device", id: d.ref.id },
+            patch: { language: "en" },
+          })),
+        });
+      }),
+    );
+    const { wrong, rows } = yield* Effect.promise(() => readScreens(port, expected, limit));
+    if (wrong.length > 0)
+      return yield* failed("not_shown", `The window isn't as expected: ${wrong.join("; ")}`, {
+        wrong,
+        ...(rows === undefined ? {} : { rows }),
+      });
+    return yield* Effect.scoped(
+      Effect.gen(function* () {
+        const s = yield* connect(data, CLIENT);
+        const again = noticeOf(yield* queueOf(s), [QUESTIONS.first.asks, QUESTIONS.second.asks]);
+        if (again !== undefined)
+          return yield* failed("asked_again", "The core asks about old Arroxy again", {
+            notice: again.code,
+          });
+        const now = yield* tasksOf(s);
+        return now === tasks
+          ? {
+              done: rows?.done.length ?? 0,
+              downloads: rows?.downloads.length ?? 0,
+              sites: rows?.sites.length ?? 0,
+            }
+          : yield* failed("not_kept", "A restart changed how many downloads there are", {
+              before: tasks,
+              now,
+            });
+      }),
+    );
+  });
+
+// That the core serves all that `held`, a saved database's note, lists.
 const servesSaved = (data: string, held: Inventory) =>
   Effect.scoped(
     Effect.gen(function* () {
@@ -438,16 +676,6 @@ const servesSaved = (data: string, held: Inventory) =>
         return yield* failed("not_kept", `The upgrade didn't keep the ${lost.join(", ")}`, {
           lost,
           held,
-        });
-      const { results } = read(
-        WriteReport,
-        yield* s.call("edit", {
-          batch: [{ ref: { _tag: "setting", key: "route" }, patch: { value: null } }],
-        }),
-      );
-      if (results[0]?.outcome !== "changed")
-        return yield* failed("not_changed", "The route to the test site wasn't cleared", {
-          outcome: results[0]?.outcome ?? "none",
         });
       return {
         tasks: held.tasks.length,
@@ -533,6 +761,25 @@ export const journey = (o: Options): Effect.Effect<Report> =>
         return { process: child, release: () => {} };
       };
 
+    // Whether the window step has the app start with its window: at this
+    // debugging port, once it has one.
+    let windowAt: number | undefined;
+    const startApp = (app: string) =>
+      ensure(
+        o.data,
+        CLIENT,
+        openApp(app, (args) =>
+          launch(app)(
+            windowAt === undefined
+              ? args
+              : [
+                  ...args.filter((a) => a !== "--hidden"),
+                  `--remote-debugging-port=${String(windowAt)}`,
+                ],
+          ),
+        ),
+      );
+
     // Each step within its limit, or the run's step limit when shorter.
     const step = <E>(name: StepName, run: Effect.Effect<Detail, E>) =>
       timed(name, run, o.stepLimit);
@@ -547,6 +794,57 @@ export const journey = (o: Options): Effect.Effect<Report> =>
               appExit: exit,
             })),
       );
+    // A core may run whenever its lock isn't known to be free.
+    const mayRun = () => lockHeld(o.data) !== false;
+    // Stops the core and waits for its drain to let go of the folder.
+    const stopCore = Effect.andThen(stop(o.data, CLIENT), released(o.data));
+    // How the app stood when a quit ran out of time.
+    let atLimit: Detail | undefined;
+    // Quits the core and the app this run launched last, if any, and waits
+    // for both to end.
+    const quitting = Effect.suspend(() => {
+      const app = opened;
+      atLimit = undefined;
+      return Effect.gen(function* () {
+        if (mayRun()) yield* stopCore;
+        if (app === undefined) return { daemonEnded: true };
+        // The app may still be starting its core: one that comes up
+        // before the app ends is stopped, which ends the app.
+        const ended = Deferred.await(app.ended);
+        const held = Effect.sync(mayRun).pipe(
+          Effect.repeat({
+            until: (h) => h,
+            schedule: Schedule.spaced("100 millis"),
+          }),
+        );
+        yield* Effect.raceFirst(ended, Effect.andThen(held, stopCore));
+        const exit = yield* ended;
+        // Its core may have taken the folder as the app ended.
+        if (mayRun()) yield* stopCore;
+        // The app ends 0 once its core stopped; anything else is a crash
+        // or a Quit that gave up.  On macOS it is `open -W`'s status.
+        if (exit !== 0)
+          return yield* failed("app_failed", `The app ended with ${String(exit)}`, {
+            daemonEnded: true,
+            appExited: true,
+            appExit: exit,
+          });
+        return { daemonEnded: true, appExited: true, appExit: exit };
+      }).pipe(
+        // Out of time: nothing is left running, once the report knows
+        // whether the app had ended on its own.
+        Effect.onInterrupt(() =>
+          (app === undefined
+            ? Effect.void
+            : Effect.tap(appNow(app), (d) => Effect.sync(() => (atLimit = d)))
+          ).pipe(
+            Effect.andThen(forceStop(o.data)),
+            Effect.andThen(app === undefined ? Effect.void : endLaunched(app.process)),
+          ),
+        ),
+      );
+    });
+
     // A failed step's detail says whether that app had ended by then
     // (`seen`, else now) and how: a start whose app ended at once handed its
     // launch to another app, or crashed, rather than waited on a slow core.
@@ -588,7 +886,13 @@ export const journey = (o: Options): Effect.Effect<Report> =>
             "saved",
             Effect.try({
               try: () => {
-                held = stageSaved(o.savedDatabase!, o.data);
+                held = stageSaved(
+                  o.savedDatabase!,
+                  o.data,
+                  o.answered === undefined || staged === undefined
+                    ? undefined
+                    : { with: o.answered, folder: staged.folder },
+                );
                 return {};
               },
               catch: (e) =>
@@ -613,7 +917,7 @@ export const journey = (o: Options): Effect.Effect<Report> =>
                       "not_on_app",
                       "Run the journey on the app's binary in Node mode (ELECTRON_RUN_AS_NODE=1), or pass --attach",
                     );
-                  const r = yield* ensure(o.data, CLIENT, openApp(o.app, launch(o.app)));
+                  const r = yield* startApp(o.app);
                   return { app: o.app, started: r.started, replaced: r.replaced };
                 }),
               ),
@@ -696,12 +1000,48 @@ export const journey = (o: Options): Effect.Effect<Report> =>
           ? skipped("saved", "ready failed")
           : yield* step("saved", servesSaved(o.data, held));
 
+    // Who started fresh on that release leaves the rest behind too.
+    const leave = o.answered === "startFresh";
     const imported =
       o.oldArroxy === undefined
         ? skipped("import", "no old Arroxy")
         : ready.verdict !== "passed"
           ? skipped("import", "ready failed")
-          : yield* step("import", importAll(o.data));
+          : saved?.verdict === "failed"
+            ? skipped("import", "saved failed")
+            : yield* step("import", importAll(o.data, staged!, held?.tasks.length, leave));
+
+    // The app a user next opens, now with its window: what came is there to
+    // see, once, and nothing is asked again.
+    const seen =
+      staged === undefined || (staged.downloads === undefined && !staged.signIns)
+        ? undefined
+        : imported.verdict !== "passed"
+          ? skipped("window", "import failed")
+          : o.app === undefined || o.attach
+            ? skipped("window", "attach")
+            : yield* withApp(
+                yield* step(
+                  "window",
+                  Effect.gen(function* () {
+                    const tasks = yield* Effect.scoped(
+                      Effect.flatMap(connect(o.data, CLIENT), tasksOf),
+                    );
+                    yield* quitting;
+                    windowAt = yield* freePort;
+                    yield* startApp(o.app!);
+                    const limit = Duration.toMillis(limitOf("window", o.stepLimit)) / 2;
+                    return yield* shows(
+                      o.data,
+                      windowAt,
+                      tasks,
+                      expectedOf(staged!, held?.results ?? [], leave),
+                      limit,
+                    );
+                  }),
+                ),
+                atLimit,
+              );
 
     let files: ReadonlyArray<File> = [];
     const link = o.link;
@@ -710,69 +1050,32 @@ export const journey = (o: Options): Effect.Effect<Report> =>
         ? skipped("download", "no link")
         : ready.verdict !== "passed"
           ? skipped("download", "ready failed")
-          : yield* downloadStep(
-              (wait) =>
-                Effect.tap(download(o.data, link, wait), (d) =>
-                  Effect.sync(() => (files = d.files)),
-                ),
-              o.stepLimit,
-            );
+          : // It gives the core back a route that leaves the machine, by which
+            // a sign-in still coming over would be asked about at its site.
+            staged?.signIns === true && imported.verdict !== "passed"
+            ? skipped("download", "import failed")
+            : yield* downloadStep(
+                (wait) =>
+                  Effect.tap(
+                    download(
+                      o.data,
+                      link,
+                      wait,
+                      o.savedDatabase !== undefined || staged?.signIns === true,
+                    ),
+                    (d) => Effect.sync(() => (files = d.files)),
+                  ),
+                o.stepLimit,
+              );
 
-    // A core may run whenever its lock isn't known to be free.
-    const mayRun = () => lockHeld(o.data) !== false;
-    // Stops the core and waits for its drain to let go of the folder.
-    const stopCore = Effect.andThen(stop(o.data, CLIENT), released(o.data));
-    const app = opened;
-    // How the app stood when the quit ran out of time.
-    let atLimit: Detail | undefined;
     const quit =
       blocked !== undefined
         ? skipped("quit", `${blocked} failed`)
         : o.leaveRunning === true
           ? skipped("quit", "left running")
-          : !mayRun() && app === undefined
+          : !mayRun() && opened === undefined
             ? skipped("quit", "no core running")
-            : yield* step(
-                "quit",
-                Effect.gen(function* () {
-                  if (mayRun()) yield* stopCore;
-                  if (app === undefined) return { daemonEnded: true };
-                  // The app may still be starting its core: one that comes up
-                  // before the app ends is stopped, which ends the app.
-                  const ended = Deferred.await(app.ended);
-                  const held = Effect.sync(mayRun).pipe(
-                    Effect.repeat({
-                      until: (h) => h,
-                      schedule: Schedule.spaced("100 millis"),
-                    }),
-                  );
-                  yield* Effect.raceFirst(ended, Effect.andThen(held, stopCore));
-                  const exit = yield* ended;
-                  // Its core may have taken the folder as the app ended.
-                  if (mayRun()) yield* stopCore;
-                  // The app ends 0 once its core stopped; anything else is a crash
-                  // or a Quit that gave up.  On macOS it is `open -W`'s status.
-                  if (exit !== 0)
-                    return yield* failed("app_failed", `The app ended with ${String(exit)}`, {
-                      daemonEnded: true,
-                      appExited: true,
-                      appExit: exit,
-                    });
-                  return { daemonEnded: true, appExited: true, appExit: exit };
-                }).pipe(
-                  // Out of time: nothing is left running, once the report knows
-                  // whether the app had ended on its own.
-                  Effect.onInterrupt(() =>
-                    (app === undefined
-                      ? Effect.void
-                      : Effect.tap(appNow(app), (d) => Effect.sync(() => (atLimit = d)))
-                    ).pipe(
-                      Effect.andThen(forceStop(o.data)),
-                      Effect.andThen(app === undefined ? Effect.void : endLaunched(app.process)),
-                    ),
-                  ),
-                ),
-              );
+            : yield* step("quit", quitting);
 
     const quitted = yield* withApp(quit, atLimit);
     // The staged folder is as it was, once nothing runs that could write it.
@@ -785,7 +1088,12 @@ export const journey = (o: Options): Effect.Effect<Report> =>
               "old_folder",
               Effect.suspend(() => {
                 const s = staged!;
-                const changed = differing(s.before, fingerprint(s.folder));
+                const changed = [
+                  ...differing(s.before, fingerprint(s.folder)),
+                  ...(s.downloads === undefined
+                    ? []
+                    : differing(s.downloads.before, fingerprint(s.downloads.folder))),
+                ];
                 return changed.length === 0
                   ? Effect.succeed({ folder: s.folder, entries: s.before.size })
                   : failed("changed", "The install changed old Arroxy's folder", {
@@ -800,6 +1108,7 @@ export const journey = (o: Options): Effect.Effect<Report> =>
       ...(command === undefined ? [] : [command]),
       ...(saved === undefined ? [] : [saved]),
       imported,
+      ...(seen === undefined ? [] : [seen]),
       got,
       quitted,
       old,

@@ -350,7 +350,9 @@ const writeSaved: Reach["writeSaved"] = (commit, version, to) => {
     fs.writeFileSync(path.join(to, `${version}.${x}`), `${version}'s ${x} at ${commit}`);
     return path.join(to, `${version}.${x}`);
   };
-  return [write("db"), write("json")];
+  const answered = path.join(to, `answered-${version}.json`);
+  fs.writeFileSync(answered, `${version}'s answers at ${commit}`);
+  return [write("db"), write("json"), answered];
 };
 
 const rowsOf = () => openRecord(c)?.rows ?? [];
@@ -980,9 +982,12 @@ describe("step 2 and the uninstall on a clean machine", () => {
         ms: 300,
         detail: {
           came: { settings: 21, profiles: 6, signInSource: true },
-          left: [{ code: "queue" }, { code: "browser_sites" }],
+          left: [{ code: "browser_sites" }],
+          downloads: { state: "done", came: { finished: 4, unfinished: 2, missing: 1 } },
+          signIns: { state: "done", sites: [{ site: "instagram", state: "came" }] },
         },
       },
+      { name: "window", verdict: "passed", ms: 4000, detail: { done: 4, downloads: 2, sites: 1 } },
       { name: "download", verdict: "skipped", ms: 0, detail: { why: "no link" } },
       { name: "quit", verdict: "passed", ms: 700, detail: {} },
       {
@@ -1286,7 +1291,7 @@ describe("step 2 and the uninstall on a clean machine", () => {
     const at = NEXT.commit;
     const opened = (saved: object) => ({
       passed: (saved as { verdict: string }).verdict === "passed",
-      steps: [...passing.steps.slice(0, 2), saved, ...passing.steps.slice(2)],
+      steps: [...passingOld.steps.slice(0, 2), saved, ...passingOld.steps.slice(2)],
     });
     const kept = opened({
       name: "saved",
@@ -1311,6 +1316,9 @@ describe("step 2 and the uninstall on a clean machine", () => {
       await done;
       const argv = m.journeys[0] ?? [];
       expect(argv[argv.indexOf("--saved-database") + 1]).toBe(inWork("1.0.0.db"));
+      expect(argv[argv.indexOf("--answered") + 1]).toBe("everything");
+      expect(argv).toContain("--old-queue");
+      expect(m.files.get(inWork("answered-1.0.0.json"))).toBe(`1.0.0's answers at ${at}`);
       expect(["db", "json"].map((x) => m.files.get(inWork(`1.0.0.${x}`)))).toEqual([
         `1.0.0's db at ${at}`,
         `1.0.0's json at ${at}`,
@@ -1323,6 +1331,32 @@ describe("step 2 and the uninstall on a clean machine", () => {
         ),
       });
       expect(m.holder()).toBeUndefined();
+    });
+
+    it("on another machine that release's user had started fresh, and the row says the rest was left behind and never asked about again", async () => {
+      candidate(NEXT);
+      const report = {
+        ...kept,
+        steps: kept.steps.map((x) =>
+          (x as { name: string }).name === "import"
+            ? { ...x, detail: { leftBehind: ["old_downloads", "explore_sign_ins"] } }
+            : x,
+        ),
+      };
+      const m = fakeMachine({ report, shell: "powershell" });
+      await gate("step5", fakeForgejo(), {
+        args: ["a.exe", "1.0.0"],
+        machine: { "win-x64": m.machine },
+        saved: ["1.0.0", "1.0.1"],
+      });
+      const argv = m.journeys[0] ?? [];
+      expect(argv[argv.indexOf("--answered") + 1]).toBe("startFresh");
+      expect(ended("5/a.exe/from-1.0.0")).toMatchObject({
+        verdict: "green",
+        note: expect.stringContaining(
+          "asked once more after starting fresh in 1.0.0; left behind: old_downloads, explore_sign_ins; after a restart the window shows none of it, and nothing asks again",
+        ),
+      });
     });
 
     it.each([
@@ -1392,7 +1426,7 @@ describe("step 2 and the uninstall on a clean machine", () => {
       ["a.AppImage", "settings-0.7.4-changed.json", "linux-x64"],
       ["a.exe", "settings-0.7.4-windows.json", "win-x64"],
     ])(
-      "the journey of %s runs with the fixture %s on %s, copied beside it, and old Arroxy's folder is the journey's to stage",
+      "the journey of %s runs with the fixture %s on %s, a real old download list and Explore's cookies copied beside it, old Arroxy's folder is the journey's to stage, and the row says what came and what the window showed",
       async (file, fixture, machine) => {
         candidate();
         const m = fakeMachine({
@@ -1402,10 +1436,19 @@ describe("step 2 and the uninstall on a clean machine", () => {
         await gate("step4", fakeForgejo(), { args: [file], machine: { [machine]: m.machine } });
         const argv = m.journeys[0] ?? [];
         expect(argv[argv.indexOf("--old-arroxy") + 1]).toBe(inWork(fixture));
+        expect(argv[argv.indexOf("--old-queue") + 1]).toBe(inWork("queue-0.7.4.json"));
+        expect(argv[argv.indexOf("--old-cookies") + 1]).toBe(inWork("Cookies"));
+        expect(m.files.get(inWork("queue-0.7.4.json"))).toBe(
+          fs.readFileSync(path.join(FIXTURES, "queue-0.7.4.json"), "utf8"),
+        );
+        expect(m.files.get(inWork("Cookies"))).toContain("SQLite format 3");
+        expect(ended(`4/${file}`)?.note).toContain(
+          "4 finished downloads (1 with no file) and 2 unfinished, sign-ins: instagram came; left: browser_sites; after a restart the window shows them, and nothing asks again",
+        );
         expect(argv).toEqual(
           expect.arrayContaining([
             "--step-limit",
-            "60",
+            "900",
             "--app-log",
             inWork("app.log"),
             "--report",
@@ -1462,6 +1505,19 @@ describe("step 2 and the uninstall on a clean machine", () => {
         note: expect.stringMatching(/^journey failed at import \(skipped\)/),
       });
       expect(other.holder()).toBeUndefined();
+    });
+
+    it("a run that never looked at the app's window ends 4/<file> red, whatever else passed", async () => {
+      candidate();
+      const report = {
+        ...passingOld,
+        steps: passingOld.steps.filter((x) => x.name !== "window"),
+      };
+      await run(fakeMachine({ report })).catch(() => {});
+      expect(ended("4/a.AppImage")).toMatchObject({
+        verdict: "red",
+        note: expect.stringContaining("didn't look at the app's window"),
+      });
     });
 
     describe("set aside", () => {

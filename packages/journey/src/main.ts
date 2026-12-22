@@ -3,7 +3,8 @@
 //
 //   ELECTRON_RUN_AS_NODE=1 <app binary> journey.mjs [--attach] [--data <folder>] [--link <url>]
 //     [--wait-update] [--step-limit <seconds>] [--app-log <file>] [--report <file>] [--leave-running]
-//     [--old-arroxy <settings.json>] [--saved-database <version.db>] [--expect-command yes|no]
+//     [--old-arroxy <settings.json> [--old-queue <queue.json>] [--old-cookies <Cookies>]]
+//     [--saved-database <version.db> [--answered everything|startFresh]] [--expect-command yes|no]
 //   ELECTRON_RUN_AS_NODE=1 <app binary> journey.mjs --cold without-core|with-core
 //     --expect-command yes|no [--link <url>] [--report <file>]
 //   ELECTRON_RUN_AS_NODE=1 <app binary> journey.mjs --serve-feed <folder> --port <n>
@@ -30,10 +31,15 @@
 // machine has none), answers the first-start question with everything the
 // `import` step, and has `old_folder` check the folder is unchanged once
 // the core has quit (`journey.ts`, `Options`).  `--leave-running` with `--old-arroxy` is refused.
+// `--old-queue` and `--old-cookies` add to that folder a download list old
+// Arroxy wrote and its Explore's cookies, and with them the `window` step,
+// which starts the app again and reads in its window what came.
 // `--saved-database` makes the data folder from a release's saved database,
 // its note `<version>.json` beside it, before the start, which fails when
 // that folder already exists, and has the `saved` step check that the core
 // serves everything the note lists.  With `--attach` it is refused.
+// `--answered`, with `--old-arroxy`, has that database's user be one who came
+// from old Arroxy and answered that release's import question so.
 // `--expect-command yes` adds the `command` step, which waits after ready
 // until a new terminal finds the `arroxy` command the app's start puts on
 // the PATH.
@@ -56,7 +62,8 @@ import { takeUpdate } from "./take.ts";
 const USAGE =
   "usage: ELECTRON_RUN_AS_NODE=1 <app binary> journey.mjs [--attach] [--data <folder>] [--link <url>]" +
   " [--wait-update] [--step-limit <seconds>] [--app-log <file>] [--report <file>] [--leave-running]" +
-  " [--old-arroxy <settings.json>] [--saved-database <version.db>] [--expect-command yes|no]\n" +
+  " [--old-arroxy <settings.json> [--old-queue <queue.json>] [--old-cookies <Cookies>]]" +
+  " [--saved-database <version.db> [--answered everything|startFresh]] [--expect-command yes|no]\n" +
   "       journey.mjs --cold without-core|with-core --expect-command yes|no [--link <url>] [--report <file>]\n";
 
 const usage = (message: string): never => {
@@ -74,6 +81,9 @@ let values: {
   report?: string;
   "leave-running"?: boolean;
   "old-arroxy"?: string;
+  "old-queue"?: string;
+  "old-cookies"?: string;
+  answered?: string;
   "saved-database"?: string;
   cold?: string;
   "expect-command"?: string;
@@ -95,6 +105,9 @@ try {
       report: { type: "string" },
       "leave-running": { type: "boolean" },
       "old-arroxy": { type: "string" },
+      "old-queue": { type: "string" },
+      "old-cookies": { type: "string" },
+      answered: { type: "string" },
       "saved-database": { type: "string" },
       cold: { type: "string" },
       "expect-command": { type: "string" },
@@ -119,6 +132,20 @@ if (values["leave-running"] === true && values["old-arroxy"] !== undefined)
 
 if (values.attach === true && values["saved-database"] !== undefined)
   usage("--saved-database makes the data folder before the start, which --attach skips");
+
+if (
+  values["old-arroxy"] === undefined &&
+  (values["old-queue"] !== undefined || values["old-cookies"] !== undefined)
+)
+  usage("--old-queue and --old-cookies go with --old-arroxy");
+const { answered } = values;
+if (answered !== undefined && answered !== "everything" && answered !== "startFresh")
+  usage(`--answered takes everything or startFresh, not ${answered}`);
+if (
+  (answered !== undefined) !==
+  (values["old-arroxy"] !== undefined && values["saved-database"] !== undefined)
+)
+  usage("--answered goes with both --old-arroxy and --saved-database, and they with it");
 
 const phases: ReadonlyArray<string> = ["without-core", "with-core"];
 if (values.cold !== undefined) {
@@ -190,7 +217,18 @@ const report =
           command: values["expect-command"] === "yes",
           ...(values["old-arroxy"] === undefined
             ? {}
-            : { oldArroxy: path.resolve(values["old-arroxy"]) }),
+            : {
+                oldArroxy: {
+                  settings: path.resolve(values["old-arroxy"]),
+                  ...(values["old-queue"] === undefined
+                    ? {}
+                    : { queue: path.resolve(values["old-queue"]) }),
+                  ...(values["old-cookies"] === undefined
+                    ? {}
+                    : { cookies: path.resolve(values["old-cookies"]) }),
+                },
+              }),
+          ...(answered === "everything" || answered === "startFresh" ? { answered } : {}),
           ...(values["saved-database"] === undefined
             ? {}
             : { savedDatabase: path.resolve(values["saved-database"]) }),

@@ -126,8 +126,14 @@
 //                         a copy of old Arroxy's data folder on <file>'s
 //                         clean machine: the journey stages a hand-written
 //                         settings.json as old Arroxy's folder (the
-//                         Windows one's on Windows), answers the import's
-//                         question with everything and checks that the
+//                         Windows one's on Windows), with the download list
+//                         a real 0.7.4 wrote, its files (one gone) and a
+//                         made-up sign-in in its Explore; answers the
+//                         import's question with everything, waits until
+//                         all of it is here, starts the app again with its
+//                         window and reads there that Done lists the
+//                         finished downloads, Downloads the others paused
+//                         and Sites the sign-in, and checks that the
 //                         folder is unchanged after the quit.  With the
 //                         candidate's build recorded green; refuses once 4/<file> is
 //                         recorded, and while step 2 holds the machine.
@@ -140,8 +146,8 @@
 //                         pass; steps 2 and 3 prove the download.  The row
 //                         ends green only when every other step passed, its
 //                         note saying what came
-//                         over and what was left, whether the folder is
-//                         unchanged, and the session
+//                         over and what was left, what the window showed,
+//                         whether the folder is unchanged, and the session
 //   pnpm gate step3old <file>
 //                         update from old Arroxy 0.7.4, the row
 //                         `3/<file>/from-0.7.4`: on a fresh machine,
@@ -188,7 +194,16 @@
 //                         `<version>.db` (scripts/save-database.ts), opens
 //                         the app on it, and the core must serve every
 //                         download, result, profile and setting its note
-//                         lists.  For each older release the candidate's
+//                         lists.  Where that release asked about old
+//                         Arroxy's settings but couldn't bring its
+//                         downloads and sign-ins, its user had answered it
+//                         (`answered-<version>.json`), and the journey, with
+//                         old Arroxy's folder as step 4's, answers the one
+//                         question left: who had brought everything over
+//                         brings them too, who had started fresh leaves them
+//                         behind (`answeredOn` says which machine has
+//                         which), and nothing asks again after a restart.
+//                         For each older release the candidate's
 //                         commit holds one of, and each package of
 //                         `OPENS_SAVED`.  With no arguments, on a candidate
 //                         whose commit holds none, it records that
@@ -277,7 +292,9 @@ import { repoUrl } from "../../packages/shell/package/flatpak.ts";
 import type { Scripts } from "../../packages/shell/package/install.ts";
 import type { ColdReport } from "../../packages/journey/src/cold.ts";
 import type { Report } from "../../packages/journey/src/journey.ts";
+import { SIGNED_IN } from "../../packages/journey/src/oldFolder.ts";
 import type { TakeReport } from "../../packages/journey/src/take.ts";
+import { oldStore } from "../../packages/os/test/oldStore.ts";
 import { devSignIn } from "../../packages/dev/src/cookies.ts";
 import { savedAt, writeSavedAt } from "../saved-databases.ts";
 import { type Config, type MachineConfig, readConfig } from "./config.ts";
@@ -509,12 +526,16 @@ export interface Reach {
    * a release's is on GitHub, so Forgejo's would say none was made.
    */
   readonly saved: (commit: string) => ReadonlyArray<string>;
-  /** Writes `version`'s database and note, as `commit` holds them, into folder `to`; their paths. */
+  /**
+   * Writes `version`'s database and note, as `commit` holds them, into folder
+   * `to`, with the answers its import question got where it holds them;
+   * their paths.
+   */
   readonly writeSaved: (
     commit: string,
     version: string,
     to: string,
-  ) => readonly [database: string, note: string];
+  ) => readonly [database: string, note: string, answered?: string];
   /** Clean machine `name`, reached through its config. */
   readonly machine: (name: string, config: MachineConfig) => Machine;
   /** This Mac's load average over the last minute. */
@@ -1412,9 +1433,115 @@ interface FreshRun {
   readonly withOld: boolean;
   /** Whether a real candidate's journey downloads the config's link too (`downloading`). */
   readonly downloads: boolean;
-  /** What the note adds of the report. */
-  readonly said: (report: Report) => ReadonlyArray<string>;
+  /** What the note adds of the report of a run on the machine `name`. */
+  readonly said: (report: Report, name: string) => ReadonlyArray<string>;
 }
+
+// How the user of step 5's saved database had answered old Arroxy's import
+// question there: on two machines so, on the other two the other way.
+const answeredOn = (machine: string) =>
+  machine === "win-x64" || machine === "mac-x64" ? "startFresh" : "everything";
+
+// The files steps 4 and 5 stage as old Arroxy's folder on machine `name`:
+// the repo's settings of its system, the download list a real 0.7.4 wrote,
+// and its Explore's cookies (`oldCookies`).
+const OLD = path.join(ROOT, "packages", "core", "test", "old-arroxy");
+const OLD_QUEUE = path.join(OLD, "queue-0.7.4.json");
+const OLD_COOKIES = "Cookies";
+const oldSettings = (name: string) =>
+  path.join(
+    OLD,
+    name.startsWith("win-") ? "settings-0.7.4-windows.json" : "settings-0.7.4-changed.json",
+  );
+const oldArgs = (name: string): ReadonlyArray<string> => [
+  "--old-arroxy",
+  inWork(path.basename(oldSettings(name))),
+  "--old-queue",
+  inWork(path.basename(OLD_QUEUE)),
+  "--old-cookies",
+  inWork(OLD_COOKIES),
+];
+
+// Makes old Explore's cookie database in `folder` and answers its path: an
+// invented sign-in at one site, for a month from now.
+const oldCookies = (folder: string): string => {
+  const file = path.join(folder, OLD_COOKIES);
+  fs.mkdirSync(folder, { recursive: true });
+  const made = fs.mkdtempSync(path.join(folder, "made-"));
+  try {
+    const store = oldStore(made, [
+      {
+        host: `.${SIGNED_IN.site}.com`,
+        name: "sessionid",
+        value: "invented",
+        expires: Math.floor(Date.now() / 1000) + 30 * 86_400,
+        secure: true,
+        httpOnly: true,
+      },
+    ]);
+    fs.copyFileSync(store, file);
+  } finally {
+    fs.rmSync(made, { recursive: true });
+  }
+  return file;
+};
+const oldFiles = (name: string, folder: string): ReadonlyArray<string> => [
+  oldSettings(name),
+  OLD_QUEUE,
+  oldCookies(folder),
+];
+
+// What a row says of old Arroxy's data in a run's report: what came over, or
+// was left behind, whether the window showed it, and whether the old folder
+// stayed as it was.  Throws when the report has no word of the window, which
+// was then never looked at, whatever else passed.
+const saidOfOld = (report: Report): ReadonlyArray<string> => {
+  const step = (n: string) => report.steps.find((x) => x.name === n);
+  const imported = step("import")?.detail ?? {};
+  const came = imported["came"] as
+    | { settings?: number; profiles?: number; signInSource?: boolean }
+    | undefined;
+  const left = imported["left"] as ReadonlyArray<{ code: string }> | undefined;
+  const behind = imported["leftBehind"] as ReadonlyArray<string> | undefined;
+  const downloads = (
+    imported["downloads"] as
+      | { came?: { finished: number; unfinished: number; missing: number } }
+      | undefined
+  )?.came;
+  const signIns = (
+    imported["signIns"] as { sites?: ReadonlyArray<{ site: string; state: string }> } | undefined
+  )?.sites;
+  const seen = step("window");
+  if (seen === undefined) throw new Error("the journey didn't look at the app's window");
+  const old = step("old_folder");
+  const changed = old?.detail["changed"] as ReadonlyArray<string> | undefined;
+  return [
+    behind !== undefined
+      ? `left behind: ${behind.join(", ")}`
+      : came === undefined
+        ? "nothing came over recorded"
+        : `came: ${came.settings ?? 0} settings, ${came.profiles ?? 0} profiles${came.signInSource === true ? ", the sign-in source" : ""}${
+            downloads === undefined
+              ? ""
+              : `, ${downloads.finished} finished downloads (${downloads.missing} with no file) and ${downloads.unfinished} unfinished`
+          }${signIns === undefined ? "" : `, sign-ins: ${signIns.map((x) => `${x.site} ${x.state}`).join(", ")}`}`,
+    ...(behind !== undefined
+      ? []
+      : [
+          left === undefined
+            ? "left: none recorded"
+            : `left: ${left.map((l) => l.code).join(", ") || "nothing"}`,
+        ]),
+    seen.verdict === "passed"
+      ? `after a restart the window shows ${behind === undefined ? "them" : "none of it"}, and nothing asks again`
+      : `the window: ${String(seen.detail["message"] ?? seen.detail["why"] ?? "no reason given")}`,
+    old?.verdict === "passed"
+      ? "old Arroxy's folder and files unchanged"
+      : changed !== undefined
+        ? `old Arroxy's folder changed: ${changed.join(", ")}`
+        : `old Arroxy's folder not checked (${old?.verdict ?? "no step"})`,
+  ];
+};
 
 /**
  * Runs row `key` of step 4 or 5: the candidate's `file` installed on its
@@ -1427,7 +1554,8 @@ const freshRun = async (c: Config, reach: Reach, key: string, file: string, o: F
   const r = current(c);
   // A real candidate's tools set themselves up from its start, which its quit
   // then stops: each step keeps its own limit, as when it downloads.
-  const limit = r.header.dryRun ? STEP_LIMIT : DOWNLOAD_STEP_LIMIT;
+  // So does a run with old Arroxy's data, which quits and starts the app again.
+  const limit = r.header.dryRun && !o.withOld ? STEP_LIMIT : DOWNLOAD_STEP_LIMIT;
   const link = o.downloads ? downloading(c, r).link : [];
   if (r.rows.find((row) => row.key === "build/candidate")?.verdict !== "green")
     throw new Error(`step ${n} needs the candidate's build recorded green: pnpm gate build`);
@@ -1536,7 +1664,7 @@ const freshRun = async (c: Config, reach: Reach, key: string, file: string, o: F
     );
     fs.mkdirSync(path.dirname(saved), { recursive: true });
     fs.writeFileSync(saved, text);
-    note = [...verdict.body, ...o.said(report), ...extra, session].join("; ");
+    note = [...verdict.body, ...o.said(report, name), ...extra, session].join("; ");
   } catch (e) {
     appendRow(c, r.file, {
       key,
@@ -1905,6 +2033,8 @@ export const commands: globalThis.Record<
     let stage = "copy";
     // What the row says of an emulated machine (`emulated`).
     let extra: ReadonlyArray<string> = [];
+    // The versions of the tools the download ran on, which the machine set up.
+    let tools: ReadonlyArray<string> = [];
     let verdict: ReturnType<typeof judged>;
     try {
       m.put([
@@ -1958,7 +2088,15 @@ export const commands: globalThis.Record<
         stage = "journey";
         throw new Error(`the journey exited 1 and wrote no report${said}`);
       }
-      verdict = judged(JSON.parse(text) as Report, session, false, link.length > 0);
+      const report = JSON.parse(text) as Report;
+      verdict = judged(report, session, false, link.length > 0);
+      const ran = report.steps.find((s) => s.name === "download")?.detail["tools"];
+      if (ran !== undefined && ran !== null)
+        tools = [
+          `tools set up: ${Object.entries(ran)
+            .map((t) => t.join(" "))
+            .join(", ")}`,
+        ];
       fs.mkdirSync(path.dirname(saved), { recursive: true });
       fs.writeFileSync(saved, text);
     } catch (e) {
@@ -1982,7 +2120,7 @@ export const commands: globalThis.Record<
       start,
       end: now(),
       verdict: verdict.green ? "green" : "red",
-      note: [verdict.note, ...extra].join("; "),
+      note: [verdict.note, ...tools, ...extra].join("; "),
     });
     console.log(
       `${key}: ${verdict.green ? "green" : "red"} on ${name}, which stays held for step 8; pnpm gate uninstall ${file} releases it`,
@@ -1992,43 +2130,13 @@ export const commands: globalThis.Record<
   step4: async (c, reach, args) => {
     const [file] = args;
     if (file === undefined || args.length !== 1) throw new Usage("step4 <file>");
-    const fixture = (name: string) =>
-      path.join(
-        ROOT,
-        "packages",
-        "core",
-        "test",
-        "old-arroxy",
-        name.startsWith("win-") ? "settings-0.7.4-windows.json" : "settings-0.7.4-changed.json",
-      );
+    const folder = path.join(storeOf(c, current(c)), "step4", "old");
     await freshRun(c, reach, `4/${file}`, file, {
       downloads: false,
-      beside: (name) => [fixture(name)],
-      argv: (name) => ["--old-arroxy", inWork(path.basename(fixture(name)))],
+      beside: (name) => oldFiles(name, path.join(folder, name)),
+      argv: oldArgs,
       withOld: true,
-      said: (report) => {
-        const step = (n: string) => report.steps.find((x) => x.name === n);
-        const imported = step("import")?.detail ?? {};
-        const came = imported["came"] as
-          | { settings?: number; profiles?: number; signInSource?: boolean }
-          | undefined;
-        const left = imported["left"] as ReadonlyArray<{ code: string }> | undefined;
-        const old = step("old_folder");
-        const changed = old?.detail["changed"] as ReadonlyArray<string> | undefined;
-        return [
-          came === undefined
-            ? "nothing came over recorded"
-            : `came: ${came.settings ?? 0} settings, ${came.profiles ?? 0} profiles${came.signInSource === true ? ", the sign-in source" : ""}`,
-          left === undefined
-            ? "left: none recorded"
-            : `left: ${left.map((l) => l.code).join(", ") || "nothing"}`,
-          old?.verdict === "passed"
-            ? "old Arroxy's folder unchanged"
-            : changed !== undefined
-              ? `old Arroxy's folder changed: ${changed.join(", ")}`
-              : `old Arroxy's folder not checked (${old?.verdict ?? "no step"})`,
-        ];
-      },
+      said: saidOfOld,
     });
   },
 
@@ -2848,17 +2956,30 @@ export const commands: globalThis.Record<
     const p = packagesOf(c, r)?.find((x) => x.file === file);
     if (p !== undefined && !OPENS_SAVED.has(p.name))
       throw new Error(`step 5 opens databases with ${[...OPENS_SAVED].join(", ")}, not ${p.name}`);
-    const [database, inventory] = reach.writeSaved(
-      r.header.commit,
-      version,
-      path.join(storeOf(c, r), "databases"),
-    );
+    const databases = path.join(storeOf(c, r), "databases");
+    const [database, inventory, answered] = reach.writeSaved(r.header.commit, version, databases);
+    if (version === FIRST_RELEASE && answered === undefined)
+      throw new Error(
+        `the candidate holds no answers of ${version}'s, whose users are asked again`,
+      );
+    // Who came from old Arroxy to a release that couldn't bring its downloads
+    // and sign-ins is asked about them now.
     await freshRun(c, reach, `5/${file}/from-${version}`, file, {
-      beside: () => [database, inventory],
-      argv: () => ["--saved-database", inWork(path.basename(database))],
-      withOld: false,
+      beside: (name) => [
+        database,
+        inventory,
+        ...(answered === undefined
+          ? []
+          : [answered, ...oldFiles(name, path.join(databases, name))]),
+      ],
+      argv: (name) => [
+        "--saved-database",
+        inWork(path.basename(database)),
+        ...(answered === undefined ? [] : ["--answered", answeredOn(name), ...oldArgs(name)]),
+      ],
+      withOld: answered !== undefined,
       downloads: true,
-      said: (report) => {
+      said: (report, name) => {
         const saved = report.steps.find((x) => x.name === "saved");
         // With no such step the database was never opened, whatever else passed.
         if (saved === undefined) throw new Error("the journey didn't open the saved database");
@@ -2867,6 +2988,12 @@ export const commands: globalThis.Record<
           saved.verdict === "passed"
             ? `${version}'s database upgraded, all kept: ${["tasks", "results", "profiles", "settings"].map((k) => `${String(d[k])} ${k}`).join(", ")}`
             : `${version}'s database: ${String(d["message"] ?? d["why"] ?? "no reason given")}`,
+          ...(answered === undefined
+            ? []
+            : [
+                `asked once more after ${answeredOn(name) === "everything" ? "bringing everything over" : "starting fresh"} in ${version}`,
+                ...saidOfOld(report),
+              ]),
         ];
       },
     });
