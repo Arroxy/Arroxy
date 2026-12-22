@@ -2516,7 +2516,7 @@ it("rollback show numbers the steps to the earlier Arroxy, each file's link and 
   expect(r.printed).toContain(
     [
       "rollback: how to go back to your earlier Arroxy. Arroxy does none of it for you.",
-      "  1. Your earlier Arroxy's settings, profiles, queue, history and sign-ins are as they were before this Arroxy came: it only read them",
+      "  1. Your earlier Arroxy's settings, profiles, queue, history and sign-ins are as they were before this Arroxy came: it only read them. A site you have used here since may ask you to sign in there again",
       "  2. First turn off “Open Arroxy when you log in” here, so no login starts this Arroxy, or your earlier one in its place, once you've gone back",
       "       arroxy rollback turn-off-start-at-login",
       '  3. Download Arroxy-linux-x64.flatpak to your Downloads folder, then run flatpak install --user "$(xdg-user-dir DOWNLOAD)/Arroxy-linux-x64.flatpak"',

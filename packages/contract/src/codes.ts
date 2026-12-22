@@ -843,7 +843,7 @@ export const ImportGroup = enumOf("ImportGroup", {
   preferences: "Look, language, shortcut, clipboard, tray and finished downloads",
   sign_in: "Where sign-ins come from: a cookies file or a browser",
   tools: "Your own yt-dlp and FFmpeg",
-  old_downloads: "Your downloads: the finished ones, and the others paused",
+  old_downloads: "Your downloads",
   explore_sign_ins: "Sign-ins you made in Explore",
 });
 // The steps of first start a device's window walks through, in the order
@@ -876,11 +876,11 @@ const shellCommand = { command: OwnText };
 const folder = { folder: OwnText };
 export const goBack = {
   kept: e(
-    "Your earlier Arroxy's settings, profiles, queue, history and sign-ins in {folder} are as they were before this Arroxy came: it only read them",
+    "Your earlier Arroxy's settings, profiles, queue, history and sign-ins in {folder} are as they were before this Arroxy came: it only read them. A site you have used here since may ask you to sign in there again",
     folder,
   ),
   kept_somewhere: e(
-    "Your earlier Arroxy's settings, profiles, queue, history and sign-ins are as they were before this Arroxy came: it only read them",
+    "Your earlier Arroxy's settings, profiles, queue, history and sign-ins are as they were before this Arroxy came: it only read them. A site you have used here since may ask you to sign in there again",
   ),
   own_data: e(
     "This Arroxy's own settings stay in {folder}, which your earlier Arroxy never reads",
@@ -1446,7 +1446,7 @@ export const notices = {
   // of Dismiss, and it is the one first-start question until answered.
   updated_asks: c(
     "update",
-    "Arroxy {version} is installed. Your settings and profiles from your earlier Arroxy haven't come over: choose what comes over, or start fresh",
+    "Arroxy {version} is installed. What you had in your earlier Arroxy hasn't come over: choose what comes over, or start fresh",
     { version: OwnText },
   ), // actions release_notes, preview_import, bring_over_everything, start_fresh
   // The core's record: the import's second question, for a person who

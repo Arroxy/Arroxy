@@ -534,6 +534,11 @@ Every pane is built the same, so it is learned once:
 - one body that scrolls;
 - a footer pinned to the bottom: the main action at its end, the pane's other actions on that button's arrow, and at its start only what the pane says nowhere else, such as what a question's Download makes ("1080p VP9, 1 sound track (Opus) · 57 kB"), with a problem or a verdict on a line under it, or, where the question picks no formats, when it was asked.
 
+**The import's question and its result say what matters and keep the rest one click away.**
+The question is one list: a box, an icon, a name and at most one short line for each thing that can come over, with what a group's settings and each profile become behind the row's arrow, closed at first, and everything that stays behind in one place under the list.
+The result is a line of short sentences in place of the notice's words, what came and then only what the person may have to act on or miss (a site that needs a new sign-in, a file that is gone, a failure, that some things stayed behind), and its buttons; the account whole is behind Details.
+Why: written out, both were a wall of text, and the one line that needed the person was lost in it.
+
 A question opens with one line saying what to do ("Pick a quality, then Download."), never how many choices it holds: every choice is filled with its suggestion, so the count asks for work the user doesn't have to do.
 
 A hold only the user can lift, such as a download waiting for a sign-in, shows in the pane's body as a bordered block on the pane's own ground: its status line with the raised hand, what to do and what follows where the catalog has words for it, its progress where it has some, and the hold's fixes as outlined buttons under it.

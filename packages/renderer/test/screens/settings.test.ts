@@ -27,12 +27,15 @@ const downloads = async (p: Page) => {
 };
 
 // The German words a person reads in the window, from the catalogs it shows.
-const german = (pkg: "client" | "renderer", group: string, key: string): string => {
+const german = (pkg: "client" | "renderer", ...path: ReadonlyArray<string>): string => {
   const catalog = JSON.parse(
     readFileSync(new URL(`../../../${pkg}/src/locales/de.json`, import.meta.url), "utf8"),
-  ) as Record<string, Record<string, unknown> | undefined>;
-  const words = catalog[group]?.[key];
-  if (typeof words !== "string") throw new Error(`No German words for ${pkg} ${group}.${key}`);
+  ) as unknown;
+  const words = path.reduce<unknown>(
+    (at, key) => (at as { readonly [k: string]: unknown } | undefined)?.[key],
+    catalog,
+  );
+  if (typeof words !== "string") throw new Error(`No German words for ${pkg} ${path.join(".")}`);
   return words;
 };
 
@@ -160,6 +163,9 @@ test("a language with no words brought over from an earlier Arroxy leaves a Germ
   await expect(p.locator("html")).toHaveAttribute("lang", "de");
   await p.getByRole("button", { name: german("client", "action", "preview_import") }).click();
   const pane = p.locator("[data-pane]");
+  await pane
+    .getByRole("button", { name: german("client", "value", "ImportGroup", "preferences") })
+    .click();
   // The window's names for them, in German, as the note's params give them.
   await expect(pane.getByText(/Ungarisch.*Deutsch/)).toBeVisible();
   await pane

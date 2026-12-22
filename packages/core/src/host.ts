@@ -2622,15 +2622,20 @@ export const makeHost = (
       }),
     // The desktop app's word on how its copy of Explore's sign-ins ended.
     // Answers whether it changed anything: only the first, while they wait.
-    signInsCopied: (failed?: NonNullable<Imported["failed"]>): Effect.Effect<boolean> =>
+    signInsCopied: (
+      failed?: NonNullable<Imported["failed"]>,
+      // The hosts the copy left alone.
+      spared: ReadonlyArray<string> = [],
+    ): Effect.Effect<boolean> =>
       Effect.gen(function* () {
-        const before = Option.getOrUndefined((yield* toldNow).upgrade)?.data?.signIns;
+        const u = Option.getOrUndefined((yield* toldNow).upgrade);
+        const before = u?.data?.signIns;
         if (before?.state !== "waiting") return false;
-        const { failed: _, ...kept } = before;
-        const sites =
-          failed === undefined && parts.signIns !== undefined
-            ? yield* parts.signIns.copied(before.sites)
-            : before.sites;
+        const { failed: _, state: __, ...kept } = before;
+        const found =
+          failed === undefined && parts.signIns !== undefined && u?.place !== undefined
+            ? yield* parts.signIns.copied(u.place, kept, spared)
+            : {};
         const news = yield* newsUp;
         return yield* changeUpgrade(({ data, ...u }) =>
           Effect.succeed(
@@ -2643,7 +2648,7 @@ export const makeHost = (
                     {
                       signIns: {
                         ...kept,
-                        sites,
+                        ...found,
                         ...(failed === undefined ? { state: "done" } : { state: "failed", failed }),
                       },
                     },

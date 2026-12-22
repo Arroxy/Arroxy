@@ -51,7 +51,7 @@ import {
   onShare,
 } from "./host.ts";
 import { itemKeyOf, makeHub } from "./hub.ts";
-import { findOldArroxy, oldArroxyQuestion } from "./old-arroxy.ts";
+import { exploreWasOff, findOldArroxy, oldArroxyQuestion } from "./old-arroxy.ts";
 import { goBackSteps } from "./go-back.ts";
 import type { NotesData } from "./release-notes.ts";
 import { makeLibrary } from "./library.ts";
@@ -70,6 +70,7 @@ import { makeSettings } from "./settings.ts";
 import { makeVotes } from "./votes.ts";
 import { readBuiltIn } from "./tools.ts";
 import { makeMedia, type Media } from "./media.ts";
+import { oldSignIns } from "./old-sign-ins.ts";
 import { makeSignIns } from "./signins.ts";
 import {
   browserLook,
@@ -677,6 +678,20 @@ export const runDaemon = (
             homes: homes(process.platform),
             files,
           }),
+          // Sign-ins and Sites are made below; nothing looks or copies before.
+          // The folder in Host's record outlives the flag, so without it a
+          // dev core on a copy of real data leaves the real folder alone.
+          ...(oldArroxy === undefined
+            ? {}
+            : {
+                oldData: {
+                  signIns: oldSignIns({
+                    signIns: () => signIns,
+                    turnedOff: (place) => exploreWasOff(files, place),
+                    stands: (site) => Effect.suspend(() => sites!.signInStands(site)),
+                  }),
+                },
+              }),
           firstStart: { questions: settings.coreQuestions, answer: settings.answerFirstStart },
         },
       );

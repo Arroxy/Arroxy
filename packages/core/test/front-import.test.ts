@@ -8,7 +8,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Deferred, Effect, Fiber } from "effect";
 import { openDatabase } from "../src/db.ts";
 import { makeFront } from "../src/front.ts";
 import { makeVotes } from "../src/votes.ts";
@@ -63,6 +63,8 @@ const harness = (state: {
   notices?: ReadonlyArray<HostNotice>;
   // The question lists Explore's sign-ins alone.
   onlySignIns?: true;
+  // Runs before the word that they were copied is taken, as asking their sites does.
+  copied?: Effect.Effect<void>;
   // The languages the core's votes went for; none where it takes no votes.
   voted?: ReadonlyArray<string>;
   goBack?: { steps: ReadonlyArray<GoBackStep>; startsAtLogin: boolean };
@@ -152,7 +154,11 @@ const harness = (state: {
             state.open = "answered";
             return "done" as const;
           }),
-        signInsCopied: (failed) => Effect.sync(() => answers.push(failed ?? "copied") === 1),
+        signInsCopied: (failed) =>
+          Effect.andThen(
+            state.copied ?? Effect.void,
+            Effect.sync(() => answers.push(failed ?? "copied") === 1),
+          ),
       },
       diagnostics: Effect.succeed({
         platform: { os: "linux", release: "6.8", arch: "x64", runtime: "node" },
@@ -374,6 +380,23 @@ describe("the import record", () => {
         }),
     );
 
+    it.effect("hold up no other write while their sites are asked whether they stand", () =>
+      Effect.gen(function* () {
+        const asking = yield* Deferred.make<void>();
+        const answered = yield* Deferred.make<void>();
+        const h = yield* harness({
+          open: "asking",
+          copied: Effect.andThen(Deferred.succeed(asking, undefined), Deferred.await(answered)),
+        });
+        const copied = yield* Effect.forkChild(h.answer({ signIns: { copied: true } }));
+        yield* Deferred.await(asking);
+        expect((yield* h.answer(all))["results"][0]["outcome"]).toBe("changed");
+        yield* Deferred.succeed(answered, undefined);
+        yield* Fiber.join(copied);
+        expect(h.answers.at(-1)).toBe("copied");
+      }),
+    );
+
     it.effect(
       "tell only the core's own computer where the old ones are, and take only its word that they were copied, once",
       () =>
@@ -529,7 +552,7 @@ describe("the rollback record", () => {
             code: "kept",
             params: { folder: "/home/ann/.config/arroxy" },
             message:
-              "Your earlier Arroxy's settings, profiles, queue, history and sign-ins in /home/ann/.config/arroxy are as they were before this Arroxy came: it only read them",
+              "Your earlier Arroxy's settings, profiles, queue, history and sign-ins in /home/ann/.config/arroxy are as they were before this Arroxy came: it only read them. A site you have used here since may ask you to sign in there again",
           },
           expect.objectContaining({ code: "turn_off_start_at_login" }),
           expect.objectContaining({

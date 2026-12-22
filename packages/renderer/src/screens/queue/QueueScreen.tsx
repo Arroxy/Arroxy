@@ -3,7 +3,8 @@
 // button is an action the core sent, on a task or on a set of them; one
 // marked `confirm` asks first.
 import { CrashGuard } from "@/components/crash-guard";
-import { importedText } from "@arroxy/client/text";
+import { CameOverNotice } from "@/screens/upgrade/CameOver";
+import type { Imported } from "@/screens/upgrade/oldData";
 import { type ReactNode, useId, useMemo, useRef, useState } from "react";
 import { CircleCheck, Pause, Play } from "lucide-react";
 import { Hinted } from "@/components/hint";
@@ -298,28 +299,22 @@ export function QueueScreen({
             ? { ...shown, actions: shown.actions.filter((a) => a.code !== "restart_to_update") }
             : shown;
         const offer = n.code === "update_available" ? s.queue.update : undefined;
-        // What the upgrade from old Arroxy brought over, under its notice.
         const imported =
-          n.code === "updated"
-            ? (n.params as { readonly imported?: Parameters<typeof importedText>[2] } | undefined)
-                ?.imported
+          n.code === "updated" || n.code === "old_data_came"
+            ? (n.params as { readonly imported?: Imported } | undefined)?.imported
             : undefined;
+        const row = "border-b bg-muted/60 px-4 py-2";
+        if (imported !== undefined)
+          return (
+            <CameOverNotice key={n.id} n={n} imported={imported} run={list.run} className={row} />
+          );
         return (
-          <NoticeLine key={n.id} n={n} run={list.run} className="border-b bg-muted/60 px-4 py-2">
+          <NoticeLine key={n.id} n={n} run={list.run} className={row}>
             {/* One child or none: NoticeLine gives a row to any children it has. */}
             {offer && hasUpdateDetails(offer, !!s.shell) ? (
               <div className="text-sm text-muted-foreground">
                 <UpdateDetails />
               </div>
-            ) : imported ? (
-              <ul className="text-sm text-muted-foreground">
-                {importedText(x.t, x.lang, imported).map((line, i) => (
-                  // The first says this is the new Arroxy; what came over follows.
-                  <li key={line} className={i === 0 ? "text-foreground" : undefined}>
-                    {line}
-                  </li>
-                ))}
-              </ul>
             ) : null}
           </NoticeLine>
         );

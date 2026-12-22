@@ -8,6 +8,7 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { Effect } from "effect";
 import type { Obj, Scenario } from "../build.ts";
@@ -105,4 +106,45 @@ export const upgradeFirstStart: Scenario = {
   firstStart: true,
   // The window is a packaged app's, where Start at login applies.
   daemon: async (folder) => [...(await upgrade.daemon!(folder)), "--login-ok"],
+};
+
+// The cookies old Arroxy's Explore kept, as `@arroxy/os/oldExplore` reads them,
+// invented: signed in to YouTube, to Instagram once, and at a forum Arroxy knows
+// no sign-in for.
+const signedIn = (folder: string) => {
+  const store = path.join(oldFolder(folder), "Partitions", "arroxy-explore");
+  fs.mkdirSync(store, { recursive: true });
+  const db = new DatabaseSync(path.join(store, "Cookies"));
+  db.exec(`CREATE TABLE cookies (host_key TEXT, top_frame_site_key TEXT, name TEXT, value TEXT,
+    encrypted_value BLOB, path TEXT, expires_utc INTEGER, is_secure INTEGER, is_httponly INTEGER,
+    samesite INTEGER, has_expires INTEGER)`);
+  const add = db.prepare(
+    `INSERT INTO cookies VALUES (?, '', ?, 'invented', x'', '/', (? + 11644473600) * 1000000, 1, 1, -1, 1)`,
+  );
+  const now = Math.floor(Date.now() / 1000);
+  add.run(".youtube.com", "SID", now + 90 * 86_400);
+  add.run(".instagram.com", "sessionid", now - 86_400);
+  add.run(".forum.test", "sid", now + 86_400);
+  db.close();
+};
+
+/** The same core where the person had also signed in to sites in old Arroxy's Explore. */
+export const upgradeSignIns: Scenario = {
+  ...upgrade,
+  about:
+    "a core's first start after old Arroxy, in whose Explore the person had signed in to YouTube, and to Instagram, which has signed them out since: What's new asks whether the sign-ins come over too",
+  daemon: async (folder) => {
+    const args = await upgrade.daemon!(folder);
+    signedIn(folder);
+    return args;
+  },
+};
+
+/** The same with first start still open. */
+export const upgradeSignInsFirstStart: Scenario = {
+  ...upgradeSignIns,
+  about:
+    "a core's first start after old Arroxy with sign-ins made in its Explore, first start still open: the window asks what comes over, sign-ins among it",
+  firstStart: true,
+  daemon: async (folder) => [...(await upgradeSignIns.daemon!(folder)), "--login-ok"],
 };

@@ -1069,8 +1069,9 @@
         "usage reports": "relatórios de uso"
       },
       "review": "ok",
-      "back": "Allow anonymous usage reports? Once daily Arroxy sends its version, your system and language and whether each download program worked per site; when installing a tool, that installation started and how it ended. Never your links, files or logins. Nothing goes out until you answer.",
-      "notes": "Add ‘informa’ before ‘que a instalação começou’ for a smoother sentence."
+      "back": "Allow anonymous usage reports? Every day Arroxy sends its own version, your system and language, and whether each downloader worked for each site. When it installs a tool, it reports that installation started and how it ended. Never your links, files or sign-ins. Nothing is sent until you answer",
+      "notes": "Use «a versão do app» in place of «a versão dele» for smoother phrasing.",
+      "polished": true
     },
     "notice.feedback_ask": {
       "hash": "4e3b3da2d51f69da",
@@ -1097,8 +1098,9 @@
         "usage reports": "relatórios de uso"
       },
       "review": "ok",
-      "back": "Anonymous usage reports are enabled. Once daily Arroxy sends its version, your system and language and each download program’s success per site; when installing a tool, the start and outcome. Never your links, files or logins.",
-      "notes": "Add ‘informa’ before ‘que a instalação começou’ for a smoother sentence."
+      "back": "Anonymous usage reports are enabled. Every day Arroxy sends its own version, your system and language, and whether each downloader worked for each site. When it installs a tool, it reports that installation started and how it ended. Never your links, files or sign-ins",
+      "notes": "Use «a versão do app» in place of «a versão dele» for smoother phrasing.",
+      "polished": true
     },
     "notice.profile_removed_active": {
       "hash": "16822590e67f945d",
@@ -1175,12 +1177,10 @@
       "meaning": "d3c7a66541ab80d8"
     },
     "notice.updated_asks": {
-      "hash": "10ca19a335292414",
-      "terms": {
-        "profile": "perfil"
-      },
+      "hash": "3a1c18d68e1e7075",
+      "meaning": "6430364b3b0ded80",
       "review": "ok",
-      "meaning": "f530b01d3c60725e"
+      "back": "Arroxy {version} is installed. What you had in your previous Arroxy hasn't been brought over yet: choose what to bring or start from scratch"
     },
     "notice.feedback_sent": {
       "hash": "43cff6ff1673f347",
@@ -2540,12 +2540,10 @@
       "meaning": "4dc70bd6addf7641"
     },
     "action.choose_sites": {
-      "hash": "aad6f38f37d08d78",
-      "terms": {
-        "sign-in": "login"
-      },
+      "hash": "4b6701cac2b004c0",
+      "meaning": "034297274199ae64",
       "review": "ok",
-      "meaning": "a2e8548a76c5164e"
+      "back": "Choose the sites that use {browser}"
     },
     "action.use_browser": {
       "hash": "7cdf3a2b6ea7a452",
@@ -3227,24 +3225,28 @@
       "meaning": "c66772354910a13b"
     },
     "rollback.kept": {
-      "hash": "9df482b635dbb6cd",
+      "hash": "eabc45edbffb250f",
+      "meaning": "88b9f865b5aaf5f1",
       "terms": {
         "queue": "fila",
         "profile": "perfil",
         "sign-in": "login"
       },
       "review": "ok",
-      "meaning": "8320245f3638ff36"
+      "back": "The settings, profiles, queue, history and sign-ins from your earlier Arroxy in {folder} are as they were before this version was installed. It only read them. A site you've used here since then may ask you to sign in again there",
+      "polished": true
     },
     "rollback.kept_somewhere": {
-      "hash": "1a81f34b96896d9e",
+      "hash": "5216af3182557884",
+      "meaning": "8097df305b06693b",
       "terms": {
         "queue": "fila",
         "profile": "perfil",
         "sign-in": "login"
       },
       "review": "ok",
-      "meaning": "c4cc71e2a10d153a"
+      "back": "The settings, profiles, queue, history and sign-ins from your earlier Arroxy are as they were before this version was installed. It only read them. A site you've used here since then may ask you to sign in again there",
+      "polished": true
     },
     "rollback.own_data": {
       "hash": "14aa3da2119c7297",
@@ -5873,43 +5875,44 @@
       "meaning": "43704aab566973b1"
     },
     "value.ImportGroup.downloads": {
-      "hash": "d6f22b606624e868",
+      "hash": "9fe949fd7c019535",
+      "meaning": "92a3a15f81c763b8",
       "terms": {
         "download": "download",
-        "folder": "pasta",
-        "file name": "nome do arquivo"
+        "folder": "pasta"
       },
       "review": "ok",
-      "meaning": "40173dd3f261e982"
+      "back": "Download folder and preferences"
     },
     "value.ImportGroup.network": {
-      "hash": "4562161c5253783e",
+      "hash": "123b2e7393607a7b",
+      "meaning": "781c7d7aa06a56a9",
       "terms": {
         "proxy": "proxy",
         "connection": "conexão",
         "limit": "limite"
       },
       "review": "ok",
-      "meaning": "f4c821557c2b64f5"
+      "back": "Proxy, speed limit and connections"
     },
     "value.ImportGroup.preferences": {
-      "hash": "91eab300325e420e",
+      "hash": "20a3652749348416",
+      "meaning": "075f0ccc395bf12b",
       "terms": {
-        "download": "download",
-        "link": "link",
-        "language": "idioma",
-        "shortcut": "atalho"
+        "language": "idioma"
       },
       "review": "ok",
-      "meaning": "414f178b41ef8d86"
+      "back": "Appearance, language and behavior"
     },
     "value.ImportGroup.sign_in": {
-      "hash": "fa8c9c24122b6979",
+      "hash": "f85a5654f53c4a95",
+      "meaning": "2a048dd9fee4be46",
       "terms": {
-        "sign-in": "login"
+        "cookies": "cookies",
+        "browser": "navegador"
       },
       "review": "ok",
-      "meaning": "d516dd0b1193e364"
+      "back": "Browser and cookie file"
     },
     "value.ImportGroup.tools": {
       "hash": "7457bb15b778f8da",
@@ -5917,34 +5920,40 @@
       "meaning": "889220ab2450fc8c"
     },
     "value.ImportFailed.permission": {
-      "hash": "8b640d3688458796",
+      "hash": "9579530373b8eefd",
+      "meaning": "cfbfbd7ee0f07baf",
       "review": "ok",
-      "meaning": "6118dcc2c37e3ecc"
+      "back": "Arroxy doesn't have permission to read the file"
     },
     "value.ImportFailed.io": {
-      "hash": "a16bd738edeef7d0",
+      "hash": "c45192b5ab98daf3",
+      "meaning": "901d3e8a769885b9",
       "review": "ok",
-      "meaning": "3cc287d494d01a32"
+      "back": "the file couldn't be read"
     },
     "value.ImportFailed.not_a_file": {
-      "hash": "ec032fe6d190cefa",
+      "hash": "12d978d3434f3d92",
+      "meaning": "e00181b5ec40a658",
       "review": "ok",
-      "meaning": "31036d3c708cde79"
+      "back": "something else is in the file's place"
     },
     "value.ImportFailed.timed_out": {
-      "hash": "2c54ea06700de440",
+      "hash": "7b5d26c800fac50e",
+      "meaning": "2854116850a20557",
       "review": "ok",
-      "meaning": "ea851bb421917f55"
+      "back": "reading took too long"
     },
     "value.ImportFailed.too_large": {
-      "hash": "c4088c53b9710009",
+      "hash": "ef20636f34bf22d3",
+      "meaning": "57d9815e9f57f8a1",
       "review": "ok",
-      "meaning": "0241b5face949ce1"
+      "back": "the file is too big"
     },
     "value.ImportFailed.unparsable": {
-      "hash": "1c867ad600adf0e8",
+      "hash": "9781322441490c08",
+      "meaning": "c451b71ac6b832bd",
       "review": "ok",
-      "meaning": "b9baff5cf0f62798"
+      "back": "the file is damaged"
     },
     "value.ImportFailed.interrupted": {
       "hash": "43113b83958eac5c",
@@ -5957,9 +5966,10 @@
       "meaning": "1eb551f5e634a4eb"
     },
     "value.ImportFailed.gone": {
-      "hash": "fb579a64720e53b8",
+      "hash": "c5c17f81ef2dfd57",
+      "meaning": "78ef0bf879cd4b6a",
       "review": "ok",
-      "meaning": "ccb2254f6a333072"
+      "back": "the file is no longer there"
     },
     "value.SettingUnsupported.checkout": {
       "hash": "91b44fc262742743",
@@ -7537,8 +7547,8 @@
         "downloader": "programa de download"
       },
       "review": "ok",
-      "back": "Once daily: Arroxy version, your system and language and whether each download program worked per site. When installing a tool: that installation started and how it ended. Never your links, files or logins.",
-      "notes": "Use ‘Ao instalar uma ferramenta, o Arroxy informa que …’ for a clearer subject and verb."
+      "back": "Every day, Arroxy's version, your system and language, and whether each downloader worked for each site. When installing a tool, Arroxy reports that installation started and how it ended. Never your links, files or sign-ins.",
+      "polished": true
     },
     "setting.usage_reportsUnanswered": {
       "hash": "2623ce615bb60c32",
@@ -7551,8 +7561,8 @@
         "downloader": "programa de download"
       },
       "review": "ok",
-      "back": "No answer yet, so nothing is sent. Once daily: Arroxy version, your system and language and each download program’s success per site. When installing a tool: installation start and outcome. Never your links, files or logins.",
-      "notes": "Use ‘Ao instalar uma ferramenta, o Arroxy informa que …’ for a clearer subject and verb."
+      "back": "There's no answer yet, so nothing is sent. Every day, Arroxy's version, your system and language, and whether each downloader worked for each site. When installing a tool, Arroxy reports that installation started and how it ended. Never your links, files or sign-ins.",
+      "polished": true
     },
     "setting.incoming_port": {
       "hash": "a4bc6e17cb7e7d2f",
@@ -12013,6 +12023,187 @@
       "meaning": "d99aeb4776060699",
       "review": "ok",
       "back": "Send a report"
+    },
+    "notice.old_data_asks": {
+      "hash": "2aa184584bf66182",
+      "meaning": "380437fa4a8d0885",
+      "review": "ok",
+      "back": "Arroxy can now bring more things over from your previous Arroxy: choose what to bring or leave it all there"
+    },
+    "notice.old_data_came": {
+      "hash": "5819ed359bbc28b7",
+      "meaning": "971721ec997baf5c",
+      "review": "ok",
+      "back": "From your previous Arroxy"
+    },
+    "action.leave_behind": {
+      "hash": "c672560e9c88cdc7",
+      "meaning": "0fa4d10a7a43b3d1",
+      "review": "ok",
+      "back": "Don't bring over"
+    },
+    "value.ImportLeft.explore_hidden": {
+      "hash": "44d0f816b62a1059",
+      "meaning": "0a40dd5656e4ca53",
+      "terms": {
+        "Explore": "Explorar"
+      },
+      "review": "ok",
+      "back": "Explore disabled (it always appears here)"
+    },
+    "value.ImportGroup.old_downloads": {
+      "hash": "7206877fce838952",
+      "meaning": "0faaa5797655d5fb",
+      "terms": {
+        "download": "download"
+      },
+      "review": "ok",
+      "back": "Your downloads"
+    },
+    "value.ImportGroup.explore_sign_ins": {
+      "hash": "9083a022ebeea13f",
+      "meaning": "85ddbbef84da3775",
+      "terms": {
+        "sign-in": "login",
+        "Explore": "Explorar"
+      },
+      "review": "ok",
+      "back": "Sign-ins you made in Explore"
+    },
+    "cli.import.howToAnswerSecond": {
+      "hash": "ca9e95c1404c7523",
+      "meaning": "1df7b7f670070108",
+      "terms": {
+        "answer": "resposta"
+      },
+      "review": "ok",
+      "back": "Nothing is brought over until you answer: arroxy import bring --group brings what you specify, and arroxy import leave-behind brings nothing. This question is asked only once."
+    },
+    "cli.import.signInsByName": {
+      "hash": "3e37dea6e4a2b94f",
+      "meaning": "2c914feef9071234",
+      "review": "ok",
+      "back": "--all doesn't include these sign-ins. Add --group explore_sign_ins to bring them over.",
+      "polished": true
+    },
+    "cli.import.secondHeading": {
+      "hash": "eff8944ae43edf92",
+      "meaning": "4438c3e60b6c96cb",
+      "review": "ok",
+      "back": "what you can bring over (--group):"
+    },
+    "cli.import.nameWhatSecond": {
+      "hash": "6e5f9d68e61b1ea4",
+      "meaning": "306ff8948e2516b2",
+      "review": "ok",
+      "back": "Say what to bring over with --group, or bring everything with --all; arroxy import leave-behind brings nothing"
+    },
+    "cli.import.signInsNotNamed": {
+      "hash": "3bba7a84756a6199",
+      "meaning": "ac61c9d5e379f244",
+      "terms": {
+        "sign-in": "login",
+        "Explore": "Explorar"
+      },
+      "review": "ok",
+      "back": "Your Explore sign-ins weren't included: arroxy import bring --group explore_sign_ins brings those sign-ins over."
+    },
+    "cli.import.done": {
+      "hash": "9e15b21f39e5b4be",
+      "meaning": "de99b0365de09a66",
+      "review": "ok",
+      "back": "import: you already answered. What came from your previous Arroxy:"
+    },
+    "cli.import.second": {
+      "hash": "a114c495c75f2339",
+      "meaning": "5f8dad4f815b3694",
+      "review": "ok",
+      "back": "import: bring over what stayed in your previous Arroxy?"
+    },
+    "cli.import.downloadsFound": {
+      "hash": "a719280ccb446d99",
+      "meaning": "411e59d92a620446",
+      "terms": {
+        "paused": "pausado"
+      },
+      "review": "ok",
+      "back": "# completed, # unfinished that will arrive paused, plus # unreadable if any"
+    },
+    "cli.import.downloadsCame": {
+      "hash": "51226834fa990665",
+      "meaning": "86df60fa2f04a8fd",
+      "terms": {
+        "download": "download",
+        "paused": "pausado"
+      },
+      "review": "ok",
+      "back": "Brought over: # completed download(s) and # paused, optionally followed by how many have missing files."
+    },
+    "cli.import.sites": {
+      "hash": "c92ae0490ba6560f",
+      "meaning": "b5141bb1958ae8b1",
+      "review": "ok",
+      "back": "signed in to: {sites}"
+    },
+    "cli.import.sitesEnded": {
+      "hash": "282f7016ff7f0530",
+      "meaning": "01d15b3c8be1d044",
+      "review": "ok",
+      "back": "sign-in already ended on: {sites}"
+    },
+    "cli.import.sitesKept": {
+      "hash": "8ce2874ac0749b4a",
+      "meaning": "07e6c818b333a285",
+      "review": "ok",
+      "back": "Already signed in here, and the sign-in was kept: {sites}",
+      "polished": true
+    },
+    "cli.import.sitesCame": {
+      "hash": "db5358bfee6a5d69",
+      "meaning": "ade38545993d183d",
+      "review": "ok",
+      "back": "now signed in here: {sites}"
+    },
+    "cli.import.sitesAgain": {
+      "hash": "a0efd8bc947929d4",
+      "meaning": "dcd1415a1139093d",
+      "review": "ok",
+      "back": "sign in again: {sites}"
+    },
+    "cli.import.sitesOthers": {
+      "hash": "f2f02e6ea2eb53e7",
+      "meaning": "0237905e2d861844",
+      "terms": {
+        "cookies": "cookies"
+      },
+      "review": "ok",
+      "back": "and cookies from other sites"
+    },
+    "cli.import.partLeft": {
+      "hash": "5f3995b14018cd2d",
+      "meaning": "2756cde16950a03f",
+      "review": "ok",
+      "back": "not brought over, as you chose",
+      "notes": "Use « não importado » for a more natural status label.",
+      "polished": true
+    },
+    "cli.import.partWaiting": {
+      "hash": "8d3edb4ab7ad8a5a",
+      "meaning": "c445087efbda95a5",
+      "review": "ok",
+      "back": "being brought over now"
+    },
+    "cli.import.partUnread": {
+      "hash": "fa385c6b4f50cbc0",
+      "meaning": "f067e4a14cb8260d",
+      "review": "ok",
+      "back": "cannot be read now: {reason}"
+    },
+    "cli.import.partFailed": {
+      "hash": "9000e2ca226192d5",
+      "meaning": "cbbe59c0e23b249f",
+      "review": "ok",
+      "back": "couldn't be brought over: {reason}"
     }
   },
   "renderer": {
@@ -12534,14 +12725,10 @@
       "meaning": "889e5dcd44405e1c"
     },
     "upgradeImport.title": {
-      "hash": "cb15baf289db60ec",
+      "hash": "b8c1110291992346",
+      "meaning": "14aba1cd1f30ff51",
       "review": "ok",
-      "meaning": "4354f24a8b8fd368"
-    },
-    "upgradeImport.context": {
-      "hash": "13b8870f2ed2ea3c",
-      "review": "ok",
-      "meaning": "0a3cbca37e35e97c"
+      "back": "Your previous Arroxy"
     },
     "upgradeImport.close": {
       "hash": "9cb4456d64a8ac09",
@@ -12583,28 +12770,14 @@
       "review": "ok",
       "meaning": "1e4c94e3ced808a4"
     },
-    "upgradeImport.settings": {
-      "hash": "b71a390b8005e2ab",
-      "review": "ok",
-      "meaning": "794bd89198036b3c"
-    },
     "upgradeImport.profiles": {
-      "hash": "eee3e5e13237143e",
+      "hash": "2e29da3b2af78211",
+      "meaning": "3cdaecdc5c9e6add",
       "terms": {
         "profile": "perfil"
       },
       "review": "ok",
-      "meaning": "d11e63c2980402d7"
-    },
-    "upgradeImport.always": {
-      "hash": "0ee5e410e27b860e",
-      "review": "ok",
-      "meaning": "887f536752d6f535"
-    },
-    "upgradeImport.staysBehind": {
-      "hash": "ea2e93866f6c7a70",
-      "review": "ok",
-      "meaning": "454644e1b93dec7e"
+      "back": "# profile(s)"
     },
     "upgradeImport.made": {
       "hash": "fdb441828be011bf",
@@ -12807,14 +12980,6 @@
       "review": "ok",
       "meaning": "514bcf8f5ab15082"
     },
-    "firstStart.importLead": {
-      "hash": "4ff8ad729b8a85db",
-      "terms": {
-        "profile": "perfil"
-      },
-      "review": "ok",
-      "meaning": "73574e8e15674fdb"
-    },
     "firstStart.whereTheyGo": {
       "hash": "e24e3b045d077e69",
       "review": "ok",
@@ -12963,16 +13128,6 @@
       },
       "review": "ok",
       "meaning": "19c23b7204c18ec8"
-    },
-    "firstStart.staysBehind": {
-      "hash": "4c234961542cdabc",
-      "review": "ok",
-      "meaning": "648d2d3e71e6fdfa"
-    },
-    "firstStart.cameOver": {
-      "hash": "db570b880f3da769",
-      "review": "ok",
-      "meaning": "2aa9625bb73d89af"
     },
     "firstStart.newLeadCame": {
       "hash": "eb5666cb1149ed75",
@@ -13179,8 +13334,9 @@
         "Downloads": "Downloads"
       },
       "review": "ok",
-      "back": "Once daily Arroxy sends its version, your system and language and whether each download program worked per site. When installing a tool it reports that installation began and how it ended. Never your links, files or logins. Reports identify sites that stopped working so they can be fixed faster. Not",
-      "notes": "Add ‘informa’ before ‘que a instalação começou’ for a smoother sentence."
+      "back": "Every day Arroxy sends its own version, your system and language, and whether each downloader worked for each site. When it installs a tool, it reports that installation started and how it ended. Never your links, files or sign-ins. The reports show which sites stopped working so they can be fixed f",
+      "notes": "Use «a versão do app» in place of «a versão dele» for smoother phrasing.",
+      "polished": true
     },
     "firstStart.allowReports": {
       "hash": "149bb4286e0af624",
@@ -25345,6 +25501,256 @@
       },
       "review": "ok",
       "back": "{count} of {total} video(s) / track(s) / post(s) / item(s) · {status}; for exact millions, '# of …'"
+    },
+    "upgradeImport.leave": {
+      "hash": "96f0b21dd0edff0c",
+      "meaning": "0fa4d10a7a43b3d1",
+      "review": "ok",
+      "back": "Don't bring over"
+    },
+    "upgradeImport.lead": {
+      "hash": "480305430037e509",
+      "meaning": "b110087b7e6c408c",
+      "review": "ok",
+      "back": "Choose what to bring over from your previous Arroxy."
+    },
+    "upgradeImport.secondLead": {
+      "hash": "db24d7d4aa5222cd",
+      "meaning": "261b6bc30a0f0952",
+      "terms": {
+        "download": "download",
+        "sign-in": "login"
+      },
+      "review": "ok",
+      "back": "You can now bring over your downloads and sign-ins as well."
+    },
+    "upgradeImport.behind": {
+      "hash": "e87242b78880d51e",
+      "meaning": "f8b1e3436606dfef",
+      "review": "ok",
+      "back": "What doesn't come along"
+    },
+    "upgradeImport.behindWhat": {
+      "hash": "b94444fcf7222934",
+      "meaning": "3eb4ab21270d6888",
+      "review": "ok",
+      "back": "{what}. Your downloaded files stay where they are."
+    },
+    "oldData.finished": {
+      "hash": "e6f7f58b14936ba9",
+      "meaning": "89dcf1e4acfabf08",
+      "review": "ok",
+      "back": "# completed"
+    },
+    "oldData.unfinished": {
+      "hash": "9d1331362f0cbec5",
+      "meaning": "8fa752ae3c5b9128",
+      "terms": {
+        "paused": "pausado"
+      },
+      "review": "ok",
+      "back": "# unfinished (paused)"
+    },
+    "oldData.unreadable": {
+      "hash": "85c5abe3bf8b1f58",
+      "meaning": "afc6e4a4e60a3441",
+      "terms": {
+        "download": "download"
+      },
+      "review": "ok",
+      "back": "# download(s) can't be read, so they won't be brought over."
+    },
+    "oldData.downloadsUnreadable": {
+      "hash": "85f357cf62144cc1",
+      "meaning": "120f3b570202e822",
+      "review": "ok",
+      "back": "They can't be read right now: {reason}"
+    },
+    "oldData.ended": {
+      "hash": "7c39a2146b7be950",
+      "meaning": "41d2d122c03b363e",
+      "review": "ok",
+      "back": "{sites}: sign in again"
+    },
+    "oldData.keptYours": {
+      "hash": "e6a04691eb1536aa",
+      "meaning": "a2f8a3e1389f69e3",
+      "review": "ok",
+      "back": "{sites}: you already signed in here"
+    },
+    "oldData.others": {
+      "hash": "5cfd24967a55a255",
+      "meaning": "0adc00168edfd96f",
+      "terms": {
+        "cookies": "cookies"
+      },
+      "review": "ok",
+      "back": "Cookies from other sites"
+    },
+    "oldData.cantTell": {
+      "hash": "39eff65ab246589d",
+      "meaning": "741f29af0cc143eb",
+      "review": "ok",
+      "back": "Arroxy can't see which sites they are",
+      "polished": true
+    },
+    "oldData.inTheApp": {
+      "hash": "c85c44e2c72ac5f1",
+      "meaning": "84f8b7cdd7f71f2b",
+      "terms": {
+        "app": "aplicativo",
+        "computer": "computador"
+      },
+      "review": "ok",
+      "back": "Only in the Arroxy app on that computer"
+    },
+    "oldData.downloadsComing": {
+      "hash": "c13f18db7a666547",
+      "meaning": "06b84d4b70bb315d",
+      "terms": {
+        "download": "download"
+      },
+      "review": "ok",
+      "back": "Bringing over your downloads…"
+    },
+    "oldData.downloadsFailed": {
+      "hash": "10ab8e247889fb1f",
+      "meaning": "136ce1408c0cff13",
+      "terms": {
+        "download": "download"
+      },
+      "review": "ok",
+      "back": "Your downloads couldn't be brought over: {reason}."
+    },
+    "oldData.cameFinished": {
+      "hash": "2f7b922f812205b8",
+      "meaning": "13d9130e33ea5935",
+      "terms": {
+        "download": "download",
+        "Done": "Concluídos"
+      },
+      "review": "ok",
+      "back": "# completed download(s) are in Done"
+    },
+    "oldData.cameUnfinished": {
+      "hash": "c014bc90c3fbac85",
+      "meaning": "ff573a49963e9892",
+      "terms": {
+        "download": "download",
+        "paused": "pausado",
+        "resume": "retomar"
+      },
+      "review": "ok",
+      "back": "# unfinished download(s) are paused: click Resume to continue"
+    },
+    "oldData.signInsComing": {
+      "hash": "92a2492568cd8c46",
+      "meaning": "7b0d87cc0ae50cb8",
+      "terms": {
+        "sign-in": "login"
+      },
+      "review": "ok",
+      "back": "Bringing over your sign-ins…"
+    },
+    "oldData.signInsFailed": {
+      "hash": "359751915b74ec24",
+      "meaning": "41bf738a36b70473",
+      "terms": {
+        "sign-in": "login"
+      },
+      "review": "ok",
+      "back": "Your sign-ins couldn't be brought over: {reason}."
+    },
+    "oldData.came": {
+      "hash": "f77dd1556f59bf98",
+      "meaning": "5a6575ac589ed7d7",
+      "terms": {
+        "sign-in": "login"
+      },
+      "review": "ok",
+      "back": "Sign-ins brought over: {sites}"
+    },
+    "oldData.again": {
+      "hash": "f6bcf52aa5295396",
+      "meaning": "7f8b6e97b715ed12",
+      "terms": {
+        "sign-in": "login"
+      },
+      "review": "ok",
+      "back": "{sites} need(s) a new sign-in."
+    },
+    "oldData.signInTo": {
+      "hash": "abb48d9ed261fd93",
+      "meaning": "6b7fecd17b85ae0d",
+      "review": "ok",
+      "back": "Sign in to {site}"
+    },
+    "oldData.details": {
+      "hash": "f28be8fee2660968",
+      "meaning": "60d48de2cab0dbeb",
+      "terms": {
+        "details": "detalhes"
+      },
+      "review": "ok",
+      "back": "Details"
+    },
+    "oldData.detailsOf": {
+      "hash": "0b60e18305e2ddeb",
+      "meaning": "563955bca36387b9",
+      "terms": {
+        "details": "detalhes"
+      },
+      "review": "ok",
+      "back": "Details: {what}"
+    },
+    "oldData.bringsMore": {
+      "hash": "11eac5f3cd2af9cb",
+      "meaning": "5c7ea2926fb18f93",
+      "review": "ok",
+      "back": "{sites} and other sites"
+    },
+    "oldData.cameOver": {
+      "hash": "b5fe6890b3ce09d9",
+      "meaning": "45fb7c3d173b3c71",
+      "terms": {
+        "download": "download",
+        "profile": "perfil",
+        "sign-in": "login"
+      },
+      "review": "ok",
+      "back": "Downloads: Your downloads are already here. Sign-ins: Your sign-ins are already here. Settings: Your settings are already here. Profiles: Your profiles are already here. Downloads and sign-ins: Your downloads and sign-ins are already here. Downloads and settings: Your downloads and settings are alre"
+    },
+    "oldData.settingsFailed": {
+      "hash": "12b3b12b19f073a0",
+      "meaning": "c7ad98e17d12fc29",
+      "review": "ok",
+      "back": "Your settings couldn't be brought over: {reason}."
+    },
+    "oldData.missing": {
+      "hash": "922321ccee6bd9f2",
+      "meaning": "45cd25fc5aa77665",
+      "terms": {
+        "download": "download"
+      },
+      "review": "ok",
+      "back": "{count, plural, one {The file for # download is no longer where it was.} many {The files for # downloads are no longer where they were.} other {The files for # downloads are no longer where they were.}}",
+      "refused": "read as a different meaning: It says the files no longer exist, although the original also covers files that still exist in a different location. (read back as: The file for # download no longer exists. / The files for # downloads no longer exist (exact millions and other plural / It says the files no longer exist, although the source also covers files that still exist somewhere else after being moved. (read back as: {count, plural, one {The file for # download no longer exists.} many {The files for # downloads no longer exist"
+    },
+    "oldData.stayed": {
+      "hash": "09e96ed323a699ef",
+      "meaning": "56528bb0b3eccbb4",
+      "review": "ok",
+      "back": "Some things didn't come along."
+    },
+    "oldData.othersCame": {
+      "hash": "d0f922de3769bc11",
+      "meaning": "5d7a638eb8552343",
+      "terms": {
+        "cookies": "cookies",
+        "Explore": "Explorar"
+      },
+      "review": "ok",
+      "back": "Your cookies from Explore are already here."
     }
   },
   "core": {
@@ -25541,7 +25947,7 @@
   },
   "models": {
     "translate": "default",
-    "review": "exchange"
+    "review": "gpt-6.2-sol"
   },
   "glossary": {
     "download": "download",

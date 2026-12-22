@@ -21,6 +21,8 @@ import { partitionedIn, partitionedReader } from "../src/partitionedCookies.ts";
 import { lowEntropyHints, stockUserAgent, withHints } from "../src/chromiumLook.ts";
 import {
   cookiesToClear,
+  cookiesToTake,
+  settingsToTake,
   linkMenu,
   listedCookies,
   loadProblem,
@@ -55,6 +57,8 @@ vi.mock("node:fs", async (original) => {
 });
 
 const now = Date.parse("2026-11-12T12:00:00Z");
+// Where a cookie database's copy lies while it is read.
+const scratch = path.join(os.tmpdir(), `arroxy-cookies-copy-test-${process.pid}`);
 
 describe("Explore's jar, pushed to every sign-in", () => {
   it("goes to the set of every sign-in as an edit the core takes, as Explore's source, with its user agent", () => {
@@ -497,7 +501,7 @@ describe("Explore's partitioned cookies stay out of its push", () => {
     rows.map(([domain, name, path]) => ({ name, value: "1", domain, path, hostOnly: true }));
 
   it("reads the cookies a Chromium database keeps for one top-level site, and no value", () => {
-    expect(partitionedIn(captured)).toEqual([
+    expect(partitionedIn(captured, scratch)).toEqual([
       { host: "b.localhost", name: "partitioned", path: "/frame" },
     ]);
   });
@@ -508,7 +512,7 @@ describe("Explore's partitioned cookies stay out of its push", () => {
       ["b.localhost", "third", "/frame"],
       ["a.localhost", "first", "/"],
     );
-    expect(withoutPartitioned(jar, partitionedIn(captured)).map((c) => c.name)).toEqual([
+    expect(withoutPartitioned(jar, partitionedIn(captured, scratch)).map((c) => c.name)).toEqual([
       "third",
       "first",
     ]);
@@ -525,10 +529,68 @@ describe("Explore's partitioned cookies stay out of its push", () => {
            has_cross_site_ancestor FROM cookies WHERE name = 'partitioned'`,
       );
       db.close();
-      expect(partitionedIn(both)).toEqual([]);
+      expect(partitionedIn(both, scratch)).toEqual([]);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("old Arroxy's Explore cookies, taken into this Explore's jar", () => {
+  const cookie = (domain: string, name: string) => ({
+    domain,
+    name,
+    value: "invented",
+    hostOnly: !domain.startsWith("."),
+    path: "/",
+    secure: true,
+    httpOnly: true,
+    expirationDate: now / 1000 + 3600,
+    sameSite: "lax" as const,
+  });
+  const taken = (...args: Parameters<typeof cookiesToTake>) =>
+    cookiesToTake(...args).map((c) => `${c.domain ?? new URL(c.url).hostname} ${c.name}`);
+
+  it("keep who gets them: a cookie for subdomains names its domain, a host-only one only its URL", () => {
+    const { hostOnly: _, domain: __, ...rest } = cookie(".site.test", "a");
+    expect(cookiesToTake([cookie(".site.test", "a"), cookie("site.test", "b")], [], [])).toEqual([
+      { ...rest, url: "https://site.test/", domain: ".site.test" },
+      { ...rest, name: "b", url: "https://site.test/" },
+    ]);
+  });
+
+  it("never join an account signed in here, on any of its hosts, nor replace a cookie a site set here", () => {
+    const old = [
+      cookie(".youtube.com", "SID"),
+      cookie("accounts.google.com", "LSID"),
+      cookie(".notgoogle.com", "SID"),
+      cookie(".site.test", "seen"),
+      cookie(".site.test", "session"),
+    ];
+    const jar = [{ ...cookie(".site.test", "seen"), value: "newer" }];
+    expect(taken(old, jar, ["youtube.com", "google.com"])).toEqual([
+      ".notgoogle.com SID",
+      ".site.test session",
+    ]);
+  });
+});
+
+describe("how old Arroxy's Explore was set up, taken here", () => {
+  const old = { adBlock: true, zoom: 1.2, lastPage: "https://www.youtube.com/" } as const;
+
+  it("comes over with the nearest size Explore has", () => {
+    expect(settingsToTake(old, {})).toEqual({
+      adBlock: true,
+      pageZoom: 125,
+      url: "https://www.youtube.com/",
+    });
+    expect(settingsToTake({ zoom: 5 }, {})).toEqual({ pageZoom: 200 });
+  });
+
+  it("never replaces what was set here, an ad blocker turned off included", () => {
+    expect(
+      settingsToTake(old, { adBlock: false, pageZoom: 100, url: "https://site.test/" }),
+    ).toEqual({});
   });
 });
 
@@ -601,7 +663,7 @@ describe("Explore reads its partitioned cookies live, or as last read while Chro
 
   it("reads the database again at each read it can, and answers the last read while it is locked", () => {
     session("Network/Cookies", ({ folder, file, add }) => {
-      const reader = partitionedReader(folder);
+      const reader = partitionedReader(folder, scratch);
       add(k2);
       expect(reader.read()).toEqual([k1, k2]);
       locked.add(file);
@@ -611,7 +673,7 @@ describe("Explore reads its partitioned cookies live, or as last read while Chro
 
   it("answers the read made when it was made, for a database locked before any later read", () => {
     session("Cookies", ({ folder, file }) => {
-      const reader = partitionedReader(folder);
+      const reader = partitionedReader(folder, scratch);
       locked.add(file);
       expect(reader.read()).toEqual([k1]);
     });
@@ -619,7 +681,7 @@ describe("Explore reads its partitioned cookies live, or as last read while Chro
 
   it("passes as ordinary, while the database is locked, a cookie set since the last read under a partitioned one's name", () => {
     session("Network/Cookies", ({ folder, file }) => {
-      const reader = partitionedReader(folder);
+      const reader = partitionedReader(folder, scratch);
       reader.changed(k1);
       locked.add(file);
       expect(reader.read()).toEqual([]);
@@ -634,10 +696,10 @@ describe("Explore reads its partitioned cookies live, or as last read while Chro
   it("fails on a locked database it never read, and on one laid out otherwise after a good read, rather than pass every cookie as ordinary", () => {
     session("Network/Cookies", ({ folder, file }) => {
       locked.add(file);
-      expect(() => partitionedReader(folder).read()).toThrow(/EBUSY/);
+      expect(() => partitionedReader(folder, scratch).read()).toThrow(/EBUSY/);
     });
     session("Network/Cookies", ({ folder, file }) => {
-      const reader = partitionedReader(folder);
+      const reader = partitionedReader(folder, scratch);
       const db = new DatabaseSync(file);
       db.exec("ALTER TABLE cookies DROP COLUMN top_frame_site_key");
       db.close();

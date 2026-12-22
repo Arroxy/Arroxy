@@ -10,6 +10,7 @@ import { Effect } from "effect";
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";
 import { journey, routeCore } from "./journey.ts";
+import { openRow } from "./oldArroxy.ts";
 import { answer, hotkeyPaused } from "./shell.ts";
 import { expect, launch } from "./window.ts";
 
@@ -117,6 +118,7 @@ test("Skip the rest goes to You're set, keeping the choices made, and Back walks
 test("after an earlier Arroxy, the import comes first with every box ticked, saying the earlier one's settings stay, and no way past it; Start fresh then walks the whole list, usage reports included", async () => {
   const { page: p } = await journey(browser, "first-start-upgrade");
   await expect(p.getByRole("heading", { name: "Welcome to the new Arroxy" })).toBeVisible();
+  await openRow(p, "6 profiles");
   await expect(p.getByRole("checkbox", { name: "Lectures" })).toBeChecked();
   await expect(p.getByText("Your earlier Arroxy's settings stay as you left them.")).toBeVisible();
   await expect(p.getByRole("button", { name: "Skip the rest" })).toHaveCount(0);
@@ -143,7 +145,8 @@ test("Bring over leaves what is new, then the usage reports question, whose answ
   await expect(p.getByRole("heading", { name: "Usage reports" })).toBeVisible();
   await p.getByRole("button", { name: "Next" }).click();
   await expect(p.getByRole("heading", { name: "You're set" })).toBeVisible();
-  await expect(p.getByText(/^Brought over: /)).toBeVisible();
+  await expect(p.getByText(/^Your settings came over\./)).toBeVisible();
+  await p.getByRole("button", { name: "Details", exact: true }).click();
   // The folder reads under the home the core serves, as `~/…`.
   await expect(p.getByText(/^Downloads still go to ~[\\/]Movies[\\/]Arroxy$/)).toBeVisible();
   // The answer reached the core: its question no longer waits in Downloads.

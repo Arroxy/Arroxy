@@ -428,12 +428,8 @@
   },
   "upgradeImport": {
     "title": {
-      "text": "Bring over what you had in your earlier Arroxy?",
-      "note": "Heading of a question shown after the app was installed over an older version: should settings and profiles from that earlier version be brought into this one."
-    },
-    "context": {
-      "text": "Nothing changes until you choose. Untick what should stay behind.",
-      "note": "Subtitle under the heading: nothing is changed until the person decides, and unticking an item keeps it out of the import."
+      "text": "Your earlier Arroxy",
+      "note": "Heading of the question about what to bring over from the earlier version of the app. Keep it short: it shares a narrow phone screen's top line with a Back button."
     },
     "close": {
       "text": "Close the question",
@@ -459,17 +455,9 @@
       "text": "Your earlier Arroxy's settings can't be read now: {reason}. You can still start fresh.",
       "note": "Error when the earlier version's settings cannot be read. {reason} is a short explanation of why. The person may still skip the import and start with defaults."
     },
-    "settings": {
-      "text": "Settings",
-      "note": "Heading of the section listing which of the earlier version's settings will be brought over. Same word as the Settings screen."
-    },
     "profiles": {
-      "text": "Profiles",
-      "note": "Heading of the section listing which of the earlier version's download profiles will be brought over. Same word as the Profiles screen."
-    },
-    "always": {
-      "text": "Stays behind whatever you choose",
-      "note": "Heading of a section listing things from the earlier version that are never imported, whatever the person chooses."
+      "text": "{count, plural, one {# profile} other {# profiles}}",
+      "note": "Row in the list of what can come over from the earlier version of the app: how many download profiles. Same word as the Profiles screen. Its checkbox takes all of them; an arrow shows each."
     },
     "kept": {
       "text": "Your earlier Arroxy's settings stay as you left them.",
@@ -478,10 +466,6 @@
     "becomes": {
       "text": "{what}: {value}",
       "note": "One line in the import list showing a setting and the value it will take. {what} is the setting's name and {value} the value, such as On, a language or a speed."
-    },
-    "staysBehind": {
-      "text": "Stays behind: {what}",
-      "note": "Line listing items not brought over. {what} is a ready-made list of setting or item names joined with commas and a conjunction."
     },
     "made": {
       "text": "A new profile",
@@ -527,6 +511,10 @@
       "text": "Start fresh",
       "note": "Button that skips the import, so the app starts with its default settings and no profiles from the earlier version."
     },
+    "leave": {
+      "text": "Leave it behind",
+      "note": "Button that answers the second question with no: nothing more is brought over from the older version. The person keeps everything they have now."
+    },
     "more": {
       "text": "More ways to answer",
       "note": "Accessible label of the small arrow button opening a menu with further ways to answer the import question."
@@ -546,6 +534,128 @@
     "percent": {
       "text": "{value}%",
       "note": "A percentage value (such as a zoom level) shown in the import list. {value} is a number; the percent sign is part of the format."
+    },
+    "lead": {
+      "text": "Choose what comes over from your earlier Arroxy.",
+      "note": "The one sentence above the list of what can come over from the earlier version of the app, each with a checkbox."
+    },
+    "secondLead": {
+      "text": "Your downloads and sign-ins can come over now too.",
+      "note": "The one sentence above a second, smaller question for people who already chose which settings to bring over from the earlier version: the app can now also bring their old downloads and the sign-ins they made in its built-in browser."
+    },
+    "behind": {
+      "text": "What stays behind",
+      "note": "Small control under the list that shows and hides the things from the earlier version that never come over, whatever the person chooses."
+    },
+    "behindWhat": {
+      "text": "{what}. Your downloaded files stay where they are.",
+      "note": "What the control What stays behind shows. {what} is a list of things that never come over from the earlier version, such as your own pacing."
+    }
+  },
+  "oldData": {
+    "finished": {
+      "text": "{count, plural, one {# finished} other {# finished}}",
+      "note": "Part of the short line under the old downloads' checkbox: how many finished downloads from the earlier version of the app would come over. The word agrees with “downloads”. Read as “214 finished, 3 unfinished (paused)”."
+    },
+    "unfinished": {
+      "text": "{count, plural, one {# unfinished (paused)} other {# unfinished (paused)}}",
+      "note": "Part of the short line under the old downloads' checkbox: how many unfinished downloads from the earlier version of the app would come over. They wait paused until the person resumes them. The words agree with “downloads”."
+    },
+    "unreadable": {
+      "text": "{count, plural, one {# download can't be read, so it stays behind} other {# downloads can't be read, so they stay behind}}",
+      "note": "Line that says how many entries of the earlier version's list of downloads are damaged and can't come over."
+    },
+    "downloadsUnreadable": {
+      "text": "Can't be read now: {reason}",
+      "note": "Line under the old downloads' checkbox when the list from the earlier version of the app can't be read at the moment. {reason} is a short clause such as “the file is damaged”."
+    },
+    "ended": {
+      "text": "{sites}: sign in again",
+      "note": "Short part of the line under the old sign-ins' checkbox: sites whose old sign-in has expired, so the person will have to sign in again. {sites} is one site name or a list joined with commas."
+    },
+    "keptYours": {
+      "text": "{sites}: already signed in here",
+      "note": "Short part of the line under the old sign-ins' checkbox: sites the person already signed in to in this version, whose sign-in stays. {sites} is one site name or a list joined with commas."
+    },
+    "others": {
+      "text": "Cookies of other sites",
+      "note": "Short line under the old sign-ins' checkbox when the only cookies there are of sites the app can't recognise a sign-in for, so there may be none."
+    },
+    "cantTell": {
+      "text": "Arroxy can't see which sites",
+      "note": "Short line under the old sign-ins' checkbox when the app can't read which sites the person was signed in to, for example because the earlier version is still running."
+    },
+    "inTheApp": {
+      "text": "Only in the Arroxy app on that computer",
+      "note": "Short line under the old sign-ins' checkbox, which is off and disabled, when the question is shown in a web browser or on another device: only the desktop app on the computer that holds the sign-ins can bring them over."
+    },
+    "downloadsComing": {
+      "text": "Bringing over your downloads…",
+      "note": "Status line while the old downloads from the earlier version of the app are being added."
+    },
+    "downloadsFailed": {
+      "text": "Your downloads couldn't come over: {reason}.",
+      "note": "Sentence: the old downloads from the earlier version of the app could not be added. {reason} is a short clause such as “the file is damaged”."
+    },
+    "cameFinished": {
+      "text": "{count, plural, one {# finished download is in Done} other {# finished downloads are in Done}}",
+      "note": "Result line: how many old finished downloads were added to the Done screen. Done is that screen's name."
+    },
+    "cameUnfinished": {
+      "text": "{count, plural, one {# unfinished download is paused: press Resume to go on} other {# unfinished downloads are paused: press Resume to go on}}",
+      "note": "Result line: how many old unfinished downloads were added, all paused. Resume is the button that starts one."
+    },
+    "signInsComing": {
+      "text": "Bringing over your sign-ins…",
+      "note": "Status line while the sign-ins from the earlier version of the app are being copied. It can stay for a while if the earlier version is still running."
+    },
+    "signInsFailed": {
+      "text": "Your sign-ins couldn't come over: {reason}.",
+      "note": "Sentence: the sign-ins from the earlier version of the app could not be copied. {reason} is a short clause such as “the file is damaged”."
+    },
+    "came": {
+      "text": "Sign-ins came over: {sites}",
+      "note": "Result line: the sites whose sign-in was brought over from the earlier version of the app. It doesn't promise that the site keeps accepting it. {sites} is a list of site names."
+    },
+    "again": {
+      "text": "{count, plural, one {{sites} needs a new sign-in.} other {{sites} need a new sign-in.}}",
+      "note": "Sentence: the sites whose sign-in from the earlier version of the app no longer works, so the person has to sign in again. {sites} is a list of site names and {count} how many there are. A button for each site follows."
+    },
+    "signInTo": {
+      "text": "Sign in to {site}",
+      "note": "Button that opens the site's row on the Sites screen, where the person signs in. {site} is a site's name."
+    },
+    "details": {
+      "text": "Details",
+      "note": "Button that shows and hides the full account of what came over from the earlier version of the app."
+    },
+    "detailsOf": {
+      "text": "Details: {what}",
+      "note": "Accessible label of the small arrow that shows and hides what one row of the question would bring over. {what} is the row's title, such as Your downloads."
+    },
+    "bringsMore": {
+      "text": "{sites} and other sites",
+      "note": "Short line under the old sign-ins' checkbox. {sites} is a list of names of sites the person was signed in to, joined with commas, such as YouTube, TikTok. “Other sites” are ones the app can't recognise a sign-in for."
+    },
+    "cameOver": {
+      "text": "{what, select, downloads {Your downloads came over.} sign_ins {Your sign-ins came over.} settings {Your settings came over.} profiles {Your profiles came over.} downloads_sign_ins {Your downloads and sign-ins came over.} downloads_settings {Your downloads and settings came over.} sign_ins_settings {Your sign-ins and settings came over.} downloads_sign_ins_settings {Your downloads, sign-ins and settings came over.} other {What you chose came over.}}",
+      "note": "The one sentence that says what was brought over from the earlier version of the app. Other short sentences may follow it on the same line."
+    },
+    "settingsFailed": {
+      "text": "Your settings couldn't come over: {reason}.",
+      "note": "Sentence: the settings from the earlier version of the app could not be brought over. {reason} is a short clause such as “the file is damaged”."
+    },
+    "missing": {
+      "text": "{count, plural, one {The file of # download is gone.} other {The files of # downloads are gone.}}",
+      "note": "Sentence: how many old finished downloads no longer have their file on the disk, because it was moved or deleted before the update."
+    },
+    "stayed": {
+      "text": "Some things stayed behind.",
+      "note": "Sentence: not everything came over from the earlier version of the app. A Details button beside it lists what."
+    },
+    "othersCame": {
+      "text": "Your cookies from Explore came over.",
+      "note": "Sentence said when the built-in browser of the earlier version kept only cookies of sites the app can't recognise a sign-in for: they were copied, but the person may not have been signed in anywhere. Explore is the name of a screen."
     }
   },
   "firstStart": {
@@ -624,10 +734,6 @@
     "languageHint": {
       "text": "Arroxy's own words. Sites keep theirs.",
       "note": "Hint under the Language setting on the first-start screen. It says the choice changes Arroxy's own words, not the language of the sites."
-    },
-    "importLead": {
-      "text": "This is the new Arroxy, rebuilt from the ground up. Your earlier Arroxy's settings and profiles can come over; nothing changes until you choose. Untick what should stay behind.",
-      "note": "Text above the list of what can come over from the earlier Arroxy on the first first-start screen. Every box is ticked at first."
     },
     "whereTheyGo": {
       "text": "Where they go",
@@ -712,14 +818,6 @@
     "shortcutTaken": {
       "text": "Another app already uses {keys}, so it does nothing in Arroxy. Change it to other keys.",
       "note": "Hint under the download shortcut on the first-start screen when another app holds its keys. {keys} is the key combination. Change is the button beside it."
-    },
-    "staysBehind": {
-      "text": "Stays behind whatever you choose: {what}. Your downloaded files stay where they are.",
-      "note": "Line under the list of what can come over from the earlier Arroxy on the first first-start screen. {what} is a list of what never comes over, such as the queue and the download history."
-    },
-    "cameOver": {
-      "text": "Brought over: {parts}",
-      "note": "First line of the card on the last first-start screen that lists what came over from the earlier Arroxy. {parts} is a list such as your settings, 5 profiles, and where your sign-ins come from."
     },
     "newLeadCame": {
       "text": "Your settings came over. Two things your earlier Arroxy didn't have:",

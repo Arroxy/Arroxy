@@ -20,8 +20,8 @@
 // code path covers Firefox, Safari and Chrome-family browsers where they
 // can be read, kept up by yt-dlp's maintainers.
 //
-// **The core never reads Electron's cookie file;** Explore's cookies come
-// only by its push.  Why: the file is locked on Windows while the app
+// **The core never reads the cookie file of the Electron it runs beside;**
+// Explore's cookies come only by its push.  Why: the file is locked on Windows while the app
 // runs, and holds none of the cookies that last only while the browser is
 // open.
 //
@@ -206,6 +206,14 @@ export const BROWSER_RECHECK = 5 * 60 * 1_000_000;
 // network mount's often are).
 const TICK = 60 * 1_000_000;
 
+// A site old Arroxy's Explore holds a sign-in for (`fromOldExplore`):
+// `brings` one that still stands by its dates, `ended` one whose cookies
+// have expired, or `kept_yours`, Explore being signed in to the site here.
+export interface OldSignIn {
+  readonly site: string;
+  readonly state: "brings" | "ended" | "kept_yours";
+}
+
 // ---- cookies.txt, the Netscape format every downloader reads.
 
 // The cookies of a cookies.txt file's text, lines it can't read skipped.
@@ -309,11 +317,12 @@ export const copyFile = (credential: Credential, dir: string) =>
 
 // Whether a cookie belongs to one of a site's `hosts`: its domain is one of
 // them or a parent or child of one.
-const forHosts = (c: Cookie, hosts: ReadonlyArray<string>) => {
+const forHosts = (c: Pick<Cookie, "domain">, hosts: ReadonlyArray<string>) => {
   const d = c.domain.replace(/^\./, "").toLowerCase();
   return hosts.some((h) => h === d || h.endsWith(`.${d}`) || d.endsWith(`.${h}`));
 };
-const unexpired = (c: Cookie, at: Micros) => c.expires === undefined || c.expires * 1_000_000 > at;
+const unexpired = (c: Pick<Cookie, "expires">, at: Micros) =>
+  c.expires === undefined || c.expires * 1_000_000 > at;
 // The cookies of `cookies` for a site's hosts that haven't expired by `at`.
 const scoped = (cookies: ReadonlyArray<Cookie>, hosts: ReadonlyArray<string>, at: Micros) =>
   cookies.filter((c) => forHosts(c, hosts) && unexpired(c, at));
@@ -551,6 +560,29 @@ export const makeSignIns = Effect.fn(function* (deps: {
         ...(jar.userAgent === undefined ? {} : { userAgent: jar.userAgent }),
       };
     });
+
+  // ---- Whose cookies tell a sign-in from a visit: the sites whose rule
+  // names the cookies that hold a session.
+  const sessionSites = deps.sites.filter(
+    (site) => deps.takesSignIn(site) && deps.sessionOf(site).length > 0,
+  );
+  const holdsSession = (site: string, c: Pick<Cookie, "name" | "domain">, hosts = hostsOf(site)) =>
+    deps.sessionOf(site).includes(c.name) && forHosts(c, hosts);
+  // A site's hosts and its account's own, as Google's beside YouTube's.
+  const accountHosts = (site: string) => deps.otherAccountOf(site)?.clear ?? hostsOf(site);
+  // Those of them Explore holds a session for that hasn't expired, on one
+  // of the hosts `on` names.
+  const exploreSites = (on: (site: string) => ReadonlyArray<string>) =>
+    Effect.gen(function* () {
+      const at = yield* now;
+      const { cookies } = yield* jarOf("explore");
+      return sessionSites.filter((site) =>
+        cookies.some((c) => holdsSession(site, c, on(site)) && unexpired(c, at)),
+      );
+    });
+  // Those whose account it is signed in to, at the site or, as with Google
+  // before YouTube was opened, at another of the account's hosts.
+  const exploreAccounts = exploreSites(accountHosts);
 
   // ---- A site's record: its mode, its start, and the hashes sites signed out.
 
@@ -1630,6 +1662,35 @@ export const makeSignIns = Effect.fn(function* (deps: {
       lastMode = mode;
       yield* deps.onMode();
     }),
+    // What the cookies old Arroxy's Explore left behind would sign in to,
+    // from their names, hosts and expiry alone.  Names a site only where
+    // its rule names its session's cookies and one of them is there, since
+    // any other cookie says no more than that someone was at the site;
+    // `others`: whether there are cookies of sites Arroxy knows no such
+    // cookie for, which may hold a sign-in it can't tell.
+    fromOldExplore: (
+      left: ReadonlyArray<Pick<Cookie, "name" | "domain" | "expires">>,
+    ): Effect.Effect<{ readonly sites: ReadonlyArray<OldSignIn>; readonly others: boolean }> =>
+      Effect.gen(function* () {
+        const at = yield* now;
+        const mine = yield* exploreAccounts;
+        const sites = sessionSites.flatMap((site): ReadonlyArray<OldSignIn> => {
+          const session = left.filter((c) => holdsSession(site, c));
+          if (session.length === 0) return [];
+          if (mine.includes(site)) return [{ site, state: "kept_yours" }];
+          return [{ site, state: session.some((c) => unexpired(c, at)) ? "brings" : "ended" }];
+        });
+        const known = sessionSites.flatMap(accountHosts);
+        return { sites, others: left.some((c) => unexpired(c, at) && !forHosts(c, known)) };
+      }),
+    // A site's hosts and those its account has beside them, as `exploreKeeps` lists them.
+    accountHosts,
+    // The sites Explore holds a session for, whatever source each reads.
+    exploreHolds: exploreSites(hostsOf),
+    // The hosts of every account Explore is signed in to here, whatever
+    // source the site's mode reads, so no other account's cookies are put
+    // beside them.
+    exploreKeeps: Effect.map(exploreAccounts, (sites) => [...new Set(sites.flatMap(accountHosts))]),
     record: recordOf,
     // Where the site's sign-in comes from, which the fixes for it follow
     // (ARCHITECTURE.md, Sign-ins, "A sign-in's fix follows"): the source

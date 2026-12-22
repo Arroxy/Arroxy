@@ -5,6 +5,7 @@
 // spacing of those pushes, the route its requests take, its link menu, and
 // where the layer of toasts over its page lies.
 
+import type { OldCookie, OldExploreSettings } from "@arroxy/os/oldExplore";
 import type { CookieKey } from "./partitionedCookies.ts";
 import { say } from "./say.ts";
 import { actionLabel } from "./status.ts";
@@ -94,7 +95,7 @@ export const listedCookies = (jar: ReadonlyArray<JarCookie>): ReadonlyArray<Expl
     ];
   });
 
-/** The URL Electron removes a cookie by: its domain and path, https when it is secure. */
+/** The URL Electron sets or removes a cookie by: its domain and path, https when it is secure. */
 export const removalUrl = (c: ExploreCookieId, secure: boolean) =>
   `${secure ? "https" : "http"}://${c.domain.replace(/^\./, "")}${c.path}`;
 
@@ -111,24 +112,29 @@ export const removals = (
   });
 
 /**
- * What removes each cookie the jar holds for `hosts`: the URL and name
- * Electron removes it by.  A cookie is a host's when its domain is the host
+ * Whether a cookie of `domain` is one of `hosts`': its domain is the host
  * or a whole-label parent or child of it (`google.com` is not
  * `notgoogle.com`), as the core reads a site's cookies (Sign-ins, `forHosts`),
- * so what the core counts as the site's account is what goes.
+ * so what the core counts as a site's account is what this says is.
+ */
+const ofHosts = (domain: string, hosts: ReadonlyArray<string>) => {
+  const bare = domain.replace(/^\./, "").toLowerCase();
+  return hosts.some((host) => {
+    const h = host.toLowerCase();
+    return h === bare || h.endsWith(`.${bare}`) || bare.endsWith(`.${h}`);
+  });
+};
+
+/**
+ * What removes each cookie the jar holds for `hosts` (`ofHosts`): the URL
+ * and name Electron removes it by.
  */
 export const removalsForHosts = (
   jar: ReadonlyArray<JarCookie>,
   hosts: ReadonlyArray<string>,
 ): ReadonlyArray<{ readonly url: string; readonly name: string }> =>
   jar.flatMap((c) => {
-    if (c.domain === undefined || c.domain === "") return [];
-    const bare = c.domain.replace(/^\./, "").toLowerCase();
-    const theirs = hosts.some((host) => {
-      const h = host.toLowerCase();
-      return h === bare || h.endsWith(`.${bare}`) || bare.endsWith(`.${h}`);
-    });
-    if (!theirs) return [];
+    if (c.domain === undefined || c.domain === "" || !ofHosts(c.domain, hosts)) return [];
     return [
       {
         url: removalUrl({ name: c.name, domain: c.domain, path: c.path ?? "/" }, c.secure === true),
@@ -136,6 +142,56 @@ export const removalsForHosts = (
       },
     ];
   });
+
+/**
+ * The cookies of old Arroxy's Explore that this one takes, as Electron sets
+ * them, beside the `jar` it holds: none for `keep`, the hosts of the
+ * accounts it is signed in to here, so a cookie of another account never
+ * joins one of these; elsewhere each one the jar lacks, since whatever a
+ * site set here is newer.  Taking them again takes only what is missing.
+ */
+export const cookiesToTake = (
+  old: ReadonlyArray<OldCookie>,
+  jar: ReadonlyArray<JarCookie>,
+  keep: ReadonlyArray<string>,
+) => {
+  const key = (c: JarCookie) => JSON.stringify([c.domain, c.name, c.path ?? "/"]);
+  const held = new Set(jar.map(key));
+  return old
+    .filter((c) => !ofHosts(c.domain, keep) && !held.has(key(c)))
+    .map(({ hostOnly, domain, ...c }) => ({
+      ...c,
+      url: removalUrl({ name: c.name, domain, path: c.path }, c.secure),
+      // Electron makes a cookie with a domain one for subdomains too.
+      ...(hostOnly ? {} : { domain }),
+    }));
+};
+
+/** The sizes Explore shows its pages at, in percent. */
+export const zooms: ReadonlyArray<number> = [50, 67, 80, 90, 100, 110, 125, 150, 175, 200];
+
+/**
+ * How old Arroxy's Explore was set up, as this one keeps it, the nearest of
+ * its own `zooms` for a size it lacks: only what isn't in `kept`, since
+ * whatever was set here is newer.
+ */
+export const settingsToTake = (
+  old: OldExploreSettings,
+  kept: { readonly url?: string; readonly adBlock?: boolean; readonly pageZoom?: number },
+) => {
+  const { adBlock, zoom, lastPage: url } = old;
+  return {
+    ...(adBlock === undefined || kept.adBlock !== undefined ? {} : { adBlock }),
+    ...(zoom === undefined || kept.pageZoom !== undefined
+      ? {}
+      : {
+          pageZoom: zooms.reduce((a, b) =>
+            Math.abs(b - zoom * 100) < Math.abs(a - zoom * 100) ? b : a,
+          ),
+        }),
+    ...(url === undefined || kept.url !== undefined ? {} : { url }),
+  };
+};
 
 /** The `edit` that pushes Explore's whole jar to every sign-in. */
 export const pushCall = (cookies: ReadonlyArray<unknown>, userAgent: string) => ({

@@ -258,7 +258,7 @@ it("words the import from old Arroxy's report line by line from the catalog: tha
     }),
   ).toEqual([
     "This is the new Arroxy, rebuilt from the ground up, so some things work differently.",
-    "Your settings couldn't be brought over from your earlier Arroxy: their file is damaged",
+    "Your settings couldn't be brought over from your earlier Arroxy: the file is damaged",
     "Each kind of download now has its own folder",
     "Profiles no longer add a subfolder such as “Balanced 720p”",
     "Not brought over: your download history",

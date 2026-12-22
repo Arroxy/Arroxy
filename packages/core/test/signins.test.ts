@@ -911,3 +911,57 @@ it.effect(
       expect(yield* publishes(signIns.remove("youtube", false))).toEqual(["signin:youtube"]);
     }),
 );
+
+it.effect(
+  "what old Arroxy's Explore left names each site it was signed in to, as standing, ended or yours here, never one only visited, and Explore keeps the accounts it holds here",
+  () =>
+    Effect.gen(function* () {
+      const { signIns, pushSet, set } = yield* setup;
+      yield* TestClock.setTime(1_000_000);
+      const cookie = (domain: string, name: string, expires = 2_000) => ({ domain, name, expires });
+      expect(yield* signIns.fromOldExplore([])).toEqual({ sites: [], others: false });
+      const left = [
+        cookie(".youtube.com", "SID"),
+        cookie(".google.com", "NID"),
+        cookie(".instagram.com", "sessionid", 900),
+        // Reddit was visited, never signed in to.
+        cookie(".reddit.com", "loid"),
+      ];
+      const found = yield* signIns.fromOldExplore(left);
+      expect(new Set(found.sites)).toEqual(
+        new Set([
+          { site: "youtube", state: "brings" },
+          { site: "instagram", state: "ended" },
+        ]),
+      );
+      // Only a site whose sign-in Arroxy can't tell may hold another: not a
+      // visit to one it knows, nor Google, whose account is YouTube's.
+      expect(found.others).toBe(false);
+      const forum = [...left, cookie(".forum.test", "sid")];
+      expect((yield* signIns.fromOldExplore(forum)).others).toBe(true);
+      expect(yield* signIns.exploreKeeps).toEqual([]);
+
+      // Signed in to Google here, which is YouTube's account before YouTube is opened.
+      yield* pushSet({}, "explore", [{ ...yt("SID", "invented"), domain: ".google.com" }]);
+      expect((yield* signIns.fromOldExplore(left)).sites).toContainEqual({
+        site: "youtube",
+        state: "kept_yours",
+      });
+      expect(yield* signIns.exploreKeeps).toEqual(
+        expect.arrayContaining(["youtube.com", "google.com"]),
+      );
+      // Which is no session at YouTube itself.
+      expect(yield* signIns.exploreHolds).not.toContain("youtube");
+
+      // Signed in here since, even while the site reads another source.
+      yield* pushSet({}, "explore", [yt("SID", "invented")]);
+      set.mode = "file";
+      expect((yield* signIns.fromOldExplore(left)).sites).toContainEqual({
+        site: "youtube",
+        state: "kept_yours",
+      });
+      const keeps = yield* signIns.exploreKeeps;
+      expect(keeps).toEqual(expect.arrayContaining(["youtube.com", "google.com"]));
+      expect(keeps).not.toContain("instagram.com");
+    }),
+);

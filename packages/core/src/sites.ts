@@ -3891,6 +3891,10 @@ const PAGE_STALL = "30 seconds";
 const regionOfLocale = (locale: string) =>
   /[-_]([A-Za-z]{2})\b/.exec(locale)?.[1]?.toUpperCase() ?? "US";
 
+// How long `signInStands` waits for a site's answer: someone who just said
+// yes to the import is waiting for it.
+const STANDS_LIMIT = Duration.seconds(10);
+
 // `onKey` wakes the steps held on a key; `sql`, the core's database,
 // whose `sites_*` tables Sites alone reads and writes; `stamp`, the core's
 // stamp clock (Tasks' `stamp`), which Try now's `tryAt` is read on.
@@ -8141,6 +8145,24 @@ export const makeSites = Effect.fn(function* (deps: {
     // Whether the manifest in force refuses `link`: a site Arroxy doesn't
     // download from (see `refused`).
     refuses: refused,
+    // Asks a site now whether the sign-in Explore gave it still stands: no
+    // once the site says it signed it out, which every client then shows
+    // (`expire`); yes where the site has no such question, reads another
+    // source or doesn't answer in `STANDS_LIMIT`.
+    signInStands: (site: string): Effect.Effect<boolean> =>
+      Effect.gen(function* () {
+        const st = yield* signIns.credential(site);
+        const url = signInRuleOf(site)?.stillSignedIn?.url;
+        if (st._tag !== "signed_in" || st.credential.source !== "explore" || url === undefined)
+          return true;
+        const route = yield* settings.routeTo(url).pipe(Effect.orDie);
+        const answer = yield* stillSignedIn(site, st.credential, route).pipe(
+          Effect.timeoutOption(STANDS_LIMIT),
+        );
+        if (Option.getOrUndefined(answer) !== false) return true;
+        yield* signIns.expire(st.credential);
+        return false;
+      }),
     // The rules this core goes by (`siteRules`).
     rules: deps.rules,
     // An input's link as an add and a plan read it: `recognize`'s answer,

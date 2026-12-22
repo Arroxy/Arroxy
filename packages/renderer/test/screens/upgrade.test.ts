@@ -5,7 +5,7 @@
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";
 import { journey, routeCore, setDeviceLanguage, usePlainProfile } from "./journey.ts";
-import { bringEverythingOver } from "./oldArroxy.ts";
+import { bringEverythingOver, openAccount, openRow } from "./oldArroxy.ts";
 import { answer } from "./shell.ts";
 import { expect, launch } from "./window.ts";
 
@@ -25,18 +25,24 @@ test("after an earlier Arroxy, What's new asks in place of Dismiss, its Choose o
   await expect(notice.getByRole("button", { name: "Start fresh" })).toBeVisible();
   // The core's own words, which `queue show` says too.
   await expect(
-    notice.getByText(/ Your settings and profiles from your earlier Arroxy haven't come over/),
+    notice.getByText(/ What you had in your earlier Arroxy hasn't come over/),
   ).toBeVisible();
   await expect(notice.getByRole("button", { name: "Dismiss" })).toHaveCount(0);
   await notice.getByRole("button", { name: "Choose what comes over…" }).click();
   const pane = p.locator("[data-pane]");
-  await expect(
-    pane.getByRole("heading", { name: "Bring over what you had in your earlier Arroxy?" }),
-  ).toBeVisible();
-  const network = pane.getByRole("checkbox", {
-    name: "Proxy, speed limit, pacing and connections",
-  });
+  await expect(pane.getByRole("heading", { name: "Your earlier Arroxy" })).toBeVisible();
+  const network = pane.getByRole("checkbox", { name: "Proxy, speed limit and connections" });
   await expect(network).toBeChecked();
+  // A row says what it is; what it would change is behind its arrow.
+  await expect(pane.getByText(/^Speed limit: /)).toHaveCount(0);
+  for (const row of [
+    "6 profiles",
+    "Download folder and preferences",
+    "Proxy, speed limit and connections",
+    "Look, language and behavior",
+  ])
+    await openRow(pane, row);
+  await pane.getByRole("button", { name: "What stays behind" }).click();
   // A built-in old Arroxy only hid or showed changes nothing of Arroxy's own,
   // as its row says; the one it changed says so.
   await expect(pane.getByText("Changes Arroxy's built-in “1080p video”")).toBeVisible();
@@ -59,19 +65,30 @@ test("after an earlier Arroxy, What's new asks in place of Dismiss, its Choose o
   await expect(language).toContainText(
     /Arroxy has no \u2068?Hungarian\u2069? words yet, so it shows English\./,
   );
-  await expect(pane.getByText(/^your queue, your download history/)).toBeVisible();
+  await expect(
+    pane.getByText(
+      /^your queue, your download history.* Your downloaded files stay where they are\.$/,
+    ),
+  ).toBeVisible();
   await expect(
     pane.getByText("Your earlier Arroxy's settings stay as you left them."),
   ).toBeVisible();
   await a11y("The import's question");
+  // One profile left out shows on the row that ticks them all.
+  const profiles = pane.getByRole("checkbox", { name: "6 profiles" });
+  await pane.getByRole("checkbox", { name: "Lectures" }).uncheck();
+  await expect(profiles).toHaveAttribute("aria-checked", "mixed");
   for (const box of await pane.getByRole("checkbox").all()) await box.uncheck();
+  await expect(profiles).not.toBeChecked();
   await network.check();
   await pane.getByRole("button", { name: "Bring over", exact: true }).click();
   await expect(pane).toHaveCount(0);
+  await expect(p.getByText(/^Your settings came over\./)).toBeVisible();
+  const account = await openAccount(p);
   await expect(
-    notice.getByText(/^Brought over from your earlier Arroxy: your settings$/),
+    account.getByText(/^Brought over from your earlier Arroxy: your settings$/),
   ).toBeVisible();
-  await expect(notice.getByRole("button", { name: "Dismiss" })).toBeVisible();
+  await expect(p.getByRole("button", { name: "Dismiss" })).toBeVisible();
 });
 
 // The scenario's earlier Arroxy had its download shortcut off, with keys of
@@ -91,6 +108,7 @@ test.each([
           frame.replace(/\{"on":"device","key":"hotkeyOn","value":false\},?/g, ""),
         );
       await p.getByRole("button", { name: "Choose what comes over…" }).click();
+      await openRow(p, "Look, language and behavior");
       const rows = p
         .locator("[data-pane]")
         .getByRole("listitem")
@@ -143,18 +161,16 @@ test("the notes in the side pane are asked for again when What's new is dismisse
   const p = j.page;
   await bringEverythingOver(p);
   const core = await routeCore(p);
-  const notice = p
-    .getByText(/^Arroxy .+ is installed(\.|$)/)
-    .locator("xpath=ancestor::*[.//button][1]");
-  await notice.getByRole("button", { name: /^See what's new/ }).click();
+  await openAccount(p);
+  await p.getByRole("button", { name: /^See what's new/ }).click();
   const pane = p.locator("[data-pane]");
   await expect(pane.getByRole("heading", { name: /^Version / })).toBeVisible();
   const asked = core.hold((payload) => payload.includes('"notes"'));
   // A change the notes don't depend on, then the dismissal: the core sends them to the
   // window in this order, and each asks the pane again only if the notes depend on it.
   await usePlainProfile(j.scenario.data);
-  await notice.getByRole("button", { name: "Dismiss" }).click();
-  await expect(notice).toHaveCount(0);
+  await p.getByRole("button", { name: "Dismiss" }).click();
+  await expect(p.getByText(/^Your settings came over\./)).toHaveCount(0);
   await expect
     .poll(() => asked.asked, { message: "the pane asked again after the dismissal" })
     .toBeGreaterThan(0);
@@ -191,17 +207,15 @@ test("the notes pane asks the core for the notes in the language the window show
 test("on a first start after an earlier Arroxy in a place where the law asks first, the import's question shows alone, and the usage reports' question follows its answer", async () => {
   const { page: p } = await journey(browser, "upgrade");
   const reports = p.getByText(/^Allow anonymous usage reports\?/);
-  const import_ = p.getByText(
-    / Your settings and profiles from your earlier Arroxy haven't come over/,
-  );
+  const import_ = p.getByText(/ What you had in your earlier Arroxy hasn't come over/);
   await expect(import_).toBeVisible();
   await expect(reports).toHaveCount(0);
   await bringEverythingOver(p);
-  await expect(p.getByText(/^Brought over from your earlier Arroxy: /)).toBeVisible();
+  await expect(p.getByText(/^Your settings came over\./)).toBeVisible();
   await expect(reports).toBeVisible();
   await p.getByRole("button", { name: "Allow usage reports" }).click();
   await expect(reports).toHaveCount(0);
-  await expect(p.getByText(/^Brought over from your earlier Arroxy: /)).toBeVisible();
+  await expect(p.getByText(/^Your settings came over\./)).toBeVisible();
 });
 
 test("after an earlier Arroxy, About offers going back, whose steps in the side pane name the earlier Arroxy's folder first and end with the folder this one kept", async () => {
@@ -350,6 +364,7 @@ test("the import's question keeps what is unticked through a change of the windo
   await expect(again).toBeFocused();
   refusing.lift();
   await again.click();
+  await openRow(pane, "6 profiles");
   const lectures = pane.getByRole("checkbox", { name: "Lectures" });
   await expect(lectures).toBeChecked();
   await lectures.uncheck();
@@ -361,9 +376,7 @@ test("the import's question keeps what is unticked through a change of the windo
     .toBeGreaterThan(0);
   events.release();
   // The window takes the change in before it takes a click.
-  await pane
-    .getByRole("checkbox", { name: "Proxy, speed limit, pacing and connections" })
-    .uncheck();
+  await pane.getByRole("checkbox", { name: "Proxy, speed limit and connections" }).uncheck();
   expect(asked.asked).toBe(0);
   asked.release();
   await expect(lectures).not.toBeChecked();
@@ -387,6 +400,7 @@ test.each([
       .getByText(/^Arroxy .+ is installed(\.|$)/)
       .locator("xpath=ancestor::*[.//button][1]");
     await notice.getByRole("button", { name: "Choose what comes over…" }).click();
+    await openRow(p, "Look, language and behavior");
     const language = p
       .locator("[data-pane]")
       .getByRole("listitem")

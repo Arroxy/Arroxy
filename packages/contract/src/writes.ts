@@ -1082,12 +1082,13 @@ export const ItemW = writable({}, { follow: FollowItem, unfollow: Yes });
 //
 // `signIns` is no answer but the desktop app's word on how its copy of
 // Explore's sign-ins ended, while the record says they are `waiting`; sent
-// again after, it changes nothing.
+// again after, it changes nothing.  `spared`, with `copied`: the hosts whose
+// cookies it left as they are here, so no site of theirs is said to have come.
 export const ImportAnswer = vstruct({
   groups: opt(arr(ImportGroup)),
   profiles: opt(arr(OwnText)),
   everything: opt(Yes),
-  signIns: opt(vstruct({ copied: opt(Yes), failed: opt(ImportFailed) })),
+  signIns: opt(vstruct({ copied: opt(Yes), spared: opt(arr(OwnText)), failed: opt(ImportFailed) })),
 });
 
 // Creating under a generated key: a profile, a profile group, or pairing a device.

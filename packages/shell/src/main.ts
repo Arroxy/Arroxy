@@ -58,6 +58,7 @@ import { configHome, launchedByLoginWindow, linuxAutostart, loginItem } from "./
 import { oldArroxyArgs } from "./oldArroxy.ts";
 import { builtReporting, reportingArgs } from "./reporting.ts";
 import { type Explore, explore, windowMenus } from "./explore.ts";
+import { oldSignIns } from "./oldSignIns.ts";
 import { windowGone } from "./windowGone.ts";
 import { clipboardWatch } from "./clipboard.ts";
 import { appMenu, takesFeedback } from "./menu.ts";
@@ -568,11 +569,20 @@ const session = Effect.scoped(
     useNames(Exit.isSuccess(served) ? names(served.value) : undefined);
     shown?.connect(core);
     browser?.connect(core);
+    const b = browser;
+    const takesOld =
+      b === undefined
+        ? undefined
+        : oldSignIns({
+            call: core.call,
+            explore: { push: b.push, spared: b.spared, spare: b.spare, take: b.takeOld },
+          });
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
         question.closed();
         shown?.connect(undefined);
         browser?.connect(undefined);
+        takesOld?.stop();
         coreCall = undefined;
         useNames(undefined);
         feedbackTaken = false;
@@ -582,6 +592,7 @@ const session = Effect.scoped(
     yield* Effect.addFinalizer(() => Effect.sync(() => ((queue = undefined), seeQueue(undefined))));
     yield* follow(s, { _tag: "queue" }, (q) => {
       queue = q;
+      takesOld?.queue(q);
       shown?.queue(q);
       seeQueue(q);
     });

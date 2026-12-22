@@ -603,7 +603,7 @@
       "note": "Notice on a device that is still going through the first-start steps. It lists the steps and has no other use for a person to read."
     },
     "updated_asks": {
-      "text": "Arroxy {version} is installed. Your settings and profiles from your earlier Arroxy haven't come over: choose what comes over, or start fresh",
+      "text": "Arroxy {version} is installed. What you had in your earlier Arroxy hasn't come over: choose what comes over, or start fresh",
       "note": "Notice after an update from the earlier Arroxy, while the question of what comes over is unanswered. {version} is the version number. Ends with no full stop, like the other notices."
     },
     "old_data_asks": {
@@ -1532,7 +1532,7 @@
       "note": "Button answering the question about the earlier Arroxy version: bring over all of its settings and profiles at once."
     },
     "choose_sites": {
-      "text": "Choose the sites that read {browser}'s sign-ins",
+      "text": "Choose sites that use {browser}",
       "note": "Button that lets the person pick which sites may use a browser's saved logins. {browser} is a browser name such as Firefox."
     },
     "use_browser": {
@@ -2048,11 +2048,11 @@
   },
   "rollback": {
     "kept": {
-      "text": "Your earlier Arroxy's settings, profiles, queue, history and sign-ins in {folder} are as they were before this Arroxy came: it only read them",
+      "text": "Your earlier Arroxy's settings, profiles, queue, history and sign-ins in {folder} are as they were before this Arroxy came: it only read them. A site you have used here since may ask you to sign in there again",
       "note": "Step in a guide for going back to the earlier version of the app. Reassures that the earlier version's data was only read, never changed. {folder} is the path of that data folder."
     },
     "kept_somewhere": {
-      "text": "Your earlier Arroxy's settings, profiles, queue, history and sign-ins are as they were before this Arroxy came: it only read them",
+      "text": "Your earlier Arroxy's settings, profiles, queue, history and sign-ins are as they were before this Arroxy came: it only read them. A site you have used here since may ask you to sign in there again",
       "note": "Same reassurance as the version naming a folder, for when the folder's location is unknown: the earlier version's data was only read, never changed. Step in the guide for going back."
     },
     "own_data": {
@@ -3793,27 +3793,27 @@
     },
     "ImportGroup": {
       "downloads": {
-        "text": "Download folder, file names and download preferences",
+        "text": "Download folder and preferences",
         "note": "Label of a group of settings in the import from the earlier version: where files are saved, how they are named and download choices. Checkbox-style label; a list of topics."
       },
       "network": {
-        "text": "Proxy, speed limit, pacing and connections",
+        "text": "Proxy, speed limit and connections",
         "note": "Label of a group of settings in the import from the earlier version: proxy server, speed limit, delays between requests and number of connections. A list of topics."
       },
       "preferences": {
-        "text": "Look, language, shortcut, copied links, closing the window and finished downloads",
+        "text": "Look, language and behavior",
         "note": "Label of a group of settings in the import from the earlier version: appearance, language, shortcut, handling of copied links, what closing the window does and what happens when downloads finish."
       },
       "sign_in": {
-        "text": "Where sign-ins come from",
-        "note": "Label of a group of settings in the import from the earlier version: where the app takes the person's site sign-ins from, such as a browser."
+        "text": "Browser and cookies file",
+        "note": "Label of a group of settings in the import from the earlier version: the browser or the cookies file the app reads the person's site sign-ins from. It stands under “Sign-ins you made in Explore”, so it must not read like the same thing."
       },
       "tools": {
         "text": "Your own yt-dlp and FFmpeg",
         "note": "Label of a group of settings in the import from the earlier version: the person's own copies of the yt-dlp and FFmpeg tools. Keep tool names."
       },
       "old_downloads": {
-        "text": "Your downloads: the finished ones, and the others paused",
+        "text": "Your downloads",
         "note": "Label of a group in the import from the earlier version: the list of downloads the person had there. Finished ones appear in Done; the others are added paused. Checkbox-style label."
       },
       "explore_sign_ins": {
@@ -3823,28 +3823,28 @@
     },
     "ImportFailed": {
       "permission": {
-        "text": "Arroxy isn't allowed to read them",
-        "note": "Reason fragment after the sentence that settings could not be brought over: the app was denied permission to read the earlier version's settings. Lowercase, no period; 'them' means those settings."
+        "text": "Arroxy isn't allowed to read the file",
+        "note": "Reason fragment after a colon, in a sentence saying that the person's settings, their old downloads or their sign-ins from the earlier version could not be brought over. It must fit all three, so never name one of them. Lowercase, no period. The app was denied permission to read the file."
       },
       "io": {
-        "text": "they couldn't be read",
-        "note": "Reason fragment after the sentence that settings could not be brought over: the earlier settings could not be read, a general read failure. Lowercase; 'they' means those settings."
+        "text": "the file couldn't be read",
+        "note": "Reason fragment after a colon, in a sentence saying that the person's settings, their old downloads or their sign-ins from the earlier version could not be brought over. It must fit all three, so never name one of them. Lowercase, no period. A general read failure."
       },
       "not_a_file": {
-        "text": "their file isn't a file",
-        "note": "Reason fragment: the earlier version's settings file turned out not to be a regular file, for example it is a folder. Lowercase; 'their file' means the settings file."
+        "text": "the file isn't an ordinary file",
+        "note": "Reason fragment after a colon, in a sentence saying that the person's settings, their old downloads or their sign-ins from the earlier version could not be brought over. It must fit all three, so never name one of them. Lowercase, no period. Something else, such as a folder, is in the file's place."
       },
       "timed_out": {
-        "text": "reading them took too long",
-        "note": "Reason fragment: reading the earlier version's settings took too long and was given up. Lowercase, no period."
+        "text": "reading took too long",
+        "note": "Reason fragment after a colon, in a sentence saying that the person's settings, their old downloads or their sign-ins from the earlier version could not be brought over. It must fit all three, so never name one of them. Lowercase, no period. Reading the file was given up."
       },
       "too_large": {
-        "text": "their file is too large",
-        "note": "Reason fragment: the earlier version's settings file is bigger than the app will read. Lowercase, no period."
+        "text": "the file is too large",
+        "note": "Reason fragment after a colon, in a sentence saying that the person's settings, their old downloads or their sign-ins from the earlier version could not be brought over. It must fit all three, so never name one of them. Lowercase, no period. The file is bigger than the app will read."
       },
       "unparsable": {
-        "text": "their file is damaged",
-        "note": "Reason fragment: the earlier version's settings file is corrupt and its contents cannot be understood. Lowercase, no period."
+        "text": "the file is damaged",
+        "note": "Reason fragment after a colon, in a sentence saying that the person's settings, their old downloads or their sign-ins from the earlier version could not be brought over. It must fit all three, so never name one of them. Lowercase, no period. The file is corrupt and its contents can't be understood."
       },
       "interrupted": {
         "text": "Arroxy stopped before it finished",
@@ -3855,8 +3855,8 @@
         "note": "Reason fragment: an unexpected error happened in the app during the import. Lowercase, no period. Arroxy is the app name."
       },
       "gone": {
-        "text": "they're no longer there",
-        "note": "Reason fragment: the earlier version's settings no longer exist where the app looked, for example they were deleted. Lowercase; 'they' means those settings."
+        "text": "the file is no longer there",
+        "note": "Reason fragment after a colon, in a sentence saying that the person's settings, their old downloads or their sign-ins from the earlier version could not be brought over. It must fit all three, so never name one of them. Lowercase, no period. The file no longer exists where it was, for example because it was deleted."
       }
     },
     "UnsetMeaning": {
@@ -6160,7 +6160,7 @@
         "note": "Line under the old sign-ins once they came over: sites that no longer take the old sign-in. {sites} is a list of site names."
       },
       "sitesOthers": {
-        "text": "and cookies of sites Arroxy has no sign-in for",
+        "text": "and cookies of other sites",
         "note": "Line under the old sign-ins in `arroxy import show`: the earlier Arroxy's browser also held cookies of other sites, which aren't named."
       },
       "partLeft": {

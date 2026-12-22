@@ -39,8 +39,10 @@ export type OldDownloads = NonNullable<Report["downloads"]>;
 export type OldSignIns = NonNullable<Report["signIns"]>;
 type Failed = NonNullable<OldDownloads["failed"]>;
 export type OldDownloadsFound = Pick<OldDownloads, "finished" | "unfinished" | "unreadable">;
+/** Which sites old Explore held sign-ins for, by name, and whether others. */
+export type OldSites = Pick<OldSignIns, "sites" | "others">;
 /** `unticked`: the person had turned Explore off there, so its box starts empty. */
-export type OldSignInsFound = Pick<OldSignIns, "sites" | "others"> & { readonly unticked?: true };
+export type OldSignInsFound = OldSites & { readonly unticked?: true };
 
 /**
  * What a look in old Arroxy's folder found: something to bring; nothing; or
@@ -68,8 +70,15 @@ export interface OldDataParts {
     readonly look: (place: string) => Effect.Effect<undefined | OldSignInsFound>;
     /** The hosts whose cookies the copy leaves alone: those signed in here. */
     readonly keep: Effect.Effect<ReadonlyArray<string>>;
-    /** What became of each site once the copy is in. */
-    readonly copied: (sites: OldSignIns["sites"]) => Effect.Effect<OldSignIns["sites"]>;
+    /**
+     * What became of each site `found` once the copy is in, which left the
+     * hosts `spared` alone; what the look couldn't tell is looked for again.
+     */
+    readonly copied: (
+      place: string,
+      found: OldSites,
+      spared: ReadonlyArray<string>,
+    ) => Effect.Effect<OldSites>;
   };
 }
 

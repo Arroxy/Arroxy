@@ -15,6 +15,8 @@ import { fileURLToPath } from "node:url";
 import { expect, it } from "@effect/vitest";
 import { Effect, Stream } from "effect";
 import { connect, stop } from "@arroxy/client/node/connect";
+import * as fixture from "@arroxy/fixture-site/site";
+import { oldStore } from "../../os/test/oldStore.ts";
 import { runtime, runtimeEnvironment, startDaemon, tempFolder } from "./daemon.ts";
 
 const cli = fileURLToPath(new URL("../../cli/src/main.ts", import.meta.url));
@@ -167,6 +169,63 @@ it("an answer brings what it ticks once, What's new tells it until dismissed, an
   await Effect.runPromise(stop(data, "cli"));
   expect(await daemon.exited).toBe(0);
   expect(tree(old)).toEqual(before);
+});
+
+it("sign-ins made in old Arroxy's Explore are named before the yes, wait through a restart for the app's copy, and each site then says whether its own still works", async () => {
+  const { home, old, data } = oldArroxy();
+  const site = await fixture.start([]);
+  const session = site.signIn("alice");
+  const later = Math.floor(Date.now() / 1000) + 86_400;
+  oldStore(old, [
+    { host: "fixture.test", name: session.name, value: session.value, expires: later },
+    { host: ".instagram.com", name: "sessionid", value: "invented", expires: 1_000 },
+  ]);
+  const before = tree(old);
+  const signIns = async () =>
+    (await call(data, "get", { ref: { _tag: "import" } }))["groups"].find(
+      (g: Record<string, unknown>) => g["group"] === "explore_sign_ins",
+    )?.["signIns"];
+  const edit = async (ref: object, patch: object) =>
+    (await call(data, "edit", { batch: [{ ref, patch }] }))["results"][0]["outcome"];
+  try {
+    let daemon = startDaemon(data, ["--old-arroxy"], { home });
+    await daemon.next("ready");
+    await edit({ _tag: "setting", key: "route" }, { value: { _tag: "proxy", url: site.proxy } });
+    expect(await signIns()).toMatchObject({
+      state: "offered",
+      sites: expect.arrayContaining([
+        { site: "fixture", state: "brings" },
+        { site: "instagram", state: "ended" },
+      ]),
+    });
+    expect(await edit({ _tag: "import" }, { groups: ["explore_sign_ins"] })).toBe("changed");
+    await Effect.runPromise(stop(data, "cli"));
+    await daemon.exited;
+    daemon = startDaemon(data, ["--old-arroxy"], { home });
+    await daemon.next("ready");
+    expect(await signIns()).toMatchObject({ state: "waiting", from: old, keep: [] });
+    // The app's part: Explore's jar, with the cookies it took, then its word.
+    await edit(
+      { _tag: "signin", where: {} },
+      { push: { source: "explore", cookies: [session], userAgent: "Explore" } },
+    );
+    expect(await edit({ _tag: "import" }, { signIns: { copied: true } })).toBe("changed");
+    const done = await signIns();
+    expect(done["state"]).toBe("done");
+    expect(done["sites"]).toEqual(
+      expect.arrayContaining([
+        { site: "fixture", state: "came" },
+        // Its account is another site's, so this one asks to sign in.
+        { site: "fixture-b", state: "again" },
+        { site: "instagram", state: "again" },
+      ]),
+    );
+    expect(tree(old)).toEqual(before);
+    await Effect.runPromise(stop(data, "cli"));
+    expect(await daemon.exited).toBe(0);
+  } finally {
+    await site.close();
+  }
 });
 
 // What's new's notes are the core's, so a terminal reads what a window shows,

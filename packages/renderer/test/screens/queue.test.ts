@@ -8,7 +8,7 @@ import { afterAll, beforeAll, test } from "vitest";
 import { connect } from "@arroxy/client/node/connect";
 import { holdOf, troubleRow, untilEach } from "./atScale.ts";
 import { journey, pasteLinks, routeCore, tabTo } from "./journey.ts";
-import { bringEverythingOver } from "./oldArroxy.ts";
+import { bringEverythingOver, openAccount } from "./oldArroxy.ts";
 import { expect, expectFocus, launch } from "./window.ts";
 
 let browser: Browser;
@@ -390,13 +390,15 @@ test("the core's own notices show with the empty queue's hint, since they aren't
 
 // The first start after old Arroxy says once, on What's new,
 // that this is the new Arroxy, what came over and what didn't.
-test("after an earlier Arroxy, What's new says under its notice that this is the new Arroxy, lists what came over and what didn't, and Choose sites opens Sites' search of every site, where a site's name opens its options, which set its source", async () => {
+test("after an earlier Arroxy, What's new says in a line that the settings came over, with this being the new Arroxy, what came over and what didn't behind Details, and Choose sites opens Sites' search of every site, where a site's name opens its options, which set its source", async () => {
   const { page: p, a11y } = await journey(browser, "upgrade");
   await bringEverythingOver(p);
   // The scenario's old settings (dev/src/scenarios/upgrade.ts): a download
   // folder, profiles of which “Lectures” had a subfolder, and Firefox's sign-ins.
-  // The notice's own lines: the nearest box around its words that holds a list.
-  const notice = p.getByText(/^Arroxy .+ is installed$/).locator("xpath=ancestor::*[.//li][1]");
+  await expect(
+    p.getByText("Your settings came over. Some things stayed behind.", { exact: true }),
+  ).toBeVisible();
+  const notice = await openAccount(p);
   await expect(notice.getByText(/^This is the new Arroxy/)).toBeVisible();
   // The folder is under the scenario's home, which the core serves.
   await expect(notice.getByText(/^Downloads still go to .+[\\/]Movies[\\/]Arroxy$/)).toBeVisible();
@@ -408,7 +410,7 @@ test("after an earlier Arroxy, What's new says under its notice that this is the
   ).toBeVisible();
   await expect(notice.getByText(/^Not brought over: your queue, /)).toBeVisible();
   await a11y("What's new after an earlier Arroxy");
-  await p.getByRole("button", { name: "Choose the sites that read Firefox's sign-ins" }).click();
+  await p.getByRole("button", { name: "Choose sites that use Firefox" }).click();
   await p
     .getByRole("dialog", { name: "Sign in to a site" })
     .getByRole("button", { name: "Reddit", exact: true })
@@ -423,6 +425,7 @@ test("after an earlier Arroxy, What's new says under its notice that this is the
 test("What's new's release-notes button doesn't repeat the version its headline names", async () => {
   const { page: p } = await journey(browser, "upgrade");
   await bringEverythingOver(p);
+  await openAccount(p);
   const headline = p.getByText(/^Arroxy .+ is installed$/);
   const version = /^Arroxy (.+) is installed$/.exec((await headline.textContent()) ?? "")?.[1];
   expect(version).toBeTruthy();
@@ -445,6 +448,7 @@ test("a window set to a language Arroxy has no words for names it in Settings' L
     p.getByText(/^Arroxy has no .?Hungarian.? words yet, so it shows English\.$/),
   ).toBeVisible();
   await p.getByRole("button", { name: "Downloads" }).first().click();
+  await openAccount(p);
   await expect(p.getByText(/^Brought over from your earlier Arroxy: /)).toHaveText(
     /, and where your sign-ins come from$/,
   );

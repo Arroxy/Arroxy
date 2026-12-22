@@ -39,11 +39,23 @@ export function NoticeLine({
   n,
   run,
   className,
+  icon,
+  words,
+  buttons,
+  after,
   children,
 }: {
   n: NoticeShown;
   run?: (a: Action, fills?: ReadonlyArray<Fill>) => Promise<WriteReport | undefined> | undefined;
-  className?: string;
+  className?: string | undefined;
+  /** In place of its mark, unless it needs the user. */
+  icon?: React.ReactNode;
+  /** In place of its words, where a screen has shorter ones. */
+  words?: string | undefined;
+  /** The screen's own buttons, before Dismiss. */
+  buttons?: React.ReactNode;
+  /** Under its actions, such as what one of `buttons` shows. */
+  after?: React.ReactNode;
   // More about the notice, on a line of its own under its words; its
   // actions then follow it, so a reader meets what explains them first.
   children?: React.ReactNode;
@@ -67,9 +79,8 @@ export function NoticeLine({
         {children}
       </>
     );
-  const actions =
-    ask ??
-    n.actions.map((a) => (
+  const drawn = (of: ReadonlyArray<Action>) =>
+    of.map((a) => (
       <Button
         key={a.code}
         ref={button(a.code)}
@@ -83,6 +94,13 @@ export function NoticeLine({
         {label(a)}
       </Button>
     ));
+  const actions = ask ?? (
+    <>
+      {drawn(n.actions.filter((a) => a.code !== "dismiss"))}
+      {buttons}
+      {drawn(n.actions.filter((a) => a.code === "dismiss"))}
+    </>
+  );
   return (
     <div
       ref={line}
@@ -94,15 +112,13 @@ export function NoticeLine({
           <ToneIcon tone="person" />
         </Mark>
       ) : (
-        <NoticeIcon code={n.code} />
+        (icon ?? <NoticeIcon code={n.code} />)
       )}
       {/* Its words keep a readable line (18rem, never more than is left beside
           the icon): where less is left beside the actions, the actions,
           together, wrap under the words. */}
       <span className="min-w-0 flex-1 basis-[min(18rem,calc(100%-1.5rem))]">
-        <bdi>
-          <CodedText kind="notice" c={n} />
-        </bdi>
+        <bdi>{words ?? <CodedText kind="notice" c={n} />}</bdi>
       </span>
       {more ? (
         <>
@@ -117,6 +133,7 @@ export function NoticeLine({
           <div className="flex flex-wrap items-center gap-2">{actions}</div>
         ) : null))
       )}
+      {after ? <div className="basis-full ps-6">{after}</div> : null}
     </div>
   );
 }

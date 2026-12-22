@@ -47,6 +47,7 @@ import type {
 } from "@arroxy/client/explore";
 import {
   cookiesToClear,
+  cookiesToTake,
   linkMenu,
   listedCookies,
   loadProblem,
@@ -56,12 +57,15 @@ import {
   pushedCookies,
   removals,
   removalsForHosts,
+  settingsToTake,
   signedInHere,
   spaced,
   waitsForExplore,
   withoutPartitioned,
+  zooms,
 } from "./exploreRules.ts";
 import type { Look, Surroundings } from "./chromiumLook.ts";
+import { oldExploreCookies, oldExploreSettings } from "@arroxy/os/oldExplore";
 import { partitionedReader } from "./partitionedCookies.ts";
 import { say } from "./say.ts";
 import { toastLayer } from "./toastLayer.ts";
@@ -72,7 +76,6 @@ export interface ExploreCore {
   readonly call: (method: string, payload: unknown) => Promise<unknown>;
 }
 
-const zooms = [50, 67, 80, 90, 100, 110, 125, 150, 175, 200];
 const web = (url: string) => /^https?:\/\//i.test(url);
 // A push waits 2 s after the first change and starts at least a minute
 // after the last one, or at once for the first five minutes of a sign-in.
@@ -108,6 +111,8 @@ interface Kept {
   readonly route?: unknown;
   // The route record's `computer`, which the `system` route reads.
   readonly computer?: unknown;
+  // The hosts a copy of old Arroxy's sign-ins leaves alone, while it runs.
+  readonly spared?: ReadonlyArray<string> | undefined;
 }
 
 /**
@@ -127,7 +132,12 @@ export const explore = (opts: {
   const ses = session.fromPartition(partition);
   // Made before anything uses the session's cookies, which Windows'
   // Chromium then holds locked.
-  const partitioned = ses.storagePath === null ? undefined : partitionedReader(ses.storagePath);
+  // Where a cookie database's copy lies while it is read, which a crash can
+  // leave behind.
+  const copies = path.join(opts.folder, "cookies-copy");
+  fs.rmSync(copies, { recursive: true, force: true });
+  const partitioned =
+    ses.storagePath === null ? undefined : partitionedReader(ses.storagePath, copies);
   // The page area's size in CSS pixels and its pixel ratio, for the hints
   // that tell a site its window.
   const viewport = () => {
@@ -205,13 +215,21 @@ export const explore = (opts: {
   } catch {
     // First start, or a file it can't read: the shipped values.
   }
-  // One write at a time, the latest last.
-  let writing = Promise.resolve();
-  const keep = (k: Kept) => {
+  // One write at a time, the latest last, each through a file moved into
+  // place, so a crash leaves one of them whole.  Answers when it is written.
+  let writing: Promise<unknown> = Promise.resolve();
+  const write = (k: Kept) => {
     kept = { ...kept, ...k };
     const text = JSON.stringify(kept);
-    writing = writing.then(() => fs.promises.writeFile(keptFile, text)).catch(() => {});
+    const written = writing.then(async () => {
+      await fs.promises.writeFile(`${keptFile}.tmp`, text);
+      await fs.promises.rename(`${keptFile}.tmp`, keptFile);
+    });
+    writing = written.catch(() => {});
+    return written;
   };
+  // A convenience that couldn't be kept is lost quietly.
+  const keep = (k: Kept) => void write(k).catch(() => {});
 
   let core: ExploreCore | undefined;
   let view: WebContentsView | undefined;
@@ -372,6 +390,12 @@ export const explore = (opts: {
     if (adProblem?.code !== had?.code) tell();
   };
   if (adBlock) void blockAds();
+  const setAdBlock = (on: boolean) => {
+    adBlock = on;
+    keep({ adBlock });
+    tell();
+    return blockAds();
+  };
 
   // ---- The route.
   // Known once the kept route or the core's is in place: no page and no
@@ -547,10 +571,11 @@ export const explore = (opts: {
       if (web(wc.getURL())) keep({ url: wc.getURL() });
       tell();
     });
-    wc.on("did-fail-load", (_e, code, description, url, mainFrame) => {
+    wc.on("did-fail-load", (_e, code, description, _url, mainFrame) => {
       // -3: the load was cut short by another, which is no failure.
       if (!mainFrame || code === -3) return;
-      console.error(`Explore didn't open ${url}: ${description}`);
+      // Never the page: where someone browses goes to no log.
+      console.error(`Explore didn't open a page: ${description}`);
       pageProblem = loadProblem(code);
       tell();
     });
@@ -747,10 +772,7 @@ export const explore = (opts: {
         case "reload":
           return reload();
         case "adBlock":
-          adBlock = verb.on;
-          keep({ adBlock });
-          tell();
-          return blockAds();
+          return setAdBlock(verb.on);
         case "pageZoom":
           if (zooms.includes(verb.pageZoom)) zoomTo(verb.pageZoom);
           return;
@@ -773,6 +795,38 @@ export const explore = (opts: {
           return void (await within(5_000, pushes.now()));
         }
       }
+    },
+    /** Hands the jar to the core now; rejects where it couldn't be told. */
+    push,
+    /** The hosts `spare` last kept, over a restart too. */
+    spared: () => kept.spared,
+    spare: (hosts: ReadonlyArray<string> | undefined) => write({ spared: hosts }),
+    /**
+     * Takes the sign-ins old Arroxy's Explore left in `from`, old Arroxy's
+     * data folder, which is only read, and hands them to the core with the
+     * jar; none for the hosts `signedIn` names (`cookiesToTake`).  How Explore
+     * was set up there comes with them (`settingsToTake`).  Answers why
+     * they can't be read, having taken none, or undefined once the core
+     * holds them; rejects when the core couldn't be told, after which
+     * another call finishes the job, since repeating it is harmless.
+     */
+    takeOld: async (from: string, signedIn: ReadonlyArray<string>) => {
+      const old = oldExploreCookies(from, copies, Date.now());
+      if (old._tag === "unreadable") return old.reason;
+      const set = settingsToTake(oldExploreSettings(from), kept);
+      if (set.url !== undefined) keep({ url: set.url });
+      if (set.pageZoom !== undefined) zoomTo(set.pageZoom);
+      if (set.adBlock !== undefined) void setAdBlock(set.adBlock);
+      let refused = 0;
+      for (const c of cookiesToTake(old.cookies, await ses.cookies.get({}), signedIn))
+        // One Chromium refuses costs that one; the core sees which sites
+        // the rest sign in.
+        await ses.cookies.set(c).catch(() => void refused++);
+      if (refused > 0) console.error(`Explore refused ${refused} of old Arroxy's cookies`);
+      await ses.cookies.flushStore();
+      if (core === undefined) throw new Error("no session with the core is open");
+      await push();
+      return undefined;
     },
     /** Explore's cookies as the list shows them, without their values. */
     cookies: async () => listedCookies(await ses.cookies.get({})),

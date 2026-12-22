@@ -49,13 +49,15 @@ import { unsaved } from "@/view/refused";
 import { builtInLine, profileName, shownProfilesOf } from "@/view/profile";
 import { bareWords, valueText } from "@/view/value";
 import type { Key } from "@/view/choices";
-import { importedLines, type importedText } from "@arroxy/client/text";
 import { parsePlace } from "@arroxy/contract/base";
 import { useHotkeyState } from "@/screens/settings/ThisComputer";
 import { LoginRow } from "@/screens/settings/SettingsScreen";
+import { CameOverCard } from "@/screens/upgrade/CameOver";
+import { type Imported, toldShort } from "@/screens/upgrade/oldData";
+import { useImportQuestion } from "@/screens/upgrade/question";
 import { KeptNotice } from "@/screens/upgrade/UpgradeImport";
 import { DoneDemo } from "./DoneDemo";
-import { ImportActions, ImportStep, useImportQuestion } from "./ImportStep";
+import { ImportActions, ImportStep } from "./ImportStep";
 import { Item, NotificationsRow, ShortcutRow } from "./Rows";
 
 type Step = Read<typeof FirstStartStep.strict>;
@@ -301,7 +303,10 @@ function Heading({ step, id }: { step: Step | "done"; id: string }) {
     step === "done" ? "finished" : step === "welcome" || step === "import" ? "hi" : "choosing";
   const big = step === "welcome" || step === "import";
   const title = x.t(`firstStart.title.${step}`);
-  const lead = x.t(`firstStart.lead.${step}`, { defaultValue: "" });
+  const lead =
+    step === "import"
+      ? x.t("upgradeImport.lead")
+      : x.t(`firstStart.lead.${step}`, { defaultValue: "" });
   return (
     <div className="flex flex-col items-center gap-2 text-center">
       <Mascot pose={pose} className={big ? "h-24" : "h-14"} />
@@ -539,7 +544,7 @@ const useImported = () => {
   const s = useStore();
   return (
     s.queue.notices.find((q) => q.code === "updated")?.params as
-      | { readonly imported?: Parameters<typeof importedText>[2] }
+      | { readonly imported?: Imported }
       | undefined
   )?.imported;
 };
@@ -646,24 +651,6 @@ function Done({ upgraded }: { upgraded: boolean }) {
   const s = useStore();
   const x = useText();
   const imported = useImported();
-  const lines = (() => {
-    if (imported === undefined) return [];
-    const l = importedLines(
-      x.t,
-      x.lang,
-      imported,
-      imported.came.folder === undefined
-        ? undefined
-        : (x.name?.homeShort(imported.came.folder) ?? imported.came.folder),
-    );
-    return [
-      l.failed,
-      l.came !== undefined ? x.t("firstStart.cameOver", { parts: l.parts }) : undefined,
-      l.folder,
-      l.subfolder,
-      l.left,
-    ].filter((line): line is string => line !== undefined);
-  })();
   const waits = s.queue.notices.some((n) => n.code === "usage_reports_unanswered");
   const keys = s.prefs.hotkey === undefined ? undefined : ofHotkey(s.prefs.hotkey);
   return (
@@ -672,16 +659,10 @@ function Done({ upgraded }: { upgraded: boolean }) {
       {s.shell !== undefined && s.prefs.hotkeyOn && keys !== undefined ? (
         <HotkeyWay shell={s.shell} keys={keys} />
       ) : null}
-      {upgraded && lines.length > 0 ? (
+      {upgraded && imported !== undefined && toldShort(x, imported).sentences.length > 0 ? (
         <div className="w-full">
           <Card title={x.t("firstStart.fromEarlier")}>
-            <ul className="flex flex-col gap-1 px-4 py-3 text-start text-sm">
-              {lines.map((l, i) => (
-                <li key={l} className={cn("text-pretty", i > 0 && "text-muted-foreground")}>
-                  {l}
-                </li>
-              ))}
-            </ul>
+            <CameOverCard imported={imported} />
           </Card>
         </div>
       ) : null}

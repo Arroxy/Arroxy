@@ -15,7 +15,7 @@ import { openDatabase } from "../src/db.ts";
 import { dataFolderFiles } from "../src/files.ts";
 import { type HostMachine, type ImportTicked, makeHost } from "../src/host.ts";
 import { makeHub } from "../src/hub.ts";
-import type { OldDataParts, OldSignInsFound } from "../src/old-data.ts";
+import type { OldDataParts, OldSignInsFound, OldSites } from "../src/old-data.ts";
 import { findOldArroxy, oldArroxyQuestion } from "../src/old-arroxy.ts";
 import { hotkeyOsOf, makeSettings } from "../src/settings.ts";
 
@@ -68,8 +68,11 @@ const both: Required<OldDataParts> = {
   signIns: {
     look: () => Effect.succeed(SITES),
     keep: Effect.succeed(["vimeo.com"]),
-    copied: (sites) =>
-      Effect.succeed(sites.map((s) => (s.state === "brings" ? { ...s, state: "came" } : s))),
+    copied: (_, { sites, ...found }) =>
+      Effect.succeed({
+        ...found,
+        sites: sites.map((s) => (s.state === "brings" ? { ...s, state: "came" } : s)),
+      }),
   },
 };
 const all = { everything: "everything" as const, beside: ["explore_sign_ins"] };
@@ -826,7 +829,7 @@ it.effect(
       expect(yield* stays({ ...both, downloads: failed }, "failed")).toBe(true);
       const again = {
         ...both.signIns,
-        copied: () => Effect.succeed([{ site: "youtube", state: "again" as const }]),
+        copied: () => Effect.succeed({ sites: [{ site: "youtube", state: "again" as const }] }),
       };
       expect(yield* stays({ ...both, signIns: again }, "done")).toBe(true);
       expect(browserless).toBe(false);
@@ -872,7 +875,7 @@ it.effect(
         }),
       );
       const copies = yield* together;
-      const copied = (sites: OldSignInsFound["sites"]) => Effect.as(copies, sites);
+      const copied = (_: string, found: OldSites) => Effect.as(copies, found);
       yield* start(
         yield* from100("startFresh"),
         { ...both, signIns: { ...both.signIns, copied } },

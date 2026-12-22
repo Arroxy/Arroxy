@@ -483,7 +483,10 @@ export const makeFront = (deps: {
       beside?: ReadonlyArray<string>,
       own?: boolean,
     ) => Effect.Effect<"not_asked" | "answered" | "unchanged" | "done">;
-    readonly signInsCopied: (failed?: typeof ImportFailed.strict.Type) => Effect.Effect<boolean>;
+    readonly signInsCopied: (
+      failed?: typeof ImportFailed.strict.Type,
+      spared?: ReadonlyArray<string>,
+    ) => Effect.Effect<boolean>;
   };
   // The newer Arroxy Host's update check found, and how this install takes it.
   readonly update: () => AppUpdate | undefined;
@@ -2426,6 +2429,7 @@ export const makeFront = (deps: {
         readonly everything?: true;
         readonly signIns?: {
           readonly copied?: true;
+          readonly spared?: ReadonlyArray<string>;
           readonly failed?: typeof ImportFailed.strict.Type;
         };
       };
@@ -2442,18 +2446,26 @@ export const makeFront = (deps: {
       const { signIns } = answer;
       if (signIns !== undefined) {
         if (!own) return elsewhere(["arroxy", "import", "show"]);
-        const changed =
-          answering !== undefined &&
-          !dryRun &&
-          (yield* answering.signInsCopied(
-            signIns.copied === true ? undefined : (signIns.failed ?? "error"),
-          ));
+        const told = (changed: boolean) => ({
+          ...outcome("done"),
+          outcome: changed ? "changed" : "unchanged",
+          changed: changed ? [["signIns"]] : [],
+        });
         return {
-          report: {
-            ...outcome("done"),
-            outcome: changed ? "changed" : "unchanged",
-            changed: changed ? [["signIns"]] : [],
-          },
+          report: told(false),
+          // It asks each site whether its sign-in stands, which may take a
+          // while, so it runs once `writes` is released.
+          ...(answering === undefined || dryRun
+            ? {}
+            : {
+                answer: Effect.map(
+                  answering.signInsCopied(
+                    signIns.copied === true ? undefined : (signIns.failed ?? "error"),
+                    signIns.spared,
+                  ),
+                  told,
+                ),
+              }),
         };
       }
       const state = answering === undefined ? "not_asked" : yield* answering.state;
