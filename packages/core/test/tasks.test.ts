@@ -10730,7 +10730,8 @@ it.effect(
       expect(setRetry).toMatchObject({ deletes: true });
       expect(setRetry).not.toHaveProperty("confirm");
       // A set's Retry over the plain download and the copy, which remake
-      // nothing, neither deletes nor asks.
+      // nothing, neither deletes nor asks. The copy fails too, its source away.
+      yield* h.until(copy["tasks"][0]["ref"]["id"], (r) => r["state"]["_tag"] === "failed");
       const { actions: copyActs } = yield* h.tasks.setActions({
         ids: [plain, copy["tasks"][0]["ref"]["id"]],
       });
