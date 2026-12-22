@@ -1,0 +1,1 @@
+Words with a dot and a slash, such as St.Louis/MO, and addresses with a port no computer has are no longer taken as links.

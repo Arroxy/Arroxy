@@ -71,7 +71,7 @@ it.each([
   },
   {
     of: "notes",
-    text: "Notes from Tuesday:\n- youtu.be/a1 (the long one)\n- magnet:?xt=urn:btih:c12f, then www.site.com/b.",
+    text: "Notes from Tuesday, St.Louis/MO:\n- youtu.be/a1 (the long one)\n- magnet:?xt=urn:btih:c12f, then www.site.com/b.",
     found: ["https://youtu.be/a1", "magnet:?xt=urn:btih:c12f", "https://www.site.com/b"],
   },
   {
@@ -217,6 +217,18 @@ it.each([
   ["новини.укр/відео", "https://новини.укр/відео"],
   ["उदाहरण.भारत/x", "https://उदाहरण.भारत/x"],
   ["ตัวอย่าง.ไทย/x", "https://ตัวอย่าง.ไทย/x"],
+  ["nas.local/video.mp4", "https://nas.local/video.mp4"],
+  ["wiki.intranet/x", "https://wiki.intranet/x"],
+  // A port says it is an address, whatever its host ends in.
+  ["nas.office:8080/v", "https://nas.office:8080/v"],
+  // Text with a dot and a slash is no link unless its host ends in a domain there is.
+  ["St.Louis/MO", undefined],
+  ["вул.Шевченка/5", undefined],
+  ["My.Videos/clip.mp4", undefined],
+  // Nor is an address with a port no computer has.
+  ["site.test:65535/x", "https://site.test:65535/x"],
+  ["site.test:65536/x", undefined],
+  ["www.site.com:99999", undefined],
   ["приклад.укр", undefined],
   ["site.test:8080", undefined],
   ["http://site.test/a", "http://site.test/a"],
