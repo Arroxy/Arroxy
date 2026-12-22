@@ -41,6 +41,17 @@ it.each([
   },
 );
 
+// Bug: one download read "1 downloads stop and resume".
+it.each([
+  [codes.ifStopped.running, 1, "1 download stops and resumes at the next start"],
+  [codes.ifStopped.running, 3, "3 downloads stop and resume at the next start"],
+  [codes.ifStopped.running, 0, "0 downloads stop and resume at the next start"],
+  [notices.sites_refused, 1, "1 entry is at a site Arroxy doesn't download from"],
+  [notices.sites_refused, 2, "2 entries are at sites Arroxy doesn't download from"],
+])("the core's English agrees with a message's count: %s %i", (entry, count, said) => {
+  expect(english(entry, { count })).toBe(said);
+});
+
 // A param's value reads as its message's own words for it, else as its
 // enum's phrases (contract codec.ts, `enumOf`), else as itself: an enum's
 // messages describe its values for a list, and read wrong in a message.

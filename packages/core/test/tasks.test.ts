@@ -16651,6 +16651,7 @@ it.effect.each([
       const going = yield* queueOf(h);
       expect(going["progress"]).toEqual({ done: 28, total: 40, share: 28 / 40, unit: "bytes" });
       expect(going["waiting"]).toBeUndefined();
+      expect(going["message"]).toBe("Downloading");
       if (queue)
         yield* h.call("edit", {
           batch: [{ ref: { _tag: "queue" }, patch: { want: "paused" } }],
@@ -16660,6 +16661,10 @@ it.effect.each([
       const still = yield* queueOf(h);
       expect(still["progress"]).toEqual({ done: 8, total: 20, share: 8 / 20, unit: "bytes" });
       expect(still["waiting"]).toBe("paused");
+      expect(still["message"]).toBe("Downloads paused");
+      expect((yield* h.record(b.id))["message"]).toMatch(
+        queue ? /: Paused with all downloads$/ : /: Paused$/,
+      );
     }),
 );
 

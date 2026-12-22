@@ -1009,7 +1009,9 @@ export const makeFront = (deps: {
           _tag: "queue",
           ref: { _tag: "queue" },
           revision: q.revision,
-          message: `${q.want === "paused" ? "Downloads paused" : "Downloading"}${
+          // Paused too when each download left is, by its own button or its
+          // add's, as `waiting` says.
+          message: `${q.want === "paused" || q.waiting === "paused" ? "Downloads paused" : "Downloading"}${
             need === 0 ? "" : `; ${need} need${need === 1 ? "s" : ""} you`
           }`,
           // A tool that can't be set up also offers, on the core's own

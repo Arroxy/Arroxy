@@ -52,10 +52,11 @@ const named = (params: Params): Params => {
 };
 
 // A message's `{param, select, value {words} other {words}}`, as the client
-// catalog's ICU says it, by the param's value, or `other`; a template it
-// can't read stays as it is.
+// catalog's ICU says it, by the param's value, or `other`, and its
+// `{param, plural, one {words} other {words}}`, by its count, with `#` the
+// count itself; a template it can't read stays as it is.
 const selected = (template: string, params: Params): string => {
-  const m = /\{(\w+), select, /.exec(template);
+  const m = /\{(\w+), (select|plural), /.exec(template);
   if (m === null) return template;
   const options = new Map<string, string>();
   let i = m.index + m[0].length;
@@ -72,7 +73,10 @@ const selected = (template: string, params: Params): string => {
     options.set(key[1]!, template.slice(start, i - 1));
     while (template[i] === " ") i++;
   }
-  const chosen = options.get(String(params[m[1]!])) ?? options.get("other") ?? "";
+  const [param, plural] = [m[1]!, m[2] === "plural"];
+  const value = plural && params[param] === 1 ? "one" : String(params[param]);
+  const words = options.get(value) ?? options.get("other") ?? "";
+  const chosen = plural ? words.replaceAll("#", `{${param}}`) : words;
   return (
     template.slice(0, m.index) + selected(chosen, params) + selected(template.slice(i + 1), params)
   );

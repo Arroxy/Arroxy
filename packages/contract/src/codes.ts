@@ -1171,31 +1171,43 @@ export const notices = {
   // so a site lifted later is taken at the next check or Retry.
   // `entry`: the nested list they sit in, absent for the task's own list.
   // `entryWord`: what that list's site calls its entries, as kept_first's.
-  sites_refused: c("site", "{count} entries are at sites Arroxy doesn't download from", {
-    count: Tallied,
-    entryWord: EntryWord.strict,
-    entry: Schema.optionalKey(EntryId),
-  }),
+  sites_refused: c(
+    "site",
+    "{count, plural, one {# entry is at a site Arroxy doesn't download from} other {# entries are at sites Arroxy doesn't download from}}",
+    {
+      count: Tallied,
+      entryWord: EntryWord.strict,
+      entry: Schema.optionalKey(EntryId),
+    },
+  ),
   // The list's rows that lead to no page Arroxy downloads, such as a
   // site's own "about" page, of which no entry can be made.
   // `entry`: the nested list they sit in, absent for the task's own list.
   // `entryWord`: what that list's site calls its entries.
-  entries_unrecognized: c("site", "{count} entries lead to pages Arroxy doesn't download", {
-    count: Tallied,
-    entryWord: EntryWord.strict,
-    entry: Schema.optionalKey(EntryId),
-  }),
+  entries_unrecognized: c(
+    "site",
+    "{count, plural, one {# entry leads to a page Arroxy doesn't download} other {# entries lead to pages Arroxy doesn't download}}",
+    {
+      count: Tallied,
+      entryWord: EntryWord.strict,
+      entry: Schema.optionalKey(EntryId),
+    },
+  ),
   // A list task's complete walk whose decisions never added a task, the
   // list's own parts' included, while filters turned `count` entries away:
   // one notice on the task, however deep the lists it walked.
   // Entries not picked, dated before the start or undecided don't count.
   // Its fix is an edit of `filters`, whose report offers the list again.
   // `entryWord`: what the task's own list's site calls its entries.
-  nothing_kept: c("choice", "Nothing kept to download: {filters} turned {count} entries away", {
-    count: Tallied,
-    filters: Schema.Array(ChoiceKey.strict),
-    entryWord: EntryWord.strict,
-  }), // action add_channel_videos
+  nothing_kept: c(
+    "choice",
+    "Nothing kept to download: {filters} turned {count, plural, one {# entry} other {# entries}} away",
+    {
+      count: Tallied,
+      filters: Schema.Array(ChoiceKey.strict),
+      entryWord: EntryWord.strict,
+    },
+  ), // action add_channel_videos
   // A list task's complete walk turned `count` entries away `wrong_kind`,
   // those of its incomplete walks before it included, whether or not it
   // kept others: they have none of the binding kind.  `kind` names what
@@ -1210,7 +1222,7 @@ export const notices = {
   // `entryWord`: what the task's own list's site calls its entries.
   entries_wrong_kind: c(
     "choice",
-    "{count} entries have no {kind} part, so they weren't downloaded",
+    "{count, plural, one {# entry has no {kind} part, so it wasn't downloaded} other {# entries have no {kind} part, so they weren't downloaded}}",
     {
       count: Tallied,
       ...kind,
@@ -1256,10 +1268,14 @@ export const notices = {
   // A post's files Arroxy can't download (as `files_unsupported` says) left
   // out of what it downloads: `count` is how many, `names` names up to
   // three of them.
-  files_skipped: c("site", "{count} files of this post were left out: {names}", {
-    count: Tallied,
-    names: SiteText,
-  }),
+  files_skipped: c(
+    "site",
+    "{count, plural, one {# file of this post was left out} other {# files of this post were left out}}: {names}",
+    {
+      count: Tallied,
+      names: SiteText,
+    },
+  ),
   // `won`: the choice that ranked above it, when one did, such as
   // `quality.hdr` for HDR `avoid` over a height cap.
   not_honored: c("choice", "No downloader honors {choice} for this item", {
@@ -1328,7 +1344,11 @@ export const notices = {
   ),
   older_versions: c("choice", "Read an older profile or defaults version"), // action current_versions
   // A names change kept the old names on tasks the new ones can't fit.
-  path_too_long: c("folder", "{count} tasks kept their old names, which fit", counted),
+  path_too_long: c(
+    "folder",
+    "{count, plural, one {# task kept its old name, which fits} other {# tasks kept their old names, which fit}}",
+    counted,
+  ),
   name_shortened: c("folder", "The name was shortened to fit: {name}", { name: SiteText }),
   // An app, a disk image or an archive on a drive that can't hold the mark
   // browsers put on what they download, which this system reads before the
@@ -1393,7 +1413,11 @@ export const notices = {
     profile: ProfileKey,
   }),
   live_gap: c("site", "The recording missed {from} to {to}", { from: Instant, to: Instant }), // action download_again
-  live_gap_ahead: c("want", "Pausing leaves a gap in {count} live recordings", counted), // a dry run's
+  live_gap_ahead: c(
+    "want",
+    "Pausing leaves a gap in {count, plural, one {# live recording} other {# live recordings}}",
+    counted,
+  ), // a dry run's
   part_gone: c("site", "One part was removed at its site", { part: PartId }),
   // What arrived is below what the plan picked, such as a site serving
   // less mid-download or a format no longer served.
@@ -1575,15 +1599,23 @@ export const notices = {
     "config",
     "Open Arroxy when you log in? It then goes on with downloads and checks subscriptions without you opening it. Until you answer, it doesn't start at login",
   ), // actions start_at_login, turn_off_start_at_login
-  profile_removed_active: c("choice", "{count} devices used this profile and now use {profile}", {
-    ...counted,
-    profile: ProfileKey,
-  }), // `profile` is the one they moved to
+  profile_removed_active: c(
+    "choice",
+    "{count, plural, one {# device used this profile and now uses {profile}} other {# devices used this profile and now use {profile}}}",
+    {
+      ...counted,
+      profile: ProfileKey,
+    },
+  ), // `profile` is the one they moved to
   // On a profile's removal: the sites that remembered it forgot it, so
   // their links get the device's profile; its Undo remembers it again.
-  profile_removed_sites: c("choice", "{count} sites remembered this profile and forgot it", {
-    ...counted,
-  }),
+  profile_removed_sites: c(
+    "choice",
+    "{count, plural, one {# site} other {# sites}} remembered this profile and forgot it",
+    {
+      ...counted,
+    },
+  ),
   // On a device's own record: a removal moved it from `profile` to `now`,
   // until it picks one again or a client dismisses the notice.
   device_profile_removed: c("choice", "Its profile {profile} was removed, so it uses {now}", {
@@ -3029,11 +3061,19 @@ const q = <const Q extends P>(onUpdate: boolean, message: string, params: Q): Ca
 export const ifStopped = {
   checks_stop: q(
     false,
-    "{count} subscriptions stop being checked until Arroxy runs again",
+    "{count, plural, one {# subscription stops} other {# subscriptions stop}} being checked until Arroxy runs again",
     counted,
   ),
-  live_gap: q(true, "{count} live recordings will have a gap", counted),
-  running: q(true, "{count} downloads stop and resume at the next start", counted),
+  live_gap: q(
+    true,
+    "{count, plural, one {# live recording} other {# live recordings}} will have a gap",
+    counted,
+  ),
+  running: q(
+    true,
+    "{count, plural, one {# download stops and resumes} other {# downloads stop and resume}} at the next start",
+    counted,
+  ),
 };
 
 // How this install updates (records.ts, the queue's `update`).  `steps`,

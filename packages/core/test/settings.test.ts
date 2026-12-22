@@ -557,7 +557,7 @@ it.effect(
             of: { _tag: "device", where: { ids: [device] } },
             profile: "builtin.1080p",
           },
-          message: "1 devices used this profile and now use 1080p video",
+          message: "1 device used this profile and now uses 1080p video",
         },
         {
           code: "profile_removed_sites",
