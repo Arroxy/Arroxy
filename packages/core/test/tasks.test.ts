@@ -688,6 +688,10 @@ const setup = Effect.gen(function* () {
   const outputWaits = new Set<string>();
   // The outputs Media was asked to make, in order.
   const outputRuns: Array<string> = [];
+  // The formats of the fetched subtitle tracks that hold no words, which a
+  // fetched file here holds as its text, read as Media does: it makes no file
+  // of one, only its notice.
+  const noWords = new Set<string>();
   // A pass's output, made at once from its input, and its end.
   const made = (input: PassInput, end: (e: PassEnded) => Effect.Effect<void>) =>
     Effect.suspend(() => {
@@ -892,7 +896,12 @@ const setup = Effect.gen(function* () {
         const hold = filesHolds[input.output];
         if (hold !== undefined) return { _tag: "hold", hold } as const;
         outputRuns.push(input.output);
-        if (outputWaits.has(input.output)) {
+        // One made this often is made for ever: it runs on instead, so its
+        // test fails at its limit rather than spin past it.
+        if (
+          outputWaits.has(input.output) ||
+          outputRuns.filter((o) => o === input.output).length > 20
+        ) {
           passesRunning.add(stepId(_step));
           return { _tag: "started" } as const;
         }
@@ -903,20 +912,36 @@ const setup = Effect.gen(function* () {
         };
         const files =
           input.output === "subtitles"
-            ? input.tracks.map((t, i) => ({
-                path: write(
-                  `subtitle.${i}.${t.language}.${input.format}`,
-                  fs.readFileSync(t.path, "utf8"),
-                ),
-                language: t.language,
-                automatic: t.automatic,
-              }))
+            ? input.tracks.flatMap((t, i) =>
+                noWords.has(fs.readFileSync(t.path, "utf8"))
+                  ? []
+                  : [
+                      {
+                        path: write(
+                          `subtitle.${i}.${t.language}.${input.format}`,
+                          fs.readFileSync(t.path, "utf8"),
+                        ),
+                        part: t.part,
+                        language: t.language,
+                        automatic: t.automatic,
+                      },
+                    ],
+              )
             : input.output === "thumbnail"
               ? [{ path: write("thumbnail.jpg", fs.readFileSync(input.path, "utf8")) }]
               : input.output === "description"
                 ? [{ path: write("description.txt", input.text) }]
                 : [{ path: write("item.nfo", `<nfo>${input.nfo.id}</nfo>`) }];
-        yield* end({ _tag: "done", value: { files, notices: [] } });
+        const notices =
+          input.output === "subtitles"
+            ? input.tracks
+                .filter((t) => noWords.has(fs.readFileSync(t.path, "utf8")))
+                .map((t) => ({
+                  code: "subtitle_left_out" as const,
+                  params: { language: t.language, why: "no_words" as const },
+                }))
+            : [];
+        yield* end({ _tag: "done", value: { files, notices } });
         return { _tag: "started" } as const;
       }),
     running: (step: StepRef) => passesRunning.has(stepId(step)),
@@ -1625,6 +1650,7 @@ const setup = Effect.gen(function* () {
     filesHolds,
     outputWaits,
     outputRuns,
+    noWords,
     passesRunning,
     settings,
     layerReads,
@@ -10320,6 +10346,235 @@ it.effect(
         ["deliver", ["media"], "done", undefined],
       ]);
       expect((done["steps"] as ReadonlyArray<Rec>)[1]!["resource"]).toBe("network");
+    }),
+);
+
+// Each subtitle track of a task's record: its part, how it stands and what
+// its file holds, which a fetched track's file starts from.
+const subtitleOutputs = (r: Rec) =>
+  (r["outputs"] as ReadonlyArray<Rec>)
+    .filter((o) => o["part"] !== undefined)
+    .map((o) => [
+      o["part"],
+      o["state"],
+      (o["files"] as ReadonlyArray<string>).map((f) => fs.readFileSync(f, "utf8")),
+    ]);
+const leftOut = (r: Rec) =>
+  (r["notices"] as ReadonlyArray<Rec>).flatMap((n) =>
+    n["code"] === "subtitle_left_out" ? [n["params"]] : [],
+  );
+
+// Bug: a track that made no file stayed to be made, so its step ran for
+// ever, the video was never delivered, and the next track's file was
+// recorded as its own.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  {
+    of: "a video's only track",
+    kind: "video",
+    languages: ["en"],
+    files: ["One [one].mp4"],
+    outputs: [["subtitle:en", "not_made", []]],
+  },
+  {
+    of: "a video's first of two",
+    kind: "video",
+    languages: ["en", "de"],
+    files: ["One [one].de.srt", "One [one].mp4"],
+    outputs: [
+      ["subtitle:en", "not_made", []],
+      ["subtitle:de", "delivered", ["de.ass"]],
+    ],
+  },
+  {
+    of: "a video's uploaded one of two in a language",
+    kind: "video",
+    languages: ["en"],
+    files: ["One [one].en-x-auto.srt", "One [one].mp4"],
+    outputs: [
+      ["subtitle:en", "not_made", []],
+      ["subtitle:en-x-auto", "delivered", ["enauto.vtt"]],
+    ],
+  },
+  {
+    of: "a subtitles-only download's first of two",
+    kind: "subtitles",
+    languages: ["en", "de"],
+    files: ["One [one].de.srt"],
+    outputs: [
+      ["subtitle:en", "not_made", []],
+      ["subtitle:de", "delivered", ["de.ass"]],
+    ],
+  },
+] as const)(
+  "a subtitle track with no words is not made, told once, and the rest is delivered, each file under its own track: $of",
+  (c) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.noWords.add("en.vtt");
+      const folder = path.join(h.dir, "out");
+      const { id } = yield* h.add({
+        choices: {
+          folder,
+          kind: c.kind,
+          "extras.subtitles": true,
+          "embed.cover": false,
+          "subtitles.languages": c.languages,
+          ...(c.outputs.length === 2 && c.languages.length === 1
+            ? { "subtitles.sources": "both" }
+            : {}),
+        },
+      });
+      yield* h.probe(rich());
+      const f = yield* takeFetches(h, c.kind === "video" ? ["fetch", "subtitles"] : ["subtitles"]);
+      for (const call of Object.values(f)) yield* h.fetched(call);
+      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      expect(tree(folder)).toEqual(c.files);
+      expect(subtitleOutputs(done)).toEqual(c.outputs);
+      expect(leftOut(done)).toEqual([{ language: "en", why: "no_words" }]);
+      expect(workFoldersIn(folder)).toEqual([]);
+    }),
+);
+
+it.effect("fails a subtitles-only download none of whose tracks has words, saying which", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    h.noWords.add("en.vtt").add("de.ass");
+    const { id } = yield* h.add({
+      choices: {
+        folder: path.join(h.dir, "out"),
+        kind: "subtitles",
+        "subtitles.languages": ["en", "de"],
+      },
+    });
+    yield* h.probe(rich());
+    yield* h.fetched(yield* Queue.take(h.fetches));
+    const failed = yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+    expect(failed["state"]["failure"]).toMatchObject({
+      code: "pass_failed",
+      params: { output: "subtitles" },
+    });
+    expect(leftOut(failed)).toEqual([
+      { language: "en", why: "no_words" },
+      { language: "de", why: "no_words" },
+    ]);
+  }),
+);
+
+// Bug: the new track's file was recorded as the track already delivered,
+// and the new one was made again for ever.
+it.effect(
+  "a done download given one more subtitle language gets that track's file on Retry, beside the one it had",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const { id } = yield* h.add({
+        choices: {
+          folder,
+          "extras.subtitles": true,
+          "embed.cover": false,
+          "subtitles.languages": ["en"],
+        },
+      });
+      yield* h.probe(rich());
+      const f = yield* takeFetches(h, ["fetch", "subtitles"]);
+      for (const call of Object.values(f)) yield* h.fetched(call);
+      yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      yield* h.write(id, { choices: { "subtitles.languages": ["en", "de"] }, retry: true });
+      yield* h.probe(rich());
+      yield* h.fetched((yield* takeFetches(h, ["subtitles"]))["subtitles"]!);
+      const done = yield* h.until(id, (r) => r["epoch"] === 2 && r["state"]["_tag"] === "done");
+      expect(tree(folder)).toEqual(["One [one].de.srt", "One [one].en.srt", "One [one].mp4"]);
+      expect(subtitleOutputs(done)).toEqual([
+        ["subtitle:en", "delivered", ["en.vtt"]],
+        ["subtitle:de", "delivered", ["de.ass"]],
+      ]);
+    }),
+);
+
+// The rows are hand-written, as the builds with the bug above left them:
+// each run of the step recorded German's file as English's, which has no
+// words, and told of English again.
+it.effect(
+  "a task an older core left making its subtitles for ever finishes after the update, each file under its own track and its notice told once",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.noWords.add("en.vtt");
+      const folder = path.join(h.dir, "out");
+      h.filesHolds["subtitles"] = cooldown();
+      const { id } = yield* h.add({
+        choices: {
+          folder,
+          "extras.subtitles": true,
+          "embed.cover": false,
+          "subtitles.languages": ["en", "de"],
+        },
+      });
+      yield* h.probe(rich());
+      const f = yield* takeFetches(h, ["fetch", "subtitles"]);
+      for (const call of Object.values(f)) yield* h.fetched(call);
+      yield* h.until(id, (r) =>
+        (r["steps"] as ReadonlyArray<Rec>).some(
+          (s) => s["outputs"][0] === "subtitles" && s["kind"] === "pass" && s["hold"] !== undefined,
+        ),
+      );
+      const work = path.join(folder, workFoldersIn(folder)[0]!);
+      for (const file of ["subtitle.1.de.srt", "subtitle.0.de.srt"]) {
+        fs.writeFileSync(path.join(work, file), "de.ass");
+        yield* h.sql`INSERT INTO tasks_files (task, epoch, step, path, parts, output, complete)
+          VALUES (${id}, 1, 'output', ${file}, '["subtitle:en"]', 'subtitles', 1)`;
+      }
+      for (const n of ["n_1", "n_2", "n_3"])
+        yield* h.sql`INSERT INTO tasks_notices (id, task, epoch, code, params, at)
+          VALUES (${n}, ${id}, 1, 'subtitle_left_out', '{"language":"en","why":"no_words"}', 1)`;
+      delete h.filesHolds["subtitles"];
+      yield* h.restart;
+      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      expect(tree(folder)).toEqual(["One [one].de.srt", "One [one].mp4"]);
+      expect(subtitleOutputs(done)).toEqual([
+        ["subtitle:en", "not_made", []],
+        ["subtitle:de", "delivered", ["de.ass"]],
+      ]);
+      expect(leftOut(done)).toEqual([{ language: "en", why: "no_words" }]);
+      expect(workFoldersIn(folder)).toEqual([]);
+    }),
+);
+
+// Bug: a subtitles-only download whose files the library had never ended,
+// its tracks waiting for a fetch that never came.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  { of: "both its tracks", noWords: [], en: ["delivered", ["en.vtt"]] },
+  { of: "one track, the first left out", noWords: ["en.vtt"], en: ["not_made", []] },
+] as const)(
+  "a done subtitles-only download opens a track it made, and its Retry ends done with the files it has: $of",
+  (c) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      for (const format of c.noWords) h.noWords.add(format);
+      const folder = path.join(h.dir, "out");
+      const { id } = yield* h.add({
+        choices: { folder, kind: "subtitles", "subtitles.languages": ["en", "de"] },
+      });
+      yield* h.probe(rich());
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      const first = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      const files = tree(folder);
+      const opened = yield* h.call("edit", {
+        batch: [{ ref: { _tag: "task", id }, patch: { open: true } }],
+      });
+      expect(opened["results"][0]).toMatchObject({ outcome: "changed" });
+      yield* h.write(id, { retry: true });
+      yield* h.probe(rich());
+      const again = yield* h.until(id, (r) => r["epoch"] === 2 && r["state"]["_tag"] === "done");
+      expect(tree(folder)).toEqual(files);
+      expect(subtitleOutputs(again)).toEqual([
+        ["subtitle:en", ...c.en],
+        ["subtitle:de", "delivered", ["de.ass"]],
+      ]);
+      expect(subtitleOutputs(first)).toEqual(subtitleOutputs(again));
     }),
 );
 

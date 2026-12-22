@@ -2172,6 +2172,11 @@ export const makeTasks = (
         SELECT output, part, state, result FROM tasks_outputs WHERE task = ${id} AND epoch = ${epoch}`,
       (r) => r,
     );
+  // The media's own row, not one of a subtitles-only task's tracks, which
+  // are its media too, each under its part.
+  const mediaRowOf = <O extends { readonly output: string; readonly part: string }>(
+    outs: ReadonlyArray<O>,
+  ) => outs.find((o) => o.output === "media" && o.part === "");
   const workFolderOf = (id: string) =>
     Effect.map(
       sql<WorkFolder>`SELECT path, volume, made_by, folder, library_type
@@ -3441,7 +3446,7 @@ export const makeTasks = (
         .filter((f) => f.parts.some((x) => needed.has(x)))
         .sort((a, b) => placeOf(a) - placeOf(b));
       const passRow = files.find((f) => f.step === "pass" && f.complete === 1);
-      const mediaOut = outs.find((o) => o.output === "media");
+      const mediaOut = mediaRowOf(outs);
       const mediaDelivered = mediaOut !== undefined && mediaOut.state === "delivered";
       const needsPass = rework !== undefined || (passes(plan.made) && !list);
       // What the ended pass did and on which encoder (`onPassEnd`).
@@ -3526,6 +3531,8 @@ export const makeTasks = (
             f.output === o.output &&
             (o.part === undefined || (JSON.parse(f.parts) as Array<string>).includes(o.part)),
         );
+      const rowOf = (o: PlannedOutput) =>
+        outs.find((x) => x.output === o.output && x.part === (o.part ?? ""));
       // Split into chapters, after the pass, from its file: what it made,
       // once it ended, each file with its chapter (an empty list: not split).
       const splitting = rework === undefined && needsPass && plan.split !== undefined;
@@ -3551,10 +3558,12 @@ export const makeTasks = (
           ? pass !== undefined
           : mainDone &&
             (plan.made === "subtitles"
-              ? own.filter((o) => o.output === "media").every((o) => ownMade(o) !== undefined)
+              ? own
+                  .filter((o) => o.output === "media")
+                  .every((o) => ownMade(o) !== undefined || rowOf(o)?.state === "not_made")
               : (!needsPass || passRow !== undefined) && (!splitting || split !== undefined)));
       const outputs = own.map((o) => {
-        const row = outs.find((x) => x.output === o.output && x.part === (o.part ?? ""));
+        const row = rowOf(o);
         const made = ownMade(o);
         const source = o.from[0] === undefined ? undefined : extraOf(o.from[0]);
         const state: "delivered" | "not_made" | "made" | "ready" | "waiting" | "blocked" =
@@ -6061,8 +6070,9 @@ export const makeTasks = (
   // The step of one of Media's outputs ended, for the planned outputs it
   // makes (`outputKeyOf`).  A required output failing, such as a
   // subtitles-only task's media, fails the task; an extra's failure is its
-  // notice.
-  const onOutputEnd = (step: StepRef) =>
+  // notice.  `asked`: the outputs handed to Media.  Once it lands, each has
+  // its file or is not made, or its step would run again for ever.
+  const onOutputEnd = (step: StepRef, asked: ReadonlyArray<PlannedOutput>) =>
     landing(step, (e: Ended<MadeFiles>) =>
       Effect.gen(function* () {
         const t = yield* current(step);
@@ -6086,20 +6096,43 @@ export const makeTasks = (
           );
           return yield* advanceU(t.id);
         }
-        // Each subtitle file with its track, in the order they were given;
-        // any other file is its one output's.
-        const tracks = key === "subtitles" ? of.filter((x) => x.o.part !== undefined) : [];
-        for (const [i, f] of e.value.files.entries()) {
-          const x = key === "subtitles" ? tracks[i] : of[0];
-          const parts =
-            key === "subtitles" ? [x?.o.part ?? ""] : x?.o.part === undefined ? [] : [x.o.part];
-          yield* sql`
-            INSERT INTO tasks_files (task, epoch, step, path, parts, output, complete)
-            VALUES (${t.id}, ${t.epoch}, 'output', ${inWork(t.id, f.path)}, ${JSON.stringify(parts)},
-              ${x?.o.output ?? key}, 1)
-            ON CONFLICT (task, epoch, step, path) DO UPDATE SET complete = 1`;
+        // Each subtitle file is its track's; any other file is its one
+        // output's.
+        const fileOf = (o: PlannedOutput) =>
+          e.value.files.find((f) => key !== "subtitles" || f.part === o.part);
+        const partsOf = (o: PlannedOutput) => JSON.stringify(o.part === undefined ? [] : [o.part]);
+        // Said once however often the step ran.
+        for (const n of e.value.notices) {
+          yield* sql`DELETE FROM tasks_notices WHERE task = ${t.id} AND epoch = ${t.epoch}
+            AND code = ${n.code} AND params = ${JSON.stringify(n.params)}`;
+          yield* notice(t.id, t.epoch, n.code, n.params);
         }
-        for (const n of e.value.notices) yield* notice(t.id, t.epoch, n.code, n.params);
+        // A subtitles-only task none of whose tracks made a file has no media.
+        if (asked.some((o) => o.required) && !asked.some((o) => fileOf(o) !== undefined))
+          return yield* end(t.id, "failed", {
+            code: "pass_failed",
+            params: { tool: "arroxy", output: key },
+          });
+        for (const o of asked)
+          yield* sql`DELETE FROM tasks_files WHERE task = ${t.id} AND epoch = ${t.epoch}
+            AND step = 'output' AND output = ${o.output} AND parts = ${partsOf(o)}`;
+        const at = yield* now;
+        for (const o of asked) {
+          const f = fileOf(o);
+          if (f === undefined)
+            // Media's notice says why.
+            yield* sql`
+              INSERT OR REPLACE INTO tasks_outputs (task, epoch, output, part, required, state, result, at)
+              VALUES (${t.id}, ${t.epoch}, ${o.output}, ${o.part ?? ""}, ${o.required ? 1 : 0},
+                'not_made', NULL, ${at})`;
+          else
+            yield* sql`
+              INSERT INTO tasks_files (task, epoch, step, path, parts, output, complete)
+              VALUES (${t.id}, ${t.epoch}, 'output', ${inWork(t.id, f.path)}, ${partsOf(o)},
+                ${o.output}, 1)
+              ON CONFLICT (task, epoch, step, path) DO UPDATE SET complete = 1,
+                parts = excluded.parts, output = excluded.output`;
+        }
         yield* hub.publish({ type: "task", key: t.id });
         yield* advanceU(t.id);
       }).pipe(failOnDefect(step.task), Effect.asVoid),
@@ -6500,6 +6533,21 @@ export const makeTasks = (
         yield* sql`
           INSERT OR IGNORE INTO tasks_outputs (task, epoch, output, part, required, state, result, at)
           VALUES (${t.id}, ${t.epoch}, 'media', '', 1, 'delivered', ${begun.result}, ${at})`;
+        // A subtitles-only task's media is its tracks: those the result
+        // records are delivered, and one it was made without stays not made.
+        const own = w.outputs.filter((x) => x.o.output === "media");
+        const tracks = new Set(
+          own.length === 0
+            ? []
+            : (yield* library.filesOf(begun.result)).map((f) => outKey(f.output, f.part)),
+        );
+        for (const x of own) {
+          const has = tracks.has(outKey(x.o.output, x.o.part));
+          yield* sql`
+            INSERT OR IGNORE INTO tasks_outputs (task, epoch, output, part, required, state, result, at)
+            VALUES (${t.id}, ${t.epoch}, 'media', ${x.o.part ?? ""}, 1,
+              ${has ? "delivered" : "not_made"}, ${has ? begun.result : null}, ${at})`;
+        }
         // The extras the result lacks, made beside its files while they
         // are present; otherwise none, each a notice of an extra not made.
         const has = new Set(
@@ -7137,8 +7185,12 @@ export const makeTasks = (
 
       if (step.kind === "output") {
         const maker = outputMakers[step.output as OutputKey];
-        const of = w.outputs.filter((x) => x.state === "ready" && outputKeyOf(x.o) === step.output);
-        if (of.length === 0) return { _tag: "ended" } as const;
+        const mine = w.outputs.filter((x) => outputKeyOf(x.o) === step.output);
+        if (!mine.some((x) => x.state === "ready")) return { _tag: "ended" } as const;
+        // Every one not delivered yet, made ones again: one make names its
+        // files by their place in it, and cores before 1.0.0 could record a
+        // track's file as another's, which left a track ready for ever.
+        const of = mine.filter((x) => x.state === "ready" || x.state === "made");
         // A subtitles-only task's own subtitle tracks are its media.
         const asMedia = of.some((x) => x.o.output === "media");
         // What the output reads, as its entry declares: the files a fetch
@@ -7162,7 +7214,14 @@ export const makeTasks = (
                 const f = got.find((g) => g.parts.includes(x.o.part ?? ""));
                 return tr === undefined || f === undefined
                   ? []
-                  : [{ path: f.path, language: tr.language, automatic: tr.automatic }];
+                  : [
+                      {
+                        path: f.path,
+                        part: tr.part,
+                        language: tr.language,
+                        automatic: tr.automatic,
+                      },
+                    ];
               })
             : got.slice(0, 1).map((f) => ({ path: f.path }));
         // Subtitle files are cut by the stretches the pass kept, which the
@@ -7203,7 +7262,15 @@ export const makeTasks = (
         const input = maker.input(facts);
         if (input === undefined) return { _tag: "ended" } as const;
         if (asMedia) yield* recordStarted(t.id, "pass", w.plan);
-        const r = yield* media().makeOutput(step, input, onOutputEnd(step), tryAt);
+        const r = yield* media().makeOutput(
+          step,
+          input,
+          onOutputEnd(
+            step,
+            of.map((x) => x.o),
+          ),
+          tryAt,
+        );
         if (r._tag === "started") yield* markStarted(t);
         return r;
       }
@@ -13632,7 +13699,7 @@ export const makeTasks = (
       const older = t.ended === null ? (yield* olderOf(t, a)).older : [];
       const pin = yield* settings.currentPin;
       const outs = yield* delivered(t.id, t.epoch);
-      const mediaOut = outs.find((o) => o.output === "media");
+      const mediaOut = mediaRowOf(outs);
       const resultFiles = mediaOut?.result == null ? [] : yield* library.filesOf(mediaOut.result);
       // Once ended, the newest result of the main outputs its epochs
       // delivered that it made itself, not one it had.

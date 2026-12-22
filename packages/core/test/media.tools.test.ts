@@ -1211,7 +1211,9 @@ describe("Media with the real FFmpeg", () => {
         // the segments asked: "Welt", at 7 s, lands at 5 s.
         const beside = yield* files((work) => ({
           output: "subtitles",
-          tracks: [{ path: s("subtitle.de.srt"), language: "de", automatic: false }],
+          tracks: [
+            { path: s("subtitle.de.srt"), part: "subtitle:de", language: "de", automatic: false },
+          ],
           format: "srt",
           kept,
           work,

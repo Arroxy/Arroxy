@@ -1092,7 +1092,14 @@ describe("files of their own", () => {
           },
           {
             output: "subtitles",
-            tracks: [{ path: path.join(work, "in.en.vtt"), language: "en", automatic: false }],
+            tracks: [
+              {
+                path: path.join(work, "in.en.vtt"),
+                part: "subtitle:en",
+                language: "en",
+                automatic: false,
+              },
+            ],
             format: "srt",
             work,
           },
@@ -1136,8 +1143,18 @@ describe("files of their own", () => {
       const e = yield* makeFiles(media, {
         output: "subtitles",
         tracks: [
-          { path: path.join(work, "in.en.vtt"), language: "en", automatic: false },
-          { path: path.join(work, "in.ja.sup"), language: "ja", automatic: true },
+          {
+            path: path.join(work, "in.en.vtt"),
+            part: "subtitle:en",
+            language: "en",
+            automatic: false,
+          },
+          {
+            path: path.join(work, "in.ja.sup"),
+            part: "subtitle:ja",
+            language: "ja",
+            automatic: true,
+          },
         ],
         format: "srt",
         kept: [{ from: 0, to: 5_000 }, { from: 10_000 }],
@@ -1147,8 +1164,18 @@ describe("files of their own", () => {
         _tag: "done",
         value: {
           files: [
-            { path: path.join(work, "subtitle.0.en.srt"), language: "en", automatic: false },
-            { path: path.join(work, "subtitle.1.ja.sup"), language: "ja", automatic: true },
+            {
+              path: path.join(work, "subtitle.0.en.srt"),
+              part: "subtitle:en",
+              language: "en",
+              automatic: false,
+            },
+            {
+              path: path.join(work, "subtitle.1.ja.sup"),
+              part: "subtitle:ja",
+              language: "ja",
+              automatic: true,
+            },
           ],
           notices: [],
         },
@@ -1168,8 +1195,18 @@ describe("files of their own", () => {
       const e = yield* makeFiles(media, {
         output: "subtitles",
         tracks: [
-          { path: path.join(work, "in.en.srt"), language: "en", automatic: false },
-          { path: path.join(work, "in.de.srt"), language: "de", automatic: false },
+          {
+            path: path.join(work, "in.en.srt"),
+            part: "subtitle:en",
+            language: "en",
+            automatic: false,
+          },
+          {
+            path: path.join(work, "in.de.srt"),
+            part: "subtitle:de",
+            language: "de",
+            automatic: false,
+          },
         ],
         format: "srt",
         work,
@@ -1177,7 +1214,14 @@ describe("files of their own", () => {
       expect(e).toEqual({
         _tag: "done",
         value: {
-          files: [{ path: path.join(work, "subtitle.1.de.srt"), language: "de", automatic: false }],
+          files: [
+            {
+              path: path.join(work, "subtitle.1.de.srt"),
+              part: "subtitle:de",
+              language: "de",
+              automatic: false,
+            },
+          ],
           notices: [{ code: "subtitle_left_out", params: { language: "en", why: "no_words" } }],
         },
       });
@@ -1197,6 +1241,7 @@ describe("files of their own", () => {
         output: "subtitles",
         tracks: ["le", "be", "u8"].map((n) => ({
           path: path.join(work, `${n}.srt`),
+          part: `subtitle:${n}`,
           language: "de",
           automatic: false,
         })),

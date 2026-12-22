@@ -336,11 +336,14 @@ export type PassEnded =
       readonly failure: Failed;
     };
 
-// The files made, each subtitle file with its track.  A bitmap track,
-// which no text format carries, is kept as served.
+// The files made, each subtitle file with its track, `part` being the one
+// its input named.  A bitmap track, which no text format carries, is kept as
+// served.  A track asked for with no file here was left out, and a notice
+// says why.
 export interface Made {
   readonly files: ReadonlyArray<{
     readonly path: string;
+    readonly part?: string;
     readonly language?: string;
     readonly automatic?: boolean;
   }>;

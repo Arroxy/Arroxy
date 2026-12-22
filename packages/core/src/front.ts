@@ -2125,8 +2125,11 @@ export const makeFront = (deps: {
         if ((rec["state"] as Obj | undefined)?.["_tag"] !== "done") return not("not_done");
         // Its result's file on a drive unplugged is offline, never gone.
         if ((rec["result"] as Obj | undefined)?.["state"] === "offline") return not("offline");
-        const media = (rec["outputs"] as ReadonlyArray<Obj>).find((o) => o["output"] === "media");
-        file = (media?.["files"] as ReadonlyArray<unknown> | undefined)?.[0];
+        // A subtitles-only task's media is an output per track, one left out
+        // having no file.
+        file = (rec["outputs"] as ReadonlyArray<Obj>)
+          .filter((o) => o["output"] === "media")
+          .flatMap((o) => o["files"] as ReadonlyArray<unknown>)[0];
       }
       if (typeof file !== "string") return not("no_file");
       const opened = yield* deps.open?.(file, dryRun) ?? Effect.succeed("failed" as const);

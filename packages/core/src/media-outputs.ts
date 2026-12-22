@@ -48,6 +48,7 @@ export interface OutputFacts {
   // track when it is a subtitle track.
   readonly fetched: ReadonlyArray<{
     readonly path: string;
+    readonly part?: string;
     readonly language?: string;
     readonly automatic?: boolean;
   }>;
@@ -71,7 +72,8 @@ export interface OutputFacts {
 export type OutputInput =
   | {
       readonly output: "subtitles";
-      readonly tracks: ReadonlyArray<SubtitleFile>;
+      // Each with the offer's part it is, which its made file names.
+      readonly tracks: ReadonlyArray<SubtitleFile & { readonly part: string }>;
       readonly format: SubtitleFormat;
       readonly kept?: ReadonlyArray<Kept>;
       readonly work: string;
@@ -180,6 +182,7 @@ export const outputMakers: { readonly [K in OutputKey]: OutputMaker } = {
       output: "subtitles",
       tracks: f.fetched.map((x) => ({
         path: x.path,
+        part: x.part ?? "",
         language: x.language ?? "und",
         automatic: x.automatic ?? false,
       })),
@@ -227,7 +230,12 @@ export const outputMakers: { readonly [K in OutputKey]: OutputMaker } = {
               });
             to = yield* ctx.writeWhole(folder, `${base}.${format}`, converted.text);
           }
-          out.push({ path: to, language: track.language, automatic: track.automatic });
+          out.push({
+            path: to,
+            part: track.part,
+            language: track.language,
+            automatic: track.automatic,
+          });
         }
         return { files: out, notices } satisfies Made;
       });
