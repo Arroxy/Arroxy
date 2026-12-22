@@ -130,7 +130,7 @@ test("a playlist whose every video you have says so on its card, its Download ke
   await expect(tile(page, "Download")).toBeVisible();
 });
 
-test("a video of a playlist whose every video you have says so on its card, its tiles This video and The playlist kept and This video usable", async () => {
+test("a video of a playlist whose every video you have says so on its card, its tiles This video again and The playlist kept and This video again usable", async () => {
   const { page } = await journey(browser, "fresh", { everything: true });
   await pasteLinks(page, "http://fixture.test/list/playlist");
   await expect(pasteRow(page, "Fixture playlist")).toContainText("5 videos");
@@ -141,7 +141,7 @@ test("a video of a playlist whose every video you have says so on its card, its 
   await pasteLinks(page, "http://fixture.test/item/p004?list=playlist");
   const row = pasteRow(page, "Fixture p004");
   await expect(row).toContainText("In the playlist Fixture playlist · 5 videos, you have all 5");
-  await expect(tile(page, "This video")).toBeEnabled();
+  await expect(tile(page, "This video again")).toBeEnabled();
   await expect(tile(page, "The playlist")).toBeVisible();
 });
 
@@ -317,7 +317,9 @@ test("Already in Downloads under the add bar goes once another window removes th
   await expect(said).toHaveCount(0);
 });
 
-test("Add it again after This video, its Download left out as already in Downloads, sends This video again, which switches to the video and adds it in one change", async () => {
+// Bug: a link naming a video you have and its list read This video, a plain Download, until its
+// look-up answered, and pressed then, left the video out as already in Downloads.
+test("a link naming a video in Downloads and its list reads This video again, typed before any look-up and once looked up, which switches to the video and adds another copy in one change", async () => {
   const { page, scenario } = await journey(browser, "fresh", { everything: true });
   const copies = () => copiesOf(scenario.data, "http://fixture.test/item/p001");
   await pasteLinks(page, "http://fixture.test/item/p001");
@@ -329,11 +331,15 @@ test("Add it again after This video, its Download left out as already in Downloa
     .click();
   await expect.poll(copies).toBe(1);
   const core = await routeCore(page);
-  await pasteLinks(page, "http://fixture.test/item/p001?list=playlist");
-  await tile(page, "This video").click();
-  const said = page.getByRole("status").filter({ hasText: "Already in Downloads" });
-  await said.getByRole("button", { name: "Add it again" }).click();
+  const both = "http://fixture.test/item/p001?list=playlist";
+  await linkBox(page).fill(both);
+  await expect(tile(page, "This video again")).toBeVisible();
+  await expect(tile(page, "This video")).toHaveCount(0);
+  await pasteLinks(page, both);
+  await expect(pasteRow(page, "Fixture playlist")).toContainText("Looked up, ready to download");
+  await tile(page, "This video again").click();
   await expect.poll(copies).toBe(2);
+  await expect(page.getByRole("button", { name: "Add it again" })).toHaveCount(0);
   const sent = core
     .requests()
     .filter((r) => r.includes('"method":"edit"') && r.includes('"again":true'));

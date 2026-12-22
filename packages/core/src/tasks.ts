@@ -8624,6 +8624,7 @@ export const makeTasks = (
         to: "item" | "list",
         codes: ReadonlyArray<string>,
         remembered: Size = sized(undefined, false),
+        again?: true,
       ) =>
         codes.map((code) => {
           const params = to === "list" ? { kind: kindOf(t) } : undefined;
@@ -8663,7 +8664,7 @@ export const makeTasks = (
                 {
                   ref: { _tag: "add", key: a.key },
                   patch: {
-                    accept: {},
+                    accept: again === undefined ? {} : { again },
                     ...(code.endsWith("_paused") ? { want: "paused" } : {}),
                   },
                 },
@@ -8708,19 +8709,31 @@ export const makeTasks = (
       // makes or the library has (`verdictOfLookUp`), so a client's Download
       // again never meets the question the plain Download asks nor ends as a
       // duplicate.  A live stream's look-up is left out: its Download
-      // starts nothing.
+      // starts nothing.  Of a link naming both that takes its list, it is
+      // its video's, as the plan's is: switched to the video alone, as its
+      // `download_item` is, whose verdict it judges.
+      const link = only === undefined ? undefined : sites().rules.recognize(inputUrl(only));
       const agains =
-        only !== undefined &&
-        parse<Offer>(only.offer)?.live !== "live" &&
-        (yield* verdictOfLookUp(only, a)) !== undefined
-          ? downloads(["download_again", "download_again_paused"], { again: true })
-          : [];
+        only === undefined || parse<Offer>(only.offer)?.live === "live"
+          ? []
+          : alone !== undefined
+            ? link?._tag === "link" && (yield* verdictOfLink(link, false)) !== undefined
+              ? switched(
+                  alone,
+                  "item",
+                  ["download_again", "download_again_paused"],
+                  undefined,
+                  true,
+                )
+              : []
+            : (yield* verdictOfLookUp(only, a)) !== undefined
+              ? downloads(["download_again", "download_again_paused"], { again: true })
+              : [];
       // A link that doesn't say whether it is an item or a list: one item,
       // the list's first if it is one, beside the Download that takes it as
       // whatever it turns out to be.
-      const r = only === undefined ? undefined : sites().rules.recognize(inputUrl(only));
       const ones =
-        r?._tag !== "link" || r.guessed !== true
+        link?._tag !== "link" || link.guessed !== true
           ? []
           : (["download_one", "download_one_paused"] as const).map((code) => ({
               code,

@@ -877,11 +877,14 @@ function Panel({
     return () => window.removeEventListener(CHOOSE, on);
   });
   // A link whose add repeats a video, where the core offers Download again: that, which makes
-  // another copy unasked. Before its look-up, as the plan of a link naming just the video offers
-  // it, its main tile being the video; pressed, it waits for the look-up's own.
-  const again = mine
+  // another copy unasked. Before its look-up, as the plan of a link naming the video offers it;
+  // pressed, it waits for the look-up's own. Of a link naming both, it is This video's tile's.
+  const againOffered = mine
     ? offered("download_again")
-    : kind === "item" && (ip?.actions ?? []).some((a) => a.code === "download_again");
+    : (kind === "item" || kind === "both") &&
+      (ip?.actions ?? []).some((a) => a.code === "download_again");
+  const again = againOffered && kind !== "both";
+  const videoAgain = againOffered && kind === "both";
   const inDownloads = verdict?._tag === "in_downloads";
   const mainPress: Press =
     kind === "unsaid"
@@ -1006,11 +1009,11 @@ function Panel({
     tiles = [
       tile(
         {
-          title: x.t("add.bar.thisOne", { word }),
+          title: x.t(videoAgain ? "add.bar.thisOneAgain" : "add.bar.thisOne", { word }),
           hint: x.t("add.downloadVideoHint", { kind: listKind ?? "playlist" }),
-          pr: "download_item",
+          pr: videoAgain ? "download_again" : "download_item",
           main: false,
-          paused: "download_item_paused",
+          paused: videoAgain ? "download_again_paused" : "download_item_paused",
         },
         "item",
       ),

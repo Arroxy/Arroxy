@@ -7778,6 +7778,42 @@ it.effect(
     }),
 );
 
+// A link naming both a video you have and its list read Download, not
+// Download again, for its video while its look-up took the list: pressed,
+// the video was left out as already had.
+it.effect(
+  "a look-up of a link naming a video you have and its list, while it takes the list, offers its video's Download again, which switches it to the video and makes another copy",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const video = "dQw4w9WgXcQ";
+      const plain = yield* h.add({
+        inputs: [{ _tag: "link", url: `https://www.youtube.com/watch?v=${video}` }],
+        choices: { folder: h.drive.point, "embed.cover": false },
+      });
+      yield* h.probe(rich(), "youtube", video);
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(plain.id, (r) => r["state"]["_tag"] === "done");
+      const p = yield* paste(
+        h.call,
+        `https://www.youtube.com/watch?v=${video}&list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf`,
+      );
+      expect(yield* addAction(h, p.key, "download_item")).toBeDefined();
+      for (const code of ["download_again", "download_again_paused"]) {
+        const again = yield* addAction(h, p.key, code);
+        expect(again?.["call"]["batch"].map((b: Rec) => b["patch"])).toEqual([
+          { choices: { itemOrList: "item" } },
+          { accept: { again: true }, ...(code.endsWith("_paused") ? { want: "paused" } : {}) },
+        ]);
+      }
+      const { _tag, ...call } = (yield* addAction(h, p.key, "download_again"))!["call"];
+      const sent = yield* h.call(_tag, call);
+      expect(sent["results"].flatMap((r: Rec) => r["skipped"])).toEqual([]);
+      const copy = yield* h.call("get", { ref: { _tag: "task", id: p.id } });
+      expect(copy["spec"]["choices"]).toMatchObject({ itemOrList: "item", duplicates: "again" });
+    }),
+);
+
 it.effect(
   "a look-up of a link naming a video and its list, under your defaults taking the list, whose list turns out to be just the video another task in Downloads makes, is skipped as in Downloads at its Download",
   () =>

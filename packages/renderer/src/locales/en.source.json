@@ -2211,6 +2211,10 @@
         "text": "This {word, select, tracks {track} posts {post} items {item} other {video}}",
         "note": "Tile on the add bar for a link to a video inside a playlist: downloads only that video, not the rest of the list. {word} is what the list's site calls its entries."
       },
+      "thisOneAgain": {
+        "text": "This {word, select, tracks {track} posts {post} items {item} other {video}} again",
+        "note": "The This video tile on the add bar when the library already has that video or it is already in the Downloads list: downloads only that video again, making another copy. {word} is what the list's site calls its entries."
+      },
       "theList": {
         "text": "The {kind, select, playlist {playlist} album {album} mix {Mix} uploads {channel} liked {liked videos} watch_later {list of videos to watch later} channel {channel} tab {channel} search {search results} show {show} feed {feed} gallery {gallery} post {post} other {playlist}}",
         "note": "Tile on the add bar for a link to a video inside a list: downloads the list it is in. {kind} is the list's type."

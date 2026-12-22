@@ -605,6 +605,7 @@
       "download": "Download",
       "downloadAgain": "Download again",
       "thisOne": "This {word, select, tracks {track} posts {post} items {item} other {video}}",
+      "thisOneAgain": "This {word, select, tracks {track} posts {post} items {item} other {video}} again",
       "theList": "The {kind, select, playlist {playlist} album {album} mix {Mix} uploads {channel} liked {liked videos} watch_later {list of videos to watch later} channel {channel} tab {channel} search {search results} show {show} feed {feed} gallery {gallery} post {post} other {playlist}}",
       "oneItem": "{images, select, yes {One item} other {One video}}",
       "aList": "{images, select, yes {A gallery} other {A playlist}}",
