@@ -474,7 +474,14 @@ export const downloadingCount = (q: Pick<Queue, "sections">) =>
  * total to what it has, so the two are equal while its bytes still come.
  */
 export const isFinishing = (
-  p: { readonly done?: number; readonly total?: number; readonly share?: number; readonly estimate?: true } | undefined,
+  p:
+    | {
+        readonly done?: number;
+        readonly total?: number;
+        readonly share?: number;
+        readonly estimate?: true;
+      }
+    | undefined,
 ): boolean =>
   p?.share !== undefined &&
   p.estimate !== true &&
