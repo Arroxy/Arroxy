@@ -12,7 +12,7 @@ import type { Config } from "./config.ts";
 import type { Draft, GateForgejo, GateRun } from "./forgejo.ts";
 import { type GateGitHub, type GitHubRun, publicInputsProblem } from "./github.ts";
 import type { Asset, Release, ReleaseHost } from "../release-host.ts";
-import { commands, realSiteCommand } from "./gate.ts";
+import { commands, type Reach, realSiteCommand, runCommand } from "./gate.ts";
 import { inWork, type Machine } from "./machine.ts";
 import { dispatchKey, type Header, type Row, standing, title } from "./record.ts";
 import { appendRow, create, openRecord } from "./vault.ts";
@@ -265,7 +265,7 @@ const fakeGitHub = () => {
 };
 type GitHub = ReturnType<typeof fakeGitHub>;
 
-const gate = (
+const gate = async (
   name: string,
   fake: Fake,
   {
@@ -282,6 +282,10 @@ const gate = (
     publishCheck = () => {
       throw new Error("this test runs no publish-check");
     },
+    runner = HEADER.runner,
+    clean = true,
+    landed = true,
+    changed = [],
   }: {
     args?: ReadonlyArray<string>;
     queueBusy?: boolean;
@@ -297,33 +301,42 @@ const gate = (
       checkout: string,
     ) => number;
     publishCheck?: (tag: string, commit: string, folder: string) => { ok: boolean; said: string };
+    /** The commit the gate runs from. */
+    runner?: string;
+    clean?: boolean;
+    landed?: boolean;
+    /** What differs between any two commits. */
+    changed?: ReadonlyArray<string>;
   } = {},
 ) => {
-  const command = commands[name];
-  if (command === undefined) throw new Error(`no command ${name}`);
-  return command(
-    c,
-    {
-      forgejo: fake.forgejo,
-      github: () => {
-        if (github === undefined) throw new Error("this test reaches no GitHub");
-        return github.github;
-      },
-      publishCheck,
-      queueBusy: () => queueBusy,
-      isAncestor: ancestor,
-      releases: () => [],
-      load,
-      pause,
-      machine: (name) => {
-        const m = machine !== undefined && "hold" in machine ? machine : machine?.[name];
-        if (m === undefined) throw new Error(`no machine ${name} in this test`);
-        return m as Machine;
-      },
-      realSite,
+  const reach: Reach = {
+    forgejo: fake.forgejo,
+    github: () => {
+      if (github === undefined) throw new Error("this test reaches no GitHub");
+      return github.github;
     },
-    args,
-  );
+    publishCheck,
+    queueBusy: () => queueBusy,
+    isAncestor: ancestor,
+    releases: () => [],
+    load,
+    pause,
+    machine: (name) => {
+      const m = machine !== undefined && "hold" in machine ? machine : machine?.[name];
+      if (m === undefined) throw new Error(`no machine ${name} in this test`);
+      return m as Machine;
+    },
+    realSite,
+    runner: () => ({ commit: runner, clean }),
+    landed: () => landed,
+    changed: () => changed,
+    tests: async (folder) => {
+      fs.mkdirSync(folder, { recursive: true });
+      for (const n of fs.readdirSync(path.join(c.store, title(openRecord(c)!.header), "candidate")))
+        fs.writeFileSync(path.join(folder, n), `${n} at ${runner}`);
+    },
+  };
+  return runCommand(name, c, reach, args);
 };
 
 const rowsOf = () => openRecord(c)?.rows ?? [];
@@ -416,6 +429,38 @@ describe("the gate's commands", () => {
     expect(said()).toMatch(/: red$/m);
     // Its own run started, the gate no longer says how to start one.
     expect(said()).not.toContain("pnpm gate step1 starts it");
+  });
+
+  it("a red suite set aside for its test runs again at the fixed commit, and only that run counts there", async () => {
+    const { fake, going } = allButRuns();
+    const FIXED = "f".repeat(40);
+    // The candidate's own dispatch, as `step1` names it.
+    appendRow(c, openRecord(c)?.file ?? "", {
+      ...row(dispatchKey("check-macos"), "ended", "dispatched"),
+      run: String(going),
+    });
+    fake.end(going, "failure");
+    await gate("status", fake);
+    const said = [
+      "--cause",
+      "test",
+      "--evidence",
+      "it waits 5 s",
+      "--fixed",
+      "it waits for the event",
+    ];
+    await gate("repeat", fake, { args: [`ci/check-${going}`, ...said], runner: FIXED });
+    const others = fake.add("check.yml", FIXED, ["check (macos)"]);
+    fake.end(others, "failure");
+    await gate("step1", fake, { runner: FIXED });
+    const again = fake.dispatched.find((d) => d.workflow === "check.yml");
+    expect(again?.commit).toBe(FIXED);
+    fake.end(again?.number ?? 0, "success");
+    await gate("status", fake, { runner: FIXED });
+    expect(rowsOf().filter((r) => r.key.startsWith("ci/check-") && r.verdict !== "green")).toEqual(
+      [],
+    );
+    expect(rowsOf().map((r) => r.key)).toContain(`ci/check-${again?.number}`);
   });
 
   it("close deletes the release drafts of the dry run it closes and of older runs no record names, keeping newer ones and the mutants' drafts, so they never fill the host's disk", async () => {
@@ -755,6 +800,25 @@ describe("a release's candidate, built on GitHub", () => {
     expect(rowsOf().filter((r) => r.verdict === "red")).toMatchObject([
       { key: `ci/release-${first.run.id}/rerun` },
     ]);
+  });
+
+  it("a release build set aside for its cause is built again by a new run", async () => {
+    const { fake, gh } = await built("failure");
+    const first = gh.runs()[0]?.run.id;
+    await gate("status", fake, { github: gh });
+    const said = ["--cause", "network", "--evidence", "the log's 502", "--fixed", "GitHub answers"];
+    await gate("repeat", fake, { github: gh, args: [`ci/release-${first}`, ...said] });
+    expect(gh.releases().map((r) => r.tag)).not.toContain("v0.8.0");
+    await gate("build", fake, { github: gh });
+    const second = gh.runs()[2]?.run.id ?? 0;
+    gh.end(second, "success");
+    gh.draft("v0.8.0", buildFiles());
+    await gate("build", fake, { github: gh });
+    expect(rowsOf().find((r) => r.key === "build/candidate")).toMatchObject({
+      run: String(second),
+      verdict: "green",
+    });
+    expect(rowsOf().filter((r) => r.verdict === "red")).toEqual([]);
   });
 
   it("a release build still going, re-run or not, is recorded neither built nor red", async () => {
@@ -1282,6 +1346,119 @@ describe("step 2 and the uninstall on a clean machine", () => {
         note: expect.stringMatching(/^journey failed at import \(skipped\)/),
       });
       expect(other.holder()).toBeUndefined();
+    });
+
+    describe("set aside", () => {
+      const FIXED = "f".repeat(40);
+      const why = (cause: string) => [
+        "4/a.AppImage",
+        "--cause",
+        cause,
+        "--evidence",
+        "the VM's log",
+        "--fixed",
+        "a fresh VM",
+      ];
+      const repeat = (cause: string, more: { runner?: string; changed?: ReadonlyArray<string> }) =>
+        gate("repeat", fakeForgejo(), { args: why(cause), ...more });
+      const failed = async (header = HEADER) => {
+        candidate(header);
+        await expect(run(fakeMachine({ failAt: "copy", report: passingOld }))).rejects.toThrow();
+        expect(ended("4/a.AppImage")?.verdict).toBe("red");
+      };
+
+      it("a red check whose machine failed runs again on the same candidate, its first files kept", async () => {
+        candidate();
+        await run(fakeMachine({ report: changedOld }));
+        await expect(run(fakeMachine({ report: passingOld }))).rejects.toThrow(
+          /once per candidate/,
+        );
+        await repeat("machine", {});
+        await run(fakeMachine({ report: passingOld }));
+        expect(ended("4/a.AppImage")?.verdict).toBe("green");
+        const store = path.join(c.store, title(HEADER));
+        const saved = (folder: string) =>
+          JSON.parse(
+            fs.readFileSync(path.join(store, folder, "step4", "a.AppImage.report.json"), "utf8"),
+          ) as unknown;
+        expect(saved("set-aside/repeat-1-machine")).toEqual(changedOld);
+        expect(saved(".")).toEqual(passingOld);
+      });
+
+      it.each([
+        ["test", COMMIT],
+        ["gate", HEADER.runner],
+      ])(
+        "a red check blamed on the %s runs again only from a newer commit",
+        async (cause, same) => {
+          await failed();
+          await expect(repeat(cause, { runner: same })).rejects.toThrow(/lands first/);
+          await repeat(cause, { runner: FIXED });
+          expect(ended("4/a.AppImage")).toBeUndefined();
+        },
+      );
+
+      it("a fixed test's journey runs against the candidate's own package", async () => {
+        await failed();
+        await repeat("test", { runner: FIXED, changed: ["packages/journey/src/take.ts"] });
+        const m = fakeMachine({ report: passingOld });
+        await gate("step4", fakeForgejo(), {
+          args: ["a.AppImage"],
+          machine: m.machine,
+          runner: FIXED,
+        });
+        expect(m.files.get(inWork("journey.mjs"))).toBe(`journey.mjs at ${FIXED}`);
+        expect(m.files.get(inWork("a.AppImage"))).toBe(BUILT);
+        expect(ended("4/a.AppImage")?.verdict).toBe("green");
+      });
+
+      it("a fixed test whose commit also changes the app isn't the candidate's", async () => {
+        await failed();
+        await expect(
+          repeat("test", { runner: FIXED, changed: ["packages/core/src/tasks.ts"] }),
+        ).rejects.toThrow(/packages\/core\/src\/tasks.ts.*new candidate/);
+        expect(ended("4/a.AppImage")?.verdict).toBe("red");
+      });
+
+      it.each([
+        ["is older than the last one", { ancestor: () => false }, /doesn't come after/],
+        ["hasn't landed", { landed: false }, /hasn't landed/],
+        ["has changes of its own", { clean: false }, /has changes/],
+      ])("a gate that %s can't go on with a release's candidate", async (_, how, said) => {
+        create(c, { ...HEADER, dryRun: false });
+        await expect(gate("status", fakeForgejo(), { runner: FIXED, ...how })).rejects.toThrow(
+          said,
+        );
+        expect(rowsOf()).toEqual([]);
+      });
+
+      it("a check still running, or a package whose machine is still held, isn't set aside", async () => {
+        candidate();
+        const m = fakeMachine({ report: failing });
+        await gate("step2", fakeForgejo(), { args: ["a.AppImage"], machine: m.machine });
+        const args = ["2/a.AppImage", ...why("machine").slice(1)];
+        await expect(gate("repeat", fakeForgejo(), { args })).rejects.toThrow(/gate uninstall/);
+        await gate("uninstall", fakeForgejo(), { args: ["a.AppImage"], machine: m.machine });
+        const mark = path.join(
+          c.store,
+          title(HEADER),
+          "running",
+          encodeURIComponent("2/a.AppImage"),
+        );
+        fs.mkdirSync(path.dirname(mark), { recursive: true });
+        fs.writeFileSync(mark, String(process.pid));
+        await expect(gate("repeat", fakeForgejo(), { args })).rejects.toThrow(/is running/);
+        fs.rmSync(mark);
+        await gate("repeat", fakeForgejo(), { args });
+        expect(rowsOf().filter((r) => r.key.endsWith("/a.AppImage"))).toEqual([]);
+      });
+
+      it("a landed newer gate goes on with a release's candidate, saying so once", async () => {
+        create(c, { ...HEADER, dryRun: false });
+        await gate("step5", fakeForgejo(), { runner: FIXED });
+        await gate("status", fakeForgejo(), { runner: FIXED });
+        expect(rowsOf().map((r) => r.key)).toEqual([`gate/${FIXED}`, "5/none-older"]);
+      });
     });
 
     it.each<[Failure, string]>([
@@ -1897,6 +2074,10 @@ describe("step 3, an update from the commit's parent", () => {
           pause: async () => {},
           machine: () => machine,
           realSite: () => 0,
+          runner: () => ({ commit: HEADER.runner, clean: true }),
+          landed: () => true,
+          changed: () => [],
+          tests: async () => {},
         },
         [file],
       );

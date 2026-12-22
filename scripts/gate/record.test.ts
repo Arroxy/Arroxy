@@ -8,6 +8,13 @@ import {
   proveCut,
   type Record,
   type Row,
+  gateOf,
+  gateRow,
+  setAside,
+  shipped,
+  standing,
+  sweepRows,
+  testedAt,
 } from "./record.ts";
 
 // Rules from the release gate's steps (gate.ts) and its record (record.ts's
@@ -127,5 +134,155 @@ describe("admit", () => {
     ];
     expect(admit("d".repeat(40), "0.8.0", false, records, [])).toEqual({ number: 3 });
     expect(admit("d".repeat(40), "0.8.0", true, records, [])).toEqual({ number: 1 });
+  });
+});
+
+describe("setAside", () => {
+  const SAID = { cause: "machine", evidence: "the VM's log: disk full", fixed: "a larger disk" };
+  const NOW = "2026-11-17T21:00:00Z";
+  const PACKAGES = [{ name: "installer", file: EXE, os: "win", install: { by: "nsis" } }];
+  /** The green candidate, with `key`'s verdict red. */
+  const red = (key: string) =>
+    GREEN.map((r) =>
+      r.key === key && r.phase === "ended" ? { ...r, verdict: "red" as const } : r,
+    );
+  const verdictOf = (rows: ReadonlyArray<Row>) =>
+    standing(recordOf(rows), PACKAGES, new Set()).verdict;
+  const aside = (rows: ReadonlyArray<Row>, key: string, said = SAID) => {
+    const out = setAside(recordOf(rows), key, said, NOW);
+    if ("refused" in out) throw new Error(out.refused);
+    return out.row;
+  };
+
+  it.each([
+    [`4/${EXE}`, [`4/${EXE}`]],
+    [`3/${EXE}/from-parent`, [`3/${EXE}/from-parent`]],
+    ["6/anonymous", ["6/anonymous"]],
+    [`8/${EXE}`, [`2/${EXE}`, `8/${EXE}`, `uninstall/${EXE}`]],
+  ])(
+    "a red %s set aside runs again on the same candidate, which its next result turns green, and both stay in the note",
+    (key, with_) => {
+      const rows = red(key);
+      // A red step 6 waits for the maintainer's call instead.
+      expect(verdictOf(rows)).toBe(key.startsWith("6/") ? "pending" : "red");
+      const without = [...rows, aside(rows, key)];
+      expect(verdictOf(without)).toBe("pending");
+      expect(without.at(-1)?.where.split(", ")).toEqual(with_);
+      const again = [...without, ...GREEN.filter((r) => with_.includes(r.key))];
+      expect(verdictOf(again)).toBe("green");
+      expect(textOf(again).match(new RegExp(`^\\| ${key} \\| ended .*$`, "gm"))).toEqual([
+        expect.stringContaining("| red |"),
+        expect.stringContaining("| green |"),
+      ]);
+      expect(textOf(again)).toMatch(/\(machine\): the VM's log: disk full; fixed: a larger disk/);
+    },
+  );
+
+  it("a second result as red as the first makes the candidate red again, until that is set aside too", () => {
+    const rows = red(`4/${EXE}`);
+    const again = [...rows, aside(rows, `4/${EXE}`), ...rows.filter((r) => r.key === `4/${EXE}`)];
+    expect(verdictOf(again)).toBe("red");
+    expect(aside(again, `4/${EXE}`).key).toBe("repeat/2/machine");
+  });
+
+  it.each([
+    [
+      "candidate",
+      [`2/${EXE}`, `3/${EXE}/from-parent`, `3/${EXE}/from-0.7.4`, `4/${EXE}`, `8/${EXE}`],
+    ],
+    ["parent", [`3/${EXE}/from-parent`]],
+  ])("the %s's build set aside takes the results of the packages it made", (label, gone) => {
+    const run = (r: Row) => ({ ...r, run: "3" });
+    const rows = [
+      run(row(`dispatch/release-${label}`, "ended", "dispatched")),
+      ...GREEN.map((r) => (r.key === `build/${label}` || r.key === "ci/release-3" ? run(r) : r)),
+      run(row("ci/release-3/rerun", "ended", "red")),
+    ];
+    const left = recordOf([...rows, aside(rows, "ci/release-3/rerun")]).rows.map((r) => r.key);
+    const checks = GREEN.map((r) => r.key).filter((k) => /^[2348]\//.test(k));
+    expect(new Set(checks.filter((k) => !left.includes(k)))).toEqual(new Set(gone));
+    expect(left).not.toContain(`build/${label}`);
+  });
+
+  it("a red CI run goes with its dispatch and is never judged again, so only a new run can pass", () => {
+    const rows = [
+      { ...row("dispatch/check-macos", "ended", "dispatched"), run: "2" },
+      { ...row("ci/check-2", "ended", "red", "macos"), run: "2" },
+    ];
+    const r = recordOf([...rows, aside(rows, "ci/check-2")]);
+    expect(r.rows.map((x) => x.key)).toEqual(["repeat/1/machine"]);
+    const run = { id: 2, index_in_repo: 2, status: "success", workflow_id: "check.yml" };
+    const judged = {
+      run: {
+        ...run,
+        html_url: "-",
+        prettyref: "x",
+        trigger_event: "workflow_dispatch",
+        created: "-",
+        commit_sha: HEADER.commit,
+      },
+      rule: "strict" as const,
+      systems: ["macos" as const],
+      verdict: "green" as const,
+      why: "success",
+    };
+    expect(sweepRows(r, [judged], NOW)).toEqual({ rows: [], going: [] });
+  });
+
+  it.each([
+    ["a bug in Arroxy", red(`4/${EXE}`), `4/${EXE}`, { ...SAID, cause: "arroxy" }, /new candidate/],
+    ["no cause", red(`4/${EXE}`), `4/${EXE}`, { ...SAID, cause: "" }, /new candidate/],
+    ["no evidence", red(`4/${EXE}`), `4/${EXE}`, { ...SAID, evidence: " " }, /evidence/],
+    ["nothing fixed", red(`4/${EXE}`), `4/${EXE}`, { ...SAID, fixed: "" }, /fixed/],
+    ["a green result", GREEN, `4/${EXE}`, SAID, /only a red result/],
+    ["a check that hasn't run", [], `4/${EXE}`, SAID, /no row/],
+  ])("refuses %s", (_, rows, key, said, why) => {
+    expect(setAside(recordOf(rows), key, said, NOW)).toEqual({
+      refused: expect.stringMatching(why),
+    });
+  });
+
+  it("refuses a CI run the gate didn't start, which no command starts again", () => {
+    const rows = [{ ...row("ci/check-1", "ended", "red", "linux"), run: "1" }];
+    expect(setAside(recordOf(rows), "ci/check-1", SAID, NOW)).toEqual({
+      refused: expect.stringMatching(/none starts it again/),
+    });
+  });
+
+  it("a result comes from the tests of the commit its run was dispatched at", () => {
+    const fixed = "f".repeat(40);
+    const rows = [
+      { ...row("dispatch/check-macos", "ended", "dispatched", HEADER.commit), run: "2" },
+      gateRow(fixed, NOW),
+      { ...row("ci/check-2", "ended", "red", "macos"), run: "2" },
+    ];
+    expect(testedAt(recordOf(rows), "ci/check-2")).toBe(HEADER.commit);
+    expect(gateOf(recordOf(rows), "ci/check-2")).toBe(fixed);
+  });
+
+  it.each([
+    ["scripts/gate/gate.ts", false],
+    ["scripts/queue/forgejo.ts", false],
+    ["scripts/release-build.test.ts", false],
+    ["packages/core/test/tasks.test.ts", false],
+    ["packages/journey/src/take.ts", false],
+    ["packages/blackbox/test/startup.test.ts", false],
+    [".forgejo/workflows/check.yml", false],
+    ["vitest.config.ts", false],
+    ["docs/adr/0001-one-daemon-per-user.md", false],
+    ["CONTRIBUTING.md", false],
+    ["scripts/release-build.ts", true],
+    ["packages/shell/package/install.ts", true],
+    ["packages/core/src/testing.ts", true],
+    [".github/workflows/release.yml", true],
+    ["packages/renderer/README.md", true],
+    ["pnpm-lock.yaml", true],
+  ])("a package may hold what %s changes: %s", (file, held) => {
+    expect(shipped([file])).toEqual(held ? [file] : []);
+  });
+
+  it("sets aside a check that died without an end", () => {
+    const rows = [row(`4/${EXE}`, "started", "-")];
+    expect(aside(rows, `4/${EXE}`).where).toBe(`4/${EXE}`);
   });
 });

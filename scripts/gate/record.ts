@@ -27,6 +27,14 @@
 //                                its journey, using it cold, its uninstall
 //   3/<file>/from-parent, 3/<file>/from-0.7.4, 4/<file>   updates, import
 //   5/none-older, 6/<label>, 6/<label>/call, 7/mutants
+//   repeat/<n>/<cause>           a red result set aside, so its check runs
+//                                again: `where` lists the keys whose rows
+//                                above it no longer count, the note says
+//                                why the failure wasn't Arroxy's, on what
+//                                evidence, and what was fixed
+//   gate/<commit>                a newer gate went on with the candidate
+//                                (gate.ts, `goOn`); the rows below it
+//                                are its own
 //   publish/draft                a release's draft checked by `publish-check`
 //                                against what the gate tested, by `close`
 //                                before its final row
@@ -35,9 +43,11 @@
 // A journey's row (steps 2, 3, 4, 6) is `started` before it runs and
 // `ended` with its verdict after; one that never ends (the runner crashed
 // or was stopped) is red, unless its runner still runs.  A row `skipped`
-// is red in its step.  A key takes each phase once, so nothing is ever
-// rerun to green.  Rows after the first red or skipped one are
-// information: they can't turn the candidate green.
+// is red in its step.  A key takes each phase once, so nothing is rerun to
+// green, unless a `repeat/` row sets its red result aside: then its rows
+// stay in the note and no longer count.  Rows after the first red or
+// skipped one that counts are information: they can't turn the candidate
+// green.
 
 import { isReleaseVersion } from "../release-build.ts";
 import type { GateRun } from "./forgejo.ts";
@@ -47,7 +57,7 @@ export type Phase = "started" | "ended" | "final";
 
 /**
  * A row's verdict: `green` or `red`; `passed_over` for a run that
- * gives no verdict (`judge.ts`, `github.ts`); `read` for Stryker's report,
+ * gives no verdict (`judge.ts`, `github.ts`), and for a `repeat/` row; `read` for Stryker's report,
  * never gated; `none_older` where nothing older exists to test;
  * `known_issue` for a real-site failure the maintainer ships with;
  * `not_provable` for what a dry run can't test and release day does (the
@@ -112,7 +122,10 @@ export interface Header {
 
 export interface Record {
   readonly header: Header;
+  /** The rows that count: every one but those a later `repeat/` row set aside. */
   readonly rows: ReadonlyArray<Row>;
+  /** The rows set aside, each still in the note. */
+  readonly setAside: ReadonlyArray<Row>;
 }
 
 const COLUMNS = ["key", "phase", "where", "run", "start", "end", "verdict", "note"] as const;
@@ -276,7 +289,94 @@ export const parseRecord = (text: string): Record => {
     if (rowLine(row) !== line) fail(n, "isn't as the runner writes rows");
     rows.push(row);
   }
-  return { header, rows };
+  const counts = (r: Row, i: number) =>
+    !rows.slice(i + 1).some((x) => x.key.startsWith(REPEAT) && x.where.split(", ").includes(r.key));
+  return {
+    header,
+    rows: rows.filter(counts),
+    setAside: rows.filter((r, i) => !counts(r, i)),
+  };
+};
+
+const REPEAT = "repeat/";
+
+/**
+ * Why a check may run again on the same candidate: what failed was outside
+ * Arroxy (`github`, `network`, `machine`), or in a `test` or the `gate`.
+ * A bug in Arroxy, or a failure nobody can explain, makes a new candidate.
+ */
+export const CAUSES = ["github", "network", "machine", "test", "gate"] as const;
+export type Cause = (typeof CAUSES)[number];
+
+/**
+ * The row that sets red result `key` aside, or why it can't be: only a
+ * counting row that ended red, or a journey that started and never ended
+ * (one still running then has no row to end), is set aside, and only for a
+ * cause with its evidence and what was done about it.  With it go the rows that mean
+ * nothing without it: a package's steps 2 and 8 and its uninstall are one
+ * install, and a CI run goes with the row that dispatched it, so the gate
+ * starts another (one it didn't dispatch it can't, so that stays).  A build
+ * takes with it every result of a package it made: those are the results of
+ * other bytes than the next build's.
+ */
+export const setAside = (
+  record: Record,
+  key: string,
+  said: { readonly cause: string; readonly evidence: string; readonly fixed: string },
+  now: string,
+): { readonly row: Row } | { readonly refused: string } => {
+  const cause = CAUSES.find((x) => x === said.cause);
+  if (cause === undefined)
+    return {
+      refused: `"${said.cause}" isn't a cause a check runs again for (${CAUSES.join(", ")}): a bug in Arroxy, or a failure nobody can explain, makes a new candidate`,
+    };
+  if (said.evidence.trim() === "" || said.fixed.trim() === "")
+    return { refused: "a check runs again only with the evidence of its cause and what was fixed" };
+  const of = (k: string) => record.rows.filter((r) => r.key === k);
+  const ended = of(key).find((r) => r.phase === "ended");
+  if (of(key).length === 0) return { refused: `${key} has no row that counts` };
+  if (ended !== undefined && ended.verdict !== "red")
+    return { refused: `${key} is ${ended.verdict}, and only a red result is set aside` };
+  if (/^(dispatch|repeat|gate|publish)\/|\/call$/.test(key))
+    return { refused: `${key} isn't a check` };
+  const file = /^(?:2|8|uninstall)\/(.*)$/.exec(key)?.[1];
+  const label = /^build\/(.*)$/.exec(key)?.[1];
+  // The run a CI row judged, or the one a build came from.
+  const run = key.startsWith("ci/") || label !== undefined ? ended?.run : undefined;
+  const ofRun = record.rows.filter(
+    (r) => run !== undefined && r.run === run && /^(dispatch|ci|build)\//.test(r.key),
+  );
+  if (key.startsWith("ci/") && !ofRun.some((r) => r.key.startsWith("dispatch/")))
+    return { refused: `no gate command started run ${run}, so none starts it again` };
+  const built = (name: string) =>
+    ofRun.some((r) => r.key === `build/${name}` || r.key.startsWith(`dispatch/release-${name}`));
+  const keys = new Set(
+    record.rows
+      .filter(
+        (r) =>
+          r.key === key ||
+          ofRun.includes(r) ||
+          (built("candidate") && /^(2|3|4|8|uninstall)\//.test(r.key)) ||
+          (built("parent") && /^3\/.*\/from-parent$/.test(r.key)) ||
+          (file !== undefined && [`2/${file}`, `8/${file}`, `uninstall/${file}`].includes(r.key)) ||
+          (key.startsWith("6/") && r.key === `${key}/call`),
+      )
+      .map((r) => r.key),
+  );
+  const tries = [...record.rows, ...record.setAside].filter((r) => r.key.startsWith(REPEAT));
+  return {
+    row: {
+      key: `${REPEAT}${tries.length + 1}/${cause}`,
+      phase: "ended",
+      where: [...keys].join(", "),
+      run: ended?.run ?? "-",
+      start: ended?.end ?? of(key)[0]?.start ?? now,
+      end: now,
+      // One the gates before `repeat` read too: to them the red still counts.
+      verdict: "passed_over",
+      note: `${key} failed for a cause that isn't Arroxy's (${cause}): ${said.evidence.trim()}; fixed: ${said.fixed.trim()}`,
+    },
+  };
 };
 
 /** Keys of journeys, which are `started` before they run. */
@@ -314,6 +414,64 @@ export const append = (
 };
 
 const VERSION_0_7_4 = [0, 7, 4];
+const GATE_ROW = "gate/";
+
+/** The row that says gate `commit` goes on with a candidate another gate opened. */
+export const gateRow = (commit: string, now: string): Row => ({
+  key: `${GATE_ROW}${commit}`,
+  phase: "ended",
+  where: "-",
+  run: "-",
+  start: now,
+  end: now,
+  verdict: "read",
+  note: "a newer gate goes on with the candidate",
+});
+
+/** The commit of the gate that wrote `record`'s last row, or, given `key`, the one that judged it. */
+export const gateOf = (record: Record, key?: string): string => {
+  const until = key === undefined ? -1 : record.rows.findIndex((r) => r.key === key);
+  const rows = until < 0 ? record.rows : record.rows.slice(0, until);
+  const last = rows.findLast((r) => r.key.startsWith(GATE_ROW));
+  // `open` adds that a dry run's checkout had changes.
+  return last?.key.slice(GATE_ROW.length) ?? record.header.runner.replace(/ with changes$/, "");
+};
+
+/**
+ * The commit a fixed test comes from, which the candidate's checks run at
+ * once a result was set aside for its test, or undefined: the candidate's
+ * own.  The packages stay the candidate's.
+ */
+export const testsAt = (record: Record): string | undefined => {
+  const last = record.rows.findLast((r) => /^repeat\/\d+\/test$/.test(r.key));
+  return last === undefined ? undefined : gateOf(record, last.key);
+};
+
+/** The commit whose tests gave result `key`: where its run was dispatched, or what `testsAt` said then. */
+export const testedAt = (record: Record, key: string): string => {
+  const row = record.rows.find((r) => r.key === key);
+  const dispatched = record.rows.find(
+    (r) => key.startsWith("ci/") && r.key.startsWith("dispatch/") && r.run === row?.run,
+  );
+  const before = record.rows.slice(0, row === undefined ? 0 : record.rows.indexOf(row));
+  return dispatched?.where ?? testsAt({ ...record, rows: before }) ?? record.header.commit;
+};
+
+/** What no package holds: the gate, the landing queue, tests, the journeys, CI and docs. */
+const NOT_SHIPPED = [
+  /^scripts\/(gate|queue)\//,
+  /\.test\.tsx?$/,
+  /^packages\/[^/]+\/test\//,
+  /^packages\/(journey|blackbox)\//,
+  /^\.forgejo\//,
+  /^vitest\.config\.ts$/,
+  /^(docs\/.*|[A-Z]+)\.md$/,
+];
+
+/** Which of `files` a package may hold, or be made by. */
+export const shipped = (files: ReadonlyArray<string>): ReadonlyArray<string> =>
+  files.filter((f) => !NOT_SHIPPED.some((p) => p.test(f)));
+
 /** Whether `version` is new Arroxy's: above old Arroxy's last, 0.7.4. */
 export const isNewArroxy = (version: string) => above(version, VERSION_0_7_4);
 const parts = (v: string) => v.split(".").map(Number);
@@ -369,7 +527,8 @@ export const sweepRows = (
   judged: ReadonlyArray<Judged<GateRun>>,
   now: string,
 ): { readonly rows: ReadonlyArray<Row>; readonly going: ReadonlyArray<string> } => {
-  const has = new Map(record.rows.map((r) => [r.key, r]));
+  // A run set aside stays judged: only another run replaces it.
+  const has = new Map([...record.setAside, ...record.rows].map((r) => [r.key, r]));
   const rows: Array<Row> = [];
   const going: Array<string> = [];
   for (const j of judged) {

@@ -206,6 +206,17 @@
 //                         ancestor of the record's, and the run's report in
 //                         another record's store or in the run's draft; starts nothing, so the
 //                         queue may be busy
+//   pnpm gate repeat <key> --cause github|network|machine|test|gate
+//                         --evidence <what shows it> --fixed <what was done>
+//                         sets a red result aside, so that check runs again
+//                         on the same candidate; both stay in the record.
+//                         Only for a failure that isn't Arroxy's: a bug in
+//                         Arroxy, or one nobody can explain, makes a new
+//                         candidate.  A fix to a test or the gate lands
+//                         first; the gate then runs from that commit, which
+//                         every command takes as going on with the
+//                         candidate, and a fixed test is used from it only
+//                         when nothing a package holds changed with it
 //   pnpm gate step7       starts Stryker's whole scope at the commit, only
 //                         while the landing queue has nothing waiting or
 //                         running: the run holds a Linux runner the queue
@@ -247,6 +258,7 @@ import {
   MUTANTS_DRAFT,
   parseSums,
   scriptFile,
+  stageGate,
   SUMS,
   TABLE,
 } from "../release-build.ts";
@@ -266,16 +278,23 @@ import { inWork, type Machine, machineOf, type Started, tail, WORK } from "./mac
 import {
   admit,
   builtAt,
+  CAUSES,
   ciKey,
   dispatchKey,
   type Cut,
   type Header,
   FROM_0_7_4,
+  gateOf,
+  gateRow,
   isNewArroxy,
   type PackageRow,
   type Record,
+  setAside,
+  shipped,
   standing,
   sweepRows,
+  testedAt,
+  testsAt,
   title,
 } from "./record.ts";
 import {
@@ -339,8 +358,101 @@ const current = (c: Config): Open => {
   return r;
 };
 
+/**
+ * Lets this gate go on with the open candidate, if another gate has judged
+ * it so far, and says so in its record.  It must come after that one, so no
+ * older rules follow newer ones, and a real candidate's must have landed,
+ * so a fix to the gate serves the candidate it was found on.
+ */
+const goOn = (c: Config, { runner, isAncestor, landed }: Reach): void => {
+  const r = openRecord(c);
+  if (r === undefined) return;
+  const { commit, clean } = runner();
+  const last = gateOf(r);
+  if (commit === last && (clean || r.header.dryRun)) return;
+  const why = !isAncestor(last, commit)
+    ? `it doesn't come after ${last}, the gate that judged it so far`
+    : r.header.dryRun
+      ? undefined
+      : !clean
+        ? "its checkout has changes"
+        : !landed(commit)
+          ? "it hasn't landed"
+          : undefined;
+  if (why !== undefined)
+    throw new Error(`this gate (${commit}) can't go on with ${title(r.header)}: ${why}`);
+  appendRow(c, r.file, gateRow(commit, now()));
+};
+
 /** The folder in the store that keeps a record's builds and reports. */
 const storeOf = (c: Config, r: Record) => path.join(c.store, title(r.header));
+
+/** The row a command that runs on a machine ends, given its first word. */
+const JUDGES: globalThis.Record<string, (word: string) => string> = {
+  step2: (f) => `2/${f}`,
+  step3: (f) => `3/${f}/from-parent`,
+  step3old: (f) => `3/${f}/from-0.7.4`,
+  step4: (f) => `4/${f}`,
+  step6: (label) => `6/${label}`,
+  step8: (f) => `8/${f}`,
+  uninstall: (f) => `uninstall/${f}`,
+};
+
+const runningIn = (c: Config, r: Record) => path.join(storeOf(c, r), "running");
+
+/** The rows whose commands run now, each named by a file that holds its process. */
+const runningNow = (c: Config, r: Record): ReadonlySet<string> => {
+  const folder = runningIn(c, r);
+  return new Set(
+    (fs.existsSync(folder) ? fs.readdirSync(folder) : [])
+      .filter((f) => alive(Number(fs.readFileSync(path.join(folder, f), "utf8"))))
+      .map((f) => decodeURIComponent(f)),
+  );
+};
+
+/** Runs command `name` as `pnpm gate` does: on the open candidate as this gate may, its row marked as running meanwhile. */
+export const runCommand = async (
+  name: string,
+  c: Config,
+  reach: Reach,
+  args: ReadonlyArray<string>,
+): Promise<void> => {
+  const command = commands[name];
+  if (command === undefined) throw new Error(`no command ${name}`);
+  // `open` has judged nothing yet, and `published` reads a closed record.
+  if (name !== "open" && name !== "published") goOn(c, reach);
+  const r = openRecord(c);
+  const key = args[0] === undefined ? undefined : JUDGES[name]?.(args[0]);
+  if (r === undefined || key === undefined || runningNow(c, r).has(key))
+    return command(c, reach, args);
+  const mark = path.join(runningIn(c, r), encodeURIComponent(key));
+  fs.mkdirSync(path.dirname(mark), { recursive: true });
+  fs.writeFileSync(mark, String(process.pid));
+  try {
+    await command(c, reach, args);
+  } finally {
+    fs.rmSync(mark, { force: true });
+  }
+};
+
+/** The folder the journey and the packages' scripts come from: the candidate's build, or a fixed test's commit (`testsAt`). */
+const testsOf = (c: Config, r: Record) => {
+  const at = testsAt(r);
+  return path.join(storeOf(c, r), at === undefined ? "candidate" : `tests-${at}`);
+};
+
+/** What check `key` left in the store, each file by its path there. */
+const leftBy = (store: string, key: string): ReadonlyArray<string> => {
+  const [step = "", name = "", from] = key.split("/");
+  if (step === "build") return fs.existsSync(path.join(store, name)) ? [name] : [];
+  const folder = path.join(store, `step${step}`);
+  if (!/^[23468]$/.test(step) || !fs.existsSync(folder)) return [];
+  return fs
+    .readdirSync(folder)
+    .filter((f) => f.startsWith(`${name}.`))
+    .filter((f) => step !== "3" || f.includes(".from-0.7.4.") === (from === "from-0.7.4"))
+    .map((f) => path.join(`step${step}`, f));
+};
 
 const packagesOf = (c: Config, r: Record): ReadonlyArray<PackageRow> | undefined => {
   const file = path.join(storeOf(c, r), "candidate", TABLE);
@@ -365,6 +477,14 @@ export interface Reach {
   ) => { readonly ok: boolean; readonly said: string };
   /** Whether `commit` is an ancestor of `of`, or `of` itself. */
   readonly isAncestor: (commit: string, of: string) => boolean;
+  /** The commit this gate runs from, and whether its checkout is that commit. */
+  readonly runner: () => { readonly commit: string; readonly clean: boolean };
+  /** Whether `commit` has landed: it is on Forgejo's `next` or on a release's branch. */
+  readonly landed: (commit: string) => boolean;
+  /** The files that differ between two commits. */
+  readonly changed: (from: string, to: string) => ReadonlyArray<string>;
+  /** Puts in `folder` the journey for `version` and the packages' scripts, as this gate's commit has them. */
+  readonly tests: (folder: string, version: string) => Promise<void>;
   /** Whether the landing queue has work waiting or running. */
   readonly queueBusy: () => boolean;
   /** New Arroxy's releases, from the `v*` tags on Forgejo. */
@@ -410,6 +530,40 @@ const reach = (): Reach => {
       return { ok: out.status === 0, said: `${out.stdout ?? ""}${out.stderr ?? ""}`.trim() };
     },
     isAncestor: (commit, of) => gitOk(["merge-base", "--is-ancestor", commit, of], ROOT),
+    runner: () => ({
+      commit: git(["rev-parse", "HEAD"], ROOT).trim(),
+      clean: git(["status", "--porcelain"], ROOT) === "",
+    }),
+    landed: (commit) => {
+      git(["fetch", "-q", "--prune", "forgejo"], ROOT);
+      return git(
+        [
+          "for-each-ref",
+          "--contains",
+          commit,
+          "--format=%(refname:lstrip=3)",
+          "refs/remotes/forgejo",
+        ],
+        ROOT,
+      )
+        .split("\n")
+        .some((branch) => /^(next|release-[0-9]+)$/.test(branch));
+    },
+    changed: (from, to) =>
+      git(["diff", "--name-only", "--no-renames", from, to], ROOT)
+        .split("\n")
+        .filter((f) => f !== ""),
+    tests: async (folder, version) => {
+      const out = path.join(folder, "bundle");
+      fs.mkdirSync(out, { recursive: true });
+      const built = spawnSync(process.execPath, ["packages/journey/build.ts", out, version], {
+        cwd: ROOT,
+        encoding: "utf8",
+      });
+      if (built.status !== 0)
+        throw new Error(`the journey's build failed: ${tail(`${built.stdout}${built.stderr}`)}`);
+      await stageGate(folder, path.join(out, JOURNEY));
+    },
     queueBusy: () => queueBusyIn(readState(ROOT).state),
     releases: () =>
       git(["ls-remote", "--tags", "forgejo", "v*"], ROOT)
@@ -554,7 +708,9 @@ const ensureRun = async (
   if (GATE_ONLY.has(workflow)) {
     const named = new Set(
       records(c).flatMap((x) =>
-        x.rows.filter((row) => row.key.startsWith(dispatchKey(""))).map((row) => Number(row.run)),
+        [...x.setAside, ...x.rows]
+          .filter((row) => row.key.startsWith(dispatchKey("")))
+          .map((row) => Number(row.run)),
       ),
     );
     const orphan = (await ci.going()).find((run) => !named.has(run.number));
@@ -587,8 +743,20 @@ const ensureRun = async (
 const sweep = async (c: Config, reach: Reach, r: Open): Promise<ReadonlySet<string>> => {
   const f = reach.forgejo;
   const builds = await buildHost(reach, r.header).judge(r);
-  const runs: ReadonlyArray<GateRun> = [...(await f.runs(r.header.commit)), ...builds.runs];
+  const runs: Array<GateRun> = [...(await f.runs(r.header.commit)), ...builds.runs];
   const statuses = [...(await f.statuses(r.header.commit)), ...(await f.statuses(r.header.parent))];
+  // Of a fixed test's commit, only the runs the gate started there are the candidate's.
+  const own = r.rows.filter((row) =>
+    [dispatchKey("check-macos"), dispatchKey("screens-both")].includes(row.key),
+  );
+  for (const at of new Set(own.map((row) => row.where).filter((x) => x !== r.header.commit))) {
+    runs.push(
+      ...(await f.runs(at)).filter((run) =>
+        own.some((row) => row.where === at && row.run === String(run.index_in_repo)),
+      ),
+    );
+    statuses.push(...(await f.statuses(at)));
+  }
   const judged = [...judgeCommit(runs, await f.tasks(runs), statuses), ...builds.judged];
   const { rows, going } = sweepRows(r, judged, now());
   for (const row of rows) appendRow(c, r.file, row);
@@ -677,7 +845,7 @@ const dropDraft = async (f: GateForgejo, prefix: string, run: number) => {
  * to delete as an older one.
  */
 const sweepDrafts = async (f: GateForgejo, r: Record): Promise<void> => {
-  const own = r.rows
+  const own = [...r.setAside, ...r.rows]
     .filter((row) => row.key.startsWith(dispatchKey("release-")))
     .map((row) => Number(row.run))
     .filter((n) => Number.isInteger(n));
@@ -1310,15 +1478,16 @@ export const commands: globalThis.Record<
 
   step1: async (c, { forgejo: f }) => {
     const r = current(c);
+    const sha = testsAt(r) ?? r.header.commit;
     const inputs = { system: "macos" };
     const run = await ensureRun(
       c,
       r,
       "check-macos",
       CHECK,
-      r.header.commit,
+      sha,
       inputs,
-      onForgejoCI(f, CHECK, r.header.commit, inputs),
+      onForgejoCI(f, CHECK, sha, inputs),
     );
     console.log(
       `check.yml on macOS: run ${run.number}${run.started ? " started" : ""}; pnpm gate status follows it`,
@@ -1330,9 +1499,9 @@ export const commands: globalThis.Record<
       r,
       "screens-both",
       SCREENS,
-      r.header.commit,
+      sha,
       both,
-      onForgejoCI(f, SCREENS, r.header.commit, both),
+      onForgejoCI(f, SCREENS, sha, both),
     );
     console.log(
       `screens.yml on Linux and Windows: run ${screens.number}${screens.started ? " started" : ""}; pnpm gate status follows it`,
@@ -1545,11 +1714,12 @@ export const commands: globalThis.Record<
     let extra: ReadonlyArray<string> = [];
     let verdict: ReturnType<typeof judged>;
     try {
-      m.put(
-        [file, JOURNEY, ...(["install", "node", "uninstall", "left"] as const).map(script)].map(
-          (n) => path.join(folder, n),
+      m.put([
+        path.join(folder, file),
+        ...[JOURNEY, ...(["install", "node", "uninstall", "left"] as const).map(script)].map((n) =>
+          path.join(testsOf(c, r), n),
         ),
-      );
+      ]);
       stage = "hash";
       const copied = m.sha256(inWork(file));
       if (copied !== expected)
@@ -1686,9 +1856,13 @@ export const commands: globalThis.Record<
     let note: string;
     try {
       m.put(
-        [file, JOURNEY, ...(["install", "node", "uninstall", "left"] as const).map(script)]
-          .map((n) => path.join(folder, n))
-          .concat(fixture),
+        [
+          path.join(folder, file),
+          ...[JOURNEY, ...(["install", "node", "uninstall", "left"] as const).map(script)].map(
+            (n) => path.join(testsOf(c, r), n),
+          ),
+          fixture,
+        ].flat(),
       );
       stage = "hash";
       const copied = m.sha256(inWork(file));
@@ -2017,7 +2191,7 @@ export const commands: globalThis.Record<
     const candidateJourney = "candidate-journey.mjs";
     const take = path.join(storeOf(c, r), "step3", file, candidateJourney);
     fs.mkdirSync(path.dirname(take), { recursive: true });
-    fs.copyFileSync(path.join(candidateFolder, JOURNEY), take);
+    fs.copyFileSync(path.join(testsOf(c, r), JOURNEY), take);
     const scripts = (folder: string) =>
       (["install", "node", "uninstall", "left"] as const).map((n) => path.join(folder, script(n)));
     // What the machine serves as the feed the parent names: the candidate's
@@ -2173,8 +2347,8 @@ export const commands: globalThis.Record<
       // The candidate's own scripts, which finish the update and then run its journey.
       m.put(
         route === "link"
-          ? [path.join(candidateFolder, file), ...scripts(candidateFolder)]
-          : scripts(candidateFolder),
+          ? [path.join(candidateFolder, file), ...scripts(testsOf(c, r))]
+          : scripts(testsOf(c, r)),
       );
       if (typeof route === "object") {
         // The command the user is shown, run as they would, with its questions answered.
@@ -2293,9 +2467,9 @@ export const commands: globalThis.Record<
     const candidateJourney = "candidate-journey.mjs";
     const take = path.join(storeOf(c, r), "step3", file, candidateJourney);
     fs.mkdirSync(path.dirname(take), { recursive: true });
-    fs.copyFileSync(path.join(candidateFolder, JOURNEY), take);
+    fs.copyFileSync(path.join(testsOf(c, r), JOURNEY), take);
     const scripts = (["install", "node", "uninstall", "left"] as const).map((n) =>
-      path.join(candidateFolder, script(n)),
+      path.join(testsOf(c, r), script(n)),
     );
     // Old Arroxy's binary isn't called `arroxy-app`: its Node-mode binary is `arroxy.bin`.
     const node = path.join(storeOf(c, r), "step3", file, "old", script("node"));
@@ -2303,7 +2477,7 @@ export const commands: globalThis.Record<
     fs.writeFileSync(
       node,
       fs
-        .readFileSync(path.join(candidateFolder, script("node")), "utf8")
+        .readFileSync(path.join(testsOf(c, r), script("node")), "utf8")
         .replaceAll("/arroxy-app", "/arroxy.bin"),
     );
     const unpack = path.join(storeOf(c, r), "step3", file, "unpack-repo.sh");
@@ -2463,7 +2637,7 @@ export const commands: globalThis.Record<
       }
       stage = "candidate journey";
       // The candidate's own script again, for the candidate's binary.
-      m.put([path.join(candidateFolder, script("node"))]);
+      m.put([path.join(testsOf(c, r), script("node"))]);
       const after = journey(
         [
           "--report",
@@ -2644,7 +2818,7 @@ export const commands: globalThis.Record<
       let code: number;
       try {
         code = realSite(
-          r.header.commit,
+          testsAt(r) ?? r.header.commit,
           realArgs,
           log,
           // One per label, so the two may run at once.
@@ -2680,6 +2854,75 @@ export const commands: globalThis.Record<
     } finally {
       fs.rmSync(lock, { force: true });
     }
+  },
+
+  repeat: async (c, reach, args) => {
+    const { values, positionals } = parseArgs({
+      args: [...args],
+      allowPositionals: true,
+      options: {
+        cause: { type: "string", default: "" },
+        evidence: { type: "string", default: "" },
+        fixed: { type: "string", default: "" },
+      },
+    });
+    const [key] = positionals;
+    if (key === undefined || positionals.length !== 1)
+      throw new Usage(
+        `repeat <key> --cause ${CAUSES.join("|")} --evidence <what shows it> --fixed <what was done>`,
+      );
+    const r = current(c);
+    const out = setAside(r, key, values, now());
+    if ("refused" in out) throw new Error(`${key} can't run again: ${out.refused}`);
+    const keys = out.row.where.split(", ");
+    const held = holding(r).find((f) => keys.includes(`2/${f}`));
+    if (held !== undefined)
+      throw new Error(
+        `step 2 holds a machine for ${held}: pnpm gate uninstall ${held} releases it`,
+      );
+    const busy = keys.find((k) => runningNow(c, r).has(k));
+    if (busy !== undefined) throw new Error(`${busy} is running: wait for it to end`);
+    const { commit, clean } = reach.runner();
+    if (values.cause === "test" || values.cause === "gate") {
+      if (!clean)
+        throw new Error(`the fix isn't committed: this checkout of ${commit} has changes`);
+      if ((values.cause === "test" ? testedAt(r, key) : gateOf(r, key)) === commit)
+        throw new Error(
+          `${key} was judged by this very commit, ${commit}: a fix to a test or the gate lands first, and the gate then runs from it`,
+        );
+      if (values.cause === "test") {
+        if (!reach.isAncestor(r.header.commit, commit))
+          throw new Error(`${commit} doesn't come after the candidate, so it fixes no test of it`);
+        const app = shipped(reach.changed(r.header.commit, commit));
+        if (app.length > 0)
+          throw new Error(
+            `${commit} also changes what a package holds (${app.slice(0, 5).join(", ")}), so its tests aren't the candidate's: that makes a new candidate`,
+          );
+        await reach.tests(path.join(storeOf(c, r), `tests-${commit}`), r.header.version);
+      }
+    }
+    // A build that failed may have left the draft its next run makes itself.
+    const host = buildHost(reach, r.header);
+    for (const label of ["candidate", "parent"] as const)
+      for (const row of r.rows)
+        if (keys.includes(row.key) && row.key.startsWith(dispatchKey(`release-${label}`)))
+          await (
+            await host.draft(
+              Number(row.run),
+              label === "candidate"
+                ? { version: r.header.version, feed: "" }
+                : { version: parentVersion(r.header.version), feed: "-" },
+            )
+          ).drop(path.join(storeOf(c, r), label), false);
+    // The next run writes the same files, so the first's are moved aside.
+    const store = storeOf(c, r);
+    const aside = path.join("set-aside", out.row.key.replaceAll("/", "-"));
+    for (const f of new Set(keys.flatMap((k) => leftBy(store, k)))) {
+      fs.mkdirSync(path.dirname(path.join(store, aside, f)), { recursive: true });
+      fs.renameSync(path.join(store, f), path.join(store, aside, f));
+    }
+    appendRow(c, r.file, { ...out.row, note: `${out.row.note}; its files: ${aside}` });
+    console.log(`set aside: ${keys.join(", ")}; each runs again by its own command`);
   },
 
   call: async (c, _reach, args) => {
@@ -2920,13 +3163,12 @@ if (
   fileURLToPath(import.meta.url) === path.resolve(process.argv[1])
 ) {
   const [name, ...args] = process.argv.slice(2);
-  const command = commands[name ?? ""];
-  if (command === undefined) {
+  if (name === undefined || commands[name] === undefined) {
     process.stderr.write(`usage: pnpm gate ${Object.keys(commands).join(" | ")}\n`);
     process.exit(2);
   }
   try {
-    await command(readConfig(), reach(), args);
+    await runCommand(name, readConfig(), reach(), args);
   } catch (e) {
     if (e instanceof Usage) {
       process.stderr.write(`usage: pnpm gate ${e.message}\n`);
