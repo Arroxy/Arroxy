@@ -1771,7 +1771,10 @@
     "listHint": "{action} rather than this video, with {profile}",
     "download": "Download",
     "downloadHint": "Download this page with {profile}",
+    "downloadPageHint": "Download this page",
     "signingIn": "Sign in to {site} on this page. Arroxy picks up the sign-in by itself.",
+    "confirming": "Confirm it's you at {site} on this page. Arroxy picks up the change by itself.",
+    "gettingAccess": "Get access at {site} on this page, with the account you are signed in with there.",
     "backToSignIns": "Back to Sites",
     "spare": "Arroxy keeps what you sign in to here and downloads with it. Use a spare account, not your main one.",
     "gotIt": "Got it",
@@ -1962,6 +1965,7 @@
   },
   "switcher": {
     "label": "Profile: {profile}. Switch profile",
+    "labelNone": "Switch profile",
     "labelFrom": "Profile: {profile}, {from}. Switch profile",
     "labelSaves": "Profile: {profile}, saves to {folder}. Switch profile",
     "labelSavesMany": "Profile: {profile}, saves to {count} folders. Switch profile",

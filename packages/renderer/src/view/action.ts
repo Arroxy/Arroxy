@@ -314,6 +314,11 @@ export function useAct() {
         page,
         site,
         ...(hosts.length === 0 ? {} : { clear: hosts }),
+        ...(a.code === "get_access"
+          ? { action: "get_access" }
+          : a.code === "confirm_at_site"
+            ? { action: "confirm_at_site" }
+            : {}),
       });
       return void go("explore");
     }

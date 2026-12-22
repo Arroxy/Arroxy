@@ -92,6 +92,13 @@ import { againFills, inDownloadsOf } from "@/view/again";
 import { VerdictNote } from "@/screens/queue/PasteRow";
 import { Bar, looks } from "./ProblemBar";
 
+// What the banner says over a page an action opened, by what it is for.
+const signInLines = {
+  sign_in: "explore.signingIn",
+  confirm_at_site: "explore.confirming",
+  get_access: "explore.gettingAccess",
+} as const;
+
 const pageZooms = [50, 67, 80, 90, 100, 110, 125, 150, 175, 200];
 
 /** An icon-only toolbar button whose hint names what it does. */
@@ -888,9 +895,9 @@ export function ExploreScreen() {
     if (v === "arroxy" && nativeViewable) arroxyView.visit({ address: e.url });
   };
   const lookUp = results ? ask : (list ?? plain ?? item);
-  const profileLabel = profile ? profileName(x.t, profile) : "";
-  const hint = x.t("explore.downloadHint", { profile: profileLabel });
-  const menuName = x.t("switcher.label", { profile: profileLabel });
+  const named = profile && { profile: profileName(x.t, profile) };
+  const hint = named ? x.t("explore.downloadHint", named) : x.t("explore.downloadPageHint");
+  const menuName = named ? x.t("switcher.label", named) : x.t("switcher.labelNone");
   const ProfileIcon = profile ? profileIcon(profile) : Download;
   // The download carries one-time changes: a dot on its button says so.
   const changed = Object.keys(once).length ? (
@@ -1012,10 +1019,11 @@ export function ExploreScreen() {
                   <span className="@max-[38rem]/bar:sr-only">{x.action(again ?? item)}</span>
                 </Hinted>
                 <Hinted
-                  hint={x.t("explore.listHint", {
-                    action: x.action(list),
-                    profile: profile ? profileName(x.t, profile) : "",
-                  })}
+                  hint={
+                    named
+                      ? x.t("explore.listHint", { action: x.action(list), ...named })
+                      : x.action(list)
+                  }
                   render={<Button size="sm" disabled={adding} onClick={onPress(() => add(list))} />}
                 >
                   <ListVideo aria-hidden />
@@ -1143,7 +1151,9 @@ export function ExploreScreen() {
         {e.signingIn ? (
           <div className="flex items-center gap-2 border-b bg-primary/10 px-3 py-2 text-sm">
             <KeyRound className="size-4 shrink-0 text-primary" aria-hidden />
-            <span className="min-w-0 flex-1">{x.t("explore.signingIn", { site })}</span>
+            <span className="min-w-0 flex-1">
+              {x.t(signInLines[e.signInAction ?? "sign_in"], { site })}
+            </span>
             <Button size="xs" variant="outline" className="shrink-0" onClick={() => go("signIns")}>
               {x.t("explore.backToSignIns")}
             </Button>

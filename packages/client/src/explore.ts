@@ -28,6 +28,10 @@ export type ExploreProblem =
   // shell tries again by itself.
   | { readonly code: "ad_lists_failed" };
 
+/** An action done at a site where the person is signed in already. */
+export type AccessAction = typeof AccessAction.Type;
+const AccessAction = Schema.Literals(["get_access", "confirm_at_site"]);
+
 /** Explore's page, as the toolbar shows it. */
 export type ExploreState = {
   /** "" until the page has opened somewhere. */
@@ -40,6 +44,8 @@ export type ExploreState = {
   readonly pageZoom: number;
   /** The site a sign-in action opened Explore for, until it signs in. */
   readonly signingIn?: string | undefined;
+  /** What the person came to that site to do, where it isn't signing in. */
+  readonly signInAction?: AccessAction | undefined;
   readonly problem?: ExploreProblem | undefined;
 };
 
@@ -77,11 +83,13 @@ export const ExploreVerb = Schema.Union([
    * `get_access`, `confirm_at_site`): its `params.page`, for its
    * `params.site`.  `clear`: the action's `params.clear`, the hosts whose
    * cookies Explore removes first, so it can sign in as another account.
+   * `action`: which of them it is, where it isn't a sign-in.
    */
   Schema.TaggedStruct("signIn", {
     page: Schema.String,
     site: Schema.String,
     clear: Schema.optionalKey(Schema.Array(Schema.String)),
+    action: Schema.optionalKey(AccessAction),
   }),
   /**
    * Hands Explore's cookies to the core now, settling once they are there,

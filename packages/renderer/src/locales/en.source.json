@@ -6299,9 +6299,21 @@
       "text": "Download this page with {profile}",
       "note": "Tooltip on the Explore download button; {profile} is the name of the download profile (preset of options) used."
     },
+    "downloadPageHint": {
+      "text": "Download this page",
+      "note": "Tooltip on the Explore download button while the app doesn't yet know which profile (preset of options) it would use."
+    },
     "signingIn": {
       "text": "Sign in to {site} on this page. Arroxy picks up the sign-in by itself.",
       "note": "Banner shown while the person signs in to a site in Explore; {site} is the website's name. The app detects the sign-in without further action."
+    },
+    "confirming": {
+      "text": "Confirm it's you at {site} on this page. Arroxy picks up the change by itself.",
+      "note": "Banner shown in Explore when the person opened a site there because it asks them to prove who they are, such as a security check; {site} is the website's name. They are already signed in."
+    },
+    "gettingAccess": {
+      "text": "Get access at {site} on this page, with the account you are signed in with there.",
+      "note": "Banner shown in Explore when the person opened a site there because the signed-in account may not see a video yet (a membership, a purchase, an age check); {site} is the website's name."
     },
     "backToSignIns": {
       "text": "Back to Sites",
@@ -6936,6 +6948,10 @@
     "label": {
       "text": "Profile: {profile}. Switch profile",
       "note": "Accessible name of the button showing the current profile and opening the profile switcher. {profile} is the profile name."
+    },
+    "labelNone": {
+      "text": "Switch profile",
+      "note": "Accessible name of the button opening the profile switcher while the current profile isn't known yet."
     },
     "labelFrom": {
       "text": "Profile: {profile}, {from}. Switch profile",

@@ -41,6 +41,7 @@ import { ProfileGroupRecord, ProfileRecord, SignInRecord } from "@arroxy/contrac
 import { profileName } from "@arroxy/client/names";
 import { inGroups } from "@arroxy/client/profiles";
 import type {
+  AccessAction,
   Bounds,
   ExplorePlace,
   ExploreProblem,
@@ -240,7 +241,9 @@ export const explore = (opts: {
   let view: WebContentsView | undefined;
   let attached: BrowserWindow | undefined;
   let placed: Bounds | undefined;
-  let signingIn: { readonly site: string; readonly since: number } | undefined;
+  let signingIn:
+    | { readonly site: string; readonly since: number; readonly action?: AccessAction }
+    | undefined;
   let adBlock = kept.adBlock === true;
   let pageZoom = zooms.includes(kept.pageZoom ?? 0) ? kept.pageZoom! : 100;
   let fullscreen = false;
@@ -259,7 +262,9 @@ export const explore = (opts: {
       loading: wc?.isLoading() ?? false,
       adBlock,
       pageZoom,
-      ...(signingIn === undefined ? {} : { signingIn: signingIn.site }),
+      ...(signingIn === undefined
+        ? {}
+        : { signingIn: signingIn.site, signInAction: signingIn.action }),
       ...(problem === undefined ? {} : { problem }),
     };
   };
@@ -933,7 +938,11 @@ export const explore = (opts: {
             await ses.cookies.flushStore();
             await within(5_000, pushes.now());
           }
-          signingIn = { site: verb.site, since: Date.now() };
+          signingIn = {
+            site: verb.site,
+            since: Date.now(),
+            ...(verb.action === undefined ? {} : { action: verb.action }),
+          };
           go(verb.page);
           return tell();
         case "endSignIn":
