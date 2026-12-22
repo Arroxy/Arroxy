@@ -2449,6 +2449,8 @@ export const makeHost = (
           (options.home === undefined ? { user: accountName(), host: os.hostname() } : {}),
       ),
     retryTool: (tool: ToolName): Effect.Effect<void> => tools?.retryTool(tool) ?? Effect.void,
+    // A look for a newer tools list, now (tools.ts, `lookForNewerTools`).
+    lookForNewerTools: tools?.lookForNewerTools ?? Effect.void,
     // The tools the core's downloads may run, which Host sets up before a
     // step asks, while it may download unasked.
     setUpAhead: (names: ReadonlyArray<ToolName>): Effect.Effect<void> =>
@@ -2518,8 +2520,8 @@ export const makeHost = (
     // At start, before any task resumes: reads which What's new was told,
     // kills what a crashed daemon left
     // running, deletes tool versions nothing will run, and fetches the tools
-    // list, and Arroxy's update feed, now and daily while the scope is open,
-    // as usage reports go out.  Answers what it killed, with the step each
+    // list, now and hourly, and Arroxy's update feed, now and daily, while the
+    // scope is open, as usage reports go out.  Answers what it killed, with the step each
     // had run for, and what it forgot unkilled and why (`Reap`).
     start: Effect.gen(function* () {
       // Which What's new this database has told, read before any client

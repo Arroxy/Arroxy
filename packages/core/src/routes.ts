@@ -4,7 +4,7 @@
 // "An error met while the step's route is down").  So a step waiting for a
 // tool on a dead proxy holds `route_down` too, spending none of the
 // setup's tries, and the manifest's own fetch waits for the route's
-// recheck rather than a day.
+// recheck rather than an hour.
 //
 // A route is down when its proxy takes no connection, or its address is
 // none Arroxy can go out on (`readProxyAddress`), one check shared by

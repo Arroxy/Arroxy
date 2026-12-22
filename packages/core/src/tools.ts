@@ -18,7 +18,11 @@
 // nothing trusts (manifest.ts, `hosts`).
 // From them Host fetches the next list and each build in turn, a build's
 // own `url` first, then its file on each host, so moving hosts is a list
-// update, never a release.  Any network failure of a setup leaves
+// update, never a release.  It looks for a newer list at its start, about
+// every hour while it runs, each install at times of its own, and when asked
+// (`lookForNewerTools`).  A look reads each host's signature first, some 90 bytes,
+// and the list only where that isn't the signature of the one in force, so
+// an unchanged list costs its hosts next to nothing.  Any network failure of a setup leaves
 // its build unserved, so when every host fails a second try in a row and
 // no version runs, the tool is unreachable, with the install of the
 // user's own (found-tools.ts); never on the first, so one passing outage
@@ -83,7 +87,7 @@
 
 import * as crypto from "node:crypto";
 import * as path from "node:path";
-import { Duration, Effect, Fiber, Semaphore, Stream } from "effect";
+import { Duration, Effect, Fiber, Random, type Scope, Semaphore, Stream } from "effect";
 import type { ToolName, ToolRef } from "@arroxy/engine/values";
 import {
   type Build,
@@ -351,7 +355,15 @@ export const lookOwn = (
 
 const BACKOFFS = [5, 30, 120, 600].map((s) => s * 1_000_000);
 const CHECKS = 5; // failed checks in a row before a person must act
-const DAY = "1 day";
+// How long after a look the next comes, in minutes, drawn anew each time, so
+// installs an outage or a release brought into step drift apart again.  The
+// wait starts once a look ends, so a computer that slept through several wakes
+// to one.
+const LOOK_EVERY = [54, 66] as const;
+// How long a look when asked holds back the next one asked for: the first
+// after one some host served a list in, the second after any other.
+const ASKED_GAP: Micros = 600_000_000;
+const UNANSWERED_GAP: Micros = 60_000_000;
 const LIST_LIMIT = 1 << 20;
 // Each tool's newest listed version, which a newer list changes when a
 // downloader has a new one.
@@ -591,6 +603,7 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
   // The last good list: a fetched one only while it is newer than the
   // build's, which `start` reads back from the folder.
   let list = builtIn;
+  let signature = config.builtIn.signature; // the list in force's
   let source: SetupReport["manifest"] = "built_in";
   let refusing = refuses(list.refused);
   let rejected: ToolsNotice | undefined;
@@ -1049,6 +1062,7 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
       source = "fetched";
       if (refusedSites) refusing = refuses(next.refused);
       rejected = undefined;
+      signature = signed.signature;
       // Kept in use even when it can't be stored; fetched again next start.
       const file = path.join(folder, STORED);
       yield* Effect.andThen(
@@ -1174,15 +1188,21 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
     let served = false; // some host served a list and its signature
     let judged: Verdict | undefined;
     for (const url of sources) {
-      const signed = yield* Effect.all({
-        list: fetchBytes(url),
-        signature: fetchBytes(`${url}.sig`),
+      const signed = yield* Effect.gen(function* () {
+        const theirs = yield* fetchBytes(`${url}.sig`);
+        if (Buffer.from(theirs).equals(signature)) return "in force" as const;
+        return { list: yield* fetchBytes(url), signature: theirs };
       }).pipe(Effect.result);
       if (signed._tag === "Failure") {
         if (signed.failure._tag !== "network" || signed.failure.answered) answered = true;
         continue;
       }
       answered = served = true;
+      // The list in force anywhere means nothing was refused.
+      if (signed.success === "in force") {
+        judged = "same";
+        continue;
+      }
       const candidate = verified(signed.success, config.publicKey);
       if (candidate === undefined) continue;
       const verdict = isNewer(candidate, list, (yield* now) / 1000);
@@ -1191,7 +1211,6 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
         yield* changed;
         return verdict;
       }
-      // The list in force anywhere means nothing was refused.
       if (judged === undefined || verdict === "same") judged = verdict;
     }
     if (!answered)
@@ -1203,11 +1222,29 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
         id: "manifest_rejected",
         code: "manifest_rejected",
         params: { why },
-        at: yield* now,
+        // Told once, however many looks find the same.
+        at: rejected?.params["why"] === why ? rejected.at : yield* now,
       };
     yield* changed;
     return judged ?? "rejected";
   });
+
+  // One look at a time, whoever asked for it.
+  const lookLock = Semaphore.makeUnsafe(1);
+  let looking = false;
+  let askAgainAt: Micros = 0;
+  const lookForList = lookLock.withPermit(
+    Effect.suspend(() => {
+      looking = true;
+      return Effect.tap(refreshList, (r) =>
+        Effect.map(now, (at) => {
+          const unanswered = r === "unreachable" || typeof r === "object";
+          askAgainAt = at + (unanswered ? UNANSWERED_GAP : ASKED_GAP);
+        }),
+      );
+    }).pipe(Effect.ensuring(Effect.sync(() => void (looking = false)))),
+  );
+  let running: Scope.Scope | undefined; // from start until the core stops
 
   // ---- At start.
 
@@ -1603,20 +1640,36 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
       }),
     ),
 
-    refreshList,
+    refreshList: lookForList,
+    /**
+     * Looks for a newer list now, for whoever just met what one may fix, such
+     * as a page no downloader could read.  Returns at once and never fails:
+     * the look runs on its own, and what it finds is set up as after any
+     * other (`setUpUnasked`: nothing downloads while the queue is paused), with
+     * `toolKey` told when a tool is ready.  However many ask, one look runs: a
+     * call during a look, or within ten minutes of one some host served a list
+     * in, a minute of any other, does nothing.  The hourly look keeps its time.
+     */
+    lookForNewerTools: Effect.flatMap(now, (at) => {
+      if (running === undefined || looking || at < askAgainAt) return Effect.void;
+      looking = true;
+      return Effect.asVoid(Effect.forkIn(lookForList, running));
+    }),
     // Host's agents, which its other requests share; closed with the tools.
     agents,
 
-    // At start: cleans up, then fetches the list now and daily for as long
-    // as the scope is open, or once a route found down is due its recheck.
+    // At start: cleans up, then looks for a newer list now and hourly for as
+    // long as the scope is open, or once a route found down is due its recheck.
     // Closing it stops every download.
     // Before anything reads the list, Sites' `refuses` included.
     start: Effect.gen(function* () {
       const raw = yield* readStored(folder);
-      const stored = raw === undefined ? undefined : verified(raw, config.publicKey);
+      const stored =
+        raw === undefined ? undefined : verified(raw, config.publicKey);
       if (stored !== undefined && stored.sequence > list.sequence) {
         list = stored;
         source = "stored";
+        if (raw !== undefined) signature = raw.signature;
         refusing = refuses(list.refused);
       }
       yield* clean;
@@ -1632,14 +1685,19 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
           yield* agents.close;
         }),
       );
+      const scope = yield* Effect.scope;
+      running = scope;
+      yield* Effect.addFinalizer(() => Effect.sync(() => void (running = undefined)));
       yield* Effect.forkScoped(
         Effect.forever(
-          Effect.flatMap(refreshList, (r) =>
+          Effect.flatMap(lookForList, (r) =>
             typeof r === "object"
               ? Effect.flatMap(now, (at) =>
                   Effect.sleep(Duration.micros(BigInt(Math.max(0, r.routeDownUntil - at)))),
                 )
-              : Effect.sleep(DAY),
+              : Effect.flatMap(Random.nextBetween(...LOOK_EVERY), (m) =>
+                  Effect.sleep(Duration.minutes(m)),
+                ),
           ),
         ),
       );

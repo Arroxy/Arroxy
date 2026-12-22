@@ -8,7 +8,7 @@ import * as net from "node:net";
 import type { AddressInfo } from "node:net";
 import * as path from "node:path";
 import { expect, it } from "@effect/vitest";
-import { Deferred, Effect, Queue } from "effect";
+import { Deferred, Effect, Queue, Random } from "effect";
 import { TestClock } from "effect/testing";
 import type { ToolName } from "@arroxy/engine/values";
 import { type Build, encodeList, type Manifest } from "@arroxy/manifest/manifest";
@@ -154,7 +154,7 @@ const build = (url: string, a: { bytes: Uint8Array; sha256: string }): Build => 
 // reports it emits queued, and `wanted` and the core's stamp time as the
 // test sets them, allowed to download what no step waits for.
 // `host`: the one host the built-in list names, which newer lists come from.
-const setup = (list: Manifest, options: { host?: string; data?: string } = {}) =>
+const setup = (list: Manifest, options: { host?: string; data?: string} = {}) =>
   Effect.gen(function* () {
     const { data: given, host, ...more } = options;
     const data =
@@ -171,6 +171,14 @@ const setup = (list: Manifest, options: { host?: string; data?: string } = {}) =
     const clock = { stamp: 0 };
     const route: { now: Route } = { now: { _tag: "direct" } };
     const folder = path.join(data, "tools");
+    const served = servedRoute(
+      makeRoutes((k) => Queue.offer(keyQueue, k)),
+      LOOPBACK,
+      Effect.sync(() => route.now),
+    );
+    // Each look for a list, and each download, as it asks whether the route
+    // answers, before any request goes out.
+    const looks = { n: 0 };
     const tools = makeTools(
       {
         folder,
@@ -180,11 +188,14 @@ const setup = (list: Manifest, options: { host?: string; data?: string } = {}) =
         ...more,
       },
       {
-        route: servedRoute(
-          makeRoutes((k) => Queue.offer(keyQueue, k)),
-          LOOPBACK,
-          Effect.sync(() => route.now),
-        ),
+        route: {
+          ...served,
+          gate: (urls, at) =>
+            Effect.suspend(() => {
+              looks.n++;
+              return served.gate(urls, at);
+            }),
+        },
         wanted: () => Effect.succeed(want.yes),
         stamp: Effect.sync(() => clock.stamp),
         onKey: (k) => Queue.offer(keyQueue, k),
@@ -213,6 +224,7 @@ const setup = (list: Manifest, options: { host?: string; data?: string } = {}) =
       clock,
       refusedChanges,
       route,
+      looks,
     };
   });
 
@@ -350,9 +362,81 @@ it.effect(
       on(c, signed({ ...listOf(9, []), hosts: [c] }));
       expect(yield* tools.refreshList).toBe("newer");
       expect(srv.seen.slice(from).map((r) => r.path)).toEqual([
-        "/c/manifest.json",
         "/c/manifest.json.sig",
+        "/c/manifest.json",
       ]);
+      // Unchanged, it costs the host its signature alone.
+      const after = srv.seen.length;
+      expect(yield* tools.refreshList).toBe("same");
+      expect(srv.seen.slice(after).map((r) => r.path)).toEqual(["/c/manifest.json.sig"]);
+    }),
+);
+
+it.effect(
+  "looks for a newer list at start and then about every hour, never evenly, telling of a refused one once",
+  () =>
+    Effect.gen(function* () {
+      const srv = yield* server;
+      const t = yield* setup(listOf(5, []), { host: srv.url });
+      yield* startServing(srv, t, listOf(5, []));
+      expect(t.looks.n).toBe(1);
+      const bad = signed({ ...listOf(6, []), hosts: [srv.url] }, generateKeys().privateKey);
+      srv.routes.set("/manifest.json", serve(bad.list));
+      srv.routes.set("/manifest.json.sig", serve(bad.signature));
+      const waits: Array<number> = [];
+      const told: Array<unknown> = [];
+      for (let look = 2; look <= 6; look++) {
+        let minutes = 0;
+        for (; t.looks.n < look; minutes++) yield* TestClock.adjust("1 minute");
+        yield* Queue.take(t.changes); // the look ended
+        waits.push(minutes);
+        told.push(yield* t.tools.notices);
+      }
+      expect(Math.min(...waits)).toBeGreaterThanOrEqual(54);
+      expect(Math.max(...waits)).toBeLessThanOrEqual(66);
+      expect(new Set(waits).size).toBeGreaterThan(1);
+      expect(told[0]).toMatchObject([{ code: "manifest_rejected" }]);
+      for (const notices of told) expect(notices).toEqual(told[0]);
+      publishList(srv, listOf(6, []));
+      yield* TestClock.adjust("66 minutes");
+      yield* Queue.take(t.changes);
+      expect(yield* t.tools.notices).toEqual([]);
+    }).pipe(Random.withSeed("looks")),
+);
+
+it.effect(
+  "asked to look for a newer list, looks at once, one look for however many ask within ten minutes, or a minute when no host answered",
+  () =>
+    Effect.gen(function* () {
+      const srv = yield* server;
+      const t = yield* setup(listOf(5, []), { host: srv.url });
+      yield* startServing(srv, t, listOf(5, []));
+      const ask = Effect.forEach(Array.from({ length: 200 }), () => t.tools.lookForNewerTools, {
+        concurrency: "unbounded",
+        discard: true,
+      });
+      yield* ask; // within ten minutes of the start's own look
+      yield* TestClock.adjust("10 minutes");
+      expect(t.looks.n).toBe(1);
+      publishList(srv, { ...listOf(6, []), refused: ["example\\.org/drm/"] });
+      yield* ask;
+      while (!t.tools.refuses("https://example.org/drm/1")) yield* Queue.take(t.changes);
+      expect(t.looks.n).toBe(2);
+      yield* TestClock.adjust("9 minutes");
+      yield* ask;
+      expect(t.looks.n).toBe(2);
+      // After a look no host answered, a minute is enough.
+      yield* TestClock.adjust("1 minute");
+      srv.routes.set("/manifest.json.sig", (_, res) => void res.writeHead(503).end());
+      expect(yield* t.tools.refreshList).toBe("unreachable");
+      publishList(srv, listOf(7, []));
+      yield* TestClock.adjust("59 seconds");
+      yield* ask;
+      expect(t.looks.n).toBe(3);
+      yield* TestClock.adjust("1 second");
+      yield* ask;
+      while (t.tools.refuses("https://example.org/drm/1")) yield* Queue.take(t.changes);
+      expect(t.looks.n).toBe(4);
     }),
 );
 
