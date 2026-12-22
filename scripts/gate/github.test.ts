@@ -56,6 +56,53 @@ describe("the gate on GitHub", () => {
     expect(new URL(fake.calls[0]?.url ?? "").searchParams.get("event")).toBe("workflow_dispatch");
   });
 
+  // Hand-written, modeled on GitHub's own answers for a run of release.yml
+  // whose macOS job it cancelled after 15 minutes without a runner.
+  const NO_RUNNER =
+    "The job was not acquired by Runner of type hosted even after multiple attempts";
+  const ran = { conclusion: "success", runner_id: 7, steps: [{}] };
+  const waited = { conclusion: "cancelled", runner_id: 0, steps: [] };
+  it.each([
+    ["gave one job no runner while the rest passed", {}, NO_RUNNER, ["build (macos)"]],
+    ["gave one job no runner while another failed", { linux: "failure" }, NO_RUNNER, []],
+    ["gave one job no runner while another was cancelled", { linux: "cancelled" }, NO_RUNNER, []],
+    ["had cancelled by someone before a runner came", {}, "The run was canceled by @o.", []],
+    ["cancelled on its runner", { mac: { runner_id: 9 } }, NO_RUNNER, []],
+    ["cancelled after a step", { mac: { steps: [{}] } }, NO_RUNNER, []],
+    ["stopped at a job's time limit", { mac: { conclusion: "timed_out" } }, NO_RUNNER, []],
+  ])(
+    "names the jobs that got no runner only when nothing else kept the run from passing: a run GitHub %s",
+    async (_, { linux = "success", mac = {} }: { linux?: string; mac?: object }, said, names) => {
+      const jobs = [
+        { id: 1, name: "draft", ...ran },
+        { id: 2, name: "build (linux)", ...ran, conclusion: linux },
+        { id: 3, name: "build (macos)", ...waited, ...mac },
+        { id: 4, name: "sums", conclusion: "skipped", runner_id: null, steps: [] },
+      ];
+      const get = (async (url: string) => {
+        const { pathname } = new URL(url);
+        if (pathname === "/repos/o/r/actions/runs/50/jobs")
+          return Response.json({ total_count: jobs.length, jobs });
+        if (pathname === "/repos/o/r/check-runs/3/annotations")
+          return Response.json([
+            { annotation_level: "failure", message: said },
+            { annotation_level: "notice", message: "Due to capacity constraints, …" },
+          ]);
+        return Response.json({ message: "Not Found" }, { status: 404 });
+      }) as typeof fetch;
+      expect(await gateGitHub("o/r", "t", get).gotNoRunner(50)).toEqual(names);
+    },
+  );
+
+  it("refuses to judge a run by part of its jobs", async () => {
+    const get = (async () =>
+      Response.json({
+        total_count: 2,
+        jobs: [{ id: 3, name: "build", ...waited }],
+      })) as typeof fetch;
+    await expect(gateGitHub("o/r", "t", get).gotNoRunner(50)).rejects.toThrow(/1 of run 50's 2/);
+  });
+
   it.each([
     ["a commit GitHub has", 200, true],
     ["a commit it lacks, answered 404", 404, false],

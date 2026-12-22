@@ -24,6 +24,20 @@ export interface GitHubRun {
   readonly created_at: string;
 }
 
+/** A job of a run, as GitHub's API reports it. */
+interface GitHubJob {
+  /** Its check run's id too. */
+  readonly id: number;
+  readonly name: string;
+  readonly conclusion: string | null;
+  /** 0 or null for a job no runner took. */
+  readonly runner_id: number | null;
+  readonly steps: ReadonlyArray<unknown>;
+}
+
+/** GitHub's annotation on a job it cancelled itself, after no runner took it. */
+const NOT_ACQUIRED = /was not acquired by Runner/;
+
 /** What the gate asks of GitHub.  Each call throws on any answer but the one it reads. */
 export interface GateGitHub {
   /**
@@ -34,6 +48,13 @@ export interface GateGitHub {
    */
   readonly dispatch: (inputs: Readonly<Record<string, string>>) => Promise<number>;
   readonly run: (id: number) => Promise<GitHubRun>;
+  /**
+   * The jobs of ended run `id` that GitHub cancelled because it found no
+   * runner for them, when nothing else kept the run from passing: every
+   * other job passed, or was skipped.  None otherwise, so a failure, a
+   * time limit or someone's cancel anywhere in the run answers none.
+   */
+  readonly gotNoRunner: (id: number) => Promise<ReadonlyArray<string>>;
   /** Whether the repository has commit `sha`, on any branch. */
   readonly has: (sha: string) => Promise<boolean>;
   /** The dispatches of `release.yml` that haven't ended. */
@@ -143,6 +164,24 @@ export const gateGitHub = (repo: string, token: string, get: typeof fetch = fetc
       return workflow_run_id;
     },
     run: (id) => call<GitHubRun>(`/actions/runs/${id}`),
+    gotNoRunner: async (id) => {
+      const { total_count, jobs } = await call<{
+        total_count: number;
+        jobs: ReadonlyArray<GitHubJob>;
+      }>(`/actions/runs/${id}/jobs?per_page=100`);
+      if (jobs.length !== total_count)
+        throw new Error(`GitHub listed ${jobs.length} of run ${id}'s ${total_count} jobs`);
+      const stopped = jobs.filter((j) => j.conclusion !== "success" && j.conclusion !== "skipped");
+      for (const j of stopped) {
+        if (j.conclusion !== "cancelled" || (j.runner_id ?? 0) !== 0 || j.steps.length > 0)
+          return [];
+        const said = await call<ReadonlyArray<{ readonly message: string | null }>>(
+          `/check-runs/${j.id}/annotations`,
+        );
+        if (!said.some((a) => NOT_ACQUIRED.test(a.message ?? ""))) return [];
+      }
+      return stopped.map((j) => j.name);
+    },
     has: async (sha) => {
       try {
         await call(`/commits/${sha}`);
@@ -186,9 +225,15 @@ export const gateGitHubOf = (cwd: string): GateGitHub => {
  * strict rule (only `success` is green), as a row of the record names it:
  * its id stands for Forgejo's run number.  A run past its first attempt
  * is red once it ends, as a Forgejo job run twice is (`judge.ts`); until
- * then it is going, since it may still write to its draft.
+ * then it is going, since it may still write to its draft.  One that ended
+ * without success only because jobs `noRunner` got no runner
+ * (`gotNoRunner`) gives no verdict and is passed over.
  */
-export const judgeGitHub = (run: GitHubRun, commit: string): Judged<GateRun> => {
+export const judgeGitHub = (
+  run: GitHubRun,
+  commit: string,
+  noRunner: ReadonlyArray<string>,
+): Judged<GateRun> => {
   const ended = run.status === "completed";
   const status = ended ? (run.conclusion ?? "unknown") : run.status;
   return {
@@ -211,6 +256,11 @@ export const judgeGitHub = (run: GitHubRun, commit: string): Judged<GateRun> => 
         ? { verdict: "red", why: `GitHub ran it ${run.run_attempt} times (re-run)` }
         : status === "success"
           ? { verdict: "green", why: `GitHub: ${status}` }
-          : { verdict: "red", why: `GitHub: ${status}` }),
+          : noRunner.length > 0
+            ? {
+                verdict: "passed_over",
+                why: `GitHub: ${status}, as it found no runner for ${noRunner.join(", ")}; no other job failed`,
+              }
+            : { verdict: "red", why: `GitHub: ${status}` }),
   };
 };

@@ -46,14 +46,15 @@ import type { Judged } from "./judge.ts";
 export type Phase = "started" | "ended" | "final";
 
 /**
- * A row's verdict: `green` or `red`; `passed_over` for a `queue` run that
- * tested nothing; `read` for Stryker's report, never gated; `none_older`
- * where nothing older exists to test; `known_issue` for a real-site failure
- * the maintainer ships with; `not_provable` for what a dry run can't test
- * and release day does (the Flatpak's update, since a keyless dry run's
- * bundle names no origin repository, and a Mac bundle's update from the app,
- * since a keyless dry run's is unsigned); `dispatched` for a run the gate started,
- * judged in its own `ci/` row; `skipped` for what a dry run left out, which
+ * A row's verdict: `green` or `red`; `passed_over` for a run that
+ * gives no verdict (`judge.ts`, `github.ts`); `read` for Stryker's report,
+ * never gated; `none_older` where nothing older exists to test;
+ * `known_issue` for a real-site failure the maintainer ships with;
+ * `not_provable` for what a dry run can't test and release day does (the
+ * Flatpak's update, since a keyless dry run's bundle names no origin
+ * repository, and a Mac bundle's update from the app, since a keyless dry
+ * run's is unsigned); `dispatched` for a run the gate started, judged in
+ * its own `ci/` row; `skipped` for what a dry run left out, which
  * never passes.  A started row has none (`-`).
  */
 export type Verdict =
@@ -360,7 +361,8 @@ const PARENT = "parent: ";
  * runs still going.  `judged` are the counted runs of the candidate and the
  * gate's release builds of its parent (`judge.ts`); each run that ended
  * gets one row, and one more, `…/rerun`, when it is judged red after its
- * row said otherwise: a job re-run after the gate read it.
+ * row said otherwise: a job re-run after the gate read it.  Until that
+ * re-run ends, its run is going again.
  */
 export const sweepRows = (
   record: Record,
@@ -374,7 +376,7 @@ export const sweepRows = (
     const key = ciKey(j.run.workflow_id, j.run.index_in_repo);
     const was = has.get(key);
     if (j.verdict === "going") {
-      if (was === undefined) going.push(key);
+      if (was?.verdict !== "red" && !has.has(`${key}/rerun`)) going.push(key);
       continue;
     }
     const verdict: Verdict = j.verdict;
@@ -471,7 +473,7 @@ export const standing = (
       .map((r) => ({ key: r.key, state: "red" }));
   const goingRuns = (workflow: string): ReadonlyArray<Item> =>
     [...running]
-      .filter((k) => k.startsWith(`ci/${workflow}-`) && !ended.has(k))
+      .filter((k) => k.startsWith(`ci/${workflow}-`))
       .map((key) => ({ key, state: "going" }));
   const installed = (packages ?? []).filter((p) => p.install.by !== "updater");
   const perPackage = (step: string, items: (p: PackageRow) => ReadonlyArray<Item>) =>

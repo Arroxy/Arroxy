@@ -34,7 +34,10 @@
 //                         release's are built on GitHub, the
 //                         candidate naming the shipping feed (no --feed),
 //                         whose draft `v<version>` keeps the files a
-//                         release publishes; a dry run's on Forgejo.
+//                         release publishes; a dry run's on Forgejo.  A
+//                         build GitHub found no runner for, with no other
+//                         job failed, doesn't count: the next `build`
+//                         starts a new run in its place.
 //                         Neither it nor step7 starts a run while one of
 //                         that workflow that no record names is going.
 //                         `--without-mac`, on a dry run only and before its
@@ -465,6 +468,22 @@ const dispatchedRun = (r: Record, label: string): number | undefined => {
   return row === undefined ? undefined : Number(row.run);
 };
 
+/**
+ * The dispatch label of try `n` of a release build, from 1: a build has a
+ * second try only when its first was passed over.
+ */
+const tryLabel = (label: string, n: number) => (n === 1 ? label : `${label}-${n}`);
+
+/** The runs of release build `label` the record names, one per try, oldest first. */
+const triesOf = (r: Record, label: string): ReadonlyArray<number> => {
+  const runs: Array<number> = [];
+  for (;;) {
+    const run = dispatchedRun(r, tryLabel(label, runs.length + 1));
+    if (run === undefined) return runs;
+    runs.push(run);
+  }
+};
+
 /** Workflows the gate starts and no one else should; `check.yml` is anyone's. */
 const GATE_ONLY: ReadonlySet<string> = new Set([RELEASE_WORKFLOW, MUTANTS]);
 
@@ -675,7 +694,7 @@ interface BuildDraft {
   /** Puts its files in `folder`, unless it is gone and a download already put them there. */
   readonly download: (folder: string) => Promise<void>;
   /**
-   * Once its row is recorded, or its run ended red: deletes it whole,
+   * Once its row is recorded, or its run ended red or passed over: deletes it whole,
    * unless it is a release's and `green`, when only the files for the gate
    * go, which `folder`'s `SHA256SUMS-gate` lists, so it holds what
    * `publish-check` passes.  Does nothing when that is done.
@@ -749,16 +768,14 @@ const buildHost = (reach: Reach, header: Header): BuildHost => {
       runs: [],
       judged: await Promise.all(
         (["candidate", "parent"] as const).flatMap((label) => {
-          const id = dispatchedRun(r, `release-${label}`);
           const sha = label === "candidate" ? builtAt(r.header) : r.header.parent;
-          return id === undefined
-            ? []
-            : [
-                reach
-                  .github()
-                  .run(id)
-                  .then((run) => judgeGitHub(run, sha)),
-              ];
+          // Each try, since someone may re-run one that was passed over.
+          return triesOf(r, `release-${label}`).map(async (id) => {
+            const g = reach.github();
+            const run = await g.run(id);
+            const failed = run.status === "completed" && run.conclusion !== "success";
+            return judgeGitHub(run, sha, failed ? await g.gotNoRunner(id) : []);
+          });
         }),
       ),
     }),
@@ -1395,34 +1412,49 @@ export const commands: globalThis.Record<
       const done = current(c).rows.find((row) => row.key === key);
       if (done !== undefined) {
         // A command that stopped between the row and the drop left the draft.
-        const recorded = dispatchedRun(current(c), label);
+        const recorded = triesOf(current(c), label).at(-1);
         if (recorded !== undefined)
           await (await host.draft(recorded, b.inputs)).drop(folder, done.verdict === "green");
         continue;
       }
-      const run = await ensureRun(
-        c,
-        current(c),
-        label,
-        RELEASE_WORKFLOW,
-        b.sha,
-        b.inputs,
-        host.starter(b.sha, b.inputs),
-      );
+      const start = (n: number) =>
+        ensureRun(
+          c,
+          current(c),
+          tryLabel(label, n),
+          RELEASE_WORKFLOW,
+          b.sha,
+          b.inputs,
+          host.starter(b.sha, b.inputs),
+        );
+      const tries = Math.max(1, triesOf(current(c), label).length);
+      const run = await start(tries);
       if (run.started) {
         console.log(
           `${key}: release build ${run.number} started; run pnpm gate build again once it ends`,
         );
         continue;
       }
-      await sweep(c, reach, current(c));
+      const going = await sweep(c, reach, current(c));
       const r = current(c);
-      const judged = r.rows.find((row) => row.key === ciKey(RELEASE_WORKFLOW, run.number));
-      if (judged === undefined) {
+      const ci = ciKey(RELEASE_WORKFLOW, run.number);
+      // What a re-run ended as is the run's last word.
+      const judged =
+        r.rows.find((row) => row.key === `${ci}/rerun`) ?? r.rows.find((row) => row.key === ci);
+      if (judged === undefined || going.has(ci)) {
         console.log(`${key}: release build ${run.number} is still going`);
         continue;
       }
       const draft = await host.draft(run.number, b.inputs);
+      if (judged.verdict === "passed_over") {
+        // The next try makes the draft itself, and refuses one already there.
+        await draft.drop(folder, false);
+        const next = await start(tries + 1);
+        console.log(
+          `${key}: release build ${run.number} doesn't count (${judged.note}); release build ${next.number} started in its place; run pnpm gate build again once it ends`,
+        );
+        continue;
+      }
       if (judged.verdict !== "green") {
         await draft.drop(folder, false);
         console.log(`${key}: release build ${run.number} is red, and so is the candidate`);

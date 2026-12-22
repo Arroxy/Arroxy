@@ -75,8 +75,8 @@ export interface Judged<R extends Run = Run> {
   /** The systems its jobs ran on, in `SYSTEM_OF_RUNNER`'s order. */
   readonly systems: ReadonlyArray<System>;
   /**
-   * `going` until it ends; `passed_over` for a `queue` run that tested
-   * nothing; then `green` or `red`.  `why` is the row's note.
+   * `going` until it ends; `passed_over` for a run that gives no
+   * verdict; then `green` or `red`.  `why` is the row's note.
    */
   readonly verdict: "going" | "passed_over" | "green" | "red";
   readonly why: string;

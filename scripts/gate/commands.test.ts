@@ -164,6 +164,8 @@ type Fake = ReturnType<typeof fakeForgejo>;
 const fakeGitHub = () => {
   let next = 1000;
   const runs: Array<{ run: GitHubRun; inputs: Readonly<globalThis.Record<string, string>> }> = [];
+  /** The jobs GitHub found no runner for, by run. */
+  const noRunner = new Map<number, ReadonlyArray<string>>();
   const releases: Array<Release & { files: Map<string, Asset & { text: string }> }> = [];
   const hooks: { onRemove: (name: string) => void; onDrop: (tag: string) => void } = {
     onRemove: () => {},
@@ -216,6 +218,9 @@ const fakeGitHub = () => {
     dispatch: async (inputs) => {
       const problem = publicInputsProblem(inputs);
       if (problem !== undefined) throw new Error(problem);
+      // As the run's own draft job would, for a version with a draft.
+      if (releases.some((r) => r.tag === `v${inputs["version"]}`))
+        throw new Error(`v${inputs["version"]} has a draft`);
       return add(inputs);
     },
     run: async (id) => {
@@ -223,6 +228,7 @@ const fakeGitHub = () => {
       if (r === undefined) throw new Error(`no run ${id}`);
       return r.run;
     },
+    gotNoRunner: async (id) => noRunner.get(id) ?? [],
     has: async () => true,
     going: async () => runs.map((r) => r.run).filter((r) => r.status !== "completed"),
     releases: host,
@@ -233,8 +239,9 @@ const fakeGitHub = () => {
     add,
     runs: () => runs,
     releases: () => releases,
-    end: (id: number, conclusion: string, attempt = 1) => {
+    end: (id: number, conclusion: string, attempt = 1, without: ReadonlyArray<string> = []) => {
       const r = runs.find((x) => x.run.id === id);
+      noRunner.set(id, without);
       if (r !== undefined)
         r.run = { ...r.run, status: "completed", conclusion, run_attempt: attempt };
     },
@@ -698,6 +705,57 @@ describe("a release's candidate, built on GitHub", () => {
       expect(gh.releases()).toEqual([]);
     },
   );
+
+  it("a release build GitHub gave no runner is built again as a new run, as often as that happens, each on record, and a re-run of an earlier one is red", async () => {
+    const { fake, gh } = await built();
+    const first = gh.runs()[0]?.run.id ?? 0;
+    gh.end(first, "failure", 1, ["build (macos-15)"]);
+    await gate("status", fake, { github: gh });
+    await gate("build", fake, { github: gh });
+    const second = gh.runs()[2]?.run.id ?? 0;
+    expect(gh.runs()[2]?.inputs).toEqual(gh.runs()[0]?.inputs);
+    expect(rowsOf().find((r) => r.key === `ci/release-${first}`)).toMatchObject({
+      verdict: "passed_over",
+      note: expect.stringMatching(/no runner for build \(macos-15\)/),
+    });
+    await gate("build", fake, { github: gh });
+    expect(gh.runs()).toHaveLength(3);
+    gh.draft("v0.8.0", buildFiles());
+    gh.end(second, "failure", 1, ["build (macos-15)"]);
+    await gate("build", fake, { github: gh });
+    const third = gh.runs()[3]?.run.id ?? 0;
+    gh.end(third, "success");
+    gh.draft("v0.8.0", buildFiles());
+    await gate("build", fake, { github: gh });
+    expect(rowsOf().find((r) => r.key === "build/candidate")).toMatchObject({
+      run: String(third),
+      verdict: "green",
+    });
+    expect(rowsOf().filter((r) => r.verdict === "red")).toEqual([]);
+    gh.end(first, "success", 2);
+    await gate("status", fake, { github: gh });
+    expect(rowsOf().filter((r) => r.verdict === "red")).toMatchObject([
+      { key: `ci/release-${first}/rerun` },
+    ]);
+  });
+
+  it("a release build GitHub gave no runner that someone re-runs gets no new run: it is going until the re-run ends, then red", async () => {
+    const { fake, gh } = await built();
+    const first = gh.runs()[0];
+    if (first === undefined) throw new Error("the build should start");
+    gh.end(first.run.id, "failure", 1, ["build (macos-15)"]);
+    await gate("status", fake, { github: gh });
+    first.run = { ...first.run, status: "in_progress", conclusion: null, run_attempt: 2 };
+    await gate("build", fake, { github: gh });
+    expect(gh.releases().map((r) => r.tag)).toContain("v0.8.0");
+    await expect(gate("close", fake, { github: gh })).rejects.toThrow(/runs going/);
+    gh.end(first.run.id, "success", 2);
+    await gate("build", fake, { github: gh });
+    expect(gh.runs()).toHaveLength(2);
+    expect(rowsOf().filter((r) => r.verdict === "red")).toMatchObject([
+      { key: `ci/release-${first.run.id}/rerun` },
+    ]);
+  });
 
   it("a release build still going, re-run or not, is recorded neither built nor red", async () => {
     create(c, RELEASE);
