@@ -30,6 +30,7 @@ import type { ElectronBlocker } from "@ghostery/adblocker-electron";
 import type { App, Session, WebContents, WebFrameMain } from "electron";
 import { fileURLToPath } from "node:url";
 import { workersSpeak } from "./workerLanguage.ts";
+import { type AskedFrame, frameAnswers } from "./frameAnswers.ts";
 import {
   type Connection,
   type Container,
@@ -37,6 +38,7 @@ import {
   type EnvironmentValues,
   type Hint,
   hintValue,
+  hintFeatures,
   networkFor,
   networkHints,
   secure,
@@ -171,7 +173,7 @@ const connectionStaleMs = 5_000;
 const connectionWaitMs = 2_000;
 
 // How long a request waits for a frame to say what it knows; a frame whose
-// own thread is blocked on that request never does.
+// own thread is blocked on that request never does (frameAnswers.ts).
 const frameWaitMs = 250;
 
 /**
@@ -298,12 +300,12 @@ export const chromiumLook = (app: App): ((ses: Session, around: Surroundings) =>
       return out;
     };
 
-    // What only a frame can say, which its requests wait for: what its page
-    // lets its element say of it, and which hints its policy enables for a
-    // destination.  The script runs in the frame's own world, where the page
-    // could see its calls; a frame whose thread waits for this very request
-    // (a synchronous one) never answers, so a request waits `frameWaitMs` at
-    // most and goes out without the frame's hints.
+    // What only a frame's parent can say, which the frame's navigation waits
+    // for: what its page lets its element say of it.  The script runs in the
+    // parent's own world, where the page could see its calls; a parent whose
+    // thread waits on a request of its own never answers, so the navigation
+    // waits `frameWaitMs` at most.  What a frame's own policy enables is
+    // `answers`'.
     const inFrame = <T>(frame: WebFrameMain, script: string): Promise<T | undefined> => {
       let timer: ReturnType<typeof setTimeout> | undefined;
       const late = new Promise<undefined>((r) => (timer = setTimeout(r, frameWaitMs, undefined)));
@@ -311,28 +313,26 @@ export const chromiumLook = (app: App): ((ses: Session, around: Surroundings) =>
         .catch(() => undefined)
         .finally(() => clearTimeout(timer));
     };
-    // What a frame enables is kept until any navigation, which may give a
-    // frame another document at the same address, and an answer that failed
-    // is kept for a second only, so a frame that was busy is asked again.
-    const known = new Map<string, Promise<Set<string> | undefined>>();
-    const enabledIn = (frame: WebFrameMain, features: ReadonlyArray<string>, to: string) => {
-      const id = `${frame.processId}:${frame.routingId}:${frame.url}:${to}:${features.join()}`;
-      let answer = known.get(id);
-      if (answer === undefined) {
-        answer = inFrame<Array<string>>(
-          frame,
-          `${JSON.stringify(features)}.filter((f) => document.featurePolicy.allowsFeature(f, ${JSON.stringify(to)}))`,
-        ).then((enabled) => (enabled === undefined ? undefined : new Set(enabled)));
-        known.set(id, answer);
-        void answer.then((a) => {
-          if (a === undefined) setTimeout(() => known.delete(id), 1000).unref();
-        });
-        for (const k of known.keys()) {
-          if (known.size <= 256) break;
-          known.delete(k);
-        }
-      }
-      return answer;
+    // What each frame's document enables, asked as it commits.
+    const answers = frameAnswers(hintFeatures, frameWaitMs);
+    const asked = (frame: WebFrameMain): AskedFrame => ({
+      node: frame.frameTreeNodeId,
+      url: frame.url,
+      run: (script) => frame.executeJavaScript(script),
+    });
+    const heard = new WeakSet<WebContents>();
+    const hearCommits = (wc: WebContents) => {
+      if (heard.has(wc)) return;
+      heard.add(wc);
+      wc.on("did-frame-navigate", (_e, url, _code, _text, isMain, processId, routingId) => {
+        // Asked only where its requests may need it: a page script could
+        // see the call, which stock Chromium never makes.
+        if (isMain || !secure(url) || hints.asked(wc.getURL()).length === 0) return;
+        const frame = wc.mainFrame.framesInSubtree.find(
+          (f) => f.processId === processId && f.routingId === routingId,
+        );
+        if (frame !== undefined) answers.committed(asked(frame));
+      });
     };
     // The element a frame is in, read for each navigation: the parent's, found
     // by the frame's place among the parent's frames.  An iframe inside a
@@ -376,11 +376,10 @@ export const chromiumLook = (app: App): ((ses: Session, around: Surroundings) =>
           initiator: d.initiatorOrigin,
           mainFrame: d.frame?.parent === null,
         };
-        const navigation = d.resourceType === "mainFrame" || d.resourceType === "subFrame";
-        if (navigation) known.clear();
         // Besides what the page asked, a request of a frame or from one needs
         // what the frame says.
         const frame = d.frame ?? undefined;
+        if (d.webContents !== undefined) hearCommits(d.webContents);
         const features = hints.asked(request.top);
         const said: Promise<Partial<Parameters<typeof hints.forRequest>[0]>> =
           frame === undefined || frame.parent === null || features.length === 0 || !secure(d.url)
@@ -388,9 +387,9 @@ export const chromiumLook = (app: App): ((ses: Session, around: Surroundings) =>
             : d.resourceType === "subFrame"
               ? containerOf(frame).then((container) => ({ container }))
               : request.carriesHints
-                ? enabledIn(frame, features, new URL(d.url).origin).then((enabled) => ({
-                    frame: enabled ?? new Set<string>(),
-                  }))
+                ? answers
+                    .enabled(asked(frame), features, new URL(d.url).origin)
+                    .then((enabled) => ({ frame: enabled ?? new Set<string>() }))
                 : Promise.resolve({});
         void said
           .then((more) => hints.forRequest({ ...request, ...more }))

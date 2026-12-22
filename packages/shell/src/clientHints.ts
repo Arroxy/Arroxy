@@ -265,6 +265,11 @@ const allows = (policy: Policy | undefined, feature: string, origin: string, pag
 
 const featureOf = (hint: Hint) => `ch-${hint.replace(/^sec-ch-/, "")}`;
 
+/** The policy features of every hint a site may ask for, as `asked` names them. */
+export const hintFeatures: ReadonlyArray<string> = [
+  ...new Set([...known].map((h) => featureOf(h as Hint))),
+];
+
 /**
  * What a frame's element says of the frame: its `allow` attribute (`null`
  * with none), its resolved `src`, and the origin of the document the element
