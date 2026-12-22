@@ -3,7 +3,9 @@
 // artifact handlers (routers/api/actions/artifactsv4.go): it takes only
 // the job's own run, appends each upload in order, refuses a finalize whose
 // SHA-256 doesn't match what it received, and serves a finalized artifact
-// from a signed address.
+// from a signed address.  With `github` it answers as GitHub's does instead: in
+// snake_case, as its own client reads (actions/toolkit, `packages/artifact`),
+// and it takes an upload only as an Azure blob's blocks.
 
 import { createHash } from "node:crypto";
 import * as http from "node:http";
@@ -17,10 +19,11 @@ afterEach(() => {
 
 // The run's artifacts, by name, as the server finalized them, and how many
 // it was asked to create.
-export const forgejo = async (run: string) => {
+export const forgejo = async (run: string, { github = false } = {}) => {
   const artifacts = new Map<string, Buffer>();
   const state = { url: "", artifacts, created: 0 };
   const pending = new Map<string, Array<Buffer>>();
+  const blocks = new Map<string, Buffer>();
   const server = http.createServer((req, res) => {
     const chunks: Array<Buffer> = [];
     req.on("data", (c: Buffer) => chunks.push(c));
@@ -30,7 +33,24 @@ export const forgejo = async (run: string) => {
       const fail = (status: number) => res.writeHead(status).end();
       if (method === "UploadArtifact") {
         const parts = pending.get(url.searchParams.get("artifactName") ?? "");
-        if (parts === undefined || url.searchParams.get("comp") !== "appendBlock") return fail(404);
+        // As Azure's Put Block and Put Block List take a blob, for a GitHub run.
+        const comp = url.searchParams.get("comp");
+        if (parts !== undefined && github && comp === "block") {
+          blocks.set(url.searchParams.get("blockid") ?? "", Buffer.concat(chunks));
+          return res.writeHead(201).end();
+        }
+        if (parts !== undefined && github && comp === "blocklist") {
+          const ids = [
+            ...Buffer.concat(chunks)
+              .toString()
+              .matchAll(/<Latest>([^<]+)<\/Latest>/g),
+          ];
+          const listed = ids.map(([, id]) => blocks.get(id ?? ""));
+          if (listed.some((b) => b === undefined)) return fail(400);
+          parts.push(...(listed as Array<Buffer>));
+          return res.writeHead(201).end();
+        }
+        if (parts === undefined || github || comp !== "appendBlock") return fail(404);
         parts.push(Buffer.concat(chunks));
         return res.writeHead(201).end('"appended"');
       }
@@ -41,12 +61,12 @@ export const forgejo = async (run: string) => {
       }
       if (req.headers.authorization !== `Bearer ${token(run)}`) return fail(401);
       const body = JSON.parse(Buffer.concat(chunks).toString()) as {
-        readonly workflowRunBackendId: string;
+        readonly workflow_run_backend_id: string;
         readonly name: string;
         readonly hash?: string;
         readonly size?: string;
       };
-      if (body.workflowRunBackendId !== run) return fail(400);
+      if (body.workflow_run_backend_id !== run) return fail(400);
       if (method === "CreateArtifact") {
         state.created++;
         pending.set(body.name, []);
@@ -54,7 +74,8 @@ export const forgejo = async (run: string) => {
         return res.end(
           JSON.stringify({
             ok: true,
-            signedUploadUrl: `http://127.0.0.1:${address.port}/twirp/x/UploadArtifact?sig=s&artifactName=${encodeURIComponent(body.name)}`,
+            [github ? "signed_upload_url" : "signedUploadUrl"]:
+              `http://127.0.0.1:${address.port}/twirp/x/UploadArtifact?sig=s&artifactName=${encodeURIComponent(body.name)}`,
           }),
         );
       }
@@ -70,7 +91,8 @@ export const forgejo = async (run: string) => {
         const address = server.address() as AddressInfo;
         return res.end(
           JSON.stringify({
-            signedUrl: `http://127.0.0.1:${address.port}/twirp/x/DownloadArtifact?sig=s&artifactName=${encodeURIComponent(body.name)}`,
+            [github ? "signed_url" : "signedUrl"]:
+              `http://127.0.0.1:${address.port}/twirp/x/DownloadArtifact?sig=s&artifactName=${encodeURIComponent(body.name)}`,
           }),
         );
       }

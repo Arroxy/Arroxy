@@ -108,6 +108,10 @@ export interface Manifest {
   // ever adds a place to the one before it (`droppedPlaces`), so a newer list
   // can only make a core ask where it didn't, never send where it asked.
   readonly consentRegions: ReadonlyArray<string>;
+  // Versions taken back, as `<tool>@<version>`: no later list names one until
+  // it is restored (`scripts/tools/publish.ts`).  Kept here, signed, so what
+  // publishes the next list needs no other record of them; cores ignore it.
+  readonly withdrawn?: ReadonlyArray<string>;
 }
 
 export const DIR = "${dir}";
@@ -265,11 +269,26 @@ export const decodeList = (bytes: Uint8Array): Decoded => {
   const consentRegions = Array.isArray(v["consentRegions"])
     ? [...new Set(v["consentRegions"].filter(isRegion))]
     : [];
+  const withdrawn = Array.isArray(v["withdrawn"]) ? v["withdrawn"].filter(isWithdrawal) : [];
   return {
     _tag: "ok",
-    list: { format: 1, sequence, expires, hosts, tools, refused, orders, consentRegions },
+    list: {
+      format: 1,
+      sequence,
+      expires,
+      hosts,
+      tools,
+      refused,
+      orders,
+      consentRegions,
+      ...(withdrawn.length === 0 ? {} : { withdrawn }),
+    },
   };
 };
+
+/** A version taken back as a list names it: `<tool>@<version>`. */
+export const isWithdrawal = (w: unknown): w is string =>
+  typeof w === "string" && w.split("@").length === 2 && w.split("@").every(isFolderName);
 
 /** A consent region as a list names it: two capital letters. */
 export const isRegion = (r: unknown): r is string => typeof r === "string" && /^[A-Z]{2}$/.test(r);
@@ -353,6 +372,12 @@ export const newestTwo = (
       ];
     }),
   );
+
+/** Every version `tool` lists, whoever may run it, in no order. */
+export const everyVersion = (tool: Tool): ReadonlyArray<Version> => [
+  ...tool.versions,
+  ...(tool.gated ?? []),
+];
 
 // Whether Arroxy `running` meets a `core` condition of `oldest` (`Gated`); a
 // version either side that can't be read meets none.

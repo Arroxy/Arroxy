@@ -1,238 +1,402 @@
-// Publishes a new tools list to its hosts: fetches the list the
-// hosts serve now, checked with the signing key's public half, with its
-// builds; builds the new list on it with `build.ts --previous`, so each
-// tool keeps the version the hosts served before the new one
-// (`newestTwo`); then puts the new list's builds and the list on each host
-// and takes off the builds only the old list named.  A version's source
-// file (the Corresponding Source of its builds) goes with its builds, and
-// everything said of a build here holds for it.  Runs where `build.ts`
-// may run (its header says where), in CI by `.github/workflows/tools.yml`,
-// whose `tools` environment gives the keys.
+// Puts a tools list on its hosts, signed: a list `build.ts --unsigned` made
+// and tests ran on (`publish`), or the one served now with a version taken
+// back or restored (`revise`); and takes a tool's files down (`takeDown`).
+// `update.ts sign` runs it, in the one job of `.github/workflows/tools.yml`
+// that has the keys.  It fetches, builds, unpacks and runs nothing of
+// anyone else's, and needs no installed package, so no other code runs beside
+// the keys.
 //
-//   node scripts/tools/publish.ts --store-url <url>
-//     --github-repo <owner/name> --github-tag <tag> [--public-key <pem file>]
-//     [--pull <tool>@<version>,…] [--first] [--move-hosts] [--mirror <url>]
-//
-// Keys, never on the command line: ARROXY_TOOLS_KEY (the list's signing
-// key, PEM), STORE_TOKEN (the store's upload token), GITHUB_TOKEN.
-// `toolHosts` names the hosts and their order.  `--pull` is `build.ts`'s,
-// for a build back to a version the hosts no longer list.  `--first` lets a publish start from no list, which
-// is otherwise refused, so a host that lost its files can't make a list
-// that drops every tool's older version.  `--move-hosts` lets the new
-// list name other hosts than the served one (moving hosts is a list
-// update); without it a typo in a host can't end cores' list updates.
-// The signing key must match the key cores ship: `shipped.json`'s, or
-// `--public-key`'s for a list no release carries, such as a dev one.
-//
-// A tool taken down is named in `taken-down.json` (`{"tools": [...]}`)
-// and published: its files leave every host, and the list keeps naming it
-// as the served list did, so installed copies keep running, while nothing
-// rebuilds and uploads it again.  Lifting a takedown is taking it out of the
-// file: the next publish builds it anew, and `--pull` leaves out the older
-// version no host serves.
+// One runs at a time (the workflow's job sees to it), and each works from the
+// list served when its turn comes: a build made on an older one is dropped, so
+// no two lists share a sequence and a version taken back meanwhile stays back.
 
-import { spawn } from "node:child_process";
 import * as crypto from "node:crypto";
 import * as fs from "node:fs";
-import * as os from "node:os";
 import * as path from "node:path";
-import { isDeepStrictEqual, parseArgs } from "node:util";
-import { decodeList, fileOf, type Manifest } from "../../packages/manifest/src/manifest.ts";
-import { verify } from "../../packages/manifest/src/sign.ts";
+import { isDeepStrictEqual } from "node:util";
+import {
+  decodeList,
+  encodeList,
+  everyVersion,
+  fileOf,
+  type Gated,
+  isWithdrawal,
+  type Manifest,
+} from "../../packages/manifest/src/manifest.ts";
+import { sign, verify } from "../../packages/manifest/src/sign.ts";
 import {
   githubRelease,
   type Held,
   type Host,
-  holds,
+  httpRun,
   LIST,
   PROBE,
   published,
   SIG,
-  httpRun,
   store,
 } from "./hosts.ts";
-import { readShipped } from "./shipped.ts";
+import { compareVersions, newestOf } from "./versions.ts";
+
+const DAY_MS = 86_400_000;
+/** How long a list is good for: a core refuses to take one past it. */
+export const LIFE_MS = 30 * DAY_MS;
 
 const sha256 = (bytes: Uint8Array) => crypto.createHash("sha256").update(bytes).digest("hex");
-const same = (a: Uint8Array | undefined, b: Uint8Array) =>
-  a !== undefined && Buffer.from(a).equals(Buffer.from(b));
 
-// Each file a list names, its builds and source files, by its file name on
-// a host, with its tool.
-const filesOf = (list: Manifest) =>
+interface Listed {
+  readonly sha256: string;
+  readonly size: number;
+  readonly tool: string;
+}
+/** Each file a list names, its builds and source files, by its file name on a host. */
+export const filesOf = (list: Manifest): ReadonlyMap<string, Listed> =>
   new Map(
     Object.entries(list.tools).flatMap(([tool, t]) =>
-      t.versions.flatMap((v) =>
+      everyVersion(t).flatMap((v) =>
         [...Object.values(v.platforms), ...(v.source === undefined ? [] : [v.source])].map(
-          (f) => [fileOf(f.url), { sha256: f.sha256, tool }] as const,
+          (f) => [fileOf(f.url), { sha256: f.sha256, size: f.size, tool }] as const,
         ),
       ),
     ),
   );
 
-/**
- * Publishes the list `build` makes to `hosts`, named in the list in this
- * order, and returns it.  `build` writes into `out` a list signed with
- * `privateKey`, which names `hosts`, and the builds it names, listed at
- * `baseUrl`; `previous`, when the hosts served a list, is a folder holding
- * that list, its signature and each of its builds some host served intact
- * but a taken-down tool's (`build.ts --previous`), and `takenDown` the tools it carries from that
- * list as listed, building none (`--taken-down`).
- *
- * Refused before anything is written: a `privateKey` that isn't the half of
- * `publicKey`, the key cores ship; no list served unless `first`; hosts
- * other than the served list's unless `moveHosts`; a takedown with
- * `moveHosts`, which would leave the old hosts' files; a host that doesn't
- * answer; a taken-down tool the served list doesn't name; a host that
- * won't take a write, with its answer (`PROBE`, put and removed again), so a
- * token that can't write fails the publish in seconds, not after the build.
- * Then each taken-down tool's builds leave every host, whatever comes after.
- * Refused before anything else is written: a new list that doesn't check,
- * isn't newer, names other hosts or no build, names a taken-down tool other than
- * as the served list did, names a build `out` lacks, or one of a
- * taken-down tool that `out` has.  Then, across all hosts: the builds; a
- * check that each host's public folder serves what was
- * written, so a list never names a folder that isn't its host; the list and
- * its signature; last, each build only the served list named, so a core
- * never fetches a list whose builds aren't there yet.  Files no list named
- * stay.
- */
-export const publish = async (o: {
-  readonly hosts: ReadonlyArray<Host>;
+interface Signing {
+  readonly hosts: ReadonlyArray<Host>; // in the order a list names them
   readonly privateKey: string;
-  readonly publicKey: string;
-  readonly first?: boolean;
-  readonly moveHosts?: boolean;
-  readonly takenDown?: ReadonlyArray<string>;
-  readonly work: string; // an empty folder
-  readonly build: (b: {
-    readonly previous: string | undefined;
-    readonly out: string;
-    readonly baseUrl: string;
-    readonly hosts: ReadonlyArray<string>;
-    readonly takenDown: ReadonlyArray<string>;
-  }) => Promise<void>;
+  readonly publicKey: string; // the one cores ship
   readonly log?: (line: string) => void;
-}): Promise<Manifest> => {
-  const log = o.log ?? (() => {});
-  const [firstHost] = o.hosts;
-  if (firstHost === undefined) throw new Error("no hosts");
-  const signs = crypto.createPublicKey(o.privateKey).export({ type: "spki", format: "der" });
-  if (!signs.equals(crypto.createPublicKey(o.publicKey).export({ type: "spki", format: "der" })))
-    throw new Error("the signing key isn't the one whose public half cores ship");
-  const urls = o.hosts.map((h) => h.url);
+}
 
-  const before = await published(o.hosts, o.publicKey, log);
-  if (before === undefined && o.first !== true)
-    throw new Error("no host serves a list; --first publishes one from nothing");
-  if (before !== undefined && before.list.hosts.join() !== urls.join() && o.moveHosts !== true)
-    throw new Error(
-      `the served list names ${before.list.hosts.join(", ")}; --move-hosts publishes to others`,
-    );
-  const takenDown = o.takenDown ?? [];
-  if (takenDown.length > 0 && o.moveHosts === true)
-    throw new Error("a takedown and a move to other hosts go in two publishes");
-  for (const tool of takenDown)
-    if (before?.list.tools[tool] === undefined)
-      throw new Error(`${tool} is taken down, but no served list names it`);
+// The hosts that take a write, and the newest list any host serves.  Refused
+// before anything is written: a key that isn't the one cores check with, and a
+// host that doesn't answer or won't take a write, said with its answer; with
+// `some`, only when no host takes one.  The list is read from those that refuse
+// a write too: made on an older one, the next would undo what theirs withdrew.
+const ready = async (o: Signing, some = false) => {
+  if (o.hosts.length === 0) throw new Error("no hosts");
+  const der = (key: string | crypto.KeyObject) =>
+    crypto.createPublicKey(key).export({ type: "spki", format: "der" });
+  if (!der(o.privateKey).equals(der(o.publicKey)))
+    throw new Error("the signing key isn't the one whose public half cores ship");
+  const log = o.log ?? (() => {});
+  const hosts: Array<Host> = [];
+  const refusals: Array<string> = [];
   for (const host of o.hosts)
     try {
       await host.put(PROBE, new Uint8Array(1));
       await host.remove(PROBE);
+      hosts.push(host);
     } catch (e) {
-      throw new Error(`${host.url} won't take a write: ${e instanceof Error ? e.message : e}`, {
-        cause: e,
-      });
+      refusals.push(`${host.url} won't take a write: ${e instanceof Error ? e.message : e}`);
     }
+  if (refusals.length > 0 && (!some || hosts.length === 0)) throw new Error(refusals.join("; "));
+  const readable = o.hosts.map((host) => ({
+    url: host.url,
+    get: (name: string) =>
+      hosts.includes(host) ? host.get(name) : host.get(name).catch(() => undefined),
+  }));
+  return { hosts, refusals, served: await published(readable, o.publicKey, log) };
+};
+
+// Writes the list `bytes`, decoded as `list`, over `before`, across all hosts:
+// each file it names that a host lacks, from `made` or another host; a check
+// that each host's public folder serves what it holds, so a list never names a
+// folder that isn't its host; the list, then its signature; last, each file
+// only `before` named goes, so a core never fetches a list whose builds aren't
+// there yet.  Files no list named stay, and `takenDown`'s aren't looked for.
+const write = async (
+  o: Signing,
+  bytes: Uint8Array<ArrayBuffer>,
+  list: Manifest,
+  before: Manifest,
+  made: ReadonlyMap<string, string> = new Map(),
+  takenDown: ReadonlyArray<string> = [],
+) => {
+  const log = o.log ?? (() => {});
+  const files = [...filesOf(list)].filter(([, f]) => !takenDown.includes(f.tool));
   const held = new Map<Host, ReadonlyMap<string, Held>>();
   for (const host of o.hosts) held.set(host, await host.files());
-  const down = (before === undefined ? [] : [...filesOf(before.list)]).filter(([, b]) =>
-    takenDown.includes(b.tool),
-  );
-  for (const host of o.hosts)
-    for (const [name] of down)
-      if (held.get(host)?.has(name) === true) {
-        log(`${host.url}: deleting ${name}, taken down`);
-        await host.remove(name);
-      }
-  let previous: string | undefined;
-  if (before !== undefined) {
-    previous = path.join(o.work, "previous");
-    fs.mkdirSync(previous);
-    fs.writeFileSync(path.join(previous, LIST), before.bytes);
-    fs.writeFileSync(path.join(previous, SIG), before.sig);
-    for (const [name, b] of filesOf(before.list)) {
-      if (takenDown.includes(b.tool)) continue;
-      let found = false;
-      for (const host of o.hosts) {
-        const bytes = await host.get(name);
-        if (bytes === undefined || sha256(bytes) !== b.sha256) continue;
-        fs.writeFileSync(path.join(previous, name), bytes);
-        found = true;
-        break;
-      }
-      if (!found)
-        log(
-          `no host serves ${name} intact: a list carrying its version can't be built; --pull leaves it out, or taken-down.json if its tool is taken down`,
-        );
-    }
-  }
-
-  const out = path.join(o.work, "out");
-  fs.mkdirSync(out);
-  await o.build({ previous, out, baseUrl: firstHost.url, hosts: urls, takenDown });
-
-  const bytes = fs.readFileSync(path.join(out, LIST));
-  const sig = fs.readFileSync(path.join(out, SIG));
-  const decoded = decodeList(bytes);
-  if (!verify(bytes, sig, o.publicKey) || decoded._tag === "bad")
-    throw new Error("the new list doesn't check");
-  const list = decoded.list;
-  if (list.hosts.join() !== urls.join()) throw new Error("the new list names other hosts");
-  if (before !== undefined && list.sequence <= before.list.sequence)
-    throw new Error(`the new list's sequence isn't above ${before.list.sequence}`);
-  for (const tool of takenDown)
-    if (!isDeepStrictEqual(list.tools[tool], before?.list.tools[tool]))
-      throw new Error(`the new list doesn't name ${tool}, taken down, as the served list did`);
-  const files = filesOf(list);
-  const made: Array<string> = [];
-  for (const [name, b] of files) {
-    const file = path.join(out, name);
-    const isDown = takenDown.includes(b.tool);
-    if (fs.existsSync(file) === isDown)
-      throw new Error(
-        isDown ? `${name} is built, but ${b.tool} is taken down` : `${name} isn't in the build`,
-      );
-    if (isDown) continue;
-    if (sha256(fs.readFileSync(file)) !== b.sha256)
-      throw new Error(`${name} isn't the build the new list names`);
-    made.push(name);
-  }
-  const [proof] = made;
-  if (proof === undefined) throw new Error("the new list names no builds");
-
-  for (const host of o.hosts)
-    for (const name of made) {
-      const file = fs.readFileSync(path.join(out, name));
-      if (holds(held.get(host)?.get(name), file)) continue;
+  const isHeld = (host: Host, name: string, f: Listed) => {
+    const h = held.get(host)?.get(name);
+    return h?.size === f.size && h.sha256 === f.sha256;
+  };
+  // Found before the first upload, so a file no one has stops it whole.
+  const lacking = files.flatMap(([name, f]) => {
+    const to = o.hosts.filter((host) => !isHeld(host, name, f));
+    if (to.length === 0) return [];
+    const from = made.get(name) ?? o.hosts.find((host) => isHeld(host, name, f));
+    if (from === undefined)
+      throw new Error(`no host serves ${name} intact, and the build doesn't hold it`);
+    return [{ name, f, to, from }];
+  });
+  for (const { name, f, to, from } of lacking) {
+    const file = typeof from === "string" ? fs.readFileSync(from) : await from.get(name);
+    if (file === undefined || sha256(file) !== f.sha256)
+      throw new Error(`${name} isn't the file the list names`);
+    for (const host of to) {
       log(`${host.url}: uploading ${name}`);
-      await host.put(name, file);
+      await host.put(name, new Uint8Array(file));
     }
-  for (const host of o.hosts)
-    if (!same(await host.served(proof), fs.readFileSync(path.join(out, proof))))
+  }
+  const [proof] = [
+    ...files.filter(([name]) => made.has(name)),
+    ...files.toSorted(([, a], [, b]) => a.size - b.size),
+  ];
+  if (proof === undefined) throw new Error("the new list names no builds");
+  for (const host of o.hosts) {
+    const served = await host.served(proof[0]);
+    if (served === undefined || sha256(served) !== proof[1].sha256)
       throw new Error(`${host.url} doesn't serve what was written to its host`);
+  }
+  const sig = sign(bytes, o.privateKey);
+  if (!verify(bytes, sig, o.publicKey)) throw new Error("the new list doesn't check");
   for (const host of o.hosts) {
     await host.put(LIST, bytes);
-    await host.put(SIG, sig);
+    await host.put(SIG, new Uint8Array(sig));
   }
+  const named = filesOf(list);
   for (const host of o.hosts)
-    for (const name of filesOf(before?.list ?? list).keys())
-      if (!files.has(name)) {
+    for (const name of filesOf(before).keys())
+      if (!named.has(name)) {
         log(`${host.url}: deleting ${name}`);
         await host.remove(name);
       }
-  log(`published list ${list.sequence}`);
+  log(`published list ${list.sequence}, good until ${list.expires}`);
+};
+
+/**
+ * Throws unless `after` differs from `before` only as an update of `tool` that
+ * no one looked at may: in its sequence, its expiry and `version` of `tool`,
+ * newer than every one `before` lists, for every core or gated.  The
+ * others it lists are `before`'s, for the same cores; only the place of a gated
+ * one (`after`) may change.
+ */
+export const updatesOnly = (
+  before: Manifest,
+  after: Manifest,
+  { tool, version }: { readonly tool: string; readonly version: string },
+) => {
+  const rest = (l: Manifest) => ({
+    ...l,
+    sequence: 0,
+    expires: "",
+    tools: { ...l.tools, [tool]: { ...l.tools[tool], versions: [], gated: [] } },
+  });
+  if (!isDeepStrictEqual(rest(before), rest(after)))
+    throw new Error(`the new list changes more than ${tool}'s versions`);
+  const [was, is] = [before.tools[tool], after.tools[tool]];
+  const newest = was && newestOf(everyVersion(was).map((v) => v.version));
+  if (was === undefined || is === undefined || newest === undefined || is.versions.length === 0)
+    throw new Error(`the new list names no ${tool}`);
+  const unplaced = (all: ReadonlyArray<Gated> = []) => all.map(({ after: _after, ...g }) => g);
+  const notIn = (all: ReadonlyArray<unknown>) => (v: unknown) =>
+    !all.some((w) => isDeepStrictEqual(w, v));
+  const added = [
+    ...is.versions.filter(notIn(was.versions)),
+    ...unplaced(is.gated).filter(notIn(unplaced(was.gated))),
+  ];
+  if (added.length > 1) throw new Error(`the new list changes ${tool}'s older versions`);
+  const [one] = added;
+  if (one?.version !== version)
+    throw new Error(`the new list adds ${tool} ${one?.version ?? "at no version"}, not ${version}`);
+  if (!(compareVersions(version, newest) > 0))
+    throw new Error(`the new list's ${tool} ${version} isn't newer than ${newest}`);
+};
+
+/**
+ * Signs and publishes the list in `folder`, which `build.ts --unsigned` made on
+ * the list of sequence `base`, beside each build no host holds yet, and answers
+ * it; or answers `overtaken`, writing nothing, when another list was published
+ * since: its builds were made and tested for one that is gone, and the next
+ * look builds again if there is still a reason to.
+ *
+ * Refused before anything is written, besides what `ready` refuses: no list
+ * served, or hosts other than the served list's unless `moveHosts`, which a
+ * tool taken down rules out, since the old hosts' files would stay; a list
+ * whose SHA-256 isn't `sha256`, the one tests ran on; one that isn't newer,
+ * expires later than a list may, names other hosts or a version withdrawn,
+ * forgets a withdrawal, puts a gated version after one it doesn't name, which
+ * would lead every core back to it, or names a taken-down tool other than as
+ * the served one does; with `only`, one whose change isn't that version alone (`updatesOnly`); and a file
+ * that isn't the one the list names.  Then it writes, as `write` says.
+ */
+export const publish = async (
+  o: Signing & {
+    readonly folder: string;
+    readonly sha256: string;
+    readonly base: number;
+    readonly only?: { readonly tool: string; readonly version: string };
+    readonly moveHosts?: boolean;
+    readonly takenDown?: ReadonlyArray<string>;
+    readonly nowMs?: number;
+  },
+): Promise<
+  | { readonly _tag: "published"; readonly list: Manifest }
+  | { readonly _tag: "overtaken"; readonly by: number }
+> => {
+  const takenDown = o.takenDown ?? [];
+  const before = (await ready(o)).served?.list;
+  if (before === undefined) throw new Error("no host serves a list");
+  if (before.sequence !== o.base) return { _tag: "overtaken", by: before.sequence };
+  const urls = o.hosts.map((h) => h.url).join();
+  if (before.hosts.join() !== urls && o.moveHosts !== true)
+    throw new Error(`the served list names ${before.hosts.join(", ")}, not ${urls}`);
+  if (takenDown.length > 0 && o.moveHosts === true)
+    throw new Error("a takedown and a move to other hosts go in two publishes");
+
+  const bytes = new Uint8Array(fs.readFileSync(path.join(o.folder, LIST)));
+  if (sha256(bytes) !== o.sha256) throw new Error("the new list isn't the one that was tested");
+  const decoded = decodeList(bytes);
+  if (decoded._tag === "bad") throw new Error(`the new list is ${decoded.why}`);
+  const { list } = decoded;
+  if (list.hosts.join() !== urls) throw new Error("the new list names other hosts");
+  if (list.sequence <= before.sequence)
+    throw new Error(`the new list's sequence isn't above ${before.sequence}`);
+  if (Date.parse(list.expires) > (o.nowMs ?? Date.now()) + LIFE_MS)
+    throw new Error(`the new list expires ${list.expires}, later than a list may`);
+  if (!isDeepStrictEqual(list.withdrawn ?? [], before.withdrawn ?? []))
+    throw new Error("the new list withdraws other versions than the served one");
+  for (const [tool, t] of Object.entries(list.tools))
+    for (const { version } of everyVersion(t))
+      if (list.withdrawn?.includes(`${tool}@${version}`) === true)
+        throw new Error(`the new list names ${tool} ${version}, which was withdrawn`);
+  for (const [tool, t] of Object.entries(list.tools))
+    for (const { version, after } of t.gated ?? [])
+      if (after !== undefined && !t.versions.some((v) => v.version === after))
+        throw new Error(
+          `the new list puts ${tool} ${version} after ${after}, which it doesn't name`,
+        );
+  for (const tool of takenDown)
+    if (!isDeepStrictEqual(list.tools[tool], before.tools[tool]))
+      throw new Error(`the new list doesn't name ${tool}, taken down, as the served list did`);
+  if (o.only !== undefined) updatesOnly(before, list, o.only);
+
+  const made = new Map<string, string>();
+  for (const [name, f] of filesOf(list)) {
+    const file = path.join(o.folder, name);
+    if (!fs.existsSync(file)) continue;
+    if (takenDown.includes(f.tool))
+      throw new Error(`${name} is built, but ${f.tool} is taken down`);
+    if (sha256(fs.readFileSync(file)) !== f.sha256)
+      throw new Error(`${name} isn't the build the new list names`);
+    made.set(name, file);
+  }
+  await write(o, bytes, list, before, made, takenDown);
+  return { _tag: "published", list };
+};
+
+/**
+ * `list` without the versions `what` names (`<tool>@<version>`), which no later
+ * list names until `restored`: each tool goes on at its next version listed.
+ * Throws on a tool's only version, which leaves nothing to run, and on one the
+ * list doesn't name, so a mistyped version doesn't pass for the one meant.
+ */
+export const withdrawn = (list: Manifest, what: ReadonlyArray<string>): Manifest => {
+  const named = Object.entries(list.tools).flatMap(([tool, t]) =>
+    everyVersion(t).map((v) => `${tool}@${v.version}`),
+  );
+  const missing = what.filter((w) => !named.includes(w));
+  if (missing.length > 0)
+    throw new Error(`the list names no ${missing.join(", ")}, but ${named.join(", ")}`);
+  const tools = Object.fromEntries(
+    Object.entries(list.tools).map(([tool, t]) => {
+      const stays = (v: { readonly version: string }) => !what.includes(`${tool}@${v.version}`);
+      const { gated = [], ...rest } = t;
+      const versions = t.versions.filter(stays);
+      if (versions.length === 0)
+        throw new Error(`${tool} has no other version listed that every Arroxy may go back to`);
+      // One that came after a version taken back leads now.
+      const left = gated
+        .filter(stays)
+        .map(({ after, ...g }) =>
+          versions.some((v) => v.version === after) && after !== undefined ? { ...g, after } : g,
+        );
+      return [tool, { ...rest, versions, ...(left.length === 0 ? {} : { gated: left }) }];
+    }),
+  );
+  return keptOut({ ...list, tools }, what);
+};
+
+const keptOut = (list: Manifest, what: ReadonlyArray<string>): Manifest => ({
+  ...list,
+  withdrawn: [...new Set([...(list.withdrawn ?? []), ...what])],
+});
+
+/**
+ * `list` with the versions `what` names kept out of every list to come until
+ * `restored`, for one upstream has out and no list names yet.  Throws on one
+ * the list names, which is `withdrawn`'s.
+ */
+export const blocked = (list: Manifest, what: ReadonlyArray<string>): Manifest => {
+  for (const w of what) {
+    const [tool = "", version] = w.split("@");
+    if (!isWithdrawal(w) || list.tools[tool] === undefined)
+      throw new Error(`${w} isn't a listed tool's <tool>@<version>`);
+    if (everyVersion(list.tools[tool]).some((v) => v.version === version))
+      throw new Error(`the list names ${w}: withdraw it`);
+  }
+  return keptOut(list, what);
+};
+
+/** `list` with `what` allowed again: the next update may name them. */
+export const restored = (list: Manifest, what: ReadonlyArray<string>): Manifest => {
+  for (const w of what)
+    if (list.withdrawn?.includes(w) !== true) throw new Error(`${w} isn't withdrawn`);
+  const { withdrawn: was, ...rest } = list;
+  const left = (was ?? []).filter((w) => !what.includes(w));
+  return left.length === 0 ? rest : { ...rest, withdrawn: left };
+};
+
+/**
+ * Publishes the list served now as `change` makes it, with no build: its
+ * sequence the next one, good for a full term again.  `takenDown` names the
+ * tools whose files are off the hosts.  An `urgent` change, a withdrawal, is
+ * written to every host that takes a write, since cores take the newest list any
+ * host serves, then throws naming those that didn't: they serve the list before
+ * until the next one.  Any other needs every host.
+ */
+export const revise = async (
+  o: Signing & {
+    readonly change: (list: Manifest) => Manifest;
+    readonly urgent?: boolean;
+    readonly takenDown?: ReadonlyArray<string>;
+    readonly nowMs?: number;
+  },
+): Promise<Manifest> => {
+  const { hosts, refusals, served } = await ready(o, o.urgent);
+  if (served === undefined) throw new Error("no host serves a list");
+  const before = served.list;
+  const nowMs = o.nowMs ?? Date.now();
+  const list: Manifest = {
+    ...o.change(before),
+    sequence: Math.max(Math.floor(nowMs / 1000), before.sequence + 1),
+    expires: new Date(nowMs + LIFE_MS).toISOString(),
+  };
+  const bytes = new Uint8Array(encodeList(list));
+  await write({ ...o, hosts }, bytes, list, before, new Map(), o.takenDown);
+  if (refusals.length > 0)
+    throw new Error(`published on ${hosts.map((h) => h.url).join()} alone: ${refusals.join("; ")}`);
   return list;
+};
+
+/**
+ * Deletes from every host the files of each tool `tools` names, which the
+ * served list must name and goes on naming, so installed copies keep running.
+ */
+export const takeDown = async (o: Signing, tools: ReadonlyArray<string>) => {
+  const before = (await ready(o)).served?.list;
+  for (const tool of tools)
+    if (before?.tools[tool] === undefined)
+      throw new Error(`${tool} is taken down, but no served list names it`);
+  if (before === undefined) return;
+  for (const host of o.hosts) {
+    const held = await host.files();
+    for (const [name, f] of filesOf(before))
+      if (tools.includes(f.tool) && held.has(name)) {
+        o.log?.(`${host.url}: deleting ${name}, taken down`);
+        await host.remove(name);
+      }
+  }
 };
 
 /**
@@ -256,122 +420,3 @@ export const toolHosts = (o: {
     run: httpRun({ url: o.storeUrl, token: o.storeToken }),
   }),
 ];
-
-if (import.meta.main) {
-  const { values: args } = parseArgs({
-    options: {
-      "store-url": { type: "string" },
-      "github-repo": { type: "string" },
-      "github-tag": { type: "string" },
-      pull: { type: "string" },
-      first: { type: "boolean", default: false },
-      "move-hosts": { type: "boolean", default: false },
-      "public-key": { type: "string" },
-      mirror: { type: "string" },
-    },
-  });
-  const env = (name: string) => {
-    const v = process.env[name];
-    if (v === undefined || v === "") {
-      console.error(`publish.ts needs ${name} set`);
-      process.exit(2);
-    }
-    return v;
-  };
-  const need = (name: keyof typeof args) => {
-    const v = args[name];
-    if (typeof v !== "string") {
-      console.error(`publish.ts needs --${name}; its header says how to run it`);
-      process.exit(2);
-    }
-    return v;
-  };
-  const hosts = toolHosts({
-    storeUrl: need("store-url"),
-    storeToken: env("STORE_TOKEN"),
-    githubRepo: need("github-repo"),
-    githubTag: need("github-tag"),
-    githubToken: env("GITHUB_TOKEN"),
-  });
-  // What build.ts runs with (it runs on Linux), so a variable the runner or
-  // a later step adds stays out: the shell's basics, locale for the
-  // unpackers' file names, temp and pnpm's folders, the proxy and CA
-  // settings Node's fetch and pnpm read, and of the secrets the signing key
-  // alone.
-  const BUILD_ENV =
-    /^(PATH|HOME|USER|LANG|LC_\w+|TMPDIR|XDG_\w+|PNPM_HOME|https?_proxy|HTTPS?_PROXY|no_proxy|NO_PROXY|NODE_USE_ENV_PROXY|NODE_USE_SYSTEM_CA|NODE_EXTRA_CA_CERTS|SSL_CERT_FILE|SSL_CERT_DIR|CI|ARROXY_TOOLS_KEY)$/;
-  const work = fs.mkdtempSync(path.join(process.env["RUNNER_TEMP"] ?? "/tmp", "tools-publish-"));
-  try {
-    await publish({
-      hosts,
-      privateKey: env("ARROXY_TOOLS_KEY"),
-      publicKey:
-        args["public-key"] === undefined
-          ? readShipped().publicKey
-          : fs.readFileSync(args["public-key"], "utf8"),
-      first: args.first,
-      moveHosts: args["move-hosts"],
-      takenDown: (() => {
-        // Read strictly: a file that doesn't parse as the tools' names
-        // would otherwise turn every takedown off.
-        const tools = (
-          JSON.parse(
-            fs.readFileSync(path.join(import.meta.dirname, "taken-down.json"), "utf8"),
-          ) as {
-            readonly tools?: unknown;
-          }
-        ).tools;
-        if (!Array.isArray(tools) || !tools.every((t) => typeof t === "string")) {
-          console.error('taken-down.json must be {"tools": [<tool>, …]}');
-          process.exit(2);
-        }
-        return tools as ReadonlyArray<string>;
-      })(),
-      work,
-      log: (line) => console.error(line),
-      // Run without blocking: the build takes about an hour, and while this
-      // process waits its connections to the hosts sit in fetch's pool, which
-      // retires idle ones on a timer only a running event loop fires; a
-      // blocked loop hands them out after the build, long after the network
-      // forgot them.
-      build: (b) =>
-        new Promise<void>((resolve, reject) => {
-          const build = spawn(
-            process.execPath,
-            [
-              path.join(import.meta.dirname, "build.ts"),
-              "--out",
-              b.out,
-              "--base-url",
-              b.baseUrl,
-              "--hosts",
-              b.hosts.join(","),
-              ...(b.previous === undefined ? [] : ["--previous", b.previous]),
-              ...(b.takenDown.length === 0 ? [] : ["--taken-down", b.takenDown.join(",")]),
-              ...(args.pull === undefined ? [] : ["--pull", args.pull]),
-              ...(args.mirror === undefined ? [] : ["--mirror", args.mirror]),
-            ],
-            {
-              stdio: "inherit",
-              env: {
-                ...Object.fromEntries(
-                  Object.entries(process.env).filter(([k]) => BUILD_ENV.test(k)),
-                ),
-                // A thread for each archive build.ts packs at once, one per
-                // core, and a few for its file reads; libuv starts 4.
-                UV_THREADPOOL_SIZE: String(os.availableParallelism() + 4),
-              },
-            },
-          );
-          build.on("error", reject);
-          build.on("exit", (code, signal) =>
-            code === 0
-              ? resolve()
-              : reject(new Error(`build.ts failed: ${signal ?? `exit ${code}`}`)),
-          );
-        }),
-    });
-  } finally {
-    fs.rmSync(work, { recursive: true, force: true });
-  }
-}

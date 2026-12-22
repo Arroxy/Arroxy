@@ -1,76 +1,323 @@
-# Started by hand on `main` (Actions > tools > Run workflow): builds a new
-# tools list from main's pins and publishes it to both of its hosts
-# (scripts/tools/publish.ts).  Neither host is trusted: cores check
-# every file against the signed list, which names them.  The hosts' public
-# addresses are the `tools` environment's variables and the keys its
-# secrets, the one place they live; the public key
-# cores ship is `scripts/tools/shipped.json`'s, which the signing key must
-# match: it admits only `main` and waits for the maintainer's approval,
-# and only the publish step sees them.  No actions and no cache.
+# Keeps the published tools list on yt-dlp's newest stable with no person in
+# between (scripts/tools/update.ts, whose header says what each step does):
+# every hour it looks, and when there is a newer one, it builds it, tests the
+# very files it will publish with the code of the releases people run, and
+# publishes the list to both of its hosts.  A list that expires soon it signs
+# again as it is.  Neither host is trusted: cores check every file against the
+# signed list.
+#
+# Only `sign` enters the `tools` environment, which admits `main` alone and
+# holds the keys.  It installs no package and unpacks and runs nothing it is
+# given, only checks hashes, so the builds, their sources and yt-dlp itself, in
+# the jobs before it, never run beside a key.
+#
+# GitHub runs a schedule only as the default branch has it, and `look` runs on
+# `main` alone: while `main` isn't the default branch, only a run by hand
+# starts this.  It also turns a schedule off after 60 days with no activity in
+# the repository.
+#
+# By hand (Actions > tools > Run workflow) it starts the same way, or takes a
+# version back: `withdraw` with `yt-dlp@<version>`, which needs no build and no
+# test.  The list itself keeps what was withdrawn, so no later run brings it
+# back until `restore`, or a newer version comes; `block` does the same for a
+# version no list names yet.  Both go out while a host is down, and the run then
+# ends red: before another, see that the list served names the first in
+# `withdrawn`.  A version given only to newer releases, which a
+# run says with a warning, isn't tested again with the older ones: `withdraw`,
+# then `restore` it, and the next look does.  A release gate can hold the
+# automatic publishing with the repository variable TOOLS_HOLD, the time it
+# ends (`2026-12-24T18:00:00Z`, two days away at most); a withdrawal is never
+# held.
+#
+# A takedown: name the tool in scripts/tools/taken-down.json on main, then run
+# `takedown`.  Its files go and it stays listed; until it is lifted the list is
+# only renewed and withdrawn from, since the releases' tests need every tool.
+# To lift it, `withdraw` the tool's older version if it lists two, since no host
+# has its files any more, then take the name out and run `everything`.
+#
+# No outside actions and no cache.
 name: tools
+run-name: "tools: ${{ inputs.what || 'newest' }} ${{ inputs.versions }}"
 on:
+  schedule:
+    # Off the hour, when GitHub delays and drops runs.
+    - cron: "37 * * * *"
   workflow_dispatch:
     inputs:
-      pull:
-        description: "Versions the list must not carry, for a build back to an unlisted one: <tool>@<version>,… (a taken-down tool goes in scripts/tools/taken-down.json instead)"
+      what:
+        description: "newest: yt-dlp's newest stable, as each hour. everything: every tool, as main pins it, with main's refused sites and order. withdraw, block, restore: the versions below. takedown: the files of the tools taken-down.json names"
+        type: choice
+        options: [newest, withdraw, block, restore, everything, takedown]
+        default: newest
+      versions:
+        description: "For withdraw, block and restore: <tool>@<version>,… For everything: versions the list must not carry"
         required: false
         default: ""
-      first:
-        description: "Publish from no list, when no host serves one yet"
-        type: boolean
-        default: false
-      # After a publish that moves hosts, scripts/tools/shipped.json's url
-      # must name one of the new ones, or a release build finds no list.
-      move_hosts:
-        description: "Let the new list name other hosts than the one served now"
-        type: boolean
-        default: false
+      hosts:
+        description: "With everything: the hosts the new list names instead of the served one's, in order, once the tools environment's variables name them. scripts/tools/shipped.json's url must then name one of them, or a release build finds no list"
+        required: false
+        default: ""
+      candidate:
+        description: "Test main's own code too, as the release x.y.z it is about to be, and give it a yt-dlp only it works with"
+        required: false
+        default: ""
 permissions: {}
+env:
+  WHAT: ${{ inputs.what || 'newest' }}
+  # Through the environment, never pasted into a script: the inputs are data,
+  # whatever they hold.
+  VERSIONS: ${{ inputs.versions }}
+  HOSTS: ${{ inputs.hosts }}
+  SYSTEMS: linux,windows,macos
 jobs:
-  publish:
+  look:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    environment: tools
-    # The builds alone took 46 minutes on the first publish, before any
-    # source was packed.
-    timeout-minutes: 120
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      # What `sign` does: what was asked for, or `renew`.
+      what: ${{ steps.look.outputs.what }}
+      go: ${{ steps.look.outputs.go }}
+      version: ${{ steps.look.outputs.version }}
+      releases: ${{ steps.look.outputs.releases }}
     defaults:
       run:
         shell: bash
     steps:
       - name: checkout
-        run: |
+        run: &checkout |
           git init -q src
+          git -C src config core.autocrlf false
           git -C src remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
           git -C src fetch -q --depth 1 origin "$GITHUB_SHA"
           git -C src checkout -q --detach FETCH_HEAD
       - name: node
-        working-directory: src
-        run: bash scripts/ci-node.sh
-      - name: install
-        working-directory: src
-        run: bash scripts/ci-install.sh
-      # build.ts fetches a source part pinned to a Subversion revision with svn.
-      - name: subversion
-        run: command -v svn || { sudo apt-get update -q && sudo apt-get install -y -q subversion; }
-      - name: publish
-        working-directory: src
-        # Through the environment, never pasted into the script: the inputs
-        # are data, whatever they hold.
+        run: bash src/scripts/ci-node.sh
+      - name: look
+        id: look
         env:
-          PULL: ${{ inputs.pull }}
-          FIRST: ${{ inputs.first }}
-          MOVE_HOSTS: ${{ inputs.move_hosts }}
+          GITHUB_TOKEN: ${{ github.token }}
+          CANDIDATE: ${{ inputs.candidate }}
+          TOOLS_HOLD: ${{ vars.TOOLS_HOLD }}
+        run: node src/scripts/tools/update.ts look
+  build:
+    needs: look
+    if: needs.look.outputs.go == 'true'
+    runs-on: ubuntu-24.04
+    # All of the tools took 46 minutes on the first publish, before any
+    # source was packed.
+    timeout-minutes: 120
+    outputs:
+      base: ${{ steps.build.outputs.base }}
+      sha256: ${{ steps.build.outputs.sha256 }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: checkout
+        run: *checkout
+      - name: node
+        run: bash src/scripts/ci-node.sh
+      # The minter is built from this repository's packages, and a source part
+      # pinned to a Subversion revision is fetched with svn: yt-dlp needs neither.
+      - name: what every tool needs
+        if: env.WHAT == 'everything'
+        working-directory: src
+        run: |
+          bash scripts/ci-install.sh
+          command -v svn || { sudo apt-get update -q && sudo apt-get install -y -q subversion; }
+      - name: build
+        id: build
+        env:
+          VERSION: ${{ needs.look.outputs.version }}
+        run: node src/scripts/tools/update.ts build --out built
+      - name: hand on
+        uses: ./src/.github/actions/run-files
+        with:
+          upload: built
+          name: built
+  # Each release's own real-tool tests, at its tag, on the files that will be
+  # published.  They use the fixture site and reach no other.  What they say is
+  # an artifact, not the job's end: a release the version breaks something for
+  # goes on without it, while the others get it (`place`).  A job no runner took
+  # says nothing, and the next look starts again.
+  test:
+    needs: [look, build]
+    strategy:
+      fail-fast: false
+      matrix:
+        of: ${{ fromJSON(needs.look.outputs.releases) }}
+        system: [linux, windows, macos]
+    runs-on: ${{ matrix.system == 'linux' && 'ubuntu-24.04' || matrix.system == 'windows' && 'windows-2025' || 'macos-15' }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: checkout
+        run: *checkout
+      - name: node
+        run: bash src/scripts/ci-node.sh
+      - name: the release
+        env:
+          REF: ${{ matrix.of.ref }}
+        run: |
+          git init -q release
+          git -C release config core.autocrlf false
+          git -C release fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "${REF:-$GITHUB_SHA}"
+          git -C release checkout -q --detach FETCH_HEAD
+          cd release && bash scripts/ci-install.sh && node scripts/ci-electron.ts
+      - name: take the build
+        uses: ./src/.github/actions/run-files
+        with:
+          download: built
+          name: built
+      - name: its tools cache
+        env:
+          LIST_SHA256: ${{ needs.build.outputs.sha256 }}
+          RELEASE: ${{ matrix.of.release }}
+        run: node src/scripts/tools/update.ts cache --release "$RELEASE" --folder built --out cache
+      - name: test
+        id: test
+        continue-on-error: true
+        timeout-minutes: 40
+        working-directory: release
+        # The daemon runs on Electron's executable where the app does so
+        # (check.yml); the screens' journeys need a browser and test no tool.
+        run: |
+          if [ "$RUNNER_OS" != Linux ]; then
+            ARROXY_BLACKBOX_RUNTIME=$(cd packages/shell && node -p 'require("electron")')
+            export ARROXY_BLACKBOX_RUNTIME
+          fi
+          ARROXY_DEV_TOOLS="$GITHUB_WORKSPACE/cache" npx vitest run .tools.test. "--project=!screens, real tools"
+      - name: verdict
+        env:
+          VERDICT: ${{ steps.test.outcome }}
+          FILE: ${{ matrix.of.release }}_${{ matrix.system }}
+        run: mkdir verdict && echo "$VERDICT" | tee "verdict/$FILE"
+      - name: hand on
+        uses: ./src/.github/actions/run-files
+        with:
+          upload: verdict
+          name: verdict-${{ matrix.of.release }}_${{ matrix.system }}
+  place:
+    needs: [look, build, test]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      go: ${{ steps.place.outputs.go }}
+      sha256: ${{ steps.place.outputs.sha256 }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      RELEASES: ${{ needs.look.outputs.releases }}
+    steps:
+      - name: checkout
+        run: *checkout
+      - name: node
+        run: bash src/scripts/ci-node.sh
+      # Each release's reader of the list, which must take the new one.
+      - name: the releases
+        id: releases
+        run: |
+          node -p 'JSON.parse(process.env.RELEASES).map((r) => `${r.release} ${r.ref || process.env.GITHUB_SHA}`).join("\n")' |
+            while read -r release ref; do
+              git -C src fetch -q --depth 1 origin "$ref"
+              mkdir -p "releases/$release"
+              git -C src archive FETCH_HEAD packages/manifest | tar -xf - -C "releases/$release"
+            done
+          {
+            echo "verdicts<<END"
+            node -p 'JSON.parse(process.env.RELEASES).flatMap((r) => process.env.SYSTEMS.split(",").map((s) => `verdict-${r.release}_${s}`)).join("\n")'
+            echo END
+          } >> "$GITHUB_OUTPUT"
+      - name: take the build
+        uses: ./src/.github/actions/run-files
+        with:
+          download: built
+          name: built
+      - name: take the verdicts
+        uses: ./src/.github/actions/run-files
+        with:
+          download: verdicts
+          name: ${{ steps.releases.outputs.verdicts }}
+      - name: place
+        id: place
+        env:
+          BASE: ${{ needs.build.outputs.base }}
+          LIST_SHA256: ${{ needs.build.outputs.sha256 }}
+          VERSION: ${{ needs.look.outputs.version }}
+        run: |
+          node src/scripts/tools/update.ts place --folder built --verdicts verdicts --releases releases
+          mkdir list && cp built/manifest.json list/
+      - name: hand on the list
+        if: steps.place.outputs.go == 'true'
+        uses: ./src/.github/actions/run-files
+        with:
+          upload: list
+          name: list
+      # Kept a day, in which no scheduled look builds this version again.
+      - name: remember the refusal
+        if: steps.place.outputs.refused != ''
+        uses: ./src/.github/actions/run-files
+        with:
+          upload: verdicts
+          name: ${{ steps.place.outputs.refused }}
+          days: "1"
+      # Red, so it is seen: the newest release can't run this version.
+      - name: refused by the newest release's tests
+        if: steps.place.outputs.refused != ''
+        run: exit 1
+  sign:
+    needs: [look, build, place]
+    # The rest have no build to wait for.
+    if: ${{ !cancelled() && needs.look.result == 'success' && (needs.place.outputs.go == 'true' || contains(fromJSON('["renew","withdraw","block","restore","takedown"]'), needs.look.outputs.what)) }}
+    runs-on: ubuntu-24.04
+    environment: tools
+    timeout-minutes: 30
+    # One at a time, and none of those waiting is dropped, as a withdrawal
+    # behind a publish would be: a build made on a list that another replaced
+    # publishes nothing (scripts/tools/publish.ts).
+    concurrency:
+      group: tools-sign
+      queue: max
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: checkout
+        run: *checkout
+      - name: node
+        run: bash src/scripts/ci-node.sh
+      - name: take the build
+        if: needs.place.outputs.go == 'true'
+        uses: ./src/.github/actions/run-files
+        with:
+          download: built
+          name: built
+      # Over the build's own, which had no verdict yet.
+      - name: take the list
+        if: needs.place.outputs.go == 'true'
+        uses: ./src/.github/actions/run-files
+        with:
+          download: built
+          name: list
+      - name: sign and publish
+        env:
+          WHAT: ${{ needs.look.outputs.what }}
+          VERSION: ${{ needs.look.outputs.version }}
+          LIST_SHA256: ${{ needs.place.outputs.sha256 }}
+          BASE: ${{ needs.build.outputs.base }}
+          TOOLS_HOLD: ${{ vars.TOOLS_HOLD }}
           STORE_URL: ${{ vars.TOOLS_URL }}
           TOOLS_REPO: ${{ vars.TOOLS_GITHUB_REPO }}
           TOOLS_TAG: ${{ vars.TOOLS_GITHUB_TAG }}
           ARROXY_TOOLS_KEY: ${{ secrets.ARROXY_TOOLS_KEY }}
           STORE_TOKEN: ${{ secrets.TOOLS_STORE_TOKEN }}
-          GITHUB_TOKEN: ${{ secrets.TOOLS_GITHUB_TOKEN }}
-        run: |
-          flags=()
-          [ -n "$PULL" ] && flags+=(--pull "$PULL")
-          [ "$FIRST" = true ] && flags+=(--first)
-          [ "$MOVE_HOSTS" = true ] && flags+=(--move-hosts)
-          node scripts/tools/publish.ts \
-            --store-url "$STORE_URL" \
-            --github-repo "$TOOLS_REPO" --github-tag "$TOOLS_TAG" "${flags[@]}"
+          TOOLS_GITHUB_TOKEN: ${{ secrets.TOOLS_GITHUB_TOKEN }}
+        run: node src/scripts/tools/update.ts sign --folder built

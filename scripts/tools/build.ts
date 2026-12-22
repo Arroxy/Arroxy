@@ -11,11 +11,13 @@
 //   node scripts/tools/build.ts --key <private.pem> --out <folder> --base-url <url>
 //     [--pins scripts/tools/pins.json] [--sources scripts/tools/sources.json]
 //     [--platforms linux-x64,...] [--print-hashes] [--quick]
-//     [--mirror <url>] [--previous <folder> [--pull <tool>@<version>,…] [--taken-down <tool>,…]]
+//     [--mirror <url>] [--previous <folder> [--pull <tool>@<version>,…] [--as-listed <tool>,…]]
 //     [--hosts <url>,…]
+//   … --unsigned --public-key <public.pem> … in place of --key
 //
-// Without `--key`, the key is the PEM in `ARROXY_TOOLS_KEY`, as CI's
-// secret gives it, so it never lands in a file.
+// `--unsigned` writes the list with no signature, for publish.ts to sign once
+// its builds are tested, so a build never holds the key; `--public-key` is then
+// the key `--previous`'s list is checked with.
 // `--base-url` is the http(s) address the archives will be served from
 // (the list's URLs), and `--hosts` the folders that serve the next list
 // and every archive, which every build but a `--quick` one names: a
@@ -35,19 +37,19 @@
 // `--previous` is an earlier build's folder, its signed list and archives
 // as the hosts serve them, which `previous.ts` carries the older version
 // of each tool from, checked by `--key`'s public half; `--pull` names the
-// versions it must not carry, for a build back to a version it didn't list.
+// versions it must not carry, for a build back to a version it didn't list,
+// as it never carries one that list says was withdrawn.
 // Each archive and source file is named by all its bytes come from
 // (`inputs.ts`), and one that list names is taken from the folder rather
 // than built, so a publish that bumps one tool builds only that tool.
 // Before anything is fetched, each source part it will pack is checked
 // (`checkParts`), so a part that can't be fetched fails it in minutes.
 // Archives pack side by side, one per core, as many as libuv's threads
-// allow (`UV_THREADPOOL_SIZE`, which publish.ts sets); sources after them,
+// allow (`UV_THREADPOOL_SIZE`, which update.ts sets); sources after them,
 // one at a time.
-// `--taken-down` names tools built for none of the platforms and carried as
-// that list names them (publish.ts passes `taken-down.json`'s).
-// publish.ts runs it with only the variables its `BUILD_ENV` names: one this
-// script or what it runs needs goes there.
+// `--as-listed` names tools built for none of the platforms and carried as
+// that list names them: those `taken-down.json` names, and every tool a run
+// that updates one tool leaves alone (update.ts).
 //
 // A tool with a source in `--sources` (one whose builds' licence is
 // copyleft) gets its Corresponding Source packed beside its builds as
@@ -96,7 +98,7 @@ import { sign } from "../../packages/manifest/src/sign.ts";
 import { launch } from "../launch.ts";
 import { packTarBr } from "../../packages/manifest/src/tar.ts";
 import { inputsName, treeHash } from "./inputs.ts";
-import { consentAddingOnly, servedFiles, withPrevious } from "./previous.ts";
+import { consentAddingOnly, servedFiles, withdrawnIn, withPrevious } from "./previous.ts";
 import { ordersOf } from "./orders.ts";
 import { refusedPatterns } from "./refused.ts";
 import {
@@ -141,21 +143,21 @@ const { values: args } = parseArgs({
     mirror: { type: "string" },
     previous: { type: "string" },
     pull: { type: "string" },
-    "taken-down": { type: "string" },
+    "as-listed": { type: "string" },
+    unsigned: { type: "boolean", default: false },
+    "public-key": { type: "string" },
     hosts: { type: "string" },
   },
 });
-const privateKey =
-  args.key === undefined ? process.env["ARROXY_TOOLS_KEY"] : fs.readFileSync(args.key, "utf8");
-// Kept from the processes it runs.
-delete process.env["ARROXY_TOOLS_KEY"];
+const privateKey = args.key === undefined ? undefined : fs.readFileSync(args.key, "utf8");
 if (
-  privateKey === undefined ||
+  (privateKey === undefined) !== args.unsigned ||
+  args.unsigned !== (args["public-key"] !== undefined) ||
   args.out === undefined ||
   !/^https?:\/\//.test(args["base-url"] ?? "")
 ) {
   console.error(
-    "usage: build.ts --key <private.pem> --out <folder> --base-url <http(s) url> […], or the key in ARROXY_TOOLS_KEY",
+    "usage: build.ts --key <private.pem> | --unsigned --public-key <public.pem> --out <folder> --base-url <http(s) url> […]",
   );
   process.exit(2);
 }
@@ -173,9 +175,9 @@ const pins = withSources(
   JSON.parse(fs.readFileSync(args.pins, "utf8")) as Pins,
   JSON.parse(fs.readFileSync(args.sources, "utf8")) as Sources,
 );
-const takenDown = args["taken-down"]?.split(",") ?? [];
-if (takenDown.length > 0 && args.previous === undefined) {
-  console.error("--taken-down carries tools from --previous's list, which it needs");
+const asListed = args["as-listed"]?.split(",") ?? [];
+if (asListed.length > 0 && args.previous === undefined) {
+  console.error("--as-listed carries tools from --previous's list, which it needs");
   process.exit(2);
 }
 fs.mkdirSync(out, { recursive: true });
@@ -225,7 +227,7 @@ const buildWorkspace = (tool: string, pin: WorkspacePin, here: string) => {
 
 if (args["print-hashes"]) {
   for (const [tool, pinned] of Object.entries(pins)) {
-    if (takenDown.includes(tool) || pinned.workspace !== undefined) continue;
+    if (asListed.includes(tool) || pinned.workspace !== undefined) continue;
     for (const platform of platforms) {
       const pin = pinned.platforms?.[platform];
       if (pin === undefined || !wanted.has(platform)) continue;
@@ -245,10 +247,10 @@ if (args["print-hashes"]) {
 }
 
 const packing = args.quick ? "quick" : "best";
-const publicKey = crypto
-  .createPublicKey(privateKey)
-  .export({ type: "spki", format: "pem" })
-  .toString();
+const publicKey =
+  privateKey === undefined
+    ? fs.readFileSync(args["public-key"] ?? "", "utf8")
+    : crypto.createPublicKey(privateKey).export({ type: "spki", format: "pem" }).toString();
 // The files the hosts serve already, taken rather than built again.
 const served =
   args.previous === undefined
@@ -302,7 +304,7 @@ const pool = (n: number) => {
 };
 // Brotli packs one archive on one thread, so archives pack side by side,
 // one per core, as far as libuv's pool, which runs them, has threads:
-// publish.ts gives it one per core.
+// update.ts gives it one per core.
 const packs = pool(
   Math.min(os.availableParallelism(), Number(process.env["UV_THREADPOOL_SIZE"] ?? 4) || 4),
 );
@@ -326,7 +328,7 @@ const workspaces: Array<
 > = [];
 
 for (const [tool, pinned] of Object.entries(pins)) {
-  if (takenDown.includes(tool)) continue;
+  if (asListed.includes(tool)) continue;
   if (pinned.workspace !== undefined && pinned.entry !== undefined && pinned.files !== undefined) {
     workspaces.push([
       tool,
@@ -560,6 +562,8 @@ if (unreadable.length > 0) {
   console.error(`consent-regions.json: not two capitals each, once: ${unreadable.join(", ")}`);
   process.exit(1);
 }
+const withdrawn =
+  args.previous === undefined ? [] : withdrawnIn(path.resolve(args.previous), publicKey);
 const now = Date.now();
 const manifest: Manifest = {
   format: 1,
@@ -573,8 +577,8 @@ const manifest: Manifest = {
           dir: path.resolve(args.previous),
           publicKey,
           built,
-          pulled: args.pull?.split(",") ?? [],
-          takenDown,
+          pulled: [...(args.pull?.split(",") ?? []), ...withdrawn],
+          asListed,
           out,
           baseUrl,
         }),
@@ -584,11 +588,13 @@ const manifest: Manifest = {
     args.previous === undefined
       ? consentRegions
       : consentAddingOnly(path.resolve(args.previous), publicKey, consentRegions),
+  ...(withdrawn.length === 0 ? {} : { withdrawn }),
 };
 const bytes = encodeList(manifest);
 const decoded = decodeList(bytes);
 if (decoded._tag === "bad" || decoded.list.hosts.join() !== hosts.join())
   throw new Error("the list doesn't decode to the hosts it was built with");
 fs.writeFileSync(path.join(out, "manifest.json"), bytes);
-fs.writeFileSync(path.join(out, "manifest.json.sig"), sign(bytes, privateKey));
+if (privateKey !== undefined)
+  fs.writeFileSync(path.join(out, "manifest.json.sig"), sign(bytes, privateKey));
 console.error(`wrote ${path.join(out, "manifest.json")}`);

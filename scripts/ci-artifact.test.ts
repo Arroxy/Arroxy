@@ -25,13 +25,14 @@ const folder = () => {
 
 // The command as a job of run `run` runs it, against `url`; it runs beside
 // the test, whose fake Forgejo answers it.
-const ran = (run: string, url: string, args: ReadonlyArray<string>) =>
+const ran = (run: string, url: string, args: ReadonlyArray<string>, env = {}) =>
   new Promise<{ status: number | null; stderr: string }>((done) => {
     const child = spawn(process.execPath, [script, ...args], {
       env: {
         PATH: process.env["PATH"] ?? "",
         ACTIONS_RUNTIME_TOKEN: token(run),
         ACTIONS_RESULTS_URL: url,
+        ...env,
       },
       stdio: ["ignore", "ignore", "pipe"],
     });
@@ -63,6 +64,20 @@ test("a file one job uploads reaches a later job of the same run byte for byte, 
   const other = path.join(dir, "other", "session.node");
   expect((await ran("22", server.url, ["download", "session-module", other])).status).toBe(1);
   expect(fs.existsSync(other)).toBe(false);
+});
+
+test("on GitHub, a file goes up as an Azure blob's blocks and comes back byte for byte", async () => {
+  const dir = folder();
+  const file = randomBytes(17 * 1024 * 1024);
+  fs.writeFileSync(path.join(dir, "file"), file);
+  const server = await forgejo("23", { github: true });
+  const env = { GITHUB_SERVER_URL: "https://github.com" };
+  const up = await ran("23", server.url, ["upload", "built", path.join(dir, "file")], env);
+  expect(up).toEqual({ status: 0, stderr: "" });
+  const got = path.join(dir, "down", "file");
+  const down = await ran("23", server.url, ["download", "built", got], env);
+  expect(down).toEqual({ status: 0, stderr: "" });
+  expect(fs.readFileSync(got).equals(file)).toBe(true);
 });
 
 test("a download cut short, or one whose file came back changed, is refused rather than read as the file", () => {

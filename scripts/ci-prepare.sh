@@ -31,6 +31,8 @@ if [ "$(uname -s)" = Linux ]; then
   # Subversion and its server, for the packing of a Subversion source part
   # (scripts/tools/sources.test.ts).
   command -v svnserve >/dev/null || missing="$missing subversion"
+  # gpgv, for the check of yt-dlp's signed checksums (scripts/tools/ytdlp.test.ts).
+  command -v gpgv >/dev/null || missing="$missing gpgv"
   [ -z "$missing" ] ||
     { apt-get update -qq && apt-get install -y -qq --no-install-recommends $missing >/dev/null; }
 fi

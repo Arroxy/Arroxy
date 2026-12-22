@@ -1,6 +1,11 @@
-// The run's artifacts over the protocol Forgejo serves (GitHub's v4:
-// create, append the zip, finalize with its SHA-256; a signed address to
-// download from), with the token and address Forgejo gives every job.  A
+// The run's artifacts over GitHub's v4 protocol, which Forgejo serves too:
+// create, send the zip, finalize with its SHA-256; a signed address to
+// download from.  Forgejo gives every job the token and address; GitHub gives
+// them to actions alone (.github/actions/run-files).  The zip goes up as each
+// server takes it: appended to on Forgejo, as an Azure blob's blocks on GitHub.
+// Requests are in snake_case, as GitHub's own client sends them, which both
+// take; answers are read in either spelling, camelCase from Forgejo and
+// snake_case from GitHub.  A
 // workflow here can't use `actions/upload-artifact` or its download twin:
 // the runner would fetch them anonymously from an instance that requires
 // sign-in.  A file one job uploads reaches a later job of the same run on
@@ -123,7 +128,7 @@ const session = (env: Env) => {
   };
   const scope = /Actions\.Results:(\d+):(\d+)/.exec(claims.scp ?? "");
   if (scope === null) throw new Error("the job's runtime token names no run");
-  const ids = { workflowRunBackendId: scope[1], workflowJobRunBackendId: scope[2] };
+  const ids = { workflow_run_backend_id: scope[1], workflow_job_run_backend_id: scope[2] };
   const call = async (method: string, body: object) => {
     const res = await fetch(base + method, {
       method: "POST",
@@ -131,7 +136,8 @@ const session = (env: Env) => {
       body: JSON.stringify({ ...ids, ...body }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (!res.ok) throw new Error(`${method}: Forgejo answered ${res.status} ${await res.text()}`);
+    if (!res.ok)
+      throw new Error(`${method}: the server answered ${res.status} ${await res.text()}`);
     return (await res.json()) as Record<string, unknown>;
   };
   return call;
@@ -149,19 +155,37 @@ export const upload = async (
     name,
     version: 4,
     // An hour over: Forgejo keeps the whole days left until this time.
-    expiresAt: new Date(Date.now() + keepDays * 86_400_000 + 3_600_000).toISOString(),
+    expires_at: new Date(Date.now() + keepDays * 86_400_000 + 3_600_000).toISOString(),
   });
-  const url = created.signedUploadUrl;
+  const url = created.signedUploadUrl ?? created.signed_upload_url;
   if (typeof url !== "string") throw new Error("CreateArtifact gave no address to upload to");
-  for (let at = 0; at < bytes.length; at += CHUNK) {
-    const res = await fetch(`${url}&comp=appendBlock`, {
+  const put = async (query: string, body: string | Uint8Array<ArrayBuffer>) => {
+    const res = await fetch(`${url}&${query}`, {
       method: "PUT",
-      body: new Uint8Array(bytes.subarray(at, at + CHUNK)),
+      body,
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!res.ok)
-      throw new Error(`UploadArtifact: Forgejo answered ${res.status} ${await res.text()}`);
+      throw new Error(`UploadArtifact: the server answered ${res.status} ${await res.text()}`);
+  };
+  const github = env["GITHUB_SERVER_URL"] === "https://github.com";
+  const blocks: Array<string> = [];
+  for (let at = 0; at < bytes.length; at += CHUNK) {
+    const chunk = new Uint8Array(bytes.subarray(at, at + CHUNK));
+    if (!github) {
+      await put("comp=appendBlock", chunk);
+      continue;
+    }
+    // Azure wants a blob's block ids in base64, all of one length.
+    const id = Buffer.from(String(blocks.length).padStart(6, "0")).toString("base64");
+    await put(`comp=block&blockid=${encodeURIComponent(id)}`, chunk);
+    blocks.push(id);
   }
+  if (github)
+    await put(
+      "comp=blocklist",
+      `<?xml version="1.0" encoding="utf-8"?><BlockList>${blocks.map((id) => `<Latest>${id}</Latest>`).join("")}</BlockList>`,
+    );
   await call("FinalizeArtifact", {
     name,
     size: String(bytes.length),
@@ -172,11 +196,12 @@ export const upload = async (
 /** The zip an earlier job of this run uploaded as its artifact `name`. */
 export const download = async (name: string, env: Env = process.env) => {
   const call = session(env);
-  const { signedUrl } = await call("GetSignedArtifactURL", { name });
-  if (typeof signedUrl !== "string") throw new Error(`this run has no artifact ${name}`);
-  const res = await fetch(signedUrl, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+  const signed = await call("GetSignedArtifactURL", { name });
+  const url = signed.signedUrl ?? signed.signed_url;
+  if (typeof url !== "string") throw new Error(`this run has no artifact ${name}`);
+  const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
   if (!res.ok)
-    throw new Error(`DownloadArtifact: Forgejo answered ${res.status} ${await res.text()}`);
+    throw new Error(`DownloadArtifact: the server answered ${res.status} ${await res.text()}`);
   return Buffer.from(await res.arrayBuffer());
 };
 

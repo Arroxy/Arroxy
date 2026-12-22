@@ -9,6 +9,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import {
   decodeList,
+  everyVersion,
   droppedPlaces,
   fileOf,
   type Manifest,
@@ -49,7 +50,7 @@ export const servedFiles = (
 } => {
   const listed = new Map(
     Object.values(signedList(dir, publicKey).tools).flatMap((t) =>
-      t.versions.flatMap((v) =>
+      everyVersion(t).flatMap((v) =>
         [...Object.values(v.platforms), ...(v.source === undefined ? [] : [v.source])].map(
           (f) => [fileOf(f.url), f.sha256] as const,
         ),
@@ -85,17 +86,20 @@ export const consentAddingOnly = (
   return regions;
 };
 
+/** The versions `dir`'s list, signed by `publicKey`, says were withdrawn. */
+export const withdrawnIn = (dir: string, publicKey: string): ReadonlyArray<string> =>
+  signedList(dir, publicKey).withdrawn ?? [];
+
 /**
  * `built`'s tools, each followed by the version `dir`'s list carries for
  * it, never one `pulled` names (`<tool>@<version>`): `newestTwo` can't
  * tell a build back to a version that list didn't name from a release.
- * Each tool `takenDown` names (its files are off the hosts, and it
- * stays listed so installed copies keep running) is carried exactly as
- * that list names it, copying nothing; `built` must not name it.
+ * Each tool `asListed` names is carried exactly as that list names it,
+ * copying nothing; `built` must not name it.
  * `dir` holds an earlier build as the hosts serve it: its signed
  * `manifest.json` and `.sig`, and its archives and source files by their
  * urls' file names.
- * Throws unless that list is signed by `publicKey`, names each taken-down
+ * Throws unless that list is signed by `publicKey`, names each `asListed`
  * tool, and each carried archive and source file is there and is the one it
  * names; they are copied into `out` only once all check, and listed at
  * `baseUrl`.  A tool keeps `built`'s licence.
@@ -105,16 +109,16 @@ export const withPrevious = (o: {
   readonly publicKey: string;
   readonly built: Manifest["tools"];
   readonly pulled?: ReadonlyArray<string>;
-  readonly takenDown?: ReadonlyArray<string>;
+  readonly asListed?: ReadonlyArray<string>;
   readonly out: string;
   readonly baseUrl: string;
 }): Manifest["tools"] => {
   const served = signedList(o.dir, o.publicKey).tools;
-  const takenDown = Object.fromEntries(
-    (o.takenDown ?? []).map((tool) => {
+  const asListed = Object.fromEntries(
+    (o.asListed ?? []).map((tool) => {
       const listed = served[tool];
       if (listed === undefined) throw new Error(`${o.dir}: its list doesn't name ${tool}`);
-      if (o.built[tool] !== undefined) throw new Error(`${tool} is taken down, yet built`);
+      if (o.built[tool] !== undefined) throw new Error(`${tool} is carried as listed, yet built`);
       return [tool, listed];
     }),
   );
@@ -168,5 +172,5 @@ export const withPrevious = (o: {
     ]),
   );
   for (const name of copies) fs.copyFileSync(path.join(o.dir, name), path.join(o.out, name));
-  return { ...carried, ...takenDown };
+  return { ...carried, ...asListed };
 };

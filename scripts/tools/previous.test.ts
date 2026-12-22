@@ -94,14 +94,14 @@ it("lets a new list keep or add the places the last one asks in, and refuses one
 
 it.each([
   { case: "its last list doesn't name", tool: "gallery-dl", error: "doesn't name gallery-dl" },
-  { case: "that is also built", tool: "yt-dlp", error: "taken down, yet built" },
-])("refuses a taken-down tool $case", ({ tool, error }) => {
+  { case: "that is also built", tool: "yt-dlp", error: "carried as listed, yet built" },
+])("refuses a tool carried as listed $case", ({ tool, error }) => {
   expect(() =>
     withPrevious({
       dir: previous(),
       publicKey: keys.publicKey,
       built,
-      takenDown: [tool],
+      asListed: [tool],
       out: tempFolder("out"),
       baseUrl: "https://new.example.test",
     }),

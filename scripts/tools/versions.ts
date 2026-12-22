@@ -7,3 +7,7 @@ export const compareVersions = (a: string, b: string): number => {
     if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) - (y[i] ?? 0);
   return 0;
 };
+
+/** The newest of `versions`; none of none. */
+export const newestOf = (versions: ReadonlyArray<string>): string | undefined =>
+  versions.toSorted(compareVersions).at(-1);

@@ -1,0 +1,20 @@
+# Hands files from one job of a run to a later one, as the run's artifacts, with
+# the client Forgejo's runs use (scripts/ci-artifact.ts).  A local action, the
+# only kind this repository allows, because GitHub gives a run's artifact token
+# to actions and not to a step's own commands.
+name: run files
+description: Uploads a folder's files as one of the run's artifacts, or writes artifacts' files into a folder
+inputs:
+  upload:
+    description: The folder whose files to upload, as the artifact `name`
+  download:
+    description: The folder to write the files of each artifact `name` names, one a line, into; one the run doesn't have is said and passed over
+  name:
+    description: The artifact, or for a download the artifacts, one a line
+    required: true
+  days:
+    description: How long an upload is kept
+    default: "7"
+runs:
+  using: node24
+  main: index.mjs

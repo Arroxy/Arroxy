@@ -188,9 +188,10 @@ const realToolsAt120 = [
 /**
  * Test files no run on Windows takes: `pnpm land`'s own, since land runs on
  * macOS and Linux, never on Windows.  There, where git and process starts are
- * several times slower, they were most of the suite's time.
+ * several times slower, they were most of the suite's time.  And the check of
+ * yt-dlp's signed checksums, which runs gpgv, in a Linux job alone (tools.yml).
  */
-export const notOnWindows = ["scripts/land*.test.ts"];
+export const notOnWindows = ["scripts/land*.test.ts", "scripts/tools/ytdlp.test.ts"];
 
 // The black-box suite and each in-process file that starts a process of
 // its own.
@@ -219,6 +220,7 @@ const startsProcesses = [
   "packages/shell/test/installTerminal.test.ts",
   "scripts/release-build.load.test.ts",
   "scripts/tools/build.test.ts",
+  "scripts/tools/ytdlp.test.ts",
   "scripts/ci-artifact.test.ts",
   "scripts/ci-evidence.test.ts",
   "scripts/ci-retry.test.ts",

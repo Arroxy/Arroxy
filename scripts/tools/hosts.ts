@@ -273,8 +273,8 @@ export const githubRelease = (o: {
 };
 
 /**
- * The file a publish puts on each host and removes again before it builds,
- * so a host it can't write to fails it in seconds with the host's answer.
+ * The file a publish puts on each host and removes again before it writes
+ * anything else, so a host it can't write to is known with the host's answer.
  * No list names it.
  */
 export const PROBE = "publish-probe";

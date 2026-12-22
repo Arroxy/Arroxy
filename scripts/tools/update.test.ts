@@ -1,0 +1,229 @@
+// What an update of the published list decides, and what its workflow keeps
+// from the job that signs.
+
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { describe, expect, it } from "vitest";
+import { encodeList, forCore, type Manifest } from "../../packages/manifest/src/manifest.ts";
+import { withdrawn } from "./publish.ts";
+import {
+  isHeld,
+  isNew,
+  placed,
+  proposed,
+  readBy,
+  renewal,
+  target,
+  testedReleases,
+} from "./update.ts";
+
+const root = path.resolve(import.meta.dirname, "../..");
+const NOW = Date.parse("2026-12-22T12:00:00Z");
+const at = (version: string) => ({
+  version,
+  platforms: {
+    "linux-x64": {
+      url: `https://a.test/yt-dlp-${version}.tar.br`,
+      sha256: "a".repeat(64),
+      size: 1,
+      files: { "yt-dlp": "yt-dlp_linux" },
+    },
+  },
+});
+const list = (versions: ReadonlyArray<string>, more: Partial<Manifest> = {}): Manifest => ({
+  format: 1,
+  sequence: 1,
+  expires: "2027-01-20T00:00:00Z",
+  hosts: ["https://a.test"],
+  consentRegions: [],
+  tools: { "yt-dlp": { versions: versions.map(at) } },
+  refused: [],
+  orders: {},
+  ...more,
+});
+const [OLD, NEXT] = ["2026.11.23", "2026.12.12"];
+
+describe("what a look decides", () => {
+  it.each([
+    { case: "upstream's newest", list: list([OLD]), upstream: NEXT, pinned: OLD, is: NEXT },
+    {
+      case: "the served one, past an old pin",
+      list: list([NEXT]),
+      upstream: OLD,
+      pinned: OLD,
+      is: NEXT,
+    },
+    {
+      case: "a nightly pinned for a fix",
+      list: list([OLD]),
+      upstream: OLD,
+      pinned: `${OLD}.232501`,
+      is: `${OLD}.232501`,
+    },
+    {
+      case: "the one before a withdrawn one",
+      list: list([OLD], { withdrawn: [`yt-dlp@${NEXT}`] }),
+      upstream: NEXT,
+      pinned: NEXT,
+      is: OLD,
+    },
+    {
+      case: "the one after a withdrawn one",
+      list: list([OLD], { withdrawn: [`yt-dlp@${NEXT}`] }),
+      upstream: "2027.01.02",
+      pinned: NEXT,
+      is: "2027.01.02",
+    },
+  ])("takes $case", (c) => expect(target(c.list, c.upstream, c.pinned)).toBe(c.is));
+
+  it("builds a yt-dlp newer than every listed one, gated ones too, and nothing else", () => {
+    expect(isNew(list([OLD]), NEXT)).toBe(true);
+    expect(isNew(list([OLD]), OLD)).toBe(false);
+    const gated = [{ ...at(NEXT), if: { core: "1.0.1" } }];
+    expect(isNew(list([], { tools: { "yt-dlp": { versions: [at(OLD)], gated } } }), NEXT)).toBe(
+      false,
+    );
+  });
+
+  it("signs the list again when under fifteen days are left or a host serves another one", () => {
+    expect(renewal(list([OLD]), [], NOW)).toBeUndefined();
+    expect(renewal(list([OLD], { expires: "2027-01-06T11:59:59Z" }), [], NOW)).toMatch(/expires/);
+    expect(renewal(list([OLD]), ["https://b.test"], NOW)).toMatch(/b\.test serves another list/);
+  });
+
+  it("holds for a release gate until the time given, and refuses a hold that could be forgotten", () => {
+    expect(isHeld(undefined, NOW)).toBe(false);
+    expect(isHeld("2026-12-22T18:00:00Z", NOW)).toBe(true);
+    expect(isHeld("2026-12-22T11:00:00Z", NOW)).toBe(false);
+    expect(() => isHeld("2026-12-25T00:00:00Z", NOW)).toThrow("over two days away");
+    expect(() => isHeld("yes", NOW)).toThrow("isn't a time");
+  });
+
+  it("tests with the first release, which reads no gated version, and the newest three", () => {
+    expect(testedReleases(["1.0.0"])).toEqual(["1.0.0"]);
+    expect(testedReleases(["1.10.0", "1.0.0", "1.2.0", "1.0.1", "1.9.0"])).toEqual([
+      "1.0.0",
+      "1.2.0",
+      "1.9.0",
+      "1.10.0",
+    ]);
+  });
+});
+
+describe("who is given a new version", () => {
+  const seen = (l: Manifest | undefined, core: string) =>
+    l === undefined ? undefined : forCore(l, core).tools["yt-dlp"]?.versions.map((v) => v.version);
+  const said = (o: Record<string, boolean>) => new Map(Object.entries(o));
+  // What the workflow does with the list `made` that a build on `before` gives.
+  const place = (before: Manifest, made: Manifest, v: Map<string, boolean>, alone = true) =>
+    placed(before, proposed(before, made, alone), v);
+  const built = list([NEXT, OLD]);
+
+  it("gives it to everyone when every release's tests pass", () => {
+    const l = place(list([OLD]), built, said({ "1.0.0": true, "1.0.1": true }));
+    expect(seen(l, "1.0.0")).toEqual([NEXT, OLD]);
+  });
+
+  it("gives it only to the releases it works with when an older one's tests fail", () => {
+    const l = place(list([OLD]), built, said({ "1.0.0": false, "1.0.1": true, "1.1.0": true }));
+    expect(seen(l, "1.0.0")).toEqual([OLD]);
+    expect(seen(l, "1.0.1")).toEqual([NEXT, OLD]);
+    // One that passes before a later one that fails isn't trusted with it either.
+    const gap = place(list([OLD]), built, said({ "1.0.0": true, "1.0.1": false, "1.1.0": true }));
+    expect([seen(gap, "1.0.0"), seen(gap, "1.0.1"), seen(gap, "1.1.0")]).toEqual([
+      [OLD],
+      [OLD],
+      [NEXT, OLD],
+    ]);
+  });
+
+  it("gives it to no one when the newest release's tests fail, as 1.0.0's did alone", () => {
+    expect(place(list([OLD]), built, said({ "1.0.0": false }))).toBeUndefined();
+    expect(place(list([OLD]), built, said({ "1.0.0": true, "1.0.1": false }))).toBeUndefined();
+  });
+
+  it("keeps the gated version before a new one to fall back to, in its place", () => {
+    const first = place(list([OLD]), built, said({ "1.0.0": false, "1.0.1": true }))!;
+    const third = "2027.01.02";
+    const second = place(first, list([third, OLD]), said({ "1.0.0": false, "1.0.1": true }))!;
+    expect(seen(second, "1.0.1")).toEqual([third, NEXT, OLD]);
+    // One for everyone comes before it, and a withdrawal brings it back.
+    const fourth = "2027.02.03";
+    const every = said({ "1.0.0": true, "1.0.1": true });
+    const all = place(second, list([fourth, OLD]), every)!;
+    expect([seen(all, "1.0.0"), seen(all, "1.0.1")]).toEqual([
+      [fourth, OLD],
+      [fourth, third, OLD],
+    ]);
+    const back = withdrawn(all, [`yt-dlp@${fourth}`]);
+    expect([seen(back, "1.0.0"), seen(back, "1.0.1")]).toEqual([[OLD], [third, OLD]]);
+    // Older than what everyone falls back to, it goes.
+    const later = place(all, list(["2027.03.04", fourth]), every)!;
+    expect(seen(later, "1.0.1")).toEqual(["2027.03.04", fourth]);
+  });
+
+  it("takes nothing but yt-dlp from main when only yt-dlp is updated, whatever else changed there", () => {
+    const changed = list([NEXT, OLD], { refused: ["example\\.org"], orders: { "a.test": 1 } });
+    const tools = { ...changed.tools, "gallery-dl": { versions: [at("2")] } };
+    const l = place(list([OLD]), { ...changed, sequence: 2, tools }, said({ "1.0.0": true }));
+    expect(l).toEqual(list([NEXT, OLD], { sequence: 2 }));
+  });
+
+  it("gives a list that changes more than yt-dlp only when every release's tests pass, and keeps who has which yt-dlp", () => {
+    const gated = [{ ...at(NEXT), if: { core: "1.0.1" } }];
+    const before = list([], {
+      tools: { "yt-dlp": { versions: [at(OLD)], gated }, "gallery-dl": { versions: [at("1")] } },
+    });
+    const main = list([], {
+      tools: {
+        "yt-dlp": { versions: [at(NEXT), at(OLD)] },
+        "gallery-dl": { versions: [at("2"), at("1")] },
+      },
+    });
+    const fails = said({ "1.0.0": false, "1.0.1": true });
+    expect(place(before, main, fails, false)).toBeUndefined();
+    const l = place(before, main, said({ "1.0.0": true, "1.0.1": true }), false);
+    expect([seen(l, "1.0.0"), seen(l, "1.0.1")]).toEqual([[OLD], [NEXT, OLD]]);
+    expect(l?.tools["gallery-dl"]?.versions[0]?.version).toBe("2");
+    // A new yt-dlp beside it can't take the blame either.
+    const plain = { ...before, tools: { ...before.tools, "yt-dlp": { versions: [at(OLD)] } } };
+    expect(place(plain, main, fails, false)).toBeUndefined();
+  });
+});
+
+it("stops a list that a release's own reader can't read, takes as no newer, or finds a tool gone from", async () => {
+  const before = encodeList(list([OLD]));
+  const read = (after: Manifest) => readBy(root, before, encodeList(after));
+  await read(list([NEXT, OLD], { sequence: 2 }));
+  await expect(read(list([NEXT, OLD]))).rejects.toThrow("takes the list as same");
+  await expect(read(list([NEXT], { sequence: 2, tools: {} }))).rejects.toThrow(
+    "finds no yt-dlp for linux-x64",
+  );
+  await expect(readBy(root, before, Buffer.from("{}"))).rejects.toThrow("can't read the list");
+});
+
+// GitHub ties an environment to a branch, not to a workflow or a job, so any
+// job on main that names `tools` gets the keys.
+it("lets only the signing job of tools.yml into the tools environment, and that job installs, unpacks and tests nothing", () => {
+  const folder = path.join(root, ".github/workflows");
+  const naming = fs
+    .readdirSync(folder)
+    .filter((f) =>
+      /environment:\s*(name:\s*)?["']?tools\b/.test(fs.readFileSync(path.join(folder, f), "utf8")),
+    );
+  expect(naming).toEqual(["tools.yml"]);
+  const jobs = fs
+    .readFileSync(path.join(folder, "tools.yml"), "utf8")
+    .split(/^jobs:\n/m)[1]!
+    .split(/^(?= {2}[a-z]+:\n)/m);
+  const holds = jobs.filter((j) => /environment:|secrets\./.test(j));
+  expect(holds.map((j) => j.trim().split(":")[0])).toEqual(["sign"]);
+  const uses = [...holds[0]!.matchAll(/uses: (.+)/g)].map(([, u]) => u);
+  expect(new Set(uses)).toEqual(new Set(["./src/.github/actions/run-files"]));
+  const runs = [...holds[0]!.matchAll(/run: (.+)/g)].map(([, r]) => r);
+  expect(runs).toEqual([
+    "*checkout",
+    "bash src/scripts/ci-node.sh",
+    "node src/scripts/tools/update.ts sign --folder built",
+  ]);
+});
