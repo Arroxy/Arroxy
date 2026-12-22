@@ -548,6 +548,11 @@ it("words the queue's line as the window's tray does, from its want and the coun
     tools: [],
   });
   const line = async (q: object) => (await run(["queue", "show"], () => q)).printed;
+  // Bytes all in with only merges and conversions left, as the core's `share` beside them says.
+  const allIn = { done: 40, total: 40, unit: "bytes", share: 0.99 };
+  expect(await line({ ...queue("go", 1, 1), progress: allIn })).toContain(
+    "queue: 1 finishing · 1 needs you\n",
+  );
   expect(await line(queue("go", 3, 2))).toContain("queue: 3 downloading · 2 need you\n");
   expect(await line(queue("go", 1, 1))).toContain("queue: 1 downloading · 1 needs you\n");
   expect(await line(queue("go", 0, 0))).toContain("queue: Nothing downloading\n");

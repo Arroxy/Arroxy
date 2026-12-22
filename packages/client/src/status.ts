@@ -466,20 +466,42 @@ export const downloadingCount = (q: Pick<Queue, "sections">) =>
   q.sections.find((g) => g.key.section === "downloading")?.count ?? 0;
 
 /**
+ * Whether the queue's downloads are all in and only passes over their files,
+ * such as merges and conversions, are left: the core sends the figure's
+ * `share` only while one is still to run (contract `Progress`), so a client
+ * says they are finishing, not that they download the whole of their size.
+ */
+export const isFinishing = (
+  p: { readonly done?: number; readonly total?: number; readonly share?: number } | undefined,
+): boolean =>
+  p?.share !== undefined &&
+  p.done !== undefined &&
+  p.total !== undefined &&
+  p.total > 0 &&
+  p.done >= p.total;
+
+/**
  * The queue in one line, as the tray's menu shows it: all paused, or how
- * many download, and how many need the person, as the core counts them.
+ * many download, or finish once their bytes are all in (`isFinishing`), and
+ * how many need the person, as the core counts them.
  * `fallback`: the core's message, for a queue this catalog can't word.
  */
 export const queueLineText = (
   t: Translate,
-  q: Pick<Queue, "want" | "needsYou" | "sections" | "waiting">,
+  q: Pick<Queue, "want" | "needsYou" | "sections" | "waiting" | "progress">,
   fallback = "",
 ): string => {
   const need = q.needsYou;
+  const count = downloadingCount(q);
   const first =
     q.want === "paused" || q.waiting === "paused"
       ? t("code.status.queue.allPaused", { defaultValue: "" })
-      : t("code.status.queue.downloading", { count: downloadingCount(q), defaultValue: "" });
+      : t(
+          count > 0 && isFinishing(q.progress)
+            ? "code.status.queue.finishing"
+            : "code.status.queue.downloading",
+          { count, defaultValue: "" },
+        );
   const second = need ? t("code.status.queue.needYou", { count: need, defaultValue: "" }) : null;
   return first === "" || second === "" ? fallback : [first, second].filter(Boolean).join(" · ");
 };

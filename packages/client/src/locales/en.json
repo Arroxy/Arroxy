@@ -9,6 +9,7 @@
       "whatsNew": "What's new"
     },
     "tray": {
+      "lineFinishing": "{count, number} finishing{need, plural, =0 {} one { · # needs you} other { · # need you}}",
       "line": "{mode, select, paused {Downloads paused} idle {Nothing downloading} other {{count, number} downloading{progress, select, none {} estimate { · about {percent, number}%} other { · {percent, number}%}}}}{need, plural, =0 {} one { · # needs you} other { · # need you}}",
       "tooltip": "Arroxy · {line}",
       "starting": "Starting…",
@@ -1544,6 +1545,7 @@
     "queue": {
       "allPaused": "All downloads paused",
       "downloading": "{count, plural, =0 {Nothing downloading} other {# downloading}}",
+      "finishing": "{count, plural, other {# finishing}}",
       "needYou": "{count, plural, one {# needs you} other {# need you}}"
     }
   },

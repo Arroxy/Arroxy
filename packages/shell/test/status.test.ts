@@ -48,9 +48,19 @@ it.each([
     name: "how far the work is where the core says it, its merges counted, not the bytes' fraction",
     q: {
       sections: [{ key: { section: "downloading" }, count: 1 }],
-      progress: { done: 20, total: 20, share: 0.625 },
+      progress: { done: 20, total: 40, share: 0.375 },
     },
-    is: { progress: 0.625, line: "1 downloading · 62%", paused: false },
+    is: { progress: 0.375, line: "1 downloading · 37%", paused: false },
+  },
+  // Bug: while the last download converted, the tray said it downloaded at 99%.
+  {
+    name: "finishing, not downloading, once the bytes are all in and only merges and conversions are left",
+    q: {
+      sections: [{ key: { section: "downloading" }, count: 1 }],
+      progress: { done: 20, total: 20, share: 0.99 },
+      needsYou: 1,
+    },
+    is: { progress: 0.99, line: "1 finishing · 1 needs you", paused: false },
   },
   {
     name: "a fraction marked as about, while the batch's size is an estimate",

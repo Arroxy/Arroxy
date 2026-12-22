@@ -37,18 +37,14 @@ const merging = (frame: string) => {
   return `${JSON.stringify(walk(JSON.parse(frame)))}${frame.endsWith("\n") ? "\n" : ""}`;
 };
 
-test("the queue's figure says Downloading and the downloads' sizes, and its bar how far the work is while their merges run", async () => {
+test("once the downloads are all in and only their merges run, the queue's figure says Finishing and their size, and its bar how far the work is", async () => {
   const { page, a11y } = await journey(browser, "full-queue");
   await routeCore(page, undefined, merging);
   const bar = page.getByRole("progressbar", { name: "All downloads" }).first();
-  // Their bytes are all in, so the words say the whole size twice; the bar
-  // stops short of full while the merges still have work to do.
+  // The bar stops short of full while the merges still have work to do.
   await expect(bar).toHaveAttribute("aria-valuenow", "99");
-  // The figure's own words, beside its bar, say what it counts first.
-  const words = await bar.locator("xpath=..").getByText(/ of /).innerText();
-  const [, done, total] = /^Downloading · (.+) of (.+)$/.exec(words) ?? [];
-  expect(done).toBeDefined();
-  expect(done).toBe(total);
+  // Bug: it said they downloaded, the whole size of the whole size.
+  await expect(bar.locator("xpath=..")).toHaveText(/^Finishing · [\d.,]+ [kMG]?B/);
   // The captures of the window, when asked for: `CAPTURES=<folder>`, named by `CAPTURE_AS`.
   const folder = process.env["CAPTURES"];
   if (folder !== undefined) {

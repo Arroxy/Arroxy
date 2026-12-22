@@ -90,6 +90,10 @@
       "text": "Downloading · {figure}",
       "note": "Overall progress line under the sidebar while downloads run: says what the figure counts, then the figure itself. {figure} is the amount done out of the total, such as '1 kB of 1.1 MB'."
     },
+    "figureFinishing": {
+      "text": "Finishing · {size}",
+      "note": "Overall progress line under the sidebar once every download has all its data and is only being put together or converted, in place of 'Downloading · {figure}'. {size} is the size of all the downloads, such as 64 MB."
+    },
     "figurePaused": {
       "text": "Paused · {figure}",
       "note": "Overall progress line under the sidebar while the downloads are paused: says they are paused, then how far they got. {figure} is the amount done out of the total, such as '1 kB of 1.1 MB'."

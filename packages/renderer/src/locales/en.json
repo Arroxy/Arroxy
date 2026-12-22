@@ -23,6 +23,7 @@
     "figureLabel": "All downloads",
     "coming": "Coming soon",
     "figureDownloading": "Downloading · {figure}",
+    "figureFinishing": "Finishing · {size}",
     "figurePaused": "Paused · {figure}"
   },
   "agents": {

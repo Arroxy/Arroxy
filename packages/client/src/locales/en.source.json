@@ -27,6 +27,10 @@
       }
     },
     "tray": {
+      "lineFinishing": {
+        "text": "{count, number} finishing{need, plural, =0 {} one { · # needs you} other { · # need you}}",
+        "note": "First line of the tray or menu-bar menu, and the end of its tooltip, in place of the usual line, while every download has all its data and is only being put together or converted. {count} is how many downloads, at least one. {need} is how many tasks need the person to act; with none, the part is left out. Parts are joined by a middle dot."
+      },
       "line": {
         "text": "{mode, select, paused {Downloads paused} idle {Nothing downloading} other {{count, number} downloading{progress, select, none {} estimate { · about {percent, number}%} other { · {percent, number}%}}}}{need, plural, =0 {} one { · # needs you} other { · # need you}}",
         "note": "First line of the tray or menu-bar menu, and the end of its tooltip: how the queue stands, as one line with its parts joined by a middle dot. {mode} is paused (the queue is paused), idle (nothing is downloading) or busy. {count} is how many tasks are downloading. {progress} is none (no figure), estimate (the figure is a guess, say it is about that much) or exact. {percent} is the whole queue's progress, 0 to 100. {need} is how many tasks need the person to act; with none, the line ends without that part."
@@ -5154,6 +5158,10 @@
       "downloading": {
         "text": "{count, plural, =0 {Nothing downloading} other {# downloading}}",
         "note": "Line saying how many downloads are transferring right now, or that none are, in the tray menu's status line and the command line's `queue show`. Plural by count."
+      },
+      "finishing": {
+        "text": "{count, plural, other {# finishing}}",
+        "note": "Line saying how many downloads have all their data and are only being put together or converted now, in the tray menu's status line and the command line's `queue show`, in place of the line saying how many are downloading. {count} is at least one."
       },
       "needYou": {
         "text": "{count, plural, one {# needs you} other {# need you}}",

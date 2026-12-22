@@ -67,6 +67,7 @@ import { paneName } from "@/screens/details/paneName";
 import { useAct, useActionText } from "@/view/action";
 import { PickProvider } from "@/view/pick";
 import { bytesText } from "@/view/task";
+import { isFinishing } from "@arroxy/client/status";
 import { SaidLines, ToastPlace, toastDuration } from "@/view/said";
 import { LAYER_PAD, ToastButtonRow } from "@/components/toast-parts";
 import { useLineText } from "@/view/refused";
@@ -169,9 +170,11 @@ function FirstStartWindow({ children }: { children: ReactNode }) {
  * runs.  Its words say what the queue does, as the core says it (`waiting`):
  * Paused while the queue is paused or all that is left is, by Pause
  * downloads or by its own button, the sizes alone while all that is left
- * waits and some of it on you, and Downloading otherwise; then the
- * downloads' sizes, and how many it leaves out for theirs.  How long is left
- * has a line of its own, as the sidebar is too narrow for both.  Its bar says
+ * waits and some of it on you, Finishing with their size alone once the
+ * downloads are all in and only their merges and conversions are left
+ * (`isFinishing`), and Downloading otherwise; then the downloads' sizes,
+ * and how many it leaves out for theirs.  How long is left has a line of
+ * its own, as the sidebar is too narrow for both.  Its bar says
  * how far the work is (`share`), which follows them.
  */
 function QueueFigure() {
@@ -184,7 +187,9 @@ function QueueFigure() {
       ? "paused"
       : s.queue.waiting === "you"
         ? undefined
-        : "downloading";
+        : isFinishing(p)
+          ? "finishing"
+          : "downloading";
   const known = p.done !== undefined && p.total !== undefined && p.total > 0;
   // A size stays in one piece where the narrow sidebar breaks the line.
   const whole = (size: string) => size.replaceAll(" ", "\u00a0");
@@ -200,7 +205,11 @@ function QueueFigure() {
     ? x.t("nav.figureUnknown")
     : doing === undefined
       ? figure
-      : x.t(doing === "paused" ? "nav.figurePaused" : "nav.figureDownloading", { figure });
+      : doing === "finishing"
+        ? x.t("nav.figureFinishing", {
+            size: whole(bytesText(x, p.total!, p.estimate === true)),
+          })
+        : x.t(doing === "paused" ? "nav.figurePaused" : "nav.figureDownloading", { figure });
   // The downloads it leaves out for their sizes, as the core counts them.
   const text =
     known && s.queue.unsized !== undefined

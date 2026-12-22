@@ -8,6 +8,7 @@
 import type { TaskSection } from "@arroxy/contract/base";
 import { type Names, namer, noNames } from "@arroxy/client/names";
 import { type Coded, skipText, text, waitText } from "@arroxy/client/text";
+import { isFinishing } from "@arroxy/client/status";
 import type { actions } from "@arroxy/contract/codes";
 import type { Hotkey as HotkeyKeys } from "@arroxy/contract/writes";
 import { say, spoken, translate } from "./say.ts";
@@ -115,13 +116,17 @@ export const trayStatus = (q: QueueSeen): TrayStatus => {
     (a) => a.code === "pause_downloads" || a.code === "resume_downloads",
   );
   return {
-    line: say("tray.line", {
-      mode: paused ? "paused" : downloading === 0 ? "idle" : "busy",
-      count: downloading,
-      progress: typeof progress !== "number" ? "none" : p?.estimate === true ? "estimate" : "exact",
-      percent: typeof progress === "number" ? Math.floor(progress * 100) : 0,
-      need,
-    }),
+    line:
+      !paused && downloading > 0 && isFinishing(p)
+        ? say("tray.lineFinishing", { count: downloading, need })
+        : say("tray.line", {
+            mode: paused ? "paused" : downloading === 0 ? "idle" : "busy",
+            count: downloading,
+            progress:
+              typeof progress !== "number" ? "none" : p?.estimate === true ? "estimate" : "exact",
+            percent: typeof progress === "number" ? Math.floor(progress * 100) : 0,
+            need,
+          }),
     progress,
     paused,
     toggle,
