@@ -102,12 +102,20 @@ type Coded<T extends { readonly [code: string]: { readonly params: Schema.Struct
 // A hold's code with that code's params.
 export type HoldReason = Coded<typeof holds>;
 
+export interface Check {
+  readonly last: Micros;
+  readonly next?: Micros;
+  readonly now?: true;
+}
+
 // What the module running a step answers when the step can't start or go
 // on.  `keys` are event keys only their owner understands; the Dispatcher
 // only compares them.
 export type Hold = HoldReason & {
   readonly since: Micros;
   readonly until?: Micros;
+  // Contract `Hold.check`.
+  readonly check?: Check;
   readonly keys: ReadonlyArray<string>;
   readonly startNow: boolean;
   readonly tryNow: boolean;

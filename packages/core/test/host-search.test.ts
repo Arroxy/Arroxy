@@ -7,7 +7,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { expect, it } from "@effect/vitest";
-import { Effect, Queue } from "effect";
+import { Effect, Fiber, Queue } from "effect";
 import { TestClock } from "effect/testing";
 import { encodeList } from "@arroxy/manifest/manifest";
 import { generateKeys, sign } from "@arroxy/manifest/sign";
@@ -34,7 +34,7 @@ const linker = (dir: string) => {
 };
 
 it.effect(
-  "finds a tool in a package manager's folder and one on the PATH, shows the version each prints and the version of the file set as the user's own, and names the command that installs the one it didn't find and has no build of, or, on the notice about it, why there is none",
+  "finds a tool in a package manager's folder and one on the PATH, shows the version each prints and the version of the file set as the user's own, tells what waits on that file when it is replaced, and names the command that installs the one it didn't find and has no build of, or, on the notice about it, why there is none",
   () =>
     Effect.gen(function* () {
       const dir = yield* Effect.acquireRelease(
@@ -94,8 +94,9 @@ it.effect(
         orders: {},
       });
       const changes = yield* Queue.unbounded<void>();
+      const told = yield* Queue.unbounded<string>();
       const host = makeHost(
-        () => Effect.void,
+        (key) => Queue.offer(told, key),
         {
           sql: db.sql,
           tools: {
@@ -153,6 +154,22 @@ it.effect(
         path: ytdlp,
         version: process.version,
       });
+
+      // Upgraded in place: what waits for a newer one of it hears so, a few
+      // looks on.
+      yield* Queue.clear(told);
+      fs.rmSync(ytdlp);
+      fs.writeFileSync(ytdlp, "#!/bin/sh\necho 2\n", { mode: 0o755 });
+      const looks = yield* Effect.forkScoped(
+        Effect.forever(
+          Effect.andThen(
+            TestClock.adjust("5 seconds"),
+            Effect.promise(() => new Promise((next) => setImmediate(next))),
+          ),
+        ),
+      );
+      while ((yield* Queue.take(told)) !== "tool:yt-dlp");
+      yield* Fiber.interrupt(looks);
 
       // FFmpeg gone, yet Arroxy's own isn't one it can't set up (this list
       // doesn't name it): no command for it, brew there or not.

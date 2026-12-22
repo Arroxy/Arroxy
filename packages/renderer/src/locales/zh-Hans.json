@@ -932,6 +932,15 @@
       "cpu": "使用处理器（{name}）",
       "gpu": "使用显卡（{name}）"
     },
+    "wait": {
+      "napping": "先打个盹，等 {tool} 更新。",
+      "looking": "正在查看…",
+      "knocking": "正在敲门…",
+      "trying": "正在重试…",
+      "soon": "就快了",
+      "checksIn": "{time}后检查更新",
+      "triesIn": "{time}后重试"
+    },
     "triedHeading": "Arroxy 尝试过的方法",
     "tryWithoutSignIn": "不登录再试一次"
   },

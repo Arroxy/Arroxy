@@ -271,6 +271,56 @@ test("a download held for a sign-in only guessed at, its site having refused wit
   await expect.poll(lookUps).toBeGreaterThan(before);
 });
 
+test.each([
+  {
+    wait: "whose page no downloader could read",
+    item: "changed-page",
+    title: "Can't read Fixture site yet",
+    help: "Waiting for a fixture update.",
+    answer: "couldn't read Fixture site's page. Fixture site said: “Unable to extract the item”",
+  },
+  {
+    wait: "whose site refused this connection",
+    item: "turned-away",
+    title: "Fixture site didn't let us in",
+    help: "Try another network or VPN location.",
+    answer:
+      "was turned away by Fixture site. Fixture site said: “Sign in to confirm you're not a bot.”",
+  },
+])(
+  "a download $wait says so and what may help, leads with Try now, offers Sign in as the smaller choice, and leaves what Arroxy tried, with the downloader's own words, to the Steps tab; Try now looks the link up again",
+  async ({ item, title, help, answer }) => {
+    const { page, scenario, a11y } = await journey(browser, "fresh", { everything: true });
+    await addAsking(scenario.data, `http://fixture.test/item/${item}`, {});
+    const details = await openDetails(page);
+    await expect(details).toContainText(title);
+    await expect(details).toContainText(help);
+    const card = details.locator("div").filter({ hasText: title }).last();
+    await expect(card.getByRole("button").filter({ visible: true })).toHaveText([
+      "Try now",
+      "Sign in",
+    ]);
+    await expect(card.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+    await expect(details.locator("footer").getByRole("button", { name: "Try now" })).toHaveCount(0);
+    await expect(card).not.toContainText("tries again");
+    await expect(details).not.toContainText(answer);
+    await details.getByRole("tab", { name: "Steps" }).click();
+    await expect(details).toContainText(answer);
+    // The other ways to sign in are the footer's.
+    await details.locator("footer").getByRole("button", { name: "More" }).click();
+    await expect(page.getByRole("menuitem", { name: "Use a cookies.txt file" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await a11y(title);
+    const lookUps = async () =>
+      ((await scenario.pull("requests")) as ReadonlyArray<string>).filter(
+        (r) => r === `GET /item/${item}`,
+      ).length;
+    const before = await lookUps();
+    await card.getByRole("button", { name: "Try now" }).click();
+    await expect.poll(lookUps).toBeGreaterThan(before);
+  },
+);
+
 test("a download waiting for a downloader's spent allowance, at a site where the user can't set a key of their own, says in its details whose allowance it is, until when, that the download goes on by itself then, and what Arroxy tried, in a card that offers no key", async () => {
   const { page, scenario, a11y } = await journey(browser, "fresh", { everything: true });
   const until = new Date(Date.now() + 10 * 60_000);

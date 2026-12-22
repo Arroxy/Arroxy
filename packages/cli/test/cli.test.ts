@@ -971,6 +971,34 @@ it("a raw call's payload saved with a byte order mark is read, and an empty one 
   }
 });
 
+it("a wait that settles while a download still waits for a newer downloader says so and why, and ends with a code of its own, not as done", async () => {
+  const of7 = { _tag: "task", where: { ids: ["7"] } };
+  const hold = {
+    code: "page_unread",
+    message: "Can't read xHamster yet",
+    params: { site: "xhamster", tool: "yt-dlp", tried: [] },
+    cause: "site",
+    movedBy: "arroxy",
+    since: "2026-12-22T00:00:00Z",
+    passes: { startNow: false, tryNow: true },
+    actions: [],
+  };
+  const wait = { _tag: "held", message: hold.message, step: "7.1.probe", output: "main", hold };
+  const waiting = { ...task7, state: { _tag: "queued", wait } };
+  const r = await run(["task", "wait", "7"], (m) =>
+    m === "wait"
+      ? {
+          settled: true,
+          groups: [{ key: { state: "queued", hold: "page_unread" }, count: 1, of: of7 }],
+          onPerson: { count: 0, of: of7, tasks: [] },
+        }
+      : { records: m === "find" ? [waiting] : [] },
+  );
+  expect(r.code).toBe(6);
+  expect(r.printed).toContain("still waits: Can't read xhamster yet");
+  expect(r.printed).toContain("Waiting for a yt-dlp update.");
+});
+
 it("prints what the core names by code in the client catalog's words, a site or tool by its name, and a code the catalog lacks in the core's own words", async () => {
   // Hand-written: a core whose English differs from the client catalog's,
   // as a rewording or a translation there makes it (ARCHITECTURE.md,

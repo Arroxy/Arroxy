@@ -20,7 +20,7 @@ import { useAct, useActionText } from "@/view/action";
 import { useWaited } from "@/view/plan";
 import { profileNameOf } from "@/view/profile";
 import type { Prompt } from "@/view/question";
-import { hasTitle, questionOf, statusOf, titleOf, waitOf } from "@/view/task";
+import { hasTitle, questionOf, statusOf, titleOf, waitOf, triesFirst } from "@/view/task";
 import { unsavedBy, unsavedToast } from "@/view/refused";
 import { looksUp, type Verdict, VerdictNote } from "./PasteRow";
 
@@ -97,7 +97,10 @@ export function AddCard({
   const total = listed?.total;
   const missing = missingOf(t);
   const w = t ? waitOf(t) : undefined;
-  const signIn = w?._tag === "held" ? w.hold.actions.find((a) => a.code === "sign_in") : undefined;
+  const signIn =
+    w?._tag === "held" && !triesFirst(w.hold)
+      ? w.hold.actions.find((a) => a.code === "sign_in")
+      : undefined;
   // A look-up held on a wait Try now passes, as a recording the site is still
   // making: the task's own Try now, since a look-up has no row in Downloads.
   const tryNow = signIn ? undefined : t?.actions.find((a) => a.code === "try_now");

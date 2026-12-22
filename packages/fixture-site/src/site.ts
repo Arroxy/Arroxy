@@ -295,6 +295,11 @@ export interface Item {
   // Its sign-in wall answers a bare 403 that names no reason, its page
   // saying only "403 Forbidden".
   readonly quietWall?: true;
+  // Its page answers something no downloader reads, as one a site changed.
+  readonly changedPage?: true;
+  // The site takes a signed-out request's connection for a bot's: 403
+  // `{"error":"bot"}`, modeled on YouTube's "Sign in to confirm you're not a bot".
+  readonly turnsAway?: true;
   // A live stream that has ended, whose recording the site is still making:
   // every request for it answers 425 `{"error":"processing"}`.
   readonly recording?: "processing";
@@ -2092,6 +2097,14 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
     }
     if (m === null || it === undefined || req.method !== "GET") {
       res.writeHead(404).end();
+      return;
+    }
+    if (it.changedPage === true) {
+      res.writeHead(200, { "content-type": "application/json" }).end('{"changed":true}');
+      return;
+    }
+    if (it.turnsAway === true && account === undefined) {
+      res.writeHead(403, { "content-type": "application/json" }).end('{"error":"bot"}');
       return;
     }
     if (it.recording === "processing") {

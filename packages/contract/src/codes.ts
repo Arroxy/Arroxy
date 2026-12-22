@@ -400,6 +400,29 @@ export const holds = {
     why: SignInWhy.strict,
     ...tried,
   }),
+  // No downloader could read the page: Arroxy tries again by itself once a
+  // newer one is set up, and ends as `not_read` once a few newer ones can't
+  // read it either.  `tool`: the one that reads the site best; `own`: it is
+  // the user's own file, which Arroxy never updates; `signIn`: a sign-in may
+  // get past it too, as a few sites hide private pages this way.
+  page_unread: h("site", "arroxy", "Can't read {site} yet", {
+    ...site,
+    tool: OwnText,
+    own: Schema.optionalKey(Schema.Boolean),
+    signIn: Schema.optionalKey(Schema.Boolean),
+    ...tried,
+  }),
+  // The site turned this connection away, as one it takes for a bot's.
+  // Unlike `blocked` it holds the one download, since the site still serves
+  // others, and a sign-in may get past it (`signIn`).  Arroxy tries again by
+  // itself now and then, one download at a site at a time.  `bot`: the site
+  // asked to confirm it isn't a bot.
+  turned_away: h("network", "arroxy", "{site} didn't let us in", {
+    ...site,
+    bot: Schema.optionalKey(Schema.Boolean),
+    signIn: Schema.optionalKey(Schema.Boolean),
+    ...tried,
+  }),
   // The site asks the signed-in account to confirm it's a person
   // (ARCHITECTURE.md, Sign-ins, "A site asking the signed-in account").
   account_check: h("sign_in", "person", "{site} wants you to confirm it's you", site),

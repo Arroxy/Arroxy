@@ -193,6 +193,8 @@
     "route_down": "Trasa nie działa",
     "system_proxy_down": "Serwer proxy tego komputera nie odpowiada",
     "sign_in": "{why, select, sign_in {Oczekiwanie na logowanie do {site}} age {Oczekiwanie na logowanie do {site}} members {Oczekiwanie na logowanie do {site}} private {Oczekiwanie na logowanie do {site}} unknown {Oczekiwanie na logowanie do {site}} connection {Oczekiwanie na logowanie do {site}} expired {Oczekiwanie na ponowne logowanie do {site}} chosen {Oczekiwanie na logowanie do {site}} own_list {Oczekiwanie na logowanie do {site}} refused {Oczekiwanie na inną sesję logowania do {site}} no_access {Oczekiwanie na inne konto w {site}} account_age {Oczekiwanie na inne konto w {site}} account_members {Oczekiwanie na inne konto w {site}} user_agent {Oczekiwanie na logowanie do {site} z tej samej przeglądarki} other {Oczekiwanie na logowanie do {site}}}",
+    "page_unread": "Nie można jeszcze odczytać strony {site}",
+    "turned_away": "{site} nas nie wpuszcza",
     "account_check": "{site} prosi o potwierdzenie, że to Ty",
     "not_yet": "Niedostępne do {at}",
     "not_yet_untimed": "Jeszcze nie opublikowano; {site} nie podaje kiedy",
@@ -834,6 +836,11 @@
       "account_members": "{site} pokazuje to tylko członkom kanału, a Twoje konto nie ma członkostwa na tym kanale. Zaloguj się na konto z członkostwem, a pobieranie wznowi się samo.",
       "user_agent": "{site} akceptuje tylko logowanie z rozpoznawanej przeglądarki. Zaloguj się przez „Odkrywaj”, a pobieranie wznowi się samo."
     },
+    "page_unread": {
+      "newer": "Czeka na aktualizację {tool}.",
+      "own": "Zaktualizuj swoją wersję {tool} lub użyj wersji z Arroxy."
+    },
+    "turned_away": "Wypróbuj inną sieć lub lokalizację VPN.",
     "allowance": {
       "shared": "{engine} odczytuje {site} za pomocą klucza wspólnego dla wszystkich jego użytkowników. Pobieranie wznowi się samo po odnowieniu przydziału. Z własnym kluczem {site} wznowi się od razu.",
       "unkeyed": "{engine} odczytuje {site} za pomocą klucza wspólnego dla wszystkich jego użytkowników. Pobieranie wznowi się samo po odnowieniu przydziału.",
@@ -1837,6 +1844,7 @@
     "follow": {
       "taskNeedsYou": "zadanie {id}{titled, select, true { „{title}”} other {}} wymaga Twojej reakcji{waiting, select, true {: {why}} other {}}",
       "seeNeeds": "zobacz, czego wymaga: {command}",
+      "taskWaits": "zadanie {id}{titled, select, true { „{title}”} other {}} nadal czeka: {why}",
       "taskNotice": "zadanie {id}{titled, select, true { „{title}”} other {}}: {words}",
       "stillGoing": "Nadal trwa pobieranie: upłynął limit czasu oczekiwania",
       "doneTask": "{had, select, true {{title}: już pobrano, pominięto ponowne pobieranie} other {{title}}}",

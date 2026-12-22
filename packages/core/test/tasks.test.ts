@@ -428,7 +428,7 @@ const setup = Effect.gen(function* () {
     abandonWrites: (task) => Effect.andThen(waitAt("abandon"), real.abandonWrites(task)),
     allDated: (entries) => Effect.andThen(waitAt("dated"), real.allDated(entries)),
     replace: (...a) =>
-      Effect.suspend(() => {
+      Effect.suspend((): ReturnType<Library["replace"]> => {
         const g = gates.beforeReplace;
         delete gates.beforeReplace;
         g?.();
@@ -468,6 +468,8 @@ const setup = Effect.gen(function* () {
   const stalls = new Map<string, { since: number; site: string }>();
   // Each step's attempt as Sites answers it, which a test sets.
   const attempts = new Map<string, AttemptView>();
+  // The hold a step tries to get past, by the step's id.
+  const agains = new Map<string, Hold>();
   const tries = new Map<string, ReadonlyArray<Tried>>();
   // Each running step the core stopped, by its id.
   const stopped: Array<string> = [];
@@ -483,7 +485,8 @@ const setup = Effect.gen(function* () {
   // holds while it is set, as a cooldown on subtitles does.
   const fetchHolds: { next?: Hold; byKind?: { [kind: string]: Hold } } = {};
   // `next`: the next probe holds as it is offered.
-  const probeHolds: { next?: Hold } = {};
+  // `room`: the next probe waits in line until this key wakes.
+  const probeHolds: { next?: Hold; room?: string } = {};
   const track =
     <E>(step: StepRef, end: (e: E) => Effect.Effect<void>) =>
     (e: E) =>
@@ -513,6 +516,11 @@ const setup = Effect.gen(function* () {
       extra = 0,
     ) =>
       Effect.gen(function* () {
+        const { room } = probeHolds;
+        if (room !== undefined) {
+          delete probeHolds.room;
+          return { _tag: "wait", key: room } as const;
+        }
         const hold = probeHolds.next;
         if (hold !== undefined) {
           delete probeHolds.next;
@@ -592,6 +600,8 @@ const setup = Effect.gen(function* () {
     stop: (step: StepRef) =>
       Effect.sync(() => {
         if (running.delete(stepId(step))) stopped.push(stepId(step));
+        // As Sites does, a step's try ends with it, held between requests or not.
+        agains.delete(stepId(step));
       }),
     progressOf: (step: StepRef) => progress.get(stepId(step)),
     // As Sites does, the size a fetch's progress last gave, kept once it ends.
@@ -603,6 +613,7 @@ const setup = Effect.gen(function* () {
     },
     forgetRun: (step: StepRef) => void progress.delete(stepId(step)),
     attemptOf: (step: StepRef) => attempts.get(stepId(step)),
+    againOf: (step: StepRef) => agains.get(stepId(step)),
     triedOf: (step: StepRef) => tries.get(stepId(step)) ?? [],
     quietOf: (step: StepRef) => stalls.get(stepId(step)),
     taskEnded: (task: string) =>
@@ -610,6 +621,7 @@ const setup = Effect.gen(function* () {
         waitAt("ended"),
         Effect.sync(() => void ended.push(task)),
       ),
+    waitMoves: () => Effect.void,
     goSignedIn: (task: string, epoch: number, item: { site: string; id: string }) =>
       Effect.sync(() => void signedIn.push({ task, epoch, item })),
     madeBy: (d: FetchData) => ({ engine: d.downloader, identity: d.identity }),
@@ -1585,6 +1597,7 @@ const setup = Effect.gen(function* () {
     finishedCount,
     update,
     attempts,
+    agains,
     tries,
     progress,
     stalls,
@@ -3106,6 +3119,118 @@ it.effect(
       });
       expect(yield* now).toEqual({ file: null, mode: "browser" });
       expect((yield* h.call("get", { ref: signin }))["spec"]["use"]).toBe("always");
+    }),
+);
+
+// Nothing is at work on a download waiting for a newer downloader, which may
+// take weeks: a sign-in, or a user's own tool given up, may lift it too.
+it.effect(
+  "a download no downloader could read waits in line with Try now before its other ways past, keeps no list going, no queue figure open, no caller waiting and no Quit asking",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const unread = (more: Rec): Hold =>
+        ({
+          code: "page_unread",
+          params: { site: "fake.test", tool: "yt-dlp", tried: [], ...more },
+          since: 0,
+          keys: ["tool:yt-dlp"],
+          startNow: false,
+          tryNow: true,
+        }) as Hold;
+      const link = "https://fake.test/PL";
+      const header: ListHeader = { link, kind: "playlist", newestFirst: false };
+      const list = yield* addLink(h, link, path.join(h.dir, "out"));
+      const c = yield* Queue.take(h.probes);
+      yield* c.walk!.list({ site: "fake", id: "PL" }, header);
+      yield* c.walk!.entries(
+        [
+          {
+            leadsTo: { site: "fake", id: "v1" },
+            isList: false,
+            position: 1,
+            link: "https://fake.test/v1",
+          },
+        ],
+        "c1",
+        [],
+        0,
+      );
+      yield* probedAs(c, "PL", video([], { link, parts: [], outputs: [], list: header }));
+      const p = yield* Queue.take(h.probes);
+      expect((yield* h.until(list.id, (r) => r["going"] !== undefined))["going"]["count"]).toBe(1);
+      yield* p.end({ _tag: "hold", hold: unread({ signIn: true }) });
+      yield* h.until(list.id, (r) => r["going"] === undefined);
+      const waiting = p.step.task;
+      const r = yield* h.record(waiting);
+      expect([r["section"], r["needsPerson"]]).toEqual(["inLine", false]);
+      expect(codesOf(r)).toContain("try_now");
+      expect(codesOf(r["state"]["wait"]["hold"])[0]).toBe("sign_in");
+      const queue = yield* h.call("get", { ref: { _tag: "queue" } });
+      expect(queue["ifStopped"]).toEqual([]);
+      expect(queue["progress"]).toBeUndefined();
+      const answer = yield* h.call("wait", { ref: { _tag: "task", id: waiting }, timeout: 1_000 });
+      expect(answer).toMatchObject({
+        settled: true,
+        groups: [{ key: { hold: "page_unread" }, count: 1 }],
+        onPerson: { count: 0 },
+      });
+      // From the press on, its step says what it is to get past, fixes and
+      // all: in line for a slot first, then running.
+      const tryNow = (r["actions"] as ReadonlyArray<Rec>).find((x) => x["code"] === "try_now")!;
+      const { _tag: _edit, ...pressed } = tryNow["call"];
+      h.probeHolds.room = "room";
+      yield* h.call("edit", pressed);
+      const inLine = yield* h.record(waiting);
+      expect(inLine["state"]["wait"]?.["hold"]).toBeUndefined();
+      expect(inLine["steps"][0]).toMatchObject({
+        state: "waiting",
+        again: { code: "page_unread", actions: [{ code: "sign_in" }, {}, {}] },
+      });
+      yield* h.until(list.id, () => h.probeHolds.room === undefined);
+      yield* h.wake("room");
+      const again = yield* Queue.take(h.probes);
+      yield* h.until(list.id, (x) => x["going"]?.["count"] === 1);
+      const check = { last: 0, now: true } as const;
+      h.agains.set(stepId(again.step), { ...unread({ signIn: true }), check });
+      const trying = yield* h.record(waiting);
+      expect(trying["state"]["wait"]).toBeUndefined();
+      expect(trying["steps"][0]).toMatchObject({
+        state: "running",
+        again: {
+          code: "page_unread",
+          check: { last: "1970-01-01T00:00:00.000000Z", now: true },
+          actions: [{ code: "sign_in" }, {}, {}],
+        },
+      });
+      h.agains.clear();
+      yield* again.end({ _tag: "hold", hold: unread({ signIn: true }) });
+      yield* h.until(list.id, (x) => x["going"] === undefined);
+      // Paused, it is the person's to go on with, so the list goes on again,
+      // and a try held between its requests leaves its turn to the next.
+      h.agains.set(stepId(again.step), unread({ signIn: true }));
+      yield* h.call("edit", { batch: [{ ref: r["ref"], patch: { want: "paused" } }] });
+      yield* h.until(list.id, (x) => x["going"]?.["count"] === 1);
+      expect(h.agains.size).toBe(0);
+      // A site that refused this connection is tried again hours on: a caller hears of it now.
+      h.probeHolds.next = {
+        ...unread({}),
+        code: "turned_away",
+        params: { site: "fake.test", tried: [] },
+      } as Hold;
+      const away = yield* h.add();
+      yield* h.until(away.id, (x) => x["state"]["wait"]?.["hold"]?.["code"] === "turned_away");
+      expect(
+        yield* h.call("wait", { ref: { _tag: "task", id: away.id }, timeout: 1_000 }),
+      ).toMatchObject({
+        settled: true,
+        groups: [{ key: { hold: "turned_away" }, count: 1 }],
+      });
+      // Their own yt-dlp is theirs to update, or to give up for Arroxy's.
+      h.probeHolds.next = unread({ own: true });
+      const own = yield* h.add();
+      yield* h.until(own.id, (x) => x["state"]["wait"]?.["hold"]?.["code"] === "page_unread");
+      expect(codesOf((yield* h.record(own.id))["state"]["wait"]["hold"])).toEqual(["reset_tool"]);
     }),
 );
 

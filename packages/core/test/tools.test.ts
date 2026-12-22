@@ -25,6 +25,7 @@ import {
   makeTools,
   type Readied,
   type SetupReport,
+  LOOK_KEY,
   toolKey,
   toolOps,
   toolWords,
@@ -225,6 +226,7 @@ const setup = (list: Manifest, options: { host?: string; data?: string; version?
       refusedChanges,
       route,
       looks,
+      keyQueue,
     };
   });
 
@@ -424,6 +426,14 @@ it.effect(
       const t = yield* setup(listOf(5, []), { host: srv.url });
       yield* startServing(srv, t, listOf(5, []));
       expect(t.looks.n).toBe(1);
+      // What a wait for a newer downloader shows: the last look, and the next.
+      const { last, next, now } = t.tools.looks();
+      expect(now).toBe(false);
+      expect((next! - last!) / 60_000_000).toBeGreaterThanOrEqual(54);
+      expect((next! - last!) / 60_000_000).toBeLessThanOrEqual(66);
+      // Told as a look starts, and once the next one's time is known.
+      const keys = (yield* Queue.takeAll(t.keyQueue)).filter((k) => k === LOOK_KEY);
+      expect(keys).toEqual([LOOK_KEY, LOOK_KEY]);
       const bad = signed({ ...listOf(6, []), hosts: [srv.url] }, generateKeys().privateKey);
       srv.routes.set("/manifest.json", serve(bad.list));
       srv.routes.set("/manifest.json.sig", serve(bad.signature));
@@ -1060,7 +1070,7 @@ it.effect(
 
 // The encoders' warm-up runs FFmpeg only once it is set up, through this look.
 it.effect(
-  "a look for a tool's ready version starts no setup, gives no older version while the newest isn't ready, and finds files removed at rest",
+  "a look for a tool's ready version starts no setup, gives no older version while the newest isn't ready, and finds files removed at rest; which version is set up is told without checking its files again",
   () =>
     Effect.gen(function* () {
       const srv = yield* server;
@@ -1086,12 +1096,15 @@ it.effect(
       publishList(srv, listOf(6, [v2, v1]));
       expect(yield* tools.refreshList).toBe("newer");
       expect(yield* tools.ready("yt-dlp")).toBeUndefined();
+      expect(yield* tools.versionSetUp("yt-dlp")).toBeUndefined();
       yield* tools.allowUnasked(true);
       while (tools.tools()[0]?.version !== "2" || tools.tools()[0]?.state !== "ready")
         yield* key("yt-dlp");
       expect((yield* tools.ready("yt-dlp"))?.version).toBe("2");
       fs.rmSync(path.join(t.folder, "yt-dlp", "2", "bin", "yt-dlp_linux"));
+      expect(yield* tools.versionSetUp("yt-dlp")).toBe("2");
       expect(yield* tools.ready("yt-dlp")).toBeUndefined();
+      expect(yield* tools.versionSetUp("yt-dlp")).toBeUndefined();
       expect(fetched()).toBe(2);
     }),
 );

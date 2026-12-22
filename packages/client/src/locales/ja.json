@@ -193,6 +193,8 @@
     "route_down": "経路が使用できません",
     "system_proxy_down": "このコンピューターのプロキシが応答しません",
     "sign_in": "{why, select, sign_in {{site} へのログインを待機中} age {{site} へのログインを待機中} members {{site} へのログインを待機中} private {{site} へのログインを待機中} unknown {{site} へのログインを待機中} connection {{site} へのログインを待機中} expired {{site} への再ログインを待機中} chosen {{site} へのログインを待機中} own_list {{site} へのログインを待機中} refused {{site} への別のログインを待機中} no_access {{site} の別のアカウントを待機中} account_age {{site} の別のアカウントを待機中} account_members {{site} の別のアカウントを待機中} user_agent {{site} が認識するブラウザーからのログインを待機中} other {{site} へのログインを待機中}}",
+    "page_unread": "まだ{site}を読み込めません",
+    "turned_away": "{site}に入れてもらえませんでした",
     "account_check": "{site}が本人確認を求めています",
     "not_yet": "{at}まで利用できません",
     "not_yet_untimed": "まだ公開されていません。{site}は公開日時を示していません",
@@ -834,6 +836,11 @@
       "account_members": "{site} はこれをチャンネルのメンバーにのみ表示しますが、このアカウントはメンバーではありません。メンバーのアカウントでログインすると、ダウンロードは自動的に再開されます。",
       "user_agent": "{site} は、{site} が認識できるブラウザーからのログインを求めています。「探索」からログインすると、ダウンロードは自動的に再開されます。"
     },
+    "page_unread": {
+      "newer": "{tool}のアップデートを待っています。",
+      "own": "お使いの{tool}をアップデートするか、Arroxy付属版を使ってください。"
+    },
+    "turned_away": "別のネットワークか、VPNの別の接続先をお試しください。",
     "allowance": {
       "shared": "{engine}は、利用者全員が共有するキーで{site}を読み込みます。利用枠がリセットされると、ダウンロードは自動的に続行されます。自分の{site}キーを設定すれば、今すぐ続行されます。",
       "unkeyed": "{engine}は、利用者全員が共有するキーで{site}を読み込みます。利用枠がリセットされると、ダウンロードは自動的に続行されます。",
@@ -1837,6 +1844,7 @@
     "follow": {
       "taskNeedsYou": "タスク {id}{titled, select, true {「{title}」} other {}} で対応が必要です{waiting, select, true {：{why}} other {}}",
       "seeNeeds": "必要な対応を確認：{command}",
+      "taskWaits": "タスク{id}{titled, select, true {「{title}」} other {}}はまだ待機中です：{why}",
       "taskNotice": "タスク {id}{titled, select, true {「{title}」} other {}}：{words}",
       "stillGoing": "実行中：待機がタイムアウトしました",
       "doneTask": "{had, select, true {{title}：すでにあるため、再ダウンロードしませんでした} other {{title}}}",

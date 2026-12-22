@@ -932,6 +932,15 @@
       "cpu": "على المعالج ({name})",
       "gpu": "على بطاقة الرسومات ({name})"
     },
+    "wait": {
+      "napping": "يغفو Arroxy حتى يصدر تحديث {tool}.",
+      "looking": "نتحقق…",
+      "knocking": "نطرق الباب…",
+      "trying": "نحاول مجددًا…",
+      "soon": "بعد لحظات",
+      "checksIn": "التحقق من وجود تحديث بعد {time}",
+      "triesIn": "إعادة المحاولة بعد {time}"
+    },
     "triedHeading": "ما جرّبه Arroxy",
     "tryWithoutSignIn": "المحاولة بدون تسجيل الدخول"
   },

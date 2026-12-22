@@ -2082,7 +2082,7 @@ const errorLines: ReadonlyArray<readonly [string, string, string | DownloaderCla
   [
     "ERROR: [youtube] aBcDeFgHiJk: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies",
     "bot_check",
-    { _tag: "downloader", why: "turned_away" },
+    { _tag: "downloader", why: "turned_away", bot: true },
   ],
   // Captured signed out from yt-dlp 2026.10.26 on 2026-12-01 (`yt-dlp -J
   // --flat-playlist https://www.instagram.com/stories/instagram/`), cut
@@ -2099,6 +2099,40 @@ const errorLines: ReadonlyArray<readonly [string, string, string | DownloaderCla
     "ERROR: [vimeo] 76979871: The web client only works when logged-in. Use --cookies, --cookies-from-browser, --username and --password, --netrc-cmd, or --netrc (vimeo) to provide account credentials. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies",
     "sign_in",
     { _tag: "downloader", why: "refused" },
+  ],
+  // Hand-written from yt-dlp's source (2026d6f, 2026-12-22): YouTube's own
+  // reason, which is the site's word, and the login helper's advice, which
+  // every other extractor ends a wall it met or guessed at with.
+  [
+    "ERROR: [youtube] aBcDeFgHiJk: Please sign in. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies. Also see  https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies  for tips on effectively exporting YouTube cookies",
+    "sign_in",
+    { _tag: "wall", reason: "sign_in" },
+  ],
+  [
+    "ERROR: [TikTok] 7300000000000000000: TikTok is requiring login for access to this content. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies",
+    "sign_in",
+    { _tag: "downloader", why: "refused" },
+  ],
+  [
+    "ERROR: [twitter] 1900000000000000000: NSFW tweet requires authentication. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies",
+    "sign_in",
+    { _tag: "downloader", why: "refused" },
+  ],
+  [
+    "ERROR: [Instagram] DgPp9LYDPXF: Instagram sent an empty media response. Check if this post is accessible in your browser without being logged-in. If it is not, then use --cookies-from-browser or --cookies for the authentication.",
+    "sign_in",
+    { _tag: "downloader", why: "refused" },
+  ],
+  [
+    "ERROR: [PornHub] ph5f0000000000: Redirection detected; the video may be deleted or require login",
+    "sign_in",
+    { _tag: "downloader", why: "refused" },
+  ],
+  // The advice after a reason of its own changes nothing of the reason.
+  [
+    "ERROR: [youtube] aBcDeFgHiJk: Private video. Please sign in to verify that you may see it. Use --cookies-from-browser or --cookies for the authentication.",
+    "gone",
+    "gone",
   ],
   [
     "ERROR: [youtube] aBcDeFgHiJk: Sign in to confirm your age. This video may be inappropriate for some users. Use --cookies-from-browser or --cookies for the authentication.",
@@ -2253,6 +2287,25 @@ describe("error table", () => {
     expect((got as { class?: { blocked?: unknown } }).class?.blocked).toBe(
       (want as { blocked?: true }).blocked,
     );
+  });
+
+  // Hand-written from yt-dlp's source (2026d6f, 2026-12-22): its login
+  // helper's and its `bug_reports_message`'s advice after the reason.
+  it.each([
+    [
+      "ERROR: [youtube] aBcDeFgHiJk: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies. Also see  https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies  for tips on effectively exporting YouTube cookies",
+      "Sign in to confirm you’re not a bot.",
+    ],
+    [
+      "ERROR: [XHamster] xhAbCdE: Unable to extract initials; please report this issue on  https://github.com/yt-dlp/yt-dlp/issues?q= , filling out the appropriate issue template. Confirm you are on the latest version using  yt-dlp -U",
+      "Unable to extract initials",
+    ],
+    [
+      "ERROR: [Bluesky] 3mabcdefghi2x: Unable to download JSON metadata: HTTP Error 400: Bad Request (caused by <HTTPError 400: Bad Request>)",
+      "Unable to download JSON metadata: HTTP Error 400: Bad Request (caused by <HTTPError 400: Bad Request>)",
+    ],
+  ])("passes on why, without its own advice: %s", (line, said) => {
+    expect(classify([line])).toMatchObject({ said });
   });
 
   // Anonymously YouTube words a private playlist exactly as one that never

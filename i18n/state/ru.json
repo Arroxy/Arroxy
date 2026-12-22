@@ -12020,6 +12020,55 @@
       "review": "ok",
       "back": "Send the report"
     },
+    "hold.page_unread": {
+      "hash": "89c91258c5bfdbf9",
+      "meaning": "377e0182fc82bc80",
+      "review": "ok",
+      "back": "Can't read the {site} page yet",
+      "polished": true
+    },
+    "hold.turned_away": {
+      "hash": "0787bfc90d829480",
+      "meaning": "2726ea18651a8ce2",
+      "review": "ok",
+      "back": "{site} won’t let us in"
+    },
+    "hold_help.page_unread.newer": {
+      "hash": "312eae3441322ec1",
+      "meaning": "aa1ca7e664e06444",
+      "terms": {
+        "update": "обновление"
+      },
+      "review": "ok",
+      "back": "We’re waiting for an update to {tool}."
+    },
+    "hold_help.page_unread.own": {
+      "hash": "fe4080cff958b577",
+      "meaning": "44842f46efdd5df6",
+      "terms": {
+        "update": "обновление"
+      },
+      "review": "ok",
+      "back": "Update your own version of {tool} or use the one built into Arroxy."
+    },
+    "hold_help.turned_away": {
+      "hash": "280947b088a76121",
+      "meaning": "37147a2489c84595",
+      "review": "ok",
+      "back": "Try a different network or VPN location.",
+      "notes": "Use «Попробуйте другую сеть или выберите другое местоположение в VPN» to replace the awkward «локацию VPN».",
+      "polished": true,
+      "objection": "It suggests another VPN server, which could be in the same country or region. (read back as: Try a different network or VPN server.)"
+    },
+    "cli.follow.taskWaits": {
+      "hash": "702ac9b45eaca4c7",
+      "meaning": "b419421ac0c2d680",
+      "terms": {
+        "task": "задача"
+      },
+      "review": "ok",
+      "back": "Task {id}{titled, select, true { \"{title}\"} other {}} is still waiting: {why}"
+    },
     "notice.old_data_asks": {
       "hash": "2aa184584bf66182",
       "meaning": "380437fa4a8d0885",
@@ -25309,6 +25358,54 @@
       },
       "review": "ok",
       "back": "{count} out of {total} videos / tracks / posts / items · {status} (genitive singular after 1, 21, 31… and fractions; genitive plural otherwise; 'видео' unchanged)"
+    },
+    "details.wait.napping": {
+      "hash": "76e1e7434f7e8330",
+      "meaning": "021bc212fc74fd20",
+      "terms": {
+        "update": "обновление"
+      },
+      "review": "ok",
+      "back": "Dozing until {tool} gets updated."
+    },
+    "details.wait.looking": {
+      "hash": "bddcfb158fe52fc5",
+      "meaning": "dae918762dcfb9e5",
+      "review": "ok",
+      "back": "We’re checking…"
+    },
+    "details.wait.knocking": {
+      "hash": "4dd010606f62486f",
+      "meaning": "350292a6563048ee",
+      "review": "ok",
+      "back": "Knock-knock…"
+    },
+    "details.wait.trying": {
+      "hash": "c80915f1b01aa7d7",
+      "meaning": "afb8d00b67f9efbd",
+      "review": "ok",
+      "back": "We’re trying again…"
+    },
+    "details.wait.soon": {
+      "hash": "68a4e4283ceb6893",
+      "meaning": "165acac2e0814e6c",
+      "review": "ok",
+      "back": "Just a little longer"
+    },
+    "details.wait.checksIn": {
+      "hash": "0485959db0493dae",
+      "meaning": "c8d6aec0c347a6b1",
+      "terms": {
+        "update": "обновление"
+      },
+      "review": "ok",
+      "back": "Update check in {time}"
+    },
+    "details.wait.triesIn": {
+      "hash": "162da37e8df32313",
+      "meaning": "8444471bfa8072c8",
+      "review": "ok",
+      "back": "Next attempt in {time}"
     },
     "upgradeImport.leave": {
       "hash": "96f0b21dd0edff0c",

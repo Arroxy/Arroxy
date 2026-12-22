@@ -193,6 +193,8 @@
     "route_down": "La route réseau est coupée",
     "system_proxy_down": "Le proxy de cet ordinateur ne répond pas",
     "sign_in": "{why, select, sign_in {En attente d’une connexion à {site}} age {En attente d’une connexion à {site}} members {En attente d’une connexion à {site}} private {En attente d’une connexion à {site}} unknown {En attente d’une connexion à {site}} connection {En attente d’une connexion à {site}} expired {En attente d’une nouvelle connexion à {site}} chosen {En attente d’une connexion à {site}} own_list {En attente d’une connexion à {site}} refused {En attente d’une autre connexion à {site}} no_access {En attente d’un autre compte sur {site}} account_age {En attente d’un autre compte sur {site}} account_members {En attente d’un autre compte sur {site}} user_agent {En attente d’une connexion à {site} depuis un navigateur reconnu} other {En attente d’une connexion à {site}}}",
+    "page_unread": "Impossible de lire la page {site} pour l’instant",
+    "turned_away": "{site} nous a fermé la porte",
     "account_check": "{site} veut que vous confirmiez votre identité",
     "not_yet": "Disponible à partir du {at}",
     "not_yet_untimed": "Pas encore sorti ; {site} n'a pas indiqué quand",
@@ -834,6 +836,11 @@
       "account_members": "{site} ne montre ce contenu qu’aux membres de la chaîne, et votre compte n’en fait pas partie. Connectez-vous avec un compte membre et le téléchargement reprendra de lui-même.",
       "user_agent": "{site} demande une connexion depuis un navigateur qu’il reconnaît. Connectez-vous via l’écran Explorer et le téléchargement reprendra de lui-même."
     },
+    "page_unread": {
+      "newer": "En attente d’une mise à jour de {tool}.",
+      "own": "Mettez à jour votre version de {tool} ou utilisez celle d’Arroxy."
+    },
+    "turned_away": "Essayez un autre réseau ou un autre emplacement VPN.",
     "allowance": {
       "shared": "{engine} accède à {site} avec une clé partagée par tous ses utilisateurs. Le téléchargement reprendra de lui-même quand le quota de cette clé sera réinitialisé. Avec votre propre clé {site}, il reprend tout de suite.",
       "unkeyed": "{engine} accède à {site} avec une clé partagée par tous ses utilisateurs. Le téléchargement reprendra de lui-même quand le quota de cette clé sera réinitialisé.",
@@ -1837,6 +1844,7 @@
     "follow": {
       "taskNeedsYou": "tâche {id}{titled, select, true { « {title} »} other {}} attend votre intervention{waiting, select, true { : {why}} other {}}",
       "seeNeeds": "voyez ce qui est requis : {command}",
+      "taskWaits": "la tâche {id}{titled, select, true { \"{title}\"} other {}} est toujours en attente : {why}",
       "taskNotice": "tâche {id}{titled, select, true { « {title} »} other {}} : {words}",
       "stillGoing": "Toujours en cours : délai d'attente dépassé",
       "doneTask": "{had, select, true {{title} : déjà présent, rien n'a donc été téléchargé à nouveau} other {{title}}}",

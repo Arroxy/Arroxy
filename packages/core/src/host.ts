@@ -1900,6 +1900,8 @@ export const makeHost = (
               Effect.provideService(SpawnScope, "host:version"),
             ),
           onChange: Effect.andThen(machine.onChange ?? Effect.void, machine.onFound ?? Effect.void),
+          // The downloads that wait for a newer one of it try again.
+          onReplaced: (tool) => onKey(toolKey(tool)),
         });
   const finding: Effect.Effect<void> = found?.watch ?? Effect.void;
   // A step's tool, from the user's own file: held `folder_offline` while
@@ -2333,6 +2335,18 @@ export const makeHost = (
       if (tool === "js-runtime") return Effect.succeed(jsRuntime());
       return tools?.ready(tool) ?? Effect.succeed(undefined);
     },
+    // The version `readyTool` gives, for the many downloads that wait for a
+    // newer one: cheap to ask, and no promise that its files are still there.
+    versionSetUp: (tool: ToolName): Effect.Effect<string | undefined> => {
+      const file = isOwnTool(tool) ? own()[tool] : undefined;
+      if (file !== undefined)
+        return Effect.map(
+          orOffline(lookOwn(files, tool as OwnToolName, file), "offline" as const),
+          (r) => (r !== "offline" && r._tag === "ready" ? r.ref.version : undefined),
+        );
+      if (tool === "js-runtime") return Effect.succeed(jsRuntime()?.version);
+      return tools?.versionSetUp(tool) ?? Effect.succeed(undefined);
+    },
     // Before a request on a route: its `route_down` hold while it is down
     // (routes.ts).
     routeGate: routes.gate,
@@ -2764,6 +2778,8 @@ export const makeHost = (
     retryTool: (tool: ToolName): Effect.Effect<void> => tools?.retryTool(tool) ?? Effect.void,
     // A look for a newer tools list, now (tools.ts, `lookForNewerTools`).
     lookForNewerTools: tools?.lookForNewerTools ?? Effect.void,
+    // When it looks for one (tools.ts, `looks`); none where it never does.
+    toolLooks: () => tools?.looks(),
     // The tools the core's downloads may run, which Host sets up before a
     // step asks, while it may download unasked.
     setUpAhead: (names: ReadonlyArray<ToolName>): Effect.Effect<void> =>

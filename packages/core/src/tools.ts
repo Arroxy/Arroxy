@@ -318,6 +318,9 @@ export type OwnLook =
       readonly _tag: "bad";
       readonly why: "missing" | "not_a_file" | "not_executable" | "relative" | "no_ffprobe";
     };
+const OWN = "own:";
+/** Whether a tool's version is a user's own file's, which Arroxy never updates. */
+export const isOwnVersion = (version: string | undefined) => version?.startsWith(OWN) === true;
 export const lookOwn = (
   on: Pick<Files, "stat" | "realpath">,
   tool: OwnToolName,
@@ -352,7 +355,7 @@ export const lookOwn = (
     const key = hash.digest("hex").slice(0, 12);
     return {
       _tag: "ready",
-      ref: { tool, version: `own:${key}`, dir: path.dirname(file), files: named },
+      ref: { tool, version: `${OWN}${key}`, dir: path.dirname(file), files: named },
     } as const;
   });
 
@@ -363,6 +366,8 @@ const CHECKS = 5; // failed checks in a row before a person must act
 // wait starts once a look ends, so a computer that slept through several wakes
 // to one.
 const LOOK_EVERY = [54, 66] as const;
+/** The key told as a look for a newer list starts and ends, and once the next one's time is known. */
+export const LOOK_KEY = "tools:look";
 // How long a look when asked holds back the next one asked for: the first
 // after one some host served a list in, the second after any other.
 const ASKED_GAP: Micros = 600_000_000;
@@ -1236,18 +1241,32 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
   // One look at a time, whoever asked for it.
   const lookLock = Semaphore.makeUnsafe(1);
   let looking = false;
+  let lastLook: Micros | undefined;
+  let nextLook: Micros | undefined; // the hourly one's
   let askAgainAt: Micros = 0;
   const lookForList = lookLock.withPermit(
     Effect.suspend(() => {
       looking = true;
-      return Effect.tap(refreshList, (r) =>
+      return Effect.tap(Effect.andThen(deps.onKey(LOOK_KEY), refreshList), (r) =>
         Effect.map(now, (at) => {
           const unanswered = r === "unreachable" || typeof r === "object";
+          lastLook = at;
           askAgainAt = at + (unanswered ? UNANSWERED_GAP : ASKED_GAP);
         }),
       );
     }).pipe(Effect.ensuring(Effect.sync(() => void (looking = false)))),
   );
+  // One asked for, whose end is told at once; the hourly one's is told with
+  // the next one's time (`untilNextLook`).
+  const lookNow = Effect.tap(lookForList, () => deps.onKey(LOOK_KEY));
+  // Waits for the hourly look's time, `after` on, which `looks` says.
+  const untilNextLook = (after: Micros) =>
+    Effect.gen(function* () {
+      nextLook = (yield* now) + after;
+      yield* deps.onKey(LOOK_KEY);
+      yield* Effect.sleep(Duration.micros(BigInt(after)));
+      nextLook = undefined;
+    });
   let running: Scope.Scope | undefined; // from start until the core stops
 
   // ---- At start.
@@ -1540,6 +1559,20 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
         return i._tag === "ready" ? i.ref : undefined;
       }),
 
+    // The version `ready` gives, told from the last look where that found it
+    // ready: a check of a tool's files reads a thousand, and hundreds of
+    // downloads may ask at once whether there is a newer version to try.
+    // One whose files are gone since is found out by the step that runs it.
+    versionSetUp: (tool: ToolName): Effect.Effect<string | undefined> =>
+      Effect.gen(function* () {
+        const newest = platform === undefined ? undefined : buildsFor(list, tool, platform)[0];
+        if (newest === undefined) return undefined;
+        const { version, build } = newest;
+        const known = foundOf(tool, version);
+        const i = known._tag === "ready" ? known : yield* installed(tool, version, build);
+        return i._tag === "ready" ? version : undefined;
+      }),
+
     // The newest listed version of `tool` the last look found ready, with
     // no look at the disk: whether an own tool has a file to borrow, which
     // the core record's notices read.
@@ -1644,7 +1677,7 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
       }),
     ),
 
-    refreshList: lookForList,
+    refreshList: lookNow,
     /**
      * Looks for a newer list now, for whoever just met what one may fix, such
      * as a page no downloader could read.  Returns at once and never fails:
@@ -1657,8 +1690,10 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
     lookForNewerTools: Effect.flatMap(now, (at) => {
       if (running === undefined || looking || at < askAgainAt) return Effect.void;
       looking = true;
-      return Effect.asVoid(Effect.forkIn(lookForList, running));
+      return Effect.asVoid(Effect.forkIn(lookNow, running));
     }),
+    /** When it last looked for a newer list and next does by itself, and whether it does now; `LOOK_KEY` tells of a change. */
+    looks: () => ({ last: lastLook, next: nextLook, now: looking }),
     // Host's agents, which its other requests share; closed with the tools.
     agents,
 
@@ -1696,11 +1731,9 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
         Effect.forever(
           Effect.flatMap(lookForList, (r) =>
             typeof r === "object"
-              ? Effect.flatMap(now, (at) =>
-                  Effect.sleep(Duration.micros(BigInt(Math.max(0, r.routeDownUntil - at)))),
-                )
+              ? Effect.flatMap(now, (at) => untilNextLook(Math.max(0, r.routeDownUntil - at)))
               : Effect.flatMap(Random.nextBetween(...LOOK_EVERY), (m) =>
-                  Effect.sleep(Duration.minutes(m)),
+                  untilNextLook(Math.round(m * 60_000_000)),
                 ),
           ),
         ),

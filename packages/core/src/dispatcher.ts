@@ -108,6 +108,7 @@ interface Entry {
   readonly redo: boolean; // redoes a turn its key already took: starting takes none
   readonly seq: number;
   held?: Hold;
+  past?: Hold; // what it was readied past, as by Try now, until its owner answers
   again?: true; // offered again in the next pass, its hold still shown
   timer?: Fiber.Fiber<void>;
   // Until it is offered again: the key its `wait` answer named, or `true`
@@ -137,6 +138,24 @@ export const makeDispatcher = Effect.fn(function* (
   held: (s: StepRef, record: Effect.Effect<void>) => Effect.Effect<void> = (_, record) => record,
 ) {
   const entries = new Map<string, Entry>();
+  // The same by task, since each record of a task, of a list above it and of
+  // the queue reads its own, among 10,000 waiting.
+  const ofTask = new Map<string, Set<Entry>>();
+  const drop = (id: string) => {
+    const e = entries.get(id);
+    if (e === undefined) return;
+    entries.delete(id);
+    const own = ofTask.get(e.step.task)!;
+    own.delete(e);
+    if (own.size === 0) ofTask.delete(e.step.task);
+  };
+  const put = (e: Entry) => {
+    drop(stepId(e.step));
+    entries.set(stepId(e.step), e);
+    const own = ofTask.get(e.step.task);
+    if (own === undefined) ofTask.set(e.step.task, new Set([e]));
+    else own.add(e);
+  };
   // Each ready step's last hold.
   const lastHolds = new Map<string, Hold>();
   const lastTurn = new Map<string, number>();
@@ -506,18 +525,24 @@ export const makeDispatcher = Effect.fn(function* (
       }
     });
 
-  // `e` started, taking its turn key's turn, or ended: no longer ready,
-  // and its hold, if any, lifted: recorded as a hold is, so the owner's
-  // record stops showing it with the owner's next event.
+  // The step's hold, if any, lifted, whichever way: recorded as a hold is, so
+  // the owner's record stops showing it with the owner's next event.
+  const lift = (step: StepRef) =>
+    Effect.suspend(() =>
+      lastHolds.has(stepId(step))
+        ? held(
+            step,
+            Effect.sync(() => void lastHolds.delete(stepId(step))),
+          )
+        : Effect.void,
+    );
+
+  // `e` started, taking its turn key's turn, or ended: no longer ready.
   const gone = (e: Entry, started: boolean) =>
     Effect.gen(function* () {
       const id = stepId(e.step);
-      if (entries.get(id) === e) entries.delete(id);
-      if (!entries.has(id) && lastHolds.has(id))
-        yield* held(
-          e.step,
-          Effect.sync(() => void lastHolds.delete(id)),
-        );
+      if (entries.get(id) === e) drop(id);
+      if (!entries.has(id)) yield* lift(e.step);
       if (e.timer !== undefined) yield* Fiber.interrupt(e.timer);
       if (started && e.rotates !== undefined && !e.redo) {
         const before = lastTurn.get(e.rotates);
@@ -554,6 +579,7 @@ export const makeDispatcher = Effect.fn(function* (
   const hold = (e: Entry, h: Hold) =>
     Effect.gen(function* () {
       e.held = h;
+      delete e.past;
       delete e.again;
       // What the owner's record reads, in the owner's marks.
       yield* held(
@@ -586,9 +612,9 @@ export const makeDispatcher = Effect.fn(function* (
     Effect.gen(function* () {
       const id = stepId(step);
       const e = entries.get(id);
-      entries.delete(id);
+      drop(id);
       if (e?.timer !== undefined) yield* Fiber.interrupt(e.timer);
-      lastHolds.delete(id);
+      yield* lift(step);
       if (e !== undefined) yield* endWait(e, undefined);
     });
 
@@ -660,7 +686,7 @@ export const makeDispatcher = Effect.fn(function* (
         const old = entries.get(id);
         if (old?.timer !== undefined) yield* Fiber.interrupt(old.timer);
         if (old !== undefined) {
-          entries.delete(id);
+          drop(id);
           yield* endWait(old, o.hold);
         }
         const rotates =
@@ -685,13 +711,15 @@ export const makeDispatcher = Effect.fn(function* (
           redo: o.redoes !== undefined,
           seq: old?.seq ?? ++seq,
         };
-        entries.set(id, e);
-        running?.place(e);
         const h = o.hold;
+        const past = h ?? lastHolds.get(id) ?? old?.past;
+        if (past !== undefined) e.past = past;
+        put(e);
+        running?.place(e);
         const woke = h?.keys.some((k) => (lastWake.get(k) ?? -1) >= h.since) === true;
         if (h !== undefined && !woke) yield* hold(e, h);
         else {
-          lastHolds.delete(id);
+          yield* lift(step);
           yield* Queue.offer(wakes, undefined);
         }
       }),
@@ -710,18 +738,17 @@ export const makeDispatcher = Effect.fn(function* (
     // Every ready step of one task, whatever its kind or entry, as a pause
     // or a cancel of a list's task withdraws its walk's steps.
     withdrawTask: (task: string) =>
-      Effect.forEach(
-        [...entries.values()].filter((e) => e.step.task === task),
-        (e) => withdraw(e.step),
-        { discard: true },
-      ),
+      Effect.forEach([...(ofTask.get(task) ?? [])], (e) => withdraw(e.step), { discard: true }),
     // The task's ready steps, in no order.
     readyOf: (task: string): ReadonlyArray<StepRef> =>
-      [...entries.values()].filter((e) => e.step.task === task).map((e) => e.step),
+      [...(ofTask.get(task) ?? [])].map((e) => e.step),
     // An event key, such as a resource's slot.
     wake,
     lastHold: (step: StepRef) =>
       entries.has(stepId(step)) ? lastHolds.get(stepId(step)) : undefined,
+    // The hold a ready step was offered again without, as by Try now, while
+    // it waits for its turn.
+    pastHold: (step: StepRef) => entries.get(stepId(step))?.past,
     // Its place among the ready steps of its lane, from 1.
     position: (step: StepRef) => {
       const o = [...entries.values()]

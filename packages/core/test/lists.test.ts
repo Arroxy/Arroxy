@@ -317,9 +317,11 @@ const setup = Effect.gen(function* () {
     sizeOf: () => undefined,
     forgetRun: () => undefined,
     attemptOf: () => undefined,
+    againOf: () => undefined,
     triedOf: () => [],
     quietOf: () => undefined,
     taskEnded: () => Effect.void,
+    waitMoves: () => Effect.void,
     madeBy: (d: FetchData) => ({ engine: d.downloader, identity: d.identity }),
     // The manifest's refusal, by host: a test refuses a site by adding it.
     refuses: (link: string) => refusing.has(new URL(link).host),

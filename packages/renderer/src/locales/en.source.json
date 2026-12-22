@@ -3348,6 +3348,40 @@
         "note": "Fragment saying video conversion ran on the graphics card. {name} is the card's model. It follows another phrase."
       }
     },
+    "wait": {
+      "napping": {
+        "text": "Napping until {tool} updates.",
+        "note": "Line under \"Can't read {site} yet\" on the card of a waiting download. Above it is a picture of Arroxy's mascot, a small friendly character, asleep: it waits for a newer version of the program that downloads, and wakes to check for one. The mascot (Arroxy) is who naps. A short, natural line in your language matters more than the joke. {tool} is a program name such as yt-dlp."
+      },
+      "looking": {
+        "text": "Looking…",
+        "limit": 18,
+        "note": "In a small pill on a ring around the picture of Arroxy's mascot, in place of the countdown, while Arroxy checks for an update or tries the page again. The mascot has just woken up and is looking around. A short, natural line in your language matters more than the joke."
+      },
+      "knocking": {
+        "text": "Knocking…",
+        "limit": 18,
+        "note": "In a small pill on a ring around the picture of Arroxy's mascot, in place of the countdown, while Arroxy tries again at a website that refused the connection. The mascot stands at a closed door and knocks on it. A short, natural line in your language matters more than the joke. If knocking doesn't work as a picture of trying to get in, say that it is trying again."
+      },
+      "trying": {
+        "text": "Trying again…",
+        "limit": 18,
+        "note": "In a small pill on a ring around the picture of Arroxy's mascot, in place of the countdown, while Arroxy tries again at a website that asked it to confirm it isn't a bot. Keep it as short as the English."
+      },
+      "soon": {
+        "text": "Any moment now",
+        "limit": 18,
+        "note": "In the same small pill, in place of the countdown, when its time has run out and Arroxy is just about to check or try again."
+      },
+      "checksIn": {
+        "text": "Checks for an update in {time}",
+        "note": "Hint and screen-reader text of a countdown on a waiting download's card: Arroxy checks for a newer version of the program that downloads after this time. {time} is a length already in the user's language, such as \"5 h 11 min\" or \"40 min\", never a clock time; word the sentence so the length fits as it is."
+      },
+      "triesIn": {
+        "text": "Tries again in {time}",
+        "note": "Hint and screen-reader text of a countdown on a waiting download's card: Arroxy tries the website again after this time. {time} is a length already in the user's language, such as \"5 h 11 min\" or \"40 min\", never a clock time; word the sentence so the length fits as it is."
+      }
+    },
     "triedHeading": {
       "text": "What Arroxy tried",
       "note": "Small heading above the list of what each downloader answered, under the reason a download waits or failed."

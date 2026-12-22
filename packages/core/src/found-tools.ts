@@ -129,6 +129,9 @@ export interface FoundToolsDeps {
   readonly run: (ref: ToolRef) => Effect.Effect<string | undefined>;
   // The offers or a version changed.
   readonly onChange: Effect.Effect<void>;
+  // The file `tools.<tool>` names was replaced in place, as by an upgrade,
+  // and has stayed the same for two looks, so none is told half written.
+  readonly onReplaced: (tool: OwnToolName) => Effect.Effect<void>;
 }
 
 const LOOK_EVERY = "5 seconds";
@@ -145,6 +148,10 @@ export const makeFoundTools = (deps: FoundToolsDeps) => {
   // Each own file's version, with the file, so a setting changed since the
   // look shows none rather than the last file's.
   let ownVersions: { readonly [T in OwnToolName]?: { path: string; version: string } } = {};
+  // Each own file as last told, by the key `lookOwn` gives it, kept while the
+  // file is gone, as in the middle of an upgrade; `next`: another key the
+  // last look found.
+  const ownKeys = new Map<OwnToolName, { path: string; key: string; next?: string }>();
   const realOf = (file: string) => Effect.orElseSucceed(files.realpath(file), () => file);
   const under = (file: string, folder: string) => {
     const rel = path.relative(folder, file);
@@ -175,6 +182,7 @@ export const makeFoundTools = (deps: FoundToolsDeps) => {
     const set = deps.own();
     const nextOwn: { [T in OwnToolName]?: { path: string; version: string } } = {};
     const nextOffers: Array<FoundTool> = [];
+    const replaced: Array<OwnToolName> = [];
     for (const tool of ownToolNames) {
       const setFile = set[tool];
       const setReal = setFile === undefined ? undefined : yield* realOf(setFile);
@@ -184,6 +192,11 @@ export const makeFoundTools = (deps: FoundToolsDeps) => {
           () => undefined,
         );
         if (r?._tag === "ready") {
+          const key = r.ref.version;
+          const was = ownKeys.get(tool);
+          if (was?.path !== setFile) ownKeys.set(tool, { path: setFile, key });
+          else if (was.key !== key && was.next === key) replaced.push(tool);
+          else was.next = key;
           const v = yield* versionOf(r.ref, seen);
           if (v !== undefined) nextOwn[tool] = { path: setFile, version: v };
         }
@@ -239,6 +252,11 @@ export const makeFoundTools = (deps: FoundToolsDeps) => {
     installs = nextInstalls;
     cantInstall = nextCant;
     if (changed) yield* deps.onChange;
+    for (const tool of replaced) {
+      const was = ownKeys.get(tool)!;
+      was.key = was.next!;
+      yield* deps.onReplaced(tool);
+    }
   });
 
   // A look asked for now, as when a `tools.<tool>` setting changed, ends

@@ -248,6 +248,12 @@ export const Hold = annotate(
     movedBy: Mover,
     since: Instant,
     until: opt(Instant),
+    // What Arroxy does by itself about a site it can't read or that turned it
+    // away, which goes on in rounds while the hold stands: when it last tried
+    // the site or looked for newer tools, when it next does, and whether it
+    // does now.  A look is no try, so it lifts nothing at `next`, as `until`
+    // would.  None where no look helps, as with a downloader of the user's own.
+    check: opt(struct({ last: Instant, next: opt(Instant), now: opt(Yes) })),
     passes: struct({
       startNow: Schema.Boolean, // Start now passes it
       tryNow: Schema.Boolean, // Try now passes it (never for a signed-in step)

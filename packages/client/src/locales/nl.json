@@ -193,6 +193,8 @@
     "route_down": "De route werkt niet",
     "system_proxy_down": "De proxy van deze computer reageert niet",
     "sign_in": "{why, select, sign_in {Wachten op aanmelding bij {site}} age {Wachten op aanmelding bij {site}} members {Wachten op aanmelding bij {site}} private {Wachten op aanmelding bij {site}} unknown {Wachten op aanmelding bij {site}} connection {Wachten op aanmelding bij {site}} expired {Wachten op nieuwe aanmelding bij {site}} chosen {Wachten op aanmelding bij {site}} own_list {Wachten op aanmelding bij {site}} refused {Wachten op een andere aanmelding bij {site}} no_access {Wachten op een ander account bij {site}} account_age {Wachten op een ander account bij {site}} account_members {Wachten op een ander account bij {site}} user_agent {Wachten op aanmelding bij {site} via een herkende browser} other {Wachten op aanmelding bij {site}}}",
+    "page_unread": "Kan de pagina op {site} nog niet lezen",
+    "turned_away": "{site} liet ons niet binnen",
     "account_check": "{site} wil dat je bevestigt dat jij het bent",
     "not_yet": "Niet beschikbaar tot {at}",
     "not_yet_untimed": "Nog niet uitgebracht; {site} heeft niet gezegd wanneer",
@@ -834,6 +836,11 @@
       "account_members": "{site} toont dit alleen aan leden van het kanaal, en jouw account is geen lid. Meld je aan met een account dat wel lid is en de download gaat vanzelf verder.",
       "user_agent": "{site} wil een aanmelding vanuit een browser die het herkent. Meld je aan via Verkennen en de download gaat vanzelf verder."
     },
+    "page_unread": {
+      "newer": "Wacht op een update van {tool}.",
+      "own": "Werk je versie van {tool} bij of gebruik die van Arroxy."
+    },
+    "turned_away": "Probeer een ander netwerk of een andere VPN-locatie.",
     "allowance": {
       "shared": "{engine} leest {site} met een sleutel die alle gebruikers van {engine} delen. De download gaat vanzelf verder zodra het quotum wordt gereset. Met een eigen sleutel voor {site} gaat hij nu verder.",
       "unkeyed": "{engine} leest {site} met een sleutel die alle gebruikers van {engine} delen. De download gaat vanzelf verder zodra het quotum wordt gereset.",
@@ -1837,6 +1844,7 @@
     "follow": {
       "taskNeedsYou": "taak {id}{titled, select, true { \"{title}\"} other {}} heeft jou nodig{waiting, select, true {: {why}} other {}}",
       "seeNeeds": "bekijk wat er nodig is: {command}",
+      "taskWaits": "taak {id}{titled, select, true { \"{title}\"} other {}} wacht nog: {why}",
       "taskNotice": "taak {id}{titled, select, true { \"{title}\"} other {}}: {words}",
       "stillGoing": "Nog bezig: wachttijd verstreken",
       "doneTask": "{had, select, true {{title}: al aanwezig, dus niets opnieuw gedownload} other {{title}}}",

@@ -704,6 +704,14 @@
       "text": "{why, select, sign_in {Waiting for a sign-in to {site}} age {Waiting for a sign-in to {site}} members {Waiting for a sign-in to {site}} private {Waiting for a sign-in to {site}} unknown {Waiting for a sign-in to {site}} connection {Waiting for a sign-in to {site}} expired {Waiting for a new sign-in to {site}} chosen {Waiting for a sign-in to {site}} own_list {Waiting for a sign-in to {site}} refused {Waiting for another sign-in to {site}} no_access {Waiting for another account at {site}} account_age {Waiting for another account at {site}} account_members {Waiting for another account at {site}} user_agent {Waiting for a sign-in to {site} from its browser} other {Waiting for a sign-in to {site}}}",
       "note": "Queue status: the task waits for the person to sign in. {why} is why: expired means a sign-in that worked has stopped working, so a new one is needed. {site} is the website's name."
     },
+    "page_unread": {
+      "text": "Can't read {site} yet",
+      "note": "Queue status: none of the programs Arroxy downloads with could read the site's page, often because the site changed it; Arroxy tries again later. Shown beside a picture of Arroxy's mascot asleep. Keep it short. {site} is the website's name."
+    },
+    "turned_away": {
+      "text": "{site} didn't let us in",
+      "note": "Queue status: the site turned away this computer's internet connection, often because it takes it for a bot or a VPN. Shown beside a picture of Arroxy's mascot in front of a closed door, so \"us\" is Arroxy and the user. A short, natural line matters more than the joke. {site} is the website's name."
+    },
     "account_check": {
       "text": "{site} wants you to confirm it's you",
       "note": "Queue status: the site asks the person to verify their identity (such as a security check). {site} is the website's name."
@@ -2940,6 +2948,20 @@
         "text": "{site} wants a sign-in from a source that knows its browser. Sign in through Explore, and the download goes on by itself.",
         "note": "Help sentence under a download waiting for a sign-in: the site accepts only a sign-in made in a browser it knows; Explore is Arroxy's built-in browser. {site} is the website's name."
       }
+    },
+    "page_unread": {
+      "newer": {
+        "text": "Waiting for a {tool} update.",
+        "note": "Help under a download whose page couldn't be read: it waits until a newer version of the downloader program comes out, which Arroxy gets by itself. Keep it as short as the English. {tool} is a program name such as yt-dlp."
+      },
+      "own": {
+        "text": "Update your {tool}, or use Arroxy's.",
+        "note": "Help under a download whose page couldn't be read, when the person runs their own copy of the downloader program, which Arroxy never updates: they update that copy, or go back to the one that comes with Arroxy. Keep it as short as the English. {tool} is a program name such as yt-dlp."
+      }
+    },
+    "turned_away": {
+      "text": "Try another network or VPN location.",
+      "note": "Help under a waiting download whose site refused this internet connection: use another internet connection, or another location in the VPN app. Keep it as short as the English. They may or may not use a VPN."
     },
     "allowance": {
       "shared": {
@@ -6364,6 +6386,10 @@
       "seeNeeds": {
         "text": "see what it needs: {command}",
         "note": "Line under a download that needs the user, in the summary printed when waiting for downloads ends. {command} is the command, left in English, that shows what the download waits on and the commands that answer it."
+      },
+      "taskWaits": {
+        "text": "task {id}{titled, select, true { \"{title}\"} other {}} still waits: {why}",
+        "note": "Line of the summary printed when waiting for downloads ends, for a download that goes on by itself later, such as one waiting for an update of the program that downloads it. {id} is the task's number, {titled} is true when it has a title, {title} its title, and {why} is what it waits for, already in the user's language."
       },
       "taskNotice": {
         "text": "task {id}{titled, select, true { \"{title}\"} other {}}: {words}",

@@ -422,6 +422,10 @@ const holdHelpKey = (hold: Held): string => {
           ? "shared"
           : "unkeyed"
     }`;
+  if (hold.code === "page_unread")
+    return `code.hold_help.page_unread.${
+      (hold.params as { readonly own?: unknown } | undefined)?.own === true ? "own" : "newer"
+    }`;
   return hold.code === "sign_in"
     ? `code.hold_help.sign_in.${typeof why === "string" ? why : "unknown"}`
     : `code.hold_help.${hold.code}`;

@@ -193,6 +193,8 @@
     "route_down": "Die Route ist unterbrochen",
     "system_proxy_down": "Der Proxy dieses Computers antwortet nicht",
     "sign_in": "{why, select, sign_in {Warten auf Anmeldung bei {site}} age {Warten auf Anmeldung bei {site}} members {Warten auf Anmeldung bei {site}} private {Warten auf Anmeldung bei {site}} unknown {Warten auf Anmeldung bei {site}} connection {Warten auf Anmeldung bei {site}} expired {Warten auf neue Anmeldung bei {site}} chosen {Warten auf Anmeldung bei {site}} own_list {Warten auf Anmeldung bei {site}} refused {Warten auf eine andere Anmeldung bei {site}} no_access {Warten auf ein anderes Konto bei {site}} account_age {Warten auf ein anderes Konto bei {site}} account_members {Warten auf ein anderes Konto bei {site}} user_agent {Warten auf Anmeldung bei {site} über einen bekannten Browser} other {Warten auf Anmeldung bei {site}}}",
+    "page_unread": "Seite auf {site} lässt sich noch nicht lesen",
+    "turned_away": "{site} lässt uns nicht rein",
     "account_check": "{site} möchte, dass Sie bestätigen, dass Sie es sind",
     "not_yet": "Erst ab {at} verfügbar",
     "not_yet_untimed": "Noch nicht veröffentlicht; {site} hat keinen Termin genannt",
@@ -834,6 +836,11 @@
       "account_members": "{site} zeigt dies nur Mitgliedern des Kanals, und Ihr Konto gehört nicht dazu. Melden Sie sich mit einem Mitgliedskonto an, dann wird der Download automatisch fortgesetzt.",
       "user_agent": "{site} verlangt eine Anmeldung aus einem Browser, den die Website kennt. Melden Sie sich über „Erkunden“ an, dann wird der Download automatisch fortgesetzt."
     },
+    "page_unread": {
+      "newer": "Wartet auf ein {tool}-Update.",
+      "own": "Aktualisieren Sie Ihre {tool}-Version oder nutzen Sie die von Arroxy."
+    },
+    "turned_away": "Versuchen Sie es mit einem anderen Netzwerk oder VPN-Standort.",
     "allowance": {
       "shared": "{engine} greift mit einem Schlüssel auf {site} zu, den alle Nutzer von {engine} gemeinsam verwenden. Der Download wird automatisch fortgesetzt, sobald das Kontingent zurückgesetzt wird. Mit einem eigenen Schlüssel für {site} geht es sofort weiter.",
       "unkeyed": "{engine} greift mit einem Schlüssel auf {site} zu, den alle Nutzer von {engine} gemeinsam verwenden. Der Download wird automatisch fortgesetzt, sobald das Kontingent zurückgesetzt wird.",
@@ -1837,6 +1844,7 @@
     "follow": {
       "taskNeedsYou": "Aufgabe {id}{titled, select, true { „{title}“} other {}} wartet auf Sie{waiting, select, true {: {why}} other {}}",
       "seeNeeds": "anzeigen, was benötigt wird: {command}",
+      "taskWaits": "Aufgabe {id}{titled, select, true { „{title}“} other {}} wartet noch: {why}",
       "taskNotice": "Aufgabe {id}{titled, select, true { „{title}“} other {}}: {words}",
       "stillGoing": "Läuft noch: Zeitüberschreitung beim Warten",
       "doneTask": "{had, select, true {{title}: bereits vorhanden, daher wurde nichts erneut heruntergeladen} other {{title}}}",

@@ -766,6 +766,20 @@ export const troubleOf = (state: {
     ...(hold.until === undefined ? {} : { until: hold.until }),
   };
 };
+// Whether a hold's fixes sign in to a site, so follow where its sign-in comes from.
+const offersSignIn = (h: Hold) =>
+  h.code === "sign_in" ||
+  h.code === "account_check" ||
+  (h.params as { readonly signIn?: unknown }).signIn === true;
+// The holds nothing is at work on, however long they last: a download on one
+// keeps no list going, no batch open and no caller waiting, and a stop loses
+// nothing of it (ARCHITECTURE.md, Waits, "A download waiting for a newer
+// downloader").
+const restingHolds: ReadonlySet<string> = new Set(["page_unread"]);
+// The holds a `wait` settles on as it does on a person: Arroxy goes on by
+// itself, but hours or weeks on, and what may help sooner is the caller's to
+// hear of now.
+const slowHolds: ReadonlySet<string> = new Set([...restingHolds, "turned_away"]);
 // The failures a tool's fix (Set up again, Use Arroxy's own, Use your
 // tool) fixes, each naming its tool: every task one of them failed is
 // retried by that tool's fix (ARCHITECTURE.md, Failures, "A tool's fix").
@@ -2127,7 +2141,7 @@ export const makeTasks = (
         if (
           stepKeys.some((k) => {
             const h = dispatcher().lastHold(refOf(id, epoch, k));
-            return h?.code === "sign_in" || h?.code === "account_check";
+            return h !== undefined && offersSignIn(h);
           })
         )
           yield* hub.publish({ type: "task", key: id });
@@ -4298,6 +4312,22 @@ export const makeTasks = (
       : step.kind === "deliver"
         ? library.stopDelivery(step.task)
         : sites().stop(step);
+  // Takes a step out of line, as a pause does.  A try held between its
+  // requests, as on its site's spacing, gives its turn up, as a running one
+  // does when stopped.
+  const takeBack = (step: StepRef) =>
+    Effect.gen(function* () {
+      yield* dispatcher().withdraw(step);
+      if (!runningStep(step) && sites().againOf(step) !== undefined) yield* sites().stop(step);
+    });
+  // The wait a step is trying to get past (contract `Step.again`): from when
+  // it leaves its hold, in line for its turn, and then as its try says.
+  const againOf = (step: StepRef): Hold | undefined => {
+    const past = dispatcher().pastHold(step);
+    return (
+      sites().againOf(step) ?? (past !== undefined && slowHolds.has(past.code) ? past : undefined)
+    );
+  };
   // The epoch's first making step started: the task is active from now.
   const markStarted = (t: TaskRow) =>
     Effect.gen(function* () {
@@ -4524,7 +4554,7 @@ export const makeTasks = (
           pausedOf(t, a, q, lane, kind === "probe" ? (t.rest_at ?? undefined) : undefined) !==
           undefined
         ) {
-          yield* d.withdraw(step);
+          yield* takeBack(step);
           if (runningStep(step) && kind !== "deliver") {
             yield* stopStep(step);
             yield* releaseIfEmpty(id, t.epoch);
@@ -4684,12 +4714,12 @@ export const makeTasks = (
       let n = running.length - stopped.length;
       for (const { step: s } of steps) {
         if (paused(s)) {
-          yield* d.withdraw(s);
+          yield* takeBack(s);
           continue;
         }
         if (runningStep(s)) continue;
         if (n >= cap && !firstProbe(t, s)) {
-          yield* d.withdraw(s);
+          yield* takeBack(s);
           continue;
         }
         n++;
@@ -5305,6 +5335,7 @@ export const makeTasks = (
       if (t === undefined) return yield* Effect.die(new Error(`entry task ${id} went`));
       if (probed !== undefined) yield* storeProbed(t, e.item, probed.offer, probed.fetchData);
       if (e.probe?._tag === "gone") yield* markGone(t, at);
+      if (e.probe?._tag === "hold") yield* sites().waitMoves(e.list, id, t.epoch, e.item);
       return id;
     });
   // Each task a walk added, once its transaction committed: readied, its
@@ -9272,6 +9303,8 @@ export const makeTasks = (
   // that left it out, is that task's alone.
   const setFixable: ReadonlySet<string> = new Set([
     "sign_in",
+    "page_unread",
+    "turned_away",
     "account_check",
     "allowance",
     "folder_full",
@@ -9523,6 +9556,24 @@ export const makeTasks = (
     dispatcher()
       .readyOf(t.id)
       .filter((step) => step.epoch === t.epoch);
+  // Whether a task only waits on a hold of `codes`.
+  const onlyHeldOn = (codes: ReadonlySet<string>) => (id: string) => {
+    const steps = dispatcher().readyOf(id);
+    return steps.length > 0 && steps.every((s) => codes.has(dispatcher().lastHold(s)?.code ?? ""));
+  };
+  const resting = onlyHeldOn(restingHolds);
+  // The tasks the lists above were last told rest, and tells them where `id`
+  // does otherwise now.
+  const rests = new Set<string>();
+  const restingTold = (id: string) =>
+    Effect.suspend(() => {
+      const now_ = resting(id);
+      if (now_ === rests.has(id)) return Effect.void;
+      if (now_) rests.add(id);
+      else rests.delete(id);
+      return Effect.orDie(listsAbove(id));
+    });
+  const slow = onlyHeldOn(slowHolds);
   const tryable = (t: { readonly id: string; readonly epoch: number }) =>
     waitingSteps(t).some((step) => dispatcher().lastHold(step)?.tryNow === true);
   // Started (`STATE`), a step of its own running: it runs in its turn.
@@ -12609,6 +12660,13 @@ export const makeTasks = (
   }
   const pickHeld = (t: TaskRow, c: HoldCtx) =>
     c.folder === undefined ? [] : [pickFolder(t, c.folder.value, c.folder.restart)];
+  // The sign-in a wait offers where one may get past it too.
+  const signInToo = (p: Obj, t: TaskRow, c: HoldCtx) =>
+    p["signIn"] !== true
+      ? []
+      : c.off.has(String(p["site"]))
+        ? [turnOnSignIn(p, t, false)]
+        : [signInAction("sign_in", p, c.sources), ...c.offers(String(p["site"]))];
   const holdFixes: {
     readonly [code in keyof typeof holds]: (p: Obj, t: TaskRow, c: HoldCtx) => ReadonlyArray<Obj>;
   } = {
@@ -12636,6 +12694,13 @@ export const makeTasks = (
               : [signInAction("sign_in", p, c.sources)];
       return [...fixes, ...c.offers(site)];
     },
+    // Try now, the task's own action, comes first; a sign-in is the smaller
+    // choice.  A user's own downloader is theirs to update or give up.
+    page_unread: (p, t, c) => [
+      ...(p["own"] === true ? [resetToolAction(String(p["tool"]))] : []),
+      ...signInToo(p, t, c),
+    ],
+    turned_away: (p, t, c) => [...showRoute(), ...signInToo(p, t, c)],
     account_check: (p, _t, c) => [
       signInAction("confirm_at_site", p, c.sources),
       ...c.offers(String(p["site"])),
@@ -13739,9 +13804,12 @@ export const makeTasks = (
       // The plan's folder, not the hold's path, which may be the work folder.
       // Where each site a sign-in fix below is about gets its sign-in,
       // looked at only for a task that has such a fix.
-      const holds = stepKeys.map((k) => d.lastHold(stepRef(t, k)));
+      const holds = stepKeys.flatMap((k) => {
+        const ref = stepRef(t, k);
+        return [d.lastHold(ref), againOf(ref)];
+      });
       const signInFixes =
-        holds.some((h) => h?.code === "sign_in" || h?.code === "account_check") ||
+        holds.some((h) => h !== undefined && offersSignIn(h)) ||
         (t.failure_code !== null && signInFailures.has(t.failure_code));
       const fixSources = new Map<string, FixSource>();
       const fixOffers = new Map<string, ReadonlyArray<Obj>>();
@@ -13760,8 +13828,8 @@ export const makeTasks = (
       const offers: OffersOf = (site) => fixOffers.get(site) ?? [];
       const off = new Set<string>();
       for (const h of holds)
-        if (h?.code === "sign_in" && typeof h.params["site"] === "string")
-          if (yield* signIns.isOff(h.params["site"])) off.add(h.params["site"]);
+        if (h !== undefined && offersSignIn(h) && "site" in h.params)
+          if (yield* signIns.isOff(h.params.site)) off.add(h.params.site);
       const held: HoldCtx = {
         sources,
         offers,
@@ -13792,6 +13860,7 @@ export const makeTasks = (
               : undefined;
         const attempt = bySites ? sites().attemptOf(ref) : undefined;
         const tried = bySites ? sites().triedOf(ref) : [];
+        const again = againOf(ref);
         const op = byMedia
           ? (media().opOf(ref) ?? (kind === "pass" ? w?.passShown?.op : undefined))
           : undefined;
@@ -13856,6 +13925,7 @@ export const makeTasks = (
           ...(attempt === undefined ? {} : { attempt }),
           ...(tried.length === 0 ? {} : { tried }),
           ...(hold === undefined || running ? {} : { hold: holdView(hold, t, held) }),
+          ...(again === undefined ? {} : { again: holdView(again, t, held) }),
           ref,
           // A rework's steps all feed the media.
           main:
@@ -13901,6 +13971,7 @@ export const makeTasks = (
             const progress = sites().progressOf(x.ref);
             const attempt = sites().attemptOf(x.ref);
             const tried = sites().triedOf(x.ref);
+            const again = againOf(x.ref);
             return {
               id: stepId(x.ref),
               kind: x.listing ? "probe" : "entry_probe",
@@ -13920,6 +13991,7 @@ export const makeTasks = (
               ...(attempt === undefined ? {} : { attempt }),
               ...(tried.length === 0 ? {} : { tried }),
               ...(hold === undefined || running ? {} : { hold: holdView(hold, t, held) }),
+              ...(again === undefined ? {} : { again: holdView(again, t, held) }),
               ref: x.ref,
               main: true,
             };
@@ -14239,8 +14311,9 @@ export const makeTasks = (
       // A done list whose entries' tasks stand for it goes on while any
       // download under it, at any depth, hasn't ended; the lists under it
       // are no downloads (contract `TaskRecord.going`).
-      const under =
+      const unended =
         t.headed !== 1 ? [] : (yield* lists.readersUnder(t.id, false)).filter((r) => r.lists === 0);
+      const under = unended.filter((r) => !resting(r.id));
       // Its own entries' downloads, ended ones too, as its rows in Downloads
       // together hold them: a nested list its own downloads stand for is in
       // none of them.
@@ -14416,9 +14489,13 @@ export const makeTasks = (
               going: {
                 count: under.length,
                 own,
+                // Named one by one where some rest, which no filter tells.
                 of: {
                   _tag: "task",
-                  where: { origin: [t.id], state: ["queued", "active"], listTask: false },
+                  where:
+                    under.length < unended.length
+                      ? { ids: under.map((r) => r.id) }
+                      : { origin: [t.id], state: ["queued", "active"], listTask: false },
                 },
               },
             }),
@@ -14826,6 +14903,7 @@ export const makeTasks = (
           dropped.add(t.id);
         else if (t.ended !== null && t.end_state === "done" && batch.holds(t.id))
           endedDone.push(t.id);
+        else if (t.ended === null && isDownload(t) && resting(t.id)) dropped.add(t.id);
         else if (t.ended === null && isDownload(t)) {
           const w = yield* weigh(t);
           // One that waits on a person, paused or in Needs you, says so, and
@@ -14993,7 +15071,7 @@ export const makeTasks = (
         })),
       running: started.flatMap((t) => {
         const a = adds.get(t.add_key);
-        return a !== undefined && pausedOf(t, a, q) === undefined ? [t.id] : [];
+        return a !== undefined && pausedOf(t, a, q) === undefined && !resting(t.id) ? [t.id] : [];
       }),
       ...(progress === undefined ? {} : { progress }),
       ...(unsized === undefined ? {} : { unsized }),
@@ -15001,8 +15079,8 @@ export const makeTasks = (
     };
   });
 
-  // Settled once each task has ended or waits on a person
-  // (`WaitAnswer`, contract calls.ts).
+  // Settled once each task has ended, waits on a person or waits for long
+  // (`slowHolds`; `WaitAnswer`, contract calls.ts).
   const waitAnswer = (ids: ReadonlyArray<string>, limit: number) =>
     Effect.gen(function* () {
       // Read in one snapshot, as the front reads its records.
@@ -15044,7 +15122,7 @@ export const makeTasks = (
         groups.set(k, g);
       }
       return {
-        settled: recs.every((r) => "ended" in r.state || onPerson.includes(r)),
+        settled: recs.every((r) => "ended" in r.state || onPerson.includes(r) || slow(r.ref.id)),
         groups: [...groups.values()].map((g) => ({
           key: g.key,
           count: g.of.length,
@@ -17186,6 +17264,8 @@ export const makeTasks = (
     // record shows it, so the task is marked changing until that is logged,
     // and an extra's hold may let the pass, or the task's end, stop waiting
     // for it.
+    // The lists above count it in or out of what still goes on as it starts
+    // or stops resting (`resting`).
     held: (step: StepRef, record: Effect.Effect<void>) =>
       Effect.gen(function* () {
         yield* hub.changing(
@@ -17199,6 +17279,7 @@ export const makeTasks = (
             }),
           ),
         );
+        yield* restingTold(step.task);
         // An extra held may end as a notice (`settleExtras`).
         if (
           dispatcher().lastHold(step) !== undefined &&

@@ -932,6 +932,15 @@
       "cpu": "no processador ({name})",
       "gpu": "na placa de vídeo ({name})"
     },
+    "wait": {
+      "napping": "Cochilando até sair uma atualização de {tool}.",
+      "looking": "Dando uma olhada…",
+      "knocking": "Toc, toc…",
+      "trying": "Tentando de novo…",
+      "soon": "Em instantes",
+      "checksIn": "Próxima verificação de atualizações em {time}",
+      "triesIn": "Próxima tentativa em {time}"
+    },
     "triedHeading": "O que o Arroxy tentou",
     "tryWithoutSignIn": "Tentar sem login"
   },

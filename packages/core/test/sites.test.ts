@@ -260,7 +260,18 @@ const setupWith = (
   // Or made with the harness's call queue, as `fake` is.
   engines?: ReadonlyArray<Downloader> | ((calls: Queue.Queue<Call>) => ReadonlyArray<Downloader>),
   budget?: number,
-  hostWith?: Partial<Pick<Host, "ensureTool" | "spawner" | "answered" | "linkHostMissing">>,
+  hostWith?: Partial<
+    Pick<
+      Host,
+      | "ensureTool"
+      | "versionSetUp"
+      | "lookForNewerTools"
+      | "toolLooks"
+      | "spawner"
+      | "answered"
+      | "linkHostMissing"
+    >
+  >,
   thumbnailBudget?: number,
   pageReaders?: ReadonlyArray<Reader>,
 ) =>
@@ -2910,14 +2921,606 @@ it.effect(
         e: {
           _tag: "hold",
           hold: {
-            code: "sign_in",
+            code: "turned_away",
             params: {
-              why: "connection",
               tried: [{ engine: "gallery-dl", identity: "anonymous", answer: "bot_check" }],
             },
           },
         },
       });
+    }),
+);
+
+// Two downloaders with tools, gallery-dl before yt-dlp: `setUp` says each
+// tool's version, none while a newer one is being set up.
+const toolSetup = Effect.gen(function* () {
+  const setUp: Record<string, string | undefined> = { "gallery-dl": "1", "yt-dlp": "1" };
+  const refOf = (tool: ToolRef["tool"]): ToolRef | undefined => {
+    const version = setUp[tool];
+    return version === undefined ? undefined : { tool, version, dir: "/tools", files: {} };
+  };
+  // How many looks for a newer tools list were asked for.
+  const looks = { n: 0 };
+  // When Host last looked for one, next does, and whether it does now.
+  const look: { last?: number; next?: number; now: boolean } = { now: false };
+  const gdl = yield* Queue.unbounded<Call>();
+  const ytd = yield* Queue.unbounded<Call>();
+  const engine = (
+    id: "gallery-dl" | "yt-dlp",
+    calls: Queue.Queue<Call>,
+    claims: Downloader["claims"],
+  ): Downloader => ({
+    ...fake(calls),
+    id,
+    claims,
+    tools: { probe: [id], fetch: [] },
+  });
+  const h = yield* setupWith(
+    undefined,
+    // gallery-dl has no turn at the site's clips.
+    [
+      engine("gallery-dl", gdl, (link) => (link.includes("/clip/") ? "no" : "maybe")),
+      engine("yt-dlp", ytd, () => "catch_all"),
+    ],
+    undefined,
+    {
+      ensureTool: (tool) =>
+        Effect.sync((): Readied => ({
+          _tag: "ready",
+          ref: refOf(tool) ?? { tool, version: "old", dir: "/tools", files: {} },
+        })),
+      versionSetUp: (tool) => Effect.sync(() => refOf(tool)?.version),
+      lookForNewerTools: Effect.sync(() => void looks.n++),
+      toolLooks: () => ({ last: look.last, next: look.next, now: look.now }),
+    },
+  );
+  const at = (task: string) => `https://example.org/gallery/${task}`;
+  // The task's probe a minute on, past the site's spacing.
+  const offered = (
+    task: string,
+    { link = at(task), ...x }: { readonly tryAt?: number; readonly link?: string } = {},
+  ) => Effect.andThen(TestClock.adjust("1 minute"), h.probe(task, link, x));
+  // Its probe goes out signed out: gallery-dl doesn't read the link, which
+  // says nothing of the page, and yt-dlp answers `end`.
+  const answers = (end: Parameters<typeof h.finish>[1], signedIn = false) =>
+    Effect.gen(function* () {
+      yield* Deferred.fail((yield* Queue.take(gdl)).end, cannotRead);
+      const y = yield* Queue.take(ytd);
+      expect(y.run.cookies !== undefined).toBe(signedIn);
+      return yield* h.finish(y, end);
+    });
+  const tries = (task: string, end: Parameters<typeof h.finish>[1], x = {}) =>
+    Effect.gen(function* () {
+      expect(yield* offered(task, x)).toEqual({ _tag: "started" });
+      return yield* answers(end);
+    });
+  const unread = { error: failing({ _tag: "downloader", why: "unreadable" }) };
+  const away = { error: failing({ _tag: "downloader", why: "turned_away" }) };
+  const asksIfBot = { error: failing({ _tag: "downloader", why: "turned_away", bot: true }) };
+  return {
+    ...h,
+    gdl: Queue.take(gdl),
+    ytd: Queue.take(ytd),
+    // Read anew, as a restart makes another.
+    get sites() {
+      return h.sites;
+    },
+    looks,
+    look,
+    setUp,
+    at,
+    offered,
+    answers,
+    tries,
+    unread,
+    away,
+    asksIfBot,
+  };
+});
+const unreadWait = { code: "page_unread", params: { site: "example.org", tool: "yt-dlp" } };
+
+// Bug: a newer downloader woke the wait, which then only asked for a
+// sign-in again, so a person who got the fix still saw the old wait.
+it.effect(
+  "a page every downloader failed to read waits for a newer one, tries again signed out once that is set up, once for each version, across a restart too, and offers a sign-in as well",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      const wait = yield* h.tries("a", h.unread);
+      expect(wait).toMatchObject({ e: { _tag: "hold", hold: unreadWait } });
+      expect(wait).toMatchObject({ e: { hold: { tryNow: true, params: { signIn: true } } } });
+      // The same version has nothing new to say, nor has one being set up.
+      expect(yield* h.offered("a")).toMatchObject({ _tag: "hold", hold: unreadWait });
+      h.setUp["yt-dlp"] = undefined;
+      expect(yield* h.offered("a")).toMatchObject({ _tag: "hold", hold: unreadWait });
+      h.setUp["yt-dlp"] = "2";
+      expect(woke(["tool:yt-dlp"], wait.e as never)).toBe(true);
+      expect(yield* h.tries("a", h.unread)).toMatchObject({ e: { hold: unreadWait } });
+      yield* h.restart;
+      expect(yield* h.offered("a")).toMatchObject({ _tag: "hold", hold: unreadWait });
+      h.setUp["yt-dlp"] = "3";
+      expect(yield* h.tries("a", { ok: probed(h.at("a")) })).toMatchObject({ e: { _tag: "done" } });
+    }),
+);
+
+it.effect(
+  "a page three newer versions couldn't read either ends as not read, saying what was tried",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      yield* h.tries("a", h.unread);
+      for (const v of ["2", "3"]) {
+        h.setUp["yt-dlp"] = v;
+        expect(yield* h.tries("a", h.unread)).toMatchObject({ e: { hold: unreadWait } });
+      }
+      h.setUp["yt-dlp"] = "4";
+      expect(yield* h.tries("a", h.unread)).toMatchObject({
+        e: {
+          _tag: "failed",
+          failure: {
+            code: "not_read",
+            params: {
+              site: "example.org",
+              tried: [{}, { engine: "yt-dlp", answer: "unreadable" }],
+            },
+          },
+        },
+      });
+    }),
+);
+
+it.effect(
+  "of a site's downloads waiting for a newer version one tries first: read, it lets the rest go; three in a row it can't read leave the rest for the next version, and Try now passes that",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      for (const t of ["a", "b", "c", "d"]) yield* h.tries(t, h.unread);
+      h.setUp["yt-dlp"] = "2";
+      // `a` tries; `b` waits for how it ends, which wakes it.
+      expect(yield* h.offered("a")).toEqual({ _tag: "started" });
+      const b = yield* h.probe("b", h.at("b"));
+      expect(b).toMatchObject({ _tag: "hold", hold: unreadWait });
+      h.keys.length = 0;
+      yield* h.answers(h.unread);
+      expect(woke(h.keys, b as never)).toBe(true);
+      for (const t of ["b", "c"]) yield* h.tries(t, h.unread);
+      expect(yield* h.offered("d")).toMatchObject({ _tag: "hold", hold: unreadWait });
+      expect(yield* h.tries("d", h.unread, { tryAt: 9_000 * S })).toMatchObject({
+        e: { hold: unreadWait },
+      });
+      h.setUp["yt-dlp"] = "3";
+      yield* h.tries("d", { ok: probed(h.at("d")) });
+      for (const t of ["a", "b", "c"])
+        expect(yield* h.tries(t, { ok: probed(h.at(t)) })).toMatchObject({ e: { _tag: "done" } });
+    }),
+);
+
+it.effect(
+  "a site that turned this connection away holds the one download, not the site, and one download there tries again after half an hour, then an hour, or once a newer version is set up; its success lets the rest go",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      const away = { code: "turned_away", params: { site: "example.org", signIn: true } };
+      const since = Number(yield* Clock.currentTimeMillis) * 1000 + 60 * S;
+      const until = since + 30 * 60 * S;
+      for (const t of ["a", "b"])
+        expect(yield* h.tries(t, h.away)).toMatchObject({
+          e: { _tag: "hold", hold: { ...away, until } },
+        });
+      expect(h.looks.n).toBe(0);
+      // Another download at the site still goes.
+      expect(yield* h.tries("c", { ok: probed(h.at("c")) })).toMatchObject({ e: { _tag: "done" } });
+      expect(yield* h.offered("a")).toMatchObject({ _tag: "hold", hold: away });
+      yield* TestClock.adjust("30 minutes");
+      expect(yield* h.tries("a", h.away)).toMatchObject({ e: { hold: away } });
+      yield* TestClock.adjust("30 minutes");
+      expect(yield* h.offered("b")).toMatchObject({ _tag: "hold", hold: away });
+      h.setUp["yt-dlp"] = "2";
+      expect(yield* h.tries("b", { ok: probed(h.at("b")) })).toMatchObject({ e: { _tag: "done" } });
+      expect(yield* h.tries("a", { ok: probed(h.at("a")) })).toMatchObject({ e: { _tag: "done" } });
+    }),
+);
+
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+it.effect.each([
+  { answer: "unreadable", why: "unknown", code: "page_unread" },
+  { answer: "turned_away", why: "connection", code: "turned_away" },
+] as const)(
+  "a wait for a sign-in 1.0.0 kept after a downloader answered $answer reads as $code and tries again signed out",
+  ({ answer, why, code }) =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      for (const t of ["a", "b"])
+        yield* h.tries(t, { error: failing({ _tag: "downloader", why: answer }) });
+      // As 1.0.0 wrote it: no versions, and nothing of the wait.
+      yield* h.sql`UPDATE sites_identities SET why = ${JSON.stringify({
+        why,
+        tried: [
+          { engine: "gallery-dl", identity: "anonymous", answer: "no_reader" },
+          { engine: "yt-dlp", identity: "anonymous", answer },
+        ],
+      })}`;
+      yield* h.restart;
+      expect(yield* h.offered("a")).toEqual({ _tag: "started" });
+      expect(yield* h.probe("b", h.at("b"))).toMatchObject({ _tag: "hold", hold: { code } });
+      yield* h.answers({ error: failing({ _tag: "downloader", why: answer }) });
+      expect(yield* h.offered("a")).toMatchObject({ _tag: "hold", hold: { code } });
+    }),
+);
+
+it.effect(
+  "a sign-in that comes lets a download waiting for a newer version go out signed in, and a page it can't read either waits on, offering none",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      yield* h.tries("a", h.unread);
+      yield* h.push("example.org", [{ name: "sid", value: "v", domain: "example.org", path: "/" }]);
+      expect(yield* h.offered("a")).toEqual({ _tag: "started" });
+      const signedIn = yield* h.answers(h.unread, true);
+      expect(signedIn).toMatchObject({ e: { hold: unreadWait } });
+      expect(signedIn).not.toMatchObject({ e: { hold: { params: { signIn: true } } } });
+      // A newer version reads it signed in, as it was tried last.
+      yield* TestClock.adjust("1 hour");
+      h.setUp["yt-dlp"] = "2";
+      expect(yield* h.offered("a")).toEqual({ _tag: "started" });
+      expect(yield* h.answers({ ok: probed(h.at("a")) }, true)).toMatchObject({
+        e: { _tag: "done" },
+      });
+    }),
+);
+
+it.effect(
+  "a post handed to another downloader that can't read its video waits as any page unread, and tries each newer version once",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      expect(yield* h.offered("a", { link: post })).toEqual({ _tag: "started" });
+      yield* h.finish(yield* h.gdl, { ok: withHandOff(post) });
+      for (const v of ["2", "3"]) {
+        expect(yield* h.offered("a", { link: post })).toEqual({ _tag: "started" });
+        expect(yield* h.finish(yield* h.ytd, h.unread)).toMatchObject({
+          e: { _tag: "hold", hold: { code: "page_unread", params: { site: "x" } } },
+        });
+        expect(yield* h.offered("a", { link: post })).toMatchObject({ _tag: "hold" });
+        h.setUp["yt-dlp"] = v;
+      }
+    }),
+);
+
+it.effect(
+  "a site that turned a download away says whether it asked to confirm it isn't a bot, while it waits, tries again and after a restart",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      const asks = { code: "turned_away", params: { bot: true } };
+      expect(yield* h.tries("a", h.asksIfBot)).toMatchObject({ e: { hold: asks } });
+      expect(yield* h.tries("b", h.away)).not.toMatchObject({ e: { hold: asks } });
+      yield* h.restart;
+      expect(yield* h.offered("a")).toMatchObject({ hold: asks });
+      h.setUp["yt-dlp"] = "2";
+      expect(yield* h.offered("a")).toEqual({ _tag: "started" });
+      expect(h.sites.againOf(h.step("a", "probe"))).toMatchObject(asks);
+    }),
+);
+
+it.effect("a download its site turned away on one route tries at once on another", () =>
+  Effect.gen(function* () {
+    const h = yield* toolSetup;
+    yield* h.tries("a", h.away);
+    h.set.route = { _tag: "proxy", url: `http://127.0.0.1:${yield* listening()}` };
+    expect(yield* h.offered("a")).toEqual({ _tag: "started" });
+  }).pipe(Effect.scoped),
+);
+
+it.effect(
+  "a wait Arroxy sees to by itself says when it last tried the site or looked for newer tools, when it next does and whether it does now; a try says what it is to get past until it ends",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      const probing = (t: string) => h.sites.againOf(h.step(t, "probe"));
+      const checkOf = (x: unknown) => (x as { hold: Hold }).hold.check;
+      const first = checkOf((yield* h.tries("a", h.away)).e)!;
+      expect(first.next! - first.last).toBe(30 * 60 * S);
+      // The site's last try and its next are the same for both, whoever makes them.
+      const { last, next } = checkOf((yield* h.tries("b", h.away)).e)!;
+      expect(next).toBe(first.next);
+      expect(last).toBeGreaterThan(first.last);
+      expect(checkOf(yield* h.offered("b"))).toEqual({ last, next });
+      yield* TestClock.adjust("30 minutes");
+      expect(yield* h.offered("a")).toEqual({ _tag: "started" });
+      expect(probing("a")).toMatchObject({ code: "turned_away", params: { site: "example.org" } });
+      expect(checkOf(yield* h.probe("b", h.at("b")))).toEqual({ last, now: true });
+      yield* h.answers(h.away);
+      expect(probing("a")).toBeUndefined();
+      const later = checkOf(yield* h.offered("b"))!;
+      expect(later.next! - later.last).toBe(60 * 60 * S);
+      // A Try now is a try too, and moves the next one's time for none.
+      const tryAt = yield* h.stamp;
+      const pressed = checkOf((yield* h.tries("a", h.away, { tryAt })).e)!;
+      expect(pressed.next).toBe(later.next);
+      expect(pressed.last).toBeGreaterThan(later.last);
+      // No downloader read `c`'s page: only a look for newer tools may help.
+      Object.assign(h.look, { last: 1 * S, next: 2 * S });
+      const c = yield* h.tries("c", h.unread);
+      expect(checkOf(c.e)).toEqual({ last: 1 * S, next: 2 * S });
+      expect(woke(["tools:look"], c.e as never)).toBe(true);
+      h.look.now = true;
+      expect(checkOf(yield* h.offered("c"))).toEqual({ last: 1 * S, now: true });
+      // No look updates the user's own.
+      h.setUp["yt-dlp"] = "own:1";
+      expect(checkOf((yield* h.tries("d", h.unread)).e)).toBeUndefined();
+    }),
+);
+
+it.effect(
+  "one Try now tries a waiting download once, though the clock was set back meanwhile",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      yield* TestClock.adjust("3 hours");
+      yield* h.tries("a", h.unread);
+      const tryAt = yield* h.stamp;
+      yield* TestClock.setTime(60_000);
+      // The site's spacing holds the try a moment first.
+      yield* h.offered("a", { tryAt });
+      yield* h.tries("a", h.unread, { tryAt });
+      expect(yield* h.offered("a", { tryAt })).toMatchObject({ _tag: "hold", hold: unreadWait });
+    }),
+);
+
+it.effect(
+  "at a site whose lists go to other downloaders than its items, one of each tries first, and three failures of the one leave the other its turn",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      const clip = (t: string) => ({ link: `https://example.org/clip/${t}` });
+      const clipFails = (t: string) =>
+        Effect.gen(function* () {
+          expect(yield* h.offered(t, clip(t))).toEqual({ _tag: "started" });
+          yield* h.finish(yield* h.ytd, h.unread);
+        });
+      for (const t of ["a", "b", "c", "d"]) yield* h.tries(t, h.unread);
+      for (const t of ["e", "f"]) yield* clipFails(t);
+      h.setUp["yt-dlp"] = "2";
+      for (const t of ["a", "b", "c"]) {
+        expect(yield* h.offered(t)).toEqual({ _tag: "started" });
+        if (t === "a") {
+          expect(yield* h.offered("e", clip("e"))).toEqual({ _tag: "started" });
+          expect(yield* h.offered("f", clip("f"))).toMatchObject({ _tag: "hold" });
+          expect(yield* h.probe("b", h.at("b"))).toMatchObject({ _tag: "hold" });
+          yield* h.answers(h.unread);
+          yield* h.finish(yield* h.ytd, h.unread);
+        } else yield* h.answers(h.unread);
+      }
+      expect(yield* h.offered("d")).toMatchObject({ _tag: "hold", hold: unreadWait });
+      yield* clipFails("f");
+    }),
+);
+
+it.effect(
+  "going on signed in, which other downloaders may read, counts as no newer version: a page still ends as not read only once three couldn't read it",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      const order = { anonymous: ["gallery-dl", "yt-dlp"], signed_in: ["gallery-dl"] };
+      h.orders.value = { x: { item: order, list: order, video: order } };
+      const goes = Effect.gen(function* () {
+        expect(yield* h.offered("a", { link: post })).toEqual({ _tag: "started" });
+        return yield* h.gdl;
+      });
+      yield* h.finish(yield* goes, h.unread);
+      expect(yield* h.offered("a", { link: post })).toEqual({ _tag: "started" });
+      yield* h.finish(yield* h.ytd, h.unread);
+      yield* h.push(
+        "x",
+        rules
+          .sessionCookiesOf("x")
+          .map((name) => ({ name, value: "v", domain: "x.com", path: "/" })),
+      );
+      for (const v of ["2", "3", "4"]) {
+        const c = yield* goes;
+        expect(c.run.cookies).toBeDefined();
+        expect(yield* h.finish(c, h.unread)).toMatchObject({
+          e: { hold: { code: "page_unread" } },
+        });
+        h.setUp["gallery-dl"] = v;
+      }
+      expect(yield* h.finish(yield* goes, h.unread)).toMatchObject({
+        e: { _tag: "failed", failure: { code: "not_read" } },
+      });
+    }),
+);
+
+it.effect(
+  "a download that went on signed in, its page read or not yet, says the sign-in expired once it has, not that the page can't be read",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      const expire = Effect.gen(function* () {
+        const st = yield* h.signIns.credential("example.org");
+        if (st._tag === "signed_in") yield* h.signIns.expire(st.credential);
+      });
+      const signIn = (value: string) =>
+        h.push("example.org", [{ name: "sid", value, domain: "example.org", path: "/" }]);
+      const expired = { _tag: "hold", hold: { code: "sign_in", params: { why: "expired" } } };
+      // `a` was read signed in, and is looked up again much later.
+      yield* h.tries("a", h.unread);
+      yield* signIn("1");
+      expect(yield* h.offered("a")).toEqual({ _tag: "started" });
+      yield* h.answers({ ok: probed(h.at("a")) }, true);
+      // `b`, unread signed out with a sign-in there, waits only for the site's spacing.
+      expect(yield* h.tries("b", h.unread)).toMatchObject({ e: { _tag: "hold" } });
+      yield* expire;
+      yield* TestClock.adjust("2 hours");
+      for (const t of ["a", "b"]) expect(yield* h.offered(t)).toMatchObject(expired);
+    }),
+);
+
+it.effect(
+  "only a newer version of a downloader that couldn't read the page counts toward the three its wait ends at",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      yield* h.tries("a", h.unread);
+      // gallery-dl doesn't read this kind of link at all.
+      for (const v of ["2", "3", "4", "5"]) {
+        h.setUp["gallery-dl"] = v;
+        expect(yield* h.tries("a", h.unread)).toMatchObject({ e: { hold: unreadWait } });
+      }
+    }),
+);
+
+it.effect(
+  "once no download waits on a site that turned this connection away, the next one it turns away waits half an hour again",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      const waitOf = (x: { readonly e: unknown }) => {
+        const { last, next } = (x.e as { hold: Hold }).hold.check!;
+        return (next! - last) / 60 / S;
+      };
+      expect(waitOf(yield* h.tries("a", h.away))).toBe(30);
+      yield* TestClock.adjust("30 minutes");
+      expect(waitOf(yield* h.tries("a", h.away))).toBe(60);
+      // Stopped or cancelled in the middle of a try, it gives its turn up too.
+      yield* h.tries("b", h.away);
+      yield* TestClock.adjust("60 minutes");
+      expect(yield* h.offered("a")).toEqual({ _tag: "started" });
+      const stopped = (t: string) => Effect.andThen(h.gdl, h.sites.stop(h.step(t, "probe")));
+      yield* stopped("a");
+      expect(yield* h.offered("b")).toEqual({ _tag: "started" });
+      yield* stopped("b");
+      for (const t of ["a", "b"]) yield* h.sites.taskEnded(t);
+      expect(waitOf(yield* h.tries("c", h.away))).toBe(30);
+      // Let in, but its page unread, it waits for a newer downloader instead.
+      yield* TestClock.adjust("30 minutes");
+      expect(yield* h.tries("c", h.unread)).toMatchObject({ e: { hold: unreadWait } });
+      expect(waitOf(yield* h.tries("d", h.away))).toBe(30);
+    }),
+);
+
+it.effect("a version set up while a download is trying the one before it is tried next", () =>
+  Effect.gen(function* () {
+    const h = yield* toolSetup;
+    expect(yield* h.offered("a")).toEqual({ _tag: "started" });
+    yield* Deferred.fail((yield* h.gdl).end, cannotRead);
+    const y = yield* h.ytd;
+    h.setUp["yt-dlp"] = "2";
+    const { until } = ((yield* h.finish(y, h.unread)).e as { hold: Hold }).hold;
+    expect(until).toBeLessThanOrEqual(Number(yield* Clock.currentTimeMillis) * 1000);
+    expect(yield* h.offered("a")).toEqual({ _tag: "started" });
+  }),
+);
+
+it.effect(
+  "a download gone on signed in goes back to its wait for a newer version when the user signs out before its turn, not to a wait for a sign-in",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      yield* h.push("example.org", [{ name: "sid", value: "v", domain: "example.org", path: "/" }]);
+      expect(yield* h.tries("a", h.unread)).toMatchObject({ e: { _tag: "hold" } });
+      yield* h.signIns.remove("example.org", false);
+      expect(yield* h.offered("a")).toMatchObject({ _tag: "hold", hold: unreadWait });
+      h.setUp["yt-dlp"] = "2";
+      expect(yield* h.offered("a")).toEqual({ _tag: "started" });
+    }),
+);
+
+it.effect(
+  "a list inside another whose page no downloader could read ends as not read, so the list around it goes on without it",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      yield* TestClock.adjust("1 minute");
+      const link = h.at("tab");
+      const step = { ...h.step("a", "probe"), on: "l2" };
+      const started = yield* h.sites.probe(step, { link, walk: walkOf([]).walk }, h.onEnd("a"));
+      expect(started).toEqual({ _tag: "started" });
+      expect(yield* h.answers(h.unread)).toMatchObject({
+        e: { _tag: "failed", failure: { code: "not_read" } },
+      });
+    }),
+);
+
+it.effect(
+  "a wait whose try a restart cut short is over once the page is read: a sign-in its download then needs is asked for the first time, not as one the site refused",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      yield* h.tries("a", h.unread);
+      h.setUp["yt-dlp"] = "2";
+      expect(yield* h.offered("a")).toEqual({ _tag: "started" });
+      yield* h.gdl;
+      yield* h.restart;
+      const read = yield* h.tries("a", { ok: probed(h.at("a")) });
+      const { fetchData } = (read.e as { value: { fetchData: FetchData } }).value;
+      yield* TestClock.adjust("1 minute");
+      expect(yield* h.fetch("a", "example.org", fetchData)).toEqual({ _tag: "started" });
+      expect(
+        yield* h.finish(yield* h.ytd, { error: failing({ _tag: "wall", reason: "sign_in" }) }),
+      ).toMatchObject({ e: { _tag: "reprobe" } });
+    }),
+);
+
+it.effect("a try that ends asking for a sign-in lets the site's next one go at once", () =>
+  Effect.gen(function* () {
+    const h = yield* toolSetup;
+    for (const t of ["a", "b"]) yield* h.tries(t, h.unread);
+    h.setUp["yt-dlp"] = "2";
+    expect(yield* h.tries("a", { error: failing({ _tag: "wall", reason: "age" }) })).toMatchObject({
+      e: { hold: { code: "sign_in", params: { why: "age" } } },
+    });
+    expect(yield* h.offered("b")).toEqual({ _tag: "started" });
+  }),
+);
+
+it.effect(
+  "a newer version of one downloader is tried while another's can't be set up, and a downloader the wait had none of wakes it too",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      h.setUp["gallery-dl"] = undefined;
+      const { e } = yield* h.tries("a", h.unread);
+      expect(woke(["tool:gallery-dl"], e as never)).toBe(true);
+      h.setUp["yt-dlp"] = "2";
+      expect(yield* h.offered("a")).toEqual({ _tag: "started" });
+    }),
+);
+
+it.effect(
+  "a page unread with the user's own downloader says it is theirs, and one still waiting after two months still knows what it tried",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      h.setUp["yt-dlp"] = "own:1";
+      expect(yield* h.tries("a", h.unread)).toMatchObject({
+        e: { hold: { code: "page_unread", params: { tool: "yt-dlp", own: true } } },
+      });
+      yield* TestClock.adjust("60 days");
+      yield* h.restart;
+      expect(yield* h.offered("a")).toMatchObject({ _tag: "hold", hold: unreadWait });
+    }),
+);
+
+it.effect(
+  "a list entry's wait goes with it to the download made for it, which doesn't try again what the entry tried",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      const item = { site: "example.org", id: "e1" };
+      const ask = (task: string, on: { readonly on?: string } = {}) =>
+        Effect.andThen(
+          TestClock.adjust("1 minute"),
+          h.sites.probe(
+            { ...h.step(task, "probe"), ...on },
+            { link: h.at("e1"), item },
+            h.onEnd(task),
+          ),
+        );
+      expect(yield* ask("list", { on: "e1" })).toEqual({ _tag: "started" });
+      expect(yield* h.answers(h.unread)).toMatchObject({ e: { _tag: "hold", hold: unreadWait } });
+      yield* h.sites.waitMoves("list", "entry", 1, item);
+      expect(yield* ask("entry")).toMatchObject({ _tag: "hold", hold: unreadWait });
     }),
 );
 
@@ -6017,4 +6620,19 @@ it.effect("a playback's retries are its own, and go when it is stopped", () =>
     yield* h.sites.stop({ task: "p", epoch: 1, kind: "fetch", on: "play1", playing: true });
     expect(yield* rows()).toEqual([]);
   }),
+);
+
+// Often the fix is out and only this app hasn't looked.
+it.effect(
+  "a page no downloader could read asks for a look for newer tools as it starts to wait and on Try now, never each time it is offered",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      yield* h.tries("a", h.unread);
+      expect(h.looks.n).toBe(1);
+      yield* h.offered("a");
+      expect(h.looks.n).toBe(1);
+      expect(yield* h.offered("a", { tryAt: 9_000 * S })).toEqual({ _tag: "started" });
+      expect(h.looks.n).toBe(2);
+    }),
 );

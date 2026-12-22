@@ -193,6 +193,8 @@
     "route_down": "선택한 네트워크 경로가 작동하지 않습니다",
     "system_proxy_down": "이 컴퓨터의 프록시에 연결할 수 없습니다",
     "sign_in": "{why, select, sign_in {{site} 로그인 대기 중} age {{site} 로그인 대기 중} members {{site} 로그인 대기 중} private {{site} 로그인 대기 중} unknown {{site} 로그인 대기 중} connection {{site} 로그인 대기 중} expired {{site} 새 로그인 대기 중} chosen {{site} 로그인 대기 중} own_list {{site} 로그인 대기 중} refused {{site} 다시 로그인 대기 중} no_access {{site}의 다른 계정 대기 중} account_age {{site}의 다른 계정 대기 중} account_members {{site}의 다른 계정 대기 중} user_agent {{site}에서 인식하는 브라우저의 로그인 대기 중} other {{site} 로그인 대기 중}}",
+    "page_unread": "아직 {site} 페이지를 읽을 수 없습니다",
+    "turned_away": "{site}에서 들여보내 주지 않았습니다",
     "account_check": "{site}에서 본인 확인을 요청합니다",
     "not_yet": "{at}에 공개될 예정입니다",
     "not_yet_untimed": "아직 공개되지 않았습니다. {site}에서 공개 시점을 알리지 않았습니다",
@@ -834,6 +836,11 @@
       "account_members": "{site}에서는 채널 멤버에게만 이 콘텐츠를 표시하며, 현재 계정은 멤버가 아닙니다. 멤버 계정으로 로그인하면 다운로드가 자동으로 계속됩니다.",
       "user_agent": "{site}에서는 인식할 수 있는 브라우저에서 로그인해야 합니다. 탐색 화면에서 로그인하면 다운로드가 자동으로 계속됩니다."
     },
+    "page_unread": {
+      "newer": "{tool} 업데이트를 기다리고 있습니다.",
+      "own": "사용 중인 {tool} 버전을 업데이트하거나 Arroxy 내장 버전을 사용하세요."
+    },
+    "turned_away": "네트워크를 바꾸거나 VPN에서 다른 위치를 선택해 보세요.",
     "allowance": {
       "shared": "{engine}에서는 모든 사용자가 공유하는 키로 {site} 페이지를 읽습니다. 허용량이 초기화되면 다운로드가 자동으로 계속됩니다. 자신의 {site} 키를 설정하면 지금 바로 계속됩니다.",
       "unkeyed": "{engine}에서는 모든 사용자가 함께 쓰는 키로 {site} 페이지를 읽습니다. 허용량이 재설정되면 다운로드가 자동으로 계속됩니다.",
@@ -1837,6 +1844,7 @@
     "follow": {
       "taskNeedsYou": "작업 {id}{titled, select, true { \"{title}\"} other {}}에 사용자 조치 필요{waiting, select, true {: {why}} other {}}",
       "seeNeeds": "필요한 조치 확인: {command}",
+      "taskWaits": "작업 {id}{titled, select, true { \"{title}\"} other {}} 아직 대기 중: {why}",
       "taskNotice": "작업 {id}{titled, select, true { \"{title}\"} other {}}: {words}",
       "stillGoing": "아직 진행 중: 대기 시간 초과",
       "doneTask": "{had, select, true {{title}: 이미 있으므로 다시 다운로드하지 않았습니다} other {{title}}}",

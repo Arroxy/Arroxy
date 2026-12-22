@@ -932,6 +932,15 @@
       "cpu": "プロセッサー（{name}）で処理",
       "gpu": "グラフィックカード（{name}）で処理"
     },
+    "wait": {
+      "napping": "{tool}のアップデートまでお昼寝中です。",
+      "looking": "確認中…",
+      "knocking": "ノック中…",
+      "trying": "再試行中…",
+      "soon": "もうすぐです",
+      "checksIn": "{time}後にアップデートを確認します",
+      "triesIn": "{time}後に再試行します"
+    },
     "triedHeading": "Arroxy が試したこと",
     "tryWithoutSignIn": "ログインなしで再試行"
   },

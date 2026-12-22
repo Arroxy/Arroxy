@@ -15,6 +15,7 @@ export {
   type Status,
   statusOf,
   statusText,
+  triesFirst,
   troubleFixes,
   troubleStatus,
   type Tone,

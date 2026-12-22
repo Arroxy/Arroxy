@@ -193,6 +193,8 @@
     "route_down": "La ruta no funciona",
     "system_proxy_down": "El proxy de este equipo no responde",
     "sign_in": "{why, select, sign_in {Esperando un inicio de sesión en {site}} age {Esperando un inicio de sesión en {site}} members {Esperando un inicio de sesión en {site}} private {Esperando un inicio de sesión en {site}} unknown {Esperando un inicio de sesión en {site}} connection {Esperando un inicio de sesión en {site}} expired {Esperando un nuevo inicio de sesión en {site}} chosen {Esperando un inicio de sesión en {site}} own_list {Esperando un inicio de sesión en {site}} refused {Esperando otro inicio de sesión en {site}} no_access {Esperando otra cuenta en {site}} account_age {Esperando otra cuenta en {site}} account_members {Esperando otra cuenta en {site}} user_agent {Esperando un inicio de sesión en {site} desde un navegador que reconozca} other {Esperando un inicio de sesión en {site}}}",
+    "page_unread": "Aún no se puede leer la página de {site}",
+    "turned_away": "{site} no nos dejó entrar",
     "account_check": "{site} quiere que confirmes que eres tú",
     "not_yet": "No disponible hasta {at}",
     "not_yet_untimed": "Todavía no se publicó; {site} no dijo cuándo",
@@ -834,6 +836,11 @@
       "account_members": "{site} solo muestra esto a los miembros del canal, y tu cuenta no es de un miembro. Inicia sesión con una que lo sea y la descarga seguirá sola.",
       "user_agent": "{site} pide un inicio de sesión desde un navegador que reconozca. Inicia sesión desde Explorar y la descarga seguirá sola."
     },
+    "page_unread": {
+      "newer": "Esperando una actualización de {tool}.",
+      "own": "Actualiza tu versión de {tool} o usa la de Arroxy."
+    },
+    "turned_away": "Prueba con otra red u otra ubicación de VPN.",
     "allowance": {
       "shared": "{engine} lee {site} con una clave que comparten todos sus usuarios. La descarga seguirá sola cuando se renueve la cuota de esa clave. Con tu propia clave de {site}, sigue ahora mismo.",
       "unkeyed": "{engine} lee {site} con una clave que comparten todos los que lo usan. La descarga continuará sola cuando se renueve la cuota.",
@@ -1837,6 +1844,7 @@
     "follow": {
       "taskNeedsYou": "la tarea {id}{titled, select, true { \"{title}\"} other {}} te necesita{waiting, select, true {: {why}} other {}}",
       "seeNeeds": "consulta qué le falta: {command}",
+      "taskWaits": "la tarea {id}{titled, select, true { \"{title}\"} other {}} sigue en espera: {why}",
       "taskNotice": "tarea {id}{titled, select, true { \"{title}\"} other {}}: {words}",
       "stillGoing": "Siguen en curso: se agotó el tiempo de espera",
       "doneTask": "{had, select, true {{title}: ya existía, así que no se volvió a descargar nada} other {{title}}}",

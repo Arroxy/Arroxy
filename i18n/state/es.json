@@ -12035,6 +12035,54 @@
       "review": "ok",
       "back": "Send a report"
     },
+    "hold.page_unread": {
+      "hash": "89c91258c5bfdbf9",
+      "meaning": "377e0182fc82bc80",
+      "review": "ok",
+      "back": "The {site} page can't be read yet",
+      "polished": true
+    },
+    "hold.turned_away": {
+      "hash": "0787bfc90d829480",
+      "meaning": "2726ea18651a8ce2",
+      "review": "ok",
+      "back": "{site} didn’t let us in"
+    },
+    "hold_help.page_unread.newer": {
+      "hash": "312eae3441322ec1",
+      "meaning": "aa1ca7e664e06444",
+      "terms": {
+        "update": "actualización"
+      },
+      "review": "ok",
+      "back": "Waiting for an update to {tool}."
+    },
+    "hold_help.page_unread.own": {
+      "hash": "fe4080cff958b577",
+      "meaning": "44842f46efdd5df6",
+      "terms": {
+        "update": "actualización"
+      },
+      "review": "ok",
+      "back": "Update your version of {tool} or use Arroxy's version.",
+      "polished": true
+    },
+    "hold_help.turned_away": {
+      "hash": "280947b088a76121",
+      "meaning": "37147a2489c84595",
+      "review": "ok",
+      "back": "Try another network or a different VPN location.",
+      "polished": true
+    },
+    "cli.follow.taskWaits": {
+      "hash": "702ac9b45eaca4c7",
+      "meaning": "b419421ac0c2d680",
+      "terms": {
+        "task": "tarea"
+      },
+      "review": "ok",
+      "back": "The task {id}{titled, select, true { \"{title}\"} other {}} is still waiting: {why}"
+    },
     "notice.old_data_asks": {
       "hash": "2aa184584bf66182",
       "meaning": "380437fa4a8d0885",
@@ -25465,6 +25513,54 @@
       },
       "review": "ok",
       "back": "{count} of {total} video(s) / track(s) / post(s) / item(s) · {status}; for exact millions, '# of …'"
+    },
+    "details.wait.napping": {
+      "hash": "76e1e7434f7e8330",
+      "meaning": "021bc212fc74fd20",
+      "terms": {
+        "update": "actualización"
+      },
+      "review": "ok",
+      "back": "Taking a nap until {tool} gets updated."
+    },
+    "details.wait.looking": {
+      "hash": "bddcfb158fe52fc5",
+      "meaning": "dae918762dcfb9e5",
+      "review": "ok",
+      "back": "Searching…"
+    },
+    "details.wait.knocking": {
+      "hash": "4dd010606f62486f",
+      "meaning": "350292a6563048ee",
+      "review": "ok",
+      "back": "Knock, knock…"
+    },
+    "details.wait.trying": {
+      "hash": "c80915f1b01aa7d7",
+      "meaning": "afb8d00b67f9efbd",
+      "review": "ok",
+      "back": "Retrying…"
+    },
+    "details.wait.soon": {
+      "hash": "68a4e4283ceb6893",
+      "meaning": "165acac2e0814e6c",
+      "review": "ok",
+      "back": "In a moment"
+    },
+    "details.wait.checksIn": {
+      "hash": "0485959db0493dae",
+      "meaning": "c8d6aec0c347a6b1",
+      "terms": {
+        "update": "actualización"
+      },
+      "review": "ok",
+      "back": "Next search for updates in {time}"
+    },
+    "details.wait.triesIn": {
+      "hash": "162da37e8df32313",
+      "meaning": "8444471bfa8072c8",
+      "review": "ok",
+      "back": "Next attempt in {time}"
     },
     "upgradeImport.leave": {
       "hash": "96f0b21dd0edff0c",

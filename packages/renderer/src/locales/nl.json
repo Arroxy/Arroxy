@@ -932,6 +932,15 @@
       "cpu": "op de processor ({name})",
       "gpu": "op de videokaart ({name})"
     },
+    "wait": {
+      "napping": "Doet een dutje tot {tool} een update krijgt.",
+      "looking": "Even kijken…",
+      "knocking": "Even aankloppen…",
+      "trying": "Nieuwe poging…",
+      "soon": "Bijna zover",
+      "checksIn": "Zoekt over {time} naar een update",
+      "triesIn": "Probeert het over {time} opnieuw"
+    },
     "triedHeading": "Wat Arroxy heeft geprobeerd",
     "tryWithoutSignIn": "Proberen zonder aanmelding"
   },

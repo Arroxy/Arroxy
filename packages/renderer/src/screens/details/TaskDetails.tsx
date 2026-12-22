@@ -48,6 +48,8 @@ import {
   stepText,
   titleOf,
   waitOf,
+  triesFirst,
+  untilApart,
 } from "@/view/task";
 import { useAct, useActionText, useOpenFile, useReveal, useTellReport } from "@/view/action";
 import { useDoubleClick } from "@/components/list-grid";
@@ -171,30 +173,44 @@ export function TaskDetails({
   // only guessed at lets Try now pass it (Try without a sign-in).
   const failure = t.state._tag === "failed" ? t.state.failure : undefined;
   const reasonOf = hold ?? failure;
-  const tried = x.tried(
-    String((reasonOf?.params as { readonly site?: unknown } | undefined)?.site ?? ""),
-    triedOf(reasonOf?.params),
-  );
+  const tried = turnsOf(x, reasonOf);
   const failureHelp = failure ? x.failureHelp(failure) : undefined;
   const failureCard = failure !== undefined && (failureHelp !== undefined || tried.length > 0);
   const tryOwn =
     asking && hold?.code === "sign_in" && hold.passes?.tryNow === true
       ? own.find((a) => a.code === "try_now")
       : undefined;
+  // A wait Try now is the first way past: its card has Try now, the user's
+  // own downloader given up where its words name that, and a sign-in as the
+  // smaller choice; its other fixes are in the footer's menu.
+  const tryLeads = triesFirst(hold) ? own.find((a) => a.code === "try_now") : undefined;
+  const signInToo =
+    tryLeads === undefined
+      ? undefined
+      : holdActions.find((a) => a.code === "sign_in" || a.code === "turn_on_sign_in");
+  const [fix, ...otherFixes] =
+    tryLeads === undefined
+      ? holdActions
+      : [tryLeads, ...holdActions.filter((a) => a.code === "reset_tool")];
+  const inCard = [fix, ...otherFixes, signInToo, tryOwn];
   const retryOwn = failureCard ? own.find((a) => a.code === "retry") : undefined;
   const cardFixes = failureCard
     ? [...(failure?.actions ?? []), ...(retryOwn ? [retryOwn] : [])]
     : [];
-  const ordered = [...lead, ...own.filter((a) => !a.deletes), ...own.filter((a) => a.deletes)]
+  const ordered = [
+    ...lead,
+    ...own.filter((a) => !a.deletes),
+    ...holdActions,
+    ...own.filter((a) => a.deletes),
+  ]
     .filter((a, i, all) => all.findIndex((b) => b.code === a.code) === i)
-    .filter((a) => !holdActions.some((h) => h.code === a.code))
-    .filter((a) => a.code !== tryOwn?.code && !cardFixes.some((f) => f.code === a.code));
-  const [fix, ...otherFixes] = holdActions;
+    .filter((a) => ![...inCard, ...cardFixes].some((c) => c?.code === a.code));
   const [cardFix, ...otherCardFixes] = cardFixes;
   const [main, ...rest] = ordered;
   const help = hold ? x.holdHelp(hold) : undefined;
+  // A wait that asks nothing of the person keeps them for the Steps tab.
   const triedList =
-    tried.length === 0 ? null : (
+    tried.length === 0 || tryLeads !== undefined ? null : (
       <div className="flex flex-col gap-1 border-t pt-3">
         <p className="text-xs text-muted-foreground">{x.t("details.triedHeading")}</p>
         <ul className="flex flex-col gap-1">
@@ -431,7 +447,10 @@ export function TaskDetails({
           <div className="flex flex-col gap-2 rounded-lg border p-3 text-sm">
             <p className="flex items-center gap-2">
               <ToneIcon tone={st.tone} />
-              <bdi className="font-medium">{statusText(st)}</bdi>
+              {/* Its row in Downloads says when it tries again by itself. */}
+              <bdi className="font-medium">
+                {statusText(tryLeads === undefined ? st : untilApart(st).status)}
+              </bdi>
             </p>
             <StatusBar s={st} />
             {help ? <p className="text-muted-foreground">{help}</p> : null}
@@ -449,6 +468,15 @@ export function TaskDetails({
                 {tryOwn ? (
                   <Button variant="outline" onClick={() => act(tryOwn)}>
                     {x.t("details.tryWithoutSignIn")}
+                  </Button>
+                ) : null}
+                {signInToo ? (
+                  <Button
+                    variant="outline"
+                    onClick={() => act(signInToo)}
+                    disabled={isHeld(signInToo)}
+                  >
+                    {named(signInToo)}
                   </Button>
                 ) : null}
               </div>
@@ -988,6 +1016,16 @@ const stepColor: Record<string, string> = {
   failed: "border-destructive",
 };
 
+// What Arroxy tried, a line for each turn a hold or a failure carries.
+const turnsOf = (
+  x: ReturnType<typeof useText>,
+  reason: { readonly params?: unknown } | undefined,
+) =>
+  x.tried(
+    String((reason?.params as { readonly site?: unknown } | undefined)?.site ?? ""),
+    triedOf(reason?.params),
+  );
+
 function Steps({ t }: { t: Task }) {
   const x = useText();
   return (
@@ -1022,6 +1060,13 @@ function Steps({ t }: { t: Task }) {
               })}
             </p>
           ) : null}
+          {triesFirst(s.hold)
+            ? turnsOf(x, s.hold).map((line, i) => (
+                <p key={i} className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                  <bdi>{line}</bdi>
+                </p>
+              ))
+            : null}
         </li>
       ))}
     </ol>

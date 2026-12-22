@@ -193,6 +193,8 @@
     "route_down": "线路不可用",
     "system_proxy_down": "这台电脑的代理没有响应",
     "sign_in": "{why, select, sign_in {正在等待登录 {site}} age {正在等待登录 {site}} members {正在等待登录 {site}} private {正在等待登录 {site}} unknown {正在等待登录 {site}} connection {正在等待登录 {site}} expired {正在等待重新登录 {site}} chosen {正在等待登录 {site}} own_list {正在等待登录 {site}} refused {正在等待再次登录 {site}} no_access {正在等待 {site} 的其他账号} account_age {正在等待 {site} 的其他账号} account_members {正在等待 {site} 的其他账号} user_agent {正在等待从 {site} 认可的浏览器登录} other {正在等待登录 {site}}}",
+    "page_unread": "暂时无法读取 {site} 页面",
+    "turned_away": "{site} 没让我们进门",
     "account_check": "{site} 需要你确认身份",
     "not_yet": "要到 {at} 才可用",
     "not_yet_untimed": "尚未发布；{site} 未公布时间",
@@ -834,6 +836,11 @@
       "account_members": "{site} 仅向频道会员显示此内容，而你的账号不是会员。请使用会员账号登录，下载会自动继续。",
       "user_agent": "{site} 要求从其认可的浏览器登录。请通过“探索”登录，下载会自动继续。"
     },
+    "page_unread": {
+      "newer": "正在等待 {tool} 更新。",
+      "own": "请更新自己安装的 {tool}，或改用 Arroxy 自带的版本。"
+    },
+    "turned_away": "请换个网络，或在 VPN 中换个地区试试。",
     "allowance": {
       "shared": "{engine} 使用所有用户共用的密钥读取 {site}。额度重置后，下载会自动继续。使用你自己的 {site} 密钥，下载可立即继续。",
       "unkeyed": "{engine} 使用所有用户共用的密钥读取 {site}。额度重置后，下载会自动继续。",
@@ -1837,6 +1844,7 @@
     "follow": {
       "taskNeedsYou": "任务 {id}{titled, select, true {“{title}”} other {}} 需要你处理{waiting, select, true {：{why}} other {}}",
       "seeNeeds": "查看所需操作：{command}",
+      "taskWaits": "任务 {id}{titled, select, true {“{title}”} other {}} 仍在等待：{why}",
       "taskNotice": "任务 {id}{titled, select, true {“{title}”} other {}}：{words}",
       "stillGoing": "仍在进行：等待超时",
       "doneTask": "{had, select, true {{title}：已有此文件，因此未重新下载} other {{title}}}",

@@ -101,7 +101,12 @@ export type DownloaderClass =
   | { readonly _tag: "account_check" }
   // This downloader couldn't, for `why`, which says nothing sure about the
   // site: another downloader, or the other identity, may still read it.
-  | { readonly _tag: "downloader"; readonly why: Exclude<DownloaderWhy, "allowance"> }
+  | {
+      readonly _tag: "downloader";
+      readonly why: Exclude<DownloaderWhy, "allowance" | "turned_away">;
+    }
+  // `bot`: the site asked to confirm the visitor isn't a bot.
+  | { readonly _tag: "downloader"; readonly why: "turned_away"; readonly bot?: true }
   // Its own key's allowance, shared by everyone who uses the tool, is
   // spent until `until` (RFC 3339), never the site's limit on the user.
   | { readonly _tag: "downloader"; readonly why: "allowance"; readonly until?: string }
@@ -177,9 +182,10 @@ export interface EngineError<Class> extends Coded {
   readonly _tag: "engine_error";
   readonly class: Class;
   readonly raw?: string; // the tool's own output, for an error it doesn't recognize or a line the code alone loses
-  // Where a site refused or turned a downloader away, the site's or the
-  // tool's own words for it as a person reads them: one line, without the
-  // tool's prefixes or its advice about its own flags.  A site's text,
+  // Where a site refused or turned a downloader away, or the downloader
+  // couldn't read its page, the site's or the tool's own words for it as a
+  // person reads them: one line, without the tool's prefixes or its advice
+  // about its own flags and tracker.  A site's text,
   // which the core bounds and rids of secrets before any client sees it.
   readonly said?: string;
 }

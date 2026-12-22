@@ -193,6 +193,8 @@
     "route_down": "連線路徑無法運作",
     "system_proxy_down": "這台電腦的 Proxy 沒有回應",
     "sign_in": "{why, select, sign_in {正在等待 {site} 的登入} age {正在等待 {site} 的登入} members {正在等待 {site} 的登入} private {正在等待 {site} 的登入} unknown {正在等待 {site} 的登入} connection {正在等待 {site} 的登入} expired {正在等待 {site} 的新登入} chosen {正在等待 {site} 的登入} own_list {正在等待 {site} 的登入} refused {正在等待 {site} 的另一次登入} no_access {正在等待 {site} 的另一個帳戶} account_age {正在等待 {site} 的另一個帳戶} account_members {正在等待 {site} 的另一個帳戶} user_agent {正在等待 {site} 的登入，須來自登入時所用的瀏覽器} other {正在等待 {site} 的登入}}",
+    "page_unread": "暫時無法讀取 {site} 頁面",
+    "turned_away": "{site} 不讓我們進門",
     "account_check": "{site} 要求您確認是本人",
     "not_yet": "{at} 前無法取得",
     "not_yet_untimed": "尚未推出；{site} 未說明推出時間",
@@ -834,6 +836,11 @@
       "account_members": "{site} 只向頻道會員顯示此內容，而您的帳戶不是會員。使用會員帳戶登入後，下載會自動繼續。",
       "user_agent": "{site} 要求登入資訊必須來自它能辨識的瀏覽器。請透過「探索」登入，下載會自動繼續。"
     },
+    "page_unread": {
+      "newer": "正在等待 {tool} 更新。",
+      "own": "請更新您安裝的 {tool}，或改用 Arroxy 內建的版本。"
+    },
+    "turned_away": "請換個網路，或在 VPN 中選擇其他位置。",
     "allowance": {
       "shared": "{engine} 讀取 {site} 時，使用的是所有使用者共用的金鑰。額度重設後，下載會自動繼續。若使用您自己的 {site} 金鑰，即可立即繼續。",
       "unkeyed": "{engine} 讀取 {site} 時，使用的是所有使用者共用的金鑰。額度重設後，下載會自動繼續。",
@@ -1837,6 +1844,7 @@
     "follow": {
       "taskNeedsYou": "工作 {id}{titled, select, true {「{title}」} other {}} 需要您處理{waiting, select, true {：{why}} other {}}",
       "seeNeeds": "查看需要做什麼：{command}",
+      "taskWaits": "工作 {id}{titled, select, true {「{title}」} other {}} 仍在等待：{why}",
       "taskNotice": "工作 {id}{titled, select, true {「{title}」} other {}}：{words}",
       "stillGoing": "仍在進行：等待逾時",
       "doneTask": "{had, select, true {{title}：此項目已存在，因此未重新下載} other {{title}}}",

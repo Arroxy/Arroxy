@@ -932,6 +932,15 @@
       "cpu": "在處理器上（{name}）",
       "gpu": "在顯示卡上（{name}）"
     },
+    "wait": {
+      "napping": "小睡一下，等 {tool} 更新。",
+      "looking": "檢查中…",
+      "knocking": "敲門中…",
+      "trying": "重試中…",
+      "soon": "就快了",
+      "checksIn": "{time}後檢查更新",
+      "triesIn": "{time}後重試"
+    },
     "triedHeading": "Arroxy 嘗試過的方式",
     "tryWithoutSignIn": "不登入再試一次"
   },

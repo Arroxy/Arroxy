@@ -144,7 +144,8 @@ const broke = (e: unknown): DownloaderError => ({
 // site's rate limit, which holds every request to it, the downloader's own
 // shared allowance where the 429 says so (`{"error":"allowance"}`), or a
 // refusal, which is the site's own word for a sign-in wall where its answer
-// says so (`{"error":"sign_in"}`) and a refusal with no reason otherwise.
+// says so (`{"error":"sign_in"}`), the connection turned away where it says
+// that (`{"error":"bot"}`), and a refusal with no reason otherwise.
 // A subtitle request's 429 is the limit the site keeps on subtitles apart,
 // as YouTube does, which holds only them.
 const refused = (
@@ -171,11 +172,19 @@ const refused = (
       const json = yield* Effect.try(() => JSON.parse(body) as unknown).pipe(
         Effect.orElseSucceed((): unknown => undefined),
       );
-      const wall =
-        typeof json === "object" &&
-        json !== null &&
-        (json as { readonly error?: unknown }).error === "sign_in";
-      if (wall)
+      const error =
+        typeof json === "object" && json !== null
+          ? (json as { readonly error?: unknown }).error
+          : undefined;
+      if (error === "bot")
+        return {
+          _tag: "engine_error",
+          code: "bot_check",
+          class: { _tag: "downloader", why: "turned_away", bot: true },
+          // As yt-dlp passes on YouTube's.
+          said: "Sign in to confirm you're not a bot.",
+        } as const;
+      if (error === "sign_in")
         return {
           _tag: "engine_error",
           code: "sign_in",
@@ -855,7 +864,11 @@ const instance = (fs: FileSystem.FileSystem): Instance => ({
           const body = yield* get(`/item/${id}`);
           const probed = probedOf(id, body, target.host);
           if (probed === undefined)
-            return yield* Effect.fail(unreadable("bad_item", JSON.stringify(body)));
+            return yield* Effect.fail({
+              ...unreadable("bad_item", JSON.stringify(body)),
+              // Modeled on yt-dlp's for a page its extractor no longer knows.
+              said: "Unable to extract the item",
+            });
           if (probed.offer.live === "live" && watching !== true)
             return yield* Effect.fail<DownloaderError>({
               _tag: "engine_error",

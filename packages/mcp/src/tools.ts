@@ -316,7 +316,7 @@ const wait: Tool = {
   ...read(
     "wait",
     "wait",
-    `Wait for a download, or for the downloads of an add, to settle: done, failed or asking you something. Returns within ${WAIT_LIMIT_MS / 1000} seconds, settled or not, naming the next call.`,
+    `Wait for a download, or for the downloads of an add, to settle: done, failed, asking you something, or waiting for what may take hours or weeks, such as a newer downloader or a site that refused this connection; that one goes on by itself. Returns within ${WAIT_LIMIT_MS / 1000} seconds, settled or not, naming the next call.`,
     {
       required: ["ref"],
       // The cap is this tool's own, under a host's tool timeout.

@@ -42,7 +42,8 @@ const joined = (key: string, parts: ReadonlyArray<string>) =>
   parts.length === 0 ? "" : parts.reduce((first, second) => say(key, { first, second }));
 
 // The exit code an add and its wait end with: the first that applies of
-// failed (1), timed out (5), waiting on a person (3) and done (0).
+// failed (1), timed out (5), waiting on a person (3), settled while it still
+// waits for what may take hours or weeks (6) and done (0).
 export type Wait = Read<typeof WaitAnswer>;
 
 // `outcome`: the add's, when the wait follows one.
@@ -56,8 +57,20 @@ export const exitOf = (
   if (wait.groups.some((g) => key(g)["state"] === "failed" && g.count > 0)) return exitCodes.failed;
   if (!wait.settled) return exitCodes.timedOut;
   if (wait.onPerson.count > 0) return exitCodes.onPerson;
+  if (resting(wait).length > 0) return exitCodes.waiting;
   return exitCodes.done;
 };
+
+// The groups of a settled wait whose tasks haven't ended: they wait on a
+// person, or for what may take hours or weeks, as a page no downloader could
+// read does.
+const resting = (wait: Wait) =>
+  !wait.settled
+    ? []
+    : wait.groups.filter((g) => {
+        const state = (g.key as Obj)["state"];
+        return g.count > 0 && (state === "queued" || state === "active");
+      });
 
 // How many tasks are in each state, then each task that needs someone
 // with what it waits on and the command that shows what it needs; the
@@ -98,6 +111,36 @@ export const waitText = (wait: Wait, w: Wording) => {
   if (!wait.settled) lines.push(say("follow.stillGoing"));
   return lines.join("\n");
 };
+
+// Each task that still waits though the wait has settled and no person is
+// asked, the first few, by its id and title, with what it waits for.
+const RESTING_SHOWN = 10;
+const restingLines = (wait: Wait, w: Wording) =>
+  Effect.gen(function* () {
+    const core = yield* Core;
+    const lines: Array<string> = [];
+    let shown = 0;
+    for (const g of resting(wait)) {
+      const page = (yield* core.call("find", {
+        of: g.of,
+        page: { limit: RESTING_SHOWN },
+      })) as Obj;
+      for (const t of (page["records"] as ReadonlyArray<Obj> | undefined) ?? []) {
+        const id = String((t["ref"] as Obj)["id"]);
+        const waits = (t["state"] as Obj)["wait"] as TaskWait | undefined;
+        const movedBy = (waits?.hold as Obj | undefined)?.["movedBy"] ?? waits?.["movedBy"];
+        if (waits === undefined || movedBy === "person" || shown >= RESTING_SHOWN) continue;
+        shown++;
+        const title = String(t["name"] ?? "");
+        const help = w.waitHelp(waits);
+        lines.push(
+          say("follow.taskWaits", { id, titled: title !== "", title, why: w.wait(waits) }),
+          ...(help === undefined ? [] : [`  ${help}`]),
+        );
+      }
+    }
+    return lines;
+  });
 
 // The notices of a settled list task that say why it made nothing or left
 // entries out, or offer a fix, of which only the list task's own record
@@ -1028,7 +1071,10 @@ const following = (ref: Obj, timeout: number | undefined) =>
         const why = settled
           ? yield* settledNotices(wait, w).pipe(Effect.orElseSucceed(() => []))
           : [];
-        yield* emit("wait", json, () => [waitText(wait, w), ...made, ...why].join("\n"));
+        const still = settled
+          ? yield* restingLines(wait, w).pipe(Effect.orElseSucceed(() => []))
+          : [];
+        yield* emit("wait", json, () => [waitText(wait, w), ...still, ...made, ...why].join("\n"));
         for (const task of asked) yield* emitQuestion(task);
         return wait;
       }

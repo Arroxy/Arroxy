@@ -193,6 +193,8 @@
     "route_down": "Il percorso di rete non funziona",
     "system_proxy_down": "Il proxy di questo computer non risponde",
     "sign_in": "{why, select, sign_in {In attesa di un accesso a {site}} age {In attesa di un accesso a {site}} members {In attesa di un accesso a {site}} private {In attesa di un accesso a {site}} unknown {In attesa di un accesso a {site}} connection {In attesa di un accesso a {site}} expired {In attesa di un nuovo accesso a {site}} chosen {In attesa di un accesso a {site}} own_list {In attesa di un accesso a {site}} refused {In attesa di un altro accesso a {site}} no_access {In attesa di un altro account su {site}} account_age {In attesa di un altro account su {site}} account_members {In attesa di un altro account su {site}} user_agent {In attesa di un accesso a {site} da un browser riconosciuto} other {In attesa di un accesso a {site}}}",
+    "page_unread": "Non riusciamo ancora a leggere la pagina su {site}",
+    "turned_away": "{site} non ci fa entrare",
     "account_check": "{site} chiede di confermare la tua identità",
     "not_yet": "Non ancora disponibile (uscita: {at})",
     "not_yet_untimed": "Non ancora pubblicato; {site} non ha indicato quando",
@@ -834,6 +836,11 @@
       "account_members": "{site} mostra questo contenuto solo ai membri del canale, e il tuo account non lo è. Accedi con un account membro e il download riprenderà da solo.",
       "user_agent": "{site} vuole un accesso da un browser che riconosce. Accedi tramite Esplora e il download riprenderà da solo."
     },
+    "page_unread": {
+      "newer": "In attesa di un aggiornamento di {tool}.",
+      "own": "Aggiorna la tua versione di {tool} o usa quella di Arroxy."
+    },
+    "turned_away": "Prova con un'altra rete o cambia posizione nella VPN.",
     "allowance": {
       "shared": "{engine} legge {site} con una chiave condivisa da tutti quelli che lo usano. Il download riprende da solo quando la quota si rinnova. Con una tua chiave di {site}, riprende subito.",
       "unkeyed": "{engine} legge {site} con una chiave condivisa da tutti quelli che lo usano. Il download riprende da solo quando la quota si rinnova.",
@@ -1837,6 +1844,7 @@
     "follow": {
       "taskNeedsYou": "l'attività {id}{titled, select, true { \"{title}\"} other {}} richiede il tuo intervento{waiting, select, true {: {why}} other {}}",
       "seeNeeds": "vedi cosa richiede: {command}",
+      "taskWaits": "attività {id}{titled, select, true { \"{title}\"} other {}} ancora in attesa: {why}",
       "taskNotice": "attività {id}{titled, select, true { \"{title}\"} other {}}: {words}",
       "stillGoing": "Ancora in corso: tempo di attesa scaduto",
       "doneTask": "{had, select, true {{title}: già presente, quindi non è stato riscaricato nulla} other {{title}}}",

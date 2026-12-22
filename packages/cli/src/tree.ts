@@ -1566,7 +1566,11 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
             const code = exitOf(wait);
             if (code !== 0) return yield* new Exit({ code });
           }).pipe(Effect.catchTag("Refused", refused)),
-      ).pipe(Command.withDescription("Wait until the tasks have ended or wait on a person")),
+      ).pipe(
+        Command.withDescription(
+          "Wait until the tasks have ended, need you, or go on by themselves later, as after a yt-dlp update (exit codes: 0 done, 1 failed, 3 needs you, 5 timed out, 6 later)",
+        ),
+      ),
     );
   // `answer` is its own command, which fills the question's prompts.  A
   // saved answer (`save_answer`) is a paste's, held for its Download, and

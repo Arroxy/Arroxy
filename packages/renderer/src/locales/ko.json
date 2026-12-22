@@ -932,6 +932,15 @@
       "cpu": "프로세서({name})에서",
       "gpu": "그래픽 카드({name})에서"
     },
+    "wait": {
+      "napping": "{tool} 업데이트가 나올 때까지 낮잠 중입니다.",
+      "looking": "살펴보는 중…",
+      "knocking": "노크하는 중…",
+      "trying": "다시 시도 중…",
+      "soon": "잠시 후",
+      "checksIn": "{time} 후에 업데이트를 확인합니다",
+      "triesIn": "{time} 후에 다시 시도합니다"
+    },
     "triedHeading": "Arroxy가 시도한 내용",
     "tryWithoutSignIn": "로그인 없이 시도"
   },

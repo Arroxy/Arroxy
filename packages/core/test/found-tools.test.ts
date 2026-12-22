@@ -42,6 +42,7 @@ const finder = (
   } = {},
 ) => {
   const runs: Array<string> = [];
+  const replaced: Array<string> = [];
   let told = 0;
   const found = makeFoundTools({
     files: makeFiles(),
@@ -65,13 +66,14 @@ const finder = (
       told++;
       for (const w of waiting.splice(0)) w();
     }),
+    onReplaced: (t) => Effect.sync(() => void replaced.push(t)),
   });
   // Waits for the next change the finder tells.
   const waiting: Array<() => void> = [];
   const changed = Effect.callback<void>((resume) => {
     waiting.push(() => resume(Effect.void));
   });
-  return { found, runs, told: () => told, changed };
+  return { found, runs, replaced, told: () => told, changed };
 };
 
 it("looks for a tool on the PATH first, then in Homebrew's, MacPorts', Nix's and WinGet's folders and ~/.local/bin, nowhere in a sandbox, a Flatpak or a Snap, and on macOS runs only a package manager's files", () => {
@@ -125,6 +127,46 @@ it("looks for a tool on the PATH first, then in Homebrew's, MacPorts', Nix's and
   );
   expect(toolFolders({ PATH: "/usr/bin", SNAP: "/snap/arroxy/1" }, "linux", "/h")).toEqual([]);
 });
+
+// Bug: a download waiting for the user's own yt-dlp to be updated never heard
+// that it was, so it stayed until Try now or a restart.
+it.effect(
+  "a set file replaced in place is told once, when two looks found the same new one, so never half written, though it was gone meanwhile; one that stays the same, or a setting that names another file, is not",
+  () =>
+    Effect.gen(function* () {
+      const dir = yield* tmp;
+      const own = tool(path.join(dir, "a"), "yt-dlp");
+      const set: { -readonly [T in keyof OwnTools]: OwnTools[T] } = { "yt-dlp": own };
+      const { found, replaced } = finder([], { own: set });
+      yield* found.look;
+      yield* found.look;
+      expect(replaced).toEqual([]);
+      fs.rmSync(own);
+      yield* found.look;
+      // Written over a longer while, as on a slow link.
+      for (const part of ["#!/bin/sh\n# n", "#!/bin/sh\n# newe", "#!/bin/sh\n# newer\n"]) {
+        tool(path.join(dir, "a"), "yt-dlp", part);
+        yield* found.look;
+        expect(replaced).toEqual([]);
+      }
+      yield* found.look;
+      yield* found.look;
+      expect(replaced).toEqual(["yt-dlp"]);
+      // Another for one look, then the same again.
+      const kept = path.join(dir, "kept");
+      fs.renameSync(own, kept);
+      tool(path.join(dir, "a"), "yt-dlp", "#!/bin/sh\n");
+      yield* found.look;
+      fs.renameSync(kept, own);
+      yield* found.look;
+      yield* found.look;
+      expect(replaced).toEqual(["yt-dlp"]);
+      set["yt-dlp"] = tool(path.join(dir, "b"), "yt-dlp");
+      yield* found.look;
+      yield* found.look;
+      expect(replaced).toEqual(["yt-dlp"]);
+    }).pipe(Effect.scoped),
+);
 
 it.effect(
   "offers each tool found, with its version from one run per file as it is now, and the set file's version, never the file its setting names, even before the next look, Arroxy's own or an FFmpeg without ffprobe, and tells a change only when one happens",

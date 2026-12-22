@@ -37,7 +37,7 @@ import { useText } from "@/i18n";
 import { useAct } from "@/view/action";
 import { type Unsaved, unsavedBy, unsavedToast, unsavedToastAll } from "@/view/refused";
 import { usePlan } from "@/view/plan";
-import { questionOf, titleOf, waitOf } from "@/view/task";
+import { questionOf, titleOf, waitOf, triesFirst } from "@/view/task";
 import { listKindOf } from "@/screens/details/paneName";
 import type { Figures, NotAdded } from "@/view/paste";
 import { isListRow, PasteRow, type Verdict } from "./PasteRow";
@@ -185,7 +185,9 @@ export function PastePane({
     // in, the hold lifts and the look-up goes on by itself.
     const w = waitOf(t);
     const signIn =
-      w?._tag === "held" ? w.hold.actions.find((a) => a.code === "sign_in") : undefined;
+      w?._tag === "held" && !triesFirst(w.hold)
+        ? w.hold.actions.find((a) => a.code === "sign_in")
+        : undefined;
     // A look-up held on a wait Try now passes: the task's own Try now.
     const tryNow = signIn ? undefined : t.actions.find((a) => a.code === "try_now");
     const inList = t.summary?.named !== undefined;

@@ -380,6 +380,10 @@ export const catalog = (): {
       { ...fixture.item("members"), signIn: true },
       // The same behind a wall that names no reason, so a sign-in is only Arroxy's guess.
       { ...fixture.item("quiet-members"), signIn: true, quietWall: true },
+      // A page the site changed, which its downloader can't read.
+      { ...fixture.item("changed-page"), changedPage: true },
+      // Signed out, the site takes the connection for a bot's.
+      { ...fixture.item("turned-away"), turnsAway: true },
       // A live stream that has ended, its recording still being made.
       { ...fixture.item("ended-live"), recording: "processing" as const },
       ...membersOnly.map((id) => ({

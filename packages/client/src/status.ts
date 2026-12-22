@@ -307,13 +307,21 @@ export const untilApart = (s: Status): { readonly status: Status; readonly until
 };
 
 /**
+ * Whether a hold's own fixes come after Try now, the smaller choice: a wait
+ * a newer downloader or another network lifts, where a sign-in only may.
+ */
+export const triesFirst = (hold: { readonly code: string } | undefined): boolean =>
+  hold?.code === "page_unread" || hold?.code === "turned_away";
+
+/**
  * A trouble's fixes among the actions on its set: what the details of
  * `one` of its tasks lead with, the fix that lifts the trouble first.
  * First the codes it offers on its failure or its hold, in their order,
  * since each changes what caused it, such as Pick a folder or a setting;
  * then the ways to try the same again, which lift it only once its cause
  * has gone: of a failed one, its first own action that deletes nothing
- * (Retry, or Check again for one removed at its site), and Try now.
+ * (Retry, or Check again for one removed at its site), and Try now,
+ * which leads where `triesFirst` says so.
  * What a row standing for the trouble leads with, in this order, whatever
  * order the set lists them in; the set's other actions, such as Pause,
  * are any selection's.
@@ -325,6 +333,7 @@ export const troubleFixes = <A extends { readonly code: string }>(
   const w = waitOf(one);
   const failed = one.state._tag === "failed";
   const leads = [
+    ...(w?._tag === "held" && triesFirst(w.hold) ? [{ code: "try_now" }] : []),
     ...(one.state._tag === "failed" ? one.state.failure.actions : []),
     ...(w?._tag === "held" ? w.hold.actions : []),
     ...(failed ? one.actions.filter((a) => !a.deletes).slice(0, 1) : []),

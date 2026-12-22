@@ -144,8 +144,8 @@ export interface ErrorRule {
   // about its own flags, where the code alone loses what the site said, such
   // as which status, or its own words for turning a run away.
   readonly keepsLine?: true;
-  // The kept line is the site's words for refusing or turning a run away,
-  // which the error passes on as its `said`.
+  // The kept line tells a person why yt-dlp came back with nothing, such as
+  // the site's words for turning a run away: the error's `said`.
   readonly said?: true;
 }
 
@@ -243,7 +243,7 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
   {
     match: /Sign in to confirm you.?re not a bot/i,
     code: "bot_check",
-    outcome: turnedAway,
+    outcome: { ...turnedAway, bot: true },
     keepsLine: true,
     said: true,
   },
@@ -258,6 +258,15 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
       /Sign in to confirm|only available for registered users|login required|Account authentication is required|You need to log in|only works when logged-in/i,
     code: "sign_in",
     outcome: refused,
+    keepsLine: true,
+    said: true,
+  },
+  // YouTube's own reason for a video it plays only signed in, alone: after
+  // another, as a private video's, that one decides.
+  {
+    match: /\[youtube[^\]]*\] [^\s:]+: Please sign in\b/i,
+    code: "sign_in",
+    outcome: { _tag: "wall", reason: "sign_in" },
     keepsLine: true,
     said: true,
   },
@@ -348,6 +357,7 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
     code: "http_status",
     outcome: notReadable,
     keepsLine: true,
+    said: true,
   },
   // The site answered that it can't now: no VPN helps.
   { match: /HTTP Error 5\d\d/i, code: "unavailable", outcome: backoff },
@@ -374,6 +384,17 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
     match: /Unable to download|Giving up after|fragment \d+ not found|Did not get any data blocks/i,
     code: "network",
     outcome: backoff,
+  },
+  // Any other error yt-dlp ends with how to pass it a sign-in
+  // (extractor/common.py, `_login_hint`), as every extractor does at a wall
+  // it met or guesses at: last, so a reason of its own decides first.  A
+  // newer yt-dlp reads none of them, so none waits for one.
+  {
+    match: /\buse --(?:cookies|username)\b|\brequire login\b/i,
+    code: "sign_in",
+    outcome: refused,
+    keepsLine: true,
+    said: true,
   },
 ];
 
@@ -410,7 +431,17 @@ const RAW_LINE_CHARS = 300;
 // to install its impersonation and pass a flag, none of which is an Arroxy
 // command: `raw` is what it said without it.
 const FLAG_ADVICE =
-  /\s*Use --(?:cookies|username|netrc)[^.]*\.(?:\s*See\s+\S+\s+for how to manually pass cookies\.?)?(?:\s*Also see\s+\S+\s+for tips on effectively exporting YouTube cookies\.?)?|;\s*see\s+\S+\s+for how to install the required impersonation dependency[\s\S]*$/g;
+  /\s*(?:If it is not, then )?[Uu]se --(?:cookies|username|netrc)[^.]*\.(?:\s*See\s+\S+\s+for how to manually pass cookies\.?)?(?:\s*Also see\s+\S+\s+for tips on effectively exporting YouTube cookies\.?)?|;\s*see\s+\S+\s+for how to install the required impersonation dependency[\s\S]*$/g;
+// An ERROR line's words for a person: without `ERROR:`, the extractor's
+// `[name]` and the item's id before them, and yt-dlp's plea to report the
+// error to its own tracker after them (`bug_reports_message`).
+const wordsOf = (line: string): { readonly said?: string } => {
+  const said = line
+    .replace(/^ERROR:\s*(?:\[[^\]]*\]\s*)?(?:[^\s:]+:\s+)?/, "")
+    .replace(/[;.]?\s*please report this issue on\s[\s\S]*$/i, "")
+    .trim();
+  return said === "" ? {} : { said };
+};
 export const classify = (stderr: ReadonlyArray<string>): DownloaderError => {
   const errors = errorLines(stderr);
   const rule = errorTable.find((r) => errors.some((l) => r.match.test(l)));
@@ -431,6 +462,7 @@ export const classify = (stderr: ReadonlyArray<string>): DownloaderError => {
         .map((l) => l.replace(FLAG_ADVICE, ""))
         .map((l) => (l.length > RAW_LINE_CHARS ? `${l.slice(0, RAW_LINE_CHARS)}…` : l))
         .join("\n"),
+      ...wordsOf((errors.at(-1) ?? "").replace(FLAG_ADVICE, "")),
     });
   }
   if (rule.outcome === "gone") return { _tag: "gone" };
@@ -442,12 +474,7 @@ export const classify = (stderr: ReadonlyArray<string>): DownloaderError => {
     ? errors.find((l) => rule.match.test(l))?.replace(FLAG_ADVICE, "")
     : undefined;
   if (line === undefined) return engineError(rule.code, rule.outcome);
-  // The site's words: the line without `ERROR:`, the extractor's `[name]`
-  // and the item's id before it.
-  const said = rule.said
-    ? line.replace(/^ERROR:\s*(?:\[[^\]]*\]\s*)?(?:[^\s:]+:\s+)?/, "").trim()
-    : "";
-  return engineError(rule.code, rule.outcome, { raw: line, ...(said === "" ? {} : { said }) });
+  return engineError(rule.code, rule.outcome, { raw: line, ...(rule.said ? wordsOf(line) : {}) });
 };
 
 // ---- Running yt-dlp.

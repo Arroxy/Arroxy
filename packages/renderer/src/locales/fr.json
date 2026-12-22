@@ -932,6 +932,15 @@
       "cpu": "sur le processeur ({name})",
       "gpu": "sur la carte graphique ({name})"
     },
+    "wait": {
+      "napping": "Petite sieste jusqu’à la mise à jour de {tool}.",
+      "looking": "Voyons voir…",
+      "knocking": "Toc toc…",
+      "trying": "Nouvel essai…",
+      "soon": "Dans un instant",
+      "checksIn": "Vérification des mises à jour dans {time}",
+      "triesIn": "Nouvel essai dans {time}"
+    },
     "triedHeading": "Ce qu'Arroxy a essayé",
     "tryWithoutSignIn": "Essayer sans se connecter au compte"
   },

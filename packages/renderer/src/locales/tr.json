@@ -932,6 +932,15 @@
       "cpu": "işlemcide ({name})",
       "gpu": "ekran kartında ({name})"
     },
+    "wait": {
+      "napping": "{tool} güncellenene kadar şekerleme yapıyor.",
+      "looking": "Kontrol ediyor…",
+      "knocking": "Kapıyı çalıyor…",
+      "trying": "Yeniden deniyor…",
+      "soon": "Az kaldı",
+      "checksIn": "{time} sonra güncellemeleri denetleyecek",
+      "triesIn": "{time} sonra yeniden deneyecek"
+    },
     "triedHeading": "Arroxy'nin denedikleri",
     "tryWithoutSignIn": "Oturum açmadan dene"
   },

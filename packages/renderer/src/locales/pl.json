@@ -932,6 +932,15 @@
       "cpu": "na procesorze ({name})",
       "gpu": "na karcie graficznej ({name})"
     },
+    "wait": {
+      "napping": "Drzemka do najbliższej aktualizacji {tool}.",
+      "looking": "Rozgląda się…",
+      "knocking": "Puka do drzwi…",
+      "trying": "Kolejna próba…",
+      "soon": "Lada chwila",
+      "checksIn": "Za {time} sprawdzi, czy jest aktualizacja",
+      "triesIn": "Za {time} spróbuje ponownie"
+    },
     "triedHeading": "Co wypróbowało Arroxy",
     "tryWithoutSignIn": "Spróbuj bez logowania"
   },

@@ -23,6 +23,15 @@ export const holdView = (h: Hold) => {
     movedBy: (entry.fixed?.["movedBy"] as Mover | undefined) ?? "arroxy",
     since: rfc3339(h.since),
     ...(h.until === undefined ? {} : { until: rfc3339(h.until) }),
+    ...(h.check === undefined
+      ? {}
+      : {
+          check: {
+            last: rfc3339(h.check.last),
+            ...(h.check.next === undefined ? {} : { next: rfc3339(h.check.next) }),
+            ...(h.check.now === undefined ? {} : { now: h.check.now }),
+          },
+        }),
     passes: { startNow: false, tryNow: false },
     actions: [] as ReadonlyArray<never>,
   };

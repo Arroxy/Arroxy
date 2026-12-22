@@ -394,6 +394,11 @@ export const Step = struct({
   // each with what it answered; kept while the daemon runs, as `attempt` is.
   tried: opt(arr(Tried)),
   hold: opt(Hold),
+  // The hold the step is trying to get past now, from when it leaves that
+  // hold to the end of its try, whatever it runs or waits on meanwhile, its
+  // turn included: a page no downloader could read, or a site that turned
+  // Arroxy away.  Failed, the try brings it back.
+  again: opt(Hold),
 });
 
 export const Output = struct({

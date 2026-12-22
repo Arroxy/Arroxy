@@ -32,7 +32,8 @@ export type LineType =
 // first that applies: 4 (no core reachable, an unreadable schema, a contract
 // mismatch or a core not ready), 2 (usage), 1 (a refused call, a refused or
 // partial add, or a failed task), 5 (`wait` timed out), 3 (a task waits for a
-// person), 0; Ctrl-C while following ends with 130 and leaves the tasks going.
+// person), 6 (one goes on by itself hours or weeks on, as with a newer downloader),
+// 0; Ctrl-C while following ends with 130 and leaves the tasks going.
 export const exitCodes = {
   done: 0,
   failed: 1,
@@ -40,6 +41,7 @@ export const exitCodes = {
   onPerson: 3,
   noCore: 4,
   timedOut: 5,
+  waiting: 6,
   stopped: 130,
 } as const;
 

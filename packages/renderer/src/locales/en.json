@@ -936,6 +936,15 @@
       "cpu": "on the processor ({name})",
       "gpu": "on the graphics card ({name})"
     },
+    "wait": {
+      "napping": "Napping until {tool} updates.",
+      "looking": "Looking…",
+      "knocking": "Knocking…",
+      "trying": "Trying again…",
+      "soon": "Any moment now",
+      "checksIn": "Checks for an update in {time}",
+      "triesIn": "Tries again in {time}"
+    },
     "triedHeading": "What Arroxy tried",
     "tryWithoutSignIn": "Try without a sign-in"
   },

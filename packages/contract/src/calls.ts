@@ -525,7 +525,9 @@ export const WaitPayload = struct({
 // Waiting on a list waits for its tasks: settled once the ref's own tasks
 // (a task itself, or an add's tasks; for a set of adds, the tasks of the
 // adds it names when the call arrives) and every task whose origin leads to
-// them (`where.under`) have ended or wait on a person; unsettled once the
+// them (`where.under`) have ended, wait on a person, or wait for a newer
+// downloader (`page_unread`) or a site that refused this connection
+// (`turned_away`), which may take hours or weeks; unsettled once the
 // payload's `timeout` passes first.  Groups by state and the failure's or
 // hold's code, else the wait's kind ({state: done}, {state: failed,
 // failure: gone}, {state: active, hold: sign_in}, {state: queued, wait:

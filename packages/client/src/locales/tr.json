@@ -193,6 +193,8 @@
     "route_down": "Seçilen ağ rotası çalışmıyor",
     "system_proxy_down": "Bu bilgisayarın proxy'si yanıt vermiyor",
     "sign_in": "{why, select, sign_in {{site} için oturum açılması bekleniyor} age {{site} için oturum açılması bekleniyor} members {{site} için oturum açılması bekleniyor} private {{site} için oturum açılması bekleniyor} unknown {{site} için oturum açılması bekleniyor} connection {{site} için oturum açılması bekleniyor} expired {{site} için yeni bir oturum açılması bekleniyor} chosen {{site} için oturum açılması bekleniyor} own_list {{site} için oturum açılması bekleniyor} refused {{site} için tekrar oturum açılması bekleniyor} no_access {{site} için başka bir hesap bekleniyor} account_age {{site} için başka bir hesap bekleniyor} account_members {{site} için başka bir hesap bekleniyor} user_agent {{site} için tanıdığı bir tarayıcıdan oturum açılması bekleniyor} other {{site} için oturum açılması bekleniyor}}",
+    "page_unread": "{site} sayfası henüz okunamıyor",
+    "turned_away": "{site} bizi içeri almadı",
     "account_check": "{site}, kimliğinizi doğrulamanızı istiyor",
     "not_yet": "{at} tarihine kadar kullanılamıyor",
     "not_yet_untimed": "Henüz yayınlanmadı; {site} ne zaman olacağını belirtmedi",
@@ -834,6 +836,11 @@
       "account_members": "{site} bunu yalnızca kanalın üyelerine gösteriyor ve hesabınız üye değil. Üye olan bir hesapla oturum açın, indirme kendiliğinden devam eder.",
       "user_agent": "{site}, tanıdığı bir tarayıcıdan oturum açılmasını istiyor. Keşfet üzerinden oturum açın, indirme kendiliğinden devam eder."
     },
+    "page_unread": {
+      "newer": "{tool} güncellemesi bekleniyor.",
+      "own": "{tool} sürümünüzü güncelleyin veya Arroxy'ninkini kullanın."
+    },
+    "turned_away": "Başka bir ağ veya VPN konumu deneyin.",
     "allowance": {
       "shared": "{engine}, {site} sitesine tüm {engine} kullanıcılarının paylaştığı bir anahtarla erişir. Kota sıfırlandığında indirme kendiliğinden devam eder. Kendi {site} anahtarınız olursa hemen devam eder.",
       "unkeyed": "{engine}, {site} sitesine tüm {engine} kullanıcılarının paylaştığı bir anahtarla erişir. Kota sıfırlandığında indirme kendiliğinden devam eder.",
@@ -1837,6 +1844,7 @@
     "follow": {
       "taskNeedsYou": "görev {id}{titled, select, true { \"{title}\"} other {}} sizi bekliyor{waiting, select, true {: {why}} other {}}",
       "seeNeeds": "ne gerektiğini öğrenin: {command}",
+      "taskWaits": "görev {id}{titled, select, true { \"{title}\"} other {}} hâlâ bekliyor: {why}",
       "taskNotice": "görev {id}{titled, select, true { \"{title}\"} other {}}: {words}",
       "stillGoing": "Hâlâ sürüyor: bekleme zaman aşımına uğradı",
       "doneTask": "{had, select, true {{title}: zaten vardı, bu yüzden hiçbir şey yeniden indirilmedi} other {{title}}}",

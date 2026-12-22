@@ -194,6 +194,8 @@
     "route_down": "The route is down",
     "system_proxy_down": "This computer's proxy isn't answering",
     "sign_in": "{why, select, sign_in {Waiting for a sign-in to {site}} age {Waiting for a sign-in to {site}} members {Waiting for a sign-in to {site}} private {Waiting for a sign-in to {site}} unknown {Waiting for a sign-in to {site}} connection {Waiting for a sign-in to {site}} expired {Waiting for a new sign-in to {site}} chosen {Waiting for a sign-in to {site}} own_list {Waiting for a sign-in to {site}} refused {Waiting for another sign-in to {site}} no_access {Waiting for another account at {site}} account_age {Waiting for another account at {site}} account_members {Waiting for another account at {site}} user_agent {Waiting for a sign-in to {site} from its browser} other {Waiting for a sign-in to {site}}}",
+    "page_unread": "Can't read {site} yet",
+    "turned_away": "{site} didn't let us in",
     "account_check": "{site} wants you to confirm it's you",
     "not_yet": "Not available until {at}",
     "not_yet_untimed": "Not released yet; {site} hasn't said when",
@@ -837,6 +839,11 @@
       "account_members": "{site} shows this only to the channel's members, and your account isn't one. Sign in with one that is, and the download goes on by itself.",
       "user_agent": "{site} wants a sign-in from a source that knows its browser. Sign in through Explore, and the download goes on by itself."
     },
+    "page_unread": {
+      "newer": "Waiting for a {tool} update.",
+      "own": "Update your {tool}, or use Arroxy's."
+    },
+    "turned_away": "Try another network or VPN location.",
     "allowance": {
       "shared": "{engine} reads {site} with a key everyone who uses it shares. The download goes on by itself when it resets. With a {site} key of your own, it goes on now.",
       "unkeyed": "{engine} reads {site} with a key everyone who uses it shares. The download goes on by itself when it resets.",
@@ -1881,6 +1888,7 @@
       "stateCount": "{count} {state}",
       "taskNeedsYou": "task {id}{titled, select, true { \"{title}\"} other {}} needs you{waiting, select, true {: {why}} other {}}",
       "seeNeeds": "see what it needs: {command}",
+      "taskWaits": "task {id}{titled, select, true { \"{title}\"} other {}} still waits: {why}",
       "taskNotice": "task {id}{titled, select, true { \"{title}\"} other {}}: {words}",
       "stillGoing": "Still going: timed out waiting",
       "doneTask": "{had, select, true {{title}: already had, so nothing was downloaded again} other {{title}}}",

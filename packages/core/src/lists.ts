@@ -882,6 +882,8 @@ const waitsOut = {
   no_connection: true,
   looking_up: true,
   sign_in: false,
+  page_unread: false,
+  turned_away: false,
   account_check: false,
   not_yet: false,
   not_yet_untimed: false,
