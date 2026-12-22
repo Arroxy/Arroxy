@@ -259,6 +259,8 @@ const show = () => {
     });
   }
   inDock(true);
+  // Shown alone, a minimised window that was maximised would come back smaller.
+  if (window.isMinimized()) window.restore();
   window.show();
   window.focus();
   gone?.shown();
