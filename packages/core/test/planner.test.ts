@@ -804,6 +804,59 @@ describe("subtitles", () => {
   });
 });
 
+describe("a language with two codes", () => {
+  // The codes a computer or Arroxy's language list has beside the ones
+  // yt-dlp's YouTube extractor lists (`_SUPPORTED_LANG_CODES`): `iw`, `no`
+  // and `fil`; `ji` and `in` are other sites'.  An offer read before
+  // Arroxy gave a part its current code still says `iw`.
+  it.each([
+    ["he", "iw"],
+    ["iw", "he"],
+    ["he-IL", "iw-IL"],
+    ["nb", "no"],
+    ["no", "nb"],
+    ["tl", "fil"],
+    ["yi", "ji"],
+    ["id", "in"],
+  ])(
+    "asked as %s is taken where the site lists %s: subtitles, a sound track, on Automatic and by name, and what a filter keeps",
+    (asked, listed) => {
+      const track = sub(listed);
+      const sound: Part = { id: `sound:${listed}`, kind: "sound", language: listed };
+      const o = offer(
+        [...dash.parts, sound, track],
+        [
+          ...dash.formats,
+          f("s", [sound.id], { audioCodec: "opus" }),
+          f("t", [track.id], { container: "vtt" }),
+        ],
+      );
+      const on = { "extras.subtitles": true };
+      const got = (add: object, language: string) => {
+        const p = resolve(layers({ add: { ...on, ...add } }), o, known({ language }));
+        return [
+          p.subtitles?.tracks.map((t) => t.part),
+          p.parts?.filter((x) => x.startsWith("sound")),
+        ];
+      };
+      const both = [[track.id], [sound.id]];
+      expect(got({ "subtitles.languages": "auto" }, asked)).toEqual(both);
+      const byName = {
+        "subtitles.languages": [asked],
+        soundTracks: { _tag: "selected", languages: [asked] },
+      };
+      expect(got(byName, "en")).toEqual(both);
+      expect(got({ ...byName, "filter.language": [asked] }, "en")).toEqual(both);
+    },
+  );
+
+  it("never takes Nynorsk for Bokm\u00e5l", () => {
+    const o = offer([...dash.parts, sub("nn")], [...dash.formats, f("t", ["subtitle:nn"])]);
+    const l = layers({ add: { "extras.subtitles": true, "subtitles.languages": ["nb"] } });
+    expect(resolve(l, o, known()).subtitles).toBeUndefined();
+  });
+});
+
 describe("exact subtitle tracks", () => {
   const files = { "extras.subtitles": true, "subtitles.languages": ["en"] };
   const tracksOf = (p: ReturnType<typeof extra>) => p.subtitles?.tracks.map((t) => t.part);

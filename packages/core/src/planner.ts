@@ -37,6 +37,7 @@ import {
   parseTemplate,
 } from "@arroxy/contract/values";
 import { subtitleOfPartId } from "@arroxy/engine/downloader";
+import { languageKey, takesLanguage } from "@arroxy/engine/media";
 import type { Container } from "@arroxy/engine/processor";
 import {
   bytesOf,
@@ -1091,6 +1092,8 @@ const servedAs = (h: Held): Made | undefined =>
             : undefined;
 
 const primary = (lang: string | undefined) => (lang ?? "").toLowerCase().split("-")[0] ?? "";
+// What two tags of one language share, whatever its region or spelling.
+const spoken = (lang: string | undefined) => primary(lang === undefined ? "" : languageKey(lang));
 /**
  * The languages `subtitles.languages` asks for: Automatic is the device's own
  * language (none when it is unknown), else the list as given.
@@ -1138,16 +1141,16 @@ const tracks = (
     case "auto": {
       const mine = sounds.find(
         (p) =>
-          plain(p) && primary(p.language) !== "" && primary(p.language) === primary(known.language),
+          plain(p) && p.language !== undefined && spoken(p.language) === spoken(known.language),
       );
       return mine === undefined
         ? { take: [original], honored: true, ...dubbed }
         : { take: [mine], honored: true };
     }
     case "selected": {
-      const wanted = new Set(choice.languages.map(primary));
-      const take = sounds.filter((p) => wanted.has(primary(p.language)));
-      const covered = new Set(take.map((p) => primary(p.language)));
+      const wanted = new Set(choice.languages.map(spoken));
+      const take = sounds.filter((p) => wanted.has(spoken(p.language)));
+      const covered = new Set(take.map((p) => spoken(p.language)));
       return take.length > 0
         ? { take, honored: [...wanted].every((l) => covered.has(l)) }
         : { take: [original], honored: false, ...dubbed };
@@ -1253,10 +1256,6 @@ const subtitleTracks = (
       ? [{ part: p, language: p.language }]
       : [],
   );
-  const matches = (code: string, language: string) => {
-    const a = code.toLowerCase();
-    return a.includes("-") ? language.toLowerCase() === a : primary(language) === a;
-  };
   const taken: Array<(typeof served)[number]> = [];
   const missing: Array<string> = [];
   // A track's source decided it when its language had a track of another.
@@ -1279,7 +1278,7 @@ const subtitleTracks = (
         ? []
         : served.filter(
             (x) =>
-              x.language.toLowerCase() === was.language.toLowerCase() &&
+              languageKey(x.language) === languageKey(was.language) &&
               (x.part.automatic === true) === was.automatic &&
               !named.has(x.part.id) &&
               !taken.includes(x),
@@ -1292,7 +1291,7 @@ const subtitleTracks = (
     }
   }
   for (const code of exact === undefined ? asked : []) {
-    const mine = served.filter((s) => matches(code, s.language));
+    const mine = served.filter((s) => takesLanguage(code, s.language));
     const uploaded = mine.filter((s) => s.part.automatic !== true);
     const automatic = mine.filter((s) => s.part.automatic === true);
     const got =
@@ -1308,7 +1307,9 @@ const subtitleTracks = (
     if (got.length < mine.length) for (const s of got) sourceDecided.add(s);
   }
   const otherLanguage = served.some((s) =>
-    exact === undefined ? !asked.some((code) => matches(code, s.language)) : !taken.includes(s),
+    exact === undefined
+      ? !asked.some((code) => takesLanguage(code, s.language))
+      : !taken.includes(s),
   );
   const rank = (f: Format) => {
     if (f.container === format) return -1;
@@ -1698,13 +1699,10 @@ const narrow = (
     ((size.min === undefined || p.size >= size.min) &&
       (size.max === undefined || p.size <= size.max));
   const byLanguage = (p: Part) => {
-    if (languages === undefined || p.language === undefined) return true;
+    const l = p.language;
+    if (languages === undefined || l === undefined) return true;
     if (p.kind !== "sound" && p.kind !== "subtitle") return true;
-    const l = p.language.toLowerCase();
-    return languages.some((c) => {
-      const a = c.toLowerCase();
-      return a.includes("-") ? l === a : primary(l) === a;
-    });
+    return languages.some((c) => takesLanguage(c, l));
   };
   const judges = [
     ["filter.media", byMedia],

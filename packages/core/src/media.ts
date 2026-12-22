@@ -21,6 +21,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { NodeFileSystem } from "@effect/platform-node";
 import { Cause, Effect, type Fiber, FiberMap, Layer, Option, Scope } from "effect";
+import { languageKey } from "@arroxy/engine/media";
 import type {
   Chapter,
   Container,
@@ -747,7 +748,7 @@ export const decide = (
   | { readonly _tag: "lacks"; readonly has: ReadonlyArray<string> } => {
   const takes: Array<{ file: number; stream: Stream; part: string }> = [];
   const used = new Map<number, Set<number>>();
-  const primary = (l: string) => l.toLowerCase().split("-")[0];
+  const primary = (l: string) => languageKey(l).split("-")[0];
   let lacking = false;
   for (const part of input.parts) {
     const file = input.files.findIndex((f) => f.parts.includes(part));
@@ -775,15 +776,14 @@ export const decide = (
   const served = supplied.map((f, i) => facts.served?.[i] ?? servedOf(f.path));
   // The inputs' own subtitle tracks, kept while subtitles are embedded and
   // no file of their language replaces them.
-  const suppliedLanguages = new Set(supplied.map((f) => f.language.toLowerCase()));
+  const suppliedLanguages = new Set(supplied.map((f) => languageKey(f.language)));
   const own =
     visual && embed.subtitles !== undefined
       ? input.files.flatMap((_, file) =>
           (inspected[file]?.streams ?? [])
             .filter(
               (s) =>
-                s.kind === "subtitle" &&
-                !suppliedLanguages.has((s.language ?? "und").toLowerCase()),
+                s.kind === "subtitle" && !suppliedLanguages.has(languageKey(s.language ?? "und")),
             )
             .map((stream) => ({ file, stream })),
         )

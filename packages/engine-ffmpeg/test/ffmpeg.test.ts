@@ -911,16 +911,20 @@ describe("make embeds", () => {
             streams: [subtitle("en", "Auto-generated", "timed_text")],
           },
           { path: "/w/embed.1.pt-BR.srt", streams: [subtitle("pt-BR", undefined, "timed_text")] },
+          // YouTube's old code for Hebrew.
+          { path: "/w/embed.2.iw.srt", streams: [subtitle("iw", undefined, "timed_text")] },
         ],
       });
       expect(mapped(args).slice(2)).toEqual([
         ["file:/w/embed.0.en.srt", "0"],
         ["file:/w/embed.1.pt-BR.srt", "0"],
+        ["file:/w/embed.2.iw.srt", "0"],
       ]);
       expect(flag(args, "-c:s:0")).toEqual(["mov_text"]);
       expect(flag(args, "-c:s:1")).toEqual(["mov_text"]);
       expect(flag(args, "-metadata:s:2")).toEqual(["language=eng", "title=Auto-generated"]);
       expect(flag(args, "-metadata:s:3")).toEqual(["language=por"]);
+      expect(flag(args, "-metadata:s:4")).toEqual(["language=heb"]);
     }),
   );
 

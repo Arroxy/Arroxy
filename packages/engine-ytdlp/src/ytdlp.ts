@@ -74,7 +74,7 @@ import {
 } from "@arroxy/engine/downloader";
 import { instantOf, staleAtOfUrls } from "@arroxy/engine/expiry";
 import { unresolvedIn, unresolvedWords } from "@arroxy/engine/unresolved";
-import { audioCodec, languageTag, partId, videoCodec } from "@arroxy/engine/media";
+import { audioCodec, languageNow, languageTag, partId, videoCodec } from "@arroxy/engine/media";
 import {
   HEAD_BYTES,
   finalUrl,
@@ -954,7 +954,7 @@ const subtitleOf = (key: string, automatic: boolean): Part | undefined => {
   return {
     id: subtitlePartId({ language, automatic, ...(m[4] === undefined ? {} : { variant: m[4] }) }),
     kind: "subtitle",
-    language,
+    language: languageNow(language),
     automatic,
   };
 };
@@ -1286,7 +1286,7 @@ export const offerOf = (info: Obj, link: string, route: Route): Offer => {
         kind: "sound",
         // yt-dlp tags a described track `<language>-desc`: its id keeps the
         // tag, its language is the spoken one.
-        language: s.language === "und" ? undefined : s.language.replace(/-desc$/, ""),
+        language: s.language === "und" ? undefined : languageNow(s.language.replace(/-desc$/, "")),
         original: flag(s.original),
         siteDefault: flag(s.isDefault && !s.original),
         aiDubbed: flag(s.aiDubbed),

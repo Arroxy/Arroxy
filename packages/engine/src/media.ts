@@ -12,6 +12,38 @@ export const languageTag = (lang: string | undefined): string => {
   return /^[a-z]{2,3}(-[a-z0-9]{1,8})*$/.test(t) ? t : "und";
 };
 
+// ISO 639-1 codes replaced by newer ones, which sites still serve: YouTube
+// lists Hebrew as `iw`.
+const renamed: Readonly<Record<string, string>> = {
+  in: "id",
+  iw: "he",
+  ji: "yi",
+  jw: "jv",
+  mo: "ro",
+};
+// Codes in use side by side for what people ask for as one language: YouTube
+// lists Norwegian Bokmål as `no` and Filipino as `fil`, where computers and
+// Arroxy's language list say `nb` and `tl`.
+const alike: Readonly<Record<string, string>> = { nb: "no", tl: "fil" };
+const withPrimary = (tag: string, codes: Readonly<Record<string, string>>) =>
+  tag.replace(/^[^-]+/, (p) => codes[p] ?? p);
+
+// A tag with its language's current code, as a part's `language` holds it
+// (`iw-IL` is `he-il`).  Part ids keep the site's own: they are stored keys.
+export const languageNow = (tag: string): string => withPrimary(languageTag(tag), renamed);
+
+// What a tag is compared by, never shown: one spelling for each language,
+// whichever of its codes the tag has.
+export const languageKey = (tag: string): string => withPrimary(languageNow(tag), alike);
+
+// Whether a tag asked for takes one served: a base code takes every region
+// and script of its language (`pt` takes `pt-br`), a fuller tag itself alone.
+export const takesLanguage = (asked: string, served: string): boolean => {
+  const a = languageKey(asked);
+  const s = languageKey(served);
+  return a === s || (!a.includes("-") && s.startsWith(`${a}-`));
+};
+
 // `picture`; `sound:<lang>`; `subtitle:<lang>`; `image:<n>` and
 // `document:<n>`, numbered from 1 in the item's own order.
 export const partId = (

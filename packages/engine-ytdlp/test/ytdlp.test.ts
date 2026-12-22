@@ -578,6 +578,8 @@ describe("probe", () => {
             ["sound:pl", false, true],
             ["sound:pt-br", false, true],
           ]);
+          // Its id keeps YouTube's old code; its language is the current one.
+          expect(sounds.find((p) => p.id === "sound:iw")?.language).toBe("he");
         }
       }),
   );

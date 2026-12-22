@@ -5,7 +5,7 @@
 // "Engines own no task's state").
 
 import { Effect, type FileSystem, type Scope, type Stream } from "effect";
-import { languageTag, partId } from "./media.ts";
+import { languageNow, languageTag, partId } from "./media.ts";
 import type {
   Coded,
   Declared,
@@ -299,5 +299,9 @@ export const subtitleOfPartId = (
   const m = /^subtitle:(.+?)(?:-x-(.+))?$/.exec(id);
   if (m === null) return undefined;
   const own = (m[2] ?? "").split("-");
-  return { language: m[1]!, automatic: own.includes("auto"), translated: own.includes("mt") };
+  return {
+    language: languageNow(m[1]!),
+    automatic: own.includes("auto"),
+    translated: own.includes("mt"),
+  };
 };

@@ -8,7 +8,7 @@
 
 import { Effect, FileSystem, Stream, type Scope } from "effect";
 import type { Report } from "@arroxy/engine/downloader";
-import { audioCodec, languageTag, videoCodec } from "@arroxy/engine/media";
+import { audioCodec, languageNow, languageTag, videoCodec } from "@arroxy/engine/media";
 import type {
   Chapter,
   Kept,
@@ -576,7 +576,7 @@ const iso639t: Readonly<Record<string, string>> = {
 // A BCP 47 tag as `container` names a language; a language the table
 // lacks keeps its own subtag.
 export const languageFor = (tag: string, container: Container): string => {
-  const primary = tag.trim().toLowerCase().replace(/_/g, "-").split("-")[0] ?? "";
+  const primary = languageNow(tag).split("-")[0] ?? "";
   const b = iso639b[primary] ?? primary;
   return container === "mp4" || container === "m4a" ? (iso639t[b] ?? b) : b;
 };

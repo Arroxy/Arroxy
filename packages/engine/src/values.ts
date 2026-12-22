@@ -254,7 +254,9 @@ export type PartKind = "picture" | "sound" | "image" | "document" | "subtitle";
 export interface Part {
   readonly id: string;
   readonly kind: PartKind;
-  readonly language?: string; // BCP 47; absent when the site doesn't say
+  // BCP 47, under its current code (`languageNow`), whichever the site
+  // lists; absent when the site doesn't say.
+  readonly language?: string;
   readonly original?: boolean; // the site marks this sound track original
   readonly siteDefault?: true; // the sound track the site plays first, when it says
   readonly title?: string;
