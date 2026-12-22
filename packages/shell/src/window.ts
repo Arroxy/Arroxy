@@ -218,10 +218,17 @@ const isRenderer = (frame: WebFrameMain | null) =>
 
 const preload = fileURLToPath(new URL("./preload.cjs", import.meta.url));
 
-/** The renderer's window, not yet shown. */
+/**
+ * The renderer's window, not yet shown.  It opens as it was left: its size,
+ * its place and whether it was maximised, which Electron keeps under `name`
+ * in the profile's `Local State` and fits to the screens there now.  1100 by
+ * 760 until it was left once, or when what was kept can't be read.
+ */
 export const rendererWindow = (icon: string) => {
   const window = new BrowserWindow({
     icon,
+    name: "main",
+    windowStatePersistence: true,
     width: 1100,
     height: 760,
     // No narrower: placeholders are held to fit here (renderer/test/screens/pseudo.ts).

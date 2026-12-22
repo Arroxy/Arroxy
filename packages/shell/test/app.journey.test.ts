@@ -1674,6 +1674,46 @@ it.skipIf(process.platform === "win32")(
   },
 );
 
+it("the window opens again at the size and place it was left, and on Windows maximised when it was, over the same size", async () => {
+  const r = await build("held-step");
+  const left = { x: 60, y: 40, width: 800, height: 600 };
+  // A runner's Linux display has no window manager to maximise a window.
+  const maximised = process.platform === "win32";
+  // The app's window as it is now, once `change` has run on it.
+  const placed = (app: ElectronApplication, change?: typeof left) =>
+    app.evaluate(
+      ({ BrowserWindow }, [origin, to]) => {
+        const w = BrowserWindow.getAllWindows().find((x) =>
+          x.webContents.getURL().startsWith(origin),
+        )!;
+        if (to !== undefined) w.setBounds(to);
+        return { bounds: w.getNormalBounds(), maximised: w.isMaximized() };
+      },
+      [RENDERER_ORIGIN, change] as const,
+    );
+  const before = await launch(r);
+  await rendererPage(before.app);
+  expect((await placed(before.app, left)).bounds).toEqual(left);
+  if (maximised)
+    await before.app.evaluate(async ({ BrowserWindow }, origin) => {
+      const w = BrowserWindow.getAllWindows().find((x) =>
+        x.webContents.getURL().startsWith(origin),
+      )!;
+      const done = new Promise((ok) => w.once("maximize", ok));
+      w.maximize();
+      await done;
+      // In the tray when the app ends, as after a close.
+      w.hide();
+    }, RENDERER_ORIGIN);
+  // The app ends without a Quit, which would drain the core the scenario holds.
+  const gone = ended(before.proc);
+  await before.app.evaluate(({ app }) => app.exit(0)).catch(() => {});
+  await gone;
+  const after = await launch(r);
+  await rendererPage(after.app);
+  expect(await placed(after.app)).toEqual({ bounds: left, maximised });
+});
+
 // Where the OS shows no tray (Linux, `linuxShowsTray`) a hidden start shows the window.
 it.skipIf(process.platform === "linux")(
   "the app started hidden, as a client that opens it asks, lives in the tray with no window until it is opened again",
