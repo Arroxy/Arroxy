@@ -10,6 +10,7 @@ export {
   formatPercent,
   formatRelative,
   formatTime,
+  formatWait,
 } from "@arroxy/client/format";
 
 /** A media length as a clock, such as 1:02:05 or 4:09. */

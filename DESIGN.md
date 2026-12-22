@@ -358,8 +358,8 @@ No colour carries meaning alone: each state also has its icon and its words.
 **Neutrals.**
 White (light) or near-black (dark) for the page; a second, slightly different grey for the sidebar, so the navigation reads as its own layer; muted grey for secondary text, hints and resting states.
 
-**Primary blue** marks what to do, what is chosen and what is running now: the main button in an area, the selected item in the sidebar or a list, checked boxes, links, the focus ring, a resize line about to be grabbed, and a running download's arrow and progress bar.
-It is never decoration.
+**Primary blue** marks what to do, what is chosen and what is running now: the main button in an area, the selected item in the sidebar or a list, checked boxes, links, the focus ring, a resize line about to be grabbed, a running download's arrow and progress bar, and the ring that fills until Arroxy tries a site again.
+It is never decoration: the ring counts down to something Arroxy does, as a progress bar does, though the task's own state stays grey.
 One blue is enough because each use has its own shape: a filled button, a tinted row, a small arrow with a bar.
 A hovered filled button goes darker in light and lighter in dark (`primary-hover`), away from the page: shadcn's fade to 80% let the page show through and dropped its words to 3.6:1, under the 4.5:1 its label needs.
 
@@ -688,6 +688,19 @@ Settings' search matches every row's label and hint in the user's language.
 
 **A tooltip is dark in both themes**: the foreground colour as its fill in the light theme, the popover colour with a thin border in the dark one, and the arrow matches.
 
+**The mascot** stands beside words that say the same, never in their place, so he has no name for a screen reader.
+He is the brand's character in a mood: a pose fits the words it stands beside, whether that is a greeting or a site that let nobody in.
+
+- A new pose is drawn by the same hand: held beside the others at the size the app shows it, with their outline, bevel, shine and blue, their eyes and their mittens.
+- His eyes read only with his face: he looks at the user or shuts them, or turns to a thing beside him, his face and body with him.
+  Pupils this large, moved alone, look like eyes that disagree.
+  Turned, both pupils go to the same place in their whites, so each eye points at the thing with the other covered: one left near its middle looks at the user.
+- In a download's wait for its site he fills the details' card: asleep until a newer downloader comes, at the site's closed door, or ticking a box that won't stay ticked where the site asks whether Arroxy is a bot.
+  The door bears the site's mark where Arroxy has it, else the first letter of its name, never an icon asked of the site, which has just turned Arroxy away.
+  Around him a ring fills until the next try, blue since that try is Arroxy's own next move, with the time left on it, so the card needs no line for it; with no next try the ring is empty and says nothing.
+  Under it come the wait's title, one sentence, Try now and Sign in: a wait that asks for nothing takes few words.
+  The queue's row stays as every row is.
+
 **A dialog is the last resort**: only for something that must stop everything else or destroys data.
 Everything else keeps the rule: inline, a popover or a panel comes first.
 
@@ -709,10 +722,15 @@ Under Windows' contrast themes, which drop shadows, a solid outline in the syste
 
 ## Motion
 
-Motion only shows that something changed: a popover opening, a row arriving, a bar filling.
-Nothing moves for decoration, nothing plays on load, and nothing bounces.
-The one exception is first start's demonstration of the everyday job, which plays by itself in a 10 s loop of opacity, transform, size, colour and filter, only while its screen shows and not at all under the system's reduced motion, where its finished frame stands still.
-Why: the screen's job is to show how a link becomes a download, which a still picture says worse, and it asks nothing of the user.
+Motion says what is happening: that something changed (a popover opening, a row arriving, a bar filling), or that something goes on by itself where the screen would otherwise stand still.
+What says neither stays still: a control, a list or a pane doesn't move as it loads and doesn't bounce.
+So two things play by themselves, each because a still picture says it worse:
+
+- First start's demonstration of the everyday job shows how a link becomes a download, in a 10 s loop of opacity, transform, size, colour and filter.
+- The mascot in a download's wait for its site (Components, The mascot) shows that Arroxy hasn't given up, over a wait that can last for hours: he naps, waits at the door or ticks a box, and acts out each new try.
+
+Both play only while they can be seen, and under the system's reduced motion stand still in a pose that says the same.
+What can stay open for hours also rests: the mascot plays for about half a minute, then once every half minute, since motion costs processor time for as long as it lasts.
 
 - State changes take 150 to 200 ms, easing out.
   Screen code lists the properties it animates (`transition-colors`, `transition-opacity`), never `transition-all`, which also animates the first paint and a theme switch; `src/components/ui` keeps shadcn's own.
@@ -738,7 +756,7 @@ Where its other guidance conflicts with how Arroxy is used (simple by default, c
 - **A system font is a sign of an unfinished design.**
   No: Inter is bundled for the scripts it covers; Chinese, Japanese, Korean and Arabic use the system's fonts on purpose (every target OS has them, and a bundled one would cost tens of MB).
 - **Blur, backdrop filters and clip-path in motion.**
-  No: motion here only shows state, within 200 ms.
+  No: a control's, a list's or a pane's motion here only shows state, within 200 ms.
 - **Light or dark chosen by the scene.**
   No: the system setting decides.
 
@@ -752,13 +770,13 @@ Where its other guidance conflicts with how Arroxy is used (simple by default, c
 - Do show a wait by how long it has lasted: nothing, a cue, a spinner, a bar, then the background.
 - Do show each fact once per screen.
 - Do use start and end, never left and right.
-- Don't use amber or green for a button, red for any button but one that deletes or ends something, or primary blue for any state but running.
-- Don't colour finished, paused or waiting tasks.
+- Don't use amber or green for a button, red for any button but one that deletes or ends something, or primary blue for any state but running; a ring that fills until Arroxy's next try shows that try coming, not a state.
+- Don't colour a finished, paused or waiting task's row, icon or status.
 - Don't draw text under 11 px.
-- Don't show the mascot beside an error or a failure: every pose is cheerful.
+- Don't put a cheerful pose beside bad news: the mascot's mood is that of the words beside it. A failure has no mood drawn for it, so it has no mascot.
 - Don't put a card inside a card, or a shadow on something that doesn't float.
 - Don't restyle scrollbars or native pickers.
-- Don't animate on load, bounce, or use `transition-all` in screen code.
+- Don't make a control, a list or a pane move as it loads or bounce, or use `transition-all` in screen code; what may play by itself is in Motion.
 - Don't open a dialog where a popover or inline control will do.
 - Don't add a token without its reason here.
 

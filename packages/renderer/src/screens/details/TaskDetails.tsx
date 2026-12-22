@@ -49,8 +49,9 @@ import {
   titleOf,
   waitOf,
   triesFirst,
-  untilApart,
 } from "@/view/task";
+import { siteWaitOf } from "@/view/siteWait";
+import { SiteWaitCard } from "./SiteWaitCard";
 import { useAct, useActionText, useOpenFile, useReveal, useTellReport } from "@/view/action";
 import { useDoubleClick } from "@/components/list-grid";
 import { unsavedBy, unsavedToast, useUnsavedText } from "@/view/refused";
@@ -115,11 +116,10 @@ export function TaskDetails({
   const run = useAct();
   const act = (a: Action) => {
     // Where the fix sits, which words what follows a sign-in fix done elsewhere.
-    const w = waitOf(t);
     const on =
       t.state._tag === "failed" && t.state.failure.actions.some((f) => f.code === a.code)
         ? "failure"
-        : w?._tag === "held" && w.hold.actions.some((f) => f.code === a.code)
+        : (hold ?? held)?.actions.some((f) => f.code === a.code)
           ? "hold"
           : undefined;
     void run(a, [], on);
@@ -157,7 +157,10 @@ export function TaskDetails({
   // not in the footer where the pane's Download would be.
   const asking = holdAsks(t);
   const held = w?._tag === "held" ? w.hold : undefined;
-  const hold = held && (asking || x.holdHelp(held) !== undefined) ? held : undefined;
+  // A wait for its site keeps its card through each try, which leaves the hold.
+  const siteWait = siteWaitOf(t);
+  const hold =
+    siteWait?.hold ?? (held && (asking || x.holdHelp(held) !== undefined) ? held : undefined);
   const holdActions = hold?.actions ?? [];
   const past = own.find((a) => a.code === "resume_add" || a.code === "resume_downloads");
   const lead = [
@@ -183,16 +186,14 @@ export function TaskDetails({
   // A wait Try now is the first way past: its card has Try now, the user's
   // own downloader given up where its words name that, and a sign-in as the
   // smaller choice; its other fixes are in the footer's menu.
-  const tryLeads = triesFirst(hold) ? own.find((a) => a.code === "try_now") : undefined;
+  const tryLeads = siteWait ? own.find((a) => a.code === "try_now") : undefined;
   const signInToo =
-    tryLeads === undefined
+    siteWait === undefined
       ? undefined
       : holdActions.find((a) => a.code === "sign_in" || a.code === "turn_on_sign_in");
-  const [fix, ...otherFixes] =
-    tryLeads === undefined
-      ? holdActions
-      : [tryLeads, ...holdActions.filter((a) => a.code === "reset_tool")];
-  const inCard = [fix, ...otherFixes, signInToo, tryOwn];
+  const siteFixes = siteWait ? holdActions.filter((a) => a.code === "reset_tool") : [];
+  const [fix, ...otherFixes] = siteWait ? [] : holdActions;
+  const inCard = [fix, ...otherFixes, tryLeads, ...siteFixes, signInToo, tryOwn];
   const retryOwn = failureCard ? own.find((a) => a.code === "retry") : undefined;
   const cardFixes = failureCard
     ? [...(failure?.actions ?? []), ...(retryOwn ? [retryOwn] : [])]
@@ -210,7 +211,7 @@ export function TaskDetails({
   const help = hold ? x.holdHelp(hold) : undefined;
   // A wait that asks nothing of the person keeps them for the Steps tab.
   const triedList =
-    tried.length === 0 || tryLeads !== undefined ? null : (
+    tried.length === 0 || siteWait !== undefined ? null : (
       <div className="flex flex-col gap-1 border-t pt-3">
         <p className="text-xs text-muted-foreground">{x.t("details.triedHeading")}</p>
         <ul className="flex flex-col gap-1">
@@ -248,7 +249,7 @@ export function TaskDetails({
             onClick={() => act(main)}
             disabled={isHeld(main)}
             describedBy={describedByHeld(main)}
-            quiet={!!main.deletes || fix !== undefined}
+            quiet={!!main.deletes || fix !== undefined || siteWait !== undefined}
             moreLabel={x.t("pane.more")}
             more={more(rest)}
           />
@@ -280,13 +281,18 @@ export function TaskDetails({
       paneRef.current?.focus();
     wasAsked.current = asked;
   }, [asked]);
-  // A hold that lifts takes the card's button with it: focus it had, left on
-  // nothing, goes to the pane's title.
-  const carded = hold !== undefined;
+  // A hold that lifts, or gives way to one with a card of another kind, takes
+  // the card's button with it: focus it had, left on nothing, goes to the
+  // pane's title.
+  const carded = siteWait ? "site" : hold && "hold";
   const wasCarded = useRef(carded);
   useEffect(() => {
     const now = document.activeElement;
-    if (wasCarded.current && !carded && (now === null || now === document.body))
+    if (
+      wasCarded.current &&
+      wasCarded.current !== carded &&
+      (now === null || now === document.body)
+    )
       paneRef.current?.focus();
     wasCarded.current = carded;
   }, [carded]);
@@ -443,14 +449,19 @@ export function TaskDetails({
               <CodedText kind="failure" c={t.state.failure} />
             </bdi>
           </p>
+        ) : siteWait ? (
+          <SiteWaitCard
+            wait={siteWait}
+            tryNow={tryLeads}
+            more={more(siteFixes)}
+            signIn={signInToo}
+            act={act}
+          />
         ) : hold ? (
           <div className="flex flex-col gap-2 rounded-lg border p-3 text-sm">
             <p className="flex items-center gap-2">
               <ToneIcon tone={st.tone} />
-              {/* Its row in Downloads says when it tries again by itself. */}
-              <bdi className="font-medium">
-                {statusText(tryLeads === undefined ? st : untilApart(st).status)}
-              </bdi>
+              <bdi className="font-medium">{statusText(st)}</bdi>
             </p>
             <StatusBar s={st} />
             {help ? <p className="text-muted-foreground">{help}</p> : null}
@@ -468,15 +479,6 @@ export function TaskDetails({
                 {tryOwn ? (
                   <Button variant="outline" onClick={() => act(tryOwn)}>
                     {x.t("details.tryWithoutSignIn")}
-                  </Button>
-                ) : null}
-                {signInToo ? (
-                  <Button
-                    variant="outline"
-                    onClick={() => act(signInToo)}
-                    disabled={isHeld(signInToo)}
-                  >
-                    {named(signInToo)}
                   </Button>
                 ) : null}
               </div>

@@ -276,7 +276,9 @@ test.each([
     wait: "whose page no downloader could read",
     item: "changed-page",
     title: "Can't read Fixture site yet",
-    help: "Waiting for a fixture update.",
+    help: "Napping until fixture updates.",
+    // This core has no list of tools to look for a newer one in.
+    again: undefined,
     answer: "couldn't read Fixture site's page. Fixture site said: “Unable to extract the item”",
   },
   {
@@ -284,12 +286,13 @@ test.each([
     item: "turned-away",
     title: "Fixture site didn't let us in",
     help: "Try another network or VPN location.",
+    again: /Tries again in (30|29) min/,
     answer:
       "was turned away by Fixture site. Fixture site said: “Sign in to confirm you're not a bot.”",
   },
 ])(
-  "a download $wait says so and what may help, leads with Try now, offers Sign in as the smaller choice, and leaves what Arroxy tried, with the downloader's own words, to the Steps tab; Try now looks the link up again",
-  async ({ item, title, help, answer }) => {
+  "a download $wait says so and what may help, with the time until Arroxy tries again where it does by itself, leads with Try now, offers Sign in as the smaller choice, and leaves what Arroxy tried, with the downloader's own words, to the Steps tab; Try now looks the link up again and keeps its place and focus",
+  async ({ item, title, help, again, answer }) => {
     const { page, scenario, a11y } = await journey(browser, "fresh", { everything: true });
     await addAsking(scenario.data, `http://fixture.test/item/${item}`, {});
     const details = await openDetails(page);
@@ -302,7 +305,8 @@ test.each([
     ]);
     await expect(card.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
     await expect(details.locator("footer").getByRole("button", { name: "Try now" })).toHaveCount(0);
-    await expect(card).not.toContainText("tries again");
+    if (again) await expect(card).toContainText(again);
+    else await expect(card).not.toContainText(/Checks for an update|Any moment now/);
     await expect(details).not.toContainText(answer);
     await details.getByRole("tab", { name: "Steps" }).click();
     await expect(details).toContainText(answer);
@@ -318,8 +322,49 @@ test.each([
     const before = await lookUps();
     await card.getByRole("button", { name: "Try now" }).click();
     await expect.poll(lookUps).toBeGreaterThan(before);
+    await expect(card.getByRole("button", { name: "Try now" })).toBeFocused();
   },
 );
+
+test("while Arroxy tries again at a site that turned it away, Try now is off, and the mascot knocks, except under reduced motion and in a hidden window", async () => {
+  const { page, scenario } = await journey(browser, "fresh", { everything: true });
+  await holdsAs(page, (o) =>
+    o["code"] === "turned_away" && "check" in o
+      ? { ...o, params: { site: "fixture", tried: [] }, check: { last: o["since"], now: true } }
+      : o,
+  );
+  await addAsking(scenario.data, "http://fixture.test/item/turned-away", {});
+  const details = await openDetails(page);
+  await expect(details).toContainText("Knocking…");
+  await expect(details.getByRole("button", { name: "Try now" })).toBeDisabled();
+  await page.clock.install();
+  const scene = details.locator("[data-hand]");
+  // The hands he shows over ten seconds, one entry for each change of pose.
+  const hands = async () => {
+    await scene.evaluate((el) => {
+      const seen: Array<string> = [];
+      Object.assign(window, { seen });
+      new MutationObserver(() => seen.push(el.getAttribute("data-hand")!)).observe(el, {
+        attributes: true,
+      });
+    });
+    await page.clock.runFor(10_000);
+    return page.evaluate(() => (window as unknown as { seen: ReadonlyArray<string> }).seen);
+  };
+  expect(await hands()).toEqual([]);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect.poll(hands).toEqual(expect.arrayContaining(["knock", "door"]));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(hands).toEqual([]);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect.poll(hands).toContain("knock");
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { get: () => "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect.poll(hands).toEqual([]);
+  await expect(scene).toHaveAttribute("data-hand", "door");
+});
 
 test("a download waiting for a downloader's spent allowance, at a site where the user can't set a key of their own, says in its details whose allowance it is, until when, that the download goes on by itself then, and what Arroxy tried, in a card that offers no key", async () => {
   const { page, scenario, a11y } = await journey(browser, "fresh", { everything: true });

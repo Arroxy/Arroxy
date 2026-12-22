@@ -50,6 +50,10 @@ export const formatRelative = (lang: string, iso: string, now: number) =>
 export const formatDue = (lang: string, iso: string, now: number) =>
   relative(lang, Math.max(0, (Date.parse(iso) - now) / 1000));
 
+/** A length of time in one unit, such as "2 min". */
+const lengthIn = (lang: string) => (n: number, unit: "second" | "minute" | "hour" | "day") =>
+  new Intl.NumberFormat(lang, { style: "unit", unit, unitDisplay: "short" }).format(n);
+
 /**
  * How long until `iso`, in one unit rounded as `formatRelative` rounds,
  * such as "2 min" or "45 sec", at least a second, for a time left; none
@@ -58,12 +62,29 @@ export const formatDue = (lang: string, iso: string, now: number) =>
 export const formatLeft = (lang: string, iso: string, now: number): string | undefined => {
   if (Date.parse(iso) <= now) return undefined;
   const s = Math.max(1, Math.round((Date.parse(iso) - now) / 1000));
-  const unit = (n: number, u: "second" | "minute" | "hour" | "day") =>
-    new Intl.NumberFormat(lang, { style: "unit", unit: u, unitDisplay: "short" }).format(n);
+  const unit = lengthIn(lang);
   if (s < 60) return unit(s, "second");
   if (Math.round(s / 60) < 60) return unit(Math.round(s / 60), "minute");
   if (Math.round(s / 3600) < 24) return unit(Math.round(s / 3600), "hour");
   return unit(Math.round(s / 86400), "day");
+};
+
+/**
+ * How long until `iso` for a wait of hours, such as "5 hr 11 min": rounded up
+ * to the minute, so it never says less than is left, and in seconds under a
+ * minute; none once `iso` has come.
+ */
+export const formatWait = (lang: string, iso: string, now: number): string | undefined => {
+  const s = Math.ceil((Date.parse(iso) - now) / 1000);
+  if (!(s > 0)) return undefined;
+  const unit = lengthIn(lang);
+  if (s < 60) return unit(s, "second");
+  const m = Math.ceil(s / 60);
+  if (m < 60) return unit(m, "minute");
+  return new Intl.ListFormat(lang, { type: "unit", style: "narrow" }).format([
+    unit(Math.floor(m / 60), "hour"),
+    ...(m % 60 === 0 ? [] : [unit(m % 60, "minute")]),
+  ]);
 };
 
 export const formatPercent = (lang: string, ratio: number) =>

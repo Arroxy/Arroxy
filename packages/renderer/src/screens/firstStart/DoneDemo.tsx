@@ -11,7 +11,7 @@
 //
 // One 10 s loop, stepped by a timer, only while this screen shows (DESIGN.md,
 // Motion); with the system's reduced motion the finished frame alone shows.
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { KeysPill } from "./Rows";
 import { NoCommands } from "@/commands/dispatch";
 import { YouTubeMark } from "@/components/brand-icons";
@@ -25,6 +25,7 @@ import {
   SidebarProvider,
   SidebarSeparator,
 } from "@/components/ui/sidebar";
+import { useReducedMotion } from "@/lib/reducedMotion";
 import { activeProfileOf, downloadHint } from "@/view/profile";
 import { useText } from "@/i18n";
 import { ClipboardList, SlidersHorizontal } from "lucide-react";
@@ -42,17 +43,6 @@ const LOOP = 10_000;
 /** The frame reduced motion shows: the download finished. */
 const FINISHED = 9_500;
 const none = () => undefined;
-
-const reducedQuery = "(prefers-reduced-motion: reduce)";
-const useReducedMotion = () =>
-  useSyncExternalStore(
-    (on) => {
-      const q = window.matchMedia(reducedQuery);
-      q.addEventListener("change", on);
-      return () => q.removeEventListener("change", on);
-    },
-    () => window.matchMedia(reducedQuery).matches,
-  );
 
 /** Where the loop is, in ms; the last frame while the system asks for less motion. */
 function useScript() {

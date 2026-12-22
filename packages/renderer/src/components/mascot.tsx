@@ -2,8 +2,9 @@
 // saying hi where nothing is happening yet, running while downloads run,
 // thinking while the user chooses, cheering when everything is done, with a
 // heart where Arroxy asks for feedback or support, and in full while Arroxy
-// starts or stops; never beside an error (DESIGN.md). Always decoration
-// beside words that say the same, so it has no alt text.
+// starts or stops; never beside a failure (DESIGN.md, Components).  Always
+// decoration beside words that say the same, so it has no alt text.  The
+// moods of a download's wait for its site, which move, are wait-picture/.
 import { useLayoutEffect, useRef, useState } from "react";
 import choosing from "@/assets/mascot/choosing.png";
 import downloading from "@/assets/mascot/downloading.png";
