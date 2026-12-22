@@ -11783,6 +11783,24 @@
       "review": "ok",
       "back": "Transmit the report"
     },
+    "shell.tray.stillRunningTitle": {
+      "hash": "8b4eb16d14747d88",
+      "meaning": "33cd1999bbace589",
+      "review": "ok",
+      "back": "Arroxy continues to run"
+    },
+    "shell.tray.stillRunning": {
+      "hash": "160827752c8e9dc3",
+      "meaning": "677be136b0b03b30",
+      "terms": {
+        "tray": "알림 영역",
+        "notification area": "알림 영역",
+        "icon": "아이콘"
+      },
+      "review": "ok",
+      "back": "From the icon in the {place, select, menu_bar {menu bar} notification_area {notification area} other {system tray}}, you can open or quit the app.",
+      "polished": true
+    },
     "hold.page_unread": {
       "hash": "89c91258c5bfdbf9",
       "meaning": "377e0182fc82bc80",

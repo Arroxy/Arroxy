@@ -20,7 +20,9 @@
       "shortcutTakenTitle": "Arroxy 的快速鍵已被佔用",
       "shortcutTaken": "{keys} 無法使用：可能有其他應用程式正在使用。請在「設定」中選擇其他按鍵。",
       "testNotificationTitle": "通知已開啟",
-      "testNotificationBody": "當有下載需要您處理時，Arroxy 會在這裡通知您。"
+      "testNotificationBody": "當有下載需要您處理時，Arroxy 會在這裡通知您。",
+      "stillRunningTitle": "Arroxy 仍在執行",
+      "stillRunning": "您可以從{place, select, menu_bar {選單列} notification_area {通知區域} other {系統匣}}中的圖示開啟或結束應用程式。"
     },
     "notice": {
       "nothingAdded": "未加入任何項目",

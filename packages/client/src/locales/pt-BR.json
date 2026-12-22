@@ -20,7 +20,9 @@
       "shortcutTakenTitle": "O atalho de teclado do Arroxy está em uso",
       "shortcutTaken": "{keys} não está livre: outro aplicativo pode estar usando essas teclas. Escolha outras em Configurações.",
       "testNotificationTitle": "As notificações estão ativadas",
-      "testNotificationBody": "O Arroxy vai avisar aqui quando um download precisar de você."
+      "testNotificationBody": "O Arroxy vai avisar aqui quando um download precisar de você.",
+      "stillRunningTitle": "O Arroxy ainda está em execução",
+      "stillRunning": "Abra ou encerre o aplicativo pelo ícone na {place, select, menu_bar {barra de menus} notification_area {área de notificação} other {área de notificação}}."
     },
     "notice": {
       "nothingAdded": "Nada adicionado",

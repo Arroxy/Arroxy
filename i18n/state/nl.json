@@ -12003,6 +12003,23 @@
       "review": "ok",
       "back": "Send a report"
     },
+    "shell.tray.stillRunningTitle": {
+      "hash": "8b4eb16d14747d88",
+      "meaning": "33cd1999bbace589",
+      "review": "ok",
+      "back": "Arroxy is still active"
+    },
+    "shell.tray.stillRunning": {
+      "hash": "160827752c8e9dc3",
+      "meaning": "677be136b0b03b30",
+      "terms": {
+        "tray": "systeemvak",
+        "notification area": "systeemvak",
+        "icon": "pictogram"
+      },
+      "review": "ok",
+      "back": "You can open or exit the app via the icon in the {place, select, menu_bar {menu bar} notification_area {system tray} other {system tray}}."
+    },
     "hold.page_unread": {
       "hash": "89c91258c5bfdbf9",
       "meaning": "377e0182fc82bc80",

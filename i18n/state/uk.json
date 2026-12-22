@@ -10676,6 +10676,24 @@
       "review": "ok",
       "back": "Send the report"
     },
+    "shell.tray.stillRunningTitle": {
+      "hash": "8b4eb16d14747d88",
+      "meaning": "33cd1999bbace589",
+      "review": "ok",
+      "back": "Arroxy keeps running"
+    },
+    "shell.tray.stillRunning": {
+      "hash": "160827752c8e9dc3",
+      "meaning": "677be136b0b03b30",
+      "terms": {
+        "tray": "область сповіщень",
+        "notification area": "область сповіщень",
+        "icon": "значок"
+      },
+      "review": "ok",
+      "back": "You can open the app or exit it using the icon in the {place, select, menu_bar {menu bar} notification_area {notification area} other {system tray}}.",
+      "polished": true
+    },
     "hold.page_unread": {
       "hash": "89c91258c5bfdbf9",
       "meaning": "377e0182fc82bc80",

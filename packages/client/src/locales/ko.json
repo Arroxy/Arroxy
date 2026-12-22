@@ -20,7 +20,9 @@
       "shortcutTakenTitle": "Arroxy의 단축키가 이미 사용 중입니다",
       "shortcutTaken": "{keys} 키는 사용할 수 없습니다. 다른 앱에서 사용 중일 수 있습니다. \"설정\"에서 다른 키를 선택하세요.",
       "testNotificationTitle": "알림이 켜졌습니다",
-      "testNotificationBody": "다운로드에 사용자의 조치가 필요하면 Arroxy가 여기에서 알려 드립니다."
+      "testNotificationBody": "다운로드에 사용자의 조치가 필요하면 Arroxy가 여기에서 알려 드립니다.",
+      "stillRunningTitle": "Arroxy가 계속 실행 중입니다",
+      "stillRunning": "{place, select, menu_bar {메뉴 막대} notification_area {알림 영역} other {시스템 트레이}}의 아이콘에서 앱을 열거나 종료할 수 있습니다."
     },
     "notice": {
       "nothingAdded": "추가된 항목 없음",

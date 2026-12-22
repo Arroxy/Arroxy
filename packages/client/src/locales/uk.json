@@ -20,7 +20,9 @@
       "shortcutTakenTitle": "Комбінація клавіш Arroxy зайнята",
       "shortcutTaken": "Комбінація клавіш {keys} зайнята: можливо, її використовує інша програма. Виберіть інші клавіші на екрані «Налаштування».",
       "testNotificationTitle": "Сповіщення ввімкнено",
-      "testNotificationBody": "Arroxy повідомлятиме тут, коли завантаження потребуватиме вашої уваги."
+      "testNotificationBody": "Arroxy повідомлятиме тут, коли завантаження потребуватиме вашої уваги.",
+      "stillRunningTitle": "Arroxy продовжує працювати",
+      "stillRunning": "Відкрити програму або вийти з неї можна через значок {place, select, menu_bar {у смузі меню} notification_area {в області сповіщень} other {у системному лотку}}."
     },
     "notice": {
       "nothingAdded": "Нічого не додано",

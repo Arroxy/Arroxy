@@ -20,7 +20,9 @@
       "shortcutTakenTitle": "Skrót klawiszowy Arroxy jest zajęty",
       "shortcutTaken": "Skrót {keys} jest zajęty: może go używać inna aplikacja. Wybierz inne klawisze na ekranie „Ustawienia”.",
       "testNotificationTitle": "Powiadomienia są włączone",
-      "testNotificationBody": "Tutaj Arroxy powiadomi Cię, gdy pobieranie będzie wymagać Twojej uwagi."
+      "testNotificationBody": "Tutaj Arroxy powiadomi Cię, gdy pobieranie będzie wymagać Twojej uwagi.",
+      "stillRunningTitle": "Arroxy nadal działa",
+      "stillRunning": "Możesz otworzyć lub zakończyć aplikację za pomocą jej ikony {place, select, menu_bar {na pasku menu} notification_area {w obszarze powiadomień} other {w zasobniku systemowym}}."
     },
     "notice": {
       "nothingAdded": "Nic nie dodano",

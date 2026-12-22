@@ -20,7 +20,9 @@
       "shortcutTakenTitle": "Arroxy'nin kısayolu kullanımda",
       "shortcutTaken": "{keys} boş değil: başka bir uygulama kullanıyor olabilir. Ayarlar ekranında başka tuşlar seçin.",
       "testNotificationTitle": "Bildirimler açık",
-      "testNotificationBody": "Bir indirme sizi beklediğinde Arroxy size burada haber verecek."
+      "testNotificationBody": "Bir indirme sizi beklediğinde Arroxy size burada haber verecek.",
+      "stillRunningTitle": "Arroxy hâlâ çalışıyor",
+      "stillRunning": "Uygulamayı {place, select, menu_bar {menü çubuğundaki} notification_area {bildirim alanındaki} other {sistem tepsisindeki}} simgesinden açabilir veya uygulamadan çıkabilirsiniz."
     },
     "notice": {
       "nothingAdded": "Hiçbir şey eklenmedi",

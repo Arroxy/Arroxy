@@ -20,7 +20,9 @@
       "shortcutTakenTitle": "La scorciatoia di Arroxy è già in uso",
       "shortcutTaken": "{keys} non è disponibile: potrebbe usarla un'altra app. Scegli altri tasti in Impostazioni.",
       "testNotificationTitle": "Le notifiche sono attive",
-      "testNotificationBody": "Arroxy ti avviserà qui quando un download richiede il tuo intervento."
+      "testNotificationBody": "Arroxy ti avviserà qui quando un download richiede il tuo intervento.",
+      "stillRunningTitle": "Arroxy è ancora in esecuzione",
+      "stillRunning": "Usa l’icona {place, select, menu_bar {nella barra dei menu} notification_area {nell’area di notifica} other {nell’area di notifica}} per aprire l’app o uscire."
     },
     "notice": {
       "nothingAdded": "Non è stato aggiunto nulla",

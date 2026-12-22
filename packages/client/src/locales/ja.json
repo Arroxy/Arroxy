@@ -20,7 +20,9 @@
       "shortcutTakenTitle": "Arroxyのショートカットは使用中です",
       "shortcutTaken": "{keys}は使用できません。別のアプリが使用している可能性があります。「設定」で別のキーを選んでください。",
       "testNotificationTitle": "通知はオンです",
-      "testNotificationBody": "ダウンロードで操作が必要になったときは、Arroxyがここでお知らせします。"
+      "testNotificationBody": "ダウンロードで操作が必要になったときは、Arroxyがここでお知らせします。",
+      "stillRunningTitle": "Arroxyは引き続き実行中です",
+      "stillRunning": "{place, select, menu_bar {メニューバー} notification_area {通知領域} other {システムトレイ}}のアイコンから、アプリを開いたり終了したりできます。"
     },
     "notice": {
       "nothingAdded": "何も追加されませんでした",

@@ -20,7 +20,9 @@
       "shortcutTakenTitle": "اختصار Arroxy مستخدَم",
       "shortcutTaken": "{keys} غير متاح: ربما يستخدمه تطبيق آخر. يمكن اختيار مفاتيح أخرى في الإعدادات.",
       "testNotificationTitle": "الإشعارات مفعّلة",
-      "testNotificationBody": "سيُعلمك Arroxy هنا عندما يحتاج تنزيل إلى إجراء منك."
+      "testNotificationBody": "سيُعلمك Arroxy هنا عندما يحتاج تنزيل إلى إجراء منك.",
+      "stillRunningTitle": "لا يزال Arroxy قيد التشغيل",
+      "stillRunning": "يمكن فتح التطبيق أو إنهاؤه من رمزه في {place, select, menu_bar {شريط القائمة} notification_area {علبة النظام} other {علبة النظام}}."
     },
     "notice": {
       "nothingAdded": "لم تتم إضافة أي شيء",

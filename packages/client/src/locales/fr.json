@@ -20,7 +20,9 @@
       "shortcutTakenTitle": "Le raccourci clavier d'Arroxy est déjà pris",
       "shortcutTaken": "{keys} n'est pas libre : une autre application l'utilise peut-être. Choisissez d'autres touches dans Paramètres.",
       "testNotificationTitle": "Les notifications sont activées",
-      "testNotificationBody": "Arroxy vous préviendra ici quand un téléchargement aura besoin de vous."
+      "testNotificationBody": "Arroxy vous préviendra ici quand un téléchargement aura besoin de vous.",
+      "stillRunningTitle": "Arroxy est toujours en cours d’exécution",
+      "stillRunning": "Ouvrez ou quittez l’application depuis son icône dans la {place, select, menu_bar {barre des menus} notification_area {zone de notification} other {zone de notification}}."
     },
     "notice": {
       "nothingAdded": "Rien n'a été ajouté",

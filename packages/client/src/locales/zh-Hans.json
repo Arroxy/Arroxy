@@ -20,7 +20,9 @@
       "shortcutTakenTitle": "Arroxy 的快捷键已被占用",
       "shortcutTaken": "{keys} 不可用：可能已被其他应用占用。请在“设置”中选择其他按键。",
       "testNotificationTitle": "通知已开启",
-      "testNotificationBody": "下载需要你处理时，Arroxy 会在这里通知你。"
+      "testNotificationBody": "下载需要你处理时，Arroxy 会在这里通知你。",
+      "stillRunningTitle": "Arroxy 仍在运行",
+      "stillRunning": "可通过{place, select, menu_bar {菜单栏} notification_area {通知区域} other {系统托盘}}中的图标打开或退出应用。"
     },
     "notice": {
       "nothingAdded": "未添加任何内容",

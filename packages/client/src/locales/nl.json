@@ -20,7 +20,9 @@
       "shortcutTakenTitle": "De sneltoets van Arroxy is al in gebruik",
       "shortcutTaken": "{keys} is niet vrij: een andere app gebruikt deze mogelijk. Kies andere toetsen in Instellingen.",
       "testNotificationTitle": "Meldingen staan aan",
-      "testNotificationBody": "Arroxy laat je hier weten wanneer een download je nodig heeft."
+      "testNotificationBody": "Arroxy laat je hier weten wanneer een download je nodig heeft.",
+      "stillRunningTitle": "Arroxy is nog actief",
+      "stillRunning": "Je kunt de app openen of afsluiten via het pictogram in {place, select, menu_bar {de menubalk} notification_area {het systeemvak} other {het systeemvak}}."
     },
     "notice": {
       "nothingAdded": "Niets toegevoegd",

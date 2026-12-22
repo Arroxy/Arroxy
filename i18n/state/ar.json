@@ -10626,6 +10626,25 @@
       "review": "ok",
       "back": "Send the report"
     },
+    "shell.tray.stillRunningTitle": {
+      "hash": "8b4eb16d14747d88",
+      "meaning": "33cd1999bbace589",
+      "review": "ok",
+      "back": "Arroxy remains running"
+    },
+    "shell.tray.stillRunning": {
+      "hash": "160827752c8e9dc3",
+      "meaning": "677be136b0b03b30",
+      "terms": {
+        "tray": "علبة النظام",
+        "notification area": "علبة النظام",
+        "icon": "رمز"
+      },
+      "review": "ok",
+      "back": "The app can be opened or exited from its icon in the {place, select, menu_bar {menu bar} notification_area {system tray} other {system tray}}.",
+      "notes": "Use شريط القوائم on macOS, منطقة الإعلام for the Windows notification area, and صينية النظام on Linux to match the tray label in Plasma and Cinnamon.",
+      "polished": true
+    },
     "hold.page_unread": {
       "hash": "89c91258c5bfdbf9",
       "meaning": "377e0182fc82bc80",

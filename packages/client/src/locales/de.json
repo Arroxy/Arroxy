@@ -20,7 +20,9 @@
       "shortcutTakenTitle": "Arroxys Tastenkürzel ist belegt",
       "shortcutTaken": "{keys} ist nicht frei: Eine andere App verwendet es möglicherweise. Wählen Sie in den Einstellungen andere Tasten.",
       "testNotificationTitle": "Benachrichtigungen sind aktiviert",
-      "testNotificationBody": "Arroxy meldet sich hier, wenn ein Download Ihr Eingreifen erfordert."
+      "testNotificationBody": "Arroxy meldet sich hier, wenn ein Download Ihr Eingreifen erfordert.",
+      "stillRunningTitle": "Arroxy läuft noch",
+      "stillRunning": "Sie können die App über ihr Symbol {place, select, menu_bar {in der Menüleiste} notification_area {im Infobereich} other {im Benachrichtigungsfeld}} öffnen oder beenden."
     },
     "notice": {
       "nothingAdded": "Nichts hinzugefügt",

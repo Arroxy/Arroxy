@@ -20,7 +20,9 @@
       "shortcutTakenTitle": "Сочетание клавиш Arroxy занято",
       "shortcutTaken": "Сочетание {keys} занято: возможно, его использует другое приложение. Выберите другие клавиши в разделе «Настройки».",
       "testNotificationTitle": "Уведомления включены",
-      "testNotificationBody": "Здесь Arroxy сообщит вам, когда загрузке потребуется ваше внимание."
+      "testNotificationBody": "Здесь Arroxy сообщит вам, когда загрузке потребуется ваше внимание.",
+      "stillRunningTitle": "Arroxy продолжает работать",
+      "stillRunning": "Открыть приложение или выйти из него можно через значок в {place, select, menu_bar {строке меню} notification_area {области уведомлений} other {системном лотке}}."
     },
     "notice": {
       "nothingAdded": "Ничего не добавлено",
