@@ -1674,45 +1674,44 @@ it.skipIf(process.platform === "win32")(
   },
 );
 
-// Windows only: Electron saves 200 ms after a change and as the app ends, and
-// tells no one; on Linux the save at the end finds no window left to read.
-it.runIf(process.platform === "win32")(
-  "the window opens again at the size and place it was left, and maximised over them when it ended so, hidden in the tray",
-  async () => {
-    const r = await build("held-step");
-    const left = { x: 60, y: 40, width: 800, height: 600 };
-    // One run of the app: how its window opened, then what `leave` does to it before the app
-    // ends, without a Quit, which would drain the core the scenario holds.
-    const run = async (leave: "resized" | "maximised" | "as it is") => {
-      const { app, proc } = await launch(r);
-      await rendererPage(app);
-      const opened = await app.evaluate(
-        async ({ BrowserWindow }, [origin, how, to]) => {
-          const w = BrowserWindow.getAllWindows().find((x) =>
-            x.webContents.getURL().startsWith(origin),
-          )!;
-          const was = { bounds: w.getNormalBounds(), maximised: w.isMaximized() };
-          if (how === "resized") w.setBounds(to);
-          if (how === "maximised") {
-            const done = new Promise((ok) => w.once("maximize", () => ok(undefined)));
-            w.maximize();
-            await done;
-            w.hide();
-          }
-          return was;
+it("the window opens at the size and place an earlier run left it, and on Windows maximised over them when it was", async () => {
+  const r = await build("held-step");
+  const left = { x: 60, y: 40, width: 800, height: 600 };
+  // A runner's Linux display has no window manager to maximise a window.
+  const maximised = process.platform === "win32";
+  // Hand-written, modeled on the file Electron 45.2.2 left on Windows 11.  An
+  // earlier run in the journey would need a sleep: Electron saves 200 ms
+  // after a change and tells no one, and an app that ends sooner loses it.
+  const profile = path.join(r.scenario.data, "shell");
+  fs.mkdirSync(profile, { recursive: true });
+  fs.writeFileSync(
+    path.join(profile, "Local State"),
+    JSON.stringify({
+      windowStates: {
+        main: {
+          left: left.x,
+          top: left.y,
+          right: left.x + left.width,
+          bottom: left.y + left.height,
+          maximized: maximised,
+          fullscreen: false,
+          kiosk: false,
+          workAreaLeft: 0,
+          workAreaTop: 0,
+          workAreaRight: 1280,
+          workAreaBottom: 752,
         },
-        [RENDERER_ORIGIN, leave, left] as const,
-      );
-      const gone = ended(proc);
-      await app.evaluate(({ app: a }) => a.exit(0)).catch(() => {});
-      await gone;
-      return opened;
-    };
-    expect((await run("resized")).maximised).toBe(false);
-    expect(await run("maximised")).toEqual({ bounds: left, maximised: false });
-    expect(await run("as it is")).toEqual({ bounds: left, maximised: true });
-  },
-);
+      },
+    }),
+  );
+  const { app } = await launch(r);
+  await rendererPage(app);
+  const opened = await app.evaluate(({ BrowserWindow }, origin) => {
+    const w = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().startsWith(origin))!;
+    return { bounds: w.getNormalBounds(), maximised: w.isMaximized() };
+  }, RENDERER_ORIGIN);
+  expect(opened).toEqual({ bounds: left, maximised });
+});
 
 // Where the OS shows no tray (Linux, `linuxShowsTray`) a hidden start shows the window.
 it.skipIf(process.platform === "linux")(
