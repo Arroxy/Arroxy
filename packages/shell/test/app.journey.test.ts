@@ -1681,7 +1681,7 @@ it.skipIf(process.platform === "win32")(
 const leftAt = (
   r: Running,
   at: { readonly x: number; readonly y: number; readonly width: number; readonly height: number },
-  as: { readonly maximized?: boolean; readonly fullscreen?: boolean },
+  as: { readonly maximized?: boolean; readonly fullscreen?: boolean; readonly kiosk?: boolean },
 ) => {
   const profile = path.join(r.scenario.data, "shell");
   fs.mkdirSync(profile, { recursive: true });
@@ -1730,7 +1730,8 @@ it.runIf(process.platform === "win32")(
   async () => {
     const r = await build("held-step");
     const left = { x: 60, y: 40, width: 800, height: 600 };
-    leftAt(r, left, { fullscreen: true });
+    // Electron on Windows calls every full screen a kiosk too.
+    leftAt(r, left, { fullscreen: true, kiosk: true });
     const { app } = await launch(r);
     await (await rendererPage(app)).waitForLoadState("load");
     expect(await windowNow(app)).toMatchObject({ bounds: left, fullScreen: false });
@@ -1766,9 +1767,12 @@ it.runIf(process.platform === "win32")(
         },
         [RENDERER_ORIGIN, what] as const,
       );
+    // Others may come beside it, such as that another app holds the shortcut.
     const told = () =>
-      app.evaluate(
-        () => (globalThis as unknown as { readonly __told: ReadonlyArray<string> }).__told,
+      app.evaluate(() =>
+        (globalThis as unknown as { readonly __told: ReadonlyArray<string> }).__told.filter((t) =>
+          t.startsWith("Arroxy is still running"),
+        ),
       );
     const notice =
       "Arroxy is still running: Open it or quit it from its icon in the notification area.";

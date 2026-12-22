@@ -256,7 +256,8 @@ const show = () => {
         if (!tray || !closeToTray) return void quit();
         window?.hide();
         inDock(false);
-        shown?.closed();
+        // Not under Quit's question, whose answer may end the app.
+        if (!asking) shown?.closed();
       });
     });
   }
