@@ -66,6 +66,7 @@ export const replay =
 
 /** What a fake route saw of one request. */
 export interface Sent {
+  readonly origin: string;
   readonly path: string;
   readonly headers: Readonly<Record<string, string>>;
 }
@@ -90,7 +91,7 @@ export const fixtureHttp = (
       const { context: _context, ...rest } = (
         request.method === "GET" ? Object.fromEntries(url.searchParams) : JSON.parse(raw)
       ) as { context?: unknown };
-      options.sent?.push({ path, headers: { ...request.headers } });
+      options.sent?.push({ origin: url.origin, path, headers: { ...request.headers } });
       const want = JSON.stringify(scrub(rest));
       const hit = fixture.exchanges.find(
         (x) => x.path === path && JSON.stringify(x.request) === want,

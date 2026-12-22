@@ -24,7 +24,8 @@ import {
   makeReports,
   setupQuery,
 } from "../src/reports.ts";
-import { currentRoute, makeRoutes, type Routes } from "../src/routes.ts";
+import { makeRoutes, type Routes } from "../src/routes.ts";
+import { servedRoute } from "./served-route.ts";
 import { now } from "../src/time.ts";
 import type { SetupReport } from "../src/tools.ts";
 
@@ -88,8 +89,9 @@ const harness = Effect.gen(function* () {
       { url: srv.url, channel: "winget" },
       {
         sql,
-        route: currentRoute(
+        route: servedRoute(
           routes,
+          [srv.url],
           Effect.sync(() => route.now),
         ),
         permit: () => (on.yes ? (on.answered ? "answer" : "default") : undefined),

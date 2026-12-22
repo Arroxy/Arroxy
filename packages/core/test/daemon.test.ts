@@ -13,6 +13,7 @@ import { TestClock } from "effect/testing";
 import * as NodeWS from "@effect/platform-node/NodeWS";
 import { DAEMON_EXIT, RENDERER_ORIGIN } from "@arroxy/contract/handshake";
 import { discoveryPath, readDiscovery } from "@arroxy/os/discovery";
+import type { SystemProxy } from "@arroxy/os/systemProxy";
 import { runDaemon } from "../src/daemon.ts";
 import { openDatabase } from "../src/db.ts";
 import { type Mount, pathOps } from "../src/host.ts";
@@ -81,6 +82,7 @@ const inProcess = (
   mounts?: ReadonlyArray<Mount>,
   appUpdate?: string,
   script?: string,
+  systemProxy: SystemProxy = { _tag: "none" },
 ) =>
   Effect.gen(function* () {
     const lines: Array<Line> = [];
@@ -106,8 +108,10 @@ const inProcess = (
     );
     const fiber = yield* Effect.forkScoped(
       runDaemon(data, undefined, {
-        // What it finds never depends on this computer's tools.
+        // What it finds never depends on this computer's tools, nor where
+        // its requests go on this computer's proxy.
         toolSearch: false,
+        systemProxy: () => Promise.resolve(systemProxy),
         ...(mounts === undefined ? {} : { mounts: Effect.succeed(mounts) }),
         // An install's file, as Windows' installer ships it.
         ...(appUpdate === undefined
@@ -408,11 +412,10 @@ it.effect("a daemon whose own files are gone tells the next client it is stoppin
   }),
 );
 
-// The core downloads the app's update, so it looks at the install's
-// feed even in a build that ships no tools list, as today's packages do.
-it.effect("looks at its install's update feed when its build ships no tools", () =>
+// An install's update feed on loopback, which answers 404: the install's
+// file that names it, and the first path asked of it.
+const feedIn = (data: string) =>
   Effect.gen(function* () {
-    const data = yield* folder;
     const asked = yield* Deferred.make<string>();
     const feed = http.createServer((req, res) => {
       Deferred.doneUnsafe(asked, Exit.succeed(req.url ?? ""));
@@ -428,13 +431,42 @@ it.effect("looks at its install's update feed when its build ships no tools", ()
       file,
       `provider: generic\nurl: http://127.0.0.1:${(feed.address() as net.AddressInfo).port}/feed\n`,
     );
-    const daemon = yield* inProcess(data, undefined, file);
+    return { file, asked: Deferred.await(asked) };
+  });
+
+// The core downloads the app's update, so it looks at the install's
+// feed even in a build that ships no tools list, as today's packages do.
+it.effect("looks at its install's update feed when its build ships no tools", () =>
+  Effect.gen(function* () {
+    const data = yield* folder;
+    const feed = yield* feedIn(data);
+    const daemon = yield* inProcess(data, undefined, feed.file);
     yield* daemon.next("ready");
-    expect(yield* Deferred.await(asked)).toMatch(/^\/feed\/latest(-mac|-linux)?\.yml$/);
+    expect(yield* feed.asked).toMatch(/^\/feed\/latest(-mac|-linux)?\.yml$/);
     const c = yield* greetIn(data);
     c.send({ _tag: "stop" });
     expect(yield* Fiber.join(daemon.fiber)).toBe(0);
   }),
+);
+
+it.effect(
+  "looks at an update feed this computer sends around its proxy, such as one on loopback, while that proxy takes no connection",
+  () =>
+    Effect.gen(function* () {
+      const data = yield* folder;
+      const feed = yield* feedIn(data);
+      const daemon = yield* inProcess(data, undefined, feed.file, undefined, {
+        _tag: "proxy",
+        // The discard port, which nothing listens on.
+        url: "http://127.0.0.1:9",
+        bypass: [],
+      });
+      yield* daemon.next("ready");
+      expect(yield* feed.asked).toMatch(/^\/feed\/latest(-mac|-linux)?\.yml$/);
+      const c = yield* greetIn(data);
+      c.send({ _tag: "stop" });
+      expect(yield* Fiber.join(daemon.fiber)).toBe(0);
+    }),
 );
 
 // ARCHITECTURE.md, Security: only the renderer's own page, reaching a

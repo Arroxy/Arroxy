@@ -324,8 +324,9 @@ const heldFull = (folder: string, at: Micros, need: number, free: number): Folde
 export interface HostMachine {
   readonly sql: SqlClient.SqlClient; // for `host_processes`
   readonly tools?: ToolsConfig;
-  // The route set for every site, which Host's own downloads go out on.
-  readonly route: Effect.Effect<Route, unknown>;
+  // The route a request to a URL goes out on (settings.ts), Host's own
+  // downloads' included.
+  readonly routeTo: (url: string) => Effect.Effect<Route, unknown>;
   // Whether a ready step is held on `tool:<tool>` (the Dispatcher's count).
   readonly wanted: (tool: ToolName) => Effect.Effect<boolean>;
   // The core's stamp time (clock.ts), which Try now's `tryAt` is read on.
@@ -921,7 +922,7 @@ export const makeHost = (
   // Whether each route answers, for Sites' attempts and Host's own
   // downloads alike.
   const routes = makeRoutes(onKey, options.hostAnswers, options.linkHostMissing);
-  const route = machine === undefined ? undefined : currentRoute(routes, machine.route);
+  const route = machine === undefined ? undefined : currentRoute(routes, machine.routeTo);
   const setups: Array<SetupLine> = [];
   // Whether reports ask first here (consent.ts).  Without a region to
   // read, as in tests, it asks, so nothing goes out unanswered.
@@ -2546,7 +2547,11 @@ export const makeHost = (
       // A build that ships no tools still updates: the feed goes out on
       // agents of Host's own, which the tools share when there are some.
       const agents =
-        tools?.agents ?? (yield* Effect.acquireRelease(Effect.sync(makeAgents), (a) => a.close));
+        tools?.agents ??
+        (yield* Effect.acquireRelease(
+          Effect.sync(() => makeAgents(route.to)),
+          (a) => a.close,
+        ));
       if (machine.update !== undefined)
         yield* Effect.forkScoped(
           machine.update.watch({

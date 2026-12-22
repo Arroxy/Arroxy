@@ -2527,7 +2527,7 @@ export type Started =
 // so a change applies from each step's next attempt.
 export interface SitesSettings {
   // The route a request to `link` goes out on (settings.ts, `routeTo`).
-  readonly routeTo: (link?: string) => Effect.Effect<Route, unknown>;
+  readonly routeTo: (link: string) => Effect.Effect<Route, unknown>;
   readonly gentle: Effect.Effect<Gentle, unknown>; // what the user set, else what it ships as
   readonly connections: Effect.Effect<number | undefined, unknown>; // unset: each tool's own
   // The user's own key for a site (`site_key.<site>`), never served or logged;
@@ -5582,7 +5582,6 @@ export const makeSites = Effect.fn(function* (deps: {
       readonly tryAt: Micros | undefined;
       readonly folder?: string;
       readonly released?: Effect.Effect<void>;
-      readonly picked?: Route;
       readonly who?: Who;
       readonly inFiber?: F;
       // The task has an origin: a list's walk added it.
@@ -5591,8 +5590,6 @@ export const makeSites = Effect.fn(function* (deps: {
       // whatever Gentle says, and past the site's request cap
       // (`mayPassAsWaitedOn`).
       readonly lookUp?: true;
-      // The link the attempt goes to, which the manifest may refuse.
-      readonly link?: string;
       // Takes no slot and no share of the speed limit: a playback, which
       // plays in real time (ARCHITECTURE.md, Site pages).
       readonly noSlot?: true;
@@ -5609,11 +5606,17 @@ export const makeSites = Effect.fn(function* (deps: {
       // How the ladder starts over at the top of `who`'s order once the
       // step switches identity; absent, the switch tries the same downloader.
       readonly restart?: (who: Who) => Effect.Effect<Effect.Effect<Next<A>>>;
-    } & ([R] extends [A]
-      ? { readonly goesOn?: (value: R) => GoesOn<A> | undefined }
-      : { readonly goesOn: (value: R) => GoesOn<A> }),
+      // `link`: where the attempt goes, which the manifest may refuse; its
+      // route is the link's unless `picked`.
+    } & (
+      | { readonly link: string; readonly picked?: undefined }
+      | { readonly picked: Route; readonly link?: string }
+    ) &
+      ([R] extends [A]
+        ? { readonly goesOn?: (value: R) => GoesOn<A> | undefined }
+        : { readonly goesOn: (value: R) => GoesOn<A> }),
   ): Effect.Effect<F extends true ? Started | InFiber : Started> => {
-    const { tryAt, folder, picked, who } = opts;
+    const { tryAt, folder, who } = opts;
     const released = opts.released ?? Effect.void;
     const id = stepId(step);
     // Every end the step reports goes through here, from its fiber or
@@ -5654,7 +5657,10 @@ export const makeSites = Effect.fn(function* (deps: {
           return { _tag: "ended" } as const;
         }
         const at = yield* now;
-        const route = picked ?? (yield* settings.routeTo(opts.link).pipe(Effect.orDie));
+        const route =
+          opts.picked === undefined
+            ? yield* settings.routeTo(opts.link).pipe(Effect.orDie)
+            : opts.picked;
         if (!runner.routes.includes(routeKind(route))) {
           yield* ended({
             _tag: "failed",
@@ -6786,16 +6792,19 @@ export const makeSites = Effect.fn(function* (deps: {
   // cooldown, as every page read goes: its value, or the problem that
   // stopped it.  An empty answer the site didn't mark backs off that read
   // alone, once.  `wanted`, asked while the read waits for its turn: false
-  // sends nothing, spends no start, and answers `stale`.
+  // sends nothing, spends no start, and answers `stale`.  `link`: the
+  // address the read asks, whose route all its requests go out on, as a
+  // step's do.
   const readPaced = <A>(
     site: string,
+    link: string,
     read: (http: HttpClient.HttpClient) => Effect.Effect<A, PageFailure>,
     wanted: () => boolean = () => true,
   ): Effect.Effect<
     { readonly ok: A } | { readonly problem: PageProblem } | { readonly stale: true }
   > =>
     Effect.gen(function* () {
-      const route = yield* settings.routeTo().pipe(Effect.orDie);
+      const route = yield* settings.routeTo(link).pipe(Effect.orDie);
       const a: Attempt = { site, route: routeKey(route), identity: "anonymous", request: "page" };
       const gated = Effect.gen(function* () {
         const at = yield* now;
@@ -6896,7 +6905,9 @@ export const makeSites = Effect.fn(function* (deps: {
       const at0 = yield* now;
       const kept = pagesKept.get(key);
       if (kept !== undefined && kept.until > at0) return kept.answer;
-      const went = yield* readPaced(site, (http) => reading.read(canonical, token, http));
+      const went = yield* readPaced(site, canonical, (http) =>
+        reading.read(canonical, token, http),
+      );
       if ("stale" in went) return yield* Effect.die("a page read is always wanted");
       if ("problem" in went)
         return { _tag: "problem", kind, canonical, problem: went.problem } as const;
@@ -6958,7 +6969,7 @@ export const makeSites = Effect.fn(function* (deps: {
       const key = `${place}\0${after ?? ""}`;
       const kept = commentsKept.get(key);
       if (kept !== undefined && kept.until > (yield* now)) return kept.answer;
-      const went = yield* readPaced(site, (http) =>
+      const went = yield* readPaced(site, canonical, (http) =>
         reading.comments(canonical, sort, given?.token, http),
       );
       if ("stale" in went) return yield* Effect.die("a comments read is always wanted");
@@ -7006,6 +7017,7 @@ export const makeSites = Effect.fn(function* (deps: {
       if (kept !== undefined && kept.until > (yield* now)) return kept.answer;
       const went = yield* readPaced(
         site,
+        reading.suggestionsFrom,
         (http) => reading.suggestions(typed, http),
         () => newestAsk.get(site) === mine,
       );
@@ -7979,7 +7991,7 @@ export const makeSites = Effect.fn(function* (deps: {
               const hold = outage(e.hold, yield* now);
               return yield* hold === undefined ? none("unreachable") : end({ _tag: "hold", hold });
             }),
-          { extra, tryAt },
+          { extra, tryAt, picked: yield* settings.routeTo(base).pipe(Effect.orDie) },
         );
         if (started._tag !== "hold") return started;
         const hold = outage(started.hold, at);

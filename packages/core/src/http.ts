@@ -1,39 +1,91 @@
 // Host's own HTTP requests, such as the tools manifest, a tool's archive and
 // Arroxy's update feed, on the route the user set for every site: one
 // agent per route, following redirects, since release assets are served
-// from another host.
+// from another host, which may have another route.
 
 import Undici from "@effect/platform-node/Undici";
 import { Effect, Stream } from "effect";
 import { dataFolderFiles as files } from "./files.ts";
-import { dispatcherFor, routeKey } from "./routes.ts";
+import { type CurrentRoute, dispatcherFor, routeKey } from "./routes.ts";
 import type { Route } from "./settings.ts";
 
 export type Agents = ReturnType<typeof makeAgents>;
 
-/** A pool of agents, one per route, until `close`. */
-export const makeAgents = () => {
+/** Why a request got no answer; `answered`: something did answer, if only to refuse. */
+export interface RequestFailure {
+  readonly reason: string;
+  readonly answered: boolean;
+}
+
+// A request's error that says nothing answered: the name didn't resolve,
+// the network or host can't be reached, nothing listens, or the connection
+// timed out.  Any other, such as a certificate a proxy swapped, is no sign
+// of being offline.
+const NO_ANSWER =
+  /\b(ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|ECONNREFUSED|ETIMEDOUT|UND_ERR_CONNECT_TIMEOUT)\b|ConnectTimeoutError/;
+
+// The most redirects one request follows; the answer to the last is the
+// request's, whatever it is.
+const REDIRECTS = 5;
+const REDIRECTED: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]);
+
+/**
+ * A pool of agents, one per route, until `close`.  `request` is a GET whose
+ * every hop, a redirect's too, goes out on the route `to` gives its URL, and
+ * fails while `to` gives none.  Its headers go to every host a redirect
+ * leads to, so they never carry a credential.
+ */
+export const makeAgents = (to: CurrentRoute["to"]) => {
   const agents = new Map<string, Undici.Dispatcher>();
   const agentFor = (route: Route) => {
     const key = routeKey(route);
     let a = agents.get(key);
     if (a === undefined) {
-      a = dispatcherFor(route).compose(Undici.interceptors.redirect({ maxRedirections: 5 }));
+      a = dispatcherFor(route);
       agents.set(key, a);
     }
     return a;
   };
+  const ask = (route: Route, url: string, headers: Record<string, string>) =>
+    Effect.tryPromise({
+      try: (signal) => Undici.request(url, { dispatcher: agentFor(route), signal, headers }),
+      // With its code, which an error for several addresses tried in
+      // turn (`AggregateError`) carries only there.
+      catch: (e): RequestFailure => {
+        const code = (e as { readonly code?: unknown } | null)?.code;
+        const text = String(e);
+        const reason =
+          typeof code === "string" && !text.includes(code) ? `${text} (${code})` : text;
+        return { reason, answered: !NO_ANSWER.test(reason) };
+      },
+    });
   return {
-    request: (route: Route, url: string, headers: Record<string, string> = {}) =>
-      Effect.tryPromise({
-        try: (signal) => Undici.request(url, { dispatcher: agentFor(route), signal, headers }),
-        // With its code, which an error for several addresses tried in
-        // turn (`AggregateError`) carries only there.
-        catch: (e) => {
-          const code = (e as { readonly code?: unknown } | null)?.code;
-          const text = String(e);
-          return typeof code === "string" && !text.includes(code) ? `${text} (${code})` : text;
-        },
+    request: (url: string, headers: Record<string, string> = {}) =>
+      Effect.gen(function* () {
+        let at = url;
+        for (let hops = 0; ; hops++) {
+          const route = yield* to(at);
+          if (route === undefined)
+            return yield* Effect.fail<RequestFailure>({ reason: "no route", answered: false });
+          const res = yield* ask(route, at, headers);
+          const next = res.headers["location"];
+          if (
+            !REDIRECTED.has(res.statusCode) ||
+            typeof next !== "string" ||
+            next === "" ||
+            hops === REDIRECTS
+          )
+            return res;
+          yield* Effect.promise((signal) =>
+            res.body.dump({ limit: 128 * 1024, signal }).catch(() => undefined),
+          );
+          if (!URL.canParse(next, at))
+            return yield* Effect.fail<RequestFailure>({
+              reason: `a redirect to no address: ${next}`,
+              answered: true,
+            });
+          at = new URL(next, at).href;
+        }
       }),
     close: Effect.promise(async () => {
       const all = [...agents.values()];

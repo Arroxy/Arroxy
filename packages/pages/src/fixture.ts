@@ -178,6 +178,7 @@ export const fixturePages: Reader = {
         unknown: [],
       } satisfies CommentsRead;
     }),
+  suggestionsFrom: at("/"),
   suggestions: (words) => Effect.succeed([" one", " two", " three"].map((w) => `${words}${w}`)),
   read: (canonical, token) =>
     Effect.gen(function* () {

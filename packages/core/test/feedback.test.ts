@@ -14,7 +14,8 @@ import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { openDatabase } from "../src/db.ts";
 import { type FeedbackBody, makeFeedback } from "../src/feedback.ts";
-import { currentRoute, makeRoutes } from "../src/routes.ts";
+import { makeRoutes } from "../src/routes.ts";
+import { LOOPBACK, servedRoute } from "./served-route.ts";
 
 const shot = (name: string) =>
   new Uint8Array(fs.readFileSync(new URL(`./fixtures/webp/${name}.webp`, import.meta.url)));
@@ -65,8 +66,9 @@ const intake = Effect.gen(function* () {
   return i;
 });
 
-const direct = currentRoute(
+const direct = servedRoute(
   makeRoutes(() => Effect.void),
+  LOOPBACK,
   Effect.succeed({ _tag: "direct" } as const),
 );
 

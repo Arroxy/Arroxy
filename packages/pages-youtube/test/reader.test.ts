@@ -511,15 +511,14 @@ it.effect("the search box's suggestions are the site's words for what was typed,
   Effect.gen(function* () {
     const fixture = load("suggest");
     const sent: Array<Sent> = [];
-    const got = yield* youtubeReader("US").suggestions(
-      fixture.words!,
-      fixtureHttp(fixture, { sent }),
-    );
+    const reader = youtubeReader("US");
+    const got = yield* reader.suggestions(fixture.words!, fixtureHttp(fixture, { sent }));
     expect(got.slice(0, 3)).toEqual(["veritasium stealth", "veritasium f117", "veritasium radar"]);
     expect(got).toContain("veritasium українською");
-    // Anonymous, as every read: no cookie reaches the site.
-    expect(sent.map((s) => [s.path, s.headers["cookie"]])).toEqual([
-      ["/complete/search", undefined],
+    // Anonymous, as every read: no cookie reaches the site.  Asked at the
+    // address the reader names, whose route Sites sends it on.
+    expect(sent.map((s) => [s.origin, s.path, s.headers["cookie"]])).toEqual([
+      [reader.suggestionsFrom, "/complete/search", undefined],
     ]);
   }),
 );

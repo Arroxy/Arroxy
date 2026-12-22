@@ -83,7 +83,12 @@ describe.each(releases)("the database saved from %s", (version) => {
       }
       return true;
     });
-    const daemon = Effect.runFork(runDaemon(data, undefined, { toolSearch: false }));
+    const daemon = Effect.runFork(
+      runDaemon(data, undefined, {
+        toolSearch: false,
+        systemProxy: () => Promise.resolve({ _tag: "none" }),
+      }),
+    );
     const d = () => readDiscovery(data)!;
     let client: Awaited<ReturnType<typeof greet>> | undefined;
     try {

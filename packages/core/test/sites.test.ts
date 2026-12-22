@@ -273,6 +273,8 @@ const setupWith = (
     const onKey = (k: string) => Effect.sync(() => void keys.push(k));
     const set: {
       route: Route;
+      // The route to one address, where it isn't `route`.
+      routeOf?: (link: string) => Route | undefined;
       gentle: Gentle;
       connections?: number;
       siteKeys: Record<string, string>;
@@ -294,7 +296,7 @@ const setupWith = (
       next?: { readonly entered: Deferred.Deferred<void>; readonly go: Deferred.Deferred<void> };
     } = {};
     const settings = {
-      routeTo: () => Effect.sync(() => set.route),
+      routeTo: (link: string) => Effect.sync(() => set.routeOf?.(link) ?? set.route),
       gentle: Effect.suspend(() => {
         const p = pause.next;
         if (p === undefined) return Effect.succeed(set.gentle);
@@ -2215,6 +2217,21 @@ it.effect(
           hold: { code: "no_answer", params: { site: "fixture" }, until: 15 * 60 * S },
         },
       });
+    }),
+);
+
+it.effect(
+  "a video's segments are asked for on the route to SponsorBlock's own address, while the proxy of every other is down",
+  () =>
+    Effect.gen(function* () {
+      const { sites, set, step, onEnd, end } = yield* setup;
+      const api = yield* proxiedSite;
+      set.route = { _tag: "proxy", url: "", computer: true };
+      set.routeOf = (link) => (new URL(link).host === "fixture.test" ? api.route : undefined);
+      api.answers.push({ status: 200, body: [] });
+      yield* sites.segments(step("v", "fetch"), video, categories, onEnd("v"));
+      expect(yield* end).toMatchObject({ task: "v", e: { _tag: "done" } });
+      expect(api.asked).toHaveLength(1);
     }),
 );
 
@@ -5740,6 +5757,7 @@ const pagesBy = (
         log.comments.push(token);
         return more.comments?.(token) ?? Effect.die("no comments here");
       }),
+    suggestionsFrom: "https://suggest.example/",
     suggestions: (words) =>
       Effect.suspend(() => {
         log.suggestions.push(words);
@@ -5816,6 +5834,37 @@ it.effect(
         _tag: "problem",
         problem: { _tag: "comments_off" },
       });
+    }),
+);
+
+it.effect(
+  "a page and its comments are read on the route to the page, and suggestions on the route to the address that gives them, while the proxy of every other address is down",
+  () =>
+    Effect.gen(function* () {
+      const { reader } = pagesBy(() => Effect.succeed(pageRead()), {
+        comments: () => Effect.succeed({ comments: [aComment], unread: 0, unknown: [] }),
+        suggestions: () => Effect.succeed(["a one"]),
+      });
+      const { sites, set } = yield* inPages(reader);
+      // An address no request can go out on, which is down from the first.
+      set.route = { _tag: "proxy", url: "", computer: true };
+      const asks = {
+        page: () => sites.page("https://www.youtube.com/@some/videos"),
+        comments: () => sites.comments(pageVideo, "top"),
+        suggestions: () => sites.suggestions("youtube", "a"),
+      };
+      for (const ask of Object.values(asks))
+        expect(yield* ask()).toMatchObject({
+          _tag: "problem",
+          problem: { _tag: "held", hold: { code: "system_proxy_down" } },
+        });
+      const own = ["https://www.youtube.com/@some/videos", pageVideo, reader.suggestionsFrom];
+      set.routeOf = (link) => (own.includes(link) ? { _tag: "direct" } : undefined);
+      for (const [answer, ask] of Object.entries(asks)) {
+        expect(yield* ask()).toMatchObject({ _tag: answer });
+        // Past the site's spacing between reads.
+        yield* TestClock.adjust("1 second");
+      }
     }),
 );
 

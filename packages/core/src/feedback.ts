@@ -112,8 +112,9 @@ export const makeFeedback = (
     ms: number,
   ) =>
     Effect.gen(function* () {
-      if ((yield* deps.route.gate(yield* now)) !== undefined) return yield* Effect.fail("held");
-      const route = yield* deps.route.current;
+      if ((yield* deps.route.gate([url], yield* now)) !== undefined)
+        return yield* Effect.fail("held");
+      const route = yield* deps.route.to(url);
       if (route === undefined) return yield* Effect.fail("held");
       return yield* Effect.tryPromise(async (signal) => {
         const dispatcher = dispatcherFor(route);

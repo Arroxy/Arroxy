@@ -323,12 +323,12 @@ export const makeReports = (config: ReportsConfig, deps: ReportsDeps) => {
   // so Quit ends it with the rest.
   let scope: Scope.Scope | undefined;
 
-  // One GET on the current route; whether the collector answered 2xx.
+  // One GET on the route to it; whether the collector answered 2xx.
   // Never fails: a report can't break what it reports on.
   const send = (query: string): Effect.Effect<boolean> =>
     Effect.gen(function* () {
-      if ((yield* deps.route.gate(yield* now)) !== undefined) return false;
-      const route = yield* deps.route.current;
+      if ((yield* deps.route.gate([config.url], yield* now)) !== undefined) return false;
+      const route = yield* deps.route.to(config.url);
       if (route === undefined) return false;
       return yield* Effect.tryPromise(async (signal) => {
         const url = new URL(config.url);

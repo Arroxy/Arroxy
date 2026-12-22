@@ -45,7 +45,6 @@ import { canReplaceFile, FLATPAK_ID, type Install } from "@arroxy/os/installKind
 import { english } from "./english.ts";
 import { DOWNLOAD_LINK, RELEASE_FEEDS } from "./feeds.ts";
 import type { CurrentRoute } from "./routes.ts";
-import type { Route } from "./settings.ts";
 import {
   dataFolderFiles as files,
   type FileStat,
@@ -593,34 +592,30 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
             total = w.file.size;
           }
           const at = yield* now;
-          const held = yield* d.route.gate(at);
+          const held = yield* d.route.gate([w.url], at);
           if (held !== undefined) {
             yield* set(version, { phase: "downloading", done, total, hold: held });
             yield* heldUntil(held, at);
             continue;
           }
-          const route = yield* d.route.current;
           let shown = Math.floor((done * 100) / total);
-          const tried =
-            route === undefined
-              ? ({ _tag: "network", reason: "no route" } as const)
-              : yield* Effect.flip(
-                  fetchFile(
-                    (url, headers) => d.agents.request(route, url, headers),
-                    { url: w.url, size: total, sha512: w.file.sha512 } satisfies Wanted,
-                    partial,
-                    {
-                      progress: (have) => {
-                        done = have;
-                        const pct = Math.floor((have * 100) / total);
-                        if (pct === shown) return Effect.void;
-                        shown = pct;
-                        return set(version, { phase: "downloading", done, total });
-                      },
-                      limit: d.limit,
-                    },
-                  ).pipe(Effect.as(undefined)),
-                ).pipe(Effect.orElseSucceed(() => undefined));
+          const tried = yield* Effect.flip(
+            fetchFile(
+              (url, headers) => Effect.mapError(d.agents.request(url, headers), (f) => f.reason),
+              { url: w.url, size: total, sha512: w.file.sha512 } satisfies Wanted,
+              partial,
+              {
+                progress: (have) => {
+                  done = have;
+                  const pct = Math.floor((have * 100) / total);
+                  if (pct === shown) return Effect.void;
+                  shown = pct;
+                  return set(version, { phase: "downloading", done, total });
+                },
+                limit: d.limit,
+              },
+            ).pipe(Effect.as(undefined)),
+          ).pipe(Effect.orElseSucceed(() => undefined));
           if (tried === undefined) {
             const unmoved = yield* Effect.flip(
               files.rename(partial, final).pipe(Effect.as(undefined)),
@@ -631,7 +626,7 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
             return yield* ready(version, final, w.file, kept);
           }
           const later = yield* now;
-          const down = yield* d.route.downAfter(later);
+          const down = yield* d.route.downAfter([w.url], later);
           if (down !== undefined) {
             yield* set(version, { phase: "downloading", done, total, hold: down });
             yield* heldUntil(down, later);
@@ -663,11 +658,10 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
         }
       });
 
-    // The first of the feeds, on `route`, to list a version and this OS's
-    // file.  Each look logs one line: the feed that answered, if one did,
+    // The first of the feeds to list a version and this OS's file.  Each look logs one line: the feed that answered, if one did,
     // and each feed before it with why it was passed over, so a user's log
     // shows which feed an offer came from and why a fallback was read.
-    const firstAnswer = (deps: WatchDeps, route: Route) =>
+    const firstAnswer = (deps: WatchDeps) =>
       Effect.gen(function* () {
         const passed: Array<string> = [];
         // A feed that answered with nothing for this computer still says
@@ -679,7 +673,10 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
           );
         for (const url of feeds) {
           const body = yield* Effect.result(
-            Effect.flatMap(deps.agents.request(route, url), (res) => readBody(res, FEED_LIMIT)),
+            Effect.flatMap(
+              Effect.mapError(deps.agents.request(url), (f) => f.reason),
+              (res) => readBody(res, FEED_LIMIT),
+            ),
           );
           if (body._tag === "Failure") {
             passed.push(`${url}: ${body.failure}`);
@@ -712,10 +709,9 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
     const check = (deps: WatchDeps) =>
       Effect.gen(function* () {
         const at = yield* now;
-        const held = yield* deps.route.gate(at);
+        const held = yield* deps.route.gate(feeds, at);
         if (held !== undefined) return untilMicros(held.until, at);
-        const route = yield* deps.route.current;
-        const answer = route === undefined ? undefined : yield* firstAnswer(deps, route);
+        const answer = yield* firstAnswer(deps);
         // `took` may wait on the route's probe, which a route change cuts
         // short: until it ends, the look isn't finished.
         const after = yield* took(deps, answer);
@@ -733,7 +729,7 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
       Effect.gen(function* () {
         if (answer === undefined) {
           const later = yield* now;
-          const down = yield* deps.route.downAfter(later);
+          const down = yield* deps.route.downAfter(feeds, later);
           return down === undefined
             ? Duration.fromInputUnsafe(AFTER_FAILURE)
             : untilMicros(down.until, later);

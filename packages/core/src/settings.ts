@@ -311,9 +311,9 @@ const computerShown = (p: ComputerProxy) =>
       ? { _tag: "proxy" as const, url: p.url.replace(/^([a-z][a-z0-9+.-]*:\/\/)?[^@/]*@/i, "$1") }
       : { _tag: p._tag === "none" ? ("direct" as const) : p._tag };
 // A link's host, none where it isn't a link.
-const hostOf = (link: string | undefined) => {
+const hostOf = (link: string) => {
   try {
-    return link === undefined ? undefined : new URL(link).hostname;
+    return new URL(link).hostname;
   } catch {
     return undefined;
   }
@@ -953,7 +953,7 @@ export const makeSettings = (
       ),
     ).pipe(Effect.orElseSucceed(() => undefined)),
   );
-  const routeTo = (link?: string): Effect.Effect<Route, unknown> =>
+  const routeTo = (link: string): Effect.Effect<Route, unknown> =>
     Effect.flatMap(routeSetting(), (r) =>
       r._tag !== "system"
         ? Effect.succeed(r)
@@ -3232,9 +3232,8 @@ export const makeSettings = (
       }).pipe(Effect.orDie),
     // The settings this core acts on.
     read,
-    // The route a request goes out on now; to `link`, when it is known, so a
-    // host this computer's proxy goes around goes directly.
-    route: routeTo(),
+    // The route a request to `link` goes out on now, so a host this
+    // computer sends around its proxy goes directly.
     routeTo,
     gentle: Effect.map(read("gentle"), (r) => (r.value ?? shippedSettings["gentle"]) as Gentle),
     connections: Effect.map(read("connections"), (r) => r.value as number | undefined),

@@ -19,6 +19,7 @@ import type {
 import { parseYoutubeLink } from "@arroxy/youtube-links/links";
 import { Effect, Stream } from "effect";
 import { HttpClientRequest, type HttpClient, type HttpClientError } from "effect/http";
+import { Constants } from "youtubei.js";
 import { decodeFilters, encodeFilters } from "./filters.ts";
 import { Empty, Gone, isTab, reads, type Ids, type Tab } from "./read.ts";
 import { LIBRARY_VERSION, makeSession } from "./session.ts";
@@ -236,6 +237,7 @@ export const youtubeReader = (region: string): Reader => {
       through(http, token !== undefined, (yt) => readOf(yt, canonical, token, ids)),
     comments: (canonical, sort, token, http) =>
       through(http, token !== undefined, (yt) => commentsOf(yt, canonical, sort, token)),
+    suggestionsFrom: Constants.URLS.YT_SUGGESTIONS,
     suggestions: (words, http) => through(http, false, (yt) => yt.getSearchSuggestions(words)),
   };
 };

@@ -333,13 +333,34 @@ export const makeRoutes = (
 };
 export type Routes = ReturnType<typeof makeRoutes>;
 
-// The route Host's own downloads go out on, the route setting's current
-// one, with its liveness: what a request of Host's own reads, with no
-// route of its own to name.  A route setting that can't be read is none.
-export const currentRoute = (routes: Routes, setting: Effect.Effect<Route, unknown>) => {
-  const current = Effect.orElseSucceed(setting, () => undefined);
-  const on = (f: (route: Route, at: Micros) => Effect.Effect<Hold | undefined>) => (at: Micros) =>
-    Effect.flatMap(current, (r) => (r === undefined ? Effect.succeed(undefined) : f(r, at)));
-  return { current, gate: on(routes.gate), downAfter: on(routes.downAfter) };
+/**
+ * The route each of Host's own requests goes out on, by the URL it asks, as
+ * `routeTo` (settings.ts) says, with its liveness.  `to` answers none while
+ * the route setting can't be read.  `gate` and `downAfter` take the URLs a
+ * piece of work may ask, any of which will do, such as the feeds: they hold
+ * it only while the route to every one of them is down, so a host this
+ * computer sends around its proxy is asked while the proxy is down.  A
+ * redirect to a host whose route is down is a request that failed, held by
+ * neither: only the URLs given are known before it is asked.
+ */
+export const currentRoute = (
+  routes: Routes,
+  routeTo: (url: string) => Effect.Effect<Route, unknown>,
+) => {
+  const to = (url: string) => Effect.orElseSucceed(routeTo(url), () => undefined);
+  const all =
+    (f: (route: Route, at: Micros) => Effect.Effect<Hold | undefined>) =>
+    (urls: ReadonlyArray<string>, at: Micros) =>
+      Effect.gen(function* () {
+        let first: Hold | undefined;
+        for (const url of urls) {
+          const route = yield* to(url);
+          const hold = route === undefined ? undefined : yield* f(route, at);
+          if (hold === undefined) return undefined;
+          first ??= hold;
+        }
+        return first;
+      });
+  return { to, gate: all(routes.gate), downAfter: all(routes.downAfter) };
 };
 export type CurrentRoute = ReturnType<typeof currentRoute>;

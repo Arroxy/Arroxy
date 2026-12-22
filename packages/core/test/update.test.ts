@@ -11,7 +11,8 @@ import { afterEach, expect, it } from "@effect/vitest";
 import { Clock, Deferred, type Duration, Effect, Exit, Logger, Queue, Ref } from "effect";
 import { TestClock } from "effect/testing";
 import { makeAgents } from "../src/http.ts";
-import { currentRoute, makeRoutes } from "../src/routes.ts";
+import { makeRoutes } from "../src/routes.ts";
+import { LOOPBACK, servedRoute } from "./served-route.ts";
 import type { Install } from "@arroxy/os/installKind";
 import type { Route } from "../src/settings.ts";
 import {
@@ -149,11 +150,12 @@ const checking = (o: {
     // until a route change cuts the look short, as a dead proxy's does.
     let probesWait = false;
     const probing = yield* Queue.unbounded<void>();
-    const route = currentRoute(
+    const route = servedRoute(
       makeRoutes(() => Effect.void),
+      LOOPBACK,
       Effect.succeed({ _tag: "direct" }),
     );
-    const agents = makeAgents();
+    const agents = makeAgents(route.to);
     yield* Effect.addFinalizer(() => agents.close);
     const check = yield* makeUpdateCheck({
       file,
@@ -175,10 +177,10 @@ const checking = (o: {
       check.watch({
         route: {
           ...route,
-          downAfter: (at) =>
+          downAfter: (urls, at) =>
             probesWait
               ? Effect.andThen(Queue.offer(probing, undefined), Effect.never)
-              : route.downAfter(at),
+              : route.downAfter(urls, at),
         },
         agents,
         onChange: Effect.andThen(
@@ -542,8 +544,6 @@ const downloading = (o: {
         },
       };
     };
-    const agents = makeAgents();
-    yield* Effect.addFinalizer(() => agents.close);
     let slow = false;
     // Each look at GitHub's feed, from the first slow one.
     const slowAsks = yield* Queue.unbounded<void>();
@@ -562,22 +562,26 @@ const downloading = (o: {
           : { feeds: o.unpublished === true ? [PRIMARY] : [PRIMARY, FALLBACK] }),
         ...(o.fakeWatch === true ? { watchDir: fakeWatchDir } : {}),
       });
-      const current = currentRoute(
+      const current = servedRoute(
         makeRoutes(() => Effect.void),
+        [PRIMARY, TAGGED, FALLBACK],
         Ref.get(route),
       );
+      const agents = makeAgents(current.to);
+      yield* Effect.addFinalizer(() => agents.close);
       yield* Effect.forkScoped(
         check.watch({
           route: {
             ...current,
-            downAfter: (at) => Effect.tap(current.downAfter(at), Queue.offer(downAsked, undefined)),
+            downAfter: (urls, at) =>
+              Effect.tap(current.downAfter(urls, at), Queue.offer(downAsked, undefined)),
           },
           agents: {
             ...agents,
-            request: (r, url, headers) =>
+            request: (url, headers) =>
               Effect.flatMap(Clock.currentTimeMillis, (at) => {
                 askedAt.push({ url, at });
-                const asked = agents.request(r, url, headers);
+                const asked = agents.request(url, headers);
                 return slow && o.slowLook !== undefined && url === feedFile(PRIMARY)
                   ? Effect.andThen(
                       Queue.offer(slowAsks, undefined),
@@ -821,6 +825,28 @@ it.effect(
 // downgrades the offer or makes it flap.
 
 const feedFile = (feed: string) => `${feed}latest-linux.yml`;
+
+it.effect(
+  "a look no feed answered on a route that is up is made again an hour later, not at a proxy's recheck",
+  () =>
+    Effect.gen(function* () {
+      const d = yield* downloading({ primary: "down", fallback: "down" });
+      yield* d.make;
+      yield* d.downAsked;
+      // Ten minutes at a time, a turn apart, until the next look failed too.
+      yield* Effect.raceFirst(
+        d.downAsked,
+        Effect.forever(
+          Effect.andThen(
+            Effect.promise(() => new Promise<void>((r) => setImmediate(r))),
+            TestClock.adjust("10 minutes"),
+          ),
+        ),
+      );
+      const [first, next] = d.askedAt.filter((a) => a.url === feedFile(PRIMARY));
+      expect(next!.at - first!.at).toBeGreaterThanOrEqual(60 * 60 * 1000);
+    }).pipe(Effect.scoped),
+);
 
 // The primary offered a release whose copy is ready, then can't be
 // reached, and the fallback still lists an older one.

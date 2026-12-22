@@ -788,6 +788,24 @@ it.effect(
 const clash: ComputerProxy = { _tag: "proxy", url: "http://127.0.0.1:7890", bypass: [] };
 const viaClash = { _tag: "proxy", url: "http://127.0.0.1:7890", computer: true };
 
+// ARCHITECTURE.md: a route per request, directly for a host the OS sends
+// around the proxy.
+it.effect(
+  "while the route follows this computer, a link to loopback or to a host on its bypass list goes directly, and any other through its proxy; a proxy the user typed takes them all",
+  () =>
+    Effect.gen(function* () {
+      const { settings, one } = yield* setupOn("other", undefined, undefined, {
+        proxy: { ...clash, bypass: ["corp.example", ".lan"] },
+      });
+      const around = ["http://127.0.0.1:8080/feed", "https://corp.example/x", "http://nas.lan/x"];
+      for (const link of around) expect(yield* settings.routeTo(link)).toEqual({ _tag: "direct" });
+      expect(yield* settings.routeTo("https://github.com/x")).toEqual(viaClash);
+      const typed = { _tag: "proxy", url: "http://10.0.0.2:3128" } as const;
+      yield* one([{ ref: { _tag: "setting", key: "route" }, patch: { value: typed } }]);
+      for (const link of around) expect(yield* settings.routeTo(link)).toEqual(typed);
+    }),
+);
+
 // A proxy address the core's own requests or the tools can't go out on
 // would hold every download: saving it is refused, saying why and which
 // forms work, while every form yt-dlp takes and Arroxy can use is kept as
@@ -823,7 +841,7 @@ it.effect(
             },
           ],
         });
-      expect(yield* settings.route).toEqual({ _tag: "direct" });
+      expect(yield* settings.routeTo("https://example.com/")).toEqual({ _tag: "direct" });
       for (const url of [
         "127.0.0.1:8080",
         "localhost:3128",
@@ -837,7 +855,7 @@ it.effect(
           _tag: "done",
           results: [{ outcome: "changed" }],
         });
-        expect(yield* settings.route).toEqual({ _tag: "proxy", url });
+        expect(yield* settings.routeTo("https://example.com/")).toEqual({ _tag: "proxy", url });
       }
     }),
 );
@@ -860,11 +878,11 @@ it.effect(
           ),
         routeChanged: Effect.sync(() => void woken.n++),
       });
-      expect(yield* settings.route).toEqual(viaClash);
+      expect(yield* settings.routeTo("https://example.com/")).toEqual(viaClash);
       const from = hub.current();
       os.proxy = { _tag: "none" };
       clock = (clock + FRESH) as Micros;
-      expect(yield* settings.route).toEqual({ _tag: "direct" });
+      expect(yield* settings.routeTo("https://example.com/")).toEqual({ _tag: "direct" });
       // The read's own fiber tells them, once it has answered.
       yield* Effect.yieldNow;
       const told = yield* Stream.runCollect(Stream.take((yield* hub.since(from))!, 1));

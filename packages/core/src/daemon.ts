@@ -84,7 +84,7 @@ import { makeStampClock } from "./clock.ts";
 import { machineEnv, makeTasks, type Session } from "./tasks.ts";
 import { now, rfc3339 } from "./time.ts";
 import { cachedComputerProxy } from "./computerProxy.ts";
-import { inAccountHome, readSystemProxy } from "@arroxy/os/systemProxy";
+import { inAccountHome, readSystemProxy, type SystemProxy } from "@arroxy/os/systemProxy";
 import { installChannel } from "./reports.ts";
 import { installUpdateFile, makeUpdateCheck } from "./update.ts";
 import type { Dispatcher } from "./dispatcher.ts";
@@ -232,6 +232,8 @@ export const runDaemon = (
     // For a test's daemon: `false` looks for none of the user's own
     // tools, a search looks only where it says (Host's `search`).
     readonly toolSearch?: HostMachine["search"];
+    // A test's daemon: this computer's proxy, in place of what the OS says.
+    readonly systemProxy?: () => Promise<SystemProxy>;
     // A dev or test core: Arroxy's fixture site is one of its sites
     // (`siteRules`), as the black-box suite and the dev scenarios run it.
     readonly fixtureSite?: boolean;
@@ -269,6 +271,7 @@ export const runDaemon = (
       install: given,
       signed,
       toolSearch,
+      systemProxy = inAccountHome() ? readSystemProxy : undefined,
       fixtureSite,
       allAreas,
       oldArroxy,
@@ -590,9 +593,9 @@ export const runDaemon = (
       const settings = makeSettings(sql, hub, {
         // A dev or test core, under a home of its own, follows no proxy of
         // the computer's.
-        ...(inAccountHome()
-          ? { computerProxy: (changed) => cachedComputerProxy(readSystemProxy, now, changed) }
-          : {}),
+        ...(systemProxy === undefined
+          ? {}
+          : { computerProxy: (changed) => cachedComputerProxy(systemProxy, now, changed) }),
         routeChanged: Effect.suspend(() => routeChanged),
         ownToolCheck: (tool, file) => host.ownToolProblem(tool, file),
         // `~/…` as the File source reads it (below).
@@ -625,7 +628,7 @@ export const runDaemon = (
             : {
                 tools: { folder: path.join(dataFolder, "tools"), ...builtIn },
               }),
-          route: settings.route,
+          routeTo: settings.routeTo,
           update,
           wanted: (tool) => Effect.sync(() => dispatcher?.waitsOn(`tool:${tool}`) === true),
           stamp,

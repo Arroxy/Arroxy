@@ -103,7 +103,7 @@ it.effect(
             builtIn: { list, signature: sign(list, keys.privateKey) },
             publicKey: keys.publicKey,
           },
-          route: Effect.succeed({ _tag: "direct" }),
+          routeTo: () => Effect.succeed({ _tag: "direct" }),
           wanted: () => Effect.succeed(false),
           stamp: Effect.succeed(0),
           onChange: Queue.offer(changes, undefined),
@@ -206,7 +206,7 @@ it.effect(
         () => Effect.void,
         {
           sql: db.sql,
-          route: Effect.succeed({ _tag: "direct" }),
+          routeTo: () => Effect.succeed({ _tag: "direct" }),
           wanted: () => Effect.succeed(false),
           stamp: Effect.succeed(0),
           onChange: Queue.offer(changes, undefined),

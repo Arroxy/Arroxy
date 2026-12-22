@@ -208,6 +208,8 @@ export interface Reader {
     token: string | undefined,
     http: HttpClient.HttpClient,
   ) => Effect.Effect<CommentsRead, PageFailure>;
+  /** The address `suggestions` asks, on a host of its own where the site has one. */
+  readonly suggestionsFrom: string;
   /** What the site's search box suggests for `words` typed so far, best first, through `http`. */
   readonly suggestions: (
     words: string,

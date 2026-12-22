@@ -17,7 +17,8 @@ import { packTarBr } from "@arroxy/manifest/tar";
 import { openDatabase } from "../src/db.ts";
 import { makeHost } from "../src/host.ts";
 import { fixedMounts } from "./mounts.ts";
-import { currentRoute, makeRoutes } from "../src/routes.ts";
+import { makeRoutes } from "../src/routes.ts";
+import { LOOPBACK, servedRoute } from "./served-route.ts";
 import type { Route } from "../src/settings.ts";
 import { browserReader } from "../src/sites.ts";
 import {
@@ -177,8 +178,9 @@ const setup = (list: Manifest, options: { host?: string; data?: string } = {}) =
         ...more,
       },
       {
-        route: currentRoute(
+        route: servedRoute(
           makeRoutes((k) => Queue.offer(keyQueue, k)),
+          LOOPBACK,
           Effect.sync(() => route.now),
         ),
         wanted: () => Effect.succeed(want.yes),
@@ -291,6 +293,18 @@ it.effect("sets a tool up once for every caller, with progress, then answers it 
 );
 
 // Hosts are untrusted, each serving what the signed list names.
+it.effect(
+  "a list no host answers for is unreachable, with no proxy to wait for, where its hosts are asked directly",
+  () =>
+    Effect.gen(function* () {
+      // Nothing listens there.
+      const { tools } = yield* setup(listOf(5, []), {
+        host: `http://127.0.0.1:${yield* freePort}`,
+      });
+      expect(yield* tools.refreshList).toBe("unreachable");
+    }),
+);
+
 it.effect(
   "takes the next list from the hosts the list in force names, in turn, past one that serves none, a bad one, an older one or the one in force, and refuses a list only when no host serves the one in force or a newer one",
   () =>
@@ -496,7 +510,7 @@ it.effect("sets up to its end the tool a read of the browser's cookies asked for
           publicKey: keys.publicKey,
           platform: "linux-x64",
         },
-        route: Effect.succeed({ _tag: "direct" }),
+        routeTo: () => Effect.succeed({ _tag: "direct" }),
         wanted: () => Effect.succeed(false),
         stamp: Effect.succeed(0),
         onChange: Queue.offer(changes, undefined),
@@ -555,7 +569,7 @@ it.effect(
                 publicKey: keys.publicKey,
                 platform: "linux-x64",
               },
-              route: Effect.succeed({ _tag: "direct" }),
+              routeTo: () => Effect.succeed({ _tag: "direct" }),
               wanted: () => Effect.succeed(true),
               stamp: Effect.succeed(0),
             },
@@ -651,7 +665,7 @@ const ownYtdlpHost = (
           publicKey: keys.publicKey,
           platform: "linux-x64",
         },
-        route: Effect.succeed({ _tag: "direct" }),
+        routeTo: () => Effect.succeed({ _tag: "direct" }),
         wanted: () => Effect.succeed(true),
         stamp: Effect.succeed(0),
       },
@@ -1142,8 +1156,9 @@ it.effect(
       const restarted = makeTools(
         { folder, builtIn: signed(built), publicKey: keys.publicKey, platform: "linux-x64" },
         {
-          route: currentRoute(
+          route: servedRoute(
             makeRoutes(() => Effect.void),
+            LOOPBACK,
             Effect.succeed({ _tag: "direct" }),
           ),
           wanted: () => Effect.succeed(true),

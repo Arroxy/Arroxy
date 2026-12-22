@@ -512,13 +512,6 @@ const remove = (p: string) => io(Effect.suspend(() => toolOps.remove(p)));
 // A rename through Host's file service, its error such a failure.
 const move = (from: string, to: string) => Effect.mapError(files.rename(from, to), disk);
 
-// A request's error that says nothing answered: the name didn't resolve,
-// the network or host can't be reached, nothing listens, or the connection
-// timed out.  Any other, such as a certificate a proxy swapped, is no sign
-// of being offline.
-const NO_ANSWER =
-  /\b(ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|ECONNREFUSED|ETIMEDOUT|UND_ERR_CONNECT_TIMEOUT)\b|ConnectTimeoutError/;
-
 // Files missing again within this long of being set up again are blocked,
 // as antivirus quarantine does; later, they are set up once more.  And the
 // window in which `CHANGES` changes of a file fail its tool.
@@ -606,17 +599,9 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
   // Whether Host may download what no step waits for; until told, it may not.
   let unaskedAllowed = false;
 
-  const agents = makeAgents();
+  const agents = makeAgents(deps.route.to);
   const get = (url: string, headers: Record<string, string> = {}) =>
-    Effect.flatMap(deps.route.current, (route) =>
-      route === undefined
-        ? Effect.fail<Failure>({ _tag: "network", reason: "no route", answered: false })
-        : Effect.mapError(agents.request(route, url, headers), (reason): Failure => ({
-            _tag: "network",
-            reason,
-            answered: !NO_ANSWER.test(reason),
-          })),
-    );
+    Effect.mapError(agents.request(url, headers), (f): Failure => ({ _tag: "network", ...f }));
 
   // ---- What is installed.
 
@@ -981,7 +966,7 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
             // until it answers, and a setup ahead tries again once its
             // recheck is due.
             if (f._tag === "network" && !f.answered) {
-              const down = yield* deps.route.downAfter(yield* now);
+              const down = yield* deps.route.downAfter(buildSources(list, build), yield* now);
               if (down !== undefined) {
                 s.phase = idle;
                 if (down.until !== undefined)
@@ -1183,7 +1168,7 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
   const refreshList: Effect.Effect<Refreshed> = Effect.gen(function* () {
     const sources = listSources(list);
     if (sources.length === 0) return "unreachable";
-    const held = downUntil(yield* deps.route.gate(yield* now));
+    const held = downUntil(yield* deps.route.gate(sources, yield* now));
     if (held !== undefined) return held;
     let answered = false; // some host answered, if only to refuse
     let served = false; // some host served a list and its signature
@@ -1209,7 +1194,8 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
       // The list in force anywhere means nothing was refused.
       if (judged === undefined || verdict === "same") judged = verdict;
     }
-    if (!answered) return downUntil(yield* deps.route.downAfter(yield* now)) ?? "unreachable";
+    if (!answered)
+      return downUntil(yield* deps.route.downAfter(sources, yield* now)) ?? "unreachable";
     if (!served) return "unreachable";
     const why = judged ?? "signature";
     if (why !== "same")
@@ -1309,7 +1295,7 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
       if (s.phase._tag !== "running") {
         // No setup starts on a route found down: the step holds
         // `route_down`, which lifts once the route answers.
-        const down = yield* deps.route.gate(at);
+        const down = yield* deps.route.gate(buildSources(list, newest.build), at);
         if (down !== undefined) return (yield* fallback) ?? ({ _tag: "hold", hold: down } as const);
         if (have._tag === "broken") {
           const cleared = yield* clearBroken(s, tool, have, at);
