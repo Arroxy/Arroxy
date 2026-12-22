@@ -782,6 +782,10 @@
         "text": "Where files go and the quality new downloads get.",
         "note": "Line under the heading of the first-start screen about downloads."
       },
+      "quality": {
+        "text": "The quality new downloads get.",
+        "note": "Line under the heading of the first-start screen about downloads, when the folder is already chosen and the screen asks only for the quality."
+      },
       "background": {
         "text": "How Arroxy works alongside your other apps.",
         "note": "Line under the heading of the first-start screen about working in the background."
@@ -883,6 +887,10 @@
       "text": "Your settings came over. Two things your earlier Arroxy didn't have:",
       "note": "Line above two settings (notifications and opening at login) that the earlier Arroxy did not have, on the first-start screen for someone whose settings came over from it."
     },
+    "newLeadCameOne": {
+      "text": "Your settings came over. One thing your earlier Arroxy didn't have:",
+      "note": "Line above one setting (notifications) that the earlier Arroxy did not have, on the first-start screen for someone whose settings came over from it, when only this one is asked."
+    },
     "notificationsOff": {
       "text": "A notification when a download waits for your answer or a fix.",
       "note": "Hint under the notifications switch on the first-start screen, while notifications are off."
@@ -979,17 +987,13 @@
       "text": "Two things your earlier Arroxy didn't have:",
       "note": "Line above two settings (notifications and opening at login) that the earlier Arroxy did not have, on the first-start screen for someone who came from it. A report of what came over may precede it."
     },
+    "newLeadOne": {
+      "text": "One thing your earlier Arroxy didn't have:",
+      "note": "Line above one setting (notifications) that the earlier Arroxy did not have, on the first-start screen for someone who came from it, when only this one is asked."
+    },
     "reportsWhat": {
       "text": "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, how setting up its tools went, and the features you used (command line and agent apps too) and settings you changed, by name only. Our server also counts your country. Never your links, files, sign-ins or a setting's value. They show which sites broke, so they get fixed sooner. Nothing is sent until you answer, and you can answer later in Downloads.",
       "note": "Text on the first-start screen that asks whether anonymous usage reports may be sent. It says what a report holds, in the same words as the client catalog's usage_reportsHint, and that nothing is sent before the answer."
-    },
-    "allowReports": {
-      "text": "Allow usage reports",
-      "note": "Choice: anonymous usage reports may be sent."
-    },
-    "declineReports": {
-      "text": "Don't allow",
-      "note": "Choice: usage reports must not be sent."
     },
     "fromEarlier": {
       "text": "From your earlier Arroxy",

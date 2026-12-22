@@ -389,7 +389,7 @@
     "choose_download_folder": "Alle Downloads in einem Ordner speichern",
     "allow_usage_reports": "Nutzungsberichte erlauben",
     "keep_usage_reports": "Aktiviert lassen",
-    "decline_usage_reports": "Nicht zulassen",
+    "decline_usage_reports": "Nicht erlauben",
     "turn_off_usage_reports": "Nutzungsberichte deaktivieren",
     "dismiss": "Schließen",
     "ask_for_language": "{language} anfragen",

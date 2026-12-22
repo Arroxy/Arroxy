@@ -259,8 +259,6 @@
     "allowed": "Ich habe es erlaubt",
     "newLead": "Zwei Dinge, die Ihr bisheriges Arroxy nicht hatte:",
     "reportsWhat": "Arroxy sendet seine Version, Ihr System und Ihre Sprache und meldet, wie und wann Arroxy installiert wurde, wie oft Downloads auf den einzelnen Websites funktioniert haben, ob Sie dort angemeldet waren und wie die Einrichtung seiner Tools verlaufen ist. Von Funktionen, die Sie verwendet haben (auch Befehlszeile und KI-Agenten-Apps), und Einstellungen, die Sie geändert haben, sendet Arroxy nur die Namen. Unser Server zählt außerdem Ihr Land mit. Ihre Links, Dateien, Anmeldungen und die Werte von Einstellungen werden niemals gesendet. Die Berichte zeigen, welche Websites nicht mehr funktionieren, damit die Probleme schneller behoben werden. Bis zu Ihrer Antwort wird nichts gesendet, und Sie können auch später unter Downloads antworten.",
-    "allowReports": "Nutzungsberichte erlauben",
-    "declineReports": "Nicht erlauben",
     "fromEarlier": "Aus Ihrem bisherigen Arroxy",
     "reportsWait": "Die Frage zu Nutzungsberichten wartet unter Downloads.",
     "inSettings": "Alles, was Sie gewählt haben, finden Sie unter „Einstellungen“.",

@@ -1452,7 +1452,7 @@
     },
     "allow_usage_reports": {
       "text": "Allow usage reports",
-      "note": "Button that agrees to send anonymous usage reports to help improve Arroxy."
+      "note": "Button that agrees to send anonymous usage reports to help improve Arroxy. Also a choice of that question on a first-start screen."
     },
     "keep_usage_reports": {
       "text": "Keep them on",
@@ -1460,7 +1460,7 @@
     },
     "decline_usage_reports": {
       "text": "Don't allow",
-      "note": "Button that refuses sending anonymous usage reports; the answer to a request for permission."
+      "note": "Button that refuses sending anonymous usage reports; the answer to a request for permission. Also a choice of that question on a first-start screen."
     },
     "turn_off_usage_reports": {
       "text": "Turn usage reports off",

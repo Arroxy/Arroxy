@@ -206,6 +206,7 @@
     "lead": {
       "welcome": "A few choices most people make once. Each has a good default, and Settings changes any later.",
       "downloads": "Where files go and the quality new downloads get.",
+      "quality": "The quality new downloads get.",
       "background": "How Arroxy works alongside your other apps.",
       "done": "Here's the everyday job: copy a link, paste it, and it downloads."
     },
@@ -235,6 +236,7 @@
     "hotkeyHint": "Downloads the copied link from any app.",
     "shortcutTaken": "Another app already uses {keys}, so it does nothing in Arroxy. Change it to other keys.",
     "newLeadCame": "Your settings came over. Two things your earlier Arroxy didn't have:",
+    "newLeadCameOne": "Your settings came over. One thing your earlier Arroxy didn't have:",
     "notificationsOff": "A notification when a download waits for your answer or a fix.",
     "notificationsAsk": "A notification when a download waits for your answer. macOS asks you to allow it.",
     "notificationsSent": "Arroxy sent a test notification. None appeared? macOS blocked it: allow Arroxy in System Settings.",
@@ -259,9 +261,8 @@
     "notSaved": "Couldn't save that choice. Try again.",
     "allowed": "I allowed it",
     "newLead": "Two things your earlier Arroxy didn't have:",
+    "newLeadOne": "One thing your earlier Arroxy didn't have:",
     "reportsWhat": "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, how setting up its tools went, and the features you used (command line and agent apps too) and settings you changed, by name only. Our server also counts your country. Never your links, files, sign-ins or a setting's value. They show which sites broke, so they get fixed sooner. Nothing is sent until you answer, and you can answer later in Downloads.",
-    "allowReports": "Allow usage reports",
-    "declineReports": "Don't allow",
     "fromEarlier": "From your earlier Arroxy",
     "reportsWait": "The usage reports question waits in Downloads.",
     "inSettings": "Everything you chose is in Settings.",

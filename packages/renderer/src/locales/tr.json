@@ -259,8 +259,6 @@
     "allowed": "İzin verdim",
     "newLead": "Önceki Arroxy'nizde olmayan iki özellik:",
     "reportsWhat": "Arroxy sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, o sitede oturumunuzun açık olup olmadığını ve araçlarının hazırlanmasının nasıl sonuçlandığını gönderir. Kullandığınız özelliklerin (komut satırı ve yapay zeka ajanı uygulamaları dahil) ve değiştirdiğiniz ayarların ise yalnızca adlarını gönderir. Sunucumuz ülkenizi de sayıma katar. Bağlantılarınız, dosyalarınız, oturumlarınız veya bir ayarın değeri asla gönderilmez. Raporlar hangi sitelerin bozulduğunu gösterir, böylece bu siteler daha çabuk düzeltilir. Siz yanıt verene kadar hiçbir şey gönderilmez; daha sonra İndirmeler ekranında da yanıt verebilirsiniz.",
-    "allowReports": "Kullanım raporlarına izin ver",
-    "declineReports": "İzin verme",
     "fromEarlier": "Önceki Arroxy'nizden",
     "reportsWait": "Kullanım raporları sorusu “İndirmeler” ekranında bekliyor.",
     "inSettings": "Tüm seçimleriniz Ayarlar ekranında.",

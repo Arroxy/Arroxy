@@ -389,7 +389,7 @@
     "choose_download_folder": "すべてのダウンロードを 1 つのフォルダーに保存",
     "allow_usage_reports": "使用状況レポートを許可",
     "keep_usage_reports": "オンのまま",
-    "decline_usage_reports": "拒否",
+    "decline_usage_reports": "許可しない",
     "turn_off_usage_reports": "使用状況レポートをオフ",
     "dismiss": "閉じる",
     "ask_for_language": "{language}版をリクエスト",

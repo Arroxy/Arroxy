@@ -55,6 +55,7 @@ import { unsaved } from "@/view/refused";
 import { builtInLine, profileName, shownProfilesOf } from "@/view/profile";
 import { bareWords, valueText } from "@/view/value";
 import type { Key } from "@/view/choices";
+import { codeKey } from "@arroxy/client/text";
 import { parsePlace } from "@arroxy/contract/base";
 import { GlassRow, ThemeDisc } from "@/screens/settings/Appearance";
 import { useHotkeyState } from "@/screens/settings/ThisComputer";
@@ -202,7 +203,7 @@ export function FirstStart({
           // Done's column is as wide as its demonstration needs for the add bar's buttons to carry their words.
           className={cn("flex w-full flex-col gap-5", done ? "max-w-[37rem]" : "max-w-lg")}
         >
-          <Heading step={key} id={titleId} />
+          <Heading step={key} asks={welcome.asks} id={titleId} />
           {done ? null : <LanguageLine />}
           <div ref={body} role="group" aria-labelledby={titleId} className="contents">
             {key === "import" ? (
@@ -308,16 +309,26 @@ function LanguageLine() {
   );
 }
 
-function Heading({ step, id }: { step: Step | "done"; id: string }) {
+function Heading({
+  step,
+  asks,
+  id,
+}: {
+  step: Step | "done";
+  /** What the welcome still asks: a folder already chosen isn't named as asked. */
+  asks: Welcome["asks"];
+  id: string;
+}) {
   const x = useText();
   const pose =
     step === "done" ? "finished" : step === "welcome" || step === "import" ? "hi" : "choosing";
   const big = step === "welcome" || step === "import";
   const title = x.t(`firstStart.title.${step}`);
+  const about = step === "downloads" && !asks.includes("folder") ? "quality" : step;
   const lead =
     step === "import"
       ? x.t("upgradeImport.lead")
-      : x.t(`firstStart.lead.${step}`, { defaultValue: "" });
+      : x.t(`firstStart.lead.${about}`, { defaultValue: "" });
   return (
     <div className="flex flex-col items-center gap-2 text-center">
       <Mascot pose={pose} className={big ? "h-24" : "h-14"} />
@@ -608,13 +619,18 @@ function News({ welcome }: { welcome: Welcome }) {
   const s = useStore();
   const x = useText();
   const imported = useImported();
+  const came = imported !== undefined && imported.came.settings > 0;
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
         {x.t(
-          imported !== undefined && imported.came.settings > 0
-            ? "firstStart.newLeadCame"
-            : "firstStart.newLead",
+          welcome.asks.includes("login")
+            ? came
+              ? "firstStart.newLeadCame"
+              : "firstStart.newLead"
+            : came
+              ? "firstStart.newLeadCameOne"
+              : "firstStart.newLeadOne",
         )}
       </p>
       <Card>
@@ -657,11 +673,15 @@ function Privacy() {
         >
           <Label row className="flex cursor-pointer items-center gap-3 px-4 py-3">
             <RadioGroupItem value="allow" />
-            <span className="text-sm font-medium">{x.t("firstStart.allowReports")}</span>
+            <span className="text-sm font-medium">
+              {x.t(codeKey("action", "allow_usage_reports"))}
+            </span>
           </Label>
           <Label row className="flex cursor-pointer items-center gap-3 px-4 py-3">
             <RadioGroupItem value="decline" />
-            <span className="text-sm font-medium">{x.t("firstStart.declineReports")}</span>
+            <span className="text-sm font-medium">
+              {x.t(codeKey("action", "decline_usage_reports"))}
+            </span>
           </Label>
         </RadioGroup>
       </Card>
