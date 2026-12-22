@@ -64,8 +64,8 @@ export interface OldDownload {
       }
     | {
         readonly _tag: "unfinished";
-        /** The quality it was to have, as choices, where the row says it; the rest is the profile's. */
-        readonly quality?: Readonly<Record<string, unknown>>;
+        /** What it was to have, as choices, where the row says it: its quality, and its part of the item. The rest is the profile's. */
+        readonly choices?: Readonly<Record<string, unknown>>;
         /** Why it had failed: old Arroxy's code, and the tool's own line for it. */
         readonly failed?: { readonly code: string; readonly said?: string };
       };
@@ -184,6 +184,22 @@ const qualityOf = (job: Obj | undefined, row: Obj): Readonly<Record<string, unkn
   );
 };
 
+// The part of its item a row was to have, and how it was to be cut, as
+// choices; one that isn't a stretch of time says nothing.
+const partOf = (job: Obj | undefined): Readonly<Record<string, unknown>> => {
+  const part = obj(job?.["videoPart"]);
+  const ms = (v: unknown) =>
+    typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.round(v * 1000) : undefined;
+  const from = ms(part?.["startSeconds"]);
+  const to = ms(part?.["endSeconds"]);
+  if (from === undefined || to === undefined || to <= from) return {};
+  const exact = part?.["exactCut"];
+  return {
+    "section.range": { from, to },
+    ...(typeof exact === "boolean" ? { cut: exact ? "exact" : "keyframes" } : {}),
+  };
+};
+
 const rowOf = (v: unknown): OldDownload | "given_up" | undefined => {
   const row = obj(v);
   if (row === undefined) return undefined;
@@ -216,7 +232,7 @@ const rowOf = (v: unknown): OldDownload | "given_up" | undefined => {
   const added = time(row["addedAt"]);
   const at = time(row["finishedAt"]);
   const folder = text(row["outputDir"]);
-  const quality = finished ? {} : qualityOf(job, row);
+  const choices = finished ? {} : { ...qualityOf(job, row), ...partOf(job) };
   return {
     id,
     link: url,
@@ -229,7 +245,7 @@ const rowOf = (v: unknown): OldDownload | "given_up" | undefined => {
       ? { _tag: "finished", ...(at === undefined ? {} : { at }), files }
       : {
           _tag: "unfinished",
-          ...(Object.keys(quality).length === 0 ? {} : { quality }),
+          ...(Object.keys(choices).length === 0 ? {} : { choices }),
           ...(status === "error" ? { failed: failedOf(row) } : {}),
         },
   };
@@ -435,7 +451,7 @@ export const oldDownloads = (o: {
                   ? { ended }
                   : {
                       choices: {
-                        ...state.quality,
+                        ...state.choices,
                         ...(r.folder === undefined ? {} : { folder: r.folder }),
                         ...(r.kind === undefined ? {} : { kind: r.kind }),
                       },

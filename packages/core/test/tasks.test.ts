@@ -14495,7 +14495,7 @@ it.effect(
 );
 
 it.effect(
-  "unfinished old downloads wait paused and look nothing up, a failed one saying why until it is resumed; before it, each shows the quality it was to have; resumed, each goes to the folder and kind it had",
+  "unfinished old downloads wait paused and look nothing up, a failed one saying why until it is resumed; before it, each shows the quality and the part of its video it was to have; resumed, each goes to the folder and kind it had, and takes only its part",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -14504,17 +14504,30 @@ it.effect(
       yield* oldList(h, [
         { id: "one", status: "pending", job: audio },
         { id: "small", status: "pending", job: { kind: "ranged-format", intent: small } },
+        {
+          id: "part",
+          status: "pending",
+          formatLabel: "640x360",
+          job: {
+            kind: "single-format",
+            videoPart: { startSeconds: 30, endSeconds: 90, exactCut: true },
+          },
+        },
         { id: "two", status: "error", error: { kind: "network", raw: "timed out" } },
         { id: "three", status: "error", error: { kind: "geoBlocked", raw: "" } },
         { id: "list", url: "https://www.youtube.com/playlist?list=PL123", status: "pending" },
       ]);
       const { all: rows, of } = yield* oldTasks(h);
       expect(rows.map((r) => r["want"])).toEqual(rows.map(() => "paused"));
-      expect(rows.length).toBe(5);
+      expect(rows.length).toBe(6);
       expect(yield* Queue.size(h.probes)).toBe(0);
       // Each shows the quality it will have: its own, else the profile's.
       expect(of("small")["resolved"]["quality.height"]).toMatchObject({ value: 360 });
       expect(of("two")["resolved"]["quality.height"]).toMatchObject({ value: 1080 });
+      expect(of("part")["resolved"]).toMatchObject({
+        "section.range": { value: { from: 30_000, to: 90_000 } },
+        cut: { value: "exact" },
+      });
       // The list's: what it holds are items, not it.
       const listed = yield* h.sql<{ n: number }>`
         SELECT count(*) n FROM tasks_tasks WHERE item_id IS NULL`;
@@ -14538,6 +14551,11 @@ it.effect(
       const going = yield* h.until(id(of("one")), (r) => r["state"]["_tag"] === "active");
       expect(going["resolved"]["kind"]["value"]).toBe("audio");
       expect(going["resolved"]["folder"]["value"]).toBe(path.join(h.dir, "out"));
+      yield* h.write(id(of("part")), { want: "go" });
+      yield* h.probe(rich({ link: "https://fake.test/part" }), "fake.test", "/part");
+      let fetch = yield* Queue.take(h.fetches);
+      while (fetch.step.task !== id(of("part"))) fetch = yield* Queue.take(h.fetches);
+      expect(fetch.more?.range).toEqual({ from: 30_000, to: 90_000 });
     }),
 );
 

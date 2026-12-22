@@ -190,9 +190,35 @@ it.each<[string, object, object | undefined]>([
     undefined,
   ],
   ["no look-up yet", { job: { kind: "unresolved" }, formatLabel: "" }, undefined],
-])("an unfinished row says the quality it was to have, by %s", (_, more, quality) => {
+  [
+    "a part cut exactly",
+    {
+      job: {
+        kind: "single-format",
+        videoPart: { startSeconds: 61, endSeconds: 90, exactCut: true },
+      },
+    },
+    { "section.range": { from: 61_000, to: 90_000 }, cut: "exact" },
+  ],
+  [
+    "a part cut near its times",
+    {
+      job: {
+        kind: "audio-convert",
+        audioConvert: { target: "mp3" },
+        videoPart: { startSeconds: 0, endSeconds: 5, exactCut: false },
+      },
+    },
+    { "container.audio": "mp3", "section.range": { from: 0, to: 5_000 }, cut: "keyframes" },
+  ],
+  [
+    "a part that ends before it starts",
+    { job: { kind: "single-format", videoPart: { startSeconds: 9, endSeconds: 5 } } },
+    undefined,
+  ],
+])("an unfinished row says the quality and the part it was to have, by %s", (_, more, choices) => {
   const state = one({ status: "pending", artifacts: [], ...more })?.state;
-  expect(state?._tag === "unfinished" ? state.quality : state).toEqual(quality);
+  expect(state?._tag === "unfinished" ? state.choices : state).toEqual(choices);
 });
 
 it("a trimmed copy is a part of its item, never the whole", () => {
