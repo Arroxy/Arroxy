@@ -3287,7 +3287,7 @@ const onFinishedVideo = [
 // and the notice of a tool Arroxy can't download lead to the route, which
 // the app opens in Settings and the CLI names.
 it.effect(
-  "a wait on a download that got no answer, a tool's or a site's, or that a site refused on this network, and the notice of a tool Arroxy can't download offer Settings at the route",
+  "a wait on a download that got no answer, a tool's or a site's, or that a site refused on this network, or whose proxy Arroxy can't use, and the notice of a tool Arroxy can't download offer Settings at the route",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -3298,7 +3298,12 @@ it.effect(
         heldBy("no_connection", true),
         heldBy("no_answer", true),
         heldBy("blocked", true),
-      ]) {
+        {
+          ...heldBy("blocked", false),
+          code: "proxy_unusable",
+          params: { route: "socks_proxy", why: "socks4" },
+        },
+      ] satisfies ReadonlyArray<Hold>) {
         const { id } = yield* h.add();
         yield* heldAt(h, id, hold);
         expect(fixes((yield* h.record(id))["state"]["wait"]["hold"]), hold.code).toEqual(route);
@@ -14583,7 +14588,7 @@ it.effect("each of old Arroxy's failures, with what the tool said or without, ca
 );
 
 it.effect(
-  "old downloads brought again add nothing and bring back none the person removed since, and go on with what a quit left out",
+  "old downloads brought again add nothing and bring back none the person removed since, and go on with what a quit left out, in the old list's order",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -14630,7 +14635,13 @@ it.effect(
       expect(came).toEqual({ came: { finished: 43, unfinished: 20, missing: 2 } });
       const { all: now } = yield* oldTasks(h);
       expect(now.map(title).filter((t) => removed.includes(t))).toEqual([]);
-      expect(now.length).toBe(58);
+      // Those added at one moment, the finished ones and then the rest.
+      const places = Array.from({ length: 60 }, (_, i) => i);
+      expect(now.map(title)).toEqual(
+        [...places.filter((i) => i % 3 !== 0), ...places.filter((i) => i % 3 === 0)]
+          .map((i) => `Old n${i}`)
+          .filter((t) => !removed.includes(t)),
+      );
       // Of the 38 rows left out, those finished, each with its own file.
       const rest = now.filter((r) => !some.some((s) => title(s) === title(r)));
       const finished = rest.filter((r) => r["state"]["_tag"] === "done").length;

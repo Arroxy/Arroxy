@@ -889,6 +889,7 @@ const waitsOut = {
   not_yet_untimed: false,
   live_processing: false,
   route_down: false,
+  proxy_unusable: false,
   system_proxy_down: false,
   folder_offline: false,
   folder_full: false,

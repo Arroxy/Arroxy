@@ -553,8 +553,8 @@ const knownSettingName = (t: Translate, key: string): string | undefined =>
 const settingName = (t: Translate, key: string): string => knownSettingName(t, key) ?? key;
 
 /**
- * One thing the import from old Arroxy leaves behind, with the profile and
- * path it names.  A refused setting names itself and why, where a Settings
+ * One thing the import from old Arroxy leaves behind, with the profile, path
+ * or file name template it names.  A refused setting names itself and why, where a Settings
  * row names it; a whole layer refused (`defaults`, `device`) names neither,
  * since no one row holds it.
  */
@@ -564,6 +564,7 @@ export const importLeftText = (
     readonly code: string;
     readonly profile?: string;
     readonly path?: string;
+    readonly template?: string;
     readonly setting?: string;
     readonly reason?: string;
   },
@@ -590,6 +591,7 @@ export const importLeftText = (
       ? []
       : [say("profile", `profile “${l.profile}”`, { profile: l.profile })]),
     ...(l.path === undefined ? [] : [l.path]),
+    ...(l.template === undefined ? [] : [l.template]),
   ].join(", ");
   const refused =
     l.code === "refused" && l.setting !== undefined ? knownSettingName(t, l.setting) : undefined;

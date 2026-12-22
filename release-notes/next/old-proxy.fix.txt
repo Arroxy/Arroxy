@@ -1,0 +1,1 @@
+A proxy from your earlier Arroxy that this one can't use, such as a SOCKS4 proxy, now comes over too, and downloads wait and say why instead of going out without it. If you already moved from an Arroxy that used one, set a SOCKS5 or HTTP proxy in Settings.

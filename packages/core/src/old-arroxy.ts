@@ -223,8 +223,11 @@ const placeOf = (p: string, homes: Homes, platform: string): string | undefined 
 
 // ---- Old Arroxy's names and values.
 
-// Old Arroxy's template tokens, by the new field each became; `place`
-// pads to three digits, as old Arroxy rendered `%(playlist_index)03d`.
+// Old Arroxy's template tokens, by what says the same here; `place` pads
+// to three digits, as old Arroxy rendered `%(playlist_index)03d`.  Its
+// artist was the uploader where a site names none.  Its track was the
+// song's name, where `{track}` here is its number: no field holds a song's
+// own name, so the title stands in for it.
 const tokens: { readonly [old: string]: string } = {
   title: "title",
   uploader: "uploader",
@@ -234,9 +237,9 @@ const tokens: { readonly [old: string]: string } = {
   resolution: "resolution",
   site: "site",
   categories: "category",
-  artist: "artist",
+  artist: "artist|uploader",
   album: "album",
-  track: "track",
+  track: "title",
   playlist_index: "place:03",
   playlist_title: "list",
   playlist_id: "list_id",
@@ -250,8 +253,10 @@ const OLD_TEMPLATE = "{title} [{id}]";
 // A template in the new vocabulary, or undefined when it doesn't fit.  A
 // leading `{playlist_title}/` goes, since General's list level makes that
 // folder already and old Arroxy dropped it for a single video; a list
-// token in any other folder has no place.
+// token in any other folder has no place, nor has a track beside a title,
+// which would say the title twice.
 const template = (old: string): string | undefined => {
+  if (old.includes("{track}") && old.includes("{title}")) return undefined;
   const t = old.startsWith("{playlist_title}/") ? old.slice("{playlist_title}/".length) : old;
   let out = "";
   let folderHasList = false;
@@ -281,6 +286,18 @@ const template = (old: string): string | undefined => {
   if (folderHasList) return undefined;
   return parseTemplate(out)._tag === "ok" ? out : undefined;
 };
+
+// What a person is told of a template that has no form here (`now`), or
+// one that names files otherwise: old Arroxy's site was `youtube.com`,
+// where a site's name here is `youtube`.  Old Arroxy kept a template of any
+// length, so a line quotes only one it could have used.
+const TEMPLATE_MAX = 200;
+const templateLines = (old: string, now: string | undefined): ReadonlyArray<Left> =>
+  now === undefined
+    ? [{ code: "template_unfit", ...(old.length > TEMPLATE_MAX ? {} : { template: old }) }]
+    : now.includes("{site}")
+      ? [{ code: "template_site" }]
+      : [];
 
 // Electron's accelerator as the core's hotkey, or undefined when no key or
 // modifier of it has a place.  Cmd is primary only on macOS, Ctrl only
@@ -622,7 +639,8 @@ const mapProfile = (p: Obj, label: string, ctx: Context): Mapped => {
     const t = text(filename["template"]);
     const now = t === undefined ? undefined : template(t);
     if (now !== undefined) out["names.item"] = now;
-    else if (t !== undefined) lines.push({ code: "template_unfit", profile: label });
+    if (t !== undefined)
+      lines.push(...templateLines(t, now).map((l) => ({ ...l, profile: label })));
   }
 
   // A value the contract refuses goes, as any bad value.  The folder is
@@ -807,8 +825,8 @@ export const translate = (input: {
   const tpl = text(common["filenameTemplate"]);
   if (tpl !== undefined && tpl !== OLD_TEMPLATE) {
     const now = template(tpl);
-    if (now === undefined) left.push({ code: "template_unfit" });
-    else choice("names.item", now);
+    left.push(...templateLines(tpl, now));
+    if (now !== undefined) choice("names.item", now);
   }
   // A playlist's .m3u: on in both unless turned off.
   if (common["writeM3u"] === false) choice("extras.playlist", false);
@@ -833,11 +851,13 @@ export const translate = (input: {
     }
 
   // Read as a typed address is (`readProxyAddress`), kept with its scheme.
+  // One no request can go out on, such as a SOCKS4 one, comes over as it
+  // was: every request then waits and says why (routes.ts), where leaving it
+  // behind would send them out directly and show the person's own address.
   const proxy = text(common["proxyUrl"]);
   const read = proxy === undefined ? undefined : readProxyAddress(proxy);
-  if (read?._tag === "usable") setting("route", { _tag: "proxy", url: read.tools });
-  else if (read !== undefined)
-    left.push({ code: read.why === "socks4" ? "socks4_proxy" : "proxy_unfit" });
+  if (read !== undefined)
+    setting("route", { _tag: "proxy", url: read._tag === "usable" ? read.tools : proxy });
   const limit = text(common["limitRate"]);
   const bytes = limit === undefined ? undefined : rate(limit);
   if (bytes !== undefined) setting("speed_limit", bytes);
@@ -1278,7 +1298,7 @@ export const apply = (
     if (t.failed !== undefined) return { report: { came, left: [], failed: t.failed } };
     let browser: string | undefined;
     const device = yield* settings.thisDevice;
-    const o = { dryRun: false, who: { device, client: "core" }, at };
+    const o = { dryRun: false, who: { device, client: "core" }, at, keepProxy: true } as const;
     const left: Array<Left> = [...t.left];
     const notMade = new Set<string>();
     let placed: string | undefined; // the last profile placed
@@ -1400,14 +1420,12 @@ const partOfLine = (l: Left, t: Translated): Part | undefined => {
     return p === undefined ? undefined : { profile: p.id };
   }
   switch (l.code) {
-    case "socks4_proxy":
-    case "proxy_unfit":
-      return { group: "network" };
     case "ffprobe_only":
       return { group: "tools" };
     case "hotkey_unfit":
       return { group: "preferences" };
     case "template_unfit":
+    case "template_site":
       return { group: "downloads" };
     case "inside_old_folder":
       return l.setting === undefined

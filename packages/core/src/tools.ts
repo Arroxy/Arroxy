@@ -112,7 +112,7 @@ import type { noInstallReasons } from "@arroxy/contract/outcomes";
 import { APP_VERSION } from "@arroxy/contract/handshake";
 import { ownToolWords } from "@arroxy/contract/values";
 import type { Failed, Hold, Progress } from "./model.ts";
-import type { CurrentRoute } from "./routes.ts";
+import { type CurrentRoute, RECHECK } from "./routes.ts";
 import { now, type Micros } from "./time.ts";
 import { dataFolderFiles as files, type FileStat, type Files } from "./files.ts";
 import { makeAgents, readBody } from "./http.ts";
@@ -1186,12 +1186,15 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
   // newer one is taken.  Since hosts are untrusted, a list only one host
   // signed badly is refused only when no host served a good one.
   type Refreshed = Verdict | "unreachable" | "rejected" | { readonly routeDownUntil: Micros };
-  const downUntil = (h: Hold | undefined) =>
-    h?.until === undefined ? undefined : { routeDownUntil: h.until };
+  // A proxy no request can go out on has no recheck of its own, since only
+  // another route ends that wait: the list looks again as for one down.
+  const downUntil = (h: Hold | undefined, at: Micros) =>
+    h === undefined ? undefined : { routeDownUntil: h.until ?? at + RECHECK };
   const refreshList: Effect.Effect<Refreshed> = Effect.gen(function* () {
     const sources = listSources(list);
     if (sources.length === 0) return "unreachable";
-    const held = downUntil(yield* deps.route.gate(sources, yield* now));
+    const at = yield* now;
+    const held = downUntil(yield* deps.route.gate(sources, at), at);
     if (held !== undefined) return held;
     let answered = false; // some host answered, if only to refuse
     let served = false; // some host served a list and its signature
@@ -1222,8 +1225,10 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
       }
       if (judged === undefined || verdict === "same") judged = verdict;
     }
-    if (!answered)
-      return downUntil(yield* deps.route.downAfter(sources, yield* now)) ?? "unreachable";
+    if (!answered) {
+      const later = yield* now;
+      return downUntil(yield* deps.route.downAfter(sources, later), later) ?? "unreachable";
+    }
     if (!served) return "unreachable";
     const why = judged ?? "signature";
     if (why !== "same")

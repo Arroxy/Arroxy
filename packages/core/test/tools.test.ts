@@ -966,6 +966,29 @@ it.effect(
     }),
 );
 
+// Only another route ends the wait on a proxy no request can go out on.
+it.effect("fetches the manifest once a proxy Arroxy can't use gives way to another route", () =>
+  Effect.gen(function* () {
+    const srv = yield* server;
+    const s = signed({ ...listOf(6, []), refused: ["example\\.org/drm/"] });
+    srv.routes.set("/manifest.json", serve(s.list));
+    srv.routes.set("/manifest.json.sig", serve(s.signature));
+    const { tools, changes, route } = yield* setup(listOf(5, []), { host: srv.url });
+    route.now = { _tag: "proxy", url: "socks4://127.0.0.1:1080" };
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        yield* tools.start;
+        yield* TestClock.adjust("30 seconds");
+        expect(srv.seen).toEqual([]);
+        route.now = { _tag: "direct" };
+        yield* tools.routeChanged;
+        yield* TestClock.adjust("30 seconds");
+        while (!tools.refuses("https://example.org/drm/1")) yield* Queue.take(changes);
+      }),
+    );
+  }),
+);
+
 // The manifest's own fetch, cut off by a dead proxy, is made again
 // once the proxy answers, not a day later, so a refusal still reaches the
 // install within a day.

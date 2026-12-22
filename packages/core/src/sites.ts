@@ -8409,6 +8409,7 @@ export const makeSites = Effect.fn(function* (deps: {
             hold.code !== "backoff" &&
             hold.code !== "no_answer" &&
             hold.code !== "route_down" &&
+            hold.code !== "proxy_unusable" &&
             hold.code !== "system_proxy_down"
           )
             return hold;

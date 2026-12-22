@@ -388,6 +388,15 @@ export const holds = {
     task: OwnText,
   }),
   route_down: h("network", "arroxy", "The route is down", { route: OwnText }),
+  // The proxy the route setting names is one no request can go out on, so
+  // nothing goes out until a person changes it: old Arroxy's, kept as it was
+  // typed there, since a write here refuses one (`route_address`).
+  proxy_unusable: h(
+    "network",
+    "person",
+    "{why, select, socks4 {Arroxy doesn't support SOCKS4 proxies} kind {Arroxy doesn't support this type of proxy} unreadable {Arroxy can't read your proxy's address} other {Arroxy can't use your proxy}}",
+    { route: OwnText, why: RouteAddressRefusal.strict },
+  ),
   // The route follows this computer's proxy (the `system` route), and that
   // proxy takes no connection; it lifts as `route_down` does, or once the
   // computer's proxy changes.
@@ -769,12 +778,15 @@ export const ImportLeft = enumOf("ImportLeft", {
   // Only in what 1.0.0 recorded, which brought the other numbers over.
   custom_pacing: "Your own pacing",
   own_pace: "How many downloads at once and how gently: these start as Arroxy's own",
+  // Only in what 1.0.0 recorded: an address no request can go out on comes
+  // over too, and what needs the network waits (`proxy_unusable`).
   socks4_proxy: "A SOCKS4 proxy",
   proxy_unfit: "A proxy address Arroxy can't use",
   retry_count: "The retry count: Arroxy retries on its own",
   ffprobe_only: "Your own ffprobe without your own FFmpeg",
   hotkey_unfit: "A download shortcut Arroxy can't use",
   template_unfit: "A file name template Arroxy can't use",
+  template_site: "The site's address in file names, which is the site's short name here",
   profile_subfolder: "A profile's subfolder",
   icon_unfit: "A profile's icon",
   inside_old_folder: "A file inside old Arroxy's folder",
@@ -796,6 +808,8 @@ export const ImportFailed = enumOf("ImportFailed", {
 export const ImportLeftLine = struct({
   code: ImportLeft,
   profile: opt(OwnText),
+  // The file name template that has no form here, as it was there.
+  template: opt(OwnText),
   path: opt(OwnText),
   setting: opt(OwnText),
   reason: opt(OwnText),

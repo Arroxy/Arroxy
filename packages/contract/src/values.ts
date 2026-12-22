@@ -860,7 +860,8 @@ export const ComputerProxy = oneOf([
 ]);
 /**
  * Why a proxy address can't be used: the core refuses saving one
- * (`route_address`).
+ * (`route_address`), and holds what needs the network on one that came
+ * over from old Arroxy (`proxy_unusable`).
  */
 export const RouteAddressRefusal = enumOf("RouteAddressRefusal", {
   socks4: "SOCKS4 isn't supported",

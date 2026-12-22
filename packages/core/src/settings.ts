@@ -678,6 +678,8 @@ export interface WriteOptions {
   readonly atomic?: boolean;
   readonly who: Who;
   readonly at: Micros;
+  /** Keeps a proxy address no request can go out on, as only the import does (old-arroxy.ts). */
+  readonly keepProxy?: true;
 }
 
 // A setting's stored value and revision.
@@ -3121,7 +3123,9 @@ export const makeSettings = (
     // settings and devices, and `remove` items for profiles and groups.
     write: (items: ReadonlyArray<Item>, o: WriteOptions): Effect.Effect<Written, unknown> => {
       return Effect.gen(function* () {
-        const problems = problemsOf(items, yield* thisDevice);
+        const problems = problemsOf(items, yield* thisDevice).filter(
+          (p) => o.keepProxy !== true || p.code !== "route_address",
+        );
         if (problems.length > 0) return { _tag: "invalid", problems } as const;
         const fileProblems = new Map<string, string | undefined>();
         for (const item of items) {

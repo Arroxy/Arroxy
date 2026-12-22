@@ -1333,6 +1333,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   The answer reads the file again, then writes what is ticked and the record of the answer in one transaction, which finds the question still open or writes nothing, so it runs at most once, from any number of clients.
   What the user already changed here stays theirs.
   What it writes and leaves behind is in `old-arroxy.ts`.
+  An old proxy no request can go out on, such as a SOCKS4 one, still comes over: what needs the network then waits as `proxy_unusable`, since leaving the proxy behind would send every request out directly.
   Old downloads and the sign-ins made in old Explore are groups of the same question that the answer only decides: they come over after it, in the background, from a record that outlives a restart, and the `import` record then says how each went (`old-data.ts`).
   A group is offered only by a core that can bring it.
   Each old download becomes a task and, where it had a file, a result, under keys that follow from its old one (`old-downloads.ts`), so a bringing cut short goes on where it stopped and adds nothing twice.

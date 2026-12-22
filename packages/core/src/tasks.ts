@@ -12735,6 +12735,7 @@ export const makeTasks = (
     replace_unfinished: none,
     day_open: none, // its task's moves (`heldOn`)
     route_down: none,
+    proxy_unusable: showRoute,
     system_proxy_down: none,
     not_yet: none,
     not_yet_untimed: none,

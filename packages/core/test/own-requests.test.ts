@@ -110,7 +110,7 @@ it.effect(
 );
 
 it.effect(
-  "a request fails as one nothing answered when nothing listens, and when the route can't be read, sending nothing",
+  "a request fails as one nothing answered when nothing listens, and when the route can't be read or is a proxy Arroxy can't use, sending nothing",
   () =>
     Effect.gen(function* () {
       const near = yield* nearby;
@@ -122,6 +122,10 @@ it.effect(
       const host = yield* serving(() => ({ body: "here" }));
       const unread = yield* agents(() => Effect.fail("the database is closed"));
       expect(yield* Effect.flip(unread.request(host.url))).toMatchObject({ answered: false });
+      const socks4 = yield* agents(() =>
+        Effect.succeed<Route>({ _tag: "proxy", url: "socks4://127.0.0.1:1080" }),
+      );
+      expect(yield* Effect.flip(socks4.request(host.url))).toMatchObject({ answered: false });
       expect(host.seen).toEqual([]);
     }).pipe(Effect.scoped),
 );

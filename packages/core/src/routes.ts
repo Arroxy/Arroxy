@@ -7,7 +7,8 @@
 // recheck rather than an hour.
 //
 // A route is down when its proxy takes no connection, or its address is
-// none Arroxy can go out on (`readProxyAddress`), one check shared by
+// none Arroxy can go out on (`readProxyAddress`), which holds as
+// `proxy_unusable` where a person set it, one check shared by
 // every request on it, made again 30 seconds after the last (`RECHECK`),
 // so the direct route never is down; on it a machine offline finds its
 // hosts quiet (below).  A
@@ -73,7 +74,13 @@ export const dispatcherFor = (
   if (read._tag === "unusable")
     return new Undici.Agent({
       connect: (_, callback) =>
-        callback(new Error(`A proxy address Arroxy can't use: ${read.why}`), null),
+        callback(
+          // Coded as a proxy nothing listens on: nothing answered (http.ts).
+          Object.assign(new Error(`A proxy address Arroxy can't use: ${read.why}`), {
+            code: "ECONNREFUSED",
+          }),
+          null,
+        ),
     });
   return read.kind === "socks_proxy"
     ? new Undici.Socks5ProxyAgent(read.agent)
@@ -85,7 +92,7 @@ export const ROUTE_KEY = "route";
 
 // How long a route found down stays so before a request offered then
 // checks it again.
-const RECHECK = 30 * 1_000_000;
+export const RECHECK = 30 * 1_000_000;
 
 // Whether a proxy takes a connection at all: a TCP connection to its host
 // and port, closed at once, given up after 5 seconds.  A proxy that takes
@@ -204,15 +211,29 @@ export const makeRoutes = (
   const down = new Map<string, { since: Micros; checked: Micros }>();
   const upKey = (key: string) => `route-up:${key}`;
   // A proxy of the computer's (the `system` route) is named as such.
-  const hold = (route: Route, d: { since: Micros; checked: Micros }): Hold => ({
-    code: route._tag === "proxy" && route.computer === true ? "system_proxy_down" : "route_down",
-    params: { route: routeKind(route) },
-    since: d.since,
-    until: d.checked + RECHECK,
-    keys: [upKey(routeKey(route)), ROUTE_KEY],
-    startNow: false,
-    tryNow: false,
-  });
+  const hold = (route: Route, d: { since: Micros; checked: Micros }): Hold => {
+    const own = route._tag === "proxy" && route.computer !== true;
+    const read = own ? readProxyAddress(route.url) : undefined;
+    // No check finds this one back: only another route ends the wait.
+    if (read?._tag === "unusable")
+      return {
+        code: "proxy_unusable",
+        params: { route: read.kind, why: read.why },
+        since: d.since,
+        keys: [ROUTE_KEY],
+        startNow: false,
+        tryNow: false,
+      };
+    return {
+      code: route._tag === "proxy" && route.computer === true ? "system_proxy_down" : "route_down",
+      params: { route: routeKind(route) },
+      since: d.since,
+      until: d.checked + RECHECK,
+      keys: [upKey(routeKey(route)), ROUTE_KEY],
+      startNow: false,
+      tryNow: false,
+    };
+  };
   return {
     // Before a request on `route`: its hold while the route is down,
     // checked again once the last check is `RECHECK` old.

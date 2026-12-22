@@ -310,6 +310,7 @@ const imported = (r: Rng): Json => ({
     : {}),
 });
 const byCode: { readonly [codeParam: string]: (r: Rng) => Json } = {
+  "proxy_unusable.why": (r) => one(r, ["socks4", "kind", "unreadable"]),
   "better_signed_in.what": (r) => one(r, signedInGives),
   "container_forced.kind": (r) => one(r, subtitleKinds),
   "track_dropped.kind": (r) => one(r, subtitleKinds),

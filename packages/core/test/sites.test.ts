@@ -1011,6 +1011,26 @@ it.effect.each([
     }).pipe(Effect.scoped),
 );
 
+it.effect(
+  "a step on a proxy Arroxy can't use waits, saying why and never the proxy's password, until another route is set",
+  () =>
+    Effect.gen(function* () {
+      const { set, sites, keys, probe } = yield* setup;
+      set.route = { _tag: "proxy", url: "socks4://u:pw@127.0.0.1:1080" };
+      const held = yield* probe("a", "http://fixture.test/item/a");
+      expect(held).toMatchObject({
+        _tag: "hold",
+        hold: { code: "proxy_unusable", params: { route: "socks_proxy", why: "socks4" } },
+      });
+      expect(JSON.stringify(held)).not.toContain("pw");
+      set.route = { _tag: "direct" };
+      yield* sites.routeChanged;
+      // The change wakes the step.
+      expect(held._tag === "hold" && held.hold.keys.some((k) => keys.includes(k))).toBe(true);
+      expect(yield* probe("a", "http://fixture.test/item/a")).toEqual({ _tag: "started" });
+    }).pipe(Effect.scoped),
+);
+
 // Bug: only the Dispatcher kept a backoff, so a step offered again before
 // its time, by anything that didn't bring the hold back, went out at once.
 it.effect(

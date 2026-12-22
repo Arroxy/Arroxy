@@ -708,6 +708,10 @@
       "text": "The route is down",
       "note": "Queue status: the network route chosen for the download (such as a VPN or proxy) is not working."
     },
+    "proxy_unusable": {
+      "text": "{why, select, socks4 {Arroxy doesn't support SOCKS4 proxies} kind {Arroxy doesn't support this type of proxy} unreadable {Arroxy can't read your proxy's address} other {Arroxy can't use your proxy}}",
+      "note": "Queue status: downloads wait because the proxy server the person set, often brought over from their earlier Arroxy, is one Arroxy can't use. A button beside it opens the proxy's setting. {why} selects the reason. SOCKS4 is a proxy type name."
+    },
     "system_proxy_down": {
       "text": "This computer's proxy isn't answering",
       "note": "Queue status: Arroxy follows the computer's own proxy setting (often turned on by a VPN app), and that proxy doesn't accept connections, so downloads wait until it does or the setting changes."
@@ -3803,6 +3807,10 @@
       "template_unfit": {
         "text": "a file name template Arroxy can't use",
         "note": "Item in a list of what was not carried over: a pattern for naming downloaded files that the new version cannot use. Fragment, lowercase."
+      },
+      "template_site": {
+        "text": "the site's address in file names (now its short name, such as youtube)",
+        "note": "Item in a list of what was not carried over: the person's pattern for file names held the website's address, such as youtube.com, and files are now named with the site's short name, such as youtube, instead. Fragment, lowercase. Keep youtube as written."
       },
       "profile_subfolder": {
         "text": "a profile's subfolder",

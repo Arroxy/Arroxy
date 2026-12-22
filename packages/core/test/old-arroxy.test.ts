@@ -21,8 +21,10 @@ import {
   type Read,
   translate,
 } from "../src/old-arroxy.ts";
+import { fit, type Segment } from "../src/names.ts";
 import { type Homes, type OriginList, resolve } from "../src/planner.ts";
-import { hotkeyOsOf, makeSettings, type OwnToolCheck } from "../src/settings.ts";
+import { makeRoutes } from "../src/routes.ts";
+import { hotkeyOsOf, makeSettings, type OwnToolCheck, type Route } from "../src/settings.ts";
 
 // The hand-written fixtures (old-arroxy/README.md): old Arroxy's
 // settings.json as a user left it, at several releases.
@@ -168,6 +170,11 @@ const video: Offer = {
 // The picture and sound formats a plan picks.
 const picked = (p: { readonly picks?: ReadonlyArray<{ readonly format: string }> }) =>
   (p.picks ?? []).map((x) => x.format).sort();
+// The path under the download folder, as Library fits a name.
+const fileOf = (p: { readonly name: ReadonlyArray<Segment> }) => {
+  const at = fit(p.name, { folder: "/", platform: "linux" });
+  return at._tag === "fits" ? [...at.dirs, at.stem].join("/") : at._tag;
+};
 const named = (p: { readonly name: ReadonlyArray<{ readonly text: string }> }) =>
   p.name.map((s) => s.text).join("");
 
@@ -1006,27 +1013,11 @@ it.effect.each<readonly [string, object, object, Unset]>([
     { code: "own_pace" },
     ["setting", "load_limit"],
   ],
-  [
-    "a SOCKS4 proxy",
-    { proxyUrl: "socks4://10.0.0.1:1080" },
-    { code: "socks4_proxy" },
-    ["setting", "route"],
-  ],
-  // Old Arroxy saved the field on every keystroke: an address left half
-  // typed, or with no host, would hold every download.
-  ...[
-    ["a proxy address Arroxy can't use", "http://10.0.0.1:8080/proxy.pac"],
-    ["a proxy address typed only as far as its scheme", "http://"],
-    ["a proxy address with no scheme before its ://", "://10.0.0.1:8080"],
-  ].map(
-    ([name, proxyUrl]) =>
-      [name!, { proxyUrl }, { code: "proxy_unfit" }, ["setting", "route"]] as const,
-  ),
   ["automatic retries", { autoRetryAttempts: 3 }, { code: "retry_count" }, undefined],
   [
     "a list's title in a folder below the first",
     { filenameTemplate: "{uploader}/{playlist_title}/{title}" },
-    { code: "template_unfit" },
+    { code: "template_unfit", template: "{uploader}/{playlist_title}/{title}" },
     ["general", "names.item"],
   ],
   [
@@ -1094,6 +1085,83 @@ it.effect.each([
     expect(yield* value("route")).toEqual({ _tag: "proxy", url });
     expect(report.left.filter((l) => l.code.includes("proxy"))).toEqual([]);
   }),
+);
+
+// The templates 0.7.4's changelog, README and tests show, on a video that
+// names its artist and on one that doesn't.  `{track}` was the song's name
+// there, which nothing here holds, so its title stands in, and `{artist}` the
+// uploader where a site names no artist.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["{artist}/{album}/{track} [{id}]", "Artist/Song [abc123]", "Uploader/Song [abc123]"],
+  ["{artist} - {track}", "Artist - Song", "Uploader - Song"],
+  ["{uploader} - {title}", "Uploader - Song", "Uploader - Song"],
+  ["{uploader}/{title} [{id}]", "Uploader/Song [abc123]", "Uploader/Song [abc123]"],
+  ["{playlist_title}/{playlist_index} - {title} [{id}]", "Song [abc123]", "Song [abc123]"],
+] as const)(
+  "an old template names a video's file by its artist, or its uploader where it has none, and by its title for the track: %s",
+  ([typed, song, plain]) =>
+    Effect.gen(function* () {
+      const text = edited("settings-0.7.4-untouched.json", (f) => {
+        f.common.filenameTemplate = typed;
+      });
+      const { report, plan } = yield* imported(text);
+      expect(report.left.filter((l) => l.code.startsWith("template"))).toEqual([]);
+      const name = (catalog: object) =>
+        Effect.map(
+          plan({
+            ...video,
+            catalog: { title: "Song", uploader: "Uploader", ...catalog },
+          } as Offer),
+          (p) => fileOf(p),
+        );
+      expect(yield* name({ artist: "Artist" })).toBe(song);
+      expect(yield* name({})).toBe(plain);
+    }),
+);
+
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  // Every video without a song's name would say its title twice.
+  ["{title} - {track}", undefined, { code: "template_unfit", template: "{title} - {track}" }],
+  // `youtube` where old Arroxy said `youtube.com`.
+  ["{site}/{title}", "{site}/{title}", { code: "template_site" }],
+] as const)("an old template that names files otherwise here says so: %s", ([typed, item, line]) =>
+  Effect.gen(function* () {
+    const text = edited("settings-0.7.4-untouched.json", (f) => {
+      f.common.filenameTemplate = typed;
+    });
+    const { report, settings } = yield* imported(text);
+    expect(report.left).toContainEqual(line);
+    expect((yield* settings.defaultsRecord("general")).spec.choices?.["names.item"]).toBe(item);
+  }),
+);
+
+// Leaving one behind would send every request out directly, showing the
+// person's own address.  Old Arroxy saved the field on every keystroke.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["a SOCKS4 one", "socks4://10.0.0.1:1080", "socks4"],
+  ["one with a path", "http://10.0.0.1:8080/proxy.pac", "unreadable"],
+  ["one typed only as far as its scheme", "http://", "unreadable"],
+  ["one with no scheme before its ://", "://10.0.0.1:8080", "unreadable"],
+] as const)(
+  "a proxy address Arroxy can't use comes over as it was, and what needs the network waits on it, saying why: %s",
+  ([, typed, why]) =>
+    Effect.gen(function* () {
+      const text = edited("settings-0.7.4-untouched.json", (f) => {
+        f.common.proxyUrl = typed;
+      });
+      const { report, value } = yield* imported(text);
+      const route = yield* value("route");
+      expect(route).toEqual({ _tag: "proxy", url: typed });
+      expect(report.left.filter((l) => l.code.includes("proxy"))).toEqual([]);
+      const routes = makeRoutes(() => Effect.void);
+      expect(yield* routes.gate(route as Route, 0)).toMatchObject({
+        code: "proxy_unusable",
+        params: { route: typed.startsWith("socks") ? "socks_proxy" : "http_proxy", why },
+      });
+    }),
 );
 
 it.effect("a bad value drops only itself; a malformed usage reports switch keeps them off", () =>
