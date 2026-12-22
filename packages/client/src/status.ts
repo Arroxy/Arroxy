@@ -470,11 +470,14 @@ export const downloadingCount = (q: Pick<Queue, "sections">) =>
  * such as merges and conversions, are left: the core sends the figure's
  * `share` only while one is still to run (contract `Progress`), so a client
  * says they are finishing, not that they download the whole of their size.
+ * Never of an estimated total: a download that passes its estimate raises the
+ * total to what it has, so the two are equal while its bytes still come.
  */
 export const isFinishing = (
-  p: { readonly done?: number; readonly total?: number; readonly share?: number } | undefined,
+  p: { readonly done?: number; readonly total?: number; readonly share?: number; readonly estimate?: true } | undefined,
 ): boolean =>
   p?.share !== undefined &&
+  p.estimate !== true &&
   p.done !== undefined &&
   p.total !== undefined &&
   p.total > 0 &&

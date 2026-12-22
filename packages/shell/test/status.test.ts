@@ -63,6 +63,14 @@ it.each([
     is: { progress: 0.99, line: "1 finishing · 1 needs you", paused: false },
   },
   {
+    name: "downloading, once a download has passed its size's estimate, which then says no more than what it has",
+    q: {
+      sections: [{ key: { section: "downloading" }, count: 1 }],
+      progress: { done: 20, total: 20, share: 0.99, estimate: true as const },
+    },
+    is: { progress: 0.99, line: "1 downloading · about 99%", paused: false },
+  },
+  {
     name: "a fraction marked as about, while the batch's size is an estimate",
     q: {
       sections: [{ key: { section: "downloading" }, count: 1 }],
