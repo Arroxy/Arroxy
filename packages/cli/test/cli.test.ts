@@ -7870,7 +7870,7 @@ it("shows under a prompt the answers it acts under, and in a terminal asks it on
     "  Sponsor segment types  (--set sponsor-block.categories=<JSON>)\n    (only while Sponsor segments is Mark as chapters or Cut out)\n",
   );
   expect(shown.printed).toContain(
-    '2. Exactly  "exact"\n    (only while Part to download is set)\n',
+    '2. At the exact times (slower)  "exact"\n    (only while Part to download is set)\n',
   );
   // With no section and the mode left off, the next prompt asked after
   // the mode is the folder: each line goes to whichever prompt comes next,

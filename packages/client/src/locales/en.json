@@ -1383,6 +1383,15 @@
         "both": "People and automatic",
         "uploaded": "People only",
         "automatic": "Automatic only"
+      },
+      "format": {
+        "srt": "SRT",
+        "vtt": "WebVTT",
+        "ass": "ASS"
+      },
+      "place": {
+        "beside": "Next to the video or sound",
+        "folder": "In a subtitles folder next to the video or sound"
       }
     },
     "order": {
@@ -1430,6 +1439,15 @@
         "opus": "Opus",
         "flac": "FLAC",
         "wav": "WAV"
+      },
+      "images": {
+        "auto": "As the site serves it",
+        "cbz": "One comic book file (CBZ)"
+      },
+      "documents": {
+        "auto": "As the site serves it",
+        "pdf": "PDF",
+        "epub": "EPUB"
       }
     },
     "audioBitrate": {
@@ -1455,6 +1473,15 @@
         "best": "Best",
         "smallest": "Smallest file",
         "lossless": "Lossless"
+      },
+      "channels": {
+        "auto": "The best sound, stereo or surround",
+        "stereo": "Stereo when offered",
+        "surround": "Surround when offered"
+      },
+      "aiUpscaled": {
+        "avoid": "Only when nothing else fits",
+        "allow": "Allowed"
       }
     },
     "cover": {
@@ -1563,6 +1590,10 @@
       "system": "Like this computer",
       "direct": "Directly",
       "proxy": "Through the proxy {url}"
+    },
+    "cut": {
+      "keyframes": "Close to the exact times (faster)",
+      "exact": "At the exact times (slower)"
     }
   },
   "fileName": {

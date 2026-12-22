@@ -4,6 +4,7 @@
 // newer core reads as the core's English (ARCHITECTURE.md, Contract and
 // handshake: "a code's English message is shown only by a client that
 // doesn't know the code").
+import { choiceOptions } from "@arroxy/contract/choices";
 import { actions, catalog } from "@arroxy/contract/codes";
 // Registers the records' enums, such as `ToolState`.
 import "@arroxy/contract/records";
@@ -15,6 +16,7 @@ import { catalogs } from "../src/catalogs.ts";
 import { catalogFile, shippedLanguages } from "../src/language.ts";
 import { namer, noNames } from "../src/names.ts";
 import {
+  choiceValueText,
   enumOf,
   failureHelpText,
   fixAfterText,
@@ -477,6 +479,19 @@ it("words a sign-in wait's help by why it is asked, a failure's help, and each d
     "Signed in, yt-dlp couldn't read instagram's page.",
     "It did a new thing",
   ]);
+});
+
+// Bug: seven choices had no words in the catalog, so their values read in
+// English in every language.
+it("has words of its own for every value a choice offers", () => {
+  const unworded = Object.entries(choiceOptions).flatMap(([key, options]) =>
+    (options ?? []).flatMap((o) =>
+      choiceValueText(translator("en", catalogs), key, o.value, "none") === "none"
+        ? [`${key}: ${String(o.value)}`]
+        : [],
+    ),
+  );
+  expect(unworded).toEqual([]);
 });
 
 // The downloader's words are the site's and the tool's text: they show as

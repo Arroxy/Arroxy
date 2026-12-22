@@ -3806,7 +3806,7 @@
       },
       "cut": {
         "text": "How to cut",
-        "note": "Name of a setting choosing how a partial download is cut: precisely, or fast but at the nearest keyframe. Row label."
+        "note": "Name of a setting choosing how a part of a video, cut-out sponsor segments and chapters split into files are cut: at the exact times, or faster but a few seconds off. Row label."
       },
       "liveEnd": {
         "text": "When the live recording ends",
@@ -4693,6 +4693,30 @@
           "text": "Automatic only",
           "note": "Option for where subtitles come from: only automatically generated (machine) subtitles."
         }
+      },
+      "format": {
+        "srt": {
+          "text": "SRT",
+          "note": "Option for the file type of subtitles. A format's name; stays as is."
+        },
+        "vtt": {
+          "text": "WebVTT",
+          "note": "Option for the file type of subtitles. A format's name; stays as is."
+        },
+        "ass": {
+          "text": "ASS",
+          "note": "Option for the file type of subtitles. A format's name; stays as is."
+        }
+      },
+      "place": {
+        "beside": {
+          "text": "Next to the video or sound",
+          "note": "Option for where subtitle files are saved: in the same folder as the downloaded video or sound file."
+        },
+        "folder": {
+          "text": "In a subtitles folder next to the video or sound",
+          "note": "Option for where subtitle files are saved: in a folder of their own named for subtitles, next to the downloaded video or sound file."
+        }
       }
     },
     "order": {
@@ -4827,6 +4851,30 @@
           "text": "WAV",
           "note": "Option naming the WAV uncompressed audio file format. Technical format name; usually left as is."
         }
+      },
+      "images": {
+        "auto": {
+          "text": "As the site serves it",
+          "note": "Option for the file type of downloaded pictures: keep each picture in the format the site serves."
+        },
+        "cbz": {
+          "text": "One comic book file (CBZ)",
+          "note": "Option for the file type of downloaded pictures: pack them all into one CBZ file, the archive format comic readers open. CBZ is the file type's name and stays as is."
+        }
+      },
+      "documents": {
+        "auto": {
+          "text": "As the site serves it",
+          "note": "Option for the file type of downloaded documents: keep each one in the format the site serves."
+        },
+        "pdf": {
+          "text": "PDF",
+          "note": "Option for the file type of downloaded documents. A format's name; stays as is."
+        },
+        "epub": {
+          "text": "EPUB",
+          "note": "Option for the file type of downloaded documents. A format's name; stays as is."
+        }
       }
     },
     "audioBitrate": {
@@ -4896,6 +4944,30 @@
         "lossless": {
           "text": "Lossless",
           "note": "Option for audio-only downloads: choose lossless audio with no quality lost to compression."
+        }
+      },
+      "channels": {
+        "auto": {
+          "text": "The best sound, stereo or surround",
+          "note": "Option for a download's sound channels: take the best-sounding track, stereo or surround."
+        },
+        "stereo": {
+          "text": "Stereo when offered",
+          "note": "Option for a download's sound channels: take a stereo (two-channel) track whenever the site offers one."
+        },
+        "surround": {
+          "text": "Surround when offered",
+          "note": "Option for a download's sound channels: take a surround (more than two channels) track whenever the site offers one."
+        }
+      },
+      "aiUpscaled": {
+        "avoid": {
+          "text": "Only when nothing else fits",
+          "note": "Option for the setting 'AI-upscaled pictures': take a version whose picture an AI enlarged only when the site offers no other that fits. Also read after 'Automatic:'."
+        },
+        "allow": {
+          "text": "Allowed",
+          "note": "Option for the setting 'AI-upscaled pictures': a version whose picture an AI enlarged may be picked like any other."
         }
       }
     },
@@ -5200,6 +5272,16 @@
       "proxy": {
         "text": "Through the proxy {url}",
         "note": "Value of the setting Connect: Arroxy goes out through a proxy. {url} is the proxy's address, kept as written."
+      }
+    },
+    "cut": {
+      "keyframes": {
+        "text": "Close to the exact times (faster)",
+        "note": "Option of How to cut, for a part of a video, cut-out sponsor segments and chapters split into files: a cut may be a few seconds off, and the picture isn't converted. Also read after 'Automatic:'."
+      },
+      "exact": {
+        "text": "At the exact times (slower)",
+        "note": "Option of How to cut, for a part of a video, cut-out sponsor segments and chapters split into files: each cut is exact, which converts some or all of the picture."
       }
     }
   },
