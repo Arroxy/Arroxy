@@ -597,7 +597,7 @@ export const TaskRecord = record("task", SiteText, TaskOne, {
   // On a done list's task its entries' tasks stand for, `ended` is when the
   // last task under it ended, at any depth, once that is later than its
   // walk's end: the list is done when its last download is.  `find`'s
-  // `ended` filter and order read its walk's end.
+  // `ended` filter and order read the same end.
   state: TaskStateForm,
   // Whether a person must act on it (ARCHITECTURE.md, Waits, "A task needs
   // a person").

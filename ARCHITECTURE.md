@@ -407,7 +407,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A `wait` settles on `turned_away` too, whose next try is half an hour off or more (`slowHolds`), and the CLI ends with a code of its own for both.
   Why: the newer version may take weeks, and a list, a batch, Quit's question or an agent's call that waited for it would read as busy with nothing running.
 - **A list's task its entries' tasks stand for stays done, and its record counts the downloads under it that haven't ended, at any depth, the lists under it left out, and how many downloads its own entries have in all (`going`), so every client says the list goes on while one does, never Finished, and Done's row of the list says how many of those it holds.**
-  Its record's end is when the last task under it ended, at any depth, where that is later than its walk's end, which stays the task's stored end, so `find`'s `ended` filter and order read the walk's.
+  Its record's end is when the last task under it ended, at any depth, where that is later than its walk's end, which stays the task's stored end; `find`'s `ended` filter and order, its groups' latest and a watch's start read the record's end (`tasks.ts`, `shownEndsOf`).
   Why: one link's downloads, still running after its walk, read as one list that hasn't finished, and then finished when its last download did, on every surface alike.
   Ruled out: the list's task staying unended until its entries end, a tree of tasks whose state comes from the tasks under it, with pauses, retries and Done's history to follow;
   and writing the last end into the list's task's stored end, which a list that ended before it would need a migration for.

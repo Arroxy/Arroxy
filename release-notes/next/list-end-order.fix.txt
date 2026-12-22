@@ -1,0 +1,1 @@
+A finished list is sorted in Done by when its last download ended.

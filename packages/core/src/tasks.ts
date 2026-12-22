@@ -2255,6 +2255,22 @@ export const makeTasks = (
         follow: follows === null ? undefined : parse<Follow>(follows),
       }));
     });
+  // When each ended task of `ts` ended, as its record, `find`'s `ended`
+  // filter and order, its groups' `latest` and a watch's start read it:
+  // for a list's task its entries' tasks stand for (`headedWhere`), when
+  // the last task under it ended, at any depth, where that is later than
+  // its walk's end, which stays its stored end; for any other, its stored
+  // end, so it is never before that.  Read only where an end is shown,
+  // since it walks the tree under each such list.  Why: the list finished
+  // when its last download did.
+  const shownEndsOf = (ts: ReadonlyArray<TaskFacts>) =>
+    Effect.gen(function* () {
+      const last = yield* lists.lastEndsUnder(ts.filter((t) => t.headed === 1).map((t) => t.id));
+      const out = new Map<string, number>();
+      for (const t of ts)
+        if (t.ended !== null) out.set(t.id, Math.max(t.ended, last.get(t.id) ?? t.ended));
+      return out;
+    });
   // The tasks whose sign-in fixes follow where a sign-in comes from
   // are told when it may have changed, for `site` or every site: a failed
   // task whose failure the site's mode or sources decide, and an open task
@@ -9669,7 +9685,15 @@ export const makeTasks = (
       if (w.quietLookUp !== undefined)
         where.push(w.quietLookUp ? `(${quietWhere})` : `NOT (${quietWhere})`);
       between("t.added", w.added);
-      between("t.ended", w.ended);
+      // The shown end is never before the stored one (`shownEndsOf`), so
+      // the stored one rules out what it can here, and the rows read below.
+      if (w.ended !== undefined) {
+        where.push("t.ended IS NOT NULL");
+        if (w.ended.before !== undefined) {
+          where.push("t.ended < ?");
+          params.push(fromRfc3339(w.ended.before));
+        }
+      }
       const text = w.text?.toLowerCase();
       const found =
         ids?.size === 0
@@ -9686,7 +9710,16 @@ export const makeTasks = (
       const adds = new Map<string, AddRow>();
       const newest = new Map<string, number>();
       const rows: Array<{ readonly t: TaskFacts; readonly a: AddRow; readonly f: Facts }> = [];
+      const ends = w.ended === undefined ? undefined : yield* shownEndsOf(found);
+      const after = w.ended?.after === undefined ? undefined : fromRfc3339(w.ended.after);
+      const before = w.ended?.before === undefined ? undefined : fromRfc3339(w.ended.before);
       for (const t of inOrder) {
+        const end = ends?.get(t.id);
+        if (
+          end !== undefined &&
+          ((after !== undefined && end < after) || (before !== undefined && end >= before))
+        )
+          continue;
         let a = adds.get(t.add_key);
         if (a === undefined) {
           a = yield* addRow(t.add_key);
@@ -14989,13 +15022,10 @@ export const makeTasks = (
                     ),
               ),
             };
-      // Each state with exactly its own fields.  A done list's task its
-      // entries' tasks stand for ended when the last task under it did, if
-      // that is later than its walk's end, which stays its stored end
-      // (contract `TaskRecord.state`).
-      const last = t.headed === 1 ? yield* lists.lastEndUnder(t.id) : undefined;
-      const ended =
-        t.ended === null ? undefined : rfc3339(Math.max(t.ended, last ?? t.ended) as Micros);
+      // Each state with exactly its own fields, its end as `shownEndsOf`
+      // says (contract `TaskRecord.state`).
+      const end = (yield* shownEndsOf([t])).get(t.id);
+      const ended = end === undefined ? undefined : rfc3339(end as Micros);
       const stateForm =
         state === "queued" || state === "active"
           ? {
@@ -17932,7 +17962,10 @@ export const makeTasks = (
     // `endedSince`, the time the client's last cursor carries, none on a
     // fresh watch.
     watchStart: (w: TaskWhere, endedSince: Micros | undefined) =>
-      Effect.map(select(w), ({ rows }) => {
+      Effect.gen(function* () {
+        const { rows } = yield* select(w);
+        const ends =
+          endedSince === undefined ? new Map() : yield* shownEndsOf(rows.map((r) => r.t));
         const all = w.ids !== undefined || w.add !== undefined;
         return {
           members: rows.map(({ t }) => t.id),
@@ -17942,7 +17975,7 @@ export const makeTasks = (
                 all ||
                 t.ended === null ||
                 !inHistory(t) ||
-                (endedSince !== undefined && t.ended >= endedSince),
+                (endedSince !== undefined && (ends.get(t.id) ?? -1) >= endedSince),
             )
             .map(({ t }) => t.id),
         };
@@ -17963,7 +17996,9 @@ export const makeTasks = (
             latest?: { task: string; ended: number };
           }
         >();
-        rows: for (const { t, a, f } of (yield* select(w)).rows) {
+        const all = (yield* select(w)).rows;
+        const ends = yield* shownEndsOf(all.map((r) => r.t));
+        rows: for (const { t, a, f } of all) {
           const key: Record<string, unknown> = {};
           for (const k of keys) {
             const site = k === "site" ? siteOfTask(t) : undefined;
@@ -18000,8 +18035,9 @@ export const makeTasks = (
               })
               .get(id)!;
           group.count++;
-          if (t.ended !== null && (group.latest === undefined || t.ended > group.latest.ended))
-            group.latest = { task: t.id, ended: t.ended };
+          const ended = ends.get(t.id);
+          if (ended !== undefined && (group.latest === undefined || ended > group.latest.ended))
+            group.latest = { task: t.id, ended };
         }
         return [...out.values()].map(({ latest, ...g }) =>
           latest === undefined
@@ -18020,10 +18056,12 @@ export const makeTasks = (
         const from = after === undefined ? undefined : placeIn(sort, after);
         if (after !== undefined && from === undefined) return undefined;
         const sizes = sort === "largest" ? yield* sizesMade(rows.map((r) => r.t)) : undefined;
+        const ends =
+          sort === "added" ? new Map<string, number>() : yield* shownEndsOf(rows.map((r) => r.t));
         const placed: Array<{ readonly r: (typeof rows)[number]; readonly at: Place }> = [];
         for (const r of rows) {
           const t = r.t;
-          const newest = t.ended === null ? 0 : -t.ended;
+          const newest = -(ends.get(t.id) ?? 0);
           const by: readonly [0 | 1, number | string, number] =
             sort === "added"
               ? [0, 0, 0]

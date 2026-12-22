@@ -5470,7 +5470,7 @@ it.effect(
       // five minutes after it, last.
       yield* TestClock.adjust("10 minutes");
       yield* finish("v1");
-      yield* h.until(id["v1"]!, (r) => r["state"]["_tag"] === "done");
+      const first = yield* h.until(id["v1"]!, (r) => r["state"]["_tag"] === "done");
       yield* TestClock.adjust("5 minutes");
       yield* finish("v3");
       const last = yield* h.until(id["v3"]!, (r) => r["state"]["_tag"] === "done");
@@ -5479,6 +5479,34 @@ it.effect(
       expect(Date.parse(last["state"]["ended"]) - Date.parse(walkEnded!)).toBeGreaterThanOrEqual(
         15 * 60_000,
       );
+      // `find` filters and orders the lists by that end too, as
+      // `task list --ended-after` and its newest-first order show them.
+      const lists = (extra: Obj) =>
+        Effect.map(
+          h.call("find", { of: { _tag: "task", where: { listTask: true, ...extra } } }),
+          (r) => (r["records"] as ReadonlyArray<Rec>).map((x) => x["ref"]["id"] as string),
+        );
+      const both = yield* lists({});
+      expect(both).toHaveLength(2);
+      const afterFirst = new Date(Date.parse(first["state"]["ended"]) + 60_000).toISOString();
+      expect(yield* lists({ ended: { after: afterFirst } })).toEqual(both);
+      expect(yield* lists({ ended: { before: afterFirst } })).toEqual([]);
+      // The nested list, its walk ended before v1, ends after it, with v3.
+      const newest = yield* h.call("find", {
+        of: { _tag: "task", where: { origin: [list.id] } },
+        sort: "ended",
+      });
+      expect((newest["records"] as ReadonlyArray<Rec>).at(-1)!["ref"]["id"]).toBe(id["v1"]);
+      // Its group's latest is the first task in the set to end last: the
+      // nested list, which ends with v3.
+      const grouped = yield* h.call("find", {
+        of: { _tag: "task", where: { origin: [list.id] } },
+        groupBy: ["state"],
+      });
+      expect((grouped["groups"] as ReadonlyArray<Rec>)[0]!["latest"]).toEqual({
+        task: both.find((x) => x !== list.id),
+        ended: last["state"]["ended"],
+      });
     }),
 );
 

@@ -4736,17 +4736,23 @@ export const makeLists = (deps: ListsDeps) => {
         }
         return { done, total: kept + toCome };
       }),
-    // When the last task under a list's task ended, at any depth, the lists
-    // under it included; none while none has ended.
-    lastEndUnder: (task: string) =>
+    // When the last task under each list's task of `tasks` ended, at any
+    // depth, the lists under it included; none for one while none has ended.
+    lastEndsUnder: (tasks: ReadonlyArray<string>) =>
       Effect.map(
-        sql<{ ended: Micros | null }>`WITH RECURSIVE sub(id) AS (
-            SELECT d.task FROM tasks_decisions d WHERE d.walk_task = ${task} AND d.task IS NOT NULL
-            UNION
-            SELECT d.task FROM tasks_decisions d JOIN sub ON d.walk_task = sub.id
-            WHERE d.task IS NOT NULL)
-          SELECT max(t.ended) AS ended FROM tasks_tasks t WHERE t.id IN (SELECT id FROM sub)`,
-        (rows) => rows[0]?.ended ?? undefined,
+        tasks.length === 0
+          ? Effect.succeed([])
+          : sql<{ root: string; ended: Micros | null }>`WITH RECURSIVE sub(root, id) AS (
+              SELECT d.walk_task, d.task FROM tasks_decisions d
+              WHERE d.walk_task IN (SELECT value FROM json_each(${JSON.stringify(tasks)}))
+                AND d.task IS NOT NULL
+              UNION
+              SELECT sub.root, d.task FROM tasks_decisions d JOIN sub ON d.walk_task = sub.id
+              WHERE d.task IS NOT NULL)
+            SELECT sub.root AS root, max(t.ended) AS ended
+            FROM sub JOIN tasks_tasks t ON t.id = sub.id GROUP BY sub.root`,
+        (rows) =>
+          new Map(rows.flatMap((r) => (r.ended === null ? [] : [[r.root, r.ended] as const]))),
       ),
     // The pins of the unended tasks under a list's task, at any depth.
     readerPins: (task: string) =>
