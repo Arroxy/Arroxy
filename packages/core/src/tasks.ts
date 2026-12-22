@@ -11077,26 +11077,11 @@ export const makeTasks = (
             : yield* lists.restSize(c, w.rest.entry);
       return size.ask === true && !sizeCovered(ok, size) ? size : undefined;
     });
-  // The size a patch's answer, about the question `tq`, or its Download
-  // the rest asks a yes for, if any.
-  const sizeAsksOf = (p: TaskPatch, t: TaskFacts, tq: TaskQuestion | undefined) =>
-    Effect.gen(function* () {
-      if (p.pick !== undefined) {
-        const q = tq?.list?.q;
-        if (q !== undefined) {
-          const s = yield* sizeAsks(t, {
-            pick: p.pick as ListPick,
-            q,
-            choices: p.choices,
-          });
-          if (s !== undefined) return s;
-        }
-      }
-      return p.rest === undefined ? undefined : yield* sizeAsks(t, { rest: p.rest });
-    });
   // What each part of a patch would do to a task as it is now, keyed by the
-  // patch's field, in the order the write applies them; `tq`, the question
-  // its answer is about.
+  // patch's field, in the order the write applies them (`parts`); `tq`, the
+  // question its answer is about.  `size`: the size behind a
+  // `size_unconfirmed` part, its answer's before its Download the rest's,
+  // which the write reports, so the size refused is the size counted.
   const verdicts = (
     p: TaskPatch,
     t: TaskFacts,
@@ -11107,7 +11092,15 @@ export const makeTasks = (
     Effect.gen(function* () {
       const f = factsOf(t, a, q);
       const out = new Map<keyof TaskPatch, Verdict>();
-      if (p.remove === true) return new Map([["remove", "apply" as Verdict]]);
+      let size: Size | undefined;
+      // A size verdict: `size_unconfirmed` when the size asks (`sizeAsks`).
+      const sizeVerdict = (asks: Size | undefined): Verdict => {
+        if (asks === undefined) return "apply";
+        size ??= asks;
+        return "size_unconfirmed";
+      };
+      if (p.remove === true)
+        return { parts: new Map([["remove", "apply" as Verdict]]), size: undefined };
       if (p.choices !== undefined) {
         const write = splitChoices(p.choices).write;
         const c = yield* writeTaskChoices(t, a, write, true);
@@ -11191,14 +11184,15 @@ export const makeTasks = (
                   ? "pick_refused"
                   : !(yield* profilesKnown(p.pick))
                     ? "not_found"
-                    : tq?.list !== undefined &&
-                        (yield* sizeAsks(t, {
-                          pick: p.pick as ListPick,
-                          q: tq.list.q,
-                          choices: p.choices,
-                        })) !== undefined
-                      ? "size_unconfirmed"
-                      : "apply",
+                    : tq?.list === undefined
+                      ? "apply"
+                      : sizeVerdict(
+                          yield* sizeAsks(t, {
+                            pick: p.pick as ListPick,
+                            q: tq.list.q,
+                            choices: p.choices,
+                          }),
+                        ),
         );
       }
       // Download the rest: of a list the walk of the task's question names.
@@ -11210,9 +11204,7 @@ export const makeTasks = (
             ? "not_settable"
             : !live(f) && p.retry !== true
               ? "ended"
-              : (yield* sizeAsks(t, { rest: p.rest })) !== undefined
-                ? "size_unconfirmed"
-                : "apply",
+              : sizeVerdict(yield* sizeAsks(t, { rest: p.rest })),
         );
       }
       // A look: only while a which-entries question is open past its
@@ -11316,7 +11308,7 @@ export const makeTasks = (
           out.set("want", p.want === f.want && after === f.pausedBy ? "unchanged" : "apply");
         }
       }
-      return out;
+      return { parts: out, size };
     });
   const overall = (vs: ReadonlyArray<Verdict>): Verdict =>
     vs.includes("apply") ? "apply" : (vs.find((v) => v !== "unchanged") ?? "unchanged");
@@ -11557,7 +11549,7 @@ export const makeTasks = (
           // The choices an answer writes, read before the write empties the
           // layer a clear unsets.
           const answerKeys = p.pick === undefined ? [] : yield* answerWrites(t, a, p.choices);
-          const parts = yield* verdicts(p, t, a, q, tq);
+          const { parts, size: sizeAsked } = yield* verdicts(p, t, a, q, tq);
           const all = [...parts.values()];
           const verdict = overall(all);
           // The profile a part skipped `not_found` names: the task's new one,
@@ -11598,12 +11590,12 @@ export const makeTasks = (
               path: ["choices"],
             } as const;
           if (all.includes("size_unconfirmed")) {
-            const size = yield* sizeAsksOf(p, t, tq);
-            if (size === undefined) return yield* Effect.die(new Error("a size refused unread"));
+            if (sizeAsked === undefined)
+              return yield* Effect.die(new Error("a size refused unread"));
             return {
               _tag: "skipped",
               code: "size_unconfirmed",
-              params: sizeParams(pausedSize(size, addsPaused(t, a, p.want === "paused"))),
+              params: sizeParams(pausedSize(sizeAsked, addsPaused(t, a, p.want === "paused"))),
             } as const;
           }
           if (all.includes("outcome_fixed"))

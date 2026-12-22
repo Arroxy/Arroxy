@@ -1719,24 +1719,29 @@ export const makeLists = (deps: ListsDeps) => {
   // many typed as a number, or a position range's end, holds, since the
   // person named it.
   const planned = (c: WalkContext, list: ItemKey) =>
-    Effect.gen(function* () {
-      const at = yield* answeredNear(c, list);
-      const whole = at === "below" ? true : at === "bounded" ? false : c.asks.which;
-      const b = budgetOf(c.plan.choices, c.loadLimit, whole);
-      const n = b === "all" ? Number.POSITIVE_INFINITY : b;
-      const typed =
-        typeof c.plan.choices["howMany"]?.value === "number" ||
-        (c.plan.choices["filter.position"]?.value as { readonly max?: number } | undefined)?.max !==
-          undefined;
-      const unseen =
-        at === undefined &&
-        !c.lookUp &&
-        !c.howManyAnswered &&
-        !c.asks.which &&
-        !c.asks.howMany &&
-        !typed;
-      return unseen ? Math.min(n, sizeAsksPast) : n;
+    Effect.map(answeredNear(c, list), (at) => {
+      const b = plannedAt(c, at);
+      return b === "all" ? Number.POSITIVE_INFINITY : b;
     });
+  // `planned` for a list that stands as `at` says to the walk's answers
+  // (`nearOf`'s), as a write that answers reads the lists it leaves below
+  // (`answerCount`).
+  const plannedAt = (c: WalkContext, at: "below" | "bounded" | "above" | undefined) => {
+    const whole = at === "below" ? true : at === "bounded" ? false : c.asks.which;
+    const b = budgetOf(c.plan.choices, c.loadLimit, whole);
+    const typed =
+      typeof c.plan.choices["howMany"]?.value === "number" ||
+      (c.plan.choices["filter.position"]?.value as { readonly max?: number } | undefined)?.max !==
+        undefined;
+    const unseen =
+      at === undefined &&
+      !c.lookUp &&
+      !c.howManyAnswered &&
+      !c.asks.which &&
+      !c.asks.howMany &&
+      !typed;
+    return unseen ? (b === "all" ? sizeAsksPast : Math.min(b, sizeAsksPast)) : b;
+  };
   // The list's budget for the add: its row's, else `planned`.  A row holds
   // a which-entries answer's budget (an edited preselection's being its how
   // many plus the shift `placesOver` reads), Download the rest's none, or, in a
@@ -4134,13 +4139,11 @@ export const makeLists = (deps: ListsDeps) => {
         q.entries?._tag === "which"
           ? preselecting(after)
           : undefined;
-      // A list below an answer is taken whole, a user-set how many holding,
-      // but below a look-up's preselection it keeps that how many
-      // (`boundsBelow`, as `planned` reads it).
-      const below = budgetOf(
-        after.plan.choices,
-        c.loadLimit,
-        (b !== undefined || c.asks.which) && !boundsBelow(c, b),
+      // Each list it keeps as `planned` reads one below the answer once
+      // written: the answer's budget row is what makes a list answered.
+      const below = plannedAt(
+        after,
+        b === undefined ? undefined : boundsBelow(c, b) ? "bounded" : "below",
       );
       // Each group's count: the rest first, the entries no row gives a
       // profile, which read the answer's one for all of them or, without it,

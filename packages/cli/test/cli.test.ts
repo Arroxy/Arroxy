@@ -4673,7 +4673,7 @@ const sized =
               ],
             };
 
-it("Download the rest past 1,000 downloads sends its yes with --yes, and without it, where it can't ask, says how many it starts, or adds paused where the core says so, and to add --yes", async () => {
+it("Download the rest past 1,000 downloads sends its yes with --yes, and without it, where it can't ask, says how many it starts, or adds paused where the core says so, and to add --yes; in a terminal it asks first, sending the yes to the size it showed, or nothing", async () => {
   // Hand-written, modeled on a list task's `kept_first` notice and its
   // Download the rest (tasks.ts, `noticeActions`).
   const takeOf = (more: Obj = {}) => ({
@@ -4705,6 +4705,23 @@ it("Download the rest past 1,000 downloads sends its yes with --yes, and without
   expect([yes.code, yes.calls[1]?.payload["batch"]]).toEqual([
     0,
     [{ ref: task7.ref, patch: { rest: { sizeOk: true } }, revision: "3" }],
+  ]);
+  const asked = "Download the rest starts up to 4,900 downloads. Start them?";
+  const typedYes = await run(["task", "take-rest", "7"], core, [], [[asked, "y"]]);
+  expect([typedYes.code, typedYes.calls[1]?.payload["batch"]]).toEqual([
+    0,
+    [
+      {
+        ref: task7.ref,
+        patch: { rest: { sizeOk: { count: 4900, known: false, ask: true } } },
+        revision: "3",
+      },
+    ],
+  ]);
+  const typedNo = await run(["task", "take-rest", "7"], core, [], [[asked, "n"]]);
+  expect([typedNo.printed.includes(asked), typedNo.calls.map((c) => c.method)]).toEqual([
+    true,
+    ["get"],
   ]);
 });
 

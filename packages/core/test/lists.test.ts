@@ -3629,6 +3629,49 @@ it.effect(
 );
 
 it.effect(
+  "an answer's size is unknown, so it asks, where what it takes past its page may hold lists, whose entries no one has counted: a list among the rows listed past the page, or entries not listed yet of a list that has listed a list",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* h.loadLimit(2);
+      // L1, listed before, holds 3 entries as Library recorded them.
+      const l1 = { site: SITE, id: "L1" };
+      yield* h.library.noteList(
+        l1,
+        { link: linkOf("L1"), kind: "playlist", newestFirst: false, total: 3 },
+        1,
+      );
+      yield* h.library.noteEntries(l1, titled(1, 3), 1, {
+        id: "listing of L1",
+        fromTop: true,
+      });
+      const pl = header("PL", { total: 10 });
+      for (const row of [
+        // Items alone: the page's 2, v3 listed past it and the 7 not listed yet.
+        { rows: [...titled(1, 3)], size: { count: 10, known: false } },
+        // L1 listed past the page, the listing at its end.
+        {
+          rows: [...titled(1, 2), listRow("L1", 3)],
+          ends: true,
+          size: { known: false, ask: true },
+        },
+        // L1 on the page, counted by its total; past it, v3 and the 7 not
+        // listed yet, any of which may be a list.
+        {
+          rows: [...titled(1, 1), listRow("L1", 2), ...items(3, 3)],
+          size: { known: false, ask: true },
+        },
+      ]) {
+        const { id } = yield* h.add(linkOf("PL"), { choices: { entries: "ask" } });
+        const c = yield* h.probeOf(id);
+        yield* walk(c, "PL", pl, [row.rows], "ends" in row);
+        yield* c.end(listed("PL", pl));
+        expect(sizeOf(yield* openQuestion(h, id), "answer")).toEqual(row.size);
+      }
+    }),
+);
+
+it.effect(
   "a list's answer counts each list it keeps as a list below an answer is taken: by the total Library recorded for it, within a set or answered how many, or within the load limit after an answer that asks no entries; unknown where Library has no total and no how many is set, has never listed it, or the list holds lists",
   () =>
     Effect.gen(function* () {
