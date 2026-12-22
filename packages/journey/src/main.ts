@@ -36,8 +36,9 @@
 // which starts the app again and reads in its window what came.
 // `--saved-database` makes the data folder from a release's saved database,
 // its note `<version>.json` beside it, before the start, which fails when
-// that folder already exists, and has the `saved` step check that the core
-// serves everything the note lists.  With `--attach` it is refused.
+// that folder holds more than an installer puts there, and has the `saved`
+// step check that the core serves everything the note lists.  With
+// `--attach` it is refused.
 // `--answered`, with `--old-arroxy`, has that database's user be one who came
 // from old Arroxy and answered that release's import question so.
 // `--expect-command yes` adds the `command` step, which waits after ready

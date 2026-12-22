@@ -650,7 +650,7 @@ it("with --old-arroxy and an old Arroxy folder that already exists, the old_fold
   expect(code).toBe(1);
 });
 
-it("with --saved-database and a data folder that already exists, the saved step fails, nothing starts, and the folder is left as it was", async () => {
+it("with --saved-database and a data folder that already holds a user's database, the saved step fails, nothing starts, and the folder is left as it was", async () => {
   const data = tempFolder("journey-data");
   fs.writeFileSync(path.join(data, "arroxy.db"), "a user's own");
   const before = fingerprint(data);

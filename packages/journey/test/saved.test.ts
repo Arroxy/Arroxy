@@ -17,11 +17,20 @@ const temp = () => {
   return dir;
 };
 
-it("a saved database becomes the data folder's own, and never replaces a folder that is there", () => {
+it("a saved database becomes the data folder's own, beside the command the Windows installer put there, and never replaces a folder that holds anything else", () => {
   const data = path.join(temp(), "Arroxy");
+  const command = path.join(data, "shell", "bin", "arroxy.exe");
+  fs.mkdirSync(path.dirname(command), { recursive: true });
+  fs.writeFileSync(command, "the command");
   expect(stageSaved(database, data)).toEqual(readSaved("1.0.0").inventory);
   expect(fs.readFileSync(path.join(data, "arroxy.db"))).toEqual(fs.readFileSync(database));
-  expect(() => stageSaved(database, data)).toThrow(/exists/);
+  expect(fs.readFileSync(command, "utf8")).toBe("the command");
+  expect(() => stageSaved(database, data)).toThrow(/already holds arroxy\.db/);
+  const users = path.join(temp(), "Arroxy");
+  fs.mkdirSync(path.join(users, "tools"), { recursive: true });
+  expect(() => stageSaved(database, users)).toThrow(/already holds tools/);
+  expect(fs.readdirSync(users)).toEqual(["tools"]);
+  expect(stageSaved(database, path.join(temp(), "Arroxy"))).toEqual(readSaved("1.0.0").inventory);
 });
 
 it("a user of that release who came from old Arroxy has the answer the release itself stored, its What's new dismissed, and old Arroxy's folder where it is staged", () => {

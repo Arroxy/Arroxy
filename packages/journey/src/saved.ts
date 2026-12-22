@@ -23,20 +23,25 @@ export type Answered = "everything" | "startFresh";
 /**
  * Makes `data` the data folder of a user of the release that `database`, a
  * `<version>.db`, was saved from, and reads what it holds from the
- * `<version>.json` beside it.  Throws when the folder exists, since a clean
- * machine has none and a user's would be written, or when the note lists
- * nothing of a kind, which would check nothing.  With `answered`, that user
- * had come from old Arroxy, whose folder is `folder`, and dismissed What's
- * new after answering so: the row the release itself wrote for that answer
- * (`answered-<version>.json` beside the database) is put in.
+ * `<version>.json` beside it.  Throws when the folder holds more than the
+ * app's own `shell`, which the Windows installer makes there for the
+ * `arroxy` command, since a clean machine's has no more and a user's would
+ * be written, or when the note lists nothing of a kind, which would check
+ * nothing.  With `answered`, that user had come from old Arroxy, whose
+ * folder is `folder`, and dismissed What's new after answering so: the row
+ * the release itself wrote for that answer (`answered-<version>.json`
+ * beside the database) is put in.
  */
 export const stageSaved = (
   database: string,
   data: string,
   answered?: { readonly with: Answered; readonly folder: string },
 ): Inventory => {
-  if (fs.lstatSync(data, { throwIfNoEntry: false }) !== undefined)
-    throw new Error(`${data} exists: a clean machine has no data folder`);
+  const there =
+    fs.lstatSync(data, { throwIfNoEntry: false }) === undefined ? [] : fs.readdirSync(data);
+  const more = there.filter((f) => f !== "shell");
+  if (more.length > 0)
+    throw new Error(`${data} already holds ${more.join(", ")}: a clean machine's doesn't`);
   const note = JSON.parse(fs.readFileSync(database.replace(/\.db$/, ".json"), "utf8")) as {
     readonly inventory: Inventory;
   };

@@ -83,7 +83,8 @@ export interface Options {
   // data folder is made with it before the start, and the `saved` step,
   // after ready, checks that the core serves everything the note lists.
   // The journey fails the step, and starts nothing, when the data folder
-  // already exists.  The report has that step only with this set.
+  // already holds more than an installer puts there.  The report has that
+  // step only with this set.
   readonly savedDatabase?: string;
   // That database's user had come from old Arroxy and answered that
   // release's import question so (`answered-<version>.json` beside it).
