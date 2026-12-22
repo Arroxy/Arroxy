@@ -154,7 +154,7 @@ const build = (url: string, a: { bytes: Uint8Array; sha256: string }): Build => 
 // reports it emits queued, and `wanted` and the core's stamp time as the
 // test sets them, allowed to download what no step waits for.
 // `host`: the one host the built-in list names, which newer lists come from.
-const setup = (list: Manifest, options: { host?: string; data?: string} = {}) =>
+const setup = (list: Manifest, options: { host?: string; data?: string; version?: string } = {}) =>
   Effect.gen(function* () {
     const { data: given, host, ...more } = options;
     const data =
@@ -369,6 +369,50 @@ it.effect(
       const after = srv.seen.length;
       expect(yield* tools.refreshList).toBe("same");
       expect(srv.seen.slice(after).map((r) => r.path)).toEqual(["/c/manifest.json.sig"]);
+    }),
+);
+
+it.effect(
+  "runs a gated version from the release it is for on, in the list it ships, fetches or stored, and an older Arroxy goes on with the one every release runs",
+  () =>
+    Effect.gen(function* () {
+      const srv = yield* server;
+      const a = yield* Effect.promise(() => archive());
+      const v = (version: string) => ({
+        version,
+        build: build(`https://example.test/${version}`, a),
+      });
+      const plain = listOf(5, [v("1")]);
+      const [second] = listOf(5, [v("2")]).tools["yt-dlp"]!.versions;
+      const gated = (sequence: number): Manifest => ({
+        ...plain,
+        sequence,
+        tools: {
+          "yt-dlp": { ...plain.tools["yt-dlp"]!, gated: [{ ...second!, if: { core: "1.0.1" } }] },
+        },
+      });
+      const newest = (t: Effect.Success<ReturnType<typeof setup>>) =>
+        Effect.map(t.tools.ensureTool("yt-dlp", 1), () => t.tools.tools()[0]?.newest);
+      for (const [version, runs] of [
+        ["1.0.0", "1"],
+        ["1.0.1", "2"],
+        ["1.1.0", "2"],
+      ] as const) {
+        expect(yield* newest(yield* setup(gated(5), { version })), version).toBe(runs);
+        const t = yield* setup(plain, { host: srv.url, version });
+        publishList(srv, gated(6));
+        expect(yield* t.tools.refreshList).toBe("newer");
+        expect(yield* newest(t), `${version}, fetched`).toBe(runs);
+        // The next start of the same data folder, with the list it stored, which
+        // it knows by its signature.
+        const again = yield* setup(plain, { host: srv.url, version, data: t.data });
+        const from = srv.seen.length;
+        yield* again.tools.start;
+        yield* Queue.take(again.changes);
+        while (srv.seen.length === from) yield* Queue.take(again.changes);
+        expect(yield* newest(again), `${version}, stored`).toBe(runs);
+        expect(srv.seen.slice(from).map((r) => r.path)).not.toContain("/manifest.json");
+      }
     }),
 );
 

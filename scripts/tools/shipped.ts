@@ -16,15 +16,20 @@ import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import {
+  buildsFor,
   decodeList,
   encodeList,
+  forCore,
   isHost,
   type Manifest,
+  type Platform,
+  platforms,
 } from "../../packages/manifest/src/manifest.ts";
 import { generateKeys, sign, verify } from "../../packages/manifest/src/sign.ts";
 import { type Host, LIST, published, servedHost, SIG } from "./hosts.ts";
 import { ordersOf } from "./orders.ts";
 import { refusedPatterns, unrefused } from "./refused.ts";
+import { compareVersions } from "./versions.ts";
 
 export const SHIPPED = path.join(import.meta.dirname, "shipped.json");
 
@@ -94,12 +99,16 @@ const MARGIN_MS = 7 * 24 * 60 * 60 * 1000;
  * What keeps `list` from being carried by a release built at `nowMs`, one
  * sentence each: it expires within a week, it lets through one of the
  * DRM list's example links, as a list published before `refused.json`
- * changed does, or its `orders` aren't `orders.json`'s, as a list published
- * before the order changed doesn't carry it.  None means it may be carried.
+ * changed does, its `orders` aren't `orders.json`'s, as a list published
+ * before the order changed doesn't carry it, or it gives Arroxy `release`,
+ * when one is named, a tool other than the pinned one its tests ran on or a
+ * later one: a release starts, offline too, on the tools it was tested with.
+ * None means it may be carried.
  */
 export const carriedProblems = (
   list: Manifest,
   nowMs: number,
+  release?: string,
   through: (list: Manifest) => ReadonlyArray<string> = unrefused,
 ): ReadonlyArray<string> => {
   const problems = [];
@@ -116,6 +125,26 @@ export const carriedProblems = (
     problems.push(
       `the tools list ${list.sequence} carries another downloader order than orders.json: run the tools workflow, which carries orders.json`,
     );
+  const pins = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "pins.json"), "utf8")) as {
+    readonly [tool: string]: {
+      readonly version: string;
+      readonly platforms?: { readonly [P in Platform]?: unknown };
+    };
+  };
+  if (release !== undefined) {
+    const forRelease = forCore(list, release);
+    for (const [tool, { version, platforms: pinned }] of Object.entries(pins))
+      // A script of Arroxy's own names no platform: one build serves them all.
+      for (const platform of pinned === undefined
+        ? platforms
+        : platforms.filter((p) => pinned[p])) {
+        const listed = buildsFor(forRelease, tool, platform)[0]?.version;
+        if (listed !== version && !(compareVersions(listed ?? "", version) > 0))
+          problems.push(
+            `the tools list ${list.sequence} gives Arroxy ${release} ${tool} ${listed ?? "at no version"} on ${platform}, and pins.json pins ${version}: run the tools workflow`,
+          );
+      }
+  }
   return problems;
 };
 

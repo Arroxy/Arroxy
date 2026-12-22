@@ -1214,6 +1214,10 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Adding any other, such as a Job Objects addon if orphans become a real problem on Windows, is the maintainer's decision, triggered by a real problem, not a predicted one.
   Why: Windows holds a session's end only for an app that gives it a reason through a window it made, which neither Electron nor Node can.
 - Host sets up every tool and model from one signed manifest, which also names the sites Arroxy refuses (`tools.ts`, "Host's tools: one signed manifest").
+- **A tool's version that breaks an older Arroxy goes only to the newer ones:** the manifest names it among the tool's `gated` versions, with the conditions a core must meet, and a core takes it only when it knows and meets each one (`manifest.ts`, `Gated`), going on with the newest of the tool's `versions` otherwise.
+  A core puts the ones it takes in their place among `versions` as it reads the manifest (`forCore`), so nothing past that knows of them.
+  Why: one manifest serves every release still installed, and holding a version back from all of them until the last one updates would hold back each site it fixes.
+  Ruled out: a manifest of its own for each release, which is one more to sign, renew and withdraw from each time.
 - **A run from a checkout ships no manifest:** it takes the dev tools cache `ARROXY_DEV_TOOLS` names, which `scripts/tools/build.ts` builds and signs with a dev key, as its manifest in both the unpackaged app and `pnpm dev start`, only in the dev sandbox, on CI or in a throwaway VM, never on a developer's own computer.
   Why: its tools are downloaded binaries.
 - **While the queue is paused, Host downloads nothing no step waits for,** first setups, tool updates and models alike, and the tools view says a setup waits for Resume; the daemon tells Host each change of the queue's want (`allowUnasked`).

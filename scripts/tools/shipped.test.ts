@@ -6,6 +6,7 @@ import {
   decodeList,
   encodeList,
   type Manifest,
+  platforms,
   refuses,
 } from "../../packages/manifest/src/manifest.ts";
 import { generateKeys, sign, verify } from "../../packages/manifest/src/sign.ts";
@@ -82,6 +83,53 @@ it("keeps a release from carrying a list that expires within a week or lets one 
     expect(old).toHaveLength(1);
     expect(old[0]).toMatch(/another downloader order than orders\.json/);
   }
+});
+
+it("keeps a release from carrying a list that gives it, on any platform, another tool than the pinned one or a later yt-dlp, one gated for that release counted", () => {
+  const now = Date.parse("2026-11-18T00:00:00Z");
+  const pins = JSON.parse(
+    fs.readFileSync(path.join(import.meta.dirname, "pins.json"), "utf8"),
+  ) as Record<string, { version: string; platforms?: Record<string, unknown> }>;
+  const at = (version: string, on: ReadonlyArray<string> = platforms) => ({
+    version,
+    platforms: Object.fromEntries(
+      on.map((p) => [
+        p,
+        { url: "https://a.test/x", sha256: "a".repeat(64), size: 1, files: { x: "x" } },
+      ]),
+    ),
+  });
+  const tools: Manifest["tools"] = Object.fromEntries(
+    Object.entries(pins).map(([tool, pin]) => [
+      tool,
+      { versions: [at(pin.version, pin.platforms && Object.keys(pin.platforms))] },
+    ]),
+  );
+  const problems = (changed: Manifest["tools"], release?: string) =>
+    carriedProblems(
+      { ...list(1, [], "2026-12-18T00:00:00Z"), tools: { ...tools, ...changed } },
+      now,
+      release,
+    );
+  const every = platforms.length;
+  const pinned = pins["yt-dlp"]!.version;
+  expect(problems({}, "1.0.1")).toEqual([]);
+  expect(problems({ "yt-dlp": { versions: [at("2999.01.01")] } }, "1.0.1")).toEqual([]);
+  expect(problems({ ffmpeg: { versions: [at("1")] } }, "1.0.1")).toHaveLength(every);
+  const old = at("2000.01.01");
+  const most = platforms.filter((p) => p !== "linux-arm64");
+  expect(problems({ "yt-dlp": { versions: [at(pinned, most), old] } }, "1.0.1")).toEqual([
+    expect.stringMatching(
+      /gives Arroxy 1\.0\.1 yt-dlp 2000\.01\.01 on linux-arm64, and pins\.json/,
+    ),
+  ]);
+  const gated = {
+    "yt-dlp": { versions: [old], gated: [{ ...at(pinned), if: { core: "1.0.1" } }] },
+  };
+  expect(problems(gated, "1.0.1")).toEqual([]);
+  expect(problems(gated, "1.0.0")).toHaveLength(every);
+  // A build that is no release's carries whatever list is live.
+  expect(problems({ "yt-dlp": { versions: [old] } })).toEqual([]);
 });
 
 it("writes a folder the core trusts: a carried list as fetched, any other a list naming no host or tool that refuses the DRM list", () => {

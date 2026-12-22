@@ -96,6 +96,7 @@ import {
   DIR,
   decodeList,
   droppedPlaces,
+  forCore,
   isExpired,
   isNewer,
   listSources,
@@ -108,6 +109,7 @@ import {
 import { verify } from "@arroxy/manifest/sign";
 import { unpackTarBr } from "@arroxy/manifest/tar";
 import type { noInstallReasons } from "@arroxy/contract/outcomes";
+import { APP_VERSION } from "@arroxy/contract/handshake";
 import { ownToolWords } from "@arroxy/contract/values";
 import type { Failed, Hold, Progress } from "./model.ts";
 import type { CurrentRoute } from "./routes.ts";
@@ -125,6 +127,7 @@ export interface ToolsConfig {
   readonly builtIn: SignedList; // the list this build shipped with
   readonly publicKey: string; // PEM; the key built into the build
   readonly platform?: Platform; // this machine's by default
+  readonly version?: string; // the Arroxy that runs, `APP_VERSION` by default
 }
 
 export interface ToolsDeps {
@@ -466,10 +469,11 @@ type Installed =
   // rather than changed, as a person's own edit is.
   | { readonly _tag: "broken"; readonly path: string; readonly gone: boolean };
 
-const verified = (s: SignedList, key: string): Manifest | undefined => {
+// The list as this core runs it (`forCore`), none unless `key` signed it.
+const verified = (s: SignedList, key: string, core = APP_VERSION): Manifest | undefined => {
   if (!verify(s.list, s.signature, key)) return undefined;
   const d = decodeList(s.list);
-  return d._tag === "ok" ? d.list : undefined;
+  return d._tag === "ok" ? forCore(d.list, core) : undefined;
 };
 
 // The list a build ships in `folder`: `manifest.json`, its detached signature
@@ -598,7 +602,7 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
   const folder = config.folder;
   const platform = config.platform ?? thisPlatform();
   const partials = path.join(folder, ".partial");
-  const builtIn = verified(config.builtIn, config.publicKey);
+  const builtIn = verified(config.builtIn, config.publicKey, config.version);
   if (builtIn === undefined) throw new Error("the built-in manifest doesn't check");
   // The last good list: a fetched one only while it is newer than the
   // build's, which `start` reads back from the folder.
@@ -1203,7 +1207,7 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
         judged = "same";
         continue;
       }
-      const candidate = verified(signed.success, config.publicKey);
+      const candidate = verified(signed.success, config.publicKey, config.version);
       if (candidate === undefined) continue;
       const verdict = isNewer(candidate, list, (yield* now) / 1000);
       if (verdict === "newer") {
@@ -1665,7 +1669,7 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
     start: Effect.gen(function* () {
       const raw = yield* readStored(folder);
       const stored =
-        raw === undefined ? undefined : verified(raw, config.publicKey);
+        raw === undefined ? undefined : verified(raw, config.publicKey, config.version);
       if (stored !== undefined && stored.sequence > list.sequence) {
         list = stored;
         source = "stored";

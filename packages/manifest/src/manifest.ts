@@ -49,6 +49,22 @@ export interface Version {
   readonly platforms: { readonly [P in Platform]?: Build };
   readonly source?: Source;
 }
+// A version for the cores that meet every condition in `if`; a core never
+// takes one with a condition it doesn't know, so a later list can add a
+// condition with no harm to the cores before it.  `core`, an `x.y.z`: that
+// Arroxy or a newer one, for a version that breaks something in an older
+// release.  A pre-release comes before its release, so `1.0.1-rc.1` doesn't
+// meet `1.0.1`, and a core run from source, `0.0.0-next`, meets none.
+//
+// It comes before all of `versions`, or right below the one `after` names, once
+// a newer version is there for every core: it stays to fall back to, and leads
+// again when the one it follows is no longer listed, as when it is withdrawn;
+// so a list that drops that one for its age drops this too.  An installed version is known by
+// its name alone, so a changed build of one, gated or not, takes a new name.
+export interface Gated extends Version {
+  readonly if: { readonly [condition: string]: string };
+  readonly after?: string;
+}
 // A list names an upstream release only after the gate suite passes on
 // it, and names each tool's newest two versions, the older carried from
 // the last list (`build.ts --previous`), so a version pulled from the list
@@ -56,6 +72,10 @@ export interface Version {
 // newest up keeps the older one it has.
 export interface Tool {
   readonly versions: ReadonlyArray<Version>; // newest first
+  // Versions not every core may run, newest first; a core sees one only
+  // through `forCore`.  Arroxy 1.0.0 reads `versions` alone, and a tool only
+  // later ones can run lists none there.
+  readonly gated?: ReadonlyArray<Gated>;
   // The builds' licence, as an SPDX expression, for people reading the list.
   readonly licence?: string;
 }
@@ -164,6 +184,17 @@ const version = (v: unknown): Version | undefined => {
   };
 };
 
+const gated = (v: unknown): Gated | undefined => {
+  const of = version(v);
+  if (of === undefined || !isObject(v)) return undefined;
+  const conditions = strings(v["if"], () => true);
+  // One with no condition belongs in `versions`: it isn't known who it is for.
+  if (conditions === undefined || Object.keys(conditions).length === 0) return undefined;
+  const { after } = v;
+  if (after !== undefined && typeof after !== "string") return undefined;
+  return { ...of, if: conditions, ...(after === undefined ? {} : { after }) };
+};
+
 // An SPDX expression: identifiers, `+`, `AND`/`OR`/`WITH` and parentheses.
 const isLicence = (v: unknown): v is string =>
   typeof v === "string" && /^[A-Za-z0-9.+:() -]{1,200}$/.test(v) && v.trim() === v;
@@ -214,8 +245,15 @@ export const decodeList = (bytes: Uint8Array): Decoded => {
     for (const [name, t] of Object.entries(v["tools"])) {
       if (!isFolderName(name) || !isObject(t) || !Array.isArray(t["versions"])) continue;
       const versions = t["versions"].flatMap((x: unknown) => version(x) ?? []);
-      if (versions.length > 0)
-        tools[name] = { versions, ...(isLicence(t["licence"]) ? { licence: t["licence"] } : {}) };
+      const some = Array.isArray(t["gated"])
+        ? t["gated"].flatMap((x: unknown) => gated(x) ?? [])
+        : [];
+      if (versions.length > 0 || some.length > 0)
+        tools[name] = {
+          versions,
+          ...(some.length > 0 ? { gated: some } : {}),
+          ...(isLicence(t["licence"]) ? { licence: t["licence"] } : {}),
+        };
     }
   const refused = Array.isArray(v["refused"])
     ? v["refused"].filter((p: unknown): p is string => typeof p === "string" && readable(p))
@@ -315,6 +353,48 @@ export const newestTwo = (
       ];
     }),
   );
+
+// Whether Arroxy `running` meets a `core` condition of `oldest` (`Gated`); a
+// version either side that can't be read meets none.
+const isCore = (running: string, oldest: string): boolean => {
+  const parts = (v: string) => /^(\d+)\.(\d+)\.(\d+)(-.+)?$/.exec(v);
+  const [r, o] = [parts(running), parts(oldest)];
+  if (r === null || o === null || o[4] !== undefined) return false;
+  for (const i of [1, 2, 3]) if (Number(r[i]) !== Number(o[i])) return Number(r[i]) > Number(o[i]);
+  return r[4] === undefined;
+};
+
+/**
+ * `list` as Arroxy `core` runs it: each tool's `versions` with the gated ones
+ * it meets every condition of in their places (`Gated`), and no `gated`, so what
+ * reads it knows of one kind of version.  A tool left with no version for this
+ * core isn't named.
+ */
+export const forCore = (list: Manifest, core: string): Manifest => ({
+  ...list,
+  tools: Object.fromEntries(
+    Object.entries(list.tools).flatMap(([name, { gated: all = [], ...tool }]) => {
+      const mine = all.filter((g) =>
+        Object.entries(g.if).every(([c, want]) => c === "core" && isCore(core, want)),
+      );
+      const isListed = (after: string | undefined) =>
+        tool.versions.some((v) => v.version === after);
+      const plain = ({ version, platforms, source }: Gated): Version => ({
+        version,
+        platforms,
+        ...(source === undefined ? {} : { source }),
+      });
+      const versions = [
+        ...mine.filter((g) => !isListed(g.after)).map(plain),
+        ...tool.versions.flatMap((v) => [
+          v,
+          ...mine.filter((g) => g.after === v.version).map(plain),
+        ]),
+      ];
+      return versions.length === 0 ? [] : [[name, { ...tool, versions }]];
+    }),
+  ),
+});
 
 // The versions of `tool` built for `platform`, newest first.
 export const buildsFor = (

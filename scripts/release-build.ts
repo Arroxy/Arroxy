@@ -591,7 +591,11 @@ const draft = async (argv: ReadonlyArray<string>) => {
     throw new Error(`the release notes check refused ${tag}; its reason is above`);
   const carried = host.github ? await tools.fetchCarried(tools.readShipped()) : undefined;
   if (carried !== undefined) {
-    const problems = tools.carriedProblems(carried.list, Date.now());
+    const problems = tools.carriedProblems(
+      carried.list,
+      Date.now(),
+      release ? values.version : undefined,
+    );
     if (problems.length > 0) throw new Error(problems.join("; "));
   }
   const id = await host.draft({

@@ -157,6 +157,9 @@ A program the core sets up, updates apart from Arroxy's releases and runs, such 
 **engine**:
 The code that does a step's work behind one of the two engine interfaces, a downloader or a processor, usually by running a tool.
 
+**gated version**:
+A tool's version that the tools list gives only to the Arroxy releases that meet its conditions, such as one that breaks something in an older release.
+
 **downloader**:
 An engine that gets files from the internet, such as yt-dlp, gallery-dl or aria2.
 

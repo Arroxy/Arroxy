@@ -3,7 +3,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { decodeList, type Manifest, refuses } from "../src/manifest.ts";
+import { decodeList, encodeList, forCore, type Manifest, refuses } from "../src/manifest.ts";
 import { packEntries, packTarBr, unpackTarBr } from "../src/tar.ts";
 
 // Each test's folders, deleted after the file.  Not @arroxy/dev/temp, which
@@ -51,6 +51,46 @@ const list = (sequence: number, expires = "2099-01-01T00:00:00Z"): Manifest => (
 });
 
 describe("the list", () => {
+  // A core's versions of yt-dlp, from a list of `versions` and `gated`.
+  const seenBy = (core: string, versions: ReadonlyArray<string>, gated: ReadonlyArray<object>) => {
+    const l = list(1);
+    const v = l.tools["yt-dlp"]!.versions[0]!;
+    const tool = {
+      versions: versions.map((version) => ({ ...v, version })),
+      gated: gated.map((g) => ({ ...v, ...g })) as never,
+    };
+    const decoded = decodeList(encodeList({ ...l, tools: { "yt-dlp": tool } }));
+    if (decoded._tag === "bad") throw new Error(decoded.why);
+    return forCore(decoded.list, core).tools["yt-dlp"]?.versions.map((x) => x.version);
+  };
+  it("gives a core the gated versions it meets every condition of, and none with a condition it doesn't know", () => {
+    const gated = [
+      { version: "6", if: { core: "1.0.1", channel: "nightly" } },
+      { version: "5", if: { core: "1.10.0" } },
+      { version: "4", if: { core: "1.0.1" } },
+      { version: "3", if: {} },
+      { version: "2", if: { core: "soon" } },
+      { version: "1", if: { core: "1.0.1" }, after: 0 },
+    ];
+    const seen = (core: string) => seenBy(core, ["0"], gated);
+    for (const core of ["1.0.0", "1.0.1-rc.1", "0.0.0-next", "dev"])
+      expect(seen(core), core).toEqual(["0"]);
+    for (const core of ["1.0.1", "1.1.0-rc.1", "1.9.0"])
+      expect(seen(core), core).toEqual(["4", "0"]);
+    expect(seen("2.0.0")).toEqual(["5", "4", "0"]);
+  });
+  it("puts a gated version below the one it comes after, and before every version once that one is gone", () => {
+    const gated = [{ version: "2", if: { core: "1.0.1" }, after: "3" }];
+    expect(seenBy("1.0.1", ["3", "1"], gated)).toEqual(["3", "2", "1"]);
+    expect(seenBy("1.0.1", ["1"], gated)).toEqual(["2", "1"]);
+    expect(seenBy("1.0.0", ["3", "1"], gated)).toEqual(["3", "1"]);
+  });
+  it("names a tool with gated versions alone to the cores that meet them, and to no other", () => {
+    const gated = [{ version: "2", if: { core: "1.0.1" } }];
+    expect(seenBy("1.0.1", [], gated)).toEqual(["2"]);
+    expect(seenBy("1.0.0", [], gated)).toBeUndefined();
+  });
+
   it("skips unknown tools, platforms, fields, builds missing what a download needs and refused patterns that are empty or don't compile", () => {
     const raw = {
       format: 1,
