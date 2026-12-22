@@ -5459,16 +5459,66 @@ export const makeTasks = (
   // which lists or looks up and never downloads, the task's own stamp (a
   // Retry that walks its list), and for a step of its walk the newer of that
   // and its list's last Download the rest (`WalkStep.restAt`); none for any
-  // other step, nor while nothing could pause it.
-  const walkRestOf = (t: TaskFacts, a: AddRow, step: StepRef) =>
+  // other step, nor while nothing could pause it.  `walk`: the walk's
+  // steps, when the caller has them (`walkReadied`).
+  const walkRestOf = (t: TaskFacts, a: AddRow, step: StepRef, walk?: WalkSteps) =>
     Effect.gen(function* () {
       if (step.kind !== "probe" || (a.want !== "paused" && t.want !== "paused")) return undefined;
       const own = t.rest_at ?? -1;
-      return walkProbe(t, step)
-        ? Math.max(own, (yield* lists.restAtOf(step)) ?? -1)
-        : own < 0
-          ? undefined
-          : own;
+      if (!walkProbe(t, step)) return own < 0 ? undefined : own;
+      const asked =
+        walk === undefined ? yield* lists.restAtOf(step) : walk.get(stepId(step))?.restAt;
+      return Math.max(own, asked ?? -1);
+    });
+  // The one rule for the pause a person is shown on a task, which its
+  // record's wait and section, its actions, `find`'s `pausedBy` and the
+  // counts of Resume add and Resume all read: the one pause rule's answer
+  // `raw` (`pausedOf`), unless the person asked the task's walk to list
+  // through a pause (`walkRestOf`).  Then, while a step of the walk may
+  // run, by the lane and the pass dispatch readies it with (`readiedAs`,
+  // `walkRestOf`), none, since the task lists, its entries each showing
+  // the pause they copied; once every step is held, the pause that holds
+  // its first, which with the add and the queue both paused is the
+  // queue's.  Answers that rule for `raw`, worked out once per task read;
+  // `stamped`, whether the walk holds such an ask, when the caller read it
+  // for many tasks at once (`stampedOf`).
+  const pauseShown = (t: TaskFacts, a: AddRow, q: QueueRow, stamped?: boolean) =>
+    Effect.gen(function* () {
+      let step: { readonly by: PausedBy | undefined } | undefined;
+      // Nothing paused, the one pause rule answers none: no walk is read.
+      const paused = t.want === "paused" || a.want === "paused" || q.want === "paused";
+      if (
+        t.ended === null &&
+        paused &&
+        (stamped ??
+          (t.rest_at !== null || (yield* lists.restAtOfWalk(t.id, t.epoch)) !== undefined))
+      ) {
+        const walk = yield* walkStepsOf(t);
+        for (const s of walk.values()) {
+          const as = yield* readiedAs(t, a, s.step, walk);
+          const by = pausedOf(t, a, q, as.lane, yield* walkRestOf(t, a, s.step, walk));
+          if (by === undefined) {
+            step = { by };
+            break;
+          }
+          step ??= { by };
+        }
+      }
+      return (raw: PausedBy | undefined) =>
+        raw === undefined || step === undefined ? raw : step.by;
+    });
+  // Of `ts`, the ids of those whose walk holds an ask to list through a
+  // pause (`pauseShown`), read at once.
+  const stampedOf = (
+    ts: ReadonlyArray<{
+      readonly id: string;
+      readonly epoch: number;
+      readonly rest_at: number | null;
+    }>,
+  ) =>
+    Effect.map(lists.stampedWalks(ts.filter((t) => t.rest_at === null)), (walks) => {
+      for (const t of ts) if (t.rest_at !== null) walks.add(t.id);
+      return walks;
     });
   // How a step is readied again on its own, after a hold or by Try now: a
   // walk's probe as its walk readies it (`walkReadied`), any other in its
@@ -9269,19 +9319,31 @@ export const makeTasks = (
         add_want: string | null;
         add_at: number | null;
         add_revision: number;
+        epoch: number;
+        rest_at: number | null;
       }>`
         SELECT t.id, t.revision, t.want, t.want_at, a.key AS add_key, a.want AS add_want,
-          a.want_at AS add_at, a.revision AS add_revision
+          a.want_at AS add_at, a.revision AS add_revision, t.epoch, t.rest_at
         FROM tasks_tasks t JOIN tasks_adds a ON a.key = t.add_key
         WHERE t.ended IS NULL AND (t.want = 'paused' OR a.want = 'paused')
         ORDER BY t.added, t.rowid`;
+      const stamped = yield* stampedOf(rows);
       const own = new Map<string, number>();
       const adds = new Map<string, number>();
       let count = 0;
       for (const r of rows) {
         const by = pausedBy({ want: r.want, at: r.want_at }, { want: r.add_want, at: r.add_at });
         if (by === undefined) continue;
-        count++;
+        // Counted as it shows (`pauseShown`), its pause still lifted: a
+        // list listing through it is held by it again once that ends.
+        const t = stamped.has(r.id) ? yield* taskRow(r.id) : undefined;
+        const a = t === undefined ? undefined : yield* addRow(r.add_key);
+        if (
+          t === undefined ||
+          a === undefined ||
+          (yield* pauseShown(t, a, q, true))(by) !== undefined
+        )
+          count++;
         if (by === "task") own.set(r.id, r.revision);
         // Also the add of a task paused by itself, which would hold it next.
         if (r.add_want === "paused") adds.set(r.add_key, r.add_revision);
@@ -9352,14 +9414,23 @@ export const makeTasks = (
       sql<WantRow>`SELECT add_key, want, want_at, ended FROM tasks_tasks WHERE id = ${id}`,
       (r) => r[0],
     );
-  // The ids of the downloads an add's pause holds; `heldByAdd`, how many.
+  // The ids of the downloads an add's pause holds, as each shows it
+  // (`pauseShown`); `heldByAdd`, how many.
   const heldIdsOf = (a: AddRow) =>
-    Effect.map(
-      sql<WantRow & { id: string }>`
-        SELECT id, add_key, want, want_at, ended FROM tasks_tasks
-        WHERE add_key = ${a.key} AND ended IS NULL`,
-      (rows) => rows.filter((r) => heldIn(r, a)).map((r) => r.id),
-    );
+    Effect.gen(function* () {
+      const held = (yield* sql<WantRow & { id: string; epoch: number; rest_at: number | null }>`
+        SELECT id, add_key, want, want_at, ended, epoch, rest_at FROM tasks_tasks
+        WHERE add_key = ${a.key} AND ended IS NULL`).filter((r) => heldIn(r, a));
+      const stamped = yield* stampedOf(held);
+      if (stamped.size === 0) return held.map((r) => r.id);
+      const q = yield* queueRow;
+      const out: Array<string> = [];
+      for (const r of held) {
+        const t = stamped.has(r.id) ? yield* taskRow(r.id) : undefined;
+        if (t === undefined || (yield* pauseShown(t, a, q, true))("add") === "add") out.push(r.id);
+      }
+      return out;
+    });
   const heldByAdd = (a: AddRow) => Effect.map(heldIdsOf(a), (ids) => ids.length);
   // Each download an add's pause holds counts them all (`heldByAdd`), so a
   // write that moves task `id`, as `was` read before it, into that pause or
@@ -9507,7 +9578,8 @@ export const makeTasks = (
       const a = yield* addRow(t.add_key);
       if (a === undefined) return [];
       const q = yield* queueRow;
-      const f = factsOf(t, a, q, { tryable: tryable(t), ownStepRuns: ownStepRuns(t) });
+      const raw = factsOf(t, a, q, { tryable: tryable(t), ownStepRuns: ownStepRuns(t) });
+      const f = { ...raw, pausedBy: (yield* pauseShown(t, a, q))(raw.pausedBy) };
       const pin = yield* settings.currentPin;
       return [
         ...verbsFor(f)
@@ -9707,6 +9779,7 @@ export const makeTasks = (
       const newest = new Map<string, number>();
       const rows: Array<{ readonly t: TaskFacts; readonly a: AddRow; readonly f: Facts }> = [];
       const ends = w.ended === undefined ? undefined : yield* shownEndsOf(found);
+      const stamped = w.pausedBy === undefined ? undefined : yield* stampedOf(found);
       const after = w.ended?.after === undefined ? undefined : fromRfc3339(w.ended.after);
       const before = w.ended?.before === undefined ? undefined : fromRfc3339(w.ended.before);
       for (const t of inOrder) {
@@ -9727,11 +9800,13 @@ export const makeTasks = (
         if (w.want !== undefined && !w.want.includes(f.want)) continue;
         if (w.listTask !== undefined && isListTask(t) !== w.listTask) continue;
         if (w.profile !== undefined && !w.profile.includes(profile)) continue;
-        if (
-          w.pausedBy !== undefined &&
-          (f.pausedBy === undefined || !w.pausedBy.includes(f.pausedBy))
-        )
-          continue;
+        if (w.pausedBy !== undefined) {
+          const by =
+            f.pausedBy === undefined
+              ? undefined
+              : (yield* pauseShown(t, a, q, stamped!.has(t.id)))(f.pausedBy);
+          if (by === undefined || !w.pausedBy.includes(by)) continue;
+        }
         if (w.needsPerson !== undefined && (yield* needsPersonOf(t)) !== w.needsPerson) continue;
         if (w.section !== undefined) {
           const section = yield* sectionOfFacts(t);
@@ -14824,15 +14899,18 @@ export const makeTasks = (
       // A probe in the question lane passes the queue's pause, as does a
       // walk while its question holds it.
       const tq = yield* questionOfTask(t, a, plan, true);
-      const by = pausedOf(
-        t,
-        a,
-        q,
-        tq?.list !== undefined && t.want !== "now"
-          ? "question"
-          : t.ended === null && !probed(t)
-            ? yield* laneOf(t, a, "probe", yield* questionAhead(t, a, plan))
-            : "turn",
+      const shown = yield* pauseShown(t, a, q);
+      const by = shown(
+        pausedOf(
+          t,
+          a,
+          q,
+          tq?.list !== undefined && t.want !== "now"
+            ? "question"
+            : t.ended === null && !probed(t)
+              ? yield* laneOf(t, a, "probe", yield* questionAhead(t, a, plan))
+              : "turn",
+        ),
       );
       const asked = tq?.asked;
       const question =
@@ -15162,11 +15240,12 @@ export const makeTasks = (
               : stateWords[state]));
       const walk = ns.some((n) => n.code === "kept_first") ? yield* walkContext(t.id) : undefined;
       const mine = (yield* ownLayerOf(t, a)).layer;
-      const taskFacts = factsOf(t, a, q, {
+      const facts = factsOf(t, a, q, {
         older: older.length > 0,
         tryable: t.ended === null && tryable(t),
         ownStepRuns: ownStepRuns(t),
       });
+      const taskFacts = { ...facts, pausedBy: shown(facts.pausedBy) };
       const resumes = taskFacts.pausedBy === "add" ? yield* heldByAdd(a) : undefined;
       return {
         _tag: "task",

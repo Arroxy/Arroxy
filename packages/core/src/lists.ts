@@ -4670,6 +4670,23 @@ export const makeLists = (deps: ListsDeps) => {
         const rests = yield* restsOf(s.row.add_key, yield* listRowsOf(step.task, step.epoch));
         return rests.of(s.row.list_site, s.row.list_id, step.on ?? "");
       }),
+    // Of `tasks`, those whose walk, at its current epoch, holds a Download
+    // the rest (`restsOf`).
+    stampedWalks: (tasks: ReadonlyArray<{ readonly id: string; readonly epoch: number }>) =>
+      Effect.map(
+        tasks.length === 0
+          ? Effect.succeed([])
+          : sql<{ task: string }>`SELECT DISTINCT w.task AS task FROM tasks_walked w
+              WHERE w.row = 'list' AND (w.task, w.epoch) IN (
+                SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]')
+                FROM json_each(${JSON.stringify(tasks.map((t) => [t.id, t.epoch]))}))
+              AND (json_extract(w.data, '$.restAt') IS NOT NULL
+                OR json_extract(w.data, '$.restsBelow') IS NOT NULL
+                OR EXISTS (SELECT 1 FROM tasks_budgets b WHERE b.add_key = w.add_key
+                  AND b.list_site = w.list_site AND b.list_id = w.list_id
+                  AND b.rest_at IS NOT NULL))`,
+        (rows) => new Set(rows.map((r) => r.task)),
+      ),
     // The newest Download the rest asked of the walk, for any of its lists.
     restAtOfWalk: (task: string, epoch: number) =>
       Effect.gen(function* () {

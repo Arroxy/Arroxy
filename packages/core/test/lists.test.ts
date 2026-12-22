@@ -1361,7 +1361,7 @@ it.effect(
 // the list's own pause it listed nothing until Resume.
 // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
 it.effect.each(["its add's", "the list's own"] as const)(
-  "Download the rest of one list of an unended walk under %s pause lists that list on through the pause, the entries it adds held, while another list of the walk stays held",
+  "Download the rest of one list of an unended walk under %s pause lists that list on through the pause, the entries it adds held, while another list of the walk stays held; the list's task shows no pause while it lists, in its record, its actions, find and Resume add's count, and that pause once only the held list is left",
   (by) =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -1391,8 +1391,31 @@ it.effect.each(["its add's", "the list's own"] as const)(
       // The list lists on from where it stopped, and the entries it adds wait.
       const next = yield* h.probeOf(id);
       expect(next.walk?.cursor).toBe("c1");
+      // Listing, it shows no pause, in its record, its actions and find,
+      // and the downloads Resume add counts are those its set finds.
+      const pausedBy = by === "its add's" ? "add" : "task";
+      const codes = (r: Rec) => (r["actions"] as ReadonlyArray<Rec>).map((x) => x["code"]);
+      const found = (where: Obj) =>
+        Effect.map(h.tasks().select(where as never), ({ rows }) => rows.map((r) => r.t.id));
+      const listing = (yield* h.record(id))!;
+      expect(listing["state"]).toEqual({ _tag: "active" });
+      expect(codes(listing)).not.toContain("resume_add");
+      expect(yield* found({ pausedBy: [pausedBy] })).not.toContain(id);
+      if (by === "its add's") {
+        const resume = (
+          (yield* h.record((yield* h.entryTasks(key, id))[0]!.id))!["actions"] as ReadonlyArray<Rec>
+        ).find((x) => x["code"] === "resume_add")!;
+        const of = yield* found(resume["reach"]["of"]["where"]);
+        expect(of).not.toContain(id);
+        expect(resume["reach"]["count"]).toBe(of.length);
+      }
       yield* next.end(listed("PL", pl));
       yield* h.until(id, (x) => notice(x, "kept_first") === undefined);
+      // Once its listing's end lands, only the held tab is left.
+      const left = yield* h.until(id, (x) => x["state"]["wait"]?.["_tag"] === "paused");
+      expect(left["state"]).toMatchObject({ wait: { _tag: "paused", by: pausedBy } });
+      expect(yield* found({ pausedBy: [pausedBy] })).toContain(id);
+      if (by === "its add's") expect(codes(left)).toContain("resume_add");
       const entries = yield* h.entryTasks(key, id);
       expect(entries.length).toBeGreaterThan(kept);
       expect((yield* h.record(entries.at(-1)!.id))!["state"]).toMatchObject({
@@ -6182,7 +6205,7 @@ it.effect(
 // waited behind the add's pause, so nothing listed though the person asked
 // for the rest, and the list's task stayed a row of its own beside its add.
 it.effect(
-  "Download the rest of a list its add's pause holds, its size saying it adds them paused, lists the rest at once, the entries it adds held by that pause, and the list's task ends again; its Retry walks it again through the pause; a pause written after either holds the walk",
+  "Download the rest of a list its add's pause holds, its size saying it adds them paused, lists the rest at once, the entries it adds held by that pause, and the list's task ends again; its Retry walks it again through the pause; the list's task shows no pause while either lists; a pause written after either holds the walk",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -6201,6 +6224,7 @@ it.effect(
       expect(take["size"]).toMatchObject({ paused: true });
       yield* h.write(id, { rest: { sizeOk: true }, retry: true });
       const rest = yield* h.probeOf(id, undefined, 2);
+      expect((yield* h.record(id))!["state"]["wait"]).toBeUndefined();
       yield* walk(rest, "PL", pl, [titled(4, 4)]);
       yield* rest.end(listed("PL", pl));
       yield* h.until(id, (x) => x["state"]["_tag"] === "done");
@@ -6215,6 +6239,7 @@ it.effect(
       // pause too, the entries it adds still held.
       yield* h.write(id, { retry: true });
       const again = yield* h.probeOf(id, undefined, 3);
+      expect((yield* h.record(id))!["state"]["wait"]).toBeUndefined();
       yield* walk(again, "PL", pl, [titled(1, 4)]);
       yield* again.end(listed("PL", pl));
       yield* h.until(id, (x) => x["state"]["_tag"] === "done");

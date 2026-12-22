@@ -1280,15 +1280,20 @@ test("a list's Download the rest under its add's pause asks to add them paused, 
   await expect(details.getByText("Arroxy can't count them before they're added.")).toBeVisible();
   await ask.getByRole("button", { name: "Add them paused" }).click();
   await expect(ask).toHaveCount(0);
-  // Its downloads go past the ones it kept, waiting paused.
+  // Its row goes past the ones it kept, not paused while it looks more up,
+  // and the downloads it adds wait paused.
   await page.getByRole("navigation").getByRole("button", { name: "Downloads" }).click();
   const row = page.locator("[role=row][data-key^='list:']");
-  await expect(row).toContainText(/videos · Paused/);
   await expect
     .poll(async () =>
       Number(/of ([\d,]+) videos/.exec(await row.innerText())?.[1]?.replace(",", "") ?? 0),
     )
     .toBeGreaterThan(KEPT);
+  await expect(row).not.toContainText("Paused");
+  await row.getByRole("button", { name: "Show its downloads" }).click();
+  await expect(
+    page.locator("[role=row]:not([data-key^='list:'])").filter({ hasText: "Paused" }).first(),
+  ).toBeVisible();
 });
 
 // quarantine: on Windows, where a loaded runner failed it again after the drive check's fix: its last click gave the list's first download, which started behind the list's look-ups, Playwright's 10 s; it now waits for no download to start, not yet tried on Windows; the flaky-test item for it names this test.
