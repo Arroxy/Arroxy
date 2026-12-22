@@ -29,7 +29,7 @@ import {
   portalPresent,
   kwinKeys,
 } from "./hotkey.ts";
-import { notifier, once } from "./notifications.ts";
+import { notifier, onceEver } from "./notifications.ts";
 import { say, spoken, translate } from "./say.ts";
 import {
   type Action,
@@ -291,7 +291,7 @@ export const presence = (opts: {
     },
   );
 
-  const closed = once(opts.closeTold, () =>
+  const closed = onceEver(opts.closeTold, () =>
     notify(
       say("tray.stillRunningTitle"),
       say("tray.stillRunning", {

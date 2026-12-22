@@ -1674,44 +1674,118 @@ it.skipIf(process.platform === "win32")(
   },
 );
 
+// The app's own window as an earlier run left it, for the next one to open.
+// Hand-written, modeled on the file Electron 45.2.2 left on Windows 11.  An
+// earlier run in the journey would need a sleep: Electron saves 200 ms after a
+// change and tells no one, and an app that ends sooner loses it.
+const leftAt = (
+  r: Running,
+  at: { readonly x: number; readonly y: number; readonly width: number; readonly height: number },
+  as: { readonly maximized?: boolean; readonly fullscreen?: boolean },
+) => {
+  const profile = path.join(r.scenario.data, "shell");
+  fs.mkdirSync(profile, { recursive: true });
+  const main = {
+    left: at.x,
+    top: at.y,
+    right: at.x + at.width,
+    bottom: at.y + at.height,
+    maximized: false,
+    fullscreen: false,
+    kiosk: false,
+    workAreaLeft: 0,
+    workAreaTop: 0,
+    workAreaRight: 1280,
+    workAreaBottom: 752,
+    ...as,
+  };
+  fs.writeFileSync(path.join(profile, "Local State"), JSON.stringify({ windowStates: { main } }));
+};
+// The app's own window as it stands.
+const windowNow = (app: ElectronApplication) =>
+  app.evaluate(({ BrowserWindow }, origin) => {
+    const w = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().startsWith(origin))!;
+    return {
+      bounds: w.getNormalBounds(),
+      maximised: w.isMaximized(),
+      fullScreen: w.isFullScreen(),
+      visible: w.isVisible(),
+    };
+  }, RENDERER_ORIGIN);
+
 it("the window opens at the size and place an earlier run left it, and on Windows maximised over them when it was", async () => {
   const r = await build("held-step");
   const left = { x: 60, y: 40, width: 800, height: 600 };
   // A runner's Linux display has no window manager to maximise a window.
-  const maximised = process.platform === "win32";
-  // Hand-written, modeled on the file Electron 45.2.2 left on Windows 11.  An
-  // earlier run in the journey would need a sleep: Electron saves 200 ms
-  // after a change and tells no one, and an app that ends sooner loses it.
-  const profile = path.join(r.scenario.data, "shell");
-  fs.mkdirSync(profile, { recursive: true });
-  fs.writeFileSync(
-    path.join(profile, "Local State"),
-    JSON.stringify({
-      windowStates: {
-        main: {
-          left: left.x,
-          top: left.y,
-          right: left.x + left.width,
-          bottom: left.y + left.height,
-          maximized: maximised,
-          fullscreen: false,
-          kiosk: false,
-          workAreaLeft: 0,
-          workAreaTop: 0,
-          workAreaRight: 1280,
-          workAreaBottom: 752,
-        },
-      },
-    }),
-  );
+  const maximized = process.platform === "win32";
+  leftAt(r, left, { maximized });
   const { app } = await launch(r);
   await rendererPage(app);
-  const opened = await app.evaluate(({ BrowserWindow }, origin) => {
-    const w = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().startsWith(origin))!;
-    return { bounds: w.getNormalBounds(), maximised: w.isMaximized() };
-  }, RENDERER_ORIGIN);
-  expect(opened).toEqual({ bounds: left, maximised });
+  expect(await windowNow(app)).toMatchObject({ bounds: left, maximised: maximized });
 });
+
+// Windows, as a runner's Linux display has no window manager to fill the screen.
+it.runIf(process.platform === "win32")(
+  "an app that ended while a video filled the screen opens its window at the size it had, not full screen",
+  async () => {
+    const r = await build("held-step");
+    const left = { x: 60, y: 40, width: 800, height: 600 };
+    leftAt(r, left, { fullscreen: true });
+    const { app } = await launch(r);
+    await (await rendererPage(app)).waitForLoadState("load");
+    expect(await windowNow(app)).toMatchObject({ bounds: left, fullScreen: false });
+  },
+);
+
+// Windows, whose tray a runner's desktop has and whose icon answers a click.
+it.runIf(process.platform === "win32")(
+  "closing the window leaves the app in the tray and says so the first time only, and a click on its icon opens the window again, maximised when it was minimised so",
+  async () => {
+    const { app, trayReady } = await open("held-step");
+    await trayReady();
+    // Does `what` to the app's own window and waits for the event that ends it.
+    const act = (what: "close" | "maximize" | "minimize" | "click the icon") =>
+      app.evaluate(
+        async ({ BrowserWindow }, [origin, does]) => {
+          const w = BrowserWindow.getAllWindows().find((x) =>
+            x.webContents.getURL().startsWith(origin),
+          )!;
+          const ends =
+            does === "close"
+              ? "hide"
+              : does === "click the icon"
+                ? w.isMinimized()
+                  ? "restore"
+                  : "show"
+                : does;
+          const done = new Promise((ok) => w.once(ends as "hide", () => ok(undefined)));
+          if (does === "click the icon")
+            (globalThis as unknown as { readonly __clickTray: () => void }).__clickTray();
+          else w[does]();
+          await done;
+        },
+        [RENDERER_ORIGIN, what] as const,
+      );
+    const told = () =>
+      app.evaluate(
+        () => (globalThis as unknown as { readonly __told: ReadonlyArray<string> }).__told,
+      );
+    const notice =
+      "Arroxy is still running: Open it or quit it from its icon in the notification area.";
+    expect(await told()).toEqual([]);
+    await act("close");
+    expect(await windowNow(app)).toMatchObject({ visible: false });
+    expect(await told()).toEqual([notice]);
+    await act("click the icon");
+    expect(await windowNow(app)).toMatchObject({ visible: true });
+    await act("maximize");
+    await act("minimize");
+    await act("click the icon");
+    expect(await windowNow(app)).toMatchObject({ visible: true, maximised: true });
+    await act("close");
+    expect(await told()).toEqual([notice]);
+  },
+);
 
 // Where the OS shows no tray (Linux, `linuxShowsTray`) a hidden start shows the window.
 it.skipIf(process.platform === "linux")(

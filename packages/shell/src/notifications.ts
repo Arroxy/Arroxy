@@ -72,7 +72,7 @@ export const notifier = (o: {
  * remembers over restarts.  Where the file can't be written, each run of the
  * app tells once.
  */
-export const once = (file: string, tell: () => void) => {
+export const onceEver = (file: string, tell: () => void) => {
   let told = fs.existsSync(file);
   return () => {
     if (told) return;

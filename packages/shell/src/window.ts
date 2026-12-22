@@ -220,9 +220,10 @@ const preload = fileURLToPath(new URL("./preload.cjs", import.meta.url));
 
 /**
  * The renderer's window, not yet shown.  It opens as it was left: its size,
- * its place and whether it was maximised, which Electron keeps under `name`
- * in the profile's `Local State` and fits to the screens there now.  1100 by
- * 760 until it was left once, or when what was kept can't be read.
+ * its place (which Wayland tells no app and lets none choose) and whether it
+ * was maximised, which Electron keeps under `name` in the profile's `Local
+ * State` and fits to the screens there now.  1100 by 760 until it was left
+ * once, or when what was kept can't be read.
  */
 export const rendererWindow = (icon: string) => {
   const window = new BrowserWindow({
@@ -246,6 +247,15 @@ export const rendererWindow = (icon: string) => {
   window.webContents.on("will-navigate", (e, url) => {
     if (originOf(url) !== RENDERER_ORIGIN) e.preventDefault();
   });
+  // Electron keeps full screen with the rest.  On Windows and Linux only a
+  // page in Explore asks for it, such as for a video, and nothing here leaves
+  // it without that page, so the window leaves it as it opens.  It arrives
+  // with the window, before its own page has loaded.
+  if (process.platform !== "darwin") {
+    const leave = () => void setImmediate(() => window.setFullScreen(false));
+    window.once("enter-full-screen", leave);
+    window.webContents.once("did-finish-load", () => window.off("enter-full-screen", leave));
+  }
   void window.loadURL(`${RENDERER_ORIGIN}/`);
   return window;
 };

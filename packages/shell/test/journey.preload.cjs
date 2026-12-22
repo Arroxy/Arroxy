@@ -21,10 +21,13 @@
 // when Electron says "ready-to-show".  A window can be shown and loaded
 // before that, and has nothing yet for `capturePage` to copy.
 //
+// Each notification the app shows, as `title: body`, in `globalThis.__told`,
+// shown by the OS too; a click on the tray's icon: `globalThis.__clickTray()`.
+//
 // `__dialog()` and `__tooltip()` resolve with the next one not yet taken,
 // once there is one, so a journey waits on the event, never on time.
 
-const { app, BrowserWindow, dialog, Tray } = require("electron");
+const { app, BrowserWindow, dialog, Notification, Tray } = require("electron");
 
 // The things of one kind that happened, each taken once, in order.
 const happenings = () => {
@@ -88,10 +91,18 @@ globalThis.__answer = (label) => {
 const tooltips = happenings();
 const setToolTip = Tray.prototype.setToolTip;
 Tray.prototype.setToolTip = function (text) {
+  globalThis.__clickTray = () => this.emit("click");
   tooltips.push(text);
   return setToolTip.call(this, text);
 };
 globalThis.__tooltip = tooltips.next;
+
+globalThis.__told = [];
+const notify = Notification.prototype.show;
+Notification.prototype.show = function () {
+  globalThis.__told.push(`${this.title}: ${this.body}`);
+  return notify.call(this);
+};
 
 // Registered before the app's own listener, so it hears a second launch first.
 let secondLaunch = false;

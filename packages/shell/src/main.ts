@@ -251,6 +251,8 @@ const show = () => {
       // A try of the shortcut ends with the window, hidden or not.
       shown?.tryHotkey(false);
       void showsTray().then((tray) => {
+        // A Quit begun while the desktop was asked ends the window itself.
+        if (quitting) return;
         if (!tray || !closeToTray) return void quit();
         window?.hide();
         inDock(false);
