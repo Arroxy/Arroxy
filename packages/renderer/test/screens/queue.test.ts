@@ -2,6 +2,8 @@
 // queue's own Pause from the keyboard alone, and the selection as a
 // user acts on several downloads at once.
 // Shows: queue, settings, signins, upgrade.
+import * as fs from "node:fs";
+import * as path from "node:path";
 import type { Browser } from "playwright";
 import { Effect } from "effect";
 import { afterAll, beforeAll, test } from "vitest";
@@ -335,6 +337,51 @@ test("a download the queue pauses says so on its row, whose button resumes the q
   await expect(row).toBeVisible();
   await row.getByRole("button", { name: "Resume downloads" }).click();
   await expect(page.getByText("Paused with all downloads")).toHaveCount(0);
+});
+
+// Bug: the first draw drew every row, and each row asks for its picture, so
+// an old Arroxy's thousands of unfinished downloads were all asked for.
+test("opening Downloads with over 150 downloads waiting asks for the pictures of the rows near the view alone", async () => {
+  const { page: p, scenario } = await journey(browser, "upgrade-downloads");
+  const waiting = 200;
+  // Old Arroxy's list, under the home the scenario's core runs in.
+  const home = path.join(path.dirname(scenario.data), "home");
+  const list = path.join(
+    home,
+    fs
+      .readdirSync(home, { recursive: true, encoding: "utf8" })
+      .find((f) => path.basename(f) === "queue.json")!,
+  );
+  const { items } = JSON.parse(fs.readFileSync(list, "utf8"));
+  const one = items.find((r: { status: string }) => r.status === "paused-held");
+  const many = Array.from({ length: waiting }, (_, i) => ({
+    ...one,
+    id: `many-${i}`,
+    url: `http://fixture.test/item/many-${i}`,
+  }));
+  fs.writeFileSync(list, JSON.stringify({ items: many }));
+  await bringEverythingOver(p);
+  const grid = p.getByRole("grid", { name: "Downloads" });
+  await expect
+    .poll(async () => Number(await grid.getAttribute("aria-rowcount")))
+    .toBeGreaterThan(waiting);
+  await p.getByRole("button", { name: "Settings" }).first().click();
+  await grid.waitFor({ state: "detached" });
+  // The pictures the window asks the core for from here on.
+  await p.evaluate(() => {
+    const w = window as unknown as { asked: number };
+    w.asked = 0;
+    const { send } = WebSocket.prototype;
+    WebSocket.prototype.send = function (data) {
+      if (typeof data === "string") w.asked += data.split('"_tag":"thumbnail"').length - 1;
+      send.call(this, data);
+    };
+  });
+  const asked = () => p.evaluate(() => (window as unknown as { asked: number }).asked);
+  await p.getByRole("button", { name: "Downloads" }).first().click();
+  await grid.locator("[role=row][data-key]").first().waitFor();
+  await expect.poll(asked).toBeGreaterThan(0);
+  expect(await asked()).toBeLessThan(waiting / 4);
 });
 
 test("a download's row shows its item's picture as the core serves it", async () => {

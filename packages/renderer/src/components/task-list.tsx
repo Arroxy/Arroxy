@@ -513,6 +513,10 @@ export function TaskGrid({
     getScrollElement: () => list.grid.current,
     estimateSize: (i) => (heads.has(i) ? 28 : 52),
     getItemKey: (i) => items[i]!,
+    // Until the grid is measured, the window's height stands in for its own:
+    // with none, the first draw would draw every row, and each asks for its
+    // picture.
+    initialRect: { width: 0, height: window.innerHeight },
     overscan: 8,
     // Up to `drawnWhole` rows all draw; past it, those near the view, every
     // heading and the focused row.
@@ -554,7 +558,8 @@ export function TaskGrid({
                 next += 1 + g.rows.length;
                 // The rows not drawn take their room as gaps, so the scrollbar
                 // and what is drawn stay where the whole list would put them;
-                // before the heading is placed, every row draws.
+                // with no heading placed, as in a window of no height, every
+                // row draws.
                 const placed = drawn.get(head);
                 const end = drawn.get(next)?.start ?? v.getTotalSize();
                 let edge = placed?.end ?? 0;
