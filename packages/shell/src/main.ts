@@ -301,11 +301,16 @@ const quit = async (ask = true, install = false) => {
 };
 
 // What stopping now cuts short, from the queue's record, shown before Quit
-// drains; whether the user quits anyway.  A core that serves no session has
-// nothing a drain would lose.
+// drains; whether the user quits anyway.
 const quitAnyway = async (forUpdate: boolean) => {
+  const call = coreCall;
   const lost = await Effect.runPromise(
     quitLosses(
+      call === undefined
+        ? undefined
+        : Effect.tryPromise(() => call("get", { ref: { _tag: "queue" } })).pipe(
+            Effect.map((q) => read(QueueRecord, q)),
+          ),
       Effect.scoped(
         Effect.flatMap(connect(dataFolder, "shell"), (s) =>
           s.call("get", { ref: { _tag: "queue" } }),

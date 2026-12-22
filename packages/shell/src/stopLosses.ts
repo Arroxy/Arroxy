@@ -11,12 +11,16 @@ import { say, translate } from "./say.ts";
  * The losses a Quit shows, each in the app's language, empty when there is
  * nothing to ask.  A core too busy to answer within 2 seconds may be cut
  * short too; one that can't be reached has nothing a drain would lose.
+ * The queue's record comes over `held`, the session the app holds, so the
+ * 2 seconds time the core's answer alone: opening a session can take
+ * longer, as under Rosetta.  With none held, `fresh` opens one.
  */
 export const quitLosses = (
-  queue: Effect.Effect<Read<typeof QueueRecord>, unknown>,
+  held: Effect.Effect<Read<typeof QueueRecord>, unknown> | undefined,
+  fresh: Effect.Effect<Read<typeof QueueRecord>, unknown>,
   forUpdate: boolean,
 ): Effect.Effect<ReadonlyArray<string>> =>
-  queue.pipe(
+  (held ?? fresh).pipe(
     Effect.map((q) =>
       q.ifStopped
         .filter((l) => !forUpdate || l.onUpdate)
