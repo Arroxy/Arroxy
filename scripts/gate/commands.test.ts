@@ -1680,12 +1680,15 @@ describe("step 3, an update from the commit's parent", () => {
   /**
    * A clean machine in memory, and the feed's open and close.  `answer` is
    * the update answer the parent's journey reports; `ends` the version the
-   * candidate's journey finds running; `take` the window's Install.
+   * candidate's journey finds running; `take` the window's Install, whose app
+   * then took `quits` ms to quit and `reopens` ms to run again.
    */
   const run = ({
     answer = FROM_APP as object | undefined,
     ends = "0.8.0",
     take = true,
+    quits = 1500,
+    reopens = 2000,
     candidateReport = true,
     serverFails = false,
     unsigned = false,
@@ -1696,6 +1699,8 @@ describe("step 3, an update from the commit's parent", () => {
     answer?: object | undefined;
     ends?: string;
     take?: boolean;
+    quits?: number;
+    reopens?: number;
     candidateReport?: boolean;
     serverFails?: boolean;
     unsigned?: boolean;
@@ -1776,6 +1781,12 @@ describe("step 3, an update from the commit's parent", () => {
                 ms: 1,
                 detail: { message: "Install never took" },
               },
+              ...(take
+                ? [
+                    { name: "exit", verdict: "passed", ms: quits, detail: { exit: "0" } },
+                    { name: "relaunch", verdict: "passed", ms: reopens, detail: { held: true } },
+                  ]
+                : []),
             ],
           };
         } else if (who.includes("candidate")) {
@@ -1864,6 +1875,24 @@ describe("step 3, an update from the commit's parent", () => {
     );
   });
 
+  it("a green update whose app took over 3 minutes to quit, or to run again, says so with the time, and one within them doesn't", async () => {
+    open();
+    await run({ quits: 212_400, reopens: 180_000 }).step3("a.AppImage");
+    const from = ended("3/a.AppImage/from-parent");
+    expect(from?.verdict).toBe("green");
+    expect(from?.note).toContain("SLOW UPDATE: its exit took 213 s, over 180 s");
+    expect(from?.note).not.toContain("relaunch");
+  });
+
+  it("an update that was slow and left the parent running is red, saying both", async () => {
+    open();
+    await run({ quits: 490_000, ends: "0.7.999" }).step3("a.AppImage");
+    const row = ended("3/a.AppImage/from-parent");
+    expect(row?.verdict).toBe("red");
+    expect(row?.note).toContain("the app reports 0.7.999, where the candidate is 0.8.0");
+    expect(row?.note).toContain("SLOW UPDATE: its exit took 490 s, over 180 s");
+  });
+
   it("a step 3 that started and hasn't ended holds its machine: another package on it refuses, touching nothing, and runs once it ends", async () => {
     open();
     const file = openRecord(c)!.file;
@@ -1924,6 +1953,26 @@ describe("step 3, an update from the commit's parent", () => {
       expect(ended("3/a.AppImage/from-0.7.4")).toMatchObject({
         verdict: "green",
         note: expect.stringContaining("from 0.7.4 to 0.8.0"),
+      });
+    });
+
+    it("an update from 0.7.4 that was slow and left 0.7.4 running is red, saying both", async () => {
+      open();
+      fixtures();
+      await run({ quits: 490_000, ends: "0.7.4" }).step3old("a.AppImage");
+      const row = ended("3/a.AppImage/from-0.7.4");
+      expect(row?.verdict).toBe("red");
+      expect(row?.note).toContain("the app reports 0.7.4, where the candidate is 0.8.0");
+      expect(row?.note).toContain("SLOW UPDATE: its exit took 490 s, over 180 s");
+    });
+
+    it("says of a green update from 0.7.4 when the app took over 3 minutes to run again", async () => {
+      open();
+      fixtures();
+      await run({ reopens: 301_000 }).step3old("a.AppImage");
+      expect(ended("3/a.AppImage/from-0.7.4")).toMatchObject({
+        verdict: "green",
+        note: expect.stringContaining("SLOW UPDATE: its relaunch took 301 s, over 180 s"),
       });
     });
 

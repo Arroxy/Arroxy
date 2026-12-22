@@ -38,6 +38,15 @@ export interface TakeReport {
   readonly steps: ReadonlyArray<TakeStep>;
 }
 
+// How long the app may take to quit once it has the update, and the updated
+// one to start: on macOS each is spent unpacking and checking the whole app,
+// which under Rosetta is dozens of times slower than on a Mac of its own
+// kind.  Longer than the app itself waits before it gives an update up, so the
+// pass sees how that ended: no core running again, or the old version, which
+// the candidate's journey then finds.  A green step past 3 minutes is
+// said in the gate's row (`tookUpdate`).
+const INSTALLING = 10 * 60_000;
+
 /** What evaluating an expression in the window came to. */
 type Evaluated =
   | { readonly _tag: "value"; readonly value: unknown }
@@ -129,7 +138,7 @@ export interface TakeOptions {
   /** The debugging port to open; default 9222. */
   readonly port?: number;
   /**
-   * Each step's limit in milliseconds; default one to five minutes.  A look
+   * Each step's limit in milliseconds; default one to ten minutes.  A look
    * begun just before it may wait it once more in real time, for the
    * window's answer.
    */
@@ -356,7 +365,7 @@ const take = async (o: TakeOptions): Promise<TakeReport> => {
   }
 
   const exited = await run("exit", async () => {
-    const how = await until(clock, () => ended, limitOf(180_000), poll);
+    const how = await until(clock, () => ended, limitOf(INSTALLING), poll);
     return how === undefined ? "the app didn't quit to install the update" : { exit: how };
   });
   if (!exited) {
@@ -368,7 +377,7 @@ const take = async (o: TakeOptions): Promise<TakeReport> => {
     const held = await until(
       clock,
       () => ((o.held ?? lockHeld)(o.data) === true ? true : undefined),
-      limitOf(180_000),
+      limitOf(INSTALLING),
       poll,
     );
     return held === undefined ? "no core held the data folder again" : { held: true };

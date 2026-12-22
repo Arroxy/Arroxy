@@ -917,6 +917,25 @@ const updateFiles = (folder: string, os: string): ReadonlyArray<string> => {
   });
 };
 
+// Judges a take of the update: throws what went wrong, and otherwise answers
+// a note for each of the app's quit and its reopening that took over 3
+// minutes.  Those pass (take.ts), but a user would meet the wait.
+const SLOW_UPDATE_MS = 3 * 60_000;
+const tookUpdate = (taken: TakeReport): ReadonlyArray<string> => {
+  if (!taken.passed)
+    throw new Error(
+      taken.steps
+        .filter((s) => s.verdict !== "passed")
+        .map(
+          (s) => `${s.name} ${s.verdict}: ${String(s.detail["message"] ?? s.detail["why"] ?? "")}`,
+        )
+        .join("; "),
+    );
+  return taken.steps
+    .filter((s) => (s.name === "exit" || s.name === "relaunch") && s.ms > SLOW_UPDATE_MS)
+    .map((s) => `SLOW UPDATE: its ${s.name} took ${Math.ceil(s.ms / 1000)} s, over 180 s`);
+};
+
 /** The Windows machines' feed server, a script beside this file, put on the machine by name. */
 const FEED_SERVER = "feed-server.ps1";
 const FEED_SERVER_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), FEED_SERVER);
@@ -2014,6 +2033,7 @@ export const commands: globalThis.Record<
     let verdict: "green" | "red" | "not_provable" = "red";
     let server: Started | undefined;
     let extra: ReadonlyArray<string> = [];
+    let slow: ReadonlyArray<string> = [];
     try {
       m.put([
         path.join(parentFolder, file),
@@ -2141,16 +2161,7 @@ export const commands: globalThis.Record<
           inWork("take.json"),
         ) as TakeReport;
         fs.writeFileSync(`${saved}.take.json`, JSON.stringify(taken));
-        if (!taken.passed)
-          throw new Error(
-            taken.steps
-              .filter((s) => s.verdict !== "passed")
-              .map(
-                (s) =>
-                  `${s.name} ${s.verdict}: ${String(s.detail["message"] ?? s.detail["why"] ?? "")}`,
-              )
-              .join("; "),
-          );
+        slow = tookUpdate(taken);
       } else m.run(inWork(script("install")), [inWork(file), APP]);
       stage = "candidate journey";
       const after = journey(
@@ -2174,7 +2185,7 @@ export const commands: globalThis.Record<
             : route === "link"
               ? "a link, followed by replacing the file"
               : `${route.command}, run as its user would`
-      }; ${survival(link)}; ${[...extra, session].join("; ")}`;
+      }; ${survival(link)}; ${[...slow, ...extra, session].join("; ")}`;
     } catch (e) {
       // A journey's own note already ends with the session it ran in.
       const why = (e as Error).message;
@@ -2185,7 +2196,7 @@ export const commands: globalThis.Record<
       } else {
         // A journey's own note already ends with the session it ran in.
         const body = why.endsWith(`; ${session}`) ? why.slice(0, -`; ${session}`.length) : why;
-        note = `${stage} failed: ${[body, ...extra, session].join("; ")}`;
+        note = `${stage} failed: ${[body, ...slow, ...extra, session].join("; ")}`;
       }
       // What the app printed, kept for whoever reads why the row is red.
       for (const log of ["app.log", "app.log.err"])
@@ -2333,6 +2344,7 @@ export const commands: globalThis.Record<
     let note: string;
     let verdict: "green" | "red" | "not_provable" = "red";
     let server: Started | undefined;
+    let slow: ReadonlyArray<string> = [];
     try {
       m.put([path.join(old, file), ...scripts, take, node]);
       stage = "hash";
@@ -2415,16 +2427,7 @@ export const commands: globalThis.Record<
           inWork("take.json"),
         ) as TakeReport;
         fs.writeFileSync(`${saved}.take.json`, JSON.stringify(taken));
-        if (!taken.passed)
-          throw new Error(
-            taken.steps
-              .filter((s) => s.verdict !== "passed")
-              .map(
-                (s) =>
-                  `${s.name} ${s.verdict}: ${String(s.detail["message"] ?? s.detail["why"] ?? "")}`,
-              )
-              .join("; "),
-          );
+        slow = tookUpdate(taken);
       }
       stage = "candidate journey";
       // The candidate's own script again, for the candidate's binary.
@@ -2453,10 +2456,11 @@ export const commands: globalThis.Record<
         ? `from 0.7.4 to ${after.version}: the redirect sends old Arroxy's installs to ${repoUrl(RELEASE_FEED)}, and its summary verifies against the key 0.7.4 imported, and flatpak update took the candidate under that key; ${survival(link)}; ${session}`
         : flatpak
           ? `from 0.7.4 to ${after.version}: flatpak update took the candidate from its unsigned repository served on the machine's loopback, in place of old Arroxy's; the redirect old Arroxy's repository answers with and the signatures 0.7.4 checks are not exercised, since a keyless dry run can't make them; ${survival(link)}; ${session}`
-          : `from 0.7.4 to ${after.version}: old Arroxy's own Install took the candidate from a feed on the machine's loopback (ARROXY_UPDATE_FEED_URL, not GitHub's); ${survival(link)}; ${session}`;
+          : `from 0.7.4 to ${after.version}: old Arroxy's own Install took the candidate from a feed on the machine's loopback (ARROXY_UPDATE_FEED_URL, not GitHub's); ${survival(link)}; ${[...slow, session].join("; ")}`;
     } catch (e) {
       const why = (e as Error).message;
-      note = `${stage} failed: ${why.endsWith(`; ${session}`) ? why : `${why}; ${session}`}`;
+      const body = why.endsWith(`; ${session}`) ? why.slice(0, -`; ${session}`.length) : why;
+      note = `${stage} failed: ${[body, ...slow, session].join("; ")}`;
       for (const log of ["app.log", "app.log.err"])
         try {
           fs.writeFileSync(`${saved}.${log}`, m.read(inWork(log)));

@@ -188,6 +188,67 @@ describe("taking the update through the window", () => {
     ]);
   });
 
+  // The app quits `quits` ms after Install took, and a core holds the data
+  // folder again `reopens` ms after that.
+  it.each([
+    [
+      "passes an app that takes 9 minutes to quit and 9 to run again",
+      9,
+      9,
+      [
+        ["passed", 9],
+        ["passed", 9],
+      ],
+    ],
+    [
+      "fails one that hasn't quit in 10 minutes",
+      11,
+      0,
+      [
+        ["failed", 10],
+        ["skipped", 0],
+      ],
+    ],
+    [
+      "fails one that doesn't run again in 10 minutes",
+      1,
+      11,
+      [
+        ["passed", 1],
+        ["failed", 10],
+      ],
+    ],
+  ] as const)("%s, with the time each took", async (_, quits, reopens, took) => {
+    const f = await fakeApp(["Error: not yet", "handed"]);
+    open = f.server;
+    const minute = 60_000;
+    const launched = new EventEmitter();
+    const time = virtual();
+    let handed: number | undefined;
+    let quit: number | undefined;
+    // The fake app says it ended as it hands the update over, when Install took.
+    f.app.once("exit", () => (handed = time.now()));
+    const report = await takeUpdate({
+      app: "app",
+      data: "data",
+      port: f.port,
+      clock: {
+        now: time.now,
+        sleep: async (ms) => {
+          await time.sleep(ms);
+          if (handed === undefined || quit !== undefined) return;
+          if (time.now() - handed < quits * minute) return;
+          quit = time.now();
+          launched.emit("exit", 0, null);
+        },
+      },
+      poll: 1000,
+      launch: () => ({ process: launched as never }),
+      held: () => quit !== undefined && time.now() - quit >= reopens * minute,
+    });
+    expect(report.steps.slice(2).map((s) => [s.verdict, s.ms / minute])).toEqual(took);
+  });
+
   it.each([
     [
       "answers once, then never",
