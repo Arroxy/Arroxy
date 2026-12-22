@@ -170,6 +170,7 @@
     "welcome": "To urządzenie nie ukończyło pierwszego uruchomienia",
     "updated_asks": "Zainstalowano Arroxy {version}. Dane z poprzedniej wersji Arroxy nie zostały jeszcze przeniesione: wybierz, co przenieść, albo zacznij od nowa",
     "old_data_asks": "Arroxy może teraz przenieść więcej z poprzedniej wersji Arroxy: wybierz, co przenieść, albo zostaw wszystko tam, gdzie jest",
+    "failed_before": "Nie udało się w poprzedniej wersji Arroxy",
     "old_data_came": "Z poprzedniej wersji Arroxy",
     "feedback_sent": "Dziękujemy. Numer Twojego zgłoszenia to {report}",
     "feedback_sent_without_images": "Zgłoszenie wysłano bez niektórych zrzutów ekranu (brakuje: {count}): usługa opinii ich nie zapisała",

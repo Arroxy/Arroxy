@@ -501,6 +501,7 @@ export {
   useResultNow,
   useNamedTasks,
   usePaged,
+  useDaemonStarted,
   useCounts,
   useCountsOnce,
   useTally,

@@ -12270,6 +12270,13 @@
       "meaning": "cbbe59c0e23b249f",
       "review": "ok",
       "back": "import was not possible: {reason}"
+    },
+    "notice.failed_before": {
+      "hash": "c28e523e25fc8351",
+      "meaning": "d625497aff633d62",
+      "review": "ok",
+      "back": "This download had failed in your old Arroxy",
+      "notes": "Use « dans votre ancienne version d’Arroxy » for a more idiomatic reference to the version."
     }
   },
   "renderer": {

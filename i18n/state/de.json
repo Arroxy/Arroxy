@@ -12770,6 +12770,13 @@
       "meaning": "cbbe59c0e23b249f",
       "review": "ok",
       "back": "could not be carried over: {reason}"
+    },
+    "notice.failed_before": {
+      "hash": "c28e523e25fc8351",
+      "meaning": "d625497aff633d62",
+      "review": "ok",
+      "back": "Failed in your earlier Arroxy",
+      "notes": "Use „in Ihrer vorherigen Arroxy-Version“ for a more idiomatic reference to the version."
     }
   },
   "renderer": {

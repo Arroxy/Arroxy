@@ -67,7 +67,7 @@ test("after an earlier Arroxy, What's new asks in place of Dismiss, its Choose o
   );
   await expect(
     pane.getByText(
-      /^your queue, your download history.* Your downloaded files stay where they are\.$/,
+      /^which sites read your browser's sign-ins and a profile's subfolder.* Your downloaded files stay where they are\.$/,
     ),
   ).toBeVisible();
   await expect(

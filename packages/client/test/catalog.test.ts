@@ -20,6 +20,7 @@ import {
   holdHelpText,
   importedText,
   named,
+  noticeWhy,
   text,
   translator,
   triedText,
@@ -472,4 +473,13 @@ it("a turn's line ends with what its downloader said, as it said it", () => {
 it("words the usage-reports notices in the core's own English, so what reports send reads the same from every client", () => {
   for (const code of ["usage_reports_unanswered", "usage_reports_on"] as const)
     expect(en["notice"]?.[code]).toBe(catalog.notice[code].message);
+});
+
+it("a notice's why is its coded reason, else the line of the tool that met it, else nothing", () => {
+  const said = "ERROR: Sign in to continue";
+  const reason = { code: "no_connection" };
+  expect(noticeWhy({ params: { reason, said } })).toMatchObject({ reason });
+  expect(noticeWhy({ params: { reason, said } })).not.toHaveProperty("said");
+  expect(noticeWhy({ params: { said } })).toEqual({ said });
+  expect(noticeWhy({ params: {} })).toBeUndefined();
 });

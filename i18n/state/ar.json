@@ -10831,9 +10831,9 @@
       "hash": "db5358bfee6a5d69",
       "meaning": "ade38545993d183d",
       "review": "ok",
-      "back": "Sign-in is now complete here for these sites: {sites}",
-      "notes": "Lead with the sites so the colon follows a complete label, as in «المواقع التي تم تسجيل الدخول إليها هنا الآن: {sites}».",
-      "refused": "read as a different meaning: It says users can now sign in to these sites, but the original says they are already signed in. (read back as: Signing in to these sites is now available here: {sites}) / It says signing in is now possible, while the source says the user is already signed in. (read back as: You can now sign in to these sites here: {sites})"
+      "back": "The sites you are signed in to here now: {sites}",
+      "refused": "read as a different meaning: It says users can now sign in to these sites, but the original says they are already signed in. (read back as: Signing in to these sites is now available here: {sites}) / It says signing in is now possible, while the source says the user is already signed in. (read back as: You can now sign in to these sites here: {sites})",
+      "polished": true
     },
     "cli.import.sitesAgain": {
       "hash": "a0efd8bc947929d4",
@@ -10873,6 +10873,13 @@
       "meaning": "cbbe59c0e23b249f",
       "review": "ok",
       "back": "They could not be transferred: {reason}"
+    },
+    "notice.failed_before": {
+      "hash": "c28e523e25fc8351",
+      "meaning": "d625497aff633d62",
+      "review": "ok",
+      "back": "It failed in the previous version of Arroxy",
+      "notes": "Name the download in «فشل التنزيل في إصدار Arroxy السابق» so the notice reads clearly from the start."
     }
   },
   "renderer": {

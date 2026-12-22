@@ -282,19 +282,24 @@ export const text = (
     : t(`code.action_on.${record}.${c.code}`, { ...params, defaultValue: words });
 };
 /**
- * The coded reason a notice carries in its `reason` param, such as why an
- * extra wasn't made, and the catalog kind that words it: a hold's code reads
+ * Why it happened, which a notice's words don't say.  The coded reason it
+ * carries in its `reason` param, such as why an extra wasn't made, and the catalog kind that words it: a hold's code reads
  * as a hold, an end an extra has with no hold or failure in the way (`dropped`,
  * `had`, `deleted`) as that, a rework's refusal as the skip whose words it
- * shares, any other, which includes a code a newer core sends, as a failure. Undefined when the notice has no coded reason; a
- * reason that is the reading tool's own words, a string, has none to word.
+ * shares, any other, which includes a code a newer core sends, as a failure.
+ * With no coded reason, `said`: the line of the tool that met it, in its own
+ * words and language.  Undefined when the notice has neither; a reason that
+ * is the reading tool's own words, a string, has none to word.
  */
-export const noticeReason = (notice: {
+export const noticeWhy = (notice: {
   readonly params?: unknown;
-}): { readonly kind: CodeKind; readonly reason: Coded } | undefined => {
-  const reason = (notice.params as { readonly reason?: unknown } | undefined)?.reason;
+}): { readonly kind: CodeKind; readonly reason: Coded } | { readonly said: string } | undefined => {
+  const { reason, said } = (notice.params ?? {}) as {
+    readonly reason?: unknown;
+    readonly said?: unknown;
+  };
   const code = (reason as { readonly code?: unknown } | null | undefined)?.code;
-  if (typeof code !== "string") return undefined;
+  if (typeof code !== "string") return typeof said === "string" ? { said } : undefined;
   const kind =
     code in catalog.hold
       ? "hold"

@@ -171,6 +171,7 @@
     "welcome": "This device hasn't finished first start",
     "updated_asks": "Arroxy {version} is installed. What you had in your earlier Arroxy hasn't come over: choose what comes over, or start fresh",
     "old_data_asks": "Arroxy can now bring over more from your earlier Arroxy: choose what comes over, or leave it behind",
+    "failed_before": "It failed in your earlier Arroxy",
     "old_data_came": "From your earlier Arroxy",
     "feedback_sent": "Thank you. Your report number is {report}",
     "feedback_sent_without_images": "Report sent without {count} of its screenshots: the feedback service didn't store them",

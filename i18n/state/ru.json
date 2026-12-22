@@ -12271,6 +12271,12 @@
       "meaning": "cbbe59c0e23b249f",
       "review": "ok",
       "back": "couldn't be transferred: {reason}"
+    },
+    "notice.failed_before": {
+      "hash": "c28e523e25fc8351",
+      "meaning": "d625497aff633d62",
+      "review": "ok",
+      "back": "The download was unsuccessful in the previous version of Arroxy"
     }
   },
   "renderer": {

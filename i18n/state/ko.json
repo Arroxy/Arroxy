@@ -12025,6 +12025,13 @@
       "meaning": "cbbe59c0e23b249f",
       "review": "ok",
       "back": "Could not import: {reason}"
+    },
+    "notice.failed_before": {
+      "hash": "c28e523e25fc8351",
+      "meaning": "d625497aff633d62",
+      "review": "ok",
+      "back": "Failed in the previous Arroxy",
+      "notes": "Use ‘이전 버전의 Arroxy에서 실패했습니다’ so the notice reads as a formal polite sentence."
     }
   },
   "renderer": {

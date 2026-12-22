@@ -33,7 +33,7 @@ import {
   triedText,
   triedOf,
   skipText,
-  noticeReason,
+  noticeWhy,
 } from "@arroxy/client/text";
 import { formatBytes } from "@arroxy/client/bytes";
 import {
@@ -446,8 +446,7 @@ export const noticeLines = (w: Wording, notice: Obj): ReadonlyArray<string> => {
 const reasonWords = (w: Wording, notice: Obj): string | undefined => {
   const reason = (notice["params"] as Obj | undefined)?.["reason"];
   if (typeof reason === "string") return reason;
-  const coded = noticeReason(notice);
-  if (coded !== undefined) return w.code(coded.kind, coded.reason);
-  const said = (notice["params"] as Obj | undefined)?.["said"];
-  return typeof said === "string" ? said : undefined;
+  const why = noticeWhy(notice);
+  if (why === undefined) return undefined;
+  return "said" in why ? why.said : w.code(why.kind, why.reason);
 };

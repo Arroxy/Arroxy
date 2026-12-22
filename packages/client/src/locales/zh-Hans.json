@@ -170,6 +170,7 @@
     "welcome": "此设备尚未完成首次启动",
     "updated_asks": "Arroxy {version} 已安装。你在旧版 Arroxy 中的内容尚未导入：请选择要导入的内容，或全新开始",
     "old_data_asks": "Arroxy 现在可以从旧版 Arroxy 导入更多内容：请选择要导入的内容，或选择不导入",
+    "failed_before": "在旧版 Arroxy 中下载失败过",
     "old_data_came": "来自旧版 Arroxy",
     "feedback_sent": "谢谢。你的报告编号是 {report}",
     "feedback_sent_without_images": "报告已发送，但缺少其中 {count} 张截图：反馈服务未能保存它们",

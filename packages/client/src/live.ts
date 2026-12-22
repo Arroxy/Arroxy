@@ -132,6 +132,8 @@ export type LiveState = {
   readonly connection: Connection;
   /** This session's device, once a session is open. */
   readonly device?: string;
+  /** When the daemon of that session started, on the core's clock. */
+  readonly daemonStarted?: string;
   /** Each followed watch's records by name, once its first snapshot is live. */
   readonly sets: Readonly<Record<string, Watched>>;
   /** The core's names for its sites and tools; none until it answers. */
@@ -640,7 +642,12 @@ export const liveOn = (
       newest.clear();
       stopping = false;
       const named = yield* askNames(d.session);
-      setState({ connection: { _tag: "ready" }, device: d.session.device, ...named });
+      setState({
+        connection: { _tag: "ready" },
+        device: d.session.device,
+        daemonStarted: d.session.hello.daemon.startedAt,
+        ...named,
+      });
       for (const [name, f] of follows) start(name, f);
       yield* d.session.closed;
       // What each watch received before the close counts: each ends, as its

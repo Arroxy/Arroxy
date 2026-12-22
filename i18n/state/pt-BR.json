@@ -12268,6 +12268,13 @@
       "meaning": "cbbe59c0e23b249f",
       "review": "ok",
       "back": "couldn't be brought over: {reason}"
+    },
+    "notice.failed_before": {
+      "hash": "c28e523e25fc8351",
+      "meaning": "d625497aff633d62",
+      "review": "ok",
+      "back": "It failed in your previous Arroxy",
+      "notes": "Use “na versão anterior do Arroxy” to avoid the awkward phrase “seu Arroxy anterior”."
     }
   },
   "renderer": {

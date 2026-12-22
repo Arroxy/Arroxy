@@ -170,6 +170,7 @@
     "welcome": "Cet appareil n'a pas terminé le premier démarrage",
     "updated_asks": "Arroxy {version} est installé. Ce que vous aviez dans votre ancien Arroxy n’a pas été repris : choisissez ce que vous souhaitez reprendre, ou repartez de zéro",
     "old_data_asks": "Arroxy peut maintenant reprendre plus de choses de votre ancien Arroxy : choisissez ce que vous souhaitez reprendre, ou laissez tout de côté",
+    "failed_before": "Ce téléchargement avait échoué dans votre ancien Arroxy",
     "old_data_came": "De votre ancien Arroxy",
     "feedback_sent": "Merci. Le numéro de votre rapport est {report}",
     "feedback_sent_without_images": "Rapport envoyé sans {count} de ses captures d’écran : le service de commentaires ne les a pas enregistrées",

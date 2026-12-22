@@ -3,16 +3,22 @@
 // counts them: the finished downloads that ended after the last one
 // seen; which one that was is this window's convenience, kept in its
 // storage as the core's time just past its end (`ended.after` includes its
-// own time), so no other clock is compared.
+// own time), so no other clock is compared.  With nothing finished at the
+// first look, it is when the daemon started, so downloads brought over from an
+// earlier Arroxy later don't count as just finished.  Those that ended after
+// the last look, as when the person went back to that Arroxy for a while, do:
+// the core doesn't tell them from its own.
 import { useEffect, useState } from "react";
-import { type Task, usePaged } from "@/store";
+import { type Task, useDaemonStarted, usePaged } from "@/store";
 
 const key = "arroxy.done.seen";
-// Just past the end of the last done download seen; "" when none had finished then,
-// so every one counts; undefined when never looked.
+// Just past the end of the last done download seen, or when the daemon
+// started if none had finished then; undefined when never looked.  1.0.0 kept
+// "" for none finished, which would count every one brought over, so it reads
+// as never looked: what finished in 1.0.0 since goes uncounted that once.
 const read = (): string | undefined => {
   try {
-    return localStorage.getItem(key) ?? undefined;
+    return localStorage.getItem(key) || undefined;
   } catch {
     return undefined;
   }
@@ -33,6 +39,7 @@ const doneAfter = (after: string | undefined) => ({
 /** The downloads that finished since Done was last shown; none while `looking`. */
 export function useFinishedUnseen(looking: boolean): number {
   const [seen, setSeen] = useState(read);
+  const started = useDaemonStarted();
   // The newest done download after the last seen, and how many there are.
   const after = usePaged<Task>(doneAfter(seen), "ended", 1);
   const ends = (after?.records ?? []).flatMap((t) =>
@@ -43,7 +50,7 @@ export function useFinishedUnseen(looking: boolean): number {
   // A core that refuses the filter tells nothing, so the point stays.
   const settle =
     after !== undefined && after.refused === undefined && (looking || seen === undefined);
-  const next = settle ? (past ?? seen ?? "") : seen;
+  const next = settle ? (past ?? seen ?? started) : seen;
   useEffect(() => {
     if (next !== undefined && next !== seen) {
       keep(next);

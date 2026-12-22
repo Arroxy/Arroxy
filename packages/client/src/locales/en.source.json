@@ -618,6 +618,10 @@
       "text": "Arroxy can now bring over more from your earlier Arroxy: choose what comes over, or leave it behind",
       "note": "Notice for someone who already moved from the earlier Arroxy to this one, when an update adds what couldn't be brought over then: their old downloads list and the sign-ins made in Explore. It asks once. Ends with no full stop, like the other notices."
     },
+    "failed_before": {
+      "text": "It failed in your earlier Arroxy",
+      "note": "Notice on a paused download that was brought over from the earlier version of the app, where it had failed. A line under it may say why. “It” is the download. No full stop."
+    },
     "old_data_came": {
       "text": "From your earlier Arroxy",
       "note": "Notice heading once the old downloads and sign-ins were asked for; lines under it say how each went. No full stop."

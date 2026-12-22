@@ -395,9 +395,7 @@ test("after an earlier Arroxy, What's new says in a line that the settings came 
   await bringEverythingOver(p);
   // The scenario's old settings (dev/src/scenarios/upgrade.ts): a download
   // folder, profiles of which “Lectures” had a subfolder, and Firefox's sign-ins.
-  await expect(
-    p.getByText("Your settings came over. Some things stayed behind.", { exact: true }),
-  ).toBeVisible();
+  await expect(p.getByText("Your settings came over.", { exact: true })).toBeVisible();
   const notice = await openAccount(p);
   await expect(notice.getByText(/^This is the new Arroxy/)).toBeVisible();
   // The folder is under the scenario's home, which the core serves.
@@ -408,7 +406,12 @@ test("after an earlier Arroxy, What's new says in a line that the settings came 
       { exact: true },
     ),
   ).toBeVisible();
-  await expect(notice.getByText(/^Not brought over: your queue, /)).toBeVisible();
+  // The journey core has its own network route set; nothing else stayed behind.
+  await expect(
+    notice.getByText("Not brought over: Connect (already changed here, stays as you set it)", {
+      exact: true,
+    }),
+  ).toBeVisible();
   await a11y("What's new after an earlier Arroxy");
   await p.getByRole("button", { name: "Choose sites that use Firefox" }).click();
   await p

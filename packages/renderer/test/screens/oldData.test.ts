@@ -1,6 +1,6 @@
 // Old downloads and Explore's sign-ins in the import's question, and how they
 // went under the notice that tells it.
-// Shows: upgrade, firstStart, queue.
+// Shows: upgrade, firstStart, queue, done, details.
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Browser, Page } from "playwright";
@@ -104,10 +104,9 @@ test("someone who had turned Explore off finds the sign-ins unticked; ticked, th
   ).toBeVisible();
   await copied(scenario.data);
   await expect(
-    p.getByText(
-      "Your sign-ins and settings came over. Instagram needs a new sign-in. Some things stayed behind.",
-      { exact: true },
-    ),
+    p.getByText("Your sign-ins and settings came over. Instagram needs a new sign-in.", {
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(p.getByText(/^Not brought over: /)).toHaveCount(0);
   await capture(p, "notice");
@@ -154,4 +153,51 @@ test("someone who answered before these could come over is asked for them alone,
   for (const box of await pane.getByRole("checkbox").all()) await box.uncheck();
   await pane.getByRole("button", { name: "Leave it behind", exact: true }).click();
   await expect(pane).toHaveCount(0);
+});
+
+// A real core over old Arroxy's own list, hand-written in 0.7.4's shape
+// (dev/src/scenarios/upgrade.ts).
+test("old downloads come over from the question to their places: the line says one file is gone, Done lists the finished, which its sidebar entry doesn't count as just finished, and the unfinished wait paused in Downloads", async () => {
+  const { page: p } = await journey(browser, "upgrade-downloads");
+  // What 1.0.0 kept as Done's last look when nothing had finished.
+  await p.evaluate(() => localStorage.setItem("arroxy.done.seen", ""));
+  await p.reload();
+  await p.getByRole("button", { name: "Choose what comes over…" }).click();
+  const pane = p.locator("[data-pane]");
+  await expect(
+    pane.getByRole("checkbox", { name: "Your downloads 3 finished, 3 unfinished (paused)" }),
+  ).toBeChecked();
+  await pane.getByRole("checkbox", { name: /^Look, language/ }).uncheck();
+  await pane.getByRole("button", { name: "Bring over", exact: true }).click();
+  await expect(
+    p.getByText(/^Your downloads and settings came over\. The file of 1 download is gone\./),
+  ).toBeVisible();
+  await capture(p, "downloads");
+  for (const title of ["A year in the orchard", "How tides work", "Evening concert, first half"])
+    await expect(p.getByRole("row", { name: new RegExp(title) })).toContainText("Paused");
+  await p.getByRole("navigation").getByRole("button", { name: "Done", exact: true }).click();
+  for (const title of ["Harbour at dawn", "Turning a bowl on the lathe", "Walking the glacier"])
+    await expect(p.getByText(title).first()).toBeVisible();
+  await capture(p, "downloads-done");
+});
+
+test("a download that had failed in the earlier Arroxy says so in its details, with the reason in the window's words where Arroxy has them, else what the tool said, and one that was only unfinished says nothing", async () => {
+  const { page: p, a11y } = await journey(browser, "old-downloads");
+  const pane = p.locator("[data-pane]");
+  for (const [title, why] of [
+    ["How tides work", "unable to download video data: timed out"],
+    ["Evening concert, first half", /country|region/],
+    ["A year in the orchard", undefined],
+  ] as const) {
+    await p.getByText(title).first().click();
+    await expect(pane.getByRole("heading", { name: title })).toBeVisible();
+    const failed = pane.getByText("It failed in your earlier Arroxy", { exact: true });
+    if (why === undefined) await expect(failed).toHaveCount(0);
+    else {
+      await expect(failed).toBeVisible();
+      await expect(pane.getByText(why)).toBeVisible();
+      await a11y(`the details of ${title}`);
+      await capture(p, typeof why === "string" ? "failed-said" : "failed-reason");
+    }
+  }
 });

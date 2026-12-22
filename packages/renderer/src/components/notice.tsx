@@ -2,7 +2,7 @@
 // hand when it needs the user (DESIGN.md, task states), and its actions,
 // one that starts a big or uncounted list's downloads asking the yes first.
 import { Info, Star } from "lucide-react";
-import { noticeReason } from "@arroxy/client/text";
+import { noticeWhy } from "@arroxy/client/text";
 import { ActionIcon } from "@/components/action-icon";
 import { Mascot } from "@/components/mascot";
 import { Button } from "@/components/ui/button";
@@ -64,17 +64,16 @@ export function NoticeLine({
   const label = useActionText();
   const act = useAct();
   const { press, ask, button, line } = useActionAsk(run ?? act, n.actions);
-  // Why it happened, which its words don't say: the reason it carries, under them.
-  const why = noticeReason(n);
+  // Why it happened, which its words don't say: the reason it carries, or
+  // what the tool said, under them.
+  const why = noticeWhy(n);
   const more =
     why === undefined ? (
       children
     ) : (
       <>
-        <span className="block text-xs text-muted-foreground">
-          <bdi>
-            <CodedText kind={why.kind} c={why.reason} />
-          </bdi>
+        <span className="block text-xs wrap-anywhere text-muted-foreground">
+          <bdi>{"said" in why ? why.said : <CodedText kind={why.kind} c={why.reason} />}</bdi>
         </span>
         {children}
       </>

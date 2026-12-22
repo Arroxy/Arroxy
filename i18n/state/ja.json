@@ -12091,6 +12091,13 @@
       "meaning": "cbbe59c0e23b249f",
       "review": "ok",
       "back": "Could not be carried over: {reason}"
+    },
+    "notice.failed_before": {
+      "hash": "c28e523e25fc8351",
+      "meaning": "d625497aff633d62",
+      "review": "ok",
+      "back": "It had failed in the earlier Arroxy",
+      "notes": "Use 「旧バージョンの Arroxy」 to refer more naturally to the earlier version."
     }
   },
   "renderer": {

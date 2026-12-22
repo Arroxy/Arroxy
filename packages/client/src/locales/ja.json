@@ -170,6 +170,7 @@
     "welcome": "このデバイスは初回起動を完了していません",
     "updated_asks": "Arroxy {version}がインストールされました。以前のArroxyの内容はまだ引き継がれていません。引き継ぐ内容を選択するか、新しく始めてください",
     "old_data_asks": "以前のArroxyからさらに引き継げるようになりました。引き継ぐ内容を選択するか、引き継がずに続けてください",
+    "failed_before": "以前の Arroxy では失敗していました",
     "old_data_came": "以前のArroxyから",
     "feedback_sent": "ありがとうございます。レポート番号は{report}です",
     "feedback_sent_without_images": "スクリーンショット {count} 枚が含まれないままレポートを送信しました。フィードバックサービスに保存されませんでした",

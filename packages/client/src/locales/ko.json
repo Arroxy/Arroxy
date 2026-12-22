@@ -170,6 +170,7 @@
     "welcome": "이 기기는 아직 처음 실행 단계를 마치지 않았습니다",
     "updated_asks": "Arroxy {version} 버전이 설치되었습니다. 이전 Arroxy에서 사용하던 내용은 아직 가져오지 않았습니다. 가져올 항목을 선택하거나 새로 시작하세요",
     "old_data_asks": "이제 이전 Arroxy에서 더 많은 내용을 가져올 수 있습니다. 가져올 항목을 선택하거나 가져오지 않고 계속하세요",
+    "failed_before": "이전 Arroxy에서 실패함",
     "old_data_came": "이전 Arroxy에서",
     "feedback_sent": "감사합니다. 보고서 번호는 {report}입니다",
     "feedback_sent_without_images": "보고서를 보냈지만 스크린샷 {count}개가 빠졌습니다. 피드백 서비스에서 저장하지 않았습니다",

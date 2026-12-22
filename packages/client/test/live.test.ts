@@ -18,6 +18,9 @@ import {
 import { ConnectError, Refused, type Session } from "../src/session.ts";
 import { translator } from "../src/text.ts";
 
+// The one part of a hello the store reads once a session is open.
+const hello = { daemon: { startedAt: "2026-01-01T00:00:00.000Z" } } as never;
+
 // A setting record as the core sends one (hand-written, modeled on `get`
 // of a setting: the contract's SettingRecords).
 const setting = (key: string) => ({
@@ -74,7 +77,7 @@ const fakeSession = (call: Session["call"] = () => Effect.succeed({})) => {
     return Queue.take(events);
   });
   const session: Session = {
-    hello: {} as never,
+    hello,
     device: "d1",
     call,
     watch: (payload) => {
@@ -476,7 +479,7 @@ const routedSession = (call: Session["call"] = () => Effect.succeed({})) => {
   };
   const closed = Effect.runSync(Deferred.make<void>());
   const session: Session = {
-    hello: {} as never,
+    hello,
     device: "d1",
     call,
     watch: (payload) => {

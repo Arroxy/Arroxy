@@ -665,6 +665,14 @@ export function useRefSets(refs: ReadonlyArray<unknown>) {
   return refs.map((of) => s.refSet(of));
 }
 
+/** When the core's daemon started, on the core's clock; undefined until a session is open. */
+export function useDaemonStarted(): string | undefined {
+  const c = useContext(Ctx);
+  if (!c) throw new Error("useDaemonStarted outside StoreProvider");
+  const l = c.core;
+  return useSyncExternalStore(l.subscribe, () => l.get().daemonStarted);
+}
+
 /** A set read a page at a time and kept current: what `usePaged` gives. */
 export type Paged<T> = {
   /** The records read so far, with every change since, in no order. */

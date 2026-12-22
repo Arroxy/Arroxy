@@ -170,6 +170,7 @@
     "welcome": "Bu cihaz ilk başlatmayı tamamlamadı",
     "updated_asks": "Arroxy {version} yüklendi. Önceki Arroxy'nizdekiler henüz aktarılmadı: aktarılacakları seçin veya sıfırdan başlayın",
     "old_data_asks": "Arroxy artık önceki Arroxy'nizden daha fazlasını aktarabiliyor: aktarılacakları seçin veya geride bırakın",
+    "failed_before": "Önceki Arroxy'nizde başarısız oldu",
     "old_data_came": "Önceki Arroxy'nizden",
     "feedback_sent": "Teşekkürler. Rapor numaranız: {report}",
     "feedback_sent_without_images": "Rapor, ekran görüntülerinden {count} tanesi olmadan gönderildi: geri bildirim hizmeti bunları depolamadı",

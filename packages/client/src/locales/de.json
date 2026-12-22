@@ -170,6 +170,7 @@
     "welcome": "Dieses Gerät hat den ersten Start noch nicht abgeschlossen",
     "updated_asks": "Arroxy {version} ist installiert. Aus Ihrem früheren Arroxy wurde noch nichts übernommen: Wählen Sie aus, was übernommen wird, oder beginnen Sie neu",
     "old_data_asks": "Arroxy kann jetzt mehr aus Ihrem früheren Arroxy übernehmen: Wählen Sie aus, was übernommen wird, oder lassen Sie es zurück",
+    "failed_before": "In Ihrem früheren Arroxy fehlgeschlagen",
     "old_data_came": "Aus Ihrem früheren Arroxy",
     "feedback_sent": "Vielen Dank. Ihre Berichtsnummer lautet {report}",
     "feedback_sent_without_images": "Bericht gesendet, Screenshots fehlen: {count}. Der Feedback-Dienst hat sie nicht gespeichert",

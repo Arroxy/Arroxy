@@ -170,6 +170,7 @@
     "welcome": "此裝置尚未完成首次啟動",
     "updated_asks": "已安裝 Arroxy {version}。您在舊版 Arroxy 中的內容尚未移轉：請選擇要移轉的項目，或全新開始",
     "old_data_asks": "Arroxy 現在可以從舊版 Arroxy 移轉更多內容：請選擇要移轉的項目，或選擇不移轉",
+    "failed_before": "在舊版 Arroxy 中曾下載失敗",
     "old_data_came": "來自舊版 Arroxy",
     "feedback_sent": "謝謝您。您的報告編號為 {report}",
     "feedback_sent_without_images": "報告已送出，但缺少其中 {count} 張螢幕截圖：意見回饋服務未能儲存它們",

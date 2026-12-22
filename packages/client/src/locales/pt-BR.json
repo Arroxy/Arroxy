@@ -170,6 +170,7 @@
     "welcome": "Este dispositivo não concluiu a primeira inicialização",
     "updated_asks": "O Arroxy {version} está instalado. O que você tinha no seu Arroxy anterior ainda não foi trazido: escolha o que trazer ou comece do zero",
     "old_data_asks": "O Arroxy agora pode trazer mais coisas do seu Arroxy anterior: escolha o que trazer ou deixe tudo lá",
+    "failed_before": "Falhou no seu Arroxy anterior",
     "old_data_came": "Do seu Arroxy anterior",
     "feedback_sent": "Obrigado. O número do seu relatório é {report}",
     "feedback_sent_without_images": "Relatório enviado sem {count} das capturas de tela: o serviço de feedback não as armazenou",
