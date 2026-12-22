@@ -129,7 +129,8 @@ test("a pasted link that names a video and its list shows the video on its card,
 });
 
 test("a pasted channel's How many names it a channel, and under How many 10 the line under the tiles says Download takes all 3, all its site says it has", async () => {
-  const { page } = await journey(browser, "fresh");
+  // Under a profile that takes its videos, which are plain files.
+  const { page } = await journey(browser, "fresh", { everything: true });
   await pasteLinks(page, "http://fixture.test/list/channel");
   await expect(pasteRow(page, "Fixture channel")).toContainText("Channel");
   await more(page, "Download").click();

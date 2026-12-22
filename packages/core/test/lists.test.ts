@@ -5801,6 +5801,53 @@ it.effect(
         known: true,
         leftOut: 1,
       });
+      // A list whose entries hold only files, under the video kind the
+      // look-up's question asks and its Download takes: the Download turns
+      // them all away, so neither the paste's figures, its Download's size
+      // nor its report count them, with how many or without.
+      for (const howMany of [undefined, 1]) {
+        const files = yield* pasted(
+          h,
+          [`http://fixture.test/item/c${howMany ?? ""}`, linkOf("PD")],
+          {
+            kind: "video",
+          },
+        );
+        const [vc, pd] = files.ids as [string, string];
+        const c = yield* h.probeOf(pd);
+        const rows = titled(1, 2).map((r) => ({
+          ...r,
+          holds: ["document"],
+        })) as ReadonlyArray<WalkRow>;
+        yield* walk(c, "PD", header("PD"), [rows]);
+        yield* c.end(listed("PD", header("PD")));
+        yield* openQuestion(h, pd);
+        yield* (yield* h.probeOf(vc)).end(itemProbed(`c${howMany ?? ""}`));
+        yield* openQuestion(h, vc);
+        const figures = (yield* h.tasks().addRecord(files.key))!["paste"] as Rec;
+        expect(figures["downloads"]).toEqual({ count: 1, known: true });
+        expect((yield* addActionOf(h, files.key, "accept"))?.["size"]).toEqual({
+          count: 1,
+          known: true,
+        });
+        const sent = yield* h
+          .tasks()
+          .writeAdd(
+            files.key,
+            { accept: howMany === undefined ? {} : { howMany } },
+            undefined,
+            h.session,
+            false,
+          );
+        expect(sent.notices?.find((n) => n["code"] === "paste_downloading")?.["params"]).toEqual({
+          count: 1,
+          known: true,
+          leftOut: 0,
+        });
+        yield* h.until(pd, (x) => x["state"]["_tag"] === "done");
+        // The add's tasks but the list's: the video alone, no entry.
+        expect((yield* h.entryTasks(files.key, pd)).map((t) => t.id)).toEqual([vc]);
+      }
     }),
 );
 

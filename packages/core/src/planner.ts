@@ -4163,6 +4163,17 @@ const within = (v: number, b: Bounds) =>
 // The choices `screen` judges a list entry by: the tab filter alone.
 // Keep it to what its list-entry branch reads.
 export const listEntryKeys: ReadonlyArray<string> = ["filter.tab"];
+// The choices `screen` judges an item entry by: its item filters, in the
+// order it tries them, and the kind.  Keep it to what its item branch reads.
+export const itemEntryKeys: ReadonlyArray<string> = [
+  "filter.position",
+  "filter.title",
+  "filter.duration",
+  "filter.date",
+  "filter.views",
+  "filter.live",
+  "kind",
+];
 
 // The one judge of a listed row (ARCHITECTURE.md, Lists, "Each entry
 // filter is an ordinary choice"), under the list task's resolved choices.

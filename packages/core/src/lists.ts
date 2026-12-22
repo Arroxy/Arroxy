@@ -262,6 +262,7 @@ import {
   budgetOf,
   canon,
   listEntryKeys,
+  itemEntryKeys,
   type EntryMaker,
   type Plan,
   type Prompt,
@@ -2183,16 +2184,17 @@ export const makeLists = (deps: ListsDeps) => {
   const keepOnlyOf = (add: string) =>
     Effect.gen(function* () {
       const known = keepers.get(add);
-      if (known !== undefined) return known;
-      const kept = (yield* sql<{ keep: string | null }>`
-        SELECT json_extract(facts, '$.keepOnly') AS keep FROM tasks_adds WHERE key = ${add}`)[0]
-        ?.keep;
-      if (kept === null || kept === undefined) return undefined;
-      const only = new Set(JSON.parse(kept) as ReadonlyArray<string>);
+      if (known !== undefined) return known ?? undefined;
+      const row = (yield* sql<{ keep: string | null }>`
+        SELECT json_extract(facts, '$.keepOnly') AS keep FROM tasks_adds WHERE key = ${add}`)[0];
+      if (row === undefined) return undefined;
+      const only =
+        row.keep === null ? null : new Set(JSON.parse(row.keep) as ReadonlyArray<string>);
       keepers.set(add, only);
-      return only;
+      return only ?? undefined;
     });
-  const keepers = new Map<string, ReadonlySet<string>>();
+  // `null`: an add read that takes no list's entries alone.
+  const keepers = new Map<string, ReadonlySet<string> | null>();
   const wrongKindOf = (task: string) =>
     Effect.map(
       sql<{ entry: string }>`
@@ -2222,11 +2224,14 @@ export const makeLists = (deps: ListsDeps) => {
   // turned away for a reason about the item under the same choices about
   // items; otherwise the planner's verdict.
   // `list`: the row's list's data, when the caller already read it.
+  // `away`: those turn-aways, when the caller judges many rows under `c`
+  // (`awayOf`).
   const judge = (
     c: WalkContext,
     r: WalkedDb,
     d: RowData,
     list?: { readonly data: ListData | undefined },
+    away?: ReadonlyMap<string, ReadonlyArray<DecisionDb>>,
   ) =>
     Effect.gen(function* () {
       if (!d.row.isList) {
@@ -2237,11 +2242,16 @@ export const makeLists = (deps: ListsDeps) => {
             reason: { code: "not_picked", params: {} },
             about: "entry",
           } as const;
-        const other = (yield* sql<DecisionDb>`
+        const other =
+          away === undefined
+            ? (yield* sql<DecisionDb>`
           SELECT * FROM tasks_decisions WHERE add_key = ${c.add} AND entry <> ${r.entry}
             AND leads_site = ${d.row.leadsTo.site} AND leads_id = ${d.row.leadsTo.id}
             AND decision = 'turned_away' AND about = 'item'
-            AND judged_under = ${judgedUnderOf(c)} ORDER BY at`)[0];
+            AND judged_under = ${judgedUnderOf(c)} ORDER BY at`)[0]
+            : away
+                .get(JSON.stringify([d.row.leadsTo.site, d.row.leadsTo.id]))
+                ?.find((x) => x.entry !== r.entry);
         if (other !== undefined) {
           const reason = JSON.parse(other.reason!) as TurnedAway;
           return {
@@ -2263,6 +2273,22 @@ export const makeLists = (deps: ListsDeps) => {
         : s;
     });
 
+  // The add's turn-aways about items under `c`'s choices about items, by
+  // the item, oldest first: what `judge` reads of each row, read once.
+  const awayOf = (c: WalkContext) =>
+    Effect.map(
+      sql<DecisionDb>`SELECT * FROM tasks_decisions WHERE add_key = ${c.add}
+        AND decision = 'turned_away' AND about = 'item'
+        AND judged_under = ${judgedUnderOf(c)} ORDER BY at`,
+      (rows) => {
+        const by = new Map<string, Array<DecisionDb>>();
+        for (const x of rows) {
+          const k = JSON.stringify([x.leads_site, x.leads_id]);
+          by.set(k, [...(by.get(k) ?? []), x]);
+        }
+        return by as ReadonlyMap<string, ReadonlyArray<DecisionDb>>;
+      },
+    );
   // Screens one unscreened or probed row.  Answers whether it now counts
   // toward the budget (kept, or waiting as kept).
   // A row an answer picked (`RowData.picked`) is screened the same way, the
@@ -4162,6 +4188,14 @@ export const makeLists = (deps: ListsDeps) => {
       const differs = Object.entries(draft?.choices ?? {}).some(
         ([k, v]) => JSON.stringify(c.plan.choices[k]?.value) !== JSON.stringify(v?.value),
       );
+      // So is an item entry under an item filter or the kind its question
+      // asks, which the page's verdict leaves out (`showOne` judges by the
+      // unasked choices) and the answer judges by, as a look-up's question
+      // asks the kind its Download takes.
+      const shown = unasked(c);
+      const asksItems = itemEntryKeys.some((k) => k in c.plan.choices && !(k in shown));
+      // Read once for every row judged afresh, a look-up's whole page among them.
+      const away = differs || asksItems ? yield* awayOf(after) : undefined;
       const givenAll = [
         ...o.profiles.values(),
         ...(taken.profile === undefined ? [] : [taken.profile]),
@@ -4221,8 +4255,12 @@ export const makeLists = (deps: ListsDeps) => {
         if (profile !== undefined && gone.has(profile)) continue;
         const kept = o.kept.has(r.entry);
         let out: Why | undefined = d.out;
-        if (profile === undefined && differs && (edited || kept || screening)) {
-          const s = yield* judge(after, r, d, list);
+        if (
+          profile === undefined &&
+          (differs || (asksItems && !d.row.isList)) &&
+          (edited || kept || screening)
+        ) {
+          const s = yield* judge(after, r, d, list, away);
           out = s._tag === "turned_away" ? s.reason : undefined;
         }
         // Library's verdict on the entry's item as it stands, for the entries

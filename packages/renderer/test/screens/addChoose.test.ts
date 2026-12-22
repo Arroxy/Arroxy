@@ -162,7 +162,8 @@ test("a pasted list's chooser keeps only Add without starting on its arrow, and 
 });
 
 test("a list row's door in the paste's pane opens its question, and closing a row's question closes the pane, leaving the paste's row in the bar, whose Choose… opens the paste's pane again, the paste still looked up", async () => {
-  const { page } = await journey(browser, "fresh");
+  // Under a profile that takes the playlist's videos, which are plain files.
+  const { page } = await journey(browser, "fresh", { everything: true });
   await pasteLinks(page, "http://fixture.test/list/playlist\nhttp://fixture.test/item/q001");
   await expect(pasteRow(page, "Fixture q001")).toContainText("Looked up, ready to download");
   await pasteRow(page, "Fixture playlist")
