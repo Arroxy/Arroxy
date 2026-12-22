@@ -3251,6 +3251,9 @@ export const makeTasks = (
   const filesOf = (id: string, epoch: number) =>
     sql<FileRow>`SELECT step, path, parts, format, container, output, starts, complete, arrived
       FROM tasks_files WHERE task = ${id} AND epoch = ${epoch}`;
+  // A step's end as `tasks_steps` keeps it: besides what its table's comment
+  // lists (migrations/first.ts), `probe`, for a link naming both, which way
+  // its probe went (`{ list }`, `onProbeEnd`), read by `probeTook`.
   interface StepEnd {
     readonly step: string;
     readonly state: string; // done, not_made, without
@@ -4154,6 +4157,13 @@ export const makeTasks = (
       yield* sql`UPDATE tasks_tasks SET rest_at = ${yield* stamp} WHERE id = ${t.id}`;
       yield* restart(t.id, session, false);
     });
+  // Whether the probe that ended this epoch of a link naming both took its
+  // list, whatever it found, as its end recorded it (`onProbeEnd`).
+  const probeTook = (t: TaskFacts) =>
+    Effect.map(
+      stepEnds(t.id, t.epoch),
+      (ends) => parse<{ list?: boolean }>(ends.get("probe")?.data ?? null)?.list,
+    );
   const leadsElsewhere = (t: TaskFacts, a: AddRow) =>
     Effect.gen(function* () {
       if (t.ended !== null || t.started !== null) return false;
@@ -4170,15 +4180,14 @@ export const makeTasks = (
       // Where its probe went, or, still running, where it is going.
       const before = (yield* planOf(t, a)).choices;
       // A list its probe found to be just its video, as a Mix can be,
-      // leads to that video taken as either while its choices took the
-      // list.  Once they take the video, nothing records that its probe
-      // took the list, so taking the list again looks it up again, as
-      // after a probe that took the video.
+      // leads to that video taken as either way.  Which way the probe went
+      // is its end's record (`probeTook`); a probe ended by an older core
+      // has none, and then the choices before the write say it.
       if (probed(t))
-        return (
-          !(takesList(before, "both") && !isListTask(t)) &&
-          takesList(plan.choices, "both") !== isListTask(t)
-        );
+        return isListTask(t)
+          ? !takesList(plan.choices, "both")
+          : !((yield* probeTook(t)) ?? takesList(before, "both")) &&
+              takesList(plan.choices, "both");
       // One that asks item or list waits for the answer, so the answer
       // moves nothing.
       const was = before["itemOrList"];
@@ -6280,9 +6289,21 @@ export const makeTasks = (
           // A list's offer and its walk's start are written together, so a
           // crash between them leaves the probe to run again.
           const added: Array<Added> = [];
+          const named = sites().rules.recognize(inputUrl(t));
+          // Judged before the offer, as the probe was.
+          const took =
+            named._tag === "link" && named.names === "both"
+              ? takesList((yield* planOf(t, a, undefined)).choices, named.names)
+              : undefined;
           yield* sql.withTransaction(
             Effect.gen(function* () {
               yield* storeProbed(t, item, offer, e.value.fetchData);
+              // Of a link naming both, which way its probe went: a list it
+              // found to be just its video reads as an item's offer, yet a
+              // switch to the video and back to the list leads where it went
+              // (`leadsElsewhere`).
+              if (took !== undefined)
+                yield* setStepEnd(t.id, t.epoch, "probe", "done", { list: took });
               yield* sql`
               UPDATE tasks_tasks
               SET library_type = coalesce(library_type, ${offer.list === undefined ? (plan.picked ?? null) : null})
@@ -6298,16 +6319,10 @@ export const makeTasks = (
             }),
           );
           // Automatic item or list took the item of a link naming both.
-          if (offer.list === undefined && !probed(t)) {
-            const r = sites().rules.recognize(inputUrl(t));
-            // Judged before the offer, as the probe was: unset, it is Automatic.
+          if (offer.list === undefined && !probed(t) && took === false) {
+            // Unset, it is Automatic.
             const c = (yield* planOf(t, a, undefined)).choices["itemOrList"];
-            if (
-              r._tag === "link" &&
-              r.names === "both" &&
-              !takesList((yield* planOf(t, a, undefined)).choices, r.names) &&
-              (c === undefined || c.source === "automatic")
-            )
+            if (c === undefined || c.source === "automatic")
               yield* noticeOnce(t.id, t.epoch, "took_item", {});
           }
           if (offer.list !== undefined) yield* entriesAdded(added);

@@ -7892,7 +7892,7 @@ it.effect(
 );
 
 it.effect(
-  "a look-up of a link naming a video and its list, under your defaults taking the list, whose list turns out to be just the video, keeps its look-up when its add's or its own choices change, taking the list again or switching to the video included",
+  "a look-up of a link naming a video and its list, under your defaults taking the list, whose list turns out to be just the video, keeps its look-up when its add's or its own choices change, taking the list again, switching to the video and back to the list included; for a probe an older core ended, as the choices before the switch say",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -7906,6 +7906,7 @@ it.effect(
         [add, { itemOrList: "list" }],
         [own, { "embed.cover": true }],
         [own, { itemOrList: "item" }],
+        [own, { itemOrList: "list" }],
       ] as const) {
         const wrote = yield* h.call("edit", { batch: [{ ref, patch: { choices } }] });
         const r = yield* h.until(p.id, () => true);
@@ -7917,6 +7918,16 @@ it.effect(
           r["state"]["wait"]?.["_tag"],
         ]).toEqual([ref._tag, choices, "changed", epoch, "looked_up"]);
       }
+      // A probe an older core ended left no record of which way it went:
+      // the choices before the switch say it, so taking the video keeps the
+      // look-up and taking the list again looks the link up again.
+      yield* h.sql`DELETE FROM tasks_steps WHERE task = ${p.id} AND step = 'probe'`;
+      const switched = (itemOrList: string) =>
+        Effect.gen(function* () {
+          yield* h.call("edit", { batch: [{ ref: own, patch: { choices: { itemOrList } } }] });
+          return (yield* h.until(p.id, () => true))["epoch"];
+        });
+      expect([yield* switched("item"), yield* switched("list")]).toEqual([epoch, epoch + 1]);
     }),
 );
 
