@@ -3,6 +3,7 @@ import i18next from "i18next";
 import ICU from "i18next-icu";
 import { expect, it } from "vitest";
 import { catalogs } from "@arroxy/client/catalogs";
+import { namer, noNames } from "@arroxy/client/names";
 import type { useText } from "@/i18n";
 import en from "../src/locales/en.json" with { type: "json" };
 import { type Imported, toldShort, toldWhole } from "../src/screens/upgrade/oldData.ts";
@@ -16,7 +17,10 @@ const sites: { readonly [key: string]: string } = { youtube: "YouTube", instagra
 const x = {
   t: i18n.t,
   lang: "en",
-  name: { site: (key: string) => sites[key] ?? key, homeShort: (p: string) => p },
+  name: {
+    ...namer(i18n.t, { ...noNames, places: new Map([["videos", "/Users/a/Movies"]]) }),
+    site: (key: string) => sites[key] ?? key,
+  },
 } as unknown as ReturnType<typeof useText>;
 
 const none = { came: { settings: 0, profiles: 0, signInSource: false }, left: [] };
@@ -98,4 +102,10 @@ it("cookies of other sites are told once: in the line where nothing else came, e
   expect(told({ ...none, ...signIns({}, true) })).toHaveLength(1);
   expect(told({ ...settings, ...signIns({}, true) })).toHaveLength(1);
   expect(told({ ...none, ...signIns({ youtube: "came" }, true) })).toHaveLength(1);
+});
+
+it("the account names the folder new downloads go to as the core's computer calls it", () => {
+  expect(toldWhole(x, settings, true)).toContain(
+    "Unless you set a folder, new downloads go to Movies, sorted by kind",
+  );
 });

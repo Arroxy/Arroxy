@@ -4232,13 +4232,14 @@
       "meaning": "5bc1a0953d309c3c"
     },
     "imported.own_folders": {
-      "hash": "5ddfd11d55aea65c",
+      "hash": "36243e9d939d189a",
+      "meaning": "11abed054fbfcf9c",
       "terms": {
         "download": "다운로드",
         "folder": "폴더"
       },
       "review": "ok",
-      "meaning": "f61986d0c5586c76"
+      "back": "If you don't specify a folder yourself, newly downloaded files are saved by type in the {folders} folder."
     },
     "imported.no_subfolder": {
       "hash": "b8ba9481329f8bcf",
@@ -25141,7 +25142,7 @@
       "back": "Items that are not imported"
     },
     "upgradeImport.behindWhat": {
-      "hash": "b94444fcf7222934",
+      "hash": "a6d35d3d61f1dc41",
       "meaning": "3eb4ab21270d6888",
       "review": "ok",
       "back": "{what}. Downloaded files remain in their original location."

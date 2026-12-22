@@ -776,7 +776,7 @@
     "profiles": "{count, plural, other {# 件のプロファイル}}",
     "sign_in_source": "ログイン情報の取得元",
     "folder": "ダウンロードの保存先は引き続き {folder} です",
-    "own_folders": "ダウンロードの種類ごとに専用のフォルダーが使われるようになりました",
+    "own_folders": "フォルダーを指定しない限り、新しくダウンロードしたファイルは種類別に{folders}に保存されます",
     "no_subfolder": "プロファイルが「Balanced 720p」のようなサブフォルダーを作成しなくなりました",
     "no_subfolder_named": "プロファイルはサブフォルダーを追加しなくなりました：{profiles} のダウンロードは今後、{count, plural, other {ダウンロードフォルダーに直接保存されます}}",
     "left": "引き継がれなかったもの：{what}",

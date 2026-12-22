@@ -13,6 +13,7 @@ import { IntlMessageFormat } from "intl-messageformat";
 import { expect, it } from "vitest";
 import { catalogs } from "../src/catalogs.ts";
 import { catalogFile, shippedLanguages } from "../src/language.ts";
+import { namer, noNames } from "../src/names.ts";
 import {
   enumOf,
   failureHelpText,
@@ -260,7 +261,7 @@ it("words the import from old Arroxy's report line by line from the catalog: tha
   ).toEqual([
     "This is the new Arroxy, rebuilt from the ground up, so some things work differently.",
     "Your settings couldn't be brought over from your earlier Arroxy: the file is damaged",
-    "Each kind of download now has its own folder",
+    "Unless you set a folder, new downloads go to Downloads, Music, Pictures, or Videos, sorted by kind",
     "Profiles no longer add a subfolder such as “Balanced 720p”",
     "Not brought over: your download history",
   ]);
@@ -302,6 +303,22 @@ it("words the import from old Arroxy's report line by line from the catalog: tha
   ).toBe(
     "Not brought over: Your own FFmpeg, run instead of Arroxy's (D:\\ffmpeg.exe): no ffprobe is beside it, Your own yt-dlp, run instead of Arroxy's (D:\\yt-dlp.exe): nothing is there, Folder (profile “Archive”, Media/Archive): it isn't a full path, and Speed limit: Arroxy refused it",
   );
+  // A Mac's core that serves no Pictures: named as that computer does, and only what it serves.
+  const mac = new Map([
+    ["downloads", "/Users/a/Downloads"],
+    ["music", "/Users/a/Music"],
+    ["videos", "/Users/a/Movies"],
+  ]);
+  expect(
+    importedText(
+      t,
+      "en",
+      { came: { settings: 1, profiles: 0, signInSource: false }, left: [] },
+      namer(t, { ...noNames, places: mac }),
+    ),
+  ).toContain(
+    "Unless you set a folder, new downloads go to Downloads, Music, or Movies, sorted by kind",
+  );
   // A part with nothing in it is left out.
   expect(
     importedText(t, "en", {
@@ -311,7 +328,7 @@ it("words the import from old Arroxy's report line by line from the catalog: tha
   ).toEqual([
     "This is the new Arroxy, rebuilt from the ground up, so some things work differently.",
     "Brought over from your earlier Arroxy: your settings and where your sign-ins come from",
-    "Each kind of download now has its own folder",
+    "Unless you set a folder, new downloads go to Downloads, Music, Pictures, or Videos, sorted by kind",
     "Profiles no longer add a subfolder such as “Balanced 720p”",
   ]);
   expect(missing).toEqual([]);

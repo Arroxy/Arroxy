@@ -2766,8 +2766,8 @@
       "note": "Line in the update report: downloads still go to the same folder as before. {folder} is a folder path."
     },
     "own_folders": {
-      "text": "Each kind of download now has its own folder",
-      "note": "Line in the update report: each kind of download (video, audio, images...) now has its own destination folder."
+      "text": "Unless you set a folder, new downloads go to {folders}, sorted by kind",
+      "note": "Line in the update report: where files are saved for a person who has not chosen a folder of their own. {folders} lists the computer's usual folders by name with 'or', such as Downloads, Music, Pictures, or Movies; which one depends on what the download is. Word 'sorted by kind' as the first-start choice of that name."
     },
     "no_subfolder": {
       "text": "Profiles no longer add a subfolder such as “Balanced 720p”",

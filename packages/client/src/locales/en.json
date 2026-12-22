@@ -778,7 +778,7 @@
     "profiles": "{count, plural, one {# profile} other {# profiles}}",
     "sign_in_source": "where your sign-ins come from",
     "folder": "Downloads still go to {folder}",
-    "own_folders": "Each kind of download now has its own folder",
+    "own_folders": "Unless you set a folder, new downloads go to {folders}, sorted by kind",
     "no_subfolder": "Profiles no longer add a subfolder such as “Balanced 720p”",
     "no_subfolder_named": "Profiles no longer add a subfolder: {profiles} now {count, plural, one {saves} other {save}} straight into the download folder",
     "left": "Not brought over: {what}",

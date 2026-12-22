@@ -776,7 +776,7 @@
     "profiles": "{count, plural, one {# profilo} many {# di profili} other {# profili}}",
     "sign_in_source": "da dove provengono i dati di accesso",
     "folder": "I download vanno ancora in {folder}",
-    "own_folders": "Ogni tipo di download ora ha la sua cartella",
+    "own_folders": "Se non hai scelto una cartella, i nuovi download vanno in {folders}, ordinati per tipo",
     "no_subfolder": "I profili non aggiungono più una sottocartella come “Balanced 720p”",
     "no_subfolder_named": "I profili non aggiungono più una sottocartella: {profiles} ora {count, plural, one {salva} many {salvano} other {salvano}} direttamente nella cartella di download",
     "left": "Non trasferito: {what}",

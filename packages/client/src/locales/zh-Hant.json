@@ -776,7 +776,7 @@
     "profiles": "{count, plural, other {# 個預設集}}",
     "sign_in_source": "您的登入資訊來源",
     "folder": "下載內容仍會儲存到 {folder}",
-    "own_folders": "現在每種下載內容都有各自的資料夾",
+    "own_folders": "未指定資料夾時，新下載的檔案會依類型存到 {folders} 資料夾",
     "no_subfolder": "預設集不再新增子資料夾，例如「Balanced 720p」",
     "no_subfolder_named": "預設集不再新增子資料夾：{profiles}{count, plural, other {，現在會直接儲存到下載資料夾}}",
     "left": "未移轉：{what}",

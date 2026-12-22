@@ -776,7 +776,7 @@
     "profiles": "{count, plural, one {# Profil} other {# Profile}}",
     "sign_in_source": "woher Ihre Anmeldungen stammen",
     "folder": "Downloads werden weiterhin in {folder} gespeichert",
-    "own_folders": "Jede Art von Download hat jetzt einen eigenen Ordner",
+    "own_folders": "Sofern Sie keinen Ordner festlegen, werden neue Downloads je nach Art in {folders} gespeichert",
     "no_subfolder": "Profile legen keinen Unterordner wie „Balanced 720p“ mehr an",
     "no_subfolder_named": "Profile fügen keinen Unterordner mehr hinzu: {profiles} {count, plural, one {speichert} other {speichern}} jetzt direkt im Download-Ordner",
     "left": "Nicht übernommen: {what}",

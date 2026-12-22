@@ -776,7 +776,7 @@
     "profiles": "{count, plural, one {# profil} few {# profile} many {# profili} other {# profilu}}",
     "sign_in_source": "źródła Twoich logowań",
     "folder": "Pobrane pliki nadal trafiają do folderu {folder}",
-    "own_folders": "Każdy rodzaj pobierania ma teraz własny folder",
+    "own_folders": "Jeśli nie ustawisz folderu, nowe pobrane pliki trafiają według rodzaju do jednego z następujących: {folders}",
     "no_subfolder": "Profile nie dodają już podfolderu, takiego jak „Balanced 720p”",
     "no_subfolder_named": "Profile nie dodają już podfolderu: {count, plural, one {profil {profiles} zapisuje} few {profile {profiles} zapisują} many {profile {profiles} zapisują} other {profile {profiles} zapisują}} teraz pliki bezpośrednio w folderze pobierania",
     "left": "Nie przeniesiono: {what}",

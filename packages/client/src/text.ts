@@ -622,13 +622,15 @@ export const importLeftList = (
  * What came over from old Arroxy and what didn't, each part in the catalog's
  * words as its own line; `parts` are the words of what came, `folder` the
  * line about where downloads go, which names `folderShown` in place of the
- * folder's path where a window shortens it.
+ * folder's path where a window shortens it; `folderNames` names the
+ * usual folders as this computer calls them.
  */
 export const importedLines = (
   t: Translate,
   lang: string,
   imported: typeof Imported.strict.Type,
   folderShown?: string,
+  folderNames: Pick<Namer, "place" | "places"> = namer(t, noNames),
 ) => {
   const say = (key: string, defaultValue: string, values: { [param: string]: unknown } = {}) =>
     t(codeKey("imported", key), { ...values, defaultValue });
@@ -654,6 +656,12 @@ export const importedLines = (
   ];
   const list = new Intl.ListFormat(lang, { type: "conjunction" });
   const folder = folderShown ?? came.folder;
+  // Where the usual kinds go (core's shipped.ts; books and manga, to Documents,
+  // go unnamed), but for a folder the core serves none of, as Pictures in the
+  // Flatpak, whose downloads go to Downloads.
+  const kinds = ["downloads", "music", "pictures", "videos"]
+    .filter((p) => folderNames.places.length === 0 || folderNames.places.includes(p))
+    .map(folderNames.place);
   return {
     parts: list.format(parts),
     news: say(
@@ -677,9 +685,14 @@ export const importedLines = (
             parts: list.format(parts),
           }),
     folder:
-      folder === undefined
-        ? say("own_folders", "Each kind of download now has its own folder")
-        : say("folder", `Downloads still go to ${folder}`, { folder }),
+      folder !== undefined
+        ? say("folder", `Downloads still go to ${folder}`, { folder })
+        : // True whatever folder the person had set, or sets after this was recorded.
+          say(
+            "own_folders",
+            `Unless you set a folder, new downloads go to ${kinds.join(", ")}, sorted by kind`,
+            { folders: new Intl.ListFormat(lang, { type: "disjunction" }).format(kinds) },
+          ),
     subfolder:
       subfolders.length === 0
         ? say("no_subfolder", "Profiles no longer add a subfolder such as “Balanced 720p”")
@@ -704,14 +717,16 @@ export const importedLines = (
  * Arroxy; then why nothing came over, what came, where downloads now
  * go and which profiles lost their subfolder, then what stayed in old
  * Arroxy's folder, each with the profile or path it names.  `lang` is the
- * language of `t`'s words, which words each list as a list.
+ * language of `t`'s words, which words each list as a list, and `names`
+ * the usual folders (`importedLines`).
  */
 export const importedText = (
   t: Translate,
   lang: string,
   imported: typeof Imported.strict.Type,
+  names?: Pick<Namer, "place" | "places">,
 ): ReadonlyArray<string> => {
-  const l = importedLines(t, lang, imported);
+  const l = importedLines(t, lang, imported, undefined, names);
   return [l.news, l.failed, l.came, l.folder, l.subfolder, l.left].filter(
     (line): line is string => line !== undefined,
   );

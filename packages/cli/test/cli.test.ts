@@ -2214,13 +2214,24 @@ it("queue show prints that this is the new Arroxy and what came over from the ea
     actions: [],
     tools: [],
   };
-  const shown = await run(["queue", "show"], () => queue);
+  // A Mac's core that serves no Pictures: the folders are those it serves, by that computer's names.
+  const view = {
+    ...newer(),
+    names: {
+      ...noNames,
+      places: new Map([
+        ["downloads", "/Users/a/Downloads"],
+        ["videos", "/Users/a/Movies"],
+      ]),
+    },
+  };
+  const shown = await run(["queue", "show"], () => queue, [], undefined, view);
   expect(shown.printed).toContain(
     [
       "  notice: Arroxy 1.0.0 is installed",
       "    This is the new Arroxy, rebuilt from the ground up, so some things work differently.",
       "    Brought over from your earlier Arroxy: your settings, 1 profile, and where your sign-ins come from",
-      "    Each kind of download now has its own folder",
+      "    Unless you set a folder, new downloads go to Downloads or Movies, sorted by kind",
       "    Profiles no longer add a subfolder: “Lectures” now saves straight into the download folder",
       "    Not brought over: your queue",
     ].join("\n"),

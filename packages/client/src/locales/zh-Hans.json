@@ -776,7 +776,7 @@
     "profiles": "{count, plural, other {# 个预设}}",
     "sign_in_source": "登录 Cookie 的来源",
     "folder": "下载仍保存到 {folder}",
-    "own_folders": "每种下载现在都有各自的文件夹",
+    "own_folders": "未指定文件夹时，新下载的文件会按类型存入 {folders} 文件夹",
     "no_subfolder": "预设不再添加“Balanced 720p”之类的子文件夹",
     "no_subfolder_named": "预设不再添加子文件夹：{profiles}现在{count, plural, other {直接保存}}到下载文件夹",
     "left": "未迁移：{what}",

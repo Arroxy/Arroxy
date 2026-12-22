@@ -262,7 +262,7 @@ export const wordingOf = (names: Names, choices: ReadonlyArray<Field> = []): Wor
         : undefined;
     },
     name,
-    imported: (report) => importedText(en, language(), report),
+    imported: (report) => importedText(en, language(), report, name),
     flag: (choice) => flagHint(choices, choice),
     wait: (wait) => waitText(en, wait, name),
     waitHelp: (wait) => (wait.hold === undefined ? undefined : holdHelpText(en, wait.hold, name)),

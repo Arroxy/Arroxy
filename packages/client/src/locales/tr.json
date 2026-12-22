@@ -776,7 +776,7 @@
     "profiles": "{count, plural, one {# profil} other {# profil}}",
     "sign_in_source": "oturumlarınızın nereden alındığı",
     "folder": "İndirmeler hâlâ {folder} klasörüne gidiyor",
-    "own_folders": "Artık her indirme türünün kendi klasörü var",
+    "own_folders": "Bir klasör seçmediyseniz yeni indirmeler türe göre {folders} klasörüne kaydedilir",
     "no_subfolder": "Profiller artık “Balanced 720p” gibi bir alt klasör eklemiyor",
     "no_subfolder_named": "Profiller artık alt klasör eklemiyor: {profiles} artık doğrudan indirme klasörüne {count, plural, one {kaydediyor} other {kaydediyor}}",
     "left": "Aktarılmadı: {what}",

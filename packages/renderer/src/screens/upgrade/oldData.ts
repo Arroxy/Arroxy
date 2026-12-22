@@ -139,6 +139,7 @@ export const toldWhole = (
     x.lang,
     imported,
     came.folder === undefined ? undefined : (x.name.homeShort(came.folder) ?? came.folder),
+    x.name,
   );
   const sites = s === undefined ? "" : names(x, s, "came", "conjunction");
   const others = x.t("oldData.othersCame");

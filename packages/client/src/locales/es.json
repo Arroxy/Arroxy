@@ -776,7 +776,7 @@
     "profiles": "{count, plural, one {# perfil} many {# de perfiles} other {# perfiles}}",
     "sign_in_source": "de dónde se toman tus datos de inicio de sesión",
     "folder": "Las descargas siguen yendo a {folder}",
-    "own_folders": "Cada tipo de descarga tiene ahora su propia carpeta",
+    "own_folders": "Si no elegiste una carpeta, las descargas nuevas se guardan en {folders}, ordenadas por tipo",
     "no_subfolder": "Los perfiles ya no agregan una subcarpeta como “Balanced 720p”",
     "no_subfolder_named": "Los perfiles ya no agregan una subcarpeta: {profiles} ahora {count, plural, one {guarda} many {guardan} other {guardan}} directamente en la carpeta de descargas",
     "left": "No se transfirió: {what}",
