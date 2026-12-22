@@ -11014,16 +11014,6 @@
       "review": "ok",
       "back": "Task {id} asks which entries: use --keep, --all-but, --but or --also"
     },
-    "cli.questions.butNotPreselected": {
-      "hash": "5aa349bdec02741f",
-      "meaning": "635196baa47dcaaa",
-      "terms": {
-        "entry": "lijstitem"
-      },
-      "review": "ok",
-      "back": "--but names {entries}, which do not have the (preselected) mark, so it changes nothing. Name list entries with the (preselected) mark.",
-      "polished": true
-    },
     "cli.questions.alsoFilteredOut": {
       "hash": "9d8b6f34e4b31101",
       "meaning": "a20f525d662b701c",
@@ -11042,16 +11032,6 @@
       },
       "review": "ok",
       "back": "--also names {entries}, which you already have, so it changes nothing. Name them with --again as well to download them again.",
-      "polished": true
-    },
-    "cli.questions.alsoPreselected": {
-      "hash": "c9f5a6ef35fe7c73",
-      "meaning": "d87b3133d381fca2",
-      "terms": {
-        "entry": "lijstitem"
-      },
-      "review": "ok",
-      "back": "--also names {entries}, which are already selected in advance, so it changes nothing. Name list entries without the (preselected) mark.",
       "polished": true
     },
     "cli.follow.preselectedMark": {

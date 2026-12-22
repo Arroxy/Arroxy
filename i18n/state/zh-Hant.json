@@ -11987,15 +11987,6 @@
       "back": "Task {id} asks which entries to select. Use --keep, --all-but, --but, or --also.",
       "polished": true
     },
-    "cli.questions.butNotPreselected": {
-      "hash": "5aa349bdec02741f",
-      "meaning": "635196baa47dcaaa",
-      "terms": {
-        "entry": "條目"
-      },
-      "review": "ok",
-      "back": "The entries {entries} specified by --but aren't marked as preselected, so nothing changes: specify entries marked as preselected."
-    },
     "cli.questions.alsoFilteredOut": {
       "hash": "9d8b6f34e4b31101",
       "meaning": "a20f525d662b701c",
@@ -12015,18 +12006,6 @@
       "back": "You already have the entries specified by --also, {entries}, so nothing changes. To download that entry again if there is one, or those entries again otherwise, specify it or them with --again as well.",
       "notes": "Use 「您已經有 --also 指定的 {entries}」 for a more natural word order.",
       "polished": true
-    },
-    "cli.questions.alsoPreselected": {
-      "hash": "c9f5a6ef35fe7c73",
-      "meaning": "d87b3133d381fca2",
-      "review": "ok",
-      "back": "The entries {entries} specified by --also are already preselected, so nothing changes: specify entries without the preselected mark.",
-      "notes": "Use 「已預選」 in place of 「已是預選」 for a more idiomatic status.",
-      "polished": true,
-      "terms": {
-        "entry": "條目"
-      },
-      "objection": "The instruction points to the literal mark （預選） instead of the required (preselected). (read back as: The entries that --also specifies, {entries}, are already selected in advance, so there is no change. Specify entries without the mark （預選） (presele"
     },
     "cli.follow.preselectedMark": {
       "hash": "ccf52847d2e0c9cc",

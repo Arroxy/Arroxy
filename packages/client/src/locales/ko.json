@@ -1700,10 +1700,8 @@
       "doesntAskEntries": "작업 {id}의 질문은 어떤 목록 항목을 남길지 묻지 않습니다",
       "asksHowMany": "작업 {id}의 질문은 목록 항목 수를 묻습니다: --how-many를 사용하세요",
       "asksWhichEntriesOr": "작업 {id}에서 어떤 목록 항목을 남길지 묻습니다: --keep, --all-but, --but 또는 --also를 사용하세요",
-      "butNotPreselected": "--but에 지정한 {entries}에는 {count, plural, other {(미리 선택됨) 표시가 없으므로}} 아무것도 바뀌지 않습니다: (미리 선택됨) 표시가 있는 목록 항목을 지정하세요",
       "alsoFilteredOut": "--also에 지정한 {entries}의 경우 {count, plural, other {해당 필터 때문에}} 어차피 제외되므로 아무것도 바뀌지 않습니다: 옆의 필터를 바꾸거나 다른 목록 항목을 지정하세요",
       "alsoHave": "--also에 지정한 {entries}의 경우 이미 있으므로 아무것도 바뀌지 않습니다: 다시 다운로드하려면 {count, plural, other {해당 항목을}} --again에도 지정하세요",
-      "alsoPreselected": "--also에 지정한 {entries}의 경우 {count, plural, other {이미 미리 선택되어 있으므로}} 아무것도 바뀌지 않습니다: (미리 선택됨) 표시가 없는 목록 항목을 지정하세요",
       "noSlotEntries": "작업 {id}의 질문은 어떤 목록 항목을 남길지 묻지 않으므로 --{flag} 플래그는 사용할 수 없습니다",
       "noSlotEntriesOrCount": "작업 {id}의 질문은 어떤 목록 항목을 남길지도, 몇 개를 받을지도 묻지 않으므로 --{flag} 플래그는 사용할 수 없습니다",
       "profileTakes": "--profile 값은 '<'entries'>'='<'profile'>' 형식이어야 합니다. 입력한 값: {given}"

@@ -1700,10 +1700,8 @@
       "doesntAskEntries": "la tâche {id} ne demande pas quelles entrées garder",
       "asksHowMany": "la tâche {id} demande combien d'entrées : utilisez --how-many",
       "asksWhichEntriesOr": "la tâche {id} demande quelles entrées garder : utilisez --keep, --all-but, --but ou --also",
-      "butNotPreselected": "--but désigne {entries}, qui {count, plural, =1 {ne porte pas} one {ne portent pas} many {ne portent pas} other {ne portent pas}} la mention (présélectionnée), donc rien ne change : désignez des entrées portant la mention (présélectionnée)",
       "alsoFilteredOut": "--also désigne {entries}, que {count, plural, =1 {ses filtres écartent} one {leurs filtres écartent} many {leurs filtres écartent} other {leurs filtres écartent}} quand même, donc rien ne change : modifiez le filtre indiqué à côté, ou désignez d’autres entrées",
       "alsoHave": "--also désigne {entries}, que vous avez déjà, donc rien ne change : désignez-{count, plural, =1 {la} one {les} many {les} other {les}} aussi avec --again pour {count, plural, =1 {la} one {les} many {les} other {les}} télécharger à nouveau",
-      "alsoPreselected": "--also désigne {entries}, qui {count, plural, =1 {est déjà présélectionnée} one {sont déjà présélectionnées} many {sont déjà présélectionnées} other {sont déjà présélectionnées}}, donc rien ne change : désignez des entrées sans la mention (présélectionnée)",
       "noSlotEntries": "la tâche {id} ne demande pas quelles entrées garder : pas de --{flag}",
       "noSlotEntriesOrCount": "la tâche {id} ne demande ni quelles entrées garder ni combien : pas de --{flag}",
       "profileTakes": "--profile attend '<'entrées'>'='<'profil'>', et non {given}"

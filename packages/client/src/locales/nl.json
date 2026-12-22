@@ -1700,10 +1700,8 @@
       "doesntAskEntries": "taak {id} vraagt niet welke lijstitems",
       "asksHowMany": "taak {id} vraagt hoeveel lijstitems: gebruik --how-many",
       "asksWhichEntriesOr": "taak {id} vraagt welke lijstitems: gebruik --keep, --all-but, --but of --also",
-      "butNotPreselected": "--but noemt {entries}, {count, plural, one {dat niet de markering (vooraf geselecteerd) heeft} other {die niet de markering (vooraf geselecteerd) hebben}}, dus het verandert niets: noem lijstitems met de markering (vooraf geselecteerd)",
       "alsoFilteredOut": "--also noemt {entries}, {count, plural, one {dat door zijn filters toch wordt uitgesloten} other {die door hun filters toch worden uitgesloten}}, dus het verandert niets: wijzig het filter ernaast of noem andere lijstitems",
       "alsoHave": "--also noemt {entries}, {count, plural, one {dat je al hebt} other {die je al hebt}}, dus het verandert niets: noem {count, plural, one {het} other {ze}} ook met --again om {count, plural, one {het} other {ze}} opnieuw te downloaden",
-      "alsoPreselected": "--also noemt {entries}, {count, plural, one {dat al vooraf geselecteerd is} other {die al vooraf geselecteerd zijn}}, dus het verandert niets: noem lijstitems zonder de markering (vooraf geselecteerd)",
       "noSlotEntries": "taak {id} vraagt niet welke lijstitems: geen --{flag}",
       "noSlotEntriesOrCount": "taak {id} vraagt niet welke of hoeveel lijstitems: geen --{flag}",
       "profileTakes": "--profile verwacht '<'lijstitems'>'='<'profiel'>', niet {given}"

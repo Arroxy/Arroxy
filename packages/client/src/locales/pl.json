@@ -1700,10 +1700,8 @@
       "doesntAskEntries": "zadanie {id} nie pyta, które pozycje",
       "asksHowMany": "zadanie {id} pyta, ile pozycji: użyj --how-many",
       "asksWhichEntriesOr": "zadanie {id} pyta, które pozycje wybrać: użyj --keep, --all-but, --but lub --also",
-      "butNotPreselected": "--but wskazuje {entries}, {count, plural, one {która nie jest oznaczona} few {które nie są oznaczone} many {które nie są oznaczone} other {które nie są oznaczone}} jako (wstępnie wybrane), więc nic nie zmienia: wskaż pozycje oznaczone jako (wstępnie wybrane)",
       "alsoFilteredOut": "--also wskazuje {entries}, {count, plural, one {którą jej filtry i tak odrzucają} few {które ich filtry i tak odrzucają} many {które ich filtry i tak odrzucają} other {które ich filtry i tak odrzucają}}, więc nic nie zmienia: zmień filtr podany obok albo wskaż inne pozycje",
       "alsoHave": "--also wskazuje {entries}, {count, plural, one {którą już masz} few {które już masz} many {które już masz} other {które już masz}}, więc nic nie zmienia: podaj {count, plural, one {ją} few {je} many {je} other {je}} też z --again, aby pobrać {count, plural, one {ją} few {je} many {je} other {je}} ponownie",
-      "alsoPreselected": "--also wskazuje {entries}, {count, plural, one {która jest już wstępnie wybrana} few {które są już wstępnie wybrane} many {które są już wstępnie wybrane} other {które są już wstępnie wybrane}}, więc nic nie zmienia: wskaż pozycje nieoznaczone jako (wstępnie wybrane)",
       "noSlotEntries": "zadanie {id} nie pyta, które pozycje: bez --{flag}",
       "noSlotEntriesOrCount": "zadanie {id} nie pyta, które pozycje ani ile: bez --{flag}",
       "profileTakes": "--profile przyjmuje '<'pozycje'>'='<'profil'>', a nie {given}"

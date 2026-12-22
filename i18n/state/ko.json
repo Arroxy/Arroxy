@@ -10799,15 +10799,6 @@
       "back": "Task {id} asks which list entries to keep. Use --keep, --all-but, --but or --also.",
       "polished": true
     },
-    "cli.questions.butNotPreselected": {
-      "hash": "5aa349bdec02741f",
-      "meaning": "635196baa47dcaaa",
-      "terms": {
-        "entry": "목록 항목"
-      },
-      "review": "ok",
-      "back": "The {entries} specified with --but do not have the (preselected) mark, so nothing changes. Specify entries that have the mark."
-    },
     "cli.questions.alsoFilteredOut": {
       "hash": "9d8b6f34e4b31101",
       "meaning": "a20f525d662b701c",
@@ -10825,15 +10816,6 @@
       },
       "review": "ok",
       "back": "The {entries} specified with --also are already on hand, so nothing changes. To download them again, specify the same entries with --again too."
-    },
-    "cli.questions.alsoPreselected": {
-      "hash": "c9f5a6ef35fe7c73",
-      "meaning": "d87b3133d381fca2",
-      "terms": {
-        "entry": "목록 항목"
-      },
-      "review": "ok",
-      "back": "The {entries} specified with --also are already preselected, so nothing changes. Specify entries without the (preselected) mark."
     },
     "cli.follow.preselectedMark": {
       "hash": "ccf52847d2e0c9cc",

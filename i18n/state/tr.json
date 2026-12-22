@@ -10837,15 +10837,6 @@
       "review": "ok",
       "back": "Task number {id} asks which entries to keep: use --keep, --all-but, --but or --also"
     },
-    "cli.questions.butNotPreselected": {
-      "hash": "5aa349bdec02741f",
-      "meaning": "635196baa47dcaaa",
-      "terms": {
-        "entry": "Girdi"
-      },
-      "review": "ok",
-      "back": "{entries} specified with --but {count, plural, one {is not marked as (preselected)} other {are not marked as (preselected)}}, so nothing changes: specify entries marked as (preselected)"
-    },
     "cli.questions.alsoFilteredOut": {
       "hash": "9d8b6f34e4b31101",
       "meaning": "a20f525d662b701c",
@@ -10863,15 +10854,6 @@
       },
       "review": "ok",
       "back": "You already have {entries} specified with --also, so nothing changes: specify {count, plural, one {it} other {them}} with --again as well to download again"
-    },
-    "cli.questions.alsoPreselected": {
-      "hash": "c9f5a6ef35fe7c73",
-      "meaning": "d87b3133d381fca2",
-      "terms": {
-        "entry": "Girdi"
-      },
-      "review": "ok",
-      "back": "{entries} specified with --also {count, plural, one {is already preselected} other {are already preselected}}, so nothing changes: specify entries that are not marked as (preselected)"
     },
     "cli.follow.preselectedMark": {
       "hash": "ccf52847d2e0c9cc",

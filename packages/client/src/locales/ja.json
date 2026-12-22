@@ -1700,10 +1700,8 @@
       "doesntAskEntries": "タスク {id} の質問は、残す項目を選ぶものではありません",
       "asksHowMany": "タスク {id} は項目の数を尋ねています：--how-many を使用してください",
       "asksWhichEntriesOr": "タスク {id} は、どの項目を残すかを尋ねています：--keep、--all-but、--but、--also のいずれかを使用してください",
-      "butNotPreselected": "--but で指定した {entries} には{count, plural, other {（事前選択）が付いていない}}ため、何も変わりません：（事前選択）が付いた項目を指定してください",
       "alsoFilteredOut": "--also で指定した {entries} は、{count, plural, other {設定済みのフィルターによって}}いずれにしても除外されるため、何も変わりません：横にあるフィルターを変更するか、別の項目を指定してください",
       "alsoHave": "--also で指定した {entries} はダウンロード済みのため、何も変わりません：再ダウンロードするには、{count, plural, other {同じ項目}}を --again でも指定してください",
-      "alsoPreselected": "--also で指定した {entries} は{count, plural, other {すでに事前選択されている}}ため、何も変わりません：（事前選択）が付いていない項目を指定してください",
       "noSlotEntries": "タスク {id} は、どの項目を残すかを尋ねていません。--{flag} は指定できません。",
       "noSlotEntriesOrCount": "タスク {id} は、どの項目を残すかも、いくつ残すかも尋ねていません。--{flag} は指定できません。",
       "profileTakes": "--profile の値は {given} ではなく、'<'entries'>'='<'profile'>' の形式で指定してください"

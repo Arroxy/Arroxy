@@ -1700,10 +1700,8 @@
       "doesntAskEntries": "任务 {id} 没有询问哪些条目",
       "asksHowMany": "任务 {id} 询问的是条目数量：请使用 --how-many",
       "asksWhichEntriesOr": "任务 {id} 询问要选择哪些条目：请使用 --keep、--all-but、--but 或 --also",
-      "butNotPreselected": "--but 指定的 {entries}{count, plural, other {未标记为（预选）}}，因此不会有任何改变：请指定标记为（预选）的条目",
       "alsoFilteredOut": "--also 指定的 {entries}{count, plural, other {仍会被其筛选条件排除}}，因此不会有任何改变：请修改其旁边列出的筛选条件，或指定其他条目",
       "alsoHave": "--also 指定的 {entries} 你已拥有，因此不会有任何改变：{count, plural, other {如需再次下载，请同时用 --again 指定}}",
-      "alsoPreselected": "--also 指定的 {entries}{count, plural, other {已是预选项}}，因此不会有任何改变：请指定未标记为（预选）的条目",
       "noSlotEntries": "任务 {id} 没有询问哪些条目：不能使用 --{flag}",
       "noSlotEntriesOrCount": "任务 {id} 既没有询问哪些条目，也没有询问数量：不能使用 --{flag}",
       "profileTakes": "--profile 的值应为 '<'entries'>'='<'profile'>'，而不是 {given}"

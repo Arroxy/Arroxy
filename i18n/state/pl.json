@@ -11950,18 +11950,6 @@
       "back": "Task {id} asks which entries to select. Use --keep, --all-but, --but, or --also.",
       "polished": true
     },
-    "cli.questions.butNotPreselected": {
-      "hash": "5aa349bdec02741f",
-      "meaning": "635196baa47dcaaa",
-      "review": "ok",
-      "back": "--but specifies {entries}, which {count, plural, one {is not marked} few {are not marked} many {are not marked} other {are not marked}} as preselected, so it changes nothing: specify entries marked as preselected.",
-      "notes": "Use „z oznaczeniem (wstępnie wybrane)” to introduce the literal mark more naturally.",
-      "polished": true,
-      "terms": {
-        "entry": "pozycja"
-      },
-      "objection": "The instruction names the literal mark (wstępnie wybrane) instead of the required (preselected). (read back as: --but specifies {entries}, which lack the mark (wstępnie wybrane) (preselected), so it makes no change. Specify entries with that mark. Th"
-    },
     "cli.questions.alsoFilteredOut": {
       "hash": "9d8b6f34e4b31101",
       "meaning": "a20f525d662b701c",
@@ -11980,18 +11968,6 @@
       "review": "ok",
       "back": "--also specifies {entries}, which you already have, so nothing changes. Provide the entry, or the entries in the plural branches, with --again as well to download it or them again.",
       "polished": true
-    },
-    "cli.questions.alsoPreselected": {
-      "hash": "c9f5a6ef35fe7c73",
-      "meaning": "d87b3133d381fca2",
-      "review": "ok",
-      "back": "--also specifies {entries}, which {count, plural, one {is already preselected} few {are already preselected} many {are already preselected} other {are already preselected}}, so it changes nothing: specify entries without the preselected mark.",
-      "notes": "Use „pozycje bez oznaczenia (wstępnie wybrane)” for the final instruction.",
-      "polished": true,
-      "terms": {
-        "entry": "pozycja"
-      },
-      "objection": "The instruction names the literal mark (wstępnie wybrane) instead of the required (preselected). (read back as: --also specifies {entries}, already selected in advance, so it makes no change. Specify entries without the mark (wstępnie wybrane) (prese"
     },
     "cli.follow.preselectedMark": {
       "hash": "ccf52847d2e0c9cc",

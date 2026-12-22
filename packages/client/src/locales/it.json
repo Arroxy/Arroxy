@@ -1700,10 +1700,8 @@
       "doesntAskEntries": "l'attività {id} non chiede quali elementi",
       "asksHowMany": "l'attività {id} chiede quanti elementi: usa --how-many",
       "asksWhichEntriesOr": "l'attività {id} chiede quali elementi: usa --keep, --all-but, --but o --also",
-      "butNotPreselected": "--but indica {entries}, che non {count, plural, one {ha} many {hanno} other {hanno}} il contrassegno (preselezionato), quindi non cambia nulla: indica elementi con il contrassegno (preselezionato)",
       "alsoFilteredOut": "--also indica {entries}, che {count, plural, one {i suoi filtri escludono} many {i loro filtri escludono} other {i loro filtri escludono}} comunque, quindi non cambia nulla: cambia il filtro accanto o indica altri elementi",
       "alsoHave": "--also indica {entries}, che hai già, quindi non cambia nulla: {count, plural, one {indicalo} many {indicali} other {indicali}} anche con --again per {count, plural, one {scaricarlo} many {scaricarli} other {scaricarli}} di nuovo",
-      "alsoPreselected": "--also indica {entries}, che {count, plural, one {è già preselezionato} many {sono già preselezionati} other {sono già preselezionati}}, quindi non cambia nulla: indica elementi senza il contrassegno (preselezionato)",
       "noSlotEntries": "l'attività {id} non chiede quali elementi: niente --{flag}",
       "noSlotEntriesOrCount": "l'attività {id} non chiede né quali elementi né quanti: niente --{flag}",
       "profileTakes": "--profile richiede '<'entries'>'='<'profile'>', non {given}"

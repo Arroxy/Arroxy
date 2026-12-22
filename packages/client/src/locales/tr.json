@@ -1700,10 +1700,8 @@
       "doesntAskEntries": "{id} numaralı görev, hangi girdilerin tutulacağını sormuyor",
       "asksHowMany": "{id} numaralı görev, kaç girdinin tutulacağını soruyor: --how-many kullanın",
       "asksWhichEntriesOr": "{id} numaralı görev, hangi girdilerin tutulacağını soruyor: --keep, --all-but, --but veya --also kullanın",
-      "butNotPreselected": "--but ile belirtilen {entries} {count, plural, one {(önceden seçili) olarak işaretli değil} other {(önceden seçili) olarak işaretli değil}}, bu yüzden hiçbir şey değişmiyor: (önceden seçili) olarak işaretli girdileri belirtin",
       "alsoFilteredOut": "--also ile belirtilen {entries} {count, plural, one {yine de kendi filtreleriyle eleniyor} other {yine de kendi filtreleriyle eleniyor}}, bu yüzden hiçbir şey değişmiyor: yanındaki filtreyi değiştirin veya başka girdiler belirtin",
       "alsoHave": "--also ile belirtilen {entries} zaten sizde, bu yüzden hiçbir şey değişmiyor: yeniden indirmek için {count, plural, one {onu} other {onları}} --again ile de belirtin",
-      "alsoPreselected": "--also ile belirtilen {entries} {count, plural, one {zaten önceden seçili} other {zaten önceden seçili}}, bu yüzden hiçbir şey değişmiyor: (önceden seçili) olarak işaretli olmayan girdileri belirtin",
       "noSlotEntries": "{id} numaralı görev, hangi girdilerin tutulacağını sormuyor: --{flag} kullanılamaz",
       "noSlotEntriesOrCount": "{id} numaralı görev, hangi girdilerin veya kaç girdinin tutulacağını sormuyor: --{flag} kullanılamaz",
       "profileTakes": "--profile, {given} değil, '<'girdiler'>'='<'profil'>' biçiminde bir değer alır"

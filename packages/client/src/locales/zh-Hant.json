@@ -1700,10 +1700,8 @@
       "doesntAskEntries": "工作 {id} 沒有詢問要哪些條目",
       "asksHowMany": "工作 {id} 詢問的是條目數量：請使用 --how-many",
       "asksWhichEntriesOr": "工作 {id} 詢問要選取哪些條目：請使用 --keep、--all-but、--but 或 --also",
-      "butNotPreselected": "--but 指定的 {entries}{count, plural, other {未標示為（預選）}}，因此不會有任何變更：請指定標示為（預選）的條目",
       "alsoFilteredOut": "--also 指定的 {entries}{count, plural, other {仍會被其篩選條件排除}}，因此不會有任何變更：請變更旁邊的篩選條件，或指定其他條目",
       "alsoHave": "--also 指定的 {entries} 您已經有了，因此不會有任何變更：若要重新下載，請同時以 --again 指定{count, plural, =1 {它} other {它們}}",
-      "alsoPreselected": "--also 指定的 {entries}{count, plural, other {已是預選}}，因此不會有任何變更：請指定未標示為（預選）的條目",
       "noSlotEntries": "工作 {id} 沒有詢問要哪些條目：不能使用 --{flag}",
       "noSlotEntriesOrCount": "工作 {id} 沒有詢問要哪些條目或多少條目：不能使用 --{flag}",
       "profileTakes": "--profile 的值應為 '<'entries'>'='<'profile'>'，而不是 {given}"

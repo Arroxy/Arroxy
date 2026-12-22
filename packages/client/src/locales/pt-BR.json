@@ -1700,10 +1700,8 @@
       "doesntAskEntries": "a tarefa {id} não pergunta quais entradas",
       "asksHowMany": "a tarefa {id} pergunta quantas entradas: use --how-many",
       "asksWhichEntriesOr": "a tarefa {id} pergunta quais entradas: use --keep, --all-but, --but ou --also",
-      "butNotPreselected": "--but indica {entries}, que {count, plural, =1 {não está} one {não estão} many {não estão} other {não estão}} com a marca (pré-selecionado), então não muda nada: indique entradas com a marca (pré-selecionado)",
       "alsoFilteredOut": "--also indica {entries}, que {count, plural, =1 {os filtros dela descartam} one {os filtros delas descartam} many {os filtros delas descartam} other {os filtros delas descartam}} mesmo assim, então não muda nada: mude o filtro indicado junto com a entrada ou indique outras entradas",
       "alsoHave": "--also indica {entries}, que você já tem, então não muda nada: indique-{count, plural, =1 {a} one {as} many {as} other {as}} também com --again para baixá-{count, plural, =1 {la} one {las} many {las} other {las}} de novo",
-      "alsoPreselected": "--also indica {entries}, que já {count, plural, =1 {está pré-selecionada} one {estão pré-selecionadas} many {estão pré-selecionadas} other {estão pré-selecionadas}}, então não muda nada: indique entradas sem a marca (pré-selecionado)",
       "noSlotEntries": "a tarefa {id} não pergunta quais entradas: sem --{flag}",
       "noSlotEntriesOrCount": "a tarefa {id} não pergunta quais entradas nem quantas: sem --{flag}",
       "profileTakes": "--profile recebe '<'entries'>'='<'profile'>', não {given}"

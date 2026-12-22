@@ -11027,15 +11027,6 @@
       "review": "ok",
       "back": "Task {id} asks which entries to retain. Use --keep, --all-but, --but or --also."
     },
-    "cli.questions.butNotPreselected": {
-      "hash": "5aa349bdec02741f",
-      "meaning": "635196baa47dcaaa",
-      "terms": {
-        "entry": "позиция"
-      },
-      "review": "ok",
-      "back": "--but specifies {entries}, which do not have the (selected in advance) mark, so it changes nothing. Specify entries that bear the mark."
-    },
     "cli.questions.alsoFilteredOut": {
       "hash": "9d8b6f34e4b31101",
       "meaning": "a20f525d662b701c",
@@ -11055,15 +11046,6 @@
       },
       "review": "ok",
       "back": "--also specifies {entries}, which you already have, so it changes nothing. Specify it or them with --again as well to download it or them again."
-    },
-    "cli.questions.alsoPreselected": {
-      "hash": "c9f5a6ef35fe7c73",
-      "meaning": "d87b3133d381fca2",
-      "terms": {
-        "entry": "позиция"
-      },
-      "review": "ok",
-      "back": "--also specifies {entries}, which are already selected in advance, so it changes nothing. Specify entries without the (selected in advance) mark."
     },
     "cli.follow.preselectedMark": {
       "hash": "ccf52847d2e0c9cc",

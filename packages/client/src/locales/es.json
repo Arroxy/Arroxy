@@ -1700,10 +1700,8 @@
       "doesntAskEntries": "la tarea {id} no pregunta qué entradas",
       "asksHowMany": "la tarea {id} pregunta cuántas entradas: usa --how-many",
       "asksWhichEntriesOr": "la tarea {id} pregunta qué entradas: usa --keep, --all-but, --but o --also",
-      "butNotPreselected": "--but indica {entries}, que {count, plural, one {no tiene} many {no tienen} other {no tienen}} la marca (preseleccionada), así que no cambia nada: indica entradas con la marca (preseleccionada)",
       "alsoFilteredOut": "--also indica {entries}, que {count, plural, one {sus filtros descartan} many {sus filtros descartan} other {sus filtros descartan}} de todos modos, así que no cambia nada: cambia el filtro que figura junto a la entrada o indica otras entradas",
       "alsoHave": "--also indica {entries}, que ya tienes, así que no cambia nada: {count, plural, one {indícala} many {indícalas} other {indícalas}} también con --again para {count, plural, one {descargarla} many {descargarlas} other {descargarlas}} de nuevo",
-      "alsoPreselected": "--also indica {entries}, que ya {count, plural, one {está preseleccionada} many {están preseleccionadas} other {están preseleccionadas}}, así que no cambia nada: indica entradas sin la marca (preseleccionada)",
       "noSlotEntries": "la tarea {id} no pregunta qué entradas: sin --{flag}",
       "noSlotEntriesOrCount": "la tarea {id} no pregunta qué entradas ni cuántas: sin --{flag}",
       "profileTakes": "--profile espera '<'entradas'>'='<'perfil'>', no {given}"

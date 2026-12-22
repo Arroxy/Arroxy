@@ -1700,10 +1700,8 @@
       "doesntAskEntries": "Aufgabe {id} fragt nicht, welche Einträge heruntergeladen werden sollen",
       "asksHowMany": "Aufgabe {id} fragt nach der Anzahl der Einträge: Verwenden Sie --how-many",
       "asksWhichEntriesOr": "Aufgabe {id} fragt, welche Einträge heruntergeladen werden sollen: Verwenden Sie --keep, --all-but, --but oder --also",
-      "butNotPreselected": "--but nennt {entries}, {count, plural, one {der nicht als (vorausgewählt) markiert ist} other {die nicht als (vorausgewählt) markiert sind}}, und ändert daher nichts: Nennen Sie Einträge, die als (vorausgewählt) markiert sind",
       "alsoFilteredOut": "--also nennt {entries}, {count, plural, one {den seine Filter} other {die ihre Filter}} trotzdem aussortieren, und ändert daher nichts: Ändern Sie den Filter daneben oder nennen Sie andere Einträge",
       "alsoHave": "--also nennt {entries}, {count, plural, one {den Sie bereits haben} other {die Sie bereits haben}}, und ändert daher nichts: Nennen Sie {count, plural, one {ihn} other {sie}} zusätzlich mit --again, um {count, plural, one {ihn} other {sie}} erneut herunterzuladen",
-      "alsoPreselected": "--also nennt {entries}, {count, plural, one {der bereits vorausgewählt ist} other {die bereits vorausgewählt sind}}, und ändert daher nichts: Nennen Sie Einträge, die nicht als (vorausgewählt) markiert sind",
       "noSlotEntries": "Aufgabe {id} fragt nicht, welche Einträge heruntergeladen werden sollen: --{flag} ist hier nicht möglich",
       "noSlotEntriesOrCount": "Aufgabe {id} fragt weder, welche Einträge heruntergeladen werden sollen, noch nach ihrer Anzahl: --{flag} ist hier nicht möglich",
       "profileTakes": "--profile erwartet '<'Einträge'>'='<'Profil'>', nicht {given}"
