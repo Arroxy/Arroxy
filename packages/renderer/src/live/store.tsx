@@ -1050,6 +1050,37 @@ export function useFollowed(): ReadonlyArray<Followed> | undefined {
 }
 
 /**
+ * The name Library gives the list `key` names (its item record's message),
+ * followed while the calling component shows it, for the downloads a list
+ * made once its own task is gone, which no task record names any more;
+ * undefined with no key, until the core's first snapshot, or for a list
+ * Library doesn't know.
+ */
+export function useListName(
+  key: { readonly site: string; readonly id: string } | undefined,
+): string | undefined {
+  const c = useContext(Ctx);
+  if (!c) throw new Error("useListName outside StoreProvider");
+  const l = c.core;
+  const of =
+    key === undefined
+      ? undefined
+      : { _tag: "item", where: { ids: [{ site: key.site, id: key.id }] } };
+  const name = of === undefined ? undefined : `list name ${refKey(of)}`;
+  useEffect(
+    () => (name === undefined || of === undefined ? undefined : l.follow(name, of)),
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `name` stands for `key`
+    [l, name],
+  );
+  const set = useSyncExternalStore(l.subscribe, () =>
+    name === undefined ? undefined : l.get().sets[name],
+  );
+  if (set === undefined || set.refused !== undefined) return undefined;
+  const r = [...set.records.values()][0] as { readonly message?: unknown } | undefined;
+  return typeof r?.message === "string" ? r.message : undefined;
+}
+
+/**
  * The tasks `where` names, by their ids or their adds, ended ones too,
  * followed while the calling screen shows them, newest added first. The
  * window's base watch holds only tasks not ended, or ended

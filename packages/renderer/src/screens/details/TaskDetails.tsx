@@ -23,7 +23,7 @@ import { Bar, StatusBar, ToneIcon, useListLine, useStatusText } from "@/componen
 import type { Task } from "@/store";
 import { pasteFigures, pasteLinkOf } from "@/view/paste";
 import { usePastePane } from "@/screens/queue/pastePane";
-import { type Action, useNamedTasks, usePaste, useStore } from "@/store";
+import { type Action, useListName, useNamedTasks, usePaste, useStore } from "@/store";
 import { useTaskDetail } from "@/view/detail";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -37,6 +37,7 @@ import {
   byOf,
   filesGone,
   holdAsks,
+  overDownloads,
   listStatusOf,
   type Status,
   outputStateText,
@@ -52,13 +53,14 @@ import {
 import { siteWaitOf } from "@/view/siteWait";
 import { SiteWaitCard } from "./SiteWaitCard";
 import {
-  useListActions,
+  ofList,
   useAct,
   useActionText,
   useOpenFile,
   useReveal,
   useTellReport,
 } from "@/view/action";
+import { useRunner } from "@/view/run";
 import { useDoubleClick } from "@/components/list-grid";
 import { unsavedBy, unsavedToast, useUnsavedText } from "@/view/refused";
 import { describedByHeld, heldWhy, heldWhyId, isHeld } from "@/view/held";
@@ -128,15 +130,17 @@ export function TaskDetails({
     ? s.tasks.filter((k) => k.section !== "done" && k.origin.some((o) => o.task === t.ref.id))
     : [];
   const st = counted ? listStatusOf(t, under) : statusOf(t, "pane");
-  // Its look-up over, its task has nothing of its own left to pause or
-  // cancel: its downloads do.
-  const ofUnder = useListActions(counted && "ended" in t.state ? t.ref.id : undefined).filter(
-    (a) => a.code === "pause" || a.code === "resume" || a.code === "cancel",
-  );
   const q = questionOf(t);
   const by = byOf(t);
   const run = useAct();
+  // What deletes the task leaves nothing here to look at; what deletes its
+  // list's downloads leaves the list.
+  const ran = (a: Action) => {
+    if (a.deletes && !overDownloads(t, a)) onClose();
+  };
+  const runner = useRunner(ran);
   const act = (a: Action) => {
+    if (a.confirm) return void runner.run(a);
     // Where the fix sits, which words what follows a sign-in fix done elsewhere.
     const on =
       t.state._tag === "failed" && t.state.failure.actions.some((f) => f.code === a.code)
@@ -145,8 +149,7 @@ export function TaskDetails({
           ? "hold"
           : undefined;
     void run(a, [], on);
-    // What deletes leaves nothing here to look at.
-    if (a.deletes) onClose();
+    ran(a);
   };
   // The task whose choices the pane edits in place of its details.
   const [editing, setEditing] = useState<string>();
@@ -160,16 +163,16 @@ export function TaskDetails({
   const origin = t.origin.at(-1);
   // The record's own actions, less those its failure already offers and the
   // Choices tab's profile row, which holds the way back to its list's, else its add's profile.
-  // A failed list leads with what mends it.
-  const own = (
-    t.state._tag === "failed" ? [...t.actions, ...ofUnder] : [...ofUnder, ...t.actions]
-  ).filter(
+  const own = ofList(t.actions).filter(
     (a) =>
       !isFollow(a) &&
       (t.state._tag !== "failed" || !t.state.failure.actions.some((f) => f.code === a.code)),
   );
   // The list it came from, ended or not.
-  const list = useNamedTasks({ ids: origin ? [origin.task] : [] }).tasks[0];
+  const from = useNamedTasks({ ids: origin ? [origin.task] : [] });
+  const list = from.tasks[0];
+  // Its task removed, the list keeps its name, once the read says it is gone.
+  const listName = useListName(list || !from.complete ? undefined : origin?.list);
   const link = siteLinkOf(t);
   // The footer's actions lead with what the pane is about: a failure's fixes,
   // or what gets past a hold (its own actions, then Try now); then the
@@ -463,6 +466,7 @@ export function TaskDetails({
       note={foot?.note}
       actions={foot?.actions}
     >
+      {runner.dialog}
       {/* Not drawn when it says nothing, so the body meets the header. */}
       <div className="flex flex-col gap-3 p-3 empty:hidden">
         {hold && !siteWait && cardSt !== st ? stateLine(st) : null}
@@ -545,7 +549,7 @@ export function TaskDetails({
           <p className="text-xs text-muted-foreground">
             {x.t("details.fromList", {
               place: origin.numbers.place,
-              list: list ? titleOf(list) : x.t("queue.aList"),
+              list: list ? titleOf(list) : (listName ?? x.t("queue.aList")),
             })}
           </p>
         ) : null}

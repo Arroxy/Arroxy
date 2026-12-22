@@ -424,6 +424,13 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Removing the list's task leaves its downloads going.
   Why: sixty videos of one link, spread over three sections and moving between them every few seconds, never said how far the list was or gave one place to pause it.
   Ruled out: `sections` counting a list as one, which would have the tray say one download while three run, and a count's ref list other than what it counted; and one row for a list's downloads in each section, which shows one list up to three times.
+- **An ended list's record offers Pause, Resume and Cancel over what hasn't ended under it, a list inside it still looked up included, each counted** (`tasks.ts`, `actionsUnder`).
+  They lead a done list's own actions and follow a failed one's fixes, and Cancel over more than one asks first, as a set's does.
+  Each call names what is under the list when it is sent, so unlike a set's it also reaches a download that began since the read: the person named the list, not its members.
+  Once the list's task is removed its downloads are ordinary downloads, named by `origin` as the list's set, whose read offers these too.
+  Why: stopping a list's downloads is one act on every surface, from the record the person opened, and the CLI's `task cancel <list>` sends what the window's Cancel does.
+  Ruled out: a client composing them from the set's read, which each surface would do on its own; a reach in the record's call, which the core keeps only a while though a client may hold the record long, or the ids themselves, which make a long list's record long;
+  the set's other actions, whose counts change with things no event of the list tells, and whose facts cost a read of every download on each change.
 - **The core counts each section's held and failed tasks by trouble, the same hold or failure about the same site, tool, folder, route or resource** (`tasks.ts`, `Trouble`), on the queue's record (`troubles`), each with when the soonest of them lifts and the ref that lists them, as `find` filters and groups by it.
   A task paused, asking or waiting for its turn has none.
   Each task's record carries its own trouble (`trouble`), worked out on each read as the counts are, so a client folds a count's tasks by that key the moment a task's record changes; clients show these counts and keys and decide no grouping themselves.
@@ -1135,7 +1142,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: a client that must not delete through a call, such as an agent's tool the host has not asked the person about, needs the core to hold it to that, whatever the agent sends.
   A set has actions too: `find` answers on a set's first page, and `watch` whenever a count changes, the set's total and the actions that apply to some of its records, each with its `reach` and one call over the records it lists; every client asks before an action marked `confirm`.
   Which verb applies to which task is one table in Tasks, which a task's own actions read too (`verbs.ts`, "Which verb applies").
-  A call over a set's action reaches only the tasks its read counted that still stand as read, skipping the rest with why (`tasks.ts`, "A set's reach").
+  A call over a set's action reaches only the tasks its read counted that still stand as read, skipping the rest with why (`tasks.ts`, "A set's reach"); an ended list's own actions reach what is under the list when sent (Waits, "An ended list's record").
   A selection is a set of keys, and a whole view is its filter.
   What each verb writes is in that table too (`verbs.ts`, "What a verb writes"); Pause downloads and Resume downloads are `want: paused` and `want: go` on the queue, a switch rather than a verb on tasks,
   Resume all is `want: go` on every task paused by itself and on every paused add of a task it lets go, Resume add is `want: go` on a task's paused add, and Seed again, with torrents, is `retry` on the done task.

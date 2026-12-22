@@ -3243,7 +3243,7 @@ it.effect(
 // Nothing is at work on a download waiting for a newer downloader, which may
 // take weeks: a sign-in, or a user's own tool given up, may lift it too.
 it.effect(
-  "a download no downloader could read waits in line with Try now before its other ways past, keeps no list going, no queue figure open, no caller waiting and no Quit asking",
+  "a download no downloader could read waits in line with Try now before its other ways past, keeps no list going, no queue figure open, no caller waiting and no Quit asking, and its list still offers its Cancel",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -3278,7 +3278,11 @@ it.effect(
       const p = yield* Queue.take(h.probes);
       expect((yield* h.until(list.id, (r) => r["going"] !== undefined))["going"]["count"]).toBe(1);
       yield* p.end({ _tag: "hold", hold: unread({ signIn: true }) });
-      yield* h.until(list.id, (r) => r["going"] === undefined);
+      const done = yield* h.until(list.id, (r) => r["going"] === undefined);
+      // Nothing of the list goes on, but its record still stops what waits.
+      expect(done["actions"]).toContainEqual(
+        expect.objectContaining({ code: "cancel", reach: expect.objectContaining({ count: 1 }) }),
+      );
       const waiting = p.step.task;
       const r = yield* h.record(waiting);
       expect([r["section"], r["needsPerson"]]).toEqual(["inLine", false]);
@@ -5393,6 +5397,93 @@ it.effect(
         own: 2,
         of: unended,
       });
+    }),
+);
+
+// Bug: a list whose look-up had ended offered the CLI and agents only its
+// own Remove, or Retry, neither of which stops its downloads.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each(["done", "failed"] as const)(
+  "a %s list's task offers Pause, Resume and Cancel over what hasn't ended under it, a list still looked up included, counted, told as they change under a paused queue, Cancel over several asking first; sent, each reaches those it applies to alone, a Resume none given Start now",
+  (end) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const header = (id: string): ListHeader => ({
+        link: `https://fake.test/${id}`,
+        kind: "playlist",
+        newestFirst: false,
+      });
+      const row = (id: string, position: number) => ({
+        leadsTo: { site: "fake", id },
+        isList: false,
+        position,
+        link: `https://fake.test/${id}`,
+      });
+      const list = yield* addLink(h, header("PL").link, path.join(h.dir, "out"));
+      const c = yield* Queue.take(h.probes);
+      yield* c.walk!.list({ site: "fake", id: "PL" }, header("PL"));
+      yield* c.walk!.entries([row("v1", 1), row("v2", 2), row("PL2", 3)], "c1", [], 0);
+      if (end === "done")
+        yield* probedAs(
+          c,
+          "PL",
+          video([], { link: header("PL").link, parts: [], outputs: [], list: header("PL") }),
+        );
+      else yield* c.end({ _tag: "failed", failure: { code: "gone", params: { site: "fake" } } });
+      yield* h.until(list.id, (r) => r["state"]["_tag"] === end);
+      // Its third entry turns out to be a list, still walked.
+      let one = "";
+      for (let i = 0; i < 3; i++) {
+        const p = yield* Queue.take(h.probes);
+        if (p.link.endsWith("/v1")) one = p.step.task;
+        if (p.link.endsWith("/PL2"))
+          yield* p.walk!.list({ site: "fake", id: "PL2" }, header("PL2"));
+      }
+      const under = { _tag: "task", where: { origin: [list.id], state: ["queued", "active"] } };
+      const offered = (r: Rec) =>
+        (r["actions"] as ReadonlyArray<Rec>).flatMap((x) =>
+          ["pause", "resume", "cancel"].includes(x["code"])
+            ? [[x["code"], x["reach"]["count"], x["confirm"] === true]]
+            : [],
+        );
+      const act = (r: Rec, code: string) => {
+        const a = (r["actions"] as ReadonlyArray<Rec>).find((x) => x["code"] === code)!;
+        const { _tag, ...call } = a["call"];
+        return h.call(_tag, call);
+      };
+      yield* h.call("edit", { batch: [{ ref: { _tag: "queue" }, patch: { want: "paused" } }] });
+      const next = yield* h.watch({ of: { _tag: "task", id: list.id } });
+      const told = (want: ReadonlyArray<unknown>) =>
+        Effect.gen(function* () {
+          for (;;) {
+            const r = (yield* next)["record"] as Rec | undefined;
+            if (r !== undefined && JSON.stringify(offered(r)) === JSON.stringify(want)) return r;
+          }
+        });
+      const going = yield* told([
+        ["pause", 3, false],
+        ["cancel", 3, true],
+      ]);
+      yield* act(going, "pause");
+      const paused = yield* told([
+        ["resume", 3, false],
+        ["cancel", 3, true],
+      ]);
+      yield* h.write(one, { want: "now" });
+      yield* told([
+        ["pause", 1, false],
+        ["resume", 2, false],
+        ["cancel", 3, true],
+      ]);
+      yield* act(paused, "resume");
+      expect((yield* h.record(one))["want"]).toBe("now");
+      const all = yield* told([
+        ["pause", 3, false],
+        ["cancel", 3, true],
+      ]);
+      yield* act(all, "cancel");
+      yield* told([]);
+      expect((yield* h.call("find", { of: under }))["records"]).toEqual([]);
     }),
 );
 

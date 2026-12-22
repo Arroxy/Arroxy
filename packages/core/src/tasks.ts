@@ -10206,6 +10206,43 @@ export const makeTasks = (
       };
       return { total: rows.length, actions: [...(yield* setFixes(w, rows, keep)), ...out] };
     });
+  // What an ended list's record offers over the tasks under it, at any
+  // depth, that haven't ended, lists still walked included: Pause, Resume
+  // and Cancel, each where it applies to some, counted now.  An ended task
+  // has none of these of its own.
+  // Its call names them by a `where`, never a reach as a set's read gives
+  // (ARCHITECTURE.md, Waits, "An ended list's record").
+  const actionsUnder = (id: string, pin: number) =>
+    Effect.gen(function* () {
+      const under = yield* lists.unendedUnder(id);
+      // Such a task's facts but its want; these verbs read no more, only
+      // whether it waits quietly, as none a list added does (`quietWhere`).
+      const facts = { state: "queued", pausedBy: undefined, failure: undefined } as const;
+      return verbs
+        .filter((v) => v.code === "pause" || v.code === "resume" || v.code === "cancel")
+        .flatMap((v): ReadonlyArray<Obj> => {
+          const wants = (["go", "now", "paused"] as const).filter((want) =>
+            v.applies({ ...facts, want }),
+          );
+          const count = under.filter((u) => wants.some((w) => w === (u.want ?? "go"))).length;
+          if (count === 0) return [];
+          // By their wants too: a Resume leaves one given Start now alone.
+          const ref = {
+            _tag: "task",
+            where: { origin: [id], state: ["queued", "active"], want: wants },
+          };
+          const call = { _tag: "edit", batch: [{ ref, patch: patchOf(v, pin) }] };
+          return [
+            {
+              code: v.code,
+              message: actionMessage(v.code),
+              reach: { count, of: ref },
+              call,
+              ...deletesMarkOver(call, count),
+            },
+          ];
+        });
+    });
   // A live watch's actions, read in its scope: the reaches of those it
   // sent last stay out of eviction until it sends new ones or its scope
   // ends, since its client may send any of them however many sets others
@@ -15265,6 +15302,11 @@ export const makeTasks = (
       const unended =
         t.headed !== 1 ? [] : (yield* lists.readersUnder(t.id, false)).filter((r) => r.lists === 0);
       const under = unended.filter((r) => !resting(r.id));
+      // Named one by one where some rest, which no filter tells.
+      const goingWhere: TaskWhere =
+        under.length < unended.length
+          ? { ids: under.map((r) => r.id) }
+          : { origin: [t.id], state: ["queued", "active"], listTask: false };
       // Its own entries' downloads, ended ones too, as its rows in Downloads
       // together hold them: a nested list its own downloads stand for is in
       // none of them.
@@ -15371,6 +15413,11 @@ export const makeTasks = (
       });
       const taskFacts = { ...facts, pausedBy: shown(facts.pausedBy) };
       const resumes = taskFacts.pausedBy === "add" ? yield* heldByAdd(a) : undefined;
+      const ownActs = yield* followNamed(
+        t,
+        actionsOfTask(t, a, q, taskFacts, pin, resumes, heldRemake),
+      );
+      const underActs = adds && t.ended !== null ? yield* actionsUnder(t.id, pin) : [];
       return {
         _tag: "task",
         ref: { _tag: "task", id: t.id },
@@ -15431,7 +15478,9 @@ export const makeTasks = (
                   },
                 ])
             : []),
-          ...(yield* followNamed(t, actionsOfTask(t, a, q, taskFacts, pin, resumes, heldRemake))),
+          // Those over its downloads lead, as on its rows, since its own Remove
+          // keeps them; a failed list leads with what mends it.
+          ...(state === "failed" ? [...ownActs, ...underActs] : [...underActs, ...ownActs]),
           ...(tq?.list === undefined ? yield* answerAgain(t, a, asked) : []),
           // Last, after each way to get the file: most failures need no report.
           ...(state === "failed" && env.feedback === true
@@ -15479,14 +15528,7 @@ export const makeTasks = (
               going: {
                 count: under.length,
                 own,
-                // Named one by one where some rest, which no filter tells.
-                of: {
-                  _tag: "task",
-                  where:
-                    under.length < unended.length
-                      ? { ids: under.map((r) => r.id) }
-                      : { origin: [t.id], state: ["queued", "active"], listTask: false },
-                },
+                of: { _tag: "task", where: goingWhere },
               },
             }),
         ...(downloads === undefined ? {} : { downloads }),
@@ -16019,17 +16061,20 @@ export const makeTasks = (
       if (toCome.has("inLine")) return done > 0 ? "downloading" : "inLine";
       return toCome.has("paused") ? "paused" : undefined;
     });
-  // Each unended task a list added, by the section the lists above it were
-  // last told, and tells them where a change moves it to another.
-  const toldIn = new Map<string, TaskSection | undefined>();
+  // Each unended task a list added, by the section and the want the lists
+  // above it were last told, and tells them where a change moves either:
+  // their row's place and their Pause and Resume (`actionsUnder`) are read
+  // from these.
+  const toldIn = new Map<string, string>();
   listsTold = (id) =>
     Effect.gen(function* () {
       const up = yield* ancestorsOf(id);
       const t = up.length === 0 ? undefined : yield* taskRow(id);
       const now_ = t === undefined ? undefined : yield* sectionOfFacts(t);
-      if (now_ === toldIn.get(id)) return;
-      if (t === undefined || t.ended !== null) toldIn.delete(id);
-      else toldIn.set(id, now_);
+      const told = t === undefined || t.ended !== null ? undefined : `${now_} ${t.want ?? "go"}`;
+      if (told === toldIn.get(id)) return;
+      if (told === undefined) toldIn.delete(id);
+      else toldIn.set(id, told);
       yield* publishTasks(up);
     }).pipe(Effect.orDie);
 

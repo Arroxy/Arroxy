@@ -1614,6 +1614,41 @@ test("a removed list's row stays picked and focused as another list is added, an
   await expect(removed).toBeFocused();
 });
 
+// Bug: Cancel over several downloads in a list's details ran without
+// asking, though its row's asks, and once the list was removed, its
+// downloads' rows read "A list".
+test("Cancel over a list's downloads in its details asks first, Remove from list last there; removed, its rows and its downloads' details still name the list", async () => {
+  const { page } = await journey(browser, "list-two-downloading");
+  const details = page.getByRole("complementary", {
+    name: /^(Download details|Choose from the |Download this video)/,
+  });
+  const downloading = page.locator("[role=row][data-key^='list:']");
+  await downloading.click();
+  await expect(details.getByRole("heading", { name: "Fixture playlist" })).toBeVisible();
+  const foot = details.locator("footer");
+  await foot.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: /^Cancel 2/ }).click();
+  const asked = page.getByRole("dialog");
+  await expect(asked).toBeVisible();
+  await asked.getByRole("button", { name: "Keep" }).click();
+  await expect(asked).toHaveCount(0);
+  await expect(details.getByRole("heading", { name: "Fixture playlist" })).toBeVisible();
+  await expect(downloading).toContainText("of 5 videos");
+  await foot.getByRole("button", { name: "More actions" }).click();
+  await expect(page.getByRole("menuitem").last()).toHaveText("Remove from list");
+  await page.getByRole("menuitem", { name: "Remove from list" }).click();
+  await expect(details).toHaveCount(0);
+  await expect(downloading).toHaveCount(1);
+  await expect(downloading).toContainText("Fixture playlist");
+  await page.getByRole("navigation").getByRole("button", { name: /^Done/ }).click();
+  const done = page.locator("[role=row][data-key^='list:']").filter({ hasText: "Finished" });
+  await expect(done).toContainText("Fixture playlist");
+  await done.getByRole("button", { name: "Show its downloads" }).click();
+  const row = page.locator("[role=row][data-key]").filter({ hasText: "Fixture p003" });
+  const item = await openDetails(page, row);
+  await expect(item.getByText("Item 3 of Fixture playlist")).toBeVisible();
+});
+
 test("a download from a list names that list and its place in it in its details", async () => {
   const { page } = await journey(browser, "list-downloading");
   const row = page.locator("[role=row][data-key]").filter({ hasText: "Fixture p002" });

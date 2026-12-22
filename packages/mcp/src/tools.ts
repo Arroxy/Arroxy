@@ -89,7 +89,7 @@ const JOBS = [
   "Answer what a download asks: get its task, then write the question's answer action with its slots filled.",
   "Find out why something is stuck or failed: find tasks, or get one task.",
   "Fix what holds many downloads at once: get the queue and read its troubles, each a hold or failure about one site, tool or folder with how many it holds; find a trouble's of, then write the fix action that set offers, which reaches every download in it. Retry all failed is the queue's own retry action.",
-  "Pause and resume: get the task, then write the action it offers.",
+  "Pause, resume or cancel: get the task, then write the action it offers. A list's task that has ended offers these over its downloads that haven't, each action's reach saying how many; once that task is removed, find tasks by origin, its id, with state queued and active, for them.",
   "Find a file: get a task or find tasks, and read where its files are.",
 ];
 

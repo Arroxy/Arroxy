@@ -536,6 +536,7 @@ export {
   useKindUses,
   useEnumMessages,
   useFollowed,
+  useListName,
   useSetActions,
   useRefSets,
 } from "./live/store";

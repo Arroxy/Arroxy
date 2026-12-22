@@ -49,7 +49,7 @@ export function useActionText() {
  * Start now and Cancel say no number, as those of the list's own task, which
  * stand in their place until its look-up ends.
  */
-const ofList = (set: ReadonlyArray<Action>): ReadonlyArray<Action> =>
+export const ofList = (set: ReadonlyArray<Action>): ReadonlyArray<Action> =>
   set.map((a) => {
     if (a.confirm || !["pause", "resume", "start_now", "cancel"].includes(a.code)) return a;
     const { reach: _, ...plain } = a;

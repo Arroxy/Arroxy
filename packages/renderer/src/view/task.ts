@@ -2,7 +2,7 @@
 // state, wait, steps and section as the core sent them.
 import { TaskSection } from "@arroxy/contract/base";
 import type { TFunction } from "i18next";
-import type { Task } from "../store";
+import type { Action, Task } from "../store";
 import { codecWords } from "./formats.ts";
 import {
   bytesText,
@@ -263,3 +263,10 @@ export const outputText = (t: TFunction, output: string, language: string) =>
 /** An output's state in words. */
 export const outputStateText = (t: TFunction, state: string) =>
   t(`details.output.${state}`, { defaultValue: t("details.output.unknown") });
+
+/**
+ * Whether `a`, on `t`'s record, is over the downloads of its list, not its
+ * own: an ended task has nothing of its own left to pause, resume or cancel.
+ */
+export const overDownloads = (t: Task, a: Action) =>
+  "ended" in t.state && (a.code === "pause" || a.code === "resume" || a.code === "cancel");

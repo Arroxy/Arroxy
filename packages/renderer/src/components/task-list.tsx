@@ -28,14 +28,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
   StatusBar,
   Thumb,
   ToneIcon,
@@ -52,17 +44,16 @@ import { ListGrid, howOf, rowKeyOf, useDoubleClick, useListRow } from "@/compone
 import { OnSight } from "@/components/on-sight";
 import {
   type Action,
-  type Fill,
   type Result,
   type Task,
-  type WriteReport,
+  useListName,
   useNamedTasks,
   usePaged,
   useSetActions,
   useStore,
 } from "@/store";
 import { useText } from "@/i18n";
-import { useAct, useActionText, useListActions, useOpenFile } from "@/view/action";
+import { useActionText, useListActions, useOpenFile } from "@/view/action";
 import { placeActions, type Placing, shownActions } from "@/view/bar";
 import { heldWhy, isHeld } from "@/view/held";
 import { columnOfRows } from "@/components/page";
@@ -86,6 +77,7 @@ import {
   hasTitle,
   listRowStatusOf,
   listStatusOf,
+  overDownloads,
   questionOf,
   rowNoticeOf,
   statusOf,
@@ -99,13 +91,8 @@ import { siteLinkOf } from "@/view/link";
 import { useActionPane } from "@/view/nav";
 import { ActionIcon, actionIcons } from "@/components/action-icon";
 import { fileActions } from "@/view/fileActions";
+import { type Run, useRunner } from "@/view/run";
 
-/** The action as already confirmed, so its label promises no further question. */
-const sure = (a: Action): Action => {
-  const { confirm, ...done } = a;
-  void confirm;
-  return done;
-};
 /** The action as if on one thing, so its label names no count. */
 export const unreached = (a: Action): Action => {
   const { reach, ...one } = a;
@@ -113,13 +100,6 @@ export const unreached = (a: Action): Action => {
   return one;
 };
 
-/** Runs an action, asking first when the core marked it `confirm`; settles with the call's report when it went straight to the core. */
-/** `what`: the set the action reaches, in words, which its confirming dialog says first. */
-type Run = (
-  a: Action,
-  fills?: ReadonlyArray<Fill>,
-  what?: string,
-) => Promise<WriteReport | undefined> | undefined;
 const RunCtx = createContext<Run>(() => undefined);
 /**
  * The row whose ⋯ menu is open, by key, kept above the rows: a row that moves
@@ -134,64 +114,6 @@ const useRun = () => useContext(RunCtx);
 const MeasureCtx = createContext<((el: HTMLElement | null) => void) | undefined>(undefined);
 /** The list's long-press on a row (`useTaskList`'s `press`). */
 const PressCtx = createContext<(key: string) => void>(() => undefined);
-
-/**
- * A screen's way to run actions: `run`, and the `dialog` to render, which
- * asks before an action the core marked `confirm` and calls `after` once
- * the user goes ahead.
- */
-function useRunner(after: () => void): { run: Run; dialog: ReactNode } {
-  const x = useText();
-  const label = useActionText();
-  const act = useAct();
-  const [confirming, setConfirming] = useState<{
-    readonly a: Action;
-    readonly fills: ReadonlyArray<Fill> | undefined;
-    readonly what: string | undefined;
-  }>();
-  const asking = confirming?.a;
-  const run: Run = (a, fills, what) => {
-    if (!a.confirm) return act(a, fills);
-    setConfirming({ a, fills, what });
-    return undefined;
-  };
-  const dialog = (
-    <Dialog open={asking !== undefined} onOpenChange={(o) => !o && setConfirming(undefined)}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>
-            {asking
-              ? x.t(`confirm.${asking.code}.title`, {
-                  count: asking.reach?.count ?? 1,
-                  defaultValue: label(asking),
-                })
-              : null}
-          </DialogTitle>
-          <DialogDescription>
-            {confirming?.what ? <span className="block">{confirming.what}</span> : null}
-            {asking ? x.t(`confirm.${asking.code}.body`, { defaultValue: "" }) : null}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setConfirming(undefined)}>
-            {x.t("confirm.keep")}
-          </Button>
-          <Button
-            variant="destructive"
-            onClick={() => {
-              if (confirming) void act(confirming.a, confirming.fills);
-              setConfirming(undefined);
-              after();
-            }}
-          >
-            {asking ? label(sure(asking)) : null}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-  return { run, dialog };
-}
 
 /** A group of rows under its heading, such as a section of the queue or a day of Done. */
 export type Group = {
@@ -592,6 +514,8 @@ export function useTaskList({
   const { run, dialog } = useRunner(deselect);
   return {
     selected,
+    /** Whether every list's task still there was read, so one missing is gone. */
+    headsRead: elsewhere.complete,
     run,
     dialog,
     /** Runs an action from the bulk bar, which a selection's end closes. */
@@ -817,6 +741,7 @@ export function TaskGrid({
                             index={index}
                             row={r}
                             head={r.head}
+                            headsRead={list.headsRead}
                             kids={r.kids}
                             whole={r.whole}
                             open={list.expanded.has(r.key)}
@@ -1051,9 +976,12 @@ function ListRow({
   open,
   on,
   onToggle,
+  headsRead,
   ...p
 }: RowProps & {
   head: Task | undefined;
+  /** Whether every list's task still there was read, so one missing is gone. */
+  headsRead: boolean;
   kids: ReadonlyArray<Task>;
   whole: ReadonlyArray<Task> | undefined;
   open: boolean;
@@ -1117,7 +1045,10 @@ function ListRow({
           .find((a) => a !== undefined)
       : startNow);
   const ButtonIcon = button ? (actionIcons[button.code] ?? Zap) : Zap;
-  const title = head ? titleOf(head) : x.t("queue.aList");
+  // Its list's task removed, its downloads are still that list's, once the
+  // read of the heads `all` doesn't hold says it is gone.
+  const named = useListName(head || !headsRead ? undefined : kids[0]?.origin.at(-1)?.list);
+  const title = head ? titleOf(head) : (named ?? x.t("queue.aList"));
   return (
     <RowFrame
       {...p}
@@ -1379,7 +1310,7 @@ export function TaskRow({
   // its own Pause would change nothing the person sees; the menu leads with it, and
   // the download's own Pause says it is only this one.
   const past = t.actions.find((a) => a.code === "resume_add" || a.code === "resume_downloads");
-  const primary = past ?? t.actions.find((a) => quick.has(a.code));
+  const primary = past ?? t.actions.find((a) => quick.has(a.code) && !overDownloads(t, a));
   const Icon = primary ? (actionIcons[primary.code] ?? null) : null;
   const menu = past
     ? [
@@ -1640,7 +1571,9 @@ export function BulkBar({
   // The rows an action takes, those of the selection whose record offers it, and how many in all.
   const named = (a: Action) => {
     const on = s.tasks.filter(
-      (t) => ids.includes(t.ref.id) && t.actions.some((b) => b.code === a.code && !isHeld(b)),
+      (t) =>
+        ids.includes(t.ref.id) &&
+        t.actions.some((b) => b.code === a.code && !isHeld(b) && !overDownloads(t, b)),
     );
     const shown = on.slice(0, 3);
     const names = new Intl.ListFormat(x.lang, { type: "unit" }).format(shown.map(titleOf));

@@ -57,7 +57,7 @@ import { noVideoList } from "./scenarios/noVideoList.ts";
 import { noVideoQuestion } from "./scenarios/noVideoQuestion.ts";
 import { dolbyQuestion } from "./scenarios/dolbyQuestion.ts";
 import { labelledQuestion } from "./scenarios/labelledQuestion.ts";
-import { listDownloading } from "./scenarios/listDownloading.ts";
+import { listDownloading, listTwoDownloading } from "./scenarios/listDownloading.ts";
 import { listQuestion } from "./scenarios/listQuestion.ts";
 import { profileFilterQuestion } from "./scenarios/profileFilterQuestion.ts";
 import { pausedAdd } from "./scenarios/pausedAdd.ts";
@@ -135,6 +135,7 @@ export const scenarios: Readonly<Record<string, Scenario>> = {
   "channel-how-many": channelHowMany,
   "profile-filter-question": profileFilterQuestion,
   "list-downloading": listDownloading,
+  "list-two-downloading": listTwoDownloading,
   "big-list": bigList,
   "big-list-short-pages": bigListShortPages,
   "big-clip-list-short-pages": bigClipListShortPages,
@@ -252,6 +253,7 @@ export const areas: ReadonlyArray<readonly [area: string, names: ReadonlyArray<s
       "big-list-short-pages",
       "big-clip-list-short-pages",
       "list-downloading",
+      "list-two-downloading",
     ],
   ],
   [
