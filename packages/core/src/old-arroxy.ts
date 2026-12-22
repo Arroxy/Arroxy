@@ -680,7 +680,9 @@ const settingGroup = (key: string): Group =>
       ? "tools"
       : key === "remove_done" || key === "usage_reports"
         ? "preferences"
-        : "network";
+        : key === "load_limit"
+          ? "downloads"
+          : "network";
 
 interface Context {
   readonly oldFolder: string;
@@ -870,11 +872,13 @@ export const translate = (input: {
       ["downloadConnections", 0, 16, 0],
       ["concurrentDownloads", 1, 8, 1],
       ["concurrentProbes", 1, 4, 2],
-      ["playlistProbeLimit", 1, 5000, 100],
     ] as const
   ).some(([old, lo, hi, shipped]) => (int(common[old], lo, hi) ?? shipped) !== shipped);
   if (pacing !== undefined || ownPace) left.push({ code: "own_pace" });
   if ((int(common["autoRetryAttempts"], 1, 10) ?? 0) > 0) left.push({ code: "retry_count" });
+  // How much of a long list loads, which means the same here.
+  const listItems = int(common["playlistProbeLimit"], 1, 5000);
+  if (listItems !== undefined && listItems !== 100) setting("load_limit", listItems);
   if (common["autoRemoveCompleted"] === true) setting("remove_done", true);
 
   const tools = obj(common["binaryOverrides"]);

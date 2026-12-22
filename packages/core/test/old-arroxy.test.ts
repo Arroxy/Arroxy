@@ -835,7 +835,7 @@ it.effect(
       // Six profiles, as the question's six rows: three made, one changed,
       // one hidden and one shown.
       expect(changed.report.came).toEqual({
-        settings: 11,
+        settings: 12,
         profiles: 6,
         signInSource: true,
         folder: "/Users/ann/Movies/Arroxy",
@@ -936,13 +936,8 @@ it.effect(
       );
       expect(yield* value("route")).toEqual({ _tag: "proxy", url: "socks5://127.0.0.1:1080" });
       expect(yield* value("speed_limit")).toBe(2 * 1024 * 1024); // "2M", as yt-dlp counts
-      for (const key of [
-        "gentle",
-        "slots.network",
-        "connections",
-        "slots.probe",
-        "load_limit",
-      ] as const)
+      expect(yield* value("load_limit")).toBe(250);
+      for (const key of ["gentle", "slots.network", "connections", "slots.probe"] as const)
         expect(yield* value(key)).toBeUndefined();
       expect(report.left.filter((l) => l.code === "own_pace")).toEqual([{ code: "own_pace" }]);
       expect(yield* value("tools.ffmpeg")).toBe("/opt/homebrew/bin/ffmpeg");
@@ -1007,12 +1002,6 @@ it.effect.each<readonly [string, object, object, Unset]>([
     ["setting", "slots.network"],
   ],
   ["look-ups at once", { concurrentProbes: 3 }, { code: "own_pace" }, ["setting", "slots.probe"]],
-  [
-    "list items looked up at a time",
-    { playlistProbeLimit: 250 },
-    { code: "own_pace" },
-    ["setting", "load_limit"],
-  ],
   ["automatic retries", { autoRetryAttempts: 3 }, { code: "retry_count" }, undefined],
   [
     "a list's title in a folder below the first",
