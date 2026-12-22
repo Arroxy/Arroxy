@@ -116,7 +116,7 @@ it("starts the core the CLI's no-core message names, only once, and stops it so 
   expect(dev(data, "stop").status).toBe(0);
   expect(lockHeld(data)).toBe(false);
   // Drained, as on Quit, rather than killed.
-  expect(fs.readFileSync(path.join(dir, "daemon.log"), "utf8")).toContain('{"event":"stopped"}');
+  expect(fs.readFileSync(path.join(dir, "daemon.log"), "utf8")).toContain('{"event":"stopped",');
   const twice = dev(data, "stop");
   expect(twice.status).toBe(0);
   expect(twice.stdout).toContain("No dev daemon is running");
