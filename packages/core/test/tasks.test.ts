@@ -3101,7 +3101,7 @@ it.effect("the star ask offers Star on GitHub with the core's page and Not now",
 // and, where a browser's sign-ins did, Choose sites, which only a client
 // opens; diagnostics keeps the report's codes and counts.
 it.effect(
-  "after an upgrade, the queue's What's new carries the import's report and Choose sites, and diagnostics its codes and counts",
+  "after an upgrade, the queue's What's new carries the import's report and Choose sites, and diagnostics its codes and counts, and the notice with the version its words name but none of the report's names",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -3148,6 +3148,14 @@ it.effect(
       expect(choose["call"]).toBeUndefined();
       const diagnostics = yield* h.call("get", { ref: { _tag: "diagnostics" } });
       expect(diagnostics["imported"]).toEqual(h.imported.value);
+      expect(diagnostics["told"]).toEqual([
+        {
+          code: "updated",
+          params: { version: "0.0.0" },
+          message: "Arroxy 0.0.0 is installed",
+          at: "1970-01-01T00:00:01.000000Z",
+        },
+      ]);
     }),
 );
 

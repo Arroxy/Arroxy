@@ -110,6 +110,12 @@ export const english = (entry: Entry, params?: Params): string =>
     ? fill(entry.message)
     : fill(selected(entry.message, params), named(phrased(params, entry)));
 
+/** Those of `params` that `entry`'s message puts in, or picks its words by. */
+export const putIn = (entry: Entry, params: Params): Params =>
+  Object.fromEntries(
+    Object.entries(params).filter(([k]) => new RegExp(`\\{${k}[,}]`).test(entry.message)),
+  );
+
 /** A problem by its code, with its params and its English message. */
 export const said = <const C extends keyof typeof problems>(
   code: C,

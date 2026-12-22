@@ -3168,7 +3168,8 @@ it("diagnostics show prints the versions, the machine, the tools, the core's not
     told: [
       {
         code: "tool_blocked",
-        message: "Something on this computer removes yt-dlp from ~/Library/Arroxy/tools",
+        params: { tool: "yt-dlp", path: "~/Library/Arroxy/tools" },
+        message: "the core's English",
         at: "2026-11-12T10:00:02.000000Z",
       },
     ],

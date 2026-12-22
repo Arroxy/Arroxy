@@ -46,7 +46,7 @@ import {
   skips,
 } from "@arroxy/contract/codes";
 import { commandLine } from "@arroxy/os/commandLine";
-import { english, said } from "./english.ts";
+import { english, putIn, said } from "./english.ts";
 import { decodeRequest, decodeStrict } from "@arroxy/contract/decode";
 import {
   FEEDBACK_IMAGE_BYTES,
@@ -1172,6 +1172,9 @@ export const makeFront = (deps: {
           tools: deps.tools(),
           told: told.map((n) => ({
             code: n.code,
+            ...((params) => (Object.keys(params).length === 0 ? {} : { params }))(
+              putIn(notices[n.code], n.params),
+            ),
             message: english(notices[n.code], n.params),
             at: rfc3339(n.at),
           })),

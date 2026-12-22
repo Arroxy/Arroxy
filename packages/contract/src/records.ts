@@ -75,6 +75,7 @@ import {
   Yes,
   OwnText,
   SiteText,
+  OwnJsonObject,
   SiteJsonObject,
 } from "./codec.ts";
 import {
@@ -1631,7 +1632,10 @@ export const SearchSuggestionsRecord = record("search_suggestions", OwnText, Sea
 
 // What a person sends to get help (ARCHITECTURE.md, Daemon, "The
 // diagnostics record"), redacted: the home folder reads `~` and a link's
-// password is left out.  `told`: the core record's notices, in words.
+// password is left out.  `told`: the core record's notices, in words, each
+// with only the params its message puts in, so it says no more than its
+// words do: the upgrade's notice holds the whole import report, with the
+// names a person gave, which a report to Arroxy leaves out.
 // `setups`: Host's recent tool setups, oldest first, each as it started and
 // as it ended, with the last error its downloads met; kept in memory, so a
 // restart starts them afresh.  `recent`: how the last downloads went.
@@ -1672,7 +1676,7 @@ export const DiagnosticsRecord = record("diagnostics", OwnText, DiagnosticsOne, 
     runtime: OwnText,
   }),
   tools: arr(ToolRow),
-  told: arr(struct({ code: OwnText, message: OwnText, at: Instant })),
+  told: arr(struct({ code: OwnText, params: opt(OwnJsonObject), message: OwnText, at: Instant })),
   setups: arr(
     struct({
       at: Instant,
