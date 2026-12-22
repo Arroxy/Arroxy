@@ -1,0 +1,1 @@
+Add the playlist without starting, pressed on a link to a video in a playlist, lists the playlist and adds its videos paused. It used to stay on the one video until you pressed Resume.

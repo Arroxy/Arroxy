@@ -1674,10 +1674,11 @@ const askingLane: Lane = "question";
 // is not downloading; every other probe of the walk stays held until Resume.
 // Why: an answer given while a list is paused adds tasks that hold back with
 // it and go with its Resume.
-// `rest`: for a probe alone, the stamp of the person's last ask to walk
-// what it lists (`walkRestOf`), which passes a pause asked before it; never
-// for a step that makes a download, so no Retry or rest lets an item through
-// its add's pause.
+// `rest`: for a probe alone, the stamp of the person's last ask to look up
+// or walk what it leads to (`walkRestOf`; verbs.ts, `TaskWantNow.rest`),
+// which passes a pause asked before it; never for a step that makes a
+// download, so no Retry, switch or Download lets an item through its add's
+// pause.
 const pausedOf = (t: TaskRow, a: AddRow, q: QueueRow, lane: Lane = "turn", rest?: number) =>
   t.ended !== null
     ? undefined
@@ -4143,11 +4144,14 @@ export const makeTasks = (
   // running included, and starts again (ARCHITECTURE.md, Questions, "A
   // question holds back only the step that uses its answer").  A probe
   // still running read item or list as it was.  `t` and `a` are the task
-  // and its add as read before the write.
+  // and its add as read before the write.  It is the person's ask to look
+  // the link up, as a Retry that walks its list is (`rest_at`), so it goes
+  // through a pause asked before it.
   const lookUpAgain = (t: TaskFacts, a: AddRow, session: Session) =>
     Effect.gen(function* () {
       if (!(yield* leadsElsewhere(t, a))) return;
       yield* stopAll(t.id, t.epoch);
+      yield* sql`UPDATE tasks_tasks SET rest_at = ${yield* stamp} WHERE id = ${t.id}`;
       yield* restart(t.id, session, false);
     });
   const leadsElsewhere = (t: TaskFacts, a: AddRow) =>
@@ -5530,8 +5534,8 @@ export const makeTasks = (
       return byStep(c === undefined ? [] : yield* lists.readySteps(c));
     });
   // The `rest` a step reads the pause rule with (`pausedOf`): for a probe,
-  // which lists or looks up and never downloads, the task's own stamp (a
-  // Retry that walks its list), and for a step of its walk the newer of that
+  // which lists or looks up and never downloads, the task's own stamp
+  // (`rest_at`, verbs.ts `TaskWantNow.rest`), and for a step of its walk the newer of that
   // and its list's last Download the rest (`WalkStep.restAt`); none for any
   // other step, nor while nothing could pause it.  `walk`: the walk's
   // steps, when the caller has them (`walkReadied`).
@@ -12968,15 +12972,33 @@ export const makeTasks = (
       // A want sent with a Download goes with it, as Add without starting's
       // pause: a Download that covers nothing, as one another client sent
       // after this add's was taken, changes nothing, so neither does its
-      // want, which would pause what the first started.
+      // want, which would pause what the first started.  That pause holds
+      // what the Download adds, never a look-up it covers: each one still
+      // looking up that no pause holds before this write is stamped as
+      // asked after the pause (`rest_at`), so it goes on, and one a pause
+      // already holds, its own included, stays held.
       if (p.want !== undefined && !(p.accept !== undefined && covered.length === 0)) {
+        const q = yield* queueRow;
+        const lookingUp = new Set<string>();
+        if (p.want === "paused" && p.accept !== undefined)
+          for (const { t } of covered)
+            if (
+              !probed(t) &&
+              pausedOf(t, a, q, yield* laneOf(t, a, "probe"), t.rest_at ?? undefined) === undefined
+            )
+              lookingUp.add(t.id);
         const g = yield* writeGroupWant(
           { _tag: "add", key },
           p.want,
           undefined,
           session,
           dry,
-          advanceU,
+          (id) =>
+            Effect.gen(function* () {
+              if (lookingUp.has(id))
+                yield* sql`UPDATE tasks_tasks SET rest_at = ${yield* stamp} WHERE id = ${id}`;
+              yield* advanceU(id);
+            }),
         );
         if (g.outcome === "changed") paths.push(["want"]);
       }

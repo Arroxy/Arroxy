@@ -4735,7 +4735,7 @@ const runBatch = (h: Effect.Success<typeof setup>, a: Rec | undefined) =>
 const promptsOf = (q: Rec) => (q["prompts"] as ReadonlyArray<Rec>).map((p) => p["choice"]);
 
 it.effect(
-  "a pasted link naming both lists its list at once, asking nothing, names the video pasted with its own key, title, maker and length, and its add offers the video alone: Download this video looks the video up instead and downloads it, and its Add without starting adds it paused",
+  "a pasted link naming both lists its list at once, asking nothing, names the video pasted with its own key, title, maker and length, and its add offers the video alone: Download this video looks the video up instead and downloads it, and its Add without starting adds it paused, looking the video up through that pause",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -4799,20 +4799,30 @@ it.effect(
       yield* listing.end(listed("M", header("M")));
       yield* openQuestion(h, m);
       yield* runBatch(h, yield* addActionOf(h, later.key, "download_item_paused"));
-      const paused = yield* h.record(m);
-      expect([paused["state"]["wait"]["_tag"], paused["state"]["wait"]["by"]]).toEqual([
+      // Looking the video up through the pause, it shows none.
+      const lookingUp = yield* h.record(m);
+      expect(lookingUp["state"]["wait"]?.["by"]).toBeUndefined();
+      expect(
+        lookingUp["state"]["question"]["plan"]["planned"][0]["choices"]["itemOrList"].value,
+      ).toBe("item");
+      const video = yield* h.probeOf(m);
+      expect([video.link, video.walk, h.stopped]).toEqual([
+        "http://fixture.test/item/y?list=M",
+        undefined,
+        expect.not.arrayContaining([stepId(video.step)]),
+      ]);
+      yield* video.end(itemProbed("y"));
+      const lookedUp = yield* h.until(m, (x) => x["summary"]?.["title"] === "y");
+      expect([lookedUp["state"]["wait"]["_tag"], lookedUp["state"]["wait"]["by"]]).toEqual([
         "paused",
         "add",
       ]);
-      expect(paused["state"]["question"]["plan"]["planned"][0]["choices"]["itemOrList"].value).toBe(
-        "item",
-      );
       expect(yield* h.entryTasks(later.key, m)).toEqual([]);
     }),
 );
 
 it.effect(
-  "a pasted link naming both, switched to its video alone, adds its list paused from Add the playlist without starting",
+  "a pasted link naming both, switched to its video alone, adds its list's entries paused from Add the playlist without starting, listing it through that pause",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -4835,17 +4845,62 @@ it.effect(
       yield* runBatch(h, act);
       const again = yield* h.probeOf(id);
       expect(again.link).toBe(both);
+      // The pause written with the switch lets its listing go on.
+      expect(h.stopped).not.toContain(stepId(again.step));
       yield* walk(again, "L", head, [titled(1, 3)]);
       yield* again.end(listed("L", head));
-      const paused = yield* h.until(id, (x) => x["state"]["wait"]?.["_tag"] === "paused");
-      expect(paused["state"]["wait"]["by"]).toBe("add");
-      // Looked up again as its list, covered by the paused Download.
-      expect(paused["summary"]?.["list"]).toEqual({
-        total: 3,
-        kind: "playlist",
-        entryWord: "items",
-      });
-      expect(yield* h.entryTasks(key, id)).toEqual([]);
+      // Looked up again as its list, covered by the paused Download, which
+      // adds its 3 entries held by that pause, and they stand for it.
+      const list = yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+      expect([list["summary"]?.["title"], list["summary"]?.["list"]]).toEqual([
+        "Fixture L",
+        { total: 3, kind: "playlist", entryWord: "items" },
+      ]);
+      const entries = yield* h.entryTasks(key, id);
+      expect(entries).toHaveLength(3);
+      for (const e of entries)
+        expect((yield* h.record(e.id))!["state"]["wait"]).toMatchObject({
+          _tag: "paused",
+          by: "add",
+        });
+    }),
+);
+
+it.effect(
+  "a pasted list still listing its first page, given Add without starting, goes on listing through that pause and names its list, the entries it adds held by it; one its own pause holds, though switched to its video before, stays held",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { key, ids } = yield* pasted(h, [linkOf("PL")]);
+      const id = ids[0]!;
+      const c = yield* h.probeOf(id);
+      yield* runBatch(h, yield* addActionOf(h, key, "answer_paused"));
+      expect(h.stopped).not.toContain(stepId(c.step));
+      expect((yield* h.record(id))["state"]["wait"]?.["by"]).toBeUndefined();
+      const head = header("PL", { total: 3, title: "Fixture PL" });
+      yield* walk(c, "PL", head, [titled(1, 3)]);
+      yield* c.end(listed("PL", head));
+      const list = yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+      expect(list["summary"]?.["title"]).toBe("Fixture PL");
+      const entries = yield* h.entryTasks(key, id);
+      expect(entries).toHaveLength(3);
+      for (const e of entries)
+        expect((yield* h.record(e.id))!["state"]["wait"]).toMatchObject({
+          _tag: "paused",
+          by: "add",
+        });
+
+      // Switched to its video, then paused on its own: Add without starting
+      // leaves its own pause holding its look-up.
+      const both = yield* pasted(h, ["http://fixture.test/item/z?list=N"], { itemOrList: "list" });
+      const z = both.ids[0]!;
+      yield* h.probeOf(z);
+      yield* runBatch(h, yield* addActionOf(h, both.key, "choose_item"));
+      const video = yield* h.probeOf(z);
+      yield* h.write(z, { want: "paused" });
+      expect(h.stopped).toContain(stepId(video.step));
+      yield* runBatch(h, yield* addActionOf(h, both.key, "answer_paused"));
+      expect((yield* h.record(z))!["state"]["wait"]).toMatchObject({ _tag: "paused", by: "task" });
     }),
 );
 

@@ -502,20 +502,37 @@ const listTilePaused = async (list: string, held: boolean) => {
   await expect.poll(() => pressed.asked).toBeGreaterThan(0);
   pressed.release();
   if (held) await scenario.pull("release", list);
+  // The states of the downloads the list's task added, each paused by its add where it waits.
+  const downloads = () =>
+    Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const c = yield* connect(scenario.data, "cli");
+          const got: any = yield* c.call("find", { of: { _tag: "task", where: {} } } as never);
+          const list = got.records.find((t: any) => t.input?.url === both);
+          return got.records
+            .filter((t: any) => t.origin?.at(-1)?.task === list?.ref.id)
+            .map((t: any) => t.state.wait?.by ?? t.state._tag);
+        }),
+      ),
+    );
   // A copy of the video would wait paused, and a refused press would leave the look-up waiting.
-  return taken(both);
+  return { taken: taken(both), downloads };
 };
 
 test("a link naming a video you have and its list, typed into the link box, keeps its list tile's Add without starting, which takes the list, never another copy of the video", async () => {
-  const taken = await listTilePaused("playlist", false);
+  const { taken } = await listTilePaused("playlist", false);
   // Listed before the press landed, the list has ended, having nothing of its own to fetch, unless
   // the press came first.
   await expect.poll(taken).toEqual([["list", expect.stringMatching(/^(paused by its add|done)$/)]]);
 });
 
-test("a link naming a video you have and its list, typed into the link box, whose list tile's Add without starting lands before the list is listed, adds the list paused, never another copy of the video", async () => {
-  const taken = await listTilePaused("slow-list", true);
-  await expect.poll(taken).toEqual([["list", "paused by its add"]]);
+test("a link naming a video you have and its list, typed into the link box, whose list tile's Add without starting lands before the list is listed, lists it through that pause, adding its downloads paused, never another copy of the video", async () => {
+  const { taken, downloads } = await listTilePaused("slow-list", true);
+  await expect.poll(taken).toEqual([["list", "done"]]);
+  const paused = await downloads();
+  expect(paused.length).toBeGreaterThan(0);
+  expect(new Set(paused)).toEqual(new Set(["add"]));
 });
 
 test("a pasted video already in Downloads says so on its card, whose Show opens that download, its tile reading Download again, and says you have it once that download finishes", async () => {

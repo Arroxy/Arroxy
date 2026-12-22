@@ -27,18 +27,21 @@ export interface Want {
   readonly want: string | null;
   readonly at: number | null;
 }
-// A task's want, with `rest`, the stamp of the person's last ask to walk
-// its list since it last ended, if any: Download the rest, or a Retry that
-// walks a list, as Walk it again and Download the list send.
+// A task's want, with `rest`, the stamp of the person's last ask to look up
+// or walk what it leads to since it last ended, if any: Download the rest; a
+// Retry that walks a list, as Walk it again and Download the list send; a
+// switch of item or list that looks its link up again, its item's probe
+// included; and a look-up's Download sent with a pause, as Add without
+// starting, over a look-up still running that no pause held.
 export interface TaskWantNow extends Want {
   readonly rest?: number | null;
 }
 
 // One pause rule.  A task is paused by its own want when that is paused,
-// unless it is a list's task the person asked to walk after that pause
+// unless the person asked to look it up or walk it after that pause
 // (`rest`); else by its add's when the add is paused, unless the task's own
-// want is a now newer than that pause, or the person asked its list to walk
-// after it (`rest`); else by the queue's when that is paused, unless the
+// want is a now newer than that pause, or the person asked to look it up or
+// walk it after it (`rest`); else by the queue's when that is paused, unless the
 // task's own want is a now newer than it.  `rest` passes a pause until the
 // task ends, and only for its probes, which list or look up and never
 // download (tasks.ts, `pausedOf`); the entries they add copy the pause.  The
@@ -48,8 +51,8 @@ export interface TaskWantNow extends Want {
 // Why: a paused night or a paused add holds links added later, Resume or
 // Retry on one download of a paused add doesn't slip past the add, and
 // Start now, which runs beside the turns, is the one way past either; an ask
-// to walk a list lists it, which its add's pause, holding the downloads the
-// walk adds, still honors.
+// to look up a link or walk a list does so, which its add's pause, holding
+// the downloads it adds, still honors.
 export const pausedBy = (task: TaskWantNow, add: Want, queue?: Want): PausedBy | undefined => {
   if (task.want === "paused" && !((task.rest ?? -1) > (task.at ?? 0))) return "task";
   const passes = (pause: Want) => task.want === "now" && (task.at ?? -1) > (pause.at ?? 0);
