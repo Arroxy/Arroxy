@@ -188,10 +188,22 @@ const realToolsAt120 = [
 /**
  * Test files no run on Windows takes: `pnpm land`'s own, since land runs on
  * macOS and Linux, never on Windows.  There, where git and process starts are
- * several times slower, they were most of the suite's time.  And the check of
- * yt-dlp's signed checksums, which runs gpgv, in a Linux job alone (tools.yml).
+ * several times slower, they were most of the suite's time.
  */
-export const notOnWindows = ["scripts/land*.test.ts", "scripts/tools/ytdlp.test.ts"];
+const notOnWindows = ["scripts/land*.test.ts"];
+
+/**
+ * Test files only a run on Linux takes: the check of yt-dlp's signed
+ * checksums, which runs gpgv, in a Linux job alone (tools.yml).  Neither
+ * macOS nor its runner has gpgv.
+ */
+const onlyOnLinux = ["scripts/tools/ytdlp.test.ts"];
+
+/** Test files a run on this computer's system leaves out. */
+export const leftOut = [
+  ...(process.platform === "win32" ? notOnWindows : []),
+  ...(process.platform === "linux" ? [] : onlyOnLinux),
+];
 
 // The black-box suite and each in-process file that starts a process of
 // its own.
@@ -343,11 +355,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: "processes",
-          include: [
-            ...startsProcesses,
-            `!${realTools}`,
-            ...(process.platform === "win32" ? notOnWindows.map((f) => `!${f}`) : []),
-          ],
+          include: [...startsProcesses, `!${realTools}`, ...leftOut.map((f) => `!${f}`)],
           testTimeout: STARTS,
           hookTimeout: STARTS,
         },

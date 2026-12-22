@@ -4,7 +4,7 @@
 // Shows: choices, details, done, settings.
 import path from "node:path";
 import type { Browser, Locator, Page } from "playwright";
-import { Effect } from "effect";
+import { Effect, Stream } from "effect";
 import { afterAll, beforeAll, test } from "vitest";
 import { connect } from "@arroxy/client/node/connect";
 import { deep } from "@arroxy/dev/scenarios/failedDownload";
@@ -1242,11 +1242,35 @@ test("a list's Download the rest under its add's pause asks to add them paused, 
     .toBeGreaterThan(KEPT);
 });
 
-// quarantine: on Windows, where a loaded runner failed it again after the drive check's fix: a test race, as the list's first download often takes several seconds there to reach Downloading while its walk lists on, and the last click waits only Playwright's 10 s for it; the flaky-test item for it names this test.
+/**
+ * Waits until a download a list brought is in Downloading, as the core's
+ * watch reports it: a list's look-ups go before its downloads, so one still
+ * being listed may bring dozens before the first starts, for longer than a
+ * click waits.
+ */
+const untilOneOfAListStarts = (data: string) =>
+  Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const s = yield* connect(data, "cli");
+        yield* s.watch({ of: { _tag: "task", where: { section: ["downloading"] } } } as never).pipe(
+          Stream.filter(
+            (e: any) =>
+              e._tag === "record" &&
+              e.record.section === "downloading" &&
+              e.record.origin.length > 0,
+          ),
+          Stream.runHead,
+        );
+      }),
+    ),
+  );
+
+// quarantine: on Windows, where a loaded runner failed it again after the drive check's fix: its last click gave the list's first download, which starts behind the list's look-ups, Playwright's 10 s; it now waits for the core to say one started, not yet tried on Windows; the flaky-test item for it names this test.
 test.skipIf(process.platform === "win32")(
   "a list's Download the rest, said yes to, lists on; its row picked alone stays picked whole as its downloads come and go, until a pick of another makes a bulk selection",
   async () => {
-    const { page } = await journey(browser, "kept-first");
+    const { page, scenario } = await journey(browser, "kept-first");
     const { details } = await openKeptList(page);
     const bar = selectedBar(page);
     await details.getByRole("button", { name: "Download the rest" }).click();
@@ -1276,6 +1300,7 @@ test.skipIf(process.platform === "win32")(
     await expect(waiting).toHaveAttribute("aria-selected", "true");
     await expect(bar).toHaveCount(0);
     // A Cmd/Ctrl pick of another row makes it a bulk selection.
+    await untilOneOfAListStarts(scenario.data);
     await page
       .locator("[role=row][data-key^='list:downloading:']")
       .click({ modifiers: ["ControlOrMeta"] });
